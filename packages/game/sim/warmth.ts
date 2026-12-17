@@ -1,6 +1,7 @@
 import type { WeatherName } from '../../render/weather.ts';
 import { exp } from './maths.ts';
 import { random } from './rng.ts';
+import { warmthAt } from './supply.ts';
 import type { Sim } from './Sim.ts';
 import { SECONDS_PER_GAME_DAY } from './types.ts';
 import type { Vec2, Villager } from './types.ts';
@@ -11,8 +12,9 @@ import type { Front } from './weather.ts';
 //
 // Three things, each one function every reader goes through:
 //
-// - `airAt`: the air's temperature (°C) at a place and a tick. Today it is the island's, the same
-//   everywhere: from the game's seed, the time of day and the weather (weather.ts), coldest at
+// - `airAt`: the air's temperature (°C) at a place and a tick: the island's, the same everywhere,
+//   with what the buildings that warm add near them while they run (supply.ts `warmthAt`: a lit
+//   campfire). The island's comes from the game's seed, the time of day and the weather (weather.ts), coldest at
 //   sunrise (COLDEST_HOUR), warmest after noon (WARMEST_HOUR), each day's mean drawn within
 //   DAY_SPREAD of AIR_MEAN and its swing AIR_SWING, eased between the day's coldest and warmest
 //   points so it is continuous across days. There are no seasons: a game day is a year of an
@@ -20,10 +22,15 @@ import type { Front } from './weather.ts';
 //   sun off by day and the warmth in by night, so a day under a closed deck swings about half as
 //   much as a clear one, and fair's third of the sky in small cloud about 0.85 of it. A front
 //   eases between its two skies' swings as the sky does (smoothstep), so the air is continuous
-//   through a turn. A wet sky will add a shift of the mean here (a row beside its swing). Fire,
-//   shade and shelter will change it here too.
+//   through a turn. A wet sky will add a shift of the mean here (a row beside its swing). Shade
+//   and shelter will change it here too. The forecast (`airForecast`, `dayAir`, `dayCurve`) is the
+//   island's alone.
 // - `bearableRange`: the air temperatures an islander bears without its body temperature moving,
-//   BEARABLE today for everyone. Clothes, and later a wet body or the wind, will change it here.
+//   BEARABLE today for everyone: a body with nothing on, which the islanders are. Its low end sits
+//   above the island's nights (15 to 19 °C at dawn, as measured over sixty days), so a night in the
+//   open is a little cold: chilled, on the coldest clear dawns cold, never harmed, and sleep gives
+//   less back (content/condition.ts); a lit fire's warmth lifts the air beside it into the range. Clothes, and later a wet body or the wind, will change
+//   it here.
 // - the body temperature (°C; a key of the body: body.ts), a quantity with two ends, not a need. It
 //   moves toward a balance (`balanceOf`), as a body losing heat to the air and making its own
 //   settles where the two are equal: within the bearable range, NORMAL_BODY; outside it,
@@ -37,7 +44,8 @@ import type { Front } from './weather.ts';
 // Keeping warm or cool costs: a need may fall faster for each degree of air below COMFORT_LOW (its
 // definition's `coldCost`: satiety) or above COMFORT_HIGH (its `heatCost`: hydration),
 // needs.ts. The rules read the air nowhere else. Values are first values, each written once.
-// `Sim.airOverride` fixes the air for the play tool's stories (tools/game/play-game.mjs `--air`).
+// `Sim.airOverride` fixes the island's air for the play tool's stories (tools/game/play-game.mjs
+// `--air`); what the buildings add is added to it.
 //
 // The forecast's air (`airForecast`, `dayAir`) is the same function on the weather read ahead
 // (weather.ts `frontsUntil`), so it is what the air then is, before a save and after its load.
@@ -50,8 +58,8 @@ export const DAY_SPREAD = 2;
 export const AIR_SWING = 9;
 /** the hours of the day's coldest (sunrise) and warmest air */
 export const COLDEST_HOUR = 6, WARMEST_HOUR = 14;
-/** the air an islander bears with its body temperature unmoved (°C) */
-export const BEARABLE = { low: 10, high: 35 } as const;
+/** the air an islander bears with its body temperature unmoved (°C): with nothing on */
+export const BEARABLE = { low: 20, high: 35 } as const;
 /** a body's normal temperature (°C) */
 export const NORMAL_BODY = 37;
 /** what a body temperature is held within (°C) */
@@ -121,11 +129,10 @@ const secondsAt = ( sim: Sim, t: number ) => Math.round( sim.state.systems.clock
 const airIn = ( sim: Sim, fronts: readonly Front[], t: number ) => islandAir( sim.state.systems.rng.seed, secondsAt( sim, t ), skySwing( fronts, t ) );
 
 /** The air's temperature (°C) at a place now: what every rule that reads the air reads. */
-export function airAt( sim: Sim, _at: Vec2 ): number {
+export function airAt( sim: Sim, at: Vec2 ): number {
 
-	if ( sim.airOverride !== null ) return sim.airOverride;
 	const { clock, weather } = sim.state.systems;
-	return airIn( sim, weather.fronts, clock.tick );
+	return ( sim.airOverride ?? airIn( sim, weather.fronts, clock.tick ) ) + warmthAt( sim, at );
 
 }
 

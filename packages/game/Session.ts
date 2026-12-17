@@ -7,6 +7,7 @@ import { act } from './sim/agent.ts';
 import type { Agent, ToolResult } from './sim/agent.ts';
 import type { SimEvent } from './sim/events.ts';
 import { checkArgs } from './sim/schema.ts';
+import { mark, unmark } from './sim/marks.ts';
 import { StandInAgent } from './sim/standin.ts';
 import { dayOf } from './sim/clock.ts';
 import { weatherIn } from './sim/weather.ts';
@@ -28,7 +29,7 @@ import { WORLD_GENERATOR, type IslandRecord, type WorldName } from '../island/la
 // the session takes them from the simulation and hands each, in order, to its listeners (`listen`):
 // the record first (Chronicle.note), then the app's interface and the play tool. It hands them on
 // after every call that can make them (`install`, `advance`, `look`, `speak`, `act`, `place`,
-// `save`), so a listener hears what a call did before the call returns; a late
+// `mark`, `unmark`, `save`), so a listener hears what a call did before the call returns; a late
 // agent's answer (Sim.think) comes between calls, and its events go with the next one, as do those
 // of a host's own calls on the simulation (the debug panel's: an islander added, a walk, a need
 // set). Events carry their own tick, so when they are handed on changes nothing they say.
@@ -37,11 +38,12 @@ import { WORLD_GENERATOR, type IslandRecord, type WorldName } from '../island/la
 // app the day clock steps by the seconds `advance` returns and the sky shows the rules' weather),
 // and then `look` notes in the record the sky the weather shows (sim/weather.ts `shown`) over the
 // frame's ticks. What the host does between frames comes in through the session's calls: the
-// leader's words (`speak`), a blueprint placed (`place`).
+// leader's words (`speak`), a blueprint placed (`place`), a resource marked to be taken or the mark
+// cleared (`mark`, `unmark`).
 //
 // The player's commands are outside input, checked once at the entrance as an agent's calls are
-// (sim/schema.ts; sim/agent.ts `act`): `speak` and `place` refuse what does not match, with the
-// reason, before any rule runs.
+// (sim/schema.ts; sim/agent.ts `act`): `speak`, `place`, `mark` and `unmark` refuse what does not
+// match, with the reason, before any rule runs.
 //
 // Installing a simulation (`install`: a new game, a load) hands it the agent; the record starts over (or takes a saved one back), the words no thought
 // has taken are forgotten, and what the simulation emitted before it was installed is handed on: a
@@ -65,6 +67,7 @@ import { WORLD_GENERATOR, type IslandRecord, type WorldName } from '../island/la
 // the player's commands' arguments (sim/schema.ts)
 const SPEAK = { words: { type: 'text' }, to: { type: 'audience' } } as const;
 const PLACE = { kind: { type: 'text' }, x: { type: 'number' }, z: { type: 'number' } } as const;
+const MARK = { place: { type: 'text' }, action: { type: 'text', optional: true } } as const;
 
 /** The island a session stands on: what the simulation reads of it, the world's name, the record
  * its saves keep of the island and the version of the generator that made it (`version`: by
@@ -251,6 +254,30 @@ export class Session {
 		const checked = checkArgs( 'place', PLACE, { kind, x, z } );
 		if ( ! checked.ok ) return checked.reason;
 		const refused = this.sim.placeBlueprint( checked.args.kind, checked.args.x, checked.args.z );
+		this.dispatch();
+		return refused;
+
+	}
+
+	/** The player marks a resource of the land (by its id) to be taken by a way of taking (its kind's
+	 * first when none is named: sim/marks.ts): null when marked, else why not. */
+	mark( place: unknown, action?: unknown ): string | null {
+
+		const checked = checkArgs( 'mark', MARK, action === undefined ? { place } : { place, action } );
+		if ( ! checked.ok ) return checked.reason;
+		const refused = mark( this.sim, checked.args.place, checked.args.action );
+		this.dispatch();
+		return refused;
+
+	}
+
+	/** The player clears a mark (every way the resource is marked for when none is named): null when
+	 * cleared, else why not. */
+	unmark( place: unknown, action?: unknown ): string | null {
+
+		const checked = checkArgs( 'unmark', MARK, action === undefined ? { place } : { place, action } );
+		if ( ! checked.ok ) return checked.reason;
+		const refused = unmark( this.sim, checked.args.place, checked.args.action );
 		this.dispatch();
 		return refused;
 

@@ -1,5 +1,6 @@
 import { localized, t } from '../i18n/i18n.ts';
 import type { Catalogue } from '../i18n/i18n.ts';
+import { buildingKind } from '../../sim/registry.ts';
 
 // The build bar's roster: one placeholder row per building, in groups and small groups.
 //
@@ -8,8 +9,9 @@ import type { Catalogue } from '../i18n/i18n.ts';
 // the names, costs and hours are an example of scale. They cover every state the bar draws:
 // buildable, not yet buildable (faint, unclickable), short of a material against the stock (朱),
 // and without an icon (the 未绘 glyph). A row whose `kind` names one of the simulation's building kinds
-// (sim/registry.ts BuildingDef; today the chest, sim/content/chest.ts) hands over to the placement
-// in the scene when chosen; the others show what they would cost until the simulation knows them.
+// (sim/registry.ts BuildingDef; today the chest, the bed and the campfire, sim/content/) hands over to the placement
+// in the scene when chosen, and its cost is the kind's materials, read from the rules; the others
+// show what they would cost until the simulation knows them.
 // A kind the player can place is a row here: where it stands in the bar and what it costs are the
 // design's, so a kind without one has no default row.
 //
@@ -74,44 +76,48 @@ export const BUILD_GROUPS: readonly BuildGroup[] = [
 	group( 'recent', 'recent', true ),
 ];
 
-const row = ( id: BuildingId, group: GroupId, sub: SubId | '', icon: string | null, cost: Record<string, number>, hours: number, extra: Partial<BuildingRow> = {} ): BuildingRow => {
+// (a cost given as a function is read when asked: a kind's materials, registered by the rules'
+// content after this module loads)
+const row = ( id: BuildingId, group: GroupId, sub: SubId | '', icon: string | null, cost: Record<string, number> | ( () => Readonly<Record<string, number>> ), hours: number, extra: Partial<BuildingRow> = {} ): BuildingRow => {
 
 	const name = localized( () => t( `building.${ id }.name` ) ), subName = localized( () => sub ? t( `build.sub.${ sub }` ) : '' );
-	const use = localized( () => t( `building.${ id }.use` ) ), words = localized( () => t( `building.${ id }.words` ) );
+	// (a kind the rules know says its store's room in their own kilograms)
+	const use = localized( () => t( `building.${ id }.use`, { kg: buildingKind( id )?.capacity ?? 0 } ) ), words = localized( () => t( `building.${ id }.words` ) );
 	return {
-		id, get name() { return name(); }, group, sub, get subName() { return subName(); }, icon, cost, hours,
+		id, get name() { return name(); }, group, sub, get subName() { return subName(); }, icon, get cost() { return typeof cost === 'function' ? cost() : cost; }, hours,
 		get use() { return use(); }, get words() { return words().split( ' ' ).filter( Boolean ); }, buildable: true, ...extra,
 	};
 
 };
 
 export const BUILDINGS: readonly BuildingRow[] = [
-	row( 'hut', 'live', 'home', 'b_hut', { wood: 6, leaf: 8 }, 3 ),
-	row( 'cabin', 'live', 'home', 'b_cabin', { wood: 14 }, 6 ),
-	row( 'stonehouse', 'live', 'home', 'b_stonehouse', { stone: 10, wood: 4 }, 8 ),
-	row( 'hearth', 'live', 'fire', 'b_hearth', { stone: 6 }, 1 ),
-	row( 'rack', 'food', 'sea', 'b_rack', { wood: 5 }, 1 ),
-	row( 'net', 'food', 'sea', 'b_net', { wood: 4, leaf: 6 }, 2 ),
-	row( 'jetty', 'food', 'sea', 'b_jetty', { wood: 12 }, 4 ),
+	row( 'hut', 'live', 'home', 'b_hut', { log: 6, leaf: 8 }, 3 ),
+	row( 'cabin', 'live', 'home', 'b_cabin', { log: 14 }, 6 ),
+	row( 'stonehouse', 'live', 'home', 'b_stonehouse', { stone: 10, log: 4 }, 8 ),
+	row( 'bed', 'live', 'home', 'b_bed', () => buildingKind( 'bed' )?.materials ?? {}, 3, { kind: 'bed' } ),
+	row( 'campfire', 'live', 'fire', 'b_campfire', () => buildingKind( 'campfire' )?.materials ?? {}, 0.25, { kind: 'campfire' } ),
+	row( 'rack', 'food', 'sea', 'b_rack', { log: 5 }, 1 ),
+	row( 'net', 'food', 'sea', 'b_net', { log: 4, leaf: 6 }, 2 ),
+	row( 'jetty', 'food', 'sea', 'b_jetty', { log: 12 }, 4 ),
 	row( 'perch', 'food', 'sea', 'b_perch', { stone: 3 }, 1 ),
 	row( 'pond', 'food', 'sea', 'b_pond', { stone: 8 }, 5 ),
-	row( 'garden', 'food', 'land', 'b_garden', { wood: 2 }, 2 ),
-	row( 'orchard', 'food', 'land', 'b_orchard', { wood: 3 }, 4 ),
+	row( 'garden', 'food', 'land', 'b_garden', { log: 2 }, 2 ),
+	row( 'orchard', 'food', 'land', 'b_orchard', { log: 3 }, 4 ),
 	row( 'stove', 'food', 'stove', 'b_stove', { stone: 4 }, 2 ),
-	row( 'smoke', 'food', 'stove', 'b_smoke', { wood: 6, leaf: 4 }, 3 ),
+	row( 'smoke', 'food', 'stove', 'b_smoke', { log: 6, leaf: 4 }, 3 ),
 	row( 'jar', 'water', '', 'b_jar', { stone: 4 }, 2 ),
-	row( 'shed', 'water', '', 'b_shed', { wood: 6, leaf: 6 }, 3 ),
+	row( 'shed', 'water', '', 'b_shed', { log: 6, leaf: 6 }, 3 ),
 	row( 'well', 'water', '', 'b_well', { stone: 12 }, 10 ),
-	row( 'chest', 'store', '', 'b_chest', { wood: 4 }, 1, { kind: 'chest' } ),
-	row( 'granary', 'store', '', 'b_granary', { wood: 10, leaf: 6 }, 5 ),
-	row( 'woodpile', 'store', '', 'b_woodpile', { wood: 1 }, 1 ),
-	row( 'carpentry', 'work', '', 'b_carpentry', { wood: 8 }, 4 ),
-	row( 'mason', 'work', '', 'b_mason', { stone: 6, wood: 2 }, 4 ),
-	row( 'windbreak', 'guard', 'wind', 'b_windbreak', { wood: 8, stone: 4 }, 3 ),
+	row( 'chest', 'store', '', 'b_chest', () => buildingKind( 'chest' )?.materials ?? {}, 1, { kind: 'chest' } ),
+	row( 'granary', 'store', '', 'b_granary', { log: 10, leaf: 6 }, 5 ),
+	row( 'woodpile', 'store', '', 'b_woodpile', { log: 1 }, 1 ),
+	row( 'carpentry', 'work', '', 'b_carpentry', { log: 8 }, 4 ),
+	row( 'mason', 'work', '', 'b_mason', { stone: 6, log: 2 }, 4 ),
+	row( 'windbreak', 'guard', 'wind', 'b_windbreak', { log: 8, stone: 4 }, 3 ),
 	row( 'stonewall', 'guard', 'wind', 'b_stonewall', { stone: 14 }, 6 ),
-	row( 'fence', 'guard', 'wind', null, { bamboo: 6 }, 2 ),
-	row( 'tower', 'guard', 'watch', 'b_tower', { wood: 10 }, 6, { buildable: false } ),
-	row( 'lighthouse', 'guard', 'watch', 'b_lighthouse', { stone: 16, wood: 6 }, 12, { buildable: false } ),
+	row( 'fence', 'guard', 'wind', null, { culm: 6 }, 2 ),
+	row( 'tower', 'guard', 'watch', 'b_tower', { log: 10 }, 6, { buildable: false } ),
+	row( 'lighthouse', 'guard', 'watch', 'b_lighthouse', { stone: 16, log: 6 }, 12, { buildable: false } ),
 ];
 
 /** The roster with each row repeated `times` times in its small group (the debug panel's "many"

@@ -16,8 +16,8 @@
 // - Saving and loading the simulation: a loaded game saves back the same bytes, rebuilds the same
 //   ground, goes on as the original mid-walk and draws the same numbers next; a thing of a kind
 //   this build does not know is refused.
-// - A save taken mid-action (fishing, walking): loaded back, it plays on for two days as the
-//   original.
+// - A save taken mid-action (picking coconuts, walking): loaded back, it plays on for two days as
+//   the original.
 // - The save file (packages/game/save.ts): the simulation and its record read back as written, a
 //   record restored from a save that keeps the entries the original keeps, a game resumed at its
 //   start included; the world the save names (seed, size, the version of the generator that made its
@@ -52,7 +52,17 @@
 //   not a whole number as broken; the game's own chain, whose steps are not the check's, does not
 //   read the older save. The game's own step from 28 (`weatherStep`): a save from before the weather
 //   was the rules' takes a new game's weather from its tick, its streams the game's seed's, and loads
-//   and plays on. What a save over the slot keeps aside first (`backupKey`): a save carried from an
+//   and plays on. Its step from 30: every resource whole and nothing marked; a chest begun holds the
+//   branches it is made of and is finished as the game plays on, one built and one only placed as
+//   they were. Its step from 31: nothing changes (no tree could be felled), and a pine growing back
+//   keeps its size through a save, a load and a day of play, while a size that is not a number
+//   reads as broken. Its step from 32, on a save of 32 made by hand (fish and an axe in a bag, a
+//   chest's site and piles, fish handed over, an islander fishing at the shore, a broken axe and a
+//   fish given in the record): it comes out as the save it was made from, without them, the
+//   islander standing, the piles of nothing else gone, and loads and plays on; planted faults fail
+//   it (a chain without the step, a step that keeps everything, one that drops too much). A
+//   campfire's fuel (its `stored`) is kept through a save and a load and burns alike after. What a
+//   save over the slot keeps aside first (`backupKey`): a save carried from an
 //   older format and one this build cannot read; never one of the current format.
 // - The slot's writes (`writeSlot`, on a storage of the check's with a size limit): one backup kept,
 //   the others removed; a backup that does not fit let go and the save written; a save that fits
@@ -96,7 +106,10 @@ import { islandRecordOf, recordInput } from '../../packages/game/sim/grid.ts';
 import { seedOf } from '../../packages/island/world/WorldSeed.ts';
 import { WORLD_GENERATOR } from '../../packages/island/land.ts';
 import { Session } from '../../packages/game/Session.ts';
-import { HOUR, VERSION, farthestOpen, input, placeFirst, run } from './game-fixture.mjs';
+import { HOUR, VERSION, farthestOpen, input, placeFirst, run, supply } from './game-fixture.mjs';
+import { reachable } from '../../packages/game/sim/resources.ts';
+import { CHEST_BRANCHES, CHEST_WORK } from '../../packages/game/sim/content/chest.ts';
+import { CAMPFIRE_WORK } from '../../packages/game/sim/content/campfire.ts';
 
 for ( const a of process.argv.slice( 2 ) ) {
 
@@ -130,18 +143,27 @@ for ( const a of process.argv.slice( 2 ) ) {
 
 // ------------------------------------------------------------------ a save taken mid-action
 
-// a save taken mid-action plays on as the original
+// a save taken mid-action plays on as the original: picking coconuts at the nearest palm, and
+// walking to the farthest
 {
 
-	for ( const [ what, call ] of [ [ 'fishing', { tool: 'do', args: { action: 'fish' } } ], [ 'walking', { tool: 'go', args: { place: 'shore' } } ] ] ) {
+	for ( const what of [ 'picking', 'walking' ] ) {
 
 		const sim = newGame( input, { seed: 11 } );
 		const v = sim.state.villagers[ 0 ];
-		if ( what === 'fishing' ) run( sim, { tool: 'go', args: { place: 'shore' } } );
+		const away = ( r ) => Math.hypot( r.x - v.pos.x, r.z - v.pos.z );
+		const palms = sim.resources.list.filter( ( r ) => r.kind === 'palm' && reachable( sim, r ) ).sort( ( a, b ) => away( a ) - away( b ) );
+		let call = { tool: 'go', args: { place: palms.at( - 1 ).id } };
+		if ( what === 'picking' ) {
+
+			run( sim, { tool: 'go', args: { place: palms[ 0 ].id } } );
+			call = { tool: 'do', args: { action: 'gather', place: palms[ 0 ].id, count: 3 } };
+
+		}
 		sim.agent = new StandInAgent();
 		assert.equal( act( sim, v.id, [ call ] )[ 0 ].ok, true );
 		sim.step( 30 );
-		assert.deepEqual( v.action.call.args, { ...call.args, ...( what === 'fishing' ? { place: 'shore' } : {} ) }, `mid-${ what }` );
+		assert.deepEqual( v.action.call.args, call.args, `mid-${ what }` );
 		const loaded = loadGame( sim.save(), input );
 		loaded.agent = new StandInAgent();
 		assert.equal( loaded.save(), sim.save() );
@@ -150,7 +172,7 @@ for ( const a of process.argv.slice( 2 ) ) {
 		assert.equal( loaded.save(), sim.save(), `a game saved mid-${ what } plays on as the original` );
 
 	}
-	console.log( 'save: mid-action, loaded back and played on for two days the same' );
+	console.log( 'save: mid-action (picking coconuts, walking), loaded back and played on for two days the same' );
 
 }
 
@@ -281,7 +303,7 @@ const slotOf = ( value ) => inspectSave( typeof value === 'string' || value === 
 		broken: [ 'not json', '{', '[]', '7', 'null', {}, { ...save, format: undefined }, { ...save, format: String( SAVE_FORMAT ) },
 			{ ...save, world: undefined }, { ...save, world: { ...save.world, seed: ' 1' } }, { ...save, world: { ...save.world, seed: '' } },
 			{ ...save, world: { ...save.world, size: 'huge' } }, { ...save, world: { ...save.world, land: '1' } },
-			{ ...save, game: undefined }, { ...save, savedAt: 0 }, { ...save, mods: null }, { ...save, mods: [ 'more-fish' ] },
+			{ ...save, game: undefined }, { ...save, savedAt: 0 }, { ...save, mods: null }, { ...save, mods: [ 'more-palms' ] },
 			{ ...save, systems: null }, systems( { clock: undefined } ), systems( { rng: { seed: 1 } } ), systems( { weather: undefined } ), systems( { weather: { ...save.systems.weather, fronts: [] } } ), systems( { weather: { ...save.systems.weather, streams: { sky: 1 } } } ), systems( { life: { dead: null } } ), systems( { buildings: {} } ),
 			{ ...save, things: {} }, thing( { id: 7 } ), thing( { kind: undefined } ), thing( { state: null } ), thing( { state: { ...save.things[ 0 ].state, id: 'v9' } } ),
 			thing( { state: { ...save.things[ 0 ].state, kind: 'person' } } ), thing( { id: save.things[ 1 ].id } ), thing( { owner: 'v2' } ),
@@ -328,24 +350,25 @@ function unkept( value, path = '' ) {
 
 	}
 	assert.deepEqual( unkept( session.record.save() ), [], 'and the record' );
-	// something lying on the ground: two fish put down
+	// something lying on the ground: two branches put down
 	const dropper = sim.state.villagers[ 0 ];
-	dropper.bag.fish = ( dropper.bag.fish ?? 0 ) + 2;
-	assert.equal( act( sim, dropper.id, [ { tool: 'do', args: { action: 'put', item: 'fish', count: 2 } } ] )[ 0 ].ok, true, 'two fish put down' );
-	assert.equal( sim.state.piles.length, 1, 'in a pile' );
+	dropper.bag.branch = ( dropper.bag.branch ?? 0 ) + 2;
+	const piles = sim.state.piles.length;
+	assert.equal( act( sim, dropper.id, [ { tool: 'do', args: { action: 'put', place: 'ground', item: 'branch', count: 2 } } ] )[ 0 ].ok, true, 'two branches put down' );
+	assert.equal( sim.state.piles.length, piles + 1, 'in a pile' );
 	const json = session.save( VERSION );
 	assert.equal( session.save( VERSION ), json, 'the same game saves to the same bytes' );
 	const file = JSON.parse( json );
 	assert.deepEqual( Object.keys( file ), [ 'format', 'game', 'world', 'mods', 'systems', 'things', 'record' ], 'the file\'s keys in their order' );
 	assert.deepEqual( file.mods, [] );
 	assert.equal( JSON.stringify( file.systems ), JSON.stringify( sim.state.systems ), 'the systems as the simulation keeps them' );
-	assert.deepEqual( Object.keys( file.systems ), [ 'clock', 'rng', 'weather', 'life', 'buildings', 'piles' ] );
+	assert.deepEqual( Object.keys( file.systems ), [ 'clock', 'rng', 'weather', 'life', 'buildings', 'piles', 'resources', 'marks' ] );
 	assert.deepEqual( file.things.map( ( t ) => [ t.id, t.kind ] ), [ ...sim.state.villagers.map( ( v ) => [ v.id, 'person' ] ), ...sim.state.buildings.map( ( b ) => [ b.id, b.kind ] ), ...sim.state.piles.map( ( p ) => [ p.id, 'pile' ] ) ], 'the islanders, then the buildings, then the piles, as things' );
 	for ( const t of file.things ) assert.deepEqual( Object.keys( t ), [ 'id', 'kind', 'state' ] );
-	const v = sim.state.villagers[ 0 ], b = sim.state.buildings[ 0 ], pile = sim.state.piles[ 0 ];
+	const v = sim.state.villagers[ 0 ], b = sim.state.buildings[ 0 ], pile = sim.state.piles.at( - 1 );
 	const { id: _v, ...vState } = v, { id: _b, kind: _k, ...bState } = b, { id: _p, ...pState } = pile;
-	// the chest is the last building, before the pile
-	const chestAt = file.things.length - 2;
+	// the chest is the last building, before the piles
+	const chestAt = file.things.length - 1 - sim.state.piles.length;
 	assert.equal( JSON.stringify( file.things[ 0 ].state ), JSON.stringify( vState ), 'an islander\'s state is all of it but its id, in its order' );
 	assert.equal( JSON.stringify( file.things[ chestAt ].state ), JSON.stringify( bState ), 'a building\'s, all but its id and kind' );
 	assert.equal( JSON.stringify( file.things.at( - 1 ).state ), JSON.stringify( pState ), 'a pile\'s, all but its id' );
@@ -683,6 +706,144 @@ class Storage {
 	back.advance( 2 * 24 * 60, 24 * 60 );
 	assert.ok( back.sim.state.systems.weather.fronts.length > 1, 'and the weather turns as the game plays on' );
 	console.log( `steps: a save of 28 carried to ${ SAVE_FORMAT }, its weather a new game's from its tick, played on two days` );
+
+}
+
+// 30 to 31: the land's resources taken from and marked, and buildings that take materials. A save of
+// 30 is this build's without `systems.resources` and `systems.marks`, its sites holding nothing.
+{
+
+	const session = new Session( input, new StandInAgent() );
+	const sim = newGame( input, { seed: 17 } );
+	session.install( sim );
+	const ids = [ 0, 1, 2 ].map( () => placeFirst( sim ).id );
+	const [ built, begun, planned ] = ids.map( ( id ) => sim.state.buildings.find( ( b ) => b.id === id ) );
+	built.worked = CHEST_WORK;
+	begun.worked = 1000;
+	const old = JSON.parse( session.save( VERSION ) );
+	delete old.systems.resources;
+	delete old.systems.marks;
+	old.format = 30;
+	const carried = inspectSave( JSON.stringify( old ) );
+	assert.deepEqual( [ carried.kind, carried.from ], [ 'readable', 30 ], 'a save of 30 is carried to the current format' );
+	assert.deepEqual( [ carried.save.systems.resources, carried.save.systems.marks ], [ { amounts: {} }, { list: [] } ], 'every resource whole, nothing marked' );
+	const items = ( id ) => carried.save.things.find( ( t ) => t.id === id ).state.items;
+	assert.deepEqual( [ items( built.id ), items( begun.id ), items( planned.id ) ], [ {}, { branch: CHEST_BRANCHES }, {} ], 'a chest begun keeps going with its materials there; one built stays built, one only placed needs its own' );
+	const back = new Session( input, new StandInAgent() ), read = back.read( JSON.stringify( old ) );
+	back.install( read.sim, read.record );
+	back.advance( SECONDS_PER_GAME_DAY / 2 / 60, 24 * 60 );
+	const stage = ( id ) => back.sim.state.buildings.find( ( b ) => b.id === id );
+	assert.ok( stage( begun.id ).worked >= CHEST_WORK && Object.keys( stage( begun.id ).items ).length === 0, 'the one begun is finished, its branches part of it' );
+	console.log( `steps: a save of 30 carried to ${ SAVE_FORMAT }, its begun chest finished with the branches the step gave it, the one only placed short of its own` );
+
+}
+
+// 31 to 32: a felled tree grows back through sizes, kept in its amount. No tree could be felled in a
+// save of 31, so the step carries it as it is; the size a save of 32 holds comes back as it was.
+{
+
+	const session = new Session( input, new StandInAgent() );
+	const sim = newGame( input, { seed: 17 } );
+	session.install( sim );
+	const pine = sim.resources.list.find( ( r ) => r.kind === 'pine' );
+	const old = JSON.parse( session.save( VERSION ) );
+	old.format = 31;
+	const carried = inspectSave( JSON.stringify( old ) );
+	assert.deepEqual( [ carried.kind, carried.from, carried.save.systems.resources ], [ 'readable', 31, old.systems.resources ], 'a save of 31 is carried as it is' );
+	sim.state.systems.resources.amounts[ pine.id ] = { left: 1, bears: {}, next: { fell: sim.state.systems.clock.tick + SECONDS_PER_GAME_DAY }, size: 0.5 };
+	const saved = session.save( VERSION ), read = new Session( input, new StandInAgent() ).read( saved );
+	assert.deepEqual( read.sim.state.systems.resources.amounts[ pine.id ], sim.state.systems.resources.amounts[ pine.id ], 'a pine growing back keeps its size through a save' );
+	assert.deepEqual( read.sim.resources.sizeAll(), { [ pine.id ]: 0.5 }, 'and hands it to the view' );
+	const broken = JSON.parse( saved );
+	broken.systems.resources.amounts[ pine.id ].size = 'half';
+	assert.deepEqual( inspectSave( JSON.stringify( broken ) ), { kind: 'unreadable', why: 'broken' }, 'a size that is not a number reads as broken' );
+	console.log( `steps: a save of 31 carried to ${ SAVE_FORMAT } as it is; a growing pine's size kept through a save` );
+
+}
+
+// 32 to 33: fishing, the axe and making things by hand gone. A save of 32 made by hand from one of
+// today's: fish and an axe in a bag, fish in a chest's site, on a pile beside a stone and alone on a
+// pile of their own, fish and a branch handed over and not yet noticed, an islander fishing at the
+// shore, and the record's entry of a broken axe and of a fish given. `carried32` reads it through
+// `chain`: null when it comes out as the save it was made from, the islander standing, else why not.
+const made32 = ( () => {
+
+	const session = new Session( input, new StandInAgent() );
+	const sim = newGame( input, { seed: 23 } );
+	session.install( sim );
+	const chest = placeFirst( sim ).id;
+	supply( sim, chest );
+	const [ v, w ] = sim.state.villagers;
+	v.bag.stone = 1;
+	assert.equal( act( sim, v.id, [ { tool: 'do', args: { action: 'put', place: 'ground', item: 'stone', count: 1 } } ] )[ 0 ].ok, true, 'a stone put down' );
+	v.bag.coconut = 1;
+	w.noticed.push( { who: v.id, tick: 0, gave: { branch: 1 } } );
+	const now = JSON.parse( session.save( VERSION ) );
+	const old = JSON.parse( JSON.stringify( now ) );
+	old.format = 32;
+	const thing = ( id ) => old.things.find( ( t ) => t.id === id ).state;
+	Object.assign( thing( v.id ).bag, { fish: 2, axe: 1 } );
+	thing( v.id ).action = { call: { tool: 'do', args: { action: 'fish', place: 'shore' } }, until: null };
+	thing( w.id ).noticed.at( - 1 ).gave.fish = 1;
+	thing( w.id ).noticed.push( { who: v.id, tick: 0, gave: { fish: 1 } } );
+	thing( chest ).items.fish = 2;
+	const pile = old.things.find( ( t ) => t.kind === 'pile' );
+	pile.state.items.fish = 3;
+	old.things.push( { id: `${ pile.id }f`, kind: 'pile', state: { ...pile.state, items: { fish: 1 } } } );
+	old.record.entries.push( { kind: 'broke', tick: 0, who: v.id, text: 'axe' }, { kind: 'gave', tick: 0, who: v.id, to: [ w.id ], text: 'fish', count: 1 } );
+	// what the step makes of it: today's save, the islander standing where it fished
+	Object.assign( now.things.find( ( t ) => t.id === v.id ).state, { action: null, path: null } );
+	return { old: JSON.stringify( old ), now: JSON.stringify( now ) };
+
+} )();
+
+function carried32( chain ) {
+
+	const slot = inspectSave( made32.old, { chain, knows: knowsThing } );
+	if ( slot.kind !== 'readable' ) return `it cannot be read (${ slot.kind === 'unreadable' ? slot.why : 'empty' })`;
+	const text = JSON.stringify( slot.save );
+	const left = [ 'fish', 'axe', 'shore', 'broke' ].filter( ( word ) => text.includes( `"${ word }"` ) );
+	if ( left.length > 0 ) return `it still holds ${ left.join( ', ' ) }`;
+	return text === made32.now ? null : 'it is not the save it was made from';
+
+}
+
+{
+
+	assert.equal( carried32( MIGRATIONS ), null, 'a save of 32 comes out without its fish, its axe, its fishing and their record, the rest kept' );
+	const back = new Session( input, new StandInAgent() ), read = back.read( made32.old );
+	assert.notEqual( read, null, 'and loads' );
+	back.install( read.sim, read.record );
+	back.advance( 2 * 60, 24 * 60 );
+	const faults = [
+		[ 'a chain without the step', carried32( { ...MIGRATIONS, 32: undefined } ), /cannot be read \(version\)/ ],
+		[ 'a step that keeps everything', carried32( { ...MIGRATIONS, 32: ( save ) => save } ), /still holds fish, axe, shore, broke/ ],
+		[ 'a step that drops a pile whole', carried32( { ...MIGRATIONS, 32: ( save ) => {
+
+			MIGRATIONS[ 32 ]( save );
+			save.things = save.things.filter( ( t ) => t.kind !== 'pile' );
+			return save;
+
+		} } ), /not the save it was made from/ ],
+	];
+	for ( const [ fault, why, expected ] of faults ) assert.match( String( why ), expected, `the step from 32 checked with ${ fault } fails for it` );
+
+	// a campfire's fuel is the building's `stored`: kept through a save and a load, and burnt alike after
+	const session = new Session( input, new StandInAgent() );
+	const sim = newGame( input, { seed: 23 } );
+	session.install( sim );
+	const id = placeFirst( sim, 'campfire' ).id, fire = sim.state.buildings.find( ( b ) => b.id === id );
+	fire.worked = CAMPFIRE_WORK;
+	fire.stored = 5.25;
+	const saved = session.save( VERSION ), other = new Session( input, new StandInAgent() ), file = other.read( saved );
+	other.install( file.sim, file.record );
+	const stored = ( s ) => s.sim.state.buildings.find( ( b ) => b.id === id ).stored;
+	assert.equal( stored( other ), 5.25, 'a campfire\'s stored fuel kept through a save' );
+	assert.equal( other.save( VERSION ), saved, 'and saved back the same' );
+	session.advance( 60, 24 * 60 );
+	other.advance( 60, 24 * 60 );
+	assert.ok( stored( other ) < 5.25 && stored( other ) === stored( session ), `burnt alike as both play on (${ stored( other ).toFixed( 2 ) } left after an hour)` );
+	console.log( `steps: a save of 32 carried to ${ SAVE_FORMAT } without fish, axes, fishing or their record, the rest as it was, loaded and played on; planted faults fail it (${ faults.map( ( f ) => f[ 1 ] ).join( '; ' ) }); a campfire's stored fuel kept through a save` );
 
 }
 

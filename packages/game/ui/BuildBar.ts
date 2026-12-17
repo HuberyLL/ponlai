@@ -24,9 +24,11 @@ import type { UiShared } from './Shared.ts';
 // matches name, use, group, small group and search words across all groups. 1-9 pick from what is
 // in view; Esc clears the search, then the choice, then closes; Enter closes and returns to talking.
 // The chosen building lifts with one 金 stroke beneath, and its name, use, cost and hours float
-// above it; a material it lacks shows 朱, here and in the top row (UiShared.shown). A row not yet
-// buildable is faint and cannot be chosen, but still shows its detail on hover (还不能建). The
-// recent group lists what the island has had placed, one of each kind, the latest first.
+// above it; a material the island lacks (its stores and its piles: sim/stock.ts islandStock) shows
+// 朱, with a line saying the islanders will gather it: it informs, and never stops the placing. A
+// row not yet buildable is faint and cannot be chosen, but still shows its detail on hover
+// (还不能建). The recent group lists what the island has had placed, one of each kind, the latest
+// first.
 //
 // Choosing a building the simulation knows (its row's `kind`) hands it to the placement in the
 // scene (Placement.ts: the ring under the pointer, a click to place); the detail then says how, or
@@ -438,7 +440,6 @@ export class BuildBar {
 			flag( it.button, 'chosen', chosen );
 			flag( it.button, 'on', chosen );
 			flag( it.button, 'locked', locked );
-			flag( it.button, 'short', Object.keys( shared.short( it.row ) ).length > 0 );
 			attr( it.button, 'aria-disabled', String( locked ) );
 			attr( it.button, 'aria-pressed', String( chosen ) );
 			attr( it.button, 'tabindex', it.inView ? '0' : '-1' );
@@ -492,7 +493,8 @@ export class BuildBar {
 		css( this.detailCost, 'display', row.buildable ? '' : 'none' );
 		// a building the simulation places says how, or why the spot under the pointer is refused
 		const hint = row.id === this.chosen && row.kind && this.placement.armed === row.kind ? this.placement.hint : null;
-		text( this.detailNote, ! row.buildable ? t( 'build.locked' ) : hint ? ( hint.refusal !== null ? refusalWords( hint.refusal ) : t( 'build.place' ) ) : '' );
+		// (a shortage informs: the islanders gather what a site lacks, so it never stops the placing)
+		text( this.detailNote, ! row.buildable ? t( 'build.locked' ) : hint ? ( hint.refusal !== null ? refusalWords( hint.refusal ) : t( 'build.place' ) ) : Object.keys( lacks ).length > 0 && row.kind ? t( 'build.short' ) : '' );
 		flag( this.detailNote, 'refused', hint !== null && hint.refusal !== null );
 
 	}

@@ -22,6 +22,7 @@ export const ISLAND_SETTINGS = {
 	crabs: { type: 'choice', default: 'on', values: [ 'off' ], about: '`off`: the island without its crabs and lobsters' },
 	plantBed: { type: 'switch', default: 'off', about: 'the plant bed: one plant and a patch of each kind on an open stretch of the land' },
 	hamlet: { type: 'switch', default: 'off', about: 'the test hamlet: three houses round a yard on the plant bed\'s stretch of the land, for the light round buildings' },
+	amounts: { type: 'text', default: 'every resource whole', debug: true, about: 'the resources drawn at these amounts from the load: `<id>=<left>[@<size>]`, `;` between them (a tree\'s or a shrub\'s size while it grows back, 0 to 1)' },
 	plantStand: { type: 'choice', default: 'off', values: [ 'broadleaf', 'fern', 'banana', 'palm', '' ], debug: true, about: 'the plant bed, and one of its kinds (named bare, all four) over the island\'s groves in place of their bamboo: a load to measure the kinds by' },
 	// quality, anti-aliasing and the frame
 	terrainHex: { type: 'choice', default: 'on', values: [ '0' ], about: '`0`: the cliff\'s plain triplanar tiling' },

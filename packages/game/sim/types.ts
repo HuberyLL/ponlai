@@ -123,6 +123,9 @@ export interface BuildingState {
 	worked: number;
 	/** what its store holds (empty for a kind without one: registry.ts BuildingDef `capacity`) */
 	items: Items;
+	/** the units of its supply it holds, for a kind that runs on one (registry.ts BuildingDef
+	 * `runs`; supply.ts); absent for the others */
+	stored?: number;
 }
 
 /** Items lying on one cell of the ground (piles.ts): where (the cell's centre), and what, of one kind. */
@@ -135,7 +138,8 @@ export interface PileState {
 }
 
 /** The state the simulation's systems keep for themselves, each under its own name: the game's
- * clock, its seeded generator, the weather, the list of the dead, the buildings' count and the piles'. A save keeps the object
+ * clock, its seeded generator, the weather, the list of the dead, the buildings' count, the piles',
+ * the amounts of the land's resources and the player's marks. A save keeps the object
  * as it is, keys it does not know included. */
 export interface SimSystems {
 	clock: {
@@ -164,6 +168,35 @@ export interface SimSystems {
 		/** how many piles were ever made: the count in their ids (piles.ts) */
 		made: number;
 	};
+	resources: {
+		/** each of the land's resources that is not whole, by its id, in the order each first
+		 * changed (resources.ts) */
+		amounts: Record<string, ResourceAmount>;
+	};
+	marks: {
+		/** what the player marked to be taken, in the order marked (marks.ts) */
+		list: Mark[];
+	};
+}
+
+/** How much of a resource there is, where it is not whole (resources.ts): its own units `left`,
+ * what it bears by the way of taking it (registry.ts YieldDef, by id), the tick each amount that
+ * grows back next grows a unit (or a step of size), by the way of taking whose units they are, and
+ * while a unit that came back grows, its size (a share of grown: a felled tree's sapling; absent:
+ * grown). */
+export interface ResourceAmount {
+	left: number;
+	bears: Record<string, number>;
+	next: Record<string, number>;
+	size?: number;
+}
+
+/** What the player marked (marks.ts): a resource to be taken, or a building for one of its options;
+ * its id, the way of taking it (registry.ts YieldDef) or the option, and the tick it was marked at. */
+export interface Mark {
+	place: string;
+	action: string;
+	tick: number;
 }
 
 export interface SimState {
@@ -202,6 +235,10 @@ export interface IslandInput {
 	 * world/IslandRecord.ts, through grid.ts `recordInput`), which the rules
 	 * keep by id (resources.ts) and whose standing blocks the ground (places.ts) */
 	resources: readonly Resource[];
+	/** the units of each part of a resource, in the order they go, by its id, where they are not all
+	 * of one unit (the island's world/ResourceParts.ts `resourceParts`: an outcrop's stones); a resource
+	 * not listed is `full` parts of one unit */
+	parts?: Readonly<Record<string, readonly number[]>>;
 	/** the world's grids over the land (the island's world/WorldLand.ts `worldLand`), which its heights read */
 	grids: WorldGrids;
 	/** the ground people walk on, a byte per ground cell (grid.ts `topFromTiles`: the app takes it

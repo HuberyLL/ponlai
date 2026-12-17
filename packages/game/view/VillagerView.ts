@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { animate, FIGURE_HEIGHT, type Villager as Figure, TRAMPLE, type TrampleWalker } from '../../island/index.ts';
 import type { Sex } from '../../island/land.ts';
-import type { EntityId, GridApi, Villager } from '../sim/types.ts';
+import type { BuildingState, EntityId, GridApi, Villager } from '../sim/types.ts';
+import { BODY_DEPTH, sleeperAt } from './BedView.ts';
 
 // One islander on screen: the sim's body drawn by a loaded figure or a stand-in.
 //
@@ -15,9 +16,18 @@ import type { EntityId, GridApi, Villager } from '../sim/types.ts';
 // It parts the meadow (world/Trample.ts) along the positions it has shown, kept by the
 // game's clock for the trail's length (`record`, `track`): a paused game holds its trail, and a new
 // view (a game started or loaded) starts without one.
+// At rest at a place (GameView `restOf`) it turns toward what it works at, asleep on a bed it lies
+// on its back on the deck along it (BedView.ts `sleeperAt`), and asleep on the ground it lies back
+// where it stood: the figure laid down whole, still
+// idling, at once as the sleep begins and up again as it ends. Lying is a turn of the figure and
+// nothing of its own, so a figure with clips for work and sleep replaces it without loss.
 
 // real seconds a change of clip takes to blend
 const FADE = 0.35;
+
+/** Where a body rests while its islander does something at a place: a bed they lie on (on ground
+ * `ground`), or a point they face. */
+export interface Rest { bed?: BuildingState; ground?: number; flat?: boolean; face?: { x: number; z: number } }
 
 export class VillagerView implements TrampleWalker {
 
@@ -100,13 +110,24 @@ export class VillagerView implements TrampleWalker {
 	 * (years); swap: whether this frame may put on a body prepared for the age (FigureAge.ts swap),
 	 * which it returns once it has.
 	 */
-	update( v: Readonly<Villager>, age: number, grid: GridApi, alpha: number, realDt: number, factor: number, pace: number, swap: boolean ): boolean {
+	update( v: Readonly<Villager>, age: number, grid: GridApi, alpha: number, realDt: number, factor: number, pace: number, swap: boolean, rest: Rest | null = null ): boolean {
 
-		const gameDt = realDt * factor;
-		const x = v.prev.x + ( v.pos.x - v.prev.x ) * alpha;
-		const z = v.prev.z + ( v.pos.z - v.prev.z ) * alpha;
-		const y = grid.height( x, z );
-		const heading = Math.atan2( v.facing.x, v.facing.z );
+		const gameDt = realDt * factor, height = this.figure ? this.figure.height : FIGURE_HEIGHT;
+		let x = v.prev.x + ( v.pos.x - v.prev.x ) * alpha;
+		let z = v.prev.z + ( v.pos.z - v.prev.z ) * alpha;
+		let y = grid.height( x, z );
+		let heading = Math.atan2( v.facing.x, v.facing.z );
+		// on a bed, lying on its deck along it; at work, toward what they work at
+		const lying = rest?.bed ? sleeperAt( rest.bed, rest.ground ?? 0, height ) : rest?.flat ? { x, y: y + BODY_DEPTH, z, turn: heading } : null;
+		if ( lying ) {
+
+			( { x, y, z } = lying );
+			heading = lying.turn;
+			this.heading = heading;
+
+		} else if ( rest?.face && Math.hypot( rest.face.x - x, rest.face.z - z ) > 0.05 ) heading = Math.atan2( rest.face.x - x, rest.face.z - z );
+		const body = this.figure?.group ?? this.standIn;
+		if ( body ) body.rotation.x = lying ? - Math.PI / 2 : 0;
 		if ( Number.isNaN( this.heading ) ) {
 
 			// a new view (a game just started or loaded) shows the pose at once, paused or not
@@ -124,7 +145,9 @@ export class VillagerView implements TrampleWalker {
 		const walking = v.path !== null;
 		const f = this.figure;
 		let swapped = false;
-		this.centre.copy( this.root.position ).y += ( f ? f.height : FIGURE_HEIGHT ) / 2;
+		// (lying, the hips lie half a body along the bed from the feet)
+		if ( lying ) this.centre.set( x - Math.sin( heading ) * height / 2, y, z - Math.cos( heading ) * height / 2 );
+		else this.centre.copy( this.root.position ).y += height / 2;
 		if ( f ) {
 
 			f.age?.set( age );

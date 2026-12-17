@@ -2,12 +2,14 @@
 //
 // The stories (tools/game/play-game.mjs) show what happens to someone set up one way; this tries
 // the ways no one set up. It starts games from a seed with random islanders (sex, age, attributes,
-// needs, body temperature, health, lifespan and the fish they carry drawn from the whole of their
-// ranges, past the load limit too), some in a fixed air from far below to far above what a body
-// bears and some with a chest placed, lets the stand-in agent play them while now and then one of
-// them is told to put something down or to take from a pile at hand (MISCHIEF), and after every
-// tick checks the rules that hold whatever happens. Run it after a change to the islanders' or the
-// items' rules (packages/game/sim); it is part of `npm run check` at its default size.
+// needs, body temperature, health, lifespan and the dry branches they carry drawn from the whole of
+// their ranges, past the load limit too), some in a fixed air from far below to far above what a
+// body bears, some with a chest placed and some with a campfire placed, lets the stand-in agent play
+// them (building what is placed) while now and then one of them is told to put something down or to
+// take from a pile at hand, and a built fire with room is marked to be fed (MISCHIEF), and after
+// every tick checks the rules that hold whatever happens. Run it after a change to the islanders',
+// the items' or the supplies' rules (packages/game/sim); it is part of `npm run check` at its
+// default size.
 //
 // Usage:
 //   node tools/game/verify-invariants.mjs [--games 4] [--days 1] [--seed 1]
@@ -29,10 +31,17 @@
 //   the cause of a harm a registered state declares.
 // - harm: health fell only if some state's harm held for the body as the tick harmed it (its needs
 //   fallen and its temperature moved in the air: needs.ts, warmth.ts), and rose only if none held.
-// - items: of each kind, what the bags, the stores and the piles on the ground hold together
-//   changed only by what the tick's catches brought and its eating spent (the outcomes' `moved` of
-//   `do fish` and `use`: items.ts); every pile holds one kind, at most PILE_CAPACITY, on an open
-//   cell of its own (piles.ts).
+// - items: of each kind, what the bags, the stores, the sites and the piles on the ground hold
+//   together changed only by what the tick's eating spent and its feeding put into buildings (the
+//   outcomes' `moved` of `use` and `do feed`: items.ts), what the land gave (`gathered`) and what a
+//   building was made of (`built`'s `used`); every pile holds one kind, at most PILE_CAPACITY, on
+//   an open cell of its own (piles.ts).
+// - supply: a building of a kind that runs on a supply holds a number of it within 0..its kind's
+//   `runs.most`, never NaN, or none yet; one of a kind that runs on nothing holds no `stored`
+//   (supply.ts).
+// - taken: each resource of the land lost just the units the tick's takes named and grew back at
+//   most one unit by each way that grows (resources.ts); each take gave its way's items for each
+//   unit; no islander stands on blocked ground (regrowth waits for them).
 // And every ROUND_TRIP and at the end, round trip: the game saved, loaded and saved again is the
 // same bytes. At
 // each game's end, same seed: the game played again from its seed ends in the same save, with the
@@ -41,12 +50,12 @@
 // Planted faults: before the games, each check is shown to fail. A short game is played and, after
 // a tick, one fault is made by hand (a need above its top, a body changed with its states left as
 // they were, an attribute changed with its abilities left, health 0 left alive, a death without a
-// cause, health lost with nothing harming, a fish lost from a bag, a value a load replaces, a
-// replay that drifts); each
+// cause, health lost with nothing harming, a branch lost from a bag, a unit gone from the land, a
+// fire's supply made NaN, a value a load replaces, a replay that drifts); each
 // must be reported by its own check, or the tool fails.
 //
 // Output: on stdout a line for the planted faults, a line per game (its seed, islanders, a chest,
-// the piles made, deaths by cause, ticks checked), then `verify-invariants: all checks passed` with the count of assertions.
+// a campfire and the times it was lit, the piles made, deaths by cause, ticks checked), then `verify-invariants: all checks passed` with the count of assertions.
 // A broken rule prints the check's name, the game's seed, the tick and the islander on stderr.
 //
 // GPU lock and browser: neither. Cost: a few seconds at the default size, CPU only (Node 22.18+
@@ -63,11 +72,13 @@ import { statesOf, sameStates } from '../../packages/game/sim/states.ts';
 import { HEALTH_MAX, OLD_AGE } from '../../packages/game/sim/health.ts';
 import { NEED_MAX, fallNeeds } from '../../packages/game/sim/needs.ts';
 import { BODY_LIMITS, airAt, bearableRange, stepTemperature } from '../../packages/game/sim/warmth.ts';
-import { states } from '../../packages/game/sim/registry.ts';
+import { buildingKind, states, yieldsOf } from '../../packages/game/sim/registry.ts';
 import { ageOf } from '../../packages/game/sim/life.ts';
 import { act } from '../../packages/game/sim/agent.ts';
 import { placesAt } from '../../packages/game/sim/places.ts';
+import { mark } from '../../packages/game/sim/marks.ts';
 import { PILE_CAPACITY } from '../../packages/game/sim/piles.ts';
+import { eachOf } from '../../packages/game/sim/resources.ts';
 import { weightOf } from '../../packages/game/sim/items.ts';
 import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
 import { HOUR, input, placeFirst } from './game-fixture.mjs';
@@ -75,7 +86,8 @@ import { HOUR, input, placeFirst } from './game-fixture.mjs';
 // how often a game is saved, loaded and saved again (game seconds): a load builds the island's grid,
 // which is most of the tool's time
 const ROUND_TRIP = 8 * HOUR;
-// the chance a tick that one islander is told to put something down or take from a pile at hand
+// the chance a tick that one islander is told to put something down or take from a pile at hand,
+// and, apart, that a built fire with room is marked to be fed
 const MISCHIEF = 1 / 600;
 const USAGE = 'usage: node tools/game/verify-invariants.mjs [--games 4] [--days 1] [--seed 1] (see the header)';
 
@@ -111,7 +123,8 @@ function stream( seed ) {
 }
 
 /** A game's set-up from its seed: one to four islanders with every number of their bodies drawn
- * from its whole range, and an air fixed far from the bearable one in half the games. */
+ * from its whole range, an air fixed far from the bearable one in half the games, a chest placed in
+ * half and a campfire in half. */
 function setupOf( seed ) {
 
 	const r = stream( seed ), between = ( a, b ) => a + ( b - a ) * r();
@@ -124,16 +137,17 @@ function setupOf( seed ) {
 			needs: r(), temperature: between( BODY_LIMITS.low + 4, BODY_LIMITS.high - 2 ), health: between( 5, HEALTH_MAX ),
 			// some reach their lifespan within the game
 			lifespan: r() < 0.3 ? age + between( 0.2, 3 ) : null,
-			// up to past an ordinary adult's load limit
-			fish: Math.floor( r() * 40 ),
+			// dry branches, up to past an ordinary adult's load limit
+			branches: Math.floor( r() * 40 ),
 		};
 
 	} );
-	return { seed, bodies, air: r() < 0.5 ? null : between( - 10, 50 ), startHour: Math.floor( r() * 24 ), chest: r() < 0.5 };
+	return { seed, bodies, air: r() < 0.5 ? null : between( - 10, 50 ), startHour: Math.floor( r() * 24 ), chest: r() < 0.5, fire: r() < 0.5 };
 
 }
 
-/** A new game of a set-up, its bodies as drawn (each need a share of its top), the stand-in playing. */
+/** A new game of a set-up, its bodies as drawn (each need a share of its top), its blueprints placed,
+ * the stand-in playing. */
 function start( setup ) {
 
 	const sim = newGame( input, { seed: setup.seed, startHour: setup.startHour, bodies: setup.bodies.map( ( b ) => ( { sex: b.sex, age: b.age } ) ) } );
@@ -145,10 +159,11 @@ function start( setup ) {
 		v.temperature = b.temperature;
 		v.health = b.health;
 		if ( b.lifespan !== null ) v.lifespan = b.lifespan;
-		if ( b.fish ) v.bag = { fish: b.fish };
+		if ( b.branches ) v.bag = { branch: b.branches };
 
 	} );
 	if ( setup.chest ) placeFirst( sim );
+	if ( setup.fire ) placeFirst( sim, 'campfire' );
 	sim.airOverride = setup.air;
 	sim.knowStates();
 	sim.agent = new StandInAgent();
@@ -172,19 +187,60 @@ function holdings( sim ) {
 
 }
 
-/** What a tick's catches brought and its eating spent, by kind: the outcomes' `moved` of `do fish`
- * and `use` (the only rules that bring or spend items). */
+/** What a tick's eating spent and its feeding put into buildings, by kind: the outcomes' `moved` of
+ * `use` and `do feed`, what the land gave (`gathered`, all of it: the bag's and the ground's) and the materials
+ * built into a building (`built`'s `used`): the only rules that bring or spend items. */
 function madeAndSpent( events ) {
 
 	const delta = {};
+	const add = ( kind, n ) => delta[ kind ] = ( delta[ kind ] ?? 0 ) + n;
 	for ( const e of events ) {
 
+		if ( e.kind === 'gathered' ) add( e.item, e.count );
+		if ( e.kind === 'built' ) for ( const kind in e.used ?? {} ) add( kind, - e.used[ kind ] );
 		if ( e.kind !== 'outcome' || ! e.moved ) continue;
-		if ( ! ( e.call.tool === 'use' || ( e.call.tool === 'do' && e.call.args.action === 'fish' ) ) ) continue;
-		for ( const who in e.moved ) for ( const kind in e.moved[ who ] ) delta[ kind ] = ( delta[ kind ] ?? 0 ) + e.moved[ who ][ kind ];
+		if ( ! ( e.call.tool === 'use' || ( e.call.tool === 'do' && e.call.args.action === 'feed' ) ) ) continue;
+		for ( const who in e.moved ) for ( const kind in e.moved[ who ] ) add( kind, e.moved[ who ][ kind ] );
 
 	}
 	return delta;
+
+}
+
+/** Each resource's units by id, its own and what it bears together, for those not whole and those
+ * named (a whole one: its full and every bearing way's most). */
+function unitsOf( sim, ids ) {
+
+	const out = {};
+	for ( const id of ids ) {
+
+		const r = sim.resources.get( id );
+		out[ id ] = sim.resources.left( id ) + yieldsOf( r.kind ).filter( ( y ) => y.from === 'bears' ).reduce( ( n, y ) => n + sim.resources.available( r, y ), 0 );
+
+	}
+	return out;
+
+}
+
+/** The units of resources before a tick, from the amounts then (`amounts`, a copy): a resource
+ * not among them was whole. */
+function unitsBefore( sim, amounts, ids ) {
+
+	const out = {};
+	for ( const id of ids ) {
+
+		const r = sim.resources.get( id ), a = amounts[ id ];
+		out[ id ] = ( a?.left ?? r.full ) + yieldsOf( r.kind ).filter( ( y ) => y.from === 'bears' ).reduce( ( n, y ) => n + ( a?.bears[ y.id ] ?? y.most ), 0 );
+
+	}
+	return out;
+
+}
+
+/** The resources not whole now and what the tick's events took from (`gathered`), by id. */
+function touched( sim, events ) {
+
+	return new Set( [ ...Object.keys( sim.resources.amounts ), ...events.filter( ( e ) => e.kind === 'gathered' ).map( ( e ) => e.place ) ] );
 
 }
 
@@ -206,6 +262,15 @@ function mischief( sim, r ) {
 		act( sim, v.id, [ { tool: 'do', args: { action: 'take', place: pile.id, item: kind, count: 1 + Math.floor( r() * state.items[ kind ] ) } } ] );
 
 	}
+
+}
+
+/** Now and then, the player marks each building that runs on a supply to be fed (marks.ts: refused
+ * while it is not built, holds all it takes or is marked already). */
+function marking( sim, r ) {
+
+	if ( r() >= MISCHIEF ) return;
+	for ( const b of sim.state.buildings ) if ( buildingKind( b.kind ).runs ) mark( sim, b.id, 'feed' );
 
 }
 
@@ -231,8 +296,9 @@ function before( sim ) {
 }
 
 /** The broken rules after a tick, by check: [ { check, who, text } ]: `held` is what the island held
- * before it (`holdings`), `events` what it emitted. */
-function inspect( sim, was, deadBefore, held, events ) {
+ * before it (`holdings`), `units` the resources' units before it (`unitsBefore`, of those `touched`),
+ * `events` what it emitted. */
+function inspect( sim, was, deadBefore, held, units, events ) {
 
 	const found = [], tick = sim.state.systems.clock.tick;
 	const broken = ( check, who, text ) => found.push( { check, who, text } );
@@ -240,15 +306,40 @@ function inspect( sim, was, deadBefore, held, events ) {
 	for ( const kind of new Set( [ ...Object.keys( now ), ...Object.keys( held ), ...Object.keys( delta ) ] ) ) {
 
 		const expected = ( held[ kind ] ?? 0 ) + ( delta[ kind ] ?? 0 );
-		if ( ( now[ kind ] ?? 0 ) !== expected ) broken( 'items', null, `${ kind }: ${ now[ kind ] ?? 0 } held, ${ expected } expected (${ held[ kind ] ?? 0 } before, ${ delta[ kind ] ?? 0 } caught and eaten)` );
+		if ( ( now[ kind ] ?? 0 ) !== expected ) broken( 'items', null, `${ kind }: ${ now[ kind ] ?? 0 } held, ${ expected } expected (${ held[ kind ] ?? 0 } before, ${ delta[ kind ] ?? 0 } made and spent)` );
 
 	}
+	// the land: a resource lost the units its takes said, and grew at most one back by each way that
+	// grows; a take gave its way's items for each unit
+	const gathered = events.filter( ( e ) => e.kind === 'gathered' ), after = unitsOf( sim, Object.keys( units ) );
+	for ( const id of Object.keys( units ) ) {
+
+		const r = sim.resources.get( id ), taken = gathered.filter( ( e ) => e.place === id ).reduce( ( n, e ) => n + e.units, 0 );
+		const grew = after[ id ] - ( units[ id ] - taken ), ways = yieldsOf( r.kind ).filter( ( y ) => y.regrow > 0 ).length;
+		if ( grew < 0 || grew > ways ) broken( 'taken', null, `${ id }: ${ units[ id ] } units, ${ taken } taken, ${ after[ id ] } after` );
+
+	}
+	for ( const e of gathered ) {
+
+		const r = sim.resources.get( e.place ), y = yieldsOf( r.kind ).find( ( w ) => w.id === e.action );
+		if ( e.count !== e.units * eachOf( y, r ) || e.item !== y.item ) broken( 'taken', e.who, `${ e.units } units of ${ e.place } gave ${ e.count } ${ e.item }` );
+
+	}
+	// nothing stands under a body: every islander on an open cell (a pile is checked above)
+	for ( const v of sim.state.villagers ) if ( sim.grid.open[ sim.grid.indexAt( v.pos.x, v.pos.z ) ] !== 1 ) broken( 'taken', v.id, 'standing on blocked ground' );
 	const cells = new Set();
 	for ( const p of sim.state.piles ) {
 
 		const k = sim.grid.indexAt( p.x, p.z );
 		if ( Object.keys( p.items ).length !== 1 || weightOf( p.items ) > PILE_CAPACITY || sim.grid.open[ k ] !== 1 || cells.has( k ) ) broken( 'items', null, `${ p.id } ${ JSON.stringify( p.items ) } on cell ${ k }` );
 		cells.add( k );
+
+	}
+	// what a building holds of its supply: within its kind's most, or nothing for a kind that runs on none
+	for ( const b of sim.state.buildings ) {
+
+		const runs = buildingKind( b.kind ).runs;
+		if ( runs ? b.stored !== undefined && ! ( b.stored >= 0 && b.stored <= runs.most ) : 'stored' in b ) broken( 'supply', null, `${ b.id } (${ b.kind }) holds ${ b.stored } of ${ runs ? `${ runs.supply }, at most ${ runs.most }` : 'a supply it does not run on' }` );
 
 	}
 	for ( const v of sim.state.villagers ) {
@@ -305,8 +396,12 @@ function play( setup, days, fault = null, check = true ) {
 	for ( let t = 1; t <= end; t ++ ) {
 
 		const was = check ? before( sim ) : null, deadBefore = sim.state.systems.life.dead.length, held = holdings( sim );
+		// (the resources' amounts before the tick, from which their units are read after it, for those
+		// not whole and those a take names: unitsBefore)
+		const amounts = check ? structuredClone( sim.resources.amounts ) : null;
 		sim.step( 1 );
 		mischief( sim, r );
+		marking( sim, r );
 		const faulted = fault ? fault( sim, t ) : false;
 		const took = sim.take();
 		for ( const e of took ) events.push( JSON.stringify( e ) );
@@ -317,7 +412,7 @@ function play( setup, days, fault = null, check = true ) {
 			continue;
 
 		}
-		const found = inspect( sim, was, deadBefore, held, took );
+		const found = inspect( sim, was, deadBefore, held, unitsBefore( sim, amounts, touched( sim, took ) ), took );
 		if ( t % ROUND_TRIP === 0 || t === end || faulted ) found.push( ...roundTrip( sim ) );
 		if ( found.length ) return { sim, tick: t, found, events };
 		if ( sim.state.villagers.length === 0 ) return { sim, tick: t, found: check ? roundTrip( sim ) : [], events };
@@ -340,7 +435,7 @@ function sameSeed( setup, days, first, drift = null ) {
 {
 
 	// a short game of two grown islanders in an ordinary air, a fault made at the tick named
-	const setup = { seed: 11, startHour: 8, air: null, chest: false, bodies: [ 30, 40 ].map( ( age ) => ( { sex: 'male', age, attributes: { strength: 50, dexterity: 50, constitution: 50, athletics: 50 }, needs: 0.9, temperature: 37, health: HEALTH_MAX, lifespan: null, fish: 3 } ) ) };
+	const setup = { seed: 11, startHour: 8, air: null, chest: false, fire: true, bodies: [ 30, 40 ].map( ( age ) => ( { sex: 'male', age, attributes: { strength: 50, dexterity: 50, constitution: 50, athletics: 50 }, needs: 0.9, temperature: 37, health: HEALTH_MAX, lifespan: null, branches: 3 } ) ) };
 	const at = ( tick, make ) => ( sim, t ) => {
 
 		if ( t !== tick ) return false;
@@ -364,8 +459,17 @@ function sameSeed( setup, days, first, drift = null ) {
 		} ),
 		dead: at( 5, ( sim, v ) => sim.state.systems.life.dead.push( { id: v.id, name: v.name, sex: v.sex, born: v.born, died: sim.state.systems.clock.tick } ) ),
 		harm: at( 5, ( sim, v ) => v.health -= 1 ),
-		// as if a fish were lost on the way to the ground
-		items: at( 5, ( sim, v ) => v.bag.fish -= 1 ),
+		// as if a branch were lost on the way to the ground
+		items: at( 5, ( sim, v ) => v.bag.branch -= 1 ),
+		// a unit gone from the land with no one taking it
+		taken: at( 5, ( sim ) => {
+
+			const r = sim.resources.list.find( ( x ) => x.full > 0 );
+			sim.resources.amounts[ r.id ] = { left: r.full - 1, bears: {}, next: {} };
+
+		} ),
+		// the campfire's supply made no number
+		supply: at( 5, ( sim ) => sim.state.buildings.find( ( b ) => b.kind === 'campfire' ).stored = NaN ),
 		'round trip': at( 5, ( sim, v ) => v.attributes = { strength: 'strong' } ),
 	};
 	const caught = [];
@@ -401,7 +505,7 @@ for ( let g = 0; g < options.games; g ++ ) {
 	const causes = {};
 	for ( const d of run.sim.state.systems.life.dead ) causes[ d.cause ] = ( causes[ d.cause ] ?? 0 ) + 1;
 	const air = setup.air === null ? 'the island\'s air' : `air ${ setup.air.toFixed( 1 ) } °C`;
-	console.log( `game ${ setup.seed }: ${ setup.bodies.length } islanders aged ${ setup.bodies.map( ( b ) => Math.floor( b.age ) ).join( ', ' ) }, ${ air }${ setup.chest ? ', a chest' : '' }; ${ run.tick } ticks; ${ run.sim.state.systems.piles.made } piles made; deaths ${ Object.entries( causes ).map( ( [ c, n ] ) => `${ c } ${ n }` ).join( ', ' ) || 'none' }` );
+	console.log( `game ${ setup.seed }: ${ setup.bodies.length } islanders aged ${ setup.bodies.map( ( b ) => Math.floor( b.age ) ).join( ', ' ) }, ${ air }${ setup.chest ? ', a chest' : '' }${ setup.fire ? `, a campfire lit ${ run.events.filter( ( e ) => JSON.parse( e ).kind === 'started' ).length } times` : '' }; ${ run.tick } ticks; ${ run.sim.state.systems.piles.made } piles made; deaths ${ Object.entries( causes ).map( ( [ c, n ] ) => `${ c } ${ n }` ).join( ', ' ) || 'none' }` );
 
 }
 console.log( `verify-invariants: all checks passed (${ assertions() } assertions, ${ checked } ticks of ${ options.games } games)` );

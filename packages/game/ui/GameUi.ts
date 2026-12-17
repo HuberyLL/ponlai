@@ -17,6 +17,7 @@ import { Explain } from './Explain.ts';
 import { Flight } from './Flight.ts';
 import { Focus, type Subject } from './Focus.ts';
 import { Hint } from './Hint.ts';
+import { Marks } from './Marks.ts';
 import { setInkUnit } from './InkPath.ts';
 import type { KeyAction } from '../settings/PlayerSettings.ts';
 import { locale, onLanguage, t } from './i18n/i18n.ts';
@@ -39,7 +40,8 @@ import { tones } from './Veil.ts';
 //   Focus.ts       what the pointer is on and what is selected, and the light on it; Hint.ts, its
 //                  name beside the pointer
 //   Card.ts        the information card that stands beside what is selected (CardContent.ts: what
-//                  it says; Body.ts: an islander's readings)
+//                  it says and the actions on it; Body.ts: an islander's readings)
+//   Marks.ts       the player's marks, an icon standing over each thing marked to be taken
 //   Explain.ts     the explanation of whatever the pointer rests on, in every part
 //   Events.ts      what happened, down the right edge, a click taking the camera there (Flight.ts)
 //   People.ts      the islanders' marks: alerts, thinking, speech
@@ -116,6 +118,7 @@ export class GameUi {
 	private readonly explain: Explain;
 	private readonly hint: Hint;
 	private readonly events: Events;
+	private readonly marks: Marks;
 	// the subjects the cards show, the one closing too
 	private readonly subjects = new Map<string, Subject>();
 	private readonly feet = new Map<string, Foot>();
@@ -139,6 +142,8 @@ export class GameUi {
 		this.focus = new Focus( shared, context );
 		this.flight = new Flight( context.camera, context.canvas );
 		this.explain = new Explain( root, shared );
+		// (the marks under the words beside the pointer and the cards)
+		this.marks = new Marks( root, shared, this.focus, this.people.space );
 		this.hint = new Hint( root, shared, this.focus, this.people.space );
 		this.cards = new Cards( el( 'div', 'pl-cards', root ), context.canvas, this.people.space, this.explain, ( id ) => this.record.setOpen( true, id ) );
 		const hud = el( 'div', 'pl-hud', root );
@@ -218,6 +223,7 @@ export class GameUi {
 		this.focus.reset();
 		this.events.reset();
 		this.people.reset();
+		this.marks.reset();
 		this.speak.reset();
 		this.build.reset();
 		this.record.reset();
@@ -236,6 +242,7 @@ export class GameUi {
 		this.flight.update( this.shared.now );
 		this.focus.update();
 		this.people.update();
+		this.marks.update( innerWidth / this.shared.k, innerHeight / this.shared.k );
 		this.read();
 		this.events.update();
 		this.top.update();

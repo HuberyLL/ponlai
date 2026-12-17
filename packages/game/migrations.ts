@@ -51,6 +51,64 @@ export const MIGRATIONS: Migrations = {
 	// cannot make it (it reads no world): a save from before it holds none, and is read where its
 	// `land` is the generator's version, its island then filled as the game loads (save.ts).
 	29: ( save ) => save,
+	// 30 to 31: the land's resources are taken from and the player marks them (sim/resources.ts,
+	// sim/marks.ts): the systems `resources` (nothing taken yet: every resource whole) and `marks`
+	// (none). Building takes materials from this format on, a chest 20 branches brought to its site
+	// (its items) before work on it begins. A chest a save holds already begun (work done, under the
+	// chest's 3600 s) keeps going as it was: its site holds its 20 branches, which become part of it
+	// as it is finished, so nothing is made that stays. One only placed (no work yet) needs its
+	// branches brought, as a new one does; one built is built, its store as it was.
+	30: ( save ) => {
+
+		const systems = save.systems as Record<string, unknown> | undefined;
+		if ( systems === null || typeof systems !== 'object' ) return save;
+		systems.resources = { amounts: {} };
+		systems.marks = { list: [] };
+		for ( const thing of Array.isArray( save.things ) ? save.things as { kind?: unknown; state?: { worked?: unknown; items?: unknown } }[] : [] ) {
+
+			const worked = thing?.state?.worked;
+			if ( thing.kind === 'chest' && typeof worked === 'number' && worked > 0 && worked < 3600 ) thing.state!.items = { branch: 20 };
+
+		}
+		return save;
+
+	},
+	// 31 to 32: a felled tree grows back through sizes (sim/resources.ts), its amount keeping its
+	// `size` while it grows. Nothing to carry: no tree could be felled in a save of 31, so none of its
+	// amounts grows.
+	31: ( save ) => save,
+	// 32 to 33: fishing, the axe and making things by hand are gone, and a building may hold a supply
+	// (sim/supply.ts; none did before, so no building gains one). The fish and axes there were are
+	// taken away wherever they lay (bags, stores, sites, piles, what was handed over and not yet
+	// noticed); a pile left empty goes. An islander fishing, making something or walking to the
+	// shore stops and stands, and the record's entries naming a fish or an axe go.
+	32: ( save ) => {
+
+		const gone = [ 'fish', 'axe' ], drop = ( items: unknown ) => {
+
+			if ( items === null || typeof items !== 'object' ) return;
+			for ( const kind of gone ) delete ( items as Record<string, unknown> )[ kind ];
+
+		};
+		const things = Array.isArray( save.things ) ? save.things as { kind?: unknown; state?: Record<string, unknown> }[] : [];
+		for ( const thing of things ) {
+
+			const state = thing?.state;
+			if ( state === null || typeof state !== 'object' ) continue;
+			drop( state.bag );
+			drop( state.items );
+			for ( const n of Array.isArray( state.noticed ) ? state.noticed as { gave?: unknown }[] : [] ) drop( n?.gave );
+			if ( Array.isArray( state.noticed ) ) state.noticed = ( state.noticed as { gave?: object }[] ).filter( ( n ) => n?.gave === undefined || Object.keys( n.gave ).length > 0 );
+			const call = ( state.action as { call?: { tool?: unknown; args?: { action?: unknown; place?: unknown } } } | null )?.call;
+			if ( call && ( call.args?.place === 'shore' || call.args?.action === 'fish' || call.args?.action === 'craft' ) ) [ state.action, state.path ] = [ null, null ];
+
+		}
+		save.things = things.filter( ( t ) => t?.kind !== 'pile' || Object.keys( t.state?.items ?? {} ).length > 0 );
+		const record = save.record as { entries?: unknown } | undefined;
+		if ( record && Array.isArray( record.entries ) ) record.entries = ( record.entries as { kind?: unknown; text?: unknown }[] ).filter( ( e ) => e?.kind !== 'broke' && ! ( e?.kind === 'gave' && gone.includes( e.text as string ) ) );
+		return save;
+
+	},
 };
 
 /** A parsed save of format `from` brought to format `to` through `chain`; null when a step is

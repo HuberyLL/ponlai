@@ -7,22 +7,27 @@ import { stageOf } from '../sim/buildings.ts';
 import { buildingKinds } from '../sim/registry.ts';
 import type { BuildingState, Villager } from '../sim/types.ts';
 import { standIn } from './StandIn.ts';
+import { BedView } from './BedView.ts';
+import { CampfireView } from './CampfireView.ts';
 import { ChestView } from './ChestView.ts';
-import { PileView } from './PileView.ts';
+import { PileView, groupPiles } from './PileView.ts';
 import { SiteView } from './SiteView.ts';
-import { VillagerView, disposeFigure } from './VillagerView.ts';
+import { VillagerView, disposeFigure, type Rest } from './VillagerView.ts';
 
 // The game drawn into the island scene: its islanders, construction sites and buildings.
 //
 // The game drawn into the island scene: its islanders, the items lying on the ground (PileView) and
 // its buildings, each a construction site
 // (SiteView, the same stages for every kind) until it is built and then its kind's own model
-// (MODELS: ChestView), or, for a kind art has not drawn yet, its site finished (`modelOf`). Each
+// (MODELS: ChestView, BedView, CampfireView), or, for a kind art has not drawn yet, its site finished (`modelOf`). Each
 // frame it diffs the simulation's islanders and buildings by id (create, update, remove) and keeps
 // every view in place between frames, so a steady scene allocates nothing. The buildings cast into the sun's shadow map, which is redrawn only as the sun turns
 // (SunShadow.ts): whatever changes their shape (a site set down or grown by a piece, a building
 // finished) asks for a redraw. A prop may rise above everything the island grows, so each prop's
 // box grows the sun map's casters (GameViewOptions.holdOpaque).
+// An islander at work at a place that stands somewhere faces it, one asleep on a built bed lies on
+// it and one asleep on the ground lies where they stand (`restOf`, VillagerView): the rules turn a
+// body only as it walks and stand a sleeper beside the bed, and with no clip of their own for working or lying this is what the figure can show.
 //
 // First draws: a mesh whose material or vertex layout nothing on screen has drawn yet builds its
 // pipelines in the frame that first shows it, synchronously: the chest's model stalled the frame
@@ -80,24 +85,28 @@ export function propSamples(): THREE.Object3D[] {
 	samples = [];
 	for ( const { id: kind, work } of buildingKinds() ) {
 
-		const sample = ( worked: number ): BuildingState => ( { id: kind, kind, x: 0, z: 0, worked, items: {} } );
+		// (holding a supply, so a kind that runs on one stands as it does running: the campfire lit)
+		const sample = ( worked: number ): BuildingState => ( { id: kind, kind, x: 0, z: 0, worked, items: {}, stored: 1 } );
 		samples.push( modelOf( sample( work ), 0 ).mesh );
 		// its site half built (the marks, the frame, the pile)
 		samples.push( new SiteView( sample( work / 2 ), 0 ).mesh );
 
 	}
 	// and items lying on the ground, one of them
-	samples.push( new PileView( { id: 'pile', x: 0, z: 0, items: { fish: 1 } }, 0 ).mesh );
+	samples.push( new PileView( { id: 'pile', x: 0, z: 0, items: { stone: 1 } }, 0 ).mesh );
 	return samples;
 
 }
 
-/** A built building's model. */
-interface BuildingModel { readonly mesh: THREE.Mesh; dispose(): void }
+/** A built building's model; one that shows a state of the building (a fire lit) follows it each
+ * frame, saying whether its shape changed. */
+interface BuildingModel { readonly mesh: THREE.Mesh; update?( b: BuildingState ): boolean; dispose(): void }
 
 /** The finished models art has drawn, by building kind (sim/registry.ts BuildingDef). */
 const MODELS: Readonly<Record<string, ( b: BuildingState, ground: number ) => BuildingModel>> = {
 	chest: ( b, ground ) => new ChestView( b, ground ),
+	bed: ( b, ground ) => new BedView( b, ground ),
+	campfire: ( b, ground ) => new CampfireView( b, ground ),
 };
 
 /** A built building's model: its kind's own, else its site finished (the frame standing whole). */
@@ -218,7 +227,7 @@ export class GameView {
 			}
 			view.stamp = stamp;
 			if ( ! view.drawn && ! view.loading ) this.load( view, body.age );
-			if ( view.update( v, body.age, grid, sim.alpha, realDt, factor, pace, swap ) ) swap = false;
+			if ( view.update( v, body.age, grid, sim.alpha, realDt, factor, pace, swap, this.restOf( v ) ) ) swap = false;
 			view.record( state.systems.clock.tick + sim.alpha, this.options.ticksPerSecond() );
 
 		}
@@ -226,6 +235,23 @@ export class GameView {
 		if ( spares.size > 0 ) disposeSpares();
 		this.sweep( stamp );
 		if ( this.syncPlaces( stamp ) ) this.options.invalidateSunShadow();
+
+	}
+
+	// Where an islander's body rests while they do something at a place (the header): asleep on a
+	// built bed, lying on it, asleep anywhere else, lying where they are; at work at a place that stands somewhere (a resource, a building, a
+	// pile, another islander), facing it. None: as the rules turn them.
+	private restOf( v: Readonly<Villager> ): Rest | null {
+
+		const call = v.action?.call;
+		if ( call?.tool !== 'do' ) return null;
+		const { sim } = this.options, args = call.args as { action?: unknown; place?: unknown };
+		const b = sim.state.buildings.find( ( x ) => x.id === args.place );
+		if ( b && args.action === 'sleep' && stageOf( b ) === 'built' ) return { bed: b, ground: sim.grid.height( b.x, b.z ) };
+		if ( args.action === 'sleep' ) return { flat: true };
+		if ( typeof args.place !== 'string' ) return null;
+		const at = b ?? sim.resources.get( args.place ) ?? sim.state.piles.find( ( p ) => p.id === args.place ) ?? sim.villager( args.place )?.pos;
+		return at ? { face: { x: at.x, z: at.z } } : null;
 
 	}
 
@@ -280,7 +306,12 @@ export class GameView {
 			const ground = grid.height( b.x, b.z );
 			if ( stageOf( b ) === 'built' ) {
 
-				if ( draw.model ) continue;
+				if ( draw.model ) {
+
+					if ( draw.model.update?.( b ) ) changed = true;
+					continue;
+
+				}
 				draw.site?.dispose();
 				draw.site = null;
 				draw.model = modelOf( b, ground );
@@ -304,19 +335,21 @@ export class GameView {
 			changed = true;
 
 		}
+		const groups = groupPiles( state.piles );
 		for ( const p of state.piles ) {
 
 			let draw = this.piles.get( p.id );
+			const group = groups.get( p.id )!;
 			if ( draw && ! draw.draws( p ) ) {
 
 				draw.dispose();
 				draw = undefined;
 
 			}
-			if ( draw ) changed = draw.update( p ) || changed;
+			if ( draw ) changed = draw.update( p, group ) || changed;
 			else {
 
-				this.piles.set( p.id, draw = new PileView( p, grid.height( p.x, p.z ) ) );
+				this.piles.set( p.id, draw = new PileView( p, grid.height( p.x, p.z ), group ) );
 				this.add( draw.mesh );
 				changed = true;
 

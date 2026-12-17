@@ -2,8 +2,13 @@ import { ACTIONS, refuse, run } from './actions.ts';
 import { timeOf } from './clock.ts';
 import type { GameTime } from './clock.ts';
 import { weightOf } from './items.ts';
+import { pileById, nearestPiles } from './piles.ts';
 import { placesAt, placesFor } from './places.ts';
-import { needs } from './registry.ts';
+import { itemKinds, needs } from './registry.ts';
+import { nearestResources, resourcePlace } from './resources.ts';
+import { suppliesKnown } from './supply.ts';
+import { onPlaces, workOf } from './work.ts';
+import type { Work } from './work.ts';
 import { checkArgs } from './schema.ts';
 import type { Sim } from './Sim.ts';
 import type { ActionCall, ActionOutcome, ActionResult, EntityId, Items, Villager } from './types.ts';
@@ -22,9 +27,23 @@ import type { ActionCall, ActionOutcome, ActionResult, EntityId, Items, Villager
 // arguments it was refused for, so nothing unchecked reaches the state or the save.
 //
 // Perception is what a person would perceive, never the world's state (docs/design/game-design.md,
-// "Perception"): the time; the places and people in sight (within SIGHT, no occlusion yet), each
-// by its id and kind, and what shows on them, as numbers, with no positions or distances (never
-// the islander itself); the places stood at and their open `do` options; what others did to it
+// "Perception"): the time; the places and people in sight (within SIGHT, no occlusion yet), and the
+// island's buildings wherever they are (the islanders built them: what shows inside one, only while
+// at it; the options each offers and who is going to it or at it, from afar; one out of sight marked
+// `far`, the one hint of distance, as a person knows what lies across the island), and the piles
+// nearest it that hold what the work needs (a site's lack, what gives a supply a marked building
+// wants), wherever they lie (piles.ts `nearestPiles`), each by its id and kind, and what shows on them,
+// as numbers, with no positions or distances (never the islander itself); of the land's resources,
+// the nearest few of each kind with something to
+// take that it can walk to, wherever they are (resources.ts `nearestResources`: an islander knows
+// their island; never all of them), and those it stands at, each with what it gives and who is
+// going to it or at it; the work known to everyone (work.ts: the unfinished sites and the player's
+// marks, what each needs or gives, and who is on it); what answers each need, the
+// items whose use raises it and by how much (registry.ts ItemDef `answers`: `answers`, as people know
+// what quenches thirst); what gives each supply, the items and how much a piece (ItemDef
+// `supplies`: `supplies`, as people know what burns), beside the buildings that run on one, which
+// show whether they run, what they hold of it and what they lack (supply.ts); the places stood at and their
+// open `do` options; what others did to it
 // since its last thought (the words it heard, what was handed to it: Villager.noticed, each by
 // who, their name and the time); the body as one feels it: its needs and its health as whole
 // numbers, how warm it feels (FEELS: a word for where its body temperature stands, never the
@@ -41,12 +60,17 @@ export type ToolResult = ActionResult;
 
 export type ToolCall = ActionCall;
 
-/** A place in sight, by its id and kind, and what shows on it (a site's progress; inside a chest,
- * while at it; a pile's items; a person's name, age and what they are doing). */
+/** A place in sight (or a building anywhere), by its id and kind, and what shows on it (a site's progress and what it still
+ * needs; inside a chest, while at it; a pile's items; a person's name, age and what they are doing;
+ * what a resource gives, by each way of taking, and who is going to it or at it; who is going to a
+ * building or at it). A building also tells the `do` options it offers (`offers`), and one out of
+ * sight is `far`. */
 export interface SeenPlace {
 	place: string;
 	kind: string;
 	shows?: Record<string, unknown>;
+	offers?: string[];
+	far?: true;
 }
 
 /** The game's time of a tick: the day counted from 1, and the time of day to the minute. */
@@ -60,6 +84,14 @@ export interface Perception {
 	/** the day counted from 1, and the time of day to the minute */
 	time: PerceivedTime;
 	seen: SeenPlace[];
+	/** the work known to everyone: the unfinished sites, then the player's marks (work.ts) */
+	work: Work[];
+	/** what answers each need: by need, the items whose use raises it and by how much, in the order
+	 * the items were registered */
+	answers: Record<string, Items>;
+	/** what gives each supply: by supply, the items that give it and how much a piece, in the order
+	 * the items were registered */
+	supplies: Record<string, Items>;
 	/** the places stood at (usually one; none between places) and the `do` options each offers now */
 	atHand: { place: string; options: string[] }[];
 	/** what others did to it since its last thought, oldest first */
@@ -114,11 +146,48 @@ export function perceive( sim: Sim, body: Villager ): Perception {
 	const places = placesFor( sim, body );
 	const here = placesAt( sim, body, places );
 	const seen: SeenPlace[] = [];
+	const buildings = new Set( sim.state.buildings.map( ( b ) => b.id ) );
+	const on = onPlaces( sim );
 	for ( const place of places ) {
 
-		if ( place.distance( body.pos ) > SIGHT ) continue;
-		const shows = place.shows( here.includes( place ) );
-		seen.push( shows ? { place: place.id, kind: place.kind, shows } : { place: place.id, kind: place.kind } );
+		const far = place.distance( body.pos ) > SIGHT;
+		if ( far && ! buildings.has( place.id ) ) continue;
+		let shows = place.shows( here.includes( place ) );
+		if ( ! buildings.has( place.id ) ) {
+
+			seen.push( shows ? { place: place.id, kind: place.kind, shows } : { place: place.id, kind: place.kind } );
+			continue;
+
+		}
+		// a building: who is on it, the options it offers, whether it is out of sight
+		const by = on.get( place.id );
+		if ( by ) shows = { ...shows, by };
+		const building: SeenPlace = shows ? { place: place.id, kind: place.kind, shows, offers: Object.keys( place.options ) } : { place: place.id, kind: place.kind, offers: Object.keys( place.options ) };
+		if ( far ) building.far = true;
+		seen.push( building );
+
+	}
+	// the land's resources: the nearest with something to take, then those stood at
+	const known = new Set<string>();
+	const resources = [ ...nearestResources( sim, body.pos ).map( ( r ) => resourcePlace( sim, r ) ), ...here.filter( ( p ) => sim.resources.get( p.id ) ) ];
+	for ( const place of resources ) {
+
+		if ( known.has( place.id ) ) continue;
+		known.add( place.id );
+		const by = on.get( place.id );
+		seen.push( { place: place.id, kind: place.kind, shows: by ? { ...place.shows( false ), by } : place.shows( false )! } );
+
+	}
+	// the piles nearest it that hold what the work needs (a site's lack, what gives a supply a
+	// building wants), wherever they lie
+	const work = workOf( sim, on ), seenIds = new Set( seen.map( ( s ) => s.place ) ), supplies = suppliesKnown();
+	const wanted = work.flatMap( ( w ) => [ ...Object.keys( w.needs ?? {} ), ...Object.keys( w.wants ?? {} ).flatMap( ( s ) => Object.keys( supplies[ s ] ?? {} ) ) ] );
+	for ( const item of new Set( wanted ) ) for ( const pile of nearestPiles( sim, item, body.pos ) ) {
+
+		if ( seenIds.has( pile.id ) ) continue;
+		seenIds.add( pile.id );
+		const place = pileById( sim, pile.id )!;
+		seen.push( { place: place.id, kind: place.kind, shows: place.shows( here.some( ( h ) => h.id === pile.id ) )! } );
 
 	}
 	const startHour = sim.state.systems.clock.startHour;
@@ -131,11 +200,23 @@ export function perceive( sim: Sim, body: Villager ): Perception {
 	return structuredClone( {
 		time: timeOf( sim.state.systems.clock.tick, startHour ),
 		seen,
+		work,
+		answers: answersOf(),
+		supplies,
 		atHand: here.map( ( p ) => ( { place: p.id, options: Object.keys( p.options ).filter( ( o ) => p.options[ o ].open( sim ) ) } ) ),
 		noticed,
 		body: { ...perceivedNeeds( body ), health: Math.round( body.health ), feels: feeling( body.temperature ), states: sim.statesOf( body ).map( ( s ) => s.id ), bag: body.bag, load: tenth( weightOf( body.bag ) ), loadLimit: tenth( sim.loadLimit( body ) ), doing: body.action?.call ?? null },
 		last: body.last,
 	} );
+
+}
+
+// what answers each need, by need: the items whose use raises it and by how much
+function answersOf(): Record<string, Items> {
+
+	const out: Record<string, Items> = {};
+	for ( const item of itemKinds() ) for ( const need in item.answers ?? {} ) ( out[ need ] ??= {} )[ item.id ] = item.answers![ need ];
+	return out;
 
 }
 

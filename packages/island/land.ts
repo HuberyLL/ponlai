@@ -18,6 +18,7 @@ export { ISLAND_GRAPHICS } from './IslandQuality.ts';
 export { ISLAND_SETTINGS } from './IslandSettings.ts';
 export { LAND } from './world/LandLattice.ts';
 export type { LandLattice } from './world/LandLattice.ts';
+export { resourceParts } from './world/ResourceParts.ts';
 export type { Resource } from './world/Resources.ts';
 export { islandRecord, readIsland, recordWalk } from './world/IslandRecord.ts';
 export type { IslandRecord } from './world/IslandRecord.ts';

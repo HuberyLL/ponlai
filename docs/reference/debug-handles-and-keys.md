@@ -43,9 +43,11 @@ what moves), the island page's in `app/Diagnostics.ts`.
   at a size other than their size class's.
 - `__THREE_GAME_DIAGNOSTICS__.settled` is true once the paused page will draw the same frame from
   then on, and `settle` says why it is not true yet: [Test mode](test-mode.md), Settled.
-- `__PONLAI__.resources.show( left )` draws the island's resources at the units `left` of each,
-  by resource id (`{ 'stone:3,-2': 4 }`; an id not listed is full), as the game's rules leave
-  them. The contract is in `packages/island/world/ResourceView.ts`.
+- `__PONLAI__.resources.show( left, size )` draws the island's resources at the units `left` of
+  each, by resource id (`{ 'stone:3,-2': 4, 'pine:212,87': 0, 'bamboo:40,12': 3 }`; an id not
+  listed is full), and each tree and shrub at its `size` while it grows back (`{ 'pine:200,90': 0.5
+  }`, 0 to 1; an id not listed is grown), as the game's rules leave them. A load with the `amounts`
+  option draws the same. The contract is in `packages/island/world/ResourceView.ts`.
 - `__PONLAI__.placement()` returns what the drawn world stands on its land as its land job placed
   it (the culms, pines, palms, shrubs, outcrops and resources; a saved island's from its record)
   and `identity`, the land's name in the world cache.

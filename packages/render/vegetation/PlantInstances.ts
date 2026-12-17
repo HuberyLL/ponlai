@@ -58,6 +58,24 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 //   and in the cameras that draw it whole, so a change of the setting draws what a fresh load with
 //   it draws without laying the plants out again. Under thinning, the share kept is both shares'
 //   product.
+// - Sizes (`resize`): each plant stands at a size of its own, 1 (the default) as given, a share of
+//   it (a plant growing back: its height, scales, bow, width and reach times the size; its
+//   prototype, foot, turn, lean, wind's load and `look` as they were) or 0, hidden. One function
+//   writes a plant's slots (`writeSlot`), at load and on a running page, so the buffers are a
+//   function of the plants and their sizes alone: a size of 1 writes the slots a kind without sizes
+//   writes, to the bit, and a page resized on the run holds what a load at those sizes holds. A
+//   hidden plant keeps its slots, in its place (the draws, their order and the pool are a load's):
+//   its sphere's radius is -1, which no view's cull keeps, and every vertex of it lies at one point
+//   (its scales and height a tiny HIDDEN.scale, which keeps the vertex stage's divisions finite)
+//   HIDDEN.depth under its foot, under every orthographic camera's depth range, so the cameras that
+//   draw every plant whole (the sun's map, the rain's bake) draw nothing of it, not even a leaf's
+//   flutter at its foot. A resize writes the changed slots and uploads their ranges in place (three
+//   writes a storage buffer's update ranges to the GPU buffer it made: no new buffer, bind group or
+//   pipeline), culls every view again and keeps the stem widths the draws are listed by (`holds`) to
+//   what stands; the draws' boxes stay the plants' as given, which hold every size, so the sun's
+//   caster box is a load's whatever stands. What a plant's change makes stale beyond its own draws
+//   (the sun's map, the haze's shadow history, the rain's collision map: weather/RainCollision.ts
+//   `rebake`) is the caller's to redraw.
 // - A kind that casts into no map of the sun (`casts` false: the sea floor's plants, under the
 //   water) takes no part in the sun's map or the rain's bake; a map of its own draws it from a rest
 //   caster (`restCaster`: one level's every plant at rest, placed as the vertex stage places them,
@@ -282,7 +300,21 @@ const plantNormal = /*@__PURE__*/ Fn( ( [ n, s, tube, form, bend ]: [ V3, F, F, 
 	{ name: 'form', type: 'vec4' }, { name: 'bend', type: 'vec4' },
 ] } );
 
-type PlantRecord = { plant: PlantInstance; draw: PlantDraw };
+// a slot's record: the plant's place in the kind's list, and the draw
+type PlantRecord = { plant: number; draw: PlantDraw };
+
+/** A hidden plant (see the header): its scales and height, a power of two whose quotients the
+ * vertex stage takes stay finite and whose products round away on its foot, and how far under its
+ * foot its one point lies (m), past every orthographic camera's depth range. */
+export const HIDDEN = { scale: 2 ** - 100, depth: 1e4 } as const;
+
+/** `plant` at `size` of itself (0 < size <= 1; see the header): itself at 1. */
+export function sizedPlant( plant: PlantInstance, size: number ): PlantInstance {
+
+	if ( size === 1 ) return plant;
+	return { ...plant, height: plant.height * size, scale: plant.scale * size, girth: plant.girth * size, limb: plant.limb * size, bow: plant.bow * size, width: plant.width * size, reach: plant.reach * size };
+
+}
 
 /** A plant's rank for thinning (0..1): a hash of its foot (cm), so the plants kept are a fair subset
  * whatever their order. */
@@ -338,6 +370,26 @@ function cullListed( renderer: THREE.Renderer, camera: THREE.Camera, view: numbe
 // sway room round a plant's sphere and box (m), past what the wind bends it within the sphere
 const SWAY = 0.6;
 
+// the kind's buffers, a vec4 a slot each (`writeSlot`)
+const PAYLOAD = [ 'place', 'form', 'bend', 'look', 'level' ];
+// a resize uploads its slots' runs up to this many, past them the one run spanning them (each run is
+// a queue write a buffer: a world's amounts set at once would make thousands)
+const SPAN_RUNS = 256;
+
+// a size as a plant takes it: 0 to 1
+function checkedSize( size: number ): number {
+
+	if ( ! ( size >= 0 && size <= 1 ) ) throw new RangeError( `PlantInstances: a size of ${ size } (0 to 1)` );
+	return size;
+
+}
+
+function badSizes( given: number, plants: number ): never {
+
+	throw new RangeError( `PlantInstances: ${ given } sizes for ${ plants } plants` );
+
+}
+
 /** A kind's plants (see the header): its draws' meshes under `roots` (one root a part), drawn from
  * one cull. `material` makes each draw's material once the instances' nodes exist (`vertex`). */
 export class PlantInstances {
@@ -354,6 +406,13 @@ export class PlantInstances {
 	private readonly thinFrom: number;
 	// the share of the plants kept (see the header), and whether the plants carry their rank
 	private readonly share: THREE.UniformNode<'float', number> | null;
+	private readonly ranked: boolean;
+	// each plant's size (see the header), and its place among its prototype's plants: its slot in
+	// each of its prototype's draws past the draw's first
+	private readonly sizes: Float64Array;
+	private readonly placeOf: Int32Array;
+	// each prototype's standing plants' narrowest and widest stem as drawn (`holds`), kept by a resize
+	private readonly stems = new Map<number, { narrowest: number; widest: number }>();
 	// the far level's share in the switch's band and the draw's sign, a varying (`vertex`)
 	private fade: THREE.Node<'vec2'> | null = null;
 	// every draw's arguments for the cameras that draw every plant at its near level (see the
@@ -361,36 +420,32 @@ export class PlantInstances {
 	// render object whatever the camera (a count above 1 would key a mesh's program by the object)
 	private readonly whole: THREE.IndirectStorageBufferAttribute;
 
-	constructor( options: { name: string; parts: string[]; draws: PlantDraw[]; plants: PlantInstance[]; material: ( draw: PlantDraw, plants: PlantInstances ) => THREE.Material; thin?: boolean | { reference: number }; share?: THREE.UniformNode<'float', number>; casts?: boolean } ) {
+	constructor( options: { name: string; parts: string[]; draws: PlantDraw[]; plants: PlantInstance[]; material: ( draw: PlantDraw, plants: PlantInstances ) => THREE.Material; thin?: boolean | { reference: number }; share?: THREE.UniformNode<'float', number>; casts?: boolean; sizes?: ArrayLike<number> } ) {
 
 		this.draws = options.draws;
 		this.plants = options.plants;
 		const thin = this.thin = options.thin !== undefined && options.thin !== false;
-		const thinFrom = this.thinFrom = typeof options.thin === 'object' ? options.thin.reference : 1;
+		this.thinFrom = typeof options.thin === 'object' ? options.thin.reference : 1;
 		const share = this.share = options.share ?? null;
-		const ranked = thin || share !== null;
+		this.ranked = thin || share !== null;
+		this.sizes = new Float64Array( options.plants.length ).fill( 1 );
+		if ( options.sizes ) options.sizes.length === this.sizes.length ? this.sizes.set( Array.from( options.sizes, checkedSize ) ) : badSizes( options.sizes.length, this.sizes.length );
+		// each plant's place among its prototype's plants: its slot in each of its prototype's draws
+		const seen = new Map<number, number>();
+		this.placeOf = Int32Array.from( options.plants, ( p ) => {
+
+			const n = seen.get( p.prototype ) ?? 0;
+			seen.set( p.prototype, n + 1 );
+			return n;
+
+		} );
 		this.roots = options.parts.map( ( name ) => Object.assign( new THREE.Group(), { name } ) );
+		const thinFrom = this.thinFrom, ranked = this.ranked;
 		const payload: CullPayload<PlantRecord> = {
-			buffers: [ 'place', 'form', 'bend', 'look', 'level' ].map( ( name ) => ( { name, floats: 4, itemSize: 4 } ) ),
+			buffers: PAYLOAD.map( ( name ) => ( { name, floats: 4, itemSize: 4 } ) ),
 			origin: 'place',
-			write: ( r, i, arrays ) => {
-
-				const p = r.plant, d = r.draw;
-				arrays.place.set( [ p.x, p.y, p.z, p.yaw ], i * 4 );
-				arrays.form.set( [ p.scale, p.girth, p.limb, p.height ], i * 4 );
-				arrays.bend.set( [ p.lean, p.bow, p.load, ranked ? thinRank( p ) : 0 ], i * 4 );
-				arrays.look.set( p.look, i * 4 );
-				arrays.level.set( [ d.band[ 0 ], Math.min( d.band[ 1 ], 1e9 ), d.fade, p.width ], i * 4 );
-
-			},
-			sphere: ( r, _geometry, spheres, i ) => {
-
-				const p = r.plant, top = stemAxis( 1, p.height, p.lean, p.bow );
-				// (the main bend turns a point about the foot, keeping its distance: past the chord's
-				// half as the plant bows to the wind, so a share of its height besides)
-				spheres.set( [ p.x + Math.cos( p.yaw ) * top.out / 2, p.y + top.up / 2, p.z + Math.sin( p.yaw ) * top.out / 2, Math.hypot( top.out, top.up ) / 2 + 0.3 * p.height + this.reach( p ) + SWAY ], i * 4 );
-
-			},
+			write: ( r, i, arrays ) => this.writeSlot( r, i, arrays ),
+			sphere: ( r, _geometry, spheres, i ) => this.writeSphere( r, spheres, i ),
 			// a draw keeps its plants inside its band of the switch's start distance
 			// (`far`: the view's metres of distance per metre of stem width at the switch); a thinning
 			// kind's, those its share keeps past the reference (Lod.ts THIN); a kind with a share kept,
@@ -527,6 +582,85 @@ export class PlantInstances {
 
 	}
 
+	/** Plant `i`'s size (see the header): 1 as given, 0 hidden. */
+	size( i: number ): number {
+
+		return this.sizes[ i ];
+
+	}
+
+	/** Plant `i` as it stands, at its size; null where it is hidden. */
+	standing( i: number ): PlantInstance | null {
+
+		const size = this.sizes[ i ];
+		return size === 0 ? null : sizedPlant( this.plants[ i ], size );
+
+	}
+
+	/** Sets the sizes of the plants listed, each [ its place in the kind's list, its size from 0
+	 * (hidden) to 1 (as given) ], on a running page too (see the header): writes the slots of each
+	 * plant whose size changed and uploads them, and culls every view again. True when any size
+	 * changed: the caller then redraws what the plants cast into (the sun's map, the haze's shadow
+	 * history). */
+	resize( sizes: Iterable<readonly [ number, number ]> ): boolean {
+
+		const changed: number[] = [];
+		for ( const [ i, size ] of sizes ) {
+
+			if ( ! ( i >= 0 && i < this.sizes.length && Number.isInteger( i ) ) ) throw new RangeError( `PlantInstances: no plant ${ i } of ${ this.sizes.length }` );
+			const value = checkedSize( size );
+			if ( this.sizes[ i ] === value ) continue;
+			this.sizes[ i ] = value;
+			changed.push( i );
+
+		}
+		if ( changed.length === 0 ) return false;
+		// each changed plant's slot in each draw of its prototype, written as a load writes it
+		const arrays: Record<string, Float32Array> = {};
+		for ( const name of PAYLOAD ) arrays[ name ] = this.cull.buffer( name ).array as Float32Array;
+		const spheres = this.cull.buffer( 'spheres' ).array as Float32Array;
+		const slots: number[] = [], prototypes = new Set<number>();
+		for ( const i of changed ) {
+
+			const prototype = this.plants[ i ].prototype;
+			prototypes.add( prototype );
+			this.draws.forEach( ( draw, k ) => {
+
+				if ( draw.prototype !== prototype ) return;
+				const slot = this.cull.ranges[ k ].start + this.placeOf[ i ];
+				const record = { plant: i, draw };
+				this.writeSlot( record, slot, arrays );
+				this.writeSphere( record, spheres, slot );
+				slots.push( slot );
+
+			} );
+
+		}
+		// the slots' runs uploaded in place (three uploads a buffer's ranges at its next use and clears
+		// them), or past a few hundred runs the one run that spans them all
+		slots.sort( ( a, b ) => a - b );
+		let runs: [ number, number ][] = [];
+		for ( const slot of slots ) {
+
+			const last = runs[ runs.length - 1 ];
+			if ( last && slot <= last[ 0 ] + last[ 1 ] ) last[ 1 ] = Math.max( last[ 1 ], slot - last[ 0 ] + 1 );
+			else runs.push( [ slot, 1 ] );
+
+		}
+		if ( runs.length > SPAN_RUNS ) runs = [ [ slots[ 0 ], slots[ slots.length - 1 ] - slots[ 0 ] + 1 ] ];
+		for ( const name of [ ...PAYLOAD, 'spheres' ] ) {
+
+			const buffer = this.cull.buffer( name );
+			for ( const [ start, count ] of runs ) buffer.addUpdateRange( start * 4, count * 4 );
+			buffer.needsUpdate = true;
+
+		}
+		for ( const prototype of prototypes ) this.measureStems( prototype );
+		this.cull.invalidate();
+		return true;
+
+	}
+
 	/** What draws the plants at these places of the kind's list alone, as they stand in the wind:
 	 * for each, its near level's draws with their geometry (whole, one instance), material, draw
 	 * and slot, which a mesh takes as its `plantDraw` and `plantOnly` (post/Highlight.ts). */
@@ -534,9 +668,7 @@ export class PlantInstances {
 
 		return which.flatMap( ( i ) => {
 
-			const plant = this.plants[ i ];
-			let place = 0;
-			for ( let j = 0; j < i; j ++ ) if ( this.plants[ j ].prototype === plant.prototype ) place ++;
+			const plant = this.plants[ i ], place = this.placeOf[ i ];
 			return this.draws.flatMap( ( d, draw ) => {
 
 				if ( d.prototype !== plant.prototype || d.level !== 0 || d.band[ 0 ] !== 0 ) return [];
@@ -608,42 +740,101 @@ export class PlantInstances {
 	private batches( plants: PlantInstance[] ): CullBatchInput<PlantRecord>[] {
 
 		return this.draws.map( ( draw ) => ( {
-			records: plants.filter( ( p ) => p.prototype === draw.prototype ).map( ( plant ) => ( { plant, draw } ) ),
+			records: plants.flatMap( ( p, plant ) => p.prototype === draw.prototype ? [ { plant, draw } ] : [] ),
 			geometry: draw.geometry, blades: 1, floor: 1, caps: [ 1 ], bladeIndices: draw.geometry.index!.count,
 		} ) );
 
 	}
 
 	// whether `draw`'s band can hold any of its plants for a camera (see the header): the bounds of
-	// its plants' feet and stem widths against the band's distances, with a slack over the float
-	// rounding of the GPU's test
+	// its plants' feet and of its standing plants' stem widths as drawn (`stems`, which a resize keeps)
+	// against the band's distances, with a slack over the float rounding of the GPU's test
 	private holds( draw: PlantDraw, plants: PlantInstance[] ): DrawTest {
 
 		const feet = new THREE.Box3(), eye = new THREE.Vector3();
-		let narrowest = Infinity, widest = 0;
-		for ( const p of plants ) if ( p.prototype === draw.prototype ) {
-
-			feet.expandByPoint( eye.set( p.x, p.y, p.z ) );
-			narrowest = Math.min( narrowest, p.width );
-			widest = Math.max( widest, p.width );
-
-		}
+		for ( const p of plants ) if ( p.prototype === draw.prototype ) feet.expandByPoint( eye.set( p.x, p.y, p.z ) );
 		if ( feet.isEmpty() ) return () => false;
+		if ( ! this.stems.has( draw.prototype ) ) this.measureStems( draw.prototype );
+		const stems = this.stems.get( draw.prototype )!;
 		const [ from, to ] = draw.band, slack = 1e-3;
 		return ( camera ) => {
 
 			if ( ! ( camera as THREE.PerspectiveCamera ).isPerspectiveCamera ) return true;
+			// (every plant of the prototype hidden: none to hold)
+			if ( stems.widest === 0 ) return false;
 			eye.setFromMatrixPosition( camera.matrixWorld );
 			const far = viewSwitchScale( camera );
 			const x = Math.max( Math.abs( eye.x - feet.min.x ), Math.abs( eye.x - feet.max.x ) );
 			const y = Math.max( Math.abs( eye.y - feet.min.y ), Math.abs( eye.y - feet.max.y ) );
 			const z = Math.max( Math.abs( eye.z - feet.min.z ), Math.abs( eye.z - feet.max.z ) );
-			const holds = Math.hypot( x, y, z ) >= from * narrowest * far * ( 1 - slack ) && feet.distanceToPoint( eye ) < to * widest * far * ( 1 + slack );
+			const holds = Math.hypot( x, y, z ) >= from * stems.narrowest * far * ( 1 - slack ) && feet.distanceToPoint( eye ) < to * stems.widest * far * ( 1 + slack );
 			// (the render will draw the kind: its cull joins the view's one pass, `cullListed`)
 			if ( holds ) list( listed[ cullView( camera ) ], this );
 			return holds;
 
 		};
+
+	}
+
+	// the narrowest and widest stem of `prototype`'s standing plants as drawn (both 0 when none
+	// stands), into the object its draws' tests hold
+	private measureStems( prototype: number ): void {
+
+		let narrowest = Infinity, widest = 0;
+		this.plants.forEach( ( p, i ) => {
+
+			if ( p.prototype !== prototype || this.sizes[ i ] === 0 ) return;
+			const width = sizedPlant( p, this.sizes[ i ] ).width;
+			narrowest = Math.min( narrowest, width );
+			widest = Math.max( widest, width );
+
+		} );
+		const stems = this.stems.get( prototype );
+		const now = { narrowest: widest > 0 ? narrowest : 0, widest };
+		if ( stems ) Object.assign( stems, now );
+		else this.stems.set( prototype, now );
+
+	}
+
+	// slot `i`'s record (see the header): the plant at its size, or hidden
+	private writeSlot( r: PlantRecord, i: number, arrays: Record<string, Float32Array> ): void {
+
+		const size = this.sizes[ r.plant ], d = r.draw;
+		const p = size === 0 ? this.plants[ r.plant ] : sizedPlant( this.plants[ r.plant ], size );
+		if ( size === 0 ) {
+
+			const t = HIDDEN.scale;
+			arrays.place.set( [ p.x, p.y - HIDDEN.depth, p.z, p.yaw ], i * 4 );
+			arrays.form.set( [ t, 0, 0, t ], i * 4 );
+			arrays.bend.set( [ p.lean, 0, p.load, this.ranked ? thinRank( p ) : 0 ], i * 4 );
+
+		} else {
+
+			arrays.place.set( [ p.x, p.y, p.z, p.yaw ], i * 4 );
+			arrays.form.set( [ p.scale, p.girth, p.limb, p.height ], i * 4 );
+			arrays.bend.set( [ p.lean, p.bow, p.load, this.ranked ? thinRank( p ) : 0 ], i * 4 );
+
+		}
+		arrays.look.set( p.look, i * 4 );
+		arrays.level.set( [ d.band[ 0 ], Math.min( d.band[ 1 ], 1e9 ), d.fade, p.width ], i * 4 );
+
+	}
+
+	// slot `i`'s bounding sphere: every pose of the plant at its size; a radius of -1, which no
+	// view's cull keeps, for a hidden one
+	private writeSphere( r: PlantRecord, spheres: Float32Array, i: number ): void {
+
+		const size = this.sizes[ r.plant ];
+		if ( size === 0 ) {
+
+			spheres.set( [ 0, 0, 0, - 1 ], i * 4 );
+			return;
+
+		}
+		const p = sizedPlant( this.plants[ r.plant ], size ), top = stemAxis( 1, p.height, p.lean, p.bow );
+		// (the main bend turns a point about the foot, keeping its distance: past the chord's half as
+		// the plant bows to the wind, so a share of its height besides)
+		spheres.set( [ p.x + Math.cos( p.yaw ) * top.out / 2, p.y + top.up / 2, p.z + Math.sin( p.yaw ) * top.out / 2, Math.hypot( top.out, top.up ) / 2 + 0.3 * p.height + this.reach( p ) + SWAY ], i * 4 );
 
 	}
 

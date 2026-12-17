@@ -37,8 +37,8 @@ export interface RecordEntry {
 	who: RecordWho;
 	/** whom words were said to (the islanders' ids, or everyone), or whom something was given to */
 	to?: EntityId[] | 'all';
-	/** the words said; the item given; a building's kind; a need's id (sim/registry.ts); the age
-	 * one died at */
+	/** the words said; the item given; a building's kind; a need's id (sim/registry.ts);
+	 * the age one died at */
 	text?: string;
 	/** how many were given */
 	count?: number;
