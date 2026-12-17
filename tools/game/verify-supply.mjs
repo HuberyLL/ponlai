@@ -20,15 +20,17 @@
 //    (uses); it stops when it holds none, an event once, and then warms nothing (stops). Shown to
 //    anyone wherever they are: running, what it holds and the most, what it lacks when empty, that
 //    it warms (shows). Marked to be fed, the mark ends by itself once it is as full as it gets
-//    (mark ends). A kind that runs on nothing is not fed and holds nothing. The registry refuses an
+//    (mark ends); an option whose definition does not let the player mark it is refused a mark (not
+//    for marking). A kind that runs on nothing is not fed and holds nothing. The registry refuses an
 //    item giving a supply nobody registered and a kind that warms without running on one.
 // b. The campfire's numbers: built empty from its stones; a branch keeps it lit FUEL_PER_HOUR's share
 //    (forty minutes), a log ten hours and more (a night), a full fire FUEL_MOST / FUEL_PER_HOUR hours
 //    (burns); beside it (where an islander stands at it) the air is five degrees warmer and more
-//    (beside).
+//    (beside), and the air there (warmth.ts `airAt`) is warmer by as much than away from it.
 // c. The cold: a night of 16 °C, three islanders by a lit campfire left to themselves: at the
-//    night's end each stands where the fire's warmth brings the air within what a body with nothing
-//    on bears (to the fire); without the fire, all are chilled (chilled).
+//    night's end each stands where the air (warmth.ts `airAt`, the fire's warmth in it) is within
+//    what a body with nothing on bears (to the fire), and each body, cold at the start, warms out of
+//    the chilled state in the night (warmed); without the fire, all are chilled (chilled).
 // d. Fed by the stand-in: a campfire built empty and marked to be fed, nothing else to do: the
 //    islanders bring what burns and the mark ends by itself within the day, the fire lit (fed by
 //    hand).
@@ -59,7 +61,8 @@ import { StandInAgent } from '../../packages/game/sim/standin.ts';
 import { buildingKind, register } from '../../packages/game/sim/registry.ts';
 import { isMarked, mark, markRefusal } from '../../packages/game/sim/marks.ts';
 import { isRunning, storedOf, supplyShows, warmthAt } from '../../packages/game/sim/supply.ts';
-import { BEARABLE } from '../../packages/game/sim/warmth.ts';
+import { BEARABLE, airAt } from '../../packages/game/sim/warmth.ts';
+import { CHILLED_BELOW } from '../../packages/game/sim/content/condition.ts';
 import { act, perceive } from '../../packages/game/sim/agent.ts';
 import { statesOf } from '../../packages/game/sim/states.ts';
 import { FUEL_MOST, FUEL_PER_HOUR, WARMTH, WARMTH_RADIUS } from '../../packages/game/sim/content/campfire.ts';
@@ -75,6 +78,8 @@ const DAY = SECONDS_PER_GAME_DAY;
 const DAYS = 10, LOW = 3, OUT = 4;
 /** c: the night's air (°C) */
 const NIGHT_AIR = 16;
+/** c: the body temperature each islander starts the night at (°C): cold, as after a night in the open */
+const COLD_START = 35;
 assert.ok( NIGHT_AIR < BEARABLE.low, 'the night is below what a body with nothing on bears' );
 
 // content of the check's own: a lamp running on charge, which a cell gives
@@ -182,6 +187,12 @@ function storyA( { fault = {} } = {} ) {
 	const after = step( sim, 2 );
 	const ended = after.find( ( e ) => e.kind === 'unmarked' && e.place === b.id && e.done );
 	if ( ! ended || isMarked( sim, b.id, 'feed' ) ) list.push( { check: 'mark ends', text: `holds ${ storedOf( b ) }, ${ ended ? 'ended' : 'still marked' }` } );
+	// an option not for marking: refused; one its definition lets the player mark: taken
+	const unregister = register( { options: [ { id: 'glow', at: 'lamp', marked: fault.markable === true, make: () => ( { open: () => true, start: () => ( { ok: false, reason: 'not played' } ) } ) } ] } );
+	const other = builtNear( 'lamp', sim ).b;
+	const refusedMark = mark( sim, other.id, 'glow' );
+	unregister();
+	if ( refusedMark === null ) list.push( { check: 'not for marking', text: `${ other.id } marked for an option not for marking` } );
 	// a kind that runs on nothing: not fed, holds nothing
 	const chest = builtNear( 'chest' );
 	chest.v.bag = { cell: 2 };
@@ -220,7 +231,8 @@ function storyB( { fault = {} } = {} ) {
 	run( sim, { tool: 'do', args: { action: 'feed', place: b.id } } );
 	if ( fault.cold ) b.stored = 0;
 	const beside = warmthAt( sim, v.pos ), d = Math.hypot( v.pos.x - b.x, v.pos.z - b.z );
-	if ( beside < 5 || ! near( beside, isRunning( b ) ? WARMTH * ( 1 - d / WARMTH_RADIUS ) : 0, 1e-9 ) ) list.push( { check: 'beside', text: `${ beside.toFixed( 2 ) } degrees ${ d.toFixed( 2 ) } m from its middle` } );
+	const inAir = airAt( sim, v.pos ) - airAt( sim, { x: b.x + WARMTH_RADIUS + 1, z: b.z } );
+	if ( beside < 5 || ! near( inAir, beside, 1e-9 ) || ! near( beside, isRunning( b ) ? WARMTH * ( 1 - d / WARMTH_RADIUS ) : 0, 1e-9 ) ) list.push( { check: 'beside', text: `${ beside.toFixed( 2 ) } degrees ${ d.toFixed( 2 ) } m from its middle, ${ inAir.toFixed( 2 ) } more in the air than away from it` } );
 	return { list, text: `built empty of 3 stones; a branch burns ${ ( branch * 60 ).toFixed( 0 ) } min, a log ${ log.toFixed( 1 ) } h, full ${ full.toFixed( 1 ) } h; ${ beside.toFixed( 1 ) } degrees warmer ${ d.toFixed( 1 ) } m from it` };
 
 }
@@ -238,20 +250,35 @@ class Unknowing extends StandInAgent {
 
 }
 
-function storyC( { agent = new StandInAgent(), lit = true, air = NIGHT_AIR } = {} ) {
+function storyC( { agent = new StandInAgent(), lit = true, air = NIGHT_AIR, warmless = false } = {} ) {
 
 	const list = [], { sim, b } = builtNear( 'campfire' );
+	// (a fault: the kind declares no warmth)
+	const kind = buildingKind( 'campfire' ), warms = kind.warms;
+	if ( warmless ) delete kind.warms;
 	if ( lit ) b.stored = FUEL_MOST;
 	for ( const v of sim.state.villagers ) for ( const need of Object.keys( v.needs ) ) sim.setNeed( v.id, need, 100 );
+	for ( const v of sim.state.villagers ) v.temperature = COLD_START;
 	sim.agent = agent;
 	sim.airOverride = air;
-	step( sim, 10 * HOUR );
+	// the warmest each body got in the night
+	const warmest = new Map();
+	for ( let t = 0; t < 10 * HOUR; t ++ ) {
+
+		sim.step( 1 );
+		sim.take();
+		for ( const v of sim.state.villagers ) warmest.set( v.id, Math.max( warmest.get( v.id ) ?? - Infinity, v.temperature ) );
+
+	}
+	if ( warmless ) kind.warms = warms;
 	const chilled = sim.state.villagers.filter( ( v ) => statesOf( v ).some( ( s ) => s.id === 'chilled' || s.id === 'cold' ) );
 	// by the fire: where the air it adds brings the night within what a body with nothing on bears
-	const out = sim.state.villagers.filter( ( v ) => air + warmthAt( sim, v.pos ) < BEARABLE.low );
+	const out = sim.state.villagers.filter( ( v ) => airAt( sim, v.pos ) < BEARABLE.low );
 	if ( lit && out.length ) list.push( { check: 'to the fire', text: out.map( ( v ) => `${ v.id } ${ Math.hypot( v.pos.x - b.x, v.pos.z - b.z ).toFixed( 1 ) } m from it` ).join( ', ' ) } );
+	const cool = [ ...warmest ].filter( ( [ , t ] ) => t < CHILLED_BELOW );
+	if ( lit && cool.length ) list.push( { check: 'warmed', text: `${ cool.map( ( [ id, t ] ) => `${ id } at ${ t.toFixed( 2 ) } °C at most` ).join( ', ' ) } by the fire` } );
 	if ( ! lit && chilled.length !== sim.state.villagers.length ) list.push( { check: 'chilled', text: `without a fire at ${ air } °C only ${ chilled.length } chilled` } );
-	return { list, text: lit ? `ten hours at ${ NIGHT_AIR } °C: all three by the fire, ${ chilled.length } still chilled as they warm` : `ten hours at ${ NIGHT_AIR } °C without a fire: all three chilled` };
+	return { list, text: lit ? `ten hours at ${ NIGHT_AIR } °C: all three by the fire at the end, where the air is ${ Math.min( ...sim.state.villagers.map( ( v ) => airAt( sim, v.pos ) ) ).toFixed( 1 ) } °C and more; each body warmed from ${ COLD_START } to ${ Math.min( ...warmest.values() ).toFixed( 2 ) } °C and more (${ chilled.length } chilled at the end)` : `ten hours at ${ NIGHT_AIR } °C without a fire: all three chilled` };
 
 }
 
@@ -395,14 +422,23 @@ for ( const [ story, tell ] of [ [ 'a', storyA ], [ 'b', storyB ], [ 'c', storyC
 	caught( 'a', 'uses', storyA( { fault: { slow: true } } ).list );
 	caught( 'a', 'stops', storyA( { fault: { restart: true } } ).list );
 	caught( 'a', 'mark ends', storyA( { fault: { stuck: true } } ).list );
+	caught( 'a', 'not for marking', storyA( { fault: { markable: true } } ).list );
 	caught( 'b', 'burns', storyB( { fault: { fast: true } } ).list );
 	caught( 'b', 'beside', storyB( { fault: { cold: true } } ).list );
 	caught( 'c', 'to the fire', storyC( { agent: new Unknowing() } ).list );
+	caught( 'c', 'warmed', storyC( { warmless: true } ).list );
 	caught( 'c unlit', 'chilled', storyC( { lit: false, air: BEARABLE.low + 5 } ).list );
 	caught( 'd', 'fed by hand', storyD( { agent: new Wantless() } ).list );
 	caught( 'e', 'kept lit', storyE( { player: () => {} } ).list );
 	caught( 'e', 'alive', storyE( { agent: () => new StandInAgent( ( _who, call ) => call.tool === 'use' ) } ).list );
-	caught( 'e same', 'same', storyESame( { nudge: ( sim ) => sim.state.systems.rng.state += 1 } ).list );
+	// (the loaded game's agent waits a minute once, then thinks as before: the game, not its save, differs)
+	caught( 'e same', 'same', storyESame( { nudge: ( sim ) => {
+
+		const agent = sim.agent;
+		let once = true;
+		sim.agent = { think: ( p, who ) => once ? ( once = false, [ { tool: 'wait', args: { seconds: 60 } } ] ) : agent.think( p, who ) };
+
+	} } ).list );
 	console.log( `planted faults: each caught by its own expectation (${ planted.join( ', ' ) })` );
 
 }

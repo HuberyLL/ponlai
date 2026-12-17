@@ -31,7 +31,8 @@ header.
      layers](../../../../docs/reference/architecture-rules.md#rule-5-generic-generation), rule 5;
      options open wherever one stands are registered at the kind `ground`, [sleep.ts](sleep.ts));
    - an option at a kind of place (`OptionDef`, with `open`, `start`, `holds` when standing at the
-     place is not enough, `during` and `finish`);
+     place is not enough, `during` and `finish`, and `marked` when the player may mark a building
+     for it, [marks.ts](../marks.ts));
    - a kind of building (`BuildingDef`: its footprint, its work, its store, and the `materials` a
      site takes before it is worked on, [build.ts](build.ts)); a facility also says the supply it
      runs on, how much it uses an hour and the most it holds (`runs`), and what it does while it

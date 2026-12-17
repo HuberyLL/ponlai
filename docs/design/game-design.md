@@ -343,19 +343,19 @@ the palms offer picking their coconuts.
   is not the islanders' own (felling) is taken only where marked; marking a resource that offers
   nothing to take is refused with a reason. A marked clump is felled whole.
 - **Heavy and light**: a piece of 8 kg or more (a stone) is heavy. Heavy things stay in piles where
-  they were taken and move only for a site that needs them; light things (a branch, a coconut) are
-  kept in a chest. A pile of light things is work to carry in while a built chest has room for a
-  piece of it.
+  they were taken and move only for work that needs them (a site's materials, a fire's fuel); light
+  things (a branch, a coconut) an islander carries go to a chest with room.
 - **What the stand-in does**: until the language model thinks for them, the islanders follow a
   few plain rules, the first that gives something to do: eat or drink when a need has fallen by at
   least what one coconut gives; sleep when tired, in a free bed if there is one, else by a lit fire
-  if they feel the cold, else where they stand; then the player's work in its order (bring a
-  site's materials and build it, take from what is marked, add fuel to a fire marked for it); then
-  put a light thing they carry into a chest with room, and leave a heavy one where they stand;
-  otherwise wait, by a lit fire if they feel the cold. They fetch what they need from where they
-  stand, else the nearest pile they see, else a chest, else the nearest resource that gives it.
-  They know no time of day, keep no stock, do not divide the work by who is who, and neither talk
-  nor give (`packages/game/sim/standin.ts`).
+  if they feel the cold, else where they stand; feeling the cold, go to a lit fire and wait there;
+  then the player's work in its order (bring a site's materials and build it, take from what is
+  marked, add fuel to a fire marked for it, the piece that gives the most fuel first); then put a
+  light thing they carry into a chest with room, and leave a heavy one where they stand; otherwise
+  wait. They fetch what they need from where they stand, else the first pile they see that holds
+  it, else a chest, else the first resource they see that gives it. They know no time of day, keep
+  no stock, do not divide the work by who is who, and neither talk nor give
+  (`packages/game/sim/standin.ts`).
 
 ### Facilities and fuel
 
@@ -370,7 +370,8 @@ An item says what a piece of it gives: a dry branch 1 unit of fuel, a culm lengt
   then.
 - `do( feed )` at a facility puts in what the bag carries that gives its supply, a whole piece at a
   time while it has room for it; what does not fit stays in the bag. The player marks a facility on
-  its card to be fed, and the mark ends by itself when it is as full as it gets.
+  its card to be fed, and the mark ends by itself when it is as full as it gets. An option is for
+  marking only where its definition says so: feeding a fire is, sleeping in a bed is not.
 - A facility that runs out stops, and one fed again starts: each is an event the record keeps.
 - Every islander knows, wherever they are, whether a facility runs, what it holds and the most it
   holds, what it lacks when empty, and whether it warms.

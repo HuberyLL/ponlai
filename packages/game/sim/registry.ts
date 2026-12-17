@@ -92,6 +92,9 @@ export interface OptionDef<S = never> {
 	id: string;
 	at: string;
 	make( subject: S ): PlaceOption;
+	/** whether the player may mark a building for it, meaning "do it until it is no longer open"
+	 * (marks.ts); none: it cannot be marked */
+	marked?: boolean;
 }
 
 /** A kind of building the player can place (buildings.ts). */
@@ -331,6 +334,14 @@ export function optionsAt( at: string, subject: unknown ): Record<string, PlaceO
 	const options: Record<string, PlaceOption> = {};
 	for ( const o of OPTIONS ) if ( o.at === at ) options[ o.id ] = ( o.make as ( subject: unknown ) => PlaceOption )( subject );
 	return options;
+
+}
+
+/** Whether an option at any of the kinds of place named may be marked by the player (OptionDef
+ * `marked`). */
+export function markable( at: readonly string[], id: unknown ): boolean {
+
+	return OPTIONS.some( ( o ) => o.id === id && at.includes( o.at ) && o.marked === true );
 
 }
 

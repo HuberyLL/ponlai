@@ -1,7 +1,7 @@
 import type { Resource } from '../../island/land.ts';
 import { buildingById } from './buildings.ts';
 import { reachable } from './resources.ts';
-import { yieldOf, yieldsOf } from './registry.ts';
+import { markable, yieldOf, yieldsOf } from './registry.ts';
 import type { Sim } from './Sim.ts';
 
 // The player's marks: what the islanders are asked to take or do, known to everyone.
@@ -18,7 +18,9 @@ import type { Sim } from './Sim.ts';
 // checked at the entrance; the rules refuse with a reason (`markRefusal`): no such resource,
 // nothing that can be taken from its kind yet (no way of taking registered for it: a tree today),
 // a way its kind does not have, nothing left to take, no way to walk there, or marked already; no
-// such building, an option it does not offer, one not open now (nothing to do), or marked already.
+// such building, an option it does not offer, one its definition does not let the player mark
+// (registry.ts OptionDef `marked`: feeding a fire may be, sleeping in a bed not), one not open now
+// (nothing to do), or marked already.
 // A mark set or cleared is an event (events.ts `marked`, `unmarked`); a mark ends by itself once its
 // way has nothing left to take there (`endSpent`, after every take), or once its building's option
 // is no longer open (`endDone`, every tick: the fire fed full), its event saying so (`done`). The
@@ -60,6 +62,7 @@ function buildingRefusal( sim: Sim, place: string, action: string | undefined ):
 	const b = buildingById( sim, place );
 	if ( ! b ) return `There is no ${ place } on the island`;
 	if ( action === undefined || ! Object.hasOwn( b.options, action ) ) return `${ place } offers no ${ action ?? 'option' }`;
+	if ( ! markable( [ 'building', b.kind ], action ) ) return `${ action } at ${ place } is not for marking`;
 	if ( isMarked( sim, place, action ) ) return `${ place } is marked to ${ action } already`;
 	if ( ! b.options[ action ].open( sim ) ) return `Nothing to ${ action } at ${ place } now`;
 	return null;

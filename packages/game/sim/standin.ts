@@ -20,23 +20,24 @@ import type { Work } from './work.ts';
 // 2. Sleep when tired (energy below TIRED), until rested: in a free bed (a building that offers
 //    `sleep` and that nobody is on); else, feeling the cold, beside a lit building that warms; else
 //    where it stands.
-// 3. The work the player set (Perception `work`, in its order; the first it can do something for):
+// 3. Keep warm: feeling the cold (Perception body `feels` chilly or freezing) with a lit building
+//    that warms in sight (one that shows it runs and warms), it goes to it, and at it waits there.
+// 4. The work the player set (Perception `work`, in its order; the first it can do something for):
 //    a site's lack is fetched and put in (what is already on its way not counted), and a site that
 //    lacks nothing is built; a marked resource is taken from; a marked building is fed what gives its
 //    supply (Perception `supplies`, what gives the most a piece first), fetched as a site's lack is,
 //    until what it carries fills the building's room or there is no more to fetch.
-// 4. What it carries that no work needs: a light thing goes into a store with room (a building that
+// 5. What it carries that no work needs: a light thing goes into a store with room (a building that
 //    offers `take`), the next one when the one it stands at has none, and lies where it stands when
 //    none has; a heavy thing lies where it stands.
-// 5. Otherwise, at a lit building that warms, it waits there; feeling the cold, it goes to one; else
-//    it waits where it stands.
+// 6. Otherwise it waits where it stands.
 //
-// Fetching an item: from a pile, a store or a resource it stands at; else from the nearest pile it sees that
-// holds it; else, carrying none of it yet, from a store (its contents show only there); else from
-// the nearest resource that gives it by a way it may take (its own, or marked). A store is looked
-// into only when it has just looked into none, so it never walks from one store to another and
-// back. A call refused at
-// its last thought is not made again at once, and a place it could not walk to is passed over.
+// Fetching an item: from a pile, a store or a resource it stands at; else from the first pile it sees
+// that holds it (the Perception gives no distances: in the order seen); else, carrying none of it
+// yet, from a store (its contents show only there); else from the first resource it sees that gives
+// it by a way it may take (its own, or marked). A store is looked into only when it has just looked
+// into none, so it never walks from one store to another and back. A call refused at its last
+// thought is not made again at once, and a place it could not walk to is passed over.
 // What the player keeps an islander from (`refuses`, tools/game/play-game.mjs `--forbid`) it never
 // chooses. There is no time of day in it, no stock kept, no share of the work by who is who, no
 // speech and no giving.
@@ -93,7 +94,7 @@ class Thought {
 
 	decide(): ToolCall {
 
-		for ( const rule of [ () => this.eat(), () => this.sleep(), () => this.work(), () => this.store(), () => this.idle() ] ) {
+		for ( const rule of [ () => this.eat(), () => this.sleep(), () => this.warm(), () => this.work(), () => this.store() ] ) {
 
 			const call = rule();
 			if ( call ) return call;
@@ -229,7 +230,7 @@ class Thought {
 
 	}
 
-	// 3: the work the player set
+	// 4: the work the player set
 	private work(): ToolCall | null {
 
 		for ( const w of this.p.work ) {
@@ -287,7 +288,7 @@ class Thought {
 
 	}
 
-	// 4: what it carries that no work needs
+	// 5: what it carries that no work needs
 	private store(): ToolCall | null {
 
 		const wanted = this.wanted(), loose = Object.keys( this.p.body.bag ).filter( ( item ) => ! wanted.has( item ) );
@@ -309,11 +310,13 @@ class Thought {
 
 	}
 
-	// 5: nothing to do
-	private idle(): ToolCall | null {
+	// 3: cold
+	private warm(): ToolCall | null {
 
-		const fire = this.fire(), call = fire && ! this.at( fire.place ) && cold( this.p ) ? go( fire.place ) : null;
-		return this.fresh( call ) ? call : wait( IDLE );
+		const fire = cold( this.p ) ? this.fire() : undefined;
+		if ( ! fire ) return null;
+		const call = this.at( fire.place ) ? wait( IDLE ) : go( fire.place );
+		return this.fresh( call ) ? call : null;
 
 	}
 

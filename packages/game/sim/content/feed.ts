@@ -17,6 +17,9 @@ import type { BuildingState, Items } from '../types.ts';
 //   goes in, saying why: not built, it runs on nothing, it holds all it takes, the bag holds nothing
 //   that gives it (or less of the item named than the count), or no whole piece of it fits.
 //
+// The player may mark a building for it (registry.ts OptionDef `marked`): fed until it holds all it
+// takes.
+//
 // It names no supply and no kind: a fire fed fuel and anything else that runs on a supply are fed
 // alike.
 
@@ -49,5 +52,5 @@ register( { options: [
 			return { ok: true, value: `put ${ words( put ) } in ${ b.id }` };
 
 		},
-	} ) },
+	} ), marked: true },
 ] } );
