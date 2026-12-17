@@ -171,7 +171,7 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | Whether the game's page shows the rules' weather as its clock runs, and holds a weather the address sets | `tools/game/verify-game-sky.mjs` |
 | The items' weights: the load limit by strength and states, the walk a load slows, the bag's and the chest's capacity in kilograms, putting down, the piles on the ground, what the dead carried | `tools/game/verify-items.mjs` |
 | What holds at every tick of any game: ranges, states and abilities as the body's, the dead and their causes, health lost only to harm, the items adding up and the piles' shape, the land's resources taken only as told, a save's round trip, the same seed's replay | `tools/game/verify-invariants.mjs` |
-| Whether the islanders gather, fill and build sites, take what is marked, share the work and let go of what is gone, and whether what they take grows back | `tools/game/verify-gathering.mjs` |
+| Whether the islanders gather, fill and build sites, take what is marked, keep heavy things in piles and carry light ones in, share the work, sleep by night and let go of what is gone, and whether what they take grows back | `tools/game/verify-gathering.mjs` |
 | The game's save: a round trip of the simulation, the save file and its shape, defaults, the upgrade chain, the slot's writes and backups, the sample saves | `tools/game/verify-save.mjs` |
 | Whether the page builds and plays a saved game's island from the save's record, not from today's generator | `tools/game/verify-saved-island.mjs` |
 | No player-facing word in the code, and each language's drift | `tools/game/verify-i18n.mjs` |

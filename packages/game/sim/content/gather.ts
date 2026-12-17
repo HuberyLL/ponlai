@@ -16,13 +16,15 @@ import { SECONDS_PER_GAME_DAY } from '../types.ts';
 //   the outcrop again in PIECE_REGROW, one piece at a time.
 // - branch: BRANCH_WEIGHT, a dry fallen branch about 1.5 m long and 4 cm thick (1.9 litres of dry
 //   wood at about 500 kg/m3). From what a shrub `bears`: at most BRANCHES_PER_SHRUB of dead wood in
-//   and under it, each picked out in BRANCH_WORK of fine (dexterity) work, and one more falls every
-//   BRANCH_REGROW, so a shrub picked bare is whole again in three days.
+//   and under it, as a shrub of a metre or two drops and holds half a dozen dead sticks, each picked
+//   out in BRANCH_WORK of fine (dexterity) work, and one more falls every BRANCH_REGROW, so a shrub
+//   picked bare is whole again in six days.
 //
 // The loads: an ordinary adult at their peak carries 30 kg (abilities.ts LOAD_AT_PEAK): three
 // stones, a piece's worth, or thirty branches, more than a chest's twenty (chest.ts). A weaker
 // islander takes two of a piece's stones and leaves the third lying by the outcrop (resources.ts);
-// a trip for stones is a piece, a trip for a chest's branches seven shrubs.
+// a trip for stones is a piece, a trip for a chest's branches four shrubs. A stone is heavy and a
+// branch light (work.ts HEAVY): stones stay in piles by the outcrop, branches go to a chest.
 
 /** a stone's weight (kg) */
 export const STONE_WEIGHT = 10;
@@ -35,7 +37,7 @@ export const PIECE_REGROW = 3 * SECONDS_PER_GAME_DAY;
 /** a dry branch's weight (kg) */
 export const BRANCH_WEIGHT = 1;
 /** the dry branches a whole shrub bears */
-export const BRANCHES_PER_SHRUB = 3;
+export const BRANCHES_PER_SHRUB = 6;
 /** the work of picking out a branch (game seconds of an ordinary adult's) */
 export const BRANCH_WORK = 60;
 /** the game seconds a shrub takes to bear another branch */

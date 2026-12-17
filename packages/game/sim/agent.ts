@@ -2,6 +2,7 @@ import { ACTIONS, refuse, run } from './actions.ts';
 import { timeOf } from './clock.ts';
 import type { GameTime } from './clock.ts';
 import { weightOf } from './items.ts';
+import { pileById, nearestPiles } from './piles.ts';
 import { placesAt, placesFor } from './places.ts';
 import { needs } from './registry.ts';
 import { nearestResources, resourcePlace } from './resources.ts';
@@ -27,7 +28,8 @@ import type { ActionCall, ActionOutcome, ActionResult, EntityId, Items, Villager
 // Perception is what a person would perceive, never the world's state (docs/design/game-design.md,
 // "Perception"): the time; the places and people in sight (within SIGHT, no occlusion yet), and the
 // island's buildings wherever they are (the islanders built them: what shows inside one, only while
-// at it), each by its id and kind, and what shows on them, as numbers, with no positions or
+// at it), and the piles nearest it that hold what a site needs, wherever they lie (piles.ts
+// `nearestPiles`), each by its id and kind, and what shows on them, as numbers, with no positions or
 // distances (never the islander itself); of the land's resources, the nearest few of each kind with something to
 // take that it can walk to, wherever they are (resources.ts `nearestResources`: an islander knows
 // their island; never all of them), and those it stands at, each with what it gives and who is
@@ -144,6 +146,16 @@ export function perceive( sim: Sim, body: Villager ): Perception {
 		seen.push( { place: place.id, kind: place.kind, shows: by ? { ...place.shows( false ), by } : place.shows( false )! } );
 
 	}
+	// the piles nearest it that hold what a site needs, wherever they lie
+	const work = workOf( sim, on ), seenIds = new Set( seen.map( ( s ) => s.place ) );
+	for ( const item of new Set( work.flatMap( ( w ) => Object.keys( w.needs ?? {} ) ) ) ) for ( const pile of nearestPiles( sim, item, body.pos ) ) {
+
+		if ( seenIds.has( pile.id ) ) continue;
+		seenIds.add( pile.id );
+		const place = pileById( sim, pile.id )!;
+		seen.push( { place: place.id, kind: place.kind, shows: place.shows( here.some( ( h ) => h.id === pile.id ) )! } );
+
+	}
 	const startHour = sim.state.systems.clock.startHour;
 	const noticed = body.noticed.map( ( n ): NoticedEvent => {
 
@@ -154,7 +166,7 @@ export function perceive( sim: Sim, body: Villager ): Perception {
 	return structuredClone( {
 		time: timeOf( sim.state.systems.clock.tick, startHour ),
 		seen,
-		work: workOf( sim, on ),
+		work,
 		atHand: here.map( ( p ) => ( { place: p.id, options: Object.keys( p.options ).filter( ( o ) => p.options[ o ].open( sim ) ) } ) ),
 		noticed,
 		body: { ...perceivedNeeds( body ), health: Math.round( body.health ), feels: feeling( body.temperature ), states: sim.statesOf( body ).map( ( s ) => s.id ), bag: body.bag, load: tenth( weightOf( body.bag ) ), loadLimit: tenth( sim.loadLimit( body ) ), doing: body.action?.call ?? null },

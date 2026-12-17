@@ -23,7 +23,9 @@ header.
    - a key of the body (`BodyKeyDef`: how a new body gets it and how a body loaded from a save
      without it gets it, [body.ts](../body.ts));
    - an item with its weight in kilograms, by its real size, and its uses (`ItemDef`), registered
-     with what gives it (the fish with fishing, [food.ts](food.ts));
+     with what gives it (the fish with fishing, [food.ts](food.ts)); its weight also decides where
+     it is kept: a piece of `HEAVY` kilograms or more stays in piles where it was taken, a lighter
+     one goes to a chest ([work.ts](../work.ts));
    - a kind of place (`PlaceKindDef`, derived from the ground and the land: [Rules across the
      layers](../../../../docs/reference/architecture-rules.md#rule-5-generic-generation), rule 5;
      options open wherever one stands are registered at the kind `ground`, [sleep.ts](sleep.ts));

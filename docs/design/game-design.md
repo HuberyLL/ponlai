@@ -138,8 +138,9 @@ death. Perception shows the states held (`packages/game/sim/states.ts`, the stat
 
 ### Sleep
 
-Energy falls while awake. An islander sleeps on the ground wherever they stand, until rested or
-until they do something else. Nothing makes them sleep: staying up costs slower work, then health
+Energy falls while awake. An islander sleeps on the ground wherever they stand, until rested, for
+the hours they choose (a night's sleep runs on past rested), or until they do something else.
+Nothing makes them sleep: staying up costs slower work, then health
 (`packages/game/sim/content/sleep.ts`).
 
 ## Pressure
@@ -295,20 +296,27 @@ rule. Trees and bamboo offer none yet.
 - **Two amounts**: what a resource is (an outcrop's stones) and what it bears (a shrub's dry
   branches). Taking from the first can take it apart; taking what it bears leaves it standing.
 - **By hand**: `do( gather )` at an outcrop takes a loose piece, three stones, never its blocks; at
-  a shrub it picks dry branches, at most three on a shrub. The work takes the islander's strength or
+  a shrub it picks dry branches, at most six on a shrub. The work takes the islander's strength or
   dexterity. What the bag cannot hold of a piece lies at the islander's feet.
 - **Growing back**: a shrub bears another branch each day, so a shrub picked bare is whole in
-  three days; an outcrop's piece weathers out again after three days, one at a time. Nothing grows
+  six days; an outcrop's piece weathers out again after three days, one at a time. Nothing grows
   back under a person, a pile or a building: it waits until the ground is clear.
 - **Marks**: the player marks a resource to be taken ("take all of it"). Every islander knows the
   marks wherever they are. A mark ends by itself when nothing is left to take. A way of taking that
   is not the islanders' own (felling, later) is taken only where marked; marking a resource that
   offers nothing to take yet (a tree) is refused with a reason.
+- **Heavy and light**: a piece of 8 kg or more (a stone) is heavy. Heavy things stay in piles where
+  they were taken and move only for a site that needs them; light things (a fish, a branch) are
+  kept in a chest. A pile of light things is work to carry in while a built chest has room for a
+  piece of it.
 - **What the stand-in does**: until the language model thinks for them, the islanders put their
-  survival first, then the sites (the materials from piles and the chest, else from the nearest
-  resource that gives them), then the marks, then their own stock of fish. They share the work:
-  each turns first to a piece of work no one else is on. A load nothing needs goes to a built chest
-  in sight with room, else lies where it was gathered.
+  survival first, then the sites (the materials from the piles they know of and the chest, else
+  from the nearest resource that gives them; only what is not already on its way), then the marks
+  (a heavy thing taken is laid beside the resource), then carrying in the piles of light things,
+  then their own stock of fish. They share the work: each turns first to a piece of work no one
+  else is on. A light load nothing needs goes to a built chest with room, else lies where it was
+  gathered. They go to bed in the evening and sleep until the morning; by day they sleep only when
+  exhausted.
 
 ### Rules and beliefs
 
@@ -326,9 +334,11 @@ An islander perceives what a person would, not the world's state:
   the materials it still needs, a chest's contents and its room while at it, a pile's contents, a
   person's name, age and what they are doing. Never a person's needs or bag, and no positions or
   distances. Of the land's resources, the nearest three of each kind with something to take (and
-  any stood at), each with what it gives now.
-- **work**: what everyone knows, wherever they are: the unfinished sites with what each needs, then
-  the marks with what each gives, and who is on the way to or at each.
+  any stood at), each with what it gives now. Of the piles holding what a site needs, the nearest
+  three wherever they lie.
+- **work**: what everyone knows, wherever they are: the unfinished sites with what each needs and
+  what of it is on its way, then the marks with what each gives, then the piles of light things to
+  carry in, and who is on the way to or at each.
 - **at hand**: the place they stand at, and so which `do` options are open.
 - **noticed**: what others did to them since their last thought: the words heard, what was handed
   to them.
