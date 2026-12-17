@@ -54,6 +54,7 @@ Contents:
 | Capture one screenshot of the app, with its diagnostics (`--headed`: on the real display, for what follows its refresh) | `tools/kit/capture.mjs` |
 | Read a value from the running page (a diagnostic, a uniform, a timing, the pipelines an action builds) | `tools/kit/probe.mjs` |
 | What a page's load spends its main thread on, function by function (a stage of the start, the first frame) | `tools/kit/probe.mjs --cpu-profile` |
+| Play the page as a player does, with the browser's own mouse and keyboard (a click on a thing or a button, a key) | `tools/kit/probe.mjs --click`, `--press` |
 | Where a function's time in a recorded CPU profile goes, and who calls it | `tools/kit/read-cpuprofile.mjs` |
 | Diff, crop, lay out, average or measure captures, or check two captures for flicker; how much structure a cloud deck shows (`stats --deck`) | `tools/kit/img.py` |
 | Measure two overview captures region by region | `tools/kit/compare-captures.py` |

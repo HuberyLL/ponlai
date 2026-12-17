@@ -9,9 +9,9 @@ import { itemName } from './words.ts';
 //
 // The resources the build bar's costs name (data/buildings.ts), one row per kind, in groups
 // (materials, food, water), each with its icon and its count. A kind the simulation has as an item
-// (sim/items.ts) counts what the island's stores hold of it (sim/stock.ts); a kind it does not have
-// yet shows its placeholder count, so the build bar's costs can be seen at work before the
-// materials exist (docs/design/game-design.md: no materials yet). No row of them is drawn: items
+// (sim/items.ts) counts what lies on the island of it, in its stores and its piles (sim/stock.ts
+// islandStock); a kind it does not have yet shows its placeholder count, so the build bar's costs
+// can be seen at work before the materials exist. No row of them is drawn: items
 // are where they lie (docs/design/ui.md, Top row). The rows are placeholders too: the game's
 // resources are not settled, and a new kind is a new row here with its name in the catalogue
 // (i18n/zh-CN.json `resource`, by id), following the interface's language. An item the simulation
@@ -46,6 +46,7 @@ export const RESOURCES: readonly ResourceRow[] = [
 	row( 'wood', 'material', 'wood', 9 ),
 	row( 'bamboo', 'material', 'bamboo', 4 ),
 	row( 'stone', 'material', 'stone', 6, 'stone' ),
+	row( 'branch', 'material', 'branch', 0, 'branch' ),
 	row( 'leaf', 'material', 'leaf', 12 ),
 	row( 'fish', 'food', 'fish', 0, 'fish' ),
 	row( 'water', 'water', 'drop', 8 ),
@@ -81,3 +82,10 @@ export function resourceStock( rows: readonly ResourceRow[], stock: Items ): Ite
 	return out;
 
 }
+
+/** What a thing's card shows of a kind of the land's resources beside what it gives (CardContent.ts),
+ * by the land's kind: a tree's or a shrub's size among its kind, a clump's culms, or nothing (an
+ * outcrop: what it is shows in what it gives). A kind without a row shows nothing. */
+const LAND_READINGS: Readonly<Record<string, 'size' | 'culms'>> = { pine: 'size', palm: 'size', shrub: 'size', bamboo: 'culms' };
+
+export const landReading = ( kind: string ): 'size' | 'culms' | null => LAND_READINGS[ kind ] ?? null;

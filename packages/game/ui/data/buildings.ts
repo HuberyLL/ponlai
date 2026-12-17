@@ -81,7 +81,8 @@ export const BUILD_GROUPS: readonly BuildGroup[] = [
 const row = ( id: BuildingId, group: GroupId, sub: SubId | '', icon: string | null, cost: Record<string, number> | ( () => Readonly<Record<string, number>> ), hours: number, extra: Partial<BuildingRow> = {} ): BuildingRow => {
 
 	const name = localized( () => t( `building.${ id }.name` ) ), subName = localized( () => sub ? t( `build.sub.${ sub }` ) : '' );
-	const use = localized( () => t( `building.${ id }.use` ) ), words = localized( () => t( `building.${ id }.words` ) );
+	// (a kind the rules know says its store's room in their own kilograms)
+	const use = localized( () => t( `building.${ id }.use`, { kg: buildingKind( id )?.capacity ?? 0 } ) ), words = localized( () => t( `building.${ id }.words` ) );
 	return {
 		id, get name() { return name(); }, group, sub, get subName() { return subName(); }, icon, get cost() { return typeof cost === 'function' ? cost() : cost; }, hours,
 		get use() { return use(); }, get words() { return words().split( ' ' ).filter( Boolean ); }, buildable: true, ...extra,

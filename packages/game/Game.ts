@@ -18,7 +18,7 @@ import { forecastTurns, weatherAt, type ForecastTurn, type WeatherNow } from './
 import { airAt, airForecast, dayAir, dayCurve } from './sim/warmth.ts';
 import type { Chronicle, RecordSave } from './Chronicle.ts';
 import { Session } from './Session.ts';
-import { stockOf } from './sim/stock.ts';
+import { islandStock } from './sim/stock.ts';
 import type { EntityId, Items } from './sim/types.ts';
 
 // The island as a game (the page at `/`): the headless session hosted in the app, with its view and UI.
@@ -570,6 +570,23 @@ export class Game {
 
 	}
 
+	/** Mark a resource of the land (by its id) to be taken by a way of taking (Session.mark): null
+	 * when marked, else why not. The mark stands over it in the interface (ui/Marks.ts), which is DOM:
+	 * the scene drawn does not change, so it is no scene event. */
+	mark( place: string, action?: string ): string | null {
+
+		return this.session.mark( place, action );
+
+	}
+
+	/** Clear a resource's mark for a way of taking (every way, when none is named: Session.unmark):
+	 * null when cleared, else why not. */
+	unmark( place: string, action?: string ): string | null {
+
+		return this.session.unmark( place, action );
+
+	}
+
 	/** The rules' weather now, between ticks too (sim/weather.ts): the sky and wind the front under
 	 * way left and those it moves to, how far along it is (0..1; 1 at rest), and the sky shown (the
 	 * nearer of the two). */
@@ -619,10 +636,10 @@ export class Game {
 	}
 
 
-	/** What the island holds: its stores' items by kind (sim/stock.ts). */
+	/** What lies on the island for anyone to fetch, by kind: its stores and its piles (sim/stock.ts islandStock). */
 	stock(): Items {
 
-		return stockOf( this.sim.state );
+		return islandStock( this.sim.state );
 
 	}
 

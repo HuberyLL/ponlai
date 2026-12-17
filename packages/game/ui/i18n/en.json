@@ -34,10 +34,13 @@
 		"clay": "Clay",
 		"shell": "Shells",
 		"fruit": "Fruit",
-		"salt": "Salt"
+		"salt": "Salt",
+		"branch": "Branches"
 	},
 	"item": {
-		"fish": "fish"
+		"fish": "fish",
+		"stone": "stones",
+		"branch": "branches"
 	},
 	"unit": {
 		"fish": ""
@@ -63,8 +66,12 @@
 			"put": "Storing items in the {{place}}",
 			"take": "Taking items from the {{place}}",
 			"sleep": "Sleeping",
-			"follow": "Following {{place}}"
-		}
+			"follow": "Following {{place}}",
+			"gather": "Gathering {{item}}"
+		},
+		"bring": "Bringing {{item}} to the {{place}}",
+		"drop": "Putting down {{item}}",
+		"pickUp": "Picking up {{item}}"
 	},
 	"speak": {
 		"title": "Speak"
@@ -80,6 +87,7 @@
 		"hours": "h",
 		"locked": "Not buildable yet",
 		"place": "Click the island to place it",
+		"short": "Short of materials: the islanders will gather them",
 		"copy": "{{name}} {{n}}",
 		"group": {
 			"live": "Homes",
@@ -122,7 +130,7 @@
 		"jar": { "name": "Rain jar", "use": "Catches rain; holds 10", "words": "water rain" },
 		"shed": { "name": "Rain shed", "use": "Catches a wide sweep of rain into the jars", "words": "water rain" },
 		"well": { "name": "Well", "use": "Fresh water without rain", "words": "water dig" },
-		"chest": { "name": "Chest", "use": "Holds things; up to 20", "words": "store keep" },
+		"chest": { "name": "Chest", "use": "Holds things; up to {{kg}} kg", "words": "store keep" },
 		"granary": { "name": "Granary", "use": "Keeps food off the damp ground", "words": "food store" },
 		"woodpile": { "name": "Woodpile", "use": "Keeps wood dry in the rain", "words": "wood store" },
 		"carpentry": { "name": "Carpenter's shop", "use": "Turns wood into boards and beams", "words": "wood make" },
@@ -543,11 +551,28 @@
 		"shrub": "Shrub",
 		"stone": "Outcrop"
 	},
+	"place_kind": {
+		"bamboo": "a bamboo clump",
+		"pine": "a pine",
+		"palm": "a palm",
+		"shrub": "a shrub",
+		"stone": "an outcrop",
+		"pile": "the {{item}}"
+	},
+	"way": {
+		"gather": { "name": "Gather", "marked": "Marked for gathering", "by": "{{name}} is gathering here", "gives": "What gathering gives now.", "spent": "Nothing to gather now" }
+	},
 	"card": {
 		"open": "View {{name}} in the Chronicle",
 		"coming": "{{name}} is on the way",
 		"building": "{{name}} is building it",
+		"bringing": "{{name}} is bringing materials",
+		"onWay": "{{count}} on the way",
+		"cancel": "Cancel",
+		"unmark": "Cancel: {{way}}",
+		"unreachable": "Out of reach",
 		"stage": {
+			"supplies": "Waiting for materials",
 			"planned": "Waiting to be built",
 			"building": "Under construction"
 		},
@@ -626,10 +651,6 @@
 			"name": "Bamboo",
 			"what": "Number of stalks in this clump."
 		},
-		"left": {
-			"name": "Stone",
-			"what": "Amount of stone left."
-		},
 		"stored": {
 			"pile": "Total weight: {{weight}} kg. Any islander can pick it up.",
 			"store": "Any islander can take this."
@@ -642,6 +663,11 @@
 		"progress": {
 			"name": "Progress",
 			"left": "Work left: {{time}} for one adult."
+		},
+		"needs": {
+			"what": "Still to be brought before work can start.",
+			"coming": "Islanders are carrying the part on the way.",
+			"who": "Islanders will find or gather it."
 		},
 		"attribute": {
 			"strength": {
