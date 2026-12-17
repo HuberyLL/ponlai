@@ -250,8 +250,11 @@ export class Pose {
 		[ this.stillShare, this.stillRate ] = spring( this.stillShare, this.stillRate, stillTarget, ACT_LAG, dt );
 		if ( this.stillShare <= UNSEEN && ! this.posture ) this.stillClip = null;
 
-		// the movement: a gesture first, else the work's; none while a posture shows
-		const wanted = this.posture || this.stillShare > UNSEEN ? null : this.gesture ?? work;
+		// the movement: a gesture first, else the work's; none while a posture shows (a gesture asked
+		// for then is dropped, not played once the figure stands)
+		const seated = this.posture !== null || this.stillShare > UNSEEN;
+		if ( seated ) this.gesture = null;
+		const wanted = seated ? null : this.gesture ?? work;
 		const clip = wanted ? MOVEMENTS[ wanted ] : null;
 		let target = 0;
 		if ( clip ) {

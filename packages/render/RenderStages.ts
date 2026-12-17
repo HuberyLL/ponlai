@@ -852,7 +852,7 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 	render.rain.setLightNode( shared.skyIrradianceSource, shared.sunDir, shared.sunColor, shared.skyIrradianceSource.div( shared.skyFill.max( 1 ).pow( 0.35 ) ) );
 	// The campfires draw where the rain does; their smoke takes the sky's light and the key on the land,
 	// and their light is a kind of local light lit at every hour (fire/Campfires.ts).
-	const campfires = new Campfires( { steps: render.runtimeQuality.campfireSteps, nightMeterLift: sky.exposure.nightMeterLift, nightExposure: sky.exposure.night } );
+	const campfires = new Campfires( { steps: render.runtimeQuality.campfireSteps, nightMeterLift: sky.exposure.nightMeterLift, nightExposure: sky.exposure.night, upload: ( texture ) => render.renderer.initTexture( texture ) } );
 	render.campfires = campfires;
 	qualityLayer.add( 'campfires', ( q ) => campfires.setSteps( q.campfireSteps ) );
 	campfires.setLight( shared.skyIrradianceSource, shared.sunDir, shared.landKey );

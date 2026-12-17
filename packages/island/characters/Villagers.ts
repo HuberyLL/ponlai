@@ -92,6 +92,18 @@ export interface Villager {
 	legs: Legs;
 	/** its arms, brought to what it holds after that (Arms.ts) */
 	arms: Arms;
+	/** what its load baked in for its body's age (`bakedFor`): a figure is reused for a body only
+	 * where this matches */
+	readonly baked: string;
+}
+
+/** What a load bakes into a figure for a body's age: whether a beard is worn and how grey the hair
+ * is painted (to a twentieth). A figure loaded for one body looks right for another only where
+ * these match. */
+export function bakedFor( body?: Readonly<Body> ): string {
+
+	return body ? `${ body.age >= GROWN ? 'grown' : 'young' } ${ Math.round( elderAt( body.age ) * 20 ) }` : '';
+
 }
 
 /** Animate a figure by `dt` seconds of its clips, its legs joined to its feet in the pose they
@@ -309,7 +321,7 @@ export async function loadVillager( base: string, parts: PartSpec[], proportions
 
 		return age ? age.height : FIGURE_HEIGHT;
 
-	}, age, legs, arms: new Arms( model ) };
+	}, age, legs, arms: new Arms( model ), baked: bakedFor( body ) };
 	return figure;
 
 }

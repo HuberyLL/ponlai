@@ -13,7 +13,7 @@ export { CAMERA_KEYS, CLICK_SLOP, IslandCameraControls, type CameraAction } from
 export { ISLAND_NEAREST, farthestDistance, frameIsland, startDistance } from './camera/IslandFraming.ts';
 export { PROPORTIONS, PROPORTION_NAMES } from './characters/Proportions.ts';
 export type { ProportionName } from './characters/Proportions.ts';
-export { FIGURE_HEIGHT, Villagers, animate, loadVillager } from './characters/Villagers.ts';
+export { FIGURE_HEIGHT, Villagers, animate, bakedFor, loadVillager } from './characters/Villagers.ts';
 export type { Clip, Villager } from './characters/Villagers.ts';
 export type { LookColours } from './characters/looks.ts';
 export { islandBounceGround } from './materials/BounceGround.ts';

@@ -29,10 +29,12 @@ import type { RGB } from './Props.ts';
 /** the game's fire's size over the bake's (Campfires `setScale`) */
 export const FLAME_SCALE = 0.6;
 
-/** Where the game's fires burn: the render pipeline's campfires (Campfires `add`, `remove`). */
+/** Where the game's fires burn: the render pipeline's campfires (Campfires `add`, `remove`;
+ * `add` gives null while as many burn as it draws, and the hearth tries again each frame). */
 export interface Fires {
 	setScale( scale: number ): void;
-	add( foot: THREE.Vector3 ): object;
+	preload(): void;
+	add( foot: THREE.Vector3 ): object | null;
 	remove( fire: object ): void;
 }
 

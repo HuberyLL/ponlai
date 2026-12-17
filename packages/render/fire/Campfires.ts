@@ -99,10 +99,12 @@ import { BLACKBODY_SIZE, blackbodyTable, parseFire, type FireHeader, type FireLa
 //   instanced draw for every fire's sparks, depth-tested against the scene, added over the fires.
 // - Several fires are one instanced draw (at most MAX_FIRES), each instance a box, sorted far to
 //   near each frame so overlapping fires blend in order. Placing fires is the app's: `add( foot )`,
-//   the point on the ground under the fire's middle, gives the fire's handle, and `remove( handle )`
-//   puts it out (a fire that burns down, or a game's campfire taken away): its flame, sparks and
-//   light go at once, as the rules' fire stops at once. The asset loads at the first `add`; until it
-//   has, nothing draws and the settled signal waits (`pending`).
+//   the point on the ground under the fire's middle, gives the fire's handle (null while MAX_FIRES
+//   burn), and `remove( handle )` puts it out (a fire that burns down, or a game's campfire taken
+//   away): its flame, sparks and light go at once, as the rules' fire stops at once. The asset loads
+//   at the first `add`, or before any with `preload` (a page where a fire may be lit at any moment:
+//   the 3D textures are built and uploaded then, off the frame a fire is first lit in, through the
+//   `upload` the stage gives); until it has, nothing draws and the settled signal waits (`pending`).
 // - Under the temporal modes the fire keeps the velocity under it (Motion.ts overlayMRT) and raises
 //   the reactive weight by its opacity, so the resolve trusts its history less where it burns.
 
@@ -278,6 +280,7 @@ export class Campfires {
 	private readonly low = new THREE.InstancedBufferAttribute( new Float32Array( MAX_FIRES * 4 ), 4 );
 	private readonly high = new THREE.InstancedBufferAttribute( new Float32Array( MAX_FIRES * 4 ), 4 );
 	private loading: Promise<void> | null = null;
+	private readonly upload: ( ( texture: THREE.Texture ) => void ) | null;
 	// the moment in the loop, in frames (0 to the loop's length)
 	private clock = 0;
 	private readonly order: number[] = [];
@@ -326,9 +329,11 @@ export class Campfires {
 	/** `steps`: the march's samples (Quality.ts `campfireSteps`); `nightMeterLift`: the exposure's
 	 * night lift (look/ExposureLook.ts), whose 2^-lift sets the fire's brightness as a lamp's;
 	 * `nightExposure`: the base exposure by night (look/ExposureLook.ts `night`), which the flame's
-	 * day brightness is measured from. */
-	constructor( { steps, nightMeterLift, nightExposure }: { steps: number; nightMeterLift: number; nightExposure: number } ) {
+	 * day brightness is measured from; `upload`: puts a texture on the GPU now (the renderer's
+	 * `initTexture`), so its first draw does not. */
+	constructor( { steps, nightMeterLift, nightExposure, upload }: { steps: number; nightMeterLift: number; nightExposure: number; upload?: ( texture: THREE.Texture ) => void } ) {
 
+		this.upload = upload ?? null;
 		this.lift = nightMeterLift;
 		this.nightExposure = nightExposure;
 		this.exposure = nightExposure;
@@ -434,10 +439,18 @@ export class Campfires {
 
 	}
 
-	/** Lights a fire with its foot (the ground under its middle) at `foot` (m); returns its handle. */
-	add( foot: THREE.Vector3 ): Campfire {
+	/** Loads the asset now, before any fire is lit. */
+	preload(): void {
 
-		if ( this.fires.length >= MAX_FIRES ) throw new RangeError( `campfires: at most ${ MAX_FIRES }` );
+		this.loading ??= this.load();
+
+	}
+
+	/** Lights a fire with its foot (the ground under its middle) at `foot` (m); returns its handle,
+	 * or null while MAX_FIRES burn. */
+	add( foot: THREE.Vector3 ): Campfire | null {
+
+		if ( this.fires.length >= MAX_FIRES ) return null;
 		const seed = seedOf( foot );
 		const fire: Campfire = { foot: foot.clone(), phase: seed / 2 ** 18, seed };
 		// kept in the seeds' order: the spark slots, the lights and the draw's ties are then the same
@@ -631,6 +644,8 @@ export class Campfires {
 			light: new THREE.Vector3( mean[ 0 ], mean[ 1 ], mean[ 2 ] ), centre: new THREE.Vector3( mean[ 3 ], mean[ 4 ], mean[ 5 ] ),
 		};
 		const look = header.look, u = this.u;
+		this.upload?.( bake.flame.texture );
+		this.upload?.( bake.smoke.texture );
 		setLattice( u.flame, bake.flame );
 		setLattice( u.smoke, bake.smoke );
 		u.smokeScale.value = header.smokeScale;

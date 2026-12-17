@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { FIGURE_HEIGHT, type Villager as Figure, type LookColours } from '../../island/index.ts';
+import { FIGURE_HEIGHT, bakedFor, type Villager as Figure, type LookColours } from '../../island/index.ts';
 import { type Body, type Sex } from '../../island/land.ts';
 import type { EntityId } from '../sim/types.ts';
 import type { Sim } from '../sim/Sim.ts';
@@ -70,11 +70,12 @@ export interface GameViewOptions {
 	ticksPerSecond(): number;
 }
 
-// Figures kept from the last GameView for the next one, by look and sex (`spareKey`): a loaded
-// game has the same islanders, and taking a figure over is instant where loading it again leaves
-// the islanders unseen for a moment. The next view disposes whatever it does not take.
+// Figures kept from the last GameView for the next one, by look, sex and what their load baked in
+// for the body's age (`spareKey`: a beard, the hair's grey): a loaded game has the same islanders,
+// and taking a figure over is instant where loading it again leaves the islanders unseen for a
+// moment. The next view disposes whatever it does not take.
 const spares = new Map<string, Figure[]>();
-const spareKey = ( look: number, sex: Sex ) => `${ look } ${ sex }`;
+const spareKey = ( look: number, sex: Sex, baked: string ) => `${ look } ${ sex } ${ baked }`;
 
 function disposeSpares(): void {
 
@@ -124,10 +125,9 @@ function modelOf( b: BuildingState, ground: number, fires: Fires | null ): Build
 
 }
 
-/** the fewest seats round a fire (so two sit a third of a turn apart) and the seats' distance from
- * its middle (m): the feet of one sitting or lying with them toward the fire, outside its stones
- * and its flame (CampfireView.ts) */
-const SEATS = 3, SEAT_RADIUS = 0.85;
+/** the seats round a fire, and their distance from its middle (m): the feet of one sitting or lying
+ * with them toward the fire, outside its stones and its flame (CampfireView.ts) */
+const SEATS = 6, SEAT_RADIUS = 0.85;
 /** how far ahead of its root a lying figure's feet lie (m: the clip LieDown's end) */
 const FEET_AHEAD = 0.6;
 
@@ -160,6 +160,8 @@ export class GameView {
 	private readonly byId = new Map<EntityId, VillagerView>();
 	private readonly buildings = new Map<string, BuildingDraw>();
 	private readonly piles = new Map<string, PileView>();
+	// the seats taken round each fire (by its id): who sits where, and the frame they last rested there
+	private readonly seats = new Map<string, Map<EntityId, { k: number; stamp: number }>>();
 	private stamp = 0;
 	private disposed = false;
 
@@ -172,6 +174,8 @@ export class GameView {
 		this.group.add( this.islanders, this.props );
 		options.scene.add( this.group );
 		options.fires.setScale( FLAME_SCALE );
+		// (the fire's bake loads now, not in the frame the first fire is lit in)
+		options.fires.preload();
 
 	}
 
@@ -246,7 +250,7 @@ export class GameView {
 				this.villagers.push( view );
 				this.byId.set( v.id, view );
 				this.islanders.add( view.root );
-				const spare = spares.get( spareKey( v.look, body.sex ) )?.pop();
+				const spare = spares.get( spareKey( v.look, body.sex, bakedFor( body ) ) )?.pop();
 				if ( spare ) view.attach( spare );
 
 			}
@@ -259,6 +263,7 @@ export class GameView {
 		// the figures this view did not take over from the last one
 		if ( spares.size > 0 ) disposeSpares();
 		this.sweep( stamp );
+		this.sweepSeats( stamp );
 		if ( this.syncPlaces( stamp ) ) this.options.invalidateSunShadow();
 
 	}
@@ -309,20 +314,50 @@ export class GameView {
 
 	}
 
-	// An islander's seat by a fire: those resting by it, by id, sit evenly round it (at least SEATS
-	// apart), from a bearing of the fire's own, their feet at SEAT_RADIUS from its middle, facing it
-	// (lying, the figure's root lies FEET_AHEAD behind its feet).
+	// An islander's seat by a fire: one of SEATS round it, from a bearing of the fire's own, their
+	// feet at SEAT_RADIUS from its middle, facing it (lying, the figure's root lies FEET_AHEAD behind
+	// its feet). One coming to rest by the fire takes the free seat nearest the side they stand on,
+	// and keeps it while they rest there (`seats`, swept each frame of those who no longer do), so
+	// a seat is never taken twice and nobody is moved by another's coming.
 	private seatBy( fire: BuildingState, v: Readonly<Villager>, lying: boolean ): { x: number; z: number; turn: number } {
 
-		const by = this.options.sim.state.villagers.filter( ( u ) => {
+		let table = this.seats.get( fire.id );
+		if ( ! table ) this.seats.set( fire.id, table = new Map() );
+		const base = hashAt( fire.x, fire.z, 7 ) * 2 * Math.PI, step = 2 * Math.PI / SEATS;
+		let seat = table.get( v.id );
+		if ( ! seat ) {
 
-			const call = u.action?.call, args = ( call?.args ?? {} ) as { action?: unknown; place?: unknown };
-			return ( call?.tool === 'wait' || ( call?.tool === 'do' && args.action === 'sleep' && args.place === 'ground' ) ) && this.fireBy( u ) === fire;
+			const taken = new Set( [ ...table.values() ].map( ( t ) => t.k ) ), side = Math.atan2( v.pos.x - fire.x, v.pos.z - fire.z );
+			let k = 0, best = Infinity;
+			for ( let n = 0; n < SEATS; n ++ ) {
 
-		} ).map( ( u ) => u.id ).sort();
-		const k = Math.max( by.indexOf( v.id ), 0 ), a = hashAt( fire.x, fire.z, 7 ) * 2 * Math.PI + k * 2 * Math.PI / Math.max( by.length, SEATS );
-		const r = SEAT_RADIUS + ( lying ? FEET_AHEAD : 0 ), x = fire.x + Math.sin( a ) * r, z = fire.z + Math.cos( a ) * r;
-		return { x, z, turn: a + Math.PI };
+				const off = Math.abs( Math.atan2( Math.sin( base + n * step - side ), Math.cos( base + n * step - side ) ) );
+				if ( ! taken.has( n ) && off < best ) {
+
+					k = n;
+					best = off;
+
+				}
+
+			}
+			table.set( v.id, seat = { k, stamp: this.stamp } );
+
+		}
+		seat.stamp = this.stamp;
+		const a = base + seat.k * step, r = SEAT_RADIUS + ( lying ? FEET_AHEAD : 0 );
+		return { x: fire.x + Math.sin( a ) * r, z: fire.z + Math.cos( a ) * r, turn: a + Math.PI };
+
+	}
+
+	// the seats of those who no longer rest by a fire this frame let go
+	private sweepSeats( stamp: number ): void {
+
+		for ( const [ fire, table ] of this.seats ) {
+
+			for ( const [ id, seat ] of table ) if ( seat.stamp !== stamp ) table.delete( id );
+			if ( table.size === 0 ) this.seats.delete( fire );
+
+		}
 
 	}
 
@@ -472,7 +507,7 @@ export class GameView {
 
 			const f = v.release();
 			if ( ! f ) continue;
-			const key = spareKey( v.look, v.sex );
+			const key = spareKey( v.look, v.sex, f.baked );
 			let list = spares.get( key );
 			if ( ! list ) spares.set( key, list = [] );
 			list.push( f );
