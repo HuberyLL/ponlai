@@ -4,7 +4,7 @@ import type { GameTime } from './clock.ts';
 import { weightOf } from './items.ts';
 import { pileById, nearestPiles } from './piles.ts';
 import { placesAt, placesFor } from './places.ts';
-import { craftOf, crafts, needs } from './registry.ts';
+import { craftOf, crafts, itemKinds, needs } from './registry.ts';
 import { nearestResources, resourcePlace } from './resources.ts';
 import { onPlaces, workOf } from './work.ts';
 import type { Work } from './work.ts';
@@ -38,7 +38,9 @@ import type { ActionCall, ActionOutcome, ActionResult, EntityId, Items, Villager
 // their island; never all of them), and those it stands at, each with what it gives and who is
 // going to it or at it; the work known to everyone (work.ts: the unfinished sites and the player's
 // marks, what each needs or gives, and who is on it); what one can make by hand and of what
-// (registry.ts CraftDef: `crafts`, as people know their own crafts); the places stood at and their
+// (registry.ts CraftDef: `crafts`, as people know their own crafts); what answers each need, the
+// items whose use raises it and by how much (registry.ts ItemDef `answers`: `answers`, as people know
+// what quenches thirst); the places stood at and their
 // open `do` options; what others did to it
 // since its last thought (the words it heard, what was handed to it: Villager.noticed, each by
 // who, their name and the time); the body as one feels it: its needs and its health as whole
@@ -84,6 +86,9 @@ export interface Perception {
 	work: Work[];
 	/** what one can make by hand (`do( craft, { item } )` at the ground) and what it is made of */
 	crafts: { item: string; from: Items }[];
+	/** what answers each need: by need, the items whose use raises it and by how much, in the order
+	 * the items were registered */
+	answers: Record<string, Items>;
 	/** the places stood at (usually one; none between places) and the `do` options each offers now */
 	atHand: { place: string; options: string[] }[];
 	/** what others did to it since its last thought, oldest first */
@@ -194,11 +199,21 @@ export function perceive( sim: Sim, body: Villager ): Perception {
 		seen,
 		work,
 		crafts: crafts().map( ( c ) => ( { item: c.id, from: { ...c.from } } ) ),
+		answers: answersOf(),
 		atHand: here.map( ( p ) => ( { place: p.id, options: Object.keys( p.options ).filter( ( o ) => p.options[ o ].open( sim ) ) } ) ),
 		noticed,
 		body: { ...perceivedNeeds( body ), health: Math.round( body.health ), feels: feeling( body.temperature ), states: sim.statesOf( body ).map( ( s ) => s.id ), bag: body.bag, load: tenth( weightOf( body.bag ) ), loadLimit: tenth( sim.loadLimit( body ) ), doing: body.action?.call ?? null },
 		last: body.last,
 	} );
+
+}
+
+// what answers each need, by need: the items whose use raises it and by how much
+function answersOf(): Record<string, Items> {
+
+	const out: Record<string, Items> = {};
+	for ( const item of itemKinds() ) for ( const need in item.answers ?? {} ) ( out[ need ] ??= {} )[ item.id ] = item.answers![ need ];
+	return out;
 
 }
 

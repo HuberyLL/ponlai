@@ -20,7 +20,7 @@
 //   cell blocked and no other cell closed; a loaded game blocking the same ground; no islander
 //   ever standing in a blocked cell over a run (one sent across the island, all with the stand-in)
 //   that plays the same twice. Its line also prints what blocking them costs a new game.
-// - The first prototype's rules: needs that fall and rise (thirst off: hydration holds), fishing by
+// - The first prototype's rules: needs that fall and rise, fishing by
 //   the seeded generator and the load limit, the chest placed as a blueprint and built, several
 //   of a kind with ids of their own, two islanders building one site, the island's stock (its
 //   stores) and a cost's shortfall, actions that replace each other, a perception without
@@ -62,13 +62,13 @@ import { act, perceive, SIGHT } from '../../packages/game/sim/agent.ts';
 import { HUNGRY_WORDS, StandInAgent, THANKS_WORDS } from '../../packages/game/sim/standin.ts';
 import { EARSHOT, NOTICED_KEPT, PERSON_REACH } from '../../packages/game/sim/people.ts';
 import { bagOf, bring, count, fits, transfer } from '../../packages/game/sim/items.ts';
-import { CRITICAL_NEED, raiseNeed, startNeeds } from '../../packages/game/sim/needs.ts';
+import { CRITICAL_NEED, raiseNeed } from '../../packages/game/sim/needs.ts';
 import { placesAt, placesFor } from '../../packages/game/sim/places.ts';
 import { NEAREST, nearestResources, resourceGround } from '../../packages/game/sim/resources.ts';
 import { progressOf, stageOf, storeOf } from '../../packages/game/sim/buildings.ts';
 import { optionsAt, register } from '../../packages/game/sim/registry.ts';
 import { FISH_SATIETY, FISH_SECONDS, SATIETY_PER_DAY } from '../../packages/game/sim/content/food.ts';
-import { HYDRATION_PER_DAY } from '../../packages/game/sim/content/water.ts';
+import { COCONUT_FOOD, COCONUT_WATER, HYDRATION_PER_DAY } from '../../packages/game/sim/content/water.ts';
 import { CHEST_BRANCHES, CHEST_WORK } from '../../packages/game/sim/content/chest.ts';
 import { FOLLOW_GAP } from '../../packages/game/sim/content/person.ts';
 import { SECONDS_PER_GAME_DAY, SECONDS_PER_YEAR, WALK_SPEED } from '../../packages/game/sim/types.ts';
@@ -356,7 +356,8 @@ function buildChest( sim, far ) {
 
 }
 
-// needs: satiety falls and eating raises it; thirst is off, so hydration holds
+// needs: satiety and hydration fall and eating and drinking raise them; a need nothing on the world
+// answers holds
 {
 
 	const sim = newGame( input );
@@ -365,11 +366,15 @@ function buildChest( sim, far ) {
 	// in the comfort band, where keeping warm costs nothing (its cost: tools/game/verify-islanders.mjs)
 	sim.airOverride = 25;
 	sim.step( HOUR );
-	assert.equal( HYDRATION_PER_DAY, 0, 'thirst is off' );
-	assert.equal( v.needs.hydration, before.hydration, 'hydration holds' );
+	assert.ok( Math.abs( before.hydration - v.needs.hydration - HYDRATION_PER_DAY / 24 ) < 1e-9, 'hydration falls by its hourly rate' );
 	assert.ok( Math.abs( before.satiety - v.needs.satiety - SATIETY_PER_DAY / 24 ) < 1e-9, 'satiety falls by its hourly rate' );
-	sim.step( 2 * 24 * HOUR );
-	assert.deepEqual( [ v.needs.satiety, v.needs.hydration ], [ 0, startNeeds().hydration ], 'satiety clamps at 0' );
+	// (a day and a few hours: both empty, before the harm of an empty body kills it)
+	sim.step( 27 * HOUR );
+	assert.deepEqual( [ v.needs.satiety, v.needs.hydration ], [ 0, 0 ], 'satiety and hydration clamp at 0' );
+	v.bag = { coconut: 1 };
+	assert.equal( run( sim, { tool: 'use', args: { item: 'coconut' } } ).ok, true );
+	assert.deepEqual( [ v.needs.hydration, v.needs.satiety ], [ COCONUT_WATER, COCONUT_FOOD ], 'a coconut raises hydration, and satiety a little' );
+	v.needs.satiety = 0;
 	v.bag = { fish: 2 };
 	assert.equal( run( sim, { tool: 'use', args: { item: 'fish' } } ).ok, true );
 	assert.equal( v.needs.satiety, FISH_SATIETY, 'a fish raises satiety' );
@@ -378,7 +383,7 @@ function buildChest( sim, far ) {
 	run( sim, { tool: 'use', args: { item: 'fish' } } );
 	assert.equal( v.needs.satiety, 100, 'needs top out at 100' );
 	assert.equal( run( sim, { tool: 'use', args: { item: 'fish' } } ).ok, false, 'no fish to eat' );
-	console.log( 'needs: satiety falls per tick, clamps, eating raises it; hydration holds' );
+	console.log( 'needs: satiety and hydration fall per tick, clamp, eating and drinking raise them' );
 
 }
 
@@ -611,7 +616,8 @@ function buildChest( sim, far ) {
 	const numbers = JSON.stringify( { ...p, body: felt } ).match( /-?\d+(\.\d+)?/g ).map( Number );
 	assert.ok( numbers.every( ( n ) => Number.isInteger( n ) ), 'every number in it is a count, a need or the time' );
 	assert.ok( [ load, loadLimit ].every( ( kg ) => Number.isInteger( Math.round( kg * 10 ) ) && Math.abs( kg * 10 - Math.round( kg * 10 ) ) < 1e-9 ), 'but the weights, in tenths of a kilogram' );
-	assert.deepEqual( Object.keys( p ).sort(), [ 'atHand', 'body', 'crafts', 'last', 'noticed', 'seen', 'time', 'work' ] );
+	assert.deepEqual( Object.keys( p ).sort(), [ 'answers', 'atHand', 'body', 'crafts', 'last', 'noticed', 'seen', 'time', 'work' ] );
+	assert.deepEqual( p.answers, { satiety: { fish: FISH_SATIETY, coconut: COCONUT_FOOD }, hydration: { coconut: COCONUT_WATER } }, 'what answers each need, by how much' );
 	const inSight = placesFor( sim, v ).filter( ( place ) => place.distance( v.pos ) <= SIGHT ).map( ( place ) => `${ place.id } ${ place.kind }` ).sort();
 	assert.ok( [ 'chest1 chest', 'v2 person', 'v3 person' ].every( ( s ) => inSight.includes( s ) ), 'the chest and the others stand in sight' );
 	assert.deepEqual( p.seen.filter( ( s ) => ! sim.resources.get( s.place ) ).map( ( s ) => `${ s.place } ${ s.kind }` ).sort(), inSight, 'each place in sight is seen, and the others by id and kind' );
@@ -622,7 +628,7 @@ function buildChest( sim, far ) {
 	assert.equal( p.time.day, 1 );
 	p.body.bag.fish = 99;
 	assert.deepEqual( v.bag, {}, 'the perception is a copy' );
-	console.log( 'perception: time, seen, work, crafts, at hand, body and the last outcome, no positions' );
+	console.log( 'perception: time, seen, work, crafts, what answers each need, at hand, body and the last outcome, no positions' );
 
 }
 
