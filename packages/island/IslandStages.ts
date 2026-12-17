@@ -42,7 +42,7 @@ import type { WorldSize } from './world/IslandShape.ts';
 import { buildWorldMeshes } from './world/World.ts';
 import { makeTerrainMaterial } from './materials/TerrainMaterial.ts';
 import { outcropClearing } from './world/Outcrops.ts';
-import { outcropView, type OutcropView } from './world/ResourceView.ts';
+import { outcropView, plantView, readAmounts, resourceView, type OutcropView, type ResourceView } from './world/ResourceView.ts';
 import type { WorldData } from './world/types.ts';
 import { WorldFields } from './world/WorldFields.ts';
 import { worldProgress, landFraming, plantsOn } from './world/WorldStart.ts';
@@ -146,7 +146,7 @@ export interface IslandParts {
 	/** the island's plants beside the bamboo (world/IslandPlants.ts) */
 	plants: IslandPlants;
 	/** the island's resources drawn at the amounts the game's rules leave (world/ResourceView.ts) */
-	resources: OutcropView;
+	resources: ResourceView;
 	heldOpaque: THREE.Box3[];
 	SCENE_LOOK: Look;
 	GAME_LOOKS: readonly Look[];
@@ -166,6 +166,7 @@ interface StageParts {
 	sunCasters: THREE.Box3;
 	/** the outcrops' stones (world/ResourceView.ts), one mesh */
 	outcrops: THREE.Mesh;
+	outcropView: OutcropView;
 }
 
 /** The island's parts as its own stages see them. */
@@ -402,15 +403,9 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	render.content.add( 'seabed', [ world.seabed ] );
 	// The stone outcrops (world/ResourceView.ts): the cliff's rock, dry, out of the world's group (its
 	// one-time bakes: a gathered stone leaves nothing behind), each stone hidden as the game's rules
-	// take it, the sun's map and the haze's shadow history drawn again after (as the understory's
-	// density does, `createVegetation`)
-	const outcrops = outcropView( data.placed.outcrops, data.outcrops, makeTerrainMaterial( 'cliff', textures, shared, waveMaps, fields.shore, { vegetation: false, dry: true, skin: true } ), () => {
-
-		render.invalidateSunShadow();
-		render.pipeline.air.invalidate();
-
-	} );
-	island.resources = outcrops;
+	// take it (the island's resources, with the plants: `createVegetation`)
+	const outcrops = outcropView( data.placed.outcrops, data.outcrops, makeTerrainMaterial( 'cliff', textures, shared, waveMaps, fields.shore, { vegetation: false, dry: true, skin: true } ) );
+	staged( island ).outcropView = outcrops;
 	staged( island ).outcrops = outcrops.mesh;
 	scene.add( outcrops.mesh );
 	render.content.add( 'outcrops', [ outcrops.mesh ] );
@@ -630,6 +625,23 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	// the birds keep clear of the crowns that stand over the land: the bamboo's, the pines' and the
 	// palms' (the broadleaf trees are parked, and the lower kinds stand under a flight's clearance)
 	island.birds?.standOver( plantStands( bamboo.sites().culms, pineSites, palmSites ) );
+	// The island's resources drawn at the amounts the game's rules leave (world/ResourceView.ts): the
+	// outcrops' stones and the plants the rules count, the sun's map, the haze's shadow history and
+	// the rain's collision map (which the haze's cover reads) drawn again after a change (the map
+	// once the load has baked it, below); the load's amounts are the `amounts` option's (a debug
+	// load: the game shows its own once it has begun)
+	island.resources = resourceView( staged( island ).outcropView, plantView( [
+		{ kind: 'bamboo', plants: bamboo.plants }, { kind: 'pine', plants: pines.plants },
+		{ kind: 'palm', plants: palms.plants }, { kind: 'shrub', plants: shrubs.plants },
+	] ), () => {
+
+		render.invalidateSunShadow();
+		render.pipeline.air.invalidate();
+		atFullUnderstory( () => render.rain!.rebakeCollision( renderer ) );
+
+	} );
+	const amounts = params.get( 'amounts' );
+	if ( amounts !== null ) island.resources.show( ...readAmounts( amounts ) );
 	// the sea floor's seagrass and Sargassum, drawn as plants (life/FloorLife.ts)
 	for ( const kind of island.floorLife.plantKinds ) vegetation.add( kind );
 	// The shore's crustaceans (life/crabs/Crabs.ts), unless `crabs=off`: out of the world's group (its

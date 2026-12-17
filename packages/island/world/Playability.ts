@@ -16,6 +16,10 @@
 // - no narrows: at most `narrow` of the land lies outside the land opened by a disc of `neck` m
 //   radius (necks and spits too narrow to use);
 // - it fits: every land cell within LAND_RADIUS of the world's centre;
+// - deep: some land lies `deep` m in from the coast (Terrain.ts `inlandDepth`), where a grove and a
+//   stand of pines can stand off the coast's walk (BambooGroves.ts GROVES `narrow`, IslandPlants.ts
+//   PLANTS.pines `wide`), so the island holds the timber and bamboo the game needs; a ring of land
+//   round a lagoon can be narrower;
 // - one walk: the ground people walk on (WorldShapes.ts `walkableAt`) is one piece, but for pieces
 //   under `scrap` m^2 (a few cells of sand at the swash's edge or between a cliff's rim and a beach,
 //   which navigation meshes drop as Recast's minimum region area does, about 6 m^2 by its demo's
@@ -37,7 +41,7 @@ import { walkableAt } from './WorldShapes.ts';
 import { buildTerrain, drawTerrain, FLAT_ROLL, landDistance, terrainAt, terrainSample, terrainShape, terrainShapeOf, type TerrainGrids } from './Terrain.ts';
 
 // `rolled` is how far under the plateau's own level (m) the ground counts as the coast's band.
-export const CHECKS = { level: 0.1, neck: 6, narrow: 0.05, rolled: FLAT_ROLL, scrap: 4 };
+export const CHECKS = { level: 0.1, neck: 6, narrow: 0.05, deep: 8, rolled: FLAT_ROLL, scrap: 4 };
 // The flat land's fit (see the header): k's first value (m, about the mean over many islands; a
 // beach all round about doubles it), how near the size's the flat land is kept (a share) and the
 // most draws.
@@ -56,9 +60,10 @@ export interface Playability {
 	level: number; // the most the ground rises and falls under a house on the plateau (m)
 	pieces: number; // the land's pieces
 	narrow: number; // the land's share outside the opening
+	deep: number; // how far in from the coast the land's deepest point lies (m)
 	radius: number; // the farthest land cell from the centre (m)
 	walks: number; // the pieces of walkable ground of `scrap` m^2 or more
-	passed: number; // how many of the five checks passed
+	passed: number; // how many of the six checks passed
 	pass: boolean;
 }
 
@@ -186,7 +191,11 @@ export function measure( shape: Shape, terrain: TerrainGrids ): Omit<Playability
 	for ( let k = 0; k < n; k ++ ) if ( d[ k ] < 0 && fromCore[ k ] <= C.neck ) opened ++;
 	const narrow = 1 - opened / Math.max( 1, landCells );
 
-	return { flat, level, pieces, narrow, radius: shape.radius };
+	// deep: the land's deepest point, on the terrain's rasters (Terrain.ts `inlandDepth`)
+	let deep = 0;
+	for ( const v of terrain.near ) deep = Math.max( deep, - v );
+
+	return { flat, level, pieces, narrow, deep, radius: shape.radius };
 
 }
 
@@ -230,6 +239,7 @@ export function judge( m: Omit<Playability, 'passed' | 'pass'> ): Playability {
 		m.pieces === 1,
 		m.narrow <= C.narrow,
 		m.radius <= LAND_RADIUS,
+		m.deep >= C.deep,
 		m.walks === 1,
 	];
 	const passed = results.filter( Boolean ).length;
