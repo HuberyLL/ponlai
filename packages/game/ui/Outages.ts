@@ -87,7 +87,8 @@ export class Outages {
 				const e = el( 'div', 'pl-outage', this.root ), alerts = el( 'div', 'pl-alerts pl-sh any', e ), alert = el( 'span', 'alert', alerts );
 				alert.appendChild( iconSvg( supplyLook( supply ).out, 24, 'pl-sh' ) );
 				this.shown.set( b.id, m = { e, alert, top: this.topOf( b ), seen: frame, gone: 0 } );
-				// (laid first, so it fades in)
+				// (placed and laid first, at its size, so it fades in)
+				this.place( m, w, h );
 				void alert.offsetWidth;
 				flag( alert, 'on', true );
 

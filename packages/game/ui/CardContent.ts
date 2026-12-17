@@ -4,6 +4,7 @@ import { isMarked, markRefusal } from '../sim/marks.ts';
 import { pileKind } from '../sim/piles.ts';
 import { buildingKind, needs as needDefs, optionsAt, yieldsOf } from '../sim/registry.ts';
 import { eachOf, reachable } from '../sim/resources.ts';
+import { shortfall } from '../sim/stock.ts';
 import { isRunning, storedOf, suppliesKnown } from '../sim/supply.ts';
 import { onPlaces, workOf } from '../sim/work.ts';
 import { HEALTH_MAX } from '../sim/health.ts';
@@ -187,10 +188,13 @@ function building( shared: UiShared, key: string, b: BuildingState ): CardConten
 		const needs = siteNeeds( b );
 		if ( Object.keys( needs ).length > 0 ) {
 
-			const coming = workOf( sim ).find( ( w ) => w.place === b.id )?.coming ?? {}, stock = shared.game.stock();
+			// (what is not on its way, against what lies on the island: sim/stock.ts shortfall)
+			const coming = workOf( sim ).find( ( w ) => w.place === b.id )?.coming ?? {}, left: Items = {};
+			for ( const item in needs ) left[ item ] = needs[ item ] - ( coming[ item ] ?? 0 );
+			const lacks = shortfall( left, shared.game.stock() );
 			return {
 				...base, line: base.line || t( 'card.stage.supplies' ),
-				held: Object.keys( needs ).map( ( item ) => ( { id: item, icon: item, item, label: itemName( item ), count: String( needs[ item ] ), aside: coming[ item ] ? t( 'card.onWay', { count: coming[ item ] } ) : undefined, short: needs[ item ] - ( coming[ item ] ?? 0 ) > ( stock[ item ] ?? 0 ), explain: () => explainItem( shared, item, needs[ item ], explainNeeds( item, ( coming[ item ] ?? 0 ) > 0 ) ) } ) ),
+				held: Object.keys( needs ).map( ( item ) => ( { id: item, icon: item, item, label: itemName( item ), count: String( needs[ item ] ), aside: coming[ item ] ? t( 'card.onWay', { count: coming[ item ] } ) : undefined, short: Object.hasOwn( lacks, item ), explain: () => explainItem( shared, item, needs[ item ], explainNeeds( item, ( coming[ item ] ?? 0 ) > 0, Object.hasOwn( lacks, item ) ) ) } ) ),
 			};
 
 		}

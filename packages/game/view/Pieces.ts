@@ -16,8 +16,9 @@ import type { RGB } from './Props.ts';
 // poles, side by side along their length in layers on the gaps of the layer below, and the caller
 // lays the stack along the ground grid (PileView) or along a site's side (SiteView). A kind without
 // a row lies as tied cloth bundles. A row also says how its picture (ItemThumbs.ts: the interface's
-// item) lies: a few pieces, a long kind along the picture's diagonal (`layThumb`). Each piece's parts are one piece to the builder (`piece`), so a
-// heap shared between piles keeps a log and its cut ends together. What varies (a stone's shape, a
+// item) lies: a few pieces, a long kind along the picture's diagonal (`layThumb`). Each piece's
+// parts are one piece to the builder (`piece`), so a heap shared between piles keeps a log and its
+// cut ends together. What varies (a stone's shape, a
 // stick's lean, a tone) comes from the hash the caller gives, of where the heap lies, so a loaded
 // game draws it the same.
 //

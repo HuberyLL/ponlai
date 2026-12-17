@@ -4,9 +4,10 @@ import { PropBuilder } from './Props.ts';
 
 // An item's picture for the interface: its own model on the island, drawn small on the CPU.
 //
-// An item's picture (docs/design/ui.md, Items; tools/game/verify-item-pictures.mjs checks each): the heap its kind lies in on the island (Pieces.ts,
-// the same table PileView lays), laid small (Pieces.ts layThumb) and drawn from one fixed view in one
-// fixed light, so every kind reads alike and a new kind has its picture with no drawing of its own.
+// An item's picture (docs/design/ui.md, Items; tools/game/verify-item-pictures.mjs checks them): the
+// heap its kind lies in on the island (Pieces.ts, the same table PileView lays), laid small
+// (Pieces.ts layThumb) and drawn from one fixed view in one fixed light, so every kind reads alike
+// and a new kind has its picture with no drawing of its own.
 //
 // It is drawn on the CPU, not by the renderer: the heaps are a few thousand flat-coloured facets,
 // which a z-buffer rasterizer draws in milliseconds, so a picture needs no pipeline of its own, no
@@ -51,10 +52,9 @@ export function thumbPixels( kind: string, size = THUMB ): Pixels {
 	// the view: turned about y by nothing (layThumb lays the heap for this view), tilted down
 	const view = new THREE.Matrix4().makeRotationX( ELEVATION );
 	const p = new THREE.Vector3(), q = new THREE.Vector3();
-	const sx = new Float32Array( n ), sy = new Float32Array( n ), sz = new Float32Array( n ), lit = new Float32Array( n * 3 );
+	const sx = new Float32Array( n ), sy = new Float32Array( n ), rw = new Float32Array( n ), lit = new Float32Array( n * 3 );
 	let x0 = Infinity, x1 = - Infinity, y0 = Infinity, y1 = - Infinity;
 	// the eye, on the view's axis at a few times the heap's size from its middle
-	g.computeBoundingSphere();
 	const { center, radius } = g.boundingSphere!, eye = radius * EYE, mid = center.clone().applyMatrix4( view );
 	for ( let i = 0; i < n; i ++ ) {
 
@@ -62,7 +62,9 @@ export function thumbPixels( kind: string, size = THUMB ): Pixels {
 		const near = eye / ( eye - p.z );
 		sx[ i ] = p.x * near;
 		sy[ i ] = p.y * near;
-		sz[ i ] = p.z;
+		// (the reciprocal of its distance from the eye: linear across the screen, as the depth and the
+		// perspective-correct weights need it)
+		rw[ i ] = 1 / ( eye - p.z );
 		x0 = Math.min( x0, sx[ i ] );
 		x1 = Math.max( x1, sx[ i ] );
 		y0 = Math.min( y0, sy[ i ] );
@@ -98,15 +100,17 @@ export function thumbPixels( kind: string, size = THUMB ): Pixels {
 			const w1 = ( ( cx - px ) * ( ay - py ) - ( cy - py ) * ( ax - px ) ) / area;
 			const w2 = 1 - w0 - w1;
 			if ( w0 < 0 || w1 < 0 || w2 < 0 ) continue;
-			const z = w0 * sz[ t ] + w1 * sz[ t + 1 ] + w2 * sz[ t + 2 ], k = j * side + i;
-			if ( z <= depth[ k ] ) continue;
-			depth[ k ] = z;
-			for ( let c = 0; c < 3; c ++ ) rgb[ k * 3 + c ] = w0 * lit[ t * 3 + c ] + w1 * lit[ ( t + 1 ) * 3 + c ] + w2 * lit[ ( t + 2 ) * 3 + c ];
+			// the nearest wins (the largest reciprocal distance); the colour, perspective-correct
+			const a0 = w0 * rw[ t ], a1 = w1 * rw[ t + 1 ], a2 = w2 * rw[ t + 2 ], near = a0 + a1 + a2, k = j * side + i;
+			if ( near <= depth[ k ] ) continue;
+			depth[ k ] = near;
+			for ( let c = 0; c < 3; c ++ ) rgb[ k * 3 + c ] = ( a0 * lit[ t * 3 + c ] + a1 * lit[ ( t + 1 ) * 3 + c ] + a2 * lit[ ( t + 2 ) * 3 + c ] ) / near;
 
 		}
 
 	}
-	// down to the picture: the samples' colours averaged over those covered, coverage as alpha
+	// down to the picture: the samples' colours averaged over those covered (in linear light, then
+	// encoded), coverage as alpha
 	const data = new Uint8ClampedArray( size * size * 4 );
 	for ( let j = 0; j < size; j ++ ) for ( let i = 0; i < size; i ++ ) {
 
@@ -116,16 +120,16 @@ export function thumbPixels( kind: string, size = THUMB ): Pixels {
 			const k = ( j * SS + v ) * side + i * SS + u;
 			if ( depth[ k ] === - Infinity ) continue;
 			covered ++;
-			r += srgb( shoulder( rgb[ k * 3 ] ) );
-			gg += srgb( shoulder( rgb[ k * 3 + 1 ] ) );
-			bb += srgb( shoulder( rgb[ k * 3 + 2 ] ) );
+			r += shoulder( rgb[ k * 3 ] );
+			gg += shoulder( rgb[ k * 3 + 1 ] );
+			bb += shoulder( rgb[ k * 3 + 2 ] );
 
 		}
 		if ( covered === 0 ) continue;
 		const o = ( j * size + i ) * 4;
-		data[ o ] = r / covered * 255;
-		data[ o + 1 ] = gg / covered * 255;
-		data[ o + 2 ] = bb / covered * 255;
+		data[ o ] = srgb( r / covered ) * 255;
+		data[ o + 1 ] = srgb( gg / covered ) * 255;
+		data[ o + 2 ] = srgb( bb / covered ) * 255;
 		data[ o + 3 ] = covered / ( SS * SS ) * 255;
 
 	}

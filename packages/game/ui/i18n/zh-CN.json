@@ -60,8 +60,8 @@
 			"left": "最多 {{most}}，还能烧{{time}}。",
 			"empty": "已熄灭。添柴后燃起。",
 			"lasts": "放进{{building}}能烧{{time}}。",
-			"stock": "岛上箱子里和地上共有的数量。",
-			"event": "{{building}}没有柴火"
+			"stock": "箱子里和地上的总数。",
+			"event": "{{building}}缺柴"
 		}
 	},
 	"doing": {
@@ -690,7 +690,8 @@
 		"needs": {
 			"what": "开工前还需运到工地的数量。",
 			"coming": "在途的部分已有岛民在运。",
-			"who": "岛民会去找来或采集。"
+			"who": "岛民会去找来或采集。",
+			"short": "岛上不够，岛民会去采集。"
 		},
 		"attribute": {
 			"strength": {

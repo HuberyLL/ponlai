@@ -155,10 +155,11 @@ export function explainGives( item: string, way: string ): Explanation {
 
 }
 
-/** What a site still needs brought of a kind, and whether some of it is on its way. */
-export function explainNeeds( item: string, coming: boolean ): Explanation {
+/** What a site still needs brought of a kind, whether some of it is on its way, and whether the
+ * island lacks it (more needed than is on its way and lies in the chests and on the ground). */
+export function explainNeeds( item: string, coming: boolean, short: boolean ): Explanation {
 
-	return { name: itemName( item ), lines: lines( say( 'needs.what' ), coming ? say( 'needs.coming' ) : say( 'needs.who' ) ) };
+	return { name: itemName( item ), lines: lines( say( 'needs.what' ), coming ? say( 'needs.coming' ) : '', short ? say( 'needs.short' ) : coming ? '' : say( 'needs.who' ) ) };
 
 }
 
@@ -174,7 +175,7 @@ export function explainItem( shared: UiShared, item: string, n: number, about: E
 
 		// (the first kind of building that runs on it: how long a piece lasts there)
 		const runs = buildingKinds().find( ( b ) => b.runs?.supply === supply ), each = def!.supplies![ supply ];
-		if ( runs?.runs && each > 0 ) uses.push( lookup( `supply.${ supply }.lasts`, '', { building: shared.buildingName( runs.id ), time: span( each / runs.runs.perHour ) } ) );
+		if ( runs?.runs && each > 0 ) uses.push( supplyWords( supply, 'lasts', { building: shared.buildingName( runs.id ), time: span( each / runs.runs.perHour ) } ) );
 
 	}
 	const each = def ? weightOfKind( item ) : 0, kg = ( w: number ) => String( Math.round( w * 10 ) / 10 );

@@ -490,7 +490,8 @@ export class CardView {
 			order += 0.1;
 			v += small ? 4 : 9;
 			const lead = this.parts.get( 'lead' ), from = lead ? TEXT - 2 : 0, room = Math.max( this.width, from + 4 * ( CELL + GAP ) );
-			if ( lead ) put( lead, 0, v );
+			// (beside the middle of the first row: its cells stand taller than the icon)
+			if ( lead ) put( lead, 0, v + ( c.held[ 0 ].item !== undefined ? ( CELL - 26 ) / 2 : 0 ) );
 			let u = from, high = 0;
 			for ( const k of c.held ) {
 

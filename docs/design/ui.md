@@ -301,10 +301,11 @@ in the mist's terms.
   wrap, so many kinds never widen the card. What a holder takes is still its weight: a chest's room
   bar says how full it is, not its cells.
 - **A shortage** turns the count 朱.
-- **The pointer** on a cell lights the picture and the count (精白) and explains it: the item's
-  name, what its place says of it (carried, stored, still needed, what a resource gives), what it is
-  good for (吃下能解渴、充饥; 放进火堆能烧约 40 分钟), and its weight (每个 1.5 公斤，共 3 公斤). The
-  count is on the cell, so it is not said again.
+- **The pointer** on a cell lights the picture and the count (精白; a short count stays 朱) and
+  explains it: the item's name, what its place says of it (carried, stored, still needed and
+  whether the island lacks it, what a resource gives), what it is good for (吃下能解渴、充饥;
+  放进火堆能烧约 40 分钟), and its weight (每个 1.5 公斤，共 3 公斤). The count is on the cell, so it
+  is not said again.
 - The build bar's costs show each material as its picture too, smaller, beside its count.
 - Avoid a frame, a tile or a pale plate behind the picture: the mist holds it, and a plate reads as
   a product's inventory grid.
@@ -355,7 +356,7 @@ bottom (`packages/game/ui/Events.ts`).
 - A click takes the camera there and selects whom it is about; the next click goes to the next.
 - What is wrong with someone goes when it is cured. A death and a finished building stay until the
   player has looked; the record keeps them.
-- A facility out of its supply says so (火堆没有柴火), one icon for all of a kind with a count, and
+- A facility out of its supply says so (火堆缺柴), one icon for all of a kind with a count, and
   goes when each has some again. A click takes the camera there and opens its card.
 
 ### Speaking
