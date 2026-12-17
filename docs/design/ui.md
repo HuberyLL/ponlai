@@ -20,6 +20,7 @@ game behind it: [Game design](game-design.md).
   - [Top row](#top-row)
   - [Pointing and selecting](#pointing-and-selecting)
   - [The information card](#the-information-card)
+  - [Marks](#marks)
   - [Explanations](#explanations)
   - [Alerts](#alerts)
   - [Events](#events)
@@ -51,10 +52,8 @@ game behind it: [Game design](game-design.md).
 - **No save menu.** The player has no save or load control and no sign that the game was saved.
   The app saves the game itself and resumes it when the page loads (`packages/game/save.ts` says
   when); the title's 继续 is that resume.
-- **Not built yet**: what cutting a tree or taking stone gives (no rule takes from them yet, so
-  their cards do not say), and a thought of the stand-in agent
-  (`packages/game/sim/standin.ts`) from what it hears (an agent that hears does:
-  [Speaking](#speaking)).
+- **Not built yet**: a thought of the stand-in agent (`packages/game/sim/standin.ts`) from what it
+  hears (an agent that hears does: [Speaking](#speaking)).
 - **Weather**: only the kept weathers are shown, because the auto-weather chain picks only them
   (`packages/render/sky/Weather.ts`): 晴 (clear) and 少云 (fair), each with a night face (the moon).
   多云 and 阴 (the parked cloudy and overcast) keep their rows, 多云 with its night face (the moon
@@ -251,9 +250,44 @@ The card is one flat upright sheet that stands on the island beside what it spea
   cold (晴蓝) through 缟 to hot (丹), with a short stroke where the islander stands. Normal is the
   middle.
 - **A thing's card** has the same shape, smaller: items with their count; a chest's room taken and
-  what it holds; a building's progress; a tree's size among its kind; a clump's culms; the stone
-  left. Its line says who is building it or on the way to it.
+  what it holds; a tree's size among its kind (a young tree growing back after it was felled, the
+  size it has now); a clump's culms; what a resource of the land gives now, each item with its
+  count. Its line says who is building, bringing materials, gathering, felling or on the way, else
+  what it waits for (等待采集, 等待材料, 等待建造); a bed's, who is asleep in it, else what it is for.
+- **A facility** (a campfire) shows a gauge of what it holds of its supply against the most it
+  holds, its icon the facility's; the pointer on it explains how long that burns. Its line says
+  燃烧中 or 已熄灭, else who is adding fuel or on the way (等待添柴 while it is marked), and its
+  action is 添柴, which marks it to be fed until full, with its item's icon, and once marked 取消.
+  A lit campfire shows a low flame among its sticks; one out, cold stones and ash.
+- **A site** waiting for materials shows what it still needs, each material with its count (what it
+  needs less what was brought), and what of that is on its way beside it in 苍 (`6 在途`). Once it
+  has them all, it shows its progress instead, so a site waiting reads apart from one being built.
+- **Actions**: last, what the player can do with the thing, each a button of an icon and a word on
+  the icons' line, set apart from the counts above by a little air and a short faint stroke beneath
+  it at rest, which hover and focus lengthen and light ([Button states](#button-states)). A
+  resource of the land offers one per way of taking from it: its name (采集), which marks it to be
+  taken ([Marks](#marks)), and once marked 取消 with the × icon, which clears the mark. The ways,
+  their words and icons are data (`packages/game/ui/data/ways.ts`), so a way the rules add shows
+  with no change to the card. Where the rules refuse a mark, no action shows, and the reason does
+  in 苍 where a few words say it: 暂无可采 (nothing left now), 无法到达 (no way there); a young tree
+  says it is still growing (幼树，还在长大) and offers nothing.
 - Its name opens the islander's page in the record.
+
+### Marks
+
+A resource the player marked to be taken carries a small icon of its way of taking (采集: a basket;
+砍伐: a log)
+standing over it in the world (`packages/game/ui/Marks.ts`), read from the game camera, until the
+mark ends.
+
+- It is quiet: 缟 with the mist shadow, sized from its place on screen within limits, with no motion
+  but a fade as it comes and goes, so many marks at once stay calm. Over what is pointed at or
+  selected it turns 精白, as the thing lights up.
+- It stands on the thing, not over it: its foot is three quarters of the way up the thing, at most
+  1.5 m above the ground. That is on a shrub's leaves or a stone's top, and on a tree or a clump low
+  on the trunk, which from the game camera lies within the crown while the crown's top may be out
+  of the frame.
+- Avoid a ring or a tint on the thing itself: the highlight is the pointer's and the selection's.
 
 ### Explanations
 
@@ -329,7 +363,9 @@ brush strokes leftward from the mallet.
 - **Keys**: 1–9 pick from what is in view. Esc clears the search, then the choice, then closes the
   bar. Enter closes it and returns to talking. The bar's keys come before the speak bar's.
 - **Chosen**: the building lifts, with one 金 stroke between icon and line, and its name, use,
-  cost and hours float above. A material it lacks shows in 朱.
+  cost and hours float above. A material the island lacks (counted in its chests and its piles on
+  the ground) shows in 朱, with a line that the islanders will gather it: a shortage informs and
+  never stops the placing.
 
 **The roster is data**, one row per building:
 

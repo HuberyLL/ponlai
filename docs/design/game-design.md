@@ -18,8 +18,8 @@ Contents:
 - [The long arc](#the-long-arc)
 - [The island](#the-island)
 - [Time and thinking](#time-and-thinking)
-- [Actions and perception](#actions-and-perception): actions, people, building, items, rules and
-  beliefs, perception
+- [Actions and perception](#actions-and-perception): actions, people, building, items, gathering,
+  facilities and fuel, rules and beliefs, perception
 - [Not now](#not-now)
 - [Open questions](#open-questions)
 
@@ -82,7 +82,7 @@ written once in the header of the module named, to be tuned together.
 - An ability is what the islander can do now, as a share of an ordinary adult at their peak: its
   attribute as it is now, times the effect of each state it is in. Walking speed is the athletics
   ability, slowed by the load carried ([Items](#items)); each kind of work names the attribute it
-  leans on (fishing dexterity, building strength), so a deft fisher catches sooner and a strong
+  leans on (picking dexterity, building strength), so a deft picker gathers sooner and a strong
   builder builds faster (`packages/game/sim/abilities.ts`).
 - What an islander can carry, the load limit, comes from strength: 30 kg for an ordinary adult at
   their peak, times their strength ability, so hunger, tiredness, cold, heat and illness lower it
@@ -93,8 +93,14 @@ written once in the header of the module named, to be tuned together.
 - Satiety, hydration and energy, 0 to 100, fall with time and rise when the islander eats, drinks
   or sleeps. Satiety and hydration are how the pressures of food and fresh water reach each
   islander ([Pressure](#pressure)); energy is the day's own rhythm.
-- Thirst is off until the island has a water source of its own: hydration holds where it starts,
-  because nothing on the island gives water yet. The interface still shows it.
+- Hydration falls 96 a day, satiety 72 and energy 120 while awake: someone drinks about every eight
+  hours and eats about every twelve. A body asleep loses less water than one awake, but the needs
+  fall at one rate asleep or awake: the night costs 40 of hydration, so the islanders drink before
+  bed and on rising.
+- The sea cannot be drunk: the island's water is its coconuts. A need falls only where something
+  answers it. Thirst falls only on a world where a palm the islanders can walk to bears coconuts,
+  so on a saved island without one, hydration holds where it is and nobody dies of thirst. The
+  interface still shows it (`packages/game/sim/needs.ts`).
 - Keeping warm costs satiety and keeping cool costs hydration: in a cold air the stomach empties
   faster, in a hot one thirst grows faster ([Warmth](#warmth)).
 
@@ -120,8 +126,12 @@ death. Perception shows the states held (`packages/game/sim/states.ts`, the stat
 - The air has a temperature where each islander stands: today the island's, the same everywhere,
   coldest at sunrise and warmest after noon, each day a little different. The sky narrows the
   day's swing: under fair cloud the dawn is a little warmer and the afternoon a little cooler than
-  under a clear sky. Fire, shade, shelter, clothes and wetter weather will change it or what a body
-  bears.
+  under a clear sky. A lit fire adds to it near the fire
+  ([Facilities and fuel](#facilities-and-fuel)); shade, shelter, clothes and wetter weather will
+  change it or what a body bears.
+- The islanders have nothing on, and a body with nothing on bears 20 °C to 35 °C. The island's
+  dawns are 15 °C to 19 °C, so a night in the open is a little cold: chilled, on the coldest clear
+  dawns cold, never harmed. Only a lit fire warms.
 - Within the range a body bears, its temperature stays normal or goes back to it. Outside it, the
   temperature settles at a balance off normal, further the further out the air is, and stays
   there: a little outside the range is discomfort (chilled or heated, slightly slower work), never
@@ -138,9 +148,16 @@ death. Perception shows the states held (`packages/game/sim/states.ts`, the stat
 
 ### Sleep
 
-Energy falls while awake. An islander sleeps on the ground wherever they stand, until rested or
-until they do something else. Nothing makes them sleep: staying up costs slower work, then health
-(`packages/game/sim/content/sleep.ts`).
+Energy falls while awake. An islander sleeps on the ground wherever they stand, until rested, for
+the hours they choose (a night's sleep runs on past rested), or until they do something else.
+Nothing makes them sleep: staying up costs slower work, then health
+(`packages/game/sim/content/sleep.ts`). A body that sleeps cold rests more slowly: chilled, at
+three quarters of the rate; cold, at half (`packages/game/sim/content/condition.ts`).
+
+A bed is a building of four logs and three culms that one islander at a time sleeps in. Off the
+ground it gives energy back half as fast again, so its sleeper can rise an hour earlier and still
+end the day clear of the critical line (`packages/game/sim/content/bed.ts`). The air alone decides
+warmth, so a bed does not change it.
 
 ## Pressure
 
@@ -218,13 +235,13 @@ by the thing, so new content adds places and items with their own options, never
 - `go` names a place or a person, never a point or a distance: finding the way and walking it is
   the body's job, not the mind's. A person moves, so the body keeps following them until it is
   beside them.
-- `do` runs one of the actions the islander's current place offers: fish at the shore, put in or
-  take out at the chest, put down on the ground wherever one stands, take from a pile on the
-  ground, build at a construction site. Fishing is an option of a place, not a verb
-  of the islander, so a new kind of place, or a new option at one, is a definition and needs no
+- `do` runs one of the actions the islander's current place offers: put in or take out at the
+  chest, put down on the ground wherever one stands, take from a pile on the ground, build at a
+  construction site, add fuel at a fire. Gathering is an option of a place, not a verb of the
+  islander, so a new kind of place, or a new option at one, is a definition and needs no
   new rule. Where several places are at hand, `do` may name the one it means.
-- `use` uses an item the islander carries (eat a fish), and spends it. A new item is a definition
-  too, never a new action.
+- `use` uses an item the islander carries (drink a coconut), and spends it. A new item is a
+  definition too, never a new action.
 - A new action replaces the one under way; stopping is not an action. `say` is the exception:
   speech comes from the mind, like thinking, so the islander talks while the body goes on.
 
@@ -245,9 +262,12 @@ is a place that moves, and offers its options to whoever stands beside them.
 ### Building
 
 - The player plans, the islanders build. A building the player places is a blueprint: a
-  construction site, a place whose only option is `build`. Building takes a while and can be
-  interrupted and resumed; the work done stays. When the work is done the site is the finished
-  building with its own options (the chest's put and take).
+  construction site. A kind may need materials (the chest: 20 branches); the site takes them with
+  `put`, only what it still needs, and holds what was brought, which lies beside it in sight. Once
+  it has them all, its option is `build`. Building takes a while and can be interrupted and
+  resumed; the work done stays. When the work is done the materials become part of it, and the site
+  is the finished building with its own options (the chest's put and take). The player places a
+  blueprint whatever the island holds: the islanders gather what a site lacks.
 - The player may place any number of a kind. Each building is a place with an id of its own: its
   kind's name and a count (chest1, chest2), never reused, so the islanders and the saves name it
   the same for good. Perception names each place by its id and kind.
@@ -256,14 +276,17 @@ is a place that moves, and offers its options to whoever stands beside them.
 - Every kind goes through the same stages, shaped by its footprint: planned (marked out), being
   built, built. The site blocks walking from the moment it is placed. Perception shows how far
   along it is as a number.
-- No materials yet: building costs time only, until something on the island gives wood or stone.
+- A save from before materials keeps its buildings: a chest built stays built, a chest begun is
+  given its branches and is finished as the game plays on, and one only placed needs its own.
+- A site that needs what only a mark gives (a bed's logs) waits while nothing is marked, showing
+  what it lacks; the islanders never fell by themselves.
 
 ### Items
 
 Items are things in the world, where they lie, never a count for the whole island: the interface
 shows no row of the island's resources.
 
-- Weight is the one measure: each kind of item weighs what its real size does (a fish 1 kg), and
+- Weight is the one measure: each kind of item weighs what its real size does (a branch 1 kg), and
   a bag, a chest and a cell of the ground each hold at most a weight in kilograms, all kinds
   together. A chest holds 100 kg.
 - Each islander carries a bag up to their load limit ([Attributes and
@@ -277,8 +300,85 @@ shows no row of the island's resources.
   put down falls at the feet, and what that cell cannot take on the nearest cells that can, never
   under a trunk, a stone or a building, so nothing put down is lost. A pile blocks no one, and a
   blueprint cannot be placed over one. A pile is a place, by its id (pile1), seen with what it
-  holds from afar; taken empty, it is gone. It shows as a basket of what lies there.
+  holds from afar; taken empty, it is gone. It shows as a heap of what lies there: on the turf, or
+  in a shallow basket for what the grass would hide (a coconut). Touching piles of one kind on the
+  turf show as one heap.
 - When an islander dies, what they carried falls where they stood.
+- A stone weighs 10 kg and a dry branch 1 kg, so an adult at their peak carries three stones or
+  thirty branches. A log (two metres of green pine trunk) weighs 16 kg and a
+  culm length (four metres of green bamboo) 9 kg: logs and culms are heavy, and an adult carries
+  one log at a time. A green coconut in its husk weighs 1.5 kg; drinking it raises hydration by 32
+  and satiety by 24, and it is gone: it is the island's food and water, about three a day.
+
+### Gathering
+
+The land's resources (the stone outcrops, the shrubs, the trees and bamboo) are places, each by its
+id (stone:2,-1, shrub:510,500). A kind of resource offers the ways of taking from it that are
+defined for it; a new way is a definition and needs no new rule. Pines and bamboo offer felling;
+the palms offer picking their coconuts.
+
+- **Two amounts**: what a resource is (an outcrop's stones) and what it bears (a shrub's dry
+  branches). Taking from the first can take it apart; taking what it bears leaves it standing.
+- **By hand**: `do( gather )` at an outcrop takes a loose piece, three stones, never its blocks; at
+  a shrub it picks dry branches, at most six on a shrub. The work takes the islander's strength or
+  dexterity. At a palm it picks ripe coconuts, at most six on a palm, each some five minutes of
+  climbing. What the bag cannot hold of a piece lies at the islander's feet, and what is heavy all
+  lies there.
+- **Felling**: `do( fell )` at a marked pine fells it whole for logs, by its size (eight at the
+  island's full-sized pine, at least one), some half an hour of strength's work a log; at a marked
+  clump it fells a culm at a time, each giving as many four-metre lengths as the clump's height
+  holds. A tree's logs are a game's abstraction: lengths a person carries, not its whole trunk.
+  Felling needs no tool.
+- **Growing back**: a shrub bears another branch each day, so a shrub picked bare is whole in
+  six days; a palm ripens another coconut every four hours, whole in a day; an outcrop's piece
+  weathers out again after three days, one at a time. A game day is a year of an islander's life,
+  so a felled pine takes the thirty years a pine takes to reach timber size: a sapling of a fifth
+  of its height after seven and a half days, half after fifteen, three quarters after twenty-two
+  and a half, grown after thirty. A sapling cannot be felled. A clump puts
+  up a new culm every eight hours (three a year). Nothing grows back under a person, a pile or a
+  building: it waits until the ground is clear.
+- **Marks**: the player marks a resource to be taken ("take all of it") on its card, and clears
+  the mark there ([The information card](ui.md#the-information-card)). Every islander knows the
+  marks wherever they are. A mark ends by itself when nothing is left to take. A way of taking that
+  is not the islanders' own (felling) is taken only where marked; marking a resource that offers
+  nothing to take is refused with a reason. A marked clump is felled whole.
+- **Heavy and light**: a piece of 8 kg or more (a stone) is heavy. Heavy things stay in piles where
+  they were taken and move only for a site that needs them; light things (a branch, a coconut) are
+  kept in a chest. A pile of light things is work to carry in while a built chest has room for a
+  piece of it.
+- **What the stand-in does**: until the language model thinks for them, the islanders follow a
+  few plain rules, the first that gives something to do: eat or drink when a need has fallen by at
+  least what one coconut gives; sleep when tired, in a free bed if there is one, else by a lit fire
+  if they feel the cold, else where they stand; then the player's work in its order (bring a
+  site's materials and build it, take from what is marked, add fuel to a fire marked for it); then
+  put a light thing they carry into a chest with room, and leave a heavy one where they stand;
+  otherwise wait, by a lit fire if they feel the cold. They fetch what they need from where they
+  stand, else the nearest pile they see, else a chest, else the nearest resource that gives it.
+  They know no time of day, keep no stock, do not divide the work by who is who, and neither talk
+  nor give (`packages/game/sim/standin.ts`).
+
+### Facilities and fuel
+
+A facility is a building that runs on a supply. A supply is a named quantity; today's one is fuel.
+An item says what a piece of it gives: a dry branch 1 unit of fuel, a culm length 9, a log 16
+(`packages/game/sim/supply.ts`).
+
+- A kind of building says which supply it runs on, how much it uses a game hour while it runs and
+  the most it holds. What it holds is saved; whether it runs is read from it: a built facility
+  runs while it holds some.
+- What it does while it runs is declared by its kind (warmth in the air, light) and happens only
+  then.
+- `do( feed )` at a facility puts in what the bag carries that gives its supply, a whole piece at a
+  time while it has room for it; what does not fit stays in the bag. The player marks a facility on
+  its card to be fed, and the mark ends by itself when it is as full as it gets.
+- A facility that runs out stops, and one fed again starts: each is an event the record keeps.
+- Every islander knows, wherever they are, whether a facility runs, what it holds and the most it
+  holds, what it lacks when empty, and whether it warms.
+- **The campfire**: a ring of three stones the player places, built empty. It burns 1.5 units of
+  fuel a game hour and holds at most 32: a branch keeps it lit forty minutes, a log ten hours and
+  more, a full fire about twenty-one hours. While lit it warms the air by 10 °C at its middle, less
+  in a straight line to none 4 m away, and lights the ground around it
+  (`packages/game/sim/content/campfire.ts`).
 
 ### Rules and beliefs
 
@@ -292,9 +392,19 @@ positions.
 
 An islander perceives what a person would, not the world's state:
 
-- **seen**: the places, people and things in sight, and what shows on them: a site's progress, a
-  chest's contents while at it, a pile's contents, a person's name, age and what they are doing.
-  Never a person's needs or bag, and no positions or distances.
+- **seen**: the places, people and things in sight, and what shows on them: a site's progress and
+  the materials it still needs, a chest's contents and its room while at it, a pile's contents, a
+  person's name, age and what they are doing. Never a person's needs or bag, and no positions or
+  distances. Of the land's resources, the nearest three of each kind with something to take (and
+  any stood at), each with what it gives now in all and by each way of taking. Of the piles
+  holding what the work needs, the nearest three wherever they lie. Every building wherever it
+  is, with the options it offers and who is on it, one out of sight marked as far. A facility
+  shows whether it runs, what it holds and the most, and whether it warms.
+- **work**: what everyone knows, wherever they are: the unfinished sites with what each needs and
+  what of it is on its way, then the marks with what each gives (a facility marked to be fed: the
+  supply it wants and its room), and who is on the way to or at each.
+- **supplies**: which items give which supply, and how much a piece.
+- **answers**: which items answer which need, and by how much.
 - **at hand**: the place they stand at, and so which `do` options are open.
 - **noticed**: what others did to them since their last thought: the words heard, what was handed
   to them.

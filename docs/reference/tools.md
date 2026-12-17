@@ -54,6 +54,7 @@ Contents:
 | Capture one screenshot of the app, with its diagnostics (`--headed`: on the real display, for what follows its refresh) | `tools/kit/capture.mjs` |
 | Read a value from the running page (a diagnostic, a uniform, a timing, the pipelines an action builds) | `tools/kit/probe.mjs` |
 | What a page's load spends its main thread on, function by function (a stage of the start, the first frame) | `tools/kit/probe.mjs --cpu-profile` |
+| Play the page as a player does, with the browser's own mouse and keyboard (a click on a thing or a button, a key) | `tools/kit/probe.mjs --click`, `--press` |
 | Where a function's time in a recorded CPU profile goes, and who calls it | `tools/kit/read-cpuprofile.mjs` |
 | Diff, crop, lay out, average or measure captures, or check two captures for flicker; how much structure a cloud deck shows (`stats --deck`) | `tools/kit/img.py` |
 | Measure two overview captures region by region | `tools/kit/compare-captures.py` |
@@ -150,7 +151,9 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | Whether the ambient probes baked again round what people build are the lattice a load would merge, and come back when it goes | `tools/island/verify-built-probes.mjs` |
 | Whether `plants=off` leaves the land without its plants | `tools/island/verify-plants-off.mjs` |
 | Whether the land's roster of resources is sound: unique ids, the same on every run and path, on the land, each clump and outcrop whole, the placed plants, every outcrop reachable | `tools/island/verify-resources.mjs` |
+| Whether the island's plants hidden or resized on a running page (felled, cut, growing back) draw what a load at those amounts draws, shadows and the sea's mirror included | `tools/island/verify-plant-amounts.mjs` |
 | Whether the islanders can walk the island: the grass and the dry sand walkable but on short steep banks, none of the swash or a cliff's rim, no ledge between neighbours, the walkable ground one piece, every resource, the game's start and its first islanders on it | `tools/island/verify-walkable.mjs` |
+| Whether every world holds the least of each resource (palms, pines, shrubs, outcrops with loose pieces near the start, a grove), each where people walk to it | `tools/island/verify-world-minimums.mjs` |
 | Whether a save's record of its island builds the island bit for bit, a record unlike today's generator's is what is built, played and placed, and the kept records of older generators still stand on the island built from them (walkable ground, start, resources, culms) | `tools/island/verify-island-record.mjs` |
 | Whether the chunked world keeps the statistics the island's look was tuned on | `tools/island/verify-world-stats.mjs` |
 | What the generated islands look like from above (the terrain's surfaces, relief and coast, with cross-sections), for many seeds and sizes, with the terrain's, the sea floor's and the reef's measures, and how often they pass the playability check, with how many retries and how long each takes; with the land's resources (plants, stone outcrops, the start) drawn over them | `tools/island/top-view.mjs` |
@@ -169,7 +172,10 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | The game's weather as a rule: the render pipeline's chain taken alike, the forecast coming true, the weather and the air the same after a load, the air through a front, the record's skies | `tools/game/verify-weather-rules.mjs` |
 | Whether the game's page shows the rules' weather as its clock runs, and holds a weather the address sets | `tools/game/verify-game-sky.mjs` |
 | The items' weights: the load limit by strength and states, the walk a load slows, the bag's and the chest's capacity in kilograms, putting down, the piles on the ground, what the dead carried | `tools/game/verify-items.mjs` |
-| What holds at every tick of any game: ranges, states and abilities as the body's, the dead and their causes, health lost only to harm, the items adding up and the piles' shape, a save's round trip, the same seed's replay | `tools/game/verify-invariants.mjs` |
+| What holds at every tick of any game: ranges, states and abilities as the body's, the dead and their causes, health lost only to harm, the items adding up and the piles' shape, the land's resources taken only as told, a save's round trip, the same seed's replay | `tools/game/verify-invariants.mjs` |
+| Whether the islanders gather, fill and build sites, take what is marked, keep heavy things in piles and carry light ones in, eat and drink what the land gives, sleep when tired and let go of what is gone, and whether what they take grows back | `tools/game/verify-gathering.mjs` |
+| Whether a marked pine or clump is felled by hand, whether a felled pine grows back through its sizes, and whether a bed is built from the wood and slept in | `tools/game/verify-felling.mjs` |
+| Whether a building that runs on a supply (the campfire on fuel, and a facility the check registers itself) is fed, burns down, goes out and lights again as its numbers say, warms the air only while lit, draws the islanders in the cold, and whether ten days of a fire kept by the player end with nobody dead and play the same after a load | `tools/game/verify-supply.mjs` |
 | The game's save: a round trip of the simulation, the save file and its shape, defaults, the upgrade chain, the slot's writes and backups, the sample saves | `tools/game/verify-save.mjs` |
 | Whether the page builds and plays a saved game's island from the save's record, not from today's generator | `tools/game/verify-saved-island.mjs` |
 | No player-facing word in the code, and each language's drift | `tools/game/verify-i18n.mjs` |
