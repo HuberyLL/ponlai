@@ -8,7 +8,8 @@ import type { EntityId } from './sim/types.ts';
 //
 // The island's record (沧海录, docs/design/ui.md): what happened, day by day. Islanders landing and dying
 // (and of what), the player's words and the islanders', what one islander handed another, buildings
-// set out and finished, a need turning critical, and how long each sky held on each day. The interface reads it
+// set out and finished, a need turning critical, a tool that broke in someone's hands, and how long
+// each sky held on each day. The interface reads it
 // (packages/game/ui/Record.ts) and turns each entry into words and a mark by its kind's row
 // (packages/game/ui/data/record.ts), so a new kind of entry is a new row there.
 //
@@ -30,15 +31,16 @@ import type { EntityId } from './sim/types.ts';
 export type RecordWho = EntityId | 'player' | 'island';
 
 export interface RecordEntry {
-	/** its kind (packages/game/ui/data/record.ts): landed, died, said, gave, placed, built, need */
+	/** its kind (packages/game/ui/data/record.ts): landed, died, said, gave, placed, built, need,
+	 * broke */
 	kind: string;
 	/** the tick it happened at (its day and time: Chronicle.timeOf) */
 	tick: number;
 	who: RecordWho;
 	/** whom words were said to (the islanders' ids, or everyone), or whom something was given to */
 	to?: EntityId[] | 'all';
-	/** the words said; the item given; a building's kind; a need's id (sim/registry.ts); the age
-	 * one died at */
+	/** the words said; the item given or broken; a building's kind; a need's id (sim/registry.ts);
+	 * the age one died at */
 	text?: string;
 	/** how many were given */
 	count?: number;
@@ -50,7 +52,7 @@ export interface RecordEntry {
 
 /** The kinds of the simulation's events the record notes (`note`), each as an entry of the same
  * kind; a presentation that shows the others (tools/game/play-game.mjs) shows these through the record. */
-export const RECORDED: ReadonlySet<SimEvent[ 'kind' ]> = new Set( [ 'landed', 'died', 'said', 'gave', 'placed', 'built', 'need' ] );
+export const RECORDED: ReadonlySet<SimEvent[ 'kind' ]> = new Set( [ 'landed', 'died', 'said', 'gave', 'placed', 'built', 'need', 'broke' ] );
 
 /** The record as a save holds it (plain JSON). */
 export interface RecordSave {
@@ -128,6 +130,7 @@ export class Chronicle {
 			case 'placed': this.add( { kind: 'placed', tick, who: 'player', text: e.of, subject: e.building } ); break;
 			case 'built': this.add( { kind: 'built', tick, who: 'island', text: e.of, subject: e.building } ); break;
 			case 'need': this.add( { kind: 'need', tick, who: e.who, text: e.need } ); break;
+			case 'broke': this.add( { kind: 'broke', tick, who: e.who, text: e.item } ); break;
 
 		}
 

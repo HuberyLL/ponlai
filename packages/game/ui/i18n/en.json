@@ -108,6 +108,7 @@
 		"hut": { "name": "Hut", "use": "Keeps off wind and rain; sleeps 2", "words": "house sleep" },
 		"cabin": { "name": "Cabin", "use": "Sturdier; sleeps 4", "words": "house sleep" },
 		"stonehouse": { "name": "Stone house", "use": "Stands through a storm; sleeps 4", "words": "house sleep storm" },
+		"bed": { "name": "Bed", "use": "Sleeps one off the ground; rests faster", "words": "sleep bed" },
 		"hearth": { "name": "Hearth", "use": "Warmth at night, dries clothes", "words": "fire warm" },
 		"rack": { "name": "Fish rack", "use": "Dried fish keeps longer", "words": "fish dry" },
 		"net": { "name": "Net rack", "use": "Mend and dry nets; more fish", "words": "fish net" },

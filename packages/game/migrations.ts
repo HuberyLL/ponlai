@@ -73,6 +73,10 @@ export const MIGRATIONS: Migrations = {
 		return save;
 
 	},
+	// 31 to 32: a felled tree grows back through sizes (sim/resources.ts), its amount keeping its
+	// `size` while it grows. Nothing to carry: no tree could be felled in a save of 31, so none of its
+	// amounts grows.
+	31: ( save ) => save,
 };
 
 /** A parsed save of format `from` brought to format `to` through `chain`; null when a step is

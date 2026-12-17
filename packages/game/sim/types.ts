@@ -177,12 +177,15 @@ export interface SimSystems {
 }
 
 /** How much of a resource there is, where it is not whole (resources.ts): its own units `left`,
- * what it bears by the way of taking it (registry.ts YieldDef, by id), and the tick each amount that
- * grows back next grows a unit, by the way of taking whose units they are. */
+ * what it bears by the way of taking it (registry.ts YieldDef, by id), the tick each amount that
+ * grows back next grows a unit (or a step of size), by the way of taking whose units they are, and
+ * while a unit that came back grows, its size (a share of grown: a felled tree's sapling; absent:
+ * grown). */
 export interface ResourceAmount {
 	left: number;
 	bears: Record<string, number>;
 	next: Record<string, number>;
+	size?: number;
 }
 
 /** A resource the player marked to be taken (marks.ts): its id, the way of taking it (registry.ts
