@@ -3,7 +3,8 @@
 // frame dispatches them: the reactive-mask generator, the clears, the passes with the SPD tails
 // after their pyramids. Beside what a frame dispatches it builds the generator (on as if
 // `autoReactive` were), ACCUMULATE without sharpening, the shading-change pyramid's tail
-// and the debug view (and under aa=taa the shading-change pyramid and pass, and RCAS: Specialised.ts). The Lanczos LUT permutation is left out: the page never builds it. The
+// and the debug view (and under aa=taa RCAS: Specialised.ts). The Lanczos LUT permutation is left
+// out: the page never builds it. The
 // settings are the page's tier's, `tier.` options included (`--q`).
 //
 // The frame graph is a stand-in that hands each input its texture in Pipeline.ts's format, with
@@ -44,8 +45,7 @@ export default function ( { renderer } ) {
 		hdr: rgba16( 'hdr' ), velocity: rgba16( 'velocity' ), sceneColor: rgba16( 'sceneColor' ), opaqueColor: rgba16( 'opaqueColor' ),
 		surfaceDepth: input( 'surfaceDepth', THREE.RedFormat, THREE.FloatType ),
 		veilReactive: input( 'veilReactive', THREE.RedFormat, THREE.HalfFloatType ),
-		// (read only by the specialised build, Specialised.ts)
-		surfaceDepthPrev: input( 'surfaceDepthPrev', THREE.RedFormat, THREE.FloatType ),
+		opaqueVelocity: rgba16( 'opaqueVelocity' ), linearDepth: input( 'linearDepth', THREE.RGFormat, THREE.FloatType ),
 	};
 	const exposureState = input( 'exposureState', THREE.RGBAFormat, THREE.FloatType );
 	const exposure = () => exp2( textureLoad( texture( graph.texture( exposureState ) ), ivec2( 0 ) ).x ).mul( preExposure.inverse );

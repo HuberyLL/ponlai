@@ -15,8 +15,8 @@ import { FSR } from './FSR.ts';
 import type { PhysicalBloom } from './PhysicalBloom.ts';
 import type { Metering } from './Metering.ts';
 import { cloudedShare } from '../sky/Weather.ts';
-import { FSR3, FSR3_SPECIALISED, TEMPORAL } from './Antialiasing.ts';
-import { beginMotionFrame, METER_LIGHT, onTaaCut } from './Motion.ts';
+import { FSR3, TEMPORAL } from './Antialiasing.ts';
+import { beginMotionFrame, METER_LIGHT } from './Motion.ts';
 import { preExposure } from './PreExposure.ts';
 import { jitter } from './Jitter.ts';
 import { MEADOW_SHADOWS, SS_SHADOW, contactShadowsOn, meadowDepthMap, meadowDepthMaterial, meadowGroundView, meadowShadows, meadowShadowsOn, meadowShadowMaterial, screenShadowView } from './MeadowShadows.ts';
@@ -131,9 +131,9 @@ import { LensEffects } from './LensEffects.ts';
 // vectors beside the colour:
 //   opaque scene ── sceneColor, velocity and meterLight (an MRT: Motion.ts's sceneMRT), sceneDepth
 //   depth resolve ── depthRT
+//   (under FSR 3) velocity copy ── opaqueVelocity, the motion under the water (Motion.ts, Clear water)
 //   water ── sceneColor and velocity (sceneMRT), depth-tested against the opaque depth
-//   surface resolve ── surfaceRT (under taa copied at the frame's end into surfaceDepthPrev, the
-//     next frame's view of the previous surface for FSR's disocclusion test: fsr3/Specialised.ts)
+//   surface resolve ── surfaceRT
 //   overlay ── the rain and the storm's spray (moved from the water's scene) over the scene, with
 //     Motion.ts's overlayMRT: the velocity under them kept
 // The composite writes veilReactive beside hdr (under FSR 3), and the resolve runs after the
@@ -372,7 +372,7 @@ export class Pipeline {
 		sceneColor: ResourceHandle; sceneDepth: ResourceHandle; linearDepth: ResourceHandle; opaqueColor: ResourceHandle;
 		meadowCoverage: ResourceHandle | null; meadowDepth: ResourceHandle | null; meadowShadows: ResourceHandle | null;
 		gtaoOpaque: ResourceHandle | null; gtaoOpaqueDepth: ResourceHandle | null; gtaoDepth: ResourceHandle | null; gtaoRaw: ResourceHandle | null; gtaoBlur: ResourceHandle | null; gtao: ResourceHandle | null;
-		surfaceDepth: ResourceHandle; velocity: ResourceHandle | null; meterLight: ResourceHandle; exposureState: ResourceHandle; exposureStatePrev: ResourceHandle; surfaceDepthPrev: ResourceHandle | null; veilReactive: ResourceHandle | null;
+		surfaceDepth: ResourceHandle; velocity: ResourceHandle | null; opaqueVelocity: ResourceHandle | null; meterLight: ResourceHandle; exposureState: ResourceHandle; exposureStatePrev: ResourceHandle; veilReactive: ResourceHandle | null;
 		hdr: ResourceHandle | null; sharp: ResourceHandle; display: ResourceHandle;
 		easu: ResourceHandle | null; canvas: ResourceHandle;
 	};
@@ -603,17 +603,16 @@ export class Pipeline {
 		const opaqueColor = g.color( 'opaqueColor', { size: RENDER, format: THREE.RGBAFormat, type: THREE.HalfFloatType } );
 		const surfaceDepth = g.color( 'surfaceDepth', { size: RENDER, format: THREE.RedFormat, type: THREE.FloatType } );
 		// The temporal modes' motion vectors (rg: the NDC motion since the previous frame, b: the
-		// surface's class, a: its reactive weight; Motion.ts), and the nearest surface's depth of the
-		// previous frame, for the resolve's disocclusion test (a copy at the frame's end).
+		// surface's class, a: its reactive weight; Motion.ts), and under FSR 3 their copy before the
+		// water, the motion of what lies under it (Motion.ts, Clear water).
 		const velocity = TEMPORAL ? g.color( 'velocity', { size: RENDER, format: THREE.RGBAFormat, type: THREE.HalfFloatType } ) : null;
+		const opaqueVelocity = FSR3 ? g.color( 'opaqueVelocity', { size: RENDER, format: THREE.RGBAFormat, type: THREE.HalfFloatType } ) : null;
 		// The metering illuminance M (the header's rules), the scene target's last attachment.
 		const meterLight = g.color( METER_LIGHT, { size: RENDER, format: THREE.RedFormat, type: THREE.HalfFloatType } );
 		// The exposure state ( EV, its velocity, EV_t, moved: Exposure.ts ), one texel the meter writes,
 		// and the previous frame's, copied at the frame's end
 		const exposureState = g.color( 'exposureState', { size: EXPOSURE_TEXEL, format: THREE.RGBAFormat, type: THREE.FloatType } );
 		const exposureStatePrev = g.color( 'exposureStatePrev', { size: EXPOSURE_TEXEL, format: THREE.RGBAFormat, type: THREE.FloatType }, true );
-		// (only for the game's TAA, FSR specialised: its disocclusion test, fsr3/Specialised.ts)
-		const surfaceDepthPrev = FSR3_SPECIALISED ? g.color( 'surfaceDepthPrev', { size: RENDER, format: THREE.RedFormat, type: THREE.FloatType }, true ) : null;
 		// the rain veil's reactive weight per pixel, for FSR, written by the composite (persistent:
 		// zero until it is written, so FSR's binding never changes)
 		const veilReactive = FSR3 ? g.color( 'veilReactive', { size: RENDER, format: THREE.RedFormat, type: THREE.HalfFloatType }, true ) : null;
@@ -648,11 +647,12 @@ export class Pipeline {
 		const gtaoRaw = GTAO ? g.color( 'gtaoRaw', { size: half, format: THREE.RGFormat, type: THREE.HalfFloatType, filter: 'nearest' } ) : null;
 		const gtaoBlur = GTAO ? g.color( 'gtaoBlur', { size: half, format: THREE.RGFormat, type: THREE.HalfFloatType, filter: 'nearest' } ) : null;
 		const gtao = GTAO ? g.color( 'gtao', { size: half, format: THREE.RGFormat, type: THREE.HalfFloatType, filter: 'nearest' } ) : null;
-		this.resources = { meadowCoverage, meadowDepth, meadowShadows: meadowShadowMap, gtaoOpaque, gtaoOpaqueDepth, gtaoDepth, gtaoRaw, gtaoBlur, gtao, sceneColor, sceneDepth, linearDepth, opaqueColor, surfaceDepth, velocity, meterLight, exposureState, exposureStatePrev, surfaceDepthPrev, veilReactive, hdr, sharp, display, easu, canvas };
+		this.resources = { meadowCoverage, meadowDepth, meadowShadows: meadowShadowMap, gtaoOpaque, gtaoOpaqueDepth, gtaoDepth, gtaoRaw, gtaoBlur, gtao, sceneColor, sceneDepth, linearDepth, opaqueColor, surfaceDepth, velocity, opaqueVelocity, meterLight, exposureState, exposureStatePrev, veilReactive, hdr, sharp, display, easu, canvas };
 		// the targets the frame draws into, made now (the probes, the warm-ups and the water's
 		// textures need them before the first frame)
 		g.renderTarget( velocity ? [ sceneColor, velocity, meterLight ] : [ sceneColor, meterLight ], sceneDepth );
 		for ( const h of [ linearDepth, opaqueColor, display ] ) g.renderTarget( [ h ] );
+		if ( opaqueVelocity ) g.renderTarget( [ opaqueVelocity ] );
 		g.renderTarget( [ surfaceDepth ] );
 		if ( meadowCoverage && meadowDepth && meadowShadowMap ) {
 
@@ -778,9 +778,6 @@ export class Pipeline {
 
 			};
 			g.hooks.jitterEnd = ( f ) => jitter.end( f.camera );
-			// across a cut the nearest surface's history is no longer the previous frame's
-			const surfaceDepthPrev = this.resources.surfaceDepthPrev;
-			if ( surfaceDepthPrev ) onTaaCut( () => g.resetHistory( surfaceDepthPrev ) );
 
 		}
 		g.compile();

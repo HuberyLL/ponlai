@@ -1,8 +1,8 @@
 // The frame graph under the temporal modes (aa=taa, fsr3, gt; Pipeline.declareTemporalScene): the
 // scene half Pipeline declares, mirrored in its order of
 // declaration and followed by aa=off's post passes (the temporal resolve's own passes, FSR 3's and the
-// ground truth's, are not mirrored here), compiled to its expected table (passes, reads, targets, the jittered
-// span, the frame-end copy), its attachment ops with the overlay on and off, and the runtime around
+// ground truth's, and FSR 3's velocity copy before the water are not mirrored here), compiled to its expected table (passes, reads, targets, the jittered
+// span), its attachment ops with the overlay on and off, and the runtime around
 // it on a CPU mock of three's renderer (the jitter hooks around the passes that run, the opaque copy
 // and the frame-end copy). Run by tools/render/verify-framegraph.mjs.
 
@@ -31,7 +31,6 @@ export function declarePipelineTemporal( options = {} ) {
 	h.opaqueColor = g.color( 'opaqueColor', { size: RENDER, format: 'RGBA', type: 'HalfFloat' } );
 	h.surfaceDepth = g.color( 'surfaceDepth', { size: RENDER, format: 'Red', type: 'Float' } );
 	h.velocity = g.color( 'velocity', { size: RENDER, format: 'RGBA', type: 'HalfFloat', samples: 'scene' } );
-	h.surfaceDepthPrev = g.color( 'surfaceDepthPrev', { size: RENDER, format: 'Red', type: 'Float' }, true );
 	if ( o.compositeOnce ) h.hdr = g.color( 'hdr', { size: RENDER, format: 'RGBA', type: 'HalfFloat' } );
 	h.sharp = g.color( 'sharp', { size: RENDER, format: 'RGBA', type: 'HalfFloat' } );
 	h.display = g.color( 'display', { size: RENDER, format: 'RGBA', type: 'Float' } );
@@ -101,7 +100,6 @@ export function declarePipelineTemporal( options = {} ) {
 		return { label: 'overlay', mrt: overlayMRT, jittered: true, when: () => true, whenLabel: 'rain || spray' };
 
 	} );
-	g.copyToPersistent( h.surfaceDepth, h.surfaceDepthPrev );
 	// the post passes, as under aa=off (VolumetricHaze.passes, then declarePasses', LightShafts.passes
 	// first)
 	const hazeReads = declareHazePasses( g, h );
@@ -223,14 +221,11 @@ export const checks = [
 		// the post passes are aa=off's, none jittered
 		assert.ok( s.passes.slice( TEMPORAL_SCENE.length ).every( ( p ) => ! p.jittered ) );
 		assert.deepEqual( s.jitterSpan, [ 'meadowDepth', 'overlay' ] );
-		assert.deepEqual( s.copies, [ 'surfaceDepth->surfaceDepthPrev' ] );
+		assert.deepEqual( s.copies, [] );
 		assert.ok( s.targets.every( ( t ) => t.samples === 1 ), 'every target single-sampled' );
 		assert.deepEqual( s.targets.find( ( t ) => t.key === 'sceneColor+velocity|sceneDepth' ), { key: 'sceneColor+velocity|sceneDepth', size: R, samples: 1, pingPong: false } );
 		const { g } = declarePipelineTemporal();
 		assert.deepEqual( g.passes.filter( ( p ) => p.hasMrt ).map( ( p ) => p.name ), [ 'opaque', 'water', 'overlay' ] );
-		// the history the next frame reads is persistent; nothing writes it but the copy
-		const prev = g.resources.find( ( r ) => r.name === 'surfaceDepthPrev' );
-		assert.ok( prev.persistent && prev.producers.length === 1 );
 
 	} ],
 

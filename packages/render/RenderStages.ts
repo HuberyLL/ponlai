@@ -857,7 +857,7 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 		exposure: () => pipeline.settings.exposure / SCENE_RADIANCE_SCALE * preExposure.inverse.value,
 		motion: {
 			previousViewProjection: motionUniforms.previousViewProjection, projectionInverse: jitter.uniforms.unjitteredProjectionInverse,
-			jitterNdc: jitter.uniforms.ndc, opaqueBelow: ( MOTION_CLASS.opaque + MOTION_CLASS.vegetation ) / 2,
+			jitterNdc: jitter.uniforms.ndc, opaqueBelow: ( MOTION_CLASS.opaque + MOTION_CLASS.vegetation ) / 2, classes: MOTION_CLASS,
 		},
 	} );
 	// (a copy of the tier's temporal settings: the resolver's are live, and the rest's length is a

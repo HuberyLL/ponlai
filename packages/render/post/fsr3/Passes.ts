@@ -134,7 +134,7 @@ export function createPassKernels( b: Fsr3Bindings, maxRenderSize: Size, maxUpsc
 			case FFX_FSR3UPSCALER_PASS_PREPARE_INPUTS: return kernel( 'PrepareInputs', [ 8, 8 ], src, () => {
 
 				skipWorkgroupsOutside( srcGroups() );
-				( specialised.prepareInputs ?? PrepareInputs )( b, o, ivec2( globalId.xy ) );
+				PrepareInputs( b, o, ivec2( globalId.xy ) );
 
 			} );
 			case FFX_FSR3UPSCALER_PASS_LUMA_PYRAMID: return kernel( 'LumaPyramid', [ 256 ], spd, () => {

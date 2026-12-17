@@ -4,7 +4,7 @@ import { clamp } from './Tsl.ts';
 import { debugFlags } from '../../debug/DebugFlags.ts';
 import type { TemporalSettings } from '../../Quality.ts';
 import { jitter } from '../Jitter.ts';
-import { motionState, onTaaCut, setGlintReactive } from '../Motion.ts';
+import { isClearWater, motionState, onTaaCut, setGlintReactive } from '../Motion.ts';
 import { TemporalRest, restEpoch, restKey, type TemporalFrame } from '../TemporalRest.ts';
 import { sceneEvents } from '../SceneEvents.ts';
 import { sharpenScale } from '../FSR.ts';
@@ -16,7 +16,7 @@ import * as H from './Host.ts';
 import * as R from './Resources.ts';
 import { fsr3MipBiasScale } from './MipBias.ts';
 import { preExposure } from '../PreExposure.ts';
-import { skyPassThrough, prepareInputsWithoutScatter, tiledReactivity, withoutShadingChange, PreviousSurface, type Fsr3Specialisation } from './Specialised.ts';
+import { skyPassThrough, tiledReactivity, type Fsr3Specialisation } from './Specialised.ts';
 import type { N } from './Core.ts';
 import { FsrRcasF } from './Fsr1Rcas.ts';
 
@@ -45,6 +45,9 @@ import { FsrRcasF } from './Fsr1Rcas.ts';
 // - motion: the velocity's rg (NDC now less NDC previous, unjittered), so `motionVectorScale` is
 //   ( -0.5 renderWidth, 0.5 renderHeight ) in upstream's pixel units (FSR's previous uv = uv +
 //   motion; screen uv's y runs down) and there is no jitter cancellation;
+// - under clear water (the velocity's class `clearWater`) the depth and the motion are those of
+//   what lies under it: the opaque depth (`linearDepth`) and the velocity's copy before the water
+//   (`opaqueVelocity`; Motion.ts, Clear water);
 // - reactive: the larger of the velocity's alpha (glints, the overlay's rain) and the rain veil's
 //   weight (`veilReactive`), and, with the generator, its mask; no transparency mask;
 // - jitter: Jitter.ts runs FSR's sequence, FSR's `jitterOffset` = -px;
@@ -91,11 +94,10 @@ import { FsrRcasF } from './Fsr1Rcas.ts';
 // (MipBias.ts) follows the live render and canvas widths every frame. The sea's glints' reactive
 // weight follows the settings' `glintReactive` (Motion.ts `setGlintReactive`).
 //
-// The specialised build (aa=taa; Specialised.ts lists each part and its debug flag) swaps in the kernels' specialisations, the bindings whose previous depth is the
-// renderer's own (`surfaceDepthPrev`, read by the reactivity pass; the reconstructed depth's
-// clear then dropped from every plan), and with the sharpening moved (`postSharpening`) the
-// ACCUMULATE permutation, which writes FSR's output itself, in place of ACCUMULATE_SHARPEN and the
-// RCAS pass: the post chain's sharp pass then calls `sharpened`.
+// The specialised build (aa=taa; Specialised.ts lists each part and its debug flag) swaps in the
+// kernels' specialisations and, with the sharpening moved (`postSharpening`), the ACCUMULATE
+// permutation, which writes FSR's output itself, in place of ACCUMULATE_SHARPEN and the RCAS pass:
+// the post chain's sharp pass then calls `sharpened`.
 
 const CANVAS: SizeClass = { of: 'canvas' };
 const RENDER: SizeClass = { of: 'render' };
@@ -104,9 +106,9 @@ const HALF: SizeClass = { of: 'render', scale: 0.5, min: 1 };
 /** The graph resources FSR reads (Pipeline.ts). */
 export interface Fsr3GraphInputs {
 	hdr: ResourceHandle; surfaceDepth: ResourceHandle; velocity: ResourceHandle; veilReactive: ResourceHandle | null;
-	// the previous frame's nearest surface (its view z), where the specialised build reads it
-	// (Specialised.ts, Previous depth)
-	surfaceDepthPrev?: ResourceHandle | null;
+	// the velocity's copy before the water and the opaque depth, the motion and depth of what lies
+	// under clear water (Motion.ts, Clear water)
+	opaqueVelocity: ResourceHandle | null; linearDepth: ResourceHandle;
 	// the scene colour before the composite and the opaque copy (the generator's)
 	sceneColor: ResourceHandle; opaqueColor: ResourceHandle;
 	// the exposure state the exposure node loads (Pipeline's, Metering.ts), read by every kernel pass
@@ -222,16 +224,9 @@ export class Fsr3Upscaler {
 	// the clear kernels any frame may schedule (the first execution's list holds every one)
 	private readonly clearJobs: H.Fsr3ClearJob[];
 	private readonly frameStep = { step: 0, interval: 1000 / 60 };
-	private readonly graph: FrameGraph<unknown>;
-	// the previous frame's nearest surface the disocclusion test reads (Specialised.ts, Previous
-	// depth), and its graph resource; null when not specialised
-	private readonly previousSurface: PreviousSurface | null = null;
-	private readonly surfaceDepthPrev: ResourceHandle | null = null;
 	/** Whether RCAS runs in the post chain's first pass on FSR's output (`sharpened`) rather than as
 	 * FSR's own pass (Specialised.ts, Sharpening). */
 	readonly postSharpening: boolean;
-	// whether the shading-change pyramid and pass run (not under Specialised.ts's Shading change)
-	private readonly shadingChange: boolean;
 
 	constructor( renderer: THREE.WebGPURenderer, graph: FrameGraph<unknown>, inputs: Fsr3GraphInputs, options: Fsr3Options ) {
 
@@ -261,6 +256,7 @@ export class Fsr3Upscaler {
 		// the frame's inputs
 		const g = graph;
 		const tHdr = texture( g.texture( inputs.hdr ) ), tDepth = texture( g.texture( inputs.surfaceDepth ) ), tVelocity = texture( g.texture( inputs.velocity ) );
+		const tOpaqueVelocity = inputs.opaqueVelocity ? texture( g.texture( inputs.opaqueVelocity ) ) : null, tOpaqueDepth = texture( g.texture( inputs.linearDepth ) );
 		const tVeil = inputs.veilReactive ? texture( g.texture( inputs.veilReactive ) ) : null;
 		const tAuto = autoReactive ? texture( this.textures.get( R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_AUTOREACTIVE )! ) : null;
 		// (a load with no uv matrix: three r187 gives a load of a graph texture its base node's mat3
@@ -277,14 +273,22 @@ export class Fsr3Upscaler {
 		const near = this.u.near;
 		const fsrInputs: Fsr3Inputs = {
 			LoadInputColor: ( p ) => load( tHdr, p ).rgb,
-			// reversed infinite device depth from the nearest surface's view z (the sky: 0, the far plane)
+			// reversed infinite device depth from the nearest surface's view z (the sky: 0, the far plane),
+			// under clear water the opaque surface's (Motion.ts, Clear water)
 			LoadInputDepth: ( p ) => {
 
-				const z = load( tDepth, p ).r;
+				const surface = load( tDepth, p ).r;
+				const z = tOpaqueVelocity ? select( isClearWater( load( tVelocity, p ).b ), load( tOpaqueDepth, p ).x, surface ) : surface;
 				return select( z.greaterThan( - 9e4 ), near.div( max( z.negate(), 1e-6 ) ), float( 0 ) );
 
 			},
-			LoadInputMotionVector: ( p ) => load( tVelocity, p ).xy,
+			// (under clear water the motion of what lies under it)
+			LoadInputMotionVector: ( p ) => {
+
+				const v = load( tVelocity, p );
+				return tOpaqueVelocity ? select( isClearWater( v.b ), load( tOpaqueVelocity, p ).xy, v.xy ) : v.xy;
+
+			},
 			LoadInputExposure: options.exposure,
 			LoadReactiveMask: reactive,
 			GetReactiveMaskResourceDimensions: () => ivec2( this.bindings.RenderSize() ),
@@ -300,23 +304,7 @@ export class Fsr3Upscaler {
 		if ( on( 'Sky' ) ) specialisation.accumulate = skyPassThrough( ( uv ) => texture( g.texture( inputs.hdr ), uv ).level( float( 0 ) ) );
 		if ( on( 'Tile' ) ) specialisation.reactivityNeighbourhood = tiledReactivity;
 		this.postSharpening = on( 'Rcas' );
-		this.shadingChange = ! on( 'Shading' );
-		const Bindings = this.shadingChange ? Fsr3Bindings : withoutShadingChange( Fsr3Bindings );
-		const surfaceDepthPrev = on( 'Depth' ) ? inputs.surfaceDepthPrev ?? null : null;
-		if ( surfaceDepthPrev ) {
-
-			const tPrev = texture( g.texture( surfaceDepthPrev ) );
-			const surface = this.previousSurface = new PreviousSurface();
-			this.surfaceDepthPrev = surfaceDepthPrev;
-			this.bindings = surface.bindings( { ...description(), inputs: fsrInputs }, ( p ) => load( tPrev, p ).r, near, Bindings );
-			specialisation.prepareInputs = prepareInputsWithoutScatter;
-
-		} else {
-
-			this.bindings = new Bindings( { ...description(), inputs: fsrInputs } );
-
-		}
-		this.graph = g;
+		this.bindings = new Fsr3Bindings( { ...description(), inputs: fsrInputs } );
 		this.kernels = createPassKernels( this.bindings, this.maxSize, this.maxSize, false, specialisation );
 		if ( autoReactive ) {
 
@@ -327,7 +315,7 @@ export class Fsr3Upscaler {
 
 		}
 		// every clear a frame may schedule: a first execution schedules them all
-		this.clearJobs = this.clears( this.newContext().dispatch( this.description( { width: 1, height: 1 }, { width: 1, height: 1 } ) ).clears );
+		this.clearJobs = this.newContext().dispatch( this.description( { width: 1, height: 1 }, { width: 1, height: 1 } ) ).clears;
 		// the canvas's size: every texture and buffer, and a new context
 		graph.onResize( CANVAS, ( w, h ) => this.resize( w, h ) );
 		onTaaCut( ( reason ) => this.requestReset( reason ) );
@@ -386,6 +374,13 @@ export class Fsr3Upscaler {
 			for ( const job of this.plan!.jobs ) if ( job.pass === passId ) r.compute( k.pass( passId ), [ job.dispatchX, job.dispatchY, 1 ] );
 
 		};
+		// (what lies under clear water: read with the velocity wherever the motion or depth is loaded)
+		const readUnderWater = ( b: PassBuilder ) => {
+
+			if ( inputs.opaqueVelocity ) b.read( inputs.opaqueVelocity );
+			b.read( inputs.linearDepth );
+
+		};
 		const generator = this.generator;
 		if ( generator ) g.addPass( 'fsr3Generate', 'compute', ( b ) => {
 
@@ -407,7 +402,7 @@ export class Fsr3Upscaler {
 				run: () => {
 
 					if ( this.rest.index === 0 ) r.copyTextureToTexture( this.output, this.held );
-					for ( const job of this.clears( this.plan!.clears ) ) r.compute( k.clear( job ), this.clearDispatch( job ) );
+					for ( const job of this.plan!.clears ) r.compute( k.clear( job ), this.clearDispatch( job ) );
 
 				},
 			};
@@ -439,6 +434,7 @@ export class Fsr3Upscaler {
 			b.read( inputs.hdr );
 			b.read( inputs.surfaceDepth );
 			b.readOptional( inputs.velocity );
+			readUnderWater( b );
 
 		} );
 		const tail = k.lumaPyramidTail();
@@ -448,17 +444,12 @@ export class Fsr3Upscaler {
 
 		} );
 		// (its tail stores only levels above 5, which nothing reads: not dispatched)
-		if ( this.shadingChange ) {
-
-			pass( 'fsr3ShadingChangePyramid', H.FFX_FSR3UPSCALER_PASS_SHADING_CHANGE_PYRAMID, RENDER, () => {} );
-			pass( 'fsr3ShadingChange', H.FFX_FSR3UPSCALER_PASS_SHADING_CHANGE, HALF, () => {} );
-
-		}
+		pass( 'fsr3ShadingChangePyramid', H.FFX_FSR3UPSCALER_PASS_SHADING_CHANGE_PYRAMID, RENDER, () => {} );
+		pass( 'fsr3ShadingChange', H.FFX_FSR3UPSCALER_PASS_SHADING_CHANGE, HALF, () => {} );
 		pass( 'fsr3PrepareReactivity', H.FFX_FSR3UPSCALER_PASS_PREPARE_REACTIVITY, RENDER, ( b ) => {
 
 			b.readOptional( inputs.velocity );
 			if ( inputs.veilReactive ) b.read( inputs.veilReactive );
-			if ( this.surfaceDepthPrev ) b.read( this.surfaceDepthPrev );
 
 		} );
 		pass( 'fsr3LumaInstability', H.FFX_FSR3UPSCALER_PASS_LUMA_INSTABILITY, RENDER, () => {} );
@@ -469,6 +460,7 @@ export class Fsr3Upscaler {
 
 			b.read( inputs.hdr );
 			b.readOptional( inputs.velocity );
+			readUnderWater( b );
 			if ( post ) output = b.storage( output );
 
 		} );
@@ -485,14 +477,6 @@ export class Fsr3Upscaler {
 
 		} );
 		return { output, held };
-
-	}
-
-	// a plan's clears less those of what a specialisation no longer uses (the reconstructed depth,
-	// under Specialised.ts's Previous depth)
-	private clears( jobs: H.Fsr3ClearJob[] ): H.Fsr3ClearJob[] {
-
-		return this.previousSurface ? jobs.filter( ( job ) => job.target !== R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_RECONSTRUCTED_PREVIOUS_NEAREST_DEPTH ) : jobs;
 
 	}
 
@@ -600,8 +584,6 @@ export class Fsr3Upscaler {
 		const value = this.showHeld && this.heldStops === preExposure.stops ? this.held : this.output;
 		for ( const node of this.sources ) node.value = value;
 		fsr3MipBiasScale.value = debugFlags.fsrMipBias === false ? 1 : renderWidth / Math.max( outputWidth, 1 );
-		// (every rendered frame, as the previous surface is copied every frame: Pipeline.ts)
-		this.previousSurface?.update( camera, jitter.uniforms.unjitteredProjectionInverse.value, this.graph.historyValid( this.surfaceDepthPrev! ) );
 		if ( ! this.dispatching ) return;
 		// the rest starts from a new context, whatever ran before (see the header)
 		if ( this.rest.index === 0 ) {
