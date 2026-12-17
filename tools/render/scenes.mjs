@@ -16,7 +16,7 @@
 // Options:
 //   baseUrl       the server (the dev server or a production preview)
 //   outDir        the output folder; the look's folder is made in it
-//   --scenes a,b  the scenes to capture (default ball,empty,plants)
+//   --scenes a,b  the scenes to capture (default ball,empty,plants,instances)
 //   --times a,b   only these of each scene's times (default every one)
 //   --views a,b   only these of each scene's views (default every one)
 //   --look l      neutral (the render pipeline's neutral look, the default) or ponlai (the island's
@@ -39,7 +39,7 @@
 // has is an error).
 //
 // Without `--scenes` it captures the scenes whose captures are bit-identical between runs: `ball`,
-// `empty` and `plants`. `sea` is captured only when `--scenes` names it, and is judged by its
+// `empty`, `plants` and `instances`. `sea` is captured only when `--scenes` names it, and is judged by its
 // readings: its captures differ between two loads by a level or so in scattered pixels over the
 // water, so they are not compared with a reference and `--verify` does not hold for it. Named, it
 // takes every option as the others do.
@@ -138,7 +138,7 @@ const list = ( text ) => text === undefined ? null : text.split( ',' ).map( ( s 
 const wanted = { scenes: list( options.scenes ), times: list( options.times ), views: list( options.views ) };
 // the scenes captured where none is named: the page's scenes (the `scene` option's values:
 // packages/render/Settings.ts) whose captures are bit-identical between runs, so all but `sea`
-const DEFAULT_SCENES = [ 'ball', 'empty', 'plants' ];
+const DEFAULT_SCENES = [ 'ball', 'empty', 'plants', 'instances' ];
 const sceneNames = wanted.scenes ?? DEFAULT_SCENES;
 
 let common = `debug&paused&t=12&quality=${ DEFAULT_QUALITY }`;
