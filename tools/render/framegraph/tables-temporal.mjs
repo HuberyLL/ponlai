@@ -1,7 +1,7 @@
 // The frame graph under the temporal modes (aa=taa, fsr3, gt; Pipeline.declareTemporalScene): the
 // scene half Pipeline declares, mirrored in its order of
 // declaration and followed by aa=off's post passes (the temporal resolve's own passes, FSR 3's and the
-// ground truth's, are not mirrored here), compiled to its expected table (passes, reads, targets, the jittered
+// ground truth's, and FSR 3's velocity copy before the water are not mirrored here), compiled to its expected table (passes, reads, targets, the jittered
 // span), its attachment ops with the overlay on and off, and the runtime around
 // it on a CPU mock of three's renderer (the jitter hooks around the passes that run, the opaque copy
 // and the frame-end copy). Run by tools/render/verify-framegraph.mjs.

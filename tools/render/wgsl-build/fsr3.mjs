@@ -45,6 +45,7 @@ export default function ( { renderer } ) {
 		hdr: rgba16( 'hdr' ), velocity: rgba16( 'velocity' ), sceneColor: rgba16( 'sceneColor' ), opaqueColor: rgba16( 'opaqueColor' ),
 		surfaceDepth: input( 'surfaceDepth', THREE.RedFormat, THREE.FloatType ),
 		veilReactive: input( 'veilReactive', THREE.RedFormat, THREE.HalfFloatType ),
+		opaqueVelocity: rgba16( 'opaqueVelocity' ), linearDepth: input( 'linearDepth', THREE.RGFormat, THREE.FloatType ),
 	};
 	const exposureState = input( 'exposureState', THREE.RGBAFormat, THREE.FloatType );
 	const exposure = () => exp2( textureLoad( texture( graph.texture( exposureState ) ), ivec2( 0 ) ).x ).mul( preExposure.inverse );

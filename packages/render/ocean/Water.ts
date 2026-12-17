@@ -35,7 +35,7 @@ import type { Bounds } from '../RenderTypes.ts';
 import { debugFlags } from '../debug/DebugFlags.ts';
 import { AMBIENT_ONLY } from '../debug/LightLayer.ts';
 import { tuneUniform } from '../debug/Tune.ts';
-import { motionNode, motionState, motionUniforms, outputStruct, reactiveUniforms } from '../post/Motion.ts';
+import { CLEAR_WATER_SHARE, MOTION_CLASS, motionNode, motionState, motionUniforms, outputStruct, reactiveUniforms } from '../post/Motion.ts';
 import { sceneUnits } from '../post/PreExposure.ts';
 import { TEMPORAL } from '../post/Antialiasing.ts';
 import { MIRROR_SCALE, type MirrorContent, type MirrorRead } from './SeaMirror.ts';
@@ -189,7 +189,10 @@ import { MIRROR_SCALE, type MirrorContent, type MirrorRead } from './SeaMirror.t
 // position reaches the fragment through Motion.ts's one varying; the reads are vertex-stage only.
 // The storm's foam rides the water's undisplaced grid (StormSea), so it moves as the surface does:
 // `flags.mv.sea = false` leaves out the waves' motion, the foam's with it (the sea has no foam
-// geometry of its own for `flags.mv.foam`). The reactive weight marks the sun's glints: the glint's
+// geometry of its own for `flags.mv.foam`). Where most of the light from what lies under the water
+// reaches the eye (through the column, the surface's 1 - F and the foam: `floorShare`), the
+// velocity's class is clearWater, and the resolve takes that pixel's motion and depth from under
+// the water (Motion.ts, Clear water). The reactive weight marks the sun's glints: the glint's
 // luminance before its ceiling against a white diffuse surface under the same light, smoothstep( 2,
 // 8, ratio ) by default (the resolve's settings, Motion.ts reactiveUniforms), so that a sparkle is
 // not smeared into the history.
@@ -756,6 +759,9 @@ export class Water {
 		// the surface's metering illuminance, assigned inside the shading (from its sun's shadow and
 		// clouds) and read by the outputs after it: a fragment-stage property, no varying
 		const meter = property( 'float', 'WaterMeter' ) as unknown as THREE.Node<'float'>;
+		// (temporal modes) the share of the light from what lies under the water that reaches the eye,
+		// assigned at the shading's end and read by the velocity (Motion.ts, Clear water)
+		const floorShare = property( 'float', 'WaterFloorShare' ) as unknown as THREE.Node<'float'>;
 		// The surface at the fragment: its derivatives first, while control flow is still uniform.
 		const surface = () => {
 
@@ -1150,6 +1156,11 @@ export class Water {
 			const meanFresnel = Fr.mul( facetFresnel.div( fresnelDielectric( cosMean, float( IOR ) ) ) ).mul( lobeShadow ).toVar();
 			const water = mix( transmitted, refl, meanFresnel ).add( sunSpec );
 			const col = mix( water, foamLit.mul( u.foamIntensity ).add( sunSpec.mul( 0.05 ) ), sat( foam ) ).toVar();
+			// (temporal modes) the share of the floor's light that reaches the eye: through the column
+			// (as `floorSeen`), the surface's 1 - F and the foam over it; not its luminance in the pixel,
+			// which a dark fish over bright sand keeps low in the clearest water
+			const floorLight = TEMPORAL ? lum( exp( kappa.mul( duFloor ).mul( pathLen ).negate() ) )
+				.mul( float( 1 ).sub( meanFresnel ) ).mul( float( 1 ).sub( sat( foam ) ) ).toVar() : null;
 			// (temporal modes) the glints' reactive weight: their luminance against a white diffuse
 			// surface under the same sun and sky (the note at the top)
 			const reactive = TEMPORAL ? smoothstep( reactiveUniforms.glintFrom, reactiveUniforms.glintTo, lum( glintLight.mul( glint ) )
@@ -1230,11 +1241,13 @@ export class Water {
 				const wrap = max( dot( N, L ), 0 ).mul( 0.75 ).add( 0.25 );
 				const lit = shared.skyIrradianceSource.div( fill.sqrt() ).add( sunLight.mul( wrap ).div( PI ) ).mul( storm.albedo );
 				col.assign( mix( col, lit, foam ) );
+				floorLight?.mulAssign( float( 1 ).sub( foam ) );
 
 			} );
 
 			// soften the line where the surface cuts the rock (no hard seam); behind rock: the rock
 			const edge = select( skyBehind, float( 1 ), smoothstep( 0, 0.06, thick ) ).toVar();
+			if ( floorLight ) floorShare.assign( mix( float( 1 ), sat( floorLight ), edge ) );
 			If( edge.lessThan( 1 ), () => {
 
 				col.assign( mix( sceneAt( screenUV ), col, edge ) );
@@ -1244,11 +1257,14 @@ export class Water {
 
 		} )();
 		// the scene target's other outputs (Motion.ts `outputStruct`): under the temporal modes the
-		// velocity, the camera's motion and the waves' (their previous position, above), and the
-		// glints' reactive weight (the shading's alpha under the temporal modes); the metering
+		// velocity, the camera's motion and the waves' (their previous position, above), its class
+		// clearWater where what lies under the water shows through it (Motion.ts, Clear water), and
+		// the glints' reactive weight (the shading's alpha under the temporal modes); the metering
 		// illuminance of the surface (above)
 		const shade = material.fragmentNode as V4;
-		material.fragmentNode = outputStruct( vec4( shade.xyz, 1 ), motionNode( 'water', shade.w ), meter );
+		const motion = motionNode( 'water', shade.w );
+		const velocity = TEMPORAL ? vec4( motion.xy, select( floorShare.greaterThan( CLEAR_WATER_SHARE ), float( MOTION_CLASS.clearWater ), float( MOTION_CLASS.water ) ), motion.w ) : motion;
+		material.fragmentNode = outputStruct( vec4( shade.xyz, 1 ), velocity, meter );
 		material.userData.motion = 'animated';
 		material.side = THREE.DoubleSide;
 		return material;

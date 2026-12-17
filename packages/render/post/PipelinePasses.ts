@@ -107,7 +107,8 @@ export function declarePasses( p: Pipeline ): void {
 
 	};
 	let { sceneColor, sceneDepth, linearDepth, opaqueColor, surfaceDepth, velocity, meterLight } = p.resources;
-	if ( TEMPORAL ) [ sceneColor, surfaceDepth, velocity, opaqueColor, meterLight, linearDepth ] = declareTemporalScene( p, hazeReads, readMirror );
+	let opaqueVelocity = p.resources.opaqueVelocity;
+	if ( TEMPORAL ) [ sceneColor, surfaceDepth, velocity, opaqueColor, meterLight, linearDepth, opaqueVelocity ] = declareTemporalScene( p, hazeReads, readMirror );
 	else {
 
 		const before = declareScreenShade( p );
@@ -235,7 +236,7 @@ export function declarePasses( p: Pipeline ): void {
 	// The temporal resolve on hdr, whose image the passes below read in place of hdr: FSR 3
 	// (Fsr3Upscaler.ts: its output, or while the rest's sequence runs the held copy of the last
 	// running frame's) or the ground truth (GroundTruth.ts)
-	const fsr3 = p.fsr3 ? p.fsr3.declare( g as unknown as FrameGraph<unknown>, { hdr: hdr!, surfaceDepth, velocity: velocity!, veilReactive, sceneColor, opaqueColor, exposure: exposureState } ) : null;
+	const fsr3 = p.fsr3 ? p.fsr3.declare( g as unknown as FrameGraph<unknown>, { hdr: hdr!, surfaceDepth, velocity: velocity!, opaqueVelocity, linearDepth, veilReactive, sceneColor, opaqueColor, exposure: exposureState } ) : null;
 	const groundTruth = p.groundTruth ? p.groundTruth.declare( hdr! ) : null;
 	const readHdr = ( b: PassBuilder ) => {
 
@@ -459,12 +460,14 @@ function declareScreenShade( p: Pipeline ): { sceneDepth: ResourceHandle; drawn:
 // to the overlay are the graph's jittered span), the motion vectors written beside the colour.
 // The opaque and water passes draw with the scene MRT (sceneMRT), the rain and the storm's spray
 // in the overlay pass with the overlay MRT, which keeps the motion of the surfaces under them
-// (Motion.ts). Returns the scene colour's, the nearest surface's, the velocity's, the opaque
-// copy's, the metering illuminance's and the opaque depth's last versions.
-function declareTemporalScene( p: Pipeline, hazeReads: ResourceHandle[], readMirror: ( b: PassBuilder ) => void ): [ ResourceHandle, ResourceHandle, ResourceHandle, ResourceHandle, ResourceHandle, ResourceHandle ] {
+// (Motion.ts). Under FSR 3 the velocity is copied before the water (`opaqueVelocity`: the motion
+// of what lies under it, Motion.ts's Clear water). Returns the scene colour's, the nearest
+// surface's, the velocity's, the opaque copy's, the metering illuminance's, the opaque depth's and
+// the velocity copy's last versions.
+function declareTemporalScene( p: Pipeline, hazeReads: ResourceHandle[], readMirror: ( b: PassBuilder ) => void ): [ ResourceHandle, ResourceHandle, ResourceHandle, ResourceHandle, ResourceHandle, ResourceHandle, ResourceHandle | null ] {
 
 	const g = p.graph;
-	let { sceneColor, sceneDepth, linearDepth, opaqueColor, surfaceDepth, meterLight } = p.resources;
+	let { sceneColor, sceneDepth, linearDepth, opaqueColor, surfaceDepth, meterLight, opaqueVelocity } = p.resources;
 	let velocity = p.resources.velocity!;
 	const before = declareScreenShade( p );
 	sceneDepth = before.sceneDepth;
@@ -497,6 +500,18 @@ function declareTemporalScene( p: Pipeline, hazeReads: ResourceHandle[], readMir
 		return { label: 'depth & copy resolves', jittered: true, copy: true, run: () => p.renderer.copyTextureToTexture( from, to ) };
 
 	} );
+	if ( opaqueVelocity ) {
+
+		const vFrom = g.texture( velocity ), vTo = g.texture( opaqueVelocity );
+		g.addPass( 'velocityCopy', 'callback', ( b ) => {
+
+			b.read( velocity );
+			opaqueVelocity = b.write( opaqueVelocity!, { clear: true } );
+			return { label: 'depth & copy resolves', jittered: true, copy: true, run: () => p.renderer.copyTextureToTexture( vFrom, vTo ) };
+
+		} );
+
+	}
 	g.addPass( 'water', 'scene', ( b ) => {
 
 		b.read( opaqueColor );
@@ -537,6 +552,6 @@ function declareTemporalScene( p: Pipeline, hazeReads: ResourceHandle[], readMir
 		};
 
 	} );
-	return [ sceneColor, surfaceDepth, velocity, opaqueColor, meterLight, linearDepth ];
+	return [ sceneColor, surfaceDepth, velocity, opaqueColor, meterLight, linearDepth, opaqueVelocity ];
 
 }

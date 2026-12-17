@@ -57,6 +57,18 @@ import { preExposedRGBA, preExposedScalar } from './PreExposure.ts';
 // comparing pages (`--compare` of `aa=off` against a temporal mode), not by switching a page's
 // target.
 //
+// Clear water: the sea is drawn last over the seabed and what swims there, so its velocity and its
+// depth (the nearest surface's, Pipeline.ts `surfaceDepth`) replace theirs. Where the water is
+// clear, what lies under it shows, and a fish or the caustics on the sand, reprojected by the
+// waves' motion, trailed behind themselves under any TAA. The water therefore writes class
+// `clearWater` where the share of the light from under it that reaches the eye (through the
+// column, the surface and the foam: Water.ts) is over CLEAR_WATER_SHARE: a property of the water,
+// not of what lies under it, so a dark fish over bright sand is classed as the sand is. FSR 3
+// reads that pixel's motion from the velocity's copy before the water (Pipeline.ts
+// `opaqueVelocity`) and its depth from the opaque depth (`linearDepth`): Fsr3Upscaler.ts's inputs.
+// The reactive weight stays the water's (its glints). Blending cannot do this in the water pass:
+// its one blend factor per pixel would be the velocity's alpha, which holds the reactive weight.
+//
 // The metering illuminance (`meterLight`, Pipeline.ts) is the scene target's attachment beside the
 // colour in every mode: after `velocity` under the temporal modes, second under off. Every
 // pass that draws into the scene target therefore has an MRT (three gives a pass without one a
@@ -82,8 +94,19 @@ import { preExposedRGBA, preExposedScalar } from './PreExposure.ts';
 // changed by more than 2 %.
 
 /** The classes a surface writes in the velocity's b. */
-export const MOTION_CLASS = { opaque: 0, vegetation: 0.25, water: 0.5, character: 0.75, sky: 1 } as const;
+export const MOTION_CLASS = { opaque: 0, vegetation: 0.25, water: 0.5, clearWater: 0.625, character: 0.75, sky: 1 } as const;
 export type MotionClass = keyof typeof MOTION_CLASS;
+
+/** The share of the light from under the water that reaches the eye above which a water pixel
+ * takes the motion and depth of what lies under it (class `clearWater`: the note at the top). */
+export const CLEAR_WATER_SHARE = 0.5;
+
+/** Whether a velocity's class `b` is `clearWater` (the classes lie 0.125 apart or more). */
+export function isClearWater( b: THREE.Node<'float'> ): THREE.Node<'bool'> {
+
+	return b.sub( MOTION_CLASS.clearWater ).abs().lessThan( 0.0625 );
+
+}
 
 /** The velocity's clear value: no motion, class sky (nothing drawn there), not reactive. */
 export const VELOCITY_CLEAR = [ 0, 0, 1, 0 ] as const;

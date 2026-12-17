@@ -4,7 +4,7 @@ import { clamp } from './Tsl.ts';
 import { debugFlags } from '../../debug/DebugFlags.ts';
 import type { TemporalSettings } from '../../Quality.ts';
 import { jitter } from '../Jitter.ts';
-import { motionState, onTaaCut, setGlintReactive } from '../Motion.ts';
+import { isClearWater, motionState, onTaaCut, setGlintReactive } from '../Motion.ts';
 import { TemporalRest, restEpoch, restKey, type TemporalFrame } from '../TemporalRest.ts';
 import { sceneEvents } from '../SceneEvents.ts';
 import { sharpenScale } from '../FSR.ts';
@@ -45,6 +45,9 @@ import { FsrRcasF } from './Fsr1Rcas.ts';
 // - motion: the velocity's rg (NDC now less NDC previous, unjittered), so `motionVectorScale` is
 //   ( -0.5 renderWidth, 0.5 renderHeight ) in upstream's pixel units (FSR's previous uv = uv +
 //   motion; screen uv's y runs down) and there is no jitter cancellation;
+// - under clear water (the velocity's class `clearWater`) the depth and the motion are those of
+//   what lies under it: the opaque depth (`linearDepth`) and the velocity's copy before the water
+//   (`opaqueVelocity`; Motion.ts, Clear water);
 // - reactive: the larger of the velocity's alpha (glints, the overlay's rain) and the rain veil's
 //   weight (`veilReactive`), and, with the generator, its mask; no transparency mask;
 // - jitter: Jitter.ts runs FSR's sequence, FSR's `jitterOffset` = -px;
@@ -103,6 +106,9 @@ const HALF: SizeClass = { of: 'render', scale: 0.5, min: 1 };
 /** The graph resources FSR reads (Pipeline.ts). */
 export interface Fsr3GraphInputs {
 	hdr: ResourceHandle; surfaceDepth: ResourceHandle; velocity: ResourceHandle; veilReactive: ResourceHandle | null;
+	// the velocity's copy before the water and the opaque depth, the motion and depth of what lies
+	// under clear water (Motion.ts, Clear water)
+	opaqueVelocity: ResourceHandle | null; linearDepth: ResourceHandle;
 	// the scene colour before the composite and the opaque copy (the generator's)
 	sceneColor: ResourceHandle; opaqueColor: ResourceHandle;
 	// the exposure state the exposure node loads (Pipeline's, Metering.ts), read by every kernel pass
@@ -250,6 +256,7 @@ export class Fsr3Upscaler {
 		// the frame's inputs
 		const g = graph;
 		const tHdr = texture( g.texture( inputs.hdr ) ), tDepth = texture( g.texture( inputs.surfaceDepth ) ), tVelocity = texture( g.texture( inputs.velocity ) );
+		const tOpaqueVelocity = inputs.opaqueVelocity ? texture( g.texture( inputs.opaqueVelocity ) ) : null, tOpaqueDepth = texture( g.texture( inputs.linearDepth ) );
 		const tVeil = inputs.veilReactive ? texture( g.texture( inputs.veilReactive ) ) : null;
 		const tAuto = autoReactive ? texture( this.textures.get( R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_AUTOREACTIVE )! ) : null;
 		// (a load with no uv matrix: three r187 gives a load of a graph texture its base node's mat3
@@ -266,14 +273,22 @@ export class Fsr3Upscaler {
 		const near = this.u.near;
 		const fsrInputs: Fsr3Inputs = {
 			LoadInputColor: ( p ) => load( tHdr, p ).rgb,
-			// reversed infinite device depth from the nearest surface's view z (the sky: 0, the far plane)
+			// reversed infinite device depth from the nearest surface's view z (the sky: 0, the far plane),
+			// under clear water the opaque surface's (Motion.ts, Clear water)
 			LoadInputDepth: ( p ) => {
 
-				const z = load( tDepth, p ).r;
+				const surface = load( tDepth, p ).r;
+				const z = tOpaqueVelocity ? select( isClearWater( load( tVelocity, p ).b ), load( tOpaqueDepth, p ).x, surface ) : surface;
 				return select( z.greaterThan( - 9e4 ), near.div( max( z.negate(), 1e-6 ) ), float( 0 ) );
 
 			},
-			LoadInputMotionVector: ( p ) => load( tVelocity, p ).xy,
+			// (under clear water the motion of what lies under it)
+			LoadInputMotionVector: ( p ) => {
+
+				const v = load( tVelocity, p );
+				return tOpaqueVelocity ? select( isClearWater( v.b ), load( tOpaqueVelocity, p ).xy, v.xy ) : v.xy;
+
+			},
 			LoadInputExposure: options.exposure,
 			LoadReactiveMask: reactive,
 			GetReactiveMaskResourceDimensions: () => ivec2( this.bindings.RenderSize() ),
@@ -359,6 +374,13 @@ export class Fsr3Upscaler {
 			for ( const job of this.plan!.jobs ) if ( job.pass === passId ) r.compute( k.pass( passId ), [ job.dispatchX, job.dispatchY, 1 ] );
 
 		};
+		// (what lies under clear water: read with the velocity wherever the motion or depth is loaded)
+		const readUnderWater = ( b: PassBuilder ) => {
+
+			if ( inputs.opaqueVelocity ) b.read( inputs.opaqueVelocity );
+			b.read( inputs.linearDepth );
+
+		};
 		const generator = this.generator;
 		if ( generator ) g.addPass( 'fsr3Generate', 'compute', ( b ) => {
 
@@ -412,6 +434,7 @@ export class Fsr3Upscaler {
 			b.read( inputs.hdr );
 			b.read( inputs.surfaceDepth );
 			b.readOptional( inputs.velocity );
+			readUnderWater( b );
 
 		} );
 		const tail = k.lumaPyramidTail();
@@ -437,6 +460,7 @@ export class Fsr3Upscaler {
 
 			b.read( inputs.hdr );
 			b.readOptional( inputs.velocity );
+			readUnderWater( b );
 			if ( post ) output = b.storage( output );
 
 		} );

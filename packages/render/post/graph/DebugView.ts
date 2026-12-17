@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-	Fn, abs, atan, clamp, float, floor, fract, int, ivec2, length, log2, max, min, neutralToneMapping, round, screenCoordinate,
+	Fn, abs, atan, clamp, float, floor, fract, int, ivec2, length, log2, max, min, neutralToneMapping, screenCoordinate,
 	sRGBTransferOETF, select, texture, textureLoad, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { FrameGraph, type GraphDescription } from './FrameGraph.ts';
@@ -46,7 +46,7 @@ import { settings, type SettingsQuery } from '../../Settings.ts';
 // The temporal modes' graph (a `velocity` resource) has views of its motion vectors besides
 // `velocity` itself:
 //   class           the velocity's b, a colour per class (Motion.ts MOTION_CLASS): opaque grey,
-//                   vegetation green, water blue, character orange, sky pale blue
+//                   vegetation green, water blue, clear water cyan, character orange, sky pale blue
 //   reactive        the velocity's a, grey
 //   reproject       the previous frame's `hdr` (the composite before the resolve, at the render's
 //                   size; shown at the grade's exposure, linear) moved along this frame's motion vectors
@@ -70,12 +70,14 @@ export interface DebugViewOptions {
 	exposure(): number;
 	// the temporal modes' motion vectors (Motion.ts, Jitter.ts), for their views: the previous
 	// rendered frame's unjittered view-projection, the unjittered inverse projection, the jitter's
-	// NDC shift, and the velocity's b below which a surface is opaque (no class of its own)
+	// NDC shift, the velocity's b below which a surface is opaque (no class of its own), and the
+	// classes' values in b (Motion.ts MOTION_CLASS)
 	motion?: {
 		previousViewProjection: THREE.UniformNode<'mat4', THREE.Matrix4>;
 		projectionInverse: THREE.UniformNode<'mat4', THREE.Matrix4>;
 		jitterNdc: THREE.UniformNode<'vec2', THREE.Vector2>;
 		opaqueBelow: number;
+		classes: Readonly<Record<string, number>>;
 	};
 }
 
@@ -124,8 +126,13 @@ function kindOf( r: ResourceDecl, output: string | null ): DebugViewKind {
 
 }
 
-// the temporal modes' views of the motion vectors (see the note at the top)
+// the temporal modes' views of the motion vectors (see the note at the top), and the class view's
+// colours by class name (a class without one shows white)
 const MOTION_VIEWS = [ 'class', 'reactive', 'reproject', 'reproject.diff' ];
+const CLASS_COLOURS: Record<string, [ number, number, number ]> = {
+	opaque: [ 0.5, 0.5, 0.5 ], vegetation: [ 0.2, 0.75, 0.2 ], water: [ 0.15, 0.35, 0.9 ], clearWater: [ 0.1, 0.85, 0.85 ],
+	character: [ 0.95, 0.55, 0.15 ], sky: [ 0.65, 0.8, 1 ],
+};
 
 /** The choices the Debug folder offers for a graph: every resource but the canvas, plus the
  * channels worth a look of their own (a two-channel resource's second channel, an HDR colour's
@@ -314,10 +321,11 @@ function declareMotionView( graph: FrameGraph<unknown>, value: string, motion: N
 		const v = textureLoad( tVelocity, coord ) as unknown as THREE.Node<'vec4'>;
 		if ( value === 'class' ) {
 
-			const k = round( clamp( v.b, 0, 1 ).mul( 4 ) );
-			const colours: V3[] = [ vec3( 0.5 ), vec3( 0.2, 0.75, 0.2 ), vec3( 0.15, 0.35, 0.9 ), vec3( 0.95, 0.55, 0.15 ), vec3( 0.65, 0.8, 1 ) ];
-			let c: V3 = colours[ 4 ];
-			for ( let i = 3; i >= 0; i -- ) c = select( k.lessThan( i + 0.5 ), colours[ i ], c );
+			// (the nearest class's colour)
+			const classes = Object.entries( motion.classes ).sort( ( a, b ) => a[ 1 ] - b[ 1 ] );
+			const colour = ( name: string ): V3 => vec3( ...( CLASS_COLOURS[ name ] ?? [ 1, 1, 1 ] ) );
+			let c: V3 = colour( classes[ classes.length - 1 ][ 0 ] );
+			for ( let i = classes.length - 2; i >= 0; i -- ) c = select( v.b.lessThan( ( classes[ i ][ 1 ] + classes[ i + 1 ][ 1 ] ) / 2 ), colour( classes[ i ][ 0 ] ), c );
 			return c;
 
 		}

@@ -278,6 +278,10 @@ Under the temporal modes:
   (`post/graph/GraphCompiler.ts` `checkMrt`), and a material is never drawn under two MRTs that
   blend differently (`three/DrawBuilds.ts`, which refuses it in the warm-up). A material whose
   attachments blend differently by draw takes `MaterialBlending` on its MRT.
+- Whatever is drawn last at a pixel leaves its motion there, and the nearest surface its depth. A
+  surface that lets what lies under it show (the clear sea over the seabed and the fish) writes a
+  class that tells FSR to read the motion and depth of what lies under it instead
+  (`post/Motion.ts`, Clear water).
 - The scene passes (the graph's jittered span) see the camera's projection jittered by a fraction
   of a render pixel. Work that the camera keys, culls or places uses the unjittered projection
   (`jitter.uniforms.unjitteredProjection`). The sky dome, the grass culling, the haze's froxel grid
