@@ -139,6 +139,8 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 				// what the highlight draws of a tree or a stone (world/ResourceHighlight.ts)
 				resourceCopies: ( resource ) => resourceCopies( island, resource ),
 				resourceBox: ( resource ) => resourceBox( island, resource ),
+				// the stones the rules took hidden, those grown back shown (world/ResourceView.ts)
+				showResources: ( left ) => island.resources.show( left ),
 				// the game's props, for the scene's pass and the sun's map (see compileDraws)
 				compileDraws: island.compileDraws,
 				// every islander in the scene islander's proportions (the `islander` URL option). A figure
