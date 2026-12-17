@@ -22,12 +22,13 @@ import type { RGB } from './Props.ts';
 // stands, so a loaded game and a scene jump draw it as it would have burnt.
 //
 // Its size: the bake's fire is a bonfire's; the game's burns at FLAME_SCALE of it, so its flame
-// (88 % of its glow within some 0.4 m of the middle, the most of it under half a metre high)
-// fills the ring and licks at the stones, and its sticks lie where its flame rises. The stones
-// sit at the ring's edge, inside the disc the hearth blocks.
+// (88 % of its glow within some 0.35 m of the middle, nine tenths of it under 0.4 m high) fills
+// the ring and licks at the stones without hiding them, and its sticks lie where its flame rises.
+// The stones sit at the ring's edge, inside the disc the hearth blocks. (At 0.6 the flame swallowed
+// the stones, from the game's distance too; at 0.45 it read small there.)
 
 /** the game's fire's size over the bake's (Campfires `setScale`) */
-export const FLAME_SCALE = 0.6;
+export const FLAME_SCALE = 0.5;
 
 /** Where the game's fires burn: the render pipeline's campfires (Campfires `add`, `remove`;
  * `add` gives null while as many burn as it draws, and the hearth tries again each frame). */
