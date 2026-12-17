@@ -15,8 +15,10 @@ import type { RGB } from './Props.ts';
 // under a heap is the island's. Long things (a log, a culm: a row's `long`) lie as a stack of
 // poles, side by side along their length in layers on the gaps of the layer below, and the caller
 // lays the stack along the ground grid (PileView) or along a site's side (SiteView). A kind without
-// a row lies as tied cloth bundles. Each piece's parts are one piece to the builder (`piece`), so a
-// heap shared between piles keeps a log and its cut ends together. What varies (a stone's shape, a
+// a row lies as tied cloth bundles. A row also says how its picture (ItemThumbs.ts: the interface's
+// item) lies: a few pieces, a long kind along the picture's diagonal (`layThumb`). Each piece's
+// parts are one piece to the builder (`piece`), so a heap shared between piles keeps a log and its
+// cut ends together. What varies (a stone's shape, a
 // stick's lean, a tone) comes from the hash the caller gives, of where the heap lies, so a loaded
 // game draws it the same.
 //
@@ -35,6 +37,9 @@ interface PieceKind {
 	basket: boolean;
 	/** a long thing's length (m): its heap lies along the grid (PileView) */
 	long?: number;
+	/** how many pieces its picture shows (ItemThumbs.ts), and whether they lie along the picture's
+	 * diagonal (a long thing, read by its length) */
+	thumb: { n: number; diagonal: boolean };
 	/** lays a heap of n pieces, hash( k ) its variation (0..1) */
 	lay( b: PropBuilder, n: number, hash: ( k: number ) => number, o: HeapAt ): void;
 }
@@ -257,14 +262,14 @@ const CLOTH: RGB = [ 0.2, 0.16, 0.1 ], CORD: RGB = [ 0.09, 0.065, 0.04 ];
 const SACK = new THREE.IcosahedronGeometry( 0.5, 1 );
 
 const PIECES: Readonly<Record<string, PieceKind>> = {
-	stone: { most: STONE_SPOTS.length, basket: false, lay: layStones },
-	branch: { most: 15, basket: false, lay: layBranches },
-	log: { most: 10, basket: false, long: LOG_PIECE.length, lay: layLogs },
-	culm: { most: 15, basket: false, long: CULM_PIECE.length, lay: layCulms },
-	coconut: { most: STONE_SPOTS.length, basket: false, lay: layCoconuts },
+	stone: { most: STONE_SPOTS.length, basket: false, thumb: { n: 3, diagonal: false }, lay: layStones },
+	branch: { most: 15, basket: false, thumb: { n: 6, diagonal: true }, lay: layBranches },
+	log: { most: 10, basket: false, long: LOG_PIECE.length, thumb: { n: 7, diagonal: true }, lay: layLogs },
+	culm: { most: 15, basket: false, long: CULM_PIECE.length, thumb: { n: 9, diagonal: true }, lay: layCulms },
+	coconut: { most: STONE_SPOTS.length, basket: false, thumb: { n: 2, diagonal: false }, lay: layCoconuts },
 };
 
-const BUNDLE: PieceKind = { most: 4, basket: true, lay: ( b, n, hash, o ) => {
+const BUNDLE: PieceKind = { most: 4, basket: true, thumb: { n: 1, diagonal: false }, lay: ( b, n, hash, o ) => {
 
 	for ( let k = 0; k < n; k ++ ) {
 
@@ -277,6 +282,9 @@ const BUNDLE: PieceKind = { most: 4, basket: true, lay: ( b, n, hash, o ) => {
 } };
 
 const pieceOf = ( kind: string ): PieceKind => ( Object.hasOwn( PIECES, kind ) ? PIECES[ kind ] : BUNDLE );
+
+/** Whether a kind has a row of its own (else it lies, and its picture shows, as cloth bundles). */
+export const hasPiece = ( kind: string ): boolean => Object.hasOwn( PIECES, kind );
 
 /** How many pieces a heap of n of a kind shows. */
 export const shownOf = ( kind: string, n: number ): number => Math.min( n, pieceOf( kind ).most );
@@ -291,5 +299,19 @@ export const inBasket = ( kind: string ): boolean => pieceOf( kind ).basket;
 export function layHeap( b: PropBuilder, kind: string, shown: number, hash: ( k: number ) => number, o: HeapAt ): void {
 
 	pieceOf( kind ).lay( b, shown, hash, o );
+
+}
+
+// the turn that lays a heap's length along the picture's diagonal, rising to the right (ItemThumbs.ts
+// views it from 35° above: tan( turn ) = tan( 40° ) / sin( 35° )), and a heap's own turn otherwise
+const DIAGONAL = Math.atan( Math.tan( 40 * Math.PI / 180 ) / Math.sin( 35 * Math.PI / 180 ) ), ASKEW = 0.6;
+// a fixed variation: a kind's picture is the same everywhere
+const THUMB_HASH = ( k: number ) => ( k * 0.618034 + 0.31 ) % 1;
+
+/** Lay a kind's picture (ItemThumbs.ts): a small heap of it at the origin, on the ground. */
+export function layThumb( b: PropBuilder, kind: string ): void {
+
+	const p = pieceOf( kind );
+	p.lay( b, p.thumb.n, THUMB_HASH, { x: 0, z: 0, turn: p.thumb.diagonal ? DIAGONAL : ASKEW, y: 0 } );
 
 }

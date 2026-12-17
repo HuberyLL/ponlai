@@ -183,6 +183,8 @@
 .pl-alerts .alert > svg { display: block; width: var( --icon ); height: var( --icon ); }
 /* the player's marks over what they marked (Marks.ts): quiet, faded in and out */
 .pl-marks { position: absolute; inset: 0; pointer-events: none; }
+.pl-outages { position: absolute; inset: 0; pointer-events: none; }
+.pl-outage { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 .pl-marks .mark { position: absolute; left: 0; top: 0; display: flex; gap: 2px; color: var( --gao ); opacity: 0; transition: opacity 0.26s ease, color 0.2s ease; translate: -50% -100%; }
 .pl-marks .mark.on { opacity: 0.9; }
 .pl-marks .mark.lit { color: var( --jingbai ); opacity: 1; }
@@ -257,6 +259,19 @@
 .pl-card > .token { display: flex; align-items: center; gap: 8px; }
 .pl-card > .token .count { font-size: 28px; text-shadow: 0 2px 5px rgba( 15, 30, 33, 0.8 ); }
 .pl-card svg { transition: color 0.3s ease; }
+/* an item: its picture over the mist, no frame; its count in the corner (ItemCell.ts) */
+.pl-item > .thumb { pointer-events: none; filter: drop-shadow( 0 2px 3px rgba( 15, 30, 33, 0.8 ) ) drop-shadow( 0 0 6px rgba( 15, 30, 33, 0.45 ) ); transition: filter 0.2s ease, opacity 0.2s ease; }
+.pl-item > .count { text-shadow: 0 0 4px rgba( 15, 30, 33, 0.95 ), 0 1px 2px rgba( 15, 30, 33, 0.9 ); transition: color 0.2s ease; }
+.pl-item.short > .count { color: var( --zhu ); }
+.pl-item.none > .thumb { opacity: 0.4; }
+.pl-item.none > .count { color: var( --cang ); }
+.pl-card > .token.pl-item { display: block; }
+.pl-card > .pl-item > .thumb { position: absolute; left: 2px; top: 0; width: 84px; height: 84px; }
+.pl-card > .pl-item > .count { position: absolute; right: 2px; bottom: -2px; font-size: 26px; line-height: 1; }
+.pl-card > .token.pl-item > .aside { position: absolute; left: 92px; bottom: 4px; margin: 0; }
+.pl-card > .pl-item:hover > .thumb, .pl-card > .pl-item.explained > .thumb { filter: brightness( 1.3 ) drop-shadow( 0 2px 3px rgba( 15, 30, 33, 0.8 ) ) drop-shadow( 0 0 8px rgba( 214, 236, 240, 0.35 ) ); }
+.pl-card > .pl-item:hover > .count, .pl-card > .pl-item.explained > .count { color: var( --jingbai ); }
+.pl-card > .pl-item.short:hover > .count, .pl-card > .pl-item.short.explained > .count { color: var( --zhu ); }
 .pl-card > .explained, .pl-card > .gauge:hover, .pl-card > .token:hover { color: var( --jingbai ); }
 .pl-card > .alarm, .pl-card > .alarm:hover { color: var( --zhu ); }
 .pl-card > .token .aside { margin-left: 6px; font-size: 24px; letter-spacing: 0.04em; color: var( --cang ); text-shadow: 0 2px 5px rgba( 15, 30, 33, 0.8 ); }
@@ -485,6 +500,7 @@
 .pl-build .detail .cost { display: flex; align-items: center; gap: 16px; }
 .pl-build .detail .cost > span { display: flex; align-items: center; gap: 6px; }
 .pl-build .detail .cost .pl-num { font-size: 16px; }
+.pl-build .detail .cost .thumb { display: block; width: 30px; height: 30px; margin: -6px -2px -6px 0; }
 .pl-build .detail .hours { display: flex; align-items: baseline; gap: 4px; margin-left: 4px; }
 .pl-build .detail .hours > span:last-child { font-size: 13px; letter-spacing: 0.1em; color: var( --cang ); }
 .pl-build .detail .note { font-size: 13px; letter-spacing: 0.3em; color: var( --cang ); text-shadow: var( --mist ); }
@@ -566,7 +582,7 @@
 .pl-record .rday .today { font-size: 12px; letter-spacing: 0.3em; color: var( --cang ); }
 .pl-record .river .arrow { position: absolute; top: 122px; width: 40px; height: 40px; transition: opacity 0.3s ease; }
 .pl-record .river .arrow.off { opacity: 0; pointer-events: none; }
-.pl-ui.recording .pl-hud, .pl-ui.recording .pl-people, .pl-ui.recording .pl-marks, .pl-ui.recording .pl-speak, .pl-ui.recording .pl-build, .pl-ui.recording .pl-flights, .pl-ui.recording .pl-cards, .pl-ui.recording .pl-hint, .pl-ui.recording .pl-lab { visibility: hidden; }
+.pl-ui.recording .pl-hud, .pl-ui.recording .pl-people, .pl-ui.recording .pl-marks, .pl-ui.recording .pl-outages, .pl-ui.recording .pl-speak, .pl-ui.recording .pl-build, .pl-ui.recording .pl-flights, .pl-ui.recording .pl-cards, .pl-ui.recording .pl-hint, .pl-ui.recording .pl-lab { visibility: hidden; }
 
 /* the title screen and the menus over it (front/Front.ts): the interface sinks into the mist and
    surfaces again (ui.md, Motion) */

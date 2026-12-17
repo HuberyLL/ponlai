@@ -4,15 +4,17 @@ import { isMarked, markRefusal } from '../sim/marks.ts';
 import { pileKind } from '../sim/piles.ts';
 import { buildingKind, needs as needDefs, optionsAt, yieldsOf } from '../sim/registry.ts';
 import { eachOf, reachable } from '../sim/resources.ts';
+import { shortfall } from '../sim/stock.ts';
 import { isRunning, storedOf, suppliesKnown } from '../sim/supply.ts';
 import { onPlaces, workOf } from '../sim/work.ts';
 import { HEALTH_MAX } from '../sim/health.ts';
 import { NEED_MAX } from '../sim/needs.ts';
 import type { BuildingState, Items, PileState, Villager } from '../sim/types.ts';
 import { healthColour, isIll, lean, needColour, temperatureScale } from './Body.ts';
-import { explainCarried, explainGives, explainHealth, explainIll, explainNeed, explainNeeds, explainProgress, explainRoom, explainStored, explainSupply, explainTemperature, explainThing, type Explanation } from './data/explain.ts';
+import { explainCarried, explainGives, explainItem, explainSupplier, explainHealth, explainIll, explainNeed, explainNeeds, explainProgress, explainRoom, explainStored, explainSupply, explainTemperature, explainThing, type Explanation } from './data/explain.ts';
 import { needLook, needName } from './data/needs.ts';
 import { landReading } from './data/resources.ts';
+import { supplyLook, supplyWords } from './data/supplies.ts';
 import { wayIcon, wayWords } from './data/ways.ts';
 import { comingWords, doingWords, itemName } from './data/words.ts';
 import type { Subject } from './Focus.ts';
@@ -23,7 +25,8 @@ import type { UiShared } from './Shared.ts';
 //
 // What the information card says of what is selected (docs/design/ui.md, The information card): a
 // name with what is wrong now and has no bar beside it, a line, gauges (an icon and a bar each; the
-// body's temperature, a mark on a scale from cold to hot), what it holds (icons with counts), and
+// body's temperature, a mark on a scale from cold to hot), what it holds (items, each with its count:
+// the card draws an item as its picture; a count short of what is needed, 朱), and
 // what the player can do with it: its actions, or the reason there is none. A person and a thing
 // take the same shape, so Card.ts draws one card. Bars carry
 // no numbers and icons no words: each has its explanation instead (data/explain.ts), which gives a
@@ -42,15 +45,21 @@ import type { UiShared } from './Shared.ts';
 // A tree growing back after it was felled (sim/resources.ts ResourceAmount `size`) says so in place
 // of a reason, and its size bar reads the size it has now, not its grown one. A built place one
 // sleeps in (a bed) says who is asleep in it, else what it is for. A built building that runs on a
-// supply (sim/supply.ts; a campfire on fuel) shows what it holds of it on a bar, says whether it runs,
-// and has one action: marking it to be fed (the option `feed`, sim/content/feed.ts; its words by
-// supply, 添柴 for fuel), or, once marked, clearing the mark; the mark ends by itself once it holds
-// all it takes.
+// supply (sim/supply.ts; a campfire on fuel) is drawn by the supply (data/supplies.ts: its icons and
+// words): what it holds of it on a bar, whether it runs (while out, the supply's out icon beside the
+// name), the items that give it with what the island has of each, and one action: marking it to be
+// fed (the option `feed`, sim/content/feed.ts; 添柴 for fuel), or, once marked, clearing the mark;
+// the mark ends by itself once it holds all it takes. An item's explanation is what its place says of
+// it, then its own lines (data/explain.ts explainItem: what it is good for, its weight).
 
 /** A bar: `value` fills it with its colour (0..1) or, where it has a `scale` of colours, marks a place
  * on it, from its middle toward one end or the other (-1..1). */
 export interface Gauge { id: string; icon: string | null; label: string; value: number; colour: string; scale?: readonly string[]; thick?: boolean; explain(): Explanation }
-export interface Token { id: string; icon: string | null; label: string; count: string; explain(): Explanation; aside?: string }
+export interface Token { id: string; icon: string | null; label: string; count: string; explain(): Explanation; aside?: string;
+	/** an item's kind: drawn as its picture in a cell (ItemThumbs.ts), not as a line icon */
+	item?: string;
+	/** short of it: the count in 朱 */
+	short?: boolean }
 /** Something the player can do with what the card speaks of: a button with an icon and a word. */
 export interface CardAction { id: string; icon: string | null; label: string; aria: string; run(): void }
 export interface CardContent {
@@ -111,12 +120,13 @@ function person( shared: UiShared, v: Villager ): CardContent {
 			...needDefs().map( ( { id } ) => ( { id, icon: needLook( id ).icon, label: needName( id ), value: v.needs[ id ] / NEED_MAX, colour: needColour( palette, id, v.needs[ id ] ), explain: () => explainNeed( shared, v, id ) } ) ),
 			{ id: 'temperature', icon: 'temperature', label: lookup( 'explain.temperature.name', '' ), value: lean( v.temperature ), colour: palette.gao, scale: temperatureScale( palette ), explain: () => explainTemperature( v ) },
 		],
-		held: tokens( v.bag, ( item ) => explainCarried( shared, v, item ) ),
+		held: tokens( shared, v.bag, ( item ) => explainCarried( shared, v, item ) ),
 	};
 
 }
 
-const tokens = ( items: Items, explain: ( item: string ) => Explanation ): Token[] => Object.keys( items ).sort().map( ( item ) => ( { id: item, icon: item, label: itemName( item ), count: String( items[ item ] ), explain: () => explain( item ) } ) );
+// (an item's explanation: what its place says of it, then its own lines)
+const tokens = ( shared: UiShared, items: Items, explain: ( item: string ) => Explanation ): Token[] => Object.keys( items ).sort().map( ( item ) => ( { id: item, icon: item, item, label: itemName( item ), count: String( items[ item ] ), explain: () => explainItem( shared, item, items[ item ], explain( item ) ) } ) );
 
 // A resource: what its ways give and the actions on them (the header), and a reading of its kind.
 function resource( shared: UiShared, s: Subject ): CardContent | null {
@@ -129,7 +139,7 @@ function resource( shared: UiShared, s: Subject ): CardContent | null {
 	for ( const y of yieldsOf( r.kind ) ) {
 
 		const n = resources.available( r, y ) * eachOf( y, r );
-		if ( n > 0 ) held.push( { id: y.id, icon: y.item, label: itemName( y.item ), count: String( n ), explain: () => explainGives( y.item, y.id ) } );
+		if ( n > 0 ) held.push( { id: y.id, icon: y.item, item: y.item, label: itemName( y.item ), count: String( n ), explain: () => explainItem( shared, y.item, n, explainGives( y.item, y.id ) ) } );
 		const name = wayWords( y.id, 'name' );
 		if ( isMarked( sim, r.id, y.id ) ) {
 
@@ -163,8 +173,7 @@ const names = ( shared: UiShared, ids: readonly string[] ) => ids.map( shared.pe
 
 function pile( shared: UiShared, key: string, p: PileState ): CardContent {
 
-	const kg = Math.round( weightOf( p.items ) );
-	return { key, name: itemName( pileKind( p ) ), line: comingWords( shared, p.id ), page: null, lead: null, states: [], gauges: [], held: tokens( p.items, ( item ) => explainStored( item, 'pile', kg ) ), actions: [], note: '' };
+	return { key, name: itemName( pileKind( p ) ), line: comingWords( shared, p.id ), page: null, lead: null, states: [], gauges: [], held: tokens( shared, p.items, ( item ) => explainStored( item, 'pile' ) ), actions: [], note: '' };
 
 }
 
@@ -179,10 +188,13 @@ function building( shared: UiShared, key: string, b: BuildingState ): CardConten
 		const needs = siteNeeds( b );
 		if ( Object.keys( needs ).length > 0 ) {
 
-			const coming = workOf( sim ).find( ( w ) => w.place === b.id )?.coming ?? {};
+			// (what is not on its way, against what lies on the island: sim/stock.ts shortfall)
+			const coming = workOf( sim ).find( ( w ) => w.place === b.id )?.coming ?? {}, left: Items = {};
+			for ( const item in needs ) left[ item ] = needs[ item ] - ( coming[ item ] ?? 0 );
+			const lacks = shortfall( left, shared.game.stock() );
 			return {
 				...base, line: base.line || t( 'card.stage.supplies' ),
-				held: Object.keys( needs ).map( ( item ) => ( { id: item, icon: item, label: itemName( item ), count: String( needs[ item ] ), aside: coming[ item ] ? t( 'card.onWay', { count: coming[ item ] } ) : undefined, explain: () => explainNeeds( item, ( coming[ item ] ?? 0 ) > 0 ) } ) ),
+				held: Object.keys( needs ).map( ( item ) => ( { id: item, icon: item, item, label: itemName( item ), count: String( needs[ item ] ), aside: coming[ item ] ? t( 'card.onWay', { count: coming[ item ] } ) : undefined, short: Object.hasOwn( lacks, item ), explain: () => explainItem( shared, item, needs[ item ], explainNeeds( item, ( coming[ item ] ?? 0 ) > 0, Object.hasOwn( lacks, item ) ) ) } ) ),
 			};
 
 		}
@@ -205,7 +217,7 @@ function building( shared: UiShared, key: string, b: BuildingState ): CardConten
 	return {
 		...base,
 		gauges: [ { id: 'room', icon: `b_${ b.kind }`, label: lookup( 'explain.room.name', '' ), value: Math.min( weightOf( store.items ) / store.capacity, 1 ), colour: gao, explain: () => explainRoom( store ) } ],
-		held: tokens( b.items, ( item ) => explainStored( item, 'store' ) ),
+		held: tokens( shared, b.items, ( item ) => explainStored( item, 'store' ) ),
 	};
 
 }
@@ -213,8 +225,8 @@ function building( shared: UiShared, key: string, b: BuildingState ): CardConten
 // A built building that runs on a supply (the header).
 function supplied( shared: UiShared, base: CardContent, b: BuildingState, supply: string, most: number ): CardContent {
 
-	const game = shared.game, { sim } = game, on = onPlaces( sim ).get( b.id ) ?? [], actions: CardAction[] = [];
-	const words = ( part: string, values?: Record<string, unknown> ) => lookup( `supply.${ supply }.${ part }`, part === 'feed' ? part : '', values );
+	const game = shared.game, { sim } = game, on = onPlaces( sim ).get( b.id ) ?? [], actions: CardAction[] = [], look = supplyLook( supply );
+	const words = ( part: string, values?: Record<string, unknown> ) => supplyWords( supply, part, values );
 	let line = '';
 	if ( isMarked( sim, b.id, 'feed' ) ) {
 
@@ -222,16 +234,14 @@ function supplied( shared: UiShared, base: CardContent, b: BuildingState, supply
 		const at = on.filter( ( id ) => sim.villager( id )?.action?.call.tool === 'do' );
 		line = at.length > 0 ? words( 'by', { name: names( shared, at ) } ) : on.length > 0 ? t( 'card.coming', { name: names( shared, on ) } ) : words( 'marked' );
 
-	} else if ( markRefusal( sim, b.id, 'feed' ) === null ) {
-
-		// (the button shows the first item that gives the supply)
-		const icon = Object.keys( suppliesKnown()[ supply ] ?? {} )[ 0 ] ?? null;
-		actions.push( { id: 'feed', icon, label: words( 'feed' ), aria: words( 'feed' ), run: () => game.mark( b.id, 'feed' ) } );
-
-	}
+	} else if ( markRefusal( sim, b.id, 'feed' ) === null ) actions.push( { id: 'feed', icon: look.feed, label: words( 'feed' ), aria: words( 'feed' ), run: () => game.mark( b.id, 'feed' ) } );
+	// what gives the supply, each kind with what the island has of it for anyone to fetch
+	const stock = game.stock();
+	const held = Object.keys( suppliesKnown()[ supply ] ?? {} ).map( ( item ): Token => ( { id: item, icon: item, item, label: itemName( item ), count: String( stock[ item ] ?? 0 ), explain: () => explainItem( shared, item, 1, explainSupplier( item, supply ) ) } ) );
 	return {
-		...base, line: line || words( isRunning( b ) ? 'running' : 'out' ), actions,
-		gauges: [ { id: 'supply', icon: `b_${ b.kind }`, label: words( 'name' ) || supply, value: Math.min( storedOf( b ) / most, 1 ), colour: shared.palette.gao, explain: () => explainSupply( b ) } ],
+		...base, line: line || words( isRunning( b ) ? 'running' : 'out' ), actions, held,
+		states: isRunning( b ) ? [] : [ { id: 'out', icon: look.out, label: words( 'out' ), count: '', explain: () => explainSupply( b ) } ],
+		gauges: [ { id: 'supply', icon: look.icon, label: words( 'name' ), value: Math.min( storedOf( b ) / most, 1 ), colour: shared.palette[ look.colour ], explain: () => explainSupply( b ) } ],
 	};
 
 }

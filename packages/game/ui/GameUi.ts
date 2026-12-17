@@ -18,6 +18,7 @@ import { Flight } from './Flight.ts';
 import { Focus, type Subject } from './Focus.ts';
 import { Hint } from './Hint.ts';
 import { Marks } from './Marks.ts';
+import { Outages } from './Outages.ts';
 import { setInkUnit } from './InkPath.ts';
 import type { KeyAction } from '../settings/PlayerSettings.ts';
 import { locale, onLanguage, t } from './i18n/i18n.ts';
@@ -42,6 +43,7 @@ import { tones } from './Veil.ts';
 //   Card.ts        the information card that stands beside what is selected (CardContent.ts: what
 //                  it says and the actions on it; Body.ts: an islander's readings)
 //   Marks.ts       the player's marks, an icon standing over each thing marked to be taken
+//   Outages.ts     a 朱 icon over a building out of what it runs on (a campfire out of fuel)
 //   Explain.ts     the explanation of whatever the pointer rests on, in every part
 //   Events.ts      what happened, down the right edge, a click taking the camera there (Flight.ts)
 //   People.ts      the islanders' marks: alerts, thinking, speech
@@ -119,6 +121,7 @@ export class GameUi {
 	private readonly hint: Hint;
 	private readonly events: Events;
 	private readonly marks: Marks;
+	private readonly outages: Outages;
 	// the subjects the cards show, the one closing too
 	private readonly subjects = new Map<string, Subject>();
 	private readonly feet = new Map<string, Foot>();
@@ -144,6 +147,7 @@ export class GameUi {
 		this.explain = new Explain( root, shared );
 		// (the marks under the words beside the pointer and the cards)
 		this.marks = new Marks( root, shared, this.focus, this.people.space );
+		this.outages = new Outages( root, shared, this.focus, this.people.space );
 		this.hint = new Hint( root, shared, this.focus, this.people.space );
 		this.cards = new Cards( el( 'div', 'pl-cards', root ), context.canvas, this.people.space, this.explain, ( id ) => this.record.setOpen( true, id ) );
 		const hud = el( 'div', 'pl-hud', root );
@@ -224,6 +228,7 @@ export class GameUi {
 		this.events.reset();
 		this.people.reset();
 		this.marks.reset();
+		this.outages.reset();
 		this.speak.reset();
 		this.build.reset();
 		this.record.reset();
@@ -243,6 +248,7 @@ export class GameUi {
 		this.focus.update();
 		this.people.update();
 		this.marks.update( innerWidth / this.shared.k, innerHeight / this.shared.k );
+		this.outages.update( innerWidth / this.shared.k, innerHeight / this.shared.k );
 		this.read();
 		this.events.update();
 		this.top.update();

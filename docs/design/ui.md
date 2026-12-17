@@ -20,6 +20,7 @@ game behind it: [Game design](game-design.md).
   - [Top row](#top-row)
   - [Pointing and selecting](#pointing-and-selecting)
   - [The information card](#the-information-card)
+  - [Items](#items)
   - [Marks](#marks)
   - [Explanations](#explanations)
   - [Alerts](#alerts)
@@ -85,6 +86,8 @@ The interface is a mirage over the sea: hidden in mist until needed, then it sur
   all.
 - **An icon is for what can turn urgent** or must be told at a glance. What only informs (the
   attributes) is a word and a number.
+- **An item is its picture**, not an icon: the thing itself as it lies on the island
+  ([Items](#items)). Icons stay for states (hunger, thirst, cold, a fire out) and for buttons.
 - **Numbers are exact** where they show: `08:00`, a need of `74`, progress in percent. The islanders
   perceive numbers too, so the player reads what they read.
 - **Calligraphy only for big moments**: the day (第一日), names and the record's title.
@@ -245,22 +248,30 @@ The card is one flat upright sheet that stands on the island beside what it spea
   show. It follows an islander, and stays still while the pointer is on it.
 - Everything lies on two lines: the icons on one, what each says on the other. From the top: the
   name, with the illness icon beside it; what they are doing; health, thicker; satiety, hydration
-  and energy; the body's temperature; what they carry, each kind with its count.
+  and energy; the body's temperature; what they carry, each kind in its cell
+  ([Items](#items)).
 - **The temperature** has two ends, not a full and an empty: a thermometer, then a bar coloured from
   cold (晴蓝) through 缟 to hot (丹), with a short stroke where the islander stands. Normal is the
   middle.
-- **A thing's card** has the same shape, smaller: items with their count; a chest's room taken and
+- **A thing's card** has the same shape, smaller: items in their cells; a chest's room taken and
   what it holds; a tree's size among its kind (a young tree growing back after it was felled, the
-  size it has now); a clump's culms; what a resource of the land gives now, each item with its
-  count. Its line says who is building, bringing materials, gathering, felling or on the way, else
+  size it has now); a clump's culms; what a resource of the land gives now, each item in its
+  cell. Its line says who is building, bringing materials, gathering, felling or on the way, else
   what it waits for (等待采集, 等待材料, 等待建造); a bed's, who is asleep in it, else what it is for.
-- **A facility** (a campfire) shows a gauge of what it holds of its supply against the most it
-  holds, its icon the facility's; the pointer on it explains how long that burns. Its line says
-  燃烧中 or 已熄灭, else who is adding fuel or on the way (等待添柴 while it is marked), and its
-  action is 添柴, which marks it to be fed until full, with its item's icon, and once marked 取消.
-  A lit campfire shows a low flame among its sticks; one out, cold stones and ash.
-- **A site** waiting for materials shows what it still needs, each material with its count (what it
-  needs less what was brought), and what of that is on its way beside it in 苍 (`6 在途`). Once it
+- **A facility** (a campfire) is drawn by what it runs on, its supply, not by what it is: a gauge of
+  what it holds of the supply against the most it holds, led by the supply's icon (fuel: a flame
+  over crossed sticks); the pointer on it explains how long that lasts. Its line says 燃烧中 or
+  已熄灭, else who is adding fuel or on the way (等待添柴 while it is marked); while it is out, the
+  supply's out icon stands in 朱 beside its name. Then each item that gives the supply in its cell,
+  with what the island has of it in its chests and on the ground (a kind the island has none of
+  faint, its count 0 in 苍). Its action is 添柴, which marks it to be fed until full, and once
+  marked 取消. The supplies' icons and words are data (`packages/game/ui/data/supplies.ts`), so a
+  facility that runs on another supply has its own gauge, icons and words from one row there. A
+  lit campfire shows a low flame among its sticks; one out, cold stones and ash.
+- **A site** waiting for materials shows what it still needs, each material in its cell with its
+  count (what it needs less what was brought), and what of that is on its way beside it in 苍
+  (`6 在途`). A count turns 朱 where the island lacks it: more is needed than is on its way and lies
+  in the chests and on the ground. Once it
   has them all, it shows its progress instead, so a site waiting reads apart from one being built.
 - **Actions**: last, what the player can do with the thing, each a button of an icon and a word on
   the icons' line, set apart from the counts above by a little air and a short faint stroke beneath
@@ -272,6 +283,32 @@ The card is one flat upright sheet that stands on the island beside what it spea
   in 苍 where a few words say it: 暂无可采 (nothing left now), 无法到达 (no way there); a young tree
   says it is still growing (幼树，还在长大) and offers nothing.
 - Its name opens the islander's page in the record.
+
+### Items
+
+An item is shown as itself: the heap it lies in on the island, drawn small, in a cell of its own
+(`packages/game/ui/ItemCell.ts`). The look follows RimWorld's and Oxygen Not Included's item slots,
+in the mist's terms.
+
+- **The picture** is the item's own model on the island (`packages/game/view/Pieces.ts`), a small
+  heap of it, drawn from one view in one light (`packages/game/view/ItemThumbs.ts`): from a little
+  above, the light from the upper left, near enough that a long thing's near end shows larger, and a
+  long thing (a log, a culm, a branch) laid along the diagonal so it reads in a small square. A kind
+  the rules add has its picture from its row in the models' table, with no drawing of its own. The
+  pictures are drawn on the CPU on first use, in milliseconds, so they add no wait to the load.
+- **The cell has no frame**: the picture stands on the card's mist with a soft dark shadow under it,
+  the count at its lower right in the brush numerals. One kind is one cell; cells run along a row and
+  wrap, so many kinds never widen the card. What a holder takes is still its weight: a chest's room
+  bar says how full it is, not its cells.
+- **A shortage** turns the count 朱.
+- **The pointer** on a cell lights the picture and the count (精白; a short count stays 朱) and
+  explains it: the item's name, what its place says of it (carried, stored, still needed and
+  whether the island lacks it, what a resource gives), what it is good for (吃下能解渴、充饥;
+  放进火堆能烧约 40 分钟), and its weight (每个 1.5 公斤，共 3 公斤). The count is on the cell, so it
+  is not said again.
+- The build bar's costs show each material as its picture too, smaller, beside its count.
+- Avoid a frame, a tile or a pale plate behind the picture: the mist holds it, and a plate reads as
+  a product's inventory grid.
 
 ### Marks
 
@@ -305,6 +342,10 @@ afar, never fewer. The rows of islanders standing together rise clear of each ot
 decides from the rules' own lines (`packages/game/ui/Body.ts`), so the card, the head and the events
 agree.
 
+A built facility out of what it runs on (a campfire with no fuel, one just built included) has its
+supply's out icon over it in the same 朱 and the same look, at all times while it is so, until
+someone gives it some (`packages/game/ui/Outages.ts`).
+
 ### Events
 
 What the player should know runs down the right edge under the record's icon, the newest at the
@@ -315,6 +356,8 @@ bottom (`packages/game/ui/Events.ts`).
 - A click takes the camera there and selects whom it is about; the next click goes to the next.
 - What is wrong with someone goes when it is cured. A death and a finished building stay until the
   player has looked; the record keeps them.
+- A facility out of its supply says so (火堆缺柴), one icon for all of a kind with a count, and
+  goes when each has some again. A click takes the camera there and opens its card.
 
 ### Speaking
 
@@ -363,7 +406,8 @@ brush strokes leftward from the mallet.
 - **Keys**: 1–9 pick from what is in view. Esc clears the search, then the choice, then closes the
   bar. Enter closes it and returns to talking. The bar's keys come before the speak bar's.
 - **Chosen**: the building lifts, with one 金 stroke between icon and line, and its name, use,
-  cost and hours float above. A material the island lacks (counted in its chests and its piles on
+  cost (each material its picture: [Items](#items)) and hours float above. A material the island
+  lacks (counted in its chests and its piles on
   the ground) shows in 朱, with a line that the islanders will gather it: a shortage informs and
   never stops the placing.
 

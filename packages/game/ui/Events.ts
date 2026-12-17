@@ -1,10 +1,13 @@
 import * as THREE from 'three/webgpu';
 import { troubleIcon, troubles } from './Body.ts';
+import { buildingKind } from '../sim/registry.ts';
+import { supplyLook, supplyWords } from './data/supplies.ts';
 import { css, el, flag, text } from './dom.ts';
 import type { Flight } from './Flight.ts';
 import type { Focus } from './Focus.ts';
 import { iconSvg } from './Icons.ts';
 import { lookup, onLanguage, t } from './i18n/i18n.ts';
+import { outOf } from './Outages.ts';
 import type { UiShared } from './Shared.ts';
 
 // What happens on the island that the player should know, as icons down the right edge.
@@ -16,10 +19,15 @@ import type { UiShared } from './Shared.ts';
 // selects whom it is about; clicked again, the next of them.
 //
 // What is wrong with someone (Body.ts `troubles`, the icons over their heads) stands while it is so
-// and goes when it is cured. A death and a building finished (the simulation's events,
-// sim/events.ts) stay until the player has looked.
+// and goes when it is cured; so does a building out of what it runs on (Outages.ts: a campfire out of
+// fuel), one icon for all of a kind of building, which takes the camera there and opens its card. A
+// death and a building finished (the simulation's events, sim/events.ts) stay until the player has
+// looked.
 
 const SAY = 6000, LEAVE = 320;
+// the kind of an entry for buildings out of their supply: this and the building's kind
+const OUT = 'out.';
+const supplyOf = ( entry: string ): string => buildingKind( entry.slice( OUT.length ) )?.runs?.supply ?? '';
 
 interface Entry {
 	kind: string;
@@ -46,6 +54,8 @@ export class Events {
 	private readonly flight: Flight;
 	private readonly root: HTMLElement;
 	private entries: Entry[] = [];
+	// where each building out of its supply stands
+	private readonly spots = new Map<string, THREE.Vector3>();
 
 	constructor( parent: Element, shared: UiShared, focus: Focus, flight: Flight ) {
 
@@ -78,6 +88,7 @@ export class Events {
 
 		for ( const e of this.entries ) e.root.remove();
 		this.entries = [];
+		this.spots.clear();
 
 	}
 
@@ -104,10 +115,23 @@ export class Events {
 		// what is wrong with whom
 		const wrong = new Map<string, string[]>();
 		for ( const v of sim.state.villagers ) for ( const x of troubles( v ) ) wrong.set( x, [ ...wrong.get( x ) ?? [], v.id ] );
+		// which buildings are out of what they run on (Outages.ts), by their kind
+		const out = new Set<string>();
+		for ( const b of sim.state.buildings ) {
+
+			if ( outOf( b ) === null ) continue;
+			const kind = `${ OUT }${ b.kind }`;
+			wrong.set( kind, [ ...wrong.get( kind ) ?? [], b.id ] );
+			out.add( b.id );
+			if ( ! this.spots.has( b.id ) ) this.spots.set( b.id, new THREE.Vector3( b.x, sim.grid.height( b.x, b.z ), b.z ) );
+
+		}
+		for ( const id of this.spots.keys() ) if ( ! out.has( id ) ) this.spots.delete( id );
 		for ( const [ kind, who ] of wrong ) {
 
 			let entry = this.entries.find( ( e ) => e.kind === kind && e.gone === 0 );
-			if ( ! entry ) this.entries.push( entry = this.entry( kind, troubleIcon( kind ), true, false ) );
+			if ( ! entry ) this.entries.push( entry = this.entry( kind, kind.startsWith( OUT ) ? supplyLook( supplyOf( kind ) ).out : troubleIcon( kind ), true, false ) );
+			for ( const id of who ) if ( this.spots.has( id ) ) entry.places.set( id, this.spots.get( id )! );
 			if ( who.join() === entry.who.join() ) continue;
 			const more = who.some( ( id ) => ! entry.who.includes( id ) );
 			entry.who = who;
@@ -154,6 +178,16 @@ export class Events {
 
 	private write( e: Entry ): void {
 
+		if ( e.kind.startsWith( OUT ) ) {
+
+			// (a kind of building's: its name, with how many are out)
+			const said = supplyWords( supplyOf( e.kind ), 'event', { building: this.shared.buildingName( e.kind.slice( OUT.length ) ) } );
+			text( e.words, said );
+			e.root.setAttribute( 'aria-label', said );
+			text( e.count, e.who.length > 1 ? String( e.who.length ) : '' );
+			return;
+
+		}
 		const names = e.who.map( ( id ) => this.shared.personName( id ) ), n = names.length;
 		const who = n > 2 ? t( 'event.many', { who: names[ 0 ], count: n } ) : names.join( t( 'list.and' ) );
 		const values = { who, building: e.building ? this.shared.buildingName( e.building ) : '' };
@@ -186,7 +220,18 @@ export class Events {
 			const s = this.focus.subject( 'person', id );
 			if ( this.focus.selected?.key !== s.key ) this.focus.select( s );
 
-		} else if ( id !== undefined && e.places.has( id ) ) this.flight.go( e.places.get( id )! );
+		} else if ( id !== undefined && e.places.has( id ) ) {
+
+			this.flight.go( e.places.get( id )! );
+			// (a building's: selected, its card open)
+			if ( game.sim.state.buildings.some( ( b ) => b.id === id ) ) {
+
+				const s = this.focus.subject( 'building', id );
+				if ( this.focus.selected?.key !== s.key ) this.focus.select( s );
+
+			}
+
+		}
 		if ( e.stays && e.next >= e.who.length ) this.leave( e );
 
 	}

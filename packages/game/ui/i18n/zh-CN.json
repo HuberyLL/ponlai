@@ -58,7 +58,10 @@
 			"running": "燃烧中",
 			"out": "已熄灭",
 			"left": "最多 {{most}}，还能烧{{time}}。",
-			"empty": "已熄灭。添柴后重新燃起。"
+			"empty": "已熄灭。添柴后燃起。",
+			"lasts": "放进{{building}}能烧{{time}}。",
+			"stock": "箱子里和地上的总数。",
+			"event": "{{building}}缺柴"
 		}
 	},
 	"doing": {
@@ -113,7 +116,6 @@
 		"sub": {
 			"home": "住",
 			"fire": "火",
-			"sea": "海",
 			"land": "地",
 			"stove": "灶",
 			"wind": "风",
@@ -130,15 +132,9 @@
 		"stonehouse": { "name": "石屋", "use": "可抵御风暴，可供 4 人睡眠", "words": "屋 睡 风暴" },
 		"bed": { "name": "床", "use": "供一人离地而睡，体力恢复更快", "words": "睡 床" },
 		"campfire": { "name": "火堆", "use": "有柴时取暖、照明", "words": "火 暖 柴" },
-		"rack": { "name": "晒鱼架", "use": "晒制鱼干，延长保存时间", "words": "鱼 晒" },
-		"net": { "name": "渔网架", "use": "修补和晾晒渔网，提高捕鱼量", "words": "鱼 网" },
-		"jetty": { "name": "栈桥", "use": "可在深水区钓鱼", "words": "鱼 钓 海" },
-		"perch": { "name": "钓台", "use": "可在礁石上钓鱼", "words": "鱼 钓" },
-		"pond": { "name": "鱼塘", "use": "养殖活鱼，随时取用", "words": "鱼 养" },
 		"garden": { "name": "菜圃", "use": "种植蔬菜，需要浇水", "words": "种 菜" },
 		"orchard": { "name": "果林", "use": "种植果树，数日后结果", "words": "果 种" },
-		"stove": { "name": "灶台", "use": "烹饪鱼类，熟食恢复更多饱食", "words": "煮 火" },
-		"smoke": { "name": "熏房", "use": "熏制鱼类，延长保存时间", "words": "鱼 熏" },
+		"stove": { "name": "灶台", "use": "烹饪食物，熟食恢复更多饱食", "words": "煮 火" },
 		"jar": { "name": "雨水缸", "use": "收集雨水，容量 10 份", "words": "水 雨" },
 		"shed": { "name": "集水棚", "use": "大面积收集雨水，存入雨水缸", "words": "水 雨" },
 		"well": { "name": "井", "use": "提供淡水，不受降雨影响", "words": "水 挖" },
@@ -596,7 +592,8 @@
 			"hour": "约 1 小时",
 			"hours": "约 {{count}} 小时",
 			"day": "约 1 天",
-			"days": "约 {{count}} 天"
+			"days": "约 {{count}} 天",
+			"minutes": "约 {{count}} 分钟"
 		}
 	},
 	"explain": {
@@ -668,8 +665,18 @@
 			"what": "这一丛的竹子数量。"
 		},
 		"stored": {
-			"pile": "总重 {{weight}} 公斤，所有岛民都可以拾取。",
+			"pile": "所有岛民都可以拾取。",
 			"store": "所有岛民都可以取用。"
+		},
+		"item": {
+			"answers": "吃下能{{needs}}。",
+			"need": {
+				"satiety": "充饥",
+				"hydration": "解渴",
+				"energy": "恢复精力"
+			},
+			"weight": "重 {{each}} 公斤。",
+			"weights": "每个 {{each}} 公斤，共 {{all}} 公斤。"
 		},
 		"room": {
 			"name": "容量",
@@ -683,7 +690,8 @@
 		"needs": {
 			"what": "开工前还需运到工地的数量。",
 			"coming": "在途的部分已有岛民在运。",
-			"who": "岛民会去找来或采集。"
+			"who": "岛民会去找来或采集。",
+			"short": "岛上不够，岛民会去采集。"
 		},
 		"attribute": {
 			"strength": {

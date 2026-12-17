@@ -4,6 +4,7 @@ import type { CardAction, CardContent, Gauge, Token } from './CardContent.ts';
 import { attr, css, el, flag, svgEl, text, under } from './dom.ts';
 import type { Explain } from './Explain.ts';
 import { iconSvg, setIcon } from './Icons.ts';
+import { itemCell } from './ItemCell.ts';
 import { t } from './i18n/i18n.ts';
 import { PALETTE } from './Palette.ts';
 import type { Space } from './Space.ts';
@@ -23,7 +24,8 @@ import { Veil } from './Veil.ts';
 // Everything on it shares two lines: the icons stand on one, what each says starts on the other.
 // From the top: the name, with what is wrong now beside it in red; what they are doing; the gauges,
 // health first and thicker, the body's temperature last, a short stroke on a scale of colours from
-// cold to hot; what they carry; last, what the player can do with it: its actions, each a button of
+// cold to hot; what they carry, each kind an item's cell (ItemCell.ts: its picture and its count,
+// 朱 when short), in rows that wrap; last, what the player can do with it: its actions, each a button of
 // an icon and a word on the icons' line, set apart from the counts above by air and a short faint
 // stroke beneath it at rest (the pointer and the keyboard's focus light it as they light any button:
 // 精白, the stroke longer and brighter), or, where the rules refuse, the reason in 苍.
@@ -46,6 +48,8 @@ const SCALE: BrushShape = { entry: 0.06, exit: 0.06, start: 0.25, end: 0.25, swe
 let shades = 0;
 // its measures (units of its frame): the icons, where what they say starts, a bar's length, a row
 const ICON = 19, TEXT = 31, BAR = { person: 148, thing: 92 }, ROW = 23;
+// an item's cell: its picture, its count in the corner
+const CELL = 44, GAP = 4;
 
 /** Where the card stands: the foot of what it speaks of, the room to leave beside it (m), and the
  * least of it on screen (interface px: the icons over a head). */
@@ -333,6 +337,14 @@ export class CardView {
 		for ( const k of c.held ) {
 
 			// (one with words aside takes the room they need: measured as they are written)
+			if ( k.item !== undefined ) {
+
+				const e = add( `held.${ k.id }`, itemCell( k.item, this.root, 'token' ), CELL, CELL );
+				if ( k.aside !== undefined ) el( 'span', 'aside', e );
+				explained( e, 'held', k.id );
+				continue;
+
+			}
 			const e = add( `held.${ k.id }`, el( 'div', 'token', this.root ), k.aside !== undefined ? 0 : 46, 26 );
 			e.appendChild( iconSvg( k.icon, 22 * DRAWN, 'pl-sh' ) );
 			el( 'span', 'count pl-num', e );
@@ -401,7 +413,9 @@ export class CardView {
 		for ( const k of c.held ) {
 
 			const p = this.parts.get( `held.${ k.id }` )!, { e } = p;
-			setIcon( e.firstElementChild as SVGSVGElement, k.icon );
+			if ( k.item === undefined ) setIcon( e.firstElementChild as SVGSVGElement, k.icon );
+			flag( e, 'short', k.short === true );
+			flag( e, 'none', k.count === '0' );
 			const count = e.querySelector( '.count' )!, aside = e.querySelector( '.aside' );
 			const changed = count.textContent !== k.count || ( aside !== null && aside.textContent !== ( k.aside ?? '' ) );
 			text( count, k.count );
@@ -409,7 +423,7 @@ export class CardView {
 			attr( e, 'aria-label', [ k.label, k.count, k.aside ?? '' ].join( ' ' ).trim() );
 			if ( aside && ( changed || p.w === 0 ) ) {
 
-				p.w = e.offsetWidth / DRAWN;
+				p.w = k.item !== undefined ? CELL + ( aside as HTMLElement ).offsetWidth / DRAWN + 4 : e.offsetWidth / DRAWN;
 				moved = true;
 
 			}
@@ -475,24 +489,27 @@ export class CardView {
 
 			order += 0.1;
 			v += small ? 4 : 9;
-			const lead = this.parts.get( 'lead' ), from = lead ? TEXT - 2 : 0, room = Math.max( this.width, from + 3 * 48 );
-			if ( lead ) put( lead, 0, v );
-			let u = from;
+			const lead = this.parts.get( 'lead' ), from = lead ? TEXT - 2 : 0, room = Math.max( this.width, from + 4 * ( CELL + GAP ) );
+			// (beside the middle of the first row: its cells stand taller than the icon)
+			if ( lead ) put( lead, 0, v + ( c.held[ 0 ].item !== undefined ? ( CELL - 26 ) / 2 : 0 ) );
+			let u = from, high = 0;
 			for ( const k of c.held ) {
 
 				const p = this.parts.get( `held.${ k.id }` )!;
 				if ( u > from && u + p.w > room ) {
 
 					u = from;
-					v += 28;
+					v += high + 4;
+					high = 0;
 
 				}
 				put( p, u, v );
-				u += p.w + 6;
-				this.width = Math.max( this.width, u - 6 );
+				u += p.w + GAP;
+				high = Math.max( high, p.h );
+				this.width = Math.max( this.width, u - GAP );
 
 			}
-			v += 26;
+			v += high;
 
 		}
 		// the actions in a row on the icons' line, or the reason there are none
