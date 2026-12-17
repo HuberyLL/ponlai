@@ -15,11 +15,12 @@
 //   node tools/game/verify-gathering.mjs [--world 2:small]
 //
 // Options:
-//   --world SEED:SIZE   play the island's stories (a, b, c, f's emptied target, g, h, i, j) on this
-//                       world instead, and nothing else; by default every story and the planted
-//                       faults run on the page's world (seed 1 medium). Seed 2 small is worth a run of
-//                       its own: its five shrubs bear fewer branches than two chests take. One world
-//                       a process, a few seconds to build it.
+//   --world SEED:SIZE   play the island's stories (a, b, c, f's emptied target, g to k, m to o) on
+//                       this world instead, and nothing else; by default every story and the
+//                       planted faults run on the page's world (seed 1 medium). Seed 2 small is worth
+//                       a run of its own: its five shrubs bear fewer branches than two chests take;
+//                       and a large world (3 large), so the thirst stories play on all three sizes.
+//                       One world a process, a few seconds to build it.
 //
 // The stories and what each expects, written before they were run (a story's failure names the
 // expectation it broke):
@@ -63,12 +64,26 @@
 // j. Ten days with a chest to build and an outcrop and a shrub marked: each islander sleeps every
 //    night, going to bed between 20:00 and 23:00 and up between 04:30 and 07:30, and never sleeps by
 //    day (night); nobody critical, no loop.
+// Thirst (content/water.ts: coconuts picked from the palms; the stand-in drinking):
+// k. Ten ordinary days on game seeds 1 to 3, each without a chest and with two built: nobody's
+//    hunger or thirst at its line and no loop (critical, loop), about three drinks an islander a day
+//    and the lowest hydration after the first evening about 50; nobody walks to a palm someone else
+//    is on while a palm it knows bears and nobody is on it (shared palm).
+// m. A palm picked bare (no agent): nothing at once, a coconut back after its ripening time and not
+//    before, each next after another, whole after six and no longer kept (regrow).
+// n. The island without its palms, ten days with two chests: hydration holds where it started,
+//    nobody is harmed and no call names a coconut (critical, harms nobody), no loop.
+// o. Two days hot from 10:00 to 18:00 (38 °C) against two mild ones (25 °C): the water lost is the
+//    mild days' times the heat's cost over the hot hours, within a hundredth (hot); nobody
+//    critical, no loop.
 // The marks through the session: set and cleared with their events, refused with a reason for an
-// unknown resource, a kind nothing can be taken from yet (a palm), a way its kind lacks, a mark
+// unknown resource, a kind nothing can be taken from yet (one of the check's own), a way its kind lacks, a mark
 // already there, one not there, and arguments that are not texts.
 //
 // Planted faults: each expectation is shown to fail. The story is played again with one fault made
-// by hand or an agent that breaks it (a branch lost from a bag, an agent that only waits, a need set
+// by hand or an agent that breaks it (an agent that never drinks, one blind to who is on a palm, a
+// coconut ripened too soon, thirst falling on a world without palms, a hot day's air ignored, a
+// branch lost from a bag, an agent that only waits, a need set
 // below its line, an agent that repeats a refused call, one that walks to and fro, a block taken, a
 // stone lost from a pile, a mark that never ends, a branch kept in a bag, the second chest full too,
 // one that stores stones in the chest, one that knows only the piles in sight, one that never
@@ -91,14 +106,16 @@ import '../kit/qos.mjs';
 import { assert, assertions } from '../kit/assert-count.mjs';
 import { newGame, loadGame } from '../../packages/game/sim/Sim.ts';
 import { StandInAgent } from '../../packages/game/sim/standin.ts';
-import { register, yieldOf } from '../../packages/game/sim/registry.ts';
+import { register, yieldOf, yieldsOf } from '../../packages/game/sim/registry.ts';
 import { weightOf } from '../../packages/game/sim/items.ts';
-import { reachable } from '../../packages/game/sim/resources.ts';
+import { nearestResources, reachable } from '../../packages/game/sim/resources.ts';
 import { dropAt } from '../../packages/game/sim/piles.ts';
 import { SIGHT, act } from '../../packages/game/sim/agent.ts';
 import { endSpent, mark } from '../../packages/game/sim/marks.ts';
 import { CHEST_BRANCHES, CHEST_WORK } from '../../packages/game/sim/content/chest.ts';
 import { BRANCHES_PER_SHRUB, BRANCH_REGROW, PIECE_REGROW, STONES_PER_PIECE, STONE_WEIGHT } from '../../packages/game/sim/content/gather.ts';
+import { COCONUTS_PER_PALM, COCONUT_REGROW, COCONUT_WATER, HYDRATION_HEAT } from '../../packages/game/sim/content/water.ts';
+import { COMFORT_HIGH } from '../../packages/game/sim/warmth.ts';
 import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
 import { OLD_AGE } from '../../packages/game/sim/health.ts';
 import { Session } from '../../packages/game/Session.ts';
@@ -469,8 +486,11 @@ function under( sim ) {
 
 }
 
-function storyE( world, { early, stood } = {} ) {
+function storyE( land, { early, stood } = {} ) {
 
+	// (the island without its palms, where hydration holds: the islander stands for days with no
+	// agent, as the regrowth is waited for; needs.ts `answeredNeeds`)
+	const world = { ...land, resources: land.resources.filter( ( r ) => r.kind !== 'palm' ) };
 	const list = [], text = [];
 	let sim = newGame( world, { seed: 1 } );
 	let v = sim.state.villagers[ 0 ];
@@ -877,9 +897,157 @@ function storyJ( world, { agent } = {} ) {
 
 }
 
+// ------------------------------------------------------------------ k to o: thirst
+
+/** the days of an ordinary stretch and the game seeds it is played on; the hot hours of a hot day,
+ * its air and a mild day's (°C) */
+const SEEDS = [ 1, 2, 3 ], HOT_FROM = 10, HOT_TO = 18, HOT_AIR = 38, MILD_AIR = 25;
+
+/** Whether a resource is a palm: of a kind whose way gives a coconut. */
+const isPalm = ( r ) => yieldsOf( r.kind ).some( ( y ) => y.item === 'coconut' );
+/** the place an islander's action under way is at or goes to */
+const placeOf = ( v ) => v.action?.call.args?.place;
+
+/** Plays `days` days of a game on a world (`chests` built first), watching each walk to a palm as it
+ * begins: one to a palm someone else is on while a palm it knows (resources.ts `nearestResources`)
+ * bears and nobody is on it is a shared palm. `air( sim )` sets the air each tick (none: the
+ * island's). Returns the events, the drinks, the hydration lost (what it started at and drank, less
+ * where it ended) and its lowest after the first evening. */
+function thirsty( world, { seed = 1, chests = 0, agent, days = NIGHTS, air = null } = {} ) {
+
+	const sim = newGame( world, { seed } );
+	sim.agent = typeof agent === 'function' ? agent( sim ) : agent ?? new StandInAgent();
+	for ( let n = 0; n < chests; n ++ ) builtChest( sim );
+	const start = new Map( sim.state.villagers.map( ( v ) => [ v.id, v.needs.hydration ] ) );
+	const events = [], shared = [], was = new Map();
+	let low = 100;
+	for ( let t = 1; t <= days * DAY; t ++ ) {
+
+		if ( air ) sim.airOverride = air( sim );
+		sim.step( 1 );
+		events.push( ...sim.take() );
+		for ( const v of sim.state.villagers ) {
+
+			if ( t > 12 * HOUR ) low = Math.min( low, v.needs.hydration );
+			const action = v.action, began = action && action !== was.get( v.id );
+			was.set( v.id, action );
+			const r = began && action.call.tool === 'go' && sim.resources.get( placeOf( v ) );
+			if ( ! r || ! isPalm( r ) ) continue;
+			const on = ( id ) => sim.state.villagers.some( ( u ) => u !== v && placeOf( u ) === id );
+			const free = nearestResources( sim, v.pos ).find( ( p ) => isPalm( p ) && p !== r && ! on( p.id ) );
+			if ( on( r.id ) && free ) shared.push( `${ v.id } to ${ r.id } at ${ ( t / HOUR ).toFixed( 1 ) } h, ${ free.id } free` );
+
+		}
+
+	}
+	const drinks = events.filter( ( e ) => e.kind === 'outcome' && e.outcome === 'done' && e.call.tool === 'use' && e.call.args?.item === 'coconut' ).length;
+	let lost = 0;
+	for ( const v of sim.state.villagers ) lost += start.get( v.id ) - v.needs.hydration;
+	lost += drinks * COCONUT_WATER;
+	return { sim, events, shared, drinks, lost, low };
+
+}
+
+/** k: ten ordinary days, without a chest and with two built, on each seed. */
+function storyK( world, { agent, seeds = SEEDS, chests = [ 0, 2 ] } = {} ) {
+
+	const list = [], text = [];
+	for ( const seed of seeds ) for ( const n of chests ) {
+
+		const run = thirsty( world, { seed, chests: n, agent } );
+		for ( const f of always( run.events ) ) list.push( { check: f.check, text: `seed ${ seed }, ${ n } chests: ${ f.text }` } );
+		if ( run.shared.length ) list.push( { check: 'shared palm', text: `seed ${ seed }, ${ n } chests: ${ run.shared[ 0 ] } (${ run.shared.length } in all)` } );
+		// (those who died of old age among them)
+		const people = run.sim.state.villagers.length + run.sim.state.systems.life.dead.length;
+		text.push( `seed ${ seed } ${ n } chests ${ ( run.drinks / people / NIGHTS ).toFixed( 1 ) } drinks a day, lowest ${ run.low.toFixed( 0 ) }` );
+
+	}
+	return { list, text: `ten days: ${ text.join( '; ' ) }` };
+
+}
+
+/** m: a palm picked bare by one islander (no agent) ripens a coconut every COCONUT_REGROW and is
+ * whole after COCONUTS_PER_PALM of them. */
+function storyM( world, { early } = {} ) {
+
+	const list = [], sim = newGame( world, { seed: 1 } );
+	const start = sim.state.villagers[ 0 ].pos;
+	const palm = sim.resources.list.filter( ( r ) => isPalm( r ) && reachable( sim, r ) ).sort( ( a, b ) => Math.hypot( a.x - start.x, a.z - start.z ) - Math.hypot( b.x - start.x, b.z - start.z ) )[ 0 ];
+	const y = yieldOf( palm.kind, 'gather' );
+	assert.equal( run( sim, { tool: 'go', args: { place: palm.id } } ).ok, true );
+	assert.deepEqual( run( sim, { tool: 'do', args: { action: 'gather', place: palm.id, count: COCONUTS_PER_PALM } } ), { ok: true, value: `took ${ COCONUTS_PER_PALM } coconut from ${ palm.id }` } );
+	const picked = sim.state.systems.clock.tick;
+	const ripe = ( want, label ) => {
+
+		if ( sim.resources.available( palm, y ) !== want ) list.push( { check: 'regrow', text: `${ label }: ${ sim.resources.available( palm, y ) }, ${ want } expected` } );
+
+	};
+	ripe( 0, 'picked bare' );
+	if ( early ) early( sim, palm );
+	for ( let n = 1; n <= COCONUTS_PER_PALM; n ++ ) {
+
+		sim.step( picked + n * COCONUT_REGROW - 1 - sim.state.systems.clock.tick );
+		ripe( n - 1, `${ n * COCONUT_REGROW - 1 } s after` );
+		sim.step( 1 );
+		ripe( n, `${ n * COCONUT_REGROW } s after` );
+
+	}
+	if ( sim.resources.amounts[ palm.id ] ) list.push( { check: 'regrow', text: 'whole, but still kept' } );
+	return { list, text: `${ palm.id } picked bare at ${ ( picked / HOUR ).toFixed( 1 ) } h, a coconut every ${ COCONUT_REGROW / HOUR } h, whole in ${ COCONUTS_PER_PALM * COCONUT_REGROW / HOUR } h` };
+
+}
+
+/** n: the island without its palms, ten days with two chests: hydration holds where it started, and
+ * nobody is harmed or reaches for a coconut. `fault( sim )` may break it as the game begins. */
+function storyN( world, { fault } = {} ) {
+
+	const dry = { ...world, resources: world.resources.filter( ( r ) => ! isPalm( r ) ) };
+	const run = thirsty( dry, { chests: 2, agent: fault ? ( sim ) => ( fault( sim ), new StandInAgent() ) : undefined } );
+	const list = always( run.events );
+	const named = run.events.find( ( e ) => e.kind === 'outcome' && JSON.stringify( e.call ).includes( 'coconut' ) );
+	if ( named ) list.push( { check: 'harms nobody', text: `${ named.who } called ${ JSON.stringify( named.call ) }` } );
+	const held = run.sim.state.villagers.filter( ( v ) => v.needs.hydration !== 80 );
+	if ( held.length ) list.push( { check: 'harms nobody', text: `hydration moved: ${ held.map( ( v ) => `${ v.id } ${ v.needs.hydration.toFixed( 1 ) }` ).join( ', ' ) }` } );
+	return { list, text: `${ run.sim.resources.list.length } resources, no palm: hydration held at 80, ${ run.drinks } drinks` };
+
+}
+
+/** o: two days hot from HOT_FROM to HOT_TO (HOT_AIR) against two mild ones (MILD_AIR all day):
+ * hydration falls faster in the hot hours by its heat cost, so the water lost is the mild days' times
+ * ( 24 + hours x cost ) / 24, and nobody goes critical. `hot`: the hot day's air (a fault's). */
+function storyO( world, { hot = HOT_AIR } = {} ) {
+
+	const days = 2, hours = HOT_TO - HOT_FROM;
+	const mild = thirsty( world, { days, air: () => MILD_AIR } );
+	const warm = thirsty( world, { days, air: ( sim ) => {
+
+		const h = ( sim.state.systems.clock.startHour + sim.state.systems.clock.tick / HOUR ) % 24;
+		return h >= HOT_FROM && h < HOT_TO ? hot : MILD_AIR;
+
+	} } );
+	const list = [ ...always( mild.events ), ...always( warm.events ) ];
+	const ratio = warm.lost / mild.lost, expected = ( 24 + hours * HYDRATION_HEAT * ( HOT_AIR - COMFORT_HIGH ) ) / 24;
+	if ( Math.abs( ratio - expected ) > 0.01 ) list.push( { check: 'hot', text: `a hot day lost ${ ratio.toFixed( 3 ) } times the water of a mild one, ${ expected.toFixed( 3 ) } expected` } );
+	return { list, text: `${ hours } h at ${ HOT_AIR } °C a day: ${ warm.drinks } drinks against ${ mild.drinks }, water lost ${ ratio.toFixed( 3 ) } times a mild day's` };
+
+}
+
+/** an agent that never drinks */
+const parched = () => new StandInAgent( ( _who, call ) => call.tool === 'use' && call.args?.item === 'coconut' );
+/** one that does not see who is on a resource */
+class Crowd extends StandInAgent {
+
+	think( p, who ) {
+
+		return super.think( { ...p, seen: p.seen.map( ( s ) => s.shows?.by ? { ...s, shows: { ...s.shows, by: [] } } : s ) }, who );
+
+	}
+
+}
+
 // ------------------------------------------------------------------ the island's stories
 
-for ( const [ story, tell ] of [ [ 'a', storyA ], [ 'b', storyB ], [ 'b full', ( w ) => storyB( w, { full: true } ) ], [ 'c', storyC ], [ 'f', storyF ], [ 'g', storyG ], [ 'h', storyH ], [ 'h room', ( w ) => storyH( w, { room: true } ) ], [ 'i', storyI ], [ 'j', storyJ ] ] ) {
+for ( const [ story, tell ] of [ [ 'a', storyA ], [ 'b', storyB ], [ 'b full', ( w ) => storyB( w, { full: true } ) ], [ 'c', storyC ], [ 'f', storyF ], [ 'g', storyG ], [ 'h', storyH ], [ 'h room', ( w ) => storyH( w, { room: true } ) ], [ 'i', storyI ], [ 'j', storyJ ], [ 'k', storyK ], [ 'm', storyM ], [ 'n', storyN ], [ 'o', storyO ] ] ) {
 
 	if ( [ 'b', 'c', 'f' ].includes( story ) && ! nearestOutcrop( newGame( input, { seed: 1 } ) ) ) {
 
@@ -910,15 +1078,19 @@ if ( world ) {
 
 {
 
-	const session = new Session( input, new StandInAgent() );
-	const sim = newGame( input, { seed: 1 } );
+	// (every kind of the land gives something now: a kind of the check's own, a reed by a palm, gives
+	// nothing)
+	const palm = input.resources.find( ( r ) => r.kind === 'palm' );
+	const reed = { id: 'reed:0,0', kind: 'reed', x: palm.x, z: palm.z, full: 1, size: 1 };
+	const reeds = { ...input, resources: [ ...input.resources, reed ] };
+	const session = new Session( reeds, new StandInAgent() );
+	const sim = newGame( reeds, { seed: 1 } );
 	session.install( sim );
 	const heard = [];
 	session.listen( ( e ) => heard.push( e ) );
-	const palm = sim.resources.list.find( ( r ) => r.kind === 'palm' );
 	const { r } = nearestOutcrop( sim );
 	assert.equal( session.mark( 'stone:99,99' ), 'There is no stone:99,99 on the island', 'an unknown resource' );
-	assert.equal( session.mark( palm.id ), `Nothing can be taken from ${ palm.id } yet`, 'a palm' );
+	assert.equal( session.mark( reed.id ), `Nothing can be taken from ${ reed.id } yet`, 'a kind nothing can be taken from' );
 	assert.equal( session.mark( r.id, 'fell' ), `${ r.id } cannot be taken by fell`, 'a way its kind lacks' );
 	assert.equal( typeof session.mark( 7 ), 'string', 'a place that is not a text' );
 	assert.equal( typeof session.mark( r.id, 3 ), 'string', 'a way that is not a text' );
@@ -930,7 +1102,7 @@ if ( world ) {
 	assert.equal( session.unmark( r.id ), null );
 	assert.deepEqual( sim.state.systems.marks.list, [], 'cleared' );
 	assert.deepEqual( heard.filter( ( e ) => e.kind === 'marked' || e.kind === 'unmarked' ).map( ( e ) => `${ e.kind } ${ e.place } ${ e.action }` ), [ `marked ${ r.id } gather`, `unmarked ${ r.id } gather` ], 'an event each, heard as the call returns' );
-	console.log( 'marks: set and cleared through the session; an unknown resource, a palm, a way its kind lacks, a mark there or not there and arguments that are not texts refused with a reason' );
+	console.log( 'marks: set and cleared through the session; an unknown resource, a kind nothing can be taken from, a way its kind lacks, a mark there or not there and arguments that are not texts refused with a reason' );
 
 }
 
@@ -992,6 +1164,11 @@ register( {
 		sim.reground();
 
 	} } ).list );
+	caught( 'k', 'critical', storyK( input, { agent: parched, seeds: [ 1 ], chests: [ 2 ] } ).list );
+	caught( 'k', 'shared palm', storyK( input, { agent: () => new Crowd(), seeds: [ 1 ], chests: [ 0 ] } ).list );
+	caught( 'm', 'regrow', storyM( input, { early: ( sim, palm ) => sim.resources.amounts[ palm.id ].bears.gather = 1 } ).list );
+	caught( 'n', 'critical', storyN( input, { fault: ( sim ) => sim.falling = new Set( Object.keys( sim.state.villagers[ 0 ].needs ) ) } ).list );
+	caught( 'o', 'hot', storyO( input, { hot: MILD_AIR } ).list );
 	console.log( `planted faults: each caught by its own expectation (${ planted.join( ', ' ) })` );
 
 }

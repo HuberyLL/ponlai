@@ -4,7 +4,7 @@ import type { Agent, ToolResult } from './agent.ts';
 import { dayOf, hourOf } from './clock.ts';
 import type { SimEvent } from './events.ts';
 import { Grid } from './grid.ts';
-import { fallNeeds, setNeed } from './needs.ts';
+import { answeredNeeds, fallNeeds, setNeed } from './needs.ts';
 import { fillBody, makeBody } from './body.ts';
 import { findPath, goalAt } from './path.ts';
 import { placeBuilding } from './buildings.ts';
@@ -54,7 +54,8 @@ import './content/index.ts';
 // the actions' own in actions.ts and the places'. The session takes them (`take`) and hands them on.
 //
 // Each tick: the weather turns if its turn has come (weather.ts), what was taken from the land
-// grows back where its time has come (resources.ts), the needs fall and the body
+// grows back where its time has come (resources.ts), the needs fall (those something on the world
+// answers: needs.ts `answeredNeeds`) and the body
 // temperature moves in the air where each body stands (warmth.ts), its health is harmed by the states its body is in or recovers (health.ts), it walks
 // a step (at its walking speed: abilities.ts) and its action advances (once its condition held:
 // actions.ts). Those whose health ran out and those who reached their lifespan die (life.ts; what
@@ -96,6 +97,8 @@ export class Sim {
 	readonly grid: Grid;
 	/** the land's resources by id and how much of each is left (resources.ts) */
 	readonly resources: Resources;
+	/** the needs that fall on this world: those something on it answers (needs.ts `answeredNeeds`) */
+	readonly falling: ReadonlySet<string>;
 	/** the game runs at the day clock's own rate, or not at all */
 	paused = false;
 	/** fraction of the next tick already elapsed (0..1), for interpolating positions */
@@ -124,6 +127,8 @@ export class Sim {
 		this.state = state;
 		this.grid = new Grid( input );
 		this.resources = new Resources( input.resources, input.parts ?? {}, state.systems.resources );
+		// (on the bare land, before what stands on it blocks the ground)
+		this.falling = answeredNeeds( this );
 		obstructPlaces( this );
 
 	}
@@ -274,7 +279,7 @@ export class Sim {
 			// a birthday: the attributes' ageing moves on a year (attributes.ts)
 			if ( ( state.systems.clock.tick - v.born ) % SECONDS_PER_YEAR === 0 ) this.abilities.delete( v.id );
 			const air = airAt( this, v.pos );
-			const fell = fallNeeds( v.needs, air );
+			const fell = fallNeeds( v.needs, air, this.falling );
 			if ( fell ) for ( const need of fell ) this.emit( { kind: 'need', tick: state.systems.clock.tick, who: v.id, need } );
 			stepTemperature( v, air, bearableRange( this, v ) );
 			// the harms of the states the body is in now; walking and acting by the abilities as of

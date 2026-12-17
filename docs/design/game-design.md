@@ -93,8 +93,14 @@ written once in the header of the module named, to be tuned together.
 - Satiety, hydration and energy, 0 to 100, fall with time and rise when the islander eats, drinks
   or sleeps. Satiety and hydration are how the pressures of food and fresh water reach each
   islander ([Pressure](#pressure)); energy is the day's own rhythm.
-- Thirst is off until the island has a water source of its own: hydration holds where it starts,
-  because nothing on the island gives water yet. The interface still shows it.
+- Hydration falls 96 a day, satiety 72 and energy 120 while awake: someone drinks about every eight
+  hours and eats about every twelve. A body asleep loses less water than one awake, but the needs
+  fall at one rate asleep or awake: the night costs 40 of hydration, so the islanders drink before
+  bed and on rising.
+- The sea cannot be drunk: the island's water is its coconuts. A need falls only where something
+  answers it. Thirst falls only on a world where a palm the islanders can walk to bears coconuts,
+  so on a saved island without one, hydration holds where it is and nobody dies of thirst. The
+  interface still shows it (`packages/game/sim/needs.ts`).
 - Keeping warm costs satiety and keeping cool costs hydration: in a cold air the stomach empties
   faster, in a hot one thirst grows faster ([Warmth](#warmth)).
 
@@ -293,20 +299,22 @@ shows no row of the island's resources.
 - A stone weighs 10 kg and a dry branch 1 kg, so an adult at their peak carries three stones or
   thirty branches. A stone axe weighs 1.5 kg, a log (two metres of green pine trunk) 16 kg and a
   culm length (four metres of green bamboo) 9 kg: logs and culms are heavy, and an adult carries
-  one log at a time.
+  one log at a time. A green coconut in its husk weighs 1.5 kg; drinking it raises hydration by 32
+  and satiety by 4, and it is gone.
 
 ### Gathering
 
 The land's resources (the stone outcrops, the shrubs, the trees and bamboo) are places, each by its
 id (stone:2,-1, shrub:510,500). A kind of resource offers the ways of taking from it that are
 defined for it; a new way is a definition and needs no new rule. Pines and bamboo offer felling;
-the palms offer nothing yet.
+the palms offer picking their coconuts.
 
 - **Two amounts**: what a resource is (an outcrop's stones) and what it bears (a shrub's dry
   branches). Taking from the first can take it apart; taking what it bears leaves it standing.
 - **By hand**: `do( gather )` at an outcrop takes a loose piece, three stones, never its blocks; at
   a shrub it picks dry branches, at most six on a shrub. The work takes the islander's strength or
-  dexterity. What the bag cannot hold of a piece lies at the islander's feet, and what is heavy all
+  dexterity. At a palm it picks ripe coconuts, at most six on a palm, each some five minutes of
+  climbing. What the bag cannot hold of a piece lies at the islander's feet, and what is heavy all
   lies there.
 - **Felling**: `do( fell )` at a marked pine fells it whole for logs, by its size (eight at the
   island's full-sized pine, at least one), some half an hour of strength's work a log; at a marked
@@ -319,33 +327,38 @@ the palms offer nothing yet.
   gone from the bag, and the record says so. Whatever is made by hand is a definition the
   islanders know (`craft`), and the next things made by hand follow the axe.
 - **Growing back**: a shrub bears another branch each day, so a shrub picked bare is whole in
-  six days; an outcrop's piece weathers out again after three days, one at a time. A game day is a
-  year of an islander's life, so a felled pine takes the thirty years a pine takes to reach timber
-  size: a sapling of a fifth of its height after seven and a half days, half after fifteen, three
-  quarters after twenty-two and a half, grown after thirty. A sapling cannot be felled. A clump puts
+  six days; a palm ripens another coconut every four hours, whole in a day; an outcrop's piece
+  weathers out again after three days, one at a time. A game day is a year of an islander's life,
+  so a felled pine takes the thirty years a pine takes to reach timber size: a sapling of a fifth
+  of its height after seven and a half days, half after fifteen, three quarters after twenty-two
+  and a half, grown after thirty. A sapling cannot be felled. A clump puts
   up a new culm every eight hours (three a year). Nothing grows back under a person, a pile or a
   building: it waits until the ground is clear.
 - **Marks**: the player marks a resource to be taken ("take all of it"). Every islander knows the
   marks wherever they are. A mark ends by itself when nothing is left to take. A way of taking that
   is not the islanders' own (felling) is taken only where marked; marking a resource that offers
-  nothing to take (a palm) is refused with a reason. A marked clump is felled whole.
+  nothing to take is refused with a reason. A marked clump is felled whole.
 - **Heavy and light**: a piece of 8 kg or more (a stone) is heavy. Heavy things stay in piles where
   they were taken and move only for a site that needs them; light things (a fish, a branch) are
   kept in a chest. A pile of light things is work to carry in while a built chest has room for a
   piece of it.
 - **What the stand-in does**: until the language model thinks for them, the islanders put their
-  survival first, then the sites (the materials from the piles they know of and the chest, else
-  from the nearest resource that gives them; only what is not already on its way), then the marks
-  (a heavy thing taken is laid beside the resource), then carrying in the piles of light things,
-  then their own stock of fish. They share the work: each turns first to a piece of work no one
-  else is on, and past a site that only a mark can supply to the next. A mark that needs a tool
-  is one person's. As many tools are got as there are such marks nobody is on, less the tools
-  others carry, are making or are getting ready to make: those without one, in the order of their
-  numbers, take one lying about or in a chest or make it, and the rest turn to other work. Each
-  works this out alone from what it perceives. They keep a tool while marks need it. A light load
-  nothing needs goes to a built chest with room, else lies where it was gathered. They go to bed in
-  the evening and sleep until the morning, in a free bed if there is one (and up an hour earlier
-  from it); by day they sleep only when exhausted.
+  survival first (eating and drinking, the lower need first: a coconut carried is drunk once it
+  wastes none; a thirsty islander with none goes for one, to a palm nobody else is on, unless a
+  step of its work is at hand or a task is under way and the thirst is not yet urgent; one whose
+  water would run low before the longest job ends takes a coconut along before setting out, and
+  every islander keeps one for the night), then the sites (the materials from the piles they
+  know of and the chest, else from the nearest resource that gives them; only what is not already
+  on its way), then the marks (a heavy thing taken is laid beside the resource), then carrying in
+  the piles of light things, then their own stock of fish and coconuts. They share the work: each
+  turns first to a piece of work no one else is on, and past a site that only a mark can supply
+  to the next. A mark that needs a tool is one person's. As many tools are got as there are such
+  marks nobody is on, less the tools others carry, are making or are getting ready to make: those
+  without one, in the order of their numbers, take one lying about or in a chest or make it, and
+  the rest turn to other work. Each works this out alone from what it perceives. They keep a tool
+  while marks need it. A light load nothing needs goes to a built chest with room, else lies where
+  it was gathered. They go to bed in the evening and sleep until the morning, in a free bed if
+  there is one (and up an hour earlier from it); by day they sleep only when exhausted.
 
 ### Rules and beliefs
 

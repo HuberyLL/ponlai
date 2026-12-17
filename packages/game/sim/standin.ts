@@ -1,5 +1,6 @@
 import type { Agent, Perception, SeenPlace, ToolCall } from './agent.ts';
 import { weightOfKind } from './items.ts';
+import { NEED_MAX } from './needs.ts';
 import { isHeavy } from './work.ts';
 import type { Work } from './work.ts';
 
@@ -13,21 +14,36 @@ import type { Work } from './work.ts';
 //
 // - given something (a gift among what it noticed): it says THANKS_WORDS, once a thought, beside
 //   whatever it does.
-// - hungry (satiety below HUNGRY): eat a carried fish; else take one at the chest; else (below)
-//   fish.
+// - eating and drinking at hand, the lower of satiety and hydration first. Hungry (satiety below
+//   HUNGRY): eat a carried fish; else take one at the chest; else (below) fish. The drink is the item
+//   that raises hydration most (Perception `answers`; it names none): one carried is drunk once
+//   hydration is at most what it gives short of full, so none of it is wasted; at that line, one is
+//   taken at a chest stood at.
 // - having walked over to someone (its last action a `go` to a person in sight, arrived) with a
 //   fish in the bag: give them one.
 // - having heard HUNGRY_WORDS from someone in sight, fed and carrying a fish: give them one at
 //   once if they are beside it, else go to them.
 // - exhausted by day (energy below EXHAUSTED, from MORNING to BED): sleep where it stands for NAP
 //   hours, enough to reach the evening, not to turn the day round.
-// - hungry with nothing to eat at hand: fish at the shore, first putting down where it stands
-//   anything heavy it carries (into a site it stands at that needs it; so nothing heavy is carried
-//   off to the shore) and, if the bag would
-//   not take a fish, what it carries, the heaviest first. Setting off for the shore from elsewhere, it says
-//   HUNGRY_WORDS (only then, so a hungry spell is one line, not one per thought). Thirst is off
-//   (needs.ts): nothing on the island gives water yet.
-// - bed time (BED to MORNING): below SUPPER, eat a fish it carries; then sleep until MORNING, by
+// - thirsty with nothing to drink (hydration below THIRSTY, none carried) and hungry with nothing to
+//   eat, the lower need first. Thirsty: go for a drink, fetched as a site's materials are (from where
+//   it stands, a pile, the chest, else the nearest resource that gives one by hand that nobody else
+//   is on, so two do not walk to one palm while another bears). A step of its work at hand (a `do`)
+//   and a task under way (what a site or a tool is made of in the bag) come first, unless hydration
+//   is at URGENT or below: then what is heavy is put down first, as for fishing. Hungry: fish at the shore, first putting
+//   down where it stands anything heavy it carries (into a site it stands at that needs it; so
+//   nothing heavy is carried off to the shore) and, if the bag would not take a fish, what it
+//   carries, the heaviest first. Setting off for the shore from elsewhere, it says HUNGRY_WORDS
+//   (only then, so a hungry spell is one line, not one per thought).
+// - a drink taken along: below KEEP, before setting out on a piece of work afresh (its next call a
+//   walk, carrying nothing for a task but a tool the marks need, so a task under way, an axe half
+//   gathered or a load for a site, is never left for it), and at bed time whatever its hydration,
+//   with none carried it fetches one first. So it drinks between jobs, not in the middle of one: the
+//   longest job (JOB) begun at KEEP or above ends above THIRSTY. Unless thirsty, it sets
+//   out only for a drink it knows of (a resource that gives one, a pile, a chest it stands at), so
+//   on an island where nothing gives one it never walks to look.
+// - bed time (BED to MORNING): below SUPPER, eat a fish it carries; a drink kept for the night or the
+//   morning (the night costs 40 of hydration); then sleep until MORNING, by
 //   whole hours (a count of hours: content/sleep.ts; it wakes within the hour after MORNING), so it
 //   is up by day and asleep by night every day. Sleeping only until rested would end a day of
 //   sixteen hours awake at the critical line and let the hour drift; the night's length keeps
@@ -81,16 +97,18 @@ import type { Work } from './work.ts';
 //   after those it stands at: the island's buildings are known wherever they are, in the order
 //   placed), as much as its room takes; past the last, put down where it stands (beside the last
 //   chest, or where it was gathered with no chest built). It goes on in that order, never back to a
-//   chest it found full.
+//   chest it found full. A drink is never such a load: it keeps what it carries of it.
 // - then a pile of light things to carry in (work `haul`, listed only while a chest has room, so
 //   this cannot go round): take what the bag and the stores take, by the order above, then store it
 //   as a load nothing needs.
-// - otherwise keep one fish in the bag; with a chest built (the first built one it knows, by
-//   kind), catch a second and carry it there until it holds STOCK (it sees what it holds only
-//   while standing at it); else wait a while.
+// - otherwise keep one fish and one drink in the bag; with a chest built (the first built one it
+//   knows, by kind), catch a second fish and carry it there until it holds STOCK (it sees what it
+//   holds only while standing at it), and fetch the drinks it lacks of STOCK and one to keep in one
+//   trip, picked where they grow (never from that chest: what it cannot see the chest lack it
+//   picks as if the chest were empty, and keeps what the chest does not take); else wait a while.
 //
-// It never takes from a pile or a chest but for a site's needs, to carry a pile in or to eat, so
-// nothing it carries goes back where it came from. A call refused or a way not found at its last
+// It never takes from a pile or a chest but for a site's needs, to carry a pile in, to eat or to
+// drink, so nothing it carries goes back where it came from. A call refused or a way not found at its last
 // thought (Perception `last`) is not made again at once: the place it could not reach is passed
 // over, and a refused call gives way to a wait, so an unreachable or emptied target never holds it
 // in a loop. It fishes only while it can carry another fish. It never follows anyone (the language
@@ -101,6 +119,11 @@ import type { Work } from './work.ts';
 // eating still sleeps and works. Hungry with a fish it may not eat, it does not fish for more.
 
 const HUNGRY = 60;
+/** the hydration the longest job takes (some four hours of felling at 4 an hour); below THIRSTY
+ * hydration with nothing to drink in the bag it goes for a drink, at URGENT or below even from a task
+ * under way (the longest job then still ends clear of the critical line, 20), and below KEEP it takes
+ * a drink along before setting out (so the job ends above THIRSTY); first values */
+const JOB = 16, THIRSTY = 50, URGENT = 20 + JOB, KEEP = THIRSTY + JOB;
 /** at bed time it eats a fish it carries below SUPPER satiety: the night costs some 30 (first value) */
 const SUPPER = 80;
 /** bed time and the morning (hours of the day): it sleeps from BED until MORNING, in a bed until
@@ -112,7 +135,7 @@ const EXHAUSTED = 25, NAP = 2;
 // speak, not the interface's words
 export const HUNGRY_WORDS = '我饿了';
 export const THANKS_WORDS = '谢谢';
-/** what the islander stocks the chest up to */
+/** what the islander stocks the chest up to, of fish and of drink */
 const STOCK = 4;
 /** the wait when there is nothing to do (game seconds) */
 const IDLE_SECONDS = 30 * 60;
@@ -197,25 +220,50 @@ export class StandInAgent implements Agent {
 		const minute = p.time.hour * 60 + p.time.minute, night = p.time.hour >= BED || p.time.hour < morning;
 		// exhausted by day: a nap
 		if ( ! night && number( p.body.energy ) < EXHAUSTED && ok( sleepFor( NAP ) ) ) return [ sleepFor( NAP ) ];
-		// hungry, with nothing to eat at hand: off to fish, saying so
-		if ( number( p.body.satiety ) < HUNGRY && ( p.body.bag.fish ?? 0 ) === 0 ) {
+		// a call refused at its last thought is not made again at once
+		const fresh = ( c: ToolCall ) => ok( c ) && ! ( p.last?.outcome === 'refused' && same( p.last.call, c ) );
+		const drink = this.drink( p ), carries = drink ? p.body.bag[ drink.item ] ?? 0 : 0, hydration = number( p.body.hydration );
+		let work: ToolCall | undefined;
+		const next = () => work ??= this.work( p, who );
+		// midway through a task: carrying what a site or a tool is made of (anything but food, drink
+		// and a tool the marks need)
+		const tools = new Set( p.work.flatMap( ( w ) => w.tool ? [ w.tool.item ] : [] ) );
+		const midway = Object.keys( p.body.bag ).some( ( item ) => item !== 'fish' && item !== drink?.item && ! tools.has( item ) );
+		// thirsty, with nothing to drink: off for a drink. A step of its work at hand, or a task under
+		// way, comes first unless it is urgent; then what is heavy is put down first
+		const thirst = (): ToolCall[] | null => {
 
-			// something heavy is put down where it stands first (it goes nowhere but to a site), and a
-			// bag too full for a fish is emptied there, the heaviest kind first
-			const kinds = Object.keys( p.body.bag ).filter( ( item ) => item !== 'fish' ).sort( ( a, b ) => weightOfKind( b ) - weightOfKind( a ) );
-			const heavy = kinds.find( isHeavy ) ?? ( p.body.load + weightOfKind( 'fish' ) > p.body.loadLimit ? kinds[ 0 ] : undefined );
-			// (into a site it stands at that needs it, rather than beside it)
-			const site = heavy !== undefined ? p.work.find( ( w ) => w.construction !== undefined && at( p, w.place ) && ( shown( w, 'needs' )[ heavy ] ?? 0 ) > 0 ) : undefined;
-			const into = site && doAtPlace( 'put', site.place, heavy, Math.min( p.body.bag[ heavy! ], shown( site, 'needs' )[ heavy! ] ) );
-			if ( into && ok( into ) ) return [ into ];
-			if ( heavy !== undefined && ok( doAtPlace( 'put', 'ground', heavy, p.body.bag[ heavy ] ) ) ) return [ doAtPlace( 'put', 'ground', heavy, p.body.bag[ heavy ] ) ];
+			if ( ! drink || carries > 0 || hydration >= THIRSTY ) return null;
+			const fetch = this.fetchDrink( p, 1 );
+			if ( ! fetch || ! fresh( fetch ) ) return null;
+			const heavy = Object.keys( p.body.bag ).some( isHeavy );
+			if ( hydration > URGENT && ( midway || next().tool === 'do' ) ) return null;
+			const down = heavy ? this.unload( p, ok, drink.item ) : null;
+			return [ down ?? fetch ];
+
+		};
+		// hungry, with nothing to eat at hand: off to fish, saying so
+		const hunger = (): ToolCall[] | null => {
+
+			if ( number( p.body.satiety ) >= HUNGRY || ( p.body.bag.fish ?? 0 ) > 0 ) return null;
+			const down = this.unload( p, ok, 'fish' );
+			if ( down ) return [ down ];
 			if ( at( p, 'shore' ) && ok( doAt( 'fish' ) ) ) return [ doAt( 'fish' ) ];
 			if ( ! at( p, 'shore' ) && ok( go( 'shore' ) ) ) return [ say( HUNGRY_WORDS ), go( 'shore' ) ];
+			return null;
+
+		};
+		for ( const rule of hydration <= number( p.body.satiety ) ? [ thirst, hunger ] : [ hunger, thirst ] ) {
+
+			const calls = rule();
+			if ( calls ) return calls;
 
 		}
-		// bed time: supper from the bag first, then asleep until the morning, by whole hours (waking
-		// within the hour after it)
+		// bed time: supper from the bag first, a drink kept for the night or the morning, then asleep
+		// until the morning, by whole hours (waking within the hour after it)
 		if ( night && number( p.body.satiety ) < SUPPER && ( p.body.bag.fish ?? 0 ) > 0 && ok( use( 'fish' ) ) ) return [ use( 'fish' ) ];
+		const nightcap = night ? this.fetchDrink( p, 1 ) : null;
+		if ( nightcap && fresh( nightcap ) ) return [ nightcap ];
 		const hours = Math.max( 1, Math.ceil( ( ( morning * 60 - minute + 1440 ) % 1440 ) / 60 ) );
 		if ( night && bed ) {
 
@@ -225,10 +273,26 @@ export class StandInAgent implements Agent {
 		}
 		const sleep = sleepFor( hours );
 		if ( night && ok( sleep ) ) return [ sleep ];
-		const work = this.work( p, who );
-		// a call refused at its last thought is not made again at once
-		const refused = p.last?.outcome === 'refused' && same( p.last.call, work );
-		return [ ok( work ) && ! refused ? work : wait( IDLE_SECONDS ) ];
+		// setting out on a piece of work afresh: a drink in the bag first
+		const keep = hydration < KEEP && next().tool === 'go' && ! midway ? this.fetchDrink( p, 1 ) : null;
+		if ( keep && fresh( keep ) ) return [ keep ];
+		return [ fresh( next() ) ? next() : wait( IDLE_SECONDS ) ];
+
+	}
+
+	/** Before a trip for food or drink: something heavy put down where it stands (into a site it
+	 * stands at that needs it, rather than beside it: it goes nowhere but to a site), and a bag too full
+	 * for what it goes to fetch emptied there, the heaviest kind first; null: nothing to put down. */
+	private unload( p: Perception, ok: ( call: ToolCall | null ) => boolean, fetching: string ): ToolCall | null {
+
+		const kinds = Object.keys( p.body.bag ).filter( ( item ) => item !== fetching ).sort( ( a, b ) => weightOfKind( b ) - weightOfKind( a ) );
+		const heavy = kinds.find( isHeavy ) ?? ( p.body.load + weightOfKind( fetching ) > p.body.loadLimit ? kinds[ 0 ] : undefined );
+		if ( heavy === undefined ) return null;
+		const site = p.work.find( ( w ) => w.construction !== undefined && at( p, w.place ) && ( shown( w, 'needs' )[ heavy ] ?? 0 ) > 0 );
+		const into = site && doAtPlace( 'put', site.place, heavy, Math.min( p.body.bag[ heavy ], shown( site, 'needs' )[ heavy ] ) );
+		if ( into && ok( into ) ) return into;
+		const down = doAtPlace( 'put', 'ground', heavy, p.body.bag[ heavy ] );
+		return ok( down ) ? down : null;
 
 	}
 
@@ -242,19 +306,23 @@ export class StandInAgent implements Agent {
 
 	}
 
-	/** Eating what is at hand, and giving to those who need it; null: nothing of the kind to do. */
+	/** Eating and drinking what is at hand (the lower need first), and giving to those who need it;
+	 * null: nothing of the kind to do. */
 	private respond( p: Perception, ok: ( call: ToolCall | null ) => boolean ): ToolCall | null {
 
-		const fish = p.body.bag.fish ?? 0;
-		if ( number( p.body.satiety ) < HUNGRY ) {
+		const fish = p.body.bag.fish ?? 0, hungry = number( p.body.satiety ) < HUNGRY;
+		const feed = (): ToolCall | null => {
 
+			if ( ! hungry ) return null;
 			if ( fish > 0 ) return ok( use( 'fish' ) ) ? use( 'fish' ) : null;
 			const chest = p.seen.find( ( s ) => s.kind === 'chest' && at( p, s.place ) && number( ( s.shows?.items as Record<string, unknown> | undefined )?.fish ) > 0 );
 			const take: ToolCall | null = chest ? { tool: 'do', args: { action: 'take', place: chest.place, item: 'fish', count: 1 } } : null;
 			return ok( take ) ? take : null;
 
-		}
-		if ( fish === 0 ) return null;
+		};
+		const first = number( p.body.hydration ) <= number( p.body.satiety ) ? this.quench( p, ok ) ?? feed() : feed() ?? this.quench( p, ok );
+		if ( first ) return first;
+		if ( hungry || fish === 0 ) return null;
 		const person = ( id: unknown ) => p.seen.some( ( s ) => s.kind === 'person' && s.place === id );
 		// walked over to someone: hand them the fish
 		const last = p.last;
@@ -265,6 +333,47 @@ export class StandInAgent implements Agent {
 		const help = asker ? at( p, asker.who ) ? giveFish( asker.who ) : go( asker.who ) : null;
 		if ( ok( help ) ) return help;
 		return null;
+
+	}
+
+	/** The drink: the item that raises hydration most (Perception `answers`), and by how much; null
+	 * where nothing does. */
+	private drink( p: Perception ): { item: string; gives: number } | null {
+
+		const by = p.answers.hydration ?? {};
+		let best: { item: string; gives: number } | null = null;
+		for ( const item in by ) if ( ! best || by[ item ] > best.gives ) best = { item, gives: by[ item ] };
+		return best;
+
+	}
+
+	/** Drinking: one carried once it wastes none of it (hydration at most what it gives short of
+	 * full), else one taken at a chest stood at; null: nothing to drink at hand, or no need. */
+	private quench( p: Perception, ok: ( call: ToolCall | null ) => boolean ): ToolCall | null {
+
+		const drink = this.drink( p );
+		if ( ! drink || number( p.body.hydration ) > NEED_MAX - drink.gives ) return null;
+		if ( ( p.body.bag[ drink.item ] ?? 0 ) > 0 ) return ok( use( drink.item ) ) ? use( drink.item ) : null;
+		const chest = p.seen.find( ( s ) => s.kind === 'chest' && at( p, s.place ) && number( shown( s, 'items' )[ drink.item ] ) > 0 );
+		const take = chest ? doAtPlace( 'take', chest.place, drink.item, 1 ) : null;
+		return ok( take ) ? take : null;
+
+	}
+
+	/** Getting a drink to carry when the bag holds fewer than `n`: from where it stands, a pile, the
+	 * chest, else the nearest resource that gives one by hand and nobody else is on (as a site's
+	 * materials are fetched); null when it carries enough or nothing gives one. Unless it is thirsty, it
+	 * sets out only for a drink it knows of (given by a resource or lying in a pile it perceives, or in a
+	 * chest it stands at), never to look in a chest on the chance: on an island where nothing gives one,
+	 * that would send it to the chest before every walk. */
+	private fetchDrink( p: Perception, n: number ): ToolCall | null {
+
+		const drink = this.drink( p );
+		if ( ! drink || ( p.body.bag[ drink.item ] ?? 0 ) >= n ) return null;
+		const holds = ( s: SeenPlace ) => number( shown( s, 'items' )[ drink.item ] ) > 0;
+		const known = p.seen.some( ( s ) => byHand( s, drink.item ) !== undefined || ( s.kind === 'pile' && holds( s ) ) || ( s.kind === 'chest' && at( p, s.place ) && holds( s ) ) );
+		if ( ! known && number( p.body.hydration ) >= THIRSTY ) return null;
+		return this.fetch( p, drink.item, n, unreachedOf( p ) );
 
 	}
 
@@ -304,6 +413,8 @@ export class StandInAgent implements Agent {
 		// what it keeps: the tools the marks need, and what it makes one of while a mark open to it
 		// needs one it does not carry
 		const keep = new Set<string>();
+		const drink = this.drink( p );
+		if ( drink ) keep.add( drink.item );
 		for ( const w of p.work ) if ( w.tool ) keep.add( w.tool.item );
 		for ( const w of jobs ) if ( w.tool && carried( w.tool.item ) === 0 ) for ( const item in this.madeOf( p, w.tool.item ) ) keep.add( item );
 
@@ -503,20 +614,29 @@ export class StandInAgent implements Agent {
 
 	}
 
-	/** Keep a fish, stock the chest, else rest. */
+	/** Keep a fish and a drink, stock the chest with both, else rest. */
 	private stock( p: Perception, chest: SeenPlace | undefined ): ToolCall {
 
 		const carried = ( item: string ) => p.body.bag[ item ] ?? 0;
-		const full = p.body.load + weightOfKind( 'fish' ) > p.body.loadLimit;
 		const stored = ( item: string ) => number( ( chest?.shows?.items as Record<string, unknown> | undefined )?.[ item ] );
+		const drink = this.drink( p )?.item;
 
-		// catch a fish at the shore
-		const gather = (): ToolCall | null => full ? null : at( p, 'shore' ) ? doAt( 'fish' ) : go( 'shore' );
+		// catch a fish at the shore; pick a drink where it is given by hand (never from the chest it
+		// stocks)
+		const fish = (): ToolCall | null => p.body.load + weightOfKind( 'fish' ) > p.body.loadLimit ? null : at( p, 'shore' ) ? doAt( 'fish' ) : go( 'shore' );
+		// (away from the chest it does not see what the chest lacks: as much as it would lack at worst)
+		const pick = (): ToolCall | null => drink === undefined ? null : this.pick( p, drink, STOCK + 1 - carried( drink ) );
 
-		// keep one in the bag
+		// keep one of each in the bag
 		if ( carried( 'fish' ) === 0 ) {
 
-			const call = gather();
+			const call = fish();
+			if ( call ) return call;
+
+		}
+		if ( drink !== undefined && carried( drink ) === 0 ) {
+
+			const call = this.fetchDrink( p, 1 );
 			if ( call ) return call;
 
 		}
@@ -526,25 +646,56 @@ export class StandInAgent implements Agent {
 			if ( at( p, chest.place ) ) {
 
 				if ( carried( 'fish' ) > 1 && stored( 'fish' ) < STOCK ) return doAtPlace( 'put', chest.place, 'fish', carried( 'fish' ) - 1 );
+				if ( drink !== undefined && carried( drink ) > 1 && stored( drink ) < STOCK ) return doAtPlace( 'put', chest.place, drink, Math.min( carried( drink ) - 1, STOCK - stored( drink ) ) );
 				if ( stored( 'fish' ) < STOCK && carried( 'fish' ) < 2 ) {
 
-					const call = gather();
+					const call = fish();
+					if ( call ) return call;
+
+				}
+				if ( drink !== undefined && stored( drink ) < STOCK && carried( drink ) < 2 ) {
+
+					// (what the chest lacks, and one to keep, in one trip: it sees the chest now)
+					const call = this.pick( p, drink, STOCK - stored( drink ) + 1 - carried( drink ) );
 					if ( call ) return call;
 
 				}
 				return wait( IDLE_SECONDS );
 
 			}
-			if ( carried( 'fish' ) < 2 ) {
+			// (a second drink first where it stands at what gives one: the walk for it is done)
+			const here = drink !== undefined && carried( drink ) < 2 && p.seen.some( ( s ) => at( p, s.place ) && byHand( s, drink ) !== undefined );
+			if ( carried( 'fish' ) < 2 && ! here ) {
 
-				const call = gather();
+				const call = fish();
 				if ( call ) return call;
 
 			}
-			if ( carried( 'fish' ) > 1 ) return go( chest.place );
+			if ( drink !== undefined && carried( drink ) < 2 ) {
+
+				const call = pick();
+				if ( call ) return call;
+
+			}
+			if ( carried( 'fish' ) > 1 || ( drink !== undefined && carried( drink ) > 1 ) ) return go( chest.place );
 
 		}
 		return wait( IDLE_SECONDS );
+
+	}
+
+	/** Picking `n` of an item where a resource gives it by hand: at one stood at, else going to the
+	 * nearest nobody else is on (else the nearest); null where none in sight gives it or the bag takes
+	 * none. */
+	private pick( p: Perception, item: string, n: number ): ToolCall | null {
+
+		const want = Math.min( n, this.fits( p, item ) );
+		if ( want <= 0 ) return null;
+		const unreached = unreachedOf( p ), gives = p.seen.filter( ( s ) => s.place !== unreached && byHand( s, item ) !== undefined );
+		const here = gives.find( ( s ) => at( p, s.place ) );
+		if ( here ) return { tool: 'do', args: { action: byHand( here, item ), place: here.place, count: Math.min( want, number( shown( here, 'gives' )[ item ] ) ) } };
+		const source = gives.find( ( s ) => ! ( ( s.shows?.by as string[] | undefined ) ?? [] ).length ) ?? gives[ 0 ];
+		return source ? go( source.place ) : null;
 
 	}
 

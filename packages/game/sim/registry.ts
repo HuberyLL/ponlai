@@ -42,13 +42,17 @@ import type { ActionResult, Items, Villager } from './types.ts';
 
 /** A need of the body: 0..NEED_MAX (needs.ts), starting at `start` and falling `perDay` a game
  * day; `coldCost` and `heatCost`, the share faster it falls for each degree of air below or above the
- * comfort band (keeping warm or cool: warmth.ts). */
+ * comfort band (keeping warm or cool: warmth.ts). `fromLand`: only the land's resources give what
+ * answers it (an item that `answers` it, given by a way of taking), so it falls only on a world where
+ * one the islanders can walk to gives one (needs.ts `answeredNeeds`); without it, what answers it is
+ * on every world (the shore's fish, sleep). */
 export interface NeedDef {
 	id: string;
 	start: number;
 	perDay: number;
 	coldCost?: number;
 	heatCost?: number;
+	fromLand?: true;
 }
 
 /** A use of an item: acts on the body using it; the item is spent when it succeeds. */
@@ -60,6 +64,9 @@ export interface ItemDef {
 	weight: number;
 	/** use name to what it does; `use( item )` runs the first unless one is named */
 	uses: Readonly<Record<string, ItemUse>>;
+	/** the needs its first use raises, by how much: what everyone knows of it (agent.ts Perception
+	 * `answers`), and what makes a need answered on a world (needs.ts `answeredNeeds`) */
+	answers?: Readonly<Record<string, number>>;
 }
 
 /** A kind of place there is on the island (places.ts): every place of it, and the one with an
@@ -229,6 +236,8 @@ export function register( content: Content ): () => void {
 	check( NEEDS, content.needs, 'The need' );
 	for ( const item of content.items ?? [] ) if ( ! ( item.weight > 0 ) ) throw new Error( `The item ${ item.id } weighs nothing` );
 	check( ITEMS, content.items, 'The item' );
+	const isNeedHere = ( id: string ) => NEEDS.some( ( n ) => n.id === id ) || ( content.needs ?? [] ).some( ( n ) => n.id === id );
+	for ( const item of content.items ?? [] ) for ( const need in item.answers ?? {} ) if ( ! isNeedHere( need ) || ! ( item.answers![ need ] > 0 ) ) throw new Error( `The item ${ item.id } answers ${ need }, which is no need` );
 	check( PLACES, content.places, 'The place kind' );
 	check( OPTIONS, content.options, 'The option', ( a, b ) => a.id === b.id && a.at === b.at );
 	check( BUILDINGS, content.buildings, 'The building' );

@@ -13,7 +13,7 @@
 //   node tools/game/verify-felling.mjs [--world 2:small]
 //
 // Options:
-//   --world SEED:SIZE   play the island's stories (a, b, e, f) on this world instead, and nothing
+//   --world SEED:SIZE   play the island's stories (a, a chests, b, e, f) on this world instead, and nothing
 //                       else; by default every story and the planted faults run on the page's world
 //                       (seed 1 medium). A story the island cannot play (too few pines in reach,
 //                       or too little wood for a bed) says so and passes. One world a process, a few
@@ -30,6 +30,8 @@
 //    and those that break (axes). Over the ten days nobody is
 //    critical and nobody loops (as verify-gathering's: a refused call repeated, walks with nothing
 //    done between, what was taken put back), and the bed is slept in every night from its first.
+//    Again with two chests built beside the bed, so that the work, the drinks kept in the bag and the
+//    chests' stock compete for the day: the same holds (a chests).
 // b. Nothing marked: a bed placed and two days played. No tree or clump is felled, no axe is made
 //    (unmarked stay), and the site still lacks all its logs and culms, shown in the work known to
 //    everyone (waits); nobody critical, no loop.
@@ -66,7 +68,7 @@
 //    nobody gathers a branch for an axe it cannot make (for nothing).
 //
 // Planted faults: each expectation is shown to fail. The story is played again with one fault made by
-// hand or an agent that breaks it (an agent that never makes anything, one that never sleeps in a
+// hand or an agent that breaks it (an agent that never drinks, one that never makes anything, one that never sleeps in a
 // bed, one that keeps logs in its bag, one that repeats a refused craft, one that believes in a pile
 // of stone it cannot find, one blind to the others, one that sees nobody in sight, one that knows
 // only the first mark needing an axe, one that never finds an axe in a chest, axes lost from bags
@@ -87,7 +89,7 @@ import '../kit/qos.mjs';
 import { assert, assertions } from '../kit/assert-count.mjs';
 import { newGame, loadGame } from '../../packages/game/sim/Sim.ts';
 import { StandInAgent } from '../../packages/game/sim/standin.ts';
-import { register, yieldOf } from '../../packages/game/sim/registry.ts';
+import { buildingKind, register, yieldOf } from '../../packages/game/sim/registry.ts';
 import { reachable } from '../../packages/game/sim/resources.ts';
 import { act } from '../../packages/game/sim/agent.ts';
 import { mark } from '../../packages/game/sim/marks.ts';
@@ -260,10 +262,17 @@ function enough( sim, kind, p, need, least = 1 ) {
 
 // ------------------------------------------------------------------ a: from nothing to a bed slept in
 
-function storyA( { agent, fault, days = NIGHTS } = {} ) {
+function storyA( { agent, fault, days = NIGHTS, chests = 0 } = {} ) {
 
 	const sim = game( agent );
 	const bed = placeFirst( sim, 'bed' );
+	// (chests built beside it: placed, and their work done with their branches in them)
+	for ( let n = 0; n < chests; n ++ ) {
+
+		const { id } = placeFirst( sim );
+		sim.state.buildings.find( ( b ) => b.id === id ).worked = buildingKind( 'chest' ).work;
+
+	}
 	const pines = enough( sim, 'pine', bed, BED_LOGS ), clumps = enough( sim, 'bamboo', bed, BED_CULMS );
 	if ( ! pines || ! clumps ) return { list: [], text: `the island's pines or clumps give fewer than the bed's ${ BED_LOGS } logs and ${ BED_CULMS } culms` };
 	for ( const r of [ ...pines, ...clumps ] ) assert.equal( mark( sim, r.id ), null );
@@ -780,7 +789,7 @@ class Eager extends StandInAgent {
 
 // ------------------------------------------------------------------ the island's stories
 
-const stories = [ [ 'a', () => storyA() ], [ 'b', () => storyB() ], ...SHARES.map( ( kind ) => [ `e ${ kind }`, () => storyE( kind ) ] ), [ 'f', () => storyF() ] ];
+const stories = [ [ 'a', () => storyA() ], [ 'a chests', () => storyA( { chests: 2 } ) ], [ 'b', () => storyB() ], ...SHARES.map( ( kind ) => [ `e ${ kind }`, () => storyE( kind ) ] ), [ 'f', () => storyF() ] ];
 for ( const [ story, tell ] of stories ) {
 
 	const result = tell();
@@ -810,6 +819,7 @@ for ( const [ story, tell ] of [ [ 'c', () => storyC() ], [ 'd', () => storyD() 
 	caught( 'a', 'asleep in it', storyA( { agent: new Grounded(), days: 4 } ).list );
 	caught( 'a', 'heavy stays', storyA( { days: DAYS, fault: ( sim, t ) => t === DAY - 10 && ( sim.state.villagers[ 0 ].bag.log = 1 ) } ).list );
 	caught( 'a', 'critical', storyA( { days: 1, fault: ( sim, t ) => t === 100 && sim.setNeed( 'v1', 'satiety', 10 ) } ).list );
+	caught( 'a chests', 'critical', storyA( { chests: 2, days: DAYS, agent: new StandInAgent( ( _who, call ) => call.tool === 'use' && call.args?.item === 'coconut' ) } ).list );
 	caught( 'a', 'axes', storyA( { days: DAYS, fault: ( sim, t ) => t % HOUR === 0 && sim.state.villagers.forEach( ( v ) => delete v.bag.axe ) } ).list );
 	caught( 'b', 'unmarked stay', storyB( { fault: ( sim, t ) => t === 100 && ( sim.resources.amounts[ sim.resources.list.find( ( r ) => r.kind === 'pine' ).id ] = { left: 0, bears: {}, next: {} } ) } ).list );
 	caught( 'b', 'waits', storyB( { fault: ( sim, t ) => t === 100 && ( sim.state.buildings[ 0 ].items.log = 1 ) } ).list );
