@@ -1,13 +1,16 @@
 import type { Effects } from './abilities.ts';
+import type { Attribute } from './attributes.ts';
 import type { Place, PlaceOption } from './places.ts';
 import type { Sim } from './Sim.ts';
-import type { ActionResult, Villager } from './types.ts';
+import type { ActionResult, Items, Villager } from './types.ts';
 
 // The game's content as registered definitions: needs, items, places, options, buildings and states.
 //
 // The game's content as registered definitions (ARCHITECTURE.md, "Content is registered
 // definitions"): a need, an item and its uses, a kind of place, an option at a place, a kind of
-// building, a state of the body and what it does (states.ts), a key of the body (body.ts). Each is one definition, registered once (`register`: the game's own in content/), and
+// building, a state of the body and what it does (states.ts), a key of the body (body.ts), a way of
+// taking from a kind of the land's resources (resources.ts). Each is one definition, registered once
+// (`register`: the game's own in content/), and
 // the core reads them here by id or in order, never by name: the needs fall in Sim's tick by their
 // definitions, `use` runs an item's use, `do` an option of the place stood at, perception shows a
 // building's site and store. Adding a resource is adding definitions, never a change to the core.
@@ -18,14 +21,17 @@ import type { ActionResult, Villager } from './types.ts';
 // ('7'), which a JavaScript object would order first. A need may not be called `health`, `feels`,
 // `states`, `bag`, `load`, `loadLimit` or `doing`, which the perceived body holds beside the needs (agent.ts). An option is registered at a kind of
 // place: `shore` and `ground` (kinds registered here: content/shore.ts, content/sleep.ts), `person`
-// (the people system's: people.ts), `pile` (the piles system's: piles.ts), a kind of building (offered once it is built) or `building`
-// (every building, at every stage: buildings.ts). So a kind of building is never named after
+// (the people system's: people.ts), `pile` (the piles system's: piles.ts), a kind of building (offered once it is built), `building`
+// (every building, at every stage: buildings.ts) or a kind of the land's resources (resources.ts).
+// So a kind of building is never named after
 // another kind of place (`shore`, `ground`, `person`, `pile`, `building`) or so that its buildings' ids meet the islanders' (a kind `v`: v1, v2),
-// and its options take ids the options at `building` do not (where both are offered, the work's
-// wins).
+// and once it is built, an option of its kind takes the place of one of the same id at `building`
+// (a chest's `put` of a site's: content/build.ts).
 // Its `make` builds the option for one place of that kind from what the place is (nothing for the
-// shore, the islander for a person, the building's state for a building), so its rules close over
-// what they act on.
+// shore, the islander for a person, the building's state for a building, the land's resource for a
+// resource), so its rules close over what they act on. A way of taking (`YieldDef`) is the option
+// of its id at every resource of the kind it takes from (`of`: resources.ts makes the option), so
+// its id is not another option's at that kind, nor that of another way of taking from it.
 //
 // Content is registered before any simulation is made (a body's needs and the keys content declares
 // on it are made at its landing, so one registered later is missing from the bodies already there;
@@ -78,8 +84,39 @@ export interface BuildingDef {
 	radius: number;
 	/** the work it takes, game seconds of one islander's building */
 	work: number;
+	/** the items its site needs brought before any work on it, by kind; none: work alone. The one
+	 * place a building's cost is written (the build bar reads it: ui/data/buildings.ts) */
+	materials?: Readonly<Items>;
 	/** the weight its store holds in all (kg), once built; none without */
 	capacity?: number;
+}
+
+/** A way of taking from a kind of the land's resources (resources.ts): what a unit of it gives, the
+ * work a unit takes, which of the resource's two amounts it takes from, and how fast that grows back.
+ * Felling a tree is one from its `left` (a tool, marked), coconuts one from what a palm `bears`. */
+export interface YieldDef {
+	/** the option it is at a resource of its kind (`do( id )`) */
+	id: string;
+	/** the land's kind of resource it takes from (the island's roster, Resource `kind`) */
+	of: string;
+	/** what a unit taken gives: `each` of an item */
+	item: string;
+	each: number;
+	/** a unit's work, game seconds of an ordinary adult's, and the attribute the work leans on */
+	work: number;
+	ability: Attribute;
+	/** an item the taker must carry (a tool); none: by hand */
+	tool?: string;
+	/** whether islanders may take it on their own; else only from a resource the player marked
+	 * (marks.ts) */
+	own: boolean;
+	/** which amount: the resource's own (`left`: of the parts it is made of, the run of those that go
+	 * first while each is at most `most` units) or what it bears (`bears`: at most `most` units on a
+	 * whole one) */
+	from: 'left' | 'bears';
+	most: number;
+	/** game seconds for a unit taken to come back; 0: never */
+	regrow: number;
 }
 
 /** A key of an islander's body beyond its core fields (body.ts): how a new body gets it, and how
@@ -110,6 +147,7 @@ export interface Content {
 	buildings?: readonly BuildingDef[];
 	body?: readonly BodyKeyDef[];
 	states?: readonly StateDef[];
+	yields?: readonly YieldDef[];
 }
 
 // the ids the perceived body holds beside the needs (agent.ts `perceive`)
@@ -125,6 +163,7 @@ const OPTIONS: OptionDef<never>[] = [];
 const BUILDINGS: BuildingDef[] = [];
 const BODY: BodyKeyDef[] = [];
 const STATES: StateDef[] = [];
+const YIELDS: YieldDef[] = [];
 
 // throws when a definition's id is taken, in the list or among the others registered with it
 function check<T extends { id: string }>( list: readonly T[], defs: readonly T[] | undefined, what: string, same: ( a: T, b: T ) => boolean = ( a, b ) => a.id === b.id ): void {
@@ -167,9 +206,20 @@ export function register( content: Content ): () => void {
 	check( PLACES, content.places, 'The place kind' );
 	check( OPTIONS, content.options, 'The option', ( a, b ) => a.id === b.id && a.at === b.at );
 	check( BUILDINGS, content.buildings, 'The building' );
+	const isItem = ( id: string ) => ITEMS.some( ( i ) => i.id === id ) || ( content.items ?? [] ).some( ( i ) => i.id === id );
+	for ( const b of content.buildings ?? [] ) for ( const kind in b.materials ?? {} ) if ( ! isItem( kind ) || ! ( b.materials![ kind ] >= 1 && Number.isInteger( b.materials![ kind ] ) ) ) throw new Error( `The building ${ b.id } needs ${ kind }, which is no item` );
+	for ( const y of content.yields ?? [] ) if ( ! isItem( y.item ) ) throw new Error( `The way of taking ${ y.id } gives ${ y.item }, which is no item` );
 	for ( const key of content.body ?? [] ) if ( CORE_FIELDS.includes( key.id ) ) throw new Error( `A key of the body cannot be called ${ key.id }` );
 	check( BODY, content.body, 'The body\'s key' );
 	check( STATES, content.states, 'The state' );
+	check( YIELDS, content.yields, 'The way of taking', ( a, b ) => a.id === b.id && a.of === b.of );
+	for ( const y of content.yields ?? [] ) {
+
+		if ( ! ( y.each >= 1 && Number.isInteger( y.each ) && y.most >= 1 && y.work > 0 && y.regrow >= 0 ) ) throw new Error( `The way of taking ${ y.id } gives nothing or takes no work` );
+		if ( [ ...OPTIONS, ...( content.options ?? [] ) ].some( ( o ) => o.id === y.id && o.at === y.of ) ) throw new Error( `The way of taking ${ y.id } is an option at ${ y.of } already` );
+
+	}
+	for ( const o of content.options ?? [] ) if ( YIELDS.some( ( y ) => y.id === o.id && y.of === o.at ) ) throw new Error( `The option ${ o.id } is a way of taking at ${ o.at } already` );
 	add( NEEDS, content.needs );
 	add( ITEMS, content.items );
 	add( PLACES, content.places );
@@ -177,6 +227,7 @@ export function register( content: Content ): () => void {
 	add( BUILDINGS, content.buildings );
 	add( BODY, content.body );
 	add( STATES, content.states );
+	add( YIELDS, content.yields );
 	return () => {
 
 		drop( NEEDS, content.needs );
@@ -186,6 +237,7 @@ export function register( content: Content ): () => void {
 		drop( BUILDINGS, content.buildings );
 		drop( BODY, content.body );
 		drop( STATES, content.states );
+		drop( YIELDS, content.yields );
 
 	};
 
@@ -260,5 +312,19 @@ export function bodyKeyDefs(): readonly BodyKeyDef[] {
 export function states(): readonly StateDef[] {
 
 	return STATES;
+
+}
+
+/** The ways of taking from a kind of resource, in the order registered. */
+export function yieldsOf( kind: string ): readonly YieldDef[] {
+
+	return YIELDS.filter( ( y ) => y.of === kind );
+
+}
+
+/** The way of taking with an id from a kind of resource, or undefined. */
+export function yieldOf( kind: string, id: unknown ): YieldDef | undefined {
+
+	return YIELDS.find( ( y ) => y.of === kind && y.id === id );
 
 }

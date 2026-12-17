@@ -18,17 +18,22 @@ import { SECONDS_PER_GAME_DAY } from '../types.ts';
 // - the ground: a place, by the id `ground`, that every islander stands at wherever it stands (its
 //   reach is every cell), which shows nothing and is never walked to. What it offers is the options
 //   registered at `ground`.
-// - `sleep` at the ground: timed without end, it raises energy SLEEP_PER_DAY a game day on the bare
-//   ground (net of its fall), until energy is full (done) or a new action replaces it. A bed, later,
-//   is a building with a `sleep` of its own that raises it faster.
+// - `sleep` at the ground: it raises energy SLEEP_PER_DAY a game day on the bare ground (net of its
+//   fall), until energy is full (done, `woke rested`) or a new action replaces it; or, with a count,
+//   for that many hours, sleeping on once full (a night's sleep to the morning) or waking short of it.
+//   A bed, later, is a building with a `sleep` of its own that raises it faster.
 //
-// Awake sixteen hours, energy falls 80; eight hours asleep on the ground give it back. Values are
-// first values, each written once.
+// Awake sixteen hours, energy falls 80; eight hours asleep on the ground give it back. So a day of
+// sixteen hours awake and eight asleep that wakes rested ends it at 20, on the critical line: one
+// who keeps clear of it sleeps longer than it takes to be rested (a count), as people sleep the
+// night through. Values are first values, each written once.
 
 /** energy lost a game day awake: 5 an hour */
 export const ENERGY_PER_DAY = 120;
 /** energy regained a game day asleep on the ground, net: 10 an hour */
 export const SLEEP_PER_DAY = 240;
+// a game hour (s): a count of `sleep` is in hours
+const HOUR = 3600;
 /** what tiredness leaves of work and of walking (first values) */
 export const TIRED_WORK = 0.75, TIRED_WALK = 0.85;
 /** health lost a game day with no energy left (first value) */
@@ -56,13 +61,14 @@ register( {
 	places: [ { id: 'ground', all: ( sim ) => [ ground( sim ) ], byId: ( sim, id ) => id === 'ground' ? ground( sim ) : null } ],
 	options: [ { id: 'sleep', at: 'ground', make: () => ( {
 		open: () => true,
-		start: () => ( { ok: true, seconds: null } ),
-		during: ( _sim, body ) => {
+		start: ( _sim, _body, args ) => ( { ok: true, seconds: args.count === undefined ? null : args.count * HOUR } ),
+		during: ( _sim, body, args ) => {
 
 			// the need fell this tick as it does awake; sleep gives that back and its own gain on top
 			raiseNeed( body.needs, 'energy', ( ENERGY_PER_DAY + SLEEP_PER_DAY ) / SECONDS_PER_GAME_DAY );
-			return body.needs.energy >= NEED_MAX ? { ok: true, value: 'woke rested' } : null;
+			return args.count === undefined && body.needs.energy >= NEED_MAX ? { ok: true, value: 'woke rested' } : null;
 
 		},
+		finish: () => ( { ok: true, value: 'woke' } ),
 	} ) } ],
 } );

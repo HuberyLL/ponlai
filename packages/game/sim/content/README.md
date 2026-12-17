@@ -23,13 +23,23 @@ header.
    - a key of the body (`BodyKeyDef`: how a new body gets it and how a body loaded from a save
      without it gets it, [body.ts](../body.ts));
    - an item with its weight in kilograms, by its real size, and its uses (`ItemDef`), registered
-     with what gives it (the fish with fishing, [food.ts](food.ts));
+     with what gives it (the fish with fishing, [food.ts](food.ts)); its weight also decides where
+     it is kept: a piece of `HEAVY` kilograms or more stays in piles where it was taken, a lighter
+     one goes to a chest ([work.ts](../work.ts));
    - a kind of place (`PlaceKindDef`, derived from the ground and the land: [Rules across the
      layers](../../../../docs/reference/architecture-rules.md#rule-5-generic-generation), rule 5;
      options open wherever one stands are registered at the kind `ground`, [sleep.ts](sleep.ts));
    - an option at a kind of place (`OptionDef`, with `open`, `start`, `holds` when standing at the
      place is not enough, `during` and `finish`);
-   - a kind of building (`BuildingDef`: its footprint, its work, its store).
+   - a kind of building (`BuildingDef`: its footprint, its work, its store, and the `materials` a
+     site takes before it is worked on, [build.ts](build.ts));
+   - a way of taking from a kind of the land's resources (`YieldDef`, [resources.ts](../resources.ts)
+     says how taking works): the item it gives per unit (`each`), the work a unit takes and the
+     ability it leans on, a tool it needs, whether the islanders take it unmarked (`own`), whether
+     it takes the resource itself (`left`, its parts of at most `most` units: an outcrop's pieces)
+     or what it bears (`bears`, at most `most`: a shrub's branches), and the game seconds a unit
+     takes to grow back (`regrow`). Felling a tree with an axe is one more of these
+     ([gather.ts](gather.ts)).
 
    It changes items only through the items system (`transfer`, `bring`, `spend`). It checks counts
    first, and that the items fit by weight (`fits`: a bag holds its islander's load limit), and
@@ -49,7 +59,8 @@ header.
      shadow casters (`holdOpaque`); the sea mirrors it without registration.
    - A building the player places also needs its row in the build bar
      ([ui/data/buildings.ts](../../ui/data/buildings.ts)). Its place in the bar and
-     its cost are design decisions, so a kind without a row has no default and cannot be chosen.
+     its cost are design decisions, so a kind without a row has no default and cannot be chosen. A
+     kind with materials gives its row's cost as a function that reads them from the rules.
 3. **The save.** New content needs no new save format: a game loaded from an older save gives each
    body a new need at its start ([needs.ts](../needs.ts) `fillNeeds`) and a new key of the body
    by its `fill` ([body.ts](../body.ts)), and a new kind of building is saved as its buildings are.
@@ -59,7 +70,9 @@ header.
    - `node tools/game/verify-game.mjs`: the rules, with the new content's asserts beside today's;
      its own content check, with the core naming none; and the exact maths of the rules and the
      content. A state's or a body's rule: `node tools/game/verify-islanders.mjs` beside it, and
-     `node tools/game/verify-invariants.mjs`, which plays random games and checks every tick.
+     `node tools/game/verify-invariants.mjs`, which plays random games and checks every tick. A
+     way of taking, a material or a change to the stand-in: `node tools/game/verify-gathering.mjs`,
+     the stories of gathering, marks and sites, on the page's world and with `--world 2:small`.
    - `node tools/game/verify-i18n.mjs` and `npm run typecheck`.
    - A run of `tools/game/play-game.mjs` with the stand-in agent (`--agent standin`, the default).
      Its transcript, timeline and summary show the content played, moved between bags and recorded,

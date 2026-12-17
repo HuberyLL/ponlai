@@ -25,12 +25,13 @@ game in Node.js.
 The two halves meet in five places only:
 
 - the land: the game's ground is the world generator's land;
-- the land's resources: the world generator lists what the land holds that people may take (the
-  resource plants and the stone outcrops), each with an id and an amount
-  (`packages/island/world/Resources.ts`). The game's rules read that list and block the ground
-  under what stands. The island draws each resource at the amount it is given
-  (`packages/island/world/ResourceView.ts`, `show`); no rule takes from a resource yet, so every
-  resource is drawn whole;
+- the land's resources, both ways: the world generator lists what the land holds that people may
+  take (the resource plants and the stone outcrops), each with an id, an amount and the units of
+  its parts (`packages/island/world/Resources.ts`). The game's rules read that list, take from it
+  and let it grow back, keep how much of each is left as the game's state, and block the ground
+  under what stands (`packages/game/sim/resources.ts`). The island draws each resource at the
+  amount the rules leave of it (`packages/island/world/ResourceView.ts`, `show`, handed the
+  amounts by the game's host whenever they change);
 - the clock: the sky follows the game's time of day;
 - the weather: the game's rules run the sky and the wind (`packages/game/sim/weather.ts`, on the
   weather chain the render pipeline's own pages run, `packages/render/sky/WeatherChain.ts`), and
@@ -178,7 +179,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/island/look/` | The island's values for the look's tables. |
 | `packages/island/debug/` | The wind's arrows and probe, and the chunks' borders. |
 | `packages/game/` | The game's session, record, save, browser host and placement. |
-| `packages/game/sim/` | The headless rules: the islanders and their bodies (attributes, needs, states, health, warmth), their actions and places, the items they carry, store and put down, and the events. |
+| `packages/game/sim/` | The headless rules: the islanders and their bodies (attributes, needs, states, health, warmth), their actions and places, the items they carry, store and put down, the land's resources they take, the player's marks, and the events. |
 | `packages/game/sim/content/` | The game's content as registered definitions. |
 | `packages/game/view/` | The game drawn into the scene. |
 | `packages/game/ui/` | The player's interface, with its text in `i18n/`. |

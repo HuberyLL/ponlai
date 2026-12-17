@@ -1,4 +1,5 @@
 import { CLEAR_RING, cellsWithin, clearAround } from './ground.ts';
+import { count, spend, weightOf } from './items.ts';
 import type { Holder } from './items.ts';
 import type { Place } from './places.ts';
 import { pileAt } from './piles.ts';
@@ -6,12 +7,12 @@ import { buildingKind, optionsAt } from './registry.ts';
 import type { BuildingDef } from './registry.ts';
 import type { Sim } from './Sim.ts';
 import { planar } from './maths.ts';
-import type { BuildingState, SimState, Vec2 } from './types.ts';
+import type { BuildingState, Items, SimState, Vec2 } from './types.ts';
 
 // The buildings system: placing, building and storing for every registered kind of building.
 //
 // The buildings system: what the player places, of the kinds registered (registry.ts BuildingDef:
-// a footprint, the work it takes, the room of its store; today's in content/). This module names
+// a footprint, the materials and the work it takes, the room of its store; today's in content/). This module names
 // no kind. Placing is generic (`placeBuilding`, refused by `blueprintRefusal`): a building needs
 // open main ground with a clear ring round its footprint (CLEAR_RING, so it can never cut the main
 // ground in two), no body standing on it and nothing lying on it (piles.ts); any number of a kind may stand. Each building's id is
@@ -22,16 +23,24 @@ import type { BuildingState, SimState, Vec2 } from './types.ts';
 // The player plans, the islanders build (docs/design/game-design.md, "Building"). A placed building is a
 // blueprint: a construction site, the place with its id, which blocks its footprint from the
 // moment it is placed (the islander works beside it, within REACH). Every building, at every
-// stage, offers the options registered at `building` (the work on it: content/build.ts); once
-// built it offers its kind's own options too, before those, and shows what its kind shows. The
-// work is this system's (`work`, a game second of it at the builder's ability, BuildingState.worked), and its end is an
+// stage, offers the options registered at `building` (bringing materials and the work on it:
+// content/build.ts); once built it offers its kind's own options too, which take the place of
+// those of the same id at `building`, and shows what its kind shows.
+//
+// Materials: a kind's `materials` are real items the islanders bring to its site, which holds them
+// (`siteStore`: its items, room for the materials' weight); it takes only what it still needs
+// (`siteNeeds`, the materials less what was brought) and no work can begin on it until it needs
+// nothing more. As it is built they become part of it: spent from the site, said in the `built`
+// event (`used`), and the store of a built building starts empty. The work is this system's
+// (`work`, a game second of it at the builder's ability, BuildingState.worked), and its end is an
 // event (events.ts `built`). Its stage is a function of its progress alone (stageOf): planned (no
-// work yet), being built, built; perception shows how far along it is in whole percent
-// (siteShows), a number like every state that decides outcomes. No materials yet (nothing on the
-// island gives wood or stone): building costs time only. Cancelling a site is not designed yet.
+// work yet), being built, built; perception shows how far along it is in whole percent and what it
+// still needs (siteShows), numbers like every state that decides outcomes. Cancelling a site is not
+// designed yet.
 //
 // A built building with a store (its kind's `capacity`, in kilograms) is a holder of items (`storeOf`, items.ts),
-// whose contents show only to someone standing at it; a kind without one shows nothing.
+// whose contents and the room left in it show only to someone standing at it; a kind without one
+// shows nothing.
 
 /** standing within this distance (m) of a building's footprint is standing at it */
 const REACH = 0.9;
@@ -119,14 +128,40 @@ export function isBuilt( b: BuildingState ): boolean {
 
 }
 
+/** What an unbuilt site still needs brought, by kind: its kind's materials less what it holds (none
+ * once built). */
+export function siteNeeds( b: BuildingState ): Items {
+
+	const needs: Items = {};
+	if ( isBuilt( b ) ) return needs;
+	const materials = kindOf( b ).materials ?? {};
+	for ( const kind in materials ) {
+
+		const lack = materials[ kind ] - count( b.items, kind );
+		if ( lack > 0 ) needs[ kind ] = lack;
+
+	}
+	return needs;
+
+}
+
+/** An unbuilt site as a holder of what is brought to it (items.ts): room for its materials' weight. */
+export function siteStore( b: BuildingState ): Holder {
+
+	return { items: b.items, capacity: weightOf( kindOf( b ).materials ?? {} ) };
+
+}
+
 /** A game second of work on an unbuilt building, by one who does `amount` of an ordinary adult's
  * (abilities.ts), never past its kind's work: whether that finished it (its end an event, events.ts
- * `built`). */
+ * `built`, its materials then part of it). */
 export function work( sim: Sim, b: BuildingState, amount: number ): boolean {
 
 	b.worked = Math.min( kindOf( b ).work, b.worked + amount );
 	if ( b.worked < kindOf( b ).work ) return false;
-	sim.emit( { kind: 'built', tick: sim.state.systems.clock.tick, building: b.id, of: b.kind } );
+	const used = { ...b.items }, site = siteStore( b );
+	for ( const kind of Object.keys( used ) ) spend( sim, site, kind, used[ kind ] );
+	sim.emit( Object.keys( used ).length > 0 ? { kind: 'built', tick: sim.state.systems.clock.tick, building: b.id, of: b.kind, used } : { kind: 'built', tick: sim.state.systems.clock.tick, building: b.id, of: b.kind } );
 	return true;
 
 }
@@ -139,17 +174,21 @@ export function storeOf( b: BuildingState ): Holder {
 }
 
 /** How an unbuilt site looks to someone who sees it: how far along, in whole percent (0: marked
- * out, not begun). A number, like every other state the islander perceives. */
+ * out, not begun), and what it still needs brought, by kind, while it needs anything. Numbers, like
+ * every other state the islander perceives. */
 function siteShows( b: BuildingState ): Record<string, unknown> {
 
-	return { construction: Math.floor( progressOf( b ) * 100 ) };
+	const needs = siteNeeds( b );
+	return Object.keys( needs ).length > 0 ? { construction: Math.floor( progressOf( b ) * 100 ), needs } : { construction: Math.floor( progressOf( b ) * 100 ) };
 
 }
 
-/** How a built building looks: what its store holds, to someone standing at it. */
+/** How a built building looks: what its store holds and the room left in it (kg, to a tenth below),
+ * to someone standing at it. */
 function builtShows( b: BuildingState, at: boolean ): Record<string, unknown> | null {
 
-	return at && kindOf( b ).capacity ? { items: { ...b.items } } : null;
+	const capacity = kindOf( b ).capacity;
+	return at && capacity ? { items: { ...b.items }, room: Math.floor( ( capacity - weightOf( b.items ) ) * 10 ) / 10 } : null;
 
 }
 
@@ -164,7 +203,7 @@ function buildingPlace( sim: Sim, b: BuildingState ): Place {
 		near: () => cellsWithin( grid, p, reach ),
 		distance: ( q ) => planar( q.x - p.x, q.z - p.z ),
 		shows: ( at ) => built ? builtShows( b, at ) : siteShows( b ),
-		options: built ? { ...optionsAt( b.kind, b ), ...optionsAt( 'building', b ) } : optionsAt( 'building', b ),
+		options: built ? { ...optionsAt( 'building', b ), ...optionsAt( b.kind, b ) } : optionsAt( 'building', b ),
 	};
 
 }

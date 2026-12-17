@@ -64,12 +64,12 @@ import { EARSHOT, NOTICED_KEPT, PERSON_REACH } from '../../packages/game/sim/peo
 import { bagOf, bring, count, fits, transfer } from '../../packages/game/sim/items.ts';
 import { CRITICAL_NEED, raiseNeed, startNeeds } from '../../packages/game/sim/needs.ts';
 import { placesAt, placesFor } from '../../packages/game/sim/places.ts';
-import { resourceGround } from '../../packages/game/sim/resources.ts';
+import { NEAREST, nearestResources, resourceGround } from '../../packages/game/sim/resources.ts';
 import { progressOf, stageOf, storeOf } from '../../packages/game/sim/buildings.ts';
 import { optionsAt, register } from '../../packages/game/sim/registry.ts';
 import { FISH_SATIETY, FISH_SECONDS, SATIETY_PER_DAY } from '../../packages/game/sim/content/food.ts';
 import { HYDRATION_PER_DAY } from '../../packages/game/sim/content/water.ts';
-import { CHEST_WORK } from '../../packages/game/sim/content/chest.ts';
+import { CHEST_BRANCHES, CHEST_WORK } from '../../packages/game/sim/content/chest.ts';
 import { FOLLOW_GAP } from '../../packages/game/sim/content/person.ts';
 import { SECONDS_PER_GAME_DAY, SECONDS_PER_YEAR, WALK_SPEED } from '../../packages/game/sim/types.ts';
 import { ageOf, drawLifespan } from '../../packages/game/sim/life.ts';
@@ -84,7 +84,7 @@ import { cellsWithin, shoreMask } from '../../packages/game/sim/ground.ts';
 import { exp, log, planar } from '../../packages/game/sim/maths.ts';
 import { readdirSync, readFileSync } from 'node:fs';
 import ts from 'typescript';
-import { HOUR, VERSION, farthestOpen, importCatalogues, input, placeFirst, run } from './game-fixture.mjs';
+import { HOUR, VERSION, farthestOpen, importCatalogues, input, placeFirst, run, supply } from './game-fixture.mjs';
 
 // ------------------------------------------------------------------ clock and ticks
 
@@ -344,11 +344,12 @@ function byShore( sim, v ) {
 
 }
 
-/** the chest placed (in the order of `far`, as `placeFirst`) and built by the islander, who stands
- * at it after */
+/** the chest placed (in the order of `far`, as `placeFirst`), its materials there, and built by the
+ * islander, who stands at it after */
 function buildChest( sim, far ) {
 
 	const at = placeFirst( sim, 'chest', far );
+	supply( sim, at.id );
 	assert.equal( run( sim, { tool: 'go', args: { place: at.id } } ).ok, true );
 	assert.deepEqual( run( sim, { tool: 'do', args: { action: 'build' } } ), { ok: true, value: `built ${ at.id }` } );
 	return at;
@@ -439,7 +440,7 @@ function buildChest( sim, far ) {
 	assert.equal( run( sim, { tool: 'do', args: { action: 'put', item: 'stone' } } ).ok, false, 'no such item' );
 	assert.deepEqual( sim.state.buildings[ 0 ].items, { fish: 2 } );
 	assert.deepEqual( v.bag, { fish: 1 } );
-	assert.deepEqual( perceive( sim, v ).seen.find( ( s ) => s.place === 'chest1' ).shows, { items: { fish: 2 } }, 'its contents show while at it' );
+	assert.deepEqual( perceive( sim, v ).seen.find( ( s ) => s.place === 'chest1' ).shows, { items: { fish: 2 }, room: 98 }, 'its contents and its room show while at it' );
 	assert.equal( run( sim, { tool: 'do', args: { action: 'take', item: 'fish', count: 3 } } ).ok, false, 'cannot take more than it holds' );
 	assert.equal( run( sim, { tool: 'do', args: { action: 'take', item: 'fish' } } ).ok, true, 'one by default' );
 	assert.deepEqual( sim.state.buildings[ 0 ].items, { fish: 1 } );
@@ -450,8 +451,8 @@ function buildChest( sim, far ) {
 
 }
 
-// the chest as a blueprint: an unbuilt site with only `build`, built by work that survives an
-// interruption and a save, then the chest's own options
+// the chest as a blueprint: an unbuilt site that takes its materials and only them, then `build`,
+// built by work that survives an interruption and a save, then the chest's own options
 {
 
 	const sim = newGame( input, { seed: 3 } );
@@ -461,11 +462,19 @@ function buildChest( sim, far ) {
 	assert.deepEqual( site, { id: 'chest1', kind: 'chest', x: at.x, z: at.z, worked: 0, items: {} } );
 	assert.equal( stageOf( site ), 'planned' );
 	assert.ok( ! sim.grid.openAt( at.x, at.z ), 'the site blocks its ground from the start' );
-	assert.deepEqual( perceive( sim, v ).seen.find( ( s ) => s.place === 'chest1' ).shows, { construction: 0 }, 'a planned site shows as one, not begun' );
+	assert.deepEqual( perceive( sim, v ).seen.find( ( s ) => s.place === 'chest1' ).shows, { construction: 0, needs: { branch: CHEST_BRANCHES } }, 'a planned site shows as one, not begun, and what it needs' );
 	assert.equal( run( sim, { tool: 'go', args: { place: 'chest1' } } ).ok, true );
-	assert.deepEqual( perceive( sim, v ).atHand.find( ( h ) => h.place === 'chest1' ).options, [ 'build' ], 'an unbuilt site offers only build' );
+	assert.deepEqual( perceive( sim, v ).atHand.find( ( h ) => h.place === 'chest1' ).options, [ 'put' ], 'a site short of materials offers only put' );
+	assert.deepEqual( run( sim, { tool: 'do', args: { action: 'build', place: 'chest1' } } ), { ok: false, reason: `chest1 still needs ${ CHEST_BRANCHES } branch` }, 'no work before its materials' );
+	v.bag = { fish: 1, branch: CHEST_BRANCHES + 2 };
+	assert.deepEqual( run( sim, { tool: 'do', args: { action: 'put', place: 'chest1', item: 'fish' } } ), { ok: false, reason: 'chest1 does not need fish' }, 'what it does not need does not go in' );
+	assert.deepEqual( run( sim, { tool: 'do', args: { action: 'put', place: 'chest1', item: 'branch', count: CHEST_BRANCHES + 1 } } ), { ok: false, reason: `chest1 needs only ${ CHEST_BRANCHES } more branch` }, 'nor more than it needs' );
+	assert.equal( run( sim, { tool: 'do', args: { action: 'put', place: 'chest1', item: 'branch', count: 5 } } ).ok, true );
+	assert.deepEqual( perceive( sim, v ).seen.find( ( s ) => s.place === 'chest1' ).shows, { construction: 0, needs: { branch: CHEST_BRANCHES - 5 } }, 'it needs what was not brought' );
+	assert.equal( run( sim, { tool: 'do', args: { action: 'put', place: 'chest1', item: 'branch', count: CHEST_BRANCHES - 5 } } ).ok, true );
+	assert.deepEqual( [ site.items, v.bag ], [ { branch: CHEST_BRANCHES }, { fish: 1, branch: 2 } ], 'the site holds what was brought' );
+	assert.deepEqual( perceive( sim, v ).atHand.find( ( h ) => h.place === 'chest1' ).options, [ 'build' ], 'with all of it, it offers only build' );
 	v.bag = { fish: 1 };
-	assert.deepEqual( run( sim, { tool: 'do', args: { action: 'put', place: 'chest1', item: 'fish' } } ), { ok: false, reason: 'chest1 does not offer put' }, 'nothing goes in before it is built' );
 
 	// work for a while, then a new action interrupts: the work done stays
 	const part = 1000, strength = sim.ability( v, 'strength' );
@@ -497,6 +506,7 @@ function buildChest( sim, far ) {
 	assert.ok( Math.abs( ( part + 30 + sim.state.systems.clock.tick - tick ) - CHEST_WORK / strength ) <= 1, 'building takes the kind\'s work in all, at the builder\'s strength-work' );
 	assert.equal( stageOf( site ), 'built' );
 	assert.equal( progressOf( site ), 1 );
+	assert.deepEqual( site.items, {}, 'its materials became part of it: the store starts empty' );
 	assert.deepEqual( perceive( sim, v ).atHand.find( ( h ) => h.place === 'chest1' ).options, [ 'put' ], 'the finished chest offers its own options' );
 	assert.equal( perceive( sim, v ).seen.find( ( s ) => s.place === 'chest1' ).shows.construction, undefined, 'and shows no construction' );
 	assert.deepEqual( run( sim, { tool: 'do', args: { action: 'build' } } ), { ok: false, reason: 'chest1 is built' }, 'build is closed' );
@@ -513,6 +523,7 @@ function buildChest( sim, far ) {
 	const sim = newGame( input, { seed: 5 } );
 	const v = sim.state.villagers[ 0 ];
 	const first = buildChest( sim ), second = placeFirst( sim );
+	supply( sim, second.id );
 	assert.deepEqual( [ first.id, second.id ], [ 'chest1', 'chest2' ], 'ids: the kind and its count' );
 	assert.equal( stageOf( sim.state.buildings[ 1 ] ), 'planned', 'the second is a site of its own' );
 	assert.deepEqual( perceive( sim, v ).seen.filter( ( s ) => s.kind === 'chest' ).map( ( s ) => s.place ), [ 'chest1', 'chest2' ] );
@@ -600,10 +611,14 @@ function buildChest( sim, far ) {
 	const numbers = JSON.stringify( { ...p, body: felt } ).match( /-?\d+(\.\d+)?/g ).map( Number );
 	assert.ok( numbers.every( ( n ) => Number.isInteger( n ) ), 'every number in it is a count, a need or the time' );
 	assert.ok( [ load, loadLimit ].every( ( kg ) => Number.isInteger( Math.round( kg * 10 ) ) && Math.abs( kg * 10 - Math.round( kg * 10 ) ) < 1e-9 ), 'but the weights, in tenths of a kilogram' );
-	assert.deepEqual( Object.keys( p ).sort(), [ 'atHand', 'body', 'last', 'noticed', 'seen', 'time' ] );
+	assert.deepEqual( Object.keys( p ).sort(), [ 'atHand', 'body', 'last', 'noticed', 'seen', 'time', 'work' ] );
 	const inSight = placesFor( sim, v ).filter( ( place ) => place.distance( v.pos ) <= SIGHT ).map( ( place ) => `${ place.id } ${ place.kind }` ).sort();
 	assert.ok( [ 'chest1 chest', 'v2 person', 'v3 person' ].every( ( s ) => inSight.includes( s ) ), 'the chest and the others stand in sight' );
-	assert.deepEqual( p.seen.map( ( s ) => `${ s.place } ${ s.kind }` ).sort(), inSight, 'each place in sight is seen, and the others by id and kind' );
+	assert.deepEqual( p.seen.filter( ( s ) => ! sim.resources.get( s.place ) ).map( ( s ) => `${ s.place } ${ s.kind }` ).sort(), inSight, 'each place in sight is seen, and the others by id and kind' );
+	const nearest = nearestResources( sim, v.pos );
+	assert.deepEqual( p.seen.filter( ( s ) => sim.resources.get( s.place ) ).map( ( s ) => s.place ), nearest.map( ( r ) => r.id ), 'and of the land\'s resources the nearest with something to take' );
+	assert.ok( nearest.length > 0 && nearest.length <= NEAREST * new Set( nearest.map( ( r ) => r.kind ) ).size, `a few of each kind (${ nearest.length } of ${ sim.resources.list.length })` );
+	assert.deepEqual( p.work, [ { place: 'chest1', kind: 'chest', construction: 0, needs: { branch: CHEST_BRANCHES }, by: [] } ], 'the work known to everyone: the site and what it needs' );
 	assert.equal( p.time.day, 1 );
 	p.body.bag.fish = 99;
 	assert.deepEqual( v.bag, {}, 'the perception is a copy' );
@@ -1292,7 +1307,7 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 		assert.equal( stageOf( sim.state.buildings.at( - 1 ) ), 'built' );
 		p = perceive( sim, v );
 		assert.deepEqual( p.atHand.find( ( h ) => h.place === rack.id ).options, [ 'hang' ], 'built, its kind\'s own option' );
-		assert.deepEqual( p.seen.find( ( s ) => s.place === rack.id ).shows, { items: {} }, 'its store shows to someone at it' );
+		assert.deepEqual( p.seen.find( ( s ) => s.place === rack.id ).shows, { items: {}, room: 3 }, 'its store and its room show to someone at it' );
 		assert.deepEqual( run( sim, { tool: 'do', args: { action: 'hang' } } ), { ok: true, value: `hung an ember on ${ rack.id }` } );
 		assert.deepEqual( stockOf( sim.state ), { ember: 1 }, 'the stock counts its store' );
 

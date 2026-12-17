@@ -52,7 +52,9 @@
 //   not a whole number as broken; the game's own chain, whose steps are not the check's, does not
 //   read the older save. The game's own step from 28 (`weatherStep`): a save from before the weather
 //   was the rules' takes a new game's weather from its tick, its streams the game's seed's, and loads
-//   and plays on. What a save over the slot keeps aside first (`backupKey`): a save carried from an
+//   and plays on. Its step from 30: every resource whole and nothing marked; a chest begun holds the
+//   branches it is made of and is finished as the game plays on, one built and one only placed as
+//   they were. What a save over the slot keeps aside first (`backupKey`): a save carried from an
 //   older format and one this build cannot read; never one of the current format.
 // - The slot's writes (`writeSlot`, on a storage of the check's with a size limit): one backup kept,
 //   the others removed; a backup that does not fit let go and the save written; a save that fits
@@ -97,6 +99,7 @@ import { seedOf } from '../../packages/island/world/WorldSeed.ts';
 import { WORLD_GENERATOR } from '../../packages/island/land.ts';
 import { Session } from '../../packages/game/Session.ts';
 import { HOUR, VERSION, farthestOpen, input, placeFirst, run } from './game-fixture.mjs';
+import { CHEST_BRANCHES, CHEST_WORK } from '../../packages/game/sim/content/chest.ts';
 
 for ( const a of process.argv.slice( 2 ) ) {
 
@@ -331,21 +334,22 @@ function unkept( value, path = '' ) {
 	// something lying on the ground: two fish put down
 	const dropper = sim.state.villagers[ 0 ];
 	dropper.bag.fish = ( dropper.bag.fish ?? 0 ) + 2;
-	assert.equal( act( sim, dropper.id, [ { tool: 'do', args: { action: 'put', item: 'fish', count: 2 } } ] )[ 0 ].ok, true, 'two fish put down' );
-	assert.equal( sim.state.piles.length, 1, 'in a pile' );
+	const piles = sim.state.piles.length;
+	assert.equal( act( sim, dropper.id, [ { tool: 'do', args: { action: 'put', place: 'ground', item: 'fish', count: 2 } } ] )[ 0 ].ok, true, 'two fish put down' );
+	assert.equal( sim.state.piles.length, piles + 1, 'in a pile' );
 	const json = session.save( VERSION );
 	assert.equal( session.save( VERSION ), json, 'the same game saves to the same bytes' );
 	const file = JSON.parse( json );
 	assert.deepEqual( Object.keys( file ), [ 'format', 'game', 'world', 'mods', 'systems', 'things', 'record' ], 'the file\'s keys in their order' );
 	assert.deepEqual( file.mods, [] );
 	assert.equal( JSON.stringify( file.systems ), JSON.stringify( sim.state.systems ), 'the systems as the simulation keeps them' );
-	assert.deepEqual( Object.keys( file.systems ), [ 'clock', 'rng', 'weather', 'life', 'buildings', 'piles' ] );
+	assert.deepEqual( Object.keys( file.systems ), [ 'clock', 'rng', 'weather', 'life', 'buildings', 'piles', 'resources', 'marks' ] );
 	assert.deepEqual( file.things.map( ( t ) => [ t.id, t.kind ] ), [ ...sim.state.villagers.map( ( v ) => [ v.id, 'person' ] ), ...sim.state.buildings.map( ( b ) => [ b.id, b.kind ] ), ...sim.state.piles.map( ( p ) => [ p.id, 'pile' ] ) ], 'the islanders, then the buildings, then the piles, as things' );
 	for ( const t of file.things ) assert.deepEqual( Object.keys( t ), [ 'id', 'kind', 'state' ] );
-	const v = sim.state.villagers[ 0 ], b = sim.state.buildings[ 0 ], pile = sim.state.piles[ 0 ];
+	const v = sim.state.villagers[ 0 ], b = sim.state.buildings[ 0 ], pile = sim.state.piles.at( - 1 );
 	const { id: _v, ...vState } = v, { id: _b, kind: _k, ...bState } = b, { id: _p, ...pState } = pile;
-	// the chest is the last building, before the pile
-	const chestAt = file.things.length - 2;
+	// the chest is the last building, before the piles
+	const chestAt = file.things.length - 1 - sim.state.piles.length;
 	assert.equal( JSON.stringify( file.things[ 0 ].state ), JSON.stringify( vState ), 'an islander\'s state is all of it but its id, in its order' );
 	assert.equal( JSON.stringify( file.things[ chestAt ].state ), JSON.stringify( bState ), 'a building\'s, all but its id and kind' );
 	assert.equal( JSON.stringify( file.things.at( - 1 ).state ), JSON.stringify( pState ), 'a pile\'s, all but its id' );
@@ -683,6 +687,35 @@ class Storage {
 	back.advance( 2 * 24 * 60, 24 * 60 );
 	assert.ok( back.sim.state.systems.weather.fronts.length > 1, 'and the weather turns as the game plays on' );
 	console.log( `steps: a save of 28 carried to ${ SAVE_FORMAT }, its weather a new game's from its tick, played on two days` );
+
+}
+
+// 30 to 31: the land's resources taken from and marked, and buildings that take materials. A save of
+// 30 is this build's without `systems.resources` and `systems.marks`, its sites holding nothing.
+{
+
+	const session = new Session( input, new StandInAgent() );
+	const sim = newGame( input, { seed: 17 } );
+	session.install( sim );
+	const ids = [ 0, 1, 2 ].map( () => placeFirst( sim ).id );
+	const [ built, begun, planned ] = ids.map( ( id ) => sim.state.buildings.find( ( b ) => b.id === id ) );
+	built.worked = CHEST_WORK;
+	begun.worked = 1000;
+	const old = JSON.parse( session.save( VERSION ) );
+	delete old.systems.resources;
+	delete old.systems.marks;
+	old.format = 30;
+	const carried = inspectSave( JSON.stringify( old ) );
+	assert.deepEqual( [ carried.kind, carried.from ], [ 'readable', 30 ], 'a save of 30 is carried to the current format' );
+	assert.deepEqual( [ carried.save.systems.resources, carried.save.systems.marks ], [ { amounts: {} }, { list: [] } ], 'every resource whole, nothing marked' );
+	const items = ( id ) => carried.save.things.find( ( t ) => t.id === id ).state.items;
+	assert.deepEqual( [ items( built.id ), items( begun.id ), items( planned.id ) ], [ {}, { branch: CHEST_BRANCHES }, {} ], 'a chest begun keeps going with its materials there; one built stays built, one only placed needs its own' );
+	const back = new Session( input, new StandInAgent() ), read = back.read( JSON.stringify( old ) );
+	back.install( read.sim, read.record );
+	back.advance( SECONDS_PER_GAME_DAY / 2 / 60, 24 * 60 );
+	const stage = ( id ) => back.sim.state.buildings.find( ( b ) => b.id === id );
+	assert.ok( stage( begun.id ).worked >= CHEST_WORK && Object.keys( stage( begun.id ).items ).length === 0, 'the one begun is finished, its branches part of it' );
+	console.log( `steps: a save of 30 carried to ${ SAVE_FORMAT }, its begun chest finished with the branches the step gave it, the one only placed short of its own` );
 
 }
 

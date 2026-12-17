@@ -51,6 +51,28 @@ export const MIGRATIONS: Migrations = {
 	// cannot make it (it reads no world): a save from before it holds none, and is read where its
 	// `land` is the generator's version, its island then filled as the game loads (save.ts).
 	29: ( save ) => save,
+	// 30 to 31: the land's resources are taken from and the player marks them (sim/resources.ts,
+	// sim/marks.ts): the systems `resources` (nothing taken yet: every resource whole) and `marks`
+	// (none). Building takes materials from this format on, a chest 20 branches brought to its site
+	// (its items) before work on it begins. A chest a save holds already begun (work done, under the
+	// chest's 3600 s) keeps going as it was: its site holds its 20 branches, which become part of it
+	// as it is finished, so nothing is made that stays. One only placed (no work yet) needs its
+	// branches brought, as a new one does; one built is built, its store as it was.
+	30: ( save ) => {
+
+		const systems = save.systems as Record<string, unknown> | undefined;
+		if ( systems === null || typeof systems !== 'object' ) return save;
+		systems.resources = { amounts: {} };
+		systems.marks = { list: [] };
+		for ( const thing of Array.isArray( save.things ) ? save.things as { kind?: unknown; state?: { worked?: unknown; items?: unknown } }[] : [] ) {
+
+			const worked = thing?.state?.worked;
+			if ( thing.kind === 'chest' && typeof worked === 'number' && worked > 0 && worked < 3600 ) thing.state!.items = { branch: 20 };
+
+		}
+		return save;
+
+	},
 };
 
 /** A parsed save of format `from` brought to format `to` through `chain`; null when a step is

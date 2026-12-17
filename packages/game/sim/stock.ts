@@ -1,16 +1,17 @@
+import { isBuilt } from './buildings.ts';
 import { count } from './items.ts';
 import type { Items, SimState } from './types.ts';
 
-// What the island holds: the items in its buildings' stores (a chest's contents), counted by kind.
-// What an islander carries is their own, and what lies on the ground no one's store: the build bar
-// reads its costs against the stores alone (no building costs materials yet). A cost is met when
-// the stock holds every kind it names.
+// What the island holds: the items in its built buildings' stores (a chest's contents), counted by kind.
+// What an islander carries is their own, what lies on the ground no one's store, and what was
+// brought to a site is the site's (buildings.ts): the build bar reads its costs against the stores
+// alone. A cost is met when the stock holds every kind it names.
 
-/** The island's stock: every building's store, summed by item kind. */
+/** The island's stock: every built building's store, summed by item kind. */
 export function stockOf( state: SimState ): Items {
 
 	const stock: Items = {};
-	for ( const b of state.buildings ) for ( const kind in b.items ) stock[ kind ] = count( stock, kind ) + b.items[ kind ];
+	for ( const b of state.buildings ) if ( isBuilt( b ) ) for ( const kind in b.items ) stock[ kind ] = count( stock, kind ) + b.items[ kind ];
 	return stock;
 
 }

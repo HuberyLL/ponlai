@@ -45,7 +45,7 @@ const row = ( id: ResourceId, group: ResourceGroup, icon: string | null, placeho
 export const RESOURCES: readonly ResourceRow[] = [
 	row( 'wood', 'material', 'wood', 9 ),
 	row( 'bamboo', 'material', 'bamboo', 4 ),
-	row( 'stone', 'material', 'stone', 6 ),
+	row( 'stone', 'material', 'stone', 6, 'stone' ),
 	row( 'leaf', 'material', 'leaf', 12 ),
 	row( 'fish', 'food', 'fish', 0, 'fish' ),
 	row( 'water', 'water', 'drop', 8 ),

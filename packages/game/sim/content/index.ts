@@ -10,6 +10,7 @@ import './food.ts';
 import './water.ts';
 import './sleep.ts';
 import './build.ts';
+import './gather.ts';
 import './chest.ts';
 import './carry.ts';
 import './person.ts';

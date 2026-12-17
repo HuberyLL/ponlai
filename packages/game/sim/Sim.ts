@@ -13,7 +13,7 @@ import { notice } from './people.ts';
 import { obstructPlaces } from './places.ts';
 import { dropAll } from './piles.ts';
 import { bagOf, weightOf } from './items.ts';
-import { Resources } from './resources.ts';
+import { Resources, stepResources } from './resources.ts';
 import { random } from './rng.ts';
 import { ageOf, drawLifespan } from './life.ts';
 import { LOAD_AT_PEAK, abilitiesOf, loadedWalk } from './abilities.ts';
@@ -41,7 +41,9 @@ import './content/index.ts';
 // and act on each other by the options registered at a person); the places they act at
 // (places.ts) keep their own state here too (the buildings, and the piles of what lies on the
 // ground: piles.ts). The land's resources (resources.ts)
-// are the island's, given with it; those that stand block the ground, as the buildings do. The core here names no piece of
+// are the island's, given with it, and how much of each is left the game's (what is taken and grows
+// back, and the player's marks of what to take: marks.ts); those that stand block the ground, as
+// the buildings do, and the ground follows as they fall and stand again (`reground`). The core here names no piece of
 // content: the needs, items, kinds of place and of building are read from registry.ts. An agent
 // may think for them (agent.ts) beside the world, never holding up a tick. The weather is a
 // system of its own (weather.ts: the sky and the wind, from a chain seeded by the game's seed); the
@@ -51,7 +53,8 @@ import './content/index.ts';
 // it: here a landing, a death, a need falling critical and a blueprint placed;
 // the actions' own in actions.ts and the places'. The session takes them (`take`) and hands them on.
 //
-// Each tick: the weather turns if its turn has come (weather.ts), the needs fall and the body
+// Each tick: the weather turns if its turn has come (weather.ts), what was taken from the land
+// grows back where its time has come (resources.ts), the needs fall and the body
 // temperature moves in the air where each body stands (warmth.ts), its health is harmed by the states its body is in or recovers (health.ts), it walks
 // a step (at its walking speed: abilities.ts) and its action advances (once its condition held:
 // actions.ts). Those whose health ran out and those who reached their lifespan die (life.ts; what
@@ -120,7 +123,7 @@ export class Sim {
 
 		this.state = state;
 		this.grid = new Grid( input );
-		this.resources = new Resources( input.resources );
+		this.resources = new Resources( input.resources, input.parts ?? {}, state.systems.resources );
 		obstructPlaces( this );
 
 	}
@@ -263,6 +266,7 @@ export class Sim {
 		const state = this.state;
 		state.systems.clock.tick ++;
 		stepWeather( state.systems.weather, state.systems.clock );
+		stepResources( this );
 		for ( const v of state.villagers ) {
 
 			v.prev.x = v.pos.x;
@@ -406,6 +410,17 @@ export class Sim {
 
 	}
 
+	/** The ground blocked again from the island's top, after a block of the land's resources fell or
+	 * stood again (resources.ts): what stands is what the state holds, as at a load, and every walk
+	 * under way finds its way again. */
+	reground(): void {
+
+		this.grid.open.set( this.grid.top );
+		obstructPlaces( this );
+		findWaysAgain( this );
+
+	}
+
 	/** One game second along the body's path. */
 	private walk( v: Villager ): void {
 
@@ -524,7 +539,7 @@ export function newGame( input: IslandInput, options: { seed?: number; startHour
 
 	const seed = ( options.seed ?? 1 ) >>> 0;
 	const sim = new Sim( {
-		systems: { clock: { tick: 0, startHour: options.startHour ?? 8 }, rng: { seed, state: seed }, weather: startWeather( seed, 0 ), life: { dead: [] }, buildings: { placed: {} }, piles: { made: 0 } },
+		systems: { clock: { tick: 0, startHour: options.startHour ?? 8 }, rng: { seed, state: seed }, weather: startWeather( seed, 0 ), life: { dead: [] }, buildings: { placed: {} }, piles: { made: 0 }, resources: { amounts: {} }, marks: { list: [] } },
 		villagers: [], buildings: [], piles: [],
 	}, input );
 	const bodies: readonly Partial<Body>[] = options.bodies?.length ? options.bodies : [ { sex: 'male' }, { sex: 'female' }, {} ];
