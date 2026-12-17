@@ -252,10 +252,11 @@ is a place that moves, and offers its options to whoever stands beside them.
 
 - The player plans, the islanders build. A building the player places is a blueprint: a
   construction site. A kind may need materials (the chest: 20 branches); the site takes them with
-  `put`, only what it still needs, and holds what was brought. Once it has them all, its option is
-  `build`. Building takes a while and can be interrupted and resumed; the work done stays. When the
-  work is done the materials become part of it, and the site is the finished building with its own
-  options (the chest's put and take).
+  `put`, only what it still needs, and holds what was brought, which lies beside it in sight. Once
+  it has them all, its option is `build`. Building takes a while and can be interrupted and
+  resumed; the work done stays. When the work is done the materials become part of it, and the site
+  is the finished building with its own options (the chest's put and take). The player places a
+  blueprint whatever the island holds: the islanders gather what a site lacks.
 - The player may place any number of a kind. Each building is a place with an id of its own: its
   kind's name and a count (chest1, chest2), never reused, so the islanders and the saves name it
   the same for good. Perception names each place by its id and kind.
@@ -288,7 +289,9 @@ shows no row of the island's resources.
   put down falls at the feet, and what that cell cannot take on the nearest cells that can, never
   under a trunk, a stone or a building, so nothing put down is lost. A pile blocks no one, and a
   blueprint cannot be placed over one. A pile is a place, by its id (pile1), seen with what it
-  holds from afar; taken empty, it is gone. It shows as a basket of what lies there.
+  holds from afar; taken empty, it is gone. It shows as a heap of what lies there: on the turf, or
+  in a shallow basket for what the grass would hide (a fish). Touching piles of one kind on the
+  turf show as one heap.
 - When an islander dies, what they carried falls where they stood.
 - A stone weighs 10 kg and a dry branch 1 kg, so an adult at their peak carries three stones or
   thirty branches. A stone axe weighs 1.5 kg, a log (two metres of green pine trunk) 16 kg and a
@@ -325,7 +328,8 @@ the palms offer nothing yet.
   quarters after twenty-two and a half, grown after thirty. A sapling cannot be felled. A clump puts
   up a new culm every eight hours (three a year). Nothing grows back under a person, a pile or a
   building: it waits until the ground is clear.
-- **Marks**: the player marks a resource to be taken ("take all of it"). Every islander knows the
+- **Marks**: the player marks a resource to be taken ("take all of it") on its card, and clears
+  the mark there ([The information card](ui.md#the-information-card)). Every islander knows the
   marks wherever they are. A mark ends by itself when nothing is left to take. A way of taking that
   is not the islanders' own (felling) is taken only where marked; marking a resource that offers
   nothing to take (a palm) is refused with a reason. A marked clump is felled whole.

@@ -122,7 +122,7 @@ export function explainProgress( b: BuildingState ): Explanation {
 }
 
 /** What a resource of the island's reading is, by the catalogue's key. */
-export function explainThing( thing: 'size' | 'culms' | 'left' ): Explanation {
+export function explainThing( thing: 'size' | 'culms' ): Explanation {
 
 	return { name: say( `${ thing }.name` ), lines: lines( say( `${ thing }.what` ) ) };
 
@@ -131,5 +131,19 @@ export function explainThing( thing: 'size' | 'culms' | 'left' ): Explanation {
 export function explainTerm( term: string ): Explanation {
 
 	return { name: say( `term.${ term }.name` ), lines: lines( say( `term.${ term }.text`, { freezing: FREEZING_BELOW, heatstroke: HEATSTROKE_ABOVE } ) ) };
+
+}
+
+/** What a way of taking from a resource gives now (data/ways.ts `gives`). */
+export function explainGives( item: string, way: string ): Explanation {
+
+	return { name: itemName( item ), lines: lines( lookup( `way.${ way }.gives`, '' ) ) };
+
+}
+
+/** What a site still needs brought of a kind, and whether some of it is on its way. */
+export function explainNeeds( item: string, coming: boolean ): Explanation {
+
+	return { name: itemName( item ), lines: lines( say( 'needs.what' ), coming ? say( 'needs.coming' ) : say( 'needs.who' ) ) };
 
 }

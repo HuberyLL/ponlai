@@ -34,10 +34,13 @@
 		"clay": "陶土",
 		"shell": "贝",
 		"fruit": "果",
-		"salt": "盐"
+		"salt": "盐",
+		"branch": "树枝"
 	},
 	"item": {
-		"fish": "鱼"
+		"fish": "鱼",
+		"stone": "石头",
+		"branch": "树枝"
 	},
 	"unit": {
 		"fish": "条"
@@ -63,8 +66,12 @@
 			"put": "正在向{{place}}存放物品",
 			"take": "正在从{{place}}取出物品",
 			"sleep": "睡眠中",
-			"follow": "正在跟随{{place}}"
-		}
+			"follow": "正在跟随{{place}}",
+			"gather": "正在采集{{item}}"
+		},
+		"bring": "正在把{{item}}运往{{place}}",
+		"drop": "正在放下{{item}}",
+		"pickUp": "正在拾取{{item}}"
 	},
 	"speak": {
 		"title": "说话"
@@ -80,6 +87,7 @@
 		"hours": "工时",
 		"locked": "尚未解锁",
 		"place": "点击岛屿放置",
+		"short": "材料不足，岛民会去采集",
 		"copy": "{{name}}·{{n, chinese}}",
 		"group": {
 			"live": "住所",
@@ -122,7 +130,7 @@
 		"jar": { "name": "雨水缸", "use": "收集雨水，容量 10 份", "words": "水 雨" },
 		"shed": { "name": "集水棚", "use": "大面积收集雨水，存入雨水缸", "words": "水 雨" },
 		"well": { "name": "井", "use": "提供淡水，不受降雨影响", "words": "水 挖" },
-		"chest": { "name": "箱子", "use": "存放物品，容量 20 件", "words": "放 存" },
+		"chest": { "name": "箱子", "use": "存放物品，可装 {{kg}} 公斤", "words": "放 存" },
 		"granary": { "name": "仓", "use": "存放食物，防潮", "words": "粮 存" },
 		"woodpile": { "name": "柴堆", "use": "存放木材，防雨", "words": "木 存" },
 		"carpentry": { "name": "木工坊", "use": "将木材加工成木板和横梁", "words": "木 做" },
@@ -542,11 +550,28 @@
 		"shrub": "灌木",
 		"stone": "石堆"
 	},
+	"place_kind": {
+		"bamboo": "竹丛",
+		"pine": "松树",
+		"palm": "棕榈",
+		"shrub": "灌木",
+		"stone": "石堆",
+		"pile": "{{item}}堆"
+	},
+	"way": {
+		"gather": { "name": "采集", "marked": "等待采集", "by": "{{name}}正在采集", "gives": "现在可以采集到的数量。", "spent": "暂无可采" }
+	},
 	"card": {
 		"open": "在沧海录中查看{{name}}",
 		"coming": "{{name}}正在前来",
 		"building": "{{name}}正在建造",
+		"bringing": "{{name}}正在运来材料",
+		"onWay": "{{count}} 在途",
+		"cancel": "取消",
+		"unmark": "取消{{way}}",
+		"unreachable": "无法到达",
 		"stage": {
+			"supplies": "等待材料",
 			"planned": "等待建造",
 			"building": "建造中"
 		},
@@ -625,10 +650,6 @@
 			"name": "竹子",
 			"what": "这一丛的竹子数量。"
 		},
-		"left": {
-			"name": "石料",
-			"what": "剩余的石料。"
-		},
 		"stored": {
 			"pile": "总重 {{weight}} 公斤，所有岛民都可以拾取。",
 			"store": "所有岛民都可以取用。"
@@ -641,6 +662,11 @@
 		"progress": {
 			"name": "建造进度",
 			"left": "剩余工作量：一名成年人{{time}}。"
+		},
+		"needs": {
+			"what": "开工前还需运到工地的数量。",
+			"coming": "在途的部分已有岛民在运。",
+			"who": "岛民会去找来或采集。"
 		},
 		"attribute": {
 			"strength": {
