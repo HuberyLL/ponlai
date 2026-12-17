@@ -18,7 +18,9 @@ import { inlandDepth, landStart, TERRAIN_CELL, TERRAIN_HALF, type TerrainGrids }
 //   a point and a radius (`radius`); a point well inside the ring is a candidate, ranked by a hash
 //   of its cell, and the candidates are taken in that order, each `gap` m of meadow clear of those
 //   taken before, until the groves hold about `cover` of the land (a mean grove's disc each). So the
-//   count follows the land's area: one or two on a small island, a handful on a large one.
+//   count follows the land's area: one or two on a small island, a handful on a large one. A land
+//   with no candidate well inside the ring (a narrow one, a ring island's) still holds one grove,
+//   at the candidate where the ring is fullest (`narrow`), so every world holds bamboo to cut.
 // - The groves are a field of the point (`groveAt`): each grove a disc about its middle whose edge a
 //   low noise pushes out and in (`lobe` of its radius; the noise's domain warped, so the edge runs
 //   out in lobes and tongues), dense to sparse within a metre or so (`edge`). Out of the ring the
@@ -66,6 +68,9 @@ export const GROVES = {
 	// meadow left between two groves (`gap`, m) and how far the noise moves a grove's edge (`lobe`,
 	// of its radius)
 	site: 6, radius: [ 6, 10 ] as const, gap: 6, lobe: 0.35,
+	// a land with no middle well inside the ring still holds one grove (every world holds a grove
+	// the game's bamboo is cut from), at the candidate where the ring is fullest, if over `narrow`
+	narrow: 0.5,
 	edge: 0.07, // a grove's edge, in its radius: dense to sparse within a metre or so
 	dense: 0.85, // a cell's chance of a culm inside a grove
 	stray: 0.04, // and on the open meadow ahead of a grove's edge (`culmAt`)
@@ -138,12 +143,13 @@ export function setGroveLand( terrain: TerrainGrids ): void {
 
 	}
 	// the groves' middles: candidates well inside the ring, taken in their cells' hash order
-	const candidates: { x: number; z: number; r: number; rank: number }[] = [];
+	const candidates: { x: number; z: number; r: number; rank: number; ring: number }[] = [];
 	for ( let j = Math.floor( z0 / P.site ); j * P.site <= z1; j ++ ) for ( let i = Math.floor( x0 / P.site ); i * P.site <= x1; i ++ ) {
 
 		const rng = mulberry32( ( hash3i( i, j, 4733 ) * 4294967296 ) >>> 0 );
 		const x = ( i + rng() ) * P.site, z = ( j + rng() ) * P.site, r = P.radius[ 0 ] + ( P.radius[ 1 ] - P.radius[ 0 ] ) * rng();
-		if ( ringAt( x, z ) > 0.99 ) candidates.push( { x, z, r, rank: hash3i( i, j, 4751 ) } );
+		const ring = ringAt( x, z );
+		if ( ring > P.narrow ) candidates.push( { x, z, r, rank: hash3i( i, j, 4751 ), ring } );
 
 	}
 	candidates.sort( ( a, b ) => a.rank - b.rank );
@@ -152,7 +158,15 @@ export function setGroveLand( terrain: TerrainGrids ): void {
 	for ( const c of candidates ) {
 
 		if ( groves.length >= count ) break;
-		if ( groves.every( ( g ) => Math.hypot( g.x - c.x, g.z - c.z ) >= g.r + c.r + P.gap ) ) groves.push( { x: c.x, z: c.z, r: c.r } );
+		if ( c.ring > 0.99 && groves.every( ( g ) => Math.hypot( g.x - c.x, g.z - c.z ) >= g.r + c.r + P.gap ) ) groves.push( { x: c.x, z: c.z, r: c.r } );
+
+	}
+	// a land with no middle well inside the ring (a narrow one, a ring island's) still holds a
+	// grove: where the ring is fullest (the first so ranked among equals)
+	if ( groves.length === 0 ) {
+
+		const best = candidates.reduce<typeof candidates[ number ] | null>( ( b, c ) => b === null || c.ring > b.ring ? c : b, null );
+		if ( best ) groves.push( { x: best.x, z: best.z, r: best.r } );
 
 	}
 

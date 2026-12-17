@@ -101,8 +101,9 @@ Contents:
 Every world's flat land is its size's by construction: its largest stretch of flat land is
 measured and the land drawn again, larger or smaller, until the two agree within 1%. Then it is
 checked before it is played on: the ground under a house's footprint is level, the land is one
-piece, no part of it is too narrow to use, it fits the world, and the ground the islanders walk is
-one piece, so the beach and the island's top are one walk. The coast needs no check: the
+piece, no part of it is too narrow to use, some of it lies far enough in from the coast for a
+grove and a stand of pines, it fits the world, and the ground the islanders walk is one piece, so
+the beach and the island's top are one walk. The coast needs no check: the
 game asks for no beach, and where an island has one it is a single stretch by construction. A
 world that fails gives way to another drawn from the same seed, up to a limit, so the same seed and
 size always make the same world. The checks' values: `packages/island/world/Playability.ts`.
@@ -352,7 +353,9 @@ for when it returns:
   round crown and a closed forest.
 - The groves stand anywhere on the land in from the walker's loop, except a clearing about the
   game's start, where the first islanders stand. They hold about a tenth of the land: one to a few
-  groves on a small island, more on a large one, fewer and smaller on a narrow one. With the pines
+  groves on a small island, more on a large one, fewer and smaller on a narrow one, and never
+  none: a narrow island, such as a ring round a lagoon, holds one where its land is widest. With
+  the pines
   they are the island's tallest layer, seen against the sea from the island view.
 - Its culms are tall and slender, bare to about half their height, their leaves narrow and in loose
   drooping layers, so the culms show from above between them.
@@ -402,7 +405,8 @@ bright flowers against the bamboo's and the pines' fine dark greens.
   open land farthest from the woods already there, so the woods spread over the island with
   meadow between them. None stands at the game's start. A stand's middle pine is its tallest and
   the others smaller the farther out, with a young pine or two at its edge: a stand is never a row
-  of equal cones.
+  of equal cones. Every island holds at least four pines: where its open land is too narrow or lies
+  about the start, a stand goes nearer the coast and the groves.
 - Bananas stand in small groups of two to five clumps on the open side of a grove's edge, where
   the meadow meets the culms: a mid-height layer between the grass and the bamboo. Heliconias
   stand in small groups just in front of a grove's edge.
@@ -414,13 +418,16 @@ bright flowers against the bamboo's and the pines' fine dark greens.
 - Now and then, well clear of the woods, a small island of the middle layer stands in the sun on
   the open meadow: a shrub or a few with a group of strelitzias on one side, or a clump of shrubs
   of mixed sizes. An island stands whole or not at all, so no strelitzia stands alone on the
-  grass.
+  grass. Every island holds at least eight shrubs: where it has few woods to skirt, more of these
+  islands stand nearer the coast and the woods.
 - Monsteras, elephant ears and ferns grow low in the shade just inside a grove's edge and under
   the pines' crowns, each kind in drifts of its own. Ferns also grow in a ring under each broadleaf
   tree's crown and now and then along the top of a cliff, smaller there, between its edge and the
   walker's loop.
-- Palms grow only on a beach, above its swash, alone or a few together, leaning out to the sea;
-  their number follows the beach's length. None stands on a rock coast.
+- Palms grow on a beach, above its swash, alone or a few together, leaning out to the sea; their
+  number follows the beach's length. Every island holds at least four: where its beach is short or
+  it has none, the rest stand on the top of the coast in its lee, between the cliff's edge and the
+  walker's loop, leaning out over the sea.
 - Each plant keeps clear of the others' crowns, and each has a seed of its own that names it.
 
 ## The stone outcrops
@@ -431,9 +438,11 @@ broken off them lying round on the grass. The outcrops are the island's stone fo
 block and piece can be taken, and a taken stone is gone from the ground.
 
 - There are few outcrops, about one per 1,400 m² of land, never fewer than two and never more than
-  nine, far apart from each other. The first is a short walk from the game's start, so the first
-  stone is near at hand; each next one stands where the meadow is farthest from those already
-  there.
+  nine, far apart from each other. The first is a short walk from the game's start, within 25 m,
+  so the first stone is near at hand; each next one stands where the meadow is farthest from those
+  already there. At least two of them, the first among them, have three or more pieces lying round:
+  where the meadow is narrow, they may stand nearer the walker's loop, the groves and the pines,
+  and nearer each other.
 - An outcrop stands on the open meadow, well inland: none on a beach or its bank, none along the
   rim and the walker's loop, none in a grove or under a pine's crown, none on a plant. The rock
   that shows at the coast is the cliffs'; an outcrop is the same rock showing through the turf
