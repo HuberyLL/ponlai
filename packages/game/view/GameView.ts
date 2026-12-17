@@ -8,7 +8,7 @@ import { buildingKinds } from '../sim/registry.ts';
 import type { BuildingState, Villager } from '../sim/types.ts';
 import { standIn } from './StandIn.ts';
 import { BedView } from './BedView.ts';
-import { CampfireView } from './CampfireView.ts';
+import { CampfireView, FLAME_SCALE, type Fires } from './CampfireView.ts';
 import { ChestView } from './ChestView.ts';
 import { PileView, groupPiles } from './PileView.ts';
 import { SiteView } from './SiteView.ts';
@@ -58,6 +58,8 @@ export interface GameViewOptions {
 	body( v: Readonly<Villager> ): Readonly<Body>;
 	/** the colours of a look index, for the stand-in shown when its figure cannot load */
 	lookColours( look: number ): LookColours;
+	/** where the campfires burn (the render pipeline's: CampfireView) */
+	fires: Fires;
 	/** game ticks per second of the scene's clock at the game's normal pace (the day's length):
 	 * the meadow's trail recovers by it (world/Trample.ts) */
 	ticksPerSecond(): number;
@@ -87,7 +89,7 @@ export function propSamples(): THREE.Object3D[] {
 
 		// (holding a supply, so a kind that runs on one stands as it does running: the campfire lit)
 		const sample = ( worked: number ): BuildingState => ( { id: kind, kind, x: 0, z: 0, worked, items: {}, stored: 1 } );
-		samples.push( modelOf( sample( work ), 0 ).mesh );
+		samples.push( modelOf( sample( work ), 0, null ).mesh );
 		// its site half built (the marks, the frame, the pile)
 		samples.push( new SiteView( sample( work / 2 ), 0 ).mesh );
 
@@ -103,16 +105,17 @@ export function propSamples(): THREE.Object3D[] {
 interface BuildingModel { readonly mesh: THREE.Mesh; update?( b: BuildingState ): boolean; dispose(): void }
 
 /** The finished models art has drawn, by building kind (sim/registry.ts BuildingDef). */
-const MODELS: Readonly<Record<string, ( b: BuildingState, ground: number ) => BuildingModel>> = {
+/** (`fires` null: a sample's, which lights no fire) */
+const MODELS: Readonly<Record<string, ( b: BuildingState, ground: number, fires: Fires | null ) => BuildingModel>> = {
 	chest: ( b, ground ) => new ChestView( b, ground ),
 	bed: ( b, ground ) => new BedView( b, ground ),
-	campfire: ( b, ground ) => new CampfireView( b, ground ),
+	campfire: ( b, ground, fires ) => new CampfireView( b, ground, fires ),
 };
 
 /** A built building's model: its kind's own, else its site finished (the frame standing whole). */
-function modelOf( b: BuildingState, ground: number ): BuildingModel {
+function modelOf( b: BuildingState, ground: number, fires: Fires | null ): BuildingModel {
 
-	return Object.hasOwn( MODELS, b.kind ) ? MODELS[ b.kind ]( b, ground ) : new SiteView( b, ground );
+	return Object.hasOwn( MODELS, b.kind ) ? MODELS[ b.kind ]( b, ground, fires ) : new SiteView( b, ground );
 
 }
 
@@ -143,6 +146,7 @@ export class GameView {
 		this.props.name = 'buildings';
 		this.group.add( this.islanders, this.props );
 		options.scene.add( this.group );
+		options.fires.setScale( FLAME_SCALE );
 
 	}
 
@@ -314,7 +318,7 @@ export class GameView {
 				}
 				draw.site?.dispose();
 				draw.site = null;
-				draw.model = modelOf( b, ground );
+				draw.model = modelOf( b, ground, this.options.fires );
 				this.add( draw.model.mesh );
 				changed = true;
 

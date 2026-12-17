@@ -35,12 +35,22 @@ import { BLACKBODY_SIZE, blackbodyTable, parseFire, type FireHeader, type FireLa
 //   atlas of tiles in x and z, each tile one frame), sampled with its filter, clamped half a voxel
 //   inside its tile so a frame never bleeds into the next.
 // - The air is still: the bake is the fire without wind, and the scene's wind does not lean it.
+// - Its size: the bake's fire is a bonfire's (its flame some 1.6 m across); the app draws every fire
+//   at a scale of it (`setScale`, 1 the bake's own), as fires of one kind follow each other in
+//   size: lengths times the scale, and the clock times one over its square root (Froude scaling:
+//   a smaller fire's plume rises and puffs faster, as a pool fire's puffing goes as one over the
+//   root of its width). The march runs in the bake's own lengths (the ray's start and the surface's
+//   distance divided by the scale), so its steps, its optical depths and the radiance it gives are
+//   the bake's: a smaller fire looks the same, smaller. Its light is the bake's times the scale
+//   squared (the same radiance over a projected area that much smaller), from the light's centre at
+//   the scale; its sparks fly the bake's paths at the scale and the scaled clock.
 // - The clock: the frame is the scene clock's (`update`'s `time`) at the bake's rate, wrapped round
-//   the loop; each fire starts at its own phase (the golden ratio's multiples of its index, so two
-//   fires side by side do not flicker together), and the march mixes the two frames on either side
-//   of the moment. So a paused frame is a function of the scene clock alone: a fresh load and a scene
-//   jump draw the same fire (testMode 'stateless'), and a fire in sight changes nothing by its
-//   history.
+//   the loop; each fire starts at its own phase, a hash of where it stands (`seedOf`: so two fires
+//   side by side do not flicker together, and a fire lit again, or lit on a fresh load, burns as it
+//   would have), and the march mixes the two frames on either side of the moment. So a paused frame
+//   is a function of the scene clock and the fires' places alone, never of the order they were lit
+//   in: a fresh load and a scene jump draw the same fire (testMode 'stateless'), and a fire in sight
+//   changes nothing by its history.
 // - The march: each fire's box, round what its two frames hold (the header's bounds), is drawn as its back faces, without the depth test, so a fragment runs once wherever
 //   the box covers the screen, the camera inside it too. Its ray from the camera enters the box (or
 //   starts at the eye) and leaves it, or ends at the nearest surface the frame drew (the surface
@@ -77,8 +87,8 @@ import { BLACKBODY_SIZE, blackbodyTable, parseFire, type FireHeader, type FireLa
 //   flame is a few stops darker than a white card in the sun, not seventeen. (A share of the
 //   exposure an emissive surface follows, as HDRP's exposure weight on emission sets it.)
 // - Its sparks: SPARKS slots a fire, each a spark after spark, a function of the scene clock alone
-//   (each slot's own period and phase; each spark's start, speed, size and heat drawn from the slot
-//   and the spark's count by a hash), so they too are 'stateless'. An ember leaves low in the flame
+//   (each slot's own period and phase; each spark's start, speed, size and heat drawn from the fire's
+//   seed, the slot and the spark's count by a hash), so they too are 'stateless'. An ember leaves low in the flame
 //   carried by the plume, fast in the flame and slowing over a drag time to the buoyant column's
 //   rise above it, turned about the column by its eddies (wider as it climbs), twinkling as it
 //   tumbles, and cools from orange to dull red over its life of about a second, glowing as a
@@ -89,7 +99,9 @@ import { BLACKBODY_SIZE, blackbodyTable, parseFire, type FireHeader, type FireLa
 //   instanced draw for every fire's sparks, depth-tested against the scene, added over the fires.
 // - Several fires are one instanced draw (at most MAX_FIRES), each instance a box, sorted far to
 //   near each frame so overlapping fires blend in order. Placing fires is the app's: `add( foot )`,
-//   the point on the ground under the fire's middle. The asset loads at the first `add`; until it
+//   the point on the ground under the fire's middle, gives the fire's handle, and `remove( handle )`
+//   puts it out (a fire that burns down, or a game's campfire taken away): its flame, sparks and
+//   light go at once, as the rules' fire stops at once. The asset loads at the first `add`; until it
 //   has, nothing draws and the settled signal waits (`pending`).
 // - Under the temporal modes the fire keeps the velocity under it (Motion.ts overlayMRT) and raises
 //   the reactive weight by its opacity, so the resolve trusts its history less where it burns.
@@ -169,7 +181,20 @@ function tableTexture( table: Float32Array ): THREE.DataTexture {
 
 }
 
-interface Fire { foot: THREE.Vector3; phase: number }
+/** A fire as placed: the handle `add` gives and `remove` takes. */
+export interface Campfire { readonly foot: THREE.Vector3; readonly phase: number; readonly seed: number }
+
+// A fire's seed from where it stands (its foot to the centimetre, x and z): its phase in the loop and
+// its sparks' hash, the same wherever and whenever it is lit. Under 2^18, so a spark slot's number
+// (seed times SPARKS plus the slot) stays exact in a float.
+function seedOf( foot: THREE.Vector3 ): number {
+
+	let h = Math.imul( Math.round( foot.x * 100 ) | 0, 0x27d4eb2d ) ^ Math.imul( Math.round( foot.z * 100 ) | 0, 0x165667b1 );
+	h = Math.imul( h ^ ( h >>> 15 ), 0x85ebca6b );
+	h = Math.imul( h ^ ( h >>> 13 ), 0xc2b2ae35 );
+	return ( h ^ ( h >>> 16 ) ) >>> 14;
+
+}
 
 // a lattice's atlas as loaded: the frames side by side in a 3D texture, tiles in x and z, each a frame
 interface Atlas { texture: THREE.Data3DTexture; size: THREE.Vector3; atlasSize: THREE.Vector3; tiles: number; cell: number; origin: THREE.Vector3 }
@@ -231,7 +256,7 @@ function setLattice( l: Lattice, a: Atlas ): void {
 
 }
 
-/** The campfires: their draw (`group`, in the rain's scene), their light (`lights`) and their placement (`add`). */
+/** The campfires: their draw (`group`, in the rain's scene), their light (`lights`) and their placement (`add`, `remove`). */
 export class Campfires {
 
 	/** what draws them: one instanced box per fire, in the scene the rain draws in */
@@ -240,9 +265,10 @@ export class Campfires {
 	readonly lights: LocalLightKind;
 	/** the bake, once it has loaded */
 	bake: Bake | null = null;
-	private readonly fires: Fire[] = [];
+	private readonly fires: Campfire[] = [];
 	private readonly mesh: THREE.InstancedMesh;
-	// the sparks: one quad an instance, SPARKS a fire; per instance the fire's foot and the slot
+	// the sparks: one quad an instance, SPARKS a fire; per instance the fire's foot and the slot's
+	// number (the fire's seed times SPARKS plus the slot)
 	private readonly sparks: THREE.Mesh;
 	private readonly sparkSlots = new THREE.InstancedBufferAttribute( new Float32Array( MAX_FIRES * SPARKS * 4 ), 4 );
 	private readonly sparkMaterial: THREE.MeshBasicNodeMaterial;
@@ -281,8 +307,11 @@ export class Campfires {
 		anisotropy: uniform( 0 ),
 		// the bake's radiance to the scene's
 		gain: uniform( 0 ),
-		// the sparks' clock (s, the scene clock wrapped) and a pixel's angle (rad)
+		// the sparks' clock (s, the scene clock at the fires' pace, wrapped) and a pixel's angle (rad)
 		time: uniform( 0 ),
+		// the fires' size over the bake's, and the square root of it, which their speeds scale by
+		scale: uniform( 1 ),
+		pace: uniform( 1 ),
 		pixelAngle: uniform( 0.001 ),
 		// the sparks' brightness over the flame's (debug pages: `campfire.sparkStops`)
 		sparkGain: uniform( 1 ),
@@ -390,6 +419,14 @@ export class Campfires {
 
 	}
 
+	/** The size every fire burns at, over the bake's own (1): see the header, Its size. */
+	setScale( scale: number ): void {
+
+		this.u.scale.value = scale;
+		this.u.pace.value = Math.sqrt( scale );
+
+	}
+
 	/** The march's samples (Quality.ts `campfireSteps`). */
 	setSteps( steps: number ): void {
 
@@ -397,18 +434,30 @@ export class Campfires {
 
 	}
 
-	/** Places a fire with its foot (the ground under its middle) at `foot` (m); returns its index. */
-	add( foot: THREE.Vector3 ): number {
+	/** Lights a fire with its foot (the ground under its middle) at `foot` (m); returns its handle. */
+	add( foot: THREE.Vector3 ): Campfire {
 
 		if ( this.fires.length >= MAX_FIRES ) throw new RangeError( `campfires: at most ${ MAX_FIRES }` );
-		// the golden ratio's multiples: phases far apart for neighbours, the same for every load
-		this.fires.push( { foot: foot.clone(), phase: ( this.fires.length * 0.6180339887 ) % 1 } );
-		const index = this.fires.length - 1, slots = this.sparkSlots.array as Float32Array;
-		for ( let k = 0; k < SPARKS; k ++ ) slots.set( [ foot.x, foot.y, foot.z, index * SPARKS + k ], ( index * SPARKS + k ) * 4 );
-		this.sparkSlots.clearUpdateRanges();
-		this.sparkSlots.needsUpdate = true;
+		const seed = seedOf( foot );
+		const fire: Campfire = { foot: foot.clone(), phase: seed / 2 ** 18, seed };
+		// kept in the seeds' order: the spark slots, the lights and the draw's ties are then the same
+		// for the same fires, whatever order they were lit in
+		const at = this.fires.findIndex( ( f ) => f.seed > seed );
+		this.fires.splice( at < 0 ? this.fires.length : at, 0, fire );
+		this.writeSparks();
 		this.loading ??= this.load();
-		return this.fires.length - 1;
+		return fire;
+
+	}
+
+	/** Puts a fire out: its flame, sparks and light go from the next frame. */
+	remove( fire: Campfire ): void {
+
+		const index = this.fires.indexOf( fire );
+		if ( index < 0 ) return;
+		this.fires.splice( index, 1 );
+		this.writeSparks();
+		if ( this.fires.length === 0 ) this.clear();
 
 	}
 
@@ -420,6 +469,21 @@ export class Campfires {
 		this.mesh.visible = false;
 		this.sparks.count = 0;
 		this.sparks.visible = false;
+
+	}
+
+	// every fire's spark slots, in the fires' order: its foot and each slot's number
+	private writeSparks(): void {
+
+		const slots = this.sparkSlots.array as Float32Array;
+		this.fires.forEach( ( { foot, seed }, index ) => {
+
+			for ( let k = 0; k < SPARKS; k ++ ) slots.set( [ foot.x, foot.y, foot.z, seed * SPARKS + k ], ( index * SPARKS + k ) * 4 );
+
+		} );
+		this.sparkSlots.clearUpdateRanges();
+		this.sparkSlots.addUpdateRange( 0, this.fires.length * SPARKS * 4 );
+		this.sparkSlots.needsUpdate = true;
 
 	}
 
@@ -469,10 +533,11 @@ export class Campfires {
 		this.mesh.visible = this.sparks.visible = shown;
 		if ( ! shown ) return;
 		const h = bake.header, frames = h.frames;
-		this.clock = ( ( time * h.fps ) % frames + frames ) % frames;
+		const scale = this.u.scale.value, paced = time / this.u.pace.value;
+		this.clock = ( ( paced * h.fps ) % frames + frames ) % frames;
 		// (the sparks' clock wrapped every hour, so its float keeps its precision: the sparks alight
 		// then start over, once an hour)
-		this.u.time.value = ( ( time % 3600 ) + 3600 ) % 3600;
+		this.u.time.value = ( ( paced % 3600 ) + 3600 ) % 3600;
 		this.sparks.count = this.fires.length * SPARKS;
 		const fov = ( camera as THREE.PerspectiveCamera ).fov;
 		const height = ( this.u.surface.value.image as { height?: number } | undefined )?.height ?? 0;
@@ -498,8 +563,8 @@ export class Campfires {
 				hi.setComponent( c, Math.max( hi.getComponent( c ), h.bounds[ k * 6 + 3 + c ] + pad ) );
 
 			}
-			extent.subVectors( hi, lo );
-			middle.addVectors( lo, hi ).multiplyScalar( 0.5 ).add( fire.foot );
+			extent.subVectors( hi, lo ).multiplyScalar( scale );
+			middle.addVectors( lo, hi ).multiplyScalar( 0.5 * scale ).add( fire.foot );
 			m.makeScale( extent.x, extent.y, extent.z ).setPosition( middle );
 			this.mesh.setMatrixAt( slot, m );
 			data.set( [ fire.foot.x, fire.foot.y, fire.foot.z, a ], slot * 4 );
@@ -527,7 +592,8 @@ export class Campfires {
 		const bake = this.bake;
 		if ( ! bake ) return [];
 		const h = bake.header;
-		const gain = this.u.gain.value * h.look.light * 2 ** this.lightStops;
+		const scale = this.u.scale.value;
+		const gain = this.u.gain.value * h.look.light * 2 ** this.lightStops * scale * scale;
 		const frames = h.frames;
 		return this.fires.map( ( fire ) => {
 
@@ -535,7 +601,7 @@ export class Campfires {
 			const a = Math.floor( f ), b = ( a + 1 ) % frames, w = f - a;
 			const at = ( list: 'centre' | 'intensity', c: number ) => h[ list ][ a * 3 + c ] * ( 1 - w ) + h[ list ][ b * 3 + c ] * w;
 			return {
-				position: new THREE.Vector3( at( 'centre', 0 ), at( 'centre', 1 ), at( 'centre', 2 ) ).add( fire.foot ),
+				position: new THREE.Vector3( at( 'centre', 0 ), at( 'centre', 1 ), at( 'centre', 2 ) ).multiplyScalar( scale ).add( fire.foot ),
 				intensity: new THREE.Vector3( at( 'intensity', 0 ), at( 'intensity', 1 ), at( 'intensity', 2 ) ).multiplyScalar( gain ),
 				range: RANGE,
 			};
@@ -599,10 +665,11 @@ export class Campfires {
 		const sky = this.sky, keyDirection = this.keyDirection, key = this.key;
 		const march = Fn( () => {
 
-			// the ray from the foot, and the span inside the fire's box before the nearest surface
+			// the ray from the foot, in the bake's lengths, and the span inside the fire's box before the
+			// nearest surface
 			const foot = fire.xyz;
 			const rd = normalize( positionWorld.sub( cameraPosition ) ).toVar();
-			const ro = cameraPosition.sub( foot ).toVar();
+			const ro = cameraPosition.sub( foot ).div( u.scale ).toVar();
 			const rf = rd;
 			const away = ( c: THREE.Node<'float'> ) => select( abs( c ).lessThan( 1e-6 ), float( 1e-6 ), c );
 			const safe = vec3( away( rf.x ), away( rf.y ), away( rf.z ) );
@@ -612,7 +679,7 @@ export class Campfires {
 			const t1 = min( min( far.x, far.y ), far.z ).toVar();
 			const depth = textureLoad( u.surface, ivec2( clamp( screenCoordinate.xy, vec2( 0 ), vec2( textureSize( u.surface ) as unknown as THREE.Node<'ivec2'> ).sub( 1 ) ) ) ).r;
 			const along = cameraViewMatrix.mul( vec4( rd, 0 ) ).z;
-			t1.assign( min( t1, select( along.lessThan( - 1e-6 ), depth.div( along ), float( 1e9 ) ) ) );
+			t1.assign( min( t1, select( along.lessThan( - 1e-6 ), depth.div( along ).div( u.scale ), float( 1e9 ) ) ) );
 			// the moment's two frames and the second's weight
 			const first = fire.w, second = boxHigh.w, w = boxLow.w;
 			// a lattice's sample at p (m from the foot) in a frame's tile; 0 outside its box
@@ -747,8 +814,9 @@ export class Campfires {
 		const radius = grow.mul( age );
 		const swirl = vec3( cos( a ), 0, sin( a ) ).mul( radius );
 		const swirlRate = vec3( cos( a ), 0, sin( a ) ).mul( grow ).add( vec3( sin( a ).negate(), 0, cos( a ) ).mul( radius.mul( spin ) ) );
-		const at = slot.xyz.add( start ).add( vec3( 0, height, 0 ) ).add( swirl );
-		const velocity = vec3( 0, climb, 0 ).add( swirlRate );
+		// (the bake's paths at the fires' scale, at their pace)
+		const at = slot.xyz.add( start.add( vec3( 0, height, 0 ) ).add( swirl ).mul( u.scale ) );
+		const velocity = vec3( 0, climb, 0 ).add( swirlRate ).mul( u.pace );
 		// the streak: back along the velocity from the spark, across toward the eye, at least a pixel wide
 		const speed = max( length( velocity ), 1e-4 );
 		const axis = velocity.div( speed );

@@ -13,6 +13,7 @@ import type { Sim } from './sim/Sim.ts';
 import type { Agent, ToolResult } from './sim/agent.ts';
 import type { SimEvent } from './sim/events.ts';
 import { GameView, propSamples } from './view/GameView.ts';
+import type { Fires } from './view/CampfireView.ts';
 import { SECONDS_PER_GAME_DAY } from './sim/types.ts';
 import { forecastTurns, weatherAt, type ForecastTurn, type WeatherNow } from './sim/weather.ts';
 import { airAt, airForecast, dayAir, dayCurve } from './sim/warmth.ts';
@@ -127,6 +128,8 @@ export interface GameContext {
 	 * IslandResources `show`) */
 	showResources?( left: Readonly<Record<string, number>>, size: Readonly<Record<string, number>> ): void;
 	invalidateSunShadow(): void;
+	/** where the campfires burn: the render pipeline's (view/CampfireView.ts) */
+	fires: Fires;
 	/** an opaque prop the game draws spans this box: the sun's shadow casters grow to hold it */
 	holdOpaque( box: THREE.Box3 ): void;
 	refreshEnvironment(): Promise<void>;
@@ -343,7 +346,7 @@ export class Game {
 		this.session.install( sim, record );
 		this.showResources();
 		this.view?.dispose();
-		this.view = new GameView( { sim, scene: c.scene, camera: c.camera, invalidateSunShadow: c.invalidateSunShadow, holdOpaque: c.holdOpaque, loadLook: c.loadLook, lookColours: c.lookColours,
+		this.view = new GameView( { sim, scene: c.scene, camera: c.camera, invalidateSunShadow: c.invalidateSunShadow, holdOpaque: c.holdOpaque, fires: c.fires, loadLook: c.loadLook, lookColours: c.lookColours,
 			body: ( v ) => ( { sex: v.sex, age: sim.age( v ) } ),
 			ticksPerSecond: () => SECONDS_PER_GAME_DAY / c.dayCycle.dayLength } );
 		this.lastSaved = '';

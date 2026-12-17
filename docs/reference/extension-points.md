@@ -113,12 +113,16 @@ render.localLights.add( {
 ## Campfires
 
 `render.campfires` (`packages/render/fire/Campfires.ts`) draws fires baked from a fluid simulation
-and lights the scene with them. A layer places a fire with `add( foot )`, the point on the ground
-under the fire's middle, and takes every fire away with `clear()`. Each fire is a box round what its
-flame and smoke hold, at most about 2.4 x 4.8 x 2.4 m, and its light reaches 12 m.
+and lights the scene with them. A layer lights a fire with `add( foot )`, the point on the ground
+under the fire's middle, which returns the fire's handle; `remove( handle )` puts that fire out and
+`clear()` takes every fire away. `setScale( s )` draws every fire at `s` times the bake's size, its
+clock at one over the square root of `s` (the game's campfires burn at 0.6). At the bake's size each
+fire is a box round what its flame and smoke hold, at most about 2.4 x 4.8 x 2.4 m, and its light
+reaches 12 m.
 
 ```ts
-render.campfires.add( new THREE.Vector3( x, groundHeight, z ) );
+const fire = render.campfires.add( new THREE.Vector3( x, groundHeight, z ) );
+render.campfires.remove( fire );
 ```
 
 - The asset (`public/effects/campfire.bin`) loads at the first `add`; until it has, nothing draws
@@ -126,7 +130,8 @@ render.campfires.add( new THREE.Vector3( x, groundHeight, z ) );
   its sparks.
 - By night the flame and its light follow the lamps' rule; by day the light all but vanishes and
   the flame still shows, brightened for part of the exposure's fall from the night's.
-- At most `MAX_FIRES` (64) fires. Each starts at its own phase of the loop, by the order added.
+- At most `MAX_FIRES` (64) fires. Each starts at its own phase of the loop, from a hash of where it
+  stands, so a fire lit again, or on a fresh load, burns as it would have.
 - The fire's flame, smoke and sparks play from the scene clock, so it declares
   `testMode: 'stateless'`; its cost is the march's samples (`campfireSteps` in
   `packages/render/Quality.ts`), and grows with the screen area the fires cover.
