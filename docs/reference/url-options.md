@@ -183,12 +183,11 @@ page are in `packages/render/debug/DebugFlags.ts`.
   integrated by `Fsr3Upscaler.ts`) at the position in the frame that AMD specifies: one sample,
   jittered with FSR's own sequence, with motion vectors. FSR takes the composite's HDR image at the
   render resolution, and the bloom and the colour grade run on its output at the canvas resolution.
-  - Under `aa=taa` FSR runs with this renderer's own knowledge in place of some of what the stock
-    upscaler estimates: the sky passed through, the disocclusion test on the previous frame's own
-    depth, RCAS moved into the post chain's first pass, and no shading-change estimate
-    (`fsr3/Specialised.ts`). Under `aa=fsr3` it runs as AMD ships it. `flags=fsrSpecSky:false`,
-    `fsrSpecDepth:false`, `fsrSpecRcas:false` and `fsrSpecShading:false` turn one specialisation off
-    (read at load).
+  - Under `aa=taa` FSR skips or shares work the stock upscaler does: the sky passed through, RCAS
+    moved into the post chain's first pass, and the reactivity pass's neighbourhoods shared per
+    workgroup (`fsr3/Specialised.ts`). Under `aa=fsr3` it runs as AMD ships it.
+    `flags=fsrSpecSky:false`, `fsrSpecRcas:false` and `fsrSpecTile:false` turn one specialisation
+    off (read at load).
   - Once it has converged, a paused page shows FSR's rest image (`tier.taa.restSequence` frames
     from a reset, then held: `TemporalRest.ts`). Anything that changes the scene raises a scene
     event (`SceneEvents.ts`), which restarts the rest image and may cut the history. See the

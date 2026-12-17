@@ -537,9 +537,6 @@ function declareTemporalScene( p: Pipeline, hazeReads: ResourceHandle[], readMir
 		};
 
 	} );
-	// the nearest surface's depth, kept for the next frame (the game's TAA's disocclusion test:
-	// fsr3/Specialised.ts)
-	if ( p.resources.surfaceDepthPrev ) g.copyToPersistent( surfaceDepth, p.resources.surfaceDepthPrev );
 	return [ sceneColor, surfaceDepth, velocity, opaqueColor, meterLight, linearDepth ];
 
 }

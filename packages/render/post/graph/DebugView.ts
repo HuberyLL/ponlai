@@ -52,7 +52,8 @@ import { settings, type SettingsQuery } from '../../Settings.ts';
 //                   size; shown at the grade's exposure, linear) moved along this frame's motion vectors
 //                   (Catmull-Rom, no clip, no blend): over a moving camera it should match the frame
 //                   (the motion vectors' unit checks, MV-UNIT); the view keeps a copy of `hdr`
-//                   (`displayPrev`, made at the frame's end) for it
+//                   (`displayPrev`) and of `surfaceDepth` (`surfaceDepthPrev`, for
+//                   `reproject.diff`), made at the frame's end, for it
 //   reproject.diff  for measurements: r the largest channel's difference between `hdr` and its
 //                   reprojection, g 1 on static opaque geometry (class opaque, not the sky), b 1
 //                   where the point is disoccluded or was off screen (the previous frame's nearest
@@ -292,15 +293,16 @@ function declareMotionView( graph: FrameGraph<unknown>, value: string, motion: N
 	const coord = ivec2( clamp( floor( screenCoordinate.xy.mul( size ).div( canvasSize ) ), vec2( 0 ), size.sub( 1 ) ) );
 	const tVelocity = texture( graph.texture( vHandle ) );
 	const reproject = value.startsWith( 'reproject' );
-	// the previous frame's display, kept by a copy at each frame's end
-	let displayPrev: ResourceHandle | null = null, surface: ResourceDecl | undefined, surfacePrev: ResourceDecl | undefined;
+	// the previous frame's display and nearest surface, kept by copies at each frame's end
+	let displayPrev: ResourceHandle | null = null, surface: ResourceDecl | undefined, surfacePrev: ResourceHandle | null = null;
 	if ( reproject ) {
 
 		surface = find( 'surfaceDepth' );
-		surfacePrev = find( 'surfaceDepthPrev' );
-		if ( ! surface || ! surfacePrev ) throw new Error( 'the graph keeps no previous surface depth' );
+		if ( ! surface ) throw new Error( 'the graph has no surface depth' );
 		displayPrev = graph.color( 'displayPrev', { ...display.desc }, true );
 		graph.copyToPersistent( latest( display ), displayPrev );
+		surfacePrev = graph.color( 'surfaceDepthPrev', { ...surface.desc }, true );
+		graph.copyToPersistent( latest( surface ), surfacePrev );
 
 	}
 	const cameraWorld = uniform( new THREE.Matrix4() );
@@ -359,7 +361,7 @@ function declareMotionView( graph: FrameGraph<unknown>, value: string, motion: N
 		const expected = clip.w.negate();
 		const uvPrev = qPrev.add( 0.5 ).div( size );
 		const off = uvPrev.x.lessThan( 0 ).or( uvPrev.y.lessThan( 0 ) ).or( uvPrev.x.greaterThan( 1 ) ).or( uvPrev.y.greaterThan( 1 ) );
-		const was = ( textureLoad( texture( graph.texture( { resource: surfacePrev!.id, version: 0, name: surfacePrev!.name } ) ), ivec2( clamp( floor( uvPrev.mul( size ) ), vec2( 0 ), size.sub( 1 ) ) ) ) as unknown as THREE.Node<'vec4'> ).r;
+		const was = ( textureLoad( texture( graph.texture( surfacePrev! ) ), ivec2( clamp( floor( uvPrev.mul( size ) ), vec2( 0 ), size.sub( 1 ) ) ) ) as unknown as THREE.Node<'vec4'> ).r;
 		const disoccluded = off.or( abs( was.sub( expected ) ).greaterThan( abs( expected ).mul( 0.02 ) ) );
 		return vec3( diff, select( opaque, float( 1 ), float( 0 ) ), select( disoccluded, float( 1 ), float( 0 ) ) );
 
@@ -375,7 +377,7 @@ function declareMotionView( graph: FrameGraph<unknown>, value: string, motion: N
 			b.read( latest( display ) );
 			b.read( displayPrev! );
 			b.read( latest( surface! ) );
-			b.read( { resource: surfacePrev!.id, version: 0, name: surfacePrev!.name } );
+			b.read( surfacePrev! );
 
 		}
 		b.write( latest( canvas ) );

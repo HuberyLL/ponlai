@@ -277,7 +277,7 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 		// (GroundTruth.ts), their passes declared after the composite pass on hdr.
 		const settingsOf = temporal ?? { ...QUALITY[ DEFAULT_QUALITY ].taa };
 		if ( FSR3 ) ( p as { fsr3: Fsr3Upscaler | null } ).fsr3 = new Fsr3Upscaler( renderer, g as unknown as FrameGraph<unknown>, {
-			hdr, surfaceDepth, velocity: velocity!, veilReactive, sceneColor, opaqueColor, surfaceDepthPrev: p.resources.surfaceDepthPrev,
+			hdr, surfaceDepth, velocity: velocity!, veilReactive, sceneColor, opaqueColor,
 		}, { settings: settingsOf, specialised: FSR3_SPECIALISED, exposure: exposureRead, debugView: DEV && settings.has( 'fsrDebug' ) } );
 		if ( GROUND_TRUTH ) ( p as { groundTruth: GroundTruth | null } ).groundTruth = new GroundTruth( g as unknown as FrameGraph<unknown>, hdr, settingsOf );
 		// (with the uv rtt() gave its texture: a texture() without one transforms it)
