@@ -40,8 +40,10 @@
 //   --script F      the leader's lines, JSON: [ { "at": "d1 08:30", "to": "all" | [ "v1" ],
 //                   "words": "..." } ], said as the speak bar says them (Session.speak)
 //   --act F         the player's commands, JSON: [ { "at": "d1 08:30", "who": "v1", "calls": [ ...
-//                   ] } ], tool calls run as the debug panel's are (Session.act), or { "at", "place":
-//                   kind, "x", "z" }, a blueprint placed as --place's: a story's moves
+//                   ] } ], tool calls run as the debug panel's are (Session.act), { "at", "place":
+//                   kind, "x", "z" }, a blueprint placed as --place's, or { "at", "mark": id,
+//                   "action"? } and { "at", "unmark": id }, a resource of the land marked to be
+//                   taken or the mark cleared (Session.mark, unmark): a story's moves
 //   --reload WHEN   at that time ("d2 08:00") the game saved and read back, as a page reload does
 //                   (Session.save, read, install), then played on (repeatable)
 //   --agent A       `standin` (sim/standin.ts, the default), `none` (the islanders do only what
@@ -98,16 +100,14 @@
 // tools/game/plot-curves.mjs), summary.json (per islander its attributes, its walking speed at the
 // start, the share of time by activity, each need's lowest, mean and highest, each item's flows by
 // the call that moved it, thoughts; the dead with their causes, the buildings and when they were
-// placed and built, the island's stock, what lies on the ground, the record's entries by kind), record.json (the record as
-// a save holds it) and, with --thoughts, thoughts.jsonl (a line per
+// placed and built, the island's stock, what lies on the ground, the record's entries by kind),
+// record.json (the record as a save holds it) and, with --thoughts, thoughts.jsonl (a line per
 // thought: who, when it was asked and answered, the perception and the calls; about 1 MB for four
 // islanders over five days). On stdout a line per day played and a short summary; errors on stderr.
 //
-// GPU lock and browser: neither; pure CPU (Node 22.18+ strips the imported TypeScript). It runs
-// under the application scheduling policy (tools/kit/qos.mjs).
-//
-// Cost: five game days of the stand-in take about two seconds. A long run (many days, a
-// language-model agent) goes through tools/kit/job.mjs.
+// GPU lock and browser: neither; pure CPU (Node 22.18+ strips the imported TypeScript), under the
+// application scheduling policy (tools/kit/qos.mjs). Cost: five game days of the stand-in take
+// about two seconds. A long run (many days, a language-model agent) goes through tools/kit/job.mjs.
 //
 // Exit codes: 0 the run played through; 1 it failed (an agent that kept failing, an error); 2 a bad
 // option.
@@ -320,7 +320,9 @@ function readActs( file, startHour ) {
 		const tick = tickOf( e?.at, startHour );
 		if ( tick === null || tick < 0 ) fail( `command ${ n + 1 }: "at" is "d<day> HH:MM", from the game's start` );
 		if ( typeof e.place === 'string' ) return { tick, n, place: e.place, x: e.x, z: e.z };
-		if ( typeof e.who !== 'string' || ! Array.isArray( e.calls ) ) fail( `command ${ n + 1 }: "who" is an id and "calls" a list of tool calls, or "place" a kind` );
+		if ( typeof e.mark === 'string' ) return { tick, n, mark: e.mark, action: e.action };
+		if ( typeof e.unmark === 'string' ) return { tick, n, unmark: e.unmark };
+		if ( typeof e.who !== 'string' || ! Array.isArray( e.calls ) ) fail( `command ${ n + 1 }: "who" is an id and "calls" a list of tool calls, "place" a kind, or "mark" or "unmark" a resource` );
 		return { tick, n, who: e.who, calls: e.calls };
 
 	} ).sort( ( a, b ) => a.tick - b.tick || a.n - b.n );
@@ -875,7 +877,14 @@ for ( ;; ) {
 	while ( line < script.length && script[ line ].tick <= sim.state.systems.clock.tick ) session.speak( script[ line ].words, script[ line ++ ].to );
 	while ( acted < acts.length && acts[ acted ].tick <= sim.state.systems.clock.tick ) {
 
-		const { who, calls, place, x, z } = acts[ acted ++ ];
+		const { who, calls, place, x, z, mark, action, unmark } = acts[ acted ++ ];
+		if ( mark !== undefined || unmark !== undefined ) {
+
+			const refused = mark !== undefined ? session.mark( mark, action ) : session.unmark( unmark );
+			push( sim.state.systems.clock.tick, `${ clockOf( sim.state.systems.clock.tick ) } [player] ${ mark !== undefined ? `mark ${ mark }${ action ? ` to ${ action }` : '' }` : `unmark ${ unmark }` }: ${ refused ?? 'done' }` );
+			continue;
+
+		}
 		if ( place !== undefined ) {
 
 			const refused = session.place( place, x, z );
