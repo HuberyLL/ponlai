@@ -6,7 +6,7 @@ import { placeOutcrops, type Outcrop } from './Outcrops.ts';
 import { rosterOf, type Resource } from './Resources.ts';
 import { landRimDistance } from './RimGround.ts';
 import { SEABED_TILE } from './SeabedTile.ts';
-import { buildFootprint, coastGround, groundDistance, landHeight, ISLAND_REACH, LAND_REACH, type Footprint, type WorldGrids } from './WorldShapes.ts';
+import { buildFootprint, coastGround, groundDistance, landHeight, walkableAt, ISLAND_REACH, LAND_REACH, type Footprint, type WorldGrids } from './WorldShapes.ts';
 
 // What stands on a land, placed from the land and its grids alone: the culms, the plants, the outcrops and the roster.
 //
@@ -20,7 +20,8 @@ import { buildFootprint, coastGround, groundDistance, landHeight, ISLAND_REACH, 
 //   `landHeight`), the beach's sand is the coast's ground at the footprint's distance
 //   (`groundDistance`), and the distance from the edge of the turf's top is the rim ground's found
 //   from the footprint alone (RimGround.ts `landRimDistance`), which is the rim ground's own
-//   wherever a plant of this placement stands.
+//   wherever a plant of this placement stands; where people walk is the footprint's
+//   (`walkableAt`), the game's ground grid's own (game/sim/grid.ts).
 // - The lattices run over the box of the chunks that may hold the island (those within
 //   ISLAND_REACH and a land cell of the land's box), the culms over each of those chunks in the
 //   chunks' order ( cj, ci ), each in the lattice's row order, as the page's chunks hold them: a
@@ -59,7 +60,7 @@ export function placeOnLand( land: LandLattice, grids: WorldGrids, { plants = tr
 	return withPlanting( grids.terrain, { plants, bamboo }, () => {
 
 		const culms: CulmSite[] = [];
-		if ( ! fp ) return { culms, plants: plantLand( { terrain: grids.terrain, box: { x0: 0, z0: 0, x1: 0, z1: 0 }, rim: () => 0, height: () => 0, sand: () => 0 } ), outcrops: [], resources: [] };
+		if ( ! fp ) return { culms, plants: plantLand( { terrain: grids.terrain, box: { x0: 0, z0: 0, x1: 0, z1: 0 }, rim: () => 0, height: () => 0, sand: () => 0, walk: () => false } ), outcrops: [], resources: [] };
 		const rim = landRimDistance( fp ), height = ( x: number, z: number ) => landHeight( fp, x, z );
 		// the chunks that may hold the island, in the chunks' order
 		const reach = ISLAND_REACH + LAND.cell, b = fp.bounds, T = SEABED_TILE;
@@ -73,7 +74,7 @@ export function placeOnLand( land: LandLattice, grids: WorldGrids, { plants = tr
 		const box: Bounds = { x0: ci0 * T, z0: cj0 * T, x1: ci1 * T, z1: cj1 * T };
 		const g = grids.terrain, coast = { sand: 0, bank: 0 };
 		const placed = plantLand( {
-			terrain: g, box, rim, height,
+			terrain: g, box, rim, height, walk: ( x, z ) => walkableAt( fp, x, z ),
 			sand: ( x, z ) => {
 
 				const d = groundDistance( fp, x, z );

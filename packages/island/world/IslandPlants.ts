@@ -4,7 +4,7 @@ import { sampleField, surfaceHeights } from './ChunkMerge.ts';
 import { BED, type BananaSite, type BroadleafSite, type FernSite, type PalmSite, type UnderstoryKind } from './PlantSites.ts';
 import { sampleRimGround } from './RimGround.ts';
 import { SEABED_TILE } from './SeabedTile.ts';
-import { beachShare, inlandDepth, type TerrainGrids } from './Terrain.ts';
+import { beachShare, inlandDepth, swellFacing, type TerrainGrids } from './Terrain.ts';
 import type { WorldData } from './types.ts';
 import { coastGround, LAND_REACH, type HeightFn } from './WorldShapes.ts';
 
@@ -27,7 +27,10 @@ import { coastGround, LAND_REACH, type HeightFn } from './WorldShapes.ts';
 //   beyond the stand (`young`), so a stand is never a row of equal cones. Each stand takes the place farthest
 //   from the woods already there (every grove's edge, the stands taken and the game's start:
 //   BambooGroves.ts `startOf`), at least `gap` m from them, so the woods spread over the land with
-//   the meadow open between them.
+//   the meadow open between them. A land that gives fewer than `assured` pines that way (a narrow
+//   one, a ring island's, or one whose open land lies about the start) takes more stands by the same
+//   rule from wider candidates (`wide`: nearer the coast, the groves and each other, where people
+//   walk) until it holds them.
 // - The banana clumps (Banana.ts): in small groups on the open side of a grove's edge, where the
 //   meadow meets the culms. Each cell of a world lattice (`cell`) looks for a point on a grove's
 //   edge (`edge`: the groves' density there) and, by its own draw (`chance`), starts a group there:
@@ -41,7 +44,10 @@ import { coastGround, LAND_REACH, type HeightFn } from './WorldShapes.ts';
 //   bare. No ferns there: in the sun a fern seen from above reads as a dark star on the grass.
 // - The meadow's islands (`islands`): now and then on the open meadow, well clear of the woods, a
 //   shrub or a few with a group of strelitzias on one side, or a clump of shrubs of mixed sizes;
-//   each kept only whole (`group`), so a strelitzia never stands alone on the grass.
+//   each kept only whole (`group`), so a strelitzia never stands alone on the grass. A land with
+//   fewer than `assured` shrubs after them (a narrow one, with few woods to skirt) takes more islands
+//   from a lattice of its own (`wide`: nearer the coast, the groves and the pines, where people walk),
+//   in its cells' hash order, until it holds them.
 // - The shade's plants: the monsteras, the elephant ears (Herbs.ts) and the ferns (Fern.ts), low
 //   in the shade just inside a grove's edge (`shade`: the groves' density, kept by `shadeChance`)
 //   and under the pines' crowns (`crown`), each kind in drifts of its own (`drift`: a low noise
@@ -49,12 +55,16 @@ import { coastGround, LAND_REACH, type HeightFn } from './WorldShapes.ts';
 //   them); in a ring under each broadleaf tree's crown (`crown`), and now and then along the top of
 //   a cliff, between its edge and the coast's walk (`cliff`: at least `inset` m in from the edge by
 //   the rim ground and less than `inland` m in from the coast), ferns alone, smaller there.
-// - The palms (Palm.ts): only on a beach, above its swash, alone or in groups of a few, leaning out
+// - The palms (Palm.ts): on a beach, above its swash, alone or in groups of a few, leaning out
 //   to the sea. Each cell of a world lattice (`cell`) looks for a point on a beach's sand (`sand`,
 //   at least `above` m over the sea, where the coast is beach: Terrain.ts `beachShare`) and, by its
 //   own draw (`chance`), starts a group there, so their count follows the beach's length, up to
-//   `most` (the groups first by a hash of their cell) where a beach runs all the way round. None on
-//   a rock coast; `above` keeps them over the swash, on the beach's upper half.
+//   `most` (the groups first by a hash of their cell) where a beach runs all the way round; `above`
+//   keeps them over the swash, on the beach's upper half. A land that holds fewer than `assured`
+//   palms that way (a short beach) takes the groups of the beach's cells that lost their draw, and
+//   where that is still too few (a very short beach, or none) groups on the top of its coast in the
+//   lee (`coast`: between the cliff's edge and the coast's walk, where people walk, leaning out over
+//   the sea), until it holds them.
 // Every plant keeps a room clear of those placed before it (`room`, by kind: the trees first, then
 // the pines, the palms, the bananas, the middle layer and the shade's), so none stands in another's
 // crown. Each kind's places are drawn from a hash of their world lattice cell and the land's fields
@@ -76,6 +86,10 @@ export const PLANTS = {
 	trees: { per: 2000, least: 0, most: 0, inland: 7, clear: 10, room: 26, lattice: 2 },
 	pines: {
 		per: 2600, least: 1, most: 5, trees: [ 3, 6 ] as const, inland: 11, clear: 7, gap: 12, spread: 7, apart: 4, tries: 24,
+		// the pines every world holds at least (a stand's worth: the game's timber), and where more
+		// stands go while it holds fewer: a first pine `inland` m in (the others 2 m less, so none on
+		// the coast's walk), `clear` m clear of every grove, `gap` m from the woods
+		assured: 4, wide: { inland: 7, clear: 4, gap: 4 },
 		// the first pine's scale, and the others', smaller the farther out from the first
 		scale: { first: [ 0.95, 1.15 ] as const, others: [ 0.6, 1.05 ] as const },
 		// the young pines at a stand's edge: `out` m beyond its `spread`, `apart` m from every pine
@@ -92,7 +106,14 @@ export const PLANTS = {
 		pine: { count: [ 3, 6 ] as const, ring: [ 1.4, 3.6 ] as const },
 		cliff: { inset: 1.2, inland: 5, chance: 0.15, scale: [ 0.7, 1 ] as const },
 	},
-	palms: { cell: 8, tries: 12, sand: 0.6, above: 0.45, beach: 0.5, chance: 0.5, group: [ 1, 4 ] as const, spread: 2.6, most: 12 },
+	palms: {
+		cell: 8, tries: 12, sand: 0.6, above: 0.45, beach: 0.5, chance: 0.5, group: [ 1, 4 ] as const, spread: 2.6, most: 12,
+		// the palms every world holds at least (the first islanders drink their coconuts), and where
+		// more stand while it holds fewer: the top of the coast `inset` m in from the cliff's edge and
+		// under `inland` m in from the coast, where it faces the swell less than `lee` (Terrain.ts
+		// `swellFacing`: the lee, where a beach would be)
+		assured: 4, coast: { salt: 5507, inset: 1.2, inland: 5, lee: 0 },
+	},
 	edges: {
 		heliconia: { salt: 6611, cell: 7, chance: 0.55, clumps: [ 3, 6 ] as const, spread: 1.1, out: [ 0.3, 1.8 ] as const, open: 0.4 },
 	},
@@ -115,6 +136,10 @@ export const PLANTS = {
 		cell: 14, chance: 0.75, tries: 8, inland: 9, clear: 6, pines: 9, shrubs: [ 1, 3 ] as const, strelitzias: [ 2, 5 ] as const, ring: [ 1.6, 3.6 ] as const, fan: 1.2,
 		clump: { share: 0.45, shrubs: [ 3, 5 ] as const, ring: [ 2.4, 3 ] as const },
 		least: { shrubs: 1, strelitzias: 2, clump: 3 },
+		// the shrubs every world holds at least (their dead branches the first islanders gather), and
+		// where more islands go while it holds fewer: `inland` m in, `clear` m clear of every grove and
+		// `pines` m from every pine
+		assured: 8, wide: { salt: 7767, inland: 7, clear: 3, pines: 5 },
 	},
 	// the shade's drifts: their noise's wavelength (m), and the level over which a kind's holds it
 	drift: { scale: 11, over: 0 },
@@ -136,13 +161,15 @@ type Kind = keyof typeof PLANTS.room;
 /** What the island's plants are placed on: the land's terrain rasters (`terrain`), the box of its
  * chunks the lattices run over (`box`), the distance from the edge of the turf's top (`rim`, m,
  * negative inland: the rim ground's), the land's height (`height`: the gates read it, and the feet
- * stand on it) and the share of the ground that is a beach's sand (`sand`). */
+ * stand on it), the share of the ground that is a beach's sand (`sand`) and whether people walk
+ * there (`walk`: WorldShapes.ts `walkableAt`; the kinds' fallbacks stand only where they do). */
 export interface PlantGround {
 	terrain: TerrainGrids;
 	box: Bounds;
 	rim: ( x: number, z: number ) => number;
 	height: HeightFn;
 	sand: ( x: number, z: number ) => number;
+	walk: ( x: number, z: number ) => boolean;
 }
 
 const range = ( r: readonly [ number, number ], t: number ) => r[ 0 ] + ( r[ 1 ] - r[ 0 ] ) * t;
@@ -217,84 +244,136 @@ export function plantLand( ground: PlantGround ): IslandPlants {
 		...woods.map( ( w ) => Math.hypot( c.x - w.x, c.z - w.z ) - w.r ),
 		...taken.map( ( t ) => Math.hypot( c.x - t.x, c.z - t.z ) - Pn.spread ),
 	);
-	while ( taken.length < standCount ) {
+	// takes stands among `sites`, each where the woods are farthest and at least `gap` from them,
+	// while `more` holds; each pine of a stand where `fits` lets it
+	const grow = ( sites: typeof stands, gap: number, more: () => boolean, fits: ( x: number, z: number ) => boolean ) => {
 
-		let best: { x: number; z: number; rank: number } | null = null, most = Pn.gap;
-		for ( const c of stands ) {
+		while ( more() ) {
 
-			const r = room( c );
-			if ( r > most ) {
+			let best: { x: number; z: number; rank: number } | null = null, most = gap;
+			for ( const c of sites ) {
 
-				most = r;
-				best = c;
+				const r = room( c );
+				if ( r > most ) {
+
+					most = r;
+					best = c;
+
+				}
+
+			}
+			if ( ! best ) break;
+			const c = best;
+			taken.push( c );
+			const rng = mulberry32( ( c.rank * 4294967296 ) >>> 0 ), n = Math.round( range( Pn.trees, rng() ) );
+			const plant = ( x: number, z: number, scale: number, apart: number, yaw: number, prototype: number, tint: number ) => {
+
+				if ( ! fits( x, z ) || pines.some( ( p ) => Math.hypot( p.x - x, p.z - z ) < apart ) || ! keep( x, z, 'pine' ) ) return false;
+				pines.push( { x, y: top( x, z ), z, yaw, scale, prototype, tint } );
+				return true;
+
+			};
+			let planted = 0;
+			for ( let t = 0; t < Pn.tries && planted < n; t ++ ) {
+
+				// the first the tallest, the others smaller the farther out
+				const a = rng() * Math.PI * 2, out = t === 0 ? 0 : Math.sqrt( rng() ), r = Pn.spread * out;
+				const x = c.x + Math.cos( a ) * r, z = c.z + Math.sin( a ) * r;
+				const yaw = rng() * Math.PI * 2, size = rng(), prototype = Math.floor( rng() * BED.pines.across.length ), tint = rng();
+				const scale = t === 0 ? range( Pn.scale.first, size ) : range( Pn.scale.others, size * ( 1 - 0.6 * out ) );
+				if ( plant( x, z, scale, Pn.apart, yaw, prototype, tint ) ) planted ++;
+
+			}
+			const Y = Pn.young, young = Math.round( range( Y.count, rng() ) );
+			for ( let t = 0, grown = 0; t < Y.tries && grown < young; t ++ ) {
+
+				const a = rng() * Math.PI * 2, r = Pn.spread + range( Y.out, rng() );
+				const yaw = rng() * Math.PI * 2, scale = range( Y.scale, rng() ), prototype = Math.floor( rng() * BED.pines.across.length ), tint = rng();
+				if ( plant( c.x + Math.cos( a ) * r, c.z + Math.sin( a ) * r, scale, Y.apart, yaw, prototype, tint ) ) grown ++;
 
 			}
 
 		}
-		if ( ! best ) break;
-		const c = best;
-		taken.push( c );
-		const rng = mulberry32( ( c.rank * 4294967296 ) >>> 0 ), n = Math.round( range( Pn.trees, rng() ) );
-		const plant = ( x: number, z: number, scale: number, apart: number, yaw: number, prototype: number, tint: number ) => {
 
-			if ( ! pineAt( x, z, Pn.inland - 3, Pn.clear * 0.6 ) || pines.some( ( p ) => Math.hypot( p.x - x, p.z - z ) < apart ) || ! keep( x, z, 'pine' ) ) return false;
-			pines.push( { x, y: top( x, z ), z, yaw, scale, prototype, tint } );
-			return true;
+	};
+	grow( stands, Pn.gap, () => taken.length < standCount, ( x, z ) => pineAt( x, z, Pn.inland - 3, Pn.clear * 0.6 ) );
+	// too few pines (a narrow land, a ring island's, or its open land all about the start): more
+	// stands nearer the coast and the groves, where people walk (`wide`)
+	if ( pines.length < Pn.assured ) {
 
-		};
-		let planted = 0;
-		for ( let t = 0; t < Pn.tries && planted < n; t ++ ) {
+		const Wd = Pn.wide, sites: typeof stands = [];
+		lattice( T.lattice * 2, ( i, j ) => {
 
-			// the first the tallest, the others smaller the farther out
-			const a = rng() * Math.PI * 2, out = t === 0 ? 0 : Math.sqrt( rng() ), r = Pn.spread * out;
-			const x = c.x + Math.cos( a ) * r, z = c.z + Math.sin( a ) * r;
-			const yaw = rng() * Math.PI * 2, size = rng(), prototype = Math.floor( rng() * BED.pines.across.length ), tint = rng();
-			const scale = t === 0 ? range( Pn.scale.first, size ) : range( Pn.scale.others, size * ( 1 - 0.6 * out ) );
-			if ( plant( x, z, scale, Pn.apart, yaw, prototype, tint ) ) planted ++;
+			const rng = stream( i, j, 7703 ), x = ( i + rng() ) * T.lattice * 2, z = ( j + rng() ) * T.lattice * 2;
+			if ( pineAt( x, z, Wd.inland, Wd.clear ) && ground.walk( x, z ) ) sites.push( { x, z, rank: hash3i( i, j, 7717 ) } );
 
-		}
-		const Y = Pn.young, young = Math.round( range( Y.count, rng() ) );
-		for ( let t = 0, grown = 0; t < Y.tries && grown < young; t ++ ) {
-
-			const a = rng() * Math.PI * 2, r = Pn.spread + range( Y.out, rng() );
-			const yaw = rng() * Math.PI * 2, scale = range( Y.scale, rng() ), prototype = Math.floor( rng() * BED.pines.across.length ), tint = rng();
-			if ( plant( c.x + Math.cos( a ) * r, c.z + Math.sin( a ) * r, scale, Y.apart, yaw, prototype, tint ) ) grown ++;
-
-		}
+		} );
+		sites.sort( ( a, b ) => a.rank - b.rank );
+		grow( sites, Wd.gap, () => pines.length < Pn.assured, ( x, z ) => pineAt( x, z, Wd.inland - 2, Wd.clear * 0.6 ) && ground.walk( x, z ) );
 
 	}
 
 	// --- the palms: on a beach's sand, alone or a few together, leaning out to the sea
 	const P = PLANTS.palms, palms = plants.palms;
 	const onBeach = ( x: number, z: number ) => beachShare( g, x, z ) >= P.beach && ground.sand( x, z ) >= P.sand && top( x, z ) >= P.above;
-	const groups: { at: { x: number; z: number }; rng: () => number; rank: number }[] = [];
-	lattice( P.cell, ( i, j ) => {
+	type PalmGroup = { at: { x: number; z: number }; rng: () => number; rank: number };
+	// a group's first palm: the first of a cell's `tries` points where `fits` lets it, from its stream
+	const found = ( i: number, j: number, rng: () => number, fits: ( x: number, z: number ) => boolean ): PalmGroup | null => {
 
-		const rng = stream( i, j, 5501 );
-		if ( rng() >= P.chance ) return;
 		for ( let t = 0; t < P.tries; t ++ ) {
 
 			const x = ( i + rng() ) * P.cell, z = ( j + rng() ) * P.cell;
-			if ( onBeach( x, z ) ) return void groups.push( { at: { x, z }, rng, rank: hash3i( i, j, 5503 ) } );
+			if ( fits( x, z ) ) return { at: { x, z }, rng, rank: hash3i( i, j, 5503 ) };
 
 		}
+		return null;
+
+	};
+	const groups: PalmGroup[] = [], lost: { i: number; j: number; rng: () => number }[] = [];
+	lattice( P.cell, ( i, j ) => {
+
+		const rng = stream( i, j, 5501 );
+		if ( rng() >= P.chance ) return void lost.push( { i, j, rng } );
+		const group = found( i, j, rng, onBeach );
+		if ( group ) groups.push( group );
 
 	} );
-	groups.sort( ( a, b ) => a.rank - b.rank );
-	for ( const { at, rng } of groups ) {
+	// the groups in their ranks' order while `more` holds, each palm where `fits` lets it
+	const plantGroups = ( list: ( PalmGroup | null )[], fits: ( x: number, z: number ) => boolean, more: () => boolean ) => {
 
-		const n = Math.round( range( P.group, rng() ) );
-		for ( let k = 0; k < n && palms.length < P.most; k ++ ) {
+		const sorted = list.filter( ( q ) => q !== null ).sort( ( a, b ) => a.rank - b.rank );
+		for ( const { at, rng } of sorted ) {
 
-			const a = rng() * Math.PI * 2, r = k === 0 ? 0 : P.spread * ( 0.6 + 0.8 * rng() );
-			const x = at.x + Math.cos( a ) * r, z = at.z + Math.sin( a ) * r;
-			// out to the sea: down the land's distance, turned a little
-			const e = 1, out = Math.atan2( inlandDepth( g, x, z - e ) - inlandDepth( g, x, z + e ), inlandDepth( g, x - e, z ) - inlandDepth( g, x + e, z ) ) + ( rng() - 0.5 ) * 0.8;
-			const B = BED.palms, prototype = Math.floor( rng() * B.prototypes ), tint = rng(), height = range( B.height, rng() ), scale = range( B.scale, rng() ), lean = range( B.lean, rng() ), curve = rng();
-			if ( ! onBeach( x, z ) || ! keep( x, z, 'palm' ) ) continue;
-			palms.push( { x, y: top( x, z ), z, yaw: out, prototype, tint, height, scale, lean, curve } );
+			if ( ! more() ) break;
+			const n = Math.round( range( P.group, rng() ) );
+			for ( let k = 0; k < n && palms.length < P.most; k ++ ) {
+
+				const a = rng() * Math.PI * 2, r = k === 0 ? 0 : P.spread * ( 0.6 + 0.8 * rng() );
+				const x = at.x + Math.cos( a ) * r, z = at.z + Math.sin( a ) * r;
+				// out to the sea: down the land's distance, turned a little
+				const e = 1, out = Math.atan2( inlandDepth( g, x, z - e ) - inlandDepth( g, x, z + e ), inlandDepth( g, x - e, z ) - inlandDepth( g, x + e, z ) ) + ( rng() - 0.5 ) * 0.8;
+				const B = BED.palms, prototype = Math.floor( rng() * B.prototypes ), tint = rng(), height = range( B.height, rng() ), scale = range( B.scale, rng() ), lean = range( B.lean, rng() ), curve = rng();
+				if ( ! fits( x, z ) || ! keep( x, z, 'palm' ) ) continue;
+				palms.push( { x, y: top( x, z ), z, yaw: out, prototype, tint, height, scale, lean, curve } );
+
+			}
 
 		}
+
+	};
+	plantGroups( groups, onBeach, () => true );
+	// too few palms (a short beach): the groups of the beach's cells that lost their draw
+	const few = () => palms.length < P.assured;
+	if ( few() ) plantGroups( lost.map( ( c ) => found( c.i, c.j, c.rng, onBeach ) ), onBeach, few );
+	// still too few (no beach, or a very short one): the top of the coast in its lee, between the
+	// cliff's edge and the coast's walk, where people walk
+	if ( few() ) {
+
+		const C = P.coast;
+		const onCoast = ( x: number, z: number ) => onTop( x, z, C.inset ) && inlandDepth( g, x, z ) < C.inland && swellFacing( g, x, z ) < C.lee && ground.walk( x, z );
+		const sites: ( PalmGroup | null )[] = [];
+		lattice( P.cell, ( i, j ) => void sites.push( found( i, j, stream( i, j, C.salt ), onCoast ) ) );
+		plantGroups( sites, onCoast, few );
 
 	}
 
@@ -373,14 +452,14 @@ export function plantLand( ground: PlantGround ): IslandPlants {
 
 	} );
 	const I = PLANTS.islands;
-	lattice( I.cell, ( i, j ) => {
+	// a meadow island from the cell ( i, j )'s stream: at the first of its `tries` points that `fits`,
+	// whole or not at all; whether one stood
+	const meadowIsland = ( i: number, j: number, rng: () => number, fits: ( x: number, z: number ) => boolean ) => {
 
-		const rng = stream( i, j, 7759 );
-		if ( rng() >= I.chance ) return;
 		for ( let t = 0; t < I.tries; t ++ ) {
 
 			const x = ( i + rng() ) * I.cell, z = ( j + rng() ) * I.cell;
-			if ( inlandDepth( g, x, z ) < I.inland || ! onTop( x, z, 1 ) || ! clearOfGroves( x, z, I.clear ) || nearestPine( x, z ) < I.pines ) continue;
+			if ( ! fits( x, z ) ) continue;
 			const C = I.clump;
 			const whole = rng() < C.share ? group( () => {
 
@@ -416,11 +495,35 @@ export function plantLand( ground: PlantGround ): IslandPlants {
 				return placedShrubs >= I.least.shrubs && placedFlowers >= I.least.strelitzias;
 
 			} );
-			if ( whole ) return;
+			if ( whole ) return true;
+
+		}
+		return false;
+
+	};
+	lattice( I.cell, ( i, j ) => {
+
+		const rng = stream( i, j, 7759 );
+		if ( rng() < I.chance ) meadowIsland( i, j, rng, ( x, z ) => inlandDepth( g, x, z ) >= I.inland && onTop( x, z, 1 ) && clearOfGroves( x, z, I.clear ) && nearestPine( x, z ) >= I.pines );
+
+	} );
+	// too few shrubs (a narrow land with few woods to skirt): more of the meadow's islands, nearer the
+	// coast and the woods, where people walk (`wide`), in their cells' hash order
+	const shrubSites = plants.understory.shrub;
+	if ( shrubSites.length < I.assured ) {
+
+		const Wd = I.wide, cells: { i: number; j: number; rank: number }[] = [];
+		lattice( I.cell, ( i, j ) => void cells.push( { i, j, rank: hash3i( i, j, Wd.salt ) } ) );
+		cells.sort( ( a, b ) => a.rank - b.rank );
+		const fits = ( x: number, z: number ) => inlandDepth( g, x, z ) >= Wd.inland && onTop( x, z, 1 ) && clearOfGroves( x, z, Wd.clear ) && nearestPine( x, z ) >= Wd.pines && ground.walk( x, z );
+		for ( const { i, j } of cells ) {
+
+			if ( shrubSites.length >= I.assured ) break;
+			meadowIsland( i, j, stream( i, j, Wd.salt ), fits );
 
 		}
 
-	} );
+	}
 
 	// --- the shade's plants under the pines' and the trees' crowns, in drifts by kind (the
 	// groves' edges' shade and the cliffs' tops come after: `plantIsland`)
@@ -528,7 +631,7 @@ function outOfGroves( x: number, z: number ): { x: number; z: number } | null {
 // The steps one placement shares, adding to `plants`, each plant kept clear of those already in
 // them (their rooms, by kind: `keep`) and of `stones` (the outcrops' stones, by their rooms:
 // Outcrops.ts).
-function planter( ground: PlantGround, plants: IslandPlants, stones: readonly { x: number; z: number; room: number }[] = [] ) {
+function planter( ground: Omit<PlantGround, 'walk'>, plants: IslandPlants, stones: readonly { x: number; z: number; room: number }[] = [] ) {
 
 	const top = ground.height, box = ground.box;
 	// the land's top, off the cliff's edge (an inset under RimGround.ts RIM_REACH, the farthest in the
