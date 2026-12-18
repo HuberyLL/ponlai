@@ -937,6 +937,10 @@ function carried32( chain ) {
 	assert.deepEqual( carried.save, JSON.parse( today ), 'and comes out as the game it was made from' );
 	const unnamed = inspectSave( JSON.stringify( old ), { chain: { ...MIGRATIONS, 34: ( save ) => save }, knows: knowsThing } );
 	assert.equal( unnamed.why, 'broken', 'a step that names nobody is caught' );
+	// of two alike in an older save the second gets a number
+	const twice = JSON.parse( JSON.stringify( old ) ), people = twice.things.filter( ( x ) => x.kind === 'person' ), [ first, second ] = people;
+	second.state.name = first.state.name;
+	assert.deepEqual( inspectSave( JSON.stringify( twice ) ).save.things.filter( ( x ) => x.kind === 'person' ).slice( 0, 2 ).map( ( x ) => x.state.name ), [ first.state.name, `${ first.state.name }2` ], 'no name is carried twice' );
 	// given names are kept, and no islander gets one another has or had, the player's included
 	const sim = newGame( input, { names: { player: '阿海', people: '海民' } } );
 	for ( let i = 0; i < 30; i ++ ) sim.addIslander( { sex: 'male' } );

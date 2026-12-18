@@ -460,6 +460,8 @@ happened. What they said or wrote themself is kept and has nobody asked.
 - Someone asleep hears and sees nothing, the player's words included; their own body still wakes
   whoever decides for them.
 - A need reaches them as it crosses the line where it starts to harm their work, not as it falls.
+- Whose death they perceived they know for good. Of one whose death nobody near them saw, they know
+  only that they cannot see them.
 - The player's words reach those they are for wherever they are. They are kept until the islander's
   mind has answered, whatever else happens, and the mind is asked at once.
 
@@ -475,6 +477,8 @@ Each islander keeps, and the save with them (`packages/game/sim/mind.ts`):
 - A plan: up to 1,000 characters in words, with what they will not do for now and what they put
   first. The list leaves out the one and begins with the other, so a plan holds where advice would
   not. Waiting is never left out.
+
+What does not fit is not kept, the old text stands, and the islander knows it.
 
 Only a mind says, plans and writes.
 

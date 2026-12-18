@@ -15,7 +15,7 @@ import { placesAt, placesFor } from './places.ts';
 import type { Place } from './places.ts';
 import { itemKinds, needs } from './registry.ts';
 import { nearestResources, resourcePlace } from './resources.ts';
-import { SIGHT } from './senses.ts';
+import { EARSHOT, SIGHT } from './senses.ts';
 import { suppliesKnown } from './supply.ts';
 import { comingTo, onPlaces, workOf } from './work.ts';
 import type { Work } from './work.ts';
@@ -80,7 +80,8 @@ export type ToolCall = ActionCall;
  * progress and what it still needs; what a store holds, or held when one was last there
  * (`remembered`); a pile's items; a person's name, age and what they are doing; what a resource
  * gives, by each way of taking, and who is going to it or at it; who is going to a building or at
- * it, what others are bringing to it). A building also tells the `do` options it offers (`offers`),
+ * it, what others are bringing to it). A person near enough for words to carry is in `earshot`. A
+ * building also tells the `do` options it offers (`offers`),
  * and one out of sight is `far`. */
 export interface SeenPlace {
 	place: string;
@@ -88,6 +89,7 @@ export interface SeenPlace {
 	shows?: Record<string, unknown>;
 	offers?: string[];
 	far?: true;
+	earshot?: true;
 }
 
 /** The game's time of a tick: the day counted from 1, and the time of day to the minute. */
@@ -117,8 +119,11 @@ export interface Perception {
 	atHand: { place: string; options: string[] }[];
 	/** what happened to it and round it, oldest first: the last is what it is asked about */
 	recent: RecentEvent[];
-	/** the islanders' names by id, the dead's included */
+	/** the islanders' names by id, the dead's included, and those of them it knows to be dead */
 	names: Record<EntityId, string>;
+	dead: EntityId[];
+	/** the activity under way, whether or not its plan still has it on the list; null: none */
+	activity: { does: string; args: Record<string, string> } | null;
 	/** what the islanders call the player, and themselves together */
 	called: SimSystems[ 'names' ];
 	/** its documents and its plan (mind.ts), and the language it writes in (a tag: zh-CN) */
@@ -198,7 +203,9 @@ function sense( sim: Sim, body: Villager ): Perception {
 		let shows = place.shows( isHere );
 		if ( ! buildings.has( place.id ) ) {
 
-			found.push( { at: place, as: shows ? { place: place.id, kind: place.kind, shows } : { place: place.id, kind: place.kind } } );
+			const as: SeenPlace = shows ? { place: place.id, kind: place.kind, shows } : { place: place.id, kind: place.kind };
+			if ( sim.villager( place.id ) && place.distance( body.pos ) <= EARSHOT ) as.earshot = true;
+			found.push( { at: place, as } );
 			continue;
 
 		}
@@ -246,6 +253,8 @@ function sense( sim: Sim, body: Villager ): Perception {
 		atHand: here.map( ( p ) => ( { place: p.id, options: Object.keys( p.options ).filter( ( o ) => p.options[ o ].open( sim ) ) } ) ),
 		recent: body.recent.map( ( { event, unread } ) => unread ? { time: timeOf( event.tick, clock.startHour ), event, unread } : { time: timeOf( event.tick, clock.startHour ), event } ),
 		names: Object.fromEntries( [ ...sim.state.villagers, ...sim.state.systems.life.dead ].map( ( v ) => [ v.id, v.name ] ) ),
+		dead: body.knownDead,
+		activity: body.activity && { does: body.activity.does, args: body.activity.args },
 		called: sim.state.systems.names,
 		mind: body.mind,
 		language: sim.state.systems.language.tag,

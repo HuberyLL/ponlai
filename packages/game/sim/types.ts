@@ -71,6 +71,8 @@ export interface Villager {
 	stores: Record<EntityId, StoreSeen>;
 	/** what happened to it and round it, oldest first (senses.ts) */
 	recent: Recent[];
+	/** those whose death it perceived, by id (senses.ts) */
+	knownDead: EntityId[];
 	/** what its agent is still to be asked (senses.ts, Sim.ts) */
 	wake: Wake;
 	/** what it is saying (speech.ts) */

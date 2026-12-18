@@ -36,6 +36,8 @@ import type { MindReason, Vec2, Villager, Wake } from './types.ts';
 // RECENT_KEPT, and have the mind asked at once (Wake.mind), where its agent has one
 // (agent.ts `Agent.think`).
 //
+// Whose death an islander perceived they know for good (`knownDead`), past the events they keep.
+//
 // A store is open only to someone at it, who then remembers what it held (`seeStores`,
 // Villager.stores): what they go by until they come back to it, whoever was there meanwhile.
 
@@ -66,6 +68,7 @@ const PERCEIVED: Readonly<Record<SimEventKind, { by: readonly Sense[]; quiet?: r
 	finished: { by: [ 'self' ] },
 	planned: { by: [ 'self' ] },
 	wrote: { by: [ 'self' ], quiet: [ 'self' ] },
+	overran: { by: [ 'self' ], quiet: [ 'self' ] },
 	// what an activity is made of, and what it took from the land: it ends as a whole (`finished`)
 	chose: { by: [] },
 	began: { by: [] },
@@ -143,6 +146,7 @@ export function perceiveEvent( sim: Sim, e: SimEvent ): void {
 		const forMind = e.kind === 'said' && e.who === 'player' && sim.agent?.think !== undefined;
 		v.recent.push( forMind ? { event: e, unread: true } : { event: e } );
 		forget( v );
+		if ( e.kind === 'died' ) v.knownDead.push( e.who );
 		if ( forMind ) wakeMind( v, 'spoken-to' );
 		if ( quiet?.includes( sense ) || ( sense === 'known' && ! isAware( v ) ) || ( e.kind === 'finished' && e.outcome === 'interrupted' ) ) continue;
 		v.wake.due = true;

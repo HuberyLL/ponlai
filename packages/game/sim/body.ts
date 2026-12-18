@@ -38,10 +38,11 @@ const CORE_KEYS: readonly BodyKeyDef[] = [
 	// what it set out to do, and what it could not (activities.ts)
 	{ id: 'activity', make: () => null, fill: ( saved ) => saved ?? null },
 	{ id: 'couldNot', make: () => ( {} ), fill: ( saved ) => saved ?? {} },
-	// what it saw in the stores, what happened to it and round it, and what its agent is to be asked
-	// (senses.ts)
+	// what it saw in the stores, what happened to it and round it, whose death it knows of, and what
+	// its agent is to be asked (senses.ts)
 	{ id: 'stores', make: () => ( {} ), fill: ( saved ) => saved ?? {} },
 	{ id: 'recent', make: () => [], fill: ( saved ) => saved ?? [] },
+	{ id: 'knownDead', make: () => [], fill: ( saved ) => saved ?? [] },
 	{ id: 'wake', make: () => newWake(), fill: ( saved ) => saved ?? newWake() },
 	// what it is saying (speech.ts), and its mind's documents and plan (mind.ts)
 	{ id: 'speech', make: () => ( { until: 0, waiting: [] } ), fill: ( saved ) => saved ?? { until: 0, waiting: [] } },

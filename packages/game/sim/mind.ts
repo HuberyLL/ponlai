@@ -1,6 +1,7 @@
 import type { Tool } from './actions.ts';
 import { activityDef } from './registry.ts';
-import type { Documents, Mind } from './types.ts';
+import type { Sim } from './Sim.ts';
+import type { Documents, EntityId, Mind } from './types.ts';
 
 // What an islander's mind keeps: its documents, its plan, and the tools that rewrite them.
 //
@@ -19,7 +20,8 @@ import type { Documents, Mind } from './types.ts';
 // The tools are the mind's (actions.ts Tool `mind`): they run beside whatever the body does and
 // take nothing from it. `plan` replaces the whole plan, `write` one whole document; each has a
 // limit of length, which is what makes a mind choose what to keep, and one over it is refused
-// whole, the old text kept. A change is an event (events.ts `planned`, `wrote`).
+// whole, the old text kept. A change is an event (events.ts `planned`, `wrote`), and so is one that
+// did not fit (`overran`), so the islander knows that it did not.
 
 /** the documents, in the order they are read */
 export const DOCUMENTS: readonly ( keyof Documents )[] = [ 'self', 'origin', 'aim' ];
@@ -37,6 +39,15 @@ export function newMind(): Mind {
 
 const length = ( text: string ) => Array.from( text ).length;
 
+// what a mind wrote was too long to keep
+function overran( sim: Sim, who: EntityId, reason: string, document?: keyof Documents ): { ok: false; reason: string } {
+
+	const tick = sim.state.systems.clock.tick;
+	sim.emit( document ? { kind: 'overran', tick, who, document } : { kind: 'overran', tick, who } );
+	return { ok: false, reason };
+
+}
+
 const PLAN = { text: { type: 'prose' }, not: { type: 'texts', optional: true }, first: { type: 'texts', optional: true } } as const;
 
 /** `plan( { text, not?, first? } )`: the plan replaced whole. An entry of `not` and `first` is an
@@ -47,8 +58,8 @@ export const plan: Tool<typeof PLAN> = {
 	mind: true,
 	start: ( sim, body, { text, not = [], first = [] } ) => {
 
-		if ( length( text ) > PLAN_MOST ) return { ok: false, reason: `a plan holds ${ PLAN_MOST } characters, and this has ${ length( text ) }` };
-		if ( not.length > PLAN_ENTRIES || first.length > PLAN_ENTRIES ) return { ok: false, reason: `a plan names ${ PLAN_ENTRIES } activities at most in each list` };
+		if ( length( text ) > PLAN_MOST ) return overran( sim, body.id, `a plan holds ${ PLAN_MOST } characters, and this has ${ length( text ) }` );
+		if ( not.length > PLAN_ENTRIES || first.length > PLAN_ENTRIES ) return overran( sim, body.id, `a plan names ${ PLAN_ENTRIES } activities at most in each list` );
 		const unknown = [ ...not, ...first ].find( ( entry ) => ! activityDef( entry.split( ' ' )[ 0 ] ) );
 		if ( unknown !== undefined ) return { ok: false, reason: `${ unknown } names no activity` };
 		body.mind.plan = { text, not, first };
@@ -68,7 +79,7 @@ export const write: Tool<typeof WRITE> = {
 
 		const which = DOCUMENTS.find( ( id ) => id === document );
 		if ( ! which ) return { ok: false, reason: `there is no document called ${ document } (${ DOCUMENTS.join( ', ' ) })` };
-		if ( length( text ) > DOCUMENT_MOST ) return { ok: false, reason: `a document holds ${ DOCUMENT_MOST } characters, and this has ${ length( text ) }` };
+		if ( length( text ) > DOCUMENT_MOST ) return overran( sim, body.id, `a document holds ${ DOCUMENT_MOST } characters, and this has ${ length( text ) }`, which );
 		body.mind.documents[ which ] = text;
 		sim.emit( { kind: 'wrote', tick: sim.state.systems.clock.tick, who: body.id, document: which } );
 		return { ok: true, value: `wrote ${ which }` };

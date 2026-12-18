@@ -498,6 +498,7 @@ const parts = {
 			finished: [ { who, does: 'wait', args: { length: 'long' }, outcome: 'done' }, [ 'v' ], [ 'v' ] ],
 			planned: [ { who }, [ 'v' ], [ 'v' ] ],
 			wrote: [ { who, document: 'self' }, [ 'v' ], [] ],
+			overran: [ { who, document: 'self' }, [ 'v' ], [] ],
 			chose: [ { who, does: 'wait', args: {} }, [], [] ],
 			gathered: [ { who, place: 'pine:1,1', action: 'fell', item: 'log', count: 1, units: 1 }, [], [] ],
 			unanswered: [ { who, line: 'choice', reason: 'none' }, [], [] ],
@@ -521,6 +522,9 @@ const parts = {
 			assert.deepEqual( asked, asks, `${ kind } has the right ones asked` );
 
 		}
+		assert.deepEqual( all.filter( ( name ) => people[ name ].knownDead.includes( 'v99' ) ), seen, 'whoever saw a death knows of it for good' );
+		assert.deepEqual( m.perceive( sim, v ).dead, [ 'v99' ] );
+		assert.deepEqual( m.perceive( sim, v ).seen.filter( ( s ) => s.kind === 'person' && s.earshot ).map( ( s ) => s.place ).sort(), [ near.id, asleep.id ].sort(), 'those near enough for words to carry are told apart' );
 		assert.deepEqual( told( { kind: 'finished', who, does: 'wait', args: {}, outcome: 'interrupted', reason: 'chose' } ), [ [ 'v' ], [] ], 'what it broke off itself is kept, and has nobody asked' );
 		assert.deepEqual( told( { kind: 'state', who: asleep.id, state: 'cold', on: true } ), [ [ 'asleep' ], [ 'asleep' ] ], 'its own body reaches a sleeper' );
 		for ( let n = 0; n < m.RECENT_KEPT + 5; n ++ ) sim.emit( { kind: 'said', tick: n, who, words: `w${ n }` } );
@@ -776,7 +780,7 @@ const parts = {
 		assert.equal( does( 'plan', { text: '字'.repeat( m.PLAN_MOST + 1 ) } ).ok, false, 'a plan too long is refused' );
 		assert.equal( does( 'plan', { text: '', not: Array( m.PLAN_ENTRIES + 1 ).fill( 'use' ) } ).ok, false, 'and one naming too many things' );
 		const told = sim.take().filter( ( e ) => e.kind !== 'outcome' );
-		assert.deepEqual( told.map( ( e ) => [ e.kind, e.document ] ), [ ...m.DOCUMENTS, 'self' ].map( ( d ) => [ 'wrote', d ] ), 'each change is told, a refusal is none' );
+		assert.deepEqual( told.map( ( e ) => [ e.kind, e.document ] ), [ ...m.DOCUMENTS.map( ( d ) => [ 'wrote', d ] ), [ 'overran', 'self' ], [ 'wrote', 'self' ], [ 'overran', undefined ], [ 'overran', undefined ] ], 'each change is told, and each that did not fit' );
 		v.mind.model = 'some-model';
 		assert.deepEqual( m.loadGame( sim.save(), input ).state.villagers[ 0 ].mind, v.mind, 'all of it saved' );
 		// the two questions side by side

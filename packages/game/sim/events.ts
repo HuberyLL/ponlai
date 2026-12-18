@@ -78,6 +78,8 @@ export type SimEvent =
 	/** an islander's mind changed its plan, or wrote one of its documents (mind.ts) */
 	| { kind: 'planned'; tick: number; who: EntityId }
 	| { kind: 'wrote'; tick: number; who: EntityId; document: keyof Documents }
+	/** what its mind wrote was too long to keep, and the old text stands: a document, or the plan */
+	| { kind: 'overran'; tick: number; who: EntityId; document?: keyof Documents }
 	/** an agent gave no answer it was asked for (it threw, or its promise was rejected): on which
 	 * line, and what it said; it is asked again (Sim.ts) */
 	| { kind: 'unanswered'; tick: number; who: EntityId; line: 'choice' | 'mind'; reason: string }
