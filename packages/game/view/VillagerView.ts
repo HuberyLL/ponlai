@@ -267,11 +267,12 @@ export class VillagerView implements TrampleWalker {
 		if ( SHOULDERED.has( kind ) ) {
 
 			// on the right shoulder, along the way it faces, its front end a little up; the right
-			// hand on it before the shoulder
+			// hand laid over it before the shoulder: the wrist under its front side, the fingers
+			// over its top
 			_p.copy( _r ).add( _t.set( - 0.02, 0.09, 0 ).multiplyScalar( scale ) );
 			this.load?.position.copy( _p );
 			this.load?.rotation.set( - 0.12, 0, 0 );
-			f.arms.reach( - 1, this.root, _t.copy( _p ).add( _l.set( 0.02, 0.02, 0.2 ).multiplyScalar( scale ) ), this.hold );
+			f.arms.reach( - 1, this.root, _t.copy( _p ).add( _l.set( 0, - 0.07, 0.17 ).multiplyScalar( scale ) ), this.hold, _l.copy( _p ).add( _r.set( 0, 0.08, 0.02 ).multiplyScalar( scale ) ) );
 
 		} else {
 

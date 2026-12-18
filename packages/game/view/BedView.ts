@@ -33,10 +33,11 @@ const SEAT = 0.015;
 // the bearers' middle and the deck's foot above the ground (m), and the deck's top
 const BEARER_Y = 2 * SILL + BEARER - SEAT, DECK_FOOT = BEARER_Y + BEARER - SEAT;
 export const DECK = DECK_FOOT + SPLIT;
-/** how far a figure lying on its back has its root (its feet's point as it stands) ahead of the
- * middle of its length (m): the islanders' lying pose (the clip LieDown's end) has the feet some
- * 0.6 m ahead of the root and the crown some 1.1 m behind it */
-export const LYING_AHEAD = 0.25;
+/** how far a figure lying on its back has its root (its feet's point as it stands) toward its feet
+ * from the middle of its length (m): the islanders lie down to their right (the clip LieDown's end
+ * lies across where they stood, the soles some 0.25 m to the root's left and the crown some 1.55 m
+ * to its right) */
+export const LYING_AHEAD = 0.65;
 // half a culm, convex side up, along x (unit length and radius, centred, its flat side at y = 0)
 const HALF = new THREE.CylinderGeometry( 1, 1, 1, 6, 1, false, 0, Math.PI ).rotateZ( Math.PI / 2 );
 
@@ -71,14 +72,14 @@ function bedGeometry( bed: BuildingState ): THREE.BufferGeometry {
 
 }
 
-/** Where a sleeper lies on a bed standing on `ground`: the root of their lying pose on the deck,
- * their length's middle at the bed's, and the turn that lays it along the bed, the head toward the
- * bed's -x end (VillagerView). */
+/** Where a sleeper lies on a bed: the root of their lying pose on the deck, their length's middle
+ * at the bed's, and the turn that lays it along the bed, the head toward the bed's -x end: they
+ * stand facing across the bed and lie down to their right (Drawn.ts). */
 export function sleeperAt( bed: BuildingState ): { x: number; z: number; turn: number } {
 
 	const yaw = bedYaw( bed ), c = Math.cos( yaw ), s = Math.sin( yaw );
 	// the bed's +x end in the world, toward which the feet lie
-	return { x: bed.x + c * LYING_AHEAD, z: bed.z - s * LYING_AHEAD, turn: yaw + Math.PI / 2 };
+	return { x: bed.x + c * LYING_AHEAD, z: bed.z - s * LYING_AHEAD, turn: yaw };
 
 }
 

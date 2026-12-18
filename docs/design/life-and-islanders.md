@@ -468,13 +468,14 @@ before dawn. Someone close makes it dart backwards, as a lobster's tail flick do
   foot, picking things up off the ground; work with the hands in front: picking, putting, taking,
   giving, feeding a fire), and two postures, sitting and lying, each a way down, a way of being there
   and a way up. Each job names its class, so new work needs no new clip
-  (`packages/game/sim/registry.ts`, `Motion`). The walk is a captured person's brisk walk, which
-  at the islanders' pace plays at about its own speed; the other clips are larger and clearer than
-  life rather than realistic: from the game's distance a figure reads by its silhouette. With no
-  axe, felling is the kneeling work at the trunk's foot: an empty-handed chop read as a blow of the
-  fist.
-- Asleep they lie down, on a bed's deck or where they are; waiting in a lit fire's warmth they sit
-  down round it, each at a seat of their own, facing it. What heavy thing they carry is in their
+  (`packages/game/sim/registry.ts`, `Motion`). Every clip is cut from people's captured motion, so
+  they move as people do: the walk is a brisk walk, which at the islanders' pace plays at about its
+  own speed. With no axe, felling is the work low down at the trunk's foot: an empty-handed chop
+  read as a blow of the fist.
+- Asleep they lie down on their back, on a bed's deck or where they are: they stand side on to the
+  bed or the fire and lie down to their right, along the bed or away from the fire, their soles
+  toward it. Waiting in a lit fire's warmth they sit down round it, each at a seat of their own,
+  facing it, a leg stretched toward it. What heavy thing they carry is in their
   arms: a log or a culm on the right shoulder, stones before the chest.
 - Their motion never cuts or stops dead. A figure gathers speed, slows into its stop and rounds its
   corners; its clips share its pose and pass into one another; its stride covers the ground it

@@ -7,9 +7,10 @@ import * as THREE from 'three/webgpu';
 // holds something is solved as a two-bone chain from the shoulder joint to a point in the figure's
 // frame (`reach`): the elbow bends toward a side set in the figure's frame (down, back and a little
 // out, as an arm hangs with a load), the upper arm and the forearm turn the least that brings the
-// wrist onto the point, and the hand keeps the turn the pose gives it. A share below one turns
-// each bone that share of the way from its pose to the solution, so a load taken up or set down
-// moves the arms in and out over the share's spring rather than at once.
+// wrist onto the point, and the hand keeps the turn the pose gives it, or, given a point for its
+// fingers, turns at the wrist to point them there (a hand laid over a load). A share below one
+// turns each bone that share of the way from its pose to the solution, so a load taken up or set
+// down moves the arms in and out over the share's spring rather than at once.
 // The bones are found by the kit's names (GLTFLoader drops the dot: UpperArm.R -> UpperArmR); the
 // figure's right is its -x, its front +z (the rig's, as the clips play it).
 
@@ -22,12 +23,12 @@ export type Side = 1 | -1;
 
 export class Arms {
 
-	private readonly arms: Record<Side, { upper: THREE.Object3D; lower: THREE.Object3D; wrist: THREE.Object3D }>;
+	private readonly arms: Record<Side, { upper: THREE.Object3D; lower: THREE.Object3D; wrist: THREE.Object3D; middle: THREE.Object3D }>;
 
 	constructor( model: THREE.Object3D ) {
 
 		const bone = ( name: string ) => model.getObjectByName( name )!;
-		const arm = ( s: string ) => ( { upper: bone( 'UpperArm' + s ), lower: bone( 'LowerArm' + s ), wrist: bone( 'Wrist' + s ) } );
+		const arm = ( s: string ) => ( { upper: bone( 'UpperArm' + s ), lower: bone( 'LowerArm' + s ), wrist: bone( 'Wrist' + s ), middle: bone( 'Middle1' + s ) } );
 		this.arms = { [ 1 ]: arm( 'L' ), [ - 1 ]: arm( 'R' ) } as Arms[ 'arms' ];
 
 	}
@@ -40,12 +41,14 @@ export class Arms {
 	}
 
 	/** Turn an arm's bones `share` of the way to the pose that puts its wrist at `target`, a point
-	 * in `frame`'s space (the figure's root: its feet, +z ahead). `frame`'s world matrix and the
-	 * figure's bones are up to date. */
-	reach( side: Side, frame: THREE.Object3D, target: THREE.Vector3, share: number ): void {
+	 * in `frame`'s space (the figure's root: its feet, +z ahead), and, given `fingers` (a point in
+	 * that space too), the hand turned at the wrist to point its fingers there (a hand laid over
+	 * what it holds); else the hand keeps the turn the pose gives it. `frame`'s world matrix and
+	 * the figure's bones are up to date. */
+	reach( side: Side, frame: THREE.Object3D, target: THREE.Vector3, share: number, fingers?: THREE.Vector3 ): void {
 
 		if ( ! ( share > 0 ) ) return;
-		const { upper, lower, wrist } = this.arms[ side ];
+		const { upper, lower, wrist, middle } = this.arms[ side ];
 		upper.updateWorldMatrix( true, true );
 		upper.getWorldPosition( _a );
 		lower.getWorldPosition( _b );
@@ -71,6 +74,16 @@ export class Arms {
 		wrist.getWorldPosition( _c );
 		this.turn( lower, _d.subVectors( _c, _b ).normalize(), _to.subVectors( _t, _b ).normalize(), share );
 		lower.updateWorldMatrix( false, true );
+		if ( fingers ) {
+
+			// the hand from the wrist toward the middle finger's root, onto the way to `fingers`
+			wrist.getWorldPosition( _c );
+			middle.getWorldPosition( _d );
+			frame.localToWorld( _t.copy( fingers ) );
+			this.turn( wrist, _d.sub( _c ).normalize(), _to.subVectors( _t, _c ).normalize(), share );
+			wrist.updateWorldMatrix( false, true );
+
+		}
 
 	}
 
