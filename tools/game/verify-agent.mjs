@@ -57,8 +57,7 @@
 //
 // Planted faults: each promise is shown to fail. The rules are loaded again with one line of their
 // source changed (FAULTS: the file, the text and what stands in its place), and the part must fail
-// with the message named, or the tool does. A fault whose text is no longer in the file once fails
-// too.
+// with the message named, or the tool does (planted-faults.mjs).
 //
 // Output: on stdout a line per part with what it measured, a line for the planted faults, then
 // `verify-agent: all checks passed` with the count of assertions. A failed assertion prints node's
@@ -70,10 +69,10 @@
 // Exit codes: 0 every assertion holds; 1 one failed or an error; 2 a bad option.
 import '../kit/help.mjs';
 import '../kit/qos.mjs';
-import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { assert, assertions } from '../kit/assert-count.mjs';
-import { HOUR, farthestOpen, importCatalogues, input, placeFirst, supply } from './game-fixture.mjs';
+import { assert } from '../kit/assert-count.mjs';
+import { HOUR, farthestOpen, input, placeFirst, supply } from './game-fixture.mjs';
+import { checkParts } from './planted-faults.mjs';
 
 const GAME = new URL( '../../packages/game/', import.meta.url ).href;
 
@@ -126,35 +125,6 @@ const FAULTS = [
 	[ 'words', 'ui/data/words.ts', 'same.length > 1 && n >= 0 ?', 'false ?', /read alike/ ],
 	[ 'day', 'sim/Sim.ts', 'if ( agent.think && ( mind === \'speak\' || mind === \'think\' ) ) wakeMind( v, mind );', '', /its own wish to speak/ ],
 ];
-
-// a module of the game asked for with `?fault=n` brings every module of the game it imports with
-// the same mark, so each fault has rules of its own, loaded beside the sound ones
-registerHooks( {
-	resolve( specifier, context, next ) {
-
-		const found = next( specifier, context ), mark = /\?fault=\d+$/.exec( context.parentURL ?? '' );
-		return mark && found.url.startsWith( GAME ) && ! /\?|\.json$/.test( found.url ) ? { ...found, url: found.url + mark[ 0 ] } : found;
-
-	},
-	load( url, context, next ) {
-
-		const [ file, n ] = url.split( '?fault=' ), loaded = next( n === undefined ? url : file, context );
-		if ( n === undefined || file !== GAME + FAULTS[ n ][ 1 ] ) return loaded;
-		return { ...loaded, source: String( loaded.source ).replace( FAULTS[ n ][ 2 ], () => FAULTS[ n ][ 3 ] ) };
-
-	},
-} );
-importCatalogues();
-
-/** The rules' modules, as they are or with the fault numbered. */
-async function rules( fault ) {
-
-	const mark = fault === undefined ? '' : `?fault=${ fault }`, all = {};
-	// (the simulation first: it registers the content)
-	for ( const file of [ 'sim/Sim.ts', 'sim/agent.ts', 'sim/activities.ts', 'sim/senses.ts', 'sim/speech.ts', 'sim/mind.ts', 'sim/marks.ts', 'sim/registry.ts', 'sim/buildings.ts', 'sim/items.ts', 'sim/standin.ts', 'Session.ts' ] ) Object.assign( all, await import( `${ GAME }${ file }${ mark }` ) );
-	return all;
-
-}
 
 // ------------------------------------------------------------------ agents and steps
 
@@ -941,41 +911,7 @@ const parts = {
 
 // ------------------------------------------------------------------ the run
 
-let only = null;
-for ( let i = 2; i < process.argv.length; i ++ ) {
-
-	if ( process.argv[ i ] === '--only' && Object.hasOwn( parts, process.argv[ i + 1 ] ?? '' ) ) only = process.argv[ ++ i ];
-	else {
-
-		console.error( `verify-agent: bad option ${ process.argv.slice( i ).join( ' ' ) }\nusage: node tools/game/verify-agent.mjs [--only part] (a part: ${ Object.keys( parts ).join( ', ' ) })` );
-		process.exit( 2 );
-
-	}
-
-}
-
-const sound = await rules(), chosen = Object.keys( parts ).filter( ( part ) => ! only || part === only );
-for ( const part of chosen ) console.log( `${ part }: ${ await parts[ part ]( sound ) }` );
-
-let caught = 0;
-for ( const [ n, [ part, file, text, , message ] ] of FAULTS.entries() ) {
-
-	assert.equal( readFileSync( new URL( GAME + file ), 'utf8' ).split( text ).length, 2, `the planted fault ${ n } of ${ part } finds its text in ${ file } once: ${ text.trim() }` );
-	if ( ! chosen.includes( part ) ) continue;
-	let failure = null;
-	try {
-
-		await parts[ part ]( await rules( n ), n );
-
-	} catch ( error ) {
-
-		failure = error;
-
-	}
-	assert.match( failure ? failure.message : 'nothing', message, `the planted fault ${ n } (${ file }: ${ text.trim() }) fails ${ part } for it` );
-	caught ++;
-
-}
-assert.deepEqual( Object.keys( parts ).filter( ( part ) => ! FAULTS.some( ( [ of ] ) => of === part ) ), [], 'every part has a planted fault' );
-console.log( `planted faults: ${ caught } lines of the rules changed one at a time, each caught by its part` );
-console.log( `verify-agent: all checks passed (${ assertions() } assertions)` );
+await checkParts( {
+	tool: 'verify-agent', faults: FAULTS, parts,
+	files: [ 'sim/Sim.ts', 'sim/agent.ts', 'sim/activities.ts', 'sim/senses.ts', 'sim/speech.ts', 'sim/mind.ts', 'sim/marks.ts', 'sim/registry.ts', 'sim/buildings.ts', 'sim/items.ts', 'sim/standin.ts', 'Session.ts' ],
+} );
