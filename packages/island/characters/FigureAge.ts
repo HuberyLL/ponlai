@@ -18,7 +18,7 @@ import { runSteps } from '../../render/data.ts';
 //   height's scale, the spine shortened for the old (Proportions.ts, which also moves the clips'
 //   keys);
 // - the figure is scaled so that its height before the old's loss is the curve's, its soles on
-//   the ground, and its walk's and its brisk walk's ground speeds with it;
+//   the ground, and its walk's and its jog's ground speeds with it;
 // - the old stoop: a fixed bend of the back, neck and head about the body's sideways axis, the
 //   upper arms turned back against it, laid on the clips' pose after each mixer update (`bend`)
 //   and taken off before the next (`unbend`).
@@ -163,9 +163,9 @@ interface Body {
 	age: number;
 	ref: number;
 	kept: number;
-	/** the walk's and the brisk walk's ground speeds at scale 1 */
+	/** the walk's and the jog's ground speeds at scale 1 */
 	stride: number;
-	brisk: number;
+	jog: number;
 	meshes: { position: Float32Array; normal: Float32Array; box: THREE.Box3; sphere: THREE.Sphere }[];
 	rest: { position: THREE.Vector3; quaternion: THREE.Quaternion; scale: THREE.Vector3 }[];
 	inverses: THREE.Matrix4[];
@@ -243,8 +243,8 @@ export class FigureAge {
 	height = 0;
 	/** the walk's ground speed (m per second of its clip) */
 	strideSpeed = 1;
-	/** the brisk walk's */
-	briskSpeed = 1;
+	/** the jog's */
+	jogSpeed = 1;
 	private readonly parts: AgeingParts;
 	private readonly skeleton: THREE.Skeleton;
 	// the file's rest pose, bind pose and clips
@@ -262,7 +262,7 @@ export class FigureAge {
 	private ref = 1;
 	private kept = 1;
 	private stride = 1;
-	private brisk = 1;
+	private jog = 1;
 	// the age the body is built for (Ages.ts builtAge), and a body being prepared or ready
 	private built = NaN;
 	private preparing = NaN;
@@ -363,7 +363,7 @@ export class FigureAge {
 		model.position.y = - this.rig.sole * s;
 		this.height = h * this.kept;
 		this.strideSpeed = this.stride * s;
-		this.briskSpeed = this.brisk * s;
+		this.jogSpeed = this.jog * s;
 		this.elder = elderAt( this.age );
 
 	}
@@ -443,9 +443,9 @@ export class FigureAge {
 		model.scale.setScalar( s );
 		model.position.y = - r.sole * s;
 		const stride = ( yield* strideSteps( model, clips.find( ( c ) => c.name === 'Walk' )! ) ) / s;
-		const brisk = ( yield* strideSteps( model, clips.find( ( c ) => c.name === 'Brisk' )! ) ) / s;
+		const jog = ( yield* strideSteps( model, clips.find( ( c ) => c.name === 'Jog' )! ) ) / s;
 		return {
-			age, ref, kept: this.crown( legs, g.spine, g.neck, head ) / ref, stride, brisk, meshes, rest,
+			age, ref, kept: this.crown( legs, g.spine, g.neck, head ) / ref, stride, jog, meshes, rest,
 			inverses: skeleton.boneInverses.map( ( m ) => m.clone() ),
 			tracks: clips.map( ( c ) => c.tracks ),
 		};
@@ -501,7 +501,7 @@ export class FigureAge {
 		this.ref = body.ref;
 		this.kept = body.kept;
 		this.stride = body.stride;
-		this.brisk = body.brisk;
+		this.jog = body.jog;
 		this.show();
 
 	}
