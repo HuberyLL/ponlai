@@ -94,10 +94,10 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   release: free for all uses, and it may be included in products but not resold directly, even
   converted. With the acknowledgement it asks for: the data used in this project was obtained from
   mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217. The clips in
-  `public/characters/motions/` are cut from its motions 07_12 (the walk), 35_22 (the jog), 77_02
-  (the stand), 77_08 (the work low down), 80_20 (the work with the hands), 114_16 and 82_05
-  (sitting down and sitting) and 113_08 (lying down and getting up), carried over to the kit's rig,
-  and keep these terms rather than Ponlai's.
+  `public/characters/motions/` are cut from its motions 136_21 (the walk), 16_36 (the jog), 77_02
+  (the stand), 77_07 (kneeling down, the work low down and rising), 80_20 (the work with the
+  hands), 82_05 (sitting) and 113_08 (sitting down, standing up, lying down and getting up),
+  carried over to the kit's rig, and keep these terms rather than Ponlai's.
 - *A single white feather closeup*, João Estevão Andrade de Freitas,
   [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:A_single_white_feather_closeup.jpg),
   public domain: `public/characters/hanming/textures/feather-atlas.png` and its copy in

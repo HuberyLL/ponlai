@@ -2,27 +2,28 @@
 	"source": {
 		"url": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/master/data/{subject}/{take}.bvh",
 		"sha256": {
-			"07_12": "704b63c1ecb291cde10625d2cd6b90d8f77d14763ba9931233ab2dc02148a578",
-			"35_22": "335c86754e24df60f8d39c55c7d9d293768b55f628825f496e7f61fb07da9801",
+			"136_21": "44fc934916bdc03d2e1ef5e431b682461fad86210b7a94fe6f59edd1df9a724e",
+			"16_36": "bc99c89352df21f9fed601b4529f430e364c174b6e87527144b6143e04005caf",
 			"77_02": "d6eef8f4ab182bef1bb5db0c46cbec0261b81a63ce1720b8a19777b7e79887a9",
-			"77_08": "d7868a2679bb4c6fa4f22a8e30b582f829535f7326d1e30d5ef2322e3810aac9",
+			"77_07": "a03bcee056563ff6765304c7ee250af7146a84b5efb602d72abf03f58cafb3ef",
 			"80_20": "df9dcf977d2d5a1bffb101034e473fa50c3a9b30de4bbc58d9fab2bd435ea61d",
 			"82_05": "b90d19e23ac2564fc01d8480c15d17d180a96b09d40acbc6bdb78488f5536702",
-			"114_16": "702952e8521d615e4425e569a95f8913d11d932ec7ea73f809ce96fda747790f",
 			"113_08": "4a5b6784c5d8074e503cbdd64987c4899bc433572e51d77f1d14ba321cf16a94"
 		}
 	},
 	"rig": "public/characters/hanming-hips/Hanming.gltf",
 	"clips": {
-		"Walk": { "take": "07_12", "cut": "cycle", "range": [ 131, 236 ], "speed": [ 0, 9 ], "pick": 1, "retarget": {}, "floor": false, "fingers": 1 },
-		"Jog": { "take": "35_22", "cut": "cycle", "range": [ 46, 136 ], "speed": [ 1, 9 ], "pick": 0, "retarget": {}, "floor": false, "fingers": 1 },
-		"Idle": { "take": "77_02", "cut": "range", "range": [ 62, 900 ], "loop": true, "retarget": { "armsback": 12 }, "floor": false, "fingers": 1 },
-		"Kneel": { "take": "77_08", "cut": "range", "range": [ 66, 990 ], "loop": true, "retarget": {}, "floor": true, "fingers": 1 },
-		"Reach": { "take": "80_20", "cut": "range", "range": [ 400, 1150 ], "loop": true, "retarget": {}, "floor": false, "fingers": 1 },
-		"Sit": { "take": "82_05", "cut": "range", "range": [ 240, 780 ], "loop": true, "retarget": { "at": "SitDown" }, "floor": true, "fingers": 1 },
-		"SitDown": { "take": "114_16", "cut": "range", "range": [ 312, 1080 ], "loop": false, "retarget": { "to": 134, "end": "Sit", "join": 15 }, "floor": true, "fingers": 1 },
-		"StandUp": { "take": "114_16", "cut": "range", "range": [ 312, 1080 ], "loop": false, "retarget": { "to": 134, "reverse": true, "start": "Sit", "join": 15 }, "floor": true, "fingers": 1 },
-		"LieDown": { "take": "113_08", "cut": "range", "range": [ 80, 1700 ], "loop": false, "retarget": { "to": 130, "alongside": 4, "armsin": 0.8 }, "floor": true, "fingers": 1 },
-		"GetUp": { "take": "113_08", "cut": "range", "range": [ 80, 1700 ], "loop": false, "retarget": { "from": 250, "to": 405, "start": "LieDown", "join": 15, "home": 0.55, "alongside": 4, "armsout": 0.25 }, "floor": true, "fingers": 1 }
+		"Walk": { "take": "136_21", "cut": "cycle", "range": [ 90, 236 ], "speed": [ 0, 9 ], "pick": 0, "retarget": {}, "floor": false, "fingers": 1 },
+		"Jog": { "take": "16_36", "cut": "cycle", "range": [ 79, 175 ], "speed": [ 1, 9 ], "pick": 0, "retarget": {}, "floor": false, "fingers": 1 },
+		"Idle": { "take": "77_02", "cut": "range", "range": [ 52, 912 ], "loop": true, "search": { "loop": { "first": [ 50, 300 ], "last": [ 600, 930 ], "shortest": 5 } }, "retarget": { "armsback": 12 }, "floor": false, "fingers": 1 },
+		"Reach": { "take": "80_20", "cut": "range", "range": [ 1104, 1704 ], "loop": true, "search": { "loop": { "first": [ 1000, 1300 ], "last": [ 1600, 1990 ], "shortest": 5, "work": true } }, "retarget": {}, "floor": false, "fingers": 1 },
+		"KneelDown": { "take": "77_07", "cut": "range", "range": [ 32, 152 ], "search": { "first": { "in": [ 12, 80 ], "near": "Idle first" }, "last": { "in": [ 140, 240 ], "near": "Kneel first" } }, "retarget": {}, "floor": true, "fingers": 1 },
+		"Kneel": { "take": "77_07", "cut": "range", "range": [ 172, 272 ], "loop": true, "origin": "KneelDown", "search": { "loop": { "first": [ 150, 240 ], "last": [ 230, 340 ], "shortest": 0.8, "work": true } }, "retarget": {}, "floor": true, "fingers": 1 },
+		"KneelUp": { "take": "77_07", "cut": "range", "range": [ 328, 448 ], "origin": "KneelDown", "search": { "first": { "in": [ 240, 340 ], "near": "Kneel first" }, "last": { "in": [ 380, 470 ], "near": "Idle first" } }, "retarget": {}, "floor": true, "fingers": 1 },
+		"SitDown": { "take": "113_08", "cut": "range", "range": [ 84, 420 ], "search": { "first": { "in": [ 84, 120 ], "near": "Idle first" }, "last": { "in": [ 420, 432 ], "near": "Sit first" } }, "retarget": {}, "floor": true, "fingers": 1, "pacing": { "seconds": [ 1.8, 2.8 ], "still": 0.15, "ends": 0.1 } },
+		"Sit": { "take": "82_05", "cut": "range", "range": [ 252, 732 ], "loop": true, "search": { "loop": { "first": [ 150, 400 ], "last": [ 600, 760 ], "shortest": 4, "calm": 0.6 } }, "retarget": { "at": "SitDown" }, "floor": true, "fingers": 1 },
+		"StandUp": { "take": "113_08", "cut": "range", "range": [ 1404, 1720 ], "origin": "SitDown", "search": { "first": { "in": [ 1300, 1460 ], "near": "Sit first" }, "last": { "in": [ 1600, 1720 ], "near": "Idle first" } }, "retarget": {}, "floor": true, "fingers": 1, "pacing": { "seconds": [ 1.8, 2.8 ], "still": 0.15, "ends": 0.1 } },
+		"LieDown": { "take": "113_08", "cut": "range", "range": [ 84, 540 ], "rate": 1.1, "search": { "first": { "in": [ 84, 120 ], "near": "Idle first" }, "last": { "in": [ 540, 544 ], "into": "GetUp" } }, "retarget": { "alongside": 4, "armsin": 0.8 }, "floor": true, "fingers": 1, "pacing": { "seconds": [ 2.5, 3.5 ], "still": 0.15, "ends": 0.1 } },
+		"GetUp": { "take": "113_08", "cut": "range", "range": [ 1180, 1672 ], "origin": "LieDown", "search": { "first": { "in": [ 1180, 1240 ] }, "last": { "in": [ 1600, 1700 ], "near": "Idle first" } }, "retarget": { "alongside": 4, "armsout": 0.25 }, "floor": true, "fingers": 1, "pacing": { "seconds": [ 2.6, 4.2 ], "still": 0.15, "ends": 0.1 } }
 	}
 }
