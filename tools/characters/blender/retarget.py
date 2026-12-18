@@ -23,10 +23,9 @@ For each frame of a clip:
   reach nearing the leg's full length softly (`SOFT`), and the thigh turned about its length so
   that the knee bends as a hinge; our Foot is put at the ankle.
 The lift and the ankles' raises are found for every frame first, then spread over the frames
-around (`SPREAD`: never less than a frame needs, without a jump where a need starts or stops),
-and the frames made with them. The skin is the bare islander's, posed as the page poses it
-(body.py). Keys: a rotation on every bone, a location on Body and the feet, at 30 frames a
-second. The fingers are left as they rest (fingers.py curls them): the source's relaxed curl,
+around (`spread_over`: without a jump where a need starts or stops), and the frames made with
+them. The skin is the bare islander's, posed as the page poses it (body.py). Keys: a rotation on
+every bone, a location on Body and the feet, at 30 frames a second. The fingers are left as they rest (fingers.py curls them): the source's relaxed curl,
 turned onto our straight fingers, read as claws.
 
 A clip's options (tools/characters/motions.json, `retarget`; numbers are floats):
@@ -79,9 +78,10 @@ CALF = 0.1
 # where the captures' are as long, so a squat that brings the hip as near the ankle as the
 # capture's bends our knee further: the body is raised until the knee bends no further
 FOLD = 160.0
-# frames over which the floor's lift and the ankles' raise are spread (a moving maximum and a
-# Gaussian smoothing as wide): 0.2 s
-SPREAD = 6
+# frames over which the floor's lift and the ankles' raise are spread: a moving maximum that many
+# frames each way (the lift's, LIFT_PEAK; the ankles', FOOT_PEAK: 0.1 s), then a Gaussian smoothing
+# SPREAD frames each way (0.2 s)
+LIFT_PEAK, FOOT_PEAK, SPREAD = 1, 3, 6
 
 # our bone <- theirs, and the child each aims at (ours, theirs) to align the rest poses
 # The trunk, neck, head and shoulders take the source's turns only (no aim): their rest shapes are
@@ -104,15 +104,18 @@ def rot_of(m):
 	return m.to_3x3().normalized().to_quaternion()
 
 
-def spread_over(xs, cyclic, w=SPREAD):
-	"""A need per frame spread over the frames around: the most within w frames, then smoothed by a
-	Gaussian as wide, so never below the need (each frame within w of a frame holds at least its
-	need) and without a jump. A cyclic clip's last frame is its first."""
+def spread_over(xs, cyclic, peak):
+	"""A need per frame spread over the frames around: the most within `peak` frames, then smoothed by
+	a Gaussian SPREAD frames wide each way, so a need that starts or stops at once grows and fades
+	without a jump. A steady rise or fall is followed to within `peak` frames' change (the lift's is
+	short: a wider maximum holds a body that is lowering to the ground or rising from it clear of
+	the ground); a short peak is met as more frames around it hold it (the ankles': a toe that dips
+	for a frame or two at a push-off). A cyclic clip's last frame is its first."""
 	n = len(xs)
 	at = (lambda j: j % (n - 1)) if cyclic and n > 1 else (lambda j: min(max(j, 0), n - 1))
-	most = [max(xs[at(j)] for j in range(i - w, i + w + 1)) for i in range(n)]
-	kernel = [math.exp(-0.5 * (d / (w / 2)) ** 2) for d in range(-w, w + 1)]
-	return [sum(k * most[at(i + d)] for k, d in zip(kernel, range(-w, w + 1))) / sum(kernel) for i in range(n)]
+	most = [max(xs[at(j)] for j in range(i - peak, i + peak + 1)) for i in range(n)]
+	kernel = [math.exp(-0.5 * (d / (SPREAD / 2)) ** 2) for d in range(-SPREAD, SPREAD + 1)]
+	return [sum(k * most[at(i + d)] for k, d in zip(kernel, range(-SPREAD, SPREAD + 1))) / sum(kernel) for i in range(n)]
 
 # a CMU BVH's joints (its MotionBuilder-named release) under the rig library's names; the extra
 # spine and neck joints follow the ones mapped
@@ -422,7 +425,7 @@ def run(sources, keep=False):
 					body_end = M['Body'].translation.copy()
 				if pass_ == 0:
 					cyclic = bool(opt.get('cycle'))
-					fixed = {'lift': spread_over(needs['lift'], cyclic), 'ankle': {s: spread_over(needs['ankle'][s], cyclic) for s in 'LR'}}
+					fixed = {'lift': spread_over(needs['lift'], cyclic, LIFT_PEAK), 'ankle': {s: spread_over(needs['ankle'][s], cyclic, FOOT_PEAK) for s in 'LR'}}
 			# the trunk's and the arms' swing about the clip's mean pose, by the gain (the legs are
 			# solved, the body's and the feet's places were scaled above)
 			if gain != 1:
