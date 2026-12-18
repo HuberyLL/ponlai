@@ -10,7 +10,14 @@
 // - `lie`: standing, then lying wanted until LieDown and HOLD seconds of its last frame have
 //   played, then not (LieDown, its last frame held, GetUp, as a sleeper on the ground);
 // - `walk`: standing, a walk of WALK seconds straight ahead at the walk's speed (`walkSpeed`), then
-//   standing again (Idle, the walk and the jog by the speed drawn, Idle).
+//   standing again (Idle, the walk and the jog by the speed drawn, Idle): a start from a stand and
+//   a stop;
+// - `kneel`: standing, then the low work under way (a building) until its way down and WORK
+//   seconds of it have played, then not (KneelDown, Kneel, then after the pose's grace KneelUp; a
+//   figure whose clips lack the ways plays Kneel alone, in and out through the pose's spring);
+// - `wake`: lying, then not, the body sent off at once on a walk of WAKE seconds at the walk's
+//   speed, as the rules send off a sleeper as it wakes (GetUp, the start from rest, the catch-up
+//   at a fast walk, Idle).
 // A sequence is a stepped simulation: a fixed step (STEP) from its start, so the pose at a time is
 // the same whatever showed before it (a seek back starts it over). Its body moves on that step and
 // the figure follows it as the game's figures follow theirs; the stand's clip runs on its own, from
@@ -24,7 +31,7 @@ import type { Rest } from '../../packages/game/index.ts';
 type GameView = typeof import( '../../packages/game/index.ts' );
 
 /** The sequences the game joins clips in. */
-export const SEQUENCES = [ 'sit', 'lie', 'walk' ] as const;
+export const SEQUENCES = [ 'sit', 'lie', 'walk', 'kneel', 'wake' ] as const;
 export type Sequence = typeof SEQUENCES[ number ];
 /** What the preview plays: a clip, or a sequence. */
 export type Motion = Clip | Sequence;
@@ -36,18 +43,24 @@ export const FRAME_RATE = 30;
 const STEP = 1 / 60;
 /** seconds standing before a sequence's posture or walk, and after it */
 const LEAD = 0.5, TAIL = 1.5;
-/** seconds the lying sequence holds LieDown's last frame */
+/** seconds the lying sequence holds LieDown's last frame, and the waking sequence lies before it wakes */
 const HOLD = 2;
-/** seconds the walking sequence walks */
-const WALK = 3;
+/** seconds the walking sequence walks, the low work lasts after its way down, and the body walks
+ * off in the waking sequence */
+const WALK = 3, WORK = 3, WAKE = 4;
+/** seconds the waking sequence gives the figure to catch up with its body once it has stopped */
+const CATCH = 3;
 /** the game's walk (m/s) at its day of 1440 s (the game's sim/types.ts WALK_SPEED) */
 export const GAME_WALK = 1.3;
+/** the work the kneeling sequence does (the rules' option, whose class is the low work) */
+const BUILD = { call: { tool: 'do', args: { action: 'build', place: 'site' } }, until: null };
 
 /** The frame a time falls in. */
 export const frameOf = ( time: number ) => Math.floor( time * FRAME_RATE + 1e-6 );
 
-// A sequence's script: its length (s), what the body rests in and where it is at a time.
-interface Script { length: number; rest( s: number ): Rest | null; z( s: number ): number }
+// A sequence's script: its length (s), what the body rests in, where it is and what it does at a
+// time (null: nothing), and whether the camera follows it.
+interface Script { length: number; rest( s: number ): Rest | null; z( s: number ): number; action( s: number ): typeof BUILD | null; moves: boolean }
 
 export class MotionPlayer {
 
@@ -98,6 +111,21 @@ export class MotionPlayer {
 	get sequence(): boolean {
 
 		return this.script !== null;
+
+	}
+
+	/** Whether the motion is a sequence in which the islander walks off (the camera follows it). */
+	get moves(): boolean {
+
+		return this.script?.moves ?? false;
+
+	}
+
+	/** The motions this figure can show: its clips (a clip the motions file lacks is left out) and
+	 * the sequences. */
+	get motions(): Motion[] {
+
+		return MOTIONS.filter( ( m ) => ( SEQUENCES as readonly string[] ).includes( m ) || this.figure.actions[ m ] );
 
 	}
 
@@ -180,7 +208,7 @@ export class MotionPlayer {
 
 		const s0 = k * STEP, s1 = ( k + 1 ) * STEP;
 		// (its path goes on while it walks on after this step)
-		const body = { prev: { x: 0, z: script.z( s0 ) }, pos: { x: 0, z: script.z( s1 ) }, path: script.z( s1 + STEP ) !== script.z( s1 ) ? [] : null, facing: { x: 0, z: 1 }, action: null, last: null };
+		const body = { prev: { x: 0, z: script.z( s0 ) }, pos: { x: 0, z: script.z( s1 ) }, path: script.z( s1 + STEP ) !== script.z( s1 ) ? [] : null, facing: { x: 0, z: 1 }, action: script.action( s1 ), last: null };
 		const measures = { strides: { walk: this.figure.strideSpeed, jog: this.figure.jogSpeed, walkCycle: this.lengths.Walk, jogCycle: this.lengths.Jog }, lengths: this.lengths, blends: this.blends };
 		// (the stand at the step's time: a blend from or to it reads it there)
 		this.figure.actions.Idle.time = s0 % this.lengths.Idle;
@@ -192,11 +220,19 @@ export class MotionPlayer {
 	private scriptOf( sequence: Sequence ): Script {
 
 		const L = this.lengths, { GRACE, POSTURES } = this.game;
-		const still = () => 0;
-		if ( sequence === 'walk' ) {
+		const still = () => 0, none = () => null, speed = this.walkSpeed;
+		if ( sequence === 'walk' ) return { length: LEAD * 2 + WALK + TAIL, rest: () => null, z: ( s ) => speed * Math.min( Math.max( s - LEAD * 2, 0 ), WALK ), action: none, moves: true };
+		if ( sequence === 'kneel' ) {
 
-			const speed = this.walkSpeed;
-			return { length: LEAD * 2 + WALK + TAIL, rest: () => null, z: ( s ) => speed * Math.min( Math.max( s - LEAD * 2, 0 ), WALK ) };
+			// (without its ways, the work's clip comes in through the spring)
+			const down = L.KneelDown ?? 0, up = L.KneelUp ?? 1;
+			return { length: LEAD + down + WORK + GRACE + up + TAIL, rest: () => null, z: still, action: ( s ) => s >= LEAD && s < LEAD + down + WORK ? BUILD : null, moves: false };
+
+		}
+		if ( sequence === 'wake' ) {
+
+			const lie: Rest = { posture: 'lie' };
+			return { length: HOLD + GRACE + L.GetUp + WAKE + CATCH + TAIL, rest: ( s ) => s < HOLD ? lie : null, z: ( s ) => speed * Math.min( Math.max( s - HOLD, 0 ), WAKE ), action: none, moves: true };
 
 		}
 		const p = POSTURES[ sequence ];
@@ -206,6 +242,8 @@ export class MotionPlayer {
 			length: LEAD + wanted + GRACE + L[ p.up ] + TAIL,
 			rest: ( s ) => s >= LEAD && s < LEAD + wanted ? rest : null,
 			z: still,
+			action: none,
+			moves: false,
 		};
 
 	}

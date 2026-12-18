@@ -28,7 +28,7 @@ export interface MotionState {
 	speed: number;
 	view: MotionView;
 	joints: boolean;
-	/** whether the camera follows the islander (the walking sequence) */
+	/** whether the camera follows the islander (the sequences in which it walks off) */
 	follow: boolean;
 }
 

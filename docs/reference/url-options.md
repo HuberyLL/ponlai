@@ -555,16 +555,20 @@ the test scenes. Open `http://127.0.0.1:5190/motions.html` on the development se
 accepts the render pipeline's options (the sky and weather, `paused`, `t`, `quality`, `aa`, `debug`)
 and its own:
 
-- `motion` names what plays: one of the islanders' clips (`Idle`, `Walk`, `Jog`, `Reach`, `Kneel`,
-  `SitDown`, `Sit`, `StandUp`, `LieDown`, `GetUp`; the default is `Idle`), or a sequence that the
-  game's own code poses and joins (`packages/game/view/Pose.ts` and `Drawn.ts`): `sit` (SitDown,
-  Sit, StandUp), `lie` (LieDown, its last frame held, GetUp) or `walk` (standing, a walk straight
-  ahead, standing). A time past the motion's end wraps round, so the page plays in a loop.
+- `motion` names what plays: one of the islanders' clips (`Idle`, `Walk`, `Jog`, `Reach`,
+  `KneelDown`, `Kneel`, `KneelUp`, `SitDown`, `Sit`, `StandUp`, `LieDown`, `GetUp`; the default is
+  `Idle`, which also shows for a clip the motions file lacks), or a sequence that the game's own
+  code poses and joins (`packages/game/view/Pose.ts` and `Drawn.ts`): `sit` (SitDown, Sit,
+  StandUp), `lie` (LieDown, its last frame held, GetUp), `walk` (standing, a walk straight ahead at
+  the game's walking speed, standing: a start and a stop), `kneel` (standing, the low work:
+  KneelDown, Kneel, KneelUp, or Kneel alone where the file lacks the other two, standing) or `wake`
+  (lying, then GetUp as the body walks off, the start from rest and the catch-up, standing). A time
+  past the motion's end wraps round, so the page plays in a loop.
 - `t` is the motion's time (s), as it is the scene's: `?paused&motion=Sit&t=4.2` is a still of Sit
   at 4.2 s (frame 126) in the test mode. A scene jump may change `t`, `motion` and `motionView`.
 - `motionView` sets the side the camera looks from: `front`, `side` (the islander's left),
   `top` or `three-quarter` (the default). The camera frames every joint over the whole motion and
-  orbits with the mouse; in the `walk` sequence it follows the islander.
+  orbits with the mouse; in the `walk` and `wake` sequences it follows the islander.
 - `joints` shows the skeleton's joints and bones over the islander.
 - `motionReport` is the address of a motion check's JSON report (its `flags`, each with `clip`,
   `time`, `bone`, `rule`, `value` and `limit`). The page marks the flags' times on the current
@@ -961,7 +965,7 @@ the two equal).
 | `autoQualitySlow` | a number from 0.01 | 1 | app | scales the GPU timing's measured time |
 | `renderLook` | `neutral`, `ponlai` | the app's own | app | the look the render pipeline draws with, over the app's own: `neutral` (the render pipeline's) on the island's page, `ponlai` (the island's) on the test scenes' (debug pages only) |
 | `scene` | `ball`, `empty`, `sea`, `plants`, `instances`, `campfire` | none | app | the test scene `scenes.html` shows |
-| `motion` | `Idle`, `Walk`, `Jog`, `Reach`, `Kneel`, `SitDown`, `Sit`, `StandUp`, `LieDown`, `GetUp`, `sit`, `lie`, `walk` | Idle | app | what `motions.html` plays: one of the islanders' clips, or a sequence the game joins (`sit`, `lie`, `walk`) |
+| `motion` | `Idle`, `Walk`, `Jog`, `Reach`, `KneelDown`, `Kneel`, `KneelUp`, `SitDown`, `Sit`, `StandUp`, `LieDown`, `GetUp`, `sit`, `lie`, `walk`, `kneel`, `wake` | Idle | app | what `motions.html` plays: one of the islanders' clips, or a sequence the game joins (`sit`, `lie`, `walk`, `kneel`, `wake`) |
 | `motionView` | `front`, `side`, `top`, `three-quarter` | three-quarter | app | the side `motions.html` looks at the islander from |
 | `joints` | named (its value unread) | off | app | shows the islander's joints on `motions.html` |
 | `motionReport` | text | none | app | the address of a motion check's report, whose flags `motions.html` marks |
