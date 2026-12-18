@@ -10,10 +10,13 @@
 // - seam: a bone turning faster in a clip's first or last 0.5 s (a loop's seam) than anywhere
 //   else in it, where the pipeline joins clips; loop: a loop's last frame not its first. A clip
 //   under 1 s long (the walk, the jog) has no rest to compare its seam with;
-// - sequence: the joins packages/game/view/Pose.ts plays: a cut (a way down's end to its posture,
-//   the posture from any of its frames to its way up, a lie's way down to its way up) may differ
-//   by one frame of the quickest capture's turning; a cross-fade through the pose's spring
-//   (ACT_LAG) from or to the stand by what an ordinary turning rate covers in the spring's time;
+// - sequence: the joins packages/game/view/Pose.ts plays (the stand to a way down or a movement and
+//   back, a way down's end to its posture or a lie's way up, the posture from any of its frames to
+//   its way up, a movement from any of its frames back to the stand), each a blend whose length the
+//   game reads from the two poses (packages/game/view/Blend.ts `blendTime`, judged here at that
+//   length): it may turn no bone faster than its group's ordinary rate, nor move the body faster
+//   than a standing person drifts (Blend.ts TURNING, DRIFT), so only two poses too far apart for the
+//   longest blend are flagged: they need a clip between them;
 // - ground: a vertex below the ground, by the bone that moves it most; skate: a heel or toe point
 //   planted (within 2.5 cm of its own lowest heights and slower than 0.5 m/s, the walk's and the
 //   jog's ground speed taken out) that slides over its run; float: a foot held still (slower than
@@ -39,10 +42,10 @@
 // Run it after changing the clips or the islander's rig. Today's clips fail it (the clips' report
 // lists what), so it is not part of `npm run check`. `--self-test` plants one fault of each rule in
 // copies of the clips held in memory (a one-frame knee kick, a head that starts turning at once, a
-// jump of the body, a quick nod in a loop's last 0.5 s, a loop's last frame off its first, a cut
-// to a turned arm, the figure under the ground, lifted, a planted foot slid, a knee bent sideways,
-// a hand moved into the belly, a pacing table the clip misses) and checks that each is flagged
-// where it was planted, as a flag the shipped clips do not have there.
+// jump of the body, a quick nod in a loop's last 0.5 s, a loop's last frame off its first, a join
+// to a chest turned too far for a blend, the figure under the ground, lifted, a planted foot slid,
+// a knee bent sideways, a hand moved into the belly, a pacing table the clip misses) and checks
+// that each is flagged where it was planted, as a flag the shipped clips do not have there.
 //
 // Usage:
 //   node tools/island/verify-motions.mjs [--clip <Name>[,<Name>...]] [--report <file.json>]
@@ -56,8 +59,9 @@
 // Output: one line per flag (clip, rule, bone, time and frame, the run of frames it spans, value,
 // limit, a note), a pacing line per clip, and a JSON report: `flags` (each with `clip`, `time`,
 // `frame`, `from`, `to`, `bone`, `rule`, `value`, `limit`, `unit`, `note`), `clips` (the pacing
-// readings) and `joins` (each sequence's worst bone and the body's gap). No GPU lock, no browser,
-// no Blender. Cost: CPU only, under 10 s; the self-test under 20 s.
+// readings) and `joins` (each join's blend length in seconds, a range where it joins from any
+// frame, and its worst bone or the body: rate, limit, share of the limit). No GPU lock, no
+// browser, no Blender. Cost: CPU only, under 10 s; the self-test under 20 s.
 //
 // Exit codes: 0 nothing flagged (the self-test: every fault found), 1 a flag (a fault missed),
 // 2 bad usage or missing assets (fetch them: node tools/repo/assets.mjs pull).
@@ -67,7 +71,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Quaternion, Vector3 } from 'three';
 import { ROOT, outputDir } from '../kit/root.mjs';
-import { ACT_LAG, MOVEMENTS, POSTURES } from '../../packages/game/view/Pose.ts';
+import { MOVEMENTS, POSTURES } from '../../packages/game/view/Pose.ts';
+import { BLEND_MAX, DRIFT, STEEPEST, TURNING, blendTime, groupOf } from '../../packages/game/view/Blend.ts';
 
 // ---------------------------------------------------------------------------------------------
 // What is read
@@ -125,14 +130,6 @@ const SEAM = 0.5;
 const SEAM_EXCESS = { pelvis: 38.5, trunk: 41.7, neck: 69.1, head: 105, upperArm: 143, foreArm: 62.3, hand: 456, thigh: 175, shin: 71.4, foot: 89.3 };
 // degrees a bone may be off where a loop's last frame meets its first (a key's rounding)
 const LOOP_CLOSE = 0.5;
-// the pose's spring (Pose.ts ACT_LAG) moves a cross-fade's share at most this fast (1/s): a
-// critically damped spring of rate 2/lag peaks at that rate over e
-const BLEND_RATE = 2 / ACT_LAG / Math.E;
-// degrees a second, the 99th percentile turning rate of the raw captures that are not gait: what a
-// cross-fade may add
-const ORDINARY = { pelvis: 120, trunk: 72.9, neck: 109, head: 167, upperArm: 376, foreArm: 306, hand: 380, thigh: 229, shin: 207, foot: 254 };
-// metres a second, the pelvis's 99th percentile drift in the raw stand
-const ORDINARY_DRIFT = 0.45;
 // metres: below the ground (a centimetre of sole pressed in is the skin's); the height above its
 // lowest at which a point is in contact
 const GROUND = 0.01, CONTACT = 0.025;
@@ -751,66 +748,76 @@ function check( clips, rig, figure, table ) {
 
 	}
 
-	// sequences, as the game plays them (Pose.ts): a cut from one clip's frame to another's, and a
-	// cross-fade through the pose's spring from or to the stand. A posture's way of being there
-	// loops, and its way up starts from wherever it has got to: from any of its frames.
+	// sequences, as the game plays them (Pose.ts): every change of clip is a blend whose length the
+	// game reads from the two poses (Blend.ts `blendTime`), and through which a bone turns at its
+	// angle times STEEPEST over that length. A posture's way of being there loops and its way up
+	// starts from wherever it has got to, and a movement stops at any frame and goes out from it:
+	// from any of its frames. (A way down cut short plays back to its first frame: the stand's join.)
 	const named = new Map( clips.map( ( c ) => [ c.name, c ] ) );
 	const all = new Map( ( sequenceClips ?? clips ).map( ( c ) => [ c.name, c ] ) );
 	const joins = [];
 	for ( const p of Object.values( POSTURES ) ) {
 
+		joins.push( { from: STAND, at: 'first', to: p.down, at2: 'first' } );
 		if ( p.there ) {
 
-			joins.push( { from: p.down, at: 'last', to: p.there, at2: 'first', kind: 'cut' } );
-			joins.push( { from: p.there, at: 'any', to: p.up, at2: 'first', kind: 'cut' } );
+			joins.push( { from: p.down, at: 'last', to: p.there, at2: 'first' } );
+			joins.push( { from: p.there, at: 'any', to: p.up, at2: 'first' } );
 
-		} else joins.push( { from: p.down, at: 'last', to: p.up, at2: 'first', kind: 'cut' } );
-		joins.push( { from: STAND, at: 'first', to: p.down, at2: 'first', kind: 'blend' } );
-		joins.push( { from: p.up, at: 'last', to: STAND, at2: 'first', kind: 'blend' } );
+		} else joins.push( { from: p.down, at: 'last', to: p.up, at2: 'first' } );
+		joins.push( { from: p.up, at: 'last', to: STAND, at2: 'first' } );
 
 	}
-	for ( const m of new Set( Object.values( MOVEMENTS ) ) ) joins.push( { from: STAND, at: 'first', to: m, at2: 'first', kind: 'blend' } );
+	for ( const m of new Set( Object.values( MOVEMENTS ) ) ) {
+
+		joins.push( { from: STAND, at: 'first', to: m, at2: 'first' } );
+		joins.push( { from: m, at: 'any', to: STAND, at2: 'first' } );
+
+	}
 	const frames = ( c, at ) => at === 'last' ? [ c.frames - 1 ] : at === 'first' ? [ 0 ] : [ ...Array( c.frames ).keys() ];
 	for ( const j of joins ) {
 
 		const A = all.get( j.from ), B = all.get( j.to );
 		if ( ! A || ! B || ( ! named.has( j.from ) && ! named.has( j.to ) ) ) continue;
-		// the flag goes on the clip that is not the stand (the clip joined to), at its frame
+		// the flag goes on the clip that is not the stand, at its frame
 		const onA = j.to === STAND;
 		const target = onA ? A : B;
 		const pair = `${ j.from } ${ j.at } frame -> ${ j.to } ${ j.at2 } frame`;
-		const entry = { pair, kind: j.kind, worst: null };
 		const fb = frames( B, j.at2 )[ 0 ];
-		for ( const [ name, b, group ] of checked ) {
+		const pB = posedPlace( B, fb, rig );
+		// each bone's worst rate over the frames joined from, as a share of its limit, and the body's
+		const worst = new Map();
+		let shortest = Infinity, longest = 0;
+		for ( const fa of frames( A, j.at ) ) {
 
-			const limit = j.kind === 'cut' ? LIMITS.rest.spike[ group ] * DT : ORDINARY[ group ] / BLEND_RATE;
-			let angle = - 1, fa = 0;
-			for ( const f of frames( A, j.at ) ) {
+			const turns = checked.map( ( [ name, b ] ) => [ name, apart( A, fa, B, fb, rig, b ) / DEG ] );
+			const pA = posedPlace( A, fa, rig );
+			const place = pA.distanceTo( pB );
+			const seconds = blendTime( { turns, place } );
+			shortest = Math.min( shortest, seconds );
+			longest = Math.max( longest, seconds );
+			const rates = turns.map( ( [ name, angle ] ) => [ name, angle * DEG * STEEPEST / seconds, TURNING[ groupOf( name ) ], 'deg/s' ] );
+			rates.push( [ 'Body place', place * STEEPEST / seconds, DRIFT, 'm/s' ] );
+			for ( const [ name, rate, limit, unit ] of rates ) {
 
-				const d = apart( A, f, B, fb, rig, b );
-				if ( d > angle ) [ angle, fa ] = [ d, f ];
+				const w = worst.get( name );
+				if ( ! w || rate / limit > w.rate / w.limit ) worst.set( name, { rate, limit, unit, fa, seconds } );
 
 			}
-			const frame = onA ? fa : fb;
-			const note = j.at === 'any' ? `${ j.from } at ${ ( fa / FPS ).toFixed( 2 ) } s -> ${ j.to } ${ j.at2 } frame (the way up starts from any frame)` : pair;
-			if ( ! entry.worst || angle / limit > entry.worst.share ) entry.worst = { bone: name, deg: round( angle ), at: + ( fa / FPS ).toFixed( 3 ), share: angle / limit };
-			if ( angle > limit ) flags.push( { clip: target.name, rule: 'sequence', bone: name, frame, time: frame / FPS, value: round( angle ), limit: round( limit ), unit: 'deg', note } );
 
 		}
-		let gap = - 1, drop = - 1, fa = 0;
-		const pB = posedPlace( B, fb, rig );
-		for ( const f of frames( A, j.at ) ) {
+		const entry = { pair, seconds: shortest === longest ? round( shortest ) : [ round( shortest ), round( longest ) ], worst: null };
+		for ( const [ name, w ] of worst ) {
 
-			const pA = posedPlace( A, f, rig );
-			const g = Math.hypot( pA.x - pB.x, pA.z - pB.z ), d = Math.abs( pA.y - pB.y );
-			if ( Math.max( g, d ) > Math.max( gap, drop ) ) [ gap, drop, fa ] = [ g, d, f ];
+			const frame = onA ? w.fa : fb;
+			const at = j.at === 'any' ? `${ j.from } at ${ ( w.fa / FPS ).toFixed( 2 ) } s -> ${ j.to } ${ j.at2 } frame (from any frame)` : pair;
+			if ( ! entry.worst || w.rate / w.limit > entry.worst.share ) entry.worst = { bone: name, rate: round( w.rate ), limit: w.limit, unit: w.unit, at: + ( w.fa / FPS ).toFixed( 3 ), seconds: round( w.seconds ), share: w.rate / w.limit };
+			// (a blend shorter than the longest moves each bone at its limit at most: only the
+			// longest's can be over)
+			if ( w.rate > w.limit * ( 1 + 1e-9 ) ) flags.push( { clip: target.name, rule: 'sequence', bone: name, frame, time: frame / FPS, value: round( w.rate ), limit: w.limit, unit: w.unit, note: `${ at }: a blend of ${ w.seconds.toFixed( 2 ) } s (the longest, ${ BLEND_MAX } s)` } );
 
 		}
-		const limit = j.kind === 'cut' ? LIMITS.rest.placeSpike.Body * legs * DT : ORDINARY_DRIFT / BLEND_RATE;
-		const frame = onA ? fa : fb;
-		for ( const [ v, what ] of [ [ gap, 'along the ground' ], [ drop, 'in height' ] ] ) if ( v > limit ) flags.push( { clip: target.name, rule: 'sequence', bone: 'Body place', frame, time: frame / FPS, value: round( v ), limit: round( limit ), unit: 'm', note: `${ pair }: the body is ${ what } apart` } );
-		entry.body = { along: round( gap ), height: round( drop ) };
-		delete entry.worst.share;
+		entry.worst.share = round( entry.worst.share );
 		reports.joins.push( entry );
 
 	}
@@ -1037,9 +1044,9 @@ function selfTest( shipped ) {
 			setLocal( c, B( 'UpperArm.L' ), c.frames - 1, local( c, B( 'UpperArm.L' ), c.frames - 1 ).multiply( about( X, 5 ) ) );
 
 		} },
-		{ rule: 'sequence', clip: 'GetUp', bone: 'UpperArm.R', frames: [ 0, 0 ], what: 'LieDown\'s last frames with the arm turned 30 deg away from GetUp\'s first', plant( c ) {
+		{ rule: 'sequence', clip: 'GetUp', bone: 'Chest', frames: [ 0, 0 ], what: 'LieDown\'s last frames with the chest turned 80 deg away from GetUp\'s first, too far for the longest blend', plant( c ) {
 
-			for ( let f = c.frames - 15; f < c.frames; f ++ ) setLocal( c, B( 'UpperArm.R' ), f, local( c, B( 'UpperArm.R' ), f ).multiply( about( X, 30 * ease( ( f - c.frames + 15 ) / 14 ) ) ) );
+			for ( let f = c.frames - 15; f < c.frames; f ++ ) setLocal( c, B( 'Chest' ), f, local( c, B( 'Chest' ), f ).multiply( about( X, 80 * ease( ( f - c.frames + 15 ) / 14 ) ) ) );
 
 		}, on: 'LieDown' },
 		{ rule: 'ground', clip: 'Idle', bone: /^Foot\./, frames: [ 150, 155 ], what: 'the whole figure 10 cm under the ground', plant( c ) {
