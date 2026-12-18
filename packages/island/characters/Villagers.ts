@@ -24,7 +24,9 @@ import type { TrampleWalker } from '../world/Trample.ts';
 // Quaternius's Universal Animation Library (CC0) carried over to the kit's rig, their legs solved
 // again so that the feet tread where the source's do, a standing clip's feet brought nearer
 // together and the walk's swing made larger, a chair's sit brought down onto the ground and the
-// getting up from lying played backwards to lie down. The body's moves are scaled by the legs'
+// getting up from lying played backwards to lie down. Every clip's fingers are curled a little
+// toward the palm and drawn a little together: the retarget leaves them at the rig's rest,
+// straight and fanned out, a flat open hand. The body's moves are scaled by the legs'
 // lengths, right for a stance but too deep for a body on the ground, so the sitting and lying
 // clips have their body lifted, key by key, until the trunk's lowest point is at the ground
 // (lying, it had sunk some 25 cm into it). A figure keeps the clips named in `CLIPS`,

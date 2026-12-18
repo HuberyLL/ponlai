@@ -1,10 +1,10 @@
 {
 	"repo": "HuberyLL/ponlai",
-	"release": "assets-2026.12.17.2",
+	"release": "assets-2026.12.18.2",
 	"archive": {
-		"name": "ponlai-assets-2026.12.17.2.tar.gz",
-		"size": 25668400,
-		"sha256": "cc9ccbb63b4f7803f9bd0e367095a4d161d8817a4b481008dd8cc988963e1585"
+		"name": "ponlai-assets-2026.12.18.2.tar.gz",
+		"size": 25664746,
+		"sha256": "9bd06ae8439aada66f057b080d250eb6f09f1fe95a7cfcee57f8b015c61820d3"
 	},
 	"files": {
 		"characters/hanming-hips/Hanming.bin": {
@@ -57,7 +57,7 @@
 		},
 		"characters/motions/Motions.bin": {
 			"size": 1424436,
-			"sha256": "24dfabd88d693b14e4ceb073618f0715e8ee187dd491dff60384bcb17001fbae"
+			"sha256": "c266ba537ce509cf6107c25fe7e2370a69a3f9da45d380296ecf7ecf616d8ba9"
 		},
 		"characters/motions/Motions.gltf": {
 			"size": 638092,
