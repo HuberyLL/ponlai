@@ -97,7 +97,7 @@ const SIDEWAYS = 0.9, MOVING = 0.5;
 const DECK_TOP = 0.3;
 // a figure's strides: an adult's walk and jog, about (m a second, and the clips' lengths), and the
 // clips' lengths (s: public/characters/motions/Motions.gltf)
-const STRIDES = { walk: 1.1, jog: 5.6, walkCycle: 4 / 3, jogCycle: 14 / 15 };
+const STRIDES = { walk: 2.3, jog: 5.6, walkCycle: 26 / 30, jogCycle: 14 / 15 };
 const LENGTHS = { Kneel: 5.2, Reach: 2, SitDown: 1.3, Sit: 1.6667, StandUp: 1.0333, LieDown: 1.5333, GetUp: 1.5333 };
 // a posture's clips that may follow each other: the way down's end, the way of being there, the way up's start
 const NEXT = new Set( Object.values( POSTURES ).flatMap( ( p ) => p.there ? [ `${ p.down } ${ p.there }`, `${ p.there } ${ p.up }` ] : [ `${ p.down } ${ p.up }` ] ) );

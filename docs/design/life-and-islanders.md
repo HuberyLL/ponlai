@@ -468,9 +468,11 @@ before dawn. Someone close makes it dart backwards, as a lobster's tail flick do
   foot, picking things up off the ground; work with the hands in front: picking, putting, taking,
   giving, feeding a fire), and two postures, sitting and lying, each a way down, a way of being there
   and a way up. Each job names its class, so new work needs no new clip
-  (`packages/game/sim/registry.ts`, `Motion`). The clips are larger and clearer than life rather
-  than realistic: from the game's distance a figure reads by its silhouette. With no axe, felling
-  is the kneeling work at the trunk's foot: an empty-handed chop read as a blow of the fist.
+  (`packages/game/sim/registry.ts`, `Motion`). The walk is a captured person's brisk walk, which
+  at the islanders' pace plays at about its own speed; the other clips are larger and clearer than
+  life rather than realistic: from the game's distance a figure reads by its silhouette. With no
+  axe, felling is the kneeling work at the trunk's foot: an empty-handed chop read as a blow of the
+  fist.
 - Asleep they lie down, on a bed's deck or where they are; waiting in a lit fire's warmth they sit
   down round it, each at a seat of their own, facing it. What heavy thing they carry is in their
   arms: a log or a culm on the right shoulder, stones before the chest.
