@@ -292,7 +292,7 @@ const parts = {
 		session.speak( 'a question', [ a.id ] );
 		r.act( sim, a.id, [ { tool: 'plan', args: { text: 'after' } } ] );
 		const { prompt } = r.wordsReading.write( r.perceive( sim, a ) );
-		assert.ok( prompt.endsWith( 'a question”' ), 'the player\'s unread words stand last, whatever came after' );
+		assert.ok( prompt.split( '\n\n' ).at( - 2 ).endsWith( 'a question”' ), 'the player\'s unread words stand last, whatever came after' );
 		return `${ firsts.size } things each first ${ Math.min( ...firsts.values() ) } to ${ Math.max( ...firsts.values() ) } times of ${ rounds }`;
 
 	},

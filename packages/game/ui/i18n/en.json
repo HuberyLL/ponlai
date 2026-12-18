@@ -799,7 +799,8 @@
 			"title": "# {{title}}",
 			"file": "# {{title}}.md",
 			"empty": "(empty)",
-			"line": "- {{when}}: {{what}}"
+			"line": "- {{when}}: {{what}}",
+			"turn": "I stop what I am doing and think all this through."
 		},
 		"self": {
 			"who": "My name is {{name}}. I am {{age}}, {{sex}}.",
@@ -1065,12 +1066,12 @@
 		},
 		"ask": {
 			"next": "Which of these do I do next? `{{plan}}` is what I decided for myself. `{{now}}` is how things are.",
-			"speak": "I have something to say to someone now.",
-			"speakYes": "Someone just spoke to me and I want to answer; or I have something to tell someone, to ask someone, or to get help with.",
-			"speakNo": "I have nothing to say; or what there was to say has been said.",
-			"think": "I need to stop and think.",
-			"thinkYes": "Something out of the ordinary just happened; or how things are no longer fits `{{plan}}`.",
-			"thinkNo": "What just happened was ordinary, and I can go on by `{{plan}}`."
+			"speak": "There is something I want to say now.",
+			"speakYes": "Someone just spoke to me; or something just happened that I want to tell; or I have something to ask someone, or need help with; or I have not talked with those beside me for a long while.",
+			"speakNo": "I have nothing to say; or what there was to say I have just said; or nobody is beside me.",
+			"think": "I want to stop and think.",
+			"thinkYes": "Something out of the ordinary just happened; or what `{{plan}}` says is done; or how things are no longer fits `{{plan}}`.",
+			"thinkNo": "What just happened was ordinary, and I go on by `{{plan}}`."
 		},
 		"tool": {
 			"say": "Say something out loud. People near me hear it. What I don't say this way, nobody hears.",

@@ -29,7 +29,9 @@ import type { ToolText } from './Models.ts';
 //   how many in three (one, a few, a lot), when by the part of the day.
 // - The language model reads who he is, his three documents, his plan, how things are now and what
 //   has happened, the last of it what woke him; he is not told why he was woken. The player's
-//   words he has not answered yet stand last, whatever came after them.
+//   words he has not answered yet stand last of it, whatever came after them.
+// - One line of his own follows (`page.turn`): without it a small model now and then takes the pages
+//   for a file someone handed it, and asks what it should do with them.
 // - The decision model reads his plan, how things are now and the last few things that happened
 //   (RECENT_FOR_CHOICE), since what has no part in a question misleads it. Its options are the
 //   sentences the player reads on his card, so nothing means one thing to the one and another to
@@ -520,6 +522,7 @@ export const wordsReading: Reading = {
 				part( t.say( 'page.title', { title: t.say( 'part.plan' ) } ), t.plan() ),
 				part( t.say( 'page.title', { title: t.say( 'part.now' ) } ), t.now() ),
 				part( t.say( 'page.title', { title: t.say( 'part.recent' ) } ), t.recent() ),
+				t.say( 'page.turn' ),
 			].join( '\n\n' ),
 			tools: {
 				say: tool( t.say( 'tool.say' ), { words: text( t.say( 'tool.sayWords' ) ), to: text( t.say( 'tool.sayTo' ), { enum: [ ...t.listeners().keys() ] } ) }, [ 'words' ] ),
