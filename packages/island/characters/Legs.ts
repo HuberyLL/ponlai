@@ -5,7 +5,7 @@ import * as THREE from 'three/webgpu';
 // The kit's feet are not children of the shins: each is a bone under the root that a clip places,
 // and the thigh and the shin are turned so that the shin ends at it. One clip's pose is joined;
 // a mix of two is not, since the mixer blends the feet's places and the legs' turns apart: between
-// a stand and a kneel, or a walk and a jog, the shin ends short of the ankle or past it, by a
+// a stand and a kneel, or a walk and a brisk walk, the shin ends short of the ankle or past it, by a
 // sixth of the leg at worst. So once the mixer has made the pose, each leg is solved again, as a
 // two-bone chain from the hip joint to the foot's place: the knee keeps the side the mixed pose
 // bends it to, and the thigh and the shin turn the least that brings the shin's end onto the

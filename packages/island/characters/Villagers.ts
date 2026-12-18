@@ -23,8 +23,11 @@ import type { TrampleWalker } from '../world/Trample.ts';
 // Their clips are a file of their own on the same rig (`MOTIONS`), shared by every look: clips of
 // Quaternius's Universal Animation Library (CC0) carried over to the kit's rig, their legs solved
 // again so that the feet tread where the source's do, a standing clip's feet brought nearer
-// together and the walk's swing made larger, a chair's sit brought down onto the ground and the
-// getting up from lying played backwards to lie down. The body's moves are scaled by the legs'
+// together and the walk's swing made larger, a brisk walk made from the walk by lengthening each
+// step along the way it goes (the body lowered where a leg must reach that far), a chair's sit
+// brought down onto the ground and the getting up from lying played backwards to lie down. Every
+// clip's fingers are curled a little toward the palm and drawn a little together: the retarget
+// leaves them at the rig's rest, straight and fanned out, a flat open hand. The body's moves are scaled by the legs'
 // lengths, right for a stance but too deep for a body on the ground, so the sitting and lying
 // clips have their body lifted, key by key, until the trunk's lowest point is at the ground
 // (lying, it had sunk some 25 cm into it). A figure keeps the clips named in `CLIPS`,
@@ -71,7 +74,7 @@ const GROWN = 20;
 const GREY = new THREE.Color( '#b4aea4' );
 /** the clips the islanders play, of the motions file: each body a figure puts on makes them
  * again (FigureAge.ts) */
-export const CLIPS = [ 'Idle', 'Walk', 'Jog', 'Reach', 'Kneel', 'SitDown', 'Sit', 'StandUp', 'LieDown', 'GetUp' ] as const;
+export const CLIPS = [ 'Idle', 'Walk', 'Brisk', 'Reach', 'Kneel', 'SitDown', 'Sit', 'StandUp', 'LieDown', 'GetUp' ] as const;
 /** One of the islanders' clips, by name. */
 export type Clip = typeof CLIPS[ number ];
 const MOTIONS = 'characters/motions/Motions.gltf';
@@ -82,8 +85,8 @@ export interface Villager {
 	actions: Record<string, THREE.AnimationAction>;
 	/** its walk's ground speed (m per second of the clip) */
 	readonly strideSpeed: number;
-	/** its jog's */
-	readonly jogSpeed: number;
+	/** its brisk walk's */
+	readonly briskSpeed: number;
 	/** feet to crown as it stands (m), hat left out: the game's interface hangs its marks over it */
 	readonly height: number;
 	/** its body's age (a figure loaded with a body), else null */
@@ -308,14 +311,14 @@ export async function loadVillager( base: string, parts: PartSpec[], proportions
 	const actions: Record<string, THREE.AnimationAction> = {};
 	for ( const clip of rig.animations ) actions[ clip.name ] = mixer.clipAction( clip );
 	const stride = age ? 0 : runSteps( strideSteps( model, actions.Walk.getClip() ) );
-	const jog = age ? 0 : runSteps( strideSteps( model, actions.Jog.getClip() ) );
+	const brisk = age ? 0 : runSteps( strideSteps( model, actions.Brisk.getClip() ) );
 	const figure: Villager = { group, mixer, actions, get strideSpeed() {
 
 		return age ? age.strideSpeed : stride;
 
-	}, get jogSpeed() {
+	}, get briskSpeed() {
 
-		return age ? age.jogSpeed : jog;
+		return age ? age.briskSpeed : brisk;
 
 	}, get height() {
 
