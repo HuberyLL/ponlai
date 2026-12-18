@@ -3,8 +3,8 @@
 // The motion preview's player (MotionPage.ts draws it). A motion is one of the islanders' clips
 // (characters/Villagers.ts `CLIPS`), shown alone with the whole of the pose at a time in it, or a
 // sequence: the islander standing, taking a posture or walking, posed by the game's own code
-// (the game's view/Drawn.ts, Pose.ts and VillagerView.ts `poseFigure`), which joins the clips as a
-// game does:
+// (the game's view/Drawn.ts, Pose.ts and VillagerView.ts `poseFigure` and `clipBlends`), which
+// joins the clips as a game does:
 // - `sit`: standing, then a seat wanted until SitDown and one loop of Sit have played, then not
 //   (SitDown, Sit, then after the pose's grace StandUp, as by a fire);
 // - `lie`: standing, then lying wanted until LieDown and HOLD seconds of its last frame have
@@ -62,6 +62,8 @@ export class MotionPlayer {
 	private motion: Motion = 'Idle';
 	private script: Script | null = null;
 	private drawn: InstanceType<GameView[ 'Drawn' ]> | null = null;
+	// the length of a blend between two of the figure's clips' frames, as the game reads it
+	private readonly blends: ReturnType<GameView[ 'clipBlends' ]>;
 	// the steps the sequence has taken
 	private stepped = 0;
 
@@ -80,6 +82,7 @@ export class MotionPlayer {
 
 		}
 		this.lengths = lengths;
+		this.blends = game.clipBlends( figure );
 		root.add( figure.group );
 
 	}
@@ -177,7 +180,9 @@ export class MotionPlayer {
 
 		const s0 = k * STEP, s1 = ( k + 1 ) * STEP;
 		const body = { prev: { x: 0, z: script.z( s0 ) }, pos: { x: 0, z: script.z( s1 ) }, facing: { x: 0, z: 1 }, action: null, last: null };
-		const measures = { strides: { walk: this.figure.strideSpeed, jog: this.figure.jogSpeed, walkCycle: this.lengths.Walk, jogCycle: this.lengths.Jog }, lengths: this.lengths };
+		const measures = { strides: { walk: this.figure.strideSpeed, jog: this.figure.jogSpeed, walkCycle: this.lengths.Walk, jogCycle: this.lengths.Jog }, lengths: this.lengths, blends: this.blends };
+		// (the stand at the step's time: a blend from or to it reads it there)
+		this.figure.actions.Idle.time = s0 % this.lengths.Idle;
 		// (a tick a step: the body's speed is its step over the step's time)
 		drawn.step( body, 1, script.rest( s1 ), STEP, measures, 1 / STEP, () => 0 );
 

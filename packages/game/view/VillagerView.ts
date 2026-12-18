@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { animate, FIGURE_HEIGHT, type Villager as Figure, TRAMPLE, type TrampleWalker } from '../../island/index.ts';
 import type { Sex } from '../../island/land.ts';
 import type { EntityId, GridApi, Villager } from '../sim/types.ts';
+import { blendTime, groupOf, type Blends } from './Blend.ts';
 import { Drawn, type Rest } from './Drawn.ts';
 import type { Pose } from './Pose.ts';
 import { layHeap, shownOf } from './Pieces.ts';
@@ -15,7 +16,8 @@ import { PropBuilder, buildingMaterial } from './Props.ts';
 // and its pose is its clips mixed (Pose.ts): the stand, the walk and the jog by the speed it is
 // drawn at, the movement of its work (the class the option under way names: the rules'
 // `motionOf`) or of an instant action just done (its gesture), and a posture. Every clip plays all
-// along with the share the pose gives it, so no clip starts or is cut. Each islander's
+// along with the share the pose gives it, so no clip starts or is cut; a change of clip is a blend
+// whose length the pose reads from the two frames it joins (`clipBlends`, Blend.ts). Each islander's
 // stand starts at its own point of the clip and runs at its own rate, so a group does not breathe
 // as one. The figure's clock runs at the game's pace, so a paused game freezes the
 // islanders mid-step. A figure with a body shows the islander's
@@ -106,8 +108,9 @@ export class VillagerView implements TrampleWalker {
 	stamp = 0;
 	private standIn: THREE.Mesh | null = null;
 	private readonly follow = new Drawn();
-	// each clip's length (s)
+	// each clip's length (s), and the length of a blend between two of its clips' frames
 	private lengths: Record<string, number> = {};
+	private blends: Blends = () => 0;
 	// what it carries, drawn (null: nothing), the share its arms hold it by and that share's rate
 	private load: THREE.Mesh | null = null;
 	private loadKey = '';
@@ -163,6 +166,7 @@ export class VillagerView implements TrampleWalker {
 		// little quicker or slower than its neighbour's
 		this.follow.reset();
 		this.lengths = {};
+		this.blends = clipBlends( figure );
 		for ( const [ name, action ] of Object.entries( figure.actions ) ) {
 
 			this.lengths[ name ] = action.getClip().duration;
@@ -190,7 +194,7 @@ export class VillagerView implements TrampleWalker {
 	update( v: Readonly<Villager>, age: number, grid: GridApi, above: ( x: number, z: number ) => number, alpha: number, realDt: number, factor: number, swap: boolean, rest: Rest | null = null, carry: Carry | null = null, kindOf?: ( place: unknown ) => string | undefined ): boolean {
 
 		const gameDt = realDt * factor, f = this.figure, drawn = this.follow, pose = drawn.pose;
-		const measures = f ? { strides: { walk: f.strideSpeed, jog: f.jogSpeed, walkCycle: this.lengths.Walk, jogCycle: this.lengths.Jog }, lengths: this.lengths } : null;
+		const measures = f ? { strides: { walk: f.strideSpeed, jog: f.jogSpeed, walkCycle: this.lengths.Walk, jogCycle: this.lengths.Jog }, lengths: this.lengths, blends: this.blends } : null;
 		drawn.step( v, alpha, rest, gameDt, measures, this.ticksPerSecond, ( x, z ) => grid.height( x, z ), above, kindOf );
 		this.root.position.set( drawn.x, drawn.y, drawn.z );
 		this.root.rotation.y = drawn.heading;
@@ -381,6 +385,73 @@ export function poseFigure( f: Figure, pose: Readonly<Pose>, lengths: Readonly<R
 		a[ pose.stillClip ].time = pose.stillTime;
 
 	}
+	if ( pose.wasClip ) {
+
+		a[ pose.wasClip ].setEffectiveWeight( pose.was );
+		a[ pose.wasClip ].time = pose.wasTime;
+
+	}
+
+}
+
+const _a = [ 0, 0, 0, 0 ], _b = [ 0, 0, 0, 0 ], _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion();
+
+/** A track's value at a time (its keys interpolated as the mixer does: turns along the sphere,
+ * places along a line, a stepped track held), into `out`. */
+function sample( track: THREE.KeyframeTrack, time: number, out: number[] ): number[] {
+
+	const { times, values } = track, n = values.length / times.length;
+	// the last key at or before the time (the first, before it), and how far on to the next
+	let lo = 0, hi = times.length - 1;
+	while ( lo < hi ) {
+
+		const mid = ( lo + hi + 1 ) >> 1;
+		if ( times[ mid ] <= time ) lo = mid;
+		else hi = mid - 1;
+
+	}
+	const next = Math.min( lo + 1, times.length - 1 );
+	const u = next === lo || track.getInterpolation() === THREE.InterpolateDiscrete ? 0 : Math.min( Math.max( ( time - times[ lo ] ) / ( times[ next ] - times[ lo ] ), 0 ), 1 );
+	if ( n === 4 ) _qa.fromArray( values, lo * 4 ).slerp( _qb.fromArray( values, next * 4 ), u ).toArray( out );
+	else for ( let c = 0; c < n; c ++ ) out[ c ] = values[ lo * n + c ] * ( 1 - u ) + values[ next * n + c ] * u;
+	return out;
+
+}
+
+/** How long a figure's pose takes to blend from one of its clips' frames to another's
+ * (Blend.ts `blendTime`), read from the clips' tracks as they are when it is asked: each bone's
+ * turn, and the body's place. The stand is read at the time its own clip has reached. */
+export function clipBlends( f: Figure ): Blends {
+
+	return ( from, at, to, at2 ) => {
+
+		const a = f.actions[ from ], b = f.actions[ to ];
+		const ta = from === 'Idle' ? a.time : at, tb = to === 'Idle' ? b.time : at2;
+		const others = new Map( b.getClip().tracks.map( ( t ) => [ t.name, t ] ) );
+		const turns: [ string, number ][] = [];
+		let place = 0;
+		for ( const track of a.getClip().tracks ) {
+
+			const other = others.get( track.name );
+			if ( ! other ) continue;
+			const dot = track.name.lastIndexOf( '.' ), bone = track.name.slice( 0, dot ), what = track.name.slice( dot + 1 );
+			if ( what === 'quaternion' && groupOf( bone ) ) {
+
+				const p = sample( track, ta, _a ), q = sample( other, tb, _b );
+				const dot4 = Math.abs( p[ 0 ] * q[ 0 ] + p[ 1 ] * q[ 1 ] + p[ 2 ] * q[ 2 ] + p[ 3 ] * q[ 3 ] );
+				turns.push( [ bone, 2 * Math.acos( Math.min( dot4, 1 ) ) ] );
+
+			} else if ( what === 'position' && bone === 'Body' ) {
+
+				const p = sample( track, ta, _a ), q = sample( other, tb, _b );
+				place = Math.hypot( p[ 0 ] - q[ 0 ], p[ 1 ] - q[ 1 ], p[ 2 ] - q[ 2 ] );
+
+			}
+
+		}
+		return blendTime( { turns, place } );
+
+	};
 
 }
 

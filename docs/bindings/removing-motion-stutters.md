@@ -71,6 +71,13 @@ The fixes made here, by the skill's list:
   capped speed and a capped acceleration (`Gait.ts` `limit`, ACCELERATION), so it catches up over a
   few strides; released only once the clip has stood it up, and with the cap held at the body's
   last walking speed, it had leapt to its body in a frame, then slowed at once as the body stopped.
+  Out of a posture or a movement it starts from rest (`Gait.ts` `rise`): its stride's share comes
+  in as the posture or the movement goes out, and its speed follows at a person's start
+  (START_SLIDE, START_ACCELERATION); at the general cap it had gone from standing to a jog in a
+  quarter of a second, its feet sliding some 25 cm.
+- A change of clip as a blend whose length fits the two poses (`Blend.ts`): with one fixed lag
+  from the stand, a figure getting up turned its head at about twice the rate people turn it, and
+  a cut from sitting to standing up, at about nine times.
 - No division by a small speed: a stepped member's drawn pitch is its climb over at least a fifth
   of its group's speed (`SeaMotion.ts` `drawnPitch`); a turtle resting or rising for a breath had
   flipped its pitch to its most and back.
@@ -100,8 +107,10 @@ The fixes made here, by the skill's list:
 - The shared rules on a swimmer: before `drawnPitch`, the turtles on medium 2 failed 14 times with
   "its pitch changed its rate by 0.58 rad in a frame".
 - An islander: `verify-gait.mjs` plants its own (the body drawn as it is, a pose cut from clip to
-  clip, a posture that slides with its body) and must see each. Releasing a posture's hold only once
-  its share is gone, with no acceleration cap, failed with "a step of 0.0 mm, then 32.3 mm".
+  clip, a posture that slides with its body, a figure facing as its body does, blends all of the
+  shortest length, a figure setting off at once as it stands up) and must see each. Releasing a
+  posture's hold only once its share is gone, with no acceleration cap, failed with "a step of
+  0.0 mm, then 32.3 mm".
 - A clip of the game page: `capture-clip.mjs --clip shot --view "<name>:game&opening=play&new"
   --setup "s.game.sim.paused = false; ..."` steps the game at a fixed frame, its islanders included.
 

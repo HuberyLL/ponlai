@@ -11,4 +11,4 @@ export { PlayerSettings, scale } from './settings/PlayerSettings.ts';
 export { Drawn } from './view/Drawn.ts';
 export type { Measures, Rest } from './view/Drawn.ts';
 export { GRACE, POSTURES } from './view/Pose.ts';
-export { poseFigure } from './view/VillagerView.ts';
+export { clipBlends, poseFigure } from './view/VillagerView.ts';
