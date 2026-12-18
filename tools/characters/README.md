@@ -16,7 +16,10 @@ comparison shows what it did. The game reads the result, `public/characters/moti
 2. Point `BLENDER` at Blender's executable (4.4 or later), unless `blender` is on the `PATH`.
 3. Run `node tools/characters/build-motions.mjs`. It downloads the takes it lacks into
    `artifacts/motions/takes/` and writes the clips into `public/characters/motions/`.
-4. Read `artifacts/motions/report.txt`, the comparison with the takes (below).
+4. Read `artifacts/motions/report.txt`, the comparison with the takes (below), and the motion
+   check's summary the build prints last: it runs `tools/island/verify-motions.mjs` on the new
+   clips (its report in `artifacts/motions/verify.json`). The check's flags do not fail the build
+   yet.
 5. A changed clip is a new asset: cut a release as `tools/repo/assets.mjs` describes.
 
 `--clip <Name>` rebuilds one clip and the clips joined to it on the last build's file; `--out`
