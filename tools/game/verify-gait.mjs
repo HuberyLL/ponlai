@@ -52,8 +52,8 @@
 // the facing rule as it catches up after getting up; a pose that blends every change of clip in
 // the shortest blend, whatever the poses, which must fail the turning rule; and a figure that sets
 // off at once as it stands up, which must fail the start's. A meter that cannot see those faults
-// proves nothing. All are read at the game's day (a walk of 1.8 m a second) and at the art-review
-// scene's (0.9 m a second). Run it after a change to Gait.ts, Pose.ts, Blend.ts or Drawn.ts, to
+// proves nothing. All are read at the game's day (a walk of 1.3 m a second) and at the art-review
+// scene's (0.65 m a second). Run it after a change to Gait.ts, Pose.ts, Blend.ts or Drawn.ts, to
 // how VillagerView.ts draws an islander or to how the simulation walks; it is part of `npm run
 // check`.
 //

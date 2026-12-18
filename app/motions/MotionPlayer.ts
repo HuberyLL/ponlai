@@ -40,8 +40,8 @@ const LEAD = 0.5, TAIL = 1.5;
 const HOLD = 2;
 /** seconds the walking sequence walks */
 const WALK = 3;
-/** the game's walk (m/s) at its day of 1440 s (tools/game/verify-gait.mjs, the game's day) */
-export const GAME_WALK = 1.8;
+/** the game's walk (m/s) at its day of 1440 s (the game's sim/types.ts WALK_SPEED) */
+export const GAME_WALK = 1.3;
 
 /** The frame a time falls in. */
 export const frameOf = ( time: number ) => Math.floor( time * FRAME_RATE + 1e-6 );
