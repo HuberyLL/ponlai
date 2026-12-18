@@ -180,16 +180,17 @@ export class VillagerView implements TrampleWalker {
 	/**
 	 * Per frame. realDt drives smoothing that goes on while paused; gameDt (real
 	 * seconds times the factor, 1 running and 0 paused) drives everything the islander does, so a pause holds it.
-	 * age: the islander's (years); swap: whether this frame may put on a body prepared for the
+	 * age: the islander's (years); above: how high above the ground what stands at a point is to
+	 * stand on (a bed's deck); swap: whether this frame may put on a body prepared for the
 	 * age (FigureAge.ts swap), which it returns once it has; rest: where its body rests at a place
 	 * (GameView `restOf`); carry: what it carries in its arms; kindOf: the kind of place a place id
 	 * names (a resource's), for its work's movement.
 	 */
-	update( v: Readonly<Villager>, age: number, grid: GridApi, alpha: number, realDt: number, factor: number, swap: boolean, rest: Rest | null = null, carry: Carry | null = null, kindOf?: ( place: unknown ) => string | undefined ): boolean {
+	update( v: Readonly<Villager>, age: number, grid: GridApi, above: ( x: number, z: number ) => number, alpha: number, realDt: number, factor: number, swap: boolean, rest: Rest | null = null, carry: Carry | null = null, kindOf?: ( place: unknown ) => string | undefined ): boolean {
 
 		const gameDt = realDt * factor, f = this.figure, drawn = this.follow, pose = drawn.pose;
 		const measures = f ? { strides: { walk: f.strideSpeed, jog: f.jogSpeed, walkCycle: this.lengths.Walk, jogCycle: this.lengths.Jog }, lengths: this.lengths } : null;
-		drawn.step( v, alpha, rest, gameDt, measures, this.ticksPerSecond, ( x, z ) => grid.height( x, z ), kindOf );
+		drawn.step( v, alpha, rest, gameDt, measures, this.ticksPerSecond, ( x, z ) => grid.height( x, z ), above, kindOf );
 		this.root.position.set( drawn.x, drawn.y, drawn.z );
 		this.root.rotation.y = drawn.heading;
 

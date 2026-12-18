@@ -9,7 +9,7 @@ import { isRunning } from '../sim/supply.ts';
 import { isHeavy } from '../sim/work.ts';
 import type { BuildingState, Villager } from '../sim/types.ts';
 import { standIn } from './StandIn.ts';
-import { BedView, sleeperAt } from './BedView.ts';
+import { BedView, deckAbove, sleeperAt } from './BedView.ts';
 import { CampfireView, FLAME_SCALE, type Fires } from './CampfireView.ts';
 import { ChestView } from './ChestView.ts';
 import { PileView, groupPiles } from './PileView.ts';
@@ -256,7 +256,7 @@ export class GameView {
 			}
 			view.stamp = stamp;
 			if ( ! view.drawn && ! view.loading ) this.load( view, body.age );
-			if ( view.update( v, body.age, grid, sim.alpha, realDt, factor, swap, this.restOf( v ), carryOf( v ), kindOf ) ) swap = false;
+			if ( view.update( v, body.age, grid, this.above, sim.alpha, realDt, factor, swap, this.restOf( v ), carryOf( v ), kindOf ) ) swap = false;
 			view.record( state.systems.clock.tick + sim.alpha, this.options.ticksPerSecond() );
 
 		}
@@ -269,7 +269,7 @@ export class GameView {
 	}
 
 	// Where an islander's body rests while they do something at a place (the header): asleep on a
-	// built bed, lying down on it; resting within a lit fire's warmth (waiting, or asleep), sitting
+	// built bed, stepping up onto its deck and lying down along it; resting within a lit fire's warmth (waiting, or asleep), sitting
 	// or lying down at a seat of their own by it, facing it; asleep anywhere else, lying down where
 	// they are; at work at a place that stands somewhere (a resource, a building, a pile, another
 	// islander), facing it. None: as the rules turn them.
@@ -282,7 +282,7 @@ export class GameView {
 		if ( call?.tool === 'wait' || asleep ) {
 
 			const b = asleep ? sim.state.buildings.find( ( x ) => x.id === args.place ) : undefined;
-			if ( b && stageOf( b ) === 'built' ) return { posture: 'lie', bed: sleeperAt( b, sim.grid.height( b.x, b.z ) ) };
+			if ( b && stageOf( b ) === 'built' ) return { posture: 'lie', seat: sleeperAt( b ) };
 			const fire = this.fireBy( v );
 			if ( fire ) return { posture: asleep ? 'lie' : 'sit', seat: this.seatBy( fire, v, asleep ) };
 			return asleep ? { posture: 'lie' } : null;
@@ -294,6 +294,20 @@ export class GameView {
 		return at ? { face: { x: at.x, z: at.z } } : null;
 
 	}
+
+	// How high above the ground what stands at a point is to stand on: a built bed's deck, else 0.
+	private readonly above = ( x: number, z: number ): number => {
+
+		for ( const b of this.options.sim.state.buildings ) {
+
+			if ( b.kind !== 'bed' || Math.abs( b.x - x ) > 1.5 || Math.abs( b.z - z ) > 1.5 || stageOf( b ) !== 'built' ) continue;
+			const h = deckAbove( b, x, z );
+			if ( h > 0 ) return h;
+
+		}
+		return 0;
+
+	};
 
 	// the lit fire whose warmth a body is in, the nearest (none: none)
 	private fireBy( v: Readonly<Pick<Villager, 'pos'>> ): BuildingState | undefined {

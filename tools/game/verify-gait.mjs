@@ -2,8 +2,8 @@
 //
 // The simulation moves a body in straight pieces at one speed; the figure follows it through
 // packages/game/view/Gait.ts, its clips share its pose as packages/game/view/Pose.ts says, and
-// packages/game/view/Drawn.ts joins the two with how the body rests (a posture held where it was
-// taken, a bed's deck, a catch-up after it). This plays a game in which one islander walks to a
+// packages/game/view/Drawn.ts joins the two with how the body rests (a seat walked to, a bed's deck
+// stepped onto, a posture held where it was taken, a catch-up after it). This plays a game in which one islander walks to a
 // chest's site and builds it, eats a coconut, walks to a pine and fells it, walks to a lit campfire
 // and waits by it (sitting), walks off, sleeps on the ground, is sent off as it wakes, and walks to
 // a bed and sleeps on it; it steps the simulation as the page does at 60 frames a second, and reads
@@ -14,6 +14,8 @@
 // - the heading's rate never changes by more than TURN in a frame, so a turn starts and ends at
 //   rest: the limit is about one and a half times an about-face through the spring, and a
 //   first-order ease fails it at a right angle;
+// - it faces the way it walks, within SIDEWAYS, while it walks quicker than MOVING, so it never
+//   goes sideways or backwards to a seat or to its body;
 // - the figure stays within TRAIL times the ground it covers in the spring's lag of its body while
 //   it walks (after a posture, once it has caught up: it does so at no more than CATCH_UP times its
 //   body's speed), and comes to rest on it, without passing it, within SETTLE seconds of its stop;
@@ -24,18 +26,20 @@
 //   in a frame, so no clip is cut to; a clip's time runs on while it shows (it starts over only
 //   below SEEN of the pose), and a posture's clips follow each other only where one ends in the
 //   pose the next begins with (its way down's end, its way up's start);
-// - a posture on the ground holds the figure where it took it, within HELD, until its way up has
-//   played, so the figure never slides in a sitting or lying clip;
+// - a posture holds the figure where it took it, within HELD, until its way up has played, on the
+//   ground and on a bed's deck alike, so the figure never slides in a sitting or lying clip (a
+//   sleeper steps up onto the deck first and lies down there);
 // - each action shows its movement: the kneeling while building, a reach for the coconut eaten,
 //   the kneeling while felling (a way of taking's own), sitting by the fire, lying on the ground and on the bed, and the jog's
 //   share at the game's speed only;
 // - a lasting work that began and ended between two frames shows nothing.
-// The same meter then reads three planted faults, each with the rest as it is: the body drawn as it
+// The same meter then reads four planted faults, each with the rest as it is: the body drawn as it
 // is (its place between two ticks, its facing eased by a first-order approach), which must fail the
 // first two rules; a pose that gives the whole of itself to one clip at a time, its walk at the
 // clip's own rate and its postures taken and left at once, which must fail the feet's rule and the
-// shares'; and a pose that lets the figure follow its body while it sits or lies, which must fail
-// the holding rule. A meter that cannot see those faults proves nothing. All are read at the game's
+// shares'; a pose that lets the figure follow its body while it sits or lies, which must fail
+// the holding rule; and a figure that faces as its body does, not the way it goes, which must fail
+// the facing rule as it catches up after getting up. A meter that cannot see those faults proves nothing. All are read at the game's
 // day (a walk of 1.8 m a second) and at the art-review scene's (0.9 m a second). Run it after a
 // change to Gait.ts, Pose.ts or Drawn.ts, to how VillagerView.ts draws an islander or to how the
 // simulation walks; it is part of `npm run check`.
@@ -83,8 +87,14 @@ const SLIP = 0.01;
 // a share's change in a frame at most (a spring of the pose's lag moves its share by about a
 // tenth in its quickest frame), and the share under which a clip may start over
 const SHARE = 0.13, SEEN = 0.01;
-// metres a figure may drift from where it took a posture on the ground while the posture shows
+// metres a figure may drift from where it took a posture (on the ground or a bed) while it shows
 const HELD = 0.02;
+// rad the way a figure faces may be off the way it walks, while it walks quicker than MOVING m a
+// second: a figure setting off as it turns faces about 0.8 rad off its way at that speed and less
+// as it gathers pace; one going sideways or backwards, 1.5 rad and more
+const SIDEWAYS = 0.9, MOVING = 0.5;
+// the bed's deck above the ground (m), as BedView.ts's is, about
+const DECK_TOP = 0.3;
 // a figure's strides: an adult's walk and jog, about (m a second, and the clips' lengths), and the
 // clips' lengths (s: public/characters/motions/Motions.gltf)
 const STRIDES = { walk: 1.1, jog: 5.6, walkCycle: 4 / 3, jogCycle: 14 / 15 };
@@ -151,23 +161,27 @@ class Slide extends Pose {
 }
 
 /** Play the game with a way of drawing the islander and of posing it; returns what the meter read. */
-function play( gait, pose, DAY ) {
+function play( gait, pose, DAY, { facesWay = true } = {} ) {
 
 	const sim = newGame( input, { startHour: 8 } );
 	const v = sim.state.villagers[ 0 ];
 	const drawn = new Drawn( gait, pose );
+	drawn.facesWay = facesWay;
 	const measures = { strides: STRIDES, lengths: LENGTHS };
 	const height = ( x, z ) => sim.grid.height( x, z );
+	// the bed's deck, once built: DECK_TOP above the ground over a patch round where it lies
+	let deck = null;
+	const above = ( x, z ) => deck && Math.abs( x - deck.x ) <= 1 && Math.abs( z - deck.z ) <= 0.45 ? DECK_TOP : 0;
 	const kindOf = ( place ) => typeof place === 'string' ? sim.resources.get( place )?.kind : undefined;
 	const ticksPerSecond = SECONDS_PER_GAME_DAY / DAY;
-	const read = { catchUp: 0, frames: 0, hitches: [], turns: [], trail: 0, slip: 0, rest: 0, restSpeed: 0, passed: 0, corner: 0, shares: [], shift: 0, skips: [], jog: 0, shown: {}, held: 0, stills: [] };
+	const read = { sideways: 0, catchUp: 0, frames: 0, hitches: [], turns: [], trail: 0, slip: 0, rest: 0, restSpeed: 0, passed: 0, corner: 0, shares: [], shift: 0, skips: [], jog: 0, shown: {}, held: 0, stills: [] };
 	const past = [];
-	let t = 0, before = null, rest = null, spot = null, onBed = false, catching = false, pace = 0;
+	let t = 0, before = null, rest = null, spot = null, catching = false, pace = 0;
 	const frame = () => {
 
 		sim.advance( FRAME, DAY );
 		const bx = v.prev.x + ( v.pos.x - v.prev.x ) * sim.alpha, bz = v.prev.z + ( v.pos.z - v.prev.z ) * sim.alpha;
-		drawn.step( v, sim.alpha, rest, FRAME, measures, ticksPerSecond, height, kindOf );
+		drawn.step( v, sim.alpha, rest, FRAME, measures, ticksPerSecond, height, above, kindOf );
 		t += FRAME;
 		read.frames ++;
 		past.push( [ drawn.x, drawn.z, drawn.heading ] );
@@ -179,6 +193,8 @@ function play( gait, pose, DAY ) {
 			if ( s2 > HITCH * s1 + HITCH_SLACK || s1 > HITCH * s2 + HITCH_SLACK ) read.hitches.push( `at ${ t.toFixed( 2 ) } s: a step of ${ ( s1 * 1000 ).toFixed( 1 ) } mm, then ${ ( s2 * 1000 ).toFixed( 1 ) } mm` );
 			const d = Math.abs( wrap( c[ 2 ] - b[ 2 ] ) - wrap( b[ 2 ] - a[ 2 ] ) );
 			read.corner = Math.max( read.corner, d );
+			// the way it faces against the way it goes, while it walks
+			if ( ! pose.holds && s2 / FRAME > MOVING ) read.sideways = Math.max( read.sideways, Math.abs( wrap( c[ 2 ] - Math.atan2( c[ 0 ] - b[ 0 ], c[ 1 ] - b[ 1 ] ) ) ) );
 			if ( d > TURN ) read.turns.push( `at ${ t.toFixed( 2 ) } s: the heading changed its rate by ${ d.toFixed( 3 ) } rad in a frame` );
 
 		}
@@ -190,15 +206,13 @@ function play( gait, pose, DAY ) {
 		else if ( catching && behind <= trail && drawn.gait.speed <= Math.max( pace, STRIDES.walk ) ) catching = false;
 		if ( v.path && ! catching ) read.trail = Math.max( read.trail, behind );
 		if ( catching && ! pose.holds ) read.catchUp = Math.max( read.catchUp, drawn.gait.speed / Math.max( pace, STRIDES.walk ) );
-		// a posture on the ground holds the figure where it took it
-		// (a posture on a bed draws the figure onto it: held there, not where it lay down)
+		// a posture holds the figure where it took it, on the ground or on a bed
 		if ( pose.posture ) {
 
-			onBed ||= rest?.bed !== undefined;
 			spot ??= [ drawn.x, drawn.z ];
-			if ( ! onBed ) read.held = Math.max( read.held, Math.hypot( drawn.x - spot[ 0 ], drawn.z - spot[ 1 ] ) );
+			read.held = Math.max( read.held, Math.hypot( drawn.x - spot[ 0 ], drawn.z - spot[ 1 ] ) );
 
-		} else spot = null, onBed = false;
+		} else spot = null;
 		const now = { idle: pose.idle, walk: pose.walk, jog: pose.jog, act: pose.act, still: pose.still, phase: pose.phase, clip: pose.clip, time: pose.time, stillClip: pose.stillClip, stillTime: pose.stillTime };
 		const shares = [ now.idle, now.walk, now.jog, now.act, now.still ];
 		if ( shares.some( ( x ) => ! ( x >= - 1e-9 && x <= 1 + 1e-9 ) ) || Math.abs( shares.reduce( ( a, b ) => a + b ) - 1 ) > 1e-9 ) read.shares.push( `at ${ t.toFixed( 2 ) } s: the shares are ${ shares.map( ( x ) => x.toFixed( 3 ) ).join( ', ' ) }` );
@@ -331,13 +345,14 @@ function play( gait, pose, DAY ) {
 	// asleep on the ground, then sent off as it wakes
 	read.lie = work( { tool: 'do', args: { action: 'sleep', place: 'ground' } }, 6, 'LieDown', { posture: 'lie' } );
 	walk( { tool: 'go', args: { place: pine.id } } );
-	// asleep on a bed: lying down onto its deck (a spot a little off the body, lifted)
+	// asleep on a bed: stepping up onto its deck (a spot a little off the body, facing along the
+	// bed, away from the body) and lying down there
 	const bed = built( 'bed', near( v.pos, 0, - 10 ) );
 	bed.b.worked = buildingKind( 'bed' ).work;
 	walk( { tool: 'go', args: { place: bed.site.id } } );
-	const deck = { x: v.pos.x + 0.6, y: height( v.pos.x, v.pos.z ) + 0.3, z: v.pos.z + 0.3, turn: 1 };
-	read.bed = work( { tool: 'do', args: { action: 'sleep', place: bed.site.id } }, 6, 'LieDown', { posture: 'lie', bed: deck } );
-	read.onBed = Math.hypot( drawn.x - deck.x, drawn.z - deck.z ) + Math.abs( drawn.y - deck.y );
+	deck = { x: v.pos.x + 0.6, z: v.pos.z + 0.3, turn: 2 };
+	read.bed = work( { tool: 'do', args: { action: 'sleep', place: bed.site.id } }, 6, 'LieDown', { posture: 'lie', seat: deck } );
+	read.onBed = Math.hypot( drawn.x - deck.x, drawn.z - deck.z ) + Math.abs( drawn.y - height( deck.x, deck.z ) - DECK_TOP );
 	walk( { tool: 'go', args: { place: chest.site.id } } );
 	return read;
 
@@ -372,19 +387,22 @@ for ( const DAY of DAYS ) {
 	assert.ok( gait.lie.shown > 0.99 && gait.bed.shown > 0.99 && gait.shown.GetUp > 0.99, `sleeping lies down and gets up again, on the ground and on a bed ${ at }: ${ [ gait.lie.shown, gait.bed.shown, gait.shown.GetUp ].map( ( x ) => x.toFixed( 3 ) ) }` );
 	assert.ok( gait.catchUp > 0.7 && gait.catchUp <= CATCH_UP + 1e-6, `after a posture the figure catches up with its body a little quicker than it walks, at most ${ CATCH_UP } times its body's speed or its walk's ${ at }: ${ gait.catchUp.toFixed( 3 ) } times` );
 	assert.ok( gait.seated <= SEATED, `a sitter walks to its seat and sits there ${ at }: ${ gait.seated.toFixed( 3 ) } m off it` );
-	assert.ok( gait.onBed <= 0.01, `a sleeper is drawn onto the bed's deck ${ at }: ${ gait.onBed.toFixed( 4 ) } m off it` );
+	assert.ok( gait.onBed <= 0.01, `a sleeper steps up onto the bed's deck and lies there ${ at }: ${ gait.onBed.toFixed( 4 ) } m off it` );
+	assert.ok( gait.sideways <= SIDEWAYS, `the figure faces the way it walks, within ${ SIDEWAYS } rad ${ at }: ${ gait.sideways.toFixed( 3 ) } rad` );
 
 	// the meter sees the faults the gait and the pose are for
 	// (each fault alone with the rest as it is, so each reading is that fault's)
 	const plain = play( new Plain(), new Pose(), DAY );
 	assert.ok( plain.hitches.length > 0, `the body drawn as it is leaves or stops at full speed ${ at }, and the meter counts it` );
-	assert.ok( plain.turns.length > 0, `the body drawn as it is starts a turn at its fastest ${ at }, and the meter counts it` );
+	assert.ok( plain.turns.length > 0, `the body drawn as it is starts a turn at its fastest ${ at }, and the meter counts it: ${ plain.corner }` );
 	const cut = play( new Gait(), new Cut(), DAY );
 	assert.ok( cut.shift > SHARE, `a pose cut from clip to clip changes a share at once ${ at }, and the meter reads it: ${ cut.shift.toFixed( 2 ) }` );
 	assert.ok( cut.slip > SLIP, `a walk played at its own rate slides ${ at }, and the meter reads it: ${ cut.slip.toFixed( 2 ) }` );
 	const slide = play( new Gait(), new Slide(), DAY );
+	const crab = play( new Gait(), new Pose(), DAY, { facesWay: false } );
+	assert.ok( crab.sideways > SIDEWAYS, `a figure that faces as its body does walks sideways as it catches up ${ at }, and the meter reads it: ${ crab.sideways.toFixed( 2 ) } rad` );
 	assert.ok( slide.held > HELD, `a posture that lets the figure follow its body slides it ${ at }, and the meter reads it: ${ slide.held.toFixed( 3 ) } m` );
-	lines.push( `${ at }, ${ gait.frames } frames of walks, building, eating, felling, sitting by a fire and sleeping on the ground and on a bed: the figure at most ${ ( gait.trail * 100 ).toFixed( 0 ) } cm behind its body as it walks, at rest ${ ( gait.rest * 1000 ).toFixed( 1 ) } mm off it, held within ${ ( gait.held * 1000 ).toFixed( 1 ) } mm in a posture, the heading's rate changing by at most ${ gait.corner.toFixed( 3 ) } rad a frame per frame, the feet within ${ gait.slip.toFixed( 3 ) } of the walk's speed, a clip's share changing by at most ${ gait.shift.toFixed( 3 ) } a frame, the jog at most ${ gait.jog.toFixed( 2 ) } of the pose; the body drawn as it is fails ${ plain.hitches.length } steps and ${ plain.turns.length } turns, a sliding posture ${ ( slide.held * 100 ).toFixed( 0 ) } cm, as they must` );
+	lines.push( `${ at }, ${ gait.frames } frames of walks, building, eating, felling, sitting by a fire and sleeping on the ground and on a bed: the figure at most ${ ( gait.trail * 100 ).toFixed( 0 ) } cm behind its body as it walks, at rest ${ ( gait.rest * 1000 ).toFixed( 1 ) } mm off it, held within ${ ( gait.held * 1000 ).toFixed( 1 ) } mm in a posture, the heading's rate changing by at most ${ gait.corner.toFixed( 3 ) } rad a frame per frame, at most ${ gait.sideways.toFixed( 2 ) } rad off the way it walks, the feet within ${ gait.slip.toFixed( 3 ) } of the walk's speed, a clip's share changing by at most ${ gait.shift.toFixed( 3 ) } a frame, the jog at most ${ gait.jog.toFixed( 2 ) } of the pose; the body drawn as it is fails ${ plain.hitches.length } steps and ${ plain.turns.length } turns, a sliding posture ${ ( slide.held * 100 ).toFixed( 0 ) } cm, one facing as its body does ${ crab.sideways.toFixed( 2 ) } rad off its way, as they must` );
 
 }
 // A lasting work that began and ended between two frames shows nothing: its movement is a loop,
