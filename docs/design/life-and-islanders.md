@@ -463,8 +463,7 @@ before dawn. Someone close makes it dart backwards, as a lobster's tail flick do
   `packages/island/characters/Proportions.ts`).
 - They are built in Blender on the character kit's rig, never modelled in code
   (`packages/island/characters/looks.ts`).
-- They move with a few clips that every islander and every job shares: a stand, a walk and a brisk
-  walk (the walk with longer steps, which carries their pace in the game: they never run), one
+- They move with a few clips that every islander and every job shares: a stand, a walk, a jog, one
   movement for each class of work (work low on one knee: building, felling by hand at a trunk's
   foot, picking things up off the ground; work with the hands in front: picking, putting, taking,
   giving, feeding a fire), and two postures, sitting and lying, each a way down, a way of being there

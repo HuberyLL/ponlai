@@ -4,21 +4,18 @@ import type { Clip } from '../../island/index.ts';
 
 // Which of its clips an islander's figure shows each frame, and how much of each: its pose.
 //
-// A figure has few clips, shared by every islander and every job: a stand, a walk, a brisk walk,
-// one movement for each class of work (the rules' `Motion`: registry.ts), and the clips of two
+// A figure has few clips, shared by every islander and every job: a stand, a walk, a jog, one
+// movement for each class of work (the rules' `Motion`: registry.ts), and the clips of two
 // postures, sitting and lying, each a way down, a way of being there and a way up. They all play at
 // once, each with a share of the pose, and the shares always sum to one, so the pose never cuts
 // from one clip to another:
 // - standing and moving share the pose by the speed the figure is drawn at (Gait.ts `walk`);
-// - the moving share is the walk and the brisk walk (the same walk with its steps lengthened:
-//   islanders only ever walk, so no run is mixed in), mixed so that the stride they make together
-//   covers the ground the figure covers: slower than the walk's own speed the walk plays slower,
-//   between the two speeds the brisk walk takes the share that makes up the difference, and beyond
-//   the brisk walk's it plays faster, as a person walking faster takes quicker steps. The two speeds
-//   are near, so that share follows its target through the movements' spring rather than at once
-//   (a figure setting off would swap clips within a frame or two). Both clips are one stride cycle
-//   that starts on the same foot, so they run on one phase (`phase`), which advances by the ground
-//   covered over the length of the stride the shares make: the feet hold the ground at any speed;
+// - the moving share is the walk and the jog, mixed so that the stride they make together covers
+//   the ground the figure covers: slower than the walk's own speed the walk plays slower, between
+//   the two speeds the jog takes the share that makes up the difference, and beyond the jog's it
+//   plays faster. Both clips are one stride cycle that starts on the same foot, so they run on one
+//   phase (`phase`), which advances by the ground covered over the mixed stride's length: the feet
+//   hold the ground at any speed, with neither clip sped up to a patter;
 // - the standing share is the stand and the movement of the work under way (`act`). A movement
 //   comes in and goes out through a spring, and starts from its first frame only while it has no
 //   share: every movement begins and ends in the stance the stand holds, so it grows out of the
@@ -66,8 +63,8 @@ export const STILL = 0.01;
 export const GRACE = 0.4;
 
 /** A figure's strides: the ground speed (m per second of the clip) and the length (s) of its walk
- * and its brisk walk. */
-export interface Strides { walk: number; brisk: number; walkCycle: number; briskCycle: number }
+ * and its jog. */
+export interface Strides { walk: number; jog: number; walkCycle: number; jogCycle: number }
 
 // a posture's stage: on its way down, there, on its way up
 type Stage = 'down' | 'there' | 'up';
@@ -82,14 +79,14 @@ const spring = ( value: number, rate: number, target: number, lag: number, dt: n
 
 export class Pose {
 
-	/** the shares of the pose, which sum to one: the stand, the walk, the brisk walk, the movement
-	 * and the posture */
+	/** the shares of the pose, which sum to one: the stand, the walk, the jog, the movement and the
+	 * posture */
 	idle = 1;
 	walk = 0;
-	brisk = 0;
+	jog = 0;
 	act = 0;
 	still = 0;
-	/** where the stride is in its cycle, [ 0, 1 ): the walk's and the brisk walk's time over their length */
+	/** where the stride is in its cycle, [ 0, 1 ): the walk's and the jog's time over their length */
 	phase = 0;
 	/** the movement's clip (null: none yet) and the time in it (s) */
 	clip: Clip | null = null;
@@ -100,9 +97,6 @@ export class Pose {
 	/** the posture taken or being taken (null: standing), and the stage it is at */
 	posture: Posture | null = null;
 	private stage: Stage = 'down';
-	// the brisk walk's share of the moving pose and its rate
-	private lengthen = 0;
-	private lengthenRate = 0;
 	// the movement's share of the standing pose and its rate; the posture's share and its rate
 	private share = 0;
 	private rate = 0;
@@ -122,8 +116,8 @@ export class Pose {
 	reset(): void {
 
 		this.idle = 1;
-		this.walk = this.brisk = this.act = this.still = this.phase = this.time = this.stillTime = 0;
-		this.share = this.rate = this.stillShare = this.stillRate = this.unwanted = this.lengthen = this.lengthenRate = 0;
+		this.walk = this.jog = this.act = this.still = this.phase = this.time = this.stillTime = 0;
+		this.share = this.rate = this.stillShare = this.stillRate = this.unwanted = 0;
 		this.clip = this.stillClip = this.posture = null;
 		this.stage = 'down';
 		this.gesture = null;
@@ -143,7 +137,7 @@ export class Pose {
 		this.stillTime = p.there ? 0 : lengths[ p.down ];
 		this.stillShare = this.still = 1;
 		this.stillRate = 0;
-		this.idle = this.walk = this.brisk = this.act = 0;
+		this.idle = this.walk = this.jog = this.act = 0;
 
 	}
 
@@ -194,12 +188,10 @@ export class Pose {
 	follow( moving: number, speed: number, strides: Strides, work: Motion | null, posture: Posture | null, lengths: Readonly<Record<string, number>>, dt: number ): void {
 
 		if ( ! ( dt > 0 ) ) return;
-		// the stride: the brisk walk's share solves speed * cycle = length for the mixed stride
-		const walkLength = strides.walk * strides.walkCycle, briskLength = strides.brisk * strides.briskCycle;
-		const longer = briskLength - walkLength, quicker = strides.walkCycle - strides.briskCycle;
-		const lengthened = Math.min( Math.max( ( speed * strides.walkCycle - walkLength ) / ( longer + speed * quicker ), 0 ), 1 );
-		[ this.lengthen, this.lengthenRate ] = spring( this.lengthen, this.lengthenRate, lengthened, ACT_LAG, dt );
-		const j = Math.min( Math.max( this.lengthen, 0 ), 1 );
+		// the stride: the jog's share solves speed * cycle = length for the mixed stride
+		const walkLength = strides.walk * strides.walkCycle, jogLength = strides.jog * strides.jogCycle;
+		const longer = jogLength - walkLength, quicker = strides.walkCycle - strides.jogCycle;
+		const j = Math.min( Math.max( ( speed * strides.walkCycle - walkLength ) / ( longer + speed * quicker ), 0 ), 1 );
 		this.phase = ( this.phase + speed * dt / ( walkLength + longer * j ) ) % 1;
 
 		// the posture: down once still and clear of any movement, up once unwanted for a while
@@ -299,9 +291,9 @@ export class Pose {
 		this.still = this.stillShare;
 		const free = 1 - this.still;
 		this.walk = free * moving * ( 1 - j );
-		this.brisk = free * moving * j;
+		this.jog = free * moving * j;
 		this.act = free * ( 1 - moving ) * this.share;
-		this.idle = 1 - this.walk - this.brisk - this.act - this.still;
+		this.idle = 1 - this.walk - this.jog - this.act - this.still;
 
 	}
 

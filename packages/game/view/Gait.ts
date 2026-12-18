@@ -50,7 +50,7 @@ export class Gait {
 	heading = 0;
 	/** its speed over the ground as drawn (m per second of the game's pace) */
 	speed = 0;
-	/** the moving share of its pose (0 standing, 1 walking) */
+	/** the moving share of its pose (0 standing, 1 walking or jogging) */
 	walk = 0;
 	/** false until `place` has put it at its body */
 	placed = false;
