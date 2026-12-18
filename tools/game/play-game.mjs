@@ -10,7 +10,8 @@
 //   node tools/game/play-game.mjs [--days 5] [--seed 1] [--hour 8] [--population 0]
 //       [--item id:kg]... [--body spec]... [--air C] [--forbid who:action[@when]]...
 //       [--place kind[@x,z]]... [--script file.json] [--act file.json] [--reload when]...
-//       [--agent standin|none|<module>] [--latency 90] [--thoughts] [--out dir]
+//       [--agent standin|none|brain|<module>] [--latency 90|real] [--model vendor:name]...
+//       [--budget 3] [--replay answers.jsonl] [--thoughts] [--out dir]
 //
 // Options:
 //   --days N        game days to play (default 5; a fraction plays part of one)
@@ -46,11 +47,21 @@
 //   --reload WHEN   at that time ("d2 08:00") the game saved and read back, as a page reload does
 //                   (Session.save, read, install), then played on (repeatable)
 //   --agent A       `standin` (sim/standin.ts, the default), `none` (the islanders do only what
-//                   --act tells them), or a module's path: its `createAgent` or default export is
-//                   called with the context below and returns an Agent (or a Promise of one)
+//                   --act tells them), `brain` (packages/game/brain/: the decision model and a
+//                   language model, over the network, with the keys of .env; it costs money), or a
+//                   module's path: its `createAgent` or default export is called with the context
+//                   below and returns an Agent (or a Promise of one)
 //   --latency G     the game seconds an asynchronous answer takes (default 90: a real second and a
 //                   half at the day clock's default 1440 s a game day, where a real second is 60
-//                   game seconds)
+//                   game seconds), or `real` (the default with `--agent brain`): as many as the
+//                   answer took in real time, as on the page
+//   --model M       the language model the islanders think with, `vendor:name`
+//                   (`anthropic:claude-haiku-5-5`), or one islander's, `v1=vendor:name`
+//                   (repeatable; needed with `--agent brain`)
+//   --budget D      the run stops once its models have cost D US dollars (default 3)
+//   --replay F      the answers of an earlier run's answers.jsonl in place of an agent, each at the
+//                   tick it came at then: the same options play the same game again, free. Where a
+//                   question differs from the one recorded, the run says which was the first
 //   --thoughts      also write thoughts.jsonl: every question put to the agent (what to do, or its
 //                   mind's), what the islander perceived and the answer (or why it failed), for
 //                   judging an agent offline
@@ -77,9 +88,17 @@
 // agent whose answers are a function of its perceptions plays a reproducible game too. An answer
 // that comes sooner in real time still lands at its tick.
 //
+// With `--latency real` the world runs no faster than the page's while an answer is on its way, so
+// the answer finds the world as far on as a player would have seen it; with none on its way it runs
+// as fast as it can. Such a run is not the same twice: its answers.jsonl is what plays it again
+// (--replay), byte for byte.
+//
 // The agent module's context: `note( id, text )` (a line of the agent's own in the transcript, e.g.
-// its reasoning) and `options` (this run's). An agent that keeps failing (MAX_FAILURES answers
-// rejected in a row) ends the run with exit 1, its outputs written.
+// its reasoning), `asked( id, line, details )` (what a question, of the line `choice` or `mind`, was
+// put as and what it took, before its answer is given: `model`, `read`, `said`, `usage`; kept in
+// answers.jsonl, its cost counted) and `options` (this run's). An agent that keeps failing
+// (MAX_FAILURES answers rejected in a row), one whose error says that asking again is of no use
+// (`permanent`) and a spent budget end the run with exit 1, its outputs written.
 //
 // Output, in the --out folder: transcript.md (day by day: the record's entries in the words of the
 // record page, packages/game/ui/data/record.ts, the building one is about by its id, a death with
@@ -99,8 +118,14 @@
 // agent was asked; the dead with their causes, the buildings, when they were placed and built and,
 // for a kind that runs on a supply, what they hold of it at the end (sim/supply.ts), the island's
 // stock, what lies on the ground, the record's entries by kind), record.json (the record as a save
-// holds it) and, with --thoughts, thoughts.jsonl (a line per thought: who, when it was asked and
-// answered, the perception and the calls; about 1 MB a day for three islanders). On stdout
+// holds it); for an asynchronous agent, answers.jsonl (a line per question, in the order the answers
+// landed, those still on their way last: who, what was read and answered word for word, the ticks it
+// was asked and landed at, what the game did with the answer, its tokens and its cost) and, in
+// summary.json, `brain` (the questions by islander, what woke their minds, the conversations and how
+// long each was, refusals and failures, tokens and dollars by model and by game day); and, with
+// --thoughts, thoughts.jsonl (a line per thought: who, when it was asked and answered, the
+// perception and the calls; about 1 MB a day for three islanders) and events.jsonl (every event of
+// the game, sim/events.ts). On stdout
 // a line per day played and a short summary; errors on stderr.
 //
 // GPU lock and browser: neither; pure CPU (Node 22.18+ strips the imported TypeScript), under the
@@ -118,6 +143,7 @@
 // holds): a new rule shows in the outputs without a change to the tool.
 import { headerOf, manualOf } from '../kit/help.mjs';
 import '../kit/qos.mjs';
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -137,6 +163,7 @@ import { bodyKeys } from '../../packages/game/sim/body.ts';
 import { airAt } from '../../packages/game/sim/warmth.ts';
 import { ABILITIES } from '../../packages/game/sim/abilities.ts';
 import { VERSION, importCatalogues, input } from './game-fixture.mjs';
+import { costOf, hasPrice } from './model-prices.mjs';
 import { ROOT } from '../kit/root.mjs';
 
 // The record's lines in the interface's words (packages/game/ui/data/record.ts, its catalogue
@@ -155,7 +182,12 @@ const CURVE_MINUTES = 10;
 const MINDS = new Set( [ 'activity', 'couldNot', 'stores', 'recent', 'wake', 'speech', 'mind' ] );
 // rejected answers in a row that end the run
 const MAX_FAILURES = 10;
-const USAGE = 'usage: node tools/game/play-game.mjs [--days 5] [--seed 1] [--hour 8] [--population 0] [--item id:kg]... [--body spec]... [--air C] [--forbid who:action[@when]]... [--place kind[@x,z]]... [--script file.json] [--act file.json] [--reload when]... [--agent standin|none|<module>] [--latency 90] [--thoughts] [--out dir] (see the header)';
+// the game seconds a real second is on the page (the day clock's default)
+const GAME_PER_REAL = 60;
+// lines of speech with no more than this between them are one conversation (game seconds: half a
+// minute on screen)
+const CONVERSATION_GAP = 30 * 60;
+const USAGE = 'usage: node tools/game/play-game.mjs [--days 5] [--seed 1] [--hour 8] [--population 0] [--item id:kg]... [--body spec]... [--air C] [--forbid who:action[@when]]... [--place kind[@x,z]]... [--script file.json] [--act file.json] [--reload when]... [--agent standin|none|brain|<module>] [--latency 90|real] [--model vendor:name]... [--budget 3] [--replay answers.jsonl] [--thoughts] [--out dir] (see the header)';
 
 function fail( message ) {
 
@@ -168,7 +200,7 @@ function fail( message ) {
 
 function parseOptions( argv ) {
 
-	const o = { days: 5, seed: 1, hour: 8, population: 0, item: [], body: [], air: null, forbid: [], place: [], script: null, act: null, reload: [], agent: 'standin', latency: 90, thoughts: false, out: null };
+	const o = { days: 5, seed: 1, hour: 8, population: 0, item: [], body: [], air: null, forbid: [], place: [], script: null, act: null, reload: [], agent: 'standin', latency: null, model: {}, budget: 3, replay: null, thoughts: false, out: null };
 	const number = ( name, text, ok ) => {
 
 		const x = Number( text );
@@ -212,7 +244,25 @@ function parseOptions( argv ) {
 				break;
 
 			}
-			case '--latency': o.latency = number( arg, value(), whole ); break;
+			case '--latency': {
+
+				const text = value();
+				o.latency = text === 'real' ? text : number( arg, text, whole );
+				break;
+
+			}
+			case '--model': {
+
+				const text = value() ?? '';
+				const m = /^(?:(\w+)=)?([a-z]+:\S+)$/.exec( text );
+				if ( ! m ) fail( `bad value for --model: ${ text } (vendor:name or v1=vendor:name)` );
+				if ( ! hasPrice( m[ 2 ] ) ) fail( `--model ${ text }: no price is known for it (tools/game/model-prices.mjs)` );
+				o.model[ m[ 1 ] ?? 'all' ] = m[ 2 ];
+				break;
+
+			}
+			case '--budget': o.budget = number( arg, value(), ( x ) => x > 0 ); break;
+			case '--replay': o.replay = value() ?? fail( '--replay needs a file' ); break;
 			case '--thoughts': o.thoughts = true; break;
 			case '--place': {
 
@@ -259,6 +309,8 @@ function parseOptions( argv ) {
 		}
 
 	}
+	if ( o.replay ) o.agent = 'replay';
+	o.latency ??= o.agent === 'brain' ? 'real' : 90;
 	return o;
 
 }
@@ -372,6 +424,10 @@ options.body.forEach( ( b, i ) => {
 	}
 
 } );
+// --model: what each islander thinks with is their own (types.ts Mind `model`)
+for ( const who in options.model ) if ( who !== 'all' && ! sim.villager( who ) ) fail( `--model: there is no islander ${ who }` );
+for ( const v of sim.state.villagers ) v.mind.model = options.model[ v.id ] ?? options.model.all ?? '';
+if ( options.agent === 'brain' && sim.state.villagers.some( ( v ) => v.mind.model === '' ) ) fail( '--agent brain needs --model' );
 // --forbid, each with the tick it ends at (null: never)
 const forbids = options.forbid.map( ( f ) => {
 
@@ -526,6 +582,9 @@ const outcomeOf = ( result ) => result.ok ? result.value ?? 'done' : result.reas
  * statistics; the record's own entries come through `readRecord`. */
 function onEvent( e ) {
 
+	if ( options.thoughts ) events.push( e );
+	if ( e.kind === 'said' ) talk( e );
+	if ( acting && e.who === acting.who && DEEDS.has( e.kind ) && ( e.kind !== 'outcome' || e.outcome === 'refused' ) ) acting.did.push( e );
 	switch ( e.kind ) {
 
 		case 'landed': {
@@ -587,17 +646,93 @@ function ended( { who, tick, call, outcome, result, moved } ) {
 
 }
 
+// the conversations: runs of lines with no long silence between them, and who spoke in each
+const conversations = [];
+function talk( { who, tick } ) {
+
+	let last = conversations.at( - 1 );
+	if ( ! last || tick - last.to > CONVERSATION_GAP ) conversations.push( last = { from: tick, to: tick, lines: 0, who: new Set() } );
+	last.to = tick;
+	last.lines ++;
+	last.who.add( who );
+
+}
+
 // ------------------------------------------------------------------ the agent
+
+// every event (--thoughts); the question whose answer is being acted on, and the events that tell
+// what the game did with it
+const events = [];
+let acting = null;
+const DEEDS = new Set( [ 'chose', 'said', 'planned', 'wrote', 'outcome' ] );
+// what each question in flight was put as and took, by islander and line (the agent's `asked`)
+const told = new Map();
+let spent = 0, stopped = null;
 
 const context = {
 	note: ( id, text ) => push( sim.state.systems.clock.tick, `${ clockOf( sim.state.systems.clock.tick ) } ${ label( id ) } (agent): ${ text }` ),
+	asked( id, line, details ) {
+
+		const cost = details.usage ? costOf( details.model, details.usage ) : 0;
+		spent += cost;
+		told.set( `${ id } ${ line }`, { ...details, cost } );
+		if ( spent > options.budget ) stopped ??= `the models have cost $${ spent.toFixed( 2 ) }, past the budget of $${ options.budget }`;
+
+	},
 	options: { ...options, out: undefined },
 };
+
+// --replay: the recorded questions, each islander's and line's in the order asked
+const replayed = new Map();
+let differs = null;
+if ( options.replay ) {
+
+	let lines;
+	try {
+
+		lines = readFileSync( options.replay, 'utf8' ).split( '\n' ).filter( Boolean ).map( ( l ) => JSON.parse( l ) );
+
+	} catch ( error ) {
+
+		fail( `cannot read the answers ${ options.replay }: ${ error.message }` );
+
+	}
+	lines.forEach( ( a, n ) => {
+
+		const key = `${ a.who } ${ a.line }`;
+		replayed.set( key, [ ...( replayed.get( key ) ?? [] ), { ...a, n } ] );
+
+	} );
+	for ( const list of replayed.values() ) list.sort( ( a, b ) => a.asked - b.asked || a.n - b.n );
+
+}
+
+/** The agent of a replay: the recorded answers, none where the record has no more. */
+const replaying = {
+	choose: ( p, who ) => replaying.next( who, 'choice', p ),
+	think: ( p, who ) => replaying.next( who, 'mind', p ),
+	next( who, line, p ) {
+
+		const tick = sim.state.systems.clock.tick, a = replayed.get( `${ who } ${ line }` )?.shift();
+		if ( ! a || a.asked !== tick || a.saw !== seen( p ) ) differs ??= `${ when( tick ) } ${ label( who ) }, ${ line }: ${ ! a ? 'asked once more than recorded' : a.asked !== tick ? `asked at ${ when( a.asked ) } then` : 'what they perceive is not what they perceived then' }`;
+		if ( ! a || a.landed === null ) return Object.assign( new Promise( () => {} ), { never: true } );
+		if ( a.details ) told.set( `${ who } ${ line }`, a.details );
+		spent += a.details?.cost ?? 0;
+		const answer = a.failed === undefined ? Promise.resolve( a.answer ) : Promise.reject( new Error( a.failed ) );
+		return Object.assign( answer, { lands: Math.max( tick, a.landed ), order: a.n, took: a.ms } );
+
+	},
+};
+
+/** A perception's mark: two alike have the same. */
+const seen = ( perception ) => createHash( 'sha256' ).update( JSON.stringify( perception ) ).digest( 'hex' ).slice( 0, 16 );
 
 async function loadAgent( spec ) {
 
 	if ( spec === 'none' ) return null;
 	if ( spec === 'standin' ) return new StandInAgent();
+	if ( spec === 'replay' ) return replaying;
+	if ( spec === 'brain' ) spec = fileURLToPath( new URL( 'brain-agent.mjs', import.meta.url ) );
 	let module;
 	try {
 
@@ -616,10 +751,10 @@ async function loadAgent( spec ) {
 }
 
 const inner = await loadAgent( options.agent );
-// answers on their way, in the order asked (so in the order due: the latency is one for all), and
-// every question with what was perceived and answered (--thoughts)
-const pending = [], thoughts = [];
-let asked = 0, answered = 0, failed = 0, failures = 0;
+// answers on their way, in the order asked; every one that landed, and, of the same, what was
+// perceived (--thoughts)
+const pending = [], answers = [], thoughts = [];
+let asked = 0, answered = 0, failed = 0, failures = 0, settled = 0;
 /** What an islander perceives, less what --forbid keeps it from now; the first time a rule leaves
  * something out, the transcript notes it. */
 const noted = new Set();
@@ -645,7 +780,7 @@ function allowed( perception, who ) {
 }
 
 /** A question put to the inner agent: its answer, held to its tick when it comes later. */
-function put( who, about, perception, question ) {
+function put( who, about, perception, question, why ) {
 
 	asked ++;
 	bump( who, 'thoughts', sim.state.systems.clock.tick );
@@ -656,9 +791,23 @@ function put( who, about, perception, question ) {
 		return answer;
 
 	}
-	const entry = { who, about, asked: sim.state.systems.clock.tick, due: sim.state.systems.clock.tick + options.latency, answer, perception };
+	const tick = sim.state.systems.clock.tick, real = options.latency === 'real' && answer.lands === undefined;
+	// (`due`: the tick it lands at, unknown while a real answer is on its way; `order`: which of two
+	// due at one tick goes first)
+	const entry = { who, about, why, asked: tick, saw: seen( perception ), began: performance.now(), due: answer.lands ?? ( real || answer.never ? null : tick + options.latency ), order: answer.order ?? asked, waits: real, answer, perception };
 	// settled meanwhile (in real time) without counting as unhandled
-	answer.catch( () => {} );
+	const land = () => {
+
+		entry.ms = answer.took ?? Math.round( performance.now() - entry.began );
+		entry.details = told.get( `${ who } ${ about }` );
+		told.delete( `${ who } ${ about }` );
+		if ( ! real ) return;
+		entry.waits = false;
+		entry.order = settled ++;
+		entry.due = Math.max( sim.state.systems.clock.tick, tick + Math.ceil( entry.ms / 1000 * GAME_PER_REAL ) );
+
+	};
+	entry.settled = answer.then( land, land );
 	const gate = new Promise( ( resolve, reject ) => {
 
 		entry.resolve = resolve;
@@ -682,7 +831,7 @@ const agent = inner && {
 	...( inner.think ? { think( perception, who, why ) {
 
 		const p = allowed( perception, who );
-		return put( who, 'mind', p, () => inner.think( p, who, why ) );
+		return put( who, 'mind', p, () => inner.think( p, who, why ), [ ...why ] );
 
 	} } : {} ),
 };
@@ -694,14 +843,22 @@ session.setAgent( agent );
 /** The answers due by now: wait for each answer, then let it act on the body at this tick. */
 async function answerDue() {
 
-	while ( pending.length > 0 && pending[ 0 ].due <= sim.state.systems.clock.tick && failures < MAX_FAILURES ) {
+	for ( ;; ) {
 
-		const entry = pending.shift(), tick = sim.state.systems.clock.tick, span = `${ clockOf( entry.asked ) }–${ clockOf( tick ) }`;
+		const tick = sim.state.systems.clock.tick, due = pending.filter( ( x ) => x.due !== null && x.due <= tick ).sort( ( a, b ) => a.due - b.due || a.order - b.order );
+		if ( due.length === 0 || failures >= MAX_FAILURES ) return;
+		const entry = due[ 0 ], span = `${ clockOf( entry.asked ) }–${ clockOf( tick ) }`;
+		pending.splice( pending.indexOf( entry ), 1 );
+		await entry.settled;
+		// what came of the events before it is heard first, so what it brings about is told apart
+		session.look();
+		const landed = acting = { who: entry.who, line: entry.about, ...( entry.why ? { why: entry.why } : {} ), asked: entry.asked, landed: tick, at: when( entry.asked ), ms: entry.ms, saw: entry.saw, details: entry.details, did: [] };
 		try {
 
 			const answer = await entry.answer;
 			answered ++;
 			failures = 0;
+			landed.answer = answer;
 			push( entry.asked, `${ span } ${ label( entry.who ) } ${ entry.about } → ${ Array.isArray( answer ) ? answer.map( describe ).join( '; ' ) || 'nothing' : JSON.stringify( answer ) }` );
 			if ( options.thoughts ) thoughts.push( { who: entry.who, about: entry.about, asked: when( entry.asked ), answered: when( tick ), perception: entry.perception, answer } );
 			entry.resolve( answer );
@@ -710,13 +867,41 @@ async function answerDue() {
 
 			failed ++;
 			failures ++;
-			push( entry.asked, `${ span } ${ label( entry.who ) } ${ entry.about } failed: ${ error?.message ?? error }` );
-			if ( options.thoughts ) thoughts.push( { who: entry.who, about: entry.about, asked: when( entry.asked ), answered: when( tick ), perception: entry.perception, failed: String( error?.message ?? error ) } );
+			landed.failed = String( error?.message ?? error );
+			if ( error?.permanent ) stopped ??= landed.failed;
+			push( entry.asked, `${ span } ${ label( entry.who ) } ${ entry.about } failed: ${ landed.failed }` );
+			if ( options.thoughts ) thoughts.push( { who: entry.who, about: entry.about, asked: when( entry.asked ), answered: when( tick ), perception: entry.perception, failed: landed.failed } );
 			entry.reject( error );
 
 		}
 		// the simulation's continuation acts on the body before the world steps on
 		await new Promise( ( resolve ) => setImmediate( resolve ) );
+		session.look();
+		acting = null;
+		answers.push( landed );
+
+	}
+
+}
+
+/** The questions whose answers never landed (asked anew after a reload, or under way at the end). */
+function unlanded() {
+
+	for ( const { who, about, why, asked: at, saw } of pending ) answers.push( { who, line: about, ...( why ? { why } : {} ), asked: at, landed: null, at: when( at ), saw } );
+
+}
+
+/** While real answers are on their way, the world goes no faster than the page's: until the next
+ * tick's time has come for each of them, or one has landed. */
+async function keepPace() {
+
+	for ( ;; ) {
+
+		const waiting = pending.filter( ( x ) => x.waits );
+		if ( waiting.length === 0 ) return;
+		const early = Math.max( ...waiting.map( ( x ) => ( sim.state.systems.clock.tick + 1 - x.asked ) / GAME_PER_REAL * 1000 - ( performance.now() - x.began ) ) );
+		if ( early <= 0 ) return;
+		await Promise.race( [ ...waiting.map( ( x ) => x.settled ), new Promise( ( resolve ) => setTimeout( resolve, early ) ) ] );
 
 	}
 
@@ -868,6 +1053,7 @@ for ( ;; ) {
 		if ( ! back ) fail( `the game saved at ${ when( sim.state.systems.clock.tick ) } could not be read back` );
 		session.install( back.sim, back.record );
 		// (an answer on its way is not saved: the question is put again)
+		unlanded();
 		pending.length = 0;
 		// what the save does not hold: the air fixed for a story
 		back.sim.airOverride = sim.airOverride;
@@ -906,7 +1092,17 @@ for ( ;; ) {
 		break;
 
 	}
+	if ( stopped ) {
+
+		ok = false;
+		console.error( `play-game: ${ stopped } at ${ when( sim.state.systems.clock.tick ) }: the run stops` );
+		break;
+
+	}
 	if ( sim.state.systems.clock.tick >= end ) break;
+	if ( options.latency === 'real' ) await keepPace();
+	// (one that has landed in the past of this tick lands now)
+	if ( pending.some( ( x ) => x.due !== null && x.due <= sim.state.systems.clock.tick ) ) continue;
 	// a frame of one tick (a real second at a day of as many): the tick, the look
 	session.advance( 1, SECONDS_PER_GAME_DAY );
 	session.look();
@@ -955,6 +1151,8 @@ readRecord();
 
 // ------------------------------------------------------------------ outputs
 
+unlanded();
+
 const out = path.resolve( options.out ?? path.join( ROOT, 'artifacts', 'play', new Date().toISOString().replace( /[-:]/g, '' ).replace( /\..*/, '' ) ) );
 mkdirSync( out, { recursive: true } );
 
@@ -993,6 +1191,36 @@ const islanders = [ ...people.values() ].map( ( p ) => {
 
 } );
 const buildings = sim.state.buildings.map( ( b ) => ( { id: b.id, kind: b.kind, x: round( b.x, 2 ), z: round( b.z, 2 ), placed: entryAt( 'placed', b.id ), built: entryAt( 'built', b.id ), progress: round( progressOf( b ), 3 ), items: { ...b.items }, ...( buildingKind( b.kind ).runs ? { stored: round( b.stored ?? 0, 2 ), supply: buildingKind( b.kind ).runs.supply } : {} ) } ) );
+/** What the brain did and cost: the questions and what woke the minds, by islander; how many lines
+ * each conversation ran to; tokens and dollars by model, and dollars by game day. */
+function brainSummary() {
+
+	const of = ( list, key ) => list.reduce( ( all, x ) => ( { ...all, [ key( x ) ]: ( all[ key( x ) ] ?? 0 ) + 1 } ), {} );
+	const byIslander = {}, models = {}, dollars = {};
+	for ( const id of people.keys() ) {
+
+		const own = answers.filter( ( a ) => a.who === id && a.landed !== null ), minds = own.filter( ( a ) => a.line === 'mind' );
+		byIslander[ id ] = { name: label( id ), choices: own.length - minds.length, minds: minds.length, why: of( minds.flatMap( ( a ) => a.why ?? [] ), ( w ) => w ), refused: own.flatMap( ( a ) => a.did ).filter( ( e ) => e.kind === 'outcome' ).length, failed: own.filter( ( a ) => a.failed !== undefined ).length };
+
+	}
+	for ( const { details, asked: at } of answers ) if ( details?.usage ) {
+
+		const m = models[ details.model ] ??= { calls: 0, input: 0, cached: 0, stored: 0, output: 0, dollars: 0 };
+		m.calls ++;
+		for ( const k in details.usage ) m[ k ] += details.usage[ k ];
+		m.dollars += details.cost;
+		dollars[ dayAt( at ) ] = ( dollars[ dayAt( at ) ] ?? 0 ) + details.cost;
+
+	}
+	for ( const m of Object.values( models ) ) m.dollars = round( m.dollars, 5 );
+	return {
+		islanders: byIslander, models, dollars: round( spent, 5 ), dollarsByDay: Object.fromEntries( Object.entries( dollars ).map( ( [ d, x ] ) => [ d, round( x, 5 ) ] ) ),
+		conversations: conversations.filter( ( c ) => c.who.size > 1 ).map( ( c ) => ( { from: when( c.from ), to: when( c.to ), lines: c.lines, who: [ ...c.who ] } ) ),
+		spokenAlone: conversations.filter( ( c ) => c.who.size === 1 ).reduce( ( n, c ) => n + c.lines, 0 ),
+	};
+
+}
+
 const summary = {
 	options: context.options,
 	end: when( sim.state.systems.clock.tick ),
@@ -1005,19 +1233,27 @@ const summary = {
 	ground: sim.state.piles.map( ( p ) => ( { id: p.id, x: round( p.x, 2 ), z: round( p.z, 2 ), items: { ...p.items } } ) ),
 	thoughts: { asked, answered, failed, inFlight: pending.length },
 	record: kinds,
+	...( answers.length > 0 ? { brain: brainSummary() } : {} ),
 };
 writeFileSync( path.join( out, 'summary.json' ), JSON.stringify( summary, null, '\t' ) + '\n' );
 writeFileSync( path.join( out, 'timeline.json' ), JSON.stringify( { start: { seed: options.seed, hour: options.hour }, hours: timeline } ) + '\n' );
 writeFileSync( path.join( out, 'record.json' ), JSON.stringify( record.save(), null, '\t' ) + '\n' );
 writeFileSync( path.join( out, 'curves.json' ), JSON.stringify( { options: context.options, ...curves } ) + '\n' );
-if ( options.thoughts ) writeFileSync( path.join( out, 'thoughts.jsonl' ), thoughts.map( ( t ) => JSON.stringify( t ) + '\n' ).join( '' ) );
+const jsonl = ( list ) => list.map( ( x ) => JSON.stringify( x ) + '\n' ).join( '' );
+if ( answers.length > 0 ) writeFileSync( path.join( out, 'answers.jsonl' ), jsonl( answers ) );
+if ( options.thoughts ) {
+
+	writeFileSync( path.join( out, 'thoughts.jsonl' ), jsonl( thoughts ) );
+	writeFileSync( path.join( out, 'events.jsonl' ), jsonl( events ) );
+
+}
 
 // the transcript, day by day
 const command = [ 'node tools/game/play-game.mjs', `--days ${ options.days }`, `--seed ${ options.seed }`, `--hour ${ options.hour }`,
 	options.population ? `--population ${ options.population }` : '', ...options.body.map( ( b ) => `--body "${ b.text }"` ),
 	options.air === null ? '' : `--air ${ options.air }`, ...options.forbid.map( ( f ) => `--forbid "${ f.text }"` ), ...options.place.map( ( p ) => `--place ${ p.text }` ),
 	...options.item.map( ( i ) => `--item ${ i.id }:${ i.weight }` ),
-	options.script ? `--script ${ options.script }` : '', options.act ? `--act ${ options.act }` : '', ...options.reload.map( ( r ) => `--reload "${ r }"` ), `--agent ${ options.agent }`, `--latency ${ options.latency }` ].filter( Boolean ).join( ' ' );
+	options.script ? `--script ${ options.script }` : '', options.act ? `--act ${ options.act }` : '', ...options.reload.map( ( r ) => `--reload "${ r }"` ), options.replay ? `--replay ${ options.replay }` : `--agent ${ options.agent }`, `--latency ${ options.latency }`, ...Object.entries( options.model ).map( ( [ who, m ] ) => `--model ${ who === 'all' ? '' : `${ who }=` }${ m }` ) ].filter( Boolean ).join( ' ' );
 const md = [
 	`# Play: ${ options.days } game day${ options.days === 1 ? '' : 's' }, seed ${ options.seed }, ${ options.agent === 'standin' ? 'the stand-in agent' : `agent ${ options.agent }` }`,
 	'',
@@ -1056,4 +1292,6 @@ for ( const p of islanders ) {
 
 }
 console.log( `  deaths: ${ summary.deaths.length ? summary.deaths.map( ( d ) => `${ d.name } ${ d.at } (${ d.cause })` ).join( ', ' ) : 'none' }; stock ${ JSON.stringify( summary.stock ) }; buildings: ${ buildings.length ? buildings.map( ( b ) => `${ b.id } ${ b.built ? `built ${ b.built }` : `${ Math.round( b.progress * 100 ) } %` }` ).join( ', ' ) : 'none' }${ asked && pending.length + answered + failed ? `; thoughts answered ${ answered }, failed ${ failed }` : '' }` );
+if ( summary.brain ) console.log( `  models: $${ summary.brain.dollars } (${ Object.entries( summary.brain.models ).map( ( [ m, x ] ) => `${ m } ×${ x.calls }, $${ x.dollars }` ).join( '; ' ) }); ${ summary.brain.conversations.length } conversations` );
+if ( options.replay ) console.log( differs ? `  the replay first differs at ${ differs }` : '  the replay asked every question as it was recorded' );
 process.exit( ok ? 0 : 1 );
