@@ -19,7 +19,8 @@
 //                   `range`s, prints them, and builds nothing
 //
 // Steps, for the clips to build: download each take the manifest names that the cache lacks
-// (artifacts/motions/takes/, from the manifest's mirror, checked against its SHA-256); search each
+// (artifacts/motions/takes/, from the manifest's mirror, checked against its SHA-256); level each
+// take's neck and head (cut.py --level), which the searches and the cuts then read; search each
 // clip's `search` (tools/characters/poses.mjs: a loop's two ends, a first frame near the stand, the
 // frames where one clip hands over to the next, where the poses are nearest) and stop unless it
 // lands on the manifest's `range`; cut each clip's stretch (tools/characters/cut.py; a cycle's
@@ -182,14 +183,41 @@ for ( const take of new Set( names.map( ( n ) => clips[ n ].take ) ) ) {
 // (poses.mjs) and given as they are by its `range` where it has none. A clip stands where its
 // `origin` clip's first frame does (clips of one take sharing their ground), or where its `at` clip's
 // body ends, turned to face as it does, or else where its own first frame does.
-const takes = new Map();
-const takeOf = ( name ) => {
+// A take with its neck and head levelled (cut.py --level; README, The steps): over the whole take,
+// or over its frames a to b. The searches and the cuts read these, never the take as downloaded, so
+// a search compares the poses the clips will have.
+const levelledFiles = new Set();
+function levelled( take, a, b ) {
 
-	const take = clips[ name ].take;
-	if ( ! takes.has( take ) ) takes.set( take, readTake( takePath( take ) ) );
-	return takes.get( take );
+	const file = path.join( CUTS, `${ take }-level${ a === undefined ? '' : `-${ a }-${ b }` }.bvh` );
+	if ( ! levelledFiles.has( file ) ) {
+
+		const [ cmd, cargs ] = appPolicy( 'python3', [ '-I', path.join( HERE, 'cut.py' ), takePath( take ), file, '--level', ...( a === undefined ? [] : [ '--neutral', `${ a },${ b }` ] ) ] );
+		const r = spawnSync( cmd, cargs, { encoding: 'utf8' } );
+		if ( r.status !== 0 ) fail( 1, `levelling ${ take } failed:\n${ r.stdout }${ r.stderr }` );
+		levelledFiles.add( file );
+		console.log( `level ${ take }${ a === undefined ? '' : ` over ${ a }-${ b }` }: ${ r.stdout.split( '\n' ).filter( ( l ) => l.startsWith( 'levelled' ) ).join( '; ' ) }` );
+
+	}
+	return file;
+
+}
+// a clip's take as its cut reads it: levelled over the whole take, or with `neutral: "stretch"`
+// over the clip's own frames, given by `ends` (a posture whose actor looks to one side throughout)
+const sourceOf = ( name, ends ) => clips[ name ].neutral === 'stretch' ? levelled( clips[ name ].take, ...ends() ) : levelled( clips[ name ].take );
+const takes = new Map();
+const read = ( file ) => {
+
+	if ( ! takes.has( file ) ) takes.set( file, readTake( file ) );
+	return takes.get( file );
 
 };
+// a clip's take for another clip's search to compare with (it waits for a stretch's frames), and
+// for the clip's own search and its place, which come before those frames: the whole take's
+// levelling, under which a loop's two ends compare as they do under the stretch's, and the body
+// is the same
+const takeOf = ( name ) => read( sourceOf( name, () => [ frameOf( name, 'first' ), frameOf( name, 'last' ) ] ) );
+const searchedTake = ( name ) => read( levelled( clips[ name ].take ) );
 const frames = Object.fromEntries( names.map( ( n ) => [ n, {} ] ) );
 const searched = Object.fromEntries( names.map( ( n ) => [ n, [] ] ) );
 class Waiting extends Error {}
@@ -208,7 +236,7 @@ function originOf( name, f ) {
 	if ( c.retarget.at ) {
 
 		const at = c.retarget.at;
-		const end = placeOf( takeOf( at ), frameOf( at, 'last' ), originOf( at, frameOf( at, 'first' ) ) );
+		const end = placeOf( searchedTake( at ), frameOf( at, 'last' ), originOf( at, frameOf( at, 'first' ) ) );
 		return originAt( f, - end.facing, end.place );
 
 	}
@@ -243,7 +271,7 @@ const at2 = ( x ) => x.toFixed( 2 );
 // one search step of a clip; throws Waiting while a frame it needs is not found yet
 function step( name, what ) {
 
-	const c = clips[ name ], s = c.search, take = takeOf( name );
+	const c = clips[ name ], s = c.search, take = searchedTake( name );
 	if ( what === 'loop' ) {
 
 		const l = loop( take, s.loop.first, s.loop.last, s.loop, ( f ) => originAt( f ) );
@@ -270,7 +298,7 @@ function step( name, what ) {
 
 			const next = s.last.into;
 			const h = handover( { take, window: s.last.in, originOf: () => originOf( name, first ) },
-				{ take: takeOf( next ), window: clips[ next ].search.first.in, originOf: ( f, last ) => trying( name, 'last', last, () => trying( next, 'first', f, () => originOf( next, f ) ) ) },
+				{ take: searchedTake( next ), window: clips[ next ].search.first.in, originOf: ( f, last ) => trying( name, 'last', last, () => trying( next, 'first', f, () => originOf( next, f ) ) ) },
 				( last, f ) => misses( [ ...fits( last ), still( next, f, 1 ) ] ) );
 			frames[ name ].last = h.last;
 			frames[ next ].first = h.first;
@@ -291,10 +319,10 @@ function step( name, what ) {
 // what a clip's end frame must meet, where frames that do exist in its window: its body no faster
 // along the ground than its pacing's `ends`, and its first and last 0.5 s turning no bone faster
 // than the rest of it by more than the check's seam rule allows (poses.mjs `seams`)
-const still = ( name, f, side ) => clips[ name ].pacing?.ends === undefined || speedAt( takeOf( name ), f, side ) <= clips[ name ].pacing.ends;
+const still = ( name, f, side ) => clips[ name ].pacing?.ends === undefined || speedAt( searchedTake( name ), f, side ) <= clips[ name ].pacing.ends;
 const calmEnds = ( name, first, last ) => {
 
-	const { start, end } = seams( takeOf( name ), first, last );
+	const { start, end } = seams( searchedTake( name ), first, last );
 	return start.share <= 1 && end.share <= 1;
 
 };
@@ -371,19 +399,17 @@ if ( moved.length ) fail( 1, `the searches found other frames than the manifest'
 // take at an ordinary pace first, its idle stretches trimmed next, and only then played faster
 const QUICKEST = 1.1;
 const rate = ( c ) => c.rate ? [ '--rate', String( c.rate ) ] : [];
-// the frames a clip's neck and head are levelled over (cut.py --neutral): the whole take, or with
-// `neutral: "stretch"` the clip's own (a posture whose actor looks to one side throughout it)
-const neutral = ( c, a, b ) => c.neutral === 'stretch' ? [ '--neutral', `${ a },${ b }` ] : [];
-// a cut of a take, made once per spec (its low-pass's cut-off in its name); returns its BVH and what
-// cut.py says it cut
-function cut( take, args, tag ) {
+// a cut of a clip's levelled take, made once per spec (its low-pass's cut-off in its name); returns
+// its BVH and what cut.py says it cut
+function cut( name, args, tag ) {
 
+	const source = sourceOf( name, () => clips[ name ].range );
 	const hz = args[ args.indexOf( '--smooth' ) + 1 ];
-	const file = path.join( CUTS, `${ take }-${ tag }-lp${ hz }.bvh` );
+	const file = path.join( CUTS, `${ path.basename( source, '.bvh' ) }-${ tag }-lp${ hz }.bvh` );
 	const info = file.replace( /\.bvh$/, '.json' );
-	const [ cmd, cargs ] = appPolicy( 'python3', [ '-I', path.join( HERE, 'cut.py' ), takePath( take ), file, ...args, '--tpose', '--info', info ] );
+	const [ cmd, cargs ] = appPolicy( 'python3', [ '-I', path.join( HERE, 'cut.py' ), source, file, ...args, '--tpose', '--info', info ] );
 	const r = spawnSync( cmd, cargs, { encoding: 'utf8' } );
-	if ( r.status !== 0 ) fail( 1, `cut ${ take } ${ args.join( ' ' ) } failed:\n${ r.stdout }${ r.stderr }` );
+	if ( r.status !== 0 ) fail( 1, `cut ${ name } ${ args.join( ' ' ) } failed:\n${ r.stdout }${ r.stderr }` );
 	return { file, info: JSON.parse( readFileSync( info, 'utf8' ) ) };
 
 }
@@ -403,19 +429,20 @@ for ( const name of names ) {
 	let piece;
 	if ( c.cut === 'cycle' ) {
 
-		piece = cut( c.take, [ '--speed', c.speed.join( ',' ), '--pick', String( c.pick ?? 0 ), ...smoothing( c ) ], `cycle-${ c.speed.join( '-' ) }-${ c.pick ?? 0 }` );
+		piece = cut( name, [ '--speed', c.speed.join( ',' ), '--pick', String( c.pick ?? 0 ), ...smoothing( c ) ], `cycle-${ c.speed.join( '-' ) }-${ c.pick ?? 0 }` );
 		if ( piece.info.a !== c.range[ 0 ] || piece.info.b !== c.range[ 1 ] ) fail( 1, `${ name }: the cycle's search found frames ${ piece.info.a }-${ piece.info.b }, the manifest's range is ${ c.range.join( '-' ) }` );
 
 	} else if ( c.cut === 'range' ) {
 
 		const { origin, face } = placing[ name ];
 		if ( c.rate !== undefined && ! ( c.rate >= 1 && c.rate <= QUICKEST ) ) fail( 2, `${ name }: rate ${ c.rate } is not from 1 to ${ QUICKEST } (README, Pacing)` );
+		if ( ! [ undefined, true, false, 'even' ].includes( c.loop ) ) fail( 2, `${ name }: loop '${ c.loop }' is neither true nor 'even' (README, The manifest)` );
 		if ( c.neutral !== undefined && c.neutral !== 'stretch' ) fail( 2, `${ name }: neutral '${ c.neutral }' is not 'stretch' (README, The steps)` );
-		piece = cut( c.take, [ '--range', c.range.join( ',' ), '--origin', String( origin ), '--face', String( face ), ...( c.loop ? [ '--loop' ] : [] ), ...rate( c ), ...neutral( c, ...c.range ), ...smoothing( c ) ],
-			`${ c.range.join( '-' ) }-at-${ origin }${ face ? `-${ face }` : '' }${ c.loop ? '-loop' : '' }${ c.rate ? `-x${ c.rate }` : '' }${ c.neutral ? '-own' : '' }` );
+		piece = cut( name, [ '--range', c.range.join( ',' ), '--origin', String( origin ), '--face', String( face ), ...( c.loop ? [ '--loop' ] : [] ), ...( c.loop === 'even' ? [ '--even' ] : [] ), ...rate( c ), ...smoothing( c ) ],
+			`${ c.range.join( '-' ) }-at-${ origin }${ face ? `-${ face }` : '' }${ c.loop ? '-loop' : '' }${ c.loop === 'even' ? '-even' : '' }${ c.rate ? `-x${ c.rate }` : '' }` );
 
 	} else fail( 2, `${ name }: cut '${ c.cut }' is neither cycle nor range` );
-	const reference = c.cut === 'range' && ! c.loop ? piece : cut( c.take, [ '--range', `${ piece.info.a },${ piece.info.b }`, ...rate( c ), ...neutral( c, ...c.range ), ...smoothing( c ) ], `${ piece.info.a }-${ piece.info.b }${ c.rate ? `-x${ c.rate }` : '' }${ c.neutral ? '-own' : '' }` );
+	const reference = c.cut === 'range' && ! c.loop ? piece : cut( name, [ '--range', `${ piece.info.a },${ piece.info.b }`, ...rate( c ), ...smoothing( c ) ], `${ piece.info.a }-${ piece.info.b }${ c.rate ? `-x${ c.rate }` : '' }` );
 	if ( reference.info.rows !== piece.info.rows ) fail( 1, `${ name }: the take's stretch has ${ reference.info.rows } rows, the cut ${ piece.info.rows }` );
 	const o = c.retarget;
 	const rows = [ ...Array( piece.info.rows ).keys() ];
