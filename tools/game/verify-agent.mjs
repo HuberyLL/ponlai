@@ -122,7 +122,7 @@ const FAULTS = [
 	[ 'mind', 'sim/agent.ts', 'from === \'mind\' && ! tool.mind', 'false', /never moves the body/ ],
 	[ 'mind', 'sim/mind.ts', 'if ( length( text ) > DOCUMENT_MOST )', 'if ( false )', /a document too long/ ],
 	[ 'mind', 'sim/senses.ts', 'planned: { by: [ \'self\' ] }', 'planned: { by: [ \'self\' ], quiet: [ \'self\' ] }', /a new plan has/ ],
-	[ 'words', 'ui/data/words.ts', 'args.use ?? args.way ?? args.length;', 'args.way ?? args.length;', /reads as its id|read alike/ ],
+	[ 'words', 'ui/data/activities.ts', 'args.use ?? args.way ?? args.length;', 'args.way ?? args.length;', /reads as its id|read alike/ ],
 	[ 'words', 'ui/data/words.ts', 'same.length > 1 && n >= 0 ?', 'false ?', /read alike/ ],
 	[ 'day', 'sim/Sim.ts', 'if ( agent.think && ( mind === \'speak\' || mind === \'think\' ) ) wakeMind( v, mind );', '', /its own wish to speak/ ],
 ];

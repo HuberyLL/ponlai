@@ -1,0 +1,35 @@
+import { activityId } from '../../sim/activities.ts';
+import { BAG, GROUND } from '../../sim/content/carrying.ts';
+import { yieldOf } from '../../sim/registry.ts';
+import type { Words } from '../i18n/catalogue.ts';
+
+// What an islander can set out to do, as a sentence of the catalogue, in any of its languages.
+//
+// An activity (sim/activities.ts) in the catalogue's words (`activity`), the same for whoever reads
+// it: the player on an islander's card (words.ts `activityWords`, in the interface's language), and
+// the islander himself, who decides by it (brain/, in his game's). How a place is named depends on
+// who tells it (the game's own state, or what one islander perceives), so the naming is passed in.
+
+/** How places are named for a sentence. */
+export interface Naming {
+	/** a resource of the land's kind by its id; undefined when the id is not one's (a kind itself) */
+	resource( place: string ): string | undefined;
+	/** what a mark on a resource covers, for a way of taking it */
+	marked( place: string, way: string ): string;
+	/** any other place by its id, or a kind of resource by its own; empty without one */
+	place( place: string | undefined ): string;
+}
+
+/** An activity in a sentence. Its kind's row of the catalogue (`activity`), one for each use, way
+ * and length, and for each source, where they read apart; without a row, its id. */
+export function activitySentence( { lookup, t }: Words, { does, args }: { does: string; args: Readonly<Record<string, string>> }, naming: Naming ): string {
+
+	const id = activityId( does, args ), how = args.use ?? args.way ?? args.length;
+	const source = args.from === undefined || args.from === BAG || args.from === GROUND ? args.from : 'store';
+	const row = ( kind: string ) => `activity.${ does }.${ source === undefined ? kind : how === undefined ? source : `${ kind }.${ source }` }`;
+	const kind = args.place === undefined ? undefined : naming.resource( args.place ), y = args.way === undefined ? undefined : yieldOf( kind ?? args.place, args.way );
+	const item = args.item ?? y?.item ?? '';
+	const values = { place: kind !== undefined && args.way !== undefined ? t( 'activity.marked', { place: naming.marked( args.place, args.way ) } ) : naming.place( args.place ), item: lookup( `item.${ item }`, item ), from: naming.place( args.from ) };
+	return lookup( row( how ?? ( args.place === GROUND ? GROUND : 'other' ) ), lookup( row( 'other' ), id, values ), values );
+
+}
