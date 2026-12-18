@@ -79,14 +79,27 @@
 			"follow": "正在跟随{{place}}",
 			"gather": "正在采集{{item}}",
 			"fell": "正在砍伐{{place}}",
-			"feed": "正在给{{place}}添柴",
-			"sleepIn": "正在{{place}}上睡觉"
+			"feed": "正在给{{place}}添柴"
+		}
+	},
+	"activity": {
+		"marked": "标记的{{place}}",
+		"use": {
+			"drink": { "bag": "喝带着的{{item}}", "ground": "捡地上的{{item}}喝", "store": "从{{from}}里拿{{item}}喝" },
+			"other": { "bag": "用带着的{{item}}", "ground": "捡地上的{{item}}用", "store": "从{{from}}里拿{{item}}用" }
 		},
-		"bring": "正在把{{item}}运往{{place}}",
-		"drop": "正在放下{{item}}",
-		"pickUp": "正在拾取{{item}}",
-		"carry": "正在搬运{{item}}",
-		"carryTo": "正在把{{item}}搬往{{place}}"
+		"take": { "gather": "从{{place}}采集{{item}}", "fell": "砍伐{{place}}", "other": "从{{place}}获取{{item}}" },
+		"bring": { "bag": "把带着的{{item}}运往{{place}}工地", "ground": "把地上的{{item}}运往{{place}}工地", "store": "把{{from}}里的{{item}}运往{{place}}工地" },
+		"build": { "other": "建造{{place}}" },
+		"feed": { "bag": "用带着的{{item}}把{{place}}添满", "ground": "搬一趟地上的{{item}}给{{place}}添柴", "store": "搬一趟{{from}}里的{{item}}给{{place}}添柴" },
+		"sleep": { "ground": "就地睡觉", "other": "去{{place}}上睡觉" },
+		"goto": { "other": "前往{{place}}" },
+		"follow": { "other": "跟随{{place}}" },
+		"give": { "other": "把一份{{item}}交给{{place}}" },
+		"store": { "other": "把{{item}}放进{{place}}" },
+		"pick": { "ground": "拾起地上的{{item}}，拿得动多少拿多少", "store": "从{{from}}取出{{item}}，拿得动多少拿多少" },
+		"drop": { "other": "放下{{item}}" },
+		"wait": { "short": "稍歇片刻", "long": "休息一会儿" }
 	},
 	"speak": {
 		"title": "说话"
@@ -161,6 +174,7 @@
 		"more": "{{mark}}　+{{count}}",
 		"you": "你　{{to}}",
 		"toAll": "对所有人",
+		"toYou": "对你",
 		"toSome": "对{{names}}",
 		"landings": "{{count, chinese}}人登岛",
 		"deed": {
@@ -568,6 +582,9 @@
 		"stone": "石堆",
 		"pile": "{{item}}堆"
 	},
+	"patch": {
+		"bamboo": "竹林"
+	},
 	"way": {
 		"gather": { "name": "采集", "marked": "等待采集", "by": "{{name}}正在采集", "gives": "现在可以采集到的数量。", "spent": "暂无可采" },
 		"fell": { "name": "砍伐", "marked": "等待砍伐", "by": "{{name}}正在砍伐", "gives": "现在可以砍下的数量。", "spent": "暂无可伐" }
@@ -580,6 +597,7 @@
 		"onWay": "{{count}} 在途",
 		"cancel": "取消",
 		"unmark": "取消{{way}}",
+		"whole": "整片{{way}}",
 		"unreachable": "无法到达",
 		"growing": "幼树，还在长大",
 		"asleep": "{{name}}睡在上面",

@@ -173,6 +173,7 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | What the islanders do over days of play, how the needs and the stock develop, how an agent plays | `tools/game/play-game.mjs` |
 | How an islander's needs, body temperature, health and states run over a game, as a chart; several runs on one | `tools/game/plot-curves.mjs` |
 | The game's simulation, session and rules' structure | `tools/game/verify-game.mjs` |
+| What an islander can do now and what it perceives, when its agent is asked and what becomes of a late answer, speaking, its documents and plan | `tools/game/verify-agent.mjs` |
 | An islander's body: attributes, abilities, states, health and causes of death | `tools/game/verify-islanders.mjs` |
 | The game's weather as a rule: the render pipeline's chain taken alike, the forecast coming true, the weather and the air the same after a load, the air through a front, the record's skies | `tools/game/verify-weather-rules.mjs` |
 | Whether the game's page shows the rules' weather as its clock runs, and holds a weather the address sets | `tools/game/verify-game-sky.mjs` |

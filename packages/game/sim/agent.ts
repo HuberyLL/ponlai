@@ -1,70 +1,85 @@
 import { ACTIONS, refuse, run } from './actions.ts';
+import type { Tool } from './actions.ts';
+import { choicesFor, choose, interruptActivity } from './activities.ts';
+import type { Choice } from './activities.ts';
 import { timeOf } from './clock.ts';
 import type { GameTime } from './clock.ts';
+import type { SimEvent } from './events.ts';
 import { weightOf } from './items.ts';
+import { ageOf } from './life.ts';
+import { plan, write } from './mind.ts';
 import { pileById, nearestPiles } from './piles.ts';
 import { placesAt, placesFor } from './places.ts';
+import type { Place } from './places.ts';
 import { itemKinds, needs } from './registry.ts';
 import { nearestResources, resourcePlace } from './resources.ts';
+import { SIGHT } from './senses.ts';
 import { suppliesKnown } from './supply.ts';
-import { onPlaces, workOf } from './work.ts';
+import { comingTo, onPlaces, workOf } from './work.ts';
 import type { Work } from './work.ts';
 import { checkArgs } from './schema.ts';
 import type { Sim } from './Sim.ts';
-import type { ActionCall, ActionOutcome, ActionResult, EntityId, Items, Villager } from './types.ts';
+import type { ActionCall, ActionResult, EntityId, Items, Mind, MindReason, Villager } from './types.ts';
 
-// The agent loop's frame: an agent's tool calls checked at one entrance and run on the body.
+// What stands between the rules and what decides for the islanders: perception, questions, entrance.
 //
-// The agent loop's frame: an agent thinks from what an islander perceives and answers with tool
-// calls, which run on the islander's body. The tools are the five actions (actions.ts).
+// What decides for the islanders is an Agent, put in from outside (Sim.agent). It is asked two
+// questions, each from what an islander perceives, and may answer either at once or later:
 //
-// The answer is outside input, and `act` is its one entrance: whatever an agent (or the game's own
-// controls) hands it, a list of calls each naming a tool of ACTIONS with arguments its schema
+// - `choose`: what to do now, as one of the things on the list (Perception `can`: activities.ts),
+//   by its id. With it, or instead of it, it may have the islander's mind asked (`mind`: to say
+//   something, or to think).
+// - `think` (an agent without a mind has none): the mind's, asked when the player spoke to the
+//   islander or its own choice was to speak or think. It answers with calls of the mind's tools:
+//   say something (actions.ts), rewrite the plan or a document (mind.ts). It never moves the body.
+//
+// When each is asked: senses.ts and Sim.ts (`ask`, `think`). Neither waits for the other.
+//
+// Every answer is outside input, and `act` is its one entrance: whatever an agent (or the game's
+// own controls) hands it, a list of calls each naming a tool of TOOLS with arguments its schema
 // takes (schema.ts), it checks here before any rule runs, and refuses the rest with the reason
-// (events.ts: refused). It checks the islander too, when the answer comes: an agent may answer late
-// (Sim.think), and an islander who died meanwhile is no longer on the island, so the answer is
-// refused for them rather than acted on. A refused call is kept with its tool alone, never with
-// arguments it was refused for, so nothing unchecked reaches the state or the save.
+// (events.ts: refused). It checks the islander too, when the answer comes: an agent may answer
+// late, and an islander who died meanwhile is no longer on the island, so the answer is refused for
+// them rather than acted on. A choice is checked against what can be done at that moment. A refused
+// call is kept with its tool alone, never with arguments it was refused for, so nothing unchecked
+// reaches the state or the save. The five actions themselves are tools too, for the debug panel and
+// the checks: one that begins ends the activity under way, and no agent's answer needs them.
 //
 // Perception is what a person would perceive, never the world's state (docs/design/game-design.md,
-// "Perception"): the time; the places and people in sight (within SIGHT, no occlusion yet), and the
-// island's buildings wherever they are (the islanders built them: what shows inside one, only while
-// at it; the options each offers and who is going to it or at it, from afar; one out of sight marked
-// `far`, the one hint of distance, as a person knows what lies across the island), and the piles
-// nearest it that hold what the work needs (a site's lack, what gives a supply a marked building
-// wants), wherever they lie (piles.ts `nearestPiles`), each by its id and kind, and what shows on them,
-// as numbers, with no positions or distances (never the islander itself); of the land's resources,
-// the nearest few of each kind with something to
-// take that it can walk to, wherever they are (resources.ts `nearestResources`: an islander knows
-// their island; never all of them), and those it stands at, each with what it gives and who is
-// going to it or at it; the work known to everyone (work.ts: the unfinished sites and the player's
-// marks, what each needs or gives, and who is on it); what answers each need, the
-// items whose use raises it and by how much (registry.ts ItemDef `answers`: `answers`, as people know
-// what quenches thirst); what gives each supply, the items and how much a piece (ItemDef
-// `supplies`: `supplies`, as people know what burns), beside the buildings that run on one, which
-// show whether they run, what they hold of it and what they lack (supply.ts); the places stood at and their
-// open `do` options; what others did to it
-// since its last thought (the words it heard, what was handed to it: Villager.noticed, each by
-// who, their name and the time); the body as one feels it: its needs and its health as whole
-// numbers, how warm it feels (FEELS: a word for where its body temperature stands, never the
+// "Perception"), its places the nearest first: the time; who it is; the places and people in sight
+// (within SIGHT, no occlusion yet), and the island's buildings wherever they are (the islanders
+// built them: what a store holds, while at it, else as it was when it was last there (`remembered`;
+// a store never stood at shows nothing: senses.ts); the options each offers and who is going to it
+// or at it, from afar; one out of sight marked `far`, the one hint of distance, as a person knows
+// what lies across the island), and the nearest piles of every item, wherever they lie (piles.ts
+// `nearestPiles`), each by its id and kind, and what shows on them, as numbers, with no positions
+// or distances (never the islander itself); of the land's resources, the nearest few of each kind
+// with something to take that it can walk to, wherever they are (resources.ts `nearestResources`:
+// an islander knows their island; never all of them), and those it stands at, each with what it
+// gives and who is going to it or at it; the work known to everyone (work.ts: the unfinished sites
+// and the player's marks, what each needs or gives, what others are bringing to it and who is on
+// it); what answers each need, the items whose use raises it and by how much (registry.ts ItemDef
+// `answers`: `answers`, as people know what quenches thirst); what gives each supply, the items and
+// how much a piece (ItemDef `supplies`: `supplies`, as people know what burns), beside the
+// buildings that run on one, which show whether they run, what they hold of it and what they lack
+// (supply.ts); the places stood at and their open `do` options; what happened to it and round it
+// lately (`recent`: senses.ts), the last of it what it is asked about, and the names of those it
+// tells of; what its mind keeps (mind.ts); the body as one feels it: its needs and its health as
+// whole numbers, how warm it feels (FEELS: a word for where its body temperature stands, never the
 // number), the states it is in by id (states.ts), its bag, what the bag weighs and what it can
-// carry (kilograms to a tenth: items.ts) and the action under way; and how the last action ended. Memory, hearing the leader and what starts a thought are designed
-// with the language model; until then the simulation asks for a thought whenever an islander has
-// nothing under way (Sim.ts), and forgets what it noticed once that thought's answer is acted on.
-
-/** what an islander sees round them (m): the whole island today */
-export const SIGHT = 20;
+// carry (kilograms to a tenth: items.ts) and the action under way; and what it can do now (`can`).
 
 /** What a tool did: its result, or why it could not. */
 export type ToolResult = ActionResult;
 
 export type ToolCall = ActionCall;
 
-/** A place in sight (or a building anywhere), by its id and kind, and what shows on it (a site's progress and what it still
- * needs; inside a chest, while at it; a pile's items; a person's name, age and what they are doing;
- * what a resource gives, by each way of taking, and who is going to it or at it; who is going to a
- * building or at it). A building also tells the `do` options it offers (`offers`), and one out of
- * sight is `far`. */
+/** A place in sight (or a building anywhere), by its id and kind, and what shows on it (a site's
+ * progress and what it still needs; what a store holds, or held when one was last there
+ * (`remembered`); a pile's items; a person's name, age and what they are doing; what a resource
+ * gives, by each way of taking, and who is going to it or at it; who is going to a building or at
+ * it, what others are bringing to it). A building also tells the `do` options it offers (`offers`),
+ * and one out of sight is `far`. */
 export interface SeenPlace {
 	place: string;
 	kind: string;
@@ -76,13 +91,17 @@ export interface SeenPlace {
 /** The game's time of a tick: the day counted from 1, and the time of day to the minute. */
 export type PerceivedTime = GameTime;
 
-/** Something another islander did to one, by who it was: words heard, or items handed over. */
-export type NoticedEvent = { who: EntityId; name: string; time: PerceivedTime; said: string } | { who: EntityId; name: string; time: PerceivedTime; gave: Items };
+/** Something that happened to an islander or round it (senses.ts), when; `unread`: words of the
+ * player's its mind has not read yet. */
+export interface RecentEvent { time: PerceivedTime; event: SimEvent; unread?: true }
 
 /** What an islander perceives. */
 export interface Perception {
 	/** the day counted from 1, and the time of day to the minute */
 	time: PerceivedTime;
+	/** who it is: its age in whole years */
+	self: { id: EntityId; name: string; sex: Villager[ 'sex' ]; age: number };
+	/** what is in sight and what it knows of, the nearest first */
 	seen: SeenPlace[];
 	/** the work known to everyone: the unfinished sites, then the player's marks (work.ts) */
 	work: Work[];
@@ -94,8 +113,13 @@ export interface Perception {
 	supplies: Record<string, Items>;
 	/** the places stood at (usually one; none between places) and the `do` options each offers now */
 	atHand: { place: string; options: string[] }[];
-	/** what others did to it since its last thought, oldest first */
-	noticed: NoticedEvent[];
+	/** what happened to it and round it, oldest first: the last is what it is asked about */
+	recent: RecentEvent[];
+	/** the islanders' names by id, the dead's included */
+	names: Record<EntityId, string>;
+	/** its documents and its plan (mind.ts), and the language it writes in (a tag: zh-CN) */
+	mind: Mind;
+	language: string;
 	/** the needs by id, 0..100 in whole numbers, in the order registered (registry.ts), then the
 	 * health (0..100, whole), how warm it feels, the states it is in by id, the bag, what it weighs
 	 * and what it can carry (kg, to a tenth), and the action under way (null: none); no need takes
@@ -110,8 +134,8 @@ export interface Perception {
 		loadLimit: number;
 		doing: ActionCall | null;
 	};
-	/** how the last action ended; null before the first */
-	last: ActionOutcome | null;
+	/** what it can do now (activities.ts), what is under way marked `doing` */
+	can: Choice[];
 }
 
 /** How warm a body feels: its body temperature told as a word, by the lines of FEELS. */
@@ -131,40 +155,58 @@ function feeling( temperature: number ): Feeling {
 
 }
 
-/** What decides for the islanders (Sim.agent): tool calls now, or later through a Promise. It is
- * told whom it thinks for (the islander's id: an agent keeps a memory per islander). */
+/** An answer to what to do now: the id of an entry of the list (none: go on as before), and whether
+ * the mind is to be asked, to say something or to think. */
+export interface Choosing { id?: string; mind?: 'speak' | 'think' }
+
+/** What decides for the islanders (see the header; Sim.agent). It is told whom it decides for. An
+ * answer promised has to come or fail, however late: until it does, that islander is not asked the
+ * same question again, so an agent that waits on something gives up by itself. */
 export interface Agent {
-	think( perception: Perception, who: EntityId ): ToolCall[] | Promise<ToolCall[]>;
-	/** whether it hears the player's words: the game asks it for a thought as they are said
-	 * (Session.speak, Session.takeHeard); the stand-in does not */
-	readonly hears?: boolean;
+	choose( perception: Perception, who: EntityId ): Choosing | Promise<Choosing>;
+	/** the mind's answer, told why it is asked; none: the islanders have no mind, and the player's
+	 * words go unanswered */
+	think?( perception: Perception, who: EntityId, why: readonly MindReason[] ): ToolCall[] | Promise<ToolCall[]>;
 }
 
 /** The perception hook: what an islander perceives now (copies: the agent cannot touch the state). */
 export function perceive( sim: Sim, body: Villager ): Perception {
 
+	const p = sense( sim, body );
+	p.can = choicesFor( sim, body, p );
+	return p;
+
+}
+
+// what it perceives, without the list made from it
+function sense( sim: Sim, body: Villager ): Perception {
+
 	const places = placesFor( sim, body );
 	const here = placesAt( sim, body, places );
-	const seen: SeenPlace[] = [];
+	const found: { at: Place; as: SeenPlace }[] = [];
 	const buildings = new Set( sim.state.buildings.map( ( b ) => b.id ) );
 	const on = onPlaces( sim );
 	for ( const place of places ) {
 
 		const far = place.distance( body.pos ) > SIGHT;
 		if ( far && ! buildings.has( place.id ) ) continue;
-		let shows = place.shows( here.includes( place ) );
+		const isHere = here.includes( place );
+		let shows = place.shows( isHere );
 		if ( ! buildings.has( place.id ) ) {
 
-			seen.push( shows ? { place: place.id, kind: place.kind, shows } : { place: place.id, kind: place.kind } );
+			found.push( { at: place, as: shows ? { place: place.id, kind: place.kind, shows } : { place: place.id, kind: place.kind } } );
 			continue;
 
 		}
-		// a building: who is on it, the options it offers, whether it is out of sight
-		const by = on.get( place.id );
+		// a building: what it held when last seen, who is on it, what others bring to it, the options
+		// it offers, whether it is out of sight
+		const kept = isHere ? undefined : body.stores[ place.id ], by = on.get( place.id ), coming = comingTo( sim, place.id, body.id );
+		if ( kept ) shows = { ...shows, items: kept.items, room: kept.room, remembered: true };
 		if ( by ) shows = { ...shows, by };
+		if ( Object.keys( coming ).length > 0 ) shows = { ...shows, coming };
 		const building: SeenPlace = shows ? { place: place.id, kind: place.kind, shows, offers: Object.keys( place.options ) } : { place: place.id, kind: place.kind, offers: Object.keys( place.options ) };
 		if ( far ) building.far = true;
-		seen.push( building );
+		found.push( { at: place, as: building } );
 
 	}
 	// the land's resources: the nearest with something to take, then those stood at
@@ -175,38 +217,35 @@ export function perceive( sim: Sim, body: Villager ): Perception {
 		if ( known.has( place.id ) ) continue;
 		known.add( place.id );
 		const by = on.get( place.id );
-		seen.push( { place: place.id, kind: place.kind, shows: by ? { ...place.shows( false ), by } : place.shows( false )! } );
+		found.push( { at: place, as: { place: place.id, kind: place.kind, shows: by ? { ...place.shows( false ), by } : place.shows( false )! } } );
 
 	}
-	// the piles nearest it that hold what the work needs (a site's lack, what gives a supply a
-	// building wants), wherever they lie
-	const work = workOf( sim, on ), seenIds = new Set( seen.map( ( s ) => s.place ) ), supplies = suppliesKnown();
-	const wanted = work.flatMap( ( w ) => [ ...Object.keys( w.needs ?? {} ), ...Object.keys( w.wants ?? {} ).flatMap( ( s ) => Object.keys( supplies[ s ] ?? {} ) ) ] );
-	for ( const item of new Set( wanted ) ) for ( const pile of nearestPiles( sim, item, body.pos ) ) {
+	// the piles nearest it of every item, wherever they lie
+	const seenIds = new Set( found.map( ( f ) => f.at.id ) );
+	for ( const { id: item } of itemKinds() ) for ( const pile of nearestPiles( sim, item, body.pos ) ) {
 
 		if ( seenIds.has( pile.id ) ) continue;
 		seenIds.add( pile.id );
 		const place = pileById( sim, pile.id )!;
-		seen.push( { place: place.id, kind: place.kind, shows: place.shows( here.some( ( h ) => h.id === pile.id ) )! } );
+		found.push( { at: place, as: { place: place.id, kind: place.kind, shows: place.shows( here.some( ( h ) => h.id === pile.id ) )! } } );
 
 	}
-	const startHour = sim.state.systems.clock.startHour;
-	const noticed = body.noticed.map( ( n ): NoticedEvent => {
-
-		const by = { who: n.who, name: sim.nameOf( n.who ) ?? n.who, time: timeOf( n.tick, startHour ) };
-		return 'said' in n ? { ...by, said: n.said } : { ...by, gave: n.gave };
-
-	} );
+	const seen = found.map( ( { at, as } ) => ( { d: at.distance( body.pos ), as } ) ).sort( ( a, b ) => a.d - b.d ).map( ( { as } ) => as );
+	const clock = sim.state.systems.clock;
 	return structuredClone( {
-		time: timeOf( sim.state.systems.clock.tick, startHour ),
+		time: timeOf( clock.tick, clock.startHour ),
+		self: { id: body.id, name: body.name, sex: body.sex, age: Math.floor( ageOf( body, clock.tick ) ) },
 		seen,
-		work,
+		work: workOf( sim, on, body.id ),
 		answers: answersOf(),
-		supplies,
+		supplies: suppliesKnown(),
 		atHand: here.map( ( p ) => ( { place: p.id, options: Object.keys( p.options ).filter( ( o ) => p.options[ o ].open( sim ) ) } ) ),
-		noticed,
+		recent: body.recent.map( ( { event, unread } ) => unread ? { time: timeOf( event.tick, clock.startHour ), event, unread } : { time: timeOf( event.tick, clock.startHour ), event } ),
+		names: Object.fromEntries( [ ...sim.state.villagers, ...sim.state.systems.life.dead ].map( ( v ) => [ v.id, v.name ] ) ),
+		mind: body.mind,
+		language: sim.state.systems.language.tag,
 		body: { ...perceivedNeeds( body ), health: Math.round( body.health ), feels: feeling( body.temperature ), states: sim.statesOf( body ).map( ( s ) => s.id ), bag: body.bag, load: tenth( weightOf( body.bag ) ), loadLimit: tenth( sim.loadLimit( body ) ), doing: body.action?.call ?? null },
-		last: body.last,
+		can: [],
 	} );
 
 }
@@ -232,9 +271,20 @@ function perceivedNeeds( body: Villager ): Record<string, number> {
 
 }
 
-/** The entrance: an agent's answer for an islander (by id), checked and run call by call, in
- * order; each refused call gets its reason. */
-export function act( sim: Sim, who: EntityId, calls: unknown ): ToolResult[] {
+const CHOOSE = { id: { type: 'text' } } as const;
+
+/** The tools of the entrance: the five actions, picking something from the list (`choose`), and the
+ * mind's: say, and the two that rewrite what it keeps. */
+export const TOOLS: ReadonlyMap<string, Pick<Tool, 'args' | 'mind'>> = new Map<string, Pick<Tool, 'args' | 'mind'>>( [
+	...ACTIONS,
+	[ 'choose', { args: CHOOSE } ],
+	[ 'plan', plan ],
+	[ 'write', write ],
+] );
+
+/** The entrance: calls for an islander (by id), checked and run one by one, in order; each refused
+ * call gets its reason. `from` the mind, only the mind's tools are taken. */
+export function act( sim: Sim, who: EntityId, calls: unknown, from?: 'mind' ): ToolResult[] {
 
 	if ( ! Array.isArray( calls ) ) return [ refuseFor( sim, who, { tool: '' }, 'an answer is a list of tool calls' ) ];
 	// every entry gets its result, in order (Array.from: a gap is a call that names no tool)
@@ -243,21 +293,39 @@ export function act( sim: Sim, who: EntityId, calls: unknown ): ToolResult[] {
 		const call: { tool?: unknown; args?: unknown } = typeof given === 'object' && given !== null ? given : {};
 		const name = call.tool;
 		if ( typeof name !== 'string' || name === '' ) return refuseFor( sim, who, { tool: '' }, 'a call names its tool' );
-		const tool = ACTIONS.get( name );
+		const tool = TOOLS.get( name );
 		if ( ! tool ) return refuseFor( sim, who, { tool: name }, `there is no tool called ${ name }` );
 		const body = sim.villager( who );
 		if ( ! body ) return refuse( sim, null, who, { tool: name }, `${ who } is not on the island`, tool.mind );
+		if ( from === 'mind' && ! tool.mind ) return refuse( sim, body, who, { tool: name }, 'the mind does not move the body', true );
 		const checked = checkArgs( name, tool.args, call.args );
-		if ( ! checked.ok ) return refuse( sim, body, who, { tool: name }, checked.reason, tool.mind );
-		return run( sim, body, name, tool, checked.args );
+		if ( ! checked.ok ) return refuseFor( sim, who, { tool: name }, checked.reason, tool.mind );
+		if ( name === 'choose' ) {
+
+			const { id } = checked.args as { id: string }, chosen = choose( sim, body, id, sense( sim, body ) );
+			return chosen.ok ? chosen : refuse( sim, body, who, { tool: name }, chosen.reason, true );
+
+		}
+		// an action from outside any activity that begins takes the body over from the one under way;
+		// one refused is nothing to that activity
+		const { last, activity } = body, result = run( sim, body, name, tool as Tool, checked.args );
+		if ( ! tool.mind && activity ) {
+
+			if ( result.ok ) interruptActivity( sim, body, `told to ${ name }` );
+			else body.last = last;
+
+		}
+		return result;
 
 	} );
 
 }
 
-// a call refused before its tool is known: perceived by the islander when they are on the island
-function refuseFor( sim: Sim, who: EntityId, call: ActionCall, reason: string ): ToolResult {
+// a call refused before its tool is known: how the last action ended, for an islander at no
+// activity
+function refuseFor( sim: Sim, who: EntityId, call: ActionCall, reason: string, mind = false ): ToolResult {
 
-	return refuse( sim, sim.villager( who ) ?? null, who, call, reason );
+	const body = sim.villager( who ) ?? null;
+	return refuse( sim, body, who, call, reason, mind || ( body !== null && body.activity !== null ) );
 
 }

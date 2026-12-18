@@ -33,7 +33,8 @@ header.
    - an option at a kind of place (`OptionDef`, with `open`, `start`, `holds` when standing at the
      place is not enough, `during` and `finish`, `marked` when the player may mark a building for
      it, [marks.ts](../marks.ts), and its `motion`: the class of movement the body makes while it
-     runs, one of the few every job shares, which only the view reads);
+     runs, one of the few every job shares, which only the view reads, and `unaware` when whoever
+     does it hears and sees nothing: sleep);
    - a kind of building (`BuildingDef`: its footprint, its work, its store, and the `materials` a
      site takes before it is worked on, [build.ts](build.ts)); a facility also says the supply it
      runs on, how much it uses an hour and the most it holds (`runs`), and what it does while it
@@ -51,6 +52,15 @@ header.
      small, the `sizes` it grows through, a step each `regrow`, and its `motion`, as an option's
      ([gather.ts](gather.ts), [fell.ts](fell.ts)).
 
+   - an activity (`ActivityDef`, [activities.ts](../activities.ts)): something a person would name,
+     which an islander can set out to do. Its `list` says, from the perception alone, what of it can
+     be done now, an entry for every choice between things that differ, each with its `args`; its
+     `step` says which action comes next from where the world truly stands, or that it is done or
+     cannot be done. What can be done is listed whether it is wise or not. New content most often
+     needs none: an item with a use, a way of taking, a site's material or a supply is on the list
+     through the activities there are ([use.ts](use.ts), [take.ts](take.ts), [build.ts](build.ts),
+     [feed.ts](feed.ts)). [carrying.ts](carrying.ts) has what the steps share.
+
    It changes items only through the items system (`transfer`, `bring`, `spend`). It checks counts
    first, and that the items fit by weight (`fits`: a bag holds its islander's load limit), and
    refuses with a reason of its own. It changes needs through `raiseNeed`.
@@ -61,7 +71,8 @@ header.
    layers](../../../../docs/reference/architecture-rules.md#rule-9-presentation-by-outcome-and-event-category-with-a-default),
    rule 9).
    - Words: keys by its id in [zh-CN.json](../../ui/i18n/zh-CN.json) (`item`, `unit`,
-     `need`, `place`, `doing.do`, `record.need`).
+     `need`, `place`, `doing.do`, `record.need`, and `activity` for an activity, by its use, way or
+     length and by where its item comes from).
    - A need's icon and colour: [ui/data/needs.ts](../../ui/data/needs.ts).
    - An item's row among the resources the build bar's costs name:
      [ui/data/resources.ts](../../ui/data/resources.ts).
@@ -86,6 +97,8 @@ header.
      felling, a tree's growing back or a bed: `node tools/game/verify-felling.mjs`, on the page's
      world and with `--world 2:small`; a supply, a facility, feeding or warmth: `node
      tools/game/verify-supply.mjs`.
+   - An activity, an event an islander should learn of, or anything of the list:
+     `node tools/game/verify-agent.mjs`.
    - `node tools/game/verify-i18n.mjs` and `npm run typecheck`.
    - A run of `tools/game/play-game.mjs` with the stand-in agent (`--agent standin`, the default).
      Its transcript, timeline and summary show the content played, moved between bags and recorded,
@@ -94,6 +107,6 @@ header.
      after, byte for byte. To see what a state or a need does to someone, set them up with
      `--body`, `--air` and `--forbid` and draw the run's curves with `tools/game/plot-curves.mjs`.
 
-   The stand-in agent (`packages/game/sim/standin.ts`) plays only the content it is written for. An
-   agent that reads its perception (the needs, the bag, the options at hand) meets new content there
-   with no change to the agent.
+   The stand-in agent (`packages/game/sim/standin.ts`) picks from the list of activities, so a new
+   item or building reaches it through the activities there are, and a new kind of activity does not
+   until its rules name it.

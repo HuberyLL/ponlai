@@ -29,7 +29,7 @@ export const BED_SLEEP = 1.5;
 
 register( {
 	buildings: [ { id: 'bed', radius: BED_RADIUS, work: BED_WORK, materials: { log: BED_LOGS, culm: BED_CULMS } } ],
-	options: [ { id: 'sleep', at: 'bed', make: ( bed: BuildingState ) => sleepOption( BED_SLEEP * SLEEP_PER_DAY, ( sim, body ) => {
+	options: [ { id: 'sleep', at: 'bed', unaware: true, make: ( bed: BuildingState ) => sleepOption( BED_SLEEP * SLEEP_PER_DAY, ( sim, body ) => {
 
 		const sleeper = sim.state.villagers.find( ( v ) => v !== body && v.action?.call.tool === 'do' && ( v.action.call.args as { action?: unknown; place?: unknown } ).place === bed.id && ( v.action.call.args as { action?: unknown } ).action === 'sleep' );
 		return sleeper ? `${ sleeper.name } sleeps in ${ bed.id }` : null;

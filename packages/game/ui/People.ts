@@ -14,10 +14,11 @@ import { Space } from './Space.ts';
 //   thing that is red on their card (Body.ts `troubles`: a critical need, cold, hot, ill or near
 //   death), several side by side in one fixed order, tighter from afar and never fewer. Where the
 //   rows of islanders standing together would lie over each other, the farther ones rise. An icon comes and goes with its width, so the others slide and none jumps.
-// - Thinking (a thought in flight, Sim.thinking, after hearing the player): the characters heard
+// - Thinking (its mind asked, Sim.thinking, after hearing the player): the characters heard
 //   circle the head, at most six at a time, the whole line taking turns as each passes behind the
-//   head; words heard meanwhile wait for the next thought. Only an agent that hears keeps the
-//   characters that land (Game.hears): the stand-in's islanders hear none.
+//   head; words heard meanwhile wait for the next thought. Only an islander whose mind hears keeps
+//   the characters that land (Game.hears): the stand-in's islanders have none, and no one hears
+//   asleep.
 // - Speaking (an islander's `said` event, sim/events.ts, heard through Game.listen: the latest
 //   line each islander said, never the state polled): the characters pop out of the mouth one at a time, each
 //   swinging open to face the viewer, sized by the figure's size on screen; the line holds 2.5 s
@@ -160,17 +161,17 @@ export class People {
 	}
 
 	/** A character of the player's `line` (UiShared.lines) has sunk into an islander's head: it is
-	 * heard, by an agent that hears. */
+	 * heard, by a mind that hears (Game.hears). */
 	hear( id: EntityId, c: string, line: number ): void {
 
 		const m = this.marks.get( id );
-		if ( m && this.shared.game.hears() && ! /[，。！？、；：,.!?;:\s]/.test( c ) ) m.heard.push( { c, line } );
+		if ( m && this.shared.game.hears( id ) && ! /[，。！？、；：,.!?;:\s]/.test( c ) ) m.heard.push( { c, line } );
 
 	}
 
 	update(): void {
 
-		const shared = this.shared, sim = shared.game.sim, frame = ++ this.frame, hears = shared.game.hears();
+		const shared = this.shared, sim = shared.game.sim, frame = ++ this.frame;
 		// the interface's size in its own pixels (the window's, over its scale)
 		const w = innerWidth / shared.k, h = innerHeight / shared.k;
 		this.space.update( w, h );
@@ -185,8 +186,8 @@ export class People {
 			flag( m.talkBox, 'hidden', ! m.shown );
 			if ( m.shown ) css( m.root, 'transform', `translate(${ m.x.toFixed( 1 ) }px,${ m.y.toFixed( 1 ) }px)` );
 			this.alerts( m, v );
-			// (an agent that does not hear, put in its slot, keeps nothing heard for the next that does)
-			if ( ! hears && m.heard.length > 0 ) m.heard = [];
+			// (what landed on one who hears no more, asleep or without a mind, is not thought over)
+			if ( m.heard.length > 0 && ! sim.thinking( v.id ) && ! shared.game.hears( v.id ) ) m.heard = [];
 			this.thinking( m, sim.thinking( v.id ) );
 			this.talking( m, v );
 		}

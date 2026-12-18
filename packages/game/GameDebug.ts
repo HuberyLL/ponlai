@@ -6,9 +6,10 @@ import type { Game } from './Game.ts';
 import { IMPORT_LIMIT } from './save.ts';
 import { groundPoint, pointerRay } from './pick.ts';
 import { describeCall } from './sim/actions.ts';
+import { activityId } from './sim/activities.ts';
 import { tickAt } from './sim/clock.ts';
 import { needs } from './sim/registry.ts';
-import type { Agent, Perception, ToolCall } from './sim/agent.ts';
+import type { Perception, ToolCall } from './sim/agent.ts';
 import { StandInAgent } from './sim/standin.ts';
 import type { EntityId } from './sim/types.ts';
 import { PLACEHOLDER_DAYS, PLACEHOLDER_NAMES, PLACEHOLDER_SKIES } from './ui/data/record.ts';
@@ -34,29 +35,19 @@ import { LOCALES, locale, setLocale } from './ui/i18n/i18n.ts';
 // placeholder answers of the hearing agent
 const REPLIES = [ '好，这就去。', '知道了。', '箱子放哪儿？', '我先喝口水，马上就来。', '嗯。', '鱼够不够？' ];
 
-// An agent for seeing the interface's speech at work until the language model hears the player: it
-// hears (Agent.hears), thinks over what it heard for a while (the thinking ring shows: two seconds
-// and 0.3 s a character, at most seven) and answers with a placeholder line; otherwise it thinks as
-// the stand-in does.
-class HearingAgent implements Agent {
+// An agent for seeing the interface's speech at work until a language model hears the player: it
+// chooses as the stand-in does, and has a mind that thinks over what it heard for a while (the
+// thinking ring shows: two seconds and 0.3 s a character, at most seven) and answers the player
+// with a placeholder line.
+class HearingAgent extends StandInAgent {
 
-	readonly hears = true;
-	private readonly game: Game;
-	private readonly inner = new StandInAgent();
 	private replies = 0;
 
-	constructor( game: Game ) {
+	think( p: Perception ): Promise<ToolCall[]> {
 
-		this.game = game;
-
-	}
-
-	think( perception: Perception, who: EntityId ): ToolCall[] | Promise<ToolCall[]> {
-
-		if ( ! this.game.hasHeard( who ) ) return this.inner.think( perception );
-		const heard = Array.from( this.game.takeHeard( who ).join( '' ) ).length;
+		const heard = p.recent.reduce( ( n, { event, unread } ) => unread && event.kind === 'said' ? n + Array.from( event.words ).length : n, 0 );
 		const words = REPLIES[ this.replies ++ % REPLIES.length ];
-		return new Promise( ( resolve ) => setTimeout( () => resolve( [ { tool: 'say', args: { words } } ] ), Math.min( 7000, 2000 + 300 * heard ) ) );
+		return new Promise( ( resolve ) => setTimeout( () => resolve( [ { tool: 'say', args: { words, to: 'player' } } ] ), Math.min( 7000, 2000 + 300 * heard ) ) );
 
 	}
 
@@ -146,7 +137,7 @@ export class GameDebug {
 		const ui = folder.addFolder( 'Interface' );
 		ui.add( { many: false }, 'many' ).name( 'many rows (x3)' ).onChange( ( many: boolean ) => game.ui?.setMany( many ) );
 		ui.add( { days: () => this.placeholderDays() }, 'days' ).name( 'placeholder days' );
-		ui.add( { hearing: false }, 'hearing' ).name( 'hearing agent' ).onChange( ( on: boolean ) => game.setAgent( on ? new HearingAgent( game ) : new StandInAgent() ) );
+		ui.add( { hearing: false }, 'hearing' ).name( 'hearing agent' ).onChange( ( on: boolean ) => game.setAgent( on ? new HearingAgent() : new StandInAgent() ) );
 		let line = 0;
 		ui.add( { say: () => this.say( game.say( f.islander, REPLIES[ line ++ % REPLIES.length ] ) ?? 'Said' ) }, 'say' ).name( 'inspected islander says a line' );
 		// the registered needs in turn to these values: one low and one critical, both critical
@@ -202,7 +193,7 @@ export class GameDebug {
 		f.population = `${ sim.population() } islanders`;
 		const v = sim.state.villagers.find( ( o ) => o.id === f.islander );
 		f.position = v ? `${ v.pos.x.toFixed( 1 ) }, ${ v.pos.z.toFixed( 1 ) }` : '';
-		f.doing = v ? ( v.action ? describeCall( v.action.call ) : v.path ? 'walking' : 'standing' ) : '';
+		f.doing = v ? ( v.activity ? `${ activityId( v.activity.does, v.activity.args ) }: ` : '' ) + ( v.action ? describeCall( v.action.call ) : v.path ? 'walking' : 'standing' ) : '';
 		f.thinking = v ? sim.thinking( v.id ) : false;
 		for ( const c of this.folder.controllersRecursive() ) c.updateDisplay();
 

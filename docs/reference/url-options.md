@@ -856,8 +856,9 @@ left and right arrows step a frame. While the page is paused, the motion stays a
     page, and written into the address's `lang`).
   - The stand-in agent (`packages/game/sim/standin.ts`) thinks for the islander by default.
 - `window.__PONLAI__.game` is the Game object for the console:
-  - `.sim`; `act( id, calls )`: tool calls for an islander, `[ { tool, args } ]`, the five actions,
-    through the same entry point as an agent's answer; `listen( fn )`: the simulation's events as
+  - `.sim`; `act( id, calls )`: tool calls for an islander, `[ { tool, args } ]`, through the
+    same entry point as an agent's answer (`choose` with an `id` of the list, or one of the five
+    actions); `listen( fn )`: the simulation's events as
     they come; `setAgent( agent )`: kept across a load, `null` leaves the islander idle.
   - `think( id )`, `walkTo( id, x, z )`, and `placeBlueprint( kind, x, z )`: a building of a kind,
     `'chest'`, any number of them, each with an id such as `chest1`; it returns the reason it

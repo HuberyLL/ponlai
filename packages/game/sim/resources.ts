@@ -21,6 +21,10 @@ import type { Items, ResourceAmount, SimSystems, Vec2 } from './types.ts';
 // (`list`). This module names no kind: what can be taken from a kind, and how, is its ways of taking
 // (registry.ts YieldDef, the game's in content/).
 //
+// What grows in one stand, listed as several resources, is a patch (the island's
+// world/ResourcePatches.ts, given with the roster; `patchOf`: a bamboo grove's clumps): the player
+// marks it whole (marks.ts), while each clump keeps its own amounts and is stood at by itself.
+//
 // Two amounts. A resource's own (`left`, in units: an outcrop's stones, a clump's culms, a tree's
 // 1) falls as it is taken, and decides whether its blocks stand: a block stands while more than its
 // `over` is left (ResourceBlock), and a standing block blocks its ground on the grid
@@ -106,13 +110,15 @@ export class Resources {
 	private readonly byId: Map<string, Resource>;
 	private readonly parts: Readonly<Record<string, readonly number[]>>;
 	private readonly state: SimSystems[ 'resources' ];
+	private readonly patches = new Map<string, readonly string[]>();
 
-	constructor( roster: readonly Resource[], parts: Readonly<Record<string, readonly number[]>>, state: SimSystems[ 'resources' ] ) {
+	constructor( roster: readonly Resource[], parts: Readonly<Record<string, readonly number[]>>, state: SimSystems[ 'resources' ], patches: readonly ( readonly string[] )[] = [] ) {
 
 		this.list = roster;
 		this.byId = new Map( roster.map( ( r ) => [ r.id, r ] ) );
 		this.parts = parts;
 		this.state = state;
+		for ( const patch of patches ) for ( const id of patch ) this.patches.set( id, patch );
 
 	}
 
@@ -120,6 +126,14 @@ export class Resources {
 	get( id: string ): Resource | undefined {
 
 		return this.byId.get( id );
+
+	}
+
+	/** The clumps of the patch a resource grows in, itself among them, in the roster's order; null for
+	 * one that stands singly (the island's world/ResourcePatches.ts). */
+	patchOf( id: string ): readonly string[] | null {
+
+		return this.patches.get( id ) ?? null;
 
 	}
 
@@ -488,6 +502,24 @@ export function reachable( sim: Sim, r: Resource ): boolean {
 export function offers( sim: Sim, r: Resource ): boolean {
 
 	return yieldsOf( r.kind ).some( ( y ) => refusal( sim, r, y ) === null );
+
+}
+
+/** The resource nearest a point that a way of taking can take something from now and that can be
+ * walked to: of those named (`ids`), else of the whole kind. Null when there is none. */
+export function nearestTaking( sim: Sim, p: Vec2, y: YieldDef, ids?: readonly string[] ): Resource | null {
+
+	let best: Resource | null = null, least = Infinity;
+	for ( const r of ids ? ids.map( ( id ) => sim.resources.get( id )! ) : sim.resources.list ) {
+
+		if ( r.kind !== y.of || sim.resources.available( r, y ) === 0 ) continue;
+		const d = planar( r.x - p.x, r.z - p.z );
+		if ( d >= least || ! reachable( sim, r ) ) continue;
+		[ best, least ] = [ r, d ];
+
+	}
+
+	return best;
 
 }
 

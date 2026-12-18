@@ -82,14 +82,27 @@
 			"follow": "Following {{place}}",
 			"gather": "Gathering {{item}}",
 			"fell": "Felling {{place}}",
-			"feed": "Adding fuel to the {{place}}",
-			"sleepIn": "Asleep in the {{place}}"
+			"feed": "Adding fuel to the {{place}}"
+		}
+	},
+	"activity": {
+		"marked": "{{place}} marked",
+		"use": {
+			"drink": { "bag": "Drinking from a {{item}} carried", "ground": "Drinking from a {{item}} off the ground", "store": "Drinking from a {{item}} out of the {{from}}" },
+			"other": { "bag": "Using a {{item}} carried", "ground": "Using a {{item}} off the ground", "store": "Using a {{item}} out of the {{from}}" }
 		},
-		"bring": "Bringing {{item}} to the {{place}}",
-		"drop": "Putting down {{item}}",
-		"pickUp": "Picking up {{item}}",
-		"carry": "Carrying {{item}}",
-		"carryTo": "Carrying {{item}} to the {{place}}"
+		"take": { "gather": "Gathering {{item}} from {{place}}", "fell": "Felling {{place}}", "other": "Taking {{item}} from {{place}}" },
+		"bring": { "bag": "Bringing the {{item}} carried to the {{place}} site", "ground": "Bringing {{item}} from the ground to the {{place}} site", "store": "Bringing {{item}} from the {{from}} to the {{place}} site" },
+		"build": { "other": "Building the {{place}}" },
+		"feed": { "bag": "Feeding the {{place}} the {{item}} carried, until full", "ground": "Feeding the {{place}} a load of {{item}} from the ground", "store": "Feeding the {{place}} a load of {{item}} from the {{from}}" },
+		"sleep": { "ground": "Sleeping on the ground", "other": "Sleeping in the {{place}}" },
+		"goto": { "other": "Going over to {{place}}" },
+		"follow": { "other": "Following {{place}}" },
+		"give": { "other": "Giving {{place}} one of the {{item}}" },
+		"store": { "other": "Putting the {{item}} in the {{place}}" },
+		"pick": { "ground": "Picking up all the {{item}} that can be carried from the ground", "store": "Taking all the {{item}} that can be carried out of the {{from}}" },
+		"drop": { "other": "Putting down the {{item}}" },
+		"wait": { "short": "Resting a moment", "long": "Resting a while" }
 	},
 	"speak": {
 		"title": "Speak"
@@ -164,6 +177,7 @@
 		"more": "{{mark}} +{{count}}",
 		"you": "You, {{to}}",
 		"toAll": "to everyone",
+		"toYou": "to you",
 		"toSome": "to {{names}}",
 		"landings_one": "{{count}} came ashore",
 		"landings_other": "{{count}} came ashore",
@@ -572,6 +586,9 @@
 		"stone": "an outcrop",
 		"pile": "the {{item}}"
 	},
+	"patch": {
+		"bamboo": "a bamboo grove"
+	},
 	"way": {
 		"gather": { "name": "Gather", "marked": "Marked for gathering", "by": "{{name}} is gathering here", "gives": "What gathering gives now.", "spent": "Nothing to gather now" },
 		"fell": { "name": "Fell", "marked": "Marked for felling", "by": "{{name}} is felling here", "gives": "What felling gives now.", "spent": "Nothing to fell now" }
@@ -584,6 +601,7 @@
 		"onWay": "{{count}} on the way",
 		"cancel": "Cancel",
 		"unmark": "Cancel: {{way}}",
+		"whole": "{{way}} the grove",
 		"unreachable": "Out of reach",
 		"growing": "A young tree, still growing",
 		"asleep": "{{name}} is asleep in it",

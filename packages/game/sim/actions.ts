@@ -1,6 +1,7 @@
 import { bagOf, count, spend, takeMoves, watchMoves } from './items.ts';
 import { findPath, goalAt, placeGoal } from './path.ts';
 import { placeById, placesAt } from './places.ts';
+import { LINE_MOST, WAITING_MOST, speak } from './speech.ts';
 import type { DoArgs, Place, Start } from './places.ts';
 import { itemKind } from './registry.ts';
 import type { ArgsOf, Schema } from './schema.ts';
@@ -15,8 +16,9 @@ import type { ActionCall, ActionResult, ActionState, EntityId, Items, Outcome, V
 //
 //   go( { place } )      walk to a place or a person, named by its id, never a point (the body
 //                        finds the way, and keeps after a person who moves until beside them)
-//   say( { words } )     say something (heard within earshot: people.ts), alongside whatever the
-//                        body is doing
+//   say( { words, to? } ) say something, for whoever is near (or `to` one islander, or 'player';
+//                        heard within earshot all the same: senses.ts), alongside whatever the
+//                        body is doing, one line after another (speech.ts)
 //   wait( { seconds } )  stand for a while
 //   do( { action, place?, item?, count? } ) run an option of a place the islander stands at
 //                        (places.ts; the options registered at its kind: registry.ts): the one
@@ -30,7 +32,8 @@ import type { ActionCall, ActionResult, ActionState, EntityId, Items, Outcome, V
 // action with duration (walking, waiting, gathering, building, following) is Villager.action and
 // advances per tick (`advanceAction`); an instant one (use, put, take, give) is done at once. Every
 // call ends in one of a few outcomes (events.ts: done, failed, interrupted, refused, replaced),
-// which the next thought perceives in Villager.last and the session hears as an event; a tool's
+// which the activity it belongs to goes on from (Villager.last, activities.ts) and the session
+// hears as an event; a tool's
 // own result says whether the action began (or what it did, when instant).
 //
 // An action under way holds only while what it needs is still there: each timed tool declares
@@ -70,8 +73,8 @@ export type ToolRegistry = ReadonlyMap<string, Tool>;
 /** What a call that began with duration answers: its outcome comes when it ends. */
 const UNDER_WAY: ActionResult = { ok: true, value: 'under way' };
 
-/** An action ends (or an instant one is done, or one under way is replaced): the body stops, the
- * next thought perceives how (never a replacement: the new action's own outcome comes), and the
+/** An action ends (or an instant one is done, or one under way is replaced): the body stops, its
+ * activity goes on from how (never a replacement: the new action's own outcome comes), and the
  * session hears it. */
 function end( sim: Sim, body: Villager, call: ActionCall, outcome: Outcome, result: ActionResult, moved?: Record<EntityId, Items> ): ActionResult {
 
@@ -83,8 +86,8 @@ function end( sim: Sim, body: Villager, call: ActionCall, outcome: Outcome, resu
 
 }
 
-/** A call refused: it changes nothing and replaces nothing, but the next thought perceives why
- * (never a word's: speech is the mind's), and the session hears it. The body is null when the
+/** A call refused: it changes nothing and replaces nothing, but it is how the last action ended
+ * (`mind`: not so, a tool beside the body's actions), and the session hears it. The body is null when the
  * islander is no longer on the island (a late answer). */
 export function refuse( sim: Sim, body: Villager | null, who: EntityId, call: ActionCall, reason: string, mind = false ): ActionResult {
 
@@ -114,7 +117,7 @@ export function interruptAction( sim: Sim, body: Villager, reason: string ): voi
 // ------------------------------------------------------------------ the five actions
 
 const GO = { place: { type: 'text' } } as const;
-const SAY = { words: { type: 'text' } } as const;
+const SAY = { words: { type: 'text' }, to: { type: 'text', optional: true } } as const;
 const WAIT = { seconds: { type: 'positive' } } as const;
 const DO = { action: { type: 'text' }, place: { type: 'text', optional: true }, item: { type: 'text', optional: true }, count: { type: 'count', optional: true } } as const;
 const USE = { item: { type: 'text' }, use: { type: 'text', optional: true } } as const;
@@ -163,9 +166,9 @@ const say: Tool<typeof SAY> = {
 	mind: true,
 	start: ( sim, body, args ) => {
 
-		// heard by those within earshot: the people system hears the event (people.ts `notice`)
-		sim.emit( { kind: 'said', tick: sim.state.systems.clock.tick, who: body.id, words: args.words } );
-		return { ok: true, value: 'said it' };
+		const to = args.to === 'all' ? undefined : args.to;
+		if ( to === body.id || ( to !== undefined && to !== 'player' && ! sim.villager( to ) ) ) return { ok: false, reason: `there is nobody called ${ to } to say it to` };
+		return speak( sim, body, args.words, to ) ? { ok: true, value: 'said it' } : { ok: false, reason: `at most ${ WAITING_MOST } lines of ${ LINE_MOST } characters wait to be said` };
 
 	},
 };

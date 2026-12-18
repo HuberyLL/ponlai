@@ -2,7 +2,8 @@ import type { Effects } from './abilities.ts';
 import type { Attribute } from './attributes.ts';
 import type { Place, PlaceOption } from './places.ts';
 import type { Sim } from './Sim.ts';
-import type { ActionResult, Items, Villager } from './types.ts';
+import type { Perception } from './agent.ts';
+import type { ActionCall, ActionResult, ActivityState, Items, Villager } from './types.ts';
 
 // The game's content as registered definitions: needs, items, places, options, buildings and states.
 //
@@ -10,11 +11,11 @@ import type { ActionResult, Items, Villager } from './types.ts';
 // definitions"): a need, an item and its uses, a kind of place, an option at a place, a kind of
 // building, a state of the body and what it does (states.ts), a key of the body (body.ts), a way of
 // taking from a kind of the land's resources (resources.ts), a supply a building may run on
-// (supply.ts). Each is one definition, registered once
-// (`register`: the game's own in content/), and
-// the core reads them here by id or in order, never by name: the needs fall in Sim's tick by their
-// definitions, `use` runs an item's use, `do` an option of the place stood at, perception shows a
-// building's site and store. Adding a resource is adding definitions, never a change to the core.
+// (supply.ts), an activity an islander can set out to do (activities.ts). Each is one definition,
+// registered once (`register`: the game's own in content/), and the core reads them here by id or
+// in order, never by name: the needs fall in Sim's tick by their definitions, `use` runs an item's
+// use, `do` an option of the place stood at, perception shows a building's site and store. Adding a
+// resource is adding definitions, never a change to the core.
 //
 // Rules: ids are unique within their category, and the order of registration is the order the
 // core reads them in (the needs' order in the body and its perception, the options' at a place,
@@ -104,6 +105,41 @@ export interface OptionDef<S = never> {
 	/** whether the player may mark a building for it, meaning "do it until it is no longer open"
 	 * (marks.ts); none: it cannot be marked */
 	marked?: boolean;
+	/** whoever is at it hears and sees nothing round them (senses.ts): asleep */
+	unaware?: true;
+}
+
+/** An activity as it can be done now, of one kind: its definition's arguments by name, and what
+ * the list tells of it beside its words. */
+export interface ActivityChoice {
+	args: Readonly<Record<string, string>>;
+	/** the item it uses or brings, where it does */
+	gives?: string;
+	/** the player asked for it (a mark: marks.ts) */
+	asked?: true;
+}
+
+/** What comes next of an activity: one of the five actions, or its end: done, why it cannot be
+ * done, or, when nobody wants it done any more (a mark cleared), why it is broken off. */
+export type ActivityStep = ActionCall | { end: 'done' } | { end: 'failed' | 'interrupted'; reason: string };
+
+/** Something an islander can set out to do, as a person would name it: take a branch to the fire,
+ * sleep in the bed (activities.ts). The rules list what can be done; the agent picks one; the
+ * rules carry it out with the five actions. */
+export interface ActivityDef {
+	id: string;
+	/** its arguments' names, in the order they stand in an activity's id, the broadest first; the one
+	 * called `place` is the place it is about, where others see the islander at work (work.ts) */
+	args: readonly string[];
+	/** every one of the kind that can be done now, as far as the islander knows, each that takes
+	 * another choice (which fire, which wood) apart; whether it would be wise is never asked here.
+	 * From the perception alone, so the list never knows more than the islander does. */
+	list( p: Perception ): ActivityChoice[];
+	/** The next step from where the world truly stands, asked each time the islander stands idle at
+	 * it: a walk, an action, or its end. `doing.load` is set to what it is bringing. */
+	step( sim: Sim, body: Villager, doing: ActivityState ): ActivityStep;
+	/** always on the list: never trimmed, set aside by a plan or held back after a failure */
+	always?: true;
 }
 
 /** A kind of building the player can place (buildings.ts). */
@@ -197,13 +233,14 @@ export interface Content {
 	states?: readonly StateDef[];
 	yields?: readonly YieldDef[];
 	supplies?: readonly SupplyDef[];
+	activities?: readonly ActivityDef[];
 }
 
 // the ids the perceived body holds beside the needs (agent.ts `perceive`)
 const BODY_KEYS = [ 'health', 'feels', 'states', 'bag', 'load', 'loadLimit', 'doing' ];
 // the body's core fields and the core's own keys (types.ts Villager, body.ts), which a key content
 // declares on the body may not take
-const CORE_FIELDS = [ 'id', 'name', 'look', 'sex', 'born', 'lifespan', 'pos', 'prev', 'facing', 'path', 'bag', 'action', 'last', 'noticed', 'needs', 'attributes', 'health', 'temperature' ];
+const CORE_FIELDS = [ 'id', 'name', 'look', 'sex', 'born', 'lifespan', 'pos', 'prev', 'facing', 'path', 'bag', 'action', 'last', 'needs', 'attributes', 'health', 'temperature', 'activity', 'couldNot', 'stores', 'recent', 'wake', 'speech', 'mind' ];
 
 const NEEDS: NeedDef[] = [];
 const ITEMS: ItemDef[] = [];
@@ -214,6 +251,7 @@ const BODY: BodyKeyDef[] = [];
 const STATES: StateDef[] = [];
 const YIELDS: YieldDef[] = [];
 const SUPPLIES: SupplyDef[] = [];
+const ACTIVITIES: ActivityDef[] = [];
 
 // throws when a definition's id is taken, in the list or among the others registered with it
 function check<T extends { id: string }>( list: readonly T[], defs: readonly T[] | undefined, what: string, same: ( a: T, b: T ) => boolean = ( a, b ) => a.id === b.id ): void {
@@ -279,6 +317,7 @@ export function register( content: Content ): () => void {
 		if ( [ ...OPTIONS, ...( content.options ?? [] ) ].some( ( o ) => o.id === y.id && o.at === y.of ) ) throw new Error( `The way of taking ${ y.id } is an option at ${ y.of } already` );
 
 	}
+	check( ACTIVITIES, content.activities, 'The activity' );
 	for ( const o of content.options ?? [] ) if ( YIELDS.some( ( y ) => y.id === o.id && y.of === o.at ) ) throw new Error( `The option ${ o.id } is a way of taking at ${ o.at } already` );
 	add( NEEDS, content.needs );
 	add( ITEMS, content.items );
@@ -289,6 +328,7 @@ export function register( content: Content ): () => void {
 	add( STATES, content.states );
 	add( YIELDS, content.yields );
 	add( SUPPLIES, content.supplies );
+	add( ACTIVITIES, content.activities );
 	return () => {
 
 		drop( NEEDS, content.needs );
@@ -300,6 +340,7 @@ export function register( content: Content ): () => void {
 		drop( STATES, content.states );
 		drop( YIELDS, content.yields );
 		drop( SUPPLIES, content.supplies );
+		drop( ACTIVITIES, content.activities );
 
 	};
 
@@ -353,6 +394,13 @@ export function optionsAt( at: string, subject: unknown ): Record<string, PlaceO
 export function markable( at: readonly string[], id: unknown ): boolean {
 
 	return OPTIONS.some( ( o ) => o.id === id && at.includes( o.at ) && o.marked === true );
+
+}
+
+/** Whether whoever is at an option hears and sees nothing (OptionDef `unaware`). */
+export function isUnaware( id: unknown ): boolean {
+
+	return OPTIONS.some( ( o ) => o.id === id && o.unaware === true );
 
 }
 
@@ -412,5 +460,19 @@ export function motionOf( id: unknown, at?: string ): Motion | undefined {
 export function supplyKinds(): readonly SupplyDef[] {
 
 	return SUPPLIES;
+
+}
+
+/** The activities, in the order registered. */
+export function activityDefs(): readonly ActivityDef[] {
+
+	return ACTIVITIES;
+
+}
+
+/** The activity with an id, or undefined. */
+export function activityDef( id: unknown ): ActivityDef | undefined {
+
+	return ACTIVITIES.find( ( a ) => a.id === id );
 
 }

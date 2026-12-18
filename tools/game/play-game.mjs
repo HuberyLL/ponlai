@@ -27,12 +27,11 @@
 //                   carries: `--body "M70:lifespan=200,attributes.athletics=40,bag.branch=2"
 //   --air C         the air's temperature fixed at C °C all game, in place of the island's
 //                   (Sim.airOverride)
-//   --forbid W:A[@d2 08:00] islander W (an id, or `all`) may not act A until the time given (for
-//                   the whole game without one): A is a tool (`use`, `go`, `wait`) or an option of
-//                   `do` (`sleep`, `gather`, `feed`). The stand-in is told and chooses something
-//                   else (sim/standin.ts); another agent's call of it is answered with a wait of
-//                   FORBIDDEN_WAIT instead. The transcript notes the first time (repeatable). This
-//                   is the player keeping someone from something, for a story
+//   --forbid W:A[@d2 08:00] islander W (an id, or `all`) may not do A until the time given (for
+//                   the whole game without one): A is a kind of activity (`sleep`, `feed`, `use`:
+//                   sim/activities.ts) or a way or a use of one (`gather`, `drink`). It is left
+//                   out of the list the agent chooses from; the transcript notes the first time
+//                   (repeatable). This is the player keeping someone from something, for a story
 //   --place K[@x,z] a blueprint of kind K placed at the start (repeatable), at world metres x, z;
 //                   without a point at the first open ground that takes it, outward from the
 //                   island's middle (as verify-game's chests)
@@ -49,11 +48,12 @@
 //   --agent A       `standin` (sim/standin.ts, the default), `none` (the islanders do only what
 //                   --act tells them), or a module's path: its `createAgent` or default export is
 //                   called with the context below and returns an Agent (or a Promise of one)
-//   --latency G     the game seconds an asynchronous thought takes (default 90: three real seconds
-//                   at the day clock's default 2880 s a game day, where a real second is 30 game
-//                   seconds)
-//   --thoughts      also write thoughts.jsonl: every thought, what the islander perceived and the
-//                   agent's answer (calls, or why it failed), for judging an agent offline
+//   --latency G     the game seconds an asynchronous answer takes (default 90: a real second and a
+//                   half at the day clock's default 1440 s a game day, where a real second is 60
+//                   game seconds)
+//   --thoughts      also write thoughts.jsonl: every question put to the agent (what to do, or its
+//                   mind's), what the islander perceived and the answer (or why it failed), for
+//                   judging an agent offline
 //   --out DIR       where the outputs go (default artifacts/play/<UTC stamp>/, git-ignored)
 //
 // What it guarantees. The game runs as the page runs it: in the page's own session around the
@@ -70,39 +70,38 @@
 //
 // With an agent that answers at once (the stand-in) the run is the simulation's own deterministic
 // game: the same options write the same files byte for byte (nothing in them depends on the wall
-// clock or the output folder). An asynchronous agent (a `think` that returns a Promise) never holds
-// up the page's world, so headless the world runs on for --latency game seconds after a thought is
-// asked and only then waits, however long the answer takes in real time, before it applies the
-// answer and steps on: the timing of every answer is a function of the options, and an agent whose
-// answers are a function of its perceptions plays a reproducible game too. An answer that comes
-// sooner in real time still lands at its tick.
+// clock or the output folder). An asynchronous agent (a `choose` or `think` that returns a Promise)
+// never holds up the page's world, so headless the world runs on for --latency game seconds after a
+// question is asked and only then waits, however long the answer takes in real time, before it
+// applies the answer and steps on: the timing of every answer is a function of the options, and an
+// agent whose answers are a function of its perceptions plays a reproducible game too. An answer
+// that comes sooner in real time still lands at its tick.
 //
-// The agent module's context: `heard( id )` and its session name `takeHeard( id )` (the leader's
-// words the islander heard since the last call, oldest first: Session.takeHeard), `hasHeard( id )`,
-// `islander( id )` (name, sex and age in years: perception never names the one it is for),
-// `note( id, text )` (a line of the agent's own in the transcript, e.g. its reasoning) and
-// `options` (this run's). An agent that keeps failing (MAX_FAILURES answers rejected in a row) ends
-// the run with exit 1, its outputs written.
+// The agent module's context: `note( id, text )` (a line of the agent's own in the transcript, e.g.
+// its reasoning) and `options` (this run's). An agent that keeps failing (MAX_FAILURES answers
+// rejected in a row) ends the run with exit 1, its outputs written.
 //
 // Output, in the --out folder: transcript.md (day by day: the record's entries in the words of the
 // record page, packages/game/ui/data/record.ts, the building one is about by its id, a death with
-// its cause; the islanders' actions with their outcomes (an interrupted one as `interrupted:
-// <reason>`; a lone one that took time, in game seconds), consecutive alike ones merged, what they
-// said, each state starting and ending, the agent's thoughts when it is asynchronous, the body every six game hours (needs, health, body
-// temperature, states, walking speed) with the air's temperature, and a table per day),
-// timeline.json (each game hour, the air's temperature and every islander's position, body keys,
-// states, abilities, bag and action), curves.json (every CURVE_MINUTES game minutes, the air's
-// temperature and each islander's numbers, by their body key's path:
-// `needs.satiety`, `health`, `temperature`, then `load` and `loadLimit` (kg) and `walk` (the walking
-// speed as a share of an ordinary adult's, the load's slowing included); and each state it was in,
-// from and to: for tools/game/plot-curves.mjs), summary.json (per islander its attributes, its walking speed at the
-// start, the share of time by activity, each need's lowest, mean and highest, each item's flows by
-// the call that moved it, thoughts; the dead with their causes, the buildings, when they were
-// placed and built and, for a kind that runs on a supply, what they hold of it at the end
-// (sim/supply.ts), the island's stock, what lies on the ground, the record's entries by kind),
-// record.json (the record as a save holds it) and, with --thoughts, thoughts.jsonl (a line per
-// thought: who, when it was asked and answered, the perception and the calls; about 1 MB for four
-// islanders over five days). On stdout a line per day played and a short summary; errors on stderr.
+// its cause; what each islander sets out to do, by its id (sim/activities.ts), and how it ended
+// unless it was done; the islanders' actions with their outcomes (an interrupted one as
+// `interrupted: <reason>`; a lone one that took time, in game seconds), consecutive alike ones
+// merged, what they said, each state starting and ending, the agent's answers when it is
+// asynchronous, the body every six game hours (needs, health, body temperature, states, walking
+// speed) with the air's temperature, and a table per day), timeline.json (each game hour, the air's
+// temperature and every islander's position, body keys, states, abilities, bag and action),
+// curves.json (every CURVE_MINUTES game minutes, the air's temperature and each islander's numbers,
+// by their body key's path: `needs.satiety`, `health`, `temperature`, then `load` and `loadLimit`
+// (kg) and `walk` (the walking speed as a share of an ordinary adult's, the load's slowing
+// included); and each state it was in, from and to: for tools/game/plot-curves.mjs), summary.json
+// (per islander its attributes, its walking speed at the start, the share of time by activity, each
+// need's lowest, mean and highest, each item's flows by the call that moved it, the questions its
+// agent was asked; the dead with their causes, the buildings, when they were placed and built and,
+// for a kind that runs on a supply, what they hold of it at the end (sim/supply.ts), the island's
+// stock, what lies on the ground, the record's entries by kind), record.json (the record as a save
+// holds it) and, with --thoughts, thoughts.jsonl (a line per thought: who, when it was asked and
+// answered, the perception and the calls; about 1 MB a day for three islanders). On stdout
+// a line per day played and a short summary; errors on stderr.
 //
 // GPU lock and browser: neither; pure CPU (Node 22.18+ strips the imported TypeScript), under the
 // application scheduling policy (tools/kit/qos.mjs). Cost: five game days of the stand-in take
@@ -124,6 +123,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { newGame } from '../../packages/game/sim/Sim.ts';
 import { StandInAgent } from '../../packages/game/sim/standin.ts';
+import { activityId } from '../../packages/game/sim/activities.ts';
 import { progressOf } from '../../packages/game/sim/buildings.ts';
 import { buildingKind, buildingKinds, itemKind, register } from '../../packages/game/sim/registry.ts';
 import { weightOf } from '../../packages/game/sim/items.ts';
@@ -150,8 +150,9 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 const HOUR = 3600;
 // the game minutes between two points of curves.json
 const CURVE_MINUTES = 10;
-// what a forbidden call is answered with (game seconds of waiting)
-const FORBIDDEN_WAIT = 10 * 60;
+// the keys of every body that hold its agent's side (what it set out to do, remembers and is to be
+// asked): no curve of the body
+const MINDS = new Set( [ 'activity', 'couldNot', 'stores', 'recent', 'wake', 'speech', 'mind' ] );
 // rejected answers in a row that end the run
 const MAX_FAILURES = 10;
 const USAGE = 'usage: node tools/game/play-game.mjs [--days 5] [--seed 1] [--hour 8] [--population 0] [--item id:kg]... [--body spec]... [--air C] [--forbid who:action[@when]]... [--place kind[@x,z]]... [--script file.json] [--act file.json] [--reload when]... [--agent standin|none|<module>] [--latency 90] [--thoughts] [--out dir] (see the header)';
@@ -535,8 +536,17 @@ function onEvent( e ) {
 
 		}
 		case 'said':
-			if ( e.who !== 'player' ) push( e.tick, `${ clockOf( e.tick ) } ${ label( e.who ) } says: ${ e.words }` );
+			if ( e.who !== 'player' ) push( e.tick, `${ clockOf( e.tick ) } ${ label( e.who ) } says${ e.to ? ` to ${ e.to === 'player' ? 'the player' : e.to.map( label ).join( ', ' ) }` : '' }: ${ e.words }` );
 			break;
+		case 'chose': flush( e.who ); push( e.tick, `${ clockOf( e.tick ) } ${ label( e.who ) } sets out: ${ activityId( e.does, e.args ) }` ); break;
+		case 'finished': if ( e.outcome !== 'done' ) {
+
+			flush( e.who );
+			push( e.tick, `${ clockOf( e.tick ) } ${ label( e.who ) } ${ e.outcome === 'failed' ? 'could not' : 'left off' }: ${ activityId( e.does, e.args ) } (${ e.reason })` );
+
+		}
+			break;
+		case 'unanswered': break;
 		case 'began': open( e.who, e.call, e.tick, false ); break;
 		case 'outcome': ended( e ); break;
 		case 'died': flush( e.who ); break;
@@ -579,17 +589,7 @@ function ended( { who, tick, call, outcome, result, moved } ) {
 
 // ------------------------------------------------------------------ the agent
 
-const takeHeard = ( id ) => session.takeHeard( id );
 const context = {
-	heard: takeHeard,
-	takeHeard,
-	hasHeard: ( id ) => session.hasHeard( id ),
-	islander: ( id ) => {
-
-		const v = sim.villager( id );
-		return v ? { id, name: v.name, sex: v.sex, age: Math.floor( ageOf( v, sim.state.systems.clock.tick ) ) } : null;
-
-	},
 	note: ( id, text ) => push( sim.state.systems.clock.tick, `${ clockOf( sim.state.systems.clock.tick ) } ${ label( id ) } (agent): ${ text }` ),
 	options: { ...options, out: undefined },
 };
@@ -597,7 +597,7 @@ const context = {
 async function loadAgent( spec ) {
 
 	if ( spec === 'none' ) return null;
-	if ( spec === 'standin' ) return new StandInAgent( ( who, call ) => forbidding( who, call ) !== null );
+	if ( spec === 'standin' ) return new StandInAgent();
 	let module;
 	try {
 
@@ -610,87 +610,88 @@ async function loadAgent( spec ) {
 	}
 	const make = module.createAgent ?? module.default;
 	const agent = typeof make === 'function' ? await make( context ) : make;
-	if ( typeof agent?.think !== 'function' ) fail( `${ spec } exports no agent: a createAgent or default function that returns one` );
+	if ( typeof agent?.choose !== 'function' ) fail( `${ spec } exports no agent: a createAgent or default function that returns one` );
 	return agent;
 
 }
 
-// An answer rejected: the thought ends without acting, as on the page (Sim.think's promise
-// rejects; the islander is asked again once it has nothing under way).
-class AgentFailure extends Error {}
-process.on( 'unhandledRejection', ( reason ) => {
-
-	if ( reason instanceof AgentFailure ) return;
-	throw reason;
-
-} );
-
 const inner = await loadAgent( options.agent );
-// thoughts in flight, in the order asked (so in the order due: the latency is one for all), and
-// every thought with what it perceived and answered (--thoughts)
+// answers on their way, in the order asked (so in the order due: the latency is one for all), and
+// every question with what was perceived and answered (--thoughts)
 const pending = [], thoughts = [];
 let asked = 0, answered = 0, failed = 0, failures = 0;
-/** The --forbid rule that keeps this islander from a call now, or null; the first time a rule keeps
- * an islander from something, the transcript notes it. */
+/** What an islander perceives, less what --forbid keeps it from now; the first time a rule leaves
+ * something out, the transcript notes it. */
 const noted = new Set();
-function forbidding( who, call ) {
+function allowed( perception, who ) {
 
 	const tick = sim.state.systems.clock.tick;
-	const name = call?.tool === 'do' ? String( call.args?.action ) : String( call?.tool );
-	const rule = forbids.find( ( f ) => ( f.who === 'all' || f.who === who ) && f.action === name && ( f.untilTick === null || tick < f.untilTick ) ) ?? null;
-	if ( rule && ! noted.has( `${ who } ${ rule.text }` ) ) {
+	const rules = forbids.filter( ( f ) => ( f.who === 'all' || f.who === who ) && ( f.untilTick === null || tick < f.untilTick ) );
+	if ( rules.length === 0 ) return perception;
+	const keeps = ( c ) => rules.find( ( f ) => f.action === c.does || f.action === c.args.way || f.action === c.args.use );
+	return { ...perception, can: perception.can.filter( ( c ) => {
 
-		noted.add( `${ who } ${ rule.text }` );
-		push( tick, `${ clockOf( tick ) } ${ label( who ) }: ${ describe( call ) } forbidden (--forbid ${ rule.text }${ rule.untilTick === null ? '' : `, until ${ rule.until }` })` );
+		const rule = keeps( c );
+		if ( rule && ! noted.has( `${ who } ${ rule.text }` ) ) {
 
-	}
-	return rule;
-
-}
-
-/** Another agent's calls, less what --forbid keeps the islander from: each answered with a wait
- * instead (the stand-in is told what is forbidden and chooses something else). */
-function allowed( who, calls ) {
-
-	return calls.map( ( call ) => forbidding( who, call ) ? { tool: 'wait', args: { seconds: FORBIDDEN_WAIT } } : call );
-
-}
-
-// the agent in the islanders' slot: the inner agent's answers, an asynchronous one held to its tick,
-// less what --forbid keeps them from (none with `--agent none`)
-const agent = inner && {
-	hears: inner.hears ?? false,
-	think( perception, who ) {
-
-		asked ++;
-		bump( who, 'thoughts', sim.state.systems.clock.tick );
-		const answer = inner.think( perception, who );
-		if ( ! ( answer instanceof Promise ) ) {
-
-			if ( options.thoughts ) thoughts.push( { who, asked: when( sim.state.systems.clock.tick ), perception, calls: answer } );
-			return Array.isArray( answer ) ? allowed( who, answer ) : answer;
+			noted.add( `${ who } ${ rule.text }` );
+			push( tick, `${ clockOf( tick ) } ${ label( who ) }: ${ c.id } forbidden (--forbid ${ rule.text }${ rule.untilTick === null ? '' : `, until ${ rule.until }` })` );
 
 		}
-		const entry = { who, asked: sim.state.systems.clock.tick, due: sim.state.systems.clock.tick + options.latency, answer, perception };
-		// settled meanwhile (in real time) without counting as unhandled
-		answer.catch( () => {} );
-		const gate = new Promise( ( resolve, reject ) => {
+		return ! rule;
 
-			entry.resolve = resolve;
-			entry.reject = reject;
+	} ) };
 
-		} );
-		pending.push( entry );
-		return gate;
+}
+
+/** A question put to the inner agent: its answer, held to its tick when it comes later. */
+function put( who, about, perception, question ) {
+
+	asked ++;
+	bump( who, 'thoughts', sim.state.systems.clock.tick );
+	const answer = question();
+	if ( ! ( answer instanceof Promise ) ) {
+
+		if ( options.thoughts ) thoughts.push( { who, about, asked: when( sim.state.systems.clock.tick ), perception, answer } );
+		return answer;
+
+	}
+	const entry = { who, about, asked: sim.state.systems.clock.tick, due: sim.state.systems.clock.tick + options.latency, answer, perception };
+	// settled meanwhile (in real time) without counting as unhandled
+	answer.catch( () => {} );
+	const gate = new Promise( ( resolve, reject ) => {
+
+		entry.resolve = resolve;
+		entry.reject = reject;
+
+	} );
+	pending.push( entry );
+	return gate;
+
+}
+
+// the agent in the islanders' slot: the inner agent, told only of what --forbid leaves, an
+// asynchronous answer held to its tick (none with `--agent none`)
+const agent = inner && {
+	choose( perception, who ) {
+
+		const p = allowed( perception, who );
+		return put( who, 'choice', p, () => inner.choose( p, who ) );
 
 	},
+	...( inner.think ? { think( perception, who, why ) {
+
+		const p = allowed( perception, who );
+		return put( who, 'mind', p, () => inner.think( p, who, why ) );
+
+	} } : {} ),
 };
 // what happened, heard from the start: the islanders the game starts with land as it is installed
 session.listen( onEvent );
 session.install( sim );
 session.setAgent( agent );
 
-/** The thoughts due by now: wait for each answer, then let it act on the body at this tick. */
+/** The answers due by now: wait for each answer, then let it act on the body at this tick. */
 async function answerDue() {
 
 	while ( pending.length > 0 && pending[ 0 ].due <= sim.state.systems.clock.tick && failures < MAX_FAILURES ) {
@@ -698,24 +699,23 @@ async function answerDue() {
 		const entry = pending.shift(), tick = sim.state.systems.clock.tick, span = `${ clockOf( entry.asked ) }–${ clockOf( tick ) }`;
 		try {
 
-			const calls = await entry.answer;
-			if ( ! Array.isArray( calls ) ) throw new Error( `the answer is not a list of tool calls: ${ JSON.stringify( calls ) }` );
+			const answer = await entry.answer;
 			answered ++;
 			failures = 0;
-			push( entry.asked, `${ span } ${ label( entry.who ) } thought → ${ calls.length ? calls.map( describe ).join( '; ' ) : 'nothing' }` );
-			if ( options.thoughts ) thoughts.push( { who: entry.who, asked: when( entry.asked ), answered: when( tick ), perception: entry.perception, calls } );
-			entry.resolve( allowed( entry.who, calls ) );
+			push( entry.asked, `${ span } ${ label( entry.who ) } ${ entry.about } → ${ Array.isArray( answer ) ? answer.map( describe ).join( '; ' ) || 'nothing' : JSON.stringify( answer ) }` );
+			if ( options.thoughts ) thoughts.push( { who: entry.who, about: entry.about, asked: when( entry.asked ), answered: when( tick ), perception: entry.perception, answer } );
+			entry.resolve( answer );
 
 		} catch ( error ) {
 
 			failed ++;
 			failures ++;
-			push( entry.asked, `${ span } ${ label( entry.who ) } thought, and failed: ${ error?.message ?? error }` );
-			if ( options.thoughts ) thoughts.push( { who: entry.who, asked: when( entry.asked ), answered: when( tick ), perception: entry.perception, failed: String( error?.message ?? error ) } );
-			entry.reject( new AgentFailure( String( error?.message ?? error ) ) );
+			push( entry.asked, `${ span } ${ label( entry.who ) } ${ entry.about } failed: ${ error?.message ?? error }` );
+			if ( options.thoughts ) thoughts.push( { who: entry.who, about: entry.about, asked: when( entry.asked ), answered: when( tick ), perception: entry.perception, failed: String( error?.message ?? error ) } );
+			entry.reject( error );
 
 		}
-		// Sim.think's continuation acts on the body before the world steps on
+		// the simulation's continuation acts on the body before the world steps on
 		await new Promise( ( resolve ) => setImmediate( resolve ) );
 
 	}
@@ -763,7 +763,7 @@ function numbersOf( v ) {
 		else if ( value && typeof value === 'object' && ! Array.isArray( value ) ) for ( const [ k, x ] of Object.entries( value ) ) walk( `${ at }.${ k }`, x );
 
 	};
-	for ( const { id } of bodyKeys() ) walk( id, v[ id ] );
+	for ( const { id } of bodyKeys() ) if ( ! MINDS.has( id ) ) walk( id, v[ id ] );
 	out.load = weightOf( v.bag );
 	out.loadLimit = sim.loadLimit( v );
 	out.walk = sim.walkSpeed( v ) / WALK_SPEED;
@@ -782,7 +782,7 @@ function sample() {
 	timeline.push( { tick, day: dayAt( tick ), time: clockOf( tick ), islanders: sim.state.villagers.map( ( v ) => ( {
 		id: v.id, x: round( v.pos.x, 2 ), z: round( v.pos.z, 2 ), air: round( airAt( sim, v.pos ), 2 ), body: roundAll( numbersOf( v ), 2 ),
 		states: sim.statesOf( v ).map( ( s ) => s.id ), abilities: Object.fromEntries( ABILITIES.map( ( a ) => [ a, round( sim.ability( v, a ), 3 ) ] ) ),
-		bag: { ...v.bag }, doing: v.action ? describe( v.action.call ) : v.path ? 'walk' : sim.thinking( v.id ) ? 'thinking' : null,
+		bag: { ...v.bag }, activity: v.activity && activityId( v.activity.does, v.activity.args ), doing: v.action ? describe( v.action.call ) : v.path ? 'walk' : sim.thinking( v.id ) ? 'thinking' : null,
 	} ) ) } );
 	if ( ( options.hour * HOUR + tick ) % ( 6 * HOUR ) !== 0 ) return;
 	const bodies = sim.state.villagers.map( ( v ) => {
@@ -867,6 +867,8 @@ for ( ;; ) {
 		const back = session.read( session.save( VERSION ) );
 		if ( ! back ) fail( `the game saved at ${ when( sim.state.systems.clock.tick ) } could not be read back` );
 		session.install( back.sim, back.record );
+		// (an answer on its way is not saved: the question is put again)
+		pending.length = 0;
 		// what the save does not hold: the air fixed for a story
 		back.sim.airOverride = sim.airOverride;
 		sim = back.sim;

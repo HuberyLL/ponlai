@@ -20,7 +20,8 @@ import { WORLD_GENERATOR, readIsland, sameWorld, worldName, type IslandRecord, t
 //   the seeded generator, the weather (its fronts, its next turn and its chain's streams:
 //   sim/weather.ts), the list of the dead (each with what they died of), the buildings' count,
 //   the piles', the amounts of the land's resources that are not whole (a felled tree's size as it
-//   grows back among them) and the player's marks (sim/resources.ts, sim/marks.ts).
+//   grows back among them), the player's marks (sim/resources.ts, sim/marks.ts) and the language
+//   the islanders think in.
 // - `things`: each thing there is, `{ id, kind, state }`: the islanders (kind `person`), then the
 //   buildings (kind: the building's kind), then the piles on the ground (kind `pile`), in their
 //   order (sim/Sim.ts `save`).
@@ -52,9 +53,8 @@ import { WORLD_GENERATOR, readIsland, sameWorld, worldName, type IslandRecord, t
 // content, cannot be (its callers only read the save's world).
 //
 // What is not saved: what the app holds rather than the game (the camera, which page of the record
-// is open), an agent's thought in flight (the islander is asked again once it has
-// nothing under way, and still holds what it noticed, which only an answer acted on takes) and the
-// player's words no thought has taken yet. Events (sim/events.ts) are not saved: the session hands
+// is open) and an agent's answer still on its way: that the question was put is saved with the
+// islander (sim/types.ts Wake), with what it was about, so a loaded game puts it again. Events (sim/events.ts) are not saved: the session hands
 // them on before it saves.
 //
 // A save moves to another browser as a file (Game.ts `exportSave`, `importSave`): the slot's text
@@ -116,7 +116,7 @@ export function isBackupKey( key: string ): boolean {
 export const IMPORT_LIMIT = 5_000_000;
 
 /** the number of the save's shape this build writes and reads */
-export const SAVE_FORMAT = 33;
+export const SAVE_FORMAT = 34;
 /** the first format that keeps its island (`world.island`): a save of an older one is read without */
 export const ISLAND_FORMAT = 30;
 
@@ -156,12 +156,13 @@ const areNumbers = ( value: unknown, keys: readonly string[] ): boolean => isObj
 function coreSystems( systems: unknown ): systems is SimSystems {
 
 	if ( ! isObject( systems ) ) return false;
-	const { clock, rng, weather, life, buildings, piles, resources, marks } = systems;
+	const { clock, rng, weather, life, buildings, piles, resources, marks, language } = systems;
 	return areNumbers( clock, [ 'tick', 'startHour' ] ) && areNumbers( rng, [ 'seed', 'state' ] ) &&
 		isObject( weather ) && Array.isArray( weather.fronts ) && weather.fronts.length > 0 && typeof weather.next === 'number' && areNumbers( weather.streams, [ 'sky', 'wind' ] ) &&
 		isObject( life ) && Array.isArray( life.dead ) && isObject( buildings ) && isObject( buildings.placed ) && areNumbers( piles, [ 'made' ] ) &&
 		isObject( resources ) && isObject( resources.amounts ) && Object.values( resources.amounts ).every( ( a ) => isObject( a ) && typeof a.left === 'number' && isObject( a.bears ) && isObject( a.next ) && ( a.size === undefined || typeof a.size === 'number' ) ) &&
-		isObject( marks ) && Array.isArray( marks.list ) && marks.list.every( ( m ) => isObject( m ) && typeof m.place === 'string' && typeof m.action === 'string' && typeof m.tick === 'number' );
+		isObject( marks ) && Array.isArray( marks.list ) && marks.list.every( ( m ) => isObject( m ) && typeof m.place === 'string' && typeof m.action === 'string' && typeof m.tick === 'number' && ( m.left === undefined || ( Array.isArray( m.left ) && m.left.every( ( id ) => typeof id === 'string' ) ) ) ) &&
+		isObject( language ) && typeof language.tag === 'string';
 
 }
 

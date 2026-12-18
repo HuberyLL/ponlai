@@ -1,12 +1,14 @@
 // The steps the CPU-only game checks play a game with, without building a world: a world's island
-// built as the page builds it (`worldInput`), the game hour (`HOUR`), the open ground farthest from a
-// point (`farthestOpen`), one action played to its end (`run`), a building placed (`placeFirst`) and a
-// site given its materials (`supply`). game-fixture.mjs passes them on beside the page's world; a
-// check that plays another world imports them from here, so a process builds one world.
+// built as the page builds it (`worldInput`), the game hour (`HOUR`), the open ground farthest from
+// a point (`farthestOpen`), one action played to its end (`run`), a building placed (`placeFirst`),
+// a site given its materials (`supply`) and an agent some things are kept from (`without`).
+// game-fixture.mjs passes them on beside the page's world; a check that plays another world imports
+// them from here, so a process builds one world.
 import { assert } from '../kit/assert-count.mjs';
 import { act } from '../../packages/game/sim/agent.ts';
 import { siteNeeds, siteStore } from '../../packages/game/sim/buildings.ts';
 import { bring } from '../../packages/game/sim/items.ts';
+import { StandInAgent } from '../../packages/game/sim/standin.ts';
 import { worldLand } from '../../packages/island/world/WorldLand.ts';
 import { islandRecordOf, recordInput } from '../../packages/game/sim/grid.ts';
 
@@ -85,5 +87,13 @@ export function supply( sim, id ) {
 	const b = sim.state.buildings.find( ( x ) => x.id === id );
 	const needs = siteNeeds( b );
 	for ( const kind in needs ) bring( sim, siteStore( b ), kind, needs[ kind ] );
+
+}
+
+/** An agent as `agent` (the stand-in unless named), from whose list the things a test names are
+ * left out, as if they could not be done. */
+export function without( test, agent = new StandInAgent() ) {
+
+	return { choose: ( p, who ) => agent.choose( { ...p, can: p.can.filter( ( c ) => ! test( c, who ) ) }, who ) };
 
 }

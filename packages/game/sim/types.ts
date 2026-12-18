@@ -11,6 +11,7 @@
 
 import type { HeightFn, LandLattice, Resource, Sex, WorldGrids } from '../../island/land.ts';
 import type { Attributes } from './attributes.ts';
+import type { SimEvent } from './events.ts';
 import type { WeatherState } from './weather.ts';
 
 export interface Vec2 { x: number; z: number }
@@ -58,16 +59,98 @@ export interface Villager {
 	bag: Items;
 	/** the action under way (actions.ts); null: nothing */
 	action: ActionState | null;
-	/** how the last action ended, for the next thought; null before the first (what was said and
-	 * given is not kept here: the events say it, events.ts) */
+	/** how the last action ended, which the activity under way goes on from (activities.ts); null
+	 * before the first (what was said and given is not kept here: the events say it, events.ts) */
 	last: ActionOutcome | null;
-	/** what others did to the islander since its last thought, oldest first, at most NOTICED_KEPT
-	 * (people.ts): Sim.think drops what a thought perceived once its answer is acted on */
-	noticed: Notice[];
+	/** the activity under way, which its actions carry out (activities.ts); null: none */
+	activity: ActivityState | null;
+	/** the activities it could not do, by id, each with the tick it is offered again at
+	 * (activities.ts) */
+	couldNot: Record<string, number>;
+	/** what each store held as it last saw it, by the building's id (senses.ts) */
+	stores: Record<EntityId, StoreSeen>;
+	/** what happened to it and round it, oldest first (senses.ts) */
+	recent: Recent[];
+	/** what its agent is still to be asked (senses.ts, Sim.ts) */
+	wake: Wake;
+	/** what it is saying (speech.ts) */
+	speech: Speech;
+	/** what its mind keeps (mind.ts) */
+	mind: Mind;
 }
 
-/** Something another islander did to one: words it heard, or items handed to it, at a tick. */
-export type Notice = { who: EntityId; tick: number; said: string } | { who: EntityId; tick: number; gave: Items };
+/** An activity as the state of the one at it (activities.ts): which (registry.ts ActivityDef), of
+ * what, since when, and how far its actions have come. */
+export interface ActivityState {
+	does: string;
+	args: Record<string, string>;
+	/** the tick it began at */
+	since: number;
+	/** what it has done so far: how many times each option of a place (by its id) and each tool but
+	 * `go` (by its name) */
+	did: Record<string, number>;
+	/** an action of it ran since the last step was chosen: `Villager.last` says how it ended */
+	ran: boolean;
+	/** the actions in a row that could not be done */
+	misses: number;
+	/** what it is bringing to its place this time: an item and how many (work.ts `comingTo`) */
+	load?: { item: string; n: number };
+	/** the one of several it settled on (the shrub it picks from) */
+	target?: EntityId;
+}
+
+/** A store as someone last saw it: what it held and the room in it (kg). */
+export interface StoreSeen { items: Items; room: number }
+
+/** Something that happened, as one who perceived it keeps it; `unread`: words of the player's its
+ * mind has not read yet. */
+export interface Recent { event: SimEvent; unread?: true }
+
+/** Why a mind is asked: the player spoke to it, or its own decision was to speak or to think. */
+export type MindReason = 'spoken-to' | 'speak' | 'think';
+
+/** What an islander's agent is still to be asked, on two lines that never wait for each other:
+ * what to do next, and what to think. A question in flight stays written here (`asked`,
+ * `thinking`) until its answer is acted on, so a loaded game asks it again. */
+export interface Wake {
+	/** something happened since the last question of what to do was put */
+	due: boolean;
+	/** that question is put and not answered yet */
+	asked: boolean;
+	/** it is not put again before this tick (after an answer that could not be used) */
+	after: number;
+	/** why the mind is to be asked, since it was last asked */
+	mind: MindReason[];
+	/** why the mind is being asked now (empty: it is not) */
+	thinking: MindReason[];
+	/** it is not asked again before this tick (after it gave no answer) */
+	mindAfter: number;
+}
+
+/** Whom words are for: an islander by id, or the player; none: whoever is near. */
+export type Listener = EntityId | 'player';
+
+/** What an islander is saying (speech.ts): the tick its line ends at, and the lines after it. */
+export interface Speech {
+	until: number;
+	waiting: { words: string; to?: Listener }[];
+}
+
+/** What an islander's mind keeps (mind.ts): the language model it thinks with (empty: the game's
+ * default), its three documents, and its plan. */
+export interface Mind {
+	model: string;
+	documents: Documents;
+	plan: Plan;
+}
+
+/** The documents an islander writes about itself: who it is, where it comes from, where it is
+ * going. */
+export interface Documents { self: string; origin: string; aim: string }
+
+/** A plan: its words, the activities not to do for now and those to put first (activities.ts
+ * `planned`). */
+export interface Plan { text: string; not: string[]; first: string[] }
 
 /** An islander who died: what the record still names them by. */
 export interface Departed {
@@ -107,7 +190,7 @@ export type ActionResult = { ok: true; value?: string } | { ok: false; reason: s
  * interrupted, refused, or replaced by the islander's next action. */
 export type Outcome = 'done' | 'failed' | 'interrupted' | 'refused' | 'replaced';
 
-/** How the last action ended, as the next thought perceives it (never `replaced`: the action that
+/** How the last action ended, as its activity goes on from it (never `replaced`: the action that
  * replaced it has an outcome of its own). */
 export interface ActionOutcome { call: ActionCall; outcome: Exclude<Outcome, 'replaced'>; result: ActionResult }
 
@@ -139,8 +222,8 @@ export interface PileState {
 
 /** The state the simulation's systems keep for themselves, each under its own name: the game's
  * clock, its seeded generator, the weather, the list of the dead, the buildings' count, the piles',
- * the amounts of the land's resources and the player's marks. A save keeps the object
- * as it is, keys it does not know included. */
+ * the amounts of the land's resources, the player's marks and the language the islanders think in.
+ * A save keeps the object as it is, keys it does not know included. */
 export interface SimSystems {
 	clock: {
 		/** game seconds since the game began */
@@ -177,6 +260,10 @@ export interface SimSystems {
 		/** what the player marked to be taken, in the order marked (marks.ts) */
 		list: Mark[];
 	};
+	language: {
+		/** the language the islanders read and write, set as the game starts (a tag: zh-CN, en) */
+		tag: string;
+	};
 }
 
 /** How much of a resource there is, where it is not whole (resources.ts): its own units `left`,
@@ -192,11 +279,14 @@ export interface ResourceAmount {
 }
 
 /** What the player marked (marks.ts): a resource to be taken, or a building for one of its options;
- * its id, the way of taking it (registry.ts YieldDef) or the option, and the tick it was marked at. */
+ * its id, the way of taking it (registry.ts YieldDef) or the option, and the tick it was marked at;
+ * for a resource that grows in a patch (resources.ts `patchOf`), the clumps of the patch still to
+ * be taken (`left`; none: the one marked alone). */
 export interface Mark {
 	place: string;
 	action: string;
 	tick: number;
+	left?: string[];
 }
 
 export interface SimState {
@@ -239,6 +329,9 @@ export interface IslandInput {
 	 * of one unit (the island's world/ResourceParts.ts `resourceParts`: an outcrop's stones); a resource
 	 * not listed is `full` parts of one unit */
 	parts?: Readonly<Record<string, readonly number[]>>;
+	/** the resources that grow together, by patch (the island's world/ResourcePatches.ts
+	 * `resourcePatches`: a bamboo grove's clumps); a resource not listed stands singly */
+	patches?: readonly ( readonly string[] )[];
 	/** the world's grids over the land (the island's world/WorldLand.ts `worldLand`), which its heights read */
 	grids: WorldGrids;
 	/** the ground people walk on, a byte per ground cell (grid.ts `topFromTiles`: the app takes it

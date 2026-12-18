@@ -70,7 +70,7 @@ import { BRANCH_FUEL } from '../../packages/game/sim/content/gather.ts';
 import { LOG_FUEL } from '../../packages/game/sim/content/fell.ts';
 import { OLD_AGE } from '../../packages/game/sim/health.ts';
 import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
-import { HOUR, input, placeFirst, run, supply } from './game-fixture.mjs';
+import { HOUR, input, placeFirst, run, supply, without } from './game-fixture.mjs';
 
 const DAY = SECONDS_PER_GAME_DAY;
 /** e: the days played, the fuel below which the script marks the fire (game hours of burning), and
@@ -242,9 +242,9 @@ function storyB( { fault = {} } = {} ) {
 /** an agent like the stand-in that does not know a fire warms */
 class Unknowing extends StandInAgent {
 
-	think( p, who ) {
+	choose( p, who ) {
 
-		return super.think( { ...p, seen: p.seen.map( ( s ) => s.shows?.warms ? { ...s, shows: { ...s.shows, warms: undefined } } : s ) }, who );
+		return super.choose( { ...p, seen: p.seen.map( ( s ) => s.shows?.warms ? { ...s, shows: { ...s.shows, warms: undefined } } : s ) }, who );
 
 	}
 
@@ -287,9 +287,9 @@ function storyC( { agent = new StandInAgent(), lit = true, air = NIGHT_AIR, warm
 /** an agent like the stand-in that does not see what a marked building wants */
 class Wantless extends StandInAgent {
 
-	think( p, who ) {
+	choose( p, who ) {
 
-		return super.think( { ...p, work: p.work.filter( ( w ) => ! w.wants ) }, who );
+		return super.choose( { ...p, work: p.work.filter( ( w ) => ! w.wants ), can: p.can.map( ( { asked, ...c } ) => c ) }, who );
 
 	}
 
@@ -430,13 +430,13 @@ for ( const [ story, tell ] of [ [ 'a', storyA ], [ 'b', storyB ], [ 'c', storyC
 	caught( 'c unlit', 'chilled', storyC( { lit: false, air: BEARABLE.low + 5 } ).list );
 	caught( 'd', 'fed by hand', storyD( { agent: new Wantless() } ).list );
 	caught( 'e', 'kept lit', storyE( { player: () => {} } ).list );
-	caught( 'e', 'alive', storyE( { agent: () => new StandInAgent( ( _who, call ) => call.tool === 'use' ) } ).list );
-	// (the loaded game's agent waits a minute once, then thinks as before: the game, not its save, differs)
+	caught( 'e', 'alive', storyE( { agent: () => without( ( c ) => c.does === 'use' ) } ).list );
+	// (the loaded game's agent waits a while once, then chooses as before: the game, not its save, differs)
 	caught( 'e same', 'same', storyESame( { nudge: ( sim ) => {
 
 		const agent = sim.agent;
 		let once = true;
-		sim.agent = { think: ( p, who ) => once ? ( once = false, [ { tool: 'wait', args: { seconds: 60 } } ] ) : agent.think( p, who ) };
+		sim.agent = { choose: ( p, who ) => once ? ( once = false, { id: 'wait short' } ) : agent.choose( p, who ) };
 
 	} } ).list );
 	console.log( `planted faults: each caught by its own expectation (${ planted.join( ', ' ) })` );

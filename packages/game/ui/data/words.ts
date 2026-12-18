@@ -1,22 +1,23 @@
-import { siteNeeds } from '../../sim/buildings.ts';
-import { count } from '../../sim/items.ts';
+import { activityId } from '../../sim/activities.ts';
+import { BAG, GROUND } from '../../sim/content/carrying.ts';
 import { pileKind } from '../../sim/piles.ts';
 import { yieldOf } from '../../sim/registry.ts';
 import type { Sim } from '../../sim/Sim.ts';
 import type { Villager } from '../../sim/types.ts';
-import { isHeavy } from '../../sim/work.ts';
 import { lookup, t } from '../i18n/i18n.ts';
 import type { UiShared } from '../Shared.ts';
 
 // What the interface says in words for the simulation's states, places, items and refusals.
 //
 // What the interface says in words for the simulation's states: what an islander is doing (the
-// card's line), the names of places (an islander, as a place, by their name) and items, and
-// the reasons a placement is refused. The simulation speaks English to the agent (its tools,
-// reasons and ids); the player reads the catalogue's words for them (i18n/zh-CN.json `doing`,
-// `place`, `item`, `build.refusal`), and anything without a row there shows as the simulation
-// says it. A place is named by what it is: a building by its kind's name, an islander by their name,
-// a resource of the land by its kind (`place_kind`), a pile by what lies there.
+// card's line), the names of places (an islander, as a place, by their name) and items, and the
+// reasons a placement is refused. The simulation speaks English to the agent (its tools, reasons
+// and ids); the player reads the catalogue's words for them (i18n/zh-CN.json `doing`, `place`,
+// `item`, `build.refusal`), and anything without a row there shows as the simulation says it. What
+// it can set out to do has a sentence here too (`activityWords`), in the catalogue under
+// `activity`, so whoever decides for the islanders reads the words the player does. A place is
+// named by what it is: a building by its kind's name, an islander by their name, a resource of the
+// land by its kind (`place_kind`), a pile by what lies there.
 
 /** the simulation's refusals of a placement (sim/buildings.ts blueprintRefusal), by the catalogue's key */
 const REFUSALS: Readonly<Record<string, string>> = { 'Not enough open ground there': 'noGround', 'Someone stands there': 'occupied' };
@@ -42,51 +43,54 @@ export function placeName( sim: Sim, id: unknown, building: ( kind: string ) => 
 
 }
 
-// an unbuilt site with an id, and what it still needs
-const siteOf = ( sim: Sim, id: unknown ) => {
+/** An activity (sim/activities.ts) in a sentence, the same words wherever one is told: what an
+ * islander is doing, what it can do. Its kind's row of the catalogue (`activity`), one for each
+ * use, way and length, and for each source, where they read apart; without a row, its id. */
+export function activityWords( sim: Sim, { does, args }: { does: string; args: Readonly<Record<string, string>> }, building: ( kind: string ) => string ): string {
 
+	const id = activityId( does, args ), how = args.use ?? args.way ?? args.length;
+	const source = args.from === undefined || args.from === BAG || args.from === GROUND ? args.from : 'store';
+	const row = ( kind: string ) => `activity.${ does }.${ source === undefined ? kind : how === undefined ? source : `${ kind }.${ source }` }`;
+	const r = sim.resources.get( args.place ), y = args.way === undefined ? undefined : yieldOf( r?.kind ?? args.place, args.way );
+	const values = { place: r ? t( 'activity.marked', { place: markedName( sim, r, args.way ) } ) : oneOf( sim, args.place, building ), item: itemName( args.item ?? y?.item ?? '' ), from: oneOf( sim, args.from, building ) };
+	return lookup( row( how ?? ( args.place === GROUND ? GROUND : 'other' ) ), lookup( row( 'other' ), id, values ), values );
+
+}
+
+// what a mark on a resource covers, the patch it grows in or itself, numbered in the order marked
+// where several of its kind are
+function markedName( sim: Sim, r: { id: string; kind: string }, way: string | undefined ): string {
+
+	const name = lookup( `${ sim.resources.patchOf( r.id ) ? 'patch' : 'place_kind' }.${ r.kind }`, r.kind );
+	const same = sim.state.systems.marks.list.filter( ( m ) => m.action === way && sim.resources.get( m.place )?.kind === r.kind ), n = same.findIndex( ( m ) => m.place === r.id );
+	return same.length > 1 && n >= 0 ? t( 'build.copy', { name, n: n + 1 } ) : name;
+
+}
+
+// a place's name, or a resource kind's, numbered where there are several buildings of its kind
+function oneOf( sim: Sim, id: string | undefined, building: ( kind: string ) => string ): string {
+
+	if ( id === undefined ) return '';
 	const b = sim.state.buildings.find( ( x ) => x.id === id );
-	const needs = b ? siteNeeds( b ) : {};
-	return b && Object.keys( needs ).length > 0 ? needs : null;
+	if ( ! b ) return lookup( `place_kind.${ id }`, placeName( sim, id, building ) );
+	const same = sim.state.buildings.filter( ( x ) => x.kind === b.kind );
+	return same.length > 1 ? t( 'build.copy', { name: building( b.kind ), n: same.indexOf( b ) + 1 } ) : building( b.kind );
 
-};
+}
 
-/** What an islander is doing, in a few words: the action under way, walking, thinking or resting. */
+/** What an islander is doing, in a few words: what it set out to do, else the action under way,
+ * walking, thinking or resting. */
 export function doingWords( sim: Sim, v: Villager, building: ( kind: string ) => string ): string {
 
-	const call = v.action?.call;
-	const args = ( typeof call?.args === 'object' && call.args !== null ? call.args : {} ) as Record<string, unknown>;
-	const place = () => placeName( sim, args.place, building );
-	if ( call?.tool === 'go' ) {
-
-		// carrying what a site needs to it: bringing it
-		const needs = siteOf( sim, args.place ), brought = needs && Object.keys( needs ).find( ( k ) => count( v.bag, k ) > 0 );
-		if ( brought ) return t( 'doing.bring', { item: itemName( brought ), place: place() } );
-		// carrying something heavy (sim/work.ts isHeavy: a log, a culm) in the arms, to a store or anywhere
-		const heavy = Object.keys( v.bag ).find( ( k ) => count( v.bag, k ) > 0 && isHeavy( k ) );
-		if ( heavy ) {
-
-			const into = sim.state.buildings.some( ( b ) => b.id === args.place );
-			return t( into ? 'doing.carryTo' : 'doing.carry', { item: itemName( heavy ), place: place() } );
-
-		}
-		// to a person: 前往小禾处
-		return t( sim.nameOf( String( args.place ) ) !== undefined ? 'doing.goTo' : 'doing.go', { place: place() } );
-
-	}
+	if ( v.activity ) return activityWords( sim, v.activity, building );
+	// an action from outside any activity (the debug panel's, the console's)
+	const call = v.action?.call, args = ( call?.args ?? {} ) as Record<string, unknown>, place = placeName( sim, args.place, building );
+	if ( call?.tool === 'go' ) return t( sim.nameOf( String( args.place ) ) !== undefined ? 'doing.goTo' : 'doing.go', { place } );
 	if ( call?.tool === 'do' ) {
 
-		const action = String( args.action ), item = typeof args.item === 'string' ? itemName( args.item ) : '';
-		// what is brought to a site, put down on the ground, picked up from a pile
-		if ( action === 'put' && siteOf( sim, args.place ) && item ) return t( 'doing.bring', { item, place: place() } );
-		if ( action === 'put' && args.place === 'ground' && item ) return t( 'doing.drop', { item } );
-		if ( action === 'take' && sim.state.piles.some( ( p ) => p.id === args.place ) && item ) return t( 'doing.pickUp', { item } );
-		// asleep in a bed rather than on the ground
-		if ( action === 'sleep' && sim.state.buildings.some( ( b ) => b.id === args.place ) ) return t( 'doing.do.sleepIn', { place: place() } );
 		// a way of taking at a resource names what it gives
-		const r = typeof args.place === 'string' ? sim.resources.get( args.place ) : undefined, way = r && yieldOf( r.kind, action );
-		// the place a `do` runs at is in its call (sim/actions.ts): for `follow`, the one followed
-		return lookup( `doing.do.${ action }`, action, { place: place(), item: way ? itemName( way.item ) : item } );
+		const r = typeof args.place === 'string' ? sim.resources.get( args.place ) : undefined, way = r && yieldOf( r.kind, args.action );
+		return lookup( `doing.do.${ args.action }`, String( args.action ), { place, item: way ? itemName( way.item ) : typeof args.item === 'string' ? itemName( args.item ) : '' } );
 
 	}
 	if ( call?.tool === 'wait' ) return t( 'doing.wait' );
@@ -96,18 +100,18 @@ export function doingWords( sim: Sim, v: Villager, building: ( kind: string ) =>
 
 }
 
-/** Who is building at a place, else who brings what a site needs, else who is on their way to it,
+/** Who is building at a place, else who brings something to it, else who is on their way to it,
  * in a few words; empty when nobody is. */
 export function comingWords( shared: UiShared, place: string ): string {
 
-	const sim = shared.game.sim, needs = siteOf( sim, place ), building: string[] = [], bringing: string[] = [], coming: string[] = [];
-	for ( const v of sim.state.villagers ) {
+	const building: string[] = [], bringing: string[] = [], coming: string[] = [];
+	for ( const v of shared.game.sim.state.villagers ) {
 
 		const call = v.action?.call, args = call?.args as { place?: unknown; action?: unknown } | undefined;
-		if ( args?.place !== place ) continue;
-		if ( call!.tool === 'do' && args.action === 'build' ) building.push( v.name );
-		else if ( needs && ( ( call!.tool === 'do' && args.action === 'put' ) || Object.keys( needs ).some( ( k ) => count( v.bag, k ) > 0 ) ) ) bringing.push( v.name );
-		else if ( call!.tool === 'go' ) coming.push( v.name );
+		if ( args?.place !== place && v.activity?.args.place !== place ) continue;
+		if ( call?.tool === 'do' && args!.action === 'build' ) building.push( v.name );
+		else if ( v.activity?.load && v.activity.args.place === place ) bringing.push( v.name );
+		else if ( call?.tool === 'go' && args!.place === place ) coming.push( v.name );
 
 	}
 	const names = ( list: string[] ) => list.join( t( 'list.and' ) );

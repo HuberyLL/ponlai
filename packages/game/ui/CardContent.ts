@@ -1,6 +1,6 @@
 import { progressOf, siteNeeds, stageOf, storeOf } from '../sim/buildings.ts';
 import { weightOf } from '../sim/items.ts';
-import { isMarked, markRefusal } from '../sim/marks.ts';
+import { isMarked, markOver, markRefusal } from '../sim/marks.ts';
 import { pileKind } from '../sim/piles.ts';
 import { buildingKind, needs as needDefs, optionsAt, yieldsOf } from '../sim/registry.ts';
 import { eachOf, reachable } from '../sim/resources.ts';
@@ -133,7 +133,7 @@ function resource( shared: UiShared, s: Subject ): CardContent | null {
 
 	const r = s.resource, game = shared.game, { sim } = game, { resources } = sim;
 	if ( ! r ) return null;
-	const { zhuqing } = shared.palette, reading = landReading( r.kind ), on = onPlaces( sim ).get( r.id ) ?? [];
+	const { zhuqing } = shared.palette, reading = landReading( r.kind ), places = onPlaces( sim ), on = [ ...places.get( r.id ) ?? [] ];
 	const held: Token[] = [], actions: CardAction[] = [], gauges: Gauge[] = [];
 	let note = '', line = '';
 	for ( const y of yieldsOf( r.kind ) ) {
@@ -141,15 +141,23 @@ function resource( shared: UiShared, s: Subject ): CardContent | null {
 		const n = resources.available( r, y ) * eachOf( y, r );
 		if ( n > 0 ) held.push( { id: y.id, icon: y.item, item: y.item, label: itemName( y.item ), count: String( n ), explain: () => explainItem( shared, y.item, n, explainGives( y.item, y.id ) ) } );
 		const name = wayWords( y.id, 'name' );
-		if ( isMarked( sim, r.id, y.id ) ) {
+		const mark = markOver( sim, r.id, y.id );
+		if ( mark ) {
 
+			// (a patch is marked whole: those at another clump of it are at it)
+			for ( const id of places.get( mark.place ) ?? [] ) if ( ! on.includes( id ) ) on.push( id );
 			actions.push( { id: y.id, icon: 'close', label: t( 'card.cancel' ), aria: t( 'card.unmark', { way: name } ), run: () => game.unmark( r.id, y.id ) } );
 			// who is at it or on the way, else that it waits
 			const at = on.filter( ( id ) => sim.villager( id )?.action?.call.tool === 'do' );
 			line ||= at.length > 0 ? wayWords( y.id, 'by', { name: names( shared, at ) } ) : on.length > 0 ? t( 'card.coming', { name: names( shared, on ) } ) : wayWords( y.id, 'marked' );
 
-		} else if ( markRefusal( sim, r.id, y.id ) === null ) actions.push( { id: y.id, icon: wayIcon( y.id ), label: name, aria: name, run: () => game.mark( r.id, y.id ) } );
-		else note ||= resources.available( r, y ) === 0 ? wayWords( y.id, 'spent' ) : ! reachable( sim, r ) ? t( 'card.unreachable' ) : '';
+		} else if ( markRefusal( sim, r.id, y.id ) === null ) {
+
+			// (what grows in a patch is marked whole: the button says so)
+			const label = resources.patchOf( r.id ) ? t( 'card.whole', { way: name } ) : name;
+			actions.push( { id: y.id, icon: wayIcon( y.id ), label, aria: label, run: () => game.mark( r.id, y.id ) } );
+
+		} else note ||= resources.available( r, y ) === 0 ? wayWords( y.id, 'spent' ) : ! reachable( sim, r ) ? t( 'card.unreachable' ) : '';
 
 	}
 	// (taking unmarked: an islander at it for their own reasons)
