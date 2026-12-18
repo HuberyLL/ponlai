@@ -1,0 +1,334 @@
+"""Cuts a stretch of a motion-capture take, or one stride cycle of a walk, into a BVH at 30 frames a second.
+
+The first step of the islanders' clips (tools/characters/README.md): build-motions.mjs runs it for
+every clip of tools/characters/motions.json. The take is a BVH of CMU's motion capture database in
+its MotionBuilder-friendly release (Y up, 120 frames a second, frame 0 a T pose). Plain Python, no
+Blender, standard library only.
+
+Usage:
+  python3 tools/characters/cut.py <take.bvh> <out.bvh> [--range a,b [--loop] [--face d]] [--speed lo,hi] [--from f] [--to f] [--pick n] [--maxturn r] [--maxspread s] [--blend s] [--tpose] [--info file.json]
+
+Options:
+  --range a,b    frames a to b of the take as they are (a posture, a stand, work), held where the
+                 hips are at a and turned so they face +Z there; without it, one stride cycle
+  --loop         with --range: its end is blended into the frames just before a, so it loops
+  --face d       with --range: turned d degrees more
+  --speed lo,hi  a cycle's mean speed in m/s (0,99)
+  --from, --to   the take's frames a cycle is looked for in (all)
+  --pick n       the n-th best cycle (0)
+  --maxturn r    a cycle's most turn, rad/s (99); --maxspread s: its most spread of speed (99)
+  --blend s      seconds over which a loop's end turns into the frames before its start (0.35)
+  --tpose        the take's first frame (its T pose) is written before the cut, standing on the
+                 cut's floor: retarget.py takes it as the source's rest
+  --info file    writes what was cut as JSON: the take's frames a and b, its frame rate, the rows
+                 written and the first row the loop blends (build-motions.mjs reads it)
+
+A stride cycle runs from a left heel strike (the left ankle farthest ahead of the hips) to the
+next. The take's path is smoothed over a cycle to rank the cycles by how straight and steady the
+stretch around them is and how alike their two ends are; the cycle cut is taken relative to a
+straight line from its first hips to its last, walked at an even pace (the body's own sway and the
+steps' surge stay in the clip), and turned so that line points along +Z. Its last frame is the next
+cycle's first, put where the first is, so the clip loops in place. A cycle always loops: over its
+last --blend seconds its frames turn into those of the stride before its start (each joint's turn
+slerped, the root's place lerped). Frames are resampled to 30 a second, each channel interpolated
+(angles the short way). The rest pose's root offset is raised so a straight leg's ankle rests as
+low as the cut's ankles come down.
+
+Output: the BVH, and on stdout the ranked cycles (cycle mode), the frames cut and the rest's lift.
+
+GPU lock and browser: neither. Cost: a second or two for a long take.
+
+Exit codes: 0 written; 1 no cycle in range, nothing before the cut to blend a loop into, or an
+unknown option.
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'kit'))
+from help import answer_help  # noqa: E402
+
+answer_help(__file__)
+
+import json  # noqa: E402
+import math  # noqa: E402
+import re  # noqa: E402
+
+FLAGS = ('--tpose', '--loop')
+VALUED = ('range', 'face', 'speed', 'from', 'to', 'pick', 'maxturn', 'maxspread', 'blend', 'info')
+argv = sys.argv[1:]
+flags_all = [x[2:] for x in argv if x in FLAGS]
+args = [x for x in argv if x not in FLAGS]
+if len(args) < 2 or (len(args) - 2) % 2:
+	sys.exit('cut.py: usage: cut.py <take.bvh> <out.bvh> [options] (--help)')
+src, out = args[0], args[1]
+opt = {}
+for i in range(2, len(args), 2):
+	if not args[i].startswith('--') or args[i][2:] not in VALUED:
+		sys.exit(f'cut.py: unknown option {args[i]} (--help)')
+	opt[args[i][2:]] = args[i + 1]
+lo, hi = (float(x) for x in opt.get('speed', '0,99').split(','))
+
+text = open(src).read()
+head, motion = text.split('MOTION')
+lines = motion.strip().split('\n')
+dt = float(lines[1].split(':')[1])
+data = [[float(x) for x in l.split()] for l in lines[2:]]
+FPS = round(1 / dt)
+
+# the hierarchy: joints, their offsets and channels, for forward kinematics of the legs
+joints = []; stack = []; cur = None
+for tok in re.finditer(r'(ROOT|JOINT)\s+(\S+)|End Site|OFFSET\s+(\S+)\s+(\S+)\s+(\S+)|CHANNELS\s+(\d+)\s+([^\n]+)|\{|\}', head):
+	s = tok.group(0)
+	if tok.group(1):
+		cur = {'name': tok.group(2), 'parent': stack[-1] if stack else None, 'end': False}; joints.append(cur)
+	elif s == 'End Site':
+		cur = {'name': None, 'parent': stack[-1], 'end': True}
+	elif tok.group(3):
+		cur['offset'] = [float(tok.group(i)) for i in (3, 4, 5)]
+	elif tok.group(6):
+		cur['channels'] = tok.group(7).split()
+	elif s == '{':
+		stack.append(cur)
+	elif s == '}':
+		stack.pop()
+col = 0
+for j in joints:
+	j['col'] = col; col += len(j['channels'])
+byname = {j['name']: j for j in joints}
+ANKLE = {side: next(n for n in (side + 'Ankle', side + 'Foot') if n in byname) for side in ('Left', 'Right')}
+KNEE = {side: next(n for n in (side + 'Knee', side + 'Leg') if n in byname) for side in ('Left', 'Right')}
+WRIST = {side: next(n for n in (side + 'Wrist', side + 'Hand') if n in byname) for side in ('Left', 'Right')}
+def chain_len(name):
+	j = byname[name]; L = 0
+	while j['parent']: L += math.hypot(*j['offset']); j = j['parent']
+	return L
+# metres per unit: the hip-to-ankle length taken as 0.87 m (only for the speeds printed)
+UNIT = 0.87 / (chain_len(ANKLE['Left']) - chain_len(byname[KNEE['Left']]['parent']['name']))
+
+def rot(axis, deg):
+	c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+	if axis == 'X': return [[1, 0, 0], [0, c, -s], [0, s, c]]
+	if axis == 'Y': return [[c, 0, s], [0, 1, 0], [-s, 0, c]]
+	return [[c, -s, 0], [s, c, 0], [0, 0, 1]]
+def mul(a, b): return [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+def app(a, v): return [sum(a[i][k] * v[k] for k in range(3)) for i in range(3)]
+
+def world(frame, name):
+	# the joint's position (the take's units)
+	chain = []; j = byname[name]
+	while j: chain.append(j); j = j['parent']
+	R = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]; P = [0, 0, 0]
+	for j in reversed(chain):
+		vals = frame[j['col']:j['col'] + len(j['channels'])]
+		off = j['offset'][:]
+		if j['parent'] is None:
+			off = [off[0] + vals[0], off[1] + vals[1], off[2] + vals[2]]
+		P = [P[i] + app(R, off)[i] for i in range(3)]
+		for ch, v in zip(j['channels'], vals):
+			if ch.endswith('rotation'): R = mul(R, rot(ch[0], v))
+	return P
+
+n = len(data)
+def euler(R, order):
+	# angles (deg) a, b, c with R = rot(order[0], a) rot(order[1], b) rot(order[2], c)
+	idx = {'X': 0, 'Y': 1, 'Z': 2}
+	i, j, k = (idx[c] for c in order)
+	sign = 1 if (j - i) % 3 == 1 else -1
+	b = math.asin(max(-1, min(1, sign * R[i][k])))
+	a = math.atan2(-sign * R[j][k], R[k][k])
+	c = math.atan2(-sign * R[i][j], R[i][i])
+	return [math.degrees(a), math.degrees(b), math.degrees(c)]
+f0, f1 = int(opt.get('from', 1)), int(opt.get('to', n - 1))
+hips = [(d[0], d[2]) for d in data]
+# the path: the hips smoothed over about a cycle
+W = FPS
+def smooth(seq, w):
+	h = w // 2; out = []
+	for i in range(len(seq)):
+		a, b = max(0, i - h), min(len(seq), i + h + 1)
+		out.append((sum(p[0] for p in seq[a:b]) / (b - a), sum(p[1] for p in seq[a:b]) / (b - a)))
+	return out
+path = smooth(hips, W)
+head_ = [math.atan2(path[min(i + 1, n - 1)][0] - path[max(i - 1, 0)][0], path[min(i + 1, n - 1)][1] - path[max(i - 1, 0)][1]) for i in range(n)]
+# unwrap and smooth the heading
+for i in range(1, n):
+	while head_[i] - head_[i - 1] > math.pi: head_[i] -= 2 * math.pi
+	while head_[i] - head_[i - 1] < -math.pi: head_[i] += 2 * math.pi
+hs = smooth([(h, 0) for h in head_], W); head_ = [h[0] for h in hs]
+speed = [math.hypot(path[min(i + 1, n - 1)][0] - path[max(i - 1, 0)][0], path[min(i + 1, n - 1)][1] - path[max(i - 1, 0)][1]) / (2 * dt) * UNIT for i in range(n)]
+
+RANGE = 'range' in opt
+if RANGE:
+	# a stretch of the take as it is: from a to b (frames), held where it starts and turned to face +Z
+	a, b = (int(x) for x in opt['range'].split(','))
+	b = min(b, n - 2)
+	T, v = (b - a) * dt, 0.0
+else:
+	# left heel strikes: the left ankle farthest ahead of the hips along the heading
+	ahead = []
+	for i in range(n):
+		if i < f0 or i > f1: ahead.append(-1e9); continue
+		a = world(data[i], ANKLE['Left'])
+		ahead.append((a[0] - data[i][0]) * math.sin(head_[i]) + (a[2] - data[i][2]) * math.cos(head_[i]))
+	SW = FPS // 5
+	strikes = [i for i in range(f0 + 2, f1 - 2) if ahead[i] > 0 and ahead[i] == max(ahead[max(i - SW, 0):i + SW + 1])]
+
+	cands = []
+	for a, b in zip(strikes, strikes[1:]):
+		T = (b - a) * dt
+		if not 0.7 < T < 1.6: continue
+		v = sum(speed[a:b]) / (b - a)
+		if not lo <= v <= hi: continue
+		turn = abs(head_[b] - head_[a]) / T  # rad per second
+		# steadiness: speed spread over the cycle and its neighbours
+		span = speed[max(a - (b - a), 0):min(b + (b - a), n)]
+		spread = (max(span) - min(span)) / v
+		# the two ends alike: the legs' joints relative to the hips
+		diff = 0
+		for jn in (ANKLE['Left'], ANKLE['Right'], KNEE['Left'], KNEE['Right'], WRIST['Left'], WRIST['Right']):
+			pa, pb = world(data[a], jn), world(data[b], jn)
+			ra = [pa[0] - data[a][0], pa[1] - data[a][1], pa[2] - data[a][2]]
+			rb = [pb[0] - data[b][0], pb[1] - data[b][1], pb[2] - data[b][2]]
+			ca, sa = math.cos(-head_[a]), math.sin(-head_[a]); cb, sb = math.cos(-head_[b]), math.sin(-head_[b])
+			ra = [ra[0] * ca + ra[2] * sa, ra[1], -ra[0] * sa + ra[2] * ca]
+			rb = [rb[0] * cb + rb[2] * sb, rb[1], -rb[0] * sb + rb[2] * cb]
+			diff = max(diff, math.dist(ra, rb) * UNIT * 100)
+		score = turn * 2 + spread + diff / 10
+		if turn > float(opt.get('maxturn', 99)) or spread > float(opt.get('maxspread', 99)): continue
+		cands.append((score, a, b, v, T, turn, spread, diff))
+	cands.sort()
+	print(f'{len(strikes)} strikes, {len(cands)} cycles in range; best:')
+	for c in cands[:8]:
+		print('  score %.2f frames %d-%d speed %.2f m/s cycle %.3f s turn %.2f rad/s spread %.2f ends %.1f cm' % c)
+	pick = int(opt.get('pick', 0))
+	if not cands: sys.exit('no cycle')
+	_, a, b, v, T, *_ = cands[pick]
+
+# resampled to 30 fps: N frames over the cycle plus the next cycle's first
+N = round(T * 30)
+BLEND = float(opt.get('blend', 0.35))  # seconds
+rootcols = byname['Hips']['channels']
+
+def raw(t):
+	# the take at a fractional frame, each channel interpolated (angles the short way)
+	i = min(int(t), n - 2); u = t - i
+	row = []
+	for c in range(len(data[i])):
+		x0, x1 = data[i][c], data[i + 1][c]
+		if c >= 3:
+			while x1 - x0 > 180: x1 -= 360
+			while x1 - x0 < -180: x1 += 360
+		row.append(x0 + (x1 - x0) * u)
+	return row
+
+def facing(frame):
+	R = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+	for c in [c for c in rootcols if c.endswith('rotation')]: R = mul(R, rot(c[0], frame[rootcols.index(c)]))
+	f = app(R, [0, 0, 1])
+	return math.atan2(f[0], f[2])
+FACE = (facing(data[a]) if RANGE else 0) + math.radians(float(opt.get('face', 0)))
+
+def placed(t):
+	# the hips relative to the cycle's path, a straight line from the hips at its start to the hips
+	# at its end walked at an even pace (extended before it), turned so the path points along +Z
+	row = raw(t)
+	if RANGE:
+		px, pz, h = data[a][0], data[a][2], FACE
+	else:
+		w = (t - a) / (b - a)
+		px = data[a][0] + (data[b][0] - data[a][0]) * w
+		pz = data[a][2] + (data[b][2] - data[a][2]) * w
+		h = math.atan2(data[b][0] - data[a][0], data[b][2] - data[a][2])
+	dx, dz = row[0] - px, row[2] - pz
+	row[0] = dx * math.cos(h) - dz * math.sin(h)
+	row[2] = dx * math.sin(h) + dz * math.cos(h)
+	rc = [c for c in rootcols if c.endswith('rotation')]
+	ri = [rootcols.index(c) for c in rc]
+	R = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+	for c, k2 in zip(rc, ri): R = mul(R, rot(c[0], row[k2]))
+	R = mul(rot('Y', -math.degrees(h)), R)
+	for k2, ang in zip(ri, euler(R, ''.join(c[0] for c in rc))): row[k2] = ang
+	return row
+
+def quat(R):
+	tr = R[0][0] + R[1][1] + R[2][2]
+	if tr > 0:
+		S = math.sqrt(tr + 1) * 2; return [S / 4, (R[2][1] - R[1][2]) / S, (R[0][2] - R[2][0]) / S, (R[1][0] - R[0][1]) / S]
+	if R[0][0] > R[1][1] and R[0][0] > R[2][2]:
+		S = math.sqrt(1 + R[0][0] - R[1][1] - R[2][2]) * 2; return [(R[2][1] - R[1][2]) / S, S / 4, (R[0][1] + R[1][0]) / S, (R[0][2] + R[2][0]) / S]
+	if R[1][1] > R[2][2]:
+		S = math.sqrt(1 + R[1][1] - R[0][0] - R[2][2]) * 2; return [(R[0][2] - R[2][0]) / S, (R[0][1] + R[1][0]) / S, S / 4, (R[1][2] + R[2][1]) / S]
+	S = math.sqrt(1 + R[2][2] - R[0][0] - R[1][1]) * 2; return [(R[1][0] - R[0][1]) / S, (R[0][2] + R[2][0]) / S, (R[1][2] + R[2][1]) / S, S / 4]
+
+def matrix(q):
+	w, x, y, z = q
+	return [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+		[2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+		[2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]
+
+def slerp(p, q, u):
+	d = sum(x * y for x, y in zip(p, q))
+	if d < 0: q = [-x for x in q]; d = -d
+	if d > 0.9995: r = [x + (y - x) * u for x, y in zip(p, q)]
+	else:
+		th = math.acos(d); s0, s1 = math.sin((1 - u) * th) / math.sin(th), math.sin(u * th) / math.sin(th)
+		r = [x * s0 + y * s1 for x, y in zip(p, q)]
+	m = math.sqrt(sum(x * x for x in r)); return [x / m for x in r]
+
+def blend(r1, r2, u):
+	# each joint's turn slerped, the root's place lerped
+	out = r1[:]
+	for j in joints:
+		ch = j['channels']; col = j['col']
+		for k2, c in enumerate(ch):
+			if c.endswith('position'): out[col + k2] = r1[col + k2] + (r2[col + k2] - r1[col + k2]) * u
+		rc = [(k2, c) for k2, c in enumerate(ch) if c.endswith('rotation')]
+		M1 = M2 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+		for k2, c in rc: M1 = mul(M1, rot(c[0], r1[col + k2])); M2 = mul(M2, rot(c[0], r2[col + k2]))
+		M = matrix(slerp(quat(M1), quat(M2), u))
+		for (k2, c), ang in zip(rc, euler(M, ''.join(c[0] for _, c in rc))): out[col + k2] = ang
+	return out
+
+# the seam: over the cut's last BLEND seconds, the frames turn into those just before its start
+# (the stride before), so its last frame is its first and the loop runs on without a jump
+L = BLEND * FPS
+LOOP = not RANGE or 'loop' in flags_all
+if LOOP and a - L < 0: sys.exit('nothing before the cut to blend its end into')
+rows = []
+first_blended = None
+for k in range(N + 1):
+	t = a + (b - a) * k / N
+	row = placed(t)
+	if LOOP and t > b - L:
+		if first_blended is None: first_blended = k
+		u = (t - (b - L)) / L; u = u * u * (3 - 2 * u)
+		row = blend(row, placed(t - (b - a)), u)
+	rows.append(row)
+print(f'cut frames {a}-{b} ({T:.3f} s, {v:.2f} m/s, loop {LOOP}) into {N} frames at 30 fps; hips drift over the cycle {math.hypot(rows[-1][0] - rows[0][0], rows[-1][2] - rows[0][2]) * UNIT * 100:.1f} cm')
+# the rest pose stands on the cut's floor: the root's offset (a rest place only; the channels are
+# where it is) raised so a straight leg's ankle rests as low as the ankles come down
+rest_ankle = 0
+j_ = byname[ANKLE['Left']]
+while j_['parent']: rest_ankle += j_['offset'][1]; j_ = j_['parent']
+floor = min(min(world(data[i], ANKLE[s_])[1] for s_ in ('Left', 'Right')) for i in range(a, b + 1))
+lift = floor - rest_ankle
+head = re.sub(r'(ROOT\s+\S+\s*\{\s*OFFSET\s+)(\S+)\s+(\S+)\s+(\S+)', lambda m: f'{m.group(1)}{m.group(2)} {lift:.5f} {m.group(4)}', head, count=1)
+print(f'rest hips raised to {lift * UNIT:.3f} m (the ankles\' floor)')
+TPOSE = 'tpose' in flags_all
+if TPOSE:
+	# the take's first frame, its T pose, first: retarget.py's tpose, standing on the cut's floor
+	# (its ankles as low as the cut's come down)
+	t = data[0][:]; t[0] = t[2] = 0
+	t[1] += floor - min(world(t, ANKLE[s_])[1] for s_ in ('Left', 'Right'))
+	print(f'T pose hips moved by {(t[1] - data[0][1]) * UNIT:.3f} m onto the floor')
+	rows.insert(0, t)
+with open(out, 'w') as fh:
+	fh.write(head + 'MOTION\nFrames: %d\nFrame Time: %.6f\n' % (len(rows), 1 / 30))
+	for r in rows: fh.write(' '.join('%.6f' % x for x in r) + '\n')
+if 'info' in opt:
+	# what was cut, for the build's comparison with the take: the rows after the T pose sample the
+	# take at a + (b - a) * k / rows-1 (its own frames), and from `blended` on the loop blends them
+	with open(opt['info'], 'w') as fh:
+		json.dump({'a': a, 'b': b, 'fps': FPS, 'rows': N + 1, 'tpose': TPOSE, 'loop': LOOP,
+			'blended': first_blended, 'cycle': not RANGE}, fh)
+print('WROTE', out)

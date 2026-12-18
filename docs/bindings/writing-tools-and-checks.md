@@ -29,7 +29,8 @@ Contents:
   prints a view's query. A view whose camera is set by an eval needs capture-set.
 - A one-off script stays in the task's folder under the git-ignored `artifacts/`; a tool goes in
   `tools/`, in its group: `kit/` (generic, no part of this project named), `render/`, `island/`,
-  `game/`, `repo/` (the repository's own checks).
+  `game/`, `characters/` (the islanders' clips, built in Blender), `repo/` (the repository's own
+  checks).
 
 ## Manual
 

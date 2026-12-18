@@ -190,6 +190,7 @@ The folders, with what each holds. For the files in a folder, run
 | `tools/kit/` | What the other tools share: servers, captures, image work, the GPU lock and jobs. |
 | `tools/repo/` | The repository's own checks, the code lint, the code map and the assets. |
 | `tools/render/`, `tools/island/`, `tools/game/` | The tools and checks for each package. |
+| `tools/characters/` | The islanders' clips, rebuilt from motion-capture takes in Blender, and their comparison with the takes. |
 | `docs/` | The documentation by kind ([docs/README.md](docs/README.md)). |
 | `skills/` | Methods as skills, linked from `.claude/skills/`. |
 | `public/` | The assets, git-ignored, filled from the release that `assets.lock.json` pins. |

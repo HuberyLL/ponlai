@@ -42,6 +42,8 @@ Contents:
   (`tools/render/`)](#render-the-render-pipelines-tools-toolsrender)
 - [Island: the island's tools (`tools/island/`)](#island-the-islands-tools-toolsisland)
 - [Game: the game's tools (`tools/game/`)](#game-the-games-tools-toolsgame)
+- [Characters: the islanders' clips
+  (`tools/characters/`)](#characters-the-islanders-clips-toolscharacters)
 - [Repo: the repository's checks (`tools/repo/`,
   `tools/`)](#repo-the-repositorys-checks-toolsrepo-tools)
 - [Parked weathers and quality tiers](#parked-weathers-and-quality-tiers)
@@ -186,6 +188,16 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | Where the page opens on a visit and a reload; a reload after a new world is a fresh visit | `tools/game/verify-opening.mjs` |
 | The interface's ink effect on strokes drawn the way the app draws them | `tools/game/verify-ink.mjs` |
 | Whether every item has a picture drawn from its own model, whole and the same each time | `tools/game/verify-item-pictures.mjs` |
+
+## Characters: the islanders' clips (`tools/characters/`)
+
+How the clips are made, the manifest and the comparison: `tools/characters/README.md`.
+
+| Question | Tool |
+| --- | --- |
+| Rebuild the islanders' clips from the motion-capture takes the manifest names, and how each clip differs from its take (a bone turning faster, the body's speed, a hand's place) and which step explains it | `tools/characters/build-motions.mjs` |
+| Cut a stretch or one stride cycle out of a motion-capture take, as a BVH at 30 frames a second | `tools/characters/cut.py` |
+| Repeat a build's Blender half from the plan it left | `tools/characters/blender/build.py` |
 
 ## Repo: the repository's checks (`tools/repo/`, `tools/`)
 
