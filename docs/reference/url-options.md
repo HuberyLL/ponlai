@@ -15,6 +15,7 @@ Contents:
 - [Radiance](#radiance)
 - [Tunable parameters](#tunable-parameters)
 - [The test scenes](#the-test-scenes)
+- [The motion preview](#the-motion-preview)
 - [Ambient light, occlusion and other views](#ambient-light-occlusion-and-other-views)
 - [Wind and haze](#wind-and-haze)
 - [Islanders](#islanders)
@@ -545,6 +546,38 @@ the island's or the game's.
   linear radiance over its box, the exposure, the key light, and the sky's irradiance.
   `tools/render/scenes.mjs` captures and reads them (see its header).
 
+## The motion preview
+
+`motions.html` is a third page: one of the game's islanders on level grey ground under a clear sky,
+playing one of its clips or a sequence the game joins, for reading the clips up close
+(`app/motions/`). The development server serves it, and so does a preview the tools start, as for
+the test scenes. Open `http://127.0.0.1:5190/motions.html` on the development server. The page
+accepts the render pipeline's options (the sky and weather, `paused`, `t`, `quality`, `aa`, `debug`)
+and its own:
+
+- `motion` names what plays: one of the islanders' clips (`Idle`, `Walk`, `Jog`, `Reach`, `Kneel`,
+  `SitDown`, `Sit`, `StandUp`, `LieDown`, `GetUp`; the default is `Idle`), or a sequence that the
+  game's own code poses and joins (`packages/game/view/Pose.ts` and `Drawn.ts`): `sit` (SitDown,
+  Sit, StandUp), `lie` (LieDown, its last frame held, GetUp) or `walk` (standing, a walk straight
+  ahead, standing). A time past the motion's end wraps round, so the page plays in a loop.
+- `t` is the motion's time (s), as it is the scene's: `?paused&motion=Sit&t=4.2` is a still of Sit
+  at 4.2 s (frame 126) in the test mode. A scene jump may change `t`, `motion` and `motionView`.
+- `motionView` sets the side the camera looks from: `front`, `side` (the islander's left),
+  `top` or `three-quarter` (the default). The camera frames every joint over the whole motion and
+  orbits with the mouse; in the `walk` sequence it follows the islander.
+- `joints` shows the skeleton's joints and bones over the islander.
+- `motionReport` is the address of a motion check's JSON report (its `flags`, each with `clip`,
+  `time`, `bone`, `rule`, `value` and `limit`). The page marks the flags' times on the current
+  clip's timeline and lists them under it. Without it, the page shows no flags.
+
+The page shows the motion's name, time and frame (30 a second) in its top-left corner, and the
+timeline at its bottom, where a click seeks. Its panel (hidden in the test mode) chooses the
+motion, plays or pauses it, steps a frame back or forward, and sets the speed from 0.1 to 1, the
+camera's side, the joints and the sequences' walking speed. The keys: space plays or pauses, the
+left and right arrows step a frame. While the page is paused, the motion stays at its time.
+`__PONLAI__.motionPage` holds `state`, `show( motion, time )` and `setView( side )`.
+`tools/island/motion-sheet.mjs` captures a stretch of a clip frame by frame as one contact sheet.
+
 ## Ambient light, occlusion and other views
 
 - The ambient grade (`packages/render/lighting/AmbientGrade.ts`): `__PONLAI__.ambient.current`
@@ -927,6 +960,10 @@ the two equal).
 | `autoQualitySlow` | a number from 0.01 | 1 | app | scales the GPU timing's measured time |
 | `renderLook` | `neutral`, `ponlai` | the app's own | app | the look the render pipeline draws with, over the app's own: `neutral` (the render pipeline's) on the island's page, `ponlai` (the island's) on the test scenes' (debug pages only) |
 | `scene` | `ball`, `empty`, `sea`, `plants`, `instances`, `campfire` | none | app | the test scene `scenes.html` shows |
+| `motion` | `Idle`, `Walk`, `Jog`, `Reach`, `Kneel`, `SitDown`, `Sit`, `StandUp`, `LieDown`, `GetUp`, `sit`, `lie`, `walk` | Idle | app | what `motions.html` plays: one of the islanders' clips, or a sequence the game joins (`sit`, `lie`, `walk`) |
+| `motionView` | `front`, `side`, `top`, `three-quarter` | three-quarter | app | the side `motions.html` looks at the islander from |
+| `joints` | named (its value unread) | off | app | shows the islander's joints on `motions.html` |
+| `motionReport` | text | none | app | the address of a motion check's report, whose flags `motions.html` marks |
 | `review` | named (its value unread) | off (the game) | app | the art-review scene (one islander walking a loop, the GUI) instead of the game |
 | `opening` | `sea`, `title`, `play` | the title alone, or over the world one names | app | where the game opens: the title alone before any world (`sea`), the title over the world (`title`), or straight into play |
 | `loadingView` | a number, 0 to 1 | off | app | shows the loading screen again over the loaded page as it stood at this share of the bar, for a capture (debug pages only) |

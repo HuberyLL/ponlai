@@ -3,6 +3,7 @@ import { animate, FIGURE_HEIGHT, type Villager as Figure, TRAMPLE, type TrampleW
 import type { Sex } from '../../island/land.ts';
 import type { EntityId, GridApi, Villager } from '../sim/types.ts';
 import { Drawn, type Rest } from './Drawn.ts';
+import type { Pose } from './Pose.ts';
 import { layHeap, shownOf } from './Pieces.ts';
 import { PropBuilder, buildingMaterial } from './Props.ts';
 
@@ -206,25 +207,7 @@ export class VillagerView implements TrampleWalker {
 
 			}
 			// the clips at the shares and times the pose gives them; the mixer runs at the game's pace
-			const a = f.actions;
-			for ( const name in a ) if ( name !== 'Idle' ) a[ name ].setEffectiveWeight( 0 );
-			a.Idle.setEffectiveWeight( pose.idle );
-			a.Walk.setEffectiveWeight( pose.walk );
-			a.Walk.time = pose.phase * this.lengths.Walk;
-			a.Jog.setEffectiveWeight( pose.jog );
-			a.Jog.time = pose.phase * this.lengths.Jog;
-			if ( pose.clip ) {
-
-				a[ pose.clip ].setEffectiveWeight( pose.act );
-				a[ pose.clip ].time = pose.time;
-
-			}
-			if ( pose.stillClip ) {
-
-				a[ pose.stillClip ].setEffectiveWeight( pose.still );
-				a[ pose.stillClip ].time = pose.stillTime;
-
-			}
+			poseFigure( f, pose, this.lengths );
 			animate( f, gameDt );
 			this.root.updateMatrixWorld( true );
 			this.carry( f, pose.holds ? null : carry, gameDt );
@@ -370,6 +353,32 @@ export class VillagerView implements TrampleWalker {
 		this.root.removeFromParent();
 		if ( this.figure ) disposeFigure( this.figure );
 		this.figure = null;
+
+	}
+
+}
+
+/** Set a figure's clips to the shares and times a pose gives them (the stand's time aside: it runs
+ * on its own); `lengths`: each clip's length (s). The mixer applies them at the next `animate`. */
+export function poseFigure( f: Figure, pose: Readonly<Pose>, lengths: Readonly<Record<string, number>> ): void {
+
+	const a = f.actions;
+	for ( const name in a ) if ( name !== 'Idle' ) a[ name ].setEffectiveWeight( 0 );
+	a.Idle.setEffectiveWeight( pose.idle );
+	a.Walk.setEffectiveWeight( pose.walk );
+	a.Walk.time = pose.phase * lengths.Walk;
+	a.Jog.setEffectiveWeight( pose.jog );
+	a.Jog.time = pose.phase * lengths.Jog;
+	if ( pose.clip ) {
+
+		a[ pose.clip ].setEffectiveWeight( pose.act );
+		a[ pose.clip ].time = pose.time;
+
+	}
+	if ( pose.stillClip ) {
+
+		a[ pose.stillClip ].setEffectiveWeight( pose.still );
+		a[ pose.stillClip ].time = pose.stillTime;
 
 	}
 
