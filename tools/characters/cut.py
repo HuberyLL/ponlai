@@ -22,6 +22,7 @@ Options:
   --pick n       the n-th best cycle (0)
   --maxturn r    a cycle's most turn, rad/s (99); --maxspread s: its most spread of speed (99)
   --blend s      seconds over which a loop's end turns into the frames before its start (0.35)
+  --neutral a,b  the take's frames the neck's and the head's neutral is read over (all of it)
   --tpose        the take's first frame (its T pose) is written before the cut, standing on the
                  take's floor (its ankles at a flat foot's height, below): retarget.py takes it as
                  the source's rest
@@ -38,6 +39,16 @@ last --blend seconds its frames turn into those of the stride before its start (
 slerped, the root's place lerped). Frames are resampled to 30 a second, each channel interpolated
 (angles the short way). The rest pose's root offset is raised so a straight leg's ankle rests at
 the height of the take's ankles where a foot stands flat and still (the floor, below).
+
+The neck and the head are levelled first: a take's skeleton is fitted to its actor once, and the
+fit can leave a bone's own frame turned against the bone, so that a head held straight reads as
+turned and tilted through every take of that actor. A person's head is turned and tilted to the
+left as much as to the right against the chest, so over the frames of --neutral the mean turn of
+the neck, and of the head, against the chest is taken to differ from the T pose's by a nod alone
+(the mean read as a turn to a side, then a nod, then a tilt); the turn and the tilt are the fit's
+offset, a fixed turn in the bone's own frame, and are taken out of every frame. The nod stays: a
+person may look down for a whole take. Read so, an actor whose head the fit left turned by a
+sixth of a circle stands at the take's end with a level head.
 
 Output: the BVH, and on stdout the ranked cycles (cycle mode), the frames cut, the floor and the
 rest's lift.
@@ -60,7 +71,7 @@ import math  # noqa: E402
 import re  # noqa: E402
 
 FLAGS = ('--tpose', '--loop')
-VALUED = ('range', 'origin', 'face', 'rate', 'speed', 'from', 'to', 'pick', 'maxturn', 'maxspread', 'blend', 'info')
+VALUED = ('range', 'origin', 'face', 'rate', 'speed', 'from', 'to', 'pick', 'maxturn', 'maxspread', 'blend', 'neutral', 'info')
 argv = sys.argv[1:]
 flags_all = [x[2:] for x in argv if x in FLAGS]
 args = [x for x in argv if x not in FLAGS]
@@ -283,6 +294,56 @@ def slerp(p, q, u):
 		th = math.acos(d); s0, s1 = math.sin((1 - u) * th) / math.sin(th), math.sin(u * th) / math.sin(th)
 		r = [x * s0 + y * s1 for x, y in zip(p, q)]
 	m = math.sqrt(sum(x * x for x in r)); return [x / m for x in r]
+
+def turn_of(frame, j):
+	# a joint's turn under its parent
+	R = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+	for k2, c in enumerate(j['channels']):
+		if c.endswith('rotation'): R = mul(R, rot(c[0], frame[j['col'] + k2]))
+	return R
+
+def set_turn(frame, j, R):
+	rc = [(k2, c) for k2, c in enumerate(j['channels']) if c.endswith('rotation')]
+	for (k2, c), ang in zip(rc, euler(R, ''.join(c[0] for _, c in rc))): frame[j['col'] + k2] = ang
+
+def transposed(R): return [[R[j][i] for j in range(3)] for i in range(3)]
+
+def level(names, chest, frames):
+	# The neck's and the head's turn against the chest, its mean over `frames` brought to the T
+	# pose's (frame 0) but for a nod (a turn about X, the axis from side to side): the rest of the
+	# mean is the offset E of the bone's own frame, a fixed turn applied after the bone's
+	# (against = true E), taken out of every frame of the take.
+	offsets = {}
+	for name in names:
+		chain = []; j = byname[name]
+		while j['name'] != chest: chain.append(j); j = j['parent']
+		chain.reverse()
+		def against(frame):
+			R = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+			for j in chain: R = mul(R, turn_of(frame, j))
+			return R
+		first = quat(against(data[frames[0]])); mean = [0.0] * 4
+		for f in frames:
+			q = quat(against(data[f]))
+			if sum(x * y for x, y in zip(q, first)) < 0: q = [-x for x in q]
+			mean = [m + x for m, x in zip(mean, q)]
+		size = math.sqrt(sum(x * x for x in mean))
+		A = mul(transposed(against(data[0])), matrix([x / size for x in mean]))
+		# the mean as a turn to a side, then a nod, then a tilt: the nod is the actor's
+		nod = euler(A, 'YXZ')[1]
+		offsets[name] = mul(rot('X', -nod), A)
+	for name, E in offsets.items():
+		j = byname[name]
+		kids = [k for k in joints if k['parent'] is j]
+		for frame in data[1:]:
+			# the bone's turn without its offset; its children keep theirs in the world
+			set_turn(frame, j, mul(turn_of(frame, j), transposed(E)))
+			for k in kids: set_turn(frame, k, mul(E, turn_of(frame, k)))
+		print('levelled %s: its offset %.1f degrees' % (name, math.degrees(2 * math.acos(min(1.0, abs(quat(E)[0]))))))
+
+if 'Spine1' in byname:
+	na, nb = (int(x) for x in opt['neutral'].split(',')) if 'neutral' in opt else (1, n - 1)
+	level([x for x in ('Neck', 'Head') if x in byname], 'Spine1', range(max(na, 1), min(nb, n - 1) + 1))
 
 def blend(r1, r2, u):
 	# each joint's turn slerped, the root's place lerped

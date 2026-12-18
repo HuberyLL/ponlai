@@ -371,6 +371,9 @@ if ( moved.length ) fail( 1, `the searches found other frames than the manifest'
 // take at an ordinary pace first, its idle stretches trimmed next, and only then played faster
 const QUICKEST = 1.1;
 const rate = ( c ) => c.rate ? [ '--rate', String( c.rate ) ] : [];
+// the frames a clip's neck and head are levelled over (cut.py --neutral): the whole take, or with
+// `neutral: "stretch"` the clip's own (a posture whose actor looks to one side throughout it)
+const neutral = ( c, a, b ) => c.neutral === 'stretch' ? [ '--neutral', `${ a },${ b }` ] : [];
 // a cut of a take, made once per spec; returns its BVH and what cut.py says it cut
 function cut( take, args, tag ) {
 
@@ -401,11 +404,12 @@ for ( const name of names ) {
 
 		const { origin, face } = placing[ name ];
 		if ( c.rate !== undefined && ! ( c.rate >= 1 && c.rate <= QUICKEST ) ) fail( 2, `${ name }: rate ${ c.rate } is not from 1 to ${ QUICKEST } (README, Pacing)` );
-		piece = cut( c.take, [ '--range', c.range.join( ',' ), '--origin', String( origin ), '--face', String( face ), ...( c.loop ? [ '--loop' ] : [] ), ...rate( c ) ],
-			`${ c.range.join( '-' ) }-at-${ origin }${ face ? `-${ face }` : '' }${ c.loop ? '-loop' : '' }${ c.rate ? `-x${ c.rate }` : '' }` );
+		if ( c.neutral !== undefined && c.neutral !== 'stretch' ) fail( 2, `${ name }: neutral '${ c.neutral }' is not 'stretch' (README, The cut)` );
+		piece = cut( c.take, [ '--range', c.range.join( ',' ), '--origin', String( origin ), '--face', String( face ), ...( c.loop ? [ '--loop' ] : [] ), ...rate( c ), ...neutral( c, ...c.range ) ],
+			`${ c.range.join( '-' ) }-at-${ origin }${ face ? `-${ face }` : '' }${ c.loop ? '-loop' : '' }${ c.rate ? `-x${ c.rate }` : '' }${ c.neutral ? '-own' : '' }` );
 
 	} else fail( 2, `${ name }: cut '${ c.cut }' is neither cycle nor range` );
-	const reference = c.cut === 'range' && ! c.loop ? piece : cut( c.take, [ '--range', `${ piece.info.a },${ piece.info.b }`, ...rate( c ) ], `${ piece.info.a }-${ piece.info.b }${ c.rate ? `-x${ c.rate }` : '' }` );
+	const reference = c.cut === 'range' && ! c.loop ? piece : cut( c.take, [ '--range', `${ piece.info.a },${ piece.info.b }`, ...rate( c ), ...neutral( c, ...c.range ) ], `${ piece.info.a }-${ piece.info.b }${ c.rate ? `-x${ c.rate }` : '' }${ c.neutral ? '-own' : '' }` );
 	if ( reference.info.rows !== piece.info.rows ) fail( 1, `${ name }: the take's stretch has ${ reference.info.rows } rows, the cut ${ piece.info.rows }` );
 	const o = c.retarget;
 	const rows = [ ...Array( piece.info.rows ).keys() ];

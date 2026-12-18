@@ -40,7 +40,11 @@ For each clip, in the manifest's order:
    and turned to face forward there, or where the `at` clip ends; with `loop`, its last 0.35 s
    turn into the frames before a, so it loops. A `cycle` cut searches the take for one stride
    (heel strike to heel strike) at a `speed`, the `pick`-th best, held on the spot and looped the
-   same way; the search must land on the manifest's `range`.
+   same way; the search must land on the manifest's `range`. Before either, the take's neck and
+   head are levelled: the fit of a skeleton to its actor can leave the head's own frame turned,
+   so the mean turn to a side and tilt of each against the chest, over the whole take, are taken
+   out of every frame (`cut.py`'s header gives the reading). With `neutral: "stretch"` the mean
+   is the clip's own frames': a posture whose actor looks to one side for most of it.
 2. **Retarget** (`blender/retarget.py`): each bone takes the take's turn since its T pose, the
    body moves as the take's pelvis does scaled by the legs' ratio, and the legs are solved by IK
    onto the take's ankles. The feet are raised out of the ground and, where `floor` is true, the
@@ -48,9 +52,13 @@ For each clip, in the manifest's order:
    (`blender/body.py`) and spread over the frames around. The fingers are curled toward the palm,
    `fingers` times `blender/fingers.py`'s angles. The clip's `retarget` options then change it
    (its header lists them and the steps).
-3. **Arms out of the body** (`blender/contact.py`, inside the retarget): each arm turned at the
-   shoulder by the least that brings its forearm and hand out of the body and the ground, spread
-   over the frames around.
+3. **Legs and arms out of the body** (`blender/contact.py`, inside the retarget): an actor's
+   thigh folded against the chest presses into soft flesh; the same angles on our figure put the
+   knee inside the chest. So each leg is turned about the line from its hip to its ankle (the
+   foot and the hip stay where they are, the knee moves aside) by the least that brings its
+   thigh and shin out of the trunk and the other leg; then each arm is turned at the shoulder by
+   the least that brings its forearm and hand out of the body and the ground, and its upper arm
+   off the legs. Both are spread over the frames around.
 4. **Export** (`blender/export.py`): every clip into `Motions.gltf`.
 
 `blender/rig.py` loads the rig before the first step; `blender/build.py` runs the Blender steps
@@ -73,8 +81,9 @@ from the plan `build-motions.mjs` writes.
 | `origin` | a clip of the same take whose first frame this one stands at, so their ground is one |
 | `rate` | a range played this many times as fast as it was captured, at most 1.1 (Pacing) |
 | `loop` | a range cut that loops |
+| `neutral` | `stretch`: the neck and head are levelled over the clip's own frames, not the whole take (The steps, 1) |
 | `speed`, `pick` | a cycle's speed range (m/s) and its rank among the strides found |
-| `retarget` | the retarget's options: `at` (a clip whose body's end this one starts at, facing as it does), `home`, `alongside`, `armsin`, `armsout`, `armsback` |
+| `retarget` | the retarget's options: `at` (a clip whose body's end this one starts at, facing as it does), `home`, `alongside`, `armsin`, `armsout`, `armsback`, `stance` (the feet's distance from the middle, times: the jog's 1.1 keeps our thighs, thicker than the runner's, from pressing into each other as they pass) |
 | `floor` | lift the body until its trunk and hips are out of the ground (a seat, a lying body) |
 | `fingers` | how far the fingers curl (1: the module's angles) |
 | `pacing` | the clip's pacing, for the motion check to hold it to (Pacing); the search keeps its ends' speeds under `ends` |
@@ -138,7 +147,7 @@ no take found sits down on the ground at an ordinary pace and stays.
 The build compares every clip with the stretch of its take it was cut from, frame by frame
 (`blender/compare.py`, whose header gives the measures and tolerances): each bone's turning rate,
 the body's speed and the hands' places. Each difference is explained by a step active there (the
-cut's loop, `alongside`, `home`, the floor, the feet raised, the arms cleared) or listed as
+cut's loop, `alongside`, `home`, the floor, the feet raised, the legs and arms cleared) or listed as
 unexplained. A range played at a `rate` is compared with its cut, which already plays at it. The
 report names, per clip, the largest difference where no step acts, each bone's fastest turns
 beside the take's at that moment, and every flagged stretch; `report.json` holds the same with

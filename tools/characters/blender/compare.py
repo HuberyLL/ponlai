@@ -27,7 +27,7 @@ reads the stretch's row j. The measures:
 
 Each flagged stretch names the steps active over it (the plan's `steps` per frame: the cut's
 loop and cycle, the arms laid alongside or turned back, the way home; and the steps the retarget takes on its own, named where what they did changes: the floor's
-lift, the feet raised out of the ground, the arms turned out of the body) that can change that
+lift, the feet raised out of the ground, the legs and the arms turned out of the body) that can change that
 measure (`explains`). It is explained when one is active, else listed as unexplained, with the
 part of the retarget that changes it when there is one (the legs' IK). The tolerances sit above
 what each clip shows where no step can change the measure (printed per clip; measured over the
@@ -69,7 +69,7 @@ def explains(measure, bone=None):
 	if measure == 'rate':
 		part = bone.split('.')[0]
 		if part in ARM: return EVERYTHING | {'alongside', 'armsback', 'gain', 'clear'}
-		if part in LEG: return EVERYTHING | {'stance', 'stride', 'lift', 'sink', 'floor', 'feet'}
+		if part in LEG: return EVERYTHING | {'stance', 'stride', 'lift', 'sink', 'floor', 'feet', 'swivel'}
 		if part in TRUNK: return EVERYTHING | {'gain'}
 		return EVERYTHING
 	if measure == 'ground': return EVERYTHING | {'home', 'cut-cycle'}
@@ -187,7 +187,7 @@ def run(plan, acted):
 			return (-v.y, v.x if s == 'L' else -v.x, v.z)
 
 		steps = [set(s) for s in clip['steps']]
-		# the retarget's own steps (the floor's lift, the feet raised, the arms cleared): active where what they did changes
+		# the retarget's own steps (the floor's lift, the feet raised, the arms and the legs cleared): active where what they did changes
 		for step, done in acted.get(name, {}).items():
 			for j in range(min(n, len(done)) - 1):
 				if abs(done[j + 1] - done[j]) > 1e-6: steps[j].add(step)
