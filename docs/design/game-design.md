@@ -83,7 +83,9 @@ written once in the header of the module named, to be tuned together.
   person are weaker and slower than they were at their peak (`packages/game/sim/attributes.ts`).
 - An ability is what the islander can do now, as a share of an ordinary adult at their peak: its
   attribute as it is now, times the effect of each state it is in. Walking speed is the athletics
-  ability, slowed by the load carried ([Items](#items)); each kind of work names the attribute it
+  ability times an ordinary adult's at their peak, 1.3 m a second on screen at the game's day (a
+  usual walking pace, not sped up for the game), slowed by the load carried ([Items](#items)), and
+  set in `packages/game/sim/types.ts` (`WALK_SPEED`); each kind of work names the attribute it
   leans on (picking dexterity, building strength), so a deft picker gathers sooner and a strong
   builder builds faster (`packages/game/sim/abilities.ts`).
 - What an islander can carry, the load limit, comes from strength: 30 kg for an ordinary adult at

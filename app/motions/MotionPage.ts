@@ -19,8 +19,8 @@
 // - The ground is drawn with a grid (lines every 10 cm, stronger every metre, the axes through the
 //   islander's start tinted), so a foot that slides or a body that drifts shows against it. The
 //   camera frames the box of every joint over the whole motion (`frame`), so the whole figure
-//   stays in view as large as it can be; in the walking sequence it follows the islander, the box
-//   taken about its root.
+//   stays in view as large as it can be; in the sequences in which the islander walks off it
+//   follows the islander, the box taken about its root.
 // - It keeps the island page's contract with the tools: `window.__PONLAI__` (with `motionPage`,
 //   its own handles) and `window.__THREE_GAME_DIAGNOSTICS__` with its `settled` signal, on the dev
 //   server or with `?debug`.
@@ -203,7 +203,7 @@ export async function startMotionPage( look: Look ): Promise<void> {
 
 		// the box of every joint over the whole motion (relative to the islander's root where the
 		// camera follows it), a head's height and a hand's breadth beyond them
-		state.follow = player.name === 'walk';
+		state.follow = player.moves;
 		const box = new THREE.Box3(), at = new THREE.Vector3(), root = new THREE.Vector3();
 		const bones: THREE.Object3D[] = [];
 		player.figure.group.traverse( ( o ) => { if ( ( o as THREE.Bone ).isBone ) bones.push( o ); } );
@@ -245,7 +245,7 @@ export async function startMotionPage( look: Look ): Promise<void> {
 		renderEvent( 'view jump' );
 
 	}
-	// the point the camera follows in the walking sequence: the islander's root, at hip height
+	// the point the camera follows as the islander walks off: its root, at hip height
 	function followPoint( out: THREE.Vector3 ): THREE.Vector3 {
 
 		return player.root.getWorldPosition( out ).add( new THREE.Vector3( 0, 0.85, 0 ) );
@@ -295,6 +295,8 @@ export async function startMotionPage( look: Look ): Promise<void> {
 			root.name = 'islander';
 			stage.add( root );
 			player = new MotionPlayer( root, figure, game );
+			// (a clip the motions file lacks shows the stand)
+			if ( ! player.motions.includes( state.motion ) ) state.motion = 'Idle';
 			player.set( state.motion );
 			state.time = player.wrap( render.simTime );
 			clockAt = render.simTime;
@@ -317,7 +319,7 @@ export async function startMotionPage( look: Look ): Promise<void> {
 			controls.enableDamping = false;
 			controls.addEventListener( 'change', () => renderEvent( 'view jump' ) );
 			panel = new MotionPanel( state, {
-				motions: MOTIONS,
+				motions: player.motions,
 				player: () => player,
 				setMotion,
 				setView: ( view ) => {
@@ -398,6 +400,7 @@ export async function startMotionPage( look: Look ): Promise<void> {
 
 				state.view = viewOf( query.get( 'motionView' ) );
 				state.motion = motionOf( query.get( 'motion' ) );
+				if ( ! player.motions.includes( state.motion ) ) state.motion = 'Idle';
 				player.set( state.motion );
 				state.time = player.wrap( render.simTime );
 				clockAt = render.simTime;
@@ -411,7 +414,7 @@ export async function startMotionPage( look: Look ): Promise<void> {
 			everyFrame: () => ( { motion: state.motion, motionTime: state.time, motionFrame: frameOf( state.time ) } ),
 			handles: () => ( {
 				motionPage: {
-					motions: MOTIONS,
+					get motions() { return player.motions; },
 					get state() { return { ...state, length: player.length, frame: frameOf( state.time ), shares: player.shares() }; },
 					/** shows a motion at a time (s), paused there */
 					show( motion: Motion, time: number ) {

@@ -214,7 +214,7 @@ export class VillagerView implements TrampleWalker {
 			poseFigure( f, pose, this.lengths );
 			animate( f, gameDt );
 			this.root.updateMatrixWorld( true );
-			this.carry( f, pose.holds ? null : carry, gameDt );
+			this.carry( f, pose.inPosture ? null : carry, gameDt );
 			// (the hips, wherever the pose puts them: lying, they lie along the ground behind the feet)
 			this.hips?.getWorldPosition( this.centre );
 

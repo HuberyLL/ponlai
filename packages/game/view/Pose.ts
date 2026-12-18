@@ -6,28 +6,34 @@ import { BLEND_MIN, fade, lagOf, type Blends } from './Blend.ts';
 // Which of its clips an islander's figure shows each frame, and how much of each: its pose.
 //
 // A figure has few clips, shared by every islander and every job: a stand, a walk, a jog, one
-// movement for each class of work (the rules' `Motion`: registry.ts), and the clips of two
-// postures, sitting and lying, each a way down, a way of being there and a way up. They all play at
-// once, each with a share of the pose, and the shares always sum to one, so the pose never cuts
-// from one clip to another:
+// movement for each class of work (the rules' `Motion`: registry.ts), some with a way down into it
+// and a way up out of it, and the clips of two postures, sitting and lying, each a way down, a way
+// of being there and a way up. They all play at once, each with a share of the pose, and the
+// shares always sum to one, so the pose never cuts from one clip to another:
 // - standing and moving share the pose by the speed the figure is drawn at (Gait.ts `walk`);
 // - the moving share is the walk and the jog, mixed so that the stride they make together covers
-//   the ground the figure covers: slower than the walk's own speed the walk plays slower, between
-//   the two speeds the jog takes the share that makes up the difference, and beyond the jog's it
-//   plays faster. Both clips are one stride cycle that starts on the same foot, so they run on one
-//   phase (`phase`), which advances by the ground covered over the mixed stride's length: the feet
-//   hold the ground at any speed, with neither clip sped up to a patter;
+//   the ground the figure covers: slower than the walk's own speed the walk plays slower, up to
+//   FAST_WALK times its speed it plays quicker (a fast walk, as a figure catching up walks), above
+//   that the jog takes the share that makes up the difference, and beyond the jog's speed it plays
+//   faster. Both clips are one stride cycle that starts on the same foot, so they run on one phase
+//   (`phase`), which advances by the ground covered over the mixed stride's length: the feet hold
+//   the ground at any speed;
 // - the movement of the work under way (`act`) comes in once the figure stands still, through a
 //   spring, from its first frame, and goes out through it; the stride takes only the share it
 //   leaves, so a figure walking off from its work stands up out of it first (Drawn.ts starts it
 //   from rest). A movement played once (an instant action's gesture: its first GESTURE seconds,
 //   dropped if asked for while the figure walks) holds the frame it ends on as it goes out; one that
-//   stops being wanted holds the frame it had reached;
-// - a posture (`sit`, `lie`) takes the pose from the stand once the figure stands still and no
-//   movement shows: its way down (SitDown, LieDown) comes in through the same spring, from its
-//   first frame, and plays once; its way of being there follows from the frame the way down ends
-//   on (Sit, a loop; lying is the way down's last frame, held); when it is no longer wanted its way
-//   up (StandUp, GetUp) plays from its first frame, and once it has ended goes out through the
+//   stops being wanted holds the frame it had reached. A movement with a way in and out
+//   (MOVEMENT_WAYS: kneeling down to the low work and getting up from it) is played as a posture
+//   is instead, below: its way down once, its clip in a loop while the work lasts, its way up once,
+//   the figure held where it works until it stands (a gesture asked for meanwhile is dropped, as in
+//   a posture). A figure whose clips lack the ways plays the movement through the spring as above;
+// - a posture (`sit`, `lie`), or a movement with its ways, takes the pose from the stand once the
+//   figure stands still and no movement shows: its way down (SitDown, LieDown, KneelDown) comes in
+//   through the same spring, from its first frame, and plays once; its way of being there follows
+//   from the frame the way down ends on (Sit and Kneel, loops; lying is the way down's last frame,
+//   held); when it is no longer wanted its way up (StandUp, GetUp, KneelUp) plays from its first
+//   frame, and once it has ended goes out through the
 //   spring. A way down that is no longer wanted before it ends plays backwards from where it got to,
 //   back to its first frame. A posture is let go of only after it has been unwanted for GRACE
 //   seconds, so a sitter waiting out one wait after another stays seated. Until its way up has
@@ -57,12 +63,33 @@ export const MOVEMENTS: Record<Motion, Clip> = {
 	hands: 'Reach',
 };
 
-/** A posture: its way down, its way of being there (null: the way down's last frame held) and its way up. */
+/** A posture, or a movement played with its way in and out: its way down from the stand, its way
+ * of being there (null: the way down's last frame held) and its way up to the stand. */
+export interface Ways { down: Clip; there: Clip | null; up: Clip }
+
+/** A posture and its ways. */
 export type Posture = 'sit' | 'lie';
-export const POSTURES: Record<Posture, { down: Clip; there: Clip | null; up: Clip }> = {
+export const POSTURES: Record<Posture, Ways> = {
 	sit: { down: 'SitDown', there: 'Sit', up: 'StandUp' },
 	lie: { down: 'LieDown', there: null, up: 'GetUp' },
 };
+
+/** The way down into and up out of a class of work's movement, where it has them; its clip
+ * (MOVEMENTS) is its way of being there. A movement without them, or a figure whose clips lack
+ * them, comes in and goes out through the pose's spring. */
+export const MOVEMENT_WAYS: Partial<Record<Motion, { down: Clip; up: Clip }>> = {
+	crouch: { down: 'KneelDown', up: 'KneelUp' },
+};
+
+/** The ways a posture or a movement is played with, if a figure with clips of these `lengths` has
+ * them (null: a movement played through the spring). */
+export function waysOf( held: Posture | Motion, lengths: Readonly<Record<string, number>> ): Ways | null {
+
+	if ( held === 'sit' || held === 'lie' ) return POSTURES[ held ];
+	const ways = MOVEMENT_WAYS[ held ];
+	return ways && lengths[ ways.down ] !== undefined && lengths[ ways.up ] !== undefined ? { down: ways.down, there: MOVEMENTS[ held ], up: ways.up } : null;
+
+}
 
 /** the share under which a movement or a posture does not show: it starts over, or gives way to
  * another, there */
@@ -74,6 +101,11 @@ export const GRACE = 0.4;
 /** seconds of its class's movement a gesture plays (the movements are long loops of work: a
  * gesture is their start, the hands out or the body down) */
 export const GESTURE = 1.6;
+/** how much quicker than its own speed the walk alone is played before the jog takes a share of
+ * the stride: healthy adults walking outdoors at a fast pace cover 1.72 m/s against 1.31 at their
+ * usual pace (Murtagh et al., "Outdoor Walking Speeds of Apparently Healthy Adults: A Systematic
+ * Review and Meta-analysis", Sports Medicine 2021), about 1.3 times, and walk, not run */
+export const FAST_WALK = 1.3;
 
 /** A figure's strides: the ground speed (m per second of the clip) and the length (s) of its walk
  * and its jog. */
@@ -115,9 +147,14 @@ export class Pose {
 	/** the posture's clip it is passing from (null: none) and the time in it (s) */
 	wasClip: Clip | null = null;
 	wasTime = 0;
-	/** the posture taken or being taken (null: standing), and the stage it is at */
-	posture: Posture | null = null;
+	/** the posture taken or being taken, or the movement played with its ways (null: standing),
+	 * its ways, and the stage it is at */
+	posture: Posture | Motion | null = null;
+	private ways: Ways | null = null;
 	private stage: Stage = 'down';
+	/** how much quicker than its own speed the walk alone is played (FAST_WALK; 1: the jog comes in
+	 * as soon as the walk's own speed is passed, a fault tools/game/verify-gait.mjs plants) */
+	fastWalk = FAST_WALK;
 	// the movement's share of the standing pose, its rate, the target it last had and its spring's
 	// lag; the same for the posture's share
 	private share = 0;
@@ -148,7 +185,7 @@ export class Pose {
 		this.walk = this.jog = this.act = this.still = this.was = this.phase = this.time = this.stillTime = this.wasTime = 0;
 		this.share = this.rate = this.aim = this.stillShare = this.stillRate = this.stillAim = this.unwanted = this.blended = this.blend = 0;
 		this.lag = this.stillLag = lagOf( BLEND_MIN );
-		this.clip = this.stillClip = this.wasClip = this.posture = null;
+		this.clip = this.stillClip = this.wasClip = this.posture = this.ways = null;
 		this.stage = 'down';
 		this.gesture = null;
 		this.playing = false;
@@ -162,6 +199,7 @@ export class Pose {
 
 		const p = POSTURES[ posture ];
 		this.posture = posture;
+		this.ways = p;
 		this.stage = 'there';
 		this.stillClip = p.there ?? p.down;
 		this.stillTime = p.there ? 0 : lengths[ p.down ];
@@ -173,11 +211,20 @@ export class Pose {
 
 	}
 
-	/** Whether the figure must stay where it is: a posture is taken or being left (its way up ends
-	 * in the stand's stance, which the walk may take over from as it goes out). */
+	/** Whether the figure must stay where it is: a posture, or a movement with its ways, is taken or
+	 * being left (its way up ends in the stand's stance, which the walk may take over from as it
+	 * goes out). */
 	get holds(): boolean {
 
 		return this.posture !== null;
+
+	}
+
+	/** Whether a posture (sitting, lying), not a movement, is taken or being left: what the figure
+	 * carries is put out of its arms meanwhile (VillagerView.ts). */
+	get inPosture(): boolean {
+
+		return this.posture === 'sit' || this.posture === 'lie';
 
 	}
 
@@ -221,19 +268,24 @@ export class Pose {
 	follow( moving: number, speed: number, strides: Strides, work: Motion | null, posture: Posture | null, lengths: Readonly<Record<string, number>>, blends: Blends, dt: number ): void {
 
 		if ( ! ( dt > 0 ) ) return;
-		// the stride: the jog's share solves speed * cycle = length for the mixed stride
-		const walkLength = strides.walk * strides.walkCycle, jogLength = strides.jog * strides.jogCycle;
-		const longer = jogLength - walkLength, quicker = strides.walkCycle - strides.jogCycle;
-		const j = Math.min( Math.max( ( speed * strides.walkCycle - walkLength ) / ( longer + speed * quicker ), 0 ), 1 );
+		// the stride: the jog's share solves speed * cycle = length for the mixed stride, the walk's
+		// cycle at its quickest (none while the walk at its quickest is as quick as the jog)
+		const walkLength = strides.walk * strides.walkCycle, jogLength = strides.jog * strides.jogCycle, walkCycle = strides.walkCycle / this.fastWalk;
+		const longer = jogLength - walkLength, quicker = walkCycle - strides.jogCycle;
+		const j = strides.jog > strides.walk * this.fastWalk ? Math.min( Math.max( ( speed * walkCycle - walkLength ) / ( longer + speed * quicker ), 0 ), 1 ) : 0;
 		this.phase = ( this.phase + speed * dt / ( walkLength + longer * j ) ) % 1;
 
-		// the posture: down once still and clear of any movement, up once unwanted for a while
-		this.unwanted = posture === this.posture ? 0 : this.unwanted + dt;
-		if ( this.posture === null && posture && moving < STILL && this.share <= UNSEEN && this.stillShare <= UNSEEN ) {
+		// the posture, or the work's movement where the figure has its ways: down once still and
+		// clear of any movement, up once unwanted for a while
+		const ways = work && ! posture ? waysOf( work, lengths ) : null;
+		const held = posture ?? ( ways ? work : null );
+		this.unwanted = held === this.posture ? 0 : this.unwanted + dt;
+		if ( this.posture === null && held && moving < STILL && this.share <= UNSEEN && this.stillShare <= UNSEEN ) {
 
-			this.posture = posture;
+			this.posture = held;
+			this.ways = waysOf( held, lengths );
 			this.stage = 'down';
-			this.stillClip = POSTURES[ posture ].down;
+			this.stillClip = this.ways!.down;
 			this.stillTime = 0;
 			this.wasClip = null;
 			this.unwanted = 0;
@@ -244,14 +296,14 @@ export class Pose {
 		if ( this.wasClip ) {
 
 			this.blended += dt;
-			if ( this.wasClip === ( this.posture && POSTURES[ this.posture ].there ) ) this.wasTime = ( this.wasTime + dt ) % lengths[ this.wasClip ];
+			if ( this.wasClip === ( this.posture && this.ways!.there ) ) this.wasTime = ( this.wasTime + dt ) % lengths[ this.wasClip ];
 			if ( this.blended >= this.blend ) this.wasClip = null;
 
 		}
 		let stillTarget = 0;
 		if ( this.posture ) {
 
-			const p = POSTURES[ this.posture ];
+			const p = this.ways!;
 			if ( this.stage === 'there' && this.unwanted >= GRACE && ! this.wasClip ) {
 
 				// up from where it is, over a blend into the way up's first frame
@@ -318,7 +370,7 @@ export class Pose {
 		// figure walks (a gesture asked for then is dropped too)
 		const seated = this.posture !== null || this.stillShare > UNSEEN, walking = moving >= STILL && this.share <= UNSEEN;
 		if ( seated || walking ) this.gesture = null;
-		const wanted = seated ? null : this.gesture ?? work;
+		const wanted = seated ? null : this.gesture ?? ( ways ? null : work );
 		const clip = wanted ? MOVEMENTS[ wanted ] : null;
 		let target = 0;
 		if ( clip ) {

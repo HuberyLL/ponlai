@@ -24,9 +24,12 @@ export type EntityId = string;
 export const SECONDS_PER_GAME_DAY = 86400;
 /** a year of an islander's life is a game day (docs/design/game-design.md, The islanders) */
 export const SECONDS_PER_YEAR = SECONDS_PER_GAME_DAY;
-/** an ordinary adult's walking speed at their peak, metres per game second: 1.8 m/s on screen at
- * the game's 24-minute day at 1x (each islander's is this times its walking ability: abilities.ts) */
-export const WALK_SPEED = 0.9 * 2880 / 86400;
+/** an ordinary adult's walking speed at their peak, metres per game second: 1.3 m/s on screen at
+ * the game's 24-minute day at 1x, a usual walking pace (healthy adults walking outdoors at their
+ * usual pace average 1.31 m/s: Murtagh et al., "Outdoor Walking Speeds of Apparently Healthy
+ * Adults: A Systematic Review and Meta-analysis", Sports Medicine 2021). Each islander's is this
+ * times its walking ability (abilities.ts). */
+export const WALK_SPEED = 1.3 * 1440 / 86400;
 
 /** An islander's body. */
 export interface Villager {

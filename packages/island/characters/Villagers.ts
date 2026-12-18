@@ -36,8 +36,9 @@ import type { TrampleWalker } from '../world/Trample.ts';
 // straight and fanned out, a flat open hand. The body's moves are scaled by the legs'
 // lengths, right for a stance but too deep for a body on the ground, so the sitting, lying and
 // low work clips have their body lifted, key by key, until the trunk's lowest point is at the
-// ground (lying, it had sunk some 25 cm into it). A figure keeps the clips named in `CLIPS`,
-// and of them only the tracks that move a bone (a rotation each, a place for the body and the feet).
+// ground (lying, it had sunk some 25 cm into it). A figure keeps the clips named in `CLIPS` (those
+// `AWAITED` only where the file has them), and of them only the tracks that move a bone (a
+// rotation each, a place for the body and the feet).
 // Its place on the loop is a function of the scene clock; its clips cross-fade on the frame delta,
 // which a paused clock holds, so a scene jump restarts them (`reset`).
 // They wear nothing unless dressed (looks.ts `bareLook`). They cast into the shadow map of what moves, which
@@ -80,9 +81,14 @@ const GROWN = 20;
 const GREY = new THREE.Color( '#b4aea4' );
 /** the clips the islanders play, of the motions file: each body a figure puts on makes them
  * again (FigureAge.ts) */
-export const CLIPS = [ 'Idle', 'Walk', 'Jog', 'Reach', 'Kneel', 'SitDown', 'Sit', 'StandUp', 'LieDown', 'GetUp' ] as const;
+export const CLIPS = [ 'Idle', 'Walk', 'Jog', 'Reach', 'KneelDown', 'Kneel', 'KneelUp', 'SitDown', 'Sit', 'StandUp', 'LieDown', 'GetUp' ] as const;
 /** One of the islanders' clips, by name. */
 export type Clip = typeof CLIPS[ number ];
+/** the clips of `CLIPS` the motions file may still lack: the low work's way down and way up, cut
+ * from its take after the rest. A figure loads without them and plays the low work as a loop alone
+ * (the game's view/Pose.ts `waysOf`); once the file has them, this set is emptied, so a file
+ * without them fails to load as it does for any other clip. */
+const AWAITED: ReadonlySet<Clip> = new Set( [ 'KneelDown', 'KneelUp' ] );
 const MOTIONS = 'characters/motions/Motions.gltf';
 
 export interface Villager {
@@ -176,9 +182,10 @@ let motions: Promise<THREE.AnimationClip[]> | null = null;
 /** The islanders' clips (`CLIPS`), loaded once for every figure, each of which animates copies. */
 function loadMotions(): Promise<THREE.AnimationClip[]> {
 
-	motions ??= new GLTFLoader().loadAsync( assetUrl( MOTIONS ) ).then( ( file ) => CLIPS.map( ( name ) => {
+	motions ??= new GLTFLoader().loadAsync( assetUrl( MOTIONS ) ).then( ( file ) => CLIPS.flatMap( ( name ) => {
 
 		const clip = file.animations.find( ( c ) => c.name === name );
+		if ( ! clip && AWAITED.has( name ) ) return [];
 		if ( ! clip ) throw new Error( `${ MOTIONS } has no clip ${ name }` );
 		// The file keys every bone's place, turn and size. Only the body and the feet are moved, and
 		// nothing is scaled: a place that holds the bone's rest all along says what the rest
@@ -191,7 +198,7 @@ function loadMotions(): Promise<THREE.AnimationClip[]> {
 			return track.values.some( ( v, i ) => Math.abs( v - rest.getComponent( i % 3 ) ) > 1e-5 );
 
 		} );
-		return clip;
+		return [ clip ];
 
 	} ) );
 	// (a load that failed is tried again by the next figure, not kept as every figure's failure)

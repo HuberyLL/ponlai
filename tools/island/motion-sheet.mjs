@@ -15,8 +15,9 @@
 //   node tools/island/motion-sheet.mjs Sit 3.9 4.5 --side side --url http://127.0.0.1:6400/
 //
 // Options:
-//   motion            a clip (Idle, Walk, Jog, Reach, Kneel, SitDown, Sit, StandUp, LieDown,
-//                     GetUp) or a sequence (sit, lie, walk): the preview's `motion` option
+//   motion            a clip (Idle, Walk, Jog, Reach, KneelDown, Kneel, KneelUp, SitDown, Sit,
+//                     StandUp, LieDown, GetUp) or a sequence (sit, lie, walk, kneel, wake): the
+//                     preview's `motion` option
 //   from, to          the times (s) whose frames are captured, both ends included
 //   --side s          front, side, top or three-quarter: the preview's `motionView` (three-quarter)
 //   --url base        the server, its root (default http://127.0.0.1:5190/, the dev server)
@@ -51,8 +52,8 @@ import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT, outputDir } from '../kit/root.mjs';
 
-const CLIPS = [ 'Idle', 'Walk', 'Jog', 'Reach', 'Kneel', 'SitDown', 'Sit', 'StandUp', 'LieDown', 'GetUp' ];
-const MOTIONS = [ ...CLIPS, 'sit', 'lie', 'walk' ];
+const CLIPS = [ 'Idle', 'Walk', 'Jog', 'Reach', 'KneelDown', 'Kneel', 'KneelUp', 'SitDown', 'Sit', 'StandUp', 'LieDown', 'GetUp' ];
+const MOTIONS = [ ...CLIPS, 'sit', 'lie', 'walk', 'kneel', 'wake' ];
 const SIDES = [ 'front', 'side', 'top', 'three-quarter' ];
 const FRAME_RATE = 30;
 const MAX_FRAMES = 150;
