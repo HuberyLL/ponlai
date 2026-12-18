@@ -124,12 +124,14 @@ figure; the lengths are from the first move to the last):
 | Walk | 1.2 to 1.4 m/s, played at the captured rate | comfortable gait speed of adults, group means 1.27 to 1.46 m/s (Bohannon, "Comfortable and maximum walking speed of adults aged 20-79 years", Age and Ageing 26(1), 1997) |
 | Jog | above the walk, about 2.5 to 2.9 m/s | preferred running speed of recreational runners (Malisoux et al., 2023) |
 | GetUp | 2.6 to 4.2 s | rising from lying on the back, young adults: a mean of 2.6 s (Ulbrich, Raheja and Alexander, J Am Geriatr Soc 48(12), 2000) to a median of 4.2 s (Schwickert et al., "Inertial sensor based analysis of lie-to-stand transfers in younger and older adults", Sensors 16(8):1277, 2016) |
-| SitDown, StandUp | 1.8 to 2.8 s | no published figure found for the ground; the ordinary-pace CMU takes of two people (subjects 113 and 140) take about 2.2 to 3 s |
-| LieDown | 2.5 to 3.5 s | no published figure found; one CMU take at an ordinary pace (subject 113) takes about 3.7 s |
+| SitDown, StandUp | 2.2 to 3 s | no published figure found for the ground; what the ordinary-pace CMU takes of two people (subjects 113 and 140) take |
+| LieDown | 2.6 to 4.2 s | no published figure found; taken as getting up's, the same change of posture the other way: one CMU take at an ordinary pace (subject 113) takes about 3.7 s |
 
 `still` (0.15, the share of a clip in which almost nothing moves) and `ends` (0.1 m/s) hold every
 transition: a way down or up that pauses is cut tighter, and one that ends moving hands its motion
-to the blend.
+to the blend. SitDown's `ends` is 0.15: its actor goes on to lie back and is never still seated,
+so the clip is cut before the lean, still moving at 0.1 m/s (its `search` window ends there), and
+no take found sits down on the ground at an ordinary pace and stays.
 
 ## The comparison
 
