@@ -131,7 +131,7 @@ const DECK_TOP = 0.3;
 // tools/island/verify-motions.mjs reads them from public/characters/motions/Motions.gltf: the
 // walk a usual pace, the jog a slow one
 const STRIDES = { walk: 1.31, jog: 2.78, walkCycle: 36 / 30, jogCycle: 24 / 30 };
-const LENGTHS = { Idle: 7.1667, KneelDown: 1, Kneel: 0.8333, KneelUp: 1, Reach: 5, SitDown: 2.3667, Sit: 4, StandUp: 2.5667, LieDown: 3.8, GetUp: 4.1 };
+const LENGTHS = { Idle: 7.1667, KneelDown: 1, Kneel: 0.8333, KneelUp: 1, Reach: 5, SitDown: 2.3667, Sit: 1.8, StandUp: 2.2333, LieDown: 3.8, GetUp: 4.1 };
 // the clips' lengths of a figure whose clips lack the low work's ways: it plays the low work
 // through the pose's spring, as it plays a movement that has none
 const WITHOUT_WAYS = Object.fromEntries( Object.entries( LENGTHS ).filter( ( [ clip ] ) => ! Object.values( MOVEMENT_WAYS ).some( ( w ) => w.down === clip || w.up === clip ) ) );
@@ -162,7 +162,7 @@ const SHAPES = {
 	Kneel: { first: { 'UpperLeg.R': [ 90, 0, 0 ], Chest: [ 30, 0, 0 ] }, swing: { Chest: [ 4, 0, 0 ] }, place: [ 0, - 0.5, 0.18 ] },
 	KneelUp: { first: { 'UpperLeg.R': [ 90, 0, 0 ], Chest: [ 30, 0, 0 ] }, last: {}, place: [ 0, - 0.5, 0.18 ], placeLast: [ 0, 0, 0 ] },
 	SitDown: { first: { 'UpperLeg.R': [ 67, 0, 0 ] }, last: { 'UpperLeg.R': [ 95, 0, 0 ], Head: [ 0, 75, 0 ], 'UpperArm.L': [ 0, 0, 79 ], Chest: [ 10, 0, 0 ] }, place: [ 0, 0, 0 ], placeLast: [ 0, - 0.45, 0.1 ] },
-	Sit: { first: { 'UpperLeg.R': [ 95, 0, 0 ], Chest: [ 10, 0, 0 ] }, swing: { Head: [ 0, 25, 0 ] }, place: [ 0, - 0.45, 0.1 ] },
+	Sit: { first: { 'UpperLeg.R': [ 95, 0, 0 ], Chest: [ 10, 0, 0 ] }, swing: { Head: [ 0, 4, 0 ] }, place: [ 0, - 0.45, 0.1 ] },
 	StandUp: { first: { 'UpperLeg.R': [ 95, 0, 0 ], Head: [ 0, - 24, 0 ], Chest: [ 10, 0, 0 ] }, last: { 'UpperLeg.R': [ 67, 0, 0 ] }, place: [ 0, - 0.45, 0.1 ], placeLast: [ 0, 0, 0 ] },
 	LieDown: { first: { Head: [ 49, 0, 0 ], Neck: [ 39, 0, 0 ] }, last: { Body: [ 90, 0, 0 ], Chest: [ - 10, 0, 0 ] }, place: [ 0, 0, 0 ], placeLast: [ 0, - 0.7, - 0.3 ] },
 	GetUp: { first: { Body: [ 90, 0, 0 ], Chest: [ 20, 0, 0 ], 'UpperArm.L': [ 0, 0, 60 ] }, last: { Head: [ 0, 70, 0 ], Neck: [ 0, 36, 0 ], Chest: [ 16, 0, 0 ] }, place: [ 0, - 0.7, - 0.3 ], placeLast: [ 0.15, 0, 0 ] },
@@ -173,7 +173,7 @@ const BONES = [ ...new Set( Object.values( SHAPES ).flatMap( ( c ) => [ c.first,
 const ORDER = [ 'Idle', 'Walk', 'Jog', 'Reach', 'KneelDown', 'Kneel', 'KneelUp', 'SitDown', 'Sit', 'StandUp', 'LieDown', 'GetUp' ];
 // how far over its limit a turn or the body's move may be read: a blend's length is read from its
 // poses where it begins, and a clip that plays on through it may draw them a little further apart
-// (the stand-in clips reach 12 %, a sitter's head swinging on as the way up comes in; blends of
+// (the stand-in clips reach 4 %, a working forearm swinging on as the next clip comes in; blends of
 // the shortest length whatever the poses, over twice)
 const TURN_SLACK = 0.15;
 // metres a figure starting from rest or coming to a stop may cover on its planted feet: about what

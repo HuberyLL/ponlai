@@ -43,7 +43,7 @@ const FOV = 30;
 /** how far the camera's frame reaches beyond the joints (m): the top of the head, the feet's soles */
 const MARGIN = 0.16;
 /** what a jump may change on this page: the render pipeline's scene options and the motion's */
-const SCENE_OPTIONS = [ 'weather', 'wind', 'windDir', 'preset', 'hour', 'moon', 't', 'clouds', 'dayLength', 'paused', 'clock', 'motion', 'motionView' ];
+const SCENE_OPTIONS = [ 'weather', 'wind', 'windDir', 'preset', 'hour', 'moon', 't', 'clouds', 'dayLength', 'paused', 'clock', 'motion', 'motionView', 'motionClose' ];
 
 // the directions the camera looks from, toward the islander (it faces +z, its left is +x)
 const SIDES: Record<MotionView, THREE.Vector3> = {
@@ -175,6 +175,7 @@ export async function startMotionPage( look: Look ): Promise<void> {
 		speed: 1,
 		view: viewOf( settings.get( 'motionView' ) ),
 		joints: settings.has( 'joints' ),
+		close: settings.has( 'motionClose' ),
 		follow: false,
 	};
 	const FIELD_HALF = 64;
@@ -207,10 +208,11 @@ export async function startMotionPage( look: Look ): Promise<void> {
 		const box = new THREE.Box3(), at = new THREE.Vector3(), root = new THREE.Vector3();
 		const bones: THREE.Object3D[] = [];
 		player.figure.group.traverse( ( o ) => { if ( ( o as THREE.Bone ).isBone ) bones.push( o ); } );
-		const steps = Math.max( 1, Math.ceil( player.length * 10 ) );
+		// (close: the joints as they are at the shown time alone, so a still fills the frame)
+		const steps = state.close ? 0 : Math.max( 1, Math.ceil( player.length * 10 ) );
 		for ( let i = 0; i <= steps; i ++ ) {
 
-			player.show( player.length * i / steps * 0.9999 );
+			player.show( state.close ? state.time : player.length * i / steps * 0.9999 );
 			if ( state.follow ) player.root.getWorldPosition( root );
 			for ( const bone of bones ) box.expandByPoint( bone.getWorldPosition( at ).sub( root ) );
 
@@ -399,6 +401,7 @@ export async function startMotionPage( look: Look ): Promise<void> {
 			jump( query ) {
 
 				state.view = viewOf( query.get( 'motionView' ) );
+				state.close = query.has( 'motionClose' );
 				state.motion = motionOf( query.get( 'motion' ) );
 				if ( ! player.motions.includes( state.motion ) ) state.motion = 'Idle';
 				player.set( state.motion );

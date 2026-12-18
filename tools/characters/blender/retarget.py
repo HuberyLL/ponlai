@@ -26,8 +26,8 @@ The lift and the ankles' raises are found for every frame first, then spread ove
 around (`spread_over`: without a jump where a need starts or stops), and the frames made with
 them. The skin is the bare islander's, posed as the page poses it (body.py). The fingers do not
 take the source's turns (its relaxed curl, on our straight fingers, read as claws) but
-fingers.py's curl. Once a clip's frames are made, its arms are turned out of its body and the ground
-(contact.py), before a loop is closed. Keys: a rotation on every bone, a
+fingers.py's curl. Once a clip's frames are made, its legs and then its arms are turned out of its
+body and the ground (contact.py), before a loop is closed. Keys: a rotation on every bone, a
 location on Body and the feet, at 30 frames a second.
 
 A clip's options (tools/characters/motions.json, `retarget`; numbers are floats):
@@ -447,8 +447,8 @@ def run(sources, keep=False):
 						axis, angle = (mean.inverted() @ basis[n][0]).to_axis_angle()
 						if angle > math.pi: angle -= 2 * math.pi
 						basis[n][0] = mean @ Quaternion(axis, angle * gain)
-			# the arms out of the body and the ground (contact.py)
-			cleared = contact.clear(frames, body, bool(opt.get('cycle')))
+			# the legs, then the arms, out of the body and the ground (contact.py)
+			cleared, swivelled = contact.clear(frames, body, bool(opt.get('cycle')))
 			# a loop's last frame is its first: what is left of the gap is spread over the last frames
 			if 'loop' in opt:
 				span = int(opt['loop'])
@@ -477,8 +477,8 @@ def run(sources, keep=False):
 						pb.keyframe_insert('location', frame=k)
 			new.use_fake_user = True
 			made.append(name)
-			acted[name] = {'floor': lifts, 'feet': feet, 'clear': cleared}
-			print('CLIP', name, len(frames), 'frames', opt, 'lowered at most (m)', round(lowered, 3), 'lifted at most (m)', round(max(lifts), 3), 'ankles raised at most (m)', round(max(feet), 3), 'arms turned at most (deg)', round(max(cleared), 1), 'feet apart (theirs, m): rest', round(abs(s_pos['foot_l'].x - s_pos['foot_r'].x), 3), 'first frame', round(spread, 3))
+			acted[name] = {'floor': lifts, 'feet': feet, 'clear': cleared, 'swivel': swivelled}
+			print('CLIP', name, len(frames), 'frames', opt, 'lowered at most (m)', round(lowered, 3), 'lifted at most (m)', round(max(lifts), 3), 'ankles raised at most (m)', round(max(feet), 3), 'arms turned at most (deg)', round(max(cleared), 1), 'legs turned at most (deg)', round(max(swivelled), 1), 'feet apart (theirs, m): rest', round(abs(s_pos['foot_l'].x - s_pos['foot_r'].x), 3), 'first frame', round(spread, 3))
 		assign(T, None)
 		for o in s_objs: bpy.data.objects.remove(o)
 		for a in s_acts: bpy.data.actions.remove(a)

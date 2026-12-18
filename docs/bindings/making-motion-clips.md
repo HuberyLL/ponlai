@@ -45,6 +45,11 @@ Contents: [Clips](#clips), [Pacing](#pacing), [Takes](#takes), [Cuts](#cuts), [S
   frames it finds into the clip's `range`; the measure is `tools/characters/poses.mjs` ([the
   manual](../../tools/characters/README.md#the-cuts)). A loop's `calm` and `work` set which
   gestures may stand out.
+- `tools/characters/cut.py` levels the take's neck and head (the fit's offset taken out, over
+  the whole take or with `neutral: "stretch"` over the clip's own frames) and low-passes the take
+  before it resamples it, at the clip's `smooth`
+  (6 Hz unless the manifest says otherwise); each clip's cut-off and its reason are in [the
+  manual](../../tools/characters/README.md#the-low-pass).
 
 ## Steps
 
@@ -52,7 +57,7 @@ Contents: [Clips](#clips), [Pacing](#pacing), [Takes](#takes), [Cuts](#cuts), [S
   environment variable; its steps and each clip's options are in [the
   manual](../../tools/characters/README.md#the-steps). The scripts are
   `tools/characters/blender/`: `retarget.py` (the legs' soft reach, the feet, the floor),
-  `contact.py` (the arms cleared of the body), `body.py`, `fingers.py`.
+  `contact.py` (the legs and the arms cleared of the body), `body.py`, `fingers.py`.
 - The build exits with an error when the check flags a clip, and still writes the file.
 
 ## Check

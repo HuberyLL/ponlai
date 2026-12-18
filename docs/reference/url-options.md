@@ -570,6 +570,8 @@ and its own:
   `top` or `three-quarter` (the default). The camera frames every joint over the whole motion and
   orbits with the mouse; in the `walk` and `wake` sequences it follows the islander.
 - `joints` shows the skeleton's joints and bones over the islander.
+- `motionClose` frames the islander as it is at the shown time, not the box of the whole motion: a
+  still of a figure on the ground fills the frame.
 - `motionReport` is the address of a motion check's JSON report (its `flags`, each with `clip`,
   `time`, `bone`, `rule`, `value` and `limit`). The page marks the flags' times on the current
   clip's timeline and lists them under it. Without it, the page shows no flags.
@@ -968,6 +970,7 @@ the two equal).
 | `motion` | `Idle`, `Walk`, `Jog`, `Reach`, `KneelDown`, `Kneel`, `KneelUp`, `SitDown`, `Sit`, `StandUp`, `LieDown`, `GetUp`, `sit`, `lie`, `walk`, `kneel`, `wake` | Idle | app | what `motions.html` plays: one of the islanders' clips, or a sequence the game joins (`sit`, `lie`, `walk`, `kneel`, `wake`) |
 | `motionView` | `front`, `side`, `top`, `three-quarter` | three-quarter | app | the side `motions.html` looks at the islander from |
 | `joints` | named (its value unread) | off | app | shows the islander's joints on `motions.html` |
+| `motionClose` | named (its value unread) | off | app | frames the islander as it is at the shown time on `motions.html`, not the whole motion |
 | `motionReport` | text | none | app | the address of a motion check's report, whose flags `motions.html` marks |
 | `review` | named (its value unread) | off (the game) | app | the art-review scene (one islander walking a loop, the GUI) instead of the game |
 | `opening` | `sea`, `title`, `play` | the title alone, or over the world one names | app | where the game opens: the title alone before any world (`sea`), the title over the world (`title`), or straight into play |

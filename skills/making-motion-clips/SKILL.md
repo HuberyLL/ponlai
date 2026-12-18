@@ -21,6 +21,11 @@ every frame.
 - Take each limit from the raw takes (their most, with a margin; gaits apart from the rest), never
   from what looks right. Never loosen a limit to make a clip pass. A clip that cannot meet one
   states why where its limit is written.
+- A take can carry a fault itself, and a limit read from the takes is blind to it: measurement
+  noise, a head whose frame the skeleton's fit left turned, an actor's soft body where the
+  character's is rigid. Such a rule takes its limit from the body (a joint's range, what the eye
+  sees), and the takes are read only to find the cause: a fault that holds through every take of
+  one actor, standing included, is the fit's, not the performance's.
 - A rule is proved by planting its fault and seeing it found. A rule that has never failed proves
   nothing.
 - A correction and the rule that judges it must not share one model. A step that moves the arms
@@ -52,7 +57,9 @@ clips and what each is for, and offer to write what you found as the binding whe
 | Loop | A loop's last frame against its first; a bone quicker at the seam than in the rest of the loop | A cut where the two poses differ; one gesture in a short loop, which repeats as a tic |
 | Join | The poses either side of each change of clip the character's code can make | Clips from different takes; a movement with no way in or out |
 | Ground | A part below the ground; the whole figure above it; a planted foot that slides | The floor set from the wrong point; a foot copied by angle onto a foot of another shape |
-| Penetration | A limb inside the trunk, the head or another limb | The character's build differs from the actor's |
+| Penetration | Any part of a limb inside the trunk, the head or another limb, the folds at the groin and the armpit left out | The character's build differs from the actor's; an actor's flesh gives where a thigh folds against the chest, a rigid skin does not |
+| Posture | The head held turned or tilted against the chest for a second or more | The fit of the take's skeleton left a bone's own frame turned; a stretch in which the actor looks aside |
+| Tremor | A joint's place shaking above a few hertz, more than the eye sees in a still figure plus a share of the joint's own travel | The capture's measurement noise, kept or folded in by resampling without a low-pass |
 | Joint | A knee or an elbow bent sideways or backwards | A retarget that copies turns a hinge cannot make |
 | Pacing | The clip's length, how long nothing moves, the speed at its ends, a gait's ground speed | A careful actor; a cut that keeps the preparation or the settling |
 
@@ -75,10 +82,24 @@ plays at its captured rate.
 
 ### 3. Cut by search (binding: Cuts)
 
+Take a fit's offset out of a take before anything reads it: where an actor's head sits turned
+through all of that actor's takes, the mean turn and tilt against the chest are the skeleton's
+fit, not the performance. A search that compares two actors' takes with the offset left in counts
+it as a turn of the neck and picks its frames by it.
+
 Choose each cut by pose distance over a short window, velocities included: a loop's two ends, the
 frame a clip hands over to the next. Record the frames found in the manifest. A loop is long
 enough that nothing in it stands out: measure the quickest gesture against the rest of the loop
-and reject a cut that keeps one.
+and reject a cut that keeps one. Where an actor fidgets every few seconds, the calmest two seconds
+loop better than four that hold a look to one side. Close a loop that is nearly still by
+spreading what its end lacks of its start over the whole of it: a blend at its end gives a slow
+drift back in a third of a second, as a nod each time round.
+
+Low-pass each take before it is resampled, as biomechanics filters captured motion: a Butterworth
+run forward and backward, each joint's turn as a quaternion, never its Euler angles. Read each
+clip's cut-off from its stretch's spectrum: above the bands that stand clear of the noise's floor,
+below those that hold only the floor. A tremor rule judges what is left, and its limit comes from
+what the eye sees, never from the takes, whose noise is the tremor.
 
 ### 4. Retarget, each correction a named step (binding: Steps)
 

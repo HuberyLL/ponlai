@@ -6,13 +6,18 @@ its MotionBuilder-friendly release (Y up, 120 frames a second, frame 0 a T pose)
 Blender, standard library only.
 
 Usage:
-  python3 tools/characters/cut.py <take.bvh> <out.bvh> [--range a,b [--loop] [--origin o] [--face d] [--rate r]] [--speed lo,hi] [--from f] [--to f] [--pick n] [--maxturn r] [--maxspread s] [--blend s] [--tpose] [--info file.json]
+  python3 tools/characters/cut.py <take.bvh> <out.bvh> [--range a,b [--loop [--even]] [--origin o] [--face d] [--rate r]] [--speed lo,hi] [--from f] [--to f] [--pick n] [--maxturn r] [--maxspread s] [--blend s] [--smooth hz] [--tpose] [--info file.json]
+  python3 tools/characters/cut.py <take.bvh> <out.bvh> --level [--neutral a,b]
 
 Options:
   --range a,b    frames a to b of the take as they are (a posture, a stand, work), held where the
                  hips are at the origin (a) and turned so they face +Z there; without it, one
                  stride cycle
   --loop         with --range: its end is blended into the frames just before a, so it loops
+  --even         with --loop: the loop is closed by turning every frame a share of the way from
+                 the cut's end to its start, growing evenly over the whole cut, with no blend at
+                 its end: for a posture held nearly still, whose slow drift a blend over a third
+                 of a second would give back at once, as a nod each time the loop comes round
   --origin o     with --range: the take's frame whose hips' place and facing the cut is held at
                  and turned by (a): clips cut from one take with one origin share their ground
   --face d       with --range: turned d degrees more
@@ -22,11 +27,17 @@ Options:
   --pick n       the n-th best cycle (0)
   --maxturn r    a cycle's most turn, rad/s (99); --maxspread s: its most spread of speed (99)
   --blend s      seconds over which a loop's end turns into the frames before its start (0.35)
+  --smooth hz    low-passes the take at this cut-off before it is resampled (none): a Butterworth
+                 run forward and backward, each joint's turn as a quaternion (The low-pass, below)
   --tpose        the take's first frame (its T pose) is written before the cut, standing on the
                  take's floor (its ankles at a flat foot's height, below): retarget.py takes it as
                  the source's rest
   --info file    writes what was cut as JSON: the take's frames a and b, its frame rate, the rows
                  written and the first row the loop blends (build-motions.mjs reads it)
+  --level        cuts nothing: writes the take whole, at its own frame rate, with its neck and
+                 head levelled (Levelling, below). The build's searches and cuts read that file
+  --neutral a,b  with --level: the take's frames the neck's and the head's neutral is read over
+                 (all of it)
 
 A stride cycle runs from a left heel strike (the left ankle farthest ahead of the hips) to the
 next. The take's path is smoothed over a cycle to rank the cycles by how straight and steady the
@@ -38,6 +49,24 @@ last --blend seconds its frames turn into those of the stride before its start (
 slerped, the root's place lerped). Frames are resampled to 30 a second, each channel interpolated
 (angles the short way). The rest pose's root offset is raised so a straight leg's ankle rests at
 the height of the take's ankles where a foot stands flat and still (the floor, below).
+
+Levelling (--level): a take's skeleton is fitted to its actor once, and the
+fit can leave a bone's own frame turned against the bone, so that a head held straight reads as
+turned and tilted through every take of that actor. A person's head is turned and tilted to the
+left as much as to the right against the chest, so over the frames of --neutral the mean turn of
+the neck, and of the head, against the chest is taken to differ from the T pose's by a nod alone
+(the mean read as a turn to a side, then a nod, then a tilt); the turn and the tilt are the fit's
+offset, a fixed turn in the bone's own frame, and are taken out of every frame. The nod stays: a
+person may look down for a whole take. Read so, an actor whose head the fit left turned by a
+sixth of a circle stands at the take's end with a level head. It is a step before the cuts, so
+that the build's searches compare the poses the clips will have: an offset left in would count
+as a turn of the neck between two actors' takes.
+
+The low-pass: the capture's measurement noise, a floor of turning spread up to 60 Hz, is taken out
+before the take is resampled to 30 frames a second (which would fold it into the clip). It filters
+the whole take after its T pose, so a cut has no edge effect; the searches read the take without
+it, so they find the same frames whatever the cut-off. How each clip's cut-off is chosen:
+tools/characters/README.md, The low-pass.
 
 Output: the BVH, and on stdout the ranked cycles (cycle mode), the frames cut, the floor and the
 rest's lift.
@@ -59,8 +88,8 @@ import json  # noqa: E402
 import math  # noqa: E402
 import re  # noqa: E402
 
-FLAGS = ('--tpose', '--loop')
-VALUED = ('range', 'origin', 'face', 'rate', 'speed', 'from', 'to', 'pick', 'maxturn', 'maxspread', 'blend', 'info')
+FLAGS = ('--tpose', '--loop', '--even', '--level')
+VALUED = ('range', 'origin', 'face', 'rate', 'speed', 'from', 'to', 'pick', 'maxturn', 'maxspread', 'blend', 'neutral', 'smooth', 'info')
 argv = sys.argv[1:]
 flags_all = [x[2:] for x in argv if x in FLAGS]
 args = [x for x in argv if x not in FLAGS]
@@ -145,6 +174,79 @@ def euler(R, order):
 	c = math.atan2(-sign * R[i][j], R[i][i])
 	return [math.degrees(a), math.degrees(b), math.degrees(c)]
 f0, f1 = int(opt.get('from', 1)), int(opt.get('to', n - 1))
+def quat(R):
+	tr = R[0][0] + R[1][1] + R[2][2]
+	if tr > 0:
+		S = math.sqrt(tr + 1) * 2; return [S / 4, (R[2][1] - R[1][2]) / S, (R[0][2] - R[2][0]) / S, (R[1][0] - R[0][1]) / S]
+	if R[0][0] > R[1][1] and R[0][0] > R[2][2]:
+		S = math.sqrt(1 + R[0][0] - R[1][1] - R[2][2]) * 2; return [(R[2][1] - R[1][2]) / S, S / 4, (R[0][1] + R[1][0]) / S, (R[0][2] + R[2][0]) / S]
+	if R[1][1] > R[2][2]:
+		S = math.sqrt(1 + R[1][1] - R[0][0] - R[2][2]) * 2; return [(R[0][2] - R[2][0]) / S, (R[0][1] + R[1][0]) / S, S / 4, (R[1][2] + R[2][1]) / S]
+	S = math.sqrt(1 + R[2][2] - R[0][0] - R[1][1]) * 2; return [(R[1][0] - R[0][1]) / S, (R[0][2] + R[2][0]) / S, (R[1][2] + R[2][1]) / S, S / 4]
+
+def matrix(q):
+	w, x, y, z = q
+	return [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+		[2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+		[2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]
+
+def turn_of(frame, j):
+	# a joint's turn under its parent
+	R = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+	for k2, c in enumerate(j['channels']):
+		if c.endswith('rotation'): R = mul(R, rot(c[0], frame[j['col'] + k2]))
+	return R
+
+def set_turn(frame, j, R):
+	rc = [(k2, c) for k2, c in enumerate(j['channels']) if c.endswith('rotation')]
+	for (k2, c), ang in zip(rc, euler(R, ''.join(c[0] for _, c in rc))): frame[j['col'] + k2] = ang
+
+def transposed(R): return [[R[j][i] for j in range(3)] for i in range(3)]
+
+def level(names, chest, frames):
+	# The neck's and the head's turn against the chest, its mean over `frames` brought to the T
+	# pose's (frame 0) but for a nod (a turn about X, the axis from side to side): the rest of the
+	# mean is the offset E of the bone's own frame, a fixed turn applied after the bone's
+	# (against = true E), taken out of every frame of the take.
+	offsets = {}
+	for name in names:
+		chain = []; j = byname[name]
+		while j['name'] != chest: chain.append(j); j = j['parent']
+		chain.reverse()
+		def against(frame):
+			R = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+			for j in chain: R = mul(R, turn_of(frame, j))
+			return R
+		first = quat(against(data[frames[0]])); mean = [0.0] * 4
+		for f in frames:
+			q = quat(against(data[f]))
+			if sum(x * y for x, y in zip(q, first)) < 0: q = [-x for x in q]
+			mean = [m + x for m, x in zip(mean, q)]
+		size = math.sqrt(sum(x * x for x in mean))
+		A = mul(transposed(against(data[0])), matrix([x / size for x in mean]))
+		# the mean as a turn to a side, then a nod, then a tilt: the nod is the actor's
+		nod = euler(A, 'YXZ')[1]
+		offsets[name] = mul(rot('X', -nod), A)
+	for name, E in offsets.items():
+		j = byname[name]
+		kids = [k for k in joints if k['parent'] is j]
+		for frame in data[1:]:
+			# the bone's turn without its offset; its children keep theirs in the world
+			set_turn(frame, j, mul(turn_of(frame, j), transposed(E)))
+			for k in kids: set_turn(frame, k, mul(E, turn_of(frame, k)))
+		print('levelled %s: its offset %.1f degrees' % (name, math.degrees(2 * math.acos(min(1.0, abs(quat(E)[0]))))))
+
+# --level: the take whole, at its own frame rate, its neck and head levelled, and nothing else
+if 'level' in flags_all:
+	if 'Spine1' in byname:
+		na, nb = (int(x) for x in opt['neutral'].split(',')) if 'neutral' in opt else (1, n - 1)
+		level([x for x in ('Neck', 'Head') if x in byname], 'Spine1', range(max(na, 1), min(nb, n - 1) + 1))
+	with open(out, 'w') as fh:
+		fh.write(head + 'MOTION\n' + lines[0] + '\n' + lines[1] + '\n')
+		for r in data: fh.write(' '.join('%.6f' % x for x in r) + '\n')
+	print('WROTE', out)
+	sys.exit(0)
+
 hips = [(d[0], d[2]) for d in data]
 # the path: the hips smoothed over about a cycle
 W = FPS
@@ -218,11 +320,12 @@ BLEND = float(opt.get('blend', 0.35))  # seconds
 rootcols = byname['Hips']['channels']
 
 def raw(t):
-	# the take at a fractional frame, each channel interpolated (angles the short way)
+	# the take at a fractional frame (low-passed by --smooth: `motion`, below), each channel
+	# interpolated (angles the short way)
 	i = min(int(t), n - 2); u = t - i
 	row = []
-	for c in range(len(data[i])):
-		x0, x1 = data[i][c], data[i + 1][c]
+	for c in range(len(motion[i])):
+		x0, x1 = motion[i][c], motion[i + 1][c]
 		if c >= 3:
 			while x1 - x0 > 180: x1 -= 360
 			while x1 - x0 < -180: x1 += 360
@@ -259,22 +362,6 @@ def placed(t):
 	for k2, ang in zip(ri, euler(R, ''.join(c[0] for c in rc))): row[k2] = ang
 	return row
 
-def quat(R):
-	tr = R[0][0] + R[1][1] + R[2][2]
-	if tr > 0:
-		S = math.sqrt(tr + 1) * 2; return [S / 4, (R[2][1] - R[1][2]) / S, (R[0][2] - R[2][0]) / S, (R[1][0] - R[0][1]) / S]
-	if R[0][0] > R[1][1] and R[0][0] > R[2][2]:
-		S = math.sqrt(1 + R[0][0] - R[1][1] - R[2][2]) * 2; return [(R[2][1] - R[1][2]) / S, S / 4, (R[0][1] + R[1][0]) / S, (R[0][2] + R[2][0]) / S]
-	if R[1][1] > R[2][2]:
-		S = math.sqrt(1 + R[1][1] - R[0][0] - R[2][2]) * 2; return [(R[0][2] - R[2][0]) / S, (R[0][1] + R[1][0]) / S, S / 4, (R[1][2] + R[2][1]) / S]
-	S = math.sqrt(1 + R[2][2] - R[0][0] - R[1][1]) * 2; return [(R[1][0] - R[0][1]) / S, (R[0][2] + R[2][0]) / S, (R[1][2] + R[2][1]) / S, S / 4]
-
-def matrix(q):
-	w, x, y, z = q
-	return [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
-		[2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
-		[2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]
-
 def slerp(p, q, u):
 	d = sum(x * y for x, y in zip(p, q))
 	if d < 0: q = [-x for x in q]; d = -d
@@ -298,21 +385,109 @@ def blend(r1, r2, u):
 		for (k2, c), ang in zip(rc, euler(M, ''.join(c[0] for _, c in rc))): out[col + k2] = ang
 	return out
 
+# The low-pass (--smooth): the capture's measurement noise taken out of the take before it is
+# resampled. A take's turning holds a floor of noise above the few hertz a person's movement
+# reaches, and taking every fourth frame with no low-pass first would fold its 15-60 Hz part into
+# the clip as well. The practice of biomechanics: a second-order Butterworth low-pass run forward and
+# backward, fourth order in effect and with no lag, its cut-off raised by 1 / 0.802 so the two passes
+# together fall 3 dB at the cut-off asked for (Winter, Biomechanics and Motor Control of Human
+# Movement, 4th ed., 2009, ch. 3). Each joint's turn is filtered as a quaternion (its sign kept
+# continuous, each component filtered, the result renormalised) and the root's place by coordinate,
+# never the Euler channels, which wrap. The whole take after its T pose is filtered, its ends
+# extended by odd reflection, so a cut has no edge effect wherever it lies; the searches (the cycle's
+# strikes, the floor, the origin) read the take unfiltered, so they find the same frames.
+def butterworth(fc):
+	# a second-order low-pass's coefficients (b, a) at FPS, for a two-pass cut-off fc (Hz)
+	w = math.tan(math.pi * fc / 0.802 / FPS); k = math.sqrt(2); d = 1 + k * w + w * w
+	return [w * w / d, 2 * w * w / d, w * w / d], [2 * (w * w - 1) / d, (1 - k * w + w * w) / d]
+
+def filtfilt(xs, fc):
+	# xs filtered forward and backward, each end extended by odd reflection over three of the
+	# cut-off's periods; the filter starts settled on the extension's first value
+	(b0, b1, b2), (a1, a2) = butterworth(fc)
+	m = len(xs); pad = min(m - 1, 3 * round(FPS / fc))
+	ys = [2 * xs[0] - xs[k] for k in range(pad, 0, -1)] + xs + [2 * xs[-1] - xs[m - 1 - k] for k in range(1, pad + 1)]
+	for _ in range(2):
+		x0 = ys[0]; s1 = s2 = 0.0; out = []
+		for x in ys:
+			x -= x0; y = b0 * x + s1
+			s1 = b1 * x - a1 * y + s2; s2 = b2 * x - a2 * y
+			out.append(y + x0)
+		ys = out[::-1]
+	return ys[pad:pad + m]
+
+def nearest_euler(R, order, near):
+	# R's angles in this channel order, of its two solutions the one nearer the captured angles
+	# `near`, each angle carried to within 180 degrees of its own (so a frame's interpolation runs
+	# the way the take's did)
+	a, b, c = euler(R, order)
+	out = None
+	for cand in ([a, b, c], [a + 180, 180 - b, c + 180]):
+		cand = [x + 360 * round((y - x) / 360) for x, y in zip(cand, near)]
+		d = sum(abs(x - y) for x, y in zip(cand, near))
+		if out is None or d < out[0]: out = (d, cand)
+	return out[1]
+
+def lowpass(rows, fc):
+	# the take's rows after its T pose (row 0, kept as it is), low-passed at fc Hz
+	body = rows[1:]
+	out = [r[:] for r in body]
+	for j in joints:
+		col_, ch = j['col'], j['channels']
+		for k2, c in enumerate(ch):
+			if c.endswith('position'):
+				for r, y in zip(out, filtfilt([r[col_ + k2] for r in body], fc)): r[col_ + k2] = y
+		rc = [(k2, c) for k2, c in enumerate(ch) if c.endswith('rotation')]
+		if not rc: continue
+		qs = []
+		for r in body:
+			M = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+			for k2, c in rc: M = mul(M, rot(c[0], r[col_ + k2]))
+			q = quat(M)
+			if qs and sum(x * y for x, y in zip(q, qs[-1])) < 0: q = [-x for x in q]
+			qs.append(q)
+		comps = [filtfilt([q[i] for q in qs], fc) for i in range(4)]
+		order = ''.join(c[0] for _, c in rc)
+		for f, r in enumerate(out):
+			q = [comps[i][f] for i in range(4)]; m = math.sqrt(sum(x * x for x in q)); q = [x / m for x in q]
+			angles = nearest_euler(matrix(q), order, [body[f][col_ + k2] for k2, _ in rc])
+			for (k2, _), ang in zip(rc, angles): r[col_ + k2] = ang
+	return rows[:1] + out
+
+SMOOTH = float(opt.get('smooth', 0))
+motion = lowpass(data, SMOOTH) if SMOOTH > 0 else data
+if SMOOTH > 0: print(f'low-passed the take at {SMOOTH:g} Hz')
+
 # the seam: over the cut's last BLEND seconds, the frames turn into those just before its start
 # (the stride before), so its last frame is its first and the loop runs on without a jump
 L = BLEND * FPS
 LOOP = not RANGE or 'loop' in flags_all
-if LOOP and a - L < 0: sys.exit('nothing before the cut to blend its end into')
+EVEN = LOOP and 'even' in flags_all
+if LOOP and not EVEN and a - L < 0: sys.exit('nothing before the cut to blend its end into')
 rows = []
 first_blended = None
 for k in range(N + 1):
 	t = a + (b - a) * k / N
 	row = placed(t)
-	if LOOP and t > b - L:
+	if LOOP and not EVEN and t > b - L:
 		if first_blended is None: first_blended = k
 		u = (t - (b - L)) / L; u = u * u * (3 - 2 * u)
 		row = blend(row, placed(t - (b - a)), u)
 	rows.append(row)
+if EVEN:
+	# --even: what the cut's end lacks of its start (each joint's turn under its parent, the root's
+	# place), given to frame k by its share k / N: the last frame is the first, and every frame's
+	# rate changes by the same small amount
+	first_blended = 1
+	start, end = rows[0], rows[-1]
+	for k in range(1, N + 1):
+		u = k / N; row = rows[k]
+		for j in joints:
+			for k2, c in enumerate(j['channels']):
+				if c.endswith('position'): row[j['col'] + k2] += (start[j['col'] + k2] - end[j['col'] + k2]) * u
+			if not any(c.endswith('rotation') for c in j['channels']): continue
+			lack = quat(mul(turn_of(start, j), transposed(turn_of(end, j))))
+			set_turn(row, j, mul(matrix(slerp([1, 0, 0, 0], lack, u)), turn_of(row, j)))
 print(f'cut frames {a}-{b} ({T:.3f} s, {v:.2f} m/s, loop {LOOP}) into {N} frames at 30 fps; hips drift over the cycle {math.hypot(rows[-1][0] - rows[0][0], rows[-1][2] - rows[0][2]) * UNIT * 100:.1f} cm')
 # the rest pose stands on the take's floor: the root's offset (a rest place only; the channels are
 # where it is) raised so a straight leg's ankle rests at the height of an ankle whose foot stands

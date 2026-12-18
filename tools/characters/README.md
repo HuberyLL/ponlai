@@ -34,24 +34,35 @@ last build's file; `--out` writes elsewhere, `--no-export` writes no clip file. 
 
 For each clip, in the manifest's order:
 
-1. **Cut** (`cut.py`, plain Python): the take's stretch, resampled to 30 frames a second, with the
-   take's T pose first, standing where the take's feet stand flat. A `range` cut takes frames a to
-   b as they are (at `rate` times their pace), held where the `origin` clip's first frame stands
-   and turned to face forward there, or where the `at` clip ends; with `loop`, its last 0.35 s
-   turn into the frames before a, so it loops. A `cycle` cut searches the take for one stride
+1. **Level** (`cut.py --level`): the fit of a skeleton to its actor can leave the head's own
+   frame turned, so that a head held straight reads as turned and tilted through every take of
+   that actor. The mean turn to a side and tilt of the neck, and of the head, against the chest
+   over the whole take are taken out of every frame (`cut.py`'s header gives the reading). With
+   `neutral: "stretch"` the mean is the clip's own frames': a posture whose actor looks to one
+   side throughout. The searches and the cuts read the levelled takes.
+2. **Cut** (`cut.py`, plain Python): the take's stretch, low-passed at the clip's `smooth` (The
+   low-pass) and resampled to 30 frames a second, with the take's T pose first, standing where
+   the take's feet stand flat. A `range` cut takes frames a to b as they are (at `rate` times
+   their pace), held where the `origin` clip's first frame stands and turned to face forward
+   there, or where the `at` clip ends; with `loop`, its last 0.35 s turn into the frames before
+   a, so it loops. A `cycle` cut searches the take for one stride
    (heel strike to heel strike) at a `speed`, the `pick`-th best, held on the spot and looped the
    same way; the search must land on the manifest's `range`.
-2. **Retarget** (`blender/retarget.py`): each bone takes the take's turn since its T pose, the
+3. **Retarget** (`blender/retarget.py`): each bone takes the take's turn since its T pose, the
    body moves as the take's pelvis does scaled by the legs' ratio, and the legs are solved by IK
    onto the take's ankles. The feet are raised out of the ground and, where `floor` is true, the
    body is lifted until its trunk and hips are out of it, both measured on the skinned body
    (`blender/body.py`) and spread over the frames around. The fingers are curled toward the palm,
    `fingers` times `blender/fingers.py`'s angles. The clip's `retarget` options then change it
    (its header lists them and the steps).
-3. **Arms out of the body** (`blender/contact.py`, inside the retarget): each arm turned at the
-   shoulder by the least that brings its forearm and hand out of the body and the ground, spread
-   over the frames around.
-4. **Export** (`blender/export.py`): every clip into `Motions.gltf`.
+4. **Legs and arms out of the body** (`blender/contact.py`, inside the retarget): an actor's
+   thigh folded against the chest presses into soft flesh; the same angles on our figure put the
+   knee inside the chest. So each leg is turned about the line from its hip to its ankle (the
+   foot and the hip stay where they are, the knee moves aside) by the least that brings its
+   thigh and shin out of the trunk and the other leg; then each arm is turned at the shoulder by
+   the least that brings its forearm and hand out of the body and the ground, and its upper arm
+   off the legs. Both are spread over the frames around.
+5. **Export** (`blender/export.py`): every clip into `Motions.gltf`.
 
 `blender/rig.py` loads the rig before the first step; `blender/build.py` runs the Blender steps
 from the plan `build-motions.mjs` writes.
@@ -72,11 +83,13 @@ from the plan `build-motions.mjs` writes.
 | `search` | how a range's frames are found (The cuts): `loop` (`first`, `last`: the windows its ends lie in; `shortest`, seconds; `calm`, the share of a standing-out gesture allowed, 1; `work`, the arms' gestures are its work) or `first` and `last` (`in`: the window; `near`: the moment, `<Clip> first` or `<Clip> last`, it is nearest; a `last` may instead go `into` a clip, whose `first` is found with it) |
 | `origin` | a clip of the same take whose first frame this one stands at, so their ground is one |
 | `rate` | a range played this many times as fast as it was captured, at most 1.1 (Pacing) |
-| `loop` | a range cut that loops |
+| `loop` | a range cut that loops: `true`, its last 0.35 s turning into the frames before its start; `"even"`, what its end lacks of its start spread evenly over the whole loop (a posture held nearly still, whose slow drift a short blend would give back at once, as a nod each time round) |
+| `neutral` | `stretch`: the neck and head are levelled over the clip's own frames, not the whole take (The steps, 1) |
 | `speed`, `pick` | a cycle's speed range (m/s) and its rank among the strides found |
-| `retarget` | the retarget's options: `at` (a clip whose body's end this one starts at, facing as it does), `home`, `alongside`, `armsin`, `armsout`, `armsback` |
+| `retarget` | the retarget's options: `at` (a clip whose body's end this one starts at, facing as it does), `home`, `alongside`, `armsin`, `armsout`, `armsback`, `stance` (the feet's distance from the middle, times: the jog's 1.1 keeps our thighs, thicker than the runner's, from pressing into each other as they pass) |
 | `floor` | lift the body until its trunk and hips are out of the ground (a seat, a lying body) |
 | `fingers` | how far the fingers curl (1: the module's angles) |
+| `smooth` | the low-pass's cut-off before the take is resampled, in Hz (6; The low-pass) |
 | `pacing` | the clip's pacing, for the motion check to hold it to (Pacing); the search keeps its ends' speeds under `ends` |
 
 A clip named by `origin`, `at` or a search comes before the clip that names it.
@@ -85,7 +98,8 @@ A clip named by `origin`, `at` or a search comes before the clip that names it.
 
 No clip is joined to another by the build: the game blends from one clip into the next
 (`packages/game/view/Blend.ts`), and the cuts are chosen so those blends are short. `--search`
-reads each take's poses (`poses.mjs`, whose header gives the measure) and picks, in each window:
+reads each levelled take's poses (`poses.mjs`, whose header gives the measure) and picks, in each
+window:
 
 - a loop's ends where the moment after its last frame runs most nearly into its first, among the
   stretches at least `shortest` long in which no 0.5 s turns a bone faster than the rest of the
@@ -106,7 +120,34 @@ motion check judges the built clips.
 Clips of one posture are cut from one take where it holds them all, so the figure sits or lies
 down and rises in one person's way and ends near where it started: SitDown, StandUp, LieDown and
 GetUp from one take, standing at one `origin`; the sitting loop, from another take, starts `at`
-SitDown's end.
+SitDown's end. That take's actor looks about and shifts a hand every few seconds, and a loop
+holding one such gesture repeats it as a tic, so the sitting loop is the take's calmest stretch,
+under 2 s.
+
+## The low-pass
+
+A take holds the capture's measurement noise: a floor of turning spread up to 60 Hz, a few tenths
+of a degree in every joint, that the eye sees as trembling in a figure that stands still. The cut
+takes it out before resampling (which would otherwise fold its 15-60 Hz part into the clip): a
+Butterworth low-pass run forward and backward, as biomechanics filters captured motion (Winter,
+Biomechanics and Motor Control of Human Movement), each joint's turn as a quaternion and the root's
+place by coordinate, over the whole take so a cut has no edge. The searches read the take
+unfiltered, so the manifest's frames do not depend on the filter. The motion check's `tremor` rule
+judges what is left on the built clips.
+
+The cut-off is 6 Hz, the usual one for walking (Winter), unless a clip's `smooth` says otherwise.
+Each clip's is read from its stretch's spectrum: the joints' turning as velocity per band, against
+the floor the noise leaves in 10-20 Hz, where a person's movement has almost nothing. The cut-off
+lies above the bands that stand clear of the floor and below those that hold only the floor or a
+bump of noise on it:
+
+| Clip | Cut-off | Why |
+| --- | --- | --- |
+| Idle | 3 Hz | a quiet stand: above 2 Hz its turning is the floor's |
+| Sit | 3 Hz | a quiet sit, the same reading as the stand's |
+| Reach | 4 Hz | its work's rhythm, at about 3.5 Hz, stands clear and keeps four fifths of itself; a bump at 6-8 Hz, as large in the upper arm as in the forearm, is the arm's twist shared noisily between them; at 5 Hz the cut alone keeps nine tenths of the shake the motion check allows on the right hand |
+| Jog | 10 Hz | each foot strike has real content to about 12 Hz in the shins and feet; 10 Hz keeps most of it and takes two thirds out of what would fold back from above 15 Hz |
+| the rest | 6 Hz | their turning reaches the floor at 6 to 9 Hz, a few tenths of a degree above 6 Hz; Kneel's work rhythm, at about 3 and 6 Hz, keeps seven tenths of its 6 Hz part |
 
 ## Pacing
 
@@ -138,7 +179,7 @@ no take found sits down on the ground at an ordinary pace and stays.
 The build compares every clip with the stretch of its take it was cut from, frame by frame
 (`blender/compare.py`, whose header gives the measures and tolerances): each bone's turning rate,
 the body's speed and the hands' places. Each difference is explained by a step active there (the
-cut's loop, `alongside`, `home`, the floor, the feet raised, the arms cleared) or listed as
+cut's loop, `alongside`, `home`, the floor, the feet raised, the legs and arms cleared) or listed as
 unexplained. A range played at a `rate` is compared with its cut, which already plays at it. The
 report names, per clip, the largest difference where no step acts, each bone's fastest turns
 beside the take's at that moment, and every flagged stretch; `report.json` holds the same with
