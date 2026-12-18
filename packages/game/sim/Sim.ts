@@ -573,6 +573,8 @@ export class Sim {
 
 			wake.thinking = [];
 			for ( const r of given ) delete r.unread;
+			// (that it thought is something it remembers, whatever came of it: else it would want to again)
+			if ( this.villager( id ) ) this.emit( { kind: 'thought', tick: this.state.systems.clock.tick, who: id } );
 			return act( this, id, calls, 'mind' );
 
 		}, () => {

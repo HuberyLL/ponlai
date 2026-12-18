@@ -14,18 +14,21 @@ import { DONE, at, doAt, failed, go } from './carrying.ts';
 // - `give` ( { item, count = 1 } ), instant: the giver gives only what it carries, and one who
 //   cannot carry all of it (items.ts, the load limit) refuses the whole gift (nothing moves). The hand-over is an event
 //   (events.ts `gave`), which reaches the one given to (senses.ts) and the record keeps.
-// - `follow`, timed without end: it runs until a new action replaces it, or ends interrupted once
-//   the one followed is gone (dead: their place is gone, actions.ts `holds`); it holds wherever
+// - `follow`, timed without end, or with a count for that many hours: it runs until a new action
+//   replaces it, or ends interrupted once the one followed is gone (dead: their place is gone, actions.ts `holds`); it holds wherever
 //   the follower stands, beside them or not. A walking follower walks on until its own cell is
 //   beside them, so it comes to rest with them at hand and can give without a `go`; a standing one
 //   stays put while within FOLLOW_GAP of them, and steps beside them again once they stand. It
 //   finds its way again only when it has no way or its way no longer ends beside them, so it
 //   re-plans as the leader moves, not every tick: straight at them where the line is open (a way
 //   through the cells beside them turns corners, and at the same pace each turn would leave it
-//   farther behind), else by a path to those cells.
+//   farther behind), else by a path to those cells. The activity is a while of it (A_WHILE): two who
+//   follow each other stand still, and with nothing happening neither would be asked again.
 
 /** a follower stands while within this distance (m) of the one followed: a step or two behind */
 export const FOLLOW_GAP = 1.5;
+// how long one who sets out to follow someone does (game hours, first value)
+const A_WHILE = 1;
 // a follower in the open makes for a point this far short of the one followed (m)
 const STEP_SHORT = 0.8;
 
@@ -50,7 +53,8 @@ register( { options: [
 	} ) },
 	{ id: 'follow', at: 'person', make: ( person: Villager ) => ( {
 		open: () => true,
-		start: () => ( { ok: true, seconds: null } ),
+		start: ( _sim, _body, args ) => ( { ok: true, seconds: args.count === undefined ? null : args.count * 3600 } ),
+		finish: () => ( { ok: true, value: 'followed' } ),
 		// the place's being there is the condition (the one followed alive), checked before this
 		// option's place is built each tick, so `person` is the living islander
 		holds: () => null,
@@ -103,7 +107,7 @@ register( { options: [
 	{
 		id: 'follow', args: [ 'place' ],
 		list: ( p ) => p.seen.filter( ( s ) => s.kind === 'person' ).map( ( { place } ) => ( { args: { place } } ) ),
-		step: ( sim, body, { args: { place }, did } ) => did.follow ? DONE : at( sim, body, place ) ? doAt( 'follow', place ) : go( place ),
+		step: ( sim, body, { args: { place }, did } ) => did.follow ? DONE : at( sim, body, place ) ? doAt( 'follow', place, { count: A_WHILE } ) : go( place ),
 	},
 	{
 		id: 'give', args: [ 'place', 'item' ],

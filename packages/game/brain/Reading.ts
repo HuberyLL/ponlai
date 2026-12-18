@@ -32,10 +32,12 @@ import type { ToolText } from './Models.ts';
 // - The language model reads who he is, his three documents, his plan, how things are now and what
 //   has happened, the last of it what woke him; he is not told why he was woken. The player's
 //   words he has not answered yet stand last of it, whatever came after them.
-// - One line of his own follows (`page.turn`): without it a small model now and then takes the pages
-//   for a file someone handed it, and asks what it should do with them.
+// - One line of his own follows, that what he has to say he says now, or that the player waits for
+//   his answer (`page.turn`, `page.answer`): without it a small model now and then takes the pages
+//   for a file someone handed it and asks what to do with them, or thinks it over and says nothing.
 // - The decision model reads his plan, how things are now and the last few things that happened
-//   (RECENT_FOR_CHOICE), since what has no part in a question misleads it. Its options are the
+//   (RECENT_FOR_CHOICE), since what has no part in a question misleads it; it alone reads that
+//   nobody has talked for a while, which a language model would open every talk with. Its options are the
 //   sentences the player reads on his card, so nothing means one thing to the one and another to
 //   the other.
 // - Several places of a kind are numbered alike wherever he reads of them.
@@ -51,6 +53,8 @@ const RECENT_FOR_CHOICE = 10;
 const GRADES = [ [ 70, 'fine' ], [ 45, 'slight' ], [ CRITICAL_NEED, 'strong' ], [ 5, 'very' ] ] as const;
 /** an attribute this far from an ordinary adult's is one he knows himself by */
 const OUTSTANDING = 10;
+/** with nobody's word heard for this long (minutes) it has been quiet */
+const QUIET = 120;
 /** more times than this are many */
 const OFTEN = 4;
 /** the hours each part of the day begins at */
@@ -188,9 +192,17 @@ class Telling {
 
 	}
 
-	private when( { day, hour, minute }: RecentEvent[ 'time' ] ): string {
+	// the minutes since
+	private ago( { day, hour, minute }: RecentEvent[ 'time' ] ): number {
 
-		const now = this.p.time, minutes = ( ( now.day - day ) * 24 + now.hour - hour ) * 60 + now.minute - minute;
+		const now = this.p.time;
+		return ( ( now.day - day ) * 24 + now.hour - hour ) * 60 + now.minute - minute;
+
+	}
+
+	private when( time: RecentEvent[ 'time' ] ): string {
+
+		const { day, hour } = time, now = this.p.time, minutes = this.ago( time );
 		if ( minutes <= 10 ) return this.say( 'when.now' );
 		if ( minutes <= 60 ) return this.say( 'when.lately' );
 		const days = now.day - day;
@@ -265,6 +277,13 @@ class Telling {
 
 	}
 
+	// whether there is someone to talk with, and nobody has for a while
+	private quiet(): boolean {
+
+		return this.p.seen.some( ( s ) => s.kind === 'person' && s.earshot && s.shows?.doing !== 'sleep' ) && ! this.p.recent.some( ( r ) => r.event.kind === 'said' && this.ago( r.time ) < QUIET );
+
+	}
+
 	// a finished building that has something to tell: a fire, a store
 	private building( s: SeenPlace ): string {
 
@@ -335,9 +354,9 @@ class Telling {
 
 	/** how things are for him now: a line each for his body, those near him, the island and what the
 	 * player has asked for */
-	now(): string {
+	now( wanted?: 'quiet' ): string {
 
-		return [ this.body(), this.company(), this.island(), this.asks() ].map( ( part ) => this.sentences( part ) ).filter( Boolean ).join( '\n' );
+		return [ this.body(), [ ...this.company(), wanted && this.quiet() ? this.say( 'now.quiet' ) : '' ], this.island(), this.asks() ].map( ( part ) => this.sentences( part ) ).filter( Boolean ).join( '\n' );
 
 	}
 
@@ -377,6 +396,7 @@ class Telling {
 				return this.sentences( [ told, times > OFTEN ? this.say( 'happened.often' ) : times > 1 ? this.say( 'happened.again' ) : '' ] );
 
 			}
+			case 'thought': return this.say( 'happened.thought' );
 			case 'planned': return this.say( 'happened.planned' );
 			case 'wrote': return this.say( 'happened.wrote', { document: this.say( `document.${ e.document }` ) } );
 			case 'overran': return e.document ? this.say( 'happened.unwritten', { document: this.say( `document.${ e.document }` ) } ) : this.say( 'happened.unplanned' );
@@ -504,7 +524,7 @@ export const wordsReading: Reading = {
 		const fields = { plan: t.say( 'part.plan' ), now: t.say( 'part.now' ), recent: t.say( 'part.recent' ) };
 		return {
 			request: {
-				state: { [ fields.plan ]: t.plan() || t.say( 'page.empty' ), [ fields.recent ]: t.recent( RECENT_FOR_CHOICE ), [ fields.now ]: t.now() },
+				state: { [ fields.plan ]: t.plan() || t.say( 'page.empty' ), [ fields.recent ]: t.recent( RECENT_FOR_CHOICE ), [ fields.now ]: t.now( 'quiet' ) },
 				questions: {
 					next: { type: 'choice', instructions: t.say( 'ask.next', fields ), criteria: Object.fromEntries( [ ...options ].map( ( [ name, c ] ) => [ name, t.note( c ) ] ) ) },
 					speak: { type: 'noul', instructions: t.say( 'ask.speak' ), criteria: { true: t.say( 'ask.speakYes' ), false: t.say( 'ask.speakNo' ) } },
@@ -527,7 +547,7 @@ export const wordsReading: Reading = {
 				part( t.say( 'page.title', { title: t.say( 'part.plan' ) } ), t.plan() ),
 				part( t.say( 'page.title', { title: t.say( 'part.now' ) } ), t.now() ),
 				part( t.say( 'page.title', { title: t.say( 'part.recent' ) } ), t.recent() ),
-				t.say( 'page.turn' ),
+				p.recent.some( ( r ) => r.unread ) ? t.say( 'page.answer', { player: p.called.player } ) : t.say( 'page.turn' ),
 			].join( '\n\n' ),
 			tools: {
 				say: tool( t.say( 'tool.say' ), { words: text( t.say( 'tool.sayWords' ) ), to: text( t.say( 'tool.sayTo' ), { enum: [ ...t.listeners().keys() ] } ) }, [ 'words' ] ),

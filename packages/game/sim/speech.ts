@@ -71,11 +71,12 @@ export function speak( sim: Sim, v: Villager, words: string, to?: Listener ): bo
 
 }
 
-/** Each tick: the next line waiting is said once the one before it is over, by whoever is aware. */
+/** Each tick: the next line waiting is said once the one before it is over, by whoever is aware;
+ * one for someone who has died since is never said. */
 export function stepSpeech( sim: Sim, v: Villager ): void {
 
 	if ( v.speech.waiting.length === 0 || sim.state.systems.clock.tick < v.speech.until || ! isAware( v ) ) return;
 	const { words, to } = v.speech.waiting.shift()!;
-	utter( sim, v, words, to );
+	if ( to === undefined || to === 'player' || sim.villager( to ) ) utter( sim, v, words, to );
 
 }

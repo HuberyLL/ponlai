@@ -152,9 +152,9 @@ death. Perception shows the states held (`packages/game/sim/states.ts`, the stat
 
 Energy falls while awake. An islander sleeps on the ground wherever they stand: by day until rested,
 by night to the morning or until rested, whichever is later, or until they do something else.
-Nothing makes them sleep: staying up costs slower work, then health
-(`packages/game/sim/content/sleep.ts`). A body that sleeps cold rests more slowly: chilled, at
-three quarters of the rate; cold, at half (`packages/game/sim/content/condition.ts`).
+One who is rested does not fall asleep by day. Nothing makes them sleep: staying up costs slower
+work, then health (`packages/game/sim/content/sleep.ts`). A body that sleeps cold rests more slowly:
+chilled, at three quarters of the rate; cold, at half (`packages/game/sim/content/condition.ts`).
 
 A bed is a building of four logs and three culms that one islander at a time sleeps in. Off the
 ground it gives energy back half as fast again, so its sleeper can rise an hour earlier and still
@@ -297,7 +297,8 @@ is a place that moves, and offers its options to whoever stands beside them.
   they carry, and one who cannot carry it all refuses the whole gift, which stays with the giver.
   The one given to notices who gave them what.
 - **Following**: `do( follow )` beside someone keeps a step or two behind them wherever they walk,
-  until a new action replaces it or the one followed is gone.
+  for the hours asked, or until a new action replaces it or the one followed is gone. An islander
+  who chooses to follow someone does so for an hour.
 
 ### Building
 

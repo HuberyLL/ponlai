@@ -800,7 +800,8 @@
 			"file": "# {{title}}.md",
 			"empty": "(empty)",
 			"line": "- {{when}}: {{what}}",
-			"turn": "I stop what I am doing and think all this through."
+			"turn": "I stop and think for a moment. What I have to say, I say now. What I want to change, I change now.",
+			"answer": "{{player}} is waiting for my answer, so I speak up now."
 		},
 		"self": {
 			"who": "My name is {{name}}. I am {{age}}, {{sex}}.",
@@ -868,6 +869,7 @@
 			"personOff": "{{name}} is some way off, too far to hear me, {{doing}}.",
 			"away": "I can't see {{names}}.",
 			"alone": "There is nobody near me.",
+			"quiet": "We have not talked for a while.",
 			"ground": "On the ground there are {{items}}.",
 			"land": "I can gather {{items}}.",
 			"landItem": "{{item}} from {{place}}",
@@ -1001,6 +1003,7 @@
 			"cleared": "What a mark asked for is done: {{activity}}.",
 			"started": "The {{place}} caught fire and is burning.",
 			"stopped": "The {{place}} went out.",
+			"thought": "I stopped and thought.",
 			"done": "I finished this: {{activity}}.",
 			"again": "I have done this a few times over by now.",
 			"often": "I have done this over and over, many times by now.",
@@ -1074,7 +1077,7 @@
 			"speakNo": "I have nothing to say; or what there was to say I have just said; or nobody is beside me.",
 			"think": "I want to stop and think.",
 			"thinkYes": "Something out of the ordinary just happened; or what `{{plan}}` says is done; or how things are no longer fits `{{plan}}`.",
-			"thinkNo": "What just happened was ordinary, and I go on by `{{plan}}`."
+			"thinkNo": "I have just thought; or what just happened was ordinary, and I go on by `{{plan}}`."
 		},
 		"tool": {
 			"say": "Say something out loud. People near me hear it. What I don't say this way, nobody hears.",
