@@ -58,3 +58,7 @@ CLAUDE.local.md
 *.7z
 # The blank project's public/ holds links to files of public/, not the files themselves
 !/templates/*/public/**
+# The models' keys: only .env.example, which holds names without values, is committed
+.env
+.env.*
+!.env.example
