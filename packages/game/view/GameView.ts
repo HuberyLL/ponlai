@@ -125,11 +125,13 @@ function modelOf( b: BuildingState, ground: number, fires: Fires | null ): Build
 
 }
 
-/** the seats round a fire, and their distance from its middle (m): the feet of one sitting or lying
- * with them toward the fire, outside its stones and its flame (CampfireView.ts) */
-const SEATS = 6, SEAT_RADIUS = 0.85;
-/** how far ahead of its root a lying figure's feet lie (m: the clip LieDown's end) */
-const FEET_AHEAD = 0.6;
+/** the seats round a fire, and how near its middle (m) the feet of one sitting or lying there come:
+ * outside its stones and its flame (CampfireView.ts) */
+const SEATS = 6, FEET = 0.55;
+/** how far ahead of its root a seated figure's feet reach (m: the clip Sit, a leg stretched out),
+ * and how far to its root's left a lying one's soles lie (m: the clip LieDown's end; they lie down
+ * to their right) */
+const SITTING_REACH = 0.65, LYING_SOLES = 0.2;
 
 /** What an islander carries in its arms: the heavy kind its bag holds most of (none: nothing heavy). */
 function carryOf( v: Readonly<Villager> ): Carry | null {
@@ -329,8 +331,8 @@ export class GameView {
 	}
 
 	// An islander's seat by a fire: one of SEATS round it, from a bearing of the fire's own, their
-	// feet at SEAT_RADIUS from its middle, facing it (lying, the figure's root lies FEET_AHEAD behind
-	// its feet). One coming to rest by the fire takes the free seat nearest the side they stand on,
+	// feet FEET from its middle: sitting, they face it; lying, they stand side on to it and lie down
+	// away from it, their soles toward it. One coming to rest by the fire takes the free seat nearest the side they stand on,
 	// and keeps it while they rest there (`seats`, swept each frame of those who no longer do), so
 	// a seat is never taken twice and nobody is moved by another's coming.
 	private seatBy( fire: BuildingState, v: Readonly<Villager>, lying: boolean ): { x: number; z: number; turn: number } {
@@ -358,8 +360,8 @@ export class GameView {
 
 		}
 		seat.stamp = this.stamp;
-		const a = base + seat.k * step, r = SEAT_RADIUS + ( lying ? FEET_AHEAD : 0 );
-		return { x: fire.x + Math.sin( a ) * r, z: fire.z + Math.cos( a ) * r, turn: a + Math.PI };
+		const a = base + seat.k * step, r = FEET + ( lying ? LYING_SOLES : SITTING_REACH );
+		return { x: fire.x + Math.sin( a ) * r, z: fire.z + Math.cos( a ) * r, turn: a + ( lying ? Math.PI / 2 : Math.PI ) };
 
 	}
 

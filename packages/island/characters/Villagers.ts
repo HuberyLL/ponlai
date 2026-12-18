@@ -20,18 +20,23 @@ import type { TrampleWalker } from '../world/Trample.ts';
 // one skeleton. The parts are repainted in the island's palette as
 // vertex colours and merged into one skinned mesh. One walks a loop through the meadow; the walk
 // clip's rate follows its speed so feet do not slide.
-// Their clips are a file of their own on the same rig (`MOTIONS`), shared by every look: the walk is
-// one stride of a captured person's brisk walk (CMU's motion capture database, CREDITS.md), cut
-// where the walk runs straight and even, held on the spot and blended at its end into the stride
-// before it, so it loops without a seam; the other clips are Quaternius's Universal Animation
-// Library (CC0). All are carried over to the kit's rig, their legs solved again so that the feet
-// tread where the source's do, a standing clip's feet brought nearer together, a chair's sit
-// brought down onto the ground and the getting up from lying played backwards to lie down. Every clip's fingers are curled a little
+// Their clips are a file of their own on the same rig (`MOTIONS`), shared by every look, all cut
+// from people's captured motion (CMU's motion capture database, CREDITS.md). The walk and the jog
+// are one stride each, cut where the gait runs straight and even, held on the spot and blended at
+// their end into the stride before, so they loop without a seam; the stand and the two movements
+// of work are stretches of a take blended at their end into its frames before their start, so
+// they loop too, and begin and end in a stance. The postures come in one take each, so their
+// clips follow one another: lying down, lying and getting up are one person's, the way up turned
+// at its start into the way down's last frame, and drawn back over its end to stand where the way
+// down began; sitting down is one person's and sitting another's, moved to where the first sits
+// and the way down turned at its end into its first frame, and standing up is sitting down played
+// backwards. All are carried over to the kit's rig from each take's own T pose, their legs solved
+// again so that the feet tread where the source's do. Every clip's fingers are curled a little
 // toward the palm and drawn a little together: the retarget leaves them at the rig's rest,
 // straight and fanned out, a flat open hand. The body's moves are scaled by the legs'
-// lengths, right for a stance but too deep for a body on the ground, so the sitting and lying
-// clips have their body lifted, key by key, until the trunk's lowest point is at the ground
-// (lying, it had sunk some 25 cm into it). A figure keeps the clips named in `CLIPS`,
+// lengths, right for a stance but too deep for a body on the ground, so the sitting, lying and
+// low work clips have their body lifted, key by key, until the trunk's lowest point is at the
+// ground (lying, it had sunk some 25 cm into it). A figure keeps the clips named in `CLIPS`,
 // and of them only the tracks that move a bone (a rotation each, a place for the body and the feet).
 // Its place on the loop is a function of the scene clock; its clips cross-fade on the frame delta,
 // which a paused clock holds, so a scene jump restarts them (`reset`).

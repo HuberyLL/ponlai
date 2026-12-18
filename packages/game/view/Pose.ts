@@ -18,15 +18,15 @@ import type { Clip } from '../../island/index.ts';
 //   hold the ground at any speed, with neither clip sped up to a patter;
 // - the standing share is the stand and the movement of the work under way (`act`). A movement
 //   comes in and goes out through a spring, and starts from its first frame only while it has no
-//   share: every movement begins and ends in the stance the stand holds, so it grows out of the
-//   stand. A movement played once (an instant action's gesture) holds its last frame as it goes
-//   out; one that stops being wanted holds the frame it had reached;
+//   share, and it blends in from the stand over that spring. A movement played once (an instant action's gesture: its first GESTURE seconds) holds
+//   the frame it ends on as it goes out; one that stops being wanted holds the frame it had reached;
 // - a posture (`sit`, `lie`) takes the pose from the stand once the figure stands still and no
 //   movement shows: its way down (SitDown, LieDown) comes in through the same spring, from its
 //   first frame, which is the stand's stance, and plays once; its way of being there follows from
 //   the frame the way down ends on (Sit, a loop; lying is the way down's last frame, held); when it
 //   is no longer wanted its way up (StandUp, GetUp) plays from that frame and ends in the stand's
-//   stance, and goes out through the spring. A posture is let go of only after it has been unwanted
+//   stance, and goes out through the spring. A way down that is no longer wanted before it ends
+//   plays backwards from where it got to, back to the stand's stance. A posture is let go of only after it has been unwanted
 //   for GRACE seconds, so a sitter waiting out one wait after another stays seated. Until its way
 //   up has played, the figure stays where it sat or lay down (`holds`: Drawn.ts keeps its gait
 //   there), and walks only once it stands: never sliding along the ground in a posture's clip.
@@ -61,13 +61,16 @@ export const UNSEEN = 0.004;
 export const STILL = 0.01;
 /** seconds a posture is unwanted before its way up begins */
 export const GRACE = 0.4;
+/** seconds of its class's movement a gesture plays (the movements are long loops of work: a
+ * gesture is their start, the hands out or the body down) */
+export const GESTURE = 1.6;
 
 /** A figure's strides: the ground speed (m per second of the clip) and the length (s) of its walk
  * and its jog. */
 export interface Strides { walk: number; jog: number; walkCycle: number; jogCycle: number }
 
-// a posture's stage: on its way down, there, on its way up
-type Stage = 'down' | 'there' | 'up';
+// a posture's stage: on its way down, there, on its way up, or back up the way down (cut short)
+type Stage = 'down' | 'there' | 'up' | 'back';
 
 const spring = ( value: number, rate: number, target: number, lag: number, dt: number ): [ number, number ] => {
 
@@ -209,17 +212,28 @@ export class Pose {
 		if ( this.posture ) {
 
 			const p = POSTURES[ this.posture ];
-			if ( this.stage !== 'up' && this.unwanted >= GRACE ) {
+			if ( this.stage === 'there' && this.unwanted >= GRACE ) {
 
-				// up from the frame it is at: the way down's end is the way up's start, and a way down
-				// cut short goes up from as far down as it had gone (the way up runs it backwards)
-				const part = this.stage === 'down' ? Math.min( this.stillTime / lengths[ p.down ], 1 ) : 1;
+				// up from where it is: the way down's end is the way up's start
 				this.stage = 'up';
 				this.stillClip = p.up;
-				this.stillTime = ( 1 - part ) * lengths[ p.up ];
+				this.stillTime = 0;
+
+			} else if ( this.stage === 'down' && this.unwanted >= GRACE ) {
+
+				// a way down cut short goes back up the way it came: played backwards from as far down
+				// as it had gone (the way up is a capture of its own, not the way down reversed)
+				this.stage = 'back';
 
 			}
-			this.stillTime += dt;
+			this.stillTime += this.stage === 'back' ? - dt : dt;
+			if ( this.stage === 'back' && this.stillTime <= 0 ) {
+
+				// back up: the way down's first frame, the stand's stance, held as it goes out
+				this.stillTime = 0;
+				this.posture = null;
+
+			}
 			if ( this.stage === 'down' && this.stillTime >= lengths[ p.down ] ) {
 
 				this.stage = 'there';
@@ -273,10 +287,10 @@ export class Pose {
 				const length = lengths[ clip ];
 				this.time += dt;
 				if ( ! this.gesture ) this.time %= length;
-				else if ( this.time >= length ) {
+				else if ( this.time >= Math.min( length, GESTURE ) ) {
 
-					// played once and over: it holds its last frame as it goes out
-					this.time = length;
+					// played once and over: it holds the frame it ends on as it goes out
+					this.time = Math.min( length, GESTURE );
 					this.playing = false;
 					this.gesture = null;
 
