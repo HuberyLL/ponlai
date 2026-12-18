@@ -228,15 +228,22 @@ count for the whole island would mislead.
 
 ### Pointing and selecting
 
-- The pointer lights up an islander, a building, items on the ground, a tree, a bamboo clump or an
-  outcrop: faintly at once (a tree or a stone after a short rest, so a pointer crossing the grove
-  lights nothing on its way). After about 0.3 s its name and one line stand beside it. The meadow's
-  plants and the ground answer nothing.
+- The pointer lights up an islander, a building, items on the ground, a tree, a shrub, an outcrop or
+  a bamboo grove, faintly and at once, with its name and one line beside it: beside an islander's
+  head, else beside the pointer. The meadow's plants and the ground answer nothing.
+- Avoid a wait before the light or the name: it reads as lag. A pointer crossing a wood lights each
+  tree it is on, one at a time, and the name changes in place.
+- What grows as one stand is one thing (a bamboo grove, by any of its clumps): it lights up, is
+  selected, is marked and shows its card whole. The rules say what grows so
+  (`packages/game/sim/resources.ts`, `patchOf`); trees, shrubs and outcrops stand alone.
+- The pointer meets a plant by its shape, its stem as the wind bends it and its crown, so what lights
+  up is what lies under the pointer (`packages/island/world/ResourceHighlight.ts`).
 - A click selects it: its light grows to the full one and its card opens. A click elsewhere or Esc
   lets go.
 - **The highlight is light on the thing itself** (`packages/render/post/Highlight.ts`): its own
   pixels grow brighter and keep their texture, more so toward the silhouette, with a faint wide
-  glow. Avoid an outline: a thin pale line reads as a sticker's edge, and on leaves as noise.
+  glow. A grove takes less of it than a lone tree, so its stems and leaves keep their colours. Avoid
+  an outline: a thin pale line reads as a sticker's edge, and on leaves as noise.
 
 ### The information card
 
@@ -255,9 +262,10 @@ The card is one flat upright sheet that stands on the island beside what it spea
   middle.
 - **A thing's card** has the same shape, smaller: items in their cells; a chest's room taken and
   what it holds; a tree's size among its kind (a young tree growing back after it was felled, the
-  size it has now); a clump's culms; what a resource of the land gives now, each item in its
-  cell. Its line says who is building, bringing materials, gathering, felling or on the way, else
-  what it waits for (等待采集, 等待材料, 等待建造); a bed's, who is asleep in it, else what it is for.
+  size it has now); a grove's culms, all its clumps' together; what a resource of the land gives now
+  (a grove, all of it), each item in its cell. Its line says who is building, bringing materials,
+  gathering, felling or on the way, else what it waits for (等待采集, 等待材料, 等待建造); a bed's, who
+  is asleep in it, else what it is for.
 - **A facility** (a campfire) is drawn by what it runs on, its supply, not by what it is: a gauge of
   what it holds of the supply against the most it holds, led by the supply's icon (fuel: a flame
   over crossed sticks); the pointer on it explains how long that lasts. Its line says 燃烧中 or
@@ -315,8 +323,8 @@ in the mist's terms.
 A resource the player marked to be taken carries a small icon of its way of taking (采集: a basket;
 砍伐: a log)
 standing over it in the world (`packages/game/ui/Marks.ts`), read from the game camera, until the
-mark ends. A bamboo grove is marked whole and carries one icon, on the clump pointed at; the card of
-any clump of it shows 取消.
+mark ends. A bamboo grove is marked whole and carries one icon, on the clump pointed at, and once
+that is cut on the nearest still to be taken; its card shows 取消.
 
 - It is quiet: 缟 with the mist shadow, sized from its place on screen within limits, with no motion
   but a fade as it comes and goes, so many marks at once stay calm. Over what is pointed at or

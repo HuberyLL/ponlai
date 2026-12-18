@@ -86,14 +86,14 @@ export { CanopyBuilder, addBranch, addLimb, clumpCards, emitCards, lobeCards, lo
 export type { Card, Lobe } from './vegetation/CanopyMesh.ts';
 export { useLeafCoverage } from './vegetation/Coverage.ts';
 export { defaultPlant } from './vegetation/DefaultPlant.ts';
-export { CROWN_DRAG, branchBend, leafFlutter, mainBend, plantLean, sprayBend } from './vegetation/Deform.ts';
+export { CROWN_DRAG, branchBend, leafFlutter, mainBend, meanLean, plantLean, sprayBend } from './vegetation/Deform.ts';
 export type { PlantWind } from './vegetation/Deform.ts';
 export { RESPONSE, createDisplacementField, displacementAt, displacementField } from './vegetation/Displacement.ts';
 export { addBlade, addFrond, addTube, frondRachis, petiolePoints } from './vegetation/Frond.ts';
 export type { FrondOptions } from './vegetation/Frond.ts';
 export type { DisplacementField } from './vegetation/Displacement.ts';
 export { transmission, useSpecular, useVegetationMotion, vegetationMaterial } from './vegetation/Material.ts';
-export { PLANT_PART, PlantInstances, levelDraws, placeVertex, plantPoint } from './vegetation/PlantInstances.ts';
+export { PLANT_PART, PlantInstances, levelDraws, placeVertex, plantPoint, stemAxis } from './vegetation/PlantInstances.ts';
 export { LEVEL_SWITCH, detailDistance } from './vegetation/Lod.ts';
 export type { PlantDraw, PlantInstance, PlantVertex } from './vegetation/PlantInstances.ts';
 export { Vegetation } from './vegetation/Registry.ts';

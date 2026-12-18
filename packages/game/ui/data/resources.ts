@@ -83,7 +83,7 @@ export function resourceStock( rows: readonly ResourceRow[], stock: Items ): Ite
 }
 
 /** What a thing's card shows of a kind of the land's resources beside what it gives (CardContent.ts),
- * by the land's kind: a tree's or a shrub's size among its kind, a clump's culms, or nothing (an
+ * by the land's kind: a tree's or a shrub's size among its kind, a grove's culms, or nothing (an
  * outcrop: what it is shows in what it gives). A kind without a row shows nothing. */
 const LAND_READINGS: Readonly<Record<string, 'size' | 'culms'>> = { pine: 'size', palm: 'size', shrub: 'size', bamboo: 'culms' };
 

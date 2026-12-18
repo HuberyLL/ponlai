@@ -27,7 +27,7 @@ import { QUALITY_CHOICE, PAGE_LOOK } from './PageSettings.ts';
 import { highlight, startScene, type ExtraPass, type RenderParts } from '../packages/render/index.ts';
 import { browserHost } from '../packages/render/browser.ts';
 import { settings as params } from './AppSettings.ts';
-import { FallingLeaves, leavesPass, setSoilStrength, islandBounceGround, Villagers, loadVillager, PROPORTIONS, createIslandCamera, createTrample, createIslandShadows, type IslandParts, bakeIslandGround, awaitWorld, createLand, createWorld, createWorldViews, createVegetation, holdOpaque, surfaceHeights, surfCoast, createBirdSplash, resourceBox, resourceCopies } from '../packages/island/index.ts';
+import { FallingLeaves, leavesPass, setSoilStrength, islandBounceGround, Villagers, loadVillager, PROPORTIONS, createIslandCamera, createTrample, createIslandShadows, type IslandParts, bakeIslandGround, awaitWorld, createLand, createWorld, createWorldViews, createVegetation, holdOpaque, surfaceHeights, surfCoast, createBirdSplash, resourcePointing } from '../packages/island/index.ts';
 import { islandRecordOf, topFromTiles } from '../packages/game/sim/index.ts';
 // the game's version, which its saves record
 import { version } from '../package.json';
@@ -138,9 +138,8 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 				holdOpaque: ( box ) => holdOpaque( render, island, box ),
 				// the campfires' fire (packages/render/fire/Campfires.ts), lit by the game's hearths
 				fires: render.campfires,
-				// what the highlight draws of a tree or a stone (world/ResourceHighlight.ts)
-				resourceCopies: ( resource ) => resourceCopies( island, resource ),
-				resourceBox: ( resource ) => resourceBox( island, resource ),
+				// what the pointer meets of the trees and stones, and the highlight draws (world/ResourceHighlight.ts)
+				pointing: resourcePointing( island ),
 				// what the rules took hidden, what grew back shown at its size (world/ResourceView.ts)
 				showResources: ( left, size ) => island.resources.show( left, size ),
 				// the game's props, for the scene's pass and the sun's map (see compileDraws)

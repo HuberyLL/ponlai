@@ -2,8 +2,7 @@ import * as THREE from 'three/webgpu';
 import 'lxgw-wenkai-gb-web/lxgwwenkaigb-regular/result.css';
 import '@fontsource/ma-shan-zheng/400.css';
 import './ui.css';
-import type { Copies } from '../../island/index.ts';
-import type { Resource } from '../../island/land.ts';
+import type { ResourcePointing } from '../../island/index.ts';
 import type { Game } from '../Game.ts';
 import { BlueprintPlacement } from '../Placement.ts';
 import { BuildBar } from './BuildBar.ts';
@@ -85,9 +84,8 @@ export interface UiContext {
 	scene: THREE.Scene;
 	/** a change of the scene for the temporal anti-aliasing (the game's scene events, Game.ts) */
 	sceneEvent( reason: 'game input' ): void;
-	/** what the highlight draws of a resource of the island, and the box it stands in (Game.ts GameContext) */
-	resourceCopies( resource: Resource ): Copies | null;
-	resourceBox( resource: Resource ): THREE.Box3;
+	/** what the pointer meets of the island's resources, and what the highlight draws (Game.ts GameContext) */
+	pointing: ResourcePointing;
 }
 
 const _box = new THREE.Box3(), _size = new THREE.Vector3();
@@ -288,9 +286,10 @@ export class GameUi {
 			return this.shared.game.anchor( s.id, foot.at ) ? foot : null;
 
 		}
-		const box = this.focus.box( s, _box );
+		// (a patch's: at the clump pointed at, where the player looks, while it stands)
+		const r = s.resource, box = ( r && this.focus.standing( r.id ) ) ?? this.focus.box( s, _box );
 		if ( ! box ) return null;
-		const r = s.resource, size = box.getSize( _size );
+		const size = box.getSize( _size );
 		if ( r ) foot.at.set( r.x, this.shared.game.sim.grid.height( r.x, r.z ), r.z );
 		else foot.at.set( ( box.min.x + box.max.x ) / 2, box.min.y, ( box.min.z + box.max.z ) / 2 );
 		foot.beside = Math.min( Math.max( size.x, size.z ) / 2 * ( r && r.kind !== 'stone' ? 0.8 : 1 ), 3 );

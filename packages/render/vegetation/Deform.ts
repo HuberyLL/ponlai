@@ -78,6 +78,15 @@ export function plantLean( u: F, load: F, kind: PlantWind ): F {
 
 }
 
+/** The same lean (rad) on the CPU, for what asks where a plant stands (the mean wind's, with no gust
+ * or swing: `u` the wind state's `breeze`). */
+export function meanLean( u: number, load: number, kind: Pick<PlantWind, 'drag'> ): number {
+
+	const lambda = load * Math.pow( Math.max( u, 1e-4 ), kind.drag );
+	return lambda * PLANT_BEND.most / ( lambda + PLANT_BEND.half );
+
+}
+
 /** A plant's main bend: the whole plant turns from its root about the level axis square to the
  * wind, by alpha = give theta( lambda ), theta( lambda ) = theta_max lambda / ( lambda + L_h )
  * (PLANT_BEND `most`, `half`), the load lambda = lambda_0 u^n: lambda_0 the plant's load in fair's
