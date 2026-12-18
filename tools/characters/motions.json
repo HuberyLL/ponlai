@@ -16,7 +16,7 @@
 	"clips": {
 		"Walk": { "take": "07_12", "cut": "cycle", "range": [ 131, 236 ], "speed": [ 0, 9 ], "pick": 1, "retarget": {}, "floor": false, "fingers": 1 },
 		"Jog": { "take": "35_22", "cut": "cycle", "range": [ 46, 136 ], "speed": [ 1, 9 ], "pick": 0, "retarget": {}, "floor": false, "fingers": 1 },
-		"Idle": { "take": "77_02", "cut": "range", "range": [ 62, 900 ], "loop": true, "retarget": {}, "floor": false, "fingers": 1 },
+		"Idle": { "take": "77_02", "cut": "range", "range": [ 62, 900 ], "loop": true, "retarget": { "armsback": 12 }, "floor": false, "fingers": 1 },
 		"Kneel": { "take": "77_08", "cut": "range", "range": [ 66, 990 ], "loop": true, "retarget": {}, "floor": true, "fingers": 1 },
 		"Reach": { "take": "80_20", "cut": "range", "range": [ 400, 1150 ], "loop": true, "retarget": {}, "floor": false, "fingers": 1 },
 		"Sit": { "take": "82_05", "cut": "range", "range": [ 240, 780 ], "loop": true, "retarget": { "at": "SitDown" }, "floor": true, "fingers": 1 },

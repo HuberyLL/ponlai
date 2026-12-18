@@ -66,7 +66,7 @@ from the plan `build-motions.mjs` writes.
 | `range` | the take's frames a and b (120 a second); for a cycle, the stride the search finds |
 | `loop` | a range cut that loops |
 | `speed`, `pick` | a cycle's speed range (m/s) and its rank among the strides found |
-| `retarget` | the retarget's options: `from` and `to` (the cut's frames kept), `reverse`, `start` and `end` (a clip whose last or first frame this one turns from or into over `join` frames), `at` (a clip whose body's end this one starts at), `home`, `alongside`, `armsin`, `armsout` |
+| `retarget` | the retarget's options: `from` and `to` (the cut's frames kept), `reverse`, `start` and `end` (a clip whose last or first frame this one turns from or into over `join` frames), `at` (a clip whose body's end this one starts at), `home`, `alongside`, `armsin`, `armsout`, `armsback` |
 | `floor` | lift the body until its trunk and hips are out of the ground (a seat, a lying body) |
 | `fingers` | how far the fingers curl (1: the module's angles) |
 | `pacing` | the clip's pacing, for the motion check to hold it to; not read by the build |

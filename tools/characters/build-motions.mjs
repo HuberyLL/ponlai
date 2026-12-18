@@ -228,6 +228,7 @@ for ( const name of names ) {
 			if ( smooth( reach ) > 0 ) s.push( 'alongside' );
 
 		}
+		if ( o.armsback ) s.push( 'armsback' );
 		for ( const k of [ 'gain', 'stance', 'stride', 'lift', 'sink' ] ) if ( o[ k ] !== undefined && o[ k ] !== 1 ) s.push( k );
 		return s;
 

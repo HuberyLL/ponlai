@@ -43,6 +43,8 @@ A clip's options (tools/characters/motions.json, `retarget`; numbers are floats)
 - alongside: the arms laid alongside the body, straight, that many degrees out from its sides (a
   body lying on a bed as wide as its shoulders); armsin: from that share of the clip on (brought
   in with a smoothstep), armsout: let out until that share;
+- armsback: degrees the arms are turned back about the chest's side axis, in every frame (a
+  stance whose hands hang ahead of the thighs);
 - loop: frames over which the last frame is brought onto the first;
 - floor, fingers, cycle: set by the build from the manifest (the clip's `floor`; its `fingers`,
   the curl's share; a clip whose last frame is its first, a loop or a gait's cycle, whose lift,
@@ -298,6 +300,12 @@ def run(sources, keep=False):
 					if 'armsin' in opt: reach_in = min(max((u - opt['armsin']) / (1 - opt['armsin']), 0), 1)
 					if 'armsout' in opt: reach_in = 1 - min(max(u / opt['armsout'], 0), 1)
 					reach_in = reach_in * reach_in * (3 - 2 * reach_in)
+					# the arms turned `armsback` degrees back about the chest's side axis (hands that a
+					# take's stance holds ahead of the thighs, by the side of them)
+					if 'armsback' in opt:
+						chest = world['Chest'] @ t_rot['Chest'].inverted()
+						back = Quaternion(chest @ Vector((1, 0, 0)), math.radians(opt['armsback']))
+						for n in ('UpperArm.L', 'LowerArm.L', 'Wrist.L', 'UpperArm.R', 'LowerArm.R', 'Wrist.R'): world[n] = back @ world[n]
 					if alongside is not None and reach_in > 0:
 						chest = world['Chest'] @ t_rot['Chest'].inverted()
 						for s, sign in (('L', 1), ('R', -1)):
