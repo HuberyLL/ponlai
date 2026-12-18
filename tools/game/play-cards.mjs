@@ -98,10 +98,10 @@ const results = cards.map( ( c ) => ( { id: c.id, title: c.title, hope: c.hope, 
 
 async function play( card, n ) {
 
-	const dir = path.join( out, `${ card.id }-${ n }` ), given = path.join( out, `${ card.id }.given` );
+	const allowed = Math.max( 0.001, o.budget - spent ), dir = path.join( out, `${ card.id }-${ n }` ), given = path.join( out, `${ card.id }.given` );
 	if ( ! o.from ) {
 
-		const args = [ path.join( ROOT, 'tools/game/play-game.mjs' ), '--days', String( card.hours / 24 ), '--hour', String( card.start ?? 8 ), '--seed', String( n ), '--agent', o.agent, '--latency', 'real', '--budget', String( Math.max( 0.001, o.budget - spent ) ), '--thoughts', '--out', dir, ...o.model.flatMap( ( m ) => [ '--model', m ] ), ...card.play ?? [] ];
+		const args = [ path.join( ROOT, 'tools/game/play-game.mjs' ), '--days', String( card.hours / 24 ), '--hour', String( card.start ?? 8 ), '--seed', String( n ), '--agent', o.agent, '--latency', 'real', '--budget', String( allowed ), '--thoughts', '--out', dir, ...o.model.flatMap( ( m ) => [ '--model', m ] ), ...card.play ?? [] ];
 		for ( const name of [ 'script', 'act' ] ) if ( card[ name ] ) args.push( `--${ name }`, `${ given }.${ name }.json` );
 		const { code, said } = await new Promise( ( resolve ) => {
 
@@ -114,15 +114,22 @@ async function play( card, n ) {
 		if ( code !== 0 ) {
 
 			broken ++;
-			console.log( `${ card.id }-${ n }: the run failed: ${ said.trim().split( '\n' )[ 0 ] }` );
+			console.log( `${ card.id }-${ n }: the run failed: ${ said.trim().split( '\n' ).find( ( l ) => l.startsWith( 'play-game: ' ) ) ?? said.trim().split( '\n' )[ 0 ] }` );
 
 		}
 
 	}
-	if ( ! existsSync( path.join( dir, 'summary.json' ) ) ) return;
-	const run = read( dir ), { ok, why } = card.judge( run ), dollars = run.summary.brain?.dollars ?? 0;
-	if ( ! run.summary.completed ) return;
+	if ( ! existsSync( path.join( dir, 'summary.json' ) ) ) {
+
+		// (nothing says what it cost: as much as it was allowed)
+		if ( ! o.from ) spent += allowed;
+		return;
+
+	}
+	const run = read( dir ), dollars = run.summary.brain?.dollars ?? 0;
 	spent += dollars;
+	if ( ! run.summary.completed ) return;
+	const { ok, why } = card.judge( run );
 	results.find( ( r ) => r.id === card.id ).plays.push( { n, ok, why, dollars } );
 	console.log( `${ card.id }-${ n }: ${ ok === null ? 'to be read' : ok ? 'yes' : 'no' } (${ why }), $${ dollars.toFixed( 4 ) }` );
 

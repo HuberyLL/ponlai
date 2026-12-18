@@ -32,11 +32,11 @@ times its answers in one of two ways:
 
 ## Recordings
 
-A run with a late agent writes `answers.jsonl`: every question with what was read and answered, word
-for word, the ticks it was asked and answered at, what the game did with the answer, its tokens and
-its cost. `--replay` puts those answers back at their ticks, so the same options play the same game
-again without a network. If the code has changed and a question differs from the recorded one, the
-run names the first that does.
+A run with a late agent writes `answers.jsonl`: every question with what was read and answered,
+word for word, the ticks it was asked and answered at, what the game did with the answer, its
+tokens and its cost. A run that stopped early ends with why and when. `--replay` puts those answers
+back at their ticks, so the same options play the same game again without a network. If the code
+has changed and a question differs from the recorded one, the run names the first that does.
 
 ## An agent's module
 

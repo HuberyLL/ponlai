@@ -22,7 +22,9 @@ import type { Write, WriteRequest, Written } from './Models.ts';
 // - The list comes from the rules, what the plan sets aside gone and what it puts first in front
 //   (sim/activities.ts). A decision model leans to what it reads first, so the rest is put in an
 //   order drawn anew for each moment (`shuffled`): an order that says nothing.
-// - The two wishes are likelihoods, and from YES one is a yes. With both, the likelier goes.
+// - The two wishes are likelihoods, and from YES one is a yes. With both, the likelier goes. With
+//   words of the player's still to be read neither counts: the rules have the mind asked for those
+//   already (sim/senses.ts), and a wish that is an answer to them would have it answer twice.
 //
 // What the models read is all in the catalogues, put together by a Reading (Reading.ts), in the
 // islanders' own language. The models themselves come in as two functions over plain data, so the
@@ -79,7 +81,7 @@ export class Brain implements Agent {
 		this.options.asked?.( who, 'choice', { model: JEV, read: request, said: { choices, nouls }, usage } );
 		const id = ids.get( choices.next.choice ), { speak, think } = nouls;
 		const answer: Choosing = id === undefined ? {} : { id };
-		if ( Math.max( speak, think ) >= YES ) answer.mind = speak >= think ? 'speak' : 'think';
+		if ( Math.max( speak, think ) >= YES && ! p.recent.some( ( r ) => r.unread ) ) answer.mind = speak >= think ? 'speak' : 'think';
 		return answer;
 
 	}

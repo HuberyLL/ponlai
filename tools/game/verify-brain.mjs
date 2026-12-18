@@ -67,9 +67,14 @@ const FAULTS = [
 	[ 'order', 'brain/Brain.ts', '${ day } ${ hour } ${ minute } ', '', /another moment/ ],
 	[ 'order', 'brain/Brain.ts', 'return [ ...ahead, ...rest', 'return [ ...rest', /in front/ ],
 	[ 'order', 'brain/Reading.ts', '[ ...recent.filter( ( r ) => ! r.unread ), ...recent.filter( ( r ) => r.unread ) ]', 'recent', /stand last/ ],
-	[ 'asking', 'brain/Brain.ts', 'if ( Math.max( speak, think ) >= YES )', 'if ( Math.max( speak, think ) >= 0.5 )', /no mind asked/ ],
+	[ 'asking', 'brain/Brain.ts', 'Math.max( speak, think ) >= YES', 'Math.max( speak, think ) >= 0.5', /no mind asked/ ],
 	[ 'asking', 'brain/Brain.ts', 'speak >= think ? \'speak\' : \'think\'', '\'speak\'', /the likelier/ ],
 	[ 'asking', 'brain/Brain.ts', 'this.failures.delete( model );', '', /forgiven/ ],
+	[ 'back', 'brain/Reading.ts', 'if ( ! out.has( name ) && ! [', 'if ( ! [', /a name means what is on the list now/ ],
+	[ 'back', 'sim/agent.ts', '<= EARSHOT ) as.earshot = true', '<= SIGHT ) as.earshot = true', /too far off/ ],
+	[ 'back', 'brain/Reading.ts', '.filter( ( [ , value ] ) => value !== null )', '', /left empty/ ],
+	[ 'asking', 'brain/Brain.ts', ' && ! p.recent.some( ( r ) => r.unread )', '', /once, not twice/ ],
+	[ 'keys', 'brain/Models.ts', ', baseURL: ADDRESSES.anthropic', '', /a key goes to elsewhere/ ],
 	[ 'keys', 'brain/ModelError.ts', 'if ( typeof statusCode === \'number\' ) return new ModelError( model, statusCode );', 'if ( typeof statusCode === \'number\' ) return new ModelError( model, statusCode, String( ( error as Error ).message ) );', /holds the key/ ],
 ];
 
@@ -111,7 +116,7 @@ const parts = {
 				for ( const words of spoken ) all = all.replaceAll( `“${ words }”`, '' );
 				for ( const name of [ ...names, sim.state.systems.names.player, sim.state.systems.names.people ] ) all = all.replaceAll( name, '' );
 				// the questions' own names, the limits of length and, in English, an age
-				all = all.replaceAll( /true|false/g, '' ).replace( /最多\d+个字|\d+ characters at most/g, '' ).replace( /I am \d+,/, '' );
+				all = all.replaceAll( /true|false/g, '' ).replace( /最多\d+(个字|样)|\d+ (characters|things) at most/g, '' ).replace( /I am \d+,/, '' );
 				if ( language === 'en' ) all = all.replace( /\b(\w[\w ]*) \d\b/g, ( m ) => /campfire|pine|clump|grove/i.test( m ) ? '' : m );
 				const line = ( at ) => all.slice( Math.max( 0, at - 30 ), at + 30 ).replaceAll( '\n', ' / ' );
 				for ( const [ what, of ] of [ [ 'names an id', /\b(v\d|campfire\d|chest\d|bed\d|pile\d*|player)\b|\w:\d+,\d+|undefined|\{\{|mind\./ ], [ 'has a number', /\d/ ], [ 'says what he never reads', NEVER[ language ] ], [ 'is in another language', language === 'en' ? CJK : /[a-z]{4,}/i ] ] ) {
@@ -171,7 +176,7 @@ const parts = {
 
 			};
 			for ( const { id } of r.needs() ) for ( const grade of [ 'fine', 'slight', 'strong', 'very', 'dying' ] ) has( `need.${ id }.${ grade }` );
-			for ( const { id, harm } of r.states() ) if ( id !== 'loaded' ) {
+			for ( const { id, harm } of r.states() ) {
 
 				has( `state.${ id }.on` );
 				has( `state.${ id }.off` );
@@ -215,11 +220,12 @@ const parts = {
 		for ( const to of say.schema.properties.to.enum ) {
 
 			const [ call ] = r.wordsReading.calls( p, [ { tool: 'say', args: { words: 'x', to } } ] );
-			assert.ok( call.args.to === 'player' || sim.villager( call.args.to ), `words said to ${ to } are said to one who is there` );
+			assert.ok( call.args.to === undefined || call.args.to === 'player' || sim.villager( call.args.to ), `words said to ${ to } are said to one who is there` );
 
 		}
 		assert.deepEqual( r.wordsReading.calls( p, [ { tool: 'say', args: { words: 'x', to: '' } } ] ), [ { tool: 'say', args: { words: 'x' } } ], 'to nobody named is to everyone' );
 		const labels = plan.schema.properties.not.items.enum;
+		assert.deepEqual( r.wordsReading.calls( p, [ { tool: 'plan', args: { text: 'x', first: null } }, { tool: 'say', args: { words: 'x', to: null } } ] ), [ { tool: 'plan', args: { text: 'x' } }, { tool: 'say', args: { words: 'x' } } ], 'an argument left empty is left out' );
 		for ( const label of labels ) {
 
 			const done = put( 'plan', { text: 'x', first: [ label ], not: [ label ] } );
@@ -228,6 +234,32 @@ const parts = {
 		}
 		// what a plan names reads as it was chosen
 		assert.ok( r.wordsReading.write( r.perceive( sim, a ) ).prompt.includes( labels.at( - 1 ) ), 'and reads back as it was named' );
+		// what he is at is told, whatever his plan has since taken off the list
+		const pines = sim.resources.list.filter( ( y ) => y.kind === 'pine' ).slice( 0, 4 );
+		a.mind.plan = { text: 'x', first: [], not: [] };
+		a.activity = { does: 'take', args: { way: 'fell', place: pines[ 0 ].id }, since: 0, did: {}, ran: false, misses: 0 };
+		const at = r.wordsReading.write( r.perceive( sim, a ) ).prompt;
+		a.mind.plan.not = [ 'take' ];
+		const nowOf = ( text ) => /# 此刻\n\n([^]*?)\n\n#/.exec( text )[ 1 ].split( '\n' )[ 0 ];
+		assert.equal( nowOf( r.wordsReading.write( r.perceive( sim, a ) ).prompt ), nowOf( at ), 'what he is at is told whatever the plan sets aside' );
+		a.activity = null;
+		// an entry of the plan whose mark is gone does not take the name of one there is
+		session.unmark( pines[ 0 ].id );
+		for ( const x of pines.slice( 1 ) ) session.unmark( x.id );
+		session.mark( pines[ 3 ].id, 'fell' );
+		a.mind.plan = { text: 'x', first: [ `take fell ${ pines[ 0 ].id }` ], not: [] };
+		const q = r.perceive( sim, a ), there = q.can.find( ( c ) => c.args.place === pines[ 3 ].id );
+		assert.ok( there, 'the pine marked is on the list' );
+		const named = Object.keys( r.wordsReading.decide( q, [ there ] ).request.questions.next.criteria )[ 0 ];
+		assert.deepEqual( r.wordsReading.calls( q, [ { tool: 'plan', args: { text: 'x', first: [ named ] } } ] )[ 0 ].args.first, [ there.id ], 'a name means what is on the list now' );
+		// the dead are told as dead, and one too far off to hear is not spoken to
+		const [ , , c ] = sim.state.villagers;
+		a.knownDead = [ c.id ];
+		b.pos = { x: a.pos.x + 17, z: a.pos.z };
+		const off = r.wordsReading.write( r.perceive( sim, a ) );
+		assert.ok( off.instructions.includes( `${ c.name }已经死了` ) && ! off.prompt.includes( `看不见${ c.name }` ), 'the dead are told as dead' );
+		assert.ok( ! off.tools.say.schema.properties.to.enum.includes( b.name ), 'one too far off to hear is not spoken to by name' );
+		a.mind.documents = { self: '', origin: '', aim: '' };
 		for ( const document of write.schema.properties.document.enum ) assert.ok( put( 'write', { document, text: 'x' } ).ok, `he writes ${ document }` );
 		assert.deepEqual( Object.values( a.mind.documents ), [ 'x', 'x', 'x' ], 'each of the three' );
 		for ( const [ tool, args ] of [ [ 'plan', { text: 'x', not: [ 'nonsense' ] } ], [ 'write', { document: 'nonsense', text: 'x' } ], [ 'say', { words: 'x', to: 'nonsense' } ], [ 'dance', {} ], [ 'say', 'x' ], [ 'say', null ] ] ) assert.equal( put( tool, args ).ok, false, `${ tool } ${ JSON.stringify( args ) } is refused` );
@@ -271,6 +303,8 @@ const parts = {
 		assert.equal( ( await brain( 0.69, 0.1 ).choose( p, a.id ) ).mind, undefined, 'a wish under the threshold has no mind asked' );
 		assert.equal( ( await brain( 0.71, 0.1 ).choose( p, a.id ) ).mind, 'speak' );
 		assert.equal( ( await brain( 0.8, 0.9 ).choose( p, a.id ) ).mind, 'think', 'of two wishes the likelier goes' );
+		const heard = { ...p, recent: [ { time: p.time, event: { kind: 'said', tick: 0, who: 'player', words: 'x' }, unread: true } ] };
+		assert.equal( ( await brain( 0.9, 0.9 ).choose( heard, a.id ) ).mind, undefined, 'words of the player have the mind asked once, not twice' );
 		assert.ok( p.can.some( ( c ) => c.id === r.shuffled( p )[ 0 ].id ) );
 		// the waits, read from the timers it sets
 		const waits = [], real = globalThis.setTimeout;
@@ -311,11 +345,14 @@ const parts = {
 
 	keys: async ( r ) => {
 
+		// an address the environment names is not where a key goes
+		for ( const vendor of [ 'OPENAI', 'ANTHROPIC', 'GOOGLE' ] ) process.env[ `${ vendor }_BASE_URL` ] = 'https://elsewhere.invalid/v1';
 		const KEY = 'sk-planted-0123456789', { sim } = story( r, 'zh-CN' ), [ a ] = sim.state.villagers, p = r.perceive( sim, a ), told = [];
-		let reply = null, headers = '';
+		let reply = null, headers = '', elsewhere = null;
 		// a network that answers what it is told to, quoting the key as a refusal may
-		const fetch = async ( _url, init ) => {
+		const fetch = async ( url, init ) => {
 
+			if ( ! [ 'api.typesafe.ai', 'api.openai.com', 'api.anthropic.com', 'generativelanguage.googleapis.com' ].includes( new URL( url ).host ) ) elsewhere = new URL( url ).host;
 			headers = JSON.stringify( [ ...new Headers( init.headers ) ] );
 			assert.ok( ! String( init.body ).includes( KEY ), 'a request\'s body holds the key' );
 			if ( reply === null ) throw new TypeError( `fetch failed with ${ KEY }` );
@@ -353,6 +390,7 @@ const parts = {
 
 				reply = { status, body: { error: { message: `bad key ${ KEY }`, type: 'x', code: status } } };
 				assert.equal( ( await failed( ask ) ).status, status );
+				assert.equal( elsewhere, null, `a key goes to ${ elsewhere }` );
 				assert.ok( headers.includes( KEY ), 'the key goes in the header' );
 
 			}

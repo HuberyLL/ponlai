@@ -16,7 +16,8 @@ import { ModelError } from './ModelError.ts';
 //   may use. It comes back as the calls he made, to be acted on by the game (sim/agent.ts `act`),
 //   never carried out here, and whatever he wrote beside them.
 // - The network and the keys come in from outside. A key goes to its vendor's client and nowhere
-//   else; an error is told as ModelError.ts tells it.
+//   else: each vendor's address is written here (ADDRESSES), since the library would otherwise take
+//   one from the environment; an error is told as ModelError.ts tells it.
 // - It asks once (`maxRetries: 0`): a failed question is asked again with what is perceived then
 //   (Brain.ts), never as it was.
 // - The models think little before they speak (EFFORT): a waking is a moment, and the world goes on
@@ -29,6 +30,8 @@ import { ModelError } from './ModelError.ts';
 export const VENDORS = [ 'openai', 'anthropic', 'google' ] as const;
 export type Vendor = typeof VENDORS[ number ];
 
+/** where each vendor is asked */
+const ADDRESSES: Readonly<Record<Vendor, string>> = { openai: 'https://api.openai.com/v1', anthropic: 'https://api.anthropic.com/v1', google: 'https://generativelanguage.googleapis.com/v1beta' };
 const EFFORT = 'low';
 /** the most a waking writes, thinking included (tokens) */
 const WRITES_MOST = 6000;
@@ -62,9 +65,9 @@ export function parseModel( name: string ): { vendor: Vendor; model: string } | 
 export function models( { keys, fetch }: { keys: Partial<Record<Vendor, string>>; fetch: typeof globalThis.fetch } ): Write {
 
 	const make: Record<Vendor, ( apiKey: string ) => ( model: string ) => LanguageModel> = {
-		openai: ( apiKey ) => createOpenAI( { apiKey, fetch } ),
-		anthropic: ( apiKey ) => createAnthropic( { apiKey, fetch } ),
-		google: ( apiKey ) => createGoogle( { apiKey, fetch } ),
+		openai: ( apiKey ) => createOpenAI( { apiKey, fetch, baseURL: ADDRESSES.openai } ),
+		anthropic: ( apiKey ) => createAnthropic( { apiKey, fetch, baseURL: ADDRESSES.anthropic } ),
+		google: ( apiKey ) => createGoogle( { apiKey, fetch, baseURL: ADDRESSES.google } ),
 	};
 	const vendors = new Map<Vendor, ( model: string ) => LanguageModel>();
 	for ( const vendor of VENDORS ) if ( keys[ vendor ] ) vendors.set( vendor, make[ vendor ]( keys[ vendor ] ) );

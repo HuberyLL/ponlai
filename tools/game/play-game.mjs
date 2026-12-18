@@ -656,7 +656,7 @@ const context = {
 
 // --replay: the recorded questions, each islander's and line's in the order asked
 const replayed = new Map();
-let differs = null;
+let differs = null, recordedStop = null;
 if ( options.replay ) {
 
 	let lines;
@@ -669,7 +669,8 @@ if ( options.replay ) {
 		fail( `cannot read the answers ${ options.replay }: ${ error.message }` );
 
 	}
-	lines.forEach( ( a, n ) => {
+	recordedStop = lines.find( ( a ) => a.line === 'stopped' ) ?? null;
+	lines.filter( ( a ) => a.line !== 'stopped' ).forEach( ( a, n ) => {
 
 		const key = `${ a.who } ${ a.line }`;
 		replayed.set( key, [ ...( replayed.get( key ) ?? [] ), { ...a, n } ] );
@@ -859,7 +860,7 @@ async function answerDue() {
 /** The questions whose answers never landed (asked anew after a reload, or under way at the end). */
 function unlanded() {
 
-	for ( const { who, about, why, asked: at, saw } of pending ) answers.push( { who, line: about, ...( why ? { why } : {} ), asked: at, landed: null, at: when( at ), saw } );
+	for ( const { who, about, why, asked: at, saw, details } of pending ) answers.push( { who, line: about, ...( why ? { why } : {} ), asked: at, landed: null, at: when( at ), saw, ...( details ? { details } : {} ) } );
 
 }
 
@@ -1072,6 +1073,8 @@ for ( ;; ) {
 		break;
 
 	}
+	// (a recorded run that was stopped stops where it was)
+	if ( recordedStop && sim.state.systems.clock.tick >= recordedStop.at ) stopped ??= recordedStop.reason;
 	if ( stopped ) {
 
 		ok = false;
@@ -1224,7 +1227,7 @@ writeFileSync( path.join( out, 'timeline.json' ), JSON.stringify( { start: { see
 writeFileSync( path.join( out, 'record.json' ), JSON.stringify( record.save(), null, '\t' ) + '\n' );
 writeFileSync( path.join( out, 'curves.json' ), JSON.stringify( { options: context.options, ...curves } ) + '\n' );
 const jsonl = ( list ) => list.map( ( x ) => JSON.stringify( x ) + '\n' ).join( '' );
-if ( answers.length > 0 ) writeFileSync( path.join( out, 'answers.jsonl' ), jsonl( answers ) );
+if ( answers.length > 0 ) writeFileSync( path.join( out, 'answers.jsonl' ), jsonl( stopped ? [ ...answers, { line: 'stopped', at: sim.state.systems.clock.tick, reason: stopped } ] : answers ) );
 if ( options.thoughts ) {
 
 	writeFileSync( path.join( out, 'thoughts.jsonl' ), jsonl( thoughts ) );

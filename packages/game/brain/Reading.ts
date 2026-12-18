@@ -1,7 +1,7 @@
 import type { Choice } from '../sim/activities.ts';
 import type { Perception, RecentEvent, SeenPlace, ToolCall } from '../sim/agent.ts';
 import { ATTRIBUTES, PEAK } from '../sim/attributes.ts';
-import { DOCUMENTS, DOCUMENT_MOST, PLAN_MOST } from '../sim/mind.ts';
+import { DOCUMENTS, DOCUMENT_MOST, PLAN_ENTRIES, PLAN_MOST } from '../sim/mind.ts';
 import { CRITICAL_NEED } from '../sim/needs.ts';
 import { activityDef, activityDefs, buildingKind, needs, yieldsOf } from '../sim/registry.ts';
 import type { Items, Plan } from '../sim/types.ts';
@@ -48,7 +48,7 @@ const GRADES = [ [ 70, 'fine' ], [ 45, 'slight' ], [ CRITICAL_NEED, 'strong' ], 
 /** an attribute this far from an ordinary adult's is one he knows himself by */
 const OUTSTANDING = 10;
 /** the hours each part of the day begins at */
-const HOURS = [ [ 23, 'night' ], [ 19, 'evening' ], [ 17, 'dusk' ], [ 14, 'afternoon' ], [ 11, 'noon' ], [ 7, 'morning' ], [ 5, 'dawn' ], [ 0, 'night' ] ] as const;
+const HOURS = [ [ 19, 'evening' ], [ 17, 'dusk' ], [ 14, 'afternoon' ], [ 11, 'noon' ], [ 7, 'morning' ], [ 5, 'dawn' ], [ 0, 'night' ] ] as const;
 /** what the rules' reasons come to, for one who feels them and does not read them */
 const WHY: readonly ( readonly [ RegExp, string ] )[] = [
 	[ /no way|get there/, 'way' ], [ /too heavy|cannot carry/, 'heavy' ], [ /no longer marked/, 'unmarked' ],
@@ -195,13 +195,13 @@ class Telling {
 	/** who he is and what the world is, as he has always known it */
 	self(): string {
 
-		const { self, called, names } = this.p, { player, people } = called;
-		const others = this.list( Object.keys( names ).filter( ( id ) => id !== self.id ).map( ( id ) => names[ id ] ) );
+		const { self, called, names, dead } = this.p, { player, people } = called;
+		const others = this.people( Object.keys( names ).filter( ( id ) => id !== self.id && ! dead.includes( id ) ) );
 		const build = ATTRIBUTES.map( ( a ) => self.attributes[ a ] >= PEAK + OUTSTANDING ? this.say( `self.more.${ a }` ) : self.attributes[ a ] <= PEAK - OUTSTANDING ? this.say( `self.less.${ a }` ) : '' );
 		const documents = Object.fromEntries( DOCUMENTS.map( ( d ) => [ d, this.say( `document.${ d }` ) ] ) );
 		return [
 			this.sentences( [ this.say( 'self.who', { name: self.name, age: self.age, sex: this.say( `self.${ self.sex }` ) } ), ...build ] ),
-			others ? this.say( 'self.born', { people, names: others } ) : this.say( 'self.bornAlone', { people } ),
+			this.sentences( [ others ? this.say( 'self.born', { people, names: others } ) : this.say( 'self.bornAlone', { people } ), dead.length > 0 ? this.say( 'self.dead', { names: this.people( dead ) } ) : '' ] ),
 			this.say( 'self.player', { player } ),
 			this.say( 'self.mind' ),
 			this.say( 'self.papers', documents ),
@@ -227,7 +227,7 @@ class Telling {
 
 	private body(): string[] {
 
-		const { body, time, can } = this.p, { health } = body;
+		const { body, time, activity } = this.p, { health } = body;
 		const felt = needs().map( ( { id } ) => {
 
 			const v = body[ id ] as number;
@@ -236,23 +236,23 @@ class Telling {
 		} );
 		felt.push( this.say( `feels.${ body.feels }` ) );
 		if ( health < 80 ) felt.push( this.say( `health.${ health < 25 ? 'dying' : health < 50 ? 'ill' : 'poor' }` ) );
-		const doing = can.find( ( c ) => c.doing ), carries = this.items( body.bag );
+		const carries = this.items( body.bag );
 		return [
 			this.say( 'now.time', { hour: this.hour( time.hour ) } ),
 			this.say( 'now.body', { feelings: felt.filter( Boolean ).join( this.words.t( 'list.then' ) ) } ),
 			carries ? this.say( 'now.bag', { items: carries } ) : this.say( 'now.bagNone' ),
 			body.loadLimit - body.load < 1 ? this.say( 'now.bagFull' ) : '',
-			doing ? this.say( 'now.doing', { activity: this.activity( doing.does, doing.args ) } ) : this.say( 'now.idle' ),
+			activity ? this.say( 'now.doing', { activity: this.activity( activity.does, activity.args ) } ) : this.say( 'now.idle' ),
 		];
 
 	}
 
 	private company(): string[] {
 
-		const { seen, names, self } = this.p, near = seen.filter( ( s ) => s.kind === 'person' );
-		const away = Object.keys( names ).filter( ( id ) => id !== self.id && ! near.some( ( s ) => s.place === id ) );
+		const { seen, names, self, dead } = this.p, near = seen.filter( ( s ) => s.kind === 'person' );
+		const away = Object.keys( names ).filter( ( id ) => id !== self.id && ! dead.includes( id ) && ! near.some( ( s ) => s.place === id ) );
 		return [
-			...near.map( ( s ) => this.say( 'now.person', { name: this.person( s.place ), doing: this.words.lookup( `mind.seen.${ s.shows?.doing ?? 'idle' }`, this.say( 'seen.other' ) ) } ) ),
+			...near.map( ( s ) => this.say( s.earshot ? 'now.person' : 'now.personOff', { name: this.person( s.place ), doing: this.words.lookup( `mind.seen.${ s.shows?.doing ?? 'idle' }`, this.say( 'seen.other' ) ) } ) ),
 			near.length === 0 ? this.say( 'now.alone' ) : '',
 			away.length > 0 ? this.say( 'now.away', { names: this.people( away ) } ) : '',
 		];
@@ -263,7 +263,7 @@ class Telling {
 	private building( s: SeenPlace ): string {
 
 		const shows = s.shows ?? {}, name = this.place( s.place ), place = s.far ? this.say( 'now.farPlace', { place: name } ) : name;
-		if ( shows.supply !== undefined ) return this.say( `fire.${ ! shows.running ? 'out' : ( shows.stored as number ) > ( shows.most as number ) / 4 ? 'high' : 'low' }`, { place } );
+		if ( shows.supply !== undefined ) return this.sentences( [ this.say( `fire.${ ! shows.running ? 'out' : ( shows.stored as number ) > ( shows.most as number ) / 4 ? 'high' : 'low' }`, { place } ), shows.running && shows.warms ? this.say( 'fire.warm', { place: name } ) : '' ] );
 		if ( ! buildingKind( s.kind )?.capacity ) return '';
 		if ( shows.items === undefined ) return this.say( 'store.unseen', { place } );
 		const items = this.items( shows.items as Items );
@@ -317,7 +317,7 @@ class Telling {
 			} else if ( w.action !== undefined ) {
 
 				out.add( this.say( 'now.mark', { player, activity: this.asked( w.place, w.action ) } ) );
-				if ( by.length > 0 ) out.add( this.say( 'now.by', { names: this.people( by ), place: this.kind( w.kind ) } ) );
+				if ( by.length > 0 ) out.add( yieldsOf( w.kind ).length > 0 ? this.say( 'now.byMark', { names: this.people( by ), place: this.kind( w.kind ) } ) : this.say( 'now.by', { names: this.people( by ), place: this.place( w.place ) } ) );
 
 			}
 
@@ -363,7 +363,8 @@ class Telling {
 			case 'unmarked': return this.say( `happened.${ e.done ? 'cleared' : 'unmarked' }`, { player, activity: this.asked( e.place, e.action ) } );
 			case 'finished': {
 
-				if ( e.outcome === 'interrupted' ) return '';
+				// (what he handed over is told as that: `gave`)
+				if ( e.outcome === 'interrupted' || ( e.does === 'give' && e.outcome === 'done' ) ) return '';
 				const activity = this.activity( e.does, e.args ), why = WHY.find( ( [ reason ] ) => reason.test( e.reason ?? '' ) )?.[ 1 ];
 				if ( e.outcome === 'done' ) return this.say( 'happened.done', { activity } );
 				return why ? this.say( 'happened.failedWhy', { activity, why: this.say( `why.${ why }` ) } ) : this.say( 'happened.failed', { activity } );
@@ -371,6 +372,7 @@ class Telling {
 			}
 			case 'planned': return this.say( 'happened.planned' );
 			case 'wrote': return this.say( 'happened.wrote', { document: this.say( `document.${ e.document }` ) } );
+			case 'overran': return e.document ? this.say( 'happened.unwritten', { document: this.say( `document.${ e.document }` ) } ) : this.say( 'happened.unplanned' );
 			default: return '';
 
 		}
@@ -416,7 +418,7 @@ class Telling {
 	note( c: Choice ): string | null {
 
 		const { answers, called } = this.p;
-		const notes = [ c.doing ? this.say( 'option.doing' ) : '', c.asked ? this.say( 'option.asked', { player: called.player } ) : '' ];
+		const notes = [ c.doing ? this.say( 'option.doing' ) : '', c.asked ? this.say( 'option.asked', { player: called.player } ) : '', this.words.lookup( `mind.option.${ c.does }`, '' ) ];
 		if ( c.gives !== undefined ) for ( const need in answers ) if ( answers[ need ][ c.gives ] ) notes.push( this.say( `answers.${ need }` ) );
 		return notes.filter( Boolean ).join( this.words.t( 'list.then' ) ) || null;
 
@@ -463,15 +465,21 @@ class Telling {
 
 		}
 		for ( const [ name, c ] of this.options( can ) ) if ( ! activityDef( c.does )?.always && ! out.has( name ) ) out.set( name, c.id );
-		for ( const entry of [ ...mind.plan.first, ...mind.plan.not ] ) if ( ! [ ...out.values() ].includes( entry ) ) out.set( this.entry( entry ), entry );
+		for ( const entry of [ ...mind.plan.first, ...mind.plan.not ] ) {
+
+			// (one whose words now mean something else is left out: its mark is gone, and another made)
+			const name = this.entry( entry );
+			if ( ! out.has( name ) && ! [ ...out.values() ].includes( entry ) ) out.set( name, entry );
+
+		}
 		return out;
 
 	}
 
-	/** those he can speak to by name: whoever he sees, and the player */
+	/** those he can speak to by name: whoever can hear him, the player, and everyone (`all`) */
 	listeners(): Map<string, string> {
 
-		return new Map( [ [ this.p.called.player, 'player' ], ...this.p.seen.filter( ( s ) => s.kind === 'person' ).map( ( s ): [ string, string ] => [ this.person( s.place ), s.place ] ) ] );
+		return new Map( [ [ this.say( 'tool.everyone' ), 'all' ], [ this.p.called.player, 'player' ], ...this.p.seen.filter( ( s ) => s.earshot ).map( ( s ): [ string, string ] => [ this.person( s.place ), s.place ] ) ] );
 
 	}
 
@@ -515,7 +523,7 @@ export const wordsReading: Reading = {
 			].join( '\n\n' ),
 			tools: {
 				say: tool( t.say( 'tool.say' ), { words: text( t.say( 'tool.sayWords' ) ), to: text( t.say( 'tool.sayTo' ), { enum: [ ...t.listeners().keys() ] } ) }, [ 'words' ] ),
-				plan: tool( t.say( 'tool.plan', { most: PLAN_MOST } ), { text: text( t.say( 'tool.planText' ) ), first: entries( t.say( 'tool.planFirst' ) ), not: entries( t.say( 'tool.planNot' ) ) }, [ 'text' ] ),
+				plan: tool( t.say( 'tool.plan', { most: PLAN_MOST } ), { text: text( t.say( 'tool.planText' ) ), first: entries( t.say( 'tool.planFirst', { entries: PLAN_ENTRIES } ) ), not: entries( t.say( 'tool.planNot', { entries: PLAN_ENTRIES } ) ) }, [ 'text' ] ),
 				write: tool( t.say( 'tool.write', { most: DOCUMENT_MOST } ), { document: text( t.say( 'tool.writeDocument' ), { enum: DOCUMENTS.map( ( d ) => t.say( `document.${ d }` ) ) } ), text: text( t.say( 'tool.writeText' ) ) }, [ 'document', 'text' ] ),
 			},
 		};
@@ -531,11 +539,12 @@ export const wordsReading: Reading = {
 		return calls.map( ( { tool, args } ): ToolCall => {
 
 			if ( typeof args !== 'object' || args === null ) return { tool, args };
-			const given: Record<string, unknown> = { ...args };
+			// (an argument left empty is one left out)
+			const given: Record<string, unknown> = Object.fromEntries( Object.entries( args ).filter( ( [ , value ] ) => value !== null ) );
 			if ( tool === 'say' ) {
 
-				if ( given.to === '' ) delete given.to;
-				else if ( given.to !== undefined ) given.to = back( listeners, given.to );
+				given.to = back( listeners, given.to );
+				if ( given.to === undefined || given.to === '' || given.to === 'all' ) delete given.to;
 
 			}
 			if ( tool === 'write' ) given.document = back( documents, given.document );
