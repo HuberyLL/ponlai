@@ -467,9 +467,8 @@ before dawn. Someone close makes it dart backwards, as a lobster's tail flick do
   movement for each class of work (work low on one knee: building, felling by hand at a trunk's
   foot, picking things up off the ground; work with the hands in front: picking, putting, taking,
   giving, feeding a fire), and two postures, sitting and lying, each a way down, a way of being there
-  and a way up. The low work has a way down onto the knee and a way up from it too, played as a
-  posture's are, where the clips have them (`KneelDown`, `KneelUp`); without them the kneeling
-  comes in and goes out through a blend. Each job names its class, so new work needs no new clip
+  and a way up. The low work has a way down onto the knee and a way up from it too (`KneelDown`,
+  `KneelUp`), played as a posture's are. Each job names its class, so new work needs no new clip
   (`packages/game/sim/registry.ts`, `Motion`). Every clip is cut from people's captured motion, so
   they move as people do. With no axe, felling is the work low down at the trunk's foot: an
   empty-handed chop read as a blow of the fist.

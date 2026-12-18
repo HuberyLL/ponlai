@@ -144,7 +144,7 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | How dense the sea's life is (groups per area, ranges, prey per predator) and what the game's views of it show by the time of day | `tools/island/verify-sea-life.mjs --ecology` |
 | How much CPU time a frame the sea's life takes, and at the game's views where it goes | `tools/island/sea-life-cpu.mjs` (`--views`) |
 | Whether every fin, flipper and oral arm of the sea's creatures is a closed solid whose root lies inside the body and never moves | `tools/island/verify-appendages.mjs` |
-| Whether the islanders' clips move without defects, read from their data alone: one- and two-frame spikes, jerks, seams at a clip's ends and a loop's join, the joins `Pose.ts` plays, the ground, sliding and floating feet, hands and arms inside the body, knees and elbows past their range, and each clip's pacing; with a self-test that plants one fault of each kind | `tools/island/verify-motions.mjs` |
+| Whether the islanders' clips move without defects, read from their data alone: one- and two-frame spikes, jerks, a loop's seam, the joins `Pose.ts` plays, the ground, sliding and floating feet, hands and arms inside the body, knees and elbows past their range, and each clip's pacing; with a self-test that plants one fault of each kind | `tools/island/verify-motions.mjs` |
 | Whether a plant built from tidewater's code (the broadleaf tree, its crowns' variants, the shrub, the fern, the banana, the coconut palm, the monstera, elephant ear, heliconia and bird of paradise) keeps tidewater's shape value for value | `tools/island/verify-plant-shapes.mjs` |
 | The parity views, their groups and their crop anchors | `tools/island/parity/views.mjs` |
 | The named clips | `tools/island/parity/clips.mjs` |
@@ -199,6 +199,7 @@ How the clips are made, the manifest and the comparison: `tools/characters/READM
 | Question | Tool |
 | --- | --- |
 | Rebuild the islanders' clips from the motion-capture takes the manifest names, and how each clip differs from its take (a bone turning faster, the body's speed, a hand's place) and which step explains it | `tools/characters/build-motions.mjs` |
+| Find where to cut the clips (a loop's two ends, the frames where one clip hands over to the next, nearest by the game's blend) and write them into the manifest | `tools/characters/build-motions.mjs --search` (the measure: `tools/characters/poses.mjs`) |
 | Cut a stretch or one stride cycle out of a motion-capture take, as a BVH at 30 frames a second | `tools/characters/cut.py` |
 | Repeat a build's Blender half from the plan it left | `tools/characters/blender/build.py` |
 

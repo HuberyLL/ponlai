@@ -7,7 +7,7 @@ there on purpose, or a fault.
 
 The take's stretch is cut again by cut.py over the clip's frames a to b, without the loop's blend
 (a cycle held where it starts, not on the spot), and sampled at the clip's frames: clip frame j
-reads the stretch's row `from + j` (`to - j` when the clip is reversed). The measures:
+reads the stretch's row j. The measures:
 - Turning rate of each mapped bone (retarget.py `MAP`) between consecutive frames, in degrees a
   second: its turn relative to its nearest mapped ancestor (Body for the legs and the trunk's first
   bone; the world for Body and the feet), and in the take the same pair of bones. The retarget
@@ -26,8 +26,7 @@ reads the stretch's row `from + j` (`to - j` when the clip is reversed). The mea
   ours, the difference is the two arms' proportions.
 
 Each flagged stretch names the steps active over it (the plan's `steps` per frame: the cut's
-loop and cycle, a join at the start or end, the arms laid alongside or turned back, the way
-home; and the steps the retarget takes on its own, named where what they did changes: the floor's
+loop and cycle, the arms laid alongside or turned back, the way home; and the steps the retarget takes on its own, named where what they did changes: the floor's
 lift, the feet raised out of the ground, the arms turned out of the body) that can change that
 measure (`explains`). It is explained when one is active, else listed as unexplained, with the
 part of the retarget that changes it when there is one (the legs' IK). The tolerances sit above
@@ -62,7 +61,7 @@ ARM = ('UpperArm', 'LowerArm', 'Wrist')
 LEG = ('UpperLeg', 'LowerLeg', 'Foot')
 TRUNK = ('Abdomen', 'Torso', 'Chest', 'Neck', 'Head', 'Shoulder')
 # the steps that change the whole motion where they act
-EVERYTHING = {'cut-loop', 'loop', 'start', 'end'}
+EVERYTHING = {'cut-loop', 'loop'}
 
 
 def explains(measure, bone=None):

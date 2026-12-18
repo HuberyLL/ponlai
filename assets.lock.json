@@ -1,10 +1,10 @@
 {
 	"repo": "HuberyLL/ponlai",
-	"release": "assets-2026.12.18.5",
+	"release": "assets-2026.12.18.7",
 	"archive": {
-		"name": "ponlai-assets-2026.12.18.5.tar.gz",
-		"size": 26548184,
-		"sha256": "9870ac2e24c3a174b2dc911fecc46cb330af1015b098d0e0fad9ed97e239ad05"
+		"name": "ponlai-assets-2026.12.18.7.tar.gz",
+		"size": 26193500,
+		"sha256": "171b34c3b67dfb71c80d7c2d0570f2b62c26283a597e62f10369ca4884e01410"
 	},
 	"files": {
 		"characters/hanming-hips/Hanming.bin": {
@@ -56,12 +56,12 @@
 			"sha256": "910ee2028c6a914c74aa569b4ba7f37c84d06ef613400fe5062124bb34c27321"
 		},
 		"characters/motions/Motions.bin": {
-			"size": 3368048,
-			"sha256": "64ec3e9c09a22cefa940945c8c1b60678ae856694ee94c4f44913753dcd03932"
+			"size": 2527288,
+			"sha256": "c03388ea252509f0cac1f5bcc43345d5071b8c641f73074e5161f3bdfa3e49ee"
 		},
 		"characters/motions/Motions.gltf": {
-			"size": 642425,
-			"sha256": "4ba39db2b133573cb3f54311eeb427bbb0c226442c96150876a8de22a78fa061"
+			"size": 765767,
+			"sha256": "62d594ec5c99def9fef38ff9fdc83892c9b95322f7e37986fe50831d7d876889"
 		},
 		"clouds/baseShape64.bin": {
 			"size": 908287,

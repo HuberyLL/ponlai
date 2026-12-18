@@ -21,24 +21,21 @@ import type { TrampleWalker } from '../world/Trample.ts';
 // vertex colours and merged into one skinned mesh. One walks a loop through the meadow; the walk
 // clip's rate follows its speed so feet do not slide.
 // Their clips are a file of their own on the same rig (`MOTIONS`), shared by every look, all cut
-// from people's captured motion (CMU's motion capture database, CREDITS.md). The walk and the jog
-// are one stride each, cut where the gait runs straight and even, held on the spot and blended at
-// their end into the stride before, so they loop without a seam; the stand and the two movements
-// of work are stretches of a take blended at their end into its frames before their start, so
-// they loop too, and begin and end in a stance. The postures come in one take each, so their
-// clips follow one another: lying down, lying and getting up are one person's, the way up turned
-// at its start into the way down's last frame, and drawn back over its end to stand where the way
-// down began; sitting down is one person's and sitting another's, moved to where the first sits
-// and the way down turned at its end into its first frame, and standing up is sitting down played
-// backwards. All are carried over to the kit's rig from each take's own T pose, their legs solved
-// again so that the feet tread where the source's do. Every clip's fingers are curled a little
-// toward the palm and drawn a little together: the retarget leaves them at the rig's rest,
-// straight and fanned out, a flat open hand. The body's moves are scaled by the legs'
-// lengths, right for a stance but too deep for a body on the ground, so the sitting, lying and
-// low work clips have their body lifted, key by key, until the trunk's lowest point is at the
-// ground (lying, it had sunk some 25 cm into it). A figure keeps the clips named in `CLIPS` (those
-// `AWAITED` only where the file has them), and of them only the tracks that move a bone (a
-// rotation each, a place for the body and the feet).
+// from people's captured motion (CMU's motion capture database, CREDITS.md) by the clips' build
+// (tools/characters/README.md), which chooses where each is cut by how near the poses on either
+// side are. The walk and the jog are one stride each, of a take at a usual walking pace and of a
+// slow jog, held on the spot, so they play at about their captured rate; the stand, the hands'
+// work, the sitting and the low work are stretches that loop. Sitting down, standing up, lying
+// down and getting up are one person's; the low work has a way down and a way up from its own
+// take. No clip is turned into the next: the game blends each change for as long as the two
+// poses need (the game's view/Blend.ts), so a clip only starts near where the one before ends,
+// and one that follows another in place (the sitting, where the way down sat) is moved there.
+// All are carried over to the kit's rig from each take's own T pose: the legs solved again so
+// that the feet tread where the source's do, the feet, the legs and the trunk kept on the
+// ground, the arms turned out of the body where our figure's build would put them in it, and
+// the fingers curled a little toward the palm (the retarget leaves them at the rig's rest, a
+// flat open hand). A figure keeps the clips named in `CLIPS`, and of them only the tracks that
+// move a bone (a rotation each, a place for the body and the feet).
 // Its place on the loop is a function of the scene clock; its clips cross-fade on the frame delta,
 // which a paused clock holds, so a scene jump restarts them (`reset`).
 // They wear nothing unless dressed (looks.ts `bareLook`). They cast into the shadow map of what moves, which
@@ -84,11 +81,6 @@ const GREY = new THREE.Color( '#b4aea4' );
 export const CLIPS = [ 'Idle', 'Walk', 'Jog', 'Reach', 'KneelDown', 'Kneel', 'KneelUp', 'SitDown', 'Sit', 'StandUp', 'LieDown', 'GetUp' ] as const;
 /** One of the islanders' clips, by name. */
 export type Clip = typeof CLIPS[ number ];
-/** the clips of `CLIPS` the motions file may still lack: the low work's way down and way up, cut
- * from its take after the rest. A figure loads without them and plays the low work as a loop alone
- * (the game's view/Pose.ts `waysOf`); once the file has them, this set is emptied, so a file
- * without them fails to load as it does for any other clip. */
-const AWAITED: ReadonlySet<Clip> = new Set( [ 'KneelDown', 'KneelUp' ] );
 const MOTIONS = 'characters/motions/Motions.gltf';
 
 export interface Villager {
@@ -185,7 +177,6 @@ function loadMotions(): Promise<THREE.AnimationClip[]> {
 	motions ??= new GLTFLoader().loadAsync( assetUrl( MOTIONS ) ).then( ( file ) => CLIPS.flatMap( ( name ) => {
 
 		const clip = file.animations.find( ( c ) => c.name === name );
-		if ( ! clip && AWAITED.has( name ) ) return [];
 		if ( ! clip ) throw new Error( `${ MOTIONS } has no clip ${ name }` );
 		// The file keys every bone's place, turn and size. Only the body and the feet are moved, and
 		// nothing is scaled: a place that holds the bone's rest all along says what the rest

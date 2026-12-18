@@ -46,7 +46,7 @@
 // - each action shows its movement: a reach for the coconut eaten, kneeling down, kneeling and
 //   getting up while building, the kneeling while felling (a way of taking's own), sitting by the
 //   fire, lying on the ground and on the bed; a figure whose clips lack the low work's way down and
-//   up (WITHOUT_WAYS, as the shipped file until they are cut) plays its kneeling as a loop through
+//   up (WITHOUT_WAYS: a movement's ways are its own to have) plays its kneeling as a loop through
 //   the spring;
 // - the jog takes a share of the stride only above a fast walk (Pose.ts FAST_WALK times the walk's
 //   speed), and a figure catching up walks, with no jog;
@@ -60,7 +60,7 @@
 // goes, which must fail the facing rule as it catches up after getting up; a pose that blends every
 // change of clip in the shortest blend, whatever the poses, which must fail the turning rule; a
 // figure that sets off at the spring's pace with its stride's share by its speed alone, which must
-// fail the start's rule (and the stop's, where it walks slower than half its stride's speed); a
+// fail the start's rule (and the stop's, where it walks at a quarter of its stride's speed); a
 // figure whose clips lack the low work's ways, whose kneeling goes out to the stand from any frame
 // in one blend, too far for it, which must fail the turning rule; a figure that follows its body
 // by a first-order approach, which must fail the trail; and a pose that jogs as soon as the walk's
@@ -127,14 +127,13 @@ const HELD = 0.02;
 const SIDEWAYS = 0.9, MOVING = 0.5;
 // the bed's deck above the ground (m), as BedView.ts's is, about
 const DECK_TOP = 0.3;
-// a figure's strides (m a second, and the clips' lengths, s): its walk a usual pace (1.31 m/s at
-// 117 steps a minute, a stride of two steps in 1.03 s: Murtagh et al., Sports Medicine 2021, as
-// the walk clip is to be taken at), its jog as the shipped clip's, about; and the clips' lengths
-// (s: public/characters/motions/Motions.gltf; the low work's way down and up, stand-ins)
-const STRIDES = { walk: 1.3, jog: 3.4, walkCycle: 2 * 60 / 117, jogCycle: 22 / 30 };
-const LENGTHS = { Idle: 6.9667, KneelDown: 1.5, Kneel: 7.7, KneelUp: 1.5, Reach: 6.2333, SitDown: 4.4667, Sit: 4.5, StandUp: 4.4667, LieDown: 4.3333, GetUp: 5.1667 };
-// the clips' lengths of a figure whose clips lack the low work's ways (as the shipped file does,
-// until they are cut): it plays the low work through the pose's spring
+// a figure's strides (m a second, and the cycles' lengths, s) and its clips' lengths (s), as
+// tools/island/verify-motions.mjs reads them from public/characters/motions/Motions.gltf: the
+// walk a usual pace, the jog a slow one
+const STRIDES = { walk: 1.31, jog: 2.78, walkCycle: 36 / 30, jogCycle: 24 / 30 };
+const LENGTHS = { Idle: 7.1667, KneelDown: 1, Kneel: 0.8333, KneelUp: 1, Reach: 5, SitDown: 2.3667, Sit: 4, StandUp: 2.5667, LieDown: 3.8, GetUp: 4.1 };
+// the clips' lengths of a figure whose clips lack the low work's ways: it plays the low work
+// through the pose's spring, as it plays a movement that has none
 const WITHOUT_WAYS = Object.fromEntries( Object.entries( LENGTHS ).filter( ( [ clip ] ) => ! Object.values( MOVEMENT_WAYS ).some( ( w ) => w.down === clip || w.up === clip ) ) );
 // the ways the posture and the movements with ways are played with
 const WAYS = [ ...Object.values( POSTURES ), ...Object.entries( MOVEMENT_WAYS ).map( ( [ m, w ] ) => ( { ...w, there: MOVEMENTS[ m ] } ) ) ];
@@ -145,22 +144,22 @@ const NEXT = new Set( WAYS.flatMap( ( p ) => p.there ? [ `${ p.down } ${ p.there
 const DOWNS = new Set( WAYS.map( ( p ) => p.down ) );
 // Stand-in clips for the turning rule: a few bones, each of a group the clips' joins differ most
 // in, turned (a rotation vector, degrees; a bone not named, not turned) at a clip's first and
-// last frame and passed evenly from one to the other (a loop swings about its first instead, by
-// `swing`), and the body's place (m).
-// Their joins are as far apart as the shipped clips' (tools/island/verify-motions.mjs's report:
-// the stand to SitDown 67 deg in a thigh, Sit to StandUp 49 deg in the head, GetUp to the stand 70
-// deg in the head, the stand to Reach 72 deg in a forearm, Kneel to the stand the body 0.53 m
-// apart, too far for a blend) or as a join with no blend baked into the clips would be (SitDown to
-// Sit 75 deg in the head and 79 in an arm, LieDown to GetUp 30 deg in the chest and 60 in an arm).
-// The low work's way down and up run from the stand to Kneel's first frame and back. The walk and
-// the jog are the stand's pose: the stride's share is the gait's, not a join of clips.
+// last frame and passed from one to the other as a body moves, from rest to rest (a loop swings
+// about its first instead, by `swing`), and the body's place (m).
+// Their joins are as far apart as clips cut from separate takes come (the stand to SitDown 67 deg
+// in a thigh, Sit to StandUp 49 deg in the head, GetUp to the stand 70 deg in the head, the stand
+// to Reach 72 deg in a forearm, SitDown to Sit 75 deg in the head and 79 in an arm, LieDown to
+// GetUp 30 deg in the chest and 60 in an arm, Kneel to the stand the body 0.53 m apart, too far
+// for a blend): further than the shipped clips', whose joins tools/island/verify-motions.mjs
+// reads. The low work's way down and up run from the stand to Kneel's first frame and back. The
+// walk and the jog are the stand's pose: the stride's share is the gait's, not a join of clips.
 const SHAPES = {
 	Idle: { first: {}, swing: { Head: [ 0, 4, 0 ] } },
 	Walk: { first: {} },
 	Jog: { first: {} },
 	Reach: { first: { 'LowerArm.R': [ 72, 0, 0 ], Chest: [ 15, 0, 0 ] }, swing: { 'LowerArm.R': [ 30, 0, 0 ] } },
 	KneelDown: { first: {}, last: { 'UpperLeg.R': [ 90, 0, 0 ], Chest: [ 30, 0, 0 ] }, place: [ 0, 0, 0 ], placeLast: [ 0, - 0.5, 0.18 ] },
-	Kneel: { first: { 'UpperLeg.R': [ 90, 0, 0 ], Chest: [ 30, 0, 0 ] }, swing: { Chest: [ 20, 0, 0 ] }, place: [ 0, - 0.5, 0.18 ] },
+	Kneel: { first: { 'UpperLeg.R': [ 90, 0, 0 ], Chest: [ 30, 0, 0 ] }, swing: { Chest: [ 4, 0, 0 ] }, place: [ 0, - 0.5, 0.18 ] },
 	KneelUp: { first: { 'UpperLeg.R': [ 90, 0, 0 ], Chest: [ 30, 0, 0 ] }, last: {}, place: [ 0, - 0.5, 0.18 ], placeLast: [ 0, 0, 0 ] },
 	SitDown: { first: { 'UpperLeg.R': [ 67, 0, 0 ] }, last: { 'UpperLeg.R': [ 95, 0, 0 ], Head: [ 0, 75, 0 ], 'UpperArm.L': [ 0, 0, 79 ], Chest: [ 10, 0, 0 ] }, place: [ 0, 0, 0 ], placeLast: [ 0, - 0.45, 0.1 ] },
 	Sit: { first: { 'UpperLeg.R': [ 95, 0, 0 ], Chest: [ 10, 0, 0 ] }, swing: { Head: [ 0, 25, 0 ] }, place: [ 0, - 0.45, 0.1 ] },
@@ -174,8 +173,9 @@ const BONES = [ ...new Set( Object.values( SHAPES ).flatMap( ( c ) => [ c.first,
 const ORDER = [ 'Idle', 'Walk', 'Jog', 'Reach', 'KneelDown', 'Kneel', 'KneelUp', 'SitDown', 'Sit', 'StandUp', 'LieDown', 'GetUp' ];
 // how far over its limit a turn or the body's move may be read: a blend's length is read from its
 // poses where it begins, and a clip that plays on through it may draw them a little further apart
-// (the stand-in clips reach 3 %; blends of the shortest length whatever the poses, over twice)
-const TURN_SLACK = 0.1;
+// (the stand-in clips reach 12 %, a sitter's head swinging on as the way up comes in; blends of
+// the shortest length whatever the poses, over twice)
+const TURN_SLACK = 0.15;
 // metres a figure starting from rest or coming to a stop may cover on its planted feet: about what
 // a planted foot of the captures the clips come from slides over its run (verify-motions' `slide`)
 const SLID = 0.1;
@@ -184,7 +184,7 @@ const _v = new Vector3();
 /** A stand-in clip's pose at a time: each bone's turn and the body's place. */
 function shapeAt( clip, time ) {
 
-	const c = SHAPES[ clip ], length = LENGTHS[ clip ] ?? 1, u = Math.min( Math.max( time / length, 0 ), 1 );
+	const c = SHAPES[ clip ], length = LENGTHS[ clip ] ?? 1, x = Math.min( Math.max( time / length, 0 ), 1 ), u = x * x * ( 3 - 2 * x );
 	const turns = new Map();
 	for ( const bone of BONES ) {
 
@@ -594,6 +594,9 @@ function play( gait, pose, DAY, { facesWay = true, startsFromRest = true, blends
 if ( TRACE ) console.log( [ 't', 'body x', 'body z', 'x', 'z', 'heading', 'speed', 'idle', 'walk', 'jog', 'act', 'still', 'was', 'phase', 'clip', 'time', 'posture clip', 'time', 'passed from', 'time' ].join( '\t' ) );
 const lines = [];
 const span = ( a ) => `${ Math.min( ...a ).toFixed( 2 ) } to ${ Math.max( ...a ).toFixed( 2 ) }`;
+// (the stop's planted fault shows only well under half the stride's speed: a day four times the game's)
+const crawl = play( new Gait(), new Pose(), 4 * DAYS[ 0 ], { startsFromRest: false } );
+assert.ok( crawl.stopSlid > SLID, `a figure whose stride gives way to the stand by its speed alone slides as it walks slowly and stops, and the meter reads it: ${ crawl.stopSlid.toFixed( 3 ) } m` );
 for ( const DAY of DAYS ) {
 
 	const speed = WALK_SPEED * SECONDS_PER_GAME_DAY / DAY, at = `at ${ speed.toFixed( 1 ) } m a second`;
@@ -627,7 +630,7 @@ for ( const DAY of DAYS ) {
 	// a figure whose clips lack the low work's ways plays it as a loop through the spring
 	const bare = play( new Gait(), new Pose(), DAY, { lengths: WITHOUT_WAYS } );
 	// (its first start is its coming in after the walk, its second the loop's turn)
-	assert.ok( ! bare.shown.KneelDown && bare.build.shown > 0.99 && bare.build.starts.length === 2 && bare.build.starts[ 0 ] <= SEEN, `without its ways, building shows the kneeling, which comes in unseen and turns once in eight seconds ${ at }: ${ bare.build.shown.toFixed( 3 ) } of the pose, starts at ${ bare.build.starts.map( ( x ) => x.toFixed( 3 ) ) }` );
+	assert.ok( ! bare.shown.KneelDown && bare.build.shown > 0.99 && bare.build.starts.length > 2 && bare.build.starts[ 0 ] <= SEEN, `without its ways, building shows the kneeling, which comes in unseen and loops ${ at }: ${ bare.build.shown.toFixed( 3 ) } of the pose, starts at ${ bare.build.starts.map( ( x ) => x.toFixed( 3 ) ) }` );
 	assert.ok( bare.fell.shown > 0.99 && bare.fell.starts[ 0 ] <= SEEN, `without its ways, felling a pine shows the kneeling, which comes in unseen ${ at }: ${ bare.fell.shown.toFixed( 3 ) } of the pose` );
 	assert.ok( gait.seated <= SEATED, `a sitter walks to its seat and sits there ${ at }: ${ gait.seated.toFixed( 3 ) } m off it` );
 	assert.ok( gait.onBed <= 0.01, `a sleeper steps up onto the bed's deck and lies there ${ at }: ${ gait.onBed.toFixed( 4 ) } m off it` );
@@ -650,7 +653,6 @@ for ( const DAY of DAYS ) {
 	assert.ok( hasty.bent.length > 0 && hasty.shift <= SHARE, `a pose that blends every change of clip in the shortest blend turns a bone quicker than ordinary ${ at }, with its shares as smooth, and the meter reads it: ${ hasty.turning.toFixed( 2 ) } times the rate (${ hasty.turnedAt })` );
 	const jump = play( new Gait(), new Pose(), DAY, { startsFromRest: false } );
 	assert.ok( jump.startSlid > SLID, `a figure that sets off at the spring's pace slides on its planted feet ${ at }, and the meter reads it: ${ jump.startSlid.toFixed( 3 ) } m` );
-	if ( speed < STRIDES.walk / 2 ) assert.ok( jump.stopSlid > SLID, `a figure whose stride gives way to the stand by its speed alone slides as it walks slowly and stops ${ at }, and the meter reads it: ${ jump.stopSlid.toFixed( 3 ) } m` );
 	assert.ok( bare.bent.length > 0, `a movement played without its ways goes out from any of its frames in one blend, too far for it, and the meter reads it ${ at }: ${ bare.turning.toFixed( 2 ) } times the rate (${ bare.turnedAt })` );
 	const sluggish = play( new Sluggish(), new Pose(), DAY );
 	assert.ok( sluggish.trail > TRAIL * LAG * speed, `a figure that follows its body by a first-order approach trails it too far ${ at }, and the meter reads it: ${ sluggish.trail.toFixed( 3 ) } m` );
