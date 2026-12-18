@@ -31,19 +31,20 @@ tools/characters/build-motions.mjs --help`.
 For each clip, in the manifest's order:
 
 1. **Cut** (`cut.py`, plain Python): the take's stretch, resampled to 30 frames a second, with the
-   take's T pose first. A `range` cut takes frames a to b as they are, held where they start and
-   turned to face forward; with `loop`, its last 0.35 s turn into the frames before a, so it
-   loops. A `cycle` cut searches the take for one stride (heel strike to heel strike) at a
-   `speed`, the `pick`-th best, held on the spot and looped the same way; the search must land on
-   the manifest's `range`.
+   take's T pose first, standing where the take's feet stand flat. A `range` cut takes frames a to
+   b as they are, held where they start and turned to face forward; with `loop`, its last 0.35 s
+   turn into the frames before a, so it loops. A `cycle` cut searches the take for one stride
+   (heel strike to heel strike) at a `speed`, the `pick`-th best, held on the spot and looped the
+   same way; the search must land on the manifest's `range`.
 2. **Retarget** (`blender/retarget.py`): each bone takes the take's turn since its T pose, the
    body moves as the take's pelvis does scaled by the legs' ratio, and the legs are solved by IK
-   onto the take's ankles. The clip's `retarget` options then change it (its header lists them).
-3. **Floor** (`blender/floor.py`, where `floor` is true): the body lifted, key by key, until the
-   trunk's lowest point is at the ground.
-4. **Fingers** (`blender/fingers.py`): the fingers curled toward the palm, `fingers` times the
+   onto the take's ankles. The feet are raised out of the ground and, where `floor` is true, the
+   body is lifted until its trunk and hips are out of it, both measured on the skinned body
+   (`blender/body.py`) and spread over the frames around. The clip's `retarget` options then
+   change it (its header lists them and the steps).
+3. **Fingers** (`blender/fingers.py`): the fingers curled toward the palm, `fingers` times the
    module's angles.
-5. **Export** (`blender/export.py`): every clip into `Motions.gltf`.
+4. **Export** (`blender/export.py`): every clip into `Motions.gltf`.
 
 `blender/rig.py` loads the rig before the first step; `blender/build.py` runs the Blender steps
 from the plan `build-motions.mjs` writes.
@@ -64,7 +65,7 @@ from the plan `build-motions.mjs` writes.
 | `loop` | a range cut that loops |
 | `speed`, `pick` | a cycle's speed range (m/s) and its rank among the strides found |
 | `retarget` | the retarget's options: `from` and `to` (the cut's frames kept), `reverse`, `start` and `end` (a clip whose last or first frame this one turns from or into over `join` frames), `at` (a clip whose body's end this one starts at), `home`, `arms`, `armsin`, `armsout` |
-| `floor` | lift the body out of the ground |
+| `floor` | lift the body until its trunk and hips are out of the ground (a seat, a lying body) |
 | `fingers` | how far the fingers curl (1: the module's angles) |
 | `pacing` | the clip's pacing, for the motion check to hold it to; not read by the build |
 
@@ -78,6 +79,7 @@ without its joins first, only to place this one.
 The build compares every clip with the stretch of its take it was cut from, frame by frame
 (`blender/compare.py`, whose header gives the measures and tolerances): each bone's turning rate,
 the body's speed and the hands' places. Each difference is explained by a step active there (the
-cut's loop, a join, `arms`, `home`, the floor) or listed as unexplained. The report names, per
-clip, the largest difference where no step acts, each bone's fastest turns beside the take's at
-that moment, and every flagged stretch; `report.json` holds the same with each bone's peak.
+cut's loop, a join, `arms`, `home`, the floor, the feet raised) or listed as unexplained. The
+report names, per clip, the largest difference where no step acts, each bone's fastest turns
+beside the take's at that moment, and every flagged stretch; `report.json` holds the same with
+each bone's peak.

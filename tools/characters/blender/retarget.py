@@ -12,11 +12,22 @@ For each frame of a clip:
   bone's direction to its child (from a T pose, the hands turn as they are);
 - the body (our Body, their pelvis) and the ankles move as the source's do, scaled by the ratio
   of the legs' lengths, from our own rest;
-- each leg is solved by two-bone IK from the hip the body gives to that ankle, bent the way the
-  source's knee points, and our Foot is put at the ankle with the source foot's turn.
-Keys: a rotation on every bone, a location on Body and the feet, at 30 frames a second. The
-fingers are left as they rest (fingers.py curls them): the source's relaxed curl, turned onto our
-straight fingers, read as claws.
+- our Foot, one rigid piece with its toes, takes the source foot's turn and then lies along the
+  source's line from its ankle to its toes' tip (the source's toes bend);
+- each ankle is raised out of the ground: by what of its foot's skin lies under the ground, and
+  for a calf on the ground by what of its shin's skin does (`CALF`);
+- with the option floor, the body is lifted until the lowest skin of its trunk and hips is MARGIN
+  above the ground; where a knee would bend past FOLD, the body is raised until it does not;
+- each leg is solved by two-bone IK from the hip the body gives to that ankle, the knee off the
+  line between them toward the source's knee and toward our thigh's front (`KNEE_AHEAD`), its
+  reach nearing the leg's full length softly (`SOFT`), and the thigh turned about its length so
+  that the knee bends as a hinge; our Foot is put at the ankle.
+The lift and the ankles' raises are found for every frame first, then spread over the frames
+around (`SPREAD`: never less than a frame needs, without a jump where a need starts or stops),
+and the frames made with them. The skin is the bare islander's, posed as the page poses it
+(body.py). Keys: a rotation on every bone, a location on Body and the feet, at 30 frames a
+second. The fingers are left as they rest (fingers.py curls them): the source's relaxed curl,
+turned onto our straight fingers, read as claws.
 
 A clip's options (tools/characters/motions.json, `retarget`; numbers are floats):
 - tpose: the clip's first frame is a T pose, taken as the source's rest and dropped (the build
@@ -31,6 +42,8 @@ A clip's options (tools/characters/motions.json, `retarget`; numbers are floats)
 - arms: degrees the arms are held closer to the body, about the chest's forward axis; armsin: from
   that share of the clip on (brought in with a smoothstep), armsout: let out until that share;
 - loop: frames over which the last frame is brought onto the first;
+- floor, cycle: set by the build from the manifest (the clip's `floor`; a clip whose last frame
+  is its first, a loop or a gait's cycle, whose lift and raises spread round its seam);
 - stance: the feet's distance from the middle, times; lift: the feet's height off their lowest,
   times; gain: the trunk's and arms' swing about the clip's mean pose and the body's bob, times;
   sink: the body's fall below its rest height, times; stride: each foot's distance ahead of or
@@ -43,13 +56,32 @@ import math
 import re
 
 import bpy
+import numpy as np
 from mathutils import Matrix, Quaternion, Vector
+
+from body import Body
 
 # a lengthened stride's leg straightened at most to this share of its length
 REACH = 0.985
 # the share of a leg's length over which its reach nears the full length (soft IK): the ankle of a
 # leg stretched to its full length stays about a third of this short of where it is asked to be
 SOFT = 0.02
+# the floor: the height (m) the lowest point of the trunk and the hips is lifted to
+MARGIN = 0.01
+# metres: how far ahead of the line from the hip to the ankle the knee is taken to lie when the
+# capture's leg is straight (its own knee's offset from that line is added): a straight leg asked
+# to bend (an ankle raised out of the ground) bends its knee forward, and one bent clearly follows
+# the capture's knee
+KNEE_AHEAD = 0.05
+# metres an ankle may be raised to lift its shin's skin out of the ground
+CALF = 0.1
+# degrees a knee bends at most: the captures' deepest (160). Our thigh is shorter than our shin
+# where the captures' are as long, so a squat that brings the hip as near the ankle as the
+# capture's bends our knee further: the body is raised until the knee bends no further
+FOLD = 160.0
+# frames over which the floor's lift and the ankles' raise are spread (a moving maximum and a
+# Gaussian smoothing as wide): 0.2 s
+SPREAD = 6
 
 # our bone <- theirs, and the child each aims at (ours, theirs) to align the rest poses
 # The trunk, neck, head and shoulders take the source's turns only (no aim): their rest shapes are
@@ -70,6 +102,17 @@ Y = Vector((0, 1, 0))
 
 def rot_of(m):
 	return m.to_3x3().normalized().to_quaternion()
+
+
+def spread_over(xs, cyclic, w=SPREAD):
+	"""A need per frame spread over the frames around: the most within w frames, then smoothed by a
+	Gaussian as wide, so never below the need (each frame within w of a frame holds at least its
+	need) and without a jump. A cyclic clip's last frame is its first."""
+	n = len(xs)
+	at = (lambda j: j % (n - 1)) if cyclic and n > 1 else (lambda j: min(max(j, 0), n - 1))
+	most = [max(xs[at(j)] for j in range(i - w, i + w + 1)) for i in range(n)]
+	kernel = [math.exp(-0.5 * (d / (w / 2)) ** 2) for d in range(-w, w + 1)]
+	return [sum(k * most[at(i + d)] for k, d in zip(kernel, range(-w, w + 1))) / sum(kernel) for i in range(n)]
 
 # a CMU BVH's joints (its MotionBuilder-named release) under the rig library's names; the extra
 # spine and neck joints follow the ones mapped
@@ -117,6 +160,16 @@ def run(sources, keep=False):
 	t_parent = {b.name: b.parent.name if b.parent else None for b in T.data.bones}
 	t_local = {n: (t_rest[t_parent[n]].inverted() @ t_rest[n]) if t_parent[n] else t_rest[n].copy() for n in t_rest}
 	ORDER = [b.name for b in T.data.bones]  # parents first
+	# the skinned body: the floor's trunk and hips (the thighs' skin, which a seat rests on; the
+	# shins and the feet are the feet step's), the shins, and each foot's skin in its bone's rest frame
+	body = Body(T)
+	low = body.where('trunk', 'thigh.L', 'thigh.R')
+	shins = {s: body.where(f'shin.{s}') for s in 'LR'}
+	sole = {s: (np.array(t_rot[f'Foot.{s}'].inverted().to_matrix()) @ (body.verts[body.where(f'foot.{s}')] - np.array(t_pos[f'Foot.{s}'])).T) for s in 'LR'}
+	def foot_low(s, q):
+		# the height of the foot's lowest skin above its bone's head, the foot turned to q
+		return float((np.array(q.to_matrix()) @ sole[s])[2].min())
+	acted = {}  # per clip, what the build's own steps did at each frame (compare.py)
 
 	made = []
 	ends = {}  # each clip's body at its last frame, in the armature's frame (at)
@@ -150,7 +203,8 @@ def run(sources, keep=False):
 			K = (l1['L'] + l2['L']) / sl
 			print('LEGS ours', round(l1['L'], 3), round(l2['L'], 3), 'theirs', round(sl, 3), 'ratio', round(K, 3))
 		tpose = False
-		rest_from({b.name: W @ b.matrix_local for b in S.data.bones})
+		rest_from({**{b.name: W @ b.matrix_local for b in S.data.bones},
+			**{f'tip_{ss}': W @ Matrix.Translation(S.data.bones[f'ball_{ss}'].tail_local) for ss in 'lr'}})
 		print('SOURCE', path.rsplit('/', 1)[1], 'bones', len(S.data.bones), 'scale', [round(x, 4) for x in W.to_scale()], 'pelvis', [round(x, 3) for x in s_pos['pelvis']], 'head', [round(x, 3) for x in s_pos['Head']], 'actions', len(s_acts))
 		for name, options in clips:
 			opt = {k: (v if k in ('start', 'end', 'at') else float(v)) for k, v in options.items()}
@@ -163,7 +217,10 @@ def run(sources, keep=False):
 			def sample(f):
 				sc.frame_set(f)
 				bpy.context.view_layer.update()
-				return {pb.name: (W @ pb.matrix).copy() for pb in S.pose.bones}
+				# the bones, and the toes' tips (the toe bone's end)
+				out = {pb.name: (W @ pb.matrix).copy() for pb in S.pose.bones}
+				for ss in 'lr': out[f'tip_{ss}'] = W @ Matrix.Translation(S.pose.bones[f'ball_{ss}'].tail)
+				return out
 			if opt.get('tpose'):
 				# the source's first frame is a T pose: the rest the turns are taken from; from and to
 				# count the frames after it
@@ -177,13 +234,12 @@ def run(sources, keep=False):
 			spread = abs(samples[0]['foot_l'].translation.x - samples[0]['foot_r'].translation.x)
 			rise = sum(sm['pelvis'].translation.z for sm in samples) / len(samples)
 			floor = {ss: min(sm[f'foot_{ss}'].translation.z for sm in samples) for ss in 'lr'}
-			frames = []
 			# at=Clip: the clip moved along the ground so that its body starts where that clip's ends
 			shift = Vector()
 			if 'at' in opt:
 				shift = ends[opt['at']] - (t_pos['Body'] + (samples[0]['pelvis'].translation - s_pos['pelvis']) * K)
 				shift.z = 0
-			last = {}
+			floor_on = bool(opt.get('floor'))
 			stride = opt.get('stride', 1.0)
 			lowered = 0.0
 			# home=f: from that share of the clip on, the body and the feet are moved along the ground so
@@ -193,101 +249,180 @@ def run(sources, keep=False):
 				homing = -((samples[-1]['pelvis'].translation - s_pos['pelvis']) * K + shift)
 				homing.z = 0
 			base_shift = shift
-			for k_, sm in enumerate(samples):
-				if 'home' in opt:
-					w = min(max((k_ / max(len(samples) - 1, 1) - opt['home']) / (1 - opt['home']), 0), 1)
-					shift = base_shift + homing * (w * w * (3 - 2 * w))
-				sp = {n: m.translation for n, m in sm.items()}
-				world = {}
-				for ours, (theirs, _a, _b) in MAP.items():
-					world[ours] = (rot_of(sm[theirs]) @ s_rot[theirs].inverted()) @ C[ours] @ t_rot[ours]
-				# the arms held `arms` closer to the body, about the chest's forward axis
-				# (armsin=f: brought in from that share of the clip on; armsout=f: let out by that share)
-				u = k_ / max(len(samples) - 1, 1)
-				reach_in = 1.0
-				if 'armsin' in opt: reach_in = min(max((u - opt['armsin']) / (1 - opt['armsin']), 0), 1)
-				if 'armsout' in opt: reach_in = 1 - min(max(u / opt['armsout'], 0), 1)
-				reach_in = reach_in * reach_in * (3 - 2 * reach_in)
-				if arms and reach_in > 0:
-					chest = rot_of(sm['spine_03']) @ s_rot['spine_03'].inverted()
-					fwd, out = chest @ Vector((0, -1, 0)), chest @ Vector((1, 0, 0))
-					for s, sign in (('L', 1), ('R', -1)):
-						d = world[f'UpperArm.{s}'] @ Y
-						turn = min((Quaternion(fwd, a) for a in (arms * reach_in, -arms * reach_in)), key=lambda r: (r @ d).dot(out) * sign)
-						for n in (f'UpperArm.{s}', f'LowerArm.{s}', f'Wrist.{s}'): world[n] = turn @ world[n]
-				# a lengthened stride: the body lowered as far as its farthest leg needs to reach
-				drop = 0.0
-				for attempt in range(2 if stride != 1 else 1):
-					short = 0.0
-					M, basis = {}, {}
-					for n in ORDER:
-						p = t_parent[n]
-						base = (M[p] @ t_local[n]) if p else t_local[n].copy()
-						if n == 'Body':
-							move = (sp['pelvis'] - s_pos['pelvis']) * K
-							# the bob about the clip's mean height, by the gain
-							move.z += (sp['pelvis'].z - rise) * K * (gain - 1)
-							# a fall below the rest height `sink` times as deep
-							move.z += min(sp['pelvis'].z - s_pos['pelvis'].z, 0) * K * (opt.get('sink', 1.0) - 1)
-							move.z -= drop
-							m = Matrix.LocRotScale(t_pos[n] + move + shift, world[n], None)
-						elif n.startswith('Foot.'):
-							m = Matrix.LocRotScale(ankle[n[-1]], world[n], None)
-						elif n.startswith('UpperLeg.'):
-							s = n[-1]; ss = s.lower()
-							hip = base.translation.copy()
-							move = (sp[f'foot_{ss}'] - s_pos[f'foot_{ss}']) * K
-							# the feet `stance` as far from the middle, and lifted `lift` as high off their lowest
-							move.x = (sp[f'foot_{ss}'].x * stance - s_pos[f'foot_{ss}'].x) * K
-							# the foot `stride` as far ahead of or behind the body (the source walks along -y)
-							move.y = ((sp[f'foot_{ss}'].y - sp['pelvis'].y) * stride + sp['pelvis'].y - s_pos[f'foot_{ss}'].y) * K
-							move.z += (sp[f'foot_{ss}'].z - floor[ss]) * K * (lift - 1)
-							target = t_pos[f'Foot.{s}'] + move + shift
-							d = target - hip
-							if stride != 1 and d.length > (l1[s] + l2[s]) * REACH:
-								# how far the hip must come down for the leg to reach with REACH of its length
-								flat = math.hypot(d.x, d.y)
-								need = abs(d.z) - math.sqrt(max(((l1[s] + l2[s]) * REACH) ** 2 - flat ** 2, 0.0))
-								short = max(short, need)
-								lowered = max(lowered, drop + need)
-							# the leg's reach nears its full length softly: a straight leg's knee angle changes
-							# without bound with the distance to the ankle, so a leg held straight (a stand, a
-							# lying body) would bend and straighten with the capture's noise
-							full = l1[s] + l2[s]
-							soft = full * SOFT
-							dist = d.length if d.length <= full - soft else full - soft * math.exp(-(d.length - (full - soft)) / soft)
-							dn = d.normalized()
-							sd = (sp[f'foot_{ss}'] - sp[f'thigh_{ss}']).normalized()
-							bend = sp[f'calf_{ss}'] - sp[f'thigh_{ss}']
-							bend = bend - sd * bend.dot(sd)
-							bend = bend - dn * bend.dot(dn)
-							if bend.length < 1e-5: bend = Vector((0, -1, 0)) - dn * Vector((0, -1, 0)).dot(dn)
-							bend.normalize()
-							along = (l1[s] ** 2 - l2[s] ** 2 + dist ** 2) / (2 * dist)
-							knee[s] = hip + dn * along + bend * math.sqrt(max(l1[s] ** 2 - along ** 2, 0.0))
-							ankle[s] = hip + dn * dist
-							q = world[n]
-							q = (q @ Y).rotation_difference(knee[s] - hip) @ q
-							m = Matrix.LocRotScale(hip, q, None)
-						elif n.startswith('LowerLeg.'):
-							s = n[-1]
-							q = world[n]
-							q = (q @ Y).rotation_difference(ankle[s] - knee[s]) @ q
-							m = Matrix.LocRotScale(base.translation, q, None)
-						elif n in world:
-							m = Matrix.LocRotScale(base.translation, world[n], None)
-						else:
-							m = base
-						if n == 'Body': knee, ankle = {}, {}
-						M[n] = m
-						b = base.inverted() @ m
-						q = b.to_quaternion()
-						if n in last and last[n].dot(q) < 0: q.negate()
-						last[n] = q
-						basis[n] = [q, b.translation.copy()]
-					drop += short
-				frames.append(basis)
-				body_end = M['Body'].translation.copy()
+			# two passes over the frames: the first finds how far each frame's body must be lifted
+			# (the floor) and each ankle raised (its foot or its calf in the ground); those are spread over the
+			# frames around (a moving maximum, then smoothed: never less than a frame needs, and
+			# without a jump where a need starts or stops, which a lift made frame by frame has where
+			# the lowest point moves from one part to another); the second makes the frames with them
+			fixed = None
+			for pass_ in range(2):
+				last, lifts, feet, frames = {}, [], [], []
+				needs = {'lift': [], 'ankle': {'L': [], 'R': []}}
+				for k_, sm in enumerate(samples):
+					if 'home' in opt:
+						w = min(max((k_ / max(len(samples) - 1, 1) - opt['home']) / (1 - opt['home']), 0), 1)
+						shift = base_shift + homing * (w * w * (3 - 2 * w))
+					sp = {n: m.translation for n, m in sm.items()}
+					world = {}
+					for ours, (theirs, _a, _b) in MAP.items():
+						world[ours] = (rot_of(sm[theirs]) @ s_rot[theirs].inverted()) @ C[ours] @ t_rot[ours]
+					# our foot is one rigid piece, toes and all, where the capture's toes bend: it takes the
+					# capture's foot's turn, then turns so that the capture's line from its ankle to its
+					# toes' tip lies as it does in the take (at a push-off the toes stay flat on the ground
+					# while the foot pitches over them: a rigid foot that took the foot's pitch alone would
+					# dig its toes in)
+					for s, ss in (('L', 'l'), ('R', 'r')):
+						rest_line = s_pos[f'tip_{ss}'] - s_pos[f'foot_{ss}']
+						line = sp[f'tip_{ss}'] - sp[f'foot_{ss}']
+						took = (rot_of(sm[f'foot_{ss}']) @ s_rot[f'foot_{ss}'].inverted()) @ rest_line
+						world[f'Foot.{s}'] = took.rotation_difference(line) @ world[f'Foot.{s}']
+					# the arms held `arms` closer to the body, about the chest's forward axis
+					# (armsin=f: brought in from that share of the clip on; armsout=f: let out by that share)
+					u = k_ / max(len(samples) - 1, 1)
+					reach_in = 1.0
+					if 'armsin' in opt: reach_in = min(max((u - opt['armsin']) / (1 - opt['armsin']), 0), 1)
+					if 'armsout' in opt: reach_in = 1 - min(max(u / opt['armsout'], 0), 1)
+					reach_in = reach_in * reach_in * (3 - 2 * reach_in)
+					if arms and reach_in > 0:
+						chest = rot_of(sm['spine_03']) @ s_rot['spine_03'].inverted()
+						fwd, out = chest @ Vector((0, -1, 0)), chest @ Vector((1, 0, 0))
+						for s, sign in (('L', 1), ('R', -1)):
+							d = world[f'UpperArm.{s}'] @ Y
+							turn = min((Quaternion(fwd, a) for a in (arms * reach_in, -arms * reach_in)), key=lambda r: (r @ d).dot(out) * sign)
+							for n in (f'UpperArm.{s}', f'LowerArm.{s}', f'Wrist.{s}'): world[n] = turn @ world[n]
+					# a lengthened stride: the body lowered as far as its farthest leg needs to reach; the
+					# floor: the body lifted until its trunk and legs are out of the ground. Each solves the
+					# legs again from the body's new place (a lift moves the hips' skin, which the thighs
+					# carry, by more or less than the body: it is repeated until the lowest point settles)
+					drop, folded = 0.0, 0.0
+					lifted = fixed['lift'][k_] if fixed else 0.0
+					calf = {'L': 0.0, 'R': 0.0}  # each ankle raised further, for its shin's skin
+					rose = {'L': 0.0, 'R': 0.0}  # each ankle raised in all
+					for attempt in range(12):
+						short = fold = 0.0
+						M, basis = {}, {}
+						for n in ORDER:
+							p = t_parent[n]
+							base = (M[p] @ t_local[n]) if p else t_local[n].copy()
+							if n == 'Body':
+								move = (sp['pelvis'] - s_pos['pelvis']) * K
+								# the bob about the clip's mean height, by the gain
+								move.z += (sp['pelvis'].z - rise) * K * (gain - 1)
+								# a fall below the rest height `sink` times as deep
+								move.z += min(sp['pelvis'].z - s_pos['pelvis'].z, 0) * K * (opt.get('sink', 1.0) - 1)
+								move.z += lifted + folded - drop
+								m = Matrix.LocRotScale(t_pos[n] + move + shift, world[n], None)
+							elif n.startswith('Foot.'):
+								m = Matrix.LocRotScale(ankle[n[-1]], world[n], None)
+							elif n.startswith('UpperLeg.'):
+								s = n[-1]; ss = s.lower()
+								hip = base.translation.copy()
+								move = (sp[f'foot_{ss}'] - s_pos[f'foot_{ss}']) * K
+								# the feet `stance` as far from the middle, and lifted `lift` as high off their lowest
+								move.x = (sp[f'foot_{ss}'].x * stance - s_pos[f'foot_{ss}'].x) * K
+								# the foot `stride` as far ahead of or behind the body (the source walks along -y)
+								move.y = ((sp[f'foot_{ss}'].y - sp['pelvis'].y) * stride + sp['pelvis'].y - s_pos[f'foot_{ss}'].y) * K
+								move.z += (sp[f'foot_{ss}'].z - floor[ss]) * K * (lift - 1)
+								target = t_pos[f'Foot.{s}'] + move + shift
+								# the foot raised out of the ground: its own skin, and its shin's (a calf
+								# resting on the ground, measured below)
+								rose[s] = fixed['ankle'][s][k_] if fixed else max(0.0, -(target.z + foot_low(s, world[f'Foot.{s}']))) + calf[s]
+								target.z += rose[s]
+								d = target - hip
+								closest = math.sqrt(l1[s] ** 2 + l2[s] ** 2 + 2 * l1[s] * l2[s] * math.cos(math.radians(FOLD)))
+								if d.length < closest - 1e-4:
+									# how far the hip must come up for the knee to bend no further than FOLD
+									fold = max(fold, d.z + math.sqrt(max(closest ** 2 - d.x ** 2 - d.y ** 2, 0.0)))
+								if stride != 1 and d.length > (l1[s] + l2[s]) * REACH:
+									# how far the hip must come down for the leg to reach with REACH of its length
+									flat = math.hypot(d.x, d.y)
+									need = abs(d.z) - math.sqrt(max(((l1[s] + l2[s]) * REACH) ** 2 - flat ** 2, 0.0))
+									short = max(short, need)
+									lowered = max(lowered, drop + need)
+								# the leg's reach nears its full length softly: a straight leg's knee angle changes
+								# without bound with the distance to the ankle, so a leg held straight (a stand, a
+								# lying body) would bend and straighten with the capture's noise
+								full = l1[s] + l2[s]
+								soft = full * SOFT
+								dist = d.length if d.length <= full - soft else full - soft * math.exp(-(d.length - (full - soft)) / soft)
+								dn = d.normalized()
+								# the knee bends toward the capture's knee, off the capture's line from its
+								# hip to its ankle (scaled), and KNEE_AHEAD toward our thigh's front
+								sd = (sp[f'foot_{ss}'] - sp[f'thigh_{ss}']).normalized()
+								bend = sp[f'calf_{ss}'] - sp[f'thigh_{ss}']
+								bend = (bend - sd * bend.dot(sd)) * K
+								front = (world[n] @ t_rot[n].inverted()) @ Vector((0, -1, 0))
+								bend = bend + KNEE_AHEAD * front
+								bend = bend - dn * bend.dot(dn)
+								if bend.length < 1e-5: bend = Vector((0, -1, 0)) - dn * Vector((0, -1, 0)).dot(dn)
+								bend.normalize()
+								along = (l1[s] ** 2 - l2[s] ** 2 + dist ** 2) / (2 * dist)
+								knee[s] = hip + dn * along + bend * math.sqrt(max(l1[s] ** 2 - along ** 2, 0.0))
+								ankle[s] = hip + dn * dist
+								q = world[n]
+								q = (q @ Y).rotation_difference(knee[s] - hip) @ q
+								# the thigh turned about its own length until its front lies in the plane the
+								# knee bends in: the knee is a hinge (a thigh that kept the capture's twist
+								# would bend its knee sideways where our legs' proportions move the knee)
+								# (the knee's front, across the thigh: away from the shin, and toward the bend
+								# where the leg is straight and the shin gives no direction)
+								u = (knee[s] - hip).normalized()
+								f_ = (q @ t_rot[n].inverted()) @ Vector((0, -1, 0))
+								f_ = f_ - u * f_.dot(u)
+								b_ = (knee[s] - ankle[s]) + bend * KNEE_AHEAD
+								b_ = b_ - u * b_.dot(u)
+								if f_.length > 1e-6 and b_.length > 1e-6: q = f_.rotation_difference(b_) @ q
+								m = Matrix.LocRotScale(hip, q, None)
+							elif n.startswith('LowerLeg.'):
+								s = n[-1]
+								q = world[n]
+								q = (q @ Y).rotation_difference(ankle[s] - knee[s]) @ q
+								m = Matrix.LocRotScale(base.translation, q, None)
+							elif n in world:
+								m = Matrix.LocRotScale(base.translation, world[n], None)
+							else:
+								m = base
+							if n == 'Body': knee, ankle = {}, {}
+							M[n] = m
+							b = base.inverted() @ m
+							q = b.to_quaternion()
+							if n in last and last[n].dot(q) < 0: q.negate()
+							last[n] = q
+							basis[n] = [q, b.translation.copy()]
+						if stride != 1 and attempt == 0:
+							drop += short
+							continue
+						again = fold > 1e-4
+						folded += fold
+						if floor_on and not fixed:
+							lo = float(body.skin(M, low)[:, 2].min())
+							want = max(0.0, lifted + MARGIN - lo)
+							if abs(want - lifted) > 1e-4:
+								lifted = want
+								again = True
+						# a shin in the ground: its ankle raised by the depth over the share of the way from
+						# the hip to the ankle at which its lowest skin lies (as far as raising the ankle
+						# moves that point when the leg turns about the hip), so a calf of a leg stretched
+						# out on the ground rests on it (at most CALF)
+						for s in ('LR' if not fixed else ''):
+							shin = body.skin(M, shins[s])
+							i = int(shin[:, 2].argmin())
+							if shin[i, 2] < -1e-4:
+								hp, an = np.array(M[f'UpperLeg.{s}'].translation), np.array(ankle[s])
+								share = float(np.dot(shin[i] - hp, an - hp) / max(np.dot(an - hp, an - hp), 1e-9))
+								if calf[s] < CALF:
+									calf[s] = min(CALF, calf[s] - shin[i, 2] / min(max(share, 0.5), 1.0))
+									again = True
+						if not again: break
+					lifts.append(lifted + folded)
+					needs['lift'].append(lifted + folded)
+					for s in 'LR': needs['ankle'][s].append(rose[s])
+					feet.append(rose['L'] + rose['R'])
+					frames.append(basis)
+					body_end = M['Body'].translation.copy()
+				if pass_ == 0:
+					cyclic = bool(opt.get('cycle'))
+					fixed = {'lift': spread_over(needs['lift'], cyclic), 'ankle': {s: spread_over(needs['ankle'][s], cyclic) for s in 'LR'}}
 			# the trunk's and the arms' swing about the clip's mean pose, by the gain (the legs are
 			# solved, the body's and the feet's places were scaled above)
 			if gain != 1:
@@ -342,7 +477,8 @@ def run(sources, keep=False):
 						pb.keyframe_insert('location', frame=k)
 			new.use_fake_user = True
 			made.append(name)
-			print('CLIP', name, len(frames), 'frames', opt, 'lowered at most (m)', round(lowered, 3), 'feet apart (theirs, m): rest', round(abs(s_pos['foot_l'].x - s_pos['foot_r'].x), 3), 'first frame', round(spread, 3))
+			acted[name] = {'floor': lifts, 'feet': feet}
+			print('CLIP', name, len(frames), 'frames', opt, 'lowered at most (m)', round(lowered, 3), 'lifted at most (m)', round(max(lifts), 3), 'ankles raised at most (m)', round(max(feet), 3), 'feet apart (theirs, m): rest', round(abs(s_pos['foot_l'].x - s_pos['foot_r'].x), 3), 'first frame', round(spread, 3))
 		assign(T, None)
 		for o in s_objs: bpy.data.objects.remove(o)
 		for a in s_acts: bpy.data.actions.remove(a)
@@ -352,3 +488,4 @@ def run(sources, keep=False):
 		if (a.name not in made and a.name not in kept) or a.name.startswith('_'): bpy.data.actions.remove(a)
 	for pb in T.pose.bones:
 		pb.rotation_quaternion = Quaternion(); pb.location = Vector()
+	return {k: v for k, v in acted.items() if not k.startswith('_')}

@@ -21,8 +21,8 @@
 // cut each take's stretch again without the loop's blend, for the comparison; then one Blender
 // run (tools/characters/blender/build.py) loads the rig from the shipped model
 // (public/characters/hanming-hips/, pulled by tools/repo/assets.mjs) or opens the last build's
-// file, carries the clips over in the manifest's order, lifts the bodies, relaxes the hands, saves
-// the file, compares and exports. Blender is the one in the BLENDER environment variable, else
+// file, carries the clips over in the manifest's order (their feet and bodies kept out of the
+// ground), relaxes the hands, saves the file, compares and exports. Blender is the one in the BLENDER environment variable, else
 // `blender` on the PATH (Blender 4.4 or later: the scripts key actions through slots).
 //
 // After an export into public/characters/motions, the motion check runs on the new clips
@@ -256,7 +256,9 @@ for ( const name of build ) {
 		o.at = `_${ o.at }`;
 
 	}
-	sources.push( [ made[ name ].piece.file, [ [ name, { tpose: 1, ...o } ] ] ] );
+	// (the build's own options: floor, from the manifest; cycle, a clip whose last frame is its first)
+	const own = { ...( clips[ name ].floor ? { floor: 1 } : {} ), ...( clips[ name ].loop || clips[ name ].cut === 'cycle' ? { cycle: 1 } : {} ) };
+	sources.push( [ made[ name ].piece.file, [ [ name, { tpose: 1, ...o, ...own } ] ] ] );
 	done.add( name );
 
 }
@@ -264,9 +266,8 @@ for ( const name of build ) {
 const plan = {
 	rig: only ? null : rig,
 	sources,
-	floor: build.filter( ( n ) => clips[ n ].floor ),
 	fingers: Object.fromEntries( build.filter( ( n ) => clips[ n ].fingers ).map( ( n ) => [ n, clips[ n ].fingers ] ) ),
-	lifts: path.join( BUILD, 'lifts.json' ),
+	acted: path.join( BUILD, 'acted.json' ),
 	save: blend,
 	export: doExport ? out : null,
 	compare: names.map( ( name ) => ( { name, take: clips[ name ].take, take_frames: made[ name ].takeFrames, reference: made[ name ].reference.file,
