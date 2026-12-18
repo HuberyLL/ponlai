@@ -6,20 +6,24 @@ its MotionBuilder-friendly release (Y up, 120 frames a second, frame 0 a T pose)
 Blender, standard library only.
 
 Usage:
-  python3 tools/characters/cut.py <take.bvh> <out.bvh> [--range a,b [--loop] [--face d]] [--speed lo,hi] [--from f] [--to f] [--pick n] [--maxturn r] [--maxspread s] [--blend s] [--tpose] [--info file.json]
+  python3 tools/characters/cut.py <take.bvh> <out.bvh> [--range a,b [--loop] [--origin o] [--face d] [--rate r]] [--speed lo,hi] [--from f] [--to f] [--pick n] [--maxturn r] [--maxspread s] [--blend s] [--tpose] [--info file.json]
 
 Options:
   --range a,b    frames a to b of the take as they are (a posture, a stand, work), held where the
-                 hips are at a and turned so they face +Z there; without it, one stride cycle
+                 hips are at the origin (a) and turned so they face +Z there; without it, one
+                 stride cycle
   --loop         with --range: its end is blended into the frames just before a, so it loops
+  --origin o     with --range: the take's frame whose hips' place and facing the cut is held at
+                 and turned by (a): clips cut from one take with one origin share their ground
   --face d       with --range: turned d degrees more
+  --rate r       with --range: played r times as fast as it was captured (1)
   --speed lo,hi  a cycle's mean speed in m/s (0,99)
   --from, --to   the take's frames a cycle is looked for in (all)
   --pick n       the n-th best cycle (0)
   --maxturn r    a cycle's most turn, rad/s (99); --maxspread s: its most spread of speed (99)
   --blend s      seconds over which a loop's end turns into the frames before its start (0.35)
   --tpose        the take's first frame (its T pose) is written before the cut, standing on the
-                 cut's floor (its ankles at a flat foot's height, below): retarget.py takes it as
+                 take's floor (its ankles at a flat foot's height, below): retarget.py takes it as
                  the source's rest
   --info file    writes what was cut as JSON: the take's frames a and b, its frame rate, the rows
                  written and the first row the loop blends (build-motions.mjs reads it)
@@ -33,7 +37,7 @@ cycle's first, put where the first is, so the clip loops in place. A cycle alway
 last --blend seconds its frames turn into those of the stride before its start (each joint's turn
 slerped, the root's place lerped). Frames are resampled to 30 a second, each channel interpolated
 (angles the short way). The rest pose's root offset is raised so a straight leg's ankle rests at
-the height of the cut's ankles where a foot stands flat and still (the floor, below).
+the height of the take's ankles where a foot stands flat and still (the floor, below).
 
 Output: the BVH, and on stdout the ranked cycles (cycle mode), the frames cut, the floor and the
 rest's lift.
@@ -56,7 +60,7 @@ import math  # noqa: E402
 import re  # noqa: E402
 
 FLAGS = ('--tpose', '--loop')
-VALUED = ('range', 'face', 'speed', 'from', 'to', 'pick', 'maxturn', 'maxspread', 'blend', 'info')
+VALUED = ('range', 'origin', 'face', 'rate', 'speed', 'from', 'to', 'pick', 'maxturn', 'maxspread', 'blend', 'info')
 argv = sys.argv[1:]
 flags_all = [x[2:] for x in argv if x in FLAGS]
 args = [x for x in argv if x not in FLAGS]
@@ -206,8 +210,10 @@ else:
 	if not cands: sys.exit('no cycle')
 	_, a, b, v, T, *_ = cands[pick]
 
-# resampled to 30 fps: N frames over the cycle plus the next cycle's first
-N = round(T * 30)
+# resampled to 30 fps: N frames over the cycle plus the next cycle's first (a range played at its
+# rate)
+RATE = float(opt.get('rate', 1)) if RANGE else 1
+N = round(T * 30 / RATE)
 BLEND = float(opt.get('blend', 0.35))  # seconds
 rootcols = byname['Hips']['channels']
 
@@ -228,14 +234,15 @@ def facing(frame):
 	for c in [c for c in rootcols if c.endswith('rotation')]: R = mul(R, rot(c[0], frame[rootcols.index(c)]))
 	f = app(R, [0, 0, 1])
 	return math.atan2(f[0], f[2])
-FACE = (facing(data[a]) if RANGE else 0) + math.radians(float(opt.get('face', 0)))
+ORIGIN = int(opt.get('origin', a)) if RANGE else a
+FACE = (facing(data[ORIGIN]) if RANGE else 0) + math.radians(float(opt.get('face', 0)))
 
 def placed(t):
 	# the hips relative to the cycle's path, a straight line from the hips at its start to the hips
 	# at its end walked at an even pace (extended before it), turned so the path points along +Z
 	row = raw(t)
 	if RANGE:
-		px, pz, h = data[a][0], data[a][2], FACE
+		px, pz, h = data[ORIGIN][0], data[ORIGIN][2], FACE
 	else:
 		w = (t - a) / (b - a)
 		px = data[a][0] + (data[b][0] - data[a][0]) * w
@@ -307,15 +314,18 @@ for k in range(N + 1):
 		row = blend(row, placed(t - (b - a)), u)
 	rows.append(row)
 print(f'cut frames {a}-{b} ({T:.3f} s, {v:.2f} m/s, loop {LOOP}) into {N} frames at 30 fps; hips drift over the cycle {math.hypot(rows[-1][0] - rows[0][0], rows[-1][2] - rows[0][2]) * UNIT * 100:.1f} cm')
-# the rest pose stands on the cut's floor: the root's offset (a rest place only; the channels are
+# the rest pose stands on the take's floor: the root's offset (a rest place only; the channels are
 # where it is) raised so a straight leg's ankle rests at the height of an ankle whose foot stands
 # flat on the ground. That height is read where a foot stands flat (its pitch, ankle to toe, within
 # FLAT degrees of the T pose's) and still (its ankle slower than STILL m/s) for at least STAND
 # seconds: the median of those heights, of the foot that stands higher where both do (the other is
-# lifted onto the ground by the retarget's feet step). A cut where no foot stands so (a sit, a gait)
+# lifted onto the ground by the retarget's feet step). A take where no foot stands so (a sit, a gait)
 # takes the lowest its ankles come down. The lowest ankle alone is no floor: a heel resting on the
 # ground with the leg stretched out puts the capture's ankle lower than a flat foot's (by some
-# 10 cm in a take of sitting down, which hung the standing figure that far above the ground)
+# 10 cm in a take of sitting down, which hung the standing figure that far above the ground).
+# The floor is the take's, read over all of its frames after the T pose, not the cut's: clips cut
+# from one take (a way down, a posture, a way up) stand on one ground, so the body's height carries
+# from one into the next
 FLAT, STILL, STAND = 5.0, 0.1, 0.25
 TOE = {side: side + 'ToeBase' for side in ('Left', 'Right')}
 rest_ankle = 0
@@ -328,11 +338,11 @@ standing = {}
 for side in ('Left', 'Right'):
 	t_pitch = pitch(data[0], side)
 	heights = []
-	for i in range(a, b + 1):
+	for i in range(1, n):
 		p, q = world(data[i], ANKLE[side]), world(data[min(i + 1, n - 1)], ANKLE[side])
 		if math.dist(p, q) * FPS * UNIT < STILL and abs(pitch(data[i], side) - t_pitch) < FLAT: heights.append(p[1])
 	if len(heights) >= STAND * FPS: standing[side] = sorted(heights)[len(heights) // 2]
-lowest = min(min(world(data[i], ANKLE[s_])[1] for s_ in ('Left', 'Right')) for i in range(a, b + 1))
+lowest = min(min(world(data[i], ANKLE[s_])[1] for s_ in ('Left', 'Right')) for i in range(1, n))
 floor = max(standing.values()) if standing else lowest
 print(f'floor: ankles of flat feet {", ".join(f"{k} {v * UNIT:.3f}" for k, v in standing.items()) or "none"}; lowest ankle {lowest * UNIT:.3f} m')
 lift = floor - rest_ankle
@@ -340,7 +350,7 @@ head = re.sub(r'(ROOT\s+\S+\s*\{\s*OFFSET\s+)(\S+)\s+(\S+)\s+(\S+)', lambda m: f
 print(f'rest hips raised to {lift * UNIT:.3f} m (the ankles\' floor)')
 TPOSE = 'tpose' in flags_all
 if TPOSE:
-	# the take's first frame, its T pose, first: retarget.py's tpose, standing on the cut's floor
+	# the take's first frame, its T pose, first: retarget.py's tpose, standing on the take's floor
 	# (its lower ankle at the floor's height)
 	t = data[0][:]; t[0] = t[2] = 0
 	t[1] += floor - min(world(t, ANKLE[s_])[1] for s_ in ('Left', 'Right'))

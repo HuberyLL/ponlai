@@ -27,17 +27,14 @@ around (`spread_over`: without a jump where a need starts or stops), and the fra
 them. The skin is the bare islander's, posed as the page poses it (body.py). The fingers do not
 take the source's turns (its relaxed curl, on our straight fingers, read as claws) but
 fingers.py's curl. Once a clip's frames are made, its arms are turned out of its body and the ground
-(contact.py), before a loop is closed and again after a join. Keys: a rotation on every bone, a
+(contact.py), before a loop is closed. Keys: a rotation on every bone, a
 location on Body and the feet, at 30 frames a second.
 
 A clip's options (tools/characters/motions.json, `retarget`; numbers are floats):
 - tpose: the clip's first frame is a T pose, taken as the source's rest and dropped (the build
   sets it on every clip, since cut.py writes one);
-- from, to: the frames of the source kept, counted after the T pose; reverse: played backwards;
-- start, end: a clip made before it in the same run; this clip begins at that clip's last frame
-  or ends at its first, turning into its own pose over `join` frames (15) with a smoothstep;
 - at: a clip made before it; this clip is moved along the ground so its body starts where that
-  clip's body ends (that clip's own place, before its joins);
+  clip's body ends (the build's cut turns it to face as that clip's body ends);
 - home: a share of the clip; from there on it is moved along the ground to end with its body over
   the rest's (a way up that ends a step aside);
 - alongside: the arms laid alongside the body, straight, that many degrees out from its sides (a
@@ -54,8 +51,6 @@ A clip's options (tools/characters/motions.json, `retarget`; numbers are floats)
   sink: the body's fall below its rest height, times; stride: each foot's distance ahead of or
   behind the body, times (where a leg would no longer reach, the body is lowered until it reaches
   with REACH of its length).
-A clip named with a leading _ only serves the others (an `at` that would otherwise wait on a clip
-made after it) and is not kept.
 """
 import math
 import re
@@ -90,8 +85,6 @@ FOLD = 160.0
 # frames each way (the lift's, LIFT_PEAK; the ankles', FOOT_PEAK: 0.1 s), then a Gaussian smoothing
 # SPREAD frames each way (0.2 s)
 LIFT_PEAK, FOOT_PEAK, SPREAD = 1, 3, 6
-# frames after a frame shared with another clip (a join's) over which the arms' clearing comes in
-HOLD = 5
 
 # our bone <- theirs, and the child each aims at (ours, theirs) to align the rest poses
 # The trunk, neck, head and shoulders take the source's turns only (no aim): their rest shapes are
@@ -186,7 +179,6 @@ def run(sources, keep=False):
 
 	made = []
 	ends = {}  # each clip's body at its last frame, in the armature's frame (at)
-	finals = {}  # the keys of each clip made, for a clip that follows it (start, end)
 	s_rot = s_pos = C = l1 = l2 = K = None  # the source's rest (rest_from)
 	for path, clips in sources:
 		S, s_objs, s_acts = import_source(path)
@@ -220,7 +212,7 @@ def run(sources, keep=False):
 			**{f'tip_{ss}': W @ Matrix.Translation(S.data.bones[f'ball_{ss}'].tail_local) for ss in 'lr'}})
 		print('SOURCE', path.rsplit('/', 1)[1], 'bones', len(S.data.bones), 'scale', [round(x, 4) for x in W.to_scale()], 'pelvis', [round(x, 3) for x in s_pos['pelvis']], 'head', [round(x, 3) for x in s_pos['Head']], 'actions', len(s_acts))
 		for name, options in clips:
-			opt = {k: (v if k in ('start', 'end', 'at') else float(v)) for k, v in options.items()}
+			opt = {k: (v if k == 'at' else float(v)) for k, v in options.items()}
 			stance, gain, lift = opt.get('stance', 1.0), opt.get('gain', 1.0), opt.get('lift', 1.0)
 			alongside = math.radians(opt['alongside']) if 'alongside' in opt else None
 			assert len(s_acts) == 1, f'{path}: {len(s_acts)} actions, not one'
@@ -236,15 +228,12 @@ def run(sources, keep=False):
 				for ss in 'lr': out[f'tip_{ss}'] = W @ Matrix.Translation(S.pose.bones[f'ball_{ss}'].tail)
 				return out
 			if opt.get('tpose'):
-				# the source's first frame is a T pose: the rest the turns are taken from; from and to
-				# count the frames after it
+				# the source's first frame is a T pose: the rest the turns are taken from
 				tpose = True
 				rest_from(sample(f0))
 				f0 += 1
-			f0, f1 = f0 + int(opt.get('from', 0)), (f0 + int(opt['to']) if 'to' in opt else f1)
 			# the source's pose at every frame
 			samples = [sample(f) for f in range(f0, f1 + 1)]
-			if opt.get('reverse'): samples.reverse()
 			spread = abs(samples[0]['foot_l'].translation.x - samples[0]['foot_r'].translation.x)
 			rise = sum(sm['pelvis'].translation.z for sm in samples) / len(samples)
 			floor = {ss: min(sm[f'foot_{ss}'].translation.z for sm in samples) for ss in 'lr'}
@@ -459,7 +448,7 @@ def run(sources, keep=False):
 						if angle > math.pi: angle -= 2 * math.pi
 						basis[n][0] = mean @ Quaternion(axis, angle * gain)
 			# the arms out of the body and the ground (contact.py)
-			cleared = contact.clear(frames, body, bool(opt.get('cycle'))) if not name.startswith('_') else [0.0] * len(frames)
+			cleared = contact.clear(frames, body, bool(opt.get('cycle')))
 			# a loop's last frame is its first: what is left of the gap is spread over the last frames
 			if 'loop' in opt:
 				span = int(opt['loop'])
@@ -473,32 +462,6 @@ def run(sources, keep=False):
 						q = basis[n][0] @ (frames[-1][n][0].inverted() @ frames[0][n][0]) if k < span else frames[0][n][0]
 						basis[n] = [basis[n][0].slerp(q, w), basis[n][1] + (frames[0][n][1] - frames[-1][n][1]) * w] if k < span else [frames[0][n][0].copy(), frames[0][n][1].copy()]
 				print('  LOOP', name, 'closed over', span, 'frames: gap', round(math.degrees(gap), 2), 'deg (' + worst + ')', round(step * 1000, 1), 'mm')
-			# a clip that follows another begins at that clip's last frame (start=Clip), or ends at its
-			# first (end=Clip): its first or last `join` frames turn from that pose into its own
-			for key, at in (('start', 0), ('end', -1)):
-				if key not in opt: continue
-				other = finals[opt[key]][-1 if at == 0 else 0]
-				span = int(opt.get('join', 15))
-				for k in range(span):
-					i = k if at == 0 else len(frames) - 1 - k
-					w = k / span; w = w * w * (3 - 2 * w)
-					for n in ORDER:
-						q, loc = frames[i][n]
-						frames[i][n] = [other[n][0].slerp(q, w), other[n][1].lerp(loc, w)]
-				print('  JOINED', name, key, opt[key], 'over', span, 'frames')
-			# a join turns between two poses each out of the body, and may pass through it: the arms
-			# are cleared again, the frame shared with the other clip kept as it is, the HOLD frames
-			# after it turned by as much less as they are near (a smoothstep)
-			if ('start' in opt or 'end' in opt) and not name.startswith('_'):
-				hold = [1.0] * len(frames)
-				for key, at in (('start', 0), ('end', -1)):
-					if key not in opt: continue
-					for k in range(HOLD):
-						w = k / HOLD
-						hold[k if at == 0 else len(frames) - 1 - k] *= w * w * (3 - 2 * w)
-				again = contact.clear(frames, body, False, hold)
-				cleared = [a + b for a, b in zip(cleared, again)]
-			finals[name] = frames
 			ends[name] = body_end
 			new = bpy.data.actions.new(name)
 			assign(S, None)
@@ -522,7 +485,7 @@ def run(sources, keep=False):
 
 	# only the new clips (and those kept) stay
 	for a in list(bpy.data.actions):
-		if (a.name not in made and a.name not in kept) or a.name.startswith('_'): bpy.data.actions.remove(a)
+		if a.name not in made and a.name not in kept: bpy.data.actions.remove(a)
 	for pb in T.pose.bones:
 		pb.rotation_quaternion = Quaternion(); pb.location = Vector()
-	return {k: v for k, v in acted.items() if not k.startswith('_')}
+	return acted

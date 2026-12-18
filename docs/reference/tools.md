@@ -199,6 +199,7 @@ How the clips are made, the manifest and the comparison: `tools/characters/READM
 | Question | Tool |
 | --- | --- |
 | Rebuild the islanders' clips from the motion-capture takes the manifest names, and how each clip differs from its take (a bone turning faster, the body's speed, a hand's place) and which step explains it | `tools/characters/build-motions.mjs` |
+| Find where to cut the clips (a loop's two ends, the frames where one clip hands over to the next, nearest by the game's blend) and write them into the manifest | `tools/characters/build-motions.mjs --search` (the measure: `tools/characters/poses.mjs`) |
 | Cut a stretch or one stride cycle out of a motion-capture take, as a BVH at 30 frames a second | `tools/characters/cut.py` |
 | Repeat a build's Blender half from the plan it left | `tools/characters/blender/build.py` |
 
