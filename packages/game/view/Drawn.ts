@@ -22,7 +22,8 @@ import { Pose, type Posture, type Strides } from './Pose.ts';
 //   walked (or its walk's), so a body the rules sent off as it woke is caught up over a few strides;
 // - a view that begins with its islander resting shows the posture already taken (`fresh`).
 // Nothing here knows three.js: VillagerView.ts draws it, tools/game/verify-gait.mjs steps it with
-// the simulation and reads what it would draw.
+// the simulation and reads what it would draw, and the motion preview (app/motions/) steps it with a
+// body of its own (`step` reads only the body's place, facing and actions).
 
 /** Where a body rests while its islander does something at a place: in a posture (lying,
  * sitting), at a seat of its own (a point and the way it faces, walked to before the posture is
@@ -112,7 +113,7 @@ export class Drawn {
 	 * `above`: how high above the ground what stands there is to stand on (a bed's deck; else 0);
 	 * `kindOf`: the kind of place a place id names, for its work's movement.
 	 */
-	step( v: Readonly<Villager>, alpha: number, rest: Rest | null, dt: number, figure: Measures | null, ticksPerSecond: number, height: ( x: number, z: number ) => number, above: ( x: number, z: number ) => number = () => 0, kindOf?: ( place: unknown ) => string | undefined ): void {
+	step( v: Readonly<Pick<Villager, 'pos' | 'prev' | 'facing' | 'action' | 'last'>>, alpha: number, rest: Rest | null, dt: number, figure: Measures | null, ticksPerSecond: number, height: ( x: number, z: number ) => number, above: ( x: number, z: number ) => number = () => 0, kindOf?: ( place: unknown ) => string | undefined ): void {
 
 		const gait = this.gait, pose = this.pose;
 		const x = v.prev.x + ( v.pos.x - v.prev.x ) * alpha;

@@ -145,6 +145,7 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | Whether a plant built from tidewater's code (the broadleaf tree, its crowns' variants, the shrub, the fern, the banana, the coconut palm, the monstera, elephant ear, heliconia and bird of paradise) keeps tidewater's shape value for value | `tools/island/verify-plant-shapes.mjs` |
 | The parity views, their groups and their crop anchors | `tools/island/parity/views.mjs` |
 | The named clips | `tools/island/parity/clips.mjs` |
+| What an islander's clip does frame by frame over a stretch of it (a pose that jumps for a frame, a head that swings back), as one contact sheet of stills | `tools/island/motion-sheet.mjs` |
 | Whether a scene jump draws what a fresh load draws | `tools/island/verify-scene-jump.mjs` |
 | The world generator's chunks: determinism, seams, locality | `tools/island/verify-world-chunks.mjs` |
 | A world's name: the seed's text, the generator's seed and the generator's pinned version | `tools/island/verify-world-seed.mjs` |

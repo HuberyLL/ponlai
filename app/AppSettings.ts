@@ -5,7 +5,7 @@ import { GAME_SETTINGS } from '../packages/game/sim/index.ts';
 // The app's own URL options, every layer's options merged, and the app's reader.
 //
 // The app's own URL options (the island's view, the GUI, the tier's detection, the test scene, the
-// review page, the game's opening and the loading screen's debug view), declared as the render pipeline declares its own (render/Settings.ts, which holds
+// motion preview, the review page, the game's opening and the loading screen's debug view), declared as the render pipeline declares its own (render/Settings.ts, which holds
 // the rules of every table). `PAGE_SETTINGS` merges the four layers' tables: the entries (Boot.ts
 // through PageSettings.ts, ScenesBoot.ts) report the address's problems against it, and `settings`
 // here reads every layer's names. docs/reference/url-options.md explains each option
@@ -28,6 +28,11 @@ export const APP_SETTINGS = {
 	// debug
 	renderLook: { type: 'choice', default: 'the app\'s own', values: [ 'neutral', 'ponlai' ], debug: true, about: 'the look the render pipeline draws with, over the app\'s own: `neutral` (the render pipeline\'s) on the island\'s page, `ponlai` (the island\'s) on the test scenes\'' },
 	scene: { type: 'choice', default: 'none', values: [ 'ball', 'empty', 'sea', 'plants', 'instances', 'campfire' ], about: 'the test scene `scenes.html` shows' },
+	// the motion preview (motions.html)
+	motion: { type: 'choice', default: 'Idle', values: [ 'Idle', 'Walk', 'Jog', 'Reach', 'Kneel', 'SitDown', 'Sit', 'StandUp', 'LieDown', 'GetUp', 'sit', 'lie', 'walk' ], about: 'what `motions.html` plays: one of the islanders\' clips, or a sequence the game joins (`sit`, `lie`, `walk`)' },
+	motionView: { type: 'choice', default: 'three-quarter', values: [ 'front', 'side', 'top', 'three-quarter' ], about: 'the side `motions.html` looks at the islander from' },
+	joints: { type: 'switch', default: 'off', about: 'shows the islander\'s joints on `motions.html`' },
+	motionReport: { type: 'text', default: 'none', about: 'the address of a motion check\'s report, whose flags `motions.html` marks' },
 	// the page: the game, or the art-review scene
 	review: { type: 'switch', default: 'off (the game)', about: 'the art-review scene (one islander walking a loop, the GUI) instead of the game' },
 	opening: { type: 'choice', default: 'the title alone, or over the world one names', values: [ 'sea', 'title', 'play' ], about: 'where the game opens: the title alone before any world (`sea`), the title over the world (`title`), or straight into play' },

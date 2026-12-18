@@ -82,7 +82,9 @@ package's entry points (rule 11).
   assembly, with the island's stages in the assembly's slots. Its own parts are the camera views,
   the GUI and its share of the per-frame work, the scene jump and the debug handles that the tools
   drive. A second browser page (`app/scenes/`, loaded from `scenes.html`) assembles the render
-  pipeline alone into small test scenes, on the render pipeline's neutral data and look.
+  pipeline alone into small test scenes, on the render pipeline's neutral data and look. A third
+  (`app/motions/`, loaded from `motions.html`) assembles the render pipeline on the same neutral
+  data with one of the island's islanders, posed by the game's view, to preview its clips.
 
 ### Why the layers are split this way
 
@@ -155,6 +157,7 @@ The folders, with what each holds. For the files in a folder, run
 | --- | --- |
 | `app/` | The app layer: its entry module, its content for the render pipeline's assembly (the island's stages, its per-frame work, the scene jump and the debug handles), the layers' quality merged with the graphics menu's records, the title's page before any world with its backdrop, and the GUI. |
 | `app/scenes/` | The render pipeline's test scenes, a second browser page loaded from `scenes.html`. |
+| `app/motions/` | The motion preview, a third browser page loaded from `motions.html`: an islander playing its clips and the game's sequences of them. |
 | `packages/render/` | The render pipeline's stages, entry points, settings, quality tiers (its own table and options, and the merge every layer's go through), extension declarations and neutral inputs. |
 | `packages/render/assemble/` | The assembly: a running scene built from the render pipeline's stages and the caller's content, with its frame loop, scene jump, debug handles and browser host. |
 | `packages/render/sky/` | The atmosphere, the clouds, the day cycle, the weathers and the night sky. |

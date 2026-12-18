@@ -51,8 +51,8 @@ function licences(): Plugin {
 }
 
 // `vite build` ships the island's page alone; `--mode scenes` (the tools' previews, through
-// tools/project.mjs `serve.build`) adds the render pipeline's test scenes, which are ours to look
-// at.
+// tools/project.mjs `serve.build`) adds the render pipeline's test scenes and the motion preview,
+// which are ours to look at.
 export default defineConfig( ( { mode } ) => ( {
 	base: './',
 	// assets(): fills the git-ignored public/ from the assets release (tools/repo/vite-assets.mjs);
@@ -72,8 +72,9 @@ export default defineConfig( ( { mode } ) => ( {
 		chunkSizeWarningLimit: 1500,
 		// keep third-party licence notices ( /*! ... */ ) in the bundle
 		rolldownOptions: {
-			// the island's page, and with `--mode scenes` the test scenes' (app/scenes/)
-			input: mode === 'scenes' ? [ 'index.html', 'scenes.html' ] : [ 'index.html' ],
+			// the island's page, and with `--mode scenes` the test scenes' (app/scenes/) and the
+			// motion preview's (app/motions/)
+			input: mode === 'scenes' ? [ 'index.html', 'scenes.html', 'motions.html' ] : [ 'index.html' ],
 			output: {
 				comments: { legal: true },
 				// A chunk that is no entry of its own holds the code the page and its lazy parts
