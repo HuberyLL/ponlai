@@ -20,11 +20,13 @@ import type { TrampleWalker } from '../world/Trample.ts';
 // one skeleton. The parts are repainted in the island's palette as
 // vertex colours and merged into one skinned mesh. One walks a loop through the meadow; the walk
 // clip's rate follows its speed so feet do not slide.
-// Their clips are a file of their own on the same rig (`MOTIONS`), shared by every look: clips of
-// Quaternius's Universal Animation Library (CC0) carried over to the kit's rig, their legs solved
-// again so that the feet tread where the source's do, a standing clip's feet brought nearer
-// together and the walk's swing made larger, a chair's sit brought down onto the ground and the
-// getting up from lying played backwards to lie down. Every clip's fingers are curled a little
+// Their clips are a file of their own on the same rig (`MOTIONS`), shared by every look: the walk is
+// one stride of a captured person's brisk walk (CMU's motion capture database, CREDITS.md), cut
+// where the walk runs straight and even, held on the spot and blended at its end into the stride
+// before it, so it loops without a seam; the other clips are Quaternius's Universal Animation
+// Library (CC0). All are carried over to the kit's rig, their legs solved again so that the feet
+// tread where the source's do, a standing clip's feet brought nearer together, a chair's sit
+// brought down onto the ground and the getting up from lying played backwards to lie down. Every clip's fingers are curled a little
 // toward the palm and drawn a little together: the retarget leaves them at the rig's rest,
 // straight and fanned out, a flat open hand. The body's moves are scaled by the legs'
 // lengths, right for a stance but too deep for a body on the ground, so the sitting and lying

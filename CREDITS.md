@@ -94,6 +94,13 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   [itch.io](https://quaternius.itch.io/universal-animation-library-2), CC0-1.0:
   `public/characters/motions/` holds clips of them carried over to the kit's rig, and Ponlai's
   changes to them are MIT.
+- *CMU Graphics Lab Motion Capture Database*, Carnegie Mellon University,
+  [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu/), through Bruce Hahne's MotionBuilder-friendly BVH
+  release: free for all uses, and it may be included in products but not resold directly, even
+  converted. With the acknowledgement it asks for: the data used in this project was obtained from
+  mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217. The walk in
+  `public/characters/motions/` is one stride of its motion 07_12 (a brisk walk) carried over to the
+  kit's rig, and keeps these terms rather than Ponlai's.
 - *A single white feather closeup*, João Estevão Andrade de Freitas,
   [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:A_single_white_feather_closeup.jpg),
   public domain: `public/characters/hanming/textures/feather-atlas.png` and its copy in
