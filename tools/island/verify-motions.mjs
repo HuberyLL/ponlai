@@ -38,15 +38,22 @@
 // - posture: the head held turned to a side or tilted against the chest for a second, further
 //   than half of what a neck reaches. This limit is not the captures': a take whose skeleton was
 //   fitted with the head's frame turned holds its head so from its first frame to its last;
+// - tremor: a joint's place shaking (the head, the hands, the elbows, the knees, the feet, the
+//   body): its part above 4 Hz, as an rms over 0.5 s, more than the eye sees in a still figure
+//   (0.5 mm) plus a tenth of how far the joint travels in one period of 4 Hz at its own speed, so a
+//   moving joint may carry what a still one may not (TREMOR). Its limit is no capture's: the takes'
+//   measurement noise is shaking of this kind, which the clips' build filters out
+//   (tools/characters/README.md, The low-pass);
 // - pacing: each clip's length, the body's horizontal speed (most, mean, at each end, each second)
 //   and the share of time almost nothing moves are reported; tools/characters/motions.json, when
 //   it exists, gives limits per clip as `clips.<Name>.pacing` with `seconds` [shortest, longest],
 //   `still` (a share) and `ends` (m/s).
-// The limits are what ten raw motion captures reach (the CMU takes the clips were made from, read
-// at 120 frames a second from their own skeleton and sampled at 30), per group of bones (pelvis,
-// trunk, neck, head, upper arm, forearm, hand, thigh, shin, foot), times MARGIN (1.25). The walk's
-// and the jog's limits come from four gait takes, the others' from six: the gait takes' knees lock
-// straight and release at once, which reaches four times the turning a kneel or a sit's knee does.
+// The other limits are what ten raw motion captures reach (the CMU takes the clips were made from,
+// read at 120 frames a second from their own skeleton and sampled at 30), per group of bones
+// (pelvis, trunk, neck, head, upper arm, forearm, hand, thigh, shin, foot), times MARGIN (1.25).
+// The walk's and the jog's limits come from four gait takes, the others' from six: the gait takes'
+// knees lock straight and release at once, which reaches four times the turning a kneel or a sit's
+// knee does.
 // Places are measured in leg lengths. Each limit's comment says what it was read from. So a flag
 // is a fault the captures do not have: the retargeting, cutting and blending made it.
 //
@@ -55,9 +62,10 @@
 // copies of the clips held in memory (a one-frame knee kick, a head that starts turning at once, a
 // jump of the body, a quick nod in a loop's last 0.5 s, a loop's last frame off its first, a join
 // to a chest turned too far for a blend, the figure under the ground, lifted, a planted foot slid,
-// a knee bent sideways, a hand moved into the belly, a knee drawn up into the chest, a head tilted
-// for two seconds, a pacing table the clip misses) and checks
-// that each is flagged where it was planted, as a flag the shipped clips do not have there.
+// a knee bent sideways, the body shaking 4 mm at 7.5 Hz while it stands quietly, a hand moved into
+// the belly, a knee drawn up into the chest, a head tilted for two seconds, a pacing table the clip
+// misses: 15 faults) and checks that each is flagged where it was planted, as a flag the shipped
+// clips do not have there.
 //
 // Usage:
 //   node tools/island/verify-motions.mjs [--clip <Name>[,<Name>...]] [--motions <file.gltf>] [--report <file.json>]
@@ -180,6 +188,14 @@ const HEAD_TURN = 40, HEAD_TILT = 22, HELD = 1;
 // what counts as almost nothing moving, for the pacing: the body slower than this (m/s) and every
 // bone turning slower than this (deg/s)
 const STILL_SPEED = 0.05, STILL_TURN = 20;
+// tremor: the joints whose shaking the eye sees (the head, the hands at the knuckles, the elbows,
+// the knees, the feet and the body), and what of a place's motion counts as shaking: its part
+// above HZ (the place less its zero-phase low-pass), as an rms over WINDOW seconds. It may be
+// FLOOR metres, which the eye does not see (the motion preview draws the figure at about 2.5 mm a
+// pixel: a fifth of a pixel), plus SHARE of how far the joint travels in one period of HZ at its
+// own speed (the low-passed place's), since a shake that small hides in a moving joint's own
+// motion. None of it is read from the takes: their measurement noise is shaking of this kind
+const TREMOR = { joints: [ 'Head', 'Middle1.L', 'Middle1.R', 'LowerArm.L', 'LowerArm.R', 'LowerLeg.L', 'LowerLeg.R', 'Foot.L', 'Foot.R', 'Body' ], hz: 4, window: 0.5, floor: 0.0005, share: 0.1 };
 
 function scale( table ) {
 
@@ -585,6 +601,9 @@ function check( clips, rig, figure, table ) {
 
 		}
 
+		// shaking: a joint's place trembling above TREMOR.hz
+		report.tremor = tremor( clip, rig, posed, flag );
+
 		// the ground: the figure's lowest point, by the bone its vertices follow most
 		const n = figure.count;
 		let lowestFrame = [];
@@ -942,6 +961,78 @@ function merge( flags ) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Tremor
+
+/** Flags each joint of TREMOR.joints whose place shakes (its part above TREMOR.hz, an rms over
+ * TREMOR.window) more than its allowance, at the middle of each window over it; returns the worst
+ * share of the allowance, its joint and time. */
+function tremor( clip, rig, posed, flag ) {
+
+	const nb = rig.bones.length, F = clip.frames;
+	// a loop's last frame is its first: its places run on round the seam
+	const n = clip.loop ? F - 1 : F, w = Math.round( TREMOR.window * FPS );
+	let worst = { share: 0 };
+	for ( const name of TREMOR.joints ) {
+
+		const b = rig.byName.get( name );
+		const place = [ 0, 1, 2 ].map( ( c ) => Array.from( { length: n }, ( _, f ) => posed.wp[ ( f * nb + b ) * 3 + c ] ) );
+		const slow = place.map( ( x ) => lowpass( x, TREMOR.hz, clip.loop ) );
+		const at = ( f ) => clip.loop ? ( ( f % n ) + n ) % n : Math.min( Math.max( f, 0 ), n - 1 );
+		const shake = ( f ) => ( place[ 0 ][ f ] - slow[ 0 ][ f ] ) ** 2 + ( place[ 1 ][ f ] - slow[ 1 ][ f ] ) ** 2 + ( place[ 2 ][ f ] - slow[ 2 ][ f ] ) ** 2;
+		const speed = ( f ) => Math.hypot( ...slow.map( ( x ) => x[ at( f + 1 ) ] - x[ at( f - 1 ) ] ) ) / ( ( at( f + 1 ) - at( f - 1 ) || 2 ) * DT );
+		const starts = clip.loop ? n : Math.max( n - w + 1, 1 );
+		for ( let a = 0; a < starts; a ++ ) {
+
+			let sq = 0, v = 0;
+			for ( let k = 0; k < w; k ++ ) {
+
+				sq += shake( at( a + k ) );
+				v += speed( at( a + k ) );
+
+			}
+			const rms = Math.sqrt( sq / w ), limit = TREMOR.floor + TREMOR.share * v / w / TREMOR.hz;
+			const mid = at( a + ( w >> 1 ) );
+			if ( rms / limit > worst.share ) worst = { share: round( rms / limit ), bone: name, time: + ( mid / FPS ).toFixed( 3 ), value: + ( rms * 1000 ).toFixed( 2 ), limit: + ( limit * 1000 ).toFixed( 2 ) };
+			if ( rms > limit ) flag( clip, 'tremor', name, mid, rms * 1000, limit * 1000, 'mm', `shakes above ${ TREMOR.hz } Hz at ${ ( v / w ).toFixed( 2 ) } m/s` );
+
+		}
+
+	}
+	return worst;
+
+}
+
+/** A series low-passed at hz with no lag: a second-order Butterworth run forward and backward, its
+ * cut-off raised by 1 / 0.802 so the two passes fall 3 dB at hz (Winter, Biomechanics and Motor
+ * Control of Human Movement). A loop's series runs on round its end; another's ends are extended by
+ * odd reflection. Each pass starts settled on its first value. */
+function lowpass( xs, hz, loop ) {
+
+	const m = xs.length, pad = Math.min( m - 1, 3 * Math.round( FPS / hz ) );
+	const wc = Math.tan( Math.PI * hz / 0.802 / FPS ), d = 1 + Math.SQRT2 * wc + wc * wc;
+	const b0 = wc * wc / d, b1 = 2 * b0, b2 = b0, a1 = 2 * ( wc * wc - 1 ) / d, a2 = ( 1 - Math.SQRT2 * wc + wc * wc ) / d;
+	const ext = ( k ) => loop ? xs[ ( ( k % m ) + m ) % m ] : k < 0 ? 2 * xs[ 0 ] - xs[ Math.min( - k, m - 1 ) ] : k >= m ? 2 * xs[ m - 1 ] - xs[ Math.max( 2 * m - 2 - k, 0 ) ] : xs[ k ];
+	let ys = Array.from( { length: m + 2 * pad }, ( _, i ) => ext( i - pad ) );
+	for ( let pass = 0; pass < 2; pass ++ ) {
+
+		const x0 = ys[ 0 ], out = [];
+		let s1 = 0, s2 = 0;
+		for ( const x of ys ) {
+
+			const u = x - x0, y = b0 * u + s1;
+			s1 = b1 * u - a1 * y + s2;
+			s2 = b2 * u - a2 * y;
+			out.push( y + x0 );
+
+		}
+		ys = out.reverse();
+
+	}
+	return ys.slice( pad, pad + m );
+
+}
+
+// ---------------------------------------------------------------------------------------------
 // The figure's volumes and probes
 
 /** The rest pose's world places and turns; each bone's volume, and the vertices tested against them. */
@@ -1154,6 +1245,11 @@ function selfTest( shipped ) {
 			}
 
 		} },
+		{ rule: 'tremor', clip: 'Idle', bone: 'Body', frames: [ 5, 35 ], what: 'the body shaking 4 mm at 7.5 Hz for 1 s while it stands quietly', plant( c ) {
+
+			for ( let f = 5; f <= 35; f ++ ) c.t[ ( f * nb + B( 'Body' ) ) * 3 ] += 0.004 * Math.sin( 2 * Math.PI * 7.5 * f / FPS ) * ramp( f, 10, 30, 5 );
+
+		} },
 		{ rule: 'penetration', clip: 'Idle', bone: /^(Wrist|LowerArm)\.L$/, frames: [ 75, 85 ], what: 'the left hand reaching into the belly', plant( c ) {
 
 			// a few rounds of cyclic coordinate descent: the wrist to the spine's middle
@@ -1253,6 +1349,6 @@ const out = opts.report ?? path.join( outputDir( ROOT ), 'motions', 'verify-moti
 mkdirSync( path.dirname( out ), { recursive: true } );
 writeFileSync( out, JSON.stringify( { motions: opts.motions, model: MODEL, fps: FPS, table: table ? TABLE : null, flags, clips: reports.clips, joins: reports.joins }, null, '\t' ) + '\n' );
 for ( const f of flags ) console.log( `${ f.clip.padEnd( 8 ) } ${ f.rule.padEnd( 11 ) } ${ f.bone.padEnd( 14 ) } ${ f.time.toFixed( 2 ).padStart( 5 ) } s (frame ${ String( f.frame ).padStart( 3 ) }${ f.to > f.from ? `, ${ f.from.toFixed( 2 ) }-${ f.to.toFixed( 2 ) } s` : '' })  ${ f.value } ${ f.unit } > ${ f.limit }  ${ f.note ?? '' }` );
-for ( const [ name, r ] of Object.entries( reports.clips ) ) console.log( `${ name.padEnd( 8 ) } ${ r.seconds.toFixed( 2 ) } s, body speed most ${ r.bodySpeed.most } mean ${ r.bodySpeed.mean } first ${ r.bodySpeed.first } last ${ r.bodySpeed.last } m/s, still ${ ( r.stillShare * 100 ).toFixed( 0 ) } %, lowest ${ r.lowest } m${ r.groundSpeed !== undefined ? `, ground ${ r.groundSpeed } m/s` : '' }` );
+for ( const [ name, r ] of Object.entries( reports.clips ) ) console.log( `${ name.padEnd( 8 ) } ${ r.seconds.toFixed( 2 ) } s, body speed most ${ r.bodySpeed.most } mean ${ r.bodySpeed.mean } first ${ r.bodySpeed.first } last ${ r.bodySpeed.last } m/s, still ${ ( r.stillShare * 100 ).toFixed( 0 ) } %, lowest ${ r.lowest } m, shake ${ r.tremor.share } of its limit (${ r.tremor.bone } at ${ r.tremor.time } s)${ r.groundSpeed !== undefined ? `, ground ${ r.groundSpeed } m/s` : '' }` );
 console.log( `verify-motions: ${ flags.length } flags; report ${ path.relative( ROOT, out ) }` );
 process.exit( flags.length ? 1 : 0 );
