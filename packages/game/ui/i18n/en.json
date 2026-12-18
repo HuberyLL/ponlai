@@ -1080,7 +1080,7 @@
 			"plan": "Replace my whole plan with a new one. My hands and feet look to it as they work. {{most}} characters at most.",
 			"planText": "My plan",
 			"planFirst": "What my hands and feet do first, {{entries}} things at most",
-			"planNot": "What I am not doing for now. My hands and feet won't do what is here. {{entries}} things at most",
+			"planNot": "What I am not doing. My hands and feet leave alone what is here until I change my plan. {{entries}} things at most",
 			"write": "Replace one of my sheets of paper with a new one. What was on it is gone. A sheet holds {{most}} characters at most.",
 			"writeDocument": "Which sheet",
 			"writeText": "What is on the sheet"

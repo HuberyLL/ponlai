@@ -62,7 +62,7 @@ const FAULTS = [
 	[ 'words', 'sim/content/condition.ts', 'id: \'chilled\'', 'id: \'clammy\'', /no words for/ ],
 	[ 'back', 'brain/Reading.ts', 'for ( let n = 2; out.has( one ); n ++ ) one = this.words.t( \'build.copy\', { name, n } );', '', /told apart/ ],
 	[ 'back', 'brain/Reading.ts', 'given.to = back( listeners, given.to );', 'given.to = String( given.to );', /said to/ ],
-	[ 'back', 'brain/Reading.ts', 'given[ key ].map( ( name ) => back( plannable, name ) )', 'given[ key ]', /a plan of/ ],
+	[ 'back', 'brain/Reading.ts', 'given[ key ].flatMap( ( name ) => plannable.get( name as string ) ?? [] )', 'given[ key ]', /a plan of/ ],
 	[ 'back', 'brain/Reading.ts', 'given.document = back( documents, given.document );', 'given.document = String( given.document );', /writes/ ],
 	[ 'order', 'brain/Brain.ts', '${ day } ${ hour } ${ minute } ', '', /another moment/ ],
 	[ 'order', 'brain/Brain.ts', 'return [ ...ahead, ...rest', 'return [ ...rest', /in front/ ],
@@ -262,7 +262,8 @@ const parts = {
 		a.mind.documents = { self: '', origin: '', aim: '' };
 		for ( const document of write.schema.properties.document.enum ) assert.ok( put( 'write', { document, text: 'x' } ).ok, `he writes ${ document }` );
 		assert.deepEqual( Object.values( a.mind.documents ), [ 'x', 'x', 'x' ], 'each of the three' );
-		for ( const [ tool, args ] of [ [ 'plan', { text: 'x', not: [ 'nonsense' ] } ], [ 'write', { document: 'nonsense', text: 'x' } ], [ 'say', { words: 'x', to: 'nonsense' } ], [ 'dance', {} ], [ 'say', 'x' ], [ 'say', null ] ] ) assert.equal( put( tool, args ).ok, false, `${ tool } ${ JSON.stringify( args ) } is refused` );
+		assert.deepEqual( [ put( 'plan', { text: 'x', first: [ 'nonsense', labels[ 0 ] ] } ).ok, a.mind.plan.first.length ], [ true, 1 ], 'a plan keeps what it names and leaves out what it made up' );
+		for ( const [ tool, args ] of [ [ 'write', { document: 'nonsense', text: 'x' } ], [ 'say', { words: 'x', to: 'nonsense' } ], [ 'dance', {} ], [ 'say', 'x' ], [ 'say', null ] ] ) assert.equal( put( tool, args ).ok, false, `${ tool } ${ JSON.stringify( args ) } is refused` );
 		assert.ok( b );
 		return `${ names.length } things to do and ${ labels.length } names for a plan, each back as its own id and taken`;
 
@@ -330,8 +331,7 @@ const parts = {
 			status = 429;
 			await assert.rejects( failing.choose( p, a.id ) );
 			assert.deepEqual( waits.splice( 0 ), [ 2000 ], 'one answer and it is forgiven' );
-			status = 401;
-			await assert.rejects( failing.choose( p, a.id ), ( e ) => e.permanent );
+			for ( status of [ 451, 401 ] ) await assert.rejects( failing.choose( p, a.id ), ( e ) => e.permanent );
 			assert.deepEqual( waits, [], 'one that no waiting mends fails at once' );
 
 		} finally {

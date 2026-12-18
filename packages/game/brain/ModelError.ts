@@ -4,8 +4,9 @@
 // refusal of a key quotes some of it). What goes on from here into the game, a transcript or a
 // recording is only this: which model, the HTTP status, and a few words of ours.
 
-/** statuses that no waiting mends: the request, the key or the account is at fault */
-const PERMANENT: ReadonlySet<number> = new Set( [ 400, 401, 402, 403, 404, 413, 415, 422 ] );
+/** statuses that no waiting mends: the request, the key, the account or the country asked from is at
+ * fault */
+const PERMANENT: ReadonlySet<number> = new Set( [ 400, 401, 402, 403, 404, 413, 415, 422, 451 ] );
 
 export class ModelError extends Error {
 
@@ -14,7 +15,7 @@ export class ModelError extends Error {
 	/** whether asking again is of no use */
 	readonly permanent: boolean;
 
-	constructor( model: string, status: number | null, what = status === null ? 'no answer' : `HTTP ${ status }` ) {
+	constructor( model: string, status: number | null, what = status === null ? 'no answer' : status === 451 ? 'not served in the region this network is in (HTTP 451)' : `HTTP ${ status }` ) {
 
 		super( `${ model }: ${ what }` );
 		this.name = 'ModelError';

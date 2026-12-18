@@ -530,7 +530,8 @@ export const wordsReading: Reading = {
 
 	},
 
-	// (a name he made up goes through as he wrote it, and the game refuses it: sim/agent.ts `act`)
+	// (a name he made up goes through as he wrote it, and the game refuses it: sim/agent.ts `act`; but
+	// one in a plan's lists is left out, since the plan's words say it and the whole would be lost)
 	calls( p, calls ) {
 
 		const t = new Telling( p ), listeners = t.listeners(), plannable = t.plannable();
@@ -548,7 +549,7 @@ export const wordsReading: Reading = {
 
 			}
 			if ( tool === 'write' ) given.document = back( documents, given.document );
-			if ( tool === 'plan' ) for ( const key of [ 'first', 'not' ] satisfies ( keyof Plan )[] ) if ( Array.isArray( given[ key ] ) ) given[ key ] = given[ key ].map( ( name ) => back( plannable, name ) );
+			if ( tool === 'plan' ) for ( const key of [ 'first', 'not' ] satisfies ( keyof Plan )[] ) if ( Array.isArray( given[ key ] ) ) given[ key ] = given[ key ].flatMap( ( name ) => plannable.get( name as string ) ?? [] );
 			return { tool, args: given };
 
 		} );
