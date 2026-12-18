@@ -45,6 +45,9 @@ Contents: [Clips](#clips), [Pacing](#pacing), [Takes](#takes), [Cuts](#cuts), [S
   frames it finds into the clip's `range`; the measure is `tools/characters/poses.mjs` ([the
   manual](../../tools/characters/README.md#the-cuts)). A loop's `calm` and `work` set which
   gestures may stand out.
+- `tools/characters/cut.py` low-passes the take before it resamples it, at the clip's `smooth`
+  (6 Hz unless the manifest says otherwise); each clip's cut-off and its reason are in [the
+  manual](../../tools/characters/README.md#the-low-pass).
 
 ## Steps
 

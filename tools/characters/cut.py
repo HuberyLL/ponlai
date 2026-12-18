@@ -6,7 +6,7 @@ its MotionBuilder-friendly release (Y up, 120 frames a second, frame 0 a T pose)
 Blender, standard library only.
 
 Usage:
-  python3 tools/characters/cut.py <take.bvh> <out.bvh> [--range a,b [--loop] [--origin o] [--face d] [--rate r]] [--speed lo,hi] [--from f] [--to f] [--pick n] [--maxturn r] [--maxspread s] [--blend s] [--tpose] [--info file.json]
+  python3 tools/characters/cut.py <take.bvh> <out.bvh> [--range a,b [--loop] [--origin o] [--face d] [--rate r]] [--speed lo,hi] [--from f] [--to f] [--pick n] [--maxturn r] [--maxspread s] [--blend s] [--neutral a,b] [--smooth hz] [--tpose] [--info file.json]
 
 Options:
   --range a,b    frames a to b of the take as they are (a posture, a stand, work), held where the
@@ -23,6 +23,8 @@ Options:
   --maxturn r    a cycle's most turn, rad/s (99); --maxspread s: its most spread of speed (99)
   --blend s      seconds over which a loop's end turns into the frames before its start (0.35)
   --neutral a,b  the take's frames the neck's and the head's neutral is read over (all of it)
+  --smooth hz    low-passes the take at this cut-off before it is resampled (none): a Butterworth
+                 run forward and backward, each joint's turn as a quaternion (The low-pass, below)
   --tpose        the take's first frame (its T pose) is written before the cut, standing on the
                  take's floor (its ankles at a flat foot's height, below): retarget.py takes it as
                  the source's rest
@@ -50,6 +52,12 @@ offset, a fixed turn in the bone's own frame, and are taken out of every frame. 
 person may look down for a whole take. Read so, an actor whose head the fit left turned by a
 sixth of a circle stands at the take's end with a level head.
 
+The low-pass: the capture's measurement noise, a floor of turning spread up to 60 Hz, is taken out
+before the take is resampled to 30 frames a second (which would fold it into the clip). It filters
+the whole take after its T pose, so a cut has no edge effect; the searches read the take as it was
+captured, so they find the same frames with it or without it. How each clip's cut-off is chosen:
+tools/characters/README.md, The low-pass.
+
 Output: the BVH, and on stdout the ranked cycles (cycle mode), the frames cut, the floor and the
 rest's lift.
 
@@ -71,7 +79,7 @@ import math  # noqa: E402
 import re  # noqa: E402
 
 FLAGS = ('--tpose', '--loop')
-VALUED = ('range', 'origin', 'face', 'rate', 'speed', 'from', 'to', 'pick', 'maxturn', 'maxspread', 'blend', 'neutral', 'info')
+VALUED = ('range', 'origin', 'face', 'rate', 'speed', 'from', 'to', 'pick', 'maxturn', 'maxspread', 'blend', 'neutral', 'smooth', 'info')
 argv = sys.argv[1:]
 flags_all = [x[2:] for x in argv if x in FLAGS]
 args = [x for x in argv if x not in FLAGS]
@@ -229,11 +237,12 @@ BLEND = float(opt.get('blend', 0.35))  # seconds
 rootcols = byname['Hips']['channels']
 
 def raw(t):
-	# the take at a fractional frame, each channel interpolated (angles the short way)
+	# the take at a fractional frame (low-passed by --smooth: `motion`, below), each channel
+	# interpolated (angles the short way)
 	i = min(int(t), n - 2); u = t - i
 	row = []
-	for c in range(len(data[i])):
-		x0, x1 = data[i][c], data[i + 1][c]
+	for c in range(len(motion[i])):
+		x0, x1 = motion[i][c], motion[i + 1][c]
 		if c >= 3:
 			while x1 - x0 > 180: x1 -= 360
 			while x1 - x0 < -180: x1 += 360
@@ -358,6 +367,79 @@ def blend(r1, r2, u):
 		M = matrix(slerp(quat(M1), quat(M2), u))
 		for (k2, c), ang in zip(rc, euler(M, ''.join(c[0] for _, c in rc))): out[col + k2] = ang
 	return out
+
+# The low-pass (--smooth): the capture's measurement noise taken out of the take before it is
+# resampled. A take's turning holds a floor of noise above the few hertz a person's movement
+# reaches, and taking every fourth frame with no low-pass first would fold its 15-60 Hz part into
+# the clip as well. The practice of biomechanics: a second-order Butterworth low-pass run forward and
+# backward, fourth order in effect and with no lag, its cut-off raised by 1 / 0.802 so the two passes
+# together fall 3 dB at the cut-off asked for (Winter, Biomechanics and Motor Control of Human
+# Movement, 4th ed., 2009, ch. 3). Each joint's turn is filtered as a quaternion (its sign kept
+# continuous, each component filtered, the result renormalised) and the root's place by coordinate,
+# never the Euler channels, which wrap. The whole take after its T pose is filtered, its ends
+# extended by odd reflection, so a cut has no edge effect wherever it lies; the searches (the cycle's
+# strikes, the floor, the origin) read the take as captured, so they find the same frames.
+def butterworth(fc):
+	# a second-order low-pass's coefficients (b, a) at FPS, for a two-pass cut-off fc (Hz)
+	w = math.tan(math.pi * fc / 0.802 / FPS); k = math.sqrt(2); d = 1 + k * w + w * w
+	return [w * w / d, 2 * w * w / d, w * w / d], [2 * (w * w - 1) / d, (1 - k * w + w * w) / d]
+
+def filtfilt(xs, fc):
+	# xs filtered forward and backward, each end extended by odd reflection over three of the
+	# cut-off's periods; the filter starts settled on the extension's first value
+	(b0, b1, b2), (a1, a2) = butterworth(fc)
+	m = len(xs); pad = min(m - 1, 3 * round(FPS / fc))
+	ys = [2 * xs[0] - xs[k] for k in range(pad, 0, -1)] + xs + [2 * xs[-1] - xs[m - 1 - k] for k in range(1, pad + 1)]
+	for _ in range(2):
+		x0 = ys[0]; s1 = s2 = 0.0; out = []
+		for x in ys:
+			x -= x0; y = b0 * x + s1
+			s1 = b1 * x - a1 * y + s2; s2 = b2 * x - a2 * y
+			out.append(y + x0)
+		ys = out[::-1]
+	return ys[pad:pad + m]
+
+def nearest_euler(R, order, near):
+	# R's angles in this channel order, of its two solutions the one nearer the captured angles
+	# `near`, each angle carried to within 180 degrees of its own (so a frame's interpolation runs
+	# the way the take's did)
+	a, b, c = euler(R, order)
+	out = None
+	for cand in ([a, b, c], [a + 180, 180 - b, c + 180]):
+		cand = [x + 360 * round((y - x) / 360) for x, y in zip(cand, near)]
+		d = sum(abs(x - y) for x, y in zip(cand, near))
+		if out is None or d < out[0]: out = (d, cand)
+	return out[1]
+
+def lowpass(rows, fc):
+	# the take's rows after its T pose (row 0, kept as it is), low-passed at fc Hz
+	body = rows[1:]
+	out = [r[:] for r in body]
+	for j in joints:
+		col_, ch = j['col'], j['channels']
+		for k2, c in enumerate(ch):
+			if c.endswith('position'):
+				for r, y in zip(out, filtfilt([r[col_ + k2] for r in body], fc)): r[col_ + k2] = y
+		rc = [(k2, c) for k2, c in enumerate(ch) if c.endswith('rotation')]
+		if not rc: continue
+		qs = []
+		for r in body:
+			M = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+			for k2, c in rc: M = mul(M, rot(c[0], r[col_ + k2]))
+			q = quat(M)
+			if qs and sum(x * y for x, y in zip(q, qs[-1])) < 0: q = [-x for x in q]
+			qs.append(q)
+		comps = [filtfilt([q[i] for q in qs], fc) for i in range(4)]
+		order = ''.join(c[0] for _, c in rc)
+		for f, r in enumerate(out):
+			q = [comps[i][f] for i in range(4)]; m = math.sqrt(sum(x * x for x in q)); q = [x / m for x in q]
+			angles = nearest_euler(matrix(q), order, [body[f][col_ + k2] for k2, _ in rc])
+			for (k2, _), ang in zip(rc, angles): r[col_ + k2] = ang
+	return rows[:1] + out
+
+SMOOTH = float(opt.get('smooth', 0))
+motion = lowpass(data, SMOOTH) if SMOOTH > 0 else data
+if SMOOTH > 0: print(f'low-passed the take at {SMOOTH:g} Hz')
 
 # the seam: over the cut's last BLEND seconds, the frames turn into those just before its start
 # (the stride before), so its last frame is its first and the loop runs on without a jump

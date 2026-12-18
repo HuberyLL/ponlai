@@ -34,11 +34,12 @@ last build's file; `--out` writes elsewhere, `--no-export` writes no clip file. 
 
 For each clip, in the manifest's order:
 
-1. **Cut** (`cut.py`, plain Python): the take's stretch, resampled to 30 frames a second, with the
-   take's T pose first, standing where the take's feet stand flat. A `range` cut takes frames a to
-   b as they are (at `rate` times their pace), held where the `origin` clip's first frame stands
-   and turned to face forward there, or where the `at` clip ends; with `loop`, its last 0.35 s
-   turn into the frames before a, so it loops. A `cycle` cut searches the take for one stride
+1. **Cut** (`cut.py`, plain Python): the take's stretch, low-passed at the clip's `smooth` (The
+   low-pass) and resampled to 30 frames a second, with the take's T pose first, standing where
+   the take's feet stand flat. A `range` cut takes frames a to b as they are (at `rate` times
+   their pace), held where the `origin` clip's first frame stands and turned to face forward
+   there, or where the `at` clip ends; with `loop`, its last 0.35 s turn into the frames before
+   a, so it loops. A `cycle` cut searches the take for one stride
    (heel strike to heel strike) at a `speed`, the `pick`-th best, held on the spot and looped the
    same way; the search must land on the manifest's `range`. Before either, the take's neck and
    head are levelled: the fit of a skeleton to its actor can leave the head's own frame turned,
@@ -86,6 +87,7 @@ from the plan `build-motions.mjs` writes.
 | `retarget` | the retarget's options: `at` (a clip whose body's end this one starts at, facing as it does), `home`, `alongside`, `armsin`, `armsout`, `armsback`, `stance` (the feet's distance from the middle, times: the jog's 1.1 keeps our thighs, thicker than the runner's, from pressing into each other as they pass) |
 | `floor` | lift the body until its trunk and hips are out of the ground (a seat, a lying body) |
 | `fingers` | how far the fingers curl (1: the module's angles) |
+| `smooth` | the low-pass's cut-off before the take is resampled, in Hz (6; The low-pass) |
 | `pacing` | the clip's pacing, for the motion check to hold it to (Pacing); the search keeps its ends' speeds under `ends` |
 
 A clip named by `origin`, `at` or a search comes before the clip that names it.
@@ -116,6 +118,31 @@ Clips of one posture are cut from one take where it holds them all, so the figur
 down and rises in one person's way and ends near where it started: SitDown, StandUp, LieDown and
 GetUp from one take, standing at one `origin`; the sitting loop, from another take, starts `at`
 SitDown's end.
+
+## The low-pass
+
+A take holds the capture's measurement noise: a floor of turning spread up to 60 Hz, a few tenths
+of a degree in every joint, that the eye sees as trembling in a figure that stands still. The cut
+takes it out before resampling (which would otherwise fold its 15-60 Hz part into the clip): a
+Butterworth low-pass run forward and backward, as biomechanics filters captured motion (Winter,
+Biomechanics and Motor Control of Human Movement), each joint's turn as a quaternion and the root's
+place by coordinate, over the whole take so a cut has no edge. The searches read the take as
+captured, so the manifest's frames do not depend on the filter. The motion check's `tremor` rule
+judges what is left on the built clips.
+
+The cut-off is 6 Hz, the usual one for walking (Winter), unless a clip's `smooth` says otherwise.
+Each clip's is read from its stretch's spectrum: the joints' turning as velocity per band, against
+the floor the noise leaves in 10-20 Hz, where a person's movement has almost nothing. The cut-off
+lies above the bands that stand clear of the floor and below those that hold only the floor or a
+bump of noise on it:
+
+| Clip | Cut-off | Why |
+| --- | --- | --- |
+| Idle | 3 Hz | a quiet stand: above 2 Hz its turning is the floor's |
+| Sit | 3 Hz | a quiet sit, the same reading as the stand's |
+| Reach | 4 Hz | its work's rhythm, at about 3.5 Hz, stands clear and keeps four fifths of itself; a bump at 6-8 Hz, as large in the upper arm as in the forearm, is the arm's twist shared noisily between them; at 5 Hz the cut alone keeps nine tenths of the shake the motion check allows on the right hand |
+| Jog | 10 Hz | each foot strike has real content to about 12 Hz in the shins and feet; 10 Hz keeps most of it and takes two thirds out of what would fold back from above 15 Hz |
+| the rest | 6 Hz | their turning reaches the floor at 6 to 9 Hz, a few tenths of a degree above 6 Hz; Kneel's work rhythm, at about 3 and 6 Hz, keeps seven tenths of its 6 Hz part |
 
 ## Pacing
 

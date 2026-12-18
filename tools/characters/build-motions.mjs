@@ -374,10 +374,12 @@ const rate = ( c ) => c.rate ? [ '--rate', String( c.rate ) ] : [];
 // the frames a clip's neck and head are levelled over (cut.py --neutral): the whole take, or with
 // `neutral: "stretch"` the clip's own (a posture whose actor looks to one side throughout it)
 const neutral = ( c, a, b ) => c.neutral === 'stretch' ? [ '--neutral', `${ a },${ b }` ] : [];
-// a cut of a take, made once per spec; returns its BVH and what cut.py says it cut
+// a cut of a take, made once per spec (its low-pass's cut-off in its name); returns its BVH and what
+// cut.py says it cut
 function cut( take, args, tag ) {
 
-	const file = path.join( CUTS, `${ take }-${ tag }.bvh` );
+	const hz = args[ args.indexOf( '--smooth' ) + 1 ];
+	const file = path.join( CUTS, `${ take }-${ tag }-lp${ hz }.bvh` );
 	const info = file.replace( /\.bvh$/, '.json' );
 	const [ cmd, cargs ] = appPolicy( 'python3', [ '-I', path.join( HERE, 'cut.py' ), takePath( take ), file, ...args, '--tpose', '--info', info ] );
 	const r = spawnSync( cmd, cargs, { encoding: 'utf8' } );
@@ -388,6 +390,10 @@ function cut( take, args, tag ) {
 
 const smooth = ( u ) => u * u * ( 3 - 2 * u );
 const clamp = ( x ) => Math.min( Math.max( x, 0 ), 1 );
+// the low-pass's cut-off before a take is resampled (README, The low-pass): the clip's `smooth`, in
+// Hz, else SMOOTH; a clip and the stretch it is compared with are cut through the same filter
+const SMOOTH = 6;
+const smoothing = ( c ) => [ '--smooth', String( c.smooth ?? SMOOTH ) ];
 
 // per clip: its cut, the stretch of its take to compare with, the frames' rows and the steps active
 const made = {};
@@ -397,19 +403,19 @@ for ( const name of names ) {
 	let piece;
 	if ( c.cut === 'cycle' ) {
 
-		piece = cut( c.take, [ '--speed', c.speed.join( ',' ), '--pick', String( c.pick ?? 0 ) ], `cycle-${ c.speed.join( '-' ) }-${ c.pick ?? 0 }` );
+		piece = cut( c.take, [ '--speed', c.speed.join( ',' ), '--pick', String( c.pick ?? 0 ), ...smoothing( c ) ], `cycle-${ c.speed.join( '-' ) }-${ c.pick ?? 0 }` );
 		if ( piece.info.a !== c.range[ 0 ] || piece.info.b !== c.range[ 1 ] ) fail( 1, `${ name }: the cycle's search found frames ${ piece.info.a }-${ piece.info.b }, the manifest's range is ${ c.range.join( '-' ) }` );
 
 	} else if ( c.cut === 'range' ) {
 
 		const { origin, face } = placing[ name ];
 		if ( c.rate !== undefined && ! ( c.rate >= 1 && c.rate <= QUICKEST ) ) fail( 2, `${ name }: rate ${ c.rate } is not from 1 to ${ QUICKEST } (README, Pacing)` );
-		if ( c.neutral !== undefined && c.neutral !== 'stretch' ) fail( 2, `${ name }: neutral '${ c.neutral }' is not 'stretch' (README, The cut)` );
-		piece = cut( c.take, [ '--range', c.range.join( ',' ), '--origin', String( origin ), '--face', String( face ), ...( c.loop ? [ '--loop' ] : [] ), ...rate( c ), ...neutral( c, ...c.range ) ],
+		if ( c.neutral !== undefined && c.neutral !== 'stretch' ) fail( 2, `${ name }: neutral '${ c.neutral }' is not 'stretch' (README, The steps)` );
+		piece = cut( c.take, [ '--range', c.range.join( ',' ), '--origin', String( origin ), '--face', String( face ), ...( c.loop ? [ '--loop' ] : [] ), ...rate( c ), ...neutral( c, ...c.range ), ...smoothing( c ) ],
 			`${ c.range.join( '-' ) }-at-${ origin }${ face ? `-${ face }` : '' }${ c.loop ? '-loop' : '' }${ c.rate ? `-x${ c.rate }` : '' }${ c.neutral ? '-own' : '' }` );
 
 	} else fail( 2, `${ name }: cut '${ c.cut }' is neither cycle nor range` );
-	const reference = c.cut === 'range' && ! c.loop ? piece : cut( c.take, [ '--range', `${ piece.info.a },${ piece.info.b }`, ...rate( c ), ...neutral( c, ...c.range ) ], `${ piece.info.a }-${ piece.info.b }${ c.rate ? `-x${ c.rate }` : '' }${ c.neutral ? '-own' : '' }` );
+	const reference = c.cut === 'range' && ! c.loop ? piece : cut( c.take, [ '--range', `${ piece.info.a },${ piece.info.b }`, ...rate( c ), ...neutral( c, ...c.range ), ...smoothing( c ) ], `${ piece.info.a }-${ piece.info.b }${ c.rate ? `-x${ c.rate }` : '' }${ c.neutral ? '-own' : '' }` );
 	if ( reference.info.rows !== piece.info.rows ) fail( 1, `${ name }: the take's stretch has ${ reference.info.rows } rows, the cut ${ piece.info.rows }` );
 	const o = c.retarget;
 	const rows = [ ...Array( piece.info.rows ).keys() ];
@@ -439,6 +445,7 @@ for ( const name of names ) {
 		...( piece.info.cycle ? [ 'cut-cycle', 'cut-loop' ] : c.loop ? [ 'cut-loop' ] : [] ),
 		...( c.origin ? [ `origin=${ c.origin }` ] : [] ),
 		...( c.rate ? [ `rate=${ c.rate }` ] : [] ),
+		`smooth=${ c.smooth ?? SMOOTH }`,
 		...Object.entries( o ).map( ( [ k, v ] ) => v === true ? k : `${ k }=${ v }` ),
 		...( c.floor ? [ 'floor' ] : [] ) ];
 	const first = piece.info.a + ( piece.info.b - piece.info.a ) * rows[ 0 ] / ( piece.info.rows - 1 );

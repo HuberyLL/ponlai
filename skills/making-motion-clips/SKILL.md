@@ -53,6 +53,7 @@ clips and what each is for, and offer to write what you found as the binding whe
 | Join | The poses either side of each change of clip the character's code can make | Clips from different takes; a movement with no way in or out |
 | Ground | A part below the ground; the whole figure above it; a planted foot that slides | The floor set from the wrong point; a foot copied by angle onto a foot of another shape |
 | Penetration | A limb inside the trunk, the head or another limb | The character's build differs from the actor's |
+| Tremor | A joint's place shaking above a few hertz, more than the eye sees in a still figure plus a share of the joint's own travel | The capture's measurement noise, kept or folded in by resampling without a low-pass |
 | Joint | A knee or an elbow bent sideways or backwards | A retarget that copies turns a hinge cannot make |
 | Pacing | The clip's length, how long nothing moves, the speed at its ends, a gait's ground speed | A careful actor; a cut that keeps the preparation or the settling |
 
@@ -79,6 +80,12 @@ Choose each cut by pose distance over a short window, velocities included: a loo
 frame a clip hands over to the next. Record the frames found in the manifest. A loop is long
 enough that nothing in it stands out: measure the quickest gesture against the rest of the loop
 and reject a cut that keeps one.
+
+Low-pass each take before it is resampled, as biomechanics filters captured motion: a Butterworth
+run forward and backward, each joint's turn as a quaternion, never its Euler angles. Read each
+clip's cut-off from its stretch's spectrum: above the bands that stand clear of the noise's floor,
+below those that hold only the floor. A tremor rule judges what is left, and its limit comes from
+what the eye sees, never from the takes, whose noise is the tremor.
 
 ### 4. Retarget, each correction a named step (binding: Steps)
 
