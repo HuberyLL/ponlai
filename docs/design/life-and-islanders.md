@@ -478,8 +478,10 @@ before dawn. Someone close makes it dart backwards, as a lobster's tail flick do
   facing it, a leg stretched toward it. What heavy thing they carry is in their
   arms: a log or a culm on the right shoulder, stones before the chest.
 - Their motion never cuts or stops dead. A figure gathers speed, slows into its stop and rounds its
-  corners; its clips share its pose and pass into one another; its stride covers the ground it
-  covers, at any speed; it never slides in a posture, and catches up a few strides after one; and
-  its legs stay on its feet whatever is mixed (`packages/game/view/Drawn.ts`,
-  `packages/game/view/Gait.ts`, `packages/game/view/Pose.ts`, `packages/island/characters/Legs.ts`,
+  corners; its clips share its pose and pass into one another over a blend as long as the two
+  poses need, so no limb turns quicker than people turn it; its stride covers the ground it covers,
+  at any speed; it never slides in a posture, starts from rest out of one as a person does, and
+  catches up a few strides after it; and its legs stay on its feet whatever is mixed
+  (`packages/game/view/Drawn.ts`, `packages/game/view/Gait.ts`, `packages/game/view/Pose.ts`,
+  `packages/game/view/Blend.ts`, `packages/island/characters/Legs.ts`,
   `packages/island/characters/Arms.ts`).
