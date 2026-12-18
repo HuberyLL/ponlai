@@ -890,7 +890,8 @@
 			"held": "我上回看，{{place}}里有{{items}}。",
 			"empty": "{{place}}是空的。",
 			"wasEmpty": "我上回看，{{place}}是空的。",
-			"unseen": "我没看过{{place}}里有什么。"
+			"unseen": "我没看过{{place}}里有什么。",
+			"full": "已经满了，再放不下了。"
 		},
 		"need": {
 			"satiety": {
@@ -997,6 +998,8 @@
 			"started": "{{place}}烧起来了。",
 			"stopped": "{{place}}灭了。",
 			"done": "我做完了一件事：{{activity}}。",
+			"again": "这件事来来回回做了几回了。",
+			"often": "这件事来来回回做了好多回了。",
 			"failed": "我没做成：{{activity}}。",
 			"failedWhy": "我没做成：{{activity}}。{{why}}。",
 			"planned": "我改了我的打算。",

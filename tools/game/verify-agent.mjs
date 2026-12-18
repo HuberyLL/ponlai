@@ -104,6 +104,7 @@ const FAULTS = [
 	[ 'grove', 'sim/content/take.ts', '{ end: \'interrupted\', reason', '{ end: \'failed\', reason', /marked again/ ],
 	[ 'reach', 'sim/senses.ts', 'export const EARSHOT = 15;', 'export const EARSHOT = 19;', /said reaches/ ],
 	[ 'reach', 'sim/senses.ts', 'return call?.tool !== \'do\' || ! isUnaware', 'return true || ! isUnaware', /asleep/ ],
+	[ 'reach', 'sim/senses.ts', '{ event: e, ...again( v, e ) }', '{ event: e }', /remembered once/ ],
 	[ 'reach', 'sim/senses.ts', 'wrote: { by: [ \'self\' ], quiet: [ \'self\' ] }', 'wrote: { by: [ \'self\' ] }', /wrote has .* asked/ ],
 	[ 'waking', 'sim/Sim.ts', '		v.wake.due = false;\n', '', /nobody asks/ ],
 	[ 'waking', 'sim/senses.ts', '		v.wake.due = true;\n', '', /asked for what happened/ ],
@@ -530,6 +531,11 @@ const parts = {
 		assert.deepEqual( told( { kind: 'state', who: asleep.id, state: 'cold', on: true } ), [ [ 'asleep' ], [ 'asleep' ] ], 'its own body reaches a sleeper' );
 		for ( let n = 0; n < m.RECENT_KEPT + 5; n ++ ) sim.emit( { kind: 'said', tick: n, who, words: `w${ n }` } );
 		assert.deepEqual( [ near.recent.length, near.recent.at( - 1 ).event.words ], [ m.RECENT_KEPT, `w${ m.RECENT_KEPT + 4 }` ], 'the oldest forgotten' );
+		// an activity that ends as before counts, and what else there was is not pushed out by it
+		near.recent = near.recent.slice( - 2 );
+		for ( let n = 0; n < m.RECENT_KEPT; n ++ ) sim.emit( { kind: 'finished', tick: n, who: near.id, does: n % 2 ? 'drop' : 'pick', args: { item: 'stone' }, outcome: 'done' } );
+		assert.deepEqual( near.recent.map( ( r ) => [ r.event.does ?? r.event.kind, r.times ?? 1 ] ), [ [ 'said', 1 ], [ 'said', 1 ], [ 'pick', m.RECENT_KEPT / 2 ], [ 'drop', m.RECENT_KEPT / 2 ] ], 'going back and forth is remembered once, counted' );
+		assert.equal( m.perceive( sim, near ).recent.at( - 1 ).times, m.RECENT_KEPT / 2 );
 		return `${ kinds.length } kinds of event, to the one concerned, within ${ m.EARSHOT } and ${ m.SIGHT } m, or to all; ${ m.RECENT_KEPT } kept`;
 
 	},

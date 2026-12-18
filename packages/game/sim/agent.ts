@@ -96,8 +96,8 @@ export interface SeenPlace {
 export type PerceivedTime = GameTime;
 
 /** Something that happened to an islander or round it (senses.ts), when; `unread`: words of the
- * player's its mind has not read yet. */
-export interface RecentEvent { time: PerceivedTime; event: SimEvent; unread?: true }
+ * player's its mind has not read yet; `times`: how often by now, where more than once. */
+export interface RecentEvent { time: PerceivedTime; event: SimEvent; unread?: true; times?: number }
 
 /** What an islander perceives. */
 export interface Perception {
@@ -251,7 +251,7 @@ function sense( sim: Sim, body: Villager ): Perception {
 		answers: answersOf(),
 		supplies: suppliesKnown(),
 		atHand: here.map( ( p ) => ( { place: p.id, options: Object.keys( p.options ).filter( ( o ) => p.options[ o ].open( sim ) ) } ) ),
-		recent: body.recent.map( ( { event, unread } ) => unread ? { time: timeOf( event.tick, clock.startHour ), event, unread } : { time: timeOf( event.tick, clock.startHour ), event } ),
+		recent: body.recent.map( ( { event, ...more } ) => ( { time: timeOf( event.tick, clock.startHour ), event, ...more } ) ),
 		names: Object.fromEntries( [ ...sim.state.villagers, ...sim.state.systems.life.dead ].map( ( v ) => [ v.id, v.name ] ) ),
 		dead: body.knownDead,
 		activity: body.activity && { does: body.activity.does, args: body.activity.args },

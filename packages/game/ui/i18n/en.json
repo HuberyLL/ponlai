@@ -894,7 +894,8 @@
 			"held": "When I last looked, the {{place}} held {{items}}.",
 			"empty": "The {{place}} is empty.",
 			"wasEmpty": "When I last looked, the {{place}} was empty.",
-			"unseen": "I have never looked inside the {{place}}."
+			"unseen": "I have never looked inside the {{place}}.",
+			"full": "It is full, nothing more fits in."
 		},
 		"need": {
 			"satiety": {
@@ -1001,6 +1002,8 @@
 			"started": "The {{place}} caught fire and is burning.",
 			"stopped": "The {{place}} went out.",
 			"done": "I finished this: {{activity}}.",
+			"again": "I have done this a few times over by now.",
+			"often": "I have done this over and over, many times by now.",
 			"failed": "I couldn't do this: {{activity}}.",
 			"failedWhy": "I couldn't do this: {{activity}}. {{why}}.",
 			"planned": "I changed my plan.",

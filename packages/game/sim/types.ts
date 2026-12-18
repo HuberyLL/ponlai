@@ -105,8 +105,8 @@ export interface ActivityState {
 export interface StoreSeen { items: Items; room: number }
 
 /** Something that happened, as one who perceived it keeps it; `unread`: words of the player's its
- * mind has not read yet. */
-export interface Recent { event: SimEvent; unread?: true }
+ * mind has not read yet; `times`: an activity's, how often it has ended this way by now. */
+export interface Recent { event: SimEvent; unread?: true; times?: number }
 
 /** Why a mind is asked: the player spoke to it, or its own decision was to speak or to think. */
 export type MindReason = 'spoken-to' | 'speak' | 'think';

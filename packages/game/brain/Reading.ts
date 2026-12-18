@@ -2,6 +2,7 @@ import type { Choice } from '../sim/activities.ts';
 import type { Perception, RecentEvent, SeenPlace, ToolCall } from '../sim/agent.ts';
 import { ATTRIBUTES, PEAK } from '../sim/attributes.ts';
 import { DOCUMENTS, DOCUMENT_MOST, PLAN_ENTRIES, PLAN_MOST } from '../sim/mind.ts';
+import { weightOfKind } from '../sim/items.ts';
 import { CRITICAL_NEED } from '../sim/needs.ts';
 import { activityDef, activityDefs, buildingKind, needs, yieldsOf } from '../sim/registry.ts';
 import type { Items, Plan } from '../sim/types.ts';
@@ -26,7 +27,8 @@ import type { ToolText } from './Models.ts';
 //
 // - What he reads says what is so, and never what to do about it.
 // - What he feels and sees is told as a person would, never as a number: how hungry in five words,
-//   how many in three (one, a few, a lot), when by the part of the day.
+//   how many in three (one, a few, a lot), how often in two (some times, many), when by the part
+//   of the day.
 // - The language model reads who he is, his three documents, his plan, how things are now and what
 //   has happened, the last of it what woke him; he is not told why he was woken. The player's
 //   words he has not answered yet stand last of it, whatever came after them.
@@ -49,6 +51,8 @@ const RECENT_FOR_CHOICE = 10;
 const GRADES = [ [ 70, 'fine' ], [ 45, 'slight' ], [ CRITICAL_NEED, 'strong' ], [ 5, 'very' ] ] as const;
 /** an attribute this far from an ordinary adult's is one he knows himself by */
 const OUTSTANDING = 10;
+/** more times than this are many */
+const OFTEN = 4;
 /** the hours each part of the day begins at */
 const HOURS = [ [ 19, 'evening' ], [ 17, 'dusk' ], [ 14, 'afternoon' ], [ 11, 'noon' ], [ 7, 'morning' ], [ 5, 'dawn' ], [ 0, 'night' ] ] as const;
 /** what the rules' reasons come to, for one who feels them and does not read them */
@@ -268,8 +272,9 @@ class Telling {
 		if ( shows.supply !== undefined ) return this.sentences( [ this.say( `fire.${ ! shows.running ? 'out' : ( shows.stored as number ) > ( shows.most as number ) / 4 ? 'high' : 'low' }`, { place } ), shows.running && shows.warms ? this.say( 'fire.warm', { place: name } ) : '' ] );
 		if ( ! buildingKind( s.kind )?.capacity ) return '';
 		if ( shows.items === undefined ) return this.say( 'store.unseen', { place } );
-		const items = this.items( shows.items as Items );
-		return this.say( `store.${ shows.remembered ? items ? 'held' : 'wasEmpty' : items ? 'holds' : 'empty' }`, { place, items } );
+		// (full: without room for one more of what is in it)
+		const items = this.items( shows.items as Items ), full = Object.keys( shows.items as Items ).some( ( kind ) => weightOfKind( kind ) > ( shows.room as number ) );
+		return this.sentences( [ this.say( `store.${ shows.remembered ? items ? 'held' : 'wasEmpty' : items ? 'holds' : 'empty' }`, { place, items } ), full ? this.say( 'store.full' ) : '' ] );
 
 	}
 
@@ -337,7 +342,7 @@ class Telling {
 	}
 
 	// an event as he tells it; empty for one he has no words for
-	private event( { event: e }: RecentEvent ): string {
+	private event( { event: e, times = 1 }: RecentEvent ): string {
 
 		const me = this.p.self.id, { player } = this.p.called;
 		switch ( e.kind ) {
@@ -368,8 +373,8 @@ class Telling {
 				// (what he handed over is told as that: `gave`)
 				if ( e.outcome === 'interrupted' || ( e.does === 'give' && e.outcome === 'done' ) ) return '';
 				const activity = this.activity( e.does, e.args ), why = WHY.find( ( [ reason ] ) => reason.test( e.reason ?? '' ) )?.[ 1 ];
-				if ( e.outcome === 'done' ) return this.say( 'happened.done', { activity } );
-				return why ? this.say( 'happened.failedWhy', { activity, why: this.say( `why.${ why }` ) } ) : this.say( 'happened.failed', { activity } );
+				const told = e.outcome === 'done' ? this.say( 'happened.done', { activity } ) : why ? this.say( 'happened.failedWhy', { activity, why: this.say( `why.${ why }` ) } ) : this.say( 'happened.failed', { activity } );
+				return this.sentences( [ told, times > OFTEN ? this.say( 'happened.often' ) : times > 1 ? this.say( 'happened.again' ) : '' ] );
 
 			}
 			case 'planned': return this.say( 'happened.planned' );
