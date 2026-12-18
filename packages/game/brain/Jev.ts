@@ -23,9 +23,9 @@ const ADDRESS = 'https://api.typesafe.ai/v1/systemone';
 /** how long an answer may take (ms): it comes in well under a second */
 const PATIENCE = 20_000;
 
-/** A question: one of some options, by name with what each means, or how likely something is. */
+/** A question: one of some options, by name with what there is to add to it (null: nothing), or how likely something is. */
 export type Question =
-	| { type: 'choice'; instructions: string; criteria: Record<string, string> }
+	| { type: 'choice'; instructions: string; criteria: Record<string, string | null> }
 	| { type: 'noul'; instructions: string; criteria?: { true: string; false: string } };
 
 export interface DecideRequest { state: string | Record<string, unknown>; questions: Record<string, Question> }

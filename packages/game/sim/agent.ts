@@ -2,6 +2,8 @@ import { ACTIONS, refuse, run } from './actions.ts';
 import type { Tool } from './actions.ts';
 import { choicesFor, choose, interruptActivity } from './activities.ts';
 import type { Choice } from './activities.ts';
+import { ATTRIBUTES, attributeNow } from './attributes.ts';
+import type { Attributes } from './attributes.ts';
 import { timeOf } from './clock.ts';
 import type { GameTime } from './clock.ts';
 import type { SimEvent } from './events.ts';
@@ -99,8 +101,8 @@ export interface RecentEvent { time: PerceivedTime; event: SimEvent; unread?: tr
 export interface Perception {
 	/** the day counted from 1, and the time of day to the minute */
 	time: PerceivedTime;
-	/** who it is: its age in whole years */
-	self: { id: EntityId; name: string; sex: Villager[ 'sex' ]; age: number };
+	/** who it is: its age in whole years, its attributes as they are now (attributes.ts), whole */
+	self: { id: EntityId; name: string; sex: Villager[ 'sex' ]; age: number; attributes: Attributes };
 	/** what is in sight and what it knows of, the nearest first */
 	seen: SeenPlace[];
 	/** the work known to everyone: the unfinished sites, then the player's marks (work.ts) */
@@ -236,7 +238,7 @@ function sense( sim: Sim, body: Villager ): Perception {
 	const clock = sim.state.systems.clock;
 	return structuredClone( {
 		time: timeOf( clock.tick, clock.startHour ),
-		self: { id: body.id, name: body.name, sex: body.sex, age: Math.floor( ageOf( body, clock.tick ) ) },
+		self: { id: body.id, name: body.name, sex: body.sex, age: Math.floor( ageOf( body, clock.tick ) ), attributes: Object.fromEntries( ATTRIBUTES.map( ( id ) => [ id, Math.round( attributeNow( body, id, clock.tick ) ) ] ) ) as Attributes },
 		seen,
 		work: workOf( sim, on, body.id ),
 		answers: answersOf(),
