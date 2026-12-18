@@ -110,7 +110,7 @@ const parts = {
 			let wrong = null;
 			const look = ( p ) => {
 
-				const decide = r.wordsReading.decide( p, p.can ).request, write = r.wordsReading.write( p );
+				const decide = r.wordsReading.decide( p, p.can ).request, write = r.wordsReading.write( p, [] );
 				// (what was said and written is someone's own, whatever is in it)
 				let all = [ ...Object.entries( decide.state ).flat(), ...Object.values( decide.questions ).flatMap( ( q ) => [ q.instructions, ...Object.entries( q.criteria ).flat() ] ), write.instructions, write.prompt, ...JSON.stringify( write.tools ).matchAll( /"(?:description)":"([^"]*)"|"enum":\[([^\]]*)\]/g ) .map( ( m ) => m[ 1 ] ?? m[ 2 ] ) ].filter( Boolean ).join( '\n' );
 				for ( const words of spoken ) all = all.replaceAll( `“${ words }”`, '' );
@@ -216,7 +216,7 @@ const parts = {
 		assert.equal( Object.keys( r.wordsReading.decide( p, [ p.can[ 0 ], { ...p.can[ 0 ] } ] ).request.questions.next.criteria ).length, 2, 'two that read alike are told apart' );
 		assert.deepEqual( new Set( names.map( ( name ) => ids.get( name ) ) ), new Set( p.can.map( ( c ) => c.id ) ), 'and comes back as its id' );
 		const put = ( tool, args ) => r.act( sim, a.id, r.wordsReading.calls( p, [ { tool, args } ] ), 'mind' )[ 0 ];
-		const { say, plan, write } = r.wordsReading.write( p ).tools;
+		const { say, plan, write } = r.wordsReading.write( p, [] ).tools;
 		for ( const to of say.schema.properties.to.enum ) {
 
 			const [ call ] = r.wordsReading.calls( p, [ { tool: 'say', args: { words: 'x', to } } ] );
@@ -233,15 +233,15 @@ const parts = {
 
 		}
 		// what a plan names reads as it was chosen
-		assert.ok( r.wordsReading.write( r.perceive( sim, a ) ).prompt.includes( labels.at( - 1 ) ), 'and reads back as it was named' );
+		assert.ok( r.wordsReading.write( r.perceive( sim, a ), [] ).prompt.includes( labels.at( - 1 ) ), 'and reads back as it was named' );
 		// what he is at is told, whatever his plan has since taken off the list
 		const pines = sim.resources.list.filter( ( y ) => y.kind === 'pine' ).slice( 0, 4 );
 		a.mind.plan = { text: 'x', first: [], not: [] };
 		a.activity = { does: 'take', args: { way: 'fell', place: pines[ 0 ].id }, since: 0, did: {}, ran: false, misses: 0 };
-		const at = r.wordsReading.write( r.perceive( sim, a ) ).prompt;
+		const at = r.wordsReading.write( r.perceive( sim, a ), [] ).prompt;
 		a.mind.plan.not = [ 'take' ];
 		const nowOf = ( text ) => /# 此刻\n\n([^]*?)\n\n#/.exec( text )[ 1 ].split( '\n' )[ 0 ];
-		assert.equal( nowOf( r.wordsReading.write( r.perceive( sim, a ) ).prompt ), nowOf( at ), 'what he is at is told whatever the plan sets aside' );
+		assert.equal( nowOf( r.wordsReading.write( r.perceive( sim, a ), [] ).prompt ), nowOf( at ), 'what he is at is told whatever the plan sets aside' );
 		a.activity = null;
 		// an entry of the plan whose mark is gone does not take the name of one there is
 		session.unmark( pines[ 0 ].id );
@@ -256,7 +256,7 @@ const parts = {
 		const [ , , c ] = sim.state.villagers;
 		a.knownDead = [ c.id ];
 		b.pos = { x: a.pos.x + 17, z: a.pos.z };
-		const off = r.wordsReading.write( r.perceive( sim, a ) );
+		const off = r.wordsReading.write( r.perceive( sim, a ), [] );
 		assert.ok( off.instructions.includes( `${ c.name }已经死了` ) && ! off.prompt.includes( `看不见${ c.name }` ), 'the dead are told as dead' );
 		assert.ok( ! off.tools.say.schema.properties.to.enum.includes( b.name ), 'one too far off to hear is not spoken to by name' );
 		a.mind.documents = { self: '', origin: '', aim: '' };
@@ -291,7 +291,7 @@ const parts = {
 		session.setAgent( { choose: () => ( {} ), think: () => new Promise( () => {} ) } );
 		session.speak( 'a question', [ a.id ] );
 		r.act( sim, a.id, [ { tool: 'plan', args: { text: 'after' } } ] );
-		const { prompt } = r.wordsReading.write( r.perceive( sim, a ) );
+		const { prompt } = r.wordsReading.write( r.perceive( sim, a ), [] );
 		assert.ok( prompt.split( '\n\n' ).at( - 2 ).endsWith( 'a question”' ), 'the player\'s unread words stand last, whatever came after' );
 		return `${ firsts.size } things each first ${ Math.min( ...firsts.values() ) } to ${ Math.max( ...firsts.values() ) } times of ${ rounds }`;
 
@@ -306,6 +306,9 @@ const parts = {
 		assert.equal( ( await brain( 0.8, 0.9 ).choose( p, a.id ) ).mind, 'think', 'of two wishes the likelier goes' );
 		const heard = { ...p, recent: [ { time: p.time, event: { kind: 'said', tick: 0, who: 'player', words: 'x' }, unread: true } ] };
 		assert.equal( ( await brain( 0.9, 0.9 ).choose( heard, a.id ) ).mind, undefined, 'words of the player have the mind asked once, not twice' );
+		const last = ( seen, why ) => r.wordsReading.write( seen, why ).prompt.split( '\n\n' ).at( - 1 );
+		assert.equal( new Set( [ last( p, [ 'think' ] ), last( p, [ 'speak' ] ), last( heard, [ 'spoken-to' ] ) ] ).size, 3, 'the page ends on what he stopped for' );
+		assert.equal( last( heard, [ 'speak', 'spoken-to' ] ), last( heard, [ 'spoken-to' ] ), 'the player\'s words first' );
 		assert.ok( p.can.some( ( c ) => c.id === r.shuffled( p )[ 0 ].id ) );
 		// the waits, read from the timers it sets
 		const waits = [], real = globalThis.setTimeout;

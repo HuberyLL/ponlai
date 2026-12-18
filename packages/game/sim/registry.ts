@@ -433,10 +433,10 @@ export function states(): readonly StateDef[] {
 
 }
 
-/** The ways of taking from a kind of resource, in the order registered. */
-export function yieldsOf( kind: string ): readonly YieldDef[] {
+/** The ways of taking from a kind of resource, or from any, in the order registered. */
+export function yieldsOf( kind?: string ): readonly YieldDef[] {
 
-	return YIELDS.filter( ( y ) => y.of === kind );
+	return kind === undefined ? YIELDS : YIELDS.filter( ( y ) => y.of === kind );
 
 }
 

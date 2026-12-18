@@ -46,7 +46,7 @@ export interface Reading {
 	/** the three questions, the list in the order given; the options' names with their ids */
 	decide( p: Perception, list: readonly Choice[] ): { request: DecideRequest; ids: ReadonlyMap<string, string> };
 	/** everything the mind reads, and its tools */
-	write( p: Perception ): Omit<WriteRequest, 'model'>;
+	write( p: Perception, why: readonly MindReason[] ): Omit<WriteRequest, 'model'>;
 	/** the calls the mind made, as the game's (sim/agent.ts TOOLS) */
 	calls( p: Perception, calls: Written[ 'calls' ] ): ToolCall[];
 }
@@ -86,9 +86,9 @@ export class Brain implements Agent {
 
 	}
 
-	async think( p: Perception, who: EntityId, _why: readonly MindReason[] ): Promise<ToolCall[]> {
+	async think( p: Perception, who: EntityId, why: readonly MindReason[] ): Promise<ToolCall[]> {
 
-		const { model } = p.mind, read = this.options.reading.write( p );
+		const { model } = p.mind, read = this.options.reading.write( p, why );
 		const { calls, text, usage } = await this.ask( model, () => this.options.write( { model, ...read } ) );
 		this.options.asked?.( who, 'mind', { model, read, said: { calls, text }, usage } );
 		return this.options.reading.calls( p, calls );

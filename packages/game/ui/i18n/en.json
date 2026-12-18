@@ -801,6 +801,7 @@
 			"empty": "(empty)",
 			"line": "- {{when}}: {{what}}",
 			"turn": "I stop and think for a moment. What I have to say, I say now. What I want to change, I change now.",
+			"speak": "I stop what I am doing to say something. What I want to change, I change as well.",
 			"answer": "{{player}} is waiting for my answer, so I speak up now."
 		},
 		"self": {
@@ -822,6 +823,7 @@
 			"born": "I was born on this island. We who live here call ourselves {{people}}. I also know {{names}}.",
 			"bornAlone": "I was born on this island. We who live here call ourselves {{people}}.",
 			"dead": "Dead now: {{names}}.",
+			"food": "For food and drink the island has only {{items}}.",
 			"player": "There is someone we call {{player}}. Nobody has ever seen {{player}}, we only hear the voice, and we hear it clearly however far away we are. The marks on the ground are from {{player}} too: what to build and what to fell, for everyone to see. Trees and bamboo can be felled only where there is a mark. When {{player}} speaks to me I always say something back, willing or not. {{player}} hears me wherever either of us is.",
 			"mind": "My hands and feet get on with the work while I think my own thoughts. When I want to say something I say it. People near me hear it, people far off don't. When I have nothing to say, I say nothing.",
 			"papers": "I have three sheets of paper: “{{self}}”, “{{origin}}” and “{{aim}}”. Nobody but me writes on them. I change whichever I like, or leave them be. I forget things that happened long ago. What is on the paper stays.",
@@ -1072,11 +1074,11 @@
 		},
 		"ask": {
 			"next": "Which of these do I do next? `{{plan}}` is what I decided for myself. `{{now}}` is how things are.",
-			"speak": "There is something I want to say now.",
-			"speakYes": "Someone just spoke to me; or something just happened that I want to tell; or I have something to ask someone, or need help with; or I have not talked with those beside me for a long while.",
-			"speakNo": "I have nothing to say; or what there was to say I have just said; or nobody is beside me.",
+			"speak": "There is something I want to say to someone now.",
+			"speakYes": "There is: what someone said I want to answer, what just happened I want to tell, I want to ask someone something, or we have not talked for a long while and I want to chat with those beside me.",
+			"speakNo": "There is not; or what there was to say I have just said; or I have just thought, and there is nothing to say.",
 			"think": "I want to stop and think.",
-			"thinkYes": "Something out of the ordinary just happened; or what `{{plan}}` says is done; or how things are no longer fits `{{plan}}`.",
+			"thinkYes": "Something out of the ordinary just happened; or what `{{plan}}` says is done; or how things are no longer fits `{{plan}}`; or I am badly hungry or thirsty, and going by `{{plan}}` will not help.",
 			"thinkNo": "I have just thought; or what just happened was ordinary, and I go on by `{{plan}}`."
 		},
 		"tool": {
@@ -1087,7 +1089,7 @@
 			"plan": "Replace my whole plan with a new one. My hands and feet look to it as they work. {{most}} characters at most.",
 			"planText": "My plan",
 			"planFirst": "What my hands and feet do first, {{entries}} things at most",
-			"planNot": "What I am not doing. My hands and feet leave alone what is here until I change my plan. {{entries}} things at most",
+			"planNot": "What I am not doing. My hands and feet leave alone what is here, however hungry or thirsty I am, until I change my plan. {{entries}} things at most",
 			"write": "Replace one of my sheets of paper with a new one. What was on it is gone. A sheet holds {{most}} characters at most.",
 			"writeDocument": "Which sheet",
 			"writeText": "What is on the sheet"

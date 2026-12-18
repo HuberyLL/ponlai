@@ -4,7 +4,7 @@ import { ATTRIBUTES, PEAK } from '../sim/attributes.ts';
 import { DOCUMENTS, DOCUMENT_MOST, PLAN_ENTRIES, PLAN_MOST } from '../sim/mind.ts';
 import { weightOfKind } from '../sim/items.ts';
 import { CRITICAL_NEED } from '../sim/needs.ts';
-import { activityDef, activityDefs, buildingKind, needs, yieldsOf } from '../sim/registry.ts';
+import { activityDef, activityDefs, buildingKind, itemKinds, needs, yieldsOf } from '../sim/registry.ts';
 import type { Items, Plan } from '../sim/types.ts';
 import { activitySentence } from '../ui/data/activities.ts';
 import type { Naming } from '../ui/data/activities.ts';
@@ -25,24 +25,28 @@ import type { ToolText } from './Models.ts';
 // (Masumori et al. 2026, arXiv 2606.31046), whose agents read files they wrote themselves, with the
 // assistant's framing taken away.
 //
-// - What he reads says what is so, and never what to do about it.
+// - What he reads says what is so, and never what to do about it. So it says what there is to eat
+//   and drink here: a small model not told so set the coconuts aside, went to the fire for water
+//   and all but died of thirst.
 // - What he feels and sees is told as a person would, never as a number: how hungry in five words,
 //   how many in three (one, a few, a lot), how often in two (some times, many), when by the part
 //   of the day.
 // - The language model reads who he is, his three documents, his plan, how things are now and what
-//   has happened, the last of it what woke him; he is not told why he was woken. The player's
-//   words he has not answered yet stand last of it, whatever came after them.
-// - One line of his own follows, that what he has to say he says now, or that the player waits for
-//   his answer (`page.turn`, `page.answer`): without it a small model now and then takes the pages
-//   for a file someone handed it and asks what to do with them, or thinks it over and says nothing.
+//   has happened. The player's words he has not answered yet stand last of it, whatever came after
+//   them.
+// - One line of his own follows, what he stopped for: the player waits for his answer, he is about
+//   to speak, or he thinks (`page.answer`, `page.speak`, `page.turn`). Without it a small model now
+//   and then takes the pages for a file someone handed it and asks what to do with them; and one
+//   who wished to speak, not told so, says nothing and wishes it again a moment later.
 // - The decision model reads his plan, how things are now and the last few things that happened
 //   (RECENT_FOR_CHOICE), since what has no part in a question misleads it; it alone reads that
-//   nobody has talked for a while, which a language model would open every talk with. Its options are the
-//   sentences the player reads on his card, so nothing means one thing to the one and another to
-//   the other.
+//   nobody has talked for a while, which a language model would open every talk with. Its options
+//   are the sentences the player reads on his card, so nothing means one thing to the one and
+//   another to the other.
 // - Several places of a kind are numbered alike wherever he reads of them.
 // - What the plan sets aside or puts first he names in words too: a kind of thing to do (`group`)
-//   or one thing on his list.
+//   or one thing on his list. Gathering names all it gives: a small model that set it aside did not
+//   know the coconuts went with it.
 // - What has no words of its own (a kind of event, a state, a reason) is left out, and an item or a
 //   building shows its id, as in the interface.
 
@@ -220,6 +224,7 @@ class Telling {
 		return [
 			this.sentences( [ this.say( 'self.who', { name: self.name, age: self.age, sex: this.say( `self.${ self.sex }` ) } ), ...build ] ),
 			this.sentences( [ others ? this.say( 'self.born', { people, names: others } ) : this.say( 'self.bornAlone', { people } ), dead.length > 0 ? this.say( 'self.dead', { names: this.people( dead ) } ) : '' ] ),
+			this.say( 'self.food', { items: this.list( itemKinds().filter( ( { answers } ) => answers ).map( ( { id } ) => this.item( id ) ) ) } ),
 			this.say( 'self.player', { player } ),
 			this.say( 'self.mind' ),
 			this.say( 'self.papers', documents ),
@@ -457,9 +462,9 @@ class Telling {
 		const [ does, ...values ] = entry.split( ' ' ), args = activityDef( does )?.args ?? [];
 		if ( values.length < args.length ) {
 
-			const { lookup } = this.words, whole = lookup( this.groupKey( entry ), '' );
+			const whole = this.words.lookup( this.groupKey( entry ), '' );
 			const what = values.map( ( value, i ) => args[ i ] === 'place' ? this.place( value ) : args[ i ] === 'item' ? this.item( value ) : '' ).filter( Boolean );
-			return whole || ( what.length > 0 ? this.say( 'group.part', { group: this.group( does ), what: this.list( what ) } ) : this.group( does ) );
+			return whole || what.length === 0 ? this.group( whole ? entry : does ) : this.say( 'group.part', { group: this.label( does ), what: this.list( what ) } );
 
 		}
 		return this.activity( does, Object.fromEntries( args.map( ( name, i ) => [ name, values[ i ] ] ) ) );
@@ -472,9 +477,19 @@ class Telling {
 
 	}
 
-	private group( entry: string ): string {
+	private label( entry: string ): string {
 
 		return this.words.lookup( this.groupKey( entry ), this.say( 'group.other' ) );
+
+	}
+
+	// a group of things to do; one of taking from the land with all it takes
+	private group( entry: string ): string {
+
+		const [ does, way ] = entry.split( ' ' ), group = this.label( entry );
+		if ( activityDef( does )?.args[ 0 ] !== 'way' ) return group;
+		const items = new Set( yieldsOf().filter( ( y ) => way === undefined || y.id === way ).map( ( y ) => this.item( y.item ) ) );
+		return this.say( 'group.part', { group, what: this.list( [ ...items ] ) } );
 
 	}
 
@@ -536,7 +551,7 @@ export const wordsReading: Reading = {
 
 	},
 
-	write( p ) {
+	write( p, why ) {
 
 		const t = new Telling( p ), part = ( title: string, body: string ) => `${ title }\n\n${ body || t.say( 'page.empty' ) }`;
 		const names = [ ...t.plannable().keys() ], entries = ( description: string ) => ( { type: 'array', description, items: { type: 'string', enum: names } } );
@@ -547,7 +562,7 @@ export const wordsReading: Reading = {
 				part( t.say( 'page.title', { title: t.say( 'part.plan' ) } ), t.plan() ),
 				part( t.say( 'page.title', { title: t.say( 'part.now' ) } ), t.now() ),
 				part( t.say( 'page.title', { title: t.say( 'part.recent' ) } ), t.recent() ),
-				p.recent.some( ( r ) => r.unread ) ? t.say( 'page.answer', { player: p.called.player } ) : t.say( 'page.turn' ),
+				p.recent.some( ( r ) => r.unread ) ? t.say( 'page.answer', { player: p.called.player } ) : t.say( why.includes( 'speak' ) ? 'page.speak' : 'page.turn' ),
 			].join( '\n\n' ),
 			tools: {
 				say: tool( t.say( 'tool.say' ), { words: text( t.say( 'tool.sayWords' ) ), to: text( t.say( 'tool.sayTo' ), { enum: [ ...t.listeners().keys() ] } ) }, [ 'words' ] ),
