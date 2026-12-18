@@ -19,7 +19,8 @@ Options:
   --maxturn r    a cycle's most turn, rad/s (99); --maxspread s: its most spread of speed (99)
   --blend s      seconds over which a loop's end turns into the frames before its start (0.35)
   --tpose        the take's first frame (its T pose) is written before the cut, standing on the
-                 cut's floor: retarget.py takes it as the source's rest
+                 cut's floor (its ankles at a flat foot's height, below): retarget.py takes it as
+                 the source's rest
   --info file    writes what was cut as JSON: the take's frames a and b, its frame rate, the rows
                  written and the first row the loop blends (build-motions.mjs reads it)
 
@@ -31,10 +32,11 @@ steps' surge stay in the clip), and turned so that line points along +Z. Its las
 cycle's first, put where the first is, so the clip loops in place. A cycle always loops: over its
 last --blend seconds its frames turn into those of the stride before its start (each joint's turn
 slerped, the root's place lerped). Frames are resampled to 30 a second, each channel interpolated
-(angles the short way). The rest pose's root offset is raised so a straight leg's ankle rests as
-low as the cut's ankles come down.
+(angles the short way). The rest pose's root offset is raised so a straight leg's ankle rests at
+the height of the cut's ankles where a foot stands flat and still (the floor, below).
 
-Output: the BVH, and on stdout the ranked cycles (cycle mode), the frames cut and the rest's lift.
+Output: the BVH, and on stdout the ranked cycles (cycle mode), the frames cut, the floor and the
+rest's lift.
 
 GPU lock and browser: neither. Cost: a second or two for a long take.
 
@@ -306,18 +308,40 @@ for k in range(N + 1):
 	rows.append(row)
 print(f'cut frames {a}-{b} ({T:.3f} s, {v:.2f} m/s, loop {LOOP}) into {N} frames at 30 fps; hips drift over the cycle {math.hypot(rows[-1][0] - rows[0][0], rows[-1][2] - rows[0][2]) * UNIT * 100:.1f} cm')
 # the rest pose stands on the cut's floor: the root's offset (a rest place only; the channels are
-# where it is) raised so a straight leg's ankle rests as low as the ankles come down
+# where it is) raised so a straight leg's ankle rests at the height of an ankle whose foot stands
+# flat on the ground. That height is read where a foot stands flat (its pitch, ankle to toe, within
+# FLAT degrees of the T pose's) and still (its ankle slower than STILL m/s) for at least STAND
+# seconds: the median of those heights, of the foot that stands higher where both do (the other is
+# lifted onto the ground by the retarget's feet step). A cut where no foot stands so (a sit, a gait)
+# takes the lowest its ankles come down. The lowest ankle alone is no floor: a heel resting on the
+# ground with the leg stretched out puts the capture's ankle lower than a flat foot's (by some
+# 10 cm in a take of sitting down, which hung the standing figure that far above the ground)
+FLAT, STILL, STAND = 5.0, 0.1, 0.25
+TOE = {side: side + 'ToeBase' for side in ('Left', 'Right')}
 rest_ankle = 0
 j_ = byname[ANKLE['Left']]
 while j_['parent']: rest_ankle += j_['offset'][1]; j_ = j_['parent']
-floor = min(min(world(data[i], ANKLE[s_])[1] for s_ in ('Left', 'Right')) for i in range(a, b + 1))
+def pitch(frame, side):
+	p, q = world(frame, ANKLE[side]), world(frame, TOE[side])
+	return math.degrees(math.atan2(q[1] - p[1], math.hypot(q[0] - p[0], q[2] - p[2])))
+standing = {}
+for side in ('Left', 'Right'):
+	t_pitch = pitch(data[0], side)
+	heights = []
+	for i in range(a, b + 1):
+		p, q = world(data[i], ANKLE[side]), world(data[min(i + 1, n - 1)], ANKLE[side])
+		if math.dist(p, q) * FPS * UNIT < STILL and abs(pitch(data[i], side) - t_pitch) < FLAT: heights.append(p[1])
+	if len(heights) >= STAND * FPS: standing[side] = sorted(heights)[len(heights) // 2]
+lowest = min(min(world(data[i], ANKLE[s_])[1] for s_ in ('Left', 'Right')) for i in range(a, b + 1))
+floor = max(standing.values()) if standing else lowest
+print(f'floor: ankles of flat feet {", ".join(f"{k} {v * UNIT:.3f}" for k, v in standing.items()) or "none"}; lowest ankle {lowest * UNIT:.3f} m')
 lift = floor - rest_ankle
 head = re.sub(r'(ROOT\s+\S+\s*\{\s*OFFSET\s+)(\S+)\s+(\S+)\s+(\S+)', lambda m: f'{m.group(1)}{m.group(2)} {lift:.5f} {m.group(4)}', head, count=1)
 print(f'rest hips raised to {lift * UNIT:.3f} m (the ankles\' floor)')
 TPOSE = 'tpose' in flags_all
 if TPOSE:
 	# the take's first frame, its T pose, first: retarget.py's tpose, standing on the cut's floor
-	# (its ankles as low as the cut's come down)
+	# (its lower ankle at the floor's height)
 	t = data[0][:]; t[0] = t[2] = 0
 	t[1] += floor - min(world(t, ANKLE[s_])[1] for s_ in ('Left', 'Right'))
 	print(f'T pose hips moved by {(t[1] - data[0][1]) * UNIT:.3f} m onto the floor')

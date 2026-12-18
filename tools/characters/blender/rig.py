@@ -4,8 +4,8 @@ A module of the clips' build (tools/characters/README.md), run inside Blender by
 The clips are keyed on the rig of `public/characters/hanming-hips/Hanming.gltf` (CharacterArmature,
 with every body part skinned to it): the model the game wears, exported from Blender, so its glTF
 importer's default bone orientation (made for files Blender exported) gives back the bones' rest
-matrices as they were made, which every key of a clip is relative to. floor.py measures the skinned
-trunk meshes, at their basis shape (the file's shape-key weights are 0).
+matrices as they were made, which every key of a clip is relative to. body.py reads the skinned
+meshes, at their basis shape (the file's shape-key weights are 0).
 """
 import bpy
 from mathutils import Matrix

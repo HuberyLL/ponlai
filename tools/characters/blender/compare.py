@@ -26,13 +26,14 @@ reads the stretch's row `from + j` (`to - j` when the clip is reversed). The mea
   ours, the difference is the two arms' proportions.
 
 Each flagged stretch names the steps active over it (the plan's `steps` per frame: the cut's
-loop and cycle, a join at the start or end, the arms brought in, the way home, the floor's lift)
-that can change that measure (`explains`). It is explained when one is active, else listed as
-unexplained, with the part of the retarget that changes it when there is one (the legs' IK). The
-tolerances sit above what each clip shows where no step can change the measure (printed per clip;
-measured over the ten clips: the arms and trunk within 7.1 deg/s, the legs within 70 deg/s outside
-their IK faults, the body's speed and the hands exactly) and below the faults the clips are known
-for.
+loop and cycle, a join at the start or end, the arms laid alongside or turned back, the way
+home; and the steps the retarget takes on its own, named where what they did changes: the floor's
+lift, the feet raised out of the ground, the arms turned out of the body) that can change that
+measure (`explains`). It is explained when one is active, else listed as unexplained, with the
+part of the retarget that changes it when there is one (the legs' IK). The tolerances sit above
+what each clip shows where no step can change the measure (printed per clip; measured over the
+ten clips: the arms and trunk within 7.1 deg/s, the legs within 70 deg/s outside their IK faults,
+the body's speed and the hands exactly) and below the faults the clips are known for.
 """
 import json
 import math
@@ -68,13 +69,13 @@ def explains(measure, bone=None):
 	"""The steps that can change a measure (and a bone's turn) where they are active."""
 	if measure == 'rate':
 		part = bone.split('.')[0]
-		if part in ARM: return EVERYTHING | {'arms', 'gain'}
-		if part in LEG: return EVERYTHING | {'stance', 'stride', 'lift', 'sink'}
+		if part in ARM: return EVERYTHING | {'alongside', 'armsback', 'gain', 'clear'}
+		if part in LEG: return EVERYTHING | {'stance', 'stride', 'lift', 'sink', 'floor', 'feet'}
 		if part in TRUNK: return EVERYTHING | {'gain'}
 		return EVERYTHING
 	if measure == 'ground': return EVERYTHING | {'home', 'cut-cycle'}
 	if measure == 'up': return EVERYTHING | {'floor', 'gain', 'sink', 'stride'}
-	return EVERYTHING | {'arms', 'gain'}
+	return EVERYTHING | {'alongside', 'armsback', 'gain', 'clear'}
 
 
 def touches(measure, bone=None):
@@ -109,7 +110,7 @@ def stretches(flags):
 	return runs
 
 
-def run(plan, lifts):
+def run(plan, acted):
 	"""Compares each clip of `plan` (build.py's) with its take; returns the report."""
 	T = bpy.data.objects['CharacterArmature']
 	sc = bpy.context.scene
@@ -187,10 +188,10 @@ def run(plan, lifts):
 			return (-v.y, v.x if s == 'L' else -v.x, v.z)
 
 		steps = [set(s) for s in clip['steps']]
-		lift = lifts.get(name)
-		if lift:
-			for j in range(n):
-				if j + 1 < n and abs(lift[j + 1] - lift[j]) > 1e-6: steps[j].add('floor')
+		# the retarget's own steps (the floor's lift, the feet raised, the arms cleared): active where what they did changes
+		for step, done in acted.get(name, {}).items():
+			for j in range(min(n, len(done)) - 1):
+				if abs(done[j + 1] - done[j]) > 1e-6: steps[j].add(step)
 		between = [steps[j] | steps[j + 1] for j in range(n - 1)]
 		findings, quiet, peaks = [], {}, {}
 

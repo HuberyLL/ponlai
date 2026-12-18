@@ -21,22 +21,29 @@
 // cut each take's stretch again without the loop's blend, for the comparison; then one Blender
 // run (tools/characters/blender/build.py) loads the rig from the shipped model
 // (public/characters/hanming-hips/, pulled by tools/repo/assets.mjs) or opens the last build's
-// file, carries the clips over in the manifest's order, lifts the bodies, relaxes the hands, saves
-// the file, compares and exports. Blender is the one in the BLENDER environment variable, else
+// file, carries the clips over in the manifest's order (their feet and bodies kept out of the
+// ground), relaxes the hands, saves the file, compares and exports. Blender is the one in the BLENDER environment variable, else
 // `blender` on the PATH (Blender 4.4 or later: the scripts key actions through slots).
+//
+// After an export into public/characters/motions, the motion check runs on the new clips
+// (tools/island/verify-motions.mjs, its report in artifacts/motions/verify.json) and its flags are
+// summed up by rule and clip. Its result does not fail the build yet: today's clips still have
+// flags (the check's own exit code is printed); a clip written elsewhere (--out) is not checked,
+// since the check reads the shipped file.
 //
 // Output: under artifacts/motions/ (git-ignored): takes/ (the downloads), build/ (the cuts, the
 // plan given to Blender, the build's motions.blend and stamp.json, the clips' specs it was built
 // from), report.json and report.txt (the comparison: per clip, every stretch where it differs from
-// its take, explained by a named step or not). stdout: progress lines and the report's text.
-// With --clip, the comparison still covers every clip.
+// its take, explained by a named step or not), verify.json and verify.txt (the motion check's
+// report and its lines). stdout: progress lines, the report's text and the check's summary. With
+// --clip, the comparison and the check still cover every clip.
 //
 // GPU lock and browser: neither. Cost: under half a minute for all ten clips, most of it in
-// Blender; downloads once.
+// Blender, and some ten seconds for the check; downloads once.
 //
-// Exit codes: 0 built; 1 a step failed (its output says which); 2 could not run: bad usage, no
-// Blender, the rig missing, a download that failed or did not match its hash, or --clip with
-// other clips' specs changed since the last build (rebuild all).
+// Exit codes: 0 built (whatever the check found); 1 a step failed (its output says which); 2 could
+// not run: bad usage, no Blender, the rig missing, a download that failed or did not match its
+// hash, or --clip with other clips' specs changed since the last build (rebuild all).
 import '../kit/help.mjs';
 import '../kit/qos.mjs';
 import { spawnSync } from 'node:child_process';
@@ -47,6 +54,7 @@ import { appPolicy } from '../kit/qos.mjs';
 import { ROOT, outputDir } from '../kit/root.mjs';
 
 const HERE = path.join( ROOT, 'tools', 'characters' );
+const SHIPPED = path.join( ROOT, 'public', 'characters', 'motions' );
 const OUT = path.join( outputDir( ROOT ), 'motions' );
 const TAKES = path.join( OUT, 'takes' );
 const BUILD = path.join( OUT, 'build' );
@@ -60,7 +68,7 @@ function fail( code, message ) {
 }
 
 // options
-let only = null, out = path.join( ROOT, 'public', 'characters', 'motions' ), doExport = true;
+let only = null, out = SHIPPED, doExport = true;
 const argv = process.argv.slice( 2 );
 for ( let i = 0; i < argv.length; i ++ ) {
 
@@ -212,14 +220,15 @@ for ( const name of names ) {
 		if ( o.end && j > n - 1 - join ) s.push( 'end' );
 		if ( o.loop && j >= n - 1 - o.loop ) s.push( 'loop' );
 		if ( o.home !== undefined && u > o.home ) s.push( 'home' );
-		if ( o.arms ) {
+		if ( o.alongside !== undefined ) {
 
 			let reach = 1;
 			if ( o.armsin !== undefined ) reach = clamp( ( u - o.armsin ) / ( 1 - o.armsin ) );
 			if ( o.armsout !== undefined ) reach = 1 - clamp( u / o.armsout );
-			if ( smooth( reach ) > 0 ) s.push( 'arms' );
+			if ( smooth( reach ) > 0 ) s.push( 'alongside' );
 
 		}
+		if ( o.armsback ) s.push( 'armsback' );
 		for ( const k of [ 'gain', 'stance', 'stride', 'lift', 'sink' ] ) if ( o[ k ] !== undefined && o[ k ] !== 1 ) s.push( k );
 		return s;
 
@@ -248,7 +257,11 @@ for ( const name of build ) {
 		o.at = `_${ o.at }`;
 
 	}
-	sources.push( [ made[ name ].piece.file, [ [ name, { tpose: 1, ...o } ] ] ] );
+	// (the build's own options: floor and fingers, from the manifest; cycle, a clip whose last frame
+	// is its first)
+	const own = { ...( clips[ name ].floor ? { floor: 1 } : {} ), ...( clips[ name ].loop || clips[ name ].cut === 'cycle' ? { cycle: 1 } : {} ),
+		fingers: clips[ name ].fingers ?? 0 };
+	sources.push( [ made[ name ].piece.file, [ [ name, { tpose: 1, ...o, ...own } ] ] ] );
 	done.add( name );
 
 }
@@ -256,9 +269,7 @@ for ( const name of build ) {
 const plan = {
 	rig: only ? null : rig,
 	sources,
-	floor: build.filter( ( n ) => clips[ n ].floor ),
-	fingers: Object.fromEntries( build.filter( ( n ) => clips[ n ].fingers ).map( ( n ) => [ n, clips[ n ].fingers ] ) ),
-	lifts: path.join( BUILD, 'lifts.json' ),
+	acted: path.join( BUILD, 'acted.json' ),
 	save: blend,
 	export: doExport ? out : null,
 	compare: names.map( ( name ) => ( { name, take: clips[ name ].take, take_frames: made[ name ].takeFrames, reference: made[ name ].reference.file,
@@ -278,3 +289,32 @@ console.log( shown.join( '\n' ) );
 if ( r.status !== 0 ) fail( 1, `Blender's build failed (exit ${ r.status })` );
 writeFileSync( stampFile, JSON.stringify( { rig: manifest.rig, clips: only ? { ...JSON.parse( readFileSync( stampFile, 'utf8' ) ).clips, ...Object.fromEntries( build.map( ( n ) => [ n, clips[ n ] ] ) ) } : clips }, null, '\t' ) );
 console.log( `built ${ build.join( ', ' ) }${ doExport ? ` into ${ path.relative( ROOT, out ) }` : '' }; report: ${ path.relative( ROOT, plan.report.text ) }` );
+
+// the motion check on the shipped clips, summed up by rule and clip (it fails no build yet)
+if ( doExport && out === SHIPPED ) {
+
+	const json = path.join( OUT, 'verify.json' );
+	const v = spawnSync( process.execPath, [ path.join( ROOT, 'tools', 'island', 'verify-motions.mjs' ), '--report', json ], { encoding: 'utf8', maxBuffer: 1 << 26 } );
+	writeFileSync( path.join( OUT, 'verify.txt' ), `${ v.stdout ?? '' }${ v.stderr ?? '' }` );
+	if ( v.status === 0 || v.status === 1 ) {
+
+		const { flags } = JSON.parse( readFileSync( json, 'utf8' ) );
+		const byRule = new Map();
+		for ( const f of flags ) {
+
+			const clipsOf = byRule.get( f.rule ) ?? new Map();
+			clipsOf.set( f.clip, ( clipsOf.get( f.clip ) ?? 0 ) + 1 );
+			byRule.set( f.rule, clipsOf );
+
+		}
+		console.log( `motion check: ${ flags.length } flags (exit ${ v.status }; it does not fail the build); ${ path.relative( ROOT, json ) }, lines in verify.txt` );
+		for ( const [ rule, clipsOf ] of [ ...byRule ].sort( ( a, b ) => a[ 0 ].localeCompare( b[ 0 ] ) ) ) {
+
+			const total = [ ...clipsOf.values() ].reduce( ( a, b ) => a + b, 0 );
+			console.log( `  ${ rule.padEnd( 12 ) } ${ String( total ).padStart( 4 ) }  ${ [ ...clipsOf ].sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).map( ( [ c, k ] ) => `${ c } ${ k }` ).join( ', ' ) }` );
+
+		}
+
+	} else console.log( `motion check: could not run (exit ${ v.status }); see ${ path.relative( ROOT, path.join( OUT, 'verify.txt' ) ) }` );
+
+}
