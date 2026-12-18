@@ -66,7 +66,7 @@ import type { ActionCall, ActionResult, EntityId, Items, Mind, MindReason, SimSy
 // buildings that run on one, which show whether they run, what they hold of it and what they lack
 // (supply.ts); the places stood at and their open `do` options; what happened to it and round it
 // lately (`recent`: senses.ts), the last of it what it is asked about, and the names of those it
-// tells of, the player's among them (`called`); what its mind keeps (mind.ts); the body as one feels it: its needs and its health as
+// tells of, the player's among them (`called`), and the islanders' sexes (`sexes`); what its mind keeps (mind.ts); the body as one feels it: its needs and its health as
 // whole numbers, how warm it feels (FEELS: a word for where its body temperature stands, never the
 // number), the states it is in by id (states.ts), its bag, what the bag weighs and what it can
 // carry (kilograms to a tenth: items.ts) and the action under way; and what it can do now (`can`).
@@ -121,6 +121,8 @@ export interface Perception {
 	recent: RecentEvent[];
 	/** the islanders' names by id, the dead's included, and those of them it knows to be dead */
 	names: Record<EntityId, string>;
+	/** whether each of them is a man or a woman, by id */
+	sexes: Record<EntityId, Villager[ 'sex' ]>;
 	dead: EntityId[];
 	/** the activity under way, whether or not its plan still has it on the list; null: none */
 	activity: { does: string; args: Record<string, string> } | null;
@@ -253,6 +255,7 @@ function sense( sim: Sim, body: Villager ): Perception {
 		atHand: here.map( ( p ) => ( { place: p.id, options: Object.keys( p.options ).filter( ( o ) => p.options[ o ].open( sim ) ) } ) ),
 		recent: body.recent.map( ( { event, ...more } ) => ( { time: timeOf( event.tick, clock.startHour ), event, ...more } ) ),
 		names: Object.fromEntries( [ ...sim.state.villagers, ...sim.state.systems.life.dead ].map( ( v ) => [ v.id, v.name ] ) ),
+		sexes: Object.fromEntries( [ ...sim.state.villagers, ...sim.state.systems.life.dead ].map( ( v ) => [ v.id, v.sex ] ) ),
 		dead: body.knownDead,
 		activity: body.activity && { does: body.activity.does, args: body.activity.args },
 		called: sim.state.systems.names,

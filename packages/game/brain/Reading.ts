@@ -218,12 +218,13 @@ class Telling {
 	self(): string {
 
 		const { self, called, names, dead } = this.p, { player, people } = called;
-		const others = this.people( Object.keys( names ).filter( ( id ) => id !== self.id && ! dead.includes( id ) ) );
+		const known = ( ids: readonly string[] ) => this.list( ids.map( ( id ) => this.say( 'self.other', { name: this.person( id ), sex: this.say( `self.${ this.p.sexes[ id ] }` ) } ) ) );
+		const others = known( Object.keys( names ).filter( ( id ) => id !== self.id && ! dead.includes( id ) ) );
 		const build = ATTRIBUTES.map( ( a ) => self.attributes[ a ] >= PEAK + OUTSTANDING ? this.say( `self.more.${ a }` ) : self.attributes[ a ] <= PEAK - OUTSTANDING ? this.say( `self.less.${ a }` ) : '' );
 		const documents = Object.fromEntries( DOCUMENTS.map( ( d ) => [ d, this.say( `document.${ d }` ) ] ) );
 		return [
 			this.sentences( [ this.say( 'self.who', { name: self.name, age: self.age, sex: this.say( `self.${ self.sex }` ) } ), ...build ] ),
-			this.sentences( [ others ? this.say( 'self.born', { people, names: others } ) : this.say( 'self.bornAlone', { people } ), dead.length > 0 ? this.say( 'self.dead', { names: this.people( dead ) } ) : '' ] ),
+			this.sentences( [ others ? this.say( 'self.born', { people, names: others } ) : this.say( 'self.bornAlone', { people } ), dead.length > 0 ? this.say( 'self.dead', { names: known( dead ) } ) : '' ] ),
 			this.say( 'self.food', { items: this.list( itemKinds().filter( ( { answers } ) => answers ).map( ( { id } ) => this.item( id ) ) ) } ),
 			this.say( 'self.player', { player } ),
 			this.say( 'self.mind' ),

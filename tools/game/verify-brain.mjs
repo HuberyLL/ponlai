@@ -257,7 +257,7 @@ const parts = {
 		a.knownDead = [ c.id ];
 		b.pos = { x: a.pos.x + 17, z: a.pos.z };
 		const off = r.wordsReading.write( r.perceive( sim, a ), [] );
-		assert.ok( off.instructions.includes( `${ c.name }已经死了` ) && ! off.prompt.includes( `看不见${ c.name }` ), 'the dead are told as dead' );
+		assert.ok( off.instructions.includes( `${ c.name }（${ c.sex === 'male' ? '男的' : '女的' }）已经死了` ) && ! off.prompt.includes( `看不见${ c.name }` ), 'the dead are told as dead' );
 		assert.ok( ! off.tools.say.schema.properties.to.enum.includes( b.name ), 'one too far off to hear is not spoken to by name' );
 		a.mind.documents = { self: '', origin: '', aim: '' };
 		for ( const document of write.schema.properties.document.enum ) assert.ok( put( 'write', { document, text: 'x' } ).ok, `he writes ${ document }` );
