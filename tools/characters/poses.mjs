@@ -292,8 +292,8 @@ export function speedAt( take, f, side = 0 ) {
 
 // degrees a second a 0.5 s stretch of a loop may turn a bone faster than the rest of the loop does:
 // the 99th percentile of how much a 0.5 s stretch of the raw captures (not gait) turns quicker
-// than the 4 s around it, by group of bones (tools/island/verify-motions.mjs SEAM_EXCESS, the same
-// measurement: the check holds a loop's seam to it, the search every stretch of a loop)
+// than the 4 s around it, by group of bones (the check holds a loop's seam to it,
+// tools/island/verify-motions.mjs; the search, every stretch of a loop)
 export const STANDOUT = { pelvis: 38.5, trunk: 41.7, neck: 69.1, head: 105, upperArm: 143, foreArm: 62.3, hand: 456, thigh: 175, shin: 71.4, foot: 89.3 };
 /** seconds: the stretch a gesture is looked for in */
 export const GESTURE = 0.5;

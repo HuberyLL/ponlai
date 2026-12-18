@@ -7,9 +7,12 @@
 // - spike: a bone's turning velocity that jumps for one or two frames and comes back; and jerk:
 //   one that changes at once and stays. For every bone but the fingers, and for the places of
 //   Body and the feet (the rig's foot targets);
-// - seam: a bone turning faster in a clip's first or last 0.5 s (a loop's seam) than anywhere
-//   else in it, where the pipeline joins clips; loop: a loop's last frame not its first. A clip
-//   under 1 s long (the walk, the jog) has no rest to compare its seam with;
+// - seam: a bone turning faster in a loop's first or last 0.5 s than anywhere else in it, where
+//   the pipeline joins the loop's end to its start (a clip played once is joined to nothing: the
+//   game blends it in and out, which `sequence` reads, and a clip that ends moving is `pacing`'s);
+//   loop: a loop's last frame not its first. A gait is one stride, all of it quick and its two
+//   steps not alike, so it has no calmer rest to hold its seam to: its seam is read against its
+//   take by the clips' build (tools/characters/README.md, The comparison);
 // - sequence: the joins packages/game/view/Pose.ts plays (the stand to a way down or a movement and
 //   back, a way down's end to its posture or a lie's way up, the posture from any of its frames to
 //   its way up, a movement from any of its frames back to the stand; a movement with a way in and
@@ -76,6 +79,7 @@ import { Quaternion, Vector3 } from 'three';
 import { ROOT, outputDir } from '../kit/root.mjs';
 import { MOVEMENT_WAYS, MOVEMENTS, POSTURES } from '../../packages/game/view/Pose.ts';
 import { BLEND_MAX, DRIFT, STEEPEST, TURNING, blendTime, groupOf } from '../../packages/game/view/Blend.ts';
+import { STANDOUT } from '../characters/poses.mjs';
 
 // ---------------------------------------------------------------------------------------------
 // What is read
@@ -124,13 +128,14 @@ const LIMITS = {
 		slide: 0.079 * MARGIN,
 	},
 };
-// seconds at a clip's start and end, and at a loop's seam, where the pipeline joined
+// seconds either side of a loop's seam, where the pipeline joined
 const SEAM = 0.5;
 // degrees a second a seam's quickest turn may exceed the quickest turn of the rest of its clip:
 // the 99th percentile of how much a 0.5 s stretch of the raw captures (not gait) turns quicker than
 // the 4 s around it (not their most: every capture has a stretch that holds its quickest motion,
-// and a seam is a stretch that should not)
-const SEAM_EXCESS = { pelvis: 38.5, trunk: 41.7, neck: 69.1, head: 105, upperArm: 143, foreArm: 62.3, hand: 456, thigh: 175, shin: 71.4, foot: 89.3 };
+// and a seam is a stretch that should not). The clips' build cuts its loops by the same numbers
+// (tools/characters/poses.mjs)
+const SEAM_EXCESS = STANDOUT;
 // degrees a bone may be off where a loop's last frame meets its first (a key's rounding)
 const LOOP_CLOSE = 0.5;
 // metres: below the ground (a centimetre of sole pressed in is the skin's); the height above its
@@ -545,29 +550,21 @@ function check( clips, rig, figure, table ) {
 
 		}
 
-		// seams: the pipeline's joins at the start and the end of a clip, and a loop's seam
+		// a loop's seam: the pipeline's join of its end to its start
 		const window = Math.round( SEAM * FPS );
-		for ( const [ name, b, group ] of checked ) {
+		for ( const [ name, b, group ] of clip.loop ? checked : [] ) {
 
-			if ( clip.loop ) {
-
-				const gap = apart( clip, 0, clip, clip.frames - 1, rig, b );
-				if ( gap > LOOP_CLOSE ) flag( clip, 'loop', name, clip.frames - 1, gap, LOOP_CLOSE, 'deg', 'the last frame is not the first: the loop jumps' );
-
-			}
+			const gap = apart( clip, 0, clip, clip.frames - 1, rig, b );
+			if ( gap > LOOP_CLOSE ) flag( clip, 'loop', name, clip.frames - 1, gap, LOOP_CLOSE, 'deg', 'the last frame is not the first: the loop jumps' );
+			if ( GAIT.has( clip.name ) ) continue;
 			const rate = [];
 			for ( let k = 0; k < S.count; k ++ ) rate.push( series.find( ( s ) => s.name === name ).w[ k ].length() );
 			const near = ( k ) => k < window || k >= S.count - window;
 			const rest = rate.filter( ( _, k ) => ! near( k ) );
 			if ( ! rest.length ) continue;
 			const usual = Math.max( ...rest );
-			const windows = clip.loop ? [ [ 'seam', [ ...rate.keys() ].filter( near ) ] ] : [ [ 'start', [ ...rate.keys() ].filter( ( k ) => k < window ) ], [ 'end', [ ...rate.keys() ].filter( ( k ) => k >= S.count - window ) ] ];
-			for ( const [ where, ks ] of windows ) {
-
-				const k = ks.reduce( ( a, c ) => rate[ c ] > rate[ a ] ? c : a, ks[ 0 ] );
-				if ( rate[ k ] - usual > SEAM_EXCESS[ group ] ) flag( clip, 'seam', name, k, rate[ k ] - usual, SEAM_EXCESS[ group ], 'deg/s', `turns at ${ rate[ k ].toFixed( 0 ) } at its ${ where }, at most ${ usual.toFixed( 0 ) } elsewhere` );
-
-			}
+			const ks = [ ...rate.keys() ].filter( near ), k = ks.reduce( ( a, c ) => rate[ c ] > rate[ a ] ? c : a, ks[ 0 ] );
+			if ( rate[ k ] - usual > SEAM_EXCESS[ group ] ) flag( clip, 'seam', name, k, rate[ k ] - usual, SEAM_EXCESS[ group ], 'deg/s', `turns at ${ rate[ k ].toFixed( 0 ) } at its seam, at most ${ usual.toFixed( 0 ) } elsewhere` );
 
 		}
 
