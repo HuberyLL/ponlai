@@ -4,6 +4,7 @@ import { findPath, lineClear, placeGoal } from '../path.ts';
 import { PERSON_REACH, personPlace } from '../people.ts';
 import { register } from '../registry.ts';
 import type { Vec2, Villager } from '../types.ts';
+import { DONE, at, doAt, failed, go } from './carrying.ts';
 
 // What one islander can do with another at a person: give and follow.
 //
@@ -12,7 +13,7 @@ import type { Vec2, Villager } from '../types.ts';
 //
 // - `give` ( { item, count = 1 } ), instant: the giver gives only what it carries, and one who
 //   cannot carry all of it (items.ts, the load limit) refuses the whole gift (nothing moves). The hand-over is an event
-//   (events.ts `gave`), which the one given to notices (people.ts) and the record keeps.
+//   (events.ts `gave`), which reaches the one given to (senses.ts) and the record keeps.
 // - `follow`, timed without end: it runs until a new action replaces it, or ends interrupted once
 //   the one followed is gone (dead: their place is gone, actions.ts `holds`); it holds wherever
 //   the follower stands, beside them or not. A walking follower walks on until its own cell is
@@ -98,4 +99,16 @@ register( { options: [
 
 		},
 	} ) },
+], activities: [
+	{
+		id: 'follow', args: [ 'place' ],
+		list: ( p ) => p.seen.filter( ( s ) => s.kind === 'person' ).map( ( { place } ) => ( { args: { place } } ) ),
+		step: ( sim, body, { args: { place }, did } ) => did.follow ? DONE : at( sim, body, place ) ? doAt( 'follow', place ) : go( place ),
+	},
+	{
+		id: 'give', args: [ 'place', 'item' ],
+		// (whether they can carry it shows only as it is held out to them)
+		list: ( p ) => p.seen.filter( ( s ) => s.kind === 'person' ).flatMap( ( { place } ) => Object.keys( p.body.bag ).map( ( item ) => ( { args: { place, item } } ) ) ),
+		step: ( sim, body, { args: { place, item }, did } ) => did.give ? DONE : count( body.bag, item ) === 0 ? failed( `no ${ item } in the bag` ) : at( sim, body, place ) ? doAt( 'give', place, { item, count: 1 } ) : go( place ),
+	},
 ] } );

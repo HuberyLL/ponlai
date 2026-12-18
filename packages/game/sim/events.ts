@@ -1,4 +1,4 @@
-import type { ActionCall, ActionResult, EntityId, Items, Outcome } from './types.ts';
+import type { ActionCall, ActionResult, Documents, EntityId, Items, Outcome, Vec2 } from './types.ts';
 
 // What happened: the simulation's events, each emitted once at its tick and handed to listeners.
 //
@@ -6,13 +6,13 @@ import type { ActionCall, ActionResult, EntityId, Items, Outcome } from './types
 // at the tick it happened (Sim.emit), and nothing else writes it down. The session takes the events
 // in the order they came (Sim.take) and hands each to its listeners (../Session.ts `listen`): the
 // record (../Chronicle.ts), the interface's speech (../ui/People.ts) and the play tool
-// (tools/game/play-game.mjs) read this one stream, never the state, for what happened (they may still
-// sample the state for what is, as the needs' bars do). So a second line said within a frame is a
-// second event, and every event carries its own tick, not the time someone looked. The
-// simulation's own systems take what concerns them as it is emitted: the people system keeps what
-// an islander heard and was given (people.ts `notice`), so the rule that said or gave writes only
-// its own part of the state. Each kind shows with a default where a presentation has no form of its
-// own for it (the record's default row, ui/data/record.ts `recordKind`; the play tool's line).
+// (tools/game/play-game.mjs) read this one stream, never the state, for what happened (they may
+// still sample the state for what is, as the needs' bars do). So a second line said within a frame
+// is a second event, and every event carries its own tick, not the time someone looked. The
+// simulation itself hands each on as it is emitted to the islanders it reaches: each kind says how
+// it is perceived (senses.ts), and the rule that said or gave writes only its own part of the
+// state. Each kind shows with a default where a presentation has no form of its own for it (the
+// record's default row, ui/data/record.ts `recordKind`; the play tool's line).
 //
 // An event holds what it is about by value (ids, words, counts), so it reads the same once the
 // state has moved on (the one who said it died, the chest was emptied). Events are not saved: the
@@ -30,7 +30,7 @@ import type { ActionCall, ActionResult, EntityId, Items, Outcome } from './types
 // - refused: it never began, and changed nothing: arguments the tool does not take (the entrance,
 //   agent.ts `act`, schema.ts), a rule's no (nothing here offers that), an islander no longer on
 //   the island (a late answer);
-// - replaced: the islander began another action instead. Only here: the next thought perceives the
+// - replaced: the islander began another action instead. Only here: the islander keeps the
 //   new action's outcome (Villager.last), not this one. The new one replaces it once it has begun
 //   (a refused call replaces nothing), so an instant one's own events (a `gave`) come before this,
 //   at the same tick.
@@ -41,14 +41,14 @@ import type { ActionCall, ActionResult, EntityId, Items, Outcome } from './types
 export type SimEvent =
 	/** an islander came to the island (Sim.addIslander: a new game's at its start) */
 	| { kind: 'landed'; tick: number; who: EntityId }
-	/** an islander died, at an age in whole years, of a cause (types.ts Departed) */
-	| { kind: 'died'; tick: number; who: EntityId; age: number; cause: string }
+	/** an islander died, at an age in whole years, of a cause (types.ts Departed), where it stood */
+	| { kind: 'died'; tick: number; who: EntityId; age: number; cause: string; at: Vec2 }
 	/** an islander's state started (`on`) or ended (states.ts) */
 	| { kind: 'state'; tick: number; who: EntityId; state: string; on: boolean }
-	/** words said: an islander's `say` (heard within earshot, people.ts), or the player's to some
-	 * islanders or to everyone (Session.speak) */
-	| { kind: 'said'; tick: number; who: EntityId | 'player'; words: string; to?: EntityId[] | 'all' }
-	/** a hand-over (content/person.ts `give`; noticed by the one given to: people.ts `notice`) */
+	/** words said: an islander's `say` (speech.ts), for whoever is near, or `to` one of them or the
+	 * player; or the player's to some islanders or to everyone (Session.speak) */
+	| { kind: 'said'; tick: number; who: EntityId | 'player'; words: string; to?: EntityId[] | 'all' | 'player' }
+	/** a hand-over (content/person.ts `give`; perceived by the one given to: senses.ts) */
 	| { kind: 'gave'; tick: number; who: EntityId; to: EntityId; item: string; count: number }
 	/** the player placed a building's blueprint (buildings.ts `placeBuilding`, called by
 	 * Sim.placeBlueprint) */
@@ -70,6 +70,17 @@ export type SimEvent =
 	| { kind: 'unmarked'; tick: number; place: string; action: string; done: boolean }
 	/** a need fell to CRITICAL_NEED (needs.ts) */
 	| { kind: 'need'; tick: number; who: EntityId; need: string }
+	/** an islander set out to do something (activities.ts) */
+	| { kind: 'chose'; tick: number; who: EntityId; does: string; args: Record<string, string> }
+	/** what an islander set out to do ended: done, could not be done (and why), or interrupted by
+	 * something else it chose, by a call from outside or by its death */
+	| { kind: 'finished'; tick: number; who: EntityId; does: string; args: Record<string, string>; outcome: 'done' | 'failed' | 'interrupted'; reason?: string }
+	/** an islander's mind changed its plan, or wrote one of its documents (mind.ts) */
+	| { kind: 'planned'; tick: number; who: EntityId }
+	| { kind: 'wrote'; tick: number; who: EntityId; document: keyof Documents }
+	/** an agent gave no answer it was asked for (it threw, or its promise was rejected): on which
+	 * line, and what it said; it is asked again (Sim.ts) */
+	| { kind: 'unanswered'; tick: number; who: EntityId; line: 'choice' | 'mind'; reason: string }
 	/** an action with duration began (an instant one has only its outcome) */
 	| { kind: 'began'; tick: number; who: EntityId; call: ActionCall }
 	/** a call ended: how (the header), its result, and what it moved between bags, by islander (an

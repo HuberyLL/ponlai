@@ -1,6 +1,7 @@
 import { advanceAction, findWaysAgain, holdAction, interruptAction, stopAction } from './actions.ts';
 import { act, perceive } from './agent.ts';
-import type { Agent, ToolResult } from './agent.ts';
+import type { Agent, Choosing, ToolCall, ToolResult } from './agent.ts';
+import { coolActivities, interruptActivity, stepActivity } from './activities.ts';
 import { dayOf, hourOf } from './clock.ts';
 import type { SimEvent } from './events.ts';
 import { Grid } from './grid.ts';
@@ -9,7 +10,8 @@ import { fillBody, makeBody } from './body.ts';
 import { findPath, goalAt } from './path.ts';
 import { placeBuilding } from './buildings.ts';
 import { direction, planar } from './maths.ts';
-import { notice } from './people.ts';
+import { perceiveEvent, seeStores, wakeMind } from './senses.ts';
+import { stepSpeech } from './speech.ts';
 import { obstructPlaces } from './places.ts';
 import { dropAll } from './piles.ts';
 import { bagOf, weightOf } from './items.ts';
@@ -34,22 +36,21 @@ import './content/index.ts';
 
 // The island simulation: a fixed step of one game second, with every change kept in SimState.
 //
-// The island simulation: a fixed step of one game second, with every change kept in SimState, so
-// a save holds the state whole (`save`: its systems as they are, each islander, building and pile
-// as a thing, by a generic split that copies no field by name). One seeded generator
-// (SimState.systems.rng) is its only source of chance.
-// The islanders are bodies on the ground grid with needs that fall (needs.ts), a bag (items.ts) and
-// an action under way (actions.ts), and are places to one another (people.ts: they hear each other,
-// and act on each other by the options registered at a person); the places they act at
-// (places.ts) keep their own state here too (the buildings, and the piles of what lies on the
-// ground: piles.ts). The land's resources (resources.ts)
-// are the island's, given with it, and how much of each is left the game's (what is taken and grows
-// back, and the player's marks of what to take: marks.ts); those that stand block the ground, as
-// the buildings do, and the ground follows as they fall and stand again (`reground`). The core here names no piece of
-// content: the needs, items, kinds of place and of building are read from registry.ts. An agent
-// may think for them (agent.ts) beside the world, never holding up a tick. The weather is a
-// system of its own (weather.ts: the sky and the wind, from a chain seeded by the game's seed); the
-// air follows it (warmth.ts), and the app shows it.
+// The island simulation: a fixed step of one game second, with every change kept in SimState, so a
+// save holds the state whole (`save`: its systems as they are, each islander, building and pile as
+// a thing, by a generic split that copies no field by name). One seeded generator
+// (SimState.systems.rng) is its only source of chance. The islanders are bodies on the ground grid
+// with needs that fall (needs.ts), a bag (items.ts) and an action under way (actions.ts), and are
+// places to one another (people.ts: they hear each other, and act on each other by the options
+// registered at a person); the places they act at (places.ts) keep their own state here too (the
+// buildings, and the piles of what lies on the ground: piles.ts). The land's resources
+// (resources.ts) are the island's, given with it, and how much of each is left the game's (what is
+// taken and grows back, and the player's marks of what to take: marks.ts); those that stand block
+// the ground, as the buildings do, and the ground follows as they fall and stand again
+// (`reground`). The core here names no piece of content: the needs, items, kinds of place and of
+// building are read from registry.ts. An agent decides for them (agent.ts) beside the world, never
+// holding up a tick. The weather is a system of its own (weather.ts: the sky and the wind, from a
+// chain seeded by the game's seed); the air follows it (warmth.ts), and the app shows it.
 //
 // What happens is emitted as events (events.ts), at the tick it happens, by the rule that makes
 // it: here a landing, a death, a need falling critical and a blueprint placed;
@@ -57,18 +58,20 @@ import './content/index.ts';
 //
 // Each tick: the weather turns if its turn has come (weather.ts), what was taken from the land
 // grows back where its time has come (resources.ts), the needs fall (those something on the world
-// answers: needs.ts `answeredNeeds`) and the body
-// temperature moves in the air where each body stands (warmth.ts), its health is harmed by the states its body is in or recovers (health.ts), it walks
-// a step (at its walking speed: abilities.ts) and its action advances (once its condition held:
-// actions.ts). Those whose health ran out and those who reached their lifespan die (life.ts; what
-// they were doing ends interrupted, their cause of death recorded), then the temporary trigger asks
-// the agent for a thought for every islander with nothing under way (no action, no walk) and no
-// thought in flight. An agent that answers at once (the stand-in) acts within the tick, so a game
-// with it is deterministic for a seed; a slow one acts when it answers, through the same entrance
-// (agent.ts `act`), which refuses the answer of an islander who died meanwhile. Last, the states
-// each body is in are found again (states.ts: one starting or ending is an event and works the
-// abilities out again), as they are after an answer or the debug panel changes a body between
-// ticks: between ticks an islander's states are always its body's.
+// answers: needs.ts `answeredNeeds`) and the body temperature moves in the air where each body
+// stands (warmth.ts), its health is harmed by the states its body is in or recovers (health.ts), it
+// walks a step (at its walking speed: abilities.ts) and its action advances (once its condition
+// held: actions.ts), then the next step of what it set out to do begins (activities.ts) and its
+// next line is said (speech.ts). Those whose health ran out and those who reached their lifespan
+// die (life.ts; what they were doing ends interrupted, their cause of death recorded), then the
+// questions that are due are put to the agent (`wake`): what to do next, and what to think, each in
+// flight by itself (senses.ts says what has them asked). An agent that answers at once (the
+// stand-in) acts within the tick, so a game with it is deterministic for a seed; a slow one acts
+// when it answers, through the same entrance (agent.ts `act`), which refuses the answer of an
+// islander who died meanwhile. Last, the states each body is in are found again (states.ts: one
+// starting or ending is an event and works the abilities out again), as they are after an answer or
+// the debug panel changes a body between ticks: between ticks an islander's states are always its
+// body's.
 //
 // A new game starts with three grown islanders: a man, a woman and one of either, each 20 to 35
 // years old, from the seed. An islander who dies leaves the roll for the list of the dead
@@ -92,6 +95,9 @@ const GOLDEN_COS = - 0.7373688780783197, GOLDEN_SIN = 0.6754902942615238;
 const PERSON = 'person';
 // a pile's kind as a thing in a save, the kind of place it is (piles.ts)
 const PILE = 'pile';
+/** how long an agent that gave no answer to be used is left before it is asked again (game seconds:
+ * one on screen) */
+const ASK_AGAIN = 60;
 
 export class Sim {
 
@@ -111,8 +117,10 @@ export class Sim {
 	 * (warmth.ts `airAt`); not saved */
 	airOverride: number | null = null;
 	private carry = 0;
-	/** the islanders with a thought in flight */
-	private readonly thoughts = new Map<EntityId, Promise<ToolResult[]>>();
+	/** the questions in flight, what they do and what they think, each with the agent it was put to:
+	 * one put to an agent since replaced counts no more, and its answer is dropped */
+	private readonly asking = new Map<EntityId, Agent>();
+	private readonly minding = new Map<EntityId, Agent>();
 	/** what happened since the session last took it, in order */
 	private events: SimEvent[] = [];
 	/** each islander's abilities, worked out again on what changes them (abilities.ts), not saved */
@@ -128,7 +136,7 @@ export class Sim {
 
 		this.state = state;
 		this.grid = new Grid( input );
-		this.resources = new Resources( input.resources, input.parts ?? {}, state.systems.resources );
+		this.resources = new Resources( input.resources, input.parts ?? {}, state.systems.resources, input.patches );
 		// (on the bare land, before what stands on it blocks the ground)
 		this.falling = answeredNeeds( this );
 		obstructPlaces( this );
@@ -166,7 +174,7 @@ export class Sim {
 		const v = {
 			id, name, look: count, sex, born: state.systems.clock.tick - Math.round( age * SECONDS_PER_YEAR ), lifespan: drawLifespan( state.systems.rng, sex, age ),
 			pos: { ...p }, prev: { ...p }, facing: direction( - p.x, - p.z ) ?? { x: 0, z: 1 }, path: null,
-			bag: {}, action: null, last: null, noticed: [],
+			bag: {}, action: null, last: null,
 		} as unknown as Villager;
 		makeBody( this, v );
 		state.villagers.push( v );
@@ -293,12 +301,16 @@ export class Sim {
 			holdAction( this, v );
 			this.walk( v );
 			advanceAction( this, v );
+			coolActivities( this, v );
+			stepActivity( this, v );
+			stepSpeech( this, v );
+			seeStores( this, v );
 
 		}
 		if ( this.fatal.size > 0 || state.villagers.some( ( v ) => ageOf( v, state.systems.clock.tick ) >= v.lifespan ) ) this.die();
 		// the marks the tick saw done (a fire fed full)
 		endDone( this );
-		if ( this.agent ) for ( const v of state.villagers ) if ( ! v.action && ! v.path && ! this.thoughts.has( v.id ) ) this.think( v.id );
+		this.wake();
 		// the states found at the tick's end, after what the agent did, so between ticks they are
 		// the bodies' own
 		for ( const v of state.villagers ) this.feel( v );
@@ -328,6 +340,7 @@ export class Sim {
 
 			const cause = this.fatal.get( v.id ) ?? ( ageOf( v, tick ) >= v.lifespan ? OLD_AGE : null );
 			if ( ! cause ) return true;
+			interruptActivity( this, v, 'died' );
 			interruptAction( this, v, 'died' );
 			// what it carried falls where it stood (piles.ts)
 			dropAll( this, bagOf( this, v ), v.pos );
@@ -335,7 +348,7 @@ export class Sim {
 			this.states.delete( v.id );
 			this.healing.delete( v.id );
 			state.systems.life.dead.push( { id: v.id, name: v.name, sex: v.sex, born: v.born, died: tick, cause } );
-			this.emit( { kind: 'died', tick, who: v.id, age: Math.floor( ( tick - v.born ) / SECONDS_PER_YEAR ), cause } );
+			this.emit( { kind: 'died', tick, who: v.id, age: Math.floor( ( tick - v.born ) / SECONDS_PER_YEAR ), cause, at: { ...v.pos } } );
 			return false;
 
 		} );
@@ -345,12 +358,12 @@ export class Sim {
 
 	// ------------------------------------------------------------------ events
 
-	/** Something happened (events.ts): kept until the session takes it, and heard by the systems
-	 * that keep something of it (the people system: what islanders notice, people.ts `notice`). */
+	/** Something happened (events.ts): kept until the session takes it, and perceived by the
+	 * islanders it reaches (senses.ts). */
 	emit( event: SimEvent ): void {
 
 		this.events.push( event );
-		notice( this, event );
+		perceiveEvent( this, event );
 
 	}
 
@@ -389,6 +402,7 @@ export class Sim {
 		if ( ! goal ) return 'Nowhere to stand there';
 		const path = findPath( this.grid, v.pos, goal );
 		if ( ! path ) return 'No way there';
+		interruptActivity( this, v, 'walked' );
 		stopAction( this, v );
 		v.path = path.length > 0 ? path : null;
 		return null;
@@ -465,45 +479,148 @@ export class Sim {
 
 	// ------------------------------------------------------------------ thinking
 
-	/** Whether an islander has a thought in flight. */
+	/** Whether an islander's mind is thinking. */
 	thinking( id: EntityId ): boolean {
 
-		return this.thoughts.has( id );
+		return this.agent !== null && this.minding.get( id ) === this.agent;
+
+	}
+
+	/** Every question that is to be put now, put: to each islander's agent, what to do next when
+	 * something happened to it or round it (senses.ts) or it has nothing under way, and to its mind,
+	 * when there is a reason (Wake `mind`). A question written as put but not in flight is one a
+	 * loaded game takes up again. An islander moved from outside (an action or a walk that belongs to
+	 * no activity) is asked once that is over. */
+	wake(): void {
+
+		const tick = this.state.systems.clock.tick;
+		if ( this.agent ) for ( const v of this.state.villagers ) {
+
+			const { due, asked, after } = v.wake, idle = ! v.action && ! v.path;
+			if ( ( due || asked || ( idle && ! v.activity ) ) && ( idle || v.activity ) && tick >= after ) this.ask( v.id );
+
+		}
+		this.wakeMinds();
+
+	}
+
+	/** The minds' questions alone: the player's words are read while the game is paused too. */
+	wakeMinds(): void {
+
+		for ( const v of this.state.villagers ) if ( v.wake.mind.length + v.wake.thinking.length > 0 && this.state.systems.clock.tick >= v.wake.mindAfter ) this.think( v.id );
 
 	}
 
 	/**
-	 * Ask the agent to think for an islander now, from what it perceives. Thinking is asynchronous
-	 * to the world: the simulation never waits for it, the body goes on with what it is doing
-	 * meanwhile, and the answer's tool calls run through the entrance (agent.ts `act`) when it
-	 * arrives (at once for an answer that is not a Promise), which checks them and the islander
-	 * then, not when it asked. Resolves to the calls' results; null when there is no agent, no such
-	 * islander, or a thought already in flight for it.
+	 * Ask the agent what an islander does now, from what it perceives. The simulation never waits
+	 * for the answer: the body goes on with what it is doing meanwhile, and what is chosen goes
+	 * through the entrance (agent.ts `act`) when it arrives (at once for an answer that is not a
+	 * Promise), which checks it and the islander then, not when it asked. Something that happens
+	 * meanwhile has it asked again after. An answer that cannot be used, and none, has it asked
+	 * again in ASK_AGAIN game seconds. Resolves to the choice's result (null when nothing was
+	 * chosen); null when there is no agent, no such islander, or the question is in flight for it.
 	 */
-	think( id: EntityId ): Promise<ToolResult[]> | null {
+	ask( id: EntityId ): Promise<ToolResult | null> | null {
 
-		const v = this.villager( id );
-		if ( ! v || ! this.agent || this.thoughts.has( id ) ) return null;
-		const perception = perceive( this, v );
-		// what it noticed is the thought's once its answer is acted on, not before: a thought in flight
-		// is not saved, and a loaded game asks again with the notices still there. Those that came
-		// meanwhile stay for the next thought (by identity: the oldest may have been forgotten since)
-		const taken = new Set( v.noticed );
-		const answered = ( calls: unknown ) => {
+		const v = this.villager( id ), agent = this.agent;
+		if ( ! v || ! agent || this.asking.get( id ) === agent ) return null;
+		v.wake.due = false;
+		v.wake.asked = true;
+		const again = ( wake: Villager[ 'wake' ] ) => {
 
-			const body = this.villager( id );
-			if ( body ) body.noticed = body.noticed.filter( ( n ) => ! taken.has( n ) );
-			const results = act( this, id, calls );
-			// an answer between ticks may change the body (eating): its states follow
-			if ( body && this.villager( id ) ) this.feel( body );
-			return results;
+			wake.due = true;
+			wake.after = this.state.systems.clock.tick + ASK_AGAIN;
 
 		};
-		const answer = this.agent.think( perception, v.id );
-		if ( ! ( answer instanceof Promise ) ) return Promise.resolve( answered( answer ) );
-		const thought = answer.then( answered ).finally( () => this.thoughts.delete( id ) );
-		this.thoughts.set( id, thought );
-		return thought;
+		const answered = ( answer: unknown ): ToolResult | null => {
+
+			const { id: chosen, mind } = ( typeof answer === 'object' && answer !== null ? answer : {} ) as Choosing;
+			v.wake.asked = false;
+			const result = chosen === undefined ? null : act( this, id, [ { tool: 'choose', args: { id: chosen } } ] )[ 0 ];
+			if ( result ? ! result.ok : ! v.activity ) again( v.wake );
+			if ( agent.think && ( mind === 'speak' || mind === 'think' ) ) wakeMind( v, mind );
+			return result;
+
+		};
+		return this.question<Choosing, ToolResult | null>( agent, this.asking, id, 'choice', () => agent.choose( perceive( this, v ), id ), answered, () => {
+
+			v.wake.asked = false;
+			again( v.wake );
+			return null;
+
+		} );
+
+	}
+
+	/** Ask an islander's mind (agent.ts Agent `think`), told why (Wake `mind`); the player's words it
+	 * was given count as read once its answer is acted on, so a game saved meanwhile asks again with
+	 * them. A question that failed is put again in ASK_AGAIN game seconds. Resolves to its calls'
+	 * results; null when there is no mind to ask, or it is in flight. */
+	think( id: EntityId ): Promise<ToolResult[] | null> | null {
+
+		const v = this.villager( id ), agent = this.agent;
+		if ( ! v || ! agent?.think || this.minding.get( id ) === agent ) return null;
+		const wake = v.wake, why = [ ...new Set( [ ...wake.thinking, ...wake.mind ] ) ];
+		wake.thinking = why;
+		wake.mind = [];
+		const given = v.recent.filter( ( r ) => r.unread );
+		return this.question<ToolCall[], ToolResult[]>( agent, this.minding, id, 'mind', () => agent.think!( perceive( this, v ), id, why ), ( calls: ToolCall[] ) => {
+
+			wake.thinking = [];
+			for ( const r of given ) delete r.unread;
+			return act( this, id, calls, 'mind' );
+
+		}, () => {
+
+			wake.mind = [ ...new Set( [ ...why, ...wake.mind ] ) ];
+			wake.thinking = [];
+			wake.mindAfter = this.state.systems.clock.tick + ASK_AGAIN;
+			return [];
+
+		} );
+
+	}
+
+	// a question put to an agent, its answer acted on when it comes; `flight`: its line's in flight
+	private question<A, R>( agent: Agent, flight: Map<EntityId, Agent>, id: EntityId, line: 'choice' | 'mind', pose: () => A | Promise<A>, answered: ( answer: A ) => R, failed: () => R ): Promise<R | null> {
+
+		const act = ( answer: A ) => {
+
+			// (no answer at all from a mind: what it was asked for stands, the player's words unread)
+			if ( line === 'mind' && ! Array.isArray( answer ) ) return none( new Error( 'an answer is a list of tool calls' ) );
+			const result = answered( answer ), body = this.villager( id );
+			// an answer between ticks may change the body (eating): its states follow
+			if ( body ) this.feel( body );
+			return result;
+
+		};
+		const none = ( error: unknown ) => {
+
+			this.emit( { kind: 'unanswered', tick: this.state.systems.clock.tick, who: id, line, reason: error instanceof Error ? error.message : String( error ) } );
+			return failed();
+
+		};
+		let answer: A | Promise<A>;
+		try {
+
+			answer = pose();
+
+		} catch ( error ) {
+
+			return Promise.resolve( none( error ) );
+
+		}
+		if ( ! ( answer instanceof Promise ) ) return Promise.resolve( act( answer ) );
+		flight.set( id, agent );
+		// (in flight no more before it is acted on: what that brings about may have it asked again)
+		const landed = () => {
+
+			if ( flight.get( id ) !== agent ) return false;
+			flight.delete( id );
+			return this.agent === agent;
+
+		};
+		return answer.then( ( a ) => landed() ? act( a ) : null, ( error: unknown ) => landed() ? none( error ) : null );
 
 	}
 
@@ -545,11 +662,11 @@ export class Sim {
 
 /** A new game on an island: its islanders standing near the island's centre, facing it, a man, a
  * woman and one of either, grown (`bodies` gives others: the `bodies` URL option, Game.ts). */
-export function newGame( input: IslandInput, options: { seed?: number; startHour?: number; bodies?: readonly Body[] } = {} ): Sim {
+export function newGame( input: IslandInput, options: { seed?: number; startHour?: number; bodies?: readonly Body[]; language?: string } = {} ): Sim {
 
 	const seed = ( options.seed ?? 1 ) >>> 0;
 	const sim = new Sim( {
-		systems: { clock: { tick: 0, startHour: options.startHour ?? 8 }, rng: { seed, state: seed }, weather: startWeather( seed, 0 ), life: { dead: [] }, buildings: { placed: {} }, piles: { made: 0 }, resources: { amounts: {} }, marks: { list: [] } },
+		systems: { clock: { tick: 0, startHour: options.startHour ?? 8 }, rng: { seed, state: seed }, weather: startWeather( seed, 0 ), life: { dead: [] }, buildings: { placed: {} }, piles: { made: 0 }, resources: { amounts: {} }, marks: { list: [] }, language: { tag: options.language ?? 'zh-CN' } },
 		villagers: [], buildings: [], piles: [],
 	}, input );
 	const bodies: readonly Partial<Body>[] = options.bodies?.length ? options.bodies : [ { sex: 'male' }, { sex: 'female' }, {} ];

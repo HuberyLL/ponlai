@@ -13,13 +13,13 @@
 //   --list     prints every drifted key under its language
 //
 // It fails on a Chinese literal in the code outside ALLOWED (the content that is not the
-// interface's words: the islanders' names, the stand-in agent's lines, the debug panel's
-// placeholder lines and days), on a source value that is not a non-empty string, and on another
-// language's drift: the player chooses the language in the settings menu, so every catalogue is
-// kept complete. The drift is the keys a catalogue lacks (the page would show the Chinese for
-// them), the keys the source no longer has, and the values that name other values (`{{place}}`)
-// than the source gives; a value that leaves one of the source's values unsaid is counted apart and
-// never fails (a language may say it otherwise). A key's plural forms (`_one`, `_other`) count as the key.
+// interface's words: the islanders' names, the debug panel's placeholder lines and days), on a
+// source value that is not a non-empty string, and on another language's drift: the player chooses
+// the language in the settings menu, so every catalogue is kept complete. The drift is the keys a
+// catalogue lacks (the page would show the Chinese for them), the keys the source no longer has,
+// and the values that name other values (`{{place}}`) than the source gives; a value that leaves
+// one of the source's values unsaid is counted apart and never fails (a language may say it
+// otherwise). A key's plural forms (`_one`, `_other`) count as the key.
 //
 // Output: on stdout, the count of code files and Chinese literals, the source's count of strings,
 // a line per other language with its drift (with --list, its keys), each failure as `FAIL ...`,
@@ -42,11 +42,10 @@ const list = process.argv.includes( '--list' );
 // Chinese characters, CJK punctuation and full-width forms
 const CJK = /[　-〿㐀-䶿一-鿿豈-﫿＀-￯]/;
 // the literals that are content, not the interface's words: the islanders' names (they are the
-// save's), the stand-in agent's lines, and the debug panel's placeholder lines and days (what
-// people say, as an agent's lines will be); by file and the variable they are declared in
+// save's), and the debug panel's placeholder lines and days (what people say, as an agent's lines
+// will be); by file and the variable they are declared in
 const ALLOWED = {
 	'packages/game/sim/Sim.ts': [ 'NAMES' ],
-	'packages/game/sim/standin.ts': [ 'HUNGRY_WORDS', 'THANKS_WORDS' ],
 	'packages/game/GameDebug.ts': [ 'REPLIES' ],
 	'packages/game/ui/data/record.ts': [ 'PLACEHOLDER_NAMES', 'PLACEHOLDER_DAYS' ],
 };

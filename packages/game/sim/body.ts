@@ -2,7 +2,9 @@ import { drawAttributes, fillAttributes } from './attributes.ts';
 import { HEALTH_MAX } from './health.ts';
 import { NORMAL_BODY } from './warmth.ts';
 import { fillNeeds, startNeeds } from './needs.ts';
+import { newMind } from './mind.ts';
 import { bodyKeyDefs } from './registry.ts';
+import { newWake } from './senses.ts';
 import type { BodyKeyDef } from './registry.ts';
 import type { Sim } from './Sim.ts';
 import type { Villager } from './types.ts';
@@ -33,6 +35,17 @@ const CORE_KEYS: readonly BodyKeyDef[] = [
 	{ id: 'health', make: () => HEALTH_MAX, fill: ( saved ) => saved ?? HEALTH_MAX },
 	// the body temperature, normal (warmth.ts)
 	{ id: 'temperature', make: () => NORMAL_BODY, fill: ( saved ) => saved ?? NORMAL_BODY },
+	// what it set out to do, and what it could not (activities.ts)
+	{ id: 'activity', make: () => null, fill: ( saved ) => saved ?? null },
+	{ id: 'couldNot', make: () => ( {} ), fill: ( saved ) => saved ?? {} },
+	// what it saw in the stores, what happened to it and round it, and what its agent is to be asked
+	// (senses.ts)
+	{ id: 'stores', make: () => ( {} ), fill: ( saved ) => saved ?? {} },
+	{ id: 'recent', make: () => [], fill: ( saved ) => saved ?? [] },
+	{ id: 'wake', make: () => newWake(), fill: ( saved ) => saved ?? newWake() },
+	// what it is saying (speech.ts), and its mind's documents and plan (mind.ts)
+	{ id: 'speech', make: () => ( { until: 0, waiting: [] } ), fill: ( saved ) => saved ?? { until: 0, waiting: [] } },
+	{ id: 'mind', make: () => newMind(), fill: ( saved ) => saved ?? newMind() },
 ];
 
 /** Every key a body holds beyond its core fields: the core's, then content's, in their order. */

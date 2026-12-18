@@ -1,4 +1,4 @@
-import { buildFootprint, islandRecord, landHeight, landStart, recordWalk, resourceParts, walkableAt, LAND, type Footprint, type HeightFn, type IslandRecord, type LandLattice, type WorldGrids } from '../../island/land.ts';
+import { buildFootprint, islandRecord, landHeight, landStart, recordWalk, resourceParts, resourcePatches, walkableAt, LAND, type Footprint, type HeightFn, type IslandRecord, type LandLattice, type WorldGrids } from '../../island/land.ts';
 import { planar } from './maths.ts';
 import type { Cell, GridApi, IslandInput, Vec2 } from './types.ts';
 
@@ -106,7 +106,7 @@ export function islandRecordOf( world: Omit<Parameters<typeof islandRecord>[ 0 ]
  * and its grids). */
 export function recordInput( record: IslandRecord, land: LandLattice, grids: WorldGrids, height?: HeightFn ): IslandInput {
 
-	return { land, grids, resources: record.resources, parts: resourceParts( record.outcrops ), top: recordWalk( record ), start: record.start, height };
+	return { land, grids, resources: record.resources, parts: resourceParts( record.outcrops ), patches: resourcePatches( record.resources ), top: recordWalk( record ), start: record.start, height };
 
 }
 

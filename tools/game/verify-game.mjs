@@ -4,7 +4,8 @@
 // what each rule promises. Run it after any change under packages/game/ that is not the view; it is
 // part of `npm run check`. The save's own checks (a round trip, the save file, a session read back)
 // are tools/game/verify-save.mjs, the items' weights and the piles on the ground
-// tools/game/verify-items.mjs. To read what happens over days of play instead, use
+// tools/game/verify-items.mjs, what an islander can set out to do and how its agent is asked
+// tools/game/verify-agent.mjs. To read what happens over days of play instead, use
 // tools/game/play-game.mjs.
 //
 // Usage:
@@ -14,8 +15,7 @@
 //
 // What it asserts, in order:
 // - The core: the clock and its ticks (a minute's first second that minute), the ground grid and a
-//   path over it, a body that walks to a point and stops there, a agent whose late answer is
-//   applied while the world ran on.
+//   path over it, a body that walks to a point and stops there.
 // - The land's resources (sim/resources.ts): the roster by id, each whole; every standing block's
 //   cell blocked and no other cell closed; a loaded game blocking the same ground; no islander
 //   ever standing in a blocked cell over a run (one sent across the island, all with the stand-in)
@@ -27,21 +27,22 @@
 //   keeping the islander fed and watered for days and putting what it carries into a chest.
 // - The session the page and the play tool run the game in (packages/game/Session.ts): a new game's
 //   islanders landing as it is installed, a blueprint placed noted as the player's at its tick, the
-//   player's commands checked at the entrance, the sky noted over the ticks since the last look, and
-//   the leader's words heard by an agent that hears.
-// - The islanders among themselves: words heard within earshot and noticed until the next thought,
-//   the others in sight by name, age and what they do, `do` naming its place, giving (its refusals,
-//   its events and its record entry), going to someone who walks away, following until replaced or
-//   the one followed dies, and a save mid-follow that plays on the same.
+//   player's commands checked at the entrance, the sky noted over the ticks since the last look,
+//   and the player's words in the record.
+// - The islanders among themselves: the others in sight by name, age and what they do, `do` naming
+//   its place, giving (its refusals, its events and its record entry), going to someone who walks
+//   away, following until replaced or the one followed dies, and a save mid-follow that plays on
+//   the same.
 // - The rules' structure: an action's condition held every tick (going to someone who died, dying
-//   mid-action, gathering by one moved off the resource: each interrupted with its reason), a
-//   agent's late answer for an islander who died refused, the entrance refusing what a tool does not
-//   take (a NaN or null count, `__proto__`, stray, missing and mistyped arguments, answers that are
-//   not lists) and changing nothing, and two lines said in one frame both recorded at their tick.
+//   mid-action, gathering by one moved off the resource: each interrupted with its reason), an
+//   agent's late answer for an islander who died refused, the entrance refusing what a tool does
+//   not take (a NaN or null count, `__proto__`, stray, missing and mistyped arguments, answers that
+//   are not lists) and changing nothing, and two lines said in one frame both recorded at their
+//   tick.
 // - Content added by this check alone (a need, an item with a use, a kind of place with an option,
-//   a kind of building with a store and an option): played, perceived, recorded, saved and loaded,
-//   shown in the interface's default words and looks, and taken away; and the core naming none of
-//   the content's ids (ARCHITECTURE.md, rule 7).
+//   a kind of building with a store and an option, an activity): played, perceived, recorded, saved
+//   and loaded, shown in the interface's default words and looks, and taken away; and the core
+//   naming none of the content's ids (ARCHITECTURE.md, rule 7).
 // - Last, the rules' maths: no function in packages/game/sim (its content included) whose result
 //   differs between engines, and its own exp and log against Math's.
 //
@@ -57,9 +58,11 @@ import { assert, assertions } from '../kit/assert-count.mjs';
 import { ROOT } from '../kit/root.mjs';
 import { newGame, loadGame } from '../../packages/game/sim/Sim.ts';
 import { findPath, goalAt, lineClear } from '../../packages/game/sim/path.ts';
-import { act, perceive, SIGHT } from '../../packages/game/sim/agent.ts';
+import { act, perceive } from '../../packages/game/sim/agent.ts';
+import { SIGHT } from '../../packages/game/sim/senses.ts';
 import { StandInAgent } from '../../packages/game/sim/standin.ts';
-import { EARSHOT, NOTICED_KEPT, PERSON_REACH } from '../../packages/game/sim/people.ts';
+import { spokenFor } from '../../packages/game/sim/speech.ts';
+import { PERSON_REACH } from '../../packages/game/sim/people.ts';
 import { bagOf, bring, count, fits, transfer } from '../../packages/game/sim/items.ts';
 import { CRITICAL_NEED, raiseNeed } from '../../packages/game/sim/needs.ts';
 import { placesAt, placesFor } from '../../packages/game/sim/places.ts';
@@ -270,42 +273,6 @@ import { HOUR, VERSION, farthestOpen, importCatalogues, input, placeFirst, run, 
 
 }
 
-// ------------------------------------------------------------------ an agent that answers later
-
-{
-
-	const sim = newGame( input );
-	const v = sim.state.villagers[ 0 ];
-	const far = farthestOpen( sim.grid, v.pos );
-	// the answer sends it back to a resource near where it started
-	const back = nearestResources( sim, v.pos ).at( - 1 ).id;
-	let perceived = null;
-	assert.equal( sim.walkTo( v.id, far ), null );
-	sim.agent = { think: ( p ) => {
-
-		perceived = p;
-		return new Promise( ( resolve ) => setTimeout( () => resolve( [ { tool: 'go', args: { place: back } }, { tool: 'fly' } ] ), 5 ) );
-
-	} };
-	const tick = sim.state.systems.clock.tick, start = { ...v.pos };
-	const thought = sim.think( v.id );
-	assert.ok( thought && sim.thinking( v.id ), 'a thought is in flight' );
-	assert.equal( perceived.body.hydration, 80, 'the agent perceives the islander' );
-	assert.equal( sim.think( v.id ), null, 'one thought at a time' );
-	sim.step( 120 );
-	assert.equal( sim.state.systems.clock.tick, tick + 120, 'the world runs on while the agent thinks' );
-	assert.ok( Math.hypot( v.pos.x - start.x, v.pos.z - start.z ) > 1, 'and the body keeps walking' );
-	const results = await thought;
-	assert.equal( sim.thinking( v.id ), false, 'the thought has landed' );
-	assert.equal( results[ 0 ].ok, true, 'its tool call ran on the body' );
-	assert.equal( results[ 1 ].ok, false, 'a tool that does not exist fails with a reason' );
-	assert.equal( v.action.call.args.place, back, 'the body now goes where the answer said' );
-	sim.agent = null;
-	assert.equal( sim.think( v.id ), null, 'without an agent nothing thinks' );
-	console.log( 'agent: a late answer ran on the body while the world went on' );
-
-}
-
 // ------------------------------------------------------------------ the first prototype's rules
 
 /** walks the islander `v` to the open cell of the main ground nearest `far` m from `p` */
@@ -382,7 +349,9 @@ function buildChest( sim, far ) {
 	assert.equal( typeof sim.placeBlueprint( 'chest', at.x, at.z ), 'string', 'not on the chest' );
 	// within sight of the chest, out of its reach
 	walkFrom( sim, v, at, SIGHT / 2 );
-	assert.equal( perceive( sim, v ).seen.find( ( s ) => s.place === 'chest1' ).shows, undefined, 'its contents do not show from afar' );
+	bring( sim, storeOf( sim.state.buildings[ 0 ] ), 'branch', 1 );
+	assert.deepEqual( perceive( sim, v ).seen.find( ( s ) => s.place === 'chest1' ).shows, { items: {}, room: 100, remembered: true }, 'from afar its contents are as they were when last seen' );
+	sim.state.buildings[ 0 ].items = {};
 	assert.equal( run( sim, { tool: 'go', args: { place: 'chest1' } } ).ok, true );
 	v.bag = { branch: 3 };
 	assert.equal( run( sim, { tool: 'do', args: { action: 'put', item: 'branch', count: 2 } } ).ok, true );
@@ -476,7 +445,7 @@ function buildChest( sim, far ) {
 	supply( sim, second.id );
 	assert.deepEqual( [ first.id, second.id ], [ 'chest1', 'chest2' ], 'ids: the kind and its count' );
 	assert.equal( stageOf( sim.state.buildings[ 1 ] ), 'planned', 'the second is a site of its own' );
-	assert.deepEqual( perceive( sim, v ).seen.filter( ( s ) => s.kind === 'chest' ).map( ( s ) => s.place ), [ 'chest1', 'chest2' ] );
+	assert.deepEqual( perceive( sim, v ).seen.filter( ( s ) => s.kind === 'chest' ).map( ( s ) => s.place ).sort(), [ 'chest1', 'chest2' ] );
 
 	// a second islander, standing where the first does
 	const other = structuredClone( v );
@@ -527,7 +496,7 @@ function buildChest( sim, far ) {
 	assert.ok( v.path, 'walking' );
 	assert.equal( one( 'go', { place: 'moon' } ).ok, false );
 	assert.ok( v.path && v.action.call.args.place === far, 'a refused action leaves the walk under way' );
-	assert.deepEqual( [ v.last.outcome, v.last.result.ok ], [ 'refused', false ], 'but its refusal is perceived' );
+	assert.deepEqual( [ v.last.outcome, v.last.result.ok ], [ 'refused', false ], 'but its refusal is how the last action ended' );
 	assert.equal( one( 'wait', { seconds: 60 } ).ok, true );
 	assert.equal( v.path, null, 'a new action replaces the walk' );
 	assert.equal( v.action.call.tool, 'wait' );
@@ -568,19 +537,19 @@ function buildChest( sim, far ) {
 	const numbers = JSON.stringify( { ...p, body: felt } ).match( /-?\d+(\.\d+)?/g ).map( Number );
 	assert.ok( numbers.every( ( n ) => Number.isInteger( n ) ), 'every number in it is a count, a need or the time' );
 	assert.ok( [ load, loadLimit ].every( ( kg ) => Number.isInteger( Math.round( kg * 10 ) ) && Math.abs( kg * 10 - Math.round( kg * 10 ) ) < 1e-9 ), 'but the weights, in tenths of a kilogram' );
-	assert.deepEqual( Object.keys( p ).sort(), [ 'answers', 'atHand', 'body', 'last', 'noticed', 'seen', 'supplies', 'time', 'work' ] );
+	assert.deepEqual( Object.keys( p ).sort(), [ 'answers', 'atHand', 'body', 'can', 'language', 'mind', 'names', 'recent', 'seen', 'self', 'supplies', 'time', 'work' ] );
 	assert.deepEqual( p.answers, { satiety: { coconut: COCONUT_FOOD }, hydration: { coconut: COCONUT_WATER } }, 'what answers each need, by how much' );
 	const inSight = placesFor( sim, v ).filter( ( place ) => place.distance( v.pos ) <= SIGHT ).map( ( place ) => `${ place.id } ${ place.kind }` ).sort();
 	assert.ok( [ 'chest1 chest', 'v2 person', 'v3 person' ].every( ( s ) => inSight.includes( s ) ), 'the chest and the others stand in sight' );
 	assert.deepEqual( p.seen.filter( ( s ) => ! sim.resources.get( s.place ) ).map( ( s ) => `${ s.place } ${ s.kind }` ).sort(), inSight, 'each place in sight is seen, and the others by id and kind' );
 	const nearest = nearestResources( sim, v.pos );
-	assert.deepEqual( p.seen.filter( ( s ) => sim.resources.get( s.place ) ).map( ( s ) => s.place ), nearest.map( ( r ) => r.id ), 'and of the land\'s resources the nearest with something to take' );
+	assert.deepEqual( p.seen.filter( ( s ) => sim.resources.get( s.place ) ).map( ( s ) => s.place ).sort(), nearest.map( ( r ) => r.id ).sort(), 'and of the land\'s resources the nearest with something to take' );
 	assert.ok( nearest.length > 0 && nearest.length <= NEAREST * new Set( nearest.map( ( r ) => r.kind ) ).size, `a few of each kind (${ nearest.length } of ${ sim.resources.list.length })` );
 	assert.deepEqual( p.work, [ { place: 'chest1', kind: 'chest', construction: 0, needs: { branch: CHEST_BRANCHES }, by: [] } ], 'the work known to everyone: the site and what it needs' );
 	assert.equal( p.time.day, 1 );
 	p.body.bag.coconut = 99;
 	assert.deepEqual( v.bag, {}, 'the perception is a copy' );
-	console.log( 'perception: time, seen, work, what answers each need and what gives each supply, at hand, body and the last outcome, no positions' );
+	console.log( 'perception: time, seen, work, what answers each need and what gives each supply, at hand, the body and what happened lately, no positions' );
 
 }
 
@@ -637,10 +606,10 @@ function buildChest( sim, far ) {
 // ------------------------------------------------------------------ the session
 
 // the game around the simulation (Session.ts), as the page and the play tool host it: installing a
-// new game hands on its islanders' landing and the record notes them at the start; a blueprint placed
-// is the player's, at its tick, and the player's commands are checked at the entrance; the ticks of
-// frames wait for the record's look, which notes the sky shown over them; the leader's words reach a
-// agent that hears
+// new game hands on its islanders' landing and the record notes them at the start; a blueprint
+// placed is the player's, at its tick, and the player's commands are checked at the entrance; the
+// ticks of frames wait for the record's look, which notes the sky shown over them; the player's
+// words are recorded
 {
 
 	const frames = ( session, n ) => {
@@ -687,28 +656,11 @@ function buildChest( sim, far ) {
 	assert.deepEqual( Object.keys( noted[ 1 ] ).sort(), Object.keys( shown ).sort(), 'the record notes the skies the rules\' weather showed' );
 	for ( const sky of Object.keys( shown ) ) assert.ok( Math.abs( noted[ 1 ][ sky ] * 3600 - shown[ sky ] ) <= 0.5 * sim.state.systems.weather.fronts.length, `for as long as each showed: ${ sky } ${ noted[ 1 ][ sky ] * 3600 } s, ${ shown[ sky ] } s` );
 
-	// the leader's words go into the record; an agent that hears keeps them for each listener's next
-	// thought and is asked for one now
-	const [ a, b, c ] = sim.state.villagers.map( ( v ) => v.id ), asked = [];
+	// the player's words go into the record
+	const [ a ] = sim.state.villagers.map( ( v ) => v.id );
 	session.speak( '  words  ', 'all' );
 	assert.deepEqual( record.entries.at( - 1 ), { kind: 'said', tick: 2 * HOUR, who: 'player', to: 'all', text: 'words' } );
 	assert.equal( clockText( record.timeOf( record.entries.at( - 1 ).tick ) ), '10:00' );
-	assert.equal( session.hears(), false );
-	assert.equal( session.hasHeard( a ), false, 'no agent that hears: no words wait' );
-	const hearing = { hears: true, think: ( perception, id ) => {
-
-		asked.push( id );
-		return [];
-
-	} };
-	session.setAgent( hearing );
-	assert.equal( session.hears(), true );
-	session.speak( 'come', [ a, b ] );
-	session.speak( 'eat', 'all' );
-	assert.deepEqual( asked, [ a, b, a, b, c ], 'each listener is asked for a thought as the words are said' );
-	assert.deepEqual( session.takeHeard( a ), [ 'come', 'eat' ], 'oldest first' );
-	assert.deepEqual( session.takeHeard( a ), [], 'taken once' );
-	assert.equal( session.hasHeard( c ), true );
 	const said = record.entries.length;
 	// the player's words, checked at the entrance: none, to no one, to someone not on the island
 	assert.equal( session.speak( '   ', 'all' ), 'words must be a text that is not blank', 'no words, nothing said' );
@@ -718,12 +670,8 @@ function buildChest( sim, far ) {
 	assert.equal( session.speak( 'come', [ a, 'v99' ] ), 'v99 is not on the island' );
 	assert.equal( session.speak( 7, 'all' ), 'words must be a text that is not blank' );
 	assert.equal( record.entries.length, said, 'nothing refused is said' );
-	assert.equal( session.hasHeard( b ), true );
-	assert.deepEqual( session.takeHeard( b ), [ 'come', 'eat' ], 'nor heard' );
-	session.setAgent( null );
-	assert.equal( session.hasHeard( c ), false, 'another agent hears none of the old words' );
 
-	console.log( `session: ${ record.entries.length } record entries (the landings, the chest, the leader's words), the skies of its frames and words heard by an agent that hears` );
+	console.log( `session: ${ record.entries.length } record entries (the landings, the chest, the player's words) and the skies of its frames` );
 
 }
 
@@ -754,57 +702,6 @@ function buildChest( sim, far ) {
 		return c;
 
 	};
-	/** what an agent is handed for an islander: a thought by an agent that only looks */
-	const perceived = ( sim, v ) => {
-
-		let seen = null;
-		sim.agent = { think: ( p ) => { seen = p; return []; } };
-		sim.think( v.id );
-		sim.agent = null;
-		return seen;
-
-	};
-
-	// hearing: within earshot, the others only, noticed until the next thought, at most NOTICED_KEPT
-	{
-
-		const sim = newGame( input, { seed: 3, bodies: adults } );
-		const [ a, b, c ] = sim.state.villagers;
-		standAt( sim, b, a.pos, 8 );
-		standAt( sim, c, a.pos, EARSHOT + 5 );
-		assert.ok( dist( a.pos, c.pos ) > EARSHOT && dist( a.pos, b.pos ) < EARSHOT );
-		sim.step( 10 );
-		assert.equal( does( sim, a, 'say', { words: 'hello' } ).ok, true );
-		assert.deepEqual( b.noticed, [ { who: a.id, tick: sim.state.systems.clock.tick, said: 'hello' } ], 'heard within earshot' );
-		assert.deepEqual( a.noticed, [], 'not by the speaker' );
-		assert.deepEqual( c.noticed, [], 'not by one out of earshot' );
-		const minutes = Math.floor( sim.hour() * 60 );
-		assert.deepEqual( perceived( sim, b ).noticed, [ { who: a.id, name: a.name, time: { day: 1, hour: Math.floor( minutes / 60 ), minute: minutes % 60 }, said: 'hello' } ], 'perceived with the speaker\'s name and the time' );
-		assert.deepEqual( b.noticed, [], 'and gone once perceived' );
-		assert.deepEqual( perceived( sim, b ).noticed, [], 'the next thought hears nothing again' );
-		for ( let n = 0; n < NOTICED_KEPT + 2; n ++ ) does( sim, a, 'say', { words: `w${ n }` } );
-		assert.deepEqual( b.noticed.map( ( x ) => x.said ), Array.from( { length: NOTICED_KEPT }, ( _, n ) => `w${ n + 2 }` ), `at most ${ NOTICED_KEPT } kept, the oldest forgotten` );
-		// a thought in flight is not saved: what it perceived stays noticed until its answer is acted
-		// on, so a game saved meanwhile and loaded perceives it again; what came meanwhile stays after
-		perceived( sim, b );
-		does( sim, a, 'say', { words: 'one' } );
-		let answer = null, slow = null;
-		sim.agent = { think: ( p ) => { slow = p; return new Promise( ( resolve ) => { answer = resolve; } ); } };
-		const thought = sim.think( b.id );
-		sim.agent = null;
-		assert.deepEqual( slow.noticed.map( ( x ) => x.said ), [ 'one' ] );
-		does( sim, a, 'say', { words: 'two' } );
-		const loaded = loadGame( sim.save(), input );
-		const lb = loaded.villager( b.id );
-		assert.deepEqual( lb.noticed.map( ( x ) => x.said ), [ 'one', 'two' ], 'saved with a thought in flight: still noticed' );
-		assert.deepEqual( perceived( loaded, lb ).noticed.map( ( x ) => x.said ), [ 'one', 'two' ], 'and perceived again once loaded' );
-		answer( [] );
-		await thought;
-		assert.deepEqual( b.noticed.map( ( x ) => x.said ), [ 'two' ], 'the answer takes what its thought perceived, and no more' );
-		console.log( `hearing: within ${ EARSHOT } m by the others, perceived once with name and time, ${ NOTICED_KEPT } kept; kept through a save with a thought in flight` );
-
-	}
-
 	// people in sight, never oneself; `do` naming its place
 	{
 
@@ -818,7 +715,7 @@ function buildChest( sim, far ) {
 		const p = perceive( sim, a );
 		assert.deepEqual( p.seen.find( ( s ) => s.place === b.id ), { place: b.id, kind: 'person', shows: { name: b.name, age: Math.floor( sim.age( b ) ), doing: 'wait' } }, 'a person shows name, age and doing' );
 		assert.ok( ! p.seen.some( ( s ) => s.place === a.id ) && ! p.atHand.some( ( h ) => h.place === a.id ), 'never oneself' );
-		assert.equal( p.seen.find( ( s ) => s.place === chest.id ).shows, undefined, 'a chest\'s contents not from afar' );
+		assert.deepEqual( p.seen.find( ( s ) => s.place === chest.id ).shows, { items: {}, room: 100, remembered: true }, 'a chest\'s contents from afar as last seen' );
 		assert.deepEqual( p.atHand.find( ( h ) => h.place === b.id ).options, [ 'give', 'follow' ], 'beside someone: give and follow' );
 		standAt( sim, b, a.pos, 6 );
 		assert.deepEqual( does( sim, b, 'go', { place: chest.id } ), { ok: true, value: 'under way' } );
@@ -838,7 +735,7 @@ function buildChest( sim, far ) {
 
 	}
 
-	// giving: the items move, the receiver notices, the record notes it; refused whole
+	// giving: the items move, the receiver perceives it, the record notes it; refused whole
 	{
 
 		const sim = newGame( input, { seed: 4, bodies: adults } );
@@ -857,7 +754,7 @@ function buildChest( sim, far ) {
 		heard.length = 0;
 		assert.deepEqual( give( { item: 'branch', count: 2 } ), { ok: true, value: `gave 2 branch to ${ b.id }` }, 'unnamed: the person at hand' );
 		assert.deepEqual( [ a.bag, b.bag ], [ { branch: 1 }, { branch: 2 } ], 'the items move' );
-		assert.deepEqual( b.noticed, [ { who: a.id, tick: sim.state.systems.clock.tick, gave: { branch: 2 } } ], 'the receiver notices the gift' );
+		assert.deepEqual( b.recent.at( - 1 ).event, { kind: 'gave', tick: sim.state.systems.clock.tick, who: a.id, to: b.id, item: 'branch', count: 2 }, 'the receiver perceives the gift' );
 		const tick = sim.state.systems.clock.tick;
 		assert.deepEqual( heard, [
 			{ kind: 'gave', tick, who: a.id, to: b.id, item: 'branch', count: 2 },
@@ -874,7 +771,7 @@ function buildChest( sim, far ) {
 		again.install( back.sim, back.record );
 		again.look();
 		assert.equal( again.record.entries.filter( ( e ) => e.kind === 'gave' ).length, 1, 'a load notes nothing old' );
-		console.log( 'give: items moved and noticed, refused whole for a full bag or a short one, told and recorded once' );
+		console.log( 'give: items moved and perceived, refused whole for a full bag or a short one, told and recorded once' );
 
 	}
 
@@ -1017,9 +914,8 @@ function buildChest( sim, far ) {
 		const sim = newGame( input, { seed: 7, bodies: adults } );
 		const [ a ] = sim.state.villagers;
 		let answer = null;
-		sim.agent = { think: () => new Promise( ( resolve ) => { answer = resolve; } ) };
+		sim.agent = { choose: () => ( { id: 'wait long' } ), think: () => new Promise( ( resolve ) => { answer = resolve; } ) };
 		const thought = sim.think( a.id );
-		sim.agent = null;
 		a.lifespan = sim.age( a ) + 2 / SECONDS_PER_YEAR;
 		sim.step( 5 );
 		assert.equal( sim.villager( a.id ), undefined );
@@ -1067,7 +963,7 @@ function buildChest( sim, far ) {
 		refused( [ { tool: 7 } ], 'a call names its tool', 'a tool that is not a name' );
 		refused( [ { tool: 'fly' } ], 'there is no tool called fly', 'a tool that does not exist' );
 		refused( [ { tool: 'toString' } ], 'there is no tool called toString', 'a name of the registry\'s own' );
-		assert.deepEqual( a.last, { call: { tool: 'toString' }, outcome: 'refused', result: { ok: false, reason: 'there is no tool called toString' } }, 'the last refusal perceived, kept with its tool alone' );
+		assert.deepEqual( a.last, { call: { tool: 'toString' }, outcome: 'refused', result: { ok: false, reason: 'there is no tool called toString' } }, 'the last refusal kept with its tool alone' );
 		assert.ok( ! sim.save().includes( 'polluted' ) && ! sim.save().includes( 'speed' ), 'nothing refused reaches the save' );
 		// what passes comes in clean: a fresh object of the schema's names alone
 		const given = { seconds: 60 };
@@ -1080,7 +976,7 @@ function buildChest( sim, far ) {
 	}
 
 	// what happened is told once, as events at their tick: two lines said within one frame are two
-	// entries in the record, at the tick they were said
+	// entries in the record, each at the tick it was said: the second once the first is over
 	{
 
 		const sim = newGame( input, { seed: 3, bodies: adults } );
@@ -1092,8 +988,8 @@ function buildChest( sim, far ) {
 		const tick = sim.state.systems.clock.tick;
 		session.advance( 600, SECONDS_PER_GAME_DAY );
 		session.look();
-		assert.deepEqual( session.record.entries.filter( ( e ) => e.kind === 'said' ).map( ( e ) => [ e.who, e.text, e.tick ] ), [ [ a.id, 'one', tick ], [ a.id, 'two', tick ] ], 'both lines kept, at the tick they were said, not when the record looked' );
-		console.log( 'events: two lines in one frame, both recorded at their tick' );
+		assert.deepEqual( session.record.entries.filter( ( e ) => e.kind === 'said' ).map( ( e ) => [ e.who, e.text, e.tick ] ), [ [ a.id, 'one', tick ], [ a.id, 'two', tick + spokenFor( 'one' ) ] ], 'both lines kept, at the tick they were said, not when the record looked' );
+		console.log( 'events: two lines in one frame, said one after the other, both recorded at their tick' );
 
 	}
 
@@ -1174,6 +1070,11 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 				},
 			} ) },
 		],
+		activities: [ {
+			id: 'hang-ember', args: [ 'place' ],
+			list: ( p ) => p.body.bag.ember > 0 ? p.seen.filter( ( s ) => s.offers?.includes( 'hang' ) ).map( ( s ) => ( { args: { place: s.place } } ) ) : [],
+			step: ( _sim, _body, { args: { place }, did } ) => did.hang ? { end: 'done' } : { tool: 'do', args: { action: 'hang', place } },
+		} ],
 	} );
 	try {
 
@@ -1223,6 +1124,16 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 		assert.deepEqual( p.seen.find( ( s ) => s.place === rack.id ).shows, { items: {}, room: 3 }, 'its store and its room show to someone at it' );
 		assert.deepEqual( run( sim, { tool: 'do', args: { action: 'hang' } } ), { ok: true, value: `hung an ember on ${ rack.id }` } );
 		assert.deepEqual( stockOf( sim.state ), { ember: 1 }, 'the stock counts its store' );
+
+		// the activity: on the list while it can be done, set out on by its id and carried out, told
+		// and worded by its id
+		assert.ok( ! perceive( sim, v ).can.some( ( c ) => c.does === 'hang-ember' ), 'no ember in the bag: not on the list' );
+		v.bag = { ember: 1 };
+		assert.ok( perceive( sim, v ).can.some( ( c ) => c.id === `hang-ember ${ rack.id }` ), 'a registered activity is on the list' );
+		assert.equal( act( sim, v.id, [ { tool: 'choose', args: { id: `hang-ember ${ rack.id }` } } ] )[ 0 ].ok, true );
+		assert.equal( doingWords( sim, v, ( kind ) => kind ), `hang-ember ${ rack.id }`, 'without words of its own it reads as its id' );
+		sim.step( 3 );
+		assert.deepEqual( [ v.activity, v.bag, stockOf( sim.state ), v.recent.at( - 1 ).event.outcome ], [ null, {}, { ember: 2 }, 'done' ], 'and carried out' );
 
 		// the record: the need falling to its line is noted as any need's, the building as any
 		// building's
@@ -1294,7 +1205,9 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 		return false;
 
 	} ) ) );
-	assert.ok( [ 'satiety', 'coconut', 'drink', 'ground', 'chest', 'give' ].every( ( id ) => ids.has( id ) ), 'the content\'s ids are found' );
+	// (an activity named as one of the five actions, as using and waiting are, shares the core's word)
+	for ( const tool of ACTIONS.keys() ) ids.delete( tool );
+	assert.ok( [ 'satiety', 'coconut', 'drink', 'ground', 'chest', 'give', 'bring' ].every( ( id ) => ids.has( id ) ), 'the content\'s ids are found' );
 	const METHODS = new Set( [ 'take' ] );
 	const words = ( text ) => text.split( /[^A-Za-z0-9_]+/ ).filter( ( w ) => ids.has( w ) );
 	const core = readdirSync( new URL( '../../packages/game/sim/', import.meta.url ) ).filter( ( f ) => f.endsWith( '.ts' ) && f !== 'standin.ts' ).map( ( f ) => `packages/game/sim/${ f }` )

@@ -53,8 +53,8 @@ game behind it: [Game design](game-design.md).
 - **No save menu.** The player has no save or load control and no sign that the game was saved.
   The app saves the game itself and resumes it when the page loads (`packages/game/save.ts` says
   when); the title's 继续 is that resume.
-- **Not built yet**: a thought of the stand-in agent (`packages/game/sim/standin.ts`) from what it
-  hears (an agent that hears does: [Speaking](#speaking)).
+- **Not built yet**: an answer to the player's words. The stand-in (`packages/game/sim/standin.ts`)
+  has no mind to answer with; an agent with one does ([Speaking](#speaking)).
 - **Weather**: only the kept weathers are shown, because the auto-weather chain picks only them
   (`packages/render/sky/Weather.ts`): 晴 (clear) and 少云 (fair), each with a night face (the moon).
   多云 and 阴 (the parked cloudy and overcast) keep their rows, 多云 with its night face (the moon
@@ -315,7 +315,8 @@ in the mist's terms.
 A resource the player marked to be taken carries a small icon of its way of taking (采集: a basket;
 砍伐: a log)
 standing over it in the world (`packages/game/ui/Marks.ts`), read from the game camera, until the
-mark ends.
+mark ends. A bamboo grove is marked whole and carries one icon, on the clump pointed at; the card of
+any clump of it shows 取消.
 
 - It is quiet: 缟 with the mist shadow, sized from its place on screen within limits, with no motion
   but a fade as it comes and goes, so many marks at once stay calm. Over what is pointed at or

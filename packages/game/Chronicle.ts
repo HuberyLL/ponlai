@@ -35,8 +35,9 @@ export interface RecordEntry {
 	/** the tick it happened at (its day and time: Chronicle.timeOf) */
 	tick: number;
 	who: RecordWho;
-	/** whom words were said to (the islanders' ids, or everyone), or whom something was given to */
-	to?: EntityId[] | 'all';
+	/** whom words were said to (the islanders' ids, everyone, or the player), or whom something was
+	 * given to */
+	to?: EntityId[] | 'all' | 'player';
 	/** the words said; the item given; a building's kind; a need's id (sim/registry.ts);
 	 * the age one died at */
 	text?: string;

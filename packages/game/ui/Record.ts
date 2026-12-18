@@ -362,7 +362,7 @@ export class Record {
 			el( 'span', 't pl-num', row, `${ words.half ? `${ words.half } ` : '' }${ words.digits }` );
 			if ( kind.words ) {
 
-				const to = e.to === 'all' ? t( 'record.toAll' ) : Array.isArray( e.to ) ? t( 'record.toSome', { names: e.to.map( this.naming.person ).join( t( 'list.and' ) ) } ) : '';
+				const to = e.to === 'all' ? t( 'record.toAll' ) : e.to === 'player' ? t( 'record.toYou' ) : Array.isArray( e.to ) ? t( 'record.toSome', { names: e.to.map( this.naming.person ).join( t( 'list.and' ) ) } ) : '';
 				el( 'span', 'who', row, e.who === 'player' ? t( 'record.you', { to } ) : this.naming.person( e.who ) );
 				el( 'span', `say${ e.who === 'player' ? ' player' : '' }`, row, kind.deed( e, this.naming, false ) );
 

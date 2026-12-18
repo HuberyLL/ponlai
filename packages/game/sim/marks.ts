@@ -2,7 +2,9 @@ import type { Resource } from '../../island/land.ts';
 import { buildingById } from './buildings.ts';
 import { reachable } from './resources.ts';
 import { markable, yieldOf, yieldsOf } from './registry.ts';
+import type { YieldDef } from './registry.ts';
 import type { Sim } from './Sim.ts';
+import type { Mark } from './types.ts';
 
 // The player's marks: what the islanders are asked to take or do, known to everyone.
 //
@@ -25,11 +27,42 @@ import type { Sim } from './Sim.ts';
 // way has nothing left to take there (`endSpent`, after every take), or once its building's option
 // is no longer open (`endDone`, every tick: the fire fed full), its event saying so (`done`). The
 // option decides when it is done; this module names none.
+//
+// What grows in a patch (resources.ts `patchOf`: a bamboo grove) is marked whole, by pointing at
+// any clump of it: the mark keeps the clump pointed at (`place`) and those with something left to
+// take (`left`), and whichever of its clumps is asked about finds it (`markOver`). A tree, a shrub
+// or an outcrop is marked by itself. A save from before patches holds marks of one clump, without
+// `left`, which ask for that clump alone.
 
-/** Whether a resource is marked for a way of taking. */
+/** Whether a resource is marked for a way of taking (or a building for an option), so that it may
+ * be taken from: a clump already cut of a patch marked is not any more. */
 export function isMarked( sim: Sim, place: string, action: string ): boolean {
 
-	return sim.state.systems.marks.list.some( ( m ) => m.place === place && m.action === action );
+	return sim.state.systems.marks.list.some( ( m ) => m.action === action && ( m.left ? m.left.includes( place ) : m.place === place ) );
+
+}
+
+/** The mark that covers a place for an action, whichever clump of its patch was pointed at;
+ * undefined when it is not marked. */
+export function markOver( sim: Sim, place: string, action: string ): Mark | undefined {
+
+	const patch = sim.resources.patchOf( place );
+	return sim.state.systems.marks.list.find( ( m ) => m.action === action && ( m.place === place || ( patch?.includes( m.place ) ?? false ) ) );
+
+}
+
+// what has something left to take of the patch a resource grows in, else of itself
+function growing( sim: Sim, r: Resource, y: YieldDef ): Resource[] {
+
+	return ( sim.resources.patchOf( r.id )?.map( ( id ) => sim.resources.get( id )! ) ?? [ r ] ).filter( ( one ) => sim.resources.available( one, y ) > 0 );
+
+}
+
+// what a mark on a resource asks to be taken: what has something left and can be walked to, of its
+// patch, else itself
+function covered( sim: Sim, r: Resource, y: YieldDef ): Resource[] {
+
+	return growing( sim, r, y ).filter( ( one ) => reachable( sim, one ) );
 
 }
 
@@ -49,9 +82,9 @@ export function markRefusal( sim: Sim, place: string, action?: string ): string 
 	if ( yieldsOf( r.kind ).length === 0 ) return `Nothing can be taken from ${ place } yet`;
 	const y = wayOf( r, action );
 	if ( ! y ) return `${ place } cannot be taken by ${ action }`;
-	if ( isMarked( sim, place, y.id ) ) return `${ place } is marked to ${ y.id } already`;
-	if ( sim.resources.available( r, y ) === 0 ) return `Nothing left to ${ y.id } at ${ place }`;
-	if ( ! reachable( sim, r ) ) return `No way to ${ place }`;
+	if ( markOver( sim, place, y.id ) ) return `${ place } is marked to ${ y.id } already`;
+	if ( growing( sim, r, y ).length === 0 ) return `Nothing left to ${ y.id } at ${ place }`;
+	if ( covered( sim, r, y ).length === 0 ) return `No way to ${ place }`;
 	return null;
 
 }
@@ -75,8 +108,10 @@ export function mark( sim: Sim, place: string, action?: string ): string | null 
 
 	const reason = markRefusal( sim, place, action );
 	if ( reason ) return reason;
-	const r = sim.resources.get( place ), id = r ? wayOf( r, action )!.id : action!, tick = sim.state.systems.clock.tick;
-	sim.state.systems.marks.list.push( { place, action: id, tick } );
+	const r = sim.resources.get( place ), y = r && wayOf( r, action )!, id = y ? y.id : action!, tick = sim.state.systems.clock.tick;
+	const made: Mark = { place, action: id, tick };
+	if ( r && y && sim.resources.patchOf( place ) ) made.left = covered( sim, r, y ).map( ( one ) => one.id );
+	sim.state.systems.marks.list.push( made );
 	sim.emit( { kind: 'marked', tick, place, action: id } );
 	return null;
 
@@ -87,21 +122,27 @@ export function mark( sim: Sim, place: string, action?: string ): string | null 
 export function unmark( sim: Sim, place: string, action?: string, done = false ): string | null {
 
 	const marks = sim.state.systems.marks, tick = sim.state.systems.clock.tick;
-	const gone = marks.list.filter( ( m ) => m.place === place && ( action === undefined || m.action === action ) );
+	const patch = sim.resources.patchOf( place );
+	const gone = marks.list.filter( ( m ) => ( m.place === place || ( patch?.includes( m.place ) ?? false ) ) && ( action === undefined || m.action === action ) );
 	if ( gone.length === 0 ) return `${ place } is not marked${ action === undefined ? '' : ` to ${ action }` }`;
 	marks.list = marks.list.filter( ( m ) => ! gone.includes( m ) );
-	for ( const m of gone ) sim.emit( { kind: 'unmarked', tick, place, action: m.action, done } );
+	for ( const m of gone ) sim.emit( { kind: 'unmarked', tick, place: m.place, action: m.action, done } );
 	return null;
 
 }
 
-/** After a take: the marks of a resource whose way has nothing left to take there end. */
+/** After a take: a resource whose way has nothing left to take is done with, and a mark with
+ * nothing else to take ends. A patch's clump cut to the ground is struck off its mark, so the culms
+ * it puts up again are not asked for, and the mark of a whole grove does end. */
 export function endSpent( sim: Sim, r: Resource ): void {
 
-	for ( const m of sim.state.systems.marks.list.filter( ( m ) => m.place === r.id ) ) {
+	for ( const m of [ ...sim.state.systems.marks.list ] ) {
 
+		if ( m.left ? ! m.left.includes( r.id ) : m.place !== r.id ) continue;
 		const y = yieldOf( r.kind, m.action );
-		if ( ! y || sim.resources.available( r, y ) === 0 ) unmark( sim, r.id, m.action, true );
+		if ( y && sim.resources.available( r, y ) > 0 ) continue;
+		if ( m.left ) m.left = m.left.filter( ( id ) => id !== r.id );
+		if ( ! m.left || m.left.length === 0 ) unmark( sim, m.place, m.action, true );
 
 	}
 

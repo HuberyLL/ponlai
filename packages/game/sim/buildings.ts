@@ -197,6 +197,15 @@ function builtShows( b: BuildingState, at: boolean ): Record<string, unknown> | 
 
 }
 
+/** Whether someone at a point stands at a building (within REACH of its footprint, as the cell they
+ * are on is). */
+export function atBuilding( grid: Sim[ 'grid' ], b: BuildingState, p: Vec2 ): boolean {
+
+	const k = grid.indexAt( p.x, p.z );
+	return k >= 0 && planar( grid.centreX( k ) - b.x, grid.centreZ( k ) - b.z ) <= kindOf( b ).radius + REACH;
+
+}
+
 function buildingPlace( sim: Sim, b: BuildingState ): Place {
 
 	const grid = sim.grid, p = { x: b.x, z: b.z };

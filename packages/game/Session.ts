@@ -8,6 +8,7 @@ import type { Agent, ToolResult } from './sim/agent.ts';
 import type { SimEvent } from './sim/events.ts';
 import { checkArgs } from './sim/schema.ts';
 import { mark, unmark } from './sim/marks.ts';
+import { isAware } from './sim/senses.ts';
 import { StandInAgent } from './sim/standin.ts';
 import { dayOf } from './sim/clock.ts';
 import { weatherIn } from './sim/weather.ts';
@@ -18,12 +19,12 @@ import { WORLD_GENERATOR, type IslandRecord, type WorldName } from '../island/la
 // The game around its simulation, without the browser: the record, agent, commands and save.
 //
 // The game around its simulation, without the browser: the simulation installed (sim/Sim.ts) and
-// its record (Chronicle.ts), the agent in the islanders' slot, the stream of what happened handed to
-// its listeners, the player's commands checked at the entrance, the leader's words as each
-// listener hears them, and the save of the simulation with its record (save.ts). The app's game (Game.ts) hosts it beside the view, the
-// interface, the scene events and the autosave; tools/game/play-game.mjs hosts it headless, so a run in
-// node plays the game the app plays, with nothing copied. No three.js or DOM: node runs it by
-// stripping types, as it runs sim/.
+// its record (Chronicle.ts), the agent in the islanders' slot, the stream of what happened handed
+// to its listeners, the player's commands checked at the entrance, and the save of the simulation
+// with its record (save.ts). The app's game (Game.ts) hosts it beside the view, the interface, the
+// scene events and the autosave; tools/game/play-game.mjs hosts it headless, so a run in node plays
+// the game the app plays, with nothing copied. No three.js or DOM: node runs it by stripping types,
+// as it runs sim/.
 //
 // What happened is one stream (sim/events.ts): the rules emit events at the tick they happen, and
 // the session takes them from the simulation and hands each, in order, to its listeners (`listen`):
@@ -45,14 +46,14 @@ import { WORLD_GENERATOR, type IslandRecord, type WorldName } from '../island/la
 // (sim/schema.ts; sim/agent.ts `act`): `speak`, `place`, `mark` and `unmark` refuse what does not
 // match, with the reason, before any rule runs.
 //
-// Installing a simulation (`install`: a new game, a load) hands it the agent; the record starts over (or takes a saved one back), the words no thought
-// has taken are forgotten, and what the simulation emitted before it was installed is handed on: a
-// new game's islanders landing at its start (a loaded one has emitted nothing). So a host adds the
-// islanders a game starts with before installing it.
+// Installing a simulation (`install`: a new game, a load) hands it the agent; the record starts
+// over (or takes a saved one back), and what the simulation emitted before it was installed is
+// handed on: a new game's islanders landing at its start (a loaded one has emitted nothing). So a
+// host adds the islanders a game starts with before installing it.
 //
-// The leader's words (`speak`) are an event as the player's; for an agent that hears
-// (Agent.hears) each listener keeps them until a thought takes them (`takeHeard`, `hasHeard`), and
-// is asked for one at once (Sim.think: not while one is in flight; the words then wait for the next).
+// The player's words (`speak`) are an event, which reaches those they are for as every event does
+// (sim/senses.ts: wherever they are, and no one asleep); an agent with a mind is asked for an
+// answer at once (Sim.wakeMinds), while the game is paused too.
 //
 // A session stands on one world, named by its seed and size (`SessionIsland.world`), and on its
 // island's record (`island`: the island's world/IslandRecord.ts, which the simulation's ground and
@@ -88,8 +89,6 @@ export class Session {
 	private readonly listeners: ( ( event: SimEvent ) => void )[] = [];
 	// the agent in the islanders' slot, kept across an install (setAgent)
 	private agent: Agent | null;
-	// the leader's words each islander has heard and no thought has taken yet (takeHeard)
-	private readonly heard = new Map<EntityId, string[]>();
 	// the island, which every simulation installed stands on
 	private readonly input: SessionIsland;
 	// the ticks run since the record's last look, which it notes the sky shown over
@@ -133,15 +132,14 @@ export class Session {
 	}
 
 	/** Install a simulation (a new game, a load), and its record for a saved game: its agent, the
-	 * record started over or taken back, the words no thought has taken forgotten, and what it
-	 * emitted before (a new game's landings) handed on. */
+	 * record started over or taken back, and what it emitted before (a new game's landings) handed
+	 * on. */
 	install( sim: Sim, record?: RecordSave ): void {
 
 		sim.agent = this.agent;
 		this.sim = sim;
 		this.record.reset( sim.state.systems.clock.startHour );
 		if ( record ) this.record.restore( record );
-		this.heard.clear();
 		this.ticks = 0;
 		this.dispatch();
 
@@ -149,10 +147,13 @@ export class Session {
 
 	/** A frame: the simulation runs forward by real seconds at the day clock's rate (Sim.advance:
 	 * nothing while paused). Returns the ticks run, whose events the listeners have heard; the
-	 * record notes the sky over them once the host has shown them (`look`). */
+	 * record notes the sky over them once the host has shown them (`look`). A frame without a tick
+	 * still puts the minds' questions that are due: words spoken in a pause, while the mind was at
+	 * the ones before them. */
 	advance( realSeconds: number, secondsPerDay: number ): number {
 
 		const ticks = this.sim.advance( realSeconds, secondsPerDay );
+		if ( ticks === 0 ) this.sim.wakeMinds();
 		this.ticks += ticks;
 		this.dispatch();
 		return ticks;
@@ -192,26 +193,27 @@ export class Session {
 
 	}
 
-	/** Whether the agent hears the leader's words (sim/agent.ts Agent.hears). */
-	hears(): boolean {
+	/** Whether the player's words would be heard by an islander's mind now: its agent has one
+	 * (sim/agent.ts Agent.think), and it is awake (sim/senses.ts `isAware`). */
+	hears( id: EntityId ): boolean {
 
-		return this.agent?.hears ?? false;
+		const v = this.sim.villager( id );
+		return this.agent?.think !== undefined && v !== undefined && isAware( v );
 
 	}
 
-	/** The agent that thinks for the islanders (sim/agent.ts Agent; null: none), kept across an
-	 * install; the words no thought has taken are forgotten. */
+	/** The agent that decides for the islanders (sim/agent.ts Agent; null: none), kept across an
+	 * install; what the one before it was asked is asked of this one. */
 	setAgent( agent: Agent | null ): void {
 
 		this.agent = agent;
-		this.heard.clear();
 		this.sim.agent = agent;
 
 	}
 
 	/** The leader speaks: words to some islanders (their ids, each on the island) or to everyone.
-	 * They are an event; for an agent that hears, each listener keeps them until a thought takes
-	 * them (takeHeard), and is asked for one now. Null when they are said, else why not. */
+	 * They are an event, and the minds they reach are asked now. Null when they are said, else why
+	 * not. */
 	speak( words: unknown, to: unknown ): string | null {
 
 		const checked = checkArgs( 'speak', SPEAK, { words, to } );
@@ -220,17 +222,7 @@ export class Session {
 		if ( audience !== 'all' ) for ( const id of audience ) if ( ! sim.villager( id ) ) return `${ id } is not on the island`;
 		sim.emit( { kind: 'said', tick: sim.state.systems.clock.tick, who: 'player', words: text, to: audience } );
 		this.dispatch();
-		if ( ! this.agent?.hears ) return null;
-		const listeners = audience === 'all' ? sim.state.villagers.map( ( v ) => v.id ) : audience;
-		for ( const id of listeners ) {
-
-			let lines = this.heard.get( id );
-			if ( ! lines ) this.heard.set( id, lines = [] );
-			lines.push( text );
-
-		}
-		// (Sim.think: not while a thought is in flight; the words then wait for the next)
-		for ( const id of listeners ) sim.think( id );
+		sim.wakeMinds();
 		// an agent that answers at once acts within the call
 		this.dispatch();
 		return null;
@@ -280,23 +272,6 @@ export class Session {
 		const refused = unmark( this.sim, checked.args.place, checked.args.action );
 		this.dispatch();
 		return refused;
-
-	}
-
-	/** The leader's words an islander has heard since the last call for it, oldest first (for a
-	 * agent that hears: hearing the leader is designed with the language model). */
-	takeHeard( id: EntityId ): string[] {
-
-		const lines = this.heard.get( id ) ?? [];
-		this.heard.delete( id );
-		return lines;
-
-	}
-
-	/** Whether the leader's words wait for an islander's next thought. */
-	hasHeard( id: EntityId ): boolean {
-
-		return ( this.heard.get( id )?.length ?? 0 ) > 0;
 
 	}
 

@@ -1,10 +1,12 @@
 import { allWork } from '../abilities.ts';
+import type { Perception } from '../agent.ts';
 import { CRITICAL_NEED, NEED_MAX, raiseNeed } from '../needs.ts';
 import type { Place, PlaceOption } from '../places.ts';
 import { optionsAt, register } from '../registry.ts';
 import type { Sim } from '../Sim.ts';
 import { SECONDS_PER_GAME_DAY } from '../types.ts';
 import type { Villager } from '../types.ts';
+import { DONE, at, doAt, go } from './carrying.ts';
 
 // Sleep: the need `energy`, the state tired, and sleeping on the ground, wherever one stands.
 //
@@ -68,6 +70,10 @@ export function sleepOption( perDay: number, taken: ( sim: Sim, body: Villager |
 
 }
 
+// whether someone in sight is seen asleep (people.ts `shows`): a bed is taken by its sleeper, never
+// by who is on their way to it
+const asleep = ( p: Perception, id: string ) => p.seen.some( ( s ) => s.place === id && s.shows?.doing === 'sleep' );
+
 function ground( sim: Sim ): Place {
 
 	return {
@@ -88,5 +94,10 @@ register( {
 	states: [ { id: 'tired', holds: ( v ) => v.needs.energy <= CRITICAL_NEED, effects: { walk: TIRED_WALK, ...allWork( TIRED_WORK ) },
 		harm: { while: ( v ) => v.needs.energy <= 0, perDay: EXHAUSTED_HARM, cause: 'exhaustion' } } ],
 	places: [ { id: 'ground', all: ( sim ) => [ ground( sim ) ], byId: ( sim, id ) => id === 'ground' ? ground( sim ) : null } ],
-	options: [ { id: 'sleep', at: 'ground', make: () => sleepOption( SLEEP_PER_DAY ) } ],
+	options: [ { id: 'sleep', at: 'ground', unaware: true, make: () => sleepOption( SLEEP_PER_DAY ) } ],
+	activities: [ {
+		id: 'sleep', args: [ 'place' ],
+		list: ( p ) => [ ...p.atHand.filter( ( h ) => h.place === 'ground' && h.options.includes( 'sleep' ) ), ...p.seen.filter( ( s ) => s.offers?.includes( 'sleep' ) && ! ( s.shows?.by as string[] | undefined ?? [] ).some( ( id ) => id !== p.self.id && asleep( p, id ) ) ) ].map( ( { place } ) => ( { args: { place } } ) ),
+		step: ( sim, body, { args: { place }, did } ) => did.sleep ? DONE : at( sim, body, place ) ? doAt( 'sleep', place ) : go( place ),
+	} ],
 } );

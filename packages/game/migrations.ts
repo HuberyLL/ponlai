@@ -109,6 +109,28 @@ export const MIGRATIONS: Migrations = {
 		return save;
 
 	},
+	// 33 to 34: what an islander notices is one list of recent events (sim/senses.ts `recent`): the
+	// words it heard and what it was handed since its last thought (`noticed`) become the events
+	// they were, a thing handed over an event for each kind of item. The language the islanders
+	// think in is the game's (`systems.language`): Chinese, the language their names are in. The other
+	// new keys of a body start as a new one's.
+	33: ( save ) => {
+
+		const systems = save.systems as { language?: unknown } | undefined;
+		if ( systems ) systems.language = { tag: 'zh-CN' };
+		for ( const thing of Array.isArray( save.things ) ? save.things as { id?: unknown; kind?: unknown; state?: Record<string, unknown> }[] : [] ) {
+
+			const state = thing?.state;
+			if ( thing?.kind !== 'person' || state === null || typeof state !== 'object' ) continue;
+			const noticed = ( Array.isArray( state.noticed ) ? state.noticed : [] ) as { who: string; tick: number; said?: string; gave?: Record<string, number> }[];
+			state.recent = noticed.flatMap( ( { who, tick, said, gave } ): { event: object }[] => said !== undefined ? [ { event: { kind: 'said', tick, who, words: said } } ]
+				: Object.entries( gave ?? {} ).map( ( [ item, count ] ) => ( { event: { kind: 'gave', tick, who, to: thing.id, item, count } } ) ) );
+			delete state.noticed;
+
+		}
+		return save;
+
+	},
 };
 
 /** A parsed save of format `from` brought to format `to` through `chain`; null when a step is

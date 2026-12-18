@@ -69,7 +69,7 @@ import { SATIETY_COLD, SATIETY_PER_DAY } from '../../packages/game/sim/content/f
 import { SECONDS_PER_GAME_DAY, SECONDS_PER_YEAR, WALK_SPEED } from '../../packages/game/sim/types.ts';
 import { ageOf, drawLifespan } from '../../packages/game/sim/life.ts';
 import { Session } from '../../packages/game/Session.ts';
-import { HOUR, farthestOpen, input } from './game-fixture.mjs';
+import { HOUR, farthestOpen, input, without } from './game-fixture.mjs';
 
 // the page's island without its palms, where nothing answers hunger or thirst and both needs hold
 // (needs.ts `answeredNeeds`): the bodies here stand for days with no agent, and their stories are
@@ -461,17 +461,16 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 
 }
 
-// the stand-in kept from something (the player's `refuses`) does the next thing instead: kept
-// from eating, it still sleeps and fetches no other coconut; kept from sleeping, it still eats
+// the stand-in with something left out of what it can do does the next thing instead: without eating
+// and picking, it still sleeps, or puts its food down; without sleeping, it still eats
 {
 
-	const thoughts = ( refused, set ) => {
+	const chooses = ( left, set ) => {
 
 		const sim = newGame( input, { seed: 3, bodies: [ { sex: 'male', age: 30 } ] } );
 		const [ a ] = sim.state.villagers;
 		set( a );
-		const agent = new StandInAgent( ( who, call ) => ( call.tool === 'do' ? call.args.action : call.tool ) === refused );
-		return agent.think( perceive( sim, a ), a.id ).map( ( c ) => c.tool === 'do' ? c.args.action : c.tool );
+		return without( ( c ) => left.includes( c.does ) ).choose( perceive( sim, a ), a.id ).id.split( ' ' )[ 0 ];
 
 	};
 	const hungry = ( a ) => {
@@ -480,12 +479,12 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 		a.bag = { coconut: 1 };
 
 	};
-	assert.deepEqual( thoughts( null, hungry ), [ 'use' ], 'hungry with a coconut: it eats' );
-	assert.deepEqual( thoughts( 'use', hungry ), [ 'put' ], 'kept from eating: it fetches no other, and puts down what no work needs' );
-	assert.deepEqual( thoughts( 'use', ( a ) => ( hungry( a ), a.needs.energy = 10 ) ), [ 'sleep' ], 'kept from eating, tired: it sleeps' );
-	assert.deepEqual( thoughts( 'sleep', ( a ) => ( hungry( a ), a.needs.energy = 10 ) ), [ 'use' ], 'kept from sleeping: it eats' );
-	assert.deepEqual( thoughts( 'sleep', ( a ) => ( a.needs.energy = 10 ) ), [ 'wait' ], 'kept from sleeping, tired and fed, with no work set: it waits' );
-	console.log( 'stand-in kept from something: from eating it puts its food down or sleeps, from sleeping it eats or waits' );
+	assert.equal( chooses( [], hungry ), 'use', 'hungry with a coconut: it eats' );
+	assert.equal( chooses( [ 'use', 'take' ], hungry ), 'drop', 'without eating: it puts down what no work needs' );
+	assert.equal( chooses( [ 'use', 'take' ], ( a ) => ( hungry( a ), a.needs.energy = 10 ) ), 'sleep', 'without eating, tired: it sleeps' );
+	assert.equal( chooses( [ 'sleep' ], ( a ) => ( hungry( a ), a.needs.energy = 10 ) ), 'use', 'without sleeping: it eats' );
+	assert.equal( chooses( [ 'sleep' ], ( a ) => ( a.needs.energy = 10 ) ), 'wait', 'without sleeping, tired and fed, with no work set: it waits' );
+	console.log( 'stand-in with something left out: without eating it puts its food down or sleeps, without sleeping it eats or waits' );
 
 }
 

@@ -19,6 +19,7 @@ import { forecastTurns, weatherAt, type ForecastTurn, type WeatherNow } from './
 import { airAt, airForecast, dayAir, dayCurve } from './sim/warmth.ts';
 import type { Chronicle, RecordSave } from './Chronicle.ts';
 import { Session } from './Session.ts';
+import { locale } from './ui/i18n/i18n.ts';
 import { islandStock } from './sim/stock.ts';
 import type { EntityId, Items } from './sim/types.ts';
 
@@ -41,8 +42,8 @@ import type { EntityId, Items } from './sim/types.ts';
 // `weather`, `wind` or `windDir` URL option, the debug panel's weather folder: the app's weather
 // neither on auto nor led), the sky shows that and the rules run on beneath it. Waves, wind and
 // rain keep real time. The player speaks to the islanders through `speak` (Session.speak:
-// the words go into the record and, for an agent that hears, wait per listener for its next
-// thought); the stand-in does not hear. What happened reaches the interface as the simulation's
+// the words go into the record and reach the islanders as an event; the stand-in has no mind to
+// answer them). What happened reaches the interface as the simulation's
 // events, which the session hands to whoever listens (`listen`, Session.listen; sim/events.ts),
 // never by watching the state for changes.
 //
@@ -158,7 +159,7 @@ export class Game {
 		const game = new Game( context );
 		// a new game starts at the app's hour (the `hour` URL option), on the island loaded
 		const saved = resumesSave( context.params ) ? game.savedGame() : null;
-		const sim = saved?.sim ?? newGame( game.session.island, { startHour: game.startHour, bodies: game.bodies } );
+		const sim = saved?.sim ?? newGame( game.session.island, { startHour: game.startHour, bodies: game.bodies, language: locale } );
 		if ( context.params.has( 'paused' ) ) sim.paused = true;
 		// `new` is the player's new game (the create page's, or the address's), saved over the slot at once
 		const fresh = context.params.has( 'new' );
@@ -527,7 +528,7 @@ export class Game {
 	 * save it replaces the saved game at once. */
 	async startOver(): Promise<string> {
 
-		await this.begin( newGame( this.session.island, { startHour: this.startHour, bodies: this.bodies } ) );
+		await this.begin( newGame( this.session.island, { startHour: this.startHour, bodies: this.bodies, language: locale } ) );
 		this.resumed = true;
 		this.mayWrite = ( this.context.saves ?? true ) && this.imported === null;
 		if ( this.keeps ) this.autosave();
@@ -535,15 +536,15 @@ export class Game {
 
 	}
 
-	/** Whether the agent hears the player's words (sim/agent.ts Agent.hears): the interface keeps
-	 * the characters that land for its next thought only then. */
-	hears(): boolean {
+	/** Whether an islander's mind would hear the player's words now (Session.hears: it has one, and
+	 * is awake): the interface keeps the characters that land for its next thought only then. */
+	hears( id: EntityId ): boolean {
 
-		return this.session.hears();
+		return this.session.hears( id );
 
 	}
 
-	/** The agent that thinks for the islanders (sim/agent.ts Agent; null: none), kept across a load
+	/** The agent that decides for the islanders (sim/agent.ts Agent; null: none), kept across a load
 	 * (Session.setAgent). */
 	setAgent( agent: Agent | null ): void {
 
@@ -551,8 +552,8 @@ export class Game {
 
 	}
 
-	/** Ask the agent to think for an islander now (Sim.think): the results of its tool calls once they ran, or null. */
-	think( villager: EntityId ): Promise<ToolResult[]> | null {
+	/** Ask an islander's mind now (Sim.think): the results of its tool calls once they ran, or null. */
+	think( villager: EntityId ): Promise<ToolResult[] | null> | null {
 
 		return this.sim.think( villager );
 
@@ -648,7 +649,7 @@ export class Game {
 	}
 
 	/** The player speaks: words to some islanders (their ids) or to everyone (Session.speak: an
-	 * event, and for an agent that hears to each listener's next thought, asked for now). Null when
+	 * event, and a question to the minds it reaches). Null when
 	 * said, else why not. */
 	speak( words: string, to: EntityId[] | 'all' ): string | null {
 
@@ -663,7 +664,7 @@ export class Game {
 
 	}
 
-	/** Tool calls for an islander, `[ { tool, args } ]` (the five actions, sim/actions.ts: the
+	/** Tool calls for an islander, `[ { tool, args } ]` (sim/agent.ts TOOLS: the
 	 * console's), through the entrance an agent's answer takes (Session.act): each call's result. */
 	act( id: EntityId, calls: unknown ): ToolResult[] {
 
@@ -684,21 +685,6 @@ export class Game {
 	setNeed( id: EntityId, need: string, value: number ): void {
 
 		this.sim.setNeed( id, need, value );
-
-	}
-
-	/** The player's words an islander has heard since the last call for it, oldest first
-	 * (Session.takeHeard). */
-	takeHeard( id: EntityId ): string[] {
-
-		return this.session.takeHeard( id );
-
-	}
-
-	/** Whether the player's words wait for an islander's next thought (Session.hasHeard). */
-	hasHeard( id: EntityId ): boolean {
-
-		return this.session.hasHeard( id );
 
 	}
 

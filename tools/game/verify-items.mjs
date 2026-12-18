@@ -39,7 +39,8 @@
 import '../kit/help.mjs';
 import { assert, assertions } from '../kit/assert-count.mjs';
 import { newGame, loadGame } from '../../packages/game/sim/Sim.ts';
-import { act, perceive, SIGHT } from '../../packages/game/sim/agent.ts';
+import { act, perceive } from '../../packages/game/sim/agent.ts';
+import { SIGHT } from '../../packages/game/sim/senses.ts';
 import { bagOf, count, fits, weightOf } from '../../packages/game/sim/items.ts';
 import { LOAD_AT_PEAK, LOADED_WALK } from '../../packages/game/sim/abilities.ts';
 import { PILE_CAPACITY } from '../../packages/game/sim/piles.ts';

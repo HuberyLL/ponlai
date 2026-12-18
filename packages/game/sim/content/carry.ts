@@ -1,7 +1,8 @@
 import { bagOf, count, fits, itemCount, transfer } from '../items.ts';
 import { clearPile, dropAt, pileStore } from '../piles.ts';
-import { register } from '../registry.ts';
+import { itemKinds, register } from '../registry.ts';
 import type { PileState } from '../types.ts';
+import { DONE, doAt, failed, fetch, fits as fitsKnown, places } from './carrying.ts';
 
 // Putting down and picking up: `put` at the ground, wherever one stands, and `take` at a pile.
 //
@@ -45,4 +46,15 @@ register( { options: [
 
 		},
 	} ) },
+], activities: [
+	{
+		id: 'pick', args: [ 'item', 'from' ],
+		list: ( p ) => itemKinds().filter( ( { id } ) => fitsKnown( p, id ) ).flatMap( ( { id: item } ) => places( p, item ).map( ( from ) => ( { args: { item, from }, gives: item } ) ) ),
+		step: ( sim, body, { args: { item, from }, did } ) => did.take ? DONE : fetch( sim, body, item, from, Infinity ),
+	},
+	{
+		id: 'drop', args: [ 'item' ],
+		list: ( p ) => Object.keys( p.body.bag ).map( ( item ) => ( { args: { item } } ) ),
+		step: ( _sim, body, { args: { item }, did } ) => did.put ? DONE : count( body.bag, item ) === 0 ? failed( `no ${ item } in the bag` ) : doAt( 'put', 'ground', { item, count: count( body.bag, item ) } ),
+	},
 ] } );

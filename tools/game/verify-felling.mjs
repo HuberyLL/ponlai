@@ -63,12 +63,12 @@ import { StandInAgent } from '../../packages/game/sim/standin.ts';
 import { buildingKind, yieldOf } from '../../packages/game/sim/registry.ts';
 import { reachable } from '../../packages/game/sim/resources.ts';
 import { act } from '../../packages/game/sim/agent.ts';
-import { mark } from '../../packages/game/sim/marks.ts';
+import { mark, markOver } from '../../packages/game/sim/marks.ts';
 import { BED_CULMS, BED_LOGS } from '../../packages/game/sim/content/bed.ts';
 import { CULM_REGROW, PINE_REGROW, PINE_SIZES, lengthsOf, logsOf } from '../../packages/game/sim/content/fell.ts';
 import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
 import { OLD_AGE } from '../../packages/game/sim/health.ts';
-import { HOUR, placeFirst, run, supply, worldInput } from './game-steps.mjs';
+import { HOUR, placeFirst, run, supply, without, worldInput } from './game-steps.mjs';
 
 const DAY = SECONDS_PER_GAME_DAY;
 const USAGE = 'usage: node tools/game/verify-felling.mjs [--world 2:small] (see the header)';
@@ -222,7 +222,8 @@ function storyA( { agent, fault, days = NIGHTS, chests = 0 } = {} ) {
 	}
 	const pines = enough( sim, 'pine', bed, BED_LOGS ), clumps = enough( sim, 'bamboo', bed, BED_CULMS );
 	if ( ! pines || ! clumps ) return { list: [], text: `the island's pines or clumps give fewer than the bed's ${ BED_LOGS } logs and ${ BED_CULMS } culms` };
-	for ( const r of [ ...pines, ...clumps ] ) assert.equal( mark( sim, r.id ), null );
+	// (a clump of a grove marked already is marked with it)
+	for ( const r of [ ...pines, ...clumps ] ) if ( ! markOver( sim, r.id, 'fell' ) ) assert.equal( mark( sim, r.id ), null );
 	const list = [], events = [];
 	const heavy = [];
 	const held = heldIn( sim );
@@ -304,7 +305,7 @@ function storyG( { agent } = {} ) {
 	const sim = game( agent );
 	const bed = placeFirst( sim, 'bed' ), clumps = enough( sim, 'bamboo', bed, BED_CULMS );
 	if ( ! clumps ) return { list: [], text: 'too few culms in reach: not played' };
-	for ( const r of clumps ) assert.equal( mark( sim, r.id, 'fell' ), null );
+	for ( const r of clumps ) if ( ! markOver( sim, r.id, 'fell' ) ) assert.equal( mark( sim, r.id, 'fell' ), null );
 	const list = always( play( sim, DAYS * DAY ) );
 	const items = sim.state.buildings.find( ( b ) => b.id === bed.id ).items;
 	if ( ( items.culm ?? 0 ) !== BED_CULMS || ( items.log ?? 0 ) !== 0 ) list.push( { check: 'brought', text: `the site holds ${ JSON.stringify( items ) }` } );
@@ -477,22 +478,17 @@ function storyD( { skip, nudge, stood } = {} ) {
 // ------------------------------------------------------------------ faults' agents
 
 /** never sees a bed */
-class Grounded extends StandInAgent {
-
-	think( p, who ) {
-
-		return super.think( { ...p, seen: p.seen.map( ( s ) => s.offers ? { ...s, offers: s.offers.filter( ( o ) => o !== 'sleep' ) } : s ) }, who );
-
-	}
-
-}
+const grounded = without( ( c ) => c.does === 'sleep' && c.args.place !== 'ground' );
 
 /** sees only the first kind a site lacks */
 class OneKind extends StandInAgent {
 
-	think( p, who ) {
+	choose( p, who ) {
 
-		return super.think( { ...p, work: p.work.map( ( w ) => w.needs && Object.keys( w.needs ).length > 1 ? { ...w, needs: Object.fromEntries( Object.entries( w.needs ).slice( 0, 1 ) ) } : w ) }, who );
+		const first = new Map( p.work.filter( ( w ) => w.needs ).map( ( w ) => [ w.place, Object.keys( w.needs )[ 0 ] ] ) );
+		const can = p.can.filter( ( c ) => c.does !== 'bring' || c.gives === first.get( c.args.place ) );
+
+		return super.choose( { ...p, can, work: p.work.map( ( w ) => w.needs && Object.keys( w.needs ).length > 1 ? { ...w, needs: Object.fromEntries( Object.entries( w.needs ).slice( 0, 1 ) ) } : w ) }, who );
 
 	}
 
@@ -526,10 +522,10 @@ for ( const [ story, tell ] of [ [ 'd', () => storyD() ] ] ) {
 
 {
 
-	caught( 'a', 'asleep in it', storyA( { agent: new Grounded(), days: 4 } ).list );
+	caught( 'a', 'asleep in it', storyA( { agent: grounded, days: 4 } ).list );
 	caught( 'a', 'heavy stays', storyA( { days: DAYS, fault: ( sim, t ) => t === DAY - 10 && ( sim.state.villagers[ 0 ].bag.log = 1 ) } ).list );
 	caught( 'a', 'critical', storyA( { days: 1, fault: ( sim, t ) => t === 100 && sim.setNeed( 'v1', 'satiety', 10 ) } ).list );
-	caught( 'a chests', 'critical', storyA( { chests: 2, days: DAYS, agent: new StandInAgent( ( _who, call ) => call.tool === 'use' && call.args?.item === 'coconut' ) } ).list );
+	caught( 'a chests', 'critical', storyA( { chests: 2, days: DAYS, agent: without( ( c ) => c.does === 'use' ) } ).list );
 	caught( 'b', 'unmarked stay', storyB( { fault: ( sim, t ) => t === 100 && ( sim.resources.amounts[ sim.resources.list.find( ( r ) => r.kind === 'pine' ).id ] = { left: 0, bears: {}, next: {} } ) } ).list );
 	caught( 'b', 'waits', storyB( { fault: ( sim, t ) => t === 100 && ( sim.state.buildings[ 0 ].items.log = 1 ) } ).list );
 	caught( 'd', 'regrow', storyD( { skip: true } ).list );
