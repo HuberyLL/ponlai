@@ -9,7 +9,7 @@
 // Usage:
 //   node tools/game/play-game.mjs [--days 5] [--seed 1] [--hour 8] [--population 0]
 //       [--item id:kg]... [--body spec]... [--air C] [--forbid who:action[@when]]...
-//       [--place kind[@x,z]]... [--script file.json] [--act file.json] [--reload when]...
+//       [--place kind[@x,z][:built=1,stored=6]]... [--script file.json] [--act file.json] [--reload when]...
 //       [--agent standin|none|brain|<module>] [--latency 90|real] [--model vendor:name]...
 //       [--budget 3] [--replay answers.jsonl] [--thoughts] [--out dir]
 //
@@ -35,7 +35,8 @@
 //                   (repeatable). This is the player keeping someone from something, for a story
 //   --place K[@x,z] a blueprint of kind K placed at the start (repeatable), at world metres x, z;
 //                   without a point at the first open ground that takes it, outward from the
-//                   island's middle (as verify-game's chests)
+//                   island's middle (as verify-game's chests). With `:built=1` it stands built as
+//                   the game starts, as if it always had; `stored=6` is what it holds of its supply
 //   --script F      the leader's lines, JSON: [ { "at": "d1 08:30", "to": "all" | [ "v1" ],
 //                   "words": "..." } ], said as the speak bar says them (Session.speak)
 //   --act F         the player's commands, JSON: [ { "at": "d1 08:30", "who": "v1", "calls": [ ...
@@ -67,38 +68,8 @@
 //                   judging an agent offline
 //   --out DIR       where the outputs go (default artifacts/play/<UTC stamp>/, git-ignored)
 //
-// What it guarantees. The game runs as the page runs it: in the page's own session around the
-// simulation (packages/game/Session.ts, which Game.ts hosts beside the view), a frame of one tick at
-// a time (Session.advance), the leader's lines between ticks (Session.speak, checked as the speak
-// bar's), the starting islanders (--population's with them) landing at the start and the blueprints placed as the player's
-// (Session.place). What happened it reads from the one stream the page's record and interface read
-// (Session.listen, packages/game/sim/events.ts): the record's entries, the islanders' words, each
-// action's start and outcome (done, failed, interrupted, refused, replaced) and what it moved
-// between bags, each at the tick it happened; it never watches the state for changes. So what the
-// page's game does around the simulation (feeding the record, hearing) is the session's,
-// never copied here. The weather is the rules' (packages/game/sim/weather.ts): the record notes its
-// skies as the page's does, and the air follows it.
-//
-// With an agent that answers at once (the stand-in) the run is the simulation's own deterministic
-// game: the same options write the same files byte for byte (nothing in them depends on the wall
-// clock or the output folder). An asynchronous agent (a `choose` or `think` that returns a Promise)
-// never holds up the page's world, so headless the world runs on for --latency game seconds after a
-// question is asked and only then waits, however long the answer takes in real time, before it
-// applies the answer and steps on: the timing of every answer is a function of the options, and an
-// agent whose answers are a function of its perceptions plays a reproducible game too. An answer
-// that comes sooner in real time still lands at its tick.
-//
-// With `--latency real` the world runs no faster than the page's while an answer is on its way, so
-// the answer finds the world as far on as a player would have seen it; with none on its way it runs
-// as fast as it can. Such a run is not the same twice: its answers.jsonl is what plays it again
-// (--replay), byte for byte.
-//
-// The agent module's context: `note( id, text )` (a line of the agent's own in the transcript, e.g.
-// its reasoning), `asked( id, line, details )` (what a question, of the line `choice` or `mind`, was
-// put as and what it took, before its answer is given: `model`, `read`, `said`, `usage`; kept in
-// answers.jsonl, its cost counted) and `options` (this run's). An agent that keeps failing
-// (MAX_FAILURES answers rejected in a row), one whose error says that asking again is of no use
-// (`permanent`) and a spent budget end the run with exit 1, its outputs written.
+// What it guarantees, how the world waits for an agent that answers late, how a recorded run plays
+// again and what an agent's module is given: docs/reference/play-game.md.
 //
 // Output, in the --out folder: transcript.md (day by day: the record's entries in the words of the
 // record page, packages/game/ui/data/record.ts, the building one is about by its id, a death with
@@ -115,7 +86,7 @@
 // included); and each state it was in, from and to: for tools/game/plot-curves.mjs), summary.json
 // (per islander its attributes, its walking speed at the start, the share of time by activity, each
 // need's lowest, mean and highest, each item's flows by the call that moved it, the questions its
-// agent was asked; the dead with their causes, the buildings, when they were placed and built and,
+// agent was asked, its documents and its plan at the end; the dead with their causes, the buildings, when they were placed and built and,
 // for a kind that runs on a supply, what they hold of it at the end (sim/supply.ts), the island's
 // stock, what lies on the ground, the record's entries by kind), record.json (the record as a save
 // holds it); for an asynchronous agent, answers.jsonl (a line per question, in the order the answers
@@ -187,7 +158,7 @@ const GAME_PER_REAL = 60;
 // lines of speech with no more than this between them are one conversation (game seconds: half a
 // minute on screen)
 const CONVERSATION_GAP = 30 * 60;
-const USAGE = 'usage: node tools/game/play-game.mjs [--days 5] [--seed 1] [--hour 8] [--population 0] [--item id:kg]... [--body spec]... [--air C] [--forbid who:action[@when]]... [--place kind[@x,z]]... [--script file.json] [--act file.json] [--reload when]... [--agent standin|none|brain|<module>] [--latency 90|real] [--model vendor:name]... [--budget 3] [--replay answers.jsonl] [--thoughts] [--out dir] (see the header)';
+const USAGE = 'usage: node tools/game/play-game.mjs [--days 5] [--seed 1] [--hour 8] [--population 0] [--item id:kg]... [--body spec]... [--air C] [--forbid who:action[@when]]... [--place kind[@x,z][:built=1,stored=6]]... [--script file.json] [--act file.json] [--reload when]... [--agent standin|none|brain|<module>] [--latency 90|real] [--model vendor:name]... [--budget 3] [--replay answers.jsonl] [--thoughts] [--out dir] (see the header)';
 
 function fail( message ) {
 
@@ -267,10 +238,10 @@ function parseOptions( argv ) {
 			case '--place': {
 
 				const text = value() ?? '';
-				const m = /^([a-z]+)(?:@(-?[\d.]+),(-?[\d.]+))?$/.exec( text );
-				if ( ! m ) fail( `bad value for --place: ${ text } (kind or kind@x,z)` );
+				const m = /^([a-z]+)(?:@(-?[\d.]+),(-?[\d.]+))?(?::built=1(?:,stored=([\d.]+))?)?$/.exec( text );
+				if ( ! m ) fail( `bad value for --place: ${ text } (kind or kind@x,z, then :built=1 or :built=1,stored=6)` );
 				if ( ! buildingKind( m[ 1 ] ) ) fail( `there is no building called ${ m[ 1 ] } (${ buildingKinds().map( ( k ) => k.id ).join( ', ' ) })` );
-				o.place.push( { text, kind: m[ 1 ], at: m[ 2 ] === undefined ? null : { x: number( '--place x', m[ 2 ], () => true ), z: number( '--place z', m[ 3 ], () => true ) } } );
+				o.place.push( { text, kind: m[ 1 ], built: text.includes( ':' ), stored: number( '--place stored', m[ 4 ] ?? '0', () => true ), at: m[ 2 ] === undefined ? null : { x: number( '--place x', m[ 2 ], () => true ), z: number( '--place z', m[ 3 ], () => true ) } } );
 				break;
 
 			}
@@ -605,7 +576,8 @@ function onEvent( e ) {
 
 		}
 			break;
-		case 'unanswered': break;
+		// (an answer that failed is told where it lands; what was taken, with its action)
+		case 'unanswered': case 'gathered': break;
 		case 'began': open( e.who, e.call, e.tick, false ); break;
 		case 'outcome': ended( e ); break;
 		case 'died': flush( e.who ); break;
@@ -914,8 +886,16 @@ for ( const spec of options.place ) {
 
 	const refusal = spec.at ? session.place( spec.kind, spec.at.x, spec.at.z ) : placeAnywhere( spec.kind );
 	if ( refusal ) fail( `--place ${ spec.text }: ${ refusal }` );
-	const b = sim.state.buildings.at( - 1 );
-	push( 0, `${ clockOf( 0 ) } [start] ${ b.id } placed at ${ b.x.toFixed( 2 ) }, ${ b.z.toFixed( 2 ) }` );
+	const b = sim.state.buildings.at( - 1 ), kind = buildingKind( spec.kind );
+	if ( spec.built ) {
+
+		// as it always stood: nobody remembers it being asked for
+		b.worked = kind.work;
+		if ( kind.runs ) b.stored = Math.min( kind.runs.most, spec.stored );
+		for ( const v of sim.state.villagers ) v.recent = v.recent.filter( ( r ) => r.event.building !== b.id );
+
+	}
+	push( 0, `${ clockOf( 0 ) } [start] ${ b.id } ${ spec.built ? 'stands' : 'placed' } at ${ b.x.toFixed( 2 ) }, ${ b.z.toFixed( 2 ) }` );
 
 }
 
@@ -1186,11 +1166,15 @@ const islanders = [ ...people.values() ].map( ( p ) => {
 		needs: needsOf( s ),
 		items: s.items,
 		bag: v ? { ...v.bag } : null,
+		mind: v ? v.mind : null,
 		thoughts: s.thoughts, refused: s.refused,
 	};
 
 } );
 const buildings = sim.state.buildings.map( ( b ) => ( { id: b.id, kind: b.kind, x: round( b.x, 2 ), z: round( b.z, 2 ), placed: entryAt( 'placed', b.id ), built: entryAt( 'built', b.id ), progress: round( progressOf( b ), 3 ), items: { ...b.items }, ...( buildingKind( b.kind ).runs ? { stored: round( b.stored ?? 0, 2 ), supply: buildingKind( b.kind ).runs.supply } : {} ) } ) );
+/** How many choices came to nothing: the thing chosen could no longer be done. */
+const unheeded = ( list ) => list.filter( ( a ) => a.line === 'choice' && a.answer?.id !== undefined && a.did.some( ( e ) => e.kind === 'outcome' && e.outcome === 'refused' ) ).length;
+
 /** What the brain did and cost: the questions and what woke the minds, by islander; how many lines
  * each conversation ran to; tokens and dollars by model, and dollars by game day. */
 function brainSummary() {
@@ -1200,7 +1184,7 @@ function brainSummary() {
 	for ( const id of people.keys() ) {
 
 		const own = answers.filter( ( a ) => a.who === id && a.landed !== null ), minds = own.filter( ( a ) => a.line === 'mind' );
-		byIslander[ id ] = { name: label( id ), choices: own.length - minds.length, minds: minds.length, why: of( minds.flatMap( ( a ) => a.why ?? [] ), ( w ) => w ), refused: own.flatMap( ( a ) => a.did ).filter( ( e ) => e.kind === 'outcome' ).length, failed: own.filter( ( a ) => a.failed !== undefined ).length };
+		byIslander[ id ] = { name: label( id ), choices: own.length - minds.length, minds: minds.length, why: of( minds.flatMap( ( a ) => a.why ?? [] ), ( w ) => w ), refused: own.flatMap( ( a ) => a.did ).filter( ( e ) => e.kind === 'outcome' ).length, unheeded: unheeded( own ), failed: own.filter( ( a ) => a.failed !== undefined ).length };
 
 	}
 	for ( const { details, asked: at } of answers ) if ( details?.usage ) {
