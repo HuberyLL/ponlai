@@ -47,6 +47,9 @@ from mathutils import Matrix, Quaternion, Vector
 
 # a lengthened stride's leg straightened at most to this share of its length
 REACH = 0.985
+# the share of a leg's length over which its reach nears the full length (soft IK): the ankle of a
+# leg stretched to its full length stays about a third of this short of where it is asked to be
+SOFT = 0.02
 
 # our bone <- theirs, and the child each aims at (ours, theirs) to align the rest poses
 # The trunk, neck, head and shoulders take the source's turns only (no aim): their rest shapes are
@@ -247,7 +250,12 @@ def run(sources, keep=False):
 								need = abs(d.z) - math.sqrt(max(((l1[s] + l2[s]) * REACH) ** 2 - flat ** 2, 0.0))
 								short = max(short, need)
 								lowered = max(lowered, drop + need)
-							dist = min(d.length, (l1[s] + l2[s]) * 0.9999)
+							# the leg's reach nears its full length softly: a straight leg's knee angle changes
+							# without bound with the distance to the ankle, so a leg held straight (a stand, a
+							# lying body) would bend and straighten with the capture's noise
+							full = l1[s] + l2[s]
+							soft = full * SOFT
+							dist = d.length if d.length <= full - soft else full - soft * math.exp(-(d.length - (full - soft)) / soft)
 							dn = d.normalized()
 							sd = (sp[f'foot_{ss}'] - sp[f'thigh_{ss}']).normalized()
 							bend = sp[f'calf_{ss}'] - sp[f'thigh_{ss}']
