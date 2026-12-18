@@ -26,6 +26,9 @@ export type Migration = ( save: Record<string, unknown> ) => Record<string, unkn
 /** format n to its step to n + 1 */
 export type Migrations = Readonly<Record<number, Migration>>;
 
+// what the player and the islanders are called in a game from before names were saved (34 to 35)
+const FIRST_CALLED = { player: '岛主', people: '岛民' };
+
 /** The game's chain. */
 export const MIGRATIONS: Migrations = {
 	// 28 to 29: the weather became the rules' (sim/weather.ts), saved under `systems.weather`. A game
@@ -128,6 +131,14 @@ export const MIGRATIONS: Migrations = {
 			delete state.noticed;
 
 		}
+		return save;
+
+	},
+	// 34 to 35: what the islanders call the player and themselves is the game's (`systems.names`).
+	34: ( save ) => {
+
+		const systems = save.systems as { names?: unknown } | undefined;
+		if ( systems ) systems.names = { ...FIRST_CALLED };
 		return save;
 
 	},

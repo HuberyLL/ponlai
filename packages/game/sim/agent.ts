@@ -19,7 +19,7 @@ import { comingTo, onPlaces, workOf } from './work.ts';
 import type { Work } from './work.ts';
 import { checkArgs } from './schema.ts';
 import type { Sim } from './Sim.ts';
-import type { ActionCall, ActionResult, EntityId, Items, Mind, MindReason, Villager } from './types.ts';
+import type { ActionCall, ActionResult, EntityId, Items, Mind, MindReason, SimSystems, Villager } from './types.ts';
 
 // What stands between the rules and what decides for the islanders: perception, questions, entrance.
 //
@@ -64,7 +64,7 @@ import type { ActionCall, ActionResult, EntityId, Items, Mind, MindReason, Villa
 // buildings that run on one, which show whether they run, what they hold of it and what they lack
 // (supply.ts); the places stood at and their open `do` options; what happened to it and round it
 // lately (`recent`: senses.ts), the last of it what it is asked about, and the names of those it
-// tells of; what its mind keeps (mind.ts); the body as one feels it: its needs and its health as
+// tells of, the player's among them (`called`); what its mind keeps (mind.ts); the body as one feels it: its needs and its health as
 // whole numbers, how warm it feels (FEELS: a word for where its body temperature stands, never the
 // number), the states it is in by id (states.ts), its bag, what the bag weighs and what it can
 // carry (kilograms to a tenth: items.ts) and the action under way; and what it can do now (`can`).
@@ -117,6 +117,8 @@ export interface Perception {
 	recent: RecentEvent[];
 	/** the islanders' names by id, the dead's included */
 	names: Record<EntityId, string>;
+	/** what the islanders call the player, and themselves together */
+	called: SimSystems[ 'names' ];
 	/** its documents and its plan (mind.ts), and the language it writes in (a tag: zh-CN) */
 	mind: Mind;
 	language: string;
@@ -242,6 +244,7 @@ function sense( sim: Sim, body: Villager ): Perception {
 		atHand: here.map( ( p ) => ( { place: p.id, options: Object.keys( p.options ).filter( ( o ) => p.options[ o ].open( sim ) ) } ) ),
 		recent: body.recent.map( ( { event, unread } ) => unread ? { time: timeOf( event.tick, clock.startHour ), event, unread } : { time: timeOf( event.tick, clock.startHour ), event } ),
 		names: Object.fromEntries( [ ...sim.state.villagers, ...sim.state.systems.life.dead ].map( ( v ) => [ v.id, v.name ] ) ),
+		called: sim.state.systems.names,
 		mind: body.mind,
 		language: sim.state.systems.language.tag,
 		body: { ...perceivedNeeds( body ), health: Math.round( body.health ), feels: feeling( body.temperature ), states: sim.statesOf( body ).map( ( s ) => s.id ), bag: body.bag, load: tenth( weightOf( body.bag ) ), loadLimit: tenth( sim.loadLimit( body ) ), doing: body.action?.call ?? null },

@@ -222,8 +222,8 @@ export interface PileState {
 
 /** The state the simulation's systems keep for themselves, each under its own name: the game's
  * clock, its seeded generator, the weather, the list of the dead, the buildings' count, the piles',
- * the amounts of the land's resources, the player's marks and the language the islanders think in.
- * A save keeps the object as it is, keys it does not know included. */
+ * the amounts of the land's resources, the player's marks, the language the islanders think in
+ * and what they call the player and themselves. A save keeps the object as it is, keys it does not know included. */
 export interface SimSystems {
 	clock: {
 		/** game seconds since the game began */
@@ -263,6 +263,13 @@ export interface SimSystems {
 	language: {
 		/** the language the islanders read and write, set as the game starts (a tag: zh-CN, en) */
 		tag: string;
+	};
+	names: {
+		/** what the islanders call the player, and what they call themselves together. Set as the game
+		 * starts and never changed, as an islander's own name is: what a mind has written and
+		 * remembers names people by words alone, and a name that changed would name nobody */
+		player: string;
+		people: string;
 	};
 }
 
