@@ -179,7 +179,8 @@ export class MotionPlayer {
 	private step( drawn: NonNullable<MotionPlayer[ 'drawn' ]>, script: Script, k: number ): void {
 
 		const s0 = k * STEP, s1 = ( k + 1 ) * STEP;
-		const body = { prev: { x: 0, z: script.z( s0 ) }, pos: { x: 0, z: script.z( s1 ) }, facing: { x: 0, z: 1 }, action: null, last: null };
+		// (its path goes on while it walks on after this step)
+		const body = { prev: { x: 0, z: script.z( s0 ) }, pos: { x: 0, z: script.z( s1 ) }, path: script.z( s1 + STEP ) !== script.z( s1 ) ? [] : null, facing: { x: 0, z: 1 }, action: null, last: null };
 		const measures = { strides: { walk: this.figure.strideSpeed, jog: this.figure.jogSpeed, walkCycle: this.lengths.Walk, jogCycle: this.lengths.Jog }, lengths: this.lengths, blends: this.blends };
 		// (the stand at the step's time: a blend from or to it reads it there)
 		this.figure.actions.Idle.time = s0 % this.lengths.Idle;

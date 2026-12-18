@@ -12,7 +12,10 @@
 //   under 1 s long (the walk, the jog) has no rest to compare its seam with;
 // - sequence: the joins packages/game/view/Pose.ts plays (the stand to a way down or a movement and
 //   back, a way down's end to its posture or a lie's way up, the posture from any of its frames to
-//   its way up, a movement from any of its frames back to the stand), each a blend whose length the
+//   its way up, a movement from any of its frames back to the stand; a movement with a way in and
+//   out, where the file has both, as a posture: the stand to its way down, the way down's end to
+//   the movement, the movement from any of its frames to its way up, the way up's end to the
+//   stand), each a blend whose length the
 //   game reads from the two poses (packages/game/view/Blend.ts `blendTime`, judged here at that
 //   length): it may turn no bone faster than its group's ordinary rate, nor move the body faster
 //   than a standing person drifts (Blend.ts TURNING, DRIFT), so only two poses too far apart for the
@@ -71,7 +74,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Quaternion, Vector3 } from 'three';
 import { ROOT, outputDir } from '../kit/root.mjs';
-import { MOVEMENTS, POSTURES } from '../../packages/game/view/Pose.ts';
+import { MOVEMENT_WAYS, MOVEMENTS, POSTURES } from '../../packages/game/view/Pose.ts';
 import { BLEND_MAX, DRIFT, STEEPEST, TURNING, blendTime, groupOf } from '../../packages/game/view/Blend.ts';
 
 // ---------------------------------------------------------------------------------------------
@@ -768,10 +771,24 @@ function check( clips, rig, figure, table ) {
 		joins.push( { from: p.up, at: 'last', to: STAND, at2: 'first' } );
 
 	}
-	for ( const m of new Set( Object.values( MOVEMENTS ) ) ) {
+	// (a movement with its way in and out where the file has both, as the game plays it; else
+	// through the spring from the stand and back)
+	for ( const [ motion, m ] of Object.entries( MOVEMENTS ) ) {
 
-		joins.push( { from: STAND, at: 'first', to: m, at2: 'first' } );
-		joins.push( { from: m, at: 'any', to: STAND, at2: 'first' } );
+		const ways = MOVEMENT_WAYS[ motion ];
+		if ( ways && all.has( ways.down ) && all.has( ways.up ) ) {
+
+			joins.push( { from: STAND, at: 'first', to: ways.down, at2: 'first' } );
+			joins.push( { from: ways.down, at: 'last', to: m, at2: 'first' } );
+			joins.push( { from: m, at: 'any', to: ways.up, at2: 'first' } );
+			joins.push( { from: ways.up, at: 'last', to: STAND, at2: 'first' } );
+
+		} else {
+
+			joins.push( { from: STAND, at: 'first', to: m, at2: 'first' } );
+			joins.push( { from: m, at: 'any', to: STAND, at2: 'first' } );
+
+		}
 
 	}
 	const frames = ( c, at ) => at === 'last' ? [ c.frames - 1 ] : at === 'first' ? [ 0 ] : [ ...Array( c.frames ).keys() ];

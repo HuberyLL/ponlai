@@ -467,21 +467,28 @@ before dawn. Someone close makes it dart backwards, as a lobster's tail flick do
   movement for each class of work (work low on one knee: building, felling by hand at a trunk's
   foot, picking things up off the ground; work with the hands in front: picking, putting, taking,
   giving, feeding a fire), and two postures, sitting and lying, each a way down, a way of being there
-  and a way up. Each job names its class, so new work needs no new clip
+  and a way up. The low work has a way down onto the knee and a way up from it too, played as a
+  posture's are, where the clips have them (`KneelDown`, `KneelUp`); without them the kneeling
+  comes in and goes out through a blend. Each job names its class, so new work needs no new clip
   (`packages/game/sim/registry.ts`, `Motion`). Every clip is cut from people's captured motion, so
-  they move as people do: the walk is a brisk walk, which at the islanders' pace plays at about its
-  own speed. With no axe, felling is the work low down at the trunk's foot: an empty-handed chop
-  read as a blow of the fist.
+  they move as people do. With no axe, felling is the work low down at the trunk's foot: an
+  empty-handed chop read as a blow of the fist.
+- They walk at people's speeds, not sped up for the game: an ordinary adult at their peak at a
+  usual walking pace, 1.3 m a second on screen ([Attributes and
+  abilities](game-design.md#attributes-and-abilities)), and catching up at a fast walk, up to 1.3
+  times their pace, never a run (`packages/game/view/Pose.ts`, `FAST_WALK`).
 - Asleep they lie down on their back, on a bed's deck or where they are: they stand side on to the
   bed or the fire and lie down to their right, along the bed or away from the fire, their soles
   toward it. Waiting in a lit fire's warmth they sit down round it, each at a seat of their own,
   facing it, a leg stretched toward it. What heavy thing they carry is in their
   arms: a log or a culm on the right shoulder, stones before the chest.
-- Their motion never cuts or stops dead. A figure gathers speed, slows into its stop and rounds its
+- Their motion never cuts or stops dead. A figure sets off from a stand over about a step, as a
+  person does, and stops over about a step; it turns no quicker than people turn and rounds its
   corners; its clips share its pose and pass into one another over a blend as long as the two
   poses need, so no limb turns quicker than people turn it; its stride covers the ground it covers,
-  at any speed; it never slides in a posture, starts from rest out of one as a person does, and
-  catches up a few strides after it; and its legs stay on its feet whatever is mixed
+  at any speed, so its feet barely slide as it starts or stops; it never slides in a posture or at
+  its low work, and catches up a few strides after it; and its legs stay on its feet whatever is
+  mixed
   (`packages/game/view/Drawn.ts`, `packages/game/view/Gait.ts`, `packages/game/view/Pose.ts`,
   `packages/game/view/Blend.ts`, `packages/island/characters/Legs.ts`,
   `packages/island/characters/Arms.ts`).

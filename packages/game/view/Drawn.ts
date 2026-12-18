@@ -2,7 +2,7 @@ import type { Motion } from '../sim/registry.ts';
 import type { Villager } from '../sim/types.ts';
 import type { Blends } from './Blend.ts';
 import { Gait } from './Gait.ts';
-import { Pose, UNSEEN, type Posture, type Strides } from './Pose.ts';
+import { FAST_WALK, Pose, type Posture, type Strides } from './Pose.ts';
 
 // Where an islander's figure is drawn each frame, its heading and its pose, from its body and how it rests.
 //
@@ -19,10 +19,12 @@ import { Pose, UNSEEN, type Posture, type Strides } from './Pose.ts';
 //   clip alone moves it: it never slides into or out of a posture;
 // - its feet stand on what is under them: the ground, or a bed's deck (`above`), the step onto or
 //   off the deck taken through a spring as it walks over the edge;
-// - out of a posture or a movement it starts from rest as a person does (Gait.ts `rise`): its
-//   stride takes the share of the pose they leave as they go out, and its speed follows; once up
-//   it follows its body again at no more than CATCH_UP times its body's speed as it last walked
-//   (or its walk's), so a body the rules sent off as it woke is caught up over a few strides;
+// - it starts from rest as a person does whenever it sets off from a stand (Gait.ts): out of a
+//   posture or a movement its stride takes the share of the pose they leave as they go out, and
+//   its speed follows; it follows its body at no more than CATCH_UP times its body's speed as it
+//   last walked (before its body first walks, its walk's own speed), and no quicker than its walk
+//   goes walking fast (Pose.ts FAST_WALK) unless its body itself goes quicker, so a body the rules
+//   sent off as it woke is caught up over a few strides, walking;
 // - a view that begins with its islander resting shows the posture already taken (`fresh`).
 // Nothing here knows three.js: VillagerView.ts draws it, tools/game/verify-gait.mjs steps it with
 // the simulation and reads what it would draw, and the motion preview (app/motions/) steps it with a
@@ -44,7 +46,7 @@ export const SEATED = 0.1, SQUARED = 0.25;
 const NEAR = 0.04, TOWARD = 0.15;
 /** the cosine of the angle between the way a figure faces and the way it goes from which it goes
  * at its whole pace; it sets off from SETTING_OFF (about 66 degrees) */
-const ALIGNED = 0.9, SETTING_OFF = 0.4;
+const ALIGNED = 0.75, SETTING_OFF = 0;
 
 /** A figure's own measures, for its pose: its strides, each of its clips' length (s) and the
  * length of a blend between two of its clips' frames. */
@@ -53,8 +55,9 @@ export interface Measures { strides: Strides; lengths: Readonly<Record<string, n
 /** seconds the figure's lift off the ground (onto a bed's deck) trails what is under its feet by:
  * the step up or down as it walks over the edge */
 export const LIFT_LAG = 0.15;
-/** how much quicker than its body (or its walk) a figure catches up after a posture */
-export const CATCH_UP = 1.3;
+/** how much quicker than its body (or its walk) a figure catches up after a posture: a fast
+ * walk, which the walk alone plays (Pose.ts FAST_WALK) */
+export const CATCH_UP = FAST_WALK;
 
 const wrap = ( a: number ) => a - 2 * Math.PI * Math.round( a / ( 2 * Math.PI ) );
 const smooth = ( a: number, b: number, x: number ) => {
@@ -93,8 +96,6 @@ export class Drawn {
 	/** whether the figure faces the way it goes (false: as its body faces, which
 	 * tools/game/verify-gait.mjs plants as a fault) */
 	facesWay = true;
-	/** whether it starts from rest as it stands up (false: at once, a fault the check plants) */
-	startsFromRest = true;
 
 	/** (a check gives other ways of following and posing: tools/game/verify-gait.mjs) */
 	constructor( gait = new Gait(), pose = new Pose() ) {
@@ -119,7 +120,7 @@ export class Drawn {
 	 * `above`: how high above the ground what stands there is to stand on (a bed's deck; else 0);
 	 * `kindOf`: the kind of place a place id names, for its work's movement.
 	 */
-	step( v: Readonly<Pick<Villager, 'pos' | 'prev' | 'facing' | 'action' | 'last'>>, alpha: number, rest: Rest | null, dt: number, figure: Measures | null, ticksPerSecond: number, height: ( x: number, z: number ) => number, above: ( x: number, z: number ) => number = () => 0, kindOf?: ( place: unknown ) => string | undefined ): void {
+	step( v: Readonly<Pick<Villager, 'pos' | 'prev' | 'path' | 'facing' | 'action' | 'last'>>, alpha: number, rest: Rest | null, dt: number, figure: Measures | null, ticksPerSecond: number, height: ( x: number, z: number ) => number, above: ( x: number, z: number ) => number = () => 0, kindOf?: ( place: unknown ) => string | undefined ): void {
 
 		const gait = this.gait, pose = this.pose;
 		const x = v.prev.x + ( v.pos.x - v.prev.x ) * alpha;
@@ -156,20 +157,22 @@ export class Drawn {
 
 		}
 		// a posture holds the figure where it took it; else it follows its body
-		const stride = figure ? figure.strides.walk : 1;
+		const stride = figure ? figure.strides.walk : 1, pace = this.pace || stride;
 
 		const spot = pose.holds ? this.spot : null;
 		// (its stride may take the share of the pose a posture or a movement going out leaves it)
 		const carry = 1 - pose.still - pose.was - pose.act;
 		if ( spot ) gait.follow( spot.x, spot.z, spot.turn ?? heading, dt, stride, Infinity, true );
-		// (the step to a seat at a walk: no quicker than its body walks, or its walk's own speed)
-		else if ( seat ) gait.follow( seat.x, seat.z, heading, dt, stride, Math.max( this.pace, stride ) * setOff, false, carry );
+		// (the step to a seat at a walk: at its body's pace, or before its body first walks, its walk's own speed)
+		else if ( seat ) gait.follow( seat.x, seat.z, heading, dt, stride, pace * setOff, false, carry );
 		else {
 
-			// (at the body's speed as it last walked: one that stopped is still caught up as quickly)
+			// (at the body's speed as it last walked, read from a full tick's step, not the last one's
+			// that ends its path: one that stopped is still caught up as quickly)
 			const body = Math.hypot( v.pos.x - v.prev.x, v.pos.z - v.prev.z ) * ticksPerSecond;
-			if ( body > 0 ) this.pace = body;
-			gait.follow( x, z, heading, dt, stride, CATCH_UP * Math.max( this.pace, stride ) * setOff, false, carry );
+			if ( body > 0 && v.path ) this.pace = body;
+			const most = Math.max( this.pace, Math.min( CATCH_UP * this.pace, FAST_WALK * stride ) ) || CATCH_UP * stride;
+			gait.follow( x, z, heading, dt, stride, most * setOff, false, carry );
 
 		}
 		const ground = height( gait.x, gait.z );
@@ -184,8 +187,6 @@ export class Drawn {
 		const work: Motion | null = pose.read( v, kindOf );
 		pose.follow( gait.walk, gait.speed, figure.strides, work, posture, figure.lengths, figure.blends, dt );
 		if ( pose.posture && ! was ) this.spot = { x: gait.x, z: gait.z, turn: gait.heading };
-		// a posture or a movement shows: the figure's next steps start from rest
-		if ( this.startsFromRest && ( pose.holds || pose.act > UNSEEN ) ) gait.rise();
 		if ( ! pose.holds ) this.spot = null;
 
 	}
