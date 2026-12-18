@@ -11,7 +11,7 @@
 //
 // Usage:
 //   node tools/island/motion-sheet.mjs <motion> <from> <to> [--side three-quarter] [--url base]
-//       [--size 640x800@1] [--cols 9] [--joints] [--report url] [--q "extra&query"] [--out file]
+//       [--size 640x800@1] [--cols 9] [--joints] [--close] [--report url] [--q "extra&query"] [--out file]
 //   node tools/island/motion-sheet.mjs Sit 3.9 4.5 --side side --url http://127.0.0.1:6400/
 //
 // Options:
@@ -24,6 +24,7 @@
 //   --size WxH@dpr    each frame's CSS size and device pixel ratio (640x800@1)
 //   --cols n          the sheet's columns (9)
 //   --joints          shows the skeleton's joints over the islander
+//   --close           frames the islander as it is in each frame, not the whole motion (`motionClose`)
 //   --report url      a motion check's report, whose flags mark the preview's timeline in each cell
 //   --q query         extra query options for every frame
 //   --out file        the sheet (default artifacts/captures/motion-sheets/<motion>-<from>-<to>-<side>.png
@@ -67,7 +68,7 @@ const usage = ( why ) => {
 
 const args = process.argv.slice( 2 );
 const positional = [];
-const options = { side: 'three-quarter', url: 'http://127.0.0.1:5190/', size: '640x800@1', cols: '9', joints: false, report: null, q: '', out: null };
+const options = { side: 'three-quarter', url: 'http://127.0.0.1:5190/', size: '640x800@1', cols: '9', joints: false, close: false, report: null, q: '', out: null };
 for ( let i = 0; i < args.length; i ++ ) {
 
 	const a = args[ i ];
@@ -78,7 +79,7 @@ for ( let i = 0; i < args.length; i ++ ) {
 
 	}
 	const key = a.slice( 2 );
-	if ( key === 'joints' ) options.joints = true;
+	if ( key === 'joints' || key === 'close' ) options[ key ] = true;
 	else if ( key in options && i + 1 < args.length ) options[ key ] = args[ ++ i ];
 	else usage( `unknown option ${ a }` );
 
@@ -108,7 +109,7 @@ rmSync( dir, { recursive: true, force: true } );
 mkdirSync( dir, { recursive: true } );
 
 const base = options.url.replace( /\/?$/, '/' ) + 'motions.html';
-const common = [ `motion=${ motion }`, `motionView=${ options.side }`, ...( options.joints ? [ 'joints' ] : [] ),
+const common = [ `motion=${ motion }`, `motionView=${ options.side }`, ...( options.joints ? [ 'joints' ] : [] ), ...( options.close ? [ 'motionClose' ] : [] ),
 	...( options.report ? [ `motionReport=${ encodeURIComponent( options.report ) }` ] : [] ), ...( options.q ? [ options.q ] : [] ) ].join( '&' );
 const views = frames.flatMap( ( f ) => [ '--view', `f${ String( f ).padStart( 4, '0' ) }:t=${ f / FRAME_RATE }&${ common }` ] );
 const capture = spawnSync( process.execPath, [ 'tools/kit/parity/capture-set.mjs', base, dir, ...views, '--size', options.size, '--jobs', '1' ], { cwd: ROOT, stdio: 'inherit' } );
