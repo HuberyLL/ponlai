@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 
 // A figure's hands brought to what it holds, after its clips are mixed.
 //
-// The figure walks, jogs and stands with its clips (the game's view/Pose.ts); what it carries
+// The figure walks and stands with its clips (the game's view/Pose.ts); what it carries
 // changes only its arms. So once the pose is mixed (and the old's stoop laid on it), each arm that
 // holds something is solved as a two-bone chain from the shoulder joint to a point in the figure's
 // frame (`reach`): the elbow bends toward a side set in the figure's frame (down, back and a little

@@ -11,7 +11,7 @@ import { PropBuilder, buildingMaterial } from './Props.ts';
 // One islander on screen: the sim's body drawn by a loaded figure (or a plain stand-in when the
 // figure cannot load). The figure follows the body's place between the last two ticks and its
 // facing through springs, so it gathers speed, slows into a stop and rounds a corner (Gait.ts),
-// and its pose is its clips mixed (Pose.ts): the stand, the walk and the jog by the speed it is
+// and its pose is its clips mixed (Pose.ts): the stand, the walk and the brisk walk by the speed it is
 // drawn at, the movement of its work (the class the option under way names: the rules'
 // `motionOf`) or of an instant action just done (its gesture), and a posture. Every clip plays all
 // along with the share the pose gives it, so no clip starts or is cut. Each islander's
@@ -189,7 +189,7 @@ export class VillagerView implements TrampleWalker {
 	update( v: Readonly<Villager>, age: number, grid: GridApi, above: ( x: number, z: number ) => number, alpha: number, realDt: number, factor: number, swap: boolean, rest: Rest | null = null, carry: Carry | null = null, kindOf?: ( place: unknown ) => string | undefined ): boolean {
 
 		const gameDt = realDt * factor, f = this.figure, drawn = this.follow, pose = drawn.pose;
-		const measures = f ? { strides: { walk: f.strideSpeed, jog: f.jogSpeed, walkCycle: this.lengths.Walk, jogCycle: this.lengths.Jog }, lengths: this.lengths } : null;
+		const measures = f ? { strides: { walk: f.strideSpeed, brisk: f.briskSpeed, walkCycle: this.lengths.Walk, briskCycle: this.lengths.Brisk }, lengths: this.lengths } : null;
 		drawn.step( v, alpha, rest, gameDt, measures, this.ticksPerSecond, ( x, z ) => grid.height( x, z ), above, kindOf );
 		this.root.position.set( drawn.x, drawn.y, drawn.z );
 		this.root.rotation.y = drawn.heading;
@@ -211,8 +211,8 @@ export class VillagerView implements TrampleWalker {
 			a.Idle.setEffectiveWeight( pose.idle );
 			a.Walk.setEffectiveWeight( pose.walk );
 			a.Walk.time = pose.phase * this.lengths.Walk;
-			a.Jog.setEffectiveWeight( pose.jog );
-			a.Jog.time = pose.phase * this.lengths.Jog;
+			a.Brisk.setEffectiveWeight( pose.brisk );
+			a.Brisk.time = pose.phase * this.lengths.Brisk;
 			if ( pose.clip ) {
 
 				a[ pose.clip ].setEffectiveWeight( pose.act );
