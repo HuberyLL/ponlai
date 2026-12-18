@@ -73,6 +73,8 @@ export interface ResourceBlock { x: number; z: number; r: number; over: number }
 
 /** A bamboo clump's side, in cells of the culms' lattice (GROVES `cell`). */
 export const CLUMP = 3;
+/** The kind the roster gathers into clumps (`rosterOf`): the culms. */
+const CLUMPED = 'bamboo';
 /** The game's ground cell (m), anchored at -LAND.half (game/sim/grid.ts). */
 export const GROUND_CELL = 0.5;
 
@@ -84,7 +86,17 @@ const groundCell = ( v: number ) => Math.floor( ( v + LAND.half ) / GROUND_CELL 
 /** The id of the bamboo clump a culm whose foot is at ( x, z ) belongs to. */
 export function culmClump( x: number, z: number ): string {
 
-	return `bamboo:${ Math.floor( culmCell( x ) / CLUMP ) },${ Math.floor( culmCell( z ) / CLUMP ) }`;
+	return `${ CLUMPED }:${ Math.floor( culmCell( x ) / CLUMP ) },${ Math.floor( culmCell( z ) / CLUMP ) }`;
+
+}
+
+/** The cell of the clumps' lattice a clump of a stand has (its id's), or null for a resource that
+ * stands singly (ResourcePatches.ts joins the clumps into patches). */
+export function clumpCell( r: Resource ): { i: number; j: number } | null {
+
+	if ( r.kind !== CLUMPED ) return null;
+	const [ i, j ] = r.id.slice( CLUMPED.length + 1 ).split( ',' ).map( Number );
+	return { i, j };
 
 }
 
@@ -121,7 +133,7 @@ export function rosterOf( culms: readonly CulmSite[], plants: IslandPlants, outc
 		members.sort( ( a, b ) => a.j - b.j || a.i - b.i );
 		const n = members.length;
 		roster.push( {
-			id, kind: 'bamboo',
+			id, kind: CLUMPED,
 			x: members.reduce( ( s, m ) => s + m.c.x, 0 ) / n, z: members.reduce( ( s, m ) => s + m.c.z, 0 ) / n,
 			full: n, size: members.reduce( ( s, m ) => s + m.c.height, 0 ) / n,
 			blocks: members.map( ( m, over ) => ( { x: m.c.x, z: m.c.z, r: 0, over } ) ),
