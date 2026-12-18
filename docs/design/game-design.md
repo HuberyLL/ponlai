@@ -150,8 +150,8 @@ death. Perception shows the states held (`packages/game/sim/states.ts`, the stat
 
 ### Sleep
 
-Energy falls while awake. An islander sleeps on the ground wherever they stand, until rested, for
-the hours they choose (a night's sleep runs on past rested), or until they do something else.
+Energy falls while awake. An islander sleeps on the ground wherever they stand: by day until rested,
+by night to the morning or until rested, whichever is later, or until they do something else.
 Nothing makes them sleep: staying up costs slower work, then health
 (`packages/game/sim/content/sleep.ts`). A body that sleeps cold rests more slowly: chilled, at
 three quarters of the rate; cold, at half (`packages/game/sim/content/condition.ts`).

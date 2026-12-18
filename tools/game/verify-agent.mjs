@@ -123,6 +123,7 @@ const FAULTS = [
 	[ 'mind', 'sim/senses.ts', 'planned: { by: [ \'self\' ] }', 'planned: { by: [ \'self\' ], quiet: [ \'self\' ] }', /a new plan has/ ],
 	[ 'words', 'ui/data/activities.ts', 'args.use ?? args.way ?? args.length;', 'args.way ?? args.length;', /reads as its id|read alike/ ],
 	[ 'words', 'ui/data/words.ts', 'same.length > 1 && n >= 0 ?', 'false ?', /read alike/ ],
+	[ 'waking', 'sim/content/sleep.ts', 'doAt( \'sleep\', place, throughNight( sim, body ) )', 'doAt( \'sleep\', place )', /still sleeps/ ],
 	[ 'day', 'sim/Sim.ts', 'if ( agent.think && ( mind === \'speak\' || mind === \'think\' ) ) wakeMind( v, mind );', '', /its own wish to speak/ ],
 ];
 
@@ -573,6 +574,16 @@ const parts = {
 		v.recent = [];
 		sim.step( 600 );
 		assert.ok( count >= 9 && count <= 11, `asked once a game minute at most (${ count } times in ten)` );
+		// a night's sleep lasts to the morning, however rested; by day it is a nap
+		for ( const [ from, hours, asleep ] of [ [ 22, 7, true ], [ 22, 9, false ], [ 14, 1, false ] ] ) {
+
+			const night = m.newGame( input, { startHour: from } ), [ sleeper ] = night.state.villagers;
+			sleeper.needs.energy = 98;
+			m.act( night, sleeper.id, [ { tool: 'choose', args: { id: 'sleep ground' } } ] );
+			night.step( hours * HOUR );
+			assert.equal( sleeper.action !== null, asleep, `one who lies down rested at ${ from }:00 ${ asleep ? 'still sleeps' : 'is up' } ${ hours } hours later` );
+
+		}
 		return 'one question for all that happened, none for nothing, another for what came meanwhile';
 
 	},
