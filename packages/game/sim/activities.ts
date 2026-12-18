@@ -73,7 +73,7 @@ export function activityId( does: string, args: Readonly<Record<string, string>>
 }
 
 /** Whether an entry of a plan names an activity: by its id, or by the beginning of it. */
-function names( entry: string, id: string ): boolean {
+export function isNamed( entry: string, id: string ): boolean {
 
 	return id === entry || id.startsWith( `${ entry } ` );
 
@@ -101,8 +101,8 @@ function open( body: Villager, p: Perception, tick: number ): Choice[] {
 /** A list as a plan leaves it (see the header). */
 export function planned( list: readonly Choice[], plan: Plan ): Choice[] {
 
-	const left = list.filter( ( c ) => activityDef( c.does )?.always || ! plan.not.some( ( entry ) => names( entry, c.id ) ) );
-	const first = plan.first.flatMap( ( entry ) => left.filter( ( c ) => names( entry, c.id ) ) );
+	const left = list.filter( ( c ) => activityDef( c.does )?.always || ! plan.not.some( ( entry ) => isNamed( entry, c.id ) ) );
+	const first = plan.first.flatMap( ( entry ) => left.filter( ( c ) => isNamed( entry, c.id ) ) );
 	return [ ...new Set( [ ...first, ...left ] ) ];
 
 }
@@ -111,7 +111,7 @@ export function planned( list: readonly Choice[], plan: Plan ): Choice[] {
 export function trimmed( list: readonly Choice[], plan: Plan, most = LIST_MOST ): Choice[] {
 
 	const left = [ ...list ];
-	const kept = ( c: Choice ) => c.doing || activityDef( c.does )?.always || plan.first.some( ( entry ) => names( entry, c.id ) );
+	const kept = ( c: Choice ) => c.doing || activityDef( c.does )?.always || plan.first.some( ( entry ) => isNamed( entry, c.id ) );
 	while ( left.length > most ) {
 
 		const counts = new Map<string, number>();
