@@ -2,8 +2,8 @@ import type * as THREE from 'three/webgpu';
 import type GUI from 'lil-gui';
 import { type DayCycle, declareSceneEvents, type Weather } from '../render/index.ts';
 import type { GameSettingsQuery } from './GameSettings.ts';
-import { FIGURE_HEIGHT, type Copies, type Villager as Figure, type LookColours, type TrampleWalker } from '../island/index.ts';
-import { parseBodies, type Body, type HeightFn, type IslandRecord, type LandLattice, type Resource, type WorldGrids, type WorldName } from '../island/land.ts';
+import { FIGURE_HEIGHT, type Villager as Figure, type LookColours, type ResourcePointing, type TrampleWalker } from '../island/index.ts';
+import { parseBodies, type Body, type HeightFn, type IslandRecord, type LandLattice, type WorldGrids, type WorldName } from '../island/land.ts';
 import { PlayerSettings } from './settings/PlayerSettings.ts';
 import { GameUi } from './ui/GameUi.ts';
 import { knowsThing, newGame } from './sim/Sim.ts';
@@ -120,10 +120,9 @@ export interface GameContext {
 	loadLook( look: number, body: Body ): Promise<Figure>;
 	/** the colours of a look index, for a stand-in figure (GameView) */
 	lookColours( look: number ): LookColours;
-	/** the copies the highlight draws of a resource of the island, and the box it stands in
-	 * (the island's world/ResourceHighlight.ts) */
-	resourceCopies( resource: Resource ): Copies | null;
-	resourceBox( resource: Resource ): THREE.Box3;
+	/** what the pointer meets of the island's resources, and what the highlight draws for them (the
+	 * island's world/ResourceHighlight.ts) */
+	pointing: ResourcePointing;
 	/** draws the island's resources at the units left of each by id, an id not listed whole, and each
 	 * tree growing back at its size, an id not listed grown (the island's world/ResourceView.ts
 	 * IslandResources `show`) */
@@ -356,7 +355,7 @@ export class Game {
 		gameEvent( 'game begin' );
 		this.debug?.reset();
 		if ( this.ui ) this.ui.reset();
-		else this.ui = new GameUi( this, { canvas: c.canvas, camera: c.camera, scene: c.scene, sceneEvent: gameEvent, resourceCopies: c.resourceCopies, resourceBox: c.resourceBox } );
+		else this.ui = new GameUi( this, { canvas: c.canvas, camera: c.camera, scene: c.scene, sceneEvent: gameEvent, pointing: c.pointing } );
 		// the simulation owns the time of day; the day clock only follows it
 		c.dayCycle.paused = false;
 		const before = c.dayCycle.hour;

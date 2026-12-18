@@ -589,6 +589,9 @@
 	"patch": {
 		"bamboo": "a bamboo grove"
 	},
+	"patch_kind": {
+		"bamboo": "Bamboo grove"
+	},
 	"way": {
 		"gather": { "name": "Gather", "marked": "Marked for gathering", "by": "{{name}} is gathering here", "gives": "What gathering gives now.", "spent": "Nothing to gather now" },
 		"fell": { "name": "Fell", "marked": "Marked for felling", "by": "{{name}} is felling here", "gives": "What felling gives now.", "spent": "Nothing to fell now" }
@@ -684,7 +687,7 @@
 		},
 		"culms": {
 			"name": "Bamboo",
-			"what": "Number of stalks in this clump."
+			"what": "Number of stalks here."
 		},
 		"stored": {
 			"pile": "Any islander can pick it up.",

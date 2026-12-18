@@ -56,7 +56,9 @@ import { hasGpuFeature } from '../three/Backend.ts';
 // Views: a cull serves `views` cameras (an option; PlantInstances.ts gives two, the scene camera
 // and the sea's mirror camera), each with its own frustum, camera position, fold distance (`far`),
 // kernels, bands, counts and indirect arguments, and its own slice of the shared visible list
-// (`viewBase`). The spheres, the payload and the batches are shared. Each view skips its dispatch
+// (`viewBase`). After the views' slices come `lists` more (an option), which no kernel writes: the
+// CPU does (`writeList`), for a caller that draws slots it chooses (PlantInstances.ts `list`).
+// The spheres, the payload and the batches are shared. Each view skips its dispatch
 // on its own last key, so the mirror's cull never undoes the scene's and a still view culls once.
 // A camera may carry a further test of a record's sphere (`userData.cullTest`, a `CullTest`: the
 // sea's mirror leaves out what its land hides, ocean/SeaMirror.ts), which its view's kernels take
@@ -233,16 +235,16 @@ export function viewBuffer( name: string, view: number ): string {
 
 }
 
-/** The storage buffers of `pool` for `views` views. */
-function poolBuffers<R>( payload: CullPayload<R>, pool: CullPool, views = 1 ): CullBuffers {
+/** The storage buffers of `pool` for `views` views and `lists` lists after them. */
+function poolBuffers<R>( payload: CullPayload<R>, pool: CullPool, views = 1, lists = 0 ): CullBuffers {
 
 	const n = pool.slots;
 	const buffers: CullBuffers = {};
 	for ( const b of payload.buffers ) buffers[ b.name ] = new THREE.StorageBufferAttribute( pool.arrays[ b.name ], b.itemSize );
 	for ( const b of payload.scratch ?? [] ) buffers[ b.name ] = new THREE.StorageBufferAttribute( new Float32Array( n * b.floats ), 4 );
 	buffers.spheres = new THREE.StorageBufferAttribute( pool.spheres, 4 );
-	const visible = new Uint32Array( n * views );
-	for ( let i = 0; i < n * views; i ++ ) visible[ i ] = i % n;
+	const visible = new Uint32Array( n * ( views + lists ) );
+	for ( let i = 0; i < visible.length; i ++ ) visible[ i ] = i % n;
 	buffers.visible = new THREE.StorageBufferAttribute( visible, 1 );
 	for ( let v = 0; v < views; v ++ ) {
 
@@ -289,8 +291,8 @@ export function unjitteredPadded( camera: THREE.Camera ): THREE.Matrix4 | null {
 type AnyStorage = { toReadOnly(): unknown; value: THREE.StorageBufferAttribute };
 
 /** The cull's options: the kind's payload, its LOD, its kernels' label (`<name>.CullCount`) and
- * its views (default 1: see `CullView`). */
-export interface VegetationCullOptions<R> { name: string; payload: CullPayload<R>; lod: CullLod; views?: number }
+ * its views (default 1: see `CullView`) and the lists the CPU writes (default 0: `writeList`). */
+export interface VegetationCullOptions<R> { name: string; payload: CullPayload<R>; lod: CullLod; views?: number; lists?: number }
 
 /** One view's own cull: its visible list, bands and counts (buffers of the pool's, `viewBuffer`),
  * its indirect arguments, its frustum and camera, its fold distance, its kernels and the view it
@@ -344,7 +346,7 @@ export class VegetationCull<R> {
 		this.slots = pool.slots;
 		this.groups = pool.groups;
 		const views = options.views ?? 1;
-		this.buffers = poolBuffers( this.payload, pool, views );
+		this.buffers = poolBuffers( this.payload, pool, views, options.lists );
 		let draws = 0;
 		this.batches = batches.map( ( b ) => {
 
@@ -390,6 +392,26 @@ export class VegetationCull<R> {
 	viewBase( view: number ): number {
 
 		return view * this.slots;
+
+	}
+
+	/** List `list`'s first slot in the shared visible list, after the views'. */
+	listBase( list: number ): number {
+
+		return ( this.views.length + list ) * this.slots;
+
+	}
+
+	/** Writes list `list` of batch `batch` (see the header, Views): its instances in order, each the
+	 * place in the batch of the record it draws. Only these slots are uploaded: the rest of the
+	 * buffer is the GPU's. */
+	writeList( list: number, batch: number, places: readonly number[] ): void {
+
+		const visible = this.buffer( 'visible' ), array = visible.array as Uint32Array, { start } = this.ranges[ batch ];
+		const first = this.listBase( list ) + start;
+		places.forEach( ( place, i ) => array[ first + i ] = start + place );
+		visible.addUpdateRange( first, places.length );
+		visible.needsUpdate = true;
 
 	}
 

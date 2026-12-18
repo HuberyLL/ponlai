@@ -36,21 +36,24 @@ import type { UiShared } from './Shared.ts';
 //
 // A resource of the land shows what each of its ways of taking gives now (sim/registry.ts YieldDef:
 // the item and its count) and, per way, one action: marking it to be taken (the way's name), or,
-// once marked, clearing the mark (取消); where the rules refuse a mark (sim/marks.ts markRefusal),
-// no action shows, and the reason does where it is one the player can read in a few words: nothing
-// left to take, no way there. The ways come from the rules and their words and icons from
-// data/ways.ts, so a way the rules add (felling a tree) shows with no change here. A site waiting
-// for its materials shows what it still needs, each kind with its count (needed less brought) and
-// what of that is on its way (sim/work.ts `coming`) apart; once it needs nothing, its progress.
-// A tree growing back after it was felled (sim/resources.ts ResourceAmount `size`) says so in place
-// of a reason, and its size bar reads the size it has now, not its grown one. A built place one
-// sleeps in (a bed) says who is asleep in it, else what it is for. A built building that runs on a
-// supply (sim/supply.ts; a campfire on fuel) is drawn by the supply (data/supplies.ts: its icons and
-// words): what it holds of it on a bar, whether it runs (while out, the supply's out icon beside the
-// name), the items that give it with what the island has of each, and one action: marking it to be
-// fed (the option `feed`, sim/content/feed.ts; 添柴 for fuel), or, once marked, clearing the mark;
-// the mark ends by itself once it holds all it takes. An item's explanation is what its place says of
-// it, then its own lines (data/explain.ts explainItem: what it is good for, its weight).
+// once marked, clearing the mark (取消); where the rules refuse a mark (sim/marks.ts markRefusal), no
+// action shows, and the reason does where it is one the player can read in a few words: nothing
+// left to take, no way there. What grows in a patch (sim/resources.ts `patchOf`: a bamboo grove) is
+// one thing to the player, pointed at and selected whole (Focus.ts): its card has the patch's name,
+// what all its clumps give and hold together, and whoever works at any of them. The ways come from
+// the rules and their words and icons from data/ways.ts, so a way the rules add (felling a tree)
+// shows with no change here. A site waiting for its materials shows what it still needs, each kind
+// with its count (needed less brought) and what of that is on its way (sim/work.ts `coming`) apart;
+// once it needs nothing, its progress. A tree growing back after it was felled (sim/resources.ts
+// ResourceAmount `size`) says so in place of a reason, and its size bar reads the size it has now,
+// not its grown one. A built place one sleeps in (a bed) says who is asleep in it, else what it is
+// for. A built building that runs on a supply (sim/supply.ts; a campfire on fuel) is drawn by the
+// supply (data/supplies.ts: its icons and words): what it holds of it on a bar, whether it runs
+// (while out, the supply's out icon beside the name), the items that give it with what the island
+// has of each, and one action: marking it to be fed (the option `feed`, sim/content/feed.ts; 添柴 for
+// fuel), or, once marked, clearing the mark; the mark ends by itself once it holds all it takes. An
+// item's explanation is what its place says of it, then its own lines (data/explain.ts explainItem:
+// what it is good for, its weight).
 
 /** A bar: `value` fills it with its colour (0..1) or, where it has a `scale` of colours, marks a place
  * on it, from its middle toward one end or the other (-1..1). */
@@ -131,21 +134,19 @@ const tokens = ( shared: UiShared, items: Items, explain: ( item: string ) => Ex
 // A resource: what its ways give and the actions on them (the header), and a reading of its kind.
 function resource( shared: UiShared, s: Subject ): CardContent | null {
 
-	const r = s.resource, game = shared.game, { sim } = game, { resources } = sim;
-	if ( ! r ) return null;
-	const { zhuqing } = shared.palette, reading = landReading( r.kind ), places = onPlaces( sim ), on = [ ...places.get( r.id ) ?? [] ];
+	const r = s.resource, whole = s.whole, game = shared.game, { sim } = game, { resources } = sim;
+	if ( ! r || ! whole ) return null;
+	const { zhuqing } = shared.palette, reading = landReading( r.kind ), places = onPlaces( sim ), on = [ ...new Set( whole.flatMap( ( one ) => places.get( one.id ) ?? [] ) ) ];
 	const held: Token[] = [], actions: CardAction[] = [], gauges: Gauge[] = [];
 	let note = '', line = '';
 	for ( const y of yieldsOf( r.kind ) ) {
 
-		const n = resources.available( r, y ) * eachOf( y, r );
+		const units = whole.reduce( ( sum, one ) => sum + resources.available( one, y ), 0 );
+		const n = whole.reduce( ( sum, one ) => sum + resources.available( one, y ) * eachOf( y, one ), 0 );
 		if ( n > 0 ) held.push( { id: y.id, icon: y.item, item: y.item, label: itemName( y.item ), count: String( n ), explain: () => explainItem( shared, y.item, n, explainGives( y.item, y.id ) ) } );
 		const name = wayWords( y.id, 'name' );
-		const mark = markOver( sim, r.id, y.id );
-		if ( mark ) {
+		if ( markOver( sim, r.id, y.id ) ) {
 
-			// (a patch is marked whole: those at another clump of it are at it)
-			for ( const id of places.get( mark.place ) ?? [] ) if ( ! on.includes( id ) ) on.push( id );
 			actions.push( { id: y.id, icon: 'close', label: t( 'card.cancel' ), aria: t( 'card.unmark', { way: name } ), run: () => game.unmark( r.id, y.id ) } );
 			// who is at it or on the way, else that it waits
 			const at = on.filter( ( id ) => sim.villager( id )?.action?.call.tool === 'do' );
@@ -157,7 +158,7 @@ function resource( shared: UiShared, s: Subject ): CardContent | null {
 			const label = resources.patchOf( r.id ) ? t( 'card.whole', { way: name } ) : name;
 			actions.push( { id: y.id, icon: wayIcon( y.id ), label, aria: label, run: () => game.mark( r.id, y.id ) } );
 
-		} else note ||= resources.available( r, y ) === 0 ? wayWords( y.id, 'spent' ) : ! reachable( sim, r ) ? t( 'card.unreachable' ) : '';
+		} else note ||= units === 0 ? wayWords( y.id, 'spent' ) : ! whole.some( ( one ) => reachable( sim, one ) ) ? t( 'card.unreachable' ) : '';
 
 	}
 	// (taking unmarked: an islander at it for their own reasons)
@@ -167,12 +168,12 @@ function resource( shared: UiShared, s: Subject ): CardContent | null {
 		if ( way ) line = wayWords( way, 'by', { name: names( shared, at ) } );
 
 	}
-	if ( reading === 'culms' ) held.unshift( { id: 'culms', icon: 'bamboo', label: lookup( 'explain.culms.name', '' ), count: String( resources.left( r.id ) ), explain: () => explainThing( 'culms' ) } );
+	if ( reading === 'culms' ) held.unshift( { id: 'culms', icon: 'bamboo', label: lookup( 'explain.culms.name', '' ), count: String( whole.reduce( ( sum, one ) => sum + resources.left( one.id ), 0 ) ), explain: () => explainThing( 'culms' ) } );
 	// (a share of grown while it grows back)
 	const growing = resources.amounts[ r.id ]?.size;
 	if ( reading === 'size' ) gauges.push( { id: 'size', icon: 'sprout', label: lookup( 'explain.size.name', '' ), value: r.size * ( growing ?? 1 ) / shared.largest( r.kind ), colour: zhuqing, explain: () => explainThing( 'size' ) } );
 	if ( growing !== undefined ) note = t( 'card.growing' );
-	return { key: s.key, name: lookup( `resource_kind.${ r.kind }`, r.kind ), line, page: null, lead: null, states: [], gauges, held, actions, note: actions.length > 0 ? '' : note };
+	return { key: s.key, name: lookup( `${ whole.length > 1 ? 'patch_kind' : 'resource_kind' }.${ r.kind }`, r.kind ), line, page: null, lead: null, states: [], gauges, held, actions, note: actions.length > 0 ? '' : note };
 
 }
 

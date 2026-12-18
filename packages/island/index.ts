@@ -23,7 +23,7 @@ export { setSoilStrength, soilUniforms } from './materials/Soil.ts';
 export { FallingLeaves, leavesPass } from './world/FallingLeaves.ts';
 export { swardField } from './world/SwardField.ts';
 export { namedWorld, startWorld } from './world/WorldStart.ts';
-export { resourceBox, resourceCopies, type Copies } from './world/ResourceHighlight.ts';
+export { resourcePointing, type ResourcePointing } from './world/ResourceHighlight.ts';
 export { surfaceHeights } from './world/ChunkMerge.ts';
 export { looseStone } from './world/LooseStone.ts';
 export { TRAMPLE } from './world/Trample.ts';

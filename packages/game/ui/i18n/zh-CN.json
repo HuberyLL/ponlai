@@ -585,6 +585,9 @@
 	"patch": {
 		"bamboo": "竹林"
 	},
+	"patch_kind": {
+		"bamboo": "竹林"
+	},
 	"way": {
 		"gather": { "name": "采集", "marked": "等待采集", "by": "{{name}}正在采集", "gives": "现在可以采集到的数量。", "spent": "暂无可采" },
 		"fell": { "name": "砍伐", "marked": "等待砍伐", "by": "{{name}}正在砍伐", "gives": "现在可以砍下的数量。", "spent": "暂无可伐" }
@@ -680,7 +683,7 @@
 		},
 		"culms": {
 			"name": "竹子",
-			"what": "这一丛的竹子数量。"
+			"what": "这里的竹子数量。"
 		},
 		"stored": {
 			"pile": "所有岛民都可以拾取。",

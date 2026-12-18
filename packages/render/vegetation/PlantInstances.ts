@@ -90,6 +90,12 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 //   functions of the plants alone, not of the view (the stepped shadow redraws repeat a fresh
 //   load's). Every draw is indirect with an instance count of 1 on the mesh, so the mesh keeps one
 //   render object and program whatever the camera.
+// - Chosen plants (`list`): a caller may draw plants it chooses, at their near level, whole and as
+//   they stand in the wind (the highlight's copies, post/Highlight.ts). The kind keeps PLANT_LISTS
+//   lists after the views' in the cull's visible list (VegetationCull.ts `writeList`), and a mesh
+//   with `userData.plantList` reads its instances' slots from its list: one instanced draw a
+//   prototype and part, whether the list holds one culm or a grove, with the programs the kind's
+//   other draws have.
 // - A per-object uniform reads the drawn object's draw (`userData.plantDraw`) and camera, so a depth
 //   copy or a bake proxy over the mesh's geometry draws as its mesh does once it runs the mesh's
 //   `onBeforeRender` and carries the field (`followPlantDraw`).
@@ -322,6 +328,8 @@ const thinRank = ( plant: PlantInstance ) => hash3i( Math.round( plant.x * 100 )
 
 // The cull's views: the scene camera's (0) and the sea's mirror camera's (ocean/SeaMirror.ts).
 const CULL_VIEWS = 2;
+/** The lists of chosen plants a kind keeps (`PlantInstances.list`): one a slot of the highlight. */
+export const PLANT_LISTS = 2;
 
 /** The cull view a perspective camera draws the plants through: its `userData.cullView` (the sea's
  * mirror camera's 1), else the scene camera's 0. */
@@ -463,7 +471,7 @@ export class PlantInstances {
 
 			} },
 		};
-		this.cull = new VegetationCull( { name: options.name, payload, lod: { count: () => float( 1 ), on: uniform( 1 ), bands: uniform( 1, 'uint' ) }, views: CULL_VIEWS }, this.batches( options.plants ) );
+		this.cull = new VegetationCull( { name: options.name, payload, lod: { count: () => float( 1 ), on: uniform( 1 ), bands: uniform( 1, 'uint' ) }, views: CULL_VIEWS, lists: PLANT_LISTS }, this.batches( options.plants ) );
 		this.whole = new THREE.IndirectStorageBufferAttribute( new Uint32Array( this.draws.length * 5 ), 1 );
 		this.draws.forEach( ( draw, k ) => {
 
@@ -521,30 +529,39 @@ export class PlantInstances {
 
 		if ( this.nodes ) return this.nodes;
 		const cull = this.cull;
-		// the drawn object's draw: its first slot in the pool and whether it draws directly
-		const start = uniform( 0, 'uint' ).onObjectUpdate( ( { object } ) => object ? object.userData.plantOnly as number | undefined ?? cull.ranges[ object.userData.plantDraw as number ]?.start ?? 0 : undefined );
-		const direct = uniform( 0 ).onObjectUpdate( ( { camera, object } ) => camera ? ( ( camera as THREE.PerspectiveCamera ).isPerspectiveCamera && object?.userData.plantOnly === undefined ? 0 : 1 ) : undefined );
+		// the drawn object's draw: its first slot in the pool, whether it draws the pool's slots
+		// directly, and whether every plant of it is drawn whole (so drawn, or from a list: `list`)
+		const listOf = ( object: THREE.Object3D | null ) => object?.userData.plantList as number | undefined;
+		const start = uniform( 0, 'uint' ).onObjectUpdate( ( { object } ) => object ? cull.ranges[ object.userData.plantDraw as number ]?.start ?? 0 : undefined );
+		const direct = uniform( 0 ).onObjectUpdate( ( { camera } ) => camera ? ( ( camera as THREE.PerspectiveCamera ).isPerspectiveCamera ? 0 : 1 ) : undefined );
+		const whole = uniform( 0 ).onObjectUpdate( ( { camera, object } ) => camera ? ( ( camera as THREE.PerspectiveCamera ).isPerspectiveCamera && listOf( object ) === undefined ? 0 : 1 ) : undefined );
 		const scale = uniform( 0 ).onObjectUpdate( ( { camera } ) => camera ? viewSwitchScale( camera ) : undefined );
-		// the camera's view's first slot in the culled list (the sea's mirror culls a view of its own)
-		const base = uniform( 0, 'uint' ).onObjectUpdate( ( { camera } ) => camera ? cull.viewBase( cullView( camera ) ) : undefined );
+		// the first slot in the visible list of the object's list, else of the camera's view (the sea's
+		// mirror culls a view of its own)
+		const base = uniform( 0, 'uint' ).onObjectUpdate( ( { camera, object } ) => {
+
+			const list = listOf( object );
+			return list !== undefined ? cull.listBase( list ) : camera ? cull.viewBase( cullView( camera ) ) : undefined;
+
+		} );
 		const at = start.add( instanceIndex );
 		const slot = select( direct.greaterThan( 0.5 ), at, cull.node( 'visible', 'uint', true ).element( base.add( at ) ) ).toVar( 'plantSlot' );
 		const read = ( name: string ) => cull.node( name, 'vec4', true ).element( slot ).toVar( `plant_${ name }` ) as unknown as V4;
 		const place = read( 'place' ), form = read( 'form' ), bend = read( 'bend' ), look = read( 'look' ), level = read( 'level' );
 		const part = attribute<'vec2'>( PLANT_PART, 'vec2' );
 		const foot = place.xyz;
-		// the far level's share in the switch's band, none drawn directly; the draw's sign
-		const v = levelFade( length( foot.sub( cameraPosition ) ), level.w.mul( scale ) ).mul( float( 1 ).sub( direct ) );
+		// the far level's share in the switch's band, none drawn whole; the draw's sign
+		const v = levelFade( length( foot.sub( cameraPosition ) ), level.w.mul( scale ) ).mul( float( 1 ).sub( whole ) );
 		this.fade = varying( vec2( v, level.z ), 'vPlantFade' );
 		// a thinning kind's plant, past the reference: shrunk as its rank nears the share kept,
-		// widened by its distance's share (Lod.ts THIN); whole where drawn directly, but for a share
+		// widened by its distance's share (Lod.ts THIN); at its size where drawn whole, but for a share
 		// kept (`share`), whose plants past it the cameras that draw every plant whole leave out:
 		// every vertex placed as the prototype's foot (its point and its share of the stem times 0), so
 		// a kept plant's vertices (times 1) are the ones without a share, to the bit
 		let size: V3 | null = null;
 		if ( this.thin ) {
 
-			const thinned = mix( thinShareNode( length( foot.sub( cameraPosition ) ), level.w.mul( scale ).mul( this.thinFrom ) ), float( 1 ), direct ).toVar( 'plantShare' );
+			const thinned = mix( thinShareNode( length( foot.sub( cameraPosition ) ), level.w.mul( scale ).mul( this.thinFrom ) ), float( 1 ), whole ).toVar( 'plantShare' );
 			const kept = this.share ? thinned.mul( this.share ) : thinned;
 			const shrink = clamp( kept.mul( 1 + THIN.fade ).sub( bend.w ).div( kept.mul( THIN.fade ) ), 0, 1 );
 			const widen = float( 1 ).div( sqrt( thinned ) );
@@ -661,35 +678,44 @@ export class PlantInstances {
 
 	}
 
-	/** What draws the plants at these places of the kind's list alone, as they stand in the wind:
-	 * for each, its near level's draws with their geometry (whole, one instance), material, draw
-	 * and slot, which a mesh takes as its `plantDraw` and `plantOnly` (post/Highlight.ts). */
-	single( which: readonly number[] ): { geometry: THREE.BufferGeometry; material: THREE.Material; draw: number; slot: number }[] {
+	/** Sets list `list` (0 to PLANT_LISTS - 1; see the header) to the plants at these places of the
+	 * kind's list, and returns what draws them: for each near draw that holds any, its geometry with
+	 * their count as its instances, its material and the draw, which a mesh takes as its
+	 * `plantDraw`, with `plantList` the list. A plant sized or hidden later follows. */
+	list( list: number, which: readonly number[] ): { geometry: THREE.BufferGeometry; material: THREE.Material; draw: number }[] {
 
-		return which.flatMap( ( i ) => {
+		const byPrototype = new Map<number, number[]>();
+		for ( const i of which ) {
 
-			const plant = this.plants[ i ], place = this.placeOf[ i ];
-			return this.draws.flatMap( ( d, draw ) => {
+			const { prototype } = this.plants[ i ];
+			let places = byPrototype.get( prototype );
+			if ( ! places ) byPrototype.set( prototype, places = [] );
+			places.push( this.placeOf[ i ] );
 
-				if ( d.prototype !== plant.prototype || d.level !== 0 || d.band[ 0 ] !== 0 ) return [];
-				let geometry = this.singles.get( draw );
-				if ( ! geometry ) {
+		}
+		return this.draws.flatMap( ( d, draw ) => {
 
-					this.singles.set( draw, geometry = new THREE.BufferGeometry() );
-					geometry.name = `${ d.geometry.name } alone`;
-					geometry.setIndex( d.geometry.index );
-					for ( const [ name, attribute ] of Object.entries( d.geometry.attributes ) ) geometry.setAttribute( name, attribute );
+			const places = byPrototype.get( d.prototype );
+			if ( ! places || d.level !== 0 || d.band[ 0 ] !== 0 ) return [];
+			this.cull.writeList( list, draw, places );
+			const key = draw * PLANT_LISTS + list;
+			let geometry = this.listed.get( key );
+			if ( ! geometry ) {
 
-				}
-				return [ { geometry, material: this.meshes[ draw ].material as THREE.Material, draw, slot: this.cull.ranges[ draw ].start + place } ];
+				this.listed.set( key, geometry = new THREE.InstancedBufferGeometry() );
+				geometry.name = `${ d.geometry.name } listed`;
+				geometry.setIndex( d.geometry.index );
+				for ( const [ name, attribute ] of Object.entries( d.geometry.attributes ) ) geometry.setAttribute( name, attribute );
 
-			} );
+			}
+			geometry.instanceCount = places.length;
+			return [ { geometry, material: this.meshes[ draw ].material as THREE.Material, draw } ];
 
 		} );
 
 	}
 
-	private readonly singles = new Map<number, THREE.BufferGeometry>();
+	private readonly listed = new Map<number, THREE.InstancedBufferGeometry>();
 
 	/** The plants of `level` at rest, for a map of the kind's own (see the header): a geometry that
 	 * draws every one of them from arguments of its own, the world position of its vertex at rest

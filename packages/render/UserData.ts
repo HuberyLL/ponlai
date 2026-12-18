@@ -68,9 +68,9 @@ export const USER_DATA = {
 		on: 'object', sets: 'vegetation/PlantInstances.ts', reads: 'vegetation/PlantInstances.ts, OpaquePrepass.ts, RainCollision.ts',
 		means: 'which draw of an instanced plant kind the mesh is (the index of its range in the cull\'s list)',
 	},
-	plantOnly: {
+	plantList: {
 		on: 'object', sets: 'post/Highlight.ts', reads: 'vegetation/PlantInstances.ts',
-		means: 'the one slot of the kind\'s pool the mesh draws, whatever the camera and the cull',
+		means: 'which of the kind\'s lists of chosen plants (PlantInstances.ts `list`) the mesh draws, whole, whatever the cull',
 	},
 	highlightSlot: {
 		on: 'object', sets: 'post/Highlight.ts', reads: 'post/Highlight.ts',
