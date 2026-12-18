@@ -1,0 +1,99 @@
+import { createAnthropic } from '@ai-sdk/anthropic';
+import { createGoogle } from '@ai-sdk/google';
+import { createOpenAI } from '@ai-sdk/openai';
+import { generateText, jsonSchema, tool } from 'ai';
+import type { LanguageModel, ToolSet } from 'ai';
+import { ModelError } from './ModelError.ts';
+
+// The language models' client: one waking put to any of three vendors' models, through one library.
+//
+// The one place a language model is called, through the AI SDK (https://ai-sdk.dev), which speaks
+// to every vendor alike. A model is named by its vendor and its own name, 'vendor:name'
+// (`anthropic:claude-haiku-5-5`), so each islander may have one of their own (types.ts Mind
+// `model`).
+//
+// - A waking is one request: what the islander reads (`instructions`, `prompt`) and the tools he
+//   may use. It comes back as the calls he made, to be acted on by the game (sim/agent.ts `act`),
+//   never carried out here, and whatever he wrote beside them.
+// - The network and the keys come in from outside. A key goes to its vendor's client and nowhere
+//   else; an error is told as ModelError.ts tells it.
+// - It asks once (`maxRetries: 0`): a failed question is asked again with what is perceived then
+//   (Brain.ts), never as it was.
+// - The models think little before they speak (EFFORT): a waking is a moment, and the world goes on
+//   meanwhile.
+//
+// It runs where the keys are: in node, never in the page, so the libraries it loads are among the
+// development dependencies and no build ships them.
+
+/** the vendors, by the first half of a model's name */
+export const VENDORS = [ 'openai', 'anthropic', 'google' ] as const;
+export type Vendor = typeof VENDORS[ number ];
+
+const EFFORT = 'low';
+/** the most a waking writes, thinking included (tokens) */
+const WRITES_MOST = 6000;
+/** how long a waking may take (ms) */
+const PATIENCE = 90_000;
+
+/** A tool as he is told of it: its description and its arguments' JSON schema. */
+export interface ToolText { description: string; schema: Record<string, unknown> }
+
+export interface WriteRequest { model: string; instructions: string; prompt: string; tools: Record<string, ToolText> }
+
+/** What came of a waking: the tools he used in order, what he wrote beside them, what it took. */
+export interface Written {
+	calls: { tool: string; args: unknown }[];
+	text: string;
+	/** tokens: read afresh, read from and written to the vendor's cache, and written */
+	usage: { input: number; cached: number; stored: number; output: number };
+}
+
+export type Write = ( request: WriteRequest ) => Promise<Written>;
+
+/** A model's vendor and its own name, or null when the name is not 'vendor:name' of a vendor here. */
+export function parseModel( name: string ): { vendor: Vendor; model: string } | null {
+
+	const m = /^([a-z]+):(.+)$/.exec( name ), vendor = VENDORS.find( ( v ) => v === m?.[ 1 ] );
+	return m && vendor ? { vendor, model: m[ 2 ] } : null;
+
+}
+
+/** A client of the language models, given the network and the vendors' keys there are. */
+export function models( { keys, fetch }: { keys: Partial<Record<Vendor, string>>; fetch: typeof globalThis.fetch } ): Write {
+
+	const make: Record<Vendor, ( apiKey: string ) => ( model: string ) => LanguageModel> = {
+		openai: ( apiKey ) => createOpenAI( { apiKey, fetch } ),
+		anthropic: ( apiKey ) => createAnthropic( { apiKey, fetch } ),
+		google: ( apiKey ) => createGoogle( { apiKey, fetch } ),
+	};
+	const vendors = new Map<Vendor, ( model: string ) => LanguageModel>();
+	for ( const vendor of VENDORS ) if ( keys[ vendor ] ) vendors.set( vendor, make[ vendor ]( keys[ vendor ] ) );
+
+	return async ( { model, instructions, prompt, tools } ) => {
+
+		const named = parseModel( model ), of = named && vendors.get( named.vendor );
+		if ( ! named || ! of ) throw new ModelError( model, 401, named ? `there is no key for ${ named.vendor }` : 'a model is named vendor:name' );
+		const offered: ToolSet = {};
+		for ( const name in tools ) offered[ name ] = tool( { description: tools[ name ].description, inputSchema: jsonSchema( tools[ name ].schema ) } );
+		try {
+
+			const { toolCalls, text, usage } = await generateText( {
+				model: of( named.model ), instructions, prompt, tools: offered, reasoning: EFFORT,
+				maxOutputTokens: WRITES_MOST, maxRetries: 0, abortSignal: AbortSignal.timeout( PATIENCE ),
+			} );
+			const cached = usage.inputTokenDetails?.cacheReadTokens ?? 0, stored = usage.inputTokenDetails?.cacheWriteTokens ?? 0;
+			return {
+				calls: toolCalls.map( ( call ) => ( { tool: call.toolName, args: call.input as unknown } ) ),
+				text,
+				usage: { input: ( usage.inputTokens ?? 0 ) - cached - stored, cached, stored, output: usage.outputTokens ?? 0 },
+			};
+
+		} catch ( error ) {
+
+			throw ModelError.of( model, error );
+
+		}
+
+	};
+
+}
