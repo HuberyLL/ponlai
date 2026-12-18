@@ -24,9 +24,11 @@ For each frame of a clip:
   that the knee bends as a hinge; our Foot is put at the ankle.
 The lift and the ankles' raises are found for every frame first, then spread over the frames
 around (`spread_over`: without a jump where a need starts or stops), and the frames made with
-them. The skin is the bare islander's, posed as the page poses it (body.py). Keys: a rotation on
-every bone, a location on Body and the feet, at 30 frames a second. The fingers are left as they rest (fingers.py curls them): the source's relaxed curl,
-turned onto our straight fingers, read as claws.
+them. The skin is the bare islander's, posed as the page poses it (body.py). The fingers do not
+take the source's turns (its relaxed curl, on our straight fingers, read as claws) but
+fingers.py's curl. Once a clip's frames are made, its arms are turned out of its body and the ground
+(contact.py), before a loop is closed and again after a join. Keys: a rotation on every bone, a
+location on Body and the feet, at 30 frames a second.
 
 A clip's options (tools/characters/motions.json, `retarget`; numbers are floats):
 - tpose: the clip's first frame is a T pose, taken as the source's rest and dropped (the build
@@ -38,11 +40,13 @@ A clip's options (tools/characters/motions.json, `retarget`; numbers are floats)
   clip's body ends (that clip's own place, before its joins);
 - home: a share of the clip; from there on it is moved along the ground to end with its body over
   the rest's (a way up that ends a step aside);
-- arms: degrees the arms are held closer to the body, about the chest's forward axis; armsin: from
-  that share of the clip on (brought in with a smoothstep), armsout: let out until that share;
+- alongside: the arms laid alongside the body, straight, that many degrees out from its sides (a
+  body lying on a bed as wide as its shoulders); armsin: from that share of the clip on (brought
+  in with a smoothstep), armsout: let out until that share;
 - loop: frames over which the last frame is brought onto the first;
-- floor, cycle: set by the build from the manifest (the clip's `floor`; a clip whose last frame
-  is its first, a loop or a gait's cycle, whose lift and raises spread round its seam);
+- floor, fingers, cycle: set by the build from the manifest (the clip's `floor`; its `fingers`,
+  the curl's share; a clip whose last frame is its first, a loop or a gait's cycle, whose lift,
+  raises and arms' turns spread round its seam);
 - stance: the feet's distance from the middle, times; lift: the feet's height off their lowest,
   times; gain: the trunk's and arms' swing about the clip's mean pose and the body's bob, times;
   sink: the body's fall below its rest height, times; stride: each foot's distance ahead of or
@@ -58,6 +62,8 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 
+import contact
+import fingers
 from body import Body
 
 # a lengthened stride's leg straightened at most to this share of its length
@@ -82,11 +88,13 @@ FOLD = 160.0
 # frames each way (the lift's, LIFT_PEAK; the ankles', FOOT_PEAK: 0.1 s), then a Gaussian smoothing
 # SPREAD frames each way (0.2 s)
 LIFT_PEAK, FOOT_PEAK, SPREAD = 1, 3, 6
+# frames after a frame shared with another clip (a join's) over which the arms' clearing comes in
+HOLD = 5
 
 # our bone <- theirs, and the child each aims at (ours, theirs) to align the rest poses
 # The trunk, neck, head and shoulders take the source's turns only (no aim): their rest shapes are
-# ours, which the body was modelled on. The fingers are left as they rest: the source's relaxed
-# curl, turned onto our straight fingers, read as claws.
+# ours, which the body was modelled on. The fingers are not mapped: the source's relaxed curl,
+# turned onto our straight fingers, read as claws (they take fingers.py's curl instead).
 MAP = {'Body': ('pelvis', None, None), 'Abdomen': ('spine_01', None, None), 'Torso': ('spine_02', None, None),
 	'Chest': ('spine_03', None, None), 'Neck': ('neck_01', None, None), 'Head': ('Head', None, None)}
 for s, ss in (('L', 'l'), ('R', 'r')):
@@ -211,7 +219,8 @@ def run(sources, keep=False):
 		print('SOURCE', path.rsplit('/', 1)[1], 'bones', len(S.data.bones), 'scale', [round(x, 4) for x in W.to_scale()], 'pelvis', [round(x, 3) for x in s_pos['pelvis']], 'head', [round(x, 3) for x in s_pos['Head']], 'actions', len(s_acts))
 		for name, options in clips:
 			opt = {k: (v if k in ('start', 'end', 'at') else float(v)) for k, v in options.items()}
-			stance, arms, gain, lift = opt.get('stance', 1.0), math.radians(opt.get('arms', 0.0)), opt.get('gain', 1.0), opt.get('lift', 1.0)
+			stance, gain, lift = opt.get('stance', 1.0), opt.get('gain', 1.0), opt.get('lift', 1.0)
+			alongside = math.radians(opt['alongside']) if 'alongside' in opt else None
 			assert len(s_acts) == 1, f'{path}: {len(s_acts)} actions, not one'
 			act = s_acts[0]
 			act.name = 'source:' + path.rsplit('/', 1)[1]  # the new clip may take the same name
@@ -243,6 +252,7 @@ def run(sources, keep=False):
 				shift = ends[opt['at']] - (t_pos['Body'] + (samples[0]['pelvis'].translation - s_pos['pelvis']) * K)
 				shift.z = 0
 			floor_on = bool(opt.get('floor'))
+			curl = fingers.turns(T, opt.get('fingers', 0.0)) if opt.get('fingers') else {}
 			stride = opt.get('stride', 1.0)
 			lowered = 0.0
 			# home=f: from that share of the clip on, the body and the feet are moved along the ground so
@@ -279,20 +289,20 @@ def run(sources, keep=False):
 						line = sp[f'tip_{ss}'] - sp[f'foot_{ss}']
 						took = (rot_of(sm[f'foot_{ss}']) @ s_rot[f'foot_{ss}'].inverted()) @ rest_line
 						world[f'Foot.{s}'] = took.rotation_difference(line) @ world[f'Foot.{s}']
-					# the arms held `arms` closer to the body, about the chest's forward axis
-					# (armsin=f: brought in from that share of the clip on; armsout=f: let out by that share)
+					# the arms laid alongside the body, straight, `alongside` degrees out from its sides
+					# (armsin=f: from that share of the clip on; armsout=f: until that share), turned
+					# with our chest: the rest's arms (straight out to the sides) turned down about the
+					# chest's forward axis
 					u = k_ / max(len(samples) - 1, 1)
 					reach_in = 1.0
 					if 'armsin' in opt: reach_in = min(max((u - opt['armsin']) / (1 - opt['armsin']), 0), 1)
 					if 'armsout' in opt: reach_in = 1 - min(max(u / opt['armsout'], 0), 1)
 					reach_in = reach_in * reach_in * (3 - 2 * reach_in)
-					if arms and reach_in > 0:
-						chest = rot_of(sm['spine_03']) @ s_rot['spine_03'].inverted()
-						fwd, out = chest @ Vector((0, -1, 0)), chest @ Vector((1, 0, 0))
+					if alongside is not None and reach_in > 0:
+						chest = world['Chest'] @ t_rot['Chest'].inverted()
 						for s, sign in (('L', 1), ('R', -1)):
-							d = world[f'UpperArm.{s}'] @ Y
-							turn = min((Quaternion(fwd, a) for a in (arms * reach_in, -arms * reach_in)), key=lambda r: (r @ d).dot(out) * sign)
-							for n in (f'UpperArm.{s}', f'LowerArm.{s}', f'Wrist.{s}'): world[n] = turn @ world[n]
+							down = chest @ Quaternion((0, 1, 0), sign * (math.pi / 2 - alongside))
+							for n in (f'UpperArm.{s}', f'LowerArm.{s}', f'Wrist.{s}'): world[n] = world[n].slerp(down @ t_rot[n], reach_in)
 					# a lengthened stride: the body lowered as far as its farthest leg needs to reach; the
 					# floor: the body lifted until its trunk and legs are out of the ground. Each solves the
 					# legs again from the body's new place (a lift moves the hips' skin, which the thighs
@@ -383,6 +393,8 @@ def run(sources, keep=False):
 								m = Matrix.LocRotScale(base.translation, q, None)
 							elif n in world:
 								m = Matrix.LocRotScale(base.translation, world[n], None)
+							elif n in curl:
+								m = base @ curl[n].to_matrix().to_4x4()
 							else:
 								m = base
 							if n == 'Body': knee, ankle = {}, {}
@@ -438,6 +450,8 @@ def run(sources, keep=False):
 						axis, angle = (mean.inverted() @ basis[n][0]).to_axis_angle()
 						if angle > math.pi: angle -= 2 * math.pi
 						basis[n][0] = mean @ Quaternion(axis, angle * gain)
+			# the arms out of the body and the ground (contact.py)
+			cleared = contact.clear(frames, body, bool(opt.get('cycle'))) if not name.startswith('_') else [0.0] * len(frames)
 			# a loop's last frame is its first: what is left of the gap is spread over the last frames
 			if 'loop' in opt:
 				span = int(opt['loop'])
@@ -464,6 +478,18 @@ def run(sources, keep=False):
 						q, loc = frames[i][n]
 						frames[i][n] = [other[n][0].slerp(q, w), other[n][1].lerp(loc, w)]
 				print('  JOINED', name, key, opt[key], 'over', span, 'frames')
+			# a join turns between two poses each out of the body, and may pass through it: the arms
+			# are cleared again, the frame shared with the other clip kept as it is, the HOLD frames
+			# after it turned by as much less as they are near (a smoothstep)
+			if ('start' in opt or 'end' in opt) and not name.startswith('_'):
+				hold = [1.0] * len(frames)
+				for key, at in (('start', 0), ('end', -1)):
+					if key not in opt: continue
+					for k in range(HOLD):
+						w = k / HOLD
+						hold[k if at == 0 else len(frames) - 1 - k] *= w * w * (3 - 2 * w)
+				again = contact.clear(frames, body, False, hold)
+				cleared = [a + b for a, b in zip(cleared, again)]
 			finals[name] = frames
 			ends[name] = body_end
 			new = bpy.data.actions.new(name)
@@ -480,8 +506,8 @@ def run(sources, keep=False):
 						pb.keyframe_insert('location', frame=k)
 			new.use_fake_user = True
 			made.append(name)
-			acted[name] = {'floor': lifts, 'feet': feet}
-			print('CLIP', name, len(frames), 'frames', opt, 'lowered at most (m)', round(lowered, 3), 'lifted at most (m)', round(max(lifts), 3), 'ankles raised at most (m)', round(max(feet), 3), 'feet apart (theirs, m): rest', round(abs(s_pos['foot_l'].x - s_pos['foot_r'].x), 3), 'first frame', round(spread, 3))
+			acted[name] = {'floor': lifts, 'feet': feet, 'clear': cleared}
+			print('CLIP', name, len(frames), 'frames', opt, 'lowered at most (m)', round(lowered, 3), 'lifted at most (m)', round(max(lifts), 3), 'ankles raised at most (m)', round(max(feet), 3), 'arms turned at most (deg)', round(max(cleared), 1), 'feet apart (theirs, m): rest', round(abs(s_pos['foot_l'].x - s_pos['foot_r'].x), 3), 'first frame', round(spread, 3))
 		assign(T, None)
 		for o in s_objs: bpy.data.objects.remove(o)
 		for a in s_acts: bpy.data.actions.remove(a)

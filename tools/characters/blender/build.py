@@ -4,20 +4,20 @@ Run by tools/characters/build-motions.mjs, which cuts the takes and writes the p
 tools/characters/motions.json; run it by hand only to repeat a build's Blender half from the plan
 it left (artifacts/motions/build/plan.json). The steps, in order (tools/characters/README.md):
 load the rig from the shipped model (rig.py) or open the last build's file (`--clip`), carry the
-cut clips over to the rig, their feet and bodies kept out of the ground (retarget.py), relax the
-hands (fingers.py), save the file, compare each clip with its take (compare.py), and export the
-clips (export.py).
+cut clips over to the rig, their feet and bodies kept out of the ground, their hands relaxed and
+their arms kept out of the body (retarget.py), save the file, compare each clip with its take
+(compare.py), and export the clips (export.py).
 
 Usage:
   blender -b [<last build .blend>] --python tools/characters/blender/build.py -- <plan.json>
 
 Options:
-  plan.json   the plan: the rig or the file kept, the retarget's sources and clips in order, the
-              clips the fingers take, where to save, export and report
+  plan.json   the plan: the rig or the file kept, the retarget's sources and clips in order,
+              where to save, export and report
 
 Output: the build's .blend, <export>/Motions.gltf and .bin, the comparison as JSON and text, what
 the retarget's own steps did at each frame (the plan's `acted`, for the comparison), and progress
-lines on stdout (RIG, CLIP, FINGERS, COMPARED, EXPORTED).
+lines on stdout (RIG, CLIP, COMPARED, EXPORTED).
 
 GPU lock and browser: neither (Blender in the background, no render). Cost: about 15 s for
 the ten clips, most of it the comparison.
@@ -43,7 +43,6 @@ def main():
 	import bpy
 	import compare
 	import export
-	import fingers
 	import retarget
 	import rig
 	plan = json.load(open(sys.argv[sys.argv.index('--') + 1]))
@@ -52,8 +51,6 @@ def main():
 	acted = json.load(open(plan['acted'])) if not plan['rig'] and os.path.exists(plan['acted']) else {}
 	acted.update(retarget.run([(path, [(name, opt) for name, opt in clips]) for path, clips in plan['sources']], keep=not plan['rig']))
 	with open(plan['acted'], 'w') as fh: json.dump(acted, fh)
-	for scale in sorted(set(plan['fingers'].values())):
-		fingers.run([c for c, s in plan['fingers'].items() if s == scale], scale)
 	bpy.ops.wm.save_as_mainfile(filepath=plan['save'])
 	print('SAVED', plan['save'])
 	if plan['compare']:

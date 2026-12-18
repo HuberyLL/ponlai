@@ -1,13 +1,13 @@
 """Relaxes a clip's hands: each finger curled a little toward the palm and drawn a little together.
 
-A module of the clips' build (tools/characters/README.md), run inside Blender by build.py. The
-retarget leaves the fingers at the rig's rest (straight and fanned out, a flat open hand), since
-the source's own curl read as claws on our fingers; this turns each finger's joints by the same
-amount in every frame. The curl adds to what a clip has, so a clip is relaxed once.
+A module of the clips' build (tools/characters/README.md), read by retarget.py inside Blender.
+The retarget gives the fingers none of the source's turns (its relaxed curl, on our straight and
+fanned-out fingers, read as claws); instead each finger's joints are turned by these amounts in
+every frame, from the rig's rest, before the arms are kept out of the body (contact.py), which
+tests the hands as curled.
 """
 import math
 
-import bpy
 from mathutils import Quaternion, Vector
 
 # degrees each joint (1: the knuckle, 2, 3) curls toward the palm, by finger: a hand at rest curls
@@ -19,13 +19,12 @@ CLOSE = 0.5
 THUMB = (0, 12, 10)
 
 
-def run(clips, scale=1.0):
-	"""Relaxes the hands of each clip named, every angle above times `scale` (0: as they rest)."""
-	T = bpy.data.objects['CharacterArmature']
-	sc = bpy.context.scene
+def turns(T, scale=1.0):
+	"""Each finger joint's turn (by bone name), relative to its rest, every angle above times
+	`scale` (0: as they rest)."""
 	rest = {b.name: b.matrix_local.to_quaternion() for b in T.data.bones}
 	dirs = {b.name: (b.matrix_local.to_3x3() @ Vector((0, 1, 0))).normalized() for b in T.data.bones}
-	turns = {}
+	out = {}
 	for s in 'LR':
 		for finger, angles in CURL.items():
 			for j, a in enumerate(angles, 1):
@@ -37,23 +36,7 @@ def run(clips, scale=1.0):
 					w = dirs[n].rotation_difference(dirs[f'Middle1.{s}'])
 					w = Quaternion(w.axis, w.angle * CLOSE * scale)
 					q = (rest[n].inverted() @ w @ rest[n]) @ q
-				turns[n] = q
+				out[n] = q
 		for j, a in enumerate(THUMB, 1):
-			if a: turns[f'Thumb{j}.{s}'] = Quaternion((1, 0, 0), -math.radians(a * scale))
-
-	for act in bpy.data.actions:
-		if act.name not in clips: continue
-		T.animation_data_create(); T.animation_data.action = act
-		if len(act.slots): T.animation_data.action_slot = act.slots[0]
-		f0, f1 = (int(round(x)) for x in act.frame_range)
-		for f in range(f0, f1 + 1):
-			sc.frame_set(f)
-			for n, q in turns.items():
-				pb = T.pose.bones[n]
-				pb.rotation_mode = 'QUATERNION'
-				pb.rotation_quaternion = pb.rotation_quaternion @ q
-				pb.keyframe_insert('rotation_quaternion', frame=f)
-		print('FINGERS', act.name, f1 - f0 + 1, 'frames')
-	T.animation_data.action = None
-	for pb in T.pose.bones:
-		pb.rotation_quaternion = Quaternion(); pb.location = Vector()
+			if a: out[f'Thumb{j}.{s}'] = Quaternion((1, 0, 0), -math.radians(a * scale))
+	return out

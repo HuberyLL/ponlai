@@ -40,10 +40,12 @@ For each clip, in the manifest's order:
    body moves as the take's pelvis does scaled by the legs' ratio, and the legs are solved by IK
    onto the take's ankles. The feet are raised out of the ground and, where `floor` is true, the
    body is lifted until its trunk and hips are out of it, both measured on the skinned body
-   (`blender/body.py`) and spread over the frames around. The clip's `retarget` options then
-   change it (its header lists them and the steps).
-3. **Fingers** (`blender/fingers.py`): the fingers curled toward the palm, `fingers` times the
-   module's angles.
+   (`blender/body.py`) and spread over the frames around. The fingers are curled toward the palm,
+   `fingers` times `blender/fingers.py`'s angles. The clip's `retarget` options then change it
+   (its header lists them and the steps).
+3. **Arms out of the body** (`blender/contact.py`, inside the retarget): each arm turned at the
+   shoulder by the least that brings its forearm and hand out of the body and the ground, spread
+   over the frames around; again after a join.
 4. **Export** (`blender/export.py`): every clip into `Motions.gltf`.
 
 `blender/rig.py` loads the rig before the first step; `blender/build.py` runs the Blender steps
@@ -64,7 +66,7 @@ from the plan `build-motions.mjs` writes.
 | `range` | the take's frames a and b (120 a second); for a cycle, the stride the search finds |
 | `loop` | a range cut that loops |
 | `speed`, `pick` | a cycle's speed range (m/s) and its rank among the strides found |
-| `retarget` | the retarget's options: `from` and `to` (the cut's frames kept), `reverse`, `start` and `end` (a clip whose last or first frame this one turns from or into over `join` frames), `at` (a clip whose body's end this one starts at), `home`, `arms`, `armsin`, `armsout` |
+| `retarget` | the retarget's options: `from` and `to` (the cut's frames kept), `reverse`, `start` and `end` (a clip whose last or first frame this one turns from or into over `join` frames), `at` (a clip whose body's end this one starts at), `home`, `alongside`, `armsin`, `armsout` |
 | `floor` | lift the body until its trunk and hips are out of the ground (a seat, a lying body) |
 | `fingers` | how far the fingers curl (1: the module's angles) |
 | `pacing` | the clip's pacing, for the motion check to hold it to; not read by the build |
@@ -79,7 +81,7 @@ without its joins first, only to place this one.
 The build compares every clip with the stretch of its take it was cut from, frame by frame
 (`blender/compare.py`, whose header gives the measures and tolerances): each bone's turning rate,
 the body's speed and the hands' places. Each difference is explained by a step active there (the
-cut's loop, a join, `arms`, `home`, the floor, the feet raised) or listed as unexplained. The
-report names, per clip, the largest difference where no step acts, each bone's fastest turns
-beside the take's at that moment, and every flagged stretch; `report.json` holds the same with
-each bone's peak.
+cut's loop, a join, `alongside`, `home`, the floor, the feet raised, the arms cleared) or listed
+as unexplained. The report names, per clip, the largest difference where no step acts, each
+bone's fastest turns beside the take's at that moment, and every flagged stretch; `report.json`
+holds the same with each bone's peak.

@@ -220,12 +220,12 @@ for ( const name of names ) {
 		if ( o.end && j > n - 1 - join ) s.push( 'end' );
 		if ( o.loop && j >= n - 1 - o.loop ) s.push( 'loop' );
 		if ( o.home !== undefined && u > o.home ) s.push( 'home' );
-		if ( o.arms ) {
+		if ( o.alongside !== undefined ) {
 
 			let reach = 1;
 			if ( o.armsin !== undefined ) reach = clamp( ( u - o.armsin ) / ( 1 - o.armsin ) );
 			if ( o.armsout !== undefined ) reach = 1 - clamp( u / o.armsout );
-			if ( smooth( reach ) > 0 ) s.push( 'arms' );
+			if ( smooth( reach ) > 0 ) s.push( 'alongside' );
 
 		}
 		for ( const k of [ 'gain', 'stance', 'stride', 'lift', 'sink' ] ) if ( o[ k ] !== undefined && o[ k ] !== 1 ) s.push( k );
@@ -256,8 +256,10 @@ for ( const name of build ) {
 		o.at = `_${ o.at }`;
 
 	}
-	// (the build's own options: floor, from the manifest; cycle, a clip whose last frame is its first)
-	const own = { ...( clips[ name ].floor ? { floor: 1 } : {} ), ...( clips[ name ].loop || clips[ name ].cut === 'cycle' ? { cycle: 1 } : {} ) };
+	// (the build's own options: floor and fingers, from the manifest; cycle, a clip whose last frame
+	// is its first)
+	const own = { ...( clips[ name ].floor ? { floor: 1 } : {} ), ...( clips[ name ].loop || clips[ name ].cut === 'cycle' ? { cycle: 1 } : {} ),
+		fingers: clips[ name ].fingers ?? 0 };
 	sources.push( [ made[ name ].piece.file, [ [ name, { tpose: 1, ...o, ...own } ] ] ] );
 	done.add( name );
 
@@ -266,7 +268,6 @@ for ( const name of build ) {
 const plan = {
 	rig: only ? null : rig,
 	sources,
-	fingers: Object.fromEntries( build.filter( ( n ) => clips[ n ].fingers ).map( ( n ) => [ n, clips[ n ].fingers ] ) ),
 	acted: path.join( BUILD, 'acted.json' ),
 	save: blend,
 	export: doExport ? out : null,

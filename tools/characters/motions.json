@@ -22,7 +22,7 @@
 		"Sit": { "take": "82_05", "cut": "range", "range": [ 240, 780 ], "loop": true, "retarget": { "at": "SitDown" }, "floor": true, "fingers": 1 },
 		"SitDown": { "take": "114_16", "cut": "range", "range": [ 312, 1080 ], "loop": false, "retarget": { "to": 134, "end": "Sit", "join": 15 }, "floor": true, "fingers": 1 },
 		"StandUp": { "take": "114_16", "cut": "range", "range": [ 312, 1080 ], "loop": false, "retarget": { "to": 134, "reverse": true, "start": "Sit", "join": 15 }, "floor": true, "fingers": 1 },
-		"LieDown": { "take": "113_08", "cut": "range", "range": [ 80, 1700 ], "loop": false, "retarget": { "to": 130, "arms": 40, "armsin": 0.8 }, "floor": true, "fingers": 1 },
-		"GetUp": { "take": "113_08", "cut": "range", "range": [ 80, 1700 ], "loop": false, "retarget": { "from": 250, "to": 405, "start": "LieDown", "join": 15, "home": 0.55, "arms": 40, "armsout": 0.25 }, "floor": true, "fingers": 1 }
+		"LieDown": { "take": "113_08", "cut": "range", "range": [ 80, 1700 ], "loop": false, "retarget": { "to": 130, "alongside": 4, "armsin": 0.8 }, "floor": true, "fingers": 1 },
+		"GetUp": { "take": "113_08", "cut": "range", "range": [ 80, 1700 ], "loop": false, "retarget": { "from": 250, "to": 405, "start": "LieDown", "join": 15, "home": 0.55, "alongside": 4, "armsout": 0.25 }, "floor": true, "fingers": 1 }
 	}
 }
