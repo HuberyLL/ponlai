@@ -377,6 +377,17 @@ class Telling {
 		for ( const { kind, shows } of seen ) if ( kind === 'pile' ) for ( const [ item, n ] of Object.entries( shows?.items as Items ) ) lying[ item ] = ( lying[ item ] ?? 0 ) + n;
 		const ground = this.items( lying );
 		if ( ground ) out.push( this.say( 'now.ground', { items: ground } ) );
+		// why going to or taking from a kind is not among the options: the one stood at is picked
+		// bare, or every one on the island is (the perception holds the nearest with something to
+		// take, wherever they are)
+		const has = ( s: SeenPlace, way: string ) => ( s.shows?.ways as Record<string, unknown> | undefined )?.[ way ] !== undefined;
+		for ( const y of yieldsOf().filter( ( one ) => one.own ) ) {
+
+			const of = seen.filter( ( s ) => s.kind === y.of );
+			if ( ! of.some( ( s ) => has( s, y.id ) ) ) out.push( this.say( 'now.spent', { place: this.kind( y.of ) } ) );
+			else if ( this.p.atHand.some( ( h ) => of.some( ( s ) => s.place === h.place && ! has( s, y.id ) ) ) ) out.push( this.say( 'now.bare', { place: this.kind( y.of ) } ) );
+
+		}
 		return out;
 
 	}

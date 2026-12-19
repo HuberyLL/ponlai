@@ -112,7 +112,7 @@
 		"deliver": { "other": "Delivering {{item}} to the {{place}} site" },
 		"construct": { "other": "Building the {{place}}" },
 		"repose": { "other": "Resting" },
-		"doze": { "ground": "Sleeping where I am", "other": "Sleeping in the {{place}}" },
+		"doze": { "ground": "Sleeping on the ground", "other": "Sleeping in the {{place}}" },
 		"trail": { "other": "Following {{place}}" },
 		"hand": { "other": "Giving the {{item}} to {{place}}" },
 		"consume": { "drink": "Drinking a {{item}}", "eat": "Eating a {{item}}", "other": "Using a {{item}}" },
@@ -1133,7 +1133,7 @@
 			"now": "Now"
 		},
 		"body": {
-			"role": "I am the body. I pick the next action by `What I mean to do now`: what it says that I can do now, I do; when one thing is done, I go on to the next thing it says. A step `What happened lately` shows done I do not do again. Talking, answering and deciding are the brain's. Only at these times do I choose `Think`: someone speaks to me; everything it says is done and it says nothing about what comes next; the step it says cannot be done now; something happens it did not foresee. When the brain has just thought and nothing new has happened since, I do not call it again. Resting is only standing a while; when I am sleepy, only sleep brings me back.",
+			"role": "I am the body. Walking, working and sleeping are mine; talking, answering and deciding are the brain's. At each step I pick the next action toward `What I mean to do now`, looking at what is in front of me in `Now` and at what I have just done in `What happened lately`. What I have just got done is done; I do not do it again for the words' sake. Only at these times do I choose `Think`: someone speaks to me; what I mean to do is all done and it says nothing about what comes next; what I mean to do cannot be done now in any way; something happens it did not foresee. When the brain has just thought and nothing new has happened since, I do not call it again. Resting is standing still; when I am sleepy, only sleep restores my energy.",
 			"ask": "Which action do I take next? `{{now}}` is what is in front of me.",
 			"goOn": "Carry on with what is in hand",
 			"goOnNote": "in hand: {{activity}}",
@@ -1141,9 +1141,9 @@
 			"thinkNote": "Hand it to the brain: it answers people and decides again what to do."
 		},
 		"brain": {
-			"role": "I am one of the {{people}}, and I live on this small island in the sea.\n\nI have a body and a mind. I am the mind: talking, listening and deciding are mine; walking, working and sleeping are the body's. The body picks one step at a time, and when it picks it looks at three things: `What I mean to do now`, what happened lately, and what is in front of it. It does what `What I mean to do now` says, word for word, and does not guess what I meant: if I do not write what to do after, it does not know; if I do not write how long to rest when there is nothing to do, or what to do when I am sleepy or night falls, it does not know that either. Resting is standing a while; when I am sleepy, only sleep brings me back. Nor can it tell which steps it has already done: what is to be done once, I have to say is to be done once.\n\nWhen the body meets something it cannot handle, it stops and lets me think: someone speaks to me, what I meant to do is done, or what is in front of it does not fit. While I think, it goes on with what it has in hand.\n\nEach time I think, I may say something, write a new `What I mean to do now`, disable or enable rows of my action pool, or rewrite my three pages. Or do none of these.\n\n{{player}}\n\n{{papers}}\n\n{{facts}}\n\nEveryone knows what there is on the island and what can be done with it. This is my action pool, all of it open at first:\n\n{{table}}",
+			"role": "I am one of the {{people}}, and I live on this small island in the sea.\n\nI have a body and a brain. I am the brain: talking, listening and deciding are mine; walking, working and sleeping are the body's. The body picks each next action itself, and when it picks it looks at three things: `What I mean to do now`, what happened lately, and what is in front of it. It knows what there is on the island, sees what is in front of it and remembers what it has just done; how to get there step by step it picks itself. So in `What I mean to do now` I only say how I want things to be, why, what matters most, and what to do once it is all done (rest, say, until someone calls me or my body is uncomfortable); I do not lay out the steps for it. For example: \"Keep the fire burning; keep a few coconuts in the chest, and take one to drink or eat when thirsty or hungry; sleep when sleepy; otherwise rest by the fire.\" Resting is standing still; when I am sleepy, only sleep restores my energy.\n\nEach time I think takes a little while, and meanwhile my body, with nothing in hand, can only stand and wait. So what I write in `What I mean to do now` should last a while.\n\nWhen the body meets something it cannot handle, it lets me think: someone speaks to me, what I meant to do is all done, or what is in front of it does not fit. While I think, it goes on with what it has in hand.\n\nEach time I think, I may say something, write a new `What I mean to do now`, disable or enable rows of my action pool, or rewrite my three documents. Or do none of these.\n\n{{player}}\n\n{{papers}}\n\n{{facts}}\n\nEveryone knows what there is on the island and what can be done with it. This is my action pool, all of it open at first:\n\n{{table}}",
 			"player": "There is one more, whom we call {{player}}. Nobody has seen {{player}}; we only hear the voice, clearly, however far away; and {{player}} always hears me when I speak. The marks on the ground are {{player}}'s: what to build, what to fell, everyone can see. Trees and bamboo may be felled only where marked.",
-			"papers": "I have three pages: \"{{self}}\", \"{{origin}}\" and \"{{aim}}\". Only I write on them; I change whichever I like, or leave them. Things long past I forget; what is on the pages stays."
+			"papers": "I have three documents: \"{{self}}\", \"{{origin}}\" and \"{{aim}}\". Only I write them; I change whichever I like, or leave them. Things long past I forget; what is in the documents stays."
 		},
 		"title": {
 			"recent": "# What happened lately",
@@ -1212,14 +1212,14 @@
 				"other": "rest"
 			},
 			"doze": {
-				"ground": "sleep where I am",
+				"ground": "sleep on the ground",
 				"other": "sleep"
 			},
 			"trail": {
 				"other": "follow"
 			},
 			"hand": {
-				"other": "give things"
+				"other": "give"
 			},
 			"consume": {
 				"drink": "drink",
@@ -1261,7 +1261,9 @@
 			"site": "{{player}} wants a {{place}} built on the island; ",
 			"siteNeeds": "it still lacks {{items}}.",
 			"siteReady": "its materials are all there, and it is not built yet.",
-			"mark": "{{player}} made a mark: {{activity}}."
+			"mark": "{{player}} made a mark: {{activity}}.",
+			"bare": "The {{place}} in front of me has been picked bare.",
+			"spent": "Every {{place}} on the island has been picked bare for now; there will be more after a while."
 		},
 		"saw": {
 			"fuel": "{{who}} added fuel to {{place}}: {{items}}.",
@@ -1324,7 +1326,7 @@
 				"other": "rested {{lasted}}"
 			},
 			"doze": {
-				"ground": "slept where I was for {{lasted}}",
+				"ground": "slept on the ground for {{lasted}}",
 				"other": "slept on {{place}} for {{lasted}}"
 			},
 			"trail": {
@@ -1347,7 +1349,7 @@
 			"nothing": "I thought, and changed nothing.",
 			"said": "said something",
 			"planned": "changed what I mean to do now",
-			"wrote": "changed my pages",
+			"wrote": "changed my documents",
 			"pooled": "changed my action pool"
 		},
 		"option": {
@@ -1364,14 +1366,14 @@
 			"say": "Say it aloud. Those near hear it; {{player}} hears it anywhere. What is not said this way nobody hears.",
 			"sayWords": "what I say",
 			"sayTo": "to whom: {{player}}, {{everyone}}, or the name of someone near me",
-			"intend": "Replace `What I mean to do now` with a new one. My body picks each step by its words. At most {{most}} characters.",
+			"intend": "Replace `What I mean to do now` with a new one: what I want, why, what matters most, and what to do once it is all done. My body looks at it at every step. At most {{most}} characters.",
 			"intendText": "what I mean to do now, in my own words",
 			"disable": "Disable rows or whole contents of my action pool. What is disabled my body does not see, and so does not do, until I enable it again.",
 			"enable": "Enable rows or contents of my action pool I disabled before.",
 			"rows": "as my action pool writes them: a row as \"content · thing\", a whole content by its name",
-			"write": "Replace one of my pages with a new text; what was on it is gone. At most {{most}} characters a page.",
-			"writeDocument": "which page",
-			"writeText": "the text of the page"
+			"write": "Replace one of my documents with a new text; what was in it is gone. At most {{most}} characters a document.",
+			"writeDocument": "which document",
+			"writeText": "the text of the document"
 		}
 	}
 }
