@@ -441,6 +441,8 @@ class Telling {
 		}
 		// (that none is waiting is said too: without it, a site only talked of in the chat reads as one there is)
 		if ( ! work.some( ( w ) => w.construction !== undefined ) ) out.add( this.say( 'now.noSite', { player } ) );
+		// (and that a site's needs are everyone's to see, said where they are read)
+		else out.add( this.say( 'now.sitesSeen' ) );
 		return [ ...out ];
 
 	}
@@ -565,6 +567,15 @@ class Telling {
 
 		}
 		return [ ...out ];
+
+	}
+
+	/** whether he has messages to read and none of them is to him (in his own chat, or naming him or
+	 * everyone): told, so a call to read them does not read as someone waiting for his answer */
+	unreadToOthers(): boolean {
+
+		const me = this.p.self.id, unread = this.p.chat.flatMap( ( c ) => this.unread( c ) );
+		return unread.length > 0 && ! unread.some( ( m ) => m.group === directId( me ) || m.at === 'all' || ( m.at?.includes( me ) ?? false ) );
 
 	}
 
@@ -939,7 +950,7 @@ export const wordsReading: Reading = {
 				`${ title( 'now' ) }\n\n${ t.now() }\n`,
 				`${ title( 'options' ) }\n\n${ options.join( '\n' ) }\n`,
 				`${ title( 'read' ) }\n\n${ t.readTo() }\n`,
-				[ ...called, why.some( ( w ) => w !== 'spoken-to' ) || called.length === 0 ? t.say( 'why.body' ) : '' ].filter( Boolean ).join( '\n' ),
+				[ ...called, why.some( ( w ) => w !== 'spoken-to' ) || called.length === 0 ? t.say( 'why.body' ) : '', t.unreadToOthers() ? t.say( 'why.unread' ) : '' ].filter( Boolean ).join( '\n' ),
 			].join( '\n' ),
 		};
 
