@@ -90,7 +90,8 @@
 // for a kind that runs on a supply, what they hold of it at the end (sim/supply.ts), the island's
 // stock, what lies on the ground, the record's entries by kind), record.json (the record as a save
 // holds it); for an asynchronous agent, answers.jsonl (a line per question, in the order the answers
-// landed, those still on their way last: who, what was read and answered word for word, the ticks it
+// landed, each written as it lands, those still on their way at the end last: who, what was read and
+// answered word for word, the ticks it
 // was asked and landed at, what the game did with the answer, its tokens and its cost) and, in
 // summary.json, `brain` (the questions by islander, what woke their minds, the conversations and how
 // long each was, refusals and failures, tokens and dollars by model and by game day); and, with
@@ -115,7 +116,7 @@
 import { headerOf, manualOf } from '../kit/help.mjs';
 import '../kit/qos.mjs';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync, writeSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { newGame } from '../../packages/game/sim/Sim.ts';
@@ -727,6 +728,12 @@ const inner = await loadAgent( options.agent );
 // answers on their way, in the order asked; every one that landed, and, of the same, what was
 // perceived (--thoughts)
 const pending = [], answers = [], thoughts = [];
+const out = path.resolve( options.out ?? path.join( ROOT, 'artifacts', 'play', new Date().toISOString().replace( /[-:]/g, '' ).replace( /\..*/, '' ) ) );
+mkdirSync( out, { recursive: true } );
+const jsonl = ( list ) => list.map( ( x ) => JSON.stringify( x ) + '\n' ).join( '' );
+// (an answer may have been paid for: each is kept as it lands, so a run cut off leaves them)
+const answersFile = path.join( out, 'answers.jsonl' );
+rmSync( answersFile, { force: true } );
 let asked = 0, answered = 0, failed = 0, failures = 0, settled = 0;
 /** What an islander perceives, less what --forbid keeps it from now; the first time a rule leaves
  * something out, the transcript notes it. */
@@ -852,6 +859,7 @@ async function answerDue() {
 		session.look();
 		acting = null;
 		answers.push( landed );
+		appendFileSync( answersFile, jsonl( [ landed ] ) );
 
 	}
 
@@ -1136,9 +1144,6 @@ readRecord();
 
 unlanded();
 
-const out = path.resolve( options.out ?? path.join( ROOT, 'artifacts', 'play', new Date().toISOString().replace( /[-:]/g, '' ).replace( /\..*/, '' ) ) );
-mkdirSync( out, { recursive: true } );
-
 const share = ( s ) => {
 
 	const all = Object.values( s.ticks ).reduce( ( a, b ) => a + b, 0 ) || 1;
@@ -1226,8 +1231,7 @@ writeFileSync( path.join( out, 'summary.json' ), JSON.stringify( summary, null, 
 writeFileSync( path.join( out, 'timeline.json' ), JSON.stringify( { start: { seed: options.seed, hour: options.hour }, hours: timeline } ) + '\n' );
 writeFileSync( path.join( out, 'record.json' ), JSON.stringify( record.save(), null, '\t' ) + '\n' );
 writeFileSync( path.join( out, 'curves.json' ), JSON.stringify( { options: context.options, ...curves } ) + '\n' );
-const jsonl = ( list ) => list.map( ( x ) => JSON.stringify( x ) + '\n' ).join( '' );
-if ( answers.length > 0 ) writeFileSync( path.join( out, 'answers.jsonl' ), jsonl( stopped ? [ ...answers, { line: 'stopped', at: sim.state.systems.clock.tick, reason: stopped } ] : answers ) );
+if ( answers.length > 0 ) writeFileSync( answersFile, jsonl( stopped ? [ ...answers, { line: 'stopped', at: sim.state.systems.clock.tick, reason: stopped } ] : answers ) );
 if ( options.thoughts ) {
 
 	writeFileSync( path.join( out, 'thoughts.jsonl' ), jsonl( thoughts ) );
