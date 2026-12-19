@@ -24,8 +24,10 @@ import { ModelError } from './ModelError.ts';
 //   meanwhile.
 //
 // - What a waking reads goes from what stays the same to what is new, and a vendor keeps the
-//   beginnings it has read and charges less to read them again (for five minutes at Anthropic, the
-//   only one that has to be told where one ends: KEPT). The tools are every islander's, who he is
+//   beginnings it has read and charges less to read them again. Anthropic, the only one that has to
+//   be told where one ends (KEPT), keeps it for an hour from when it was last read: an islander
+//   asleep or at work goes longer than the five minutes it keeps it otherwise, and writing it again
+//   each time costs more than the hour's dearer writing. The tools are every islander's, who he is
 //   and his documents his own.
 //
 // It runs where the keys are: in node, never in the page, so the libraries it loads are among the
@@ -38,8 +40,9 @@ export type Vendor = typeof VENDORS[ number ];
 /** where each vendor is asked */
 const ADDRESSES: Readonly<Record<Vendor, string>> = { openai: 'https://api.openai.com/v1', anthropic: 'https://api.anthropic.com/v1', google: 'https://generativelanguage.googleapis.com/v1beta' };
 const EFFORT = 'low';
-/** what ends a beginning worth keeping, for the one vendor that has to be told */
-const KEPT = { providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' as const } } } };
+/** what ends a beginning worth keeping, for the one vendor that has to be told (what it costs to
+ * keep goes by the hour: tools/game/model-prices.mjs `stored`) */
+const KEPT = { providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' as const, ttl: '1h' as const } } } };
 /** the most a waking writes, thinking included (tokens) */
 const WRITES_MOST = 6000;
 /** how long a waking may take (ms) */
