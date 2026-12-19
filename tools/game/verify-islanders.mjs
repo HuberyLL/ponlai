@@ -421,7 +421,7 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 		const g = newGame( dry, { seed: 31, bodies: [ { sex: 'female', age: 30 } ] } ), u = g.state.villagers[ 0 ];
 		g.airOverride = BEARABLE.low - below;
 		u.temperature = balanceOf( g.airOverride, BEARABLE );
-		u.needs.energy = 40;
+		u.needs.energy = 25;
 		g.step( 1 );
 		assert.deepEqual( g.statesOf( u ).map( ( st ) => st.id ), [ state ], `${ below } °C below the range: ${ state }` );
 		act( g, u.id, [ { tool: 'do', args: { action: 'sleep' } } ] );

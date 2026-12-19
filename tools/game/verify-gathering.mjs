@@ -27,8 +27,9 @@
 // a. A chest placed on a new island, nothing marked: the islanders gather branches, fill the site
 //    and build it within the first day (built); where the island's shrubs bear fewer than a chest
 //    takes, they take all there is and build it as soon as enough have grown back, by the day the
-//    shortfall over the shrubs says (built). Nobody's need falls to its critical line, and nobody
-//    dies but of old age (critical); the branches add up (the gathered = built into the chest + held
+//    shortfall over the shrubs says (built). A need that falls to its critical line is answered:
+//    the one asleep wakes, and eats or drinks within the hour; nobody dies but of old age
+//    (critical); the branches add up (the gathered = built into the chest + held
 //    anywhere: adds up); nobody repeats a refused call, walks again and again with nothing done
 //    between, or puts back what it just took (loop).
 // b. A chest built and the outcrop nearest the start marked: within the day the outcrop's pieces
@@ -112,7 +113,7 @@ import { COMFORT_HIGH } from '../../packages/game/sim/warmth.ts';
 import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
 import { OLD_AGE } from '../../packages/game/sim/health.ts';
 import { Session } from '../../packages/game/Session.ts';
-import { HOUR, placeFirst, run, supply, without, worldInput } from './game-steps.mjs';
+import { HOUR, placeFirst, run, supply, unanswered, without, worldInput } from './game-steps.mjs';
 
 const DAY = SECONDS_PER_GAME_DAY;
 const USAGE = 'usage: node tools/game/verify-gathering.mjs [--worlds 2:small,7:large] (see the header)';
@@ -189,8 +190,8 @@ function held( sim, item ) {
 function always( events ) {
 
 	const found = [];
-	const need = events.find( ( e ) => e.kind === 'need' );
-	if ( need ) found.push( { check: 'critical', text: `${ need.who }'s ${ need.need } at its line at ${ ( need.tick / HOUR ).toFixed( 1 ) } h` } );
+	// (a need at its line is answered: woken, and a meal or a drink: game-steps.mjs `unanswered`)
+	for ( const u of unanswered( events ) ) found.push( { check: 'critical', text: `${ u.who }'s ${ u.need } at its line at ${ ( u.tick / HOUR ).toFixed( 1 ) } h: ${ u.text }` } );
 	// (a game day is a year: a long story may see someone die of old age)
 	const died = events.find( ( e ) => e.kind === 'died' && e.cause !== OLD_AGE );
 	if ( died ) found.push( { check: 'critical', text: `${ died.who } died of ${ died.cause } at ${ ( died.tick / HOUR ).toFixed( 1 ) } h` } );
@@ -952,7 +953,7 @@ register( {
 
 	} } ).list );
 	caught( 'a', 'built', storyA( input, { agent: idle } ).list );
-	caught( 'a', 'critical', storyA( input, { fault: ( sim, t ) => t === 100 && sim.setNeed( 'v1', 'satiety', 10 ) } ).list );
+	caught( 'a', 'critical', storyA( input, { agent: without( ( c ) => c.does === 'consume' ), fault: ( sim, t ) => t === 100 && sim.setNeed( 'v1', 'satiety', 10 ) } ).list );
 	caught( 'a', 'loop', storyA( input, { agent: stubborn } ).list );
 	caught( 'a', 'loop', storyA( input, { agent: wanderer } ).list );
 	caught( 'b', 'blocks stay', storyB( input, { end: ( sim, r ) => sim.resources.amountOf( r ).left -= 1 } ).list );

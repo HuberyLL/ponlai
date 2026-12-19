@@ -23,9 +23,9 @@ import type { Villager } from '../types.ts';
 // - falling asleep: only at or below SLEEPY, energy as the body feels it (whole: agent.ts
 //   `perceivedNeeds`), so what the body's actions list (actions.ts `doze`) is what `sleep` takes.
 //   Above it one cannot sleep, as one cannot store into a full chest: `sleep` refuses (`not
-//   sleepy`) and the body's actions do not list it, so resting is all there is. SLEEPY is where the body feels sleepy
-//   (brain/Reading.ts GRADES: `strong`), eleven hours awake from rested. Once asleep, one sleeps on
-//   above it.
+//   sleepy`) and the body's actions do not list it, so resting is all there is. SLEEPY is where
+//   the body feels sleepy (brain/Reading.ts GRADES: `strong`), fourteen hours awake from rested.
+//   Once asleep, one sleeps on above it.
 // - `sleep` at the ground: while asleep, energy does not fall, and it rises by SLEEP_PER_DAY a game
 //   day on the bare ground, times the sleeper's rest (abilities.ts: less for a cold body,
 //   content/condition.ts), times how deep the sleep is (`depthOf`): nothing as one falls asleep,
@@ -38,25 +38,27 @@ import type { Villager } from '../types.ts';
 //   A bed is a building with a `sleep` of its own that raises it faster (bed.ts): the same option
 //   (`sleepOption`) at another rate, for one sleeper at a time.
 //
-// The values come from human sleep: a sleep cycle lasts about ninety minutes, and its first part,
-// light sleep, restores little; a day of sixteen hours awake and eight asleep balances. SLEEP_PER_DAY
-// is set so that eight hours on the ground, the first cycle's ramp included, give back exactly what
-// sixteen awake took (80). A day of sixteen hours awake that wakes rested ends at 20, on the critical
-// line: one who keeps clear of it lies down before that.
+// The values come from human sleep and from the day: a sleep cycle lasts about ninety minutes, and
+// its first part, light sleep, restores little; one who wakes rested, stays up until sleepy and
+// sleeps on the ground until rested lives a day of 24 hours, fourteen awake and ten asleep, with
+// nothing reading the clock. SLEEP_PER_DAY is set for that: ten hours on the ground, the first
+// cycle's ramp included, give back the 70 that fourteen hours awake took. Staying up past SLEEPY
+// reaches the critical line (20) two hours later.
 
 /** energy lost a game day awake: 5 an hour */
 export const ENERGY_PER_DAY = 120;
 // a game hour (s): a count of `sleep` is in hours
 const HOUR = 3600;
-/** energy at or below which one can fall asleep: eleven hours awake from rested */
-export const SLEEPY = 45;
+/** energy at or below which one can fall asleep: fourteen hours awake from rested */
+export const SLEEPY = 30;
 /** how long a sleep takes to reach its full depth (game seconds): one sleep cycle */
 export const DEEP_AFTER = 1.5 * HOUR;
-/** a day that balances: this long awake, this long asleep in one sleep */
-const DAY_AWAKE = 16 * HOUR, DAY_ASLEEP = 8 * HOUR;
-/** energy regained a game day of deep sleep on the ground (about 11 an hour): so much that one
+/** a day of waking rested, staying up until sleepy and sleeping on the ground until rested: this
+ * long awake (fourteen hours), the rest of the day asleep (ten) */
+const DAY_AWAKE = ( NEED_MAX - SLEEPY ) / ENERGY_PER_DAY * SECONDS_PER_GAME_DAY, DAY_ASLEEP = SECONDS_PER_GAME_DAY - DAY_AWAKE;
+/** energy regained a game day of deep sleep on the ground (about 7.6 an hour): so much that one
  * sleep of DAY_ASLEEP, its first cycle's ramp included, gives back what DAY_AWAKE awake took */
-export const SLEEP_PER_DAY = ENERGY_PER_DAY * DAY_AWAKE / ( DAY_ASLEEP - DEEP_AFTER / 2 );
+export const SLEEP_PER_DAY = ( NEED_MAX - SLEEPY ) * SECONDS_PER_GAME_DAY / ( DAY_ASLEEP - DEEP_AFTER / 2 );
 /** what tiredness leaves of work and of walking (first values) */
 export const TIRED_WORK = 0.75, TIRED_WALK = 0.85;
 /** health lost a game day with no energy left (first value) */

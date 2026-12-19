@@ -62,7 +62,7 @@ const LINE_STEPS = 6;
 const HOURS = [ [ 19, 'evening' ], [ 17, 'dusk' ], [ 14, 'afternoon' ], [ 11, 'noon' ], [ 7, 'morning' ], [ 5, 'dawn' ], [ 0, 'night' ] ] as const;
 /** how much of a need is left (0..100) above which he feels it no more than so; below them all, as
  * one who can hardly go on */
-const GRADES = [ [ 70, 'fine' ], [ 45, 'slight' ], [ CRITICAL_NEED, 'strong' ], [ 5, 'very' ] ] as const;
+const GRADES = [ [ 70, 'fine' ], [ 30, 'slight' ], [ CRITICAL_NEED, 'strong' ], [ 5, 'very' ] ] as const;
 /** an attribute this far from an ordinary adult's is one he knows himself by */
 const OUTSTANDING = 10;
 /** the most names of the pool's rows told for one it does not have (first value) */

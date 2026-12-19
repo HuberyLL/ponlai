@@ -581,7 +581,8 @@ function buildChest( sim, far ) {
 		if ( store ) {
 
 			v.bag = { ...v.bag, branch: ( v.bag.branch ?? 0 ) + spare };
-			for ( let t = 0; t < HOUR && v.bag.branch; t ++ ) sim.step( 1 );
+			// (within a day: it may be asleep when they are handed to it)
+			for ( let t = 0; t < 24 * HOUR && v.bag.branch; t ++ ) sim.step( 1 );
 
 		}
 		return { sim, low, built };
@@ -1039,7 +1040,7 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 
 	};
 	const undo = register( {
-		needs: [ { id: 'warmth', start: 60, perDay: WARMTH_PER_DAY } ],
+		needs: [ { id: 'warmth', start: 60, perDay: WARMTH_PER_DAY, felt: { fine: 70, slight: 45, strong: 20, very: 5 } } ],
 		items: [ { id: 'ember', weight: 0.5, uses: { warm: ( body ) => {
 
 			raiseNeed( body.needs, 'warmth', EMBER_WARMTH );
