@@ -808,8 +808,8 @@
 			"turn": "I stop and think for a moment. What I have to say, I say now. What I want to change, I change now.",
 			"speak": "I stop what I am doing to say something. What I want to change, I change as well.",
 			"answer": "{{player}} is waiting for my answer, so I speak up now.",
-			"over": "There is nothing left in my plan to go on with. I stop and think what I am doing next, and write my plan anew.",
-			"none": "I have no plan yet. I stop and think what I am doing next, and write it down.",
+			"over": "There is nothing left in my plan to go on with. I stop and think what I am doing for the better part of a day ahead, one thing after another, and write my plan anew.",
+			"none": "I have no plan yet. I stop and think what I am doing for the better part of a day ahead, one thing after another, and write it down.",
 			"stuck": "Something in my plan did not work out. I stop and think what to do. What I want to change, I change now."
 		},
 		"self": {
@@ -875,6 +875,7 @@
 			"bagNone": "I am carrying nothing.",
 			"bagFull": "I can't carry any more.",
 			"doing": "What I am doing: {{activity}}.",
+			"doingFor": "What I am doing: {{activity}} ({{note}}).",
 			"idle": "I am not doing anything.",
 			"person": "{{name}} is near me, {{doing}}.",
 			"personOff": "{{name}} is some way off, too far to hear me, {{doing}}.",
@@ -897,6 +898,7 @@
 			"feed": "add wood to the {{place}}"
 		},
 		"fire": {
+			"full": "The {{place}} is burning, heaped full of wood.",
 			"high": "The {{place}} is burning, with plenty of wood.",
 			"low": "The {{place}} is burning, but the wood is running low.",
 			"out": "The {{place}} is out. There is no wood in it.",
@@ -972,13 +974,13 @@
 			"feed": "a fire burns only while it has wood"
 		},
 		"plan": {
-			"taken": "{{what}}, until I have got {{n}}",
-			"takenSome": "{{what}}, until I have got {{n}}; {{got}} so far",
-			"holds": "{{what}}, until there are {{n}} there",
 			"times": "{{what}}, {{n}} times in all",
 			"timesSome": "{{what}}, {{n}} times in all; {{did}} so far",
 			"left": "Still to do:",
-			"next": "By my plan, what I am to do now is this: {{what}}."
+			"next": "By my plan, what I am to do now is this: {{what}}.",
+			"pieces": "{{what}}, {{n}} in all",
+			"piecesSome": "{{what}}, {{n}} in all; {{got}} so far",
+			"until": "{{what}}, until there are {{n}} there"
 		},
 		"said": {
 			"me": "I said: “{{words}}”",
@@ -1078,8 +1080,8 @@
 			"thinkYes": "Something out of the ordinary just happened; or how things are no longer fits `{{plan}}`; or I am very hungry, thirsty or sleepy, and there is nothing in `{{plan}}` that would help.",
 			"thinkNo": "I have just thought; or what just happened was ordinary, and I go on by `{{plan}}`.",
 			"drop": "I am putting aside what I am doing, for something else.",
-			"dropYes": "I am: something more pressing has come up that cannot wait; or I am very hungry, thirsty or sleepy, and what I am doing does not help; or what I am doing is no longer needed.",
-			"dropNo": "I am not: nothing is more pressing, and I finish this."
+			"dropYes": "I am: something else matters more and cannot wait; or I am in a bad way (very hungry, thirsty, sleepy, cold or hot, say) and what I am doing does nothing for it; or what I am doing is no longer needed.",
+			"dropNo": "I am not: everything else can wait, and I finish this; or I am in a bad way, and what I am doing is just what helps."
 		},
 		"tool": {
 			"say": "Say something out loud. People near me hear it. What I don't say this way, nobody hears.",
@@ -1091,10 +1093,11 @@
 			"write": "Replace one of my sheets of paper with a new one. What was on it is gone. A sheet holds {{most}} characters at most.",
 			"writeDocument": "Which sheet",
 			"writeText": "What is on the sheet",
-			"planTasks": "The things I am doing next, the first of them first, {{entries}} things at most",
+			"planTasks": "What I do for the better part of a day ahead, one thing after another, the first of them first, {{entries}} things at most. When all are done my hands and feet are idle",
 			"planWhat": "Which thing to do, word for word as under “{{doable}}”",
-			"planAmount": "How many. Of what I gather or pick up, how many I get in all. Of what I put in a chest, a fire or a site, how many are in there then. The number alone. Without it I go on until there is none left to do",
-			"planTimes": "How many times, for things like drinking, sleeping and resting. The number alone. Without it, once"
+			"planAmount": "How many I handle in all: how many I gather, pick up or put in. The number alone. Without it I go on until there is none left to do",
+			"planTimes": "How many times, for things like drinking, sleeping and resting. The number alone. Without it, once",
+			"planUntil": "Until how many there are there, those that others put in among them. Only for putting things in a chest, a fire or a site. The number alone. Mostly not needed"
 		},
 		"task": {
 			"use_2": "Drinking from a {{item}}",

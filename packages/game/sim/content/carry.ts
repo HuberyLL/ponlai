@@ -48,7 +48,7 @@ register( { options: [
 	} ) },
 ], activities: [
 	{
-		id: 'pick', args: [ 'item', 'from' ], repeats: true, counts: 'taken',
+		id: 'pick', args: [ 'item', 'from' ], repeats: true, handles: true,
 		plans: ( p ) => itemKinds().flatMap( ( { id: item } ) => [ GROUND, ...places( p, item ).filter( ( from ) => from !== GROUND ) ].map( ( from ) => [ item, from ] ) ),
 		list: ( p ) => itemKinds().filter( ( { id } ) => fitsKnown( p, id ) ).flatMap( ( { id: item } ) => places( p, item ).map( ( from ) => ( { args: { item, from }, gives: item } ) ) ),
 		step: ( sim, body, { args: { item, from }, did, left = Infinity } ) => did.take ? DONE : fetch( sim, body, item, from, left ),

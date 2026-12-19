@@ -64,7 +64,9 @@ register( { options: [
 	{
 		id: 'bring', args: [ 'place', 'item', 'from' ], repeats: true,
 		plans: ( p ) => p.work.flatMap( ( w ) => Object.keys( w.needs ?? {} ).map( ( item ) => [ w.place, item ] ) ),
-		counts: ( sim, _body, { place, item } ) => {
+		handles: 'put',
+		already: ( p, { place, item } ) => ! p.work.some( ( w ) => w.needs && ( place ?? w.place ) === w.place && ( item === undefined || item in w.needs ) ),
+		holds: ( sim, _body, { place, item } ) => {
 
 			const b = buildingOf( sim.state, place );
 			return b ? count( siteStore( b ).items, item ) : 0;
@@ -105,6 +107,7 @@ register( { options: [
 	{
 		id: 'build', args: [ 'place' ],
 		plans: ( p ) => p.work.filter( ( w ) => w.construction !== undefined ).map( ( w ) => [ w.place ] ),
+		already: ( p, { place } ) => ! p.work.some( ( w ) => w.construction !== undefined && ( place ?? w.place ) === w.place ),
 		list: ( p ) => p.work.filter( ( w ) => w.construction !== undefined && ! w.needs ).map( ( w ) => ( { args: { place: w.place }, asked: true as const } ) ),
 		step: ( sim, body, { args: { place }, did } ) => did.build ? DONE : at( sim, body, place ) ? doAt( 'build', place ) : go( place ),
 	},

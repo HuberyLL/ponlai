@@ -1,6 +1,7 @@
 import type { Tool } from './actions.ts';
+import { creditSoFar } from './activities.ts';
 import { activityDef } from './registry.ts';
-import { SETTLED } from './senses.ts';
+import { planAnew } from './senses.ts';
 import type { Sim } from './Sim.ts';
 import type { Documents, EntityId, Mind } from './types.ts';
 
@@ -53,8 +54,9 @@ const PLAN = { text: { type: 'prose' }, tasks: { type: 'tasks', optional: true }
 
 /** `plan( { text, tasks? } )`: the plan replaced whole. A thing to do names an activity by its id or
  * the beginning of one ('feed campfire1 branch'), whose first word is a kind of activity, and a
- * number of pieces only for a kind that counts them. One the old plan was still at goes on from
- * where it stood. */
+ * number of pieces only for a kind that handles them, and one to be in a place only for a kind that
+ * brings them there. One the old plan was still at, to go just as far, goes on from where it stood;
+ * anything else is counted from now. */
 export const plan: Tool<typeof PLAN> = {
 	args: PLAN,
 	mind: true,
@@ -62,21 +64,25 @@ export const plan: Tool<typeof PLAN> = {
 
 		if ( length( text ) > PLAN_MOST ) return overran( sim, body.id, `a plan holds ${ PLAN_MOST } characters, and this has ${ length( text ) }` );
 		if ( tasks.length > PLAN_TASKS ) return overran( sim, body.id, `a plan sets out to do ${ PLAN_TASKS } things at most` );
-		for ( const { what, amount } of tasks ) {
+		for ( const { what, amount, until } of tasks ) {
 
 			const def = activityDef( what.split( ' ' )[ 0 ] );
 			if ( ! def ) return { ok: false, reason: `${ what } names no activity` };
-			if ( amount !== undefined && def.counts === undefined ) return { ok: false, reason: `${ what } is not counted in pieces` };
+			if ( amount !== undefined && ! def.handles ) return { ok: false, reason: `${ what } is not counted in pieces` };
+			if ( until !== undefined && ! def.holds ) return { ok: false, reason: `${ what } brings nothing to a place` };
 
 		}
+		creditSoFar( sim, body );
 		const before = body.mind.plan.tasks.filter( ( t ) => ! t.over );
 		body.mind.plan = { text, tasks: tasks.map( ( given ) => {
 
-			const { did, got } = before.find( ( t ) => t.what === given.what ) ?? { did: 0, got: 0 };
+			// (each of the old goes on as one of the new)
+			const at = before.findIndex( ( t ) => t.what === given.what && t.amount === given.amount && t.until === given.until && t.times === given.times );
+			const { did, got } = at < 0 ? { did: 0, got: 0 } : before.splice( at, 1 )[ 0 ];
 			return { ...given, did, got };
 
 		} ) };
-		body.wake.settled = sim.state.systems.clock.tick + SETTLED;
+		planAnew( sim, body );
 		sim.emit( { kind: 'planned', tick: sim.state.systems.clock.tick, who: body.id } );
 		return { ok: true, value: 'planned' };
 

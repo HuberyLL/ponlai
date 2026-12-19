@@ -68,8 +68,9 @@ register( {
 	activities: [ {
 		id: 'store', args: [ 'place', 'item' ], repeats: true,
 		plans: ( p ) => p.seen.filter( ( s ) => s.offers?.includes( 'take' ) ).flatMap( ( { place } ) => itemKinds().map( ( { id } ) => [ place, id ] ) ),
+		handles: 'put',
 		// (what is in it as he last saw it)
-		counts: ( sim, body, { place, item } ) => {
+		holds: ( sim, body, { place, item } ) => {
 
 			const b = buildingOf( sim.state, place );
 			return count( ( b && at( sim, body, place ) ? storeOf( b ).items : body.stores[ place ]?.items ) ?? {}, item );

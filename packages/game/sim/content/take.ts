@@ -20,7 +20,7 @@ import { DONE, at, doAt, failed, fits, go, spare } from './carrying.ts';
 // (resources.ts). Where they go from there is another activity's (build.ts `bring`).
 
 register( { activities: [ {
-	id: 'take', args: [ 'way', 'place' ], repeats: true, counts: 'taken',
+	id: 'take', args: [ 'way', 'place' ], repeats: true, handles: true,
 	plans: ( p ) => {
 
 		const own = new Set<string>();

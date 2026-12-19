@@ -102,7 +102,7 @@ export interface ActivityState {
 	load?: { item: string; n: number };
 	/** the one of several it settled on (the shrub it picks from) */
 	target?: EntityId;
-	/** the pieces it has taken so far, where its kind counts those (registry.ts ActivityDef `counts`) */
+	/** the pieces it has handled so far, where its kind counts them (registry.ts ActivityDef `handles`) */
 	got?: number;
 	/** the pieces its plan still wants, where the plan says how many: it brings and takes no more */
 	left?: number;
@@ -166,13 +166,15 @@ export interface Documents { self: string; origin: string; aim: string }
 /** A plan: its words, and what it sets out to do, in order (activities.ts `planned`). */
 export interface Plan { text: string; tasks: Task[] }
 
-/** One thing a plan sets out to do: an activity's id or the beginning of one, and until when: so
- * many times, or so many pieces (neither: activities.ts `review`). */
+/** One thing a plan sets out to do: an activity's id or the beginning of one, and how far it goes:
+ * so many times, so many pieces through its own hands, or until so many are in the place (none of
+ * them: activities.ts `review`). */
 export interface Task {
 	what: string;
 	times?: number;
 	amount?: number;
-	/** how often it has been done, and the pieces taken at it, where its kind counts those */
+	until?: number;
+	/** how often it has been done, and the pieces it has handled at it */
 	did: number;
 	got: number;
 	/** it has come as far as it was to: it is not on the list any more */

@@ -1,4 +1,4 @@
-import { atHand, isRest } from '../sim/activities.ts';
+import { atHand } from '../sim/activities.ts';
 import type { Choice } from '../sim/activities.ts';
 import type { Agent, Choosing, Perception, ToolCall } from '../sim/agent.ts';
 import type { EntityId, MindReason } from '../sim/types.ts';
@@ -20,8 +20,7 @@ import type { Write, WriteRequest, Written } from './Models.ts';
 // What is asked about the body:
 //
 // - At something, only whether to put it down, as a likelihood: from PUT_DOWN on he does, and is
-//   asked what to do instead in a request of its own; below it he goes on. With nothing else there
-//   is to do but rest, he is not asked. So work in hand has its own weight, and no list is gone
+//   asked what to do instead in a request of its own; below it he goes on. So work in hand has its own weight, and no list is gone
 //   through afresh at every word he hears.
 // - At nothing, or resting, which thing on the list; with one thing on it, that, unasked.
 //
@@ -87,7 +86,7 @@ export class Brain implements Agent {
 	async choose( p: Perception, who: EntityId ): Promise<Choosing> {
 
 		const { reading } = this.options, at = atHand( p.can );
-		const ask = at === undefined ? p.can.length > 1 ? { next: p.can } : {} : p.can.some( ( c ) => c !== at && ! isRest( c ) ) ? { drop: true } : {};
+		const ask = at === undefined ? p.can.length > 1 ? { next: p.can } : {} : { drop: true };
 		const first = reading.decide( p, { ...ask, wishes: true } );
 		const { choices, nouls, usage } = await this.ask( JEV, () => this.options.decide( first.request ) );
 		const told: Told = { model: JEV, read: first.request, said: { choices, nouls }, usage };

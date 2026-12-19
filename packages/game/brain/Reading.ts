@@ -7,7 +7,7 @@ import { weightOfKind } from '../sim/items.ts';
 import { CRITICAL_NEED } from '../sim/needs.ts';
 import type { TaskGiven } from '../sim/schema.ts';
 import { activityDef, activityDefs, buildingKind, itemKinds, needs, yieldsOf } from '../sim/registry.ts';
-import type { Items, Task } from '../sim/types.ts';
+import type { ActivityState, Items, Task } from '../sim/types.ts';
 import { activitySentence } from '../ui/data/activities.ts';
 import type { Naming } from '../ui/data/activities.ts';
 import { wordsIn } from '../ui/i18n/catalogue.ts';
@@ -44,9 +44,10 @@ import type { ToolText } from './Models.ts';
 //   tools, where a list that changes each time had the whole read afresh.
 // - One line of his own follows, what he stopped for: the player waits for his answer, he is about
 //   to speak, there is nothing left of his plan or something of it did not work out, or he thinks
-//   (`page`). Without it a small model now
-//   and then takes the pages for a file someone handed it and asks what to do with them; and one
-//   who wished to speak, not told so, says nothing and wishes it again a moment later.
+//   (`page`). Without it a small model now and then takes the pages for a file someone handed it and
+//   asks what to do with them; and one who wished to speak, not told so, says nothing and wishes it
+//   again a moment later. One who plans is asked for the better part of a day: asked only what comes
+//   next, a small model plans an hour or two and has to think again.
 // - The decision model reads his plan, how things are now and the last few things that happened
 //   (RECENT_FOR_CHOICE), since what has no part in a question misleads it; it alone reads that
 //   nobody has talked for a while, which a language model would open every talk with. Its options
@@ -54,6 +55,8 @@ import type { ToolText } from './Models.ts';
 //   another to the other. Below his plan it reads which one thing is to be done now by it, the first
 //   that can be (`plan.next`): naming one, and leaving the choice to the model, is after JEV-Star
 //   (arXiv 2609.27331).
+// - What he is at is told with what it is good for (that it quenches thirst), as an option is: without
+//   it a decision model asked whether to put work down left off fetching the drink he thirsted for.
 // - Several places of a kind are numbered alike wherever he reads of them.
 // - What he plans he names in words too, off the page: what each kind of activity says a plan may
 //   name (sim/registry.ts ActivityDef `plans`), as the card has it, or, where a plan leaves
@@ -65,6 +68,8 @@ import type { ToolText } from './Models.ts';
 const JUST_NOW = 10;
 /** the last events the decision model reads */
 const RECENT_FOR_CHOICE = 10;
+/** the share of what it holds above which a fire's wood is told so */
+const FIRE = [ [ 0.9, 'full' ], [ 0.25, 'high' ], [ - 1, 'low' ] ] as const;
 /** how much of a need is left (0..100) above which he feels it no more than so; below them all, as
  * one who can hardly go on */
 const GRADES = [ [ 70, 'fine' ], [ 45, 'slight' ], [ CRITICAL_NEED, 'strong' ], [ 5, 'very' ] ] as const;
@@ -258,12 +263,13 @@ class Telling {
 	}
 
 	// a thing of the plan, and until when
-	private task( { what, amount, times, got, did }: Task ): string {
+	private task( { what, amount, until, times, got, did }: Task ): string {
 
-		const name = this.named( what ), [ does, ...values ] = what.split( ' ' ), counts = activityDef( does )?.counts;
-		if ( amount === undefined ) return times === undefined ? name : this.say( did > 0 ? 'plan.timesSome' : 'plan.times', { what: name, n: times, did } );
+		const name = this.named( what ), [ does, ...values ] = what.split( ' ' );
+		if ( amount === undefined && until === undefined ) return times === undefined ? name : this.say( did > 0 ? 'plan.timesSome' : 'plan.times', { what: name, n: times, did } );
 		const unit = this.words.lookup( `mind.unit.${ this.itemOf( does, values ) }`, this.say( 'unit.other' ) );
-		return this.say( counts !== 'taken' ? 'plan.holds' : got > 0 ? 'plan.takenSome' : 'plan.taken', { what: name, n: amount, got, unit } );
+		const own = amount === undefined ? name : this.say( got > 0 ? 'plan.piecesSome' : 'plan.pieces', { what: name, n: amount, got, unit } );
+		return until === undefined ? own : this.say( 'plan.until', { what: own, n: until, unit } );
 
 	}
 
@@ -298,7 +304,7 @@ class Telling {
 			this.say( 'now.body', { feelings: felt.filter( Boolean ).join( this.words.t( 'list.then' ) ) } ),
 			carries ? this.say( 'now.bag', { items: carries } ) : this.say( 'now.bagNone' ),
 			body.loadLimit - body.load < 1 ? this.say( 'now.bagFull' ) : '',
-			activity ? this.say( 'now.doing', { activity: this.activity( activity.does, activity.args ) } ) : this.say( 'now.idle' ),
+			activity ? this.doing( activity ) : this.say( 'now.idle' ),
 		];
 
 	}
@@ -326,7 +332,7 @@ class Telling {
 	private building( s: SeenPlace ): string {
 
 		const shows = s.shows ?? {}, name = this.place( s.place ), place = s.far ? this.say( 'now.farPlace', { place: name } ) : name;
-		if ( shows.supply !== undefined ) return this.sentences( [ this.say( `fire.${ ! shows.running ? 'out' : ( shows.stored as number ) > ( shows.most as number ) / 4 ? 'high' : 'low' }`, { place } ), shows.running && shows.warms ? this.say( 'fire.warm', { place: name } ) : '' ] );
+		if ( shows.supply !== undefined ) return this.sentences( [ this.say( `fire.${ ! shows.running ? 'out' : FIRE.find( ( [ from ] ) => ( shows.stored as number ) > from * ( shows.most as number ) )![ 1 ] }`, { place } ), shows.running && shows.warms ? this.say( 'fire.warm', { place: name } ) : '' ] );
 		if ( ! buildingKind( s.kind )?.capacity ) return '';
 		if ( shows.items === undefined ) return this.say( 'store.unseen', { place } );
 		// (full: without room for one more of what is in it)
@@ -491,10 +497,25 @@ class Telling {
 	/** what there is to add to an entry's sentence */
 	note( c: Choice ): string | null {
 
-		const { answers, called } = this.p;
-		const notes = [ c.doing ? this.say( 'option.doing' ) : '', c.asked ? this.say( 'option.asked', { player: called.player } ) : '', this.words.lookup( `mind.option.${ c.does }`, '' ) ];
+		const { called } = this.p;
+		return [ c.doing ? this.say( 'option.doing' ) : '', c.asked ? this.say( 'option.asked', { player: called.player } ) : '', this.goodFor( c ) ].filter( Boolean ).join( this.words.t( 'list.then' ) ) || null;
+
+	}
+
+	// what an entry is good for
+	private goodFor( c: Choice ): string {
+
+		const { answers } = this.p, notes = [ this.words.lookup( `mind.option.${ c.does }`, '' ) ];
 		if ( c.gives !== undefined ) for ( const need in answers ) if ( answers[ need ][ c.gives ] ) notes.push( this.say( `answers.${ need }` ) );
-		return notes.filter( Boolean ).join( this.words.t( 'list.then' ) ) || null;
+		return notes.filter( Boolean ).join( this.words.t( 'list.then' ) );
+
+	}
+
+	// what he is at, and what it is good for: whether to put it down hangs on that
+	private doing( { does, args }: Pick<ActivityState, 'does' | 'args'> ): string {
+
+		const at = this.p.can.find( ( c ) => c.doing ), note = at ? this.goodFor( at ) : '', activity = this.activity( does, args );
+		return note ? this.say( 'now.doingFor', { activity, note } ) : this.say( 'now.doing', { activity } );
 
 	}
 
@@ -542,14 +563,16 @@ export function nameable( p: Perception ): { to: string[]; entries: string[] } {
 // not counted in pieces is done so many times
 function taskGiven( one: unknown, plannable: ReadonlyMap<string, string> ): TaskGiven[] {
 
-	const { what: name, amount, times } = ( typeof one === 'object' && one !== null ? one : { what: one } ) as Record<string, unknown>;
+	const { what: name, amount, until, times } = ( typeof one === 'object' && one !== null ? one : { what: one } ) as Record<string, unknown>;
 	if ( typeof name !== 'string' ) return [];
 	// (a name with something written after it, as the page has it with its number, is that name)
 	const what = plannable.get( name ) ?? plannable.get( [ ...plannable.keys() ].filter( ( key ) => name.startsWith( key ) ).sort( ( a, b ) => b.length - a.length )[ 0 ] );
 	if ( what === undefined ) return [];
 	const number = ( x: unknown ) => Number.isInteger( Number( x ) ) && Number( x ) >= 1 && x !== null ? Number( x ) : undefined;
-	const n = number( amount ), k = number( times ), counted = activityDef( what.split( ' ' )[ 0 ] )?.counts !== undefined;
-	return [ { what, ...( counted && n !== undefined ? { amount: n } : ( k ?? n ) !== undefined ? { times: k ?? n } : {} ) } ];
+	const def = activityDef( what.split( ' ' )[ 0 ] ), n = number( amount ), there = number( until ), k = number( times );
+	if ( ! def?.handles ) return [ ( k ?? n ) === undefined ? { what } : { what, times: k ?? n } ];
+	const pieces = n ?? ( def.holds ? undefined : there ), to = def.holds ? there : undefined;
+	return [ { what, ...( pieces === undefined ? {} : { amount: pieces } ), ...( to === undefined ? {} : { until: to } ), ...( pieces === undefined && to === undefined && k !== undefined ? { times: k } : {} ) } ];
 
 }
 
@@ -589,7 +612,7 @@ export const wordsReading: Reading = {
 				say: tool( t.say( 'tool.say' ), { words: text( t.say( 'tool.sayWords' ) ), to: text( t.say( 'tool.sayTo', { player: p.called.player, everyone: t.say( 'tool.everyone' ) } ) ) }, [ 'words' ] ),
 				plan: tool( t.say( 'tool.plan', { most: PLAN_MOST } ), { text: text( t.say( 'tool.planText' ) ), tasks: {
 					type: 'array', description: t.say( 'tool.planTasks', { entries: PLAN_TASKS } ),
-					items: { type: 'object', properties: { what: text( t.say( 'tool.planWhat', { doable } ) ), amount: number( t.say( 'tool.planAmount' ) ), times: number( t.say( 'tool.planTimes' ) ) }, required: [ 'what' ], additionalProperties: false },
+					items: { type: 'object', properties: { what: text( t.say( 'tool.planWhat', { doable } ) ), amount: number( t.say( 'tool.planAmount' ) ), until: number( t.say( 'tool.planUntil' ) ), times: number( t.say( 'tool.planTimes' ) ) }, required: [ 'what' ], additionalProperties: false },
 				} }, [ 'text', 'tasks' ] ),
 				write: tool( t.say( 'tool.write', { most: DOCUMENT_MOST } ), { document: text( t.say( 'tool.writeDocument' ), { enum: DOCUMENTS.map( ( d ) => t.say( `document.${ d }` ) ) } ), text: text( t.say( 'tool.writeText' ) ) }, [ 'document', 'text' ] ),
 			},

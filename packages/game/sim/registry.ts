@@ -145,9 +145,16 @@ export interface ActivityDef {
 	/** planned without an end it goes on, trip after trip, until nothing of it is left to do; none:
 	 * once is all of it */
 	repeats?: true;
-	/** what a plan's number of pieces counts: those taken at it, or those now in the place it brings
-	 * them to, as far as the islander knows; none: no plan gives it a number of pieces */
-	counts?: 'taken' | ( ( sim: Sim, body: Villager, args: Readonly<Record<string, string>> ) => number );
+	/** the action that handles the pieces a plan may count (gathered, picked up, put in), or any it
+	 * does (`true`); none: no plan gives it a number of pieces */
+	handles?: string | true;
+	/** how many are now in the place it brings them to, as far as the islander knows, for a plan that
+	 * says until how many there are; none: it brings them nowhere that holds them */
+	holds?( sim: Sim, body: Villager, args: Readonly<Record<string, string>> ): number;
+	/** whether what it would bring about is so already, whoever saw to it (he is where he would go, the
+	 * site is built, the fire is full), so that a plan that comes to it has nothing to do; an argument
+	 * the plan leaves open is not given; none: only doing it counts */
+	already?( p: Perception, args: Readonly<Partial<Record<string, string>>> ): boolean;
 	/** the needs an entry of it answers (by id): with one of them critical it is on the list whatever
 	 * the plan says */
 	eases?( p: Perception, choice: ActivityChoice ): readonly string[];

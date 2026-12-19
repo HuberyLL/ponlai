@@ -28,6 +28,10 @@ import { BAG, DONE, at, carried, doAt, failed, fits, go, load, places } from './
 // It names no supply and no kind: a fire fed fuel and anything else that runs on a supply are fed
 // alike.
 
+// the room a building has for its supply, as far as is perceived (what is stored is told rounded
+// down to a tenth)
+const roomKnown = ( shows: Readonly<Record<string, unknown>> ) => ( shows.most as number ) - ( shows.stored as number ) - 0.1;
+
 // what was put in, in words: "3 branch, 1 log"
 const words = ( items: Items ) => Object.keys( items ).map( ( kind ) => `${ items[ kind ] } ${ kind }` ).join( ', ' );
 
@@ -61,20 +65,21 @@ register( { options: [
 ], activities: [ {
 	id: 'feed', args: [ 'place', 'item', 'from' ], repeats: true,
 	plans: ( p ) => p.seen.filter( ( s ) => s.shows?.supply !== undefined ).flatMap( ( { place, shows } ) => Object.keys( p.supplies[ shows!.supply as string ] ?? {} ).map( ( item ) => [ place, item ] ) ),
+	handles: 'feed',
 	// (what it holds, in pieces of the item, the one being used up among them)
-	counts: ( sim, _body, { place, item } ) => {
+	holds: ( sim, _body, { place, item } ) => {
 
 		const b = buildingOf( sim.state, place ), runs = b && buildingKind( b.kind )?.runs;
 		return runs ? Math.ceil( storedOf( b ) / supplyOf( item, runs.supply ) ) : 0;
 
 	},
+	already: ( p, { place: named, item } ) => p.seen.filter( ( { place, shows } ) => shows?.supply !== undefined && ( named ?? place ) === place )
+		.every( ( { shows } ) => Object.entries( p.supplies[ shows!.supply as string ] ?? {} ).every( ( [ kind, gives ] ) => ( item ?? kind ) !== kind || gives > roomKnown( shows! ) ) ),
 	list: ( p ) => p.seen.flatMap( ( { place, shows } ) => {
 
 		if ( shows?.supply === undefined ) return [];
 		const gives = p.supplies[ shows.supply as string ] ?? {}, asked = p.work.some( ( w ) => w.place === place && w.action === 'feed' );
-		// (what is stored is told rounded down to a tenth)
-		const room = ( shows.most as number ) - ( shows.stored as number ) - 0.1;
-		return Object.keys( gives ).filter( ( item ) => gives[ item ] <= room )
+		return Object.keys( gives ).filter( ( item ) => gives[ item ] <= roomKnown( shows ) )
 			.flatMap( ( item ) => [ ...( carried( p, item ) > 0 ? [ BAG ] : [] ), ...( fits( p, item ) ? places( p, item ) : [] ) ].map( ( from ) => ( asked ? { args: { place, item, from }, gives: item, asked } : { args: { place, item, from }, gives: item } ) ) );
 
 	} ),

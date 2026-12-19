@@ -41,8 +41,10 @@ import type { MindReason, Vec2, Villager, Wake } from './types.ts';
 //
 // How often the mind is asked for a reason of its own (`wakeMind`): a wish to think does not count
 // within SETTLED game seconds of a new plan, unless a need is at its critical line (`pressed`), and
-// no such reason is taken up twice within SETTLED, nor while the mind is at it already. The player's
-// words and a wish to speak are never held back.
+// no such reason is taken up twice within SETTLED, nor while the mind is at something already; only
+// one that wants a new plan (nothing left of it, something that could not be done) then waits, and
+// is met if the mind plans anew meanwhile. The player's words and a wish to speak are never held
+// back.
 //
 // Whose death an islander perceived they know for good (`knownDead`), past the events they keep.
 //
@@ -114,11 +116,28 @@ export function wakeMind( sim: Sim, v: Villager, why: MindReason ): void {
 	if ( why === 'think' && isPressed( v.needs ) ) why = 'pressed';
 	if ( why !== 'spoken-to' && why !== 'speak' ) {
 
-		if ( wake.mind.length + wake.thinking.length > 0 || tick < ( wake.minded[ why ] ?? - Infinity ) + SETTLED || ( why === 'think' && tick < wake.settled ) ) return;
+		// (what wants a new plan waits for what the mind is at to end without one)
+		if ( wake.mind.length + ( PLANLESS.includes( why ) ? 0 : wake.thinking.length ) > 0 || tick < ( wake.minded[ why ] ?? - Infinity ) + SETTLED || ( why === 'think' && tick < wake.settled ) ) return;
 		wake.minded[ why ] = tick;
 
 	}
 	if ( ! wake.mind.includes( why ) ) wake.mind.push( why );
+
+}
+
+// the reasons that a new plan does away with
+const PLANLESS: readonly MindReason[] = [ 'plan', 'stuck' ];
+
+/** The islander has a new plan: left to itself for a while, and what still waited for one is met. */
+export function planAnew( sim: Sim, { wake }: Villager ): void {
+
+	wake.settled = sim.state.systems.clock.tick + SETTLED;
+	for ( const why of PLANLESS ) if ( wake.mind.includes( why ) ) {
+
+		wake.mind = wake.mind.filter( ( w ) => w !== why );
+		delete wake.minded[ why ];
+
+	}
 
 }
 

@@ -19,17 +19,29 @@
 //   nothing, one it left offers what it last saw there, wrong or not; each thing, each use and each
 //   place it comes from is an entry of its own; nothing is left out for not being sensible (a fed
 //   islander may eat, a rested one sleep); a pine is offered once marked, a shrub as its kind;
-//   every entry can be set out on, waiting is always there in two lengths, and no id comes twice.
-// - plan: what a plan sets aside goes from the list, a whole group by the beginning of its ids and
-//   never a longer name that only begins alike; what it puts first comes first; what names nothing
-//   on the list is passed over, waiting stays; what is set aside cannot be chosen.
+//   every entry can be set out on, waiting is always there, and no id comes twice.
+// - plan: one with a mind has on its list what its plan names and can be done now, in the plan's
+//   order, what the player asked for and waiting, and can choose nothing else; with a need at its
+//   critical line what eases it is back, and only that; what no plan can hold is refused; a new plan
+//   goes on counting what the old one was at; a plan is saved.
+// - until: a thing to do is over, and told once, when it has come as far as the plan said: so many
+//   pieces of its own since it was planned, so many in the place whoever put them there (only once
+//   its turn comes), so many times, with nothing of it left, or so already, whoever saw to it; what
+//   only could not be done is not over, what cannot be done now holds up nothing after it, and
+//   what is under way is over only where a trip ends, whatever breaks it off counted.
+// - going on: work in hand goes on trip after trip with nobody asked and is told finished once; with
+//   a need at its critical line each trip's end asks; what another has seen to is found out there;
+//   the same thing planned again further on waits its turn.
+// - minding: the mind is asked for with no plan, with nothing left of it and when something of it
+//   could not be done; a new plan is left alone for an hour and a reason not repeated within one,
+//   but for a need at its critical line; a wish to speak is never held back.
 // - trim: a long list loses entries of its longest kind, what the player asked for last; what is
-//   under way, what the plan puts first and waiting stay.
+//   under way, what the plan names and waiting stay.
 // - carry out: an activity ends done, failed with its reason, or interrupted, told once; what could
 //   not be done is not offered for half a game hour; a site is brought what it lacks over as many
 //   trips as it takes and no more, by three at once too; what was to come from the ground comes
 //   from there, never out of the bag; what another is bringing keeps nobody from bringing theirs; a
-//   short and a long wait last as told.
+//   wait lasts its hour.
 // - grove: marking one clump marks the patch it grows in, as one mark and one thing on the list
 //   that says how much it gives in all; any clump of it finds the mark and clears it; it ends with
 //   the last culm; a mark of a save from before patches asks for its clump alone.
@@ -93,20 +105,41 @@ const FAULTS = [
 	[ 'plan', 'sim/activities.ts', '<= CRITICAL_NEED );', '<= 0 );', /what quenches it is back/ ],
 	[ 'plan', 'sim/content/carry.ts', 'carried( p, item ) === 0 && ! fitsKnown( p, item )', 'false', /room for what quenches/ ],
 	[ 'plan', 'sim/content/sleep.ts', 'eases: () => [ \'energy\' ],', '', /sleep is back/ ],
-	[ 'plan', 'sim/mind.ts', '?? { did: 0, got: 0 };', '&& { did: 0, got: 0 } || { did: 0, got: 0 };', /goes on from where it stood/ ],
-	[ 'until', 'sim/activities.ts', 'if ( left !== undefined ) doing.left', 'if ( false ) doing.left', /no more than it was to/ ],
+	[ 'plan', 'sim/mind.ts', 'at < 0 ? { did: 0, got: 0 }', 'at < 9 ? { did: 0, got: 0 }', /goes on from where it stood/ ],
+	[ 'plan', 'sim/mind.ts', 'before.splice( at, 1 )[ 0 ]', 'before[ at ]', /as one thing of the new/ ],
+	[ 'plan', 'sim/mind.ts', ' && t.amount === given.amount', '', /with another number/ ],
+	[ 'plan', 'sim/mind.ts', ' && t.times === given.times', '', /another number of times/ ],
+	[ 'until', 'sim/activities.ts', 'if ( left < Infinity ) doing.left', 'if ( false ) doing.left', /no more than it was to/ ],
 	[ 'until', 'sim/activities.ts', '	task.got += doing.got ?? 0;\n', '', /no more than it was to/ ],
-	[ 'until', 'sim/activities.ts', 'left <= 0 && ( turn || task.did > 0 )', 'left <= 0', /before its turn/ ],
-	[ 'until', 'sim/activities.ts', ': turn && task.did > 0 && ! list.some(', ': task.did > 0 && ! list.some(', /more is still to come/ ],
+	[ 'until', 'sim/activities.ts', 'inPlace <= 0 && ( turn || task.did > 0 )', 'inPlace <= 0', /before its turn/ ],
+	[ 'until', 'sim/activities.ts', ': turn && task.did > 0 && ! all.some(', ': task.did > 0 && ! all.some(', /more is still to come/ ],
 	[ 'until', 'sim/activities.ts', '			task.over = true;\n			sim.emit(', '			task.over = true;\n			if ( false ) sim.emit(', /told once/ ],
 	[ 'until', 'sim/content/chest.ts', 'const n = Math.min( have, left, ', 'const n = Math.min( have, ', /no more than it was to/ ],
+	[ 'until', 'sim/activities.ts', '( turn && def?.already?.( p, args ) )', 'false', /where it would go already/ ],
+	[ 'until', 'sim/activities.ts', '} else if ( now.some( named ) ) turn = false;', '} else turn = false;', /holds up nothing/ ],
+	[ 'until', 'sim/content/build.ts', 'already: ( p, { place } ) =>', 'already: ( p, { place } ) => false &&', /finished by another/ ],
+	[ 'until', 'sim/content/feed.ts', 'already: ( p, { place: named, item } ) =>', 'already: ( p, { place: named, item } ) => false &&', /no more than it holds/ ],
+	[ 'until', 'sim/activities.ts', 'doing && ! ended ? taskOf', 'false ? taskOf', /reached by another on the way/ ],
+	[ 'until', 'sim/activities.ts', '	settle( body, doing );\n	credit(', '	credit(', /just before it was broken off/ ],
+	[ 'until', 'sim/activities.ts', '	creditSoFar( sim, body );\n	finish(', '	finish(', /just before it was broken off/ ],
+	[ 'until', 'sim/mind.ts', '		creditSoFar( sim, body );\n', '', /before the plan was made/ ],
+	[ 'until', 'sim/activities.ts', '! all.some( named );', '! now.some( named );', /only could not be done/ ],
 	[ 'going on', 'sim/activities.ts', 'if ( step.end === \'done\' && minded( sim ) && goesOn(', 'if ( false && goesOn(', /nobody is asked/ ],
 	[ 'going on', 'sim/activities.ts', 'if ( isPressed( body.needs ) ) return false;', '', /thirst at its critical line/ ],
+	[ 'going on', 'sim/activities.ts', 'handles === true || handles === what', 'handles', /a piece counts once/ ],
 	[ 'minding', 'sim/senses.ts', 'tick < ( wake.minded[ why ] ?? - Infinity ) + SETTLED || ', '', /not again for an hour/ ],
 	[ 'minding', 'sim/senses.ts', ' || ( why === \'think\' && tick < wake.settled )', '', /a new plan is left/ ],
 	[ 'minding', 'sim/senses.ts', 'if ( why === \'think\' && isPressed( v.needs ) ) why = \'pressed\';', '', /pressed is not held back/ ],
 	[ 'minding', 'sim/Sim.ts', 'if ( agent.think && ! hasToDo( p.can ) ) wakeMind( this, v, \'plan\' );', '', /no plan has the mind asked/ ],
 	[ 'minding', 'sim/activities.ts', 'wakeMind( sim, body, \'stuck\' );', ';', /could not be done has/ ],
+	[ 'going on', 'sim/activities.ts', 'next.asked || ( task && ! task.over )', 'task && ! task.over', /the player marked is gone on/ ],
+	[ 'going on', 'sim/activities.ts', 'next.asked || ( task && ! task.over )', 'next.asked || taskOf( sim, body, id )', /waits its turn/ ],
+	[ 'minding', 'sim/senses.ts', 'PLANLESS.includes( why ) ? 0 : wake.thinking.length', 'wake.thinking.length', /once the mind is free/ ],
+	[ 'minding', 'sim/mind.ts', '		planAnew( sim, body );\n', '', /a new plan is left|planned anew meanwhile/ ],
+	[ 'minding', 'sim/senses.ts', 'if ( wake.mind.includes( why ) ) {', 'if ( false ) {', /planned anew meanwhile/ ],
+	[ 'minding', 'sim/Sim.ts', 'if ( agent.think ) review( this, v, sense( this, v ) );', '', /gone through before he is asked/ ],
+	[ 'carry out', 'sim/content/person.ts', 'if ( body.activity?.does === \'follow\' && beside && ! leader.path )', 'if ( false )', /an activity ends/ ],
+	[ 'trim', 'sim/activities.ts', ' || c.planned !== undefined;', ';', /what the plan names/ ],
 	[ 'trim', 'sim/activities.ts', '( unasked.length > 0 ? unasked : of ).pop()', 'of.pop()', /asked for goes last/ ],
 	[ 'list', 'sim/content/sleep.ts', 'id !== p.self.id && asleep( p, id )', 'id !== p.self.id', /on their way to it/ ],
 	[ 'trim', 'sim/activities.ts', 'c.doing || activityDef( c.does )?.always', 'activityDef( c.does )?.always', /under way stays/ ],
@@ -327,12 +360,20 @@ const parts = {
 		assert.ok( ids( m, sim, v ).includes( 'sleep ground' ), 'hardly able to stay awake, sleep is back' );
 		v.needs.energy = 100;
 		// what is refused, and what stays
-		for ( const bad of [ { what: 'fly south' }, { what: 'use coconut drink', amount: 3 } ] ) assert.equal( plan( bad ).ok, false, `${ JSON.stringify( bad ) } is refused` );
+		for ( const bad of [ { what: 'fly south' }, { what: 'use coconut drink', amount: 3 }, { what: 'take gather shrub', until: 3 } ] ) assert.equal( plan( bad ).ok, false, `${ JSON.stringify( bad ) } is refused` );
 		assert.equal( v.mind.plan.tasks[ 0 ].what, 'take gather shrub', 'and the plan stays as it was' );
 		Object.assign( v.mind.plan.tasks[ 0 ], { did: 1, got: 4 } );
-		plan( { what: 'use coconut drink', times: 2 }, { what: 'take gather shrub', amount: 12 } );
-		assert.deepEqual( v.mind.plan.tasks, [ { what: 'use coconut drink', times: 2, did: 0, got: 0 }, { what: 'take gather shrub', amount: 12, did: 1, got: 4 } ], 'what the old plan was at goes on from where it stood' );
+		plan( { what: 'use coconut drink', times: 2 }, { what: 'take gather shrub', amount: 9 }, { what: 'take gather shrub', amount: 9 } );
+		assert.deepEqual( v.mind.plan.tasks, [ { what: 'use coconut drink', times: 2, did: 0, got: 0 }, { what: 'take gather shrub', amount: 9, did: 1, got: 4 }, { what: 'take gather shrub', amount: 9, did: 0, got: 0 } ], 'what the old plan was at goes on from where it stood, as one thing of the new' );
 		assert.deepEqual( m.loadGame( sim.save(), input ).state.villagers[ 0 ].mind.plan, v.mind.plan, 'a plan is saved' );
+		plan( { what: 'take gather shrub' } );
+		v.mind.plan.tasks[ 0 ].got = 9;
+		plan( { what: 'take gather shrub', amount: 4 } );
+		assert.equal( v.mind.plan.tasks[ 0 ].got, 0, 'with another number it is counted from now' );
+		plan( { what: 'use coconut drink', times: 3 } );
+		v.mind.plan.tasks[ 0 ].did = 1;
+		plan( { what: 'use coconut drink' } );
+		assert.equal( v.mind.plan.tasks[ 0 ].did, 0, 'to be done another number of times, it is counted from now' );
 		return 'the plan\'s in its order, then what the player asked for, what answers a critical need, and waiting; nothing else';
 
 	},
@@ -377,19 +418,94 @@ const parts = {
 		v.bag = { branch: 9 };
 		chest.items = { branch: 3 };
 		v.stores[ chest.id ] = { items: { branch: 3 }, room: 90 };
-		plan( { what: store, amount: 5 } );
+		plan( { what: store, until: 5 } );
 		play();
 		assert.deepEqual( [ chest.items.branch, v.bag.branch ], [ 5, 7 ], 'a store is given no more than it was to hold' );
-		plan( { what: 'wait' }, { what: store, amount: 5 } );
+		plan( { what: 'wait' }, { what: store, until: 5 } );
 		m.review( sim, v, m.perceive( sim, v ) );
 		assert.deepEqual( over(), [ false, false ], 'what is so already is not over before its turn' );
 		play();
 		assert.deepEqual( [ told(), chest.items.branch ], [ [ 'wait', store ], 5 ], 'and over without a hand put to it when it comes' );
+		// so many of its own, whatever is there already
+		plan( { what: store, amount: 3 } );
+		play();
+		assert.deepEqual( [ told(), chest.items.branch, v.bag.branch ], [ [ store ], 8, 4 ], 'so many of its own hand, whatever was there' );
 		// once for what is whole in one doing, and as often as told
 		v.bag = { coconut: 5 };
 		plan( { what: 'use coconut drink', times: 3 }, { what: 'drop coconut' } );
 		play();
 		assert.deepEqual( [ v.bag.coconut ?? 0, told(), events.filter( ( e ) => e.kind === 'outcome' && e.call.tool === 'use' ).length ], [ 0, [ 'use coconut drink', 'drop coconut' ], 3 ], 'done as often as told, else once' );
+		// where it would go already: over when the plan comes to it, and not before
+		plan( { what: 'take gather shrub', amount: 1 }, { what: `goto ${ chest.id }` } );
+		m.review( sim, v, m.perceive( sim, v ) );
+		const early = [ v.mind.plan.tasks[ 1 ].over, m.perceive( sim, v ).atHand.some( ( h ) => h.place === chest.id ) ];
+		plan( { what: `goto ${ chest.id }` }, { what: 'wait' } );
+		m.review( sim, v, m.perceive( sim, v ) );
+		assert.deepEqual( [ early, over() ], [ [ undefined, true ], [ true, false ] ], 'where it would go already, it has nothing to do there, once it comes to that' );
+		// what another has finished is over, and what cannot be done now holds up nothing after it
+		v.bag = {};
+		const fire = placeFirst( sim, 'campfire', ( x, z ) => Math.abs( Math.hypot( x - v.pos.x, z - v.pos.z ) - 15 ) ), hearth = sim.state.buildings.at( - 1 );
+		sim.step( 5 );
+		const feed = `feed ${ fire.id } branch`, all = () => m.review( sim, v, m.perceive( sim, v ) ), build = { what: `build ${ fire.id }` };
+		plan( build, { what: 'wait' } );
+		all();
+		assert.deepEqual( over(), [ false, false ] );
+		hearth.worked = m.buildingKind( 'campfire' ).work;
+		all();
+		assert.deepEqual( over(), [ true, false ], 'what was finished by another is over' );
+		hearth.stored = m.buildingKind( 'campfire' ).runs.most;
+		// (fully rested, it cannot sleep)
+		v.needs.energy = 100;
+		plan( { what: 'sleep ground' }, { what: feed, until: 99 }, { what: 'wait' } );
+		all();
+		assert.deepEqual( over(), [ false, true, false ], 'what cannot be done now holds up nothing after it, and a fire takes no more than it holds' );
+		// a store that holds so many before it is there: nothing is put in, and it is over there
+		chest.items = { branch: 0 };
+		standAt( sim, v, chest, 12 );
+		v.bag = { branch: 9 };
+		v.stores[ chest.id ] = { items: {}, room: 100 };
+		plan( { what: store, until: 5 } );
+		assert.equal( choose( m, sim, v, store ).ok, true );
+		sim.step( 3 );
+		chest.items = { branch: 4 };
+		v.stores[ chest.id ] = { items: { branch: 5 }, room: 95 };
+		all();
+		assert.deepEqual( over(), [ false ], 'reached by another on the way, it is not over under his hands' );
+		play();
+		assert.deepEqual( [ chest.items.branch, over() ], [ 5, [ true ] ], 'and no more than it was to goes in' );
+		// what its last action came to counts, though it is broken off before the next
+		const put = ( n, then ) => {
+
+			chest.items = {};
+			v.bag = { branch: 12 };
+			v.stores[ chest.id ] = { items: {}, room: 100 };
+			plan( { what: store, amount: n } );
+			assert.equal( choose( m, sim, v, store ).ok, true );
+			for ( let t = 0; ! chest.items.branch && t < HOUR; t ++ ) sim.step( 1 );
+			then();
+
+		};
+		put( 5, () => choose( m, sim, v, 'wait' ) );
+		assert.deepEqual( [ v.mind.plan.tasks[ 0 ].got, v.activity?.does ], [ 5, 'wait' ], 'what went in just before it was broken off counts' );
+		// what it had in hand before a plan is not the new plan's
+		v.bag = {};
+		m.interruptActivity( sim, v, 'x' );
+		plan( { what: gather } );
+		assert.equal( choose( m, sim, v, gather ).ok, true );
+		for ( let t = 0; ( v.bag.branch ?? 0 ) < 4 && t < 12 * HOUR; t ++ ) sim.step( 1 );
+		sim.take();
+		plan( { what: gather, amount: 3 } );
+		events.length = 0;
+		while ( v.activity ) ( sim.step( 1 ), events.push( ...sim.take() ) );
+		const since = events.filter( ( e ) => e.kind === 'gathered' ).reduce( ( n, e ) => n + e.count, 0 );
+		assert.ok( since >= 3, `what was gathered before the plan was made does not count for it (${ since } since)` );
+		// what only could not be done is not over
+		plan( { what: gather }, { what: 'wait' } );
+		v.mind.plan.tasks[ 0 ].did = 1;
+		v.bag = {};
+		v.couldNot[ gather ] = sim.state.systems.clock.tick + 600;
+		all();
+		assert.deepEqual( over(), [ false, false ], 'what only could not be done just now is not over' );
 		return `${ many } branches asked for at ${ load } a load: ${ got } gathered; a store filled to its number, never past it`;
 
 	},
@@ -438,6 +554,16 @@ const parts = {
 		assert.ok( trips > 2, `several trips to a fire (${ trips })` );
 		assert.deepEqual( events.filter( ( e ) => e.kind === 'finished' ).map( ( e ) => e.outcome ), [ 'done' ], 'and it is told finished once' );
 		assert.ok( before > 0 && v.mind.plan.tasks[ 0 ].did === trips, 'each trip counted' );
+		// the same thing planned twice with something between: the first done, the second waits its turn
+		standAt( sim, v, chest, 1 );
+		v.bag = {};
+		chest.items = {};
+		v.stores[ chest.id ] = { items: {}, room: 100 };
+		m.act( sim, v.id, [ { tool: 'plan', args: { text: 'x', tasks: [ { what: 'take gather shrub', amount: 2 }, { what: `store ${ chest.id } branch` }, { what: 'take gather shrub', amount: 2 } ] } } ], 'mind' );
+		assert.equal( choose( m, sim, v, 'take gather shrub' ).ok, true );
+		for ( let t = 0; ! v.mind.plan.tasks[ 0 ].over && t < 12 * HOUR; t ++ ) ( least(), sim.step( 1 ) );
+		assert.deepEqual( [ v.mind.plan.tasks[ 0 ].over, v.activity, m.perceive( sim, v ).can[ 0 ].planned ], [ true, null, `store ${ chest.id } branch` ], 'planned again further on, the same thing waits its turn' );
+		slow.asked = [];
 		// a need at its critical line: each trip's end asks
 		site.stored = 0;
 		sim.state.piles.push( { id: 'pile10', x: v.pos.x, z: v.pos.z, items: { branch: 3 * load } } );
@@ -451,11 +577,27 @@ const parts = {
 		const thirsty = finish( sim, v );
 		assert.equal( thirsty.filter( ( e ) => e.kind === 'outcome' && e.call.args?.action === 'feed' ).length, 1, 'with thirst at its critical line it stops after the trip' );
 		least();
+		// fetched and put in, a piece counts once
+		site.stored = 0;
+		v.bag = {};
+		m.act( sim, v.id, [ { tool: 'plan', args: { text: 'x', tasks: [ { what, amount: 4 } ] } } ], 'mind' );
+		assert.equal( choose( m, sim, v, `${ what } ground` ).ok, true );
+		const fed = finish( sim, v ).filter( ( e ) => e.kind === 'outcome' && e.call.args?.action === 'feed' ).reduce( ( n, e ) => n + e.call.args.count, 0 );
+		assert.deepEqual( [ fed, v.mind.plan.tasks[ 0 ].got ], [ 4, 4 ], 'fetched and put in, a piece counts once' );
+		// what the player marked goes on, planned or not, while some of it is left
+		v.bag = {};
+		site.stored = 0;
+		sim.state.piles.push( { id: 'pile11', x: v.pos.x, z: v.pos.z, items: { branch: 3 * load } } );
+		m.act( sim, v.id, [ { tool: 'plan', args: { text: 'x', tasks: [ { what: 'wait' } ] } } ], 'mind' );
+		assert.equal( m.mark( sim, fire.id, 'feed' ), null );
+		assert.equal( choose( m, sim, v, `${ what } ground` ).ok, true );
+		const asks = finish( sim, v ).filter( ( e ) => e.kind === 'outcome' && e.call.args?.action === 'feed' ).length;
+		assert.ok( asks > 1, `what the player marked is gone on with, trip after trip (${ asks })` );
 		// one that finds at the store that it holds enough already: over, with nothing put in
 		const store = `store ${ chest.id } branch`;
 		v.bag = { branch: 2 };
 		v.stores[ chest.id ] = { items: {}, room: 100 };
-		m.act( sim, v.id, [ { tool: 'plan', args: { text: 'x', tasks: [ { what: 'wait' }, { what: store, amount: 4 } ] } } ], 'mind' );
+		m.act( sim, v.id, [ { tool: 'plan', args: { text: 'x', tasks: [ { what: 'wait' }, { what: store, until: 4 } ] } } ], 'mind' );
 		chest.items = { branch: 4 };
 		assert.equal( choose( m, sim, v, store ).ok, true );
 		for ( let t = 0; v.activity && t < HOUR; t ++ ) sim.step( 1 );
@@ -505,6 +647,17 @@ const parts = {
 		await settle();
 		assert.deepEqual( await wish( 'think' ), [], 'for the same reason not again for an hour' );
 		v.needs.hydration = 100;
+		// (what is so already goes from the plan before what is left of it is put to him)
+		await idle();
+		const shop = chestAt( m, sim, v, 8 );
+		v.activity = null;
+		standAt( sim, v, shop, 1 );
+		m.act( sim, v.id, [ { tool: 'plan', args: { text: 'x', tasks: [ { what: `goto ${ shop.id }` }, { what: 'take gather shrub', amount: 5 } ] } } ], 'mind' );
+		v.wake.due = true;
+		v.wake.after = 0;
+		sim.step( 1 );
+		assert.equal( v.mind.plan.tasks[ 0 ].over, true, 'his plan is gone through before he is asked' );
+		await idle();
 		const pass = ( seconds ) => {
 
 			for ( let t = 0; t < seconds; t ++ ) {
@@ -524,6 +677,35 @@ const parts = {
 		assert.ok( later, 'an hour on a wish to think counts again' );
 		later.answer( [] );
 		await settle();
+		// nothing left of the plan while the mind is at something else: asked for it after, unless it planned
+		const greeted = async ( answer ) => {
+
+			v.recent = [];
+			sim.emit( { kind: 'said', tick: sim.state.systems.clock.tick, who: 'player', words: 'x', to: [ v.id ] } );
+			sim.step( 2 );
+			const [ greeting ] = asked();
+			m.act( sim, v.id, [ { tool: 'plan', args: { text: '', tasks: [] } } ], 'mind' );
+			delete v.wake.minded.plan;
+			v.wake.due = true;
+			v.wake.after = 0;
+			// (until nothing has happened that it is still to be asked for)
+			for ( let t = 0; t < 200; t ++ ) {
+
+				sim.step( 1 );
+				await idle();
+
+			}
+			greeting.answer( answer );
+			await settle();
+			sim.step( 1 );
+			return asked();
+
+		};
+		const [ after ] = await greeted( [] );
+		assert.deepEqual( after?.why, [ 'plan' ], 'with nothing to do, it is asked once the mind is free' );
+		after.answer( [] );
+		await settle();
+		assert.deepEqual( await greeted( [ { tool: 'plan', args: { text: 'x', tasks: [ { what: 'take gather shrub', amount: 2 } ] } } ] ), [], 'planned anew meanwhile, it is not' );
 		// what could not be done, with nothing else of it
 		const chest = chestAt( m, sim, v, 8 );
 		v.stores[ chest.id ] = { items: { coconut: 1 }, room: 90 };
@@ -563,6 +745,13 @@ const parts = {
 		assert.equal( choose( m, sim, v, 'wait' ).ok, true );
 		assert.deepEqual( ended( finish( sim, v ), v.id ), [ [ 'wait', 'done' ] ] );
 		const took = sim.state.systems.clock.tick - from;
+		// following someone who walks on, over once they rest
+		m.act( sim, w.id, [ { tool: 'go', args: farthestOpen( sim.grid, w.pos ) } ] );
+		assert.equal( choose( m, sim, v, `follow ${ w.id }` ).ok, true );
+		sim.step( 5 );
+		assert.equal( v.activity?.does, 'follow' );
+		Object.assign( w, { path: null, action: null } );
+		assert.deepEqual( ended( finish( sim, v ), v.id ).slice( 0, 1 ), [ [ 'follow', 'done' ] ], 'following is over once the one followed has come to rest' );
 		assert.ok( took >= m.A_REST && took <= m.A_REST + 2, `a wait lasts ${ m.A_REST } s (${ took })` );
 		choose( m, sim, v, 'wait' );
 		sim.step( 5 );
