@@ -51,10 +51,18 @@ export interface NeedDef {
 	id: string;
 	start: number;
 	perDay: number;
+	/** how much of it is left (0..100) above which it is felt no more than so, each grade's words
+	 * the need's own (`need.<id>.<grade>`); below them all, as one who can hardly go on (`dying`).
+	 * Each need's own: where sleep can begin is where energy feels sleepy (content/sleep.ts) */
+	felt: Readonly<Record<NeedGrade, number>>;
 	coldCost?: number;
 	heatCost?: number;
 	fromLand?: true;
 }
+
+/** How strongly a need is felt, mildest first (NeedDef `felt`). */
+export const NEED_GRADES = [ 'fine', 'slight', 'strong', 'very' ] as const;
+export type NeedGrade = typeof NEED_GRADES[ number ];
 
 /** A use of an item: acts on the body using it; the item is spent when it succeeds. */
 export type ItemUse = ( body: Villager ) => ActionResult;

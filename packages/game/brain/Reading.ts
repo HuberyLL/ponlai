@@ -6,8 +6,7 @@ import { timeOf } from '../sim/clock.ts';
 import type { GameTime } from '../sim/clock.ts';
 import type { SimEvent } from '../sim/events.ts';
 import { DOCUMENTS, DOCUMENT_MOST, INTENT_MOST } from '../sim/mind.ts';
-import { CRITICAL_NEED } from '../sim/needs.ts';
-import { activityDef, activityDefs, buildingKind, itemKinds, needs, yieldOf, yieldsOf } from '../sim/registry.ts';
+import { NEED_GRADES, activityDef, activityDefs, buildingKind, itemKinds, needs, yieldOf, yieldsOf } from '../sim/registry.ts';
 import type { Items } from '../sim/types.ts';
 import { activitySentence } from '../ui/data/activities.ts';
 import type { Naming } from '../ui/data/activities.ts';
@@ -60,9 +59,6 @@ const BODY_RECENT = 8;
 const LINE_STEPS = 6;
 /** the hours each part of the day begins at */
 const HOURS = [ [ 19, 'evening' ], [ 17, 'dusk' ], [ 14, 'afternoon' ], [ 11, 'noon' ], [ 7, 'morning' ], [ 5, 'dawn' ], [ 0, 'night' ] ] as const;
-/** how much of a need is left (0..100) above which he feels it no more than so; below them all, as
- * one who can hardly go on */
-const GRADES = [ [ 70, 'fine' ], [ 30, 'slight' ], [ CRITICAL_NEED, 'strong' ], [ 5, 'very' ] ] as const;
 /** an attribute this far from an ordinary adult's is one he knows himself by */
 const OUTSTANDING = 10;
 /** the most names of the pool's rows told for one it does not have (first value) */
@@ -318,7 +314,7 @@ class Telling {
 	private body(): string[] {
 
 		const { body, activity } = this.p, { health } = body;
-		const felt = needs().map( ( { id } ) => this.say( `need.${ id }.${ GRADES.find( ( [ above ] ) => ( body[ id ] as number ) > above )?.[ 1 ] ?? 'dying' }` ) );
+		const felt = needs().map( ( need ) => this.say( `need.${ need.id }.${ NEED_GRADES.find( ( grade ) => ( body[ need.id ] as number ) > need.felt[ grade ] ) ?? 'dying' }` ) );
 		felt.push( this.say( `feels.${ body.feels }` ) );
 		if ( health < 80 ) felt.push( this.say( `health.${ health < 25 ? 'dying' : health < 50 ? 'ill' : 'poor' }` ) );
 		const change = [ ...this.p.recent ].reverse().find( ( r ) => r.event.kind === 'state' );

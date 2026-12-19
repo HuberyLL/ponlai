@@ -570,7 +570,9 @@ islander may have a language model of their own.
 
 - Nothing in the code prefers one action to another, and no rule chooses for the islander.
 - Everything the models read is in the first person, in the islander's own words and the language
-  the game began in. What is felt is told as a person would tell it, never as a number.
+  the game began in. What is felt is told as a person would tell it, never as a number. Each
+  need has its own grades of feeling, registered with it: energy feels sleepy where sleep can
+  begin, at 30; hunger and thirst feel strong from 45 down.
 - All the wording is in the catalogues (`packages/game/ui/i18n/`, `islander`).
 
 The brain runs in the play tool ([Play tool](../reference/play-game.md#trying-the-brain)). The game's

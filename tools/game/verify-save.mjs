@@ -434,7 +434,7 @@ function unkept( value, path = '' ) {
 	const levels = sim.state.villagers.map( ( v ) => ( { ...v.needs } ) );
 	const missing = JSON.parse( json );
 	delete missing.things[ 1 ].state.needs.satiety;
-	const undo = register( { needs: [ { id: 'warmth', start: 70, perDay: 24 } ] } );
+	const undo = register( { needs: [ { id: 'warmth', start: 70, perDay: 24, felt: { fine: 70, slight: 45, strong: 20, very: 5 } } ] } );
 	let withWarmth;
 	try {
 

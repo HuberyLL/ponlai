@@ -82,7 +82,8 @@ const FAULTS = [
 	[ 'options', 'brain/Reading.ts', 'criteria[ think ] = t.say( \'body.thinkNote\' );', '', /thinking is always/ ],
 	[ 'options', 'brain/Reading.ts', 'if ( inHand ) options.unshift(', 'if ( inHand ) options.push(', /in hand first/ ],
 	[ 'options', 'brain/Reading.ts', 'return this.p.mind.disabled.map( ( key ) => this.row( key ) );', 'return this.p.mind.disabled;', /by name/ ],
-	[ 'telling', 'brain/Reading.ts', 'const felt = needs().map( ( { id } ) => this.say( `need.${ id }.${ GRADES.find( ( [ above ] ) => ( body[ id ] as number ) > above )?.[ 1 ] ?? \'dying\' }` ) );', 'const felt = needs().map( ( { id } ) => String( body[ id ] ) );', /told in words/ ],
+	[ 'telling', 'brain/Reading.ts', 'const felt = needs().map( ( need ) => this.say( `need.${ need.id }.${ NEED_GRADES.find( ( grade ) => ( body[ need.id ] as number ) > need.felt[ grade ] ) ?? \'dying\' }` ) );', 'const felt = needs().map( ( need ) => String( body[ need.id ] ) );', /told in words/ ],
+	[ 'telling', 'brain/Reading.ts', '> need.felt[ grade ] )', '> needs()[ 0 ].felt[ grade ] )', /its own grades/ ],
 	[ 'telling', 'brain/Reading.ts', 'this.say( \'count\', { n: Math.abs( n ),', 'this.say( \'count\', { n: \'\',', /told in numbers/ ],
 	[ 'telling', 'brain/Reading.ts', 'item: this.words.lookup( `item.${ id }`, id, { count: Math.abs( n ) } )', 'item: this.words.lookup( `item.${ id }`, id )', /one of a thing is one/ ],
 	[ 'telling', 'brain/Reading.ts', 'place: this.place( place ), items: into || out } )', 'place: this.place( place ), items: this.item( Object.keys( moved )[ 0 ] ?? \'\' ) } )', /with its numbers/ ],
@@ -324,6 +325,29 @@ const parts = {
 		assert.ok( told.includes( count( 'coconut', 3 ) ), `what he carries is told in numbers (${ told })` );
 		for ( const { id } of r.needs() ) assert.ok( [ 'slight', 'strong', 'very', 'dying' ].some( ( grade ) => say( `need.${ id }.${ grade }` ) && told.includes( say( `need.${ id }.${ grade }` ) ) ), `how ${ id } feels is told in words (${ told })` );
 		assert.ok( ! /37|23|52/.test( told ), `and never by its number (${ told })` );
+		// each need is felt by its own grades (registry.ts NeedDef `felt`): one need's moved leaves how
+		// the others read as they were
+		{
+
+			const grades = [ 'fine', 'slight', 'strong', 'very' ];
+			const reads = () => {
+
+				const text = now();
+				return Object.fromEntries( r.needs().map( ( { id } ) => [ id, [ ...grades, 'dying' ].find( ( grade ) => text.includes( say( `need.${ id }.${ grade }` ) ) ) ] ) );
+
+			};
+			const own = () => Object.fromEntries( r.needs().map( ( need ) => [ need.id, grades.find( ( grade ) => a.needs[ need.id ] > need.felt[ grade ] ) ?? 'dying' ] ) );
+			Object.assign( a.needs, { satiety: 40, hydration: 40, energy: 40 } );
+			const before = reads();
+			assert.deepEqual( before, own(), 'each need is felt by its own grades' );
+			const moved = r.needs().find( ( n ) => n.id === 'energy' ), was = moved.felt;
+			moved.felt = { ...was, slight: 50 };
+			const after = reads();
+			moved.felt = was;
+			assert.ok( after.energy !== before.energy && r.needs().every( ( { id } ) => id === 'energy' || after[ id ] === before[ id ] ), `energy's grades moved, only energy reads otherwise (${ JSON.stringify( before ) } -> ${ JSON.stringify( after ) }), each need by its own grades` );
+			Object.assign( a.needs, { satiety: 37, hydration: 23, energy: 52 } );
+
+		}
 		// in English, one of a thing is one
 		{
 

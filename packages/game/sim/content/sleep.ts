@@ -24,7 +24,7 @@ import type { Villager } from '../types.ts';
 //   `perceivedNeeds`), so what the body's actions list (actions.ts `doze`) is what `sleep` takes.
 //   Above it one cannot sleep, as one cannot store into a full chest: `sleep` refuses (`not
 //   sleepy`) and the body's actions do not list it, so resting is all there is. SLEEPY is where
-//   the body feels sleepy (brain/Reading.ts GRADES: `strong`), fourteen hours awake from rested.
+//   the body feels sleepy (its need's `felt` grades: `strong`), fourteen hours awake from rested.
 //   Once asleep, one sleeps on above it.
 // - `sleep` at the ground: while asleep, energy does not fall, and it rises by SLEEP_PER_DAY a game
 //   day on the bare ground, times the sleeper's rest (abilities.ts: less for a cold body,
@@ -119,7 +119,8 @@ function ground( sim: Sim ): Place {
 }
 
 register( {
-	needs: [ { id: 'energy', start: NEED_MAX, perDay: ENERGY_PER_DAY } ],
+	// (sleepy, `strong`, where one can fall asleep)
+	needs: [ { id: 'energy', start: NEED_MAX, perDay: ENERGY_PER_DAY, felt: { fine: 70, slight: SLEEPY, strong: CRITICAL_NEED, very: 5 } } ],
 	// when the sleep under way, or the last, began; a body loaded from a save without it starts its
 	// sleep's depth from the tick it is next asleep
 	body: [ { id: 'asleepSince', make: () => null, fill: ( saved ) => saved ?? null } ],

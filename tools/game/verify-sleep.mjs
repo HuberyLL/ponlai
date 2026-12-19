@@ -57,7 +57,7 @@ const FAULTS = [
 	[ 'falling asleep', 'sim/content/actions.ts', 'list: ( p ) => ( p.body.energy as number ) > SLEEPY ? [] :', 'list: ( p ) => ( p.body.energy as number ) >= 100 ? [] :', /not sleepy lists no sleep/ ],
 	[ 'falling asleep', 'sim/content/sleep.ts', '( Math.round( body.needs.energy ) > SLEEPY ? \'not sleepy\' : null )', 'null', /refused as not sleepy/ ],
 	[ 'falling asleep', 'sim/content/sleep.ts', 'Math.round( body.needs.energy ) > SLEEPY', 'body.needs.energy > SLEEPY', /and starts/ ],
-	[ 'falling asleep', 'sim/content/sleep.ts', 'export const SLEEPY = 30;', 'export const SLEEPY = 45;', /feels sleepy where/ ],
+	[ 'falling asleep', 'sim/content/sleep.ts', 'slight: SLEEPY,', 'slight: 45,', /feels sleepy where/ ],
 	[ 'depth', 'sim/content/sleep.ts', 'return Math.min( Math.max( asleep / DEEP_AFTER, 0 ), 1 );', 'return 1;', /first cycle gives half/ ],
 	[ 'depth', 'sim/content/sleep.ts', 'fill: ( saved ) => saved ?? null', 'fill: () => null', /sleeps on as deep/ ],
 	[ 'a day', 'sim/content/sleep.ts', '( DAY_ASLEEP - DEEP_AFTER / 2 )', 'DAY_ASLEEP', /a day of 24 hours/ ],
