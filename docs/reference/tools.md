@@ -174,7 +174,8 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | What the islanders do over days of play, how the needs and the stock develop, how an agent plays | `tools/game/play-game.mjs` |
 | How an islander's needs, body temperature, health and states run over a game, as a chart; several runs on one | `tools/game/plot-curves.mjs` |
 | The game's simulation, session and rules' structure | `tools/game/verify-game.mjs` |
-| What an islander's body can choose from now, when it decides and when its mind thinks, a fire running low, what becomes of a late answer, speaking, its documents, intent and action pool | `tools/game/verify-agent.mjs` |
+| What an islander's body can choose from now, when it decides and when its mind thinks, a fire running low, what becomes of a late answer, its documents, intent and action pool | `tools/game/verify-agent.mjs` |
+| The chats: what a message is, whom it reaches and when, the islanders' turns to write, what they read of the chats | `tools/game/verify-chat.mjs` |
 | What the islanders' brain gives its models to read, what it makes of their answers, its keys kept out of errors and recordings, a recorded game played again | `tools/game/verify-brain.mjs` |
 | How often small scenes come out as hoped with the islanders' brain | `tools/game/play-cards.mjs` |
 | An islander's body: attributes, abilities, states, health and causes of death | `tools/game/verify-islanders.mjs` |

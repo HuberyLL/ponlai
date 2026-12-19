@@ -19,6 +19,8 @@ import { forecastTurns, weatherAt, type ForecastTurn, type WeatherNow } from './
 import { airAt, airForecast, dayAir, dayCurve } from './sim/warmth.ts';
 import type { Chronicle, RecordSave } from './Chronicle.ts';
 import { Session } from './Session.ts';
+import { ISLAND } from './sim/chat.ts';
+import { isAware } from './sim/senses.ts';
 import { locale } from './ui/i18n/i18n.ts';
 import { islandStock } from './sim/stock.ts';
 import type { EntityId, Items } from './sim/types.ts';
@@ -42,8 +44,8 @@ import type { EntityId, Items } from './sim/types.ts';
 // `weather`, `wind` or `windDir` URL option, the debug panel's weather folder: the app's weather
 // neither on auto nor led), the sky shows that and the rules run on beneath it. Waves, wind and
 // rain keep real time. The player speaks to the islanders through `speak` (Session.speak:
-// the words go into the record and reach the islanders as an event; the stand-in has no mind to
-// answer them). What happened reaches the interface as the simulation's
+// the words are written in a chat, sim/chat.ts, and go into the record; the stand-in has no mind
+// to answer them). What happened reaches the interface as the simulation's
 // events, which the session hands to whoever listens (`listen`, Session.listen; sim/events.ts),
 // never by watching the state for changes.
 //
@@ -63,12 +65,11 @@ import type { EntityId, Items } from './sim/types.ts';
 //
 // Rules: under `?review` the app stays the art-review scene, unchanged. The game follows
 // docs/design/game-design.md: nothing is built ahead of that design. The agent's
-// tools are the five actions (sim/actions.ts). Thinking is asynchronous to the world: `think( id )`
-// asks the agent with the islander's perception, the simulation never waits for the answer, the
+// tools are the four actions (sim/actions.ts). Thinking is asynchronous to the world: a mind is
+// asked with the islander's perception, the simulation never waits for the answer, the
 // body goes on with what it is doing meanwhile, and the answer's tool calls run on the body when it
-// arrives; one thought per islander may be in flight. What starts a thought is not decided: until
-// it is, the simulation asks whenever an islander has nothing under way (sim/Sim.ts), and the
-// console may ask with `think`. Walking is the body's motor, reached by the `go` action (walkTo is
+// arrives; one mind at a time writes (sim/Sim.ts `wakeMinds`). The console may have a mind think
+// with `think`, in its turn. Walking is the body's motor, reached by the `go` action (walkTo is
 // the debug panel's). The save is the simulation's state and the record as JSON under a format
 // number, in one slot (Session.save, save.ts, which says what is saved and how a save carries over
 // to the next build). Where the app keeps it (`keepsSave`: not in an automated browser) the game resumes it at
@@ -551,10 +552,16 @@ export class Game {
 
 	}
 
-	/** Ask an islander's mind now (Sim.think): the results of its tool calls once they ran, or null. */
-	think( villager: EntityId ): Promise<ToolResult[] | null> | null {
+	/** Have an islander's mind think (the console): it waits for its turn to write as when its body
+	 * chose to (Sim.ts `callMind`), so one mind at a time writes still; false for no mind to ask or
+	 * one asleep. */
+	think( villager: EntityId ): boolean {
 
-		return this.sim.think( villager );
+		const v = this.sim.villager( villager );
+		if ( ! v || ! this.sim.agent?.think || ! isAware( v ) ) return false;
+		this.sim.callMind( v, 'think' );
+		this.sim.wakeMinds();
+		return true;
 
 	}
 
@@ -647,9 +654,8 @@ export class Game {
 
 	}
 
-	/** The player speaks: words to some islanders (their ids) or to everyone (Session.speak: an
-	 * event, and a question to the minds it reaches). Null when
-	 * said, else why not. */
+	/** The player speaks: words to some islanders (their ids) or to everyone (Session.speak: written
+	 * in a chat, sim/chat.ts). Null when written, else why not. */
 	speak( words: string, to: EntityId[] | 'all' ): string | null {
 
 		return this.session.speak( words, to );
@@ -671,11 +677,11 @@ export class Game {
 
 	}
 
-	/** An islander says something (the `say` action, through the entrance an agent's calls take:
-	 * the debug panel's and the console's). Null when said, else why not. */
+	/** An islander writes in the chat of everyone (its mind's `send`, through the entrance an
+	 * agent's calls take: the debug panel's and the console's). Null when written, else why not. */
 	say( id: EntityId, words: string ): string | null {
 
-		const [ result ] = this.session.act( id, [ { tool: 'say', args: { words } } ] );
+		const [ result ] = this.session.act( id, [ { tool: 'send', args: { chat: ISLAND, words } } ] );
 		return result.ok ? null : result.reason;
 
 	}

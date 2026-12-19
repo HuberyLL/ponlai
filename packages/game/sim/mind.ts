@@ -78,7 +78,7 @@ export const intend: Tool<typeof INTEND> = {
 
 		if ( length( text ) > INTENT_MOST ) return overran( sim, body.id, `an intent holds ${ INTENT_MOST } characters, and this has ${ length( text ) }` );
 		body.mind.intent = text;
-		sim.emit( { kind: 'planned', tick: sim.state.systems.clock.tick, who: body.id } );
+		sim.emit( { kind: 'planned', tick: sim.state.systems.clock.tick, who: body.id, text } );
 		return { ok: true, value: 'intended' };
 
 	},

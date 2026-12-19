@@ -14,15 +14,15 @@ import { GO_ON, THINK } from './Reading.ts';
 // - The body is the decision model (Jev.ts). At each decision (the rules say when: sim/senses.ts)
 //   it is asked one question: which of the actions it can do now (sim/activities.ts), going on with
 //   the one in hand where there is one, or thinking. It writes no words. Thinking is one of its
-//   options like any other, and it knows what it is for: it is told that talking, answering,
-//   deciding what to do are the brain's, and that a brain that has just thought, with nothing new
-//   since, need not be asked again (Reading.ts `body.role`). The rules never choose for it and
-//   weigh no option above another.
+//   options like any other, and it knows what it is for: it is told that reading the chats, writing
+//   in them, deciding what to do are the brain's, and that a brain that has just thought, with
+//   nothing new since, need not be asked again (Reading.ts `body.role`). The rules never choose for
+//   it and weigh no option above another.
 // - The brain is the language model (Models.ts; each islander's own: types.ts Mind `model`, the
 //   game's DEFAULT_MODEL where none is named). It thinks when the body chooses to, or when the
-//   player speaks to the islander (sim/senses.ts), and answers with calls of its tools: say
-//   something, rewrite the intent, disable or enable rows of the action pool, rewrite a document; or
-//   none. It never moves the body: what it means the body to do it writes in the intent, which the
+//   player writes to the islander (sim/chat.ts), and answers with calls of its tools: write a
+//   message in a chat or react to one, rewrite the intent, disable or enable rows of the action
+//   pool, rewrite a document; or none. It never moves the body: what it means the body to do it writes in the intent, which the
 //   body reads at every decision.
 //
 // What the models read is all in the catalogues, put together by a Reading (Reading.ts), in the
@@ -75,7 +75,7 @@ export class Brain implements Agent {
 		const { request, ids } = this.options.reading.decide( p );
 		const { choices, nouls, usage } = await this.ask( JEV, () => this.options.decide( request ) );
 		this.options.asked?.( who, 'choice', { model: JEV, read: request, said: { choices, nouls }, usage } );
-		const id = ids.get( choices.next.choice );
+		const { choice } = choices.next, id = ids.get( choice );
 		return id === THINK ? { mind: 'think' } : id === GO_ON || id === undefined ? {} : { id };
 
 	}

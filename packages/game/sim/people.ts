@@ -12,14 +12,17 @@ import type { Vec2, Villager } from './types.ts';
 // place that moves, one per living islander by its id (v2), of kind `person`, and offers the
 // options registered at `person` (registry.ts; today give and follow: content/person.ts) to
 // whoever stands beside them (within PERSON_REACH). There is no action of their own: what passes
-// between islanders goes through the five actions like everything else.
+// between islanders goes through the four actions like everything else.
 //
-// What islanders hear of one another, and that something was handed to them, reaches them as every
+// What islanders see of one another, and that something was handed to them, reaches them as every
 // event does (senses.ts); nothing here needs the other's consent.
 //
 // What a person shows to anyone who sees them is their name, their age in whole years and what
-// they are doing (a `do` by its option, `go`, `wait`, or `walk` for a walk without an action),
-// never their needs, their bag or where they are. A body never stands at or sees itself
+// they are doing (a `do` by its option, `go`, `wait`, or `walk` for a walk without an action), and
+// to someone near (senses.ts NEAR) what they could take one more of, as one sees full hands
+// (agent.ts `takes`: so handing them something is an option only where they can take one, and
+// the reading says only whether their hands are full); never their
+// needs, their bag or where they are. A body never stands at or sees itself
 // (places.ts `placesFor`).
 
 /** standing within this distance (m: a cell's centre from the person) is standing beside them */

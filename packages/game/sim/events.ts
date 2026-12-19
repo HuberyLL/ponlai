@@ -1,4 +1,4 @@
-import type { ActionCall, ActionResult, Documents, EntityId, Items, Outcome, Vec2 } from './types.ts';
+import type { ActionCall, ActionResult, Attachment, Documents, EntityId, Items, Member, Outcome, Vec2 } from './types.ts';
 
 // What happened: the simulation's events, each emitted once at its tick and handed to listeners.
 //
@@ -36,8 +36,9 @@ import type { ActionCall, ActionResult, Documents, EntityId, Items, Outcome, Vec
 //   (a refused call replaces nothing), so an instant one's own events (a `gave`) come before this,
 //   at the same tick.
 //
-// Speech is the mind's (actions.ts `say`): a `say` said is its `said` event alone, with no outcome
-// event; one refused (blank words, a late answer) is a refused outcome like any call's.
+// Writing in a chat is the mind's (agent.ts `send`, `react`; chat.ts): a message posted is its
+// `said` event alone (a reaction its `reacted`), with no outcome event; one refused (no such chat, a
+// late answer) is a refused outcome like any call's.
 
 export type SimEvent = Named & (
 	/** an islander came to the island (Sim.addIslander: a new game's at its start) */
@@ -46,13 +47,17 @@ export type SimEvent = Named & (
 	| { kind: 'died'; tick: number; who: EntityId; age: number; cause: string; at: Vec2 }
 	/** an islander's state started (`on`) or ended (states.ts) */
 	| { kind: 'state'; tick: number; who: EntityId; state: string; on: boolean }
-	/** words said: an islander's `say` (speech.ts), for whoever is near, or `to` one of them or the
-	 * player; or the player's to some islanders or to everyone (Session.speak) */
-	| { kind: 'said'; tick: number; who: EntityId | 'player'; words: string; to?: EntityId[] | 'all' | 'player' }
-	/** an islander's mind put words to be said (speech.ts `speak`): all it means to say, at once, to
-	 * whom; its lines are `said` after, one at a time. The speaker keeps this and not the lines, so
-	 * what it decided to say is in what it remembers from that moment */
-	| { kind: 'meant'; tick: number; who: EntityId; words: string; to?: EntityId[] | 'player' }
+	/** a message posted in a chat (chat.ts), by an islander's mind or the player's (held until the
+	 * player is quiet): its chat and number, its words (none: a nudge), whom it mentions, what it
+	 * carries */
+	| { kind: 'said'; tick: number; who: Member; group: string; n: number; words?: string; at?: EntityId[] | 'all'; with?: Attachment }
+	/** a reaction of a registered kind put on the message numbered `to` (chat.ts) */
+	| { kind: 'reacted'; tick: number; who: Member; group: string; n: number; to: number; reaction: string }
+	/** an islander's mind was writing when a message came to a chat it reads: what it wrote is
+	 * dropped, and it reads again with the new one (Sim.ts `think`) */
+	| { kind: 'voided'; tick: number; who: EntityId }
+	/** an islander woke: it hears and sees again (senses.ts `isAware`; Sim.ts) */
+	| { kind: 'woke'; tick: number; who: EntityId }
 	/** a hand-over (content/person.ts `give`; perceived by the one given to: senses.ts) */
 	| { kind: 'gave'; tick: number; who: EntityId; to: EntityId; item: string; count: number }
 	/** the player placed a building's blueprint (buildings.ts `placeBuilding`, called by
@@ -89,8 +94,8 @@ export type SimEvent = Named & (
 		 * `handles`), wherever they went */
 		since: number;
 		got?: number }
-	/** an islander's mind changed what it means to do now (mind.ts `intend`) */
-	| { kind: 'planned'; tick: number; who: EntityId }
+	/** an islander's mind changed what it means to do now (mind.ts `intend`), to these words */
+	| { kind: 'planned'; tick: number; who: EntityId; text: string }
 	/** an islander's mind wrote one of its documents (mind.ts) */
 	| { kind: 'wrote'; tick: number; who: EntityId; document: keyof Documents }
 	/** what its mind wrote was too long to keep, and the old text stands: a document, or the intent */

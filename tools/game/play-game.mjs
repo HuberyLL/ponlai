@@ -38,13 +38,16 @@
 //                   island's middle (as verify-game's chests). With `:built=1` it stands built as
 //                   the game starts, as if it always had; `stored=6` is what it holds of its supply
 //   --script F      the leader's lines, JSON: [ { "at": "d1 08:30", "to": "all" | [ "v1" ],
-//                   "words": "..." } ], said as the speak bar says them (Session.speak)
+//                   "words": "..." } ], as the speak bar writes them (Session.speak: to everyone in
+//                   the chat of everyone, to one in the player's chat with them); or { "at",
+//                   "mention": "all" | [ "v1" ], "words"? }, in the chat of everyone naming them
+//                   (no words: a nudge; Session.write). Lines a moment apart are read together
 //   --act F         the player's commands, JSON: [ { "at": "d1 08:30", "who": "v1", "calls": [ ...
 //                   ] } ], tool calls run as the debug panel's are (Session.act), { "at", "place":
-//                   kind, "x", "z" }, a blueprint placed as --place's, or { "at", "mark": id,
-//                   "action"? } and { "at", "unmark": id }, a resource of the land marked to be
-//                   taken or a building to be fed (`"mark": "campfire1", "action": "feed"`), or
-//                   the mark cleared (Session.mark, unmark): a story's moves
+//                   kind, "x"?, "z"? }, a blueprint placed as --place's (no point: its first open
+//                   ground), or { "at", "mark": id, "action"? } and { "at", "unmark": id }, a
+//                   resource of the land marked to be taken or a building to be fed (`"mark":
+//                   "campfire1", "action": "feed"`), or the mark cleared (Session.mark, unmark)
 //   --reload WHEN   at that time ("d2 08:00") the game saved and read back, as a page reload does
 //                   (Session.save, read, install), then played on (repeatable)
 //   --agent A       `standin` (sim/standin.ts, the default), `none` (the islanders do only what
@@ -76,7 +79,7 @@
 // its cause; what each islander sets out to do, by its id (sim/activities.ts), and how it ended
 // unless it was done; the islanders' actions with their outcomes (an interrupted one as
 // `interrupted: <reason>`; a lone one that took time, in game seconds), consecutive alike ones
-// merged, what they said, each state starting and ending, the agent's answers when it is
+// merged, what they wrote in the chats, each state starting and ending, the agent's answers when it is
 // asynchronous, the body every six game hours (needs, health, body temperature, states, walking
 // speed) with the air's temperature, and a table per day), timeline.json (each game hour, the air's
 // temperature and every islander's position, body keys, states, abilities, bag and action),
@@ -86,19 +89,20 @@
 // included); and each state it was in, from and to: for tools/game/plot-curves.mjs), summary.json
 // (per islander its attributes, its walking speed at the start, the share of time by activity, each
 // need's lowest, mean and highest, each item's flows by the call that moved it, the questions its
-// agent was asked, its mind at the end (documents, intent, the rows of its pool disabled); the dead with their causes, the buildings, when they were placed and built and,
-// for a kind that runs on a supply, what they hold of it at the end (sim/supply.ts), the island's
-// stock, what lies on the ground, the record's entries by kind), record.json (the record as a save
-// holds it); for an asynchronous agent, answers.jsonl (a line per question, in the order the answers
-// landed, each written as it lands, those still on their way at the end last: who, what was read and
-// answered word for word, the ticks it
-// was asked and landed at, what the game did with the answer, its tokens and its cost) and, in
-// summary.json, `brain` (the questions by islander, what woke their minds, the conversations and how
-// long each was, refusals and failures, tokens and dollars by model and by game day); and, with
-// --thoughts, thoughts.jsonl (a line per thought: who, when it was asked and answered, the
-// perception and the calls; about 1 MB a day for three islanders) and events.jsonl (every event of
-// the game, sim/events.ts). On stdout
-// a line per day played and a short summary; errors on stderr.
+// agent was asked, its mind at the end (documents, intent, the rows of its pool disabled); the dead
+// with their causes, the buildings, when they were placed and built and, for a kind that runs on a
+// supply, what they hold of it at the end (sim/supply.ts), the island's stock, what lies on the
+// ground, the record's entries by kind), record.json (the record as a save holds it), chat.md
+// (every chat whole, as the islanders read it: packages/game/brain/Reading.ts `chatRecord`); for an
+// asynchronous agent, answers.jsonl (a line per question, in the order the answers landed, each
+// written as it lands, those still on their way at the end last: who, what was read and answered
+// word for word, the ticks it was asked and landed at, what the game did with the answer, its
+// tokens and its cost) and, in summary.json, `brain` (the questions by islander, what woke their
+// minds, the conversations and how long each was, refusals and failures, tokens and dollars by
+// model and by game day); and, with --thoughts, thoughts.jsonl (a line per thought: who, when it
+// was asked and answered, the perception and the calls; about 1 MB a day for three islanders) and
+// events.jsonl (every event of the game, sim/events.ts). On stdout a line per day played and a
+// short summary; errors on stderr.
 //
 // GPU lock and browser: neither; pure CPU (Node 22.18+ strips the imported TypeScript), under the
 // application scheduling policy (tools/kit/qos.mjs). Cost: five game days of the stand-in take
@@ -126,6 +130,8 @@ import { progressOf } from '../../packages/game/sim/buildings.ts';
 import { buildingKind, buildingKinds, itemKind, register } from '../../packages/game/sim/registry.ts';
 import { weightOf } from '../../packages/game/sim/items.ts';
 import { Session } from '../../packages/game/Session.ts';
+import { ISLAND, directId } from '../../packages/game/sim/chat.ts';
+import { perceive } from '../../packages/game/sim/agent.ts';
 import { RECORDED } from '../../packages/game/Chronicle.ts';
 import { stockOf } from '../../packages/game/sim/stock.ts';
 import { clockText, tickAt, timeOf } from '../../packages/game/sim/clock.ts';
@@ -146,18 +152,19 @@ importCatalogues();
 const { recordKind } = await import( '../../packages/game/ui/data/record.ts' );
 const { BUILDINGS } = await import( '../../packages/game/ui/data/buildings.ts' );
 const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
+const { chatRecord } = await import( '../../packages/game/brain/Reading.ts' );
 
 const HOUR = 3600;
 // the game minutes between two points of curves.json
 const CURVE_MINUTES = 10;
 // the keys of every body that hold its agent's side (what it set out to do, remembers and is to be
 // asked): no curve of the body
-const MINDS = new Set( [ 'activity', 'stores', 'recent', 'wake', 'speech', 'mind' ] );
+const MINDS = new Set( [ 'activity', 'stores', 'recent', 'wake', 'chat', 'mind' ] );
 // rejected answers in a row that end the run
 const MAX_FAILURES = 10;
 // the game seconds a real second is on the page (the day clock's default)
 const GAME_PER_REAL = 60;
-// lines of speech with no more than this between them are one conversation (game seconds: half a
+// messages with no more than this between them are one conversation (game seconds: half a
 // minute on screen)
 const CONVERSATION_GAP = 30 * 60;
 const USAGE = 'usage: node tools/game/play-game.mjs [--days 5] [--seed 1] [--hour 8] [--population 0] [--item id:kg]... [--body spec]... [--air C] [--forbid who:action[@when]]... [--place kind[@x,z][:built=1,stored=6]]... [--script file.json] [--act file.json] [--reload when]... [--agent standin|none|brain|<module>] [--latency 90|real] [--model vendor:name]... [--budget 3] [--replay answers.jsonl] [--thoughts] [--out dir] (see the header)';
@@ -301,15 +308,23 @@ function readScript( file, startHour ) {
 		fail( `cannot read the script ${ file }: ${ error.message }` );
 
 	}
-	if ( ! Array.isArray( lines ) ) fail( 'the script is a JSON array of { at, to, words }' );
+	if ( ! Array.isArray( lines ) ) fail( 'the script is a JSON array of { at, to, words } or { at, mention, words? }' );
 	return lines.map( ( line, n ) => {
 
 		const m = /^d(\d+) (\d{1,2}):(\d{2})$/.exec( String( line?.at ) );
 		if ( ! m || Number( m[ 2 ] ) > 23 || Number( m[ 3 ] ) > 59 ) fail( `script line ${ n + 1 }: "at" is "d<day> HH:MM"` );
 		const tick = tickAt( Number( m[ 1 ] ), Number( m[ 2 ] ) * 60 + Number( m[ 3 ] ), startHour );
 		if ( tick < 0 ) fail( `script line ${ n + 1 }: ${ line.at } is before the game starts` );
+		const ids = ( x ) => x === 'all' || ( Array.isArray( x ) && x.length > 0 && x.every( ( id ) => typeof id === 'string' ) );
+		if ( line.mention !== undefined ) {
+
+			if ( ! ids( line.mention ) ) fail( `script line ${ n + 1 }: "mention" is "all" or a list of ids` );
+			if ( line.words !== undefined && ( typeof line.words !== 'string' || line.words.trim() === '' ) ) fail( `script line ${ n + 1 }: "words" are words or left out (a nudge)` );
+			return { tick, n, mention: line.mention, words: line.words };
+
+		}
 		const to = line.to ?? 'all';
-		if ( to !== 'all' && ! ( Array.isArray( to ) && to.length > 0 && to.every( ( id ) => typeof id === 'string' ) ) ) fail( `script line ${ n + 1 }: "to" is "all" or a list of ids` );
+		if ( ! ids( to ) ) fail( `script line ${ n + 1 }: "to" is "all" or a list of ids` );
 		if ( typeof line.words !== 'string' || line.words.trim() === '' ) fail( `script line ${ n + 1 }: no words` );
 		return { tick, n, to, words: line.words };
 
@@ -567,9 +582,17 @@ function onEvent( e ) {
 			break;
 
 		}
-		case 'said':
-			if ( e.who !== 'player' ) push( e.tick, `${ clockOf( e.tick ) } ${ label( e.who ) } says${ e.to ? ` to ${ e.to === 'player' ? 'the player' : e.to.map( label ).join( ', ' ) }` : '' }: ${ e.words }` );
+		case 'said': {
+
+			// (the player's lines are the record's)
+			if ( e.who === 'player' ) break;
+			const where = e.group === ISLAND ? '' : e.group === directId( e.who ) ? ' to the player' : ` in ${ e.group }`, at = e.at ? ` @${ e.at === 'all' ? 'all' : e.at.map( label ).join( ', ' ) }` : '';
+			push( e.tick, `${ clockOf( e.tick ) } ${ label( e.who ) } writes${ where } #${ e.n }${ at }: ${ e.words ?? '(nudge)' }${ e.with ? ` [with ${ e.with.kind } ${ e.with.id }]` : '' }` );
 			break;
+
+		}
+		case 'reacted': if ( e.who !== 'player' ) push( e.tick, `${ clockOf( e.tick ) } ${ label( e.who ) } reacts ${ e.reaction } to #${ e.to }` ); break;
+		case 'voided': push( e.tick, `${ clockOf( e.tick ) } ${ label( e.who ) } (agent): what it wrote is dropped, a message came meanwhile` ); break;
 		case 'chose': flush( e.who ); push( e.tick, `${ clockOf( e.tick ) } ${ label( e.who ) } sets out: ${ activityId( e.does, e.args ) }` ); break;
 		case 'finished': if ( e.outcome !== 'done' ) {
 
@@ -578,9 +601,8 @@ function onEvent( e ) {
 
 		}
 			break;
-		// (an answer that failed is told where it lands; what was taken, with its action; what a mind
-		// meant to say, as it is said)
-		case 'unanswered': case 'gathered': case 'meant': break;
+		// (an answer that failed is told where it lands; what was taken, with its action)
+		case 'unanswered': case 'gathered': break;
 		case 'began': open( e.who, e.call, e.tick, false ); break;
 		case 'outcome': ended( e ); break;
 		case 'died': flush( e.who ); break;
@@ -639,7 +661,7 @@ function talk( { who, tick } ) {
 // what the game did with it
 const events = [];
 let acting = null;
-const DEEDS = new Set( [ 'chose', 'meant', 'planned', 'wrote', 'pooled', 'outcome' ] );
+const DEEDS = new Set( [ 'chose', 'said', 'reacted', 'voided', 'planned', 'wrote', 'pooled', 'outcome' ] );
 // what each question in flight was put as and took, by islander and line (the agent's `asked`)
 const told = new Map();
 let spent = 0, stopped = null;
@@ -1052,7 +1074,12 @@ for ( ;; ) {
 		push( sim.state.systems.clock.tick, `${ clockOf( sim.state.systems.clock.tick ) } [reload] the game saved and read back` );
 
 	}
-	while ( line < script.length && script[ line ].tick <= sim.state.systems.clock.tick ) session.speak( script[ line ].words, script[ line ++ ].to );
+	while ( line < script.length && script[ line ].tick <= sim.state.systems.clock.tick ) {
+
+		const { words, to, mention } = script[ line ++ ], refused = mention !== undefined ? session.write( ISLAND, { words, at: mention } ) : session.speak( words, to );
+		if ( refused ) fail( `the leader's line at ${ when( sim.state.systems.clock.tick ) } was refused: ${ refused }` );
+
+	}
 	while ( acted < acts.length && acts[ acted ].tick <= sim.state.systems.clock.tick ) {
 
 		const { who, calls, place, x, z, mark, action, unmark } = acts[ acted ++ ];
@@ -1065,8 +1092,8 @@ for ( ;; ) {
 		}
 		if ( place !== undefined ) {
 
-			const refused = session.place( place, x, z );
-			push( sim.state.systems.clock.tick, `${ clockOf( sim.state.systems.clock.tick ) } [player] place ${ place } at ${ x }, ${ z }: ${ refused ?? 'placed' }` );
+			const refused = x === undefined ? placeAnywhere( place ) : session.place( place, x, z ), b = sim.state.buildings.at( - 1 );
+			push( sim.state.systems.clock.tick, `${ clockOf( sim.state.systems.clock.tick ) } [player] place ${ place } at ${ refused ? `${ x }, ${ z }` : `${ b.x.toFixed( 2 ) }, ${ b.z.toFixed( 2 ) }` }: ${ refused ?? 'placed' }` );
 			continue;
 
 		}
@@ -1233,6 +1260,14 @@ writeFileSync( path.join( out, 'summary.json' ), JSON.stringify( summary, null, 
 writeFileSync( path.join( out, 'timeline.json' ), JSON.stringify( { start: { seed: options.seed, hour: options.hour }, hours: timeline } ) + '\n' );
 writeFileSync( path.join( out, 'record.json' ), JSON.stringify( record.save(), null, '\t' ) + '\n' );
 writeFileSync( path.join( out, 'curves.json' ), JSON.stringify( { options: context.options, ...curves } ) + '\n' );
+// (every chat whole, read by the first islander alive for the chat of everyone, by each for its own)
+const readers = sim.state.villagers, chats = sim.state.systems.chat.groups;
+if ( readers.length > 0 ) writeFileSync( path.join( out, 'chat.md' ), chats.map( ( g ) => {
+
+	const reader = sim.villager( g.members === 'all' ? readers[ 0 ].id : g.members.find( ( m ) => m !== 'player' ) ) ?? readers[ 0 ];
+	return chatRecord( perceive( sim, reader ), [ { id: g.id, members: g.members, shown: g.messages, ...g.dropped > 0 && { earlier: true }, read: 0 } ] );
+
+} ).join( '\n\n' ) + '\n' );
 if ( answers.length > 0 ) writeFileSync( answersFile, jsonl( stopped ? [ ...answers, { line: 'stopped', at: sim.state.systems.clock.tick, reason: stopped } ] : answers ) );
 if ( options.thoughts ) {
 

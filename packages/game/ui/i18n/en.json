@@ -928,13 +928,33 @@
 			"energy": "wakes me up"
 		},
 		"said": {
-			"me": "I said: “{{words}}”",
-			"meTo": "I said to {{to}}: “{{words}}”",
-			"other": "{{who}} said: “{{words}}”",
-			"toMe": "{{who}} said to me: “{{words}}”",
-			"toOther": "{{who}} said to {{to}}: “{{words}}”",
-			"all": "{{who}} said to everyone: “{{words}}”",
-			"meAnd": "me and {{names}}"
+			"fromPlayer": "#{{n}} {{player}} wrote to me: “{{words}}”{{with}}",
+			"toPlayer": "#{{n}} I wrote to {{player}}: “{{words}}”{{with}}",
+			"nudged": "#{{n}} {{player}} nudged me",
+			"reacted": "#{{n}} {{player}} reacted “{{reaction}}” to #{{to}}",
+			"reactedMe": "#{{n}} I reacted “{{reaction}}” to #{{to}}"
+		},
+		"read": {
+			"upTo": "{{chat}}: I have read up to #{{n}}; I have not read the messages after it.",
+			"all": "I have read every message in the chats."
+		},
+		"reaction": {
+			"like": "like",
+			"love": "love",
+			"laugh": "laugh",
+			"wow": "wow",
+			"sad": "sad"
+		},
+		"chat": {
+			"direct": "chat with {{player}}",
+			"everyone": "everyone",
+			"message": "- #{{n}} {{when}} {{who}}{{at}}: {{words}}{{with}}",
+			"at": " @{{names}}",
+			"with": " (with: {{what}})",
+			"nudge": "- #{{n}} {{when}} {{who}} nudged {{names}}",
+			"reaction": "- #{{n}} {{when}} {{who}} reacted “{{reaction}}” to #{{to}}",
+			"island": "- #{{n}} {{when}} {{what}}",
+			"earlier": "(Earlier messages can no longer be seen.)"
 		},
 		"couldNot": {
 			"way": "There was no way through",
@@ -951,16 +971,16 @@
 			"now": "Now"
 		},
 		"body": {
-			"role": "I am the body. Walking, working and sleeping are mine; talking, answering and deciding are the brain's. At each step I pick the next action toward `What I mean to do now`, looking at what is in front of me in `Now` and at what I have just done in `What happened lately`. What I have just got done is done; I do not do it again for the words' sake. Only at these times do I choose `Think`: someone speaks to me; what I mean to do is all done and it says nothing about what comes next; what I mean to do cannot be done now in any way; something happens it did not foresee. When the brain has just thought and nothing new has happened since, I do not call it again. Resting is standing still and restores no energy. I can fall asleep only once I am sleepy; the first hour and a half of a sleep is light and restores little, and after that it restores fast; I wake by myself once rested; woken short of rested, I can still fall back asleep for an hour and a half after, and the new sleep starts light again.",
+			"role": "I am the body. Walking, working and sleeping are mine; reading the chat, answering messages and deciding are the brain's. At each step I pick the next action toward `What I mean to do now`, looking at what is in front of me in `Now` and at what I have just done in `What happened lately`. What I have just got done is done; I do not do it again for the words' sake. Only at these times do I choose `Think`: there are messages in the chat I have not read, once what I had in hand is done or while I am free (when someone mentions me too: with something in hand, I finish it first); what I mean to do is all done and it says nothing about what comes next; what I mean to do cannot be done now in any way; something happens it did not foresee. When the brain has just thought and nothing new has happened since, I do not call it again. Resting is standing still and restores no energy. I can fall asleep only once I am sleepy; the first hour and a half of a sleep is light and restores little, and after that it restores fast; I wake by myself once rested; woken short of rested, I can still fall back asleep for an hour and a half after, and the new sleep starts light again.",
 			"ask": "Which action do I take next? `{{now}}` is what is in front of me.",
 			"goOn": "Carry on with what is in hand",
 			"goOnNote": "in hand: {{activity}}",
 			"think": "Think",
-			"thinkNote": "Hand it to the brain: it answers people and decides again what to do."
+			"thinkNote": "Hand it to the brain: it reads the chat, answers messages and decides again what to do."
 		},
 		"brain": {
-			"role": "I am one of the {{people}}, and I live on this small island in the sea.\n\nI have a body and a brain. I am the brain: talking, listening and deciding are mine; walking, working and sleeping are the body's. The body picks each next action itself, and when it picks it looks at three things: `What I mean to do now`, what happened lately, and what is in front of it. It knows what there is on the island, sees what is in front of it and remembers what it has just done; how to get there step by step it picks itself. So in `What I mean to do now` I only say how I want things to be, why, what matters most, and what to do once it is all done (rest, say, until someone calls me or my body is uncomfortable); I do not lay out the steps for it. For example, a charcoal burner in the hills might write: \"Have two kilns of charcoal put by before winter; what matters most is stacking the wood to dry while the weather holds; sleep in the shed when sleepy; rest when it rains, and see once it stops.\" Resting is standing still and restores no energy. I can fall asleep only once I am sleepy; the first hour and a half of a sleep is light and restores little, and after that it restores fast; I wake by myself once rested; woken short of rested, I can still fall back asleep for an hour and a half after, and the new sleep starts light again. The body does each thing to its end in one go: gathering goes on until the place is picked bare or I can carry no more; taking out and picking up take as much as I can carry; storing and adding fuel put in as much as there is room for; handing over and putting down give up all I carry of that thing.\n\nEach time I think takes a little while, and meanwhile my body, with nothing in hand, can only stand and wait. So what I write in `What I mean to do now` should last a while.\n\nWhen the body meets something it cannot handle, it lets me think: someone speaks to me, what I meant to do is all done, or what is in front of it does not fit. While I think, it goes on with what it has in hand.\n\nEach time I think, I may say something, write a new `What I mean to do now`, disable or enable rows of my action pool, or rewrite my three documents. Or do none of these.\n\n{{player}}\n\n{{papers}}\n\n{{facts}}\n\nEveryone knows what there is on the island and what can be done with it. This is my action pool, all of it open at first:\n\n{{table}}",
-			"player": "There is one more, whom we call {{player}}. Nobody has seen {{player}}; we only hear the voice, clearly, however far away; and {{player}} always hears me when I speak. The marks on the ground are {{player}}'s: what to build, what to fell, everyone can see. Trees and bamboo may be felled only where marked.",
+			"role": "I am one of the {{people}}, and I live on this small island in the sea.\n\nI have a body and a brain. I am the brain: reading the chat, writing messages and deciding are mine; walking, working and sleeping are the body's. The body picks each next action itself, and when it picks it looks at three things: `What I mean to do now`, what happened lately, and what is in front of it. It knows what there is on the island, sees what is in front of it and remembers what it has just done; how to get there step by step it picks itself. So in `What I mean to do now` I only say how I want things to be, why, what matters most, and what to do once it is all done (rest, say, until someone calls me or my body is uncomfortable); I do not lay out the steps for it. For example, a charcoal burner in the hills might write: \"Have two kilns of charcoal put by before winter; what matters most is stacking the wood to dry while the weather holds; sleep in the shed when sleepy; stop work when it rains, and see once it stops.\" Resting is standing still and restores no energy. I can fall asleep only once I am sleepy; the first hour and a half of a sleep is light and restores little, and after that it restores fast; I wake by myself once rested; woken short of rested, I can still fall back asleep for an hour and a half after, and the new sleep starts light again. The body does each thing to its end in one go: gathering goes on until the place is picked bare or I can carry no more; taking out and picking up take as much as I can carry; storing and adding fuel put in as much as there is room for; handing over gives as much as the other can carry; putting down gives up all I carry of that thing.\n\nEach time I think takes a little while, and meanwhile my body makes no new choice: it goes on with what it has in hand, and with nothing in hand it can only stand and wait. So what I write in `What I mean to do now` should last a while.\n\nEveryone talks through the chat, like a chat app on a phone: one big group called {{island}}, with {{leader}} and all the {{people}} in it; and {{leader}} and I have a chat of our own. The chat reaches any distance; I do not read it while asleep, only when I wake. Every message has a number in front. The record of {{island}} is below; my chat with {{leader}} is among what happened lately.\n\nEveryone in the group gets each message. When {{leader}} writes to me, mentions me in the group, nudges me or mentions everyone, I think at once. When to read any other message, one in which someone else mentions me included, is up to the body; and when I mention someone, they only know there is one for them, and when to read it is up to their body. A reaction sits on its message, and nobody stops to read for it alone.\n\nWhen the body meets something it cannot handle, it lets me think: there are messages in the chat I have not read (with something in hand it finishes that first, when someone mentions me too), what I meant to do is all done, or what is in front of it does not fit. While I think, it goes on with what it has in hand.\n\nEach time I think, I may write messages in the chat or react to one, write a new `What I mean to do now`, disable or enable rows of my action pool, or rewrite my three documents. Or do none of these.\n\n{{player}}\n\n{{papers}}\n\n{{facts}}\n\nEveryone knows what there is on the island and what can be done with it. This is my action pool, all of it open at first:\n\n{{table}}",
+			"player": "There is one more, whom we call {{player}}. Nobody has seen {{player}}; {{player}} speaks only in the chat. The marks on the ground are {{player}}'s: what to build, what to fell, everyone can see. Trees and bamboo may be felled only where marked.",
 			"papers": "I have three documents: \"{{self}}\", \"{{origin}}\" and \"{{aim}}\". Only I write them; I change whichever I like, or leave them. Things long past I forget; what is in the documents stays."
 		},
 		"title": {
@@ -969,7 +989,9 @@
 			"intent": "# What I mean to do now",
 			"disabled": "# What I disabled in my action pool",
 			"now": "# Now",
-			"options": "# What my body can do now"
+			"options": "# What my body can do now",
+			"chat": "# Chat · {{chat}}",
+			"read": "# How far I have read"
 		},
 		"blank": "(not written yet)",
 		"none": "(none)",
@@ -1064,7 +1086,7 @@
 			"body": "How I feel: {{feelings}}.",
 			"by": "At the {{place}}: {{names}}.",
 			"person": "{{name}} is near me, {{doing}}.",
-			"personOff": "{{name}} is some way off, too far to hear me, {{doing}}.",
+			"personOff": "{{name}} is some way off, {{doing}}.",
 			"fireWarm": "It is warm beside the {{place}}.",
 			"time": "It is {{time}}, {{part}}.",
 			"change": "The last change was at {{time}}: {{what}}",
@@ -1088,9 +1110,15 @@
 			"site": "{{player}} wants a {{place}} built on the island; ",
 			"siteNeeds": "it still lacks {{items}}.",
 			"siteReady": "its materials are all there, and it is not built yet.",
+			"noSite": "{{player}} wants nothing built on the island just now.",
 			"mark": "{{player}} made a mark: {{activity}}.",
 			"bare": "The {{place}} in front of me has been picked bare.",
-			"spent": "Every {{place}} on the island has been picked bare for now; there will be more after a while."
+			"spent": "Every {{place}} on the island has been picked bare for now; there will be more after a while.",
+			"personFull": "{{name}} is near me, {{doing}}, with hands full.",
+			"unread": "In {{chat}} there are {{n}} messages I have not read: {{from}}.",
+			"unreadFrom": "{{n}} from {{who}}",
+			"unreadIsland": "the island",
+			"unreadNamed": "One of them mentions me."
 		},
 		"saw": {
 			"fuel": "{{who}} added fuel to {{place}}: {{items}}.",
@@ -1179,10 +1207,11 @@
 		"thought": {
 			"did": "I thought, and {{did}}.",
 			"nothing": "I thought, and changed nothing.",
-			"said": "said something",
+			"said": "wrote in the chat",
 			"planned": "changed what I mean to do now",
 			"wrote": "changed my documents",
-			"pooled": "changed my action pool"
+			"pooled": "changed my action pool",
+			"reacted": "reacted in the chat"
 		},
 		"option": {
 			"asked": "{{player}} asked for it",
@@ -1191,14 +1220,12 @@
 			"inHand": "carry on: {{activity}} (in hand)"
 		},
 		"why": {
-			"spoken": "{{player}} spoke to me and is waiting for an answer.",
-			"body": "My body asks me to think: it goes on with what it has in hand, and decides nothing new until I have."
+			"body": "My body asks me to think: it goes on with what it has in hand, and decides nothing new until I have.",
+			"direct": "{{player}} wrote to me.",
+			"named": "{{player}} mentioned me in {{chat}}.",
+			"nudged": "{{player}} nudged me in {{chat}}."
 		},
 		"tool": {
-			"everyone": "everyone",
-			"say": "Say it aloud. Those near hear it; {{player}} hears it anywhere. What is not said this way nobody hears.",
-			"sayWords": "what I say",
-			"sayTo": "to whom: {{player}}, {{everyone}}, or the name of someone near me",
 			"intend": "Replace `What I mean to do now` with a new one: what I want, why, what matters most, and what to do once it is all done. My body looks at it at every step. At most {{most}} characters.",
 			"intendText": "what I mean to do now, in my own words",
 			"disable": "Disable rows or whole contents of my action pool. What is disabled my body does not see, and so does not do, until I enable it again.",
@@ -1206,7 +1233,15 @@
 			"rows": "as my action pool writes them: a row as \"content · thing\", a whole content by its name",
 			"write": "Replace one of my documents with a new text; what was in it is gone. At most {{most}} characters a document.",
 			"writeDocument": "which document",
-			"writeText": "the text of the document"
+			"writeText": "the text of the document",
+			"send": "Write a message in the chat: in which chat, what to say, whom to mention, what to attach. Once sent, everyone in that chat gets it at once; what is not sent this way nobody sees.",
+			"sendChat": "which chat",
+			"sendWords": "what I say",
+			"sendAt": "whom to mention: names of people ({{player}} too), or “{{everyone}}”; those mentioned know it is for them. Leave it out to mention nobody",
+			"sendWith": "one thing on the island to attach, so everyone can open it and see where it is: the name of a person, an item or a place. Leave it out to attach nothing",
+			"react": "React to a message in the chat.",
+			"reactMessage": "the number of the message",
+			"reactReaction": "which reaction"
 		}
 	}
 }
