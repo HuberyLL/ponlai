@@ -34,6 +34,10 @@ import type { ToolText } from './Models.ts';
 // - The language model reads who he is, his three documents, his plan, how things are now and what
 //   has happened. The player's words he has not answered yet stand last of it, whatever came after
 //   them.
+// - It comes in the order it changes, since a vendor charges little for a beginning it has just read
+//   (Models.ts): the tools, word for word the same at any moment, then who he is, then his
+//   documents (`papers`), then the rest. So what a plan may name stands on the page, not in the
+//   tools, where a list that changes each time had the whole read afresh.
 // - One line of his own follows, what he stopped for: the player waits for his answer, he is about
 //   to speak, or he thinks (`page.answer`, `page.speak`, `page.turn`). Without it a small model now
 //   and then takes the pages for a file someone handed it and asks what to do with them; and one
@@ -547,6 +551,14 @@ class Telling {
 const text = ( description: string, more: Record<string, unknown> = {} ) => ( { type: 'string', description, ...more } );
 const tool = ( description: string, properties: Record<string, unknown>, required: string[] ): ToolText => ( { description, schema: { type: 'object', properties, required, additionalProperties: false } } );
 
+/** What an islander may name as he speaks and as he plans: whom he speaks to, what is to be done. */
+export function nameable( p: Perception ): { to: string[]; entries: string[] } {
+
+	const t = new Telling( p );
+	return { to: [ ...t.listeners().keys() ], entries: [ ...t.plannable().keys() ] };
+
+}
+
 /** What the models read and what they mean by it, from the catalogues. */
 export const wordsReading: Reading = {
 
@@ -571,19 +583,20 @@ export const wordsReading: Reading = {
 	write( p, why ) {
 
 		const t = new Telling( p ), part = ( title: string, body: string ) => `${ title }\n\n${ body || t.say( 'page.empty' ) }`;
-		const names = [ ...t.plannable().keys() ], entries = ( description: string ) => ( { type: 'array', description, items: { type: 'string', enum: names } } );
+		const entries = ( description: string ) => ( { type: 'array', description, items: { type: 'string' } } ), doable = t.say( 'part.doable' );
 		return {
 			instructions: t.self(),
+			papers: DOCUMENTS.map( ( d ) => `${ part( t.say( 'page.file', { title: t.say( `document.${ d }` ) } ), p.mind.documents[ d ] ) }\n\n` ).join( '' ),
 			prompt: [
-				...DOCUMENTS.map( ( d ) => part( t.say( 'page.file', { title: t.say( `document.${ d }` ) } ), p.mind.documents[ d ] ) ),
 				part( t.say( 'page.title', { title: t.say( 'part.plan' ) } ), t.plan() ),
+				part( t.say( 'page.title', { title: doable } ), [ ...t.plannable().keys() ].map( ( name ) => t.say( 'page.entry', { name } ) ).join( '\n' ) ),
 				part( t.say( 'page.title', { title: t.say( 'part.now' ) } ), t.now() ),
 				part( t.say( 'page.title', { title: t.say( 'part.recent' ) } ), t.recent() ),
 				p.recent.some( ( r ) => r.unread ) ? t.say( 'page.answer', { player: p.called.player } ) : t.say( why.includes( 'speak' ) ? 'page.speak' : 'page.turn' ),
 			].join( '\n\n' ),
 			tools: {
-				say: tool( t.say( 'tool.say' ), { words: text( t.say( 'tool.sayWords' ) ), to: text( t.say( 'tool.sayTo' ), { enum: [ ...t.listeners().keys() ] } ) }, [ 'words' ] ),
-				plan: tool( t.say( 'tool.plan', { most: PLAN_MOST } ), { text: text( t.say( 'tool.planText' ) ), first: entries( t.say( 'tool.planFirst', { entries: PLAN_ENTRIES } ) ), not: entries( t.say( 'tool.planNot', { entries: PLAN_ENTRIES } ) ) }, [ 'text' ] ),
+				say: tool( t.say( 'tool.say' ), { words: text( t.say( 'tool.sayWords' ) ), to: text( t.say( 'tool.sayTo', { player: p.called.player, everyone: t.say( 'tool.everyone' ) } ) ) }, [ 'words' ] ),
+				plan: tool( t.say( 'tool.plan', { most: PLAN_MOST } ), { text: text( t.say( 'tool.planText' ) ), first: entries( t.say( 'tool.planFirst', { entries: PLAN_ENTRIES, doable } ) ), not: entries( t.say( 'tool.planNot', { entries: PLAN_ENTRIES, doable } ) ) }, [ 'text' ] ),
 				write: tool( t.say( 'tool.write', { most: DOCUMENT_MOST } ), { document: text( t.say( 'tool.writeDocument' ), { enum: DOCUMENTS.map( ( d ) => t.say( `document.${ d }` ) ) } ), text: text( t.say( 'tool.writeText' ) ) }, [ 'document', 'text' ] ),
 			},
 		};

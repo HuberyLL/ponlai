@@ -9,7 +9,7 @@
 import { createHash } from 'node:crypto';
 import { Brain } from '../../packages/game/brain/Brain.ts';
 import { JEV } from '../../packages/game/brain/Jev.ts';
-import { wordsReading } from '../../packages/game/brain/Reading.ts';
+import { nameable, wordsReading } from '../../packages/game/brain/Reading.ts';
 
 /** a number 0..1 drawn from what was read, another for each `of` */
 const drawn = ( read, of ) => createHash( 'sha256' ).update( JSON.stringify( read ) ).update( of ).digest().readUInt32BE() / 2 ** 32;
@@ -27,12 +27,15 @@ export async function decide( request ) {
 export async function write( { model: _, ...read } ) {
 
 	await later( read );
-	const { say, plan, write } = read.tools, kind = drawn( read, 'what' ), words = `words ${ Math.floor( drawn( read, 'words' ) * 1e6 ) }`, calls = [];
-	calls.push( { tool: 'say', args: kind < 0.5 ? { words } : { words, to: pick( say.schema.properties.to.enum, drawn( read, 'to' ) ) } } );
-	if ( kind > 0.6 ) calls.push( { tool: 'plan', args: { text: words, first: [ pick( plan.schema.properties.first.items.enum, kind ) ], not: [ pick( plan.schema.properties.not.items.enum, drawn( read, 'not' ) ) ] } } );
+	const { may, tools: { write } } = read, kind = drawn( read, 'what' ), words = `words ${ Math.floor( drawn( read, 'words' ) * 1e6 ) }`, calls = [];
+	calls.push( { tool: 'say', args: kind < 0.5 ? { words } : { words, to: pick( may.to, drawn( read, 'to' ) ) } } );
+	if ( kind > 0.6 ) calls.push( { tool: 'plan', args: { text: words, first: [ pick( may.entries, kind ) ], not: [ pick( may.entries, drawn( read, 'not' ) ) ] } } );
 	if ( kind > 0.8 ) calls.push( { tool: 'write', args: { document: pick( write.schema.properties.document.enum, drawn( read, 'document' ) ), text: words } } );
 	return { calls, text: '', usage: { input: 3000, cached: 0, stored: 0, output: 100 } };
 
 }
 
-export const createAgent = ( { asked } ) => new Brain( { decide, write, reading: wordsReading, asked } );
+// (what may be named is read off the page by a model; here it is handed over)
+const reading = { ...wordsReading, write: ( p, why ) => ( { ...wordsReading.write( p, why ), may: nameable( p ) } ) };
+
+export const createAgent = ( { asked } ) => new Brain( { decide, write, reading, asked } );

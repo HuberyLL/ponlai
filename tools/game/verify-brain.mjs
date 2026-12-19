@@ -26,7 +26,8 @@
 // - asking: a wish under the threshold has no mind asked, one over it does, the likelier of two
 //   goes; a model that fails is held back longer each time and at once forgiven.
 // - keys: a key is in its request's header and nowhere else: in no answer, no error, nothing told to
-//   a recording, for each vendor and whatever the vendor's refusal quotes.
+//   a recording, for each vendor and whatever the vendor's refusal quotes. What a waking reads begins
+//   the same from one moment to another, its end marked for the vendor that has to be told.
 // - replay: a recorded game played again asks every question as it was asked and writes the same.
 //
 // Planted faults: each promise is shown to fail (FAULTS; planted-faults.mjs); `replay` changes a
@@ -75,6 +76,8 @@ const FAULTS = [
 	[ 'back', 'sim/agent.ts', '<= EARSHOT ) as.earshot = true', '<= SIGHT ) as.earshot = true', /too far off/ ],
 	[ 'back', 'brain/Reading.ts', '.filter( ( [ , value ] ) => value !== null )', '', /left empty/ ],
 	[ 'asking', 'brain/Brain.ts', ' && ! p.recent.some( ( r ) => r.unread )', '', /once, not twice/ ],
+	[ 'keys', 'brain/Reading.ts', 't.say( \'tool.sayTo\', { player: p.called.player, everyone: t.say( \'tool.everyone\' ) } )', 't.people( p.seen.filter( ( s ) => s.earshot ).map( ( s ) => s.place ) )', /begins the same/ ],
+	[ 'keys', 'brain/Models.ts', 'text: papers, ...KEPT', 'text: papers', /marked to be kept/ ],
 	[ 'keys', 'brain/Models.ts', ', baseURL: ADDRESSES.anthropic', '', /a key goes to elsewhere/ ],
 	[ 'keys', 'brain/ModelError.ts', 'if ( typeof statusCode === \'number\' ) return new ModelError( model, statusCode );', 'if ( typeof statusCode === \'number\' ) return new ModelError( model, statusCode, String( ( error as Error ).message ) );', /holds the key/ ],
 ];
@@ -113,7 +116,7 @@ const parts = {
 
 				const decide = r.wordsReading.decide( p, p.can ).request, write = r.wordsReading.write( p, [] );
 				// (what was said and written is someone's own, whatever is in it)
-				let all = [ ...Object.entries( decide.state ).flat(), ...Object.values( decide.questions ).flatMap( ( q ) => [ q.instructions, ...Object.entries( q.criteria ).flat() ] ), write.instructions, write.prompt, ...JSON.stringify( write.tools ).matchAll( /"(?:description)":"([^"]*)"|"enum":\[([^\]]*)\]/g ) .map( ( m ) => m[ 1 ] ?? m[ 2 ] ) ].filter( Boolean ).join( '\n' );
+				let all = [ ...Object.entries( decide.state ).flat(), ...Object.values( decide.questions ).flatMap( ( q ) => [ q.instructions, ...Object.entries( q.criteria ).flat() ] ), write.instructions, write.papers, write.prompt, ...JSON.stringify( write.tools ).matchAll( /"(?:description)":"([^"]*)"|"enum":\[([^\]]*)\]/g ) .map( ( m ) => m[ 1 ] ?? m[ 2 ] ) ].filter( Boolean ).join( '\n' );
 				for ( const words of spoken ) all = all.replaceAll( `“${ words }”`, '' );
 				for ( const name of [ ...names, sim.state.systems.names.player, sim.state.systems.names.people ] ) all = all.replaceAll( name, '' );
 				// the questions' own names, the limits of length and, in English, an age
@@ -217,15 +220,15 @@ const parts = {
 		assert.equal( Object.keys( r.wordsReading.decide( p, [ p.can[ 0 ], { ...p.can[ 0 ] } ] ).request.questions.next.criteria ).length, 2, 'two that read alike are told apart' );
 		assert.deepEqual( new Set( names.map( ( name ) => ids.get( name ) ) ), new Set( p.can.map( ( c ) => c.id ) ), 'and comes back as its id' );
 		const put = ( tool, args ) => r.act( sim, a.id, r.wordsReading.calls( p, [ { tool, args } ] ), 'mind' )[ 0 ];
-		const { say, plan, write } = r.wordsReading.write( p, [] ).tools;
-		for ( const to of say.schema.properties.to.enum ) {
+		const { tools: { write }, prompt: page } = r.wordsReading.write( p, [] ), { to: called, entries: labels } = r.nameable( p );
+		for ( const label of labels ) assert.ok( page.includes( `\n- ${ label }\n` ), `the page has ${ label } for a plan to name` );
+		for ( const to of called ) {
 
 			const [ call ] = r.wordsReading.calls( p, [ { tool: 'say', args: { words: 'x', to } } ] );
 			assert.ok( call.args.to === undefined || call.args.to === 'player' || sim.villager( call.args.to ), `words said to ${ to } are said to one who is there` );
 
 		}
 		assert.deepEqual( r.wordsReading.calls( p, [ { tool: 'say', args: { words: 'x', to: '' } } ] ), [ { tool: 'say', args: { words: 'x' } } ], 'to nobody named is to everyone' );
-		const labels = plan.schema.properties.not.items.enum;
 		assert.deepEqual( r.wordsReading.calls( p, [ { tool: 'plan', args: { text: 'x', first: null } }, { tool: 'say', args: { words: 'x', to: null } } ] ), [ { tool: 'plan', args: { text: 'x' } }, { tool: 'say', args: { words: 'x' } } ], 'an argument left empty is left out' );
 		for ( const label of labels ) {
 
@@ -244,7 +247,7 @@ const parts = {
 		};
 		assert.deepEqual( [ noted( 'branch', 0 ), noted( 'coconut', 0 ), noted( 'branch', 2 ) ], [ [ false, true ], [ true, false ], [ false, false ] ], 'what undoes the last thing done says so' );
 		// what a plan names reads as it was chosen
-		assert.ok( r.wordsReading.write( r.perceive( sim, a ), [] ).prompt.includes( labels.at( - 1 ) ), 'and reads back as it was named' );
+		assert.ok( r.wordsReading.write( r.perceive( sim, a ), [] ).prompt.includes( `先不做的：${ labels.at( - 1 ) }` ), 'and reads back as it was named' );
 		// what he is at is told, whatever his plan has since taken off the list
 		const pines = sim.resources.list.filter( ( y ) => y.kind === 'pine' ).slice( 0, 4 );
 		a.mind.plan = { text: 'x', first: [], not: [] };
@@ -269,7 +272,7 @@ const parts = {
 		b.pos = { x: a.pos.x + 17, z: a.pos.z };
 		const off = r.wordsReading.write( r.perceive( sim, a ), [] );
 		assert.ok( off.instructions.includes( `${ c.name }（${ c.sex === 'male' ? '男的' : '女的' }）已经死了` ) && ! off.prompt.includes( `看不见${ c.name }` ), 'the dead are told as dead' );
-		assert.ok( ! off.tools.say.schema.properties.to.enum.includes( b.name ), 'one too far off to hear is not spoken to by name' );
+		assert.ok( ! r.nameable( r.perceive( sim, a ) ).to.includes( b.name ), 'one too far off to hear is not spoken to by name' );
 		a.mind.documents = { self: '', origin: '', aim: '' };
 		for ( const document of write.schema.properties.document.enum ) assert.ok( put( 'write', { document, text: 'x' } ).ok, `he writes ${ document }` );
 		assert.deepEqual( Object.values( a.mind.documents ), [ 'x', 'x', 'x' ], 'each of the three' );
@@ -362,12 +365,13 @@ const parts = {
 		// an address the environment names is not where a key goes
 		for ( const vendor of [ 'OPENAI', 'ANTHROPIC', 'GOOGLE' ] ) process.env[ `${ vendor }_BASE_URL` ] = 'https://elsewhere.invalid/v1';
 		const KEY = 'sk-planted-0123456789', { sim } = story( r, 'zh-CN' ), [ a ] = sim.state.villagers, p = r.perceive( sim, a ), told = [];
-		let reply = null, headers = '', elsewhere = null;
+		let reply = null, headers = '', elsewhere = null, sent = '';
 		// a network that answers what it is told to, quoting the key as a refusal may
 		const fetch = async ( url, init ) => {
 
 			if ( ! [ 'api.typesafe.ai', 'api.openai.com', 'api.anthropic.com', 'generativelanguage.googleapis.com' ].includes( new URL( url ).host ) ) elsewhere = new URL( url ).host;
 			headers = JSON.stringify( [ ...new Headers( init.headers ) ] );
+			sent = String( init.body );
 			assert.ok( ! String( init.body ).includes( KEY ), 'a request\'s body holds the key' );
 			if ( reply === null ) throw new TypeError( `fetch failed with ${ KEY }` );
 			return new Response( JSON.stringify( reply.body ), { status: reply.status, headers: { 'content-type': 'application/json', 'x-echo': KEY } } );
@@ -420,6 +424,22 @@ const parts = {
 		reply = { status: 200, body: { id: 'm', type: 'message', role: 'assistant', model: 'm', content: [ { type: 'tool_use', id: 't', name: 'say', input: { words: 'x' } } ], stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 5, output_tokens: 1 } } };
 		assert.deepEqual( await brain.think( { ...p, mind: { ...p.mind, model: 'anthropic:claude-haiku-5-5' } }, a.id, [] ), [ { tool: 'say', args: { words: 'x' } } ] );
 		assert.equal( told.length, 2 );
+		// what is read again costs little: the same beginning at another moment, its end marked
+		const beginning = async ( seen ) => {
+
+			await brain.think( { ...seen, mind: { ...seen.mind, model: 'anthropic:claude-haiku-5-5' } }, a.id, [ 'speak' ] );
+			const { tools, system, messages } = JSON.parse( sent );
+			return { text: JSON.stringify( [ tools, system, messages[ 0 ].content[ 0 ] ] ), marks: [ tools.at( - 1 ), system.at( - 1 ), messages[ 0 ].content[ 0 ], messages[ 0 ].content.at( - 1 ) ].map( ( x ) => Boolean( x.cache_control ) ) };
+
+		};
+		const before = await beginning( p );
+		a.bag = { branch: 3 };
+		a.needs.hydration = 20;
+		a.mind.plan = { text: 'x', first: [ 'use' ], not: [] };
+		a.pos = { x: a.pos.x + 30, z: a.pos.z };
+		const after = await beginning( r.perceive( sim, a ) );
+		assert.equal( after.text, before.text, 'what a waking reads begins the same from one moment to another' );
+		assert.deepEqual( after.marks, [ true, true, true, false ], 'what stays the same is marked to be kept, and nothing after it' );
 		assert.ok( ! JSON.stringify( told ).includes( KEY ), 'a recording holds the key' );
 		return 'the decision model and three vendors, each refused twice and cut off once, quoting the key';
 

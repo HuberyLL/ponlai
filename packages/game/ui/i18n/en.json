@@ -795,6 +795,7 @@
 		},
 		"part": {
 			"plan": "My plan",
+			"doable": "What a plan can name",
 			"now": "Right now",
 			"recent": "What has happened"
 		},
@@ -802,6 +803,7 @@
 			"title": "# {{title}}",
 			"file": "# {{title}}.md",
 			"empty": "(empty)",
+			"entry": "- {{name}}",
 			"line": "- {{when}}: {{what}}",
 			"turn": "I stop and think for a moment. What I have to say, I say now. What I want to change, I change now.",
 			"speak": "I stop what I am doing to say something. What I want to change, I change as well.",
@@ -1092,12 +1094,12 @@
 		"tool": {
 			"say": "Say something out loud. People near me hear it. What I don't say this way, nobody hears.",
 			"sayWords": "What I say",
-			"sayTo": "Who I say it to",
+			"sayTo": "Who I say it to: {{player}}, {{everyone}}, or someone near me by name",
 			"everyone": "everyone",
 			"plan": "Replace my whole plan with a new one. My hands and feet look to it as they work. {{most}} characters at most.",
 			"planText": "My plan",
-			"planFirst": "What my hands and feet do first, {{entries}} things at most",
-			"planNot": "What I am not doing. My hands and feet leave alone what is here, however hungry, thirsty or sleepy I am, until I change my plan. {{entries}} things at most",
+			"planFirst": "What my hands and feet do first, word for word as under “{{doable}}”, {{entries}} things at most",
+			"planNot": "What I am not doing. My hands and feet leave alone what is here, however hungry, thirsty or sleepy I am, until I change my plan. Word for word as under “{{doable}}” too, {{entries}} things at most",
 			"write": "Replace one of my sheets of paper with a new one. What was on it is gone. A sheet holds {{most}} characters at most.",
 			"writeDocument": "Which sheet",
 			"writeText": "What is on the sheet"
