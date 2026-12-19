@@ -25,8 +25,9 @@ import type { EntityId } from './types.ts';
 /** the types an argument can have */
 export type ArgType = 'text' | 'prose' | 'tasks' | 'number' | 'positive' | 'count' | 'audience';
 
-/** a thing to do as a plan is given it: what, and until how many times or pieces (types.ts Task) */
-export interface TaskGiven { what: string; times?: number; amount?: number; until?: number }
+/** a thing to do as a plan is given it: what, and how many times or pieces, or how many to keep
+ * (types.ts Task) */
+export interface TaskGiven { what: string; times?: number; amount?: number; keep?: number }
 
 export interface ArgSpec {
 	type: ArgType;
@@ -44,13 +45,13 @@ export type ArgsOf<S extends Schema> = Required<S> & Optional<S>;
 
 const isObject = ( value: unknown ): value is Record<string, unknown> => typeof value === 'object' && value !== null && ! Array.isArray( value );
 const isCount = ( x: unknown ) => typeof x === 'number' && Number.isInteger( x ) && x >= 1;
-const NUMBERS = [ 'times', 'amount', 'until' ];
+const NUMBERS = [ 'times', 'amount', 'keep' ];
 const isTask = ( x: unknown ) => isObject( x ) && Object.keys( x ).every( ( key ) => key === 'what' || NUMBERS.includes( key ) ) && typeof x.what === 'string' && x.what.trim() !== '' && NUMBERS.every( ( key ) => ! Object.hasOwn( x, key ) || isCount( x[ key ] ) );
 
 const TYPES: Readonly<Record<ArgType, { is( value: unknown ): boolean; says: string }>> = {
 	text: { is: ( x ) => typeof x === 'string' && x.trim() !== '', says: 'a text that is not blank' },
 	prose: { is: ( x ) => typeof x === 'string', says: 'a text' },
-	tasks: { is: ( x ) => Array.isArray( x ) && x.every( isTask ), says: 'a list of things to do, each { what, times?, amount?, until? }, the numbers whole from 1' },
+	tasks: { is: ( x ) => Array.isArray( x ) && x.every( isTask ), says: 'a list of things to do, each { what, times?, amount?, keep? }, the numbers whole from 1' },
 	number: { is: ( x ) => typeof x === 'number' && Number.isFinite( x ), says: 'a number' },
 	positive: { is: ( x ) => typeof x === 'number' && Number.isFinite( x ) && x > 0, says: 'a number above 0' },
 	count: { is: isCount, says: 'a whole number from 1' },

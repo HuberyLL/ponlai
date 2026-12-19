@@ -15,8 +15,9 @@ import type { Documents, EntityId, Mind } from './types.ts';
 //   own writing and reads them at each waking is after OpenLife (Masumori et al. 2026,
 //   arXiv 2606.31046).
 // - Its plan: words, and the things it sets out to do, in order, each an activity or the beginning
-//   of one with how many times or pieces (types.ts Task). It is what the list of what the islander
-//   can do is made from (activities.ts `planned`), and counted as it is done there.
+//   of one with how many times or pieces, or how many to keep in its place (types.ts Task). It is
+//   what the list of what the islander can do is made from (activities.ts `planned`), and counted
+//   as it is done there.
 // - The language model it thinks with, by name; empty, the game's default. Nothing here reads it.
 //
 // The tools are the mind's (actions.ts Tool `mind`): they run beside whatever the body does and
@@ -54,8 +55,9 @@ const PLAN = { text: { type: 'prose' }, tasks: { type: 'tasks', optional: true }
 
 /** `plan( { text, tasks? } )`: the plan replaced whole. A thing to do names an activity by its id or
  * the beginning of one ('feed campfire1 branch'), whose first word is a kind of activity, and a
- * number of pieces only for a kind that handles them, and one to be in a place only for a kind that
- * brings them there. One the old plan was still at, to go just as far, goes on from where it stood;
+ * number of pieces only for a kind that handles them, and one to keep in a place only for a kind
+ * that brings them there, and then neither pieces nor times: a standing thing is counted in its
+ * place alone. One the old plan was still at, to go just as far, goes on from where it stood;
  * anything else is counted from now. */
 export const plan: Tool<typeof PLAN> = {
 	args: PLAN,
@@ -64,12 +66,13 @@ export const plan: Tool<typeof PLAN> = {
 
 		if ( length( text ) > PLAN_MOST ) return overran( sim, body.id, `a plan holds ${ PLAN_MOST } characters, and this has ${ length( text ) }` );
 		if ( tasks.length > PLAN_TASKS ) return overran( sim, body.id, `a plan sets out to do ${ PLAN_TASKS } things at most` );
-		for ( const { what, amount, until } of tasks ) {
+		for ( const { what, amount, keep, times } of tasks ) {
 
 			const def = activityDef( what.split( ' ' )[ 0 ] );
 			if ( ! def ) return { ok: false, reason: `${ what } names no activity` };
 			if ( amount !== undefined && ! def.handles ) return { ok: false, reason: `${ what } is not counted in pieces` };
-			if ( until !== undefined && ! def.holds ) return { ok: false, reason: `${ what } brings nothing to a place` };
+			if ( keep !== undefined && ! def.holds ) return { ok: false, reason: `${ what } brings nothing to a place` };
+			if ( keep !== undefined && ( amount ?? times ) !== undefined ) return { ok: false, reason: `${ what } kept so many is counted in its place, never in pieces or times` };
 
 		}
 		creditSoFar( sim, body );
@@ -77,7 +80,7 @@ export const plan: Tool<typeof PLAN> = {
 		body.mind.plan = { text, tasks: tasks.map( ( given ) => {
 
 			// (each of the old goes on as one of the new)
-			const at = before.findIndex( ( t ) => t.what === given.what && t.amount === given.amount && t.until === given.until && t.times === given.times );
+			const at = before.findIndex( ( t ) => t.what === given.what && t.amount === given.amount && t.keep === given.keep && t.times === given.times );
 			const { did, got } = at < 0 ? { did: 0, got: 0 } : before.splice( at, 1 )[ 0 ];
 			return { ...given, did, got };
 

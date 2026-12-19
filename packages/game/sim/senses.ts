@@ -42,9 +42,9 @@ import type { MindReason, Vec2, Villager, Wake } from './types.ts';
 // How often the mind is asked for a reason of its own (`wakeMind`): a wish to think does not count
 // within SETTLED game seconds of a new plan, unless a need is at its critical line (`pressed`), and
 // no such reason is taken up twice within SETTLED, nor while the mind is at something already; only
-// one that wants a new plan (nothing left of it, something that could not be done) then waits, and
-// is met if the mind plans anew meanwhile. The player's words and a wish to speak are never held
-// back.
+// one that wants a new plan (none, or nothing of it that can be done now; something that could not
+// be done) then waits, and is met if the mind plans anew meanwhile. A plan that is done wakes
+// nothing by itself (Sim.ts `ask`). The player's words and a wish to speak are never held back.
 //
 // Whose death an islander perceived they know for good (`knownDead`), past the events they keep.
 //

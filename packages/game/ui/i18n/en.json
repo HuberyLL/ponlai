@@ -808,8 +808,8 @@
 			"turn": "I stop and think for a moment. What I have to say, I say now. What I want to change, I change now.",
 			"speak": "I stop what I am doing to say something. What I want to change, I change as well.",
 			"answer": "{{player}} is waiting for my answer, so I speak up now.",
-			"over": "There is nothing left in my plan to go on with. I stop and think what I am doing for the better part of a day ahead, one thing after another, and write my plan anew.",
-			"none": "I have no plan yet. I stop and think what I am doing for the better part of a day ahead, one thing after another, and write it down.",
+			"blocked": "There are things left in my plan, but none of them can be done now. I stop and think what to do about it, and put my plan right.",
+			"none": "I have no plan yet. I stop and think what I am doing next, and write it down.",
 			"stuck": "Something in my plan did not work out. I stop and think what to do. What I want to change, I change now."
 		},
 		"self": {
@@ -836,7 +836,7 @@
 			"player": "There is someone we call {{player}}. Nobody has ever seen {{player}}, we only hear the voice, and we hear it clearly however far away we are. The marks on the ground are from {{player}} too: what to build and what to fell, for everyone to see. Trees and bamboo can be felled only where there is a mark. When {{player}} speaks to me I always say something back, willing or not. {{player}} hears me wherever either of us is.",
 			"mind": "My hands and feet get on with the work while I think my own thoughts. When I want to say something I say it. People near me hear it, people far off don't. When I have nothing to say, I say nothing.",
 			"papers": "I have three sheets of paper: “{{self}}”, “{{origin}}” and “{{aim}}”. Nobody but me writes on them. I change whichever I like, or leave them be. I forget things that happened long ago. What is on the paper stays.",
-			"plan": "I also have a plan: the few things I am doing next, the first of them first. My hands and feet do them one by one, and what has come as far as it was to is crossed out. What is not in it they do not do by themselves, but for what {{player}} asks for and what helps when I can hardly bear hunger, thirst or sleepiness any longer. Only I change it."
+			"plan": "I also have a plan: the few things I am doing next, the first of them first. My hands and feet do them one by one, and what has come as far as it was to is crossed out; what I keep up they top up when it runs short and leave be while there is enough, and it is never crossed out. What is not in it they do not do by themselves, but for what {{player}} asks for and what helps when I can hardly bear hunger, thirst or sleepiness any longer. When all of my plan is done, I rest. Only I change it."
 		},
 		"when": {
 			"now": "just now",
@@ -980,7 +980,12 @@
 			"next": "By my plan, what I am to do now is this: {{what}}.",
 			"pieces": "{{what}}, {{n}} in all",
 			"piecesSome": "{{what}}, {{n}} in all; {{got}} so far",
-			"until": "{{what}}, until there are {{n}} there"
+			"keep": "{{what}}, keeping {{n}} there",
+			"kept": "Kept up:",
+			"short": "{{what}} (short now)",
+			"met": "{{what}} (enough now)",
+			"done": "All of my plan is done.",
+			"doneKept": "All of my plan is done, and what I keep up is enough now."
 		},
 		"said": {
 			"me": "I said: “{{words}}”",
@@ -1077,8 +1082,8 @@
 			"speakYes": "There is: what someone said I want to answer, what just happened I want to tell, I want to ask someone something, or we have not talked for a long while and I want to chat with those beside me.",
 			"speakNo": "There is not; or what there was to say I have just said; or I have just thought, and there is nothing to say.",
 			"think": "I want to stop and think.",
-			"thinkYes": "Something out of the ordinary just happened; or how things are no longer fits `{{plan}}`; or I am very hungry, thirsty or sleepy, and there is nothing in `{{plan}}` that would help.",
-			"thinkNo": "I have just thought; or what just happened was ordinary, and I go on by `{{plan}}`.",
+			"thinkYes": "Something out of the ordinary just happened; or how things are no longer fits `{{plan}}`; or I am very hungry, thirsty or sleepy, and there is nothing in `{{plan}}` that would help; or `{{plan}}` is done, and something new has happened.",
+			"thinkNo": "I have just thought; or what just happened was ordinary, and I go on by `{{plan}}`; or `{{plan}}` is done, and nothing new has happened.",
 			"drop": "I am putting aside what I am doing, for something else.",
 			"dropYes": "I am: something else matters more and cannot wait; or I am in a bad way (very hungry, thirsty, sleepy, cold or hot, say) and what I am doing does nothing for it; or what I am doing is no longer needed.",
 			"dropNo": "I am not: everything else can wait, and I finish this; or I am in a bad way, and what I am doing is just what helps."
@@ -1088,16 +1093,16 @@
 			"sayWords": "What I say",
 			"sayTo": "Who I say it to: {{player}}, {{everyone}}, or someone near me by name",
 			"everyone": "everyone",
-			"plan": "Replace my whole plan with a new one: the few things I am doing next, and how far each of them goes. My hands and feet do only these, and what is left out nobody does. Its words are {{most}} characters at most.",
+			"plan": "Replace my whole plan with a new one: the few things I am doing next, how far each of them goes, and what I keep up. My hands and feet do only these, and what is left out nobody does. Its words are {{most}} characters at most.",
 			"planText": "My plan, in my own words",
 			"write": "Replace one of my sheets of paper with a new one. What was on it is gone. A sheet holds {{most}} characters at most.",
 			"writeDocument": "Which sheet",
 			"writeText": "What is on the sheet",
-			"planTasks": "What I do for the better part of a day ahead, one thing after another, the first of them first, {{entries}} things at most. When all are done my hands and feet are idle",
+			"planTasks": "What I am doing next, one thing after another, the first of them first, {{entries}} things at most. When all are done, I rest; with little to do, write little",
 			"planWhat": "Which thing to do, word for word as under “{{doable}}”",
-			"planAmount": "How many I handle in all: how many I gather, pick up or put in. The number alone. Without it I go on until there is none left to do",
-			"planTimes": "How many times, for things like drinking, sleeping and resting. The number alone. Without it, once",
-			"planUntil": "Until how many there are there, those that others put in among them. Only for putting things in a chest, a fire or a site. The number alone. Mostly not needed"
+			"planAmount": "How many I handle in all: how many I gather, pick up or put in; then it is crossed out. The number alone. Without it I go on until there is none left to do",
+			"planTimes": "How many times, for things like drinking, sleeping and resting; then it is crossed out. The number alone. Without it, once",
+			"planKeep": "How many to keep there, those that others put in among them: when there are fewer my hands and feet top it up, while there are enough they leave it be, and it stays in my plan, never crossed out. Only for putting things in a chest, a fire or a site. The number alone, and no other number with it"
 		},
 		"task": {
 			"use_2": "Drinking from a {{item}}",

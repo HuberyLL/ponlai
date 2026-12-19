@@ -170,6 +170,27 @@ export const MIGRATIONS: Migrations = {
 		return save;
 
 	},
+	// 36 to 37: a thing of a plan that went until so many were in its place keeps so many there, for
+	// good (sim/types.ts Task `keep`): it is never over, so one that was is back in the plan, and it is
+	// counted in its place alone, any number of pieces or times it had beside dropped.
+	36: ( save ) => {
+
+		for ( const thing of ( Array.isArray( save.things ) ? save.things : [] ) as { kind?: unknown; state?: { mind?: { plan?: { tasks?: unknown } } } | null }[] ) {
+
+			const tasks = thing?.kind === 'person' ? thing.state?.mind?.plan?.tasks : undefined;
+			if ( ! Array.isArray( tasks ) ) continue;
+			for ( const task of tasks as ( Record<string, unknown> | null )[] ) {
+
+				if ( ! task || task.until === undefined ) continue;
+				task.keep = task.until;
+				for ( const key of [ 'until', 'over', 'amount', 'times' ] ) delete task[ key ];
+
+			}
+
+		}
+		return save;
+
+	},
 };
 
 /** A parsed save of format `from` brought to format `to` through `chain`; null when a step is

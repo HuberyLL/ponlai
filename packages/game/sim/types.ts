@@ -116,8 +116,9 @@ export interface StoreSeen { items: Items; room: number }
 export interface Recent { event: SimEvent; unread?: true; times?: number }
 
 /** Why a mind is asked: the player spoke to it; its own decision was to speak, or to think, or to
- * think with a need at its critical line (`pressed`); nothing of its plan is left to do (`plan`); or
- * something of its plan could not be done (`stuck`). */
+ * think with a need at its critical line (`pressed`); it has no plan, or its plan has something left
+ * to do and none of it can be done now (`plan`); or something of its plan could not be done
+ * (`stuck`). */
 export type MindReason = 'spoken-to' | 'speak' | 'think' | 'pressed' | 'plan' | 'stuck';
 
 /** What an islander's agent is still to be asked, on two lines that never wait for each other:
@@ -167,17 +168,19 @@ export interface Documents { self: string; origin: string; aim: string }
 export interface Plan { text: string; tasks: Task[] }
 
 /** One thing a plan sets out to do: an activity's id or the beginning of one, and how far it goes:
- * so many times, so many pieces through its own hands, or until so many are in the place (none of
- * them: activities.ts `review`). */
+ * so many times or so many pieces through its own hands, once (none of them), or, standing, so
+ * many kept in the place, whoever put them there (`keep`): activities.ts `review`. */
 export interface Task {
 	what: string;
 	times?: number;
 	amount?: number;
-	until?: number;
+	/** so many are to be kept in the place it brings them to: on the list while there are fewer,
+	 * never over */
+	keep?: number;
 	/** how often it has been done, and the pieces it has handled at it */
 	did: number;
 	got: number;
-	/** it has come as far as it was to: it is not on the list any more */
+	/** it has come as far as it was to: it is not on the list any more (never a standing one) */
 	over?: true;
 }
 
