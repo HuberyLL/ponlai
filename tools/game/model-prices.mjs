@@ -3,16 +3,17 @@
 // Read on 2026-12-18 from https://docs.typesafe.ai/models,
 // https://platform.claude.com/docs/en/about-claude/pricing,
 // https://developers.openai.com/api/docs/pricing and https://ai.google.dev/gemini-api/docs/pricing.
-// `input` is read afresh, `cached` read from the vendor's cache, `stored` written to it, `output`
-// written (thinking included). A model without a row has no price, and a run that could not say what
-// it costs does not start (tools/game/play-game.mjs): add the row first.
+// `input` is read afresh, `cached` read from the vendor's cache, `stored` written to it (at
+// Anthropic for an hour, as packages/game/brain/Models.ts asks), `output` written (thinking
+// included). A model without a row has no price, and a run that could not say what it costs does
+// not start (tools/game/play-game.mjs): add the row first.
 const PRICES = {
 	// until the end of 2026; twice that after
 	'jev-1.16.0': { input: 0.021, output: 0 },
 	// (prompts up to 100,000 tokens)
-	'anthropic:claude-haiku-5-5': { input: 0.1, cached: 0.01, stored: 0.125, output: 0.5 },
-	'anthropic:claude-sonnet-5-5': { input: 2, cached: 0.1, stored: 2.5, output: 10 },
-	'anthropic:claude-opus-5-5': { input: 4, cached: 0.2, stored: 5, output: 20 },
+	'anthropic:claude-haiku-5-5': { input: 0.1, cached: 0.01, stored: 0.2, output: 0.5 },
+	'anthropic:claude-sonnet-5-5': { input: 2, cached: 0.1, stored: 4, output: 10 },
+	'anthropic:claude-opus-5-5': { input: 4, cached: 0.2, stored: 8, output: 20 },
 	'openai:gpt-6-luna': { input: 0.1, cached: 0.01, stored: 0.125, output: 0.5 },
 	'openai:gpt-6.1-terra': { input: 1, cached: 0.05, stored: 1.25, output: 5 },
 	'openai:gpt-6.2-sol': { input: 2, cached: 0.1, stored: 2.5, output: 10 },

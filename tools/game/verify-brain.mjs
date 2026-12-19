@@ -77,6 +77,7 @@ const FAULTS = [
 	[ 'back', 'brain/Reading.ts', '.filter( ( [ , value ] ) => value !== null )', '', /left empty/ ],
 	[ 'asking', 'brain/Brain.ts', ' && ! p.recent.some( ( r ) => r.unread )', '', /once, not twice/ ],
 	[ 'keys', 'brain/Reading.ts', 't.say( \'tool.sayTo\', { player: p.called.player, everyone: t.say( \'tool.everyone\' ) } )', 't.people( p.seen.filter( ( s ) => s.earshot ).map( ( s ) => s.place ) )', /begins the same/ ],
+	[ 'keys', 'brain/Models.ts', ', ttl: \'1h\' as const', '', /marked to be kept/ ],
 	[ 'keys', 'brain/Models.ts', 'text: papers, ...KEPT', 'text: papers', /marked to be kept/ ],
 	[ 'keys', 'brain/Models.ts', ', baseURL: ADDRESSES.anthropic', '', /a key goes to elsewhere/ ],
 	[ 'keys', 'brain/ModelError.ts', 'if ( typeof statusCode === \'number\' ) return new ModelError( model, statusCode );', 'if ( typeof statusCode === \'number\' ) return new ModelError( model, statusCode, String( ( error as Error ).message ) );', /holds the key/ ],
@@ -429,7 +430,7 @@ const parts = {
 
 			await brain.think( { ...seen, mind: { ...seen.mind, model: 'anthropic:claude-haiku-5-5' } }, a.id, [ 'speak' ] );
 			const { tools, system, messages } = JSON.parse( sent );
-			return { text: JSON.stringify( [ tools, system, messages[ 0 ].content[ 0 ] ] ), marks: [ tools.at( - 1 ), system.at( - 1 ), messages[ 0 ].content[ 0 ], messages[ 0 ].content.at( - 1 ) ].map( ( x ) => Boolean( x.cache_control ) ) };
+			return { text: JSON.stringify( [ tools, system, messages[ 0 ].content[ 0 ] ] ), marks: [ tools.at( - 1 ), system.at( - 1 ), messages[ 0 ].content[ 0 ], messages[ 0 ].content.at( - 1 ) ].map( ( x ) => x.cache_control?.ttl ) };
 
 		};
 		const before = await beginning( p );
@@ -439,7 +440,7 @@ const parts = {
 		a.pos = { x: a.pos.x + 30, z: a.pos.z };
 		const after = await beginning( r.perceive( sim, a ) );
 		assert.equal( after.text, before.text, 'what a waking reads begins the same from one moment to another' );
-		assert.deepEqual( after.marks, [ true, true, true, false ], 'what stays the same is marked to be kept, and nothing after it' );
+		assert.deepEqual( after.marks, [ '1h', '1h', '1h', undefined ], 'what stays the same is marked to be kept for an hour, and nothing after it' );
 		assert.ok( ! JSON.stringify( told ).includes( KEY ), 'a recording holds the key' );
 		return 'the decision model and three vendors, each refused twice and cut off once, quoting the key';
 
