@@ -13,7 +13,9 @@ import type { MindReason, Vec2, Villager, Wake } from './types.ts';
 // things follow for each islander it reaches:
 //
 // - It is kept in their recent events (Villager.recent), oldest first, at most RECENT_KEPT: what
-//   falls off the end is forgotten. The event is kept as it is, data alone.
+//   falls off the end is forgotten. The event is kept as it is, data alone. An activity that ends
+//   as it ended before takes the place of that time and counts it (`times`): one who goes back and
+//   forth all day remembers that, and what else there was. So does the last time it thought.
 // - Their agent is to be asked what they do next (`Wake.due`; asked by Sim.ts), once however many
 //   events came since. Beside having nothing under way at all, this is the only thing that has an
 //   agent asked: nothing polls. What an islander did itself with its mind (said a line, wrote a
@@ -35,6 +37,8 @@ import type { MindReason, Vec2, Villager, Wake } from './types.ts';
 // The player's words are kept until the islander's mind has read them (`unread`), even past
 // RECENT_KEPT, and have the mind asked at once (Wake.mind), where its agent has one
 // (agent.ts `Agent.think`).
+//
+// Whose death an islander perceived they know for good (`knownDead`), past the events they keep.
 //
 // A store is open only to someone at it, who then remembers what it held (`seeStores`,
 // Villager.stores): what they go by until they come back to it, whoever was there meanwhile.
@@ -66,6 +70,8 @@ const PERCEIVED: Readonly<Record<SimEventKind, { by: readonly Sense[]; quiet?: r
 	finished: { by: [ 'self' ] },
 	planned: { by: [ 'self' ] },
 	wrote: { by: [ 'self' ], quiet: [ 'self' ] },
+	overran: { by: [ 'self' ], quiet: [ 'self' ] },
+	thought: { by: [ 'self' ], quiet: [ 'self' ] },
 	// what an activity is made of, and what it took from the land: it ends as a whole (`finished`)
 	chose: { by: [] },
 	began: { by: [] },
@@ -141,13 +147,26 @@ export function perceiveEvent( sim: Sim, e: SimEvent ): void {
 		const sense = senseOf( sim, v, e );
 		if ( ! sense ) continue;
 		const forMind = e.kind === 'said' && e.who === 'player' && sim.agent?.think !== undefined;
-		v.recent.push( forMind ? { event: e, unread: true } : { event: e } );
+		v.recent.push( forMind ? { event: e, unread: true } : { event: e, ...again( v, e ) } );
 		forget( v );
+		if ( e.kind === 'died' ) v.knownDead.push( e.who );
 		if ( forMind ) wakeMind( v, 'spoken-to' );
 		if ( quiet?.includes( sense ) || ( sense === 'known' && ! isAware( v ) ) || ( e.kind === 'finished' && e.outcome === 'interrupted' ) ) continue;
 		v.wake.due = true;
 
 	}
+
+}
+
+// how often an activity has ended this way by now; the last time before, and the last thought before
+// another, are taken out of what is kept
+function again( v: Villager, e: SimEvent ): { times?: number } {
+
+	if ( e.kind !== 'finished' && e.kind !== 'thought' ) return {};
+	const same = v.recent.findIndex( ( { event: o } ) => o.kind === 'finished' && e.kind === 'finished' ? o.does === e.does && o.outcome === e.outcome && o.reason === e.reason && JSON.stringify( o.args ) === JSON.stringify( e.args ) : o.kind === e.kind );
+	if ( same < 0 ) return {};
+	const [ { times = 1 } ] = v.recent.splice( same, 1 );
+	return e.kind === 'finished' ? { times: times + 1 } : {};
 
 }
 

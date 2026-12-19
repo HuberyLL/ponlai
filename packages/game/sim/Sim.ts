@@ -29,7 +29,7 @@ import type { StateDef } from './registry.ts';
 import type { Abilities, Ability } from './abilities.ts';
 import { buildingKind } from './registry.ts';
 import { SECONDS_PER_GAME_DAY, SECONDS_PER_YEAR, WALK_SPEED } from './types.ts';
-import type { BuildingState, EntityId, IslandInput, PileState, SimSave, SimState, Vec2, Villager } from './types.ts';
+import type { BuildingState, EntityId, IslandInput, PileState, SimSave, SimState, SimSystems, Vec2, Villager } from './types.ts';
 import type { Body, Sex } from '../../island/land.ts';
 // the game's content: it registers its definitions, which the simulation reads (registry.ts)
 import './content/index.ts';
@@ -78,13 +78,15 @@ import './content/index.ts';
 // (SimState.systems.life.dead), and ids are never reused; what it carried falls on the ground where
 // it stood (piles.ts).
 
-// the islanders' names by sex, the first that no living islander holds: Chinese, the language the
+// the islanders' names by sex, the first that no islander ever held: Chinese, the language the
 // interface is written in (docs/design/ui.md); a name is content kept in the save, not a word of the
 // interface's catalogue (ui/i18n/)
 const NAMES: Readonly<Record<Sex, readonly string[]>> = {
 	male: [ '阿凯', '阿木', '石头', '阿海', '竹生', '阿林' ],
 	female: [ '小禾', '阿青', '阿月', '小满', '阿岚', '阿珠' ],
 };
+/** what the player and the islanders together are called, where a new game is given no names */
+export const CALLED: Readonly<SimSystems[ 'names' ]> = { player: '岛主', people: '岛民' };
 // the ages of the islanders a game starts with, and of those the debug panel adds (years)
 const GROWN = [ 20, 35 ] as const;
 // islanders after the first stand round the island's middle a golden angle apart
@@ -168,7 +170,10 @@ export class Sim {
 		if ( k < 0 ) throw new Error( 'No open ground near the island\'s centre' );
 		const p = grid.centreOf( k );
 		const count = n + state.systems.life.dead.length;
-		const pool = NAMES[ sex ], name = pool.find( ( x ) => ! state.villagers.some( ( v ) => v.name === x ) ) ?? pool[ count % pool.length ];
+		// (a name is one person's for good, the dead's too: past the list, a number tells them apart)
+		const pool = NAMES[ sex ], held = new Set( [ state.systems.names.player, ...[ ...state.villagers, ...state.systems.life.dead ].map( ( v ) => v.name ) ] );
+		let name = pool.find( ( x ) => ! held.has( x ) );
+		for ( let i = 2; name === undefined; i ++ ) name = pool.map( ( x ) => `${ x }${ i }` ).find( ( x ) => ! held.has( x ) );
 		const id = `v${ count + 1 }`;
 		// the core fields, then the body's declared keys (body.ts), the needs first
 		const v = {
@@ -568,6 +573,8 @@ export class Sim {
 
 			wake.thinking = [];
 			for ( const r of given ) delete r.unread;
+			// (that it thought is something it remembers, whatever came of it: else it would want to again)
+			if ( this.villager( id ) ) this.emit( { kind: 'thought', tick: this.state.systems.clock.tick, who: id } );
 			return act( this, id, calls, 'mind' );
 
 		}, () => {
@@ -662,11 +669,11 @@ export class Sim {
 
 /** A new game on an island: its islanders standing near the island's centre, facing it, a man, a
  * woman and one of either, grown (`bodies` gives others: the `bodies` URL option, Game.ts). */
-export function newGame( input: IslandInput, options: { seed?: number; startHour?: number; bodies?: readonly Body[]; language?: string } = {} ): Sim {
+export function newGame( input: IslandInput, options: { seed?: number; startHour?: number; bodies?: readonly Body[]; language?: string; names?: SimSystems[ 'names' ] } = {} ): Sim {
 
 	const seed = ( options.seed ?? 1 ) >>> 0;
 	const sim = new Sim( {
-		systems: { clock: { tick: 0, startHour: options.startHour ?? 8 }, rng: { seed, state: seed }, weather: startWeather( seed, 0 ), life: { dead: [] }, buildings: { placed: {} }, piles: { made: 0 }, resources: { amounts: {} }, marks: { list: [] }, language: { tag: options.language ?? 'zh-CN' } },
+		systems: { clock: { tick: 0, startHour: options.startHour ?? 8 }, rng: { seed, state: seed }, weather: startWeather( seed, 0 ), life: { dead: [] }, buildings: { placed: {} }, piles: { made: 0 }, resources: { amounts: {} }, marks: { list: [] }, language: { tag: options.language ?? 'zh-CN' }, names: { ...options.names ?? CALLED } },
 		villagers: [], buildings: [], piles: [],
 	}, input );
 	const bodies: readonly Partial<Body>[] = options.bodies?.length ? options.bodies : [ { sex: 'male' }, { sex: 'female' }, {} ];

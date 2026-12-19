@@ -29,6 +29,7 @@ Concepts that several tools share have reference pages of their own:
   keyboard shortcuts and the island camera's controls.
 - [URL options](url-options.md): the app's query options.
 - [Frame profiler](profile-frame.md): the long part of the profiler's manual.
+- [Play tool](play-game.md): the long part of the play tool's manual.
 - [Sea-life check](sea-life-check.md): the long part of `verify-sea-life`'s manual.
 - The parity method (when a comparison is byte-exact, how a tolerance is set, how the reference
   library is used): `tools/kit/parity/README.md`.
@@ -174,6 +175,8 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | How an islander's needs, body temperature, health and states run over a game, as a chart; several runs on one | `tools/game/plot-curves.mjs` |
 | The game's simulation, session and rules' structure | `tools/game/verify-game.mjs` |
 | What an islander can do now and what it perceives, when its agent is asked and what becomes of a late answer, speaking, its documents and plan | `tools/game/verify-agent.mjs` |
+| What the islanders' brain gives its models to read, what it makes of their answers, its keys kept out of errors and recordings, a recorded game played again | `tools/game/verify-brain.mjs` |
+| How often small scenes come out as hoped with the islanders' brain | `tools/game/play-cards.mjs` |
 | An islander's body: attributes, abilities, states, health and causes of death | `tools/game/verify-islanders.mjs` |
 | The game's weather as a rule: the render pipeline's chain taken alike, the forecast coming true, the weather and the air the same after a load, the air through a front, the record's skies | `tools/game/verify-weather-rules.mjs` |
 | Whether the game's page shows the rules' weather as its clock runs, and holds a weather the address sets | `tools/game/verify-game-sky.mjs` |

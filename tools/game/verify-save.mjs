@@ -63,7 +63,8 @@
 //   it (a chain without the step, a step that keeps everything, one that drops too much). Its step
 //   from 33: the words an islander had heard and the gifts it had noticed are recent events, the
 //   game's language is named, and the rest of what decides for it is filled in as a new islander's;
-//   it loads and plays on, and planted faults fail it. A campfire's fuel (its `stored`) is kept
+//   it loads and plays on, and planted faults fail it. Its step from 34: the player and the
+//   islanders together are called what a new game calls them. A campfire's fuel (its `stored`) is kept
 //   through a save and a load and burns alike after. What a save over the slot keeps aside first
 //   (`backupKey`): a save carried from an older format and one this build cannot read; never one of
 //   the current format.
@@ -365,7 +366,7 @@ function unkept( value, path = '' ) {
 	assert.deepEqual( Object.keys( file ), [ 'format', 'game', 'world', 'mods', 'systems', 'things', 'record' ], 'the file\'s keys in their order' );
 	assert.deepEqual( file.mods, [] );
 	assert.equal( JSON.stringify( file.systems ), JSON.stringify( sim.state.systems ), 'the systems as the simulation keeps them' );
-	assert.deepEqual( Object.keys( file.systems ), [ 'clock', 'rng', 'weather', 'life', 'buildings', 'piles', 'resources', 'marks', 'language' ] );
+	assert.deepEqual( Object.keys( file.systems ), [ 'clock', 'rng', 'weather', 'life', 'buildings', 'piles', 'resources', 'marks', 'language', 'names' ] );
 	assert.deepEqual( file.things.map( ( t ) => [ t.id, t.kind ] ), [ ...sim.state.villagers.map( ( v ) => [ v.id, 'person' ] ), ...sim.state.buildings.map( ( b ) => [ b.id, b.kind ] ), ...sim.state.piles.map( ( p ) => [ p.id, 'pile' ] ) ], 'the islanders, then the buildings, then the piles, as things' );
 	for ( const t of file.things ) assert.deepEqual( Object.keys( t ), [ 'id', 'kind', 'state' ] );
 	const v = sim.state.villagers[ 0 ], b = sim.state.buildings[ 0 ], pile = sim.state.piles.at( - 1 );
@@ -687,7 +688,7 @@ class Storage {
 
 // ------------------------------------------------------------------ the game's own steps
 
-// A save of today's as one of 33 would hold it: no language, and of each islander no recent events
+// A save of today's as one of 33 would hold it: no language or names, and of each islander no recent events
 // but the words heard and the gifts taken (`noticed`), and none of what a load fills in (`FILLED`:
 // sim/body.ts fillBody). `as34` is what the step from 33 makes of it again, before a load.
 const FILLED = [ 'activity', 'couldNot', 'stores', 'wake', 'speech', 'mind' ];
@@ -707,6 +708,7 @@ function as34( save ) {
 function as33( save ) {
 
 	delete as34( save ).systems.language;
+	delete save.systems.names;
 	for ( const { state } of people( save ) ) {
 
 		state.noticed = state.recent.map( ( { event: e } ) => e.kind === 'said' ? { who: e.who, tick: e.tick, said: e.words } : { who: e.who, tick: e.tick, gave: { [ e.item ]: e.count } } );
@@ -919,6 +921,32 @@ function carried32( chain ) {
 	];
 	for ( const [ fault, why, expected ] of faults ) assert.match( String( why ), expected, `the step from 33 checked with ${ fault } fails for it` );
 	console.log( `steps: a save of 33 carried to ${ SAVE_FORMAT }, the words and the gift noticed kept as recent events, loaded and played on a day; planted faults fail it (${ faults.map( ( f ) => f[ 1 ] ).join( '; ' ) })` );
+
+}
+
+// 34 to 35: what the islanders call the player and themselves, as a new game has it.
+{
+
+	const session = new Session( input, new StandInAgent() );
+	session.install( newGame( input, { seed: 31 } ) );
+	const today = session.save( VERSION ), old = JSON.parse( today );
+	delete old.systems.names;
+	old.format = 34;
+	const carried = inspectSave( JSON.stringify( old ) );
+	assert.equal( carried.kind, 'readable', 'a save of 34 is carried to the current format' );
+	assert.deepEqual( carried.save, JSON.parse( today ), 'and comes out as the game it was made from' );
+	const unnamed = inspectSave( JSON.stringify( old ), { chain: { ...MIGRATIONS, 34: ( save ) => save }, knows: knowsThing } );
+	assert.equal( unnamed.why, 'broken', 'a step that names nobody is caught' );
+	// of two alike in an older save the second gets a number
+	const twice = JSON.parse( JSON.stringify( old ) ), people = twice.things.filter( ( x ) => x.kind === 'person' ), [ first, second ] = people;
+	second.state.name = first.state.name;
+	assert.deepEqual( inspectSave( JSON.stringify( twice ) ).save.things.filter( ( x ) => x.kind === 'person' ).slice( 0, 2 ).map( ( x ) => x.state.name ), [ first.state.name, `${ first.state.name }2` ], 'no name is carried twice' );
+	// given names are kept, and no islander gets one another has or had, the player's included
+	const sim = newGame( input, { names: { player: '阿海', people: '海民' } } );
+	for ( let i = 0; i < 30; i ++ ) sim.addIslander( { sex: 'male' } );
+	const all = sim.state.villagers.map( ( v ) => v.name );
+	assert.ok( new Set( all ).size === all.length && ! all.includes( '阿海' ), 'every name is one person\'s' );
+	console.log( `steps: a save of 34 carried to ${ SAVE_FORMAT } with what the player is called; ${ all.length } islanders, no name twice` );
 
 }
 

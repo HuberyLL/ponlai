@@ -26,6 +26,9 @@ export type Migration = ( save: Record<string, unknown> ) => Record<string, unkn
 /** format n to its step to n + 1 */
 export type Migrations = Readonly<Record<number, Migration>>;
 
+// what the player and the islanders are called in a game from before names were saved (34 to 35)
+const FIRST_CALLED = { player: '岛主', people: '岛民' };
+
 /** The game's chain. */
 export const MIGRATIONS: Migrations = {
 	// 28 to 29: the weather became the rules' (sim/weather.ts), saved under `systems.weather`. A game
@@ -126,6 +129,26 @@ export const MIGRATIONS: Migrations = {
 			state.recent = noticed.flatMap( ( { who, tick, said, gave } ): { event: object }[] => said !== undefined ? [ { event: { kind: 'said', tick, who, words: said } } ]
 				: Object.entries( gave ?? {} ).map( ( [ item, count ] ) => ( { event: { kind: 'gave', tick, who, to: thing.id, item, count } } ) ) );
 			delete state.noticed;
+
+		}
+		return save;
+
+	},
+	// 34 to 35: what the islanders call the player and themselves is the game's (`systems.names`), and
+	// no name is given twice: of those alike, the dead's and the living's together, the first keeps it
+	// and the next get a number.
+	34: ( save ) => {
+
+		const systems = save.systems as { names?: unknown } | undefined;
+		if ( systems ) systems.names = { ...FIRST_CALLED };
+		const dead = ( save.systems as { life?: { dead?: unknown } } | undefined )?.life?.dead, held = new Set<unknown>( [ FIRST_CALLED.player ] );
+		const living = ( Array.isArray( save.things ) ? save.things as { kind?: unknown; state?: unknown }[] : [] ).filter( ( thing ) => thing?.kind === 'person' ).map( ( thing ) => thing.state );
+		for ( const body of [ ...Array.isArray( dead ) ? dead : [], ...living ] as ( { name?: unknown } | null )[] ) {
+
+			if ( ! body || typeof body.name !== 'string' ) continue;
+			const { name } = body;
+			for ( let n = 2; held.has( body.name ); n ++ ) body.name = `${ name }${ n }`;
+			held.add( body.name );
 
 		}
 		return save;

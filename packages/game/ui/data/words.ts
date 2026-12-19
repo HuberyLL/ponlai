@@ -1,11 +1,11 @@
-import { activityId } from '../../sim/activities.ts';
-import { BAG, GROUND } from '../../sim/content/carrying.ts';
 import { pileKind } from '../../sim/piles.ts';
 import { yieldOf } from '../../sim/registry.ts';
 import type { Sim } from '../../sim/Sim.ts';
 import type { Villager } from '../../sim/types.ts';
-import { lookup, t } from '../i18n/i18n.ts';
+import { wordsIn } from '../i18n/catalogue.ts';
+import { locale, lookup, t } from '../i18n/i18n.ts';
 import type { UiShared } from '../Shared.ts';
+import { activitySentence } from './activities.ts';
 
 // What the interface says in words for the simulation's states, places, items and refusals.
 //
@@ -14,8 +14,8 @@ import type { UiShared } from '../Shared.ts';
 // reasons a placement is refused. The simulation speaks English to the agent (its tools, reasons
 // and ids); the player reads the catalogue's words for them (i18n/zh-CN.json `doing`, `place`,
 // `item`, `build.refusal`), and anything without a row there shows as the simulation says it. What
-// it can set out to do has a sentence here too (`activityWords`), in the catalogue under
-// `activity`, so whoever decides for the islanders reads the words the player does. A place is
+// it can set out to do has a sentence too (`activityWords`: activities.ts), so whoever decides for
+// the islanders reads the words the player does. A place is
 // named by what it is: a building by its kind's name, an islander by their name, a resource of the
 // land by its kind (`place_kind`), a pile by what lies there.
 
@@ -44,16 +44,14 @@ export function placeName( sim: Sim, id: unknown, building: ( kind: string ) => 
 }
 
 /** An activity (sim/activities.ts) in a sentence, the same words wherever one is told: what an
- * islander is doing, what it can do. Its kind's row of the catalogue (`activity`), one for each
- * use, way and length, and for each source, where they read apart; without a row, its id. */
+ * islander is doing, what it can do (activities.ts `activitySentence`). */
 export function activityWords( sim: Sim, { does, args }: { does: string; args: Readonly<Record<string, string>> }, building: ( kind: string ) => string ): string {
 
-	const id = activityId( does, args ), how = args.use ?? args.way ?? args.length;
-	const source = args.from === undefined || args.from === BAG || args.from === GROUND ? args.from : 'store';
-	const row = ( kind: string ) => `activity.${ does }.${ source === undefined ? kind : how === undefined ? source : `${ kind }.${ source }` }`;
-	const r = sim.resources.get( args.place ), y = args.way === undefined ? undefined : yieldOf( r?.kind ?? args.place, args.way );
-	const values = { place: r ? t( 'activity.marked', { place: markedName( sim, r, args.way ) } ) : oneOf( sim, args.place, building ), item: itemName( args.item ?? y?.item ?? '' ), from: oneOf( sim, args.from, building ) };
-	return lookup( row( how ?? ( args.place === GROUND ? GROUND : 'other' ) ), lookup( row( 'other' ), id, values ), values );
+	return activitySentence( wordsIn( locale ), { does, args }, {
+		resource: ( place ) => sim.resources.get( place )?.kind,
+		marked: ( place, way ) => markedName( sim, sim.resources.get( place )!, way ),
+		place: ( place ) => oneOf( sim, place, building ),
+	} );
 
 }
 

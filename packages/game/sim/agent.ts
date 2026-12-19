@@ -2,6 +2,8 @@ import { ACTIONS, refuse, run } from './actions.ts';
 import type { Tool } from './actions.ts';
 import { choicesFor, choose, interruptActivity } from './activities.ts';
 import type { Choice } from './activities.ts';
+import { ATTRIBUTES, attributeNow } from './attributes.ts';
+import type { Attributes } from './attributes.ts';
 import { timeOf } from './clock.ts';
 import type { GameTime } from './clock.ts';
 import type { SimEvent } from './events.ts';
@@ -13,13 +15,13 @@ import { placesAt, placesFor } from './places.ts';
 import type { Place } from './places.ts';
 import { itemKinds, needs } from './registry.ts';
 import { nearestResources, resourcePlace } from './resources.ts';
-import { SIGHT } from './senses.ts';
+import { EARSHOT, SIGHT } from './senses.ts';
 import { suppliesKnown } from './supply.ts';
 import { comingTo, onPlaces, workOf } from './work.ts';
 import type { Work } from './work.ts';
 import { checkArgs } from './schema.ts';
 import type { Sim } from './Sim.ts';
-import type { ActionCall, ActionResult, EntityId, Items, Mind, MindReason, Villager } from './types.ts';
+import type { ActionCall, ActionResult, EntityId, Items, Mind, MindReason, SimSystems, Villager } from './types.ts';
 
 // What stands between the rules and what decides for the islanders: perception, questions, entrance.
 //
@@ -64,7 +66,7 @@ import type { ActionCall, ActionResult, EntityId, Items, Mind, MindReason, Villa
 // buildings that run on one, which show whether they run, what they hold of it and what they lack
 // (supply.ts); the places stood at and their open `do` options; what happened to it and round it
 // lately (`recent`: senses.ts), the last of it what it is asked about, and the names of those it
-// tells of; what its mind keeps (mind.ts); the body as one feels it: its needs and its health as
+// tells of, the player's among them (`called`), and the islanders' sexes (`sexes`); what its mind keeps (mind.ts); the body as one feels it: its needs and its health as
 // whole numbers, how warm it feels (FEELS: a word for where its body temperature stands, never the
 // number), the states it is in by id (states.ts), its bag, what the bag weighs and what it can
 // carry (kilograms to a tenth: items.ts) and the action under way; and what it can do now (`can`).
@@ -78,7 +80,8 @@ export type ToolCall = ActionCall;
  * progress and what it still needs; what a store holds, or held when one was last there
  * (`remembered`); a pile's items; a person's name, age and what they are doing; what a resource
  * gives, by each way of taking, and who is going to it or at it; who is going to a building or at
- * it, what others are bringing to it). A building also tells the `do` options it offers (`offers`),
+ * it, what others are bringing to it). A person near enough for words to carry is in `earshot`. A
+ * building also tells the `do` options it offers (`offers`),
  * and one out of sight is `far`. */
 export interface SeenPlace {
 	place: string;
@@ -86,21 +89,22 @@ export interface SeenPlace {
 	shows?: Record<string, unknown>;
 	offers?: string[];
 	far?: true;
+	earshot?: true;
 }
 
 /** The game's time of a tick: the day counted from 1, and the time of day to the minute. */
 export type PerceivedTime = GameTime;
 
 /** Something that happened to an islander or round it (senses.ts), when; `unread`: words of the
- * player's its mind has not read yet. */
-export interface RecentEvent { time: PerceivedTime; event: SimEvent; unread?: true }
+ * player's its mind has not read yet; `times`: how often by now, where more than once. */
+export interface RecentEvent { time: PerceivedTime; event: SimEvent; unread?: true; times?: number }
 
 /** What an islander perceives. */
 export interface Perception {
 	/** the day counted from 1, and the time of day to the minute */
 	time: PerceivedTime;
-	/** who it is: its age in whole years */
-	self: { id: EntityId; name: string; sex: Villager[ 'sex' ]; age: number };
+	/** who it is: its age in whole years, its attributes as they are now (attributes.ts), whole */
+	self: { id: EntityId; name: string; sex: Villager[ 'sex' ]; age: number; attributes: Attributes };
 	/** what is in sight and what it knows of, the nearest first */
 	seen: SeenPlace[];
 	/** the work known to everyone: the unfinished sites, then the player's marks (work.ts) */
@@ -115,8 +119,15 @@ export interface Perception {
 	atHand: { place: string; options: string[] }[];
 	/** what happened to it and round it, oldest first: the last is what it is asked about */
 	recent: RecentEvent[];
-	/** the islanders' names by id, the dead's included */
+	/** the islanders' names by id, the dead's included, and those of them it knows to be dead */
 	names: Record<EntityId, string>;
+	/** whether each of them is a man or a woman, by id */
+	sexes: Record<EntityId, Villager[ 'sex' ]>;
+	dead: EntityId[];
+	/** the activity under way, whether or not its plan still has it on the list; null: none */
+	activity: { does: string; args: Record<string, string> } | null;
+	/** what the islanders call the player, and themselves together */
+	called: SimSystems[ 'names' ];
 	/** its documents and its plan (mind.ts), and the language it writes in (a tag: zh-CN) */
 	mind: Mind;
 	language: string;
@@ -194,7 +205,9 @@ function sense( sim: Sim, body: Villager ): Perception {
 		let shows = place.shows( isHere );
 		if ( ! buildings.has( place.id ) ) {
 
-			found.push( { at: place, as: shows ? { place: place.id, kind: place.kind, shows } : { place: place.id, kind: place.kind } } );
+			const as: SeenPlace = shows ? { place: place.id, kind: place.kind, shows } : { place: place.id, kind: place.kind };
+			if ( sim.villager( place.id ) && place.distance( body.pos ) <= EARSHOT ) as.earshot = true;
+			found.push( { at: place, as } );
 			continue;
 
 		}
@@ -234,14 +247,18 @@ function sense( sim: Sim, body: Villager ): Perception {
 	const clock = sim.state.systems.clock;
 	return structuredClone( {
 		time: timeOf( clock.tick, clock.startHour ),
-		self: { id: body.id, name: body.name, sex: body.sex, age: Math.floor( ageOf( body, clock.tick ) ) },
+		self: { id: body.id, name: body.name, sex: body.sex, age: Math.floor( ageOf( body, clock.tick ) ), attributes: Object.fromEntries( ATTRIBUTES.map( ( id ) => [ id, Math.round( attributeNow( body, id, clock.tick ) ) ] ) ) as Attributes },
 		seen,
 		work: workOf( sim, on, body.id ),
 		answers: answersOf(),
 		supplies: suppliesKnown(),
 		atHand: here.map( ( p ) => ( { place: p.id, options: Object.keys( p.options ).filter( ( o ) => p.options[ o ].open( sim ) ) } ) ),
-		recent: body.recent.map( ( { event, unread } ) => unread ? { time: timeOf( event.tick, clock.startHour ), event, unread } : { time: timeOf( event.tick, clock.startHour ), event } ),
+		recent: body.recent.map( ( { event, ...more } ) => ( { time: timeOf( event.tick, clock.startHour ), event, ...more } ) ),
 		names: Object.fromEntries( [ ...sim.state.villagers, ...sim.state.systems.life.dead ].map( ( v ) => [ v.id, v.name ] ) ),
+		sexes: Object.fromEntries( [ ...sim.state.villagers, ...sim.state.systems.life.dead ].map( ( v ) => [ v.id, v.sex ] ) ),
+		dead: body.knownDead,
+		activity: body.activity && { does: body.activity.does, args: body.activity.args },
+		called: sim.state.systems.names,
 		mind: body.mind,
 		language: sim.state.systems.language.tag,
 		body: { ...perceivedNeeds( body ), health: Math.round( body.health ), feels: feeling( body.temperature ), states: sim.statesOf( body ).map( ( s ) => s.id ), bag: body.bag, load: tenth( weightOf( body.bag ) ), loadLimit: tenth( sim.loadLimit( body ) ), doing: body.action?.call ?? null },

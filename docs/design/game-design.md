@@ -152,11 +152,11 @@ death. Perception shows the states held (`packages/game/sim/states.ts`, the stat
 
 ### Sleep
 
-Energy falls while awake. An islander sleeps on the ground wherever they stand, until rested, for
-the hours they choose (a night's sleep runs on past rested), or until they do something else.
-Nothing makes them sleep: staying up costs slower work, then health
-(`packages/game/sim/content/sleep.ts`). A body that sleeps cold rests more slowly: chilled, at
-three quarters of the rate; cold, at half (`packages/game/sim/content/condition.ts`).
+Energy falls while awake. An islander sleeps on the ground wherever they stand: by day until rested,
+by night to the morning or until rested, whichever is later, or until they do something else.
+One who is rested does not fall asleep by day. Nothing makes them sleep: staying up costs slower
+work, then health (`packages/game/sim/content/sleep.ts`). A body that sleeps cold rests more slowly:
+chilled, at three quarters of the rate; cold, at half (`packages/game/sim/content/condition.ts`).
 
 A bed is a building of four logs and three culms that one islander at a time sleeps in. Off the
 ground it gives energy back half as fast again, so its sleeper can rise an hour earlier and still
@@ -299,7 +299,8 @@ is a place that moves, and offers its options to whoever stands beside them.
   they carry, and one who cannot carry it all refuses the whole gift, which stays with the giver.
   The one given to notices who gave them what.
 - **Following**: `do( follow )` beside someone keeps a step or two behind them wherever they walk,
-  until a new action replaces it or the one followed is gone.
+  for the hours asked, or until a new action replaces it or the one followed is gone. An islander
+  who chooses to follow someone does so for an hour.
 
 ### Building
 
@@ -444,7 +445,8 @@ An islander perceives what a person would, not the world's state:
 - **recent**: what happened to them and round them lately, oldest first
   ([What reaches an islander](#what-reaches-an-islander)).
 - **can**: what they can do now ([What an islander can do](#what-an-islander-can-do)).
-- **themself**: who they are, their documents and their plan ([The mind](#the-mind)).
+- **themself**: who they are, their documents and their plan ([The mind](#the-mind)), and what the
+  islanders call the player and themselves.
 - **the body**: the needs and health as numbers, how warm they feel as a word (freezing, chilly,
   comfortable, warm, overheated), the states they are in, the bag's contents, what it weighs and
   what they can carry (kilograms to a tenth), and what they are doing.
@@ -461,6 +463,8 @@ happened. What they said or wrote themself is kept and has nobody asked.
 - Someone asleep hears and sees nothing, the player's words included; their own body still wakes
   whoever decides for them.
 - A need reaches them as it crosses the line where it starts to harm their work, not as it falls.
+- Whose death they perceived they know for good. Of one whose death nobody near them saw, they know
+  only that they cannot see them.
 - The player's words reach those they are for wherever they are. They are kept until the islander's
   mind has answered, whatever else happens, and the mind is asked at once.
 
@@ -470,18 +474,40 @@ Each islander keeps, and the save with them (`packages/game/sim/mind.ts`):
 
 - Three documents they write about themself: who they are, where they come from, where they are
   going. They start empty, hold 2,000 characters each, and nobody else writes them.
+- A name, given once and never changed or given again, because the language model knows people by
+  their names in the text it reads. What the islanders call the player and themselves is fixed when
+  the game begins, for the same reason.
 - A plan: up to 1,000 characters in words, with what they will not do for now and what they put
   first. The list leaves out the one and begins with the other, so a plan holds where advice would
   not. Waiting is never left out.
 
-Only a mind says, plans and writes. The game has no mind in it yet: the stand-in has none, so the
-player's words are heard and go unanswered.
+What does not fit is not kept, the old text stands, and the islander knows it.
+
+Only a mind says, plans and writes.
+
+### The brain
+
+The brain that decides for the islanders (`packages/game/brain/`) is two models. A decision model
+answers three questions each time an islander is asked: which thing on the list to do next, whether
+they have something to say, and whether they want to think. A language model is the mind, asked when
+the decision model says so, and always when the player speaks. Each islander may have a language
+model of their own.
+
+- Nothing in the code prefers one thing to do over another. What the plan puts first stands first;
+  the rest is in a new order each time, because a decision model leans to what it reads first.
+- Everything the models read is in the first person, in the islander's own words and the language
+  the game began in. What is felt is told as a person would tell it, never as a number.
+- Islanders answer each other only if the decision model has them speak, so talk ends by itself.
+- All the wording is in the catalogues (`packages/game/ui/i18n/`, `mind`).
+
+The brain runs in the play tool ([Play tool](../reference/play-game.md#trying-the-brain)). The game's
+page still plays the stand-in, which has no mind, so there the player's words go unanswered.
 
 ### The stand-in
 
-Until their minds are made, a few plain rules pick from the same list for all the islanders
-(`packages/game/sim/standin.ts`). They go on with what they are doing unless a need turns critical.
-Otherwise, the first that finds something:
+On the page, in the checks and in the test mode, a few plain rules pick from the same list for all
+the islanders (`packages/game/sim/standin.ts`). They go on with what they are doing unless a need
+turns critical. Otherwise, the first that finds something:
 
 1. Eat or drink once a need has fallen by what one piece gives: one carried, else off the ground,
    else out of a store, else picked. With no room to carry one, put something else down first.

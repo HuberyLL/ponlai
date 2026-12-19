@@ -57,8 +57,7 @@
 //
 // Planted faults: each promise is shown to fail. The rules are loaded again with one line of their
 // source changed (FAULTS: the file, the text and what stands in its place), and the part must fail
-// with the message named, or the tool does. A fault whose text is no longer in the file once fails
-// too.
+// with the message named, or the tool does (planted-faults.mjs).
 //
 // Output: on stdout a line per part with what it measured, a line for the planted faults, then
 // `verify-agent: all checks passed` with the count of assertions. A failed assertion prints node's
@@ -70,10 +69,10 @@
 // Exit codes: 0 every assertion holds; 1 one failed or an error; 2 a bad option.
 import '../kit/help.mjs';
 import '../kit/qos.mjs';
-import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { assert, assertions } from '../kit/assert-count.mjs';
-import { HOUR, farthestOpen, importCatalogues, input, placeFirst, supply } from './game-fixture.mjs';
+import { assert } from '../kit/assert-count.mjs';
+import { HOUR, farthestOpen, input, placeFirst, supply } from './game-fixture.mjs';
+import { checkParts } from './planted-faults.mjs';
 
 const GAME = new URL( '../../packages/game/', import.meta.url ).href;
 
@@ -105,6 +104,7 @@ const FAULTS = [
 	[ 'grove', 'sim/content/take.ts', '{ end: \'interrupted\', reason', '{ end: \'failed\', reason', /marked again/ ],
 	[ 'reach', 'sim/senses.ts', 'export const EARSHOT = 15;', 'export const EARSHOT = 19;', /said reaches/ ],
 	[ 'reach', 'sim/senses.ts', 'return call?.tool !== \'do\' || ! isUnaware', 'return true || ! isUnaware', /asleep/ ],
+	[ 'reach', 'sim/senses.ts', '{ event: e, ...again( v, e ) }', '{ event: e }', /remembered once/ ],
 	[ 'reach', 'sim/senses.ts', 'wrote: { by: [ \'self\' ], quiet: [ \'self\' ] }', 'wrote: { by: [ \'self\' ] }', /wrote has .* asked/ ],
 	[ 'waking', 'sim/Sim.ts', '		v.wake.due = false;\n', '', /nobody asks/ ],
 	[ 'waking', 'sim/senses.ts', '		v.wake.due = true;\n', '', /asked for what happened/ ],
@@ -118,43 +118,16 @@ const FAULTS = [
 	[ 'player', 'sim/Sim.ts', 'line === \'mind\' && ! Array.isArray( answer )', 'false', /no answer at all/ ],
 	[ 'player', 'Session.ts', 'if ( ticks === 0 ) this.sim.wakeMinds();', '', /in a pause/ ],
 	[ 'speech', 'sim/speech.ts', '	v.speech.until = tick + spokenFor( words );\n', '', /five lines wait/ ],
+	[ 'speech', 'sim/speech.ts', 'to === undefined || to === \'player\' || sim.villager( to )', 'true', /to the dead/ ],
 	[ 'speech', 'sim/speech.ts', 'sim.state.systems.clock.tick < v.speech.until || ! isAware( v )', 'sim.state.systems.clock.tick < v.speech.until', /on waking/ ],
 	[ 'mind', 'sim/agent.ts', 'from === \'mind\' && ! tool.mind', 'false', /never moves the body/ ],
 	[ 'mind', 'sim/mind.ts', 'if ( length( text ) > DOCUMENT_MOST )', 'if ( false )', /a document too long/ ],
 	[ 'mind', 'sim/senses.ts', 'planned: { by: [ \'self\' ] }', 'planned: { by: [ \'self\' ], quiet: [ \'self\' ] }', /a new plan has/ ],
-	[ 'words', 'ui/data/words.ts', 'args.use ?? args.way ?? args.length;', 'args.way ?? args.length;', /reads as its id|read alike/ ],
+	[ 'words', 'ui/data/activities.ts', 'args.use ?? args.way ?? args.length;', 'args.way ?? args.length;', /reads as its id|read alike/ ],
 	[ 'words', 'ui/data/words.ts', 'same.length > 1 && n >= 0 ?', 'false ?', /read alike/ ],
+	[ 'waking', 'sim/content/sleep.ts', 'doAt( \'sleep\', place, throughNight( sim, body ) )', 'doAt( \'sleep\', place )', /still sleeps/ ],
 	[ 'day', 'sim/Sim.ts', 'if ( agent.think && ( mind === \'speak\' || mind === \'think\' ) ) wakeMind( v, mind );', '', /its own wish to speak/ ],
 ];
-
-// a module of the game asked for with `?fault=n` brings every module of the game it imports with
-// the same mark, so each fault has rules of its own, loaded beside the sound ones
-registerHooks( {
-	resolve( specifier, context, next ) {
-
-		const found = next( specifier, context ), mark = /\?fault=\d+$/.exec( context.parentURL ?? '' );
-		return mark && found.url.startsWith( GAME ) && ! /\?|\.json$/.test( found.url ) ? { ...found, url: found.url + mark[ 0 ] } : found;
-
-	},
-	load( url, context, next ) {
-
-		const [ file, n ] = url.split( '?fault=' ), loaded = next( n === undefined ? url : file, context );
-		if ( n === undefined || file !== GAME + FAULTS[ n ][ 1 ] ) return loaded;
-		return { ...loaded, source: String( loaded.source ).replace( FAULTS[ n ][ 2 ], () => FAULTS[ n ][ 3 ] ) };
-
-	},
-} );
-importCatalogues();
-
-/** The rules' modules, as they are or with the fault numbered. */
-async function rules( fault ) {
-
-	const mark = fault === undefined ? '' : `?fault=${ fault }`, all = {};
-	// (the simulation first: it registers the content)
-	for ( const file of [ 'sim/Sim.ts', 'sim/agent.ts', 'sim/activities.ts', 'sim/senses.ts', 'sim/speech.ts', 'sim/mind.ts', 'sim/marks.ts', 'sim/registry.ts', 'sim/buildings.ts', 'sim/items.ts', 'sim/standin.ts', 'Session.ts' ] ) Object.assign( all, await import( `${ GAME }${ file }${ mark }` ) );
-	return all;
-
-}
 
 // ------------------------------------------------------------------ agents and steps
 
@@ -265,7 +238,13 @@ const parts = {
 		const now = ids( m, sim, v );
 		assert.deepEqual( now.filter( ( id ) => id.startsWith( 'use coconut drink' ) ), [ 'bag', 'ground', chest.id ].map( ( from ) => `use coconut drink ${ from }` ), 'a fed islander may eat, and each place it comes from is an entry' );
 		for ( const use of Object.keys( m.itemKind( 'coconut' ).uses ) ) assert.ok( now.includes( `use coconut ${ use } bag` ), `each use is an entry (${ use })` );
-		assert.ok( now.includes( 'sleep ground' ), 'a rested one may sleep' );
+		for ( const [ energy, hour, may ] of [ [ 100, 12, false ], [ 100, 22, true ], [ 80, 12, true ] ] ) {
+
+			v.needs.energy = energy;
+			const p = m.perceive( sim, v );
+			assert.equal( m.activityDef( 'sleep' ).list( { ...p, time: { ...p.time, hour } } ).length > 0, may, `with ${ energy } of energy at ${ hour }:00 one ${ may ? 'may' : 'cannot' } sleep` );
+
+		}
 		assert.deepEqual( now.filter( ( id ) => id.startsWith( 'wait' ) ), [ 'wait short', 'wait long' ], 'waiting is there, in two lengths' );
 		assert.ok( now.includes( 'take gather shrub' ) && ! now.some( ( id ) => id.startsWith( 'take gather shrub:' ) ), 'a shrub is offered as its kind' );
 		const pine = sim.resources.list.find( ( r ) => r.kind === 'pine' && m.markRefusal( sim, r.id ) === null ), here = { ...v.pos };
@@ -528,6 +507,8 @@ const parts = {
 			finished: [ { who, does: 'wait', args: { length: 'long' }, outcome: 'done' }, [ 'v' ], [ 'v' ] ],
 			planned: [ { who }, [ 'v' ], [ 'v' ] ],
 			wrote: [ { who, document: 'self' }, [ 'v' ], [] ],
+			overran: [ { who, document: 'self' }, [ 'v' ], [] ],
+			thought: [ { who }, [ 'v' ], [] ],
 			chose: [ { who, does: 'wait', args: {} }, [], [] ],
 			gathered: [ { who, place: 'pine:1,1', action: 'fell', item: 'log', count: 1, units: 1 }, [], [] ],
 			unanswered: [ { who, line: 'choice', reason: 'none' }, [], [] ],
@@ -551,10 +532,18 @@ const parts = {
 			assert.deepEqual( asked, asks, `${ kind } has the right ones asked` );
 
 		}
+		assert.deepEqual( all.filter( ( name ) => people[ name ].knownDead.includes( 'v99' ) ), seen, 'whoever saw a death knows of it for good' );
+		assert.deepEqual( m.perceive( sim, v ).dead, [ 'v99' ] );
+		assert.deepEqual( m.perceive( sim, v ).seen.filter( ( s ) => s.kind === 'person' && s.earshot ).map( ( s ) => s.place ).sort(), [ near.id, asleep.id ].sort(), 'those near enough for words to carry are told apart' );
 		assert.deepEqual( told( { kind: 'finished', who, does: 'wait', args: {}, outcome: 'interrupted', reason: 'chose' } ), [ [ 'v' ], [] ], 'what it broke off itself is kept, and has nobody asked' );
 		assert.deepEqual( told( { kind: 'state', who: asleep.id, state: 'cold', on: true } ), [ [ 'asleep' ], [ 'asleep' ] ], 'its own body reaches a sleeper' );
 		for ( let n = 0; n < m.RECENT_KEPT + 5; n ++ ) sim.emit( { kind: 'said', tick: n, who, words: `w${ n }` } );
 		assert.deepEqual( [ near.recent.length, near.recent.at( - 1 ).event.words ], [ m.RECENT_KEPT, `w${ m.RECENT_KEPT + 4 }` ], 'the oldest forgotten' );
+		// an activity that ends as before counts, and what else there was is not pushed out by it
+		near.recent = near.recent.slice( - 2 );
+		for ( let n = 0; n < m.RECENT_KEPT; n ++ ) sim.emit( { kind: 'finished', tick: n, who: near.id, does: n % 2 ? 'drop' : 'pick', args: { item: 'stone' }, outcome: 'done' } );
+		assert.deepEqual( near.recent.map( ( r ) => [ r.event.does ?? r.event.kind, r.times ?? 1 ] ), [ [ 'said', 1 ], [ 'said', 1 ], [ 'pick', m.RECENT_KEPT / 2 ], [ 'drop', m.RECENT_KEPT / 2 ] ], 'going back and forth is remembered once, counted' );
+		assert.equal( m.perceive( sim, near ).recent.at( - 1 ).times, m.RECENT_KEPT / 2 );
 		return `${ kinds.length } kinds of event, to the one concerned, within ${ m.EARSHOT } and ${ m.SIGHT } m, or to all; ${ m.RECENT_KEPT } kept`;
 
 	},
@@ -593,12 +582,22 @@ const parts = {
 		assert.deepEqual( slow.take( 'choice', v.id ), [], 'asked once for it' );
 		// things over in an instant: the next is asked for a game minute after they began
 		let count = 0;
-		sim.agent = { choose: ( p, who ) => ( { id: who === v.id && ++ count ? 'sleep ground' : 'wait long' } ) };
+		sim.agent = { choose: ( p, who ) => ( { id: who === v.id && ++ count ? 'use coconut drink bag' : 'wait long' } ) };
 		v.activity = v.action = null;
-		v.needs.energy = 100;
+		v.bag = { coconut: 30 };
 		v.recent = [];
 		sim.step( 600 );
 		assert.ok( count >= 9 && count <= 11, `asked once a game minute at most (${ count } times in ten)` );
+		// a night's sleep lasts to the morning, however rested; by day it is a nap
+		for ( const [ from, hours, asleep ] of [ [ 22, 7, true ], [ 22, 9, false ], [ 14, 1, false ] ] ) {
+
+			const night = m.newGame( input, { startHour: from } ), [ sleeper ] = night.state.villagers;
+			sleeper.needs.energy = 98;
+			m.act( night, sleeper.id, [ { tool: 'choose', args: { id: 'sleep ground' } } ] );
+			night.step( hours * HOUR );
+			assert.equal( sleeper.action !== null, asleep, `one who lies down rested at ${ from }:00 ${ asleep ? 'still sleeps' : 'is up' } ${ hours } hours later` );
+
+		}
 		return 'one question for all that happened, none for nothing, another for what came meanwhile';
 
 	},
@@ -645,7 +644,7 @@ const parts = {
 		// an agent put in its place: the old one's answer counts no more
 		const next = new Slow();
 		sim.agent = next;
-		old.answer( { id: 'sleep ground' } );
+		old.answer( { id: 'wait long' } );
 		await settle();
 		assert.equal( v.activity, null, 'the answer of an agent since replaced is dropped' );
 		sim.step( 1 );
@@ -789,6 +788,12 @@ const parts = {
 		m.act( sim, v.id, [ { tool: 'wait', args: { seconds: 60 } } ] );
 		sim.step( 2 );
 		assert.deepEqual( sim.take().filter( ( e ) => e.kind === 'said' ).map( ( e ) => e.words ), [ 'good morning' ], 'and it is said on waking' );
+		const [ , other ] = sim.state.villagers;
+		sim.step( 1000 );
+		sim.take();
+		for ( const words of [ 'one', 'two' ] ) say( words, other.id );
+		sim.state.villagers.splice( 1, 1 );
+		assert.deepEqual( lines( sim ).map( ( [ words ] ) => words ), [ 'one' ], 'what was still to be said to the dead is not' );
 		return `six lines one after another over ${ told.at( - 1 )[ 1 ] - told[ 0 ][ 1 ] } game seconds, the queue saved`;
 
 	},
@@ -806,7 +811,7 @@ const parts = {
 		assert.equal( does( 'plan', { text: '字'.repeat( m.PLAN_MOST + 1 ) } ).ok, false, 'a plan too long is refused' );
 		assert.equal( does( 'plan', { text: '', not: Array( m.PLAN_ENTRIES + 1 ).fill( 'use' ) } ).ok, false, 'and one naming too many things' );
 		const told = sim.take().filter( ( e ) => e.kind !== 'outcome' );
-		assert.deepEqual( told.map( ( e ) => [ e.kind, e.document ] ), [ ...m.DOCUMENTS, 'self' ].map( ( d ) => [ 'wrote', d ] ), 'each change is told, a refusal is none' );
+		assert.deepEqual( told.map( ( e ) => [ e.kind, e.document ] ), [ ...m.DOCUMENTS.map( ( d ) => [ 'wrote', d ] ), [ 'overran', 'self' ], [ 'wrote', 'self' ], [ 'overran', undefined ], [ 'overran', undefined ] ], 'each change is told, and each that did not fit' );
 		v.mind.model = 'some-model';
 		assert.deepEqual( m.loadGame( sim.save(), input ).state.villagers[ 0 ].mind, v.mind, 'all of it saved' );
 		// the two questions side by side
@@ -863,6 +868,7 @@ const parts = {
 		for ( const pine of sim.resources.list.filter( ( r ) => r.kind === 'pine' && m.markRefusal( sim, r.id ) === null ).slice( 0, 2 ) ) m.mark( sim, pine.id );
 		m.mark( sim, input.patches.find( ( p ) => m.markRefusal( sim, p[ 0 ] ) === null )[ 0 ] );
 		v.mind.plan.first = [];
+		v.needs.energy = 50;
 		const p = m.perceive( sim, v ), can = p.can, kinds = new Set( can.map( ( c ) => c.does ) );
 		assert.deepEqual( [ ...kinds ].sort(), m.activityDefs().map( ( d ) => d.id ).sort(), 'every kind of activity is on the list' );
 		const was = language.locale;
@@ -941,41 +947,7 @@ const parts = {
 
 // ------------------------------------------------------------------ the run
 
-let only = null;
-for ( let i = 2; i < process.argv.length; i ++ ) {
-
-	if ( process.argv[ i ] === '--only' && Object.hasOwn( parts, process.argv[ i + 1 ] ?? '' ) ) only = process.argv[ ++ i ];
-	else {
-
-		console.error( `verify-agent: bad option ${ process.argv.slice( i ).join( ' ' ) }\nusage: node tools/game/verify-agent.mjs [--only part] (a part: ${ Object.keys( parts ).join( ', ' ) })` );
-		process.exit( 2 );
-
-	}
-
-}
-
-const sound = await rules(), chosen = Object.keys( parts ).filter( ( part ) => ! only || part === only );
-for ( const part of chosen ) console.log( `${ part }: ${ await parts[ part ]( sound ) }` );
-
-let caught = 0;
-for ( const [ n, [ part, file, text, , message ] ] of FAULTS.entries() ) {
-
-	assert.equal( readFileSync( new URL( GAME + file ), 'utf8' ).split( text ).length, 2, `the planted fault ${ n } of ${ part } finds its text in ${ file } once: ${ text.trim() }` );
-	if ( ! chosen.includes( part ) ) continue;
-	let failure = null;
-	try {
-
-		await parts[ part ]( await rules( n ), n );
-
-	} catch ( error ) {
-
-		failure = error;
-
-	}
-	assert.match( failure ? failure.message : 'nothing', message, `the planted fault ${ n } (${ file }: ${ text.trim() }) fails ${ part } for it` );
-	caught ++;
-
-}
-assert.deepEqual( Object.keys( parts ).filter( ( part ) => ! FAULTS.some( ( [ of ] ) => of === part ) ), [], 'every part has a planted fault' );
-console.log( `planted faults: ${ caught } lines of the rules changed one at a time, each caught by its part` );
-console.log( `verify-agent: all checks passed (${ assertions() } assertions)` );
+await checkParts( {
+	tool: 'verify-agent', faults: FAULTS, parts,
+	files: [ 'sim/Sim.ts', 'sim/agent.ts', 'sim/activities.ts', 'sim/senses.ts', 'sim/speech.ts', 'sim/mind.ts', 'sim/marks.ts', 'sim/registry.ts', 'sim/buildings.ts', 'sim/items.ts', 'sim/standin.ts', 'Session.ts' ],
+} );

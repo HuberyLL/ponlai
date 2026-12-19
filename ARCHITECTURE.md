@@ -65,7 +65,7 @@ package's entry points (rule 11).
   creatures and its values for the look's tables. Its stages fill the render pipeline's
   interfaces: they register its plant kinds, its local lights, its scene events and its histories,
   and they pass the land's data to the render pipeline.
-- **The game** (`packages/game/`) is the game at `/`, in three parts:
+- **The game** (`packages/game/`) is the game at `/`, in four parts:
   - The rules (`sim/`): the simulation in plain TypeScript, with no three.js or DOM. One tick is one
     game second, the state is saved whole, and every random choice comes from the game's seed: its
     seeded generator, or a draw of the seed and a key (an islander's id, a day) that leaves the
@@ -74,6 +74,9 @@ package's entry points (rule 11).
   - The session (`Session.ts`): the rules run as a game, without a browser page. The session owns
     the order in which listeners hear what happened, and what is saved. Everything it does is a
     function of the calls made to it.
+  - The brain (`brain/`): the models that decide for the islanders. It reads what the rules let an
+    islander perceive and answers through the same entrance as any agent. Its keys and
+    its network are handed to it. Only the play tool runs it.
   - The hosts, which own only the presentation: the app's game (`Game.ts`, with its view and the
     player's interface), the play tool that plays the same session headless, and the checks.
 - **The app layer** (`app/`) is the one place that assembles the render pipeline, the island and the
@@ -185,6 +188,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/game/` | The game's session, record, save, browser host and placement. |
 | `packages/game/sim/` | The headless rules: the islanders and their bodies (attributes, needs, states, health, warmth), their actions and places, the items they carry, store and put down, the land's resources they take, the player's marks, the buildings that run on a supply, the events, what each islander can set out to do, what reaches them, and what they say, write of themselves and plan. |
 | `packages/game/sim/content/` | The game's content as registered definitions. |
+| `packages/game/brain/` | The islanders' brain: the decision model, the language models and the words they read. |
 | `packages/game/view/` | The game drawn into the scene. |
 | `packages/game/ui/` | The player's interface, with its text in `i18n/`. |
 | `packages/game/front/` | The screens around play: loading, the title, the pause and the settings. |

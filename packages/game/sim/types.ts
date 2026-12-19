@@ -74,6 +74,8 @@ export interface Villager {
 	stores: Record<EntityId, StoreSeen>;
 	/** what happened to it and round it, oldest first (senses.ts) */
 	recent: Recent[];
+	/** those whose death it perceived, by id (senses.ts) */
+	knownDead: EntityId[];
 	/** what its agent is still to be asked (senses.ts, Sim.ts) */
 	wake: Wake;
 	/** what it is saying (speech.ts) */
@@ -106,8 +108,8 @@ export interface ActivityState {
 export interface StoreSeen { items: Items; room: number }
 
 /** Something that happened, as one who perceived it keeps it; `unread`: words of the player's its
- * mind has not read yet. */
-export interface Recent { event: SimEvent; unread?: true }
+ * mind has not read yet; `times`: an activity's, how often it has ended this way by now. */
+export interface Recent { event: SimEvent; unread?: true; times?: number }
 
 /** Why a mind is asked: the player spoke to it, or its own decision was to speak or to think. */
 export type MindReason = 'spoken-to' | 'speak' | 'think';
@@ -225,8 +227,8 @@ export interface PileState {
 
 /** The state the simulation's systems keep for themselves, each under its own name: the game's
  * clock, its seeded generator, the weather, the list of the dead, the buildings' count, the piles',
- * the amounts of the land's resources, the player's marks and the language the islanders think in.
- * A save keeps the object as it is, keys it does not know included. */
+ * the amounts of the land's resources, the player's marks, the language the islanders think in
+ * and what they call the player and themselves. A save keeps the object as it is, keys it does not know included. */
 export interface SimSystems {
 	clock: {
 		/** game seconds since the game began */
@@ -266,6 +268,13 @@ export interface SimSystems {
 	language: {
 		/** the language the islanders read and write, set as the game starts (a tag: zh-CN, en) */
 		tag: string;
+	};
+	names: {
+		/** what the islanders call the player, and what they call themselves together. Set as the game
+		 * starts and never changed, as an islander's own name is: what a mind has written and
+		 * remembers names people by words alone, and a name that changed would name nobody */
+		player: string;
+		people: string;
 	};
 }
 
