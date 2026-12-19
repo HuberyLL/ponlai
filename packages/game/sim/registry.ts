@@ -149,7 +149,7 @@ export interface ActivityDef {
 	 * does (`true`); none: no plan gives it a number of pieces */
 	handles?: string | true;
 	/** how many are now in the place it brings them to, as far as the islander knows, for a plan that
-	 * says until how many there are; none: it brings them nowhere that holds them */
+	 * keeps so many there (types.ts Task `keep`); none: it brings them nowhere that holds them */
 	holds?( sim: Sim, body: Villager, args: Readonly<Record<string, string>> ): number;
 	/** whether what it would bring about is so already, whoever saw to it (he is where he would go, the
 	 * site is built, the fire is full), so that a plan that comes to it has nothing to do; an argument

@@ -548,12 +548,13 @@ export class Sim {
 		};
 		return this.question<Choosing, ToolResult | null>( agent, this.asking, id, 'choice', () => {
 
-			// (what of its plan is over is so before the list is made from it; with nothing left of it the
-			// mind is asked too)
+			// (what of its plan is over is so before the list is made from it; with no plan, or nothing of
+			// what is left of it to be done now, the mind is asked too; with all of it done, the agent reads
+			// so and may wish to think: activities.ts `planStanding`)
 			if ( agent.think ) review( this, v, sense( this, v ) );
 			v.wake.due = false;
 			const p = perceive( this, v );
-			if ( agent.think && ! hasToDo( p.can ) ) wakeMind( this, v, 'plan' );
+			if ( agent.think && ! hasToDo( p.can ) && ! p.plan.done ) wakeMind( this, v, 'plan' );
 			return agent.choose( p, id );
 
 		}, answered, () => {

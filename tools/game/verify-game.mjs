@@ -537,7 +537,7 @@ function buildChest( sim, far ) {
 	const numbers = JSON.stringify( { ...p, body: felt } ).match( /-?\d+(\.\d+)?/g ).map( Number );
 	assert.ok( numbers.every( ( n ) => Number.isInteger( n ) ), 'every number in it is a count, a need or the time' );
 	assert.ok( [ load, loadLimit ].every( ( kg ) => Number.isInteger( Math.round( kg * 10 ) ) && Math.abs( kg * 10 - Math.round( kg * 10 ) ) < 1e-9 ), 'but the weights, in tenths of a kilogram' );
-	assert.deepEqual( Object.keys( p ).sort(), [ 'activity', 'answers', 'atHand', 'body', 'called', 'can', 'dead', 'language', 'mind', 'names', 'recent', 'seen', 'self', 'sexes', 'supplies', 'time', 'work' ] );
+	assert.deepEqual( Object.keys( p ).sort(), [ 'activity', 'answers', 'atHand', 'body', 'called', 'can', 'dead', 'language', 'mind', 'names', 'plan', 'recent', 'seen', 'self', 'sexes', 'supplies', 'time', 'work' ] );
 	assert.deepEqual( p.sexes, Object.fromEntries( sim.state.villagers.map( ( o ) => [ o.id, o.sex ] ) ), 'who is a man and who a woman' );
 	assert.deepEqual( p.answers, { satiety: { coconut: COCONUT_FOOD }, hydration: { coconut: COCONUT_WATER } }, 'what answers each need, by how much' );
 	const inSight = placesFor( sim, v ).filter( ( place ) => place.distance( v.pos ) <= SIGHT ).map( ( place ) => `${ place.id } ${ place.kind }` ).sort();

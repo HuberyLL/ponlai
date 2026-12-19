@@ -497,19 +497,24 @@ choose from and when somebody is asked. Which thing is done is never the rules' 
   what is under way, and waiting. What else could be done is not on it.
 - **What cannot wait** is not held to the plan: a need at its critical line puts back on the list
   whatever eases it, and putting things down when there is no room to carry it.
-- **How far a thing goes** is counted by the game, in one of three ways: so many pieces through
-  their own hands since they planned it; until so many are in the place, whoever put them there; or
-  so many times. Without a number it goes on until nothing of it is left, or is done once if it is
-  whole in one doing. What is so already when the plan comes to it needs no doing, whoever saw to
-  it: the site is built, the fire is full. What has come that far is over: off the list, and
-  something that happened.
+- **How far a thing goes** is counted by the game: so many pieces through their own hands since
+  they planned it, or so many times. Without a number it goes on until nothing of it is left, or is
+  done once if it is whole in one doing. What is so already when the plan comes to it needs no
+  doing, whoever saw to it: the site is built, the fire is full. What has come that far is over: off
+  the list, and something that happened.
+- **What is kept up** is a thing that keeps so many in its place, whoever put them there: wood in
+  the fire, coconuts in the chest. It is never over. While the place holds enough, or the fire is
+  full, it is off the list; when it runs short, it is back on its own, with nobody's mind asked.
 - **Work in hand goes on**, trip after trip, with nobody asked, until it is over. When something
   happens, the agent is asked whether to put it down. With a need at its critical line, the end of
   each trip asks too.
 - **The mind is woken** when the player speaks, when the agent wishes to say something or to think,
-  when nothing of the plan can be done, and when something in it did not work out. A new plan is
-  left alone for a game hour, and the same reason does not wake it twice within one, unless a need
-  is at its critical line. The player's words and a wish to speak are never held back.
+  when there is no plan or something is left of it and none of that can be done, and when something
+  in it did not work out. A plan that is done, all of it over and what is kept up enough, wakes
+  nothing: the islander rests, and the agent, which reads that the plan is done, may wish to think.
+  A new plan is left alone for a game hour, and the same reason does not wake it twice within one,
+  unless a need is at its critical line. The player's words and a wish to speak are never held
+  back.
 
 ### The brain
 

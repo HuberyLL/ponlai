@@ -1,6 +1,6 @@
 import { ACTIONS, refuse, run } from './actions.ts';
 import type { Tool } from './actions.ts';
-import { choicesFor, choose, interruptActivity } from './activities.ts';
+import { choicesFor, choose, interruptActivity, planStanding } from './activities.ts';
 import type { Choice } from './activities.ts';
 import { ATTRIBUTES, attributeNow } from './attributes.ts';
 import type { Attributes } from './attributes.ts';
@@ -33,8 +33,8 @@ import type { ActionCall, ActionResult, EntityId, Items, Mind, MindReason, SimSy
 //   something, or to think). An agent with a mind (`think`) has the islander held to the plan that
 //   mind made: the list is the plan's (activities.ts).
 // - `think` (an agent without a mind has none): the mind's, asked when the player spoke to the
-//   islander, its own choice was to speak or think, nothing of its plan is left to do, or something
-//   of it could not be done (types.ts MindReason). It answers with calls of the mind's tools:
+//   islander, its own choice was to speak or think, it has no plan or none of what is left of it
+//   can be done now, or something of it could not be done (types.ts MindReason). It answers with calls of the mind's tools:
 //   say something (actions.ts), rewrite the plan or a document (mind.ts). It never moves the body.
 //
 // When each is asked: senses.ts and Sim.ts (`ask`, `think`). Neither waits for the other.
@@ -68,7 +68,7 @@ import type { ActionCall, ActionResult, EntityId, Items, Mind, MindReason, SimSy
 // buildings that run on one, which show whether they run, what they hold of it and what they lack
 // (supply.ts); the places stood at and their open `do` options; what happened to it and round it
 // lately (`recent`: senses.ts), the last of it what it is asked about, and the names of those it
-// tells of, the player's among them (`called`), and the islanders' sexes (`sexes`); what its mind keeps (mind.ts); the body as one feels it: its needs and its health as
+// tells of, the player's among them (`called`), and the islanders' sexes (`sexes`); what its mind keeps (mind.ts) and how its plan stands (activities.ts `planStanding`); the body as one feels it: its needs and its health as
 // whole numbers, how warm it feels (FEELS: a word for where its body temperature stands, never the
 // number), the states it is in by id (states.ts), its bag, what the bag weighs and what it can
 // carry (kilograms to a tenth: items.ts) and the action under way; and what it can do now (`can`).
@@ -132,6 +132,9 @@ export interface Perception {
 	called: SimSystems[ 'names' ];
 	/** its documents and its plan (mind.ts), and the language it writes in (a tag: zh-CN) */
 	mind: Mind;
+	/** how its plan stands (activities.ts `planStanding`): by their place in it, which of its things
+	 * want something done now, and whether it is done (there is a plan, and none of it does) */
+	plan: { wants: boolean[]; done: boolean };
 	language: string;
 	/** the needs by id, 0..100 in whole numbers, in the order registered (registry.ts), then the
 	 * health (0..100, whole), how warm it feels, the states it is in by id, the bag, what it weighs
@@ -247,7 +250,7 @@ export function sense( sim: Sim, body: Villager ): Perception {
 	}
 	const seen = found.map( ( { at, as } ) => ( { d: at.distance( body.pos ), as } ) ).sort( ( a, b ) => a.d - b.d ).map( ( { as } ) => as );
 	const clock = sim.state.systems.clock;
-	return structuredClone( {
+	const p: Perception = structuredClone( {
 		time: timeOf( clock.tick, clock.startHour ),
 		self: { id: body.id, name: body.name, sex: body.sex, age: Math.floor( ageOf( body, clock.tick ) ), attributes: Object.fromEntries( ATTRIBUTES.map( ( id ) => [ id, Math.round( attributeNow( body, id, clock.tick ) ) ] ) ) as Attributes },
 		seen,
@@ -264,8 +267,11 @@ export function sense( sim: Sim, body: Villager ): Perception {
 		mind: body.mind,
 		language: sim.state.systems.language.tag,
 		body: { ...perceivedNeeds( body ), health: Math.round( body.health ), feels: feeling( body.temperature ), states: sim.statesOf( body ).map( ( s ) => s.id ), bag: body.bag, load: tenth( weightOf( body.bag ) ), loadLimit: tenth( sim.loadLimit( body ) ), doing: body.action?.call ?? null },
+		plan: { wants: [], done: false },
 		can: [],
 	} );
+	p.plan = planStanding( sim, body, p );
+	return p;
 
 }
 

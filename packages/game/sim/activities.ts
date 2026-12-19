@@ -26,12 +26,13 @@ import type { ActionResult, ActivityState, Task, Villager } from './types.ts';
 //   names a group ('feed campfire1', 'fell').
 // - An activity that could not be done is left out for COOLING game seconds (`Villager.couldNot`).
 // - An islander with a mind (agent.ts `Agent.think`) is held to its plan (mind.ts; `planned`). Its
-//   list is what the plan sets out to do and can be done now, in the plan's order; then what the
-//   player asked for; then, with a need at its critical line, what the kinds say answers it
-//   (registry.ts ActivityDef `eases`); then what is under way; then waiting. What else could be
-//   done is not on it. So a rule here says what is on the list, and never which of it is done: that
-//   is the agent's to choose. A plan that narrows what there is to choose from, and at most names
-//   one thing as next, is after JEV-Star (arXiv 2609.27331). One without a mind has the whole list.
+//   list is what the plan sets out to do (a standing thing while it is short) and can be done now,
+//   in the plan's order; then what the player asked for; then, with a need at its critical line,
+//   what the kinds say answers it (registry.ts ActivityDef `eases`); then what is under way; then
+//   waiting. What else could be done is not on it. So a rule here says what is on the list, and
+//   never which of it is done: that is the agent's to choose. A plan that narrows what there is to
+//   choose from, and at most names one thing as next, is after JEV-Star (arXiv 2609.27331). One
+//   without a mind has the whole list.
 // - Past LIST_MOST entries it is trimmed (`trimmed`): the kind with the most entries loses its
 //   last, again and again (those the player asked for after the others), so no kind is ever
 //   crowded out by another. What the plan names and what is under way are not trimmed.
@@ -52,20 +53,32 @@ import type { ActionResult, ActivityState, Task, Villager } from './types.ts';
 // down, sleep with nothing to sleep off) has the next asked for only PACE game seconds after it
 // began, so an agent that picks such things without end is not asked without end.
 //
-// How far a plan has come (`review`): a thing to do (types.ts Task) is over, off the list for good
-// and an event (events.ts `fulfilled`), once it has come as far as the plan said: done so many
-// times, so many pieces through its own hands since it was planned (ActivityDef `handles`), or
-// until so many are in the place they go to, whoever put them there (`holds`). Without any of them,
-// once for a kind that is whole in one doing, and for one that goes on (`repeats`) when nothing of
-// it is left to do. What is so already, whoever saw to it (the pieces in their place, the site
-// built, the fire full: ActivityDef `already`), is over too, and that and nothing being left count
-// only once the plan has come to it, with nothing before it that can be done now: feeding the fire
-// in the evening is not over because it burns high at noon. What only could not be done just now is
-// not over, and what is under way is so only at a trip's end.
+// How far a plan has come (`review`): a thing to do once (types.ts Task) is over, off the list for
+// good and an event (events.ts `fulfilled`), once it has come as far as the plan said: done so many
+// times, or so many pieces through its own hands since it was planned (ActivityDef `handles`).
+// Without either, once for a kind that is whole in one doing, and for one that goes on (`repeats`)
+// when nothing of it is left to do. What is so already, whoever saw to it (the site built, the fire
+// full: ActivityDef `already`), is over too, and that and nothing being left count only once the
+// plan has come to it, with nothing before it that can be done now: feeding the fire in the evening
+// is not over because it burns high at noon. What only could not be done just now is not over, and
+// what is under way is so only at a trip's end.
 //
-// Going on (`goesOn`): while what is under way has not come that far (or is what the player asked
-// for, and some of it is left), its next trip begins where the last one ended, with nobody asked and
-// no event: one trip is not a thing that ends. Come that far, it ends, though the plan has the same
+// A standing thing (Task `keep`: so many kept in the place it brings them to, whoever put them
+// there: ActivityDef `holds`) is never over. While the place holds fewer, and it is not so already
+// (the fire full, the site lacking none of it), it is short: on the list like any other thing of
+// the plan; while not, it is off the list and holds up nothing after it. A fire that burns down
+// puts feeding it back on the list by itself, with no mind asked. After the goals of JEV-Star
+// (arXiv 2609.27331), which a controller counts against the state as it is: met, an action is left
+// out; short again, it is back.
+//
+// How a plan stands (`planStanding`, what the islander perceives of it): which of its things want
+// something done now (one to do once until it is over, a standing one while short), and whether it
+// is done: there is a plan, and none of it wants anything. One whose plan is done rests, and its
+// mind is not asked for that (Sim.ts `ask`): its agent reads that it is done, and may wish to think.
+//
+// Going on (`goesOn`): while what is under way still wants doing (or is what the player asked for,
+// and some of it is left), its next trip begins where the last one ended, with nobody asked and no
+// event: one trip is not a thing that ends. Come that far, it ends, though the plan has the same
 // thing again further on: what stands between comes first. With a need at its critical line each
 // trip's end asks what to do. A plan's thing that could not be done, with nothing else of it open,
 // has the mind asked (senses.ts `stuck`).
@@ -136,12 +149,34 @@ function namedBy( { what }: Task ): { def: ActivityDef | undefined; args: Record
 // a number, no end of them
 function piecesLeft( sim: Sim, body: Villager, task: Task ): { own: number; inPlace: number } {
 
-	const { amount, until, got } = task, { def, args } = namedBy( task );
-	return { own: ( amount ?? Infinity ) - got, inPlace: until === undefined || ! def?.holds ? Infinity : until - def.holds( sim, body, args ) };
+	const { amount, keep, got } = task, { def, args } = namedBy( task );
+	return { own: ( amount ?? Infinity ) - got, inPlace: keep === undefined || ! def?.holds ? Infinity : keep - def.holds( sim, body, args ) };
 
 }
 
 const wanted = ( sim: Sim, body: Villager, task: Task ) => Math.min( ...Object.values( piecesLeft( sim, body, task ) ) );
+
+// whether a standing thing of the plan is short: fewer in its place than it keeps, and not so
+// already (the fire full, the site lacking none of it, the place gone)
+function short( sim: Sim, body: Villager, p: Perception, task: Task ): boolean {
+
+	const { def, args } = namedBy( task );
+	return wanted( sim, body, task ) > 0 && ! def?.already?.( p, args );
+
+}
+
+// whether a thing of the plan wants something done now: one to do once until it is over, a
+// standing one while it is short
+const wants = ( sim: Sim, body: Villager, p: Perception, task: Task ) => task.keep === undefined ? ! task.over : short( sim, body, p, task );
+
+/** How an islander's plan stands now (see the header): by their place in it, which of its things
+ * want something done now, and whether it is done. */
+export function planStanding( sim: Sim, body: Villager, p: Perception ): Perception[ 'plan' ] {
+
+	const { text, tasks } = body.mind.plan, wanting = tasks.map( ( task ) => wants( sim, body, p, task ) );
+	return { wants: wanting, done: ( text !== '' || tasks.length > 0 ) && ! wanting.includes( true ) };
+
+}
 
 // the thing of the plan an activity is done for: the first still to do that names it
 const taskOf = ( sim: Sim, body: Villager, id: string ) => minded( sim ) ? body.mind.plan.tasks.find( ( t ) => ! t.over && isNamed( t.what, id ) ) : undefined;
@@ -156,7 +191,7 @@ export function planned( sim: Sim, body: Villager, p: Perception, list: readonly
 	};
 	for ( const task of body.mind.plan.tasks ) {
 
-		if ( task.over || wanted( sim, body, task ) <= 0 ) continue;
+		if ( ! wants( sim, body, p, task ) || wanted( sim, body, task ) <= 0 ) continue;
 		for ( const c of list ) if ( isNamed( task.what, c.id ) ) add( { ...c, planned: task.what } );
 
 	}
@@ -212,8 +247,9 @@ export const isRest = ( c: Choice ): boolean => activityDef( c.does )?.always ==
  * nothing: one who rested until it had a plan is free to begin on it. */
 export const atHand = ( list: readonly Choice[] ): Choice | undefined => list.find( ( c ) => c.doing && ! isRest( c ) );
 
-/** Whether an islander's plan gives it something to do now, or it is at something. Not so, its mind
- * is to be asked (Sim.ts `ask`). */
+/** Whether an islander's plan gives it something to do now, or it is at something. Not so, while it
+ * has no plan or what is left of it cannot be done now, its mind is to be asked (Sim.ts `ask`); not
+ * while its plan is done (`planStanding`). */
 export function hasToDo( list: readonly Choice[] ): boolean {
 
 	return atHand( list ) !== undefined || list.some( ( c ) => c.planned !== undefined );
@@ -312,9 +348,16 @@ export function review( sim: Sim, body: Villager, p: Perception, ended = false )
 
 		}
 
-		const { def, args } = namedBy( task ), { own, inPlace } = piecesLeft( sim, body, task );
-		const over = own <= 0 || ( inPlace <= 0 && ( turn || task.did > 0 ) ) || ( turn && def?.already?.( p, args ) ) ? true
-			: task.amount !== undefined || task.until !== undefined ? false
+		// (a standing thing is never over, and holds up what follows only while it is short)
+		if ( task.keep !== undefined ) {
+
+			if ( short( sim, body, p, task ) && now.some( named ) ) turn = false;
+			continue;
+
+		}
+		const { def, args } = namedBy( task ), { own } = piecesLeft( sim, body, task );
+		const over = own <= 0 || ( turn && def?.already?.( p, args ) ) ? true
+			: task.amount !== undefined ? false
 			: ! def?.repeats || task.times !== undefined ? task.did >= ( task.times ?? 1 )
 				: turn && task.did > 0 && ! all.some( named );
 		if ( over ) {
@@ -336,7 +379,7 @@ function goesOn( sim: Sim, body: Villager, doing: ActivityState, task: Task | un
 	if ( isPressed( body.needs ) ) return false;
 	const next = open( body, there( p ), sim.state.systems.clock.tick ).find( ( c ) => c.id === id );
 	// (the same thing planned again further on waits its turn)
-	if ( ! next || ! ( next.asked || ( task && ! task.over ) ) ) return false;
+	if ( ! next || ! ( next.asked || ( task && wants( sim, body, p, task ) ) ) ) return false;
 	begin( sim, body, next );
 	return true;
 

@@ -116,7 +116,7 @@ export function isBackupKey( key: string ): boolean {
 export const IMPORT_LIMIT = 5_000_000;
 
 /** the number of the save's shape this build writes and reads */
-export const SAVE_FORMAT = 36;
+export const SAVE_FORMAT = 37;
 /** the first format that keeps its island (`world.island`): a save of an older one is read without */
 export const ISLAND_FORMAT = 30;
 

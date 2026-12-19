@@ -20,9 +20,11 @@
 // - words: each registered need, state, cause of death, item, activity, way of taking and document
 //   has its words in each language.
 // - back: every name a model may answer with is told apart from the others and comes back as the
-//   game's own id, which the game takes; a name it made up goes through and is refused.
+//   game's own id, which the game takes; a name it made up goes through and is refused; a number to
+//   keep is kept alone where things are kept, and is one of his own where nothing is.
 // - plan: what a plan sets out to do reads as it was named, with how far it goes, what is over left
-//   out; the body is told which one thing is next, the first that can be done now; the player's
+//   out, what it keeps apart with whether it is short now, and, all of it done, that it is, to both
+//   models; the body is told which one thing is next, the first that can be done now; the player's
 //   unread words stand last.
 // - asking: at something, only whether to put it down, and what instead only once it is; at nothing,
 //   what to do, unless there is only one thing; a wish under the threshold has no mind asked, one
@@ -69,9 +71,13 @@ const FAULTS = [
 	[ 'back', 'brain/Reading.ts', 'given.tasks.flatMap( ( one ) => taskGiven( one, plannable ) )', 'given.tasks', /a plan of/ ],
 	[ 'back', 'brain/Reading.ts', 'if ( ! def?.handles ) return', 'if ( false ) return', /a plan of/ ],
 	[ 'back', 'brain/Reading.ts', 'given.document = back( documents, given.document );', 'given.document = String( given.document );', /writes/ ],
-	[ 'plan', 'brain/Reading.ts', 'left = tasks.filter( ( t ) => ! t.over )', 'left = tasks', /what is over is left out/ ],
+	[ 'plan', 'brain/Reading.ts', 'left = tasks.filter( ( t ) => ! t.over && t.keep === undefined )', 'left = tasks.filter( ( t ) => t.keep === undefined )', /what is over is left out/ ],
+	[ 'plan', 'brain/Reading.ts', 'left = tasks.filter( ( t ) => ! t.over && t.keep === undefined )', 'left = tasks.filter( ( t ) => ! t.over )', /then what it keeps/ ],
+	[ 'plan', 'brain/Reading.ts', 'wants[ i ] ? \'plan.short\' : \'plan.met\'', '\'plan.met\'', /whether it is short/ ],
+	[ 'plan', 'brain/Reading.ts', 'done ? this.say( kept.length > 0 ?', 'false ? this.say( kept.length > 0 ?', /all of it done/ ],
+	[ 'back', 'brain/Reading.ts', 'if ( def.holds && there !== undefined ) return [ { what, keep: there } ];', '', /kept alone/ ],
 	[ 'plan', 'brain/Reading.ts', 'this.p.can.find( ( c ) => c.planned !== undefined )?.planned', 'left[ 0 ]?.what', /the first that can be done/ ],
-	[ 'plan', 'brain/Reading.ts', 'until === undefined ? own :', 'true ? own :', /how far each goes/ ],
+	[ 'plan', 'brain/Reading.ts', 'return keep !== undefined ? this.say( \'plan.keep\'', 'return false ? this.say( \'plan.keep\'', /how far each goes|then what it keeps/ ],
 	[ 'plan', 'brain/Reading.ts', '[ ...recent.filter( ( r ) => ! r.unread ), ...recent.filter( ( r ) => r.unread ) ]', 'recent', /stand last/ ],
 	[ 'asking', 'brain/Brain.ts', 'nouls.drop >= PUT_DOWN', 'nouls.drop >= 0', /goes on with what is at hand/ ],
 	[ 'asking', 'brain/Brain.ts', ' : { drop: true };', ' : p.can.length > 2 ? { drop: true } : {};', /only to rest/ ],
@@ -130,7 +136,7 @@ const parts = {
 				// the questions' own names, the limits of length and, in English, an age
 				all = all.replaceAll( /true|false/g, '' ).replace( /最多\d+(个字|件)|\d+ (characters|things) at most/g, '' ).replace( /I am \d+,/, '' );
 				// (how many of a thing his plan is for is his own number)
-				if ( language === 'en' ) all = all.replace( /until there are \d+|\d+ (times )?(in all|so far)/g, '' ).replace( /\b(\w[\w ]*) \d\b/g, ( m ) => /campfire|pine|clump|grove/i.test( m ) ? '' : m );
+				if ( language === 'en' ) all = all.replace( /keeping \d+ there|\d+ (times )?(in all|so far)/g, '' ).replace( /\b(\w[\w ]*) \d\b/g, ( m ) => /campfire|pine|clump|grove/i.test( m ) ? '' : m );
 				const line = ( at ) => all.slice( Math.max( 0, at - 30 ), at + 30 ).replaceAll( '\n', ' / ' );
 				for ( const [ what, of ] of [ [ 'names an id', /\b(v\d|campfire\d|chest\d|bed\d|pile\d*|player)\b|\w:\d+,\d+|undefined|\{\{|mind\./ ], [ 'has a number', /\d/ ], [ 'says what he never reads', NEVER[ language ] ], [ 'is in another language', language === 'en' ? CJK : /[a-z]{4,}/i ] ] ) {
 
@@ -149,7 +155,7 @@ const parts = {
 			}, think: ( p ) => {
 
 				look( p );
-				return [ { tool: 'say', args: { words: spoken[ 1 ], to: 'player' } }, { tool: 'say', args: { words: spoken[ 1 ], to: p.self.id === b.id ? a.id : b.id } }, { tool: 'plan', args: { text: '', tasks: [ { what: 'use coconut drink', times: 3 }, { what: 'take gather shrub', amount: 4 }, { what: 'feed campfire1 branch', until: 2 }, { what: 'store chest1 branch' }, { what: 'bring bed1 branch', amount: 3 }, { what: `give ${ p.self.id === b.id ? a.id : b.id }` }, { what: 'sleep ground' }, { what: 'take gather palm', amount: 2 }, { what: 'wait' } ] } }, { tool: 'write', args: { document: 'self', text: spoken[ 1 ] } } ];
+				return [ { tool: 'say', args: { words: spoken[ 1 ], to: 'player' } }, { tool: 'say', args: { words: spoken[ 1 ], to: p.self.id === b.id ? a.id : b.id } }, { tool: 'plan', args: { text: '', tasks: [ { what: 'use coconut drink', times: 3 }, { what: 'take gather shrub', amount: 4 }, { what: 'feed campfire1 branch', keep: 2 }, { what: 'store chest1 branch' }, { what: 'bring bed1 branch', amount: 3 }, { what: `give ${ p.self.id === b.id ? a.id : b.id }` }, { what: 'sleep ground' }, { what: 'take gather palm', amount: 2 }, { what: 'wait' } ] } }, { tool: 'write', args: { document: 'self', text: spoken[ 1 ] } } ];
 
 			} } );
 			const marks = [ 'pine', 'bamboo' ].flatMap( ( kind ) => sim.resources.list.filter( ( x ) => x.kind === kind ).slice( 0, 2 ) );
@@ -249,6 +255,10 @@ const parts = {
 
 		}
 		assert.deepEqual( r.wordsReading.calls( p, [ { tool: 'plan', args: { text: 'x', tasks: [ labels[ 0 ], { what: `${ labels[ 0 ] }，一共三个`, amount: '4', times: null } ] } } ] )[ 0 ].args.tasks.map( ( t ) => t.amount ?? t.times ), [ undefined, 4 ], 'a name alone, or with how far it goes written after it, is that name' );
+		// a number to keep stands alone where things are kept, and is one of his own where nothing is
+		const plannable = new Map( labels.map( ( label ) => [ r.wordsReading.calls( p, [ { tool: 'plan', args: { text: 'x', tasks: [ label ] } } ] )[ 0 ].args.tasks[ 0 ]?.what, label ] ) );
+		const [ fed, gathered ] = [ 'bring ', 'take gather ' ].map( ( kind ) => [ ...plannable.keys() ].find( ( what ) => what?.startsWith( kind ) ) );
+		assert.deepEqual( r.wordsReading.calls( p, [ { tool: 'plan', args: { text: 'x', tasks: [ { what: plannable.get( fed ), keep: 3, amount: 2 }, { what: plannable.get( gathered ), keep: 3 } ] } } ] )[ 0 ].args.tasks, [ { what: fed, keep: 3 }, { what: gathered, amount: 3 } ], `a number to keep is kept alone where things are kept, and so many of his own where nothing is (${ fed }, ${ gathered })` );
 		const pines = sim.resources.list.filter( ( y ) => y.kind === 'pine' ).slice( 0, 4 );
 		// an entry of the plan whose mark is gone does not take the name of one there is
 		session.unmark( pines[ 0 ].id );
@@ -281,12 +291,25 @@ const parts = {
 
 		const { session, sim } = story( r, 'zh-CN' ), [ a ] = sim.state.villagers;
 		a.bag = { coconut: 1 };
-		a.mind.plan = { text: '先喝再采', tasks: [ { what: 'wait', did: 1, got: 0, over: true }, { what: 'store chest1 stone', did: 0, got: 0 }, { what: 'use coconut drink', times: 2, did: 1, got: 0 }, { what: 'take gather shrub', amount: 12, did: 1, got: 4 }, { what: 'feed campfire1 branch', until: 5, did: 0, got: 0 } ] };
+		a.mind.plan = { text: '先喝再采', tasks: [ { what: 'wait', did: 1, got: 0, over: true }, { what: 'store chest1 stone', did: 0, got: 0 }, { what: 'use coconut drink', times: 2, did: 1, got: 0 }, { what: 'take gather shrub', amount: 12, did: 1, got: 4 }, { what: 'feed campfire1 branch', keep: 5, did: 0, got: 0 } ] };
 		session.setAgent( { choose: () => ( {} ), think: () => new Promise( () => {} ) } );
+		// (the fire built, and out)
+		const fire = sim.state.buildings.find( ( b ) => b.id === 'campfire1' );
+		fire.worked = Infinity;
+		fire.stored = 0;
 		const p = r.perceive( sim, a ), read = r.wordsReading.write( p, [] ).prompt, of = /# 我的打算\n\n([^]*?)\n\n#/.exec( read )[ 1 ].split( '\n' );
 		assert.ok( ! of.some( ( line ) => line.startsWith( '- 歇' ) ), 'what is over is left out' );
-		assert.deepEqual( of, [ '先喝再采', '还没办完的：', '- 把石头放进箱子', '- 喝椰子，一共两回，已经办了一回', '- 从灌木采集树枝，一共十二根，已经弄了四根', of[ 5 ] ], 'the plan reads as he wrote it, then what is left of it, and how far each goes' );
-		assert.match( of[ 5 ], /^- 拿树枝给火堆.*添柴，到那里有五根为止$/, 'how far each goes' );
+		assert.deepEqual( of, [ '先喝再采', '还没办完的：', '- 把石头放进箱子', '- 喝椰子，一共两回，已经办了一回', '- 从灌木采集树枝，一共十二根，已经弄了四根', '一直守着的：', of[ 6 ] ], 'the plan reads as he wrote it, then what is left of it, and how far each goes, then what it keeps' );
+		assert.match( of[ 6 ], /^- 拿树枝给火堆.*添柴，让那里一直有五根/, 'how far each goes' );
+		assert.ok( of[ 6 ].endsWith( '（眼下不够）' ), `and whether it is short now (${ of[ 6 ] })` );
+		// all of it done: what is left to do once over, what it keeps enough
+		for ( const task of a.mind.plan.tasks ) if ( task.keep === undefined ) task.over = true;
+		fire.stored = 6;
+		const done = r.perceive( sim, a ), all = /# 我的打算\n\n([^]*?)\n\n#/.exec( r.wordsReading.write( done, [] ).prompt )[ 1 ].split( '\n' );
+		assert.deepEqual( [ all.length, all[ 2 ].endsWith( '（眼下够了）' ), all[ 3 ] ], [ 4, true, '打算里的事都办完了，要守着的眼下也都够。' ], `whether it is short now, and all of it done (${ all.join( ' / ' ) })` );
+		assert.ok( Object.values( r.wordsReading.decide( done, { wishes: true } ).request.state )[ 0 ].endsWith( '打算里的事都办完了，要守着的眼下也都够。' ), 'the body reads all of it done too' );
+		fire.stored = 0;
+		for ( const task of a.mind.plan.tasks ) if ( task.keep === undefined && task.what !== 'wait' ) delete task.over;
 		const { request } = r.wordsReading.decide( p, { next: p.can } ), [ plan ] = Object.values( request.state );
 		assert.ok( plan.endsWith( '照我的打算，现在该做的是：喝椰子。' ), `the body is told the first that can be done now (${ plan.split( '\n' ).at( - 1 ) })` );
 		assert.ok( ! read.includes( '现在该做的是' ), 'the mind, whose plan it is, is not' );

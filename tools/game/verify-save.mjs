@@ -65,7 +65,9 @@
 //   game's language is named, and the rest of what decides for it is filled in as a new islander's;
 //   it loads and plays on, and planted faults fail it. Its step from 34: the player and the
 //   islanders together are called what a new game calls them. Its step from 35: what a plan put first
-//   is what it sets out to do, in that order and not begun, and what it set aside is gone. A campfire's fuel (its `stored`) is kept
+//   is what it sets out to do, in that order and not begun, and what it set aside is gone. Its step
+//   from 36: a thing to do until so many are in its place keeps so many there, for good, what it
+//   had come to kept and its number of pieces dropped; it loads and plays on. A campfire's fuel (its `stored`) is kept
 //   through a save and a load and burns alike after. What a save over the slot keeps aside first
 //   (`backupKey`): a save carried from an older format and one this build cannot read; never one of
 //   the current format.
@@ -985,6 +987,29 @@ function carried32( chain ) {
 	const idle = inspectSave( JSON.stringify( old ), { chain: { ...MIGRATIONS, 35: ( save ) => save }, knows: knowsThing } );
 	assert.ok( idle.kind !== 'readable' || ! people( idle.save )[ 0 ].state.mind.plan.tasks, 'a step that leaves the plan as it was is caught' );
 	console.log( 'steps: a save of 35 carried with its plans, what was put first as what there is to do' );
+
+}
+
+// 36 to 37: a thing to do until so many are in its place keeps so many there.
+{
+
+	const session = new Session( input, new StandInAgent() );
+	session.install( newGame( input, { seed: 31 } ) );
+	const today = session.save( VERSION ), old = JSON.parse( today ), [ who ] = people( old );
+	who.state.mind.plan = { text: 'keep the fire', tasks: [ { what: 'feed campfire1 branch', until: 6, did: 2, got: 5, over: true }, { what: 'store chest1 branch', amount: 3, until: 9, did: 0, got: 0 }, { what: 'take gather shrub', amount: 4, did: 1, got: 2 } ] };
+	old.format = 36;
+	const carried = inspectSave( JSON.stringify( old ) );
+	assert.equal( carried.kind, 'readable', 'a save of 36 is carried to the current format' );
+	assert.deepEqual( people( carried.save )[ 0 ].state.mind.plan.tasks, [ { what: 'feed campfire1 branch', keep: 6, did: 2, got: 5 }, { what: 'store chest1 branch', keep: 9, did: 0, got: 0 }, { what: 'take gather shrub', amount: 4, did: 1, got: 2 } ], 'what went until so many were there keeps so many, back in the plan and counted there alone; the rest as it was' );
+	const back = new Session( input, new StandInAgent() ), read = back.read( JSON.stringify( old ) );
+	assert.ok( read.sim, 'it loads' );
+	back.install( read.sim, read.record );
+	read.sim.agent = { choose: () => ( {} ), think: () => [] };
+	read.sim.step( 60 );
+	assert.equal( read.sim.state.villagers[ 0 ].mind.plan.tasks.filter( ( t ) => t.keep !== undefined && ! t.over ).length, 2, 'and plays on, what it keeps never over' );
+	const idle = inspectSave( JSON.stringify( old ), { chain: { ...MIGRATIONS, 36: ( save ) => save }, knows: knowsThing } );
+	assert.ok( idle.kind !== 'readable' || people( idle.save )[ 0 ].state.mind.plan.tasks[ 0 ].keep === undefined, 'a step that leaves the plan as it was is caught' );
+	console.log( 'steps: a save of 36 carried with what its plans went until as what they keep' );
 
 }
 

@@ -37,24 +37,27 @@ import type { ToolText } from './Models.ts';
 // - The language model reads who he is, his three documents, his plan, how things are now and what
 //   has happened. The player's words he has not answered yet stand last of it, whatever came after
 //   them. Of his plan he reads what is left of it: what is over is among what has happened, so one
-//   who writes it out again does not set out on that afresh.
+//   who writes it out again does not set out on that afresh. What it keeps standing he reads apart,
+//   each with whether it is short now, and, when all of it is done, that it is (`plan`).
 // - It comes in the order it changes, since a vendor charges little for a beginning it has just read
 //   (Models.ts): the tools, word for word the same at any moment, then who he is, then his
 //   documents (`papers`), then the rest. So what a plan may name stands on the page, not in the
 //   tools, where a list that changes each time had the whole read afresh.
 // - One line of his own follows, what he stopped for: the player waits for his answer, he is about
-//   to speak, there is nothing left of his plan or something of it did not work out, or he thinks
-//   (`page`). Without it a small model now and then takes the pages for a file someone handed it and
-//   asks what to do with them; and one who wished to speak, not told so, says nothing and wishes it
-//   again a moment later. One who plans is asked for the better part of a day: asked only what comes
-//   next, a small model plans an hour or two and has to think again.
+//   to speak, he has no plan or nothing left of it can be done now, something of it did not work
+//   out, or he thinks (`page`). Without it a small model now and then takes the pages for a file
+//   someone handed it and asks what to do with them; and one who wished to speak, not told so, says
+//   nothing and wishes it again a moment later. One who plans is not urged to fill his day: a plan
+//   that is done has nobody asked (sim/activities.ts `planStanding`), so what is to be kept up he
+//   plans as standing (`keep`), and with nothing to do he rests.
 // - The decision model reads his plan, how things are now and the last few things that happened
 //   (RECENT_FOR_CHOICE), since what has no part in a question misleads it; it alone reads that
 //   nobody has talked for a while, which a language model would open every talk with. Its options
 //   are the sentences the player reads on his card, so nothing means one thing to the one and
 //   another to the other. Below his plan it reads which one thing is to be done now by it, the first
 //   that can be (`plan.next`): naming one, and leaving the choice to the model, is after JEV-Star
-//   (arXiv 2609.27331).
+//   (arXiv 2609.27331). With his plan done it reads that, and whether that is something to stop
+//   and think about is its own question (`ask.think`), not the rules'.
 // - What he is at is told with what it is good for (that it quenches thirst), as an option is: without
 //   it a decision model asked whether to put work down left off fetching the drink he thirsted for.
 // - Several places of a kind are numbered alike wherever he reads of them.
@@ -252,24 +255,31 @@ class Telling {
 
 	}
 
-	/** his plan's words and what is left of it to do; empty when there is none. `next`: with what is
-	 * to be done now by it */
+	/** his plan's words, what is left of it to do once, what it keeps and whether each is short now,
+	 * and whether all of it is done; empty when there is none. `next`: with what is to be done now by
+	 * it */
 	plan( next = false ): string {
 
-		const { text, tasks } = this.p.mind.plan, left = tasks.filter( ( t ) => ! t.over );
+		const { text, tasks } = this.p.mind.plan, { wants, done } = this.p.plan, left = tasks.filter( ( t ) => ! t.over && t.keep === undefined );
+		const kept = tasks.flatMap( ( t, i ) => t.keep === undefined ? [] : [ this.say( 'page.entry', { name: this.say( wants[ i ] ? 'plan.short' : 'plan.met', { what: this.task( t ) } ) } ) ] );
 		const first = next ? this.p.can.find( ( c ) => c.planned !== undefined )?.planned : undefined;
-		return [ text, left.length > 0 ? [ this.say( 'plan.left' ), ...left.map( ( t ) => this.say( 'page.entry', { name: this.task( t ) } ) ) ].join( '\n' ) : '', first === undefined ? '' : this.say( 'plan.next', { what: this.named( first ) } ) ].filter( Boolean ).join( '\n' );
+		return [
+			text,
+			left.length > 0 ? [ this.say( 'plan.left' ), ...left.map( ( t ) => this.say( 'page.entry', { name: this.task( t ) } ) ) ].join( '\n' ) : '',
+			kept.length > 0 ? [ this.say( 'plan.kept' ), ...kept ].join( '\n' ) : '',
+			done ? this.say( kept.length > 0 ? 'plan.doneKept' : 'plan.done' ) : '',
+			first === undefined ? '' : this.say( 'plan.next', { what: this.named( first ) } ),
+		].filter( Boolean ).join( '\n' );
 
 	}
 
-	// a thing of the plan, and until when
-	private task( { what, amount, until, times, got, did }: Task ): string {
+	// a thing of the plan, and how far it goes
+	private task( { what, amount, keep, times, got, did }: Task ): string {
 
 		const name = this.named( what ), [ does, ...values ] = what.split( ' ' );
-		if ( amount === undefined && until === undefined ) return times === undefined ? name : this.say( did > 0 ? 'plan.timesSome' : 'plan.times', { what: name, n: times, did } );
+		if ( amount === undefined && keep === undefined ) return times === undefined ? name : this.say( did > 0 ? 'plan.timesSome' : 'plan.times', { what: name, n: times, did } );
 		const unit = this.words.lookup( `mind.unit.${ this.itemOf( does, values ) }`, this.say( 'unit.other' ) );
-		const own = amount === undefined ? name : this.say( got > 0 ? 'plan.piecesSome' : 'plan.pieces', { what: name, n: amount, got, unit } );
-		return until === undefined ? own : this.say( 'plan.until', { what: own, n: until, unit } );
+		return keep !== undefined ? this.say( 'plan.keep', { what: name, n: keep, unit } ) : this.say( got > 0 ? 'plan.piecesSome' : 'plan.pieces', { what: name, n: amount, got, unit } );
 
 	}
 
@@ -563,16 +573,18 @@ export function nameable( p: Perception ): { to: string[]; entries: string[] } {
 // not counted in pieces is done so many times
 function taskGiven( one: unknown, plannable: ReadonlyMap<string, string> ): TaskGiven[] {
 
-	const { what: name, amount, until, times } = ( typeof one === 'object' && one !== null ? one : { what: one } ) as Record<string, unknown>;
+	const { what: name, amount, keep, times } = ( typeof one === 'object' && one !== null ? one : { what: one } ) as Record<string, unknown>;
 	if ( typeof name !== 'string' ) return [];
 	// (a name with something written after it, as the page has it with its number, is that name)
 	const what = plannable.get( name ) ?? plannable.get( [ ...plannable.keys() ].filter( ( key ) => name.startsWith( key ) ).sort( ( a, b ) => b.length - a.length )[ 0 ] );
 	if ( what === undefined ) return [];
 	const number = ( x: unknown ) => Number.isInteger( Number( x ) ) && Number( x ) >= 1 && x !== null ? Number( x ) : undefined;
-	const def = activityDef( what.split( ' ' )[ 0 ] ), n = number( amount ), there = number( until ), k = number( times );
+	const def = activityDef( what.split( ' ' )[ 0 ] ), n = number( amount ), there = number( keep ), k = number( times );
 	if ( ! def?.handles ) return [ ( k ?? n ) === undefined ? { what } : { what, times: k ?? n } ];
-	const pieces = n ?? ( def.holds ? undefined : there ), to = def.holds ? there : undefined;
-	return [ { what, ...( pieces === undefined ? {} : { amount: pieces } ), ...( to === undefined ? {} : { until: to } ), ...( pieces === undefined && to === undefined && k !== undefined ? { times: k } : {} ) } ];
+	// (one to keep stands alone; a number to keep where nothing is kept is one of his own)
+	if ( def.holds && there !== undefined ) return [ { what, keep: there } ];
+	const pieces = n ?? there;
+	return [ { what, ...( pieces === undefined ? k === undefined ? {} : { times: k } : { amount: pieces } ) } ];
 
 }
 
@@ -606,13 +618,13 @@ export const wordsReading: Reading = {
 				part( t.say( 'page.title', { title: doable } ), [ ...t.plannable().keys() ].map( ( name ) => t.say( 'page.entry', { name } ) ).join( '\n' ) ),
 				part( t.say( 'page.title', { title: t.say( 'part.now' ) } ), t.now() ),
 				part( t.say( 'page.title', { title: t.say( 'part.recent' ) } ), t.recent() ),
-				p.recent.some( ( r ) => r.unread ) ? t.say( 'page.answer', { player: p.called.player } ) : t.say( `page.${ why.includes( 'speak' ) ? 'speak' : why.includes( 'plan' ) ? t.plan() ? 'over' : 'none' : why.includes( 'stuck' ) ? 'stuck' : 'turn' }` ),
+				p.recent.some( ( r ) => r.unread ) ? t.say( 'page.answer', { player: p.called.player } ) : t.say( `page.${ why.includes( 'speak' ) ? 'speak' : why.includes( 'plan' ) ? t.plan() ? 'blocked' : 'none' : why.includes( 'stuck' ) ? 'stuck' : 'turn' }` ),
 			].join( '\n\n' ),
 			tools: {
 				say: tool( t.say( 'tool.say' ), { words: text( t.say( 'tool.sayWords' ) ), to: text( t.say( 'tool.sayTo', { player: p.called.player, everyone: t.say( 'tool.everyone' ) } ) ) }, [ 'words' ] ),
 				plan: tool( t.say( 'tool.plan', { most: PLAN_MOST } ), { text: text( t.say( 'tool.planText' ) ), tasks: {
 					type: 'array', description: t.say( 'tool.planTasks', { entries: PLAN_TASKS } ),
-					items: { type: 'object', properties: { what: text( t.say( 'tool.planWhat', { doable } ) ), amount: number( t.say( 'tool.planAmount' ) ), until: number( t.say( 'tool.planUntil' ) ), times: number( t.say( 'tool.planTimes' ) ) }, required: [ 'what' ], additionalProperties: false },
+					items: { type: 'object', properties: { what: text( t.say( 'tool.planWhat', { doable } ) ), amount: number( t.say( 'tool.planAmount' ) ), keep: number( t.say( 'tool.planKeep' ) ), times: number( t.say( 'tool.planTimes' ) ) }, required: [ 'what' ], additionalProperties: false },
 				} }, [ 'text', 'tasks' ] ),
 				write: tool( t.say( 'tool.write', { most: DOCUMENT_MOST } ), { document: text( t.say( 'tool.writeDocument' ), { enum: DOCUMENTS.map( ( d ) => t.say( `document.${ d }` ) ) } ), text: text( t.say( 'tool.writeText' ) ) }, [ 'document', 'text' ] ),
 			},
