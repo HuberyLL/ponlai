@@ -55,11 +55,14 @@ header.
    - an activity (`ActivityDef`, [activities.ts](../activities.ts)): something a person would name,
      which an islander can set out to do. Its `list` says, from the perception alone, what of it can
      be done now, an entry for every choice between things that differ, each with its `args`; its
-     `step` says which action comes next from where the world truly stands, or that it is done or
-     cannot be done. What can be done is listed whether it is wise or not. New content most often
-     needs none: an item with a use, a way of taking, a site's material or a supply is on the list
-     through the activities there are ([use.ts](use.ts), [take.ts](take.ts), [build.ts](build.ts),
-     [feed.ts](feed.ts)). [carrying.ts](carrying.ts) has what the steps share.
+     `plans` says which beginnings of it a plan may name, `repeats` whether it goes on trip after
+     trip, `handles` and `holds` how its pieces are counted, `eases` which need it answers,
+     `already` when there is nothing to do of it; its `step` says which action comes next from where
+     the world truly stands, or that it is done or cannot be done. What can be done is listed
+     whether it is wise or not. New content most often needs none: an item with a use, a way of
+     taking, a site's material or a supply is on the list through the activities there are
+     ([use.ts](use.ts), [take.ts](take.ts), [build.ts](build.ts), [feed.ts](feed.ts)).
+     [carrying.ts](carrying.ts) has what the steps share.
 
    It changes items only through the items system (`transfer`, `bring`, `spend`). It checks counts
    first, and that the items fit by weight (`fits`: a bag holds its islander's load limit), and

@@ -154,6 +154,22 @@ export const MIGRATIONS: Migrations = {
 		return save;
 
 	},
+	// 35 to 36: a plan is the things it sets out to do, in order, with how far each has come
+	// (sim/types.ts Task): what it put first becomes those, and what it set aside goes, since what a
+	// plan does not name is not done.
+	35: ( save ) => {
+
+		for ( const thing of ( Array.isArray( save.things ) ? save.things : [] ) as { kind?: unknown; state?: { mind?: { plan?: { text?: unknown; first?: unknown } } } | null }[] ) {
+
+			const mind = thing?.kind === 'person' ? thing.state?.mind : undefined;
+			if ( ! mind?.plan ) continue;
+			const { text, first } = mind.plan;
+			mind.plan = { text, tasks: ( Array.isArray( first ) ? first : [] ).map( ( what ) => ( { what, did: 0, got: 0 } ) ) } as typeof mind.plan;
+
+		}
+		return save;
+
+	},
 };
 
 /** A parsed save of format `from` brought to format `to` through `chain`; null when a step is

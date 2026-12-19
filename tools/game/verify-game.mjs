@@ -915,7 +915,7 @@ function buildChest( sim, far ) {
 		const sim = newGame( input, { seed: 7, bodies: adults } );
 		const [ a ] = sim.state.villagers;
 		let answer = null;
-		sim.agent = { choose: () => ( { id: 'wait long' } ), think: () => new Promise( ( resolve ) => { answer = resolve; } ) };
+		sim.agent = { choose: () => ( { id: 'wait' } ), think: () => new Promise( ( resolve ) => { answer ??= resolve; } ) };
 		const thought = sim.think( a.id );
 		a.lifespan = sim.age( a ) + 2 / SECONDS_PER_YEAR;
 		sim.step( 5 );

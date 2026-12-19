@@ -62,14 +62,23 @@ register( { options: [
 	} ) },
 ], activities: [
 	{
-		id: 'bring', args: [ 'place', 'item', 'from' ],
+		id: 'bring', args: [ 'place', 'item', 'from' ], repeats: true,
+		plans: ( p ) => p.work.flatMap( ( w ) => Object.keys( w.needs ?? {} ).map( ( item ) => [ w.place, item ] ) ),
+		handles: 'put',
+		already: ( p, { place, item } ) => ! p.work.some( ( w ) => w.needs && ( place ?? w.place ) === w.place && ( item === undefined || item in w.needs ) ),
+		holds: ( sim, _body, { place, item } ) => {
+
+			const b = buildingOf( sim.state, place );
+			return b ? count( siteStore( b ).items, item ) : 0;
+
+		},
 		list: ( p ) => p.work.flatMap( ( w ) => Object.keys( w.needs ?? {} )
 			.flatMap( ( item ) => [ ...( carried( p, item ) > 0 ? [ BAG ] : [] ), ...( fits( p, item ) ? places( p, item ) : [] ) ].map( ( from ) => ( { args: { place: w.place, item, from }, gives: item, asked: true as const } ) ) ) ),
 		step: ( sim, body, doing ) => {
 
 			const { place, item, from } = doing.args, b = buildingOf( sim.state, place );
 			if ( ! b ) return failed( `${ place } is gone` );
-			const lack = count( siteNeeds( b ), item ), have = count( body.bag, item ), { put = 0, take = 0 } = doing.did;
+			const lack = Math.min( doing.left ?? Infinity, count( siteNeeds( b ), item ) ), have = count( body.bag, item ), { put = 0, take = 0 } = doing.did;
 			if ( lack === 0 || ( from === BAG && put > 0 ) ) return put > 0 ? DONE : failed( `${ place } needs no more ${ item }` );
 			if ( from !== BAG && take <= put ) {
 
@@ -97,6 +106,8 @@ register( { options: [
 	},
 	{
 		id: 'build', args: [ 'place' ],
+		plans: ( p ) => p.work.filter( ( w ) => w.construction !== undefined ).map( ( w ) => [ w.place ] ),
+		already: ( p, { place } ) => ! p.work.some( ( w ) => w.construction !== undefined && ( place ?? w.place ) === w.place ),
 		list: ( p ) => p.work.filter( ( w ) => w.construction !== undefined && ! w.needs ).map( ( w ) => ( { args: { place: w.place }, asked: true as const } ) ),
 		step: ( sim, body, { args: { place }, did } ) => did.build ? DONE : at( sim, body, place ) ? doAt( 'build', place ) : go( place ),
 	},

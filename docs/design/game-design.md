@@ -152,11 +152,11 @@ death. Perception shows the states held (`packages/game/sim/states.ts`, the stat
 
 ### Sleep
 
-Energy falls while awake. An islander sleeps on the ground wherever they stand: by day until rested,
-by night to the morning or until rested, whichever is later, or until they do something else.
-One who is rested does not fall asleep by day. Nothing makes them sleep: staying up costs slower
-work, then health (`packages/game/sim/content/sleep.ts`). A body that sleeps cold rests more slowly:
-chilled, at three quarters of the rate; cold, at half (`packages/game/sim/content/condition.ts`).
+Energy falls while awake. An islander sleeps on the ground wherever they stand, at any hour, until
+rested or until they do something else. One who is fully rested does not fall asleep. Nothing makes
+them sleep: staying up costs slower work, then health (`packages/game/sim/content/sleep.ts`). A body
+that sleeps cold rests more slowly: chilled, at three quarters of the rate; cold, at half
+(`packages/game/sim/content/condition.ts`).
 
 A bed is a building of four logs and three culms that one islander at a time sleeps in. Off the
 ground it gives energy back half as fast again, so its sleeper can rise an hour earlier and still
@@ -266,6 +266,8 @@ the game carries it out with the five actions (`packages/game/sim/activities.ts`
 - The list says what can be done, never what should be: someone who is not hungry may eat. It is
   made from what the islander perceives, so a store is offered for what it held when they last
   stood at it, and they find out there if it has been emptied.
+- The list of one with a mind is shorter: they are held to their plan ([Holding to the
+  plan](#holding-to-the-plan)).
 - Every choice between things that differ is an entry of its own: which fire, branches or logs, off
   the ground or out of the chest. The game settles only what costs nobody anything: which of several
   piles of the same thing, the way round, how many trips.
@@ -277,7 +279,7 @@ the game carries it out with the five actions (`packages/game/sim/activities.ts`
 - A bed is left out while someone in sight sleeps in it.
 - What the player marked is an entry each. A way of taking that is the islanders' own is one entry
   for the kind, the nearest that has any.
-- Waiting is always there, for ten game minutes or for an hour.
+- Waiting, for an hour, is always there.
 - The list holds 40 entries at most. A longer one loses the last of whichever kind has the most,
   what the player asked for after the rest.
 - Every kind of activity is content, as options and items are, and reads as the same sentence to the
@@ -300,7 +302,7 @@ is a place that moves, and offers its options to whoever stands beside them.
   The one given to notices who gave them what.
 - **Following**: `do( follow )` beside someone keeps a step or two behind them wherever they walk,
   for the hours asked, or until a new action replaces it or the one followed is gone. An islander
-  who chooses to follow someone does so for an hour.
+  who chooses to follow someone does so until that person comes to rest.
 
 ### Building
 
@@ -477,24 +479,49 @@ Each islander keeps, and the save with them (`packages/game/sim/mind.ts`):
 - A name, given once and never changed or given again, because the language model knows people by
   their names in the text it reads. What the islanders call the player and themselves is fixed when
   the game begins, for the same reason.
-- A plan: up to 1,000 characters in words, with what they will not do for now and what they put
-  first. The list leaves out the one and begins with the other, so a plan holds where advice would
-  not. Waiting is never left out.
+- A plan: up to 1,000 characters in words, and up to 12 things to do, in order. Each is a kind of
+  thing on the list, as broad or as narrow as they like (stones; stones from that outcrop), with how
+  far it goes.
 
 What does not fit is not kept, the old text stands, and the islander knows it.
 
 Only a mind says, plans and writes.
 
+### Holding to the plan
+
+One whose agent has a mind does what they planned, until it is done or something tells against it
+(`packages/game/sim/activities.ts`, `packages/game/sim/senses.ts`). The rules say what there is to
+choose from and when somebody is asked. Which thing is done is never the rules' to say.
+
+- **The list** holds what the plan names and can be done now, in its order, what the player marked,
+  what is under way, and waiting. What else could be done is not on it.
+- **What cannot wait** is not held to the plan: a need at its critical line puts back on the list
+  whatever eases it, and putting things down when there is no room to carry it.
+- **How far a thing goes** is counted by the game, in one of three ways: so many pieces through
+  their own hands since they planned it; until so many are in the place, whoever put them there; or
+  so many times. Without a number it goes on until nothing of it is left, or is done once if it is
+  whole in one doing. What is so already when the plan comes to it needs no doing, whoever saw to
+  it: the site is built, the fire is full. What has come that far is over: off the list, and
+  something that happened.
+- **Work in hand goes on**, trip after trip, with nobody asked, until it is over. When something
+  happens, the agent is asked whether to put it down. With a need at its critical line, the end of
+  each trip asks too.
+- **The mind is woken** when the player speaks, when the agent wishes to say something or to think,
+  when nothing of the plan can be done, and when something in it did not work out. A new plan is
+  left alone for a game hour, and the same reason does not wake it twice within one, unless a need
+  is at its critical line. The player's words and a wish to speak are never held back.
+
 ### The brain
 
 The brain that decides for the islanders (`packages/game/brain/`) is two models. A decision model
-answers three questions each time an islander is asked: which thing on the list to do next, whether
-they have something to say, and whether they want to think. A language model is the mind, asked when
-the decision model says so, and always when the player speaks. Each islander may have a language
-model of their own.
+answers up to three questions each time an islander is asked: what the body does, whether they have
+something to say, and whether they want to think. About the body, one with work in hand is asked how
+likely they are to put it down, and only past a threshold what to do instead; one with none is asked
+which thing on the list to do. A language model is the mind, which the rules above wake. Each
+islander may have a language model of their own.
 
-- Nothing in the code prefers one thing to do over another. What the plan puts first stands first;
-  the rest is in a new order each time, because a decision model leans to what it reads first.
+- Nothing in the code prefers one thing to do over another. The decision model reads which thing the
+  plan comes to next, and may choose another from the list.
 - Everything the models read is in the first person, in the islander's own words and the language
   the game began in. What is felt is told as a person would tell it, never as a number.
 - Islanders answer each other only if the decision model has them speak, so talk ends by itself.

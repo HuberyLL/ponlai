@@ -77,6 +77,8 @@ export type SimEvent =
 	| { kind: 'finished'; tick: number; who: EntityId; does: string; args: Record<string, string>; outcome: 'done' | 'failed' | 'interrupted'; reason?: string }
 	/** an islander's mind changed its plan, or wrote one of its documents (mind.ts) */
 	| { kind: 'planned'; tick: number; who: EntityId }
+	// something of an islander's plan has come as far as it was to (activities.ts `review`): what
+	| { kind: 'fulfilled'; tick: number; who: EntityId; what: string }
 	| { kind: 'wrote'; tick: number; who: EntityId; document: keyof Documents }
 	/** what its mind wrote was too long to keep, and the old text stands: a document, or the plan */
 	| { kind: 'overran'; tick: number; who: EntityId; document?: keyof Documents }

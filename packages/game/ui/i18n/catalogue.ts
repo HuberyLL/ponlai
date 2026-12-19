@@ -27,6 +27,7 @@ i18n.init( {
 	interpolation: { escapeValue: false },
 } );
 i18n.services.formatter?.add( 'chinese', ( value ) => chineseNumber( Number( value ) ) );
+i18n.services.formatter?.add( 'counted', ( value ) => chineseCount( Number( value ) ) );
 
 const source = i18n.getFixedT( SOURCE_LOCALE );
 
@@ -68,5 +69,15 @@ function chineseNumber( v: number ): string {
 	if ( v < 10 ) return DIGITS[ v ];
 	const tens = Math.floor( v / 10 ), ones = v % 10;
 	return ( tens > 1 ? DIGITS[ tens ] : '' ) + '十' + ( ones ? DIGITS[ ones ] : '' );
+
+}
+
+/** How many of something, in Chinese words (两回, 十二根, 一百零五根); from 1000 on, in digits. */
+function chineseCount( v: number ): string {
+
+	if ( v === 2 ) return '两';
+	if ( ! Number.isInteger( v ) || v < 100 || v >= 1000 ) return chineseNumber( v );
+	const hundreds = Math.floor( v / 100 ), rest = v % 100;
+	return ( hundreds === 2 ? '两' : DIGITS[ hundreds ] ) + '百' + ( rest === 0 ? '' : rest < 10 ? '零' + DIGITS[ rest ] : ( rest < 20 ? '一' : '' ) + chineseNumber( rest ) );
 
 }

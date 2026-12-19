@@ -1,3 +1,4 @@
+import type { Perception } from '../agent.ts';
 import { bagOf, count, fits, itemCount, transfer } from '../items.ts';
 import { planar } from '../maths.ts';
 import { findPath, lineClear, placeGoal } from '../path.ts';
@@ -22,17 +23,18 @@ import { DONE, at, doAt, failed, go } from './carrying.ts';
 //   finds its way again only when it has no way or its way no longer ends beside them, so it
 //   re-plans as the leader moves, not every tick: straight at them where the line is open (a way
 //   through the cells beside them turns corners, and at the same pace each turn would leave it
-//   farther behind), else by a path to those cells. The activity is a while of it (A_WHILE): two who
-//   follow each other stand still, and with nothing happening neither would be asked again.
+//   farther behind), else by a path to those cells. As an activity it is over once the one followed
+//   has come to rest and the follower is beside them.
 
 /** a follower stands while within this distance (m) of the one followed: a step or two behind */
 export const FOLLOW_GAP = 1.5;
-// how long one who sets out to follow someone does (game hours, first value)
-const A_WHILE = 1;
 // a follower in the open makes for a point this far short of the one followed (m)
 const STEP_SHORT = 0.8;
 
 const distance = ( a: Vec2, b: Vec2 ) => planar( a.x - b.x, a.z - b.z );
+
+// those in sight, for a plan to name
+const people = ( p: Perception ) => p.seen.filter( ( s ) => s.kind === 'person' ).map( ( { place } ) => [ place ] );
 
 register( { options: [
 	{ id: 'give', at: 'person', motion: 'hands', make: ( person: Villager ) => ( {
@@ -64,6 +66,12 @@ register( { options: [
 			const place = personPlace( sim, leader );
 			const beside = place.reaches( sim.grid.indexAt( body.pos.x, body.pos.z ) );
 			const gap = distance( body.pos, leader.pos );
+			if ( body.activity?.does === 'follow' && beside && ! leader.path ) {
+
+				body.path = null;
+				return { ok: true, value: 'followed' };
+
+			}
 			// walking: it has a way, or it walked this tick (to the end of a way that ran out)
 			if ( body.path || body.pos.x !== body.prev.x || body.pos.z !== body.prev.z ) {
 
@@ -106,11 +114,13 @@ register( { options: [
 ], activities: [
 	{
 		id: 'follow', args: [ 'place' ],
+		plans: people,
 		list: ( p ) => p.seen.filter( ( s ) => s.kind === 'person' ).map( ( { place } ) => ( { args: { place } } ) ),
-		step: ( sim, body, { args: { place }, did } ) => did.follow ? DONE : at( sim, body, place ) ? doAt( 'follow', place, { count: A_WHILE } ) : go( place ),
+		step: ( sim, body, { args: { place }, did } ) => did.follow ? DONE : at( sim, body, place ) ? doAt( 'follow', place ) : go( place ),
 	},
 	{
 		id: 'give', args: [ 'place', 'item' ],
+		plans: people,
 		// (whether they can carry it shows only as it is held out to them)
 		list: ( p ) => p.seen.filter( ( s ) => s.kind === 'person' ).flatMap( ( { place } ) => Object.keys( p.body.bag ).map( ( item ) => ( { args: { place, item } } ) ) ),
 		step: ( sim, body, { args: { place, item }, did } ) => did.give ? DONE : count( body.bag, item ) === 0 ? failed( `no ${ item } in the bag` ) : at( sim, body, place ) ? doAt( 'give', place, { item, count: 1 } ) : go( place ),

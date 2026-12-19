@@ -1,5 +1,5 @@
 import { markOver } from '../marks.ts';
-import { register, yieldOf } from '../registry.ts';
+import { answersOf, register, yieldOf } from '../registry.ts';
 import { eachOf, nearestTaking } from '../resources.ts';
 import { isHeavy } from '../work.ts';
 import { DONE, at, doAt, failed, fits, go, spare } from './carrying.ts';
@@ -20,7 +20,15 @@ import { DONE, at, doAt, failed, fits, go, spare } from './carrying.ts';
 // (resources.ts). Where they go from there is another activity's (build.ts `bring`).
 
 register( { activities: [ {
-	id: 'take', args: [ 'way', 'place' ],
+	id: 'take', args: [ 'way', 'place' ], repeats: true, handles: true,
+	plans: ( p ) => {
+
+		const own = new Set<string>();
+		for ( const s of p.seen ) for ( const [ way, { marked } ] of Object.entries( ( s.shows?.ways ?? {} ) as Record<string, { marked?: boolean }> ) ) if ( marked === undefined ) own.add( `${ way } ${ s.kind }` );
+		return [ ...p.work.filter( ( w ) => w.action !== undefined && w.gives !== undefined ).map( ( w ) => [ w.action!, w.place ] ), ...[ ...own ].map( ( one ) => one.split( ' ' ) ) ];
+
+	},
+	eases: ( _p, { gives } ) => answersOf( gives ),
 	list: ( p ) => {
 
 		const marked = p.work.filter( ( w ) => w.action !== undefined && w.gives !== undefined );

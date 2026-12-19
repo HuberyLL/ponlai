@@ -1,7 +1,7 @@
 import { advanceAction, findWaysAgain, holdAction, interruptAction, stopAction } from './actions.ts';
-import { act, perceive } from './agent.ts';
+import { act, perceive, sense } from './agent.ts';
 import type { Agent, Choosing, ToolCall, ToolResult } from './agent.ts';
-import { coolActivities, interruptActivity, stepActivity } from './activities.ts';
+import { coolActivities, hasToDo, interruptActivity, review, stepActivity } from './activities.ts';
 import { dayOf, hourOf } from './clock.ts';
 import type { SimEvent } from './events.ts';
 import { Grid } from './grid.ts';
@@ -307,7 +307,7 @@ export class Sim {
 			this.walk( v );
 			advanceAction( this, v );
 			coolActivities( this, v );
-			stepActivity( this, v );
+			stepActivity( this, v, () => sense( this, v ) );
 			stepSpeech( this, v );
 			seeStores( this, v );
 
@@ -529,7 +529,6 @@ export class Sim {
 
 		const v = this.villager( id ), agent = this.agent;
 		if ( ! v || ! agent || this.asking.get( id ) === agent ) return null;
-		v.wake.due = false;
 		v.wake.asked = true;
 		const again = ( wake: Villager[ 'wake' ] ) => {
 
@@ -543,11 +542,21 @@ export class Sim {
 			v.wake.asked = false;
 			const result = chosen === undefined ? null : act( this, id, [ { tool: 'choose', args: { id: chosen } } ] )[ 0 ];
 			if ( result ? ! result.ok : ! v.activity ) again( v.wake );
-			if ( agent.think && ( mind === 'speak' || mind === 'think' ) ) wakeMind( v, mind );
+			if ( agent.think && ( mind === 'speak' || mind === 'think' ) ) wakeMind( this, v, mind );
 			return result;
 
 		};
-		return this.question<Choosing, ToolResult | null>( agent, this.asking, id, 'choice', () => agent.choose( perceive( this, v ), id ), answered, () => {
+		return this.question<Choosing, ToolResult | null>( agent, this.asking, id, 'choice', () => {
+
+			// (what of its plan is over is so before the list is made from it; with nothing left of it the
+			// mind is asked too)
+			if ( agent.think ) review( this, v, sense( this, v ) );
+			v.wake.due = false;
+			const p = perceive( this, v );
+			if ( agent.think && ! hasToDo( p.can ) ) wakeMind( this, v, 'plan' );
+			return agent.choose( p, id );
+
+		}, answered, () => {
 
 			v.wake.asked = false;
 			again( v.wake );

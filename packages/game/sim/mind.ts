@@ -1,5 +1,7 @@
 import type { Tool } from './actions.ts';
+import { creditSoFar } from './activities.ts';
 import { activityDef } from './registry.ts';
+import { planAnew } from './senses.ts';
 import type { Sim } from './Sim.ts';
 import type { Documents, EntityId, Mind } from './types.ts';
 
@@ -12,9 +14,9 @@ import type { Documents, EntityId, Mind } from './types.ts';
 //   else writes them, the player included, who may read them. That an agent keeps files of its
 //   own writing and reads them at each waking is after OpenLife (Masumori et al. 2026,
 //   arXiv 2606.31046).
-// - Its plan: words for whoever decides for the body, with the activities not to do for now and
-//   those to put first, which change the list of what it can do (activities.ts `planned`). A plan
-//   that removes choices holds where advice does not is after JEV-Star (arXiv 2609.27331).
+// - Its plan: words, and the things it sets out to do, in order, each an activity or the beginning
+//   of one with how many times or pieces (types.ts Task). It is what the list of what the islander
+//   can do is made from (activities.ts `planned`), and counted as it is done there.
 // - The language model it thinks with, by name; empty, the game's default. Nothing here reads it.
 //
 // The tools are the mind's (actions.ts Tool `mind`): they run beside whatever the body does and
@@ -27,13 +29,13 @@ import type { Documents, EntityId, Mind } from './types.ts';
 export const DOCUMENTS: readonly ( keyof Documents )[] = [ 'self', 'origin', 'aim' ];
 /** the most characters a document and a plan's words hold (first values) */
 export const DOCUMENT_MOST = 2000, PLAN_MOST = 1000;
-/** the most activities a plan sets aside, and the most it puts first (first value) */
-export const PLAN_ENTRIES = 20;
+/** the most things a plan sets out to do (first value) */
+export const PLAN_TASKS = 12;
 
 /** A new islander's mind: nothing written yet. */
 export function newMind(): Mind {
 
-	return { model: '', documents: { self: '', origin: '', aim: '' }, plan: { text: '', not: [], first: [] } };
+	return { model: '', documents: { self: '', origin: '', aim: '' }, plan: { text: '', tasks: [] } };
 
 }
 
@@ -48,21 +50,39 @@ function overran( sim: Sim, who: EntityId, reason: string, document?: keyof Docu
 
 }
 
-const PLAN = { text: { type: 'prose' }, not: { type: 'texts', optional: true }, first: { type: 'texts', optional: true } } as const;
+const PLAN = { text: { type: 'prose' }, tasks: { type: 'tasks', optional: true } } as const;
 
-/** `plan( { text, not?, first? } )`: the plan replaced whole. An entry of `not` and `first` is an
- * activity's id or the beginning of one ('feed campfire1'); its first word names a kind of
- * activity. */
+/** `plan( { text, tasks? } )`: the plan replaced whole. A thing to do names an activity by its id or
+ * the beginning of one ('feed campfire1 branch'), whose first word is a kind of activity, and a
+ * number of pieces only for a kind that handles them, and one to be in a place only for a kind that
+ * brings them there. One the old plan was still at, to go just as far, goes on from where it stood;
+ * anything else is counted from now. */
 export const plan: Tool<typeof PLAN> = {
 	args: PLAN,
 	mind: true,
-	start: ( sim, body, { text, not = [], first = [] } ) => {
+	start: ( sim, body, { text, tasks = [] } ) => {
 
 		if ( length( text ) > PLAN_MOST ) return overran( sim, body.id, `a plan holds ${ PLAN_MOST } characters, and this has ${ length( text ) }` );
-		if ( not.length > PLAN_ENTRIES || first.length > PLAN_ENTRIES ) return overran( sim, body.id, `a plan names ${ PLAN_ENTRIES } activities at most in each list` );
-		const unknown = [ ...not, ...first ].find( ( entry ) => ! activityDef( entry.split( ' ' )[ 0 ] ) );
-		if ( unknown !== undefined ) return { ok: false, reason: `${ unknown } names no activity` };
-		body.mind.plan = { text, not, first };
+		if ( tasks.length > PLAN_TASKS ) return overran( sim, body.id, `a plan sets out to do ${ PLAN_TASKS } things at most` );
+		for ( const { what, amount, until } of tasks ) {
+
+			const def = activityDef( what.split( ' ' )[ 0 ] );
+			if ( ! def ) return { ok: false, reason: `${ what } names no activity` };
+			if ( amount !== undefined && ! def.handles ) return { ok: false, reason: `${ what } is not counted in pieces` };
+			if ( until !== undefined && ! def.holds ) return { ok: false, reason: `${ what } brings nothing to a place` };
+
+		}
+		creditSoFar( sim, body );
+		const before = body.mind.plan.tasks.filter( ( t ) => ! t.over );
+		body.mind.plan = { text, tasks: tasks.map( ( given ) => {
+
+			// (each of the old goes on as one of the new)
+			const at = before.findIndex( ( t ) => t.what === given.what && t.amount === given.amount && t.until === given.until && t.times === given.times );
+			const { did, got } = at < 0 ? { did: 0, got: 0 } : before.splice( at, 1 )[ 0 ];
+			return { ...given, did, got };
+
+		} ) };
+		planAnew( sim, body );
 		sim.emit( { kind: 'planned', tick: sim.state.systems.clock.tick, who: body.id } );
 		return { ok: true, value: 'planned' };
 

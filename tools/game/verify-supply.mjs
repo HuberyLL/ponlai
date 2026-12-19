@@ -436,7 +436,7 @@ for ( const [ story, tell ] of [ [ 'a', storyA ], [ 'b', storyB ], [ 'c', storyC
 
 		const agent = sim.agent;
 		let once = true;
-		sim.agent = { choose: ( p, who ) => once ? ( once = false, { id: 'wait short' } ) : agent.choose( p, who ) };
+		sim.agent = { choose: ( p, who ) => once ? ( once = false, { id: 'wait' } ) : agent.choose( p, who ) };
 
 	} } ).list );
 	console.log( `planted faults: each caught by its own expectation (${ planted.join( ', ' ) })` );
