@@ -153,15 +153,28 @@ death. Perception shows the states held (`packages/game/sim/states.ts`, the stat
 ### Sleep
 
 Energy falls while awake. An islander sleeps on the ground wherever they stand, at any hour, until
-rested or until they do something else. One who is fully rested does not fall asleep. Nothing makes
-them sleep: staying up costs slower work, then health (`packages/game/sim/content/sleep.ts`). A body
-that sleeps cold rests more slowly: chilled, at three quarters of the rate; cold, at half
+rested or until they do something else. Nothing makes them sleep and no hour is for sleeping: the
+rules read energy and how long one has slept, never the clock. Staying up costs slower work, then
+health (`packages/game/sim/content/sleep.ts`).
+
+- Only someone sleepy can fall asleep: at 45 energy or below, where the body feels sleepy, eleven
+  hours awake from rested. Above it, sleep is not among what they can do, only rest, as a store
+  with no room offers no storing. Once asleep, they sleep on until rested.
+- Asleep, energy stops falling, and a sleep gives back more the deeper it is. It starts light and
+  deepens evenly over its first ninety minutes, one sleep cycle, then gives about 11 an hour on the
+  ground. So a short sleep gives little and every sleep pays its first cycle once: one long sleep
+  is worth more than the same hours in pieces. Eight hours on the ground give back exactly what
+  sixteen hours awake took.
+- The best way to sleep under these rules is once or twice a day, for a long time: sleeping four
+  times a day or more leaves at least an hour less awake (`tools/game/verify-sleep.mjs`).
+
+A body that sleeps cold rests more slowly: chilled, at three quarters of the rate; cold, at half
 (`packages/game/sim/content/condition.ts`).
 
 A bed is a building of four logs and three culms that one islander at a time sleeps in. Off the
-ground it gives energy back half as fast again, so its sleeper can rise an hour earlier and still
-end the day clear of the critical line (`packages/game/sim/content/bed.ts`). The air alone decides
-warmth, so a bed does not change it.
+ground it gives energy back half as fast again, after the same light first cycle, so a night's loss
+is made up in about five and a half hours instead of eight (`packages/game/sim/content/bed.ts`).
+The air alone decides warmth, so a bed does not change it.
 
 ## Pressure
 
@@ -282,9 +295,10 @@ These rules decide what is among the options, and nothing else:
   of action of it) or a whole content, and enable it again. The pool is what each content offers
   at all, as everyone on the island knows it.
 - Nothing is left out for having failed. What the islander can see is reckoned exactly: a resource
-  with nothing left, a store with no room, a bed someone sleeps in and a bag too full for one more
-  are no option. What only the doing finds out (someone took the last of it first, the one handed
-  to has no room) fails, and the islander remembers why. Resting is always there.
+  with nothing left, a store with no room, a bed someone sleeps in, a bag too full for one more and
+  sleep for someone not sleepy ([Sleep](#sleep)) are no option. What only the doing finds out
+  (someone took the last of it first, the one handed to has no room) fails, and the islander
+  remembers why. Resting is always there.
 - What is under way is on the list, marked: picking it goes on with it.
 - Every choice between things that differ is an entry of its own: which fire, which item. The game
   settles only what costs nobody anything: which of several piles of the same thing, the way round.

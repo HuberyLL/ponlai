@@ -2,7 +2,6 @@ import type { Perception, SeenPlace } from '../agent.ts';
 import { buildingOf, siteNeeds, storeOf } from '../buildings.ts';
 import { count, room, weightOfKind } from '../items.ts';
 import { isMarked, markOver } from '../marks.ts';
-import { NEED_MAX } from '../needs.ts';
 import { nearestPiles, pileAt } from '../piles.ts';
 import { buildingKind, itemKinds, register, yieldOf, yieldsOf } from '../registry.ts';
 import type { ActivityChoice } from '../registry.ts';
@@ -12,6 +11,7 @@ import { supplyOf, supplyRoom } from '../supply.ts';
 import type { Villager } from '../types.ts';
 import { isHeavy } from '../work.ts';
 import { DONE, GROUND, at, carried, doAt, failed, fits, go, spare } from './carrying.ts';
+import { SLEEPY } from './sleep.ts';
 
 // The body's actions: one thing a content offers, done where the islander stands.
 //
@@ -34,8 +34,8 @@ import { DONE, GROUND, at, carried, doAt, failed, fits, go, spare } from './carr
 // - lift (place, item): what the pile stood at holds of an item taken up, as much as fits.
 // - deliver (place, item), construct (place): an item brought to the site stood at, as much as it
 //   still needs; the work on it once nothing is lacking.
-// - repose: standing a while (A_REST). doze (place): sleep on the ground, or in a bed stood at, while
-//   energy is short of full.
+// - repose: standing a while (A_REST). doze (place): sleep on the ground, or in a bed stood at, once
+//   sleepy enough to fall asleep (sleep.ts SLEEPY): above it, resting is all there is.
 // - trail (place), hand (place, item): follow the person stood beside until they stop; give them
 //   all one carries of an item.
 // - consume (item, use): an item carried put to one of its uses. unload (item): all one carries of
@@ -283,7 +283,7 @@ register( { activities: [
 		id: 'doze', args: [ 'place' ],
 		content: ( { place } ) => place === GROUND ? SELF : place,
 		pool: ( p ) => [ one( { place: GROUND } ), ...beds( p ).map( ( s ) => one( { place: s.place } ) ) ],
-		list: ( p ) => ( p.body.energy as number ) >= NEED_MAX ? [] : [ ...p.atHand.filter( ( h ) => h.place === GROUND && h.options.includes( 'sleep' ) ), ...p.atHand.filter( ( h ) => h.place !== GROUND && h.options.includes( 'sleep' ) ) ].map( ( { place } ) => one( { place } ) ),
+		list: ( p ) => ( p.body.energy as number ) > SLEEPY ? [] : [ ...p.atHand.filter( ( h ) => h.place === GROUND && h.options.includes( 'sleep' ) ), ...p.atHand.filter( ( h ) => h.place !== GROUND && h.options.includes( 'sleep' ) ) ].map( ( { place } ) => one( { place } ) ),
 		step: ( _sim, _body, { args: { place }, did } ) => did.sleep ? DONE : doAt( 'sleep', place ),
 	},
 	{

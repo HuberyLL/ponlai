@@ -467,6 +467,7 @@ const parts = {
 		standAt( sim, far, v.pos, 30 );
 		standAt( sim, asleep, v.pos, 2 );
 		const chest = chestAt( m, sim, v, 1 );
+		asleep.needs.energy = 40;
 		m.act( sim, asleep.id, [ { tool: 'do', args: { action: 'sleep', place: 'ground' } } ] );
 		const who = v.id, building = chest.id, at = { ...v.pos }, all = [ 'v', 'near', 'mid', 'far', 'asleep' ], seen = [ 'v', 'near', 'mid' ], aware = [ 'v', 'near', 'mid', 'far' ];
 		/** by kind: the event, whom it reaches, and whom it has decide */
@@ -807,11 +808,11 @@ const parts = {
 		for ( const hour of [ 22, 14 ] ) {
 
 			const night = m.newGame( input, { startHour: hour } ), [ sleeper ] = night.state.villagers;
-			sleeper.needs.energy = 70;
+			sleeper.needs.energy = 40;
 			m.act( night, sleeper.id, [ { tool: 'choose', args: { id: 'doze ground' } } ] );
 			let slept = 0;
 			for ( ; sleeper.activity && slept < 12 * HOUR; slept ++ ) night.step( 1 );
-			assert.ok( sleeper.needs.energy > 99 && slept > 2 * HOUR && slept < 5 * HOUR, `one who lies down tired at ${ hour }:00 sleeps until rested (${ ( slept / HOUR ).toFixed( 1 ) } hours)` );
+			assert.ok( sleeper.needs.energy > 99 && slept > 5 * HOUR && slept < 8 * HOUR, `one who lies down sleepy at ${ hour }:00 sleeps until rested (${ ( slept / HOUR ).toFixed( 1 ) } hours)` );
 
 		}
 		return 'one question for all that happened, none for nothing, another for what came meanwhile';
@@ -932,6 +933,7 @@ const parts = {
 		assert.ok( v.recent.some( ( r ) => r.event.words === 'early' && ! r.unread ) && v.wake.mind.length === 0, 'without a mind they are heard and nothing waits' );
 		session.setAgent( slow );
 		standAt( sim, far, farthestOpen( sim.grid, v.pos ), 0 );
+		asleep.needs.energy = 40;
 		m.act( sim, asleep.id, [ { tool: 'do', args: { action: 'sleep', place: 'ground' } } ] );
 		assert.equal( session.speak( 'one', 'all' ), null );
 		assert.deepEqual( [ v, far, asleep ].map( ( p ) => unread( p ).length ), [ 1, 1, 0 ], 'they reach everyone wherever they are, but the sleeping' );
@@ -1001,6 +1003,7 @@ const parts = {
 		assert.equal( lines( sim ).length, 2, 'more than a line holds is said in two' );
 		assert.equal( say( '长'.repeat( m.LINE_MOST * 7 ) ).ok, false, 'more than can wait is refused whole' );
 		for ( const to of [ v.id, 'v99', 'nobody' ] ) assert.equal( say( 'hm', to ).ok, false, `not to ${ to }` );
+		v.needs.energy = 40;
 		m.act( sim, v.id, [ { tool: 'do', args: { action: 'sleep', place: 'ground' } } ] );
 		sim.take();
 		assert.equal( say( 'good morning', 'player' ).ok, true );

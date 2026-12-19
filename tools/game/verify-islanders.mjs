@@ -26,7 +26,8 @@
 //   loaded game finding the states without starting any.
 // - Energy and sleep: energy falling awake, tired below its line, harm at 0 and death by
 //   exhaustion with nothing making one sleep; sleeping on the ground where one stands until rested,
-//   at its rate, a chilled body at CHILLED_REST of it and a cold one at COLD_REST; the stand-in
+//   at its rate as deep as the sleep is, a chilled body at CHILLED_REST of it and a cold one at
+//   COLD_REST (who can fall asleep and how deep a sleep is: tools/game/verify-sleep.mjs); the stand-in
 //   agent sleeping about once a day (not always at night: its waking and sleeping make a day
 //   shorter than the clock's) and never tired; with eating or sleeping left out of its options, it
 //   does the next thing instead (puts down the coconut it may not eat, sleeps, eats, or rests with
@@ -59,7 +60,7 @@ import { HEALTH_MAX, OLD_AGE, RECOVERY_PER_DAY, harmFactor, recoveryFactor } fro
 import { HUNGRY_WALK, HUNGRY_WORK, STARVING_HARM } from '../../packages/game/sim/content/food.ts';
 import { HYDRATION_HEAT, HYDRATION_PER_DAY, PARCHED_HARM } from '../../packages/game/sim/content/water.ts';
 import { ILL_ABILITY, ILL_BELOW } from '../../packages/game/sim/content/condition.ts';
-import { ENERGY_PER_DAY, EXHAUSTED_HARM, SLEEP_PER_DAY, TIRED_WALK, TIRED_WORK } from '../../packages/game/sim/content/sleep.ts';
+import { DEEP_AFTER, ENERGY_PER_DAY, EXHAUSTED_HARM, SLEEP_PER_DAY, TIRED_WALK, TIRED_WORK } from '../../packages/game/sim/content/sleep.ts';
 import { act, perceive } from '../../packages/game/sim/agent.ts';
 import { StandInAgent } from '../../packages/game/sim/standin.ts';
 import { CRITICAL_NEED, NEED_MAX } from '../../packages/game/sim/needs.ts';
@@ -393,36 +394,38 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 	assert.equal( v.needs.energy, 0, 'awake, nothing makes one sleep' );
 	assert.ok( Math.abs( health - v.health - EXHAUSTED_HARM / 4 ) < 1e-6, 'no energy left harms health at its rate' );
 
-	// asleep where it stands: energy back at its rate until rested, then awake
+	// asleep where it stands: energy back at its rate, as deep as the sleep is (the first hour of the
+	// first cycle a third of it: tools/game/verify-sleep.mjs has the rules of depth), until rested,
+	// then awake
 	const at = { ...v.pos };
 	assert.deepEqual( act( sim, v.id, [ { tool: 'do', args: { action: 'sleep' } } ] ), [ { ok: true, value: 'under way' } ], 'sleep anywhere: the ground is where one stands' );
 	assert.deepEqual( v.action.call.args, { action: 'sleep', place: 'ground' } );
 	sim.step( HOUR );
-	// (within a tick's fall: the first tick's fall clamps at 0)
-	assert.ok( Math.abs( v.needs.energy - SLEEP_PER_DAY / 24 ) < 0.01, `asleep, energy comes back ${ SLEEP_PER_DAY / 24 } an hour` );
+	assert.ok( Math.abs( v.needs.energy - SLEEP_PER_DAY / 24 * HOUR / 2 / DEEP_AFTER ) < 0.01, `asleep, energy comes back ${ SLEEP_PER_DAY / 24 } an hour deep asleep, a third of it in the first hour` );
 	let slept = HOUR;
 	while ( v.action ) {
 
-		sim.step( 60 );
-		slept += 60;
+		sim.step( 1 );
+		slept ++;
 
 	}
 	assert.deepEqual( v.last.result, { ok: true, value: 'woke rested' }, 'awake once rested' );
 	assert.equal( v.needs.energy, NEED_MAX );
-	assert.ok( Math.abs( slept - NEED_MAX / SLEEP_PER_DAY * 86400 ) <= 60, `${ ( slept / HOUR ).toFixed( 1 ) } h from empty to full` );
+	assert.ok( Math.abs( slept - NEED_MAX / SLEEP_PER_DAY * 86400 - DEEP_AFTER / 2 ) <= 60, `${ ( slept / HOUR ).toFixed( 1 ) } h from empty to full` );
 	assert.deepEqual( v.pos, at, 'where it lay down' );
 
-	// a cold body rests less: chilled a degree below the bearable range, cold six below it, sleep gives
-	// back its share of what it would
+	// a cold body rests less: chilled a degree below the bearable range, cold six below it, deep sleep
+	// gives back its share of what it would
 	for ( const [ below, state, share ] of [ [ 1, 'chilled', CHILLED_REST ], [ 6, 'cold', COLD_REST ] ] ) {
 
 		const g = newGame( dry, { seed: 31, bodies: [ { sex: 'female', age: 30 } ] } ), u = g.state.villagers[ 0 ];
 		g.airOverride = BEARABLE.low - below;
 		u.temperature = balanceOf( g.airOverride, BEARABLE );
-		u.needs.energy = 50;
+		u.needs.energy = 40;
 		g.step( 1 );
 		assert.deepEqual( g.statesOf( u ).map( ( st ) => st.id ), [ state ], `${ below } °C below the range: ${ state }` );
 		act( g, u.id, [ { tool: 'do', args: { action: 'sleep' } } ] );
+		g.step( DEEP_AFTER );
 		const from = u.needs.energy;
 		g.step( HOUR );
 		assert.ok( Math.abs( u.needs.energy - from - SLEEP_PER_DAY * share / 24 ) < 1e-6, `${ state }, energy comes back ${ SLEEP_PER_DAY * share / 24 } an hour` );
