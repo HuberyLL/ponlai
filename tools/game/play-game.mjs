@@ -44,10 +44,10 @@
 //                   (no words: a nudge; Session.write). Lines a moment apart are read together
 //   --act F         the player's commands, JSON: [ { "at": "d1 08:30", "who": "v1", "calls": [ ...
 //                   ] } ], tool calls run as the debug panel's are (Session.act), { "at", "place":
-//                   kind, "x", "z" }, a blueprint placed as --place's, or { "at", "mark": id,
-//                   "action"? } and { "at", "unmark": id }, a resource of the land marked to be
-//                   taken or a building to be fed (`"mark": "campfire1", "action": "feed"`), or
-//                   the mark cleared (Session.mark, unmark): a story's moves
+//                   kind, "x"?, "z"? }, a blueprint placed as --place's (no point: its first open
+//                   ground), or { "at", "mark": id, "action"? } and { "at", "unmark": id }, a
+//                   resource of the land marked to be taken or a building to be fed (`"mark":
+//                   "campfire1", "action": "feed"`), or the mark cleared (Session.mark, unmark)
 //   --reload WHEN   at that time ("d2 08:00") the game saved and read back, as a page reload does
 //                   (Session.save, read, install), then played on (repeatable)
 //   --agent A       `standin` (sim/standin.ts, the default), `none` (the islanders do only what
@@ -1092,8 +1092,8 @@ for ( ;; ) {
 		}
 		if ( place !== undefined ) {
 
-			const refused = session.place( place, x, z );
-			push( sim.state.systems.clock.tick, `${ clockOf( sim.state.systems.clock.tick ) } [player] place ${ place } at ${ x }, ${ z }: ${ refused ?? 'placed' }` );
+			const refused = x === undefined ? placeAnywhere( place ) : session.place( place, x, z ), b = sim.state.buildings.at( - 1 );
+			push( sim.state.systems.clock.tick, `${ clockOf( sim.state.systems.clock.tick ) } [player] place ${ place } at ${ refused ? `${ x }, ${ z }` : `${ b.x.toFixed( 2 ) }, ${ b.z.toFixed( 2 ) }` }: ${ refused ?? 'placed' }` );
 			continue;
 
 		}
