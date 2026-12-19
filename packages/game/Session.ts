@@ -8,12 +8,13 @@ import type { Agent, ToolResult } from './sim/agent.ts';
 import type { SimEvent } from './sim/events.ts';
 import { checkArgs } from './sim/schema.ts';
 import { mark, unmark } from './sim/marks.ts';
+import { ISLAND, directId, sharedChats, stepChat, writeAsPlayer } from './sim/chat.ts';
 import { isAware } from './sim/senses.ts';
 import { StandInAgent } from './sim/standin.ts';
 import { dayOf } from './sim/clock.ts';
 import { weatherIn } from './sim/weather.ts';
 import { SECONDS_PER_GAME_DAY } from './sim/types.ts';
-import type { EntityId, IslandInput } from './sim/types.ts';
+import type { ChatMessage, EntityId, IslandInput } from './sim/types.ts';
 import { WORLD_GENERATOR, type IslandRecord, type WorldName } from '../island/land.ts';
 
 // The game around its simulation, without the browser: the record, agent, commands and save.
@@ -51,9 +52,12 @@ import { WORLD_GENERATOR, type IslandRecord, type WorldName } from '../island/la
 // handed on: a new game's islanders landing at its start (a loaded one has emitted nothing). So a
 // host adds the islanders a game starts with before installing it.
 //
-// The player's words (`speak`) are an event, which reaches those they are for as every event does
-// (sim/senses.ts: wherever they are, and no one asleep); an agent with a mind is asked for an
-// answer at once (Sim.wakeMinds), while the game is paused too.
+// The player writes in the chats (`write`, `nudge`; `speak`, the speak bar's: sim/chat.ts): the
+// words are held while the page says the player is writing (`typing`) and until the player has
+// been quiet a while, game time, which a paused frame counts at the day clock's rate too, then
+// delivered together to whoever is in the chat, wherever they are, unless asleep; a mind the
+// player wrote to is asked at once (Sim.wakeMinds), while the game is paused too. What the
+// interface shows of the chats beside their messages is `chatStatus`.
 //
 // A session stands on one world, named by its seed and size (`SessionIsland.world`), and on its
 // island's record (`island`: the island's world/IslandRecord.ts, which the simulation's ground and
@@ -67,6 +71,7 @@ import { WORLD_GENERATOR, type IslandRecord, type WorldName } from '../island/la
 
 // the player's commands' arguments (sim/schema.ts)
 const SPEAK = { words: { type: 'text' }, to: { type: 'audience' } } as const;
+const WRITE = { group: { type: 'text' }, words: { type: 'text', optional: true }, at: { type: 'audience', optional: true }, with: { type: 'text', optional: true } } as const;
 const PLACE = { kind: { type: 'text' }, x: { type: 'number' }, z: { type: 'number' } } as const;
 const MARK = { place: { type: 'text' }, action: { type: 'text', optional: true } } as const;
 
@@ -147,13 +152,18 @@ export class Session {
 
 	/** A frame: the simulation runs forward by real seconds at the day clock's rate (Sim.advance:
 	 * nothing while paused). Returns the ticks run, whose events the listeners have heard; the
-	 * record notes the sky over them once the host has shown them (`look`). A frame without a tick
-	 * still puts the minds' questions that are due: words spoken in a pause, while the mind was at
-	 * the ones before them. */
+	 * record notes the sky over them once the host has shown them (`look`). A paused frame still
+	 * counts the player's quiet at the day clock's rate (sim/chat.ts `stepChat`) and puts the minds'
+	 * questions that are due: words written in a pause, while a mind was at the ones before them. */
 	advance( realSeconds: number, secondsPerDay: number ): number {
 
 		const ticks = this.sim.advance( realSeconds, secondsPerDay );
-		if ( ticks === 0 ) this.sim.wakeMinds();
+		if ( ticks === 0 ) {
+
+			if ( this.sim.paused ) stepChat( this.sim, realSeconds * SECONDS_PER_GAME_DAY / secondsPerDay );
+			this.sim.wakeMinds();
+
+		}
 		this.ticks += ticks;
 		this.dispatch();
 		return ticks;
@@ -193,12 +203,25 @@ export class Session {
 
 	}
 
-	/** Whether the player's words would be heard by an islander's mind now: its agent has one
-	 * (sim/agent.ts Agent.think), and it is awake (sim/senses.ts `isAware`). */
+	/** Whether the player's words would have an islander's mind think now: its agent has one
+	 * (sim/agent.ts Agent.think), and it is awake (sim/senses.ts `isAware`); one asleep reads them
+	 * on waking. */
 	hears( id: EntityId ): boolean {
 
 		const v = this.sim.villager( id );
 		return this.agent?.think !== undefined && v !== undefined && isAware( v );
+
+	}
+
+	/** What the interface shows of the chats beside their messages (sim/chat.ts: `readBy`,
+	 * `placeOfMessage`; each islander's action under way is its own): who is writing in each chat
+	 * now, who waits for a turn to write, in the order they will have it, who is asleep and reads
+	 * nothing, and the player's words not delivered yet. */
+	chatStatus(): { writing: Record<string, EntityId>; waiting: EntityId[]; asleep: EntityId[]; held: readonly ChatMessage[] } {
+
+		const sim = this.sim, writing: Record<string, EntityId> = {};
+		for ( const v of sim.state.villagers ) if ( sim.thinking( v.id ) ) for ( const g of [ ...sharedChats( sim, v ), directId( v.id ) ] ) writing[ g ] = v.id;
+		return { writing, waiting: sim.waiting().map( ( v ) => v.id ), asleep: sim.state.villagers.filter( ( v ) => ! isAware( v ) ).map( ( v ) => v.id ), held: sim.state.systems.chat.held };
 
 	}
 
@@ -211,21 +234,44 @@ export class Session {
 
 	}
 
-	/** The leader speaks: words to some islanders (their ids, each on the island) or to everyone.
-	 * They are an event, and the minds they reach are asked now. Null when they are said, else why
-	 * not. */
+	/** The player writes in a chat (sim/chat.ts: the chat of everyone, ISLAND, or the player's own
+	 * with an islander, `directId`): words, the islanders mentioned (their ids, or everyone) and a
+	 * thing of the world it carries (an id); a mention without words is a nudge. Held until the
+	 * player is quiet. Null when written, else why not. */
+	write( group: unknown, writing: { words?: unknown; at?: unknown; with?: unknown } = {} ): string | null {
+
+		const checked = checkArgs( 'write', WRITE, { group, ...writing } );
+		if ( ! checked.ok ) return checked.reason;
+		const { group: id, ...w } = checked.args, refused = writeAsPlayer( this.sim, id, w );
+		this.dispatch();
+		return refused;
+
+	}
+
+	/** The player nudges an islander in a chat (the chat of everyone by default): a mention without
+	 * words (`write`). */
+	nudge( who: EntityId, group: string = ISLAND ): string | null {
+
+		return this.write( group, { at: [ who ] } );
+
+	}
+
+	/** The page says whether the player is writing in a chat now: words held wait while they are. */
+	typing( on: boolean ): void {
+
+		this.sim.typing = on;
+
+	}
+
+	/** The speak bar's words (`write`): to one islander, in the player's chat with them; to several,
+	 * in the chat of everyone, mentioning them; to everyone, in the chat of everyone. */
 	speak( words: unknown, to: unknown ): string | null {
 
 		const checked = checkArgs( 'speak', SPEAK, { words, to } );
 		if ( ! checked.ok ) return checked.reason;
-		const sim = this.sim, text = checked.args.words, audience = checked.args.to;
-		if ( audience !== 'all' ) for ( const id of audience ) if ( ! sim.villager( id ) ) return `${ id } is not on the island`;
-		sim.emit( { kind: 'said', tick: sim.state.systems.clock.tick, who: 'player', words: text, to: audience } );
-		this.dispatch();
-		sim.wakeMinds();
-		// an agent that answers at once acts within the call
-		this.dispatch();
-		return null;
+		const audience = checked.args.to;
+		if ( audience !== 'all' ) for ( const id of audience ) if ( ! this.sim.villager( id ) ) return `${ id } is not on the island`;
+		return audience === 'all' ? this.write( ISLAND, { words: checked.args.words } ) : audience.length === 1 ? this.write( directId( audience[ 0 ] ), { words: checked.args.words } ) : this.write( ISLAND, { words: checked.args.words, at: audience } );
 
 	}
 

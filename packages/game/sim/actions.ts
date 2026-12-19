@@ -1,24 +1,20 @@
 import { bagOf, count, spend, takeMoves, watchMoves } from './items.ts';
 import { findPath, goalAt, placeGoal } from './path.ts';
 import { placeById, placesAt } from './places.ts';
-import { LINE_MOST, WAITING_MOST, speak } from './speech.ts';
 import type { DoArgs, Place, Start } from './places.ts';
 import { itemKind } from './registry.ts';
 import type { ArgsOf, Schema } from './schema.ts';
 import type { Sim } from './Sim.ts';
 import type { ActionCall, ActionResult, ActionState, EntityId, Items, Outcome, Vec2, Villager } from './types.ts';
 
-// The five actions an islander acts through, registered as the agent's tools.
+// The four actions an islander acts through, registered as the agent's tools.
 //
-// The five actions an islander acts through, registered as the agent's tools (ACTIONS), each with
+// The four actions an islander acts through, registered as the agent's tools (ACTIONS), each with
 // the arguments it takes (schema.ts: the entrance, agent.ts `act`, checks them before any rule
 // here runs, so the rules take them as given):
 //
 //   go( { place } )      walk to a place or a person, named by its id, never a point (the body
 //                        finds the way, and keeps after a person who moves until beside them)
-//   say( { words, to? } ) say something, for whoever is near (or `to` one islander, or 'player';
-//                        heard within earshot all the same: senses.ts), alongside whatever the
-//                        body is doing, one line after another (speech.ts)
 //   wait( { seconds } )  stand for a while
 //   do( { action, place?, item?, count? } ) run an option of a place the islander stands at
 //                        (places.ts; the options registered at its kind: registry.ts): the one
@@ -27,8 +23,9 @@ import type { ActionCall, ActionResult, ActionState, EntityId, Items, Outcome, V
 //                        first unless one is named
 //
 // Rules: a new action replaces the one under way (a refused one replaces nothing); stopping is not
-// an action. Saying is the exception: speech comes from the mind, not the body (`mind`), so it
-// neither replaces the action under way nor takes the place of its outcome in Villager.last. An
+// an action. The mind's tools (agent.ts TOOLS: writing in a chat, what it keeps) are tools of the
+// same entrance and the exception (`mind`): they neither replace the action under way nor take the
+// place of its outcome in Villager.last. An
 // action with duration (walking, waiting, gathering, building, following) is Villager.action and
 // advances per tick (`advanceAction`); an instant one (use, put, take, give) is done at once. Every
 // call ends in one of a few outcomes (events.ts: done, failed, interrupted, refused, replaced),
@@ -50,8 +47,8 @@ import type { ActionCall, ActionResult, ActionState, EntityId, Items, Outcome, V
 export interface Tool<S extends Schema = Schema> {
 	/** the arguments it takes, checked at the entrance before it begins (schema.ts) */
 	readonly args: S;
-	/** speech, from the mind: it runs beside the action under way, replaces nothing, and its
-	 * outcome is an event (`said`), never Villager.last */
+	/** the mind's: it runs beside the action under way, replaces nothing, and what it did is an
+	 * event of its own, never Villager.last */
 	readonly mind?: true;
 	/** the arguments completed from where the body stands, before it begins (`do`: the place that
 	 * offers the option), so the call kept and perceived names them */
@@ -114,10 +111,9 @@ export function interruptAction( sim: Sim, body: Villager, reason: string ): voi
 
 }
 
-// ------------------------------------------------------------------ the five actions
+// ------------------------------------------------------------------ the four actions
 
 const GO = { place: { type: 'text' } } as const;
-const SAY = { words: { type: 'text' }, to: { type: 'text', optional: true } } as const;
 const WAIT = { seconds: { type: 'positive' } } as const;
 const DO = { action: { type: 'text' }, place: { type: 'text', optional: true }, item: { type: 'text', optional: true }, count: { type: 'count', optional: true } } as const;
 const USE = { item: { type: 'text' }, use: { type: 'text', optional: true } } as const;
@@ -157,18 +153,6 @@ const go: Tool<typeof GO> = {
 		if ( body.path ) return null;
 		const k = sim.grid.indexAt( body.pos.x, body.pos.z );
 		return place.reaches( k ) ? { ok: true, value: `arrived at the ${ place.id }` } : { ok: false, reason: 'could not get there' };
-
-	},
-};
-
-const say: Tool<typeof SAY> = {
-	args: SAY,
-	mind: true,
-	start: ( sim, body, args ) => {
-
-		const to = args.to === 'all' ? undefined : args.to;
-		if ( to === body.id || ( to !== undefined && to !== 'player' && ! sim.villager( to ) ) ) return { ok: false, reason: `there is nobody called ${ to } to say it to` };
-		return speak( sim, body, args.words, to ) ? { ok: true, value: 'said it' } : { ok: false, reason: `at most ${ WAITING_MOST } lines of ${ LINE_MOST } characters wait to be said` };
 
 	},
 };
@@ -248,10 +232,9 @@ const doAction: Tool<typeof DO> = {
 	},
 };
 
-/** The five actions as the agent's tools. */
+/** The four actions as the agent's tools. */
 export const ACTIONS: ToolRegistry = new Map<string, Tool>( [
 	[ 'go', go as unknown as Tool ],
-	[ 'say', say as unknown as Tool ],
 	[ 'wait', wait as unknown as Tool ],
 	[ 'do', doAction as unknown as Tool ],
 	[ 'use', use as unknown as Tool ],

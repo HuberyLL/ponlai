@@ -58,7 +58,7 @@ header.
      action pool), its `list`, from the perception alone, what of it can be done now, an entry for
      every choice between things that differ, each with its `args`; `always` keeps it among the
      options after it failed; `handles` says how its pieces are counted; its `step` says which of
-     the five actions comes next from where the world truly stands, or that it is done or cannot be
+     the four actions comes next from where the world truly stands, or that it is done or cannot be
      done. What can be done is listed whether it is wise or not. New content most often needs none:
      an item with a use, a way of taking, a site's material or a supply is among the options through
      the actions there are ([actions.ts](actions.ts)). [carrying.ts](carrying.ts) has what the steps

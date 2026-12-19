@@ -28,6 +28,8 @@ export type Migrations = Readonly<Record<number, Migration>>;
 
 // what the player and the islanders are called in a game from before names were saved (34 to 35)
 const FIRST_CALLED = { player: '岛主', people: '岛民' };
+// what the island is called in a game from before the chats (38 to 39)
+const FIRST_ISLAND = '蓬莱';
 
 /** The game's chain. */
 export const MIGRATIONS: Migrations = {
@@ -199,7 +201,7 @@ export const MIGRATIONS: Migrations = {
 	// again. What it could not do is no longer kept: nothing is left out for having failed. The
 	// reasons its mind was to be asked are the player's words and its own wish to think, with no
 	// failure of it counted yet (Sim.ts asks a failing mind again later each time); and what it
-	// said is what it meant to say, as it keeps it now (sim/speech.ts).
+	// said is what it meant to say, as it kept it then.
 	37: ( save ) => {
 
 		const actions = [ 'approach', 'harvest', 'fuel', 'deposit', 'withdraw', 'lift', 'deliver', 'construct', 'repose', 'doze', 'trail', 'hand', 'consume', 'unload' ];
@@ -249,6 +251,41 @@ export const MIGRATIONS: Migrations = {
 					if ( e.to === 'all' ) delete e.to;
 
 				}
+				return r!;
+
+			} );
+
+		}
+		return save;
+
+	},
+	// 38 to 39: words are written in chats, not said aloud (sim/chat.ts). The chat of everyone starts
+	// empty, named after the island (蓬莱, the name a new game gives it), and every islander has read
+	// all of it (a load fills that in: sim/body.ts); what was said before stays in what each remembers no longer: the lines heard and
+	// meant leave their recent events, and the lines still to be said go. The minds waiting to be
+	// asked wait in the order of the roll.
+	38: ( save ) => {
+
+		const systems = save.systems as Record<string, unknown> | undefined;
+		if ( ! systems || typeof systems !== 'object' ) return save;
+		const names = systems.names as Record<string, unknown> | undefined;
+		if ( names && typeof names === 'object' ) names.island ??= FIRST_ISLAND;
+		systems.chat = { count: 0, groups: [ { id: 'island', members: 'all', messages: [], dropped: 0 } ], held: [], quiet: 0 };
+		for ( const thing of ( Array.isArray( save.things ) ? save.things : [] ) as { kind?: unknown; state?: Record<string, unknown> | null }[] ) {
+
+			const state = thing?.kind === 'person' ? thing.state : undefined;
+			if ( ! state || typeof state !== 'object' ) continue;
+			delete state.speech;
+			const wake = state.wake as Record<string, unknown> | undefined;
+			if ( wake && typeof wake === 'object' ) {
+
+				wake.since = 0;
+
+			}
+			if ( Array.isArray( state.recent ) ) state.recent = ( state.recent as ( { event?: Record<string, unknown>; unread?: unknown } | null )[] ).filter( ( r ) => r?.event?.kind !== 'said' && r?.event?.kind !== 'meant' ).map( ( r ) => {
+
+				delete r!.unread;
+				if ( r!.event?.kind === 'planned' ) r!.event.text ??= '';
 				return r!;
 
 			} );

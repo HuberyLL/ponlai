@@ -1,4 +1,5 @@
 import type { WeatherName } from '../render/weather.ts';
+import { directWith } from './sim/chat.ts';
 import { timeOf } from './sim/clock.ts';
 import type { GameTime } from './sim/clock.ts';
 import type { SimEvent } from './sim/events.ts';
@@ -124,7 +125,16 @@ export class Chronicle {
 
 			case 'landed': this.add( { kind: 'landed', tick, who: e.who } ); break;
 			case 'died': this.add( { kind: 'died', tick, who: e.who, text: String( e.age ), cause: e.cause } ); break;
-			case 'said': this.add( e.to ? { kind: 'said', tick, who: e.who, to: e.to, text: e.words } : { kind: 'said', tick, who: e.who, text: e.words } ); break;
+			case 'said': {
+
+				// (words in a chat of the player's with an islander are to the other of the two; in the chat
+				// of everyone, to whom they mention, the player's to everyone)
+				if ( e.words === undefined ) break;
+				const other = directWith( e.group ), to = other !== null ? ( e.who === 'player' ? [ other ] : 'player' ) : e.at ?? ( e.who === 'player' ? 'all' : undefined );
+				this.add( to ? { kind: 'said', tick, who: e.who, to, text: e.words } : { kind: 'said', tick, who: e.who, text: e.words } );
+				break;
+
+			}
 			case 'gave': this.add( { kind: 'gave', tick, who: e.who, to: [ e.to ], text: e.item, count: e.count } ); break;
 			case 'placed': this.add( { kind: 'placed', tick, who: 'player', text: e.of, subject: e.building } ); break;
 			case 'built': this.add( { kind: 'built', tick, who: 'island', text: e.of, subject: e.building } ); break;

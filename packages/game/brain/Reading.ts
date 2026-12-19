@@ -1,13 +1,14 @@
 import { contentOf } from '../sim/activities.ts';
 import type { Choice } from '../sim/activities.ts';
-import type { Perception, RecentEvent, SeenPlace, ToolCall } from '../sim/agent.ts';
+import type { PerceivedChat, Perception, RecentEvent, SeenPlace, ToolCall } from '../sim/agent.ts';
 import { ATTRIBUTES, PEAK } from '../sim/attributes.ts';
+import { ISLAND, ISLAND_POSTS, callsOn, directId, directWith } from '../sim/chat.ts';
 import { timeOf } from '../sim/clock.ts';
 import type { GameTime } from '../sim/clock.ts';
-import type { SimEvent } from '../sim/events.ts';
+import type { Named, SimEvent } from '../sim/events.ts';
 import { DOCUMENTS, DOCUMENT_MOST, INTENT_MOST } from '../sim/mind.ts';
-import { NEED_GRADES, activityDef, activityDefs, bodyKeyDefs, buildingKind, itemKinds, needs, yieldOf, yieldsOf } from '../sim/registry.ts';
-import type { Items } from '../sim/types.ts';
+import { NEED_GRADES, activityDef, activityDefs, bodyKeyDefs, buildingKind, itemKinds, needs, reactionKinds, yieldOf, yieldsOf } from '../sim/registry.ts';
+import type { Attachment, ChatMessage, Items } from '../sim/types.ts';
 import { activitySentence } from '../ui/data/activities.ts';
 import type { Naming } from '../ui/data/activities.ts';
 import { wordsIn } from '../ui/i18n/catalogue.ts';
@@ -27,8 +28,8 @@ import type { ToolText } from './Models.ts';
 // cold", as the language model goes on from what it reads in the voice it reads (after OpenLife,
 // Masumori et al. 2026, arXiv 2606.31046, whose agents read files they wrote themselves, with the
 // assistant's framing taken away). Each side knows what it is: the body that it picks one action
-// at a time and hands talking and deciding to the brain (`body.role`); the brain that the body does
-// what its intent says, word for word (`brain.role`).
+// at a time and hands reading the chats, writing in them and deciding to the brain (`body.role`);
+// the brain that the body does what its intent says, word for word (`brain.role`).
 //
 // - What he reads says what is so, never what to do about it. What can be counted by eye is told in
 //   numbers (what he carries, what a store holds and when he last saw it, what lies about, what a
@@ -40,11 +41,17 @@ import type { ToolText } from './Models.ts';
 //   have words: it has to know the step it just took), and how things are now; it is asked one question, which of the
 //   actions it can do now, going on with the one in hand, or thinking (Brain.ts).
 // - The brain reads, from what stays the same to what changes most (Models.ts keeps the beginnings):
-//   who it is and the island as everyone knows it, every content and what it offers (`system`,
-//   word for word the same for every islander); then who he is and what happened, a line each,
-//   steps of his own taken one after another told as one line (`kept`, which only grows); then his
-//   three documents, his intent, what of his pool he disabled, how things are now, what his body can
-//   do now, and why he thinks (`prompt`).
+//   who it is and the island as everyone knows it, every content and what it offers
+//   (`instructions`, word for word the same for every islander); then the chat of everyone, a
+//   message a line, its writer by name, the island's own messages told as anyone tells what happened
+//   (`shared`, word for word the same for every islander too, and it only grows); then who he is and
+//   what happened, a line each, his chat with the player among it, steps of his own taken one after
+//   another told as one line (`kept`, which only grows); then his three documents, his intent, what
+//   of his pool he disabled, how things are now, what his body can do now, how far he has read each
+//   chat, and why he thinks (`prompt`). What is in the chat of everyone is not told again among
+//   what happened (sim/chat.ts ISLAND_POSTS).
+// - The body reads no message: how many of each chat he has not read, and from whom, is part of how
+//   things are now.
 // - A feeling that comes and goes is not a line of what happened, for either side: how he feels is
 //   told now, with the last change and when it came.
 // - A line of what happened names its places as they were told apart when it happened (events.ts
@@ -342,10 +349,17 @@ class Telling {
 		const { seen, names, self, dead } = this.p, near = seen.filter( ( s ) => s.kind === 'person' );
 		const away = Object.keys( names ).filter( ( id ) => id !== self.id && ! dead.includes( id ) && ! near.some( ( s ) => s.place === id ) );
 		return [
-			...near.map( ( s ) => this.say( s.earshot ? 'now.person' : 'now.personOff', { name: this.person( s.place ), doing: this.words.lookup( `islander.seen.${ s.shows?.doing ?? 'idle' }`, this.say( 'seen.other' ) ) } ) ),
+			...near.map( ( s ) => this.say( ! s.near ? 'now.personOff' : this.isFull( s ) ? 'now.personFull' : 'now.person', { name: this.person( s.place ), doing: this.words.lookup( `islander.seen.${ s.shows?.doing ?? 'idle' }`, this.say( 'seen.other' ) ) } ) ),
 			near.length === 0 ? this.say( 'now.alone' ) : '',
 			away.length > 0 ? this.say( 'now.away', { names: this.people( away ) } ) : '',
 		];
+
+	}
+
+	// whether someone beside could take one more of nothing (sim/agent.ts `takes`)
+	private isFull( s: SeenPlace ): boolean {
+
+		return ( s.shows?.takes as string[] | undefined )?.length === 0;
 
 	}
 
@@ -425,6 +439,8 @@ class Telling {
 			if ( by.length > 0 ) out.add( this.say( 'now.by', { names: this.people( by ), place } ) );
 
 		}
+		// (that none is waiting is said too: without it, a site only talked of in the chat reads as one there is)
+		if ( ! work.some( ( w ) => w.construction !== undefined ) ) out.add( this.say( 'now.noSite', { player } ) );
 		return [ ...out ];
 
 	}
@@ -436,17 +452,126 @@ class Telling {
 
 	}
 
-	/** how things are for him now: his body, those near him, the island, what the player asked for */
+	/** how things are for him now: his body, those near him, what he has not read, the island, what
+	 * the player asked for */
 	now(): string {
 
-		return [ this.body(), this.company(), this.island(), this.asks() ].map( ( part ) => this.sentences( part ) ).filter( Boolean ).join( '\n' );
+		return [ this.body(), this.company(), this.unreadNow(), this.island(), this.asks() ].map( ( part ) => this.sentences( part ) ).filter( Boolean ).join( '\n' );
+
+	}
+
+	// ------------------------------------------------------------------ the chats
+
+	/** a chat by its name: the chat of everyone is the island's, his own with the player is named
+	 * after the player */
+	chatName( id: string ): string {
+
+		return id === ISLAND ? this.p.called.island : directWith( id ) !== null ? this.say( 'chat.direct', { player: this.p.called.player } ) : id;
+
+	}
+
+	/** what of a chat he has not read: what others wrote since the last he read (reactions are read
+	 * with the chat) */
+	unread( c: PerceivedChat ): ChatMessage[] {
+
+		return c.shown.filter( ( m ) => m.n > c.read && m.from !== this.p.self.id && m.reaction === undefined );
+
+	}
+
+	// how many of each chat he has not read, and from whom, and whether one names him
+	private unreadNow(): string[] {
+
+		const me = this.p.self.id;
+		return this.p.chat.map( ( c ) => {
+
+			const unread = this.unread( c );
+			if ( unread.length === 0 ) return '';
+			const by = new Map<string, number>();
+			for ( const m of unread ) by.set( m.from, ( by.get( m.from ) ?? 0 ) + 1 );
+			const from = this.list( [ ...by ].map( ( [ who, n ] ) => this.say( 'now.unreadFrom', { who: who === 'island' ? this.say( 'now.unreadIsland' ) : this.person( who ), n } ) ) );
+			const named = unread.some( ( m ) => m.at === 'all' || ( Array.isArray( m.at ) && m.at.includes( me ) ) );
+			return this.sentences( [ this.say( 'now.unread', { chat: this.chatName( c.id ), n: unread.length, from } ), named ? this.say( 'now.unreadNamed' ) : '' ] );
+
+		} );
+
+	}
+
+	// what a message carries, by name
+	private attached( a: Attachment ): string {
+
+		if ( a.kind === 'person' ) return this.person( a.id );
+		if ( a.kind === 'item' ) return this.item( a.id );
+		return buildingKind( this.kindOf( a.id ) ) ? this.place( a.id ) : this.kind( this.kindOf( a.id ) );
+
+	}
+
+	private mentioned( at: readonly string[] | 'all' ): string {
+
+		return at === 'all' ? this.say( 'chat.everyone' ) : this.people( at );
+
+	}
+
+	/** a reaction's name */
+	reaction( id: string ): string {
+
+		return this.say( `reaction.${ id }` );
+
+	}
+
+	/** a message of a chat as everyone reads it: its number, its time, who wrote it by name (never
+	 * "I", so it reads the same to all), whom it names, its words, what it carries */
+	message( m: ChatMessage ): string {
+
+		const n = m.n, when = this.at( this.tickTime( m.tick ) );
+		if ( m.event ) {
+
+			const what = this.phrase( m.event );
+			return what ? this.say( 'chat.island', { n, when, what } ) : '';
+
+		}
+		const who = this.person( m.from );
+		if ( m.reaction ) return this.say( 'chat.reaction', { n, when, who, to: m.reaction.to, reaction: this.reaction( m.reaction.kind ) } );
+		if ( m.words === undefined ) return this.say( 'chat.nudge', { n, when, who, names: this.mentioned( m.at ?? [] ) } );
+		return this.say( 'chat.message', { n, when, who, words: m.words, at: m.at ? this.say( 'chat.at', { names: this.mentioned( m.at ) } ) : '', with: m.with ? this.as( m, () => this.say( 'chat.with', { what: this.attached( m.with! ) } ) ) : '' } );
+
+	}
+
+	/** the chat of everyone as everyone reads it, a block a message after its title */
+	islandChat(): string[] {
+
+		const c = this.p.chat.find( ( one ) => one.id === ISLAND );
+		if ( ! c ) return [];
+		const title = this.say( 'title.chat', { chat: this.p.called.island } );
+		return [ `${ title }\n\n${ c.earlier ? `${ this.say( 'chat.earlier' ) }\n` : '' }`, ...c.shown.map( ( m ) => this.message( m ) ).filter( Boolean ).map( ( line ) => `${ line }\n` ) ];
+
+	}
+
+	/** how far he has read each chat that has more */
+	readTo(): string {
+
+		const lines = this.p.chat.filter( ( c ) => this.unread( c ).length > 0 ).map( ( c ) => this.say( 'read.upTo', { chat: this.chatName( c.id ), n: c.read } ) );
+		return lines.length > 0 ? lines.join( '\n' ) : this.say( 'read.all' );
+
+	}
+
+	/** what the player wrote to him that he has not read: in their chat, naming him, a nudge */
+	calledBy(): string[] {
+
+		const me = this.p.self.id, { player } = this.p.called, out = new Set<string>();
+		for ( const c of this.p.chat ) for ( const m of this.unread( c ) ) {
+
+			if ( ! callsOn( m, me ) ) continue;
+			out.add( this.say( m.group === directId( me ) ? 'why.direct' : m.words === undefined ? 'why.nudged' : 'why.named', { player, chat: this.chatName( m.group ) } ) );
+
+		}
+		return [ ...out ];
 
 	}
 
 	// ------------------------------------------------------------------ what happened
 
-	// something told of an event, its places named as they were then (events.ts `names`)
-	private as<T>( e: SimEvent, tell: () => T ): T {
+	// something told of an event or a message, its places named as they were then (events.ts `names`)
+	private as<T>( e: Named, tell: () => T ): T {
 
 		const was = this.frozen;
 		this.frozen = e.names;
@@ -475,18 +600,15 @@ class Telling {
 		switch ( e.kind ) {
 
 			case 'finished': return e.who === me ? this.say( 'did.one', { step: this.step( e ) } ) : '';
+			// (what is written in his chat with the player, as a line of what happened to him)
 			case 'said': {
 
-				const { words } = e, who = this.person( e.who );
-				if ( e.to === undefined ) return this.say( 'said.other', { who, words } );
-				if ( e.to === 'all' ) return this.say( 'said.all', { who, words } );
-				if ( e.to === 'player' ) return this.say( 'said.toOther', { who, words, to: player } );
-				const others = e.to.filter( ( id ) => id !== me );
-				if ( others.length === e.to.length ) return this.say( 'said.toOther', { who, words, to: this.people( others ) } );
-				return others.length === 0 ? this.say( 'said.toMe', { who, words } ) : this.say( 'said.toOther', { who, words, to: this.say( 'said.meAnd', { names: this.people( others ) } ) } );
+				if ( e.group !== directId( me ) ) return '';
+				const values = { n: e.n, player, words: e.words ?? '', with: e.with ? this.say( 'chat.with', { what: this.attached( e.with ) } ) : '' };
+				return this.say( e.who === me ? 'said.toPlayer' : e.words === undefined ? 'said.nudged' : 'said.fromPlayer', values );
 
 			}
-			case 'meant': return e.to === undefined ? this.say( 'said.me', { words: e.words } ) : this.say( 'said.meTo', { words: e.words, to: e.to === 'player' ? player : this.people( e.to ) } );
+			case 'reacted': return e.group === directId( me ) ? this.say( e.who === me ? 'said.reactedMe' : 'said.reacted', { n: e.n, player, to: e.to, reaction: this.reaction( e.reaction ) } ) : '';
 			// (what he gave himself, his own step tells)
 			case 'gave': return e.who === me ? '' : this.say( `happened.${ e.to === me ? 'given' : 'gaveOther' }`, { who: this.person( e.who ), to: this.person( e.to ), items: this.items( { [ e.item ]: e.count } ) } );
 			case 'outcome': {
@@ -557,9 +679,10 @@ class Telling {
 	/** what happened lately, a line each with its time, one by one: the body's reading */
 	recentSteps(): string {
 
-		// (what the brain did the line of its thought tells; how he feels, how things are now; the last
-		// lines that have words, so a run of what has none takes no room from its last step)
-		const told = this.p.recent.filter( ( r ) => ! ( [ 'planned', 'wrote', 'pooled', 'misnamed', 'overran' ].includes( r.event.kind ) ) );
+		// (what the brain did the line of its thought tells; how he feels, how things are now; what is
+		// written in the chats the body never reads, only how many it has not and from whom (`now`); the
+		// last lines that have words, so a run of what has none takes no room from its last step)
+		const told = this.p.recent.filter( ( r ) => ! ( [ 'planned', 'wrote', 'pooled', 'misnamed', 'overran', 'said', 'reacted' ].includes( r.event.kind ) ) );
 		return told.map( ( r ) => this.line( r.time, this.phrase( r.event ) || this.thoughtWords( r ) ) ).filter( ( l ) => l !== '' ).slice( - BODY_RECENT ).join( '\n' );
 
 	}
@@ -570,8 +693,10 @@ class Telling {
 		const e = r.event;
 		if ( e.kind !== 'thought' ) return '';
 		if ( e.failed ) return this.say( 'happened.blank' );
-		const after = this.p.recent.filter( ( o ) => o.event.tick === e.tick && o.event.kind !== 'thought' && 'who' in o.event && o.event.who === this.p.self.id && [ 'meant', 'planned', 'wrote', 'pooled' ].includes( o.event.kind ) );
-		const did = [ ...new Set( after.map( ( o ) => this.say( `thought.${ o.event.kind === 'meant' ? 'said' : o.event.kind }` ) ) ) ];
+		const me = this.p.self.id, after = this.p.recent.filter( ( o ) => o.event.tick === e.tick && 'who' in o.event && o.event.who === me && [ 'planned', 'wrote', 'pooled' ].includes( o.event.kind ) ).map( ( o ) => o.event.kind as string );
+		// (what it wrote in the chats, from the chats: the chat of everyone is not among what happened)
+		const wrote = this.p.chat.flatMap( ( c ) => c.shown ).filter( ( m ) => m.from === me && m.tick === e.tick ).map( ( m ) => m.reaction ? 'reacted' : 'said' );
+		const did = [ ...new Set( [ ...wrote, ...after ].map( ( kind ) => this.say( `thought.${ kind }` ) ) ) ];
 		return did.length > 0 ? this.say( 'thought.did', { did: this.list( did ) } ) : this.say( 'thought.nothing' );
 
 	}
@@ -605,7 +730,8 @@ class Telling {
 				continue;
 
 			}
-			const what = this.phrase( e );
+			// (what the island posted in the chat of everyone is read there)
+			const what = ISLAND_POSTS.has( e.kind ) ? '' : this.phrase( e );
 			if ( ! what ) continue;
 			close();
 			lines.push( this.line( r.time, what ) );
@@ -696,24 +822,67 @@ class Telling {
 
 	}
 
-	/** those he can speak to by name: whoever can hear him, the player, and everyone (`all`) */
-	listeners(): Map<string, string> {
+	/** the chats he is in by name, back to their ids */
+	chats(): Map<string, string> {
 
-		return new Map( [ [ this.say( 'tool.everyone' ), 'all' ], [ this.p.called.player, 'player' ], ...this.p.seen.filter( ( s ) => s.earshot ).map( ( s ): [ string, string ] => [ this.person( s.place ), s.place ] ) ] );
+		return new Map( this.p.chat.map( ( c ) => [ this.chatName( c.id ), c.id ] ) );
 
 	}
+
+	/** the islanders by name, back to their ids (those he can name in a message) */
+	persons(): Map<string, string> {
+
+		return new Map( Object.keys( this.p.names ).filter( ( id ) => id !== this.p.self.id && ! this.p.dead.includes( id ) ).map( ( id ) => [ this.person( id ), id ] ) );
+
+	}
+
+	/** what a message may carry, by name, back to its id: an islander, a kind of item, a place in
+	 * sight or a building */
+	things(): Map<string, string> {
+
+		const out = new Map<string, string>();
+		for ( const s of this.p.seen ) if ( s.kind !== 'pile' ) out.set( s.kind === 'person' ? this.person( s.place ) : this.place( s.place ), s.place );
+		for ( const i of itemKinds() ) out.set( this.item( i.id ), i.id );
+		for ( const [ name, id ] of this.persons() ) out.set( name, id );
+		return out;
+
+	}
+
+	/** the kinds of reaction by name, back to their ids */
+	reactions(): Map<string, string> {
+
+		return new Map( reactionKinds().map( ( r ) => [ this.reaction( r.id ), r.id ] ) );
+
+	}
+
+}
+
+/** Chats as one islander reads them, whole, each under its title, a line a message (the chat of
+ * everyone as everyone reads it, his own with the player as one of the two): for a reader of the
+ * game's own, never for the models, which read them as Telling lays them out. */
+export function chatRecord( p: Perception, chats: readonly PerceivedChat[] ): string {
+
+	const t = new Telling( p );
+	return chats.map( ( c ) => [ t.say( 'title.chat', { chat: t.chatName( c.id ) } ), '', ...c.shown.map( ( m ) => t.message( m ) ).filter( Boolean ) ].join( '\n' ) ).join( '\n\n' );
 
 }
 
 const text = ( description: string ) => ( { type: 'string', description } );
 const tool = ( description: string, properties: Record<string, unknown>, required: string[] ): ToolText => ( { description, schema: { type: 'object', properties, required, additionalProperties: false } } );
 
-/** The tools the brain is told of: the same words for every islander of a game. */
+/** The tools the brain is told of: the same words for every islander of a game (the chats are
+ * named alike for all: the island's, and the one with the player). */
 function tools( t: Telling, player: string ): Record<string, ToolText> {
 
 	const rows = { type: 'array', items: { type: 'string' }, description: t.say( 'tool.rows' ) };
 	return {
-		say: tool( t.say( 'tool.say', { player } ), { words: text( t.say( 'tool.sayWords' ) ), to: text( t.say( 'tool.sayTo', { player, everyone: t.say( 'tool.everyone' ) } ) ) }, [ 'words' ] ),
+		send: tool( t.say( 'tool.send' ), {
+			chat: { type: 'string', enum: [ ...t.chats().keys() ], description: t.say( 'tool.sendChat' ) },
+			words: text( t.say( 'tool.sendWords' ) ),
+			at: { type: 'array', items: { type: 'string' }, description: t.say( 'tool.sendAt', { everyone: t.say( 'chat.everyone' ), player } ) },
+			with: text( t.say( 'tool.sendWith' ) ),
+		}, [ 'chat', 'words' ] ),
+		react: tool( t.say( 'tool.react' ), { message: { type: 'integer', description: t.say( 'tool.reactMessage' ) }, reaction: { type: 'string', enum: [ ...t.reactions().keys() ], description: t.say( 'tool.reactReaction' ) } }, [ 'message', 'reaction' ] ),
 		intend: tool( t.say( 'tool.intend', { most: INTENT_MOST } ), { text: text( t.say( 'tool.intendText' ) ) }, [ 'text' ] ),
 		disable: tool( t.say( 'tool.disable' ), { rows }, [ 'rows' ] ),
 		enable: tool( t.say( 'tool.enable' ), { rows }, [ 'rows' ] ),
@@ -752,13 +921,14 @@ export const wordsReading: Reading = {
 		const { named, inHand } = t.options(), { kept, open } = t.recentLines();
 		const options = [ ...named ].map( ( [ name, c ] ) => t.say( 'entry', { name: [ name, t.note( c ) ].filter( Boolean ).join( t.say( 'noteJoin' ) ) } ) );
 		if ( inHand ) options.unshift( t.say( 'entry', { name: t.say( 'option.inHand', { activity: t.activity( inHand.does, inHand.args ) } ) } ) );
-		const unread = p.recent.some( ( r ) => r.unread ), disabled = t.disabled();
+		const called = why.includes( 'spoken-to' ) ? t.calledBy() : [], disabled = t.disabled();
 		return {
 			tools: tools( t, player ),
 			instructions: t.say( 'brain.role', {
-				people: p.called.people, player: t.say( 'brain.player', { player } ), facts: t.facts(), table: t.table(),
+				people: p.called.people, island: p.called.island, leader: player, player: t.say( 'brain.player', { player } ), facts: t.facts(), table: t.table(),
 				papers: t.say( 'brain.papers', Object.fromEntries( DOCUMENTS.map( ( d ) => [ d, t.say( `document.${ d }` ) ] ) ) ),
 			} ),
+			shared: t.islandChat(),
 			kept: [ `${ t.self() }\n\n${ title( 'recent' ) }\n`, ...kept.map( ( line ) => `${ line }\n` ) ],
 			prompt: [
 				open,
@@ -768,7 +938,8 @@ export const wordsReading: Reading = {
 				`${ title( 'disabled' ) }\n\n${ disabled.length > 0 ? disabled.map( ( name ) => t.say( 'entry', { name } ) ).join( '\n' ) : t.say( 'none' ) }\n`,
 				`${ title( 'now' ) }\n\n${ t.now() }\n`,
 				`${ title( 'options' ) }\n\n${ options.join( '\n' ) }\n`,
-				[ unread ? t.say( 'why.spoken', { player } ) : '', why.some( ( w ) => w !== 'spoken-to' ) || ! unread ? t.say( 'why.body' ) : '' ].filter( Boolean ).join( '\n' ),
+				`${ title( 'read' ) }\n\n${ t.readTo() }\n`,
+				[ ...called, why.some( ( w ) => w !== 'spoken-to' ) || called.length === 0 ? t.say( 'why.body' ) : '' ].filter( Boolean ).join( '\n' ),
 			].join( '\n' ),
 		};
 
@@ -777,7 +948,7 @@ export const wordsReading: Reading = {
 	// (a name it made up goes through as it wrote it, and the game refuses it: sim/agent.ts `act`)
 	calls( p, calls ) {
 
-		const t = new Telling( p ), listeners = t.listeners(), rows = t.rows();
+		const t = new Telling( p ), rows = t.rows(), persons = new Map( [ ...t.persons(), [ p.called.player, 'player' ] ] ), everyone = t.say( 'chat.everyone' );
 		const documents = new Map( DOCUMENTS.map( ( d ) => [ t.say( `document.${ d }` ), d as string ] ) );
 		const back = ( names: ReadonlyMap<string, string>, name: unknown ) => names.get( typeof name === 'string' ? name.trim() : name as string ) ?? name;
 		return calls.map( ( { tool, args } ): ToolCall => {
@@ -785,10 +956,22 @@ export const wordsReading: Reading = {
 			if ( typeof args !== 'object' || args === null ) return { tool, args };
 			// (an argument left empty is one left out)
 			const given: Record<string, unknown> = Object.fromEntries( Object.entries( args ).filter( ( [ , value ] ) => value !== null ) );
-			if ( tool === 'say' ) {
+			if ( tool === 'send' ) {
 
-				given.to = back( listeners, given.to );
-				if ( given.to === undefined || given.to === '' || given.to === 'all' ) delete given.to;
+				given.chat = back( t.chats(), given.chat );
+				// (whom it names: everyone, or islanders by name; none named, none)
+				const at = typeof given.at === 'string' ? [ given.at ] : given.at;
+				if ( Array.isArray( at ) ) given.at = at.some( ( name ) => typeof name === 'string' && name.trim() === everyone ) ? 'all' : at.map( ( name ) => back( persons, name ) );
+				if ( Array.isArray( given.at ) && given.at.length === 0 ) delete given.at;
+				if ( given.with === '' ) delete given.with;
+				else if ( given.with !== undefined ) given.with = back( t.things(), given.with );
+				if ( given.words === '' ) delete given.words;
+
+			}
+			if ( tool === 'react' ) {
+
+				given.reaction = back( t.reactions(), given.reaction );
+				if ( typeof given.message === 'string' ) given.message = Number( given.message.replace( /^#/, '' ) );
 
 			}
 			if ( tool === 'write' ) given.document = back( documents, given.document );

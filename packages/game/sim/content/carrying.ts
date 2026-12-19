@@ -15,7 +15,7 @@ export const GROUND = 'ground';
 
 /** what is kept clear of the load limit when a list reckons what fits (kg): the load is perceived
  * to a tenth */
-const MARGIN = 0.1;
+export const MARGIN = 0.1;
 
 /** How many of an item the islander knows it carries. */
 export const carried = ( p: Perception, item: string ): number => p.body.bag[ item ] ?? 0;
@@ -40,3 +40,11 @@ export const DONE: ActivityStep = { end: 'done' };
 
 /** How many more of an item the bag takes. */
 export const spare = ( sim: Sim, body: Villager, item: string ): number => Math.max( 0, Math.floor( room( bagOf( sim, body ) ) / weightOfKind( item ) ) );
+
+/** How many more of an item another islander's bag takes (none for one not on the island). */
+export function spareOf( sim: Sim, who: string, item: string ): number {
+
+	const v = sim.villager( who );
+	return v ? spare( sim, v, item ) : 0;
+
+}

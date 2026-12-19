@@ -11,7 +11,8 @@ import type { ActionCall, ActionResult, ActivityState, Items, Villager } from '.
 // definitions"): a need, an item and its uses, a kind of place, an option at a place, a kind of
 // building, a state of the body and what it does (states.ts), a key of the body (body.ts), a way of
 // taking from a kind of the land's resources (resources.ts), a supply a building may run on
-// (supply.ts), an action of the body (activities.ts). Each is one definition,
+// (supply.ts), an action of the body (activities.ts), a kind of reaction to a message (chat.ts).
+// Each is one definition,
 // registered once (`register`: the game's own in content/), and the core reads them here by id or
 // in order, never by name: the needs fall in Sim's tick by their definitions, `use` runs an item's
 // use, `do` an option of the place stood at, perception shows a building's site and store. Adding a
@@ -127,14 +128,14 @@ export interface ActivityChoice {
 	asked?: true;
 }
 
-/** What comes next of an action of the body: one of the five actions, or its end: done, why it
+/** What comes next of an action of the body: one of the four actions, or its end: done, why it
  * cannot be done, or, when nobody wants it done any more (a mark cleared), why it is broken off. */
 export type ActivityStep = ActionCall | { end: 'done' } | { end: 'failed' | 'interrupted'; reason: string };
 
 /** An action of the body, as a person would name it: put the branches on the fire, sleep in the bed
  * (activities.ts): one thing a content offers, done where the islander stands (going there is an
  * action of its own). The rules list what can be done; the agent picks one; the rules carry it out
- * with the five actions. */
+ * with the four actions. */
 export interface ActivityDef {
 	id: string;
 	/** its arguments' names, in the order they stand in an action's id, the broadest first; the one
@@ -242,6 +243,12 @@ export interface StateDef {
 	harm?: { while( body: Readonly<Villager> ): boolean; perDay: number; cause: string };
 }
 
+/** A kind of reaction to a message in a chat (chat.ts): its id alone; what it reads as is the
+ * catalogue's (`islander.reaction`). */
+export interface ReactionDef {
+	id: string;
+}
+
 /** Definitions to register together (a resource's need, item and options, say). */
 export interface Content {
 	needs?: readonly NeedDef[];
@@ -255,13 +262,14 @@ export interface Content {
 	yields?: readonly YieldDef[];
 	supplies?: readonly SupplyDef[];
 	activities?: readonly ActivityDef[];
+	reactions?: readonly ReactionDef[];
 }
 
 // the ids the perceived body holds beside the needs (agent.ts `perceive`)
 const BODY_KEYS = [ 'health', 'feels', 'states', 'bag', 'load', 'loadLimit', 'doing' ];
 // the body's core fields and the core's own keys (types.ts Villager, body.ts), which a key content
 // declares on the body may not take
-const CORE_FIELDS = [ 'id', 'name', 'look', 'sex', 'born', 'lifespan', 'pos', 'prev', 'facing', 'path', 'bag', 'action', 'last', 'needs', 'attributes', 'health', 'temperature', 'activity', 'stores', 'recent', 'knownDead', 'wake', 'speech', 'mind' ];
+const CORE_FIELDS = [ 'id', 'name', 'look', 'sex', 'born', 'lifespan', 'pos', 'prev', 'facing', 'path', 'bag', 'action', 'last', 'needs', 'attributes', 'health', 'temperature', 'activity', 'stores', 'recent', 'knownDead', 'wake', 'chat', 'mind' ];
 
 const NEEDS: NeedDef[] = [];
 const ITEMS: ItemDef[] = [];
@@ -273,6 +281,7 @@ const STATES: StateDef[] = [];
 const YIELDS: YieldDef[] = [];
 const SUPPLIES: SupplyDef[] = [];
 const ACTIVITIES: ActivityDef[] = [];
+const REACTIONS: ReactionDef[] = [];
 
 // throws when a definition's id is taken, in the list or among the others registered with it
 function check<T extends { id: string }>( list: readonly T[], defs: readonly T[] | undefined, what: string, same: ( a: T, b: T ) => boolean = ( a, b ) => a.id === b.id ): void {
@@ -339,6 +348,7 @@ export function register( content: Content ): () => void {
 
 	}
 	check( ACTIVITIES, content.activities, 'The activity' );
+	check( REACTIONS, content.reactions, 'The reaction' );
 	for ( const o of content.options ?? [] ) if ( YIELDS.some( ( y ) => y.id === o.id && y.of === o.at ) ) throw new Error( `The option ${ o.id } is a way of taking at ${ o.at } already` );
 	add( NEEDS, content.needs );
 	add( ITEMS, content.items );
@@ -350,6 +360,7 @@ export function register( content: Content ): () => void {
 	add( YIELDS, content.yields );
 	add( SUPPLIES, content.supplies );
 	add( ACTIVITIES, content.activities );
+	add( REACTIONS, content.reactions );
 	return () => {
 
 		drop( NEEDS, content.needs );
@@ -362,6 +373,7 @@ export function register( content: Content ): () => void {
 		drop( YIELDS, content.yields );
 		drop( SUPPLIES, content.supplies );
 		drop( ACTIVITIES, content.activities );
+		drop( REACTIONS, content.reactions );
 
 	};
 
@@ -502,5 +514,19 @@ export function activityDefs(): readonly ActivityDef[] {
 export function activityDef( id: unknown ): ActivityDef | undefined {
 
 	return ACTIVITIES.find( ( a ) => a.id === id );
+
+}
+
+/** The kinds of reaction, in the order registered. */
+export function reactionKinds(): readonly ReactionDef[] {
+
+	return REACTIONS;
+
+}
+
+/** The kind of reaction with an id, or undefined. */
+export function reactionKind( id: unknown ): ReactionDef | undefined {
+
+	return REACTIONS.find( ( r ) => r.id === id );
 
 }

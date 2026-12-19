@@ -116,7 +116,7 @@ export function isBackupKey( key: string ): boolean {
 export const IMPORT_LIMIT = 5_000_000;
 
 /** the number of the save's shape this build writes and reads */
-export const SAVE_FORMAT = 38;
+export const SAVE_FORMAT = 39;
 /** the first format that keeps its island (`world.island`): a save of an older one is read without */
 export const ISLAND_FORMAT = 30;
 
@@ -152,17 +152,28 @@ export type SlotState =
 const isObject = ( value: unknown ): value is Record<string, unknown> => value !== null && typeof value === 'object' && ! Array.isArray( value );
 const areNumbers = ( value: unknown, keys: readonly string[] ): boolean => isObject( value ) && keys.every( ( k ) => typeof value[ k ] === 'number' );
 
+// whether a message of a chat is of its shape (sim/types.ts ChatMessage)
+const isMessage = ( m: unknown ): boolean => isObject( m ) && typeof m.n === 'number' && typeof m.group === 'string' && typeof m.tick === 'number' && typeof m.from === 'string' &&
+	( m.words === undefined || typeof m.words === 'string' ) && ( m.thought === undefined || typeof m.thought === 'string' ) &&
+	( m.at === undefined || m.at === 'all' || ( Array.isArray( m.at ) && m.at.every( ( id ) => typeof id === 'string' ) ) ) &&
+	( m.with === undefined || ( isObject( m.with ) && typeof m.with.kind === 'string' && typeof m.with.id === 'string' ) ) &&
+	( m.event === undefined || ( isObject( m.event ) && typeof m.event.kind === 'string' && typeof m.event.tick === 'number' ) ) &&
+	( m.reaction === undefined || ( isObject( m.reaction ) && typeof m.reaction.to === 'number' && typeof m.reaction.kind === 'string' ) ) &&
+	( m.names === undefined || isObject( m.names ) );
+
 // whether the systems hold the core's own, of their shape
 function coreSystems( systems: unknown ): systems is SimSystems {
 
 	if ( ! isObject( systems ) ) return false;
-	const { clock, rng, weather, life, buildings, piles, resources, marks, language, names } = systems;
+	const { clock, rng, weather, life, buildings, piles, resources, marks, language, names, chat } = systems;
 	return areNumbers( clock, [ 'tick', 'startHour' ] ) && areNumbers( rng, [ 'seed', 'state' ] ) &&
 		isObject( weather ) && Array.isArray( weather.fronts ) && weather.fronts.length > 0 && typeof weather.next === 'number' && areNumbers( weather.streams, [ 'sky', 'wind' ] ) &&
 		isObject( life ) && Array.isArray( life.dead ) && isObject( buildings ) && isObject( buildings.placed ) && areNumbers( piles, [ 'made' ] ) &&
 		isObject( resources ) && isObject( resources.amounts ) && Object.values( resources.amounts ).every( ( a ) => isObject( a ) && typeof a.left === 'number' && isObject( a.bears ) && isObject( a.next ) && ( a.size === undefined || typeof a.size === 'number' ) ) &&
 		isObject( marks ) && Array.isArray( marks.list ) && marks.list.every( ( m ) => isObject( m ) && typeof m.place === 'string' && typeof m.action === 'string' && typeof m.tick === 'number' && ( m.left === undefined || ( Array.isArray( m.left ) && m.left.every( ( id ) => typeof id === 'string' ) ) ) ) &&
-		isObject( language ) && typeof language.tag === 'string' && isObject( names ) && typeof names.player === 'string' && typeof names.people === 'string';
+		isObject( language ) && typeof language.tag === 'string' && isObject( names ) && typeof names.player === 'string' && typeof names.people === 'string' && typeof names.island === 'string' &&
+		isObject( chat ) && typeof chat.count === 'number' && typeof chat.quiet === 'number' && Array.isArray( chat.held ) && chat.held.every( isMessage ) &&
+		Array.isArray( chat.groups ) && chat.groups.every( ( g ) => isObject( g ) && typeof g.id === 'string' && ( g.members === 'all' || ( Array.isArray( g.members ) && g.members.every( ( m ) => typeof m === 'string' ) ) ) && typeof g.dropped === 'number' && Array.isArray( g.messages ) && g.messages.every( isMessage ) );
 
 }
 

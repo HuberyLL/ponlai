@@ -122,7 +122,7 @@ export class People {
 		this.world = el( 'div', 'pl-space', this.root );
 		shared.game.listen( ( e ) => {
 
-			if ( e.kind === 'said' && e.who !== 'player' ) this.lines.set( e.who, { words: e.words, n: ++ this.heardLines } );
+			if ( e.kind === 'said' && e.who !== 'player' && e.words !== undefined ) this.lines.set( e.who, { words: e.words, n: ++ this.heardLines } );
 
 		} );
 

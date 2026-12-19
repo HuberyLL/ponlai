@@ -7,6 +7,7 @@ import { IMPORT_LIMIT } from './save.ts';
 import { groundPoint, pointerRay } from './pick.ts';
 import { describeCall } from './sim/actions.ts';
 import { activityId } from './sim/activities.ts';
+import { directId, directWith } from './sim/chat.ts';
 import { tickAt } from './sim/clock.ts';
 import { needs } from './sim/registry.ts';
 import type { Perception, ToolCall } from './sim/agent.ts';
@@ -35,7 +36,7 @@ import { LOCALES, locale, setLocale } from './ui/i18n/i18n.ts';
 // placeholder answers of the hearing agent
 const REPLIES = [ '好，这就去。', '知道了。', '箱子放哪儿？', '我先喝口水，马上就来。', '嗯。', '鱼够不够？' ];
 
-// An agent for seeing the interface's speech at work until a language model hears the player: it
+// An agent for seeing the interface's chat at work until a language model hears the player: it
 // chooses as the stand-in does, and has a mind that thinks over what it heard for a while (the
 // thinking ring shows: two seconds and 0.3 s a character, at most seven) and answers the player
 // with a placeholder line.
@@ -45,9 +46,10 @@ class HearingAgent extends StandInAgent {
 
 	think( p: Perception ): Promise<ToolCall[]> {
 
-		const heard = p.recent.reduce( ( n, { event, unread } ) => unread && event.kind === 'said' ? n + Array.from( event.words ).length : n, 0 );
+		const direct = p.chat.find( ( c ) => directWith( c.id ) === p.self.id );
+		const heard = p.chat.reduce( ( n, c ) => n + c.shown.reduce( ( k, m ) => m.n > c.read && m.from === 'player' ? k + Array.from( m.words ?? '' ).length : k, 0 ), 0 );
 		const words = REPLIES[ this.replies ++ % REPLIES.length ];
-		return new Promise( ( resolve ) => setTimeout( () => resolve( [ { tool: 'say', args: { words, to: 'player' } } ] ), Math.min( 7000, 2000 + 300 * heard ) ) );
+		return new Promise( ( resolve ) => setTimeout( () => resolve( [ { tool: 'send', args: { chat: direct?.id ?? directId( p.self.id ), words } } ] ), Math.min( 7000, 2000 + 300 * heard ) ) );
 
 	}
 
@@ -139,7 +141,7 @@ export class GameDebug {
 		ui.add( { days: () => this.placeholderDays() }, 'days' ).name( 'placeholder days' );
 		ui.add( { hearing: false }, 'hearing' ).name( 'hearing agent' ).onChange( ( on: boolean ) => game.setAgent( on ? new HearingAgent() : new StandInAgent() ) );
 		let line = 0;
-		ui.add( { say: () => this.say( game.say( f.islander, REPLIES[ line ++ % REPLIES.length ] ) ?? 'Said' ) }, 'say' ).name( 'inspected islander says a line' );
+		ui.add( { say: () => this.say( game.say( f.islander, REPLIES[ line ++ % REPLIES.length ] ) ?? 'Said' ) }, 'say' ).name( 'inspected islander writes a line' );
 		// the registered needs in turn to these values: one low and one critical, both critical
 		const setNeeds = ( values: number[] ) => needs().forEach( ( need, i ) => game.setNeed( f.islander, need.id, values[ i % values.length ] ) );
 		ui.add( { low: () => setNeeds( [ 38, 12 ] ) }, 'low' ).name( 'needs low (38, 12)' );

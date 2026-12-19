@@ -42,11 +42,11 @@ const list = process.argv.includes( '--list' );
 // Chinese characters, CJK punctuation and full-width forms
 const CJK = /[　-〿㐀-䶿一-鿿豈-﫿＀-￯]/;
 // the literals that are content, not the interface's words: the islanders' names and what they
-// call the player and themselves (they are the save's), and the debug panel's placeholder lines and days (what people say, as an agent's lines
+// call the player, themselves and the island (they are the save's), and the debug panel's placeholder lines and days (what people say, as an agent's lines
 // will be); by file and the variable they are declared in
 const ALLOWED = {
 	'packages/game/sim/Sim.ts': [ 'NAMES', 'CALLED' ],
-	'packages/game/migrations.ts': [ 'FIRST_CALLED' ],
+	'packages/game/migrations.ts': [ 'FIRST_CALLED', 'FIRST_ISLAND' ],
 	'packages/game/GameDebug.ts': [ 'REPLIES' ],
 	'packages/game/ui/data/record.ts': [ 'PLACEHOLDER_NAMES', 'PLACEHOLDER_DAYS' ],
 };

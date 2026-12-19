@@ -10,7 +10,7 @@ import type { Sim } from '../Sim.ts';
 import { supplyOf, supplyRoom } from '../supply.ts';
 import type { Villager } from '../types.ts';
 import { isHeavy } from '../work.ts';
-import { DONE, GROUND, at, carried, doAt, failed, fits, go, spare } from './carrying.ts';
+import { DONE, GROUND, at, carried, doAt, failed, fits, go, spare, spareOf } from './carrying.ts';
 import { SLEEPY } from './sleep.ts';
 
 // The body's actions: one thing a content offers, done where the islander stands.
@@ -38,7 +38,7 @@ import { SLEEPY } from './sleep.ts';
 //   sleepy enough to fall asleep (sleep.ts SLEEPY), or lately woken short of rested (the body feels
 //   `sleptUntil`: sleep.ts `canSleep`): otherwise resting is all there is.
 // - trail (place), hand (place, item): follow the person stood beside until they stop; give them
-//   all one carries of an item.
+//   what one carries of an item, as much as they can carry.
 // - consume (item, use): an item carried put to one of its uses. unload (item): all one carries of
 //   an item put down.
 //
@@ -298,8 +298,15 @@ register( { activities: [
 		id: 'hand', args: [ 'place', 'item' ],
 		content: ( { place } ) => place,
 		pool: ( p ) => living( p ).filter( ( id ) => id !== p.self.id ).map( ( id ) => one( { place: id } ) ),
-		list: ( p ) => people( p ).filter( ( s ) => isHere( p, s.place ) ).flatMap( ( s ) => Object.keys( p.body.bag ).map( ( item ) => one( { place: s.place, item } ) ) ),
-		step: ( _sim, body, { args: { place, item }, did } ) => did.give ? DONE : count( body.bag, item ) === 0 ? failed( `no ${ item } in the bag` ) : doAt( 'give', place, { item, count: count( body.bag, item ) } ),
+		// (what the one beside could take one more of shows: what they could not take one of is no option)
+		list: ( p ) => people( p ).filter( ( s ) => isHere( p, s.place ) ).flatMap( ( s ) => Object.keys( p.body.bag ).filter( ( item ) => ( s.shows?.takes as string[] | undefined )?.includes( item ) ).map( ( item ) => one( { place: s.place, item } ) ) ),
+		step: ( sim, body, { args: { place, item }, did } ) => {
+
+			if ( did.give ) return DONE;
+			const n = Math.min( count( body.bag, item ), spareOf( sim, place, item ) );
+			return count( body.bag, item ) === 0 ? failed( `no ${ item } in the bag` ) : n === 0 ? failed( `${ place } cannot carry that much more` ) : doAt( 'give', place, { item, count: n } );
+
+		},
 	},
 	{
 		id: 'consume', args: [ 'item', 'use' ],

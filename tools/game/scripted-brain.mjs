@@ -27,15 +27,12 @@ export async function decide( request ) {
 export async function write( { model: _, ...read } ) {
 
 	await later( read );
-	const { may, tools: { write } } = read, kind = drawn( read, 'what' ), words = `words ${ Math.floor( drawn( read, 'words' ) * 1e6 ) }`, calls = [];
-	calls.push( { tool: 'say', args: kind < 0.5 ? { words } : { words, to: pick( may.to, drawn( read, 'to' ) ) } } );
+	const { tools: { write, send } } = read, kind = drawn( read, 'what' ), words = `words ${ Math.floor( drawn( read, 'words' ) * 1e6 ) }`, calls = [];
+	calls.push( { tool: 'send', args: { chat: pick( send.schema.properties.chat.enum, drawn( read, 'chat' ) ), words } } );
 	if ( kind > 0.3 ) calls.push( { tool: 'intend', args: { text: words } } );
 	if ( kind > 0.8 ) calls.push( { tool: 'write', args: { document: pick( write.schema.properties.document.enum, drawn( read, 'document' ) ), text: words } } );
 	return { calls, text: '', usage: { input: 3000, cached: 0, stored: 0, output: 100 } };
 
 }
 
-// (whom it may speak to is read off the page by a model; here it is handed over)
-const reading = { ...wordsReading, write: ( p, why ) => ( { ...wordsReading.write( p, why ), may: { to: [ p.called.player, ...p.seen.filter( ( s ) => s.earshot ).map( ( s ) => p.names[ s.place ] ) ] } } ) };
-
-export const createAgent = ( { asked } ) => new Brain( { decide, write, reading, asked } );
+export const createAgent = ( { asked } ) => new Brain( { decide, write, reading: wordsReading, asked } );
