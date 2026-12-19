@@ -44,7 +44,7 @@ const CORE_KEYS: readonly BodyKeyDef[] = [
 	{ id: 'recent', make: () => [], fill: ( saved ) => saved ?? [] },
 	{ id: 'knownDead', make: () => [], fill: ( saved ) => saved ?? [] },
 	{ id: 'wake', make: () => newWake(), fill: ( saved ) => ( { ...newWake(), ...saved as object } ) },
-	// what it is saying (speech.ts), and its mind's documents and plan (mind.ts)
+	// what it is saying (speech.ts), and its mind's documents, intent and action pool (mind.ts)
 	{ id: 'speech', make: () => ( { until: 0, waiting: [] } ), fill: ( saved ) => saved ?? { until: 0, waiting: [] } },
 	{ id: 'mind', make: () => newMind(), fill: ( saved ) => saved ?? newMind() },
 ];

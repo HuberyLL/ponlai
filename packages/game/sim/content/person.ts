@@ -1,11 +1,9 @@
-import type { Perception } from '../agent.ts';
 import { bagOf, count, fits, itemCount, transfer } from '../items.ts';
 import { planar } from '../maths.ts';
 import { findPath, lineClear, placeGoal } from '../path.ts';
 import { PERSON_REACH, personPlace } from '../people.ts';
 import { register } from '../registry.ts';
 import type { Vec2, Villager } from '../types.ts';
-import { DONE, at, doAt, failed, go } from './carrying.ts';
 
 // What one islander can do with another at a person: give and follow.
 //
@@ -32,9 +30,6 @@ export const FOLLOW_GAP = 1.5;
 const STEP_SHORT = 0.8;
 
 const distance = ( a: Vec2, b: Vec2 ) => planar( a.x - b.x, a.z - b.z );
-
-// those in sight, for a plan to name
-const people = ( p: Perception ) => p.seen.filter( ( s ) => s.kind === 'person' ).map( ( { place } ) => [ place ] );
 
 register( { options: [
 	{ id: 'give', at: 'person', motion: 'hands', make: ( person: Villager ) => ( {
@@ -66,7 +61,7 @@ register( { options: [
 			const place = personPlace( sim, leader );
 			const beside = place.reaches( sim.grid.indexAt( body.pos.x, body.pos.z ) );
 			const gap = distance( body.pos, leader.pos );
-			if ( ( body.activity?.does === 'follow' || body.activity?.does === 'trail' ) && beside && ! leader.path ) {
+			if ( body.activity?.does === 'trail' && beside && ! leader.path ) {
 
 				body.path = null;
 				return { ok: true, value: 'followed' };
@@ -111,18 +106,4 @@ register( { options: [
 
 		},
 	} ) },
-], activities: [
-	{
-		id: 'follow', args: [ 'place' ],
-		plans: people,
-		list: ( p ) => p.seen.filter( ( s ) => s.kind === 'person' ).map( ( { place } ) => ( { args: { place } } ) ),
-		step: ( sim, body, { args: { place }, did } ) => did.follow ? DONE : at( sim, body, place ) ? doAt( 'follow', place ) : go( place ),
-	},
-	{
-		id: 'give', args: [ 'place', 'item' ],
-		plans: people,
-		// (whether they can carry it shows only as it is held out to them)
-		list: ( p ) => p.seen.filter( ( s ) => s.kind === 'person' ).flatMap( ( { place } ) => Object.keys( p.body.bag ).map( ( item ) => ( { args: { place, item } } ) ) ),
-		step: ( sim, body, { args: { place, item }, did } ) => did.give ? DONE : count( body.bag, item ) === 0 ? failed( `no ${ item } in the bag` ) : at( sim, body, place ) ? doAt( 'give', place, { item, count: 1 } ) : go( place ),
-	},
 ] } );

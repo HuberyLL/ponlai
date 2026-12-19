@@ -48,6 +48,10 @@ export type SimEvent =
 	/** words said: an islander's `say` (speech.ts), for whoever is near, or `to` one of them or the
 	 * player; or the player's to some islanders or to everyone (Session.speak) */
 	| { kind: 'said'; tick: number; who: EntityId | 'player'; words: string; to?: EntityId[] | 'all' | 'player' }
+	/** an islander's mind put words to be said (speech.ts `speak`): all it means to say, at once, to
+	 * whom; its lines are `said` after, one at a time. The speaker keeps this and not the lines, so
+	 * what it decided to say is in what it remembers from that moment */
+	| { kind: 'meant'; tick: number; who: EntityId; words: string; to?: EntityId[] | 'player' }
 	/** a hand-over (content/person.ts `give`; perceived by the one given to: senses.ts) */
 	| { kind: 'gave'; tick: number; who: EntityId; to: EntityId; item: string; count: number }
 	/** the player placed a building's blueprint (buildings.ts `placeBuilding`, called by
@@ -64,6 +68,9 @@ export type SimEvent =
 	| { kind: 'started'; tick: number; building: string; of: string; supply: string }
 	/** a building that runs on a supply used the last of what it had stored and stopped (supply.ts) */
 	| { kind: 'stopped'; tick: number; building: string; of: string; supply: string }
+	/** what a running building holds of its supply fell below what lasts its kind's `low` hours
+	 * (supply.ts, registry.ts BuildingDef `runs`) */
+	| { kind: 'low'; tick: number; building: string; of: string; supply: string; hours: number }
 	/** the player marked a resource to be taken by a way of taking (marks.ts) */
 	| { kind: 'marked'; tick: number; place: string; action: string }
 	/** a mark was cleared: by the player, or by itself once nothing was left to take (`done`) */
@@ -75,18 +82,17 @@ export type SimEvent =
 	/** what an islander set out to do ended: done, could not be done (and why), or interrupted by
 	 * something else it chose, by a call from outside or by its death */
 	| { kind: 'finished'; tick: number; who: EntityId; does: string; args: Record<string, string>; outcome: 'done' | 'failed' | 'interrupted'; reason?: string;
-		/** an action of the body's: what came into the bag (more than none) and went out of it (less) */
+		/** what came into the bag (more than none) and went out of it (less) */
 		changed?: Items;
-		/** an action of the body's: the tick it began at, and how many it took of what it handles
-		 * (registry.ts ActivityDef `handles`), wherever they went */
-		since?: number;
+		/** the tick it began at, and how many it took of what it handles (registry.ts ActivityDef
+		 * `handles`), wherever they went */
+		since: number;
 		got?: number }
-	/** an islander's mind changed its plan, or wrote one of its documents (mind.ts) */
+	/** an islander's mind changed what it means to do now (mind.ts `intend`) */
 	| { kind: 'planned'; tick: number; who: EntityId }
-	// something of an islander's plan has come as far as it was to (activities.ts `review`): what
-	| { kind: 'fulfilled'; tick: number; who: EntityId; what: string }
+	/** an islander's mind wrote one of its documents (mind.ts) */
 	| { kind: 'wrote'; tick: number; who: EntityId; document: keyof Documents }
-	/** what its mind wrote was too long to keep, and the old text stands: a document, or the plan */
+	/** what its mind wrote was too long to keep, and the old text stands: a document, or the intent */
 	| { kind: 'overran'; tick: number; who: EntityId; document?: keyof Documents }
 	/** its mind was woken and has answered, whatever came of it; `failed`: it gave no answer (an
 	 * error, no answer in time), and what was asked of it is dropped */

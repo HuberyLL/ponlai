@@ -14,7 +14,9 @@ import { register } from '../registry.ts';
 // sitting beside it (within reach of its ring, a metre and a half from its middle) has some six
 // degrees more: the island's coldest dawn (15 °C) becomes 21 there, inside the range a body with
 // nothing on bears (warmth.ts BEARABLE). It lights the ground to LIGHT_RADIUS (drawn by the view).
-// Out of fuel it is a ring of cold stones and does neither. Values are first values.
+// Out of fuel it is a ring of cold stones and does neither. With less than LOW_HOURS of fuel left it
+// is running low, which those in sight notice (supply.ts): an hour, time to fetch a load of branches
+// from the nearest shrubs and back. Values are first values.
 
 /** the campfire blocks a disc this wide (m, radius): its ring of stones */
 export const CAMPFIRE_RADIUS = 0.5;
@@ -24,6 +26,8 @@ export const CAMPFIRE_STONES = 3;
 export const CAMPFIRE_WORK = 15 * 60;
 /** the fuel it burns a game hour while lit, and the most it holds */
 export const FUEL_PER_HOUR = 1.5, FUEL_MOST = 32;
+/** the game hours of fuel left below which it is running low */
+export const LOW_HOURS = 1;
 /** the degrees it adds to the air at its middle while lit, and how far its warmth reaches (m) */
 export const WARMTH = 10, WARMTH_RADIUS = 4;
 /** how far it lights the ground while lit (m) */
@@ -32,7 +36,7 @@ export const LIGHT_RADIUS = 8;
 register( {
 	buildings: [ {
 		id: 'campfire', radius: CAMPFIRE_RADIUS, work: CAMPFIRE_WORK, materials: { stone: CAMPFIRE_STONES },
-		runs: { supply: 'fuel', perHour: FUEL_PER_HOUR, most: FUEL_MOST },
+		runs: { supply: 'fuel', perHour: FUEL_PER_HOUR, most: FUEL_MOST, low: LOW_HOURS },
 		warms: { degrees: WARMTH, radius: WARMTH_RADIUS },
 		lights: { radius: LIGHT_RADIUS },
 	} ],

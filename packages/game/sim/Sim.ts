@@ -1,5 +1,5 @@
 import { advanceAction, findWaysAgain, holdAction, interruptAction, stopAction } from './actions.ts';
-import { act, perceive, sense } from './agent.ts';
+import { act, perceive } from './agent.ts';
 import type { Agent, Choosing, ToolCall, ToolResult } from './agent.ts';
 import { coolActivities, interruptActivity, stepActivity } from './activities.ts';
 import { dayOf, hourOf } from './clock.ts';
@@ -10,7 +10,7 @@ import { fillBody, makeBody } from './body.ts';
 import { findPath, goalAt } from './path.ts';
 import { placeBuilding } from './buildings.ts';
 import { direction, planar } from './maths.ts';
-import { perceiveEvent, seeStores, wakeMind } from './senses.ts';
+import { perceiveEvent, seeStores } from './senses.ts';
 import { stepSpeech } from './speech.ts';
 import { obstructPlaces } from './places.ts';
 import { dropAll } from './piles.ts';
@@ -307,7 +307,7 @@ export class Sim {
 			this.walk( v );
 			advanceAction( this, v );
 			coolActivities( this, v );
-			stepActivity( this, v, () => sense( this, v ) );
+			stepActivity( this, v );
 			stepSpeech( this, v );
 			seeStores( this, v );
 
@@ -492,10 +492,11 @@ export class Sim {
 	}
 
 	/** Every question that is to be put now, put: to each islander's agent, what to do next when
-	 * something happened to it or round it (senses.ts) or it has nothing under way, and to its mind,
-	 * when there is a reason (Wake `mind`). A question written as put but not in flight is one a
-	 * loaded game takes up again. An islander moved from outside (an action or a walk that belongs to
-	 * no activity) is asked once that is over. */
+	 * something happened to it or round it that has it decide (senses.ts) or it has nothing under
+	 * way, never while its mind thinks; and to its mind, when there is a reason (Wake `mind`). A
+	 * question written as put but not in flight is one a loaded game takes up again. An islander
+	 * moved from outside (an action or a walk that belongs to no activity) is asked once that is
+	 * over. */
 	wake(): void {
 
 		const tick = this.state.systems.clock.tick;
@@ -552,15 +553,11 @@ export class Sim {
 
 			}
 			if ( result ? ! result.ok : ! v.activity ) again( v.wake );
-			if ( agent.think && mind === 'speak' ) wakeMind( this, v, mind );
 			return result;
 
 		};
 		return this.question<Choosing, ToolResult | null>( agent, this.asking, id, 'choice', () => {
 
-			// (what of its plan is over is so before the list is made from it; with no plan, or nothing of
-			// what is left of it to be done now, the mind is asked too; with all of it done, the agent reads
-			// so and may wish to think: activities.ts `planStanding`)
 			v.wake.due = false;
 			return agent.choose( perceive( this, v ), id );
 

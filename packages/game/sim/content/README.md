@@ -52,17 +52,17 @@ header.
      small, the `sizes` it grows through, a step each `regrow`, and its `motion`, as an option's
      ([gather.ts](gather.ts), [fell.ts](fell.ts)).
 
-   - an activity (`ActivityDef`, [activities.ts](../activities.ts)): something a person would name,
-     which an islander can set out to do. Its `list` says, from the perception alone, what of it can
-     be done now, an entry for every choice between things that differ, each with its `args`; its
-     `plans` says which beginnings of it a plan may name, `repeats` whether it goes on trip after
-     trip, `handles` and `holds` how its pieces are counted, `eases` which need it answers,
-     `already` when there is nothing to do of it; its `step` says which action comes next from where
-     the world truly stands, or that it is done or cannot be done. What can be done is listed
-     whether it is wise or not. New content most often needs none: an item with a use, a way of
-     taking, a site's material or a supply is on the list through the activities there are
-     ([use.ts](use.ts), [take.ts](take.ts), [build.ts](build.ts), [feed.ts](feed.ts)).
-     [carrying.ts](carrying.ts) has what the steps share.
+   - an action of the body (`ActivityDef`, [activities.ts](../activities.ts)): one thing a content
+     offers, done where the islander stands. Its `content` says which content an entry is about, its
+     `pool` which contents offer it at all, as everyone knows the island (the rows of an islander's
+     action pool), its `list`, from the perception alone, what of it can be done now, an entry for
+     every choice between things that differ, each with its `args`; `always` keeps it among the
+     options after it failed; `handles` says how its pieces are counted; its `step` says which of
+     the five actions comes next from where the world truly stands, or that it is done or cannot be
+     done. What can be done is listed whether it is wise or not. New content most often needs none:
+     an item with a use, a way of taking, a site's material or a supply is among the options through
+     the actions there are ([actions.ts](actions.ts)). [carrying.ts](carrying.ts) has what the steps
+     share.
 
    It changes items only through the items system (`transfer`, `bring`, `spend`). It checks counts
    first, and that the items fit by weight (`fits`: a bag holds its islander's load limit), and
@@ -74,8 +74,8 @@ header.
    layers](../../../../docs/reference/architecture-rules.md#rule-9-presentation-by-outcome-and-event-category-with-a-default),
    rule 9).
    - Words: keys by its id in [zh-CN.json](../../ui/i18n/zh-CN.json) (`item`, `unit`,
-     `need`, `place`, `doing.do`, `record.need`, and `activity` for an activity, by its use, way or
-     length and by where its item comes from).
+     `need`, `place`, `doing.do`, `record.need`, and `activity` for an action of the body, by its use
+     or way; `islander` for what the islanders read).
    - A need's icon and colour: [ui/data/needs.ts](../../ui/data/needs.ts).
    - An item's row among the resources the build bar's costs name:
      [ui/data/resources.ts](../../ui/data/resources.ts).
@@ -100,7 +100,7 @@ header.
      felling, a tree's growing back or a bed: `node tools/game/verify-felling.mjs`, on the page's
      world and with `--world 2:small`; a supply, a facility, feeding or warmth: `node
      tools/game/verify-supply.mjs`.
-   - An activity, an event an islander should learn of, or anything of the list:
+   - An action of the body, an event an islander should learn of, or anything of the options:
      `node tools/game/verify-agent.mjs`.
    - `node tools/game/verify-i18n.mjs` and `npm run typecheck`.
    - A run of `tools/game/play-game.mjs` with the stand-in agent (`--agent standin`, the default).
@@ -110,6 +110,6 @@ header.
      after, byte for byte. To see what a state or a need does to someone, set them up with
      `--body`, `--air` and `--forbid` and draw the run's curves with `tools/game/plot-curves.mjs`.
 
-   The stand-in agent (`packages/game/sim/standin.ts`) picks from the list of activities, so a new
-   item or building reaches it through the activities there are, and a new kind of activity does not
-   until its rules name it.
+   The stand-in agent (`packages/game/sim/standin.ts`) picks from the options, so a new item or
+   building reaches it through the actions there are, and a new kind of action does not until its
+   rules name it.

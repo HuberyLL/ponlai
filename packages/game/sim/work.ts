@@ -1,5 +1,5 @@
 import { isBuilt, progressOf, siteNeeds } from './buildings.ts';
-import { count, weightOfKind } from './items.ts';
+import { weightOfKind } from './items.ts';
 import { buildingKind, yieldOf } from './registry.ts';
 import { eachOf } from './resources.ts';
 import { supplyRoom } from './supply.ts';
@@ -10,8 +10,7 @@ import type { EntityId, Items } from './types.ts';
 //
 // What every islander knows wherever they are (agent.ts perception's `work`), not limited by sight,
 // as people on a small island know what was set out and asked for: each unfinished site
-// (buildings.ts, in the order placed) with how far along it is, what it still needs brought and
-// what is on its way to it (`coming`: what each who set out to bring some is bringing, `comingTo`);
+// (buildings.ts, in the order placed) with how far along it is and what it still needs brought;
 // then each of the player's marks (marks.ts, in the order marked) with its way of taking and what
 // it gives there now (a patch's, all its clumps still asked for), or a building's with its option
 // and, for one that runs on a supply, the room it has for it (supply.ts). Each names who is already
@@ -40,8 +39,6 @@ export interface Work {
 	/** a site's: how far along (whole percent) and what it still needs brought (absent: nothing) */
 	construction?: number;
 	needs?: Items;
-	/** what is on its way to it (absent: nothing) */
-	coming?: Items;
 	/** a mark's: its way of taking, and what it gives there now; or a building's option, and what
 	 * room it has for its supply (by supply) where it runs on one */
 	action?: string;
@@ -74,25 +71,8 @@ export function onPlaces( sim: Sim ): Map<string, EntityId[]> {
 
 }
 
-/** What the islanders are bringing to a place now, by item: what each set out to bring this time
- * (types.ts ActivityState `load`), in hand already or still to be fetched. `except`: one left out
- * (the one who asks). */
-export function comingTo( sim: Sim, place: string, except?: EntityId ): Items {
-
-	const coming: Items = {};
-	for ( const { id, activity } of sim.state.villagers ) {
-
-		if ( id === except || activity?.args.place !== place || ! activity.load ) continue;
-		coming[ activity.load.item ] = count( coming, activity.load.item ) + activity.load.n;
-
-	}
-	return coming;
-
-}
-
-/** The work known to everyone now (see the header); `except`: one whose own load is not told as
- * coming. */
-export function workOf( sim: Sim, on = onPlaces( sim ), except?: EntityId ): Work[] {
+/** The work known to everyone now (see the header). */
+export function workOf( sim: Sim, on = onPlaces( sim ) ): Work[] {
 
 	const work: Work[] = [];
 	for ( const b of sim.state.buildings ) {
@@ -101,8 +81,6 @@ export function workOf( sim: Sim, on = onPlaces( sim ), except?: EntityId ): Wor
 		const needs = siteNeeds( b ), by = on.get( b.id ) ?? [];
 		const site: Work = { place: b.id, kind: b.kind, construction: Math.floor( progressOf( b ) * 100 ), by };
 		if ( Object.keys( needs ).length > 0 ) site.needs = needs;
-		const coming = comingTo( sim, b.id, except );
-		if ( Object.keys( coming ).length > 0 ) site.coming = coming;
 		work.push( site );
 
 	}
@@ -112,9 +90,8 @@ export function workOf( sim: Sim, on = onPlaces( sim ), except?: EntityId ): Wor
 		const b = r ? undefined : sim.state.buildings.find( ( x ) => x.id === m.place ), runs = b && buildingKind( b.kind )?.runs;
 		if ( b ) {
 
-			const asked: Work = { place: b.id, kind: b.kind, action: m.action, by: on.get( b.id ) ?? [] }, coming = comingTo( sim, b.id, except );
+			const asked: Work = { place: b.id, kind: b.kind, action: m.action, by: on.get( b.id ) ?? [] };
 			if ( runs ) asked.wants = { [ runs.supply ]: supplyRoom( b ) };
-			if ( Object.keys( coming ).length > 0 ) asked.coming = coming;
 			work.push( asked );
 
 		}

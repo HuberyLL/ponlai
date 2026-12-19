@@ -23,11 +23,7 @@ import type { EntityId } from './types.ts';
 // islander) is the rules' to say: that changes as the game runs, a schema does not.
 
 /** the types an argument can have */
-export type ArgType = 'text' | 'prose' | 'tasks' | 'number' | 'positive' | 'count' | 'audience' | 'list';
-
-/** a thing to do as a plan is given it: what, and how many times or pieces, or how many to keep
- * (types.ts Task) */
-export interface TaskGiven { what: string; times?: number; amount?: number; keep?: number }
+export type ArgType = 'text' | 'prose' | 'number' | 'positive' | 'count' | 'audience' | 'list';
 
 export interface ArgSpec {
 	type: ArgType;
@@ -37,7 +33,7 @@ export interface ArgSpec {
 
 export type Schema = Readonly<Record<string, ArgSpec>>;
 
-type ValueOf<T extends ArgType> = T extends 'number' | 'positive' | 'count' ? number : T extends 'audience' ? EntityId[] | 'all' : T extends 'tasks' ? TaskGiven[] : T extends 'list' ? string[] : string;
+type ValueOf<T extends ArgType> = T extends 'number' | 'positive' | 'count' ? number : T extends 'audience' ? EntityId[] | 'all' : T extends 'list' ? string[] : string;
 type Required<S extends Schema> = { [ K in keyof S as S[ K ][ 'optional' ] extends true ? never : K ]: ValueOf<S[ K ][ 'type' ]> };
 type Optional<S extends Schema> = { [ K in keyof S as S[ K ][ 'optional' ] extends true ? K : never ]?: ValueOf<S[ K ][ 'type' ]> };
 /** The clean arguments of a schema: its required names and, where given, its optional ones. */
@@ -45,13 +41,10 @@ export type ArgsOf<S extends Schema> = Required<S> & Optional<S>;
 
 const isObject = ( value: unknown ): value is Record<string, unknown> => typeof value === 'object' && value !== null && ! Array.isArray( value );
 const isCount = ( x: unknown ) => typeof x === 'number' && Number.isInteger( x ) && x >= 1;
-const NUMBERS = [ 'times', 'amount', 'keep' ];
-const isTask = ( x: unknown ) => isObject( x ) && Object.keys( x ).every( ( key ) => key === 'what' || NUMBERS.includes( key ) ) && typeof x.what === 'string' && x.what.trim() !== '' && NUMBERS.every( ( key ) => ! Object.hasOwn( x, key ) || isCount( x[ key ] ) );
 
 const TYPES: Readonly<Record<ArgType, { is( value: unknown ): boolean; says: string }>> = {
 	text: { is: ( x ) => typeof x === 'string' && x.trim() !== '', says: 'a text that is not blank' },
 	prose: { is: ( x ) => typeof x === 'string', says: 'a text' },
-	tasks: { is: ( x ) => Array.isArray( x ) && x.every( isTask ), says: 'a list of things to do, each { what, times?, amount?, keep? }, the numbers whole from 1' },
 	number: { is: ( x ) => typeof x === 'number' && Number.isFinite( x ), says: 'a number' },
 	positive: { is: ( x ) => typeof x === 'number' && Number.isFinite( x ) && x > 0, says: 'a number above 0' },
 	count: { is: isCount, says: 'a whole number from 1' },
@@ -83,7 +76,7 @@ export function checkArgs<S extends Schema>( what: string, schema: S, args: unkn
 
 		}
 		if ( ! TYPES[ spec.type ].is( value ) ) return { ok: false, reason: `${ key } must be ${ TYPES[ spec.type ].says }` };
-		clean[ key ] = typeof value === 'string' ? value.trim() : spec.type === 'tasks' ? ( value as TaskGiven[] ).map( ( one ) => ( { ...one, what: one.what.trim() } ) ) : Array.isArray( value ) ? value.map( ( one ) => typeof one === 'string' ? one.trim() : one ) : value;
+		clean[ key ] = typeof value === 'string' ? value.trim() : Array.isArray( value ) ? value.map( ( one ) => typeof one === 'string' ? one.trim() : one ) : value;
 
 	}
 	return { ok: true, args: clean as ArgsOf<S> };

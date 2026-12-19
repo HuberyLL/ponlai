@@ -1,35 +1,41 @@
-import type { Choice } from './activities.ts';
+import { COOLING, type Choice } from './activities.ts';
 import type { Agent, Choosing, Perception } from './agent.ts';
 import type { EntityId } from './types.ts';
-import { fits } from './content/carrying.ts';
+import { GROUND, fits } from './content/carrying.ts';
 import { CRITICAL_NEED, NEED_MAX } from './needs.ts';
+import { yieldsOf } from './registry.ts';
 import { isHeavy } from './work.ts';
 
-// A stand-in agent of a few plain rules, which chooses for the islanders until their minds are made.
+// A stand-in for the islanders' agent, for the checks: a few plain rules over the same options.
 //
-// A stand-in for the islanders' minds (a decision model with a language model, made later, which
-// replaces this file whole; what plays without a network, the checks and the captures keep it). It
-// picks from the list of what can be done (Perception `can`) in a fixed order, keeps nothing
-// between questions, and has no mind: it hears nothing the player says, speaks to nobody and
-// writes nothing. What answers a need, what gives a supply and what a site lacks it reads from the
-// Perception; it names no item or kind of building. Its rules, the first that finds something:
+// What plays without a network (the checks, the captures, the play tool's headless days) picks with
+// this: from the options as they are (Perception `can`: activities.ts), in a fixed order, keeping
+// nothing between questions. It has no mind: it hears nothing the player says, speaks to nobody and
+// writes nothing, and it never asks to think. What answers a need, what gives a supply and what a
+// site lacks it reads from the perception; it names no item or kind of building. It is not the
+// game's agent (brain/): it shows that the options are enough to live and work by.
 //
-// 0. It goes on with what it is doing, unless that is waiting, or a need is critical and rule 1 or
-//    2 finds something for it.
+// Each rule takes the action that does what it wants where the islander stands, else the approach to
+// a content where it can: the nearest pile of the item, a store that holds it, a kind of the land's
+// resources whose own way gives it, unless taking from that kind failed it within the cooling time
+// (activities.ts COOLING: the taking would not be offered there). Its rules, the first that finds
+// something:
+//
+// 0. It goes on with what it is doing, unless that is resting, or a need is critical and rule 1 or
+//    3 finds something else for it.
 // 1. Eat and drink: a need that has fallen by at least what a piece gives (so none is wasted): a
-//    piece it carries, else from the ground, else out of a store, else taken from the land; with no
-//    room to carry one, it puts down something else it carries first.
-// 2. Sleep with energy below TIRED: in a free bed; else, feeling cold, beside a lit building that
-//    warms; else where it stands.
-// 3. Feeling cold, it goes to a lit building that warms, and waits there.
-// 4. The work the player set: what it carries goes to the site that lacks it, then to the building
-//    marked to be fed; a site that lacks nothing is built; what a site lacks is fetched, else taken
-//    from the land, the first site's first; a building marked to be fed is fed from what lies about
-//    or is stored, else from the land, never with what a site lacks; then the other marks, in the
-//    order marked. It leaves to the others what they are bringing already.
-// 5. What it still carries: a light thing goes into a store, else on the ground; a heavy one on the
-//    ground.
-// 6. It waits a long while.
+//    piece it carries, else one it fetches; with no room to carry one, it puts down something else
+//    it carries first.
+// 2. A heavy thing it carries that no site lacks goes on the ground.
+// 3. Sleep with energy below TIRED: in a free bed, going to it first; else, feeling cold, it goes to
+//    a lit building that warms first; else where it stands.
+// 4. Feeling cold, it goes to a lit building that warms, and rests there.
+// 5. The work the player set: what a site lacks, carried, goes to it; a site that lacks nothing is
+//    built; what it lacks is fetched, the first site's first; a building marked to be fed is fed
+//    with what it carries, else with what it fetches, never with what a site lacks; then the other
+//    marks, in the order marked, what each gives taken where it stands.
+// 6. What it still carries goes into a store, else on the ground.
+// 7. It rests.
 
 /** energy below which it sleeps (first value) */
 const TIRED = 30;
@@ -39,12 +45,38 @@ export class StandInAgent implements Agent {
 	choose( p: Perception, _who: EntityId ): Choosing {
 
 		const doing = p.can.find( ( c ) => c.doing );
-		const pressing = doing && doing.does !== 'wait' ? this.need( p, CRITICAL_NEED ) ?? this.sleep( p, CRITICAL_NEED ) : undefined;
-		// (what it is doing may be the answer already: the meal it is fetching)
-		const answers = ( c: Choice ) => Object.keys( p.answers ).some( ( need ) => ( p.body[ need ] as number ) <= CRITICAL_NEED && c.gives !== undefined && c.gives in p.answers[ need ] );
-		if ( doing && doing.does !== 'wait' && ( ! pressing || pressing.does === doing.does || answers( doing ) ) ) return { id: doing.id };
-		const next = pressing ?? this.need( p, NEED_MAX ) ?? this.sleep( p, TIRED ) ?? this.warm( p ) ?? this.work( p ) ?? this.putAway( p ) ?? p.can.find( ( c ) => c.id === 'wait' );
-		return next ? { id: doing?.does === next.does && next.does === 'wait' ? doing.id : next.id } : {};
+		const pressing = doing && doing.does !== 'repose' ? this.need( p, CRITICAL_NEED ) ?? this.sleep( p, CRITICAL_NEED ) : undefined;
+		// (what it is doing may be the answer already: the walk to the meal)
+		if ( doing && doing.does !== 'repose' && ( ! pressing || pressing.id === doing.id ) ) return { id: doing.id };
+		const next = pressing ?? this.need( p, NEED_MAX ) ?? this.heavy( p ) ?? this.sleep( p, TIRED ) ?? this.warm( p ) ?? this.work( p ) ?? this.putAway( p ) ?? this.find( p, 'repose' );
+		return next ? { id: next.id } : {};
+
+	}
+
+	private find( p: Perception, does: string, test: ( c: Choice ) => boolean = () => true ): Choice | undefined {
+
+		return p.can.find( ( c ) => c.does === does && test( c ) );
+
+	}
+
+	// an item into the bag: taken where it stands, else the way to it
+	private fetch( p: Perception, item: string ): Choice | undefined {
+
+		const here = p.can.find( ( c ) => ( c.does === 'lift' || c.does === 'withdraw' || c.does === 'harvest' ) && c.gives === item );
+		if ( here ) return here;
+		const store = ( place: string ) => ( p.seen.find( ( s ) => s.place === place )?.shows?.items as Record<string, number> | undefined )?.[ item ] ?? 0;
+		// (not back to a kind whose taking failed it lately: that taking is not offered there yet)
+		const failed = ( content: string ) => p.recent.some( ( { event: e } ) => e.kind === 'finished' && e.who === p.self.id && e.outcome === 'failed' && e.args.place === content && p.clock.tick - e.tick < COOLING );
+		return this.find( p, 'approach', ( c ) => c.args.place === GROUND && c.args.item === item )
+			?? this.find( p, 'approach', ( c ) => store( c.args.place ) > 0 )
+			?? this.find( p, 'approach', ( c ) => yieldsOf( c.args.place ).some( ( y ) => y.own && y.item === item ) && ! failed( c.args.place ) );
+
+	}
+
+	// a place: what it does there, else the way to it
+	private toward( p: Perception, place: string, there: Choice | undefined ): Choice | undefined {
+
+		return there ?? ( p.atHand.some( ( h ) => h.place === place ) ? undefined : this.find( p, 'approach', ( c ) => c.args.place === place ) );
 
 	}
 
@@ -54,89 +86,114 @@ export class StandInAgent implements Agent {
 		for ( const need in p.answers ) for ( const item in p.answers[ need ] ) {
 
 			if ( ( p.body[ need ] as number ) > Math.min( below, NEED_MAX - p.answers[ need ][ item ] ) ) continue;
-			const found = p.can.find( ( c ) => c.does === 'use' && c.gives === item ) ?? p.can.find( ( c ) => c.does === 'take' && c.gives === item );
-			if ( found ) return found;
+			const eat = this.find( p, 'consume', ( c ) => c.gives === item );
+			if ( eat ) return eat;
 			// (no room for one: something else it carries goes down first)
-			if ( ! fits( p, item ) ) return p.can.find( ( c ) => c.does === 'drop' && ! ( c.args.item in p.answers[ need ] ) );
+			if ( ! fits( p, item ) ) return this.find( p, 'unload', ( c ) => ! ( c.args.item in p.answers[ need ] ) );
+			const found = this.fetch( p, item );
+			if ( found ) return found;
 
 		}
 		return undefined;
 
 	}
 
-	// 2
+	// 2: a heavy thing carried that no site lacks
+	private heavy( p: Perception ): Choice | undefined {
+
+		return this.find( p, 'unload', ( c ) => isHeavy( c.args.item ) && ! p.work.some( ( w ) => ( w.needs?.[ c.args.item ] ?? 0 ) > 0 ) );
+
+	}
+
+	// 3
 	private sleep( p: Perception, below: number ): Choice | undefined {
 
 		if ( ( p.body.energy as number ) > below ) return undefined;
-		const beds = p.can.filter( ( c ) => c.does === 'sleep' ), free = ( place: string ) => ! ( p.seen.find( ( s ) => s.place === place )?.shows?.by as EntityId[] | undefined ?? [] ).some( ( id ) => id !== p.self.id );
-		return beds.find( ( c ) => c.args.place !== 'ground' && free( c.args.place ) ) ?? this.toFire( p ) ?? beds[ 0 ];
+		const free = ( place: string ) => ! ( p.seen.find( ( s ) => s.place === place )?.shows?.by as EntityId[] | undefined ?? [] ).some( ( id ) => id !== p.self.id );
+		const fire = this.fire( p ), bed = p.seen.find( ( s ) => s.offers?.includes( 'sleep' ) && s.shows?.construction === undefined && free( s.place ) );
+		return this.find( p, 'doze', ( c ) => c.args.place !== GROUND && free( c.args.place ) ) ?? ( bed === undefined ? undefined : this.toward( p, bed.place, undefined ) )
+			?? ( fire === undefined ? undefined : this.toward( p, fire, undefined ) ) ?? this.find( p, 'doze' );
 
 	}
 
-	// the walk to the nearest lit building that warms, feeling cold and not at it
-	private toFire( p: Perception ): Choice | undefined {
-
-		if ( ! this.fire( p ) ) return undefined;
-		return p.can.find( ( c ) => c.does === 'goto' && c.args.place === this.fire( p ) );
-
-	}
-
+	// a lit building that warms, feeling cold
 	private fire( p: Perception ): string | undefined {
 
 		return p.body.feels === 'chilly' || p.body.feels === 'freezing' ? p.seen.find( ( s ) => s.shows?.running === true && s.shows.warms === true )?.place : undefined;
 
 	}
 
-	// 3
+	// 4
 	private warm( p: Perception ): Choice | undefined {
 
-		return this.fire( p ) ? this.toFire( p ) ?? p.can.find( ( c ) => c.id === 'wait' ) : undefined;
-
-	}
-
-	// 4
-	private work( p: Perception ): Choice | undefined {
-
-		// what is still lacked, and what a marked building still has room for, with what the others bring
-		// to each taken off: by item, and `at` each place
-		const lacking = new Set<string>(), feeding = new Set<string>(), at = new Set<string>();
-		for ( const w of p.work ) {
-
-			const coming = w.coming ?? {};
-			for ( const item in w.needs ?? {} ) if ( w.needs![ item ] > ( coming[ item ] ?? 0 ) ) {
-
-				lacking.add( item );
-				at.add( `${ w.place } ${ item }` );
-
-			}
-			for ( const supply in w.wants ?? {} ) {
-
-				const gives = p.supplies[ supply ] ?? {}, room = w.wants![ supply ] - Object.keys( coming ).reduce( ( sum, item ) => sum + coming[ item ] * ( gives[ item ] ?? 0 ), 0 );
-				for ( const item in gives ) if ( gives[ item ] <= room ) {
-
-					feeding.add( item );
-					at.add( `${ w.place } ${ item }` );
-
-				}
-
-			}
-
-		}
-		const find = ( does: string, test: ( c: Choice ) => boolean ) => p.can.find( ( c ) => c.does === does && test( c ) );
-		const wanted = ( c: Choice ) => at.has( `${ c.args.place } ${ c.gives }` ), feed = ( c: Choice ) => c.asked === true && wanted( c ) && ! lacking.has( c.gives! );
-		return find( 'bring', ( c ) => wanted( c ) && c.args.from === 'bag' ) ?? find( 'feed', ( c ) => feed( c ) && c.args.from === 'bag' )
-			?? find( 'build', () => true ) ?? find( 'bring', wanted ) ?? [ ...lacking ].map( ( item ) => find( 'take', ( c ) => c.gives === item ) ).find( ( c ) => c )
-			?? find( 'feed', feed ) ?? find( 'take', ( c ) => feeding.has( c.gives! ) && ! lacking.has( c.gives! ) )
-			?? find( 'take', ( c ) => c.asked === true );
+		const fire = this.fire( p );
+		if ( fire === undefined ) return undefined;
+		return p.atHand.some( ( h ) => h.place === fire ) ? this.find( p, 'repose' ) : this.toward( p, fire, undefined );
 
 	}
 
 	// 5
+	private work( p: Perception ): Choice | undefined {
+
+		// what is still lacked, by item, and what a marked building has room for
+		const lacking: { place: string; item: string }[] = [], feeding: { place: string; item: string }[] = [];
+		for ( const w of p.work ) {
+
+			for ( const item in w.needs ?? {} ) lacking.push( { place: w.place, item } );
+			for ( const supply in w.wants ?? {} ) {
+
+				const gives = p.supplies[ supply ] ?? {};
+				for ( const item in gives ) if ( gives[ item ] <= w.wants![ supply ] ) feeding.push( { place: w.place, item } );
+
+			}
+
+		}
+		const lacks = ( item: string ) => lacking.some( ( l ) => l.item === item );
+		for ( const { place, item } of lacking ) if ( ( p.body.bag[ item ] ?? 0 ) > 0 ) {
+
+			const there = this.toward( p, place, this.find( p, 'deliver', ( c ) => c.args.place === place && c.args.item === item ) );
+			if ( there ) return there;
+
+		}
+		const build = p.work.find( ( w ) => w.construction !== undefined && ! w.needs );
+		if ( build ) {
+
+			const there = this.toward( p, build.place, this.find( p, 'construct', ( c ) => c.args.place === build.place ) );
+			if ( there ) return there;
+
+		}
+		for ( const { item } of lacking ) {
+
+			const found = this.fetch( p, item );
+			if ( found ) return found;
+
+		}
+		for ( const { place, item } of feeding ) if ( ! lacks( item ) && ( p.body.bag[ item ] ?? 0 ) > 0 ) {
+
+			const there = this.toward( p, place, this.find( p, 'fuel', ( c ) => c.args.place === place && c.args.item === item ) );
+			if ( there ) return there;
+
+		}
+		for ( const { item } of feeding ) if ( ! lacks( item ) ) {
+
+			const found = this.fetch( p, item );
+			if ( found ) return found;
+
+		}
+		// (a mark stood at offers no way to it: what it gives is taken here, by whichever way)
+		const marked = p.work.filter( ( w ) => w.gives !== undefined ), there = marked.filter( ( w ) => ! p.can.some( ( c ) => c.does === 'approach' && c.args.place === w.place ) );
+		return this.find( p, 'harvest', ( c ) => c.asked === true ) ?? this.find( p, 'harvest', ( c ) => there.some( ( w ) => c.gives !== undefined && c.gives in w.gives! ) )
+			?? this.find( p, 'approach', ( c ) => marked.some( ( w ) => w.place === c.args.place ) );
+
+	}
+
+	// 6
 	private putAway( p: Perception ): Choice | undefined {
 
 		const item = Object.keys( p.body.bag )[ 0 ];
 		if ( item === undefined ) return undefined;
-		return ( isHeavy( item ) ? undefined : p.can.find( ( c ) => c.does === 'store' && c.gives === item ) ) ?? p.can.find( ( c ) => c.does === 'drop' && c.args.item === item );
+		const store = isHeavy( item ) ? undefined : p.seen.find( ( s ) => s.offers?.includes( 'put' ) && s.shows?.construction === undefined && ( ( s.shows?.room as number | undefined ) ?? Infinity ) > 0 && p.can.some( ( c ) => c.does === 'deposit' && c.args.place === s.place || c.does === 'approach' && c.args.place === s.place ) );
+		return ( store === undefined ? undefined : this.toward( p, store.place, this.find( p, 'deposit', ( c ) => c.args.place === store.place && c.args.item === item ) ) ) ?? this.find( p, 'unload', ( c ) => c.args.item === item );
 
 	}
 

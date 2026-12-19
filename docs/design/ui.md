@@ -277,9 +277,8 @@ The card is one flat upright sheet that stands on the island beside what it spea
   facility that runs on another supply has its own gauge, icons and words from one row there. A
   lit campfire shows a low flame among its sticks; one out, cold stones and ash.
 - **A site** waiting for materials shows what it still needs, each material in its cell with its
-  count (what it needs less what was brought), and what of that is on its way beside it in 苍
-  (`6 在途`). A count turns 朱 where the island lacks it: more is needed than is on its way and lies
-  in the chests and on the ground. Once it
+  count (what it needs less what was brought). A count turns 朱 where the island lacks it: more is
+  needed than lies in the chests and on the ground. Once it
   has them all, it shows its progress instead, so a site waiting reads apart from one being built.
 - **Actions**: last, what the player can do with the thing, each a button of an icon and a word on
   the icons' line, set apart from the counts above by a little air and a short faint stroke beneath

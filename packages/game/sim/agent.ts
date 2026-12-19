@@ -1,6 +1,6 @@
 import { ACTIONS, refuse, run } from './actions.ts';
 import type { Tool } from './actions.ts';
-import { choicesFor, choose, interruptActivity, planStanding } from './activities.ts';
+import { choicesFor, choose, interruptActivity } from './activities.ts';
 import type { Choice } from './activities.ts';
 import { ATTRIBUTES, attributeNow } from './attributes.ts';
 import type { Attributes } from './attributes.ts';
@@ -9,7 +9,7 @@ import type { GameTime } from './clock.ts';
 import type { SimEvent } from './events.ts';
 import { weightOf } from './items.ts';
 import { ageOf } from './life.ts';
-import { disable, enable, intend, plan, write } from './mind.ts';
+import { disable, enable, intend, write } from './mind.ts';
 import { pileById, nearestPiles } from './piles.ts';
 import { placesAt, placesFor } from './places.ts';
 import type { Place } from './places.ts';
@@ -17,7 +17,7 @@ import { itemKinds, needs } from './registry.ts';
 import { nearestResources, resourcePlace } from './resources.ts';
 import { EARSHOT, SIGHT } from './senses.ts';
 import { suppliesKnown } from './supply.ts';
-import { comingTo, onPlaces, workOf } from './work.ts';
+import { onPlaces, workOf } from './work.ts';
 import type { Work } from './work.ts';
 import { checkArgs } from './schema.ts';
 import type { Sim } from './Sim.ts';
@@ -28,14 +28,12 @@ import type { ActionCall, ActionResult, EntityId, Items, Mind, MindReason, SimSy
 // What decides for the islanders is an Agent, put in from outside (Sim.agent). It is asked two
 // questions, each from what an islander perceives, and may answer either at once or later:
 //
-// - `choose`: what to do now, as one of the things on the list (Perception `can`: activities.ts),
-//   by its id. With it, or instead of it, it may have the islander's mind asked (`mind`: to say
-//   something, or to think). An agent with a mind (`think`) has the islander held to the plan that
-//   mind made: the list is the plan's (activities.ts).
+// - `choose`: the body's: what to do now, as one of the options (Perception `can`: activities.ts),
+//   by its id; or, instead, to think (`mind`), where the agent has a mind.
 // - `think` (an agent without a mind has none): the mind's, asked when the player spoke to the
-//   islander, its own choice was to speak or think, it has no plan or none of what is left of it
-//   can be done now, or something of it could not be done (types.ts MindReason). It answers with calls of the mind's tools:
-//   say something (actions.ts), rewrite the plan or a document (mind.ts). It never moves the body.
+//   islander or its body chose to think (types.ts MindReason). It answers with calls of the mind's
+//   tools: say something (actions.ts), say what it means to do now, write a document, disable or
+//   enable rows of its action pool (mind.ts). It never moves the body.
 //
 // When each is asked: senses.ts and Sim.ts (`ask`, `think`). Neither waits for the other.
 //
@@ -61,14 +59,13 @@ import type { ActionCall, ActionResult, EntityId, Items, Mind, MindReason, SimSy
 // with something to take that it can walk to, wherever they are (resources.ts `nearestResources`:
 // an islander knows their island; never all of them), and those it stands at, each with what it
 // gives and who is going to it or at it; the work known to everyone (work.ts: the unfinished sites
-// and the player's marks, what each needs or gives, what others are bringing to it and who is on
-// it); what answers each need, the items whose use raises it and by how much (registry.ts ItemDef
+// and the player's marks, what each needs or gives and who is on it); what answers each need, the items whose use raises it and by how much (registry.ts ItemDef
 // `answers`: `answers`, as people know what quenches thirst); what gives each supply, the items and
 // how much a piece (ItemDef `supplies`: `supplies`, as people know what burns), beside the
 // buildings that run on one, which show whether they run, what they hold of it and what they lack
 // (supply.ts); the places stood at and their open `do` options; what happened to it and round it
 // lately (`recent`: senses.ts), the last of it what it is asked about, and the names of those it
-// tells of, the player's among them (`called`), and the islanders' sexes (`sexes`); what its mind keeps (mind.ts) and how its plan stands (activities.ts `planStanding`); the body as one feels it: its needs and its health as
+// tells of, the player's among them (`called`), and the islanders' sexes (`sexes`); what its mind keeps (mind.ts); the body as one feels it: its needs and its health as
 // whole numbers, how warm it feels (FEELS: a word for where its body temperature stands, never the
 // number), the states it is in by id (states.ts), its bag, what the bag weighs and what it can
 // carry (kilograms to a tenth: items.ts) and the action under way; and what it can do now (`can`).
@@ -82,7 +79,7 @@ export type ToolCall = ActionCall;
  * progress and what it still needs; what a store holds, or held when one was last there
  * (`remembered`); a pile's items; a person's name, age and what they are doing; what a resource
  * gives, by each way of taking, and who is going to it or at it; who is going to a building or at
- * it, what others are bringing to it). A person near enough for words to carry is in `earshot`. A
+ * it). A person near enough for words to carry is in `earshot`. A
  * building also tells the `do` options it offers (`offers`),
  * and one out of sight is `far`. */
 export interface SeenPlace {
@@ -98,8 +95,8 @@ export interface SeenPlace {
 export type PerceivedTime = GameTime;
 
 /** Something that happened to an islander or round it (senses.ts), when; `unread`: words of the
- * player's its mind has not read yet; `times`: how often by now, where more than once. */
-export interface RecentEvent { time: PerceivedTime; event: SimEvent; unread?: true; times?: number }
+ * player's its mind has not read yet. */
+export interface RecentEvent { time: PerceivedTime; event: SimEvent; unread?: true }
 
 /** What an islander perceives. */
 export interface Perception {
@@ -129,15 +126,12 @@ export interface Perception {
 	/** whether each of them is a man or a woman, by id */
 	sexes: Record<EntityId, Villager[ 'sex' ]>;
 	dead: EntityId[];
-	/** the activity under way, whether or not its plan still has it on the list; null: none */
+	/** the action under way, whether or not it is among the options now; null: none */
 	activity: { does: string; args: Record<string, string> } | null;
 	/** what the islanders call the player, and themselves together */
 	called: SimSystems[ 'names' ];
-	/** its documents and its plan (mind.ts), and the language it writes in (a tag: zh-CN) */
+	/** what its mind keeps (mind.ts), and the language it writes in (a tag: zh-CN) */
 	mind: Mind;
-	/** how its plan stands (activities.ts `planStanding`): by their place in it, which of its things
-	 * want something done now, and whether it is done (there is a plan, and none of it does) */
-	plan: { wants: boolean[]; done: boolean };
 	language: string;
 	/** the needs by id, 0..100 in whole numbers, in the order registered (registry.ts), then the
 	 * health (0..100, whole), how warm it feels, the states it is in by id, the bag, what it weighs
@@ -174,9 +168,9 @@ function feeling( temperature: number ): Feeling {
 
 }
 
-/** An answer to what to do now: the id of an entry of the list (none: go on as before), and whether
- * the mind is to be asked, to say something or to think. */
-export interface Choosing { id?: string; mind?: 'speak' | 'think' }
+/** An answer to what to do now: the id of an entry of the list (none: go on as before), or that the
+ * mind is to think. */
+export interface Choosing { id?: string; mind?: 'think' }
 
 /** What decides for the islanders (see the header; Sim.agent). It is told whom it decides for. An
  * answer promised has to come or fail, however late: until it does, that islander is not asked the
@@ -219,12 +213,11 @@ export function sense( sim: Sim, body: Villager ): Perception {
 			continue;
 
 		}
-		// a building: what it held when last seen, who is on it, what others bring to it, the options
-		// it offers, whether it is out of sight
-		const kept = isHere ? undefined : body.stores[ place.id ], by = on.get( place.id ), coming = comingTo( sim, place.id, body.id );
+		// a building: what it held when last seen, who is on it, the options it offers, whether it is
+		// out of sight
+		const kept = isHere ? undefined : body.stores[ place.id ], by = on.get( place.id );
 		if ( kept ) shows = { ...shows, items: kept.items, room: kept.room, remembered: true, ...kept.at !== undefined && { seenAt: kept.at } };
 		if ( by ) shows = { ...shows, by };
-		if ( Object.keys( coming ).length > 0 ) shows = { ...shows, coming };
 		const building: SeenPlace = shows ? { place: place.id, kind: place.kind, shows, offers: Object.keys( place.options ) } : { place: place.id, kind: place.kind, offers: Object.keys( place.options ) };
 		if ( far ) building.far = true;
 		found.push( { at: place, as: building } );
@@ -258,7 +251,7 @@ export function sense( sim: Sim, body: Villager ): Perception {
 		clock: { tick: clock.tick, startHour: clock.startHour },
 		self: { id: body.id, name: body.name, sex: body.sex, age: Math.floor( ageOf( body, clock.tick ) ), attributes: Object.fromEntries( ATTRIBUTES.map( ( id ) => [ id, Math.round( attributeNow( body, id, clock.tick ) ) ] ) ) as Attributes },
 		seen,
-		work: workOf( sim, on, body.id ),
+		work: workOf( sim, on ),
 		answers: answersOf(),
 		supplies: suppliesKnown(),
 		atHand: here.map( ( p ) => ( { place: p.id, options: Object.keys( p.options ).filter( ( o ) => p.options[ o ].open( sim ) ) } ) ),
@@ -271,10 +264,8 @@ export function sense( sim: Sim, body: Villager ): Perception {
 		mind: body.mind,
 		language: sim.state.systems.language.tag,
 		body: { ...perceivedNeeds( body ), health: Math.round( body.health ), feels: feeling( body.temperature ), states: sim.statesOf( body ).map( ( s ) => s.id ), bag: body.bag, load: tenth( weightOf( body.bag ) ), loadLimit: tenth( sim.loadLimit( body ) ), doing: body.action?.call ?? null },
-		plan: { wants: [], done: false },
 		can: [],
 	} );
-	p.plan = planStanding( sim, body, p );
 	return p;
 
 }
@@ -302,12 +293,11 @@ function perceivedNeeds( body: Villager ): Record<string, number> {
 
 const CHOOSE = { id: { type: 'text' } } as const;
 
-/** The tools of the entrance: the five actions, picking something from the list (`choose`), and the
- * mind's: say, and the two that rewrite what it keeps. */
+/** The tools of the entrance: the five actions, picking one of the options (`choose`), and the
+ * mind's: say, and those that change what it keeps. */
 export const TOOLS: ReadonlyMap<string, Pick<Tool, 'args' | 'mind'>> = new Map<string, Pick<Tool, 'args' | 'mind'>>( [
 	...ACTIONS,
 	[ 'choose', { args: CHOOSE } ],
-	[ 'plan', plan ],
 	[ 'write', write ],
 	[ 'intend', intend ],
 	[ 'disable', disable ],

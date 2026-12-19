@@ -20,7 +20,7 @@ import type { ToolText } from './Models.ts';
 // What an islander reads, in his own words: what he perceives put into the first person, both ways.
 //
 // What the body and the brain read (Brain.ts Reading), put together from what one islander perceives
-// (sim/agent.ts) and the catalogue's words (`islander`, and the `mind` words they share), in the
+// (sim/agent.ts) and the catalogue's words (its `islander` part), in the
 // language the game's islanders think in; and what the brain answers, put back into the game's ids.
 // No wording is here, only which words when.
 //
@@ -98,13 +98,6 @@ class Telling {
 
 	}
 
-	/** words of the catalogue's `mind` part, shared with the plan's reading */
-	mind( key: string, values?: Values ): string {
-
-		return this.words.lookup( `mind.${ key }`, '', values );
-
-	}
-
 	list( names: readonly string[] ): string {
 
 		return names.join( this.words.t( 'list.and' ) );
@@ -159,7 +152,13 @@ class Telling {
 		const { lookup, t } = this.words;
 		if ( this.p.names[ id ] !== undefined ) return this.p.names[ id ];
 		const kind = this.kindOf( id );
-		if ( this.isResource( id ) ) return this.say( 'markedPlace', { place: this.kind( kind ) } );
+		if ( this.isResource( id ) ) {
+
+			// (marks on several of a kind told apart, as buildings are)
+			const name = this.say( 'markedPlace', { place: this.kind( kind ) } ), marks = this.p.work.filter( ( w ) => w.action !== undefined && w.kind === kind ).map( ( w ) => w.place ).sort(), n = marks.indexOf( id );
+			return marks.length > 1 && n >= 0 ? t( 'build.copy', { name, n: n + 1 } ) : name;
+
+		}
 		if ( ! buildingKind( kind ) ) return lookup( `place_kind.${ kind }`, kind );
 		const same = this.p.seen.filter( ( s ) => s.kind === kind ).map( ( s ) => s.place ).sort( ( a, b ) => Number( /\d+$/.exec( a )?.[ 0 ] ) - Number( /\d+$/.exec( b )?.[ 0 ] ) );
 		const name = this.kind( kind ), n = same.indexOf( id );
@@ -177,7 +176,7 @@ class Telling {
 	items( items: Items, sign = 1 ): string {
 
 		return this.list( Object.entries( items ).filter( ( [ , n ] ) => n * sign > 0 ).map( ( [ id, n ] ) =>
-			this.say( 'count', { n: Math.abs( n ), unit: this.words.lookup( `mind.unit.${ id }`, this.mind( 'unit.other' ) ), item: this.item( id ) } ) ) );
+			this.say( 'count', { n: Math.abs( n ), unit: this.words.lookup( `islander.unit.${ id }`, this.say( 'unit.other' ) ), item: this.item( id ) } ) ) );
 
 	}
 
@@ -242,12 +241,12 @@ class Telling {
 	self(): string {
 
 		const { self, called, names, dead } = this.p, { people } = called;
-		const known = ( ids: readonly string[] ) => this.list( ids.map( ( id ) => this.mind( 'self.other', { name: this.person( id ), sex: this.mind( `self.${ this.p.sexes[ id ] }` ) } ) ) );
+		const known = ( ids: readonly string[] ) => this.list( ids.map( ( id ) => this.say( 'self.other', { name: this.person( id ), sex: this.say( `self.${ this.p.sexes[ id ] }` ) } ) ) );
 		const others = known( Object.keys( names ).filter( ( id ) => id !== self.id && ! dead.includes( id ) ) );
-		const build = ATTRIBUTES.map( ( a ) => self.attributes[ a ] >= PEAK + OUTSTANDING ? this.mind( `self.more.${ a }` ) : self.attributes[ a ] <= PEAK - OUTSTANDING ? this.mind( `self.less.${ a }` ) : '' );
+		const build = ATTRIBUTES.map( ( a ) => self.attributes[ a ] >= PEAK + OUTSTANDING ? this.say( `self.more.${ a }` ) : self.attributes[ a ] <= PEAK - OUTSTANDING ? this.say( `self.less.${ a }` ) : '' );
 		return [
-			this.sentences( [ this.mind( 'self.who', { name: self.name, age: self.age, sex: this.mind( `self.${ self.sex }` ) } ), ...build ] ),
-			this.sentences( [ others ? this.mind( 'self.born', { people, names: others } ) : this.mind( 'self.bornAlone', { people } ), dead.length > 0 ? this.mind( 'self.dead', { names: known( dead ) } ) : '' ] ),
+			this.sentences( [ this.say( 'self.who', { name: self.name, age: self.age, sex: this.say( `self.${ self.sex }` ) } ), ...build ] ),
+			this.sentences( [ others ? this.say( 'self.born', { people, names: others } ) : this.say( 'self.bornAlone', { people } ), dead.length > 0 ? this.say( 'self.dead', { names: known( dead ) } ) : '' ] ),
 		].join( '\n\n' );
 
 	}
@@ -292,7 +291,7 @@ class Telling {
 	/** what is so of the island for everyone: what can be eaten and drunk, what burns */
 	facts(): string {
 
-		const answers = itemKinds().filter( ( i ) => i.answers ).map( ( i ) => this.say( 'facts.answers', { item: this.item( i.id ), what: this.list( Object.keys( i.answers! ).map( ( need ) => this.mind( `answers.${ need }` ) ) ) } ) );
+		const answers = itemKinds().filter( ( i ) => i.answers ).map( ( i ) => this.say( 'facts.answers', { item: this.item( i.id ), what: this.list( Object.keys( i.answers! ).map( ( need ) => this.say( `answers.${ need }` ) ) ) } ) );
 		const burns = itemKinds().filter( ( i ) => i.supplies ).map( ( i ) => this.item( i.id ) );
 		return this.sentences( [ ...answers, burns.length > 0 ? this.say( 'facts.burns', { items: this.list( burns ) } ) : '' ] );
 
@@ -303,14 +302,14 @@ class Telling {
 	private body(): string[] {
 
 		const { body, activity } = this.p, { health } = body;
-		const felt = needs().map( ( { id } ) => this.mind( `need.${ id }.${ GRADES.find( ( [ above ] ) => ( body[ id ] as number ) > above )?.[ 1 ] ?? 'dying' }` ) );
-		felt.push( this.mind( `feels.${ body.feels }` ) );
-		if ( health < 80 ) felt.push( this.mind( `health.${ health < 25 ? 'dying' : health < 50 ? 'ill' : 'poor' }` ) );
+		const felt = needs().map( ( { id } ) => this.say( `need.${ id }.${ GRADES.find( ( [ above ] ) => ( body[ id ] as number ) > above )?.[ 1 ] ?? 'dying' }` ) );
+		felt.push( this.say( `feels.${ body.feels }` ) );
+		if ( health < 80 ) felt.push( this.say( `health.${ health < 25 ? 'dying' : health < 50 ? 'ill' : 'poor' }` ) );
 		const change = [ ...this.p.recent ].reverse().find( ( r ) => r.event.kind === 'state' );
 		const carries = this.items( body.bag );
 		return [
 			this.say( 'now.time', { time: this.at( this.p.time ), part: this.part( this.p.time.hour ) } ),
-			this.mind( 'now.body', { feelings: felt.filter( Boolean ).join( this.words.t( 'list.then' ) ) } ),
+			this.say( 'now.body', { feelings: felt.filter( Boolean ).join( this.words.t( 'list.then' ) ) } ),
 			change ? this.say( 'now.change', { time: this.at( change.time ), what: this.stateWords( change.event ) } ) : '',
 			carries ? this.say( 'now.bag', { items: carries } ) : this.say( 'now.bagNone' ),
 			body.loadLimit - body.load < 1 ? this.say( 'now.bagFull' ) : '',
@@ -321,7 +320,7 @@ class Telling {
 
 	private stateWords( e: SimEvent ): string {
 
-		return e.kind === 'state' ? this.mind( `state.${ e.state }.${ e.on ? 'on' : 'off' }` ) : '';
+		return e.kind === 'state' ? this.say( `state.${ e.state }.${ e.on ? 'on' : 'off' }` ) : '';
 
 	}
 
@@ -330,9 +329,9 @@ class Telling {
 		const { seen, names, self, dead } = this.p, near = seen.filter( ( s ) => s.kind === 'person' );
 		const away = Object.keys( names ).filter( ( id ) => id !== self.id && ! dead.includes( id ) && ! near.some( ( s ) => s.place === id ) );
 		return [
-			...near.map( ( s ) => this.mind( s.earshot ? 'now.person' : 'now.personOff', { name: this.person( s.place ), doing: this.words.lookup( `mind.seen.${ s.shows?.doing ?? 'idle' }`, this.mind( 'seen.other' ) ) } ) ),
-			near.length === 0 ? this.mind( 'now.alone' ) : '',
-			away.length > 0 ? this.mind( 'now.away', { names: this.people( away ) } ) : '',
+			...near.map( ( s ) => this.say( s.earshot ? 'now.person' : 'now.personOff', { name: this.person( s.place ), doing: this.words.lookup( `islander.seen.${ s.shows?.doing ?? 'idle' }`, this.say( 'seen.other' ) ) } ) ),
+			near.length === 0 ? this.say( 'now.alone' ) : '',
+			away.length > 0 ? this.say( 'now.away', { names: this.people( away ) } ) : '',
 		];
 
 	}
@@ -349,7 +348,7 @@ class Telling {
 			return this.sentences( [
 				this.say( 'now.fire', { place: name, hours: runs ? this.lasted( stored / runs.perHour * 3600 ) : '' } ),
 				fits.length > 0 ? this.say( 'now.fireRoom', { items: fits.map( ( f ) => this.items( { [ f.item ]: f.n } ) ).join( this.say( 'or' ) ) } ) : this.say( 'now.fireFull' ),
-				shows.warms ? this.mind( 'fire.warm', { place: name } ) : '',
+				shows.warms ? this.say( 'now.fireWarm', { place: name } ) : '',
 			] );
 
 		}
@@ -370,7 +369,7 @@ class Telling {
 			if ( ! buildingKind( s.kind ) || s.shows?.construction !== undefined ) continue;
 			const told = this.building( s ), by = ( s.shows?.by as string[] | undefined ?? [] ).filter( ( id ) => id !== self.id );
 			if ( told ) out.push( told );
-			if ( by.length > 0 ) out.push( this.mind( 'now.by', { names: this.people( by ), place: this.place( s.place ) } ) );
+			if ( by.length > 0 ) out.push( this.say( 'now.by', { names: this.people( by ), place: this.place( s.place ) } ) );
 
 		}
 		const lying: Items = {};
@@ -401,10 +400,9 @@ class Telling {
 			if ( w.construction !== undefined ) {
 
 				out.add( this.sentences( [ this.say( 'now.site', { player, place: this.kind( w.kind ) } ), w.needs ? this.say( 'now.siteNeeds', { items: this.items( w.needs ) } ) : this.say( 'now.siteReady' ) ] ) );
-				if ( w.coming ) out.add( this.mind( 'now.coming', { place, items: this.items( w.coming ) } ) );
 
 			} else if ( w.action !== undefined ) out.add( this.say( 'now.mark', { player, activity: this.markWords( w.place, w.action ) } ) );
-			if ( by.length > 0 ) out.add( this.mind( 'now.by', { names: this.people( by ), place } ) );
+			if ( by.length > 0 ) out.add( this.say( 'now.by', { names: this.people( by ), place } ) );
 
 		}
 		return [ ...out ];
@@ -437,15 +435,15 @@ class Telling {
 			case 'said': {
 
 				const { words } = e, who = this.person( e.who );
-				if ( e.who === me ) return e.to === undefined || e.to === 'all' ? this.mind( 'said.me', { words } ) : this.mind( 'said.meTo', { words, to: e.to === 'player' ? player : this.people( e.to ) } );
-				if ( e.to === undefined ) return this.mind( 'said.other', { who, words } );
-				if ( e.to === 'all' ) return this.mind( 'said.all', { who, words } );
-				if ( e.to === 'player' ) return this.mind( 'said.toOther', { who, words, to: player } );
+				if ( e.to === undefined ) return this.say( 'said.other', { who, words } );
+				if ( e.to === 'all' ) return this.say( 'said.all', { who, words } );
+				if ( e.to === 'player' ) return this.say( 'said.toOther', { who, words, to: player } );
 				const others = e.to.filter( ( id ) => id !== me );
-				if ( others.length === e.to.length ) return this.mind( 'said.toOther', { who, words, to: this.people( others ) } );
-				return others.length === 0 ? this.mind( 'said.toMe', { who, words } ) : this.mind( 'said.toOther', { who, words, to: this.mind( 'said.meAnd', { names: this.people( others ) } ) } );
+				if ( others.length === e.to.length ) return this.say( 'said.toOther', { who, words, to: this.people( others ) } );
+				return others.length === 0 ? this.say( 'said.toMe', { who, words } ) : this.say( 'said.toOther', { who, words, to: this.say( 'said.meAnd', { names: this.people( others ) } ) } );
 
 			}
+			case 'meant': return e.to === undefined ? this.say( 'said.me', { words: e.words } ) : this.say( 'said.meTo', { words: e.words, to: e.to === 'player' ? player : this.people( e.to ) } );
 			// (what he gave himself, his own step tells)
 			case 'gave': return e.who === me ? '' : this.say( `happened.${ e.to === me ? 'given' : 'gaveOther' }`, { who: this.person( e.who ), to: this.person( e.to ), items: this.items( { [ e.item ]: e.count } ) } );
 			case 'outcome': {
@@ -458,18 +456,19 @@ class Telling {
 				return into || out ? this.say( `saw.${ kind }`, { who: this.person( e.who ), place: this.place( place ), items: into || out } ) : '';
 
 			}
-			case 'landed': return e.who === me ? '' : this.mind( 'happened.landed', { who: this.person( e.who ) } );
-			case 'died': return this.words.lookup( `mind.died.${ e.cause }`, this.mind( 'died.other', { who: this.person( e.who ) } ), { who: this.person( e.who ) } );
+			case 'landed': return e.who === me ? '' : this.say( 'happened.landed', { who: this.person( e.who ) } );
+			case 'died': return this.words.lookup( `islander.died.${ e.cause }`, this.say( 'died.other', { who: this.person( e.who ) } ), { who: this.person( e.who ) } );
 			case 'placed': return this.say( 'happened.placed', { player, place: this.kind( e.of ) } );
 			case 'built': return this.say( 'happened.built', { place: this.place( e.building ) } );
 			case 'started': case 'stopped': return this.say( `happened.${ e.kind }`, { place: this.place( e.building ) } );
+			case 'low': return this.say( 'happened.low', { place: this.place( e.building ), time: this.lasted( e.hours * 3600 ) } );
 			case 'marked': return this.say( 'happened.marked', { player, activity: this.markWords( e.place, e.action ) } );
 			case 'unmarked': return this.say( `happened.${ e.done ? 'cleared' : 'unmarked' }`, { player, activity: this.markWords( e.place, e.action ) } );
 			case 'thought': return e.failed ? this.say( 'happened.blank' ) : '';
 			case 'planned': return this.say( 'happened.intended' );
-			case 'wrote': return this.say( 'happened.wrote', { document: this.mind( `document.${ e.document }` ) } );
+			case 'wrote': return this.say( 'happened.wrote', { document: this.say( `document.${ e.document }` ) } );
 			case 'pooled': return this.say( e.on ? 'happened.enabled' : 'happened.disabled', { rows: this.list( e.rows.map( ( row ) => this.row( row ) ) ) } );
-			case 'overran': return e.document ? this.say( 'happened.unwritten', { document: this.mind( `document.${ e.document }` ) } ) : this.say( 'happened.unintended' );
+			case 'overran': return e.document ? this.say( 'happened.unwritten', { document: this.say( `document.${ e.document }` ) } ) : this.say( 'happened.unintended' );
 			default: return '';
 
 		}
@@ -483,7 +482,7 @@ class Telling {
 		if ( e.outcome !== 'done' ) {
 
 			const why = WHY.find( ( [ reason ] ) => reason.test( e.reason ?? '' ) )?.[ 1 ];
-			return this.say( why ? 'did.failedWhy' : 'did.failed', { activity: this.activity( e.does, e.args ), why: why ? this.mind( `why.${ why }` ) : '' } );
+			return this.say( why ? 'did.failedWhy' : 'did.failed', { activity: this.activity( e.does, e.args ), why: why ? this.say( `couldNot.${ why }` ) : '' } );
 
 		}
 		const { args } = e, changed = e.changed ?? {}, gave = this.items( changed, - 1 ), item = args.way ? yieldOf( this.kindOf( args.place ), args.way )?.item : undefined;
@@ -520,8 +519,8 @@ class Telling {
 		const e = r.event;
 		if ( e.kind !== 'thought' ) return '';
 		if ( e.failed ) return this.say( 'happened.blank' );
-		const after = this.p.recent.filter( ( o ) => o.event.tick === e.tick && o.event.kind !== 'thought' && 'who' in o.event && o.event.who === this.p.self.id && [ 'said', 'planned', 'wrote', 'pooled' ].includes( o.event.kind ) );
-		const did = [ ...new Set( after.map( ( o ) => this.say( `thought.${ o.event.kind }` ) ) ) ];
+		const after = this.p.recent.filter( ( o ) => o.event.tick === e.tick && o.event.kind !== 'thought' && 'who' in o.event && o.event.who === this.p.self.id && [ 'meant', 'planned', 'wrote', 'pooled' ].includes( o.event.kind ) );
+		const did = [ ...new Set( after.map( ( o ) => this.say( `thought.${ o.event.kind === 'meant' ? 'said' : o.event.kind }` ) ) ) ];
 		return did.length > 0 ? this.say( 'thought.did', { did: this.list( did ) } ) : this.say( 'thought.nothing' );
 
 	}
@@ -603,7 +602,7 @@ class Telling {
 
 		const { player } = this.p.called, notes: string[] = [];
 		if ( c.asked ) notes.push( this.say( c.does === 'deliver' || c.does === 'construct' ? 'option.site' : 'option.asked', { player } ) );
-		if ( c.gives !== undefined ) for ( const need in this.p.answers ) if ( this.p.answers[ need ][ c.gives ] && ( c.does === 'consume' || c.does === 'harvest' ) ) notes.push( this.mind( `answers.${ need }` ) );
+		if ( c.gives !== undefined ) for ( const need in this.p.answers ) if ( this.p.answers[ need ][ c.gives ] && ( c.does === 'consume' || c.does === 'harvest' ) ) notes.push( this.say( `answers.${ need }` ) );
 		if ( c.does === 'doze' ) notes.push( this.say( 'option.sleep' ) );
 		return notes.length > 0 ? notes.join( this.words.t( 'list.then' ) ) : null;
 
@@ -634,7 +633,7 @@ class Telling {
 	/** those he can speak to by name: whoever can hear him, the player, and everyone (`all`) */
 	listeners(): Map<string, string> {
 
-		return new Map( [ [ this.mind( 'tool.everyone' ), 'all' ], [ this.p.called.player, 'player' ], ...this.p.seen.filter( ( s ) => s.earshot ).map( ( s ): [ string, string ] => [ this.person( s.place ), s.place ] ) ] );
+		return new Map( [ [ this.say( 'tool.everyone' ), 'all' ], [ this.p.called.player, 'player' ], ...this.p.seen.filter( ( s ) => s.earshot ).map( ( s ): [ string, string ] => [ this.person( s.place ), s.place ] ) ] );
 
 	}
 
@@ -648,11 +647,11 @@ function tools( t: Telling, player: string ): Record<string, ToolText> {
 
 	const rows = { type: 'array', items: { type: 'string' }, description: t.say( 'tool.rows' ) };
 	return {
-		say: tool( t.say( 'tool.say', { player } ), { words: text( t.say( 'tool.sayWords' ) ), to: text( t.say( 'tool.sayTo', { player, everyone: t.mind( 'tool.everyone' ) } ) ) }, [ 'words' ] ),
+		say: tool( t.say( 'tool.say', { player } ), { words: text( t.say( 'tool.sayWords' ) ), to: text( t.say( 'tool.sayTo', { player, everyone: t.say( 'tool.everyone' ) } ) ) }, [ 'words' ] ),
 		intend: tool( t.say( 'tool.intend', { most: INTENT_MOST } ), { text: text( t.say( 'tool.intendText' ) ) }, [ 'text' ] ),
 		disable: tool( t.say( 'tool.disable' ), { rows }, [ 'rows' ] ),
 		enable: tool( t.say( 'tool.enable' ), { rows }, [ 'rows' ] ),
-		write: tool( t.say( 'tool.write', { most: DOCUMENT_MOST } ), { document: { type: 'string', enum: DOCUMENTS.map( ( d ) => t.mind( `document.${ d }` ) ), description: t.say( 'tool.writeDocument' ) }, text: text( t.say( 'tool.writeText' ) ) }, [ 'document', 'text' ] ),
+		write: tool( t.say( 'tool.write', { most: DOCUMENT_MOST } ), { document: { type: 'string', enum: DOCUMENTS.map( ( d ) => t.say( `document.${ d }` ) ), description: t.say( 'tool.writeDocument' ) }, text: text( t.say( 'tool.writeText' ) ) }, [ 'document', 'text' ] ),
 	};
 
 }
@@ -692,13 +691,13 @@ export const wordsReading: Reading = {
 			tools: tools( t, player ),
 			instructions: t.say( 'brain.role', {
 				people: p.called.people, player: t.say( 'brain.player', { player } ), facts: t.facts(), table: t.table(),
-				papers: t.say( 'brain.papers', Object.fromEntries( DOCUMENTS.map( ( d ) => [ d, t.mind( `document.${ d }` ) ] ) ) ),
+				papers: t.say( 'brain.papers', Object.fromEntries( DOCUMENTS.map( ( d ) => [ d, t.say( `document.${ d }` ) ] ) ) ),
 			} ),
 			kept: [ `${ t.self() }\n\n${ title( 'recent' ) }\n`, ...kept.map( ( line ) => `${ line }\n` ) ],
 			prompt: [
 				open,
 				'',
-				...DOCUMENTS.map( ( d ) => `${ title( 'file', { title: t.mind( `document.${ d }` ) } ) }\n\n${ p.mind.documents[ d ] || t.say( 'blank' ) }\n` ),
+				...DOCUMENTS.map( ( d ) => `${ title( 'file', { title: t.say( `document.${ d }` ) } ) }\n\n${ p.mind.documents[ d ] || t.say( 'blank' ) }\n` ),
 				`${ title( 'intent' ) }\n\n${ p.mind.intent || t.say( 'blank' ) }\n`,
 				`${ title( 'disabled' ) }\n\n${ disabled.length > 0 ? disabled.map( ( name ) => t.say( 'entry', { name } ) ).join( '\n' ) : t.say( 'none' ) }\n`,
 				`${ title( 'now' ) }\n\n${ t.now() }\n`,
@@ -713,7 +712,7 @@ export const wordsReading: Reading = {
 	calls( p, calls ) {
 
 		const t = new Telling( p ), listeners = t.listeners(), rows = t.rows();
-		const documents = new Map( DOCUMENTS.map( ( d ) => [ t.mind( `document.${ d }` ), d as string ] ) );
+		const documents = new Map( DOCUMENTS.map( ( d ) => [ t.say( `document.${ d }` ), d as string ] ) );
 		const back = ( names: ReadonlyMap<string, string>, name: unknown ) => names.get( typeof name === 'string' ? name.trim() : name as string ) ?? name;
 		return calls.map( ( { tool, args } ): ToolCall => {
 

@@ -192,16 +192,16 @@ which loads that entry point in Node.js.
 ## Rule 7: Content is registered definitions; the core names none
 
 A need, an item and its uses, a supply, a kind of place, an option at a place, a kind of building
-and an activity an islander can set out to do are each one definition. Its module in
+and an action of an islander's body are each one definition. Its module in
 [sim/content/](../../packages/game/sim/content/) registers it once in
 [registry.ts](../../packages/game/sim/registry.ts). A definition declares what it offers, its
 condition (the `holds` of rule 1, where standing at the place is not enough), its effects and its
 numbers. The core reads the definitions by id or in the order registered, and never names one. The
 core here is the tick, the five actions, the perception, the systems for needs, items, places and
-buildings, the supply system, the people system, the events, the list of activities, the senses, the
-schemas and the session. The stand-in agent (`StandInAgent`) picks from the list of activities: it
-names no item, supply or kind of building, only kinds of activity (use, take, bring, build) and the
-ground. The steps for adding content:
+buildings, the supply system, the people system, the events, the body's options, the senses, the
+schemas and the session. The stand-in agent (`StandInAgent`) picks from the options: it names no
+item, supply or kind of building, only kinds of action (consume, harvest, deliver, construct and the
+rest) and the ground. The steps for adding content:
 [add-game-content.md](../../packages/game/sim/content/README.md).
 
 **Why:** the design adds content as places and items, never as new actions

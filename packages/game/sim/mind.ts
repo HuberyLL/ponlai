@@ -1,11 +1,8 @@
 import type { Tool } from './actions.ts';
-import { creditSoFar } from './activities.ts';
-import { activityDef } from './registry.ts';
-import { planAnew } from './senses.ts';
 import type { Sim } from './Sim.ts';
 import type { Documents, EntityId, Mind } from './types.ts';
 
-// What an islander's mind keeps: its documents, its plan, and the tools that rewrite them.
+// What an islander's mind keeps: its documents, its intent, its action pool, and the tools that change them.
 //
 // What an islander's mind keeps (types.ts Mind), saved with it:
 //
@@ -14,29 +11,28 @@ import type { Documents, EntityId, Mind } from './types.ts';
 //   else writes them, the player included, who may read them. That an agent keeps files of its
 //   own writing and reads them at each waking is after OpenLife (Masumori et al. 2026,
 //   arXiv 2606.31046).
-// - Its plan: words, and the things it sets out to do, in order, each an activity or the beginning
-//   of one with how many times or pieces, or how many to keep in its place (types.ts Task). It is
-//   what the list of what the islander can do is made from (activities.ts `planned`), and counted
-//   as it is done there.
+// - What it means to do now (`intent`): words of its own, which the body reads at each decision
+//   (brain/Reading.ts). Nothing counts or checks them: the body picks each step itself.
+// - The rows of its action pool it has disabled (`disabled`): a row is a content with a kind of
+//   action of it, or a whole content; what is disabled is not among the body's options
+//   (activities.ts) until it is enabled again.
 // - The language model it thinks with, by name; empty, the game's default. Nothing here reads it.
 //
 // The tools are the mind's (actions.ts Tool `mind`): they run beside whatever the body does and
-// take nothing from it. `plan` replaces the whole plan, `write` one whole document; each has a
-// limit of length, which is what makes a mind choose what to keep, and one over it is refused
-// whole, the old text kept. A change is an event (events.ts `planned`, `wrote`), and so is one that
+// take nothing from it. `intend` replaces the intent, `write` one whole document; each has a limit
+// of length, which is what makes a mind choose what to keep, and one over it is refused whole, the
+// old text kept. A change is an event (events.ts `planned`, `wrote`, `pooled`), and so is one that
 // did not fit (`overran`), so the islander knows that it did not.
 
 /** the documents, in the order they are read */
 export const DOCUMENTS: readonly ( keyof Documents )[] = [ 'self', 'origin', 'aim' ];
-/** the most characters a document, a plan's words and an intent hold (first values) */
-export const DOCUMENT_MOST = 2000, PLAN_MOST = 1000, INTENT_MOST = 600;
-/** the most things a plan sets out to do (first value) */
-export const PLAN_TASKS = 12;
+/** the most characters a document and an intent hold (first values) */
+export const DOCUMENT_MOST = 2000, INTENT_MOST = 600;
 
 /** A new islander's mind: nothing written yet. */
 export function newMind(): Mind {
 
-	return { model: '', documents: { self: '', origin: '', aim: '' }, plan: { text: '', tasks: [] }, intent: '', disabled: [] };
+	return { model: '', documents: { self: '', origin: '', aim: '' }, intent: '', disabled: [] };
 
 }
 
@@ -50,47 +46,6 @@ function overran( sim: Sim, who: EntityId, reason: string, document?: keyof Docu
 	return { ok: false, reason };
 
 }
-
-const PLAN = { text: { type: 'prose' }, tasks: { type: 'tasks', optional: true } } as const;
-
-/** `plan( { text, tasks? } )`: the plan replaced whole. A thing to do names an activity by its id or
- * the beginning of one ('feed campfire1 branch'), whose first word is a kind of activity, and a
- * number of pieces only for a kind that handles them, and one to keep in a place only for a kind
- * that brings them there, and then neither pieces nor times: a standing thing is counted in its
- * place alone. One the old plan was still at, to go just as far, goes on from where it stood;
- * anything else is counted from now. */
-export const plan: Tool<typeof PLAN> = {
-	args: PLAN,
-	mind: true,
-	start: ( sim, body, { text, tasks = [] } ) => {
-
-		if ( length( text ) > PLAN_MOST ) return overran( sim, body.id, `a plan holds ${ PLAN_MOST } characters, and this has ${ length( text ) }` );
-		if ( tasks.length > PLAN_TASKS ) return overran( sim, body.id, `a plan sets out to do ${ PLAN_TASKS } things at most` );
-		for ( const { what, amount, keep, times } of tasks ) {
-
-			const def = activityDef( what.split( ' ' )[ 0 ] );
-			if ( ! def ) return { ok: false, reason: `${ what } names no activity` };
-			if ( amount !== undefined && ! def.handles ) return { ok: false, reason: `${ what } is not counted in pieces` };
-			if ( keep !== undefined && ! def.holds ) return { ok: false, reason: `${ what } brings nothing to a place` };
-			if ( keep !== undefined && ( amount ?? times ) !== undefined ) return { ok: false, reason: `${ what } kept so many is counted in its place, never in pieces or times` };
-
-		}
-		creditSoFar( sim, body );
-		const before = body.mind.plan.tasks.filter( ( t ) => ! t.over );
-		body.mind.plan = { text, tasks: tasks.map( ( given ) => {
-
-			// (each of the old goes on as one of the new)
-			const at = before.findIndex( ( t ) => t.what === given.what && t.amount === given.amount && t.keep === given.keep && t.times === given.times );
-			const { did, got } = at < 0 ? { did: 0, got: 0 } : before.splice( at, 1 )[ 0 ];
-			return { ...given, did, got };
-
-		} ) };
-		planAnew( sim, body );
-		sim.emit( { kind: 'planned', tick: sim.state.systems.clock.tick, who: body.id } );
-		return { ok: true, value: 'planned' };
-
-	},
-};
 
 const WRITE = { document: { type: 'text' }, text: { type: 'prose' } } as const;
 

@@ -4,15 +4,14 @@ import { count, room, weightOfKind } from '../items.ts';
 import { markOver } from '../marks.ts';
 import { NEED_MAX } from '../needs.ts';
 import { nearestPiles, pileAt } from '../piles.ts';
-import { answersOf, buildingKind, itemKinds, register, yieldOf, yieldsOf } from '../registry.ts';
+import { buildingKind, itemKinds, register, yieldOf, yieldsOf } from '../registry.ts';
 import type { ActivityChoice } from '../registry.ts';
 import { eachOf, nearestTaking, resourcesAt } from '../resources.ts';
 import type { Sim } from '../Sim.ts';
 import { supplyOf, supplyRoom } from '../supply.ts';
 import type { Villager } from '../types.ts';
 import { isHeavy } from '../work.ts';
-import { DONE, at, carried, doAt, failed, fits, go, spare } from './carrying.ts';
-import { A_REST } from './wait.ts';
+import { DONE, GROUND, at, carried, doAt, failed, fits, go, spare } from './carrying.ts';
 
 // The body's actions: one thing a content offers, done where the islander stands.
 //
@@ -48,7 +47,10 @@ import { A_REST } from './wait.ts';
 // built, nothing of an item lying about), so the pool changes only when the player places or marks
 // something, and it reads the same for every islander.
 
-const SELF = 'self', GROUND = 'ground';
+const SELF = 'self';
+
+/** how long resting lasts (game seconds: a minute on screen; first value) */
+export const A_REST = 60 * 60;
 
 // the places stood at, as they are seen
 const here = ( p: Perception ): SeenPlace[] => p.atHand.flatMap( ( h ) => p.seen.filter( ( s ) => s.place === h.place ) );
@@ -149,7 +151,6 @@ register( { activities: [
 			];
 
 		},
-		plans: () => [],
 		step: ( sim, body, doing ) => {
 
 			doing.target ??= goal( sim, body, doing.args ) ?? undefined;
@@ -162,7 +163,6 @@ register( { activities: [
 		id: 'harvest', args: [ 'way', 'place' ], handles: true,
 		content: ( { place } ) => place,
 		pool: ( p ) => [ ...ownKinds().map( ( { kind, way } ) => one( { way, place: kind } ) ), ...marks( p ).map( ( w ) => one( { way: w.action!, place: w.place } ) ) ],
-		eases: ( _p, { gives } ) => answersOf( gives ),
 		list: ( p ) => {
 
 			const out = new Map<string, ActivityChoice>();
@@ -177,7 +177,6 @@ register( { activities: [
 			return [ ...out.values() ];
 
 		},
-		plans: () => [],
 		step: ( sim, body, doing ) => {
 
 			const { way, place } = doing.args, found = resourceHere( sim, body, way, place );
@@ -198,7 +197,6 @@ register( { activities: [
 			return Object.keys( gives ).filter( ( item ) => carried( p, item ) > 0 && gives[ item ] <= roomKnown ).map( ( item ) => one( { place, item }, asked ? { gives: item, asked } : { gives: item } ) );
 
 		} ),
-		plans: () => [],
 		step: ( sim, body, { args: { place, item }, did } ) => {
 
 			if ( did.feed ) return DONE;
@@ -215,7 +213,6 @@ register( { activities: [
 		pool: ( p ) => p.seen.filter( ( s ) => isBuilding( s ) && buildingKind( s.kind )?.capacity ).map( ( s ) => one( { place: s.place } ) ),
 		list: ( p ) => stores( p ).filter( ( s ) => isHere( p, s.place ) ).flatMap( ( { place, shows } ) => Object.keys( p.body.bag )
 			.filter( ( item ) => ( ( shows?.room as number | undefined ) ?? Infinity ) >= weightOfKind( item ) ).map( ( item ) => one( { place, item }, { gives: item } ) ) ),
-		plans: () => [],
 		step: ( sim, body, { args: { place, item }, did } ) => {
 
 			if ( did.put ) return DONE;
@@ -230,7 +227,6 @@ register( { activities: [
 		pool: ( p ) => p.seen.filter( ( s ) => isBuilding( s ) && buildingKind( s.kind )?.capacity ).map( ( s ) => one( { place: s.place } ) ),
 		list: ( p ) => stores( p ).filter( ( s ) => isHere( p, s.place ) ).flatMap( ( { place, shows } ) => Object.keys( ( shows?.items ?? {} ) as Record<string, number> )
 			.filter( ( item ) => count( shows!.items as Record<string, number>, item ) > 0 && fits( p, item ) ).map( ( item ) => one( { place, item }, { gives: item } ) ) ),
-		plans: () => [],
 		step: ( sim, body, { args: { place, item }, did } ) => {
 
 			if ( did.take ) return DONE;
@@ -245,7 +241,6 @@ register( { activities: [
 		pool: () => itemKinds().map( ( { id: item } ) => one( { place: GROUND, item } ) ),
 		list: ( p ) => [ ...new Set( here( p ).filter( ( s ) => s.kind === 'pile' ).flatMap( ( s ) => Object.keys( s.shows?.items as Record<string, number> ) ) ) ]
 			.filter( ( item ) => fits( p, item ) ).map( ( item ) => one( { place: GROUND, item }, { gives: item } ) ),
-		plans: () => [],
 		step: ( sim, body, { args: { item }, did } ) => {
 
 			if ( did.take ) return DONE;
@@ -259,7 +254,6 @@ register( { activities: [
 		content: ( { place } ) => place,
 		pool: ( p ) => p.seen.filter( ( s ) => isBuilding( s ) && buildingKind( s.kind )?.materials ).map( ( s ) => one( { place: s.place } ) ),
 		list: ( p ) => sites( p ).filter( ( w ) => isHere( p, w.place ) ).flatMap( ( w ) => Object.keys( w.needs ?? {} ).filter( ( item ) => carried( p, item ) > 0 ).map( ( item ) => one( { place: w.place, item }, { gives: item, asked: true } ) ) ),
-		plans: () => [],
 		step: ( sim, body, { args: { place, item }, did } ) => {
 
 			if ( did.put ) return DONE;
@@ -273,7 +267,6 @@ register( { activities: [
 		content: ( { place } ) => place,
 		pool: ( p ) => p.seen.filter( ( s ) => isBuilding( s ) && buildingKind( s.kind )?.materials ).map( ( s ) => one( { place: s.place } ) ),
 		list: ( p ) => sites( p ).filter( ( w ) => isHere( p, w.place ) && ! w.needs ).map( ( w ) => one( { place: w.place }, { asked: true } ) ),
-		plans: () => [],
 		step: ( _sim, _body, { args: { place }, did } ) => did.build ? DONE : doAt( 'build', place ),
 	},
 	{
@@ -281,16 +274,13 @@ register( { activities: [
 		content: () => SELF,
 		pool: () => [ one( {} ) ],
 		list: () => [ one( {} ) ],
-		plans: () => [],
 		step: ( _sim, _body, { did } ) => did.wait ? DONE : { tool: 'wait', args: { seconds: A_REST } },
 	},
 	{
 		id: 'doze', args: [ 'place' ],
 		content: ( { place } ) => place === GROUND ? SELF : place,
 		pool: ( p ) => [ one( { place: GROUND } ), ...beds( p ).map( ( s ) => one( { place: s.place } ) ) ],
-		eases: () => [ 'energy' ],
 		list: ( p ) => ( p.body.energy as number ) >= NEED_MAX ? [] : [ ...p.atHand.filter( ( h ) => h.place === GROUND && h.options.includes( 'sleep' ) ), ...p.atHand.filter( ( h ) => h.place !== GROUND && h.options.includes( 'sleep' ) ) ].map( ( { place } ) => one( { place } ) ),
-		plans: () => [],
 		step: ( _sim, _body, { args: { place }, did } ) => did.sleep ? DONE : doAt( 'sleep', place ),
 	},
 	{
@@ -298,7 +288,6 @@ register( { activities: [
 		content: ( { place } ) => place,
 		pool: ( p ) => living( p ).filter( ( id ) => id !== p.self.id ).map( ( id ) => one( { place: id } ) ),
 		list: ( p ) => people( p ).filter( ( s ) => isHere( p, s.place ) ).map( ( s ) => one( { place: s.place } ) ),
-		plans: () => [],
 		step: ( _sim, _body, { args: { place }, did } ) => did.follow ? DONE : doAt( 'follow', place ),
 	},
 	{
@@ -306,16 +295,13 @@ register( { activities: [
 		content: ( { place } ) => place,
 		pool: ( p ) => living( p ).filter( ( id ) => id !== p.self.id ).map( ( id ) => one( { place: id } ) ),
 		list: ( p ) => people( p ).filter( ( s ) => isHere( p, s.place ) ).flatMap( ( s ) => Object.keys( p.body.bag ).map( ( item ) => one( { place: s.place, item } ) ) ),
-		plans: () => [],
 		step: ( _sim, body, { args: { place, item }, did } ) => did.give ? DONE : count( body.bag, item ) === 0 ? failed( `no ${ item } in the bag` ) : doAt( 'give', place, { item, count: count( body.bag, item ) } ),
 	},
 	{
 		id: 'consume', args: [ 'item', 'use' ],
 		content: ( { item } ) => item,
 		pool: () => itemKinds().flatMap( ( { id: item, uses } ) => Object.keys( uses ).map( ( use ) => one( { item, use } ) ) ),
-		eases: ( _p, { gives } ) => answersOf( gives ),
 		list: ( p ) => itemKinds().filter( ( { id } ) => carried( p, id ) > 0 ).flatMap( ( { id: item, uses } ) => Object.keys( uses ).map( ( use ) => one( { item, use }, { gives: item } ) ) ),
-		plans: () => [],
 		step: ( _sim, body, { args: { item, use }, did } ) => did.use ? DONE : count( body.bag, item ) === 0 ? failed( `no ${ item } in the bag` ) : { tool: 'use', args: { item, use } },
 	},
 	{
@@ -323,7 +309,6 @@ register( { activities: [
 		content: () => SELF,
 		pool: () => [ one( {} ) ],
 		list: ( p ) => Object.keys( p.body.bag ).filter( ( item ) => carried( p, item ) > 0 ).map( ( item ) => one( { item } ) ),
-		plans: () => [],
 		step: ( _sim, body, { args: { item }, did } ) => did.put ? DONE : count( body.bag, item ) === 0 ? failed( `no ${ item } in the bag` ) : doAt( 'put', GROUND, { item, count: count( body.bag, item ) } ),
 	},
 ] } );

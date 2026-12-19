@@ -507,8 +507,8 @@ function buildChest( sim, far ) {
 	assert.equal( v.last.outcome, 'refused', 'and leaves the last outcome as it was' );
 	assert.deepEqual( one( 'say', { words: ' ' } ), { ok: false, reason: 'words must be a text that is not blank' }, 'blank words are refused' );
 	assert.equal( v.last.call.tool, 'go', 'and their refusal is not the body\'s outcome either' );
-	const told = sim.take().map( ( e ) => e.kind === 'outcome' ? `${ e.outcome } ${ e.call.tool }` : e.kind === 'said' ? `said ${ e.words }` : `${ e.kind } ${ e.call.tool }` );
-	assert.deepEqual( told, [ 'began go', 'refused go', 'replaced go', 'began wait', 'said Hello', 'refused say' ], 'each told once, as it happened' );
+	const told = sim.take().map( ( e ) => e.kind === 'outcome' ? `${ e.outcome } ${ e.call.tool }` : e.kind === 'said' || e.kind === 'meant' ? `${ e.kind } ${ e.words }` : `${ e.kind } ${ e.call.tool }` );
+	assert.deepEqual( told, [ 'began go', 'refused go', 'replaced go', 'began wait', 'meant Hello', 'said Hello', 'refused say' ], 'each told once, as it happened' );
 	assert.deepEqual( sim.take(), [], 'and taken once' );
 	console.log( 'actions: five, a new one replaces the one under way, saying goes alongside, each told as an event' );
 
@@ -539,7 +539,7 @@ function buildChest( sim, far ) {
 	const numbers = JSON.stringify( { ...p, body: felt } ).match( /-?\d+(\.\d+)?/g ).map( Number );
 	assert.ok( numbers.every( ( n ) => Number.isInteger( n ) ), 'every number in it is a count, a need or the time' );
 	assert.ok( [ load, loadLimit ].every( ( kg ) => Number.isInteger( Math.round( kg * 10 ) ) && Math.abs( kg * 10 - Math.round( kg * 10 ) ) < 1e-9 ), 'but the weights, in tenths of a kilogram' );
-	assert.deepEqual( Object.keys( p ).sort(), [ 'activity', 'answers', 'atHand', 'body', 'called', 'can', 'clock', 'dead', 'language', 'mind', 'names', 'plan', 'recent', 'seen', 'self', 'sexes', 'supplies', 'time', 'work' ] );
+	assert.deepEqual( Object.keys( p ).sort(), [ 'activity', 'answers', 'atHand', 'body', 'called', 'can', 'clock', 'dead', 'language', 'mind', 'names', 'recent', 'seen', 'self', 'sexes', 'supplies', 'time', 'work' ] );
 	assert.deepEqual( p.sexes, Object.fromEntries( sim.state.villagers.map( ( o ) => [ o.id, o.sex ] ) ), 'who is a man and who a woman' );
 	assert.deepEqual( p.answers, { satiety: { coconut: COCONUT_FOOD }, hydration: { coconut: COCONUT_WATER } }, 'what answers each need, by how much' );
 	const inSight = placesFor( sim, v ).filter( ( place ) => place.distance( v.pos ) <= SIGHT ).map( ( place ) => `${ place.id } ${ place.kind }` ).sort();
@@ -918,7 +918,7 @@ function buildChest( sim, far ) {
 		const sim = newGame( input, { seed: 7, bodies: adults } );
 		const [ a ] = sim.state.villagers;
 		let answer = null;
-		sim.agent = { choose: () => ( { id: 'wait' } ), think: () => new Promise( ( resolve ) => { answer ??= resolve; } ) };
+		sim.agent = { choose: () => ( { id: 'repose' } ), think: () => new Promise( ( resolve ) => { answer ??= resolve; } ) };
 		const thought = sim.think( a.id );
 		a.lifespan = sim.age( a ) + 2 / SECONDS_PER_YEAR;
 		sim.step( 5 );
@@ -1076,6 +1076,8 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 		],
 		activities: [ {
 			id: 'hang-ember', args: [ 'place' ],
+			content: ( { place } ) => place,
+			pool: ( p ) => p.seen.filter( ( s ) => s.offers?.includes( 'hang' ) ).map( ( s ) => ( { args: { place: s.place } } ) ),
 			list: ( p ) => p.body.bag.ember > 0 ? p.seen.filter( ( s ) => s.offers?.includes( 'hang' ) ).map( ( s ) => ( { args: { place: s.place } } ) ) : [],
 			step: ( _sim, _body, { args: { place }, did } ) => did.hang ? { end: 'done' } : { tool: 'do', args: { action: 'hang', place } },
 		} ],
@@ -1211,7 +1213,7 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 	} ) ) );
 	// (an activity named as one of the five actions, as using and waiting are, shares the core's word)
 	for ( const tool of ACTIONS.keys() ) ids.delete( tool );
-	assert.ok( [ 'satiety', 'coconut', 'drink', 'ground', 'chest', 'give', 'bring' ].every( ( id ) => ids.has( id ) ), 'the content\'s ids are found' );
+	assert.ok( [ 'satiety', 'coconut', 'drink', 'ground', 'chest', 'give', 'deliver' ].every( ( id ) => ids.has( id ) ), 'the content\'s ids are found' );
 	const METHODS = new Set( [ 'take' ] );
 	const words = ( text ) => text.split( /[^A-Za-z0-9_]+/ ).filter( ( w ) => ids.has( w ) );
 	const core = readdirSync( new URL( '../../packages/game/sim/', import.meta.url ) ).filter( ( f ) => f.endsWith( '.ts' ) && f !== 'standin.ts' ).map( ( f ) => `packages/game/sim/${ f }` )

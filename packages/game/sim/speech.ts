@@ -4,8 +4,11 @@ import type { Listener, Villager } from './types.ts';
 
 // Speaking: an islander says one line at a time, and a line takes as long as its words.
 //
-// Speaking (the `say` tool: actions.ts). A line is said by its event (events.ts `said`), which
-// those in earshot hear at that moment (senses.ts), whoever it is for; it then takes `spokenFor`
+// Speaking (the `say` tool: actions.ts). What the mind means to say is an event at once (events.ts
+// `meant`): the speaker keeps that, so the words are in what it remembers from the moment it decided
+// on them, said yet or not, and a mind that thinks again meanwhile knows what it has answered. A line
+// is said by its event (`said`), which those in earshot hear at that moment (senses.ts), whoever it
+// is for; it then takes `spokenFor`
 // game seconds, about as long as it stands over the speaker's head on screen, through which they
 // begin no other. A line that comes meanwhile waits and is said after it (Speech.waiting), at most
 // WAITING_MOST of them: a reply of several sentences comes out as several lines in a row, and words
@@ -63,8 +66,9 @@ export function linesOf( words: string ): string[] {
  * of them (else none is said). */
 export function speak( sim: Sim, v: Villager, words: string, to?: Listener ): boolean {
 
-	const lines = linesOf( words ), now = v.speech.waiting.length === 0 && sim.state.systems.clock.tick >= v.speech.until && isAware( v );
+	const lines = linesOf( words ), now = v.speech.waiting.length === 0 && sim.state.systems.clock.tick >= v.speech.until && isAware( v ), tick = sim.state.systems.clock.tick;
 	if ( v.speech.waiting.length + lines.length - ( now ? 1 : 0 ) > WAITING_MOST ) return false;
+	sim.emit( to === undefined ? { kind: 'meant', tick, who: v.id, words: words.trim() } : { kind: 'meant', tick, who: v.id, words: words.trim(), to: to === 'player' ? to : [ to ] } );
 	if ( now ) utter( sim, v, lines.shift()!, to );
 	for ( const line of lines ) v.speech.waiting.push( to === undefined ? { words: line } : { words: line, to } );
 	return true;

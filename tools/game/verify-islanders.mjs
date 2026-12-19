@@ -28,9 +28,9 @@
 //   exhaustion with nothing making one sleep; sleeping on the ground where one stands until rested,
 //   at its rate, a chilled body at CHILLED_REST of it and a cold one at COLD_REST; the stand-in
 //   agent sleeping about once a day (not always at night: its waking and sleeping make a day
-//   shorter than the clock's) and never tired; kept from eating or sleeping (the player's
-//   `refuses`), it does the next thing instead (puts down the coconut it may not eat, sleeps, eats,
-//   or waits with no work set).
+//   shorter than the clock's) and never tired; with eating or sleeping left out of its options, it
+//   does the next thing instead (puts down the coconut it may not eat, sleeps, eats, or rests with
+//   no work set).
 // - The air and the body temperature: the island's air from the seed and the time, continuous (each
 //   second compared with the next, the seams at midnight and at the coldest and warmest hours
 //   crossed), coldest at sunrise and warmest after noon, over sixty days below the bearable range
@@ -479,12 +479,13 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 		a.bag = { coconut: 1 };
 
 	};
-	assert.equal( chooses( [], hungry ), 'use', 'hungry with a coconut: it eats' );
-	assert.equal( chooses( [ 'use', 'take' ], hungry ), 'drop', 'without eating: it puts down what no work needs' );
-	assert.equal( chooses( [ 'use', 'take' ], ( a ) => ( hungry( a ), a.needs.energy = 10 ) ), 'sleep', 'without eating, tired: it sleeps' );
-	assert.equal( chooses( [ 'sleep' ], ( a ) => ( hungry( a ), a.needs.energy = 10 ) ), 'use', 'without sleeping: it eats' );
-	assert.equal( chooses( [ 'sleep' ], ( a ) => ( a.needs.energy = 10 ) ), 'wait', 'without sleeping, tired and fed, with no work set: it waits' );
-	console.log( 'stand-in with something left out: without eating it puts its food down or sleeps, without sleeping it eats or waits' );
+	const noFood = [ 'consume', 'harvest', 'approach' ];
+	assert.equal( chooses( [], hungry ), 'consume', 'hungry with a coconut: it eats' );
+	assert.equal( chooses( noFood, hungry ), 'unload', 'without eating or going for food: it puts down what no work needs' );
+	assert.equal( chooses( noFood, ( a ) => ( hungry( a ), a.needs.energy = 10 ) ), 'doze', 'without eating, tired: it sleeps' );
+	assert.equal( chooses( [ 'doze' ], ( a ) => ( hungry( a ), a.needs.energy = 10 ) ), 'consume', 'without sleeping: it eats' );
+	assert.equal( chooses( [ 'doze' ], ( a ) => ( a.needs.energy = 10 ) ), 'repose', 'without sleeping, tired and fed, with no work set: it rests' );
+	console.log( 'stand-in with something left out: without eating it puts its food down or sleeps, without sleeping it eats or rests' );
 
 }
 

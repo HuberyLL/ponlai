@@ -65,11 +65,13 @@ function markedName( sim: Sim, r: { id: string; kind: string }, way: string | un
 
 }
 
-// a place's name, or a resource kind's, numbered where there are several buildings of its kind
+// a place's name, or a resource kind's, numbered where there are several buildings of its kind; a
+// marked resource by its mark, numbered as marks are
 function oneOf( sim: Sim, id: string | undefined, building: ( kind: string ) => string ): string {
 
 	if ( id === undefined ) return '';
-	const b = sim.state.buildings.find( ( x ) => x.id === id );
+	const b = sim.state.buildings.find( ( x ) => x.id === id ), r = sim.resources.get( id ), mark = r && sim.state.systems.marks.list.find( ( m ) => m.place === id );
+	if ( r && mark ) return markedName( sim, r, mark.action );
 	if ( ! b ) return lookup( `place_kind.${ id }`, placeName( sim, id, building ) );
 	const same = sim.state.buildings.filter( ( x ) => x.kind === b.kind );
 	return same.length > 1 ? t( 'build.copy', { name: building( b.kind ), n: same.indexOf( b ) + 1 } ) : building( b.kind );
@@ -98,8 +100,8 @@ export function doingWords( sim: Sim, v: Villager, building: ( kind: string ) =>
 
 }
 
-/** Who is building at a place, else who brings something to it, else who is on their way to it,
- * in a few words; empty when nobody is. */
+/** Who is building at a place, else who puts something into it (an action about it and an item),
+ * else who is on their way to it, in a few words; empty when nobody is. */
 export function comingWords( shared: UiShared, place: string ): string {
 
 	const building: string[] = [], bringing: string[] = [], coming: string[] = [];
@@ -108,7 +110,7 @@ export function comingWords( shared: UiShared, place: string ): string {
 		const call = v.action?.call, args = call?.args as { place?: unknown; action?: unknown } | undefined;
 		if ( args?.place !== place && v.activity?.args.place !== place ) continue;
 		if ( call?.tool === 'do' && args!.action === 'build' ) building.push( v.name );
-		else if ( v.activity?.load && v.activity.args.place === place ) bringing.push( v.name );
+		else if ( v.activity?.args.place === place && v.activity.args.item !== undefined ) bringing.push( v.name );
 		else if ( call?.tool === 'go' && args!.place === place ) coming.push( v.name );
 
 	}
