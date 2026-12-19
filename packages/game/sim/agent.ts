@@ -1,6 +1,6 @@
 import { ACTIONS, refuse, run } from './actions.ts';
 import type { Tool } from './actions.ts';
-import { choicesFor, choose, interruptActivity, poolRows } from './activities.ts';
+import { choicesFor, choose, contentOf, interruptActivity, poolRows } from './activities.ts';
 import type { Choice } from './activities.ts';
 import { ATTRIBUTES, attributeNow } from './attributes.ts';
 import type { Attributes } from './attributes.ts';
@@ -9,13 +9,13 @@ import type { GameTime } from './clock.ts';
 import type { SimEvent } from './events.ts';
 import { weightOf } from './items.ts';
 import { ageOf } from './life.ts';
-import { intend, pooled, write } from './mind.ts';
+import { PLAYER, diary, intend, merge, note, notesNow, pooled, write } from './mind.ts';
 import { pileById, nearestPiles } from './piles.ts';
 import { placesAt, placesFor } from './places.ts';
 import type { Place } from './places.ts';
-import { bodyKeyDefs, itemKinds, needs } from './registry.ts';
+import { activityDef, bodyKeyDefs, itemKinds, needs } from './registry.ts';
 import { nearestResources, resourcePlace } from './resources.ts';
-import { NEAR, SIGHT } from './senses.ts';
+import { NEAR, SIGHT, fadingOf } from './senses.ts';
 import { chatsOf, reaction, send, shownOf } from './chat.ts';
 import { suppliesKnown } from './supply.ts';
 import { onPlaces, workOf } from './work.ts';
@@ -67,11 +67,12 @@ import type { ActionCall, ActionResult, ChatMessage, EntityId, Items, Member, Mi
 // how much a piece (ItemDef `supplies`: `supplies`, as people know what burns), beside the
 // buildings that run on one, which show whether they run, what they hold of it and what they lack
 // (supply.ts); the places stood at and their open `do` options; what happened to it and round it
-// lately (`recent`: senses.ts), the last of it what it is asked about, and the names of those it
+// lately (`recent`: senses.ts), the last of it what it is asked about, how many of its oldest go
+// when they are next forgotten once that is near (`fading`), and the names of those it
 // tells of, the player's among them (`called`), and the islanders' sexes (`sexes`); the chats it is
 // in, what of each is read and how far it has read it (`chat`: chat.ts); what its mind keeps
-// (mind.ts); the body as one feels it: its needs and its health as
-// whole numbers, how warm it feels (FEELS: a word for where its body temperature stands, never the
+// (mind.ts), and of its notes those it reads now (`notes`: mind.ts `notesNow`); the body as one
+// feels it: its needs and its health as whole numbers, how warm it feels (FEELS: a word for where its body temperature stands, never the
 // number), the states it is in by id (states.ts), its bag, what the bag weighs and what it can
 // carry (kilograms to a tenth: items.ts) and the action under way; and what it can do now (`can`).
 
@@ -131,6 +132,9 @@ export interface Perception {
 	atHand: { place: string; options: string[] }[];
 	/** what happened to it and round it, oldest first: the last is what it is asked about */
 	recent: RecentEvent[];
+	/** how many of the oldest of `recent` go when they are next forgotten, once that is near (0: it
+	 * is not: senses.ts `fadingOf`) */
+	fading: number;
 	/** the chats it is in, the chat of everyone first (chat.ts) */
 	chat: PerceivedChat[];
 	/** the islanders' names by id, the dead's included, and those of them it knows to be dead */
@@ -144,6 +148,9 @@ export interface Perception {
 	called: SimSystems[ 'names' ];
 	/** what its mind keeps (mind.ts), and the language it writes in (a tag: zh-CN) */
 	mind: Mind;
+	/** the notes of its mind it reads now, in order (mind.ts `notesNow`): those of what is at hand
+	 * or in what it has still to read, never the rest of `mind.notes`; empty but in `perceive` */
+	notes: { about: string; text: string; tick: number }[];
 	language: string;
 	/** the needs by id, 0..100 in whole numbers, in the order registered (registry.ts), then the
 	 * what it feels of the body's keys that are felt (registry.ts BodyKeyDef `felt`), the
@@ -200,6 +207,8 @@ export function perceive( sim: Sim, body: Villager ): Perception {
 
 	const p = sense( sim, body );
 	p.can = choicesFor( sim, body, p );
+	// (what can be done where it stands is of what is at hand)
+	p.notes = notesNow( p, p.can.filter( ( c ) => ! activityDef( c.does )?.goes ).map( contentOf ) );
 	return p;
 
 }
@@ -278,6 +287,7 @@ export function sense( sim: Sim, body: Villager ): Perception {
 		supplies: suppliesKnown(),
 		atHand: here.map( ( p ) => ( { place: p.id, options: Object.keys( p.options ).filter( ( o ) => p.options[ o ].open( sim ) ) } ) ),
 		recent: body.recent.map( ( { event } ) => ( { time: timeOf( event.tick, clock.startHour ), event } ) ),
+		fading: fadingOf( body.recent.length ),
 		chat: chatsOf( sim, body ).map( ( g ) => {
 
 			// (what another meant as it wrote is the player's to see, not the islanders': ChatMessage `thought`)
@@ -291,6 +301,7 @@ export function sense( sim: Sim, body: Villager ): Perception {
 		activity: body.activity && { does: body.activity.does, args: body.activity.args },
 		called: sim.state.systems.names,
 		mind: body.mind,
+		notes: [],
 		language: sim.state.systems.language.tag,
 		body: { ...perceivedNeeds( body ), ...Object.fromEntries( bodyKeyDefs().flatMap( ( k ) => k.felt ? [ [ k.id, k.felt( sim, body ) ] ] : [] ) ), health: Math.round( body.health ), feels: feeling( body.temperature ), states: sim.statesOf( body ).map( ( s ) => s.id ), bag: body.bag, load: tenth( weightOf( body.bag ) ), loadLimit: tenth( sim.loadLimit( body ) ), doing: body.action?.call ?? null },
 		can: [],
@@ -334,6 +345,10 @@ export const TOOLS: ReadonlyMap<string, Pick<Tool, 'args' | 'mind'>> = new Map<s
 	[ 'intend', intend ],
 	[ 'disable', pooled( false, ( sim, body ) => poolRows( perceive( sim, body ) ) ) ],
 	[ 'enable', pooled( true, ( sim, body ) => poolRows( perceive( sim, body ) ) ) ],
+	[ 'diary', diary ],
+	[ 'merge', merge ],
+	// (what may be noted: the player, and the contents of the pool but oneself)
+	[ 'note', note( ( sim, body ) => new Set( [ PLAYER, ...[ ...poolRows( perceive( sim, body ) ) ].filter( ( row ) => ! row.includes( ' ' ) && row !== 'self' ) ] ) ) ],
 ] );
 
 /** The entrance: calls for an islander (by id), checked and run one by one, in order; each refused

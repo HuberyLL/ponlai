@@ -294,6 +294,20 @@ export const MIGRATIONS: Migrations = {
 		return save;
 
 	},
+	// 39 to 40: an islander's mind keeps a diary and notes (sim/mind.ts), and starts with neither.
+	39: ( save ) => {
+
+		for ( const thing of ( Array.isArray( save.things ) ? save.things : [] ) as { kind?: unknown; state?: Record<string, unknown> | null }[] ) {
+
+			const mind = thing?.kind === 'person' ? thing.state?.mind as Record<string, unknown> | undefined : undefined;
+			if ( ! mind || typeof mind !== 'object' ) continue;
+			mind.diary = { earlier: '', entries: [] };
+			mind.notes = {};
+
+		}
+		return save;
+
+	},
 };
 
 /** A parsed save of format `from` brought to format `to` through `chain`; null when a step is

@@ -152,6 +152,9 @@ export interface ActivityDef {
 	handles?: string | true;
 	/** always among the options: never held back after a failure */
 	always?: true;
+	/** its choices go somewhere (the way there is an action of its own); every other kind's are done
+	 * where the islander stands, so what they are of is at hand (mind.ts `notesNow`) */
+	goes?: true;
 	/** The content an entry is about, by its key (a building's or a person's id, a kind of the land's
 	 * resources, an item, `self`): the row of the islander's action pool it belongs to. */
 	content( args: Readonly<Record<string, string>> ): string;

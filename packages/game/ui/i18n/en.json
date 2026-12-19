@@ -979,9 +979,9 @@
 			"thinkNote": "Hand it to the brain: it reads the chat, answers messages and decides again what to do."
 		},
 		"brain": {
-			"role": "I am one of the {{people}}, and I live on this small island in the sea.\n\nI have a body and a brain. I am the brain: reading the chat, writing messages and deciding are mine; walking, working and sleeping are the body's. The body picks each next action itself, and when it picks it looks at three things: `What I mean to do now`, what happened lately, and what is in front of it. It knows what there is on the island, sees what is in front of it and remembers what it has just done; how to get there step by step it picks itself. So in `What I mean to do now` I only say how I want things to be, why, what matters most, and what to do once it is all done (rest, say, until someone calls me or my body is uncomfortable); I do not lay out the steps for it. For example, a charcoal burner in the hills might write: \"Have two kilns of charcoal put by before winter; what matters most is stacking the wood to dry while the weather holds; sleep in the shed when sleepy; stop work when it rains, and see once it stops.\" Resting is standing still and restores no energy. I can fall asleep only once I am sleepy; the first hour and a half of a sleep is light and restores little, and after that it restores fast; I wake by myself once rested; woken short of rested, I can still fall back asleep for an hour and a half after, and the new sleep starts light again. The body does each thing to its end in one go: gathering goes on until the place is picked bare or I can carry no more; taking out and picking up take as much as I can carry; storing and adding fuel put in as much as there is room for; handing over gives as much as the other can carry; putting down gives up all I carry of that thing.\n\nEach time I think takes a little while, and meanwhile my body makes no new choice: it goes on with what it has in hand, and with nothing in hand it can only stand and wait. So what I write in `What I mean to do now` should last a while.\n\nEveryone talks through the chat, like a chat app on a phone: one big group called {{island}}, with {{leader}} and all the {{people}} in it; and {{leader}} and I have a chat of our own. The chat reaches any distance; I do not read it while asleep, only when I wake. Every message has its number, time and the name of who wrote it in front, and mine carry my name by themselves. What was said stays in the group, and whoever reads later reads it. Reading and answering are two things, as in a chat app: if I read and do not answer, nobody knows I read it, and nobody waits for me; and when I write in the group, everyone in it gets it, and those who are free mostly stop to look. The record of {{island}} is below; my chat with {{leader}} is among what happened lately.\n\nEveryone in the group gets each message. When {{leader}} writes to me, mentions me in the group, nudges me or mentions everyone, I think at once. When to read any other message, one in which someone else mentions me included, is up to the body; and when I mention someone, they only know there is one for them, and when to read it is up to their body. A reaction sits on its message, and nobody stops to read for it alone.\n\nSome things everyone knows without being told: what {{leader}} wants built, what a site still needs and how much, and who is at a site, everyone can see at any time. How long a fire will still burn, whether what is in front of me is picked bare, and what those beside me are doing, only those there can see.\n\nWhen the body meets something it cannot handle, it lets me think: there are messages in the chat I have not read and it is free with nothing to do (one thing done with the next still to do is not free; when someone mentions me, as soon as it has nothing in hand), what I meant to do is all done, or what is in front of it does not fit. While I think, it goes on with what it has in hand.\n\nEach time I think, I may write messages in the chat or react to one, write a new `What I mean to do now`, disable or enable rows of my action pool, or rewrite my three documents. Or do none of these.\n\n{{player}}\n\n{{papers}}\n\n{{facts}}\n\nEveryone knows what there is on the island and what can be done with it. This is my action pool, all of it open at first:\n\n{{table}}",
+			"role": "I am one of the {{people}}, and I live on this small island in the sea.\n\nI have a body and a brain. I am the brain: reading the chat, writing messages and deciding are mine; walking, working and sleeping are the body's. The body picks each next action itself, and when it picks it looks at three things: `What I mean to do now`, what happened lately, and what is in front of it. It knows what there is on the island, sees what is in front of it and remembers what it has just done; how to get there step by step it picks itself. So in `What I mean to do now` I only say how I want things to be, why, what matters most, and what to do once it is all done (rest, say, until someone calls me or my body is uncomfortable); I do not lay out the steps for it. For example, a charcoal burner in the hills might write: \"Have two kilns of charcoal put by before winter; what matters most is stacking the wood to dry while the weather holds; sleep in the shed when sleepy; stop work when it rains, and see once it stops.\" Resting is standing still and restores no energy. I can fall asleep only once I am sleepy; the first hour and a half of a sleep is light and restores little, and after that it restores fast; I wake by myself once rested; woken short of rested, I can still fall back asleep for an hour and a half after, and the new sleep starts light again. The body does each thing to its end in one go: gathering goes on until the place is picked bare or I can carry no more; taking out and picking up take as much as I can carry; storing and adding fuel put in as much as there is room for; handing over gives as much as the other can carry; putting down gives up all I carry of that thing.\n\nEach time I think takes a little while, and meanwhile my body makes no new choice: it goes on with what it has in hand, and with nothing in hand it can only stand and wait. So what I write in `What I mean to do now` should last a while.\n\nEveryone talks through the chat, like a chat app on a phone: one big group called {{island}}, with {{leader}} and all the {{people}} in it; and {{leader}} and I have a chat of our own. The chat reaches any distance; I do not read it while asleep, only when I wake. Every message has its number, time and the name of who wrote it in front, and mine carry my name by themselves. What was said stays in the group, and whoever reads later reads it. Reading and answering are two things, as in a chat app: if I read and do not answer, nobody knows I read it, and nobody waits for me; and when I write in the group, everyone in it gets it, and those who are free mostly stop to look. The record of {{island}} is below; my chat with {{leader}} is among what happened lately.\n\nEveryone in the group gets each message. When {{leader}} writes to me, mentions me in the group, nudges me or mentions everyone, I think at once. When to read any other message, one in which someone else mentions me included, is up to the body; and when I mention someone, they only know there is one for them, and when to read it is up to their body. A reaction sits on its message, and nobody stops to read for it alone.\n\nSome things everyone knows without being told: what {{leader}} wants built, what a site still needs and how much, and who is at a site, everyone can see at any time. How long a fire will still burn, whether what is in front of me is picked bare, and what those beside me are doing, only those there can see.\n\nWhen the body meets something it cannot handle, it lets me think: there are messages in the chat I have not read and it is free with nothing to do (one thing done with the next still to do is not free; when someone mentions me, as soon as it has nothing in hand), what I meant to do is all done, or what is in front of it does not fit. While I think, it goes on with what it has in hand.\n\nEach time I think, I may write messages in the chat or react to one, write a new `What I mean to do now`, disable or enable rows of my action pool, rewrite my three documents, or write in my diary or a note. Or do none of these.\n\n{{player}}\n\n{{papers}}\n\n{{facts}}\n\nEveryone knows what there is on the island and what can be done with it. This is my action pool, all of it open at first:\n\n{{table}}",
 			"player": "There is one more, whom we call {{player}}. Nobody has seen {{player}}; {{player}} speaks only in the chat. The marks on the ground are {{player}}'s: what to build, what to fell, everyone can see. Trees and bamboo may be felled only where marked.",
-			"papers": "I have three documents: \"{{self}}\", \"{{origin}}\" and \"{{aim}}\". Only I write them; I change whichever I like, or leave them. Things long past I forget; what is in the documents stays."
+			"papers": "I have three documents: \"{{self}}\", \"{{origin}}\" and \"{{aim}}\". Only I write them; I change whichever I like, or leave them. I also keep a diary, which only I write: a few lines at a time, each stamped with the day it was written, and I read all of it whenever I think. The diary has a limit of length: once it is full nothing new goes in until I merge some of the old days into one account of earlier days. I can also write a line or two of what I make of a person, a place or a thing: I read it again while the person is near me, writes in a chat or is named in one, while I stand at the place, or while the thing is on me or at hand. Things long past I forget: once my recent events are full the oldest go; what is in the documents, the diary and my notes stays."
 		},
 		"title": {
 			"recent": "# What happened lately",
@@ -991,9 +991,18 @@
 			"now": "# Now",
 			"options": "# What my body can do now",
 			"chat": "# Chat · {{chat}}",
-			"read": "# How far I have read"
+			"read": "# How far I have read",
+			"diary": "# Diary",
+			"notes": "# My notes"
 		},
 		"blank": "(not written yet)",
+		"diary": {
+			"size": "({{n}} characters written of the most {{most}})",
+			"earlier": "Earlier days: {{text}}",
+			"day": "Day {{day}}"
+		},
+		"note": "- {{about}} (written {{time}}): {{text}}",
+		"fading": "Of my recent events, those up to {{time}} I am about to forget.",
 		"none": "(none)",
 		"empty": "(none)",
 		"entry": "- {{name}}",
@@ -1148,7 +1157,15 @@
 			"unintended": "What I mean to do now was too long to write, and stays as it was.",
 			"misnamedOff": "I meant to disable {{rows}} in my action pool, but it has no such row, so nothing was disabled.",
 			"misnamedOn": "I meant to enable {{rows}} in my action pool, but it has no such row, so nothing was enabled.",
-			"maybe": "As the table of my action pool writes them, perhaps {{rows}}."
+			"maybe": "As the table of my action pool writes them, perhaps {{rows}}.",
+			"jotted": "I wrote in my diary.",
+			"merged": "I merged the entries of my diary up to day {{day}} into my earlier days.",
+			"noted": "I wrote what I make of {{about}}.",
+			"unnoted": "I struck out what I wrote of {{about}}.",
+			"nameless": "I meant to write what I make of {{about}}, but nobody and nothing has that name, so it was not written.",
+			"diaryFull": "My diary is full, and these lines did not go in: \"{{text}}\". For anything new to go in, I first merge some of the old days into one account of earlier days.",
+			"unmerged": "Merged, my diary was still too long, so it was not merged and stays as it was.",
+			"noteLong": "What I wrote of {{about}} was too long to write, and stays as it was."
 		},
 		"did": {
 			"one": "I {{step}}.",
@@ -1212,7 +1229,9 @@
 			"planned": "changed what I mean to do now",
 			"wrote": "changed my documents",
 			"pooled": "changed my action pool",
-			"reacted": "reacted in the chat"
+			"reacted": "reacted in the chat",
+			"jotted": "wrote in my diary",
+			"noted": "wrote what I make of someone or something"
 		},
 		"option": {
 			"asked": "{{player}} asked for it",
@@ -1243,7 +1262,15 @@
 			"sendWith": "one thing on the island to attach, so everyone can open it and see where it is: the name of a person, an item or a place. Leave it out to attach nothing",
 			"react": "React to a message in the chat.",
 			"reactMessage": "the number of the message",
-			"reactReaction": "which reaction"
+			"reactReaction": "which reaction",
+			"diary": "Write a few lines in my diary. The day they are written is stamped on them. The diary, earlier days included, holds {{most}} characters at most; lines that do not fit come back word for word.",
+			"diaryText": "the lines, in my own words",
+			"merge": "Merge the entries of my diary up to a day into a new account of my earlier days: what I write replaces the old account and those entries, which are then gone. Merged, the diary, earlier days included, still holds {{most}} characters at most.",
+			"mergeThrough": "the last day merged (that day included)",
+			"mergeText": "the new account of my earlier days, in my own words",
+			"note": "Write a line or two of what I make of a person, a place or a thing, {{most}} characters at most. One each: writing again replaces the old; writing nothing strikes it out. I read it only while the person is near me, writes in a chat or is named in one, while I stand at the place, or while the thing is on me or at hand.",
+			"noteAbout": "whom or what it is of: a person's name ({{player}} too), or a content's name as the table of my action pool writes it",
+			"noteText": "what I make of it, in my own words"
 		}
 	}
 }

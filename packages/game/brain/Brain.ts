@@ -22,8 +22,9 @@ import { GO_ON, THINK } from './Reading.ts';
 //   game's DEFAULT_MODEL where none is named). It thinks when the body chooses to, or when the
 //   player writes to the islander (sim/chat.ts), and answers with calls of its tools: write a
 //   message in a chat or react to one, rewrite the intent, disable or enable rows of the action
-//   pool, rewrite a document; or none. It never moves the body: what it means the body to do it writes in the intent, which the
-//   body reads at every decision.
+//   pool, rewrite a document, write in its diary or merge its days, write a note; or none. It never
+//   moves the body: what it means the body to do it writes in the intent, which the body reads at
+//   every decision.
 //
 // What the models read is all in the catalogues, put together by a Reading (Reading.ts), in the
 // islanders' own language. The models themselves come in as two functions over plain data, so the

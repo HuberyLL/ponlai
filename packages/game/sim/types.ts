@@ -179,8 +179,8 @@ export interface ChatGroup {
 export interface ChatReader { read: Record<string, number> }
 
 /** What an islander's mind keeps (mind.ts): the language model it thinks with (empty: the game's
- * default), its three documents, what it means to do now, and the rows of its action pool it has
- * disabled. */
+ * default), its three documents, what it means to do now, the rows of its action pool it has
+ * disabled, its diary and its notes. */
 export interface Mind {
 	model: string;
 	documents: Documents;
@@ -189,7 +189,20 @@ export interface Mind {
 	/** the rows of its action pool it has disabled: a content's key with an action's kind
 	 * ('chest1 deposit'), or a content's key alone, all it offers (mind.ts) */
 	disabled: string[];
+	/** what it wrote down day by day (mind.ts `diary`, `merge`) */
+	diary: Diary;
+	/** what it wrote of a content (a person, a place, a thing: its key as the action pool has it,
+	 * an islander's id, or `player`), one note each (mind.ts `note`) */
+	notes: Record<string, Note>;
 }
+
+/** An islander's diary (mind.ts): what it made of the days it merged (`earlier`, rewritten at the
+ * tick `merged`), then what it wrote since, each entry at the tick it was written (its day is the
+ * stamp). The entry or note of the latest tick is the one written last. */
+export interface Diary { earlier: string; merged?: number; entries: { tick: number; text: string }[] }
+
+/** What an islander wrote of one content, and the tick it wrote it at. */
+export interface Note { text: string; tick: number }
 
 /** The documents an islander writes about itself: who it is, where it comes from, where it is
  * going. */

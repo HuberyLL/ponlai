@@ -15,7 +15,9 @@ import type { Vec2, Villager, Wake } from './types.ts';
 //
 // - It is kept in their recent events (Villager.recent), oldest first, about a day of them
 //   (RECENT_STEPS): past that the oldest FORGET_AT_ONCE go together, so what is read begins the
-//   same from one time to the next (brain/Models.ts). The event is kept as it is, data alone.
+//   same from one time to the next (brain/Models.ts). The event is kept as it is, data alone. Once
+//   that is near (fewer than FORGET_AT_ONCE events away), which of them go next is perceived
+//   (`fadingOf`), so the mind may write down what it wants to keep; it has nobody think for it.
 // - Its body decides again (`decides`, Wake `due`; asked by Sim.ts) for everything of the world it
 //   perceives, one rule for all: what it sees (someone landed or died, a building built, one that
 //   runs on a supply started, running low or stopped), what everyone knows (while it is awake), what
@@ -63,7 +65,7 @@ type Sense = 'self' | 'given' | 'seen' | 'known' | 'direct';
 
 /** The kinds kept without the body deciding (see the header): what others do day to day with what
  * is everyone's (`outcome`, a hand-over between others: `gave` seen), and what its own mind did. */
-const KEPT_ONLY: ReadonlySet<SimEventKind> = new Set( [ 'outcome', 'said', 'reacted', 'planned', 'wrote', 'pooled', 'misnamed', 'overran' ] );
+const KEPT_ONLY: ReadonlySet<SimEventKind> = new Set( [ 'outcome', 'said', 'reacted', 'planned', 'wrote', 'pooled', 'jotted', 'merged', 'noted', 'unnoted', 'misnamed', 'overran' ] );
 
 /** How each kind of event is perceived (see the header). A kind that reaches no islander is for the
  * player alone. */
@@ -94,6 +96,10 @@ const PERCEIVED: Readonly<Record<SimEventKind, readonly Sense[]>> = {
 	thought: [ 'self' ],
 	pooled: [ 'self' ],
 	misnamed: [ 'self' ],
+	jotted: [ 'self' ],
+	merged: [ 'self' ],
+	noted: [ 'self' ],
+	unnoted: [ 'self' ],
 	// what an action is made of, and what it took from the land: it ends as a whole (`finished`)
 	chose: [],
 	began: [],
@@ -226,6 +232,15 @@ function decides( v: Villager, e: SimEvent, sense: Sense ): boolean {
 function forget( v: Villager ): void {
 
 	if ( v.recent.length > RECENT_STEPS ) v.recent.splice( 0, v.recent.length - RECENT_STEPS + FORGET_AT_ONCE );
+
+}
+
+/** How many of the oldest of so many recent events go when they are next forgotten, once that is
+ * near (fewer than FORGET_AT_ONCE events away); else 0. Told, never acted on: nothing here asks
+ * anyone for it (brain/Reading.ts). */
+export function fadingOf( kept: number ): number {
+
+	return kept > RECENT_STEPS - FORGET_AT_ONCE ? FORGET_AT_ONCE + 1 : 0;
 
 }
 

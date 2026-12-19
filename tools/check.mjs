@@ -44,7 +44,7 @@
 // tools/verify-no-binaries.mjs (every file in the index), verify-licences (REUSE and the notices'
 // SPDX tags; it needs uv), verify-skill-links and verify-translations (tools/repo/), the game's
 // verify-game, verify-agent, verify-chat, verify-brain, verify-save, verify-islanders, verify-sleep,
-// verify-weather-rules, verify-items, verify-invariants,
+// verify-memory, verify-weather-rules, verify-items, verify-invariants,
 // verify-gathering and verify-felling (each on the page's world, and on seed 2 small in a run of its
 // own), verify-supply, verify-gait, the world's names
 // (tools/island/verify-world-seed.mjs), the land's roster of resources
@@ -173,6 +173,7 @@ const cheap = [
 	[ 'verify-save', node( 'game/verify-save.mjs' ) ],
 	[ 'verify-islanders', node( 'game/verify-islanders.mjs' ) ],
 	[ 'verify-sleep', node( 'game/verify-sleep.mjs' ) ],
+	[ 'verify-memory', node( 'game/verify-memory.mjs' ) ],
 	[ 'verify-weather-rules', node( 'game/verify-weather-rules.mjs' ) ],
 	[ 'verify-items', node( 'game/verify-items.mjs' ) ],
 	[ 'verify-invariants', node( 'game/verify-invariants.mjs' ) ],

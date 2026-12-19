@@ -6,7 +6,7 @@ import { ISLAND, ISLAND_POSTS, callsOn, directId, directWith } from '../sim/chat
 import { timeOf } from '../sim/clock.ts';
 import type { GameTime } from '../sim/clock.ts';
 import type { Named, SimEvent } from '../sim/events.ts';
-import { DOCUMENTS, DOCUMENT_MOST, INTENT_MOST } from '../sim/mind.ts';
+import { DIARY_MOST, DOCUMENTS, DOCUMENT_MOST, INTENT_MOST, NOTE_MOST, PLAYER, diaryLength } from '../sim/mind.ts';
 import { NEED_GRADES, activityDef, activityDefs, bodyKeyDefs, buildingKind, itemKinds, needs, reactionKinds, yieldOf, yieldsOf } from '../sim/registry.ts';
 import type { Attachment, ChatMessage, Items } from '../sim/types.ts';
 import { activitySentence } from '../ui/data/activities.ts';
@@ -46,10 +46,17 @@ import type { ToolText } from './Models.ts';
 //   message a line, its writer by name, the island's own messages told as anyone tells what happened
 //   (`shared`, word for word the same for every islander too, and it only grows); then who he is and
 //   what happened, a line each, his chat with the player among it, steps of his own taken one after
-//   another told as one line (`kept`, which only grows); then his three documents, his intent, what
-//   of his pool he disabled, how things are now, what his body can do now, how far he has read each
-//   chat, and why he thinks (`prompt`). What is in the chat of everyone is not told again among
-//   what happened (sim/chat.ts ISLAND_POSTS).
+//   another told as one line (`kept`, which only grows but where his diary changes, a day's few
+//   times: it stands before what happened); then which of what happened he is soon to forget, his
+//   three documents, his intent, what of his pool he disabled, how things are now, the notes he
+//   reads now (sim/mind.ts `notesNow`: they change from one time to the next, so they stand among
+//   what changes), what his body can do now, how far he has read each chat, and why he thinks
+//   (`prompt`). What is in the chat of everyone is not told again among what happened
+//   (sim/chat.ts ISLAND_POSTS).
+// - His diary is read whole, each entry under the day it was written, after his account of earlier
+//   days, with how much of it he has written of the most it holds. Which of what happened he is
+//   soon to forget is told as the time up to which it goes (sim/senses.ts `fadingOf`), once, among
+//   what changes, so the lines of what happened stay as they were read. The body reads none of it.
 // - The body reads no message: how many of each chat he has not read, and from whom, is part of how
 //   things are now.
 // - A feeling that comes and goes is not a line of what happened, for either side: how he feels is
@@ -62,6 +69,9 @@ import type { ToolText } from './Models.ts';
 
 /** the last events the body reads, one by one */
 const BODY_RECENT = 8;
+/** what a mind's thought did beside writing in the chats, as the body is told it came with the
+ * thought (`thought.*`) */
+const MIND_KINDS: readonly string[] = [ 'planned', 'wrote', 'pooled', 'jotted', 'merged', 'noted' ];
 /** the steps of one's own that one line of the brain's reading tells at most */
 const LINE_STEPS = 6;
 /** the hours each part of the day begins at */
@@ -462,6 +472,63 @@ class Telling {
 
 	}
 
+	// ------------------------------------------------------------------ what he wrote to remember
+
+	/** his diary whole: how much of it he has written, his account of earlier days, then each day's
+	 * entries under the day */
+	diary(): string {
+
+		const { diary } = this.p.mind, out: string[] = [ this.say( 'diary.size', { n: diaryLength( diary ), most: DIARY_MOST } ) ];
+		if ( diary.earlier ) out.push( this.say( 'diary.earlier', { text: diary.earlier } ) );
+		let day = 0;
+		for ( const e of diary.entries ) {
+
+			const d = this.tickTime( e.tick ).day;
+			if ( d !== day ) out.push( this.say( 'diary.day', { day: d } ) );
+			day = d;
+			out.push( this.say( 'entry', { name: e.text } ) );
+
+		}
+		return diary.earlier || diary.entries.length > 0 ? out.join( '\n' ) : this.say( 'blank' );
+
+	}
+
+	/** what a note is of, by name: the player, a person, a content as the pool names it */
+	noteName( key: string ): string {
+
+		return key === PLAYER || this.p.names[ key ] !== undefined ? this.person( key ) : this.content( key );
+
+	}
+
+	/** the notes he reads now, a line each with what it is of and when it was written; empty for
+	 * none */
+	notes(): string {
+
+		return this.p.notes.map( ( n ) => this.say( 'note', { about: this.noteName( n.about ), text: n.text, time: this.at( this.tickTime( n.tick ) ) } ) ).join( '\n' );
+
+	}
+
+	/** which of what happened he is soon to forget: up to the time of the last of those to go that he
+	 * has words for; empty for none */
+	fading(): string {
+
+		const going = this.p.recent.slice( 0, this.p.fading ).filter( ( r ) => ! ISLAND_POSTS.has( r.event.kind ) && this.phrase( r.event ) !== '' ).at( - 1 );
+		return going ? this.say( 'fading', { time: this.at( going.time ) } ) : '';
+
+	}
+
+	/** everything he may write a note of by name, back to its key: the player, the islanders, every
+	 * content of his pool but himself */
+	notables(): Map<string, string> {
+
+		const out = new Map<string, string>();
+		for ( const [ name, key ] of this.rows() ) if ( ! key.includes( ' ' ) && key !== 'self' ) out.set( name, key );
+		this.persons().forEach( ( id, name ) => out.set( name, id ) );
+		out.set( this.p.called.player, PLAYER );
+		return out;
+
+	}
+
 	// ------------------------------------------------------------------ the chats
 
 	/** a chat by its name: the chat of everyone is the island's, his own with the player is named
@@ -651,7 +718,18 @@ class Telling {
 					maybe.length > 0 ? this.say( 'happened.maybe', { rows: this.list( maybe.map( ( text ) => this.say( 'quoted', { text } ) ) ) } ) : '' ] );
 
 			}
-			case 'overran': return e.document ? this.say( 'happened.unwritten', { document: this.say( `document.${ e.document }` ) } ) : this.say( 'happened.unintended' );
+			case 'overran': {
+
+				if ( e.memory === 'diary' ) return this.say( 'happened.diaryFull', { text: e.text ?? '' } );
+				if ( e.memory === 'merge' ) return this.say( 'happened.unmerged' );
+				if ( e.memory === 'note' ) return this.say( 'happened.noteLong', { about: this.noteName( e.about ?? '' ) } );
+				return e.document ? this.say( 'happened.unwritten', { document: this.say( `document.${ e.document }` ) } ) : this.say( 'happened.unintended' );
+
+			}
+			case 'jotted': return this.say( 'happened.jotted' );
+			case 'merged': return this.say( 'happened.merged', { day: e.through } );
+			case 'noted': return this.say( e.cleared ? 'happened.unnoted' : 'happened.noted', { about: this.noteName( e.about ) } );
+			case 'unnoted': return this.say( 'happened.nameless', { about: this.say( 'quoted', { text: e.about } ) } );
 			default: return '';
 
 		}
@@ -693,7 +771,7 @@ class Telling {
 		// (what the brain did the line of its thought tells; how he feels, how things are now; what is
 		// written in the chats the body never reads, only how many it has not and from whom (`now`); the
 		// last lines that have words, so a run of what has none takes no room from its last step)
-		const told = this.p.recent.filter( ( r ) => ! ( [ 'planned', 'wrote', 'pooled', 'misnamed', 'overran', 'said', 'reacted' ].includes( r.event.kind ) ) );
+		const told = this.p.recent.filter( ( r ) => ! ( MIND_KINDS.includes( r.event.kind ) || [ 'unnoted', 'misnamed', 'overran', 'said', 'reacted' ].includes( r.event.kind ) ) );
 		return told.map( ( r ) => this.line( r.time, this.phrase( r.event ) || this.thoughtWords( r ) ) ).filter( ( l ) => l !== '' ).slice( - BODY_RECENT ).join( '\n' );
 
 	}
@@ -704,7 +782,7 @@ class Telling {
 		const e = r.event;
 		if ( e.kind !== 'thought' ) return '';
 		if ( e.failed ) return this.say( 'happened.blank' );
-		const me = this.p.self.id, after = this.p.recent.filter( ( o ) => o.event.tick === e.tick && 'who' in o.event && o.event.who === me && [ 'planned', 'wrote', 'pooled' ].includes( o.event.kind ) ).map( ( o ) => o.event.kind as string );
+		const me = this.p.self.id, after = this.p.recent.filter( ( o ) => o.event.tick === e.tick && 'who' in o.event && o.event.who === me && MIND_KINDS.includes( o.event.kind ) ).map( ( o ) => o.event.kind === 'merged' ? 'jotted' : o.event.kind as string );
 		// (what it wrote in the chats, from the chats: the chat of everyone is not among what happened)
 		const wrote = this.p.chat.flatMap( ( c ) => c.shown ).filter( ( m ) => m.from === me && m.tick === e.tick ).map( ( m ) => m.reaction ? 'reacted' : 'said' );
 		const did = [ ...new Set( [ ...wrote, ...after ].map( ( kind ) => this.say( `thought.${ kind }` ) ) ) ];
@@ -898,6 +976,9 @@ function tools( t: Telling, player: string ): Record<string, ToolText> {
 		disable: tool( t.say( 'tool.disable' ), { rows }, [ 'rows' ] ),
 		enable: tool( t.say( 'tool.enable' ), { rows }, [ 'rows' ] ),
 		write: tool( t.say( 'tool.write', { most: DOCUMENT_MOST } ), { document: { type: 'string', enum: DOCUMENTS.map( ( d ) => t.say( `document.${ d }` ) ), description: t.say( 'tool.writeDocument' ) }, text: text( t.say( 'tool.writeText' ) ) }, [ 'document', 'text' ] ),
+		diary: tool( t.say( 'tool.diary', { most: DIARY_MOST } ), { text: text( t.say( 'tool.diaryText' ) ) }, [ 'text' ] ),
+		merge: tool( t.say( 'tool.merge', { most: DIARY_MOST } ), { through: { type: 'integer', description: t.say( 'tool.mergeThrough' ) }, text: text( t.say( 'tool.mergeText' ) ) }, [ 'through', 'text' ] ),
+		note: tool( t.say( 'tool.note', { most: NOTE_MOST } ), { about: text( t.say( 'tool.noteAbout', { player } ) ), text: text( t.say( 'tool.noteText' ) ) }, [ 'about', 'text' ] ),
 	};
 
 }
@@ -932,7 +1013,7 @@ export const wordsReading: Reading = {
 		const { named, inHand } = t.options(), { kept, open } = t.recentLines();
 		const options = [ ...named ].map( ( [ name, c ] ) => t.say( 'entry', { name: [ name, t.note( c ) ].filter( Boolean ).join( t.say( 'noteJoin' ) ) } ) );
 		if ( inHand ) options.unshift( t.say( 'entry', { name: t.say( 'option.inHand', { activity: t.activity( inHand.does, inHand.args ) } ) } ) );
-		const called = why.includes( 'spoken-to' ) ? t.calledBy() : [], disabled = t.disabled();
+		const called = why.includes( 'spoken-to' ) ? t.calledBy() : [], disabled = t.disabled(), fading = t.fading(), notes = t.notes();
 		return {
 			tools: tools( t, player ),
 			instructions: t.say( 'brain.role', {
@@ -940,14 +1021,16 @@ export const wordsReading: Reading = {
 				papers: t.say( 'brain.papers', Object.fromEntries( DOCUMENTS.map( ( d ) => [ d, t.say( `document.${ d }` ) ] ) ) ),
 			} ),
 			shared: t.islandChat(),
-			kept: [ `${ t.self() }\n\n${ title( 'recent' ) }\n`, ...kept.map( ( line ) => `${ line }\n` ) ],
+			kept: [ `${ t.self() }\n\n${ title( 'diary' ) }\n\n${ t.diary() }\n\n${ title( 'recent' ) }\n`, ...kept.map( ( line ) => `${ line }\n` ) ],
 			prompt: [
 				open,
 				'',
+				...fading ? [ fading, '' ] : [],
 				...DOCUMENTS.map( ( d ) => `${ title( 'file', { title: t.say( `document.${ d }` ) } ) }\n\n${ p.mind.documents[ d ] || t.say( 'blank' ) }\n` ),
 				`${ title( 'intent' ) }\n\n${ p.mind.intent || t.say( 'blank' ) }\n`,
 				`${ title( 'disabled' ) }\n\n${ disabled.length > 0 ? disabled.map( ( name ) => t.say( 'entry', { name } ) ).join( '\n' ) : t.say( 'none' ) }\n`,
 				`${ title( 'now' ) }\n\n${ t.now() }\n`,
+				...notes ? [ `${ title( 'notes' ) }\n\n${ notes }\n` ] : [],
 				`${ title( 'options' ) }\n\n${ options.join( '\n' ) }\n`,
 				`${ title( 'read' ) }\n\n${ t.readTo() }\n`,
 				[ ...called, why.some( ( w ) => w !== 'spoken-to' ) || called.length === 0 ? t.say( 'why.body' ) : '', t.unreadToOthers() ? t.say( 'why.unread' ) : '' ].filter( Boolean ).join( '\n' ),
@@ -986,6 +1069,9 @@ export const wordsReading: Reading = {
 
 			}
 			if ( tool === 'write' ) given.document = back( documents, given.document );
+			if ( tool === 'note' ) given.about = back( t.notables(), given.about );
+			// (a day as one may write it: 3, "3", "第3天", "day 3")
+			if ( tool === 'merge' && typeof given.through === 'string' && /\d+/.test( given.through ) ) given.through = Number( /\d+/.exec( given.through )![ 0 ] );
 			if ( ( tool === 'disable' || tool === 'enable' ) && Array.isArray( given.rows ) ) given.rows = given.rows.map( ( row ) => back( rows, row ) );
 			return { tool, args: given };
 

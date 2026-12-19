@@ -1036,7 +1036,7 @@ function carried32( chain ) {
 	const carried = inspectSave( JSON.stringify( old ) );
 	assert.equal( carried.kind, 'readable', 'a save of 37 is carried to the current format' );
 	const [ a, b ] = people( carried.save ).map( ( x ) => x.state );
-	assert.deepEqual( a.mind, { model: '', documents: who.state.mind.documents, intent: '', disabled: [] }, 'the plan gone, the intent blank, nothing disabled' );
+	assert.deepEqual( a.mind, { model: '', documents: who.state.mind.documents, intent: '', disabled: [], diary: { earlier: '', entries: [] }, notes: {} }, 'the plan gone, the intent blank, nothing disabled' );
 	assert.equal( a.activity, null, 'what is not one of the body\'s actions stops' );
 	assert.deepEqual( b.activity.bag, other.state.bag, 'one of them goes on, with what it carried as its start' );
 	assert.equal( 'couldNot' in a, false, 'what it could not do no longer kept' );
@@ -1094,6 +1094,35 @@ function carried32( chain ) {
 	const idle = inspectSave( JSON.stringify( old ), { chain: { ...MIGRATIONS, 38: ( save ) => save }, knows: knowsThing } );
 	assert.equal( idle.kind, 'unreadable', 'a step that leaves it as it was is caught' );
 	console.log( 'steps: a save of 38 carried with an empty chat of everyone named after the island, the lines and words gone' );
+
+}
+
+// 39 to 40: an islander's mind keeps a diary and notes: a save of 39 is today's with neither, and
+// each islander comes out with an empty diary and no notes, the rest as it was.
+{
+
+	const session = new Session( input, new StandInAgent() );
+	session.install( newGame( input, { seed: 41 } ) );
+	const today = JSON.parse( session.save( VERSION ) ), old = structuredClone( today );
+	for ( const thing of people( old ) ) {
+
+		delete thing.state.mind.diary;
+		delete thing.state.mind.notes;
+
+	}
+	old.format = 39;
+	const carried = inspectSave( JSON.stringify( old ) );
+	assert.deepEqual( [ carried.kind, carried.from ], [ 'readable', 39 ], 'a save of 39 is carried to the current format' );
+	assert.ok( people( carried.save ).every( ( x ) => JSON.stringify( [ x.state.mind.diary, x.state.mind.notes ] ) === JSON.stringify( [ { earlier: '', entries: [] }, {} ] ) ), 'each islander with an empty diary and no notes' );
+	assert.deepEqual( lost( today, carried.save ), [], 'the rest as it was' );
+	const back = new Session( input, new StandInAgent() ), read = back.read( JSON.stringify( old ) );
+	assert.ok( read.sim, 'it loads' );
+	back.install( read.sim, read.record );
+	back.advance( HOUR / 60, 24 * 60 );
+	assert.equal( inspectSave( back.save( VERSION ) ).kind, 'readable', 'and plays on, saved as today\'s' );
+	const idle = inspectSave( JSON.stringify( old ), { chain: { ...MIGRATIONS, 39: ( save ) => save }, knows: knowsThing } );
+	assert.ok( idle.kind !== 'readable' || people( idle.save ).some( ( x ) => x.state.mind.diary === undefined ), 'a step that leaves it as it was is caught' );
+	console.log( 'steps: a save of 39 carried with an empty diary and no notes for each islander' );
 
 }
 
