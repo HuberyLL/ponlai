@@ -1,6 +1,6 @@
 import type { Tool } from './actions.ts';
 import type { Sim } from './Sim.ts';
-import type { Documents, EntityId, Mind } from './types.ts';
+import type { Documents, EntityId, Mind, Villager } from './types.ts';
 
 // What an islander's mind keeps: its documents, its intent, its action pool, and the tools that change them.
 //
@@ -22,7 +22,8 @@ import type { Documents, EntityId, Mind } from './types.ts';
 // take nothing from it. `intend` replaces the intent, `write` one whole document; each has a limit
 // of length, which is what makes a mind choose what to keep, and one over it is refused whole, the
 // old text kept. A change is an event (events.ts `planned`, `wrote`, `pooled`), and so is one that
-// did not fit (`overran`), so the islander knows that it did not.
+// did not fit (`overran`) or named no row of the pool (`misnamed`), so the islander knows that it
+// did not.
 
 /** the documents, in the order they are read */
 export const DOCUMENTS: readonly ( keyof Documents )[] = [ 'self', 'origin', 'aim' ];
@@ -85,27 +86,35 @@ export const intend: Tool<typeof INTEND> = {
 
 const POOL = { rows: { type: 'list' } } as const;
 
-// the rows of the pool given, each a content's key, or a key and a kind of action of it
-function pooled( on: boolean ): Tool<typeof POOL> {
+/** The rows of an islander's action pool as it perceives them now (activities.ts `poolRows`). */
+export type PoolOf = ( sim: Sim, body: Villager ) => ReadonlySet<string>;
+
+/** `disable( { rows } )` and `enable( { rows } )`, given how to read an islander's pool: rows of its
+ * action pool, each a content's key alone (all it offers) or with a kind of action of it
+ * ('chest1 deposit'), taken out of what its body may choose from, or put back (activities.ts).
+ * Only rows the pool has are taken: one it does not have is refused, and that is an event
+ * (`misnamed`) the mind reads with the names it could have meant; the rest are changed, an event
+ * (`pooled`). A whole content enabled has its rows disabled one by one enabled with it. */
+export function pooled( on: boolean, poolOf: PoolOf ): Tool<typeof POOL> {
 
 	return {
 		args: POOL,
 		mind: true,
 		start: ( sim, body, { rows } ) => {
 
-			const given = [ ...new Set( rows.map( ( row ) => row.trim() ).filter( Boolean ) ) ];
-			if ( given.length === 0 ) return { ok: false, reason: 'no row of the pool is named' };
-			const kept = body.mind.disabled.filter( ( row ) => ! given.includes( row ) );
+			const named = [ ...new Set( rows.map( ( row ) => row.trim() ).filter( Boolean ) ) ];
+			if ( named.length === 0 ) return { ok: false, reason: 'no row of the pool is named' };
+			const pool = poolOf( sim, body ), given = named.filter( ( row ) => pool.has( row ) ), wrong = named.filter( ( row ) => ! pool.has( row ) );
+			const tick = sim.state.systems.clock.tick;
+			if ( wrong.length > 0 ) sim.emit( { kind: 'misnamed', tick, who: body.id, rows: wrong, on } );
+			if ( given.length === 0 ) return { ok: false, reason: `the pool has no row ${ wrong.join( ', ' ) }` };
+			// (a content enabled whole: its rows with it)
+			const kept = body.mind.disabled.filter( ( row ) => ! given.includes( row ) && ! ( on && given.some( ( content ) => row.startsWith( `${ content } ` ) ) ) );
 			body.mind.disabled = on ? kept : [ ...kept, ...given ];
-			sim.emit( { kind: 'pooled', tick: sim.state.systems.clock.tick, who: body.id, rows: given, on } );
-			return { ok: true, value: `${ on ? 'enabled' : 'disabled' } ${ given.join( ', ' ) }` };
+			sim.emit( { kind: 'pooled', tick, who: body.id, rows: given, on } );
+			return wrong.length > 0 ? { ok: false, reason: `${ on ? 'enabled' : 'disabled' } ${ given.join( ', ' ) }; the pool has no row ${ wrong.join( ', ' ) }` } : { ok: true, value: `${ on ? 'enabled' : 'disabled' } ${ given.join( ', ' ) }` };
 
 		},
 	};
 
 }
-
-/** `disable( { rows } )` and `enable( { rows } )`: rows of the islander's action pool, each a
- * content's key alone (all it offers) or with a kind of action of it ('chest1 deposit'), taken out
- * of what its body may choose from, or put back (activities.ts). Each is an event (`pooled`). */
-export const disable = pooled( false ), enable = pooled( true );

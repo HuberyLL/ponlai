@@ -1,5 +1,5 @@
 import { atBuilding, buildingOf, isBuilt, storeOf } from './buildings.ts';
-import type { SimEvent, SimEventKind } from './events.ts';
+import type { PlaceName, SimEvent, SimEventKind } from './events.ts';
 import { room } from './items.ts';
 import { distance } from './maths.ts';
 import { buildingKind, isUnaware } from './registry.ts';
@@ -15,13 +15,16 @@ import type { MindReason, Vec2, Villager, Wake } from './types.ts';
 // - It is kept in their recent events (Villager.recent), oldest first, about a day of them
 //   (RECENT_STEPS): past that the oldest FORGET_AT_ONCE go together, so what is read begins the
 //   same from one time to the next (brain/Models.ts). The event is kept as it is, data alone.
-// - Some kinds have its body decide again (`decides`, Wake `due`; asked by Sim.ts): what it was
-//   doing ended, done or not; someone spoke to it, or to everyone round it; its body crossed a line
-//   (a state began or ended, a need fell to its critical line); the player marked something or set
-//   something out; a building in sight is running low on what it runs on; its mind came back from
-//   thinking. Nothing else does, and nothing polls: the rest is only kept (what others did with what
-//   is everyone's, seen; what it did with its own mind). Beside these, a body with nothing under way
-//   is asked (Sim.ts `wake`).
+// - Its body decides again (`decides`, Wake `due`; asked by Sim.ts) for everything of the world it
+//   perceives, one rule for all: what it sees (someone landed or died, a building built, one that
+//   runs on a supply started, running low or stopped), what it hears, what everyone knows (while it
+//   is awake), what is handed to it; and of its own, what it was doing ended (done or not, not
+//   broken off for another), its body crossed a line (a state began or ended, a need fell to its
+//   critical line), its mind came back from thinking. The kinds kept and never asked about are
+//   named (KEPT_ONLY): what others do day to day with what is everyone's (put into or taken from a
+//   store, fuel put in, things brought to a site, a hand-over between others), and what it said or
+//   wrote itself. The player's words go to its mind instead. Nothing polls: beside these, a body
+//   with nothing under way is asked (Sim.ts `wake`).
 //
 // How an event is perceived:
 //
@@ -58,6 +61,10 @@ export const RECENT_STEPS = 240, FORGET_AT_ONCE = 40;
 
 type Sense = 'self' | 'given' | 'heard' | 'seen' | 'known';
 
+/** The kinds kept without the body deciding (see the header): what others do day to day with what
+ * is everyone's (`outcome`, a hand-over between others: `gave` seen), and what its own mind did. */
+const KEPT_ONLY: ReadonlySet<SimEventKind> = new Set( [ 'outcome', 'meant', 'planned', 'wrote', 'pooled', 'misnamed', 'overran' ] );
+
 /** How each kind of event is perceived (see the header). A kind that reaches no islander is for the
  * player alone. */
 const PERCEIVED: Readonly<Record<SimEventKind, readonly Sense[]>> = {
@@ -83,6 +90,7 @@ const PERCEIVED: Readonly<Record<SimEventKind, readonly Sense[]>> = {
 	overran: [ 'self' ],
 	thought: [ 'self' ],
 	pooled: [ 'self' ],
+	misnamed: [ 'self' ],
 	// what an action is made of, and what it took from the land: it ends as a whole (`finished`)
 	chose: [],
 	began: [],
@@ -103,7 +111,7 @@ export function isAware( v: Readonly<Villager> ): boolean {
 /** A new islander's: nothing to be asked yet. */
 export function newWake(): Wake {
 
-	return { due: false, asked: false, after: 0, mind: [], thinking: [], mindAfter: 0 };
+	return { due: false, asked: false, after: 0, mind: [], thinking: [], mindAfter: 0, failures: 0 };
 
 }
 
@@ -151,6 +159,34 @@ function senseOf( sim: Sim, v: Villager, e: SimEvent ): Sense | null {
 
 }
 
+/** How the buildings and marked resources an event names are told apart as it happens
+ * (events.ts `names`): each by its kind, numbered among those of its kind where there are several
+ * (buildings in the order placed, marks by their place), and a building still a site so marked;
+ * undefined when it names none. */
+export function namesOf( sim: Sim, e: SimEvent ): Record<string, PlaceName> | undefined {
+
+	const ids = new Set<string>(), add = ( id: unknown ) => typeof id === 'string' && ids.add( id );
+	if ( 'building' in e ) add( e.building );
+	if ( 'place' in e ) add( e.place );
+	if ( 'args' in e ) add( e.args.place );
+	if ( 'call' in e ) add( ( e.call.args as { place?: unknown } | undefined )?.place );
+	const out: Record<string, PlaceName> = {}, order = ( id: string ) => Number( /\d+$/.exec( id )?.[ 0 ] );
+	for ( const id of ids ) {
+
+		const b = buildingOf( sim.state, id ), r = b ? undefined : sim.resources.get( id );
+		const same = b ? sim.state.buildings.filter( ( x ) => x.kind === b.kind ).map( ( x ) => x.id ).sort( ( x, y ) => order( x ) - order( y ) )
+			: r ? sim.state.systems.marks.list.filter( ( m ) => sim.resources.get( m.place )?.kind === r.kind ).map( ( m ) => m.place ).sort() : null;
+		if ( ! same ) continue;
+		const name: PlaceName = { kind: b ? b.kind : r!.kind }, n = same.indexOf( id );
+		if ( same.length > 1 && n >= 0 ) name.n = n + 1;
+		if ( b && ! isBuilt( b ) ) name.site = true;
+		out[ id ] = name;
+
+	}
+	return Object.keys( out ).length > 0 ? out : undefined;
+
+}
+
 /** What happened reaches the islanders it reaches (see the header). */
 export function perceiveEvent( sim: Sim, e: SimEvent ): void {
 
@@ -185,17 +221,11 @@ function shared( sim: Sim, v: Villager, e: SimEvent ): boolean {
 // which is asked at once.
 function decides( v: Villager, e: SimEvent, sense: Sense ): boolean {
 
-	switch ( e.kind ) {
-
-		case 'finished': return e.outcome !== 'interrupted';
-		case 'said': return sense === 'heard' && e.who !== 'player' && ( e.to === undefined || e.to === 'all' || ( Array.isArray( e.to ) && e.to.includes( v.id ) ) );
-		case 'state': case 'need': return true;
-		case 'marked': case 'unmarked': case 'placed': return isAware( v );
-		case 'low': return true;
-		case 'thought': return true;
-		default: return false;
-
-	}
+	if ( KEPT_ONLY.has( e.kind ) ) return false;
+	if ( e.kind === 'gave' ) return sense === 'given';
+	if ( e.kind === 'finished' ) return e.outcome !== 'interrupted';
+	if ( e.kind === 'said' && e.who === 'player' ) return false;
+	return sense !== 'known' || isAware( v );
 
 }
 

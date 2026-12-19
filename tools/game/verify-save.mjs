@@ -700,7 +700,7 @@ class Storage {
 // A save of today's as one of 33 would hold it: no language or names, and of each islander no recent events
 // but the words heard and the gifts taken (`noticed`), and none of what a load fills in (`FILLED`:
 // sim/body.ts fillBody). `as34` is what the step from 33 makes of it again, before a load.
-const FILLED = [ 'activity', 'couldNot', 'stores', 'wake', 'speech', 'mind' ];
+const FILLED = [ 'activity', 'stores', 'wake', 'speech', 'mind' ];
 const people = ( save ) => save.things.filter( ( t ) => t.kind === 'person' );
 function as34( save ) {
 
@@ -1005,8 +1005,9 @@ function carried32( chain ) {
 
 // 37 to 38: the body picks each step and the mind writes its intent: the plan goes, the intent
 // starts blank, nothing disabled; what it was doing goes on only where it is one of the body's
-// actions, what it could not do is kept for those alone; the reasons to think are the player's words
-// and its own wish; what it said is what it meant to say.
+// actions; what it could not do is no longer kept (nothing is left out for having failed); the
+// reasons to think are the player's words and its own wish, no failure counted; what it said is what
+// it meant to say.
 {
 
 	const session = new Session( input, new StandInAgent() );
@@ -1028,8 +1029,8 @@ function carried32( chain ) {
 	assert.deepEqual( a.mind, { model: '', documents: who.state.mind.documents, intent: '', disabled: [] }, 'the plan gone, the intent blank, nothing disabled' );
 	assert.equal( a.activity, null, 'what is not one of the body\'s actions stops' );
 	assert.deepEqual( b.activity.bag, other.state.bag, 'one of them goes on, with what it carried as its start' );
-	assert.deepEqual( Object.keys( a.couldNot ), [ 'fuel campfire1 branch' ], 'what it could not do kept for the body\'s actions alone' );
-	assert.deepEqual( [ a.wake.mind, a.wake.thinking, a.wake.minded, a.wake.settled ], [ [ 'spoken-to' ], [], undefined, undefined ], 'the reasons to think the player\'s words and its own wish' );
+	assert.equal( 'couldNot' in a, false, 'what it could not do no longer kept' );
+	assert.deepEqual( [ a.wake.mind, a.wake.thinking, a.wake.minded, a.wake.settled, a.wake.failures ], [ [ 'spoken-to' ], [], undefined, undefined, 0 ], 'the reasons to think the player\'s words and its own wish, no failure counted' );
 	assert.deepEqual( a.recent, [ { event: { kind: 'meant', tick, who: who.id, words: 'Hello' } }, { event: { kind: 'said', tick, who: other.id, words: 'Hi' } }, { event: { kind: 'finished', tick, who: who.id, does: 'goto', args: { place: 'chest1' }, outcome: 'done', since: tick } } ], 'its own words what it meant, a step its start, no counts' );
 	const back = new Session( input, new StandInAgent() ), read = back.read( JSON.stringify( old ) );
 	assert.ok( read.sim, 'it loads' );

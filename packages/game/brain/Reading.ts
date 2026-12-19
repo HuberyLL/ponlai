@@ -37,16 +37,20 @@ import type { ToolText } from './Models.ts';
 //   it.
 // - Every line of what happened carries its fixed time (day and minute), never "just now", so what
 //   he read before reads the same the next time.
-// - The body reads its intent, the last few things that happened one by one (BODY_RECENT: it has to
-//   know the step it just took), and how things are now; it is asked one question, which of the
+// - The body reads its intent, the last few things that happened one by one (BODY_RECENT lines that
+//   have words: it has to know the step it just took), and how things are now; it is asked one question, which of the
 //   actions it can do now, going on with the one in hand, or thinking (Brain.ts).
 // - The brain reads, from what stays the same to what changes most (Models.ts keeps the beginnings):
 //   who it is and the island as everyone knows it, every content and what it offers (`system`,
 //   word for word the same for every islander); then who he is and what happened, a line each,
 //   steps of his own taken one after another told as one line (`kept`, which only grows); then his
 //   three documents, his intent, what of his pool he disabled, how things are now, what his body can
-//   do now, and why he thinks (`prompt`). A feeling that comes and goes is not a line of what
-//   happened: how he feels is told now, with the last change and when it came.
+//   do now, and why he thinks (`prompt`).
+// - A feeling that comes and goes is not a line of what happened, for either side: how he feels is
+//   told now, with the last change and when it came.
+// - A line of what happened names its places as they were told apart when it happened (events.ts
+//   `names`), so what he read before reads the same once a site is built or another of its kind is
+//   placed.
 // - What others did in sight with what is everyone's (a store, a fire, a site, a hand-over) is among
 //   what happened, with its numbers.
 
@@ -61,6 +65,8 @@ const HOURS = [ [ 19, 'evening' ], [ 17, 'dusk' ], [ 14, 'afternoon' ], [ 11, 'n
 const GRADES = [ [ 70, 'fine' ], [ 45, 'slight' ], [ CRITICAL_NEED, 'strong' ], [ 5, 'very' ] ] as const;
 /** an attribute this far from an ordinary adult's is one he knows himself by */
 const OUTSTANDING = 10;
+/** the most names of the pool's rows told for one it does not have (first value) */
+const NEAR_ROWS = 6;
 /** the option ids the body may answer with beside its actions */
 export const GO_ON = 'go on', THINK = 'think';
 /** what the rules' reasons come to, for one who feels them and does not read them */
@@ -78,6 +84,8 @@ class Telling {
 	readonly words: Words;
 	private readonly naming: Naming;
 	private readonly p: Perception;
+	/** while an event is told, how the places it names were told apart when it happened */
+	private frozen: SimEvent[ 'names' ];
 
 	constructor( p: Perception ) {
 
@@ -151,6 +159,14 @@ class Telling {
 
 		const { lookup, t } = this.words;
 		if ( this.p.names[ id ] !== undefined ) return this.p.names[ id ];
+		// (in an event, as it was told apart then)
+		const then = this.frozen?.[ id ];
+		if ( then ) {
+
+			const name = buildingKind( then.kind ) ? this.kind( then.kind ) : this.say( 'markedPlace', { place: this.kind( then.kind ) } );
+			return then.n ? t( 'build.copy', { name, n: then.n } ) : name;
+
+		}
 		const kind = this.kindOf( id );
 		if ( this.isResource( id ) ) {
 
@@ -176,7 +192,7 @@ class Telling {
 	items( items: Items, sign = 1 ): string {
 
 		return this.list( Object.entries( items ).filter( ( [ , n ] ) => n * sign > 0 ).map( ( [ id, n ] ) =>
-			this.say( 'count', { n: Math.abs( n ), unit: this.words.lookup( `islander.unit.${ id }`, this.say( 'unit.other' ) ), item: this.item( id ) } ) ) );
+			this.say( 'count', { n: Math.abs( n ), unit: this.words.lookup( `islander.unit.${ id }`, this.say( 'unit.other' ) ), item: this.words.lookup( `item.${ id }`, id, { count: Math.abs( n ) } ) } ) ) );
 
 	}
 
@@ -253,12 +269,13 @@ class Telling {
 
 	// ------------------------------------------------------------------ the island as everyone knows it
 
-	/** every content of the island and what it offers, in an order that is the same for everyone */
+	/** every content of the island and what it offers, in an order that is the same for everyone:
+	 * read as no one in particular, who knows of no death, so it is the same words for all */
 	table(): string {
 
-		const rows = new Map<string, string[]>(), people = new Set<string>();
+		const rows = new Map<string, string[]>(), people = new Set<string>(), anyone: Perception = { ...this.p, dead: [], self: { ...this.p.self, id: '' } };
 		const order = ( key: string ) => [ key === 'self' ? 9 : yieldsOf( key ).length > 0 ? 2 : itemKinds().some( ( i ) => i.id === key ) ? 8 : this.p.names[ key ] !== undefined ? 7 : key.startsWith( 'ground:' ) ? 6 : this.isResource( key ) ? 3 : 1, key ] as const;
-		for ( const def of activityDefs() ) for ( const entry of def.pool?.( this.p ) ?? [] ) {
+		for ( const def of activityDefs() ) for ( const entry of def.pool?.( anyone ) ?? [] ) {
 
 			const key = def.content!( entry.args ), verb = this.verb( def.id, entry.args );
 			if ( this.p.names[ key ] !== undefined ) people.add( key );
@@ -268,15 +285,14 @@ class Telling {
 
 		}
 		const lines: string[] = [], told = new Set<string>();
-		for ( const key of [ ...rows.keys(), this.p.self.id ].sort( ( a, b ) => { const [ x, m ] = order( a ), [ y, n ] = order( b ); return x - y || m.localeCompare( n ); } ) ) {
+		for ( const key of [ ...rows.keys() ].sort( ( a, b ) => { const [ x, m ] = order( a ), [ y, n ] = order( b ); return x - y || m.localeCompare( n ); } ) ) {
 
 			if ( this.p.names[ key ] !== undefined ) {
 
-				// (everyone on one line, the islander among them: the same for all)
+				// (every other person on one line, by no name: the same for all)
 				if ( told.has( 'people' ) ) continue;
 				told.add( 'people' );
-				const all = Object.keys( this.p.names ).filter( ( id ) => ! this.p.dead.includes( id ) );
-				lines.push( this.say( 'table.people', { names: this.people( all ), verbs: this.list( rows.get( [ ...people ][ 0 ] ) ?? [] ) } ) );
+				lines.push( this.say( 'table.people', { verbs: this.list( rows.get( [ ...people ][ 0 ] ) ?? [] ) } ) );
 				continue;
 
 			}
@@ -372,10 +388,17 @@ class Telling {
 			if ( by.length > 0 ) out.push( this.say( 'now.by', { names: this.people( by ), place: this.place( s.place ) } ) );
 
 		}
-		const lying: Items = {};
-		for ( const { kind, shows } of seen ) if ( kind === 'pile' ) for ( const [ item, n ] of Object.entries( shows?.items as Items ) ) lying[ item ] = ( lying[ item ] ?? 0 ) + n;
-		const ground = this.items( lying );
+		// (what lies in sight by number; what lies further off only by what it is)
+		const lying: Items = {}, far = new Set<string>();
+		for ( const { kind, shows, far: away } of seen ) if ( kind === 'pile' ) {
+
+			if ( away ) for ( const item of shows?.lies as string[] ) far.add( item );
+			else for ( const [ item, n ] of Object.entries( shows?.items as Items ) ) lying[ item ] = ( lying[ item ] ?? 0 ) + n;
+
+		}
+		const ground = this.items( lying ), further = [ ...far ].filter( ( item ) => ! ( item in lying ) ).sort();
 		if ( ground ) out.push( this.say( 'now.ground', { items: ground } ) );
+		if ( further.length > 0 ) out.push( this.say( 'now.groundFar', { items: this.list( further.map( ( item ) => this.item( item ) ) ) } ) );
 		// why going to or taking from a kind is not among the options: the one stood at is picked
 		// bare, or every one on the island is (the perception holds the nearest with something to
 		// take, wherever they are)
@@ -425,8 +448,31 @@ class Telling {
 
 	// ------------------------------------------------------------------ what happened
 
+	// something told of an event, its places named as they were then (events.ts `names`)
+	private as<T>( e: SimEvent, tell: () => T ): T {
+
+		const was = this.frozen;
+		this.frozen = e.names;
+		try {
+
+			return tell();
+
+		} finally {
+
+			this.frozen = was;
+
+		}
+
+	}
+
 	// an event as he tells it, alone; empty for one he has no words for or keeps out of a reading
 	phrase( e: SimEvent ): string {
+
+		return this.as( e, () => this.phraseOf( e ) );
+
+	}
+
+	private phraseOf( e: SimEvent ): string {
 
 		const me = this.p.self.id, { player } = this.p.called;
 		switch ( e.kind ) {
@@ -450,7 +496,7 @@ class Telling {
 
 				// (what another did with what is everyone's, in sight)
 				const place = ( e.call.args as { place: string; action: string } ).place, action = ( e.call.args as { action: string } ).action, moved = e.moved?.[ e.who ] ?? {};
-				const site = this.p.work.some( ( w ) => w.place === place && w.construction !== undefined ) || /site/.test( place );
+				const then = e.names?.[ place ], site = then ? then.site === true : this.p.work.some( ( w ) => w.place === place && w.construction !== undefined ) || /site/.test( place );
 				const into = this.items( moved, - 1 ), out = this.items( moved );
 				const kind = action === 'feed' ? 'fuel' : into ? site ? 'deliver' : 'deposit' : 'withdraw';
 				return into || out ? this.say( `saw.${ kind }`, { who: this.person( e.who ), place: this.place( place ), items: into || out } ) : '';
@@ -468,6 +514,13 @@ class Telling {
 			case 'planned': return this.say( 'happened.intended' );
 			case 'wrote': return this.say( 'happened.wrote', { document: this.say( `document.${ e.document }` ) } );
 			case 'pooled': return this.say( e.on ? 'happened.enabled' : 'happened.disabled', { rows: this.list( e.rows.map( ( row ) => this.row( row ) ) ) } );
+			case 'misnamed': {
+
+				const maybe = [ ...new Set( e.rows.flatMap( ( row ) => this.nearRows( row ) ) ) ];
+				return this.sentences( [ this.say( e.on ? 'happened.misnamedOn' : 'happened.misnamedOff', { rows: this.list( e.rows.map( ( text ) => this.say( 'quoted', { text } ) ) ) } ),
+					maybe.length > 0 ? this.say( 'happened.maybe', { rows: this.list( maybe.map( ( text ) => this.say( 'quoted', { text } ) ) ) } ) : '' ] );
+
+			}
 			case 'overran': return e.document ? this.say( 'happened.unwritten', { document: this.say( `document.${ e.document }` ) } ) : this.say( 'happened.unintended' );
 			default: return '';
 
@@ -507,9 +560,10 @@ class Telling {
 	/** what happened lately, a line each with its time, one by one: the body's reading */
 	recentSteps(): string {
 
-		// (what the brain did the line of its thought tells)
-		const told = this.p.recent.filter( ( r ) => ! ( [ 'planned', 'wrote', 'pooled', 'overran' ].includes( r.event.kind ) ) );
-		return told.slice( - BODY_RECENT ).map( ( r ) => this.line( r.time, this.phrase( r.event ) || this.stateWords( r.event ) || this.thoughtWords( r ) ) ).filter( ( l ) => l !== '' ).join( '\n' );
+		// (what the brain did the line of its thought tells; how he feels, how things are now; the last
+		// lines that have words, so a run of what has none takes no room from its last step)
+		const told = this.p.recent.filter( ( r ) => ! ( [ 'planned', 'wrote', 'pooled', 'misnamed', 'overran' ].includes( r.event.kind ) ) );
+		return told.map( ( r ) => this.line( r.time, this.phrase( r.event ) || this.thoughtWords( r ) ) ).filter( ( l ) => l !== '' ).slice( - BODY_RECENT ).join( '\n' );
 
 	}
 
@@ -569,7 +623,7 @@ class Telling {
 	private joined( steps: readonly Extract<SimEvent, { kind: 'finished' }>[] ): string {
 
 		const told = steps.filter( ( e, i ) => ! ( e.does === 'approach' && e.outcome === 'done' && steps[ i + 1 ]?.outcome === 'done' && contentOf( steps[ i + 1 ] ) === contentOf( e ) ) );
-		return this.say( 'did.joined', { steps: told.map( ( e ) => this.step( e ) ).join( this.words.t( 'list.then' ) ) } );
+		return this.say( 'did.joined', { steps: told.map( ( e ) => this.as( e, () => this.step( e ) ) ).join( this.words.t( 'list.then' ) ) } );
 
 	}
 
@@ -612,6 +666,21 @@ class Telling {
 	disabled(): string[] {
 
 		return this.p.mind.disabled.map( ( key ) => this.row( key ) );
+
+	}
+
+	/** the names of his pool's rows a name not among them may have meant: those of a content whose
+	 * name it holds, or that hold it (at most NEAR_ROWS) */
+	nearRows( name: string ): string[] {
+
+		const sep = this.say( 'pool.row', { content: '', verb: '' } ).trim(), wanted = name.trim();
+		const out = [ ...this.rows().keys() ].filter( ( row ) => {
+
+			const content = row.split( sep )[ 0 ].trim();
+			return content !== '' && ( wanted.includes( content ) || row.includes( wanted ) );
+
+		} );
+		return out.slice( 0, NEAR_ROWS );
 
 	}
 

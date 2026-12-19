@@ -152,7 +152,7 @@ const HOUR = 3600;
 const CURVE_MINUTES = 10;
 // the keys of every body that hold its agent's side (what it set out to do, remembers and is to be
 // asked): no curve of the body
-const MINDS = new Set( [ 'activity', 'couldNot', 'stores', 'recent', 'wake', 'speech', 'mind' ] );
+const MINDS = new Set( [ 'activity', 'stores', 'recent', 'wake', 'speech', 'mind' ] );
 // rejected answers in a row that end the run
 const MAX_FAILURES = 10;
 // the game seconds a real second is on the page (the day clock's default)

@@ -1,10 +1,12 @@
 import { isBuilt, progressOf, siteNeeds } from './buildings.ts';
 import { weightOfKind } from './items.ts';
+import { distance } from './maths.ts';
+import { placeById } from './places.ts';
 import { buildingKind, yieldOf } from './registry.ts';
 import { eachOf } from './resources.ts';
 import { supplyRoom } from './supply.ts';
 import type { Sim } from './Sim.ts';
-import type { EntityId, Items } from './types.ts';
+import type { EntityId, Items, Villager } from './types.ts';
 
 // The work known to everyone: the sites and the player's marks, and who is on each.
 //
@@ -13,9 +15,10 @@ import type { EntityId, Items } from './types.ts';
 // (buildings.ts, in the order placed) with how far along it is and what it still needs brought;
 // then each of the player's marks (marks.ts, in the order marked) with its way of taking and what
 // it gives there now (a patch's, all its clumps still asked for), or a building's with its option
-// and, for one that runs on a supply, the room it has for it (supply.ts). Each names who is already
-// on the way to it or at it (`by`: the islanders whose activity is about it or whose action is at
-// it, in the roll's order). It says what there is to do and who is at it, never who should do what.
+// and, for one that runs on a supply, the room it has for it (supply.ts). Each names who the
+// islander sees at it (`by`: those in sight who stand at it and whose activity is about it or whose
+// action is at it, in the roll's order): where someone is going is not seen, nor who is out of
+// sight. It says what there is to do and who is at it, never who should do what.
 //
 // Heavy and light: a piece of HEAVY kilograms or more (a stone, a log, a culm) is heavy: taking it
 // from the land lays it at the taker's feet, whatever the bag holds (resources.ts), and an ordinary
@@ -44,22 +47,26 @@ export interface Work {
 	action?: string;
 	gives?: Items;
 	wants?: Items;
-	/** who is going to it or doing something at it, by id */
+	/** who is going to it or doing something at it, by id; as an islander sees it, those in sight
+	 * who stand at it (`onPlaces`) */
 	by: EntityId[];
 }
 
-/** The islanders on each place: those going to it or doing something at it, by the place's id. */
-export function onPlaces( sim: Sim ): Map<string, EntityId[]> {
+/** The islanders on each place, by the place's id: those going to it or doing something at it; as
+ * an islander (`viewer`) sees it, only those in sight (within `sight` m) who stand at it. */
+export function onPlaces( sim: Sim, viewer?: Villager, sight = Infinity ): Map<string, EntityId[]> {
 
 	const on = new Map<string, EntityId[]>();
 	for ( const v of sim.state.villagers ) {
 
+		if ( viewer && v !== viewer && distance( v.pos, viewer.pos ) > sight ) continue;
 		// (the place an activity is about, and the one its action is at: the fire, and the pile its
 		// wood is fetched from)
-		const call = v.action?.call, acts = call?.tool === 'go' || call?.tool === 'do' ? ( call.args as { place?: unknown } | undefined )?.place : undefined;
+		const call = v.action?.call, acts = call?.tool === 'go' || call?.tool === 'do' ? ( call.args as { place?: unknown } | undefined )?.place : undefined, cell = sim.grid.indexAt( v.pos.x, v.pos.z );
 		for ( const place of new Set( [ v.activity?.args.place, acts ] ) ) {
 
 			if ( typeof place !== 'string' ) continue;
+			if ( viewer && ! ( placeById( sim, v, place )?.reaches( cell ) ?? false ) ) continue;
 			let by = on.get( place );
 			if ( ! by ) on.set( place, by = [] );
 			by.push( v.id );

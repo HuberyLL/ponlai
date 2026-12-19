@@ -1,6 +1,6 @@
 import { ACTIONS, refuse, run } from './actions.ts';
 import type { Tool } from './actions.ts';
-import { choicesFor, choose, interruptActivity } from './activities.ts';
+import { choicesFor, choose, interruptActivity, poolRows } from './activities.ts';
 import type { Choice } from './activities.ts';
 import { ATTRIBUTES, attributeNow } from './attributes.ts';
 import type { Attributes } from './attributes.ts';
@@ -9,7 +9,7 @@ import type { GameTime } from './clock.ts';
 import type { SimEvent } from './events.ts';
 import { weightOf } from './items.ts';
 import { ageOf } from './life.ts';
-import { disable, enable, intend, write } from './mind.ts';
+import { intend, pooled, write } from './mind.ts';
 import { pileById, nearestPiles } from './piles.ts';
 import { placesAt, placesFor } from './places.ts';
 import type { Place } from './places.ts';
@@ -51,15 +51,17 @@ import type { ActionCall, ActionResult, EntityId, Items, Mind, MindReason, SimSy
 // "Perception"), its places the nearest first: the time; who it is; the places and people in sight
 // (within SIGHT, no occlusion yet), and the island's buildings wherever they are (the islanders
 // built them: what a store holds, while at it, else as it was when it was last there (`remembered`;
-// a store never stood at shows nothing: senses.ts); the options each offers and who is going to it
-// or at it, from afar; one out of sight marked `far`, the one hint of distance, as a person knows
-// what lies across the island), and the nearest piles of every item, wherever they lie (piles.ts
-// `nearestPiles`), each by its id and kind, and what shows on them, as numbers, with no positions
-// or distances (never the islander itself); of the land's resources, the nearest few of each kind
-// with something to take that it can walk to, wherever they are (resources.ts `nearestResources`:
-// an islander knows their island; never all of them), and those it stands at, each with what it
-// gives and who is going to it or at it; the work known to everyone (work.ts: the unfinished sites
-// and the player's marks, what each needs or gives and who is on it); what answers each need, the items whose use raises it and by how much (registry.ts ItemDef
+// a store never stood at shows nothing: senses.ts); the options each offers and who is at it, of
+// those in sight who stand at it (work.ts `onPlaces`: never one on the way, nor one out of sight);
+// one out of sight marked `far`, the one hint of distance, as a person knows what lies across the
+// island), and the nearest piles of every item, wherever they lie (piles.ts `nearestPiles`), each
+// by its id and kind: one in sight shows how many of each item lie on it, one further off only
+// which items (`lies`, marked `far`), with no positions or distances (never the islander itself);
+// of the land's resources, the nearest few of each kind with something to take that it can walk
+// to, wherever they are (resources.ts `nearestResources`: an islander knows their island; never all
+// of them), and those it stands at, each with what it gives and who is at it; the work known to
+// everyone (work.ts: the unfinished sites and the player's marks, what each needs or gives and who
+// is at it, as above); what answers each need, the items whose use raises it and by how much (registry.ts ItemDef
 // `answers`: `answers`, as people know what quenches thirst); what gives each supply, the items and
 // how much a piece (ItemDef `supplies`: `supplies`, as people know what burns), beside the
 // buildings that run on one, which show whether they run, what they hold of it and what they lack
@@ -78,8 +80,7 @@ export type ToolCall = ActionCall;
 /** A place in sight (or a building anywhere), by its id and kind, and what shows on it (a site's
  * progress and what it still needs; what a store holds, or held when one was last there
  * (`remembered`); a pile's items; a person's name, age and what they are doing; what a resource
- * gives, by each way of taking, and who is going to it or at it; who is going to a building or at
- * it). A person near enough for words to carry is in `earshot`. A
+ * gives, by each way of taking, and who is at it; who is at a building, of those in sight). A person near enough for words to carry is in `earshot`. A
  * building also tells the `do` options it offers (`offers`),
  * and one out of sight is `far`. */
 export interface SeenPlace {
@@ -198,7 +199,7 @@ export function sense( sim: Sim, body: Villager ): Perception {
 	const here = placesAt( sim, body, places );
 	const found: { at: Place; as: SeenPlace }[] = [];
 	const buildings = new Set( sim.state.buildings.map( ( b ) => b.id ) );
-	const on = onPlaces( sim );
+	const on = onPlaces( sim, body, SIGHT );
 	for ( const place of places ) {
 
 		const far = place.distance( body.pos ) > SIGHT;
@@ -234,14 +235,15 @@ export function sense( sim: Sim, body: Villager ): Perception {
 		found.push( { at: place, as: { place: place.id, kind: place.kind, shows: by ? { ...place.shows( false ), by } : place.shows( false )! } } );
 
 	}
-	// the piles nearest it of every item, wherever they lie
+	// the piles nearest it of every item, wherever they lie: what one in sight holds, and of one out
+	// of sight only what lies there
 	const seenIds = new Set( found.map( ( f ) => f.at.id ) );
 	for ( const { id: item } of itemKinds() ) for ( const pile of nearestPiles( sim, item, body.pos ) ) {
 
 		if ( seenIds.has( pile.id ) ) continue;
 		seenIds.add( pile.id );
 		const place = pileById( sim, pile.id )!;
-		found.push( { at: place, as: { place: place.id, kind: place.kind, shows: place.shows( here.some( ( h ) => h.id === pile.id ) )! } } );
+		found.push( { at: place, as: place.distance( body.pos ) > SIGHT ? { place: place.id, kind: place.kind, shows: { lies: Object.keys( pile.items ).sort() }, far: true } : { place: place.id, kind: place.kind, shows: place.shows( here.some( ( h ) => h.id === pile.id ) )! } } );
 
 	}
 	const seen = found.map( ( { at, as } ) => ( { d: at.distance( body.pos ), as } ) ).sort( ( a, b ) => a.d - b.d ).map( ( { as } ) => as );
@@ -300,8 +302,8 @@ export const TOOLS: ReadonlyMap<string, Pick<Tool, 'args' | 'mind'>> = new Map<s
 	[ 'choose', { args: CHOOSE } ],
 	[ 'write', write ],
 	[ 'intend', intend ],
-	[ 'disable', disable ],
-	[ 'enable', enable ],
+	[ 'disable', pooled( false, ( sim, body ) => poolRows( perceive( sim, body ) ) ) ],
+	[ 'enable', pooled( true, ( sim, body ) => poolRows( perceive( sim, body ) ) ) ],
 ] );
 
 /** The entrance: calls for an islander (by id), checked and run one by one, in order; each refused

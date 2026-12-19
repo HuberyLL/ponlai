@@ -250,7 +250,7 @@ export interface Content {
 const BODY_KEYS = [ 'health', 'feels', 'states', 'bag', 'load', 'loadLimit', 'doing' ];
 // the body's core fields and the core's own keys (types.ts Villager, body.ts), which a key content
 // declares on the body may not take
-const CORE_FIELDS = [ 'id', 'name', 'look', 'sex', 'born', 'lifespan', 'pos', 'prev', 'facing', 'path', 'bag', 'action', 'last', 'needs', 'attributes', 'health', 'temperature', 'activity', 'couldNot', 'stores', 'recent', 'knownDead', 'wake', 'speech', 'mind' ];
+const CORE_FIELDS = [ 'id', 'name', 'look', 'sex', 'born', 'lifespan', 'pos', 'prev', 'facing', 'path', 'bag', 'action', 'last', 'needs', 'attributes', 'health', 'temperature', 'activity', 'stores', 'recent', 'knownDead', 'wake', 'speech', 'mind' ];
 
 const NEEDS: NeedDef[] = [];
 const ITEMS: ItemDef[] = [];

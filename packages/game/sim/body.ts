@@ -35,9 +35,8 @@ const CORE_KEYS: readonly BodyKeyDef[] = [
 	{ id: 'health', make: () => HEALTH_MAX, fill: ( saved ) => saved ?? HEALTH_MAX },
 	// the body temperature, normal (warmth.ts)
 	{ id: 'temperature', make: () => NORMAL_BODY, fill: ( saved ) => saved ?? NORMAL_BODY },
-	// what it set out to do, and what it could not (activities.ts)
+	// what it set out to do (activities.ts)
 	{ id: 'activity', make: () => null, fill: ( saved ) => saved ?? null },
-	{ id: 'couldNot', make: () => ( {} ), fill: ( saved ) => saved ?? {} },
 	// what it saw in the stores, what happened to it and round it, whose death it knows of, and what
 	// its agent is to be asked (senses.ts)
 	{ id: 'stores', make: () => ( {} ), fill: ( saved ) => saved ?? {} },

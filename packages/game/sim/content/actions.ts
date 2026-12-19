@@ -1,7 +1,7 @@
 import type { Perception, SeenPlace } from '../agent.ts';
 import { buildingOf, siteNeeds, storeOf } from '../buildings.ts';
 import { count, room, weightOfKind } from '../items.ts';
-import { markOver } from '../marks.ts';
+import { isMarked, markOver } from '../marks.ts';
 import { NEED_MAX } from '../needs.ts';
 import { nearestPiles, pileAt } from '../piles.ts';
 import { buildingKind, itemKinds, register, yieldOf, yieldsOf } from '../registry.ts';
@@ -64,7 +64,7 @@ const fires = ( p: Perception ) => p.seen.filter( ( s ) => s.shows?.supply !== u
 const stores = ( p: Perception ) => p.seen.filter( ( s ) => s.offers?.includes( 'take' ) && s.shows?.construction === undefined && buildingKind( s.kind )?.capacity );
 const beds = ( p: Perception ) => p.seen.filter( ( s ) => s.offers?.includes( 'sleep' ) );
 const ways = ( s: SeenPlace ) => ( s.shows?.ways ?? {} ) as Record<string, { gives: Record<string, number>; marked?: boolean }>;
-const lying = ( p: Perception ) => [ ...new Set( p.seen.filter( ( s ) => s.kind === 'pile' ).flatMap( ( s ) => Object.keys( s.shows?.items as Record<string, number> ) ) ) ];
+const lying = ( p: Perception ) => [ ...new Set( p.seen.filter( ( s ) => s.kind === 'pile' ).flatMap( ( s ) => s.far ? s.shows?.lies as string[] : Object.keys( s.shows?.items as Record<string, number> ) ) ) ];
 const takes = ( p: Perception, item: string ) => isHeavy( item ) || fits( p, item );
 
 // every kind of the land's resources with a way of taking of its own, and that way
@@ -86,12 +86,15 @@ const markOf = ( p: Perception, s: SeenPlace, way: string ) => marks( p ).find( 
 // the resource of a kind (or a mark's) the islander stands at with something left for a way
 function resourceHere( sim: Sim, body: Villager, way: string, place: string ) {
 
-	const k = sim.grid.indexAt( body.pos.x, body.pos.z ), marked = sim.resources.get( place );
+	const k = sim.grid.indexAt( body.pos.x, body.pos.z ), marked = sim.resources.get( place ), mark = marked && markOver( sim, place, way );
+	// (a mark taken back or done with while at it leaves nothing of it here)
+	if ( marked && ! mark ) return null;
 	for ( const r of resourcesAt( sim, k ) ) {
 
 		const one = sim.resources.get( r.id )!, y = yieldOf( one.kind, way );
 		if ( ! y || sim.resources.available( one, y ) === 0 ) continue;
-		if ( marked ? markOver( sim, r.id, way ) === markOver( sim, place, way ) : one.kind === place && y.own ) return { r: one, y };
+		// (of a marked patch, only what the mark asks for: a clump it left out cannot be taken)
+		if ( marked ? markOver( sim, r.id, way ) === mark && isMarked( sim, r.id, way ) : one.kind === place && y.own ) return { r: one, y };
 
 	}
 	return null;

@@ -14,8 +14,9 @@ import type { ActionCall, ActionResult, Documents, EntityId, Items, Outcome, Vec
 // state. Each kind shows with a default where a presentation has no form of its own for it (the
 // record's default row, ui/data/record.ts `recordKind`; the play tool's line).
 //
-// An event holds what it is about by value (ids, words, counts), so it reads the same once the
-// state has moved on (the one who said it died, the chest was emptied). Events are not saved: the
+// An event holds what it is about by value (ids, words, counts, and how the places it names were
+// told apart: `names`), so it reads the same once the state has moved on (the one who said it died,
+// the chest was emptied, a second fire was placed, the site was built). Events are not saved: the
 // session hands them on before it saves (Session.save), so a loaded game starts with none, and a
 // game's events are a function of its state's path like the state itself.
 //
@@ -38,7 +39,7 @@ import type { ActionCall, ActionResult, Documents, EntityId, Items, Outcome, Vec
 // Speech is the mind's (actions.ts `say`): a `say` said is its `said` event alone, with no outcome
 // event; one refused (blank words, a late answer) is a refused outcome like any call's.
 
-export type SimEvent =
+export type SimEvent = Named & (
 	/** an islander came to the island (Sim.addIslander: a new game's at its start) */
 	| { kind: 'landed'; tick: number; who: EntityId }
 	/** an islander died, at an age in whole years, of a cause (types.ts Departed), where it stood */
@@ -99,6 +100,8 @@ export type SimEvent =
 	| { kind: 'thought'; tick: number; who: EntityId; failed?: true }
 	/** its mind disabled (`on` false) or enabled rows of its action pool (mind.ts) */
 	| { kind: 'pooled'; tick: number; who: EntityId; rows: string[]; on: boolean }
+	/** rows named to its pool that it does not have, refused, as the mind wrote them */
+	| { kind: 'misnamed'; tick: number; who: EntityId; rows: string[]; on: boolean }
 	/** an agent gave no answer it was asked for (it threw, or its promise was rejected): on which
 	 * line, and what it said; it is asked again (Sim.ts) */
 	| { kind: 'unanswered'; tick: number; who: EntityId; line: 'choice' | 'mind'; reason: string }
@@ -106,7 +109,16 @@ export type SimEvent =
 	| { kind: 'began'; tick: number; who: EntityId; call: ActionCall }
 	/** a call ended: how (the header), its result, and what it moved between bags, by islander (an
 	 * instant action's, or a timed one's at its finish; absent when nothing moved) */
-	| { kind: 'outcome'; tick: number; who: EntityId; call: ActionCall; outcome: Outcome; result: ActionResult; moved?: Record<EntityId, Items> };
+	| { kind: 'outcome'; tick: number; who: EntityId; call: ActionCall; outcome: Outcome; result: ActionResult; moved?: Record<EntityId, Items> } );
+
+/** How a place an event names was told apart when it happened: its kind; its number among those of
+ * its kind, where there were several; a building that was still a site. */
+export interface PlaceName { kind: string; n?: number; site?: true }
+
+/** The buildings and marked resources an event names, by id, as they were told apart when it
+ * happened (Sim.emit, senses.ts `namesOf`), so a sentence of it reads the same once a second of a
+ * kind is placed or a site is built. */
+export interface Named { names?: Record<string, PlaceName> }
 
 /** An event's kind. */
 export type SimEventKind = SimEvent[ 'kind' ];

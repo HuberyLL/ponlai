@@ -21,8 +21,11 @@ import type { ActionResult, ActivityState, Items, Villager } from './types.ts';
 // - Only what the islander's action pool has open (types.ts Mind `disabled`): its mind may disable a
 //   row of a content, or a whole content, and enable it again (mind.ts). The pool itself is what
 //   each content offers at all (ActivityDef `pool`), as everyone knows the island.
-// - An action that could not be done is left out for COOLING game seconds (`Villager.couldNot`),
-//   but for one that is always there (resting), so the options are never empty.
+// - Nothing is left out for having failed: an option says only that it can be done now, reckoned
+//   from what the islander sees (a resource with nothing left, a store with no room, a bed someone
+//   sleeps in, a bag too full is no option). What only the doing finds out (someone took the last
+//   of it first, the one handed to has no room) fails, and its reason is in what the islander
+//   remembers (events.ts `finished`). Resting is always there, so the options are never empty.
 // - What is under way is on it, marked `doing`: picking it goes on with it.
 // - An entry's id is its kind and its arguments, in order ('fuel campfire1 branch'), so it stays the
 //   same from one list to the next.
@@ -41,9 +44,6 @@ import type { ActionResult, ActivityState, Items, Villager } from './types.ts';
 // over in an instant (a thing put down) has the next asked for only PACE game seconds after it
 // began, so an agent that picks such things without end is not asked without end.
 
-/** how long an activity that could not be done is not offered again (game seconds: half a minute
- * on screen) */
-export const COOLING = 30 * 60;
 /** the least time from setting out on one thing to being asked for the next (game seconds: a second
  * on screen) */
 export const PACE = 60;
@@ -76,8 +76,20 @@ export const isEnabled = ( disabled: readonly string[], content: string, does: s
 /** The content an entry is about (registry.ts ActivityDef `content`). */
 export const contentOf = ( c: Pick<Choice, 'does' | 'args'> ): string => activityDef( c.does )!.content( c.args );
 
-// those of them it has not just failed at
-const open = ( body: Villager, list: readonly Choice[], tick: number ): Choice[] => list.filter( ( c ) => activityDef( c.does )!.always || ( body.couldNot[ c.id ] ?? 0 ) <= tick );
+/** Every row of an islander's action pool, from what it perceives: each content's key alone, and
+ * each with a kind of action of it ('chest1 deposit'), as its mind names them (mind.ts). */
+export function poolRows( p: Perception ): Set<string> {
+
+	const rows = new Set<string>();
+	for ( const def of activityDefs() ) for ( const entry of def.pool?.( p ) ?? [] ) {
+
+		const content = def.content( entry.args );
+		rows.add( content ).add( `${ content } ${ def.id }` );
+
+	}
+	return rows;
+
+}
 
 // those with the one under way first, marked
 function withDoing( body: Villager, list: readonly Choice[] ): Choice[] {
@@ -90,9 +102,9 @@ function withDoing( body: Villager, list: readonly Choice[] ): Choice[] {
 }
 
 /** What an islander can do now, from what it perceives (see the header). */
-export function choicesFor( sim: Sim, body: Villager, p: Perception ): Choice[] {
+export function choicesFor( _sim: Sim, body: Villager, p: Perception ): Choice[] {
 
-	return withDoing( body, open( body, there( p ), sim.state.systems.clock.tick ).filter( ( c ) => isEnabled( body.mind.disabled, contentOf( c ), c.does ) ) );
+	return withDoing( body, there( p ).filter( ( c ) => isEnabled( body.mind.disabled, contentOf( c ), c.does ) ) );
 
 }
 
@@ -158,7 +170,6 @@ function finish( sim: Sim, body: Villager, doing: ActivityState, outcome: 'done'
 	const event = { kind: 'finished' as const, tick, who: body.id, does: doing.does, args: doing.args, outcome, since: doing.since, ...moved && { changed: moved }, ...doing.got && { got: doing.got } };
 	body.activity = null;
 	if ( outcome !== 'interrupted' ) body.wake.after = Math.max( body.wake.after, doing.since + PACE );
-	if ( outcome === 'failed' ) body.couldNot[ activityId( doing.does, doing.args ) ] = tick + COOLING;
 	sim.emit( reason === undefined ? event : { ...event, reason } );
 
 }
@@ -191,12 +202,5 @@ export function stepActivity( sim: Sim, body: Villager ): void {
 
 	doing.ran = true;
 	run( sim, body, step.tool, ACTIONS.get( step.tool )!, step.args as never );
-
-}
-
-/** Each tick: what an islander could not do is offered again once its time is up. */
-export function coolActivities( sim: Sim, body: Villager ): void {
-
-	for ( const id in body.couldNot ) if ( body.couldNot[ id ] <= sim.state.systems.clock.tick ) delete body.couldNot[ id ];
 
 }

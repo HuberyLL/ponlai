@@ -67,9 +67,6 @@ export interface Villager {
 	last: ActionOutcome | null;
 	/** the activity under way, which its actions carry out (activities.ts); null: none */
 	activity: ActivityState | null;
-	/** the activities it could not do, by id, each with the tick it is offered again at
-	 * (activities.ts) */
-	couldNot: Record<string, number>;
 	/** what each store held as it last saw it, by the building's id (senses.ts) */
 	stores: Record<EntityId, StoreSeen>;
 	/** what happened to it and round it, oldest first (senses.ts) */
@@ -134,6 +131,8 @@ export interface Wake {
 	thinking: MindReason[];
 	/** it is not asked again before this tick (after it gave no answer) */
 	mindAfter: number;
+	/** how many times in a row it gave no answer */
+	failures: number;
 }
 
 /** Whom words are for: an islander by id, or the player; none: whoever is near. */

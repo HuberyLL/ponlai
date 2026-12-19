@@ -25,6 +25,13 @@
 // - options: the body reads the intent word for word, first; thinking is always an option, going on
 //   with what is in hand only where there is something in hand; the brain reads the intent, what it
 //   disabled by name and the body's options, what is in hand first.
+// - telling: what can be counted is told in numbers, in English one of a thing as one; what he
+//   feels, in words, never by number; what another did in sight with what is everyone's is a line of
+//   what happened with its numbers; a line of the past reads the same once a site is built or
+//   another of its kind placed; the body reads its own last step, however many feelings came and
+//   went since; a feeling that comes and goes is told once, as its last change; every islander's
+//   opening is word for word the same, whoever he knows to be dead; a row of the pool it named that
+//   the pool does not have is told as written, with the rows it may have meant.
 // - asking: the body's answer is an action's id, thinking, or going on; a name not on the list
 //   chooses nothing; a model that fails is held back longer each time and at once forgiven.
 // - keys: a key is in its request's header and nowhere else: in no answer, no error, nothing told to
@@ -75,6 +82,19 @@ const FAULTS = [
 	[ 'options', 'brain/Reading.ts', 'criteria[ think ] = t.say( \'body.thinkNote\' );', '', /thinking is always/ ],
 	[ 'options', 'brain/Reading.ts', 'if ( inHand ) options.unshift(', 'if ( inHand ) options.push(', /in hand first/ ],
 	[ 'options', 'brain/Reading.ts', 'return this.p.mind.disabled.map( ( key ) => this.row( key ) );', 'return this.p.mind.disabled;', /by name/ ],
+	[ 'telling', 'brain/Reading.ts', 'const felt = needs().map( ( { id } ) => this.say( `need.${ id }.${ GRADES.find( ( [ above ] ) => ( body[ id ] as number ) > above )?.[ 1 ] ?? \'dying\' }` ) );', 'const felt = needs().map( ( { id } ) => String( body[ id ] ) );', /told in words/ ],
+	[ 'telling', 'brain/Reading.ts', 'this.say( \'count\', { n: Math.abs( n ),', 'this.say( \'count\', { n: \'\',', /told in numbers/ ],
+	[ 'telling', 'brain/Reading.ts', 'item: this.words.lookup( `item.${ id }`, id, { count: Math.abs( n ) } )', 'item: this.words.lookup( `item.${ id }`, id )', /one of a thing is one/ ],
+	[ 'telling', 'brain/Reading.ts', 'place: this.place( place ), items: into || out } )', 'place: this.place( place ), items: this.item( Object.keys( moved )[ 0 ] ?? \'\' ) } )', /with its numbers/ ],
+	[ 'telling', 'brain/Reading.ts', 'this.frozen = e.names;', 'this.frozen = undefined;', /reads the same once the site/ ],
+	[ 'telling', 'sim/Sim.ts', '		if ( names ) event.names = names;\n', '', /reads the same once the site/ ],
+	[ 'telling', 'brain/Reading.ts', 'this.phrase( r.event ) || this.thoughtWords( r ) ) )', 'this.phrase( r.event ) || this.stateWords( r.event ) || this.thoughtWords( r ) ) )', /own last step/ ],
+	[ 'telling', 'brain/Reading.ts', 'return told.map( ( r ) => this.line(', 'return told.slice( - BODY_RECENT ).map( ( r ) => this.line(', /own last step/ ],
+	[ 'telling', 'brain/Reading.ts', 'case \'finished\': return e.who === me ? this.say( \'did.one\', { step: this.step( e ) } ) : \'\';', 'case \'finished\': return \'\';', /own last step/ ],
+	[ 'telling', 'brain/Reading.ts', 'const what = this.phrase( e );', 'const what = this.phrase( e ) || this.stateWords( e );', /told once/ ],
+	[ 'telling', 'brain/Reading.ts', 'const change = [ ...this.p.recent ].reverse().find(', 'const change = this.p.recent.find(', /told once/ ],
+	[ 'telling', 'brain/Reading.ts', 'lines.push( this.say( \'table.people\', { verbs: this.list( rows.get( [ ...people ][ 0 ] ) ?? [] ) } ) );', 'lines.push( this.say( \'table.row\', { name: this.people( [ ...people ].filter( ( id ) => id !== this.p.self.id && ! this.p.dead.includes( id ) ) ), verbs: this.list( rows.get( [ ...people ][ 0 ] ) ?? [] ) } ) );', /opening is the same/ ],
+	[ 'telling', 'brain/Reading.ts', 'maybe.length > 0 ? this.say( \'happened.maybe\'', 'false ? this.say( \'happened.maybe\'', /may have meant/ ],
 	[ 'asking', 'brain/Brain.ts', 'return id === THINK ? { mind: \'think\' } : id === GO_ON', 'return id === GO_ON', /thinking chosen/ ],
 	[ 'asking', 'brain/Brain.ts', 'this.failures.delete( model );', '', /forgiven/ ],
 	[ 'keys', 'brain/Reading.ts', '{ player, everyone: t.say( \'tool.everyone\' ) } )', '{ player, everyone: t.now() } )', /begins the same/ ],
@@ -164,7 +184,7 @@ const parts = {
 				// two in a bad way and better again, and a third who dies beside them
 				if ( hour === 8 ) for ( const v of [ a, b ] ) Object.assign( v, { temperature: v === a ? 34 : 39.5, health: v === a ? 40 : 20, needs: { satiety: 15, hydration: 3, energy: 10 } } );
 				if ( hour === 9 ) for ( const v of [ a, b ] ) Object.assign( v, { temperature: 37, health: 70, needs: { satiety: 50, hydration: 35, energy: 60 } } );
-				if ( hour === 10 ) Object.assign( c, { health: 0.2, pos: { ...a.pos }, needs: { ...c.needs, hydration: 0 } } );
+				if ( hour === 10 ) Object.assign( c, { health: 0.2, pos: { ...a.pos }, bag: {}, needs: { ...c.needs, hydration: 0 } } );
 				session.advance( HOUR / 60, 24 * 60 );
 				assert.equal( wrong, null, wrong );
 
@@ -284,6 +304,76 @@ const parts = {
 		assert.ok( options[ 0 ].startsWith( lookup( 'islander.option.inHand', '', { activity: '' } ).slice( 0, 2 ) ), `and the body's options, what is in hand first (${ options[ 0 ] })` );
 		assert.equal( options.length, r.perceive( sim, a ).can.length, 'every one of them' );
 		return `${ options.length } options read by both sides, the intent word for word`;
+
+	},
+
+	telling: async ( r ) => {
+
+		const { sim } = story( r, 'zh-CN' ), [ a, b, c ] = sim.state.villagers, { lookup } = r.wordsIn( 'zh-CN' ), say = ( key, values ) => lookup( `islander.${ key }`, '', values );
+		const count = ( item, n, words = lookup ) => words( 'islander.count', '', { n, unit: words( `islander.unit.${ item }`, words( 'islander.unit.other' ) ), item: words( `item.${ item }`, item, { count: n } ) } );
+		// (the longest part of a sentence that is the same whatever goes in it)
+		const fixed = ( key ) => say( key ).split( /\{\{\w+\}\}/ ).sort( ( x, y ) => y.length - x.length )[ 0 ];
+		const tick = () => sim.state.systems.clock.tick, chest = sim.state.buildings.find( ( x ) => x.kind === 'chest' );
+		for ( const v of [ a, b ] ) Object.assign( v, { pos: { x: chest.x + 2, z: chest.z }, prev: { x: chest.x + 2, z: chest.z }, path: null, action: null } );
+		const reading = ( v = a ) => r.wordsReading.write( r.perceive( sim, v ), [] ), now = () => section( r, reading().prompt, 'now' ).join( '\n' );
+		const body = () => Object.values( r.wordsReading.decide( r.perceive( sim, a ) ).request.state )[ 1 ].split( '\n' );
+		// what can be counted, in numbers; what he feels, in words
+		a.bag = { coconut: 3 };
+		Object.assign( a.needs, { satiety: 37, hydration: 23, energy: 52 } );
+		let told = now();
+		assert.ok( told.includes( count( 'coconut', 3 ) ), `what he carries is told in numbers (${ told })` );
+		for ( const { id } of r.needs() ) assert.ok( [ 'slight', 'strong', 'very', 'dying' ].some( ( grade ) => say( `need.${ id }.${ grade }` ) && told.includes( say( `need.${ id }.${ grade }` ) ) ), `how ${ id } feels is told in words (${ told })` );
+		assert.ok( ! /37|23|52/.test( told ), `and never by its number (${ told })` );
+		// in English, one of a thing is one
+		{
+
+			const en = story( r, 'en' ), [ x ] = en.sim.state.villagers, words = r.wordsIn( 'en' ).lookup;
+			x.bag = { coconut: 1, branch: 2 };
+			const text = r.wordsReading.write( r.perceive( en.sim, x ), [] ).prompt.split( `${ words( 'islander.title.now' ) }\n\n` )[ 1 ].split( '\n\n' )[ 0 ];
+			assert.ok( text.includes( count( 'coconut', 1, words ) ) && text.includes( count( 'branch', 2, words ) ) && ! /\b1 coconuts\b/.test( text ), `one of a thing is one, more are more (${ text })` );
+
+		}
+		// what another did with what is everyone's, in sight: kept, with its numbers
+		sim.emit( { kind: 'outcome', tick: tick(), who: b.id, call: { tool: 'do', args: { action: 'deliver', place: chest.id, item: 'branch' } }, outcome: 'done', result: { ok: true }, moved: { [ b.id ]: { branch: - 2 } } } );
+		sim.step( 60 );
+		sim.emit( { kind: 'said', tick: tick(), who: b.id, words: '好', to: [ a.id ] } );
+		const before = reading().kept, saw = before.find( ( line ) => line.includes( fixed( 'saw.deliver' ) ) );
+		assert.ok( saw && saw.includes( b.name ) && saw.includes( count( 'branch', 2 ) ), `what another brought to a site in sight is a line of what happened, with its numbers (${ before.join( '' ) })` );
+		// the past as it was told: the site built and another of its kind placed change no line of it
+		chest.worked = r.buildingKind( 'chest' ).work;
+		placeFirst( sim, 'chest' );
+		sim.step( 60 );
+		const after = reading().kept;
+		assert.deepEqual( after.slice( 0, before.length ), before, 'what he read of the past reads the same once the site is built and another of its kind placed' );
+		// his own last step, read by the body even after a feeling that came and went and came again
+		sim.emit( { kind: 'finished', tick: tick(), who: a.id, does: 'deposit', args: { place: chest.id, item: 'coconut' }, outcome: 'done', changed: { coconut: - 2 }, since: tick() - 30 } );
+		for ( let n = 0; n < 12; n ++ ) {
+
+			sim.step( 60 );
+			sim.emit( { kind: 'state', tick: tick(), who: a.id, state: 'chilled', on: n % 2 === 0 } );
+			sim.emit( { kind: 'need', tick: tick(), who: a.id, need: 'satiety' } );
+
+		}
+		const steps = body();
+		assert.ok( steps.some( ( line ) => line.includes( count( 'coconut', 2 ) ) ), `the body reads its own last step, what it did with its numbers (${ steps.join( ' / ' ) })` );
+		// a feeling that comes and goes: how he feels now and its last change, never a line each
+		const all = [ ...reading().kept, reading().prompt, ...steps ].join( '\n' ), on = say( 'state.chilled.on' ), off = say( 'state.chilled.off' );
+		assert.deepEqual( [ all.split( on ).length - 1, all.split( off ).length - 1 ], [ 0, 1 ], `a feeling that came and went is told once, as its last change, in what both sides read (${ on } / ${ off })` );
+		// every islander's opening, word for word the same, whoever he knows to be dead
+		a.knownDead = [ c.id ];
+		const openings = sim.state.villagers.map( ( v ) => {
+
+			const { instructions, tools } = reading( v );
+			return JSON.stringify( [ instructions, tools ] );
+
+		} );
+		assert.ok( openings.every( ( o ) => o === openings[ 0 ] ), 'every islander\'s opening is the same word for word' );
+		// a row it named that the pool does not have: told as written, with the rows it may have meant
+		const wrong = '箱子·存入';
+		r.act( sim, a.id, [ { tool: 'disable', args: { rows: [ wrong ] } } ], 'mind' );
+		const line = reading().prompt.split( '\n' )[ 0 ];
+		assert.ok( line.includes( say( 'quoted', { text: wrong } ) ) && line.includes( fixed( 'happened.maybe' ) ), `a row the pool does not have is told as written, with those it may have meant (${ line })` );
+		return 'numbers for what is counted and words for what is felt, a site\'s past unchanged, the body\'s last step, a feeling told once, one opening for all, a row misnamed';
 
 	},
 

@@ -196,9 +196,10 @@ export const MIGRATIONS: Migrations = {
 	// disabled (`disabled`), in place of a plan. The plan goes; what the mind means to do starts
 	// blank, nothing disabled. What it was doing goes on only where it is one of the body's actions
 	// (an id below), with what it carried as the start of it; else it stops and the body is asked
-	// again. What it could not do is kept for those alone. The reasons its mind was to be asked are
-	// the player's words and its own wish to think; and what it said is what it meant to say, as it
-	// keeps it now (sim/speech.ts).
+	// again. What it could not do is no longer kept: nothing is left out for having failed. The
+	// reasons its mind was to be asked are the player's words and its own wish to think, with no
+	// failure of it counted yet (Sim.ts asks a failing mind again later each time); and what it
+	// said is what it meant to say, as it keeps it now (sim/speech.ts).
 	37: ( save ) => {
 
 		const actions = [ 'approach', 'harvest', 'fuel', 'deposit', 'withdraw', 'lift', 'deliver', 'construct', 'repose', 'doze', 'trail', 'hand', 'consume', 'unload' ];
@@ -227,13 +228,13 @@ export const MIGRATIONS: Migrations = {
 				} else state.activity = null;
 
 			}
-			const couldNot = state.couldNot as Record<string, unknown> | undefined;
-			if ( couldNot && typeof couldNot === 'object' ) for ( const id of Object.keys( couldNot ) ) if ( ! actions.includes( id.split( ' ' )[ 0 ] ) ) delete couldNot[ id ];
+			delete state.couldNot;
 			const wake = state.wake as Record<string, unknown> | undefined;
 			if ( wake && typeof wake === 'object' ) {
 
 				delete wake.minded;
 				delete wake.settled;
+				wake.failures = 0;
 				for ( const line of [ 'mind', 'thinking' ] ) if ( Array.isArray( wake[ line ] ) ) wake[ line ] = ( wake[ line ] as unknown[] ).filter( ( why ) => reasons.includes( why as string ) );
 
 			}

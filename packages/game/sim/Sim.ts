@@ -1,7 +1,7 @@
 import { advanceAction, findWaysAgain, holdAction, interruptAction, stopAction } from './actions.ts';
 import { act, perceive } from './agent.ts';
 import type { Agent, Choosing, ToolCall, ToolResult } from './agent.ts';
-import { coolActivities, interruptActivity, stepActivity } from './activities.ts';
+import { interruptActivity, stepActivity } from './activities.ts';
 import { dayOf, hourOf } from './clock.ts';
 import type { SimEvent } from './events.ts';
 import { Grid } from './grid.ts';
@@ -10,7 +10,7 @@ import { fillBody, makeBody } from './body.ts';
 import { findPath, goalAt } from './path.ts';
 import { placeBuilding } from './buildings.ts';
 import { direction, planar } from './maths.ts';
-import { perceiveEvent, seeStores } from './senses.ts';
+import { namesOf, perceiveEvent, seeStores } from './senses.ts';
 import { stepSpeech } from './speech.ts';
 import { obstructPlaces } from './places.ts';
 import { dropAll } from './piles.ts';
@@ -100,6 +100,9 @@ const PILE = 'pile';
 /** how long an agent that gave no answer to be used is left before it is asked again (game seconds:
  * one on screen) */
 const ASK_AGAIN = 60;
+/** a mind that keeps failing is asked again after twice as long each time, from ASK_AGAIN up to this
+ * (game seconds: a minute on screen), the usual capped exponential backoff */
+const ASK_AGAIN_MOST = 3600;
 
 export class Sim {
 
@@ -306,7 +309,6 @@ export class Sim {
 			holdAction( this, v );
 			this.walk( v );
 			advanceAction( this, v );
-			coolActivities( this, v );
 			stepActivity( this, v );
 			stepSpeech( this, v );
 			seeStores( this, v );
@@ -367,6 +369,8 @@ export class Sim {
 	 * islanders it reaches (senses.ts). */
 	emit( event: SimEvent ): void {
 
+		const names = namesOf( this, event );
+		if ( names ) event.names = names;
 		this.events.push( event );
 		perceiveEvent( this, event );
 
@@ -491,25 +495,26 @@ export class Sim {
 
 	}
 
-	/** Every question that is to be put now, put: to each islander's agent, what to do next when
-	 * something happened to it or round it that has it decide (senses.ts) or it has nothing under
-	 * way, never while its mind thinks; and to its mind, when there is a reason (Wake `mind`). A
+	/** Every question that is to be put now, put: to each islander's mind first, when there is a
+	 * reason and it is not waiting to be asked again (Wake `mind`, `mindAfter`); then to each
+	 * islander's agent, what to do next when something happened to it or round it that has it decide
+	 * (senses.ts) or it has nothing under way, never while its mind is thinking. A mind waiting to be
+	 * asked again after it failed holds nothing up: the body goes on deciding by the intent it has. A
 	 * question written as put but not in flight is one a loaded game takes up again. An islander
 	 * moved from outside (an action or a walk that belongs to no activity) is asked once that is
 	 * over. */
 	wake(): void {
 
+		this.wakeMinds();
 		const tick = this.state.systems.clock.tick;
 		if ( this.agent ) for ( const v of this.state.villagers ) {
 
 			const { due, asked, after } = v.wake, idle = ! v.action && ! v.path;
-			// (a body whose mind is thinking, or about to, decides nothing new: it goes on, or waits where
-			// it is)
-			if ( this.agent.think && ( this.thinking( v.id ) || v.wake.mind.length > 0 ) ) continue;
+			// (a body whose mind is thinking decides nothing new: it goes on, or waits where it is)
+			if ( this.thinking( v.id ) ) continue;
 			if ( ( due || asked || ( idle && ! v.activity ) ) && ( idle || v.activity ) && tick >= after ) this.ask( v.id );
 
 		}
-		this.wakeMinds();
 
 	}
 
@@ -544,11 +549,16 @@ export class Sim {
 
 			const { id: chosen, mind } = ( typeof answer === 'object' && answer !== null ? answer : {} ) as Choosing;
 			v.wake.asked = false;
+			// (an answer that lands while the mind thinks, begun since it was asked, is dropped: the body
+			// decides again when the mind comes back, from what it then holds)
+			if ( this.thinking( id ) ) return null;
 			const result = chosen === undefined ? null : act( this, id, [ { tool: 'choose', args: { id: chosen } } ] )[ 0 ];
 			// (a body that chose to think waits for its mind, whatever it had in hand)
 			if ( mind === 'think' && agent.think ) {
 
 				if ( ! v.wake.mind.includes( 'think' ) ) v.wake.mind.push( 'think' );
+				// (a mind waiting to be asked again after it failed: the body is asked again meanwhile)
+				if ( this.state.systems.clock.tick < v.wake.mindAfter ) again( v.wake );
 				return result;
 
 			}
@@ -573,8 +583,10 @@ export class Sim {
 
 	/** Ask an islander's mind (agent.ts Agent `think`), told why (Wake `mind`); the player's words it
 	 * was given count as read once its answer is acted on, so a game saved meanwhile asks again with
-	 * them. A question that failed is put again in ASK_AGAIN game seconds. Resolves to its calls'
-	 * results; null when there is no mind to ask, or it is in flight. */
+	 * them. A question that failed is put again after ASK_AGAIN game seconds, twice as long after each
+	 * failure in a row up to ASK_AGAIN_MOST; only the first failure of a run is an event, so a mind
+	 * that keeps failing does not fill what the islander remembers. Resolves to its calls' results;
+	 * null when there is no mind to ask, or it is in flight. */
 	think( id: EntityId ): Promise<ToolResult[] | null> | null {
 
 		const v = this.villager( id ), agent = this.agent;
@@ -586,6 +598,7 @@ export class Sim {
 		return this.question<ToolCall[], ToolResult[]>( agent, this.minding, id, 'mind', () => agent.think!( perceive( this, v ), id, why ), ( calls: ToolCall[] ) => {
 
 			wake.thinking = [];
+			wake.failures = 0;
 			for ( const r of given ) delete r.unread;
 			// (that it thought is something it remembers, whatever came of it: else it would want to again)
 			if ( this.villager( id ) ) this.emit( { kind: 'thought', tick: this.state.systems.clock.tick, who: id } );
@@ -597,8 +610,8 @@ export class Sim {
 			// on as it meant to; the player's words wait to be read again)
 			wake.mind = [ ...new Set( [ ...why.filter( ( w ) => w === 'spoken-to' ), ...wake.mind ] ) ];
 			wake.thinking = [];
-			wake.mindAfter = this.state.systems.clock.tick + ASK_AGAIN;
-			if ( this.villager( id ) ) this.emit( { kind: 'thought', tick: this.state.systems.clock.tick, who: id, failed: true } );
+			wake.mindAfter = this.state.systems.clock.tick + Math.min( ASK_AGAIN * ( 1 << Math.min( wake.failures, 8 ) ), ASK_AGAIN_MOST );
+			if ( wake.failures ++ === 0 && this.villager( id ) ) this.emit( { kind: 'thought', tick: this.state.systems.clock.tick, who: id, failed: true } );
 			return [];
 
 		} );

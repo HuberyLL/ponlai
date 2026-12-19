@@ -1,4 +1,4 @@
-import { COOLING, type Choice } from './activities.ts';
+import type { Choice } from './activities.ts';
 import type { Agent, Choosing, Perception } from './agent.ts';
 import type { EntityId } from './types.ts';
 import { GROUND, fits } from './content/carrying.ts';
@@ -17,15 +17,14 @@ import { isHeavy } from './work.ts';
 //
 // Each rule takes the action that does what it wants where the islander stands, else the approach to
 // a content where it can: the nearest pile of the item, a store that holds it, a kind of the land's
-// resources whose own way gives it, unless taking from that kind failed it within the cooling time
-// (activities.ts COOLING: the taking would not be offered there). Its rules, the first that finds
-// something:
+// resources whose own way gives it. Its rules, the first that finds something:
 //
 // 0. It goes on with what it is doing, unless that is resting, or a need is critical and rule 1 or
 //    3 finds something else for it.
 // 1. Eat and drink: a need that has fallen by at least what a piece gives (so none is wasted): a
-//    piece it carries, else one it fetches; with no room to carry one, it puts down something else
-//    it carries first.
+//    piece it carries, else, unless it is tired enough to sleep (rule 3) and the need is not
+//    critical, one it fetches; with no room to carry one, it puts down something else it carries
+//    first.
 // 2. A heavy thing it carries that no site lacks goes on the ground.
 // 3. Sleep with energy below TIRED: in a free bed, going to it first; else, feeling cold, it goes to
 //    a lit building that warms first; else where it stands.
@@ -48,7 +47,7 @@ export class StandInAgent implements Agent {
 		const pressing = doing && doing.does !== 'repose' ? this.need( p, CRITICAL_NEED ) ?? this.sleep( p, CRITICAL_NEED ) : undefined;
 		// (what it is doing may be the answer already: the walk to the meal)
 		if ( doing && doing.does !== 'repose' && ( ! pressing || pressing.id === doing.id ) ) return { id: doing.id };
-		const next = pressing ?? this.need( p, NEED_MAX ) ?? this.heavy( p ) ?? this.sleep( p, TIRED ) ?? this.warm( p ) ?? this.work( p ) ?? this.putAway( p ) ?? this.find( p, 'repose' );
+		const next = pressing ?? this.need( p, CRITICAL_NEED ) ?? this.need( p, NEED_MAX, ( p.body.energy as number ) > TIRED ) ?? this.heavy( p ) ?? this.sleep( p, TIRED ) ?? this.warm( p ) ?? this.work( p ) ?? this.putAway( p ) ?? this.find( p, 'repose' );
 		return next ? { id: next.id } : {};
 
 	}
@@ -65,11 +64,9 @@ export class StandInAgent implements Agent {
 		const here = p.can.find( ( c ) => ( c.does === 'lift' || c.does === 'withdraw' || c.does === 'harvest' ) && c.gives === item );
 		if ( here ) return here;
 		const store = ( place: string ) => ( p.seen.find( ( s ) => s.place === place )?.shows?.items as Record<string, number> | undefined )?.[ item ] ?? 0;
-		// (not back to a kind whose taking failed it lately: that taking is not offered there yet)
-		const failed = ( content: string ) => p.recent.some( ( { event: e } ) => e.kind === 'finished' && e.who === p.self.id && e.outcome === 'failed' && e.args.place === content && p.clock.tick - e.tick < COOLING );
 		return this.find( p, 'approach', ( c ) => c.args.place === GROUND && c.args.item === item )
 			?? this.find( p, 'approach', ( c ) => store( c.args.place ) > 0 )
-			?? this.find( p, 'approach', ( c ) => yieldsOf( c.args.place ).some( ( y ) => y.own && y.item === item ) && ! failed( c.args.place ) );
+			?? this.find( p, 'approach', ( c ) => yieldsOf( c.args.place ).some( ( y ) => y.own && y.item === item ) );
 
 	}
 
@@ -80,14 +77,16 @@ export class StandInAgent implements Agent {
 
 	}
 
-	// 1: a need fallen by what a piece answering it gives, and at most `below`
-	private need( p: Perception, below: number ): Choice | undefined {
+	// 1: a need fallen by what a piece answering it gives, and at most `below`; what it does not carry
+	// fetched only with `fetching`
+	private need( p: Perception, below: number, fetching = true ): Choice | undefined {
 
 		for ( const need in p.answers ) for ( const item in p.answers[ need ] ) {
 
 			if ( ( p.body[ need ] as number ) > Math.min( below, NEED_MAX - p.answers[ need ][ item ] ) ) continue;
 			const eat = this.find( p, 'consume', ( c ) => c.gives === item );
 			if ( eat ) return eat;
+			if ( ! fetching ) continue;
 			// (no room for one: something else it carries goes down first)
 			if ( ! fits( p, item ) ) return this.find( p, 'unload', ( c ) => ! ( c.args.item in p.answers[ need ] ) );
 			const found = this.fetch( p, item );

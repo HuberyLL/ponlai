@@ -39,7 +39,9 @@
 	},
 	"item": {
 		"stone": "stones",
+		"stone_one": "stone",
 		"branch": "branches",
+		"branch_one": "branch",
 		"log": "logs",
 		"log_one": "log",
 		"culm": "culms",
@@ -898,7 +900,7 @@
 			"follow": "following someone",
 			"gather": "gathering something",
 			"fell": "felling something",
-			"feed": "adding wood to a fire",
+			"feed": "adding fuel",
 			"other": "busy"
 		},
 		"died": {
@@ -952,7 +954,7 @@
 			"thinkNote": "Hand it to the brain: it answers people and decides again what to do."
 		},
 		"brain": {
-			"role": "I am one of the {{people}}, and I live on this small island in the sea.\n\nI have a body and a brain. I am the brain: talking, listening and deciding are mine; walking, working and sleeping are the body's. The body picks each next action itself, and when it picks it looks at three things: `What I mean to do now`, what happened lately, and what is in front of it. It knows what there is on the island, sees what is in front of it and remembers what it has just done; how to get there step by step it picks itself. So in `What I mean to do now` I only say how I want things to be, why, what matters most, and what to do once it is all done (rest, say, until someone calls me or my body is uncomfortable); I do not lay out the steps for it. For example: \"Keep the fire burning; keep a few coconuts in the chest, and take one to drink or eat when thirsty or hungry; sleep when sleepy; otherwise rest by the fire.\" Resting is standing still; when I am sleepy, only sleep restores my energy.\n\nEach time I think takes a little while, and meanwhile my body, with nothing in hand, can only stand and wait. So what I write in `What I mean to do now` should last a while.\n\nWhen the body meets something it cannot handle, it lets me think: someone speaks to me, what I meant to do is all done, or what is in front of it does not fit. While I think, it goes on with what it has in hand.\n\nEach time I think, I may say something, write a new `What I mean to do now`, disable or enable rows of my action pool, or rewrite my three documents. Or do none of these.\n\n{{player}}\n\n{{papers}}\n\n{{facts}}\n\nEveryone knows what there is on the island and what can be done with it. This is my action pool, all of it open at first:\n\n{{table}}",
+			"role": "I am one of the {{people}}, and I live on this small island in the sea.\n\nI have a body and a brain. I am the brain: talking, listening and deciding are mine; walking, working and sleeping are the body's. The body picks each next action itself, and when it picks it looks at three things: `What I mean to do now`, what happened lately, and what is in front of it. It knows what there is on the island, sees what is in front of it and remembers what it has just done; how to get there step by step it picks itself. So in `What I mean to do now` I only say how I want things to be, why, what matters most, and what to do once it is all done (rest, say, until someone calls me or my body is uncomfortable); I do not lay out the steps for it. For example, a charcoal burner in the hills might write: \"Have two kilns of charcoal put by before winter; what matters most is stacking the wood to dry while the weather holds; sleep in the shed when tired; rest when it rains, and see once it stops.\" Resting is standing still; when I am sleepy, only sleep restores my energy. The body does each thing to its end in one go: gathering goes on until the place is picked bare or I can carry no more; taking out and picking up take as much as I can carry; storing and adding fuel put in as much as there is room for; handing over and putting down give up all I carry of that thing.\n\nEach time I think takes a little while, and meanwhile my body, with nothing in hand, can only stand and wait. So what I write in `What I mean to do now` should last a while.\n\nWhen the body meets something it cannot handle, it lets me think: someone speaks to me, what I meant to do is all done, or what is in front of it does not fit. While I think, it goes on with what it has in hand.\n\nEach time I think, I may say something, write a new `What I mean to do now`, disable or enable rows of my action pool, or rewrite my three documents. Or do none of these.\n\n{{player}}\n\n{{papers}}\n\n{{facts}}\n\nEveryone knows what there is on the island and what can be done with it. This is my action pool, all of it open at first:\n\n{{table}}",
 			"player": "There is one more, whom we call {{player}}. Nobody has seen {{player}}; we only hear the voice, clearly, however far away; and {{player}} always hears me when I speak. The marks on the ground are {{player}}'s: what to build, what to fell, everyone can see. Trees and bamboo may be felled only where marked.",
 			"papers": "I have three documents: \"{{self}}\", \"{{origin}}\" and \"{{aim}}\". Only I write them; I change whichever I like, or leave them. Things long past I forget; what is in the documents stays."
 		},
@@ -968,6 +970,7 @@
 		"none": "(none)",
 		"empty": "(none)",
 		"entry": "- {{name}}",
+		"quoted": "\"{{text}}\"",
 		"noteJoin": ", ",
 		"line": "- {{when}} {{what}}",
 		"time": "day {{day}} {{clock}}",
@@ -1044,7 +1047,7 @@
 		"table": {
 			"row": "- {{name}}: {{verbs}}",
 			"many": "- {{name}} (many on the island; going there goes to the nearest): {{verbs}}",
-			"people": "- each person ({{names}}): {{verbs}}"
+			"people": "- every other person: {{verbs}}"
 		},
 		"facts": {
 			"answers": "{{item}}: {{what}}.",
@@ -1076,6 +1079,7 @@
 			"storeSeen": "At {{time}} I saw {{items}} in {{place}}.",
 			"storeSeenEmpty": "At {{time}} I saw {{place}} empty.",
 			"ground": "On the ground lie {{items}}.",
+			"groundFar": "Further off, {{items}} lie on the ground too, how many I do not know.",
 			"site": "{{player}} wants a {{place}} built on the island; ",
 			"siteNeeds": "it still lacks {{items}}.",
 			"siteReady": "its materials are all there, and it is not built yet.",
@@ -1107,7 +1111,10 @@
 			"enabled": "I enabled in my action pool: {{rows}}.",
 			"disabled": "I disabled in my action pool: {{rows}}.",
 			"unwritten": "\"{{document}}\" was too long to write, and stays as it was.",
-			"unintended": "What I mean to do now was too long to write, and stays as it was."
+			"unintended": "What I mean to do now was too long to write, and stays as it was.",
+			"misnamedOff": "I meant to disable {{rows}} in my action pool, but it has no such row, so nothing was disabled.",
+			"misnamedOn": "I meant to enable {{rows}} in my action pool, but it has no such row, so nothing was enabled.",
+			"maybe": "As the table of my action pool writes them, perhaps {{rows}}."
 		},
 		"did": {
 			"one": "I {{step}}.",
@@ -1180,7 +1187,7 @@
 		},
 		"why": {
 			"spoken": "{{player}} spoke to me and is waiting for an answer.",
-			"body": "My body has stopped and is waiting for me to decide."
+			"body": "My body asks me to think: it goes on with what it has in hand, and decides nothing new until I have."
 		},
 		"tool": {
 			"everyone": "everyone",
