@@ -6,7 +6,7 @@ import { timeOf } from '../sim/clock.ts';
 import type { GameTime } from '../sim/clock.ts';
 import type { SimEvent } from '../sim/events.ts';
 import { DOCUMENTS, DOCUMENT_MOST, INTENT_MOST } from '../sim/mind.ts';
-import { NEED_GRADES, activityDef, activityDefs, buildingKind, itemKinds, needs, yieldOf, yieldsOf } from '../sim/registry.ts';
+import { NEED_GRADES, activityDef, activityDefs, bodyKeyDefs, buildingKind, itemKinds, needs, yieldOf, yieldsOf } from '../sim/registry.ts';
 import type { Items } from '../sim/types.ts';
 import { activitySentence } from '../ui/data/activities.ts';
 import type { Naming } from '../ui/data/activities.ts';
@@ -315,6 +315,7 @@ class Telling {
 
 		const { body, activity } = this.p, { health } = body;
 		const felt = needs().map( ( need ) => this.say( `need.${ need.id }.${ NEED_GRADES.find( ( grade ) => ( body[ need.id ] as number ) > need.felt[ grade ] ) ?? 'dying' }` ) );
+		for ( const { id } of bodyKeyDefs() ) if ( typeof body[ id ] === 'string' ) felt.push( this.say( `felt.${ id }.${ body[ id ] }` ) );
 		felt.push( this.say( `feels.${ body.feels }` ) );
 		if ( health < 80 ) felt.push( this.say( `health.${ health < 25 ? 'dying' : health < 50 ? 'ill' : 'poor' }` ) );
 		const change = [ ...this.p.recent ].reverse().find( ( r ) => r.event.kind === 'state' );

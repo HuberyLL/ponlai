@@ -26,6 +26,14 @@ import type { Villager } from '../types.ts';
 //   sleepy`) and the body's actions do not list it, so resting is all there is. SLEEPY is where
 //   the body feels sleepy (its need's `felt` grades: `strong`), fourteen hours awake from rested.
 //   Once asleep, one sleeps on above it.
+// - falling asleep again: one whose sleep ended short of rested (woken by the cold or by thirst, or
+//   gone to do something else) can still fall asleep for one sleep cycle after (RESLEEP_WITHIN),
+//   whatever its energy; after that it is wide awake and waits to be sleepy. The new sleep starts
+//   light like any other, which is what waking costs, so a sleep broken on purpose still pays. The
+//   last tick asleep of such a sleep is the body's `sleptUntil` (null once it woke rested, or it
+//   never slept); the body feels it while it can fall asleep again (`felt`: `resleep`, its words
+//   islander.felt.sleptUntil), so what it reads, what its actions list (actions.ts `doze`) and what
+//   `sleep` takes are one rule (`canSleep`).
 // - `sleep` at the ground: while asleep, energy does not fall, and it rises by SLEEP_PER_DAY a game
 //   day on the bare ground, times the sleeper's rest (abilities.ts: less for a cold body,
 //   content/condition.ts), times how deep the sleep is (`depthOf`): nothing as one falls asleep,
@@ -53,6 +61,9 @@ const HOUR = 3600;
 export const SLEEPY = 30;
 /** how long a sleep takes to reach its full depth (game seconds): one sleep cycle */
 export const DEEP_AFTER = 1.5 * HOUR;
+/** how long after a sleep ended short of rested one can still fall asleep, whatever its energy
+ * (game seconds): one sleep cycle */
+export const RESLEEP_WITHIN = DEEP_AFTER;
 /** a day of waking rested, staying up until sleepy and sleeping on the ground until rested: this
  * long awake (fourteen hours), the rest of the day asleep (ten) */
 const DAY_AWAKE = ( NEED_MAX - SLEEPY ) / ENERGY_PER_DAY * SECONDS_PER_GAME_DAY, DAY_ASLEEP = SECONDS_PER_GAME_DAY - DAY_AWAKE;
@@ -71,8 +82,25 @@ export function depthOf( asleep: number ): number {
 
 }
 
-// the tick the body's sleep began (body key `asleepSince`)
-type Sleeper = Villager & { asleepSince: number | null };
+// the tick the body's sleep began, and the last tick of a sleep that ended short (body keys
+// `asleepSince`, `sleptUntil`)
+type Sleeper = Villager & { asleepSince: number | null; sleptUntil: number | null };
+
+/** Whether one ended a sleep short of rested so lately that it can still fall asleep (see the
+ * header). */
+export function mayResleep( sim: Sim, body: Villager ): boolean {
+
+	const until = ( body as Sleeper ).sleptUntil ?? null;
+	return until !== null && sim.state.systems.clock.tick - until <= RESLEEP_WITHIN && body.needs.energy < NEED_MAX;
+
+}
+
+/** Whether a body can fall asleep now: sleepy (energy as it feels it), or lately woken short. */
+export function canSleep( sim: Sim, body: Villager ): boolean {
+
+	return Math.round( body.needs.energy ) <= SLEEPY || mayResleep( sim, body );
+
+}
 
 /** Sleeping at a place: energy held, and raised `perDay` a game day as deep as the sleep is, until
  * full or for a count of hours; only for one sleepy enough (see the header). `taken`: why the place
@@ -83,7 +111,7 @@ export function sleepOption( perDay: number, taken: ( sim: Sim, body: Villager |
 		open: ( sim ) => taken( sim, null ) === null,
 		start: ( sim, body, args ) => {
 
-			const no = taken( sim, body ) ?? ( Math.round( body.needs.energy ) > SLEEPY ? 'not sleepy' : null );
+			const no = taken( sim, body ) ?? ( canSleep( sim, body ) ? null : 'not sleepy' );
 			if ( no ) return { ok: false, reason: no };
 			( body as Sleeper ).asleepSince = sim.state.systems.clock.tick;
 			return { ok: true, seconds: args.count === undefined ? null : args.count * HOUR };
@@ -93,9 +121,12 @@ export function sleepOption( perDay: number, taken: ( sim: Sim, body: Villager |
 
 			// the need fell this tick as it does awake; sleep gives that back, and its own gain on top as
 			// deep as the sleep is and as well as the sleeper rests
-			const sleeper = body as Sleeper, asleep = sim.state.systems.clock.tick - ( sleeper.asleepSince ??= sim.state.systems.clock.tick );
+			const sleeper = body as Sleeper, tick = sim.state.systems.clock.tick, asleep = tick - ( sleeper.asleepSince ??= tick );
 			raiseNeed( body.needs, 'energy', ( ENERGY_PER_DAY + perDay * depthOf( asleep ) * sim.ability( body, 'rest' ) ) / SECONDS_PER_GAME_DAY );
-			return args.count === undefined && body.needs.energy >= NEED_MAX ? { ok: true, value: 'woke rested' } : null;
+			// (whatever ends it from here ends it short, unless it is rested)
+			const rested = body.needs.energy >= NEED_MAX;
+			sleeper.sleptUntil = rested ? null : tick;
+			return args.count === undefined && rested ? { ok: true, value: 'woke rested' } : null;
 
 		},
 		finish: () => ( { ok: true, value: 'woke' } ),
@@ -123,7 +154,12 @@ register( {
 	needs: [ { id: 'energy', start: NEED_MAX, perDay: ENERGY_PER_DAY, felt: { fine: 70, slight: SLEEPY, strong: CRITICAL_NEED, very: 5 } } ],
 	// when the sleep under way, or the last, began; a body loaded from a save without it starts its
 	// sleep's depth from the tick it is next asleep
-	body: [ { id: 'asleepSince', make: () => null, fill: ( saved ) => saved ?? null } ],
+	body: [
+		{ id: 'asleepSince', make: () => null, fill: ( saved ) => saved ?? null },
+		// the last tick asleep of a sleep that ended short of rested; a body loaded from a save without
+		// it has none
+		{ id: 'sleptUntil', make: () => null, fill: ( saved ) => saved ?? null, felt: ( sim, body ) => mayResleep( sim, body ) ? 'resleep' : null },
+	],
 	states: [ { id: 'tired', holds: ( v ) => v.needs.energy <= CRITICAL_NEED, effects: { walk: TIRED_WALK, ...allWork( TIRED_WORK ) },
 		harm: { while: ( v ) => v.needs.energy <= 0, perDay: EXHAUSTED_HARM, cause: 'exhaustion' } } ],
 	places: [ { id: 'ground', all: ( sim ) => [ ground( sim ) ], byId: ( sim, id ) => id === 'ground' ? ground( sim ) : null } ],

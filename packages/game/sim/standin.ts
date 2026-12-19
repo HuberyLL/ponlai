@@ -26,8 +26,9 @@ import { isHeavy } from './work.ts';
 //    critical, one it fetches; with no room to carry one, it puts down something else it carries
 //    first.
 // 2. A heavy thing it carries that no site lacks goes on the ground.
-// 3. Sleep with energy below TIRED: in a free bed, going to it first; else, feeling cold, it goes to
-//    a lit building that warms first; else where it stands.
+// 3. Sleep with energy below TIRED, or while it can still fall asleep again after a sleep that
+//    ended short (content/sleep.ts `sleptUntil`): in a free bed, going to it first; else, feeling
+//    cold, it goes to a lit building that warms first; else where it stands.
 // 4. Feeling cold, it goes to a lit building that warms, and rests there.
 // 5. The work the player set: what a site lacks, carried, goes to it; a site that lacks nothing is
 //    built; what it lacks is fetched, the first site's first; a building marked to be fed is fed
@@ -47,7 +48,7 @@ export class StandInAgent implements Agent {
 		const pressing = doing && doing.does !== 'repose' ? this.need( p, CRITICAL_NEED ) ?? this.sleep( p, CRITICAL_NEED ) : undefined;
 		// (what it is doing may be the answer already: the walk to the meal)
 		if ( doing && doing.does !== 'repose' && ( ! pressing || pressing.id === doing.id ) ) return { id: doing.id };
-		const next = pressing ?? this.need( p, CRITICAL_NEED ) ?? this.need( p, NEED_MAX, ( p.body.energy as number ) > TIRED ) ?? this.heavy( p ) ?? this.sleep( p, TIRED ) ?? this.warm( p ) ?? this.work( p ) ?? this.putAway( p ) ?? this.find( p, 'repose' );
+		const next = pressing ?? this.need( p, CRITICAL_NEED ) ?? this.need( p, NEED_MAX, ( p.body.energy as number ) > TIRED ) ?? this.heavy( p ) ?? this.sleep( p, TIRED, true ) ?? this.warm( p ) ?? this.work( p ) ?? this.putAway( p ) ?? this.find( p, 'repose' );
 		return next ? { id: next.id } : {};
 
 	}
@@ -105,9 +106,9 @@ export class StandInAgent implements Agent {
 	}
 
 	// 3
-	private sleep( p: Perception, below: number ): Choice | undefined {
+	private sleep( p: Perception, below: number, again = false ): Choice | undefined {
 
-		if ( ( p.body.energy as number ) > below ) return undefined;
+		if ( ( p.body.energy as number ) > below && ! ( again && p.body.sleptUntil === 'resleep' ) ) return undefined;
 		const free = ( place: string ) => ! ( p.seen.find( ( s ) => s.place === place )?.shows?.by as EntityId[] | undefined ?? [] ).some( ( id ) => id !== p.self.id );
 		const fire = this.fire( p ), bed = p.seen.find( ( s ) => s.offers?.includes( 'sleep' ) && s.shows?.construction === undefined && free( s.place ) );
 		return this.find( p, 'doze', ( c ) => c.args.place !== GROUND && free( c.args.place ) ) ?? ( bed === undefined ? undefined : this.toward( p, bed.place, undefined ) )

@@ -227,6 +227,9 @@ export interface BodyKeyDef {
 	id: string;
 	make( sim: Sim, body: Villager ): unknown;
 	fill( saved: unknown, sim: Sim, body: Villager ): unknown;
+	/** what the islander feels of it now: a word (its words `islander.felt.<id>.<word>`), or null
+	 * for nothing; the perceived body holds it under the key's id (agent.ts) */
+	felt?( sim: Sim, body: Villager ): string | null;
 }
 
 /** A state an islander can be in (states.ts): when it holds, from the body alone; what it does to
