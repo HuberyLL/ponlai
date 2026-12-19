@@ -138,7 +138,20 @@ export interface ActivityDef {
 	/** The next step from where the world truly stands, asked each time the islander stands idle at
 	 * it: a walk, an action, or its end. `doing.load` is set to what it is bringing. */
 	step( sim: Sim, body: Villager, doing: ActivityState ): ActivityStep;
-	/** always on the list: never trimmed, set aside by a plan or held back after a failure */
+	/** What of the kind a plan may name, as far as the islander knows, whether or not it can be done
+	 * now: each the first of its arguments, as many as a plan has to settle (a fire and its wood, not
+	 * where the wood comes from). */
+	plans( p: Perception ): readonly ( readonly string[] )[];
+	/** planned without an end it goes on, trip after trip, until nothing of it is left to do; none:
+	 * once is all of it */
+	repeats?: true;
+	/** what a plan's number of pieces counts: those taken at it, or those now in the place it brings
+	 * them to, as far as the islander knows; none: no plan gives it a number of pieces */
+	counts?: 'taken' | ( ( sim: Sim, body: Villager, args: Readonly<Record<string, string>> ) => number );
+	/** the needs an entry of it answers (by id): with one of them critical it is on the list whatever
+	 * the plan says */
+	eases?( p: Perception, choice: ActivityChoice ): readonly string[];
+	/** always on the list: never trimmed, left out by a plan or held back after a failure */
 	always?: true;
 }
 
@@ -363,6 +376,13 @@ export function isNeed( id: unknown ): id is string {
 export function itemKind( id: unknown ): ItemDef | undefined {
 
 	return ITEMS.find( ( i ) => i.id === id );
+
+}
+
+/** The needs an item answers when used, by id. */
+export function answersOf( item: string | undefined ): string[] {
+
+	return Object.keys( ( item !== undefined && itemKind( item )?.answers ) || {} );
 
 }
 

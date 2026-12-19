@@ -1,7 +1,7 @@
 import { buildingOf, isBuilt } from '../buildings.ts';
 import { bagOf, count, itemCount } from '../items.ts';
 import { buildingKind, register } from '../registry.ts';
-import { feed, supplyOf, supplyRoom, takesMore } from '../supply.ts';
+import { feed, storedOf, supplyOf, supplyRoom, takesMore } from '../supply.ts';
 import type { BuildingState, Items } from '../types.ts';
 import { comingTo } from '../work.ts';
 import { BAG, DONE, at, carried, doAt, failed, fits, go, load, places } from './carrying.ts';
@@ -59,7 +59,15 @@ register( { options: [
 		},
 	} ), marked: true },
 ], activities: [ {
-	id: 'feed', args: [ 'place', 'item', 'from' ],
+	id: 'feed', args: [ 'place', 'item', 'from' ], repeats: true,
+	plans: ( p ) => p.seen.filter( ( s ) => s.shows?.supply !== undefined ).flatMap( ( { place, shows } ) => Object.keys( p.supplies[ shows!.supply as string ] ?? {} ).map( ( item ) => [ place, item ] ) ),
+	// (what it holds, in pieces of the item, the one being used up among them)
+	counts: ( sim, _body, { place, item } ) => {
+
+		const b = buildingOf( sim.state, place ), runs = b && buildingKind( b.kind )?.runs;
+		return runs ? Math.ceil( storedOf( b ) / supplyOf( item, runs.supply ) ) : 0;
+
+	},
 	list: ( p ) => p.seen.flatMap( ( { place, shows } ) => {
 
 		if ( shows?.supply === undefined ) return [];
@@ -75,7 +83,7 @@ register( { options: [
 		const { place, item, from } = doing.args, b = buildingOf( sim.state, place ), runs = b && buildingKind( b.kind )?.runs;
 		if ( doing.did.feed ) return DONE;
 		if ( ! b || ! runs ) return failed( `${ place } is gone` );
-		const each = supplyOf( item, runs.supply ), takes = Math.floor( supplyRoom( b ) / each ), have = count( body.bag, item );
+		const each = supplyOf( item, runs.supply ), takes = Math.min( doing.left ?? Infinity, Math.floor( supplyRoom( b ) / each ) ), have = count( body.bag, item );
 		if ( takes <= 0 ) return failed( `${ place } has no room for another ${ item }` );
 		if ( from !== BAG && ! doing.did.take ) {
 

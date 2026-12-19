@@ -4,6 +4,7 @@ import { room } from './items.ts';
 import { distance } from './maths.ts';
 import { buildingKind, isUnaware } from './registry.ts';
 import type { Sim } from './Sim.ts';
+import { isPressed } from './needs.ts';
 import type { MindReason, Vec2, Villager, Wake } from './types.ts';
 
 // What reaches an islander of what happens: which events, what it keeps of them, and being woken.
@@ -38,6 +39,11 @@ import type { MindReason, Vec2, Villager, Wake } from './types.ts';
 // RECENT_KEPT, and have the mind asked at once (Wake.mind), where its agent has one
 // (agent.ts `Agent.think`).
 //
+// How often the mind is asked for a reason of its own (`wakeMind`): a wish to think does not count
+// within SETTLED game seconds of a new plan, unless a need is at its critical line (`pressed`), and
+// no such reason is taken up twice within SETTLED, nor while the mind is at it already. The player's
+// words and a wish to speak are never held back.
+//
 // Whose death an islander perceived they know for good (`knownDead`), past the events they keep.
 //
 // A store is open only to someone at it, who then remembers what it held (`seeStores`,
@@ -49,6 +55,10 @@ export const EARSHOT = 15;
 export const SIGHT = 20;
 /** the recent events an islander keeps, the oldest forgotten (first value) */
 export const RECENT_KEPT = 30;
+
+/** how long a new plan is left to itself, and a reason to think is not repeated (game seconds: a
+ * minute on screen; first value) */
+export const SETTLED = 60 * 60;
 
 type Sense = 'self' | 'given' | 'heard' | 'seen' | 'known';
 
@@ -69,6 +79,7 @@ const PERCEIVED: Readonly<Record<SimEventKind, { by: readonly Sense[]; quiet?: r
 	stopped: { by: [ 'seen' ] },
 	finished: { by: [ 'self' ] },
 	planned: { by: [ 'self' ] },
+	fulfilled: { by: [ 'self' ] },
 	wrote: { by: [ 'self' ], quiet: [ 'self' ] },
 	overran: { by: [ 'self' ], quiet: [ 'self' ] },
 	thought: { by: [ 'self' ], quiet: [ 'self' ] },
@@ -91,14 +102,23 @@ export function isAware( v: Readonly<Villager> ): boolean {
 /** A new islander's: nothing to be asked yet. */
 export function newWake(): Wake {
 
-	return { due: false, asked: false, after: 0, mind: [], thinking: [], mindAfter: 0 };
+	return { due: false, asked: false, after: 0, mind: [], thinking: [], mindAfter: 0, minded: {}, settled: 0 };
 
 }
 
-/** The islander's mind is to be asked, for a reason (once for each). */
-export function wakeMind( v: Villager, why: MindReason ): void {
+/** The islander's mind is to be asked, for a reason (once for each), unless it is too soon for that
+ * one (see the header). */
+export function wakeMind( sim: Sim, v: Villager, why: MindReason ): void {
 
-	if ( ! v.wake.mind.includes( why ) ) v.wake.mind.push( why );
+	const { wake } = v, { tick } = sim.state.systems.clock;
+	if ( why === 'think' && isPressed( v.needs ) ) why = 'pressed';
+	if ( why !== 'spoken-to' && why !== 'speak' ) {
+
+		if ( wake.mind.length + wake.thinking.length > 0 || tick < ( wake.minded[ why ] ?? - Infinity ) + SETTLED || ( why === 'think' && tick < wake.settled ) ) return;
+		wake.minded[ why ] = tick;
+
+	}
+	if ( ! wake.mind.includes( why ) ) wake.mind.push( why );
 
 }
 
@@ -150,7 +170,7 @@ export function perceiveEvent( sim: Sim, e: SimEvent ): void {
 		v.recent.push( forMind ? { event: e, unread: true } : { event: e, ...again( v, e ) } );
 		forget( v );
 		if ( e.kind === 'died' ) v.knownDead.push( e.who );
-		if ( forMind ) wakeMind( v, 'spoken-to' );
+		if ( forMind ) wakeMind( sim, v, 'spoken-to' );
 		if ( quiet?.includes( sense ) || ( sense === 'known' && ! isAware( v ) ) || ( e.kind === 'finished' && e.outcome === 'interrupted' ) ) continue;
 		v.wake.due = true;
 

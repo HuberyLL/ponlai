@@ -29,7 +29,8 @@ import { LOCALES, SOURCE_LOCALE, matchLocale, type Locale } from './locales.ts';
 //   zh-CN.json (i18next.d.ts), so a key that is not there fails the type check. A list's row names
 //   its words by its id (`building.hut.name`), so a new row is a row in data/ and its words here.
 // - Values go in by name (`{{place}}`); the order and the words around them are the language's.
-//   `{{n, chinese}}` writes a whole number in Chinese numerals (第十二日), and a count by which a
+//   `{{n, chinese}}` writes a whole number in Chinese numerals (第十二日), `{{n, counted}}` how many of
+//   something (两回), and a count by which a
 //   language's words change goes in as `count`, its forms as i18next's plural keys (`_one`, `_other`;
 //   Chinese has one form, so its key has no suffix). A variant by context is `_own` and the like.
 // - Lists are joined by `list.and` (、) and clauses by `list.then` (，), never by a character in code.

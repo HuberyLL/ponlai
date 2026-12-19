@@ -30,9 +30,11 @@ import type { ActionCall, ActionResult, EntityId, Items, Mind, MindReason, SimSy
 //
 // - `choose`: what to do now, as one of the things on the list (Perception `can`: activities.ts),
 //   by its id. With it, or instead of it, it may have the islander's mind asked (`mind`: to say
-//   something, or to think).
+//   something, or to think). An agent with a mind (`think`) has the islander held to the plan that
+//   mind made: the list is the plan's (activities.ts).
 // - `think` (an agent without a mind has none): the mind's, asked when the player spoke to the
-//   islander or its own choice was to speak or think. It answers with calls of the mind's tools:
+//   islander, its own choice was to speak or think, nothing of its plan is left to do, or something
+//   of it could not be done (types.ts MindReason). It answers with calls of the mind's tools:
 //   say something (actions.ts), rewrite the plan or a document (mind.ts). It never moves the body.
 //
 // When each is asked: senses.ts and Sim.ts (`ask`, `think`). Neither waits for the other.
@@ -189,8 +191,8 @@ export function perceive( sim: Sim, body: Villager ): Perception {
 
 }
 
-// what it perceives, without the list made from it
-function sense( sim: Sim, body: Villager ): Perception {
+/** What an islander perceives, without the list made from it (`can`). */
+export function sense( sim: Sim, body: Villager ): Perception {
 
 	const places = placesFor( sim, body );
 	const here = placesAt( sim, body, places );

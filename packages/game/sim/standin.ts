@@ -43,7 +43,7 @@ export class StandInAgent implements Agent {
 		// (what it is doing may be the answer already: the meal it is fetching)
 		const answers = ( c: Choice ) => Object.keys( p.answers ).some( ( need ) => ( p.body[ need ] as number ) <= CRITICAL_NEED && c.gives !== undefined && c.gives in p.answers[ need ] );
 		if ( doing && doing.does !== 'wait' && ( ! pressing || pressing.does === doing.does || answers( doing ) ) ) return { id: doing.id };
-		const next = pressing ?? this.need( p, NEED_MAX ) ?? this.sleep( p, TIRED ) ?? this.warm( p ) ?? this.work( p ) ?? this.putAway( p ) ?? p.can.find( ( c ) => c.id === 'wait long' );
+		const next = pressing ?? this.need( p, NEED_MAX ) ?? this.sleep( p, TIRED ) ?? this.warm( p ) ?? this.work( p ) ?? this.putAway( p ) ?? p.can.find( ( c ) => c.id === 'wait' );
 		return next ? { id: doing?.does === next.does && next.does === 'wait' ? doing.id : next.id } : {};
 
 	}
@@ -90,7 +90,7 @@ export class StandInAgent implements Agent {
 	// 3
 	private warm( p: Perception ): Choice | undefined {
 
-		return this.fire( p ) ? this.toFire( p ) ?? p.can.find( ( c ) => c.id === 'wait long' ) : undefined;
+		return this.fire( p ) ? this.toFire( p ) ?? p.can.find( ( c ) => c.id === 'wait' ) : undefined;
 
 	}
 

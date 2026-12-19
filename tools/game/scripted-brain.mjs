@@ -16,11 +16,15 @@ const drawn = ( read, of ) => createHash( 'sha256' ).update( JSON.stringify( rea
 const pick = ( list, x ) => list[ Math.floor( x * list.length ) ];
 const later = ( read ) => new Promise( ( resolve ) => setTimeout( resolve, 5 + 40 * drawn( read, 'late' ) ) );
 
+/** how seldom each likelihood is high */
+const OFTEN = { speak: 4, think: 8, drop: 4 };
+
 export async function decide( request ) {
 
 	await later( request );
-	const choice = pick( Object.keys( request.questions.next.criteria ), drawn( request, 'next' ) );
-	return { choices: { next: { choice, probabilities: { [ choice ]: 1 } } }, nouls: { speak: drawn( request, 'speak' ) ** 4, think: drawn( request, 'think' ) ** 8 }, model: JEV, usage: { input: 1000, output: 0 } };
+	const { next, ...likely } = request.questions, choice = next && pick( Object.keys( next.criteria ), drawn( request, 'next' ) );
+	const nouls = Object.fromEntries( Object.keys( likely ).map( ( name ) => [ name, drawn( request, name ) ** OFTEN[ name ] ] ) );
+	return { choices: next ? { next: { choice, probabilities: { [ choice ]: 1 } } } : {}, nouls, model: JEV, usage: { input: 1000, output: 0 } };
 
 }
 
@@ -29,7 +33,7 @@ export async function write( { model: _, ...read } ) {
 	await later( read );
 	const { may, tools: { write } } = read, kind = drawn( read, 'what' ), words = `words ${ Math.floor( drawn( read, 'words' ) * 1e6 ) }`, calls = [];
 	calls.push( { tool: 'say', args: kind < 0.5 ? { words } : { words, to: pick( may.to, drawn( read, 'to' ) ) } } );
-	if ( kind > 0.6 ) calls.push( { tool: 'plan', args: { text: words, first: [ pick( may.entries, kind ) ], not: [ pick( may.entries, drawn( read, 'not' ) ) ] } } );
+	if ( kind > 0.3 ) calls.push( { tool: 'plan', args: { text: words, tasks: [ 'first', 'second', 'third' ].map( ( n ) => ( { what: pick( may.entries, drawn( read, n ) ), amount: 1 + Math.floor( 9 * drawn( read, `${ n } many` ) ) } ) ) } } );
 	if ( kind > 0.8 ) calls.push( { tool: 'write', args: { document: pick( write.schema.properties.document.enum, drawn( read, 'document' ) ), text: words } } );
 	return { calls, text: '', usage: { input: 3000, cached: 0, stored: 0, output: 100 } };
 

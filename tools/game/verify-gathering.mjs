@@ -274,15 +274,15 @@ function storyA( world, { agent, fault } = {} ) {
 }
 
 /** an agent that only waits */
-const idle = { choose: () => ( { id: 'wait long' } ) };
+const idle = { choose: () => ( { id: 'wait' } ) };
 /** an agent of which one islander walks between the others and the site, doing nothing, and the
  * others stand */
 const wanderer = { choose: ( p, who ) => {
 
-	if ( who !== 'v1' ) return { id: 'wait long' };
+	if ( who !== 'v1' ) return { id: 'wait' };
 
 	const to = p.can.filter( ( c ) => c.does === 'goto' ), last = p.recent.findLast( ( r ) => r.event.kind === 'finished' && r.event.does === 'goto' )?.event.args.place;
-	return { id: ( to.find( ( c ) => c.args.place !== last ) ?? to[ 0 ] )?.id ?? 'wait short' };
+	return { id: ( to.find( ( c ) => c.args.place !== last ) ?? to[ 0 ] )?.id ?? 'wait' };
 
 } };
 /** an agent that asks for the first building's work wherever it stands, again and again */

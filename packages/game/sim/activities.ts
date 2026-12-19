@@ -1,9 +1,11 @@
 import { ACTIONS, run, stopAction } from './actions.ts';
 import type { Perception } from './agent.ts';
-import { activityDef, activityDefs } from './registry.ts';
+import { CRITICAL_NEED, isPressed } from './needs.ts';
+import { activityDef, activityDefs, needs } from './registry.ts';
 import type { ActivityChoice, ActivityStep } from './registry.ts';
+import { wakeMind } from './senses.ts';
 import type { Sim } from './Sim.ts';
-import type { ActionResult, ActivityState, Plan, Villager } from './types.ts';
+import type { ActionResult, ActivityState, Task, Villager } from './types.ts';
 
 // The activities: what an islander can do now as a list of concrete things, and carrying one out.
 //
@@ -23,12 +25,16 @@ import type { ActionResult, ActivityState, Plan, Villager } from './types.ts';
 //   branch ground'), so it stays the same from one list to the next, and the beginning of an id
 //   names a group ('feed campfire1', 'fell').
 // - An activity that could not be done is left out for COOLING game seconds (`Villager.couldNot`).
-// - The islander's plan then removes the entries it sets aside and moves forward those it puts
-//   first (`planned`; mind.ts), each by an id or the beginning of one. What names nothing on the
-//   list is passed over.
+// - An islander with a mind (agent.ts `Agent.think`) is held to its plan (mind.ts; `planned`). Its
+//   list is what the plan sets out to do and can be done now, in the plan's order; then what the
+//   player asked for; then, with a need at its critical line, what the kinds say answers it
+//   (registry.ts ActivityDef `eases`); then what is under way; then waiting. What else could be
+//   done is not on it. So a rule here says what is on the list, and never which of it is done: that
+//   is the agent's to choose. A plan that narrows what there is to choose from, and at most names
+//   one thing as next, is after JEV-Star (arXiv 2609.27331). One without a mind has the whole list.
 // - Past LIST_MOST entries it is trimmed (`trimmed`): the kind with the most entries loses its
 //   last, again and again (those the player asked for after the others), so no kind is ever
-//   crowded out by another. What the plan puts first and what is under way are not trimmed.
+//   crowded out by another. What the plan names and what is under way are not trimmed.
 // - What is under way is on it, marked `doing`: picking it goes on with it. A kind that declares
 //   itself `always` there (waiting) is never removed, so the list is never empty.
 //
@@ -45,6 +51,20 @@ import type { ActionResult, ActivityState, Plan, Villager } from './types.ts';
 // (Villager.activity), saved, so a loaded game goes on with it. One over in an instant (a thing put
 // down, sleep with nothing to sleep off) has the next asked for only PACE game seconds after it
 // began, so an agent that picks such things without end is not asked without end.
+//
+// How far a plan has come (`review`): a thing to do (types.ts Task) is over, off the list for good
+// and an event (events.ts `fulfilled`), once it has come as far as the plan said: done so many
+// times, or so many pieces (what a kind's pieces are it says itself: ActivityDef `counts`). Without
+// either, once for a kind that is whole in one doing, and for one that goes on (`repeats`) when
+// nothing of it is left to do. What others may have seen to already (pieces that are in a place, or
+// nothing left to do) counts only once all before it in the plan is over: feeding the fire in the
+// evening is not over because it burns high at noon.
+//
+// Going on (`goesOn`): while what is under way has not come that far (or is what the player asked
+// for, and some of it is left), its next trip begins where the last one ended, with nobody asked and
+// no event: one trip is not a thing that ends. With a need at its critical line each trip's end asks
+// what to do. A plan's thing that could not be done, with nothing else of it open, has the mind asked
+// (senses.ts `stuck`).
 
 /** how long an activity that could not be done is not offered again (game seconds: half a minute
  * on screen) */
@@ -63,6 +83,8 @@ export interface Choice extends ActivityChoice {
 	id: string;
 	does: string;
 	doing?: true;
+	/** the thing of the plan it belongs to (types.ts Task `what`) */
+	planned?: string;
 }
 
 /** An activity's id: its kind, then its arguments in their order. */
@@ -79,6 +101,9 @@ export function isNamed( entry: string, id: string ): boolean {
 
 }
 
+/** Whether the islanders have minds now, which hold them to their plans. */
+const minded = ( sim: Sim ) => sim.agent?.think !== undefined;
+
 // every activity that can be done now as the islander knows it, less those it has just failed at
 function open( body: Villager, p: Perception, tick: number ): Choice[] {
 
@@ -91,27 +116,61 @@ function open( body: Villager, p: Perception, tick: number ): Choice[] {
 
 	}
 
+	return list;
+
+}
+
+// those with the one under way first, marked
+function withDoing( body: Villager, list: readonly Choice[] ): Choice[] {
+
 	const doing = body.activity;
-	if ( ! doing ) return list;
+	if ( ! doing ) return [ ...list ];
 	const id = activityId( doing.does, doing.args ), same = list.find( ( c ) => c.id === id );
 	return [ { ...( same ?? { id, does: doing.does, args: { ...doing.args } } ), doing: true }, ...list.filter( ( c ) => c !== same ) ];
 
 }
 
-/** A list as a plan leaves it (see the header). */
-export function planned( list: readonly Choice[], plan: Plan ): Choice[] {
+// how many more pieces a thing of the plan wants; undefined: the plan gives it no number
+function piecesLeft( sim: Sim, body: Villager, { what, amount, got }: Task ): number | undefined {
 
-	const left = list.filter( ( c ) => activityDef( c.does )?.always || ! plan.not.some( ( entry ) => isNamed( entry, c.id ) ) );
-	const first = plan.first.flatMap( ( entry ) => left.filter( ( c ) => isNamed( entry, c.id ) ) );
-	return [ ...new Set( [ ...first, ...left ] ) ];
+	if ( amount === undefined ) return undefined;
+	const [ does, ...values ] = what.split( ' ' ), def = activityDef( does ), counts = def?.counts;
+	if ( ! def || counts === undefined ) return undefined;
+	return amount - ( counts === 'taken' ? got : counts( sim, body, Object.fromEntries( values.map( ( value, i ) => [ def.args[ i ], value ] ) ) ) );
+
+}
+
+// the thing of the plan an activity is done for: the first still to do that names it
+const taskOf = ( sim: Sim, body: Villager, id: string ) => minded( sim ) ? body.mind.plan.tasks.find( ( t ) => ! t.over && isNamed( t.what, id ) ) : undefined;
+
+/** A list as a mind's plan leaves it (see the header). */
+export function planned( sim: Sim, body: Villager, p: Perception, list: readonly Choice[] ): Choice[] {
+
+	const out = new Map<string, Choice>(), add = ( c: Choice ) => {
+
+		if ( ! out.has( c.id ) ) out.set( c.id, c );
+
+	};
+	for ( const task of body.mind.plan.tasks ) {
+
+		if ( task.over || ( piecesLeft( sim, body, task ) ?? 1 ) <= 0 ) continue;
+		for ( const c of list ) if ( isNamed( task.what, c.id ) ) add( { ...c, planned: task.what } );
+
+	}
+	const critical = needs().map( ( { id } ) => id ).filter( ( id ) => ( p.body[ id ] as number ) <= CRITICAL_NEED );
+	for ( const c of list ) if ( c.asked ) add( c );
+	for ( const c of list ) if ( activityDef( c.does )?.eases?.( p, c ).some( ( need ) => critical.includes( need ) ) ) add( c );
+	for ( const c of list ) if ( c.doing ) add( c );
+	for ( const c of list ) if ( activityDef( c.does )?.always ) add( c );
+	return [ ...out.values() ];
 
 }
 
 /** A list cut to at most `most` entries (see the header). */
-export function trimmed( list: readonly Choice[], plan: Plan, most = LIST_MOST ): Choice[] {
+export function trimmed( list: readonly Choice[], most = LIST_MOST ): Choice[] {
 
 	const left = [ ...list ];
-	const kept = ( c: Choice ) => c.doing || activityDef( c.does )?.always || plan.first.some( ( entry ) => isNamed( entry, c.id ) );
+	const kept = ( c: Choice ) => c.doing || activityDef( c.does )?.always || c.planned !== undefined;
 	while ( left.length > most ) {
 
 		const counts = new Map<string, number>();
@@ -128,10 +187,38 @@ export function trimmed( list: readonly Choice[], plan: Plan, most = LIST_MOST )
 
 }
 
+// what an islander can do now, from what it perceives, as its plan leaves it
+function choices( sim: Sim, body: Villager, p: Perception ): Choice[] {
+
+	const list = withDoing( body, open( body, p, sim.state.systems.clock.tick ) );
+	return minded( sim ) ? planned( sim, body, p, list ) : list;
+
+}
+
 /** What an islander can do now, from what it perceives, as its plan leaves it and trimmed. */
 export function choicesFor( sim: Sim, body: Villager, p: Perception ): Choice[] {
 
-	return trimmed( planned( open( body, p, sim.state.systems.clock.tick ), body.mind.plan ), body.mind.plan );
+	return trimmed( choices( sim, body, p ) );
+
+}
+
+/** Whether an entry is resting with nothing to do: what is always there, and not of the plan. */
+export const isRest = ( c: Choice ): boolean => activityDef( c.does )?.always === true && c.planned === undefined;
+
+/** What an islander has at hand: what is under way, unless that is only resting. */
+export const atHand = ( list: readonly Choice[] ): Choice | undefined => list.find( ( c ) => c.doing && ! isRest( c ) );
+
+/** Whether an islander's plan gives it something to do now, or it is at something. Not so, its mind
+ * is to be asked (Sim.ts `ask`). */
+export function hasToDo( list: readonly Choice[] ): boolean {
+
+	return atHand( list ) !== undefined || list.some( ( c ) => c.planned !== undefined );
+
+}
+
+function begin( sim: Sim, body: Villager, { does, args }: Pick<Choice, 'does' | 'args'> ): void {
+
+	body.activity = { does, args: { ...args }, since: sim.state.systems.clock.tick, did: {}, ran: false, misses: 0 };
 
 }
 
@@ -139,14 +226,24 @@ export function choicesFor( sim: Sim, body: Villager, p: Perception ): Choice[] 
  * or why not. One under way stays under way when it is picked again. */
 export function choose( sim: Sim, body: Villager, id: string, p: Perception ): ActionResult {
 
-	const choice = planned( open( body, p, sim.state.systems.clock.tick ), body.mind.plan ).find( ( c ) => c.id === id );
+	const choice = choices( sim, body, p ).find( ( c ) => c.id === id );
 	if ( ! choice ) return { ok: false, reason: `${ id } cannot be done now` };
 	if ( choice.doing ) return { ok: true, value: `goes on: ${ id }` };
 	interruptActivity( sim, body, `chose ${ id }` );
 	stopAction( sim, body );
-	body.activity = { does: choice.does, args: { ...choice.args }, since: sim.state.systems.clock.tick, did: {}, ran: false, misses: 0 };
+	begin( sim, body, choice );
 	sim.emit( { kind: 'chose', tick: sim.state.systems.clock.tick, who: body.id, does: choice.does, args: { ...choice.args } } );
 	return { ok: true, value: id };
+
+}
+
+// what came of an activity told to the plan's thing it was done for
+function credit( task: Task | undefined, doing: ActivityState, done: boolean ): void {
+
+	if ( ! task ) return;
+	task.got += doing.got ?? 0;
+	delete doing.got;
+	if ( done ) task.did ++;
 
 }
 
@@ -160,19 +257,61 @@ function finish( sim: Sim, body: Villager, doing: ActivityState, outcome: 'done'
 
 }
 
+/** What of an islander's plan has come as far as it was to is over (see the header); `list`: what
+ * can be done now, left out when the islander is to be asked what it perceives. */
+export function review( sim: Sim, body: Villager, p: Perception, list = withDoing( body, open( body, p, sim.state.systems.clock.tick ) ) ): void {
+
+	// (whether all before it is over)
+	let turn = true;
+	for ( const task of body.mind.plan.tasks ) {
+
+		if ( task.over ) continue;
+		const def = activityDef( task.what.split( ' ' )[ 0 ] ), left = piecesLeft( sim, body, task );
+		const over = left !== undefined ? left <= 0 && ( turn || task.did > 0 )
+			: ! def?.repeats || task.times !== undefined ? task.did >= ( task.times ?? 1 )
+				: turn && task.did > 0 && ! list.some( ( c ) => isNamed( task.what, c.id ) );
+		if ( over ) {
+
+			task.over = true;
+			sim.emit( { kind: 'fulfilled', tick: sim.state.systems.clock.tick, who: body.id, what: task.what } );
+
+		} else turn = false;
+
+	}
+
+}
+
+// the end of a trip: whether the next begins by itself (see the header)
+function goesOn( sim: Sim, body: Villager, doing: ActivityState, know: () => Perception ): boolean {
+
+	const id = activityId( doing.does, doing.args ), p = know(), list = open( body, p, sim.state.systems.clock.tick );
+	review( sim, body, p, list );
+	if ( isPressed( body.needs ) ) return false;
+	const next = list.find( ( c ) => c.id === id );
+	if ( ! next || ! ( next.asked || taskOf( sim, body, id ) ) ) return false;
+	begin( sim, body, next );
+	return true;
+
+}
+
 /** The activity under way ends because something else takes the islander over: another activity, a
  * call from outside one (agent.ts `act`), its death. Its action is the caller's to stop. */
 export function interruptActivity( sim: Sim, body: Villager, reason: string ): void {
 
-	if ( body.activity ) finish( sim, body, body.activity, 'interrupted', reason );
+	const doing = body.activity;
+	if ( ! doing ) return;
+	credit( taskOf( sim, body, activityId( doing.does, doing.args ) ), doing, false );
+	finish( sim, body, doing, 'interrupted', reason );
 
 }
 
-/** The next step of the activity under way, while no action of it runs (see the header). */
-export function stepActivity( sim: Sim, body: Villager ): void {
+/** The next step of the activity under way, while no action of it runs (see the header); `know`:
+ * what the islander perceives, asked for at a trip's end. */
+export function stepActivity( sim: Sim, body: Villager, know: () => Perception ): void {
 
 	const doing = body.activity;
 	if ( ! doing || body.action || body.path ) return;
+	const def = activityDef( doing.does )!, id = activityId( doing.does, doing.args );
 	let hurdle: string | null = null;
 	if ( doing.ran ) {
 
@@ -183,6 +322,7 @@ export function stepActivity( sim: Sim, body: Villager ): void {
 			doing.misses = 0;
 			const what = last.call.tool === 'do' ? ( last.call.args as { action: string } ).action : last.call.tool;
 			if ( what !== 'go' ) doing.did[ what ] = ( doing.did[ what ] ?? 0 ) + 1;
+			if ( def.counts === 'taken' && last.call.tool === 'do' ) doing.got = ( doing.got ?? 0 ) + ( ( last.call.args as { count?: number } ).count ?? 1 );
 
 		} else {
 
@@ -193,17 +333,17 @@ export function stepActivity( sim: Sim, body: Villager ): void {
 
 	}
 
-	const step: ActivityStep = activityDef( doing.does )!.step( sim, body, doing );
+	const task = taskOf( sim, body, id ), left = task && piecesLeft( sim, body, task );
+	delete doing.left;
+	if ( left !== undefined ) doing.left = left - ( doing.got ?? 0 );
+	let step: ActivityStep = doing.left !== undefined && doing.left <= 0 ? { end: 'done' } : def.step( sim, body, doing );
+	if ( ! ( 'end' in step ) && hurdle !== null && ( doing.misses >= MISSES || JSON.stringify( step ) === JSON.stringify( body.last!.call ) ) ) step = { end: 'failed', reason: hurdle };
 	if ( 'end' in step ) {
 
+		credit( task, doing, step.end === 'done' );
+		if ( step.end === 'done' && minded( sim ) && goesOn( sim, body, doing, know ) ) return;
 		finish( sim, body, doing, step.end, step.end === 'failed' ? hurdle ?? step.reason : step.end === 'interrupted' ? step.reason : undefined );
-		return;
-
-	}
-
-	if ( hurdle !== null && ( doing.misses >= MISSES || JSON.stringify( step ) === JSON.stringify( body.last!.call ) ) ) {
-
-		finish( sim, body, doing, 'failed', hurdle );
+		if ( step.end === 'failed' && task && ! open( body, know(), sim.state.systems.clock.tick ).some( ( c ) => isNamed( task.what, c.id ) ) ) wakeMind( sim, body, 'stuck' );
 		return;
 
 	}

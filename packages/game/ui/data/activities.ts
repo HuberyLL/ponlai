@@ -20,11 +20,11 @@ export interface Naming {
 	place( place: string | undefined ): string;
 }
 
-/** An activity in a sentence. Its kind's row of the catalogue (`activity`), one for each use, way
- * and length, and for each source, where they read apart; without a row, its id. */
+/** An activity in a sentence. Its kind's row of the catalogue (`activity`), one for each use and way,
+ * and for each source, where they read apart; without a row, its id. */
 export function activitySentence( { lookup, t }: Words, { does, args }: { does: string; args: Readonly<Record<string, string>> }, naming: Naming ): string {
 
-	const id = activityId( does, args ), how = args.use ?? args.way ?? args.length;
+	const id = activityId( does, args ), how = args.use ?? args.way;
 	const source = args.from === undefined || args.from === BAG || args.from === GROUND ? args.from : 'store';
 	const row = ( kind: string ) => `activity.${ does }.${ source === undefined ? kind : how === undefined ? source : `${ kind }.${ source }` }`;
 	const kind = args.place === undefined ? undefined : naming.resource( args.place ), y = args.way === undefined ? undefined : yieldOf( kind ?? args.place, args.way );

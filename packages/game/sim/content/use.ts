@@ -1,4 +1,4 @@
-import { itemKind, itemKinds, register } from '../registry.ts';
+import { answersOf, itemKind, itemKinds, register } from '../registry.ts';
 import { BAG, DONE, carried, fetch, fits, places } from './carrying.ts';
 
 // Using an item as an activity: eating, drinking, one piece of it, from wherever it is.
@@ -10,6 +10,8 @@ import { BAG, DONE, carried, fetch, fits, places } from './carrying.ts';
 
 register( { activities: [ {
 	id: 'use', args: [ 'item', 'use', 'from' ],
+	plans: () => itemKinds().flatMap( ( { id: item, uses } ) => Object.keys( uses ).map( ( use ) => [ item, use ] ) ),
+	eases: ( _p, { gives } ) => answersOf( gives ),
 	list: ( p ) => itemKinds().flatMap( ( { id: item, uses } ) => Object.keys( uses ).flatMap( ( use ) =>
 		[ ...( carried( p, item ) > 0 ? [ BAG ] : [] ), ...( fits( p, item ) ? places( p, item ) : [] ) ].map( ( from ) => ( { args: { item, use, from }, gives: item } ) ) ) ),
 	step: ( sim, body, { args: { item, use, from }, did } ) => {
