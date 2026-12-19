@@ -43,6 +43,9 @@ import type { ToolText } from './Models.ts';
 //   nobody has talked for a while, which a language model would open every talk with. Its options
 //   are the sentences the player reads on his card, so nothing means one thing to the one and
 //   another to the other.
+//   An option that undoes what he did just before says so (`mind.undo`): with nothing to do, the
+//   model put a load down and picked it up again for hours, and "I have just put it down" alone
+//   did not stop it.
 // - Several places of a kind are numbered alike wherever he reads of them.
 // - What the plan sets aside or puts first he names in words too: a kind of thing to do (`group`)
 //   or one thing on his list. Gathering names all it gives: a small model that set it aside did not
@@ -50,6 +53,8 @@ import type { ToolText } from './Models.ts';
 // - What has no words of its own (a kind of event, a state, a reason) is left out, and an item or a
 //   building shows its id, as in the interface.
 
+/** up to how long ago is just now (minutes) */
+const JUST_NOW = 10;
 /** the last events the decision model reads */
 const RECENT_FOR_CHOICE = 10;
 /** how much of a need is left (0..100) above which he feels it no more than so; below them all, as
@@ -207,7 +212,7 @@ class Telling {
 	private when( time: RecentEvent[ 'time' ] ): string {
 
 		const { day, hour } = time, now = this.p.time, minutes = this.ago( time );
-		if ( minutes <= 10 ) return this.say( 'when.now' );
+		if ( minutes <= JUST_NOW ) return this.say( 'when.now' );
 		if ( minutes <= 60 ) return this.say( 'when.lately' );
 		const days = now.day - day;
 		return this.say( `when.${ [ 'today', 'yesterday', 'before' ][ days ] ?? 'long' }`, { part: this.hour( hour ) } );
@@ -453,7 +458,18 @@ class Telling {
 		const { answers, called } = this.p;
 		const notes = [ c.doing ? this.say( 'option.doing' ) : '', c.asked ? this.say( 'option.asked', { player: called.player } ) : '', this.words.lookup( `mind.option.${ c.does }`, '' ) ];
 		if ( c.gives !== undefined ) for ( const need in answers ) if ( answers[ need ][ c.gives ] ) notes.push( this.say( `answers.${ need }` ) );
+		notes.push( this.undoes( c ) );
 		return notes.filter( Boolean ).join( this.words.t( 'list.then' ) ) || null;
+
+	}
+
+	// what is told of an entry that undoes what he did just before, to the same thing (the catalogue
+	// has the pairs); without it, one with nothing to do put a load down and picked it up for hours
+	private undoes( { does, args }: Choice ): string {
+
+		const last = this.p.recent.filter( ( { event } ) => event.kind === 'finished' && event.who === this.p.self.id ).at( - 1 );
+		if ( last?.event.kind !== 'finished' || last.event.outcome !== 'done' || last.event.args.item !== args.item || this.ago( last.time ) > JUST_NOW ) return '';
+		return this.words.lookup( `mind.undo.${ last.event.does }_${ does }`, '' );
 
 	}
 

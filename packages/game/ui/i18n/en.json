@@ -963,6 +963,10 @@
 			"sleep": "rests me",
 			"feed": "a fire burns only while it has wood"
 		},
+		"undo": {
+			"drop_pick": "I have just put it down: picking it up again undoes that",
+			"pick_drop": "I have just picked it up: putting it down again undoes that"
+		},
 		"group": {
 			"use": "eating and drinking",
 			"take": "gathering and felling",

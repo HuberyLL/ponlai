@@ -58,6 +58,7 @@ const FAULTS = [
 	[ 'reading', 'brain/Reading.ts', 'this.words.lookup( `mind.unit.${ id }`', 'String( n ) + this.words.lookup( `mind.unit.${ id }`', /a number/ ],
 	[ 'reading', 'brain/Reading.ts', '( this.p.seen.find( ( s ) => s.place === id ) ?? this.p.work.find( ( w ) => w.place === id ) )?.kind ?? id.replace( /[:\\d].*$/, \'\' )', 'id', /names an id/ ],
 	[ 'reading', 'brain/Reading.ts', 'id === \'player\' ? this.p.called.player', 'id === \'player\' ? id', /names an id|never reads/ ],
+	[ 'back', 'brain/Reading.ts', 'last.event.args.item !== args.item || ', '', /undoes the last thing/ ],
 	[ 'reading', 'brain/Reading.ts', 'matchLocale( p.language ) ?? SOURCE_LOCALE', 'SOURCE_LOCALE', /in another language/ ],
 	[ 'words', 'sim/content/condition.ts', 'id: \'chilled\'', 'id: \'clammy\'', /no words for/ ],
 	[ 'back', 'brain/Reading.ts', 'for ( let n = 2; out.has( one ); n ++ ) one = this.words.t( \'build.copy\', { name, n } );', '', /told apart/ ],
@@ -232,6 +233,16 @@ const parts = {
 			assert.ok( done.ok && a.mind.plan.not[ 0 ] !== label, `a plan of ${ label } is taken: ${ done.reason }` );
 
 		}
+		// what undoes the thing just done says so, for that thing alone and only just after
+		const noted = ( item, ago ) => {
+
+			const q = r.perceive( sim, a ), drops = [ 'coconut', 'branch' ].map( ( x ) => q.can.find( ( c ) => c.does === 'drop' && c.args.item === x ) );
+			const { time } = q;
+			q.recent = [ { time: { ...time, hour: time.hour - ago }, event: { kind: 'finished', tick: 0, who: a.id, does: 'pick', args: { item, from: 'ground' }, outcome: 'done' } } ];
+			return Object.values( r.wordsReading.decide( q, drops ).request.questions.next.criteria ).map( Boolean );
+
+		};
+		assert.deepEqual( [ noted( 'branch', 0 ), noted( 'coconut', 0 ), noted( 'branch', 2 ) ], [ [ false, true ], [ true, false ], [ false, false ] ], 'what undoes the last thing done says so' );
 		// what a plan names reads as it was chosen
 		assert.ok( r.wordsReading.write( r.perceive( sim, a ), [] ).prompt.includes( labels.at( - 1 ) ), 'and reads back as it was named' );
 		// what he is at is told, whatever his plan has since taken off the list
