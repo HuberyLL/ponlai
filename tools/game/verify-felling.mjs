@@ -24,7 +24,8 @@
 //    marked; no chest. Within two days the pines are felled and the culms taken by hand (felled) and
 //    the bed built (bed). The logs and culms not built in lie in piles, none carried at a day's end
 //    and none in a chest (heavy stays). Once it is built, someone sleeps in it, and nobody lies down
-//    to sleep on the ground while it is free (asleep in it). Over the ten days nobody is critical
+//    to sleep on the ground while it is free (asleep in it). Over the ten days a need at its
+//    critical line is answered (as verify-gathering's: woken, a meal or a drink within the hour)
 //    and nobody loops (as verify-gathering's: a refused call repeated, walks with nothing done
 //    between, what was taken put back). Again with two chests built beside the bed: the same holds
 //    (a chests).
@@ -39,9 +40,13 @@
 // g. A site short of one of its kinds: a bed placed and only the clumps nearest it that give its
 //    culms marked, two days. Its culms are brought though nothing gives its logs, for which it
 //    still waits (brought); nobody critical, no loop.
+// w. No fire and no bed: two hours into an islander's first sleep on the ground, its thirst is set
+//    to its critical line. It wakes at once, drinks within the hour and lies down again (critical,
+//    woken).
 //
 // Planted faults: each expectation is shown to fail. The story is played again with one fault made
 // by hand or an agent that breaks it (an agent that never drinks, one that never sleeps in a bed,
+// one that sleeps on through thirst,
 // one that keeps logs in its bag, a need set below its line, a pine taken by hand while unmarked, a
 // log put in the site by hand, a size step skipped, a loaded game's generator nudged, a sapling
 // stood under a pile, one that sees only the first kind a site lacks), and must be reported by its
@@ -68,7 +73,8 @@ import { BED_CULMS, BED_LOGS } from '../../packages/game/sim/content/bed.ts';
 import { CULM_REGROW, PINE_REGROW, PINE_SIZES, lengthsOf, logsOf } from '../../packages/game/sim/content/fell.ts';
 import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
 import { OLD_AGE } from '../../packages/game/sim/health.ts';
-import { HOUR, placeFirst, run, supply, without, worldInput } from './game-steps.mjs';
+import { CRITICAL_NEED } from '../../packages/game/sim/needs.ts';
+import { HOUR, placeFirst, run, supply, unanswered, without, worldInput } from './game-steps.mjs';
 
 const DAY = SECONDS_PER_GAME_DAY;
 const USAGE = 'usage: node tools/game/verify-felling.mjs [--world 2:small] (see the header)';
@@ -139,8 +145,8 @@ function heldIn( sim ) {
 function always( events ) {
 
 	const found = [];
-	const need = events.find( ( e ) => e.kind === 'need' );
-	if ( need ) found.push( { check: 'critical', text: `${ need.who }'s ${ need.need } at its line at ${ ( need.tick / HOUR ).toFixed( 1 ) } h` } );
+	// (a need at its line is answered: woken, and a meal or a drink: game-steps.mjs `unanswered`)
+	for ( const u of unanswered( events ) ) found.push( { check: 'critical', text: `${ u.who }'s ${ u.need } at its line at ${ ( u.tick / HOUR ).toFixed( 1 ) } h: ${ u.text }` } );
 	const died = events.find( ( e ) => e.kind === 'died' && e.cause !== OLD_AGE );
 	if ( died ) found.push( { check: 'critical', text: `${ died.who } died of ${ died.cause } at ${ ( died.tick / HOUR ).toFixed( 1 ) } h` } );
 	const last = new Map();
@@ -495,6 +501,44 @@ class OneKind extends StandInAgent {
 
 }
 
+// ------------------------------------------------------------------ w: woken by thirst
+
+function storyW( { agent } = {} ) {
+
+	const sim = game( agent ), v = sim.state.villagers[ 0 ];
+	// two hours into its first sleep (no fire, no bed: on the ground in the open), thirst at its line
+	let since = - 1, set = - 1;
+	const events = play( sim, 2 * DAY, { fault: ( s, t ) => {
+
+		if ( set >= 0 ) return;
+		if ( v.activity?.does !== 'doze' ) since = - 1;
+		else if ( since < 0 ) since = t;
+		else if ( t - since === 2 * HOUR ) {
+
+			set = sim.state.systems.clock.tick;
+			sim.setNeed( v.id, 'hydration', CRITICAL_NEED - 1 );
+
+		}
+
+	} } );
+	const list = always( events );
+	if ( set < 0 ) return { list: [ { check: 'woken', text: `${ v.id } never slept two hours` } ], text: 'never slept' };
+	const after = ( does ) => events.find( ( e ) => e.kind === 'finished' && e.who === v.id && e.does === does && e.tick >= set );
+	const woke = after( 'doze' ), drank = events.find( ( e ) => e.kind === 'finished' && e.who === v.id && e.does === 'consume' && e.outcome === 'done' && e.tick >= set );
+	const slept = events.find( ( e ) => e.kind === 'chose' && e.who === v.id && e.does === 'doze' && drank && e.tick > drank.tick );
+	if ( ! slept ) list.push( { check: 'woken', text: `${ v.id } did not lie down again after it drank` } );
+	return { list, text: `${ v.id } thirsty at its line ${ at( sim, set ) } asleep: woke after ${ woke ? woke.tick - set : '-' } s, drank after ${ drank ? ( ( drank.tick - set ) / 60 ).toFixed( 0 ) : '-' } min, slept again after ${ slept ? ( ( slept.tick - set ) / 60 ).toFixed( 0 ) : '-' } min` };
+
+}
+
+// a stand-in that sleeps on whatever its needs say (the fault for w)
+const sleepsOn = { choose: ( p, who ) => {
+
+	const doing = p.can.find( ( c ) => c.doing );
+	return doing?.does === 'doze' ? { id: doing.id } : new StandInAgent().choose( p, who );
+
+} };
+
 // ------------------------------------------------------------------ the island's stories
 
 const stories = [ [ 'a', () => storyA() ], [ 'a chests', () => storyA( { chests: 2 } ) ], [ 'b', () => storyB() ], [ 'g', () => storyG() ] ];
@@ -511,7 +555,7 @@ if ( world ) {
 	process.exit( 0 );
 
 }
-for ( const [ story, tell ] of [ [ 'd', () => storyD() ] ] ) {
+for ( const [ story, tell ] of [ [ 'd', () => storyD() ], [ 'w', () => storyW() ] ] ) {
 
 	const result = tell();
 	console.log( `${ story } on ${ name }: ${ result.text }` );
@@ -525,7 +569,8 @@ for ( const [ story, tell ] of [ [ 'd', () => storyD() ] ] ) {
 
 	caught( 'a', 'asleep in it', storyA( { agent: grounded, days: 4 } ).list );
 	caught( 'a', 'heavy stays', storyA( { days: DAYS, fault: ( sim, t ) => t === DAY - 10 && ( sim.state.villagers[ 0 ].bag.log = 1 ) } ).list );
-	caught( 'a', 'critical', storyA( { days: 1, fault: ( sim, t ) => t === 100 && sim.setNeed( 'v1', 'satiety', 10 ) } ).list );
+	caught( 'a', 'critical', storyA( { days: 1, agent: without( ( c ) => c.does === 'consume' ), fault: ( sim, t ) => t === 100 && sim.setNeed( 'v1', 'satiety', 10 ) } ).list );
+	caught( 'w', 'critical', storyW( { agent: sleepsOn } ).list );
 	caught( 'a chests', 'critical', storyA( { chests: 2, days: DAYS, agent: without( ( c ) => c.does === 'consume' ) } ).list );
 	caught( 'b', 'unmarked stay', storyB( { fault: ( sim, t ) => t === 100 && ( sim.resources.amounts[ sim.resources.list.find( ( r ) => r.kind === 'pine' ).id ] = { left: 0, bears: {}, next: {} } ) } ).list );
 	caught( 'b', 'waits', storyB( { fault: ( sim, t ) => t === 100 && ( sim.state.buildings[ 0 ].items.log = 1 ) } ).list );

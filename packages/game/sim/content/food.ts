@@ -27,7 +27,7 @@ export const SATIETY_COLD = 0.03;
 export const STARVING_HARM = 20;
 
 register( {
-	needs: [ { id: 'satiety', start: 80, perDay: SATIETY_PER_DAY, coldCost: SATIETY_COLD, fromLand: true } ],
+	needs: [ { id: 'satiety', start: 80, perDay: SATIETY_PER_DAY, felt: { fine: 70, slight: 45, strong: CRITICAL_NEED, very: 5 }, coldCost: SATIETY_COLD, fromLand: true } ],
 	states: [ { id: 'hungry', holds: ( v ) => v.needs.satiety <= CRITICAL_NEED, effects: { walk: HUNGRY_WALK, ...allWork( HUNGRY_WORK ) },
 		harm: { while: ( v ) => v.needs.satiety <= 0, perDay: STARVING_HARM, cause: 'starvation' } } ],
 } );

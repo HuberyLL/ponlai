@@ -576,7 +576,7 @@ function play( gait, pose, DAY, { facesWay = true, startsFromRest = true, blends
 	read.seated = Math.hypot( drawn.x - seat.x, drawn.z - seat.z );
 	walk( { tool: 'go', args: { place: chest.site.id } } );
 	// asleep on the ground (sleepy enough to fall asleep), then sent off as it wakes
-	v.needs.energy = 40;
+	v.needs.energy = 25;
 	read.lie = work( { tool: 'do', args: { action: 'sleep', place: 'ground' } }, 6, 'LieDown', { posture: 'lie' } );
 	walk( { tool: 'go', args: { place: pine.id } } );
 	// asleep on a bed: stepping up onto its deck (a spot a little off the body, facing along the

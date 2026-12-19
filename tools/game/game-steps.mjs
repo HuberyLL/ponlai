@@ -1,7 +1,8 @@
 // The steps the CPU-only game checks play a game with, without building a world: a world's island
 // built as the page builds it (`worldInput`), the game hour (`HOUR`), the open ground farthest from
 // a point (`farthestOpen`), one action played to its end (`run`), a building placed (`placeFirst`),
-// a site given its materials (`supply`) and an agent some things are kept from (`without`).
+// a site given its materials (`supply`), an agent some things are kept from (`without`), and the
+// needs fallen to their critical line that were left there (`unanswered`).
 // game-fixture.mjs passes them on beside the page's world; a check that plays another world imports
 // them from here, so a process builds one world.
 import { assert } from '../kit/assert-count.mjs';
@@ -95,5 +96,31 @@ export function supply( sim, id ) {
 export function without( test, agent = new StandInAgent() ) {
 
 	return { choose: ( p, who ) => agent.choose( { ...p, can: p.can.filter( ( c ) => ! test( c, who ) ) }, who ) };
+
+}
+
+/** How long a need fallen to its critical line may wait for a meal or a drink, and a sleeper at the
+ * line to wake (game seconds). */
+export const ANSWER = HOUR, WAKE = 60;
+
+/** The needs that fell to their critical line and were left there, from a game's events: a sleeper
+ * still asleep WAKE seconds later, or no meal or drink (a `consume` done) within ANSWER. A need at
+ * its line is no fault in itself: the body is asked then, asleep or awake (agent.ts), and a night
+ * without a fire is long and chilly, so one may wake thirsty or be woken by thirst; the fault is a
+ * body that does not answer. A line met within ANSWER of the last event is not judged. */
+export function unanswered( events ) {
+
+	const doing = new Map(), found = [], end = events.length ? events[ events.length - 1 ].tick : 0;
+	events.forEach( ( e, i ) => {
+
+		if ( e.kind === 'chose' ) doing.set( e.who, e.does );
+		else if ( e.kind === 'finished' && doing.get( e.who ) === e.does ) doing.delete( e.who );
+		if ( e.kind !== 'need' || e.tick + ANSWER > end ) return;
+		const later = events.slice( i + 1 ).filter( ( x ) => x.kind === 'finished' && x.who === e.who && x.tick <= e.tick + ANSWER );
+		if ( doing.get( e.who ) === 'doze' && ! later.some( ( x ) => x.does === 'doze' && x.tick <= e.tick + WAKE ) ) found.push( { who: e.who, need: e.need, tick: e.tick, text: 'slept on' } );
+		else if ( ! later.some( ( x ) => x.does === 'consume' && x.outcome === 'done' ) ) found.push( { who: e.who, need: e.need, tick: e.tick, text: `ate or drank nothing within ${ ANSWER / HOUR } h` } );
+
+	} );
+	return found;
 
 }

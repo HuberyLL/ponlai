@@ -14,8 +14,8 @@ import { SLEEP_PER_DAY, sleepOption } from './sleep.ts';
 // ground), for one sleeper at a time: while someone sleeps in it, it is not open and refuses
 // another. Off the ground on a deck of culms the sleep is deeper: it gives back energy BED_SLEEP
 // times as fast as the bare ground (a first value), with the same first cycle of light sleep and
-// the same need to be sleepy first (sleep.ts), so a night's loss of sixteen hours awake is made up
-// in about five and a half hours instead of eight. It does not change the warmth: the rules read
+// the same need to be sleepy first (sleep.ts), so what fourteen hours awake took is made up in
+// about seven hours instead of ten. It does not change the warmth: the rules read
 // the air alone (warmth.ts), which has no term for the ground under a sleeper.
 
 /** the bed blocks a disc this wide (m, radius): its 2 x 0.9 m frame's half diagonal */

@@ -60,7 +60,7 @@ export const COCONUT_REGROW = 4 * 3600;
 const COCONUT = { hydration: COCONUT_WATER, satiety: COCONUT_FOOD } as const;
 
 register( {
-	needs: [ { id: 'hydration', start: 80, perDay: HYDRATION_PER_DAY, heatCost: HYDRATION_HEAT, fromLand: true } ],
+	needs: [ { id: 'hydration', start: 80, perDay: HYDRATION_PER_DAY, felt: { fine: 70, slight: 45, strong: CRITICAL_NEED, very: 5 }, heatCost: HYDRATION_HEAT, fromLand: true } ],
 	states: [ { id: 'thirsty', holds: ( v ) => v.needs.hydration <= CRITICAL_NEED, effects: { walk: THIRSTY_WALK, ...allWork( THIRSTY_WORK ) },
 		harm: { while: ( v ) => v.needs.hydration <= 0, perDay: PARCHED_HARM, cause: 'dehydration' } } ],
 	items: [ { id: 'coconut', weight: COCONUT_WEIGHT, answers: COCONUT, uses: { drink: ( body ) => {

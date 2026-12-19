@@ -157,23 +157,27 @@ rested or until they do something else. Nothing makes them sleep and no hour is 
 rules read energy and how long one has slept, never the clock. Staying up costs slower work, then
 health (`packages/game/sim/content/sleep.ts`).
 
-- Only someone sleepy can fall asleep: at 45 energy or below, where the body feels sleepy, eleven
-  hours awake from rested. Above it, sleep is not among what they can do, only rest, as a store
+- Only someone sleepy can fall asleep: at 30 energy or below, where the body feels sleepy,
+  fourteen hours awake from rested. Above it, sleep is not among what they can do, only rest, as a store
   with no room offers no storing. Once asleep, they sleep on until rested.
 - Asleep, energy stops falling, and a sleep gives back more the deeper it is. It starts light and
-  deepens evenly over its first ninety minutes, one sleep cycle, then gives about 11 an hour on the
-  ground. So a short sleep gives little and every sleep pays its first cycle once: one long sleep
-  is worth more than the same hours in pieces. Eight hours on the ground give back exactly what
-  sixteen hours awake took.
+  deepens evenly over its first ninety minutes, one sleep cycle, then gives about 7.6 an hour on
+  the ground. So a short sleep gives little and every sleep pays its first cycle once: one long
+  sleep is worth more than the same hours in pieces.
+- The rate is set by the day: waking rested, staying up until sleepy and sleeping on the ground
+  until rested takes 24 hours, fourteen awake and ten asleep, though nothing reads the clock.
 - The best way to sleep under these rules is once or twice a day, for a long time: sleeping four
   times a day or more leaves at least an hour less awake (`tools/game/verify-sleep.mjs`).
 
 A body that sleeps cold rests more slowly: chilled, at three quarters of the rate; cold, at half
-(`packages/game/sim/content/condition.ts`).
+(`packages/game/sim/content/condition.ts`). A night on the ground without a fire is chilly, so
+the same sleep takes over thirteen hours, and hunger and thirst fall all the while: one may wake
+thirsty. Thirst or hunger at its critical line asks the body even asleep, so one is woken by it,
+drinks or eats and lies down again. Sleeping by a lit fire is what keeps the night at ten hours.
 
 A bed is a building of four logs and three culms that one islander at a time sleeps in. Off the
-ground it gives energy back half as fast again, after the same light first cycle, so a night's loss
-is made up in about five and a half hours instead of eight (`packages/game/sim/content/bed.ts`).
+ground it gives energy back half as fast again, after the same light first cycle, so a night's sleep
+takes about seven hours instead of ten (`packages/game/sim/content/bed.ts`).
 The air alone decides warmth, so a bed does not change it.
 
 ## Pressure
@@ -566,7 +570,9 @@ islander may have a language model of their own.
 
 - Nothing in the code prefers one action to another, and no rule chooses for the islander.
 - Everything the models read is in the first person, in the islander's own words and the language
-  the game began in. What is felt is told as a person would tell it, never as a number.
+  the game began in. What is felt is told as a person would tell it, never as a number. Each
+  need has its own grades of feeling, registered with it: energy feels sleepy where sleep can
+  begin, at 30; hunger and thirst feel strong from 45 down.
 - All the wording is in the catalogues (`packages/game/ui/i18n/`, `islander`).
 
 The brain runs in the play tool ([Play tool](../reference/play-game.md#trying-the-brain)). The game's
