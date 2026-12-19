@@ -22,4 +22,5 @@ import './carry.ts';
 import './goto.ts';
 import './person.ts';
 import './wait.ts';
+import './actions.ts';
 import './condition.ts';

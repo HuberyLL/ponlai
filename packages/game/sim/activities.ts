@@ -5,7 +5,7 @@ import { activityDef, activityDefs, needs } from './registry.ts';
 import type { ActivityChoice, ActivityDef, ActivityStep } from './registry.ts';
 import { wakeMind } from './senses.ts';
 import type { Sim } from './Sim.ts';
-import type { ActionResult, ActivityState, Task, Villager } from './types.ts';
+import type { ActionResult, ActivityState, Items, Task, Villager } from './types.ts';
 
 // The activities: what an islander can do now as a list of concrete things, and carrying one out.
 //
@@ -107,7 +107,8 @@ export interface Choice extends ActivityChoice {
 /** An activity's id: its kind, then its arguments in their order. */
 export function activityId( does: string, args: Readonly<Record<string, string>> ): string {
 
-	return [ does, ...( activityDef( does )?.args ?? Object.keys( args ) ).map( ( name ) => args[ name ] ) ].join( ' ' );
+	// (an argument left out is no part of it)
+	return [ does, ...( activityDef( does )?.args ?? Object.keys( args ) ).map( ( name ) => args[ name ] ).filter( ( value ) => value !== undefined ) ].join( ' ' );
 
 }
 
@@ -121,8 +122,17 @@ export function isNamed( entry: string, id: string ): boolean {
 /** Whether the islanders have minds now, which hold them to their plans. */
 const minded = ( sim: Sim ) => sim.agent?.think !== undefined;
 
-// every activity there is something of to do now, as the islander knows it
-const there = ( p: Perception ): Choice[] => activityDefs().flatMap( ( def ) => def.list( p ).map( ( choice ) => ( { id: activityId( def.id, choice.args ), does: def.id, ...choice } ) ) );
+// every activity there is something of to do now, as the islander knows it: the body's actions for
+// one with a mind (`actions`), the plan's activities for one without
+const there = ( p: Perception, actions = false ): Choice[] => activityDefs().filter( ( def ) => ( def.content !== undefined ) === actions ).flatMap( ( def ) => def.list( p ).map( ( choice ) => ( { id: activityId( def.id, choice.args ), does: def.id, ...choice } ) ) );
+
+/** Whether a row of an islander's action pool is open to its body: neither the content nor that
+ * kind of action of it is disabled (types.ts Mind `disabled`). */
+export const isEnabled = ( disabled: readonly string[], content: string, does: string ): boolean => ! disabled.includes( content ) && ! disabled.includes( `${ content } ${ does }` );
+
+/** The content an entry is about (registry.ts ActivityDef `content`), for one of the body's
+ * actions; undefined for an activity of the plan's lists. */
+export const contentOf = ( c: Pick<Choice, 'does' | 'args'> ): string | undefined => activityDef( c.does )?.content?.( c.args );
 
 // those of them it has not just failed at
 const open = ( body: Villager, list: readonly Choice[], tick: number ): Choice[] => list.filter( ( c ) => activityDef( c.does )!.always || ( body.couldNot[ c.id ] ?? 0 ) <= tick );
@@ -225,11 +235,12 @@ export function trimmed( list: readonly Choice[], most = LIST_MOST ): Choice[] {
 
 }
 
-// what an islander can do now, from what it perceives, as its plan leaves it
+// what an islander can do now, from what it perceives: with a mind, the body's actions its pool has
+// open; without, the plan's activities
 function choices( sim: Sim, body: Villager, p: Perception ): Choice[] {
 
-	const list = withDoing( body, open( body, there( p ), sim.state.systems.clock.tick ) );
-	return minded( sim ) ? planned( sim, body, p, list ) : list;
+	if ( minded( sim ) ) return withDoing( body, open( body, there( p, true ), sim.state.systems.clock.tick ).filter( ( c ) => isEnabled( body.mind.disabled, contentOf( c )!, c.does ) ) );
+	return withDoing( body, open( body, there( p ), sim.state.systems.clock.tick ) );
 
 }
 
@@ -259,6 +270,22 @@ export function hasToDo( list: readonly Choice[] ): boolean {
 function begin( sim: Sim, body: Villager, { does, args }: Pick<Choice, 'does' | 'args'> ): void {
 
 	body.activity = { does, args: { ...args }, since: sim.state.systems.clock.tick, did: {}, ran: false, misses: 0 };
+	if ( activityDef( does )?.content ) body.activity.bag = { ...body.bag };
+
+}
+
+// what came into the bag and went out of it since an action began, by item: none when nothing did
+function changed( body: Villager, doing: ActivityState ): Items | undefined {
+
+	if ( ! doing.bag ) return undefined;
+	const out: Items = {};
+	for ( const item of new Set( [ ...Object.keys( doing.bag ), ...Object.keys( body.bag ) ] ) ) {
+
+		const n = ( body.bag[ item ] ?? 0 ) - ( doing.bag[ item ] ?? 0 );
+		if ( n !== 0 ) out[ item ] = n;
+
+	}
+	return Object.keys( out ).length > 0 ? out : undefined;
 
 }
 
@@ -321,7 +348,8 @@ export function creditSoFar( sim: Sim, body: Villager ): void {
 
 function finish( sim: Sim, body: Villager, doing: ActivityState, outcome: 'done' | 'failed' | 'interrupted', reason?: string ): void {
 
-	const tick = sim.state.systems.clock.tick, event = { kind: 'finished' as const, tick, who: body.id, does: doing.does, args: doing.args, outcome };
+	const tick = sim.state.systems.clock.tick, moved = changed( body, doing );
+	const event = { kind: 'finished' as const, tick, who: body.id, does: doing.does, args: doing.args, outcome, ...moved && { changed: moved }, ...doing.bag && { since: doing.since }, ...doing.bag && doing.got && { got: doing.got } };
 	body.activity = null;
 	if ( outcome !== 'interrupted' ) body.wake.after = Math.max( body.wake.after, doing.since + PACE );
 	if ( outcome === 'failed' ) body.couldNot[ activityId( doing.does, doing.args ) ] = tick + COOLING;
@@ -411,7 +439,7 @@ export function stepActivity( sim: Sim, body: Villager, know: () => Perception )
 	if ( 'end' in step ) {
 
 		credit( task, doing, step.end === 'done' );
-		if ( step.end === 'done' && minded( sim ) && goesOn( sim, body, doing, task, know ) ) return;
+		if ( step.end === 'done' && minded( sim ) && ! def.content && goesOn( sim, body, doing, task, know ) ) return;
 		finish( sim, body, doing, step.end, step.end === 'failed' ? hurdle ?? step.reason : step.end === 'interrupted' ? step.reason : undefined );
 		if ( step.end === 'failed' && task && ! open( body, there( know() ), sim.state.systems.clock.tick ).some( ( c ) => isNamed( task.what, c.id ) ) ) wakeMind( sim, body, 'stuck' );
 		return;

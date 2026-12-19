@@ -1,93 +1,72 @@
-import { activityId, isNamed } from '../sim/activities.ts';
+import { contentOf } from '../sim/activities.ts';
 import type { Choice } from '../sim/activities.ts';
 import type { Perception, RecentEvent, SeenPlace, ToolCall } from '../sim/agent.ts';
 import { ATTRIBUTES, PEAK } from '../sim/attributes.ts';
-import { DOCUMENTS, DOCUMENT_MOST, PLAN_MOST, PLAN_TASKS } from '../sim/mind.ts';
-import { weightOfKind } from '../sim/items.ts';
+import { timeOf } from '../sim/clock.ts';
+import type { GameTime } from '../sim/clock.ts';
+import type { SimEvent } from '../sim/events.ts';
+import { DOCUMENTS, DOCUMENT_MOST, INTENT_MOST } from '../sim/mind.ts';
 import { CRITICAL_NEED } from '../sim/needs.ts';
-import type { TaskGiven } from '../sim/schema.ts';
-import { activityDef, activityDefs, buildingKind, itemKinds, needs, yieldsOf } from '../sim/registry.ts';
-import type { ActivityState, Items, Task } from '../sim/types.ts';
+import { activityDef, activityDefs, buildingKind, itemKinds, needs, yieldOf, yieldsOf } from '../sim/registry.ts';
+import type { Items } from '../sim/types.ts';
 import { activitySentence } from '../ui/data/activities.ts';
 import type { Naming } from '../ui/data/activities.ts';
 import { wordsIn } from '../ui/i18n/catalogue.ts';
 import type { Words } from '../ui/i18n/catalogue.ts';
 import { SOURCE_LOCALE, matchLocale } from '../ui/i18n/locales.ts';
 import type { Reading } from './Brain.ts';
-import type { DecideRequest } from './Jev.ts';
 import type { ToolText } from './Models.ts';
 
 // What an islander reads, in his own words: what he perceives put into the first person, both ways.
 //
-// What the two models read (Brain.ts Reading), put together from what one islander perceives
-// (sim/agent.ts) and the catalogues' `mind` words, in the language the game's islanders think in;
-// and what they answer, put back into the game's ids. No wording is here, only which words when.
+// What the body and the brain read (Brain.ts Reading), put together from what one islander perceives
+// (sim/agent.ts) and the catalogue's words (`islander`, and the `mind` words they share), in the
+// language the game's islanders think in; and what the brain answers, put back into the game's ids.
+// No wording is here, only which words when.
 //
-// The language model goes on from what it reads in the same voice, so everything it reads is the
-// islander's own: "I am a little cold", never "you are an islander who is cold". After OpenLife
-// (Masumori et al. 2026, arXiv 2606.31046), whose agents read files they wrote themselves, with the
-// assistant's framing taken away.
+// Everything is the islander's own voice: "I am a little cold", never "you are an islander who is
+// cold", as the language model goes on from what it reads in the voice it reads (after OpenLife,
+// Masumori et al. 2026, arXiv 2606.31046, whose agents read files they wrote themselves, with the
+// assistant's framing taken away). Each side knows what it is: the body that it picks one action
+// at a time and hands talking and deciding to the brain (`body.role`); the brain that the body does
+// what its intent says, word for word (`brain.role`).
 //
-// - What he reads says what is so, and never what to do about it. So it says what there is to eat
-//   and drink here: a small model not told so set the coconuts aside, went to the fire for water
-//   and all but died of thirst.
-// - What he feels and sees is told as a person would, never as a number: how hungry in five words,
-//   how many in three (one, a few, a lot), how often in two (some times, many), when by the part
-//   of the day.
-// - The language model reads who he is, his three documents, his plan, how things are now and what
-//   has happened. The player's words he has not answered yet stand last of it, whatever came after
-//   them. Of his plan he reads what is left of it: what is over is among what has happened, so one
-//   who writes it out again does not set out on that afresh. What it keeps standing he reads apart,
-//   each with whether it is short now, and, when all of it is done, that it is (`plan`).
-// - It comes in the order it changes, since a vendor charges little for a beginning it has just read
-//   (Models.ts): the tools, word for word the same at any moment, then who he is, then his
-//   documents (`papers`), then the rest. So what a plan may name stands on the page, not in the
-//   tools, where a list that changes each time had the whole read afresh.
-// - One line of his own follows, what he stopped for: the player waits for his answer, he is about
-//   to speak, he has no plan or nothing left of it can be done now, something of it did not work
-//   out, or he thinks (`page`). Without it a small model now and then takes the pages for a file
-//   someone handed it and asks what to do with them; and one who wished to speak, not told so, says
-//   nothing and wishes it again a moment later. One who plans is not urged to fill his day: a plan
-//   that is done has nobody asked (sim/activities.ts `planStanding`), so what is to be kept up he
-//   plans as standing (`keep`), and with nothing to do he rests.
-// - The decision model reads his plan, how things are now and the last few things that happened
-//   (RECENT_FOR_CHOICE), since what has no part in a question misleads it; it alone reads that
-//   nobody has talked for a while, which a language model would open every talk with. Its options
-//   are the sentences the player reads on his card, so nothing means one thing to the one and
-//   another to the other. Below his plan it reads which one thing is to be done now by it, the first
-//   that can be (`plan.next`): naming one, and leaving the choice to the model, is after JEV-Star
-//   (arXiv 2609.27331). With his plan done it reads that, and whether that is something to stop
-//   and think about is its own question (`ask.think`), not the rules'.
-// - What he is at is told with what it is good for (that it quenches thirst), as an option is: without
-//   it a decision model asked whether to put work down left off fetching the drink he thirsted for.
-// - Several places of a kind are numbered alike wherever he reads of them.
-// - What he plans he names in words too, off the page: what each kind of activity says a plan may
-//   name (sim/registry.ts ActivityDef `plans`), as the card has it, or, where a plan leaves
-//   something open (where the wood comes from), in words of its own (`task`).
-// - What has no words of its own (a kind of event, a state, a reason) is left out, and an item or a
-//   building shows its id, as in the interface.
+// - What he reads says what is so, never what to do about it. What can be counted by eye is told in
+//   numbers (what he carries, what a store holds and when he last saw it, what lies about, what a
+//   site still lacks, what an action brought in); what he feels is told in words, as a person feels
+//   it.
+// - Every line of what happened carries its fixed time (day and minute), never "just now", so what
+//   he read before reads the same the next time.
+// - The body reads its intent, the last few things that happened one by one (BODY_RECENT: it has to
+//   know the step it just took), and how things are now; it is asked one question, which of the
+//   actions it can do now, going on with the one in hand, or thinking (Brain.ts).
+// - The brain reads, from what stays the same to what changes most (Models.ts keeps the beginnings):
+//   who it is and the island as everyone knows it, every content and what it offers (`system`,
+//   word for word the same for every islander); then who he is and what happened, a line each,
+//   steps of his own taken one after another told as one line (`kept`, which only grows); then his
+//   three documents, his intent, what of his pool he disabled, how things are now, what his body can
+//   do now, and why he thinks (`prompt`). A feeling that comes and goes is not a line of what
+//   happened: how he feels is told now, with the last change and when it came.
+// - What others did in sight with what is everyone's (a store, a fire, a site, a hand-over) is among
+//   what happened, with its numbers.
 
-/** up to how long ago is just now (minutes) */
-const JUST_NOW = 10;
-/** the last events the decision model reads */
-const RECENT_FOR_CHOICE = 10;
-/** the share of what it holds above which a fire's wood is told so */
-const FIRE = [ [ 0.9, 'full' ], [ 0.25, 'high' ], [ - 1, 'low' ] ] as const;
+/** the last events the body reads, one by one */
+const BODY_RECENT = 8;
+/** the steps of one's own that one line of the brain's reading tells at most */
+const LINE_STEPS = 6;
+/** the hours each part of the day begins at */
+const HOURS = [ [ 19, 'evening' ], [ 17, 'dusk' ], [ 14, 'afternoon' ], [ 11, 'noon' ], [ 7, 'morning' ], [ 5, 'dawn' ], [ 0, 'night' ] ] as const;
 /** how much of a need is left (0..100) above which he feels it no more than so; below them all, as
  * one who can hardly go on */
 const GRADES = [ [ 70, 'fine' ], [ 45, 'slight' ], [ CRITICAL_NEED, 'strong' ], [ 5, 'very' ] ] as const;
 /** an attribute this far from an ordinary adult's is one he knows himself by */
 const OUTSTANDING = 10;
-/** with nobody's word heard for this long (minutes) it has been quiet */
-const QUIET = 120;
-/** more times than this are many */
-const OFTEN = 4;
-/** the hours each part of the day begins at */
-const HOURS = [ [ 19, 'evening' ], [ 17, 'dusk' ], [ 14, 'afternoon' ], [ 11, 'noon' ], [ 7, 'morning' ], [ 5, 'dawn' ], [ 0, 'night' ] ] as const;
+/** the option ids the body may answer with beside its actions */
+export const GO_ON = 'go on', THINK = 'think';
 /** what the rules' reasons come to, for one who feels them and does not read them */
 const WHY: readonly ( readonly [ RegExp, string ] )[] = [
-	[ /no way|get there/, 'way' ], [ /too heavy|cannot carry/, 'heavy' ], [ /no longer marked/, 'unmarked' ],
-	[ /lies about|no place called pile|holds no |holds 0|no .* in the bag|gives no/, 'none' ], [ /full|no room|holds all/, 'full' ],
+	[ /no way|get there|nothing to go to/, 'way' ], [ /too heavy|cannot carry|fits/, 'heavy' ], [ /no longer marked/, 'unmarked' ],
+	[ /holds no |holds 0|no .* in the bag|nothing here/, 'none' ], [ /full|no room|holds all/, 'full' ],
 	[ /taken|asleep|occupied/, 'taken' ], [ /is gone|no place called/, 'gone' ],
 ];
 
@@ -106,14 +85,21 @@ class Telling {
 		this.words = wordsIn( matchLocale( p.language ) ?? SOURCE_LOCALE );
 		this.naming = {
 			resource: ( place ) => this.isResource( place ) ? this.kindOf( place ) : undefined,
-			marked: ( place, way ) => this.numbered( place, p.work.filter( ( w ) => w.action === way && w.kind === this.kindOf( place ) ).map( ( w ) => w.place ) ),
+			marked: ( place ) => this.kind( this.kindOf( place ) ),
 			place: ( place ) => place === undefined ? '' : this.place( place ),
 		};
 
 	}
 
-	/** words of the catalogue's `mind` part */
+	/** words of the catalogue's `islander` part */
 	say( key: string, values?: Values ): string {
+
+		return this.words.lookup( `islander.${ key }`, '', values );
+
+	}
+
+	/** words of the catalogue's `mind` part, shared with the plan's reading */
+	mind( key: string, values?: Values ): string {
 
 		return this.words.lookup( `mind.${ key }`, '', values );
 
@@ -122,6 +108,12 @@ class Telling {
 	list( names: readonly string[] ): string {
 
 		return names.join( this.words.t( 'list.and' ) );
+
+	}
+
+	private sentences( of: readonly string[] ): string {
+
+		return of.filter( Boolean ).join( this.words.locale === 'zh-CN' ? '' : ' ' );
 
 	}
 
@@ -160,162 +152,176 @@ class Telling {
 
 	}
 
-	// a place's name with its number, when it is one of several
-	private numbered( id: string, same: readonly string[] ): string {
-
-		const name = this.kind( this.kindOf( id ) ), n = same.indexOf( id );
-		return same.length > 1 && n >= 0 ? this.words.t( 'build.copy', { name, n: n + 1 } ) : name;
-
-	}
-
-	/** a place by its id, or a kind of the land's resources by its own */
+	/** a place by its id, a kind of the land's resources by its own, a mark's by the resource it was
+	 * made on */
 	place( id: string ): string {
 
-		const { lookup } = this.words;
+		const { lookup, t } = this.words;
 		if ( this.p.names[ id ] !== undefined ) return this.p.names[ id ];
 		const kind = this.kindOf( id );
+		if ( this.isResource( id ) ) return this.say( 'markedPlace', { place: this.kind( kind ) } );
 		if ( ! buildingKind( kind ) ) return lookup( `place_kind.${ kind }`, kind );
-		const number = ( place: string ) => Number( /\d+$/.exec( place )?.[ 0 ] );
-		return this.numbered( id, this.p.seen.filter( ( s ) => s.kind === kind ).map( ( s ) => s.place ).sort( ( a, b ) => number( a ) - number( b ) ) );
+		const same = this.p.seen.filter( ( s ) => s.kind === kind ).map( ( s ) => s.place ).sort( ( a, b ) => Number( /\d+$/.exec( a )?.[ 0 ] ) - Number( /\d+$/.exec( b )?.[ 0 ] ) );
+		const name = this.kind( kind ), n = same.indexOf( id );
+		return same.length > 1 && n >= 0 ? t( 'build.copy', { name, n: n + 1 } ) : name;
 
 	}
 
-	/** something to do, as the list and the card have it */
+	item( id: string ): string {
+
+		return this.words.lookup( `item.${ id }`, id );
+
+	}
+
+	/** items counted, as many as there are: "5根树枝、2个椰子" */
+	items( items: Items, sign = 1 ): string {
+
+		return this.list( Object.entries( items ).filter( ( [ , n ] ) => n * sign > 0 ).map( ( [ id, n ] ) =>
+			this.say( 'count', { n: Math.abs( n ), unit: this.words.lookup( `mind.unit.${ id }`, this.mind( 'unit.other' ) ), item: this.item( id ) } ) ) );
+
+	}
+
+	/** an action as the body's option and the player's card have it */
 	activity( does: string, args: Readonly<Record<string, string>> ): string {
 
 		return activitySentence( this.words, { does, args }, this.naming );
 
 	}
 
-	// what a mark asks for; `place` a mark's, or its kind alone
-	private asked( place: string, action: string ): string {
+	/** a content by its key, as the pool names it */
+	content( key: string ): string {
 
-		const kind = this.kindOf( place );
-		if ( yieldsOf( kind ).length === 0 ) return this.say( 'now.feed', { place: this.place( place ) } );
-		return this.words.lookup( `activity.take.${ action }`, this.words.t( 'activity.take.other', { place: '', item: '' } ), { place: this.kind( kind ), item: this.item( yieldsOf( kind ).find( ( y ) => y.id === action )?.item ?? '' ) } );
-
-	}
-
-	private item( id: string ): string {
-
-		return this.words.lookup( `item.${ id }`, id );
+		if ( key === 'self' ) return this.say( 'pool.self' );
+		const [ ground, item ] = key.split( ':' );
+		if ( ground === 'ground' && item && itemKinds().some( ( i ) => i.id === item ) ) return this.say( 'pool.ground', { item: this.item( item ) } );
+		if ( itemKinds().some( ( i ) => i.id === key ) ) return this.item( key );
+		return this.place( key );
 
 	}
 
-	private items( items: Items ): string {
+	/** what a kind of action is called in the pool: by its way or use where it has one */
+	verb( does: string, args: Readonly<Record<string, string>> ): string {
 
-		return this.list( Object.entries( items ).filter( ( [ , n ] ) => n > 0 ).map( ( [ id, n ] ) =>
-			this.say( `amount.${ n < 2 ? 'one' : n < 6 ? 'few' : 'many' }`, { unit: this.words.lookup( `mind.unit.${ id }`, this.say( 'unit.other' ) ), item: this.item( id ) } ) ) );
-
-	}
-
-	// ------------------------------------------------------------------ what he reads
-
-	private hour( hour: number ): string {
-
-		return this.say( `hour.${ HOURS.find( ( [ from ] ) => hour >= from )![ 1 ] }` );
+		const how = args.way ?? args.use ?? ( does === 'doze' && args.place === 'ground' ? 'ground' : 'other' );
+		const y = args.way === undefined ? undefined : yieldOf( this.kindOf( args.place ), args.way ), values = { item: this.item( y?.item ?? '' ) };
+		return this.words.lookup( `islander.verb.${ does }.${ how }`, this.words.lookup( `islander.verb.${ does }.other`, does, values ), values );
 
 	}
 
-	// the minutes since
-	private ago( { day, hour, minute }: RecentEvent[ 'time' ] ): number {
+	// ------------------------------------------------------------------ time
 
-		const now = this.p.time;
-		return ( ( now.day - day ) * 24 + now.hour - hour ) * 60 + now.minute - minute;
+	private at( time: GameTime ): string {
 
-	}
-
-	private when( time: RecentEvent[ 'time' ] ): string {
-
-		const { day, hour } = time, now = this.p.time, minutes = this.ago( time );
-		if ( minutes <= JUST_NOW ) return this.say( 'when.now' );
-		if ( minutes <= 60 ) return this.say( 'when.lately' );
-		const days = now.day - day;
-		return this.say( `when.${ [ 'today', 'yesterday', 'before' ][ days ] ?? 'long' }`, { part: this.hour( hour ) } );
+		return this.say( 'time', { day: time.day, clock: `${ String( time.hour ).padStart( 2, '0' ) }:${ String( time.minute ).padStart( 2, '0' ) }` } );
 
 	}
 
-	/** who he is and what the world is, as he has always known it */
+	private tickTime( tick: number ): GameTime {
+
+		return timeOf( tick, this.p.clock.startHour );
+
+	}
+
+	private part( hour: number ): string {
+
+		return this.say( `part.${ HOURS.find( ( [ from ] ) => hour >= from )![ 1 ] }` );
+
+	}
+
+	// how long, from game seconds
+	private lasted( seconds: number ): string {
+
+		const minutes = Math.round( seconds / 60 );
+		return minutes < 60 ? this.say( 'minutes', { n: Math.max( 1, minutes ) } ) : this.say( 'hours', { n: Math.round( minutes / 30 ) / 2 } );
+
+	}
+
+	// ------------------------------------------------------------------ who he is
+
+	/** who he is, as he has always known it */
 	self(): string {
 
-		const { self, called, names, dead } = this.p, { player, people } = called;
-		const known = ( ids: readonly string[] ) => this.list( ids.map( ( id ) => this.say( 'self.other', { name: this.person( id ), sex: this.say( `self.${ this.p.sexes[ id ] }` ) } ) ) );
+		const { self, called, names, dead } = this.p, { people } = called;
+		const known = ( ids: readonly string[] ) => this.list( ids.map( ( id ) => this.mind( 'self.other', { name: this.person( id ), sex: this.mind( `self.${ this.p.sexes[ id ] }` ) } ) ) );
 		const others = known( Object.keys( names ).filter( ( id ) => id !== self.id && ! dead.includes( id ) ) );
-		const build = ATTRIBUTES.map( ( a ) => self.attributes[ a ] >= PEAK + OUTSTANDING ? this.say( `self.more.${ a }` ) : self.attributes[ a ] <= PEAK - OUTSTANDING ? this.say( `self.less.${ a }` ) : '' );
-		const documents = Object.fromEntries( DOCUMENTS.map( ( d ) => [ d, this.say( `document.${ d }` ) ] ) );
+		const build = ATTRIBUTES.map( ( a ) => self.attributes[ a ] >= PEAK + OUTSTANDING ? this.mind( `self.more.${ a }` ) : self.attributes[ a ] <= PEAK - OUTSTANDING ? this.mind( `self.less.${ a }` ) : '' );
 		return [
-			this.sentences( [ this.say( 'self.who', { name: self.name, age: self.age, sex: this.say( `self.${ self.sex }` ) } ), ...build ] ),
-			this.sentences( [ others ? this.say( 'self.born', { people, names: others } ) : this.say( 'self.bornAlone', { people } ), dead.length > 0 ? this.say( 'self.dead', { names: known( dead ) } ) : '' ] ),
-			this.say( 'self.food', { items: this.list( itemKinds().filter( ( { answers } ) => answers ).map( ( { id } ) => this.item( id ) ) ) } ),
-			this.say( 'self.player', { player } ),
-			this.say( 'self.mind' ),
-			this.say( 'self.papers', documents ),
-			this.say( 'self.plan', { player } ),
+			this.sentences( [ this.mind( 'self.who', { name: self.name, age: self.age, sex: this.mind( `self.${ self.sex }` ) } ), ...build ] ),
+			this.sentences( [ others ? this.mind( 'self.born', { people, names: others } ) : this.mind( 'self.bornAlone', { people } ), dead.length > 0 ? this.mind( 'self.dead', { names: known( dead ) } ) : '' ] ),
 		].join( '\n\n' );
 
 	}
 
-	/** his plan's words, what is left of it to do once, what it keeps and whether each is short now,
-	 * and whether all of it is done; empty when there is none. `next`: with what is to be done now by
-	 * it */
-	plan( next = false ): string {
+	// ------------------------------------------------------------------ the island as everyone knows it
 
-		const { text, tasks } = this.p.mind.plan, { wants, done } = this.p.plan, left = tasks.filter( ( t ) => ! t.over && t.keep === undefined );
-		const kept = tasks.flatMap( ( t, i ) => t.keep === undefined ? [] : [ this.say( 'page.entry', { name: this.say( wants[ i ] ? 'plan.short' : 'plan.met', { what: this.task( t ) } ) } ) ] );
-		const first = next ? this.p.can.find( ( c ) => c.planned !== undefined )?.planned : undefined;
-		return [
-			text,
-			left.length > 0 ? [ this.say( 'plan.left' ), ...left.map( ( t ) => this.say( 'page.entry', { name: this.task( t ) } ) ) ].join( '\n' ) : '',
-			kept.length > 0 ? [ this.say( 'plan.kept' ), ...kept ].join( '\n' ) : '',
-			done ? this.say( kept.length > 0 ? 'plan.doneKept' : 'plan.done' ) : '',
-			first === undefined ? '' : this.say( 'plan.next', { what: this.named( first ) } ),
-		].filter( Boolean ).join( '\n' );
+	/** every content of the island and what it offers, in an order that is the same for everyone */
+	table(): string {
+
+		const rows = new Map<string, string[]>(), people = new Set<string>();
+		const order = ( key: string ) => [ key === 'self' ? 9 : itemKinds().some( ( i ) => i.id === key ) ? 8 : this.p.names[ key ] !== undefined ? 7 : key.startsWith( 'ground:' ) ? 6 : yieldsOf( key ).length > 0 ? 2 : this.isResource( key ) ? 3 : 1, key ] as const;
+		for ( const def of activityDefs() ) for ( const entry of def.pool?.( this.p ) ?? [] ) {
+
+			const key = def.content!( entry.args ), verb = this.verb( def.id, entry.args );
+			if ( this.p.names[ key ] !== undefined ) people.add( key );
+			const of = rows.get( key ) ?? [];
+			if ( ! of.includes( verb ) ) of.push( verb );
+			rows.set( key, of );
+
+		}
+		const lines: string[] = [], told = new Set<string>();
+		for ( const key of [ ...rows.keys(), this.p.self.id ].sort( ( a, b ) => { const [ x, m ] = order( a ), [ y, n ] = order( b ); return x - y || m.localeCompare( n ); } ) ) {
+
+			if ( this.p.names[ key ] !== undefined ) {
+
+				// (everyone on one line, the islander among them: the same for all)
+				if ( told.has( 'people' ) ) continue;
+				told.add( 'people' );
+				const all = Object.keys( this.p.names ).filter( ( id ) => ! this.p.dead.includes( id ) );
+				lines.push( this.say( 'table.people', { names: this.people( all ), verbs: this.list( rows.get( [ ...people ][ 0 ] ) ?? [] ) } ) );
+				continue;
+
+			}
+			const many = yieldsOf( key ).length > 0 && ! this.isResource( key );
+			lines.push( this.say( many ? 'table.many' : 'table.row', { name: this.content( key ), verbs: this.list( rows.get( key ) ?? [] ) } ) );
+
+		}
+		return lines.join( '\n' );
+
+	}
+
+	/** what is so of the island for everyone: what can be eaten and drunk, what burns */
+	facts(): string {
+
+		const answers = itemKinds().filter( ( i ) => i.answers ).map( ( i ) => this.say( 'facts.answers', { item: this.item( i.id ), what: this.list( Object.keys( i.answers! ).map( ( need ) => this.mind( `answers.${ need }` ) ) ) } ) );
+		const burns = itemKinds().filter( ( i ) => i.supplies ).map( ( i ) => this.item( i.id ) );
+		return this.sentences( [ ...answers, burns.length > 0 ? this.say( 'facts.burns', { items: this.list( burns ) } ) : '' ] );
 
 	}
 
-	// a thing of the plan, and how far it goes
-	private task( { what, amount, keep, times, got, did }: Task ): string {
-
-		const name = this.named( what ), [ does, ...values ] = what.split( ' ' );
-		if ( amount === undefined && keep === undefined ) return times === undefined ? name : this.say( did > 0 ? 'plan.timesSome' : 'plan.times', { what: name, n: times, did } );
-		const unit = this.words.lookup( `mind.unit.${ this.itemOf( does, values ) }`, this.say( 'unit.other' ) );
-		return keep !== undefined ? this.say( 'plan.keep', { what: name, n: keep, unit } ) : this.say( got > 0 ? 'plan.piecesSome' : 'plan.pieces', { what: name, n: amount, got, unit } );
-
-	}
-
-	// the item a thing of the plan is about
-	private itemOf( does: string, values: readonly string[] ): string | undefined {
-
-		const args = activityDef( does )?.args ?? [], at = args.indexOf( 'item' ), way = args.indexOf( 'way' );
-		return at >= 0 ? values[ at ] : yieldsOf( this.kindOf( values[ args.indexOf( 'place' ) ] ?? '' ) ).find( ( y ) => y.id === values[ way ] )?.item;
-
-	}
-
-	private sentences( of: readonly string[] ): string {
-
-		return of.filter( Boolean ).join( this.words.locale === 'zh-CN' ? '' : ' ' );
-
-	}
+	// ------------------------------------------------------------------ now
 
 	private body(): string[] {
 
-		const { body, time, activity } = this.p, { health } = body;
-		const felt = needs().map( ( { id } ) => {
-
-			const v = body[ id ] as number;
-			return this.say( `need.${ id }.${ GRADES.find( ( [ above ] ) => v > above )?.[ 1 ] ?? 'dying' }` );
-
-		} );
-		felt.push( this.say( `feels.${ body.feels }` ) );
-		if ( health < 80 ) felt.push( this.say( `health.${ health < 25 ? 'dying' : health < 50 ? 'ill' : 'poor' }` ) );
+		const { body, activity } = this.p, { health } = body;
+		const felt = needs().map( ( { id } ) => this.mind( `need.${ id }.${ GRADES.find( ( [ above ] ) => ( body[ id ] as number ) > above )?.[ 1 ] ?? 'dying' }` ) );
+		felt.push( this.mind( `feels.${ body.feels }` ) );
+		if ( health < 80 ) felt.push( this.mind( `health.${ health < 25 ? 'dying' : health < 50 ? 'ill' : 'poor' }` ) );
+		const change = [ ...this.p.recent ].reverse().find( ( r ) => r.event.kind === 'state' );
 		const carries = this.items( body.bag );
 		return [
-			this.say( 'now.time', { hour: this.hour( time.hour ) } ),
-			this.say( 'now.body', { feelings: felt.filter( Boolean ).join( this.words.t( 'list.then' ) ) } ),
+			this.say( 'now.time', { time: this.at( this.p.time ), part: this.part( this.p.time.hour ) } ),
+			this.mind( 'now.body', { feelings: felt.filter( Boolean ).join( this.words.t( 'list.then' ) ) } ),
+			change ? this.say( 'now.change', { time: this.at( change.time ), what: this.stateWords( change.event ) } ) : '',
 			carries ? this.say( 'now.bag', { items: carries } ) : this.say( 'now.bagNone' ),
 			body.loadLimit - body.load < 1 ? this.say( 'now.bagFull' ) : '',
-			activity ? this.doing( activity ) : this.say( 'now.idle' ),
+			activity ? this.say( 'now.doing', { activity: this.activity( activity.does, activity.args ) } ) : this.say( 'now.idle' ),
 		];
+
+	}
+
+	private stateWords( e: SimEvent ): string {
+
+		return e.kind === 'state' ? this.mind( `state.${ e.state }.${ e.on ? 'on' : 'off' }` ) : '';
 
 	}
 
@@ -324,59 +330,53 @@ class Telling {
 		const { seen, names, self, dead } = this.p, near = seen.filter( ( s ) => s.kind === 'person' );
 		const away = Object.keys( names ).filter( ( id ) => id !== self.id && ! dead.includes( id ) && ! near.some( ( s ) => s.place === id ) );
 		return [
-			...near.map( ( s ) => this.say( s.earshot ? 'now.person' : 'now.personOff', { name: this.person( s.place ), doing: this.words.lookup( `mind.seen.${ s.shows?.doing ?? 'idle' }`, this.say( 'seen.other' ) ) } ) ),
-			near.length === 0 ? this.say( 'now.alone' ) : '',
-			away.length > 0 ? this.say( 'now.away', { names: this.people( away ) } ) : '',
+			...near.map( ( s ) => this.mind( s.earshot ? 'now.person' : 'now.personOff', { name: this.person( s.place ), doing: this.words.lookup( `mind.seen.${ s.shows?.doing ?? 'idle' }`, this.mind( 'seen.other' ) ) } ) ),
+			near.length === 0 ? this.mind( 'now.alone' ) : '',
+			away.length > 0 ? this.mind( 'now.away', { names: this.people( away ) } ) : '',
 		];
-
-	}
-
-	// whether there is someone to talk with, and nobody has for a while
-	private quiet(): boolean {
-
-		return this.p.seen.some( ( s ) => s.kind === 'person' && s.earshot && s.shows?.doing !== 'sleep' ) && ! this.p.recent.some( ( r ) => r.event.kind === 'said' && this.ago( r.time ) < QUIET );
 
 	}
 
 	// a finished building that has something to tell: a fire, a store
 	private building( s: SeenPlace ): string {
 
-		const shows = s.shows ?? {}, name = this.place( s.place ), place = s.far ? this.say( 'now.farPlace', { place: name } ) : name;
-		if ( shows.supply !== undefined ) return this.sentences( [ this.say( `fire.${ ! shows.running ? 'out' : FIRE.find( ( [ from ] ) => ( shows.stored as number ) > from * ( shows.most as number ) )![ 1 ] }`, { place } ), shows.running && shows.warms ? this.say( 'fire.warm', { place: name } ) : '' ] );
+		const shows = s.shows ?? {}, name = this.place( s.place );
+		if ( shows.supply !== undefined ) {
+
+			if ( ! shows.running ) return this.say( 'now.fireOut', { place: name } );
+			const runs = buildingKind( s.kind )?.runs, stored = shows.stored as number, room = ( shows.most as number ) - stored;
+			const fits = Object.entries( this.p.supplies[ shows.supply as string ] ?? {} ).map( ( [ item, gives ] ) => ( { item, n: Math.floor( room / gives ) } ) ).filter( ( f ) => f.n > 0 );
+			return this.sentences( [
+				this.say( 'now.fire', { place: name, hours: runs ? this.lasted( stored / runs.perHour * 3600 ) : '' } ),
+				fits.length > 0 ? this.say( 'now.fireRoom', { items: fits.map( ( f ) => this.items( { [ f.item ]: f.n } ) ).join( this.say( 'or' ) ) } ) : this.say( 'now.fireFull' ),
+				shows.warms ? this.mind( 'fire.warm', { place: name } ) : '',
+			] );
+
+		}
 		if ( ! buildingKind( s.kind )?.capacity ) return '';
-		if ( shows.items === undefined ) return this.say( 'store.unseen', { place } );
-		// (full: without room for one more of what is in it)
-		const items = this.items( shows.items as Items ), full = Object.keys( shows.items as Items ).some( ( kind ) => weightOfKind( kind ) > ( shows.room as number ) );
-		return this.sentences( [ this.say( `store.${ shows.remembered ? items ? 'held' : 'wasEmpty' : items ? 'holds' : 'empty' }`, { place, items } ), full ? this.say( 'store.full' ) : '' ] );
+		if ( shows.items === undefined ) return this.say( 'now.storeUnseen', { place: name } );
+		const items = this.items( shows.items as Items ), room = shows.room as number;
+		if ( ! shows.remembered ) return this.sentences( [ items ? this.say( 'now.store', { place: name, items } ) : this.say( 'now.storeEmpty', { place: name } ), this.say( 'now.storeRoom', { kg: Math.floor( room ) } ) ] );
+		const when = shows.seenAt === undefined ? '' : this.at( this.tickTime( shows.seenAt as number ) );
+		return items ? this.say( 'now.storeSeen', { place: name, items, time: when } ) : this.say( 'now.storeSeenEmpty', { place: name, time: when } );
 
 	}
 
 	private island(): string[] {
 
-		const { seen, self } = this.p, out: string[] = [], plain: { here: string[]; far: string[] } = { here: [], far: [] };
+		const { seen, self } = this.p, out: string[] = [];
 		for ( const s of seen ) {
 
 			if ( ! buildingKind( s.kind ) || s.shows?.construction !== undefined ) continue;
 			const told = this.building( s ), by = ( s.shows?.by as string[] | undefined ?? [] ).filter( ( id ) => id !== self.id );
 			if ( told ) out.push( told );
-			else plain[ s.far ? 'far' : 'here' ].push( this.place( s.place ) );
-			if ( by.length > 0 ) out.push( this.say( 'now.by', { names: this.people( by ), place: this.place( s.place ) } ) );
-			if ( s.shows?.coming ) out.push( this.say( 'now.coming', { place: this.place( s.place ), items: this.items( s.shows.coming as Items ) } ) );
+			if ( by.length > 0 ) out.push( this.mind( 'now.by', { names: this.people( by ), place: this.place( s.place ) } ) );
 
 		}
-
-		for ( const where of [ 'here', 'far' ] as const ) if ( plain[ where ].length > 0 ) out.push( this.say( `now.${ where }`, { things: this.list( plain[ where ] ) } ) );
-		const lying: Items = {}, land = new Set<string>();
-		for ( const { kind, shows } of seen ) {
-
-			if ( kind === 'pile' ) for ( const [ item, n ] of Object.entries( shows?.items as Items ) ) lying[ item ] = ( lying[ item ] ?? 0 ) + n;
-			const ways = ( shows?.ways ?? {} ) as Record<string, { gives: Items; marked?: boolean }>;
-			for ( const way in ways ) if ( ways[ way ].marked === undefined ) for ( const item in ways[ way ].gives ) land.add( this.say( 'now.landItem', { place: this.place( kind ), item: this.item( item ) } ) );
-
-		}
+		const lying: Items = {};
+		for ( const { kind, shows } of seen ) if ( kind === 'pile' ) for ( const [ item, n ] of Object.entries( shows?.items as Items ) ) lying[ item ] = ( lying[ item ] ?? 0 ) + n;
 		const ground = this.items( lying );
 		if ( ground ) out.push( this.say( 'now.ground', { items: ground } ) );
-		if ( land.size > 0 ) out.push( this.say( 'now.land', { items: this.list( [ ...land ] ) } ) );
 		return out;
 
 	}
@@ -386,165 +386,234 @@ class Telling {
 		const { work, called, self } = this.p, { player } = called, out = new Set<string>();
 		for ( const w of work ) {
 
-			const by = w.by.filter( ( id ) => id !== self.id );
+			const by = w.by.filter( ( id ) => id !== self.id ), place = this.place( w.place );
 			if ( w.construction !== undefined ) {
 
-				const place = this.place( w.place );
-				out.add( this.say( 'now.site', { player, place } ) + ( w.needs ? this.say( 'now.siteNeeds', { items: this.items( w.needs ) } ) : this.say( 'now.siteReady' ) ) );
-				if ( w.coming ) out.add( this.say( 'now.coming', { place, items: this.items( w.coming ) } ) );
-				if ( by.length > 0 ) out.add( this.say( 'now.by', { names: this.people( by ), place } ) );
+				out.add( this.sentences( [ this.say( 'now.site', { player, place: this.kind( w.kind ) } ), w.needs ? this.say( 'now.siteNeeds', { items: this.items( w.needs ) } ) : this.say( 'now.siteReady' ) ] ) );
+				if ( w.coming ) out.add( this.mind( 'now.coming', { place, items: this.items( w.coming ) } ) );
 
-			} else if ( w.action !== undefined ) {
-
-				out.add( this.say( 'now.mark', { player, activity: this.asked( w.place, w.action ) } ) );
-				if ( by.length > 0 ) out.add( yieldsOf( w.kind ).length > 0 ? this.say( 'now.byMark', { names: this.people( by ), place: this.kind( w.kind ) } ) : this.say( 'now.by', { names: this.people( by ), place: this.place( w.place ) } ) );
-
-			}
+			} else if ( w.action !== undefined ) out.add( this.say( 'now.mark', { player, activity: this.markWords( w.place, w.action ) } ) );
+			if ( by.length > 0 ) out.add( this.mind( 'now.by', { names: this.people( by ), place } ) );
 
 		}
 		return [ ...out ];
 
 	}
 
-	/** how things are for him now: a line each for his body, those near him, the island and what the
-	 * player has asked for */
-	now( wanted?: 'quiet' ): string {
+	// what a mark asks for, in words
+	private markWords( place: string, action: string ): string {
 
-		return [ this.body(), [ ...this.company(), wanted && this.quiet() ? this.say( 'now.quiet' ) : '' ], this.island(), this.asks() ].map( ( part ) => this.sentences( part ) ).filter( Boolean ).join( '\n' );
+		return this.isResource( place ) ? this.say( 'markTake', { verb: this.verb( 'harvest', { way: action, place } ), place: this.place( place ) } ) : this.say( 'markFuel', { place: this.place( place ) } );
 
 	}
 
-	// an event as he tells it; empty for one he has no words for
-	private event( { event: e, times = 1 }: RecentEvent ): string {
+	/** how things are for him now: his body, those near him, the island, what the player asked for */
+	now(): string {
+
+		return [ this.body(), this.company(), this.island(), this.asks() ].map( ( part ) => this.sentences( part ) ).filter( Boolean ).join( '\n' );
+
+	}
+
+	// ------------------------------------------------------------------ what happened
+
+	// an event as he tells it, alone; empty for one he has no words for or keeps out of a reading
+	phrase( e: SimEvent ): string {
 
 		const me = this.p.self.id, { player } = this.p.called;
 		switch ( e.kind ) {
 
+			case 'finished': return e.who === me ? this.say( 'did.one', { step: this.step( e ) } ) : '';
 			case 'said': {
 
 				const { words } = e, who = this.person( e.who );
-				if ( e.who === me ) return e.to === undefined || e.to === 'all' ? this.say( 'said.me', { words } ) : this.say( 'said.meTo', { words, to: e.to === 'player' ? player : this.people( e.to ) } );
-				if ( e.to === undefined ) return this.say( 'said.other', { who, words } );
-				if ( e.to === 'all' ) return this.say( 'said.all', { who, words } );
-				if ( e.to === 'player' ) return this.say( 'said.toOther', { who, words, to: player } );
+				if ( e.who === me ) return e.to === undefined || e.to === 'all' ? this.mind( 'said.me', { words } ) : this.mind( 'said.meTo', { words, to: e.to === 'player' ? player : this.people( e.to ) } );
+				if ( e.to === undefined ) return this.mind( 'said.other', { who, words } );
+				if ( e.to === 'all' ) return this.mind( 'said.all', { who, words } );
+				if ( e.to === 'player' ) return this.mind( 'said.toOther', { who, words, to: player } );
 				const others = e.to.filter( ( id ) => id !== me );
-				if ( others.length === e.to.length ) return this.say( 'said.toOther', { who, words, to: this.people( others ) } );
-				return others.length === 0 ? this.say( 'said.toMe', { who, words } ) : this.say( 'said.toOther', { who, words, to: this.say( 'said.meAnd', { names: this.people( others ) } ) } );
+				if ( others.length === e.to.length ) return this.mind( 'said.toOther', { who, words, to: this.people( others ) } );
+				return others.length === 0 ? this.mind( 'said.toMe', { who, words } ) : this.mind( 'said.toOther', { who, words, to: this.mind( 'said.meAnd', { names: this.people( others ) } ) } );
 
 			}
-			case 'landed': return e.who === me ? '' : this.say( 'happened.landed', { who: this.person( e.who ) } );
-			case 'died': return this.words.lookup( `mind.died.${ e.cause }`, this.say( 'died.other', { who: this.person( e.who ) } ), { who: this.person( e.who ) } );
-			case 'state': return this.say( `state.${ e.state }.${ e.on ? 'on' : 'off' }` );
-			case 'gave': return this.say( `happened.${ e.to === me ? 'given' : e.who === me ? 'gave' : 'gaveOther' }`, { who: this.person( e.who ), to: this.person( e.to ), items: this.items( { [ e.item ]: e.count } ) } );
-			case 'placed': return this.say( 'happened.placed', { player, place: this.place( e.building ) } );
+			// (what he gave himself, his own step tells)
+			case 'gave': return e.who === me ? '' : this.say( `happened.${ e.to === me ? 'given' : 'gaveOther' }`, { who: this.person( e.who ), to: this.person( e.to ), items: this.items( { [ e.item ]: e.count } ) } );
+			case 'outcome': {
+
+				// (what another did with what is everyone's, in sight)
+				const place = ( e.call.args as { place: string; action: string } ).place, action = ( e.call.args as { action: string } ).action, moved = e.moved?.[ e.who ] ?? {};
+				const site = this.p.work.some( ( w ) => w.place === place && w.construction !== undefined ) || /site/.test( place );
+				const into = this.items( moved, - 1 ), out = this.items( moved );
+				const kind = action === 'feed' ? 'fuel' : into ? site ? 'deliver' : 'deposit' : 'withdraw';
+				return into || out ? this.say( `saw.${ kind }`, { who: this.person( e.who ), place: this.place( place ), items: into || out } ) : '';
+
+			}
+			case 'landed': return e.who === me ? '' : this.mind( 'happened.landed', { who: this.person( e.who ) } );
+			case 'died': return this.words.lookup( `mind.died.${ e.cause }`, this.mind( 'died.other', { who: this.person( e.who ) } ), { who: this.person( e.who ) } );
+			case 'placed': return this.say( 'happened.placed', { player, place: this.kind( e.of ) } );
 			case 'built': return this.say( 'happened.built', { place: this.place( e.building ) } );
 			case 'started': case 'stopped': return this.say( `happened.${ e.kind }`, { place: this.place( e.building ) } );
-			case 'marked': return this.say( 'happened.marked', { player, activity: this.asked( e.place, e.action ) } );
-			case 'unmarked': return this.say( `happened.${ e.done ? 'cleared' : 'unmarked' }`, { player, activity: this.asked( e.place, e.action ) } );
-			case 'finished': {
-
-				// (what he handed over is told as that: `gave`)
-				if ( e.outcome === 'interrupted' || ( e.does === 'give' && e.outcome === 'done' ) ) return '';
-				const activity = this.activity( e.does, e.args ), why = WHY.find( ( [ reason ] ) => reason.test( e.reason ?? '' ) )?.[ 1 ];
-				const told = e.outcome === 'done' ? this.say( 'happened.done', { activity } ) : why ? this.say( 'happened.failedWhy', { activity, why: this.say( `why.${ why }` ) } ) : this.say( 'happened.failed', { activity } );
-				return this.sentences( [ told, times > OFTEN ? this.say( 'happened.often' ) : times > 1 ? this.say( 'happened.again' ) : '' ] );
-
-			}
-			case 'thought': return this.say( 'happened.thought' );
-			case 'planned': return this.say( 'happened.planned' );
-			case 'fulfilled': return this.say( 'happened.fulfilled', { what: this.named( e.what ) } );
-			case 'wrote': return this.say( 'happened.wrote', { document: this.say( `document.${ e.document }` ) } );
-			case 'overran': return e.document ? this.say( 'happened.unwritten', { document: this.say( `document.${ e.document }` ) } ) : this.say( 'happened.unplanned' );
+			case 'marked': return this.say( 'happened.marked', { player, activity: this.markWords( e.place, e.action ) } );
+			case 'unmarked': return this.say( `happened.${ e.done ? 'cleared' : 'unmarked' }`, { player, activity: this.markWords( e.place, e.action ) } );
+			case 'thought': return e.failed ? this.say( 'happened.blank' ) : '';
+			case 'planned': return this.say( 'happened.intended' );
+			case 'wrote': return this.say( 'happened.wrote', { document: this.mind( `document.${ e.document }` ) } );
+			case 'pooled': return this.say( e.on ? 'happened.enabled' : 'happened.disabled', { rows: this.list( e.rows.map( ( row ) => this.row( row ) ) ) } );
+			case 'overran': return e.document ? this.say( 'happened.unwritten', { document: this.mind( `document.${ e.document }` ) } ) : this.say( 'happened.unintended' );
 			default: return '';
 
 		}
 
 	}
 
-	/** what has happened, oldest first, what is said twice in a row once, the player's unanswered
-	 * words last; at most the last `most` of it */
-	recent( most = Infinity ): string {
+	// one action of his own that ended, as one tells it: done with what it brought or cost, or not
+	private step( e: Extract<SimEvent, { kind: 'finished' }> ): string {
 
-		const { recent } = this.p, lines: string[] = [];
-		for ( const r of [ ...recent.filter( ( r ) => ! r.unread ), ...recent.filter( ( r ) => r.unread ) ] ) {
+		if ( e.outcome === 'interrupted' ) return this.say( 'did.stopped', { activity: this.activity( e.does, e.args ) } );
+		if ( e.outcome !== 'done' ) {
 
-			const what = this.event( r );
-			// (the last of a thing of the plan is told as that being done)
-			const { event: e } = r;
-			if ( ! what || ( e.kind === 'finished' && e.outcome === 'done' && recent.some( ( { event: o } ) => o.kind === 'fulfilled' && o.tick === e.tick && isNamed( o.what, activityId( e.does, e.args ) ) ) ) ) continue;
-			const line = this.say( 'page.line', { when: this.when( r.time ), what } );
-			if ( lines.at( - 1 ) !== line ) lines.push( line );
+			const why = WHY.find( ( [ reason ] ) => reason.test( e.reason ?? '' ) )?.[ 1 ];
+			return this.say( why ? 'did.failedWhy' : 'did.failed', { activity: this.activity( e.does, e.args ), why: why ? this.mind( `why.${ why }` ) : '' } );
 
 		}
-		return lines.slice( - most ).join( '\n' );
+		const { args } = e, changed = e.changed ?? {}, gave = this.items( changed, - 1 ), item = args.way ? yieldOf( this.kindOf( args.place ), args.way )?.item : undefined;
+		// (what a harvest took counts wherever it went: heavy things are left lying where they were taken)
+		const took = item && e.got ? this.items( { [ item ]: e.got } ) : this.items( changed );
+		const values = { place: args.place === undefined ? '' : this.place( args.place ), item: this.item( args.item ?? '' ), took, gave, person: this.person( args.place ?? '' ), lasted: e.since === undefined ? '' : this.lasted( e.tick - e.since ) };
+		const how = args.way ?? args.use ?? ( e.does === 'approach' && args.place === 'ground' ? 'ground' : e.does === 'doze' && args.place === 'ground' ? 'ground' : 'other' );
+		return this.words.lookup( `islander.did.${ e.does }.${ how }`, this.say( `did.${ e.does }.other`, values ) || this.activity( e.does, args ), values );
 
 	}
 
-	// ------------------------------------------------------------------ the things to do, in words and back
+	/** a row of the pool by its key, as the brain names it */
+	row( key: string ): string {
 
-	// a name told apart from those there are already: numbered, if one reads alike
-	private apart( names: ReadonlyMap<string, unknown>, name: string ): string {
-
-		let one = name;
-		for ( let n = 2; names.has( one ); n ++ ) one = this.words.t( 'build.copy', { name, n } );
-		return one;
+		const [ content, does ] = key.split( ' ' );
+		if ( does === undefined ) return this.content( content );
+		const entry = activityDef( does )?.pool?.( this.p ).find( ( c ) => activityDef( does )!.content!( c.args ) === content );
+		return this.say( 'pool.row', { content: this.content( content ), verb: this.verb( does, entry?.args ?? {} ) } );
 
 	}
 
-	/** the list's entries by their sentence, each a different one */
-	options( list: readonly Choice[] ): Map<string, Choice> {
+	/** what happened lately, a line each with its time, one by one: the body's reading */
+	recentSteps(): string {
 
-		const out = new Map<string, Choice>();
-		for ( const c of list ) {
+		return this.p.recent.slice( - BODY_RECENT ).map( ( r ) => this.line( r.time, this.phrase( r.event ) || this.stateWords( r.event ) || this.thoughtWords( r ) ) ).filter( ( l ) => l !== '' ).join( '\n' );
 
-			out.set( this.apart( out, this.activity( c.does, c.args ) ), c );
+	}
+
+	// what thinking came to, for the body: the things the brain did that came with it
+	private thoughtWords( r: RecentEvent ): string {
+
+		const e = r.event;
+		if ( e.kind !== 'thought' ) return '';
+		if ( e.failed ) return this.say( 'happened.blank' );
+		const after = this.p.recent.filter( ( o ) => o.event.tick === e.tick && o.event.kind !== 'thought' && 'who' in o.event && o.event.who === this.p.self.id && [ 'said', 'planned', 'wrote', 'pooled' ].includes( o.event.kind ) );
+		const did = [ ...new Set( after.map( ( o ) => this.say( `thought.${ o.event.kind }` ) ) ) ];
+		return did.length > 0 ? this.say( 'thought.did', { did: this.list( did ) } ) : this.say( 'thought.nothing' );
+
+	}
+
+	private line( time: GameTime, what: string ): string {
+
+		return what ? this.say( 'line', { when: this.at( time ), what } ) : '';
+
+	}
+
+	/** what happened, oldest first, a line each, the steps of his own one after another as one line
+	 * (at most LINE_STEPS): the brain's reading. The last line is apart: it may yet grow. */
+	recentLines(): { kept: string[]; open: string } {
+
+		const lines: string[] = [];
+		let steps: { time: GameTime; e: Extract<SimEvent, { kind: 'finished' }> }[] = [];
+		const close = () => {
+
+			if ( steps.length === 0 ) return;
+			lines.push( this.line( steps[ 0 ].time, this.joined( steps.map( ( s ) => s.e ) ) ) );
+			steps = [];
+
+		};
+		for ( const r of this.p.recent ) {
+
+			const e = r.event;
+			if ( e.kind === 'finished' && e.who === this.p.self.id ) {
+
+				if ( steps.length >= LINE_STEPS ) close();
+				steps.push( { time: r.time, e } );
+				continue;
+
+			}
+			const what = this.phrase( e );
+			if ( ! what ) continue;
+			close();
+			lines.push( this.line( r.time, what ) );
 
 		}
-		return out;
+		close();
+		return { kept: lines.slice( 0, - 1 ), open: lines.at( - 1 ) ?? '' };
 
 	}
 
-	/** what there is to add to an entry's sentence */
+	// steps of one's own told together: going somewhere is left out where what one did there follows
+	private joined( steps: readonly Extract<SimEvent, { kind: 'finished' }>[] ): string {
+
+		const told = steps.filter( ( e, i ) => ! ( e.does === 'approach' && e.outcome === 'done' && steps[ i + 1 ]?.outcome === 'done' && contentOf( steps[ i + 1 ] ) === contentOf( e ) ) );
+		return this.say( 'did.joined', { steps: told.map( ( e ) => this.step( e ) ).join( this.words.t( 'list.then' ) ) } );
+
+	}
+
+	// ------------------------------------------------------------------ the body's options
+
+	/** the actions he can do now by their sentence, each a different one, and the one in hand apart */
+	options(): { named: Map<string, Choice>; inHand: Choice | undefined } {
+
+		const named = new Map<string, Choice>();
+		let inHand: Choice | undefined;
+		for ( const c of this.p.can ) {
+
+			if ( c.doing ) {
+
+				inHand = c;
+				continue;
+
+			}
+			let name = this.activity( c.does, c.args );
+			for ( let n = 2; named.has( name ); n ++ ) name = this.words.t( 'build.copy', { name: this.activity( c.does, c.args ), n } );
+			named.set( name, c );
+
+		}
+		return { named, inHand };
+
+	}
+
+	/** what there is to add to an option's sentence: the player asked for it, what it is good for */
 	note( c: Choice ): string | null {
 
-		const { called } = this.p;
-		return [ c.doing ? this.say( 'option.doing' ) : '', c.asked ? this.say( 'option.asked', { player: called.player } ) : '', this.goodFor( c ) ].filter( Boolean ).join( this.words.t( 'list.then' ) ) || null;
+		const { player } = this.p.called, notes: string[] = [];
+		if ( c.asked ) notes.push( this.say( c.does === 'deliver' || c.does === 'construct' ? 'option.site' : 'option.asked', { player } ) );
+		if ( c.gives !== undefined ) for ( const need in this.p.answers ) if ( this.p.answers[ need ][ c.gives ] && ( c.does === 'consume' || c.does === 'harvest' ) ) notes.push( this.mind( `answers.${ need }` ) );
+		if ( c.does === 'doze' ) notes.push( this.say( 'option.sleep' ) );
+		return notes.length > 0 ? notes.join( this.words.t( 'list.then' ) ) : null;
 
 	}
 
-	// what an entry is good for
-	private goodFor( c: Choice ): string {
+	/** what of his pool he has disabled, by name */
+	disabled(): string[] {
 
-		const { answers } = this.p, notes = [ this.words.lookup( `mind.option.${ c.does }`, '' ) ];
-		if ( c.gives !== undefined ) for ( const need in answers ) if ( answers[ need ][ c.gives ] ) notes.push( this.say( `answers.${ need }` ) );
-		return notes.filter( Boolean ).join( this.words.t( 'list.then' ) );
+		return this.p.mind.disabled.map( ( key ) => this.row( key ) );
 
 	}
 
-	// what he is at, and what it is good for: whether to put it down hangs on that
-	private doing( { does, args }: Pick<ActivityState, 'does' | 'args'> ): string {
+	/** every row of his pool by its name, and every content alone, back to its key */
+	rows(): Map<string, string> {
 
-		const at = this.p.can.find( ( c ) => c.doing ), note = at ? this.goodFor( at ) : '', activity = this.activity( does, args );
-		return note ? this.say( 'now.doingFor', { activity, note } ) : this.say( 'now.doing', { activity } );
+		const out = new Map<string, string>();
+		for ( const def of activityDefs() ) for ( const entry of def.pool?.( this.p ) ?? [] ) {
 
-	}
+			const key = def.content!( entry.args );
+			out.set( this.content( key ), key );
+			out.set( this.say( 'pool.row', { content: this.content( key ), verb: this.verb( def.id, entry.args ) } ), `${ key } ${ def.id }` );
 
-	// what a plan names, in words: one thing as the list has it, or one that leaves something open
-	private named( what: string ): string {
-
-		const [ does, ...values ] = what.split( ' ' ), args = activityDef( does )?.args ?? [], of = Object.fromEntries( values.map( ( value, i ) => [ args[ i ], value ] ) );
-		if ( values.length >= args.length ) return this.activity( does, of );
-		return this.words.lookup( `mind.task.${ does }_${ values.length }`, this.say( 'task.other' ), { place: this.place( of.place ?? '' ), item: this.item( of.item ?? '' ) } );
-
-	}
-
-	/** what a plan may name, by its words, and what is left of the plan he has */
-	plannable(): Map<string, string> {
-
-		const out = new Map<string, string>(), add = ( what: string ) => out.set( this.apart( out, this.named( what ) ), what );
-		for ( const def of activityDefs() ) for ( const values of def.plans( this.p ) ) add( [ def.id, ...values ].join( ' ' ) );
-		// (one whose words now mean something else is left out: its mark is gone, and another made)
-		for ( const { what, over } of this.p.mind.plan.tasks ) if ( ! over && ! out.has( this.named( what ) ) ) add( what );
+		}
 		return out;
 
 	}
@@ -552,93 +621,87 @@ class Telling {
 	/** those he can speak to by name: whoever can hear him, the player, and everyone (`all`) */
 	listeners(): Map<string, string> {
 
-		return new Map( [ [ this.say( 'tool.everyone' ), 'all' ], [ this.p.called.player, 'player' ], ...this.p.seen.filter( ( s ) => s.earshot ).map( ( s ): [ string, string ] => [ this.person( s.place ), s.place ] ) ] );
+		return new Map( [ [ this.mind( 'tool.everyone' ), 'all' ], [ this.p.called.player, 'player' ], ...this.p.seen.filter( ( s ) => s.earshot ).map( ( s ): [ string, string ] => [ this.person( s.place ), s.place ] ) ] );
 
 	}
 
 }
 
-const text = ( description: string, more: Record<string, unknown> = {} ) => ( { type: 'string', description, ...more } );
+const text = ( description: string ) => ( { type: 'string', description } );
 const tool = ( description: string, properties: Record<string, unknown>, required: string[] ): ToolText => ( { description, schema: { type: 'object', properties, required, additionalProperties: false } } );
 
-/** What an islander may name as he speaks and as he plans: whom he speaks to, what is to be done. */
-export function nameable( p: Perception ): { to: string[]; entries: string[] } {
+/** The tools the brain is told of: the same words for every islander of a game. */
+function tools( t: Telling, player: string ): Record<string, ToolText> {
 
-	const t = new Telling( p );
-	return { to: [ ...t.listeners().keys() ], entries: [ ...t.plannable().keys() ] };
-
-}
-
-// a thing to do as he wrote it, put as the game has it; none when it names nothing there is. What is
-// not counted in pieces is done so many times
-function taskGiven( one: unknown, plannable: ReadonlyMap<string, string> ): TaskGiven[] {
-
-	const { what: name, amount, keep, times } = ( typeof one === 'object' && one !== null ? one : { what: one } ) as Record<string, unknown>;
-	if ( typeof name !== 'string' ) return [];
-	// (a name with something written after it, as the page has it with its number, is that name)
-	const what = plannable.get( name ) ?? plannable.get( [ ...plannable.keys() ].filter( ( key ) => name.startsWith( key ) ).sort( ( a, b ) => b.length - a.length )[ 0 ] );
-	if ( what === undefined ) return [];
-	const number = ( x: unknown ) => Number.isInteger( Number( x ) ) && Number( x ) >= 1 && x !== null ? Number( x ) : undefined;
-	const def = activityDef( what.split( ' ' )[ 0 ] ), n = number( amount ), there = number( keep ), k = number( times );
-	if ( ! def?.handles ) return [ ( k ?? n ) === undefined ? { what } : { what, times: k ?? n } ];
-	// (one to keep stands alone; a number to keep where nothing is kept is one of his own)
-	if ( def.holds && there !== undefined ) return [ { what, keep: there } ];
-	const pieces = n ?? there;
-	return [ { what, ...( pieces === undefined ? k === undefined ? {} : { times: k } : { amount: pieces } ) } ];
+	const rows = { type: 'array', items: { type: 'string' }, description: t.say( 'tool.rows' ) };
+	return {
+		say: tool( t.say( 'tool.say', { player } ), { words: text( t.say( 'tool.sayWords' ) ), to: text( t.say( 'tool.sayTo', { player, everyone: t.mind( 'tool.everyone' ) } ) ) }, [ 'words' ] ),
+		intend: tool( t.say( 'tool.intend', { most: INTENT_MOST } ), { text: text( t.say( 'tool.intendText' ) ) }, [ 'text' ] ),
+		disable: tool( t.say( 'tool.disable' ), { rows }, [ 'rows' ] ),
+		enable: tool( t.say( 'tool.enable' ), { rows }, [ 'rows' ] ),
+		write: tool( t.say( 'tool.write', { most: DOCUMENT_MOST } ), { document: { type: 'string', enum: DOCUMENTS.map( ( d ) => t.mind( `document.${ d }` ) ), description: t.say( 'tool.writeDocument' ) }, text: text( t.say( 'tool.writeText' ) ) }, [ 'document', 'text' ] ),
+	};
 
 }
 
-/** What the models read and what they mean by it, from the catalogues. */
+/** What the body and the brain read and what they mean by it, from the catalogues. */
 export const wordsReading: Reading = {
 
-	decide( p, { next, drop, wishes } ) {
+	decide( p ) {
 
-		const t = new Telling( p ), options = t.options( next ?? [] ), questions: DecideRequest[ 'questions' ] = {};
-		const fields = { plan: t.say( 'part.plan' ), now: t.say( 'part.now' ), recent: t.say( 'part.recent' ) };
-		const wish = ( name: string ) => ( { type: 'noul' as const, instructions: t.say( `ask.${ name }` ), criteria: { true: t.say( `ask.${ name }Yes`, fields ), false: t.say( `ask.${ name }No`, fields ) } } );
-		if ( next ) questions.next = { type: 'choice', instructions: t.say( 'ask.next', fields ), criteria: Object.fromEntries( [ ...options ].map( ( [ name, c ] ) => [ name, t.note( c ) ] ) ) };
-		if ( drop ) questions.drop = wish( 'drop' );
-		if ( wishes ) Object.assign( questions, { speak: wish( 'speak' ), think: wish( 'think' ) } );
+		const t = new Telling( p ), { named, inHand } = t.options();
+		const fields = { intent: t.say( 'field.intent' ), recent: t.say( 'field.recent' ), now: t.say( 'field.now' ) };
+		const criteria: Record<string, string | null> = Object.fromEntries( [ ...named ].map( ( [ name, c ] ) => [ name, t.note( c ) ] ) );
+		const goOn = t.say( 'body.goOn' ), think = t.say( 'body.think' );
+		if ( inHand ) criteria[ goOn ] = t.say( 'body.goOnNote', { activity: t.activity( inHand.does, inHand.args ) } );
+		criteria[ think ] = t.say( 'body.thinkNote' );
+		const ids = new Map<string, string>( [ ...named ].map( ( [ name, c ] ) => [ name, c.id ] ) );
+		if ( inHand ) ids.set( goOn, GO_ON );
+		ids.set( think, THINK );
 		return {
-			request: { state: { [ fields.plan ]: t.plan( true ) || t.say( 'page.empty' ), [ fields.recent ]: t.recent( RECENT_FOR_CHOICE ), [ fields.now ]: t.now( 'quiet' ) }, questions },
-			ids: new Map( [ ...options ].map( ( [ name, c ] ) => [ name, c.id ] ) ),
+			request: {
+				state: { [ fields.intent ]: p.mind.intent || t.say( 'empty' ), [ fields.recent ]: t.recentSteps() || t.say( 'empty' ), [ fields.now ]: t.now() },
+				questions: { next: { type: 'choice', instructions: `${ t.say( 'body.role' ) }\n\n${ t.say( 'body.ask', fields ) }`, criteria } },
+			},
+			ids,
 		};
 
 	},
 
 	write( p, why ) {
 
-		const t = new Telling( p ), part = ( title: string, body: string ) => `${ title }\n\n${ body || t.say( 'page.empty' ) }`;
-		const doable = t.say( 'part.doable' ), number = ( description: string ) => ( { type: 'integer', minimum: 1, description } );
+		const t = new Telling( p ), { player } = p.called, title = ( key: string, values?: Values ) => t.say( `title.${ key }`, values );
+		const { named, inHand } = t.options(), { kept, open } = t.recentLines();
+		const options = [ ...named ].map( ( [ name, c ] ) => t.say( 'entry', { name: [ name, t.note( c ) ].filter( Boolean ).join( t.say( 'noteJoin' ) ) } ) );
+		if ( inHand ) options.unshift( t.say( 'entry', { name: t.say( 'option.inHand', { activity: t.activity( inHand.does, inHand.args ) } ) } ) );
+		const unread = p.recent.some( ( r ) => r.unread ), disabled = t.disabled();
 		return {
-			instructions: t.self(),
-			papers: DOCUMENTS.map( ( d ) => `${ part( t.say( 'page.file', { title: t.say( `document.${ d }` ) } ), p.mind.documents[ d ] ) }\n\n` ).join( '' ),
+			tools: tools( t, player ),
+			instructions: t.say( 'brain.role', {
+				people: p.called.people, player: t.say( 'brain.player', { player } ), facts: t.facts(), table: t.table(),
+				papers: t.say( 'brain.papers', Object.fromEntries( DOCUMENTS.map( ( d ) => [ d, t.mind( `document.${ d }` ) ] ) ) ),
+			} ),
+			kept: [ `${ t.self() }\n\n${ title( 'recent' ) }\n`, ...kept.map( ( line ) => `${ line }\n` ) ],
 			prompt: [
-				part( t.say( 'page.title', { title: t.say( 'part.plan' ) } ), t.plan() ),
-				part( t.say( 'page.title', { title: doable } ), [ ...t.plannable().keys() ].map( ( name ) => t.say( 'page.entry', { name } ) ).join( '\n' ) ),
-				part( t.say( 'page.title', { title: t.say( 'part.now' ) } ), t.now() ),
-				part( t.say( 'page.title', { title: t.say( 'part.recent' ) } ), t.recent() ),
-				p.recent.some( ( r ) => r.unread ) ? t.say( 'page.answer', { player: p.called.player } ) : t.say( `page.${ why.includes( 'speak' ) ? 'speak' : why.includes( 'plan' ) ? t.plan() ? 'blocked' : 'none' : why.includes( 'stuck' ) ? 'stuck' : 'turn' }` ),
-			].join( '\n\n' ),
-			tools: {
-				say: tool( t.say( 'tool.say' ), { words: text( t.say( 'tool.sayWords' ) ), to: text( t.say( 'tool.sayTo', { player: p.called.player, everyone: t.say( 'tool.everyone' ) } ) ) }, [ 'words' ] ),
-				plan: tool( t.say( 'tool.plan', { most: PLAN_MOST } ), { text: text( t.say( 'tool.planText' ) ), tasks: {
-					type: 'array', description: t.say( 'tool.planTasks', { entries: PLAN_TASKS } ),
-					items: { type: 'object', properties: { what: text( t.say( 'tool.planWhat', { doable } ) ), amount: number( t.say( 'tool.planAmount' ) ), keep: number( t.say( 'tool.planKeep' ) ), times: number( t.say( 'tool.planTimes' ) ) }, required: [ 'what' ], additionalProperties: false },
-				} }, [ 'text', 'tasks' ] ),
-				write: tool( t.say( 'tool.write', { most: DOCUMENT_MOST } ), { document: text( t.say( 'tool.writeDocument' ), { enum: DOCUMENTS.map( ( d ) => t.say( `document.${ d }` ) ) } ), text: text( t.say( 'tool.writeText' ) ) }, [ 'document', 'text' ] ),
-			},
+				open,
+				'',
+				...DOCUMENTS.map( ( d ) => `${ title( 'file', { title: t.mind( `document.${ d }` ) } ) }\n\n${ p.mind.documents[ d ] || t.say( 'blank' ) }\n` ),
+				`${ title( 'intent' ) }\n\n${ p.mind.intent || t.say( 'blank' ) }\n`,
+				`${ title( 'disabled' ) }\n\n${ disabled.length > 0 ? disabled.map( ( name ) => t.say( 'entry', { name } ) ).join( '\n' ) : t.say( 'none' ) }\n`,
+				`${ title( 'now' ) }\n\n${ t.now() }\n`,
+				`${ title( 'options' ) }\n\n${ options.join( '\n' ) }\n`,
+				[ unread ? t.say( 'why.spoken', { player } ) : '', why.some( ( w ) => w !== 'spoken-to' ) || ! unread ? t.say( 'why.body' ) : '' ].filter( Boolean ).join( '\n' ),
+			].join( '\n' ),
 		};
 
 	},
 
-	// (a name he made up goes through as he wrote it, and the game refuses it: sim/agent.ts `act`; but
-	// a thing to do that is none is left out of the plan, since the whole would be lost with it)
+	// (a name it made up goes through as it wrote it, and the game refuses it: sim/agent.ts `act`)
 	calls( p, calls ) {
 
-		const t = new Telling( p ), listeners = t.listeners(), plannable = t.plannable();
-		const documents = new Map( DOCUMENTS.map( ( d ) => [ t.say( `document.${ d }` ), d as string ] ) );
-		const back = ( names: ReadonlyMap<string, string>, name: unknown ) => names.get( name as string ) ?? name;
+		const t = new Telling( p ), listeners = t.listeners(), rows = t.rows();
+		const documents = new Map( DOCUMENTS.map( ( d ) => [ t.mind( `document.${ d }` ), d as string ] ) );
+		const back = ( names: ReadonlyMap<string, string>, name: unknown ) => names.get( typeof name === 'string' ? name.trim() : name as string ) ?? name;
 		return calls.map( ( { tool, args } ): ToolCall => {
 
 			if ( typeof args !== 'object' || args === null ) return { tool, args };
@@ -651,7 +714,7 @@ export const wordsReading: Reading = {
 
 			}
 			if ( tool === 'write' ) given.document = back( documents, given.document );
-			if ( tool === 'plan' && Array.isArray( given.tasks ) ) given.tasks = given.tasks.flatMap( ( one ) => taskGiven( one, plannable ) );
+			if ( ( tool === 'disable' || tool === 'enable' ) && Array.isArray( given.rows ) ) given.rows = given.rows.map( ( row ) => back( rows, row ) );
 			return { tool, args: given };
 
 		} );

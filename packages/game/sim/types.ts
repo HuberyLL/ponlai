@@ -106,10 +106,14 @@ export interface ActivityState {
 	got?: number;
 	/** the pieces its plan still wants, where the plan says how many: it brings and takes no more */
 	left?: number;
+	/** an action of the body's (registry.ts ActivityDef `content`): what the bag held as it began, so
+	 * its end tells what came and went (events.ts `finished` `changed`) */
+	bag?: Items;
 }
 
-/** A store as someone last saw it: what it held and the room in it (kg). */
-export interface StoreSeen { items: Items; room: number }
+/** A store as someone last saw it: what it held, the room in it (kg), and the tick they last stood
+ * at it (`at`). */
+export interface StoreSeen { items: Items; room: number; at?: number }
 
 /** Something that happened, as one who perceived it keeps it; `unread`: words of the player's its
  * mind has not read yet; `times`: an activity's, how often it has ended this way by now. */
@@ -158,6 +162,11 @@ export interface Mind {
 	model: string;
 	documents: Documents;
 	plan: Plan;
+	/** what the mind tells the body it means to do now, in its own words (mind.ts `intend`) */
+	intent: string;
+	/** the rows of its action pool it has disabled: a content's key with an action's kind
+	 * ('chest1 deposit'), or a content's key alone, all it offers (mind.ts) */
+	disabled: string[];
 }
 
 /** The documents an islander writes about itself: who it is, where it comes from, where it is

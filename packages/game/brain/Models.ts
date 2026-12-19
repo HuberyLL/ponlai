@@ -24,11 +24,14 @@ import { ModelError } from './ModelError.ts';
 //   meanwhile.
 //
 // - What a waking reads goes from what stays the same to what is new, and a vendor keeps the
-//   beginnings it has read and charges less to read them again. Anthropic, the only one that has to
-//   be told where one ends (KEPT), keeps it for an hour from when it was last read: an islander
-//   asleep or at work goes longer than the five minutes it keeps it otherwise, and writing it again
-//   each time costs more than the hour's dearer writing. The tools are every islander's, who he is
-//   and his documents his own.
+//   beginnings it has read and charges less to read them again. Anthropic has to be told where a
+//   beginning worth keeping ends (KEPT: https://platform.claude.com/docs/en/build-with-claude/prompt-caching),
+//   at most four places, and it finds one kept before only at a block boundary within twenty blocks
+//   of a mark. So the tools and `instructions` (every islander's alike, word for word) end with one
+//   mark; then `kept`, each islander's own beginning that only grows (who he is, then what
+//   happened, a block a line, so the lines read before stay blocks of their own), with a mark on its
+//   first block, on its last, and on the one LOOK_BACK before the last; then `prompt`, what changes
+//   each time. It keeps a beginning for five minutes from when it was last read.
 //
 // It runs where the keys are: in node, never in the page, so the libraries it loads are among the
 // development dependencies and no build ships them.
@@ -40,9 +43,13 @@ export type Vendor = typeof VENDORS[ number ];
 /** where each vendor is asked */
 const ADDRESSES: Readonly<Record<Vendor, string>> = { openai: 'https://api.openai.com/v1', anthropic: 'https://api.anthropic.com/v1', google: 'https://generativelanguage.googleapis.com/v1beta' };
 const EFFORT = 'low';
-/** what ends a beginning worth keeping, for the one vendor that has to be told (what it costs to
- * keep goes by the hour: tools/game/model-prices.mjs `stored`) */
-const KEPT = { providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' as const, ttl: '1h' as const } } } };
+/** the language model an islander thinks with when none is named for it (types.ts Mind `model`) */
+export const DEFAULT_MODEL = 'anthropic:claude-sonnet-5-5';
+/** what ends a beginning worth keeping, for the one vendor that has to be told (kept five minutes:
+ * what it costs to keep is tools/game/model-prices.mjs `stored`) */
+const KEPT = { providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' as const } } } };
+/** how many blocks before the last of `kept` the third mark stands: a vendor looks back twenty */
+const LOOK_BACK = 15;
 /** the most a waking writes, thinking included (tokens) */
 const WRITES_MOST = 6000;
 /** how long a waking may take (ms) */
@@ -51,9 +58,10 @@ const PATIENCE = 90_000;
 /** A tool as he is told of it: its description and its arguments' JSON schema. */
 export interface ToolText { description: string; schema: Record<string, unknown> }
 
-/** What a waking reads, from what stays the same to what is new each time: the tools, who he is
- * (`instructions`), his documents (`papers`) and how things are (`prompt`). */
-export interface WriteRequest { model: string; tools: Record<string, ToolText>; instructions: string; papers: string; prompt: string }
+/** What a waking reads, from what stays the same to what is new each time: the tools and
+ * `instructions` (every islander's alike), his own beginning that only grows (`kept`, in blocks),
+ * and what changes (`prompt`). */
+export interface WriteRequest { model: string; tools: Record<string, ToolText>; instructions: string; kept: string[]; prompt: string }
 
 /** What came of a waking: the tools he used in order, what he wrote beside them, what it took. */
 export interface Written {
@@ -84,18 +92,20 @@ export function models( { keys, fetch }: { keys: Partial<Record<Vendor, string>>
 	const vendors = new Map<Vendor, ( model: string ) => LanguageModel>();
 	for ( const vendor of VENDORS ) if ( keys[ vendor ] ) vendors.set( vendor, make[ vendor ]( keys[ vendor ] ) );
 
-	return async ( { model, instructions, papers, prompt, tools } ) => {
+	return async ( { model, instructions, kept, prompt, tools } ) => {
 
 		const named = parseModel( model ), of = named && vendors.get( named.vendor );
 		if ( ! named || ! of ) throw new ModelError( model, 401, named ? `there is no key for ${ named.vendor }` : 'a model is named vendor:name' );
-		const offered: ToolSet = {}, last = Object.keys( tools ).at( - 1 );
-		for ( const name in tools ) offered[ name ] = tool( { description: tools[ name ].description, inputSchema: jsonSchema( tools[ name ].schema ), ...name === last && KEPT } );
+		const offered: ToolSet = {};
+		for ( const name in tools ) offered[ name ] = tool( { description: tools[ name ].description, inputSchema: jsonSchema( tools[ name ].schema ) } );
+		const marked = new Set( [ 0, kept.length - 1 - LOOK_BACK, kept.length - 1 ] );
+		const blocks = [ ...kept.map( ( text, i ) => ( { type: 'text' as const, text, ...marked.has( i ) && KEPT } ) ), { type: 'text' as const, text: prompt } ];
 		try {
 
 			const { toolCalls, text, usage } = await generateText( {
 				model: of( named.model ), tools: offered, reasoning: EFFORT,
 				instructions: { role: 'system', content: instructions, ...KEPT },
-				messages: [ { role: 'user', content: [ { type: 'text', text: papers, ...KEPT }, { type: 'text', text: prompt } ] } ],
+				messages: [ { role: 'user', content: blocks } ],
 				maxOutputTokens: WRITES_MOST, maxRetries: 0, abortSignal: AbortSignal.timeout( PATIENCE ),
 			} );
 			const cached = usage.inputTokenDetails?.cacheReadTokens ?? 0, stored = usage.inputTokenDetails?.cacheWriteTokens ?? 0;

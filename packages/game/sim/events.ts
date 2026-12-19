@@ -74,7 +74,13 @@ export type SimEvent =
 	| { kind: 'chose'; tick: number; who: EntityId; does: string; args: Record<string, string> }
 	/** what an islander set out to do ended: done, could not be done (and why), or interrupted by
 	 * something else it chose, by a call from outside or by its death */
-	| { kind: 'finished'; tick: number; who: EntityId; does: string; args: Record<string, string>; outcome: 'done' | 'failed' | 'interrupted'; reason?: string }
+	| { kind: 'finished'; tick: number; who: EntityId; does: string; args: Record<string, string>; outcome: 'done' | 'failed' | 'interrupted'; reason?: string;
+		/** an action of the body's: what came into the bag (more than none) and went out of it (less) */
+		changed?: Items;
+		/** an action of the body's: the tick it began at, and how many it took of what it handles
+		 * (registry.ts ActivityDef `handles`), wherever they went */
+		since?: number;
+		got?: number }
 	/** an islander's mind changed its plan, or wrote one of its documents (mind.ts) */
 	| { kind: 'planned'; tick: number; who: EntityId }
 	// something of an islander's plan has come as far as it was to (activities.ts `review`): what
@@ -82,8 +88,11 @@ export type SimEvent =
 	| { kind: 'wrote'; tick: number; who: EntityId; document: keyof Documents }
 	/** what its mind wrote was too long to keep, and the old text stands: a document, or the plan */
 	| { kind: 'overran'; tick: number; who: EntityId; document?: keyof Documents }
-	/** its mind was woken and has answered, whatever came of it */
-	| { kind: 'thought'; tick: number; who: EntityId }
+	/** its mind was woken and has answered, whatever came of it; `failed`: it gave no answer (an
+	 * error, no answer in time), and what was asked of it is dropped */
+	| { kind: 'thought'; tick: number; who: EntityId; failed?: true }
+	/** its mind disabled (`on` false) or enabled rows of its action pool (mind.ts) */
+	| { kind: 'pooled'; tick: number; who: EntityId; rows: string[]; on: boolean }
 	/** an agent gave no answer it was asked for (it threw, or its promise was rejected): on which
 	 * line, and what it said; it is asked again (Sim.ts) */
 	| { kind: 'unanswered'; tick: number; who: EntityId; line: 'choice' | 'mind'; reason: string }

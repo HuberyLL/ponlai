@@ -5,13 +5,13 @@
 // and stay in the clients made here. This is no command of its own.
 import { Brain } from '../../packages/game/brain/Brain.ts';
 import { jev } from '../../packages/game/brain/Jev.ts';
-import { models, parseModel } from '../../packages/game/brain/Models.ts';
+import { DEFAULT_MODEL, models, parseModel } from '../../packages/game/brain/Models.ts';
 import { wordsReading } from '../../packages/game/brain/Reading.ts';
 import { KEY_NAMES, readKeys } from './model-keys.mjs';
 
 export function createAgent( { asked, options } ) {
 
-	const keys = readKeys(), needed = new Set( [ 'jev', ...Object.values( options.model ).map( ( name ) => parseModel( name )?.vendor ) ] );
+	const keys = readKeys(), needed = new Set( [ 'jev', ...[ DEFAULT_MODEL, ...Object.values( options.model ) ].map( ( name ) => parseModel( name )?.vendor ) ] );
 	const missing = [ ...needed ].filter( ( whose ) => ! keys[ whose ] ).map( ( whose ) => KEY_NAMES[ whose ] ?? 'a vendor of packages/game/brain/Models.ts' );
 	if ( missing.length > 0 ) throw new Error( `no value for ${ missing.join( ', ' ) } (copy .env.example to .env in the main checkout and fill it in)` );
 	return new Brain( { decide: jev( { key: keys.jev, fetch } ), write: models( { keys, fetch } ), reading: wordsReading, asked } );

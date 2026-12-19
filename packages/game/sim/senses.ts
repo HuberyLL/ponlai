@@ -57,6 +57,10 @@ export const EARSHOT = 15;
 export const SIGHT = 20;
 /** the recent events an islander keeps, the oldest forgotten (first value) */
 export const RECENT_KEPT = 30;
+/** the recent events kept by one whose body chooses its actions step by step (about a day of them:
+ * first value), and how many of the oldest go at once past it, so what it reads begins the same from
+ * one time to the next (brain/Models.ts, what a vendor keeps) */
+export const RECENT_STEPS = 240, FORGET_AT_ONCE = 40;
 
 /** how long a new plan is left to itself, and a reason to think is not repeated (game seconds: a
  * minute on screen; first value) */
@@ -72,7 +76,7 @@ const PERCEIVED: Readonly<Record<SimEventKind, { by: readonly Sense[]; quiet?: r
 	state: { by: [ 'self' ] },
 	need: { by: [ 'self' ] },
 	said: { by: [ 'self', 'heard' ], quiet: [ 'self' ] },
-	gave: { by: [ 'self', 'given' ], quiet: [ 'self' ] },
+	gave: { by: [ 'self', 'given', 'seen' ], quiet: [ 'self', 'seen' ] },
 	placed: { by: [ 'known' ] },
 	marked: { by: [ 'known' ] },
 	unmarked: { by: [ 'known' ] },
@@ -85,10 +89,12 @@ const PERCEIVED: Readonly<Record<SimEventKind, { by: readonly Sense[]; quiet?: r
 	wrote: { by: [ 'self' ], quiet: [ 'self' ] },
 	overran: { by: [ 'self' ], quiet: [ 'self' ] },
 	thought: { by: [ 'self' ], quiet: [ 'self' ] },
+	pooled: { by: [ 'self' ], quiet: [ 'self' ] },
 	// what an activity is made of, and what it took from the land: it ends as a whole (`finished`)
 	chose: { by: [] },
 	began: { by: [] },
-	outcome: { by: [] },
+	// (what others did with what is everyone's, seen: brain readings tell it, nobody is asked for it)
+	outcome: { by: [ 'seen' ], quiet: [ 'seen' ] },
 	gathered: { by: [] },
 	unanswered: { by: [] },
 };
@@ -179,19 +185,58 @@ function senseOf( sim: Sim, v: Villager, e: SimEvent ): Sense | null {
 /** What happened reaches the islanders it reaches (see the header). */
 export function perceiveEvent( sim: Sim, e: SimEvent ): void {
 
-	const { by, quiet } = PERCEIVED[ e.kind ];
+	const { by, quiet } = PERCEIVED[ e.kind ], minded = sim.agent?.think !== undefined;
 	if ( by.length === 0 ) return;
 	for ( const v of sim.state.villagers ) {
 
 		const sense = senseOf( sim, v, e );
-		if ( ! sense ) continue;
-		const forMind = e.kind === 'said' && e.who === 'player' && sim.agent?.think !== undefined;
-		v.recent.push( forMind ? { event: e, unread: true } : { event: e, ...again( v, e ) } );
-		forget( v );
+		if ( ! sense || ( ( e.kind === 'outcome' || ( e.kind === 'gave' && sense === 'seen' ) ) && ! ( minded && shared( sim, v, e ) ) ) ) continue;
+		const forMind = e.kind === 'said' && e.who === 'player' && minded;
+		if ( minded ) {
+
+			v.recent.push( forMind ? { event: e, unread: true } : { event: e } );
+			forget( v, RECENT_STEPS, FORGET_AT_ONCE );
+
+		} else {
+
+			v.recent.push( forMind ? { event: e, unread: true } : { event: e, ...again( v, e ) } );
+			forget( v );
+
+		}
 		if ( e.kind === 'died' ) v.knownDead.push( e.who );
 		if ( forMind ) wakeMind( sim, v, 'spoken-to' );
-		if ( quiet?.includes( sense ) || ( sense === 'known' && ! isAware( v ) ) || ( e.kind === 'finished' && e.outcome === 'interrupted' ) ) continue;
+		if ( minded ? ! decides( v, e, sense ) : quiet?.includes( sense ) || ( sense === 'known' && ! isAware( v ) ) || ( e.kind === 'finished' && e.outcome === 'interrupted' ) ) continue;
 		v.wake.due = true;
+
+	}
+
+}
+
+// whether something another did, seen, was with what is everyone's: a hand-over, or what went into
+// a building or came out of it
+function shared( sim: Sim, v: Villager, e: SimEvent ): boolean {
+
+	if ( e.kind === 'gave' ) return e.who !== v.id && e.to !== v.id;
+	if ( e.kind !== 'outcome' || e.who === v.id || e.outcome !== 'done' || ! e.moved || e.call.tool !== 'do' ) return false;
+	const place = ( e.call.args as { place?: string } ).place;
+	return sim.state.buildings.some( ( b ) => b.id === place );
+
+}
+
+// whether an event has the body of one who chooses step by step decide again (the body and the
+// brain: only then): what it was doing ended, done or not; someone spoke to it, or to everyone
+// round it; its body crossed a line; the player marked something or set something out; its mind
+// came back with what it thought. The player's words go to its mind, which is asked at once.
+function decides( v: Villager, e: SimEvent, sense: Sense ): boolean {
+
+	switch ( e.kind ) {
+
+		case 'finished': return e.outcome !== 'interrupted';
+		case 'said': return sense === 'heard' && e.who !== 'player' && ( e.to === undefined || e.to === 'all' || ( Array.isArray( e.to ) && e.to.includes( v.id ) ) );
+		case 'state': case 'need': return true;
+		case 'marked': case 'unmarked': case 'placed': return isAware( v );
+		case 'thought': return true;
+		default: return false;
 
 	}
 
@@ -209,10 +254,12 @@ function again( v: Villager, e: SimEvent ): { times?: number } {
 
 }
 
-// the oldest past what is kept go, but never words of the player's still to be read
-function forget( v: Villager ): void {
+// the oldest past what is kept go (once past it, `atOnce` more of them), but never words of the
+// player's still to be read
+function forget( v: Villager, most = RECENT_KEPT, atOnce = 0 ): void {
 
-	for ( let over = v.recent.length - RECENT_KEPT; over > 0; over -- ) {
+	if ( v.recent.length <= most ) return;
+	for ( let over = v.recent.length - most + atOnce; over > 0; over -- ) {
 
 		const oldest = v.recent.findIndex( ( r ) => ! r.unread );
 		if ( oldest < 0 ) return;
@@ -228,9 +275,14 @@ export function seeStores( sim: Sim, v: Villager ): void {
 	for ( const b of sim.state.buildings ) {
 
 		if ( ! buildingKind( b.kind )?.capacity || ! isBuilt( b ) || ! atBuilding( sim.grid, b, v.pos ) || ! isAware( v ) ) continue;
-		const seen = v.stores[ b.id ], store = storeOf( b ), kinds = Object.keys( store.items );
-		if ( seen && kinds.length === Object.keys( seen.items ).length && kinds.every( ( kind ) => seen.items[ kind ] === store.items[ kind ] ) ) continue;
-		v.stores[ b.id ] = { items: { ...store.items }, room: Math.floor( room( store ) * 10 ) / 10 };
+		const seen = v.stores[ b.id ], store = storeOf( b ), kinds = Object.keys( store.items ), tick = sim.state.systems.clock.tick;
+		if ( seen && kinds.length === Object.keys( seen.items ).length && kinds.every( ( kind ) => seen.items[ kind ] === store.items[ kind ] ) ) {
+
+			seen.at = tick;
+			continue;
+
+		}
+		v.stores[ b.id ] = { items: { ...store.items }, room: Math.floor( room( store ) * 10 ) / 10, at: tick };
 
 	}
 

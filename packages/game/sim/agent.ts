@@ -9,7 +9,7 @@ import type { GameTime } from './clock.ts';
 import type { SimEvent } from './events.ts';
 import { weightOf } from './items.ts';
 import { ageOf } from './life.ts';
-import { plan, write } from './mind.ts';
+import { disable, enable, intend, plan, write } from './mind.ts';
 import { pileById, nearestPiles } from './piles.ts';
 import { placesAt, placesFor } from './places.ts';
 import type { Place } from './places.ts';
@@ -105,6 +105,9 @@ export interface RecentEvent { time: PerceivedTime; event: SimEvent; unread?: tr
 export interface Perception {
 	/** the day counted from 1, and the time of day to the minute */
 	time: PerceivedTime;
+	/** the game's tick now, and the hour the game began at, to tell the time of another tick
+	 * (clock.ts `timeOf`) */
+	clock: { tick: number; startHour: number };
 	/** who it is: its age in whole years, its attributes as they are now (attributes.ts), whole */
 	self: { id: EntityId; name: string; sex: Villager[ 'sex' ]; age: number; attributes: Attributes };
 	/** what is in sight and what it knows of, the nearest first */
@@ -219,7 +222,7 @@ export function sense( sim: Sim, body: Villager ): Perception {
 		// a building: what it held when last seen, who is on it, what others bring to it, the options
 		// it offers, whether it is out of sight
 		const kept = isHere ? undefined : body.stores[ place.id ], by = on.get( place.id ), coming = comingTo( sim, place.id, body.id );
-		if ( kept ) shows = { ...shows, items: kept.items, room: kept.room, remembered: true };
+		if ( kept ) shows = { ...shows, items: kept.items, room: kept.room, remembered: true, ...kept.at !== undefined && { seenAt: kept.at } };
 		if ( by ) shows = { ...shows, by };
 		if ( Object.keys( coming ).length > 0 ) shows = { ...shows, coming };
 		const building: SeenPlace = shows ? { place: place.id, kind: place.kind, shows, offers: Object.keys( place.options ) } : { place: place.id, kind: place.kind, offers: Object.keys( place.options ) };
@@ -252,6 +255,7 @@ export function sense( sim: Sim, body: Villager ): Perception {
 	const clock = sim.state.systems.clock;
 	const p: Perception = structuredClone( {
 		time: timeOf( clock.tick, clock.startHour ),
+		clock: { tick: clock.tick, startHour: clock.startHour },
 		self: { id: body.id, name: body.name, sex: body.sex, age: Math.floor( ageOf( body, clock.tick ) ), attributes: Object.fromEntries( ATTRIBUTES.map( ( id ) => [ id, Math.round( attributeNow( body, id, clock.tick ) ) ] ) ) as Attributes },
 		seen,
 		work: workOf( sim, on, body.id ),
@@ -305,6 +309,9 @@ export const TOOLS: ReadonlyMap<string, Pick<Tool, 'args' | 'mind'>> = new Map<s
 	[ 'choose', { args: CHOOSE } ],
 	[ 'plan', plan ],
 	[ 'write', write ],
+	[ 'intend', intend ],
+	[ 'disable', disable ],
+	[ 'enable', enable ],
 ] );
 
 /** The entrance: calls for an islander (by id), checked and run one by one, in order; each refused

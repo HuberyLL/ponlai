@@ -1,7 +1,7 @@
 import { advanceAction, findWaysAgain, holdAction, interruptAction, stopAction } from './actions.ts';
 import { act, perceive, sense } from './agent.ts';
 import type { Agent, Choosing, ToolCall, ToolResult } from './agent.ts';
-import { coolActivities, hasToDo, interruptActivity, review, stepActivity } from './activities.ts';
+import { coolActivities, interruptActivity, stepActivity } from './activities.ts';
 import { dayOf, hourOf } from './clock.ts';
 import type { SimEvent } from './events.ts';
 import { Grid } from './grid.ts';
@@ -502,6 +502,8 @@ export class Sim {
 		if ( this.agent ) for ( const v of this.state.villagers ) {
 
 			const { due, asked, after } = v.wake, idle = ! v.action && ! v.path;
+			// (a body whose mind is thinking decides nothing new: it goes on, or waits where it is)
+			if ( this.agent.think && this.thinking( v.id ) ) continue;
 			if ( ( due || asked || ( idle && ! v.activity ) ) && ( idle || v.activity ) && tick >= after ) this.ask( v.id );
 
 		}
@@ -541,8 +543,15 @@ export class Sim {
 			const { id: chosen, mind } = ( typeof answer === 'object' && answer !== null ? answer : {} ) as Choosing;
 			v.wake.asked = false;
 			const result = chosen === undefined ? null : act( this, id, [ { tool: 'choose', args: { id: chosen } } ] )[ 0 ];
+			// (a body that chose to think waits for its mind, whatever it had in hand)
+			if ( mind === 'think' && agent.think ) {
+
+				if ( ! v.wake.mind.includes( 'think' ) ) v.wake.mind.push( 'think' );
+				return result;
+
+			}
 			if ( result ? ! result.ok : ! v.activity ) again( v.wake );
-			if ( agent.think && ( mind === 'speak' || mind === 'think' ) ) wakeMind( this, v, mind );
+			if ( agent.think && mind === 'speak' ) wakeMind( this, v, mind );
 			return result;
 
 		};
@@ -551,11 +560,8 @@ export class Sim {
 			// (what of its plan is over is so before the list is made from it; with no plan, or nothing of
 			// what is left of it to be done now, the mind is asked too; with all of it done, the agent reads
 			// so and may wish to think: activities.ts `planStanding`)
-			if ( agent.think ) review( this, v, sense( this, v ) );
 			v.wake.due = false;
-			const p = perceive( this, v );
-			if ( agent.think && ! hasToDo( p.can ) && ! p.plan.done ) wakeMind( this, v, 'plan' );
-			return agent.choose( p, id );
+			return agent.choose( perceive( this, v ), id );
 
 		}, answered, () => {
 
@@ -589,9 +595,12 @@ export class Sim {
 
 		}, () => {
 
-			wake.mind = [ ...new Set( [ ...why, ...wake.mind ] ) ];
+			// (what the body asked for is dropped, and that the mind came back empty is told: the body goes
+			// on as it meant to; the player's words wait to be read again)
+			wake.mind = [ ...new Set( [ ...why.filter( ( w ) => w === 'spoken-to' ), ...wake.mind ] ) ];
 			wake.thinking = [];
 			wake.mindAfter = this.state.systems.clock.tick + ASK_AGAIN;
+			if ( this.villager( id ) ) this.emit( { kind: 'thought', tick: this.state.systems.clock.tick, who: id, failed: true } );
 			return [];
 
 		} );

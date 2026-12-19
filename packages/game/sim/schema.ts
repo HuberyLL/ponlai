@@ -23,7 +23,7 @@ import type { EntityId } from './types.ts';
 // islander) is the rules' to say: that changes as the game runs, a schema does not.
 
 /** the types an argument can have */
-export type ArgType = 'text' | 'prose' | 'tasks' | 'number' | 'positive' | 'count' | 'audience';
+export type ArgType = 'text' | 'prose' | 'tasks' | 'number' | 'positive' | 'count' | 'audience' | 'list';
 
 /** a thing to do as a plan is given it: what, and how many times or pieces, or how many to keep
  * (types.ts Task) */
@@ -37,7 +37,7 @@ export interface ArgSpec {
 
 export type Schema = Readonly<Record<string, ArgSpec>>;
 
-type ValueOf<T extends ArgType> = T extends 'number' | 'positive' | 'count' ? number : T extends 'audience' ? EntityId[] | 'all' : T extends 'tasks' ? TaskGiven[] : string;
+type ValueOf<T extends ArgType> = T extends 'number' | 'positive' | 'count' ? number : T extends 'audience' ? EntityId[] | 'all' : T extends 'tasks' ? TaskGiven[] : T extends 'list' ? string[] : string;
 type Required<S extends Schema> = { [ K in keyof S as S[ K ][ 'optional' ] extends true ? never : K ]: ValueOf<S[ K ][ 'type' ]> };
 type Optional<S extends Schema> = { [ K in keyof S as S[ K ][ 'optional' ] extends true ? K : never ]?: ValueOf<S[ K ][ 'type' ]> };
 /** The clean arguments of a schema: its required names and, where given, its optional ones. */
@@ -55,6 +55,7 @@ const TYPES: Readonly<Record<ArgType, { is( value: unknown ): boolean; says: str
 	number: { is: ( x ) => typeof x === 'number' && Number.isFinite( x ), says: 'a number' },
 	positive: { is: ( x ) => typeof x === 'number' && Number.isFinite( x ) && x > 0, says: 'a number above 0' },
 	count: { is: isCount, says: 'a whole number from 1' },
+	list: { is: ( x ) => Array.isArray( x ) && x.every( ( one ) => typeof one === 'string' ), says: 'a list of texts' },
 	audience: { is: ( x ) => x === 'all' || ( Array.isArray( x ) && x.length > 0 && x.every( ( id ) => typeof id === 'string' && id !== '' ) && new Set( x ).size === x.length ), says: '"all" or a list of islanders\' ids, each once' },
 };
 

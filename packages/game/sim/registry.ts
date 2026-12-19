@@ -160,6 +160,14 @@ export interface ActivityDef {
 	eases?( p: Perception, choice: ActivityChoice ): readonly string[];
 	/** always on the list: never trimmed, left out by a plan or held back after a failure */
 	always?: true;
+	/** An action of the body (activities.ts, "The body's actions"): one thing a content offers, done
+	 * where the islander stands (going there is an action of its own). The content an entry is about,
+	 * by its key (a building's or a person's id, a kind of the land's resources, an item, `self`):
+	 * the row of the islander's action pool it belongs to. None: an activity of the plan's lists. */
+	content?( args: Readonly<Record<string, string>> ): string;
+	/** the content that offers it at all, as everyone knows the island, whether or not it can be done
+	 * now: an entry each, with the arguments that tell its rows apart (a way of taking, a use) */
+	pool?( p: Perception ): readonly ActivityChoice[];
 }
 
 /** A kind of building the player can place (buildings.ts). */

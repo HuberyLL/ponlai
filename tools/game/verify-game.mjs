@@ -350,7 +350,9 @@ function buildChest( sim, far ) {
 	// within sight of the chest, out of its reach
 	walkFrom( sim, v, at, SIGHT / 2 );
 	bring( sim, storeOf( sim.state.buildings[ 0 ] ), 'branch', 1 );
-	assert.deepEqual( perceive( sim, v ).seen.find( ( s ) => s.place === 'chest1' ).shows, { items: {}, room: 100, remembered: true }, 'from afar its contents are as they were when last seen' );
+	const { seenAt, ...seen } = perceive( sim, v ).seen.find( ( s ) => s.place === 'chest1' ).shows;
+	assert.deepEqual( seen, { items: {}, room: 100, remembered: true }, 'from afar its contents are as they were when last seen' );
+	assert.ok( seenAt <= sim.state.systems.clock.tick, 'with the tick they were last seen at' );
 	sim.state.buildings[ 0 ].items = {};
 	assert.equal( run( sim, { tool: 'go', args: { place: 'chest1' } } ).ok, true );
 	v.bag = { branch: 3 };
@@ -537,7 +539,7 @@ function buildChest( sim, far ) {
 	const numbers = JSON.stringify( { ...p, body: felt } ).match( /-?\d+(\.\d+)?/g ).map( Number );
 	assert.ok( numbers.every( ( n ) => Number.isInteger( n ) ), 'every number in it is a count, a need or the time' );
 	assert.ok( [ load, loadLimit ].every( ( kg ) => Number.isInteger( Math.round( kg * 10 ) ) && Math.abs( kg * 10 - Math.round( kg * 10 ) ) < 1e-9 ), 'but the weights, in tenths of a kilogram' );
-	assert.deepEqual( Object.keys( p ).sort(), [ 'activity', 'answers', 'atHand', 'body', 'called', 'can', 'dead', 'language', 'mind', 'names', 'plan', 'recent', 'seen', 'self', 'sexes', 'supplies', 'time', 'work' ] );
+	assert.deepEqual( Object.keys( p ).sort(), [ 'activity', 'answers', 'atHand', 'body', 'called', 'can', 'clock', 'dead', 'language', 'mind', 'names', 'plan', 'recent', 'seen', 'self', 'sexes', 'supplies', 'time', 'work' ] );
 	assert.deepEqual( p.sexes, Object.fromEntries( sim.state.villagers.map( ( o ) => [ o.id, o.sex ] ) ), 'who is a man and who a woman' );
 	assert.deepEqual( p.answers, { satiety: { coconut: COCONUT_FOOD }, hydration: { coconut: COCONUT_WATER } }, 'what answers each need, by how much' );
 	const inSight = placesFor( sim, v ).filter( ( place ) => place.distance( v.pos ) <= SIGHT ).map( ( place ) => `${ place.id } ${ place.kind }` ).sort();
@@ -716,7 +718,8 @@ function buildChest( sim, far ) {
 		const p = perceive( sim, a );
 		assert.deepEqual( p.seen.find( ( s ) => s.place === b.id ), { place: b.id, kind: 'person', shows: { name: b.name, age: Math.floor( sim.age( b ) ), doing: 'wait' }, earshot: true }, 'a person shows name, age and doing, and whether words carry to them' );
 		assert.ok( ! p.seen.some( ( s ) => s.place === a.id ) && ! p.atHand.some( ( h ) => h.place === a.id ), 'never oneself' );
-		assert.deepEqual( p.seen.find( ( s ) => s.place === chest.id ).shows, { items: {}, room: 100, remembered: true }, 'a chest\'s contents from afar as last seen' );
+		const { seenAt: _, ...kept } = p.seen.find( ( s ) => s.place === chest.id ).shows;
+		assert.deepEqual( kept, { items: {}, room: 100, remembered: true }, 'a chest\'s contents from afar as last seen' );
 		assert.deepEqual( p.atHand.find( ( h ) => h.place === b.id ).options, [ 'give', 'follow' ], 'beside someone: give and follow' );
 		standAt( sim, b, a.pos, 6 );
 		assert.deepEqual( does( sim, b, 'go', { place: chest.id } ), { ok: true, value: 'under way' } );

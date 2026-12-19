@@ -66,7 +66,7 @@ register( { options: [
 			const place = personPlace( sim, leader );
 			const beside = place.reaches( sim.grid.indexAt( body.pos.x, body.pos.z ) );
 			const gap = distance( body.pos, leader.pos );
-			if ( body.activity?.does === 'follow' && beside && ! leader.path ) {
+			if ( ( body.activity?.does === 'follow' || body.activity?.does === 'trail' ) && beside && ! leader.path ) {
 
 				body.path = null;
 				return { ok: true, value: 'followed' };

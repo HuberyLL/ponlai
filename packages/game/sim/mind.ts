@@ -28,15 +28,15 @@ import type { Documents, EntityId, Mind } from './types.ts';
 
 /** the documents, in the order they are read */
 export const DOCUMENTS: readonly ( keyof Documents )[] = [ 'self', 'origin', 'aim' ];
-/** the most characters a document and a plan's words hold (first values) */
-export const DOCUMENT_MOST = 2000, PLAN_MOST = 1000;
+/** the most characters a document, a plan's words and an intent hold (first values) */
+export const DOCUMENT_MOST = 2000, PLAN_MOST = 1000, INTENT_MOST = 600;
 /** the most things a plan sets out to do (first value) */
 export const PLAN_TASKS = 12;
 
 /** A new islander's mind: nothing written yet. */
 export function newMind(): Mind {
 
-	return { model: '', documents: { self: '', origin: '', aim: '' }, plan: { text: '', tasks: [] } };
+	return { model: '', documents: { self: '', origin: '', aim: '' }, plan: { text: '', tasks: [] }, intent: '', disabled: [] };
 
 }
 
@@ -109,3 +109,48 @@ export const write: Tool<typeof WRITE> = {
 
 	},
 };
+
+const INTEND = { text: { type: 'prose' } } as const;
+
+/** `intend( { text } )`: what the mind tells the body it means to do now, replaced whole (the body
+ * reads it at each decision, as the mind's own words: brain/Reading.ts). A change is an event
+ * (`planned`); one too long is refused whole (`overran`). */
+export const intend: Tool<typeof INTEND> = {
+	args: INTEND,
+	mind: true,
+	start: ( sim, body, { text } ) => {
+
+		if ( length( text ) > INTENT_MOST ) return overran( sim, body.id, `an intent holds ${ INTENT_MOST } characters, and this has ${ length( text ) }` );
+		body.mind.intent = text;
+		sim.emit( { kind: 'planned', tick: sim.state.systems.clock.tick, who: body.id } );
+		return { ok: true, value: 'intended' };
+
+	},
+};
+
+const POOL = { rows: { type: 'list' } } as const;
+
+// the rows of the pool given, each a content's key, or a key and a kind of action of it
+function pooled( on: boolean ): Tool<typeof POOL> {
+
+	return {
+		args: POOL,
+		mind: true,
+		start: ( sim, body, { rows } ) => {
+
+			const given = [ ...new Set( rows.map( ( row ) => row.trim() ).filter( Boolean ) ) ];
+			if ( given.length === 0 ) return { ok: false, reason: 'no row of the pool is named' };
+			const kept = body.mind.disabled.filter( ( row ) => ! given.includes( row ) );
+			body.mind.disabled = on ? kept : [ ...kept, ...given ];
+			sim.emit( { kind: 'pooled', tick: sim.state.systems.clock.tick, who: body.id, rows: given, on } );
+			return { ok: true, value: `${ on ? 'enabled' : 'disabled' } ${ given.join( ', ' ) }` };
+
+		},
+	};
+
+}
+
+/** `disable( { rows } )` and `enable( { rows } )`: rows of the islander's action pool, each a
+ * content's key alone (all it offers) or with a kind of action of it ('chest1 deposit'), taken out
+ * of what its body may choose from, or put back (activities.ts). Each is an event (`pooled`). */
+export const disable = pooled( false ), enable = pooled( true );
