@@ -502,8 +502,9 @@ export class Sim {
 		if ( this.agent ) for ( const v of this.state.villagers ) {
 
 			const { due, asked, after } = v.wake, idle = ! v.action && ! v.path;
-			// (a body whose mind is thinking decides nothing new: it goes on, or waits where it is)
-			if ( this.agent.think && this.thinking( v.id ) ) continue;
+			// (a body whose mind is thinking, or about to, decides nothing new: it goes on, or waits where
+			// it is)
+			if ( this.agent.think && ( this.thinking( v.id ) || v.wake.mind.length > 0 ) ) continue;
 			if ( ( due || asked || ( idle && ! v.activity ) ) && ( idle || v.activity ) && tick >= after ) this.ask( v.id );
 
 		}

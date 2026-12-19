@@ -1133,7 +1133,7 @@
 			"now": "Now"
 		},
 		"body": {
-			"role": "I am the body. I act one step at a time by `What I mean to do now`, and I pick which action comes next. Thinking, deciding what to do, talking and answering others are the brain's, and I cannot do them. When something comes that I cannot handle (someone speaks to me, what I meant to do is done, what I mean to do does not fit what is in front of me, or something happens it does not mention), I choose `Think` and hand it to the brain. When the brain has just thought and nothing new has happened, there is no need to call it again.",
+			"role": "I am the body. I pick the next action by `What I mean to do now`: what it says that I can do now, I do; when one thing is done, I go on to the next thing it says. Talking, answering and deciding are the brain's. Only at these times do I choose `Think`: someone speaks to me; everything it says is done and it says nothing about what comes next; the step it says cannot be done now; something happens it did not foresee. When the brain has just thought and nothing new has happened since, I do not call it again.",
 			"ask": "Which action do I take next? `{{now}}` is what is in front of me.",
 			"goOn": "Carry on with what is in hand",
 			"goOnNote": "in hand: {{activity}}",

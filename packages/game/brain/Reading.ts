@@ -194,7 +194,7 @@ class Telling {
 		if ( key === 'self' ) return this.say( 'pool.self' );
 		const [ ground, item ] = key.split( ':' );
 		if ( ground === 'ground' && item && itemKinds().some( ( i ) => i.id === item ) ) return this.say( 'pool.ground', { item: this.item( item ) } );
-		if ( itemKinds().some( ( i ) => i.id === key ) ) return this.item( key );
+		if ( yieldsOf( key ).length === 0 && itemKinds().some( ( i ) => i.id === key ) ) return this.item( key );
 		return this.place( key );
 
 	}
@@ -258,7 +258,7 @@ class Telling {
 	table(): string {
 
 		const rows = new Map<string, string[]>(), people = new Set<string>();
-		const order = ( key: string ) => [ key === 'self' ? 9 : itemKinds().some( ( i ) => i.id === key ) ? 8 : this.p.names[ key ] !== undefined ? 7 : key.startsWith( 'ground:' ) ? 6 : yieldsOf( key ).length > 0 ? 2 : this.isResource( key ) ? 3 : 1, key ] as const;
+		const order = ( key: string ) => [ key === 'self' ? 9 : yieldsOf( key ).length > 0 ? 2 : itemKinds().some( ( i ) => i.id === key ) ? 8 : this.p.names[ key ] !== undefined ? 7 : key.startsWith( 'ground:' ) ? 6 : this.isResource( key ) ? 3 : 1, key ] as const;
 		for ( const def of activityDefs() ) for ( const entry of def.pool?.( this.p ) ?? [] ) {
 
 			const key = def.content!( entry.args ), verb = this.verb( def.id, entry.args );
@@ -497,7 +497,9 @@ class Telling {
 	/** what happened lately, a line each with its time, one by one: the body's reading */
 	recentSteps(): string {
 
-		return this.p.recent.slice( - BODY_RECENT ).map( ( r ) => this.line( r.time, this.phrase( r.event ) || this.stateWords( r.event ) || this.thoughtWords( r ) ) ).filter( ( l ) => l !== '' ).join( '\n' );
+		// (what the brain did the line of its thought tells)
+		const told = this.p.recent.filter( ( r ) => ! ( [ 'planned', 'wrote', 'pooled', 'overran' ].includes( r.event.kind ) ) );
+		return told.slice( - BODY_RECENT ).map( ( r ) => this.line( r.time, this.phrase( r.event ) || this.stateWords( r.event ) || this.thoughtWords( r ) ) ).filter( ( l ) => l !== '' ).join( '\n' );
 
 	}
 

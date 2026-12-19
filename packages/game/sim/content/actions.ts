@@ -43,7 +43,10 @@ import { A_REST } from './wait.ts';
 //   an item put down.
 //
 // Their lists read the perception alone, and only what can be done now; `pool` says which content
-// offers each at all, as everyone on the island knows it (an islander's action pool, mind.ts).
+// offers each at all, as everyone on the island knows it (an islander's action pool, mind.ts): by
+// what a content is, not by how it stands now (a kind of resource with nothing left, a fire not yet
+// built, nothing of an item lying about), so the pool changes only when the player places or marks
+// something, and it reads the same for every islander.
 
 const SELF = 'self', GROUND = 'ground';
 
@@ -61,6 +64,9 @@ const beds = ( p: Perception ) => p.seen.filter( ( s ) => s.offers?.includes( 's
 const ways = ( s: SeenPlace ) => ( s.shows?.ways ?? {} ) as Record<string, { gives: Record<string, number>; marked?: boolean }>;
 const lying = ( p: Perception ) => [ ...new Set( p.seen.filter( ( s ) => s.kind === 'pile' ).flatMap( ( s ) => Object.keys( s.shows?.items as Record<string, number> ) ) ) ];
 const takes = ( p: Perception, item: string ) => isHeavy( item ) || fits( p, item );
+
+// every kind of the land's resources with a way of taking of its own, and that way
+const ownKinds = () => [ ...new Map( yieldsOf().filter( ( y ) => y.own ).map( ( y ) => [ y.of, y.id ] ) ) ].map( ( [ kind, way ] ) => ( { kind, way } ) );
 
 // the kinds of the land's resources with a way of their own that gives something now, as everyone
 // knows them, with that way
@@ -125,9 +131,9 @@ register( { activities: [
 		content: ( { place, item } ) => place === GROUND ? `${ GROUND }:${ item }` : place,
 		pool: ( p ) => [
 			...p.seen.filter( isBuilding ).map( ( s ) => one( { place: s.place } ) ),
-			...kinds( p ).map( ( { kind } ) => one( { place: kind } ) ),
+			...ownKinds().map( ( { kind } ) => one( { place: kind } ) ),
 			...marks( p ).map( ( w ) => one( { place: w.place } ) ),
-			...lying( p ).map( ( item ) => one( { place: GROUND, item } ) ),
+			...itemKinds().map( ( { id: item } ) => one( { place: GROUND, item } ) ),
 			...living( p ).filter( ( id ) => id !== p.self.id ).map( ( id ) => one( { place: id } ) ),
 		],
 		list: ( p ) => {
@@ -154,7 +160,7 @@ register( { activities: [
 	{
 		id: 'harvest', args: [ 'way', 'place' ], handles: true,
 		content: ( { place } ) => place,
-		pool: ( p ) => [ ...kinds( p ).map( ( { kind, way } ) => one( { way, place: kind } ) ), ...marks( p ).map( ( w ) => one( { way: w.action!, place: w.place } ) ) ],
+		pool: ( p ) => [ ...ownKinds().map( ( { kind, way } ) => one( { way, place: kind } ) ), ...marks( p ).map( ( w ) => one( { way: w.action!, place: w.place } ) ) ],
 		eases: ( _p, { gives } ) => answersOf( gives ),
 		list: ( p ) => {
 
@@ -183,7 +189,7 @@ register( { activities: [
 	{
 		id: 'fuel', args: [ 'place', 'item' ],
 		content: ( { place } ) => place,
-		pool: ( p ) => fires( p ).map( ( s ) => one( { place: s.place } ) ),
+		pool: ( p ) => p.seen.filter( ( s ) => isBuilding( s ) && buildingKind( s.kind )?.runs ).map( ( s ) => one( { place: s.place } ) ),
 		list: ( p ) => fires( p ).filter( ( s ) => isHere( p, s.place ) ).flatMap( ( { place, shows } ) => {
 
 			const gives = p.supplies[ shows!.supply as string ] ?? {}, asked = p.work.some( ( w ) => w.place === place && w.action === 'feed' );
@@ -205,7 +211,7 @@ register( { activities: [
 	{
 		id: 'deposit', args: [ 'place', 'item' ],
 		content: ( { place } ) => place,
-		pool: ( p ) => stores( p ).map( ( s ) => one( { place: s.place } ) ),
+		pool: ( p ) => p.seen.filter( ( s ) => isBuilding( s ) && buildingKind( s.kind )?.capacity ).map( ( s ) => one( { place: s.place } ) ),
 		list: ( p ) => stores( p ).filter( ( s ) => isHere( p, s.place ) ).flatMap( ( { place, shows } ) => Object.keys( p.body.bag )
 			.filter( ( item ) => ( ( shows?.room as number | undefined ) ?? Infinity ) >= weightOfKind( item ) ).map( ( item ) => one( { place, item }, { gives: item } ) ) ),
 		plans: () => [],
@@ -220,7 +226,7 @@ register( { activities: [
 	{
 		id: 'withdraw', args: [ 'place', 'item' ],
 		content: ( { place } ) => place,
-		pool: ( p ) => stores( p ).map( ( s ) => one( { place: s.place } ) ),
+		pool: ( p ) => p.seen.filter( ( s ) => isBuilding( s ) && buildingKind( s.kind )?.capacity ).map( ( s ) => one( { place: s.place } ) ),
 		list: ( p ) => stores( p ).filter( ( s ) => isHere( p, s.place ) ).flatMap( ( { place, shows } ) => Object.keys( ( shows?.items ?? {} ) as Record<string, number> )
 			.filter( ( item ) => count( shows!.items as Record<string, number>, item ) > 0 && fits( p, item ) ).map( ( item ) => one( { place, item }, { gives: item } ) ) ),
 		plans: () => [],
@@ -235,7 +241,7 @@ register( { activities: [
 	{
 		id: 'lift', args: [ 'place', 'item' ],
 		content: ( { item } ) => `${ GROUND }:${ item }`,
-		pool: ( p ) => lying( p ).map( ( item ) => one( { place: GROUND, item } ) ),
+		pool: () => itemKinds().map( ( { id: item } ) => one( { place: GROUND, item } ) ),
 		list: ( p ) => [ ...new Set( here( p ).filter( ( s ) => s.kind === 'pile' ).flatMap( ( s ) => Object.keys( s.shows?.items as Record<string, number> ) ) ) ]
 			.filter( ( item ) => fits( p, item ) ).map( ( item ) => one( { place: GROUND, item }, { gives: item } ) ),
 		plans: () => [],
@@ -250,7 +256,7 @@ register( { activities: [
 	{
 		id: 'deliver', args: [ 'place', 'item' ],
 		content: ( { place } ) => place,
-		pool: ( p ) => sites( p ).map( ( w ) => one( { place: w.place } ) ),
+		pool: ( p ) => p.seen.filter( ( s ) => isBuilding( s ) && buildingKind( s.kind )?.materials ).map( ( s ) => one( { place: s.place } ) ),
 		list: ( p ) => sites( p ).filter( ( w ) => isHere( p, w.place ) ).flatMap( ( w ) => Object.keys( w.needs ?? {} ).filter( ( item ) => carried( p, item ) > 0 ).map( ( item ) => one( { place: w.place, item }, { gives: item, asked: true } ) ) ),
 		plans: () => [],
 		step: ( sim, body, { args: { place, item }, did } ) => {
@@ -264,7 +270,7 @@ register( { activities: [
 	{
 		id: 'construct', args: [ 'place' ],
 		content: ( { place } ) => place,
-		pool: ( p ) => sites( p ).map( ( w ) => one( { place: w.place } ) ),
+		pool: ( p ) => p.seen.filter( ( s ) => isBuilding( s ) && buildingKind( s.kind )?.materials ).map( ( s ) => one( { place: s.place } ) ),
 		list: ( p ) => sites( p ).filter( ( w ) => isHere( p, w.place ) && ! w.needs ).map( ( w ) => one( { place: w.place }, { asked: true } ) ),
 		plans: () => [],
 		step: ( _sim, _body, { args: { place }, did } ) => did.build ? DONE : doAt( 'build', place ),
