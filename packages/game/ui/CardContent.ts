@@ -6,7 +6,7 @@ import { buildingKind, needs as needDefs, optionsAt, yieldsOf } from '../sim/reg
 import { eachOf, reachable } from '../sim/resources.ts';
 import { shortfall } from '../sim/stock.ts';
 import { isRunning, storedOf, suppliesKnown } from '../sim/supply.ts';
-import { onPlaces, workOf } from '../sim/work.ts';
+import { onPlaces } from '../sim/work.ts';
 import { HEALTH_MAX } from '../sim/health.ts';
 import { NEED_MAX } from '../sim/needs.ts';
 import type { BuildingState, Items, PileState, Villager } from '../sim/types.ts';
@@ -43,8 +43,7 @@ import type { UiShared } from './Shared.ts';
 // what all its clumps give and hold together, and whoever works at any of them. The ways come from
 // the rules and their words and icons from data/ways.ts, so a way the rules add (felling a tree)
 // shows with no change here. A site waiting for its materials shows what it still needs, each kind
-// with its count (needed less brought) and what of that is on its way (sim/work.ts `coming`) apart;
-// once it needs nothing, its progress. A tree growing back after it was felled (sim/resources.ts
+// with its count (needed less brought); once it needs nothing, its progress. A tree growing back after it was felled (sim/resources.ts
 // ResourceAmount `size`) says so in place of a reason, and its size bar reads the size it has now,
 // not its grown one. A built place one sleeps in (a bed) says who is asleep in it, else what it is
 // for. A built building that runs on a supply (sim/supply.ts; a campfire on fuel) is drawn by the
@@ -197,13 +196,11 @@ function building( shared: UiShared, key: string, b: BuildingState ): CardConten
 		const needs = siteNeeds( b );
 		if ( Object.keys( needs ).length > 0 ) {
 
-			// (what is not on its way, against what lies on the island: sim/stock.ts shortfall)
-			const coming = workOf( sim ).find( ( w ) => w.place === b.id )?.coming ?? {}, left: Items = {};
-			for ( const item in needs ) left[ item ] = needs[ item ] - ( coming[ item ] ?? 0 );
-			const lacks = shortfall( left, shared.game.stock() );
+			// (against what lies on the island: sim/stock.ts shortfall)
+			const lacks = shortfall( needs, shared.game.stock() );
 			return {
 				...base, line: base.line || t( 'card.stage.supplies' ),
-				held: Object.keys( needs ).map( ( item ) => ( { id: item, icon: item, item, label: itemName( item ), count: String( needs[ item ] ), aside: coming[ item ] ? t( 'card.onWay', { count: coming[ item ] } ) : undefined, short: Object.hasOwn( lacks, item ), explain: () => explainItem( shared, item, needs[ item ], explainNeeds( item, ( coming[ item ] ?? 0 ) > 0, Object.hasOwn( lacks, item ) ) ) } ) ),
+				held: Object.keys( needs ).map( ( item ) => ( { id: item, icon: item, item, label: itemName( item ), count: String( needs[ item ] ), short: Object.hasOwn( lacks, item ), explain: () => explainItem( shared, item, needs[ item ], explainNeeds( item, Object.hasOwn( lacks, item ) ) ) } ) ),
 			};
 
 		}

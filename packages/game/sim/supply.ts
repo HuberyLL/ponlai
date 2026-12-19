@@ -20,6 +20,9 @@ import type { BuildingState, Items, Vec2 } from './types.ts';
 //   (`isRunning`). A kind that runs on nothing runs once built.
 // - Using: each tick (`stepSupplies`) every running building uses a game second's share of its
 //   `perHour`, never below none. The tick it uses the last is an event (events.ts `stopped`).
+// - Running low: the tick what it holds falls below what lasts `low` game hours is an event
+//   (events.ts `low`): once as it crosses that line, and again only after it has been filled to
+//   the line or above and falls below it again. Nothing is kept for it: the crossing is the event.
 // - Putting in (`feed`): what a holder (a bag) carries of what gives its supply goes in, piece by
 //   piece, while the building has room for the whole piece (`supplyRoom`: `most` less what it
 //   holds), so nothing put in is lost and what does not fit stays in the holder. A building that held none and
@@ -127,7 +130,9 @@ export function stepSupplies( sim: Sim ): void {
 
 		const runs = runsOf( b );
 		if ( ! runs || ! isRunning( b ) ) continue;
-		b.stored = Math.max( 0, storedOf( b ) - runs.perHour / 3600 );
+		const was = storedOf( b ), line = runs.perHour * runs.low;
+		b.stored = Math.max( 0, was - runs.perHour / 3600 );
+		if ( was >= line && b.stored < line && b.stored > 0 ) sim.emit( { kind: 'low', tick: sim.state.systems.clock.tick, building: b.id, of: b.kind, supply: runs.supply, hours: runs.low } );
 		if ( b.stored === 0 ) sim.emit( { kind: 'stopped', tick: sim.state.systems.clock.tick, building: b.id, of: b.kind, supply: runs.supply } );
 
 	}

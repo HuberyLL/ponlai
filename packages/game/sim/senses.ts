@@ -1,30 +1,35 @@
 import { atBuilding, buildingOf, isBuilt, storeOf } from './buildings.ts';
-import type { SimEvent, SimEventKind } from './events.ts';
+import type { PlaceName, SimEvent, SimEventKind } from './events.ts';
 import { room } from './items.ts';
 import { distance } from './maths.ts';
 import { buildingKind, isUnaware } from './registry.ts';
 import type { Sim } from './Sim.ts';
-import { isPressed } from './needs.ts';
 import type { MindReason, Vec2, Villager, Wake } from './types.ts';
 
-// What reaches an islander of what happens: which events, what it keeps of them, and being woken.
+// What reaches an islander of what happens: which events, what it keeps of them, and being asked.
 //
 // What reaches an islander of what happens (events.ts). Every kind of event says how it is
 // perceived (PERCEIVED), and Sim.emit hands each one over as it happens (`perceiveEvent`). Two
-// things follow for each islander it reaches:
+// things may follow for each islander it reaches:
 //
-// - It is kept in their recent events (Villager.recent), oldest first, at most RECENT_KEPT: what
-//   falls off the end is forgotten. The event is kept as it is, data alone. An activity that ends
-//   as it ended before takes the place of that time and counts it (`times`): one who goes back and
-//   forth all day remembers that, and what else there was. So does the last time it thought.
-// - Their agent is to be asked what they do next (`Wake.due`; asked by Sim.ts), once however many
-//   events came since. Beside having nothing under way at all, this is the only thing that has an
-//   agent asked: nothing polls. What an islander did itself with its mind (said a line, wrote a
-//   document) or by picking something else to do is kept and has nobody asked.
+// - It is kept in their recent events (Villager.recent), oldest first, about a day of them
+//   (RECENT_STEPS): past that the oldest FORGET_AT_ONCE go together, so what is read begins the
+//   same from one time to the next (brain/Models.ts). The event is kept as it is, data alone.
+// - Its body decides again (`decides`, Wake `due`; asked by Sim.ts) for everything of the world it
+//   perceives, one rule for all: what it sees (someone landed or died, a building built, one that
+//   runs on a supply started, running low or stopped), what it hears, what everyone knows (while it
+//   is awake), what is handed to it; and of its own, what it was doing ended (done or not, not
+//   broken off for another), its body crossed a line (a state began or ended, a need fell to its
+//   critical line), its mind came back from thinking. The kinds kept and never asked about are
+//   named (KEPT_ONLY): what others do day to day with what is everyone's (put into or taken from a
+//   store, fuel put in, things brought to a site, a hand-over between others), and what it said or
+//   wrote itself. The player's words go to its mind instead. Nothing polls: beside these, a body
+//   with nothing under way is asked (Sim.ts `wake`).
 //
 // How an event is perceived:
 //
-// - `self`: it is the islander's own (`who`): their body, what they were doing, what they said.
+// - `self`: it is the islander's own (`who`): their body, what they were doing, what they meant to
+//   say.
 // - `given`: they are the one something was handed to.
 // - `heard`: within EARSHOT of the one who spoke, straight across, at that tick; the player, who is
 //   not on the island, is heard by everyone spoken to, wherever they are.
@@ -33,64 +38,66 @@ import type { MindReason, Vec2, Villager, Wake } from './types.ts';
 //
 // Someone asleep (an option that declares it: registry.ts OptionDef `unaware`) hears and sees
 // nothing, the player's words included: those are not kept for later. What everyone knows they
-// know too, but it has nobody asked before they wake. Their own body still reaches them.
+// know too, but it has them decide nothing. Their own body still reaches them.
 //
-// The player's words are kept until the islander's mind has read them (`unread`), even past
-// RECENT_KEPT, and have the mind asked at once (Wake.mind), where its agent has one
+// The player's words are kept until the islander's mind has read them (`unread`), past what is
+// kept otherwise, and have the mind asked at once (Wake.mind, `wakeMind`), where its agent has one
 // (agent.ts `Agent.think`).
-//
-// How often the mind is asked for a reason of its own (`wakeMind`): a wish to think does not count
-// within SETTLED game seconds of a new plan, unless a need is at its critical line (`pressed`), and
-// no such reason is taken up twice within SETTLED, nor while the mind is at something already; only
-// one that wants a new plan (none, or nothing of it that can be done now; something that could not
-// be done) then waits, and is met if the mind plans anew meanwhile. A plan that is done wakes
-// nothing by itself (Sim.ts `ask`). The player's words and a wish to speak are never held back.
 //
 // Whose death an islander perceived they know for good (`knownDead`), past the events they keep.
 //
-// A store is open only to someone at it, who then remembers what it held (`seeStores`,
-// Villager.stores): what they go by until they come back to it, whoever was there meanwhile.
+// A store is open only to someone at it, who then remembers what it held and when it last stood at
+// it (`seeStores`, Villager.stores): what they go by until they come back to it, whoever was there
+// meanwhile.
 
 /** words carry this far (m) */
 export const EARSHOT = 15;
 /** what an islander sees round them (m) */
 export const SIGHT = 20;
-/** the recent events an islander keeps, the oldest forgotten (first value) */
-export const RECENT_KEPT = 30;
-
-/** how long a new plan is left to itself, and a reason to think is not repeated (game seconds: a
- * minute on screen; first value) */
-export const SETTLED = 60 * 60;
+/** the recent events an islander keeps (about a day of them: first value), and how many of the
+ * oldest go at once past it, so what it reads begins the same from one time to the next
+ * (brain/Models.ts, what a vendor keeps) */
+export const RECENT_STEPS = 240, FORGET_AT_ONCE = 40;
 
 type Sense = 'self' | 'given' | 'heard' | 'seen' | 'known';
 
-/** How each kind of event is perceived (see the header), and by which of those ways it is only
- * kept, asking nobody (`quiet`). A kind that reaches no islander is for the player alone. */
-const PERCEIVED: Readonly<Record<SimEventKind, { by: readonly Sense[]; quiet?: readonly Sense[] }>> = {
-	landed: { by: [ 'seen' ] },
-	died: { by: [ 'seen' ] },
-	state: { by: [ 'self' ] },
-	need: { by: [ 'self' ] },
-	said: { by: [ 'self', 'heard' ], quiet: [ 'self' ] },
-	gave: { by: [ 'self', 'given' ], quiet: [ 'self' ] },
-	placed: { by: [ 'known' ] },
-	marked: { by: [ 'known' ] },
-	unmarked: { by: [ 'known' ] },
-	built: { by: [ 'seen' ] },
-	started: { by: [ 'seen' ] },
-	stopped: { by: [ 'seen' ] },
-	finished: { by: [ 'self' ] },
-	planned: { by: [ 'self' ] },
-	fulfilled: { by: [ 'self' ] },
-	wrote: { by: [ 'self' ], quiet: [ 'self' ] },
-	overran: { by: [ 'self' ], quiet: [ 'self' ] },
-	thought: { by: [ 'self' ], quiet: [ 'self' ] },
-	// what an activity is made of, and what it took from the land: it ends as a whole (`finished`)
-	chose: { by: [] },
-	began: { by: [] },
-	outcome: { by: [] },
-	gathered: { by: [] },
-	unanswered: { by: [] },
+/** The kinds kept without the body deciding (see the header): what others do day to day with what
+ * is everyone's (`outcome`, a hand-over between others: `gave` seen), and what its own mind did. */
+const KEPT_ONLY: ReadonlySet<SimEventKind> = new Set( [ 'outcome', 'meant', 'planned', 'wrote', 'pooled', 'misnamed', 'overran' ] );
+
+/** How each kind of event is perceived (see the header). A kind that reaches no islander is for the
+ * player alone. */
+const PERCEIVED: Readonly<Record<SimEventKind, readonly Sense[]>> = {
+	landed: [ 'seen' ],
+	died: [ 'seen' ],
+	state: [ 'self' ],
+	need: [ 'self' ],
+	// (the speaker keeps what it meant to say, from the moment it decided on it, and the others the
+	// lines as they are said)
+	said: [ 'heard' ],
+	meant: [ 'self' ],
+	gave: [ 'self', 'given', 'seen' ],
+	placed: [ 'known' ],
+	marked: [ 'known' ],
+	unmarked: [ 'known' ],
+	built: [ 'seen' ],
+	started: [ 'seen' ],
+	stopped: [ 'seen' ],
+	low: [ 'seen' ],
+	finished: [ 'self' ],
+	planned: [ 'self' ],
+	wrote: [ 'self' ],
+	overran: [ 'self' ],
+	thought: [ 'self' ],
+	pooled: [ 'self' ],
+	misnamed: [ 'self' ],
+	// what an action is made of, and what it took from the land: it ends as a whole (`finished`)
+	chose: [],
+	began: [],
+	// (what others did with what is everyone's, seen: kept, nobody is asked for it)
+	outcome: [ 'seen' ],
+	gathered: [],
+	unanswered: [],
 };
 
 /** Whether an islander hears and sees what goes on round them now (see the header). */
@@ -104,40 +111,14 @@ export function isAware( v: Readonly<Villager> ): boolean {
 /** A new islander's: nothing to be asked yet. */
 export function newWake(): Wake {
 
-	return { due: false, asked: false, after: 0, mind: [], thinking: [], mindAfter: 0, minded: {}, settled: 0 };
+	return { due: false, asked: false, after: 0, mind: [], thinking: [], mindAfter: 0, failures: 0 };
 
 }
 
-/** The islander's mind is to be asked, for a reason (once for each), unless it is too soon for that
- * one (see the header). */
-export function wakeMind( sim: Sim, v: Villager, why: MindReason ): void {
+/** The islander's mind is to be asked, for a reason (once for each). */
+function wakeMind( v: Villager, why: MindReason ): void {
 
-	const { wake } = v, { tick } = sim.state.systems.clock;
-	if ( why === 'think' && isPressed( v.needs ) ) why = 'pressed';
-	if ( why !== 'spoken-to' && why !== 'speak' ) {
-
-		// (what wants a new plan waits for what the mind is at to end without one)
-		if ( wake.mind.length + ( PLANLESS.includes( why ) ? 0 : wake.thinking.length ) > 0 || tick < ( wake.minded[ why ] ?? - Infinity ) + SETTLED || ( why === 'think' && tick < wake.settled ) ) return;
-		wake.minded[ why ] = tick;
-
-	}
-	if ( ! wake.mind.includes( why ) ) wake.mind.push( why );
-
-}
-
-// the reasons that a new plan does away with
-const PLANLESS: readonly MindReason[] = [ 'plan', 'stuck' ];
-
-/** The islander has a new plan: left to itself for a while, and what still waited for one is met. */
-export function planAnew( sim: Sim, { wake }: Villager ): void {
-
-	wake.settled = sim.state.systems.clock.tick + SETTLED;
-	for ( const why of PLANLESS ) if ( wake.mind.includes( why ) ) {
-
-		wake.mind = wake.mind.filter( ( w ) => w !== why );
-		delete wake.minded[ why ];
-
-	}
+	if ( ! v.wake.mind.includes( why ) ) v.wake.mind.push( why );
 
 }
 
@@ -152,13 +133,15 @@ function placeOf( sim: Sim, e: SimEvent ): Vec2 | undefined {
 // how an event reaches an islander, or null
 function senseOf( sim: Sim, v: Villager, e: SimEvent ): Sense | null {
 
-	for ( const sense of PERCEIVED[ e.kind ].by ) {
+	for ( const sense of PERCEIVED[ e.kind ] ) {
 
 		if ( sense === 'self' && 'who' in e && e.who === v.id ) return sense;
 		if ( sense === 'given' && e.kind === 'gave' && e.to === v.id ) return sense;
 		if ( sense === 'known' ) return sense;
 		if ( ( sense === 'heard' || sense === 'seen' ) && isAware( v ) ) {
 
+			// (a speaker keeps what it meant, not its lines as they are said)
+			if ( e.kind === 'said' && e.who === v.id ) return null;
 			if ( e.kind === 'said' && e.who === 'player' ) {
 
 				if ( e.to === undefined || e.to === 'all' || e.to.includes( v.id ) ) return sense;
@@ -176,43 +159,82 @@ function senseOf( sim: Sim, v: Villager, e: SimEvent ): Sense | null {
 
 }
 
+/** How the buildings and marked resources an event names are told apart as it happens
+ * (events.ts `names`): each by its kind, numbered among those of its kind where there are several
+ * (buildings in the order placed, marks by their place), and a building still a site so marked;
+ * undefined when it names none. */
+export function namesOf( sim: Sim, e: SimEvent ): Record<string, PlaceName> | undefined {
+
+	const ids = new Set<string>(), add = ( id: unknown ) => typeof id === 'string' && ids.add( id );
+	if ( 'building' in e ) add( e.building );
+	if ( 'place' in e ) add( e.place );
+	if ( 'args' in e ) add( e.args.place );
+	if ( 'call' in e ) add( ( e.call.args as { place?: unknown } | undefined )?.place );
+	const out: Record<string, PlaceName> = {}, order = ( id: string ) => Number( /\d+$/.exec( id )?.[ 0 ] );
+	for ( const id of ids ) {
+
+		const b = buildingOf( sim.state, id ), r = b ? undefined : sim.resources.get( id );
+		const same = b ? sim.state.buildings.filter( ( x ) => x.kind === b.kind ).map( ( x ) => x.id ).sort( ( x, y ) => order( x ) - order( y ) )
+			: r ? sim.state.systems.marks.list.filter( ( m ) => sim.resources.get( m.place )?.kind === r.kind ).map( ( m ) => m.place ).sort() : null;
+		if ( ! same ) continue;
+		const name: PlaceName = { kind: b ? b.kind : r!.kind }, n = same.indexOf( id );
+		if ( same.length > 1 && n >= 0 ) name.n = n + 1;
+		if ( b && ! isBuilt( b ) ) name.site = true;
+		out[ id ] = name;
+
+	}
+	return Object.keys( out ).length > 0 ? out : undefined;
+
+}
+
 /** What happened reaches the islanders it reaches (see the header). */
 export function perceiveEvent( sim: Sim, e: SimEvent ): void {
 
-	const { by, quiet } = PERCEIVED[ e.kind ];
-	if ( by.length === 0 ) return;
+	if ( PERCEIVED[ e.kind ].length === 0 ) return;
 	for ( const v of sim.state.villagers ) {
 
 		const sense = senseOf( sim, v, e );
-		if ( ! sense ) continue;
+		if ( ! sense || ( ( e.kind === 'outcome' || ( e.kind === 'gave' && sense === 'seen' ) ) && ! shared( sim, v, e ) ) ) continue;
 		const forMind = e.kind === 'said' && e.who === 'player' && sim.agent?.think !== undefined;
-		v.recent.push( forMind ? { event: e, unread: true } : { event: e, ...again( v, e ) } );
+		v.recent.push( forMind ? { event: e, unread: true } : { event: e } );
 		forget( v );
 		if ( e.kind === 'died' ) v.knownDead.push( e.who );
-		if ( forMind ) wakeMind( sim, v, 'spoken-to' );
-		if ( quiet?.includes( sense ) || ( sense === 'known' && ! isAware( v ) ) || ( e.kind === 'finished' && e.outcome === 'interrupted' ) ) continue;
-		v.wake.due = true;
+		if ( forMind ) wakeMind( v, 'spoken-to' );
+		if ( decides( v, e, sense ) ) v.wake.due = true;
 
 	}
 
 }
 
-// how often an activity has ended this way by now; the last time before, and the last thought before
-// another, are taken out of what is kept
-function again( v: Villager, e: SimEvent ): { times?: number } {
+// whether something another did, seen, was with what is everyone's: a hand-over, or what went into
+// a building or came out of it
+function shared( sim: Sim, v: Villager, e: SimEvent ): boolean {
 
-	if ( e.kind !== 'finished' && e.kind !== 'thought' ) return {};
-	const same = v.recent.findIndex( ( { event: o } ) => o.kind === 'finished' && e.kind === 'finished' ? o.does === e.does && o.outcome === e.outcome && o.reason === e.reason && JSON.stringify( o.args ) === JSON.stringify( e.args ) : o.kind === e.kind );
-	if ( same < 0 ) return {};
-	const [ { times = 1 } ] = v.recent.splice( same, 1 );
-	return e.kind === 'finished' ? { times: times + 1 } : {};
+	if ( e.kind === 'gave' ) return e.who !== v.id && e.to !== v.id;
+	if ( e.kind !== 'outcome' || e.who === v.id || e.outcome !== 'done' || ! e.moved || e.call.tool !== 'do' ) return false;
+	const place = ( e.call.args as { place?: string } ).place;
+	return sim.state.buildings.some( ( b ) => b.id === place );
 
 }
 
-// the oldest past what is kept go, but never words of the player's still to be read
+// whether an event has the body decide again (see the header). The player's words go to its mind,
+// which is asked at once.
+function decides( v: Villager, e: SimEvent, sense: Sense ): boolean {
+
+	if ( KEPT_ONLY.has( e.kind ) ) return false;
+	if ( e.kind === 'gave' ) return sense === 'given';
+	if ( e.kind === 'finished' ) return e.outcome !== 'interrupted';
+	if ( e.kind === 'said' && e.who === 'player' ) return false;
+	return sense !== 'known' || isAware( v );
+
+}
+
+// the oldest past what is kept go (once past it, FORGET_AT_ONCE more of them), but never words of
+// the player's still to be read
 function forget( v: Villager ): void {
 
-	for ( let over = v.recent.length - RECENT_KEPT; over > 0; over -- ) {
+	if ( v.recent.length <= RECENT_STEPS ) return;
+	for ( let over = v.recent.length - RECENT_STEPS + FORGET_AT_ONCE; over > 0; over -- ) {
 
 		const oldest = v.recent.findIndex( ( r ) => ! r.unread );
 		if ( oldest < 0 ) return;
@@ -228,9 +250,14 @@ export function seeStores( sim: Sim, v: Villager ): void {
 	for ( const b of sim.state.buildings ) {
 
 		if ( ! buildingKind( b.kind )?.capacity || ! isBuilt( b ) || ! atBuilding( sim.grid, b, v.pos ) || ! isAware( v ) ) continue;
-		const seen = v.stores[ b.id ], store = storeOf( b ), kinds = Object.keys( store.items );
-		if ( seen && kinds.length === Object.keys( seen.items ).length && kinds.every( ( kind ) => seen.items[ kind ] === store.items[ kind ] ) ) continue;
-		v.stores[ b.id ] = { items: { ...store.items }, room: Math.floor( room( store ) * 10 ) / 10 };
+		const seen = v.stores[ b.id ], store = storeOf( b ), kinds = Object.keys( store.items ), tick = sim.state.systems.clock.tick;
+		if ( seen && kinds.length === Object.keys( seen.items ).length && kinds.every( ( kind ) => seen.items[ kind ] === store.items[ kind ] ) ) {
+
+			seen.at = tick;
+			continue;
+
+		}
+		v.stores[ b.id ] = { items: { ...store.items }, room: Math.floor( room( store ) * 10 ) / 10, at: tick };
 
 	}
 

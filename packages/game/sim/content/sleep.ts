@@ -1,12 +1,10 @@
 import { allWork } from '../abilities.ts';
-import type { Perception } from '../agent.ts';
 import { CRITICAL_NEED, NEED_MAX, raiseNeed } from '../needs.ts';
 import type { Place, PlaceOption } from '../places.ts';
 import { optionsAt, register } from '../registry.ts';
 import type { Sim } from '../Sim.ts';
 import { SECONDS_PER_GAME_DAY } from '../types.ts';
 import type { Villager } from '../types.ts';
-import { DONE, at, doAt, go } from './carrying.ts';
 
 // Sleep: the need `energy`, the state tired, and sleeping on the ground, wherever one stands.
 //
@@ -27,9 +25,6 @@ import { DONE, at, doAt, go } from './carrying.ts';
 //   for that many hours, sleeping on once full or waking short of it.
 //   A bed is a building with a `sleep` of its own that raises it faster (bed.ts): the same option
 //   (`sleepOption`) at another rate, for one sleeper at a time.
-//
-// The activity `sleep` lasts until rested, whatever the hour, and one who is fully rested cannot fall
-// asleep: that is the body's, and all the rules say of when to sleep.
 //
 // Awake sixteen hours, energy falls 80; eight hours asleep on the ground give it back. So a day of
 // sixteen hours awake and eight asleep that wakes rested ends it at 20, on the critical line: one
@@ -72,10 +67,6 @@ export function sleepOption( perDay: number, taken: ( sim: Sim, body: Villager |
 
 }
 
-// whether someone in sight is seen asleep (people.ts `shows`): a bed is taken by its sleeper, never
-// by who is on their way to it
-const asleep = ( p: Perception, id: string ) => p.seen.some( ( s ) => s.place === id && s.shows?.doing === 'sleep' );
-
 function ground( sim: Sim ): Place {
 
 	return {
@@ -97,11 +88,4 @@ register( {
 		harm: { while: ( v ) => v.needs.energy <= 0, perDay: EXHAUSTED_HARM, cause: 'exhaustion' } } ],
 	places: [ { id: 'ground', all: ( sim ) => [ ground( sim ) ], byId: ( sim, id ) => id === 'ground' ? ground( sim ) : null } ],
 	options: [ { id: 'sleep', at: 'ground', unaware: true, make: () => sleepOption( SLEEP_PER_DAY ) } ],
-	activities: [ {
-		id: 'sleep', args: [ 'place' ],
-		plans: ( p ) => [ 'ground', ...p.seen.filter( ( s ) => s.offers?.includes( 'sleep' ) ).map( ( s ) => s.place ) ].map( ( place ) => [ place ] ),
-		eases: () => [ 'energy' ],
-		list: ( p ) => ( p.body.energy as number ) >= NEED_MAX ? [] : [ ...p.atHand.filter( ( h ) => h.place === 'ground' && h.options.includes( 'sleep' ) ), ...p.seen.filter( ( s ) => s.offers?.includes( 'sleep' ) && ! ( s.shows?.by as string[] | undefined ?? [] ).some( ( id ) => id !== p.self.id && asleep( p, id ) ) ) ].map( ( { place } ) => ( { args: { place } } ) ),
-		step: ( sim, body, { args: { place }, did } ) => did.sleep ? DONE : at( sim, body, place ) ? doAt( 'sleep', place ) : go( place ),
-	} ],
 } );

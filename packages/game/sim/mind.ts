@@ -1,11 +1,8 @@
 import type { Tool } from './actions.ts';
-import { creditSoFar } from './activities.ts';
-import { activityDef } from './registry.ts';
-import { planAnew } from './senses.ts';
 import type { Sim } from './Sim.ts';
-import type { Documents, EntityId, Mind } from './types.ts';
+import type { Documents, EntityId, Mind, Villager } from './types.ts';
 
-// What an islander's mind keeps: its documents, its plan, and the tools that rewrite them.
+// What an islander's mind keeps: its documents, its intent, its action pool, and the tools that change them.
 //
 // What an islander's mind keeps (types.ts Mind), saved with it:
 //
@@ -14,29 +11,29 @@ import type { Documents, EntityId, Mind } from './types.ts';
 //   else writes them, the player included, who may read them. That an agent keeps files of its
 //   own writing and reads them at each waking is after OpenLife (Masumori et al. 2026,
 //   arXiv 2606.31046).
-// - Its plan: words, and the things it sets out to do, in order, each an activity or the beginning
-//   of one with how many times or pieces, or how many to keep in its place (types.ts Task). It is
-//   what the list of what the islander can do is made from (activities.ts `planned`), and counted
-//   as it is done there.
+// - What it means to do now (`intent`): words of its own, which the body reads at each decision
+//   (brain/Reading.ts). Nothing counts or checks them: the body picks each step itself.
+// - The rows of its action pool it has disabled (`disabled`): a row is a content with a kind of
+//   action of it, or a whole content; what is disabled is not among the body's options
+//   (activities.ts) until it is enabled again.
 // - The language model it thinks with, by name; empty, the game's default. Nothing here reads it.
 //
 // The tools are the mind's (actions.ts Tool `mind`): they run beside whatever the body does and
-// take nothing from it. `plan` replaces the whole plan, `write` one whole document; each has a
-// limit of length, which is what makes a mind choose what to keep, and one over it is refused
-// whole, the old text kept. A change is an event (events.ts `planned`, `wrote`), and so is one that
-// did not fit (`overran`), so the islander knows that it did not.
+// take nothing from it. `intend` replaces the intent, `write` one whole document; each has a limit
+// of length, which is what makes a mind choose what to keep, and one over it is refused whole, the
+// old text kept. A change is an event (events.ts `planned`, `wrote`, `pooled`), and so is one that
+// did not fit (`overran`) or named no row of the pool (`misnamed`), so the islander knows that it
+// did not.
 
 /** the documents, in the order they are read */
 export const DOCUMENTS: readonly ( keyof Documents )[] = [ 'self', 'origin', 'aim' ];
-/** the most characters a document and a plan's words hold (first values) */
-export const DOCUMENT_MOST = 2000, PLAN_MOST = 1000;
-/** the most things a plan sets out to do (first value) */
-export const PLAN_TASKS = 12;
+/** the most characters a document and an intent hold (first values) */
+export const DOCUMENT_MOST = 2000, INTENT_MOST = 600;
 
 /** A new islander's mind: nothing written yet. */
 export function newMind(): Mind {
 
-	return { model: '', documents: { self: '', origin: '', aim: '' }, plan: { text: '', tasks: [] } };
+	return { model: '', documents: { self: '', origin: '', aim: '' }, intent: '', disabled: [] };
 
 }
 
@@ -50,47 +47,6 @@ function overran( sim: Sim, who: EntityId, reason: string, document?: keyof Docu
 	return { ok: false, reason };
 
 }
-
-const PLAN = { text: { type: 'prose' }, tasks: { type: 'tasks', optional: true } } as const;
-
-/** `plan( { text, tasks? } )`: the plan replaced whole. A thing to do names an activity by its id or
- * the beginning of one ('feed campfire1 branch'), whose first word is a kind of activity, and a
- * number of pieces only for a kind that handles them, and one to keep in a place only for a kind
- * that brings them there, and then neither pieces nor times: a standing thing is counted in its
- * place alone. One the old plan was still at, to go just as far, goes on from where it stood;
- * anything else is counted from now. */
-export const plan: Tool<typeof PLAN> = {
-	args: PLAN,
-	mind: true,
-	start: ( sim, body, { text, tasks = [] } ) => {
-
-		if ( length( text ) > PLAN_MOST ) return overran( sim, body.id, `a plan holds ${ PLAN_MOST } characters, and this has ${ length( text ) }` );
-		if ( tasks.length > PLAN_TASKS ) return overran( sim, body.id, `a plan sets out to do ${ PLAN_TASKS } things at most` );
-		for ( const { what, amount, keep, times } of tasks ) {
-
-			const def = activityDef( what.split( ' ' )[ 0 ] );
-			if ( ! def ) return { ok: false, reason: `${ what } names no activity` };
-			if ( amount !== undefined && ! def.handles ) return { ok: false, reason: `${ what } is not counted in pieces` };
-			if ( keep !== undefined && ! def.holds ) return { ok: false, reason: `${ what } brings nothing to a place` };
-			if ( keep !== undefined && ( amount ?? times ) !== undefined ) return { ok: false, reason: `${ what } kept so many is counted in its place, never in pieces or times` };
-
-		}
-		creditSoFar( sim, body );
-		const before = body.mind.plan.tasks.filter( ( t ) => ! t.over );
-		body.mind.plan = { text, tasks: tasks.map( ( given ) => {
-
-			// (each of the old goes on as one of the new)
-			const at = before.findIndex( ( t ) => t.what === given.what && t.amount === given.amount && t.keep === given.keep && t.times === given.times );
-			const { did, got } = at < 0 ? { did: 0, got: 0 } : before.splice( at, 1 )[ 0 ];
-			return { ...given, did, got };
-
-		} ) };
-		planAnew( sim, body );
-		sim.emit( { kind: 'planned', tick: sim.state.systems.clock.tick, who: body.id } );
-		return { ok: true, value: 'planned' };
-
-	},
-};
 
 const WRITE = { document: { type: 'text' }, text: { type: 'prose' } } as const;
 
@@ -109,3 +65,56 @@ export const write: Tool<typeof WRITE> = {
 
 	},
 };
+
+const INTEND = { text: { type: 'prose' } } as const;
+
+/** `intend( { text } )`: what the mind tells the body it means to do now, replaced whole (the body
+ * reads it at each decision, as the mind's own words: brain/Reading.ts). A change is an event
+ * (`planned`); one too long is refused whole (`overran`). */
+export const intend: Tool<typeof INTEND> = {
+	args: INTEND,
+	mind: true,
+	start: ( sim, body, { text } ) => {
+
+		if ( length( text ) > INTENT_MOST ) return overran( sim, body.id, `an intent holds ${ INTENT_MOST } characters, and this has ${ length( text ) }` );
+		body.mind.intent = text;
+		sim.emit( { kind: 'planned', tick: sim.state.systems.clock.tick, who: body.id } );
+		return { ok: true, value: 'intended' };
+
+	},
+};
+
+const POOL = { rows: { type: 'list' } } as const;
+
+/** The rows of an islander's action pool as it perceives them now (activities.ts `poolRows`). */
+export type PoolOf = ( sim: Sim, body: Villager ) => ReadonlySet<string>;
+
+/** `disable( { rows } )` and `enable( { rows } )`, given how to read an islander's pool: rows of its
+ * action pool, each a content's key alone (all it offers) or with a kind of action of it
+ * ('chest1 deposit'), taken out of what its body may choose from, or put back (activities.ts).
+ * Only rows the pool has are taken: one it does not have is refused, and that is an event
+ * (`misnamed`) the mind reads with the names it could have meant; the rest are changed, an event
+ * (`pooled`). A whole content enabled has its rows disabled one by one enabled with it. */
+export function pooled( on: boolean, poolOf: PoolOf ): Tool<typeof POOL> {
+
+	return {
+		args: POOL,
+		mind: true,
+		start: ( sim, body, { rows } ) => {
+
+			const named = [ ...new Set( rows.map( ( row ) => row.trim() ).filter( Boolean ) ) ];
+			if ( named.length === 0 ) return { ok: false, reason: 'no row of the pool is named' };
+			const pool = poolOf( sim, body ), given = named.filter( ( row ) => pool.has( row ) ), wrong = named.filter( ( row ) => ! pool.has( row ) );
+			const tick = sim.state.systems.clock.tick;
+			if ( wrong.length > 0 ) sim.emit( { kind: 'misnamed', tick, who: body.id, rows: wrong, on } );
+			if ( given.length === 0 ) return { ok: false, reason: `the pool has no row ${ wrong.join( ', ' ) }` };
+			// (a content enabled whole: its rows with it)
+			const kept = body.mind.disabled.filter( ( row ) => ! given.includes( row ) && ! ( on && given.some( ( content ) => row.startsWith( `${ content } ` ) ) ) );
+			body.mind.disabled = on ? kept : [ ...kept, ...given ];
+			sim.emit( { kind: 'pooled', tick, who: body.id, rows: given, on } );
+			return wrong.length > 0 ? { ok: false, reason: `${ on ? 'enabled' : 'disabled' } ${ given.join( ', ' ) }; the pool has no row ${ wrong.join( ', ' ) }` } : { ok: true, value: `${ on ? 'enabled' : 'disabled' } ${ given.join( ', ' ) }` };
+
+		},
+	};
+
+}

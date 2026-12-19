@@ -430,13 +430,14 @@ for ( const [ story, tell ] of [ [ 'a', storyA ], [ 'b', storyB ], [ 'c', storyC
 	caught( 'c unlit', 'chilled', storyC( { lit: false, air: BEARABLE.low + 5 } ).list );
 	caught( 'd', 'fed by hand', storyD( { agent: new Wantless() } ).list );
 	caught( 'e', 'kept lit', storyE( { player: () => {} } ).list );
-	caught( 'e', 'alive', storyE( { agent: () => without( ( c ) => c.does === 'use' ) } ).list );
-	// (the loaded game's agent waits a while once, then chooses as before: the game, not its save, differs)
+	caught( 'e', 'alive', storyE( { agent: () => without( ( c ) => c.does === 'consume' ) } ).list );
+	// (the loaded game's agent answers nothing once, so that islander is asked again a game minute
+	// later, then chooses as before: the game, not its save, differs)
 	caught( 'e same', 'same', storyESame( { nudge: ( sim ) => {
 
 		const agent = sim.agent;
 		let once = true;
-		sim.agent = { choose: ( p, who ) => once ? ( once = false, { id: 'wait' } ) : agent.choose( p, who ) };
+		sim.agent = { choose: ( p, who ) => once ? ( once = false, { id: 'unload nothing' } ) : agent.choose( p, who ) };
 
 	} } ).list );
 	console.log( `planted faults: each caught by its own expectation (${ planted.join( ', ' ) })` );

@@ -155,11 +155,11 @@ export function explainGives( item: string, way: string ): Explanation {
 
 }
 
-/** What a site still needs brought of a kind, whether some of it is on its way, and whether the
- * island lacks it (more needed than is on its way and lies in the chests and on the ground). */
-export function explainNeeds( item: string, coming: boolean, short: boolean ): Explanation {
+/** What a site still needs brought of a kind, and whether the island lacks it (more needed than
+ * lies in the chests and on the ground). */
+export function explainNeeds( item: string, short: boolean ): Explanation {
 
-	return { name: itemName( item ), lines: lines( say( 'needs.what' ), coming ? say( 'needs.coming' ) : '', short ? say( 'needs.short' ) : coming ? '' : say( 'needs.who' ) ) };
+	return { name: itemName( item ), lines: lines( say( 'needs.what' ), short ? say( 'needs.short' ) : say( 'needs.who' ) ) };
 
 }
 

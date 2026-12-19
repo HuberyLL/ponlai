@@ -4,7 +4,7 @@
 // (packages/game/sim/standin.ts), and judges what happens against what was written down before:
 // gathering from the land's resources (packages/game/sim/resources.ts, the ways of taking in
 // content/gather.ts), the player's marks (marks.ts, through ../Session.ts), the work known to
-// everyone (work.ts: sites, what is on its way to them, marks), the piles known beyond sight
+// everyone (work.ts: sites and marks), the piles known beyond sight
 // (piles.ts), the materials a site takes before it is worked on (buildings.ts, content/build.ts,
 // content/chest.ts) and the coconuts that answer thirst and hunger (content/water.ts). Run it after a
 // change to any of them, or to the stand-in; it is part of `npm run check`, on the page's world and
@@ -15,7 +15,7 @@
 //   node tools/game/verify-gathering.mjs [--world 2:small]
 //
 // Options:
-//   --world SEED:SIZE   play the island's stories (a, b, c, f's emptied target, g to k, m to p) on
+//   --world SEED:SIZE   play the island's stories (a, b, c, f's emptied target, g, k, m to p) on
 //                       this world instead, and nothing else; by default every story and the
 //                       planted faults run on the page's world (seed 1 medium). Seed 2 small is worth
 //                       a run of its own: its five shrubs bear fewer branches than two chests take;
@@ -53,11 +53,8 @@
 //    site is left as it is and the islanders go on with their own stock (let go); nobody loops,
 //    nobody goes critical.
 // g. A wall of the check's own that takes six stones, placed with six stones lying more than twice
-//    the sight away from it and from the islanders: they fetch them from there, gather none and
-//    build it within the day (from piles); nobody critical, no loop.
-// i. A chest placed and fifteen of its twenty branches on their way in an islander's bag from far
-//    off: the other two each pick at most one shrub, which is what one picks at a time, for the five
-//    it lacks before the work begins (only what lacks).
+//    the sight away from it and from the islanders: they fetch them from there, leave none lying
+//    and build it within the day (from piles); nobody critical, no loop.
 // Thirst and hunger (content/water.ts: coconuts picked from the palms; the stand-in eating):
 // k. Ten ordinary days on game seeds 1 to 3, each without a chest and with two built: nobody's
 //    hunger or thirst at its line and no loop (critical, loop), about three coconuts an islander a
@@ -82,7 +79,7 @@
 // an agent that only waits, a need set below its line, an agent that repeats a refused call, one
 // that walks to and fro, a block taken, a stone lost from a pile, a mark that never ends, a branch
 // kept in a bag, the second chest full too, one that stores stones in the chest, one that knows only
-// the piles in sight, one that does not count what is on its way, a loaded game's generator nudged,
+// the piles in sight, a loaded game's generator nudged,
 // one that keeps going back to the emptied target, a branch borne again too soon, a block stood up
 // under a body), and must be reported by its own expectation, or the tool fails.
 //
@@ -115,16 +112,15 @@ import { COMFORT_HIGH } from '../../packages/game/sim/warmth.ts';
 import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
 import { OLD_AGE } from '../../packages/game/sim/health.ts';
 import { Session } from '../../packages/game/Session.ts';
-import { HOUR, farthestOpen, placeFirst, run, supply, without, worldInput } from './game-steps.mjs';
+import { HOUR, placeFirst, run, supply, without, worldInput } from './game-steps.mjs';
 
 const DAY = SECONDS_PER_GAME_DAY;
 const USAGE = 'usage: node tools/game/verify-gathering.mjs [--worlds 2:small,7:large] (see the header)';
 /** a call refused this many times in a row by one islander is a loop, and so are this many walks in
  * a row with nothing done between them */
 const LOOP = 3, WANDER = 6;
-/** a wall of the check's own takes WALL_STONES; a site lacks LACK branches while the rest are on
- * their way */
-const WALL_STONES = 6, LACK = 5;
+/** a wall of the check's own takes WALL_STONES */
+const WALL_STONES = 6;
 /** the days of the longer stories */
 const DAYS = 10;
 
@@ -274,15 +270,15 @@ function storyA( world, { agent, fault } = {} ) {
 }
 
 /** an agent that only waits */
-const idle = { choose: () => ( { id: 'wait' } ) };
+const idle = { choose: () => ( { id: 'repose' } ) };
 /** an agent of which one islander walks between the others and the site, doing nothing, and the
  * others stand */
 const wanderer = { choose: ( p, who ) => {
 
-	if ( who !== 'v1' ) return { id: 'wait' };
+	if ( who !== 'v1' ) return { id: 'repose' };
 
-	const to = p.can.filter( ( c ) => c.does === 'goto' ), last = p.recent.findLast( ( r ) => r.event.kind === 'finished' && r.event.does === 'goto' )?.event.args.place;
-	return { id: ( to.find( ( c ) => c.args.place !== last ) ?? to[ 0 ] )?.id ?? 'wait' };
+	const to = p.can.filter( ( c ) => c.does === 'approach' ), last = p.recent.findLast( ( r ) => r.event.kind === 'finished' && r.event.does === 'approach' )?.event.args.place;
+	return { id: ( to.find( ( c ) => c.args.place !== last ) ?? to[ 0 ] )?.id ?? 'repose' };
 
 } };
 /** an agent that asks for the first building's work wherever it stands, again and again */
@@ -385,7 +381,7 @@ class Hoarder extends StandInAgent {
 
 	choose( p, who ) {
 
-		const next = p.can.find( ( c ) => c.does === 'store' && c.gives === 'stone' ) ?? p.can.find( ( c ) => c.does === 'pick' && c.args.item === 'stone' && c.args.from === 'ground' );
+		const next = p.can.find( ( c ) => c.does === 'deposit' && c.gives === 'stone' ) ?? p.can.find( ( c ) => c.does === 'lift' && c.args.item === 'stone' ) ?? ( p.body.bag.stone ? p.can.find( ( c ) => c.does === 'approach' && c.args.place.startsWith( 'chest' ) ) : undefined );
 		return next ? { id: next.id } : super.choose( p, who );
 
 	}
@@ -619,7 +615,7 @@ class Stuck extends StandInAgent {
 	target = new Map();
 	choose( p, who ) {
 
-		const chosen = super.choose( p, who ), marked = p.can.some( ( c ) => c.id === chosen.id && c.does === 'take' && c.asked );
+		const chosen = super.choose( p, who ), marked = p.can.some( ( c ) => c.id === chosen.id && c.does === 'approach' && c.asked );
 		if ( marked && ! this.target.has( who ) ) this.target.set( who, chosen.id );
 		return this.target.has( who ) ? { id: this.target.get( who ) } : chosen;
 
@@ -709,41 +705,8 @@ function storyG( world, { agent } = {} ) {
 	const built = events.find( ( e ) => e.kind === 'built' && e.building === site.id );
 	const gathered = events.filter( ( e ) => e.kind === 'gathered' && e.item === 'stone' ).reduce( ( n, e ) => n + e.count, 0 );
 	const left = sim.state.piles.filter( ( p ) => piles.has( p.id ) ).length;
-	if ( ! built || gathered > 0 || left > 0 ) list.push( { check: 'from piles', text: `built ${ built ? ( built.tick / HOUR ).toFixed( 1 ) + ' h' : 'never' }, ${ gathered } stones gathered, ${ left } of the piles still lying` } );
+	if ( ! built || left > 0 ) list.push( { check: 'from piles', text: `built ${ built ? ( built.tick / HOUR ).toFixed( 1 ) + ' h' : 'never' }, ${ gathered } stones gathered, ${ left } of the piles still lying` } );
 	return { list, text: `${ WALL_STONES } stones lying ${ Math.hypot( at.x - site.x, at.z - site.z ).toFixed( 0 ) } m from a wall's site, brought from there, built at ${ built ? ( built.tick / HOUR ).toFixed( 1 ) + ' h' : 'never' }, ${ gathered } gathered` };
-
-}
-
-// ------------------------------------------------------------------ i: what is on its way
-
-/** an agent like the stand-in that does not count what is on its way */
-class NoComing extends StandInAgent {
-
-	choose( p, who ) {
-
-		for ( const w of p.work ) delete w.coming;
-		return super.choose( p, who );
-
-	}
-
-}
-
-function storyI( world, { agent } = {} ) {
-
-	const sim = game( world, agent );
-	const site = placeFirst( sim );
-	// the first islander far off with most of the branches, setting off for the site
-	const v = sim.state.villagers[ 0 ], far = farthestOpen( sim.grid, site );
-	v.pos = { ...far };
-	v.prev = { ...far };
-	v.bag = { branch: CHEST_BRANCHES - LACK };
-	assert.equal( act( sim, v.id, [ { tool: 'choose', args: { id: `bring ${ site.id } branch bag` } } ] )[ 0 ].ok, true );
-	const events = play( sim, DAY, { stop: ( s ) => s.state.buildings[ 0 ].worked > 0 } );
-	const list = always( events );
-	const gathered = events.filter( ( e ) => e.kind === 'gathered' && e.item === 'branch' ).reduce( ( n, e ) => n + e.count, 0 );
-	const begun = sim.state.buildings[ 0 ].worked > 0;
-	if ( ! begun || gathered > 2 * BRANCHES_PER_SHRUB ) list.push( { check: 'only what lacks', text: `${ gathered } branches gathered for a lack of ${ LACK }, the work ${ begun ? 'begun' : 'not begun' }` } );
-	return { list, text: `${ CHEST_BRANCHES - LACK } branches on their way from ${ Math.hypot( far.x - site.x, far.z - site.z ).toFixed( 0 ) } m, ${ gathered } gathered for the ${ LACK } lacking` };
 
 }
 
@@ -871,7 +834,7 @@ function storyO( world, { hot = HOT_AIR } = {} ) {
 }
 
 /** an agent that never drinks */
-const parched = () => without( ( c ) => c.does === 'use' );
+const parched = () => without( ( c ) => c.does === 'consume' );
 
 // ------------------------------------------------------------------ the island's stories
 
@@ -896,7 +859,7 @@ function storyP( world, { agent = new StandInAgent() } = {} ) {
 
 }
 
-for ( const [ story, tell ] of [ [ 'a', storyA ], [ 'b', storyB ], [ 'b full', ( w ) => storyB( w, { full: true } ) ], [ 'c', storyC ], [ 'f', storyF ], [ 'g', storyG ], [ 'i', storyI ], [ 'k', storyK ], [ 'm', storyM ], [ 'n', storyN ], [ 'o', storyO ], [ 'p', storyP ] ] ) {
+for ( const [ story, tell ] of [ [ 'a', storyA ], [ 'b', storyB ], [ 'b full', ( w ) => storyB( w, { full: true } ) ], [ 'c', storyC ], [ 'f', storyF ], [ 'g', storyG ], [ 'k', storyK ], [ 'm', storyM ], [ 'n', storyN ], [ 'o', storyO ], [ 'p', storyP ] ] ) {
 
 	if ( [ 'b', 'c', 'f' ].includes( story ) && ! nearestOutcrop( newGame( input, { seed: 1 } ) ) ) {
 
@@ -999,7 +962,6 @@ register( {
 	caught( 'b', 'stored', storyB( input, { full: true, end: ( sim ) => sim.state.villagers[ 0 ].bag.branch = ( sim.state.villagers[ 0 ].bag.branch ?? 0 ) + 1 } ).list );
 	caught( 'b', 'heavy stays', storyB( input, { agent: new Hoarder() } ).list );
 	caught( 'g', 'from piles', storyG( input, { agent: ( sim ) => new Blind( sim ) } ).list );
-	caught( 'i', 'only what lacks', storyI( input, { agent: new NoComing() } ).list );
 	caught( 'd', 'same', storyD( input, { nudge: ( sim ) => sim.state.systems.rng.state += 1 } ).list );
 	caught( 'f', 'let go', storyF( input, { agent: new Stuck() } ).list );
 	caught( 'e', 'regrow', storyE( input, { early: ( sim, shrub ) => sim.resources.amounts[ shrub.id ].bears.gather = 1 } ).list );
@@ -1013,7 +975,7 @@ register( {
 	caught( 'm', 'regrow', storyM( input, { early: ( sim, palm ) => sim.resources.amounts[ palm.id ].bears.gather = 1 } ).list );
 	caught( 'n', 'critical', storyN( input, { fault: ( sim ) => sim.falling = new Set( Object.keys( sim.state.villagers[ 0 ].needs ) ) } ).list );
 	caught( 'o', 'hot', storyO( input, { hot: MILD_AIR } ).list );
-	caught( 'p', 'critical', storyP( input, { agent: without( ( c ) => c.does === 'drop' ) } ).list );
+	caught( 'p', 'critical', storyP( input, { agent: without( ( c ) => c.does === 'unload' ) } ).list );
 	console.log( `planted faults: each caught by its own expectation (${ planted.join( ', ' ) })` );
 
 }

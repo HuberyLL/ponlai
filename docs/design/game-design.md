@@ -20,7 +20,7 @@ Contents:
 - [Time and thinking](#time-and-thinking)
 - [Actions and perception](#actions-and-perception): actions, what an islander can do, people,
   building, items, gathering, facilities and fuel, rules and beliefs, perception, what reaches an
-  islander, the mind, the stand-in
+  islander, the mind, when the body decides, the brain, the stand-in
 - [Not now](#not-now)
 - [Open questions](#open-questions)
 
@@ -218,15 +218,16 @@ walk the long way every day.
   islander keeps walking, working or idling, as people think while doing other things. Avoid a
   world that pauses for an answer.
 - So orders are directions ("get the storehouse up today"), not moment-to-moment control.
-- The body and the mind are asked apart, and neither waits for the other: what to do next is a
-  choice from a list ([What an islander can do](#what-an-islander-can-do)), and what to say, plan
-  or remember is the mind's ([The mind](#the-mind)). The mind never moves the body: it changes what
-  is on the list.
-- Nothing is asked by the clock. An islander's agent is asked when something happened to them or
-  round them ([What reaches an islander](#what-reaches-an-islander)), and when they have nothing
-  under way. An answer that comes late is done if it still can be, else refused and asked for again
-  a game minute later. What to do next is asked for at most once a game minute, unless what they
-  were at was broken off.
+- The body and the mind are asked apart. The body picks one action at a time from a list
+  ([What an islander can do](#what-an-islander-can-do)); what to say, what it means to do and what
+  to remember is the mind's ([The mind](#the-mind)). The mind never moves the body: it writes what
+  it means to do, which the body reads at every decision, and it may take rows out of what the body
+  can choose from. While the mind thinks, the body goes on with what it has in hand and decides
+  nothing new.
+- Nothing is asked by the clock. The body decides when something happened to the islander or round
+  them that calls for it, and when they have nothing under way ([When the body
+  decides](#when-the-body-decides)). An answer that comes late is done if it still can be, else
+  refused and asked for again a game minute later.
 
 ## Actions and perception
 
@@ -258,32 +259,41 @@ by the thing, so new content adds places and items with their own options, never
 
 ### What an islander can do
 
-What an islander sets out to do is an activity: something a person would name, such as drinking a
-coconut, bringing the branches lying about to the chest's site, felling the marked pine, or going
-over to someone. Whoever decides for the islander picks one from a list of what can be done now, and
-the game carries it out with the five actions (`packages/game/sim/activities.ts`).
+What an islander's body does is one action at a time: one thing that a content offers, done where
+the islander stands (`packages/game/sim/activities.ts`, `packages/game/sim/content/actions.ts`). A
+content is a building, a kind of the land's resources, a mark of the player's, the items lying on
+the ground, a person, an item carried, or the islander itself. Going to a content is an action of
+its own, so the body picks each step and knows what it just did: go to the chest, take out the
+coconuts, go to the fire, put in the branches. The game carries each out with the five actions.
 
-- The list says what can be done, never what should be: someone who is not hungry may eat. It is
+The actions are: go to a content; take from a resource by a way of taking (gather, fell); put fuel
+into a building; put an item into a store or take it out; pick up what lies on the ground; bring an
+item to a site; build a site that lacks nothing; rest a while; sleep, on the ground or in a bed;
+follow someone; hand them an item; use an item carried (drink a coconut); put down what one carries.
+
+These rules decide what is among the options, and nothing else:
+
+- What can be done, never what should be: someone who is not thirsty may drink. The options are
   made from what the islander perceives, so a store is offered for what it held when they last
   stood at it, and they find out there if it has been emptied.
-- The list of one with a mind is shorter: they are held to their plan ([Holding to the
-  plan](#holding-to-the-plan)).
-- Every choice between things that differ is an entry of its own: which fire, branches or logs, off
-  the ground or out of the chest. The game settles only what costs nobody anything: which of several
-  piles of the same thing, the way round, how many trips.
-- An activity ends done, failed with the reason, or interrupted: by another, or by the player taking
-  back the mark it was for. One that failed is not offered again for half a game hour.
-- Bringing to a site goes on, trip after trip, until it lacks no more of that item, each trip
-  picking up no more than others are not already bringing. Feeding a fire and picking things up are
-  one load.
-- A bed is left out while someone in sight sleeps in it.
-- What the player marked is an entry each. A way of taking that is the islanders' own is one entry
-  for the kind, the nearest that has any.
-- Waiting, for an hour, is always there.
-- The list holds 40 entries at most. A longer one loses the last of whichever kind has the most,
-  what the player asked for after the rest.
-- Every kind of activity is content, as options and items are, and reads as the same sentence to the
-  player and to whoever decides.
+- What a content offers is there only while the islander stands at it; from elsewhere it offers
+  the way there.
+- Only what the islander's action pool has open: the mind may disable a row (a content with a kind
+  of action of it) or a whole content, and enable it again. The pool is what each content offers
+  at all, as everyone on the island knows it.
+- Nothing is left out for having failed. What the islander can see is reckoned exactly: a resource
+  with nothing left, a store with no room, a bed someone sleeps in and a bag too full for one more
+  are no option. What only the doing finds out (someone took the last of it first, the one handed
+  to has no room) fails, and the islander remembers why. Resting is always there.
+- What is under way is on the list, marked: picking it goes on with it.
+- Every choice between things that differ is an entry of its own: which fire, which item. The game
+  settles only what costs nobody anything: which of several piles of the same thing, the way round.
+- A way of taking that is the islanders' own is one entry for the kind, the nearest that has any;
+  what the player marked is an entry each, and so are the actions at it.
+
+An action ends done, failed with the reason, or interrupted, by another or by the player taking
+back the mark it was for. Every kind of action is content, as options and items are, and reads as
+the same sentence to the player and to the models.
 
 ### People
 
@@ -408,13 +418,16 @@ An item says what a piece of it gives: a dry branch 1 unit of fuel, a culm lengt
   its card to be fed, and the mark ends by itself when it is as full as it gets. An option is for
   marking only where its definition says so: feeding a fire is, sleeping in a bed is not.
 - A facility that runs out stops, and one fed again starts: each is an event the record keeps.
+- A facility whose kind names a number of hours is running low when what it holds lasts less than
+  that: an event as it crosses the line, seen by those in sight, and again only after it was filled
+  to the line or above and burnt below it again.
 - Every islander knows, wherever they are, whether a facility runs, what it holds and the most it
   holds, what it lacks when empty, and whether it warms.
 - **The campfire**: a ring of three stones the player places, built empty. It burns 1.5 units of
   fuel a game hour and holds at most 32: a branch keeps it lit forty minutes, a log ten hours and
   more, a full fire about twenty-one hours. While lit it warms the air by 10 °C at its middle, less
-  in a straight line to none 4 m away, and lights the ground around it
-  (`packages/game/sim/content/campfire.ts`).
+  in a straight line to none 4 m away, and lights the ground around it. It runs low with less than
+  an hour of fuel left (`packages/game/sim/content/campfire.ts`).
 
 ### Rules and beliefs
 
@@ -430,25 +443,25 @@ An islander perceives what a person would, not the world's state:
 
 - **seen**: the places, people and things in sight, and what shows on them: a site's progress and
   the materials it still needs, a chest's contents and its room while at it (from elsewhere, as
-  they were when last there), a pile's contents, a
-  person's name, age and what they are doing. Never a person's needs or bag, and no positions or
-  distances. Of the land's resources, the nearest three of each kind with something to take (and
-  any stood at), each with what it gives now in all and by each way of taking. Of the piles
-  holding what the work needs, the nearest three wherever they lie. Every building wherever it
-  is, with the options it offers and who is on it, one out of sight marked as far. A facility
-  shows whether it runs, what it holds and the most, and whether it warms.
-- **work**: what everyone knows, wherever they are: the unfinished sites with what each needs and
-  what of it is on its way, then the marks with what each gives (a facility marked to be fed: the
-  supply it wants and its room), and who is on the way to or at each. What is on its way is what
-  someone set out to bring, in hand already or not.
+  they were when last there), a pile's contents, a person's name, age and what they are doing.
+  Never a person's needs or bag, and no positions or distances. Of the land's resources, the
+  nearest three of each kind with something to take (and any stood at), each with what it gives now
+  in all and by each way of taking. Of the piles holding what the work needs, the nearest three
+  wherever they lie: one in sight with how many of each item lie on it, one further off only with
+  which items. Every building wherever it is, with the options it offers, one out of sight marked
+  as far. A facility shows whether it runs, what it holds and the most, and whether it warms. Who
+  is at a place is seen only of those in sight who stand at it, never of one on the way to it.
+- **work**: what everyone knows, wherever they are: the unfinished sites with what each needs, then
+  the marks with what each gives (a facility marked to be fed: the supply it wants and its room),
+  and who is at each, as seen.
 - **supplies**: which items give which supply, and how much a piece.
 - **answers**: which items answer which need, and by how much.
 - **at hand**: the place they stand at, and so which `do` options are open.
 - **recent**: what happened to them and round them lately, oldest first
   ([What reaches an islander](#what-reaches-an-islander)).
 - **can**: what they can do now ([What an islander can do](#what-an-islander-can-do)).
-- **themself**: who they are, their documents and their plan ([The mind](#the-mind)), and what the
-  islanders call the player and themselves.
+- **themself**: who they are, their documents, what they mean to do and what of their action pool
+  they disabled ([The mind](#the-mind)), and what the islanders call the player and themselves.
 - **the body**: the needs and health as numbers, how warm they feel as a word (freezing, chilly,
   comfortable, warm, overheated), the states they are in, the bag's contents, what it weighs and
   what they can carry (kilograms to a tenth), and what they are doing.
@@ -457,10 +470,18 @@ An islander perceives what a person would, not the world's state:
 ### What reaches an islander
 
 What happens reaches an islander by one of five ways (`packages/game/sim/senses.ts`): it is their
-own (their body, what they were doing), it is handed to them, it is said within earshot (15 m), it
-happens in sight (20 m), or everyone knows it (what the player places and marks). Each is kept in
-their recent events, the last 30, and has their agent asked what they do now, once however much
-happened. What they said or wrote themself is kept and has nobody asked.
+own (their body, what they were doing, what they meant to say), it is handed to them, it is said
+within earshot (15 m), it happens in sight (20 m), or everyone knows it (what the player places and
+marks). Each is kept in their recent events, about a day of them (240); past that the oldest 40 go
+together. Some have their body decide again ([When the body decides](#when-the-body-decides)).
+
+- What an islander means to say is kept as theirs the moment they decide on it, before its turn to
+  be said comes, so a thought in between knows it was said. Their own lines as they are said are
+  not kept again.
+- What others did in sight with what is everyone's (a store, a fire, a site, a hand-over) is kept,
+  with its numbers.
+- An event keeps how its places were told apart when it happened (which of several of a kind,
+  whether a site), so what was told of it reads the same later.
 
 - Someone asleep hears and sees nothing, the player's words included; their own body still wakes
   whoever decides for them.
@@ -479,80 +500,83 @@ Each islander keeps, and the save with them (`packages/game/sim/mind.ts`):
 - A name, given once and never changed or given again, because the language model knows people by
   their names in the text it reads. What the islanders call the player and themselves is fixed when
   the game begins, for the same reason.
-- A plan: up to 1,000 characters in words, and up to 12 things to do, in order. Each is a kind of
-  thing on the list, as broad or as narrow as they like (stones; stones from that outcrop), with how
-  far it goes.
+- What they mean to do now: up to 600 characters in their own words, which the body reads at every
+  decision. Nothing counts or checks it.
+- The rows of their action pool they have disabled, until they enable them again.
 
 What does not fit is not kept, the old text stands, and the islander knows it.
 
-Only a mind says, plans and writes.
+Only a mind says, intends, writes and changes the pool.
 
-### Holding to the plan
+### When the body decides
 
-One whose agent has a mind does what they planned, until it is done or something tells against it
-(`packages/game/sim/activities.ts`, `packages/game/sim/senses.ts`). The rules say what there is to
-choose from and when somebody is asked. Which thing is done is never the rules' to say.
+These rules decide when the body is asked which action to do, and nothing else
+(`packages/game/sim/senses.ts`, `packages/game/sim/Sim.ts`). Which action it does is never the
+rules' to say.
 
-- **The list** holds what the plan names and can be done now, in its order, what the player marked,
-  what is under way, and waiting. What else could be done is not on it.
-- **What cannot wait** is not held to the plan: a need at its critical line puts back on the list
-  whatever eases it, and putting things down when there is no room to carry it.
-- **How far a thing goes** is counted by the game: so many pieces through their own hands since
-  they planned it, or so many times. Without a number it goes on until nothing of it is left, or is
-  done once if it is whole in one doing. What is so already when the plan comes to it needs no
-  doing, whoever saw to it: the site is built, the fire is full. What has come that far is over: off
-  the list, and something that happened.
-- **What is kept up** is a thing that keeps so many in its place, whoever put them there: wood in
-  the fire, coconuts in the chest. It is never over. While the place holds enough, or the fire is
-  full, it is off the list; when it runs short, it is back on its own, with nobody's mind asked.
-- **Work in hand goes on**, trip after trip, with nobody asked, until it is over. When something
-  happens, the agent is asked whether to put it down. With a need at its critical line, the end of
-  each trip asks too.
-- **The mind is woken** when the player speaks, when the agent wishes to say something or to think,
-  when there is no plan or something is left of it and none of that can be done, and when something
-  in it did not work out. A plan that is done, all of it over and what is kept up enough, wakes
-  nothing: the islander rests, and the agent, which reads that the plan is done, may wish to think.
-  A new plan is left alone for a game hour, and the same reason does not wake it twice within one,
-  unless a need is at its critical line. The player's words and a wish to speak are never held
-  back.
+- Anything of the world reaches it ([What reaches an islander](#what-reaches-an-islander)): seen,
+  heard, handed to it, or known to everyone while it is awake. Among them: words said within
+  earshot, to it or to anyone; its body crossing a line (a state began or ended, a need fell to its
+  critical line); the player marking something, taking a mark back or setting out a building; a
+  building set up, starting or stopping; someone landing or dying; a building in sight running low
+  (a facility whose kind names hours, below them: a fire with less fuel than lasts an hour). Running
+  low is told once as it crosses that line, and again only after it was filled to the line or above
+  and burnt below it again.
+- Its action ended, done or failed (not when it broke it off itself for another).
+- Its mind came back from thinking.
+- It has nothing under way.
+
+What reaches it and is kept only, never asked about: what others do in sight with what is
+everyone's (storing, taking out, adding fuel, delivering, handing to another), its own words and
+writing, what its mind did, and the player's words, which go to its mind.
+
+It is never asked while its mind thinks: then it goes on with what it has in hand. An answer that
+lands while its mind thinks, begun since it was asked, is dropped, and the body is asked again once
+the mind is back. After an action over in an instant, the next is asked a game minute after it
+began, so one that picks such things without end is not asked without end. An answer that could
+not be done is asked again a game minute later. A mind that gives no answer is asked again a game
+minute later, then twice as long each time, at most a game hour apart, and the islander remembers
+once for the run that its mind went blank; meanwhile the body decides as usual.
+
+Its mind thinks for two reasons only: the player spoke to it, or the body chose to think.
 
 ### The brain
 
-The brain that decides for the islanders (`packages/game/brain/`) is two models. A decision model
-answers up to three questions each time an islander is asked: what the body does, whether they have
-something to say, and whether they want to think. About the body, one with work in hand is asked how
-likely they are to put it down, and only past a threshold what to do instead; one with none is asked
-which thing on the list to do. A language model is the mind, which the rules above wake. Each
+The brain that decides for the islanders (`packages/game/brain/`) is two models. The body is a
+decision model: at each decision it is asked one question, which of the actions it can do now,
+going on with the one in hand, or thinking, and it reads what it means to do, the last few things
+that happened and how things are now. The mind is a language model, asked when the body chooses to
+think or when the player speaks to the islander; it answers with calls of its tools: say something,
+rewrite what it means to do, disable or enable rows of its action pool, rewrite a document. Each
 islander may have a language model of their own.
 
-- Nothing in the code prefers one thing to do over another. The decision model reads which thing the
-  plan comes to next, and may choose another from the list.
+- Nothing in the code prefers one action to another, and no rule chooses for the islander.
 - Everything the models read is in the first person, in the islander's own words and the language
   the game began in. What is felt is told as a person would tell it, never as a number.
-- Islanders answer each other only if the decision model has them speak, so talk ends by itself.
-- All the wording is in the catalogues (`packages/game/ui/i18n/`, `mind`).
+- All the wording is in the catalogues (`packages/game/ui/i18n/`, `islander`).
 
 The brain runs in the play tool ([Play tool](../reference/play-game.md#trying-the-brain)). The game's
 page still plays the stand-in, which has no mind, so there the player's words go unanswered.
 
 ### The stand-in
 
-On the page, in the checks and in the test mode, a few plain rules pick from the same list for all
-the islanders (`packages/game/sim/standin.ts`). They go on with what they are doing unless a need
-turns critical. Otherwise, the first that finds something:
+On the page, in the checks and in the test mode, a few plain rules pick from the same options for
+all the islanders (`packages/game/sim/standin.ts`). Each rule takes the action that does what it
+wants where the islander stands, else goes to where it can. They go on with what they are doing,
+unless it is resting or a need turns critical. Otherwise, the first that finds something:
 
-1. Eat or drink once a need has fallen by what one piece gives: one carried, else off the ground,
-   else out of a store, else picked. With no room to carry one, put something else down first.
-2. Sleep with energy below 30: in a free bed, else by a lit fire when cold, else where they stand.
-3. When cold, go to a lit fire and wait there.
-4. The player's work: bring what they carry to the site that lacks it or the fire marked to be fed,
-   build the site that lacks nothing, bring or take what a site lacks, feed the marked fire with
-   what no site lacks, then the other marks in their order. What others are already bringing is
-   left to them.
-5. Put a light thing they carry into a store, and anything else on the ground.
-6. Wait an hour.
+1. Eat or drink once a need has fallen by what one piece gives: one carried, else fetched, but not
+   fetched while tired enough to sleep unless the need is critical. With no room to carry one, put
+   something else down first.
+2. Put down a heavy thing no site lacks.
+3. Sleep with energy below 30: in a free bed, else by a lit fire when cold, else where they stand.
+4. When cold, go to a lit fire and rest there.
+5. The player's work: bring what they carry to the site that lacks it, build the site that lacks
+   nothing, fetch what a site lacks, feed the marked fire, then the other marks in their order.
+6. Put what they carry into a store, else on the ground.
+7. Rest.
 
-They know no time of day, keep no stock, and neither talk, give nor plan.
+They know no time of day, keep no stock, and neither talk, give, think nor intend.
 
 ## Not now
 

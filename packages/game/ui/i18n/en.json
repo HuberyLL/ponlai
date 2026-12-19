@@ -39,7 +39,9 @@
 	},
 	"item": {
 		"stone": "stones",
+		"stone_one": "stone",
 		"branch": "branches",
+		"branch_one": "branch",
 		"log": "logs",
 		"log_one": "log",
 		"culm": "culms",
@@ -87,22 +89,20 @@
 	},
 	"activity": {
 		"marked": "{{place}} marked",
-		"use": {
-			"drink": { "bag": "Drinking from a {{item}} carried", "ground": "Drinking from a {{item}} off the ground", "store": "Drinking from a {{item}} out of the {{from}}" },
-			"other": { "bag": "Using a {{item}} carried", "ground": "Using a {{item}} off the ground", "store": "Using a {{item}} out of the {{from}}" }
-		},
-		"take": { "gather": "Gathering {{item}} from {{place}}", "fell": "Felling {{place}}", "other": "Taking {{item}} from {{place}}" },
-		"bring": { "bag": "Bringing the {{item}} carried to the {{place}} site", "ground": "Bringing {{item}} from the ground to the {{place}} site", "store": "Bringing {{item}} from the {{from}} to the {{place}} site" },
-		"build": { "other": "Building the {{place}}" },
-		"feed": { "bag": "Feeding the {{place}} the {{item}} carried", "ground": "Feeding the {{place}} {{item}} from the ground", "store": "Feeding the {{place}} {{item}} from the {{from}}" },
-		"sleep": { "ground": "Sleeping on the ground", "other": "Sleeping in the {{place}}" },
-		"goto": { "other": "Going over to {{place}}" },
-		"follow": { "other": "Following {{place}}" },
-		"give": { "other": "Giving {{place}} one of the {{item}}" },
-		"store": { "other": "Putting the {{item}} in the {{place}}" },
-		"pick": { "ground": "Picking up {{item}} from the ground", "store": "Taking {{item}} out of the {{from}}" },
-		"drop": { "other": "Putting down the {{item}}" },
-		"wait": { "other": "Resting a while" }
+		"approach": { "ground": "Going to the {{item}} on the ground", "other": "Going to {{place}}" },
+		"harvest": { "gather": "Gathering {{item}} from {{place}}", "fell": "Felling {{place}}", "other": "Taking {{item}} from {{place}}" },
+		"fuel": { "other": "Adding {{item}} to the {{place}} as fuel" },
+		"deposit": { "other": "Storing the {{item}} in the {{place}}" },
+		"withdraw": { "other": "Taking {{item}} out of the {{place}}" },
+		"lift": { "ground": "Picking up {{item}} from the ground" },
+		"deliver": { "other": "Delivering {{item}} to the {{place}} site" },
+		"construct": { "other": "Building the {{place}}" },
+		"repose": { "other": "Resting" },
+		"doze": { "ground": "Sleeping on the ground", "other": "Sleeping in the {{place}}" },
+		"trail": { "other": "Following {{place}}" },
+		"hand": { "other": "Giving the {{item}} to {{place}}" },
+		"consume": { "drink": "Drinking a {{item}}", "eat": "Eating a {{item}}", "other": "Using a {{item}}" },
+		"unload": { "other": "Dropping the {{item}}" }
 	},
 	"speak": {
 		"title": "Speak"
@@ -601,7 +601,6 @@
 		"coming": "{{name}} is on the way",
 		"building": "{{name}} is building it",
 		"bringing": "{{name}} is bringing materials",
-		"onWay": "{{count}} on the way",
 		"cancel": "Cancel",
 		"unmark": "Cancel: {{way}}",
 		"whole": "{{way}} the grove",
@@ -714,7 +713,6 @@
 		},
 		"needs": {
 			"what": "Still to be brought before work can start.",
-			"coming": "Islanders are carrying the part on the way.",
 			"who": "Islanders will find or gather it.",
 			"short": "The island has too little; islanders will gather more."
 		},
@@ -787,31 +785,7 @@
 		"health": "Health",
 		"temperature": "{{value}}°"
 	},
-	"mind": {
-		"document": {
-			"self": "Who I am",
-			"origin": "Where I come from",
-			"aim": "Where I am going"
-		},
-		"part": {
-			"plan": "My plan",
-			"doable": "What a plan can name",
-			"now": "Right now",
-			"recent": "What has happened"
-		},
-		"page": {
-			"title": "# {{title}}",
-			"file": "# {{title}}.md",
-			"empty": "(empty)",
-			"entry": "- {{name}}",
-			"line": "- {{when}}: {{what}}",
-			"turn": "I stop and think for a moment. What I have to say, I say now. What I want to change, I change now.",
-			"speak": "I stop what I am doing to say something. What I want to change, I change as well.",
-			"answer": "{{player}} is waiting for my answer, so I speak up now.",
-			"blocked": "There are things left in my plan, but none of them can be done now. I stop and think what to do about it, and put my plan right.",
-			"none": "I have no plan yet. I stop and think what I am doing next, and write it down.",
-			"stuck": "Something in my plan did not work out. I stop and think what to do. What I want to change, I change now."
-		},
+	"islander": {
 		"self": {
 			"who": "My name is {{name}}. I am {{age}}, {{sex}}.",
 			"male": "a man",
@@ -831,34 +805,7 @@
 			"born": "I was born on this island. We who live here call ourselves {{people}}. I also know {{names}}.",
 			"other": "{{name}} ({{sex}})",
 			"bornAlone": "I was born on this island. We who live here call ourselves {{people}}.",
-			"dead": "Dead now: {{names}}.",
-			"food": "For food and drink the island has only {{items}}.",
-			"player": "There is someone we call {{player}}. Nobody has ever seen {{player}}, we only hear the voice, and we hear it clearly however far away we are. The marks on the ground are from {{player}} too: what to build and what to fell, for everyone to see. Trees and bamboo can be felled only where there is a mark. When {{player}} speaks to me I always say something back, willing or not. {{player}} hears me wherever either of us is.",
-			"mind": "My hands and feet get on with the work while I think my own thoughts. When I want to say something I say it. People near me hear it, people far off don't. When I have nothing to say, I say nothing.",
-			"papers": "I have three sheets of paper: “{{self}}”, “{{origin}}” and “{{aim}}”. Nobody but me writes on them. I change whichever I like, or leave them be. I forget things that happened long ago. What is on the paper stays.",
-			"plan": "I also have a plan: the few things I am doing next, the first of them first. My hands and feet do them one by one, and what has come as far as it was to is crossed out; what I keep up they top up when it runs short and leave be while there is enough, and it is never crossed out. What is not in it they do not do by themselves, but for what {{player}} asks for and what helps when I can hardly bear hunger, thirst or sleepiness any longer. When all of my plan is done, I rest. Only I change it."
-		},
-		"when": {
-			"now": "just now",
-			"lately": "a little while ago",
-			"today": "{{part}} today",
-			"yesterday": "{{part}} yesterday",
-			"before": "{{part}} two days ago",
-			"long": "many days ago"
-		},
-		"hour": {
-			"night": "the small hours",
-			"dawn": "early morning",
-			"morning": "morning",
-			"noon": "midday",
-			"afternoon": "afternoon",
-			"dusk": "dusk",
-			"evening": "night"
-		},
-		"amount": {
-			"one": "one of the {{item}}",
-			"few": "a few {{item}}",
-			"many": "a lot of {{item}}"
+			"dead": "Dead now: {{names}}."
 		},
 		"unit": {
 			"stone": " ",
@@ -867,50 +814,6 @@
 			"culm": " ",
 			"coconut": " ",
 			"other": " "
-		},
-		"now": {
-			"time": "It is {{hour}}.",
-			"body": "How I feel: {{feelings}}.",
-			"bag": "I am carrying {{items}}.",
-			"bagNone": "I am carrying nothing.",
-			"bagFull": "I can't carry any more.",
-			"doing": "What I am doing: {{activity}}.",
-			"doingFor": "What I am doing: {{activity}} ({{note}}).",
-			"idle": "I am not doing anything.",
-			"person": "{{name}} is near me, {{doing}}.",
-			"personOff": "{{name}} is some way off, too far to hear me, {{doing}}.",
-			"away": "I can't see {{names}}.",
-			"alone": "There is nobody near me.",
-			"quiet": "We have not talked for a while.",
-			"ground": "On the ground there are {{items}}.",
-			"land": "I can gather {{items}}.",
-			"landItem": "{{item}} from {{place}}",
-			"here": "Here there is: {{things}}.",
-			"far": "Farther off there is: {{things}}.",
-			"farPlace": "far-off {{place}}",
-			"by": "At the {{place}}: {{names}}.",
-			"byMark": "At {{place}}: {{names}}.",
-			"coming": "Someone is bringing {{items}} to the {{place}}.",
-			"site": "{{player}} wants this built on the island: {{place}}. ",
-			"siteNeeds": "It still needs {{items}}.",
-			"siteReady": "Everything for it is there, but it isn't finished.",
-			"mark": "{{player}} put a mark for someone to do this: {{activity}}.",
-			"feed": "add wood to the {{place}}"
-		},
-		"fire": {
-			"full": "The {{place}} is burning, heaped full of wood.",
-			"high": "The {{place}} is burning, with plenty of wood.",
-			"low": "The {{place}} is burning, but the wood is running low.",
-			"out": "The {{place}} is out. There is no wood in it.",
-			"warm": "It is warm beside the {{place}}."
-		},
-		"store": {
-			"holds": "In the {{place}} there are {{items}}.",
-			"held": "When I last looked, the {{place}} held {{items}}.",
-			"empty": "The {{place}} is empty.",
-			"wasEmpty": "When I last looked, the {{place}} was empty.",
-			"unseen": "I have never looked inside the {{place}}.",
-			"full": "It is full, nothing more fits in."
 		},
 		"need": {
 			"satiety": {
@@ -946,97 +849,6 @@
 			"poor": "not feeling well",
 			"ill": "ill",
 			"dying": "so ill I may not make it"
-		},
-		"answers": {
-			"satiety": "eases hunger",
-			"hydration": "quenches thirst",
-			"energy": "wakes me up"
-		},
-		"seen": {
-			"go": "walking",
-			"walk": "walking",
-			"wait": "resting",
-			"idle": "doing nothing much",
-			"build": "building something",
-			"put": "putting something away",
-			"take": "taking something",
-			"sleep": "asleep",
-			"follow": "following someone",
-			"gather": "gathering something",
-			"fell": "felling something",
-			"feed": "adding wood to a fire",
-			"other": "busy"
-		},
-		"option": {
-			"asked": "{{player}} asked for it",
-			"doing": "what I am doing now",
-			"sleep": "rests me",
-			"feed": "a fire burns only while it has wood"
-		},
-		"plan": {
-			"times": "{{what}}, {{n}} times in all",
-			"timesSome": "{{what}}, {{n}} times in all; {{did}} so far",
-			"left": "Still to do:",
-			"next": "By my plan, what I am to do now is this: {{what}}.",
-			"pieces": "{{what}}, {{n}} in all",
-			"piecesSome": "{{what}}, {{n}} in all; {{got}} so far",
-			"keep": "{{what}}, keeping {{n}} there",
-			"kept": "Kept up:",
-			"short": "{{what}} (short now)",
-			"met": "{{what}} (enough now)",
-			"done": "All of my plan is done.",
-			"doneKept": "All of my plan is done, and what I keep up is enough now."
-		},
-		"said": {
-			"me": "I said: “{{words}}”",
-			"meTo": "I said to {{to}}: “{{words}}”",
-			"other": "{{who}} said: “{{words}}”",
-			"toMe": "{{who}} said to me: “{{words}}”",
-			"toOther": "{{who}} said to {{to}}: “{{words}}”",
-			"all": "{{who}} said to everyone: “{{words}}”",
-			"meAnd": "me and {{names}}"
-		},
-		"happened": {
-			"landed": "I saw {{who}}.",
-			"gave": "I gave {{to}} {{items}}.",
-			"given": "{{who}} gave me {{items}}.",
-			"gaveOther": "{{who}} gave {{to}} {{items}}.",
-			"placed": "{{player}} said this is to be built on the island: {{place}}.",
-			"built": "The {{place}} is finished.",
-			"marked": "{{player}} put a mark for someone to do this: {{activity}}.",
-			"unmarked": "{{player}} rubbed out a mark. This is no longer needed: {{activity}}.",
-			"cleared": "What a mark asked for is done: {{activity}}.",
-			"started": "The {{place}} caught fire and is burning.",
-			"stopped": "The {{place}} went out.",
-			"thought": "I stopped and thought.",
-			"done": "I finished this: {{activity}}.",
-			"again": "I have done this a few times over by now.",
-			"often": "I have done this over and over, many times by now.",
-			"failed": "I couldn't do this: {{activity}}.",
-			"failedWhy": "I couldn't do this: {{activity}}. {{why}}.",
-			"planned": "I changed my plan.",
-			"wrote": "I rewrote “{{document}}”.",
-			"unwritten": "“{{document}}” had no room for all that. Nothing was written, and it is as it was.",
-			"unplanned": "My plan had no room for all that. Nothing was changed, and it is as it was.",
-			"fulfilled": "Something in my plan is done: {{what}}."
-		},
-		"why": {
-			"way": "There was no way through",
-			"heavy": "It was too much to carry",
-			"none": "There was none left",
-			"full": "There was no room for more",
-			"taken": "Someone else was using it",
-			"gone": "It was no longer there",
-			"unmarked": "The mark was gone"
-		},
-		"died": {
-			"old-age": "{{who}} died of old age.",
-			"starvation": "{{who}} starved to death.",
-			"dehydration": "{{who}} died of thirst.",
-			"exhaustion": "{{who}} died of exhaustion.",
-			"cold": "{{who}} froze to death.",
-			"heat": "{{who}} died of the heat.",
-			"other": "{{who}} died."
 		},
 		"state": {
 			"hungry": {
@@ -1076,40 +888,320 @@
 				"off": "What I carry is not so heavy any more."
 			}
 		},
-		"ask": {
-			"next": "Which of these do I do next? `{{plan}}` is what I decided for myself. `{{now}}` is how things are.",
-			"speak": "There is something I want to say to someone now.",
-			"speakYes": "There is: what someone said I want to answer, what just happened I want to tell, I want to ask someone something, or we have not talked for a long while and I want to chat with those beside me.",
-			"speakNo": "There is not; or what there was to say I have just said; or I have just thought, and there is nothing to say.",
-			"think": "I want to stop and think.",
-			"thinkYes": "Something out of the ordinary just happened; or how things are no longer fits `{{plan}}`; or I am very hungry, thirsty or sleepy, and there is nothing in `{{plan}}` that would help; or `{{plan}}` is done, and something new has happened.",
-			"thinkNo": "I have just thought; or what just happened was ordinary, and I go on by `{{plan}}`; or `{{plan}}` is done, and nothing new has happened.",
-			"drop": "I am putting aside what I am doing, for something else.",
-			"dropYes": "I am: something else matters more and cannot wait; or I am in a bad way (very hungry, thirsty, sleepy, cold or hot, say) and what I am doing does nothing for it; or what I am doing is no longer needed.",
-			"dropNo": "I am not: everything else can wait, and I finish this; or I am in a bad way, and what I am doing is just what helps."
+		"seen": {
+			"go": "walking",
+			"walk": "walking",
+			"wait": "resting",
+			"idle": "doing nothing much",
+			"build": "building something",
+			"put": "putting something away",
+			"take": "taking something",
+			"sleep": "asleep",
+			"follow": "following someone",
+			"gather": "gathering something",
+			"fell": "felling something",
+			"feed": "adding fuel",
+			"other": "busy"
+		},
+		"died": {
+			"old-age": "{{who}} died of old age.",
+			"starvation": "{{who}} starved to death.",
+			"dehydration": "{{who}} died of thirst.",
+			"exhaustion": "{{who}} died of exhaustion.",
+			"cold": "{{who}} froze to death.",
+			"heat": "{{who}} died of the heat.",
+			"other": "{{who}} died."
+		},
+		"document": {
+			"self": "Who I am",
+			"origin": "Where I come from",
+			"aim": "Where I am going"
+		},
+		"answers": {
+			"satiety": "eases hunger",
+			"hydration": "quenches thirst",
+			"energy": "wakes me up"
+		},
+		"said": {
+			"me": "I said: “{{words}}”",
+			"meTo": "I said to {{to}}: “{{words}}”",
+			"other": "{{who}} said: “{{words}}”",
+			"toMe": "{{who}} said to me: “{{words}}”",
+			"toOther": "{{who}} said to {{to}}: “{{words}}”",
+			"all": "{{who}} said to everyone: “{{words}}”",
+			"meAnd": "me and {{names}}"
+		},
+		"couldNot": {
+			"way": "There was no way through",
+			"heavy": "It was too much to carry",
+			"none": "There was none left",
+			"full": "There was no room for more",
+			"taken": "Someone else was using it",
+			"gone": "It was no longer there",
+			"unmarked": "The mark was gone"
+		},
+		"field": {
+			"intent": "What I mean to do now",
+			"recent": "What happened lately",
+			"now": "Now"
+		},
+		"body": {
+			"role": "I am the body. Walking, working and sleeping are mine; talking, answering and deciding are the brain's. At each step I pick the next action toward `What I mean to do now`, looking at what is in front of me in `Now` and at what I have just done in `What happened lately`. What I have just got done is done; I do not do it again for the words' sake. Only at these times do I choose `Think`: someone speaks to me; what I mean to do is all done and it says nothing about what comes next; what I mean to do cannot be done now in any way; something happens it did not foresee. When the brain has just thought and nothing new has happened since, I do not call it again. Resting is standing still; when I am sleepy, only sleep restores my energy.",
+			"ask": "Which action do I take next? `{{now}}` is what is in front of me.",
+			"goOn": "Carry on with what is in hand",
+			"goOnNote": "in hand: {{activity}}",
+			"think": "Think",
+			"thinkNote": "Hand it to the brain: it answers people and decides again what to do."
+		},
+		"brain": {
+			"role": "I am one of the {{people}}, and I live on this small island in the sea.\n\nI have a body and a brain. I am the brain: talking, listening and deciding are mine; walking, working and sleeping are the body's. The body picks each next action itself, and when it picks it looks at three things: `What I mean to do now`, what happened lately, and what is in front of it. It knows what there is on the island, sees what is in front of it and remembers what it has just done; how to get there step by step it picks itself. So in `What I mean to do now` I only say how I want things to be, why, what matters most, and what to do once it is all done (rest, say, until someone calls me or my body is uncomfortable); I do not lay out the steps for it. For example, a charcoal burner in the hills might write: \"Have two kilns of charcoal put by before winter; what matters most is stacking the wood to dry while the weather holds; sleep in the shed when tired; rest when it rains, and see once it stops.\" Resting is standing still; when I am sleepy, only sleep restores my energy. The body does each thing to its end in one go: gathering goes on until the place is picked bare or I can carry no more; taking out and picking up take as much as I can carry; storing and adding fuel put in as much as there is room for; handing over and putting down give up all I carry of that thing.\n\nEach time I think takes a little while, and meanwhile my body, with nothing in hand, can only stand and wait. So what I write in `What I mean to do now` should last a while.\n\nWhen the body meets something it cannot handle, it lets me think: someone speaks to me, what I meant to do is all done, or what is in front of it does not fit. While I think, it goes on with what it has in hand.\n\nEach time I think, I may say something, write a new `What I mean to do now`, disable or enable rows of my action pool, or rewrite my three documents. Or do none of these.\n\n{{player}}\n\n{{papers}}\n\n{{facts}}\n\nEveryone knows what there is on the island and what can be done with it. This is my action pool, all of it open at first:\n\n{{table}}",
+			"player": "There is one more, whom we call {{player}}. Nobody has seen {{player}}; we only hear the voice, clearly, however far away; and {{player}} always hears me when I speak. The marks on the ground are {{player}}'s: what to build, what to fell, everyone can see. Trees and bamboo may be felled only where marked.",
+			"papers": "I have three documents: \"{{self}}\", \"{{origin}}\" and \"{{aim}}\". Only I write them; I change whichever I like, or leave them. Things long past I forget; what is in the documents stays."
+		},
+		"title": {
+			"recent": "# What happened lately",
+			"file": "# {{title}}.md",
+			"intent": "# What I mean to do now",
+			"disabled": "# What I disabled in my action pool",
+			"now": "# Now",
+			"options": "# What my body can do now"
+		},
+		"blank": "(not written yet)",
+		"none": "(none)",
+		"empty": "(none)",
+		"entry": "- {{name}}",
+		"quoted": "\"{{text}}\"",
+		"noteJoin": ", ",
+		"line": "- {{when}} {{what}}",
+		"time": "day {{day}} {{clock}}",
+		"or": " or ",
+		"minutes": "{{n}} minutes",
+		"hours": "{{n}} hours",
+		"count": "{{n}} {{item}}",
+		"part": {
+			"night": "the small hours",
+			"dawn": "early morning",
+			"morning": "morning",
+			"noon": "midday",
+			"afternoon": "afternoon",
+			"dusk": "dusk",
+			"evening": "night"
+		},
+		"markedPlace": "the marked {{place}}",
+		"markTake": "{{verb}} {{place}}",
+		"markFuel": "add fuel to {{place}}",
+		"pool": {
+			"self": "myself",
+			"ground": "{{item}} on the ground",
+			"row": "{{content}} · {{verb}}"
+		},
+		"verb": {
+			"approach": {
+				"other": "go to"
+			},
+			"harvest": {
+				"gather": "gather {{item}}",
+				"fell": "fell",
+				"other": "take {{item}}"
+			},
+			"fuel": {
+				"other": "add fuel"
+			},
+			"deposit": {
+				"other": "store"
+			},
+			"withdraw": {
+				"other": "take out"
+			},
+			"lift": {
+				"other": "pick up"
+			},
+			"deliver": {
+				"other": "deliver materials"
+			},
+			"construct": {
+				"other": "build"
+			},
+			"repose": {
+				"other": "rest"
+			},
+			"doze": {
+				"ground": "sleep on the ground",
+				"other": "sleep"
+			},
+			"trail": {
+				"other": "follow"
+			},
+			"hand": {
+				"other": "give"
+			},
+			"consume": {
+				"drink": "drink",
+				"eat": "eat",
+				"other": "use"
+			},
+			"unload": {
+				"other": "drop what I carry"
+			}
+		},
+		"table": {
+			"row": "- {{name}}: {{verbs}}",
+			"many": "- {{name}} (many on the island; going there goes to the nearest): {{verbs}}",
+			"people": "- every other person: {{verbs}}"
+		},
+		"facts": {
+			"answers": "{{item}}: {{what}}.",
+			"burns": "What burns as fuel: {{items}}."
+		},
+		"now": {
+			"alone": "There is nobody near me.",
+			"away": "I can't see {{names}}.",
+			"body": "How I feel: {{feelings}}.",
+			"by": "At the {{place}}: {{names}}.",
+			"person": "{{name}} is near me, {{doing}}.",
+			"personOff": "{{name}} is some way off, too far to hear me, {{doing}}.",
+			"fireWarm": "It is warm beside the {{place}}.",
+			"time": "It is {{time}}, {{part}}.",
+			"change": "The last change was at {{time}}: {{what}}",
+			"bag": "I carry {{items}}.",
+			"bagNone": "I carry nothing.",
+			"bagFull": "I cannot carry any more.",
+			"doing": "In hand: {{activity}}.",
+			"idle": "I have nothing in hand.",
+			"fireOut": "{{place}} is out.",
+			"fire": "{{place}} is burning; its fuel lasts another {{hours}}.",
+			"fireRoom": "It has room for {{items}} more.",
+			"fireFull": "Its fuel is full.",
+			"storeUnseen": "I have not seen what is in {{place}}.",
+			"store": "{{place}} holds {{items}}.",
+			"storeEmpty": "{{place}} is empty.",
+			"storeRoom": "It has room for {{kg}} kg more.",
+			"storeSeen": "At {{time}} I saw {{items}} in {{place}}.",
+			"storeSeenEmpty": "At {{time}} I saw {{place}} empty.",
+			"ground": "On the ground lie {{items}}.",
+			"groundFar": "Further off, {{items}} lie on the ground too, how many I do not know.",
+			"site": "{{player}} wants a {{place}} built on the island; ",
+			"siteNeeds": "it still lacks {{items}}.",
+			"siteReady": "its materials are all there, and it is not built yet.",
+			"mark": "{{player}} made a mark: {{activity}}.",
+			"bare": "The {{place}} in front of me has been picked bare.",
+			"spent": "Every {{place}} on the island has been picked bare for now; there will be more after a while."
+		},
+		"saw": {
+			"fuel": "{{who}} added fuel to {{place}}: {{items}}.",
+			"deliver": "{{who}} delivered {{items}} to the {{place}} site.",
+			"deposit": "{{who}} stored {{items}} in {{place}}.",
+			"withdraw": "{{who}} took {{items}} out of {{place}}."
+		},
+		"happened": {
+			"landed": "I saw {{who}}.",
+			"given": "{{who}} gave me {{items}}.",
+			"gaveOther": "{{who}} gave {{to}} {{items}}.",
+			"placed": "{{player}} wants a {{place}} built on the island, and marked out the ground.",
+			"built": "{{place}} is built.",
+			"started": "{{place}} caught fire.",
+			"stopped": "{{place}} went out.",
+			"low": "The {{place}} is burning low: less than {{time}} left.",
+			"marked": "{{player}} made a mark: {{activity}}.",
+			"unmarked": "{{player}} wiped a mark away: no more {{activity}}.",
+			"cleared": "What a mark asked for is done: {{activity}}.",
+			"blank": "I thought and came to nothing.",
+			"intended": "I changed what I mean to do now.",
+			"wrote": "I rewrote \"{{document}}\".",
+			"enabled": "I enabled in my action pool: {{rows}}.",
+			"disabled": "I disabled in my action pool: {{rows}}.",
+			"unwritten": "\"{{document}}\" was too long to write, and stays as it was.",
+			"unintended": "What I mean to do now was too long to write, and stays as it was.",
+			"misnamedOff": "I meant to disable {{rows}} in my action pool, but it has no such row, so nothing was disabled.",
+			"misnamedOn": "I meant to enable {{rows}} in my action pool, but it has no such row, so nothing was enabled.",
+			"maybe": "As the table of my action pool writes them, perhaps {{rows}}."
+		},
+		"did": {
+			"one": "I {{step}}.",
+			"joined": "I {{steps}}.",
+			"failed": "could not {{activity}}",
+			"stopped": "stopped halfway: {{activity}}",
+			"failedWhy": "could not {{activity}}: {{why}}",
+			"approach": {
+				"ground": "went to the {{item}} on the ground",
+				"other": "went to {{place}}"
+			},
+			"harvest": {
+				"gather": "gathered {{took}} at {{place}} in {{lasted}}",
+				"fell": "felled {{place}} for {{took}} in {{lasted}}",
+				"other": "took {{took}} from {{place}}"
+			},
+			"fuel": {
+				"other": "added fuel to {{place}}: {{gave}}"
+			},
+			"deposit": {
+				"other": "stored {{gave}} in {{place}}"
+			},
+			"withdraw": {
+				"other": "took {{took}} out of {{place}}"
+			},
+			"lift": {
+				"other": "picked up {{took}} from the ground"
+			},
+			"deliver": {
+				"other": "delivered {{gave}} to the {{place}} site"
+			},
+			"construct": {
+				"other": "built {{place}} in {{lasted}}"
+			},
+			"repose": {
+				"other": "rested {{lasted}}"
+			},
+			"doze": {
+				"ground": "slept on the ground for {{lasted}}",
+				"other": "slept on {{place}} for {{lasted}}"
+			},
+			"trail": {
+				"other": "followed {{person}} for {{lasted}}"
+			},
+			"hand": {
+				"other": "gave {{gave}} to {{person}}"
+			},
+			"consume": {
+				"drink": "drank {{gave}}",
+				"eat": "ate {{gave}}",
+				"other": "used {{gave}}"
+			},
+			"unload": {
+				"other": "dropped {{gave}}"
+			}
+		},
+		"thought": {
+			"did": "I thought, and {{did}}.",
+			"nothing": "I thought, and changed nothing.",
+			"said": "said something",
+			"planned": "changed what I mean to do now",
+			"wrote": "changed my documents",
+			"pooled": "changed my action pool"
+		},
+		"option": {
+			"asked": "{{player}} asked for it",
+			"site": "{{player}} wants it built",
+			"sleep": "restores energy",
+			"inHand": "carry on: {{activity}} (in hand)"
+		},
+		"why": {
+			"spoken": "{{player}} spoke to me and is waiting for an answer.",
+			"body": "My body asks me to think: it goes on with what it has in hand, and decides nothing new until I have."
 		},
 		"tool": {
-			"say": "Say something out loud. People near me hear it. What I don't say this way, nobody hears.",
-			"sayWords": "What I say",
-			"sayTo": "Who I say it to: {{player}}, {{everyone}}, or someone near me by name",
 			"everyone": "everyone",
-			"plan": "Replace my whole plan with a new one: the few things I am doing next, how far each of them goes, and what I keep up. My hands and feet do only these, and what is left out nobody does. Its words are {{most}} characters at most.",
-			"planText": "My plan, in my own words",
-			"write": "Replace one of my sheets of paper with a new one. What was on it is gone. A sheet holds {{most}} characters at most.",
-			"writeDocument": "Which sheet",
-			"writeText": "What is on the sheet",
-			"planTasks": "What I am doing next, one thing after another, the first of them first, {{entries}} things at most. When all are done, I rest; with little to do, write little",
-			"planWhat": "Which thing to do, word for word as under “{{doable}}”",
-			"planAmount": "How many I handle in all: how many I gather, pick up or put in; then it is crossed out. The number alone. Without it I go on until there is none left to do",
-			"planTimes": "How many times, for things like drinking, sleeping and resting; then it is crossed out. The number alone. Without it, once",
-			"planKeep": "How many to keep there, those that others put in among them: when there are fewer my hands and feet top it up, while there are enough they leave it be, and it stays in my plan, never crossed out. Only for putting things in a chest, a fire or a site. The number alone, and no other number with it"
-		},
-		"task": {
-			"use_2": "Drinking from a {{item}}",
-			"bring_2": "Bringing {{item}} to the {{place}} site",
-			"feed_2": "Feeding the {{place}} some {{item}}",
-			"give_1": "Giving {{place}} something",
-			"other": "Something else"
+			"say": "Say it aloud. Those near hear it; {{player}} hears it anywhere. What is not said this way nobody hears.",
+			"sayWords": "what I say",
+			"sayTo": "to whom: {{player}}, {{everyone}}, or the name of someone near me",
+			"intend": "Replace `What I mean to do now` with a new one: what I want, why, what matters most, and what to do once it is all done. My body looks at it at every step. At most {{most}} characters.",
+			"intendText": "what I mean to do now, in my own words",
+			"disable": "Disable rows or whole contents of my action pool. What is disabled my body does not see, and so does not do, until I enable it again.",
+			"enable": "Enable rows or contents of my action pool I disabled before.",
+			"rows": "as my action pool writes them: a row as \"content · thing\", a whole content by its name",
+			"write": "Replace one of my documents with a new text; what was in it is gone. At most {{most}} characters a document.",
+			"writeDocument": "which document",
+			"writeText": "the text of the document"
 		}
 	}
 }

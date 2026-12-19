@@ -11,7 +11,7 @@ import type { ActionCall, ActionResult, ActivityState, Items, Villager } from '.
 // definitions"): a need, an item and its uses, a kind of place, an option at a place, a kind of
 // building, a state of the body and what it does (states.ts), a key of the body (body.ts), a way of
 // taking from a kind of the land's resources (resources.ts), a supply a building may run on
-// (supply.ts), an activity an islander can set out to do (activities.ts). Each is one definition,
+// (supply.ts), an action of the body (activities.ts). Each is one definition,
 // registered once (`register`: the game's own in content/), and the core reads them here by id or
 // in order, never by name: the needs fall in Sim's tick by their definitions, `use` runs an item's
 // use, `do` an option of the place stood at, perception shows a building's site and store. Adding a
@@ -109,8 +109,8 @@ export interface OptionDef<S = never> {
 	unaware?: true;
 }
 
-/** An activity as it can be done now, of one kind: its definition's arguments by name, and what
- * the list tells of it beside its words. */
+/** An action as it can be done now, of one kind: its definition's arguments by name, and what the
+ * options tell of it beside its words. */
 export interface ActivityChoice {
 	args: Readonly<Record<string, string>>;
 	/** the item it uses or brings, where it does */
@@ -119,16 +119,17 @@ export interface ActivityChoice {
 	asked?: true;
 }
 
-/** What comes next of an activity: one of the five actions, or its end: done, why it cannot be
- * done, or, when nobody wants it done any more (a mark cleared), why it is broken off. */
+/** What comes next of an action of the body: one of the five actions, or its end: done, why it
+ * cannot be done, or, when nobody wants it done any more (a mark cleared), why it is broken off. */
 export type ActivityStep = ActionCall | { end: 'done' } | { end: 'failed' | 'interrupted'; reason: string };
 
-/** Something an islander can set out to do, as a person would name it: take a branch to the fire,
- * sleep in the bed (activities.ts). The rules list what can be done; the agent picks one; the
- * rules carry it out with the five actions. */
+/** An action of the body, as a person would name it: put the branches on the fire, sleep in the bed
+ * (activities.ts): one thing a content offers, done where the islander stands (going there is an
+ * action of its own). The rules list what can be done; the agent picks one; the rules carry it out
+ * with the five actions. */
 export interface ActivityDef {
 	id: string;
-	/** its arguments' names, in the order they stand in an activity's id, the broadest first; the one
+	/** its arguments' names, in the order they stand in an action's id, the broadest first; the one
 	 * called `place` is the place it is about, where others see the islander at work (work.ts) */
 	args: readonly string[];
 	/** every one of the kind that can be done now, as far as the islander knows, each that takes
@@ -136,30 +137,18 @@ export interface ActivityDef {
 	 * From the perception alone, so the list never knows more than the islander does. */
 	list( p: Perception ): ActivityChoice[];
 	/** The next step from where the world truly stands, asked each time the islander stands idle at
-	 * it: a walk, an action, or its end. `doing.load` is set to what it is bringing. */
+	 * it: a walk, an action, or its end. */
 	step( sim: Sim, body: Villager, doing: ActivityState ): ActivityStep;
-	/** What of the kind a plan may name, as far as the islander knows, whether or not it can be done
-	 * now: each the first of its arguments, as many as a plan has to settle (a fire and its wood, not
-	 * where the wood comes from). */
-	plans( p: Perception ): readonly ( readonly string[] )[];
-	/** planned without an end it goes on, trip after trip, until nothing of it is left to do; none:
-	 * once is all of it */
-	repeats?: true;
-	/** the action that handles the pieces a plan may count (gathered, picked up, put in), or any it
-	 * does (`true`); none: no plan gives it a number of pieces */
+	/** the action that handles the pieces it reports having got (gathered), or any it does (`true`) */
 	handles?: string | true;
-	/** how many are now in the place it brings them to, as far as the islander knows, for a plan that
-	 * keeps so many there (types.ts Task `keep`); none: it brings them nowhere that holds them */
-	holds?( sim: Sim, body: Villager, args: Readonly<Record<string, string>> ): number;
-	/** whether what it would bring about is so already, whoever saw to it (he is where he would go, the
-	 * site is built, the fire is full), so that a plan that comes to it has nothing to do; an argument
-	 * the plan leaves open is not given; none: only doing it counts */
-	already?( p: Perception, args: Readonly<Partial<Record<string, string>>> ): boolean;
-	/** the needs an entry of it answers (by id): with one of them critical it is on the list whatever
-	 * the plan says */
-	eases?( p: Perception, choice: ActivityChoice ): readonly string[];
-	/** always on the list: never trimmed, left out by a plan or held back after a failure */
+	/** always among the options: never held back after a failure */
 	always?: true;
+	/** The content an entry is about, by its key (a building's or a person's id, a kind of the land's
+	 * resources, an item, `self`): the row of the islander's action pool it belongs to. */
+	content( args: Readonly<Record<string, string>> ): string;
+	/** the content that offers it at all, as everyone knows the island, whether or not it can be done
+	 * now: an entry each, with the arguments that tell its rows apart (a way of taking, a use) */
+	pool( p: Perception ): readonly ActivityChoice[];
 }
 
 /** A kind of building the player can place (buildings.ts). */
@@ -175,8 +164,9 @@ export interface BuildingDef {
 	/** the weight its store holds in all (kg), once built; none without */
 	capacity?: number;
 	/** what it runs on, once built (supply.ts): a supply (by id), the units of it used a game hour
-	 * while it runs, and the most it stores; none: it needs nothing to do what it does */
-	runs?: { supply: string; perHour: number; most: number };
+	 * while it runs, the most it stores, and the game hours of it left below which it is running low
+	 * (an event: supply.ts); none: it needs nothing to do what it does */
+	runs?: { supply: string; perHour: number; most: number; low: number };
 	/** while it runs: the degrees it adds to the air at its middle, falling in a straight line to
 	 * none at `radius` (m) from it (warmth.ts) */
 	warms?: { degrees: number; radius: number };
@@ -260,7 +250,7 @@ export interface Content {
 const BODY_KEYS = [ 'health', 'feels', 'states', 'bag', 'load', 'loadLimit', 'doing' ];
 // the body's core fields and the core's own keys (types.ts Villager, body.ts), which a key content
 // declares on the body may not take
-const CORE_FIELDS = [ 'id', 'name', 'look', 'sex', 'born', 'lifespan', 'pos', 'prev', 'facing', 'path', 'bag', 'action', 'last', 'needs', 'attributes', 'health', 'temperature', 'activity', 'couldNot', 'stores', 'recent', 'knownDead', 'wake', 'speech', 'mind' ];
+const CORE_FIELDS = [ 'id', 'name', 'look', 'sex', 'born', 'lifespan', 'pos', 'prev', 'facing', 'path', 'bag', 'action', 'last', 'needs', 'attributes', 'health', 'temperature', 'activity', 'stores', 'recent', 'knownDead', 'wake', 'speech', 'mind' ];
 
 const NEEDS: NeedDef[] = [];
 const ITEMS: ItemDef[] = [];
@@ -490,14 +480,14 @@ export function supplyKinds(): readonly SupplyDef[] {
 
 }
 
-/** The activities, in the order registered. */
+/** The actions of the body, in the order registered. */
 export function activityDefs(): readonly ActivityDef[] {
 
 	return ACTIVITIES;
 
 }
 
-/** The activity with an id, or undefined. */
+/** The action of the body with an id, or undefined. */
 export function activityDef( id: unknown ): ActivityDef | undefined {
 
 	return ACTIVITIES.find( ( a ) => a.id === id );

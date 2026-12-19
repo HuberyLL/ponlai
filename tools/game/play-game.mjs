@@ -56,9 +56,9 @@
 //                   half at the day clock's default 1440 s a game day, where a real second is 60
 //                   game seconds), or `real` (the default with `--agent brain`): as many as the
 //                   answer took in real time, as on the page
-//   --model M       the language model the islanders think with, `vendor:name`
-//                   (`anthropic:claude-haiku-5-5`), or one islander's, `v1=vendor:name`
-//                   (repeatable; needed with `--agent brain`)
+//   --model M       the language model the islanders think with, `vendor:name` (without it, the game's
+//                   own: packages/game/brain/Models.ts DEFAULT_MODEL), or one islander's,
+//                   `v1=vendor:name` (repeatable)
 //   --budget D      the run stops once its models have cost D US dollars (default 3)
 //   --replay F      the answers of an earlier run's answers.jsonl in place of an agent, each at the
 //                   tick it came at then: the same options play the same game again, free. Where a
@@ -86,7 +86,7 @@
 // included); and each state it was in, from and to: for tools/game/plot-curves.mjs), summary.json
 // (per islander its attributes, its walking speed at the start, the share of time by activity, each
 // need's lowest, mean and highest, each item's flows by the call that moved it, the questions its
-// agent was asked, its documents and its plan at the end; the dead with their causes, the buildings, when they were placed and built and,
+// agent was asked, its mind at the end (documents, intent, the rows of its pool disabled); the dead with their causes, the buildings, when they were placed and built and,
 // for a kind that runs on a supply, what they hold of it at the end (sim/supply.ts), the island's
 // stock, what lies on the ground, the record's entries by kind), record.json (the record as a save
 // holds it); for an asynchronous agent, answers.jsonl (a line per question, in the order the answers
@@ -136,6 +136,7 @@ import { airAt } from '../../packages/game/sim/warmth.ts';
 import { ABILITIES } from '../../packages/game/sim/abilities.ts';
 import { VERSION, importCatalogues, input } from './game-fixture.mjs';
 import { costOf, hasPrice } from './model-prices.mjs';
+import { DEFAULT_MODEL } from '../../packages/game/brain/Models.ts';
 import { ROOT } from '../kit/root.mjs';
 
 // The record's lines in the interface's words (packages/game/ui/data/record.ts, its catalogue
@@ -151,7 +152,7 @@ const HOUR = 3600;
 const CURVE_MINUTES = 10;
 // the keys of every body that hold its agent's side (what it set out to do, remembers and is to be
 // asked): no curve of the body
-const MINDS = new Set( [ 'activity', 'couldNot', 'stores', 'recent', 'wake', 'speech', 'mind' ] );
+const MINDS = new Set( [ 'activity', 'stores', 'recent', 'wake', 'speech', 'mind' ] );
 // rejected answers in a row that end the run
 const MAX_FAILURES = 10;
 // the game seconds a real second is on the page (the day clock's default)
@@ -399,7 +400,7 @@ options.body.forEach( ( b, i ) => {
 // --model: what each islander thinks with is their own (types.ts Mind `model`)
 for ( const who in options.model ) if ( who !== 'all' && ! sim.villager( who ) ) fail( `--model: there is no islander ${ who }` );
 for ( const v of sim.state.villagers ) v.mind.model = options.model[ v.id ] ?? options.model.all ?? '';
-if ( options.agent === 'brain' && sim.state.villagers.some( ( v ) => v.mind.model === '' ) ) fail( '--agent brain needs --model' );
+if ( options.agent === 'brain' && ! hasPrice( DEFAULT_MODEL ) ) fail( `${ DEFAULT_MODEL } has no price (tools/game/model-prices.mjs)` );
 // --forbid, each with the tick it ends at (null: never)
 const forbids = options.forbid.map( ( f ) => {
 
@@ -577,8 +578,9 @@ function onEvent( e ) {
 
 		}
 			break;
-		// (an answer that failed is told where it lands; what was taken, with its action)
-		case 'unanswered': case 'gathered': break;
+		// (an answer that failed is told where it lands; what was taken, with its action; what a mind
+		// meant to say, as it is said)
+		case 'unanswered': case 'gathered': case 'meant': break;
 		case 'began': open( e.who, e.call, e.tick, false ); break;
 		case 'outcome': ended( e ); break;
 		case 'died': flush( e.who ); break;
@@ -637,7 +639,7 @@ function talk( { who, tick } ) {
 // what the game did with it
 const events = [];
 let acting = null;
-const DEEDS = new Set( [ 'chose', 'said', 'planned', 'fulfilled', 'wrote', 'outcome' ] );
+const DEEDS = new Set( [ 'chose', 'meant', 'planned', 'wrote', 'pooled', 'outcome' ] );
 // what each question in flight was put as and took, by islander and line (the agent's `asked`)
 const told = new Map();
 let spent = 0, stopped = null;

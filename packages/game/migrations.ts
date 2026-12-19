@@ -191,6 +191,72 @@ export const MIGRATIONS: Migrations = {
 		return save;
 
 	},
+	// 37 to 38: an islander's body picks each step from what a content offers (sim/activities.ts), and
+	// its mind writes what it means to do (`intent`) and keeps the rows of its action pool it has
+	// disabled (`disabled`), in place of a plan. The plan goes; what the mind means to do starts
+	// blank, nothing disabled. What it was doing goes on only where it is one of the body's actions
+	// (an id below), with what it carried as the start of it; else it stops and the body is asked
+	// again. What it could not do is no longer kept: nothing is left out for having failed. The
+	// reasons its mind was to be asked are the player's words and its own wish to think, with no
+	// failure of it counted yet (Sim.ts asks a failing mind again later each time); and what it
+	// said is what it meant to say, as it keeps it now (sim/speech.ts).
+	37: ( save ) => {
+
+		const actions = [ 'approach', 'harvest', 'fuel', 'deposit', 'withdraw', 'lift', 'deliver', 'construct', 'repose', 'doze', 'trail', 'hand', 'consume', 'unload' ];
+		const reasons = [ 'spoken-to', 'think' ];
+		for ( const thing of ( Array.isArray( save.things ) ? save.things : [] ) as { id?: unknown; kind?: unknown; state?: Record<string, unknown> | null }[] ) {
+
+			const state = thing?.kind === 'person' ? thing.state : undefined;
+			if ( ! state || typeof state !== 'object' ) continue;
+			const mind = state.mind as Record<string, unknown> | undefined;
+			if ( mind && typeof mind === 'object' ) {
+
+				delete mind.plan;
+				mind.intent = typeof mind.intent === 'string' ? mind.intent : '';
+				mind.disabled = Array.isArray( mind.disabled ) ? mind.disabled : [];
+
+			}
+			const activity = state.activity as Record<string, unknown> | null | undefined;
+			if ( activity && typeof activity === 'object' ) {
+
+				if ( actions.includes( activity.does as string ) ) {
+
+					activity.bag ??= { ...state.bag as object };
+					delete activity.load;
+					delete activity.left;
+
+				} else state.activity = null;
+
+			}
+			delete state.couldNot;
+			const wake = state.wake as Record<string, unknown> | undefined;
+			if ( wake && typeof wake === 'object' ) {
+
+				delete wake.minded;
+				delete wake.settled;
+				wake.failures = 0;
+				for ( const line of [ 'mind', 'thinking' ] ) if ( Array.isArray( wake[ line ] ) ) wake[ line ] = ( wake[ line ] as unknown[] ).filter( ( why ) => reasons.includes( why as string ) );
+
+			}
+			if ( Array.isArray( state.recent ) ) state.recent = ( state.recent as ( { event?: Record<string, unknown>; times?: unknown } | null )[] ).filter( ( r ) => r?.event?.kind !== 'fulfilled' ).map( ( r ) => {
+
+				delete r!.times;
+				const e = r!.event!;
+				if ( e.kind === 'finished' ) e.since ??= e.tick;
+				if ( e.kind === 'said' && e.who === thing.id ) {
+
+					e.kind = 'meant';
+					if ( e.to === 'all' ) delete e.to;
+
+				}
+				return r!;
+
+			} );
+
+		}
+		return save;
+
+	},
 };
 
 /** A parsed save of format `from` brought to format `to` through `chain`; null when a step is

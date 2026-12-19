@@ -14,8 +14,9 @@ import type { ActionCall, ActionResult, Documents, EntityId, Items, Outcome, Vec
 // state. Each kind shows with a default where a presentation has no form of its own for it (the
 // record's default row, ui/data/record.ts `recordKind`; the play tool's line).
 //
-// An event holds what it is about by value (ids, words, counts), so it reads the same once the
-// state has moved on (the one who said it died, the chest was emptied). Events are not saved: the
+// An event holds what it is about by value (ids, words, counts, and how the places it names were
+// told apart: `names`), so it reads the same once the state has moved on (the one who said it died,
+// the chest was emptied, a second fire was placed, the site was built). Events are not saved: the
 // session hands them on before it saves (Session.save), so a loaded game starts with none, and a
 // game's events are a function of its state's path like the state itself.
 //
@@ -38,7 +39,7 @@ import type { ActionCall, ActionResult, Documents, EntityId, Items, Outcome, Vec
 // Speech is the mind's (actions.ts `say`): a `say` said is its `said` event alone, with no outcome
 // event; one refused (blank words, a late answer) is a refused outcome like any call's.
 
-export type SimEvent =
+export type SimEvent = Named & (
 	/** an islander came to the island (Sim.addIslander: a new game's at its start) */
 	| { kind: 'landed'; tick: number; who: EntityId }
 	/** an islander died, at an age in whole years, of a cause (types.ts Departed), where it stood */
@@ -48,6 +49,10 @@ export type SimEvent =
 	/** words said: an islander's `say` (speech.ts), for whoever is near, or `to` one of them or the
 	 * player; or the player's to some islanders or to everyone (Session.speak) */
 	| { kind: 'said'; tick: number; who: EntityId | 'player'; words: string; to?: EntityId[] | 'all' | 'player' }
+	/** an islander's mind put words to be said (speech.ts `speak`): all it means to say, at once, to
+	 * whom; its lines are `said` after, one at a time. The speaker keeps this and not the lines, so
+	 * what it decided to say is in what it remembers from that moment */
+	| { kind: 'meant'; tick: number; who: EntityId; words: string; to?: EntityId[] | 'player' }
 	/** a hand-over (content/person.ts `give`; perceived by the one given to: senses.ts) */
 	| { kind: 'gave'; tick: number; who: EntityId; to: EntityId; item: string; count: number }
 	/** the player placed a building's blueprint (buildings.ts `placeBuilding`, called by
@@ -64,6 +69,9 @@ export type SimEvent =
 	| { kind: 'started'; tick: number; building: string; of: string; supply: string }
 	/** a building that runs on a supply used the last of what it had stored and stopped (supply.ts) */
 	| { kind: 'stopped'; tick: number; building: string; of: string; supply: string }
+	/** what a running building holds of its supply fell below what lasts its kind's `low` hours
+	 * (supply.ts, registry.ts BuildingDef `runs`) */
+	| { kind: 'low'; tick: number; building: string; of: string; supply: string; hours: number }
 	/** the player marked a resource to be taken by a way of taking (marks.ts) */
 	| { kind: 'marked'; tick: number; place: string; action: string }
 	/** a mark was cleared: by the player, or by itself once nothing was left to take (`done`) */
@@ -74,16 +82,26 @@ export type SimEvent =
 	| { kind: 'chose'; tick: number; who: EntityId; does: string; args: Record<string, string> }
 	/** what an islander set out to do ended: done, could not be done (and why), or interrupted by
 	 * something else it chose, by a call from outside or by its death */
-	| { kind: 'finished'; tick: number; who: EntityId; does: string; args: Record<string, string>; outcome: 'done' | 'failed' | 'interrupted'; reason?: string }
-	/** an islander's mind changed its plan, or wrote one of its documents (mind.ts) */
+	| { kind: 'finished'; tick: number; who: EntityId; does: string; args: Record<string, string>; outcome: 'done' | 'failed' | 'interrupted'; reason?: string;
+		/** what came into the bag (more than none) and went out of it (less) */
+		changed?: Items;
+		/** the tick it began at, and how many it took of what it handles (registry.ts ActivityDef
+		 * `handles`), wherever they went */
+		since: number;
+		got?: number }
+	/** an islander's mind changed what it means to do now (mind.ts `intend`) */
 	| { kind: 'planned'; tick: number; who: EntityId }
-	// something of an islander's plan has come as far as it was to (activities.ts `review`): what
-	| { kind: 'fulfilled'; tick: number; who: EntityId; what: string }
+	/** an islander's mind wrote one of its documents (mind.ts) */
 	| { kind: 'wrote'; tick: number; who: EntityId; document: keyof Documents }
-	/** what its mind wrote was too long to keep, and the old text stands: a document, or the plan */
+	/** what its mind wrote was too long to keep, and the old text stands: a document, or the intent */
 	| { kind: 'overran'; tick: number; who: EntityId; document?: keyof Documents }
-	/** its mind was woken and has answered, whatever came of it */
-	| { kind: 'thought'; tick: number; who: EntityId }
+	/** its mind was woken and has answered, whatever came of it; `failed`: it gave no answer (an
+	 * error, no answer in time), and what was asked of it is dropped */
+	| { kind: 'thought'; tick: number; who: EntityId; failed?: true }
+	/** its mind disabled (`on` false) or enabled rows of its action pool (mind.ts) */
+	| { kind: 'pooled'; tick: number; who: EntityId; rows: string[]; on: boolean }
+	/** rows named to its pool that it does not have, refused, as the mind wrote them */
+	| { kind: 'misnamed'; tick: number; who: EntityId; rows: string[]; on: boolean }
 	/** an agent gave no answer it was asked for (it threw, or its promise was rejected): on which
 	 * line, and what it said; it is asked again (Sim.ts) */
 	| { kind: 'unanswered'; tick: number; who: EntityId; line: 'choice' | 'mind'; reason: string }
@@ -91,7 +109,16 @@ export type SimEvent =
 	| { kind: 'began'; tick: number; who: EntityId; call: ActionCall }
 	/** a call ended: how (the header), its result, and what it moved between bags, by islander (an
 	 * instant action's, or a timed one's at its finish; absent when nothing moved) */
-	| { kind: 'outcome'; tick: number; who: EntityId; call: ActionCall; outcome: Outcome; result: ActionResult; moved?: Record<EntityId, Items> };
+	| { kind: 'outcome'; tick: number; who: EntityId; call: ActionCall; outcome: Outcome; result: ActionResult; moved?: Record<EntityId, Items> } );
+
+/** How a place an event names was told apart when it happened: its kind; its number among those of
+ * its kind, where there were several; a building that was still a site. */
+export interface PlaceName { kind: string; n?: number; site?: true }
+
+/** The buildings and marked resources an event names, by id, as they were told apart when it
+ * happened (Sim.emit, senses.ts `namesOf`), so a sentence of it reads the same once a second of a
+ * kind is placed or a site is built. */
+export interface Named { names?: Record<string, PlaceName> }
 
 /** An event's kind. */
 export type SimEventKind = SimEvent[ 'kind' ];

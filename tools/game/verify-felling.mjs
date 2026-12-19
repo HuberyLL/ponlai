@@ -478,7 +478,8 @@ function storyD( { skip, nudge, stood } = {} ) {
 // ------------------------------------------------------------------ faults' agents
 
 /** never sees a bed */
-const grounded = without( ( c ) => c.does === 'sleep' && c.args.place !== 'ground' );
+const grounded = { choose: ( p, who ) => new StandInAgent().choose( { ...p, can: p.can.filter( ( c ) => ! ( c.does === 'doze' && c.args.place !== 'ground' )
+	&& ! ( c.does === 'approach' && p.seen.some( ( s ) => s.place === c.args.place && s.offers?.includes( 'sleep' ) && s.shows?.construction === undefined ) ) ) }, who ) };
 
 /** sees only the first kind a site lacks */
 class OneKind extends StandInAgent {
@@ -486,7 +487,7 @@ class OneKind extends StandInAgent {
 	choose( p, who ) {
 
 		const first = new Map( p.work.filter( ( w ) => w.needs ).map( ( w ) => [ w.place, Object.keys( w.needs )[ 0 ] ] ) );
-		const can = p.can.filter( ( c ) => c.does !== 'bring' || c.gives === first.get( c.args.place ) );
+		const can = p.can.filter( ( c ) => c.does !== 'deliver' || c.gives === first.get( c.args.place ) );
 
 		return super.choose( { ...p, can, work: p.work.map( ( w ) => w.needs && Object.keys( w.needs ).length > 1 ? { ...w, needs: Object.fromEntries( Object.entries( w.needs ).slice( 0, 1 ) ) } : w ) }, who );
 
@@ -525,7 +526,7 @@ for ( const [ story, tell ] of [ [ 'd', () => storyD() ] ] ) {
 	caught( 'a', 'asleep in it', storyA( { agent: grounded, days: 4 } ).list );
 	caught( 'a', 'heavy stays', storyA( { days: DAYS, fault: ( sim, t ) => t === DAY - 10 && ( sim.state.villagers[ 0 ].bag.log = 1 ) } ).list );
 	caught( 'a', 'critical', storyA( { days: 1, fault: ( sim, t ) => t === 100 && sim.setNeed( 'v1', 'satiety', 10 ) } ).list );
-	caught( 'a chests', 'critical', storyA( { chests: 2, days: DAYS, agent: without( ( c ) => c.does === 'use' ) } ).list );
+	caught( 'a chests', 'critical', storyA( { chests: 2, days: DAYS, agent: without( ( c ) => c.does === 'consume' ) } ).list );
 	caught( 'b', 'unmarked stay', storyB( { fault: ( sim, t ) => t === 100 && ( sim.resources.amounts[ sim.resources.list.find( ( r ) => r.kind === 'pine' ).id ] = { left: 0, bears: {}, next: {} } ) } ).list );
 	caught( 'b', 'waits', storyB( { fault: ( sim, t ) => t === 100 && ( sim.state.buildings[ 0 ].items.log = 1 ) } ).list );
 	caught( 'd', 'regrow', storyD( { skip: true } ).list );

@@ -1,11 +1,11 @@
 import { activityId } from '../../sim/activities.ts';
-import { BAG, GROUND } from '../../sim/content/carrying.ts';
+import { GROUND } from '../../sim/content/carrying.ts';
 import { yieldOf } from '../../sim/registry.ts';
 import type { Words } from '../i18n/catalogue.ts';
 
-// What an islander can set out to do, as a sentence of the catalogue, in any of its languages.
+// What an islander can do, as a sentence of the catalogue, in any of its languages.
 //
-// An activity (sim/activities.ts) in the catalogue's words (`activity`), the same for whoever reads
+// An action of the body (sim/activities.ts) in the catalogue's words (`activity`), the same for whoever reads
 // it: the player on an islander's card (words.ts `activityWords`, in the interface's language), and
 // the islander himself, who decides by it (brain/, in his game's). How a place is named depends on
 // who tells it (the game's own state, or what one islander perceives), so the naming is passed in.
@@ -20,16 +20,16 @@ export interface Naming {
 	place( place: string | undefined ): string;
 }
 
-/** An activity in a sentence. Its kind's row of the catalogue (`activity`), one for each use and way,
- * and for each source, where they read apart; without a row, its id. */
+/** An action in a sentence. Its kind's row of the catalogue (`activity`): one for each use and way,
+ * and one for what lies on the ground, where they read apart; else its `other` row; without one, its
+ * id. An item put to a use is one of them. */
 export function activitySentence( { lookup, t }: Words, { does, args }: { does: string; args: Readonly<Record<string, string>> }, naming: Naming ): string {
 
 	const id = activityId( does, args ), how = args.use ?? args.way;
-	const source = args.from === undefined || args.from === BAG || args.from === GROUND ? args.from : 'store';
-	const row = ( kind: string ) => `activity.${ does }.${ source === undefined ? kind : how === undefined ? source : `${ kind }.${ source }` }`;
+	const row = ( kind: string ) => `activity.${ does }.${ kind }`;
 	const kind = args.place === undefined ? undefined : naming.resource( args.place ), y = args.way === undefined ? undefined : yieldOf( kind ?? args.place, args.way );
 	const item = args.item ?? y?.item ?? '';
-	const values = { place: kind !== undefined && args.way !== undefined ? t( 'activity.marked', { place: naming.marked( args.place, args.way ) } ) : naming.place( args.place ), item: lookup( `item.${ item }`, item, does === 'use' ? { count: 1 } : undefined ), from: naming.place( args.from ) };
+	const values = { place: kind !== undefined && args.way !== undefined ? t( 'activity.marked', { place: naming.marked( args.place, args.way ) } ) : naming.place( args.place ), item: lookup( `item.${ item }`, item, args.use !== undefined ? { count: 1 } : undefined ) };
 	return lookup( row( how ?? ( args.place === GROUND ? GROUND : 'other' ) ), lookup( row( 'other' ), id, values ), values );
 
 }

@@ -67,9 +67,6 @@ export interface Villager {
 	last: ActionOutcome | null;
 	/** the activity under way, which its actions carry out (activities.ts); null: none */
 	activity: ActivityState | null;
-	/** the activities it could not do, by id, each with the tick it is offered again at
-	 * (activities.ts) */
-	couldNot: Record<string, number>;
 	/** what each store held as it last saw it, by the building's id (senses.ts) */
 	stores: Record<EntityId, StoreSeen>;
 	/** what happened to it and round it, oldest first (senses.ts) */
@@ -84,8 +81,8 @@ export interface Villager {
 	mind: Mind;
 }
 
-/** An activity as the state of the one at it (activities.ts): which (registry.ts ActivityDef), of
- * what, since when, and how far its actions have come. */
+/** An action of the body as the state of the one at it (activities.ts): which (registry.ts
+ * ActivityDef), of what, since when, and how far its steps have come. */
 export interface ActivityState {
 	does: string;
 	args: Record<string, string>;
@@ -98,28 +95,25 @@ export interface ActivityState {
 	ran: boolean;
 	/** the actions in a row that could not be done */
 	misses: number;
-	/** what it is bringing to its place this time: an item and how many (work.ts `comingTo`) */
-	load?: { item: string; n: number };
 	/** the one of several it settled on (the shrub it picks from) */
 	target?: EntityId;
 	/** the pieces it has handled so far, where its kind counts them (registry.ts ActivityDef `handles`) */
 	got?: number;
-	/** the pieces its plan still wants, where the plan says how many: it brings and takes no more */
-	left?: number;
+	/** what the bag held as it began, so its end tells what came and went (events.ts `finished`
+	 * `changed`) */
+	bag: Items;
 }
 
-/** A store as someone last saw it: what it held and the room in it (kg). */
-export interface StoreSeen { items: Items; room: number }
+/** A store as someone last saw it: what it held, the room in it (kg), and the tick they last stood
+ * at it (`at`). */
+export interface StoreSeen { items: Items; room: number; at?: number }
 
 /** Something that happened, as one who perceived it keeps it; `unread`: words of the player's its
- * mind has not read yet; `times`: an activity's, how often it has ended this way by now. */
-export interface Recent { event: SimEvent; unread?: true; times?: number }
+ * mind has not read yet. */
+export interface Recent { event: SimEvent; unread?: true }
 
-/** Why a mind is asked: the player spoke to it; its own decision was to speak, or to think, or to
- * think with a need at its critical line (`pressed`); it has no plan, or its plan has something left
- * to do and none of it can be done now (`plan`); or something of its plan could not be done
- * (`stuck`). */
-export type MindReason = 'spoken-to' | 'speak' | 'think' | 'pressed' | 'plan' | 'stuck';
+/** Why a mind is asked: the player spoke to it, or its body chose to think. */
+export type MindReason = 'spoken-to' | 'think';
 
 /** What an islander's agent is still to be asked, on two lines that never wait for each other:
  * what to do next, and what to think. A question in flight stays written here (`asked`,
@@ -137,10 +131,8 @@ export interface Wake {
 	thinking: MindReason[];
 	/** it is not asked again before this tick (after it gave no answer) */
 	mindAfter: number;
-	/** when each reason last had it asked, of those that are not repeated soon (senses.ts) */
-	minded: Partial<Record<MindReason, number>>;
-	/** before this tick its plan is too new for a wish to think to count (senses.ts) */
-	settled: number;
+	/** how many times in a row it gave no answer */
+	failures: number;
 }
 
 /** Whom words are for: an islander by id, or the player; none: whoever is near. */
@@ -153,36 +145,21 @@ export interface Speech {
 }
 
 /** What an islander's mind keeps (mind.ts): the language model it thinks with (empty: the game's
- * default), its three documents, and its plan. */
+ * default), its three documents, what it means to do now, and the rows of its action pool it has
+ * disabled. */
 export interface Mind {
 	model: string;
 	documents: Documents;
-	plan: Plan;
+	/** what the mind tells the body it means to do now, in its own words (mind.ts `intend`) */
+	intent: string;
+	/** the rows of its action pool it has disabled: a content's key with an action's kind
+	 * ('chest1 deposit'), or a content's key alone, all it offers (mind.ts) */
+	disabled: string[];
 }
 
 /** The documents an islander writes about itself: who it is, where it comes from, where it is
  * going. */
 export interface Documents { self: string; origin: string; aim: string }
-
-/** A plan: its words, and what it sets out to do, in order (activities.ts `planned`). */
-export interface Plan { text: string; tasks: Task[] }
-
-/** One thing a plan sets out to do: an activity's id or the beginning of one, and how far it goes:
- * so many times or so many pieces through its own hands, once (none of them), or, standing, so
- * many kept in the place, whoever put them there (`keep`): activities.ts `review`. */
-export interface Task {
-	what: string;
-	times?: number;
-	amount?: number;
-	/** so many are to be kept in the place it brings them to: on the list while there are fewer,
-	 * never over */
-	keep?: number;
-	/** how often it has been done, and the pieces it has handled at it */
-	did: number;
-	got: number;
-	/** it has come as far as it was to: it is not on the list any more (never a standing one) */
-	over?: true;
-}
 
 /** An islander who died: what the record still names them by. */
 export interface Departed {

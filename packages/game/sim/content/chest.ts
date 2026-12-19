@@ -1,8 +1,7 @@
-import { buildingOf, storeOf } from '../buildings.ts';
-import { bagOf, count, fits, itemCount, room, total, transfer, weightOfKind } from '../items.ts';
-import { itemKinds, register } from '../registry.ts';
-import type { BuildingState, Items } from '../types.ts';
-import { DONE, at, doAt, failed, go } from './carrying.ts';
+import { storeOf } from '../buildings.ts';
+import { bagOf, count, fits, itemCount, total, transfer } from '../items.ts';
+import { register } from '../registry.ts';
+import type { BuildingState } from '../types.ts';
 
 // The chest: a chest of woven branches the player places, which stores items once built.
 //
@@ -65,29 +64,4 @@ register( {
 			},
 		} ) },
 	],
-	activities: [ {
-		id: 'store', args: [ 'place', 'item' ], repeats: true,
-		plans: ( p ) => p.seen.filter( ( s ) => s.offers?.includes( 'take' ) ).flatMap( ( { place } ) => itemKinds().map( ( { id } ) => [ place, id ] ) ),
-		handles: 'put',
-		// (what is in it as he last saw it)
-		holds: ( sim, body, { place, item } ) => {
-
-			const b = buildingOf( sim.state, place );
-			return count( ( b && at( sim, body, place ) ? storeOf( b ).items : body.stores[ place ]?.items ) ?? {}, item );
-
-		},
-		// (into any store, the chest or another kind; one last seen without room for a piece is full)
-		list: ( p ) => p.seen.filter( ( s ) => s.offers?.includes( 'take' ) ).flatMap( ( { place, shows } ) => Object.keys( p.body.bag as Items )
-			.filter( ( item ) => ( ( shows?.room as number | undefined ) ?? Infinity ) >= weightOfKind( item ) ).map( ( item ) => ( { args: { place, item }, gives: item } ) ) ),
-		step: ( sim, body, { args: { place, item }, did, left = Infinity } ) => {
-
-			const b = buildingOf( sim.state, place ), have = count( body.bag, item );
-			if ( did.put ) return DONE;
-			if ( ! b || have === 0 ) return failed( b ? `no ${ item } in the bag` : `${ place } is gone` );
-			if ( ! at( sim, body, place ) ) return go( place );
-			const n = Math.min( have, left, Math.floor( room( storeOf( b ) ) / weightOfKind( item ) ) );
-			return n > 0 ? doAt( 'put', place, { item, count: n } ) : failed( `${ place } is full` );
-
-		},
-	} ],
 } );
