@@ -23,6 +23,11 @@ import { ModelError } from './ModelError.ts';
 // - The models think little before they speak (EFFORT): a waking is a moment, and the world goes on
 //   meanwhile.
 //
+// - What a waking reads goes from what stays the same to what is new, and a vendor keeps the
+//   beginnings it has read and charges less to read them again (for five minutes at Anthropic, the
+//   only one that has to be told where one ends: KEPT). The tools are every islander's, who he is
+//   and his documents his own.
+//
 // It runs where the keys are: in node, never in the page, so the libraries it loads are among the
 // development dependencies and no build ships them.
 
@@ -33,6 +38,8 @@ export type Vendor = typeof VENDORS[ number ];
 /** where each vendor is asked */
 const ADDRESSES: Readonly<Record<Vendor, string>> = { openai: 'https://api.openai.com/v1', anthropic: 'https://api.anthropic.com/v1', google: 'https://generativelanguage.googleapis.com/v1beta' };
 const EFFORT = 'low';
+/** what ends a beginning worth keeping, for the one vendor that has to be told */
+const KEPT = { providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' as const } } } };
 /** the most a waking writes, thinking included (tokens) */
 const WRITES_MOST = 6000;
 /** how long a waking may take (ms) */
@@ -41,7 +48,9 @@ const PATIENCE = 90_000;
 /** A tool as he is told of it: its description and its arguments' JSON schema. */
 export interface ToolText { description: string; schema: Record<string, unknown> }
 
-export interface WriteRequest { model: string; instructions: string; prompt: string; tools: Record<string, ToolText> }
+/** What a waking reads, from what stays the same to what is new each time: the tools, who he is
+ * (`instructions`), his documents (`papers`) and how things are (`prompt`). */
+export interface WriteRequest { model: string; tools: Record<string, ToolText>; instructions: string; papers: string; prompt: string }
 
 /** What came of a waking: the tools he used in order, what he wrote beside them, what it took. */
 export interface Written {
@@ -72,16 +81,18 @@ export function models( { keys, fetch }: { keys: Partial<Record<Vendor, string>>
 	const vendors = new Map<Vendor, ( model: string ) => LanguageModel>();
 	for ( const vendor of VENDORS ) if ( keys[ vendor ] ) vendors.set( vendor, make[ vendor ]( keys[ vendor ] ) );
 
-	return async ( { model, instructions, prompt, tools } ) => {
+	return async ( { model, instructions, papers, prompt, tools } ) => {
 
 		const named = parseModel( model ), of = named && vendors.get( named.vendor );
 		if ( ! named || ! of ) throw new ModelError( model, 401, named ? `there is no key for ${ named.vendor }` : 'a model is named vendor:name' );
-		const offered: ToolSet = {};
-		for ( const name in tools ) offered[ name ] = tool( { description: tools[ name ].description, inputSchema: jsonSchema( tools[ name ].schema ) } );
+		const offered: ToolSet = {}, last = Object.keys( tools ).at( - 1 );
+		for ( const name in tools ) offered[ name ] = tool( { description: tools[ name ].description, inputSchema: jsonSchema( tools[ name ].schema ), ...name === last && KEPT } );
 		try {
 
 			const { toolCalls, text, usage } = await generateText( {
-				model: of( named.model ), instructions, prompt, tools: offered, reasoning: EFFORT,
+				model: of( named.model ), tools: offered, reasoning: EFFORT,
+				instructions: { role: 'system', content: instructions, ...KEPT },
+				messages: [ { role: 'user', content: [ { type: 'text', text: papers, ...KEPT }, { type: 'text', text: prompt } ] } ],
 				maxOutputTokens: WRITES_MOST, maxRetries: 0, abortSignal: AbortSignal.timeout( PATIENCE ),
 			} );
 			const cached = usage.inputTokenDetails?.cacheReadTokens ?? 0, stored = usage.inputTokenDetails?.cacheWriteTokens ?? 0;
