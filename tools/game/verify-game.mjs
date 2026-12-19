@@ -1092,9 +1092,9 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 		const v = sim.state.villagers[ 0 ];
 
 		// the need: every islander has it from the start, it falls by its rate, and the perception
-		// shows it after the game's own, in the order registered
+		// shows it after the game's own, in the order registered, then the felt keys of the body
 		assert.ok( sim.state.villagers.every( ( u ) => u.needs.warmth === 60 ), 'a registered need starts where its definition says' );
-		assert.deepEqual( Object.keys( perceive( sim, v ).body ), [ 'satiety', 'hydration', 'energy', 'warmth', 'health', 'feels', 'states', 'bag', 'load', 'loadLimit', 'doing' ] );
+		assert.deepEqual( Object.keys( perceive( sim, v ).body ), [ 'satiety', 'hydration', 'energy', 'warmth', 'sleptUntil', 'health', 'feels', 'states', 'bag', 'load', 'loadLimit', 'doing' ] );
 		sim.step( HOUR );
 		assert.ok( Math.abs( 60 - v.needs.warmth - WARMTH_PER_DAY / 24 ) < 1e-9, 'and falls by its rate' );
 

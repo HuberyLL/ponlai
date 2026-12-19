@@ -35,7 +35,8 @@ import { SLEEPY } from './sleep.ts';
 // - deliver (place, item), construct (place): an item brought to the site stood at, as much as it
 //   still needs; the work on it once nothing is lacking.
 // - repose: standing a while (A_REST). doze (place): sleep on the ground, or in a bed stood at, once
-//   sleepy enough to fall asleep (sleep.ts SLEEPY): above it, resting is all there is.
+//   sleepy enough to fall asleep (sleep.ts SLEEPY), or lately woken short of rested (the body feels
+//   `sleptUntil`: sleep.ts `canSleep`): otherwise resting is all there is.
 // - trail (place), hand (place, item): follow the person stood beside until they stop; give them
 //   all one carries of an item.
 // - consume (item, use): an item carried put to one of its uses. unload (item): all one carries of
@@ -283,7 +284,7 @@ register( { activities: [
 		id: 'doze', args: [ 'place' ],
 		content: ( { place } ) => place === GROUND ? SELF : place,
 		pool: ( p ) => [ one( { place: GROUND } ), ...beds( p ).map( ( s ) => one( { place: s.place } ) ) ],
-		list: ( p ) => ( p.body.energy as number ) > SLEEPY ? [] : [ ...p.atHand.filter( ( h ) => h.place === GROUND && h.options.includes( 'sleep' ) ), ...p.atHand.filter( ( h ) => h.place !== GROUND && h.options.includes( 'sleep' ) ) ].map( ( { place } ) => one( { place } ) ),
+		list: ( p ) => ( p.body.energy as number ) > SLEEPY && p.body.sleptUntil !== 'resleep' ? [] : [ ...p.atHand.filter( ( h ) => h.place === GROUND && h.options.includes( 'sleep' ) ), ...p.atHand.filter( ( h ) => h.place !== GROUND && h.options.includes( 'sleep' ) ) ].map( ( { place } ) => one( { place } ) ),
 		step: ( _sim, _body, { args: { place }, did } ) => did.sleep ? DONE : doAt( 'sleep', place ),
 	},
 	{

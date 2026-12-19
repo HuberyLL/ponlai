@@ -13,7 +13,7 @@ import { intend, pooled, write } from './mind.ts';
 import { pileById, nearestPiles } from './piles.ts';
 import { placesAt, placesFor } from './places.ts';
 import type { Place } from './places.ts';
-import { itemKinds, needs } from './registry.ts';
+import { bodyKeyDefs, itemKinds, needs } from './registry.ts';
 import { nearestResources, resourcePlace } from './resources.ts';
 import { EARSHOT, SIGHT } from './senses.ts';
 import { suppliesKnown } from './supply.ts';
@@ -135,6 +135,7 @@ export interface Perception {
 	mind: Mind;
 	language: string;
 	/** the needs by id, 0..100 in whole numbers, in the order registered (registry.ts), then the
+	 * what it feels of the body's keys that are felt (registry.ts BodyKeyDef `felt`), the
 	 * health (0..100, whole), how warm it feels, the states it is in by id, the bag, what it weighs
 	 * and what it can carry (kg, to a tenth), and the action under way (null: none); no need takes
 	 * one of those names */
@@ -265,7 +266,7 @@ export function sense( sim: Sim, body: Villager ): Perception {
 		called: sim.state.systems.names,
 		mind: body.mind,
 		language: sim.state.systems.language.tag,
-		body: { ...perceivedNeeds( body ), health: Math.round( body.health ), feels: feeling( body.temperature ), states: sim.statesOf( body ).map( ( s ) => s.id ), bag: body.bag, load: tenth( weightOf( body.bag ) ), loadLimit: tenth( sim.loadLimit( body ) ), doing: body.action?.call ?? null },
+		body: { ...perceivedNeeds( body ), ...Object.fromEntries( bodyKeyDefs().flatMap( ( k ) => k.felt ? [ [ k.id, k.felt( sim, body ) ] ] : [] ) ), health: Math.round( body.health ), feels: feeling( body.temperature ), states: sim.statesOf( body ).map( ( s ) => s.id ), bag: body.bag, load: tenth( weightOf( body.bag ) ), loadLimit: tenth( sim.loadLimit( body ) ), doing: body.action?.call ?? null },
 		can: [],
 	} );
 	return p;

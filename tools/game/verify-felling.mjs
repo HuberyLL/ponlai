@@ -41,12 +41,12 @@
 //    culms marked, two days. Its culms are brought though nothing gives its logs, for which it
 //    still waits (brought); nobody critical, no loop.
 // w. No fire and no bed: two hours into an islander's first sleep on the ground, its thirst is set
-//    to its critical line. It wakes at once, drinks within the hour and lies down again (critical,
-//    woken).
+//    to its critical line. It wakes at once, drinks within the hour and lies down again within a
+//    sleep cycle of drinking, while it can still fall asleep again (critical, woken).
 //
 // Planted faults: each expectation is shown to fail. The story is played again with one fault made
 // by hand or an agent that breaks it (an agent that never drinks, one that never sleeps in a bed,
-// one that sleeps on through thirst,
+// one that sleeps on through thirst, one that does not feel it can fall asleep again,
 // one that keeps logs in its bag, a need set below its line, a pine taken by hand while unmarked, a
 // log put in the site by hand, a size step skipped, a loaded game's generator nudged, a sapling
 // stood under a pile, one that sees only the first kind a site lacks), and must be reported by its
@@ -74,6 +74,7 @@ import { CULM_REGROW, PINE_REGROW, PINE_SIZES, lengthsOf, logsOf } from '../../p
 import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
 import { OLD_AGE } from '../../packages/game/sim/health.ts';
 import { CRITICAL_NEED } from '../../packages/game/sim/needs.ts';
+import { RESLEEP_WITHIN } from '../../packages/game/sim/content/sleep.ts';
 import { HOUR, placeFirst, run, supply, unanswered, without, worldInput } from './game-steps.mjs';
 
 const DAY = SECONDS_PER_GAME_DAY;
@@ -526,7 +527,8 @@ function storyW( { agent } = {} ) {
 	const after = ( does ) => events.find( ( e ) => e.kind === 'finished' && e.who === v.id && e.does === does && e.tick >= set );
 	const woke = after( 'doze' ), drank = events.find( ( e ) => e.kind === 'finished' && e.who === v.id && e.does === 'consume' && e.outcome === 'done' && e.tick >= set );
 	const slept = events.find( ( e ) => e.kind === 'chose' && e.who === v.id && e.does === 'doze' && drank && e.tick > drank.tick );
-	if ( ! slept ) list.push( { check: 'woken', text: `${ v.id } did not lie down again after it drank` } );
+	// (short of rested, it can fall asleep again for a sleep cycle: content/sleep.ts RESLEEP_WITHIN)
+	if ( ! slept || slept.tick - drank.tick > RESLEEP_WITHIN ) list.push( { check: 'woken', text: `${ v.id } did not lie down again within ${ RESLEEP_WITHIN / 60 } minutes of drinking` } );
 	return { list, text: `${ v.id } thirsty at its line ${ at( sim, set ) } asleep: woke after ${ woke ? woke.tick - set : '-' } s, drank after ${ drank ? ( ( drank.tick - set ) / 60 ).toFixed( 0 ) : '-' } min, slept again after ${ slept ? ( ( slept.tick - set ) / 60 ).toFixed( 0 ) : '-' } min` };
 
 }
@@ -571,6 +573,7 @@ for ( const [ story, tell ] of [ [ 'd', () => storyD() ], [ 'w', () => storyW() 
 	caught( 'a', 'heavy stays', storyA( { days: DAYS, fault: ( sim, t ) => t === DAY - 10 && ( sim.state.villagers[ 0 ].bag.log = 1 ) } ).list );
 	caught( 'a', 'critical', storyA( { days: 1, agent: without( ( c ) => c.does === 'consume' ), fault: ( sim, t ) => t === 100 && sim.setNeed( 'v1', 'satiety', 10 ) } ).list );
 	caught( 'w', 'critical', storyW( { agent: sleepsOn } ).list );
+	caught( 'w', 'woken', storyW( { agent: { choose: ( p, who ) => new StandInAgent().choose( { ...p, body: { ...p.body, sleptUntil: null } }, who ) } } ).list );
 	caught( 'a chests', 'critical', storyA( { chests: 2, days: DAYS, agent: without( ( c ) => c.does === 'consume' ) } ).list );
 	caught( 'b', 'unmarked stay', storyB( { fault: ( sim, t ) => t === 100 && ( sim.resources.amounts[ sim.resources.list.find( ( r ) => r.kind === 'pine' ).id ] = { left: 0, bears: {}, next: {} } ) } ).list );
 	caught( 'b', 'waits', storyB( { fault: ( sim, t ) => t === 100 && ( sim.state.buildings[ 0 ].items.log = 1 ) } ).list );

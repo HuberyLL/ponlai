@@ -160,6 +160,11 @@ health (`packages/game/sim/content/sleep.ts`).
 - Only someone sleepy can fall asleep: at 30 energy or below, where the body feels sleepy,
   fourteen hours awake from rested. Above it, sleep is not among what they can do, only rest, as a store
   with no room offers no storing. Once asleep, they sleep on until rested.
+- Someone whose sleep ended short of rested (woken by the cold or by thirst, or gone to do something
+  else) can fall asleep again for one sleep cycle, ninety minutes, whatever their energy, and feels
+  that they could. After that they are wide awake until sleepy. The new sleep starts light like any
+  other, so a broken sleep costs a light first cycle each time, and breaking sleep on purpose never
+  pays.
 - Asleep, energy stops falling, and a sleep gives back more the deeper it is. It starts light and
   deepens evenly over its first ninety minutes, one sleep cycle, then gives about 7.6 an hour on
   the ground. So a short sleep gives little and every sleep pays its first cycle once: one long
@@ -173,7 +178,8 @@ A body that sleeps cold rests more slowly: chilled, at three quarters of the rat
 (`packages/game/sim/content/condition.ts`). A night on the ground without a fire is chilly, so
 the same sleep takes over thirteen hours, and hunger and thirst fall all the while: one may wake
 thirsty. Thirst or hunger at its critical line asks the body even asleep, so one is woken by it,
-drinks or eats and lies down again. Sleeping by a lit fire is what keeps the night at ten hours.
+drinks or eats and lies down again while they still can. Sleeping by a lit fire is what keeps the
+night at ten hours.
 
 A bed is a building of four logs and three culms that one islander at a time sleeps in. Off the
 ground it gives energy back half as fast again, after the same light first cycle, so a night's sleep
