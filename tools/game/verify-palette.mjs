@@ -7,7 +7,7 @@
 // `MIN_STATE_DIFFERENCE` apart in CIEDE2000, under the simulated vision and under normal vision, so a
 // player who shares the screen still reads them. Normal vision's own palette ('off') is the art's and
 // is not held to it. The grades told apart by lightness and form (`LIGHTNESS_PAIRS`: a death's ink, a
-// feat's gold, news' white) stay `MIN_LIGHTNESS_DIFFERENCE` apart in CIELAB L* in every mode under
+// feat's gold, the rest's white) stay `MIN_LIGHTNESS_DIFFERENCE` apart in CIELAB L* in every mode under
 // every vision, normal vision's palette included.
 // Run it after a change to the palette or a mode; it is part of `npm run check`.
 //

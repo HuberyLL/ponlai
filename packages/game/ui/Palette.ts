@@ -4,10 +4,11 @@
 // written: GameUi and the front end set each as a CSS variable on their roots (`--gao`, ...,
 // `paint`), and code that blends them (a need's bar running low) reads them here.
 //
-// The events and the alerts grade what happens by what it asks of the player, each grade its colour
-// (docs/design/ui.md, Events): 朱 someone in danger now (the alerts over a head, a bar run down to its
-// danger line, their events), 墨 what cannot be undone (a death: an ink ground under 缟), 金 what the
-// islanders achieved (a building finished), 缟 the rest. Nothing is coloured for running low.
+// What happens is graded by what it asks of the player, each grade its colour (docs/design/ui.md,
+// Principles): 朱 someone in danger now (the alerts over a head, a bar run down to its danger line,
+// the record's entries of it), 墨 what cannot be undone (a death in the record: an ink ground under
+// 缟), 金 what the islanders achieved (a building finished, in the record), 缟 the rest. Nothing is
+// coloured for running low.
 //
 // The colour-vision modes (the settings' 色盲模式, docs/design/ui.md, Colour vision) replace the
 // state colours that a dichromat would confuse: 朱 and the need bars' 杏黄, 霁青 and 丁香, which are
@@ -42,7 +43,7 @@ export const PALETTE = {
 	/** 晴蓝 and 丹: a body gone cold and gone hot, the ends of the temperature's scale */
 	qinglan: '#5698C3',
 	dan: '#FF4E20',
-	/** 朱: someone in danger now (the alerts over a head, a bar at its danger line, their events), shortages */
+	/** 朱: someone in danger now (the alerts over a head, a bar at its danger line, the record's entries of it), shortages */
 	zhu: '#ED5736',
 	/** 墨 (漆黑): what cannot be undone, a death: the ink ground under 缟 */
 	mo: '#161823',
@@ -79,7 +80,7 @@ export const STATE_PAIRS: readonly ( readonly [ PaletteColour, PaletteColour ] )
 	[ 'qinglan', 'dan' ], [ 'qinglan', 'xinghuang' ], [ 'qinglan', 'gao' ],
 ];
 /** The grades' colours told apart by lightness (and form), not hue: a death's ink, a feat's gold and
- * news' white. */
+ * the rest's white. */
 export const LIGHTNESS_PAIRS: readonly ( readonly [ PaletteColour, PaletteColour ] )[] = [ [ 'mo', 'jin' ], [ 'mo', 'gao' ], [ 'jin', 'gao' ] ];
 /** The least CIELAB lightness difference (L*) between a pair of `LIGHTNESS_PAIRS` under any vision. */
 export const MIN_LIGHTNESS_DIFFERENCE = 8;

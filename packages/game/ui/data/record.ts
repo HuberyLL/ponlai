@@ -1,6 +1,5 @@
 import type { WeatherName } from '../../../render/weather.ts';
 import type { RecordEntry } from '../../Chronicle.ts';
-import type { Grade } from '../Events.ts';
 import { lookup, t } from '../i18n/i18n.ts';
 import { needLook } from './needs.ts';
 import { itemName } from './words.ts';
@@ -39,12 +38,15 @@ export interface RecordNames {
 	content?( who: string, key: string ): string;
 }
 
+/** what an entry asks of the player, by its colour (Palette.ts): a danger 朱, a feat 金, a loss 墨
+ * (an ink ground under 缟); none: 缟 */
+export type RecordGrade = 'loss' | 'danger' | 'feat';
+
 export interface RecordKind {
 	id: string;
-	/** the river's mark: its icon (null: the 未绘 glyph, Icons.ts), and its grade's colour, the
-	 * events' (Events.ts `Grade`: a danger 朱, a feat 金, a loss 墨 (an ink ground under 缟); none: 缟),
-	 * which its rows in the day's list take too */
-	mark?: { icon: ( e: RecordEntry ) => string | null; grade?: Exclude<Grade, 'news'> };
+	/** the river's mark: its icon (null: the 未绘 glyph, Icons.ts), and its grade, whose colour its
+	 * rows in the day's list take too */
+	mark?: { icon: ( e: RecordEntry ) => string | null; grade?: RecordGrade };
 	rank: number;
 	/** words: shown as a speaker and a line, not a deed; a thought: dimmer */
 	words?: true;

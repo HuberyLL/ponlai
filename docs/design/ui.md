@@ -25,7 +25,6 @@ game behind it: [Game design](game-design.md).
   - [Explanations](#explanations)
   - [Alerts](#alerts)
   - [Minds unreachable](#minds-unreachable)
-  - [Events](#events)
   - [近事, the day's words](#近事-the-days-words)
   - [Words and thoughts over heads](#words-and-thoughts-over-heads)
   - [传音, the speak bar](#传音-the-speak-bar)
@@ -92,9 +91,9 @@ The interface is a mirage over the sea: hidden in mist until needed, then it sur
   its explanation. The bar's fill blends from its own colour to 朱 as it runs low toward its
   danger line, the same 朱 for all.
 - **One colour means one grade everywhere**: 朱 someone in danger now, 墨 what cannot be undone (a
-  death, on an ink ground under 缟), 金 what the islanders achieved, 缟 the rest
-  ([Events](#events)). Running low has no colour of its own. The icons over a head, the card, the
-  events and the record agree.
+  death, on an ink ground under 缟), 金 what the islanders achieved, 缟 the rest. Running low has no
+  colour of its own. The icons over a head, the card and the record ([纪事](#纪事-the-record))
+  agree.
 - **An icon is for what can turn urgent** or must be told at a glance. What only informs (the
   attributes) is a word and a number.
 - **An item is its picture**, not an icon: the thing itself as it lies on the island
@@ -109,7 +108,7 @@ The interface is a mirage over the sea: hidden in mist until needed, then it sur
 
 The player watches the island from behind the screen, as its maker, and the camera is their eye.
 So what is about the whole island, or the player's to work, stays on the screen: the top row, the
-weather, the events, the speak bar, the build bar, the record and the explanations. What belongs to
+weather, 近事, the speak bar, the build bar, the record and the explanations. What belongs to
 one islander or one thing stands in the world, in the camera's perspective: its highlight, its
 card, the icons over a head, the speech, and the words in flight: an islander's to whom they said
 them, and the player's, which leave the screen and fly into the world to the listener.
@@ -151,7 +150,7 @@ The colours are Chinese traditional colours. Their values are written once, in
 | 天水碧 tianshuibi | the shallows on the loading screen's map |
 | 象牙 xiangya | sand on the loading screen's map |
 | 竹青 zhuqing | a tree's bar; meadow on the loading screen's map |
-| 朱 zhu | someone in danger now: the alerts over a head, a bar at its danger line, their events; shortages |
+| 朱 zhu | someone in danger now: the alerts over a head, a bar at its danger line, the record's entries of it; shortages |
 | 墨 mo (漆黑) | what cannot be undone, a death: an ink ground under 缟 |
 
 Large words take a gradient (精白 to 缟 to 月白) with a hairline 黛 shadow; small text is flat 缟.
@@ -175,7 +174,7 @@ from each other, nor a bar from one that has run low.
   replacing: each pair stays clearly apart in lightness under every vision (the same tool).
 - The other colours stay: the whites, 黛 and 苍 are told apart by lightness and place, and the
   loading screen's map is not a state. 金's two uses never meet: a thin stroke under what is chosen,
-  and a feat in the events.
+  and a feat in the record.
 - Avoid a full-screen filter in place of it: the game's colour coding is in the interface, which a
   filter on the scene does not reach.
 
@@ -372,7 +371,7 @@ need, too cold, too hot, ill, or near death. They keep one fixed order, never fe
 in a row on the head ([Words and thoughts over heads](#words-and-thoughts-over-heads)), each with
 its own thin dark edge, as the words have, and no dark pool behind the row. What is in danger
 decides from the rules' own lines (`packages/game/ui/Body.ts`), so the card (its bars at their
-danger line, the illness icon beside the name), the head and the events agree in 朱. Nothing shows
+danger line, the illness icon beside the name) and the head agree in 朱. Nothing shows
 for a need that is only low.
 
 A built facility out of what it runs on (a campfire with no fuel, one just built included) has its
@@ -391,42 +390,11 @@ say so instead: 思考用的模型花费到了上限（5 美元），岛民没�
 pause key and the menu's 继续 do not start the game; once the models answer again the lines fade
 and the game goes on as the player last had it, paused or running.
 
-### Events
-
-What the player should know runs down the right edge under the record's icon, the newest at the
-bottom (`packages/game/ui/Events.ts`).
-
-- **Four grades**, by what each asks of the player, each its colour and the brush shape round its
-  icon, so a glance tells them apart without the colour:
-
-  | Grade | Colour, shape | What | How long it stays |
-  | --- | --- | --- | --- |
-  | Loss | 缟 on a drop of 墨 | what cannot be undone: someone died | until looked at or cleared |
-  | Danger | 朱, a triangle | someone in danger now: a critical need, too cold, too hot, ill, near death | while it is so |
-  | Feat | 金, a lozenge | what the islanders achieved: a building finished | until looked at or cleared, or three game hours |
-  | News | 缟, the icon alone | the island's news: a fire lit, out (熄灭了) or low on fuel (缺柴) | an hour of game time, or until cleared |
-
-- A new one says its sentence for a few seconds, then folds to its icon; the pointer opens it
-  again. A feat's sentence holds a little longer and its icon lights once as it comes, with no more
-  ceremony: nothing pops up over the scene.
-- The same thing happening to several islanders, or at several places, is one icon with a count,
-  and its sentence names them (阿青、小禾口渴; past three, 阿青、小禾等 4 人).
-- **A click is a look**: the camera flies to the first it is about and selects them (a building:
-  its card opens); each click goes on to the next. A loss or a feat goes once each of its islanders
-  or places has been looked at.
-- **A right click clears** a loss, a feat or news without a look, as strategy games do. A danger
-  cannot be cleared: it stays, gives a small shake, and goes only when what it is about is put right.
-- The column holds at most eight. Past that the oldest news goes first, then the oldest feat; a
-  loss or a danger is never pushed out.
-- What goes or is cleared stays in the record. The sentence has no hint of the clicks: the game has
-  no key hints in play.
-
 ### 近事, the day's words
 
 The bottom left corner keeps what was said today, to read back: the islanders' words and the
 player's, and each islander's intent when it changes (`packages/game/ui/TalkLog.ts`). Nothing else
-comes here: what happened is the events' ([Events](#events)), and the record keeps everything and
-every earlier day.
+comes here: the record keeps what happened and every earlier day.
 
 - **A row**: who (缟; the player: 你), whom it was said to, small and in 苍 (对阿青, 对岛主; none
   when said to everyone near; over the head, whom is not written), then the words, cut with an
