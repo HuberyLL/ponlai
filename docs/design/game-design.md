@@ -662,10 +662,11 @@ else. The test mode and an automated browser play with the stand-in.
 
 ### The stand-in
 
-In the checks, in the test mode and in an automated browser, a few plain rules pick from the same options for
-all the islanders (`packages/game/sim/standin.ts`). Each rule takes the action that does what it
-wants where the islander stands, else goes to where it can. They go on with what they are doing,
-unless it is resting or a need turns critical. Otherwise, the first that finds something:
+In the checks, in the test mode and in an automated browser, a few plain rules pick from the same
+options for all the islanders (`packages/game/sim/standin.ts`). Each rule takes the action that
+does what it wants where the islander stands, else goes to where it can. They go on with what they
+are doing, unless it is resting or a need turns critical. Otherwise, the first that finds
+something:
 
 1. Eat or drink once a need has fallen by what one piece gives: one carried, else fetched, but not
    fetched while tired enough to sleep unless the need is critical. With no room to carry one, put

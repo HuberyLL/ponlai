@@ -234,7 +234,8 @@ export class GameDebug {
 
 	private async showMinds( on: boolean ): Promise<void> {
 
-		if ( ! this.minds && on ) {
+		// (inside the build's switch, so a player's build drops the import and the panel's chunk)
+		if ( import.meta.env.DEV && ! this.minds && on ) {
 
 			const { MindsPanel } = await import( './MindsPanel.ts' );
 			this.minds ??= new MindsPanel( this.game, document.body );
