@@ -11,7 +11,7 @@ import type { ActionCall, ActionResult, ActivityState, Items, Villager } from '.
 // definitions"): a need, an item and its uses, a kind of place, an option at a place, a kind of
 // building, a state of the body and what it does (states.ts), a key of the body (body.ts), a way of
 // taking from a kind of the land's resources (resources.ts), a supply a building may run on
-// (supply.ts), an action of the body (activities.ts), a kind of reaction to a message (chat.ts).
+// (supply.ts), an action of the body (activities.ts), a kind of reaction to words heard (chat.ts).
 // Each is one definition,
 // registered once (`register`: the game's own in content/), and the core reads them here by id or
 // in order, never by name: the needs fall in Sim's tick by their definitions, `use` runs an item's
@@ -246,7 +246,7 @@ export interface StateDef {
 	harm?: { while( body: Readonly<Villager> ): boolean; perDay: number; cause: string };
 }
 
-/** A kind of reaction to a message in a chat (chat.ts): its id alone; what it reads as is the
+/** A kind of reaction to words heard (chat.ts): its id alone; what it reads as is the
  * catalogue's (`islander.reaction`). */
 export interface ReactionDef {
 	id: string;
@@ -272,7 +272,7 @@ export interface Content {
 const BODY_KEYS = [ 'health', 'feels', 'states', 'bag', 'load', 'loadLimit', 'doing' ];
 // the body's core fields and the core's own keys (types.ts Villager, body.ts), which a key content
 // declares on the body may not take
-const CORE_FIELDS = [ 'id', 'name', 'look', 'sex', 'born', 'lifespan', 'pos', 'prev', 'facing', 'path', 'bag', 'action', 'last', 'needs', 'attributes', 'health', 'temperature', 'activity', 'stores', 'recent', 'knownDead', 'wake', 'chat', 'mind' ];
+const CORE_FIELDS = [ 'id', 'name', 'look', 'sex', 'born', 'lifespan', 'pos', 'prev', 'facing', 'path', 'bag', 'action', 'last', 'needs', 'attributes', 'health', 'temperature', 'activity', 'stores', 'recent', 'knownDead', 'wake', 'mind' ];
 
 const NEEDS: NeedDef[] = [];
 const ITEMS: ItemDef[] = [];

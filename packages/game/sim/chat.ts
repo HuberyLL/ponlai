@@ -1,312 +1,176 @@
 import type { Tool } from './actions.ts';
-import type { SimEvent, SimEventKind } from './events.ts';
-import { buildingOf } from './buildings.ts';
-import { itemKind, reactionKind } from './registry.ts';
-import { isAware, placeNames } from './senses.ts';
+import type { SimEvent } from './events.ts';
+import { distance } from './maths.ts';
+import { reactionKind } from './registry.ts';
+import { isAware } from './senses.ts';
 import type { Sim } from './Sim.ts';
-import type { Attachment, ChatGroup, ChatMessage, EntityId, Member, SimSystems, Vec2, Villager } from './types.ts';
+import type { EntityId, Member, SimSystems, Villager } from './types.ts';
 
-// The chats: the one way words pass, written and read, between the player and the islanders.
+// Speaking: words said out loud, heard by those near, and the player's words, heard anywhere.
 //
-// Words are written in chats, never said aloud, and reach whoever is in the chat wherever they are
-// (the design: the player and the islanders talk in a group chat, 传音). There is one chat of
-// everyone (ISLAND: the player and every islander, named after the island: SimSystems.names), and
-// one of the player with each islander (`directId`), made by its first message. A chat is its
-// members and its messages, so more of them (islanders' own, smaller groups) are more entries of the
-// same shape.
+// Words pass two ways (the design: the islanders talk where they stand, the player from anywhere):
 //
-// - A message (types.ts ChatMessage) is numbered, every chat's together, and once posted it stays as
-//   it is: what is posted later comes after it. Its words, whom it mentions (islanders, and the
-//   player in an islander's message; `all`: every member) and a thing of the world it carries
-//   (`with`: a person, a kind of item, a place, named as it was told apart then: `names`). A
-//   mention without words is a nudge. A reaction is a message of its own on an earlier one (its kind
-//   a registered one: registry.ts ReactionDef; the core knows none by name), so a chat only ever
-//   grows at its end, and every islander reads it alike (brain/Reading.ts, brain/Models.ts).
-// - What happened on the island that everyone is to know is posted by the island itself
-//   (ISLAND_POSTS: the player's marks and blueprints, a building built, a fire gone out, a death),
-//   with the event by value.
-// - Each islander keeps how far it has read each chat (types.ts ChatReader): the number of the last
-//   message it read. Its mind reads all of it when it thinks (Sim.ts `think`), and what others
-//   wrote since is unread (`unreadOf`). Someone asleep reads nothing: what comes
-//   meanwhile waits, unread.
-// - Who knows of a message, and when (`reach`): an islander asleep, none; one the player wrote to (a
-//   message in their own chat, one that mentions them or everyone, a nudge) has its mind asked at
-//   once (Wake `mind`, `spoken-to`), with the others the same message calls in the order drawn; any
-//   other message, an islander's that mentions them included, has its body decide (Wake `due`),
-//   which perceives how many it has not read, from whom and whether one mentions it (agent.ts
-//   Perception `chat`), never their words, and may choose to think. A reaction reaches nobody: it
-//   is read with the chat. Who writes when, one at a time, is Sim.ts `wakeMinds`; only someone's
-//   message voids a thought under way (Sim.ts `think`), not what the island posts nor a reaction.
-// - The player's words are held while the player is writing (`typing`, which the page tells) and
-//   until QUIET game seconds have passed since the last of them, then delivered together
-//   (`stepChat`), so words written in a row are read in one go. An islander's message is posted
-//   the moment its mind's answer is acted on.
-// - Past KEEP_MOST messages a chat drops its oldest, down to where reading starts, so a save does
-//   not grow without end; what is read is the last READ_MOST at most, from a point that moves on
-//   READ_CUT at a time (`shownOf`), so what was read before reads the same until it moves.
+// - An islander's mind speaks out loud, always to someone: one or more of those who hear it now, the
+//   player, or everyone near (`sayAsIslander`, the mind's `say`). Who hears it now is every other
+//   islander awake within EARSHOT (`hearersOf`); the player hears every word said to them wherever
+//   the speaker stands. The words are heard by everyone in earshot, those it spoke to and those who
+//   only overhear, and each keeps the line among what happened to them (senses.ts `heard`), marked
+//   with whom it was said to; someone named who cannot hear it now is not spoken to (`missed`), and
+//   words nobody named could hear are not said at all (`unsaid`), which the speaker keeps. There are
+//   no words to nobody: alone, an islander can speak only to the player.
+// - The player's words go to the one or more islanders they name, or, naming none, to everyone,
+//   wherever they are
+//   (`writeAsPlayer`), held while the player is writing (`typing`, which the page tells) and until
+//   QUIET game seconds have passed since the last of them, then said together (`stepChat`), so
+//   words written in a row are heard in one go. Someone asleep hears nothing, then or on waking. A
+//   word without words is a nudge.
+// - What happens next is each one's own: an islander spoken to has its body decide (senses.ts),
+//   one who only overheard too, and the body may choose to think; one the player spoke to has its
+//   mind asked at once (Wake `mind`, `spoken-to`), those one line of the player's speaks to
+//   together in an order drawn (one without a mind has its body decide). Who thinks when, one at a time among those who hear each other, is
+//   Sim.ts `wakeMinds`; words said to a mind while it thinks void the thought (Sim.ts `think`).
+// - A reaction (`react`) is a registered kind (registry.ts ReactionDef; the core knows none by name)
+//   to the last line someone said that the one reacting heard, seen by those in earshot and the one
+//   it answers; it has nobody decide.
+//
+// Every line said is numbered (`count`) and said the moment the mind's answer is acted on; it takes
+// nothing from what the body is doing. The words themselves are kept by those who heard them and in
+// the record (../Chronicle.ts), never in the simulation's state.
 
-/** the chat of everyone */
-export const ISLAND = 'island';
-/** the game seconds the player's words wait after the last of them before they are delivered (three
- * seconds on screen: a pause between messages written in a row; first value) */
+/** words carry this far (m: the distance one islander hears another's ordinary speech; first
+ * value) */
+export const EARSHOT = 15;
+/** the game seconds the player's words wait after the last of them before they are said (three
+ * seconds on screen: a pause between lines written in a row; first value) */
 export const QUIET = 180;
-/** the most messages of a chat read at once, and the step the first of them moves by (first values) */
-export const READ_MOST = 160, READ_CUT = 80;
-/** the most characters a message holds (first value) */
-export const MESSAGE_MOST = 500;
-/** the most messages a chat keeps */
-const KEEP_MOST = 2 * READ_MOST;
-/** what happened on the island that the island itself posts in the chat of everyone */
-export const ISLAND_POSTS: ReadonlySet<SimEventKind> = new Set( [ 'placed', 'marked', 'unmarked', 'built', 'stopped', 'died' ] );
-/** A new game's chats: the chat of everyone, empty. */
+/** the most characters a line holds (first value) */
+export const WORDS_MOST = 500;
+
+/** A new game's: nothing said, nothing held. */
 export function newChats(): SimSystems[ 'chat' ] {
 
-	return { count: 0, groups: [ { id: ISLAND, members: 'all', messages: [], dropped: 0 } ], held: [], quiet: 0 };
+	return { count: 0, held: [], quiet: 0 };
 
 }
 
-/** The id of the chat of the player with an islander. */
-export const directId = ( who: EntityId ): string => `player:${ who }`;
+/** Those who hear an islander now: every other islander awake within EARSHOT of it, in the order of
+ * the roll; none while it is asleep itself. */
+export function hearersOf( sim: Sim, v: Villager ): Villager[] {
 
-/** The islander a chat is the player's own with, or null. */
-export const directWith = ( group: string ): EntityId | null => group.startsWith( 'player:' ) ? group.slice( 7 ) : null;
-
-/** A chat by its id: an islander's own with the player whether or not it was written in yet (made
- * once it is: `post`); undefined for none. */
-export function chatOf( sim: Sim, id: string ): ChatGroup | undefined {
-
-	const found = sim.state.systems.chat.groups.find( ( g ) => g.id === id );
-	if ( found ) return found;
-	const who = directWith( id );
-	return who !== null && sim.villager( who ) ? { id, members: [ 'player', who ], messages: [], dropped: 0 } : undefined;
+	return isAware( v ) ? sim.state.villagers.filter( ( o ) => o !== v && isAware( o ) && distance( o.pos, v.pos ) <= EARSHOT ) : [];
 
 }
 
-/** Whether someone is in a chat. */
-export function isMember( sim: Sim, group: ChatGroup, who: Member ): boolean {
+// words checked: some, and not too long; why not, else null
+function wordsRefusal( words: string ): string | null {
 
-	return group.members === 'all' ? who === 'player' || sim.villager( who ) !== undefined : group.members.includes( who );
-
-}
-
-/** The chats an islander is in, the chat of everyone first, each of its own with the player
- * whether or not written in yet. */
-export function chatsOf( sim: Sim, v: Villager ): ChatGroup[] {
-
-	const all = sim.state.systems.chat.groups.filter( ( g ) => isMember( sim, g, v.id ) ), own = chatOf( sim, directId( v.id ) );
-	// (none for one who died: an answer that comes for them after finds no chat of theirs)
-	if ( own && ! all.includes( own ) ) all.push( own );
-	return all;
+	if ( words === '' ) return 'words said are some words';
+	const n = Array.from( words ).length;
+	return n > WORDS_MOST ? `a line holds ${ WORDS_MOST } characters, and this has ${ n }` : null;
 
 }
 
-/** The ids of the chats an islander is in that another islander is in too: those it waits its turn
- * to write in (Sim.ts `wakeMinds`). */
-export function sharedChats( sim: Sim, v: Villager ): string[] {
+/** An islander says words, to some of those who hear it (ids), the player, or everyone near
+ * (`all`): said at once to those of them who hear it now, or, where none of them does, not said.
+ * The event it made (`said` or `unsaid`), else why not. */
+export function sayAsIslander( sim: Sim, v: Villager, words: string, to: readonly Member[] | 'all' ): SimEvent | string {
 
-	return chatsOf( sim, v ).filter( ( g ) => sim.state.villagers.some( ( o ) => o !== v && isMember( sim, g, o.id ) ) ).map( ( g ) => g.id );
+	const refused = wordsRefusal( words.trim() );
+	if ( refused ) return refused;
+	if ( to !== 'all' ) for ( const id of to ) if ( id === v.id || ( id !== 'player' && sim.nameOf( id ) === undefined ) ) return `${ id } is nobody to speak to`;
+	const tick = sim.state.systems.clock.tick, hearers = hearersOf( sim, v ).map( ( o ) => o.id );
+	const named = to === 'all' ? hearers : to.filter( ( id ) => id === 'player' || hearers.includes( id ) );
+	if ( named.length === 0 ) {
 
-}
-
-/** The number of a chat's last message (0: none). */
-export const lastOf = ( group: ChatGroup ): number => group.messages.at( - 1 )?.n ?? 0;
-
-/** A chat's messages that are read, the last READ_MOST at most, from a point that moves READ_CUT at
- * a time (see the header). */
-export function shownOf( group: ChatGroup ): ChatMessage[] {
-
-	const total = group.dropped + group.messages.length;
-	const start = total <= READ_MOST ? 0 : Math.ceil( ( total - READ_MOST ) / READ_CUT ) * READ_CUT;
-	return group.messages.slice( Math.max( 0, start - group.dropped ) );
-
-}
-
-/** What an islander has not read of a chat: the messages others posted since the last it read
- * (reactions are read with the chat, never counted). */
-export function unreadOf( v: Villager, group: ChatGroup ): ChatMessage[] {
-
-	const read = v.chat.read[ group.id ] ?? 0;
-	return group.messages.filter( ( m ) => m.n > read && m.from !== v.id && m.reaction === undefined );
-
-}
-
-/** Whether a message is the player's to an islander: in their own chat, mentioning them or everyone,
- * or a nudge. */
-export function callsOn( m: ChatMessage, who: EntityId ): boolean {
-
-	return m.from === 'player' && m.reaction === undefined && ( m.group === directId( who ) || m.at === 'all' || ( m.at?.includes( who ) ?? false ) );
-
-}
-
-/** The islanders who have read a message, in the order of the roll (for the interface). */
-export function readBy( sim: Sim, m: ChatMessage ): EntityId[] {
-
-	const group = chatOf( sim, m.group );
-	return group ? sim.state.villagers.filter( ( v ) => v.id !== m.from && isMember( sim, group, v.id ) && ( v.chat.read[ m.group ] ?? 0 ) >= m.n ).map( ( v ) => v.id ) : [];
-
-}
-
-/** What a message carries of the world, from an id: an islander, a kind of item or a place (a
- * building, a resource of the land, a pile); null for none of those. */
-export function attachmentOf( sim: Sim, id: string ): Attachment | null {
-
-	if ( sim.villager( id ) ) return { kind: 'person', id };
-	if ( itemKind( id ) ) return { kind: 'item', id };
-	return whereIs( sim, { kind: 'place', id } ) ? { kind: 'place', id } : null;
-
-}
-
-/** Where on the island what a message carries is now (for the interface: a person, a place); null
- * for a kind of item, or a person or place no longer there. */
-export function whereIs( sim: Sim, a: Attachment ): Vec2 | null {
-
-	if ( a.kind === 'person' ) {
-
-		const v = sim.villager( a.id );
-		return v ? { ...v.pos } : null;
+		const e: SimEvent = { kind: 'unsaid', tick, who: v.id, words: words.trim(), to: to === 'all' ? [] : to.filter( ( id ) => id !== 'player' ) };
+		if ( to === 'all' ) e.all = true;
+		sim.emit( e );
+		return e;
 
 	}
-	if ( a.kind === 'item' ) return null;
-	const b = buildingOf( sim.state, a.id ) ?? sim.state.piles.find( ( p ) => p.id === a.id ), r = b ? undefined : sim.resources.get( a.id );
-	return b ? { x: b.x, z: b.z } : r ? { x: r.x, z: r.z } : null;
-
-}
-
-/** Where on the island a message is about: what it carries, else for an island's message the
- * building, resource or one who died it tells of (for the interface: a mark has its place). */
-export function placeOfMessage( sim: Sim, m: ChatMessage ): Vec2 | null {
-
-	if ( m.with ) return whereIs( sim, m.with );
-	const e = m.event;
-	if ( ! e ) return null;
-	if ( e.kind === 'died' ) return { ...e.at };
-	if ( 'building' in e ) return whereIs( sim, { kind: 'place', id: e.building } );
-	if ( 'place' in e ) return whereIs( sim, { kind: 'place', id: e.place } );
-	return null;
-
-}
-
-/** The words of a message, checked: whom it mentions are members of its chat other than the writer,
- * and a message has words or mentions someone; why not, else null. */
-function refusal( sim: Sim, group: ChatGroup | undefined, from: Member, words: string | undefined, at: EntityId[] | 'all' | undefined ): string | null {
-
-	if ( ! group ) return 'there is no such chat';
-	if ( ! isMember( sim, group, from ) ) return `${ from } is not in ${ group.id }`;
-	if ( Array.isArray( at ) ) for ( const id of at ) if ( id === from || ( id !== 'player' && ! sim.villager( id ) ) || ! isMember( sim, group, id ) ) return `${ id } is nobody in ${ group.id } to mention`;
-	if ( ( words ?? '' ) === '' && at === undefined ) return 'a message has words, or mentions someone';
-	return null;
-
-}
-
-/** What a message holds beside its number, its chat and its writer: words, mentions, what it
- * carries. */
-export interface Writing { words?: string; at?: Member[] | 'all'; with?: string }
-
-// a message of someone's, before it is numbered
-function draft( sim: Sim, group: string, from: Member, w: Writing ): Omit<ChatMessage, 'n'> | string {
-
-	const chat = chatOf( sim, group ), words = w.words?.trim();
-	if ( words !== undefined && Array.from( words ).length > MESSAGE_MOST ) return `a message holds ${ MESSAGE_MOST } characters, and this has ${ Array.from( words ).length }`;
-	const refused = refusal( sim, chat, from, words, w.at );
-	if ( refused ) return refused;
-	const carried = w.with === undefined ? null : attachmentOf( sim, w.with );
-	if ( w.with !== undefined && ! carried ) return `there is nothing called ${ w.with } to show`;
-	const m: Omit<ChatMessage, 'n'> = { group, tick: sim.state.systems.clock.tick, from };
-	if ( words ) m.words = words;
-	if ( w.at !== undefined ) m.at = w.at;
-	if ( carried ) m.with = carried;
-	return m;
-
-}
-
-/** The player writes in a chat (the one of everyone, or theirs with an islander): held until the
- * player is quiet (see the header). Null when written, else why not. */
-export function writeAsPlayer( sim: Sim, group: string, w: Writing ): string | null {
-
-	const m = draft( sim, group, 'player', w );
-	if ( typeof m === 'string' ) return m;
 	const chat = sim.state.systems.chat;
-	chat.held.push( { n: 0, ...m } );
+	const e: SimEvent = { kind: 'said', tick, who: v.id, n: ++ chat.count, words: words.trim(), to: named, heard: hearers, where: { ...v.pos } };
+	if ( to === 'all' ) e.all = true;
+	const missed = to === 'all' ? [] : to.filter( ( id ) => ! named.includes( id ) );
+	if ( missed.length > 0 ) e.missed = missed;
+	sim.emit( e );
+	return e;
+
+}
+
+/** The player speaks to one or more islanders (ids) or to everyone (`all`): held until the player
+ * is quiet (see the header). Null when held, else why not. */
+export function writeAsPlayer( sim: Sim, to: readonly EntityId[] | 'all', words?: string ): string | null {
+
+	const said = words?.trim();
+	if ( said !== undefined ) {
+
+		const refused = wordsRefusal( said );
+		if ( refused ) return refused;
+
+	}
+	if ( to !== 'all' ) for ( const id of to ) if ( ! sim.villager( id ) ) return `${ id } is not on the island`;
+	const chat = sim.state.systems.chat;
+	chat.held.push( { tick: sim.state.systems.clock.tick, to: to === 'all' ? 'all' : [ ...new Set( to ) ], ...said !== undefined && { words: said } } );
 	chat.quiet = QUIET;
 	return null;
 
 }
 
-/** An islander writes in a chat it is in: posted at once. The message, else why not. */
-export function writeAsIslander( sim: Sim, v: Villager, group: string, w: Writing ): ChatMessage | string {
+// the player's words said: heard by those they name who are awake, whose minds are asked at once,
+// in an order drawn (so no one always thinks first)
+function sayAsPlayer( sim: Sim, to: EntityId[] | 'all', words: string | undefined ): void {
 
-	const m = draft( sim, group, v.id, w );
-	return typeof m === 'string' ? m : post( sim, m );
+	const named = to === 'all' ? sim.state.villagers.map( ( v ) => v.id ) : to.filter( ( id ) => sim.villager( id ) );
+	if ( named.length === 0 ) return;
+	const tick = sim.state.systems.clock.tick, heard = named.filter( ( id ) => isAware( sim.villager( id )! ) );
+	const e: SimEvent = { kind: 'said', tick, who: 'player', n: ++ sim.state.systems.chat.count, to: named, heard };
+	if ( words !== undefined ) e.words = words;
+	if ( to === 'all' ) e.all = true;
+	sim.emit( e );
+	// (an islander without a mind has its body decide instead)
+	if ( ! sim.agent?.think ) {
 
-}
-
-/** An islander reacts to a message of a chat it is in, with a registered kind of reaction: posted
- * at once. The reaction, else why not. */
-export function react( sim: Sim, v: Villager, to: number, kind: string ): ChatMessage | string {
-
-	if ( ! reactionKind( kind ) ) return `there is no reaction called ${ kind }`;
-	const group = chatsOf( sim, v ).find( ( g ) => g.messages.some( ( m ) => m.n === to && m.reaction === undefined ) );
-	if ( ! group ) return `there is no message ${ to } in a chat ${ v.id } is in`;
-	return post( sim, { group: group.id, tick: sim.state.systems.clock.tick, from: v.id, reaction: { to, kind } } );
-
-}
-
-/** A message posted: numbered, at the end of its chat (made by its first message), told (events.ts
- * `said`, `reacted`; none for the island's own: its event was told), and reaching those in the chat
- * (`reach`). */
-export function post( sim: Sim, m: Omit<ChatMessage, 'n'> ): ChatMessage {
-
-	const chat = sim.state.systems.chat, systems = chat.groups;
-	let group = systems.find( ( g ) => g.id === m.group );
-	if ( ! group ) systems.push( group = chatOf( sim, m.group )! );
-	const message: ChatMessage = { n: ++ chat.count, ...m };
-	// (a place it carries is named as it was told apart as it was written: events.ts Named)
-	const names = m.with?.kind === 'place' ? placeNames( sim, [ m.with.id ] ) : undefined;
-	if ( names ) message.names = names;
-	group.messages.push( message );
-	if ( group.messages.length > KEEP_MOST ) {
-
-		const keep = shownOf( group ), gone = group.messages.length - keep.length;
-		group.messages = keep;
-		group.dropped += gone;
+		for ( const id of heard ) sim.villager( id )!.wake.due = true;
+		return;
 
 	}
-	const { tick } = message;
-	if ( message.reaction ) sim.emit( { kind: 'reacted', tick, who: m.from as Member, group: group.id, n: message.n, to: message.reaction.to, reaction: message.reaction.kind } );
-	else if ( m.from !== 'island' ) sim.emit( { kind: 'said', tick, who: m.from, group: group.id, n: message.n, ...m.words !== undefined && { words: m.words }, ...m.at !== undefined && { at: m.at }, ...m.with !== undefined && { with: m.with } } );
-	reach( sim, group, message );
-	return message;
-
-}
-
-// who knows of a message posted (see the header)
-function reach( sim: Sim, group: ChatGroup, m: ChatMessage ): void {
-
-	if ( m.reaction ) return;
-	const called: Villager[] = [];
-	for ( const v of sim.state.villagers ) {
-
-		if ( v.id === m.from || ! isMember( sim, group, v.id ) || ! isAware( v ) ) continue;
-		if ( callsOn( m, v.id ) && sim.agent?.think ) called.push( v );
-		else v.wake.due = true;
-
-	}
-	// (those one message calls on together wait in an order drawn, so no one always writes first)
-	const draws = called.map( ( v ) => ( { v, at: sim.random() } ) ).sort( ( a, b ) => a.at - b.at ), tick = sim.state.systems.clock.tick;
+	const draws = heard.map( ( id ) => ( { v: sim.villager( id )!, at: sim.random() } ) ).sort( ( a, b ) => a.at - b.at );
 	for ( const [ k, { v } ] of draws.entries() ) sim.callMind( v, 'spoken-to', tick + ( k + 1 ) / ( draws.length + 1 ) );
 
 }
 
-/** Something that happened that everyone is to know, posted by the island in the chat of everyone
- * (ISLAND_POSTS). */
-export function postHappening( sim: Sim, e: SimEvent ): void {
+/** The last line someone said that an islander heard, among what it keeps (none: undefined). */
+export function lastHeard( v: Villager, from: Member ): Extract<SimEvent, { kind: 'said' }> | undefined {
 
-	if ( ISLAND_POSTS.has( e.kind ) ) post( sim, { group: ISLAND, tick: e.tick, from: 'island', event: e } );
+	for ( let i = v.recent.length - 1; i >= 0; i -- ) {
+
+		const e = v.recent[ i ].event;
+		if ( e.kind === 'said' && e.who === from && e.heard.includes( v.id ) ) return e;
+
+	}
+	return undefined;
+
+}
+
+/** An islander reacts, with a registered kind of reaction, to the last line someone (an islander
+ * who hears it now, or the player) said that it heard. The reaction, else why not. */
+export function react( sim: Sim, v: Villager, to: Member, kind: string ): SimEvent | string {
+
+	if ( ! reactionKind( kind ) ) return `there is no reaction called ${ kind }`;
+	const line = lastHeard( v, to );
+	if ( ! line ) return `${ v.id } heard nothing from ${ to }`;
+	const hearers = hearersOf( sim, v ).map( ( o ) => o.id );
+	if ( to !== 'player' && ! hearers.includes( to ) ) return `${ to } cannot hear ${ v.id } now`;
+	const e: SimEvent = { kind: 'reacted', tick: sim.state.systems.clock.tick, who: v.id, to, n: line.n, reaction: kind, heard: hearers };
+	sim.emit( e );
+	return e;
 
 }
 
 /** Each tick, and for the time a paused frame stands for (`seconds`): the player's words held are
- * delivered once the player is quiet (see the header). */
+ * said once the player is quiet (see the header); words for someone who has died since are said
+ * to those left, if any. */
 export function stepChat( sim: Sim, seconds = 1 ): void {
 
 	const chat = sim.state.systems.chat;
@@ -316,50 +180,35 @@ export function stepChat( sim: Sim, seconds = 1 ): void {
 	const held = chat.held;
 	chat.held = [];
 	chat.quiet = 0;
-	// (words for someone who has died since are no longer anyone's to read, nor is a mention of them)
-	for ( const { n: _, ...m } of held ) {
-
-		if ( ! chatOf( sim, m.group ) ) continue;
-		if ( Array.isArray( m.at ) ) m.at = m.at.filter( ( id ) => sim.villager( id ) );
-		if ( m.at?.length === 0 ) delete m.at;
-		if ( m.words !== undefined || m.at !== undefined ) post( sim, m );
-
-	}
+	for ( const { to, words } of held ) sayAsPlayer( sim, to, words );
 
 }
 
-/** A new islander's: everything posted before it came counts as read. */
-export function newReader( sim: Sim ): Villager[ 'chat' ] {
+const SAY = { words: { type: 'text' }, to: { type: 'audience' } } as const;
 
-	return { read: Object.fromEntries( sim.state.systems.chat.groups.filter( ( g ) => g.members === 'all' ).map( ( g ) => [ g.id, lastOf( g ) ] ) ) };
-
-}
-
-const SEND = { chat: { type: 'text' }, words: { type: 'text', optional: true }, at: { type: 'audience', optional: true }, with: { type: 'text', optional: true } } as const;
-
-/** `send( { chat, words?, at?, with? } )`: the mind writes a message in a chat it is in, posted at
- * once (`writeAsIslander`). */
-export const send: Tool<typeof SEND> = {
-	args: SEND,
+/** `say( { words, to } )`: the mind speaks out loud, to some of those who hear it (ids), the player
+ * (`player`), or everyone near (`all`): said at once (`sayAsIslander`). */
+export const say: Tool<typeof SAY> = {
+	args: SAY,
 	mind: true,
-	start: ( sim, body, { chat, ...w } ) => {
+	start: ( sim, body, { words, to } ) => {
 
-		const m = writeAsIslander( sim, body, chat, w );
-		return typeof m === 'string' ? { ok: false, reason: m } : { ok: true, value: `posted ${ m.n }` };
+		const e = sayAsIslander( sim, body, words, to );
+		return typeof e === 'string' ? { ok: false, reason: e } : e.kind === 'said' ? { ok: true, value: `said ${ e.n }` } : { ok: false, reason: 'nobody it named could hear it' };
 
 	},
 };
 
-const REACT = { message: { type: 'count' }, reaction: { type: 'text' } } as const;
+const REACT = { to: { type: 'text' }, reaction: { type: 'text' } } as const;
 
-/** `react( { message, reaction } )`: the mind puts a reaction on a message of a chat it is in. */
+/** `react( { to, reaction } )`: the mind reacts to the last line someone said that it heard. */
 export const reaction: Tool<typeof REACT> = {
 	args: REACT,
 	mind: true,
-	start: ( sim, body, { message, reaction: kind } ) => {
+	start: ( sim, body, { to, reaction: kind } ) => {
 
-		const m = react( sim, body, message, kind );
-		return typeof m === 'string' ? { ok: false, reason: m } : { ok: true, value: `reacted ${ m.n }` };
+		const e = react( sim, body, to, kind );
+		return typeof e === 'string' ? { ok: false, reason: e } : { ok: true, value: `reacted to ${ to }` };
 
 	},
 };

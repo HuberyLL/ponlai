@@ -76,7 +76,11 @@
 //   caught. Its step from 38: the chat of everyone starts empty, named as a new game names the
 //   island; the lines being said and the words heard and meant are gone, an intent planned gets
 //   blank words, the minds wait in the order of the roll, the rest as it was; it loads and plays on,
-//   and a step that changes nothing is caught. A campfire's fuel (its `stored`) is kept through a
+//   and a step that changes nothing is caught. Its step from 39: each islander keeps an empty diary
+//   and no notes. Its step from 40: the chats and how far each islander read them go, the count of
+//   lines goes on, the player's words held are kept to those they were for, the messages of an
+//   islander's chat with the player become words said between the two and a reaction there goes;
+//   it loads and plays on, and a step that changes nothing is caught. A campfire's fuel (its `stored`) is kept through a
 //   save and a load and burns alike after. What a save over the slot keeps aside first
 //   (`backupKey`): a save carried from an older format and one this build cannot read; never one of
 //   the current format.
@@ -706,7 +710,7 @@ class Storage {
 // but the words heard and the gifts taken (`noticed`), and none of what a load fills in (`FILLED`:
 // sim/body.ts fillBody). `as34` is what the steps from 33 make of it again, before a load: the chat
 // of everyone empty (the step from 38 begins it so).
-const FILLED = [ 'activity', 'stores', 'wake', 'chat', 'mind' ];
+const FILLED = [ 'activity', 'stores', 'wake', 'mind' ];
 const people = ( save ) => save.things.filter( ( t ) => t.kind === 'person' );
 function as34( save ) {
 
@@ -1088,7 +1092,7 @@ function carried32( chain ) {
 	const back = new Session( input, new StandInAgent() ), read = back.read( JSON.stringify( old ) );
 	assert.ok( read.sim, 'it loads' );
 	back.install( read.sim, read.record );
-	assert.deepEqual( read.sim.villager( who.id ).chat, { read: { island: 0 } }, 'every islander has read all of it' );
+	assert.equal( read.sim.villager( who.id ).chat, undefined, 'and gone again with the chats (40 to 41)' );
 	back.advance( 2 * HOUR / 60, 24 * 60 );
 	assert.equal( inspectSave( back.save( VERSION ) ).kind, 'readable', 'and plays on, saved as today\'s' );
 	const idle = inspectSave( JSON.stringify( old ), { chain: { ...MIGRATIONS, 38: ( save ) => save }, knows: knowsThing } );
@@ -1123,6 +1127,47 @@ function carried32( chain ) {
 	const idle = inspectSave( JSON.stringify( old ), { chain: { ...MIGRATIONS, 39: ( save ) => save }, knows: knowsThing } );
 	assert.ok( idle.kind !== 'readable' || people( idle.save ).some( ( x ) => x.state.mind.diary === undefined ), 'a step that leaves it as it was is caught' );
 	console.log( 'steps: a save of 39 carried with an empty diary and no notes for each islander' );
+
+}
+
+// 40 to 41: words are said out loud, not written in chats. A save of 40 is today's with the chats
+// (the chat of everyone and one of the player's with an islander, three messages, and three of the
+// player's held: to that islander in their chat, to everyone, a nudge naming another), how far each
+// islander read them, and in the first islander's recent events the messages of its chat with the
+// player and a reaction there. The chats and the reading go, the count of lines goes on from the
+// messages', the words held are kept to those they were for, the messages of its own chat become
+// words between the two, the reaction goes, the rest as it was; it loads and plays on.
+{
+
+	const session = new Session( input, new StandInAgent() );
+	session.install( newGame( input, { seed: 43 } ) );
+	session.advance( HOUR / 60, 24 * 60 );
+	const today = JSON.parse( session.save( VERSION ) ), old = structuredClone( today ), [ who, other ] = people( old );
+	const tick = old.systems.clock.tick, direct = `player:${ who.id }`;
+	old.systems.chat = {
+		count: 3, quiet: 100,
+		groups: [ { id: 'island', members: 'all', dropped: 0, messages: [ { n: 1, group: 'island', tick, from: other.id, words: 'hello' } ] }, { id: direct, members: [ 'player', who.id ], dropped: 0, messages: [ { n: 2, group: direct, tick, from: 'player', words: 'hi' }, { n: 3, group: direct, tick, from: who.id, words: 'yes' } ] } ],
+		held: [ { n: 4, group: direct, tick, from: 'player', words: 'come' }, { n: 5, group: 'island', tick, from: 'player', words: 'all of you', at: 'all' }, { n: 6, group: 'island', tick, from: 'player', at: [ other.id ] } ],
+	};
+	for ( const { state } of people( old ) ) state.chat = { read: { island: 1 } };
+	const kept = who.state.recent.length;
+	who.state.recent.push( { event: { kind: 'said', tick, who: 'player', group: direct, n: 2, words: 'hi' } }, { event: { kind: 'said', tick, who: who.id, group: direct, n: 3, words: 'yes' } }, { event: { kind: 'reacted', tick, who: 'player', group: direct, n: 7, to: 3, reaction: 'like' } } );
+	old.format = 40;
+	const carried = inspectSave( JSON.stringify( old ) );
+	assert.deepEqual( [ carried.kind, carried.from ], [ 'readable', 40 ], 'a save of 40 is carried to the current format' );
+	assert.deepEqual( carried.save.systems.chat, { count: 3, held: [ { tick, to: [ who.id ], words: 'come' }, { tick, to: 'all', words: 'all of you' }, { tick, to: [ other.id ] } ], quiet: 100 }, 'the chats gone, the count going on, the words held kept to those they were for' );
+	const [ a, b ] = people( carried.save ).map( ( x ) => x.state );
+	assert.ok( ! ( 'chat' in a ) && ! ( 'chat' in b ), 'how far each read gone' );
+	assert.deepEqual( a.recent.slice( kept ), [ { event: { kind: 'said', tick, who: 'player', n: 2, words: 'hi', to: [ who.id ], heard: [ who.id ] } }, { event: { kind: 'said', tick, who: who.id, n: 3, words: 'yes', to: [ 'player' ], heard: [] } } ], 'its chat with the player words between the two, the reaction gone' );
+	assert.deepEqual( lost( today, carried.save ).filter( ( path ) => ! /^\/systems\/chat\//.test( path ) ), [], 'the rest as it was' );
+	const back = new Session( input, new StandInAgent() ), read = back.read( JSON.stringify( old ) );
+	assert.ok( read.sim, 'it loads' );
+	back.install( read.sim, read.record );
+	back.advance( HOUR / 60, 24 * 60 );
+	assert.equal( inspectSave( back.save( VERSION ) ).kind, 'readable', 'and plays on, saved as today\'s' );
+	const idle = inspectSave( JSON.stringify( old ), { chain: { ...MIGRATIONS, 40: ( save ) => save }, knows: knowsThing } );
+	assert.equal( idle.kind, 'unreadable', 'a step that leaves it as it was is caught' );
+	console.log( 'steps: a save of 40 carried without its chats, the player\'s words held and its own chat kept as words said' );
 
 }
 

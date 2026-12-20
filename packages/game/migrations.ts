@@ -308,6 +308,45 @@ export const MIGRATIONS: Migrations = {
 		return save;
 
 	},
+	// 40 to 41: words are said out loud and heard by those near, not written in chats (sim/chat.ts).
+	// The chats and how far each islander read them go; the lines said are counted on from the
+	// messages written; the player's words not yet delivered are kept, to the islanders they were
+	// for (in the player's own chat with one, to that one; in the chat of everyone, to those it
+	// named, else everyone), without what they carried. Of what an islander remembers, a message of
+	// its chat with the player becomes words said between the two (the islander heard the player's,
+	// and the player its own), and a reaction there goes.
+	40: ( save ) => {
+
+		const systems = save.systems as Record<string, unknown> | undefined;
+		const chat = systems?.chat as { count?: unknown; held?: unknown; quiet?: unknown } | undefined;
+		if ( ! systems || ! chat || typeof chat !== 'object' ) return save;
+		const toOf = ( m: { group?: unknown; at?: unknown } ): unknown => typeof m.group === 'string' && m.group.startsWith( 'player:' ) ? [ m.group.slice( 7 ) ] : Array.isArray( m.at ) ? m.at.filter( ( id ) => id !== 'player' ) : 'all';
+		const held = ( Array.isArray( chat.held ) ? chat.held : [] ) as { tick?: unknown; group?: unknown; at?: unknown; words?: unknown }[];
+		systems.chat = {
+			count: typeof chat.count === 'number' ? chat.count : 0,
+			held: held.map( ( m ) => ( { tick: m.tick, to: toOf( m ), ...typeof m.words === 'string' && { words: m.words } } ) ).filter( ( m ) => m.to === 'all' || ( m.to as unknown[] ).length > 0 ),
+			quiet: typeof chat.quiet === 'number' ? chat.quiet : 0,
+		};
+		for ( const thing of ( Array.isArray( save.things ) ? save.things : [] ) as { id?: unknown; kind?: unknown; state?: Record<string, unknown> | null }[] ) {
+
+			const state = thing?.kind === 'person' ? thing.state : undefined;
+			if ( ! state || typeof state !== 'object' ) continue;
+			delete state.chat;
+			if ( ! Array.isArray( state.recent ) ) continue;
+			state.recent = ( state.recent as ( { event?: Record<string, unknown> } | null )[] ).filter( ( r ) => r?.event?.kind !== 'reacted' ).map( ( r ) => {
+
+				const e = r!.event;
+				if ( e?.kind !== 'said' ) return r!;
+				const id = thing.id;
+				r!.event = { kind: 'said', tick: e.tick, who: e.who, n: e.n, ...typeof e.words === 'string' && { words: e.words }, to: e.who === 'player' ? [ id ] : [ 'player' ], heard: e.who === 'player' ? [ id ] : [] };
+				return r!;
+
+			} );
+
+		}
+		return save;
+
+	},
 };
 
 /** A parsed save of format `from` brought to format `to` through `chain`; null when a step is

@@ -3,7 +3,6 @@ import { HEALTH_MAX } from './health.ts';
 import { NORMAL_BODY } from './warmth.ts';
 import { fillNeeds, startNeeds } from './needs.ts';
 import { newMind } from './mind.ts';
-import { newReader } from './chat.ts';
 import { bodyKeyDefs } from './registry.ts';
 import { newWake } from './senses.ts';
 import type { BodyKeyDef } from './registry.ts';
@@ -44,9 +43,7 @@ const CORE_KEYS: readonly BodyKeyDef[] = [
 	{ id: 'recent', make: () => [], fill: ( saved ) => saved ?? [] },
 	{ id: 'knownDead', make: () => [], fill: ( saved ) => saved ?? [] },
 	{ id: 'wake', make: () => newWake(), fill: ( saved ) => ( { ...newWake(), ...saved as object } ) },
-	// how far it has read each chat (chat.ts: what came before it did counts as read), and its mind's
-	// documents, intent and action pool (mind.ts)
-	{ id: 'chat', make: ( sim ) => newReader( sim ), fill: ( saved, sim ) => saved ?? newReader( sim ) },
+	// its mind's documents, intent and action pool (mind.ts)
 	{ id: 'mind', make: () => newMind(), fill: ( saved ) => saved ?? newMind() },
 ];
 

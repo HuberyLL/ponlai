@@ -1,5 +1,4 @@
 import type { WeatherName } from '../render/weather.ts';
-import { directWith } from './sim/chat.ts';
 import { timeOf } from './sim/clock.ts';
 import type { GameTime } from './sim/clock.ts';
 import type { SimEvent } from './sim/events.ts';
@@ -8,7 +7,8 @@ import type { EntityId } from './sim/types.ts';
 // The island's record (沧海录): what happened, day by day, kept from the simulation's events.
 //
 // The island's record (沧海录, docs/design/ui.md): what happened, day by day. Islanders landing and dying
-// (and of what), the player's words and the islanders', what one islander handed another, buildings
+// (and of what), the player's words and the islanders' (to whom, and who heard them), what one
+// islander handed another, buildings
 // set out and finished, a need turning critical, and how long each sky held on each day. The interface reads it
 // (packages/game/ui/Record.ts) and turns each entry into words and a mark by its kind's row
 // (packages/game/ui/data/record.ts), so a new kind of entry is a new row there.
@@ -36,9 +36,13 @@ export interface RecordEntry {
 	/** the tick it happened at (its day and time: Chronicle.timeOf) */
 	tick: number;
 	who: RecordWho;
-	/** whom words were said to (the islanders' ids, everyone, or the player), or whom something was
-	 * given to */
+	/** whom words were said to (the islanders' ids, the player among them as `player`; the player
+	 * alone; everyone: the player's to everyone, an islander's to everyone beside it), or whom
+	 * something was given to */
 	to?: EntityId[] | 'all' | 'player';
+	/** who heard words said (the islanders' ids): an islander's, everyone in earshot, those it spoke
+	 * to and those who overheard; the player's, those it spoke to who were awake */
+	heard?: EntityId[];
 	/** the words said; the item given; a building's kind; a need's id (sim/registry.ts);
 	 * the age one died at */
 	text?: string;
@@ -127,11 +131,9 @@ export class Chronicle {
 			case 'died': this.add( { kind: 'died', tick, who: e.who, text: String( e.age ), cause: e.cause } ); break;
 			case 'said': {
 
-				// (words in a chat of the player's with an islander are to the other of the two; in the chat
-				// of everyone, to whom they mention, the player's to everyone)
+				// (a nudge has no words to keep)
 				if ( e.words === undefined ) break;
-				const other = directWith( e.group ), to = other !== null ? ( e.who === 'player' ? [ other ] : 'player' ) : e.at ?? ( e.who === 'player' ? 'all' : undefined );
-				this.add( to ? { kind: 'said', tick, who: e.who, to, text: e.words } : { kind: 'said', tick, who: e.who, text: e.words } );
+				this.add( { kind: 'said', tick, who: e.who, to: e.all ? 'all' : e.to.length === 1 && e.to[ 0 ] === 'player' ? 'player' : e.to, text: e.words, heard: e.heard } );
 				break;
 
 			}

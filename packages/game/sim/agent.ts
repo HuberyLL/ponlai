@@ -16,13 +16,13 @@ import type { Place } from './places.ts';
 import { activityDef, bodyKeyDefs, itemKinds, needs } from './registry.ts';
 import { nearestResources, resourcePlace } from './resources.ts';
 import { NEAR, SIGHT, fadingOf } from './senses.ts';
-import { chatsOf, reaction, send, shownOf } from './chat.ts';
+import { hearersOf, reaction, say } from './chat.ts';
 import { suppliesKnown } from './supply.ts';
 import { onPlaces, workOf } from './work.ts';
 import type { Work } from './work.ts';
 import { checkArgs } from './schema.ts';
 import type { Sim } from './Sim.ts';
-import type { ActionCall, ActionResult, ChatMessage, EntityId, Items, Member, Mind, MindReason, SimSystems, Villager } from './types.ts';
+import type { ActionCall, ActionResult, EntityId, Items, Mind, MindReason, SimSystems, Villager } from './types.ts';
 
 // What stands between the rules and what decides for the islanders: perception, questions, entrance.
 //
@@ -31,10 +31,10 @@ import type { ActionCall, ActionResult, ChatMessage, EntityId, Items, Member, Mi
 //
 // - `choose`: the body's: what to do now, as one of the options (Perception `can`: activities.ts),
 //   by its id; or, instead, to think (`mind`), where the agent has a mind.
-// - `think` (an agent without a mind has none): the mind's, asked when the player wrote to the
+// - `think` (an agent without a mind has none): the mind's, asked when the player spoke to the
 //   islander or its body chose to think (types.ts MindReason). It answers with calls of the mind's
-//   tools: write a message in a chat or react to one (chat.ts), say what it means to do now, write
-//   a document, disable or enable rows of its action pool (mind.ts). It never moves the body.
+//   tools: speak or react to what it heard (chat.ts), say what it means to do now, write a
+//   document, disable or enable rows of its action pool (mind.ts). It never moves the body.
 //
 // When each is asked: senses.ts and Sim.ts (`ask`, `think`). Neither waits for the other.
 //
@@ -69,8 +69,8 @@ import type { ActionCall, ActionResult, ChatMessage, EntityId, Items, Member, Mi
 // (supply.ts); the places stood at and their open `do` options; what happened to it and round it
 // lately (`recent`: senses.ts), the last of it what it is asked about, how many of its oldest go
 // when they are next forgotten once that is near (`fading`), and the names of those it
-// tells of, the player's among them (`called`), and the islanders' sexes (`sexes`); the chats it is
-// in, what of each is read and how far it has read it (`chat`: chat.ts); what its mind keeps
+// tells of, the player's among them (`called`), and the islanders' sexes (`sexes`); who hears it now
+// (`earshot`: chat.ts `hearersOf`), those it can speak to beside the player; what its mind keeps
 // (mind.ts), and of its notes those it reads now (`notes`: mind.ts `notesNow`); the body as one
 // feels it: its needs and its health as whole numbers, how warm it feels (FEELS: a word for where its body temperature stands, never the
 // number), the states it is in by id (states.ts), its bag, what the bag weighs and what it can
@@ -104,11 +104,6 @@ export type PerceivedTime = GameTime;
 /** Something that happened to an islander or round it (senses.ts), when. */
 export interface RecentEvent { time: PerceivedTime; event: SimEvent }
 
-/** A chat an islander is in, as it reads it (chat.ts): its id, who is in it, the messages read (the
- * last READ_MOST at most: chat.ts `shownOf`; `earlier`: there were more before them) and the number
- * of the last it has read. */
-export interface PerceivedChat { id: string; members: 'all' | Member[]; shown: ChatMessage[]; earlier?: true; read: number }
-
 /** What an islander perceives. */
 export interface Perception {
 	/** the day counted from 1, and the time of day to the minute */
@@ -135,8 +130,8 @@ export interface Perception {
 	/** how many of the oldest of `recent` go when they are next forgotten, once that is near (0: it
 	 * is not: senses.ts `fadingOf`) */
 	fading: number;
-	/** the chats it is in, the chat of everyone first (chat.ts) */
-	chat: PerceivedChat[];
+	/** who hears it now, by id (chat.ts `hearersOf`): those it can speak to, beside the player */
+	earshot: EntityId[];
 	/** the islanders' names by id, the dead's included, and those of them it knows to be dead */
 	names: Record<EntityId, string>;
 	/** whether each of them is a man or a woman, by id */
@@ -288,13 +283,7 @@ export function sense( sim: Sim, body: Villager ): Perception {
 		atHand: here.map( ( p ) => ( { place: p.id, options: Object.keys( p.options ).filter( ( o ) => p.options[ o ].open( sim ) ) } ) ),
 		recent: body.recent.map( ( { event } ) => ( { time: timeOf( event.tick, clock.startHour ), event } ) ),
 		fading: fadingOf( body.recent.length ),
-		chat: chatsOf( sim, body ).map( ( g ) => {
-
-			// (what another meant as it wrote is the player's to see, not the islanders': ChatMessage `thought`)
-			const shown = shownOf( g ).map( ( { thought: _, ...m } ) => m ), earlier = shown.length < g.dropped + g.messages.length;
-			return { id: g.id, members: g.members, shown, ...earlier && { earlier: true as const }, read: body.chat.read[ g.id ] ?? 0 };
-
-		} ),
+		earshot: hearersOf( sim, body ).map( ( o ) => o.id ),
 		names: Object.fromEntries( [ ...sim.state.villagers, ...sim.state.systems.life.dead ].map( ( v ) => [ v.id, v.name ] ) ),
 		sexes: Object.fromEntries( [ ...sim.state.villagers, ...sim.state.systems.life.dead ].map( ( v ) => [ v.id, v.sex ] ) ),
 		dead: body.knownDead,
@@ -334,12 +323,12 @@ function perceivedNeeds( body: Villager ): Record<string, number> {
 const CHOOSE = { id: { type: 'text' } } as const;
 
 /** The tools of the entrance: the four actions, picking one of the options (`choose`), and the
- * mind's: writing in a chat and reacting to a message (chat.ts), and those that change what it
- * keeps (mind.ts). */
+ * mind's: speaking and reacting to what it heard (chat.ts), and those that change what it keeps
+ * (mind.ts). */
 export const TOOLS: ReadonlyMap<string, Pick<Tool, 'args' | 'mind'>> = new Map<string, Pick<Tool, 'args' | 'mind'>>( [
 	...ACTIONS,
 	[ 'choose', { args: CHOOSE } ],
-	[ 'send', send ],
+	[ 'say', say ],
 	[ 'react', reaction ],
 	[ 'write', write ],
 	[ 'intend', intend ],

@@ -11,7 +11,7 @@
 
 import type { HeightFn, LandLattice, Resource, Sex, WorldGrids } from '../../island/land.ts';
 import type { Attributes } from './attributes.ts';
-import type { Named, SimEvent } from './events.ts';
+import type { SimEvent } from './events.ts';
 import type { WeatherState } from './weather.ts';
 
 export interface Vec2 { x: number; z: number }
@@ -75,8 +75,6 @@ export interface Villager {
 	knownDead: EntityId[];
 	/** what its agent is still to be asked (senses.ts, Sim.ts) */
 	wake: Wake;
-	/** how far it has read each chat it is in (chat.ts) */
-	chat: ChatReader;
 	/** what its mind keeps (mind.ts) */
 	mind: Mind;
 }
@@ -111,8 +109,7 @@ export interface StoreSeen { items: Items; room: number; at?: number }
 /** Something that happened, as one who perceived it keeps it. */
 export interface Recent { event: SimEvent }
 
-/** Why a mind is asked: the player wrote to it in a chat (a direct chat, a mention, a nudge), or its
- * body chose to think. */
+/** Why a mind is asked: the player spoke to it (words, or a nudge), or its body chose to think. */
 export type MindReason = 'spoken-to' | 'think';
 
 /** What an islander's agent is still to be asked, on two lines that never wait for each other:
@@ -133,50 +130,18 @@ export interface Wake {
 	mindAfter: number;
 	/** how many times in a row it gave no answer */
 	failures: number;
-	/** where it stands among the minds waiting for their turn to write in a chat (Sim.ts `waiting`):
-	 * the tick it began to wait, kept when its turn comes to nothing (voided, failed); those one
-	 * message of the player's calls on together a fraction of a tick apart, in an order drawn */
+	/** where it stands among the minds waiting for their turn to think (Sim.ts `waiting`): the tick
+	 * it began to wait, kept when its turn comes to nothing (voided, failed); those one line of the
+	 * player's speaks to together a fraction of a tick apart, in an order drawn */
 	since: number;
 }
 
-/** Who writes in a chat: an islander by id, or the player. */
+/** Who speaks: an islander by id, or the player. */
 export type Member = EntityId | 'player';
 
-/** What a message carries of the world beside its words (chat.ts): a person, a kind of item, or a
- * place (a building, a resource of the land, a pile), by id. */
-export interface Attachment { kind: 'person' | 'item' | 'place'; id: string }
-
-/** A message in a chat (chat.ts): its number (every chat's messages counted together, from 1), the
- * chat, when it was posted and by whom (`island`: what happened on the island, `event`, by value);
- * its words (none: a nudge, an island's message, a reaction), whom it mentions, what it carries; a
- * reaction (`reaction`: its kind, a registered one, on the message numbered `to`); and, for the
- * player alone, what its writer meant to do as it wrote it, where it wrote that in the same thought
- * (`thought`), which no islander reads. */
-export interface ChatMessage extends Named {
-	n: number;
-	group: string;
-	tick: number;
-	from: Member | 'island';
-	words?: string;
-	at?: Member[] | 'all';
-	with?: Attachment;
-	event?: SimEvent;
-	reaction?: { to: number; kind: string };
-	thought?: string;
-}
-
-/** A chat (chat.ts): its id, who is in it (`all`: the player and every islander) and its messages,
- * the oldest past what is kept gone (`dropped`: how many). */
-export interface ChatGroup {
-	id: string;
-	members: 'all' | Member[];
-	messages: ChatMessage[];
-	dropped: number;
-}
-
-/** How far an islander has read each chat it is in (chat.ts): the number of the last message read,
- * by the chat's id. */
-export interface ChatReader { read: Record<string, number> }
+/** The player's words not yet said (chat.ts): to whom (islanders by id, or everyone) and the words
+ * (none: a nudge), as written, at the tick written. */
+export interface HeldWords { tick: number; to: EntityId[] | 'all'; words?: string }
 
 /** What an islander's mind keeps (mind.ts): the language model it thinks with (empty: the game's
  * default), its three documents, what it means to do now, the rows of its action pool it has
@@ -322,20 +287,18 @@ export interface SimSystems {
 	};
 	names: {
 		/** what the islanders call the player, what they call themselves together, and the island
-		 * (its chat's name: chat.ts). Set as the game starts and never changed, as an islander's own
+		 * (what the islanders call it). Set as the game starts and never changed, as an islander's own
 		 * name is: what a mind has written and remembers names people by words alone, and a name that
 		 * changed would name nobody */
 		player: string;
 		people: string;
 		island: string;
 	};
-	/** the chats (chat.ts): every message ever posted counted (`count`), the chats, the player's
-	 * words not delivered yet (`held`) and the game seconds of quiet still wanted before they are
-	 * (`quiet`) */
+	/** the words said (chat.ts): every line said counted (`count`), the player's words not said yet
+	 * (`held`) and the game seconds of quiet still wanted before they are (`quiet`) */
 	chat: {
 		count: number;
-		groups: ChatGroup[];
-		held: ChatMessage[];
+		held: HeldWords[];
 		quiet: number;
 	};
 }
