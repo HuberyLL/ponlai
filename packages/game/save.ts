@@ -25,7 +25,7 @@ import { WORLD_GENERATOR, readIsland, sameWorld, worldName, type IslandRecord, t
 // - `things`: each thing there is, `{ id, kind, state }`: the islanders (kind `person`), then the
 //   buildings (kind: the building's kind), then the piles on the ground (kind `pile`), in their
 //   order (sim/Sim.ts `save`).
-// - `record`: the record (沧海录, Chronicle.ts: its entries, each at its tick, and the skies of
+// - `record`: the record (纪事, Chronicle.ts: its entries, each at its tick, and the skies of
 //   each day).
 // The island is saved, so a change to the generator never changes a saved game's island: the app
 // builds the world of a save from its record (app/WorldBoot.ts, island/world/WorldLand.ts
@@ -77,8 +77,12 @@ import { WORLD_GENERATOR, readIsland, sameWorld, worldName, type IslandRecord, t
 // shape, unless it comes with its own filling in sim/Sim.ts `loadGame` and an assertion beside the
 // body's. Defaults are filled at the level of a key
 // only: a change inside a key already saved (its value's shape, its meaning) is a change of shape,
-// and so is removing a kind of building a save may hold (from the first public version with a step
-// of the chain that says where its buildings go: migrations.ts).
+// with one exception: a new kind of record entry, or a new optional field of one (Chronicle.ts
+// RecordEntry), needs no new format, since an older save's entries stay what they were and read the
+// same (tools/game/verify-save.mjs reads a save without the newer ones); removing a kind of entry
+// or changing what a field means is a change of shape. So is removing a kind of building a save
+// may hold (from the first public version with a step of the chain that says where its buildings
+// go: migrations.ts).
 //
 // A save of an older format is carried to the current one through the upgrade chain
 // (migrations.ts) before its shape is checked; `inspectSave` says which format it came from. The
@@ -344,7 +348,7 @@ export function readSave( json: string | null, options: ReadOptions = {} ): Save
 }
 
 /** A game as a save's JSON: the world it is played on and its island's record, the simulation's
- * part (Sim.saved), the record (沧海录), and the version of the game writing it (the host's:
+ * part (Sim.saved), the record (纪事), and the version of the game writing it (the host's:
  * package.json). `land` is the version of the generator that made the island: the save's, for a
  * game loaded from one (`islandVersion`), else this build's. */
 export function writeSave( world: WorldName, island: IslandRecord, land: number, { systems, things }: SimSave, record: RecordSave, game: string ): string {

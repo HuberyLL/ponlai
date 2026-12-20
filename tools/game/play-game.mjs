@@ -582,7 +582,6 @@ function onEvent( e ) {
 
 		}
 		case 'unsaid': push( e.tick, `${ clockOf( e.tick ) } ${ label( e.who ) } meant to say ${ audience( e ) }, nobody named in earshot: ${ e.words }` ); break;
-		case 'reacted': push( e.tick, `${ clockOf( e.tick ) } ${ label( e.who ) } reacts ${ e.reaction } to ${ label( e.to ) }'s #${ e.n }` ); break;
 		case 'voided': push( e.tick, `${ clockOf( e.tick ) } ${ label( e.who ) } (agent): what it thought is dropped, someone spoke to it meanwhile` ); break;
 		case 'chose': flush( e.who ); push( e.tick, `${ clockOf( e.tick ) } ${ label( e.who ) } sets out: ${ activityId( e.does, e.args ) }` ); break;
 		case 'finished': if ( e.outcome !== 'done' ) {
@@ -602,7 +601,7 @@ function onEvent( e ) {
 
 			// a kind with no line here, which the record does not note either: as it is
 			const { kind, tick, ...rest } = e;
-			if ( ! RECORDED.has( kind ) ) push( tick, `${ clockOf( tick ) } [event] ${ kind } ${ JSON.stringify( rest ) }` );
+			if ( ! RECORDED.has( kind ) || recordKind( kind ).own ) push( tick, `${ clockOf( tick ) } [event] ${ kind } ${ JSON.stringify( rest ) }` );
 
 		}
 
@@ -1041,6 +1040,8 @@ function readRecord() {
 	for ( ; recorded < record.entries.length; recorded ++ ) {
 
 		const e = record.entries[ recorded ], row = recordKind( e.kind );
+		// (what only an islander's own page shows has a line of its own here: the events')
+		if ( row.own ) continue;
 		let text;
 		if ( ! row.words ) text = row.deed( e, naming, false ) + ( e.subject ? ` (${ e.subject })` : '' );
 		else if ( e.who === 'player' ) {
@@ -1286,7 +1287,7 @@ const md = [
 	'',
 	`Islanders: ${ [ ...people.values() ].map( ( p ) => `${ label( p.id ) } (${ p.id }, ${ p.sex === 'male' ? 'man' : 'woman' }, ${ p.age }; ${ Object.entries( p.attributes ).map( ( [ k, x ] ) => `${ k } ${ x }` ).join( ', ' ) }; walks ${ p.walk ? `${ Math.round( p.walk.ability * 100 ) } %` : '?' })` ).join( ', ' ) }.`,
 	'',
-	'Lines: `[record]` the record\'s entries (沧海录); `[body]` every six game hours, the air\'s temperature and each islander\'s needs, health, body temperature, walking ability, states and bag; `[state]` a state starting or ending; the other lines are the islanders\' actions from start to end, consecutive alike ones merged (×n) with their outcomes, their words (`says`) and, for an asynchronous agent, its thoughts from asked to answered.',
+	'Lines: `[record]` the record\'s entries (纪事); `[body]` every six game hours, the air\'s temperature and each islander\'s needs, health, body temperature, walking ability, states and bag; `[state]` a state starting or ending; the other lines are the islanders\' actions from start to end, consecutive alike ones merged (×n) with their outcomes, their words (`says`) and, for an asynchronous agent, its thoughts from asked to answered.',
 ];
 lines.sort( ( a, b ) => a.tick - b.tick || a.seq - b.seq );
 const lastShown = Math.max( dayAt( Math.max( sim.state.systems.clock.tick - 1, 0 ) ), lines.length ? dayAt( lines.at( - 1 ).tick ) : 0 );

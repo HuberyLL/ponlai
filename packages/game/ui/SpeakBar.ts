@@ -2,20 +2,23 @@ import * as THREE from 'three/webgpu';
 import type { EntityId } from '../sim/types.ts';
 import { levelStroke, upright } from './Brush.ts';
 import { PALETTE } from './Palette.ts';
-import { css, el, flag, svgEl, text, words } from './dom.ts';
+import { css, el, flag, svgEl, words } from './dom.ts';
 import { InkPath } from './InkPath.ts';
 import { t } from './i18n/i18n.ts';
 import { GLYPH } from './People.ts';
 import type { People } from './People.ts';
 import type { UiShared } from './Shared.ts';
 
-// The speak bar: the player talks to the islanders in words.
+// 传音, the speak bar: the player talks to the islanders in words, across the island.
 //
-// The speak bar (docs/design/ui.md, Speaking): the player talks to the islanders in words. At
-// rest it is 说话 between two brush strokes fading outwards at the bottom centre; it unfolds from
-// the middle as characters are typed, holds about 27 characters (MAX_W) and then scrolls left,
-// fading out at its left edge. The caret is one brush stroke. With an islander selected, their name
-// stands above it; to everyone, nothing does.
+// 传音, the speak bar (docs/design/ui.md, 传音): the player talks to the islanders in words, heard
+// wherever they are. At rest it is 传音 between two brush strokes fading outwards at the bottom
+// centre; it unfolds from the middle as characters are typed, holds about 27 characters (MAX_W) and
+// then scrolls left, fading out at its left edge. The caret is one brush stroke. The listeners'
+// names stand above it side by side (UiShared `listeners`: a click on an islander, Shift and a
+// click for more: Focus.ts), one asleep dim with a word saying so; to everyone, nothing does. An @
+// typed in the field opens a short list of names over it, narrowed by what follows it; picking one
+// (a click, or the arrows and Enter) adds them to the listeners and takes the @ and its letters out.
 //
 // Enter sends (Game.speak: the words go into the record and to their listeners) and the bar stays
 // open; the line flies off a character at a time and each that leaves makes room for the next:
@@ -28,8 +31,9 @@ import type { UiShared } from './Shared.ts';
 //   the glass toward the player, its top tipping out, then dives into the scene to the head
 //   (Space.ts: from a few metres before the camera to the head's depth), turning in the air as a
 //   leaf does; the arc and the sizes on screen are the flight's, its depth and its turns the world's;
-// - to everyone, the line is cut into runs, left to right across the listeners in view, and the
-//   runs fly at once; with fewer characters than listeners, the outer listeners take them.
+// - to several, or to everyone, the line is cut into runs, left to right across the listeners in
+//   view, and the runs fly at once; with fewer characters than listeners, the outer listeners take
+//   them.
 // A line sent while one is still leaving queues behind it; with nobody on screen to hear, the
 // characters rise a little and fade where they stand.
 //
@@ -42,6 +46,8 @@ import type { UiShared } from './Shared.ts';
 // after the build bar's (GameUi routes them); while the build bar is open the bar steps aside and
 // keeps an unsent line in its field. The flights run on real time.
 
+// the most names the @ list shows
+const AT_MOST = 6;
 const MAX_W = 560, REST_MID = 68, SLOT_LEAVE = 100, SLOT_CLOSE = 350, WAIT = 450, FLY = 1600, ARC = 0.82;
 const PUNCTUATION = /[，。！？、；：,.!?;:]/;
 // where a character stands while it is on the bar: this far before the camera (m), past its near
@@ -116,6 +122,13 @@ export class SpeakBar {
 	private nextFree = 0;
 	private sentences = 0;
 	private last = 0;
+	// the listeners' names as last written, and the @ list: its element, the names it offers, which is
+	// lit, and where the @ stands in the field (-1: closed)
+	private names = '';
+	private readonly at: HTMLElement;
+	private offered: EntityId[] = [];
+	private lit = 0;
+	private atFrom = - 1;
 
 	constructor( parent: Element, flights: HTMLElement, shared: UiShared, people: People ) {
 
@@ -148,7 +161,11 @@ export class SpeakBar {
 		field.spellcheck = false;
 		this.caret = svgEl( 'svg', { class: 'pl-caret', viewBox: '0 0 6 22', 'aria-hidden': 'true' }, root );
 		svgEl( 'path', { d: upright( 3, 1, 21, 2.2, 0.5, { exit: 0.5 } ), fill: 'currentColor' }, this.caret );
+		this.at = el( 'div', 'pl-at', root );
+		this.at.setAttribute( 'role', 'listbox' );
 		field.addEventListener( 'input', this.measure );
+		field.addEventListener( 'input', this.onInput );
+		field.addEventListener( 'blur', () => this.closeAt() );
 		field.addEventListener( 'compositionstart', () => { this.composing = true; } );
 		field.addEventListener( 'compositionend', () => {
 
@@ -203,6 +220,8 @@ export class SpeakBar {
 		for ( const g of this.flights ) g.el.remove();
 		this.flights = [];
 		this.nextFree = 0;
+		this.names = '';
+		this.closeAt();
 
 	}
 
@@ -212,9 +231,7 @@ export class SpeakBar {
 		const w = innerWidth / k, cx = w / 2, wl = cx - MAX_W / 2, wr = cx + MAX_W / 2;
 		// (read before this frame's writes: whether the field has scrolled past its cap)
 		const scrolled = this.field.value.length > 0 && this.field.scrollLeft > 0;
-		const selected = shared.selected !== null ? shared.game.sim.villager( shared.selected ) : undefined;
-		text( this.who, selected?.name ?? '' );
-		flag( this.who, 'shown', selected !== undefined );
+		this.writeNames();
 		// the bar laid out afresh every frame: the characters still waiting, then the field, together
 		// centred and at most MAX_W wide; every character and the field glide to their places, so the
 		// line closes up as soon as a character has left
@@ -259,6 +276,90 @@ export class SpeakBar {
 
 	}
 
+	// The listeners' names over the bar, side by side, one asleep dim with a word saying so; written
+	// only when they changed. One who is gone (died) is no listener.
+	private writeNames(): void {
+
+		const shared = this.shared, { game } = shared;
+		shared.listeners = shared.listeners.filter( ( id ) => game.sim.villager( id ) );
+		const listeners = shared.listeners, now = listeners.map( ( id ) => `${ id }${ game.asleep( id ) ? 'z' : '' }` ).join();
+		if ( now === this.names ) return;
+		this.names = now;
+		this.who.textContent = '';
+		for ( const id of listeners ) {
+
+			const asleep = game.asleep( id ), name = el( 'span', `name${ asleep ? ' asleep' : '' }`, this.who, shared.personName( id ) );
+			if ( asleep ) el( 'span', 'state', name, t( 'speak.asleep' ) );
+
+		}
+		flag( this.who, 'shown', listeners.length > 0 );
+
+	}
+
+	// What was typed: an @ before the caret opens the list of names narrowed by the letters after it.
+	private readonly onInput = (): void => {
+
+		const field = this.field, before = field.value.slice( 0, field.selectionStart ?? field.value.length );
+		const m = /@([^\s@]*)$/.exec( before );
+		if ( ! m ) {
+
+			this.closeAt();
+			return;
+
+		}
+		const shared = this.shared, part = m[ 1 ].toLowerCase();
+		const offered = shared.game.sim.state.villagers.filter( ( v ) => ! shared.listeners.includes( v.id ) && v.name.toLowerCase().includes( part ) )
+			.sort( ( a, b ) => Number( ! a.name.toLowerCase().startsWith( part ) ) - Number( ! b.name.toLowerCase().startsWith( part ) ) ).slice( 0, AT_MOST ).map( ( v ) => v.id );
+		this.atFrom = m.index;
+		this.offered = offered;
+		this.lit = 0;
+		this.writeAt();
+
+	};
+
+	// the @ list's names, the lit one bright
+	private writeAt(): void {
+
+		const at = this.at;
+		at.textContent = '';
+		this.offered.forEach( ( id, i ) => {
+
+			const b = el( 'button', `name${ i === this.lit ? ' lit' : '' }`, at, this.shared.personName( id ) );
+			b.type = 'button';
+			b.setAttribute( 'role', 'option' );
+			b.setAttribute( 'aria-selected', String( i === this.lit ) );
+			// (the field keeps the focus: the list is pressed, not focused)
+			b.addEventListener( 'pointerdown', ( e ) => e.preventDefault() );
+			b.addEventListener( 'click', () => this.pick( id ) );
+
+		} );
+		flag( at, 'open', this.offered.length > 0 );
+		// (over the listeners' names, starting where the caret stands)
+		css( at, 'left', this.caret.style.left || this.field.style.left );
+
+	}
+
+	private closeAt(): void {
+
+		this.atFrom = - 1;
+		this.offered = [];
+		this.at.textContent = '';
+		flag( this.at, 'open', false );
+
+	}
+
+	// a name picked from the @ list: a listener, the @ and its letters out of the field
+	private pick( id: EntityId ): void {
+
+		const field = this.field, end = field.selectionStart ?? field.value.length;
+		field.value = field.value.slice( 0, this.atFrom ) + field.value.slice( end );
+		field.setSelectionRange( this.atFrom, this.atFrom );
+		if ( ! this.shared.listeners.includes( id ) ) this.shared.listeners.push( id );
+		this.closeAt();
+		this.measure();
+
+	}
+
 	// The caret: a brush stroke after the character before the selection.
 	private placeCaret( fl: number ): void {
 
@@ -297,7 +398,23 @@ export class SpeakBar {
 
 		// Enter while picking a word in the input method belongs to the input method
 		if ( this.composing || e.isComposing || e.keyCode === 229 ) return;
-		if ( e.key === 'Enter' ) {
+		if ( this.offered.length > 0 && ( e.key === 'ArrowDown' || e.key === 'ArrowUp' ) ) {
+
+			e.preventDefault();
+			this.lit = ( this.lit + ( e.key === 'ArrowDown' ? 1 : this.offered.length - 1 ) ) % this.offered.length;
+			this.writeAt();
+
+		} else if ( this.offered.length > 0 && ( e.key === 'Enter' || e.key === 'Tab' ) ) {
+
+			e.preventDefault();
+			this.pick( this.offered[ this.lit ] );
+
+		} else if ( this.offered.length > 0 && e.key === 'Escape' ) {
+
+			e.preventDefault();
+			this.closeAt();
+
+		} else if ( e.key === 'Enter' ) {
 
 			e.preventDefault();
 			this.send();
@@ -339,11 +456,11 @@ export class SpeakBar {
 
 		} );
 		const n = pts.length;
-		const to = shared.selected, line = ++ shared.lines;
-		shared.game.speak( words, to !== null ? [ to ] : 'all' );
+		const to = shared.listeners, line = ++ shared.lines;
+		shared.game.speak( words, to.length > 0 ? [ ...to ] : 'all' );
 		shared.game.typing( false );
-		// to the one selected, or cut into runs across everyone in view, left to right as they stand now
-		const listeners = to !== null ? ( this.people.head( to ) ? [ to ] : [] ) : this.people.inView();
+		// to the ones named, or to everyone in view, cut into runs left to right as they stand now
+		const listeners = to.length > 0 ? this.people.inView( to ) : this.people.inView();
 		const runs = Math.max( 1, Math.min( listeners.length, n ) );
 		const runOf = ( i: number ) => Math.floor( i * runs / n );
 		const firstOf = ( r: number ) => Math.ceil( r * n / runs );

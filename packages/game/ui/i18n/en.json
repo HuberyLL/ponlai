@@ -66,7 +66,9 @@
 			"empty": "Out. Add fuel to light it.",
 			"lasts": "{{building}}: burns for {{time}}.",
 			"stock": "How many lie in the chests and on the ground in all.",
-			"event": "{{building}}: out of fuel"
+			"event": "{{building}}: out of fuel",
+			"started": "The {{building}} caught fire",
+			"stopped": "The {{building}} went out"
 		}
 	},
 	"doing": {
@@ -111,7 +113,22 @@
 		"waitingLimit": "The game is paused and goes on by itself once the server restarts or the limit is raised"
 	},
 	"speak": {
-		"title": "Speak"
+		"title": "Speak",
+		"asleep": "asleep"
+	},
+	"recent": {
+		"title": "Lately",
+		"you": "You",
+		"toAll": "to everyone",
+		"intent": "means to",
+		"diary": "diary",
+		"note": "note on {{about}}",
+		"gave": "gave {{to}} {{count}} {{unit}}{{item}}"
+	},
+	"talk": {
+		"to": "to {{names}}",
+		"more": "…",
+		"thought": "({{words}})"
 	},
 	"build": {
 		"title": "Build",
@@ -182,8 +199,9 @@
 		"empty": "Nothing recorded on this day yet.",
 		"more": "{{mark}} +{{count}}",
 		"you": "You, {{to}}",
+		"intent": "{{who}} means to",
+		"times": "×{{count}}",
 		"toAll": "to everyone",
-		"toYou": "to you",
 		"toSome": "to {{names}}",
 		"landings_one": "{{count}} came ashore",
 		"landings_other": "{{count}} came ashore",
@@ -199,7 +217,27 @@
 			"other": "{{who}}: {{what}}",
 			"other_own": "{{what}}",
 			"broke": "{{who}}: the {{item}} broke",
-			"broke_own": "The {{item}} broke"
+			"broke_own": "The {{item}} broke",
+			"reacted": "{{who}} {{reaction}} at {{to}}",
+			"reacted_own": "{{reaction}} at {{to}}",
+			"jotted": "{{who}} wrote in the diary: {{text}}",
+			"jotted_own": "Wrote in the diary: {{text}}",
+			"merged": "{{who}} merged the diary up to day {{day}} into one account of earlier days",
+			"merged_own": "Merged the diary up to day {{day}} into one account of earlier days",
+			"noted": "{{who}} wrote a note on {{about}}",
+			"noted_own": "Wrote a note on {{about}}",
+			"unnoted": "{{who}} struck out the note on {{about}}",
+			"unnoted_own": "Struck out the note on {{about}}",
+			"wrote": "{{who}} rewrote “{{document}}”",
+			"wrote_own": "Rewrote “{{document}}”",
+			"disabled": "{{who}} disabled {{rows}}",
+			"disabled_own": "Disabled {{rows}}",
+			"enabled": "{{who}} enabled {{rows}}",
+			"enabled_own": "Enabled {{rows}}",
+			"did": "{{who}}: {{what}}",
+			"did_own": "{{what}}",
+			"failed": "{{who}} could not: {{what}}",
+			"failed_own": "Could not: {{what}}"
 		},
 		"death": {
 			"old-age": "{{who}} died of old age at {{age}}",
@@ -222,7 +260,18 @@
 			"hydration": "thirsty",
 			"energy": "exhausted",
 			"other": "in need"
-		}
+		},
+		"reaction": { "nod": "nodded", "shake": "shook their head", "smile": "smiled", "frown": "frowned" },
+		"mind": {
+			"self": "About me",
+			"diary": "Diary",
+			"notes": "Notes",
+			"pool": "Actions",
+			"empty": "Nothing written yet",
+			"earlier": "Earlier",
+			"off": "{{row}} (disabled)"
+		},
+		"document": { "self": "Who I am", "origin": "Where I come from", "aim": "Where I am going" }
 	},
 	"front": {
 		"name": "Ponlai",
@@ -612,7 +661,8 @@
 		"palm": "a coconut palm",
 		"shrub": "a shrub",
 		"stone": "an outcrop",
-		"pile": "the {{item}}"
+		"pile": "the {{item}}",
+		"ground": "the {{item}} on the ground"
 	},
 	"patch": {
 		"bamboo": "a bamboo grove"
@@ -625,6 +675,7 @@
 		"fell": { "name": "Fell", "marked": "Marked for felling", "by": "{{name}} is felling here", "gives": "What felling gives now.", "spent": "Nothing to fell now" }
 	},
 	"card": {
+		"intent": "Intent",
 		"open": "View {{name}} in the Chronicle",
 		"coming": "{{name}} is on the way",
 		"building": "{{name}} is building it",

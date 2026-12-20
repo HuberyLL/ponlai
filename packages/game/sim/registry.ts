@@ -152,6 +152,9 @@ export interface ActivityDef {
 	handles?: string | true;
 	/** always among the options: never held back after a failure */
 	always?: true;
+	/** rest that fills much of a day and says nothing of it: the record does not log it as a deed
+	 * (Chronicle.ts) */
+	idle?: true;
 	/** its choices go somewhere (the way there is an action of its own); every other kind's are done
 	 * where the islander stands, so what they are of is at hand (mind.ts `notesNow`) */
 	goes?: true;

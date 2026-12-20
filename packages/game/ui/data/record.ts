@@ -4,9 +4,9 @@ import { lookup, t } from '../i18n/i18n.ts';
 import { needLook } from './needs.ts';
 import { itemName } from './words.ts';
 
-// The kinds of entry the record (沧海录) shows: each one's row in the log and its mark.
+// The kinds of entry the record (纪事) shows: each one's row in the log and its mark.
 //
-// The kinds of entry the record (沧海录) shows (docs/design/ui.md, 沧海录): how each reads as a row of the
+// The kinds of entry the record (纪事) shows (docs/design/ui.md, 纪事): how each reads as a row of the
 // day's log, and the mark it puts over its day on the river. The game keeps the entries
 // (packages/game/Chronicle.ts); a new kind of entry is a row here, and the record's components never
 // change for it; a kind without a row reads as the default one (`recordKind`: who, and what), and
@@ -16,16 +16,26 @@ import { itemName } from './words.ts';
 // (data/needs.ts); a death by its cause's sentence (`record.death`), else 故去; an item by its name
 // (`item`), else its id.
 //
-// Words are the player's (精白) or an islander's (缟) and read as a speaker and their line; every
-// other entry is a deed, one line. `deed` writes it from the entry, the namer of islanders and
-// buildings, and whether the page is one islander's (their own name then goes unsaid: the
-// catalogue's `_own` form). The words are the catalogue's (i18n/zh-CN.json `record.deed`).
+// Words are the player's (精白) or an islander's (缟) and read as a speaker and their line; an
+// intent is the islander's own words too, dimmer, as its thoughts are over its head (`thought`);
+// every other entry is a deed, one line. `deed` writes it from the entry, the namer of islanders,
+// buildings, activities and the rows of an action pool, and whether the page is one islander's
+// (their own name then goes unsaid: the catalogue's `_own` form). The words are the catalogue's
+// (i18n/zh-CN.json `record.deed`). A kind marked `own` is one islander's inner life or the
+// steps of their day (an intent, a diary entry, a note, a document, the action pool, what they set
+// out to do and did): it shows on their own page alone, never on 蓬莱's, which logs what happened
+// on the island and every word said.
 
 export interface RecordNames {
-	/** an islander's name by id */
+	/** an islander's name by id (the player's: what the islanders call them) */
 	person( id: string ): string;
 	/** a building's name by the simulation's kind */
 	building( kind: string ): string;
+	/** an activity in a sentence (data/words.ts activityWords); a content an islander wrote a note
+	 * of, and a row of its action pool, in the interface's words (data/words.ts `contentName`,
+	 * MindPages.ts `rowName`): where the page has them, else their ids */
+	activity?( does: string, args: Readonly<Record<string, string>> ): string;
+	content?( who: string, key: string ): string;
 }
 
 export interface RecordKind {
@@ -33,14 +43,18 @@ export interface RecordKind {
 	/** the river's mark: its icon (null: the 未绘 glyph, Icons.ts), and 朱 for an alarm */
 	mark?: { icon: ( e: RecordEntry ) => string | null; alarm?: boolean };
 	rank: number;
-	/** words: shown as a speaker and a line, not a deed */
+	/** words: shown as a speaker and a line, not a deed; a thought: dimmer */
 	words?: true;
+	thought?: true;
+	/** shown on the islander's own page alone */
+	own?: true;
 	/** the deed's line */
 	deed( e: RecordEntry, names: RecordNames, own: boolean ): string;
 }
 
 const needWords = ( need: string ) => lookup( `record.need.${ need }`, t( 'record.need.other' ) );
 const own = ( yes: boolean ) => ( yes ? { context: 'own' } : {} );
+const content = ( n: RecordNames, who: string, key: string ) => n.content?.( who, key ) ?? key;
 
 export const RECORD_KINDS: Readonly<Record<string, RecordKind>> = {
 	landed: { id: 'landed', rank: 0, mark: { icon: () => 'boat' }, deed: ( e, n, mine ) => t( 'record.deed.landed', { who: n.person( e.who ), ...own( mine ) } ) },
@@ -57,6 +71,25 @@ export const RECORD_KINDS: Readonly<Record<string, RecordKind>> = {
 		deed: ( e, n, mine ) => t( 'record.deed.need', { who: n.person( e.who ), need: needWords( e.text ?? '' ), ...own( mine ) } ) },
 	placed: { id: 'placed', rank: 9, deed: ( e, n ) => t( 'record.deed.placed', { building: n.building( e.text ?? '' ) } ) },
 	said: { id: 'said', rank: 9, words: true, deed: ( e ) => e.text ?? '' },
+	// a reaction to the last line someone said (a nod, a shake of the head, a smile, a frown)
+	reacted: { id: 'reacted', rank: 9, deed: ( e, n, mine ) => t( 'record.deed.reacted', {
+		who: n.person( e.who ), to: n.person( Array.isArray( e.to ) ? e.to[ 0 ] : 'player' ), reaction: lookup( `record.reaction.${ e.text ?? '' }`, e.text ?? '' ), ...own( mine ),
+	} ) },
+	// one islander's inner life and deeds: their own page's
+	planned: { id: 'planned', rank: 9, own: true, words: true, thought: true, deed: ( e ) => e.text ?? '' },
+	jotted: { id: 'jotted', rank: 9, own: true, deed: ( e, n, mine ) => t( 'record.deed.jotted', { who: n.person( e.who ), text: e.text ?? '', ...own( mine ) } ) },
+	merged: { id: 'merged', rank: 9, own: true, deed: ( e, n, mine ) => t( 'record.deed.merged', { who: n.person( e.who ), day: e.count ?? 0, ...own( mine ) } ) },
+	noted: { id: 'noted', rank: 9, own: true, deed: ( e, n, mine ) => t( e.cleared ? 'record.deed.unnoted' : 'record.deed.noted', { who: n.person( e.who ), about: content( n, e.who, e.text ?? '' ), ...own( mine ) } ) },
+	wrote: { id: 'wrote', rank: 9, own: true, deed: ( e, n, mine ) => t( 'record.deed.wrote', { who: n.person( e.who ), document: lookup( `record.document.${ e.text ?? '' }`, e.text ?? '' ), ...own( mine ) } ) },
+	pooled: { id: 'pooled', rank: 9, own: true, deed: ( e, n, mine ) => t( e.on ? 'record.deed.enabled' : 'record.deed.disabled', {
+		who: n.person( e.who ), rows: ( e.rows ?? [] ).map( ( r ) => content( n, e.who, r ) ).join( t( 'list.and' ) ), ...own( mine ),
+	} ) },
+	did: { id: 'did', rank: 9, own: true, deed: ( e, n, mine ) => {
+
+		const what = n.activity?.( e.text ?? '', e.args ?? {} ) ?? e.text ?? '';
+		return t( e.failed ? 'record.deed.failed' : 'record.deed.did', { who: n.person( e.who ), what, ...own( mine ) } );
+
+	} },
 	// one islander handing another something (no mark: it logs)
 	gave: { id: 'gave', rank: 9, deed: ( e, n, mine ) => t( 'record.deed.gave', {
 		who: n.person( e.who ), to: n.person( Array.isArray( e.to ) ? e.to[ 0 ] : '' ), count: e.count ?? 1,

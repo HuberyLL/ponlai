@@ -10,9 +10,9 @@ import type { ResourceRow } from './data/resources.ts';
 
 // What the interface's parts share: the game, the selection, the chosen building, the stock.
 //
-// What the interface's parts share: the game, the islander selected, the building chosen in the
-// build bar, the lists in use, the island's stock by resource and the palette of the player's
-// colour-vision mode. GameUi owns it and refreshes the stock and the palette once a frame; the parts
+// What the interface's parts share: the game, the islander selected, whom the player's words go
+// to, the building chosen in the build bar, the lists in use, the island's stock by resource, the
+// palette of the player's colour-vision mode and the forms the watching interface is tried in. GameUi owns it and refreshes the stock and the palette once a frame; the parts
 // read it and change the selection through it.
 
 export class UiShared {
@@ -39,6 +39,20 @@ export class UiShared {
 	now = 0;
 	/** the lines the player has said so far (each one's number: People.hear) */
 	lines = 0;
+	/** whom the player's words go to: the islanders named (a click, Shift and a click, an @ in the
+	 * speak bar), in the order named; none: everyone */
+	listeners: EntityId[] = [];
+	/** the forms the watching interface is tried in, to be compared on screen until one is chosen
+	 * (the console's: `__PONLAI__.game.ui.looks`): how a thought over a head differs from words
+	 * said (`small`: smaller and dimmer; `paren`: in brackets, in 苍; `trail`: smaller and dimmer,
+	 * two small rings leading down to the head), how many characters of an intent it shows before
+	 * the ellipsis, how long it holds (ms), and what a line does whose place over the head another's
+	 * words hold (`wait`: comes out once the place is clear, or goes only to 近事 after a while;
+	 * `drop`: goes only to 近事 at once) */
+	looks: { thought: 'small' | 'paren' | 'trail'; chars: number; hold: number; crowd: 'wait' | 'drop' } = { thought: 'small', chars: 16, hold: 4000, crowd: 'wait' };
+	/** the boxes words over heads keep clear of (the top row, the cards: interface px), as they
+	 * stood at the frame's start, while words show (GameUi) */
+	keepClear: { x0: number; x1: number; y0: number; y1: number }[] = [];
 
 	constructor( game: Game ) {
 
