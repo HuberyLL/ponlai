@@ -22,7 +22,8 @@ import { Veil } from './Veil.ts';
 // dimming of the scene (Veil.ts).
 //
 // Everything on it shares two lines: the icons stand on one, what each says starts on the other.
-// From the top: the name, with what is wrong now beside it in red; what they are doing; what they
+// From the top: the name, with what is wrong now beside it (in danger's 鹅黄 where it puts someone
+// in danger); what they are doing; what they
 // mean to do (their intent: a small 苍 意图 on the icons' line and the words beside it, two lines at
 // most, the rest shown while the pointer is on them); the gauges,
 // health first and thicker, the body's temperature last, a short stroke on a scale of colours from
@@ -334,7 +335,7 @@ export class CardView {
 		};
 		for ( const k of c.states ) {
 
-			const e = add( `states.${ k.id }`, el( 'div', 'token alarm', this.root ), 24, 24 );
+			const e = add( `states.${ k.id }`, el( 'div', `token${ k.danger ? ' danger' : '' }`, this.root ), 24, 24 );
 			e.appendChild( iconSvg( k.icon, 22 * DRAWN, 'pl-sh' ) );
 			explained( e, 'states', k.id );
 

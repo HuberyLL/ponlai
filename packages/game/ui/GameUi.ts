@@ -44,7 +44,7 @@ import { tones } from './Veil.ts';
 //   Card.ts        the information card that stands beside what is selected (CardContent.ts: what
 //                  it says and the actions on it; Body.ts: an islander's readings)
 //   Marks.ts       the player's marks, an icon standing over each thing marked to be taken
-//   Outages.ts     a 朱 icon over a building out of what it runs on (a campfire out of fuel)
+//   Outages.ts     a quiet icon over a building out of what it runs on (a campfire out of fuel)
 //   Explain.ts     the explanation of whatever the pointer rests on, in every part
 //   Events.ts      what happened, down the right edge, a click taking the camera there (Flight.ts)
 //   People.ts      the islanders' marks: alerts, thinking, speech, thoughts

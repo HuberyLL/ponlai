@@ -11,8 +11,8 @@ import { Space } from './Space.ts';
 //
 // The islanders' marks (docs/design/ui.md, Alerts; Words and thoughts over heads; Screen and world):
 //
-// - What is urgent about an islander, always, selected or not: an icon in 朱 over the head for each
-//   thing that is red on their card (Body.ts `troubles`: a critical need, cold, hot, ill or near
+// - What puts an islander in danger, always, selected or not: an icon in 鹅黄 over the head for each
+//   thing that is in danger's colour on their card (Body.ts `troubles`: a critical need, cold, hot, ill or near
 //   death), several side by side in one fixed order, tighter from afar and never fewer. Where the
 //   rows of islanders standing together would lie over each other, the farther ones rise. An icon comes and goes with its width, so the others slide and none jumps.
 // - Thinking (its mind asked, Sim.thinking): the characters heard from the player circle the head,

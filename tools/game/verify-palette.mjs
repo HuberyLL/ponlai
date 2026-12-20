@@ -2,10 +2,10 @@
 //
 // The colour-vision modes (the settings' 色盲模式) replace the state colours a dichromat would
 // confuse (packages/game/ui/Palette.ts). For each mode it simulates that vision on the mode's
-// palette and checks that every pair of state colours (Palette.ts `STATE_PAIRS`: alerts against the
-// need bars and the text, the bars against each other) stays at least `MIN_STATE_DIFFERENCE` apart
-// in CIEDE2000, under the simulated vision and under normal vision, so a player who shares the
-// screen still reads them. Normal vision's own palette ('off') is the art's and is not held to it.
+// palette and checks that every pair of state colours (Palette.ts `STATE_PAIRS`: the events' four
+// grades against each other, danger against the need bars it turns, the bars against each other)
+// stays at least `MIN_STATE_DIFFERENCE` apart in CIEDE2000, under the simulated vision and under
+// normal vision, so a player who shares the screen still reads them. Normal vision's own palette ('off') is the art's and is not held to it.
 // Run it after a change to the palette or a mode; it is part of `npm run check`.
 //
 // The simulation is Machado, Oliveira and Fernandes, "A Physiologically-based Model for Simulation

@@ -198,10 +198,12 @@
 .pl-people { position: absolute; inset: 0; pointer-events: none; }
 .pl-person { position: absolute; left: 0; top: 0; will-change: transform; }
 .pl-person.hidden { display: none; }
-.pl-alerts { position: absolute; left: 0; bottom: 0; display: flex; transform: translateX( -50% ); color: var( --zhu ); }
+.pl-alerts { position: absolute; left: 0; bottom: 0; display: flex; transform: translateX( -50% ); color: var( --ehuang ); }
+/* a building out of what it runs on (Outages.ts): news, in 缟 */
+.pl-alerts.news { color: var( --gao ); }
 /* (its shadows have no colour: many lie over each other on a crowd, and at dusk a tint would show) */
 .pl-alerts.pl-sh { filter: drop-shadow( 0 1px 2px rgba( 0, 0, 0, 0.6 ) ) drop-shadow( 0 0 4px rgba( 0, 0, 0, 0.3 ) ); }
-/* (a small pool behind the row, so a red icon reads on the sand) */
+/* (a small pool behind the row, so a yellow icon reads on the sand) */
 .pl-alerts::before { content: ''; position: absolute; z-index: -1; inset: -16px -24px; background: radial-gradient( closest-side, rgba( 0, 0, 0, 0.4 ), rgba( 0, 0, 0, 0.26 ) 45%, rgba( 0, 0, 0, 0.08 ) 75%, rgba( 0, 0, 0, 0 ) ); opacity: 0; transition: opacity 0.3s ease; }
 .pl-alerts.any::before { opacity: 1; }
 .pl-alerts .alert { display: block; width: 0; margin: 0; height: var( --icon ); opacity: 0; transition: width 0.28s var( --ease ), margin 0.28s var( --ease ), opacity 0.28s ease; }
@@ -308,7 +310,7 @@
 .pl-card > .pl-item:hover > .count, .pl-card > .pl-item.explained > .count { color: var( --jingbai ); }
 .pl-card > .pl-item.short:hover > .count, .pl-card > .pl-item.short.explained > .count { color: var( --zhu ); }
 .pl-card > .explained, .pl-card > .gauge:hover, .pl-card > .token:hover { color: var( --jingbai ); }
-.pl-card > .alarm, .pl-card > .alarm:hover { color: var( --zhu ); }
+.pl-card > .danger, .pl-card > .danger:hover { color: var( --ehuang ); }
 .pl-card > .token .aside { margin-left: 6px; font-size: 24px; letter-spacing: 0.04em; color: var( --cang ); text-shadow: 0 2px 5px rgba( 15, 30, 33, 0.8 ); }
 /* an action: an icon and a word on the icons' line, apart from the counts above by air and a short
    faint stroke beneath, which the pointer and the focus lengthen and light (ui.md, The information card) */
@@ -379,11 +381,23 @@
 }
 .pl-event.in::before { opacity: 1; }
 .pl-event.said::before, .pl-event:hover::before, .pl-event:focus-visible::before { width: 320px; }
-.pl-event .face { position: relative; display: flex; width: 44px; justify-content: center; opacity: 0; translate: 18px 0; transition: scale 0.2s ease, opacity 0.28s ease, translate 0.32s var( --ease ); }
+/* a grade is its colour and the shape round its icon (Events.ts): a loss 朱 in a ring, a danger 鹅黄
+   in a triangle, a feat 石绿 in a lozenge, news 缟 alone and a little smaller */
+.pl-event .face { position: relative; display: flex; width: 44px; height: 44px; align-items: center; justify-content: center; opacity: 0; translate: 18px 0; transition: scale 0.2s ease, opacity 0.28s ease, translate 0.32s var( --ease ); }
 .pl-event.in .face { opacity: 1; translate: 0 0; }
-.pl-event:hover .face { scale: 1.1; }
-.pl-event.alarm .face { color: var( --zhu ); }
-.pl-event .count { position: absolute; right: 0; bottom: -7px; font-size: 13px; color: var( --gao ); text-shadow: var( --mist ); }
+.pl-event:hover .face, .pl-event:focus-visible .face { scale: 1.1; }
+.pl-event .face > .grade { position: absolute; left: 0; top: 0; }
+.pl-event.loss .face { color: var( --zhu ); }
+.pl-event.danger .face { color: var( --ehuang ); }
+.pl-event.danger .face > .icon { translate: 0 3px; }
+.pl-event.feat .face { color: var( --shilv ); }
+.pl-event.news .face > .icon { opacity: 0.9; }
+/* a feat lights once as it comes; a danger shakes a little when a right click would clear it */
+.pl-event.feat.lit .face { animation: pl-lit 1.6s ease-out; }
+@keyframes pl-lit { 0% { filter: none; } 25% { filter: brightness( 1.35 ) drop-shadow( 0 0 6px var( --shilv ) ); } 100% { filter: none; } }
+.pl-event.danger.nope .face { animation: pl-nope 0.32s ease-in-out; }
+@keyframes pl-nope { 0%, 100% { translate: 0 0; } 25% { translate: -3px 0; } 75% { translate: 3px 0; } }
+.pl-event .count { position: absolute; right: -2px; bottom: -5px; font-size: 13px; color: var( --gao ); text-shadow: var( --mist ); }
 /* 近事 (Recent.ts): a few lines in the bottom left corner, opening upward under the pointer */
 .pl-recent { position: absolute; left: 34px; bottom: 26px; width: 430px; pointer-events: auto; }
 .pl-recent .lines { display: flex; flex-direction: column; align-items: flex-start; }
@@ -673,7 +687,9 @@
 }
 .pl-record .rday .mark { position: absolute; left: 0; right: 0; top: 30px; height: 22px; display: flex; align-items: center; justify-content: center; gap: 6px; opacity: 0.85; }
 .pl-record .rday .mark > span { font-size: 13px; letter-spacing: 0.1em; white-space: nowrap; text-shadow: var( --mist ); }
-.pl-record .rday .mark.alarm { color: var( --zhu ); opacity: 1; }
+.pl-record .rday .mark.danger { color: var( --ehuang ); opacity: 1; }
+.pl-record .rday .mark.feat { color: var( --shilv ); opacity: 1; }
+.pl-record .rday .mark.loss { color: var( --zhu ); opacity: 1; }
 .pl-record .rday .wx { position: absolute; left: 0; right: 0; top: 64px; height: 20px; display: flex; align-items: center; justify-content: center; gap: 5px; color: var( --cang ); font-size: 12px; }
 .pl-record .rday .drop { position: absolute; left: 50px; top: 122px; overflow: visible; }
 .pl-record .rday .label { position: absolute; left: 0; right: 0; top: 172px; display: flex; flex-direction: column; align-items: center; gap: 4px; }

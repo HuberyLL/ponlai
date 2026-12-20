@@ -89,8 +89,11 @@ The interface is a mirage over the sea: hidden in mist until needed, then it sur
   At rest, only what is urgent shows over a head; the pointer lights a thing up and names it; a
   click opens its card; the pointer on the card explains a piece; the name opens the record.
 - **Status is a thin brush bar** with a white icon before it and no number: its exact value is in
-  its explanation. The bar's fill blends from its own colour to 朱 as it runs low, the same 朱 for
-  all.
+  its explanation. The bar's fill blends from its own colour to 鹅黄 as it runs low toward its
+  danger line, the same 鹅黄 for all.
+- **One colour means one grade everywhere**: 朱 what cannot be undone (a death), 鹅黄 someone in
+  danger now, 石绿 what the islanders achieved, 缟 the rest ([Events](#events)). The icons over a
+  head, the card and the events agree.
 - **An icon is for what can turn urgent** or must be told at a glance. What only informs (the
   attributes) is a word and a number.
 - **An item is its picture**, not an icon: the thing itself as it lies on the island
@@ -147,7 +150,9 @@ The colours are Chinese traditional colours. Their values are written once, in
 | 天水碧 tianshuibi | the shallows on the loading screen's map |
 | 象牙 xiangya | sand on the loading screen's map |
 | 竹青 zhuqing | a tree's bar; meadow on the loading screen's map |
-| 朱 zhu | alerts and shortages |
+| 朱 zhu | what cannot be undone (a death), and shortages |
+| 鹅黄 ehuang | someone in danger now: the alerts over a head, a bar at its danger line, their events |
+| 石绿 shilv | what the islanders achieved: a building finished |
 
 Large words take a gradient (精白 to 缟 to 月白) with a hairline 黛 shadow; small text is flat 缟.
 
@@ -159,14 +164,16 @@ from each other, nor a bar from one that has run low.
 
 | Mode | Replaces |
 | --- | --- |
-| 红色盲, 绿色盲 (red-green) | 朱 with 雪青 for alerts and shortages, 杏黄 with 琥珀 for satiety, 霁青 with 碧色 for hydration, 丁香 with 蕈紫 for energy, 丹 with 琥珀 for the hot end |
-| 蓝色盲 (blue-yellow) | 杏黄 with 缃色 for satiety, 丁香 with 雪青 for energy |
+| 红色盲, 绿色盲 (red-green) | 朱 with 雪青 for a loss and shortages, 杏黄 with 琥珀 for satiety, 霁青 with 碧色 for hydration, 丁香 with 蕈紫 for energy, 丹 with 琥珀 for the hot end |
+| 蓝色盲 (blue-yellow) | 鹅黄 with 粉红 for danger, 杏黄 with 琥珀 for satiety, 丁香 with 雪青 for energy |
 
 - Each pair of state colours stays clearly apart under the simulated vision and under normal vision,
   so a player who shares the screen still reads them (`tools/game/verify-palette.mjs` holds the
-  measure).
+  measure): the four grades from each other, danger from each need bar it turns, the bars from each
+  other.
 - The other colours stay: the whites, 黛, 苍 and 金 are told apart by lightness and place, and the
-  loading screen's map is not a state.
+  loading screen's map is not a state. 金 is a stroke under what is chosen and never an icon, so
+  鹅黄's icons are not held apart from it.
 - Avoid a full-screen filter in place of it: the game's colour coding is in the interface, which a
   filter on the scene does not reach.
 
@@ -282,7 +289,7 @@ The card is one flat upright sheet that stands on the island beside what it spea
   what it holds of the supply against the most it holds, led by the supply's icon (fuel: a flame
   over crossed sticks); the pointer on it explains how long that lasts. Its line says 燃烧中 or
   已熄灭, else who is adding fuel or on the way (等待添柴 while it is marked); while it is out, the
-  supply's out icon stands in 朱 beside its name. Then each item that gives the supply in its cell,
+  supply's out icon stands in 缟 beside its name. Then each item that gives the supply in its cell,
   with what the island has of it in its chests and on the ground (a kind the island has none of
   faint, its count 0 in 苍). Its action is 添柴, which marks it to be fed until full, and once
   marked 取消. The supplies' icons and words are data (`packages/game/ui/data/supplies.ts`), so a
@@ -358,15 +365,16 @@ nothing the rules do not do yet.
 
 ### Alerts
 
-What is urgent about an islander stands over the head as 朱 icons, selected or not: a critical need,
-too cold, too hot, ill, or near death. They keep one fixed order and stand closer together from
-afar, never fewer. The rows of islanders standing together rise clear of each other. What is red
-decides from the rules' own lines (`packages/game/ui/Body.ts`), so the card, the head and the events
-agree.
+What puts an islander in danger stands over the head as 鹅黄 icons, selected or not: a critical
+need, too cold, too hot, ill, or near death. They keep one fixed order and stand closer together
+from afar, never fewer. What is in danger decides from the rules' own lines
+(`packages/game/ui/Body.ts`), so the card (its bars at their danger line, the illness icon beside the
+name), the head and the events agree in 鹅黄.
 
 A built facility out of what it runs on (a campfire with no fuel, one just built included) has its
-supply's out icon over it in the same 朱 and the same look, at all times while it is so, until
-someone gives it some (`packages/game/ui/Outages.ts`).
+supply's out icon over it in the alerts' place and size but in 缟: it is the island's news, not
+someone in danger. It stands at all times while it is so, until someone gives it some
+(`packages/game/ui/Outages.ts`).
 
 ### Minds unreachable
 
@@ -384,13 +392,30 @@ and the game goes on as the player last had it, paused or running.
 What the player should know runs down the right edge under the record's icon, the newest at the
 bottom (`packages/game/ui/Events.ts`).
 
-- A new one says its sentence for a few seconds, then folds to its icon; the pointer opens it again.
-  The same thing happening to several islanders is one icon with a count.
-- A click takes the camera there and selects whom it is about; the next click goes to the next.
-- What is wrong with someone goes when it is cured. A death and a finished building stay until the
-  player has looked; the record keeps them.
-- A facility out of its supply says so (火堆缺柴), one icon for all of a kind with a count, and
-  goes when each has some again. A click takes the camera there and opens its card.
+- **Four grades**, by what each asks of the player, each its colour and the brush shape round its
+  icon, so a glance tells them apart without the colour:
+
+  | Grade | Colour, shape | What | How long it stays |
+  | --- | --- | --- | --- |
+  | Loss | 朱, a ring | what cannot be undone: someone died | until looked at or cleared |
+  | Danger | 鹅黄, a triangle | someone in danger now: a critical need, too cold, too hot, ill, near death | while it is so |
+  | Feat | 石绿, a lozenge | what the islanders achieved: a building finished | until looked at or cleared, or three game hours |
+  | News | 缟, the icon alone | the island's news: a fire lit, out (熄灭了) or low on fuel (缺柴) | an hour of game time, or until cleared |
+
+- A new one says its sentence for a few seconds, then folds to its icon; the pointer opens it
+  again. A feat's sentence holds a little longer and its icon lights once as it comes, with no more
+  ceremony: nothing pops up over the scene.
+- The same thing happening to several islanders, or at several places, is one icon with a count,
+  and its sentence names them (阿青、小禾口渴; past three, 阿青、小禾等 4 人).
+- **A click is a look**: the camera flies to the first it is about and selects them (a building:
+  its card opens); each click goes on to the next. A loss or a feat goes once each of its islanders
+  or places has been looked at.
+- **A right click clears** a loss, a feat or news without a look, as strategy games do. A danger
+  cannot be cleared: it stays, gives a small shake, and goes only when what it is about is put right.
+- The column holds at most eight. Past that the oldest news goes first, then the oldest feat; a
+  loss or a danger is never pushed out.
+- What goes or is cleared stays in the record. The sentence has no hint of the clicks: the game has
+  no key hints in play.
 
 ### 近事, what just happened
 
@@ -558,7 +583,8 @@ of the interface hides. Esc or × closes it, and ←/→ step the days.
 - **River of days**: one ink drop per day, always seven in view, the rest reached by the wheel,
   brush arrows (shown only where more lie) or ←/→. Days slide in and out, and the chosen day is
   ringed. A person's river starts at their landing. Above a drop stands the day's notable
-  happening (a landing as a boat, a building as the mallet, a critical need in 朱; 蓬莱 groups
+  happening, in its grade's colour (a landing as a boat, a building as the mallet in 石绿, a
+  critical need in 鹅黄; 蓬莱 groups
   landings as N人登岛, with +N for more). Below it stand that day's weather icon and name: the kind
   that held longest that day.
 

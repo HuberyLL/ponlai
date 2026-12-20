@@ -10,13 +10,14 @@ import { iconSvg } from './Icons.ts';
 import type { UiShared } from './Shared.ts';
 import type { Space } from './Space.ts';
 
-// A building out of what it runs on: a 朱 icon over it, as over an islander's head.
+// A building out of what it runs on: a quiet 缟 icon over it, in the alerts' place and size.
 //
 // A built building that runs on a supply (sim/supply.ts; a campfire on fuel) and holds none of it
-// stands with an icon of the supply run out over it (data/supplies.ts `out`), in 朱, the way what is
-// wrong with an islander stands over the head (docs/design/ui.md, Alerts; People.ts): the same
-// alerts' look, at all times while it is so, selected or not, until someone gives it some. A campfire
-// just built is empty, so it shows at once. The events say it too (Events.ts).
+// stands with an icon of the supply run out over it (data/supplies.ts `out`), in 缟 (docs/design/ui.md,
+// Alerts): a fire out is the island's news, not someone in danger, so it takes the alerts' place and
+// size (People.ts) but none of their colour, at all times while it is so, selected or not, until
+// someone gives it some. A campfire just built is empty, so it shows at once. The events tell it as
+// news when it happens (Events.ts).
 //
 // Rules: it reads the rules' state each frame and changes nothing; it is DOM over the canvas, placed
 // on the screen at the point the camera sees (Space.ts `project`), so a paused frame's pixels never
@@ -84,7 +85,7 @@ export class Outages {
 			}
 			if ( ! m ) {
 
-				const e = el( 'div', 'pl-outage', this.root ), alerts = el( 'div', 'pl-alerts pl-sh any', e ), alert = el( 'span', 'alert', alerts );
+				const e = el( 'div', 'pl-outage', this.root ), alerts = el( 'div', 'pl-alerts pl-sh any news', e ), alert = el( 'span', 'alert', alerts );
 				alert.appendChild( iconSvg( supplyLook( supply ).out, 24, 'pl-sh' ) );
 				this.shown.set( b.id, m = { e, alert, top: this.topOf( b ), seen: frame, gone: 0 } );
 				// (placed and laid first, at its size, so it fades in)

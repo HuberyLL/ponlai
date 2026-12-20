@@ -1,51 +1,77 @@
 import * as THREE from 'three/webgpu';
+import type { SimEvent } from '../sim/events.ts';
 import { troubleIcon, troubles } from './Body.ts';
-import { buildingKind } from '../sim/registry.ts';
+import { stroke, type Point } from './Brush.ts';
 import { supplyLook, supplyWords } from './data/supplies.ts';
-import { css, el, flag, text } from './dom.ts';
+import { css, el, flag, svgEl, text } from './dom.ts';
 import type { Flight } from './Flight.ts';
 import type { Focus } from './Focus.ts';
 import { iconSvg } from './Icons.ts';
 import { lookup, onLanguage, t } from './i18n/i18n.ts';
-import { outOf } from './Outages.ts';
 import type { UiShared } from './Shared.ts';
 
-// What happens on the island that the player should know, as icons down the right edge.
+// What happens on the island that the player should know, as icons down the right edge, by grade.
 //
 // What happens on the island that the player should know (docs/design/ui.md, Events): each kind one
 // icon at the right edge, under the record's button, the newest at the bottom. A new one says its
-// sentence for SAY, then folds to its icon; the pointer on it opens it again. The same thing
-// happening to several islanders is one icon with a count. A click takes the camera there and
-// selects whom it is about; clicked again, the next of them.
+// sentence for a few seconds, then folds to its icon; the pointer on it opens it again. The same
+// thing happening to several islanders, or at several places, is one icon with a count, and its
+// sentence names them all (up to MANY).
 //
-// What is wrong with someone (Body.ts `troubles`, the icons over their heads) stands while it is so
-// and goes when it is cured; so does a building out of what it runs on (Outages.ts: a campfire out of
-// fuel), one icon for all of a kind of building, which takes the camera there and opens its card. A
-// death and a building finished (the simulation's events, sim/events.ts) stay until the player has
-// looked.
+// Each kind has a grade, by what it asks of the player, its colour (Palette.ts) and the shape round
+// its icon:
+// - loss (朱, a ring): what cannot be undone, a death. It stays until the player has looked.
+// - danger (鹅黄, a triangle): someone in danger now (Body.ts `troubles`, the icons over their
+//   heads). It stands while it is so and goes when it is cured, whatever the player does.
+// - feat (石绿, a lozenge): what the islanders achieved, a building finished. Its sentence holds a
+//   little longer and its icon lights once as it comes; it goes once looked at, or by itself after
+//   FEAT_LIFE.
+// - news (缟, the icon alone): the island's news, a fire lit, out or low on fuel. It goes by itself
+//   after NEWS_LIFE.
+// A click takes the camera to the first it is about and selects them (a building: opens its card);
+// each click goes on to the next. Once every one of a loss or a feat has been looked at, it goes. A
+// right click clears a loss, a feat or news unlooked at; a danger cannot be cleared and gives a small
+// shake. The column holds at most MOST: past it the oldest news goes first, then the oldest feat;
+// losses and dangers are never pushed out. What goes stays in the record.
+//
+// Rules: it hears the simulation's events (Game.listen) for what happened and reads the state each
+// frame only for who is in danger now and where things stand. What ages by the game (how long news
+// and a feat stay) reads the game's clock, so a paused game holds them; the sentence's few seconds
+// and the motion are the interface's own, on real time.
 
-const SAY = 6000, LEAVE = 320;
-// the kind of an entry for buildings out of their supply: this and the building's kind
-const OUT = 'out.';
-const supplyOf = ( entry: string ): string => buildingKind( entry.slice( OUT.length ) )?.runs?.supply ?? '';
+/** the four grades, in their order of weight */
+export type Grade = 'loss' | 'danger' | 'feat' | 'news';
+
+// how long a new entry says its sentence (ms), by grade; how long one leaving takes to close (ms)
+const SAY: Readonly<Record<Grade, number>> = { loss: 8000, danger: 6000, feat: 9000, news: 6000 };
+const LEAVE = 320;
+// how long news and a feat stay by themselves (game seconds: an hour, and three)
+const NEWS_LIFE = 3600, FEAT_LIFE = 3 * 3600;
+// the most entries in the column (it stays clear of the bottom right's mallet), and the most names a
+// sentence lists before it counts the rest
+const MOST = 8, MANY = 3;
 
 interface Entry {
 	kind: string;
+	grade: Grade;
 	icon: string | null;
-	alarm: boolean;
-	/** the islanders it is about (a death's: a name), or a place */
+	/** what it is about, in the order it happened: islanders, a death's islander, buildings */
 	who: string[];
 	places: Map<string, THREE.Vector3>;
+	/** a building kind, or a supply, its sentence names */
 	building?: string;
-	/** it stays until looked at */
-	stays: boolean;
+	supply?: string;
 	root: HTMLButtonElement;
 	words: HTMLElement;
 	count: HTMLElement;
 	until: number;
+	/** the tick it came or last grew at */
+	tick: number;
 	next: number;
 	gone: number;
 }
+
+const _at = new THREE.Vector3();
 
 export class Events {
 
@@ -54,8 +80,6 @@ export class Events {
 	private readonly flight: Flight;
 	private readonly root: HTMLElement;
 	private entries: Entry[] = [];
-	// where each building out of its supply stands
-	private readonly spots = new Map<string, THREE.Vector3>();
 
 	constructor( parent: Element, shared: UiShared, focus: Focus, flight: Flight ) {
 
@@ -64,22 +88,7 @@ export class Events {
 		this.flight = flight;
 		this.root = el( 'div', 'pl-events', parent );
 		this.root.setAttribute( 'role', 'log' );
-		shared.game.listen( ( e ) => {
-
-			const at = new THREE.Vector3();
-			if ( e.kind === 'died' ) {
-
-				shared.game.anchor( e.who, at );
-				this.tell( 'died', 'died', [ e.who ], { alarm: true, at } );
-
-			} else if ( e.kind === 'built' ) {
-
-				const b = shared.game.sim.state.buildings.find( ( x ) => x.id === e.building );
-				this.tell( 'built', 'build', [ e.building ], { at: b && at.set( b.x, shared.game.sim.grid.height( b.x, b.z ), b.z ), building: e.of } );
-
-			}
-
-		} );
+		shared.game.listen( ( e ) => this.hear( e ) );
 		onLanguage( () => this.entries.forEach( ( e ) => this.write( e ) ) );
 
 	}
@@ -88,50 +97,72 @@ export class Events {
 
 		for ( const e of this.entries ) e.root.remove();
 		this.entries = [];
-		this.spots.clear();
 
 	}
 
-	// something that stays until it is looked at
-	private tell( kind: string, icon: string, who: string[], { alarm = false, at, building }: { alarm?: boolean; at?: THREE.Vector3; building?: string } = {} ): void {
+	// what happened that the column tells
+	private hear( e: SimEvent ): void {
 
-		let entry = this.entries.find( ( e ) => e.kind === kind && e.stays && e.gone === 0 );
-		if ( ! entry ) this.entries.push( entry = this.entry( kind, icon, alarm, true ) );
-		for ( const id of who ) {
+		const sim = this.shared.game.sim;
+		const spot = ( id: string ) => {
 
-			if ( ! entry.who.includes( id ) ) entry.who.push( id );
-			if ( at ) entry.places.set( id, at );
+			const b = sim.state.buildings.find( ( x ) => x.id === id );
+			return b ? new THREE.Vector3( b.x, sim.grid.height( b.x, b.z ), b.z ) : undefined;
+
+		};
+		switch ( e.kind ) {
+
+			case 'died': this.tell( 'died', 'loss', 'died', e.who, e.tick, new THREE.Vector3( e.at.x, sim.grid.height( e.at.x, e.at.z ), e.at.z ) ); break;
+			case 'built': this.tell( 'built', 'feat', 'build', e.building, e.tick, spot( e.building ), { building: e.of } ); break;
+			case 'started': case 'stopped': case 'low': {
+
+				// (a fire lit again is no longer out or low; one out is no longer low)
+				const over = e.kind === 'started' ? [ 'stopped', 'low' ] : e.kind === 'stopped' ? [ 'started', 'low' ] : [];
+				for ( const x of this.entries ) if ( x.gone === 0 && x.supply === e.supply && over.some( ( k ) => x.kind === `${ k }.${ e.supply }` ) ) this.drop( x, e.building );
+				const look = supplyLook( e.supply );
+				this.tell( `${ e.kind }.${ e.supply }`, 'news', e.kind === 'started' ? look.icon : look.out, e.building, e.tick, spot( e.building ), { building: e.of, supply: e.supply } );
+				break;
+
+			}
 
 		}
-		entry.building = building;
-		entry.next = 0;
+
+	}
+
+	// something that happened: a new entry of its kind, or one more in the entry there is
+	private tell( kind: string, grade: Grade, icon: string, who: string, tick: number, at: THREE.Vector3 | undefined, words: { building?: string; supply?: string } = {} ): void {
+
+		let entry = this.entries.find( ( e ) => e.kind === kind && e.gone === 0 );
+		if ( ! entry ) this.entries.push( entry = this.entry( kind, grade, icon ) );
+		if ( ! entry.who.includes( who ) ) entry.who.push( who );
+		if ( at ) entry.places.set( who, at );
+		Object.assign( entry, words );
+		entry.tick = tick;
 		this.say( entry );
+		this.crowd();
+
+	}
+
+	// one it was about is no longer so (a fire lit again): out of its entry, which goes once empty
+	private drop( e: Entry, who: string ): void {
+
+		if ( ! e.who.includes( who ) ) return;
+		e.who = e.who.filter( ( x ) => x !== who );
+		if ( e.who.length === 0 ) this.leave( e );
+		else this.write( e );
 
 	}
 
 	update(): void {
 
-		const now = this.shared.now, { sim } = this.shared.game;
-		// what is wrong with whom
-		const wrong = new Map<string, string[]>();
-		for ( const v of sim.state.villagers ) for ( const x of troubles( v ) ) wrong.set( x, [ ...wrong.get( x ) ?? [], v.id ] );
-		// which buildings are out of what they run on (Outages.ts), by their kind
-		const out = new Set<string>();
-		for ( const b of sim.state.buildings ) {
-
-			if ( outOf( b ) === null ) continue;
-			const kind = `${ OUT }${ b.kind }`;
-			wrong.set( kind, [ ...wrong.get( kind ) ?? [], b.id ] );
-			out.add( b.id );
-			if ( ! this.spots.has( b.id ) ) this.spots.set( b.id, new THREE.Vector3( b.x, sim.grid.height( b.x, b.z ), b.z ) );
-
-		}
-		for ( const id of this.spots.keys() ) if ( ! out.has( id ) ) this.spots.delete( id );
-		for ( const [ kind, who ] of wrong ) {
+		const now = this.shared.now, { sim } = this.shared.game, tick = sim.state.systems.clock.tick;
+		// who is in danger of what, now
+		const danger = new Map<string, string[]>();
+		for ( const v of sim.state.villagers ) for ( const x of troubles( v ) ) danger.set( x, [ ...danger.get( x ) ?? [], v.id ] );
+		for ( const [ kind, who ] of danger ) {
 
 			let entry = this.entries.find( ( e ) => e.kind === kind && e.gone === 0 );
-			if ( ! entry ) this.entries.push( entry = this.entry( kind, kind.startsWith( OUT ) ? supplyLook( supplyOf( kind ) ).out : troubleIcon( kind ), true, false ) );
-			for ( const id of who ) if ( this.spots.has( id ) ) entry.places.set( id, this.spots.get( id )! );
+			if ( ! entry ) this.entries.push( entry = this.entry( kind, 'danger', troubleIcon( kind ) ) );
 			if ( who.join() === entry.who.join() ) continue;
 			const more = who.some( ( id ) => ! entry.who.includes( id ) );
 			entry.who = who;
@@ -141,7 +172,12 @@ export class Events {
 		}
 		for ( const e of this.entries ) {
 
-			if ( ! e.stays && ! wrong.has( e.kind ) && e.gone === 0 ) this.leave( e );
+			if ( e.gone === 0 ) {
+
+				const life = e.grade === 'news' ? NEWS_LIFE : e.grade === 'feat' ? FEAT_LIFE : Infinity;
+				if ( ( e.grade === 'danger' && ! danger.has( e.kind ) ) || tick - e.tick > life ) this.leave( e );
+
+			}
 			flag( e.root, 'said', now < e.until );
 			if ( e.gone > 0 && now > e.gone ) e.root.remove();
 
@@ -150,18 +186,44 @@ export class Events {
 
 	}
 
-	private entry( kind: string, icon: string | null, alarm: boolean, stays: boolean ): Entry {
+	// past MOST, the oldest news goes, then the oldest feat
+	private crowd(): void {
 
-		const root = el( 'button', `pl-event${ alarm ? ' alarm' : '' }`, this.root );
+		for ( const grade of [ 'news', 'feat' ] as const ) {
+
+			const live = this.entries.filter( ( e ) => e.gone === 0 );
+			let over = live.length - MOST;
+			for ( const e of live ) if ( over > 0 && e.grade === grade ) {
+
+				this.leave( e );
+				over --;
+
+			}
+
+		}
+
+	}
+
+	private entry( kind: string, grade: Grade, icon: string | null ): Entry {
+
+		const root = el( 'button', `pl-event ${ grade }`, this.root );
 		root.type = 'button';
 		const words = el( 'span', 'words', root ), face = el( 'span', 'face', root );
-		face.appendChild( iconSvg( icon, 26, 'pl-sh' ) );
+		const shape = SHAPES[ grade ];
+		if ( shape ) svgEl( 'path', { d: shape, fill: 'currentColor' }, svgEl( 'svg', { class: 'grade pl-sh', viewBox: '0 0 44 44', width: 44, height: 44, 'aria-hidden': 'true' }, face ) );
+		face.appendChild( iconSvg( icon, grade === 'news' ? 24 : 20, 'pl-sh icon' ) );
 		const count = el( 'span', 'count pl-num', face );
-		const entry: Entry = { kind, icon, alarm, who: [], places: new Map(), stays, root, words, count, until: 0, next: 0, gone: 0 };
+		const entry: Entry = { kind, grade, icon, who: [], places: new Map(), root, words, count, until: 0, tick: this.shared.game.sim.state.systems.clock.tick, next: 0, gone: 0 };
 		root.addEventListener( 'click', ( e ) => {
 
 			this.look( entry );
 			if ( e.detail > 0 ) root.blur();
+
+		} );
+		root.addEventListener( 'contextmenu', ( e ) => {
+
+			e.preventDefault();
+			this.clear( entry );
 
 		} );
 		requestAnimationFrame( () => flag( root, 'in', true ) );
@@ -171,30 +233,43 @@ export class Events {
 
 	private say( e: Entry ): void {
 
-		e.until = this.shared.now + SAY;
+		e.until = this.shared.now + SAY[ e.grade ];
 		this.write( e );
+		// (a feat's icon lights once as it comes or grows)
+		if ( e.grade === 'feat' ) {
+
+			flag( e.root, 'lit', false );
+			void e.root.offsetWidth;
+			flag( e.root, 'lit', true );
+
+		}
 
 	}
 
 	private write( e: Entry ): void {
 
-		if ( e.kind.startsWith( OUT ) ) {
+		const shared = this.shared, n = e.who.length;
+		let said: string;
+		if ( e.supply !== undefined ) said = supplyWords( e.supply, e.kind.startsWith( 'low.' ) ? 'event' : e.kind.slice( 0, e.kind.indexOf( '.' ) ), { building: this.buildings( e ) } );
+		else if ( e.grade === 'feat' ) said = t( 'event.built', { building: this.buildings( e ) } );
+		else {
 
-			// (a kind of building's: its name, with how many are out)
-			const said = supplyWords( supplyOf( e.kind ), 'event', { building: this.shared.buildingName( e.kind.slice( OUT.length ) ) } );
-			text( e.words, said );
-			e.root.setAttribute( 'aria-label', said );
-			text( e.count, e.who.length > 1 ? String( e.who.length ) : '' );
-			return;
+			const names = e.who.map( ( id ) => shared.personName( id ) );
+			const who = n > MANY ? t( 'event.many', { who: names.slice( 0, MANY - 1 ).join( t( 'list.and' ) ), count: n } ) : names.join( t( 'list.and' ) );
+			said = lookup( `event.need.${ e.kind }`, '', { who } ) || lookup( `event.${ e.kind }`, who, { who } );
 
 		}
-		const names = e.who.map( ( id ) => this.shared.personName( id ) ), n = names.length;
-		const who = n > 2 ? t( 'event.many', { who: names[ 0 ], count: n } ) : names.join( t( 'list.and' ) );
-		const values = { who, building: e.building ? this.shared.buildingName( e.building ) : '' };
-		const said = lookup( `event.need.${ e.kind }`, '', values ) || lookup( `event.${ e.kind }`, who, values );
 		text( e.words, said );
 		e.root.setAttribute( 'aria-label', said );
 		text( e.count, n > 1 ? String( n ) : '' );
+
+	}
+
+	// the buildings an entry names, each kind once (a feat's: the kinds finished; news: the kind)
+	private buildings( e: Entry ): string {
+
+		const sim = this.shared.game.sim, kinds = e.who.map( ( id ) => sim.state.buildings.find( ( b ) => b.id === id )?.kind ?? e.building ?? '' );
+		return [ ...new Set( kinds ) ].map( ( k ) => this.shared.buildingName( k ) ).join( t( 'list.and' ) );
 
 	}
 
@@ -207,16 +282,32 @@ export class Events {
 
 	}
 
-	// take the camera to the next of those it is about
+	// a right click: gone unlooked at, but a danger, which shakes a little and stays
+	private clear( e: Entry ): void {
+
+		if ( e.gone > 0 ) return;
+		if ( e.grade !== 'danger' ) {
+
+			this.leave( e );
+			return;
+
+		}
+		flag( e.root, 'nope', false );
+		void e.root.offsetWidth;
+		flag( e.root, 'nope', true );
+
+	}
+
+	// take the camera to the next of those it is about; a loss or a feat goes once each was looked at
 	private look( e: Entry ): void {
 
-		const id = e.who[ e.next % Math.max( e.who.length, 1 ) ], at = new THREE.Vector3();
+		const id = e.who[ e.next % Math.max( e.who.length, 1 ) ];
 		e.next ++;
 		const { game } = this.shared;
-		if ( id !== undefined && game.sim.villager( id ) && game.anchor( id, at ) ) {
+		if ( id !== undefined && game.sim.villager( id ) && game.anchor( id, _at ) ) {
 
-			at.y += 0.9;
-			this.flight.go( at );
+			_at.y += 0.9;
+			this.flight.go( _at );
 			const s = this.focus.subject( 'person', id );
 			if ( this.focus.selected?.key !== s.key ) this.focus.select( s );
 
@@ -232,8 +323,52 @@ export class Events {
 			}
 
 		}
-		if ( e.stays && e.next >= e.who.length ) this.leave( e );
+		if ( ( e.grade === 'loss' || e.grade === 'feat' ) && e.next >= e.who.length ) this.leave( e );
 
 	}
 
 }
+
+// The shape round a grade's icon, one brush stroke round it in a 44 px square that closes where it
+// began: a loss's ring, a danger's triangle, a feat's lozenge; news has none.
+function round( corners: readonly Point[] | null, width: number ): string {
+
+	const points: Point[] = [];
+	if ( corners === null ) {
+
+		// a ring, from a little left of the top round past it, as an ensō closes
+		for ( let i = 0; i <= 52; i ++ ) {
+
+			const a = - Math.PI * 0.62 + i / 48 * Math.PI * 2;
+			points.push( { x: 22 + 17.5 * Math.cos( a ), y: 22 + 17.5 * Math.sin( a ) } );
+
+		}
+
+	} else {
+
+		// along each side, bowed out a hair, and on past the first corner
+		const n = corners.length;
+		for ( let k = 0; k <= n; k ++ ) {
+
+			const a = corners[ k % n ], b = corners[ ( k + 1 ) % n ];
+			const nx = b.y - a.y, ny = a.x - b.x, l = Math.hypot( nx, ny ) || 1, steps = k === n ? 3 : 8;
+			for ( let i = 0; i < steps; i ++ ) {
+
+				const s = i / 8, bow = Math.sin( Math.PI * s ) * 0.8;
+				points.push( { x: a.x + ( b.x - a.x ) * s + nx / l * bow, y: a.y + ( b.y - a.y ) * s + ny / l * bow } );
+
+			}
+
+		}
+
+	}
+	return stroke( points, width, { entry: 0.08, exit: 0.1, start: 0.45, end: 0.2, swell: 0.12 } ).d;
+
+}
+
+const SHAPES: Readonly<Record<Grade, string | null>> = {
+	loss: round( null, 2.6 ),
+	danger: round( [ { x: 22, y: 3.5 }, { x: 40.5, y: 37 }, { x: 3.5, y: 37 } ], 2.4 ),
+	feat: round( [ { x: 22, y: 2.5 }, { x: 41.5, y: 22 }, { x: 22, y: 41.5 }, { x: 2.5, y: 22 } ], 2.4 ),
+	news: null,
+};
