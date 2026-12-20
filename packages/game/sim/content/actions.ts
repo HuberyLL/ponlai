@@ -133,7 +133,7 @@ const one = ( args: Record<string, string>, more: Omit<ActivityChoice, 'args'> =
 
 register( { activities: [
 	{
-		id: 'approach', args: [ 'place', 'item' ],
+		id: 'approach', args: [ 'place', 'item' ], goes: true,
 		content: ( { place, item } ) => place === GROUND ? `${ GROUND }:${ item }` : place,
 		pool: ( p ) => [
 			...p.seen.filter( isBuilding ).map( ( s ) => one( { place: s.place } ) ),

@@ -31,7 +31,8 @@ import { ModelError } from './ModelError.ts';
 //   mark; then `shared`, the chat of everyone (every islander's alike too, and it only grows, a
 //   block a message), with a mark on its last block and on the one LOOK_BACK before it, so a waking
 //   reads what another islander's waking kept; then `kept`, each islander's own beginning that only
-//   grows (who he is, then what happened, a block a line), with a mark on its last block; then
+//   grows (who he is and his diary, then what happened, a block a line; a new diary entry, a day's
+//   few, is the one change in it), with a mark on its last block; then
 //   `prompt`, what changes each time. It keeps a beginning for five minutes from when it was last
 //   read.
 //

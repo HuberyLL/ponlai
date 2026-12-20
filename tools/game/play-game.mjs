@@ -661,7 +661,7 @@ function talk( { who, tick } ) {
 // what the game did with it
 const events = [];
 let acting = null;
-const DEEDS = new Set( [ 'chose', 'said', 'reacted', 'voided', 'planned', 'wrote', 'pooled', 'outcome' ] );
+const DEEDS = new Set( [ 'chose', 'said', 'reacted', 'voided', 'planned', 'wrote', 'pooled', 'jotted', 'merged', 'noted', 'unnoted', 'overran', 'misnamed', 'outcome' ] );
 // what each question in flight was put as and took, by islander and line (the agent's `asked`)
 const told = new Map();
 let spent = 0, stopped = null;

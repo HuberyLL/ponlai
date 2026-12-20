@@ -180,6 +180,7 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | How often small scenes come out as hoped with the islanders' brain | `tools/game/play-cards.mjs` |
 | An islander's body: attributes, abilities, states, health and causes of death | `tools/game/verify-islanders.mjs` |
 | Who can fall asleep, how much a sleep gives back, and whether one long sleep a day pays best | `tools/game/verify-sleep.mjs` |
+| What an islander remembers past its recent events: its diary, its notes, and being told what it is about to forget | `tools/game/verify-memory.mjs` |
 | The game's weather as a rule: the render pipeline's chain taken alike, the forecast coming true, the weather and the air the same after a load, the air through a front, the record's skies | `tools/game/verify-weather-rules.mjs` |
 | Whether the game's page shows the rules' weather as its clock runs, and holds a weather the address sets | `tools/game/verify-game-sky.mjs` |
 | The items' weights: the load limit by strength and states, the walk a load slows, the bag's and the chest's capacity in kilograms, putting down, the piles on the ground, what the dead carried | `tools/game/verify-items.mjs` |

@@ -98,8 +98,20 @@ export type SimEvent = Named & (
 	| { kind: 'planned'; tick: number; who: EntityId; text: string }
 	/** an islander's mind wrote one of its documents (mind.ts) */
 	| { kind: 'wrote'; tick: number; who: EntityId; document: keyof Documents }
-	/** what its mind wrote was too long to keep, and the old text stands: a document, or the intent */
-	| { kind: 'overran'; tick: number; who: EntityId; document?: keyof Documents }
+	/** what its mind wrote was too long to keep, and the old text stands: a document, or the intent;
+	 * or of its memory (mind.ts): a diary entry that did not fit (`room`, the characters left in the
+	 * diary; `size`, the entry's; `text`, the entry word for word, unless it is longer than a whole
+	 * diary), a merge that still left it too long, a note too long (`about`) */
+	| { kind: 'overran'; tick: number; who: EntityId; document?: keyof Documents; memory?: 'diary' | 'merge' | 'note'; about?: string; text?: string; room?: number; size?: number }
+	/** its mind wrote a few lines in its diary (mind.ts `diary`) */
+	| { kind: 'jotted'; tick: number; who: EntityId; text: string }
+	/** its mind made the diary's days up to `through` one account of earlier days (mind.ts `merge`) */
+	| { kind: 'merged'; tick: number; who: EntityId; through: number }
+	/** its mind wrote (`cleared`: emptied) its note of a content (mind.ts `note`) */
+	| { kind: 'noted'; tick: number; who: EntityId; about: string; cleared?: true }
+	/** its mind wrote a note of something by a name nobody or nothing has, as it wrote it, or of one
+	 * no longer there (`gone`: dead, or a note's content since gone) */
+	| { kind: 'unnoted'; tick: number; who: EntityId; about: string; gone?: true }
 	/** its mind was woken and has answered, whatever came of it; `failed`: it gave no answer (an
 	 * error, no answer in time), and what was asked of it is dropped */
 	| { kind: 'thought'; tick: number; who: EntityId; failed?: true }

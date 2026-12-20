@@ -537,9 +537,11 @@ An islander perceives what a person would, not the world's state:
 What happens reaches an islander by one of five ways (`packages/game/sim/senses.ts`): it is their
 own (their body, what they were doing), it is handed to them, it is written in their chat with the
 player, it happens in sight (20 m), or everyone knows it (what the player places and marks). Each is
-kept in their recent events, about a day of them (240); past that the oldest 40 go together. Some
-have their body decide again ([When the body decides](#when-the-body-decides)). The chat of
-everyone is read as a chat, not kept as events ([Chats](#chats)).
+kept in their recent events, about a day of them (240); past that the oldest 40 go together. Once
+that is fewer than 40 events away, their mind reads up to what time the events that go next reach;
+it is only told, and nobody thinks for it. Some have their body decide again
+([When the body decides](#when-the-body-decides)). The chat of everyone is read as a chat, not kept
+as events ([Chats](#chats)).
 
 - What others did in sight with what is everyone's (a store, a fire, a site, a hand-over) is kept,
   with its numbers.
@@ -566,10 +568,27 @@ Each islander keeps, and the save with them (`packages/game/sim/mind.ts`):
 - What they mean to do now: up to 600 characters in their own words, which the body reads at every
   decision. Nothing counts or checks it.
 - The rows of their action pool they have disabled, until they enable them again.
+- A diary: a few lines at a time, each stamped with the day it was written, after one account of
+  earlier days. It holds 1,200 characters, the account included. A line that does not fit is
+  refused, and the islander is told how much room was left and how long the line was, and is given
+  it back word for word unless it is longer than a whole diary. Nothing makes room for it: the mind
+  makes room itself, by merging the entries up to a day it names into a new account of earlier
+  days, which replaces the old one and those entries. The mind reads the whole diary every time it
+  thinks.
+- Notes: a line or two, up to 100 characters, of one person (an islander or the player), place or
+  thing each; writing one again replaces it, writing it empty strikes it out, even once what it is
+  of is gone; a new note of the dead, or of what a note was of and is gone, is refused as such. The
+  mind reads a note only while what it is of is at hand: the person in sight, writing a message it
+  has not read yet or named in one, the place stood at (a resource of the land by its kind too),
+  the thing carried or one it can do something with where it stands. It reads at most 400
+  characters of notes at once: first those at hand, nearest first whatever they are (as near, the
+  latest written first), then those in what it has still to read, the latest message first.
 
-What does not fit is not kept, the old text stands, and the islander knows it.
+What does not fit is not kept, the old text stands, and the islander knows it. Nothing chooses what
+they write down or when: what they did not write down goes with their recent events.
 
-Only a mind writes messages, intends, writes documents and changes the pool.
+Only a mind writes messages, intends, writes documents, its diary and notes, and changes the pool.
+The player reads all of it and changes none of it.
 
 ### When the body decides
 
@@ -613,8 +632,9 @@ going on with the one in hand, or thinking, and it reads what it means to do, th
 that happened and how things are now. The mind is a language model, asked when the body chooses to
 think or when the player writes to the islander; it answers with calls of its tools: write a message
 in a chat or react to one, rewrite what it means to do, disable or enable rows of its action pool,
-rewrite a document. It reads the chat of everyone as every islander reads it, word for word, so the
-vendor can keep it for all of them. Each islander may have a language model of their own.
+rewrite a document, write in its diary or merge its days, write a note. It reads the chat of
+everyone as every islander reads it, word for word, so the vendor can keep it for all of them. Each
+islander may have a language model of their own.
 
 - Nothing in the code prefers one action to another, and no rule chooses for the islander.
 - Everything the models read is in the first person, in the islander's own words and the language
@@ -656,4 +676,3 @@ They know no time of day, keep no stock, and neither write, give, think nor inte
 
 - How a storm is announced, and how much warning the player gets.
 - How a new islander arrives, and births.
-- What an islander remembers beyond the recent events and what they write themself.

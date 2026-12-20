@@ -514,6 +514,10 @@ const parts = {
 			thought: [ { who }, [ 'v' ], [ 'v' ] ],
 			pooled: [ { who, rows: [ 'self' ], on: false }, [ 'v' ], [] ],
 			misnamed: [ { who, rows: [ 'x' ], on: false }, [ 'v' ], [] ],
+			jotted: [ { who, text: 'x' }, [ 'v' ], [] ],
+			merged: [ { who, through: 1 }, [ 'v' ], [] ],
+			noted: [ { who, about: 'player' }, [ 'v' ], [] ],
+			unnoted: [ { who, about: 'x' }, [ 'v' ], [] ],
 			chose: [ { who, does: 'repose', args: {} }, [], [] ],
 			gathered: [ { who, place: 'pine:1,1', action: 'fell', item: 'log', count: 1, units: 1 }, [], [] ],
 			unanswered: [ { who, line: 'choice', reason: 'none' }, [], [] ],
@@ -920,7 +924,7 @@ const parts = {
 
 		const sim = game( m ), [ v ] = sim.state.villagers, slow = new Slow();
 		const does = ( tool, args ) => m.act( sim, v.id, [ { tool, args } ], 'mind' )[ 0 ];
-		assert.deepEqual( v.mind, { model: '', documents: { self: '', origin: '', aim: '' }, intent: '', disabled: [] }, 'a mind starts with nothing written' );
+		assert.deepEqual( v.mind, { model: '', documents: { self: '', origin: '', aim: '' }, intent: '', disabled: [], diary: { earlier: '', entries: [] }, notes: {} }, 'a mind starts with nothing written' );
 		for ( const document of m.DOCUMENTS ) assert.equal( does( 'write', { document, text: `${ document }\nof mine` } ).ok, true );
 		assert.equal( does( 'write', { document: 'self', text: '字'.repeat( m.DOCUMENT_MOST + 1 ) } ).ok, false, 'a document too long is refused' );
 		assert.equal( v.mind.documents.self, 'self\nof mine', 'whole, the old kept' );
