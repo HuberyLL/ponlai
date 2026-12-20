@@ -38,7 +38,7 @@ import type { EntityId, Items } from './sim/types.ts';
 // The player's interface is 蜃光 (ui/GameUi.ts, docs/design/ui.md): the top row (day and time, pause and play,
 // the weather and its forecast, the island's stock, the record), the cards, the islanders' marks, the
 // speak bar, the build bar (which hands a building the simulation knows to the placement in the
-// scene, Placement.ts) and the record (沧海录), whose history the session keeps. The debug panel's Game folder (GameDebug.ts) and
+// scene, Placement.ts) and the record (纪事), whose history the session keeps. The debug panel's Game folder (GameDebug.ts) and
 // the methods below, reached from the console as window.__PONLAI__.game, drive the rest. The
 // simulation's clock sets the time of day; the app's sky follows it, so pausing the game stops the
 // sky with it. The weather is the rules' (sim/weather.ts): each frame the app's weather shows the
@@ -67,7 +67,8 @@ import type { EntityId, Items } from './sim/types.ts';
 // stands again, and a pine growing back stands at its size.
 //
 // URL options: hour (start hour, default 8), paused (start paused), load (resume the saved game),
-// new (start a new game), autosave (on, off), dayLength (real seconds per game day at 1x); see
+// new (start a new game), autosave (on, off), dayLength (real seconds per game day at 1x),
+// scriptedMinds (the dev server's islanders speak and think from a script); see
 // docs/reference/url-options.md.
 //
 // Rules: under `?review` the app stays the art-review scene, unchanged. The game follows
@@ -200,6 +201,9 @@ export class Game {
 		const fresh = context.params.has( 'new' );
 		game.resumed = saved !== null || fresh;
 		await game.begin( sim, saved?.record );
+		// (the dev server's islanders may speak and think from a script: ScriptedMinds.ts; inside the
+		// build's switch, so a player's build drops the import and the script's lines)
+		if ( import.meta.env.DEV && context.params.has( 'scriptedMinds' ) ) game.setAgent( new ( await import( './ScriptedMinds.ts' ) ).ScriptedMinds() );
 		if ( fresh && game.keeps ) game.autosave();
 		if ( game.keeps ) {
 
@@ -273,7 +277,8 @@ export class Game {
 	private constructor( context: GameContext ) {
 
 		this.context = context;
-		this.minds = livesMinds( context.params, context.page ) ? new LiveMinds( { ...context.minds, paid: context.page.development, chosen: () => this.settings.choice( 'model' ), changed: ( down ) => this.mindsChanged( down ) } ) : null;
+		// (a dev server's page whose islanders speak from a script asks no model)
+		this.minds = livesMinds( context.params, context.page ) && ! ( import.meta.env.DEV && context.params.has( 'scriptedMinds' ) ) ? new LiveMinds( { ...context.minds, paid: context.page.development, chosen: () => this.settings.choice( 'model' ), changed: ( down ) => this.mindsChanged( down ) } ) : null;
 		this.session = new Session( { ...recordInput( context.island, context.land, context.grids, context.height ), world: context.world, island: context.island, version: context.islandVersion }, this.minds?.brain ?? new StandInAgent() );
 		this.keeps = keepsSave( context.params );
 		const slot = this.slotOf( readSlot() );
@@ -290,7 +295,7 @@ export class Game {
 
 	}
 
-	/** The island's record (沧海录): what happened since the simulation was installed (Chronicle.ts). */
+	/** The island's record (纪事): what happened since the simulation was installed (Chronicle.ts). */
 	get record(): Chronicle {
 
 		return this.session.record;
@@ -629,6 +634,13 @@ export class Game {
 	hears( id: EntityId ): boolean {
 
 		return this.session.hears( id );
+
+	}
+
+	/** Whether an islander is asleep (sim/senses.ts `isAware`): words to them go unheard. */
+	asleep( id: EntityId ): boolean {
+
+		return this.session.talkStatus().asleep.includes( id );
 
 	}
 

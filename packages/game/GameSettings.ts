@@ -20,6 +20,7 @@ export const GAME_SETTINGS = {
 	new: { type: 'switch', default: 'off', about: 'starts a new game' },
 	autosave: { type: 'choice', default: 'on, off in an automated browser', values: [ 'on', 'off' ], about: 'whether the app keeps the save itself' },
 	lang: { type: 'text', default: 'the player\'s choice, else zh-CN', about: 'the interface\'s language (`zh-CN`, `en`)' },
+	scriptedMinds: { type: 'switch', default: 'off', about: 'the dev server only: the islanders speak and think from a script, with no model' },
 } as const satisfies SettingsTable;
 
 /** The game's option names, beside the render pipeline's. */

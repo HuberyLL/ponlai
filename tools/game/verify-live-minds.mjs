@@ -17,6 +17,11 @@
 // - forget: what the islanders of a game read and answered is forgotten with a new game or a load,
 //   an answer to the game before that comes later included.
 // - paid: a paid tier's models are offered and chosen only where the host says.
+// - build: what only the dev server may run (DEV_ONLY: the minds' panel, the scripted minds, which
+//   would ask nothing of a model but whose script and lines are no player's) is imported only under
+//   a condition that opens with `import.meta.env.DEV &&` and has no `||`, so a player's build, where
+//   the bundler knows the condition false, drops the import and the module's chunk. Read from the
+//   source, no build made.
 // Each part has planted faults (tools/game/planted-faults.mjs).
 //
 // Usage:
@@ -51,7 +56,20 @@ const FAULTS = [
 	[ 'forget', 'LiveMinds.ts', 'this.told.clear();', '', /forgotten/ ],
 	[ 'paid', 'LiveMinds.ts', '( this.options.paid || ! PAID_MODELS.includes( id ) )', 'true', /paid tier/ ],
 	[ 'paid', 'LiveMinds.ts', 'if ( ! this.options.paid && PAID_MODELS.includes( id ) ) return DEFAULT_MODEL;', '', /paid tier/ ],
+	[ 'build', 'Game.ts', 'if ( import.meta.env.DEV && context.params.has( \'scriptedMinds\' ) )', 'if ( ( import.meta.env.DEV || context.params.has( \'debug\' ) ) && context.params.has( \'scriptedMinds\' ) )', /ScriptedMinds/ ],
+	[ 'build', 'GameDebug.ts', 'if ( import.meta.env.DEV && ! this.minds && on ) {', 'if ( ! this.minds && on ) {', /MindsPanel/ ],
 ];
+
+// the modules only the dev server may load, and the file of packages/game/ that imports each
+const DEV_ONLY = [ [ 'Game.ts', 'ScriptedMinds.ts' ], [ 'GameDebug.ts', 'MindsPanel.ts' ] ];
+
+// a file of packages/game/ as it reads, or with the planted fault n in it
+const source = ( file, n ) => {
+
+	const text = readFileSync( new URL( `../../packages/game/${ file }`, import.meta.url ), 'utf8' );
+	return n !== undefined && FAULTS[ n ][ 1 ] === file ? text.replace( FAULTS[ n ][ 2 ], () => FAULTS[ n ][ 3 ] ) : text;
+
+};
 
 // the files that read the player's pause to put it back, and what they must read
 const READERS = [ 'front/Front.ts', 'ui/Record.ts' ];
@@ -256,6 +274,23 @@ const parts = {
 		assert.equal( minds.told.size, 0, 'an answer to the game before is not kept' );
 		assert.ok( minds.dollars > 0.0015, 'what it cost is counted all the same' );
 		return 'forgotten with a new game or a load, an answer to the game before included';
+
+	},
+
+	build: async ( r, n ) => {
+
+		for ( const [ file, module ] of DEV_ONLY ) {
+
+			const lines = source( file, n ).split( '\n' ), at = lines.flatMap( ( line, i ) => line.includes( `import( './${ module }' )` ) ? [ i ] : [] );
+			assert.equal( at.length, 1, `${ file } imports ${ module } once` );
+			// the nearest `if (` at or above the import, and its condition up to the line's end
+			let i = at[ 0 ];
+			while ( i >= 0 && ! /\bif \(/.test( lines[ i ] ) ) i --;
+			const condition = i < 0 ? '' : lines[ i ].slice( lines[ i ].search( /\bif \(/ ) );
+			assert.ok( /^if \( import\.meta\.env\.DEV && /.test( condition ) && ! condition.includes( '||' ), `${ module } is imported only under import.meta.env.DEV && (no ||), so a player's build drops it: ${ condition.trim() || 'no condition' }` );
+
+		}
+		return `${ DEV_ONLY.map( ( [ , module ] ) => module ).join( ', ' ) } imported only under the dev server's switch`;
 
 	},
 

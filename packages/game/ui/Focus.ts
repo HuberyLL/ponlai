@@ -18,6 +18,11 @@ import type { UiShared } from './Shared.ts';
 // click selects it, and its light grows to the full one. What cannot be used (the meadow's plants, a
 // wall) answers nothing.
 //
+// A selected islander is also the one the player's words go to (UiShared `listeners`): a click on an
+// islander makes them the only listener, a click on anything else or on nothing leaves none (the
+// words go to everyone). Shift and a click on an islander adds them to the listeners, or takes them
+// out; the card is the last one clicked's (out: the last listener left's).
+//
 // There is no wait before a thing answers: a pointer crossing a wood lights each tree it passes. With
 // whole patches, and picking by the plants' shapes, what lights up is what lies under the pointer, so a
 // crossing reads as the pointer's trail, where a wait would read as lag on every other move.
@@ -114,7 +119,8 @@ export class Focus {
 			this.pointer = { x: e.clientX, y: e.clientY };
 			if ( ! down || e.button !== 0 || Math.hypot( e.clientX - down.x, e.clientY - down.y ) >= CLICK_SLOP || ! this.able() ) return;
 			const hit = this.pick( e.clientX, e.clientY );
-			this.select( hit && hit.key !== this.selected?.key ? hit : null );
+			if ( e.shiftKey && hit?.kind === 'person' ) this.select( hit, true );
+			else this.select( hit && hit.key !== this.selected?.key ? hit : null );
 
 		} );
 
@@ -148,8 +154,24 @@ export class Focus {
 
 	}
 
-	select( subject: Subject | null ): void {
+	/** Selects what is given (null: nothing), its islander the only listener; with `adding`, an
+	 * islander is added to the listeners, or taken out (the card then the last listener left's). */
+	select( subject: Subject | null, adding = false ): void {
 
+		const listeners = this.shared.listeners;
+		if ( adding && subject?.kind === 'person' ) {
+
+			const i = listeners.indexOf( subject.id );
+			if ( i < 0 ) listeners.push( subject.id );
+			else {
+
+				listeners.splice( i, 1 );
+				subject = listeners.length > 0 ? this.subject( 'person', listeners[ listeners.length - 1 ] ) : null;
+
+			}
+
+		} else if ( subject?.kind === 'person' ) this.shared.listeners = [ subject.id ];
+		else this.shared.listeners = [];
 		if ( subject?.key === this.selected?.key ) return;
 		this.selected = subject;
 		this.shared.selected = subject?.kind === 'person' ? subject.id : null;

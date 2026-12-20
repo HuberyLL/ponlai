@@ -20,7 +20,8 @@
 //   the original.
 // - The save file (packages/game/save.ts): the simulation and its record read back as written, a
 //   record restored from a save that keeps the entries the original keeps, a game resumed at its
-//   start included; the world the save names (seed, size, the version of the generator that made its
+//   start included; a save of this format without the record's newer kinds of entry and optional
+//   fields read back as written and played on; the world the save names (seed, size, the version of the generator that made its
 //   land) and its island's record, read back as written and read only by a session on that world
 //   and island, which keeps a saved island's generator version; the file's name; a save from before
 //   the island was saved (format 29) read where its generator is this build's, a saved island
@@ -261,6 +262,24 @@ const slotOf = ( value ) => inspectSave( typeof value === 'string' || value === 
 	watch( again, 2 * 24 * HOUR );
 	assert.equal( again.sim.save(), sim.save() );
 	assert.equal( JSON.stringify( again.record.save() ), JSON.stringify( record.save() ), 'a restored record keeps the entries the original keeps' );
+
+	// a save of this format from before the record's newer kinds and optional fields (an islander's
+	// own life: its deeds, intents, diary, notes, documents and pool; a reaction; how many times a
+	// deed was done in a row): no new format, so it is read as it is and plays on (save.ts, Rules)
+	{
+
+		const NEWER = [ 'reacted', 'planned', 'jotted', 'merged', 'noted', 'wrote', 'pooled', 'did' ];
+		const old = JSON.parse( session.save( VERSION ) );
+		assert.ok( old.record.entries.some( ( e ) => NEWER.includes( e.kind ) ), 'the game played holds entries of the newer kinds, to take out' );
+		old.record.entries = old.record.entries.filter( ( e ) => ! NEWER.includes( e.kind ) ).map( ( { args, rows, on, cleared, failed, ...e } ) => e );
+		const text = JSON.stringify( old ), reader = new Session( input, new StandInAgent() ), read = reader.read( text );
+		reader.install( read.sim, read.record );
+		reader.look();
+		assert.equal( JSON.stringify( reader.record.save() ), JSON.stringify( old.record ), 'a save without the record\'s newer kinds and fields reads back as written' );
+		watch( reader, 24 * HOUR );
+		assert.ok( reader.record.entries.some( ( e ) => e.kind === 'did' ) && reader.record.entries.length > old.record.entries.length, 'and plays on, noting them from then on' );
+
+	}
 
 	// a game saved before its first tick (a paused game page) and resumed again and again: each islander
 	// landed once

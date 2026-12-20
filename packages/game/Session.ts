@@ -88,7 +88,7 @@ export class Session {
 
 	/** the simulation installed (set by the first `install`) */
 	sim!: Sim;
-	/** the island's record (沧海录): what happened since the simulation was installed (Chronicle.ts) */
+	/** the island's record (纪事): what happened since the simulation was installed (Chronicle.ts) */
 	readonly record = new Chronicle();
 	// who hears the simulation's events, in order: the record first
 	private readonly listeners: ( ( event: SimEvent ) => void )[] = [];

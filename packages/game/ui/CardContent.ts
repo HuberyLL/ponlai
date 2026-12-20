@@ -24,7 +24,8 @@ import type { UiShared } from './Shared.ts';
 // What the information card says of what is selected: one shape for a person and for a thing.
 //
 // What the information card says of what is selected (docs/design/ui.md, The information card): a
-// name with what is wrong now and has no bar beside it, a line, gauges (an icon and a bar each; the
+// name with what is wrong now and has no bar beside it, a line, a person's intent (what their mind
+// last wrote it means to do: sim/mind.ts, whole; empty until it first writes one), gauges (an icon and a bar each; the
 // body's temperature, a mark on a scale from cold to hot), what it holds (items, each with its count:
 // the card draws an item as its picture; a count short of what is needed, 朱), and
 // what the player can do with it: its actions, or the reason there is none. A person and a thing
@@ -68,6 +69,8 @@ export interface CardContent {
 	key: string;
 	name: string;
 	line: string;
+	/** a person's intent, whole (empty: none, or a thing) */
+	intent: string;
 	/** what is wrong now that no gauge shows */
 	states: Token[];
 	gauges: Gauge[];
@@ -115,7 +118,7 @@ function person( shared: UiShared, v: Villager ): CardContent {
 
 	const { sim } = shared.game, { palette } = shared;
 	return {
-		key: `person:${ v.id }`, name: v.name, line: doingWords( sim, v, shared.buildingName ), page: v.id, lead: 'bag', actions: [], note: '',
+		key: `person:${ v.id }`, name: v.name, line: doingWords( sim, v, shared.buildingName ), intent: v.mind.intent.trim(), page: v.id, lead: 'bag', actions: [], note: '',
 		states: isIll( v ) ? [ { id: 'ill', icon: 'ill', label: lookup( 'explain.ill.name', '' ), count: '', explain: explainIll } ] : [],
 		gauges: [
 			{ id: 'health', icon: 'health', label: t( 'person.health' ), value: v.health / HEALTH_MAX, colour: healthColour( palette, v.health ), thick: true, explain: () => explainHealth( v ) },
@@ -172,7 +175,7 @@ function resource( shared: UiShared, s: Subject ): CardContent | null {
 	const growing = resources.amounts[ r.id ]?.size;
 	if ( reading === 'size' ) gauges.push( { id: 'size', icon: 'sprout', label: lookup( 'explain.size.name', '' ), value: r.size * ( growing ?? 1 ) / shared.largest( r.kind ), colour: zhuqing, explain: () => explainThing( 'size' ) } );
 	if ( growing !== undefined ) note = t( 'card.growing' );
-	return { key: s.key, name: lookup( `${ whole.length > 1 ? 'patch_kind' : 'resource_kind' }.${ r.kind }`, r.kind ), line, page: null, lead: null, states: [], gauges, held, actions, note: actions.length > 0 ? '' : note };
+	return { key: s.key, intent: '', name: lookup( `${ whole.length > 1 ? 'patch_kind' : 'resource_kind' }.${ r.kind }`, r.kind ), line, page: null, lead: null, states: [], gauges, held, actions, note: actions.length > 0 ? '' : note };
 
 }
 
@@ -181,7 +184,7 @@ const names = ( shared: UiShared, ids: readonly string[] ) => ids.map( shared.pe
 
 function pile( shared: UiShared, key: string, p: PileState ): CardContent {
 
-	return { key, name: itemName( pileKind( p ) ), line: comingWords( shared, p.id ), page: null, lead: null, states: [], gauges: [], held: tokens( shared, p.items, ( item ) => explainStored( item, 'pile' ) ), actions: [], note: '' };
+	return { key, intent: '', name: itemName( pileKind( p ) ), line: comingWords( shared, p.id ), page: null, lead: null, states: [], gauges: [], held: tokens( shared, p.items, ( item ) => explainStored( item, 'pile' ) ), actions: [], note: '' };
 
 }
 
@@ -190,7 +193,7 @@ function pile( shared: UiShared, key: string, p: PileState ): CardContent {
 function building( shared: UiShared, key: string, b: BuildingState ): CardContent {
 
 	const stage = stageOf( b ), { gao } = shared.palette, name = shared.buildingName( b.kind ), sim = shared.game.sim;
-	const base = { key, name, line: comingWords( shared, b.id ), page: null, lead: null, states: [], gauges: [], held: [], actions: [], note: '' };
+	const base = { key, intent: '', name, line: comingWords( shared, b.id ), page: null, lead: null, states: [], gauges: [], held: [], actions: [], note: '' };
 	if ( stage !== 'built' ) {
 
 		const needs = siteNeeds( b );

@@ -22,7 +22,9 @@ import { Veil } from './Veil.ts';
 // dimming of the scene (Veil.ts).
 //
 // Everything on it shares two lines: the icons stand on one, what each says starts on the other.
-// From the top: the name, with what is wrong now beside it in red; what they are doing; the gauges,
+// From the top: the name, with what is wrong now beside it in red; what they are doing; what they
+// mean to do (their intent: a small 苍 意图 on the icons' line and the words beside it, two lines at
+// most, the rest shown while the pointer is on them); the gauges,
 // health first and thicker, the body's temperature last, a short stroke on a scale of colours from
 // cold to hot; what they carry, each kind an item's cell (ItemCell.ts: its picture and its count,
 // 朱 when short), in rows that wrap; last, what the player can do with it: its actions, each a button of
@@ -155,7 +157,7 @@ export class CardView {
 		const said = this.content!;
 		// its pieces, built when what it holds (not how much) changed
 		const ids = ( list: readonly { id: string }[] ) => list.map( ( x ) => x.id ).join();
-		const shape = `${ said.key }|${ said.line ? 1 : 0 }|${ ids( said.states ) }|${ ids( said.gauges ) }|${ said.held.map( ( k ) => k.id + ( k.aside !== undefined ? '+' : '' ) ).join() }|${ ids( said.actions ) }|${ said.note ? 1 : 0 }`;
+		const shape = `${ said.key }|${ said.line ? 1 : 0 }|${ said.intent ? 1 : 0 }|${ ids( said.states ) }|${ ids( said.gauges ) }|${ said.held.map( ( k ) => k.id + ( k.aside !== undefined ? '+' : '' ) ).join() }|${ ids( said.actions ) }|${ said.note ? 1 : 0 }`;
 		if ( shape !== this.shape ) {
 
 			// (the keyboard's focus on a piece stays on it as the card is built again: an action whose
@@ -306,6 +308,22 @@ export class CardView {
 
 		}
 		if ( c.line ) add( 'line', el( 'div', 'line', this.root ) );
+		if ( c.intent ) {
+
+			// (its words wrap in the gauges' width, two lines until the pointer is on them)
+			const e = add( 'intent', el( 'div', 'intent', this.root ), TEXT + length );
+			el( 'span', 'k', e, () => t( 'card.intent' ) );
+			el( 'span', 'w', e );
+			const whole = ( on: boolean ) => {
+
+				flag( e, 'whole', on );
+				this.parts.get( 'intent' )!.h = 0;
+
+			};
+			e.addEventListener( 'pointerenter', () => whole( true ) );
+			e.addEventListener( 'pointerleave', () => whole( false ) );
+
+		}
 		const explained = ( e: HTMLElement, list: 'states' | 'gauges' | 'held', id: string ) => {
 
 			const all = (): readonly ( Gauge | Token )[] => this.content?.[ list ] ?? [];
@@ -400,6 +418,19 @@ export class CardView {
 		write( name, c.name );
 		if ( c.page ) attr( name.e, 'aria-label', t( 'card.open', { name: c.name } ) );
 		if ( line ) write( line, c.line );
+		const intent = this.parts.get( 'intent' );
+		if ( intent ) {
+
+			const w = intent.e.querySelector( '.w' )!;
+			if ( w.textContent !== c.intent || intent.h === 0 ) {
+
+				text( w, c.intent );
+				intent.h = intent.e.offsetHeight / DRAWN;
+				moved = true;
+
+			}
+
+		}
 		for ( const g of c.gauges ) {
 
 			const bar = this.bars.get( g.id )!;
@@ -474,6 +505,13 @@ export class CardView {
 
 			put( line, 0, v );
 			v += line.h;
+
+		}
+		const intent = this.parts.get( 'intent' );
+		if ( intent ) {
+
+			put( intent, 0, v + 3 );
+			v += intent.h + 3;
 
 		}
 		if ( c.gauges.length > 0 ) v += small ? 5 : 12;

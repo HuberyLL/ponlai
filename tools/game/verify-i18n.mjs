@@ -48,6 +48,7 @@ const ALLOWED = {
 	'packages/game/sim/Sim.ts': [ 'NAMES', 'CALLED' ],
 	'packages/game/migrations.ts': [ 'FIRST_CALLED', 'FIRST_ISLAND' ],
 	'packages/game/GameDebug.ts': [ 'REPLIES' ],
+	'packages/game/ScriptedMinds.ts': [ 'LINES', 'REPLIES', 'TO_PLAYER', 'INTENTS', 'DIARY' ],
 	'packages/game/ui/data/record.ts': [ 'PLACEHOLDER_NAMES', 'PLACEHOLDER_DAYS' ],
 };
 const PLURAL = /_(zero|one|two|few|many|other)$/;
