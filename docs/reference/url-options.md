@@ -869,6 +869,13 @@ left and right arrows step a frame. While the page is paused, the motion stays a
     inspected islander, their needs low or critical, and the language (changed on the running
     page, and written into the address's `lang`).
   - The stand-in agent (`packages/game/sim/standin.ts`) thinks for the islander by default.
+- `scriptedMinds` (the dev server only) gives the islanders minds that speak and think from
+  a script, with no model and no cost (`packages/game/ScriptedMinds.ts`): the stand-in's body, which
+  now and then chooses to think and always when spoken to, and a mind that answers after two to
+  four seconds with placeholder lines to those in earshot, a new intent, and now and then a diary
+  entry or a nod. It is for building and judging the interface that watches the islanders talk and
+  think; a player's build does not hold it (the script and its lines are dropped from the bundle).
+  With it, no model is asked, whatever `minds` says.
 - `window.__PONLAI__.game` is the Game object for the console:
   - `.sim`; `act( id, calls )`: tool calls for an islander, `[ { tool, args } ]`, through the
     same entry point as an agent's answer (`choose` with an `id` of the list, or one of the five
@@ -965,6 +972,7 @@ the two equal).
 | `new` | named (its value unread) | off | game | starts a new game |
 | `autosave` | `on`, `off` | on, off in an automated browser | game | whether the app keeps the save itself |
 | `lang` | text | the player's choice, else zh-CN | game | the interface's language (`zh-CN`, `en`) |
+| `scriptedMinds` | named (its value unread) | off | game | the dev server only: the islanders speak and think from a script, with no model |
 | `polar` | a number | 45 | app | the island view's tilt from straight down (degrees), fixed while the hand moves it |
 | `az` | a number | 180 | app | the island view's heading (degrees) |
 | `dist` | a number from 0 | frames the land | app | the island view's distance from the default pivot (m) |

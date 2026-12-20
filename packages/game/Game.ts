@@ -67,7 +67,8 @@ import type { EntityId, Items } from './sim/types.ts';
 // stands again, and a pine growing back stands at its size.
 //
 // URL options: hour (start hour, default 8), paused (start paused), load (resume the saved game),
-// new (start a new game), autosave (on, off), dayLength (real seconds per game day at 1x); see
+// new (start a new game), autosave (on, off), dayLength (real seconds per game day at 1x),
+// scriptedMinds (the dev server's islanders speak and think from a script); see
 // docs/reference/url-options.md.
 //
 // Rules: under `?review` the app stays the art-review scene, unchanged. The game follows
@@ -200,6 +201,9 @@ export class Game {
 		const fresh = context.params.has( 'new' );
 		game.resumed = saved !== null || fresh;
 		await game.begin( sim, saved?.record );
+		// (the dev server's islanders may speak and think from a script: ScriptedMinds.ts; inside the
+		// build's switch, so a player's build drops the import and the script's lines)
+		if ( import.meta.env.DEV && context.params.has( 'scriptedMinds' ) ) game.setAgent( new ( await import( './ScriptedMinds.ts' ) ).ScriptedMinds() );
 		if ( fresh && game.keeps ) game.autosave();
 		if ( game.keeps ) {
 
@@ -273,7 +277,8 @@ export class Game {
 	private constructor( context: GameContext ) {
 
 		this.context = context;
-		this.minds = livesMinds( context.params, context.page ) ? new LiveMinds( { ...context.minds, paid: context.page.development, chosen: () => this.settings.choice( 'model' ), changed: ( down ) => this.mindsChanged( down ) } ) : null;
+		// (a dev server's page whose islanders speak from a script asks no model)
+		this.minds = livesMinds( context.params, context.page ) && ! ( import.meta.env.DEV && context.params.has( 'scriptedMinds' ) ) ? new LiveMinds( { ...context.minds, paid: context.page.development, chosen: () => this.settings.choice( 'model' ), changed: ( down ) => this.mindsChanged( down ) } ) : null;
 		this.session = new Session( { ...recordInput( context.island, context.land, context.grids, context.height ), world: context.world, island: context.island, version: context.islandVersion }, this.minds?.brain ?? new StandInAgent() );
 		this.keeps = keepsSave( context.params );
 		const slot = this.slotOf( readSlot() );
