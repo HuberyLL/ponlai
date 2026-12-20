@@ -15,6 +15,10 @@
 // - The islanders' lives: the starting three, ages that run a year a game day, lifespans drawn by
 //   Gompertz's law, the walking speed by athletics and a slower pace at the ends of life, a death
 //   noted in the record, ids never reused.
+// - Their names: a new game's own names those the create page offers (sim/Sim.ts `startingNames`);
+//   the names a player gives (the player's, the island's, each islander's) taken as given, the rest
+//   of the game as without them, kept in the save; empty, too long or someone else's refused,
+//   naming which (`checkNames`).
 // - The attributes: drawn from the game's seed and the islander's id round each sex's mean, whole and
 //   0..100, the sexes overlapping; scaled by age in whole years, the abilities worked out again on a
 //   birthday.
@@ -53,7 +57,7 @@
 // Exit codes: 0 every assertion holds; 1 an assertion failed or an error. Arguments are ignored.
 import '../kit/help.mjs';
 import { assert, assertions } from '../kit/assert-count.mjs';
-import { newGame, loadGame } from '../../packages/game/sim/Sim.ts';
+import { CALLED, NAME_MOST, checkNames, newGame, loadGame, startingNames } from '../../packages/game/sim/Sim.ts';
 import { ATTRIBUTES, MEANS, PEAK, ageing, attributeNow, drawAttributes } from '../../packages/game/sim/attributes.ts';
 import { abilitiesOf } from '../../packages/game/sim/abilities.ts';
 import { HEALTH_MAX, OLD_AGE, RECOVERY_PER_DAY, harmFactor, recoveryFactor } from '../../packages/game/sim/health.ts';
@@ -160,6 +164,31 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 	loaded.step( 2 * HOUR );
 	assert.equal( loaded.save(), sim.save(), 'a game with its dead loads back and plays on the same' );
 	console.log( `lives: the starting three grown, a year a game day; mean lifespans at 20 of ${ man.toFixed( 1 ) } (men) and ${ woman.toFixed( 1 ) } (women); a slower pace young and old; a death noted and named` );
+
+	// names: those a new game takes by itself are those the create page offers; those the player
+	// gives are theirs, the rest of the game drawn as without them; empty, too long or someone
+	// else's refused, naming which
+	for ( const options of [ {}, { seed: 9 }, { bodies: [ { sex: 'female' }, { sex: 'female' }, {}, {} ] } ] ) {
+
+		assert.deepEqual( newGame( dry, options ).state.villagers.map( ( u ) => u.name ), startingNames( options ), `the names offered are the new game's own (${ JSON.stringify( options ) })` );
+
+	}
+	const given = { player: '老周', island: '小岛', cast: [ '阿甲', '阿乙', '阿丙' ] };
+	assert.equal( checkNames( given ), null, 'names that can be taken' );
+	const own = newGame( dry ), named = newGame( dry, { names: { player: given.player, island: given.island }, cast: given.cast } );
+	assert.deepEqual( named.state.villagers.map( ( u ) => u.name ), given.cast, 'each islander has the name given' );
+	assert.deepEqual( [ named.state.systems.names.player, named.state.systems.names.island, named.state.systems.names.people ], [ given.player, given.island, CALLED.people ], 'the player and the island too' );
+	const rest = ( g ) => JSON.stringify( g.state.villagers.map( ( { name, ...u } ) => u ) );
+	assert.equal( rest( named ), rest( own ), 'and the rest of the game is as without them' );
+	assert.equal( loadGame( named.save(), dry ).state.villagers[ 2 ].name, given.cast[ 2 ], 'kept in the save' );
+	for ( const [ change, which, why ] of [
+		[ { player: '' }, 'player', 'empty' ], [ { island: '' }, 'island', 'empty' ], [ { cast: [ '阿甲', '', '阿丙' ] }, 1, 'empty' ],
+		[ { island: '长'.repeat( NAME_MOST + 1 ) }, 'island', 'long' ], [ { cast: [ '阿甲', '阿乙', '长'.repeat( NAME_MOST + 1 ) ] }, 2, 'long' ],
+		[ { cast: [ '阿甲', '阿甲', '阿丙' ] }, 1, 'taken' ], [ { player: '阿丙' }, 2, 'taken' ], [ { cast: [ '老周', '阿乙', '阿丙' ] }, 0, 'taken' ],
+	] ) assert.deepEqual( checkNames( { ...given, ...change } ), { which, why }, `refused: ${ JSON.stringify( change ) }` );
+	assert.equal( checkNames( { ...given, island: '长'.repeat( NAME_MOST ) } ), null, `${ NAME_MOST } characters can be taken` );
+	assert.equal( checkNames( { ...given, island: given.cast[ 0 ] } ), null, 'the island may share a person\'s name' );
+	console.log( `names: a new game's own offered as they come; the player's taken as given, the game otherwise the same; empty, over ${ NAME_MOST } characters or someone else's refused` );
 
 }
 

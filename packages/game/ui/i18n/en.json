@@ -104,6 +104,12 @@
 		"consume": { "drink": "Drinking a {{item}}", "eat": "Eating a {{item}}", "other": "Using a {{item}}" },
 		"unload": { "other": "Dropping the {{item}}" }
 	},
+	"minds": {
+		"down": "The islanders' model cannot be reached, so they cannot think",
+		"waiting": "The game is paused and goes on by itself once it is back",
+		"limit": "The islanders' model has reached its spending limit (${{limit}}), so they cannot think",
+		"waitingLimit": "The game is paused and goes on by itself once the server restarts or the limit is raised"
+	},
 	"speak": {
 		"title": "Speak"
 	},
@@ -261,6 +267,15 @@
 			"sizeArea": "{{size}}  {{area}} m²",
 			"seed": "Seed",
 			"seedEmpty": "Empty for a random seed",
+			"player": "Your Name",
+			"island": "Island Name",
+			"islander": "Islander {{n}}",
+			"namesKept": "Names cannot be changed once the game begins",
+			"name": {
+				"empty": "{{which}} cannot be empty",
+				"long": "{{which}} can be at most {{most}} characters",
+				"taken": "{{which}} is already someone else's name"
+			},
 			"create": "Create",
 			"back": "Back",
 			"ask": {
@@ -505,6 +520,19 @@
 			},
 			"pauseOnBlur": {
 				"name": "Pause on Focus Loss"
+			},
+			"model": {
+				"name": "Islanders' Model",
+				"claude-sonnet": "Claude Sonnet 5.5",
+				"claude-haiku": "Claude Haiku 5.5",
+				"claude-opus": "Claude Opus 5.5",
+				"gpt-luna": "GPT-6 Luna",
+				"gpt-terra": "GPT-6.1 Terra",
+				"gpt-sol": "GPT-6.2 Sol",
+				"gemini-flash-lite": "Gemini 3.5 Flash-Lite",
+				"gemini-flash": "Gemini 3.8 Flash",
+				"gemini-hydrogen": "Gemini 4 Hydrogen",
+				"gemini-neon": "Gemini 4 Neon"
 			},
 			"lang": {
 				"name": "Language",
@@ -787,7 +815,7 @@
 	},
 	"islander": {
 		"self": {
-			"who": "My name is {{name}}. I am {{age}}, {{sex}}.",
+			"who": "My name is {{name}}. I am {{sex}}.",
 			"male": "a man",
 			"female": "a woman",
 			"more": {
@@ -1078,6 +1106,7 @@
 			"burns": "What burns as fuel: {{items}}."
 		},
 		"now": {
+			"age": "I am {{age}} years old.",
 			"alone": "There is nobody near me.",
 			"away": "I can't see {{names}}.",
 			"body": "How I feel: {{feelings}}.",
@@ -1150,7 +1179,7 @@
 			"unnoted": "I struck out what I wrote of {{about}}.",
 			"nameless": "I meant to write what I make of {{about}}, but nobody and nothing has that name, so it was not written.",
 			"gone": "I meant to write what I make of {{about}}, but {{about}} is no longer here, so it was not written.",
-			"diaryFull": "My diary has room for {{room}} more characters, and these lines have {{size}}, so they did not go in: \"{{text}}\"",
+			"diaryFull": "My diary has room for {{room}} more characters, and these lines have {{size}}, so they did not go in: \"{{text}}\". Some of the old days can be merged into one account of earlier days to make room.",
 			"diaryLong": "My diary holds {{most}} characters in all, and these lines have {{size}}, so they did not go in.",
 			"unmerged": "Merged, my diary was still too long, so it was not merged and stays as it was.",
 			"noteLong": "What I wrote of {{about}} was too long to write, and stays as it was."

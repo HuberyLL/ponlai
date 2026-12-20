@@ -99,6 +99,12 @@
 		"consume": { "drink": "饮用{{item}}", "eat": "食用{{item}}", "other": "使用{{item}}" },
 		"unload": { "other": "放下{{item}}" }
 	},
+	"minds": {
+		"down": "连不上思考用的模型，岛民没法思考",
+		"waiting": "游戏已暂停，连上后会自动继续",
+		"limit": "思考用的模型花费到了上限（{{limit}} 美元），岛民没法思考",
+		"waitingLimit": "游戏已暂停，重启服务器或调高上限后会自动继续"
+	},
 	"speak": {
 		"title": "说话"
 	},
@@ -255,6 +261,15 @@
 			"sizeArea": "{{size}}　{{area}} 平方米",
 			"seed": "种子",
 			"seedEmpty": "留空则随机",
+			"player": "你的名字",
+			"island": "岛的名字",
+			"islander": "第{{n, chinese}}位岛民",
+			"namesKept": "名字定下后，进了游戏就不能再改",
+			"name": {
+				"empty": "{{which}}不能空着",
+				"long": "{{which}}最多{{most}}个字",
+				"taken": "{{which}}和别人重名了"
+			},
 			"create": "创建",
 			"back": "返回",
 			"ask": {
@@ -499,6 +514,19 @@
 			},
 			"pauseOnBlur": {
 				"name": "切出窗口时暂停"
+			},
+			"model": {
+				"name": "岛民思考用的模型",
+				"claude-sonnet": "Claude Sonnet 5.5",
+				"claude-haiku": "Claude Haiku 5.5",
+				"claude-opus": "Claude Opus 5.5",
+				"gpt-luna": "GPT-6 Luna",
+				"gpt-terra": "GPT-6.1 Terra",
+				"gpt-sol": "GPT-6.2 Sol",
+				"gemini-flash-lite": "Gemini 3.5 Flash-Lite",
+				"gemini-flash": "Gemini 3.8 Flash",
+				"gemini-hydrogen": "Gemini 4 Hydrogen",
+				"gemini-neon": "Gemini 4 Neon"
 			},
 			"lang": {
 				"name": "语言",
@@ -781,7 +809,7 @@
 	},
 	"islander": {
 		"self": {
-			"who": "我叫{{name}}，{{age, chinese}}岁，{{sex}}。",
+			"who": "我叫{{name}}，{{sex}}。",
 			"male": "男的",
 			"female": "女的",
 			"more": {
@@ -1072,6 +1100,7 @@
 			"burns": "能当燃料烧的有{{items}}。"
 		},
 		"now": {
+			"age": "我今年{{age, chinese}}岁。",
 			"alone": "我身边没有人。",
 			"away": "我看不见{{names}}。",
 			"body": "我{{feelings}}。",
@@ -1144,7 +1173,7 @@
 			"unnoted": "我删掉了对{{about}}的印象。",
 			"nameless": "我想写下对{{about}}的印象，可没有叫这个名字的人、地方或东西，没写成。",
 			"gone": "我想写下对{{about}}的印象，可{{about}}已经不在了，没写成。",
-			"diaryFull": "日记里还剩{{room}}个字的地方，这几句有{{size}}个字，没写进去：“{{text}}”",
+			"diaryFull": "日记里还剩{{room}}个字的地方，这几句有{{size}}个字，没写进去：“{{text}}”。老的几天可以合并成一段从前的事，腾出地方。",
 			"diaryLong": "日记整本最多{{most}}个字，这几句有{{size}}个字，没写进去。",
 			"unmerged": "日记合并以后还是太长，没合并成，还是原来的样子。",
 			"noteLong": "对{{about}}的印象写得太长，没写成，还是原来的样子。"

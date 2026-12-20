@@ -33,6 +33,11 @@ import type { UiShared } from './Shared.ts';
 // A line sent while one is still leaving queues behind it; with nobody on screen to hear, the
 // characters rise a little and fade where they stand.
 //
+// While the player writes, the bar tells the game (Game.typing), so words sent just before wait for
+// the rest: every change of the field's text while it holds some says the player is writing, and
+// an empty field, a line sent, the field left and the page hidden say they stopped (the rules take
+// them to have stopped a while after the last word of it in any case: sim/chat.ts TYPING_HOLD).
+//
 // Rules: Enter while an input method is composing belongs to the input method. The bar's keys come
 // after the build bar's (GameUi routes them); while the build bar is open the bar steps aside and
 // keeps an unsent line in its field. The flights run on real time.
@@ -153,6 +158,12 @@ export class SpeakBar {
 		} );
 		field.addEventListener( 'keydown', this.onFieldKey );
 		for ( const type of [ 'focus', 'blur', 'select', 'keyup', 'pointerup' ] ) field.addEventListener( type, this.blink );
+		field.addEventListener( 'blur', () => shared.game.typing( false ) );
+		document.addEventListener( 'visibilitychange', () => {
+
+			if ( document.visibilityState === 'hidden' ) shared.game.typing( false );
+
+		} );
 
 	}
 
@@ -277,6 +288,7 @@ export class SpeakBar {
 		this.mirror.textContent = '';
 		for ( const c of chars ) el( 'span', '', this.mirror, c );
 		this.textW = chars.length > 0 ? this.mirror.getBoundingClientRect().width / this.shared.k : 0;
+		this.shared.game.typing( chars.length > 0 );
 		this.blink();
 
 	};
@@ -329,6 +341,7 @@ export class SpeakBar {
 		const n = pts.length;
 		const to = shared.selected, line = ++ shared.lines;
 		shared.game.speak( words, to !== null ? [ to ] : 'all' );
+		shared.game.typing( false );
 		// to the one selected, or cut into runs across everyone in view, left to right as they stand now
 		const listeners = to !== null ? ( this.people.head( to ) ? [ to ] : [] ) : this.people.inView();
 		const runs = Math.max( 1, Math.min( listeners.length, n ) );

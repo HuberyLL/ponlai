@@ -24,6 +24,7 @@ game behind it: [Game design](game-design.md).
   - [Marks](#marks)
   - [Explanations](#explanations)
   - [Alerts](#alerts)
+  - [Minds unreachable](#minds-unreachable)
   - [Events](#events)
   - [Speaking](#speaking)
   - [Build bar](#build-bar)
@@ -53,8 +54,10 @@ game behind it: [Game design](game-design.md).
 - **No save menu.** The player has no save or load control and no sign that the game was saved.
   The app saves the game itself and resumes it when the page loads (`packages/game/save.ts` says
   when); the title's 继续 is that resume.
-- **Not built yet**: an answer to the player's words. The stand-in (`packages/game/sim/standin.ts`)
-  has no mind to answer with; an agent with one does ([Speaking](#speaking)).
+- **The islanders' minds**: in a player's page the islanders think with their body and brain, the
+  models asked by the server the page came from; the test mode and an automated browser play with
+  the stand-in (`packages/game/sim/standin.ts`), which has no mind to answer with
+  (`packages/game/LiveMinds.ts`; [Minds unreachable](#minds-unreachable)).
 - **Weather**: only the kept weathers are shown, because the auto-weather chain picks only them
   (`packages/render/sky/Weather.ts`): 晴 (clear) and 少云 (fair), each with a night face (the moon).
   多云 and 阴 (the parked cloudy and overcast) keep their rows, 多云 with its night face (the moon
@@ -354,6 +357,17 @@ A built facility out of what it runs on (a campfire with no fuel, one just built
 supply's out icon over it in the same 朱 and the same look, at all times while it is so, until
 someone gives it some (`packages/game/ui/Outages.ts`).
 
+### Minds unreachable
+
+When the islanders' models cannot be reached (a few failed questions in a row of either model, each
+already asked again), the game stops and two lines stand at the top centre over a 黛 mist:
+连不上思考用的模型，岛民没法思考 in 朱, then 游戏已暂停，连上后会自动继续
+(`packages/game/ui/MindsDown.ts`). When the server that asks them has spent its limit, the lines
+say so instead: 思考用的模型花费到了上限（5 美元），岛民没法思考, with the limit, then
+游戏已暂停，重启服务器或调高上限后会自动继续. The stand-in never takes over. While they stand, the
+pause key and the menu's 继续 do not start the game; once the models answer again the lines fade
+and the game goes on as the player last had it, paused or running.
+
 ### Events
 
 What the player should know runs down the right edge under the record's icon, the newest at the
@@ -390,7 +404,9 @@ The player talks to the islanders in words, through the speak bar at the bottom 
   taking turns. Words heard while thinking wait until the thought ends. The ring turns round the
   head in the world: each character faces out from it, turned half toward the viewer, so the ones at
   the sides show narrowed and the ones behind the head turn edge on and fade. Only an agent that
-  hears thinks over the player's words.
+  hears thinks over the player's words. While the player writes, the islanders wait for the
+  words: the bar tells the game when the field empties, loses the focus or the page is hidden, or a
+  line is sent, and the game stops waiting by itself ten seconds after the last character.
 - **An islander speaks**: the characters pop out above the head one at a time, sized by the
   camera's distance. The line holds 2.5 s plus 0.3 s per character, then melts away character by
   character. In the world, a character comes out of the mouth small and edge on, and swings open to
@@ -512,13 +528,19 @@ layer's, merged in `app/Graphics.ts`: `packages/render/GraphicsOptions.ts`,
 
 ### New world
 
-- 新游戏 opens it. The heading 新世界 and a long stroke, then two rows in the settings' form: 大小
-  (小, 中, 大, each with its flat land's area) and 种子, a field whose placeholder says that an empty
-  seed is random. At the foot the keys' hints, 创建 and 返回.
+- 新游戏 opens it. The heading 新世界 and a long stroke, then rows in the settings' form: 大小
+  (小, 中, 大, each with its flat land's area); 种子, a field whose placeholder says that an empty
+  seed is random; then the names, each a field filled with the game's own: 你的名字 (what the
+  islanders call the player, 岛主 by default), 岛的名字 (蓬莱), and one row for each islander
+  (第一位岛民 and on). A line beneath says the names cannot be changed once the game begins. At the
+  foot the keys' hints, 创建 and 返回.
+- A name may not be empty, longer than twelve characters, or another person's (the player's and
+  the islanders' are all people's names; the island may share one). 创建 then stays: the line
+  beneath says which name and why, in 朱, and the focus goes to that field.
 - 创建 asks first when a save exists (one slot): the new world replaces it. The question's focus
   starts on 取消, so a second Enter never overwrites the save. A seed and size that name the world
   on screen start over without a reload; any other reloads the page into the loading screen.
-- Keys: ↑/↓ between the rows and the foot, ←/→ the size, Enter in the field creates, Esc goes back.
+- Keys: ↑/↓ between the rows and the foot, ←/→ the size, Enter in a field creates, Esc goes back.
 
 ### Pause
 
@@ -548,8 +570,8 @@ what it is.
   - 操控: the camera's pan, rotation and zoom speeds, the turn's inversion and the pan at the
     screen's edge.
   - 键位: each action's two keys.
-  - 游戏: the autosave, the pause when the window loses the focus, the language, the interface's
-    scale, the clock's format, then under 辅助功能 the colour-blind mode
+  - 游戏: the autosave, the pause when the window loses the focus, the islanders' model, the
+    language, the interface's scale, the clock's format, then under 辅助功能 the colour-blind mode
     ([Colour vision](#colour-vision)).
 - The pages list what is data: the graphics options (`app/Graphics.ts`, every layer's) and the
   player's settings (`packages/game/settings/PlayerSettings.ts`). A new one is a row there and its
@@ -597,6 +619,11 @@ what it is.
   下一步 or 完成 and 返回 at the foot: first a mark just above black, the brightness set until it is
   barely seen; on an HDR load then a mark at the peak set on a bright square, the peak raised until
   the mark is lost in it. 返回 puts back what it found.
+- 岛民思考用的模型 is the language model every islander without one of their own thinks with, by
+  its product name: those the server the page came from has a key for, Claude Sonnet the default;
+  Claude Opus only in a development build.
+  Where the page plays with the stand-in it reads as off. A model chosen that the server has no key
+  for falls back to the default.
 - 界面缩放 scales the interface in play only, so the menu that sets it stays still under the hand.
 - Keys: Q/E turn the pages, ↑/↓ between rows and on to the foot, ←/→ change the row's value, Enter
   takes, Esc goes back. Closing the menu gives the focus back to the choice that opened it.

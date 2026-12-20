@@ -15,7 +15,8 @@ import { ModelError } from './ModelError.ts';
 // - It asks once. Whoever is asked for goes on living meanwhile, so a failed question is never
 //   repeated as it was: the caller waits and asks with what is perceived then (Brain.ts).
 //
-// It runs where the keys are: in node, never in the page.
+// It runs where the keys are: in node (a tool, or the development server that asks for the page:
+// Server.ts), never in the page, which takes only its types and JEV.
 
 /** the version of the decision model asked */
 export const JEV = 'jev-1.16.0';
@@ -36,6 +37,9 @@ export interface Decided {
 	nouls: Record<string, number>;
 	model: string;
 	usage: { input: number; output: number };
+	/** what it cost (US dollars), where the client knows the price (the development server's:
+	 * tools/game/model-prices.mjs) */
+	dollars?: number;
 }
 
 export type Decide = ( request: DecideRequest ) => Promise<Decided>;

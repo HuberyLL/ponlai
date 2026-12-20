@@ -14,7 +14,7 @@ import { wordsIn } from '../ui/i18n/catalogue.ts';
 import type { Words } from '../ui/i18n/catalogue.ts';
 import { SOURCE_LOCALE, matchLocale } from '../ui/i18n/locales.ts';
 import type { Reading } from './Brain.ts';
-import type { ToolText } from './Models.ts';
+import type { ToolText } from './Waking.ts';
 
 // What an islander reads, in his own words: what he perceives put into the first person, both ways.
 //
@@ -45,8 +45,8 @@ import type { ToolText } from './Models.ts';
 //   a line each, the words he heard and said among it, steps of his own taken one after another
 //   told as one line (`kept`, which only grows but where his diary changes, a day's few times: it
 //   stands before what happened); then which of what happened he is soon to forget, his three
-//   documents, his intent, what of his pool he disabled, how things are now (who hears him now
-//   among it), the notes he reads now (sim/mind.ts `notesNow`: they change from one time to the
+//   documents, his intent, what of his pool he disabled, how things are now (his age and who hears
+//   him now among it: an age that changes once a game day would rewrite the whole of `kept`), the notes he reads now (sim/mind.ts `notesNow`: they change from one time to the
 //   next, so they stand among what changes), what his body can do now, and why he thinks
 //   (`prompt`).
 // - His diary is read whole, each entry under the day it was written, after his account of earlier
@@ -270,7 +270,7 @@ class Telling {
 		const others = known( Object.keys( names ).filter( ( id ) => id !== self.id && ! dead.includes( id ) ) );
 		const build = ATTRIBUTES.map( ( a ) => self.attributes[ a ] >= PEAK + OUTSTANDING ? this.say( `self.more.${ a }` ) : self.attributes[ a ] <= PEAK - OUTSTANDING ? this.say( `self.less.${ a }` ) : '' );
 		return [
-			this.sentences( [ this.say( 'self.who', { name: self.name, age: self.age, sex: this.say( `self.${ self.sex }` ) } ), ...build ] ),
+			this.sentences( [ this.say( 'self.who', { name: self.name, sex: this.say( `self.${ self.sex }` ) } ), ...build ] ),
 			this.sentences( [ others ? this.say( 'self.born', { people, names: others } ) : this.say( 'self.bornAlone', { people } ), dead.length > 0 ? this.say( 'self.dead', { names: known( dead ) } ) : '' ] ),
 		].join( '\n\n' );
 
@@ -460,11 +460,13 @@ class Telling {
 
 	}
 
-	/** how things are for him now: his body, those near him (and, for the brain, who hears him), the
-	 * island, what the player asked for */
+	/** how things are for him now: his body (and, for the brain, his age), those near him (and, for
+	 * the brain, who hears him), the island, what the player asked for */
 	now( brain = false ): string {
 
-		return [ this.body(), [ ...this.company(), brain ? this.earshot() : '' ], this.island(), this.asks() ].map( ( part ) => this.sentences( part ) ).filter( Boolean ).join( '\n' );
+		// (his age, for the brain: it changes once a game day, so it stands among what changes, never in
+		// his own beginning that the vendor keeps)
+		return [ [ brain ? this.say( 'now.age', { age: this.p.self.age } ) : '', ...this.body() ], [ ...this.company(), brain ? this.earshot() : '' ], this.island(), this.asks() ].map( ( part ) => this.sentences( part ) ).filter( Boolean ).join( '\n' );
 
 	}
 

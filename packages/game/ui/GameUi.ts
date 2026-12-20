@@ -17,6 +17,7 @@ import { Flight } from './Flight.ts';
 import { Focus, type Subject } from './Focus.ts';
 import { Hint } from './Hint.ts';
 import { Marks } from './Marks.ts';
+import { MindsDown } from './MindsDown.ts';
 import { Outages } from './Outages.ts';
 import { setInkUnit } from './InkPath.ts';
 import type { KeyAction } from '../settings/PlayerSettings.ts';
@@ -47,6 +48,7 @@ import { tones } from './Veil.ts';
 //   Events.ts      what happened, down the right edge, a click taking the camera there (Flight.ts)
 //   People.ts      the islanders' marks: alerts, thinking, speech
 //   SpeakBar.ts    talking to the islanders, and the words flying to them
+//   MindsDown.ts   the line that says the islanders' minds cannot be reached, the game waiting
 // What the player reads stays on the screen; what belongs to the islanders' world (the card, the
 // words over a head, the words in flight) stands in it, laid into the scene through the camera
 // (Space.ts; docs/design/ui.md, Screen and world).
@@ -120,6 +122,7 @@ export class GameUi {
 	private readonly events: Events;
 	private readonly marks: Marks;
 	private readonly outages: Outages;
+	private readonly mindsDown: MindsDown;
 	// the subjects the cards show, the one closing too
 	private readonly subjects = new Map<string, Subject>();
 	private readonly feet = new Map<string, Foot>();
@@ -151,6 +154,7 @@ export class GameUi {
 		const hud = el( 'div', 'pl-hud', root );
 		this.top = new TopRow( hud, shared, () => this.record.setOpen( true ) );
 		this.events = new Events( hud, shared, this.focus, this.flight );
+		this.mindsDown = new MindsDown( hud, game );
 		const flights = el( 'div', 'pl-flights', root );
 		this.speak = new SpeakBar( root, flights, shared, this.people );
 		this.placement = new BlueprintPlacement( game, context );
@@ -250,6 +254,7 @@ export class GameUi {
 		this.read();
 		this.events.update();
 		this.top.update();
+		this.mindsDown.update();
 		this.build.update();
 		this.speak.update();
 		this.record.update();

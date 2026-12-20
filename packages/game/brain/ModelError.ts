@@ -2,7 +2,8 @@
 //
 // A failed call's own error may quote the request, its headers or a part of the key (a vendor's
 // refusal of a key quotes some of it). What goes on from here into the game, a transcript or a
-// recording is only this: which model, the HTTP status, and a few words of ours.
+// recording is only this: which model, the HTTP status, and a few words of ours (and, where the
+// server that asks the models for the page refused for its spending limit, that limit).
 
 /** statuses that no waiting mends: the request, the key, the account or the country asked from is at
  * fault */
@@ -14,13 +15,22 @@ export class ModelError extends Error {
 	readonly status: number | null;
 	/** whether asking again is of no use */
 	readonly permanent: boolean;
+	/** the model asked, and what went wrong in a few words of ours (the message is both) */
+	readonly model: string;
+	readonly what: string;
+	/** the spending limit the server that asks the models reached (US dollars), where that is what
+	 * went wrong (Server.ts): no model was asked */
+	readonly limit: number | null;
 
-	constructor( model: string, status: number | null, what = status === null ? 'no answer' : status === 451 ? 'not served in the region this network is in (HTTP 451)' : `HTTP ${ status }` ) {
+	constructor( model: string, status: number | null, what = status === null ? 'no answer' : status === 451 ? 'not served in the region this network is in (HTTP 451)' : `HTTP ${ status }`, limit: number | null = null ) {
 
 		super( `${ model }: ${ what }` );
 		this.name = 'ModelError';
 		this.status = status;
 		this.permanent = status !== null && PERMANENT.has( status );
+		this.model = model;
+		this.what = what;
+		this.limit = limit;
 
 	}
 

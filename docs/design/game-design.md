@@ -357,7 +357,9 @@ The islanders speak out loud, and the player speaks to them from anywhere
 - **The player's words** go to one or more islanders the player names, or, naming nobody, to
   everyone, wherever they are. A word without words is a nudge. They wait while the player types
   and until three game minutes after the last, then come together, so a burst of lines is heard as
-  one.
+  one. The page says when the player stops typing; ten game minutes after it last said they type
+  (ten seconds on screen), the game takes them to have stopped. Each line is heard as said when it
+  comes, so the islanders read the player's lines in the order they came.
 
 When an islander knows that someone spoke, and when its mind thinks:
 
@@ -566,14 +568,17 @@ Each islander keeps, and the save with them (`packages/game/sim/mind.ts`):
   going. They start empty, hold 2,000 characters each, and nobody else writes them.
 - A name, given once and never changed or given again, because the language model knows people by
   their names in the text it reads. What the islanders call the player and themselves is fixed when
-  the game begins, for the same reason.
+  the game begins, for the same reason. The player may write the player's name, the island's and
+  each first islander's on the create page; each holds at most twelve characters, and no two people
+  (the player among them) share one.
 - What they mean to do now: up to 600 characters in their own words, which the body reads at every
   decision. Nothing counts or checks it.
 - The rows of their action pool they have disabled, until they enable them again.
 - A diary: a few lines at a time, each stamped with the day it was written, after one account of
   earlier days. It holds 1,200 characters, the account included. A line that does not fit is
   refused, and the islander is told how much room was left and how long the line was, and is given
-  it back word for word unless it is longer than a whole diary. Nothing makes room for it: the mind
+  it back word for word unless it is longer than a whole diary, with the fact that old days can be
+  merged into one account of earlier days to make room. Nothing makes room for it: the mind
   makes room itself, by merging the entries up to a day it names into a new account of earlier
   days, which replaces the old one and those entries. The mind reads the whole diary every time it
   thinks.
@@ -637,8 +642,10 @@ one or more of those who hear it, everyone near or the player, react to what som
 rewrite what it means to do, disable or enable rows of its action pool, rewrite a document, write
 in its diary or merge its days, write a note. It reads who hears it now, and every line it heard
 with whom it was said to. What it reads first is the same for every islander, word for word, and
-then its own beginning, which only grows, so the vendor can keep both. Each islander may have a
-language model of their own.
+then its own beginning, which only grows, so the vendor can keep both; what changes with time, the
+islander's age among it, comes after them. Each islander may have a language model of their own;
+the others think with the one the player chose for the island in the settings, Claude Sonnet by
+default.
 
 - Nothing in the code prefers one action to another, and no rule chooses for the islander.
 - Everything the models read is in the first person, in the islander's own words and the language
@@ -647,15 +654,20 @@ language model of their own.
   begin, at 30; hunger and thirst feel strong from 45 down.
 - All the wording is in the catalogues (`packages/game/ui/i18n/`, `islander`).
 
-The brain runs in the play tool ([Play tool](../reference/play-game.md#trying-the-brain)). The game's
-page still plays the stand-in, which has no mind, so there the player's words go unanswered.
+The brain runs in the play tool ([Play tool](../reference/play-game.md#trying-the-brain)) and on the
+game's page, where the server that serves the page asks the models and holds the keys
+(`packages/game/LiveMinds.ts`). When the models cannot be reached, a few failed questions in a row
+of either model, or the server has spent its limit, the game stops until they answer again: an
+islander thinking with the stand-in would be someone else. The test mode and an automated browser
+play with the stand-in.
 
 ### The stand-in
 
-On the page, in the checks and in the test mode, a few plain rules pick from the same options for
-all the islanders (`packages/game/sim/standin.ts`). Each rule takes the action that does what it
-wants where the islander stands, else goes to where it can. They go on with what they are doing,
-unless it is resting or a need turns critical. Otherwise, the first that finds something:
+In the checks, in the test mode and in an automated browser, a few plain rules pick from the same
+options for all the islanders (`packages/game/sim/standin.ts`). Each rule takes the action that
+does what it wants where the islander stands, else goes to where it can. They go on with what they
+are doing, unless it is resting or a need turns critical. Otherwise, the first that finds
+something:
 
 1. Eat or drink once a need has fallen by what one piece gives: one carried, else fetched, but not
    fetched while tired enough to sleep unless the need is critical. With no room to carry one, put

@@ -819,6 +819,14 @@ left and right arrows step a frame. While the page is paused, the motion stays a
   loaded on).
 - `new` starts a new game on the page's world, which replaces the save at once where the page keeps
   it (`autosave`).
+- `minds=live|standin` sets how the islanders think: `live` with their body and brain, the models
+  asked by the development or preview server that serves the page (it holds the keys:
+  `packages/game/brain/Server.ts`), or `standin` with the stand-in of plain rules. By default they
+  think live in a player's page, and with the stand-in in the test mode and in an automated browser,
+  so a capture, a check or a timing run costs nothing and draws the frames it always drew
+  (`packages/game/LiveMinds.ts`). A page served without the minds' server, or whose models cannot
+  be reached or whose server has spent its limit ([Play tool](play-game.md#trying-the-brain)),
+  stops the game and says so; the stand-in never takes over.
 - `autosave=on|off` sets whether the page keeps the save itself, resuming it as it loads and saving
   every minute (or at the interval the settings menu sets) and when the page is hidden or left. It
   is on by default, and off in an automated browser, so that a capture or a check neither resumes a
@@ -951,6 +959,7 @@ the two equal).
 | `body` | text | M30 | island | the scene's walker's sex and age |
 | `look` | text | 0 | island | the scene's walker's look, by its number among the game's (hair, beard, skin) (debug pages only) |
 | `dress` | `feather`, `shorts`, `shorts-hat`, `hat` | none | island | the scene's walker in other dress, for comparison: the feather top and shorts under the hat, the fitted feather shorts, the hat (debug pages only) |
+| `minds` | `live`, `standin` | live, the stand-in in the test mode or an automated browser | game | whether the islanders think with the real body and brain (the models, asked by the development server) or the stand-in of plain rules |
 | `bodies` | a comma list | the simulation's three | game | a new game's islanders' sexes and ages |
 | `load` | named (its value unread) | off | game | resumes the saved game |
 | `new` | named (its value unread) | off | game | starts a new game |

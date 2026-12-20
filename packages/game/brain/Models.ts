@@ -4,13 +4,14 @@ import { createOpenAI } from '@ai-sdk/openai';
 import { generateText, jsonSchema, tool } from 'ai';
 import type { LanguageModel, ToolSet } from 'ai';
 import { ModelError } from './ModelError.ts';
+import { VENDORS, parseModel } from './Waking.ts';
+import type { Vendor, Write } from './Waking.ts';
 
 // The language models' client: one waking put to any of three vendors' models, through one library.
 //
 // The one place a language model is called, through the AI SDK (https://ai-sdk.dev), which speaks
-// to every vendor alike. A model is named by its vendor and its own name, 'vendor:name'
-// (`anthropic:claude-haiku-5-5`), so each islander may have one of their own (types.ts Mind
-// `model`).
+// to every vendor alike. A model is named by its vendor and its own name (Waking.ts, which holds
+// the names and what a waking reads and gives, for this client and the page's alike).
 //
 // - A waking is one request: what the islander reads (`instructions`, `prompt`) and the tools he
 //   may use. It comes back as the calls he made, to be acted on by the game (sim/agent.ts `act`),
@@ -35,18 +36,13 @@ import { ModelError } from './ModelError.ts';
 //   `prompt`, what changes each time. It keeps a beginning for five minutes from when it was last
 //   read.
 //
-// It runs where the keys are: in node, never in the page, so the libraries it loads are among the
+// It runs where the keys are: in node (a tool, or the development server that asks for the page:
+// Server.ts), never in the page, so the libraries it loads are among the
 // development dependencies and no build ships them.
-
-/** the vendors, by the first half of a model's name */
-export const VENDORS = [ 'openai', 'anthropic', 'google' ] as const;
-export type Vendor = typeof VENDORS[ number ];
 
 /** where each vendor is asked */
 const ADDRESSES: Readonly<Record<Vendor, string>> = { openai: 'https://api.openai.com/v1', anthropic: 'https://api.anthropic.com/v1', google: 'https://generativelanguage.googleapis.com/v1beta' };
 const EFFORT = 'low';
-/** the language model an islander thinks with when none is named for it (types.ts Mind `model`) */
-export const DEFAULT_MODEL = 'anthropic:claude-sonnet-5-5';
 /** what ends a beginning worth keeping, for the one vendor that has to be told (kept five minutes:
  * what it costs to keep is tools/game/model-prices.mjs `stored`) */
 const KEPT = { providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' as const } } } };
@@ -56,32 +52,6 @@ const LOOK_BACK = 15;
 const WRITES_MOST = 6000;
 /** how long a waking may take (ms) */
 const PATIENCE = 90_000;
-
-/** A tool as he is told of it: its description and its arguments' JSON schema. */
-export interface ToolText { description: string; schema: Record<string, unknown> }
-
-/** What a waking reads, from what stays the same to what is new each time: the tools and
- * `instructions` (every islander's alike), his own beginning that only grows (`kept`, in blocks),
- * and what changes (`prompt`). */
-export interface WriteRequest { model: string; tools: Record<string, ToolText>; instructions: string; kept: string[]; prompt: string }
-
-/** What came of a waking: the tools he used in order, what he wrote beside them, what it took. */
-export interface Written {
-	calls: { tool: string; args: unknown }[];
-	text: string;
-	/** tokens: read afresh, read from and written to the vendor's cache, and written */
-	usage: { input: number; cached: number; stored: number; output: number };
-}
-
-export type Write = ( request: WriteRequest ) => Promise<Written>;
-
-/** A model's vendor and its own name, or null when the name is not 'vendor:name' of a vendor here. */
-export function parseModel( name: string ): { vendor: Vendor; model: string } | null {
-
-	const m = /^([a-z]+):(.+)$/.exec( name ), vendor = VENDORS.find( ( v ) => v === m?.[ 1 ] );
-	return m && vendor ? { vendor, model: m[ 2 ] } : null;
-
-}
 
 /** A client of the language models, given the network and the vendors' keys there are. */
 export function models( { keys, fetch }: { keys: Partial<Record<Vendor, string>>; fetch: typeof globalThis.fetch } ): Write {

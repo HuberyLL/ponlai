@@ -14,10 +14,13 @@ import { ROOT } from '../kit/root.mjs';
 /** whose key each name holds */
 export const KEY_NAMES = { jev: 'TYPESAFE_API_KEY', openai: 'OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY', google: 'GOOGLE_GENERATIVE_AI_API_KEY' };
 
-/** The keys there are, by whose they are. */
+// the main checkout's root, asked of git once (a server reads the keys for every question)
+let mainRoot = null;
+
+/** The keys there are, by whose they are: .env read again at each call, so an edit applies at once. */
 export function readKeys() {
 
-	const main = path.dirname( execFileSync( 'git', [ 'rev-parse', '--path-format=absolute', '--git-common-dir' ], { cwd: ROOT, encoding: 'utf8' } ).trim() );
+	const main = mainRoot ??= path.dirname( execFileSync( 'git', [ 'rev-parse', '--path-format=absolute', '--git-common-dir' ], { cwd: ROOT, encoding: 'utf8' } ).trim() );
 	let file = {};
 	try {
 

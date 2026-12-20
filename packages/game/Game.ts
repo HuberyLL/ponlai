@@ -6,7 +6,7 @@ import { FIGURE_HEIGHT, type Villager as Figure, type LookColours, type Resource
 import { parseBodies, type Body, type HeightFn, type IslandRecord, type LandLattice, type WorldGrids, type WorldName } from '../island/land.ts';
 import { PlayerSettings } from './settings/PlayerSettings.ts';
 import { GameUi } from './ui/GameUi.ts';
-import { knowsThing, newGame } from './sim/Sim.ts';
+import { checkNames, knowsThing, newGame, startingNames, type NewGame } from './sim/Sim.ts';
 import { IMPORT_LIMIT, REPLACED_KEY, backupKey, exportName, inspectSave, keepsSave, playsOn, readSlot, resumesSave, slotStorage, writeSlot, type SaveFailure, type SlotState } from './save.ts';
 import { recordInput } from './sim/grid.ts';
 import type { Sim } from './sim/Sim.ts';
@@ -19,6 +19,9 @@ import { forecastTurns, weatherAt, type ForecastTurn, type WeatherNow } from './
 import { airAt, airForecast, dayAir, dayCurve } from './sim/warmth.ts';
 import type { Chronicle, RecordSave } from './Chronicle.ts';
 import { Session } from './Session.ts';
+import { LiveMinds, livesMinds, type MindsDown } from './LiveMinds.ts';
+import { PauseHold } from './PauseHold.ts';
+import { StandInAgent } from './sim/standin.ts';
 import { isAware } from './sim/senses.ts';
 import { locale } from './ui/i18n/i18n.ts';
 import { islandStock } from './sim/stock.ts';
@@ -28,8 +31,10 @@ import type { EntityId, Items } from './sim/types.ts';
 //
 // The island as a game (the page at `/`; `?review` is the art-review scene instead): the game around its simulation runs headless in a session
 // (Session.ts: the simulation of packages/game/sim, which runs the islanders' bodies, their needs and the
-// places they act at; its record, Chronicle.ts; the agent in its slot, the stand-in of plain rules by
-// default, sim/standin.ts; the leader's words; the save's contents), and the app hosts it here: GameView draws the islanders and the chest into the scene.
+// places they act at; its record, Chronicle.ts; the agent in its slot: the islanders' real body and
+// brain, asked through the development server, in a player's page, else the stand-in of plain rules,
+// sim/standin.ts, as the `minds` URL option says (LiveMinds.ts); the leader's words; the save's
+// contents), and the app hosts it here: GameView draws the islanders and the chest into the scene.
 // The player's interface is 蜃光 (ui/GameUi.ts, docs/design/ui.md): the top row (day and time, pause and play,
 // the weather and its forecast, the island's stock, the record), the cards, the islanders' marks, the
 // speak bar, the build bar (which hands a building the simulation knows to the placement in the
@@ -43,8 +48,11 @@ import type { EntityId, Items } from './sim/types.ts';
 // `weather`, `wind` or `windDir` URL option, the debug panel's weather folder: the app's weather
 // neither on auto nor led), the sky shows that and the rules run on beneath it. Waves, wind and
 // rain keep real time. The player speaks to the islanders through `speak` (Session.speak:
-// heard by them wherever they are, sim/chat.ts, and kept in the record; the stand-in has no mind
-// to answer them). What happened reaches the interface as the simulation's
+// heard by them wherever they are, sim/chat.ts, and kept in the record; the islanders' minds answer
+// them, the stand-in has none). When the minds cannot be asked (unreachable, or the server's
+// spending limit) the game holds its pause until they can (`mindsDown`; LiveMinds.ts), apart from
+// the pause the player wants (`setPaused`, `wantsPaused`; PauseHold.ts), and the interface says
+// why. What happened reaches the interface as the simulation's
 // events, which the session hands to whoever listens (`listen`, Session.listen; sim/events.ts),
 // never by watching the state for changes.
 //
@@ -135,6 +143,34 @@ export interface GameContext {
 	refreshEnvironment(): Promise<void>;
 	/** compile the pipelines these objects will draw with (the scene's pass, the sun's shadow map) off the frame */
 	compileDraws( objects: THREE.Object3D[] ): Promise<void>;
+	/** the names the player gave the new game on the create page before the page reloaded into its
+	 * world (the `new` URL option's game), as handed over: taken where they are names a new game
+	 * takes (sim/Sim.ts `checkNames`), else the game's own */
+	names: unknown;
+	/** where the islanders' minds are asked (the development server's minds address, ending in a
+	 * slash) and the page's network, for LiveMinds.ts */
+	minds: { base: string; fetch: typeof globalThis.fetch };
+	/** what the page is, as the app layer tells: an automated browser's (a capture, a check), the
+	 * test mode's, a development build's (LiveMinds.ts `livesMinds`, its paid tier) */
+	page: { automated: boolean; testMode: boolean; development: boolean };
+}
+
+/** The names the player gives a new game on the create page (sim/Sim.ts `checkNames`): what the
+ * islanders call the player, the island, and each islander's, in order. They are the game's for
+ * good: nothing changes them once it begins. */
+export interface GameNames { player: string; island: string; cast: string[] }
+
+// a new game's options beyond the hour, the bodies and the language: the names given
+const named = ( names: GameNames | null ): Pick<NewGame, 'names' | 'cast'> => names ? { names: { player: names.player, island: names.island }, cast: names.cast } : {};
+
+// names handed over through a reload, where they are names a new game of these bodies takes
+function namesOf( given: unknown, count: number ): GameNames | null {
+
+	const g = ( typeof given === 'object' && given !== null ? given : {} ) as Partial<GameNames>;
+	if ( typeof g.player !== 'string' || typeof g.island !== 'string' || ! Array.isArray( g.cast ) || g.cast.length !== count || ! g.cast.every( ( x ) => typeof x === 'string' ) ) return null;
+	const names = { player: g.player, island: g.island, cast: g.cast };
+	return checkNames( names ) === null ? names : null;
+
 }
 
 // a stalled frame (a background tab, a debugger stop) resumes without running hours at once
@@ -158,7 +194,7 @@ export class Game {
 		const game = new Game( context );
 		// a new game starts at the app's hour (the `hour` URL option), on the island loaded
 		const saved = resumesSave( context.params ) ? game.savedGame() : null;
-		const sim = saved?.sim ?? newGame( game.session.island, { startHour: game.startHour, bodies: game.bodies, language: locale } );
+		const sim = saved?.sim ?? newGame( game.session.island, { startHour: game.startHour, bodies: game.bodies, language: locale, ...named( context.params.has( 'new' ) ? namesOf( context.names, game.startingNames().length ) : null ) } );
 		if ( context.params.has( 'paused' ) ) sim.paused = true;
 		// `new` is the player's new game (the create page's, or the address's), saved over the slot at once
 		const fresh = context.params.has( 'new' );
@@ -183,6 +219,13 @@ export class Game {
 	/** the game around the simulation, headless (Session.ts): the simulation, its record, the agent,
 	 * the leader's words */
 	readonly session: Session;
+	/** the islanders' real body and brain, where they think with them (LiveMinds.ts: the `minds` URL
+	 * option); null: the stand-in decides for them */
+	readonly minds: LiveMinds | null;
+	// the pause the player wants and the minds' hold (PauseHold.ts), over the simulation installed
+	private pause: PauseHold | null = null;
+	// the minds' hold before a simulation is installed
+	private holding = false;
 	private view: GameView | null = null;
 	// the resources' amounts last handed to the island's view: the simulation's and their version
 	private shownResources: { of: Sim[ 'resources' ]; version: number } | null = null;
@@ -230,7 +273,8 @@ export class Game {
 	private constructor( context: GameContext ) {
 
 		this.context = context;
-		this.session = new Session( { ...recordInput( context.island, context.land, context.grids, context.height ), world: context.world, island: context.island, version: context.islandVersion } );
+		this.minds = livesMinds( context.params, context.page ) ? new LiveMinds( { ...context.minds, paid: context.page.development, chosen: () => this.settings.choice( 'model' ), changed: ( down ) => this.mindsChanged( down ) } ) : null;
+		this.session = new Session( { ...recordInput( context.island, context.land, context.grids, context.height ), world: context.world, island: context.island, version: context.islandVersion }, this.minds?.brain ?? new StandInAgent() );
 		this.keeps = keepsSave( context.params );
 		const slot = this.slotOf( readSlot() );
 		this.mayWrite = ( context.saves ?? true ) && ( context.params.has( 'new' ) || slot.kind !== 'readable' || playsOn( slot.save, context.world, context.island ) );
@@ -343,6 +387,15 @@ export class Game {
 	private async begin( sim: Sim, record?: RecordSave ): Promise<void> {
 
 		const c = this.context;
+		// (while the minds are down, a game loaded or begun waits too, as the player set it)
+		if ( this.pause ) this.pause.install( sim );
+		else {
+
+			this.pause = new PauseHold( sim );
+			this.pause.hold( this.holding );
+
+		}
+		this.minds?.forget();
 		this.session.install( sim, record );
 		this.showResources();
 		this.view?.dispose();
@@ -444,13 +497,41 @@ export class Game {
 
 	togglePause(): void {
 
-		this.setPaused( ! this.sim.paused );
+		this.setPaused( ! this.wantsPaused );
 
 	}
 
+	/** Pauses or resumes the game: while the minds are down it stays paused, and goes on as last set
+	 * once they are back (LiveMinds.ts, PauseHold.ts). */
 	setPaused( paused: boolean ): void {
 
-		this.sim.paused = paused;
+		this.pause!.want( paused );
+		gameEvent( 'game pause' );
+
+	}
+
+	/** The pause the player wants, which the game keeps once the minds are back: what a menu or the
+	 * record reads to put the player's pause back, never the simulation's own `paused`. */
+	get wantsPaused(): boolean {
+
+		return this.pause?.wanted ?? this.sim.paused;
+
+	}
+
+	/** Why the islanders' minds cannot be asked now (LiveMinds.ts), or null: while not, the game holds
+	 * its pause, and the interface says why. */
+	get mindsDown(): MindsDown | null {
+
+		return this.minds?.down ?? null;
+
+	}
+
+	// the minds went down (the game held paused), came back (it goes on as the player last set it),
+	// or are down for another reason
+	private mindsChanged( down: MindsDown | null ): void {
+
+		this.holding = down !== null;
+		this.pause?.hold( this.holding );
 		gameEvent( 'game pause' );
 
 	}
@@ -523,15 +604,23 @@ export class Game {
 
 	}
 
-	/** The player's new game on the island shown, at the app's start hour; where the app keeps the
-	 * save it replaces the saved game at once. */
-	async startOver(): Promise<string> {
+	/** The player's new game on the island shown, at the app's start hour, with the names the player
+	 * gave it (the create page's; none: the game's own); where the app keeps the save it replaces the
+	 * saved game at once. */
+	async startOver( names: GameNames | null = null ): Promise<string> {
 
-		await this.begin( newGame( this.session.island, { startHour: this.startHour, bodies: this.bodies, language: locale } ) );
+		await this.begin( newGame( this.session.island, { startHour: this.startHour, bodies: this.bodies, language: locale, ...named( names ) } ) );
 		this.resumed = true;
 		this.mayWrite = ( this.context.saves ?? true ) && this.imported === null;
 		if ( this.keeps ) this.autosave();
 		return this.keeps ? 'New game, saved over the old one' : 'New game';
+
+	}
+
+	/** The names a new game's islanders have unless the player writes others (the create page's). */
+	startingNames(): string[] {
+
+		return startingNames( { bodies: this.bodies } );
 
 	}
 
@@ -658,6 +747,13 @@ export class Game {
 	speak( words: string, to: EntityId[] | 'all' ): string | null {
 
 		return this.session.speak( words, to );
+
+	}
+
+	/** The speak bar says the player is writing words, or stopped (Session.typing). */
+	typing( on: boolean ): void {
+
+		this.session.typing( on );
 
 	}
 

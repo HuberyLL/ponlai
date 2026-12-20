@@ -122,9 +122,10 @@ export class Sim {
 	/** a fixed air temperature (°C) in place of the island's, for the play tool's stories
 	 * (warmth.ts `airAt`); not saved */
 	airOverride: number | null = null;
-	/** the player is writing words to the islanders (the page tells: ../Session.ts `typing`), so
-	 * their words wait (chat.ts); not saved */
-	typing = false;
+	/** how much longer (game seconds) the player is taken to be writing words to the islanders, so
+	 * their words wait (chat.ts): the page tells as the player writes and stops (../Session.ts
+	 * `typing`), and it runs out by itself (chat.ts TYPING_HOLD); not saved */
+	typing = 0;
 	private carry = 0;
 	/** the questions in flight, what they do and what they think, each with the agent it was put to:
 	 * one put to an agent since replaced counts no more, and its answer is dropped */
@@ -166,12 +167,13 @@ export class Sim {
 	/** A new islander of a sex and age, standing near the game's start (round the main ground's
 	 * cell nearest the island's flat land nearest the world's origin, grid.ts `start`);
 	 * what is not given is drawn: either sex, grown (20 to 35). Without a body it is the debug
-	 * panel's population bump, as how islanders arrive is not designed yet. Returns its id. */
-	addIslander( body: Partial<Body> = {} ): EntityId {
+	 * panel's population bump, as how islanders arrive is not designed yet. A name given (a new
+	 * game's, as the player wrote it: `checkNames`) is theirs; else the first of their sex's names no
+	 * one has held. Returns its id. */
+	addIslander( body: Partial<Body> = {}, called?: string ): EntityId {
 
 		const state = this.state, grid = this.grid, n = state.villagers.length;
-		const sex = body.sex ?? ( this.random() < 0.5 ? 'male' : 'female' );
-		const age = body.age ?? GROWN[ 0 ] + ( GROWN[ 1 ] - GROWN[ 0 ] ) * this.random();
+		const { sex, age, lifespan } = drawPerson( state.systems, body );
 		let rx = 1, rz = 0;
 		for ( let i = 0; i < n; i ++ ) [ rx, rz ] = [ rx * GOLDEN_COS - rz * GOLDEN_SIN, rx * GOLDEN_SIN + rz * GOLDEN_COS ];
 		const middle = grid.nearestOpen( grid.indexAt( grid.start.x, grid.start.z ), Infinity, grid.main );
@@ -179,14 +181,11 @@ export class Sim {
 		if ( k < 0 ) throw new Error( 'No open ground near the island\'s centre' );
 		const p = grid.centreOf( k );
 		const count = n + state.systems.life.dead.length;
-		// (a name is one person's for good, the dead's too: past the list, a number tells them apart)
-		const pool = NAMES[ sex ], held = new Set( [ state.systems.names.player, ...[ ...state.villagers, ...state.systems.life.dead ].map( ( v ) => v.name ) ] );
-		let name = pool.find( ( x ) => ! held.has( x ) );
-		for ( let i = 2; name === undefined; i ++ ) name = pool.map( ( x ) => `${ x }${ i }` ).find( ( x ) => ! held.has( x ) );
+		const name = called ?? nameFor( sex, new Set( [ state.systems.names.player, ...[ ...state.villagers, ...state.systems.life.dead ].map( ( v ) => v.name ) ] ) );
 		const id = `v${ count + 1 }`;
 		// the core fields, then the body's declared keys (body.ts), the needs first
 		const v = {
-			id, name, look: count, sex, born: state.systems.clock.tick - Math.round( age * SECONDS_PER_YEAR ), lifespan: drawLifespan( state.systems.rng, sex, age ),
+			id, name, look: count, sex, born: state.systems.clock.tick - Math.round( age * SECONDS_PER_YEAR ), lifespan,
 			pos: { ...p }, prev: { ...p }, facing: direction( - p.x, - p.z ) ?? { x: 0, z: 1 }, path: null,
 			bag: {}, action: null, last: null,
 		} as unknown as Villager;
@@ -771,17 +770,86 @@ export class Sim {
 
 }
 
+/** What a new game is made of beyond its island: its seed (the islanders, their lifespans, the
+ * weather), the hour it starts at, its islanders' sexes and ages (the simulation's three by
+ * default), the language its islanders think in, what the player, the islanders together and the
+ * island are called, and its islanders' names in order (the player's, from the create page:
+ * `checkNames`; else each the first of their sex's names). */
+export interface NewGame { seed?: number; startHour?: number; bodies?: readonly Body[]; language?: string; names?: Partial<SimSystems[ 'names' ]>; cast?: readonly string[] }
+
+/** the most characters a name the player gives holds (the player's, the island's, an islander's) */
+export const NAME_MOST = 12;
+
+// the bodies a new game's islanders start as: those given, else a man, a woman and one of either
+const startingBodies = ( options: NewGame ): readonly Partial<Body>[] => options.bodies?.length ? options.bodies : [ { sex: 'male' }, { sex: 'female' }, {} ];
+
+// a new islander's sex, age and lifespan, drawn from the game's generator where not given, in the
+// one order a game draws them in
+function drawPerson( systems: SimSystems, body: Partial<Body> ): { sex: Sex; age: number; lifespan: number } {
+
+	const sex = body.sex ?? ( random( systems.rng ) < 0.5 ? 'male' : 'female' );
+	const age = body.age ?? GROWN[ 0 ] + ( GROWN[ 1 ] - GROWN[ 0 ] ) * random( systems.rng );
+	return { sex, age, lifespan: drawLifespan( systems.rng, sex, age ) };
+
+}
+
+// the first of a sex's names that no one has held (a name is one person's for good, the dead's too:
+// past the list, a number tells them apart)
+function nameFor( sex: Sex, held: ReadonlySet<string> ): string {
+
+	const pool = NAMES[ sex ];
+	let name = pool.find( ( x ) => ! held.has( x ) );
+	for ( let i = 2; name === undefined; i ++ ) name = pool.map( ( x ) => `${ x }${ i }` ).find( ( x ) => ! held.has( x ) );
+	return name;
+
+}
+
+/** The names a new game's islanders would have, given none: the same draws `newGame` makes, for the
+ * create page to offer (the player may write others). */
+export function startingNames( options: NewGame = {} ): string[] {
+
+	const seed = ( options.seed ?? 1 ) >>> 0, systems = { rng: { seed, state: seed } } as SimSystems;
+	const held = new Set( [ options.names?.player ?? CALLED.player ] ), out: string[] = [];
+	for ( const body of startingBodies( options ) ) {
+
+		const name = nameFor( drawPerson( systems, body ).sex, held );
+		held.add( name );
+		out.push( name );
+
+	}
+	return out;
+
+}
+
+/** Why the names a player gives a new game (each as written, its spaces at either end taken off)
+ * cannot be taken (the player's, the island's, each islander's), naming which (`player`, `island`, the islander's place in the cast from 0): an empty
+ * one, one longer than NAME_MOST characters, or one that another person already has (the player and
+ * the islanders are people to each other, and a name names one of them alone). Null when they can. */
+export function checkNames( names: { player: string; island: string; cast: readonly string[] } ): { which: 'player' | 'island' | number; why: 'empty' | 'long' | 'taken' } | null {
+
+	const all: [ 'player' | 'island' | number, string ][] = [ [ 'player', names.player ], [ 'island', names.island ], ...names.cast.map( ( name, i ): [ number, string ] => [ i, name ] ) ];
+	for ( const [ which, name ] of all ) {
+
+		if ( name === '' ) return { which, why: 'empty' };
+		if ( Array.from( name ).length > NAME_MOST ) return { which, why: 'long' };
+
+	}
+	const people = [ names.player, ...names.cast ];
+	const twice = people.findIndex( ( name, i ) => people.indexOf( name ) !== i );
+	return twice < 0 ? null : { which: twice === 0 ? 'player' : twice - 1, why: 'taken' };
+
+}
+
 /** A new game on an island: its islanders standing near the island's centre, facing it, a man, a
  * woman and one of either, grown (`bodies` gives others: the `bodies` URL option, Game.ts). */
-export function newGame( input: IslandInput, options: { seed?: number; startHour?: number; bodies?: readonly Body[]; language?: string; names?: Partial<SimSystems[ 'names' ]> } = {} ): Sim {
+export function newGame( input: IslandInput, options: NewGame = {} ): Sim {
 
 	const seed = ( options.seed ?? 1 ) >>> 0;
 	const sim = new Sim( {
 		systems: { clock: { tick: 0, startHour: options.startHour ?? 8 }, rng: { seed, state: seed }, weather: startWeather( seed, 0 ), life: { dead: [] }, buildings: { placed: {} }, piles: { made: 0 }, resources: { amounts: {} }, marks: { list: [] }, language: { tag: options.language ?? 'zh-CN' }, names: { ...CALLED, ...options.names }, chat: newChats() },
 		villagers: [], buildings: [], piles: [],
 	}, input );
-	const bodies: readonly Partial<Body>[] = options.bodies?.length ? options.bodies : [ { sex: 'male' }, { sex: 'female' }, {} ];
-	for ( const body of bodies ) sim.addIslander( body );
+	startingBodies( options ).forEach( ( body, i ) => sim.addIslander( body, options.cast?.[ i ] ) );
 	return sim;
 
 }

@@ -27,7 +27,9 @@
 //   decide, or the body decide where there is no mind; a reaction has nobody decide; someone
 //   asleep hears nothing and is not told of it on waking.
 // - quiet: the player's words wait while the player writes and until a while after the last, then
-//   come together: five in a row are one thought; a paused page counts the while too.
+//   come together: five in a row are one thought, each heard at the tick it comes, in their order;
+//   a paused page counts the while too; a page that never says the player stopped writing holds
+//   them TYPING_HOLD at most.
 // - turns: one mind at a time thinks among those who hear each other, and those apart at once;
 //   those one line of the player's names have their turn in an order drawn from the game's seed;
 //   each hears what the one before said, its own line among what happened at once; words said to
@@ -82,7 +84,9 @@ const FAULTS = [
 	[ 'reach', 'sim/chat.ts', 'const named = to === \'all\' ? sim.state.villagers.map( ( v ) => v.id ) :', 'const named = to === \'all\' ? [] :', /everyone/ ],
 	[ 'reach', 'sim/chat.ts', '		for ( const id of heard ) sim.villager( id )!.wake.due = true;\n', '', /without a mind/ ],
 	[ 'reach', 'Session.ts', '{ words, to: Array.isArray( to ) && to.length === 0 ? \'all\' : to }', '{ words, to }', /naming none/ ],
-	[ 'quiet', 'sim/chat.ts', 'chat.quiet = sim.typing ? QUIET : chat.quiet - seconds;', 'chat.quiet -= seconds;', /while the player writes/ ],
+	[ 'quiet', 'sim/chat.ts', 'chat.quiet = typing ? QUIET : chat.quiet - seconds;', 'chat.quiet -= seconds;', /while the player writes/ ],
+	[ 'quiet', 'sim/chat.ts', 'sim.typing = Math.max( 0, sim.typing - seconds );', '', /never told they stopped/ ],
+	[ 'quiet', 'sim/chat.ts', 'const tick = sim.state.systems.clock.tick, heard', 'const tick = sim.state.systems.clock.tick - QUIET, heard', /said at the tick they come/ ],
 	[ 'quiet', 'sim/chat.ts', '	if ( chat.quiet > 0 ) return;\n', '', /a while after the last/ ],
 	[ 'quiet', 'Session.ts', '			if ( this.sim.paused ) stepChat( this.sim, realSeconds * SECONDS_PER_GAME_DAY / secondsPerDay );\n', '', /paused page/ ],
 	[ 'turns', 'sim/Sim.ts', '			if ( busy.some( ( o ) => distance( o.pos, v.pos ) <= EARSHOT ) ) continue;\n', '', /one mind at a time/ ],
@@ -305,6 +309,7 @@ const parts = {
 		const { session, sim, slow, people: [ v ] } = game( m, 2 );
 		sim.step( 1 );
 		await slow.rest();
+		const written = sim.state.systems.clock.tick;
 		for ( const words of [ 'one', 'two', 'three', 'four', 'five' ] ) {
 
 			assert.equal( session.speak( words, [ v.id ] ), null );
@@ -314,6 +319,10 @@ const parts = {
 		sim.step( m.QUIET - 21 );
 		assert.deepEqual( slow.take( 'mind' ), [], 'the words wait until a while after the last' );
 		sim.step( 1 );
+		// (each line is said when the words come, never at the time it was written, so the record and
+		// what each heard run in the order things were said)
+		const at = v.recent.filter( ( r ) => r.event.kind === 'said' && r.event.who === 'player' ).map( ( r ) => r.event.tick );
+		assert.ok( at.length === 5 && at.every( ( tick ) => tick === sim.state.systems.clock.tick && tick > written + m.QUIET ), `the words are said at the tick they come (${ at } at ${ sim.state.systems.clock.tick })` );
 		const thoughts = slow.take( 'mind' );
 		assert.equal( thoughts.length, 1, 'five words in a row are one thought' );
 		assert.deepEqual( heardIn( thoughts[ 0 ].p ), [ 'one', 'two', 'three', 'four', 'five' ], 'which hears them all' );
@@ -326,7 +335,17 @@ const parts = {
 		assert.deepEqual( slow.take( 'mind' ), [], 'the words wait while the player writes' );
 		session.typing( false );
 		sim.step( m.QUIET );
-		assert.equal( slow.take( 'mind' ).length, 1, 'and come once the player is quiet' );
+		const six = slow.take( 'mind' );
+		assert.equal( six.length, 1, 'and come once the player is quiet' );
+		six[ 0 ].answer( [] );
+		await settle();
+		// a page that never tells the player stopped: the writing runs out by itself
+		session.speak( 'seven', [ v.id ] );
+		session.typing( true );
+		sim.step( m.TYPING_HOLD + m.QUIET - 1 );
+		assert.deepEqual( slow.take( 'mind' ), [], 'the words wait while the player was last said to write' );
+		sim.step( 2 );
+		assert.equal( slow.take( 'mind' ).length, 1, 'and come a while after, though the page never told they stopped' );
 		// a paused page
 		const { session: paused, sim: still, slow: slow2, people: [ u ] } = game( m, 2 );
 		still.step( 1 );

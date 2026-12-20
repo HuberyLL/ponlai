@@ -1,7 +1,8 @@
 import type { GraphicsOption, GraphicsRecord, QualityTier } from '../../render/setup.ts';
 import type { WorldName } from '../../island/land.ts';
-import type { Game } from '../Game.ts';
+import type { Game, GameNames } from '../Game.ts';
 import { inspectSave, readSlot, type SlotState } from '../save.ts';
+import { CALLED, startingNames } from '../sim/Sim.ts';
 import type { PlayerSettings } from '../settings/PlayerSettings.ts';
 import { el, flag, text, words, type Words } from '../ui/dom.ts';
 import { locale, onLanguage, t } from '../ui/i18n/i18n.ts';
@@ -108,8 +109,9 @@ export interface FrontContext {
 	opening: 'title' | 'play';
 	/** a paused page (the test mode): play leaves the simulation's pause as the page set it */
 	holdsPause: boolean;
-	/** reloads the page into a new game on the world named (generated as the page loads) */
-	newWorld( world: WorldName ): void;
+	/** reloads the page into a new game on the world named (generated as the page loads), with the
+	 * names the player gave it */
+	newWorld( world: WorldName, names: GameNames ): void;
 	/** before any world: reloads the page into the saved game's world, in play; null where the page
 	 * cannot resume a save (it does not keep one: game/save.ts `resumesSave`) */
 	resume: ( () => void ) | null;
@@ -195,7 +197,8 @@ export class Front {
 
 		this.create = new CreatePage( root, {
 			slot: () => this.slot(),
-			create: ( world ) => void this.createWorld( world ),
+			create: ( world, names ) => void this.createWorld( world, names ),
+			names: () => ( { player: CALLED.player, island: CALLED.island, cast: context.game?.startingNames() ?? startingNames() } ),
 			close: () => {
 
 				this.show( 'title' );
@@ -228,6 +231,7 @@ export class Front {
 
 		this.settings = new SettingsPage( root, {
 			graphics: context.graphics, language: context.language, player: context.player,
+			models: () => context.game?.minds?.choices() ?? null,
 			close: () => this.closeSettings(),
 			into: () => this.from === 'pause' ? 'play' : 'title',
 		} );
@@ -303,10 +307,11 @@ export class Front {
 		if ( screen === 'title' ) this.titleNote( game.resumed );
 		// the camera turns round the island behind the title (and the settings opened from it) and
 		// comes to the island view for play; the simulation stands still behind every screen, and play takes up the pause it had before the
-		// pause menu (the player's own, Space), and a paused test page keeps its pause
+		// pause menu (the player's own, Space: Game `wantsPaused`, never the hold of minds that are down),
+		// and a paused test page keeps its pause
 		if ( screen !== 'play' ) {
 
-			if ( screen === 'pause' && was === 'play' ) this.heldPause = game.sim.paused;
+			if ( screen === 'pause' && was === 'play' ) this.heldPause = game.wantsPaused;
 			game.setPaused( true );
 
 		} else {
@@ -373,11 +378,11 @@ export class Front {
 	}
 
 	// a new game on the world named: at once on the world this page loaded, else on a reload into it
-	private async createWorld( world: WorldName ): Promise<void> {
+	private async createWorld( world: WorldName, names: GameNames ): Promise<void> {
 
 		const { game } = this.context;
-		if ( ! game || world.seed !== game.world.seed || world.size !== game.world.size ) return this.context.newWorld( world );
-		await game.startOver();
+		if ( ! game || world.seed !== game.world.seed || world.size !== game.world.size ) return this.context.newWorld( world, names );
+		await game.startOver( names );
 		this.play();
 
 	}

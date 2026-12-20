@@ -76,7 +76,12 @@ package's entry points (rule 11).
     function of the calls made to it.
   - The brain (`brain/`): the models that decide for the islanders. It reads what the rules let an
     islander perceive and answers through the same entrance as any agent. Its keys and
-    its network are handed to it. Only the play tool runs it.
+    its network are handed to it. The play tool runs it with the keys; the app's game runs it with
+    a client that posts each question to the server the page came from (`brain/Remote.ts`), whose
+    side (`brain/Server.ts`, mounted by the Vite plugin `tools/repo/vite-minds.mjs`) holds the keys
+    and asks the models, so no key reaches the page; it answers the page it serves alone, within a
+    spending limit. The test mode and an automated browser, as the app layer tells, play with the
+    stand-in (`LiveMinds.ts`).
   - The hosts, which own only the presentation: the app's game (`Game.ts`, with its view and the
     player's interface), the play tool that plays the same session headless, and the checks.
 - **The app layer** (`app/`) is the one place that assembles the render pipeline, the island and the
