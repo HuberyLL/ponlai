@@ -25,7 +25,6 @@ game behind it: [Game design](game-design.md).
   - [Explanations](#explanations)
   - [Alerts](#alerts)
   - [Minds unreachable](#minds-unreachable)
-  - [Events](#events)
   - [近事, the day's words](#近事-the-days-words)
   - [Words and thoughts over heads](#words-and-thoughts-over-heads)
   - [传音, the speak bar](#传音-the-speak-bar)
@@ -89,11 +88,12 @@ The interface is a mirage over the sea: hidden in mist until needed, then it sur
   At rest, only what is urgent shows over a head; the pointer lights a thing up and names it; a
   click opens its card; the pointer on the card explains a piece; the name opens the record.
 - **Status is a thin brush bar** with a white icon before it and no number: its exact value is in
-  its explanation. The bar's fill blends from its own colour to 鹅黄 as it runs low toward its
-  danger line, the same 鹅黄 for all.
-- **One colour means one grade everywhere**: 朱 what cannot be undone (a death), 鹅黄 someone in
-  danger now, 石绿 what the islanders achieved, 缟 the rest ([Events](#events)). The icons over a
-  head, the card and the events agree.
+  its explanation. The bar's fill blends from its own colour to 朱 as it runs low toward its
+  danger line, the same 朱 for all.
+- **One colour means one grade everywhere**: 朱 someone in danger now, 墨 what cannot be undone (a
+  death, on an ink ground under 缟), 金 what the islanders achieved, 缟 the rest. Running low has no
+  colour of its own. The icons over a head, the card and the record ([纪事](#纪事-the-record))
+  agree.
 - **An icon is for what can turn urgent** or must be told at a glance. What only informs (the
   attributes) is a word and a number.
 - **An item is its picture**, not an icon: the thing itself as it lies on the island
@@ -108,7 +108,7 @@ The interface is a mirage over the sea: hidden in mist until needed, then it sur
 
 The player watches the island from behind the screen, as its maker, and the camera is their eye.
 So what is about the whole island, or the player's to work, stays on the screen: the top row, the
-weather, the events, the speak bar, the build bar, the record and the explanations. What belongs to
+weather, 近事, the speak bar, the build bar, the record and the explanations. What belongs to
 one islander or one thing stands in the world, in the camera's perspective: its highlight, its
 card, the icons over a head, the speech, and the words in flight: an islander's to whom they said
 them, and the player's, which leave the screen and fly into the world to the listener.
@@ -142,7 +142,7 @@ The colours are Chinese traditional colours. Their values are written once, in
 | 精白 jingbai | the player's words only |
 | 黛 dai | the mist shadow under text |
 | 苍 cang | labels and inactive choices |
-| 金 jin | selection only |
+| 金 jin | the stroke under what is chosen, and what the islanders achieved (a feat) |
 | 杏黄 xinghuang | the satiety bar |
 | 霁青 jiqing | the hydration bar |
 | 丁香 dingxiang | the energy bar |
@@ -150,9 +150,8 @@ The colours are Chinese traditional colours. Their values are written once, in
 | 天水碧 tianshuibi | the shallows on the loading screen's map |
 | 象牙 xiangya | sand on the loading screen's map |
 | 竹青 zhuqing | a tree's bar; meadow on the loading screen's map |
-| 朱 zhu | what cannot be undone (a death), and shortages |
-| 鹅黄 ehuang | someone in danger now: the alerts over a head, a bar at its danger line, their events |
-| 石绿 shilv | what the islanders achieved: a building finished |
+| 朱 zhu | someone in danger now: the alerts over a head, a bar at its danger line, the record's entries of it; shortages |
+| 墨 mo (漆黑) | what cannot be undone, a death: an ink ground under 缟 |
 
 Large words take a gradient (精白 to 缟 to 月白) with a hairline 黛 shadow; small text is flat 缟.
 
@@ -164,16 +163,18 @@ from each other, nor a bar from one that has run low.
 
 | Mode | Replaces |
 | --- | --- |
-| 红色盲, 绿色盲 (red-green) | 朱 with 雪青 for a loss and shortages, 杏黄 with 琥珀 for satiety, 霁青 with 碧色 for hydration, 丁香 with 蕈紫 for energy, 丹 with 琥珀 for the hot end |
-| 蓝色盲 (blue-yellow) | 鹅黄 with 粉红 for danger, 杏黄 with 琥珀 for satiety, 丁香 with 雪青 for energy |
+| 红色盲, 绿色盲 (red-green) | 朱 with 雪青 for danger and shortages, 杏黄 with 琥珀 for satiety, 霁青 with 碧色 for hydration, 丁香 with 蕈紫 for energy, 丹 with 琥珀 for the hot end |
+| 蓝色盲 (blue-yellow) | 杏黄 with 缃色 for satiety, 丁香 with 雪青 for energy |
 
 - Each pair of state colours stays clearly apart under the simulated vision and under normal vision,
   so a player who shares the screen still reads them (`tools/game/verify-palette.mjs` holds the
-  measure): the four grades from each other, danger from each need bar it turns, the bars from each
-  other.
-- The other colours stay: the whites, 黛, 苍 and 金 are told apart by lightness and place, and the
-  loading screen's map is not a state. 金 is a stroke under what is chosen and never an icon, so
-  鹅黄's icons are not held apart from it.
+  measure): danger from the grades' other colours and from each need bar it turns, the bars from
+  each other.
+- 墨, 金 and 缟, the other grades, are told apart by lightness and form, not hue, so they need no
+  replacing: each pair stays clearly apart in lightness under every vision (the same tool).
+- The other colours stay: the whites, 黛 and 苍 are told apart by lightness and place, and the
+  loading screen's map is not a state. 金's two uses never meet: a thin stroke under what is chosen,
+  and a feat in the record.
 - Avoid a full-screen filter in place of it: the game's colour coding is in the interface, which a
   filter on the scene does not reach.
 
@@ -365,11 +366,13 @@ nothing the rules do not do yet.
 
 ### Alerts
 
-What puts an islander in danger stands over the head as 鹅黄 icons, selected or not: a critical
-need, too cold, too hot, ill, or near death. They keep one fixed order, never fewer, in their own
-slot over the head ([Words and thoughts over heads](#words-and-thoughts-over-heads)). What is in
-danger decides from the rules' own lines (`packages/game/ui/Body.ts`), so the card (its bars at
-their danger line, the illness icon beside the name), the head and the events agree in 鹅黄.
+What puts an islander in danger stands over the head as 朱 icons, selected or not: a critical
+need, too cold, too hot, ill, or near death. They keep one fixed order, never fewer, small and close
+in a row on the head ([Words and thoughts over heads](#words-and-thoughts-over-heads)), each with
+its own thin dark edge, as the words have, and no dark pool behind the row. What is in danger
+decides from the rules' own lines (`packages/game/ui/Body.ts`), so the card (its bars at their
+danger line, the illness icon beside the name) and the head agree in 朱. Nothing shows
+for a need that is only low.
 
 A built facility out of what it runs on (a campfire with no fuel, one just built included) has its
 supply's out icon over it in the alerts' place and size but in 缟: it is the island's news, not
@@ -387,42 +390,11 @@ say so instead: 思考用的模型花费到了上限（5 美元），岛民没�
 pause key and the menu's 继续 do not start the game; once the models answer again the lines fade
 and the game goes on as the player last had it, paused or running.
 
-### Events
-
-What the player should know runs down the right edge under the record's icon, the newest at the
-bottom (`packages/game/ui/Events.ts`).
-
-- **Four grades**, by what each asks of the player, each its colour and the brush shape round its
-  icon, so a glance tells them apart without the colour:
-
-  | Grade | Colour, shape | What | How long it stays |
-  | --- | --- | --- | --- |
-  | Loss | 朱, a ring | what cannot be undone: someone died | until looked at or cleared |
-  | Danger | 鹅黄, a triangle | someone in danger now: a critical need, too cold, too hot, ill, near death | while it is so |
-  | Feat | 石绿, a lozenge | what the islanders achieved: a building finished | until looked at or cleared, or three game hours |
-  | News | 缟, the icon alone | the island's news: a fire lit, out (熄灭了) or low on fuel (缺柴) | an hour of game time, or until cleared |
-
-- A new one says its sentence for a few seconds, then folds to its icon; the pointer opens it
-  again. A feat's sentence holds a little longer and its icon lights once as it comes, with no more
-  ceremony: nothing pops up over the scene.
-- The same thing happening to several islanders, or at several places, is one icon with a count,
-  and its sentence names them (阿青、小禾口渴; past three, 阿青、小禾等 4 人).
-- **A click is a look**: the camera flies to the first it is about and selects them (a building:
-  its card opens); each click goes on to the next. A loss or a feat goes once each of its islanders
-  or places has been looked at.
-- **A right click clears** a loss, a feat or news without a look, as strategy games do. A danger
-  cannot be cleared: it stays, gives a small shake, and goes only when what it is about is put right.
-- The column holds at most eight. Past that the oldest news goes first, then the oldest feat; a
-  loss or a danger is never pushed out.
-- What goes or is cleared stays in the record. The sentence has no hint of the clicks: the game has
-  no key hints in play.
-
 ### 近事, the day's words
 
 The bottom left corner keeps what was said today, to read back: the islanders' words and the
 player's, and each islander's intent when it changes (`packages/game/ui/TalkLog.ts`). Nothing else
-comes here: what happened is the events' ([Events](#events)), and the record keeps everything and
-every earlier day.
+comes here: the record keeps what happened and every earlier day.
 
 - **A row**: who (缟; the player: 你), whom it was said to, small and in 苍 (对阿青, 对岛主; none
   when said to everyone near; over the head, whom is not written), then the words, cut with an
@@ -449,14 +421,18 @@ every earlier day.
 Only three things stand over a head: the alerts, words said and thoughts. Words and thoughts take
 turns, one thing at a time (`packages/game/ui/People.ts`).
 
-- **Fixed places**: everything hangs over the crown as drawn, wherever the pose puts the head
-  (standing, sitting, lying), offset along the screen's up so the camera's pitch never squeezes the
-  gaps. Bottom up: a gap, the alerts' slot, a gap, the words' slot. The words' slot stays where it
-  is whether or not alerts show, so neither pushes the other.
+- **A stack on the head**: everything stands over the crown as drawn, wherever the pose puts the
+  head (standing, sitting, lying), offset along the screen's up so the camera's pitch never squeezes
+  the gaps. Bottom up: the alerts' row, only while there are alerts, then the line (words said, or a
+  thought). What is not there takes no room: with no alerts the line sits on the head; with them the
+  row sits on the head and the line on the row. When the row comes or goes, the line eases to its
+  new place in about a fifth of a second, never jumping. A line that would lie on a neighbour's
+  alerts rises over them, by at most a row.
 - **Sized by the figure**: every size is a share of the figure's standing height on screen, within
-  limits: the gaps 0.06 of it (2 to 8 px), an icon 0.5 (16 to 22 px), the words 0.4 (16 to 24 px). A
-  thought is smaller (at least 14 px). From afar the words have a wider dark under them, and a line
-  holds up to a third longer.
+  limits, so the stack keeps its proportions at every distance: the air between the layers 0.06 of
+  it (2 to 5 px), an icon 0.24 (11 to 16 px), the words 0.4 (16 to 24 px). A thought is smaller (at
+  least 14 px). From afar the words have a wider dark under them, and a line holds up to a third
+  longer.
 - **One thing at a time**: words said, or a thought, never stacked. A thought waits for the words
   said before it to go; a newer line takes the place of one that has not come out yet.
 - **One thing in one spot**: words never climb over other words. A line whose place another's words
@@ -467,7 +443,7 @@ turns, one thing at a time (`packages/game/ui/People.ts`).
   近事 at once.) Rows of alerts may overlap, the nearer over the farther; none moves.
 - **Clear of the screen's parts**: words that would lie over the top row, a card or the screen's
   top edge move aside by at most a character; with no room they do not show while in the way.
-- **Far off, nothing**: an islander whose figure stands under about 22 px on screen (zoomed out past
+- **Far off, nothing**: an islander whose figure stands under about 18 px on screen (zoomed out past
   the game's distance) has no words over the head, unless selected; the alerts still show.
 - **An islander speaks**: the characters pop out above the head one at a time. The line holds 2.5 s
   plus 0.3 s per character. A character comes out of the mouth small and edge on, and swings open to
@@ -596,10 +572,10 @@ of the interface hides. Esc or × closes it, and ←/→ step the days.
 - **River of days**: one ink drop per day, always seven in view, the rest reached by the wheel,
   brush arrows (shown only where more lie) or ←/→. Days slide in and out, and the chosen day is
   ringed. A person's river starts at their landing. Above a drop stands the day's notable
-  happening, in its grade's colour (a landing as a boat, a building as the mallet in 石绿, a
-  critical need in 鹅黄; 蓬莱 groups
-  landings as N人登岛, with +N for more). Below it stand that day's weather icon and name: the kind
-  that held longest that day.
+  happening, in its grade's colour (a death first, in 缟 on ink; a landing as a boat; a building as
+  the mallet in 金; a critical need in 朱; 蓬莱 groups landings as N人登岛, with +N for more). The
+  day's rows of those kinds take the same colours. Below it stand that day's weather icon and name:
+  the kind that held longest that day.
 
 ## The front end
 

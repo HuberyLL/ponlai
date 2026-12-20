@@ -5,15 +5,14 @@ import type { PaletteColour } from '../Palette.ts';
 //
 // The supplies a building may run on (sim/registry.ts SupplyDef; a campfire on fuel: sim/supply.ts)
 // as the interface shows them, by the supply's id: the icon its gauge on the card leads with, the
-// icon that stands over a building that has run out (Outages.ts) and on its events, the icon of
+// icon that stands over a building that has run out (Outages.ts), the icon of
 // the action that marks a building to be given more, and the bar's colour. Its words are the
 // catalogue's (i18n/zh-CN.json `supply.<id>`): `name` (the gauge's), `feed` (the action), `marked`,
 // `by`, `running`, `out` (the card's line), `left`, `empty` (the gauge's explanation), `lasts` (what
 // a piece of an item that gives it keeps the building going: an item's explanation), `stock` (what
-// the counts of the items that give it mean), `event` (the events' line when one runs low),
-// `started` and `stopped` (theirs when one is lit and goes out). A
-// building that runs on another supply (power, one day) is a row here and its words there: the card,
-// the alerts and the events read only this table and the rules.
+// the counts of the items that give it mean). A building that runs on another supply (power, one
+// day) is a row here and its words there: the card and the alerts read only this table and the
+// rules.
 
 export interface SupplyLook {
 	/** the gauge's icon (IconArt.ts) */

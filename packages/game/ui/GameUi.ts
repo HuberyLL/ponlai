@@ -11,7 +11,6 @@ import { cardContent } from './CardContent.ts';
 import { BUILDINGS, rosterTimes } from './data/buildings.ts';
 import { dayName } from './data/record.ts';
 import { el, flag } from './dom.ts';
-import { Events } from './Events.ts';
 import { Explain } from './Explain.ts';
 import { Flight } from './Flight.ts';
 import { Focus, type Subject } from './Focus.ts';
@@ -46,7 +45,6 @@ import { tones } from './Veil.ts';
 //   Marks.ts       the player's marks, an icon standing over each thing marked to be taken
 //   Outages.ts     a quiet icon over a building out of what it runs on (a campfire out of fuel)
 //   Explain.ts     the explanation of whatever the pointer rests on, in every part
-//   Events.ts      what happened, down the right edge, a click taking the camera there (Flight.ts)
 //   People.ts      the islanders' marks: alerts, speech and its flight to whom it was said to, thoughts
 //   TalkLog.ts     近事: what was said today and the islanders' intents, in a corner, to read back
 //   SpeakBar.ts    传音: talking to the islanders, and the words flying to them (WordFlight.ts)
@@ -117,13 +115,12 @@ export class GameUi {
 	private readonly placement: BlueprintPlacement;
 	/** what the player points at and has selected, and its highlight */
 	readonly focus: Focus;
-	/** the camera's flight to what an event is about */
+	/** the camera's flight to what a row of 近事 is about */
 	readonly flight: Flight;
 	readonly cards: Cards;
 	private readonly cardsRoot: HTMLElement;
 	private readonly explain: Explain;
 	private readonly hint: Hint;
-	private readonly events: Events;
 	private readonly talkLog: TalkLog;
 	private readonly marks: Marks;
 	private readonly outages: Outages;
@@ -159,7 +156,6 @@ export class GameUi {
 		this.cards = new Cards( cards, context.canvas, this.people.space, this.explain, ( id ) => this.record.setOpen( true, id ) );
 		const hud = el( 'div', 'pl-hud', root );
 		this.top = new TopRow( hud, shared, () => this.record.setOpen( true ) );
-		this.events = new Events( hud, shared, this.focus, this.flight );
 		this.mindsDown = new MindsDown( hud, game );
 		this.talkLog = new TalkLog( hud, shared, this.focus, this.flight );
 		const flights = el( 'div', 'pl-flights', root );
@@ -234,7 +230,6 @@ export class GameUi {
 	reset(): void {
 
 		this.focus.reset();
-		this.events.reset();
 		this.talkLog.reset();
 		this.people.reset();
 		this.marks.reset();
@@ -263,7 +258,6 @@ export class GameUi {
 		this.marks.update( innerWidth / this.shared.k, innerHeight / this.shared.k );
 		this.outages.update( innerWidth / this.shared.k, innerHeight / this.shared.k );
 		this.read();
-		this.events.update();
 		this.talkLog.update();
 		this.top.update();
 		this.mindsDown.update();

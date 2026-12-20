@@ -2,10 +2,13 @@
 //
 // The colour-vision modes (the settings' 色盲模式) replace the state colours a dichromat would
 // confuse (packages/game/ui/Palette.ts). For each mode it simulates that vision on the mode's
-// palette and checks that every pair of state colours (Palette.ts `STATE_PAIRS`: the events' four
-// grades against each other, danger against the need bars it turns, the bars against each other)
-// stays at least `MIN_STATE_DIFFERENCE` apart in CIEDE2000, under the simulated vision and under
-// normal vision, so a player who shares the screen still reads them. Normal vision's own palette ('off') is the art's and is not held to it.
+// palette and checks that every pair of state colours (Palette.ts `STATE_PAIRS`: danger against the
+// grades' other colours and the need bars it turns, the bars against each other) stays at least
+// `MIN_STATE_DIFFERENCE` apart in CIEDE2000, under the simulated vision and under normal vision, so a
+// player who shares the screen still reads them. Normal vision's own palette ('off') is the art's and
+// is not held to it. The grades told apart by lightness and form (`LIGHTNESS_PAIRS`: a death's ink, a
+// feat's gold, the rest's white) stay `MIN_LIGHTNESS_DIFFERENCE` apart in CIELAB L* in every mode under
+// every vision, normal vision's palette included.
 // Run it after a change to the palette or a mode; it is part of `npm run check`.
 //
 // The simulation is Machado, Oliveira and Fernandes, "A Physiologically-based Model for Simulation
@@ -27,7 +30,7 @@
 // Exit codes: 0 every check passes; 1 a check failed (the assertion is thrown).
 import '../kit/help.mjs';
 import { assert, assertions } from '../kit/assert-count.mjs';
-import { COLOUR_VISION, MIN_STATE_DIFFERENCE, STATE_PAIRS, palette } from '../../packages/game/ui/Palette.ts';
+import { COLOUR_VISION, LIGHTNESS_PAIRS, MIN_LIGHTNESS_DIFFERENCE, MIN_STATE_DIFFERENCE, STATE_PAIRS, palette } from '../../packages/game/ui/Palette.ts';
 
 // Machado et al. 2009, severity 1.0, on linear sRGB
 const SIMULATION = {
@@ -93,7 +96,9 @@ for ( const mode of COLOUR_VISION ) {
 	for ( const vision of Object.keys( SIMULATION ) ) {
 
 		const row = STATE_PAIRS.map( ( [ a, b ] ) => [ `${ a }-${ b }`, ciede2000( seen( colours[ a ], vision ), seen( colours[ b ], vision ) ) ] );
-		table.push( `${ mode.padEnd( 7 ) } seen ${ vision.padEnd( 7 ) } ${ row.map( ( [ pair, d ] ) => `${ pair } ${ d.toFixed( 1 ) }` ).join( '  ' ) }` );
+		const lit = LIGHTNESS_PAIRS.map( ( [ a, b ] ) => [ `${ a }-${ b } L*`, Math.abs( seen( colours[ a ], vision )[ 0 ] - seen( colours[ b ], vision )[ 0 ] ) ] );
+		table.push( `${ mode.padEnd( 7 ) } seen ${ vision.padEnd( 7 ) } ${ [ ...row, ...lit ].map( ( [ pair, d ] ) => `${ pair } ${ d.toFixed( 1 ) }` ).join( '  ' ) }` );
+		for ( const [ pair, d ] of lit ) assert.ok( d >= MIN_LIGHTNESS_DIFFERENCE, `${ mode }'s ${ pair } is ${ d.toFixed( 1 ) } apart under ${ vision } vision, under ${ MIN_LIGHTNESS_DIFFERENCE }` );
 		if ( mode === 'off' || ( vision !== mode && vision !== 'off' ) ) continue;
 		for ( const [ pair, d ] of row ) assert.ok( d >= MIN_STATE_DIFFERENCE, `${ mode }'s ${ pair } is ${ d.toFixed( 1 ) } apart under ${ vision } vision, under ${ MIN_STATE_DIFFERENCE }` );
 

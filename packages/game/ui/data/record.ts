@@ -1,6 +1,5 @@
 import type { WeatherName } from '../../../render/weather.ts';
 import type { RecordEntry } from '../../Chronicle.ts';
-import type { Grade } from '../Events.ts';
 import { lookup, t } from '../i18n/i18n.ts';
 import { needLook } from './needs.ts';
 import { itemName } from './words.ts';
@@ -39,11 +38,15 @@ export interface RecordNames {
 	content?( who: string, key: string ): string;
 }
 
+/** what an entry asks of the player, by its colour (Palette.ts): a danger 朱, a feat 金, a loss 墨
+ * (an ink ground under 缟); none: 缟 */
+export type RecordGrade = 'loss' | 'danger' | 'feat';
+
 export interface RecordKind {
 	id: string;
-	/** the river's mark: its icon (null: the 未绘 glyph, Icons.ts), and its grade's colour, the
-	 * events' (Events.ts `Grade`: a danger 鹅黄, a feat 石绿, a loss 朱; none: 缟) */
-	mark?: { icon: ( e: RecordEntry ) => string | null; grade?: Exclude<Grade, 'news'> };
+	/** the river's mark: its icon (null: the 未绘 glyph, Icons.ts), and its grade, whose colour its
+	 * rows in the day's list take too */
+	mark?: { icon: ( e: RecordEntry ) => string | null; grade?: RecordGrade };
 	rank: number;
 	/** words: shown as a speaker and a line, not a deed; a thought: dimmer */
 	words?: true;
@@ -60,9 +63,9 @@ const content = ( n: RecordNames, who: string, key: string ) => n.content?.( who
 
 export const RECORD_KINDS: Readonly<Record<string, RecordKind>> = {
 	landed: { id: 'landed', rank: 0, mark: { icon: () => 'boat' }, deed: ( e, n, mine ) => t( 'record.deed.landed', { who: n.person( e.who ), ...own( mine ) } ) },
-	// (no mark of its own yet: it logs) a sentence per cause of death, by its id (sim/types.ts
+	// the most notable of a day, on ink: a sentence per cause of death, by its id (sim/types.ts
 	// Departed), else the default one; an entry without a cause is old age's
-	died: { id: 'died', rank: 9, deed: ( e, n, mine ) => {
+	died: { id: 'died', rank: - 1, mark: { icon: () => 'died', grade: 'loss' }, deed: ( e, n, mine ) => {
 
 		const values = { who: n.person( e.who ), age: e.text ?? '', ...own( mine ) };
 		return lookup( `record.death.${ e.cause ?? 'old-age' }`, t( 'record.death.other', values ), values );

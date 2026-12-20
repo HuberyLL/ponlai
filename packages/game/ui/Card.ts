@@ -22,7 +22,7 @@ import { Veil } from './Veil.ts';
 // dimming of the scene (Veil.ts).
 //
 // Everything on it shares two lines: the icons stand on one, what each says starts on the other.
-// From the top: the name, with what is wrong now beside it (in danger's 鹅黄 where it puts someone
+// From the top: the name, with what is wrong now beside it (in danger's 朱 where it puts someone
 // in danger); what they are doing; what they
 // mean to do (their intent: a small 苍 意图 on the icons' line and the words beside it, two lines at
 // most, the rest shown while the pointer is on them); the gauges,

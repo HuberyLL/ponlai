@@ -2,11 +2,10 @@ import * as THREE from 'three/webgpu';
 
 // The camera's flight to something the player asked to see: it keeps its heading, pitch and distance.
 //
-// The camera's flight to something the player asked to see (an event at the right edge,
-// docs/design/ui.md): the pivot glides there with the camera beside it, so the heading, the pitch
-// and the distance stay the player's own (another distance when asked for). It eases in and out on
-// real time, longer for a longer way, and any press, wheel or key of the player's ends it where it
-// is.
+// The camera's flight to something the player asked to see (a row of 近事, docs/design/ui.md): the
+// pivot glides there with the camera beside it, so the heading, the pitch and the distance stay the
+// player's own (another distance when asked for). It eases in and out on real time, longer for a
+// longer way, and any press, wheel or key of the player's ends it where it is.
 
 /** The camera's controls as the flight moves them: their pivot. */
 export interface FlightControls { target: THREE.Vector3; minDistance: number; maxDistance: number }

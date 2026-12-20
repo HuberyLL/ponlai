@@ -32,10 +32,11 @@ import type { UiShared } from './Shared.ts';
 // - The river of days: one ink drop a day, seven in view, the rest reached by the wheel, the brush
 //   arrows (shown only where more lie) or ←/→; days slide in and out; the chosen day is ringed; an
 //   islander's river starts at their landing. Over a drop the day's notable happening by its kind's
-//   rank (a landing as a boat, a building as the mallet in the feats' 石绿, a critical need in danger's 鹅黄; 蓬莱 groups landings
-//   as N人登岛), with +N for more; under it the day's weather, the kind that held longest. The river
-//   runs to today, or to the last day the record names (the debug panel's placeholder days, which
-//   are entries like any other and so are saved too).
+//   rank (a death first, in 缟 on ink; a landing as a boat; a building as the mallet in the feats'
+//   金; a critical need in danger's 朱; 蓬莱 groups landings as N人登岛), with +N for more; the day's
+//   rows of those kinds take the same colours. Under it the day's weather, the kind that held
+//   longest. The river runs to today, or to the last day the record names (the debug panel's
+//   placeholder days, which are entries like any other and so are saved too).
 //
 // Focus: the dialog itself takes the keyboard's focus on opening (not its ×, which Space or Enter
 // would press) and gives it back on closing, only to where the keyboard had it; while it is open no
@@ -375,7 +376,7 @@ export class Record {
 				continue;
 
 			}
-			const row = el( 'div', `entry${ kind.thought ? ' thought' : '' }`, box );
+			const row = el( 'div', `entry${ kind.thought ? ' thought' : '' }${ kind.mark?.grade ? ` ${ kind.mark.grade }` : '' }`, box );
 			const time = record.timeOf( e.tick ), words = clockWords( time.hour, time.minute, this.shared.game.settings.choice( 'clock' ) );
 			el( 'span', 't pl-num', row, `${ words.half ? `${ words.half } ` : '' }${ words.digits }` );
 			if ( kind.words ) {

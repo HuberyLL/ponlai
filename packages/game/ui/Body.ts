@@ -8,9 +8,9 @@ import { mix, type Palette, type PaletteColour } from './Palette.ts';
 
 // What the interface reads of an islander's body: its bars' colours, and what is wrong with it now.
 //
-// What the interface reads of an islander's body (docs/design/ui.md, Alerts): the card's bars,
-// the icons over the head and the events all take it from here, so one danger line decides what
-// shows in danger's 鹅黄 everywhere, and the line is the rules' own (a need's critical line, the
+// What the interface reads of an islander's body (docs/design/ui.md, Alerts): the card's bars and
+// the icons over the head both take it from here, so one danger line decides what shows in
+// danger's 朱 everywhere, and the line is the rules' own (a need's critical line, the
 // cold, hot and ill states of sim/content/condition.ts). `troubles` are in a fixed order, the same
 // for everyone, so an icon keeps its place over every head.
 //
@@ -44,7 +44,7 @@ export function troubles( v: Readonly<Villager> ): Trouble[] {
 // how far above its danger line a bar begins to turn
 const TURNING = LOW_NEED - CRITICAL_NEED;
 /** A bar's colour: its own, turning to danger's over the last stretch above its danger line. */
-const turning = ( palette: Palette, own: PaletteColour, value: number, line: number ): string => mix( palette[ own ], palette.ehuang, ( line + TURNING - value ) / TURNING );
+const turning = ( palette: Palette, own: PaletteColour, value: number, line: number ): string => mix( palette[ own ], palette.zhu, ( line + TURNING - value ) / TURNING );
 
 /** How far a body's temperature leans to the cold (below 0) or the hot side of normal, -1..1: half way at the danger lines. */
 export function lean( temperature: number ): number {

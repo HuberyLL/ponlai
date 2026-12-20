@@ -16,8 +16,7 @@ import type { Space } from './Space.ts';
 // stands with an icon of the supply run out over it (data/supplies.ts `out`), in 缟 (docs/design/ui.md,
 // Alerts): a fire out is the island's news, not someone in danger, so it takes the alerts' place and
 // size (People.ts) but none of their colour, at all times while it is so, selected or not, until
-// someone gives it some. A campfire just built is empty, so it shows at once. The events tell it as
-// news when it happens (Events.ts).
+// someone gives it some. A campfire just built is empty, so it shows at once.
 //
 // Rules: it reads the rules' state each frame and changes nothing; it is DOM over the canvas, placed
 // on the screen at the point the camera sees (Space.ts `project`), so a paused frame's pixels never
@@ -25,7 +24,7 @@ import type { Space } from './Space.ts';
 
 // the icon's size on screen (interface px): a metre's worth of it, within the alerts' own sizes
 // (People.ts ALERT); and how far over the building's top it stands (m)
-const SIZE = { metre: 0.9, least: 17, most: 22 }, ABOVE = 0.35;
+const SIZE = { metre: 0.7, least: 12, most: 16 }, ABOVE = 0.35;
 /** how long it takes to come and go (ms) */
 const FADE = 280;
 
@@ -85,7 +84,7 @@ export class Outages {
 			}
 			if ( ! m ) {
 
-				const e = el( 'div', 'pl-outage', this.root ), alerts = el( 'div', 'pl-alerts pl-sh any news', e ), alert = el( 'span', 'alert', alerts );
+				const e = el( 'div', 'pl-outage', this.root ), alerts = el( 'div', 'pl-alerts news', e ), alert = el( 'span', 'alert', alerts );
 				alert.appendChild( iconSvg( supplyLook( supply ).out, 24, 'pl-sh' ) );
 				this.shown.set( b.id, m = { e, alert, top: this.topOf( b ), seen: frame, gone: 0 } );
 				// (placed and laid first, at its size, so it fades in)
@@ -107,7 +106,6 @@ export class Outages {
 
 				m.gone = now;
 				flag( m.alert, 'on', false );
-				flag( m.alert.parentElement!, 'any', false );
 
 			} else if ( now - m.gone > FADE ) {
 

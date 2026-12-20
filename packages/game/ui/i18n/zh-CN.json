@@ -60,10 +60,7 @@
 			"left": "最多 {{most}}，还能烧{{time}}。",
 			"empty": "已熄灭。添加燃料后燃起。",
 			"lasts": "添加到{{building}}里能烧{{time}}。",
-			"stock": "箱子里和地上的总数。",
-			"event": "{{building}}缺柴",
-			"started": "{{building}}燃起来了",
-			"stopped": "{{building}}熄灭了"
+			"stock": "箱子里和地上的总数。"
 		}
 	},
 	"doing": {
@@ -831,20 +828,6 @@
 	},
 	"air": {
 		"now": "{{air}}°"
-	},
-	"event": {
-		"need": {
-			"satiety": "{{who}}饥饿",
-			"hydration": "{{who}}口渴",
-			"energy": "{{who}}疲惫"
-		},
-		"cold": "{{who}}体温过低",
-		"hot": "{{who}}体温过高",
-		"ill": "{{who}}生病",
-		"dying": "{{who}}生命垂危",
-		"died": "{{who}}去世了",
-		"built": "{{building}}已建成",
-		"many": "{{who}}等 {{count}} 人"
 	},
 	"person": {
 		"age": "{{age}} 岁",

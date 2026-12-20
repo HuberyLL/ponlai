@@ -65,10 +65,7 @@
 			"left": "Holds up to {{most}}; burns for {{time}} more.",
 			"empty": "Out. Add fuel to light it.",
 			"lasts": "{{building}}: burns for {{time}}.",
-			"stock": "How many lie in the chests and on the ground in all.",
-			"event": "{{building}}: out of fuel",
-			"started": "The {{building}} caught fire",
-			"stopped": "The {{building}} went out"
+			"stock": "How many lie in the chests and on the ground in all."
 		}
 	},
 	"doing": {
@@ -837,20 +834,6 @@
 	},
 	"air": {
 		"now": "{{air}}°"
-	},
-	"event": {
-		"need": {
-			"satiety": "{{who}}: hungry",
-			"hydration": "{{who}}: thirsty",
-			"energy": "{{who}}: tired"
-		},
-		"cold": "{{who}}: too cold",
-		"hot": "{{who}}: too hot",
-		"ill": "{{who}}: sick",
-		"dying": "{{who}} is near death",
-		"died": "{{who}} has died",
-		"built": "{{building}} finished",
-		"many": "{{who}} and others ({{count}})"
 	},
 	"person": {
 		"age": "{{age}}",
