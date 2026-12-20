@@ -40,7 +40,8 @@
 //   a recording, for each vendor and whatever the vendor's refusal quotes. What a waking reads begins
 //   the same from one moment to another, its beginnings marked for the vendor that has to be told.
 // - server: the development server's side (brain/Server.ts) refuses a request without the page's
-//   header, tells what there are keys for by name alone, answers with what each question cost, never
+//   header or from another origin (another port of this machine too), refuses every question once
+//   what was asked costs its spending limit (and the page's client is told the limit), tells what there are keys for by name alone, answers with what each question cost, never
 //   asks a model without a price, and holds no key in an answer or its log whatever a vendor's
 //   refusal quotes; the page's client (brain/Remote.ts) is told the model's status, and no server
 //   for the models is no answer, which waiting may mend.
@@ -114,8 +115,12 @@ const FAULTS = [
 	[ 'keys', 'brain/Models.ts', 'content: instructions, ...KEPT', 'content: instructions', /marked to be kept/ ],
 	[ 'keys', 'brain/Models.ts', 'text, ...marked.has( i ) && KEPT', 'text', /marked to be kept/ ],
 	[ 'keys', 'brain/Models.ts', ', baseURL: ADDRESSES.anthropic', '', /a key goes to elsewhere/ ],
-	[ 'server', 'brain/Server.ts', 'if ( header !== \'1\' ) return', 'if ( false ) return', /without the page's header/ ],
+	[ 'server', 'brain/Server.ts', 'if ( header !== \'1\' || ! sameOrigin', 'if ( ! sameOrigin', /without the page's header/ ],
 	[ 'server', 'brain/Server.ts', 'if ( route !== \'decide\' && ! hasPrice( model ) )', 'if ( false )', /without a price is not asked/ ],
+	[ 'server', 'brain/Server.ts', 'if ( site !== undefined ) return site === \'same-origin\';', 'if ( site !== undefined ) return true;', /another origin is refused/ ],
+	[ 'server', 'brain/Server.ts', 'return host !== undefined && new URL( origin ).host === host;', 'return true;', /another origin is refused/ ],
+	[ 'server', 'brain/Server.ts', 'if ( spent >= budget ) {', 'if ( false ) {', /spending limit/ ],
+	[ 'server', 'brain/Remote.ts', 'typeof json.limit === \'number\' ? json.limit : null', 'null', /told the spending limit/ ],
 	[ 'server', 'brain/Server.ts', 'json: { jev: Boolean( keys.jev ), models: named }', 'json: { jev: keys.jev, models: named }', /holds the key/ ],
 	[ 'server', 'brain/Remote.ts', 'typeof json.status === \'number\' ? json.status : null', 'null', /the model's status/ ],
 	[ 'server', 'brain/Remote.ts', 'throw new ModelError( model, null, \'the server did not answer\' );', 'throw new ModelError( model, 404, \'the server did not answer\' );', /no server for the models/ ],
@@ -586,10 +591,26 @@ const parts = {
 			return new Response( JSON.stringify( reply.body ), { status: reply.status, headers: { 'content-type': 'application/json', 'x-echo': KEY } } );
 
 		};
-		const handle = r.mindsServer( { readKeys: () => ( { jev: KEY, anthropic: KEY } ), costOf: ( model, usage ) => ( usage.input ?? 0 ) / 1e6, hasPrice: ( model ) => model !== 'anthropic:unpriced', fetch, log: ( line ) => logged.push( line ) } );
+		const options = { readKeys: () => ( { jev: KEY, anthropic: KEY } ), costOf: ( model, usage ) => ( usage.input ?? 0 ) / 1e6, hasPrice: ( model ) => model !== 'anthropic:unpriced', budget: 1, fetch, log: ( line ) => logged.push( line ) };
+		const handle = r.mindsServer( options );
 		const ask = ( method, route, body = null ) => handle( { method, route, header: '1', body } );
 		const clean = ( answer ) => assert.ok( ! JSON.stringify( answer ).includes( KEY ), `an answer of the server holds the key: ${ JSON.stringify( answer ) }` );
 		for ( const [ method, route ] of [ [ 'GET', 'offered' ], [ 'POST', 'decide' ] ] ) assert.equal( ( await handle( { method, route, header: undefined, body: {} } ) ).status, 403, 'a request without the page\'s header is refused' );
+		// a page of another origin (another port of this machine is the same site, not the same
+		// origin), as the browser tells it, by Sec-Fetch-Site or else by Origin; the page's own passes
+		asked = 0;
+		const HOST = '127.0.0.1:6400';
+		for ( const from of [ { site: 'cross-site' }, { site: 'same-site', origin: 'http://127.0.0.1:5173', host: HOST }, { origin: 'http://localhost:5173', host: HOST }, { origin: 'http://127.0.0.1:5173', host: HOST }, { origin: 'null', host: HOST } ] ) {
+
+			assert.equal( ( await handle( { method: 'POST', route: 'decide', header: '1', ...from, body: {} } ) ).status, 403, `a request of another origin is refused (${ JSON.stringify( from ) })` );
+
+		}
+		assert.equal( asked, 0, 'and nothing is asked for it' );
+		for ( const from of [ { site: 'same-origin', origin: `http://${ HOST }`, host: HOST }, { origin: `http://${ HOST }`, host: HOST }, {} ] ) {
+
+			assert.equal( ( await handle( { method: 'GET', route: 'offered', header: '1', ...from, body: null } ) ).status, 200, `the page's own request is answered (${ JSON.stringify( from ) })` );
+
+		}
 		const offered = await ask( 'GET', 'offered' );
 		clean( offered );
 		assert.deepEqual( offered.json, { jev: true, models: Object.values( r.MODELS ).filter( ( name ) => name.startsWith( 'anthropic:' ) ) }, 'what there are keys for, by name alone' );
@@ -642,8 +663,20 @@ const parts = {
 			assert.equal( await alone.offered(), null );
 
 		}
+		// the spending limit: once what was asked costs it, every question is refused, none asked, and
+		// the page is told the limit
+		const thrifty = r.mindsServer( { ...options, budget: 9e-6 } );
+		reply = chosen;
+		const spend = () => thrifty( { method: 'POST', route: 'decide', header: '1', body: decide } );
+		assert.equal( ( await spend() ).status, 200, 'under the spending limit' );
+		assert.equal( ( await spend() ).status, 200, 'under the spending limit' );
+		asked = 0;
+		const over = await spend(), overWrite = await thrifty( { method: 'POST', route: 'write', header: '1', body: write } );
+		assert.ok( over.status === 402 && over.json.limit === 9e-6 && overWrite.status === 402 && asked === 0, `at the spending limit every question is refused, none asked (${ JSON.stringify( over ) })` );
+		const spentPage = r.remoteMinds( { base: '/m/', fetch: async () => new Response( JSON.stringify( over.json ), { status: over.status } ) } );
+		await assert.rejects( spentPage.decide( decide ), ( e ) => e instanceof r.ModelError && e.limit === 9e-6 && e.status === 402, 'the page is told the spending limit' );
 		assert.ok( ! logged.join( '\n' ).includes( KEY ) && logged.length > 0, 'the server\'s log holds the key' );
-		return 'the page\'s header, names alone, three routes each refused twice and cut off once, a model without a price, the page\'s client';
+		return 'the page\'s header and origin, names alone, three routes each refused twice and cut off once, a model without a price, the spending limit, the page\'s client';
 
 	},
 

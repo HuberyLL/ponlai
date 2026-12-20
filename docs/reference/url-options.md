@@ -825,7 +825,8 @@ left and right arrows step a frame. While the page is paused, the motion stays a
   think live in a player's page, and with the stand-in in the test mode and in an automated browser,
   so a capture, a check or a timing run costs nothing and draws the frames it always drew
   (`packages/game/LiveMinds.ts`). A page served without the minds' server, or whose models cannot
-  be reached, stops the game and says so; the stand-in never takes over.
+  be reached or whose server has spent its limit ([Play tool](play-game.md#trying-the-brain)),
+  stops the game and says so; the stand-in never takes over.
 - `autosave=on|off` sets whether the page keeps the save itself, resuming it as it loads and saving
   every minute (or at the interval the settings menu sets) and when the page is hidden or left. It
   is on by default, and off in an automated browser, so that a capture or a check neither resumes a

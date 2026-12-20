@@ -106,7 +106,9 @@
 	},
 	"minds": {
 		"down": "The islanders' model cannot be reached, so they cannot think",
-		"waiting": "The game is paused and goes on by itself once it is back"
+		"waiting": "The game is paused and goes on by itself once it is back",
+		"limit": "The islanders' model has reached its spending limit (${{limit}}), so they cannot think",
+		"waitingLimit": "The game is paused and goes on by itself once the server restarts or the limit is raised"
 	},
 	"speak": {
 		"title": "Speak"

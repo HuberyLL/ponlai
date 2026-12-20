@@ -307,10 +307,11 @@ export class Front {
 		if ( screen === 'title' ) this.titleNote( game.resumed );
 		// the camera turns round the island behind the title (and the settings opened from it) and
 		// comes to the island view for play; the simulation stands still behind every screen, and play takes up the pause it had before the
-		// pause menu (the player's own, Space), and a paused test page keeps its pause
+		// pause menu (the player's own, Space: Game `wantsPaused`, never the hold of minds that are down),
+		// and a paused test page keeps its pause
 		if ( screen !== 'play' ) {
 
-			if ( screen === 'pause' && was === 'play' ) this.heldPause = game.sim.paused;
+			if ( screen === 'pause' && was === 'play' ) this.heldPause = game.wantsPaused;
 			game.setPaused( true );
 
 		} else {

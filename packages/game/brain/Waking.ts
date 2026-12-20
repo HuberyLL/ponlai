@@ -32,6 +32,10 @@ export const MODELS: Readonly<Record<string, string>> = {
 	'gemini-neon': 'google:gemini-4-neon',
 };
 
+/** the ids of MODELS that would be a paid tier's: not offered to the player (a development build
+ * offers them, ../LiveMinds.ts) */
+export const PAID_MODELS: readonly string[] = [ 'claude-opus' ];
+
 /** A model's vendor and its own name, or null when the name is not 'vendor:name' of a vendor here. */
 export function parseModel( name: string ): { vendor: Vendor; model: string } | null {
 

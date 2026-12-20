@@ -168,7 +168,7 @@ export class Record {
 		flag( this.root, 'open', open );
 		if ( open ) {
 
-			this.resume = ! game.sim.paused;
+			this.resume = ! game.wantsPaused;
 			if ( this.resume ) game.setPaused( true );
 			// the focus goes back on closing only to where the keyboard had it: a button the pointer
 			// pressed keeps no focus, so Space stays the game's pause
@@ -181,7 +181,7 @@ export class Record {
 
 		} else {
 
-			if ( game.sim.paused && this.resume ) game.setPaused( false );
+			if ( game.wantsPaused && this.resume ) game.setPaused( false );
 			// the interface shows again first: a hidden element cannot take the focus back
 			this.onOpen( open );
 			if ( this.returnFocus ) this.returnFocus.focus( { preventScroll: true } );

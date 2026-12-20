@@ -24,7 +24,7 @@
 // island's part: app/Scene.ts), and `loop` and `step` hold, resume and step the frame loop.
 // the app's settings, which its entry (Boot.ts) installed before this module's imports load
 import { QUALITY_CHOICE, PAGE_LOOK } from './PageSettings.ts';
-import { highlight, startScene, type ExtraPass, type RenderParts } from '../packages/render/index.ts';
+import { TEST_MODE, highlight, startScene, type ExtraPass, type RenderParts } from '../packages/render/index.ts';
 import { browserHost } from '../packages/render/browser.ts';
 import { settings as params } from './AppSettings.ts';
 import { FallingLeaves, leavesPass, setSoilStrength, islandBounceGround, Villagers, loadVillager, PROPORTIONS, createIslandCamera, createTrample, createIslandShadows, type IslandParts, bakeIslandGround, awaitWorld, createLand, createWorld, createWorldViews, createVegetation, holdOpaque, surfaceHeights, surfCoast, createBirdSplash, resourcePointing } from '../packages/island/index.ts';
@@ -165,6 +165,9 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 				names: NEW_GAME_NAMES,
 				// the islanders' minds, asked by the server the page came from (tools/repo/vite-minds.mjs)
 				minds: { base: `${ import.meta.env.BASE_URL }__minds/`, fetch: ( input, init ) => fetch( input, init ) },
+				// what the page is: an automated browser's and the test mode's play with the stand-in, a
+				// development build may choose a paid tier's model (packages/game/LiveMinds.ts)
+				page: { automated: host.automated, testMode: TEST_MODE, development: import.meta.env.DEV },
 			} );
 
 		} else {

@@ -656,9 +656,10 @@ default.
 
 The brain runs in the play tool ([Play tool](../reference/play-game.md#trying-the-brain)) and on the
 game's page, where the server that serves the page asks the models and holds the keys
-(`packages/game/LiveMinds.ts`). When the models cannot be reached, a few failed questions in a row,
-the game stops until they answer again: an islander thinking with the stand-in would be someone
-else. The test mode and an automated browser play with the stand-in.
+(`packages/game/LiveMinds.ts`). When the models cannot be reached, a few failed questions in a row
+of either model, or the server has spent its limit, the game stops until they answer again: an
+islander thinking with the stand-in would be someone else. The test mode and an automated browser
+play with the stand-in.
 
 ### The stand-in
 

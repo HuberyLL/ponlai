@@ -63,6 +63,10 @@ and needs the keys: copy `.env.example` to `.env` in the main checkout and fill 
   out as hoped. After a change to the words the models read, play all the scenes again.
 - `tools/game/verify-brain.mjs` holds what must be so whatever the models answer.
 - The game's page plays the same brain over the development or preview server, which reads the
-  same keys and logs what each question cost (`packages/game/LiveMinds.ts`). Its developer panel
-  of an islander's mind (the debug panel's Game folder, Inspect islander) shows what the last
-  decision and the last thought read and answered.
+  same keys and logs what each question cost (`packages/game/LiveMinds.ts`). It answers only the
+  page it serves, and spends at most 5 US dollars from its start: set `PONLAI_MINDS_BUDGET` in the
+  environment that starts it for another limit (`PONLAI_MINDS_BUDGET=20 npm run dev`). At the
+  limit it refuses every question and the page stops the game and says so; it goes on once the
+  server starts again (`tools/repo/vite-minds.mjs`). Its developer panel of an islander's mind
+  (the debug panel's Game folder, Inspect islander) shows what the last decision and the last
+  thought read and answered, for the game on the page.

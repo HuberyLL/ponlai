@@ -359,11 +359,14 @@ someone gives it some (`packages/game/ui/Outages.ts`).
 
 ### Minds unreachable
 
-When the islanders' models cannot be reached (a few failed questions in a row, each already asked
-again), the game stops and two lines stand at the top centre over a 黛 mist: 连不上思考用的模型，岛民没法思考
-in 朱, then 游戏已暂停，连上后会自动继续 (`packages/game/ui/MindsDown.ts`). The stand-in never takes
-over. While they stand, the pause key and the menu's 继续 do not start the game; once the models
-answer again the lines fade and the game goes on as the player last had it, paused or running.
+When the islanders' models cannot be reached (a few failed questions in a row of either model, each
+already asked again), the game stops and two lines stand at the top centre over a 黛 mist:
+连不上思考用的模型，岛民没法思考 in 朱, then 游戏已暂停，连上后会自动继续
+(`packages/game/ui/MindsDown.ts`). When the server that asks them has spent its limit, the lines
+say so instead: 思考用的模型花费到了上限（5 美元），岛民没法思考, with the limit, then
+游戏已暂停，重启服务器或调高上限后会自动继续. The stand-in never takes over. While they stand, the
+pause key and the menu's 继续 do not start the game; once the models answer again the lines fade
+and the game goes on as the player last had it, paused or running.
 
 ### Events
 
@@ -617,7 +620,8 @@ what it is.
   barely seen; on an HDR load then a mark at the peak set on a bright square, the peak raised until
   the mark is lost in it. 返回 puts back what it found.
 - 岛民思考用的模型 is the language model every islander without one of their own thinks with, by
-  its product name: those the server the page came from has a key for, Claude Sonnet the default.
+  its product name: those the server the page came from has a key for, Claude Sonnet the default;
+  Claude Opus only in a development build.
   Where the page plays with the stand-in it reads as off. A model chosen that the server has no key
   for falls back to the default.
 - 界面缩放 scales the interface in play only, so the menu that sets it stays still under the hand.

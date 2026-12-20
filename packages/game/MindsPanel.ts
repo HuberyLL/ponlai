@@ -14,7 +14,8 @@ import type { EntityId } from './sim/types.ts';
 // thought: the language model's instructions, the islander's own beginning (each kept block) and
 // what changes, the tools offered, then the calls and the text it wrote. Each with its model, its
 // tokens and what it cost, and the islander's and the page's dollars so far. It shows English
-// labels and the islanders' words as they were read; nothing of it is in the catalogues.
+// labels and the islanders' words as they were read; nothing of it is in the catalogues. A new game
+// or a load empties it (LiveMinds.ts `forget`).
 //
 // It writes its text only when what it shows changed (another islander, a newer answer), and
 // reads the kept answers a few times a second (GameDebug.ts `update`), so it costs nothing per
@@ -81,7 +82,7 @@ export class MindsPanel {
 			return;
 
 		}
-		this.head.textContent = `${ name } (${ who }): ${ dollars( told?.dollars ?? 0 ) } so far; the page ${ dollars( minds.dollars ) }; island model ${ minds.model() }${ minds.down ? '; the models cannot be reached' : '' }`;
+		this.head.textContent = `${ name } (${ who }): ${ dollars( told?.dollars ?? 0 ) } so far; the page ${ dollars( minds.dollars ) }; island model ${ minds.model() }${ minds.down ? minds.down.why === 'limit' ? `; the server's spending limit of $${ minds.down.limit } reached` : '; the models cannot be reached' : '' }`;
 		this.body.replaceChildren(
 			...section( 'Last decision', told?.choice ? decision( told.choice ) : 'none yet' ),
 			...section( 'Last thought', told?.mind ? thought( told.mind ) : 'none yet' ),
