@@ -38,8 +38,8 @@ import { LOCALES, locale, setLocale } from './ui/i18n/i18n.ts';
 const REPLIES = [ '好，这就去。', '知道了。', '箱子放哪儿？', '我先喝口水，马上就来。', '嗯。', '鱼够不够？' ];
 
 // An agent for seeing the interface's talk at work until a language model hears the player: it
-// chooses as the stand-in does, and has a mind that thinks over what it heard for a while (the
-// thinking ring shows: two seconds and 0.3 s a character, at most seven) and answers the player
+// chooses as the stand-in does, and has a mind that thinks over what it heard for a while (two
+// seconds and 0.3 s a character, at most seven) and answers the player
 // with a placeholder line.
 class HearingAgent extends StandInAgent {
 

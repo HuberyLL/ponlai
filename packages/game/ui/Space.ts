@@ -4,7 +4,7 @@ import { css } from './dom.ts';
 // The interface's elements that stand in the world, laid into the scene by a matrix3d.
 //
 // The interface's elements that stand in the world (docs/design/ui.md, Screen and world): the ring at the
-// feet, the thinking ring, the speech over a head and the player's words in flight. Each is a DOM
+// feet, the words over a head and the words in flight (an islander's to a listener, the player's). Each is a DOM
 // element laid into the scene through the game's camera: a matrix3d carries its own pixels (x to the
 // right, y down, from its top left corner) through its frame in the world (the point that corner
 // stands at, and the world's step for a pixel of it along x and along y), the camera's view and

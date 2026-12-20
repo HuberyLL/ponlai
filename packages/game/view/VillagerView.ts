@@ -84,7 +84,7 @@ function carriedGeometry( { kind, n }: Carry ): THREE.BufferGeometry {
 
 }
 
-const _p = new THREE.Vector3(), _l = new THREE.Vector3(), _r = new THREE.Vector3(), _t = new THREE.Vector3();
+const _p = new THREE.Vector3(), _l = new THREE.Vector3(), _r = new THREE.Vector3(), _t = new THREE.Vector3(), _head = new THREE.Vector3();
 const spring = ( value: number, rate: number, target: number, lag: number, dt: number ): [ number, number ] => {
 
 	const w = 2 / lag, e = Math.exp( - w * dt );
@@ -100,6 +100,8 @@ export class VillagerView implements TrampleWalker {
 	readonly root = new THREE.Group();
 	/** hips, for the figure's shadow map */
 	readonly centre = new THREE.Vector3();
+	/** the top of the head as drawn, over the head bone wherever the pose puts it */
+	readonly crown = new THREE.Vector3();
 	/** the look index its figure was loaded for (Villager.look) and the sex it wears */
 	readonly look: number;
 	readonly sex: Sex;
@@ -115,8 +117,11 @@ export class VillagerView implements TrampleWalker {
 	private load: THREE.Mesh | null = null;
 	private loadKey = '';
 	private loadKind = '';
-	// the figure's hips bone
+	// the figure's hips and head bones, and how far the crown stands over the head bone (m),
+	// measured while it stands (0: not yet)
 	private hips: THREE.Object3D | null = null;
+	private head: THREE.Object3D | null = null;
+	private crownLift = 0;
 	private hold = 0;
 	private holdRate = 0;
 	// the positions shown (x, z) and their times (game ticks), oldest first, and ticks per second of
@@ -161,6 +166,8 @@ export class VillagerView implements TrampleWalker {
 		figure.mixer.setTime( 0 );
 		this.root.add( figure.group );
 		this.hips = figure.group.getObjectByName( 'Body' ) ?? null;
+		this.head = figure.group.getObjectByName( 'Head' ) ?? null;
+		this.crownLift = 0;
 		// every clip plays from here on, with the share and at the time the pose gives it each
 		// frame (update); the stand runs on its own, from the islander's own point of it, a
 		// little quicker or slower than its neighbour's
@@ -201,6 +208,7 @@ export class VillagerView implements TrampleWalker {
 
 		let swapped = false;
 		this.centre.copy( this.root.position ).y += ( f ? f.height : FIGURE_HEIGHT ) / 2;
+		this.crown.copy( this.root.position ).y += f ? f.height : rest?.posture === 'lie' ? 0.3 : FIGURE_HEIGHT;
 		if ( f ) {
 
 			f.age?.set( age );
@@ -217,6 +225,18 @@ export class VillagerView implements TrampleWalker {
 			this.carry( f, pose.inPosture ? null : carry, gameDt );
 			// (the hips, wherever the pose puts them: lying, they lie along the ground behind the feet)
 			this.hips?.getWorldPosition( this.centre );
+			// the crown: as far over the head bone as it stands over it upright (the least seen out of a
+			// posture: a stoop only lowers the head), so it follows the head as it bends, sits and lies
+			// (the interface's words hang there: ui/People.ts)
+			if ( this.head ) {
+
+				this.head.getWorldPosition( _head );
+				const lift = this.crown.y - _head.y;
+				if ( ! pose.inPosture && lift > 0 ) this.crownLift = this.crownLift > 0 ? Math.min( this.crownLift, lift ) : lift;
+				// (a figure that has not stood yet: a head's height over the bone, about its eighth)
+				if ( this.crownLift > 0 || pose.inPosture ) this.crown.copy( _head ).y += this.crownLift || 0.13 * f.height;
+
+			}
 
 		} else if ( this.standIn ) this.standIn.rotation.x = rest?.posture === 'lie' ? - Math.PI / 2 : 0;
 		return swapped;

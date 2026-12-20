@@ -219,7 +219,6 @@
 /* what stands in the world (Space.ts): each placed by its own matrix3d from the interface's top left */
 .pl-space { position: absolute; inset: 0; pointer-events: none; }
 .pl-space .hidden { display: none; }
-.pl-think { position: absolute; left: 0; top: 0; transition: opacity 0.5s ease; }
 .pl-talk { position: absolute; left: 0; top: 0; }
 /* a character in the world: drawn at 64 px (People.ts GLYPH) and laid down to its size on screen, its
    mist in em so it keeps to the character's size */

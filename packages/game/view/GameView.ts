@@ -192,6 +192,18 @@ export class GameView {
 
 	}
 
+	/** The top of an islander's head as drawn this frame (world metres), into `out`, wherever its
+	 * pose puts it (VillagerView `crown`); false while nothing is drawn for it. The interface's words
+	 * and alerts hang over it (ui/People.ts). */
+	crown( id: EntityId, out: THREE.Vector3 ): boolean {
+
+		const view = this.byId.get( id );
+		if ( ! view || ! view.drawn ) return false;
+		out.copy( view.crown );
+		return true;
+
+	}
+
 	/** An islander's height as drawn (m, feet to crown): its figure's, or a stand-in's. */
 	figureHeight( id: EntityId ): number {
 

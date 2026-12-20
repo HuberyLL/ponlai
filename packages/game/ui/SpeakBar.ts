@@ -8,6 +8,7 @@ import { t } from './i18n/i18n.ts';
 import { GLYPH } from './People.ts';
 import type { People } from './People.ts';
 import type { UiShared } from './Shared.ts';
+import { along, ease, swing as swingAt, type FlightPoint } from './WordFlight.ts';
 
 // 传音, the speak bar: the player talks to the islanders in words, across the island.
 //
@@ -26,7 +27,8 @@ import type { UiShared } from './Shared.ts';
 //   after punctuation and between words, each gap and curve a little different, from a fixed hash
 //   of the line and the character) and travels about 1.3 s along an arc on the listener's left into
 //   their head, shrinking and fading; the end follows the head every frame, so the words turn when
-//   the islander walks; a character sinking into the head is heard (People.hear), with no effect;
+//   the islander walks; a character sinks into the head and is gone (the words reach the mind
+//   through Game.speak, not through the flight);
 // - the words leave the screen for the world (docs/design/ui.md, Screen and world): a character lifts off
 //   the glass toward the player, its top tipping out, then dives into the scene to the head
 //   (Space.ts: from a few metres before the camera to the head's depth), turning in the air as a
@@ -56,6 +58,7 @@ const BAR_DEPTH = 3, TURN = 0.9, LIFT = 0.5;
 // a character's size on the bar (the field's font size, ui.css)
 const BAR_PX = 19;
 const _at = new THREE.Vector3(), _ax = new THREE.Vector3(), _ay = new THREE.Vector3();
+const _f: FlightPoint = { x: 0, y: 0, tx: 0, ty: 0 };
 
 interface Flight {
 	el: HTMLElement;
@@ -67,8 +70,6 @@ interface Flight {
 	w: number;
 	gw: number;
 	person: EntityId | null;
-	/** the line it belongs to (UiShared.lines) */
-	line: number;
 	start: number;
 	dur: number;
 	c1: [ number, number ];
@@ -80,24 +81,6 @@ interface Flight {
 	/** where it left from, once it has */
 	x?: number;
 	hidden?: boolean;
-	heard?: boolean;
-}
-
-// cubic-bezier( 0.45, 0, 0.25, 1 ), solved for x by a few Newton steps
-function ease( x: number ): number {
-
-	const bx = ( t: number ) => 3 * ( 1 - t ) * ( 1 - t ) * t * 0.45 + 3 * ( 1 - t ) * t * t * 0.25 + t * t * t;
-	const dx = ( t: number ) => 3 * ( 1 - t ) * ( 1 - t ) * 0.45 + 6 * ( 1 - t ) * t * ( 0.25 - 0.45 ) + 3 * t * t * ( 1 - 0.25 );
-	let t = x;
-	for ( let k = 0; k < 6; k ++ ) {
-
-		const d = dx( t );
-		if ( Math.abs( d ) < 1e-6 ) break;
-		t = Math.min( Math.max( t - ( bx( t ) - x ) / d, 0 ), 1 );
-
-	}
-	return 3 * ( 1 - t ) * t * t + t * t * t;
-
 }
 
 export class SpeakBar {
@@ -456,7 +439,7 @@ export class SpeakBar {
 
 		} );
 		const n = pts.length;
-		const to = shared.listeners, line = ++ shared.lines;
+		const to = shared.listeners;
 		shared.game.speak( words, to.length > 0 ? [ ...to ] : 'all' );
 		shared.game.typing( false );
 		// to the ones named, or to everyone in view, cut into runs left to right as they stand now
@@ -494,7 +477,7 @@ export class SpeakBar {
 			const person = listeners.length === 0 ? null : listeners[ runs === listeners.length ? r : Math.round( r * ( listeners.length - 1 ) / Math.max( 1, runs - 1 ) ) ];
 			const e = el( 'div', 'pl-glyph pl-fly', this.layer, p.c );
 			e.setAttribute( 'aria-hidden', 'true' );
-			this.flights.push( { el: e, c: p.c, cx: p.x, y, w: p.w, gw: p.gw, person, line, start: start + offs[ i ], dur,
+			this.flights.push( { el: e, c: p.c, cx: p.x, y, w: p.w, gw: p.gw, person, start: start + offs[ i ], dur,
 				c1: [ 110 * rnd( i, 2 ), 70 * rnd( i, 3 ) ], c2: [ 80 * rnd( i, 4 ), 60 * rnd( i, 5 ) ],
 				sway: 10 + 8 * Math.abs( rnd( i, 6 ) ), turns: 1.2 + 0.6 * rnd( i, 7 ), phase: Math.PI * rnd( i, 8 ), tilt: 10 * rnd( i, 9 ) } );
 
@@ -531,7 +514,6 @@ export class SpeakBar {
 			const head = g.person !== null ? this.people.head( g.person ) : null;
 			if ( u >= 1 || ( ! head && u > 0.35 ) ) {
 
-				if ( head && ! g.heard ) this.people.hear( g.person!, g.c, g.line );
 				e.remove();
 				this.flights.splice( j, 1 );
 				continue;
@@ -550,20 +532,9 @@ export class SpeakBar {
 			// along the arc over the first 82 % of the time, eased; then sinking into the head
 			const a = u < ARC ? ease( u / ARC ) : 1;
 			const b = u < ARC ? 0 : ease( ( u - ARC ) / ( 1 - ARC ) );
-			if ( u >= ARC && ! g.heard ) {
-
-				g.heard = true;
-				this.people.hear( g.person!, g.c, g.line );
-
-			}
-			const p0 = [ g.x, g.y ], p1 = [ g.x + ( hx - g.x ) * 0.1 - 210 + g.c1[ 0 ], g.y - 120 + g.c1[ 1 ] ], p2 = [ hx - 160 + g.c2[ 0 ], hy + 120 + g.c2[ 1 ] ], p3 = [ hx, hy ];
-			const v = 1 - a;
-			const x = v * v * v * p0[ 0 ] + 3 * v * v * a * p1[ 0 ] + 3 * v * a * a * p2[ 0 ] + a * a * a * p3[ 0 ];
-			const yy = v * v * v * p0[ 1 ] + 3 * v * v * a * p1[ 1 ] + 3 * v * a * a * p2[ 1 ] + a * a * a * p3[ 1 ];
+			const { x, y: yy, tx, ty } = along( [ g.x, g.y ], [ g.x + ( hx - g.x ) * 0.1 - 210 + g.c1[ 0 ], g.y - 120 + g.c1[ 1 ] ], [ hx - 160 + g.c2[ 0 ], hy + 120 + g.c2[ 1 ] ], [ hx, hy ], a, _f );
 			// drifting: a sway across the path and a slight tilt, swelling in mid-flight, gone at either end
-			const tx = 3 * v * v * ( p1[ 0 ] - p0[ 0 ] ) + 6 * v * a * ( p2[ 0 ] - p1[ 0 ] ) + 3 * a * a * ( p3[ 0 ] - p2[ 0 ] );
-			const ty = 3 * v * v * ( p1[ 1 ] - p0[ 1 ] ) + 6 * v * a * ( p2[ 1 ] - p1[ 1 ] ) + 3 * a * a * ( p3[ 1 ] - p2[ 1 ] );
-			const tl = Math.hypot( tx, ty ) || 1, swing = Math.sin( 2 * Math.PI * g.turns * a + g.phase ) * Math.sin( Math.PI * a );
+			const tl = Math.hypot( tx, ty ) || 1, swing = swingAt( a, g.turns, g.phase );
 			const d = g.sway * swing, sx = - ty / tl * d, sy = tx / tl * d;
 			const tilt = g.tilt * Math.sin( Math.PI * a ) * Math.PI / 180;
 			// lifting off the glass toward the player over the first third of the arc, its top tipping out

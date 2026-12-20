@@ -37,8 +37,6 @@ export class UiShared {
 	k = 1;
 	/** real time now (ms), for the interface's own motion */
 	now = 0;
-	/** the lines the player has said so far (each one's number: People.hear) */
-	lines = 0;
 	/** whom the player's words go to: the islanders named (a click, Shift and a click, an @ in the
 	 * speak bar), in the order named; none: everyone */
 	listeners: EntityId[] = [];
@@ -47,8 +45,8 @@ export class UiShared {
 	 * said (`small`: smaller and dimmer; `paren`: in brackets, in 苍; `trail`: smaller and dimmer,
 	 * two small rings leading down to the head), how many characters of an intent it shows before
 	 * the ellipsis, how long it holds (ms), and what a line does whose place over the head another's
-	 * words hold (`wait`: comes out once the place is clear, or goes only to 近事 after a while;
-	 * `drop`: goes only to 近事 at once) */
+	 * words hold (`wait`: comes out once the place is clear, or only to 近事 after a while;
+	 * `drop`: only to 近事 at once) */
 	looks: { thought: 'small' | 'paren' | 'trail'; chars: number; hold: number; crowd: 'wait' | 'drop' } = { thought: 'small', chars: 16, hold: 4000, crowd: 'wait' };
 	/** the boxes words over heads keep clear of (the top row, the cards: interface px), as they
 	 * stood at the frame's start, while words show (GameUi) */

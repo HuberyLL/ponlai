@@ -110,8 +110,8 @@ The player watches the island from behind the screen, as its maker, and the came
 So what is about the whole island, or the player's to work, stays on the screen: the top row, the
 weather, the events, the speak bar, the build bar, the record and the explanations. What belongs to
 one islander or one thing stands in the world, in the camera's perspective: its highlight, its
-card, the icons over a head, the thinking ring, the speech, and the player's words, which leave
-the screen and fly into the world to the listener.
+card, the icons over a head, the speech, and the words in flight: an islander's to whom they said
+them, and the player's, which leave the screen and fly into the world to the listener.
 
 - Nothing in the scene hides the interface, what stands in the world included: words and cards pass
   in front of trees. An islander behind a tree shows through it as a faint shape while highlighted.
@@ -366,10 +366,10 @@ nothing the rules do not do yet.
 ### Alerts
 
 What puts an islander in danger stands over the head as 鹅黄 icons, selected or not: a critical
-need, too cold, too hot, ill, or near death. They keep one fixed order and stand closer together
-from afar, never fewer. What is in danger decides from the rules' own lines
-(`packages/game/ui/Body.ts`), so the card (its bars at their danger line, the illness icon beside the
-name), the head and the events agree in 鹅黄.
+need, too cold, too hot, ill, or near death. They keep one fixed order, never fewer, in their own
+slot over the head ([Words and thoughts over heads](#words-and-thoughts-over-heads)). What is in
+danger decides from the rules' own lines (`packages/game/ui/Body.ts`), so the card (its bars at
+their danger line, the illness icon beside the name), the head and the events agree in 鹅黄.
 
 A built facility out of what it runs on (a campfire with no fuel, one just built included) has its
 supply's out icon over it in the alerts' place and size but in 缟: it is the island's news, not
@@ -425,8 +425,8 @@ comes here: what happened is the events' ([Events](#events)), and the record kee
 every earlier day.
 
 - **A row**: who (缟; the player: 你), whom it was said to, small and in 苍 (对阿青, 对岛主; none
-  when said to everyone near, and this is the one place in the interface that names whom), then the
-  words, cut with an ellipsis. The player's words are 精白. An intent's row has no whom, and its
+  when said to everyone near; over the head, whom is not written), then the words, cut with an
+  ellipsis. The player's words are 精白. An intent's row has no whom, and its
   words are smaller, a cooler white and dimmer, as a thought over a head is, so it reads apart from
   words without a label.
 - **Dense**: rows lie 20 px apart. A speaker's rows in a row stand under one name, the later ones
@@ -446,43 +446,50 @@ every earlier day.
 
 ### Words and thoughts over heads
 
-What an islander says and thinks stands over their head for a while, one thing at a time.
+Only three things stand over a head: the alerts, words said and thoughts. Words and thoughts take
+turns, one thing at a time (`packages/game/ui/People.ts`).
 
+- **Fixed places**: everything hangs over the crown as drawn, wherever the pose puts the head
+  (standing, sitting, lying), offset along the screen's up so the camera's pitch never squeezes the
+  gaps. Bottom up: a gap, the alerts' slot, a gap, the words' slot. The words' slot stays where it
+  is whether or not alerts show, so neither pushes the other.
+- **Sized by the figure**: every size is a share of the figure's standing height on screen, within
+  limits: the gaps 0.06 of it (2 to 8 px), an icon 0.5 (16 to 22 px), the words 0.4 (16 to 24 px). A
+  thought is smaller (at least 14 px). From afar the words have a wider dark under them, and a line
+  holds up to a third longer.
 - **One thing at a time**: words said, or a thought, never stacked. A thought waits for the words
-  said before it to melt; a newer line takes the place of one that has not come out yet.
-- **Just over the head**: the words stand a hair over the head (over the alerts while they show, and
-  the thinking ring while a thought is in flight), so whose they are is seen at a glance. They are
-  never under 16 px, with a wider dark under them from afar, and from afar a line holds up to a
-  third longer.
-- **One thing in one spot**: words never climb over other words. A line whose place over its head
-  another's words hold waits to come out until the place is clear; after 6 s it goes only to 近事.
-  Words said waiting for a thought make the thought melt at once. What is out keeps its place, and
-  the selected islander's line goes first. Two lines out whose islanders walk together melt the
-  thought, else the later line, at once. (`UiShared.looks.crowd`: `wait`, or `drop`, which sends such
-  a line to 近事 at once.)
+  said before it to go; a newer line takes the place of one that has not come out yet.
+- **One thing in one spot**: words never climb over other words. A line whose place another's words
+  hold waits to come out until the place is clear; after 6 s it goes only to 近事. Words said waiting
+  for a thought make the thought melt at once. What is out keeps its place, and the selected
+  islander's line goes first. Two lines out whose islanders walk together melt the thought, else
+  the later line, at once. (`UiShared.looks.crowd`: `wait`, or `drop`, which sends such a line to
+  近事 at once.) Rows of alerts may overlap, the nearer over the farther; none moves.
 - **Clear of the screen's parts**: words that would lie over the top row, a card or the screen's
-  top edge stand aside the least way, left, right or down.
-- **Far off, nothing**: an islander whose figure stands under about 18 px on screen (zoomed out past
+  top edge move aside by at most a character; with no room they do not show while in the way.
+- **Far off, nothing**: an islander whose figure stands under about 22 px on screen (zoomed out past
   the game's distance) has no words over the head, unless selected; the alerts still show.
-- **An islander speaks**: the characters pop out above the head one at a time, sized by the
-  camera's distance. The line holds 2.5 s plus 0.3 s per character, then melts away character by
-  character. In the world, a character comes out of the mouth small and edge on, and swings open to
-  face the viewer as it takes its place; melting, it rises, turns aside and blurs. Words said to
-  some, not to everyone near, have whom over them, small and dim: 对阿青, and for the player what
-  the islanders call them (对岛主), here, in 近事 and in the record alike.
+- **An islander speaks**: the characters pop out above the head one at a time. The line holds 2.5 s
+  plus 0.3 s per character. A character comes out of the mouth small and edge on, and swings open to
+  face the viewer as it takes its place.
+- **Then it melts or flies**: words said to everyone near melt away character by character, each
+  rising, turning aside and blurring. Words said to some fly to them: a character leaves about every
+  55 ms along an arc bowing upward into the listener's head, following the head as it walks, and
+  sinks in, shrinking and fading. To several, the line is cut into runs across the listeners left
+  to right as they stand on screen. To the player, the words fly into the speak bar. Toward a
+  listener off screen they go a short way and fade, never across the screen. A near listener's
+  flight is shorter (about 0.5 s up to 1.3 s, by the way on screen). Whom a line was said to is
+  written in 近事 and the record, not over the head.
+- **A new line while one shows**: the old one melts quickly, all at once, and does not fly; its
+  characters already in the air fly on.
 - **A thought**: when an islander's mind writes a new intent (not the same words again), its first
   words are typed out over the head a character at a time, in a form apart from words said, and an
   ellipsis where it is cut; the whole is on the card, in 近事 and in the record. A diary entry or a
-  note goes only to the record. By default it is smaller and dimmer than words, in a cooler
-  white, up to 16 characters, held 4 s. The form, the number of characters and how long it holds
-  are still being compared (`UiShared.looks`, the console's `__PONLAI__.game.ui.looks`): beside the
-  default, in brackets in 苍, or smaller and dimmer with two small rings trailing to the head.
-- **Thinking**: the player's heard characters circle above the head, at most six at a time, the
-  whole line taking turns. Words heard while thinking wait until the thought ends. The ring turns
-  round the head in the world: each character faces out from it, turned half toward the viewer, so
-  the ones at the sides show narrowed and the ones behind the head turn edge on and fade. A mind
-  thinking with none of the player's words (its body chose to, or an islander spoke to it) has
-  three dim dots go round instead. Only an agent that hears thinks.
+  note goes only to the record. By default it is smaller and dimmer than words, in a cooler white,
+  up to 16 characters, held 4 s. The form, the number of characters and how long it holds are still
+  being compared (`UiShared.looks`, the console's `__PONLAI__.game.ui.looks`): beside the default,
+  in brackets in 苍, or smaller and dimmer with two small rings trailing to the head.
+- Nothing shows while a mind thinks; the player's words land on the islander and are gone.
 - A reaction (a nod, a shake of the head, a smile, a frown) is a row in the record only.
 
 ### 传音, the speak bar
@@ -509,7 +516,8 @@ player speaks across the island; islanders speak to those near them.
   0.08 s (pausing a little at punctuation) and travels about 1.3 s along an arc on the listener's
   left into their head, shrinking and fading as it goes. Each character's arc and sway differ a
   little. The end point follows the head every frame, so the words turn when the islander walks.
-  Avoid a hit effect: a character sinking into the head is heard.
+  Avoid a hit effect: a character sinks into the head and is gone. (The flight is shared with an
+  islander's words to a listener: `packages/game/ui/WordFlight.ts`.)
 - **The words leave the screen for the world** ([Screen and world](#screen-and-world)): a
   character lifts off the glass toward the player, its top tipping out, then dives into the scene to
   the head, turning in the air as a leaf does.
