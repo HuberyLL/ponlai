@@ -8,7 +8,7 @@ import type { Agent, ToolResult } from './sim/agent.ts';
 import type { SimEvent } from './sim/events.ts';
 import { checkArgs } from './sim/schema.ts';
 import { mark, unmark } from './sim/marks.ts';
-import { stepChat, writeAsPlayer } from './sim/chat.ts';
+import { TYPING_HOLD, stepChat, writeAsPlayer } from './sim/chat.ts';
 import { isAware } from './sim/senses.ts';
 import { dayOf } from './sim/clock.ts';
 import { weatherIn } from './sim/weather.ts';
@@ -52,7 +52,8 @@ import { WORLD_GENERATOR, type IslandRecord, type WorldName } from '../island/la
 // host adds the islanders a game starts with before installing it.
 //
 // The player speaks to the islanders (`speak`, the speak bar's; `nudge`: sim/chat.ts): the words
-// are held while the page says the player is writing (`typing`) and until the player has been
+// are held while the page says the player is writing (`typing`, which runs out by itself a while
+// after the page last said so) and until the player has been
 // quiet a while, game time, which a paused frame counts at the day clock's rate too, then said
 // together to those they are for, wherever they are, unless asleep; a mind the player spoke to is
 // asked at once (Sim.wakeMinds), while the game is paused too. What the interface shows of who
@@ -244,10 +245,12 @@ export class Session {
 
 	}
 
-	/** The page says whether the player is writing words now: words held wait while they are. */
+	/** The page says the player is writing words (each time they write), or that they stopped:
+	 * words held wait while they write, and for TYPING_HOLD game seconds after the page last said
+	 * so unless it says they stopped (sim/chat.ts). */
 	typing( on: boolean ): void {
 
-		this.sim.typing = on;
+		this.sim.typing = on ? TYPING_HOLD : 0;
 
 	}
 

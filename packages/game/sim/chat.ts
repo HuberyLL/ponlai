@@ -20,9 +20,11 @@ import type { EntityId, Member, SimSystems, Villager } from './types.ts';
 //   no words to nobody: alone, an islander can speak only to the player.
 // - The player's words go to the one or more islanders they name, or, naming none, to everyone,
 //   wherever they are
-//   (`writeAsPlayer`), held while the player is writing (`typing`, which the page tells) and until
-//   QUIET game seconds have passed since the last of them, then said together (`stepChat`), so
-//   words written in a row are heard in one go. Someone asleep hears nothing, then or on waking. A
+//   (`writeAsPlayer`), held while the player is writing (`typing`, which the page tells: that the
+//   player writes, and that they stopped; taken to have stopped TYPING_HOLD game seconds after the
+//   last word of it, whatever the page failed to tell) and until QUIET game seconds have passed
+//   since the last of them, then said together (`stepChat`), so words written in a row are heard in
+//   one go. Someone asleep hears nothing, then or on waking. A
 //   word without words is a nudge.
 // - What happens next is each one's own: an islander spoken to has its body decide (senses.ts),
 //   one who only overheard too, and the body may choose to think; one the player spoke to has its
@@ -43,6 +45,9 @@ export const EARSHOT = 15;
 /** the game seconds the player's words wait after the last of them before they are said (three
  * seconds on screen: a pause between lines written in a row; first value) */
 export const QUIET = 180;
+/** how long the player is taken to be writing after the page last said so, unless it says they
+ * stopped (game seconds: ten seconds on screen, longer than a pause between keys; first value) */
+export const TYPING_HOLD = 600;
 /** the most characters a line holds (first value) */
 export const WORDS_MOST = 500;
 
@@ -173,9 +178,10 @@ export function react( sim: Sim, v: Villager, to: Member, kind: string ): SimEve
  * to those left, if any. */
 export function stepChat( sim: Sim, seconds = 1 ): void {
 
-	const chat = sim.state.systems.chat;
+	const chat = sim.state.systems.chat, typing = sim.typing > 0;
+	sim.typing = Math.max( 0, sim.typing - seconds );
 	if ( chat.held.length === 0 ) return;
-	chat.quiet = sim.typing ? QUIET : chat.quiet - seconds;
+	chat.quiet = typing ? QUIET : chat.quiet - seconds;
 	if ( chat.quiet > 0 ) return;
 	const held = chat.held;
 	chat.held = [];

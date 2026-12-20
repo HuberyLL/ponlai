@@ -14,7 +14,7 @@ import type { EntityId } from './sim/types.ts';
 // says so (`livesMinds`): by default in a player's page, never in the test mode or an automated
 // browser (a capture, a check, a timing run), which play with the stand-in of plain rules
 // (sim/standin.ts) and so cost nothing and draw the same frames as ever. The models are asked by the
-// development server (brain/Remote.ts; tools/game/minds-server.mjs), which holds the keys.
+// development server (brain/Remote.ts; brain/Server.ts), which holds the keys.
 //
 // - The language model of an islander without one of their own is the player's choice for the
 //   whole island (the `model` setting, settings/PlayerSettings.ts; brain/Waking.ts MODELS), where

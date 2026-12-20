@@ -38,10 +38,10 @@ await startTitleBackdrop( async ( backdrop ) => {
 		opening: 'title',
 		holdsPause: false,
 		titleView: () => undefined,
-		newWorld( world ) {
+		newWorld( world, names ) {
 
 			LOADING.cover( world );
-			reloadIntoNewWorld( world );
+			reloadIntoNewWorld( world, names );
 
 		},
 		resume: resumesSave( params ) ? () => {

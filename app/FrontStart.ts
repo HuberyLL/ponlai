@@ -67,10 +67,10 @@ export async function startFront( render: RenderParts, island: IslandParts, page
 		opening: OPENING === 'play' ? 'play' : 'title',
 		holdsPause: params.has( 'paused' ),
 		resume: null,
-		newWorld( world ) {
+		newWorld( world, names ) {
 
 			LOADING.cover( world );
-			reloadIntoNewWorld( world );
+			reloadIntoNewWorld( world, names );
 
 		},
 		titleView( on ) {

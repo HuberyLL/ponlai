@@ -6,7 +6,7 @@ import { FIGURE_HEIGHT, type Villager as Figure, type LookColours, type Resource
 import { parseBodies, type Body, type HeightFn, type IslandRecord, type LandLattice, type WorldGrids, type WorldName } from '../island/land.ts';
 import { PlayerSettings } from './settings/PlayerSettings.ts';
 import { GameUi } from './ui/GameUi.ts';
-import { knowsThing, newGame } from './sim/Sim.ts';
+import { checkNames, knowsThing, newGame, startingNames, type NewGame } from './sim/Sim.ts';
 import { IMPORT_LIMIT, REPLACED_KEY, backupKey, exportName, inspectSave, keepsSave, playsOn, readSlot, resumesSave, slotStorage, writeSlot, type SaveFailure, type SlotState } from './save.ts';
 import { recordInput } from './sim/grid.ts';
 import type { Sim } from './sim/Sim.ts';
@@ -140,9 +140,31 @@ export interface GameContext {
 	refreshEnvironment(): Promise<void>;
 	/** compile the pipelines these objects will draw with (the scene's pass, the sun's shadow map) off the frame */
 	compileDraws( objects: THREE.Object3D[] ): Promise<void>;
+	/** the names the player gave the new game on the create page before the page reloaded into its
+	 * world (the `new` URL option's game), as handed over: taken where they are names a new game
+	 * takes (sim/Sim.ts `checkNames`), else the game's own */
+	names: unknown;
 	/** where the islanders' minds are asked (the development server's minds address, ending in a
 	 * slash) and the page's network, for LiveMinds.ts */
 	minds: { base: string; fetch: typeof globalThis.fetch };
+}
+
+/** The names the player gives a new game on the create page (sim/Sim.ts `checkNames`): what the
+ * islanders call the player, the island, and each islander's, in order. They are the game's for
+ * good: nothing changes them once it begins. */
+export interface GameNames { player: string; island: string; cast: string[] }
+
+// a new game's options beyond the hour, the bodies and the language: the names given
+const named = ( names: GameNames | null ): Pick<NewGame, 'names' | 'cast'> => names ? { names: { player: names.player, island: names.island }, cast: names.cast } : {};
+
+// names handed over through a reload, where they are names a new game of these bodies takes
+function namesOf( given: unknown, count: number ): GameNames | null {
+
+	const g = ( typeof given === 'object' && given !== null ? given : {} ) as Partial<GameNames>;
+	if ( typeof g.player !== 'string' || typeof g.island !== 'string' || ! Array.isArray( g.cast ) || g.cast.length !== count || ! g.cast.every( ( x ) => typeof x === 'string' ) ) return null;
+	const names = { player: g.player, island: g.island, cast: g.cast };
+	return checkNames( names ) === null ? names : null;
+
 }
 
 // a stalled frame (a background tab, a debugger stop) resumes without running hours at once
@@ -166,7 +188,7 @@ export class Game {
 		const game = new Game( context );
 		// a new game starts at the app's hour (the `hour` URL option), on the island loaded
 		const saved = resumesSave( context.params ) ? game.savedGame() : null;
-		const sim = saved?.sim ?? newGame( game.session.island, { startHour: game.startHour, bodies: game.bodies, language: locale } );
+		const sim = saved?.sim ?? newGame( game.session.island, { startHour: game.startHour, bodies: game.bodies, language: locale, ...named( context.params.has( 'new' ) ? namesOf( context.names, game.startingNames().length ) : null ) } );
 		if ( context.params.has( 'paused' ) ) sim.paused = true;
 		// `new` is the player's new game (the create page's, or the address's), saved over the slot at once
 		const fresh = context.params.has( 'new' );
@@ -576,15 +598,23 @@ export class Game {
 
 	}
 
-	/** The player's new game on the island shown, at the app's start hour; where the app keeps the
-	 * save it replaces the saved game at once. */
-	async startOver(): Promise<string> {
+	/** The player's new game on the island shown, at the app's start hour, with the names the player
+	 * gave it (the create page's; none: the game's own); where the app keeps the save it replaces the
+	 * saved game at once. */
+	async startOver( names: GameNames | null = null ): Promise<string> {
 
-		await this.begin( newGame( this.session.island, { startHour: this.startHour, bodies: this.bodies, language: locale } ) );
+		await this.begin( newGame( this.session.island, { startHour: this.startHour, bodies: this.bodies, language: locale, ...named( names ) } ) );
 		this.resumed = true;
 		this.mayWrite = ( this.context.saves ?? true ) && this.imported === null;
 		if ( this.keeps ) this.autosave();
 		return this.keeps ? 'New game, saved over the old one' : 'New game';
+
+	}
+
+	/** The names a new game's islanders have unless the player writes others (the create page's). */
+	startingNames(): string[] {
+
+		return startingNames( { bodies: this.bodies } );
 
 	}
 
@@ -711,6 +741,13 @@ export class Game {
 	speak( words: string, to: EntityId[] | 'all' ): string | null {
 
 		return this.session.speak( words, to );
+
+	}
+
+	/** The speak bar says the player is writing words, or stopped (Session.typing). */
+	typing( on: boolean ): void {
+
+		this.session.typing( on );
 
 	}
 

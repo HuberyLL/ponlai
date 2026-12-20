@@ -5,7 +5,7 @@ import type { Write } from './Waking.ts';
 // The page's client of the models: each question handed to the development server, which asks them.
 //
 // The keys stay where the server runs (the main checkout's .env), never in the page: the page posts
-// what a model is to read to the server's minds address (tools/game/minds-server.mjs, under the
+// what a model is to read to the server's minds address (Server.ts, under the
 // Vite plugin tools/repo/vite-minds.mjs) and takes back the answer, word for word as the clients
 // that call the vendors give it (Jev.ts, Models.ts), with what it cost. Brain.ts takes the two
 // functions as it takes those clients, so a thought in the page is the thought a tool has.

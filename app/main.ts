@@ -41,6 +41,7 @@ import { islandHandles } from './Diagnostics.ts';
 import { islandJump } from './Scene.ts';
 import { LOADING } from './LoadingScreen.ts';
 import { startFront } from './FrontStart.ts';
+import { NEW_GAME_NAMES } from './Opening.ts';
 
 const island = {} as IslandParts;
 const page = {} as PageParts;
@@ -160,6 +161,8 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 
 				},
 				lookColours: ( look ) => island.GAME_LOOKS[ look % island.GAME_LOOKS.length ].colours,
+				// the names the player gave a new world's game before the page reloaded into it (Opening.ts)
+				names: NEW_GAME_NAMES,
 				// the islanders' minds, asked by the server the page came from (tools/repo/vite-minds.mjs)
 				minds: { base: `${ import.meta.env.BASE_URL }__minds/`, fetch: ( input, init ) => fetch( input, init ) },
 			} );

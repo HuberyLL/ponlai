@@ -37,7 +37,7 @@ import type { Vendor, Write } from './Waking.ts';
 //   read.
 //
 // It runs where the keys are: in node (a tool, or the development server that asks for the page:
-// tools/game/minds-server.mjs), never in the page, so the libraries it loads are among the
+// Server.ts), never in the page, so the libraries it loads are among the
 // development dependencies and no build ships them.
 
 /** where each vendor is asked */

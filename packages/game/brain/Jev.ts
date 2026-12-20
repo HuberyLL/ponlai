@@ -16,7 +16,7 @@ import { ModelError } from './ModelError.ts';
 //   repeated as it was: the caller waits and asks with what is perceived then (Brain.ts).
 //
 // It runs where the keys are: in node (a tool, or the development server that asks for the page:
-// tools/game/minds-server.mjs), never in the page, which takes only its types and JEV.
+// Server.ts), never in the page, which takes only its types and JEV.
 
 /** the version of the decision model asked */
 export const JEV = 'jev-1.16.0';

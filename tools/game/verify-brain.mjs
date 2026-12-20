@@ -32,12 +32,18 @@
 //   another of its kind placed; the body reads its own last step, however many feelings came and
 //   went since; a feeling that comes and goes is told once, as its last change; every islander's
 //   opening is word for word the same, whoever he knows to be dead; a row of the pool it named that
-//   the pool does not have is told as written, with the rows it may have meant.
+//   the pool does not have is told as written, with the rows it may have meant; his age, which
+//   changes once a game day, is told among what changes and never in his own beginning.
 // - asking: the body's answer is an action's id, thinking, or going on; a name not on the list
 //   chooses nothing; a model that fails is held back longer each time and at once forgiven.
 // - keys: a key is in its request's header and nowhere else: in no answer, no error, nothing told to
 //   a recording, for each vendor and whatever the vendor's refusal quotes. What a waking reads begins
 //   the same from one moment to another, its beginnings marked for the vendor that has to be told.
+// - server: the development server's side (brain/Server.ts) refuses a request without the page's
+//   header, tells what there are keys for by name alone, answers with what each question cost, never
+//   asks a model without a price, and holds no key in an answer or its log whatever a vendor's
+//   refusal quotes; the page's client (brain/Remote.ts) is told the model's status, and no server
+//   for the models is no answer, which waiting may mend.
 // - replay: a recorded game played again asks every question as it was asked and writes the same.
 //
 // Planted faults: each promise is shown to fail (FAULTS; planted-faults.mjs); `replay` changes a
@@ -99,6 +105,8 @@ const FAULTS = [
 	[ 'telling', 'brain/Reading.ts', 'lines.push( this.say( \'table.people\', { verbs: this.list( rows.get( [ ...people ][ 0 ] ) ?? [] ) } ) );', 'lines.push( this.say( \'table.row\', { name: this.people( [ ...people ].filter( ( id ) => id !== this.p.self.id && ! this.p.dead.includes( id ) ) ), verbs: this.list( rows.get( [ ...people ][ 0 ] ) ?? [] ) } ) );', /opening is the same/ ],
 	[ 'telling', 'brain/Reading.ts', 'leader: player, ', 'leader: t.say( \'brain.player\', { player } ), ', /who the player is/ ],
 	[ 'telling', 'brain/Reading.ts', 'maybe.length > 0 ? this.say( \'happened.maybe\'', 'false ? this.say( \'happened.maybe\'', /may have meant/ ],
+	[ 'telling', 'brain/Reading.ts', 'this.say( \'self.who\', { name: self.name, sex:', 'this.say( \'self.who\', { name: `${ self.name }, ${ self.age }`, sex:', /beginning reads the same a year older/ ],
+	[ 'telling', 'brain/Reading.ts', 'brain ? this.say( \'now.age\', { age: this.p.self.age } ) : \'\'', '\'\'', /his age is told/ ],
 	[ 'asking', 'brain/Brain.ts', 'return id === THINK ? { mind: \'think\' } : id === GO_ON', 'return id === GO_ON', /thinking chosen/ ],
 	[ 'asking', 'brain/Brain.ts', 'this.failures.delete( model );', '', /forgiven/ ],
 	[ 'keys', 'brain/Reading.ts', '{ everyone: t.say( \'everyone\' ), player } )', '{ everyone: t.now(), player } )', /begins the same/ ],
@@ -106,6 +114,11 @@ const FAULTS = [
 	[ 'keys', 'brain/Models.ts', 'content: instructions, ...KEPT', 'content: instructions', /marked to be kept/ ],
 	[ 'keys', 'brain/Models.ts', 'text, ...marked.has( i ) && KEPT', 'text', /marked to be kept/ ],
 	[ 'keys', 'brain/Models.ts', ', baseURL: ADDRESSES.anthropic', '', /a key goes to elsewhere/ ],
+	[ 'server', 'brain/Server.ts', 'if ( header !== \'1\' ) return', 'if ( false ) return', /without the page's header/ ],
+	[ 'server', 'brain/Server.ts', 'if ( route !== \'decide\' && ! hasPrice( model ) )', 'if ( false )', /without a price is not asked/ ],
+	[ 'server', 'brain/Server.ts', 'json: { jev: Boolean( keys.jev ), models: named }', 'json: { jev: keys.jev, models: named }', /holds the key/ ],
+	[ 'server', 'brain/Remote.ts', 'typeof json.status === \'number\' ? json.status : null', 'null', /the model's status/ ],
+	[ 'server', 'brain/Remote.ts', 'throw new ModelError( model, null, \'the server did not answer\' );', 'throw new ModelError( model, 404, \'the server did not answer\' );', /no server for the models/ ],
 	[ 'keys', 'brain/ModelError.ts', 'if ( typeof statusCode === \'number\' ) return new ModelError( model, statusCode );', 'if ( typeof statusCode === \'number\' ) return new ModelError( model, statusCode, String( ( error as Error ).message ) );', /holds the key/ ],
 ];
 
@@ -406,7 +419,17 @@ const parts = {
 		r.act( sim, a.id, [ { tool: 'disable', args: { rows: [ wrong ] } } ], 'mind' );
 		const line = reading().prompt.split( '\n' )[ 0 ];
 		assert.ok( line.includes( say( 'quoted', { text: wrong } ) ) && line.includes( fixed( 'happened.maybe' ) ), `a row the pool does not have is told as written, with those it may have meant (${ line })` );
-		return 'numbers for what is counted and words for what is felt, a site\'s past unchanged, the body\'s last step, a feeling told once, one opening for all, a row misnamed';
+		// his age, a year more each game day (sim/types.ts SECONDS_PER_YEAR), is told among what
+		// changes: in his own beginning, which the vendor keeps, it would rewrite it every day
+		// (one whose build does not change with the year: what he knows himself by stays as it was)
+		const young = reading( b ), was = r.perceive( sim, b ).self;
+		b.born -= 86400;
+		const is = r.perceive( sim, b ).self;
+		assert.ok( is.age === was.age + 1 && JSON.stringify( is.attributes ) === JSON.stringify( was.attributes ), 'a game day older is a year older, his build the same' );
+		assert.deepEqual( reading( b ).kept, young.kept, 'his own beginning reads the same a year older' );
+		const aged = section( r, reading( b ).prompt, 'now' ).join( '\n' );
+		assert.ok( aged.includes( say( 'now.age', { age: is.age } ) ), `his age is told with how things are now (${ aged })` );
+		return 'numbers for what is counted and words for what is felt, a site\'s past unchanged, the body\'s last step, a feeling told once, one opening for all, a row misnamed, his age among what changes';
 
 	},
 
@@ -550,6 +573,80 @@ const parts = {
 
 	},
 
+	server: async ( r ) => {
+
+		const KEY = 'sk-planted-9876543210', logged = [], { sim } = story( r, 'zh-CN' ), [ a ] = sim.state.villagers, p = r.perceive( sim, a );
+		let reply = null, asked = 0;
+		// a network that answers what it is told to, quoting the key as a refusal may
+		const fetch = async ( url, init ) => {
+
+			asked ++;
+			assert.ok( ! String( init.body ).includes( KEY ), 'a request\'s body holds the key' );
+			if ( reply === null ) throw new TypeError( `fetch failed with ${ KEY }` );
+			return new Response( JSON.stringify( reply.body ), { status: reply.status, headers: { 'content-type': 'application/json', 'x-echo': KEY } } );
+
+		};
+		const handle = r.mindsServer( { readKeys: () => ( { jev: KEY, anthropic: KEY } ), costOf: ( model, usage ) => ( usage.input ?? 0 ) / 1e6, hasPrice: ( model ) => model !== 'anthropic:unpriced', fetch, log: ( line ) => logged.push( line ) } );
+		const ask = ( method, route, body = null ) => handle( { method, route, header: '1', body } );
+		const clean = ( answer ) => assert.ok( ! JSON.stringify( answer ).includes( KEY ), `an answer of the server holds the key: ${ JSON.stringify( answer ) }` );
+		for ( const [ method, route ] of [ [ 'GET', 'offered' ], [ 'POST', 'decide' ] ] ) assert.equal( ( await handle( { method, route, header: undefined, body: {} } ) ).status, 403, 'a request without the page\'s header is refused' );
+		const offered = await ask( 'GET', 'offered' );
+		clean( offered );
+		assert.deepEqual( offered.json, { jev: true, models: Object.values( r.MODELS ).filter( ( name ) => name.startsWith( 'anthropic:' ) ) }, 'what there are keys for, by name alone' );
+		const decide = r.wordsReading.decide( p ).request, write = { model: 'anthropic:claude-haiku-5-5', ...r.wordsReading.write( p, [] ) };
+		for ( const [ route, body ] of [ [ 'decide', decide ], [ 'write', write ], [ 'check', { model: write.model } ] ] ) {
+
+			for ( const status of [ 401, 500 ] ) {
+
+				reply = { status, body: { error: { message: `bad key ${ KEY }`, type: 'x', code: status } } };
+				const answer = await ask( 'POST', route, body );
+				clean( answer );
+				assert.ok( answer.status === 502 && answer.json.status === status, `a model's refusal is told with its status (${ JSON.stringify( answer ) })` );
+
+			}
+			reply = null;
+			const answer = await ask( 'POST', route, body );
+			clean( answer );
+			assert.ok( answer.status === 502 && answer.json.status === null, 'no answer is told as none' );
+
+		}
+		asked = 0;
+		const unpriced = await ask( 'POST', 'write', { ...write, model: 'anthropic:unpriced' } );
+		assert.ok( unpriced.json.status === 400 && asked === 0, 'a model without a price is not asked' );
+		const next = Object.keys( decide.questions.next.criteria )[ 0 ];
+		const chosen = { status: 200, body: { model: r.JEV, answers: { next: { choice: next, probabilities: {} } }, usage: { input_tokens: 5, output_tokens: 1 } } };
+		reply = chosen;
+		const answered = await ask( 'POST', 'decide', decide );
+		assert.ok( answered.status === 200 && answered.json.choices.next.choice === next && answered.json.dollars === 5e-6, 'an answer comes with what it cost' );
+		// the page's client over the server: the model's status comes through; no server is none
+		const page = r.remoteMinds( { base: '/m/', fetch: async ( url, init = {} ) => {
+
+			const out = await handle( { method: init.method ?? 'GET', route: url.slice( 3 ), header: new Headers( init.headers ).get( r.HEADER ) ?? undefined, body: init.body ? JSON.parse( init.body ) : null } );
+			return new Response( JSON.stringify( out.json ), { status: out.status } );
+
+		} } );
+		reply = { status: 429, body: { error: { message: `slow down ${ KEY }` } } };
+		await assert.rejects( page.decide( decide ), ( e ) => e instanceof r.ModelError && e.status === 429 && ! e.permanent && ! e.message.includes( KEY ), 'the page is told the model\'s status' );
+		reply = chosen;
+		assert.equal( ( await page.decide( decide ) ).choices.next.choice, next, 'and its answer' );
+		assert.deepEqual( await page.offered(), offered.json );
+		const none = [ async () => {
+
+			throw new TypeError( 'offline' );
+
+		}, async () => new Response( '<html>no such page</html>', { status: 404 } ) ];
+		for ( const lost of none ) {
+
+			const alone = r.remoteMinds( { base: '/m/', fetch: lost } );
+			await assert.rejects( alone.write( write ), ( e ) => e instanceof r.ModelError && e.status === null && ! e.permanent, 'no server for the models is no answer, which waiting may mend' );
+			assert.equal( await alone.offered(), null );
+
+		}
+		assert.ok( ! logged.join( '\n' ).includes( KEY ) && logged.length > 0, 'the server\'s log holds the key' );
+		return 'the page\'s header, names alone, three routes each refused twice and cut off once, a model without a price, the page\'s client';
+
+	},
+
 	replay: async () => {
 
 		const dir = mkdtempSync( join( tmpdir(), 'verify-brain-' ) );
@@ -587,5 +684,5 @@ const parts = {
 
 await checkParts( {
 	tool: 'verify-brain', faults: FAULTS, parts, own: [ 'replay' ],
-	files: [ 'sim/Sim.ts', 'sim/agent.ts', 'sim/chat.ts', 'sim/mind.ts', 'sim/marks.ts', 'sim/registry.ts', 'sim/attributes.ts', 'sim/standin.ts', 'Session.ts', 'ui/i18n/catalogue.ts', 'brain/Jev.ts', 'brain/ModelError.ts', 'brain/Models.ts', 'brain/Reading.ts', 'brain/Brain.ts' ],
+	files: [ 'sim/Sim.ts', 'sim/agent.ts', 'sim/chat.ts', 'sim/mind.ts', 'sim/marks.ts', 'sim/registry.ts', 'sim/attributes.ts', 'sim/standin.ts', 'Session.ts', 'ui/i18n/catalogue.ts', 'brain/Jev.ts', 'brain/ModelError.ts', 'brain/Models.ts', 'brain/Reading.ts', 'brain/Brain.ts', 'brain/Waking.ts', 'brain/Remote.ts', 'brain/Server.ts' ],
 } );
