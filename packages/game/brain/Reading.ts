@@ -518,10 +518,13 @@ class Telling {
 	}
 
 	/** everything he may write a note of by name, back to its key: the player, the islanders, every
-	 * content of his pool but himself */
+	 * content of his pool but himself; and what is no longer there, so a note of it can be struck out
+	 * and a new one told why it is not written: the dead, the contents of the notes he has */
 	notables(): Map<string, string> {
 
 		const out = new Map<string, string>();
+		for ( const key of Object.keys( this.p.mind.notes ) ) out.set( this.noteName( key ), key );
+		for ( const id of this.p.dead ) out.set( this.person( id ), id );
 		for ( const [ name, key ] of this.rows() ) if ( ! key.includes( ' ' ) && key !== 'self' ) out.set( name, key );
 		this.persons().forEach( ( id, name ) => out.set( name, id ) );
 		out.set( this.p.called.player, PLAYER );
@@ -720,7 +723,7 @@ class Telling {
 			}
 			case 'overran': {
 
-				if ( e.memory === 'diary' ) return this.say( 'happened.diaryFull', { text: e.text ?? '' } );
+				if ( e.memory === 'diary' ) return e.text === undefined ? this.say( 'happened.diaryLong', { size: e.size ?? 0, most: DIARY_MOST } ) : this.say( 'happened.diaryFull', { room: e.room ?? 0, size: e.size ?? 0, text: e.text } );
 				if ( e.memory === 'merge' ) return this.say( 'happened.unmerged' );
 				if ( e.memory === 'note' ) return this.say( 'happened.noteLong', { about: this.noteName( e.about ?? '' ) } );
 				return e.document ? this.say( 'happened.unwritten', { document: this.say( `document.${ e.document }` ) } ) : this.say( 'happened.unintended' );
@@ -729,7 +732,7 @@ class Telling {
 			case 'jotted': return this.say( 'happened.jotted' );
 			case 'merged': return this.say( 'happened.merged', { day: e.through } );
 			case 'noted': return this.say( e.cleared ? 'happened.unnoted' : 'happened.noted', { about: this.noteName( e.about ) } );
-			case 'unnoted': return this.say( 'happened.nameless', { about: this.say( 'quoted', { text: e.about } ) } );
+			case 'unnoted': return e.gone ? this.say( 'happened.gone', { about: this.noteName( e.about ) } ) : this.say( 'happened.nameless', { about: this.say( 'quoted', { text: e.about } ) } );
 			default: return '';
 
 		}
@@ -786,7 +789,8 @@ class Telling {
 		// (what it wrote in the chats, from the chats: the chat of everyone is not among what happened)
 		const wrote = this.p.chat.flatMap( ( c ) => c.shown ).filter( ( m ) => m.from === me && m.tick === e.tick ).map( ( m ) => m.reaction ? 'reacted' : 'said' );
 		const did = [ ...new Set( [ ...wrote, ...after ].map( ( kind ) => this.say( `thought.${ kind }` ) ) ) ];
-		return did.length > 0 ? this.say( 'thought.did', { did: this.list( did ) } ) : this.say( 'thought.nothing' );
+		// (that the intent stands is said: told only what else it did, the body reads it as undone)
+		return did.length === 0 ? this.say( 'thought.nothing' ) : this.say( after.includes( 'planned' ) ? 'thought.did' : 'thought.kept', { did: this.list( did ) } );
 
 	}
 

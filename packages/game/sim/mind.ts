@@ -22,13 +22,15 @@ import type { Documents, EntityId, Mind, Villager } from './types.ts';
 //   at, whose day the mind reads beside it; and one account of earlier days (`earlier`), which only
 //   the mind makes, by merging the entries of the days up to one it names into it (`merge`): the
 //   account it writes replaces the old one and those entries. The diary holds DIARY_MOST
-//   characters, the account and the entries together: an entry that does not fit is refused and
-//   given back word for word (`overran`), and nothing merges for it. The mind reads the whole diary
-//   at every waking.
+//   characters, the account and the entries together: an entry that does not fit is refused, told
+//   with the room left and its own length, and given back word for word unless it is longer than a
+//   whole diary (`overran`); nothing merges for it. The mind reads the whole diary at every waking.
 // - Its notes (`notes`): a line or two of its own of one content each (a person by id, the player,
 //   or a place or thing by its key in the action pool: activities.ts `poolRows`), NOTE_MOST
-//   characters each; one written again replaces the old, one written empty is gone. The mind reads a
-//   note only while what it is of is at hand (`notesNow`).
+//   characters each; one written again replaces the old, one written empty is gone, whether or not
+//   what it is of is still there; a new one of what is no longer there (the dead, a note's content
+//   since gone) is refused as such. The mind reads a note only while what it is of is at hand
+//   (`notesNow`).
 // - The language model it thinks with, by name; empty, the game's default. Nothing here reads it.
 //
 // Nothing here chooses what it keeps or when: it writes what it likes, and what it did not write
@@ -70,7 +72,7 @@ export function diaryLength( diary: Mind[ 'diary' ] ): number {
 }
 
 // what a mind wrote was too long to keep
-function overran( sim: Sim, who: EntityId, reason: string, more: { document?: keyof Documents; memory?: 'diary' | 'merge' | 'note'; about?: string; text?: string } = {} ): { ok: false; reason: string } {
+function overran( sim: Sim, who: EntityId, reason: string, more: { document?: keyof Documents; memory?: 'diary' | 'merge' | 'note'; about?: string; text?: string; room?: number; size?: number } = {} ): { ok: false; reason: string } {
 
 	sim.emit( { kind: 'overran', tick: sim.state.systems.clock.tick, who, ...more } );
 	return { ok: false, reason };
@@ -116,14 +118,15 @@ export const intend: Tool<typeof INTEND> = {
 const DIARY = { text: { type: 'text' } } as const;
 
 /** `diary( { text } )`: an entry added to the diary, stamped with the tick (`jotted`); one the diary
- * has no room for is refused whole and given back (`overran`). */
+ * has no room for is refused whole, with the room left and its length, and given back unless it is
+ * longer than a whole diary (`overran`). */
 export const diary: Tool<typeof DIARY> = {
 	args: DIARY,
 	mind: true,
 	start: ( sim, body, { text } ) => {
 
-		const has = diaryLength( body.mind.diary );
-		if ( has + length( text ) > DIARY_MOST ) return overran( sim, body.id, `the diary holds ${ DIARY_MOST } characters, has ${ has } and this has ${ length( text ) }`, { memory: 'diary', text } );
+		const has = diaryLength( body.mind.diary ), size = length( text );
+		if ( has + size > DIARY_MOST ) return overran( sim, body.id, `the diary holds ${ DIARY_MOST } characters, has ${ has } and this has ${ size }`, { memory: 'diary', room: DIARY_MOST - has, size, ...size <= DIARY_MOST ? { text } : {} } );
 		const tick = sim.state.systems.clock.tick;
 		body.mind.diary.entries.push( { tick, text } );
 		sim.emit( { kind: 'jotted', tick, who: body.id, text } );
@@ -160,8 +163,9 @@ const NOTE = { about: { type: 'text' }, text: { type: 'prose' } } as const;
 export type NotableOf = ( sim: Sim, body: Villager ) => ReadonlySet<string>;
 
 /** `note( { about, text } )`, given what may be noted: the note of one content replaced (`noted`),
- * or removed when the text is empty; one of nothing it may note is refused (`unnoted`), one too
- * long refused whole (`overran`). */
+ * or removed when the text is empty, a note it has whether or not its content is still there; one
+ * of nothing it may note is refused (`unnoted`, `gone` for the dead and a note's content since
+ * gone), one too long refused whole (`overran`). */
 export function note( notable: NotableOf ): Tool<typeof NOTE> {
 
 	return {
@@ -169,11 +173,12 @@ export function note( notable: NotableOf ): Tool<typeof NOTE> {
 		mind: true,
 		start: ( sim, body, { about, text } ) => {
 
-			const tick = sim.state.systems.clock.tick;
-			if ( ! notable( sim, body ).has( about ) ) {
+			const tick = sim.state.systems.clock.tick, had = Object.hasOwn( body.mind.notes, about );
+			if ( ! notable( sim, body ).has( about ) && ! ( had && text === '' ) ) {
 
-				sim.emit( { kind: 'unnoted', tick, who: body.id, about } );
-				return { ok: false, reason: `there is nothing called ${ about } to note` };
+				const gone = had || sim.state.systems.life.dead.some( ( d ) => d.id === about );
+				sim.emit( gone ? { kind: 'unnoted', tick, who: body.id, about, gone: true } : { kind: 'unnoted', tick, who: body.id, about } );
+				return { ok: false, reason: gone ? `${ about } is no longer there` : `there is nothing called ${ about } to note` };
 
 			}
 			if ( length( text ) > NOTE_MOST ) return overran( sim, body.id, `a note holds ${ NOTE_MOST } characters, and this has ${ length( text ) }`, { memory: 'note', about } );
@@ -188,24 +193,31 @@ export function note( notable: NotableOf ): Tool<typeof NOTE> {
 }
 
 /** The notes an islander reads now, from what it perceives and the contents of what it can do where
- * it stands (`here`): those of what is at hand, nearest first, then of whoever is in what it has
- * still to read, the latest first, as many whole notes as NOTES_READ_MOST characters hold. At hand
- * is a place it stands at (by its own key, and a resource of the land by its kind's too), a thing it
- * carries, what it can do something with where it stands, and a person in sight; in what it has to
- * read, whoever wrote a message it has not read, and whoever such a message names. */
+ * it stands (`here`): those of what is at hand, nearest first and, as near, the latest written
+ * first; then of whoever is in what it has still to read, the latest message first; as many whole
+ * notes as NOTES_READ_MOST characters hold. At hand is a thing it carries (nearest of all), a place
+ * it stands at (by its own key, and a resource of the land by its kind's too) and what else it can
+ * do something with there (as near as the nearest place it stands at), and a person in sight, each as
+ * near as it is (`seen` is nearest first); in what it has to read, whoever wrote a message it has
+ * not read, and whoever such a message names. */
 export function notesNow( p: Perception, here: readonly string[] ): { about: string; text: string; tick: number }[] {
 
-	const order: string[] = [], add = ( key: string ) => ! order.includes( key ) && order.push( key ), me = p.self.id;
+	const me = p.self.id, near = new Map<string, number>(), put = ( key: string, d: number ) => near.set( key, Math.min( d, near.get( key ) ?? Infinity ) );
+	const index = ( place: string ) => Math.max( 0, p.seen.findIndex( ( s ) => s.place === place ) );
+	for ( const item of Object.keys( p.body.bag ) ) put( item, - 1 );
 	for ( const { place } of p.atHand ) {
 
 		const s = p.seen.find( ( one ) => one.place === place );
-		add( place );
-		if ( s && s.kind !== 'pile' && s.kind !== 'person' ) add( s.kind );
+		put( place, index( place ) );
+		if ( s && s.kind !== 'pile' && s.kind !== 'person' ) put( s.kind, index( place ) );
 
 	}
-	for ( const item of Object.keys( p.body.bag ) ) add( item );
-	for ( const key of here ) add( key );
-	for ( const s of p.seen ) if ( s.kind === 'person' && ! s.far ) add( s.place );
+	const standing = Math.min( ...p.atHand.map( ( { place } ) => index( place ) ) );
+	p.seen.forEach( ( s, i ) => s.kind === 'person' && ! s.far && put( s.place, i ) );
+	// (a person is as near as it is seen, whatever can be done with it)
+	for ( const key of here ) if ( ! near.has( key ) && ! Object.hasOwn( p.names, key ) ) put( key, standing );
+	const order = [ ...near.keys() ].filter( ( key ) => p.mind.notes[ key ] ).sort( ( a, b ) => near.get( a )! - near.get( b )! || p.mind.notes[ b ].tick - p.mind.notes[ a ].tick );
+	const add = ( key: string ) => ! order.includes( key ) && order.push( key );
 	const unread = p.chat.flatMap( ( c ) => c.shown.filter( ( m ) => m.n > c.read && m.from !== me && m.reaction === undefined ) ).sort( ( a, b ) => b.tick - a.tick || b.n - a.n );
 	for ( const m of unread ) {
 

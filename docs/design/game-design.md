@@ -569,16 +569,20 @@ Each islander keeps, and the save with them (`packages/game/sim/mind.ts`):
   decision. Nothing counts or checks it.
 - The rows of their action pool they have disabled, until they enable them again.
 - A diary: a few lines at a time, each stamped with the day it was written, after one account of
-  earlier days. It holds 1,200 characters, the account included. A line that does not fit is given
-  back word for word, and nothing makes room for it: the mind makes room itself, by merging the
-  entries up to a day it names into a new account of earlier days, which replaces the old one and
-  those entries. The mind reads the whole diary every time it thinks.
+  earlier days. It holds 1,200 characters, the account included. A line that does not fit is
+  refused, and the islander is told how much room was left and how long the line was, and is given
+  it back word for word unless it is longer than a whole diary. Nothing makes room for it: the mind
+  makes room itself, by merging the entries up to a day it names into a new account of earlier
+  days, which replaces the old one and those entries. The mind reads the whole diary every time it
+  thinks.
 - Notes: a line or two, up to 100 characters, of one person (an islander or the player), place or
-  thing each; writing one again replaces it, writing it empty strikes it out. The mind reads a note
-  only while what it is of is at hand: the person in sight, writing a message it has not read yet or
-  named in one, the place stood at (a resource of the land by its kind too), the thing carried or
-  one it can do something with where it stands. It reads at most 400 characters of notes at once:
-  those at hand nearest first, then those in what it has to read, the latest first.
+  thing each; writing one again replaces it, writing it empty strikes it out, even once what it is
+  of is gone; a new note of the dead, or of what a note was of and is gone, is refused as such. The
+  mind reads a note only while what it is of is at hand: the person in sight, writing a message it
+  has not read yet or named in one, the place stood at (a resource of the land by its kind too),
+  the thing carried or one it can do something with where it stands. It reads at most 400
+  characters of notes at once: first those at hand, nearest first whatever they are (as near, the
+  latest written first), then those in what it has still to read, the latest message first.
 
 What does not fit is not kept, the old text stands, and the islander knows it. Nothing chooses what
 they write down or when: what they did not write down goes with their recent events.
