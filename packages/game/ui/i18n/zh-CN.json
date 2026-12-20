@@ -111,16 +111,9 @@
 		"title": "传音",
 		"asleep": "睡着了"
 	},
-	"recent": {
-		"title": "近事",
-		"you": "你",
-		"toAll": "对所有人",
-		"intent": "意图",
-		"diary": "日记",
-		"note": "对{{about}}的印象",
-		"gave": "给{{to}} {{count}} {{unit}}{{item}}"
-	},
 	"talk": {
+		"log": "近事",
+		"you": "你",
 		"to": "对{{names}}",
 		"more": "…",
 		"thought": "（{{words}}）"

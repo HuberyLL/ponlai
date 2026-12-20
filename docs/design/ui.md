@@ -26,7 +26,7 @@ game behind it: [Game design](game-design.md).
   - [Alerts](#alerts)
   - [Minds unreachable](#minds-unreachable)
   - [Events](#events)
-  - [近事, what just happened](#近事-what-just-happened)
+  - [近事, the day's words](#近事-the-days-words)
   - [Words and thoughts over heads](#words-and-thoughts-over-heads)
   - [传音, the speak bar](#传音-the-speak-bar)
   - [Build bar](#build-bar)
@@ -89,8 +89,11 @@ The interface is a mirage over the sea: hidden in mist until needed, then it sur
   At rest, only what is urgent shows over a head; the pointer lights a thing up and names it; a
   click opens its card; the pointer on the card explains a piece; the name opens the record.
 - **Status is a thin brush bar** with a white icon before it and no number: its exact value is in
-  its explanation. The bar's fill blends from its own colour to 朱 as it runs low, the same 朱 for
-  all.
+  its explanation. The bar's fill blends from its own colour to 鹅黄 as it runs low toward its
+  danger line, the same 鹅黄 for all.
+- **One colour means one grade everywhere**: 朱 what cannot be undone (a death), 鹅黄 someone in
+  danger now, 石绿 what the islanders achieved, 缟 the rest ([Events](#events)). The icons over a
+  head, the card and the events agree.
 - **An icon is for what can turn urgent** or must be told at a glance. What only informs (the
   attributes) is a word and a number.
 - **An item is its picture**, not an icon: the thing itself as it lies on the island
@@ -107,8 +110,8 @@ The player watches the island from behind the screen, as its maker, and the came
 So what is about the whole island, or the player's to work, stays on the screen: the top row, the
 weather, the events, the speak bar, the build bar, the record and the explanations. What belongs to
 one islander or one thing stands in the world, in the camera's perspective: its highlight, its
-card, the icons over a head, the thinking ring, the speech, and the player's words, which leave
-the screen and fly into the world to the listener.
+card, the icons over a head, the speech, and the words in flight: an islander's to whom they said
+them, and the player's, which leave the screen and fly into the world to the listener.
 
 - Nothing in the scene hides the interface, what stands in the world included: words and cards pass
   in front of trees. An islander behind a tree shows through it as a faint shape while highlighted.
@@ -147,7 +150,9 @@ The colours are Chinese traditional colours. Their values are written once, in
 | 天水碧 tianshuibi | the shallows on the loading screen's map |
 | 象牙 xiangya | sand on the loading screen's map |
 | 竹青 zhuqing | a tree's bar; meadow on the loading screen's map |
-| 朱 zhu | alerts and shortages |
+| 朱 zhu | what cannot be undone (a death), and shortages |
+| 鹅黄 ehuang | someone in danger now: the alerts over a head, a bar at its danger line, their events |
+| 石绿 shilv | what the islanders achieved: a building finished |
 
 Large words take a gradient (精白 to 缟 to 月白) with a hairline 黛 shadow; small text is flat 缟.
 
@@ -159,14 +164,16 @@ from each other, nor a bar from one that has run low.
 
 | Mode | Replaces |
 | --- | --- |
-| 红色盲, 绿色盲 (red-green) | 朱 with 雪青 for alerts and shortages, 杏黄 with 琥珀 for satiety, 霁青 with 碧色 for hydration, 丁香 with 蕈紫 for energy, 丹 with 琥珀 for the hot end |
-| 蓝色盲 (blue-yellow) | 杏黄 with 缃色 for satiety, 丁香 with 雪青 for energy |
+| 红色盲, 绿色盲 (red-green) | 朱 with 雪青 for a loss and shortages, 杏黄 with 琥珀 for satiety, 霁青 with 碧色 for hydration, 丁香 with 蕈紫 for energy, 丹 with 琥珀 for the hot end |
+| 蓝色盲 (blue-yellow) | 鹅黄 with 粉红 for danger, 杏黄 with 琥珀 for satiety, 丁香 with 雪青 for energy |
 
 - Each pair of state colours stays clearly apart under the simulated vision and under normal vision,
   so a player who shares the screen still reads them (`tools/game/verify-palette.mjs` holds the
-  measure).
+  measure): the four grades from each other, danger from each need bar it turns, the bars from each
+  other.
 - The other colours stay: the whites, 黛, 苍 and 金 are told apart by lightness and place, and the
-  loading screen's map is not a state.
+  loading screen's map is not a state. 金 is a stroke under what is chosen and never an icon, so
+  鹅黄's icons are not held apart from it.
 - Avoid a full-screen filter in place of it: the game's colour coding is in the interface, which a
   filter on the scene does not reach.
 
@@ -194,7 +201,7 @@ Labels are 苍, with wider letter spacing. The declarations and the stacks are i
   a fix says what to do (进食可以恢复).
 - Avoid speech and dialect (歇着, 身子, 手越巧), literary words and jokes. The calligraphy and the
   names of the world's own things (蓬莱) carry the style, not the sentences. The interface's own
-  parts have plain names: 纪事 (the record), 近事 (what just happened), 传音 (the speak bar: only the
+  parts have plain names: 纪事 (the record), 近事 (the day's words), 传音 (the speak bar: only the
   player speaks across the island), 意图 (what an islander means to do).
 - Use one word for one thing everywhere: 健康, 饱食, 水分, 精力, 体温, 移动速度, 工作速度, 负重.
 - Avoid a number in an explanation that the thing it explains shows already.
@@ -282,7 +289,7 @@ The card is one flat upright sheet that stands on the island beside what it spea
   what it holds of the supply against the most it holds, led by the supply's icon (fuel: a flame
   over crossed sticks); the pointer on it explains how long that lasts. Its line says 燃烧中 or
   已熄灭, else who is adding fuel or on the way (等待添柴 while it is marked); while it is out, the
-  supply's out icon stands in 朱 beside its name. Then each item that gives the supply in its cell,
+  supply's out icon stands in 缟 beside its name. Then each item that gives the supply in its cell,
   with what the island has of it in its chests and on the ground (a kind the island has none of
   faint, its count 0 in 苍). Its action is 添柴, which marks it to be fed until full, and once
   marked 取消. The supplies' icons and words are data (`packages/game/ui/data/supplies.ts`), so a
@@ -358,15 +365,16 @@ nothing the rules do not do yet.
 
 ### Alerts
 
-What is urgent about an islander stands over the head as 朱 icons, selected or not: a critical need,
-too cold, too hot, ill, or near death. They keep one fixed order and stand closer together from
-afar, never fewer. The rows of islanders standing together rise clear of each other. What is red
-decides from the rules' own lines (`packages/game/ui/Body.ts`), so the card, the head and the events
-agree.
+What puts an islander in danger stands over the head as 鹅黄 icons, selected or not: a critical
+need, too cold, too hot, ill, or near death. They keep one fixed order, never fewer, in their own
+slot over the head ([Words and thoughts over heads](#words-and-thoughts-over-heads)). What is in
+danger decides from the rules' own lines (`packages/game/ui/Body.ts`), so the card (its bars at
+their danger line, the illness icon beside the name), the head and the events agree in 鹅黄.
 
 A built facility out of what it runs on (a campfire with no fuel, one just built included) has its
-supply's out icon over it in the same 朱 and the same look, at all times while it is so, until
-someone gives it some (`packages/game/ui/Outages.ts`).
+supply's out icon over it in the alerts' place and size but in 缟: it is the island's news, not
+someone in danger. It stands at all times while it is so, until someone gives it some
+(`packages/game/ui/Outages.ts`).
 
 ### Minds unreachable
 
@@ -384,76 +392,105 @@ and the game goes on as the player last had it, paused or running.
 What the player should know runs down the right edge under the record's icon, the newest at the
 bottom (`packages/game/ui/Events.ts`).
 
-- A new one says its sentence for a few seconds, then folds to its icon; the pointer opens it again.
-  The same thing happening to several islanders is one icon with a count.
-- A click takes the camera there and selects whom it is about; the next click goes to the next.
-- What is wrong with someone goes when it is cured. A death and a finished building stay until the
-  player has looked; the record keeps them.
-- A facility out of its supply says so (火堆缺柴), one icon for all of a kind with a count, and
-  goes when each has some again. A click takes the camera there and opens its card.
+- **Four grades**, by what each asks of the player, each its colour and the brush shape round its
+  icon, so a glance tells them apart without the colour:
 
-### 近事, what just happened
+  | Grade | Colour, shape | What | How long it stays |
+  | --- | --- | --- | --- |
+  | Loss | 朱, a ring | what cannot be undone: someone died | until looked at or cleared |
+  | Danger | 鹅黄, a triangle | someone in danger now: a critical need, too cold, too hot, ill, near death | while it is so |
+  | Feat | 石绿, a lozenge | what the islanders achieved: a building finished | until looked at or cleared, or three game hours |
+  | News | 缟, the icon alone | the island's news: a fire lit, out (熄灭了) or low on fuel (缺柴) | an hour of game time, or until cleared |
 
-A few lines in the bottom left corner tell the island's life as it goes: who said what to whom, who
-means to do what now, a diary entry, a note on someone, a nod or a frown, a hand-over, a building
-finished, a fire lit or gone out, a death (`packages/game/ui/Recent.ts`).
+- A new one says its sentence for a few seconds, then folds to its icon; the pointer opens it
+  again. A feat's sentence holds a little longer and its icon lights once as it comes, with no more
+  ceremony: nothing pops up over the scene.
+- The same thing happening to several islanders, or at several places, is one icon with a count,
+  and its sentence names them (阿青、小禾口渴; past three, 阿青、小禾等 4 人).
+- **A click is a look**: the camera flies to the first it is about and selects them (a building:
+  its card opens); each click goes on to the next. A loss or a feat goes once each of its islanders
+  or places has been looked at.
+- **A right click clears** a loss, a feat or news without a look, as strategy games do. A danger
+  cannot be cleared: it stays, gives a small shake, and goes only when what it is about is put right.
+- The column holds at most eight. Past that the oldest news goes first, then the oldest feat; a
+  loss or a danger is never pushed out.
+- What goes or is cleared stays in the record. The sentence has no hint of the clicks: the game has
+  no key hints in play.
 
-- **At rest**: at most three lines, the newest brightest and the older dimmer, no frame. A veil
-  lies under them ([Veils](#veils)), with the deeper curve, since its small words lie on bright
-  leaves and sand: a quarter ellipse from the screen's corner, at full strength under the lines and
-  falling off over a wide smooth edge, with no frame and no hard edge. Each line holds 40 game
-  minutes (40 s at the clock's rate), so a quiet island shows nothing there, and a paused game holds
-  its lines still.
-- **A line**: who, in 缟; a small 苍 word for whom or for what kind of line (对阿青, 意图, 日记); then
-  the words, cut with an ellipsis where they run long. The player's words are 精白, a thought's
-  (an intent, a diary entry, a note) a cooler white and dimmer, a fire out 朱.
-- **The pointer on it** opens it upward to the last 14 lines, each with its time, the veil growing
-  under them. Open, the lines are shorter, the times and names smaller and in 苍, and the older lines
-  a little dimmer, so the list reads down from the newest rather than as a wall of words. A click
-  on a line takes the camera there and selects whom (or what) it is about.
-- It is the flow; [Events](#events) are what the player should act on, and the record keeps all of
-  it.
+### 近事, the day's words
+
+The bottom left corner keeps what was said today, to read back: the islanders' words and the
+player's, and each islander's intent when it changes (`packages/game/ui/TalkLog.ts`). Nothing else
+comes here: what happened is the events' ([Events](#events)), and the record keeps everything and
+every earlier day.
+
+- **A row**: who (缟; the player: 你), whom it was said to, small and in 苍 (对阿青, 对岛主; none
+  when said to everyone near; over the head, whom is not written), then the words, cut with an
+  ellipsis. The player's words are 精白. An intent's row has no whom, and its
+  words are smaller, a cooler white and dimmer, as a thought over a head is, so it reads apart from
+  words without a label.
+- **Dense**: rows lie 20 px apart. A speaker's rows in a row stand under one name, the later ones
+  set in a little; the same words said again to the same listeners are one row with ×N.
+- **At rest**: the last six rows, each older one a little dimmer. Once the island has been quiet for
+  a game hour, they fold away and only 近事 and today's count stay, small and in 苍, so old words do
+  not hold the corner. A paused game holds it still.
+- **The pointer on it** opens it upward to the whole day, each row with its time, small and light;
+  the wheel scrolls it, and the camera keeps still. A new row keeps the place of a player reading
+  higher up; at the newest, the list follows it. The pointer on a row shows its words whole.
+- A click on a row takes the camera to the islander who said it and selects them.
+- **Today only**: a new day starts empty; a game loaded mid-day shows that day's rows, read from
+  the record.
+- **The veil** under it is smaller and fainter than the other edges' ([Veils](#veils)): a quarter
+  ellipse from the screen's corner through a faint curve, so it is no grey patch on white sand; each
+  row carries a tighter dark shadow of its own.
 
 ### Words and thoughts over heads
 
-What an islander says and thinks stands over their head for a while, one thing at a time.
+Only three things stand over a head: the alerts, words said and thoughts. Words and thoughts take
+turns, one thing at a time (`packages/game/ui/People.ts`).
 
+- **Fixed places**: everything hangs over the crown as drawn, wherever the pose puts the head
+  (standing, sitting, lying), offset along the screen's up so the camera's pitch never squeezes the
+  gaps. Bottom up: a gap, the alerts' slot, a gap, the words' slot. The words' slot stays where it
+  is whether or not alerts show, so neither pushes the other.
+- **Sized by the figure**: every size is a share of the figure's standing height on screen, within
+  limits: the gaps 0.06 of it (2 to 8 px), an icon 0.5 (16 to 22 px), the words 0.4 (16 to 24 px). A
+  thought is smaller (at least 14 px). From afar the words have a wider dark under them, and a line
+  holds up to a third longer.
 - **One thing at a time**: words said, or a thought, never stacked. A thought waits for the words
-  said before it to melt; a newer line takes the place of one that has not come out yet.
-- **Just over the head**: the words stand a hair over the head (over the alerts while they show, and
-  the thinking ring while a thought is in flight), so whose they are is seen at a glance. They are
-  never under 16 px, with a wider dark under them from afar, and from afar a line holds up to a
-  third longer.
-- **One thing in one spot**: words never climb over other words. A line whose place over its head
-  another's words hold waits to come out until the place is clear; after 6 s it goes only to 近事.
-  Words said waiting for a thought make the thought melt at once. What is out keeps its place, and
-  the selected islander's line goes first. Two lines out whose islanders walk together melt the
-  thought, else the later line, at once. (`UiShared.looks.crowd`: `wait`, or `drop`, which sends such
-  a line to 近事 at once.)
+  said before it to go; a newer line takes the place of one that has not come out yet.
+- **One thing in one spot**: words never climb over other words. A line whose place another's words
+  hold waits to come out until the place is clear; after 6 s it goes only to 近事. Words said waiting
+  for a thought make the thought melt at once. What is out keeps its place, and the selected
+  islander's line goes first. Two lines out whose islanders walk together melt the thought, else
+  the later line, at once. (`UiShared.looks.crowd`: `wait`, or `drop`, which sends such a line to
+  近事 at once.) Rows of alerts may overlap, the nearer over the farther; none moves.
 - **Clear of the screen's parts**: words that would lie over the top row, a card or the screen's
-  top edge stand aside the least way, left, right or down.
-- **Far off, nothing**: an islander whose figure stands under about 18 px on screen (zoomed out past
+  top edge move aside by at most a character; with no room they do not show while in the way.
+- **Far off, nothing**: an islander whose figure stands under about 22 px on screen (zoomed out past
   the game's distance) has no words over the head, unless selected; the alerts still show.
-- **An islander speaks**: the characters pop out above the head one at a time, sized by the
-  camera's distance. The line holds 2.5 s plus 0.3 s per character, then melts away character by
-  character. In the world, a character comes out of the mouth small and edge on, and swings open to
-  face the viewer as it takes its place; melting, it rises, turns aside and blurs. Words said to
-  some, not to everyone near, have whom over them, small and dim: 对阿青, and for the player what
-  the islanders call them (对岛主), here, in 近事 and in the record alike.
+- **An islander speaks**: the characters pop out above the head one at a time. The line holds 2.5 s
+  plus 0.3 s per character. A character comes out of the mouth small and edge on, and swings open to
+  face the viewer as it takes its place.
+- **Then it melts or flies**: words said to everyone near melt away character by character, each
+  rising, turning aside and blurring. Words said to some fly to them: a character leaves about every
+  55 ms along an arc bowing upward into the listener's head, following the head as it walks, and
+  sinks in, shrinking and fading. To several, the line is cut into runs across the listeners left
+  to right as they stand on screen. To the player, the words fly into the speak bar. Toward a
+  listener off screen they go a short way and fade, never across the screen. A near listener's
+  flight is shorter (about 0.5 s up to 1.3 s, by the way on screen). Whom a line was said to is
+  written in 近事 and the record, not over the head.
+- **A new line while one shows**: the old one melts quickly, all at once, and does not fly; its
+  characters already in the air fly on.
 - **A thought**: when an islander's mind writes a new intent (not the same words again), its first
   words are typed out over the head a character at a time, in a form apart from words said, and an
   ellipsis where it is cut; the whole is on the card, in 近事 and in the record. A diary entry or a
-  note goes only to 近事 and the record. By default it is smaller and dimmer than words, in a cooler
-  white, up to 16 characters, held 4 s. The form, the number of characters and how long it holds
-  are still being compared (`UiShared.looks`, the console's `__PONLAI__.game.ui.looks`): beside the
-  default, in brackets in 苍, or smaller and dimmer with two small rings trailing to the head.
-- **Thinking**: the player's heard characters circle above the head, at most six at a time, the
-  whole line taking turns. Words heard while thinking wait until the thought ends. The ring turns
-  round the head in the world: each character faces out from it, turned half toward the viewer, so
-  the ones at the sides show narrowed and the ones behind the head turn edge on and fade. A mind
-  thinking with none of the player's words (its body chose to, or an islander spoke to it) has
-  three dim dots go round instead. Only an agent that hears thinks.
-- A reaction (a nod, a shake of the head, a smile, a frown) is a line in 近事 and the record only.
+  note goes only to the record. By default it is smaller and dimmer than words, in a cooler white,
+  up to 16 characters, held 4 s. The form, the number of characters and how long it holds are still
+  being compared (`UiShared.looks`, the console's `__PONLAI__.game.ui.looks`): beside the default,
+  in brackets in 苍, or smaller and dimmer with two small rings trailing to the head.
+- Nothing shows while a mind thinks; the player's words land on the islander and are gone.
+- A reaction (a nod, a shake of the head, a smile, a frown) is a row in the record only.
 
 ### 传音, the speak bar
 
@@ -479,7 +516,8 @@ player speaks across the island; islanders speak to those near them.
   0.08 s (pausing a little at punctuation) and travels about 1.3 s along an arc on the listener's
   left into their head, shrinking and fading as it goes. Each character's arc and sway differ a
   little. The end point follows the head every frame, so the words turn when the islander walks.
-  Avoid a hit effect: a character sinking into the head is heard.
+  Avoid a hit effect: a character sinks into the head and is gone. (The flight is shared with an
+  islander's words to a listener: `packages/game/ui/WordFlight.ts`.)
 - **The words leave the screen for the world** ([Screen and world](#screen-and-world)): a
   character lifts off the glass toward the player, its top tipping out, then dives into the scene to
   the head, turning in the air as a leaf does.
@@ -558,7 +596,8 @@ of the interface hides. Esc or × closes it, and ←/→ step the days.
 - **River of days**: one ink drop per day, always seven in view, the rest reached by the wheel,
   brush arrows (shown only where more lie) or ←/→. Days slide in and out, and the chosen day is
   ringed. A person's river starts at their landing. Above a drop stands the day's notable
-  happening (a landing as a boat, a building as the mallet, a critical need in 朱; 蓬莱 groups
+  happening, in its grade's colour (a landing as a boat, a building as the mallet in 石绿, a
+  critical need in 鹅黄; 蓬莱 groups
   landings as N人登岛, with +N for more). Below it stand that day's weather icon and name: the kind
   that held longest that day.
 

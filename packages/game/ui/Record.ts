@@ -32,7 +32,7 @@ import type { UiShared } from './Shared.ts';
 // - The river of days: one ink drop a day, seven in view, the rest reached by the wheel, the brush
 //   arrows (shown only where more lie) or ←/→; days slide in and out; the chosen day is ringed; an
 //   islander's river starts at their landing. Over a drop the day's notable happening by its kind's
-//   rank (a landing as a boat, a building as the mallet, a critical need in 朱; 蓬莱 groups landings
+//   rank (a landing as a boat, a building as the mallet in the feats' 石绿, a critical need in danger's 鹅黄; 蓬莱 groups landings
 //   as N人登岛), with +N for more; under it the day's weather, the kind that held longest. The river
 //   runs to today, or to the last day the record names (the debug panel's placeholder days, which
 //   are entries like any other and so are saved too).
@@ -396,7 +396,7 @@ export class Record {
 	}
 
 	// The day's notable happening on this page: the most notable kind's mark, and how many more.
-	private notable( day: number ): { icon: string | null; text: string; alarm: boolean } | null {
+	private notable( day: number ): { icon: string | null; text: string; grade: string } | null {
 
 		const marks = this.shared.game.record.entries.filter( ( e ) => this.dayOf( e.tick ) === day && this.mine( e ) && recordKind( e.kind ).mark && ( e.kind !== 'landed' || this.who === 'all' || e.who === this.who ) )
 			.sort( ( a, b ) => recordKind( a.kind ).rank - recordKind( b.kind ).rank );
@@ -406,7 +406,7 @@ export class Record {
 		const landings = top.kind === 'landed' && ! own ? marks.filter( ( e ) => e.kind === 'landed' ).length : 1;
 		const words = top.kind === 'landed' && ! own && landings > 1 ? LANDINGS( landings ) : kind.deed( top, this.naming, own && top.who === this.who );
 		const more = marks.length - landings;
-		return { icon: kind.mark!.icon( top ), text: more > 0 ? t( 'record.more', { mark: words, count: more } ) : words, alarm: kind.mark!.alarm === true };
+		return { icon: kind.mark!.icon( top ), text: more > 0 ? t( 'record.more', { mark: words, count: more } ) : words, grade: kind.mark!.grade ?? '' };
 
 	}
 
@@ -451,7 +451,7 @@ export class Record {
 			attr( v.drop, 'd', d === this.day ? RING : DROP );
 			const mark = this.notable( d ), wx = this.dayWeather( d );
 			css( v.mark, 'visibility', mark ? '' : 'hidden' );
-			flag( v.mark, 'alarm', mark?.alarm === true );
+			for ( const grade of [ 'loss', 'danger', 'feat' ] ) flag( v.mark, grade, mark?.grade === grade );
 			if ( mark ) setIcon( v.markIcon, mark.icon );
 			text( v.markText, mark?.text ?? '' );
 			css( v.wx, 'visibility', wx ? '' : 'hidden' );

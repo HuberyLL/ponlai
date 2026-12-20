@@ -629,14 +629,6 @@ export class Game {
 
 	}
 
-	/** Whether an islander's mind would hear the player's words now (Session.hears: it has one, and
-	 * is awake): the interface keeps the characters that land for its next thought only then. */
-	hears( id: EntityId ): boolean {
-
-		return this.session.hears( id );
-
-	}
-
 	/** Whether an islander is asleep (sim/senses.ts `isAware`): words to them go unheard. */
 	asleep( id: EntityId ): boolean {
 
@@ -807,7 +799,14 @@ export class Game {
 
 	}
 
-	/** An islander's height as drawn (m, feet to crown), which the interface's marks hang over. */
+	/** The top of an islander's head as drawn, wherever its pose puts it, into `out`; false while not drawn. */
+	crown( id: EntityId, out: THREE.Vector3 ): boolean {
+
+		return this.view?.crown( id, out ) ?? false;
+
+	}
+
+	/** An islander's height as drawn (m, feet to crown), which the interface's marks are sized by. */
 	figureHeight( id: EntityId ): number {
 
 		return this.view?.figureHeight( id ) ?? FIGURE_HEIGHT;

@@ -1,5 +1,6 @@
 import type { WeatherName } from '../../../render/weather.ts';
 import type { RecordEntry } from '../../Chronicle.ts';
+import type { Grade } from '../Events.ts';
 import { lookup, t } from '../i18n/i18n.ts';
 import { needLook } from './needs.ts';
 import { itemName } from './words.ts';
@@ -40,8 +41,9 @@ export interface RecordNames {
 
 export interface RecordKind {
 	id: string;
-	/** the river's mark: its icon (null: the 未绘 glyph, Icons.ts), and 朱 for an alarm */
-	mark?: { icon: ( e: RecordEntry ) => string | null; alarm?: boolean };
+	/** the river's mark: its icon (null: the 未绘 glyph, Icons.ts), and its grade's colour, the
+	 * events' (Events.ts `Grade`: a danger 鹅黄, a feat 石绿, a loss 朱; none: 缟) */
+	mark?: { icon: ( e: RecordEntry ) => string | null; grade?: Exclude<Grade, 'news'> };
 	rank: number;
 	/** words: shown as a speaker and a line, not a deed; a thought: dimmer */
 	words?: true;
@@ -66,8 +68,8 @@ export const RECORD_KINDS: Readonly<Record<string, RecordKind>> = {
 		return lookup( `record.death.${ e.cause ?? 'old-age' }`, t( 'record.death.other', values ), values );
 
 	} },
-	built: { id: 'built', rank: 1, mark: { icon: () => 'build' }, deed: ( e, n ) => t( 'record.deed.built', { building: n.building( e.text ?? '' ) } ) },
-	need: { id: 'need', rank: 2, mark: { icon: ( e ) => needLook( e.text ?? '' ).icon, alarm: true },
+	built: { id: 'built', rank: 1, mark: { icon: () => 'build', grade: 'feat' }, deed: ( e, n ) => t( 'record.deed.built', { building: n.building( e.text ?? '' ) } ) },
+	need: { id: 'need', rank: 2, mark: { icon: ( e ) => needLook( e.text ?? '' ).icon, grade: 'danger' },
 		deed: ( e, n, mine ) => t( 'record.deed.need', { who: n.person( e.who ), need: needWords( e.text ?? '' ), ...own( mine ) } ) },
 	placed: { id: 'placed', rank: 9, deed: ( e, n ) => t( 'record.deed.placed', { building: n.building( e.text ?? '' ) } ) },
 	said: { id: 'said', rank: 9, words: true, deed: ( e ) => e.text ?? '' },

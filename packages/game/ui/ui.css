@@ -67,26 +67,25 @@
 .pl-veil.edge.record { --rx: 150px; --ry: 140px; left: calc( 100% - 58px ); top: 44px; }
 .pl-veil.edge.speak { --rx: 420px; --ry: 140px; left: 50%; top: calc( 100% - 48px ); }
 .pl-veil.edge.mallet { --rx: 150px; --ry: 140px; left: calc( 100% - 58px ); top: calc( 100% - 52px ); }
-/* 近事's: a quarter ellipse from the screen's corner, at full strength out to half its radii and
-   falling off over the rest (a smoothstep), its lines' far ends at about 80 % strength, wide enough
-   that no edge is seen; with the deeper curve, since
-   its small words lie on bright leaves and sand. Its own edges stand off the screen. */
-.pl-veil.edge.recent {
+/* 近事's: smaller and fainter than the other edges' (its rows carry a tighter shadow of their own,
+   ui.md 近事), so it reads as no grey patch on white sand: a quarter ellipse from the screen's corner
+   at four fifths of its strength out to a third of its radii, falling off over the rest, through the
+   faint curve. Its own edges stand off the screen. */
+.pl-veil.edge.talk {
 	left: -4px;
 	top: auto;
 	bottom: -4px;
-	width: 780px;
-	height: 420px;
+	width: 620px;
+	height: 300px;
 	translate: none;
-	-webkit-backdrop-filter: url( #pl-tone-deep );
-	backdrop-filter: url( #pl-tone-deep );
-	mask-image: radial-gradient( ellipse 100% 100% at 0% 100%, #000 50%, rgba( 0, 0, 0, 0.972 ) 55%, rgba( 0, 0, 0, 0.896 ) 60%, rgba( 0, 0, 0, 0.784 ) 65%, rgba( 0, 0, 0, 0.648 ) 70%, rgba( 0, 0, 0, 0.5 ) 75%, rgba( 0, 0, 0, 0.352 ) 80%, rgba( 0, 0, 0, 0.216 ) 85%, rgba( 0, 0, 0, 0.104 ) 90%, rgba( 0, 0, 0, 0.028 ) 95%, transparent );
-	mask-composite: add;
+	-webkit-backdrop-filter: url( #pl-tone-faint );
+	backdrop-filter: url( #pl-tone-faint );
+	mask-image: radial-gradient( ellipse 100% 100% at 0% 100%, rgba( 0, 0, 0, 0.8 ) 34%, rgba( 0, 0, 0, 0.778 ) 40.6%, rgba( 0, 0, 0, 0.717 ) 47.2%, rgba( 0, 0, 0, 0.627 ) 53.8%, rgba( 0, 0, 0, 0.518 ) 60.4%, rgba( 0, 0, 0, 0.4 ) 67%, rgba( 0, 0, 0, 0.282 ) 73.6%, rgba( 0, 0, 0, 0.173 ) 80.2%, rgba( 0, 0, 0, 0.083 ) 86.8%, rgba( 0, 0, 0, 0.022 ) 93.4%, transparent );
 	opacity: 0;
 	transition: opacity 0.4s ease, width 0.35s var( --ease ), height 0.35s var( --ease );
 }
-.pl-ui:has( .pl-recent.any ) .pl-veil.edge.recent { opacity: 1; }
-.pl-ui:has( .pl-recent.open ) .pl-veil.edge.recent { width: 1100px; height: 900px; }
+.pl-ui:has( .pl-talk-log.any ) .pl-veil.edge.talk { opacity: 1; }
+.pl-ui:has( .pl-talk-log.open ) .pl-veil.edge.talk { width: 920px; height: 860px; }
 .pl-ui:has( .pl-speak.away ) .edge.speak, .pl-ui:has( .pl-mallet.on ) .edge.mallet, .pl-ui.recording .pl-veil.edge, .pl-ui.away .pl-veil.edge { opacity: 0; }
 .pl-build::before {
 	--fade: rgb( 0, 5, 12 ), rgba( 0, 5, 12, 0.972 ) 10%, rgba( 0, 5, 12, 0.896 ) 20%, rgba( 0, 5, 12, 0.784 ) 30%, rgba( 0, 5, 12, 0.648 ) 40%, rgba( 0, 5, 12, 0.5 ) 50%, rgba( 0, 5, 12, 0.352 ) 60%, rgba( 0, 5, 12, 0.216 ) 70%, rgba( 0, 5, 12, 0.104 ) 80%, rgba( 0, 5, 12, 0.028 ) 90%, rgba( 0, 5, 12, 0 );
@@ -198,10 +197,12 @@
 .pl-people { position: absolute; inset: 0; pointer-events: none; }
 .pl-person { position: absolute; left: 0; top: 0; will-change: transform; }
 .pl-person.hidden { display: none; }
-.pl-alerts { position: absolute; left: 0; bottom: 0; display: flex; transform: translateX( -50% ); color: var( --zhu ); }
+.pl-alerts { position: absolute; left: 0; bottom: 0; display: flex; transform: translateX( -50% ); color: var( --ehuang ); }
+/* a building out of what it runs on (Outages.ts): news, in 缟 */
+.pl-alerts.news { color: var( --gao ); }
 /* (its shadows have no colour: many lie over each other on a crowd, and at dusk a tint would show) */
 .pl-alerts.pl-sh { filter: drop-shadow( 0 1px 2px rgba( 0, 0, 0, 0.6 ) ) drop-shadow( 0 0 4px rgba( 0, 0, 0, 0.3 ) ); }
-/* (a small pool behind the row, so a red icon reads on the sand) */
+/* (a small pool behind the row, so a yellow icon reads on the sand) */
 .pl-alerts::before { content: ''; position: absolute; z-index: -1; inset: -16px -24px; background: radial-gradient( closest-side, rgba( 0, 0, 0, 0.4 ), rgba( 0, 0, 0, 0.26 ) 45%, rgba( 0, 0, 0, 0.08 ) 75%, rgba( 0, 0, 0, 0 ) ); opacity: 0; transition: opacity 0.3s ease; }
 .pl-alerts.any::before { opacity: 1; }
 .pl-alerts .alert { display: block; width: 0; margin: 0; height: var( --icon ); opacity: 0; transition: width 0.28s var( --ease ), margin 0.28s var( --ease ), opacity 0.28s ease; }
@@ -218,7 +219,6 @@
 /* what stands in the world (Space.ts): each placed by its own matrix3d from the interface's top left */
 .pl-space { position: absolute; inset: 0; pointer-events: none; }
 .pl-space .hidden { display: none; }
-.pl-think { position: absolute; left: 0; top: 0; transition: opacity 0.5s ease; }
 .pl-talk { position: absolute; left: 0; top: 0; }
 /* a character in the world: drawn at 64 px (People.ts GLYPH) and laid down to its size on screen, its
    mist in em so it keeps to the character's size */
@@ -308,7 +308,7 @@
 .pl-card > .pl-item:hover > .count, .pl-card > .pl-item.explained > .count { color: var( --jingbai ); }
 .pl-card > .pl-item.short:hover > .count, .pl-card > .pl-item.short.explained > .count { color: var( --zhu ); }
 .pl-card > .explained, .pl-card > .gauge:hover, .pl-card > .token:hover { color: var( --jingbai ); }
-.pl-card > .alarm, .pl-card > .alarm:hover { color: var( --zhu ); }
+.pl-card > .danger, .pl-card > .danger:hover { color: var( --ehuang ); }
 .pl-card > .token .aside { margin-left: 6px; font-size: 24px; letter-spacing: 0.04em; color: var( --cang ); text-shadow: 0 2px 5px rgba( 15, 30, 33, 0.8 ); }
 /* an action: an icon and a word on the icons' line, apart from the counts above by air and a short
    faint stroke beneath, which the pointer and the focus lengthen and light (ui.md, The information card) */
@@ -379,54 +379,75 @@
 }
 .pl-event.in::before { opacity: 1; }
 .pl-event.said::before, .pl-event:hover::before, .pl-event:focus-visible::before { width: 320px; }
-.pl-event .face { position: relative; display: flex; width: 44px; justify-content: center; opacity: 0; translate: 18px 0; transition: scale 0.2s ease, opacity 0.28s ease, translate 0.32s var( --ease ); }
+/* a grade is its colour and the shape round its icon (Events.ts): a loss 朱 in a ring, a danger 鹅黄
+   in a triangle, a feat 石绿 in a lozenge, news 缟 alone and a little smaller */
+.pl-event .face { position: relative; display: flex; width: 44px; height: 44px; align-items: center; justify-content: center; opacity: 0; translate: 18px 0; transition: scale 0.2s ease, opacity 0.28s ease, translate 0.32s var( --ease ); }
 .pl-event.in .face { opacity: 1; translate: 0 0; }
-.pl-event:hover .face { scale: 1.1; }
-.pl-event.alarm .face { color: var( --zhu ); }
-.pl-event .count { position: absolute; right: 0; bottom: -7px; font-size: 13px; color: var( --gao ); text-shadow: var( --mist ); }
-/* 近事 (Recent.ts): a few lines in the bottom left corner, opening upward under the pointer */
-.pl-recent { position: absolute; left: 34px; bottom: 26px; width: 430px; pointer-events: auto; }
-.pl-recent .lines { display: flex; flex-direction: column; align-items: flex-start; }
-.pl-recent .line {
-	--step: 3;
+.pl-event:hover .face, .pl-event:focus-visible .face { scale: 1.1; }
+.pl-event .face > .grade { position: absolute; left: 0; top: 0; }
+.pl-event.loss .face { color: var( --zhu ); }
+.pl-event.danger .face { color: var( --ehuang ); }
+.pl-event.danger .face > .icon { translate: 0 3px; }
+.pl-event.feat .face { color: var( --shilv ); }
+.pl-event.news .face > .icon { opacity: 0.9; }
+/* a feat lights once as it comes; a danger shakes a little when a right click would clear it */
+.pl-event.feat.lit .face { animation: pl-lit 1.6s ease-out; }
+@keyframes pl-lit { 0% { filter: none; } 25% { filter: brightness( 1.35 ) drop-shadow( 0 0 6px var( --shilv ) ); } 100% { filter: none; } }
+.pl-event.danger.nope .face { animation: pl-nope 0.32s ease-in-out; }
+@keyframes pl-nope { 0%, 100% { translate: 0 0; } 25% { translate: -3px 0; } 75% { translate: 3px 0; } }
+.pl-event .count { position: absolute; right: -2px; bottom: -5px; font-size: 13px; color: var( --gao ); text-shadow: var( --mist ); }
+/* 近事 (TalkLog.ts): today's words and intents in the bottom left corner, dense, opening upward under
+   the pointer into a list the wheel scrolls; each row's own tight shadow holds it on bright ground */
+.pl-talk-log { position: absolute; left: 34px; bottom: 26px; width: 440px; pointer-events: auto; }
+.pl-talk-log .title { display: none; align-items: baseline; gap: 0.6em; font-size: 13px; letter-spacing: 0.3em; color: var( --cang ); text-shadow: var( --mist ); }
+.pl-talk-log.folded .title { display: flex; }
+.pl-talk-log .title > .n { font-size: 12px; letter-spacing: 0.02em; }
+.pl-talk-log .scroll { max-height: 560px; overflow: hidden; scrollbar-width: none; overscroll-behavior: contain; }
+.pl-talk-log .scroll::-webkit-scrollbar { display: none; }
+.pl-talk-log.open .scroll { overflow-y: auto; mask-image: linear-gradient( 180deg, transparent, #000 28px ); }
+.pl-talk-log .rows { display: flex; flex-direction: column; align-items: flex-start; }
+.pl-talk-log .row {
+	--step: 0;
 	display: flex;
 	align-items: baseline;
-	gap: 8px;
+	gap: 6px;
 	max-width: 100%;
-	max-height: 24px;
 	margin: 0;
-	padding: 1px 0;
+	padding: 0;
 	border: 0;
 	background: none;
 	color: var( --gao );
 	font: inherit;
-	font-size: 15px;
-	line-height: 22px;
-	letter-spacing: 0.03em;
+	font-size: 14.5px;
+	line-height: 20px;
+	letter-spacing: 0.02em;
 	text-align: left;
-	text-shadow: var( --mist );
+	text-shadow: 0 0 2px rgba( 15, 30, 33, 0.95 ), 0 1px 3px rgba( 15, 30, 33, 0.9 ), 0 0 8px rgba( 15, 30, 33, 0.55 );
 	white-space: nowrap;
 	overflow: hidden;
 	outline: none;
 	cursor: pointer;
 	opacity: 0;
-	translate: 0 6px;
-	transition: opacity 0.6s ease, max-height 0.35s var( --ease ), translate 0.35s var( --ease ), color 0.2s ease;
+	translate: 0 4px;
+	transition: opacity 0.5s ease, translate 0.3s var( --ease ), color 0.2s ease;
 }
-.pl-recent .line.in { opacity: calc( 1 - var( --step ) * 0.3 ); translate: 0 0; }
-.pl-recent .line.gone { opacity: 0; max-height: 0; padding: 0; pointer-events: none; }
-.pl-recent .line > span { flex: none; }
-.pl-recent .line .t { display: none; font-size: 13px; color: var( --cang ); }
-.pl-recent .line .to { font-size: 13px; letter-spacing: 0.06em; color: var( --cang ); }
-.pl-recent .line .w { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.pl-recent .line.thought .w { color: var( --yuebai ); opacity: 0.72; }
-.pl-recent .line.player .w { color: var( --jingbai ); }
-.pl-recent .line.alarm .w { color: var( --zhu ); }
-.pl-recent .line:hover .who, .pl-recent .line:hover .w, .pl-recent .line:focus-visible .who, .pl-recent .line:focus-visible .w { color: var( --jingbai ); opacity: 1; }
-.pl-recent.open { width: 440px; }
-.pl-recent.open .line { line-height: 23px; max-height: 25px; }
-.pl-recent.open .line .t { display: inline; font-size: 12px; opacity: 0.75; }
-.pl-recent.open .line .who { font-size: 14px; color: var( --cang ); }
+/* (at rest, each row back a little dimmer) */
+.pl-talk-log .row.in { opacity: calc( 1 - var( --step ) * 0.12 ); translate: 0 0; }
+.pl-talk-log .row.gone { display: none; }
+.pl-talk-log .row > span { flex: none; }
+/* a speaker's later rows stand under the first's name, set in a little */
+.pl-talk-log .row.cont:not( .lead ) > .who { display: none; }
+.pl-talk-log .row.cont:not( .lead ) > .who + * { margin-left: 1.3em; }
+.pl-talk-log .row .t { display: none; font-size: 11px; color: var( --cang ); opacity: 0.7; }
+.pl-talk-log .row .to { font-size: 12px; letter-spacing: 0.04em; color: var( --cang ); }
+.pl-talk-log .row .w { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pl-talk-log .row .x { font-size: 12px; color: var( --cang ); }
+.pl-talk-log .row.intent .w { font-size: 13px; color: var( --yuebai ); opacity: 0.72; }
+.pl-talk-log .row.player .w { color: var( --jingbai ); }
+.pl-talk-log .row:hover .who, .pl-talk-log .row:hover .w, .pl-talk-log .row:focus-visible .who, .pl-talk-log .row:focus-visible .w { color: var( --jingbai ); opacity: 1; }
+.pl-talk-log.open .row .t { display: inline; }
+/* (open, the pointer on a row shows its words whole) */
+.pl-talk-log.open .row:hover, .pl-talk-log.open .row:focus-visible { white-space: normal; }
 .pl-event .words { white-space: nowrap; font-size: 16px; letter-spacing: 0.04em; text-shadow: var( --mist ); opacity: 0; translate: 10px 0; pointer-events: none; transition: opacity 0.25s ease, translate 0.3s var( --ease ); }
 .pl-event.said .words, .pl-event:hover .words, .pl-event:focus-visible .words { opacity: 1; translate: 0 0; }
 
@@ -673,7 +694,9 @@
 }
 .pl-record .rday .mark { position: absolute; left: 0; right: 0; top: 30px; height: 22px; display: flex; align-items: center; justify-content: center; gap: 6px; opacity: 0.85; }
 .pl-record .rday .mark > span { font-size: 13px; letter-spacing: 0.1em; white-space: nowrap; text-shadow: var( --mist ); }
-.pl-record .rday .mark.alarm { color: var( --zhu ); opacity: 1; }
+.pl-record .rday .mark.danger { color: var( --ehuang ); opacity: 1; }
+.pl-record .rday .mark.feat { color: var( --shilv ); opacity: 1; }
+.pl-record .rday .mark.loss { color: var( --zhu ); opacity: 1; }
 .pl-record .rday .wx { position: absolute; left: 0; right: 0; top: 64px; height: 20px; display: flex; align-items: center; justify-content: center; gap: 5px; color: var( --cang ); font-size: 12px; }
 .pl-record .rday .drop { position: absolute; left: 50px; top: 122px; overflow: visible; }
 .pl-record .rday .label { position: absolute; left: 0; right: 0; top: 172px; display: flex; flex-direction: column; align-items: center; gap: 4px; }

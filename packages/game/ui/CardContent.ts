@@ -62,7 +62,9 @@ export interface Token { id: string; icon: string | null; label: string; count: 
 	/** an item's kind: drawn as its picture in a cell (ItemThumbs.ts), not as a line icon */
 	item?: string;
 	/** short of it: the count in 朱 */
-	short?: boolean }
+	short?: boolean;
+	/** someone in danger by it: in danger's 鹅黄 (a state beside the name) */
+	danger?: boolean }
 /** Something the player can do with what the card speaks of: a button with an icon and a word. */
 export interface CardAction { id: string; icon: string | null; label: string; aria: string; run(): void }
 export interface CardContent {
@@ -119,7 +121,7 @@ function person( shared: UiShared, v: Villager ): CardContent {
 	const { sim } = shared.game, { palette } = shared;
 	return {
 		key: `person:${ v.id }`, name: v.name, line: doingWords( sim, v, shared.buildingName ), intent: v.mind.intent.trim(), page: v.id, lead: 'bag', actions: [], note: '',
-		states: isIll( v ) ? [ { id: 'ill', icon: 'ill', label: lookup( 'explain.ill.name', '' ), count: '', explain: explainIll } ] : [],
+		states: isIll( v ) ? [ { id: 'ill', icon: 'ill', label: lookup( 'explain.ill.name', '' ), count: '', explain: explainIll, danger: true } ] : [],
 		gauges: [
 			{ id: 'health', icon: 'health', label: t( 'person.health' ), value: v.health / HEALTH_MAX, colour: healthColour( palette, v.health ), thick: true, explain: () => explainHealth( v ) },
 			...needDefs().map( ( { id } ) => ( { id, icon: needLook( id ).icon, label: needName( id ), value: v.needs[ id ] / NEED_MAX, colour: needColour( palette, id, v.needs[ id ] ), explain: () => explainNeed( shared, v, id ) } ) ),

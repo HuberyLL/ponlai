@@ -5,7 +5,7 @@ import type { EntityId, Member } from './sim/types.ts';
 // Minds that speak and think from a script, for developing the interface: no model, no cost.
 //
 // A development agent (the `scriptedMinds` URL option on a development or debug page: Game.ts), so
-// the interface that watches the islanders talk and think (ui/People.ts, ui/Recent.ts, the record)
+// the interface that watches the islanders talk and think (ui/People.ts, ui/TalkLog.ts, the record)
 // can be built and judged without a language model. The body is the stand-in's (sim/standin.ts);
 // on top of it the body chooses to think at its first decision, then now and then, and always when
 // someone spoke to it; its mind answers after a wait as a model's would: a line to someone in

@@ -116,16 +116,9 @@
 		"title": "Speak",
 		"asleep": "asleep"
 	},
-	"recent": {
-		"title": "Lately",
-		"you": "You",
-		"toAll": "to everyone",
-		"intent": "means to",
-		"diary": "diary",
-		"note": "note on {{about}}",
-		"gave": "gave {{to}} {{count}} {{unit}}{{item}}"
-	},
 	"talk": {
+		"log": "Lately",
+		"you": "You",
 		"to": "to {{names}}",
 		"more": "…",
 		"thought": "({{words}})"
