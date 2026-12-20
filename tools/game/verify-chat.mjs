@@ -27,7 +27,9 @@
 //   decide, or the body decide where there is no mind; a reaction has nobody decide; someone
 //   asleep hears nothing and is not told of it on waking.
 // - quiet: the player's words wait while the player writes and until a while after the last, then
-//   come together: five in a row are one thought; a paused page counts the while too.
+//   come together: five in a row are one thought, each heard at the tick it comes, in their order;
+//   a paused page counts the while too; a page that never says the player stopped writing holds
+//   them TYPING_HOLD at most.
 // - turns: one mind at a time thinks among those who hear each other, and those apart at once;
 //   those one line of the player's names have their turn in an order drawn from the game's seed;
 //   each hears what the one before said, its own line among what happened at once; words said to

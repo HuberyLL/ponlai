@@ -62,3 +62,7 @@ and needs the keys: copy `.env.example` to `.env` in the main checkout and fill 
 - `tools/game/play-cards.mjs` plays small scenes many times over and counts how often each comes
   out as hoped. After a change to the words the models read, play all the scenes again.
 - `tools/game/verify-brain.mjs` holds what must be so whatever the models answer.
+- The game's page plays the same brain over the development or preview server, which reads the
+  same keys and logs what each question cost (`packages/game/LiveMinds.ts`). Its developer panel
+  of an islander's mind (the debug panel's Game folder, Inspect islander) shows what the last
+  decision and the last thought read and answered.

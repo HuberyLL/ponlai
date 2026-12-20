@@ -176,7 +176,7 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | The game's simulation, session and rules' structure | `tools/game/verify-game.mjs` |
 | What an islander's body can choose from now, when it decides and when its mind thinks, a fire running low, what becomes of a late answer, its documents, intent and action pool | `tools/game/verify-agent.mjs` |
 | Speaking: who hears an islander's words and the player's, whom they make decide or think, the islanders' turns to think, what each is told of words | `tools/game/verify-chat.mjs` |
-| What the islanders' brain gives its models to read, what it makes of their answers, its keys kept out of errors and recordings, a recorded game played again | `tools/game/verify-brain.mjs` |
+| What the islanders' brain gives its models to read, what it makes of their answers, its keys kept out of errors, recordings and the page's server, a recorded game played again | `tools/game/verify-brain.mjs` |
 | How often small scenes come out as hoped with the islanders' brain | `tools/game/play-cards.mjs` |
 | An islander's body: attributes, abilities, states, health and causes of death | `tools/game/verify-islanders.mjs` |
 | Who can fall asleep, how much a sleep gives back, and whether one long sleep a day pays best | `tools/game/verify-sleep.mjs` |

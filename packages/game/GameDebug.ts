@@ -3,6 +3,7 @@ import type GUI from 'lil-gui';
 import type { Controller } from 'lil-gui';
 import { CLICK_SLOP } from '../island/index.ts';
 import type { Game } from './Game.ts';
+import type { MindsPanel } from './MindsPanel.ts';
 import { IMPORT_LIMIT } from './save.ts';
 import { groundPoint, pointerRay } from './pick.ts';
 import { describeCall } from './sim/actions.ts';
@@ -29,8 +30,9 @@ import { LOCALES, locale, setLocale } from './ui/i18n/i18n.ts';
 // (entries like any other, so they go into the save: a new game clears them), an agent that hears
 // the player and answers after a thought (HearingAgent), a line said by the islander inspected, and
 // their needs low and critical; and it picks the interface's language on the running page
-// (ui/i18n/i18n.ts `setLocale`), written into the address's `?lang=` for a reload. Everything goes through the Game's methods, which the
-// console reaches as window.__PONLAI__.game.
+// (ui/i18n/i18n.ts `setLocale`), written into the address's `?lang=` for a reload. In a development
+// build its Inspect islander folder also opens the panel of an islander's mind (MindsPanel.ts).
+// Everything goes through the Game's methods, which the console reaches as window.__PONLAI__.game.
 
 // placeholder answers of the hearing agent
 const REPLIES = [ '好，这就去。', '知道了。', '箱子放哪儿？', '我先喝口水，马上就来。', '嗯。', '鱼够不够？' ];
@@ -72,6 +74,9 @@ export class GameDebug {
 	private readonly readouts: Controller[] = [];
 	private readonly armButton: Controller;
 	private nextRefresh = 0;
+	// the panel of an islander's mind (development builds alone), made when first opened
+	private minds: MindsPanel | null = null;
+	private nextMinds = 0;
 	// send-to-click: armed by the panel, spent by the next click (not a camera drag) on the island
 	private armed = false;
 	private downX = 0;
@@ -160,6 +165,8 @@ export class GameDebug {
 		this.islander = who.add( f, 'islander', {} );
 		for ( const key of [ 'position', 'doing', 'thinking' ] as const ) this.readouts.push( who.add( f, key ).disable() );
 		this.armButton = who.add( { arm: () => this.arm( ! this.armed ) }, 'arm' ).name( 'send to next click' );
+		// (a developer's: a player's build has no such panel, nor its code)
+		if ( import.meta.env.DEV ) who.add( { minds: false }, 'minds' ).name( 'mind panel (selected or inspected)' ).onChange( ( on: boolean ) => void this.showMinds( on ) );
 
 		canvas.addEventListener( 'pointerdown', this.onDown );
 		canvas.addEventListener( 'pointerup', this.onUp );
@@ -185,6 +192,12 @@ export class GameDebug {
 	update(): void {
 
 		const now = performance.now();
+		if ( this.minds && now >= this.nextMinds ) {
+
+			this.nextMinds = now + REFRESH_MS;
+			this.minds.update( this.fields.islander );
+
+		}
 		if ( now < this.nextRefresh || this.folder._closed || this.folder.root._hidden ) return;
 		this.nextRefresh = now + REFRESH_MS;
 		const f = this.fields, sim = this.game.sim;
@@ -216,6 +229,19 @@ export class GameDebug {
 		}
 		PLACEHOLDER_SKIES.forEach( ( sky, i ) => game.record.addSky( i + 1, sky, 24 ) );
 		this.say( 'Nine placeholder days in the record' );
+
+	}
+
+	private async showMinds( on: boolean ): Promise<void> {
+
+		if ( ! this.minds && on ) {
+
+			const { MindsPanel } = await import( './MindsPanel.ts' );
+			this.minds ??= new MindsPanel( this.game, document.body );
+
+		}
+		if ( this.minds ) this.minds.shown = on;
+		this.nextMinds = 0;
 
 	}
 
