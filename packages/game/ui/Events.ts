@@ -20,10 +20,10 @@ import type { UiShared } from './Shared.ts';
 //
 // Each kind has a grade, by what it asks of the player, its colour (Palette.ts) and the shape round
 // its icon:
-// - loss (朱, a ring): what cannot be undone, a death. It stays until the player has looked.
-// - danger (鹅黄, a triangle): someone in danger now (Body.ts `troubles`, the icons over their
+// - loss (墨, an ink disc under a 缟 icon): what cannot be undone, a death. It stays until the player has looked.
+// - danger (朱, a triangle): someone in danger now (Body.ts `troubles`, the icons over their
 //   heads). It stands while it is so and goes when it is cured, whatever the player does.
-// - feat (石绿, a lozenge): what the islanders achieved, a building finished. Its sentence holds a
+// - feat (金, a lozenge): what the islanders achieved, a building finished. Its sentence holds a
 //   little longer and its icon lights once as it comes; it goes once looked at, or by itself after
 //   FEAT_LIFE.
 // - news (缟, the icon alone): the island's news, a fire lit, out or low on fuel. It goes by itself
@@ -329,35 +329,20 @@ export class Events {
 
 }
 
-// The shape round a grade's icon, one brush stroke round it in a 44 px square that closes where it
-// began: a loss's ring, a danger's triangle, a feat's lozenge; news has none.
-function round( corners: readonly Point[] | null, width: number ): string {
+// The shape round a grade's icon in a 44 px square: a loss's ink blot (`blot`); a danger's triangle
+// and a feat's lozenge, one brush stroke round it that closes where it began; news has none.
+function round( corners: readonly Point[], width: number ): string {
 
-	const points: Point[] = [];
-	if ( corners === null ) {
+	// along each side, bowed out a hair, and on past the first corner
+	const points: Point[] = [], n = corners.length;
+	for ( let k = 0; k <= n; k ++ ) {
 
-		// a ring, from a little left of the top round past it, as an ensō closes
-		for ( let i = 0; i <= 52; i ++ ) {
+		const a = corners[ k % n ], b = corners[ ( k + 1 ) % n ];
+		const nx = b.y - a.y, ny = a.x - b.x, l = Math.hypot( nx, ny ) || 1, steps = k === n ? 3 : 8;
+		for ( let i = 0; i < steps; i ++ ) {
 
-			const a = - Math.PI * 0.62 + i / 48 * Math.PI * 2;
-			points.push( { x: 22 + 17.5 * Math.cos( a ), y: 22 + 17.5 * Math.sin( a ) } );
-
-		}
-
-	} else {
-
-		// along each side, bowed out a hair, and on past the first corner
-		const n = corners.length;
-		for ( let k = 0; k <= n; k ++ ) {
-
-			const a = corners[ k % n ], b = corners[ ( k + 1 ) % n ];
-			const nx = b.y - a.y, ny = a.x - b.x, l = Math.hypot( nx, ny ) || 1, steps = k === n ? 3 : 8;
-			for ( let i = 0; i < steps; i ++ ) {
-
-				const s = i / 8, bow = Math.sin( Math.PI * s ) * 0.8;
-				points.push( { x: a.x + ( b.x - a.x ) * s + nx / l * bow, y: a.y + ( b.y - a.y ) * s + ny / l * bow } );
-
-			}
+			const s = i / 8, bow = Math.sin( Math.PI * s ) * 0.8;
+			points.push( { x: a.x + ( b.x - a.x ) * s + nx / l * bow, y: a.y + ( b.y - a.y ) * s + ny / l * bow } );
 
 		}
 
@@ -366,8 +351,22 @@ function round( corners: readonly Point[] | null, width: number ): string {
 
 }
 
+// A drop of ink under a death's icon: a disc whose edge wanders a little, as ink spreads in paper.
+function blot(): string {
+
+	const points: string[] = [];
+	for ( let i = 0; i < 36; i ++ ) {
+
+		const a = i / 36 * Math.PI * 2, r = 19 + 0.9 * Math.sin( 3 * a + 0.7 ) + 0.6 * Math.sin( 7 * a + 2.1 ) + 0.35 * Math.sin( 11 * a );
+		points.push( `${ ( 22 + r * Math.cos( a ) ).toFixed( 2 ) } ${ ( 22 + r * Math.sin( a ) ).toFixed( 2 ) }` );
+
+	}
+	return `M${ points.join( 'L' ) }Z`;
+
+}
+
 const SHAPES: Readonly<Record<Grade, string | null>> = {
-	loss: round( null, 2.6 ),
+	loss: blot(),
 	danger: round( [ { x: 22, y: 3.5 }, { x: 40.5, y: 37 }, { x: 3.5, y: 37 } ], 2.4 ),
 	feat: round( [ { x: 22, y: 2.5 }, { x: 41.5, y: 22 }, { x: 22, y: 41.5 }, { x: 2.5, y: 22 } ], 2.4 ),
 	news: null,

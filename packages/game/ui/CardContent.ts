@@ -63,7 +63,7 @@ export interface Token { id: string; icon: string | null; label: string; count: 
 	item?: string;
 	/** short of it: the count in 朱 */
 	short?: boolean;
-	/** someone in danger by it: in danger's 鹅黄 (a state beside the name) */
+	/** someone in danger by it: in danger's 朱 (a state beside the name) */
 	danger?: boolean }
 /** Something the player can do with what the card speaks of: a button with an icon and a word. */
 export interface CardAction { id: string; icon: string | null; label: string; aria: string; run(): void }

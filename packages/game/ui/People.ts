@@ -13,11 +13,12 @@ import { along, ease, swing, type FlightPoint } from './WordFlight.ts';
 // The islanders' marks (docs/design/ui.md, Alerts; Words and thoughts over heads; Screen and world).
 // Only three things show over a head: alerts, words said and thoughts.
 //
-// - What puts an islander in danger, always, selected or not: an icon in 鹅黄 over the head for each
+// - What puts an islander in danger, always, selected or not: an icon in 朱 over the head for each
 //   thing that is in danger's colour on their card (Body.ts `troubles`: a critical need, cold, hot,
-//   ill or near death), several side by side in one fixed order. An icon comes and goes with its
-//   width, so the others slide and none jumps. Rows of islanders standing together may overlap,
-//   the nearer over the farther; none moves out of its place.
+//   ill or near death), several side by side in one fixed order, small and close, each with its own
+//   thin dark edge (no pool behind the row). An icon comes and goes with its width, so the others
+//   slide and none jumps. Rows of islanders standing together may overlap, the nearer over the
+//   farther; none moves out of its place.
 // - Speaking (an islander's `said` event, sim/events.ts, heard through Game.listen: the latest
 //   line each islander said, never the state polled): the characters pop out of the mouth one at a
 //   time, each swinging open to face the viewer; the line holds 2.5 s and 0.3 s a character. Then
@@ -36,15 +37,19 @@ import { along, ease, swing, type FlightPoint } from './WordFlight.ts';
 // - Far from the camera (its figure under FAR on screen), no words over a head at all, unless it is
 //   the islander selected; the alerts still show.
 //
-// Where they stand: over the crown as drawn (Game.crown, wherever the pose puts the head: standing,
-// sitting, lying), offset along the screen's up so a camera's pitch never squeezes the gaps. Every
-// size comes from the figure's size on screen (its standing height in the interface px a metre
-// spans at its depth, `size`): the air over the head and between the slots is GAP of it, the icons
-// ALERT of it and the words WORD of it, each within its least and most. Two fixed slots, bottom up:
-// the alerts, then the words, whether or not alerts show, so the words never jump when an alert
-// comes and neither pushes the other. Words never lie over words: one spot holds one line at a time,
-// the rest waiting for it or going only to 近事 (`arrange`). A line in the way of the top row, a card
-// or the screen's top moves aside by at most a character, else does not show while it is in the way.
+// Where they stand: a stack over the crown as drawn (Game.crown, wherever the pose puts the head:
+// standing, sitting, lying), offset along the screen's up so a camera's pitch never squeezes the
+// gaps. Bottom up: the alerts' row, only while there are alerts, then the line (words said, or else a
+// thought: one at a time); what is not there takes no room, so with no alerts the line sits on the
+// head, and with them the row sits on the head and the line on the row. Every size comes from the
+// figure's size on screen (its standing height in the interface px a metre spans at its depth,
+// `size`): the air between the layers is GAP of it, the icons ALERT of it and the words WORD of it,
+// each within its least and most, so the stack keeps its proportions at every distance. When the row
+// comes or goes, the line above eases to its new place in SETTLE ms (`stack`), never jumping. A line
+// that would lie on a neighbour's alerts rises over them, by at most a row (`raise`). Words
+// never lie over words: one spot holds one line at a time, the rest waiting for it or going only to
+// 近事 (`arrange`). A line in the way of the top row, a card or the screen's top moves aside by at most
+// a character, else does not show while it is in the way.
 //
 // The words stand in the world facing the viewer (DOM laid into the scene through the camera:
 // Space.ts), placed each frame from the islanders as drawn. Who is selected, and what their card
@@ -64,9 +69,14 @@ const TYPE_EVERY = 85, TYPE = 220;
 const IDEA: Record<'small' | 'paren' | 'trail', { size: number; alpha: number }> = { small: { size: 0.8, alpha: 0.62 }, paren: { size: 0.9, alpha: 0.85 }, trail: { size: 0.8, alpha: 0.62 } };
 // the least height of a figure on screen (interface px) that has words over its head
 const FAR = 18;
-// shares of the figure's size on screen, and their least and most (interface px): the air over the
-// head and between the slots; an alert's icon; the words
-const GAP = { share: 0.05, least: 2, most: 5 }, ALERT = { share: 0.3, least: 14, most: 20 }, WORD = { share: 0.4, least: 16, most: 24 };
+// shares of the figure's size on screen, and their least and most (interface px): the air between
+// the head and the layers stacked on it; an alert's icon; the words; and the air between two icons
+// (a share of an icon)
+const GAP = { share: 0.06, least: 2, most: 5 }, ALERT = { share: 0.24, least: 11, most: 16 }, WORD = { share: 0.4, least: 16, most: 24 };
+const ICON_GAP = 0.08;
+// how quickly the line settles to its new place when the alerts' row comes or goes (ms: the time
+// constant of an ease out)
+const SETTLE = 70;
 // how much longer a line holds from afar; how long a line waits for its place (ms)
 const FAR_HOLD = 0.3, WAIT = 6000;
 // the least size of a thought over a head (interface px): smaller than words said, but read from afar
@@ -131,8 +141,11 @@ interface Mark {
 	root: HTMLElement;
 	alerts: HTMLElement;
 	alertIcons: Map<Trouble, HTMLElement>;
-	/** how many of them show */
+	/** how many of them show, how far the alerts' row lifts the line now (0 to 1, eased), and how
+	 * far the line rises over a neighbour's alerts it would lie on (interface px, eased) */
 	wrong: number;
+	stack: number;
+	raise: number;
 	/** in the world (Space.ts): the speech */
 	talkBox: HTMLElement;
 	talk: Talk | null;
@@ -184,6 +197,8 @@ export class People {
 	private heardLines = 0;
 	private frame = 0;
 	private arranged = 0;
+	// when the alerts last settled (`stack`), the clock of the line's ease
+	private stacked = 0;
 	// the interface's size this frame (interface px)
 	private w = 0;
 	private h = 0;
@@ -233,7 +248,7 @@ export class People {
 	reach( id: EntityId ): number {
 
 		const m = this.marks.get( id );
-		return m && m.wrong > 0 ? m.wrong * this.icon( m ) * 1.15 / 2 : 0;
+		return m && m.wrong > 0 ? m.wrong * this.icon( m ) * ( 1 + ICON_GAP ) / 2 : 0;
 
 	}
 
@@ -264,8 +279,10 @@ export class People {
 			if ( m.shown ) css( m.root, 'transform', `translate(${ m.x.toFixed( 1 ) }px,${ m.y.toFixed( 1 ) }px)` );
 			this.alerts( m, v );
 			this.talking( m, v );
+			if ( ! m.talk && ! m.leaving ) m.raise = 0;
 
 		}
+		this.stacked = shared.now;
 		for ( const [ id, m ] of this.marks ) {
 
 			if ( m.seen === frame ) continue;
@@ -282,10 +299,10 @@ export class People {
 	private mark( v: Villager ): Mark {
 
 		const root = el( 'div', 'pl-person', this.root );
-		const alerts = el( 'div', 'pl-alerts pl-sh', root );
+		const alerts = el( 'div', 'pl-alerts', root );
 		const talkBox = el( 'div', 'pl-talk', this.world );
 		if ( ! this.intents.has( v.id ) ) this.intents.set( v.id, v.mind.intent );
-		return { id: v.id, root, alerts, alertIcons: new Map(), wrong: 0, talkBox, talk: null, leaving: null, flying: [], said: this.lines.get( v.id )?.n ?? 0,
+		return { id: v.id, root, alerts, alertIcons: new Map(), wrong: 0, stack: troubles( v ).length > 0 ? 1 : 0, raise: 0, talkBox, talk: null, leaving: null, flying: [], said: this.lines.get( v.id )?.n ?? 0,
 			thought: this.thoughts.get( v.id )?.n ?? 0, idea: null, near: false, aside: 0, blocked: false, shown: false, x: 0, y: 0, size: 0, head: new THREE.Vector3(), depth: 0, across: 1, seen: 0 };
 
 	}
@@ -318,8 +335,8 @@ export class People {
 
 	}
 
-	// the air over the head and between the slots, an alert's icon, and the bottom of the words over
-	// the crown (interface px), from the figure's size on screen
+	// the air between the layers, an alert's icon, and the bottom of the line over the crown
+	// (interface px), from the figure's size on screen: on the head, or on the alerts' row
 	private gap( m: Mark ): number {
 
 		return within( GAP.share * m.size, GAP );
@@ -334,7 +351,7 @@ export class People {
 
 	private wordsAt( m: Mark ): number {
 
-		return 2 * this.gap( m ) + this.icon( m );
+		return this.gap( m ) + m.stack * ( this.icon( m ) + this.gap( m ) ) + m.raise;
 
 	}
 
@@ -365,11 +382,14 @@ export class People {
 		}
 		for ( const [ trouble, e ] of m.alertIcons ) flag( e, 'on', now.includes( trouble ) );
 		m.wrong = now.length;
-		flag( m.alerts, 'any', now.length > 0 );
+		// the line over them settles to its new place (at once while unseen)
+		const target = now.length > 0 ? 1 : 0, dt = Math.min( Math.max( this.shared.now - this.stacked, 0 ), 100 );
+		m.stack = m.shown ? target + ( m.stack - target ) * Math.exp( - dt / SETTLE ) : target;
+		if ( Math.abs( m.stack - target ) < 0.002 ) m.stack = target;
 		if ( now.length === 0 || ! m.shown ) return;
 		const icon = this.icon( m );
 		css( m.alerts, '--icon', `${ icon.toFixed( 1 ) }px` );
-		css( m.alerts, '--gap', `${ ( 0.15 * icon ).toFixed( 1 ) }px` );
+		css( m.alerts, '--gap', `${ ( ICON_GAP * icon ).toFixed( 1 ) }px` );
 		css( m.alerts, 'bottom', `${ this.gap( m ).toFixed( 1 ) }px` );
 
 	}
@@ -393,6 +413,23 @@ export class People {
 		// (and the screen's top edge)
 		const avoid = [ ...this.shared.keepClear, { x0: - 1e4, x1: 1e4, y0: - 1e4, y1: 4 } ];
 		const selected = this.shared.selected;
+		// the alerts' rows on screen: a line that would lie on another's rises over it, by at most a row
+		const rows = [ ...this.marks.values() ].filter( ( m ) => m.shown && m.wrong > 0 ).map( ( m ) => {
+
+			const reach = this.reach( m.id ), gap = this.gap( m );
+			return { m, x0: m.x - reach, x1: m.x + reach, y0: m.y - gap - this.icon( m ), y1: m.y - gap };
+
+		} );
+		const settle = 1 - Math.exp( - dt / SETTLE );
+		for ( const m of talking ) {
+
+			const main = m.talk ?? m.leaving!, own = this.box( m, main, m.aside, 0 ), most = this.icon( m ) + 2 * this.gap( m );
+			let rise = 0;
+			for ( const r of rows ) if ( r.m !== m && own.x0 < r.x1 && own.x1 > r.x0 && own.y0 < r.y1 && own.y1 > r.y0 ) rise = Math.max( rise, own.y1 - r.y0 + this.gap( m ) );
+			const target = rise <= most ? rise : 0;
+			m.raise += ( target - m.raise ) * settle;
+
+		}
 		// what is out first (by when it came out), then what waits (the selected islander's first)
 		const rank = ( m: Mark ) => {
 
@@ -475,13 +512,13 @@ export class People {
 
 	}
 
-	// A line's box on screen in its slot (interface px), stood aside by x.
-	private box( m: Mark, talk: Talk, x: number ): { x0: number; x1: number; y0: number; y1: number } {
+	// A line's box on screen in its slot (interface px), stood aside by x (risen as it is, or by `raise`).
+	private box( m: Mark, talk: Talk, x: number, raise = m.raise ): { x0: number; x1: number; y0: number; y1: number } {
 
 		const size = this.lineSize( m, talk ), n = Math.max( talk.chars.length, 1 ), per = perLine( talk );
 		const half = Math.min( n, per ) * TALK_ADVANCE * size / 2;
 		const high = ( ( Math.ceil( n / per ) - 1 ) * TALK_LEADING + 2 * TALK_BASE ) * size;
-		const y1 = m.y - this.wordsAt( m );
+		const y1 = m.y - this.wordsAt( m ) + m.raise - raise;
 		return { x0: m.x + x - half, x1: m.x + x + half, y0: y1 - high, y1 };
 
 	}
