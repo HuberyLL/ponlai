@@ -26,7 +26,7 @@ game behind it: [Game design](game-design.md).
   - [Alerts](#alerts)
   - [Minds unreachable](#minds-unreachable)
   - [Events](#events)
-  - [近事, what just happened](#近事-what-just-happened)
+  - [近事, the day's words](#近事-the-days-words)
   - [Words and thoughts over heads](#words-and-thoughts-over-heads)
   - [传音, the speak bar](#传音-the-speak-bar)
   - [Build bar](#build-bar)
@@ -201,7 +201,7 @@ Labels are 苍, with wider letter spacing. The declarations and the stacks are i
   a fix says what to do (进食可以恢复).
 - Avoid speech and dialect (歇着, 身子, 手越巧), literary words and jokes. The calligraphy and the
   names of the world's own things (蓬莱) carry the style, not the sentences. The interface's own
-  parts have plain names: 纪事 (the record), 近事 (what just happened), 传音 (the speak bar: only the
+  parts have plain names: 纪事 (the record), 近事 (the day's words), 传音 (the speak bar: only the
   player speaks across the island), 意图 (what an islander means to do).
 - Use one word for one thing everywhere: 健康, 饱食, 水分, 精力, 体温, 移动速度, 工作速度, 负重.
 - Avoid a number in an explanation that the thing it explains shows already.
@@ -417,27 +417,32 @@ bottom (`packages/game/ui/Events.ts`).
 - What goes or is cleared stays in the record. The sentence has no hint of the clicks: the game has
   no key hints in play.
 
-### 近事, what just happened
+### 近事, the day's words
 
-A few lines in the bottom left corner tell the island's life as it goes: who said what to whom, who
-means to do what now, a diary entry, a note on someone, a nod or a frown, a hand-over, a building
-finished, a fire lit or gone out, a death (`packages/game/ui/Recent.ts`).
+The bottom left corner keeps what was said today, to read back: the islanders' words and the
+player's, and each islander's intent when it changes (`packages/game/ui/TalkLog.ts`). Nothing else
+comes here: what happened is the events' ([Events](#events)), and the record keeps everything and
+every earlier day.
 
-- **At rest**: at most three lines, the newest brightest and the older dimmer, no frame. A veil
-  lies under them ([Veils](#veils)), with the deeper curve, since its small words lie on bright
-  leaves and sand: a quarter ellipse from the screen's corner, at full strength under the lines and
-  falling off over a wide smooth edge, with no frame and no hard edge. Each line holds 40 game
-  minutes (40 s at the clock's rate), so a quiet island shows nothing there, and a paused game holds
-  its lines still.
-- **A line**: who, in 缟; a small 苍 word for whom or for what kind of line (对阿青, 意图, 日记); then
-  the words, cut with an ellipsis where they run long. The player's words are 精白, a thought's
-  (an intent, a diary entry, a note) a cooler white and dimmer, a fire out 朱.
-- **The pointer on it** opens it upward to the last 14 lines, each with its time, the veil growing
-  under them. Open, the lines are shorter, the times and names smaller and in 苍, and the older lines
-  a little dimmer, so the list reads down from the newest rather than as a wall of words. A click
-  on a line takes the camera there and selects whom (or what) it is about.
-- It is the flow; [Events](#events) are what the player should act on, and the record keeps all of
-  it.
+- **A row**: who (缟; the player: 你), whom it was said to, small and in 苍 (对阿青, 对岛主; none
+  when said to everyone near, and this is the one place in the interface that names whom), then the
+  words, cut with an ellipsis. The player's words are 精白. An intent's row has no whom, and its
+  words are smaller, a cooler white and dimmer, as a thought over a head is, so it reads apart from
+  words without a label.
+- **Dense**: rows lie 20 px apart. A speaker's rows in a row stand under one name, the later ones
+  set in a little; the same words said again to the same listeners are one row with ×N.
+- **At rest**: the last six rows, each older one a little dimmer. Once the island has been quiet for
+  a game hour, they fold away and only 近事 and today's count stay, small and in 苍, so old words do
+  not hold the corner. A paused game holds it still.
+- **The pointer on it** opens it upward to the whole day, each row with its time, small and light;
+  the wheel scrolls it, and the camera keeps still. A new row keeps the place of a player reading
+  higher up; at the newest, the list follows it. The pointer on a row shows its words whole.
+- A click on a row takes the camera to the islander who said it and selects them.
+- **Today only**: a new day starts empty; a game loaded mid-day shows that day's rows, read from
+  the record.
+- **The veil** under it is smaller and fainter than the other edges' ([Veils](#veils)): a quarter
+  ellipse from the screen's corner through a faint curve, so it is no grey patch on white sand; each
+  row carries a tighter dark shadow of its own.
 
 ### Words and thoughts over heads
 
@@ -468,7 +473,7 @@ What an islander says and thinks stands over their head for a while, one thing a
 - **A thought**: when an islander's mind writes a new intent (not the same words again), its first
   words are typed out over the head a character at a time, in a form apart from words said, and an
   ellipsis where it is cut; the whole is on the card, in 近事 and in the record. A diary entry or a
-  note goes only to 近事 and the record. By default it is smaller and dimmer than words, in a cooler
+  note goes only to the record. By default it is smaller and dimmer than words, in a cooler
   white, up to 16 characters, held 4 s. The form, the number of characters and how long it holds
   are still being compared (`UiShared.looks`, the console's `__PONLAI__.game.ui.looks`): beside the
   default, in brackets in 苍, or smaller and dimmer with two small rings trailing to the head.
@@ -478,7 +483,7 @@ What an islander says and thinks stands over their head for a while, one thing a
   the ones at the sides show narrowed and the ones behind the head turn edge on and fade. A mind
   thinking with none of the player's words (its body chose to, or an islander spoke to it) has
   three dim dots go round instead. Only an agent that hears thinks.
-- A reaction (a nod, a shake of the head, a smile, a frown) is a line in 近事 and the record only.
+- A reaction (a nod, a shake of the head, a smile, a frown) is a row in the record only.
 
 ### 传音, the speak bar
 

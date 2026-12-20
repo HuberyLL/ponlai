@@ -24,10 +24,10 @@ import type { KeyAction } from '../settings/PlayerSettings.ts';
 import { locale, onLanguage, t } from './i18n/i18n.ts';
 import { paint, palette, type Palette } from './Palette.ts';
 import { People } from './People.ts';
-import { Recent } from './Recent.ts';
 import { Record } from './Record.ts';
 import { UiShared } from './Shared.ts';
 import { SpeakBar } from './SpeakBar.ts';
+import { TalkLog } from './TalkLog.ts';
 import { TopRow } from './TopRow.ts';
 import { tones } from './Veil.ts';
 
@@ -48,7 +48,7 @@ import { tones } from './Veil.ts';
 //   Explain.ts     the explanation of whatever the pointer rests on, in every part
 //   Events.ts      what happened, down the right edge, a click taking the camera there (Flight.ts)
 //   People.ts      the islanders' marks: alerts, thinking, speech, thoughts
-//   Recent.ts      近事: what just happened and what was said, a few lines in a corner
+//   TalkLog.ts     近事: what was said today and the islanders' intents, in a corner, to read back
 //   SpeakBar.ts    传音: talking to the islanders, and the words flying to them
 //   MindsDown.ts   the line that says the islanders' minds cannot be reached, the game waiting
 // What the player reads stays on the screen; what belongs to the islanders' world (the card, the
@@ -124,7 +124,7 @@ export class GameUi {
 	private readonly explain: Explain;
 	private readonly hint: Hint;
 	private readonly events: Events;
-	private readonly recent: Recent;
+	private readonly talkLog: TalkLog;
 	private readonly marks: Marks;
 	private readonly outages: Outages;
 	private readonly mindsDown: MindsDown;
@@ -141,7 +141,7 @@ export class GameUi {
 		root.lang = locale;
 		tones( root );
 		const edges = el( 'div', 'pl-edges', root );
-		for ( const part of [ 'top', 'sky', 'record', 'speak', 'mallet', 'recent' ] ) el( 'div', `pl-veil edge ${ part }`, edges );
+		for ( const part of [ 'top', 'sky', 'record', 'speak', 'mallet', 'talk' ] ) el( 'div', `pl-veil edge ${ part }`, edges );
 		this.recolour();
 		// (the scale first: the parts' inked strokes draw for it as they are built)
 		this.rescale();
@@ -161,7 +161,7 @@ export class GameUi {
 		this.top = new TopRow( hud, shared, () => this.record.setOpen( true ) );
 		this.events = new Events( hud, shared, this.focus, this.flight );
 		this.mindsDown = new MindsDown( hud, game );
-		this.recent = new Recent( hud, shared, this.focus, this.flight );
+		this.talkLog = new TalkLog( hud, shared, this.focus, this.flight );
 		const flights = el( 'div', 'pl-flights', root );
 		this.speak = new SpeakBar( root, flights, shared, this.people );
 		this.placement = new BlueprintPlacement( game, context );
@@ -235,7 +235,7 @@ export class GameUi {
 
 		this.focus.reset();
 		this.events.reset();
-		this.recent.reset();
+		this.talkLog.reset();
 		this.people.reset();
 		this.marks.reset();
 		this.outages.reset();
@@ -264,7 +264,7 @@ export class GameUi {
 		this.outages.update( innerWidth / this.shared.k, innerHeight / this.shared.k );
 		this.read();
 		this.events.update();
-		this.recent.update();
+		this.talkLog.update();
 		this.top.update();
 		this.mindsDown.update();
 		this.build.update();
