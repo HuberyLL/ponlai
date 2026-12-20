@@ -1,4 +1,5 @@
 import { CAMERA_KEYS, type CameraAction } from '../../island/index.ts';
+import { MODELS } from '../brain/Waking.ts';
 
 // The player's settings besides the graphics: the display's, the controls', the keys' and the game's.
 //
@@ -80,6 +81,9 @@ export const PLAYER_SETTINGS: readonly PlayerSetting[] = [
 	// (minutes)
 	choice( 'game', 'play', 'autosave', [ '1', '2', '5', '10' ], '1' ),
 	toggle( 'game', 'play', 'pauseOnBlur', 'off' ),
+	// the language model the island's minds think with (brain/Waking.ts MODELS: the first is the
+	// game's own); the menu offers those the development server has a key for
+	choice( 'game', 'play', 'model', Object.keys( MODELS ), Object.keys( MODELS )[ 0 ] ),
 	// (a share of the interface's own scale, %)
 	slider( 'game', 'interface', 'uiScale', [ 80, 120 ], 5, 100 ),
 	choice( 'game', 'interface', 'clock', [ '24', '12' ], '24' ),

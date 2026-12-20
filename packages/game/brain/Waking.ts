@@ -1,0 +1,62 @@
+// What a language model reads when an islander thinks, what comes of it, and the models' names.
+//
+// Shared by the two clients of the language models: the one that calls a vendor where the keys are
+// (Models.ts, in node: a tool, the development server) and the page's, which asks the development
+// server to (Remote.ts). Nothing here loads a library or touches the network, so the page's build
+// carries none of the models' libraries.
+//
+// A model is named by its vendor and its own name, 'vendor:name' (`anthropic:claude-haiku-5-5`), so
+// each islander may have one of their own (types.ts Mind `model`). The models a player may choose
+// for the whole island (MODELS, by a short id the settings menu names) are those whose price is known
+// (tools/game/model-prices.mjs): a question whose cost could not be told is never asked.
+
+/** the vendors, by the first half of a model's name */
+export const VENDORS = [ 'openai', 'anthropic', 'google' ] as const;
+export type Vendor = typeof VENDORS[ number ];
+
+/** the language model an islander thinks with when none is named for it (types.ts Mind `model`) */
+export const DEFAULT_MODEL = 'anthropic:claude-sonnet-5-5';
+
+/** the models the player may choose for the whole island, by the id the settings menu names them
+ * by (`front.option.model.<id>`), DEFAULT_MODEL among them */
+export const MODELS: Readonly<Record<string, string>> = {
+	'claude-sonnet': DEFAULT_MODEL,
+	'claude-haiku': 'anthropic:claude-haiku-5-5',
+	'claude-opus': 'anthropic:claude-opus-5-5',
+	'gpt-luna': 'openai:gpt-6-luna',
+	'gpt-terra': 'openai:gpt-6.1-terra',
+	'gpt-sol': 'openai:gpt-6.2-sol',
+	'gemini-flash-lite': 'google:gemini-3.5-flash-lite',
+	'gemini-flash': 'google:gemini-3.8-flash',
+	'gemini-hydrogen': 'google:gemini-4-hydrogen',
+	'gemini-neon': 'google:gemini-4-neon',
+};
+
+/** A model's vendor and its own name, or null when the name is not 'vendor:name' of a vendor here. */
+export function parseModel( name: string ): { vendor: Vendor; model: string } | null {
+
+	const m = /^([a-z]+):(.+)$/.exec( name ), vendor = VENDORS.find( ( v ) => v === m?.[ 1 ] );
+	return m && vendor ? { vendor, model: m[ 2 ] } : null;
+
+}
+
+/** A tool as he is told of it: its description and its arguments' JSON schema. */
+export interface ToolText { description: string; schema: Record<string, unknown> }
+
+/** What a waking reads, from what stays the same to what is new each time: the tools and
+ * `instructions` (every islander's alike), his own beginning that only grows (`kept`, in blocks),
+ * and what changes (`prompt`). */
+export interface WriteRequest { model: string; tools: Record<string, ToolText>; instructions: string; kept: string[]; prompt: string }
+
+/** What came of a waking: the tools he used in order, what he wrote beside them, what it took. */
+export interface Written {
+	calls: { tool: string; args: unknown }[];
+	text: string;
+	/** tokens: read afresh, read from and written to the vendor's cache, and written */
+	usage: { input: number; cached: number; stored: number; output: number };
+	/** what it cost (US dollars), where the client knows the model's price (the development
+	 * server's: tools/game/model-prices.mjs) */
+	dollars?: number;
+}
+
+export type Write = ( request: WriteRequest ) => Promise<Written>;

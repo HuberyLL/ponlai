@@ -19,6 +19,8 @@ import { forecastTurns, weatherAt, type ForecastTurn, type WeatherNow } from './
 import { airAt, airForecast, dayAir, dayCurve } from './sim/warmth.ts';
 import type { Chronicle, RecordSave } from './Chronicle.ts';
 import { Session } from './Session.ts';
+import { LiveMinds, livesMinds } from './LiveMinds.ts';
+import { StandInAgent } from './sim/standin.ts';
 import { isAware } from './sim/senses.ts';
 import { locale } from './ui/i18n/i18n.ts';
 import { islandStock } from './sim/stock.ts';
@@ -28,8 +30,10 @@ import type { EntityId, Items } from './sim/types.ts';
 //
 // The island as a game (the page at `/`; `?review` is the art-review scene instead): the game around its simulation runs headless in a session
 // (Session.ts: the simulation of packages/game/sim, which runs the islanders' bodies, their needs and the
-// places they act at; its record, Chronicle.ts; the agent in its slot, the stand-in of plain rules by
-// default, sim/standin.ts; the leader's words; the save's contents), and the app hosts it here: GameView draws the islanders and the chest into the scene.
+// places they act at; its record, Chronicle.ts; the agent in its slot: the islanders' real body and
+// brain, asked through the development server, in a player's page, else the stand-in of plain rules,
+// sim/standin.ts, as the `minds` URL option says (LiveMinds.ts); the leader's words; the save's
+// contents), and the app hosts it here: GameView draws the islanders and the chest into the scene.
 // The player's interface is 蜃光 (ui/GameUi.ts, docs/design/ui.md): the top row (day and time, pause and play,
 // the weather and its forecast, the island's stock, the record), the cards, the islanders' marks, the
 // speak bar, the build bar (which hands a building the simulation knows to the placement in the
@@ -43,8 +47,9 @@ import type { EntityId, Items } from './sim/types.ts';
 // `weather`, `wind` or `windDir` URL option, the debug panel's weather folder: the app's weather
 // neither on auto nor led), the sky shows that and the rules run on beneath it. Waves, wind and
 // rain keep real time. The player speaks to the islanders through `speak` (Session.speak:
-// heard by them wherever they are, sim/chat.ts, and kept in the record; the stand-in has no mind
-// to answer them). What happened reaches the interface as the simulation's
+// heard by them wherever they are, sim/chat.ts, and kept in the record; the islanders' minds answer
+// them, the stand-in has none). When the minds cannot be reached the game holds its pause until
+// they can (`setPaused`, `mindsDown`; LiveMinds.ts), and the interface says so. What happened reaches the interface as the simulation's
 // events, which the session hands to whoever listens (`listen`, Session.listen; sim/events.ts),
 // never by watching the state for changes.
 //
@@ -135,6 +140,9 @@ export interface GameContext {
 	refreshEnvironment(): Promise<void>;
 	/** compile the pipelines these objects will draw with (the scene's pass, the sun's shadow map) off the frame */
 	compileDraws( objects: THREE.Object3D[] ): Promise<void>;
+	/** where the islanders' minds are asked (the development server's minds address, ending in a
+	 * slash) and the page's network, for LiveMinds.ts */
+	minds: { base: string; fetch: typeof globalThis.fetch };
 }
 
 // a stalled frame (a background tab, a debugger stop) resumes without running hours at once
@@ -183,6 +191,12 @@ export class Game {
 	/** the game around the simulation, headless (Session.ts): the simulation, its record, the agent,
 	 * the leader's words */
 	readonly session: Session;
+	/** the islanders' real body and brain, where they think with them (LiveMinds.ts: the `minds` URL
+	 * option); null: the stand-in decides for them */
+	readonly minds: LiveMinds | null;
+	// the pause the player wants while the minds are down, which holds the game paused (null: they
+	// are up)
+	private wished: boolean | null = null;
 	private view: GameView | null = null;
 	// the resources' amounts last handed to the island's view: the simulation's and their version
 	private shownResources: { of: Sim[ 'resources' ]; version: number } | null = null;
@@ -230,7 +244,8 @@ export class Game {
 	private constructor( context: GameContext ) {
 
 		this.context = context;
-		this.session = new Session( { ...recordInput( context.island, context.land, context.grids, context.height ), world: context.world, island: context.island, version: context.islandVersion } );
+		this.minds = livesMinds( context.params ) ? new LiveMinds( { ...context.minds, chosen: () => this.settings.choice( 'model' ), changed: ( down ) => this.mindsChanged( down ) } ) : null;
+		this.session = new Session( { ...recordInput( context.island, context.land, context.grids, context.height ), world: context.world, island: context.island, version: context.islandVersion }, this.minds?.brain ?? new StandInAgent() );
 		this.keeps = keepsSave( context.params );
 		const slot = this.slotOf( readSlot() );
 		this.mayWrite = ( context.saves ?? true ) && ( context.params.has( 'new' ) || slot.kind !== 'readable' || playsOn( slot.save, context.world, context.island ) );
@@ -343,6 +358,13 @@ export class Game {
 	private async begin( sim: Sim, record?: RecordSave ): Promise<void> {
 
 		const c = this.context;
+		// (while the minds are down, a game loaded or begun waits too, as the player set it)
+		if ( this.wished !== null ) {
+
+			this.wished = sim.paused;
+			sim.paused = true;
+
+		}
 		this.session.install( sim, record );
 		this.showResources();
 		this.view?.dispose();
@@ -444,14 +466,45 @@ export class Game {
 
 	togglePause(): void {
 
-		this.setPaused( ! this.sim.paused );
+		this.setPaused( ! ( this.wished ?? this.sim.paused ) );
 
 	}
 
+	/** Pauses or resumes the game: while the minds are down it stays paused, and goes on as last set
+	 * once they are back (LiveMinds.ts). */
 	setPaused( paused: boolean ): void {
 
-		this.sim.paused = paused;
+		if ( this.wished !== null ) this.wished = paused;
+		this.sim.paused = paused || this.wished !== null;
 		gameEvent( 'game pause' );
+
+	}
+
+	/** Whether the islanders' minds cannot be reached now (LiveMinds.ts): the game holds its pause,
+	 * and the interface says so. */
+	get mindsDown(): boolean {
+
+		return this.minds?.down ?? false;
+
+	}
+
+	// the minds went down (the game held paused) or came back (it goes on as the player last set it)
+	private mindsChanged( down: boolean ): void {
+
+		if ( down === ( this.wished !== null ) ) return;
+		if ( down ) {
+
+			this.wished = this.sim.paused;
+			this.sim.paused = true;
+			gameEvent( 'game pause' );
+
+		} else {
+
+			const wished = this.wished!;
+			this.wished = null;
+			this.setPaused( wished );
+
+		}
 
 	}
 

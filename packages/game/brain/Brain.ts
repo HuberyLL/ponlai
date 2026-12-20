@@ -3,8 +3,8 @@ import type { EntityId, MindReason } from '../sim/types.ts';
 import { JEV } from './Jev.ts';
 import type { Decide, Decided, DecideRequest } from './Jev.ts';
 import { ModelError } from './ModelError.ts';
-import { DEFAULT_MODEL } from './Models.ts';
-import type { Write, WriteRequest, Written } from './Models.ts';
+import { DEFAULT_MODEL } from './Waking.ts';
+import type { Write, WriteRequest, Written } from './Waking.ts';
 import { GO_ON, THINK } from './Reading.ts';
 
 // An islander's body and brain: a decision model that picks each action, a language model that thinks.
@@ -18,8 +18,8 @@ import { GO_ON, THINK } from './Reading.ts';
 //   deciding what to do are the brain's, and that a brain that has just thought, with
 //   nothing new since, need not be asked again (Reading.ts `body.role`). The rules never choose for
 //   it and weigh no option above another.
-// - The brain is the language model (Models.ts; each islander's own: types.ts Mind `model`, the
-//   game's DEFAULT_MODEL where none is named). It thinks when the body chooses to, or when the
+// - The brain is the language model (Models.ts; each islander's own: types.ts Mind `model`, else
+//   the one the player chose for the island (BrainOptions `model`), else the game's DEFAULT_MODEL). It thinks when the body chooses to, or when the
 //   player speaks to the islander (sim/chat.ts), and answers with calls of its tools: speak or
 //   react to what it heard, rewrite the intent, disable or enable rows of the action
 //   pool, rewrite a document, write in its diary or merge its days, write a note; or none. It never
@@ -28,8 +28,8 @@ import { GO_ON, THINK } from './Reading.ts';
 //
 // What the models read is all in the catalogues, put together by a Reading (Reading.ts), in the
 // islanders' own language. The models themselves come in as two functions over plain data, so the
-// keys and the network stay outside (a tool's clients, a server's, a recording), and this module
-// runs in a page as in node.
+// keys and the network stay outside (a tool's clients, the page's that asks the development server:
+// Remote.ts, a recording), and this module runs in a page as in node.
 //
 // A failed question fails (the rules then go on: Sim.ts), but not at once: it is held back for a
 // wait that doubles with each failure in a row of that model, up to LONGEST_WAIT, so a vendor out of
@@ -48,13 +48,17 @@ export interface Reading {
 	calls( p: Perception, calls: Written[ 'calls' ] ): ToolCall[];
 }
 
-/** What a question was put as, what came back word for word and what it took. */
-export interface Told { model: string; read: DecideRequest | Omit<WriteRequest, 'model'>; said: Pick<Decided, 'choices' | 'nouls'> | Pick<Written, 'calls' | 'text'>; usage: Decided[ 'usage' ] | Written[ 'usage' ] }
+/** What a question was put as, what came back word for word, what it took and, where the client
+ * knows, what it cost (US dollars). */
+export interface Told { model: string; read: DecideRequest | Omit<WriteRequest, 'model'>; said: Pick<Decided, 'choices' | 'nouls'> | Pick<Written, 'calls' | 'text'>; usage: Decided[ 'usage' ] | Written[ 'usage' ]; dollars?: number }
 
 export interface BrainOptions {
 	decide: Decide;
 	write: Write;
 	reading: Reading;
+	/** the language model of an islander who has none of their own (types.ts Mind `model`), read at
+	 * each thought: the one the player chose for the island; DEFAULT_MODEL without it */
+	model?(): string;
 	/** told of every answer as it comes, before it is acted on (for a recording) */
 	asked?( who: EntityId, line: 'choice' | 'mind', told: Told ): void;
 }
@@ -74,8 +78,8 @@ export class Brain implements Agent {
 	async choose( p: Perception, who: EntityId ): Promise<Choosing> {
 
 		const { request, ids } = this.options.reading.decide( p );
-		const { choices, nouls, usage } = await this.ask( JEV, () => this.options.decide( request ) );
-		this.options.asked?.( who, 'choice', { model: JEV, read: request, said: { choices, nouls }, usage } );
+		const { choices, nouls, usage, dollars } = await this.ask( JEV, () => this.options.decide( request ) );
+		this.options.asked?.( who, 'choice', { model: JEV, read: request, said: { choices, nouls }, usage, ...dollars !== undefined && { dollars } } );
 		const { choice } = choices.next, id = ids.get( choice );
 		return id === THINK ? { mind: 'think' } : id === GO_ON || id === undefined ? {} : { id };
 
@@ -83,9 +87,9 @@ export class Brain implements Agent {
 
 	async think( p: Perception, who: EntityId, why: readonly MindReason[] ): Promise<ToolCall[]> {
 
-		const model = p.mind.model || DEFAULT_MODEL, read = this.options.reading.write( p, why );
-		const { calls, text, usage } = await this.ask( model, () => this.options.write( { model, ...read } ) );
-		this.options.asked?.( who, 'mind', { model, read, said: { calls, text }, usage } );
+		const model = p.mind.model || this.options.model?.() || DEFAULT_MODEL, read = this.options.reading.write( p, why );
+		const { calls, text, usage, dollars } = await this.ask( model, () => this.options.write( { model, ...read } ) );
+		this.options.asked?.( who, 'mind', { model, read, said: { calls, text }, usage, ...dollars !== undefined && { dollars } } );
 		return this.options.reading.calls( p, calls );
 
 	}

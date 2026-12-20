@@ -14,7 +14,7 @@ import { wordsIn } from '../ui/i18n/catalogue.ts';
 import type { Words } from '../ui/i18n/catalogue.ts';
 import { SOURCE_LOCALE, matchLocale } from '../ui/i18n/locales.ts';
 import type { Reading } from './Brain.ts';
-import type { ToolText } from './Models.ts';
+import type { ToolText } from './Waking.ts';
 
 // What an islander reads, in his own words: what he perceives put into the first person, both ways.
 //

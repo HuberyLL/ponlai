@@ -228,6 +228,7 @@ export class Front {
 
 		this.settings = new SettingsPage( root, {
 			graphics: context.graphics, language: context.language, player: context.player,
+			models: () => context.game?.minds?.choices() ?? null,
 			close: () => this.closeSettings(),
 			into: () => this.from === 'pause' ? 'play' : 'title',
 		} );

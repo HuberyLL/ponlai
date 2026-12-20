@@ -160,6 +160,8 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 
 				},
 				lookColours: ( look ) => island.GAME_LOOKS[ look % island.GAME_LOOKS.length ].colours,
+				// the islanders' minds, asked by the server the page came from (tools/repo/vite-minds.mjs)
+				minds: { base: `${ import.meta.env.BASE_URL }__minds/`, fetch: ( input, init ) => fetch( input, init ) },
 			} );
 
 		} else {

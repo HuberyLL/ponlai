@@ -14,6 +14,9 @@ export class ModelError extends Error {
 	readonly status: number | null;
 	/** whether asking again is of no use */
 	readonly permanent: boolean;
+	/** the model asked, and what went wrong in a few words of ours (the message is both) */
+	readonly model: string;
+	readonly what: string;
 
 	constructor( model: string, status: number | null, what = status === null ? 'no answer' : status === 451 ? 'not served in the region this network is in (HTTP 451)' : `HTTP ${ status }` ) {
 
@@ -21,6 +24,8 @@ export class ModelError extends Error {
 		this.name = 'ModelError';
 		this.status = status;
 		this.permanent = status !== null && PERMANENT.has( status );
+		this.model = model;
+		this.what = what;
 
 	}
 

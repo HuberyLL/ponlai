@@ -48,6 +48,10 @@ export interface SettingsContext {
 	graphics: GraphicsControl;
 	language: LanguageControl;
 	player: PlayerSettings;
+	/** the islanders' models the player may choose now (the `model` setting's ids that the
+	 * development server has a key for: Game.ts `minds`); null where the islanders do not think with
+	 * them (the stand-in, a page before any world) or the server has not said */
+	models(): readonly string[] | null;
 	/** back to the screen the menu was opened from */
 	close(): void;
 	/** where a reload opens: the screen's own place */
@@ -318,12 +322,18 @@ export class SettingsPage {
 		const { player, graphics } = this.context;
 		const hdr = s.id === 'hdr' || s.id === 'hdrPeak' || s.id === 'paperWhite';
 		if ( hdr && ! graphics.hdr.display && ! graphics.hdr.on ) return;
-		if ( s.kind === 'choice' ) return this.addStepper( page, s.id, () => s.choices.map( ( c ) => ( { id: c, words: choiceOf( s.id, c ) } ) ), () => player.choice( s.id ), ( c ) => {
+		if ( s.kind === 'choice' ) {
 
-			player.set( s.id, c );
-			if ( s.id === 'hdr' ) this.askHdrReload();
+			// (the models: those offered now, the one chosen among them; none offered, the one chosen, dimmed)
+			const model = s.id === 'model', offered = () => s.choices.filter( ( c ) => c === player.choice( s.id ) || this.context.models()?.includes( c ) );
+			return this.addStepper( page, s.id, () => ( model ? offered() : s.choices ).map( ( c ) => ( { id: c, words: choiceOf( s.id, c ) } ) ), () => player.choice( s.id ), ( c ) => {
 
-		} );
+				player.set( s.id, c );
+				if ( s.id === 'hdr' ) this.askHdrReload();
+
+			}, { inactive: model ? () => this.context.models() === null : undefined } );
+
+		}
 		this.rows[ page ].push( new SliderRow( this.bodies.get( page )!, {
 			id: s.id, label: () => nameOf( s.id ), min: s.min, max: s.max, step: s.step, standard: s.standard,
 			inactive: hdr ? () => ! graphics.hdr.on : undefined,

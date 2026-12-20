@@ -10,7 +10,6 @@ import { checkArgs } from './sim/schema.ts';
 import { mark, unmark } from './sim/marks.ts';
 import { stepChat, writeAsPlayer } from './sim/chat.ts';
 import { isAware } from './sim/senses.ts';
-import { StandInAgent } from './sim/standin.ts';
 import { dayOf } from './sim/clock.ts';
 import { weatherIn } from './sim/weather.ts';
 import { SECONDS_PER_GAME_DAY } from './sim/types.ts';
@@ -99,8 +98,8 @@ export class Session {
 	// the ticks run since the record's last look, which it notes the sky shown over
 	private ticks = 0;
 
-	/** A session on an island (the world generator's land), with an agent (the stand-in by default). */
-	constructor( input: SessionIsland, agent: Agent | null = new StandInAgent() ) {
+	/** A session on an island (the world generator's land), with an agent (null: none). */
+	constructor( input: SessionIsland, agent: Agent | null ) {
 
 		this.input = input;
 		this.agent = agent;

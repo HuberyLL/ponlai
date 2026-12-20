@@ -59,7 +59,7 @@
 //                   game seconds), or `real` (the default with `--agent brain`): as many as the
 //                   answer took in real time, as on the page
 //   --model M       the language model the islanders think with, `vendor:name` (without it, the game's
-//                   own: packages/game/brain/Models.ts DEFAULT_MODEL), or one islander's,
+//                   own: packages/game/brain/Waking.ts DEFAULT_MODEL), or one islander's,
 //                   `v1=vendor:name` (repeatable)
 //   --budget D      the run stops once its models have cost D US dollars (default 3)
 //   --replay F      the answers of an earlier run's answers.jsonl in place of an agent, each at the
@@ -140,7 +140,7 @@ import { airAt } from '../../packages/game/sim/warmth.ts';
 import { ABILITIES } from '../../packages/game/sim/abilities.ts';
 import { VERSION, importCatalogues, input } from './game-fixture.mjs';
 import { costOf, hasPrice } from './model-prices.mjs';
-import { DEFAULT_MODEL } from '../../packages/game/brain/Models.ts';
+import { DEFAULT_MODEL } from '../../packages/game/brain/Waking.ts';
 import { ROOT } from '../kit/root.mjs';
 
 // The record's lines in the interface's words (packages/game/ui/data/record.ts, its catalogue

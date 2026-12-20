@@ -167,6 +167,12 @@
 
 .pl-record-btn { position: absolute; right: 34px; top: 26px; width: 48px; height: 48px; }
 
+/* the islanders' minds out of reach: two lines under the top row's middle (MindsDown.ts) */
+.pl-minds-down { position: absolute; left: 50%; top: 104px; translate: -50% 0; text-align: center; white-space: nowrap; opacity: 0; transition: opacity 0.4s ease; pointer-events: none; }
+.pl-minds-down.shown { opacity: 1; }
+.pl-minds-down > .what { font-size: 22px; line-height: 32px; }
+.pl-minds-down > .then { font-size: 16px; line-height: 24px; }
+
 /* ------------------------------------------------------------------ the islanders */
 
 .pl-people { position: absolute; inset: 0; pointer-events: none; }
