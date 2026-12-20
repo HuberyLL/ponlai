@@ -37,8 +37,8 @@
 //   mid-action, gathering by one moved off the resource: each interrupted with its reason), an
 //   agent's late answer for an islander who died refused, the entrance refusing what a tool does
 //   not take (a NaN or null count, `__proto__`, stray, missing and mistyped arguments, answers that
-//   are not lists) and changing nothing, and two messages written in one frame both recorded at
-//   their tick.
+//   are not lists) and changing nothing, and two lines said in one frame both recorded at their
+//   tick.
 // - Content added by this check alone (a need, an item with a use, a kind of place with an option,
 //   a kind of building with a store and an option, an activity): played, perceived, recorded, saved
 //   and loaded, shown in the interface's default words and looks, and taken away; and the core
@@ -59,7 +59,7 @@ import { ROOT } from '../kit/root.mjs';
 import { newGame, loadGame } from '../../packages/game/sim/Sim.ts';
 import { findPath, goalAt, lineClear } from '../../packages/game/sim/path.ts';
 import { act, perceive } from '../../packages/game/sim/agent.ts';
-import { SIGHT } from '../../packages/game/sim/senses.ts';
+import { SIGHT, isAware } from '../../packages/game/sim/senses.ts';
 import { StandInAgent } from '../../packages/game/sim/standin.ts';
 import { QUIET } from '../../packages/game/sim/chat.ts';
 import { PERSON_REACH } from '../../packages/game/sim/people.ts';
@@ -502,15 +502,15 @@ function buildChest( sim, far ) {
 	assert.equal( one( 'wait', { seconds: 60 } ).ok, true );
 	assert.equal( v.path, null, 'a new action replaces the walk' );
 	assert.equal( v.action.call.tool, 'wait' );
-	assert.equal( one( 'send', { chat: 'island', words: 'Hello' } ).ok, true );
-	assert.equal( v.action.call.tool, 'wait', 'a message goes alongside the action under way' );
+	assert.equal( one( 'say', { to: [ 'player' ], words: 'Hello' } ).ok, true );
+	assert.equal( v.action.call.tool, 'wait', 'words go alongside the action under way' );
 	assert.equal( v.last.outcome, 'refused', 'and leaves the last outcome as it was' );
-	assert.deepEqual( one( 'send', { chat: 'island', words: ' ' } ), { ok: false, reason: 'words must be a text that is not blank' }, 'blank words are refused' );
+	assert.deepEqual( one( 'say', { to: [ 'player' ], words: ' ' } ), { ok: false, reason: 'words must be a text that is not blank' }, 'blank words are refused' );
 	assert.equal( v.last.call.tool, 'go', 'and its refusal is not the body\'s outcome either' );
 	const told = sim.take().map( ( e ) => e.kind === 'outcome' ? `${ e.outcome } ${ e.call.tool }` : e.kind === 'said' ? `${ e.kind } ${ e.words }` : `${ e.kind } ${ e.call.tool }` );
-	assert.deepEqual( told, [ 'began go', 'refused go', 'replaced go', 'began wait', 'said Hello', 'refused send' ], 'each told once, as it happened' );
+	assert.deepEqual( told, [ 'began go', 'refused go', 'replaced go', 'began wait', 'said Hello', 'refused say' ], 'each told once, as it happened' );
 	assert.deepEqual( sim.take(), [], 'and taken once' );
-	console.log( 'actions: four, a new one replaces the one under way, a message goes alongside, each told as an event' );
+	console.log( 'actions: four, a new one replaces the one under way, words go alongside, each told as an event' );
 
 }
 
@@ -540,7 +540,7 @@ function buildChest( sim, far ) {
 	assert.ok( numbers.every( ( n ) => Number.isInteger( n ) ), 'every number in it is a count, a need or the time' );
 	assert.ok( p.seen.every( ( s ) => s.shows?.room === undefined || s.kind !== 'person' ), 'how much more someone could carry is no number, only what they could take one more of' );
 	assert.ok( [ load, loadLimit ].every( ( kg ) => Number.isInteger( Math.round( kg * 10 ) ) && Math.abs( kg * 10 - Math.round( kg * 10 ) ) < 1e-9 ), 'but the weights, in tenths of a kilogram' );
-	assert.deepEqual( Object.keys( p ).sort(), [ 'activity', 'answers', 'atHand', 'body', 'called', 'can', 'chat', 'clock', 'dead', 'fading', 'language', 'mind', 'names', 'notes', 'recent', 'seen', 'self', 'sexes', 'supplies', 'time', 'work' ] );
+	assert.deepEqual( Object.keys( p ).sort(), [ 'activity', 'answers', 'atHand', 'body', 'called', 'can', 'clock', 'dead', 'earshot', 'fading', 'language', 'mind', 'names', 'notes', 'recent', 'seen', 'self', 'sexes', 'supplies', 'time', 'work' ] );
 	assert.deepEqual( p.sexes, Object.fromEntries( sim.state.villagers.map( ( o ) => [ o.id, o.sex ] ) ), 'who is a man and who a woman' );
 	assert.deepEqual( p.answers, { satiety: { coconut: COCONUT_FOOD }, hydration: { coconut: COCONUT_WATER } }, 'what answers each need, by how much' );
 	const inSight = placesFor( sim, v ).filter( ( place ) => place.distance( v.pos ) <= SIGHT ).map( ( place ) => `${ place.id } ${ place.kind }` ).sort();
@@ -669,12 +669,14 @@ function buildChest( sim, far ) {
 	sim.paused = true;
 	session.advance( QUIET, SECONDS_PER_GAME_DAY );
 	sim.paused = false;
-	assert.deepEqual( record.entries.at( - 1 ), { kind: 'said', tick: 2 * HOUR, who: 'player', to: 'all', text: 'words' } );
+	const { heard, ...entry } = record.entries.at( - 1 );
+	assert.deepEqual( entry, { kind: 'said', tick: 2 * HOUR, who: 'player', to: 'all', text: 'words' } );
+	assert.deepEqual( heard, sim.state.villagers.filter( ( v ) => isAware( v ) ).map( ( v ) => v.id ), 'heard by everyone awake' );
 	assert.equal( clockText( record.timeOf( record.entries.at( - 1 ).tick ) ), '10:00' );
 	const said = record.entries.length;
 	// the player's words, checked at the entrance: none, to no one, to someone not on the island
 	assert.equal( session.speak( '   ', 'all' ), 'words must be a text that is not blank', 'no words, nothing said' );
-	assert.equal( session.speak( 'come', [] ), 'to must be "all" or a list of islanders\' ids, each once' );
+	assert.equal( session.speak( 'come', [ '' ] ), 'to must be "all" or a list of islanders\' ids, each once' );
 	assert.equal( session.speak( 'come', 'everyone' ), 'to must be "all" or a list of islanders\' ids, each once' );
 	assert.equal( session.speak( 'come', [ a, a ] ), 'to must be "all" or a list of islanders\' ids, each once', 'an islander named twice' );
 	assert.equal( session.speak( 'come', [ a, 'v99' ] ), 'v99 is not on the island' );
@@ -826,7 +828,7 @@ function buildChest( sim, far ) {
 		const far = farthestOpen( sim.grid, b.pos );
 		assert.equal( sim.walkTo( b.id, far ), null );
 		let gap = 0, ticks = 0, stops = 0, apart = 0, walking = a.path !== null;
-		does( sim, b, 'send', { chat: 'island', words: 'this way' } );
+		does( sim, b, 'say', { to: [ 'player' ], words: 'this way' } );
 		sim.step( 30 );
 		const loaded = loadGame( sim.save(), input );
 		assert.equal( loaded.save(), sim.save() );
@@ -932,10 +934,10 @@ function buildChest( sim, far ) {
 		assert.equal( sim.villager( a.id ), undefined );
 		sim.take();
 		const before = sim.save();
-		answer( [ { tool: 'go', args: { place: 'ground' } }, { tool: 'send', args: { chat: 'island', words: 'late' } } ] );
+		answer( [ { tool: 'go', args: { place: 'ground' } }, { tool: 'say', args: { to: [ 'player' ], words: 'late' } } ] );
 		const late = `${ a.id } is not on the island`;
 		assert.deepEqual( await thought, [ { ok: false, reason: late }, { ok: false, reason: late } ], 'each call refused' );
-		assert.deepEqual( sim.take().map( ( e ) => [ e.kind, e.who, e.outcome, e.call.tool ] ), [ [ 'outcome', a.id, 'refused', 'go' ], [ 'outcome', a.id, 'refused', 'send' ] ], 'told as refused, and nothing written' );
+		assert.deepEqual( sim.take().map( ( e ) => [ e.kind, e.who, e.outcome, e.call.tool ] ), [ [ 'outcome', a.id, 'refused', 'go' ], [ 'outcome', a.id, 'refused', 'say' ] ], 'told as refused, and nothing said' );
 		assert.equal( sim.save(), before, 'and the state as it was' );
 		console.log( 'late answer: refused for an islander who died while it was thought' );
 
@@ -980,14 +982,14 @@ function buildChest( sim, far ) {
 		const given = { seconds: 60 };
 		assert.equal( act( sim, a.id, [ { tool: 'wait', args: given } ] )[ 0 ].ok, true );
 		assert.ok( a.action.call.args !== given && a.action.call.args.seconds === 60, 'and what passes comes in as a fresh copy' );
-		assert.equal( act( sim, a.id, [ { tool: 'send', args: { chat: 'island', words: '  hello  ' } } ] )[ 0 ].ok, true );
+		assert.equal( act( sim, a.id, [ { tool: 'say', args: { to: [ 'player' ], words: '  hello  ' } } ] )[ 0 ].ok, true );
 		assert.equal( sim.take().find( ( e ) => e.kind === 'said' )?.words, 'hello', 'texts come in trimmed, an islander\'s words as the player\'s' );
 		console.log( 'entrance: counts that are none, __proto__, stray, missing and mistyped arguments, answers that are not lists, unknown tools: each refused with its reason, changing nothing' );
 
 	}
 
-	// what happened is told once, as events at their tick: two messages written within one frame are
-	// two entries in the record, each at the tick it was written, not when the record looked
+	// what happened is told once, as events at their tick: two lines said within one frame are two
+	// entries in the record, each at the tick it was said, not when the record looked
 	{
 
 		const sim = newGame( input, { seed: 3, bodies: adults } );
@@ -995,12 +997,12 @@ function buildChest( sim, far ) {
 		const session = new Session( input, null );
 		session.install( sim );
 		session.advance( 30, SECONDS_PER_GAME_DAY );
-		session.act( a.id, [ { tool: 'send', args: { chat: 'island', words: 'one' } }, { tool: 'send', args: { chat: 'island', words: 'two' } } ] );
+		session.act( a.id, [ { tool: 'say', args: { to: [ 'player' ], words: 'one' } }, { tool: 'say', args: { to: [ 'player' ], words: 'two' } } ] );
 		const tick = sim.state.systems.clock.tick;
 		session.advance( 600, SECONDS_PER_GAME_DAY );
 		session.look();
-		assert.deepEqual( session.record.entries.filter( ( e ) => e.kind === 'said' ).map( ( e ) => [ e.who, e.text, e.tick ] ), [ [ a.id, 'one', tick ], [ a.id, 'two', tick ] ], 'both messages kept, at the tick they were written, not when the record looked' );
-		console.log( 'events: two messages in one frame, both recorded at their tick' );
+		assert.deepEqual( session.record.entries.filter( ( e ) => e.kind === 'said' ).map( ( e ) => [ e.who, e.text, e.tick ] ), [ [ a.id, 'one', tick ], [ a.id, 'two', tick ] ], 'both lines kept, at the tick they were said, not when the record looked' );
+		console.log( 'events: two lines in one frame, both recorded at their tick' );
 
 	}
 

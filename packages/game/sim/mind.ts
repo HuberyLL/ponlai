@@ -194,12 +194,12 @@ export function note( notable: NotableOf ): Tool<typeof NOTE> {
 
 /** The notes an islander reads now, from what it perceives and the contents of what it can do where
  * it stands (`here`): those of what is at hand, nearest first and, as near, the latest written
- * first; then of whoever is in what it has still to read, the latest message first; as many whole
+ * first; then of whoever spoke to it since its mind last thought, the latest first; as many whole
  * notes as NOTES_READ_MOST characters hold. At hand is a thing it carries (nearest of all), a place
  * it stands at (by its own key, and a resource of the land by its kind's too) and what else it can
  * do something with there (as near as the nearest place it stands at), and a person in sight, each as
- * near as it is (`seen` is nearest first); in what it has to read, whoever wrote a message it has
- * not read, and whoever such a message names. */
+ * near as it is (`seen` is nearest first). Whoever spoke to it is an islander or the player who
+ * said words to it (chat.ts), not to others it overheard. */
 export function notesNow( p: Perception, here: readonly string[] ): { about: string; text: string; tick: number }[] {
 
 	const me = p.self.id, near = new Map<string, number>(), put = ( key: string, d: number ) => near.set( key, Math.min( d, near.get( key ) ?? Infinity ) );
@@ -218,11 +218,11 @@ export function notesNow( p: Perception, here: readonly string[] ): { about: str
 	for ( const key of here ) if ( ! near.has( key ) && ! Object.hasOwn( p.names, key ) ) put( key, standing );
 	const order = [ ...near.keys() ].filter( ( key ) => p.mind.notes[ key ] ).sort( ( a, b ) => near.get( a )! - near.get( b )! || p.mind.notes[ b ].tick - p.mind.notes[ a ].tick );
 	const add = ( key: string ) => ! order.includes( key ) && order.push( key );
-	const unread = p.chat.flatMap( ( c ) => c.shown.filter( ( m ) => m.n > c.read && m.from !== me && m.reaction === undefined ) ).sort( ( a, b ) => b.tick - a.tick || b.n - a.n );
-	for ( const m of unread ) {
+	for ( let i = p.recent.length - 1; i >= 0; i -- ) {
 
-		if ( m.from !== 'island' ) add( m.from );
-		if ( Array.isArray( m.at ) ) for ( const who of m.at ) if ( who !== me ) add( who );
+		const e = p.recent[ i ].event;
+		if ( e.kind === 'thought' && e.who === me && ! e.failed ) break;
+		if ( e.kind === 'said' && e.who !== me && e.to.includes( me ) && e.heard.includes( me ) ) add( e.who );
 
 	}
 	const out: { about: string; text: string; tick: number }[] = [];

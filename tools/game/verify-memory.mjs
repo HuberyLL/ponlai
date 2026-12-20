@@ -27,8 +27,8 @@
 //   nothing has is refused and told, one too long is refused whole and told; the player, an islander
 //   and a content of the pool may be noted, oneself not; once its content is gone (dead), a note can
 //   still be struck out, by name too, and a new one is refused and told it is gone; notes are saved.
-//   The mind reads a note only while what it is of is at hand (an islander in sight, one who wrote
-//   or is named in a message it has not read, the player writing to it, the place it stands at, a
+//   The mind reads a note only while what it is of is at hand (an islander in sight, one who spoke
+//   to it since its mind last thought, the player among them, the place it stands at, a
 //   resource of the land by its kind, a thing carried, what it can do something with where it
 //   stands, never what it could only go to), never another islander's while someone else is in
 //   sight, at most NOTES_READ_MOST characters, the nearest first whatever it is (a thing carried,
@@ -78,7 +78,9 @@ const FAULTS = [
 	[ 'notes', 'sim/mind.ts', 'if ( length( text ) > NOTE_MOST )', 'if ( false )', /a note too long/ ],
 	[ 'notes', 'sim/mind.ts', 'for ( const about of order ) {', 'for ( const about of Object.keys( p.mind.notes ) ) {', /not another's/ ],
 	[ 'notes', 'sim/mind.ts', 'if ( read + length( n.text ) > NOTES_READ_MOST ) break;', '', /at most/ ],
-	[ 'notes', 'sim/mind.ts', 'm.n > c.read && m.from !== me', 'm.n > Infinity && m.from !== me', /wrote a message not read/ ],
+	[ 'notes', 'sim/mind.ts', 'e.to.includes( me ) && e.heard.includes( me ) ) add( e.who );', 'e.heard.includes( me ) ) add( e.who );', /only spoke to another/ ],
+	[ 'notes', 'sim/mind.ts', '		if ( e.kind === \'thought\' && e.who === me && ! e.failed ) break;\n', '', /once his mind has thought/ ],
+	[ 'notes', 'sim/mind.ts', 'if ( e.kind === \'said\' && e.who !== me', 'if ( false && e.who !== me', /spoke to him/ ],
 	[ 'notes', 'sim/mind.ts', 'if ( s && s.kind !== \'pile\' && s.kind !== \'person\' ) put( s.kind, index( place ) );', '', /by its kind/ ],
 	[ 'notes', 'sim/mind.ts', 'for ( const key of here ) if ( ! near.has( key ) && ! Object.hasOwn( p.names, key ) ) put( key, standing );', '', /something can be done with where it stands/ ],
 	[ 'notes', 'sim/agent.ts', 'p.can.filter( ( c ) => ! activityDef( c.does )?.goes )', 'p.can', /a kind of place not stood at is not read/ ],
@@ -145,7 +147,7 @@ const does = ( m, sim, v, tool, args ) => m.act( sim, v.id, [ { tool, args } ], 
 const brainReads = ( m, sim, v ) => {
 
 	const w = m.wordsReading.write( m.perceive( sim, v ), [ 'think' ] );
-	return [ w.instructions, ...w.shared, ...w.kept, w.prompt ].join( '\n' );
+	return [ w.instructions, ...w.kept, w.prompt ].join( '\n' );
 
 };
 /** everything the body reads */
@@ -238,19 +240,24 @@ const parts = {
 		assert.ok( read.includes( ofW ), 'the note of one in sight is read' );
 		assert.ok( ! read.includes( ofX ), 'not another\'s, out of sight, while someone else is in sight' );
 		assert.ok( ! bodyReads( m, sim, v ).includes( ofW ), 'the body reads none of them' );
-		// one who wrote a message not read, or is named in one; the player writing
-		m.post( sim, { group: 'island', tick: sim.state.systems.clock.tick, from: x.id, words: '有人在吗？' } );
-		assert.ok( brainReads( m, sim, v ).includes( ofX ), 'the note of one who wrote a message not read is read' );
-		v.chat.read.island = sim.state.systems.chat.count;
-		assert.ok( ! brainReads( m, sim, v ).includes( ofX ), 'and not once it is read' );
-		m.post( sim, { group: 'island', tick: sim.state.systems.clock.tick, from: w.id, words: '叫他来。', at: [ x.id ] } );
-		assert.ok( brainReads( m, sim, v ).includes( ofX ), 'the note of one named in a message not read is read' );
-		v.chat.read.island = sim.state.systems.chat.count;
+		// one who spoke to him since his mind last thought, gone off since; the player speaking to him
+		const thought = () => sim.emit( { kind: 'thought', tick: sim.state.systems.clock.tick, who: v.id } );
+		standAt( sim, x, v.pos, 3 );
+		assert.equal( m.sayAsIslander( sim, x, '她在吗？', [ w.id ] ).kind, 'said' );
+		standAt( sim, x, v.pos, 200 );
+		assert.ok( ! brainReads( m, sim, v ).includes( ofX ), 'not the note of one who only spoke to another beside him' );
+		standAt( sim, x, v.pos, 3 );
+		assert.equal( m.sayAsIslander( sim, x, '有人在吗？', [ v.id ] ).kind, 'said' );
+		standAt( sim, x, v.pos, 200 );
+		assert.ok( brainReads( m, sim, v ).includes( ofX ), 'the note of one who spoke to him is read, gone off since' );
+		thought();
+		assert.ok( ! brainReads( m, sim, v ).includes( ofX ), 'and not once his mind has thought' );
 		assert.equal( does( m, sim, v, 'note', { about: 'player', text: '岛主说话算数。' } ).ok, true );
 		assert.ok( ! brainReads( m, sim, v ).includes( '岛主说话算数' ), 'the player\'s note unread while the player is silent' );
-		m.post( sim, { group: `player:${ v.id }`, tick: sim.state.systems.clock.tick, from: 'player', words: '在吗？' } );
-		assert.ok( brainReads( m, sim, v ).includes( '岛主说话算数' ), 'the player\'s note read while the player writes to him' );
-		v.chat.read[ `player:${ v.id }` ] = sim.state.systems.chat.count;
+		m.writeAsPlayer( sim, [ v.id ], '在吗？' );
+		m.stepChat( sim, m.QUIET );
+		assert.ok( brainReads( m, sim, v ).includes( '岛主说话算数' ), 'the player\'s note read once the player spoke to him' );
+		thought();
 		// a place stood at, a resource by its kind, a thing carried
 		standAt( sim, w, v.pos, 200 );
 		assert.equal( does( m, sim, v, 'note', { about: 'shrub', text: '灌木丛里有刺。' } ).ok, true );
@@ -290,7 +297,8 @@ const parts = {
 		v.mind.notes.coconut = { text: long( '丁' ), tick: 0 };
 		v.mind.notes.stone = { text: long( '己' ), tick: 5 };
 		v.mind.notes.player = { text: long( '戊' ), tick: 0 };
-		m.post( sim, { group: `player:${ v.id }`, tick: sim.state.systems.clock.tick, from: 'player', words: '还在吗？' } );
+		m.writeAsPlayer( sim, [ v.id ], '还在吗？' );
+		m.stepChat( sim, m.QUIET );
 		const p = m.perceive( sim, v ), got = p.notes.map( ( n ) => n.about ), chars = p.notes.reduce( ( s, n ) => s + n.text.length, 0 );
 		assert.ok( chars <= m.NOTES_READ_MOST, `at most ${ m.NOTES_READ_MOST } characters read (${ chars })` );
 		const order = [ 'stone', 'coconut', w.id, 'shrub', x.id, 'player' ].slice( 0, Math.floor( m.NOTES_READ_MOST / m.NOTE_MOST ) );
@@ -370,22 +378,22 @@ const parts = {
 		assert.ok( a.kept[ 0 ].includes( '今天很平静。' ) && a.kept[ 0 ].indexOf( '今天很平静。' ) < a.kept[ 0 ].indexOf( '# 最近的事' ), 'the diary in the beginning that only grows, before what happened' );
 		// things happen, no new entry: the last beginning read again
 		for ( let k = 0; k < 5; k ++ ) sim.emit( { kind: 'landed', tick: sim.state.systems.clock.tick + k, who: w.id } );
-		const b = write(), was = [ ...a.shared, ...a.kept ], now = [ ...b.shared, ...b.kept ];
+		const b = write(), was = a.kept, now = b.kept;
 		assert.deepEqual( now.slice( 0, was.length - 1 ), was.slice( 0, - 1 ), 'with no new entry, the beginning only grows' );
 		// a note: every beginning as it was, the note among what changes
 		assert.equal( does( m, sim, v, 'note', { about: w.id, text: '她刚来岛上。' } ).ok, true );
 		const c = write();
-		assert.deepEqual( [ c.instructions, c.shared, c.kept.slice( 0, b.kept.length ) ], [ b.instructions, b.shared, b.kept ], 'a note leaves every beginning as it was' );
+		assert.deepEqual( [ c.instructions, c.kept.slice( 0, b.kept.length ) ], [ b.instructions, b.kept ], 'a note leaves every beginning as it was' );
 		assert.ok( c.prompt.includes( '她刚来岛上。' ) && ! c.kept.join( '' ).includes( '她刚来岛上。' ), 'the notes among what changes' );
 		// a new entry: the islander's own beginning changes, nothing before it
 		assert.equal( does( m, sim, v, 'diary', { text: '又来了一个人。' } ).ok, true );
 		const d = write();
-		assert.deepEqual( [ d.instructions, d.shared ], [ c.instructions, c.shared ], 'a new entry changes nothing before the islander\'s own beginning' );
+		assert.deepEqual( d.instructions, c.instructions, 'a new entry changes nothing before the islander\'s own beginning' );
 		assert.ok( d.kept[ 0 ] !== c.kept[ 0 ] && d.kept[ 0 ].includes( '又来了一个人。' ), 'and changes that beginning' );
 		// the forgetting near: told in what changes, never in a beginning
 		while ( v.recent.length <= m.RECENT_STEPS - m.FORGET_AT_ONCE ) sim.emit( { kind: 'jotted', tick: sim.state.systems.clock.tick, who: v.id, text: 'x' } );
 		const f = write(), fade = /最近的事里，到[^\n]*我快要记不住了。/;
-		assert.ok( fade.test( f.prompt ) && ! fade.test( [ f.instructions, ...f.shared, ...f.kept ].join( '\n' ) ), 'the fading among what changes, never in a beginning' );
+		assert.ok( fade.test( f.prompt ) && ! fade.test( [ f.instructions, ...f.kept ].join( '\n' ) ), 'the fading among what changes, never in a beginning' );
 		return 'the diary in the own beginning, notes and fading among what changes';
 
 	},

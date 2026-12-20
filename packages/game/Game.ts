@@ -19,7 +19,6 @@ import { forecastTurns, weatherAt, type ForecastTurn, type WeatherNow } from './
 import { airAt, airForecast, dayAir, dayCurve } from './sim/warmth.ts';
 import type { Chronicle, RecordSave } from './Chronicle.ts';
 import { Session } from './Session.ts';
-import { ISLAND } from './sim/chat.ts';
 import { isAware } from './sim/senses.ts';
 import { locale } from './ui/i18n/i18n.ts';
 import { islandStock } from './sim/stock.ts';
@@ -44,7 +43,7 @@ import type { EntityId, Items } from './sim/types.ts';
 // `weather`, `wind` or `windDir` URL option, the debug panel's weather folder: the app's weather
 // neither on auto nor led), the sky shows that and the rules run on beneath it. Waves, wind and
 // rain keep real time. The player speaks to the islanders through `speak` (Session.speak:
-// the words are written in a chat, sim/chat.ts, and go into the record; the stand-in has no mind
+// heard by them wherever they are, sim/chat.ts, and kept in the record; the stand-in has no mind
 // to answer them). What happened reaches the interface as the simulation's
 // events, which the session hands to whoever listens (`listen`, Session.listen; sim/events.ts),
 // never by watching the state for changes.
@@ -654,8 +653,8 @@ export class Game {
 
 	}
 
-	/** The player speaks: words to some islanders (their ids) or to everyone (Session.speak: written
-	 * in a chat, sim/chat.ts). Null when written, else why not. */
+	/** The player speaks: words to one or more islanders (their ids; none named is everyone) or to
+	 * everyone (Session.speak, sim/chat.ts). Null when held to be said, else why not. */
 	speak( words: string, to: EntityId[] | 'all' ): string | null {
 
 		return this.session.speak( words, to );
@@ -677,11 +676,11 @@ export class Game {
 
 	}
 
-	/** An islander writes in the chat of everyone (its mind's `send`, through the entrance an
-	 * agent's calls take: the debug panel's and the console's). Null when written, else why not. */
+	/** An islander says words to everyone beside it (its mind's `say`, through the entrance an
+	 * agent's calls take: the debug panel's and the console's). Null when said, else why not. */
 	say( id: EntityId, words: string ): string | null {
 
-		const [ result ] = this.session.act( id, [ { tool: 'send', args: { chat: ISLAND, words } } ] );
+		const [ result ] = this.session.act( id, [ { tool: 'say', args: { to: 'all', words } } ] );
 		return result.ok ? null : result.reason;
 
 	}

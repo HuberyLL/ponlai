@@ -14,14 +14,14 @@ import { GO_ON, THINK } from './Reading.ts';
 // - The body is the decision model (Jev.ts). At each decision (the rules say when: sim/senses.ts)
 //   it is asked one question: which of the actions it can do now (sim/activities.ts), going on with
 //   the one in hand where there is one, or thinking. It writes no words. Thinking is one of its
-//   options like any other, and it knows what it is for: it is told that reading the chats, writing
-//   in them, deciding what to do are the brain's, and that a brain that has just thought, with
+//   options like any other, and it knows what it is for: it is told that listening, speaking and
+//   deciding what to do are the brain's, and that a brain that has just thought, with
 //   nothing new since, need not be asked again (Reading.ts `body.role`). The rules never choose for
 //   it and weigh no option above another.
 // - The brain is the language model (Models.ts; each islander's own: types.ts Mind `model`, the
 //   game's DEFAULT_MODEL where none is named). It thinks when the body chooses to, or when the
-//   player writes to the islander (sim/chat.ts), and answers with calls of its tools: write a
-//   message in a chat or react to one, rewrite the intent, disable or enable rows of the action
+//   player speaks to the islander (sim/chat.ts), and answers with calls of its tools: speak or
+//   react to what it heard, rewrite the intent, disable or enable rows of the action
 //   pool, rewrite a document, write in its diary or merge its days, write a note; or none. It never
 //   moves the body: what it means the body to do it writes in the intent, which the body reads at
 //   every decision.

@@ -19,9 +19,10 @@
 // - words: each registered need, state, cause of death, item, document, attribute and kind of action
 //   in the pool has its words in each language.
 // - back: every option the body may answer with is told apart from the others and comes back as the
-//   game's own id; every name the brain may answer with (the chat it writes in, whom it names in it,
-//   what a message carries, a document, a row of the pool) comes back as the game's own; a name made
-//   up goes through and is refused; one far off is named all the same; the dead are told as dead.
+//   game's own id; every name the brain may answer with (whom it speaks to, everyone near among
+//   them, whom it reacts to and how, a document, a row of the pool) comes back as the game's own; a
+//   name made up goes through and is refused; one far off is named all the same; the dead are told
+//   as dead.
 // - options: the body reads the intent word for word, first; thinking is always an option, going on
 //   with what is in hand only where there is something in hand; the brain reads the intent, what it
 //   disabled by name and the body's options, what is in hand first.
@@ -72,11 +73,12 @@ const FAULTS = [
 	[ 'words', 'sim/content/condition.ts', 'id: \'chilled\'', 'id: \'clammy\'', /no words for/ ],
 	[ 'words', 'sim/content/actions.ts', 'id: \'unload\', args: [ \'item\' ],', 'id: \'drop\', args: [ \'item\' ],', /no words for/ ],
 	[ 'back', 'brain/Reading.ts', 'for ( let n = 2; named.has( name ); n ++ ) name = this.words.t( \'build.copy\', { name: this.activity( c.does, c.args ), n } );', '', /told apart/ ],
-	[ 'back', 'brain/Reading.ts', 'given.chat = back( t.chats(), given.chat );', 'given.chat = String( given.chat );', /sent to/ ],
+	[ 'back', 'brain/Reading.ts', '[ ...new Set( to.map( ( name ) => back( persons, name ) ) ) ]', 'to', /speaks to/ ],
+	[ 'back', 'brain/Reading.ts', 'given.to = back( persons, given.to );', '', /reacts to/ ],
 	[ 'back', 'brain/Reading.ts', 'given.document = back( documents, given.document );', 'given.document = String( given.document );', /writes/ ],
 	[ 'back', 'brain/Reading.ts', 'given.rows = given.rows.map( ( row ) => back( rows, row ) );', 'given.rows = given.rows;', /comes back as its key/ ],
 	[ 'back', 'brain/Reading.ts', '.filter( ( [ , value ] ) => value !== null )', '', /left empty/ ],
-	[ 'back', 'brain/Reading.ts', '		for ( const [ name, id ] of this.persons() ) out.set( name, id );\n', '', /far off/ ],
+	[ 'back', 'brain/Reading.ts', 'return new Map( Object.keys( this.p.names ).filter(', 'return new Map( this.p.seen.filter( ( s ) => s.kind === \'person\' ).map( ( s ) => s.place ).filter(', /far off/ ],
 	[ 'options', 'brain/Reading.ts', '[ fields.intent ]: p.mind.intent || t.say( \'empty\' )', '[ fields.intent ]: t.say( \'empty\' )', /intent word for word/ ],
 	[ 'options', 'brain/Reading.ts', 'if ( inHand ) criteria[ goOn ] = t.say( \'body.goOnNote\', { activity: t.activity( inHand.does, inHand.args ) } );', 'criteria[ goOn ] = \'\';', /only with something in hand/ ],
 	[ 'options', 'brain/Reading.ts', 'criteria[ think ] = t.say( \'body.thinkNote\' );', '', /thinking is always/ ],
@@ -92,15 +94,15 @@ const FAULTS = [
 	[ 'telling', 'brain/Reading.ts', 'this.phrase( r.event ) || this.thoughtWords( r ) ) )', 'this.phrase( r.event ) || this.stateWords( r.event ) || this.thoughtWords( r ) ) )', /own last step/ ],
 	[ 'telling', 'brain/Reading.ts', 'return told.map( ( r ) => this.line(', 'return told.slice( - BODY_RECENT ).map( ( r ) => this.line(', /own last step/ ],
 	[ 'telling', 'brain/Reading.ts', 'case \'finished\': return e.who === me ? this.say( \'did.one\', { step: this.step( e ) } ) : \'\';', 'case \'finished\': return \'\';', /own last step/ ],
-	[ 'telling', 'brain/Reading.ts', 'const what = ISLAND_POSTS.has( e.kind ) ? \'\' : this.phrase( e );', 'const what = ISLAND_POSTS.has( e.kind ) ? \'\' : this.phrase( e ) || this.stateWords( e );', /told once/ ],
+	[ 'telling', 'brain/Reading.ts', '			const what = this.phrase( e );', '			const what = this.phrase( e ) || this.stateWords( e );', /told once/ ],
 	[ 'telling', 'brain/Reading.ts', 'const change = [ ...this.p.recent ].reverse().find(', 'const change = this.p.recent.find(', /told once/ ],
 	[ 'telling', 'brain/Reading.ts', 'lines.push( this.say( \'table.people\', { verbs: this.list( rows.get( [ ...people ][ 0 ] ) ?? [] ) } ) );', 'lines.push( this.say( \'table.row\', { name: this.people( [ ...people ].filter( ( id ) => id !== this.p.self.id && ! this.p.dead.includes( id ) ) ), verbs: this.list( rows.get( [ ...people ][ 0 ] ) ?? [] ) } ) );', /opening is the same/ ],
 	[ 'telling', 'brain/Reading.ts', 'leader: player, ', 'leader: t.say( \'brain.player\', { player } ), ', /who the player is/ ],
 	[ 'telling', 'brain/Reading.ts', 'maybe.length > 0 ? this.say( \'happened.maybe\'', 'false ? this.say( \'happened.maybe\'', /may have meant/ ],
 	[ 'asking', 'brain/Brain.ts', 'return id === THINK ? { mind: \'think\' } : id === GO_ON', 'return id === GO_ON', /thinking chosen/ ],
 	[ 'asking', 'brain/Brain.ts', 'this.failures.delete( model );', '', /forgiven/ ],
-	[ 'keys', 'brain/Reading.ts', '{ everyone: t.say( \'chat.everyone\' ), player } )', '{ everyone: t.now(), player } )', /begins the same/ ],
-	[ 'keys', 'brain/Models.ts', 'shared.length - 1 - LOOK_BACK, ', '', /marked to be kept/ ],
+	[ 'keys', 'brain/Reading.ts', '{ everyone: t.say( \'everyone\' ), player } )', '{ everyone: t.now(), player } )', /begins the same/ ],
+	[ 'keys', 'brain/Models.ts', 'kept.length - 1 - LOOK_BACK, ', '', /marked to be kept/ ],
 	[ 'keys', 'brain/Models.ts', 'content: instructions, ...KEPT', 'content: instructions', /marked to be kept/ ],
 	[ 'keys', 'brain/Models.ts', 'text, ...marked.has( i ) && KEPT', 'text', /marked to be kept/ ],
 	[ 'keys', 'brain/Models.ts', ', baseURL: ADDRESSES.anthropic', '', /a key goes to elsewhere/ ],
@@ -150,7 +152,7 @@ const parts = {
 
 				const decide = r.wordsReading.decide( p ).request, write = r.wordsReading.write( p, [ 'think' ] ), heard = r.wordsReading.write( p, [ 'spoken-to' ] );
 				// (what was said and written is someone's own, whatever is in it)
-				let all = [ ...Object.entries( decide.state ).flat(), ...Object.values( decide.questions ).flatMap( ( q ) => [ q.instructions, ...Object.entries( q.criteria ).flat() ] ), heard.prompt.split( '\n\n' ).at( - 1 ), write.instructions, ...write.shared, ...write.kept, write.prompt, ...JSON.stringify( write.tools ).matchAll( /"(?:description)":"([^"]*)"|"enum":\[([^\]]*)\]/g ).map( ( m ) => m[ 1 ] ?? m[ 2 ] ) ].filter( Boolean ).join( '\n' );
+				let all = [ ...Object.entries( decide.state ).flat(), ...Object.values( decide.questions ).flatMap( ( q ) => [ q.instructions, ...Object.entries( q.criteria ).flat() ] ), heard.prompt.split( '\n\n' ).at( - 1 ), write.instructions, ...write.kept, write.prompt, ...JSON.stringify( write.tools ).matchAll( /"(?:description)":"([^"]*)"|"enum":\[([^\]]*)\]/g ).map( ( m ) => m[ 1 ] ?? m[ 2 ] ) ].filter( Boolean ).join( '\n' );
 				for ( const words of spoken ) all = all.replaceAll( `“${ words }”`, '' ).replaceAll( `"${ words }"`, '' ).replaceAll( words, '' );
 				for ( const name of [ ...names, sim.state.systems.names.player, sim.state.systems.names.people, sim.state.systems.names.island ] ) all = all.replaceAll( name, '' );
 				const line = ( at ) => all.slice( Math.max( 0, at - 30 ), at + 30 ).replaceAll( '\n', ' / ' );
@@ -172,7 +174,7 @@ const parts = {
 
 				look( p );
 				const other = p.self.id === b.id ? a.id : b.id;
-				return [ { tool: 'send', args: { chat: r.directId( p.self.id ), words: spoken[ 1 ] } }, { tool: 'send', args: { chat: r.ISLAND, words: spoken[ 1 ], at: [ other ] } }, { tool: 'react', args: { message: 1, reaction: 'like' } }, { tool: 'intend', args: { text: spoken[ 1 ] } }, { tool: 'disable', args: { rows: [ 'chest1 deposit', 'shrub' ] } }, { tool: 'write', args: { document: 'self', text: spoken[ 1 ] } } ];
+				return [ { tool: 'say', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { tool: 'say', args: { to: [ other ], words: spoken[ 1 ] } }, { tool: 'say', args: { to: 'all', words: spoken[ 1 ] } }, { tool: 'react', args: { to: 'player', reaction: 'nod' } }, { tool: 'intend', args: { text: spoken[ 1 ] } }, { tool: 'disable', args: { rows: [ 'chest1 deposit', 'shrub' ] } }, { tool: 'write', args: { document: 'self', text: spoken[ 1 ] } } ];
 
 			} } );
 			const marks = [ 'pine', 'bamboo' ].flatMap( ( kind ) => sim.resources.list.filter( ( x ) => x.kind === kind ).slice( 0, 2 ) );
@@ -254,13 +256,12 @@ const parts = {
 		assert.equal( Object.keys( r.wordsReading.decide( { ...p, can: [ p.can[ 0 ], { ...p.can[ 0 ] } ] } ).request.questions.next.criteria ).length, 3, 'two that read alike are told apart' );
 		const calls = ( tool, args, seen = p ) => r.wordsReading.calls( seen, [ { tool, args } ] )[ 0 ];
 		const put = ( tool, args ) => r.act( sim, a.id, [ calls( tool, args ) ], 'mind' )[ 0 ];
-		// the chat it writes in, whom it names and what it carries
-		const { tools: { write, send, react } } = r.wordsReading.write( p, [] ), island = p.called.island;
-		assert.deepEqual( send.schema.properties.chat.enum.map( ( name ) => calls( 'send', { chat: name, words: 'x' } ).args.chat ), [ r.ISLAND, r.directId( a.id ) ], 'words sent to a chat by its name go to it' );
-		for ( const [ at, to ] of [ [ [ b.name ], [ b.id ] ], [ b.name, [ b.id ] ], [ [ p.called.player, b.name ], [ 'player', b.id ] ], [ [ lookup( 'islander.chat.everyone' ) ], 'all' ], [ [], undefined ] ] ) assert.deepEqual( calls( 'send', { chat: island, words: 'x', at } ).args.at, to, `naming ${ JSON.stringify( at ) } names ${ JSON.stringify( to ) }` );
-		assert.equal( calls( 'send', { chat: island, words: 'x', with: b.name } ).args.with, b.id, 'a message carries someone by name' );
-		assert.deepEqual( calls( 'send', { chat: island, words: 'x', at: null, with: '' } ), { tool: 'send', args: { chat: r.ISLAND, words: 'x' } }, 'an argument left empty is left out' );
-		assert.deepEqual( react.schema.properties.reaction.enum.map( ( name ) => calls( 'react', { message: '#1', reaction: name } ).args ), r.reactionKinds().map( ( k ) => ( { message: 1, reaction: k.id } ) ), 'a reaction by its name is its kind' );
+		// whom it speaks to, whom it reacts to and how
+		const { tools: { write, react } } = r.wordsReading.write( p, [] );
+		for ( const [ to, back ] of [ [ [ b.name ], [ b.id ] ], [ b.name, [ b.id ] ], [ [ p.called.player, b.name ], [ 'player', b.id ] ], [ [ lookup( 'islander.everyone' ) ], 'all' ], [ [ b.name, b.name ], [ b.id ] ] ] ) assert.deepEqual( calls( 'say', { words: 'x', to } ).args.to, back, `speaking to ${ JSON.stringify( to ) } speaks to ${ JSON.stringify( back ) }` );
+		assert.deepEqual( calls( 'say', { words: 'x', to: [ b.name ], note: null } ), { tool: 'say', args: { words: 'x', to: [ b.id ] } }, 'an argument left empty is left out' );
+		assert.deepEqual( calls( 'react', { to: p.called.player, reaction: react.schema.properties.reaction.enum[ 0 ] } ).args.to, 'player', 'it reacts to someone by name' );
+		assert.deepEqual( react.schema.properties.reaction.enum.map( ( name ) => calls( 'react', { to: b.name, reaction: name } ).args ), r.reactionKinds().map( ( k ) => ( { to: b.id, reaction: k.id } ) ), 'a reaction by its name is its kind, to whom it reacts to by name' );
 		// a document
 		for ( const document of write.schema.properties.document.enum ) assert.ok( put( 'write', { document, text: 'x' } ).ok, `he writes ${ document }` );
 		assert.deepEqual( Object.values( a.mind.documents ), [ 'x', 'x', 'x' ], 'each of the three' );
@@ -275,14 +276,13 @@ const parts = {
 		}
 		a.mind.disabled = [];
 		// made up, refused
-		for ( const [ tool, args ] of [ [ 'write', { document: 'nonsense', text: 'x' } ], [ 'send', { chat: 'nonsense', words: 'x' } ], [ 'send', { chat: island, words: 'x', at: [ 'nonsense' ] } ], [ 'react', { message: 1, reaction: 'nonsense' } ], [ 'dance', {} ], [ 'send', 'x' ], [ 'send', null ] ] ) assert.equal( put( tool, args ).ok, false, `${ tool } ${ JSON.stringify( args ) } is refused` );
+		for ( const [ tool, args ] of [ [ 'write', { document: 'nonsense', text: 'x' } ], [ 'say', { words: 'x', to: [ 'nonsense' ] } ], [ 'say', { words: 'x' } ], [ 'react', { to: b.name, reaction: 'nonsense' } ], [ 'dance', {} ], [ 'say', 'x' ], [ 'say', null ] ] ) assert.equal( put( tool, args ).ok, false, `${ tool } ${ JSON.stringify( args ) } is refused` );
 		// the dead are told as dead, and one far off is named all the same
 		a.knownDead = [ c.id ];
 		b.pos = { x: a.pos.x + 500, z: a.pos.z };
 		const off = r.perceive( sim, a ), read = r.wordsReading.write( off, [] );
 		assert.ok( read.kept[ 0 ].includes( `${ c.name }（${ c.sex === 'male' ? '男的' : '女的' }）` ) && ! read.prompt.includes( `看不见${ c.name }` ), 'the dead are told as dead' );
-		const far = calls( 'send', { chat: island, words: 'x', at: [ b.name ], with: b.name }, off ).args;
-		assert.deepEqual( [ far.at, far.with ], [ [ b.id ], b.id ], 'one far off is named and carried all the same' );
+		assert.deepEqual( calls( 'say', { words: 'x', to: [ b.name ] }, off ).args.to, [ b.id ], 'one far off is named all the same' );
 		return `${ names.length } options and ${ keys.size } rows of the pool, each back as its own id`;
 
 	},
@@ -366,7 +366,7 @@ const parts = {
 		// what another did with what is everyone's, in sight: kept, with its numbers
 		sim.emit( { kind: 'outcome', tick: tick(), who: b.id, call: { tool: 'do', args: { action: 'deliver', place: chest.id, item: 'branch' } }, outcome: 'done', result: { ok: true }, moved: { [ b.id ]: { branch: - 2 } } } );
 		sim.step( 60 );
-		r.writeAsPlayer( sim, r.directId( a.id ), { words: '好' } );
+		r.writeAsPlayer( sim, [ a.id ], '好' );
 		r.stepChat( sim, r.QUIET );
 		const before = reading().kept, saw = before.find( ( line ) => line.includes( fixed( 'saw.deliver' ) ) );
 		assert.ok( saw && saw.includes( b.name ) && saw.includes( count( 'branch', 2 ) ), `what another brought to a site in sight is a line of what happened, with its numbers (${ before.join( '' ) })` );
@@ -518,18 +518,23 @@ const parts = {
 		const { request, ids } = r.wordsReading.decide( p ), next = Object.keys( request.questions.next.criteria )[ 0 ];
 		reply = { status: 200, body: { model: r.JEV, answers: { next: { choice: next, probabilities: {} } }, usage: { input_tokens: 5, output_tokens: 1 } } };
 		assert.deepEqual( await brain.choose( p, a.id ), ids.get( next ) === r.THINK ? { mind: 'think' } : { id: ids.get( next ) } );
-		reply = { status: 200, body: { id: 'm', type: 'message', role: 'assistant', model: 'm', content: [ { type: 'tool_use', id: 't', name: 'send', input: { chat: p.called.island, words: 'x' } } ], stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 5, output_tokens: 1 } } };
-		assert.deepEqual( await brain.think( { ...p, mind: { ...p.mind, model: 'anthropic:claude-haiku-5-5' } }, a.id, [] ), [ { tool: 'send', args: { chat: r.ISLAND, words: 'x' } } ] );
+		reply = { status: 200, body: { id: 'm', type: 'message', role: 'assistant', model: 'm', content: [ { type: 'tool_use', id: 't', name: 'say', input: { to: [ p.called.player ], words: 'x' } } ], stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 5, output_tokens: 1 } } };
+		assert.deepEqual( await brain.think( { ...p, mind: { ...p.mind, model: 'anthropic:claude-haiku-5-5' } }, a.id, [] ), [ { tool: 'say', args: { to: [ 'player' ], words: 'x' } } ] );
 		assert.equal( told.length, 2 );
 		// what is read again costs little: the same beginning at another moment, its beginnings marked:
-		// the instructions, the chat of everyone (its last block, and one far enough before it that a
-		// waking after more messages still finds the mark), his own beginning; never what changes
-		for ( let n = 0; n < 24; n ++ ) r.writeAsIslander( sim, sim.state.villagers[ 1 ], r.ISLAND, { words: `w${ n }` } );
+		// the instructions, his own beginning (its last block, and one far enough before it that a
+		// waking after many more lines still finds the mark); never what changes
+		for ( let n = 0; n < 24; n ++ ) {
+
+			r.writeAsPlayer( sim, [ a.id ], `w${ n }` );
+			r.stepChat( sim, r.QUIET );
+
+		}
 		const beginning = async ( seen ) => {
 
 			await brain.think( { ...seen, mind: { ...seen.mind, model: 'anthropic:claude-haiku-5-5' } }, a.id, [ 'think' ] );
-			const { tools, system, messages } = JSON.parse( sent ), blocks = messages[ 0 ].content, shared = r.wordsReading.write( seen, [ 'think' ] ).shared.length;
-			return { text: JSON.stringify( [ tools, system, blocks[ 0 ] ] ), shared, marks: [ system.at( - 1 ), ...blocks ].map( ( x, i ) => x.cache_control?.type ? i - 1 : null ).filter( ( i ) => i !== null ), last: blocks.length - 1 };
+			const { tools, system, messages } = JSON.parse( sent ), blocks = messages[ 0 ].content;
+			return { text: JSON.stringify( [ tools, system, blocks[ 0 ] ] ), marks: [ system.at( - 1 ), ...blocks ].map( ( x, i ) => x.cache_control?.type ? i - 1 : null ).filter( ( i ) => i !== null ), last: blocks.length - 1 };
 
 		};
 		const before = await beginning( r.perceive( sim, a ) );
@@ -539,7 +544,7 @@ const parts = {
 		a.pos = { x: a.pos.x + 30, z: a.pos.z };
 		const after = await beginning( r.perceive( sim, a ) );
 		assert.equal( after.text, before.text, 'what a waking reads begins the same from one moment to another' );
-		assert.deepEqual( after.marks, [ - 1, after.shared - 16, after.shared - 1, after.last - 1 ], 'what stays the same is marked to be kept, and what changes is not' );
+		assert.deepEqual( after.marks, [ - 1, after.last - 16, after.last - 1 ], 'what stays the same is marked to be kept, and what changes is not' );
 		assert.ok( ! JSON.stringify( told ).includes( KEY ), 'a recording holds the key' );
 		return 'the decision model and three vendors, each refused twice and cut off once, quoting the key';
 

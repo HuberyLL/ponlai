@@ -66,8 +66,8 @@ weather, a few people on a small island grow into many, who are ever harder to l
   population with accidents left out: the life the body was born with
   (`packages/game/sim/life.ts`). The island's record notes the death and its cause.
 - A game starts with three grown islanders: a man, a woman and one of either, 20 to 35 years old.
-- They live among each other: they write to each other and the player in chats, hand each other
-  things and follow one another ([People](#people), [Chats](#chats)).
+- They live among each other: they speak to those near them and to the player, hand each other
+  things and follow one another ([People](#people), [Speaking](#speaking)).
 
 ## The body
 
@@ -324,8 +324,8 @@ the same sentence to the player and to the models.
 The other islanders are part of the world, like places, and have no action of their own. A person
 is a place that moves, and offers its options to whoever stands beside them.
 
-- **Talking**: islanders talk in chats, wherever they are ([Chats](#chats)). Words are the only way
-  to ask, agree or refuse; nothing else needs the other's consent.
+- **Talking**: islanders speak to those who can hear them ([Speaking](#speaking)). Words are the
+  only way to ask, agree or refuse; nothing else needs the other's consent.
 - **Seeing**: someone near (15 m) shows whether their hands are full, and so what they could take
   one more of.
 - **Giving**: `do( give )` beside someone hands them items from the bag. A giver gives only what
@@ -336,48 +336,50 @@ is a place that moves, and offers its options to whoever stands beside them.
   for the hours asked, or until a new action replaces it or the one followed is gone. An islander
   who chooses to follow someone does so until that person comes to rest.
 
-### Chats
+### Speaking
 
-The islanders and the player write to each other in chats (`packages/game/sim/chat.ts`), wherever
-they are; no word is said aloud.
+The islanders speak out loud, and the player speaks to them from anywhere
+(`packages/game/sim/chat.ts`).
 
-- **The chats**: the chat of everyone, named after the island (a new game names it 蓬莱), which every
-  living islander and the player are in; and the player's own chat with each islander, made by its
-  first message.
-- **A message**: up to 500 characters of words, and may name islanders in its chat or everyone, and
-  carry one thing: an islander, a kind of item, or a place or building (which the interface can
-  find). A message that only names someone is a nudge. Messages are numbered in the order written,
-  across every chat. Any member may react to a message with one of a few registered kinds (like,
-  love, laugh, wow, sad); a reaction reaches nobody.
-- **What the island posts**: what everyone is to know is a message of the island's in the chat of
-  everyone: a blueprint placed, a mark set or taken back, a building set up or stopped, a death.
-- **Reading**: each islander has read a chat up to a message. A chat is read as its last 160
-  messages at most, from a point that moves 80 at a time, and keeps 320 at most.
-- **The player's words** wait while the player types and until three game minutes after the last,
-  then come together, so a burst of messages is read as one.
+- **Who hears an islander**: the other islanders awake within 15 m of it. Nobody farther hears it,
+  and nobody asleep. To tell someone far off, an islander walks over or has someone pass it on.
+- **Whom it speaks to**: always someone: one or more of those who hear it now, everyone near at
+  once, or the player, who hears every word said to them wherever the islander is. There are no
+  words to nobody; alone, an islander can speak only to the player. Someone it names who cannot
+  hear it now does not hear the words; words that nobody it named can hear are not said, and the
+  islander keeps that it did not say them.
+- **A line**: up to 500 characters, said at once; it takes nothing from what the body is doing.
+  Lines are numbered in the order said. Everyone in earshot hears it, those it was said to and
+  those who only overhear, and each keeps it among their recent events, with whom it was said to.
+- **A reaction**: one of a few registered kinds (a nod, a shake of the head, a smile, a frown), to
+  the last line someone said that the one reacting heard, while that someone still hears it (or is
+  the player). Those in earshot see it; it has nobody decide.
+- **The player's words** go to one or more islanders the player names, or, naming nobody, to
+  everyone, wherever they are. A word without words is a nudge. They wait while the player types
+  and until three game minutes after the last, then come together, so a burst of lines is heard as
+  one.
 
-When the rules have an islander know a chat holds something, and when its mind writes:
+When an islander knows that someone spoke, and when its mind thinks:
 
-- A message in a chat reaches those in it who are awake, not its writer. The player's message to
-  an islander, in their own chat or naming them or everyone, and a nudge, has that islander's mind
-  think at once. Any other message, an islander's that names them and the island's posts included,
-  has the body decide; the body reads only how many it has not read, from whom, and whether one
-  names it, never their words, and may choose to think.
-- Someone asleep knows of nothing and does not think; what comes meanwhile waits unread, and the
-  body decides once it wakes. A body asked while asleep (woken by cold or thirst) that chooses to
-  think wakes up to do so.
-- One mind at a time writes in a chat another islander is in, so the next reads what the one before
-  wrote. Those waiting take turns: those the player wrote to first (several named by one message in
-  an order drawn from the game's seed), then the others in the order they began to wait. One whose
-  turn came to nothing keeps its place; one who falls asleep waiting leaves the queue. A body whose
-  mind waits decides as ever; only while its mind thinks does it make no new choice.
-- A mind reads every chat it is in as it begins, and knows of a death the island posted there; once
-  its answer is acted on, it has read what was there when it began. Someone's message that comes
-  in any of its chats while it writes drops what it wrote, and it reads again for the same reasons;
-  what the island posts and a reaction drop nothing. An answer that fails leaves the chats unread.
-- A place a message carries is named as it was told apart when the message was written.
-- What a mind meant to do as it wrote goes with its messages for the player, where it changed its
-  intent in the same thought; no islander reads it.
+- An islander's words have those spoken to and those who overheard decide, not the speaker. The
+  body never reads the words: only that someone spoke to it, or beside it to someone else. On
+  recorded decisions of an idle body, words overheard had it choose to think about as often as
+  nothing new did, and words said to it nearly always, so the body sifts what it overhears itself.
+- The player's words, and a nudge, have the mind of each islander they are for think at once,
+  wherever it is; several named by one line think in an order drawn from the game's seed. An
+  islander without a mind has its body decide instead.
+- Someone asleep hears nothing, the player's words included, and is not told of them on waking. A
+  body asked while asleep (woken by cold or thirst) that chooses to think wakes up to do so.
+- One mind at a time thinks among islanders who hear each other, so the next hears what the one
+  before said; minds out of each other's earshot think at the same time. Those waiting take turns:
+  those the player spoke to first, then the others in the order they began to wait. One whose turn
+  came to nothing keeps its place; one who falls asleep waiting leaves the queue. A body whose mind
+  waits decides as ever; only while its mind thinks does it make no new choice.
+- Words said to a mind while it thinks drop what it thought, and it thinks again for the same
+  reasons; words it only overheard and a reaction drop nothing.
+- For each line the game keeps who said it, to whom, when, where and who heard it; the record keeps
+  the words too. For each thought it keeps that it thought, and, at the same moment, what came of
+  it: its words, its intent, the rows it disabled or enabled, what it wrote.
 
 ### Building
 
@@ -530,31 +532,31 @@ An islander perceives what a person would, not the world's state:
 - **the body**: the needs and health as numbers, how warm they feel as a word (freezing, chilly,
   comfortable, warm, overheated), the states they are in, the bag's contents, what it weighs and
   what they can carry (kilograms to a tenth), and what they are doing.
+- **earshot**: the other islanders who hear it now, those it can speak to beside the player.
 - **the time**: the day and the time of day.
 
 ### What reaches an islander
 
 What happens reaches an islander by one of five ways (`packages/game/sim/senses.ts`): it is their
-own (their body, what they were doing), it is handed to them, it is written in their chat with the
-player, it happens in sight (20 m), or everyone knows it (what the player places and marks). Each is
-kept in their recent events, about a day of them (240); past that the oldest 40 go together. Once
-that is fewer than 40 events away, their mind reads up to what time the events that go next reach;
-it is only told, and nobody thinks for it. Some have their body decide again
-([When the body decides](#when-the-body-decides)). The chat of everyone is read as a chat, not kept
-as events ([Chats](#chats)).
+own (their body, what they were doing), it is handed to them, they hear it (words, a reaction:
+[Speaking](#speaking)), it happens in sight (20 m), or everyone knows it (what the player places and
+marks). Each is kept in their recent events, about a day of them (240); past that the oldest 40 go
+together. Once that is fewer than 40 events away, their mind reads up to what time the events that
+go next reach; it is only told, and nobody thinks for it. Some have their body decide again ([When
+the body decides](#when-the-body-decides)).
 
 - What others did in sight with what is everyone's (a store, a fire, a site, a hand-over) is kept,
   with its numbers.
 - An event keeps how its places were told apart when it happened (which of several of a kind,
   whether a site), so what was told of it reads the same later.
 
-- Someone asleep sees and reads nothing, the player's words included; their own body still wakes
+- Someone asleep sees and hears nothing, the player's words included; their own body still wakes
   whoever decides for them, and waking is told.
 - A need reaches them as it crosses the line where it starts to harm their work, not as it falls.
 - Whose death they perceived they know for good. Of one whose death nobody near them saw, they know
   only that they cannot see them.
-- The player's words reach those they are for wherever they are ([Chats](#chats)). They stay
-  unread until the islander's mind has answered, whatever else happens.
+- The player's words reach those they are for wherever they are ([Speaking](#speaking)). Their mind
+  thinks them over until it has answered, whatever else happens.
 
 ### The mind
 
@@ -578,16 +580,16 @@ Each islander keeps, and the save with them (`packages/game/sim/mind.ts`):
 - Notes: a line or two, up to 100 characters, of one person (an islander or the player), place or
   thing each; writing one again replaces it, writing it empty strikes it out, even once what it is
   of is gone; a new note of the dead, or of what a note was of and is gone, is refused as such. The
-  mind reads a note only while what it is of is at hand: the person in sight, writing a message it
-  has not read yet or named in one, the place stood at (a resource of the land by its kind too),
-  the thing carried or one it can do something with where it stands. It reads at most 400
-  characters of notes at once: first those at hand, nearest first whatever they are (as near, the
-  latest written first), then those in what it has still to read, the latest message first.
+  mind reads a note only while what it is of is at hand: the person in sight, or one who spoke to it
+  since its mind last thought (the player among them), the place stood at (a resource of the land by
+  its kind too), the thing carried or one it can do something with where it stands. It reads at most
+  400 characters of notes at once: first those at hand, nearest first whatever they are (as near,
+  the latest written first), then those who spoke to it, the latest first.
 
 What does not fit is not kept, the old text stands, and the islander knows it. Nothing chooses what
 they write down or when: what they did not write down goes with their recent events.
 
-Only a mind writes messages, intends, writes documents, its diary and notes, and changes the pool.
+Only a mind speaks, intends, writes documents, its diary and notes, and changes the pool.
 The player reads all of it and changes none of it.
 
 ### When the body decides
@@ -597,21 +599,21 @@ These rules decide when the body is asked which action to do, and nothing else
 rules' to say.
 
 - Anything of the world reaches it ([What reaches an islander](#what-reaches-an-islander)): seen,
-  handed to it, or known to everyone while it is awake. Among them: a message in one of its chats
-  ([Chats](#chats)); its body crossing a line (a state began or ended, a need fell to its
-  critical line); the player marking something, taking a mark back or setting out a building; a
-  building set up, starting or stopping; someone landing or dying; a building in sight running low
-  (a facility whose kind names hours, below them: a fire with less fuel than lasts an hour). Running
-  low is told once as it crosses that line, and again only after it was filled to the line or above
-  and burnt below it again.
+  handed to it, heard, or known to everyone while it is awake. Among them: words another islander
+  said to it or beside it ([Speaking](#speaking)); its body crossing a line (a state began or ended,
+  a need fell to its critical line); the player marking something, taking a mark back or setting out
+  a building; a building set up, starting or stopping; someone landing or dying; a building in sight
+  running low (a facility whose kind names hours, below them: a fire with less fuel than lasts an
+  hour). Running low is told once as it crosses that line, and again only after it was filled to the
+  line or above and burnt below it again.
 - Its action ended, done or failed (not when it broke it off itself for another).
 - Its mind came back from thinking.
 - It has nothing under way.
 
 What reaches it and is kept only, never asked about: what others do in sight with what is
-everyone's (storing, taking out, adding fuel, delivering, handing to another), its own messages and
-writing, what its mind did, and the player's words to it, which go to its mind. It never reads what
-is written in the chats.
+everyone's (storing, taking out, adding fuel, delivering, handing to another), a reaction, what its
+mind did (its own words included), and the player's words to it, which go to its mind. It never
+reads the words themselves.
 
 It is never asked while its mind thinks: then it goes on with what it has in hand. While its mind
 waits for its turn, it is asked as ever. An answer that
@@ -622,7 +624,7 @@ not be done is asked again a game minute later. A mind that gives no answer is a
 minute later, then twice as long each time, at most a game hour apart, and the islander remembers
 once for the run that its mind went blank; meanwhile the body decides as usual.
 
-Its mind thinks for two reasons only: the player wrote to it, or the body chose to think.
+Its mind thinks for two reasons only: the player spoke to it, or the body chose to think.
 
 ### The brain
 
@@ -630,11 +632,13 @@ The brain that decides for the islanders (`packages/game/brain/`) is two models.
 decision model: at each decision it is asked one question, which of the actions it can do now,
 going on with the one in hand, or thinking, and it reads what it means to do, the last few things
 that happened and how things are now. The mind is a language model, asked when the body chooses to
-think or when the player writes to the islander; it answers with calls of its tools: write a message
-in a chat or react to one, rewrite what it means to do, disable or enable rows of its action pool,
-rewrite a document, write in its diary or merge its days, write a note. It reads the chat of
-everyone as every islander reads it, word for word, so the vendor can keep it for all of them. Each
-islander may have a language model of their own.
+think or when the player speaks to the islander; it answers with calls of its tools: speak, to
+one or more of those who hear it, everyone near or the player, react to what someone just said,
+rewrite what it means to do, disable or enable rows of its action pool, rewrite a document, write
+in its diary or merge its days, write a note. It reads who hears it now, and every line it heard
+with whom it was said to. What it reads first is the same for every islander, word for word, and
+then its own beginning, which only grows, so the vendor can keep both. Each islander may have a
+language model of their own.
 
 - Nothing in the code prefers one action to another, and no rule chooses for the islander.
 - Everything the models read is in the first person, in the islander's own words and the language
