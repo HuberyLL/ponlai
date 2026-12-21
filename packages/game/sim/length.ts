@@ -10,11 +10,20 @@ import type { Sim } from './Sim.ts';
 /** the most a text holds, by how its language is counted */
 export interface Most { characters: number; words: number }
 
+/** What a language (a tag: zh-CN) is counted in. */
+export const countedBy = ( language: string ): keyof Most => language.startsWith( 'zh' ) ? 'characters' : 'words';
+
+/** How long a text is, as its language is counted. */
+export function lengthOf( language: string, text: string ): number {
+
+	return countedBy( language ) === 'characters' ? Array.from( text ).length : ( text.match( /\p{Script=Han}|[^\s\p{Script=Han}]+/gu ) ?? [] ).length;
+
+}
+
 /** Why a text is too long (what it holds, and how much this has), or null where it fits. */
 export function tooLong( sim: Sim, text: string, most: Most ): string | null {
 
-	const by = sim.state.systems.language.tag.startsWith( 'zh' ) ? 'characters' : 'words';
-	const n = by === 'characters' ? Array.from( text ).length : ( text.match( /\p{Script=Han}|[^\s\p{Script=Han}]+/gu ) ?? [] ).length;
+	const language = sim.state.systems.language.tag, by = countedBy( language ), n = lengthOf( language, text );
 	return n > most[ by ] ? `holds ${ most[ by ] } ${ by }, and this has ${ n }` : null;
 
 }

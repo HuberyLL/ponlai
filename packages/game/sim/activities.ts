@@ -33,13 +33,14 @@ import type { ActionResult, ActivityState, Items, Villager } from './types.ts';
 //
 // Carrying out (`stepActivity`, each tick the islander stands idle at one): the kind's `step` says
 // what comes next from where the world truly stands, so a chest believed full and found empty is
-// found out there. One step a tick runs. One that could not be done is asked about once more: a
-// step that then differs gets round it, the same one again, or MISSES in a row, ends the action as
-// could not be done, with the step's reason. An action ends done, failed or interrupted, each an
-// event (events.ts `finished`, with what came into the bag and went out of it, and when it began);
-// its state is the islander's (Villager.activity), saved, so a loaded game goes on with it. One
-// over in an instant (a thing put down) has the next asked for only PACE game seconds after it
-// began, so an agent that picks such things without end is not asked without end.
+// found out there. One step a tick runs, and an action whose last step is done at once ends with it,
+// before what came of it is told (Sim.ts `emitResult`). One that could not be done is asked about
+// once more: a step that then differs gets round it, the same one again, or MISSES in a row, ends
+// the action as could not be done, with the step's reason. An action ends done, failed or
+// interrupted, each an event (events.ts `finished`, with what came into the bag and went out of it,
+// and when it began); its state is the islander's (Villager.activity), saved, so a loaded game goes
+// on with it. One over in an instant (a thing put down) has the next asked for only PACE game
+// seconds after it began, so an agent that picks such things without end is not asked without end.
 
 /** the least time from setting out on one thing to being asked for the next (game seconds: a second
  * on screen) */
@@ -179,6 +180,11 @@ export function stepActivity( sim: Sim, body: Villager ): void {
 	}
 
 	doing.ran = true;
-	run( sim, body, step.tool, ACTIONS.get( step.tool )!, step.args as never );
+	const result = run( sim, body, step.tool, ACTIONS.get( step.tool )!, step.args as never );
+	// (done at once: over in the same tick where nothing more is to do)
+	if ( ! result.ok || body.action || body.path ) return;
+	settle( body, doing );
+	step = activityDef( doing.does )!.step( sim, body, doing );
+	if ( 'end' in step && step.end === 'done' ) finish( sim, body, doing, 'done' );
 
 }

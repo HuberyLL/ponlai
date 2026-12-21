@@ -73,6 +73,8 @@ export interface Villager {
 	recent: Recent[];
 	/** those whose death it perceived, by id (senses.ts) */
 	knownDead: EntityId[];
+	/** the tick each other islander was last in sight, by id (senses.ts `seePeople`) */
+	sighted: Record<EntityId, number>;
 	/** what its agent is still to be asked (senses.ts, Sim.ts) */
 	wake: Wake;
 	/** what its mind keeps (mind.ts) */
@@ -134,6 +136,9 @@ export interface Wake {
 	 * it began to wait, kept when its turn comes to nothing (voided, failed); those one line of the
 	 * player's speaks to together a fraction of a tick apart, in an order drawn */
 	since: number;
+	/** it is not asked to retell what grew old before this tick (after it gave no answer: Sim.ts
+	 * `retell`) */
+	retellAfter: number;
 }
 
 /** Who speaks: an islander by id, or the player. */
@@ -143,11 +148,17 @@ export type Member = EntityId | 'player';
  * (none: a nudge), as written, at the tick written. */
 export interface HeldWords { tick: number; to: EntityId[] | 'all'; words?: string }
 
-/** What an islander's mind keeps (mind.ts), in its own words: how it sees itself, what it wants of
- * its life and what it means to do today; and the language model it thinks with (empty: the game's
- * default). */
+/** The days an islander no longer remembers as they happened, retold in its own words (mind.ts): the
+ * first and the last of them, counted from 1. */
+export interface Earlier { text: string; from: number; to: number }
+
+/** What an islander's mind keeps (mind.ts), in its own words: the days grown old, how it sees itself,
+ * what it wants of its life and what it means to do today; and the language model it thinks with
+ * (empty: the game's default). */
 export interface Mind {
 	model: string;
+	/** null: it remembers everything as it happened */
+	earlier: Earlier | null;
 	/** how it sees itself, a sentence each, in the order it wrote them */
 	self: string[];
 	dream: string;

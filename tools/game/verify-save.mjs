@@ -78,9 +78,9 @@
 //   said and the words heard and meant are gone, an intent planned gets blank words, the minds wait
 //   in the order of the roll, the rest as it was; it loads and plays on, and a step that changes
 //   nothing is caught. Its steps from 39 and from 41: what a mind wrote of itself is sentences, its
-//   aim its dream, its intent its plan; a diary and notes with something in them stay as written;
-//   what the tools that are gone left goes from what an islander remembers and from the record; it
-//   loads and plays on, and a step that changes nothing is caught. Its step from 40: the chats and
+//   aim its dream, its intent its plan; a diary and notes become its days
+//   grown old, one text with the days they are of (its step from 42); what the tools that are gone
+//   left goes from what an islander remembers and from the record; it loads and plays on, and a step that changes nothing is caught. Its step from 40: the chats and
 //   how far each islander read them go, the count of lines goes on, the player's words held are
 //   kept to those they were for, the messages of an islander's chat with the player become words
 //   said between the two and a reaction there goes; it loads and plays on, and a step that changes
@@ -731,7 +731,7 @@ class Storage {
 // but the words heard and the gifts taken (`noticed`), and none of what a load fills in (`FILLED`:
 // sim/body.ts fillBody). `as34` is what the steps from 33 make of it again, before a load: the chat
 // of everyone empty (the step from 38 begins it so).
-const FILLED = [ 'activity', 'stores', 'wake', 'mind' ];
+const FILLED = [ 'activity', 'stores', 'sighted', 'wake', 'mind' ];
 const people = ( save ) => save.things.filter( ( t ) => t.kind === 'person' );
 function as34( save ) {
 
@@ -1059,7 +1059,7 @@ function carried32( chain ) {
 	const carried = inspectSave( JSON.stringify( old ) );
 	assert.equal( carried.kind, 'readable', 'a save of 37 is carried to the current format' );
 	const [ a, b ] = people( carried.save ).map( ( x ) => x.state );
-	assert.deepEqual( a.mind, { model: '', self: [ '我怕黑。' ], dream: '', plan: '' }, 'the plan of things to do gone, today\'s blank' );
+	assert.deepEqual( a.mind, { model: '', self: [ '我怕黑。' ], earlier: null, dream: '', plan: '' }, 'the plan of things to do gone, today\'s blank' );
 	assert.equal( a.activity, null, 'what is not one of the body\'s actions stops' );
 	assert.deepEqual( b.activity.bag, other.state.bag, 'one of them goes on, with what it carried as its start' );
 	assert.equal( 'couldNot' in a, false, 'what it could not do no longer kept' );
@@ -1124,8 +1124,10 @@ function carried32( chain ) {
 // them off, and from 40 a diary and notes. A save of 41 is today's with those in place of what a
 // mind keeps now, with what each of the tools that are gone left in an islander's recent events and
 // in the record. What it wrote of itself becomes sentences, its aim its dream, its intent its plan;
-// a diary and notes with something in them stay; what those tools left goes, and a thought has no
-// news in it. A save of 39 has no diary and no notes, and comes out with neither.
+// what those tools left goes, and a thought has no news in it. A diary and notes with something in
+// them become the days it no longer remembers as they happened (42 to 43): what the diary had summed
+// up, its entries, what it noted of each by name, the dead's too, with the days they are of. A save
+// of 39 has no diary and no notes, and comes out with neither.
 {
 
 	const session = new Session( input, new StandInAgent() );
@@ -1143,8 +1145,8 @@ function carried32( chain ) {
 	const carried = inspectSave( JSON.stringify( old ) );
 	assert.deepEqual( [ carried.kind, carried.from ], [ 'readable', 41 ], 'a save of 41 is carried to the current format' );
 	const [ a, b ] = people( carried.save ).map( ( x ) => x.state );
-	assert.deepEqual( a.mind, { model: '', self: [ '我怕黑。', '我喜欢海。', '我从海上来。' ], dream: '去看看海那边。', plan: '先去捡树枝。', diary, notes }, 'what it wrote of itself its sentences, its aim its dream, its intent its plan, its diary and notes left as they were' );
-	assert.deepEqual( b.mind, { model: 'm', self: [], dream: '', plan: '' }, 'a mind that wrote nothing keeps nothing' );
+	assert.deepEqual( a.mind, { model: '', self: [ '我怕黑。', '我喜欢海。', '我从海上来。' ], earlier: { text: '今天很平静。岛主：说话算数。', from: 1, to: 1 }, dream: '去看看海那边。', plan: '先去捡树枝。' }, 'what it wrote of itself its sentences, its aim its dream, its intent its plan, its diary and notes its days grown old' );
+	assert.deepEqual( b.mind, { model: 'm', self: [], earlier: null, dream: '', plan: '' }, 'a mind that wrote nothing keeps nothing' );
 	assert.deepEqual( a.recent.slice( kept ), [ event( 'thought', { unread: 0 } ), event( 'overran' ), event( 'unsaid', { words: '喂', to: [ other.id ] } ), event( 'planned', { text: '先去捡树枝。' } ) ], 'what the tools that are gone left goes from what it remembers' );
 	assert.deepEqual( carried.save.record.entries.slice( entries ).map( ( e ) => e.kind ), [ 'planned' ], 'and from the record' );
 	assert.deepEqual( lost( today, carried.save ).filter( ( path ) => ! /\/mind\//.test( path ) ), [], 'the rest as it was' );
@@ -1155,9 +1157,27 @@ function carried32( chain ) {
 	back.advance( HOUR / 60, 24 * 60 );
 	const again = inspectSave( back.save( VERSION ) );
 	assert.equal( again.kind, 'readable', 'and plays on, saved as today\'s' );
-	assert.deepEqual( people( again.save )[ 0 ].state.mind.diary, diary, 'the diary still as it was written' );
+	assert.deepEqual( people( again.save )[ 0 ].state.mind.earlier, a.mind.earlier, 'the days grown old as they were' );
 	const idle = inspectSave( JSON.stringify( old ), { chain: { ...MIGRATIONS, 41: ( save ) => save }, knows: knowsThing } );
 	assert.ok( idle.kind !== 'readable' || people( idle.save )[ 0 ].state.mind.self === undefined, 'a step that leaves it as it was is caught' );
+	// from 42: an English game's, a diary summed up once and written over days, notes on one who died;
+	// a diary alone, begun on a later day
+	const at42 = structuredClone( today ), [ ash, bo ] = people( at42 ), day = ( n ) => ( n - 1 ) * 24 * HOUR;
+	at42.systems.language = { ...at42.systems.language, tag: 'en' };
+	at42.systems.life.dead.push( { ...structuredClone( at42.systems.life.dead[ 0 ] ?? {} ), id: 'v9', name: 'Cleo' } );
+	delete ash.state.mind.earlier;
+	delete bo.state.mind.earlier;
+	Object.assign( ash.state.mind, { diary: { earlier: 'We came here', merged: day( 2 ), entries: [ { tick: day( 3 ), text: 'Cold night.' } ] }, notes: { v9: { text: ' Kind. ', tick: day( 5 ) }, v77: { text: 'Who?', tick: day( 8 ) } } } );
+	Object.assign( bo.state.mind, { diary: { earlier: '', entries: [ { tick: day( 3 ), text: 'Rested.' }, { tick: day( 4 ), text: '' } ] } } );
+	at42.systems.life.dead.push( null );
+	// (a diary summed up alone, up to the day it was)
+	Object.assign( people( at42 )[ 2 ].state.mind, { diary: { earlier: 'Busy days.', merged: day( 9 ), entries: [] } } );
+	delete people( at42 )[ 2 ].state.mind.earlier;
+	const after = people( migrate( at42, 42, 43 ) ).map( ( x ) => x.state.mind );
+	assert.deepEqual( after.slice( 0, 3 ).map( ( x ) => x.earlier ), [ { text: 'We came here. Cold night. Cleo: Kind.', from: 1, to: 5 }, { text: 'Rested.', from: 3, to: 3 }, { text: 'Busy days.', from: 1, to: 9 } ], 'the diary and the notes one text, with the days they are of' );
+	assert.ok( after.every( ( x ) => ! ( 'diary' in x ) && ! ( 'notes' in x ) ) && after.slice( 3 ).every( ( x ) => x.earlier === null ), 'and gone themselves; a mind that had neither has nothing told' );
+	const unread = inspectSave( JSON.stringify( old ), { chain: { ...MIGRATIONS, 42: ( save ) => save }, knows: knowsThing } );
+	assert.ok( unread.kind !== 'readable' || people( unread.save )[ 0 ].state.mind.earlier === undefined, 'a step from 42 that leaves it as it was is caught' );
 	// from 39
 	for ( const { state } of people( old ) ) {
 
@@ -1170,8 +1190,8 @@ function carried32( chain ) {
 	const at40 = migrate( structuredClone( old ), 39, 40 );
 	assert.deepEqual( people( at40 ).map( ( x ) => [ x.state.mind.diary, x.state.mind.notes ] ), people( old ).map( () => [ { earlier: '', entries: [] }, {} ] ), 'a step from 39: an empty diary and no notes' );
 	const from39 = inspectSave( JSON.stringify( old ) );
-	assert.deepEqual( [ from39.kind, people( from39.save )[ 1 ].state.mind ], [ 'readable', { model: 'm', self: [], dream: '', plan: '歇着。' } ], 'a save of 39 is carried to the current format, with neither' );
-	console.log( 'steps: saves of 39 and 41 carried with what each mind wrote as its sentences, its dream and its plan' );
+	assert.deepEqual( [ from39.kind, people( from39.save )[ 1 ].state.mind ], [ 'readable', { model: 'm', self: [], earlier: null, dream: '', plan: '歇着。' } ], 'a save of 39 is carried to the current format, with neither' );
+	console.log( 'steps: saves of 39, 41 and 42 carried with what each mind wrote as its sentences, its dream, its plan and its days grown old' );
 
 }
 

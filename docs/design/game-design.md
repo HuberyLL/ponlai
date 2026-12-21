@@ -348,7 +348,7 @@ The islanders speak out loud, and the player speaks to them from anywhere
 - **A line**: up to 500 characters in Chinese, 300 words in English, said at once; it takes nothing
   from what the body is doing.
   Lines are numbered in the order said. Everyone in earshot hears it, those it was said to and
-  those who only overhear, and each keeps it among their recent events, with whom it was said to.
+  those who only overhear, and each remembers it, with whom it was said to.
 - **The player's words** go to one or more islanders the player names, or, naming nobody, to
   everyone, wherever they are. A word without words is a nudge. They wait while the player types
   and until three game minutes after the last, then come together, so a burst of lines is heard as
@@ -537,12 +537,13 @@ An islander perceives what a person would, not the world's state:
 What happens reaches an islander by one of five ways (`packages/game/sim/senses.ts`): it is their
 own (their body, what they were doing), it is handed to them, they hear it (words:
 [Speaking](#speaking)), it happens in sight (20 m), or everyone knows it (what the player places and
-marks). Each is kept in their recent events, about a day of them (240); past that the oldest 40 go
-together. Some have their body decide again ([When
-the body decides](#when-the-body-decides)).
+marks, and the sky or the wind turning, for those awake). Each is remembered as it happened, until
+their mind has told it again ([The mind](#the-mind)). Some have their body decide again ([When the
+body decides](#when-the-body-decides)).
 
 - What others did in sight with what is everyone's (a store, a fire, a site, a hand-over) is kept,
   with its numbers.
+- Someone who was out of sight for half a day or more and walks back into it has come back.
 - An event keeps how its places were told apart when it happened (which of several of a kind,
   whether a site), so what was told of it reads the same later.
 
@@ -558,6 +559,14 @@ the body decides](#when-the-body-decides)).
 
 Each islander keeps, and the save with them (`packages/game/sim/mind.ts`):
 
+- What happened to them, a line for each thing with the day and the part of the day, in order
+  (`packages/game/brain/Remembering.ts`). Things of one kind done one after another in the same part
+  of a day are one line, their numbers added up. Nothing chooses what is worth remembering.
+- Their days grown old. Once what they remember reaches 6,000 characters in Chinese, 3,600 words in
+  English, the oldest half is put to their mind by itself, after what it retold before, and it tells
+  them again in at most 600 characters, 360 words. That telling takes their place, so the older a
+  day, the shorter it is told. It is a question of its own, asked after a thought, that nothing waits
+  for; one that gives nothing of use changes nothing and is asked again a game hour later or more.
 - How they see themself: sentences in their own words, none at the start. Their mind adds one, or
   changes one it names word for word; changed for nothing, the sentence is struck out. One that is
   none of them changes nothing.
@@ -597,8 +606,9 @@ rules' to say.
 - It has nothing under way.
 
 What reaches it and is kept only, never asked about: what others do in sight with what is
-everyone's (storing, taking out, adding fuel, delivering, handing to another), what its mind did
-(its own words included), and the player's words to it, which go to its mind.
+everyone's (storing, taking out, adding fuel, delivering, handing to another), the sky and the wind
+turning, someone coming back into sight, what its mind did (its own words included), and the
+player's words to it, which go to its mind.
 
 It is never asked while its mind thinks: then it goes on with what it has in hand. While its mind
 waits for its turn, it is asked as ever. An answer that
@@ -621,13 +631,14 @@ mind is a language model, asked when the body chooses to think or when the playe
 islander. It reads six things under their titles, with nothing before them: its memory, what it
 perceives, what it can do, itself, its dream and today's plan; and last what has just happened, if
 anything has. They stand from what changes least to what changes most, and the memory only grows,
-so the vendor can keep the beginning. It answers with calls of its five tools: speak, to one or
-more of those who hear it, everyone near or the player; write today's plan; add a sentence to how
-it sees itself; change one; write its dream. A call of any other tool, and what it writes outside
-them, are as if they had never been. Each islander may have a language model of their own;
-the others think with the one the player chose for the island in the settings: by default Claude
-Sonnet, or DeepSeek Flash where there is no key for it. All of them read the same words, but for a few
-of a tool's that one vendor's models need: DeepSeek's are told to write the plan as one paragraph.
+until its oldest is retold, so the vendor can keep the beginning. It answers with calls of its five
+tools: speak, to one or more of those who hear it, everyone near or the player; write today's plan;
+add a sentence to how it sees itself; change one; write its dream. A call of any other tool, and
+what it writes outside them, are as if they had never been. Each islander may have a language model
+of their own; the others think with the one the player chose for the island in the settings: by
+default Claude Sonnet, or DeepSeek Flash where there is no key for it. All of them read the same
+words, but for a few of a tool's that one vendor's models need: DeepSeek's are told to write the plan
+as one paragraph.
 
 - Nothing in the code prefers one action to another, and no rule chooses for the islander.
 - Everything the models read is in the first person, in the islander's own words and the language

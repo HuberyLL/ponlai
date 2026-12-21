@@ -540,7 +540,7 @@ function buildChest( sim, far ) {
 	assert.ok( numbers.every( ( n ) => Number.isInteger( n ) ), 'every number in it is a count, a need or the time' );
 	assert.ok( p.seen.every( ( s ) => s.shows?.room === undefined || s.kind !== 'person' ), 'how much more someone could carry is no number, only what they could take one more of' );
 	assert.ok( [ load, loadLimit ].every( ( kg ) => Number.isInteger( Math.round( kg * 10 ) ) && Math.abs( kg * 10 - Math.round( kg * 10 ) ) < 1e-9 ), 'but the weights, in tenths of a kilogram' );
-	assert.deepEqual( Object.keys( p ).sort(), [ 'activity', 'answers', 'atHand', 'body', 'called', 'can', 'clock', 'dead', 'earshot', 'language', 'mind', 'names', 'recent', 'seen', 'self', 'supplies', 'time', 'weather', 'work' ] );
+	assert.deepEqual( Object.keys( p ).sort(), [ 'activity', 'answers', 'atHand', 'body', 'called', 'can', 'clock', 'dead', 'earshot', 'language', 'mind', 'names', 'recent', 'seen', 'self', 'sexes', 'supplies', 'time', 'weather', 'work' ] );
 	assert.deepEqual( p.weather, { sky: weatherIn( sim.state.systems.weather.fronts, sim.state.systems.clock.tick ).shown, wind: p.weather.wind }, 'the sky as it shows' );
 	assert.deepEqual( p.seen.filter( ( s ) => s.kind === 'person' ).map( ( s ) => [ s.place, s.shows.sex ] ), p.seen.filter( ( s ) => s.kind === 'person' ).map( ( s ) => [ s.place, sim.villager( s.place ).sex ] ), 'who in sight is a man and who a woman' );
 	assert.deepEqual( p.answers, { satiety: { coconut: COCONUT_FOOD }, hydration: { coconut: COCONUT_WATER } }, 'what answers each need, by how much' );

@@ -20,8 +20,8 @@ state for changes. The weather is the rules' (`packages/game/sim/weather.ts`).
 With an agent that answers at once, such as the stand-in, a run is the simulation's own
 deterministic game: the same options write the same files, byte for byte.
 
-An agent whose `choose` or `think` returns a Promise never holds up the page's world. The tool
-times its answers in one of two ways:
+An agent whose `choose`, `think` or `retell` answers with a Promise never holds up the page's world.
+The tool times its answers in one of two ways:
 
 - `--latency 90`: the answer lands that many game seconds after the question, however long it
   takes in real time. An agent whose answers are a function of its perceptions plays a
@@ -46,7 +46,8 @@ holds:
 
 - `note( id, text )`: writes a line of the agent's own in the transcript.
 - `asked( id, line, details )`: records what a question was put as and what it took. `line` is
-  `choice` or `mind`; `details` holds `model`, `read`, `said` and `usage`. The tool adds the cost.
+  `choice`, `mind` or `retell`; `details` holds `model`, `read`, `said` and `usage`. The tool adds
+  the cost.
 - `options`: the run's options.
 
 A run ends with exit code 1, its outputs written, when the agent fails several times in a row, when

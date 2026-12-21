@@ -15,8 +15,9 @@ import type { BuildingState, Items } from '../types.ts';
 //   adult's work (abilities.ts; the buildings system's `work`); a new action interrupts it and the
 //   work done stays. Several islanders may build one site, each adding their work. A site still
 //   short of materials refuses it, saying what it needs. Once built, `build` stays on it closed (not
-//   offered, refused when called), so whoever else was building it ends at once on their next tick,
-//   with the building done as their outcome, instead of standing out the time they had planned.
+//   offered, refused when called), so whoever else was building it ends in the same tick (Sim.ts
+//   `tellResults`), with the building done as their outcome, instead of standing out the time they
+//   had planned.
 
 // a site's needs in words: "12 branch, 2 stone"
 const needsText = ( needs: Items ) => Object.keys( needs ).map( ( kind ) => `${ needs[ kind ] } ${ kind }` ).join( ', ' );

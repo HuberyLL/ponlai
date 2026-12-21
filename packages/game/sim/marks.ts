@@ -126,7 +126,7 @@ export function unmark( sim: Sim, place: string, action?: string, done = false )
 	const gone = marks.list.filter( ( m ) => ( m.place === place || ( patch?.includes( m.place ) ?? false ) ) && ( action === undefined || m.action === action ) );
 	if ( gone.length === 0 ) return `${ place } is not marked${ action === undefined ? '' : ` to ${ action }` }`;
 	marks.list = marks.list.filter( ( m ) => ! gone.includes( m ) );
-	for ( const m of gone ) sim.emit( { kind: 'unmarked', tick, place: m.place, action: m.action, done } );
+	for ( const m of gone ) sim.emitResult( { kind: 'unmarked', tick, place: m.place, action: m.action, done } );
 	return null;
 
 }

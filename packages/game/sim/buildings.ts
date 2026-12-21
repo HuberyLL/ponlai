@@ -164,7 +164,7 @@ export function work( sim: Sim, b: BuildingState, amount: number ): boolean {
 	if ( b.worked < kindOf( b ).work ) return false;
 	const used = { ...b.items }, site = siteStore( b );
 	for ( const kind of Object.keys( used ) ) spend( sim, site, kind, used[ kind ] );
-	sim.emit( Object.keys( used ).length > 0 ? { kind: 'built', tick: sim.state.systems.clock.tick, building: b.id, of: b.kind, used } : { kind: 'built', tick: sim.state.systems.clock.tick, building: b.id, of: b.kind } );
+	sim.emitResult( Object.keys( used ).length > 0 ? { kind: 'built', tick: sim.state.systems.clock.tick, building: b.id, of: b.kind, used } : { kind: 'built', tick: sim.state.systems.clock.tick, building: b.id, of: b.kind } );
 	return true;
 
 }

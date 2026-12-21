@@ -564,7 +564,8 @@ of the interface hides. Esc or × closes it, and ←/→ step the days.
 - **What their mind keeps** is folded under the attributes in six words (记忆, 感知, 行动, 自我, 理想,
   今天的规划), the six things their mind reads; a click opens one in the attributes' place and a
   second click folds it again. Each shows the very sentences the islander reads
-  (`packages/game/ui/MindPages.ts`), the memory with the newest first. What is empty says so.
+  (`packages/game/ui/MindPages.ts`), the memory with the newest first and the days they
+  retold last. What is empty says so.
 - It is read-only: the islanders write it, the player reads it.
 - **River of days**: one ink drop per day, always seven in view, the rest reached by the wheel,
   brush arrows (shown only where more lie) or ←/→. Days slide in and out, and the chosen day is
