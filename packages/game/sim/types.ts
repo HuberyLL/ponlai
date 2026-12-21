@@ -73,6 +73,8 @@ export interface Villager {
 	recent: Recent[];
 	/** those whose death it perceived, by id (senses.ts) */
 	knownDead: EntityId[];
+	/** those whose name it knows, by id, the dead's included (senses.ts); its own is not among them */
+	knownNames: EntityId[];
 	/** the tick each other islander was last in sight, by id (senses.ts `seePeople`) */
 	sighted: Record<EntityId, number>;
 	/** what its agent is still to be asked (senses.ts, Sim.ts) */
@@ -170,6 +172,9 @@ export interface Mind {
 export interface Departed {
 	id: EntityId;
 	name: string;
+	/** its look by number, as it had one (Villager `look`): those who never learnt its name tell of
+	 * it by what they saw */
+	look: number;
 	sex: Sex;
 	born: number;
 	/** the tick it died at */

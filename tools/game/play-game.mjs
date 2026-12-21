@@ -156,7 +156,7 @@ const HOUR = 3600;
 const CURVE_MINUTES = 10;
 // the keys of every body that hold its agent's side (what it set out to do, remembers and is to be
 // asked): no curve of the body
-const MINDS = new Set( [ 'activity', 'stores', 'recent', 'sighted', 'wake', 'mind' ] );
+const MINDS = new Set( [ 'activity', 'stores', 'recent', 'knownNames', 'sighted', 'wake', 'mind' ] );
 // rejected answers in a row that end the run
 const MAX_FAILURES = 10;
 // the game seconds a real second is on the page (the day clock's default)
@@ -439,7 +439,7 @@ const label = ( id ) => {
 
 };
 
-/** A call in a few words, people by name: "go chest1", "do give 小禾 coconut 1". */
+/** A call in a few words, people by name: "go chest1", "do give 李婷 coconut 1". */
 function describe( call ) {
 
 	const args = call.args && typeof call.args === 'object' ? call.args : {};

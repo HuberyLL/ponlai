@@ -42,6 +42,11 @@
 //   islanders alone; the body reads the same lines, word for word; its own beginning only grows;
 //   the brain's names for whom it speaks to come back as ids, everyone near as everyone; someone
 //   beside whose hands are full is told so.
+// - names: nobody knows another's name to begin with; whoever hears someone say their own name knows
+//   it from then on, those spoken to and those who overheard, nobody out of earshot or asleep; no
+//   one else's words teach it, the player's neither; in English a name is a whole word, and a
+//   part of someone else's longer one is none; it is saved; a name called out reaches whoever bears
+//   it, though the caller only heard the name, and is what the caller remembers calling.
 // - traces: what the interface shows: for each line who said it, to whom, when, where and who heard
 //   it, in the record too; who thinks and who waits; the player's words held, with the one or more
 //   they name; what came of a thought (that it thought, its plan's words, its words) at once.
@@ -59,7 +64,7 @@
 import '../kit/help.mjs';
 import '../kit/qos.mjs';
 import { assert } from '../kit/assert-count.mjs';
-import { input } from './game-fixture.mjs';
+import { acquaint, input } from './game-fixture.mjs';
 import { checkParts } from './planted-faults.mjs';
 
 /** The faults: the part each must fail, the file (under packages/game/), the text changed, what
@@ -100,11 +105,24 @@ const FAULTS = [
 	[ 'queue', 'sim/Sim.ts', ' && isAware( v ) ).sort(', ' ).sort(', /leaves the queue|asleep/ ],
 	[ 'queue', 'sim/Sim.ts', '				if ( ! isAware( v ) ) {', '				if ( false ) {', /wakes up to think/ ],
 	[ 'reading', 'brain/Remembering.ts', 't.say( \'said.other\', { who, to: this.names( e.to ), words } )', 't.say( \'said.other\', { who, to: t.say( \'said.me\' ), words } )', /with whom it was said to/ ],
-	[ 'reading', 'brain/Reading.ts', 'earshot.length > 0 ? this.say( \'now.hears\'', 'false ? this.say( \'now.hears\'', /who hears it now/ ],
+	[ 'reading', 'brain/Reading.ts', 'return n > 0 ? this.say( \'now.hears\'', 'return false ? this.say( \'now.hears\'', /who hears it now/ ],
 	[ 'reading', 'brain/Remembering.ts', 'return e.all ? t.say( \'said.all\'', 'return true ? t.say( \'said.all\'', /with whom it was said to/ ],
 	[ 'reading', 'brain/Reading.ts', 'name.trim().toLowerCase() === everyone ) ? \'all\'', 'name.trim() === \'\' ) ? \'all\'', /everyone near/ ],
 	[ 'reading', 'brain/Reading.ts', 'full = this.isFull( s )', 'full = false', /hands are full/ ],
-	[ 'traces', 'sim/chat.ts', ', where: { ...v.pos } };', ' };', /where/ ],
+	[ 'names', 'sim/body.ts', '\'knownNames\', make: () => []', '\'knownNames\', make: () => [ \'v1\' ]', /nobody knows another's name/ ],
+	[ 'names', 'sim/senses.ts', '		if ( e.kind === \'said\' && sense === \'heard\' ) learnName( sim, v, e );\n', '', /who hears someone say their own name/ ],
+	[ 'names', 'sim/senses.ts', 'words !== undefined && holdsName( words, name, others )', 'words !== undefined', /before they say it/ ],
+	[ 'names', 'sim/senses.ts', 'v.knownNames.includes( who ) ? undefined', 'false ? undefined', /known once/ ],
+	[ 'names', 'sim/senses.ts', ')(?:${ own })(?!(?<=${ letter })${ letter })`', ')(?:${ own })`', /a whole word/ ],
+	[ 'names', 'sim/senses.ts', '(?!\\\\p{Script=Han})[', '[', /who hears someone say their own name/ ],
+	[ 'names', 'sim/senses.ts', ' : sim.nameOf( who );\n', ' : sim.nameOf( who )?.toLowerCase();\n', /who hears someone say their own name|a whole word/ ],
+	[ 'names', 'sim/senses.ts', 'text.replace( new RegExp( plain( one ), \'giu\' ), \' \' )', 'text', /someone else's longer name/ ],
+	[ 'names', 'sim/senses.ts', '[ name, begun( name ), begun( name.toLowerCase() ) ]', '[ name ]', /as a name is written/ ],
+	[ 'names', 'sim/chat.ts', ' : bearerOf( sim, body, who );', ' : undefined;', /a name called out/ ],
+	[ 'names', 'sim/chat.ts', 'who === \'player\' || sim.nameOf( who ) !== undefined ? who : ', '', /an id is an id|reaches the others/ ],
+	[ 'names', 'sim/chat.ts', 'ids.size > 0 ? [ ...ids ] : nobody', '[ ...ids, ...nobody ]', /reaches the others/ ],
+	[ 'names', 'sim/chat.ts', ' && ! body.knownNames.includes( id ) ) called[ id ] = who;', ' && false ) called[ id ] = who;', /the name it called/ ],
+	[ 'traces', 'sim/chat.ts', ', where: { ...v.pos }, ...by };', ', ...by };', /where/ ],
 	[ 'traces', 'Chronicle.ts', 'text: e.words, heard: e.heard } );', 'text: e.words } );', /who heard it, in the record/ ],
 	[ 'traces', 'Session.ts', 'ids( sim.state.villagers.filter( ( v ) => sim.thinking( v.id ) ) )', '[]', /who thinks/ ],
 	[ 'traces', 'sim/chat.ts', 'to: to === \'all\' ? \'all\' : [ ...new Set( to ) ]', 'to: to === \'all\' ? \'all\' : to.slice( 0, 1 )', /one or more they name/ ],
@@ -548,6 +566,7 @@ const parts = {
 	async reading( m ) {
 
 		const { session, sim, slow, people: [ v, w, u ] } = game( m, 3 );
+		acquaint( sim );
 		sim.step( 1 );
 		await slow.rest();
 		const read = ( who, why = [ 'think' ] ) => m.wordsReading.write( m.perceive( sim, who ), why );
@@ -586,6 +605,89 @@ const parts = {
 		w.bag = {};
 		assert.ok( full !== bodyReads( m, sim, u ), 'someone beside whose hands are full is told so' );
 		return 'lines with whom they were said to, alike for the brain and the body; who hears it now';
+
+	},
+
+	names( m ) {
+
+		const { session, sim, people: [ v, w, u, far, asleep ] } = game( m, 5, null, { far: [ 3 ] } ), all = sim.state.villagers, known = () => all.map( ( one ) => [ ...one.knownNames ] );
+		const say = ( who, words, to = 'all' ) => assert.equal( m.sayAsIslander( sim, who, words, to ).kind, 'said', `${ words } is said` );
+		sleep( m, sim, asleep );
+		assert.deepEqual( known(), [ [], [], [], [], [] ], 'nobody knows another\'s name to begin with' );
+		assert.deepEqual( Object.values( m.perceive( sim, v ).names ), [ v.name ], 'and each reads its own alone' );
+		// not what others say, nor before they say it
+		say( w, '你好，你叫什么？', [ v.id ] );
+		say( u, `那边那个是${ w.name }。`, [ v.id ] );
+		session.speak( `${ v.name }，那是${ w.name }。`, 'all' );
+		m.stepChat( sim, m.QUIET );
+		assert.deepEqual( known(), [ [], [], [], [], [] ], 'nobody knows a name before they say it themselves, from another\'s words nor the player\'s' );
+		say( w, `我叫${ w.name }，你呢？`, [ v.id ] );
+		assert.deepEqual( known(), [ [ w.id ], [], [ w.id ], [], [] ], 'who hears someone say their own name knows it, the one spoken to and the one who overheard, nobody out of earshot or asleep' );
+		say( w, `${ w.name }，记住了吧。`, [ v.id ] );
+		assert.deepEqual( v.knownNames, [ w.id ], 'a name is known once' );
+		assert.deepEqual( m.perceive( sim, v ).names, { [ v.id ]: v.name, [ w.id ]: w.name }, 'and read from then on' );
+		assert.deepEqual( m.loadGame( sim.save(), input ).state.villagers.map( ( one ) => one.knownNames ), known(), 'it is saved' );
+		// a name is a whole word where words stand apart, and stands anywhere where they do not
+		for ( const [ name, words, holds ] of [
+			[ 'Tom', 'Tomorrow, then.', false ], [ 'Tom', 'Atom by atom.', false ], [ 'Tom', 'I am Tom2.', false ], [ 'Tom', 'I\'m Tom.', true ], [ 'Tom', 'Tom', true ], [ 'Tom', 'It\'s Tom\'s.', true ], [ 'Tom', '我叫Tom呀', true ],
+			[ 'Al (B)', 'Al (B), that is me.', true ], [ 'Al (B)', 'Al B', false ], [ 'Zoë', 'Zoë here', true ], [ '陈宇', '我是陈宇啊', true ], [ '陈宇', '陈，宇', false ],
+			[ 'anna', 'Hi, I\'m Anna.', true ], [ 'ANNA', 'I\'m Anna', true ], [ 'Will', 'I will go.', false ], [ 'mary ann', 'Mary Ann here', true ],
+		] ) {
+
+			v.name = name;
+			w.knownNames = [];
+			say( v, words, [ w.id ] );
+			assert.equal( w.knownNames.includes( v.id ), holds, `${ name } in "${ words }": ${ /\p{Script=Han}/u.test( words ) ? 'Chinese runs on' : name.toLowerCase() === name || name.toUpperCase() === name ? 'as a name is written' : 'a whole word' }` );
+
+		}
+		// nor as a part of someone else's longer name, an islander's or the player's
+		for ( const [ name, other, words, holds ] of [ [ '李婷', '李婷婷', '李婷婷，你好吗？', false ], [ '李婷', '李婷婷', '李婷婷，我是李婷。', true ], [ 'Ann', 'Mary Ann', 'Hi Mary Ann', false ], [ 'Ann', 'Mary Ann', 'Hi Mary Ann, I\'m Ann', true ] ] ) {
+
+			for ( const player of [ false, true ] ) {
+
+				const was = [ u.name, sim.state.systems.names.player ];
+				v.name = name;
+				w.knownNames = [];
+				if ( player ) sim.state.systems.names.player = other;
+				else u.name = other;
+				say( v, words, [ w.id ] );
+				assert.equal( w.knownNames.includes( v.id ), holds, `someone else's longer name is not theirs (${ name } in "${ words }")` );
+				[ u.name, sim.state.systems.names.player ] = was;
+
+			}
+
+		}
+		v.name = '陈宇';
+		// a name called out by one who only heard it, and an id, whatever anyone is called
+		u.knownNames = [];
+		const call = ( to ) => {
+
+			assert.equal( m.act( sim, u.id, [ { tool: 'speak', args: { to: [ to ], words: 'x' } } ], 'mind' )[ 0 ].ok, true, `a name called out reaches whoever bears it (${ to })` );
+			return u.recent.at( - 1 ).event.to;
+
+		};
+		assert.deepEqual( call( w.name ), [ w.id ], 'a name called out reaches whoever bears it' );
+		assert.deepEqual( u.knownNames, [], 'and is not known for that' );
+		// with others, with one that is nobody's or its own, and far off, never seen
+		const calls = ( ...to ) => {
+
+			assert.equal( m.act( sim, u.id, [ { tool: 'speak', args: { to, words: 'x' } } ], 'mind' )[ 0 ].ok, true, `a line to someone reaches the others, whoever else it names (${ to })` );
+			return u.recent.at( - 1 ).event;
+
+		};
+		assert.deepEqual( calls( 'player', w.name, 'nobody', u.name ).to, [ 'player', w.id ], 'a line reaches the others where a name is nobody\'s, or its own' );
+		assert.deepEqual( calls( w.id, w.name ).to, [ w.id ], 'and each once' );
+		const both = calls( w.name, far.name ), unread = ( e ) => m.wordsReading.write( { ...m.perceive( sim, u ), recent: [ { time: m.perceive( sim, u ).time, event: e } ] } ).prompt;
+		assert.deepEqual( [ both.to, both.missed, both.called ], [ [ w.id ], [ far.id ], { [ w.id ]: w.name, [ far.id ]: far.name } ], 'it keeps the name it called' );
+		assert.ok( unread( both ).includes( `我对${ w.name }说：“x”${ far.name }离得远，没听见。` ), `and tells of it by the name it called (${ unread( both ) })` );
+		m.act( sim, u.id, [ { tool: 'speak', args: { to: [ far.name ], words: 'y' } } ], 'mind' );
+		const lost = u.recent.at( - 1 ).event;
+		assert.ok( lost.kind === 'unsaid' && unread( lost ).includes( `我想对${ far.name }说：“y”，可是${ far.name }离得远，没听见。` ), `the name it called, where nobody heard (${ unread( lost ) })` );
+		assert.equal( m.perceive( sim, u ).people[ far.id ], undefined, 'and does not learn what they look like' );
+		v.name = 'player';
+		w.name = v.id;
+		assert.deepEqual( [ call( 'player' ), call( v.id ) ], [ [ 'player' ], [ v.id ] ], 'an id is an id, whatever anyone is called' );
+		return 'names learnt from those who bear them alone, in every way a line can hold one, and called out';
 
 	},
 

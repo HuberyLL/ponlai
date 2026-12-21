@@ -44,6 +44,11 @@ import type { Vec2, Villager, Wake } from './types.ts';
 //
 // Whose death an islander perceived they know for good (`knownDead`), past the events they keep.
 //
+// Nobody knows another's name to begin with. Whoever hears a person say words with that person's own
+// name in them knows it from then on (`learnName`, Villager.knownNames); no one else's words teach
+// it, the player's neither. An event keeps ids, never names, so what was seen of them before reads
+// by the name too, once it is known (brain/Reading.ts). The player's name everyone knows.
+//
 // Someone who was out of sight for AWAY or more and walks back into it has come back (`returned`), to
 // each who sees them (`seePeople`): it is their own walking that brought them near, more than that of
 // the one who sees them, so one who comes home does not find that the others came back. Whom one lay
@@ -207,9 +212,33 @@ export function perceiveEvent( sim: Sim, e: SimEvent ): void {
 		v.recent.push( { event: e } );
 		if ( ! sim.agent?.retell ) forget( v );
 		if ( e.kind === 'died' ) v.knownDead.push( e.who );
+		if ( e.kind === 'said' && sense === 'heard' ) learnName( sim, v, e );
 		if ( decides( v, e, sense ) ) v.wake.due = true;
 
 	}
+
+}
+
+// whether words hold a name: whole, where its script puts letters side by side in a word ("Tom" is
+// not in "Tomorrow"); Chinese runs on, so a name in it stands anywhere, but not as a part of someone
+// else's longer one (`others`: the names there are). As it was typed, or as a name is written: one
+// typed "anna" is in "I'm Anna", and one that is a word too, "Will", is not in "I will"
+function holdsName( words: string, name: string, others: readonly string[] ): boolean {
+
+	const plain = ( text: string ) => text.replace( /[\\^$.*+?()[\]{}|]/g, '\\$&' ), begun = ( text: string ) => text.replace( /(?<!\p{L})\p{L}/gu, ( c ) => c.toUpperCase() );
+	const longer = others.filter( ( one ) => one.length > name.length && one.toLowerCase().includes( name.toLowerCase() ) ).sort( ( a, b ) => b.length - a.length );
+	const left = longer.reduce( ( text, one ) => text.replace( new RegExp( plain( one ), 'giu' ), ' ' ), words );
+	const letter = '(?!\\p{Script=Han})[\\p{L}\\p{N}]', own = [ name, begun( name ), begun( name.toLowerCase() ) ].map( plain ).join( '|' );
+	return new RegExp( `(?<!${ letter }(?=${ letter }))(?:${ own })(?!(?<=${ letter })${ letter })`, 'u' ).test( left );
+
+}
+
+// what an islander heard someone say of themselves by name (see the header)
+function learnName( sim: Sim, v: Villager, { who, words }: Extract<SimEvent, { kind: 'said' }> ): void {
+
+	const name = who === 'player' || who === v.id || v.knownNames.includes( who ) ? undefined : sim.nameOf( who );
+	const others = [ sim.state.systems.names.player, ...sim.state.villagers.map( ( o ) => o.name ), ...sim.state.systems.life.dead.map( ( o ) => o.name ) ];
+	if ( name !== undefined && words !== undefined && holdsName( words, name, others ) ) v.knownNames.push( who );
 
 }
 

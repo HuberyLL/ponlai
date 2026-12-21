@@ -89,6 +89,8 @@
 //   older format and one this build cannot read; never one of the current format.
 //   Its step from 43: the work done on each building is shared between heavy and fine as its kind's
 //   is, one built still built, one half built finished as it plays on, and planted faults fail it.
+//   Its step from 44: everyone knows everyone's name, the dead's too, who keep the look they had, and
+//   nobody that of someone who comes after; it loads and plays on, and planted faults fail it.
 // - The slot's writes (`writeSlot`, on a storage of the check's with a size limit): one backup kept,
 //   the others removed; a backup that does not fit let go and the save written; a save that fits
 //   only without the backups written so; one that does not fit at all, or a storage that refuses
@@ -117,13 +119,14 @@ import '../kit/help.mjs';
 import { assert, assertions } from '../kit/assert-count.mjs';
 import { knowsThing, newGame, loadGame } from '../../packages/game/sim/Sim.ts';
 import { newChats } from '../../packages/game/sim/chat.ts';
-import { act } from '../../packages/game/sim/agent.ts';
+import { act, perceive } from '../../packages/game/sim/agent.ts';
 import { register } from '../../packages/game/sim/registry.ts';
 import { isBuilt } from '../../packages/game/sim/buildings.ts';
 import { bodyKeys } from '../../packages/game/sim/body.ts';
 import { StandInAgent } from '../../packages/game/sim/standin.ts';
 import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
 import { readFileSync, readdirSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { ISLAND_FORMAT, OLDER_KEY, REPLACED_KEY, SAVE_FORMAT, SAVE_KEY, UNREAD_KEY, backupKey, exportName, inspectSave, readSave, writeSave, writeSlot } from '../../packages/game/save.ts';
 import { MIGRATIONS, migrate } from '../../packages/game/migrations.ts';
 import { START_SKY, START_WIND, TICKS_PER_UNIT } from '../../packages/game/sim/weather.ts';
@@ -732,8 +735,8 @@ class Storage {
 
 // A save of today's as one of 33 would hold it: no language, names or chats, and of each islander no recent events
 // but the words heard and the gifts taken (`noticed`), and none of what a load fills in (`FILLED`:
-// sim/body.ts fillBody), and a building's work one number (`as43`). `as34` is what the steps from 33 make of it again, before a load: the chat
-// of everyone empty (the step from 38 begins it so).
+// sim/body.ts fillBody), and what later formats added taken away (`as43`). `as34` is what the steps from 33 make of it again, before a load: the chat
+// of everyone empty (the step from 38 begins it so), everyone known to everyone by name (`from44`).
 const FILLED = [ 'activity', 'stores', 'sighted', 'wake', 'mind' ];
 const people = ( save ) => save.things.filter( ( t ) => t.kind === 'person' );
 function as34( save ) {
@@ -746,19 +749,42 @@ function as34( save ) {
 		state.recent = recent.filter( ( { event: e } ) => e.kind === 'said' || e.kind === 'gave' );
 
 	}
+	return from44( save );
+
+}
+// A save of today's as one of 44 would hold its people: not whose names each knows, nor the dead's look.
+function as44( save ) {
+
+	for ( const { state } of people( save ) ) delete state.knownNames;
+	for ( const one of save.systems.life.dead ) delete one.look;
 	return save;
 
 }
-// A save of today's as one of 43 would hold its buildings: their work one number.
+// A save of today's as the step from 44 leaves it: each knows everyone else's name, the living's in
+// the order of the roll and then the dead's.
+function from44( save ) {
+
+	const all = [ ...people( save ), ...save.systems.life.dead ].map( ( one ) => one.id );
+	for ( const { id, state } of people( save ) ) {
+
+		delete state.knownNames;
+		state.knownNames = all.filter( ( other ) => other !== id );
+
+	}
+	return save;
+
+}
+// A save of today's as one of 43 would hold it: a building's work one number, and as `as44`.
 function as43( save ) {
 
+	as44( save );
 	for ( const { state } of save.things ) if ( state.worked ) state.worked = state.worked.heavy + state.worked.fine;
 	return save;
 
 }
 function as33( save ) {
 
-	delete as34( as43( save ) ).systems.language;
+	delete as44( as34( as43( save ) ) ).systems.language;
 	delete save.systems.names;
 	delete save.systems.chat;
 	for ( const { state } of people( save ) ) {
@@ -988,7 +1014,7 @@ function carried32( chain ) {
 	old.format = 34;
 	const carried = inspectSave( JSON.stringify( old ) );
 	assert.equal( carried.kind, 'readable', 'a save of 34 is carried to the current format' );
-	assert.deepEqual( carried.save, JSON.parse( today ), 'and comes out as the game it was made from' );
+	assert.deepEqual( carried.save, from44( JSON.parse( today ) ), 'and comes out as the game it was made from' );
 	const unnamed = inspectSave( JSON.stringify( old ), { chain: { ...MIGRATIONS, 34: ( save ) => save }, knows: knowsThing } );
 	assert.equal( unnamed.why, 'broken', 'a step that names nobody is caught' );
 	// of two alike in an older save the second gets a number
@@ -996,10 +1022,10 @@ function carried32( chain ) {
 	second.state.name = first.state.name;
 	assert.deepEqual( inspectSave( JSON.stringify( twice ) ).save.things.filter( ( x ) => x.kind === 'person' ).slice( 0, 2 ).map( ( x ) => x.state.name ), [ first.state.name, `${ first.state.name }2` ], 'no name is carried twice' );
 	// given names are kept, and no islander gets one another has or had, the player's included
-	const sim = newGame( input, { names: { player: '阿海', people: '海民' } } );
+	const sim = newGame( input, { names: { player: '林浩', people: '海民' } } );
 	for ( let i = 0; i < 30; i ++ ) sim.addIslander( { sex: 'male' } );
 	const all = sim.state.villagers.map( ( v ) => v.name );
-	assert.ok( new Set( all ).size === all.length && ! all.includes( '阿海' ), 'every name is one person\'s' );
+	assert.ok( new Set( all ).size === all.length && ! all.includes( '林浩' ), 'every name is one person\'s' );
 	console.log( `steps: a save of 34 carried to ${ SAVE_FORMAT } with what the player is called; ${ all.length } islanders, no name twice` );
 
 }
@@ -1265,7 +1291,7 @@ function carried32( chain ) {
 		return { id, done, worked: { ...b.worked } };
 
 	} ) );
-	const today = JSON.parse( session.save( VERSION ) ), old = JSON.stringify( { ...as43( structuredClone( today ) ), format: 43 } );
+	const today = from44( JSON.parse( session.save( VERSION ) ) ), old = JSON.stringify( { ...as43( structuredClone( today ) ), format: 43 } );
 	const wrong = ( chain ) => {
 
 		const carried = inspectSave( old, { chain, knows: knowsThing } );
@@ -1297,6 +1323,60 @@ function carried32( chain ) {
 	];
 	for ( const [ fault, why, expected ] of faults ) assert.match( String( why ), expected, `the step from 43 checked with ${ fault } fails for it` );
 	console.log( `steps: a save of 43 carried with its ${ sites.length } buildings' work in two parts, the half built finished as it plays on; planted faults fail it` );
+
+}
+
+// 44 to 45: an islander knows the names it has heard. In a save of 44 everyone knew everyone, so the
+// step has each know every other, the dead too, and the dead keep the look they had; the rest as it
+// was; it loads, all of them are read by name, and someone who comes after is not.
+{
+
+	const session = new Session( input, new StandInAgent() );
+	const sim = newGame( input, { seed: 53, bodies: [ {}, {}, {}, {} ] } );
+	session.install( sim );
+	const gone = sim.state.villagers[ 1 ];
+	Object.assign( gone, { health: 0.01, needs: { ...gone.needs, hydration: 0 } } );
+	for ( let t = 0; t < 2 * HOUR && sim.state.systems.life.dead.length === 0; t ++ ) session.advance( 1 / 60, 24 * 60 );
+	assert.deepEqual( sim.state.systems.life.dead.map( ( d ) => [ d.id, d.look ] ), [ [ gone.id, gone.look ] ], 'one dies, and keeps its look' );
+	const now = JSON.parse( session.save( VERSION ) ), today = from44( structuredClone( now ) ), old = JSON.stringify( { ...as44( structuredClone( now ) ), format: 44 } );
+	assert.ok( ! old.includes( 'knownNames' ) && now.things.some( ( t ) => t.state.knownNames?.length === 0 ), 'a save of 44 holds no names known, and in today\'s game nobody knows one by itself' );
+	const wrong = ( chain ) => {
+
+		const carried = inspectSave( old, { chain, knows: knowsThing } );
+		if ( carried.kind !== 'readable' ) return 'it is not read';
+		for ( const { id, state } of people( carried.save ) ) if ( state.knownNames?.length !== 3 || state.knownNames.includes( id ) ) return `${ id } knows ${ state.knownNames }`;
+		if ( carried.save.systems.life.dead[ 0 ].look !== gone.look ) return 'the dead has another look';
+		return isDeepStrictEqual( carried.save, today ) ? null : 'the rest is not as it was';
+
+	};
+	assert.equal( wrong( MIGRATIONS ), null, 'a save of 44 is carried to the current format, everyone known to everyone by name' );
+	const back = new Session( input, new StandInAgent() ), read = back.read( old );
+	back.install( read.sim, read.record );
+	const roll = [ ...back.sim.state.villagers ], names = Object.fromEntries( [ ...roll, gone ].map( ( v ) => [ v.id, v.name ] ) );
+	for ( const v of roll ) assert.deepEqual( perceive( back.sim, v ).names, names, `${ v.id } reads everyone by name, the dead too` );
+	const late = back.sim.addIslander();
+	assert.ok( roll.every( ( v ) => ! ( late in perceive( back.sim, v ).names ) ), 'and not someone who comes after' );
+	back.advance( 2 * HOUR / 60, 24 * 60 );
+	assert.equal( inspectSave( back.save( VERSION ) ).kind, 'readable', 'it plays on, saved as today\'s' );
+	const faults = [
+		[ 'a chain without the step', wrong( { ...MIGRATIONS, 44: undefined } ), /not read/ ],
+		[ 'a step that leaves it as it was', wrong( { ...MIGRATIONS, 44: ( save ) => save } ), /knows undefined/ ],
+		[ 'a step that forgets the dead', wrong( { ...MIGRATIONS, 44: ( save ) => {
+
+			const all = people( save ).map( ( one ) => one.id );
+			for ( const { id, state } of people( save ) ) state.knownNames = all.filter( ( other ) => other !== id );
+			return save;
+
+		} } ), /knows v\d,v\d$/ ],
+		[ 'a step that gives the dead one look', wrong( { ...MIGRATIONS, 44: ( save ) => {
+
+			MIGRATIONS[ 44 ]( save ).systems.life.dead[ 0 ].look = 0;
+			return save;
+
+		} } ), /another look/ ],
+	];
+	for ( const [ fault, why, expected ] of faults ) assert.match( String( why ), expected, `the step from 44 checked with ${ fault } fails for it` );
+	console.log( 'steps: a save of 44 carried with everyone known to everyone by name, the dead too, someone who comes after not; planted faults fail it' );
 
 }
 

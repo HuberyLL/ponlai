@@ -11,6 +11,7 @@ import { FigureAge, derivedShapeKeys, mergeShapeKeys, strideSteps, takeShapeKeys
 import { runSteps } from '../../render/data.ts';
 import { assetUrl, MovingShadows } from '../../render/index.ts';
 import { elderAt, type Body, type Sex } from './Ages.ts';
+import { GROWN } from './LookFeatures.ts';
 import type { TrampleWalker } from '../world/Trample.ts';
 
 // The islanders assembled from modular parts on one rig, one of them walking a loop in the meadow.
@@ -72,8 +73,6 @@ export interface PartSpec {
 /** the height of a figure without a body, feet to crown (m) */
 export const FIGURE_HEIGHT = 1.68;
 const FADE = 0.35;
-/** the age a man's beard is worn from (years) */
-const GROWN = 20;
 /** the old's hair */
 const GREY = new THREE.Color( '#b4aea4' );
 /** the clips the islanders play, of the motions file: each body a figure puts on makes them

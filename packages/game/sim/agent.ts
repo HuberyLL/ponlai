@@ -9,6 +9,8 @@ import type { GameTime } from './clock.ts';
 import type { SimEvent } from './events.ts';
 import { weightOf } from './items.ts';
 import { ageOf } from './life.ts';
+import { featuresOf } from '../../island/land.ts';
+import type { Features } from '../../island/land.ts';
 import { plan, selfAdd, selfChange, want } from './mind.ts';
 import { pileById, nearestPiles } from './piles.ts';
 import { placesAt, placesFor } from './places.ts';
@@ -24,7 +26,7 @@ import type { Work } from './work.ts';
 import { checkArgs } from './schema.ts';
 import type { WeatherName, WindLevel } from '../../render/weather.ts';
 import type { Sim } from './Sim.ts';
-import type { ActionCall, ActionResult, Earlier, EntityId, Items, Mind, MindReason, SimSystems, Villager } from './types.ts';
+import type { ActionCall, ActionResult, Departed, Earlier, EntityId, Items, Mind, MindReason, SimSystems, Villager } from './types.ts';
 
 // What stands between the rules and what decides for the islanders: perception, questions, entrance.
 //
@@ -77,7 +79,8 @@ import type { ActionCall, ActionResult, Earlier, EntityId, Items, Mind, MindReas
 // (supply.ts); the places stood at and their open `do` options; what happened to it and round it
 // lately (`recent`: senses.ts), the last of it what it is asked about, and the names of those it
 // tells of, the player's among them (`called`); who hears it now
-// (`earshot`: chat.ts `hearersOf`), those it can speak to beside the player; what its mind keeps
+// (`earshot`: chat.ts `hearersOf`), those it can speak to beside the player; the names it knows
+// (`names`: senses.ts), and what shows of everyone it has met, whose name it knows or not (`people`); what its mind keeps
 // (mind.ts); the body as one
 // feels it: its needs and its health as whole numbers, how warm it feels (FEELS: a word for where its body temperature stands, never the
 // number), the states it is in by id (states.ts), its bag, what the bag weighs and what it can
@@ -90,7 +93,7 @@ export type ToolCall = ActionCall;
 
 /** A place in sight (or a building anywhere), by its id and kind, and what shows on it (a site's
  * progress and what it still needs; what a store holds, or held when one was last there
- * (`remembered`); a pile's items; a person's name, age, what they are doing and the place they do it
+ * (`remembered`); a pile's items; a person's sex, age, what they are doing and the place they do it
  * to (`at`), the building or resource they stand at (`beside`), and, for one near,
  * the kinds of items they could take one more of (`takes`, from which whether their hands are full
  * shows: people.ts); what a resource gives, by each
@@ -108,6 +111,10 @@ export interface SeenPlace {
 
 /** The game's time of a tick: the day counted from 1, and the time of day to the minute. */
 export type PerceivedTime = GameTime;
+
+/** What shows of a person to whoever sees them, a dead one's as they last were: their sex, their age
+ * in whole years, and their hair, beard and skin. */
+export interface Person extends Features { sex: Villager[ 'sex' ]; age: number }
 
 /** Something that happened to an islander or round it (senses.ts), when. */
 export interface RecentEvent { time: PerceivedTime; event: SimEvent }
@@ -139,9 +146,10 @@ export interface Perception {
 	recent: RecentEvent[];
 	/** who hears it now, by id (chat.ts `hearersOf`): those it can speak to, beside the player */
 	earshot: EntityId[];
-	/** the islanders' names and sexes by id, the dead's included, and those it knows to be dead */
+	/** the names it knows by id, the dead's included, its own among them; what shows of everyone it
+	 * has met or knows by name, itself among them; and those it knows to be dead */
 	names: Record<EntityId, string>;
-	sexes: Record<EntityId, Villager[ 'sex' ]>;
+	people: Record<EntityId, Person>;
 	dead: EntityId[];
 	/** the action under way, whether or not it is among the options now; null: none */
 	activity: { does: string; args: Record<string, string> } | null;
@@ -281,7 +289,7 @@ export function sense( sim: Sim, body: Villager ): Perception {
 
 	}
 	const seen = found.map( ( { at, as } ) => ( { d: at.distance( body.pos ), as } ) ).sort( ( a, b ) => a.d - b.d ).map( ( { as } ) => as );
-	const clock = sim.state.systems.clock, people = [ ...sim.state.villagers, ...sim.state.systems.life.dead ];
+	const clock = sim.state.systems.clock, met = peopleOf( sim, body, seen );
 	const p: Perception = structuredClone( {
 		time: timeOf( clock.tick, clock.startHour ),
 		clock: { tick: clock.tick, startHour: clock.startHour },
@@ -294,8 +302,13 @@ export function sense( sim: Sim, body: Villager ): Perception {
 		atHand: here.map( ( p ) => ( { place: p.id, options: Object.keys( p.options ).filter( ( o ) => p.options[ o ].open( sim ) ) } ) ),
 		recent: body.recent.map( ( { event } ) => ( { time: timeOf( event.tick, clock.startHour ), event } ) ),
 		earshot: hearersOf( sim, body ).map( ( o ) => o.id ),
-		names: Object.fromEntries( people.map( ( v ) => [ v.id, v.name ] ) ),
-		sexes: Object.fromEntries( people.map( ( v ) => [ v.id, v.sex ] ) ),
+		names: Object.fromEntries( met.filter( ( v ) => v.id === body.id || body.knownNames.includes( v.id ) ).map( ( v ) => [ v.id, v.name ] ) ),
+		people: Object.fromEntries( met.map( ( v ) => {
+
+			const age = Math.floor( ageOf( v, 'died' in v ? v.died : clock.tick ) );
+			return [ v.id, { sex: v.sex, age, ...featuresOf( v.look, v.sex, age ) } ];
+
+		} ) ),
 		dead: body.knownDead,
 		activity: body.activity && { does: body.activity.does, args: body.activity.args },
 		called: sim.state.systems.names,
@@ -305,6 +318,16 @@ export function sense( sim: Sim, body: Villager ): Perception {
 		can: [],
 	} );
 	return p;
+
+}
+
+// those a body has met, in the order they came to the island, itself among them: in sight now or
+// before, known by name, or in something it remembers seeing. Not whom it only heard someone speak
+// to, nor whom it called by a name it had heard: what they look like it does not know from that
+function peopleOf( sim: Sim, body: Villager, seen: readonly SeenPlace[] ): ( Villager | Departed )[] {
+
+	const met = new Set<unknown>( [ body.id, ...Object.keys( body.sighted ), ...body.knownNames, ...seen.map( ( s ) => s.place ), ...body.recent.flatMap( ( { event: e } ) => [ 'who' in e ? e.who : '', ...e.kind === 'gave' ? [ e.to ] : e.kind === 'said' && e.who === body.id ? e.to.filter( ( id ) => ! e.called?.[ id ] ) : [] ] ) ] );
+	return [ ...sim.state.villagers, ...sim.state.systems.life.dead ].filter( ( v ) => met.has( v.id ) );
 
 }
 

@@ -108,7 +108,7 @@ export const dayName = ( day: number ) => t( 'time.day', { day } );
  * is PLACEHOLDER_SKIES'. The names and lines are content (what people are called and say, as the
  * game's own are: sim/Sim.ts), not the interface's words, so they are not in the catalogue.
  */
-export const PLACEHOLDER_NAMES = [ '阿凯', '阿木', '小禾', '阿青', '石头', '阿月', '阿海', '小满', '阿岚', '竹生' ];
+export const PLACEHOLDER_NAMES = [ '陈宇', '林浩', '李婷', '王芳', '周明', '张颖', '赵磊', '刘敏', '黄琳', '吴杰' ];
 export const PLACEHOLDER_SKIES: readonly WeatherName[] = [ 'fair', 'clear', 'fair', 'fair', 'clear', 'fair', 'clear', 'clear', 'fair' ];
 export const PLACEHOLDER_DAYS: readonly ( { day: number; minute: number; kind: string; who: number | 'player' | 'island'; to?: number[] | 'all'; text?: string } )[] = [
 	{ day: 1, minute: 390, kind: 'landed', who: 0 },

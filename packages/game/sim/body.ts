@@ -37,11 +37,12 @@ const CORE_KEYS: readonly BodyKeyDef[] = [
 	{ id: 'temperature', make: () => NORMAL_BODY, fill: ( saved ) => saved ?? NORMAL_BODY },
 	// what it set out to do (activities.ts)
 	{ id: 'activity', make: () => null, fill: ( saved ) => saved ?? null },
-	// what it saw in the stores, what happened to it and round it, whose death it knows of, when it
-	// last saw each other, and what its agent is to be asked (senses.ts)
+	// what it saw in the stores, what happened to it and round it, whose death and whose name it knows
+	// of, when it last saw each other, and what its agent is to be asked (senses.ts)
 	{ id: 'stores', make: () => ( {} ), fill: ( saved ) => saved ?? {} },
 	{ id: 'recent', make: () => [], fill: ( saved ) => saved ?? [] },
 	{ id: 'knownDead', make: () => [], fill: ( saved ) => saved ?? [] },
+	{ id: 'knownNames', make: () => [], fill: ( saved ) => saved ?? [] },
 	{ id: 'sighted', make: () => ( {} ), fill: ( saved ) => saved ?? {} },
 	{ id: 'wake', make: () => newWake(), fill: ( saved ) => ( { ...newWake(), ...saved as object } ) },
 	// what its mind keeps (mind.ts)

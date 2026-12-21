@@ -625,7 +625,7 @@ export class Game {
 	/** The names a new game's islanders have unless the player writes others (the create page's). */
 	startingNames(): string[] {
 
-		return startingNames( { bodies: this.bodies } );
+		return startingNames( { bodies: this.bodies, language: locale } );
 
 	}
 

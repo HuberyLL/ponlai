@@ -21,7 +21,7 @@
 //   kind of action has its words in each language, an action as one that can be done, one gone on
 //   with and one he is doing.
 // - page: the brain reads its six things under their titles in their order and nothing before them,
-//   each told as empty with nothing in it; what he can do as one sentence; the five tools and no
+//   each told as empty with nothing in it; what he can do as a list, a line each; the five tools and no
 //   other, each by its own words, the same for everyone; DeepSeek's models alone are told to write
 //   the plan as one paragraph, and read nothing else of their own; who he is a row each, then what he is good
 //   and bad at in one sentence, which is told first of how he sees himself, changes as he ages and
@@ -43,6 +43,15 @@
 //   is refused; one far off is named all the same; a call of a tool
 //   there is none of is as if it had never been, those beside it done as ever, and so is what the
 //   brain writes beside its tools; a sentence changed for nothing is struck out.
+// - strangers: someone whose name he does not know is told of by their age and their hair or beard,
+//   word for word in each language, in full the first time a page does and short after, two alike
+//   told apart by the skin, else the age, else as which of them; an option names them by the short
+//   words, and whom he speaks to by either, or by words of either that fit only one, or only one who
+//   hears him, is them; what two answer to is nobody's; one he never saw is someone, never an id;
+//   "these two" who hear him are the strangers just told of.
+// - opening: the islanders a game starts with have ordinary names in its language, each reads its own
+//   and its age, that it does not know the others and that they hear it, and no name of theirs;
+//   once one says its name, the others read by it, what was said before too.
 // - telling: what can be counted is told in numbers, in English one of a thing as one, and what he
 //   can take from a store as many; which of two of a kind, by its place among them (the second
 //   campfire), never by a number after the name; what he feels, in words, never by number, each
@@ -85,21 +94,21 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROOT } from '../kit/root.mjs';
 import { assert } from '../kit/assert-count.mjs';
-import { HOUR, farthestOpen, input, placeFirst, supply } from './game-fixture.mjs';
+import { HOUR, acquaint, farthestOpen, input, placeFirst, supply } from './game-fixture.mjs';
 import { checkParts } from './planted-faults.mjs';
 
 /** The faults: the part each must fail, the file (under packages/game/), the text changed, what
  * stands in its place and the message it fails with. */
 const FAULTS = [
 	[ 'reading', 'brain/Reading.ts', 'if ( ground ) stores.push( this.say( \'now.ground\', {', 'if ( ground ) stores.push( JSON.stringify( lying ), this.say( \'now.ground\', {', /names an id|another language/ ],
-	[ 'reading', 'brain/Reading.ts', 'if ( p.names[ id ] !== undefined ) return p.names[ id ];', '', /names an id|another language|a word missing/ ],
+	[ 'reading', 'brain/Reading.ts', 'if ( this.isPerson( id ) ) return this.person( id );', '', /names an id|another language|a word missing/ ],
 	[ 'reading', 'brain/Reading.ts', 'matchLocale( p.language ) ?? SOURCE_LOCALE', 'SOURCE_LOCALE', /in another language/ ],
 	[ 'reading', 'brain/Reading.ts', 'return this.say( `${ this.makeRow( kind ) }.nth`, { n, name: this.buildingName( kind ) } );', 'return this.words.t( \'build.copy\', { name: this.buildingName( kind ), n } );', /by a number after the name/ ],
 	[ 'words', 'sim/content/condition.ts', 'id: \'chilled\'', 'id: \'clammy\'', /no words for/ ],
 	[ 'words', 'sim/content/actions.ts', 'id: \'unload\', args: [ \'item\' ],', 'id: \'drop\', args: [ \'item\' ],', /no words for/ ],
 	[ 'page', 'brain/Reading.ts', '( [ \'now\', \'actions\', \'self\', \'dream\', \'plan\' ] as const )', '( [ \'now\', \'self\', \'actions\', \'dream\', \'plan\' ] as const )', /in their order/ ],
 	[ 'page', 'brain/Reading.ts', 'dream: mind.dream || empty', 'dream: mind.dream', /told as empty/ ],
-	[ 'page', 'brain/Reading.ts', 'actions: this.actions(), self', 'actions: [ ...this.options().named.keys() ].join( \'\\n\' ), self', /one sentence/ ],
+	[ 'page', 'brain/Reading.ts', '[ ...this.options().named.keys() ].join( \'\\n\' )', '[ ...this.options().named.keys() ].join( \'、\' )', /a line each/ ],
 	[ 'page', 'brain/Reading.ts', '		want: tool( say( \'want\' ), { text: text() } ),', '		want: tool( say( \'want\' ), { text: text() } ), choose: tool( \'\', {} ),', /five tools/ ],
 	[ 'page', 'brain/Reading.ts', 'sees = [ own ? \'\' : this.build(), ...mind.self ]', 'sees = [ ...mind.self, this.build() ]', /first of how he sees himself/ ],
 	[ 'page', 'brain/Reading.ts', 'strong.length > weak.length ?', 'strong.length < weak.length ?', /good and bad at/ ],
@@ -114,9 +123,9 @@ const FAULTS = [
 	[ 'body', 'brain/Reading.ts', '		ids.set( think, THINK );\n', '', /thinking it over is always/ ],
 	[ 'body', 'brain/Reading.ts', 'if ( inHand ) ids.set( t.goOn( inHand ), GO_ON );', '', /going on with it/ ],
 	[ 'now', 'brain/Reading.ts', '			this.say( \'now.crossed\' ),\n', '', /that he crossed over/ ],
-	[ 'now', 'brain/Reading.ts', '			this.say( \'now.player\', { player } ),\n', '			earshot.length > 0 ? this.say( \'now.player\', { player } ) : \'\',\n', /where the player is/ ],
+	[ 'now', 'brain/Reading.ts', '			this.say( \'now.player\', { player } ),\n', '			this.p.earshot.length > 0 ? this.say( \'now.player\', { player } ) : \'\',\n', /where the player is/ ],
 	[ 'now', 'brain/Reading.ts', 'names: this.join( \'hear\', earshot.map( ( id ) => this.person( id ) ) )', 'names: this.join( \'hear\', [ ...earshot, \'player\' ].map( ( id ) => this.person( id ) ) )', /never among those who hear/ ],
-	[ 'now', 'brain/Reading.ts', 'if ( group ) group.of.push( s );\n			else ', '', /told together/ ],
+	[ 'now', 'brain/Reading.ts', 'if ( group ) group.of.push( s );', 'if ( false ) group;', /told together/ ],
 	[ 'now', 'sim/content/carrying.ts', 'Math.floor( ( p.body.loadLimit - p.body.load - MARGIN ) / weightOfKind( item ) )', 'Math.floor( p.body.loadLimit / weightOfKind( item ) )', /room for one more/ ],
 	[ 'now', 'brain/Reading.ts', 'hours < 1 ? this.say( \'now.fireShort\', { place } ) :', '', /not an hour/ ],
 	[ 'now', 'brain/Reading.ts', 'under( FULL, 1 - room / buildingKind( s.kind )!.capacity! )', '\'plenty\'', /more than half full/ ],
@@ -129,13 +138,35 @@ const FAULTS = [
 	[ 'now', 'brain/Reading.ts', 'place: many ? each : this.say(', 'place: this.say(', /sites that stand the same/ ],
 	[ 'now', 'brain/Reading.ts', 'n > 1 ? \'many.\' : \'\'', '\'\'', /marks on several/ ],
 	[ 'back', 'brain/Reading.ts', 'for ( let n = 2; named.has( name ); n ++ ) name = this.say( \'another\', { name: own, n } );', '', /told apart/ ],
-	[ 'back', 'brain/Reading.ts', 'ids.size > 0 ? [ ...ids ] : to', 'to', /speaks to/ ],
-	[ 'back', 'brain/Reading.ts', '.filter( ( id ) => id !== undefined ) );', ' );', /left out, and the words go/ ],
+	[ 'back', 'brain/Reading.ts', 'names.length > 0 ? [ ...new Set( names.map( named ) ) ] : to', 'to', /speaks to/ ],
+	[ 'back', 'sim/chat.ts', 'ids.size > 0 ? [ ...ids ] : nobody', '[ ...ids, ...nobody ]', /left out, and the words go/ ],
 	[ 'back', 'brain/Reading.ts', 'name.trim().toLowerCase() === everyone', 'name.trim() === everyone', /is everyone/ ],
 	[ 'back', 'brain/Reading.ts', '.filter( ( [ , value ] ) => value !== null )', '', /left empty/ ],
 	[ 'back', 'brain/Reading.ts', 'calls.filter( ( { tool } ) => tool in offered )', 'calls', /as if it had never been/ ],
 	[ 'back', 'brain/Reading.ts', '			if ( tool === \'self_change\' ) given.text ??= \'\';\n', '', /struck out/ ],
-	[ 'back', 'brain/Reading.ts', 'return new Map( Object.keys( this.p.names ).filter(', 'return new Map( this.p.seen.filter( ( s ) => s.kind === \'person\' ).map( ( s ) => s.place ).filter(', /far off/ ],
+	[ 'back', 'brain/Reading.ts', 'called = Object.keys( names ).filter( may )', 'called = this.p.seen.map( ( s ) => s.place ).filter( ( id ) => may( id ) && names[ id ] !== undefined )', /far off/ ],
+	[ 'strangers', 'brain/Reading.ts', 'this.met.has( id ) ? as.later : as.first', 'as.first', /in full the first time/ ],
+	[ 'strangers', 'brain/Reading.ts', 'age < CHILD ? \'child\'', 'age < 14 ? \'child\'', /a teenage boy|by their age/ ],
+	[ 'strangers', 'brain/Reading.ts', 'DECADES = [ 20, 60 ]', 'DECADES = [ 20, 70 ]', /by their age/ ],
+	[ 'strangers', 'brain/Reading.ts', 'beard ?? hair', 'hair', /by their hair or beard/ ],
+	[ 'strangers', 'brain/Reading.ts', 'look.light < one.look.light ) ? \'darker\'', 'look.light > one.look.light ) ? \'darker\'', /by the skin/ ],
+	[ 'strangers', 'brain/Reading.ts', 'of === \'grown\' && others.every( ( one ) => one.values.age !== values.age )', 'false', /by their age where the skin/ ],
+	[ 'strangers', 'brain/Reading.ts', 'findIndex( ( one ) => one.id === id ) + 1', 'findIndex( ( one ) => one.id === id )', /the order they came/ ],
+	[ 'strangers', 'brain/Reading.ts', '? begun( name ) : name;', '? name : name;', /with a capital/ ],
+	[ 'strangers', 'brain/Reading.ts', 'this.strangers.get( id )?.later ?? all );', 'this.strangers.get( id )?.first ?? all );', /an option always by the short/ ],
+	[ 'strangers', 'brain/Reading.ts', 'heard.length === 1 ? heard[ 0 ].id', 'fits.length > 0 ? fits[ 0 ].id', /two answer to/ ],
+	[ 'strangers', 'brain/Reading.ts', 'fits.length > 1 ? fits.filter( ( { id } ) => this.p.earshot.includes( id ) ) : fits', 'fits', /the one who hears him/ ],
+	[ 'strangers', 'brain/Reading.ts', 'exact = strangers.filter( ( { as } ) => as.includes( words ) )', 'exact = strangers.filter( ( { as } ) => as.includes( words ) ).slice( 0, 1 )', /no more the first's/ ],
+	[ 'strangers', 'brain/Reading.ts', 'own.every( ( one ) => all.has( one ) )', 'as.some( ( one ) => one.includes( words ) )', /by what he calls them|no word of theirs/ ],
+	[ 'strangers', 'brain/Reading.ts', 'MARK.join( id ) : this.say( \'someone\' )', 'MARK.join( id ) : id', /never an id/ ],
+	[ 'strangers', 'brain/Reading.ts', ' && this.away().length === 0', '', /nobody told of after them/ ],
+	[ 'strangers', 'brain/Reading.ts', '			if ( ! as ) return all;\n', '', /whatever characters|undefined/ ],
+	[ 'strangers', 'brain/Reading.ts', 'words = said.toLowerCase()', 'words = said', /speaks to a stranger/ ],
+	[ 'opening', 'sim/agent.ts', 'v.id === body.id || body.knownNames.includes( v.id )', 'true', /no name but its own/ ],
+	[ 'opening', 'sim/Sim.ts', 'NAMES[ language.startsWith( \'zh\' ) ? \'zh\' : \'en\' ]', 'NAMES.zh', /ordinary names/ ],
+	[ 'opening', 'brain/Reading.ts', 'unknown.every( ( s ) => s.shows?.sex === \'female\' ) ? \'women\' : \'many\'', '\'many\'', /that it does not know them/ ],
+	[ 'opening', 'brain/Reading.ts', 'n > 1 && n === unknown.length', 'false', /these two hear/ ],
+	[ 'opening', 'sim/senses.ts', 'v.knownNames.push( who );', 'return;', /reads by the name/ ],
 	[ 'telling', 'brain/Reading.ts', 'NEED_GRADES.find( ( grade ) => ( body[ need.id ] as number ) > need.felt[ grade ] )', 'NEED_GRADES.find( ( grade ) => ( body[ need.id ] as number ) > needs()[ 0 ].felt[ grade ] )', /its own grades/ ],
 	[ 'telling', 'brain/Reading.ts', 'this.say( \'some\', { n, count: n,', 'this.say( \'some\', { n: \'\', count: n,', /told in numbers/ ],
 	[ 'telling', 'brain/Reading.ts', 'return this.words.lookup( `item.${ item }`, item, { count: n } );', 'return this.words.lookup( `item.${ item }`, item, { count: 2 } );', /one of a thing is one/ ],
@@ -144,7 +175,7 @@ const FAULTS = [
 	[ 'telling', 'brain/Remembering.ts', '...flow.values(), items: this.t.some( items )', '...flow.values(), items: Object.keys( items ).map( ( item ) => this.t.counted( item, 2 ) ).join( \'\' )', /with its numbers/ ],
 	[ 'telling', 'brain/Reading.ts', 'this.frozen = e.names ?? {};', 'this.frozen = undefined;', /reads the same once the site/ ],
 	[ 'telling', 'sim/Sim.ts', '		if ( names ) event.names = names;\n', '', /brought to a site in sight/ ],
-	[ 'telling', 'brain/Reading.ts', 'speak: tool( say( \'speak\' ), {', 'speak: tool( `${ say( \'speak\' ) }${ [ ...t.persons().keys() ] }`, {', /tools are the same/ ],
+	[ 'telling', 'brain/Reading.ts', 'speak: tool( say( \'speak\' ), {', 'speak: tool( `${ say( \'speak\' ) }${ t.p.self.name }`, {', /tools are the same/ ],
 	[ 'telling', 'brain/Reading.ts', 'this.say( \'self.age\', { age: self.age } )', 'this.say( \'self.age\', { age: 1 } )', /his age is told/ ],
 	[ 'asking', 'brain/Brain.ts', 'return id === THINK ? { mind: \'think\' } : id === GO_ON', 'return id === GO_ON', /thinking chosen/ ],
 	[ 'asking', 'brain/Brain.ts', 'this.failures.delete( model );', '', /forgiven/ ],
@@ -183,6 +214,7 @@ function story( r, language ) {
 
 	const session = new r.Session( input, null ), sim = r.newGame( input, { seed: 7, language, names: language === 'en' ? { player: 'Chief', people: 'islanders', island: 'Penglai' } : undefined } );
 	if ( language === 'en' ) sim.state.villagers.forEach( ( v, i ) => v.name = [ 'Ash', 'Bo', 'Cleo' ][ i ] );
+	acquaint( sim );
 	const names = sim.state.villagers.map( ( v ) => v.name );
 	session.install( sim );
 	for ( const kind of [ 'campfire', 'chest', 'campfire' ] ) supply( sim, placeFirst( sim, kind ).id );
@@ -224,6 +256,8 @@ const parts = {
 
 			const { session, sim, names } = story( r, language ), [ a, b, c ] = sim.state.villagers, standin = new r.StandInAgent();
 			let read = 0;
+			// (strangers for the first half of it)
+			for ( const v of sim.state.villagers ) v.knownNames = [];
 			const spoken = language === 'en' ? [ 'There are 3 of you', 'Yes' ] : [ '你们有 3 个人', '好' ];
 			// (the simulation takes an agent that throws for one that gave no answer, so what is wrong is kept)
 			let wrong = null;
@@ -263,6 +297,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 			session.mark( 'campfire1', 'feed' );
 			for ( let hour = 0; hour < 36; hour ++ ) {
 
+				if ( hour === 18 ) acquaint( sim );
 				if ( hour === 1 ) session.speak( spoken[ 0 ], 'all' );
 				if ( hour === 2 ) session.speak( spoken[ 0 ], [ a.id ] );
 				if ( hour === 3 ) session.speak( spoken[ 0 ], [ a.id, b.id ] );
@@ -311,7 +346,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 			const uses = [ ...new Set( r.itemKinds().flatMap( ( { answers } ) => Object.keys( answers ?? {} ) ) ) ];
 			for ( const { id } of r.activityDefs() ) for ( const as of [ 'can', 'goOn', ...id === 'repose' ? [] : [ 'mine' ] ] ) {
 
-				const how = id === 'harvest' ? r.yieldsOf().map( ( y ) => y.of ) : id === 'approach' ? [ 'person', 'ground', 'spot', 'other' ] : id === 'doze' ? [ 'ground', 'other' ] : id === 'consume' ? [ 'other' ] : [ '' ];
+				const how = id === 'harvest' ? r.yieldsOf().map( ( y ) => y.of ) : id === 'approach' ? [ 'person', 'ground', 'spot', 'sea', 'other' ] : id === 'doze' ? [ 'ground', 'other' ] : id === 'consume' ? [ 'other' ] : [ '' ];
 				for ( const one of how ) has( `${ as }.${ id }${ one && `.${ one }` }` );
 
 			}
@@ -350,9 +385,10 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		const full = read();
 		assert.deepEqual( titles( full ), TITLES.map( ( id ) => say( `title.${ id }` ) ), 'the six things in their order, then the news' );
 		assert.deepEqual( [ section( r, full, 'dream' ), section( r, full, 'plan' ) ], [ [ a.mind.dream ], [ a.mind.plan ] ], 'the dream and the plan word for word' );
-		// what he can do, as one sentence
+		// what he can do, a line each
 		const options = Object.keys( r.wordsReading.decide( r.perceive( sim, a ) ).request.questions.next.criteria ).slice( 0, - 1 ), can = section( r, full, 'actions' );
-		assert.deepEqual( can, [ `这会儿我可以${ options.slice( 0, - 1 ).join( '、' ) }，也可以${ options.at( - 1 ) }。` ], 'what he can do is one sentence' );
+		assert.deepEqual( can, options, 'what he can do is a list, a line each, by the names the body chooses among' );
+		assert.deepEqual( section( r, read( { ...r.perceive( sim, a ), can: [] } ), 'actions' ), empty, 'and with nothing to do it is told as empty' );
 		// the tools
 		const { tools } = full;
 		assert.deepEqual( Object.fromEntries( Object.entries( tools ).map( ( [ id, t ] ) => [ id, [ t.description, ...Object.entries( t.schema.properties ).map( ( [ arg, x ] ) => `${ arg }: ${ x.description ?? '' }` ) ] ] ) ), {
@@ -402,7 +438,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		assert.ok( sentence.startsWith( '我' ) && ! a.mind.self.includes( sentence ), `one whose body stands out (${ sentence })` );
 		for ( const text of [ '我什么都行。', '' ] ) assert.equal( r.act( sim, a.id, r.wordsReading.calls( p, [ { tool: 'self_change', args: { old: sentence, text } } ] ), 'mind' )[ 0 ].ok, false, 'what his body is good at is out of his tools\' reach' );
 		assert.deepEqual( a.mind, before, 'and nothing of what he wrote changes' );
-		return `the six things and the news, ${ options.length } actions in a sentence, five tools`;
+		return `the six things and the news, ${ options.length } actions a line each, five tools`;
 
 	},
 
@@ -425,7 +461,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 			assert.deepEqual( now.split( '\n' ), section( r, r.wordsReading.write( r.perceive( sim, a ) ), 'now', language ), 'what it perceives is word for word what the brain does' );
 			assert.ok( names().includes( say( 'ask.think' ) ), 'thinking it over is always an option' );
 			assert.ok( ! [ ...body().ids.values() ].includes( r.GO_ON ), 'going on is none with nothing in hand' );
-			for ( const [ id, words ] of [ [ 'repose', [ '接着坐着', 'stay sitting' ] ], [ 'approach shrub', [ '接着往灌木那儿走', 'keep walking to the bushes' ] ] ] ) {
+			for ( const [ id, words ] of [ [ 'repose', [ '接着坐着', 'stay sitting' ] ], [ 'approach shrub', [ '接着往灌木丛那儿走', 'keep walking to the bushes' ] ] ] ) {
 
 				assert.equal( r.act( sim, a.id, [ { tool: 'choose', args: { id } } ] )[ 0 ].ok, true, `${ id } can be done` );
 				assert.equal( body().ids.get( words[ LOCALES.indexOf( language ) ] ), r.GO_ON, `with something in hand, going on with it is an option, said as that (${ names().join( ', ' ) })` );
@@ -536,17 +572,17 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		// a site: what it lacks, with all of it there, begun
 		has( now(), `${ player }想搭一张床，地方划好了，还缺`, 'a site that lacks something' );
 		supply( sim, bed.id );
-		has( now(), `${ player }想搭一张床，料齐了，还没人动手。搭床多半是细活。`, 'a site with all of it there, and which kind of work it is' );
+		has( now(), `${ player }想搭一张床，材料齐了，还没人动手。搭床多半是细活。`, 'a site with all of it there, and which kind of work it is' );
 		const { work } = r.buildingKind( 'bed' ), done = ( heavy, fine ) => bed.worked = { heavy: work.heavy * heavy, fine: work.fine * fine };
 		done( 0.5, 0.5 );
-		has( now(), `${ player }想搭一张床，料齐了，还没搭好。床搭了一半多，剩下的多半是细活。`, 'a site begun' );
+		has( now(), `${ player }想搭一张床，材料齐了，还没搭好。床搭了一半多，剩下的多半是细活。`, 'a site begun' );
 		// how far along it is told, and which kind of work is left, by whole sentences in both languages
 		const line = ( language ) => section( r, r.wordsReading.write( { ...r.perceive( sim, a ), language } ), 'now', language ).find( ( x ) => x.startsWith( `${ player }${ language === 'en' ? ' wants a bed' : '想搭一张床' }` ) );
 		for ( const [ heavy, fine, zh, en ] of [
-			[ 0.0001, 0.0001, '床刚搭了个头，剩下的多半是细活。', 'The bed is barely started, and what\'s left is mostly fine work.' ],
+			[ 0.0001, 0.0001, '床刚开始搭，剩下的多半是细活。', 'The bed is barely started, and what\'s left is mostly fine work.' ],
 			[ 0.49, 0.49, '床搭了一小半，剩下的多半是细活。', 'The bed is less than half built, and what\'s left is mostly fine work.' ],
 			[ 0.5, 0.5, '床搭了一半多，剩下的多半是细活。', 'The bed is more than half built, and what\'s left is mostly fine work.' ],
-			[ 0.05, 0.05, '床刚搭了个头，剩下的多半是细活。', 'The bed is barely started, and what\'s left is mostly fine work.' ],
+			[ 0.05, 0.05, '床刚开始搭，剩下的多半是细活。', 'The bed is barely started, and what\'s left is mostly fine work.' ],
 			[ 1, 0, '床搭了一小半，剩下的全是细活。', 'The bed is less than half built, and what\'s left is all fine work.' ],
 			[ 0.1, 0.6, '床搭了一小半，剩下的力气活和细活差不多各一半。', 'The bed is less than half built, and what\'s left is about half heavy work and half fine work.' ],
 			[ 0.3, 0.8, '床搭了一半多，剩下的多半是力气活。', 'The bed is more than half built, and what\'s left is mostly heavy work.' ],
@@ -573,12 +609,12 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		assert.equal( beds().length, 2, 'sites that stand otherwise are told each on its own' );
 		supply( sim, twin.id );
 		twin.worked = bed.worked;
-		assert.deepEqual( beds(), [ `${ player }想搭2张床，料都齐了，都还没搭好。每张都搭了一半多，剩下的多半是细活。` ], 'sites that stand the same are told together' );
+		assert.deepEqual( beds(), [ `${ player }想搭2张床，材料都齐了，都还没搭好。每张都搭了一半多，剩下的多半是细活。` ], 'sites that stand the same are told together' );
 		// (one further on is told on its own, as which it is)
 		done( 0.9, 0.9 );
 		assert.deepEqual( beds().map( ( x ) => x.replace( /^.*还没搭好。/, '' ) ), [ '第一张床快搭好了，剩下的多半是细活。', '第二张床搭了一半多，剩下的多半是细活。' ], 'sites that stand otherwise are told each on its own' );
 		bed.worked = twin.worked = { heavy: 0, fine: 0 };
-		assert.deepEqual( beds(), [ `${ player }想搭2张床，料都齐了，还没人动手。搭床多半是细活。` ], 'sites that stand the same are told together' );
+		assert.deepEqual( beds(), [ `${ player }想搭2张床，材料都齐了，还没人动手。搭床多半是细活。` ], 'sites that stand the same are told together' );
 		bed.items = {};
 		twin.items = {};
 		const [ lacking, ...more ] = beds();
@@ -609,7 +645,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		// whom it speaks to
 		for ( const [ to, back ] of [ [ [ b.name ], [ b.id ] ], [ b.name, [ b.id ] ], [ [ p.called.player, b.name ], [ 'player', b.id ] ], [ [ lookup( 'islander.everyone' ) ], 'all' ], [ [ b.name, b.name ], [ b.id ] ] ] ) assert.deepEqual( calls( 'speak', { words: 'x', to } ).args.to, back, `speaking to ${ JSON.stringify( to ) } speaks to ${ JSON.stringify( back ) }` );
 		// a name that is nobody's is left out; everyone is everyone however it is written
-		for ( const to of [ [ b.name, 'nonsense' ], [ null, a.name, b.name ] ] ) assert.deepEqual( calls( 'speak', { words: 'x', to } ).args.to, [ b.id ], `a name that is nobody's is left out, and the words go to the others (${ JSON.stringify( to ) })` );
+		for ( const to of [ [ b.name, 'nonsense' ], [ null, a.name, b.name ] ] ) assert.ok( put( 'speak', { words: 'x', to } ).ok && a.recent.at( - 1 ).event.to.join() === b.id, `a name that is nobody's is left out, and the words go to the others (${ JSON.stringify( to ) })` );
 		for ( const to of [ 'everyone', 'Everyone', [ ' EVERYONE ' ] ] ) assert.equal( calls( 'speak', { words: 'x', to }, { ...p, language: 'en' } ).args.to, 'all', `${ JSON.stringify( to ) } is everyone` );
 		// one who hears it and one who does not: said to the first; none who does: not said
 		const spot = { ...c.pos };
@@ -645,6 +681,149 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		assert.ok( ! section( r, r.wordsReading.write( off ), 'now' ).some( ( line ) => line.includes( c.name ) ), 'the dead are not told as out of sight' );
 		assert.deepEqual( calls( 'speak', { words: 'x', to: [ b.name ] }, off ).args.to, [ b.id ], 'one far off is named all the same' );
 		return `${ names.length } options, each back as its own id; five tools and two there are none of`;
+
+	},
+
+	strangers: async ( r ) => {
+
+		const { sim } = story( r, 'zh-CN' ), [ a ] = sim.state.villagers, bare = r.perceive( sim, a );
+		const face = ( sex, age, hair, { beard = null, light = 2 } = {} ) => ( { sex, age, hair, beard, light } );
+		// (how it reads the first time and after, one after another, those of a page met in their order)
+		const reads = ( language, faces, names = {} ) => {
+
+			const people = Object.fromEntries( faces.map( ( one, i ) => [ `v${ i + 11 }`, one ] ) ), t = new r.Telling( { ...bare, language, people, names } );
+			return faces.map( ( _, i ) => [ 0, 1 ].map( () => t.told( `,${ t.person( `v${ i + 11 }` ) }` ).slice( 1 ) ) );
+
+		};
+		let n = 0;
+		const tells = ( why, faces, zh, en ) => {
+
+			for ( const [ language, words ] of [ [ 'zh-CN', zh ], [ 'en', en ] ] ) assert.deepEqual( reads( language, faces ), words, `${ why } (${ language })` );
+			n += faces.length;
+
+		};
+		// each alone, word for word
+		for ( const [ who, zh, en ] of [
+			[ face( 'male', 34, 'Tail', { beard: 'Full' } ), [ '一个三十来岁、留大胡子的男人', '那个留大胡子的男人' ], [ 'a man in his thirties with a full beard', 'the man with the full beard' ] ],
+			[ face( 'male', 29, 'Tail', { beard: 'Goatee' } ), [ '一个二十来岁、留山羊胡的男人', '那个留山羊胡的男人' ], [ 'a man in his twenties with a goatee', 'the man with the goatee' ] ],
+			[ face( 'male', 59, 'Tail', { beard: 'Moustache' } ), [ '一个五十来岁、留小胡子的男人', '那个留小胡子的男人' ], [ 'a man in his fifties with a mustache', 'the man with the mustache' ] ],
+			[ face( 'male', 20, 'Tail' ), [ '一个二十来岁、扎着头发的男人', '那个扎着头发的男人' ], [ 'a man in his twenties with his hair tied back', 'the man with the tied-back hair' ] ],
+			[ face( 'male', 40, 'Spiky' ), [ '一个四十来岁、头发竖着的男人', '那个头发竖着的男人' ], [ 'a man in his forties with spiky hair', 'the spiky-haired man' ] ],
+			[ face( 'male', 40, 'Short' ), [ '一个四十来岁、短头发的男人', '那个短头发的男人' ], [ 'a man in his forties with short hair', 'the short-haired man' ] ],
+			[ face( 'male', 40, 'Parted' ), [ '一个四十来岁、梳分头的男人', '那个梳分头的男人' ], [ 'a man in his forties with parted hair', 'the man with parted hair' ] ],
+			[ face( 'male', 40, 'Long' ), [ '一个四十来岁、长头发的男人', '那个长头发的男人' ], [ 'a man in his forties with long hair', 'the long-haired man' ] ],
+			[ face( 'male', 40, 'Swept' ), [ '一个四十来岁、头发往后梳的男人', '那个头发往后梳的男人' ], [ 'a man in his forties with his hair swept back', 'the man with the swept-back hair' ] ],
+			[ face( 'female', 40, 'Bun' ), [ '一个四十来岁、盘着头发的女人', '那个盘着头发的女人' ], [ 'a woman in her forties with her hair in a bun', 'the woman with the bun' ] ],
+			[ face( 'female', 40, 'Long' ), [ '一个四十来岁、长头发的女人', '那个长头发的女人' ], [ 'a woman in her forties with long hair', 'the long-haired woman' ] ],
+			[ face( 'female', 40, 'Tail' ), [ '一个四十来岁、扎着头发的女人', '那个扎着头发的女人' ], [ 'a woman in her forties with her hair tied back', 'the woman with the tied-back hair' ] ],
+			[ face( 'female', 40, 'Parted' ), [ '一个四十来岁、头发中分的女人', '那个头发中分的女人' ], [ 'a woman in her forties with her hair parted in the middle', 'the woman with parted hair' ] ],
+			[ face( 'female', 40, 'Short' ), [ '一个四十来岁、短头发的女人', '那个短头发的女人' ], [ 'a woman in her forties with short hair', 'the short-haired woman' ] ],
+			[ face( 'male', 12, 'Short' ), [ '一个小男孩', '那个小男孩' ], [ 'a little boy', 'the little boy' ] ],
+			[ face( 'female', 6, 'Bun' ), [ '一个小女孩', '那个小女孩' ], [ 'a little girl', 'the little girl' ] ],
+			[ face( 'male', 13, 'Short' ), [ '一个十几岁、短头发的男孩', '那个短头发的男孩' ], [ 'a teenage boy', 'the teenage boy' ] ],
+			[ face( 'female', 19, 'Bun' ), [ '一个十几岁、盘着头发的女孩', '那个盘着头发的女孩' ], [ 'a teenage girl', 'the teenage girl' ] ],
+			[ face( 'male', 60, 'Short', { beard: 'Full' } ), [ '一个头发花白的老头', '那个头发花白的老头' ], [ 'a gray-haired old man with a full beard', 'the old man' ] ],
+			[ face( 'female', 85, 'Bun' ), [ '一个头发花白的老太太', '那个头发花白的老太太' ], [ 'a gray-haired old woman with her hair in a bun', 'the old woman' ] ],
+		] ) tells( 'a stranger by their age and by their hair or beard, in full the first time and short after', [ who ], [ zh ], [ en ] );
+		// two one phrase would stand for: by the skin, else by the age, else which of them
+		tells( 'two alike are told apart by the skin', [ face( 'female', 34, 'Long', { light: 0 } ), face( 'female', 31, 'Long', { light: 3 } ) ],
+			[ [ '一个三十来岁、皮肤黑一点、长头发的女人', '那个皮肤黑一点、长头发的女人' ], [ '一个三十来岁、皮肤白一点、长头发的女人', '那个皮肤白一点、长头发的女人' ] ],
+			[ [ 'a woman in her thirties with long hair and darker skin', 'the long-haired woman with darker skin' ], [ 'a woman in her thirties with long hair and lighter skin', 'the long-haired woman with lighter skin' ] ] );
+		tells( 'and so are two with a beard', [ face( 'male', 34, 'Long', { beard: 'Full', light: 0 } ), face( 'male', 34, 'Tail', { beard: 'Full', light: 3 } ) ],
+			[ [ '一个三十来岁、皮肤黑一点、留大胡子的男人', '那个皮肤黑一点、留大胡子的男人' ], [ '一个三十来岁、皮肤白一点、留大胡子的男人', '那个皮肤白一点、留大胡子的男人' ] ],
+			[ [ 'a man in his thirties with a full beard and darker skin', 'the man with the full beard and darker skin' ], [ 'a man in his thirties with a full beard and lighter skin', 'the man with the full beard and lighter skin' ] ] );
+		tells( 'by their age where the skin is the same', [ face( 'male', 24, 'Short' ), face( 'male', 34, 'Short' ) ],
+			[ [ '一个二十来岁、短头发的男人', '那个二十来岁、短头发的男人' ], [ '一个三十来岁、短头发的男人', '那个三十来岁、短头发的男人' ] ],
+			[ [ 'a man in his twenties with short hair', 'the man in his twenties with short hair' ], [ 'a man in his thirties with short hair', 'the man in his thirties with short hair' ] ] );
+		tells( 'else as which of them, in the order they came', [ face( 'male', 24, 'Short' ), face( 'male', 26, 'Short' ), face( 'male', 8, 'Short' ), face( 'male', 9, 'Tail' ) ],
+			[ [ '一个二十来岁、短头发的男人', '第一个短头发的男人' ], [ '一个二十来岁、短头发的男人', '第二个短头发的男人' ], [ '一个小男孩', '第一个小男孩' ], [ '一个小男孩', '第二个小男孩' ] ],
+			[ [ 'a man in his twenties with short hair', 'the first man with short hair' ], [ 'a man in his twenties with short hair', 'the second man with short hair' ], [ 'a little boy', 'the first little boy' ], [ 'a little boy', 'the second little boy' ] ] );
+		// every look there is, of each sex at each age: told in words, and any crowd of them apart
+		for ( const language of LOCALES ) for ( const sex of [ 'male', 'female' ] ) for ( const age of [ 5, 15, 25, 35, 45, 55, 75 ] ) {
+
+			const all = reads( language, Array.from( { length: 24 }, ( _, look ) => ( { sex, age, ...r.featuresOf( look, sex, age ) } ) ) );
+			for ( const words of all.flat() ) assert.ok( ! /undefined|[\uE000\uE001]|\{\{|^$| {2}|、、/.test( words ), `a stranger is told in words (${ words })` );
+			assert.equal( new Set( all.map( ( one ) => one[ 1 ] ) ).size, all.length, `no two strangers are told alike (${ language }, ${ sex }, ${ age })` );
+
+		}
+		assert.deepEqual( [ r.featuresOf( 6, 'male', 30 ).beard, r.featuresOf( 6, 'male', 19 ).beard, r.featuresOf( 6, 'female', 30 ).beard ], [ 'Full', null, null ], 'by a beard where he wears one, as he is drawn' );
+		// where a sentence begins, in English
+		const english = new r.Telling( { ...bare, language: 'en', names: {}, people: { v11: face( 'male', 34, 'Tail', { beard: 'Full' } ) } } ), who = english.person( 'v11' );
+		assert.equal( english.told( `${ who } sat. ${ who } saw ${ who }.\n${ who } said, "x" ${ who } left.` ), 'A man in his thirties with a full beard sat. The man with the full beard saw the man with the full beard.\nThe man with the full beard said, "x" The man with the full beard left.', 'a stranger a sentence begins with is told with a capital' );
+		// the options, and whom he speaks to
+		const near = r.perceive( sim, a ), [ , b, c ] = sim.state.villagers;
+		const people = { [ a.id ]: near.people[ a.id ], [ b.id ]: face( 'female', 34, 'Long' ), [ c.id ]: face( 'female', 24, 'Bun' ) };
+		for ( const [ language, option, first, later, both, only ] of [ [ 'zh-CN', '去那个长头发的女人那儿', '一个三十来岁、长头发的女人', '那个长头发的女人', '那个女人', [ '长头发', '三十来岁的女人', '那个长头发的' ] ], [ 'en', 'go over to the long-haired woman', 'a woman in her thirties with long hair', 'The Long-haired woman', 'the woman', [ 'long-haired', 'the woman with long hair', 'the woman in her thirties' ] ] ] ) {
+
+			const p = { ...near, language, people, names: { [ a.id ]: a.name }, can: [ { id: 'x', does: 'approach', args: { place: b.id } } ] };
+			assert.ok( Object.keys( r.wordsReading.decide( p ).request.questions.next.criteria ).includes( option ) && section( r, r.wordsReading.write( p ), 'actions', language )[ 0 ] === option, `a stranger is named in an option always by the short words (${ language })` );
+			const to = ( name ) => r.wordsReading.calls( p, [ { tool: 'speak', args: { words: 'x', to: [ name ] } } ] )[ 0 ].args.to;
+			for ( const name of [ first, later, ` ${ later } `, ...only ] ) assert.deepEqual( to( name ), [ b.id ], `he speaks to a stranger by what he calls them: ${ name } (${ language })` );
+			assert.deepEqual( to( both ), [ both ], `what two answer to is nobody's (${ language })` );
+			for ( const part of language === 'en' ? [ 'man', 'he' ] : [ '男人', '，' ] ) assert.deepEqual( to( part ), [ part ], `what is no word of theirs is nobody's (${ part })` );
+			const hears = ( earshot, name, as = people ) => r.wordsReading.calls( { ...p, earshot, people: as }, [ { tool: 'speak', args: { words: 'x', to: [ name ] } } ] )[ 0 ].args.to;
+			assert.deepEqual( hears( [ c.id ], both ), [ c.id ], `of two it fits, the one who hears him (${ language })` );
+			const twins = { ...people, [ c.id ]: face( 'female', 36, 'Long' ) };
+			assert.deepEqual( [ hears( [ b.id, c.id ], first, twins ), hears( [ c.id ], first, twins ) ], [ [ first ], [ c.id ] ], `what two are told by alike is no more the first's than the second's (${ language })` );
+			// one he never saw, whom one he sees follows
+			const seen = [ { place: b.id, kind: 'person', near: true, shows: { doing: 'follow', at: 'v9', sex: 'female' } } ], follows = r.wordsReading.write( { ...p, seen, earshot: [ b.id ] } ).prompt;
+			assert.ok( ! /v\d/.test( follows ) && follows.includes( r.wordsIn( language ).lookup( 'islander.someone' ) ), `one he never saw is someone, never an id (${ follows })` );
+			// who hears him, where those he knows and does not see were told of last
+			const strangers = [ b, c ].map( ( { id } ) => ( { place: id, kind: 'person', near: true, shows: { doing: null, sex: 'female' } } ) ), known = ( names ) => section( r, r.wordsReading.write( { ...p, seen: strangers, earshot: [ b.id, c.id ], names } ), 'now', language ).join( '\n' ), these = r.wordsIn( language ).lookup( 'islander.now.hearsThese.two' );
+			assert.ok( known( p.names ).includes( these ) && ! known( { ...p.names, v8: 'X', v9: 'Y' } ).includes( these ), `"these two" are the strangers just told of, nobody told of after them (${ known( { ...p.names, v8: 'X', v9: 'Y' } ) })` );
+			// marks someone's words hold are words
+			const marked = r.wordsReading.write( { ...p, recent: [ { time: p.time, event: { kind: 'said', tick: 0, who: 'player', n: 1, words: 'a\uE000zz\uE001b', to: [ a.id ], heard: [ a.id ] } } ] } );
+			assert.ok( [ ...marked.kept, marked.prompt ].join( '\n' ).includes( 'a\uE000zz\uE001b' ), 'whatever characters someone says are read as said' );
+			assert.deepEqual( to( b.name ), [ b.name ], 'nor does he know whose a name he has only heard is' );
+
+		}
+		return `${ n } strangers word for word, every look there is at seven ages, told apart from one another`;
+
+	},
+
+	opening: async ( r ) => {
+
+		for ( const [ language, ordinary, hears, apart, own ] of [ [ 'zh-CN', /^\p{Script=Han}{2}$/u, '我说话，这两个人听得见。', /^我不认识(他们|她们)。$/, ( v ) => [ `名字：${ v.name }`, '年纪：' ] ], [ 'en', /^[A-Z][a-z]+$/, 'These two can hear me when I speak.', /^I don't know them\.$/, ( v ) => [ `Name: ${ v.name }`, 'Age: ' ] ] ] ) {
+
+			const women = r.newGame( input, { seed: 3, language, bodies: [ { sex: 'male', age: 30 }, { sex: 'female', age: 30 }, { sex: 'female', age: 30 } ] } ), sims = [ r.newGame( input, { seed: 7, language } ), women ];
+			for ( const sim of sims ) {
+
+				const all = sim.state.villagers, page = ( v ) => {
+
+					const p = r.perceive( sim, v ), w = r.wordsReading.write( p ), d = r.wordsReading.decide( p ).request;
+					return { w, text: [ ...w.kept, w.prompt, JSON.stringify( w.tools ), JSON.stringify( d ) ].join( '\n' ), now: section( r, w, 'now', language ) };
+
+				};
+				assert.deepEqual( all.map( ( v ) => v.name ), r.startingNames( { seed: sim === women ? 3 : 7, language, bodies: sim === women ? [ { sex: 'male', age: 30 }, { sex: 'female', age: 30 }, { sex: 'female', age: 30 } ] : undefined } ), `the names offered are the game's (${ language })` );
+				for ( const v of all ) {
+
+					const { w, text, now } = page( v ), others = all.filter( ( one ) => one !== v );
+					assert.match( v.name, ordinary, `ordinary names, in the language of the game (${ language })` );
+					for ( const one of others ) assert.ok( ! text.includes( one.name ), `at the opening an islander reads no name but its own (${ v.name } reads ${ one.name })` );
+					const line = now.find( ( x ) => apart.test( x.split( /(?<=[。.]) ?/ ).at( - 1 ) ) ) ?? '';
+					assert.ok( line !== '' && ( language === 'en' || line.endsWith( others.every( ( one ) => one.sex === 'female' ) ? '我不认识她们。' : '我不认识他们。' ) ), `it reads that it does not know them (${ now.join( ' / ' ) })` );
+					assert.ok( now.includes( hears ), `and that these two hear it (${ now.join( ' / ' ) })` );
+					const self = section( r, w, 'self', language );
+					for ( const row of own( v ) ) assert.ok( self.some( ( x ) => x.startsWith( row ) ), `its own name and its age from the start (${ self.join( ' / ' ) })` );
+
+				}
+				// one says its name: the others read by it from then on, what they heard before too
+				const [ a, b, c ] = all, said = ( words ) => assert.equal( r.sayAsIslander( sim, b, words, 'all' ).kind, 'said' );
+				said( language === 'en' ? 'Hello there.' : '你们好。' );
+				assert.ok( ! page( a ).text.includes( b.name ), 'words without a name tell none' );
+				said( language === 'en' ? `I'm ${ b.name }.` : `我叫${ b.name }。` );
+				for ( const v of [ a, c ] ) {
+
+					const { w, now } = page( v ), news = section( r, w, 'news', language ), lines = news.filter( ( x ) => /你们好|我叫|Hello there|I'm/.test( x ) );
+					assert.ok( lines.length === 2 && lines.every( ( x ) => x.replace( /[“"].*/, '' ).includes( b.name ) ), `who heard the name reads by the name all that was said, before it too (${ news.join( ' / ' ) })` );
+					assert.ok( now.some( ( x ) => x.includes( b.name ) ) && ! page( v ).text.includes( ( v === a ? c : a ).name ), 'and sees them by it, the other a stranger still' );
+
+				}
+
+			}
+
+		}
+		return 'two openings in two languages: ordinary names, each knowing its own alone, and one told';
 
 	},
 
@@ -1053,5 +1232,5 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 
 await checkParts( {
 	tool: 'verify-brain', faults: FAULTS, parts, own: [ 'replay' ],
-	files: [ 'sim/Sim.ts', 'sim/agent.ts', 'sim/chat.ts', 'sim/mind.ts', 'sim/content/carrying.ts', 'sim/marks.ts', 'sim/registry.ts', 'sim/attributes.ts', 'sim/standin.ts', 'Session.ts', 'ui/i18n/catalogue.ts', 'brain/Jev.ts', 'brain/ModelError.ts', 'brain/Models.ts', 'brain/Reading.ts', 'brain/Brain.ts', 'brain/Waking.ts', 'brain/Remote.ts', 'brain/Server.ts' ],
+	files: [ 'sim/Sim.ts', 'sim/agent.ts', 'sim/chat.ts', 'sim/mind.ts', 'sim/content/carrying.ts', 'sim/marks.ts', 'sim/registry.ts', 'sim/attributes.ts', 'sim/standin.ts', 'Session.ts', 'ui/i18n/catalogue.ts', 'brain/Jev.ts', 'brain/ModelError.ts', 'brain/Models.ts', 'brain/Reading.ts', 'brain/Brain.ts', 'brain/Waking.ts', 'brain/Remote.ts', 'brain/Server.ts', '../island/characters/LookFeatures.ts' ],
 } );

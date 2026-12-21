@@ -83,15 +83,24 @@ import './content/index.ts';
 // (SimState.systems.life.dead), and ids are never reused; what it carried falls on the ground where
 // it stood (piles.ts).
 
-// the islanders' names by sex, the first that no islander ever held: Chinese, the language the
-// interface is written in (docs/design/ui.md); a name is content kept in the save, not a word of the
-// interface's catalogue (ui/i18n/)
-const NAMES: Readonly<Record<Sex, readonly string[]>> = {
-	male: [ '阿凯', '阿木', '石头', '阿海', '竹生', '阿林' ],
-	female: [ '小禾', '阿青', '阿月', '小满', '阿岚', '阿珠' ],
+// the islanders' names by the language of the game and by sex, the first that no islander ever held:
+// ordinary full names in Chinese, given names in English and any other language, none a word on its
+// own (whoever hears a person say theirs knows it: senses.ts); a name is content kept in the save,
+// not a word of the interface's catalogue (ui/i18n/)
+const NAMES: Readonly<Record<'zh' | 'en', Readonly<Record<Sex, readonly string[]>>>> = {
+	zh: {
+		male: [ '陈宇', '林浩', '周明', '赵磊', '吴杰', '孙涛' ],
+		female: [ '李婷', '王芳', '张颖', '刘敏', '黄琳', '徐静' ],
+	},
+	en: {
+		male: [ 'Tom', 'Ben', 'Luke', 'Adam', 'Henry', 'Peter' ],
+		female: [ 'Anna', 'Ruth', 'Emma', 'Clara', 'Alice', 'Nora' ],
+	},
 };
 /** what the player and the islanders together are called, where a new game is given no names */
 export const CALLED: Readonly<SimSystems[ 'names' ]> = { player: '岛主', people: '岛民', island: '蓬莱' };
+// the language a new game's islanders think in, given none
+const LANGUAGE = 'zh-CN';
 // the ages of the islanders a game starts with, and of those the debug panel adds (years)
 const GROWN = [ 20, 35 ] as const;
 // islanders after the first stand round the island's middle a golden angle apart
@@ -189,7 +198,7 @@ export class Sim {
 		if ( k < 0 ) throw new Error( 'No open ground near the island\'s centre' );
 		const p = grid.centreOf( k );
 		const count = n + state.systems.life.dead.length;
-		const name = called ?? nameFor( sex, new Set( [ state.systems.names.player, ...[ ...state.villagers, ...state.systems.life.dead ].map( ( v ) => v.name ) ] ) );
+		const name = called ?? nameFor( state.systems.language.tag, sex, new Set( [ state.systems.names.player, ...[ ...state.villagers, ...state.systems.life.dead ].map( ( v ) => v.name ) ] ) );
 		const id = `v${ count + 1 }`;
 		// the core fields, then the body's declared keys (body.ts), the needs first
 		const v = {
@@ -378,7 +387,7 @@ export class Sim {
 			this.states.delete( v.id );
 			this.healing.delete( v.id );
 			this.awake.delete( v.id );
-			state.systems.life.dead.push( { id: v.id, name: v.name, sex: v.sex, born: v.born, died: tick, cause } );
+			state.systems.life.dead.push( { id: v.id, name: v.name, look: v.look, sex: v.sex, born: v.born, died: tick, cause } );
 			this.emit( { kind: 'died', tick, who: v.id, age: Math.floor( ( tick - v.born ) / SECONDS_PER_YEAR ), cause, at: { ...v.pos } } );
 			return false;
 
@@ -867,11 +876,11 @@ function drawPerson( systems: SimSystems, body: Partial<Body> ): { sex: Sex; age
 
 }
 
-// the first of a sex's names that no one has held (a name is one person's for good, the dead's too:
+// the first of a sex's names in a language that no one has held (a name is one person's for good, the dead's too:
 // past the list, a number tells them apart)
-function nameFor( sex: Sex, held: ReadonlySet<string> ): string {
+function nameFor( language: string, sex: Sex, held: ReadonlySet<string> ): string {
 
-	const pool = NAMES[ sex ];
+	const pool = NAMES[ language.startsWith( 'zh' ) ? 'zh' : 'en' ][ sex ];
 	let name = pool.find( ( x ) => ! held.has( x ) );
 	for ( let i = 2; name === undefined; i ++ ) name = pool.map( ( x ) => `${ x }${ i }` ).find( ( x ) => ! held.has( x ) );
 	return name;
@@ -886,7 +895,7 @@ export function startingNames( options: NewGame = {} ): string[] {
 	const held = new Set( [ options.names?.player ?? CALLED.player ] ), out: string[] = [];
 	for ( const body of startingBodies( options ) ) {
 
-		const name = nameFor( drawPerson( systems, body ).sex, held );
+		const name = nameFor( options.language ?? LANGUAGE, drawPerson( systems, body ).sex, held );
 		held.add( name );
 		out.push( name );
 
@@ -920,7 +929,7 @@ export function newGame( input: IslandInput, options: NewGame = {} ): Sim {
 
 	const seed = ( options.seed ?? 1 ) >>> 0;
 	const sim = new Sim( {
-		systems: { clock: { tick: 0, startHour: options.startHour ?? 8 }, rng: { seed, state: seed }, weather: startWeather( seed, 0 ), life: { dead: [] }, buildings: { placed: {} }, piles: { made: 0 }, resources: { amounts: {} }, marks: { list: [] }, language: { tag: options.language ?? 'zh-CN' }, names: { ...CALLED, ...options.names }, chat: newChats() },
+		systems: { clock: { tick: 0, startHour: options.startHour ?? 8 }, rng: { seed, state: seed }, weather: startWeather( seed, 0 ), life: { dead: [] }, buildings: { placed: {} }, piles: { made: 0 }, resources: { amounts: {} }, marks: { list: [] }, language: { tag: options.language ?? LANGUAGE }, names: { ...CALLED, ...options.names }, chat: newChats() },
 		villagers: [], buildings: [], piles: [],
 	}, input );
 	startingBodies( options ).forEach( ( body, i ) => sim.addIslander( body, options.cast?.[ i ] ) );

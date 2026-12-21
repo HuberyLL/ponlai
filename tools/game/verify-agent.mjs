@@ -42,6 +42,9 @@
 //   are told apart; past what is kept the oldest go together.
 // - sight: a pile in sight shows how much it holds, one out of sight only what lies there; those at
 //   a place are seen only in sight and only standing at it, never on the way.
+// - sea: the way down to the sea is an option from anywhere on the island and none where one stands at
+//   it already; it ends on the beach, by the water, and is told as any action is; the stand-in
+//   never takes it by itself; on an island with no beach it ends where the walkable ground does.
 // - holding: a body whose mind thinks decides nothing, and decides once it is back, knowing what came
 //   meanwhile; an answer of the body that lands while its mind thinks is dropped; only the player's
 //   words to it and the body's own choice have the mind think.
@@ -116,6 +119,11 @@ const FAULTS = [
 	[ 'reach', 'sim/senses.ts', 'if ( v.recent.length > RECENT_STEPS ) v.recent.splice', 'if ( false ) v.recent.splice', /the oldest goes/ ],
 	[ 'reach', 'sim/senses.ts', '( sense === \'sky\' && isAware( v ) )', 'sense === \'sky\'', /sky: someone asleep/ ],
 	[ 'reach', 'sim/senses.ts', '\'outcome\', \'sky\', \'wind\', ', '\'outcome\', ', /sky has the right ones decide/ ],
+	[ 'sea', 'sim/content/actions.ts', '...isHere( p, SEA ) ? [] : [ one( { place: SEA } ) ],', 'one( { place: SEA } ),', /not where it is already/ ],
+	[ 'sea', 'sim/content/actions.ts', '...isHere( p, SEA ) ? [] : [ one( { place: SEA } ) ],', '', /from anywhere/ ],
+	[ 'sea', 'sim/content/sea.ts', 'ends = low.length > 0 ? low : rim', 'ends = rim', /on the beach/ ],
+	[ 'sea', 'sim/content/sea.ts', 'ends = low.length > 0 ? low : rim', 'ends = low', /no beach/ ],
+	[ 'sea', 'sim/content/sea.ts', 'const BAND = 2;', 'const BAND = 20;', /on the beach|by the water/ ],
 	[ 'holding', 'sim/Sim.ts', '			if ( this.thinking( v.id ) ) continue;\n', '', /decides nothing while its mind thinks/ ],
 	[ 'holding', 'sim/Sim.ts', '			if ( this.thinking( id ) ) return null;\n', '', /lands while the mind thinks/ ],
 	[ 'failing', 'sim/Sim.ts', '			if ( this.thinking( v.id ) ) continue;\n', '			if ( this.minds( v ) || v.wake.mind.length > 0 ) continue;\n', /decides while its mind waits/ ],
@@ -545,6 +553,59 @@ const parts = {
 		standAt( sim, v, chest, m.SIGHT + 15 );
 		assert.deepEqual( by(), [], 'nor is one out of sight' );
 		return `a pile within ${ m.SIGHT } m by its count, one beyond by what lies there; those at a place seen only in sight`;
+
+	},
+
+	sea( m ) {
+
+		const sim = game( m ), [ v ] = sim.state.villagers, { grid } = sim, far = farthestOpen( grid, v.pos ), home = { ...v.pos };
+		// where the ground ends nearest to where it stands: how far that is, and how high up
+		const end = ( g, p ) => {
+
+			let d = Infinity, height = 0;
+			for ( let k = 0; k < g.top.length; k ++ ) {
+
+				const e = g.top[ k ] ? Infinity : Math.hypot( g.centreX( k ) - p.x, g.centreZ( k ) - p.z );
+				if ( e < d ) [ d, height ] = [ e, g.height( g.centreX( k ), g.centreZ( k ) ) ];
+
+			}
+			return { d, height };
+
+		};
+		for ( const [ where, p ] of [ [ 'the middle', home ], [ 'the far side', far ] ] ) {
+
+			standAt( sim, v, p, 0 );
+			// (the far side may lie at the water: then there is no way to go)
+			const { i, j } = grid.cellAt( v.pos ), there = m.placeById( sim, v, 'sea' ).reaches( j * grid.cols + i );
+			assert.equal( ids( m, sim, v ).includes( 'approach sea' ), ! there, `the way down to the sea is there from anywhere (${ where })` );
+
+		}
+		standAt( sim, v, home, 0 );
+		sim.take();
+		assert.deepEqual( ended( come( m, sim, v, 'sea' ), v.id ), [ [ 'approach', 'done' ] ], 'it goes down to the sea' );
+		const { d, height } = end( grid, v.pos );
+		assert.ok( height < 0.6 && grid.height( v.pos.x, v.pos.z ) < 1.5, `it ends on the beach (the ground there ends ${ height.toFixed( 2 ) } m up)` );
+		assert.ok( d <= 3, `by the water (${ d.toFixed( 1 ) } m from where the ground ends)` );
+		assert.deepEqual( [ v.recent.at( - 1 ).event.kind, v.recent.at( - 1 ).event.args ], [ 'finished', { place: 'sea' } ], 'and it is among what happened' );
+		assert.ok( ! ids( m, sim, v ).includes( 'approach sea' ), 'the way there is not where it is already' );
+		// the stand-in, left to itself for a day
+		const alone = game( m ), standin = new m.StandInAgent(), took = [];
+		alone.agent = { choose: ( p, who ) => standin.choose( p, who ) };
+		for ( let t = 0; t < 24 * HOUR; t += HOUR ) {
+
+			alone.step( HOUR );
+			took.push( ...alone.take().filter( ( e ) => e.kind === 'chose' && e.args?.place === 'sea' ) );
+
+		}
+		assert.deepEqual( took, [], 'nobody goes there without choosing it' );
+		// an island with no beach: all its ground high above the water
+		const cliffs = m.newGame( { ...input, top: grid.top.slice(), height: () => 10 }, { seed: 3, bodies: [ { sex: 'male', age: 30 } ] } ), [ u ] = cliffs.state.villagers;
+		u.recent = [];
+		cliffs.take();
+		assert.ok( m.placeById( cliffs, u, 'sea' ).near().length > 0, 'an island with no beach has its edge all the same' );
+		assert.deepEqual( ended( come( m, cliffs, u, 'sea' ), u.id ), [ [ 'approach', 'done' ] ], 'on an island with no beach it goes to the edge' );
+		assert.ok( end( cliffs.grid, u.pos ).d <= 3, 'on an island with no beach it ends where the ground does' );
+		return `from two places down to ${ d.toFixed( 1 ) } m from the water, and to the edge of an island with no beach`;
 
 	},
 
@@ -1048,5 +1109,5 @@ const parts = {
 
 await checkParts( {
 	tool: 'verify-agent', faults: FAULTS, parts,
-	files: [ 'sim/Sim.ts', 'sim/agent.ts', 'sim/activities.ts', 'sim/senses.ts', 'sim/chat.ts', 'sim/mind.ts', 'sim/needs.ts', 'sim/supply.ts', 'sim/content/actions.ts', 'sim/content/campfire.ts', 'sim/marks.ts', 'sim/registry.ts', 'sim/buildings.ts', 'sim/items.ts', 'sim/standin.ts', 'Session.ts' ],
+	files: [ 'sim/Sim.ts', 'sim/agent.ts', 'sim/activities.ts', 'sim/senses.ts', 'sim/chat.ts', 'sim/mind.ts', 'sim/needs.ts', 'sim/supply.ts', 'sim/content/actions.ts', 'sim/content/campfire.ts', 'sim/marks.ts', 'sim/registry.ts', 'sim/buildings.ts', 'sim/items.ts', 'sim/standin.ts', 'sim/places.ts', 'Session.ts' ],
 } );

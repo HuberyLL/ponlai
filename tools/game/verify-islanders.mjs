@@ -15,7 +15,8 @@
 // - The islanders' lives: the starting three, ages that run a year a game day, lifespans drawn by
 //   Gompertz's law, the walking speed by athletics and a slower pace at the ends of life, a death
 //   noted in the record, ids never reused.
-// - Their names: a new game's own names those the create page offers (sim/Sim.ts `startingNames`);
+// - Their names: a new game's own names those the create page offers (sim/Sim.ts `startingNames`),
+//   ordinary ones of the game's language, none twice;
 //   the names a player gives (the player's, the island's, each islander's) taken as given, the rest
 //   of the game as without them, kept in the save; empty, too long or someone else's refused,
 //   naming which (`checkNames`).
@@ -168,9 +169,18 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 	// names: those a new game takes by itself are those the create page offers; those the player
 	// gives are theirs, the rest of the game drawn as without them; empty, too long or someone
 	// else's refused, naming which
-	for ( const options of [ {}, { seed: 9 }, { bodies: [ { sex: 'female' }, { sex: 'female' }, {}, {} ] } ] ) {
+	for ( const options of [ {}, { seed: 9 }, { language: 'en' }, { bodies: [ { sex: 'female' }, { sex: 'female' }, {}, {} ] } ] ) {
 
 		assert.deepEqual( newGame( dry, options ).state.villagers.map( ( u ) => u.name ), startingNames( options ), `the names offered are the new game's own (${ JSON.stringify( options ) })` );
+
+	}
+	// (ordinary names of the game's language, and nobody's twice however many come)
+	for ( const [ language, ordinary ] of [ [ 'zh-CN', /^\p{Script=Han}{2}\d*$/u ], [ 'en', /^[A-Z][a-z]+\d*$/ ] ] ) {
+
+		const crowd = newGame( dry, { language } );
+		for ( let i = 0; i < 20; i ++ ) crowd.addIslander( { sex: i % 2 ? 'male' : 'female' } );
+		const all = crowd.state.villagers.map( ( u ) => u.name );
+		assert.ok( all.every( ( name ) => ordinary.test( name ) ) && new Set( all ).size === all.length, `names of the game's language, none twice (${ all.join( ', ' ) })` );
 
 	}
 	const given = { player: '老周', island: '小岛', cast: [ '阿甲', '阿乙', '阿丙' ] };

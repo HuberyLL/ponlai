@@ -1,5 +1,6 @@
 import { KIND } from './CharacterMaterial.ts';
 import { assetUrl } from '../../render/index.ts';
+import { LOOKS, partsOf } from './LookFeatures.ts';
 import type { ProportionName } from './Proportions.ts';
 import type { PartSpec } from './Villagers.ts';
 
@@ -81,23 +82,19 @@ export interface Wear { shorts?: boolean; hat?: boolean }
 // hair is grey (Villagers.ts). The feather shorts, fitted to the hips, and the hat are in the same
 // file for the game to dress an islander in. Every part holds the shape keys of sex and age, so
 // one file serves every body (FigureAge.ts).
+// (which hair, beard and skin a number stands for: LookFeatures.ts)
 const SKINS = [
 	[ '#c99a78', '#3a2a20', '#1b1614' ],
 	[ '#b9845f', '#2b1f18', '#15110f' ],
 	[ '#d6a986', '#4a3426', '#33231a' ],
 	[ '#c48f6c', '#33261d', '#241a15' ],
 ] as const;
-const MEN = [ 'Tail', 'Spiky', 'Short', 'Parted', 'Long', 'Swept' ] as const;
-const WOMEN = [ 'Bun', 'Long', 'Tail', 'Parted', 'Short' ] as const;
-const BEARDS = [ null, null, 'BeardGoatee', null, 'Moustache', null, 'BeardFull' ] as const;
 
-/** The `n`th of the islanders' looks, in what it wears. The lists' lengths share no factor, and
- * the skin steps on once more every round of the men's hair, so neighbours differ in each. */
+/** The `n`th of the islanders' looks, in what it wears. */
 export function bareLook( n: number, wear: Wear = {} ): Look {
 
 	const from = assetUrl( 'characters/hanming-hips/Hanming.gltf' );
-	const [ skin, brows, hair ] = SKINS[ ( n + Math.floor( n / MEN.length ) ) % SKINS.length ];
-	const beard = BEARDS[ n % BEARDS.length ];
+	const { male, female, beard, skin: tone } = partsOf( n ), [ skin, brows, hair ] = SKINS[ tone ];
 	const bare: PartSpec[ 'paint' ] = { Skin: [ skin, KIND.skin ] };
 	const tresses: PartSpec[ 'paint' ] = { Hair: [ hair, KIND.hair ] };
 	return { base: from, build: 'real', ages: true,
@@ -114,16 +111,16 @@ export function bareLook( n: number, wear: Wear = {} ): Look {
 				{ from, part: 'Hanming_Feathers', paint: {}, surface: 'feather' },
 			] : [] ) as PartSpec[],
 			...( wear.hat ? [ { from, part: 'Hanming_HatDou', paint: {}, surface: 'weave' } ] : [
-				{ from, part: `Hanming_Hair${ MEN[ n % MEN.length ] }`, paint: tresses, sex: 'male' },
-				{ from, part: `Hanming_Hair${ WOMEN[ n % WOMEN.length ] }`, paint: tresses, sex: 'female' },
+				{ from, part: `Hanming_Hair${ male }`, paint: tresses, sex: 'male' },
+				{ from, part: `Hanming_Hair${ female }`, paint: tresses, sex: 'female' },
 			] ) as PartSpec[],
-			...( beard ? [ { from, part: `Hanming_${ beard }`, paint: tresses, sex: 'male', grown: true } ] : [] ) as PartSpec[],
+			...( beard ? [ { from, part: `Hanming_${ beard === 'Moustache' ? beard : `Beard${ beard }` }`, paint: tresses, sex: 'male', grown: true } ] : [] ) as PartSpec[],
 		] };
 
 }
 
 /** The game's islanders. */
-export const BARE_LOOKS: readonly Look[] = Array.from( { length: 24 }, ( _, n ) => bareLook( n ) );
+export const BARE_LOOKS: readonly Look[] = Array.from( { length: LOOKS }, ( _, n ) => bareLook( n ) );
 
 /** What the scene's islander wears by the `dress` URL option, for comparison (`feather`: the
  * Hanming's whole dress, HANMING). */

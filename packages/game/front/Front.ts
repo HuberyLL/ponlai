@@ -198,7 +198,7 @@ export class Front {
 		this.create = new CreatePage( root, {
 			slot: () => this.slot(),
 			create: ( world, names ) => void this.createWorld( world, names ),
-			names: () => ( { player: CALLED.player, island: CALLED.island, cast: context.game?.startingNames() ?? startingNames() } ),
+			names: () => ( { player: CALLED.player, island: CALLED.island, cast: context.game?.startingNames() ?? startingNames( { language: locale } ) } ),
 			close: () => {
 
 				this.show( 'title' );

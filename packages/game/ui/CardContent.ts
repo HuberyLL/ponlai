@@ -181,7 +181,7 @@ function resource( shared: UiShared, s: Subject ): CardContent | null {
 
 }
 
-// names joined as a list: 小禾、阿岩
+// names joined as a list: 李婷、陈宇
 const names = ( shared: UiShared, ids: readonly string[] ) => ids.map( shared.personName ).join( t( 'list.and' ) );
 
 function pile( shared: UiShared, key: string, p: PileState ): CardContent {

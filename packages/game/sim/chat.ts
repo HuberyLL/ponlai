@@ -10,14 +10,16 @@ import type { EntityId, Member, SimSystems, Villager } from './types.ts';
 //
 // Words pass two ways (the design: the islanders talk where they stand, the player from anywhere):
 //
-// - An islander's mind speaks out loud, always to someone: one or more of those who hear it now, the
-//   player, or everyone near (`sayAsIslander`, the mind's `speak`). Who hears it now is every other
-//   islander awake within EARSHOT (`hearersOf`); the player hears every word said to them wherever
-//   the speaker stands. The words are heard by everyone in earshot, those it spoke to and those who
-//   only overhear, and each keeps the line among what happened to them (senses.ts `heard`), marked
-//   with whom it was said to; someone named who cannot hear it now is not spoken to (`missed`), and
-//   words nobody named could hear are not said at all (`unsaid`), which the speaker keeps. There are
-//   no words to nobody: what is said to everyone where nobody is near is said to the player.
+// - An islander's mind speaks out loud, always to someone: one or more of those who hear it now,
+//   the player, or everyone near (`sayAsIslander`, the mind's `speak`). Who hears it now is every
+//   other islander awake within EARSHOT (`hearersOf`); the player hears every word said to them
+//   wherever the speaker stands. The words are heard by everyone in earshot, those it spoke to and
+//   those who only overhear, and each keeps the line among what happened to them (senses.ts
+//   `heard`), marked with whom it was said to; someone named who cannot hear it now is not spoken
+//   to (`missed`), and words nobody named could hear are not said at all (`unsaid`), which the
+//   speaker keeps. A name called out reaches whoever bears it (`speak`), and the speaker keeps the
+//   name it called, not whose it turned out to be. There are no words to nobody: what is said to
+//   everyone where nobody is near is said to the player.
 // - The player's words go to the one or more islanders they name, or, naming none, to everyone,
 //   wherever they are
 //   (`writeAsPlayer`), held while the player is writing (`typing`, which the page tells: that the
@@ -74,25 +76,27 @@ function wordsRefusal( sim: Sim, words: string ): string | null {
 
 /** An islander says words, to some of those who hear it (ids), the player, or everyone near
  * (`all`; the player, where nobody is near): said at once to those of them who hear it now, or,
- * where none of them does, not said.
+ * where none of them does, not said. `called`: those it called by a name it did not know to be
+ * theirs, with the name.
  * The event it made (`said` or `unsaid`), else why not. */
-export function sayAsIslander( sim: Sim, v: Villager, words: string, to: readonly Member[] | 'all' ): SimEvent | string {
+export function sayAsIslander( sim: Sim, v: Villager, words: string, to: readonly Member[] | 'all', called: Readonly<Record<EntityId, string>> = {} ): SimEvent | string {
 
 	const refused = wordsRefusal( sim, words.trim() );
 	if ( refused ) return refused;
 	if ( to !== 'all' ) for ( const id of to ) if ( id === v.id || ( id !== 'player' && sim.nameOf( id ) === undefined ) ) return `${ id } is nobody to speak to`;
 	const tick = sim.state.systems.clock.tick, hearers = hearersOf( sim, v ).map( ( o ) => o.id );
 	const everyone = to === 'all' && hearers.length > 0;
+	const by = Object.keys( called ).length > 0 ? { called: { ...called } } : {};
 	const named = to === 'all' ? everyone ? hearers : [ 'player' ] : to.filter( ( id ) => id === 'player' || hearers.includes( id ) );
 	if ( named.length === 0 ) {
 
-		const e: SimEvent = { kind: 'unsaid', tick, who: v.id, words: words.trim(), to: ( to as readonly Member[] ).filter( ( id ) => id !== 'player' ) };
+		const e: SimEvent = { kind: 'unsaid', tick, who: v.id, words: words.trim(), to: ( to as readonly Member[] ).filter( ( id ) => id !== 'player' ), ...by };
 		sim.emit( e );
 		return e;
 
 	}
 	const chat = sim.state.systems.chat;
-	const e: SimEvent = { kind: 'said', tick, who: v.id, n: ++ chat.count, words: words.trim(), to: named, heard: hearers, where: { ...v.pos } };
+	const e: SimEvent = { kind: 'said', tick, who: v.id, n: ++ chat.count, words: words.trim(), to: named, heard: hearers, where: { ...v.pos }, ...by };
 	if ( everyone ) e.all = true;
 	const missed = to === 'all' ? [] : to.filter( ( id ) => ! named.includes( id ) );
 	if ( missed.length > 0 ) e.missed = missed;
@@ -160,16 +164,36 @@ export function stepChat( sim: Sim, seconds = 1 ): void {
 
 }
 
+// the living islander but the speaker whose name this is: as it is, else however its letters are
+// written
+function bearerOf( sim: Sim, speaker: Villager, name: string ): EntityId | undefined {
+
+	const villagers = sim.state.villagers.filter( ( v ) => v !== speaker );
+	return ( villagers.find( ( v ) => v.name === name ) ?? villagers.find( ( v ) => v.name.toLowerCase() === name.toLowerCase() ) )?.id;
+
+}
+
 const SPEAK = { words: { type: 'text' }, to: { type: 'audience' } } as const;
 
 /** `speak( { words, to } )`: the mind speaks out loud, to some of those who hear it (ids), the player
- * (`player`), or everyone near (`all`): said at once (`sayAsIslander`). */
+ * (`player`), or everyone near (`all`): said at once (`sayAsIslander`). A name called out reaches
+ * whoever bears it, though the caller may only have heard the name (`called`); one that is nobody's
+ * is left out where there is someone else it speaks to. */
 export const speak: Tool<typeof SPEAK> = {
 	args: SPEAK,
 	mind: true,
 	start: ( sim, body, { words, to } ) => {
 
-		const e = sayAsIslander( sim, body, words, to );
+		const ids = new Set<Member>(), nobody: string[] = [], called: Record<EntityId, string> = {};
+		for ( const who of to === 'all' ? [] : to ) {
+
+			const id = who === 'player' || sim.nameOf( who ) !== undefined ? who : bearerOf( sim, body, who );
+			if ( id === undefined ) nobody.push( who );
+			else ids.add( id );
+			if ( id !== undefined && id !== who && ! body.knownNames.includes( id ) ) called[ id ] = who;
+
+		}
+		const e = sayAsIslander( sim, body, words, to === 'all' ? to : ids.size > 0 ? [ ...ids ] : nobody, called );
 		return typeof e === 'string' ? { ok: false, reason: e } : e.kind === 'said' ? { ok: true, value: `said ${ e.n }` } : { ok: false, reason: 'nobody it named could hear it' };
 
 	},
