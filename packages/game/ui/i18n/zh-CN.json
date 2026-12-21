@@ -795,6 +795,8 @@
 		"column": "# {{title}}\n\n{{text}}",
 		"empty": "（空）",
 		"line": "第{{day}}天 {{part}} {{what}}",
+		"lineToday": { "night": "今天 天亮前 {{what}}", "dawn": "今天 清早 {{what}}", "morning": "今天 上午 {{what}}", "noon": "今天 中午 {{what}}", "afternoon": "今天 下午 {{what}}", "dusk": "今天 傍晚 {{what}}", "evening": "今天 夜里 {{what}}" },
+		"lineYesterday": { "night": "昨天 天亮前 {{what}}", "dawn": "昨天 清早 {{what}}", "morning": "昨天 上午 {{what}}", "noon": "昨天 中午 {{what}}", "afternoon": "昨天 下午 {{what}}", "dusk": "昨天 傍晚 {{what}}", "evening": "昨天 夜里 {{what}}" },
 		"earlier": {
 			"days": "从前（第{{from}}天到第{{to}}天）：{{text}}",
 			"day": "从前（第{{to}}天）：{{text}}",
@@ -1089,6 +1091,7 @@
 		"tool": {
 			"speak": "开口说话。",
 			"speakTo": "对谁说：听得见我的人，一个或几个都行；也可以写“大家”",
+			"speakFrom": "我要说的这些事，是从上面哪几句知道的",
 			"speakWords": "要说的话",
 			"plan": "把我今天的规划换成新写的。想完以后，我就照着它去做。",
 			"selfAdd": "在我对自己的认识里添一句。",

@@ -801,6 +801,24 @@
 		"column": "# {{title}}\n\n{{text}}",
 		"empty": "(empty)",
 		"line": "Day {{day}}, {{part}}. {{what}}",
+		"lineToday": {
+			"night": "Today before dawn. {{what}}",
+			"dawn": "Early this morning. {{what}}",
+			"morning": "This morning. {{what}}",
+			"noon": "Today at midday. {{what}}",
+			"afternoon": "This afternoon. {{what}}",
+			"dusk": "This evening. {{what}}",
+			"evening": "Tonight. {{what}}"
+		},
+		"lineYesterday": {
+			"night": "Yesterday before dawn. {{what}}",
+			"dawn": "Early yesterday morning. {{what}}",
+			"morning": "Yesterday morning. {{what}}",
+			"noon": "Yesterday at midday. {{what}}",
+			"afternoon": "Yesterday afternoon. {{what}}",
+			"dusk": "Yesterday evening. {{what}}",
+			"evening": "Last night. {{what}}"
+		},
 		"earlier": {
 			"days": "Earlier (Day {{from}} to Day {{to}}): {{text}}",
 			"day": "Earlier (Day {{to}}): {{text}}",
@@ -1162,6 +1180,7 @@
 		"tool": {
 			"speak": "Say something out loud.",
 			"speakTo": "who to: one or more of the people who can hear me, or \"everyone\"",
+			"speakFrom": "which lines above I know these things from",
 			"speakWords": "what I say",
 			"plan": "Replace today's plan with a new one. Once I'm done thinking, I'll go by it.",
 			"selfAdd": "Add a sentence to how I see myself.",

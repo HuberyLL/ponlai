@@ -23,6 +23,10 @@
 //   a vendor keeps it: brain/Models.ts), and what was news is the next of it: every line told
 //   once, in the order it came to be known, an islander's own steps too, though the same step goes
 //   on after a thought.
+// - days: a line of today begins with that word and its part of the day, one of yesterday with
+//   that, an older one with its day's number, in both languages, in the memory and in the news;
+//   the lines of the days before yesterday are counted off as the beginning no day rewrites, and
+//   the day after they are told again word for word, the beginning that was counted off before.
 // - lines: what happened word for word, in both languages, with the day and the part of the day: the
 //   same thing done again and again is one line with the numbers added up, what was taken and
 //   brought away one line, another's trips one line, a new line where something else came between or
@@ -35,7 +39,8 @@
 //   after that; once he knows the name, what happened before reads by it too.
 // - world: the sky and the wind shown turning, each told once, as it turned, to who is awake;
 //   someone out of sight for half a day who walks back into it, and nobody else.
-// - old: a memory that is full has its oldest lines told again by the brain, apart from any thought:
+// - old: a memory that is full has its oldest lines told again by the brain, apart from any thought,
+//   each by its day's number, today's and yesterday's too:
 //   that and what he wrote of himself is all it reads, with one tool; what it writes takes their
 //   place, and the lines that stay are told word for word as before; the next time, what was told
 //   before goes with them. A text that is blank, too long or none changes nothing, and it is asked
@@ -77,6 +82,13 @@ const FAULTS = [
 	[ 'news', MEMORY, 'if ( e.kind !== \'thought\' || e.failed ) {', 'if ( e.kind !== \'thought\' ) {', /came to nothing/ ],
 	[ 'news', 'brain/Reading.ts', '...news.length > 0 ? [ column( \'news\', news.join( \'\\n\' ) ) ] : []', 'column( \'news\', news.join( \'\\n\' ) )', /with nothing new/ ],
 	[ 'grows', MEMORY, '[ ...this.lines( c.own ), ...this.lines( c.rest ) ]', '[ ...this.lines( c.rest ), ...this.lines( c.own ) ]', /only grows/ ],
+	[ 'days', MEMORY, 'ago === 0 ? \'lineToday\' : \'lineYesterday\'', 'ago === 0 ? \'lineYesterday\' : \'lineToday\'', /today, yesterday and before/ ],
+	[ 'days', MEMORY, 'dated || ago < 0 || ago > 1 ?', 'dated || ago < 0 || ago > 2 ?', /today, yesterday and before/ ],
+	[ 'days', MEMORY, '.${ this.t.partOf( hour ) }`, { what } )', '.morning`, { what } )', /today, yesterday and before/ ],
+	[ 'days', 'brain/Reading.ts', 'settled: [ before( p.time.day - 2 ), before( p.time.day - 1 ) ]', 'settled: [ before( p.time.day - 1 ), before( p.time.day ) ]', /no day rewrites/ ],
+	[ 'days', 'brain/Reading.ts', 'settled: [ before( p.time.day - 2 ), before( p.time.day - 1 ) ]', 'settled: [ before( p.time.day - 1 ), before( p.time.day - 1 ) ]', /counted off the day before/ ],
+	[ 'days', 'brain/Reading.ts', '( earlier ? 1 : 0 ) + ( days.some(', '( days.some(', /the days grown old/ ],
+	[ 'old', MEMORY, 'this.read( line, true )', 'this.read( line )', /by the days' numbers alone/ ],
 	[ 'lines', MEMORY, 'if ( now !== stretch ) close();', '', /another part of the day/ ],
 	[ 'lines', MEMORY, 'const key = `${ now } ${ flow.key }`', 'const key = `${ i } ${ flow.key }`', /another's trips/ ],
 	[ 'lines', MEMORY, '			met = null;\n			close();\n', '			met = null;\n', /something else came between/ ],
@@ -96,7 +108,7 @@ const FAULTS = [
 	[ 'lines', MEMORY, 'contentOf( d.e ) === contentOf( before.e ) ) groups.pop();', 'contentOf( d.e ) === contentOf( before.e ) ) {}', /what he did with them follows/ ],
 	[ 'lines', MEMORY, '( isDone( e ) && ( this.t.isPerson( e.args.place ) || e.args.place === SEA ) )', 'isDone( e )', /walking is left out/ ],
 	[ 'lines', MEMORY, ' || e.args.place === SEA ) )', ' ) )', /down to the sea is told/ ],
-	[ 'strangers', MEMORY, '=> of.map( ( line ) => this.t.told( line.text ) )', '=> of.map( ( line ) => line.text )', /a stranger in what happened/ ],
+	[ 'strangers', MEMORY, '=> of.map( ( line ) => this.read( line ) )', '=> of.map( ( line ) => this.line( line.tick, line.what ) )', /a stranger in what happened/ ],
 	[ 'strangers', MEMORY, 'news: () => text( this.lines( last.rest ) ) };', 'news: ( ( told ) => () => told )( text( this.lines( last.rest ) ) ) };', /in the order the page is read/ ],
 	[ 'strangers', 'sim/agent.ts', 'v.id === body.id || body.knownNames.includes( v.id )', 'v.id === body.id', /once he knows the name/ ],
 	[ 'lines', MEMORY, '[ /no longer marked|is not marked to/, \'unmarked\' ], ', '', /mark wiped off/ ],
@@ -213,7 +225,12 @@ function thinker( m, language = 'zh-CN' ) {
 
 }
 
-const lines = ( text ) => text.split( '\n' ).filter( ( line ) => /^(第\d+天 |Day \d+, )/.test( line ) );
+// (a line begins with its day: today, yesterday, or an older day's number)
+const WHEN = /^(第\d+天 \S+ |今天 \S+ |昨天 \S+ |Day \d+, [a-z ]+\. |(Today before dawn|Early this morning|This morning|Today at midday|This afternoon|This evening|Tonight|Yesterday before dawn|Early yesterday morning|Yesterday morning|Yesterday at midday|Yesterday afternoon|Yesterday evening|Last night)\. )/;
+const lines = ( text ) => text.split( '\n' ).filter( ( line ) => WHEN.test( line ) );
+const DATED = /^(第\d+天 |Day \d+, )/;
+/** a line without its day and part of the day */
+const bare = ( line ) => line.replace( WHEN, '' );
 /** the lines of the memory and of the news in what the mind reads */
 function told( { kept, prompt }, language = 'zh-CN' ) {
 
@@ -294,6 +311,57 @@ const parts = {
 		const all = told( read() ), every = [ ...all.memory, ...all.news ];
 		for ( let n = 0; n < 6; n ++ ) for ( const words of [ `事${ n }一`, `事${ n }二`, `话${ n }`, `${ 30 + 2 * n }块`, `${ 100 + n }块` ] ) assert.equal( has( every, words ), 1, `${ words } is told once` );
 		return `${ asked.length } thoughts, ${ every.length } lines`;
+
+	},
+
+	async days( m ) {
+
+		// (the hours of a day's seven parts, and how each is told on its day, the day after and later)
+		const HOURS = [ 2, 5.5, 8, 12, 15, 18, 21 ];
+		const WORDS = {
+			'zh-CN': [ [ '今天 天亮前', '今天 清早', '今天 上午', '今天 中午', '今天 下午', '今天 傍晚', '今天 夜里' ], [ '昨天 天亮前', '昨天 清早', '昨天 上午', '昨天 中午', '昨天 下午', '昨天 傍晚', '昨天 夜里' ], ( d ) => [ '天亮前', '清早', '上午', '中午', '下午', '傍晚', '夜里' ].map( ( part ) => `第${ d }天 ${ part }` ) ],
+			en: [ [ 'Today before dawn.', 'Early this morning.', 'This morning.', 'Today at midday.', 'This afternoon.', 'This evening.', 'Tonight.' ], [ 'Yesterday before dawn.', 'Early yesterday morning.', 'Yesterday morning.', 'Yesterday at midday.', 'Yesterday afternoon.', 'Yesterday evening.', 'Last night.' ], ( d ) => [ 'before dawn', 'early morning', 'morning', 'midday', 'afternoon', 'evening', 'night' ].map( ( part ) => `Day ${ d }, ${ part }.` ) ],
+		};
+		let read = 0;
+		for ( const language of [ 'zh-CN', 'en' ] ) {
+
+			const sim = game( m, 2, language ), [ v, w ] = sim.state.villagers, clock = sim.state.systems.clock, at = ( d, hour ) => m.tickAt( d, hour * 60, clock.startHour );
+			const [ today, yesterday, before ] = WORDS[ language ], said = ( d, h ) => language === 'en' ? `${ w.name } said to me, "d${ d }h${ h }"` : `${ w.name }对我说：“d${ d }h${ h }”`;
+			const hears = ( d, h ) => v.recent.push( { event: { kind: 'said', tick: at( d, HOURS[ h ] ), who: w.id, n: 0, words: `d${ d }h${ h }`, to: [ v.id ], heard: [ v.id ] } } );
+			// three days heard through and thought over, then one thing more
+			for ( const d of [ 3, 4, 5 ] ) HOURS.forEach( ( _, h ) => hears( d, h ) );
+			v.recent.push( { event: { kind: 'thought', tick: at( 5, 21.5 ), who: v.id, unread: 0 } } );
+			v.recent.push( { event: { kind: 'said', tick: at( 5, 22 ), who: w.id, n: 0, words: 'd5h7', to: [ v.id ], heard: [ v.id ] } } );
+			const on = ( d ) => {
+
+				clock.tick = at( d, 23 );
+				const page = m.wordsReading.write( m.perceive( sim, v ) );
+				read ++;
+				return { page, ...told( page, language ) };
+
+			};
+			const days = ( when ) => [ 3, 4, 5 ].flatMap( ( d, i ) => HOURS.map( ( _, h ) => `${ when[ i ][ h ] } ${ said( d, h ) }` ) );
+			const fifth = on( 5 ), sixth = on( 6 ), seventh = on( 7 ), eighth = on( 8 );
+			for ( const [ now, when, news, why ] of [
+				[ fifth, [ before( 3 ), yesterday, today ], today[ 6 ], 'on the day' ],
+				[ sixth, [ before( 3 ), before( 4 ), yesterday ], yesterday[ 6 ], 'the day after' ],
+				[ seventh, [ before( 3 ), before( 4 ), before( 5 ) ], before( 5 )[ 6 ], 'two days after' ],
+				[ eighth, [ before( 3 ), before( 4 ), before( 5 ) ], before( 5 )[ 6 ], 'three days after' ],
+			] ) assert.deepEqual( [ ...now.memory, ...now.news ], [ ...days( when ), `${ news } ${ said( 5, 7 ) }` ], `a line tells its day as today, yesterday and before that by its number (${ why }, ${ language })` );
+			// what no day rewrites: the days before yesterday, a block a line
+			for ( const [ was, now ] of [ [ fifth, sixth ], [ sixth, seventh ], [ seventh, eighth ] ] ) {
+
+				assert.equal( now.page.settled[ 0 ], was.page.settled[ 1 ], `what was counted off the day before is counted off first (${ language })` );
+				assert.deepEqual( now.page.kept.slice( 0, now.page.settled[ 0 ] ), was.page.kept.slice( 0, was.page.settled[ 1 ] ), `what was counted off no day rewrites (${ language })` );
+
+			}
+			assert.deepEqual( [ fifth, sixth, seventh, eighth ].map( ( now ) => now.page.settled ), [ [ 0, 7 ], [ 7, 14 ], [ 14, 21 ], [ 21, 21 ] ], `the lines of the days before yesterday are counted off, and those that were so the day before (${ language })` );
+			// the days grown old stand first of it, a block of their own
+			v.mind.earlier = { text: language === 'en' ? 'We talked.' : '我们说过话。', from: 1, to: 2 };
+			assert.deepEqual( on( 6 ).page.settled, [ 8, 15 ], `the days grown old are counted off with them (${ language })` );
+
+		}
+		return `${ read } pages over four days, 7 parts of the day in two languages`;
 
 	},
 
@@ -483,7 +551,7 @@ const parts = {
 
 		for ( const [ language, first, later, words ] of [ [ 'zh-CN', '一个三十来岁、长头发的女人', '那个长头发的女人', [ ( who ) => `${ who }对我说：“a”`, ( who ) => `${ who }对我说：“b”`, ( who ) => `${ who }对我说：“c”` ] ], [ 'en', 'A woman in her thirties with long hair', 'The long-haired woman', [ ( who ) => `${ who } said to me, "a"`, ( who ) => `${ who } said to me, "b"`, ( who ) => `${ who } said to me, "c"` ] ] ] ) {
 
-			const { v, w, read, ask, answer, says } = thinker( m, language ), short = ( { memory, news } ) => [ ...memory, ...news ].map( ( line ) => line.replace( language === 'en' ? /^.*?\. / : /^第\d+天 \S+ /, '' ) );
+			const { v, w, read, ask, answer, says } = thinker( m, language ), short = ( { memory, news } ) => [ ...memory, ...news ].map( bare );
 			v.knownNames = [];
 			says( 'a' );
 			says( 'b' );
@@ -506,7 +574,7 @@ const parts = {
 
 	async world( m ) {
 
-		const sim = game( m, 2 ), [ v, w ] = sim.state.villagers, read = () => told( m.wordsReading.write( m.perceive( sim, v ) ) ).news.map( ( line ) => line.replace( /^第\d+天 \S+ /, '' ) );
+		const sim = game( m, 2 ), [ v, w ] = sim.state.villagers, read = () => told( m.wordsReading.write( m.perceive( sim, v ) ) ).news.map( bare );
 		// the sky and the wind as they are shown, over days in which nobody does anything
 		const turned = { sky: [], wind: [] }, front = ( from, to, fromWind, toWind ) => {
 
@@ -637,7 +705,9 @@ const parts = {
 			const page = put[ 0 ].prompt, was = all(), given = lines( page );
 			assert.deepEqual( [ put[ 0 ].kept, Object.keys( put[ 0 ].tools ) ], [ [], [ 'earlier' ] ], 'a question of its own with one tool' );
 			assert.deepEqual( [ ...page.matchAll( /^# (.+)$/gm ) ].map( ( x ) => x[ 1 ] ), zh ? [ '记忆', '自我', '刚才' ] : [ 'Memory', 'Self', 'Just now' ], 'it reads its memory, itself and what is asked, no more' );
-			assert.deepEqual( given, was.slice( 0, given.length ), 'the oldest of it, word for word' );
+			assert.deepEqual( given.map( bare ), was.slice( 0, given.length ).map( bare ), 'the oldest of it, word for word' );
+			// (what it retells is read long after: no line of it says today or yesterday)
+			assert.ok( was.slice( 0, given.length ).some( ( line ) => ! DATED.test( line ) ) && given.every( ( line ) => DATED.test( line ) ), `what grows old is put by the days' numbers alone (${ given[ 0 ] })` );
 			assert.ok( size( given ) <= half && size( given ) > half * 0.5, `the oldest of it alone, as much as is told at once (${ size( given ) } of ${ size( was ) })` );
 			assert.ok( page.includes( v.mind.self[ 0 ] ) && ! page.includes( zh ? '力气' : 'strong' ), 'what he wrote of himself alone, not what the game says of him' );
 			// text that cannot be used: nothing goes, and it is asked no sooner than a game hour after
@@ -744,7 +814,7 @@ const parts = {
 
 		const sim = game( m, 2 ), [ v, w ] = sim.state.villagers, want = new Map();
 		sim.agent = { choose: ( p, who ) => ( { id: p.can.find( ( c ) => want.get( who )?.( c ) )?.id ?? p.can.find( ( c ) => c.does === 'repose' ).id } ) };
-		const news = ( one ) => told( m.wordsReading.write( m.perceive( sim, one ) ) ).news.map( ( line ) => line.replace( /^第\d+天 \S+ /, '' ) );
+		const news = ( one ) => told( m.wordsReading.write( m.perceive( sim, one ) ) ).news.map( bare );
 		const until = ( done, what ) => {
 
 			for ( let n = 0; n < 12 * 60 && ! done(); n ++ ) sim.step( 60 );
@@ -805,7 +875,7 @@ const parts = {
 	// why something came to nothing, by what the rules themselves say
 	async reasons( m ) {
 
-		const sim = game( m, 2 ), [ v, w ] = sim.state.villagers, want = new Map(), last = () => told( m.wordsReading.write( m.perceive( sim, v ) ) ).news.map( ( line ) => line.replace( /^第\d+天 \S+ /, '' ) ).findLast( ( line ) => line.includes( '可是' ) );
+		const sim = game( m, 2 ), [ v, w ] = sim.state.villagers, want = new Map(), last = () => told( m.wordsReading.write( m.perceive( sim, v ) ) ).news.map( bare ).findLast( ( line ) => line.includes( '可是' ) );
 		sim.agent = { choose: ( p, who ) => ( { id: p.can.find( ( c ) => want.get( who )?.( c ) )?.id ?? p.can.find( ( c ) => c.does === 'repose' ).id } ) };
 		const until = ( done, what ) => {
 

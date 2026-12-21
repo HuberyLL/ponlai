@@ -44,11 +44,18 @@ import type { ToolText } from './Waking.ts';
 //   beginning. The rest is new each time (`prompt`), and what he perceives stands next to what has
 //   just happened: a model speaks most of what it read last, and what it gets wrong is mostly what
 //   it perceives. A thing with nothing in it says so.
+// - A line of today or yesterday begins with that word, an older one with its day's number
+//   (Remembering.ts), so a new day rewrites the lines of the two days before it and no other. What
+//   he remembers of the days before yesterday stands first and reads the same from then on
+//   (`settled`): a vendor that kept it finds it again the day after.
 // - The memory goes up to what he had read when he last thought, and `news` is what came since
 //   (events.ts `thought`, `unread`), so a thought reads what the last one did not. What makes a line
 //   of either, and what is told together: Remembering.ts.
 // - Once what he remembers is full, the oldest of it is put to the brain by itself (`retell`): those
 //   lines after what it retold before, how he sees himself in his own words alone, and one tool.
+// - To speak he first writes which lines he knows it from, between whom he speaks to and his
+//   words (`from`). That is for him alone: it is taken off the call here (`calls`), before the game
+//   has it, so nobody hears it and nothing remembers, records or shows it.
 // - Every model reads the same words. Where one vendor's models go wrong for want of a word in a
 //   tool, the catalogue has that word for them alone (`islander.toolOf.<vendor>`, by the names of
 //   `islander.tool`), read in place of everyone's; no line here knows a model.
@@ -370,10 +377,17 @@ export class Telling {
 
 	}
 
-	/** the part of the day an hour is in; `within`: as a sentence has it inside */
+	/** the part of the day an hour is in, by the name the catalogue has it under */
+	partOf( hour: number ): string {
+
+		return HOURS.find( ( [ from ] ) => hour >= from )![ 1 ];
+
+	}
+
+	/** the same in words; `within`: as a sentence has it inside */
 	part( hour: number, within = false ): string {
 
-		return this.say( `${ within ? 'within' : 'part' }.${ HOURS.find( ( [ from ] ) => hour >= from )![ 1 ] }` );
+		return this.say( `${ within ? 'within' : 'part' }.${ this.partOf( hour ) }` );
 
 	}
 
@@ -763,14 +777,14 @@ export class Telling {
 
 	}
 
-	/** the six things on his mind (see the header) */
-	pages(): MindPages & { news: string[]; earlier: string } {
+	/** the six things on his mind (see the header), and the day each line of his memory tells of */
+	pages(): MindPages & { news: string[]; earlier: string; days: number[] } {
 
 		const { mind } = this.p, empty = this.say( 'empty' );
 		// (told in the order they are read in, but for what he can do, read before what he perceives,
 		// which names a stranger by the short words whatever was told before)
-		const { earlier, memory, news } = new Remembering( this ).remembered(), now = this.now();
-		return { earlier, memory, now, news: news(), actions: this.actions(), self: this.self(), dream: mind.dream || empty, plan: mind.plan || empty };
+		const { earlier, memory, days, news } = new Remembering( this ).remembered(), now = this.now();
+		return { earlier, memory, days, now, news: news(), actions: this.actions(), self: this.self(), dream: mind.dream || empty, plan: mind.plan || empty };
 
 	}
 
@@ -778,6 +792,8 @@ export class Telling {
 
 /** the one tool that retells the days grown old */
 const EARLIER = 'earlier';
+/** where, speaking, he writes which lines he knows it from: his alone, never the game's (see the header) */
+const FROM = 'from';
 
 const columnOf = ( t: Telling, key: string, text: string ) => `${ t.say( 'column', { title: t.say( `title.${ key }` ), text } ) }\n`;
 const text = ( description?: string ) => ( { type: 'string', ...description && { description } } );
@@ -789,7 +805,7 @@ function tools( t: Telling, model = '' ): Record<string, ToolText> {
 
 	const vendor = parseModel( model )?.vendor, say = ( key: string ) => vendor && t.say( `toolOf.${ vendor }.${ key }` ) || t.say( `tool.${ key }` );
 	return {
-		speak: tool( say( 'speak' ), { to: { type: 'array', items: { type: 'string' }, minItems: 1, description: say( 'speakTo' ) }, words: text( say( 'speakWords' ) ) } ),
+		speak: tool( say( 'speak' ), { to: { type: 'array', items: { type: 'string' }, minItems: 1, description: say( 'speakTo' ) }, [ FROM ]: text( say( 'speakFrom' ) ), words: text( say( 'speakWords' ) ) } ),
 		plan: tool( say( 'plan' ), { text: text( say( 'planText' ) ) } ),
 		self_add: tool( say( 'selfAdd' ), { text: text() } ),
 		self_change: tool( say( 'selfChange' ), { old: text( say( 'selfOld' ) ), text: text( say( 'selfText' ) ) } ),
@@ -802,8 +818,8 @@ function tools( t: Telling, model = '' ): Record<string, ToolText> {
  * first of his memory, and what has just happened the last. */
 export function mindPages( p: Perception ): MindPages {
 
-	const { earlier, memory, news, ...rest } = new Telling( p ).pages();
-	return { ...rest, memory: [ earlier, ...memory, ...news ].filter( Boolean ) };
+	const { earlier, memory, news, now, actions, self, dream, plan } = new Telling( p ).pages();
+	return { now, actions, self, dream, plan, memory: [ earlier, ...memory, ...news ].filter( Boolean ) };
 
 }
 
@@ -829,14 +845,18 @@ export const wordsReading: Reading = {
 
 	write( p, model ) {
 
-		const t = new Telling( p ), { earlier, memory, news, ...page } = t.pages(), column = ( key: string, text: string ) => columnOf( t, key, text );
+		const t = new Telling( p ), { earlier, memory, days, news, ...page } = t.pages(), column = ( key: string, text: string ) => columnOf( t, key, text );
 		// (the days grown old a block, then a line each: a blank line stands between them; with nothing
 		// remembered, one block that says so)
 		const kept = [ ...earlier ? [ memory.length > 0 ? `${ earlier }\n` : earlier ] : [], ...memory ];
 		if ( kept.length === 0 ) kept.push( t.say( 'empty' ) );
+		// (how many of those blocks stand before the first line of a day or of a later one)
+		const before = ( day: number ) => ( earlier ? 1 : 0 ) + ( days.some( ( d ) => d >= day ) ? days.findIndex( ( d ) => d >= day ) : days.length );
 		return {
 			tools: tools( t, model ),
 			kept: kept.map( ( line, i ) => i === 0 ? column( 'memory', line ) : `${ line }\n` ),
+			// (the days before yesterday; and, first, those of them that were so yesterday already)
+			settled: [ before( p.time.day - 2 ), before( p.time.day - 1 ) ],
 			prompt: [
 				...( [ 'self', 'dream', 'plan', 'actions', 'now' ] as const ).map( ( key ) => column( key, page[ key ] ) ),
 				...news.length > 0 ? [ column( 'news', news.join( '\n' ) ) ] : [],
@@ -854,7 +874,7 @@ export const wordsReading: Reading = {
 			...grown,
 			request: {
 				tools: { [ EARLIER ]: tool( t.say( 'earlier.tool', { n: RETOLD_MOST[ countedBy( p.language ) ] } ), { text: text() } ) },
-				kept: [],
+				kept: [], settled: [],
 				prompt: [ columnOf( t, 'memory', memory ), columnOf( t, 'self', t.self( true ) ), columnOf( t, 'news', t.say( 'earlier.ask', { day: old.to } ) ) ].join( '\n' ),
 			},
 			told: ( calls ) => ( calls.find( ( call ) => call.tool === EARLIER )?.args as { text?: unknown } | undefined )?.text,
@@ -880,6 +900,8 @@ export const wordsReading: Reading = {
 			if ( tool === 'self_change' ) given.text ??= '';
 			if ( tool === 'speak' ) {
 
+				// (which lines he knows it from is his alone: the game never has it)
+				delete given[ FROM ];
 				// (whom he speaks to: everyone, or people by name, the player's among them)
 				const to = typeof given.to === 'string' ? [ given.to ] : given.to;
 				if ( Array.isArray( to ) ) {

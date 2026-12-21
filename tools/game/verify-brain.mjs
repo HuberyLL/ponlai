@@ -44,7 +44,9 @@
 //   however everyone is written; a name that is nobody's is left out, and alone it goes through and
 //   is refused; one far off is named all the same; a call of a tool
 //   there is none of is as if it had never been, those beside it done as ever, and so is what the
-//   brain writes beside its tools; a sentence changed for nothing is struck out.
+//   brain writes beside its tools; a sentence changed for nothing is struck out; which lines he
+//   knows his words from, written to speak, never reaches the game: nobody hears it, nothing
+//   remembers or records it.
 // - strangers: someone whose name he does not know is told of by their age and their hair or beard,
 //   word for word in each language, in full the first time a page does and short after, two alike
 //   told apart by the skin, else the age, else as which of them; an option names them by the short
@@ -70,7 +72,9 @@
 //   to every vendor's model as the system's words and the rest as the user's, word for word, and a
 //   question with no memory of its own as the user's alone. What a waking reads begins
 //   the same from one moment to another, its beginnings marked for the vendor that has to be told,
-//   which alone reads them a block a line, and no word of ours stands before it.
+//   which alone reads them a block a line, and no word of ours stands before it. The last block
+//   that no new day rewrites is marked too, and the one that was so the day before, four marks at
+//   most, and up to that one the page reads as it did the day before.
 // - server: the development server's side (brain/Server.ts) refuses a request without the page's
 //   header or from another origin (another port of this machine too), refuses every question once
 //   what was asked costs its spending limit (and the page's client is told the limit), tells what there are keys for by name alone, answers with what each question cost, never
@@ -117,6 +121,8 @@ const FAULTS = [
 	[ 'page', 'brain/Reading.ts', 'dream: mind.dream || empty', 'dream: mind.dream', /told as empty/ ],
 	[ 'page', 'brain/Reading.ts', '[ ...this.options().named.keys() ].join( \'\\n\' )', '[ ...this.options().named.keys() ].join( \'、\' )', /a line each/ ],
 	[ 'page', 'brain/Reading.ts', '		want: tool( say( \'want\' ), { text: text() } ),', '		want: tool( say( \'want\' ), { text: text() } ), choose: tool( \'\', {} ),', /five tools/ ],
+	[ 'page', 'brain/Reading.ts', '[ FROM ]: text( say( \'speakFrom\' ) ), words: text( say( \'speakWords\' ) )', 'words: text( say( \'speakWords\' ) )', /five tools/ ],
+	[ 'page', 'brain/Reading.ts', '[ FROM ]: text( say( \'speakFrom\' ) ), words: text( say( \'speakWords\' ) )', 'words: text( say( \'speakWords\' ) ), [ FROM ]: text( say( \'speakFrom\' ) )', /five tools/ ],
 	[ 'page', 'brain/Reading.ts', 'sees = [ own ? \'\' : this.build(), ...mind.self ]', 'sees = [ ...mind.self, this.build() ]', /first of how he sees himself/ ],
 	[ 'page', 'brain/Reading.ts', 'strong.length > weak.length ?', 'strong.length < weak.length ?', /good and bad at/ ],
 	[ 'page', 'brain/Reading.ts', '`build.${ i > 0 ? \'also.\' : \'\' }${ id }.${ grade }`', '`build.${ id }.${ grade }`', /good and bad at/ ],
@@ -149,6 +155,7 @@ const FAULTS = [
 	[ 'back', 'sim/chat.ts', 'ids.size > 0 ? [ ...ids ] : nobody', '[ ...ids, ...nobody ]', /left out, and the words go/ ],
 	[ 'back', 'brain/Reading.ts', 'name.trim().toLowerCase() === everyone', 'name.trim() === everyone', /is everyone/ ],
 	[ 'back', 'brain/Reading.ts', '.filter( ( [ , value ] ) => value !== null )', '', /left empty/ ],
+	[ 'back', 'brain/Reading.ts', '				delete given[ FROM ];\n', '', /his alone/ ],
 	[ 'back', 'brain/Reading.ts', 'calls.filter( ( { tool } ) => tool in offered )', 'calls', /as if it had never been/ ],
 	[ 'back', 'brain/Reading.ts', '			if ( tool === \'self_change\' ) given.text ??= \'\';\n', '', /struck out/ ],
 	[ 'back', 'brain/Reading.ts', 'called = Object.keys( names ).filter( may )', 'called = this.p.seen.map( ( s ) => s.place ).filter( ( id ) => may( id ) && names[ id ] !== undefined )', /far off/ ],
@@ -188,6 +195,8 @@ const FAULTS = [
 	[ 'asking', 'brain/Brain.ts', 'this.failures.delete( model );', '', /forgiven/ ],
 	[ 'keys', 'brain/Reading.ts', 'speak: tool( say( \'speak\' ), {', 'speak: tool( t.now(), {', /begins the same/ ],
 	[ 'keys', 'brain/Models.ts', 'kept.length - 1 - LOOK_BACK, ', '', /marked to be kept/ ],
+	[ 'keys', 'brain/Models.ts', '...settled.map( ( blocks ) => blocks - 1 ), ', '', /no day rewrites is marked/ ],
+	[ 'keys', 'brain/Reading.ts', 'settled: [ before( p.time.day - 2 ), before( p.time.day - 1 ) ]', 'settled: [ before( p.time.day - 1 ), before( p.time.day ) ]', /reads as it did then/ ],
 	[ 'keys', 'brain/Models.ts', 'content, ...marked.has( i ) && KEPT', 'content', /marked to be kept/ ],
 	[ 'keys', 'brain/Models.ts', 'IN_BLOCKS: readonly Vendor[] = [ \'anthropic\' ]', 'IN_BLOCKS: readonly Vendor[] = []', /the vendor that has to be told/ ],
 	[ 'keys', 'brain/Models.ts', 'IN_BLOCKS: readonly Vendor[] = [ \'anthropic\' ]', 'IN_BLOCKS: readonly Vendor[] = [ \'anthropic\', \'deepseek\' ]', /the system\'s words/ ],
@@ -410,12 +419,13 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		// the tools
 		const { tools } = full;
 		assert.deepEqual( Object.fromEntries( Object.entries( tools ).map( ( [ id, t ] ) => [ id, [ t.description, ...Object.entries( t.schema.properties ).map( ( [ arg, x ] ) => `${ arg }: ${ x.description ?? '' }` ) ] ] ) ), {
-			speak: [ say( 'tool.speak' ), `to: ${ say( 'tool.speakTo' ) }`, `words: ${ say( 'tool.speakWords' ) }` ],
+			speak: [ say( 'tool.speak' ), `to: ${ say( 'tool.speakTo' ) }`, `from: ${ say( 'tool.speakFrom' ) }`, `words: ${ say( 'tool.speakWords' ) }` ],
 			plan: [ say( 'tool.plan' ), 'text: ' ],
 			self_add: [ say( 'tool.selfAdd' ), 'text: ' ],
 			self_change: [ say( 'tool.selfChange' ), `old: ${ say( 'tool.selfOld' ) }`, `text: ${ say( 'tool.selfText' ) }` ],
 			want: [ say( 'tool.want' ), 'text: ' ],
 		}, 'the five tools and no other, by their own words' );
+		assert.deepEqual( tools.speak.schema.required, [ 'to', 'from', 'words' ], 'to speak he writes whom to, which lines he knows it from, then his words, each of them' );
 		// the words one vendor's models have of their own, as the brain asks each model
 		for ( const [ language, paragraph ] of [ [ 'zh-CN', '写成一段话' ], [ 'en', 'written as one paragraph' ] ] ) {
 
@@ -674,6 +684,12 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		c.pos = spot;
 		assert.ok( lookup( 'islander.tool.speakTo' ).includes( lookup( 'islander.everyone' ) ), 'the tool tells everyone by that name' );
 		assert.deepEqual( calls( 'speak', { words: 'x', to: [ b.name ], note: null } ), { tool: 'speak', args: { words: 'x', to: [ b.id ] } }, 'an argument left empty is left out' );
+		// which lines he knows it from: written to speak, and never the game's
+		const source = '从刚才那一句知道的';
+		assert.deepEqual( calls( 'speak', { to: [ b.name ], from: source, words: 'x' } ), { tool: 'speak', args: { to: [ b.id ], words: 'x' } }, 'which lines he knows it from is his alone: the game never has it' );
+		sim.take();
+		assert.ok( put( 'speak', { to: [ b.name ], from: source, words: '听我说' } ).ok && a.recent.at( - 1 ).event.words === '听我说', 'and his words are said as ever' );
+		assert.ok( ! JSON.stringify( [ sim.take(), sim.state ] ).includes( source ), 'nobody hears it, and nothing remembers or records it' );
 		// a sentence of itself: added, changed, struck out, one that is none of them
 		for ( const text of [ '我怕黑。', '我喜欢海。' ] ) assert.ok( put( 'self_add', { text } ).ok );
 		assert.ok( put( 'self_change', { old: '我怕黑。', text: '我不怕黑了。' } ).ok );
@@ -685,7 +701,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		// made up, refused
 		for ( const [ tool, args ] of [ [ 'self_change', { old: '我怕', text: 'x' } ], [ 'speak', { words: 'x', to: [ 'nonsense' ] } ], [ 'speak', { words: 'x' } ], [ 'speak', 'x' ], [ 'speak', null ] ] ) assert.equal( put( tool, args ).ok, false, `${ tool } ${ JSON.stringify( args ) } is refused` );
 		// a tool there is none of, and words beside the tools: as if they had never been
-		const answer = { calls: [ { tool: 'take_branches', args: {} }, { tool: 'choose', args: { id: 'repose' } }, { tool: 'speak', args: { to: [ b.name ], words: '好' } }, { tool: 'go', args: {} } ], text: '我先去捡树枝。', usage: { input: 1, cached: 0, stored: 0, output: 1 } };
+		const answer = { calls: [ { tool: 'take_branches', args: {} }, { tool: 'choose', args: { id: 'repose' } }, { tool: 'speak', args: { to: [ b.name ], from: '上面那一句', words: '好' } }, { tool: 'go', args: {} } ], text: '我先去捡树枝。', usage: { input: 1, cached: 0, stored: 0, output: 1 } };
 		const brain = new r.Brain( { decide: null, write: async () => answer, reading: r.wordsReading } );
 		const came = await brain.think( p, a.id );
 		assert.deepEqual( came, [ { tool: 'speak', args: { to: [ b.id ], words: '好' } } ], 'a call of a tool there is none of is as if it had never been, and so are words beside the tools' );
@@ -1037,7 +1053,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		const { request, ids } = r.wordsReading.decide( p ), next = Object.keys( request.questions.next.criteria )[ 0 ];
 		reply = { status: 200, body: { model: r.JEV, answers: { next: { choice: next, probabilities: {} } }, usage: { input_tokens: 5, output_tokens: 1 } } };
 		assert.deepEqual( await brain.choose( p, a.id ), ids.get( next ) === r.THINK ? { mind: 'think' } : { id: ids.get( next ) } );
-		reply = { status: 200, body: { id: 'm', type: 'message', role: 'assistant', model: 'm', content: [ { type: 'tool_use', id: 't', name: 'speak', input: { to: [ p.called.player ], words: 'x' } } ], stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 5, output_tokens: 1 } } };
+		reply = { status: 200, body: { id: 'm', type: 'message', role: 'assistant', model: 'm', content: [ { type: 'tool_use', id: 't', name: 'speak', input: { to: [ p.called.player ], from: 'y', words: 'x' } } ], stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 5, output_tokens: 1 } } };
 		assert.deepEqual( await brain.think( { ...p, mind: { ...p.mind, model: 'anthropic:claude-haiku-5-5' } }, a.id ), [ { tool: 'speak', args: { to: [ 'player' ], words: 'x' } } ] );
 		assert.equal( told.length, 2 );
 		// how much each vendor's models are asked to think, and an answer of one that thought
@@ -1052,7 +1068,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		}
 		reply = answer;
 		await brain.think( { ...p, mind: { ...p.mind, model: SONNET } }, a.id );
-		reply = { status: 200, body: { id: 'm', object: 'chat.completion', created: 1, model: 'deepseek-flash', choices: [ { index: 0, finish_reason: 'tool_calls', message: { role: 'assistant', content: 'aside', reasoning_content: 'THOUGHT', tool_calls: [ { id: 't', type: 'function', function: { name: 'speak', arguments: JSON.stringify( { to: [ p.called.player ], words: 'x' } ) } }, { id: 'u', type: 'function', function: { name: 'look', arguments: '{}' } } ] } } ], usage: { prompt_tokens: 100, completion_tokens: 30, total_tokens: 130, prompt_cache_hit_tokens: 60, prompt_cache_miss_tokens: 40, completion_tokens_details: { reasoning_tokens: 20 } } } };
+		reply = { status: 200, body: { id: 'm', object: 'chat.completion', created: 1, model: 'deepseek-flash', choices: [ { index: 0, finish_reason: 'tool_calls', message: { role: 'assistant', content: 'aside', reasoning_content: 'THOUGHT', tool_calls: [ { id: 't', type: 'function', function: { name: 'speak', arguments: JSON.stringify( { to: [ p.called.player ], from: 'y', words: 'x' } ) } }, { id: 'u', type: 'function', function: { name: 'look', arguments: '{}' } } ] } } ], usage: { prompt_tokens: 100, completion_tokens: 30, total_tokens: 130, prompt_cache_hit_tokens: 60, prompt_cache_miss_tokens: 40, completion_tokens_details: { reasoning_tokens: 20 } } } };
 		assert.deepEqual( await brain.think( { ...p, mind: { ...p.mind, model: DEEPSEEK } }, a.id ), [ { tool: 'speak', args: { to: [ 'player' ], words: 'x' } } ], 'a call of a tool there is none of is as if it had never been' );
 		const body = JSON.parse( sent ), [ , , last ] = told.at( - 1 );
 		assert.deepEqual( body.thinking, { type: 'enabled' }, 'DeepSeek\'s model is asked to think' );
@@ -1097,7 +1113,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		};
 		assert.ok( r.wordsReading.write( r.perceive( sim, a ) ).kept.length > 20, 'a memory of many lines' );
 		// every vendor alike; and a question with no memory of its own (the retelling) is the user's alone
-		const grown = r.wordsReading.write( r.perceive( sim, a ) ), alone = { tools: {}, kept: [], prompt: 'x' };
+		const grown = r.wordsReading.write( r.perceive( sim, a ) ), alone = { tools: {}, kept: [], settled: [], prompt: 'x' };
 		const put = async ( model, request ) => {
 
 			await write( { model, ...request } ).catch( () => null );
@@ -1123,6 +1139,34 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		const after = await beginning( r.perceive( sim, a ) );
 		assert.equal( after.text, before.text, 'what a waking reads begins the same from one moment to another' );
 		assert.deepEqual( after.marks, [ after.last - 15, after.last ], 'what stays the same is marked to be kept: its last block and one far enough before it' );
+		// a new day rewrites the lines of the two days before it: the last block no day rewrites is
+		// marked too, and the one that was so the day before, where the vendor kept a beginning then
+		const hears = () => {
+
+			sim.state.systems.clock.tick += 86400;
+			for ( let n = 0; n < 22; n ++ ) {
+
+				r.writeAsPlayer( sim, [ a.id ], `d${ n }` );
+				r.stepChat( sim, r.QUIET );
+
+			}
+			sim.emit( { kind: 'thought', tick: sim.state.systems.clock.tick, who: a.id, unread: 0 } );
+			return sent = '';
+
+		};
+		const days = [];
+		for ( let n = 0; n < 3; n ++ ) {
+
+			hears();
+			const seen = r.perceive( sim, a ), { settled, kept } = r.wordsReading.write( seen ), { marks, last } = await beginning( seen );
+			days.push( { settled, kept, marks } );
+			assert.deepEqual( marks, [ ...new Set( [ ...settled.map( ( blocks ) => blocks - 1 ).filter( ( i ) => i >= 0 ), last - 15, last ] ) ], `the last block that no day rewrites is marked, and the one that was so the day before (day ${ n + 2 }: ${ marks })` );
+
+		}
+		const [ , third, fourth ] = days;
+		assert.ok( fourth.marks.length === 4 && fourth.settled[ 1 ] - fourth.settled[ 0 ] > 20, `four marks, the most the vendor takes, with a day of more lines than it looks back over between the first two (${ fourth.marks })` );
+		assert.deepEqual( fourth.kept.slice( 0, fourth.marks[ 0 ] + 1 ), third.kept.slice( 0, third.marks[ 0 ] + 1 ), 'up to the mark of the day before, the page reads as it did then' );
+		assert.notDeepEqual( fourth.kept.slice( 0, third.marks[ 1 ] + 1 ), third.kept.slice( 0, third.marks[ 1 ] + 1 ), 'and after it no longer: a day\'s lines are told by its number now' );
 		assert.ok( ! JSON.stringify( told ).includes( KEY ), 'a recording holds the key' );
 		return 'the decision model and four vendors, each refused twice and cut off once, quoting the key';
 

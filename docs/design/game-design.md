@@ -582,7 +582,10 @@ Each islander keeps, and the save with them (`packages/game/sim/mind.ts`):
 
 - What happened to them, a line for each thing with the day and the part of the day, in order
   (`packages/game/brain/Remembering.ts`). Things of one kind done one after another in the same part
-  of a day are one line, their numbers added up. Nothing chooses what is worth remembering.
+  of a day are one line, their numbers added up. Nothing chooses what is worth remembering. A line
+  of today or yesterday begins with that word (今天 上午, This morning), an older one with its
+  day's number (第3天 上午; Day 3, morning), in what they remember, in what has just happened and
+  in what the body reads; what grows old is retold from the days' numbers alone.
 - Their days grown old. Once what they remember reaches 6,000 characters in Chinese, 3,600 words in
   English, the oldest half is put to their mind by itself, after what it retold before, and it tells
   them again in at most 600 characters, 360 words. That telling takes their place, so the older a
@@ -653,9 +656,13 @@ reads six things under their titles, with nothing before them: its memory; then 
 today's plan, what it can do and what it perceives; and last what has just happened, if anything
 has. The memory stands apart, as the system's message, and the rest is the user's: the memory only
 grows, until its oldest is retold, so the vendor can keep the beginning, and what the islander
-perceives stands next to what has just happened, nearest the answer. It answers with calls of its
+perceives stands next to what has just happened, nearest the answer. A new day rewrites only the
+lines of the two days before it, which stand last in the memory; the lines before them read the
+same from then on. It answers with calls of its
 five tools: speak, to one or more of those who hear it, everyone near or the player; write today's
-plan; add a sentence to how it sees itself; change one; write its dream. A call of any other tool,
+plan; add a sentence to how it sees itself; change one; write its dream. To speak, it also writes
+which lines it knows its words from, before the words. That is for the islander alone: the game
+drops it, so nobody hears it and nothing remembers, records or shows it. A call of any other tool,
 and what it writes outside them, are as if they had never been. Each islander may have a language
 model of their own; the others think with the one the player chose for the island in the settings:
 by default Claude Sonnet, or DeepSeek Flash where there is no key for it. All of them read the same

@@ -27,8 +27,14 @@ import type { Telling } from './Reading.ts';
 // - Walking is not told, but for going down to the sea and for going over to someone, and that only
 //   where nothing he then did with them follows. A walk that could not be done is told as what could not be.
 // - A sleep is told at the time he fell asleep, before what happened during it.
+// - A line of today begins with that word, one of yesterday with that, and an older one with its
+//   day's number (`line`): we found that a model reading every day by its number tells this
+//   morning's as yesterday's, where someone's words name yesterday. So a line reads otherwise on
+//   each of the two days after its own, and the same from then on. What grows old is put to the
+//   brain by the days' numbers alone (`grownOld`): what it retells is read long after.
 // - His thoughts divide what he remembers (events.ts `thought`), and nothing is told together across
-//   one: a line once read reads the same ever after, so what a vendor keeps stays good (Models.ts).
+//   one: a line once read tells the same ever after, whatever word its day goes by, so what a
+//   vendor keeps stays good (Models.ts).
 //   What came while he thought, which that thought did not read, follows it. That he thought is no
 //   line, nor that he made a plan: what he said is.
 // - The days grown old stand first, as he retold them (sim/mind.ts). When all of it holds MEMORY_MOST,
@@ -60,9 +66,9 @@ type Finished = Extract<SimEvent, { kind: 'finished' }>;
  * Each by its place among what he remembers. */
 interface Chapter { thought?: number; own: number[]; rest: number[] }
 
-/** A line of what he remembers: its words, the tick it tells of, and which of what he remembers it
- * tells. */
-interface Line { text: string; tick: number; of: number[]; tied?: readonly number[] }
+/** A line of what he remembers: what it says, the tick it tells of (which `line` puts before it),
+ * and which of what he remembers it tells. */
+interface Line { what: string; tick: number; of: number[]; tied?: readonly number[] }
 
 /** A line being made: what goes on it, and its words once nothing more does. */
 interface Draft { tick: number; of: number[]; words: () => string; tied?: readonly number[] }
@@ -118,12 +124,13 @@ export class Remembering {
 	// ------------------------------------------------------------------ how it is told
 
 	/** the days grown old as he retold them, and what he remembers since, a line each: what he had
-	 * read when he last thought (`memory`), and what came since (`news`: told once all
-	 * that stands before it on the page is) */
-	remembered(): { earlier: string; memory: string[]; news: () => string[] } {
+	 * read when he last thought (`memory`, with the day each line tells of: `days`), and what came
+	 * since (`news`: told once all that stands before it on the page is) */
+	remembered(): { earlier: string; memory: string[]; days: number[]; news: () => string[] } {
 
-		const chapters = this.chapters(), last = chapters.at( - 1 )!, text = ( of: readonly Line[] ) => of.map( ( line ) => this.t.told( line.text ) );
-		return { earlier: this.earlier(), memory: text( [ ...chapters.slice( 0, - 1 ).flatMap( ( c ) => this.linesOf( c ) ), ...this.lines( last.own ) ] ), news: () => text( this.lines( last.rest ) ) };
+		const chapters = this.chapters(), last = chapters.at( - 1 )!, text = ( of: readonly Line[] ) => of.map( ( line ) => this.read( line ) );
+		const memory = [ ...chapters.slice( 0, - 1 ).flatMap( ( c ) => this.linesOf( c ) ), ...this.lines( last.own ) ];
+		return { earlier: this.earlier(), memory: text( memory ), days: memory.map( ( line ) => this.t.timeAt( line.tick ).day ), news: () => text( this.lines( last.rest ) ) };
 
 	}
 
@@ -135,7 +142,7 @@ export class Remembering {
 		while ( from > 0 && ! planned( chapters[ from ] ) ) from --;
 		return chapters.slice( from ).flatMap( ( c ) => [
 			...c.thought === undefined ? [] : [ this.line( this.recent[ c.thought ].event.tick, this.t.say( planned( c ) ? 'ask.planned' : 'ask.kept' ) ) ],
-			...this.linesOf( c ).map( ( line ) => this.t.told( line.text ) ),
+			...this.linesOf( c ).map( ( line ) => this.read( line ) ),
 		] );
 
 	}
@@ -145,7 +152,7 @@ export class Remembering {
 	grownOld(): { text: string; through: number; from: number; to: number } | null {
 
 		const { language, mind } = this.p, by = countedBy( language ), chapters = this.chapters(), size = ( of: readonly string[] ) => lengthOf( language, of.join( '\n' ) );
-		const lines = chapters.flatMap( ( c ) => this.linesOf( c ).map( ( line ) => ( { ...line, text: this.t.told( line.text ), thought: c.thought ?? - 1 } ) ) ), earlier = this.earlier();
+		const lines = chapters.flatMap( ( c ) => this.linesOf( c ).map( ( line ) => ( { ...line, text: this.read( line, true ), thought: c.thought ?? - 1 } ) ) ), earlier = this.earlier();
 		if ( lines.length === 0 || size( [ earlier, ...lines.map( ( line ) => line.text ) ] ) < MEMORY_MOST[ by ] ) return null;
 		// the first of what stays after each line: where a line of the rest begins, or the thought it
 		// came after; a cut there parts nothing only where all that goes came before it
@@ -222,10 +229,19 @@ export class Remembering {
 
 	}
 
-	private line( tick: number, what: string ): string {
+	// when, then what: today's and yesterday's by those words, an older day's (and, `dated`, every
+	// day's) by its number
+	private line( tick: number, what: string, dated = false ): string {
 
-		const { day, hour } = this.t.timeAt( tick );
-		return this.t.say( 'line', { day, part: this.t.part( hour ), what } );
+		const { day, hour } = this.t.timeAt( tick ), ago = this.p.time.day - day;
+		return dated || ago < 0 || ago > 1 ? this.t.say( 'line', { day, part: this.t.part( hour ), what } ) : this.t.say( `${ ago === 0 ? 'lineToday' : 'lineYesterday' }.${ this.t.partOf( hour ) }`, { what } );
+
+	}
+
+	// a line as he reads it, those told of before it on the page known (Reading.ts `told`)
+	private read( line: Line, dated = false ): string {
+
+		return this.t.told( this.line( line.tick, line.what, dated ) );
 
 	}
 
@@ -299,7 +315,7 @@ export class Remembering {
 		}
 		close();
 		// (what another did stands where it began, though it came to an end after what he did meanwhile)
-		return drafts.sort( ( a, b ) => a.tick - b.tick ).map( ( { tick, of: tells, tied, words } ) => ( { tick, of: tells, tied, text: this.line( tick, words() ) } ) );
+		return drafts.sort( ( a, b ) => a.tick - b.tick ).map( ( { tick, of: tells, tied, words } ) => ( { tick, of: tells, tied, what: words() } ) );
 
 	}
 
