@@ -57,8 +57,10 @@ export function parseModel( name: string ): { vendor: Vendor; model: string } | 
 export interface ToolText { description: string; schema: Record<string, unknown> }
 
 /** What a waking reads, from what stays the same to what is new each time: the tools (every
- * islander's alike), his own beginning that only grows (`kept`, in blocks), and what changes
- * (`prompt`). All of it is his page: there is no word of ours before it. */
+ * islander's alike), his own beginning that only grows (`kept`, in blocks: what he remembers, put
+ * to the model as the system's words), and what changes (`prompt`, put as the user's). With
+ * nothing in `kept`, the question is `prompt` alone. All of it is his page: there is no word of
+ * ours before it. */
 export interface WriteRequest { model: string; tools: Record<string, ToolText>; kept: string[]; prompt: string }
 
 /** What came of a waking: the tools he used in order, what he wrote beside them, what it took. */

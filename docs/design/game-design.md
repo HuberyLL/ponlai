@@ -645,21 +645,22 @@ Its mind thinks for two reasons only: the player spoke to it, or the body chose 
 ### The brain
 
 The brain that decides for the islanders (`packages/game/brain/`) is two models. The body is a
-decision model: at each decision it is asked one question, which of the actions it can do now,
-going on with the one in hand, or thinking it over, and it reads today's plan, everything that
-happened since that plan was made and what it perceives now, in the same sentences as the mind. The
-mind is a language model, asked when the body chooses to think or when the player speaks to the
-islander. It reads six things under their titles, with nothing before them: its memory, what it
-perceives, what it can do, itself, its dream and today's plan; and last what has just happened, if
-anything has. They stand from what changes least to what changes most, and the memory only grows,
-until its oldest is retold, so the vendor can keep the beginning. It answers with calls of its five
-tools: speak, to one or more of those who hear it, everyone near or the player; write today's plan;
-add a sentence to how it sees itself; change one; write its dream. A call of any other tool, and
-what it writes outside them, are as if they had never been. Each islander may have a language model
-of their own; the others think with the one the player chose for the island in the settings: by
-default Claude Sonnet, or DeepSeek Flash where there is no key for it. All of them read the same
-words, but for a few of a tool's that one vendor's models need: DeepSeek's are told to write the plan
-as one paragraph.
+decision model: at each decision it is asked one question, which of the actions it can do now, going
+on with the one in hand, or thinking it over, and it reads today's plan, everything that happened
+since that plan was made and what it perceives now, in the same sentences as the mind. The mind is a
+language model, asked when the body chooses to think or when the player speaks to the islander. It
+reads six things under their titles, with nothing before them: its memory; then itself, its dream,
+today's plan, what it can do and what it perceives; and last what has just happened, if anything
+has. The memory stands apart, as the system's message, and the rest is the user's: the memory only
+grows, until its oldest is retold, so the vendor can keep the beginning, and what the islander
+perceives stands next to what has just happened, nearest the answer. It answers with calls of its
+five tools: speak, to one or more of those who hear it, everyone near or the player; write today's
+plan; add a sentence to how it sees itself; change one; write its dream. A call of any other tool,
+and what it writes outside them, are as if they had never been. Each islander may have a language
+model of their own; the others think with the one the player chose for the island in the settings:
+by default Claude Sonnet, or DeepSeek Flash where there is no key for it. All of them read the same
+words, but for a few of a tool's that one vendor's models need: DeepSeek's are told to write the
+plan as one paragraph.
 
 - Nothing in the code prefers one action to another, and no rule chooses for the islander.
 - Everything the models read is in the first person, in the islander's own words and the language
