@@ -847,19 +847,30 @@
 			"store": { "plenty": "{{place}}里有{{items}}，还放得下很多。", "half": "{{place}}里有{{items}}，已经放了一半多。", "nearly": "{{place}}里有{{items}}，快满了。", "full": "{{place}}里有{{items}}，已经满了。" },
 			"storeSeen": "第{{day}}天{{part}}我看的时候，{{place}}里有{{items}}。",
 			"storeSeenEmpty": "第{{day}}天{{part}}我看的时候，{{place}}是空的。",
+			"storeSeenLately": "{{when}}我看的时候，{{place}}里有{{items}}。",
+			"storeSeenLatelyEmpty": "{{when}}我看的时候，{{place}}是空的。",
 			"ground": "地上放着{{items}}。",
+			"groundAt": "{{at}}的地上放着{{items}}。",
 			"groundFar": "远处地上有{{items}}，不知道有多少。",
 			"groundFarToo": "远处地上也有{{items}}，不知道有多少。",
+			"groundFarAt": { "close": "{{mark}}那边的地上有{{items}}，离我远，不知道有多少。", "near": "{{at}}的地上有{{items}}，离我远，不知道有多少。" },
 			"site": {
-				"needs": "{{player}}想{{do}}{{a}}{{name}}，地方划好了，还缺{{items}}。",
 				"ready": "{{player}}想{{do}}{{a}}{{name}}，材料齐了，还没人动手。",
-				"begun": "{{player}}想{{do}}{{a}}{{name}}，材料齐了，还没{{done}}。"
+				"begun": "{{player}}想{{do}}{{a}}{{name}}，材料齐了，还没{{done}}。",
+				"begunAt": "{{player}}想{{do}}{{a}}{{name}}，地方划在{{at}}，材料齐了，还没{{done}}。",
+				"spot": "{{player}}想{{do}}{{a}}{{name}}，地方划好了。",
+				"spotAt": "{{player}}想{{do}}{{a}}{{name}}，地方划在{{at}}。"
 			},
 			"sites": {
-				"needs": "{{player}}想{{do}}{{many}}，地方都划好了，{{each}}还缺{{items}}。",
 				"ready": "{{player}}想{{do}}{{many}}，材料都齐了，还没人动手。",
-				"begun": "{{player}}想{{do}}{{many}}，材料都齐了，都还没{{done}}。"
+				"begun": "{{player}}想{{do}}{{many}}，材料都齐了，都还没{{done}}。",
+				"begunAt": "{{player}}想{{do}}{{many}}，地方都划在{{at}}，材料都齐了，都还没{{done}}。",
+				"spot": "{{player}}想{{do}}{{many}}，地方都划好了。",
+				"spotAt": "{{player}}想{{do}}{{many}}，地方都划在{{at}}。"
 			},
+			"takes": { "partly": "要{{items}}：到了{{there}}，还缺{{short}}。", "none": "要{{items}}，一{{unit}}还没到。", "noneOne": "要{{items}}，还没到。", "noneOf": "要{{items}}，都还没到。", "several": "要{{items}}：{{parts}}。", "all": "要的{{items}}都到了，还没人动手。", "allOne": "要的{{items}}到了，还没人动手。" },
+			"takesEach": { "partly": "{{each}}要{{items}}：到了{{there}}，还缺{{short}}。", "none": "{{each}}要{{items}}，一{{unit}}还没到。", "noneOne": "{{each}}要{{items}}，还没到。", "noneOf": "{{each}}要{{items}}，都还没到。", "several": "{{each}}要{{items}}：{{parts}}。", "all": "{{each}}要的{{items}}都到了，都还没人动手。", "allOne": "{{each}}要的{{items}}到了，都还没人动手。" },
+			"part": { "some": "{{item}}到了{{there}}，还缺{{short}}", "none": "{{item}}一{{unit}}还没到，还缺{{short}}", "noneOne": "{{item}}还没到", "all": "{{items}}都到了", "allOne": "{{items}}到了" },
 			"work": {
 				"heavy": "{{do}}{{name}}全是力气活。",
 				"mostlyHeavy": "{{do}}{{name}}多半是力气活。",
@@ -886,10 +897,12 @@
 				"stone": "{{player}}在{{n}}堆石头上做了记号，想把石头都捡走。"
 			}
 		},
+		"asksAt": { "pine": "{{player}}在{{at}}的一棵松树上做了记号，想把它砍了。", "bamboo": "{{player}}在{{at}}的一片竹林上做了记号，想把竹子都砍了。", "shrub": "{{player}}在{{at}}的一片灌木丛上做了记号，想把树枝都捡走。", "palm": "{{player}}在{{at}}的一棵椰子树上做了记号，想把椰子都摘下来。", "stone": "{{player}}在{{at}}的一堆石头上做了记号，想把石头都捡走。", "many": { "pine": "{{player}}在{{at}}的{{n}}棵松树上做了记号，想把它们都砍了。", "bamboo": "{{player}}在{{at}}的{{n}}片竹林上做了记号，想把竹子都砍了。", "shrub": "{{player}}在{{at}}的{{n}}片灌木丛上做了记号，想把树枝都捡走。", "palm": "{{player}}在{{at}}的{{n}}棵椰子树上做了记号，想把椰子都摘下来。", "stone": "{{player}}在{{at}}的{{n}}堆石头上做了记号，想把石头都捡走。" } },
 		"sky": { "clear": "天晴", "fair": "天上有点云", "cloudy": "天上云多", "overcast": "天阴" },
 		"wind": { "light": "没什么风", "gentle": "有点风", "fresh": "风大", "strong": "风大" },
 		"part": { "night": "天亮前", "dawn": "清早", "morning": "上午", "noon": "中午", "afternoon": "下午", "dusk": "傍晚", "evening": "夜里" },
 		"within": { "night": "天亮前", "dawn": "清早", "morning": "上午", "noon": "中午", "afternoon": "下午", "dusk": "傍晚", "evening": "夜里" },
+		"when": { "today": { "night": "今天天亮前", "dawn": "今天清早", "morning": "今天上午", "noon": "今天中午", "afternoon": "今天下午", "dusk": "今天傍晚", "evening": "今天夜里" }, "yesterday": { "night": "昨天天亮前", "dawn": "昨天清早", "morning": "昨天上午", "noon": "昨天中午", "afternoon": "昨天下午", "dusk": "昨天傍晚", "evening": "昨天夜里" } },
 		"body": {
 			"satiety": "肚子：{{felt}}",
 			"hydration": "口渴：{{felt}}",
@@ -919,11 +932,14 @@
 			"hear": { "then": "、", "two": "{{rest}}、{{last}}", "more": "{{rest}}、{{last}}" },
 			"items": { "then": "、", "two": "{{rest}}、{{last}}", "more": "{{rest}}、{{last}}" },
 			"or": { "then": "，或者", "two": "{{rest}}，或者{{last}}", "more": "{{rest}}，或者{{last}}" },
-			"did": { "then": "，", "two": "{{rest}}，{{last}}", "more": "{{rest}}，{{last}}" }
+			"did": { "then": "，", "two": "{{rest}}，{{last}}", "more": "{{rest}}，{{last}}" },
+			"parts": { "then": "；", "two": "{{rest}}；{{last}}", "more": "{{rest}}；{{last}}" },
+			"with": { "then": "、", "two": "{{rest}}、{{last}}", "more": "{{rest}}、{{last}}" }
 		},
 		"unit": { "stone": "块", "branch": "根", "log": "根", "culm": "根", "coconut": "个", "other": "份" },
 		"some": "{{n}}{{unit}}{{item}}",
 		"someMore": "{{n}}{{unit}}{{item}}",
+		"number": "{{n}}{{unit}}",
 		"the": "{{name}}",
 		"thing": { "shrub": "灌木丛", "stone": "石堆", "palm": "椰子树", "pine": "松树", "bamboo": "竹林", "sea": "海边" },
 		"marked": { "shrub": "做了记号的那片灌木丛", "stone": "做了记号的那堆石头", "palm": "做了记号的那棵椰子树", "pine": "做了记号的那棵松树", "bamboo": "做了记号的那片竹林" },
@@ -934,6 +950,8 @@
 			"pine": "第{{n, chinese}}棵做了记号的松树",
 			"bamboo": "第{{n, chinese}}片做了记号的竹林"
 		},
+		"thingAt": { "shrub": "{{at}}那片灌木丛", "stone": "{{at}}那堆石头", "palm": "{{at}}那棵椰子树", "pine": "{{at}}那棵松树", "bamboo": "{{at}}那片竹林" },
+		"markedAt": { "shrub": "{{at}}那片做了记号的灌木丛", "stone": "{{at}}那堆做了记号的石头", "palm": "{{at}}那棵做了记号的椰子树", "pine": "{{at}}那棵做了记号的松树", "bamboo": "{{at}}那片做了记号的竹林" },
 		"someone": "一个人",
 		"stranger": {
 			"age": {
@@ -974,6 +992,7 @@
 		},
 		"another": "{{name}}（第{{n, chinese}}处）",
 		"spot": "要{{do}}{{name}}的地方",
+		"at": { "close": "{{place}}旁边", "near": "{{place}}附近", "there": "，就在{{at}}" },
 		"make": {
 			"hut": { "do": "盖", "doing": "盖", "done": "盖好", "a": "一间", "nth": "第{{n, chinese}}间{{name}}", "many": "{{n}}间草棚", "each": "每间" },
 			"cabin": { "do": "盖", "doing": "盖", "done": "盖好", "a": "一间", "nth": "第{{n, chinese}}间{{name}}", "many": "{{n}}间木屋", "each": "每间" },
@@ -1030,8 +1049,10 @@
 		"mine": {
 			"idle": "我{{where}}闲着。",
 			"idleNowhere": "我这会儿闲着。",
+			"idleNear": "我在离{{place}}不远的地方闲着。",
 			"sit": "我{{where}}坐着。",
 			"sitNowhere": "我坐着。",
+			"sitNear": "我在离{{place}}不远的地方坐着。",
 			"approach": { "person": "我正往{{place}}那儿走。", "ground": "我正往地上放着的{{item}}那儿走。", "spot": "我正往{{place}}走。", "sea": "我正往海边走。", "other": "我正往{{place}}那儿走。" },
 			"harvest": { "shrub": "我{{where}}捡树枝。", "stone": "我{{where}}捡石头。", "palm": "我{{where}}摘椰子。", "pine": "我正在砍树。", "bamboo": "我正在砍竹子。" },
 			"fuel": "我在给{{place}}添柴。",
@@ -1046,6 +1067,7 @@
 			"consume": { "drink": "我正在喝{{item}}。", "eat": "我正在吃{{item}}。", "other": "我正在用{{item}}。" },
 			"unload": "我正在把{{item}}放在地上。"
 		},
+		"mineAt": { "harvest": { "shrub": "我在{{at}}的灌木丛那儿捡树枝。", "stone": "我在{{at}}的石堆那儿捡石头。", "palm": "我在{{at}}的椰子树上摘椰子。", "pine": "我正在砍{{at}}那棵做了记号的松树。", "bamboo": "我正在{{at}}那片做了记号的竹林砍竹子。" }, "lift": "我正在{{at}}捡地上放着的{{item}}。", "deliver": "我正在把{{item}}搬到{{at}}{{place}}。", "doze": { "ground": "我在{{at}}的地上睡着。" }, "unload": "我正在把{{item}}放在{{at}}的地上。" },
 		"can": {
 			"approach": { "person": "去{{place}}那儿", "ground": "去地上放着的{{item}}那儿", "spot": "去{{place}}", "sea": "去海边", "other": "去{{place}}那儿" },
 			"harvest": { "shrub": "捡树枝", "stone": "捡石头", "palm": "摘椰子", "pine": "砍树", "bamboo": "砍竹子" },
@@ -1119,13 +1141,13 @@
 			"loaded": { "on": "我拿的东西太重，走不快了。", "off": "我拿的东西没那么重了。" }
 		},
 		"died": {
-			"old-age": "{{who}}老死了。",
-			"starvation": "{{who}}死了，是饿死的。",
-			"dehydration": "{{who}}死了，是渴死的。",
-			"exhaustion": "{{who}}死了，是累死的。",
-			"cold": "{{who}}死了，是冻死的。",
-			"heat": "{{who}}死了，是热死的。",
-			"other": "{{who}}死了。"
+			"old-age": "我看见{{who}}死了，是老死的{{there}}。",
+			"starvation": "我看见{{who}}死了，是饿死的{{there}}。",
+			"dehydration": "我看见{{who}}死了，是渴死的{{there}}。",
+			"exhaustion": "我看见{{who}}死了，是累死的{{there}}。",
+			"cold": "我看见{{who}}死了，是冻死的{{there}}。",
+			"heat": "我看见{{who}}死了，是热死的{{there}}。",
+			"other": "我看见{{who}}死了{{there}}。"
 		},
 		"said": {
 			"me": "我",
@@ -1145,13 +1167,16 @@
 			"enough": "已经够了",
 			"built": "已经{{done}}了",
 			"taken": "有人占着",
+			"takenBy": "{{who}}睡在上面",
 			"gone": "{{place}}已经不在了",
-			"goneWho": "{{place}}已经不在了",
+			"goneHim": "找不到他了",
+			"goneHer": "找不到她了",
 			"unmarked": "记号已经抹掉了"
 		},
 		"saw": {
 			"fuel": "{{who}}给{{place}}添了{{items}}。",
 			"deliver": "{{who}}把{{items}}搬到了{{place}}。",
+			"deliverAt": "{{who}}把{{items}}搬到了{{at}}{{place}}。",
 			"deposit": "{{who}}往{{place}}里放了{{items}}。",
 			"withdraw": "{{who}}从{{place}}里拿了{{items}}。",
 			"given": "{{who}}给了我{{items}}。",
@@ -1161,13 +1186,21 @@
 			"landed": "我看见了{{who}}。",
 			"back": "{{who}}回来了。",
 			"placed": "{{player}}想{{do}}{{a}}{{name}}，划好了地方。",
-			"built": "{{place}}{{done}}了。",
+			"placedAt": "{{player}}想{{do}}{{a}}{{name}}，在{{at}}划好了地方。",
+			"placedNeeds": "{{player}}想{{do}}{{a}}{{name}}，划好了地方，一共要{{items}}。",
+			"placedAtNeeds": "{{player}}想{{do}}{{a}}{{name}}，在{{at}}划好了地方，一共要{{items}}。",
+			"built": "{{place}}{{done}}了{{there}}。",
+			"builtBy": "{{who}}把{{name}}{{done}}了{{there}}。",
+			"builtMine": "我把{{name}}{{done}}了{{there}}。",
+			"builtWith": "我和{{who}}把{{name}}{{done}}了{{there}}。",
 			"started": "{{place}}烧起来了。",
 			"stopped": "{{place}}灭了。",
 			"low": "{{place}}的柴快烧完了，撑不到{{count}}小时。",
 			"marked": { "pine": "{{player}}在一棵松树上做了记号，想把它砍了。", "bamboo": "{{player}}在一片竹林上做了记号，想把竹子都砍了。", "shrub": "{{player}}在一片灌木丛上做了记号，想把树枝都捡走。", "palm": "{{player}}在一棵椰子树上做了记号，想把椰子都摘下来。", "stone": "{{player}}在一堆石头上做了记号，想把石头都捡走。", "feed": "{{player}}在{{place}}上做了记号，想把柴添满。" },
+			"markedAt": { "pine": "{{player}}在{{at}}的一棵松树上做了记号，想把它砍了。", "bamboo": "{{player}}在{{at}}的一片竹林上做了记号，想把竹子都砍了。", "shrub": "{{player}}在{{at}}的一片灌木丛上做了记号，想把树枝都捡走。", "palm": "{{player}}在{{at}}的一棵椰子树上做了记号，想把椰子都摘下来。", "stone": "{{player}}在{{at}}的一堆石头上做了记号，想把石头都捡走。" },
 			"unmarked": "{{player}}把{{place}}上的记号抹掉了。",
 			"cleared": { "pine": "{{place}}砍倒了。", "bamboo": "{{place}}砍光了。", "shrub": "{{place}}捡光了。", "palm": "{{place}}摘光了。", "stone": "{{place}}捡光了。", "feed": "{{place}}的柴添满了。" },
+			"clearedBy": { "pine": "{{who}}把{{place}}砍倒了，木头留在了树倒的地方。", "bamboo": "{{who}}把{{place}}砍完了。", "shrub": "{{who}}把{{place}}的树枝捡完了。", "palm": "{{who}}把{{place}}上的椰子摘完了。", "stone": "{{who}}把{{place}}捡完了。" },
 			"overran": "我想改今天的规划，可是写得太长，没改成。",
 			"wind": { "up": "起风了。", "down": "风停了。", "stronger": "风大了。", "weaker": "风小了。" },
 			"sky": { "more": "云多起来了。", "fewer": "云散了些。", "overcast": "天阴下来了。", "clear": "天晴了。" }
@@ -1175,8 +1208,12 @@
 		"did": {
 			"one": "我{{step}}。",
 			"approach": { "sea": "去了海边", "other": "去了{{place}}那儿" },
-			"harvest": { "shrub": "在灌木丛那儿捡了{{items}}", "stone": "在石堆那儿捡了{{items}}", "palm": "在椰子树上摘了{{items}}", "pine": "砍倒了一棵松树", "pines": "砍倒了{{count}}棵松树", "bamboo": "在竹林那儿砍了{{items}}" },
+			"harvest": { "shrub": "在灌木丛那儿捡了{{items}}", "stone": "在石堆那儿捡了{{items}}", "palm": "在椰子树上摘了{{items}}", "pine": "砍倒了{{place}}", "pines": "砍倒了{{count}}棵做了记号的松树", "bamboo": "在{{place}}砍了{{items}}" },
 			"got": "砍成了{{items}}",
+			"logsLeft": { "one": "砍成了{{items}}，留在了树倒的地方", "all": "砍成了{{items}}，都留在了树倒的地方", "trees": "砍成了{{items}}，都留在了树倒的地方" },
+			"left": { "one": "留在了那儿的地上", "all": "都留在了那儿的地上" },
+			"took": "拿了{{took}}",
+			"leftOver": "剩下{{left}}留在了那儿的地上",
 			"withdraw": "从{{place}}里拿了{{items}}",
 			"lift": "捡起了地上放着的{{items}}",
 			"fuel": "给{{place}}添了{{items}}",
@@ -1190,6 +1227,7 @@
 			"trail": "跟着{{place}}走了一段",
 			"consume": { "drink": "喝了{{items}}", "eat": "吃了{{items}}", "other": "用了{{items}}" }
 		},
+		"didAt": { "approach": { "male": "去了{{place}}那儿，他在{{at}}", "female": "去了{{place}}那儿，她在{{at}}" }, "harvest": { "shrub": "在{{at}}的灌木丛那儿捡了{{items}}", "stone": "在{{at}}的石堆那儿捡了{{items}}", "palm": "在{{at}}的椰子树上摘了{{items}}", "pines": "砍倒了{{at}}的{{count}}棵做了记号的松树" }, "lift": "在{{at}}捡起了地上放着的{{items}}", "deliver": "把{{items}}搬到了{{at}}{{place}}", "unload": "把{{items}}放在了{{at}}的地上", "repose": { "while": "在{{at}}坐了一会儿", "hours": "在{{at}}坐了{{hours}}" }, "doze": { "ground": { "while": "在{{at}}的地上睡了一会儿", "hours": "在{{at}}的地上睡了{{hours}}" } }, "trail": { "close": "跟着{{place}}走了一段，走到了{{mark}}旁边", "near": "跟着{{place}}走了一段，走到了{{at}}" } },
 		"didThen": {
 			"fuel": "给{{place}}添上了",
 			"deposit": "放进了{{place}}里",
@@ -1197,6 +1235,7 @@
 			"hand": "给了{{place}}",
 			"unload": "放在了地上"
 		},
+		"didThenAt": { "deliver": "搬到了{{at}}{{place}}", "unload": "放在了{{at}}的地上" },
 		"half": {
 			"one": "我正{{doing}}，做到一半停下了。",
 			"sleep": "我睡到一半醒了。",

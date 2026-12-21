@@ -87,7 +87,7 @@ import '../kit/help.mjs';
 import '../kit/qos.mjs';
 import { readFileSync } from 'node:fs';
 import { assert } from '../kit/assert-count.mjs';
-import { HOUR, farthestOpen, input, placeFirst, supply } from './game-fixture.mjs';
+import { HOUR, cellNear, farthestOpen, input, placeFirst, supply } from './game-fixture.mjs';
 import { checkParts } from './planted-faults.mjs';
 
 const GAME = new URL( '../../packages/game/', import.meta.url ).href;
@@ -131,7 +131,7 @@ const FAULTS = [
 	[ 'failing', 'sim/Sim.ts', 'const ASK_AGAIN_MOST = 3600;', 'const ASK_AGAIN_MOST = Infinity;', /at most a game hour/ ],
 	[ 'failing', 'sim/Sim.ts', 'if ( wake.failures ++ === 0 && this.villager( id ) )', 'if ( ++ wake.failures && this.villager( id ) )', /once for a run/ ],
 	[ 'failing', 'sim/Sim.ts', '			wake.failures = 0;\n', '', /as at first/ ],
-	[ 'sight', 'sim/agent.ts', 'as: place.distance( body.pos ) > SIGHT ?', 'as: false ?', /only what lies there/ ],
+	[ 'sight', 'sim/agent.ts', 'const as: SeenPlace = place.distance( body.pos ) > SIGHT ?', 'const as: SeenPlace = false ?', /only what lies there/ ],
 	[ 'sight', 'sim/work.ts', '		if ( viewer && v !== viewer && distance( v.pos, viewer.pos ) > sight ) continue;\n', '', /out of sight/ ],
 	[ 'sight', 'sim/work.ts', '			if ( viewer && ! ( placeById( sim, v, place )?.reaches( cell ) ?? false ) ) continue;\n', '', /on the way/ ],
 	[ 'holding', 'sim/Sim.ts', 'if ( mind === \'think\' && agent.think ) {', 'if ( false ) {', /chose to think/ ],
@@ -195,22 +195,6 @@ function game( m, n = 1, seed = 3 ) {
 	for ( const v of sim.state.villagers ) v.recent = [];
 	sim.take();
 	return sim;
-
-}
-
-/** the centre of the open cell of the main ground nearest `d` metres from p */
-function cellNear( sim, p, d ) {
-
-	const { grid } = sim;
-	let best = - 1, err = Infinity;
-	for ( let k = 0; k < grid.open.length; k ++ ) {
-
-		if ( grid.region[ k ] !== grid.main ) continue;
-		const e = Math.abs( Math.hypot( grid.centreX( k ) - p.x, grid.centreZ( k ) - p.z ) - d );
-		if ( e < err ) [ best, err ] = [ k, e ];
-
-	}
-	return grid.centreOf( best );
 
 }
 

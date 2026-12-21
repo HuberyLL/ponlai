@@ -536,6 +536,11 @@ An islander perceives what a person would, not the world's state:
   the options it offers, one out of sight marked as far. A facility shows whether it runs, what it
   holds and the most, and whether it warms. Who is at a place is seen only of those in sight who
   stand at it, never of one on the way to it.
+- **landmarks**: where a thing out in the open is, as people say it: the finished building nearest
+  it within sight (20 m), and whether the thing is beside it (within 5 m) or only near it
+  (`packages/game/sim/buildings.ts` `landmarkAt`). A resource, a pile, a site, a marked resource
+  and the islander have one. A site is no landmark, and with no finished building in sight there is
+  none.
 - **work**: what everyone knows, wherever they are: the unfinished sites with what each needs, then
   the marks with what each gives (a facility marked to be fed: the supply it wants and its room),
   and who is at each, as seen.
@@ -566,7 +571,11 @@ body decides](#when-the-body-decides)).
   with its numbers.
 - Someone who was out of sight for half a day or more and walks back into it has come back.
 - An event keeps how its places were told apart when it happened (which of several of a kind,
-  whether a site), so what was told of it reads the same later.
+  whether a site), so what was told of it reads the same later. It keeps its landmark too
+  ([Perception](#perception)), as it stood then: where the building or the resource it tells of is,
+  where someone died, else where its doer stood.
+- A building's end keeps who built it to its end: the one whose work it was, and whoever else was
+  at work on it then. A mark that ends with nothing left to take keeps whose take ended it.
 
 - Someone asleep sees and hears nothing, the player's words included; their own body still wakes
   whoever decides for them, and waking is told.
@@ -583,6 +592,12 @@ Each islander keeps, and the save with them (`packages/game/sim/mind.ts`):
 - What happened to them, a line for each thing with the day and the part of the day, in order
   (`packages/game/brain/Remembering.ts`). Things of one kind done one after another in the same part
   of a day are one line, their numbers added up. Nothing chooses what is worth remembering. A line
+  says where, by the landmark kept with what happened: what they took from the land, picked up, laid
+  down or brought to a site, where they sat, lay down or caught up with someone, where the player
+  set out or marked something, where someone died; things done at different landmarks are different
+  lines. What a take from the land left lying there is said. One thing that happened is one line:
+  whoever built a building to its end reads that they did, and with whom, in place of the work that
+  ended so. A line
   of today or yesterday begins with that word (今天 上午, This morning), an older one with its
   day's number (第3天 上午; Day 3, morning), in what they remember, in what has just happened and
   in what the body reads; what grows old is retold from the days' numbers alone.
@@ -675,6 +690,10 @@ plan as one paragraph.
   hungry, what is in the hands) is a row with its label, and what it can do now is a list, a line
   for each action. What can be counted by eye is told in
   numbers; what is felt or judged roughly (how heavy, how full) in words, never in kilograms.
+  A sentence says where a thing out in the open is, by its landmark ([Perception](#perception)),
+  beside it or near it, and names a landmark once. A site is told with all it takes, what of that
+  is there and what it still needs, so no number has to be worked out. A store seen earlier is
+  told with when: today or yesterday by those words, before that by its day.
   Nothing tells the islander how to speak or what to do. Each need has its own grades of feeling,
   registered with it: energy feels sleepy where sleep can begin, at 30; hunger and thirst feel
   strong from 45 down.

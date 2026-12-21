@@ -1,11 +1,11 @@
-import { atBuilding, buildingOf, isBuilt, storeOf } from './buildings.ts';
+import { atBuilding, buildingOf, isBuilt, landmarkAt, storeOf } from './buildings.ts';
 import type { PlaceName, SimEvent, SimEventKind } from './events.ts';
 import { room } from './items.ts';
 import { distance } from './maths.ts';
 import { buildingKind, isUnaware } from './registry.ts';
 import type { Sim } from './Sim.ts';
 import { SECONDS_PER_GAME_DAY } from './types.ts';
-import type { Vec2, Villager, Wake } from './types.ts';
+import type { Landmark, Vec2, Villager, Wake } from './types.ts';
 
 // What reaches an islander of what happens: which events, what it keeps of them, and being asked.
 //
@@ -43,6 +43,13 @@ import type { Vec2, Villager, Wake } from './types.ts';
 // know too, but it has them decide nothing. Their own body still reaches them.
 //
 // Whose death an islander perceived they know for good (`knownDead`), past the events they keep.
+//
+// An event keeps where it happened as a person would say it: the built building nearest to it,
+// within SIGHT of it, and whether it was close by (`landmarkOf`, events.ts Named `landmark`), kept
+// as it happens since a sentence of it is told long after, when others may have been built. Where:
+// the building or the resource it tells of, where someone died, else where its doer stood. The
+// building an event tells of is never its own landmark: it has the nearest other. With no built
+// building in sight there is none. Which sentences say it is the reader's (brain/Remembering.ts).
 //
 // Nobody knows another's name to begin with. Whoever hears a person say words with that person's own
 // name in them knows it from then on (`learnName`, Villager.knownNames); no one else's words teach
@@ -165,6 +172,30 @@ function senseOf( sim: Sim, v: Villager, e: SimEvent ): Sense | null {
 
 }
 
+/** The landmark of where an event happened (see the header); undefined for none. */
+export function landmarkOf( sim: Sim, e: SimEvent ): Landmark | undefined {
+
+	const { state } = sim, at = ( p: Vec2 | undefined, but?: string ) => p && landmarkAt( state, p, SIGHT, but );
+	// (where the building or what grows is, else where the doer stands)
+	const of = ( place: unknown, who: string ) => {
+
+		const id = typeof place === 'string' ? place : '', b = buildingOf( state, id );
+		return at( b ?? sim.resources.get( id ) ?? sim.villager( who )?.pos, b?.id );
+
+	};
+	switch ( e.kind ) {
+
+		case 'died': return at( e.at );
+		case 'placed': case 'built': return at( buildingOf( state, e.building ), e.building );
+		case 'marked': case 'unmarked': return at( sim.resources.get( e.place ) );
+		case 'finished': return of( e.args.place, e.who );
+		case 'outcome': return of( ( e.call.args as { place?: unknown } | undefined )?.place, e.who );
+		default: return undefined;
+
+	}
+
+}
+
 /** How the buildings and marked resources an event names are told apart as it happens
  * (events.ts `names`): each by its kind, numbered among those of its kind where there are several
  * (buildings in the order placed, marks by their place), and a building still a site so marked;
@@ -172,6 +203,7 @@ function senseOf( sim: Sim, v: Villager, e: SimEvent ): Sense | null {
 export function namesOf( sim: Sim, e: SimEvent ): Record<string, PlaceName> | undefined {
 
 	const ids = new Set<string>(), add = ( id: unknown ) => typeof id === 'string' && ids.add( id );
+	add( e.landmark?.place );
 	if ( 'building' in e ) add( e.building );
 	if ( 'place' in e ) add( e.place );
 	if ( 'args' in e ) add( e.args.place );

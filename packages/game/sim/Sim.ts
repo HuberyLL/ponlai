@@ -11,7 +11,7 @@ import { findPath, goalAt } from './path.ts';
 import { placeBuilding } from './buildings.ts';
 import { direction, distance, planar } from './maths.ts';
 import { growOld, retoldRefusal } from './mind.ts';
-import { isAware, namesOf, perceiveEvent, seePeople, seeStores } from './senses.ts';
+import { isAware, landmarkOf, namesOf, perceiveEvent, seePeople, seeStores } from './senses.ts';
 import { EARSHOT, newChats, stepChat } from './chat.ts';
 import { obstructPlaces } from './places.ts';
 import { dropAll } from './piles.ts';
@@ -402,6 +402,8 @@ export class Sim {
 	 * islanders it reaches (senses.ts). */
 	emit( event: SimEvent ): void {
 
+		const landmark = landmarkOf( this, event );
+		if ( landmark ) event.landmark = landmark;
 		const names = namesOf( this, event );
 		if ( names ) event.names = names;
 		this.events.push( event );
@@ -426,6 +428,8 @@ export class Sim {
 		for ( const e of results ) if ( e.kind === 'built' ) for ( const v of this.state.villagers ) {
 
 			if ( v.action?.call.tool !== 'do' || ( v.action.call.args as { place?: string } ).place !== e.building ) continue;
+			// (they built it to its end too)
+			if ( e.by && ! e.by.includes( v.id ) ) e.by.push( v.id );
 			advanceAction( this, v );
 			stepActivity( this, v );
 

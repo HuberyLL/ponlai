@@ -4,8 +4,9 @@ import { SEA } from '../sim/content/sea.ts';
 import type { SimEvent } from '../sim/events.ts';
 import { countedBy, lengthOf } from '../sim/length.ts';
 import { MEMORY_MOST, MEMORY_OLD } from '../sim/mind.ts';
-import { yieldOf } from '../sim/registry.ts';
-import type { Items } from '../sim/types.ts';
+import { buildingKind, yieldOf } from '../sim/registry.ts';
+import type { Items, Landmark } from '../sim/types.ts';
+import { isHeavy } from '../sim/work.ts';
 import type { Telling } from './Reading.ts';
 
 // What an islander remembers, in his own words: which of what happened makes a line, and how it reads.
@@ -27,6 +28,17 @@ import type { Telling } from './Reading.ts';
 // - Walking is not told, but for going down to the sea and for going over to someone, and that only
 //   where nothing he then did with them follows. A walk that could not be done is told as what could not be.
 // - A sleep is told at the time he fell asleep, before what happened during it.
+// - A line says where, by the landmark kept with what happened (events.ts `landmark`): what he
+//   took from the land, picked up, laid down or brought to a site, where he sat, lay down or
+//   caught up with someone, where the player marked or set out something, where someone died.
+//   Things done at different landmarks are different lines; what he took and brought by the same
+//   one names it once.
+// - What a take from the land left lying is said, whenever not all of it went into his hands
+//   (`left`): what is heavy all stays where it was taken (sim/work.ts), and a full bag leaves the
+//   rest.
+// - One thing that happened is one line: who built a building to its end reads that he did
+//   (`built`), and the work that ended so is no line of its own; a tree he felled himself is not
+//   told again as the marked tree being down.
 // - A line of today begins with that word, one of yesterday with that, and an older one with its
 //   day's number (`line`): we found that a model reading every day by its number tells this
 //   morning's as yesterday's, where someone's words name yesterday. So a line reads otherwise on
@@ -73,8 +85,9 @@ interface Line { what: string; tick: number; of: number[]; tied?: readonly numbe
 /** A line being made: what goes on it, and its words once nothing more does. */
 interface Draft { tick: number; of: number[]; words: () => string; tied?: readonly number[] }
 
-/** A thing of his own, done once or more (`e`: the first; `items`: what it moved in all). */
-interface Deed { e: Finished; key: string; items: Items; seconds: number; times: number; tick: number; of: number[] }
+/** A thing of his own, done once or more (`e`: the first; `items`: what it moved in all; `left`:
+ * how many of what he took from the land stayed lying there). */
+interface Deed { e: Finished; key: string; items: Items; left: number; seconds: number; times: number; tick: number; of: number[] }
 
 const add = ( to: Items, items: Items, sign = 1 ): void => {
 
@@ -332,7 +345,9 @@ export class Remembering {
 		const into = total( put ) > 0, items = into ? put : took;
 		if ( total( items ) === 0 ) return null;
 		const kind = action === 'feed' ? 'fuel' : ! into ? 'withdraw' : e.names?.[ place ]?.site ? 'deliver' : 'deposit';
-		return { key: `${ kind } ${ e.who } ${ t.as( e, () => t.thing( place ) ) }`, row: `saw.${ kind }`, items, values: () => ( { who: t.person( e.who ), place: t.thing( place ) } ) };
+		// (a site by the building it is at)
+		const where = kind === 'deliver' ? e.landmark : undefined;
+		return { key: `${ kind } ${ e.who } ${ t.as( e, () => t.thing( place ) ) }`, row: `saw.${ kind }${ where ? 'At' : '' }`, items, values: () => ( { who: t.person( e.who ), place: t.thing( place ), ...t.at( where ) } ) };
 
 	}
 
@@ -342,7 +357,19 @@ export class Remembering {
 	// down to the sea
 	private isTold( e: Finished ): boolean {
 
+		// (the work that built a building to its end is told as that: `built`)
+		if ( e.does === 'construct' && isDone( e ) && this.recent.some( ( { event: b } ) => b.kind === 'built' && b.building === e.args.place && b.tick === e.tick && ( b.by?.includes( e.who ) ?? false ) ) ) return false;
 		return e.does !== 'approach' || e.outcome === 'failed' || ( isDone( e ) && ( this.t.isPerson( e.args.place ) || e.args.place === SEA ) );
+
+	}
+
+	// the landmark a thing of his own is told with (see the header): none for what is done at a
+	// building, which tells where by itself, nor for what he does with what he carries
+	private where( e: Finished ): Landmark | undefined {
+
+		const { does, args: { place = '' } } = e;
+		const tells = does === 'harvest' || does === 'lift' || does === 'deliver' || does === 'unload' || does === 'repose' || does === 'trail' || ( does === 'doze' && place === 'ground' ) || ( does === 'approach' && this.t.isPerson( place ) );
+		return tells ? e.landmark : undefined;
 
 	}
 
@@ -352,11 +379,14 @@ export class Remembering {
 		// (what a harvest took counts wherever it went: heavy things are left lying where they were taken)
 		if ( y && e.got ) items[ y.item ] = e.got;
 		else add( items, e.changed ?? {}, TAKES.has( e.does ) ? 1 : - 1 );
+		const left = y && e.got ? Math.max( 0, e.got - ( e.changed?.[ y.item ] ?? 0 ) ) : 0;
 		if ( total( items ) === 0 && args.item ) items[ args.item ] = 1;
 		const place = args.place === undefined ? '' : e.does === 'harvest' ? this.t.kindOf( args.place ) : this.t.as( e, () => this.t.thing( args.place ) );
-		// (a thing eaten is one with the same eaten before it; what was not done, with the same not done)
-		const key = [ e.does, asDone( e ) ? 'done' : e.outcome, place, args.use ?? '', ...asDone( e ) ? [] : [ args.item ?? '', this.why( e ) ?? '' ] ].join( '|' );
-		return { e, key, items, seconds: e.tick - e.since, times: 1, tick, of: [ i ] };
+		// (a thing eaten is one with the same eaten before it; what was not done, with the same not
+		// done; what is told with a landmark, with the same done at that one)
+		const landmark = asDone( e ) ? this.where( e ) : undefined;
+		const key = [ e.does, asDone( e ) ? 'done' : e.outcome, place, args.use ?? '', landmark ? `${ landmark.place } ${ landmark.close }` : '', ...asDone( e ) ? [] : [ args.item ?? '', this.why( e ) ?? '' ] ].join( '|' );
+		return { e, key, items, left, seconds: e.tick - e.since, times: 1, tick, of: [ i ] };
 
 	}
 
@@ -375,6 +405,7 @@ export class Remembering {
 			if ( had ) {
 
 				add( had.items, d.items );
+				had.left += d.left;
 				had.seconds += d.seconds;
 				had.times ++;
 				had.of.push( ...d.of );
@@ -393,7 +424,12 @@ export class Remembering {
 		const { t } = this, takes = deeds.filter( ( d ) => TAKES.has( d.e.does ) ), brings = deeds.filter( ( d ) => BRINGS.has( d.e.does ) ), of = deeds.flatMap( ( d ) => d.of );
 		if ( takes.length > 0 && brings.length === 1 && isBrought( trips ) ) return [ {
 			tick: deeds[ 0 ].tick, of,
-			words: () => t.say( 'did.one', { step: t.join( 'did', [ ...takes.map( ( d ) => this.did( d ) ), this.did( brings[ 0 ], 'didThen' ) ] ) } ),
+			words: () => {
+
+				const named = new Set<string>();
+				return t.say( 'did.one', { step: t.join( 'did', [ ...takes.map( ( d ) => this.did( d, 'did', named ) ), this.did( brings[ 0 ], 'didThen', named ) ] ) } );
+
+			},
 		} ];
 		return deeds.map( ( d ) => ( { tick: d.tick, of: d.of, tied: of, words: () => this.sentence( d ) } ) );
 
@@ -408,7 +444,7 @@ export class Remembering {
 	private sentence( d: Deed ): string {
 
 		const { t } = this, { e } = d;
-		if ( asDone( e ) ) return t.say( 'did.one', { step: this.isFelling( e ) && total( d.items ) > 0 ? t.join( 'did', [ this.did( d ), t.say( 'did.got', { items: t.some( d.items ) } ) ] ) : this.did( d ) } );
+		if ( asDone( e ) ) return t.say( 'did.one', { step: t.join( 'did', [ this.did( d ), ...this.kept( d ) ] ) } );
 		return t.as( e, () => {
 
 			if ( e.outcome === 'interrupted' ) return e.does === 'doze' ? t.say( 'half.sleep' ) : t.say( 'half.one', { doing: t.act( 'half', e.does, e.args ) } );
@@ -417,23 +453,45 @@ export class Remembering {
 			const act = ( why === 'unmarked' && e.does === 'harvest' && t.say( `tried.harvest.${ t.kindOf( place ) }` ) ) || t.act( 'can', e.does, e.args );
 			if ( ! why ) return t.say( 'tried.other', { act } );
 			const someone = t.isPerson( place ), lying = ! someone && item !== '' && ( place === '' || place === 'ground' );
-			return t.say( 'tried.why', { act, why: t.say( `couldNot.${ why === 'gone' && someone ? 'goneWho' : why }`, { ...t.makes( place ), place: lying ? t.counted( item, 2 ) : t.thing( place ), count: lying ? 2 : 1 } ) } );
+			// (who lies in the bed he wanted: the reason names them, by id; one from before it did, by nobody)
+			const sleeper = why === 'taken' ? /^(\S+) sleeps in /.exec( e.reason ?? '' )?.[ 1 ] : undefined, who = sleeper !== undefined && t.isPerson( sleeper ) ? t.person( sleeper ) : '';
+			const row = why === 'gone' && someone ? this.p.people[ place ].sex === 'female' ? 'goneHer' : 'goneHim' : who ? 'takenBy' : why;
+			return t.say( 'tried.why', { act, why: t.say( `couldNot.${ row }`, { ...t.makes( place ), who, place: lying ? t.counted( item, 2 ) : t.thing( place ), count: lying ? 2 : 1 } ) } );
 
 		} );
 
 	}
 
+	// what became of what he took from the land, after the taking: a tree's logs, and what stayed
+	// lying where he took it, where not all of it went into his hands (see the header)
+	private kept( d: Deed ): string[] {
+
+		const { t } = this, n = total( d.items ), [ item ] = Object.keys( d.items );
+		if ( d.e.does !== 'harvest' || n === 0 ) return [];
+		if ( this.isFelling( d.e ) ) return [ t.say( d.left === n ? `did.logsLeft.${ d.times > 1 ? 'trees' : n === 1 ? 'one' : 'all' }` : 'did.got', { items: t.some( d.items ) } ) ];
+		if ( d.left === 0 ) return [];
+		if ( d.left === n ) return [ t.say( `did.left.${ n === 1 ? 'one' : 'all' }` ) ];
+		return [ t.say( 'did.took', { took: t.number( item, n - d.left ) } ), t.say( 'did.leftOver', { count: d.left, left: t.number( item, d.left ) } ) ];
+
+	}
+
 	// a thing he did, as it stands in a sentence after "I"; `then`: of what he had just taken, not
-	// named again
-	private did( d: Deed, row: 'did' | 'didThen' = 'did' ): string {
+	// named again; `named`: the landmarks the sentence has named, each said once
+	private did( d: Deed, row: 'did' | 'didThen' = 'did', named = new Set<string>() ): string {
 
 		const { t } = this, { e: { does, args }, items } = d, n = total( items );
 		return t.as( d.e, () => {
 
 			const place = args.place ?? '', kind = t.kindOf( place ), hours = Math.round( d.seconds / 3600 ), long = d.seconds < 3600 ? 'while' : 'hours';
 			const how = does === 'harvest' ? `.${ kind }${ this.isFelling( d.e ) && d.times > 1 ? 's' : '' }` : does === 'consume' ? `.${ args.use }` : does === 'repose' ? `.${ long }` : does === 'approach' ? `.${ place === SEA ? SEA : 'other' }` : does === 'doze' ? `.${ place === 'ground' ? 'ground' : 'other' }.${ long }` : '';
-			const values = { ...t.makes( place ), place: t.thing( place ), items: t.some( items ), count: this.isFelling( d.e ) ? d.times : n, hours: t.say( 'hours', { count: hours } ) };
-			return t.say( `${ row }.${ does }${ how }`, values ) || t.say( `${ row }.${ does }.other`, values ) || t.act( 'can', does, args );
+			const landmark = this.where( d.e ), where = landmark && ! named.has( landmark.place ) ? t.at( landmark ) : undefined;
+			if ( landmark ) named.add( landmark.place );
+			// (what is taken only where the player marked it is that marked one)
+			const asked = does === 'harvest' && yieldOf( kind, args.way )?.own === false;
+			const values = { ...t.makes( place ), place: ! asked ? t.thing( place ) : where ? t.grows( kind, where, true ) : t.marked( kind ), items: t.some( items ), count: this.isFelling( d.e ) ? d.times : n, hours: t.say( 'hours', { count: hours } ), ...where };
+			// (whom he went over to is there, he or she; whom he followed, as far as there)
+			const there = where && t.say( `${ row }At.${ does }${ does === 'approach' ? `.${ this.p.people[ place ].sex }` : does === 'trail' ? `.${ landmark!.close ? 'close' : 'near' }` : how }`, values );
+			return there || t.say( `${ row }.${ does }${ how }`, values ) || t.say( `${ row }.${ does }.other`, values ) || t.act( 'can', does, args );
 
 		} );
 
@@ -464,17 +522,48 @@ export class Remembering {
 			case 'state': return t.say( `state.${ e.state }.${ e.on ? 'on' : 'off' }` );
 			case 'landed': return e.who === me ? '' : t.say( 'happened.landed', { who: t.person( e.who ) } );
 			case 'returned': return t.say( 'happened.back', { who: t.person( e.who ) } );
-			case 'died': return t.say( `died.${ e.cause }`, { who: t.person( e.who ) } ) || t.say( 'died.other', { who: t.person( e.who ) } );
-			case 'placed': return t.say( 'happened.placed', { player, ...t.makes( e.of ) } );
-			case 'built': return begun( t.say( 'happened.built', { ...t.makes( e.building ), place: t.thing( e.building ) } ) );
+			case 'died': {
+
+				// (he was there: only who is in sight of a death is told of it, sim/senses.ts)
+				const values = { who: t.person( e.who ), there: t.there( e.landmark ) };
+				return t.say( `died.${ e.cause }`, values ) || t.say( 'died.other', values );
+
+			}
+			case 'placed': {
+
+				const where = t.at( e.landmark ), materials = buildingKind( e.of )?.materials ?? {}, items = t.some( materials );
+				return t.say( `happened.placed${ where ? 'At' : '' }${ items ? 'Needs' : '' }`, { player, ...t.makes( e.of ), items, ...where } );
+
+			}
+			case 'built': {
+
+				// (who built it to its end, where that is kept: himself, with whom, or the others)
+				const by = e.by ?? [], others = by.filter( ( id ) => id !== me );
+				// (with him, the others are a list: "我和小禾、阿凯", "Ruth, Tom and I")
+				const values = { ...t.makes( e.building ), place: t.thing( e.building ), there: t.there( e.landmark ), who: t.join( by.includes( me ) ? 'with' : 'and', others.map( ( id ) => t.person( id ) ) ) };
+				if ( by.length === 0 ) return begun( t.say( 'happened.built', values ) );
+				return t.say( `happened.${ ! by.includes( me ) ? 'builtBy' : others.length > 0 ? 'builtWith' : 'builtMine' }`, values );
+
+			}
 			case 'started': case 'stopped': return begun( t.say( `happened.${ e.kind }`, { place: t.thing( e.building ) } ) );
 			case 'low': return begun( t.say( 'happened.low', { place: t.thing( e.building ), count: Math.max( 1, Math.ceil( e.hours ) ) } ) );
-			case 'marked': return t.say( `happened.marked.${ e.action === 'feed' ? 'feed' : t.kindOf( e.place ) }`, { player, place: t.thing( e.place ) } );
+			case 'marked': {
+
+				const where = t.at( e.landmark );
+				return t.say( `happened.${ where ? 'markedAt' : 'marked' }.${ e.action === 'feed' ? 'feed' : t.kindOf( e.place ) }`, { player, place: t.thing( e.place ), ...where } );
+
+			}
 			case 'unmarked': {
 
-				if ( ! e.done ) return t.say( 'happened.unmarked', { player, place: t.thing( e.place ) } );
-				const kind = t.kindOf( e.place ), feed = e.action === 'feed';
-				return begun( t.say( `happened.cleared.${ feed ? 'feed' : kind }`, { place: feed ? t.thing( e.place ) : t.marked( kind, e.names?.[ e.place ]?.n ) } ) );
+				const kind = t.kindOf( e.place ), feed = e.action === 'feed', where = t.at( e.landmark );
+				if ( ! e.done ) return t.say( 'happened.unmarked', { player, place: where ? t.grows( kind, where, false ) : t.thing( e.place ) } );
+				if ( feed ) return begun( t.say( 'happened.cleared.feed', { place: t.thing( e.place ) } ) );
+				// (a tree he felled himself: he told that already)
+				if ( e.by === me && kind === 'pine' ) return '';
+				const place = where ? t.grows( kind, where, true ) : t.marked( kind, e.names?.[ e.place ]?.n ), item = yieldOf( kind, e.action )?.item;
+				// (whose take ended it, where that is kept; a tree's logs lie where it fell, being heavy)
+				if ( e.by !== undefined && e.by !== me && ( kind !== 'pine' || ( item !== undefined && isHeavy( item ) ) ) ) return t.say( `happened.clearedBy.${ kind }`, { who: t.person( e.by ), place } );
+				return begun( t.say( `happened.cleared.${ kind }`, { place } ) );
 
 			}
 			case 'overran': return t.say( 'happened.overran' );

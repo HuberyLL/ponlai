@@ -4,7 +4,7 @@ import { reachable } from './resources.ts';
 import { markable, yieldOf, yieldsOf } from './registry.ts';
 import type { YieldDef } from './registry.ts';
 import type { Sim } from './Sim.ts';
-import type { Mark } from './types.ts';
+import type { EntityId, Mark } from './types.ts';
 
 // The player's marks: what the islanders are asked to take or do, known to everyone.
 //
@@ -25,8 +25,8 @@ import type { Mark } from './types.ts';
 // (nothing to do), or marked already.
 // A mark set or cleared is an event (events.ts `marked`, `unmarked`); a mark ends by itself once its
 // way has nothing left to take there (`endSpent`, after every take), or once its building's option
-// is no longer open (`endDone`, every tick: the fire fed full), its event saying so (`done`). The
-// option decides when it is done; this module names none.
+// is no longer open (`endDone`, every tick: the fire fed full), its event saying so (`done`), and
+// whose take ended it (`by`). The option decides when it is done; this module names none.
 //
 // What grows in a patch (resources.ts `patchOf`: a bamboo grove) is marked whole, by pointing at
 // any clump of it: the mark keeps the clump pointed at (`place`) and those with something left to
@@ -118,23 +118,23 @@ export function mark( sim: Sim, place: string, action?: string ): string | null 
 }
 
 /** Clear a mark (every way the resource is marked for when none is named): null when cleared, else
- * why not. `done`: it ended by itself, nothing being left to take. */
-export function unmark( sim: Sim, place: string, action?: string, done = false ): string | null {
+ * why not. `done`: it ended by itself, nothing being left to take; `by`: whose take ended it. */
+export function unmark( sim: Sim, place: string, action?: string, done = false, by?: EntityId ): string | null {
 
 	const marks = sim.state.systems.marks, tick = sim.state.systems.clock.tick;
 	const patch = sim.resources.patchOf( place );
 	const gone = marks.list.filter( ( m ) => ( m.place === place || ( patch?.includes( m.place ) ?? false ) ) && ( action === undefined || m.action === action ) );
 	if ( gone.length === 0 ) return `${ place } is not marked${ action === undefined ? '' : ` to ${ action }` }`;
 	marks.list = marks.list.filter( ( m ) => ! gone.includes( m ) );
-	for ( const m of gone ) sim.emitResult( { kind: 'unmarked', tick, place: m.place, action: m.action, done } );
+	for ( const m of gone ) sim.emitResult( by === undefined ? { kind: 'unmarked', tick, place: m.place, action: m.action, done } : { kind: 'unmarked', tick, place: m.place, action: m.action, done, by } );
 	return null;
 
 }
 
 /** After a take: a resource whose way has nothing left to take is done with, and a mark with
  * nothing else to take ends. A patch's clump cut to the ground is struck off its mark, so the culms
- * it puts up again are not asked for, and the mark of a whole grove does end. */
-export function endSpent( sim: Sim, r: Resource ): void {
+ * it puts up again are not asked for, and the mark of a whole grove does end. `by`: who took. */
+export function endSpent( sim: Sim, r: Resource, by?: EntityId ): void {
 
 	for ( const m of [ ...sim.state.systems.marks.list ] ) {
 
@@ -142,7 +142,7 @@ export function endSpent( sim: Sim, r: Resource ): void {
 		const y = yieldOf( r.kind, m.action );
 		if ( y && sim.resources.available( r, y ) > 0 ) continue;
 		if ( m.left ) m.left = m.left.filter( ( id ) => id !== r.id );
-		if ( ! m.left || m.left.length === 0 ) unmark( sim, m.place, m.action, true );
+		if ( ! m.left || m.left.length === 0 ) unmark( sim, m.place, m.action, true, by );
 
 	}
 
