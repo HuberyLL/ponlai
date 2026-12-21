@@ -1,4 +1,4 @@
-import { isBuilt, progressOf, siteNeeds } from './buildings.ts';
+import { isBuilt, percentOf, siteNeeds, workLeft } from './buildings.ts';
 import { weightOfKind } from './items.ts';
 import { distance } from './maths.ts';
 import { placeById } from './places.ts';
@@ -12,7 +12,8 @@ import type { EntityId, Items, Villager } from './types.ts';
 //
 // What every islander knows wherever they are (agent.ts perception's `work`), not limited by sight,
 // as people on a small island know what was set out and asked for: each unfinished site
-// (buildings.ts, in the order placed) with how far along it is and what it still needs brought;
+// (buildings.ts, in the order placed) with how far along it is, how much of the work left on it is
+// fine work and what it still needs brought;
 // then each of the player's marks (marks.ts, in the order marked) with its way of taking and what
 // it gives there now (a patch's, all its clumps still asked for), or a building's with its option
 // and, for one that runs on a supply, the room it has for it (supply.ts). Each names who the
@@ -39,8 +40,10 @@ export interface Work {
 	/** the place's id and kind: a site's, a marked resource's or a marked building's */
 	place: string;
 	kind: string;
-	/** a site's: how far along (whole percent) and what it still needs brought (absent: nothing) */
+	/** a site's: how far along (whole percent), the share of the work left that is fine work, the rest
+	 * heavy (whole percent), and what it still needs brought (absent: nothing) */
 	construction?: number;
+	fine?: number;
 	needs?: Items;
 	/** a mark's: its way of taking, and what it gives there now; or a building's option, and what
 	 * room it has for its supply (by supply) where it runs on one */
@@ -85,8 +88,8 @@ export function workOf( sim: Sim, on = onPlaces( sim ) ): Work[] {
 	for ( const b of sim.state.buildings ) {
 
 		if ( isBuilt( b ) || ! buildingKind( b.kind ) ) continue;
-		const needs = siteNeeds( b ), by = on.get( b.id ) ?? [];
-		const site: Work = { place: b.id, kind: b.kind, construction: Math.floor( progressOf( b ) * 100 ), by };
+		const needs = siteNeeds( b ), by = on.get( b.id ) ?? [], { heavy, fine } = workLeft( b );
+		const site: Work = { place: b.id, kind: b.kind, construction: percentOf( b ), fine: Math.round( fine / ( heavy + fine ) * 100 ), by };
 		if ( Object.keys( needs ).length > 0 ) site.needs = needs;
 		work.push( site );
 

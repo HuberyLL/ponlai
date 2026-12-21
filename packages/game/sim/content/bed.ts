@@ -6,9 +6,10 @@ import { SLEEP_PER_DAY, sleepOption } from './sleep.ts';
 //
 // A building (buildings.ts) of BED_LOGS logs and BED_CULMS culms (fell.ts), brought to its site
 // before work on it begins, and BED_WORK of building: a frame of two two-metre side rails and the
-// ends and legs cut from two more logs, under a deck of the culms split and laid across, lashed. It
-// stands on a disc of BED_RADIUS, the half diagonal of its two metres by 0.9. Its materials weigh
-// some 90 kg: six or seven trips, the logs one at a time.
+// ends and legs cut from two more logs (heavy work, a third of it), under a deck of the culms split
+// and laid across, lashed (fine work, the rest). It stands on a disc of BED_RADIUS, the half
+// diagonal of its two metres by 0.9. Its materials weigh some 90 kg: six or seven trips, the logs
+// one at a time.
 //
 // Built, it offers `sleep` of its own (sleep.ts `sleepOption`, its `count` of hours as on the
 // ground), for one sleeper at a time: while someone sleeps in it, it is not open and refuses
@@ -22,14 +23,14 @@ import { SLEEP_PER_DAY, sleepOption } from './sleep.ts';
 export const BED_RADIUS = 1.1;
 /** what a bed is made of */
 export const BED_LOGS = 4, BED_CULMS = 3;
-/** the bed's work (game seconds of an ordinary adult's): three game hours */
-export const BED_WORK = 3 * 3600;
+/** the bed's work (game seconds of an ordinary adult's): three game hours, mostly fine */
+export const BED_WORK = { heavy: 3600, fine: 2 * 3600 } as const;
 /** how many times as fast a bed gives back energy as the bare ground */
 export const BED_SLEEP = 1.5;
 
 register( {
 	buildings: [ { id: 'bed', radius: BED_RADIUS, work: BED_WORK, materials: { log: BED_LOGS, culm: BED_CULMS } } ],
-	options: [ { id: 'sleep', at: 'bed', unaware: true, make: ( bed: BuildingState ) => sleepOption( BED_SLEEP * SLEEP_PER_DAY, ( sim, body ) => {
+	options: [ { id: 'sleep', at: 'bed', unaware: true, restores: 'energy', make: ( bed: BuildingState ) => sleepOption( BED_SLEEP * SLEEP_PER_DAY, ( sim, body ) => {
 
 		const sleeper = sim.state.villagers.find( ( v ) => v !== body && v.action?.call.tool === 'do' && ( v.action.call.args as { action?: unknown; place?: unknown } ).place === bed.id && ( v.action.call.args as { action?: unknown } ).action === 'sleep' );
 		return sleeper ? `${ sleeper.name } sleeps in ${ bed.id }` : null;

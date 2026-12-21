@@ -54,7 +54,7 @@ import type { ToolText } from './Waking.ts';
 //   with every action he can do now by name, going on with the one in hand, or thinking it over.
 //   Two lines are the body's alone: that he thought it over, and whether the plan came out new.
 // - What can be counted by eye is told in numbers; what a person only feels, or judges roughly (how
-//   heavy, how full, how much longer) is told in words, by grades (`HEAVY`, `ROOM`, `FULL`), never
+//   heavy, how full, how much longer) is told in words, by grades (`HEAVY`, `ROOM`, `FULL`, `ALONG`, `WORK`), never
 //   in kilograms.
 // - What his body is good and bad at (`build`) is told from his attributes as they are now, first
 //   among how he sees himself; it is no part of what he wrote there, so his tools never reach it,
@@ -80,6 +80,12 @@ const HEAVY = [ [ 0.25, 'light' ], [ 0.5, 'easy' ], [ 0.75, 'heavy' ], [ Infinit
 const ROOM = [ [ 0, 'none' ], [ 2, 'couple' ], [ 5, 'few' ], [ 9, 'several' ], [ 19, 'ten' ], [ Infinity, 'lots' ] ] as const;
 /** how full a store is, by the share of it used (first values) */
 const FULL = [ [ 0.5, 'plenty' ], [ 0.75, 'half' ], [ Infinity, 'nearly' ] ] as const;
+/** how far along a site begun is, by the percent of its work done below which each is said (first
+ * values) */
+const ALONG = [ [ 15, 'little' ], [ 50, 'less' ], [ 85, 'more' ], [ Infinity, 'nearly' ] ] as const;
+/** which kind of work what is left on a site is, by the most percent of it that is fine work (first
+ * values) */
+const WORK = [ [ 0, 'heavy' ], [ 39, 'mostlyHeavy' ], [ 60, 'half' ], [ 99, 'mostlyFine' ], [ Infinity, 'fine' ] ] as const;
 /** health (of 100) below which he feels it */
 const HEALTH = [ [ 25, 'dying' ], [ 50, 'ill' ], [ 80, 'poor' ], [ Infinity, 'fine' ] ] as const;
 /** the option ids the body may answer with beside its actions */
@@ -491,29 +497,34 @@ export class Telling {
 
 	}
 
-	// what the player wants built and what the player marked, a line each; sites that would read the
-	// same are one line with how many they are
+	// what the player wants built, with which kind of work it is, and what the player marked, a line
+	// each; sites that would read the same are one line with how many they are
 	private wants(): string[] {
 
 		const { work, called: { player } } = this.p, out: string[] = [], marks = new Map<string, number>();
-		const sites = new Map<string, { at: number; n: number; how: string; kind: string; items: string }>();
+		const sites = new Map<string, { at: number; place: string; n: number; kind: string; how: string; items: string; along: string; of: string }>();
 		for ( const w of work ) {
 
 			if ( w.construction !== undefined ) {
 
-				const { kind } = w, how = w.needs ? 'needs' : w.construction > 0 ? 'begun' : 'ready', items = this.some( w.needs ?? {} );
-				const one = this.say( `now.site.${ how }`, { player, ...this.make( kind ), items } ), same = sites.get( one );
+				const { kind, place } = w, how = w.needs ? 'needs' : w.construction > 0 ? 'begun' : 'ready';
+				const told = { kind, how, items: this.some( w.needs ?? {} ), along: how === 'begun' ? under( ALONG, w.construction ) : '', of: upTo( WORK, w.fine! ) };
+				const key = JSON.stringify( told ), same = sites.get( key );
 				if ( same ) same.n ++;
-				else sites.set( one, { at: out.push( one ) - 1, n: 1, how, kind, items } );
+				else sites.set( key, { at: out.push( '' ) - 1, place, n: 1, ...told } );
 
 			} else if ( this.isResource( w.place ) ) marks.set( w.kind, ( marks.get( w.kind ) ?? 0 ) + 1 );
 			else out.push( this.say( `asks.${ w.action }`, { player, place: this.thing( w.place ) } ) );
 
 		}
-		for ( const { at, n, how, kind, items } of sites.values() ) if ( n > 1 ) {
+		for ( const { at, place, n, kind, how, items, along, of } of sites.values() ) {
 
-			const row = this.makeRow( kind ), make = this.make( kind );
-			out[ at ] = this.say( `now.sites.${ how }`, { player, ...make, many: this.say( `${ row }.many`, { n } ), each: this.say( `${ row }.each` ), items } );
+			const row = this.makeRow( kind ), make = this.make( kind ), many = n > 1, each = this.say( `${ row }.each` );
+			out[ at ] = this.sentences( [
+				this.say( `now.${ many ? 'sites' : 'site' }.${ how }`, { player, ...make, many: this.say( `${ row }.many`, { n } ), each, items } ),
+				begun( along ? this.say( `now.along.${ many ? 'many' : 'one' }`, { place: many ? each : this.say( 'the', { name: this.oneOf( place ) } ), along: this.say( `along.${ along }`, make ), left: this.say( `left.${ of }` ) } )
+					: this.say( `now.work.${ of }`, make ) ),
+			] );
 
 		}
 		for ( const [ kind, n ] of marks ) out.push( this.say( `asks.${ n > 1 ? 'many.' : '' }${ kind }`, { player, n } ) );

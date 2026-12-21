@@ -8,7 +8,7 @@ import type { Villager } from './types.ts';
 //
 // An islander's four attributes (docs/design/game-design.md, The islanders): strength (heavy work),
 // dexterity (fine work), constitution (how fast health is lost and comes back) and
-// athletics (walking). Each is the body's peak, drawn once as it appears (a new game's islanders at
+// athletics (walking and climbing a palm). Each is the body's peak, drawn once as it appears (a new game's islanders at
 // its start) and never changed; what it is now is the peak scaled by its age (`attributeNow`), read
 // in whole years, so it changes only on a birthday. The peak is stored on the body (a key of the
 // body: body.ts), its current value never.

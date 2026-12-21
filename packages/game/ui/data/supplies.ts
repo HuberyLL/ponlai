@@ -8,9 +8,8 @@ import type { PaletteColour } from '../Palette.ts';
 // icon that stands over a building that has run out (Outages.ts), the icon of
 // the action that marks a building to be given more, and the bar's colour. Its words are the
 // catalogue's (i18n/zh-CN.json `supply.<id>`): `name` (the gauge's), `feed` (the action), `marked`,
-// `by`, `running`, `out` (the card's line), `left`, `empty` (the gauge's explanation), `lasts` (what
-// a piece of an item that gives it keeps the building going: an item's explanation), `stock` (what
-// the counts of the items that give it mean). A building that runs on another supply (power, one
+// `by`, `running`, `out` (the card's line), `left` (the gauge's explanation), `lasts` (what
+// a piece of an item that gives it keeps the building going: an item's explanation). A building that runs on another supply (power, one
 // day) is a row here and its words there: the card and the alerts read only this table and the
 // rules.
 

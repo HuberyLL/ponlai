@@ -567,7 +567,7 @@ function play( gait, pose, DAY, { facesWay = true, startsFromRest = true, blends
 	read.fell = work( { tool: 'do', args: { action: 'fell', place: pine.id } }, 4, 'Kneel', { face: { x: pine.x, z: pine.z } } );
 	// a lit fire, and a wait by it: sitting, then sent off at once
 	const fire = built( 'campfire', near( v.pos, - 6, 8 ) );
-	fire.b.worked = buildingKind( 'campfire' ).work;
+	fire.b.worked = { ...buildingKind( 'campfire' ).work };
 	fire.b.stored = 10;
 	walk( { tool: 'go', args: { place: fire.site.id } } );
 	// (its seat a step off where its body stands, facing the fire, as GameView seats it)
@@ -582,7 +582,7 @@ function play( gait, pose, DAY, { facesWay = true, startsFromRest = true, blends
 	// asleep on a bed: stepping up onto its deck (a spot a little off the body, facing along the
 	// bed, away from the body) and lying down there
 	const bed = built( 'bed', near( v.pos, 0, - 10 ) );
-	bed.b.worked = buildingKind( 'bed' ).work;
+	bed.b.worked = { ...buildingKind( 'bed' ).work };
 	walk( { tool: 'go', args: { place: bed.site.id } } );
 	deck = { x: v.pos.x + 0.6, z: v.pos.z + 0.3, turn: 2 };
 	read.bed = work( { tool: 'do', args: { action: 'sleep', place: bed.site.id } }, 6, 'LieDown', { posture: 'lie', seat: deck } );

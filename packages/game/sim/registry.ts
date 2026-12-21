@@ -3,7 +3,7 @@ import type { Attribute } from './attributes.ts';
 import type { Place, PlaceOption } from './places.ts';
 import type { Sim } from './Sim.ts';
 import type { Perception } from './agent.ts';
-import type { ActionCall, ActionResult, ActivityState, Items, Villager } from './types.ts';
+import type { ActionCall, ActionResult, ActivityState, Items, Villager, Workload } from './types.ts';
 
 // The game's content as registered definitions: needs, items, places, options, buildings and states.
 //
@@ -115,6 +115,8 @@ export interface OptionDef<S = never> {
 	marked?: boolean;
 	/** whoever is at it hears and sees nothing round them (senses.ts): asleep */
 	unaware?: true;
+	/** the need it gives back for as long as it runs, so the need does not fall meanwhile: energy, asleep */
+	restores?: string;
 }
 
 /** An action as it can be done now, of one kind: its definition's arguments by name, and what the
@@ -165,8 +167,8 @@ export interface BuildingDef {
 	id: string;
 	/** the disc it blocks (m, radius) */
 	radius: number;
-	/** the work it takes, game seconds of one islander's building */
-	work: number;
+	/** the work it takes, heavy and fine; a kind with only one of them has 0 of the other */
+	work: Readonly<Workload>;
 	/** the items its site needs brought before any work on it, by kind; none: work alone. The one
 	 * place a building's cost is written (the build bar reads it: ui/data/buildings.ts) */
 	materials?: Readonly<Items>;
@@ -430,6 +432,13 @@ export function markable( at: readonly string[], id: unknown ): boolean {
 export function isUnaware( id: unknown ): boolean {
 
 	return OPTIONS.some( ( o ) => o.id === id && o.unaware === true );
+
+}
+
+/** The need whoever is at an option gets back meanwhile (OptionDef `restores`), or undefined. */
+export function restoredBy( id: unknown ): string | undefined {
+
+	return OPTIONS.find( ( o ) => o.id === id )?.restores;
 
 }
 

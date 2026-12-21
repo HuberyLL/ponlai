@@ -11,13 +11,13 @@ import type { BuildingState, Items } from '../types.ts';
 //   carries goes into the site, refused whole for an item it does not need or more than it still
 //   needs (buildings.ts `siteNeeds`). Once built, a kind's own `put` (a chest's) takes its place.
 // - `build`, while the site needs nothing more and is not built: works on it until it is built,
-//   each tick adding the islander's strength-work ability's share of a game second of an ordinary
-//   adult's work (abilities.ts; the buildings system's `work`); a new action interrupts it and the
-//   work done stays. Several islanders may build one site, each adding their work. A site still
-//   short of materials refuses it, saying what it needs. Once built, `build` stays on it closed (not
-//   offered, refused when called), so whoever else was building it ends in the same tick (Sim.ts
-//   `tellResults`), with the building done as their outcome, instead of standing out the time they
-//   had planned.
+//   each tick a game second shared between its heavy work, done at the islander's strength, and its
+//   fine work, done at their dexterity (abilities.ts; the buildings system's `work`, buildings.ts);
+//   a new action interrupts it and the work done stays. Several islanders may build one site, each
+//   adding their work. A site still short of materials refuses it, saying what it needs. Once
+//   built, `build` stays on it closed (not offered, refused when called), so whoever else was
+//   building it ends in the same tick (Sim.ts `tellResults`), with the building done as their
+//   outcome, instead of standing out the time they had planned.
 
 // a site's needs in words: "12 branch, 2 stone"
 const needsText = ( needs: Items ) => Object.keys( needs ).map( ( kind ) => `${ needs[ kind ] } ${ kind }` ).join( ', ' );
@@ -51,7 +51,7 @@ register( { options: [
 		during: ( sim, body ) => {
 
 			if ( isBuilt( b ) ) return { ok: true, value: `${ b.id } is built` };
-			return work( sim, b, sim.ability( body, 'strength' ) ) ? { ok: true, value: `built ${ b.id }` } : null;
+			return work( sim, b, { heavy: sim.ability( body, 'strength' ), fine: sim.ability( body, 'dexterity' ) } ) ? { ok: true, value: `built ${ b.id }` } : null;
 
 		},
 	} ) },

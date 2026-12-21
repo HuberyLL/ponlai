@@ -496,8 +496,7 @@ export class BuildBar {
 		css( this.detailCost, 'display', row.buildable ? '' : 'none' );
 		// a building the simulation places says how, or why the spot under the pointer is refused
 		const hint = row.id === this.chosen && row.kind && this.placement.armed === row.kind ? this.placement.hint : null;
-		// (a shortage informs: the islanders gather what a site lacks, so it never stops the placing)
-		text( this.detailNote, ! row.buildable ? t( 'build.locked' ) : hint ? ( hint.refusal !== null ? refusalWords( hint.refusal ) : t( 'build.place' ) ) : Object.keys( lacks ).length > 0 && row.kind ? t( 'build.short' ) : '' );
+		text( this.detailNote, ! row.buildable ? t( 'build.locked' ) : hint ? ( hint.refusal !== null ? refusalWords( hint.refusal ) : t( 'build.place' ) ) : '' );
 		flag( this.detailNote, 'refused', hint !== null && hint.refusal !== null );
 
 	}

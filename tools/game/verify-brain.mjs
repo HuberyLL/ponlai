@@ -34,8 +34,9 @@
 //   is never among those near him nor among those who hear him, and is never he or she; who does
 //   the same in the same place is told together; his body is five rows, each time all of them, and
 //   what he carries tells room for one more exactly where he could take one more; a fire, a store,
-//   a site and a mark each have their sentence for how they stand, sites that stand the same one
-//   sentence with how many they are.
+//   a site and a mark each have their sentence for how they stand, a site with which kind of work it
+//   is, or how far along it is and which kind is left; sites that stand the same are told once, with
+//   how many they are.
 // - back: every option the body may answer with is told apart from the others and comes back as the
 //   game's own id; whom the brain speaks to, everyone among them, comes back as the game's own,
 //   however everyone is written; a name that is nobody's is left out, and alone it goes through and
@@ -121,6 +122,11 @@ const FAULTS = [
 	[ 'now', 'brain/Reading.ts', 'under( FULL, 1 - room / buildingKind( s.kind )!.capacity! )', '\'plenty\'', /more than half full/ ],
 	[ 'now', 'brain/Reading.ts', 'if ( same ) same.n ++;\n				else ', '', /sites that stand the same/ ],
 	[ 'now', 'brain/Reading.ts', 'w.construction > 0 ? \'begun\' : \'ready\'', '\'ready\'', /a site begun/ ],
+	[ 'now', 'brain/Reading.ts', 'of: upTo( WORK, w.fine! )', 'of: \'mostlyFine\'', /which kind of work/ ],
+	[ 'now', 'sim/buildings.ts', 'Math.max( 1, Math.floor( progress * 100 ) )', 'Math.floor( progress * 100 )', /how far along/ ],
+	[ 'now', 'brain/Reading.ts', '[ 50, \'less\' ]', '[ 44, \'less\' ]', /how far along/ ],
+	[ 'now', 'brain/Reading.ts', 'under( ALONG, w.construction )', '\'more\'', /how far along/ ],
+	[ 'now', 'brain/Reading.ts', 'place: many ? each : this.say(', 'place: this.say(', /sites that stand the same/ ],
 	[ 'now', 'brain/Reading.ts', 'n > 1 ? \'many.\' : \'\'', '\'\'', /marks on several/ ],
 	[ 'back', 'brain/Reading.ts', 'for ( let n = 2; named.has( name ); n ++ ) name = this.say( \'another\', { name: own, n } );', '', /told apart/ ],
 	[ 'back', 'brain/Reading.ts', 'ids.size > 0 ? [ ...ids ] : to', 'to', /speaks to/ ],
@@ -439,7 +445,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		const now = ( v = a ) => section( r, r.wordsReading.write( r.perceive( sim, v ) ), 'now' );
 		const stand = ( v, x, z ) => Object.assign( v, { pos: { x, z }, prev: { x, z }, path: null, action: null, activity: null } );
 		const chest = sim.state.buildings.find( ( x ) => x.kind === 'chest' ), fire = sim.state.buildings.find( ( x ) => x.kind === 'campfire' ), bed = sim.state.buildings.find( ( x ) => x.kind === 'bed' );
-		for ( const x of [ chest, fire ] ) x.worked = r.buildingKind( x.kind ).work;
+		for ( const x of [ chest, fire ] ) x.worked = { ...r.buildingKind( x.kind ).work };
 		const far = farthestOpen( sim.grid, a.pos ), open = ( k ) => sim.grid.centreOf( k );
 		const has = ( lines, sentence, why ) => assert.ok( lines.some( ( line ) => line.includes( sentence ) ), `${ why }: ${ sentence } (${ lines.join( ' / ' ) })` );
 		// the two sentences on every page, one after the other; the player nowhere else among those near
@@ -530,28 +536,60 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		// a site: what it lacks, with all of it there, begun
 		has( now(), `${ player }想搭一张床，地方划好了，还缺`, 'a site that lacks something' );
 		supply( sim, bed.id );
-		has( now(), `${ player }想搭一张床，料齐了，还没人动手。`, 'a site with all of it there' );
-		bed.worked = r.buildingKind( 'bed' ).work / 2;
-		has( now(), `${ player }想搭一张床，料齐了，还没搭好。`, 'a site begun' );
+		has( now(), `${ player }想搭一张床，料齐了，还没人动手。搭床多半是细活。`, 'a site with all of it there, and which kind of work it is' );
+		const { work } = r.buildingKind( 'bed' ), done = ( heavy, fine ) => bed.worked = { heavy: work.heavy * heavy, fine: work.fine * fine };
+		done( 0.5, 0.5 );
+		has( now(), `${ player }想搭一张床，料齐了，还没搭好。床搭了一半多，剩下的多半是细活。`, 'a site begun' );
+		// how far along it is told, and which kind of work is left, by whole sentences in both languages
+		const line = ( language ) => section( r, r.wordsReading.write( { ...r.perceive( sim, a ), language } ), 'now', language ).find( ( x ) => x.startsWith( `${ player }${ language === 'en' ? ' wants a bed' : '想搭一张床' }` ) );
+		for ( const [ heavy, fine, zh, en ] of [
+			[ 0.0001, 0.0001, '床刚搭了个头，剩下的多半是细活。', 'The bed is barely started, and what\'s left is mostly fine work.' ],
+			[ 0.49, 0.49, '床搭了一小半，剩下的多半是细活。', 'The bed is less than half built, and what\'s left is mostly fine work.' ],
+			[ 0.5, 0.5, '床搭了一半多，剩下的多半是细活。', 'The bed is more than half built, and what\'s left is mostly fine work.' ],
+			[ 0.05, 0.05, '床刚搭了个头，剩下的多半是细活。', 'The bed is barely started, and what\'s left is mostly fine work.' ],
+			[ 1, 0, '床搭了一小半，剩下的全是细活。', 'The bed is less than half built, and what\'s left is all fine work.' ],
+			[ 0.1, 0.6, '床搭了一小半，剩下的力气活和细活差不多各一半。', 'The bed is less than half built, and what\'s left is about half heavy work and half fine work.' ],
+			[ 0.3, 0.8, '床搭了一半多，剩下的多半是力气活。', 'The bed is more than half built, and what\'s left is mostly heavy work.' ],
+			[ 0.9, 1, '床快搭好了，剩下的全是力气活。', 'The bed is almost built, and what\'s left is all heavy work.' ],
+		] ) {
+
+			done( heavy, fine );
+			assert.ok( line( 'zh-CN' ).endsWith( zh ) && line( 'en' ).endsWith( en ), `how far along a site is and which kind of work is left: ${ zh } (${ line( 'zh-CN' ) } / ${ line( 'en' ) })` );
+
+		}
+		done( 0, 0 );
+		assert.ok( line( 'en' ).endsWith( ' Building a bed is mostly fine work.' ), `which kind of work a site is, in English (${ line( 'en' ) })` );
+		done( 0.5, 0.5 );
+		// each kind of building is told as the work it is: the chest half and half, the campfire mostly heavy
+		for ( const [ kind, zh ] of [ [ 'chest', '做箱子，力气活和细活差不多各一半。' ], [ 'campfire', '搭火堆多半是力气活。' ] ] ) {
+
+			const { id } = placeFirst( sim, kind );
+			has( now(), zh, 'which kind of work a site is' );
+			sim.state.buildings.splice( sim.state.buildings.findIndex( ( x ) => x.id === id ), 1 );
+
+		}
 		// several that stand the same are one sentence with how many, those that do not each their own
 		const { id: other } = placeFirst( sim, 'bed' ), twin = sim.state.buildings.find( ( x ) => x.id === other ), beds = () => now().filter( ( line ) => line.startsWith( `${ player }想` ) && line.includes( '床' ) );
 		assert.equal( beds().length, 2, 'sites that stand otherwise are told each on its own' );
 		supply( sim, twin.id );
 		twin.worked = bed.worked;
-		assert.deepEqual( beds(), [ `${ player }想搭2张床，料都齐了，都还没搭好。` ], 'sites that stand the same are told together' );
-		bed.worked = twin.worked = 0;
-		assert.deepEqual( beds(), [ `${ player }想搭2张床，料都齐了，还没人动手。` ], 'sites that stand the same are told together' );
+		assert.deepEqual( beds(), [ `${ player }想搭2张床，料都齐了，都还没搭好。每张都搭了一半多，剩下的多半是细活。` ], 'sites that stand the same are told together' );
+		// (one further on is told on its own, as which it is)
+		done( 0.9, 0.9 );
+		assert.deepEqual( beds().map( ( x ) => x.replace( /^.*还没搭好。/, '' ) ), [ '第一张床快搭好了，剩下的多半是细活。', '第二张床搭了一半多，剩下的多半是细活。' ], 'sites that stand otherwise are told each on its own' );
+		bed.worked = twin.worked = { heavy: 0, fine: 0 };
+		assert.deepEqual( beds(), [ `${ player }想搭2张床，料都齐了，还没人动手。搭床多半是细活。` ], 'sites that stand the same are told together' );
 		bed.items = {};
 		twin.items = {};
 		const [ lacking, ...more ] = beds();
-		assert.ok( more.length === 0 && /想搭2张床，地方都划好了，每张还缺.+。$/.test( lacking ), `sites that stand the same are told together (${ [ lacking, ...more ].join( ' / ' ) })` );
+		assert.ok( more.length === 0 && /想搭2张床，地方都划好了，每张还缺.+。搭床多半是细活。$/.test( lacking ), `sites that stand the same are told together (${ [ lacking, ...more ].join( ' / ' ) })` );
 		// marks
 		const pines = sim.resources.list.filter( ( x ) => x.kind === 'pine' );
 		r.mark( sim, pines[ 0 ].id );
 		has( now(), `${ player }在一棵松树上做了记号，想把它砍了。`, 'a mark on one' );
 		r.mark( sim, pines[ 1 ].id );
 		assert.ok( ! now().some( ( line ) => line.includes( '一棵松树' ) ) && now().some( ( line ) => line.startsWith( player ) && line.includes( '2棵松树' ) ), `marks on several are told together (${ now().filter( ( line ) => line.includes( '松树' ) ) })` );
-		return `the two sentences alone and in company, ${ told } loads of one thing, a fire, a store, a site and marks as they stand`;
+		return `the two sentences alone and in company, ${ told } loads of one thing, a fire, a store, a site with its work, and marks as they stand`;
 
 	},
 
@@ -660,7 +698,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 			assert.ok( /\ba coconut\b/.test( text ) && /\b2 branches\b/.test( text ) && ! /\b(1|a) coconuts\b/.test( text ), `one of a thing is one, more are more (${ text })` );
 			// from a store he takes as many as he can; and which of two of a kind, as one says it
 			const at = en.sim.state.buildings.find( ( b ) => b.kind === 'chest' ), beside = en.sim.grid.centreOf( nearest( en.sim, at ) );
-			at.worked = r.buildingKind( 'chest' ).work;
+			at.worked = { ...r.buildingKind( 'chest' ).work };
 			at.items = { coconut: 3 };
 			Object.assign( x, { bag: {}, pos: beside, prev: beside, path: null, action: null } );
 			en.sim.step( 1 );
@@ -676,7 +714,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		const before = reading().kept, saw = before.find( ( line ) => line.includes( fixed( 'saw.deliver' ) ) );
 		assert.ok( saw && saw.includes( b.name ) && saw.includes( some( 'branch', 2 ) ), `what another brought to a site in sight is a line of what happened, with its numbers (${ before.join( '' ) })` );
 		// the past as it was told: the site built and another of its kind placed change no line of it
-		chest.worked = r.buildingKind( 'chest' ).work;
+		chest.worked = { ...r.buildingKind( 'chest' ).work };
 		placeFirst( sim, 'chest' );
 		sim.step( 60 );
 		assert.deepEqual( reading().kept.slice( 0, before.length ), before, 'what he read of the past reads the same once the site is built and another of its kind placed' );

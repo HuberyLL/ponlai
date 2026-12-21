@@ -15,7 +15,8 @@ import type { BuildingState } from '../types.ts';
 // are its materials, brought to its site before work on it begins (buildings.ts): 20 kg, one trip
 // for most islanders.
 //
-// CHEST_WORK is about a game hour: the rods woven and the lid lashed by one person, which at
+// CHEST_WORK is about a game hour, half of it heavy (the rods broken to length, bent and driven
+// tight) and half fine (the weaving, the lid lashed). By one person that is a game hour, which at
 // the game's day (24 real minutes at 1x) is a minute to watch the site rise, and costs the islander
 // about 3 of satiety (food.ts), so building it never crowds out eating. A chest of that lid, half
 // a metre deep, holds some 250 litres, well over CHEST_CAPACITY of coconuts (some 170 litres): a
@@ -25,8 +26,8 @@ import type { BuildingState } from '../types.ts';
 export const CHEST_RADIUS = 0.55;
 /** what a chest holds (kg) */
 export const CHEST_CAPACITY = 100;
-/** the chest's work (game seconds): see the header */
-export const CHEST_WORK = 3600;
+/** the chest's work (game seconds of an ordinary adult's): see the header */
+export const CHEST_WORK = { heavy: 1800, fine: 1800 } as const;
 /** the dry branches a chest is made of: see the header */
 export const CHEST_BRANCHES = 20;
 

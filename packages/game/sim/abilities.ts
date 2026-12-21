@@ -7,7 +7,8 @@ import type { Villager } from './types.ts';
 // What an islander can do now, each as a share of what an ordinary adult at their peak does
 // (1 = PEAK): `walk`, its walking speed (athletics), `rest`, how much sleep gives back (1 at any
 // age), and one ability per attribute for the work that leans on it (picking branches on dexterity,
-// building on strength: each kind of work names its attribute where it is registered, content/). An
+// felling on strength: each way of taking names its attribute where it is registered, content/;
+// building on both, its heavy work on strength and its fine work on dexterity: buildings.ts). An
 // ability is the attribute as it is now (its peak scaled by age: attributes.ts; `rest` none) times
 // the effect of each state the islander is in, multiplied (a cold body sleeps less deeply:
 // content/condition.ts).

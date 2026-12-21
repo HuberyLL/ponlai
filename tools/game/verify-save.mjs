@@ -87,6 +87,8 @@
 //   nothing is caught. A campfire's fuel (its `stored`) is kept through a save and a load and burns
 //   alike after. What a save over the slot keeps aside first (`backupKey`): a save carried from an
 //   older format and one this build cannot read; never one of the current format.
+//   Its step from 43: the work done on each building is shared between heavy and fine as its kind's
+//   is, one built still built, one half built finished as it plays on, and planted faults fail it.
 // - The slot's writes (`writeSlot`, on a storage of the check's with a size limit): one backup kept,
 //   the others removed; a backup that does not fit let go and the save written; a save that fits
 //   only without the backups written so; one that does not fit at all, or a storage that refuses
@@ -117,6 +119,7 @@ import { knowsThing, newGame, loadGame } from '../../packages/game/sim/Sim.ts';
 import { newChats } from '../../packages/game/sim/chat.ts';
 import { act } from '../../packages/game/sim/agent.ts';
 import { register } from '../../packages/game/sim/registry.ts';
+import { isBuilt } from '../../packages/game/sim/buildings.ts';
 import { bodyKeys } from '../../packages/game/sim/body.ts';
 import { StandInAgent } from '../../packages/game/sim/standin.ts';
 import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
@@ -729,7 +732,7 @@ class Storage {
 
 // A save of today's as one of 33 would hold it: no language, names or chats, and of each islander no recent events
 // but the words heard and the gifts taken (`noticed`), and none of what a load fills in (`FILLED`:
-// sim/body.ts fillBody). `as34` is what the steps from 33 make of it again, before a load: the chat
+// sim/body.ts fillBody), and a building's work one number (`as43`). `as34` is what the steps from 33 make of it again, before a load: the chat
 // of everyone empty (the step from 38 begins it so).
 const FILLED = [ 'activity', 'stores', 'sighted', 'wake', 'mind' ];
 const people = ( save ) => save.things.filter( ( t ) => t.kind === 'person' );
@@ -746,9 +749,16 @@ function as34( save ) {
 	return save;
 
 }
+// A save of today's as one of 43 would hold its buildings: their work one number.
+function as43( save ) {
+
+	for ( const { state } of save.things ) if ( state.worked ) state.worked = state.worked.heavy + state.worked.fine;
+	return save;
+
+}
 function as33( save ) {
 
-	delete as34( save ).systems.language;
+	delete as34( as43( save ) ).systems.language;
 	delete save.systems.names;
 	delete save.systems.chat;
 	for ( const { state } of people( save ) ) {
@@ -795,8 +805,8 @@ function as33( save ) {
 	session.install( sim );
 	const ids = [ 0, 1, 2 ].map( () => placeFirst( sim ).id );
 	const [ built, begun, planned ] = ids.map( ( id ) => sim.state.buildings.find( ( b ) => b.id === id ) );
-	built.worked = CHEST_WORK;
-	begun.worked = 1000;
+	built.worked = { ...CHEST_WORK };
+	begun.worked = { heavy: 500, fine: 500 };
 	const old = as33( JSON.parse( session.save( VERSION ) ) );
 	delete old.systems.resources;
 	delete old.systems.marks;
@@ -810,7 +820,7 @@ function as33( save ) {
 	back.install( read.sim, read.record );
 	back.advance( SECONDS_PER_GAME_DAY / 2 / 60, 24 * 60 );
 	const stage = ( id ) => back.sim.state.buildings.find( ( b ) => b.id === id );
-	assert.ok( stage( begun.id ).worked >= CHEST_WORK && Object.keys( stage( begun.id ).items ).length === 0, 'the one begun is finished, its branches part of it' );
+	assert.ok( isBuilt( stage( begun.id ) ) && Object.keys( stage( begun.id ).items ).length === 0, 'the one begun is finished, its branches part of it' );
 	console.log( `steps: a save of 30 carried to ${ SAVE_FORMAT }, its begun chest finished with the branches the step gave it, the one only placed short of its own` );
 
 }
@@ -910,7 +920,7 @@ function carried32( chain ) {
 	const sim = newGame( input, { seed: 23 } );
 	session.install( sim );
 	const id = placeFirst( sim, 'campfire' ).id, fire = sim.state.buildings.find( ( b ) => b.id === id );
-	fire.worked = CAMPFIRE_WORK;
+	fire.worked = { ...CAMPFIRE_WORK };
 	fire.stored = 5.25;
 	const saved = session.save( VERSION ), other = new Session( input, new StandInAgent() ), file = other.read( saved );
 	other.install( file.sim, file.record );
@@ -1233,6 +1243,60 @@ function carried32( chain ) {
 	const idle = inspectSave( JSON.stringify( old ), { chain: { ...MIGRATIONS, 40: ( save ) => save }, knows: knowsThing } );
 	assert.equal( idle.kind, 'unreadable', 'a step that leaves it as it was is caught' );
 	console.log( 'steps: a save of 40 carried without its chats, the player\'s words held and its own chat kept as words said' );
+
+}
+
+// 43 to 44: a building's work is heavy work and fine work. A save of 43 holds one number for each
+// building: one of each kind built, one half built and one only placed. The step shares the number as
+// the kind's work is shared, so the built is built, the half built half built in both parts, and the
+// sum is what it was; the rest as it was; it loads, and the half built are built as it plays on.
+{
+
+	const session = new Session( input, new StandInAgent() );
+	const sim = newGame( input, { seed: 47 } );
+	session.install( sim );
+	// (what each kind's work was as the format changed, kept here as the step keeps it)
+	const works = { bed: { heavy: 3600, fine: 7200 }, chest: { heavy: 1800, fine: 1800 }, campfire: { heavy: 720, fine: 180 } };
+	const sites = Object.entries( works ).flatMap( ( [ kind, work ] ) => [ 1, 0.5, 0 ].map( ( done ) => {
+
+		const { id } = placeFirst( sim, kind ), b = sim.state.buildings.find( ( x ) => x.id === id );
+		if ( done === 0.5 ) supply( sim, id );
+		b.worked = { heavy: work.heavy * done, fine: work.fine * done };
+		return { id, done, worked: { ...b.worked } };
+
+	} ) );
+	const today = JSON.parse( session.save( VERSION ) ), old = JSON.stringify( { ...as43( structuredClone( today ) ), format: 43 } );
+	const wrong = ( chain ) => {
+
+		const carried = inspectSave( old, { chain, knows: knowsThing } );
+		if ( carried.kind !== 'readable' ) return 'it is not read';
+		const worked = ( id ) => carried.save.things.find( ( t ) => t.id === id ).state.worked;
+		for ( const site of sites ) if ( JSON.stringify( worked( site.id ) ) !== JSON.stringify( site.worked ) ) return `${ site.id }, ${ site.done } built, holds ${ JSON.stringify( worked( site.id ) ) }`;
+		return JSON.stringify( carried.save ) === JSON.stringify( today ) ? null : 'the rest is not as it was';
+
+	};
+	assert.equal( wrong( MIGRATIONS ), null, 'a save of 43 is carried to the current format, its work shared as each kind\'s is' );
+	const damaged = JSON.parse( old ), first = damaged.things.find( ( t ) => t.id === sites[ 0 ].id );
+	first.state.worked = null;
+	assert.deepEqual( inspectSave( JSON.stringify( damaged ), { chain: MIGRATIONS, knows: knowsThing } ).save.things.find( ( t ) => t.id === first.id ).state.worked, { heavy: 0, fine: 0 }, 'work that is no number is none done' );
+	const read = new Session( input, new StandInAgent() ).read( old ), left = sites.filter( ( s ) => s.done === 0.5 );
+	const state = ( id ) => read.sim.state.buildings.find( ( b ) => b.id === id );
+	assert.deepEqual( sites.map( ( { id } ) => isBuilt( state( id ) ) ), sites.map( ( s ) => s.done === 1 ), 'the built are built, and no other' );
+	const back = new Session( input, new StandInAgent() );
+	back.install( read.sim, read.record );
+	back.advance( SECONDS_PER_GAME_DAY / 60, 24 * 60 );
+	assert.ok( left.every( ( { id } ) => isBuilt( back.sim.state.buildings.find( ( b ) => b.id === id ) ) ), 'the half built are built as it plays on' );
+	const faults = [
+		[ 'a chain whose step leaves it as it was', wrong( { ...MIGRATIONS, 43: ( save ) => save } ), /holds \d+/ ],
+		[ 'a step that calls it all heavy work', wrong( { ...MIGRATIONS, 43: ( save ) => {
+
+			for ( const { state: s } of save.things ) if ( typeof s.worked === 'number' ) s.worked = { heavy: s.worked, fine: 0 };
+			return save;
+
+		} } ), /bed1, 1 built/ ],
+	];
+	for ( const [ fault, why, expected ] of faults ) assert.match( String( why ), expected, `the step from 43 checked with ${ fault } fails for it` );
+	console.log( `steps: a save of 43 carried with its ${ sites.length } buildings' work in two parts, the half built finished as it plays on; planted faults fail it` );
 
 }
 

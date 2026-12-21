@@ -78,16 +78,18 @@ written once in the header of the module named, to be tuned together.
 ### Attributes and abilities
 
 - Four attributes: strength (heavy work), dexterity (fine work), constitution (how fast health is
-  lost and comes back) and athletics (walking). Each is the body's peak, drawn once when it arrives
-  around its sex's mean, the sexes overlapping widely, and scaled by age, so a child and an old
-  person are weaker and slower than they were at their peak (`packages/game/sim/attributes.ts`).
+  lost and comes back) and athletics (walking, and climbing a palm). Each is the body's peak, drawn
+  once when it arrives around its sex's mean, the sexes overlapping widely, and scaled by age, so a
+  child and an old person are weaker and slower than they were at their peak
+  (`packages/game/sim/attributes.ts`).
 - An ability is what the islander can do now, as a share of an ordinary adult at their peak: its
   attribute as it is now, times the effect of each state it is in. Walking speed is the athletics
   ability times an ordinary adult's at their peak, 1.3 m a second on screen at the game's day (a
   usual walking pace, not sped up for the game), slowed by the load carried ([Items](#items)), and
-  set in `packages/game/sim/types.ts` (`WALK_SPEED`); each kind of work names the attribute it
-  leans on (picking dexterity, building strength), so a deft picker gathers sooner and a strong
-  builder builds faster (`packages/game/sim/abilities.ts`).
+  set in `packages/game/sim/types.ts` (`WALK_SPEED`); each kind of work leans on an
+  attribute (gathering branches on dexterity, gathering stones and felling on strength, picking
+  coconuts on athletics, building on strength and dexterity both: [Building](#building)), so a deft
+  picker gathers sooner and a strong feller fells faster (`packages/game/sim/abilities.ts`).
 - What an islander can carry, the load limit, comes from strength: 30 kg for an ordinary adult at
   their peak, times their strength ability, so hunger, tiredness, cold, heat and illness lower it
   as they lower work, and a child carries little.
@@ -385,10 +387,18 @@ When an islander knows that someone spoke, and when its mind thinks:
   it has them all, its option is `build`. Building takes a while and can be interrupted and
   resumed; the work done stays. When the work is done the materials become part of it, and the site
   is the finished building with its own options (the chest's put and take). The player places a
-  blueprint whatever the island holds: the islanders gather what a site lacks.
+  blueprint whatever the island holds: the islanders gather what a site
+  lacks, except what only a mark gives (below).
 - The player may place any number of a kind. Each building is a place with an id of its own: its
   kind's name and a count (chest1, chest2), never reused, so the islanders and the saves name it
   the same for good. Perception names each place by its id and kind.
+- Building is heavy work and fine work, and a building is done when both are. How much there is of
+  each is its kind's: a bed is a third heavy and two thirds fine, a chest half and half, a campfire
+  four fifths heavy. A builder works at both at once, the heavy part at their strength and the fine
+  part at their dexterity, and when one part is done gives all their time to the other. Anyone can
+  build anything alone; who is quicker at it follows from what they are good at
+  (`packages/game/sim/buildings.ts`). The islanders are told roughly which kind of work a site is,
+  or which is left on it, and never who should do it.
 - Several islanders may build one site, each adding their work. When it is done, everyone on it
   stops: the one who finished it, and the others when they find it finished.
 - Every kind goes through the same stages, shaped by its footprint: planned (marked out), being
@@ -438,10 +448,10 @@ the palms offer picking their coconuts.
 - **Two amounts**: what a resource is (an outcrop's stones) and what it bears (a shrub's dry
   branches). Taking from the first can take it apart; taking what it bears leaves it standing.
 - **By hand**: `do( gather )` at an outcrop takes a loose piece, three stones, never its blocks; at
-  a shrub it picks dry branches, at most six on a shrub. The work takes the islander's strength or
-  dexterity. At a palm it picks ripe coconuts, at most six on a palm, each some five minutes of
-  climbing. What the bag cannot hold of a piece lies at the islander's feet, and what is heavy all
-  lies there.
+  a shrub it picks dry branches, at most six on a shrub. Prying a stone loose takes strength,
+  picking out a branch dexterity. At a palm it picks ripe coconuts, at most six on a palm, each some
+  five minutes of climbing, which takes athletics. What the bag cannot hold of a piece lies at the
+  islander's feet, and what is heavy all lies there.
 - **Felling**: `do( fell )` at a marked pine fells it whole for logs, by its size (eight at the
   island's full-sized pine, at least one), some half an hour of strength's work a log; at a marked
   clump it fells a culm at a time, each giving as many four-metre lengths as the clump's height

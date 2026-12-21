@@ -208,6 +208,10 @@ export type Outcome = 'done' | 'failed' | 'interrupted' | 'refused' | 'replaced'
  * replaced it has an outcome of its own). */
 export interface ActionOutcome { call: ActionCall; outcome: Exclude<Outcome, 'replaced'>; result: ActionResult }
 
+/** Work in its two kinds, each in game seconds of an ordinary adult's: heavy work, done at one's
+ * strength, and fine work, done at one's dexterity (abilities.ts). */
+export interface Workload { heavy: number; fine: number }
+
 /** A building the player placed (buildings.ts): its kind, where it stands, the work done on it, what it holds. */
 export interface BuildingState {
 	/** its place's id: the kind's name and its count among that kind ever placed (chest1), never reused */
@@ -215,9 +219,8 @@ export interface BuildingState {
 	kind: string;
 	x: number;
 	z: number;
-	/** the work done on it, in game seconds of an ordinary adult's work: built once this reaches its
-	 * kind's work */
-	worked: number;
+	/** the work done on it, of each kind: built once both reach its kind's work */
+	worked: Workload;
 	/** what its store holds (empty for a kind without one: registry.ts BuildingDef `capacity`) */
 	items: Items;
 	/** the units of its supply it holds, for a kind that runs on one (registry.ts BuildingDef

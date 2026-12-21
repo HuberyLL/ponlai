@@ -163,5 +163,5 @@ register( {
 	states: [ { id: 'tired', holds: ( v ) => v.needs.energy <= CRITICAL_NEED, effects: { walk: TIRED_WALK, ...allWork( TIRED_WORK ) },
 		harm: { while: ( v ) => v.needs.energy <= 0, perDay: EXHAUSTED_HARM, cause: 'exhaustion' } } ],
 	places: [ { id: 'ground', all: ( sim ) => [ ground( sim ) ], byId: ( sim, id ) => id === 'ground' ? ground( sim ) : null } ],
-	options: [ { id: 'sleep', at: 'ground', unaware: true, make: () => sleepOption( SLEEP_PER_DAY ) } ],
+	options: [ { id: 'sleep', at: 'ground', unaware: true, restores: 'energy', make: () => sleepOption( SLEEP_PER_DAY ) } ],
 } );
