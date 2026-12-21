@@ -6,7 +6,7 @@ import { ModelError } from './brain/ModelError.ts';
 import { wordsReading } from './brain/Reading.ts';
 import { remoteMinds } from './brain/Remote.ts';
 import type { Offered, RemoteMinds } from './brain/Remote.ts';
-import { DEFAULT_MODEL, MODELS, PAID_MODELS, type Write } from './brain/Waking.ts';
+import { MODELS, PAID_MODELS, defaultChoice, type Write } from './brain/Waking.ts';
 import type { EntityId } from './sim/types.ts';
 
 // The islanders' real body and brain in the page, over the development server, and when they are down.
@@ -21,7 +21,7 @@ import type { EntityId } from './sim/types.ts';
 //
 // - The language model of an islander without one of their own is the player's choice for the
 //   whole island (the `model` setting, settings/PlayerSettings.ts; brain/Waking.ts MODELS), where
-//   the server has a key for it, else the game's DEFAULT_MODEL. A paid tier's models
+//   the server has a key for it, else the game's own (`defaultChoice`). A paid tier's models
 //   (PAID_MODELS) are offered only where the host says (`paid`: a development build).
 // - The minds are down (`down`) when either model has failed OUTAGE_AFTER times in a row (each one
 //   already waited for and asked again, brain/Brain.ts and sim/Sim.ts), counted for each model
@@ -29,8 +29,8 @@ import type { EntityId } from './sim/types.ts';
 //   while the decision model does is down too. They are down at once when the server refuses for
 //   its spending limit (`limit`). The game stops (Game.ts, PauseHold.ts) and the interface says why
 //   (ui/MindsDown.ts). The stand-in never takes over: an islander without their mind would be
-//   someone else. While down, the server is asked every `checkEvery` ms to ask both models the
-//   cheapest question there is; once both answer, the minds are up again and the game goes on as
+//   someone else. While down, the server is asked every `checkEvery` ms what it has keys for
+//   and to ask both models the cheapest question there is; once both answer, the minds are up again and the game goes on as
 //   the player had it.
 // - What each islander's body and brain last read and answered, and what they cost, is kept for the
 //   developer's panel (MindsPanel.ts): the last decision, the last thought, the dollars, by
@@ -147,13 +147,19 @@ export class LiveMinds {
 
 	}
 
-	/** The language model of an islander without one of their own: the player's choice, where it is
-	 * offered and the server has a key for it (or has not said yet), else the game's. */
+	/** The model the island thinks with, by its id (brain/Waking.ts MODELS): the player's choice,
+	 * where it is offered and the server has a key for it (or has not said yet), else the game's own. */
+	choice(): string {
+
+		const id = this.options.chosen(), can = ( one: string ) => ! this.offered || this.offered.models.includes( MODELS[ one ] );
+		return Object.hasOwn( MODELS, id ) && ( this.options.paid || ! PAID_MODELS.includes( id ) ) && can( id ) ? id : defaultChoice( can );
+
+	}
+
+	/** The language model of an islander without one of their own (`choice`), by its name. */
 	model(): string {
 
-		const id = this.options.chosen(), chosen = MODELS[ id ] ?? DEFAULT_MODEL;
-		if ( ! this.options.paid && PAID_MODELS.includes( id ) ) return DEFAULT_MODEL;
-		return ! this.offered || this.offered.models.includes( chosen ) ? chosen : DEFAULT_MODEL;
+		return MODELS[ this.choice() ];
 
 	}
 
@@ -201,16 +207,17 @@ export class LiveMinds {
 
 		setTimeout( () => {
 
-			this.remote.check( this.model() ).then( () => {
+			// (what it has keys for first: which model is asked goes by it)
+			this.remote.offered().then( ( offered ) => {
+
+				this.offered = offered ?? this.offered;
+				return this.remote.check( this.model() );
+
+			} ).then( () => {
 
 				this.failures.clear();
 				this.down = null;
 				this.options.changed( null );
-				this.remote.offered().then( ( offered ) => {
-
-					this.offered = offered ?? this.offered;
-
-				} );
 
 			}, ( error ) => {
 

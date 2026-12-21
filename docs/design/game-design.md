@@ -625,8 +625,9 @@ so the vendor can keep the beginning. It answers with calls of its five tools: s
 more of those who hear it, everyone near or the player; write today's plan; add a sentence to how
 it sees itself; change one; write its dream. A call of any other tool, and what it writes outside
 them, are as if they had never been. Each islander may have a language model of their own;
-the others think with the one the player chose for the island in the settings, Claude Sonnet by
-default.
+the others think with the one the player chose for the island in the settings: by default Claude
+Sonnet, or DeepSeek Flash where there is no key for it. All of them read the same words, but for a few
+of a tool's that one vendor's models need: DeepSeek's are told to write the plan as one paragraph.
 
 - Nothing in the code prefers one action to another, and no rule chooses for the islander.
 - Everything the models read is in the first person, in the islander's own words and the language

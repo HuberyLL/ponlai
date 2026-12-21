@@ -6,7 +6,8 @@
 // catches a missing one. It checks that every page, section, setting, choice and action has its
 // words in every catalogue; that the standard values are valid and the standard keys bindable and
 // each one action's; that the colour-blind mode's choices are the palette's modes; that a setting takes only its own values; that a key belongs to one action;
-// and that a stored record is read value by value, the invalid ones left at the standard. Run it
+// that a record holds only what is not standard; and that a stored record is read value by value, the
+// invalid ones left at the standard. Run it
 // after a change to the settings' data or their words; it is part of `npm run check`.
 //
 // Usage:
@@ -131,6 +132,12 @@ assert.deepEqual( told, [ 'keys', 'keys' ], 'each change of a key is told, a ref
 const copy = new PlayerSettings();
 copy.load( JSON.parse( JSON.stringify( settings.save() ) ) );
 assert.deepEqual( copy.save(), settings.save(), 'a stored record is read back as it was' );
+const chosen = new PlayerSettings(), other = PLAYER_SETTINGS.find( ( s ) => s.id === 'model' ).choices.at( - 1 );
+chosen.set( 'uiScale', 110 );
+assert.deepEqual( chosen.save().values, { uiScale: 110 }, 'a record holds what is not standard alone, so a new standard reaches whoever chose nothing else' );
+chosen.set( 'model', other );
+copy.load( JSON.parse( JSON.stringify( chosen.save() ) ) );
+assert.deepEqual( [ copy.number( 'uiScale' ), copy.choice( 'model' ) ], [ 110, other ], 'what was chosen is kept' );
 for ( const bad of [ null, 3, 'x', [], {}, { values: null, keys: null }, { values: { uiScale: 'x' }, keys: { forward: 'KeyW' } } ] ) {
 
 	copy.load( bad );

@@ -345,14 +345,6 @@
 				"interface": "Interface",
 				"accessibility": "Accessibility"
 			},
-			"hint": {
-				"move": "Select",
-				"adjust": "Adjust",
-				"confirm": "Confirm",
-				"bind": "Rebind",
-				"clear": "Clear",
-				"back": "Back"
-			},
 			"ask": {
 				"reset": "Reset the {{page}} settings to default?",
 				"detect": "Detect the best settings for this computer?\nDisplay and graphics settings are reset and the game reloads.",
@@ -555,6 +547,7 @@
 				"claude-sonnet": "Claude Sonnet 5.5",
 				"claude-haiku": "Claude Haiku 5.5",
 				"claude-opus": "Claude Opus 5.5",
+				"deepseek-flash": "DeepSeek Flash",
 				"gpt-luna": "GPT-6 Luna",
 				"gpt-terra": "GPT-6.1 Terra",
 				"gpt-sol": "GPT-6.2 Sol",
@@ -1146,6 +1139,11 @@
 			"selfOld": "the sentence as it is now, word for word",
 			"selfText": "the new sentence. Leave this empty to remove the old one.",
 			"want": "Rewrite my dream in life."
+		},
+		"toolOf": {
+			"deepseek": {
+				"planText": "written as one paragraph"
+			}
 		},
 		"everyone": "everyone",
 		"count": "{{n}} {{item}}",

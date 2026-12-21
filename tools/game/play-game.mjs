@@ -59,7 +59,7 @@
 //                   game seconds), or `real` (the default with `--agent brain`): as many as the
 //                   answer took in real time, as on the page
 //   --model M       the language model the islanders think with, `vendor:name` (without it, the game's
-//                   own: packages/game/brain/Waking.ts DEFAULT_MODEL), or one islander's,
+//                   own: packages/game/brain/Waking.ts DEFAULTS), or one islander's,
 //                   `v1=vendor:name` (repeatable)
 //   --budget D      the run stops once its models have cost D US dollars (default 3)
 //   --replay F      the answers of an earlier run's answers.jsonl in place of an agent, each at the
@@ -140,7 +140,7 @@ import { airAt } from '../../packages/game/sim/warmth.ts';
 import { ABILITIES } from '../../packages/game/sim/abilities.ts';
 import { VERSION, importCatalogues, input } from './game-fixture.mjs';
 import { costOf, hasPrice } from './model-prices.mjs';
-import { DEFAULT_MODEL } from '../../packages/game/brain/Waking.ts';
+import { DEFAULTS, MODELS } from '../../packages/game/brain/Waking.ts';
 import { ROOT } from '../kit/root.mjs';
 
 // The record's lines in the interface's words (packages/game/ui/data/record.ts, its catalogue
@@ -405,7 +405,8 @@ options.body.forEach( ( b, i ) => {
 // --model: what each islander thinks with is their own (types.ts Mind `model`)
 for ( const who in options.model ) if ( who !== 'all' && ! sim.villager( who ) ) fail( `--model: there is no islander ${ who }` );
 for ( const v of sim.state.villagers ) v.mind.model = options.model[ v.id ] ?? options.model.all ?? '';
-if ( options.agent === 'brain' && ! hasPrice( DEFAULT_MODEL ) ) fail( `${ DEFAULT_MODEL } has no price (tools/game/model-prices.mjs)` );
+const unpriced = DEFAULTS.map( ( id ) => MODELS[ id ] ).filter( ( name ) => ! hasPrice( name ) );
+if ( options.agent === 'brain' && unpriced.length > 0 ) fail( `${ unpriced.join( ', ' ) } has no price (tools/game/model-prices.mjs)` );
 // --forbid, each with the tick it ends at (null: never)
 const forbids = options.forbid.map( ( f ) => {
 
