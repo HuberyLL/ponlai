@@ -12,7 +12,7 @@ import type { UiShared } from './Shared.ts';
 // 近事 (docs/design/ui.md, 近事): the day's words, the islanders' and the player's, and each
 // islander's plans as they change (not the same words again), a row each, to read back what was
 // said. Nothing else comes here: the record (Record.ts) keeps what happened and every earlier day. A row is who (the player: 你), whom it was said to (small and
-// dim: 对阿青, 对岛主; none when said to everyone near) and the words, cut with an ellipsis; an
+// dim: 对王芳, 对岛主; none when said to everyone near) and the words, cut with an ellipsis; an
 // plan's words are smaller, cooler and dimmer, as a thought over a head is, and its row has no
 // whom. Rows of one speaker in a row stand under one name, and the same words said again to the
 // same listeners are one row with ×N.

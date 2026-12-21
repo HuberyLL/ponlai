@@ -447,6 +447,20 @@ export const MIGRATIONS: Migrations = {
 		return save;
 
 	},
+	// 44 to 45: an islander knows another's name once they have heard it from them (sim/senses.ts
+	// `knownNames`). In a game from before it everyone knew everyone's, the dead's too, and still
+	// does. The dead keep their look, which was their number in the order they came, from 0.
+	44: ( save ) => {
+
+		const dead = ( save.systems as { life?: { dead?: unknown } } | undefined )?.life?.dead, gone = ( Array.isArray( dead ) ? dead : [] ) as Record<string, unknown>[];
+		const people = ( Array.isArray( save.things ) ? save.things as { id?: unknown; kind?: unknown; state?: Record<string, unknown> | null }[] : [] ).filter( ( t ) => t?.kind === 'person' );
+		// (0 for one without an id, in a damaged save)
+		for ( const one of gone ) if ( one ) one.look = Math.max( 0, ( Number( String( one.id ).slice( 1 ) ) || 1 ) - 1 );
+		const all = [ ...people, ...gone ].map( ( one ) => one?.id ).filter( ( id ) => typeof id === 'string' );
+		for ( const { id, state } of people ) if ( state ) state.knownNames = all.filter( ( other ) => other !== id );
+		return save;
+
+	},
 };
 
 /** A parsed save of format `from` brought to format `to` through `chain`; null when a step is

@@ -1,7 +1,7 @@
 // The steps the CPU-only game checks play a game with, without building a world: a world's island
 // built as the page builds it (`worldInput`), the game hour (`HOUR`), the open ground farthest from
 // a point (`farthestOpen`), one action played to its end (`run`), a building placed (`placeFirst`),
-// a site given its materials (`supply`), an agent some things are kept from (`without`), and the
+// a site given its materials (`supply`), islanders who know each other by name (`acquaint`), an agent some things are kept from (`without`), and the
 // needs fallen to their critical line that were left there (`unanswered`).
 // game-fixture.mjs passes them on beside the page's world; a check that plays another world imports
 // them from here, so a process builds one world.
@@ -88,6 +88,15 @@ export function supply( sim, id ) {
 	const b = sim.state.buildings.find( ( x ) => x.id === id );
 	const needs = siteNeeds( b );
 	for ( const kind in needs ) bring( sim, siteStore( b ), kind, needs[ kind ] );
+
+}
+
+/** Every islander told every other's name, the dead's too, as if they had heard it: for a check that
+ * reads names and is not about how they come to be known. */
+export function acquaint( sim ) {
+
+	const { villagers, systems } = sim.state, all = [ ...villagers, ...systems.life.dead ].map( ( v ) => v.id );
+	for ( const v of villagers ) v.knownNames = all.filter( ( id ) => id !== v.id );
 
 }
 

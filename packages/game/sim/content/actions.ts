@@ -11,6 +11,7 @@ import { supplyOf, supplyRoom } from '../supply.ts';
 import type { Villager } from '../types.ts';
 import { isHeavy } from '../work.ts';
 import { DONE, GROUND, at, carried, doAt, failed, fits, go, spare, spareOf } from './carrying.ts';
+import { SEA } from './sea.ts';
 import { SLEEPY } from './sleep.ts';
 
 // The body's actions: one thing a content offers, done where the islander stands.
@@ -24,7 +25,8 @@ import { SLEEPY } from './sleep.ts';
 // go, so the body picks each step and knows what it just did.
 //
 // - approach (place): to a building, a person in sight, the nearest of a kind of resource with
-//   something to take, the nearest of what a mark covers, or the nearest pile of an item.
+//   something to take, the nearest of what a mark covers, the nearest pile of an item, or down to
+//   the sea (sea.ts).
 // - harvest (way, place): a way of taking from the resource stood at, of a kind (its own ways) or a
 //   mark (the others), unit after unit until it is spent or the bag is full.
 // - fuel (place, item): what the bag holds of an item put into the building stood at, as much as
@@ -145,6 +147,7 @@ register( { activities: [
 				...marks( p ).filter( ( w ) => ! standing.some( ( s ) => markOf( p, s, w.action! )?.place === w.place && ways( s )[ w.action! ] !== undefined ) ).map( ( w ) => one( { place: w.place }, { asked: true } ) ),
 				...lying( p ).filter( ( item ) => ! standing.some( ( s ) => s.kind === 'pile' && count( s.shows?.items as Record<string, number>, item ) > 0 ) ).map( ( item ) => one( { place: GROUND, item } ) ),
 				...people( p ).filter( ( s ) => ! isHere( p, s.place ) ).map( ( s ) => one( { place: s.place } ) ),
+				...isHere( p, SEA ) ? [] : [ one( { place: SEA } ) ],
 			];
 
 		},

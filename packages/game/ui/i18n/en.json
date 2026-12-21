@@ -69,7 +69,7 @@
 	"doing": {
 		"go": "Going to {{place}}",
 		"goTo": "Going to {{place}}",
-		"wait": "Resting",
+		"wait": "Sitting",
 		"walk": "Walking",
 		"think": "Thinking",
 		"idle": "Idle",
@@ -94,7 +94,7 @@
 		"lift": { "ground": "Picking up {{item}} from the ground" },
 		"deliver": { "other": "Delivering {{item}} to the {{place}} site" },
 		"construct": { "other": "Building the {{place}}" },
-		"repose": { "other": "Resting" },
+		"repose": { "other": "Sitting down" },
 		"doze": { "ground": "Sleeping on the ground", "other": "Sleeping in the {{place}}" },
 		"trail": { "other": "Following {{place}}" },
 		"hand": { "other": "Giving the {{item}} to {{place}}" },
@@ -631,6 +631,7 @@
 		"palm": "a coconut tree",
 		"shrub": "the bushes",
 		"stone": "a rock pile",
+		"sea": "the sea",
 		"pile": "the {{item}}",
 		"ground": "the {{item}} on the ground"
 	},
@@ -851,7 +852,9 @@
 			"player": "{{player}} didn't come over. {{player}} is still in the real world and can see the whole island through a screen, but can't touch anything here. We can all hear {{player}}, and {{player}} can hear me.",
 			"alone": "There is nobody near me.",
 			"away": "I can't see {{names}} right now.",
+			"strangers": { "male": "I don't know him.", "female": "I don't know her.", "many": "I don't know them.", "women": "I don't know them." },
 			"hears": "{{names}} can hear me when I speak.",
+			"hearsThese": { "two": "These two can hear me when I speak.", "more": "These {{n}} people can hear me when I speak." },
 			"fireOut": "{{place}} is out.",
 			"fireShort": "{{place}} is burning, but the wood won't last an hour.",
 			"fire": "{{place}} is burning, and the wood will last about {{count}} hours.",
@@ -969,7 +972,7 @@
 		"someMore": "{{n}} more {{item}}",
 		"someMore_one": "one more {{item}}",
 		"the": "the {{name}}",
-		"thing": { "shrub": "the bushes", "stone": "the rock pile", "palm": "the coconut tree", "pine": "the pine tree", "bamboo": "the bamboo" },
+		"thing": { "shrub": "the bushes", "stone": "the rock pile", "palm": "the coconut tree", "pine": "the pine tree", "bamboo": "the bamboo", "sea": "the sea" },
 		"marked": { "shrub": "the marked bushes", "stone": "the marked rock pile", "palm": "the marked coconut tree", "pine": "the marked pine tree", "bamboo": "the marked bamboo" },
 		"markedNth": {
 			"shrub": "the {{n, ordinal}} patch of marked bushes",
@@ -977,6 +980,44 @@
 			"palm": "the {{n, ordinal}} marked coconut tree",
 			"pine": "the {{n, ordinal}} marked pine tree",
 			"bamboo": "the {{n, ordinal}} patch of marked bamboo"
+		},
+		"someone": "someone",
+		"stranger": {
+			"age": {
+				"20": { "male": "in his twenties", "female": "in her twenties" },
+				"30": { "male": "in his thirties", "female": "in her thirties" },
+				"40": { "male": "in his forties", "female": "in her forties" },
+				"50": { "male": "in his fifties", "female": "in her fifties" }
+			},
+			"shows": {
+				"male": { "Tail": "with his hair tied back", "Spiky": "with spiky hair", "Short": "with short hair", "Parted": "with parted hair", "Long": "with long hair", "Swept": "with his hair swept back", "Goatee": "with a goatee", "Moustache": "with a mustache", "Full": "with a full beard" },
+				"female": { "Bun": "with her hair in a bun", "Long": "with long hair", "Tail": "with her hair tied back", "Parted": "with her hair parted in the middle", "Short": "with short hair" }
+			},
+			"skin": { "darker": "darker skin", "lighter": "lighter skin" },
+			"who": {
+				"child": { "male": "little boy", "female": "little girl" },
+				"teen": { "male": "teenage boy", "female": "teenage girl" },
+				"grown": { "male": "man", "female": "woman" },
+				"old": { "male": "old man", "female": "old woman" }
+			},
+			"first": { "child": "a {{who}}", "teen": "a {{who}}", "grown": "a {{who}} {{age}} {{shows}}", "old": "a gray-haired {{who}} {{shows}}" },
+			"firstSkin": { "child": "a {{who}} with {{skin}}", "teen": "a {{who}} with {{skin}}", "grown": "a {{who}} {{age}} {{shows}} and {{skin}}", "old": "a gray-haired {{who}} {{shows}} and {{skin}}" },
+			"later": {
+				"child": "the {{who}}",
+				"teen": "the {{who}}",
+				"old": "the {{who}}",
+				"male": { "Tail": "the man with the tied-back hair", "Spiky": "the spiky-haired man", "Short": "the short-haired man", "Parted": "the man with parted hair", "Long": "the long-haired man", "Swept": "the man with the swept-back hair", "Goatee": "the man with the goatee", "Moustache": "the man with the mustache", "Full": "the man with the full beard" },
+				"female": { "Bun": "the woman with the bun", "Long": "the long-haired woman", "Tail": "the woman with the tied-back hair", "Parted": "the woman with parted hair", "Short": "the short-haired woman" }
+			},
+			"laterSkin": {
+				"child": "the {{who}} with {{skin}}",
+				"teen": "the {{who}} with {{skin}}",
+				"old": "the {{who}} with {{skin}}",
+				"male": { "Tail": "the man with the tied-back hair and {{skin}}", "Spiky": "the spiky-haired man with {{skin}}", "Short": "the short-haired man with {{skin}}", "Parted": "the man with parted hair and {{skin}}", "Long": "the long-haired man with {{skin}}", "Swept": "the man with the swept-back hair and {{skin}}", "Goatee": "the man with the goatee and {{skin}}", "Moustache": "the man with the mustache and {{skin}}", "Full": "the man with the full beard and {{skin}}" },
+				"female": { "Bun": "the woman with the bun and {{skin}}", "Long": "the long-haired woman with {{skin}}", "Tail": "the woman with the tied-back hair and {{skin}}", "Parted": "the woman with parted hair and {{skin}}", "Short": "the short-haired woman with {{skin}}" }
+			},
+			"laterAge": "the {{who}} {{age}} {{shows}}",
+			"nth": { "child": "the {{n, ordinal}} {{who}}", "teen": "the {{n, ordinal}} {{who}}", "grown": "the {{n, ordinal}} {{who}} {{shows}}", "old": "the {{n, ordinal}} {{who}}" }
 		},
 		"another": "{{name}} (the {{n, ordinal}} one)",
 		"spot": "the spot marked for the {{name}}",
@@ -1042,6 +1083,7 @@
 				"person": "I am walking over to {{place}}.",
 				"ground": "I am walking to the {{item}} lying on the ground.",
 				"spot": "I am walking to {{place}}.",
+				"sea": "I am walking down to the sea.",
 				"other": "I am walking to {{place}}."
 			},
 			"harvest": {
@@ -1064,7 +1106,7 @@
 			"unload": "I am putting the {{item}} down."
 		},
 		"can": {
-			"approach": { "person": "go over to {{place}}", "ground": "go to the {{item}} lying on the ground", "spot": "go to {{place}}", "other": "go to {{place}}" },
+			"approach": { "person": "go over to {{place}}", "ground": "go to the {{item}} lying on the ground", "spot": "go to {{place}}", "sea": "go down to the sea", "other": "go to {{place}}" },
 			"harvest": { "shrub": "pick up branches", "stone": "pick up rocks", "palm": "pick coconuts", "pine": "cut down a tree", "bamboo": "cut bamboo" },
 			"fuel": "put wood on {{place}}",
 			"fuelWith": "put the {{item}} on {{place}}",
@@ -1085,6 +1127,7 @@
 				"person": "keep walking over to {{place}}",
 				"ground": "keep walking to the {{item}} lying on the ground",
 				"spot": "keep walking to {{place}}",
+				"sea": "keep walking down to the sea",
 				"other": "keep walking to {{place}}"
 			},
 			"harvest": {
@@ -1107,7 +1150,6 @@
 			"consume": { "drink": "keep drinking from the {{item}}", "eat": "keep eating the {{item}}", "other": "keep using the {{item}}" },
 			"unload": "keep putting the {{item}} down"
 		},
-		"actions": { "one": "Right now I could {{last}}.", "two": "Right now I could {{rest}} or {{last}}.", "more": "Right now I could {{rest}}, or {{last}}.", "then": ", " },
 		"ask": {
 			"next": "Going by `Today's plan`, what do I do next? If someone has said something I should answer, or something has come up that the plan doesn't cover, choose `think it over`. If I have just thought it over and nothing new has happened since, there is no need to do it again.",
 			"think": "think it over",
@@ -1164,7 +1206,7 @@
 			"nudged": "{{who}} called my name.",
 			"all": "{{who}} said to everyone, \"{{words}}\"",
 			"other": "{{who}} said to {{to}}, \"{{words}}\"",
-			"unsaid": { "male": "I tried to say to {{names}}, \"{{words}}\" but {{names}} was too far away to hear.", "female": "I tried to say to {{names}}, \"{{words}}\" but {{names}} was too far away to hear.", "many": "I tried to say to {{names}}, \"{{words}}\" but {{names}} were too far away to hear." }
+			"unsaid": { "called": "I tried to say to {{names}}, \"{{words}}\" but {{names}} was too far away to hear.", "male": "I tried to say to {{names}}, \"{{words}}\" but {{names}} was too far away to hear.", "female": "I tried to say to {{names}}, \"{{words}}\" but {{names}} was too far away to hear.", "many": "I tried to say to {{names}}, \"{{words}}\" but {{names}} were too far away to hear." }
 		},
 		"couldNot": {
 			"way": "I couldn't get there",
@@ -1205,7 +1247,7 @@
 		},
 		"did": {
 			"one": "I {{step}}.",
-			"approach": "went over to {{place}}",
+			"approach": { "sea": "went down to the sea", "other": "went over to {{place}}" },
 			"harvest": { "shrub": "picked up {{items}} by the bushes", "stone": "picked up {{items}} from the rock pile", "palm": "picked {{items}} from the coconut tree", "pine": "cut down a pine tree", "pines": "cut down {{count}} pine trees", "bamboo": "cut {{items}} from the bamboo" },
 			"got": "got {{items}}",
 			"withdraw": "took {{items}} from {{place}}",

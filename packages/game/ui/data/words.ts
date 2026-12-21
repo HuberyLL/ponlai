@@ -27,7 +27,8 @@ export const itemName = ( kind: string, count?: number ) => lookup( `item.${ kin
 export const refusalWords = ( reason: string ) => REFUSALS[ reason ] ? lookup( `build.refusal.${ REFUSALS[ reason ] }`, reason ) : reason;
 
 /** The name of a place by its id: a building by its kind's name (`building`), an islander by
- * their name, a resource of the land by its kind, a pile by what lies there, else the place's own. */
+ * their name, a resource of the land by its kind, a pile by what lies there, the sea by its
+ * own name, else the id. */
 export function placeName( sim: Sim, id: unknown, building: ( kind: string ) => string ): string {
 
 	if ( typeof id !== 'string' ) return '';
@@ -39,7 +40,7 @@ export function placeName( sim: Sim, id: unknown, building: ( kind: string ) => 
 	if ( r ) return lookup( `place_kind.${ r.kind }`, r.kind );
 	const pile = sim.state.piles.find( ( p ) => p.id === id );
 	if ( pile ) return t( 'place_kind.pile', { item: itemName( pileKind( pile ) ) } );
-	return id;
+	return lookup( `place_kind.${ id }`, id );
 
 }
 

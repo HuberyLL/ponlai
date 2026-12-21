@@ -17,8 +17,9 @@ import type { Vec2, Villager } from './types.ts';
 // What islanders see of one another, and that something was handed to them, reaches them as every
 // event does (senses.ts); nothing here needs the other's consent.
 //
-// What a person shows to anyone who sees them is their name, their sex, their age in whole years,
-// what they are doing (a `do` by its option, `go`, `wait`, or `walk` for a walk without an action),
+// What a person shows to anyone who sees them is their sex, their age in whole years (their hair,
+// beard and skin: agent.ts `people`; never their name, which whoever sees them may not know:
+// senses.ts), what they are doing (a `do` by its option, `go`, `wait`, or `walk` for a walk without an action),
 // the place they do it to (`at`: a `do`'s) and what they stand at (`beside`: agent.ts), and to
 // someone near (senses.ts NEAR) what they could take one more of, as one sees full hands (agent.ts
 // `takes`: so handing them something is an option only where they can take one, and the reading
@@ -58,7 +59,7 @@ export function personPlace( sim: Sim, v: Villager ): Place {
 		reaches: ( k ) => k >= 0 && planar( grid.centreX( k ) - p.x, grid.centreZ( k ) - p.z ) <= PERSON_REACH,
 		near: () => cellsWithin( grid, p, PERSON_REACH ),
 		distance: ( q ) => distance( q, p ),
-		shows: () => ( { name: v.name, sex: v.sex, age: Math.floor( ageOf( v, sim.state.systems.clock.tick ) ), doing: doingOf( v ), at: doneAt( v ) } ),
+		shows: () => ( { sex: v.sex, age: Math.floor( ageOf( v, sim.state.systems.clock.tick ) ), doing: doingOf( v ), at: doneAt( v ) } ),
 		moves: PERSON_REACH,
 		options: optionsAt( 'person', v ),
 	};

@@ -1,5 +1,6 @@
 import type { Perception, RecentEvent } from '../sim/agent.ts';
 import { contentOf } from '../sim/activities.ts';
+import { SEA } from '../sim/content/sea.ts';
 import type { SimEvent } from '../sim/events.ts';
 import { countedBy, lengthOf } from '../sim/length.ts';
 import { MEMORY_MOST, MEMORY_OLD } from '../sim/mind.ts';
@@ -23,8 +24,8 @@ import type { Telling } from './Reading.ts';
 //   he has left over, or had before, is told apart.
 // - What another does with a store, a fire or a site is one line a stretch for each of them and each
 //   place, at the first of it, so somebody's ten trips are one line whatever else goes on.
-// - Walking is not told, but for going over to someone, and that only where nothing he then did with
-//   them follows. A walk that could not be done is told as what could not be.
+// - Walking is not told, but for going down to the sea and for going over to someone, and that only
+//   where nothing he then did with them follows. A walk that could not be done is told as what could not be.
 // - A sleep is told at the time he fell asleep, before what happened during it.
 // - His thoughts divide what he remembers (events.ts `thought`), and nothing is told together across
 //   one: a line once read reads the same ever after, so what a vendor keeps stays good (Models.ts).
@@ -117,11 +118,12 @@ export class Remembering {
 	// ------------------------------------------------------------------ how it is told
 
 	/** the days grown old as he retold them, and what he remembers since, a line each: what he had
-	 * read when he last thought (`memory`), and what came since (`news`) */
-	remembered(): { earlier: string; memory: string[]; news: string[] } {
+	 * read when he last thought (`memory`), and what came since (`news`: told once all
+	 * that stands before it on the page is) */
+	remembered(): { earlier: string; memory: string[]; news: () => string[] } {
 
-		const chapters = this.chapters(), last = chapters.at( - 1 )!, text = ( of: readonly Line[] ) => of.map( ( line ) => line.text );
-		return { earlier: this.earlier(), memory: text( [ ...chapters.slice( 0, - 1 ).flatMap( ( c ) => this.linesOf( c ) ), ...this.lines( last.own ) ] ), news: text( this.lines( last.rest ) ) };
+		const chapters = this.chapters(), last = chapters.at( - 1 )!, text = ( of: readonly Line[] ) => of.map( ( line ) => this.t.told( line.text ) );
+		return { earlier: this.earlier(), memory: text( [ ...chapters.slice( 0, - 1 ).flatMap( ( c ) => this.linesOf( c ) ), ...this.lines( last.own ) ] ), news: () => text( this.lines( last.rest ) ) };
 
 	}
 
@@ -133,7 +135,7 @@ export class Remembering {
 		while ( from > 0 && ! planned( chapters[ from ] ) ) from --;
 		return chapters.slice( from ).flatMap( ( c ) => [
 			...c.thought === undefined ? [] : [ this.line( this.recent[ c.thought ].event.tick, this.t.say( planned( c ) ? 'ask.planned' : 'ask.kept' ) ) ],
-			...this.linesOf( c ).map( ( line ) => line.text ),
+			...this.linesOf( c ).map( ( line ) => this.t.told( line.text ) ),
 		] );
 
 	}
@@ -143,7 +145,7 @@ export class Remembering {
 	grownOld(): { text: string; through: number; from: number; to: number } | null {
 
 		const { language, mind } = this.p, by = countedBy( language ), chapters = this.chapters(), size = ( of: readonly string[] ) => lengthOf( language, of.join( '\n' ) );
-		const lines = chapters.flatMap( ( c ) => this.linesOf( c ).map( ( line ) => ( { ...line, thought: c.thought ?? - 1 } ) ) ), earlier = this.earlier();
+		const lines = chapters.flatMap( ( c ) => this.linesOf( c ).map( ( line ) => ( { ...line, text: this.t.told( line.text ), thought: c.thought ?? - 1 } ) ) ), earlier = this.earlier();
 		if ( lines.length === 0 || size( [ earlier, ...lines.map( ( line ) => line.text ) ] ) < MEMORY_MOST[ by ] ) return null;
 		// the first of what stays after each line: where a line of the rest begins, or the thought it
 		// came after; a cut there parts nothing only where all that goes came before it
@@ -320,10 +322,11 @@ export class Remembering {
 
 	// ------------------------------------------------------------------ what he did himself
 
-	// whether a thing of his own is told (see the header): not walking, but over to someone
+	// whether a thing of his own is told (see the header): not walking, but over to someone or
+	// down to the sea
 	private isTold( e: Finished ): boolean {
 
-		return e.does !== 'approach' || e.outcome === 'failed' || ( isDone( e ) && this.p.names[ e.args.place ] !== undefined );
+		return e.does !== 'approach' || e.outcome === 'failed' || ( isDone( e ) && ( this.t.isPerson( e.args.place ) || e.args.place === SEA ) );
 
 	}
 
@@ -397,7 +400,7 @@ export class Remembering {
 			// (a tree whose mark was wiped off is that one)
 			const act = ( why === 'unmarked' && e.does === 'harvest' && t.say( `tried.harvest.${ t.kindOf( place ) }` ) ) || t.act( 'can', e.does, e.args );
 			if ( ! why ) return t.say( 'tried.other', { act } );
-			const someone = this.p.names[ place ] !== undefined, lying = ! someone && item !== '' && ( place === '' || place === 'ground' );
+			const someone = t.isPerson( place ), lying = ! someone && item !== '' && ( place === '' || place === 'ground' );
 			return t.say( 'tried.why', { act, why: t.say( `couldNot.${ why === 'gone' && someone ? 'goneWho' : why }`, { ...t.makes( place ), place: lying ? t.counted( item, 2 ) : t.thing( place ), count: lying ? 2 : 1 } ) } );
 
 		} );
@@ -412,7 +415,7 @@ export class Remembering {
 		return t.as( d.e, () => {
 
 			const place = args.place ?? '', kind = t.kindOf( place ), hours = Math.round( d.seconds / 3600 ), long = d.seconds < 3600 ? 'while' : 'hours';
-			const how = does === 'harvest' ? `.${ kind }${ this.isFelling( d.e ) && d.times > 1 ? 's' : '' }` : does === 'consume' ? `.${ args.use }` : does === 'repose' ? `.${ long }` : does === 'doze' ? `.${ place === 'ground' ? 'ground' : 'other' }.${ long }` : '';
+			const how = does === 'harvest' ? `.${ kind }${ this.isFelling( d.e ) && d.times > 1 ? 's' : '' }` : does === 'consume' ? `.${ args.use }` : does === 'repose' ? `.${ long }` : does === 'approach' ? `.${ place === SEA ? SEA : 'other' }` : does === 'doze' ? `.${ place === 'ground' ? 'ground' : 'other' }.${ long }` : '';
 			const values = { ...t.makes( place ), place: t.thing( place ), items: t.some( items ), count: this.isFelling( d.e ) ? d.times : n, hours: t.say( 'hours', { count: hours } ) };
 			return t.say( `${ row }.${ does }${ how }`, values ) || t.say( `${ row }.${ does }.other`, values ) || t.act( 'can', does, args );
 
@@ -441,7 +444,7 @@ export class Remembering {
 		switch ( e.kind ) {
 
 			case 'said': return this.spoken( e );
-			case 'unsaid': return t.say( `said.unsaid.${ e.to.length > 1 ? 'many' : this.p.sexes[ e.to[ 0 ] ] }`, { names: this.names( e.to ), words: e.words } );
+			case 'unsaid': return t.say( `said.unsaid.${ e.to.length > 1 ? 'many' : this.p.people[ e.to[ 0 ] ]?.sex ?? 'called' }`, { names: this.names( e.to, e.called ), words: e.words } );
 			case 'state': return t.say( `state.${ e.state }.${ e.on ? 'on' : 'off' }` );
 			case 'landed': return e.who === me ? '' : t.say( 'happened.landed', { who: t.person( e.who ) } );
 			case 'returned': return t.say( 'happened.back', { who: t.person( e.who ) } );
@@ -477,11 +480,12 @@ export class Remembering {
 
 	}
 
-	// names told together, "me" first where he is among them
-	private names( ids: readonly string[] ): string {
+	// names told together, "me" first where he is among them; whom he called by a name he had only
+	// heard (`called`), by that name
+	private names( ids: readonly string[], called: Readonly<Record<string, string>> = {} ): string {
 
 		const me = this.p.self.id;
-		return this.t.join( 'and', [ ...ids.includes( me ) ? [ this.t.say( 'said.me' ) ] : [], ...ids.filter( ( id ) => id !== me ).map( ( id ) => this.t.person( id ) ) ] );
+		return this.t.join( 'and', [ ...ids.includes( me ) ? [ this.t.say( 'said.me' ) ] : [], ...ids.filter( ( id ) => id !== me ).map( ( id ) => called[ id ] ?? this.t.person( id ) ) ] );
 
 	}
 
@@ -490,8 +494,8 @@ export class Remembering {
 
 		const { t } = this, words = e.words ?? '', who = t.person( e.who );
 		if ( e.who === this.p.self.id ) return t.sentences( [
-			t.say( 'said.mine', { to: this.names( e.to ), words } ),
-			e.missed?.length ? t.say( 'said.missed', { names: this.names( e.missed ), count: e.missed.length } ) : '',
+			t.say( 'said.mine', { to: this.names( e.to, e.called ), words } ),
+			e.missed?.length ? t.say( 'said.missed', { names: this.names( e.missed, e.called ), count: e.missed.length } ) : '',
 		] );
 		if ( e.words === undefined ) return t.say( 'said.nudged', { who } );
 		return e.all ? t.say( 'said.all', { who, words } ) : t.say( 'said.other', { who, to: this.names( e.to ), words } );

@@ -75,6 +75,8 @@ const DIFFER = {
 		{ why: 'the Chinese sentence has its one place already', with: [ 'where' ], keys: [ 'put', 'take', 'feed' ].flatMap( ( does ) => [ `others.${ does }.one`, `others.${ does }.many` ] ) },
 		{ why: 'coconuts are picked from the tree, not by it', without: [ 'where' ], keys: [ 'mine.harvest.palm' ] },
 		{ why: 'English says it or they, and the building is in the first clause', without: [ 'place' ], keys: [ 'couldNot.gone', 'couldNot.gone_one' ] },
+		{ why: 'English tells of the young and the old by their age alone', without: [ 'shows' ], keys: [ 'first.teen', 'firstSkin.teen', 'later.teen', 'laterSkin.teen', 'nth.teen' ].map( ( row ) => `stranger.${ row }` ) },
+		{ why: 'and of the old in full by their hair or beard, which in Chinese is grey', with: [ 'shows' ], keys: [ 'stranger.first.old', 'stranger.firstSkin.old' ] },
 		{ why: 'going on with it is said without the thing in English', without: [ 'item' ], keys: [ 'goOn.withdraw' ] },
 	],
 };

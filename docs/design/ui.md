@@ -198,7 +198,7 @@ Labels are 苍, with wider letter spacing. The declarations and the stacks are i
 ### Words
 
 - Write what the player reads as games do: modern standard language, short, neutral in tone. A state
-  is a noun or a short phrase (休息中, 体温过低), an effect names what changes (移动和工作速度降低).
+  is a noun or a short phrase (坐着, 体温过低), an effect names what changes (移动和工作速度降低).
 - Avoid speech and dialect (歇着, 身子, 手越巧), literary words and jokes. The calligraphy and the
   names of the world's own things (蓬莱) carry the style, not the sentences. The interface's own
   parts have plain names: 纪事 (the record), 近事 (the day's words), 传音 (the speak bar: only the
@@ -401,7 +401,7 @@ The bottom left corner keeps what was said today, to read back: the islanders' w
 player's, and each islander's plan when it changes (`packages/game/ui/TalkLog.ts`). Nothing else
 comes here: the record keeps what happened and every earlier day.
 
-- **A row**: who (缟; the player: 你), whom it was said to, small and in 苍 (对阿青, 对岛主; none
+- **A row**: who (缟; the player: 你), whom it was said to, small and in 苍 (对王芳, 对岛主; none
   when said to everyone near; over the head, whom is not written), then the words, cut with an
   ellipsis. The player's words are 精白. A plan's row has no whom, and its
   words are smaller, a cooler white and dimmer, as a thought over a head is, so it reads apart from

@@ -64,7 +64,7 @@
 	"doing": {
 		"go": "前往{{place}}",
 		"goTo": "前往{{place}}处",
-		"wait": "休息中",
+		"wait": "坐着",
 		"walk": "移动中",
 		"think": "思考中",
 		"idle": "空闲中",
@@ -89,7 +89,7 @@
 		"lift": { "ground": "拾起地上的{{item}}" },
 		"deliver": { "other": "把{{item}}运送到{{place}}工地" },
 		"construct": { "other": "建造{{place}}" },
-		"repose": { "other": "休息" },
+		"repose": { "other": "坐下" },
 		"doze": { "ground": "在地上睡觉", "other": "在{{place}}上睡觉" },
 		"trail": { "other": "跟随{{place}}" },
 		"hand": { "other": "把{{item}}交给{{place}}" },
@@ -616,15 +616,16 @@
 		"bamboo": "竹林",
 		"pine": "松树",
 		"palm": "椰子树",
-		"shrub": "灌木",
+		"shrub": "灌木丛",
 		"stone": "石堆"
 	},
 	"place_kind": {
 		"bamboo": "竹林",
 		"pine": "松树",
 		"palm": "椰子树",
-		"shrub": "灌木",
+		"shrub": "灌木丛",
 		"stone": "石堆",
+		"sea": "海边",
 		"pile": "{{item}}堆",
 		"ground": "地上的{{item}}"
 	},
@@ -830,7 +831,9 @@
 			"player": "{{player}}没有过来，还在现实世界，隔着屏幕看得见这整座岛，这里的东西碰不到。{{player}}说话我们都听得见，我说话{{player}}也听得见。",
 			"alone": "旁边没有人。",
 			"away": "这会儿看不见{{names}}。",
+			"strangers": { "male": "我不认识他。", "female": "我不认识她。", "many": "我不认识他们。", "women": "我不认识她们。" },
 			"hears": "我说话，{{names}}听得见。",
+			"hearsThese": { "two": "我说话，这两个人听得见。", "more": "我说话，这{{n, counted}}个人听得见。" },
 			"fireOut": "{{place}}是灭的。",
 			"fireShort": "{{place}}烧着，柴不够烧1小时了。",
 			"fire": "{{place}}烧着，柴还够烧{{count}}小时。",
@@ -847,13 +850,13 @@
 			"groundFarToo": "远处地上也有{{items}}，不知道有多少。",
 			"site": {
 				"needs": "{{player}}想{{do}}{{a}}{{name}}，地方划好了，还缺{{items}}。",
-				"ready": "{{player}}想{{do}}{{a}}{{name}}，料齐了，还没人动手。",
-				"begun": "{{player}}想{{do}}{{a}}{{name}}，料齐了，还没{{done}}。"
+				"ready": "{{player}}想{{do}}{{a}}{{name}}，材料齐了，还没人动手。",
+				"begun": "{{player}}想{{do}}{{a}}{{name}}，材料齐了，还没{{done}}。"
 			},
 			"sites": {
 				"needs": "{{player}}想{{do}}{{many}}，地方都划好了，{{each}}还缺{{items}}。",
-				"ready": "{{player}}想{{do}}{{many}}，料都齐了，还没人动手。",
-				"begun": "{{player}}想{{do}}{{many}}，料都齐了，都还没{{done}}。"
+				"ready": "{{player}}想{{do}}{{many}}，材料都齐了，还没人动手。",
+				"begun": "{{player}}想{{do}}{{many}}，材料都齐了，都还没{{done}}。"
 			},
 			"work": {
 				"heavy": "{{do}}{{name}}全是力气活。",
@@ -864,19 +867,19 @@
 			},
 			"along": { "one": "{{place}}{{along}}，剩下的{{left}}。", "many": "{{place}}都{{along}}，剩下的{{left}}。" }
 		},
-		"bare": { "shrub": "跟前这丛灌木的树枝捡光了。", "palm": "跟前这棵椰子树的椰子摘光了。", "stone": "跟前这堆石头捡光了。" },
-		"spent": { "shrub": "我知道的几处灌木，树枝都捡光了，要过一阵才会再有。", "palm": "我知道的几棵椰子树，椰子都摘光了，要过一阵才会再有。", "stone": "我知道的几处石堆，石头都捡光了，要过一阵才会再有。" },
+		"bare": { "shrub": "旁边这片灌木丛的树枝捡光了。", "palm": "旁边这棵椰子树的椰子摘光了。", "stone": "旁边这堆石头捡光了。" },
+		"spent": { "shrub": "我知道的几处灌木丛，树枝都捡光了，要过一阵才会再有。", "palm": "我知道的几棵椰子树，椰子都摘光了，要过一阵才会再有。", "stone": "我知道的几处石堆，石头都捡光了，要过一阵才会再有。" },
 		"asks": {
 			"pine": "{{player}}在一棵松树上做了记号，想把它砍了。",
 			"bamboo": "{{player}}在一片竹林上做了记号，想把竹子都砍了。",
-			"shrub": "{{player}}在一丛灌木上做了记号，想把树枝都捡走。",
+			"shrub": "{{player}}在一片灌木丛上做了记号，想把树枝都捡走。",
 			"palm": "{{player}}在一棵椰子树上做了记号，想把椰子都摘下来。",
 			"stone": "{{player}}在一堆石头上做了记号，想把石头都捡走。",
 			"feed": "{{player}}在{{place}}上做了记号，想把柴添满。",
 			"many": {
 				"pine": "{{player}}在{{n}}棵松树上做了记号，想把它们都砍了。",
 				"bamboo": "{{player}}在{{n}}片竹林上做了记号，想把竹子都砍了。",
-				"shrub": "{{player}}在{{n}}丛灌木上做了记号，想把树枝都捡走。",
+				"shrub": "{{player}}在{{n}}片灌木丛上做了记号，想把树枝都捡走。",
 				"palm": "{{player}}在{{n}}棵椰子树上做了记号，想把椰子都摘下来。",
 				"stone": "{{player}}在{{n}}堆石头上做了记号，想把石头都捡走。"
 			}
@@ -903,7 +906,7 @@
 		},
 		"feels": { "freezing": "冷得发抖", "chilly": "有点冷", "comfortable": "正好", "warm": "有点热", "overheated": "热得难受" },
 		"health": { "fine": "没病", "poor": "不太舒服", "ill": "病了", "dying": "病得快不行了" },
-		"along": { "little": "刚{{do}}了个头", "less": "{{do}}了一小半", "more": "{{do}}了一半多", "nearly": "快{{done}}了" },
+		"along": { "little": "刚开始{{do}}", "less": "{{do}}了一小半", "more": "{{do}}了一半多", "nearly": "快{{done}}了" },
 		"left": { "heavy": "全是力气活", "mostlyHeavy": "多半是力气活", "half": "力气活和细活差不多各一半", "mostlyFine": "多半是细活", "fine": "全是细活" },
 		"weight": { "light": "很轻", "easy": "不算沉", "heavy": "有点沉", "most": "很沉" },
 		"room": { "none": "再拿不动了", "couple": "顶多再拿一两{{unit}}", "few": "还能再拿三五{{unit}}", "several": "还能再拿七八{{unit}}", "ten": "还能再拿十来{{unit}}", "lots": "还能再拿很多" },
@@ -920,14 +923,52 @@
 		"some": "{{n}}{{unit}}{{item}}",
 		"someMore": "{{n}}{{unit}}{{item}}",
 		"the": "{{name}}",
-		"thing": { "shrub": "灌木", "stone": "石堆", "palm": "椰子树", "pine": "松树", "bamboo": "竹林" },
-		"marked": { "shrub": "做了记号的那丛灌木", "stone": "做了记号的那堆石头", "palm": "做了记号的那棵椰子树", "pine": "做了记号的那棵松树", "bamboo": "做了记号的那片竹林" },
+		"thing": { "shrub": "灌木丛", "stone": "石堆", "palm": "椰子树", "pine": "松树", "bamboo": "竹林", "sea": "海边" },
+		"marked": { "shrub": "做了记号的那片灌木丛", "stone": "做了记号的那堆石头", "palm": "做了记号的那棵椰子树", "pine": "做了记号的那棵松树", "bamboo": "做了记号的那片竹林" },
 		"markedNth": {
-			"shrub": "第{{n, chinese}}丛做了记号的灌木",
+			"shrub": "第{{n, chinese}}片做了记号的灌木丛",
 			"stone": "第{{n, chinese}}堆做了记号的石头",
 			"palm": "第{{n, chinese}}棵做了记号的椰子树",
 			"pine": "第{{n, chinese}}棵做了记号的松树",
 			"bamboo": "第{{n, chinese}}片做了记号的竹林"
+		},
+		"someone": "一个人",
+		"stranger": {
+			"age": {
+				"20": { "male": "二十来岁", "female": "二十来岁" },
+				"30": { "male": "三十来岁", "female": "三十来岁" },
+				"40": { "male": "四十来岁", "female": "四十来岁" },
+				"50": { "male": "五十来岁", "female": "五十来岁" }
+			},
+			"shows": {
+				"male": { "Tail": "扎着头发", "Spiky": "头发竖着", "Short": "短头发", "Parted": "梳分头", "Long": "长头发", "Swept": "头发往后梳", "Goatee": "留山羊胡", "Moustache": "留小胡子", "Full": "留大胡子" },
+				"female": { "Bun": "盘着头发", "Long": "长头发", "Tail": "扎着头发", "Parted": "头发中分", "Short": "短头发" }
+			},
+			"skin": { "darker": "皮肤黑一点", "lighter": "皮肤白一点" },
+			"who": {
+				"child": { "male": "小男孩", "female": "小女孩" },
+				"teen": { "male": "男孩", "female": "女孩" },
+				"grown": { "male": "男人", "female": "女人" },
+				"old": { "male": "老头", "female": "老太太" }
+			},
+			"first": { "child": "一个{{who}}", "teen": "一个十几岁、{{shows}}的{{who}}", "grown": "一个{{age}}、{{shows}}的{{who}}", "old": "一个头发花白的{{who}}" },
+			"firstSkin": { "child": "一个{{skin}}的{{who}}", "teen": "一个十几岁、{{skin}}、{{shows}}的{{who}}", "grown": "一个{{age}}、{{skin}}、{{shows}}的{{who}}", "old": "一个{{skin}}、头发花白的{{who}}" },
+			"later": {
+				"child": "那个{{who}}",
+				"teen": "那个{{shows}}的{{who}}",
+				"old": "那个头发花白的{{who}}",
+				"male": { "Tail": "那个扎着头发的男人", "Spiky": "那个头发竖着的男人", "Short": "那个短头发的男人", "Parted": "那个梳分头的男人", "Long": "那个长头发的男人", "Swept": "那个头发往后梳的男人", "Goatee": "那个留山羊胡的男人", "Moustache": "那个留小胡子的男人", "Full": "那个留大胡子的男人" },
+				"female": { "Bun": "那个盘着头发的女人", "Long": "那个长头发的女人", "Tail": "那个扎着头发的女人", "Parted": "那个头发中分的女人", "Short": "那个短头发的女人" }
+			},
+			"laterSkin": {
+				"child": "那个{{skin}}的{{who}}",
+				"teen": "那个{{skin}}、{{shows}}的{{who}}",
+				"old": "那个{{skin}}、头发花白的{{who}}",
+				"male": { "Tail": "那个{{skin}}、扎着头发的男人", "Spiky": "那个{{skin}}、头发竖着的男人", "Short": "那个{{skin}}、短头发的男人", "Parted": "那个{{skin}}、梳分头的男人", "Long": "那个{{skin}}、长头发的男人", "Swept": "那个{{skin}}、头发往后梳的男人", "Goatee": "那个{{skin}}、留山羊胡的男人", "Moustache": "那个{{skin}}、留小胡子的男人", "Full": "那个{{skin}}、留大胡子的男人" },
+				"female": { "Bun": "那个{{skin}}、盘着头发的女人", "Long": "那个{{skin}}、长头发的女人", "Tail": "那个{{skin}}、扎着头发的女人", "Parted": "那个{{skin}}、头发中分的女人", "Short": "那个{{skin}}、短头发的女人" }
+			},
+			"laterAge": "那个{{age}}、{{shows}}的{{who}}",
+			"nth": { "child": "第{{n, chinese}}个{{who}}", "teen": "第{{n, chinese}}个{{shows}}的{{who}}", "grown": "第{{n, chinese}}个{{shows}}的{{who}}", "old": "第{{n, chinese}}个头发花白的{{who}}" }
 		},
 		"another": "{{name}}（第{{n, chinese}}处）",
 		"spot": "要{{do}}{{name}}的地方",
@@ -989,7 +1030,7 @@
 			"idleNowhere": "我这会儿闲着。",
 			"sit": "我{{where}}坐着。",
 			"sitNowhere": "我坐着。",
-			"approach": { "person": "我正往{{place}}那儿走。", "ground": "我正往地上放着的{{item}}那儿走。", "spot": "我正往{{place}}走。", "other": "我正往{{place}}那儿走。" },
+			"approach": { "person": "我正往{{place}}那儿走。", "ground": "我正往地上放着的{{item}}那儿走。", "spot": "我正往{{place}}走。", "sea": "我正往海边走。", "other": "我正往{{place}}那儿走。" },
 			"harvest": { "shrub": "我{{where}}捡树枝。", "stone": "我{{where}}捡石头。", "palm": "我{{where}}摘椰子。", "pine": "我正在砍树。", "bamboo": "我正在砍竹子。" },
 			"fuel": "我在给{{place}}添柴。",
 			"deposit": "我在往{{place}}里放东西。",
@@ -1004,7 +1045,7 @@
 			"unload": "我正在把{{item}}放在地上。"
 		},
 		"can": {
-			"approach": { "person": "去{{place}}那儿", "ground": "去地上放着的{{item}}那儿", "spot": "去{{place}}", "other": "去{{place}}那儿" },
+			"approach": { "person": "去{{place}}那儿", "ground": "去地上放着的{{item}}那儿", "spot": "去{{place}}", "sea": "去海边", "other": "去{{place}}那儿" },
 			"harvest": { "shrub": "捡树枝", "stone": "捡石头", "palm": "摘椰子", "pine": "砍树", "bamboo": "砍竹子" },
 			"fuel": "给{{place}}添柴",
 			"fuelWith": "用{{item}}给{{place}}添柴",
@@ -1021,7 +1062,7 @@
 			"unload": "把{{item}}放在地上"
 		},
 		"goOn": {
-			"approach": { "person": "接着往{{place}}那儿走", "ground": "接着往地上放着的{{item}}那儿走", "spot": "接着往{{place}}走", "other": "接着往{{place}}那儿走" },
+			"approach": { "person": "接着往{{place}}那儿走", "ground": "接着往地上放着的{{item}}那儿走", "spot": "接着往{{place}}走", "sea": "接着往海边走", "other": "接着往{{place}}那儿走" },
 			"harvest": { "shrub": "接着捡树枝", "stone": "接着捡石头", "palm": "接着摘椰子", "pine": "接着砍树", "bamboo": "接着砍竹子" },
 			"fuel": "接着给{{place}}添柴",
 			"deposit": "接着把{{item}}放进{{place}}里",
@@ -1036,7 +1077,6 @@
 			"consume": { "drink": "接着喝{{item}}", "eat": "接着吃{{item}}", "other": "接着用{{item}}" },
 			"unload": "接着把{{item}}放在地上"
 		},
-		"actions": { "one": "这会儿我可以{{last}}。", "two": "这会儿我可以{{rest}}，也可以{{last}}。", "more": "这会儿我可以{{rest}}，也可以{{last}}。", "then": "、" },
 		"ask": {
 			"next": "按`今天的规划`，我接下来做什么？有人对我说的话要我回，或者碰上规划里没有的事，就选`想一想`。刚想过、又没出新的事，就不用再想。",
 			"think": "想一想",
@@ -1091,7 +1131,7 @@
 			"nudged": "{{who}}叫了我一声。",
 			"all": "{{who}}对大家说：“{{words}}”",
 			"other": "{{who}}对{{to}}说：“{{words}}”",
-			"unsaid": { "male": "我想对{{names}}说：“{{words}}”，可是他离得远，没听见。", "female": "我想对{{names}}说：“{{words}}”，可是她离得远，没听见。", "many": "我想对{{names}}说：“{{words}}”，可是他们离得远，没听见。" }
+			"unsaid": { "called": "我想对{{names}}说：“{{words}}”，可是{{names}}离得远，没听见。", "male": "我想对{{names}}说：“{{words}}”，可是他离得远，没听见。", "female": "我想对{{names}}说：“{{words}}”，可是她离得远，没听见。", "many": "我想对{{names}}说：“{{words}}”，可是他们离得远，没听见。" }
 		},
 		"couldNot": {
 			"way": "过不去",
@@ -1122,7 +1162,7 @@
 			"started": "{{place}}烧起来了。",
 			"stopped": "{{place}}灭了。",
 			"low": "{{place}}的柴快烧完了，撑不到{{count}}小时。",
-			"marked": { "pine": "{{player}}在一棵松树上做了记号，想把它砍了。", "bamboo": "{{player}}在一片竹林上做了记号，想把竹子都砍了。", "shrub": "{{player}}在一丛灌木上做了记号，想把树枝都捡走。", "palm": "{{player}}在一棵椰子树上做了记号，想把椰子都摘下来。", "stone": "{{player}}在一堆石头上做了记号，想把石头都捡走。", "feed": "{{player}}在{{place}}上做了记号，想把柴添满。" },
+			"marked": { "pine": "{{player}}在一棵松树上做了记号，想把它砍了。", "bamboo": "{{player}}在一片竹林上做了记号，想把竹子都砍了。", "shrub": "{{player}}在一片灌木丛上做了记号，想把树枝都捡走。", "palm": "{{player}}在一棵椰子树上做了记号，想把椰子都摘下来。", "stone": "{{player}}在一堆石头上做了记号，想把石头都捡走。", "feed": "{{player}}在{{place}}上做了记号，想把柴添满。" },
 			"unmarked": "{{player}}把{{place}}上的记号抹掉了。",
 			"cleared": { "pine": "{{place}}砍倒了。", "bamboo": "{{place}}砍光了。", "shrub": "{{place}}捡光了。", "palm": "{{place}}摘光了。", "stone": "{{place}}捡光了。", "feed": "{{place}}的柴添满了。" },
 			"overran": "我想改今天的规划，可是写得太长，没改成。",
@@ -1131,8 +1171,8 @@
 		},
 		"did": {
 			"one": "我{{step}}。",
-			"approach": "去了{{place}}那儿",
-			"harvest": { "shrub": "在灌木那儿捡了{{items}}", "stone": "在石堆那儿捡了{{items}}", "palm": "在椰子树上摘了{{items}}", "pine": "砍倒了一棵松树", "pines": "砍倒了{{count}}棵松树", "bamboo": "在竹林那儿砍了{{items}}" },
+			"approach": { "sea": "去了海边", "other": "去了{{place}}那儿" },
+			"harvest": { "shrub": "在灌木丛那儿捡了{{items}}", "stone": "在石堆那儿捡了{{items}}", "palm": "在椰子树上摘了{{items}}", "pine": "砍倒了一棵松树", "pines": "砍倒了{{count}}棵松树", "bamboo": "在竹林那儿砍了{{items}}" },
 			"got": "砍成了{{items}}",
 			"withdraw": "从{{place}}里拿了{{items}}",
 			"lift": "捡起了地上放着的{{items}}",

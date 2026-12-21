@@ -4,6 +4,7 @@ import { ATTRIBUTES } from '../sim/attributes.ts';
 import { timeOf } from '../sim/clock.ts';
 import type { GameTime } from '../sim/clock.ts';
 import { GROUND, carried, roomFor } from '../sim/content/carrying.ts';
+import { SEA } from '../sim/content/sea.ts';
 import type { Named, SimEvent } from '../sim/events.ts';
 import { countedBy } from '../sim/length.ts';
 import { RETOLD_MOST } from '../sim/mind.ts';
@@ -59,6 +60,16 @@ import type { ToolText } from './Waking.ts';
 // - What his body is good and bad at (`build`) is told from his attributes as they are now, first
 //   among how he sees himself; it is no part of what he wrote there, so his tools never reach it,
 //   and it changes as he ages.
+// - Someone whose name he does not know (sim/senses.ts) is told of by what he sees of them. The
+//   first time a page tells of them it is all of it, their age and their hair or beard ("a man in
+//   his thirties with a full beard"), and from then on only what tells them apart ("the man with
+//   the full beard"), with their skin where that is not enough (`strangers`). So a page is written
+//   with a mark where each stands, and `told` puts the words in as the page is read, from the top.
+//   The options are names, always the short ones, and he speaks to them by either, or by any of
+//   their words that fit only one (`whom`). Someone he has never seen, whom another follows or
+//   speaks to, is just someone. Once he knows the name, all of it reads by the name, the past too:
+//   only a line that told of a stranger ever changes.
+// - What he can do now is a list, an action by its name a line.
 // - The player is told of on every page, by name, and never as he or she: the game does not know.
 //   The player is not among those near him, nor among those who hear him.
 // - What happened names its places as they were told apart when it happened (events.ts `names`,
@@ -88,6 +99,11 @@ const ALONG = [ [ 15, 'little' ], [ 50, 'less' ], [ 85, 'more' ], [ Infinity, 'n
 const WORK = [ [ 0, 'heavy' ], [ 39, 'mostlyHeavy' ], [ 60, 'half' ], [ 99, 'mostlyFine' ], [ Infinity, 'fine' ] ] as const;
 /** health (of 100) below which he feels it */
 const HEALTH = [ [ 25, 'dying' ], [ 50, 'ill' ], [ 80, 'poor' ], [ Infinity, 'fine' ] ] as const;
+/** the ages between which a person is told of by their decade; under the first a youth, under
+ * CHILD a child, and from the last on old */
+const DECADES = [ 20, 60 ] as const, CHILD = 13;
+/** what stands round a stranger's id where a page tells of them, until `told` */
+const MARK = [ '\uE000', '\uE001' ] as const, MARKED = new RegExp( `${ MARK[ 0 ] }([^${ MARK.join( '' ) }]*)${ MARK[ 1 ] }`, 'g' );
 /** the option ids the body may answer with beside its actions */
 export const GO_ON = 'go on', THINK = 'think';
 type Values = Record<string, unknown>;
@@ -110,6 +126,9 @@ export class Telling {
 	/** while an event is told, how the places it names were told apart when it happened (events.ts
 	 * `names`), and nothing of how things are now */
 	private frozen: SimEvent[ 'names' ];
+	/** the strangers told of so far (`told`), and what tells each of those he has met apart */
+	private readonly met = new Set<string>();
+	private readonly strangers: ReadonlyMap<string, { first: string; later: string }>;
 
 	constructor( p: Perception ) {
 
@@ -120,6 +139,7 @@ export class Telling {
 			marked: ( place ) => this.say( `thing.${ this.kindOf( place ) }` ),
 			place: ( place ) => place === undefined ? '' : this.thing( place ),
 		};
+		this.strangers = this.apart();
 
 	}
 
@@ -130,7 +150,7 @@ export class Telling {
 
 	}
 
-	/** several told as one, as a sentence has them: "小禾和阿凯", "Ruth or Tom" */
+	/** several told as one, as a sentence has them: "李婷和陈宇", "Ruth or Tom" */
 	join( how: Join, names: readonly string[] ): string {
 
 		if ( names.length < 2 ) return names[ 0 ] ?? '';
@@ -161,9 +181,74 @@ export class Telling {
 
 	}
 
+	/** whether an id is one of the islanders he has met or knows by name */
+	isPerson( id: string ): boolean {
+
+		return this.p.people[ id ] !== undefined;
+
+	}
+
+	/** someone by name; a stranger by a mark, which `told` puts into words, one he never saw as someone */
 	person( id: string ): string {
 
-		return id === 'player' ? this.p.called.player : this.p.names[ id ] ?? id;
+		return id === 'player' ? this.p.called.player : this.p.names[ id ] ?? ( this.isPerson( id ) ? MARK.join( id ) : this.say( 'someone' ) );
+
+	}
+
+	// what tells each stranger he has met apart: told of the first time, and after that
+	private apart(): Map<string, { first: string; later: string }> {
+
+		const { people, names } = this.p, out = new Map<string, { first: string; later: string }>();
+		const say = ( key: string, values: Values = {} ) => this.say( `stranger.${ key }`, values );
+		const faces = Object.entries( people ).filter( ( [ id ] ) => names[ id ] === undefined ).map( ( [ id, look ] ) => {
+
+			const { sex, age, beard, hair } = look, shown = `${ sex }.${ beard ?? hair }`;
+			const of = age < CHILD ? 'child' : age < DECADES[ 0 ] ? 'teen' : age < DECADES[ 1 ] ? 'grown' : 'old', values: Values = { who: say( `who.${ of }.${ sex }` ), shows: say( `shows.${ shown }` ), age: say( `age.${ Math.floor( age / 10 ) * 10 }.${ sex }` ) };
+			return { id, look, of, values, row: of === 'grown' ? shown : of, plain: '' };
+
+		} );
+		for ( const face of faces ) face.plain = say( `later.${ face.row }`, face.values );
+		for ( const { id, look, of, values, row, plain } of faces ) {
+
+			// (those one phrase stands for: the darkest or the lightest of them by the skin, else by their
+			// age where that differs, else which of them in the order they came)
+			const alike = faces.filter( ( one ) => one.plain === plain ), others = alike.filter( ( one ) => one.id !== id ), first = say( `first.${ of }`, values );
+			const skin = others.length === 0 ? '' : others.every( ( one ) => look.light < one.look.light ) ? 'darker' : others.every( ( one ) => look.light > one.look.light ) ? 'lighter' : '';
+			if ( others.length === 0 ) out.set( id, { first, later: plain } );
+			else if ( skin ) {
+
+				const told = { ...values, skin: say( `skin.${ skin }` ) };
+				out.set( id, { first: say( `firstSkin.${ of }`, told ), later: say( `laterSkin.${ row }`, told ) } );
+
+			} else if ( of === 'grown' && others.every( ( one ) => one.values.age !== values.age ) ) out.set( id, { first, later: say( 'laterAge', values ) } );
+			else out.set( id, { first, later: say( `nth.${ of }`, { ...values, n: alike.findIndex( ( one ) => one.id === id ) + 1 } ) } );
+
+		}
+		return out;
+
+	}
+
+	/** text as it is read, those told before it on the page known: a stranger in full the first time,
+	 * and after that by what tells them apart; begun with a capital where a sentence begins */
+	told( text: string ): string {
+
+		return text.replace( MARKED, ( all, id: string, at: number ) => {
+
+			// (what is no mark of ours was in words someone said)
+			const as = this.strangers.get( id );
+			if ( ! as ) return all;
+			const name = this.met.has( id ) ? as.later : as.first;
+			this.met.add( id );
+			return /(^|\n|[.!?"”]\s)$/.test( text.slice( 0, at ) ) ? begun( name ) : name;
+
+		} );
+
+	}
+
+	// the same where it is a name alone, whatever was told before
+	private named( text: string ): string {
+
+		return text.replace( MARKED, ( all, id: string ) => this.strangers.get( id )?.later ?? all );
 
 	}
 
@@ -239,7 +324,7 @@ export class Telling {
 	thing( id: string ): string {
 
 		const { p } = this;
-		if ( p.names[ id ] !== undefined ) return p.names[ id ];
+		if ( this.isPerson( id ) ) return this.person( id );
 		const kind = this.kindOf( id );
 		if ( ! buildingKind( kind ) ) return ! this.frozen && p.work.some( ( w ) => w.place === id && w.action !== undefined ) ? this.marked( kind, this.among( id ) ) : this.say( `thing.${ kind }` );
 		const name = this.oneOf( id );
@@ -332,7 +417,7 @@ export class Telling {
 	private besideMe(): string | undefined {
 
 		const here = this.p.atHand.map( ( h ) => h.place );
-		return here.find( ( id ) => buildingKind( this.kindOf( id ) ) ) ?? here.find( ( id ) => this.p.names[ id ] === undefined && this.isResource( id ) );
+		return here.find( ( id ) => buildingKind( this.kindOf( id ) ) ) ?? here.find( ( id ) => ! this.isPerson( id ) && this.isResource( id ) );
 
 	}
 
@@ -393,19 +478,34 @@ export class Telling {
 
 	}
 
-	// those in sight, whoever does the same in the same place together, and who is not in sight
+	// those in sight whose name he does not know, after those he knows
+	private unknown(): SeenPlace[] {
+
+		return this.p.seen.filter( ( s ) => s.kind === 'person' && this.p.names[ s.place ] === undefined );
+
+	}
+
+	// those he knows and does not see
+	private away(): string[] {
+
+		const { names, self, dead, seen } = this.p;
+		return Object.keys( names ).filter( ( id ) => id !== self.id && ! dead.includes( id ) && ! seen.some( ( s ) => s.place === id ) );
+
+	}
+
+	// those in sight, whoever does the same in the same place together, those he does not know after
+	// the others and that he does not; and whom he knows and does not see
 	private company(): string {
 
-		const { seen, names, self, dead } = this.p, near = seen.filter( ( s ) => s.kind === 'person' );
+		const near = this.p.seen.filter( ( s ) => s.kind === 'person' ), unknown = this.unknown(), away = this.away();
 		const groups = new Map<string, { of: SeenPlace[]; row: string; values: Values; full: boolean }>();
-		for ( const s of near ) {
+		for ( const s of [ ...near.filter( ( one ) => ! unknown.includes( one ) ), ...unknown ] ) {
 
-			const told = this.seen( s ), full = this.isFull( s ), key = JSON.stringify( [ told, full ] ), group = groups.get( key );
+			const told = this.seen( s ), full = this.isFull( s ), key = JSON.stringify( [ told, full, unknown.includes( s ) ] ), group = groups.get( key );
 			if ( group ) group.of.push( s );
 			else groups.set( key, { of: [ s ], ...told, full } );
 
 		}
-		const away = Object.keys( names ).filter( ( id ) => id !== self.id && ! dead.includes( id ) && ! near.some( ( s ) => s.place === id ) );
 		return this.sentences( [
 			...[ ...groups.values() ].map( ( { of, row, values, full } ) => {
 
@@ -413,6 +513,7 @@ export class Telling {
 				return this.say( full ? `hands.full.${ many ? 'many' : of[ 0 ].shows?.sex }` : 'hands.free', { line } );
 
 			} ),
+			unknown.length > 0 ? this.say( `now.strangers.${ unknown.length === 1 ? unknown[ 0 ].shows?.sex : unknown.every( ( s ) => s.shows?.sex === 'female' ) ? 'women' : 'many' }` ) : '',
 			near.length === 0 ? this.say( 'now.alone' ) : '',
 			away.length > 0 ? this.say( 'now.away', { names: this.join( 'unseen', away.map( ( id ) => this.person( id ) ) ) } ) : '',
 		] );
@@ -532,23 +633,33 @@ export class Telling {
 
 	}
 
+	// who hears him, by name; "these", where it is all the strangers he has just told of and nobody
+	// was told of after them
+	private hearers(): string {
+
+		const { earshot } = this.p, unknown = this.unknown(), n = earshot.length;
+		if ( n > 1 && n === unknown.length && this.away().length === 0 && unknown.every( ( s ) => earshot.includes( s.place ) ) ) return this.say( `now.hearsThese.${ n === 2 ? 'two' : 'more' }`, { n } );
+		return n > 0 ? this.say( 'now.hears', { names: this.join( 'hear', earshot.map( ( id ) => this.person( id ) ) ) } ) : '';
+
+	}
+
 	/** how things are for him now, the same for the body and the brain: the time and the sky, where
 	 * he is and what he is doing, his body, those near him and who hears him, where they all are and
 	 * where the player is, what is there, what the player wants */
 	now(): string {
 
-		const { time, weather, earshot, called: { player } } = this.p;
-		return [
+		const { time, weather, called: { player } } = this.p;
+		return this.told( [
 			this.say( 'now.when', { day: time.day, part: this.part( time.hour ), sky: this.say( `sky.${ weather.sky }` ) || this.say( 'sky.overcast' ), wind: this.say( `wind.${ weather.wind }` ) } ),
 			this.doing(),
 			...this.body(),
 			this.company(),
-			earshot.length > 0 ? this.say( 'now.hears', { names: this.join( 'hear', earshot.map( ( id ) => this.person( id ) ) ) } ) : '',
+			this.hearers(),
 			this.say( 'now.crossed' ),
 			this.say( 'now.player', { player } ),
 			...this.island(),
 			...this.wants(),
-		].filter( Boolean ).join( '\n' );
+		].filter( Boolean ).join( '\n' ) );
 
 	}
 
@@ -578,7 +689,7 @@ export class Telling {
 	act( as: 'can' | 'goOn' | 'mine' | 'half', does: string, args: Readonly<Record<string, string>>, where = '' ): string {
 
 		const { place = '', item = '', use } = args, kind = this.kindOf( place ), { p } = this;
-		const how = does === 'harvest' ? kind : does === 'approach' ? p.names[ place ] !== undefined ? 'person' : place === GROUND ? GROUND : this.isSite( place ) ? 'spot' : 'other' : does === 'doze' ? place === GROUND ? GROUND : 'other' : use ?? '';
+		const how = does === 'harvest' ? kind : does === 'approach' ? this.isPerson( place ) ? 'person' : place === GROUND || place === SEA ? place : this.isSite( place ) ? 'spot' : 'other' : does === 'doze' ? place === GROUND ? GROUND : 'other' : use ?? '';
 		// (how many of an item it is about: of what he carries, or what lies there; from a store, as many
 		// as he can; of what happened, how many there were is not known)
 		const lies = () => p.seen.filter( ( s ) => s.kind === 'pile' && ( does === 'approach' || p.atHand.some( ( h ) => h.place === s.place ) ) ).reduce( ( n, s ) => n + ( ( s.shows?.items as Items | undefined )?.[ item ] ?? ( s.far ? 2 : 0 ) ), 0 );
@@ -603,7 +714,7 @@ export class Telling {
 				continue;
 
 			}
-			const own = this.act( 'can', c.does, c.args );
+			const own = this.named( this.act( 'can', c.does, c.args ) );
 			let name = own;
 			for ( let n = 2; named.has( name ); n ++ ) name = this.say( 'another', { name: own, n } );
 			named.set( name, c );
@@ -616,23 +727,37 @@ export class Telling {
 	/** the action in hand, gone on with */
 	goOn( c: Choice ): string {
 
-		return this.act( 'goOn', c.does, c.args );
+		return this.named( this.act( 'goOn', c.does, c.args ) );
 
 	}
 
-	/** what he can do now, as one sentence: told as a list, each reads as a tool there is */
+	/** what he can do now, a line each */
 	actions(): string {
 
-		const names = [ ...this.options().named.keys() ];
-		if ( names.length === 0 ) return this.say( 'empty' );
-		return this.say( `actions.${ names.length === 1 ? 'one' : names.length === 2 ? 'two' : 'more' }`, { rest: names.slice( 0, - 1 ).join( this.say( 'actions.then' ) ), last: names.at( - 1 ) } );
+		return [ ...this.options().named.keys() ].join( '\n' ) || this.say( 'empty' );
 
 	}
 
-	/** the living islanders but him by name, back to their ids (those he may speak to) */
-	persons(): Map<string, string> {
+	/** whom he means by a name, of those he may speak to: a living islander but him by name, or a
+	 * stranger by what he calls them: all of it, else words of it that fit only one of them, in any
+	 * order ("那个女人", "the woman with long hair"). Of several it fits, the only one who hears him. */
+	whom( name: string ): string | undefined {
 
-		return new Map( Object.keys( this.p.names ).filter( ( id ) => id !== this.p.self.id && ! this.p.dead.includes( id ) ).map( ( id ) => [ this.person( id ), id ] ) );
+		const { names, self, dead } = this.p, said = name.trim(), may = ( id: string ) => id !== self.id && ! dead.includes( id );
+		const words = said.toLowerCase(), called = Object.keys( names ).filter( may ), known = called.find( ( id ) => names[ id ] === said ) ?? called.find( ( id ) => names[ id ].toLowerCase() === words );
+		if ( known !== undefined ) return known;
+		// (a word is a whole one, "man" is none of "woman"; Chinese has no space between words, so there
+		// it is a character)
+		const wordsOf = ( text: string ): string[] => text.match( /\p{Script=Han}|(?:(?!\p{Script=Han})[\p{L}\p{N}])+/gu ) ?? [], own = wordsOf( words );
+		const strangers = [ ...this.strangers ].filter( ( [ id ] ) => may( id ) ).map( ( [ id, { first, later } ] ) => ( { id, as: [ first.toLowerCase(), later.toLowerCase() ] } ) );
+		const exact = strangers.filter( ( { as } ) => as.includes( words ) ), fits = exact.length > 0 ? exact : own.length === 0 ? [] : strangers.filter( ( { as } ) => {
+
+			const all = new Set( as.flatMap( wordsOf ) );
+			return own.every( ( one ) => all.has( one ) );
+
+		} );
+		const heard = fits.length > 1 ? fits.filter( ( { id } ) => this.p.earshot.includes( id ) ) : fits;
+		return heard.length === 1 ? heard[ 0 ].id : undefined;
 
 	}
 
@@ -640,7 +765,9 @@ export class Telling {
 	pages(): MindPages & { news: string[]; earlier: string } {
 
 		const { mind } = this.p, empty = this.say( 'empty' );
-		return { ...new Remembering( this ).remembered(), now: this.now(), actions: this.actions(), self: this.self(), dream: mind.dream || empty, plan: mind.plan || empty };
+		// (told in the order they are read in)
+		const { earlier, memory, news } = new Remembering( this ).remembered(), now = this.now();
+		return { earlier, memory, now, news: news(), actions: this.actions(), self: this.self(), dream: mind.dream || empty, plan: mind.plan || empty };
 
 	}
 
@@ -688,6 +815,7 @@ export const wordsReading: Reading = {
 		ids.set( think, THINK );
 		return {
 			request: {
+				// (what happened, then how things are now: told in the order they are read in)
 				state: { [ t.say( 'ask.plan' ) ]: p.mind.plan || t.say( 'empty' ), [ t.say( 'ask.since' ) ]: new Remembering( t ).sincePlan().join( '\n' ) || t.say( 'empty' ), [ t.say( 'ask.now' ) ]: t.now() },
 				questions: { next: { type: 'choice', instructions: t.say( 'ask.next' ), criteria: Object.fromEntries( [ ...ids.keys() ].map( ( name ) => [ name, null ] ) ) } },
 			},
@@ -732,8 +860,14 @@ export const wordsReading: Reading = {
 
 	calls( p, calls ) {
 
-		const t = new Telling( p ), offered = tools( t ), persons = new Map( [ ...t.persons(), [ p.called.player, 'player' ] ] ), everyone = t.say( 'everyone' ).toLowerCase();
-		const named = ( name: unknown ) => typeof name === 'string' ? persons.get( name.trim() ) : undefined;
+		const t = new Telling( p ), offered = tools( t ), everyone = t.say( 'everyone' ).toLowerCase();
+		// (whom he names: an id, else the name as he wrote it, which may be one he has only heard: chat.ts `speak`)
+		const named = ( name: string ) => {
+
+			const { player } = p.called, said = name.trim();
+			return said === player ? 'player' : t.whom( said ) ?? ( said.toLowerCase() === player.toLowerCase() ? 'player' : said );
+
+		};
 		return calls.filter( ( { tool } ) => tool in offered ).map( ( { tool, args } ): ToolCall => {
 
 			if ( typeof args !== 'object' || args === null ) return { tool, args };
@@ -742,13 +876,12 @@ export const wordsReading: Reading = {
 			if ( tool === 'self_change' ) given.text ??= '';
 			if ( tool === 'speak' ) {
 
-				// (whom he speaks to: everyone, or people by name, the player's among them; a name that is
-				// nobody's is left out, and where none is anybody's they stay as written, and are refused)
+				// (whom he speaks to: everyone, or people by name, the player's among them)
 				const to = typeof given.to === 'string' ? [ given.to ] : given.to;
 				if ( Array.isArray( to ) ) {
 
-					const ids = new Set( to.map( named ).filter( ( id ) => id !== undefined ) );
-					given.to = to.some( ( name ) => typeof name === 'string' && name.trim().toLowerCase() === everyone ) ? 'all' : ids.size > 0 ? [ ...ids ] : to;
+					const names = to.filter( ( name ) => typeof name === 'string' && name.trim() !== '' ) as string[];
+					given.to = names.some( ( name ) => name.trim().toLowerCase() === everyone ) ? 'all' : names.length > 0 ? [ ...new Set( names.map( named ) ) ] : to;
 
 				}
 

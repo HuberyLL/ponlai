@@ -52,12 +52,13 @@ export type SimEvent = Named & (
 	 * (`where`), to some of those who heard it or to the player (`to`; `all`: it spoke to everyone
 	 * near, and `to` holds who that was), with who heard it (`heard`: every islander awake in
 	 * earshot, those it spoke to and those who only overheard) and whom it named that could not hear
-	 * it (`missed`); or the player's, to islanders wherever they are (`to`), heard by those of them
+	 * it (`missed`), and whom it called by a name it did not know to be theirs, with the name
+	 * (`called`); or the player's, to islanders wherever they are (`to`), heard by those of them
 	 * awake (none in `words`: a nudge) */
-	| { kind: 'said'; tick: number; who: Member; n: number; words?: string; to: Member[]; all?: true; heard: EntityId[]; where?: Vec2; missed?: EntityId[] }
+	| { kind: 'said'; tick: number; who: Member; n: number; words?: string; to: Member[]; all?: true; heard: EntityId[]; where?: Vec2; missed?: EntityId[]; called?: Record<EntityId, string> }
 	/** an islander's mind meant to speak and nobody it named could hear it (chat.ts): its words, whom
-	 * it named */
-	| { kind: 'unsaid'; tick: number; who: EntityId; words: string; to: EntityId[] }
+	 * it named (`called`: as in `said`) */
+	| { kind: 'unsaid'; tick: number; who: EntityId; words: string; to: EntityId[]; called?: Record<EntityId, string> }
 	/** an islander's mind was thinking when someone spoke to it: what it thought is dropped, and it
 	 * thinks again with the new words (Sim.ts `think`) */
 	| { kind: 'voided'; tick: number; who: EntityId }

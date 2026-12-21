@@ -290,11 +290,14 @@ content is a building, a kind of the land's resources, a mark of the player's, t
 the ground, a person, an item carried, or the islander itself. Going to a content is an action of
 its own, so the body picks each step and knows what it just did: go to the chest, take out the
 coconuts, go to the fire, put in the branches. The game carries each out with the four actions.
+The sea is a place as well, the beach along the water (`packages/game/sim/content/sea.ts`): one can
+go down to it from anywhere, and nothing is done there yet.
 
-The actions are: go to a content; take from a resource by a way of taking (gather, fell); put fuel
-into a building; put an item into a store or take it out; pick up what lies on the ground; bring an
-item to a site; build a site that lacks nothing; rest a while; sleep, on the ground or in a bed;
-follow someone; hand them an item; use an item carried (drink a coconut); put down what one carries.
+The actions are: go to a content, down to the sea among them; take from a resource by a way of
+taking (gather, fell); put fuel into a building; put an item into a store or take it out; pick up
+what lies on the ground; bring an item to a site; build a site that lacks nothing; sit down a while;
+sleep, on the ground or in a bed; follow someone; hand them an item; use an item carried (drink a
+coconut); put down what one carries.
 
 These rules decide what is among the options, and nothing else:
 
@@ -307,7 +310,7 @@ These rules decide what is among the options, and nothing else:
   with nothing left, a store with no room, a bed someone sleeps in, a bag too full for one more and
   sleep for someone not sleepy ([Sleep](#sleep)) are no option. What only the doing finds out
   (someone took the last of it first, the one handed to has no room) fails, and the islander
-  remembers why. Resting is always there.
+  remembers why. Sitting down is always there.
 - What is under way is on the list, marked: picking it goes on with it.
 - Every choice between things that differ is an entry of its own: which fire, which item. The game
   settles only what costs nobody anything: which of several piles of the same thing, the way round.
@@ -323,6 +326,13 @@ the same sentence to the player and to the models.
 The other islanders are part of the world, like places, and have no action of their own. A person
 is a place that moves, and offers its options to whoever stands beside them.
 
+- **Knowing by name**: nobody knows another islander's name to begin with. Whoever hears someone say
+  their own name knows it from then on, and only so: not from what a third says, nor the player. The
+  player's name everyone knows. Until then a person is told of by what shows of them, their age and
+  their hair or beard: in full the first time ("a man in his thirties with a full beard"), then by
+  what tells them apart ("the man with the full beard"), with the darker or lighter skin where two
+  would be told alike. Someone never seen, only heard of, is just someone. Once the name is known,
+  what happened before is told by it too.
 - **Talking**: islanders speak to those who can hear them ([Speaking](#speaking)). Words are the
   only way to ask, agree or refuse; nothing else needs the other's consent.
 - **Seeing**: someone near (15 m) shows whether their hands are full, and so what they could take
@@ -346,7 +356,8 @@ The islanders speak out loud, and the player speaks to them from anywhere
   once, or the player, who hears every word said to them wherever the islander is. There are no
   words to nobody; alone, what an islander says to everyone is said to the player. Someone it names
   who cannot hear it now does not hear the words; words that nobody it named can hear are not said,
-  and the islander keeps that it did not say them.
+  and the islander keeps that it did not say them. A name called out reaches whoever bears it, though
+  the one who calls may not know which of those near that is.
 - **A line**: up to 500 characters in Chinese, 300 words in English, said at once; it takes nothing
   from what the body is doing.
   Lines are numbered in the order said. Everyone in earshot hears it, those it was said to and
@@ -515,16 +526,16 @@ positions.
 An islander perceives what a person would, not the world's state:
 
 - **seen**: the places, people and things in sight, and what shows on them: a site's progress and
-  the materials it still needs, a chest's contents and its room while at it (from elsewhere, as
-  they were when last there), a pile's contents, a person's name, sex, age, what they are doing and
-  the place they stand at.
-  Never a person's needs or bag, and no positions or distances. Of the land's resources, the
-  nearest three of each kind with something to take (and any stood at), each with what it gives now
-  in all and by each way of taking. Of the piles holding what the work needs, the nearest three
-  wherever they lie: one in sight with how many of each item lie on it, one further off only with
-  which items. Every building wherever it is, with the options it offers, one out of sight marked
-  as far. A facility shows whether it runs, what it holds and the most, and whether it warms. Who
-  is at a place is seen only of those in sight who stand at it, never of one on the way to it.
+  the materials it still needs, a chest's contents and its room while at it (from elsewhere, as they
+  were when last there), a pile's contents, a person's sex, age, hair, beard and skin, what they are
+  doing and the place they stand at. Never a person's name ([People](#people)), needs or bag, and no
+  positions or distances. Of the land's resources, the nearest three of each kind with something to
+  take (and any stood at), each with what it gives now in all and by each way of taking. Of the
+  piles holding what the work needs, the nearest three wherever they lie: one in sight with how many
+  of each item lie on it, one further off only with which items. Every building wherever it is, with
+  the options it offers, one out of sight marked as far. A facility shows whether it runs, what it
+  holds and the most, and whether it warms. Who is at a place is seen only of those in sight who
+  stand at it, never of one on the way to it.
 - **work**: what everyone knows, wherever they are: the unfinished sites with what each needs, then
   the marks with what each gives (a facility marked to be fed: the supply it wants and its room),
   and who is at each, as seen.
@@ -588,8 +599,8 @@ Each islander keeps, and the save with them (`packages/game/sim/mind.ts`):
 - A name, given once and never changed or given again, because the language model knows people by
   their names in the text it reads. What the islanders call the player and themselves is fixed when
   the game begins, for the same reason. The player may write the player's name, the island's and
-  each first islander's on the create page; each holds at most twelve characters, and no two people
-  (the player among them) share one.
+  each first islander's on the create page, which offers ordinary names of the game's language; each
+  holds at most twelve characters, and no two people (the player among them) share one.
 
 Nothing chooses what they write down or when, and nobody else writes it. What their body is good
 and bad at is told beside how they see themself, from their attributes as they are now; it is no
@@ -653,7 +664,8 @@ as one paragraph.
 - Nothing in the code prefers one action to another, and no rule chooses for the islander.
 - Everything the models read is in the first person, in the islander's own words and the language
   the game began in, a whole sentence for each case. What nobody says aloud (a name, an age, how
-  hungry, what is in the hands) is a row with its label. What can be counted by eye is told in
+  hungry, what is in the hands) is a row with its label, and what it can do now is a list, a line
+  for each action. What can be counted by eye is told in
   numbers; what is felt or judged roughly (how heavy, how full) in words, never in kilograms.
   Nothing tells the islander how to speak or what to do. Each need has its own grades of feeling,
   registered with it: energy feels sleepy where sleep can begin, at 30; hunger and thirst feel
