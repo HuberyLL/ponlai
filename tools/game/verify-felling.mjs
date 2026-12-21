@@ -224,7 +224,7 @@ function storyA( { agent, fault, days = NIGHTS, chests = 0 } = {} ) {
 	for ( let n = 0; n < chests; n ++ ) {
 
 		const { id } = placeFirst( sim );
-		sim.state.buildings.find( ( b ) => b.id === id ).worked = buildingKind( 'chest' ).work;
+		sim.state.buildings.find( ( b ) => b.id === id ).worked = { ...buildingKind( 'chest' ).work };
 
 	}
 	const pines = enough( sim, 'pine', bed, BED_LOGS ), clumps = enough( sim, 'bamboo', bed, BED_CULMS );

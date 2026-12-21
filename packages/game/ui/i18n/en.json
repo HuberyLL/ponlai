@@ -910,7 +910,15 @@
 				"needs": "{{player}} wants {{many}} {{done}}. The spots are marked out, and {{each}} still needs {{items}}.",
 				"ready": "{{player}} wants {{many}} {{done}}. Everything they need is there, but nobody has started.",
 				"begun": "{{player}} wants {{many}} {{done}}. Everything they need is there, but they aren't finished yet."
-			}
+			},
+			"work": {
+				"heavy": "{{doing}} {{a}} {{name}} is all heavy work.",
+				"mostlyHeavy": "{{doing}} {{a}} {{name}} is mostly heavy work.",
+				"half": "{{doing}} {{a}} {{name}} is about half heavy work and half fine work.",
+				"mostlyFine": "{{doing}} {{a}} {{name}} is mostly fine work.",
+				"fine": "{{doing}} {{a}} {{name}} is all fine work."
+			},
+			"along": { "one": "{{place}} is {{along}}, and what's left is {{left}}.", "many": "{{place}} is {{along}}, and what's left is {{left}}." }
 		},
 		"bare": { "shrub": "These bushes have no branches left.", "palm": "This coconut tree has no coconuts left.", "stone": "This rock pile has no rocks left." },
 		"spent": {
@@ -963,6 +971,8 @@
 		},
 		"feels": { "freezing": "shivering with cold", "chilly": "a little cold", "comfortable": "comfortable", "warm": "a little hot", "overheated": "much too hot" },
 		"health": { "fine": "fine", "poor": "a little unwell", "ill": "sick", "dying": "so sick I might die" },
+		"along": { "little": "barely started", "less": "less than half {{done}}", "more": "more than half {{done}}", "nearly": "almost {{done}}" },
+		"left": { "heavy": "all heavy work", "mostlyHeavy": "mostly heavy work", "half": "about half heavy work and half fine work", "mostlyFine": "mostly fine work", "fine": "all fine work" },
 		"weight": { "light": "very light", "easy": "not heavy", "heavy": "a little heavy", "most": "very heavy" },
 		"room": {
 			"none": "that is all I can carry",

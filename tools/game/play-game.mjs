@@ -945,7 +945,7 @@ for ( const spec of options.place ) {
 	if ( spec.built ) {
 
 		// as it always stood: nobody remembers it being asked for
-		b.worked = kind.work;
+		b.worked = { ...kind.work };
 		if ( kind.runs ) b.stored = Math.min( kind.runs.most, spec.stored );
 		for ( const v of sim.state.villagers ) v.recent = v.recent.filter( ( r ) => r.event.building !== b.id );
 

@@ -87,7 +87,7 @@ const LAMP = { perHour: 3, most: 9, degrees: 6, radius: 3, cell: 2 };
 register( {
 	supplies: [ { id: 'charge' } ],
 	items: [ { id: 'cell', weight: 0.5, uses: {}, supplies: { charge: LAMP.cell } } ],
-	buildings: [ { id: 'lamp', radius: 0.4, work: 60, materials: { stone: 1 },
+	buildings: [ { id: 'lamp', radius: 0.4, work: { heavy: 60, fine: 0 }, materials: { stone: 1 },
 		runs: { supply: 'charge', perHour: LAMP.perHour, most: LAMP.most }, warms: { degrees: LAMP.degrees, radius: LAMP.radius }, lights: { radius: 5 } } ],
 } );
 
@@ -200,7 +200,7 @@ function storyA( { fault = {} } = {} ) {
 	if ( refused.ok || chest.b.stored !== undefined || chest.v.bag.cell !== 2 ) list.push( { check: 'fed', text: `a chest fed: ${ JSON.stringify( refused ) }` } );
 	// the registry refuses an unknown supply, and warmth with nothing to run on
 	assert.throws( () => register( { items: [ { id: 'rock2', weight: 1, uses: {}, supplies: { steam: 1 } } ] } ), 'an item giving a supply nobody registered' );
-	assert.throws( () => register( { buildings: [ { id: 'stove2', radius: 0.4, work: 60, materials: {}, warms: { degrees: 1, radius: 1 } } ] } ), 'a kind that warms on nothing' );
+	assert.throws( () => register( { buildings: [ { id: 'stove2', radius: 0.4, work: { heavy: 60, fine: 0 }, materials: {}, warms: { degrees: 1, radius: 1 } } ] } ), 'a kind that warms on nothing' );
 	return { list, text: `a lamp of the check's own fed 4 cells of 6 (${ 4 * LAMP.cell } of ${ LAMP.most } charge), lit for ${ ( lasted / HOUR ).toFixed( 2 ) } h, ${ LAMP.degrees }° at its middle; its mark ended once full` };
 
 }

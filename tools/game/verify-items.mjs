@@ -106,7 +106,7 @@ const teleport = ( sim, b, k ) => {
 	v.attributes = { ...peak };
 	placeFirst( sim );
 	const chest = sim.state.buildings[ 0 ];
-	chest.worked = buildingKind( chest.kind ).work;
+	chest.worked = { ...buildingKind( chest.kind ).work };
 	assert.equal( run( sim, { tool: 'go', args: { place: chest.id } } ).ok, true );
 	const put = ( item, n ) => run( sim, { tool: 'do', args: { action: 'put', place: chest.id, item, count: n } } );
 	const take = ( item, n ) => run( sim, { tool: 'do', args: { action: 'take', place: chest.id, item, count: n } } );

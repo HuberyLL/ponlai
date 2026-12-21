@@ -222,7 +222,7 @@ function chestAt( m, sim, v, d, items = {} ) {
 
 	const { id } = placeNear( sim, v, 'chest', d );
 	const b = sim.state.buildings.find( ( x ) => x.id === id );
-	b.worked = m.buildingKind( 'chest' ).work;
+	b.worked = { ...m.buildingKind( 'chest' ).work };
 	b.items = { ...items };
 	return b;
 
@@ -702,7 +702,7 @@ const parts = {
 
 		const sim = game( m, 2 ), [ v, far ] = sim.state.villagers;
 		const { id } = placeNear( sim, v, 'campfire', 5 ), b = sim.state.buildings.find( ( x ) => x.id === id ), kind = m.buildingKind( 'campfire' );
-		b.worked = kind.work;
+		b.worked = { ...kind.work };
 		standAt( sim, far, b, 40 );
 		const line = kind.runs.perHour * m.LOW_HOURS, lows = [], stopped = [];
 		const run = ( ticks ) => {
@@ -943,7 +943,7 @@ const parts = {
 		const built = ( kind, d ) => {
 
 			const { id } = placeNear( sim, v, kind, d ), b = sim.state.buildings.find( ( x ) => x.id === id );
-			b.worked = m.buildingKind( kind ).work;
+			b.worked = { ...m.buildingKind( kind ).work };
 			return b;
 
 		};

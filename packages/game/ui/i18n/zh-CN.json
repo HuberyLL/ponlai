@@ -882,7 +882,15 @@
 				"needs": "{{player}}想{{do}}{{many}}，地方都划好了，{{each}}还缺{{items}}。",
 				"ready": "{{player}}想{{do}}{{many}}，料都齐了，还没人动手。",
 				"begun": "{{player}}想{{do}}{{many}}，料都齐了，都还没{{done}}。"
-			}
+			},
+			"work": {
+				"heavy": "{{do}}{{name}}全是力气活。",
+				"mostlyHeavy": "{{do}}{{name}}多半是力气活。",
+				"half": "{{do}}{{name}}，力气活和细活差不多各一半。",
+				"mostlyFine": "{{do}}{{name}}多半是细活。",
+				"fine": "{{do}}{{name}}全是细活。"
+			},
+			"along": { "one": "{{place}}{{along}}，剩下的{{left}}。", "many": "{{place}}都{{along}}，剩下的{{left}}。" }
 		},
 		"bare": { "shrub": "跟前这丛灌木的树枝捡光了。", "palm": "跟前这棵椰子树的椰子摘光了。", "stone": "跟前这堆石头捡光了。" },
 		"spent": { "shrub": "我知道的几处灌木，树枝都捡光了，要过一阵才会再有。", "palm": "我知道的几棵椰子树，椰子都摘光了，要过一阵才会再有。", "stone": "我知道的几处石堆，石头都捡光了，要过一阵才会再有。" },
@@ -923,6 +931,8 @@
 		},
 		"feels": { "freezing": "冷得发抖", "chilly": "有点冷", "comfortable": "正好", "warm": "有点热", "overheated": "热得难受" },
 		"health": { "fine": "没病", "poor": "不太舒服", "ill": "病了", "dying": "病得快不行了" },
+		"along": { "little": "刚{{do}}了个头", "less": "{{do}}了一小半", "more": "{{do}}了一半多", "nearly": "快{{done}}了" },
+		"left": { "heavy": "全是力气活", "mostlyHeavy": "多半是力气活", "half": "力气活和细活差不多各一半", "mostlyFine": "多半是细活", "fine": "全是细活" },
 		"weight": { "light": "很轻", "easy": "不算沉", "heavy": "有点沉", "most": "很沉" },
 		"room": { "none": "再拿不动了", "couple": "顶多再拿一两{{unit}}", "few": "还能再拿三五{{unit}}", "several": "还能再拿七八{{unit}}", "ten": "还能再拿十来{{unit}}", "lots": "还能再拿很多" },
 		"after": "{{said}}{{next}}",

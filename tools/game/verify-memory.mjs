@@ -723,11 +723,17 @@ const parts = {
 			}
 
 		};
-		// both build the fire, whichever of them does the last of it
+		// both build the fire, and the last of it is done by the second of them in the tick, once the
+		// first has done their part of it: the first is then the one who built with him
 		const { id: fire } = placeFirst( sim, 'campfire' ), site = sim.state.buildings.find( ( b ) => b.id === fire );
 		supply( sim, fire );
 		for ( const one of [ v, w ] ) standAt( sim, one, site, 2 );
 		start( [ v, w ], ( c ) => c.args.place === fire && ( c.does === 'construct' || c.does === 'approach' ) );
+		const building = ( one ) => one.action?.call.args.action === 'build', { work } = m.buildingKind( 'campfire' ), last = ( one ) => sim.ability( one, 'dexterity' );
+		for ( let n = 0; n < HOUR && ! ( building( v ) && building( w ) ); n ++ ) sim.step( 1 );
+		sim.step( 60 );
+		assert.ok( building( v ) && building( w ) && m.stageOf( site ) === 'building', 'both are at work on the fire' );
+		site.worked = { heavy: work.heavy, fine: work.fine - last( v ) - last( w ) / 2 };
 		until( () => m.stageOf( site ) === 'built', 'the fire is built' );
 		for ( const one of [ v, w ] ) {
 

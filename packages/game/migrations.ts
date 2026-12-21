@@ -34,6 +34,10 @@ const NOTED = { zh: '：', other: ': ' };
 const STOP = { zh: '。', other: '.' };
 // what the island is called in a game from before the chats (38 to 39)
 const FIRST_ISLAND = '蓬莱';
+// the heavy and the fine work of the kinds there were as building's work became two (43 to 44)
+const FIRST_WORK: Readonly<Record<string, { heavy: number; fine: number }>> = {
+	bed: { heavy: 3600, fine: 7200 }, campfire: { heavy: 720, fine: 180 }, chest: { heavy: 1800, fine: 1800 },
+};
 
 /** The game's chain. */
 export const MIGRATIONS: Migrations = {
@@ -421,6 +425,22 @@ export const MIGRATIONS: Migrations = {
 			mind.earlier = told.length > 0 ? { text: told.map( ( piece ) => /[\p{Po}\p{Pf}"]$/u.test( piece ) ? piece : piece + ( chinese ? STOP.zh : STOP.other ) ).join( chinese ? '' : ' ' ), from: summed.length > 0 ? 1 : Math.min( ...days ), to: Math.max( 1, ...days ) } : null;
 			delete mind.diary;
 			delete mind.notes;
+
+		}
+		return save;
+
+	},
+	// 43 to 44: a building's work is in two parts, heavy and fine (sim/buildings.ts), whose sum is
+	// what it was. The work done on one is shared between them as its kind's work is, so one half
+	// built is half built in both, and one built is built.
+	43: ( save ) => {
+
+		for ( const thing of ( Array.isArray( save.things ) ? save.things : [] ) as { kind?: unknown; state?: { worked?: unknown } | null }[] ) {
+
+			const work = FIRST_WORK[ thing?.kind as string ], worked = thing?.state?.worked;
+			if ( ! work || typeof worked !== 'number' ) continue;
+			const all = work.heavy + work.fine;
+			thing.state!.worked = { heavy: worked * work.heavy / all, fine: worked * work.fine / all };
 
 		}
 		return save;

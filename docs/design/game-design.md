@@ -85,9 +85,10 @@ written once in the header of the module named, to be tuned together.
   attribute as it is now, times the effect of each state it is in. Walking speed is the athletics
   ability times an ordinary adult's at their peak, 1.3 m a second on screen at the game's day (a
   usual walking pace, not sped up for the game), slowed by the load carried ([Items](#items)), and
-  set in `packages/game/sim/types.ts` (`WALK_SPEED`); each kind of work names the attribute it
-  leans on (picking dexterity, building strength), so a deft picker gathers sooner and a strong
-  builder builds faster (`packages/game/sim/abilities.ts`).
+  set in `packages/game/sim/types.ts` (`WALK_SPEED`); each kind of work leans on an
+  attribute (gathering branches on dexterity, gathering stones and felling on strength, picking
+  coconuts on athletics, building on strength and dexterity both: [Building](#building)), so a deft
+  picker gathers sooner and a strong feller fells faster (`packages/game/sim/abilities.ts`).
 - What an islander can carry, the load limit, comes from strength: 30 kg for an ordinary adult at
   their peak, times their strength ability, so hunger, tiredness, cold, heat and illness lower it
   as they lower work, and a child carries little.
@@ -389,6 +390,13 @@ When an islander knows that someone spoke, and when its mind thinks:
 - The player may place any number of a kind. Each building is a place with an id of its own: its
   kind's name and a count (chest1, chest2), never reused, so the islanders and the saves name it
   the same for good. Perception names each place by its id and kind.
+- Building is heavy work and fine work, and a building is done when both are. How much there is of
+  each is its kind's: a bed is a third heavy and two thirds fine, a chest half and half, a campfire
+  four fifths heavy. A builder works at both at once, the heavy part at their strength and the fine
+  part at their dexterity, and when one part is done gives all their time to the other. Anyone can
+  build anything alone; who is quicker at it follows from what they are good at
+  (`packages/game/sim/buildings.ts`). The islanders are told roughly which kind of work a site is,
+  or which is left on it, and never who should do it.
 - Several islanders may build one site, each adding their work. When it is done, everyone on it
   stops: the one who finished it, and the others when they find it finished.
 - Every kind goes through the same stages, shaped by its footprint: planned (marked out), being

@@ -131,7 +131,8 @@ export function explainSupply( b: BuildingState ): Explanation {
 /** A building under way: how much work is left. */
 export function explainProgress( b: BuildingState ): Explanation {
 
-	return { name: say( 'progress.name' ), value: `${ Math.floor( progressOf( b ) * 100 ) }%`, lines: lines( isBuilt( b ) ? '' : say( 'progress.left', { time: span( workLeft( b ) / 3600 ) } ) ) };
+	const { heavy, fine } = workLeft( b );
+	return { name: say( 'progress.name' ), value: `${ Math.floor( progressOf( b ) * 100 ) }%`, lines: lines( isBuilt( b ) ? '' : say( 'progress.left', { time: span( ( heavy + fine ) / 3600 ) } ) ) };
 
 }
 

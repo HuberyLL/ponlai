@@ -380,7 +380,7 @@ function buildChest( sim, far ) {
 	const v = sim.state.villagers[ 0 ];
 	const at = placeFirst( sim );
 	const site = sim.state.buildings[ 0 ];
-	assert.deepEqual( site, { id: 'chest1', kind: 'chest', x: at.x, z: at.z, worked: 0, items: {} } );
+	assert.deepEqual( site, { id: 'chest1', kind: 'chest', x: at.x, z: at.z, worked: { heavy: 0, fine: 0 }, items: {} } );
 	assert.equal( stageOf( site ), 'planned' );
 	assert.ok( ! sim.grid.openAt( at.x, at.z ), 'the site blocks its ground from the start' );
 	assert.deepEqual( perceive( sim, v ).seen.find( ( s ) => s.place === 'chest1' ).shows, { construction: 0, needs: { branch: CHEST_BRANCHES } }, 'a planned site shows as one, not begun, and what it needs' );
@@ -398,15 +398,17 @@ function buildChest( sim, far ) {
 	v.bag = { coconut: 1 };
 
 	// work for a while, then a new action interrupts: the work done stays
-	const part = 1000, strength = sim.ability( v, 'strength' );
+	// (a second of both kinds of work shares it between them: tools/game/verify-building.mjs)
+	const part = 1000, all = CHEST_WORK.heavy + CHEST_WORK.fine, able = { heavy: sim.ability( v, 'strength' ), fine: sim.ability( v, 'dexterity' ) };
+	const did = () => [ 'heavy', 'fine' ].every( ( of ) => Math.abs( site.worked[ of ] - part * CHEST_WORK[ of ] / all * able[ of ] ) < 1e-6 );
 	assert.equal( act( sim, v.id, [ { tool: 'do', args: { action: 'build' } } ] )[ 0 ].ok, true );
 	sim.step( part );
-	assert.ok( Math.abs( site.worked - part * strength ) < 1e-6, 'a second of the builder\'s strength-work a tick' );
+	assert.ok( did(), 'a second of the builder\'s work a tick' );
 	assert.equal( stageOf( site ), 'building' );
 	assert.equal( act( sim, v.id, [ { tool: 'wait', args: { seconds: 60 } } ] )[ 0 ].ok, true );
 	sim.step( 60 );
-	assert.ok( Math.abs( site.worked - part * strength ) < 1e-6, 'the work done stays when the building stops' );
-	assert.deepEqual( perceive( sim, v ).seen.find( ( s ) => s.place === 'chest1' ).shows, { construction: Math.floor( site.worked / CHEST_WORK * 100 ) }, 'how far along, in percent' );
+	assert.ok( did(), 'the work done stays when the building stops' );
+	assert.deepEqual( perceive( sim, v ).seen.find( ( s ) => s.place === 'chest1' ).shows, { construction: Math.floor( ( site.worked.heavy + site.worked.fine ) / all * 100 ) }, 'how far along, in percent' );
 
 	// a save mid-build plays on as the original
 	assert.equal( act( sim, v.id, [ { tool: 'do', args: { action: 'build' } } ] )[ 0 ].ok, true );
@@ -423,8 +425,8 @@ function buildChest( sim, far ) {
 
 	}
 	assert.equal( loaded.save(), sim.save(), 'a game saved mid-build finishes it the same' );
-	assert.equal( Math.ceil( ( CHEST_WORK - site.worked ) ), 0, 'built' );
-	assert.ok( Math.abs( ( part + 30 + sim.state.systems.clock.tick - tick ) - CHEST_WORK / strength ) <= 1, 'building takes the kind\'s work in all, at the builder\'s strength-work' );
+	assert.deepEqual( site.worked, CHEST_WORK, 'built' );
+	assert.ok( Math.abs( ( part + 30 + sim.state.systems.clock.tick - tick ) - CHEST_WORK.heavy / able.heavy - CHEST_WORK.fine / able.fine ) <= 2, 'building takes the kind\'s work in all, at the builder\'s abilities' );
 	assert.equal( stageOf( site ), 'built' );
 	assert.equal( progressOf( site ), 1 );
 	assert.deepEqual( site.items, {}, 'its materials became part of it: the store starts empty' );
@@ -433,7 +435,7 @@ function buildChest( sim, far ) {
 	assert.deepEqual( run( sim, { tool: 'do', args: { action: 'build' } } ), { ok: false, reason: 'chest1 is built' }, 'build is closed' );
 	assert.equal( run( sim, { tool: 'do', args: { action: 'put', item: 'coconut' } } ).ok, true );
 	assert.equal( run( sim, { tool: 'do', args: { action: 'take', item: 'coconut' } } ).ok, true, 'put and take' );
-	console.log( `blueprint: planned, built in ${ CHEST_WORK } s of work across an interruption and a save, then a chest` );
+	console.log( `blueprint: planned, built in ${ all } s of work across an interruption and a save, then a chest` );
 
 }
 
@@ -459,20 +461,15 @@ function buildChest( sim, far ) {
 	assert.equal( act( sim, v.id, [ { tool: 'do', args: { action: 'build' } } ] )[ 0 ].ok, true );
 	assert.equal( act( sim, other.id, [ { tool: 'do', args: { action: 'build' } } ] )[ 0 ].ok, true );
 	const tick = sim.state.systems.clock.tick;
-	// the work both give at their abilities tick by tick (a state that comes or goes, as the morning
-	// warms, changes them on the way)
-	let given = 0, rate = 0;
+	// (how much sooner two are done: tools/game/verify-building.mjs)
 	while ( v.action || other.action ) {
 
-		rate = sim.ability( v, 'strength' ) + sim.ability( other, 'strength' );
-		given += rate;
 		sim.step( 1 );
-		assert.ok( sim.state.systems.clock.tick - tick <= CHEST_WORK, 'neither builder runs on past the work' );
+		assert.ok( sim.state.systems.clock.tick - tick <= CHEST_WORK.heavy + CHEST_WORK.fine, 'neither builder runs on past the work' );
 
 	}
 	const site = sim.state.buildings[ 1 ];
-	assert.equal( site.worked, CHEST_WORK, 'no work beyond the kind\'s' );
-	assert.ok( given >= CHEST_WORK && given - CHEST_WORK <= 2 * rate, `two build it at their abilities together (${ sim.state.systems.clock.tick - tick } s, ${ given.toFixed( 0 ) } s of work given)` );
+	assert.deepEqual( site.worked, CHEST_WORK, 'no work beyond the kind\'s' );
 	assert.deepEqual( [ v.last.result, other.last.result ].map( ( r ) => r.value ).sort(), [ 'built chest2', 'chest2 is built' ], 'both end, one finishing it, the other finding it done' );
 
 	// a save keeps the ids and the count: the next chest is chest3
@@ -550,7 +547,7 @@ function buildChest( sim, far ) {
 	const nearest = nearestResources( sim, v.pos );
 	assert.deepEqual( p.seen.filter( ( s ) => sim.resources.get( s.place ) ).map( ( s ) => s.place ).sort(), nearest.map( ( r ) => r.id ).sort(), 'and of the land\'s resources the nearest with something to take' );
 	assert.ok( nearest.length > 0 && nearest.length <= NEAREST * new Set( nearest.map( ( r ) => r.kind ) ).size, `a few of each kind (${ nearest.length } of ${ sim.resources.list.length })` );
-	assert.deepEqual( p.work, [ { place: 'chest1', kind: 'chest', construction: 0, needs: { branch: CHEST_BRANCHES }, by: [] } ], 'the work known to everyone: the site and what it needs' );
+	assert.deepEqual( p.work, [ { place: 'chest1', kind: 'chest', construction: 0, fine: 50, needs: { branch: CHEST_BRANCHES }, by: [] } ], 'the work known to everyone: the site, which kind of work it is and what it needs' );
 	assert.equal( p.time.day, 1 );
 	p.body.bag.coconut = 99;
 	assert.deepEqual( v.bag, {}, 'the perception is a copy' );
@@ -1057,7 +1054,7 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 
 		} } } ],
 		places: [ { id: 'hearth', all: ( sim ) => [ hearth( sim ) ], byId: ( sim, id ) => id === 'hearth' ? hearth( sim ) : null } ],
-		buildings: [ { id: 'rack', radius: 0.5, work: 600, capacity: 3 } ],
+		buildings: [ { id: 'rack', radius: 0.5, work: { heavy: 300, fine: 300 }, capacity: 3 } ],
 		options: [
 			{ id: 'kindle', at: 'hearth', make: () => ( {
 				open: () => true,

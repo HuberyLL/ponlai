@@ -35,8 +35,9 @@ header.
      it, [marks.ts](../marks.ts), and its `motion`: the class of movement the body makes while it
      runs, one of the few every job shares, which only the view reads, and `unaware` when whoever
      does it hears and sees nothing: sleep);
-   - a kind of building (`BuildingDef`: its footprint, its work, its store, and the `materials` a
-     site takes before it is worked on, [build.ts](build.ts)); a facility also says the supply it
+   - a kind of building (`BuildingDef`: its footprint, its `work`, heavy and fine
+     ([buildings.ts](../buildings.ts) says how the two go), its store, and the `materials` a site
+     takes before it is worked on, [build.ts](build.ts)); a facility also says the supply it
      runs on, how much it uses an hour and the most it holds (`runs`), and what it does while it
      runs (`warms`, `lights`): [campfire.ts](campfire.ts), how it runs:
      [supply.ts](../supply.ts). Feeding it is the option `feed` at every building, so a new facility
@@ -94,11 +95,11 @@ header.
      its own content check, with the core naming none; and the exact maths of the rules and the
      content. A state's or a body's rule: `node tools/game/verify-islanders.mjs` beside it, and
      `node tools/game/verify-invariants.mjs`, which plays random games and checks every tick. A
-     way of taking, a material or a change to the stand-in: `node tools/game/verify-gathering.mjs`,
-     the stories of gathering, marks and sites, on the page's world and with `--world 2:small`;
-     felling, a tree's growing back or a bed: `node tools/game/verify-felling.mjs`, on the page's
-     world and with `--world 2:small`; a supply, a facility, feeding or warmth: `node
-     tools/game/verify-supply.mjs`.
+     building's work: `node tools/game/verify-building.mjs`. A way of taking, a material or a
+     change to the stand-in: `node tools/game/verify-gathering.mjs`, the stories of gathering,
+     marks and sites, on the page's world and with `--world 2:small`; felling, a tree's growing back
+     or a bed: `node tools/game/verify-felling.mjs`, on the page's world and with `--world 2:small`;
+     a supply, a facility, feeding or warmth: `node tools/game/verify-supply.mjs`.
    - An action of the body, an event an islander should learn of, or anything of the options:
      `node tools/game/verify-agent.mjs`.
    - `node tools/game/verify-i18n.mjs` and `npm run typecheck`.

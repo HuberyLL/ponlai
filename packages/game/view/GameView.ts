@@ -94,10 +94,10 @@ export function propSamples(): THREE.Object3D[] {
 	for ( const { id: kind, work } of buildingKinds() ) {
 
 		// (holding a supply, so a kind that runs on one stands as it does running: the campfire lit)
-		const sample = ( worked: number ): BuildingState => ( { id: kind, kind, x: 0, z: 0, worked, items: {}, stored: 1 } );
-		samples.push( modelOf( sample( work ), 0, null ).mesh );
+		const sample = ( done: number ): BuildingState => ( { id: kind, kind, x: 0, z: 0, worked: { heavy: work.heavy * done, fine: work.fine * done }, items: {}, stored: 1 } );
+		samples.push( modelOf( sample( 1 ), 0, null ).mesh );
 		// its site half built (the marks, the frame, the pile)
-		samples.push( new SiteView( sample( work / 2 ), 0 ).mesh );
+		samples.push( new SiteView( sample( 0.5 ), 0 ).mesh );
 
 	}
 	// and items lying on the ground, one of them

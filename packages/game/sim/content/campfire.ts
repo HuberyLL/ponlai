@@ -3,8 +3,8 @@ import { register } from '../registry.ts';
 // The campfire: a ring of stones the player places, which burns fuel and, lit, warms and lights.
 //
 // A building (buildings.ts) of CAMPFIRE_STONES stones (gather.ts), brought to its site before work on
-// it begins, and CAMPFIRE_WORK of building: the stones set in a ring about a scraped hearth. It
-// stands on a disc of CAMPFIRE_RADIUS, the ring's outer edge.
+// it begins, and CAMPFIRE_WORK of building: a hearth scraped out and the stones heaved round it
+// (heavy work, most of it), then bedded so they stay (fine work). It stands on a disc of CAMPFIRE_RADIUS, the ring's outer edge.
 //
 // Built, it runs on fuel (fuel.ts; how a building runs on a supply: supply.ts), FUEL_PER_HOUR a game
 // hour while lit, holding at most FUEL_MOST: a dry branch (a unit) keeps it lit some forty minutes,
@@ -22,8 +22,8 @@ import { register } from '../registry.ts';
 export const CAMPFIRE_RADIUS = 0.5;
 /** what a campfire is made of */
 export const CAMPFIRE_STONES = 3;
-/** the campfire's work (game seconds of an ordinary adult's): a quarter of a game hour */
-export const CAMPFIRE_WORK = 15 * 60;
+/** the campfire's work (game seconds of an ordinary adult's): a quarter of a game hour, mostly heavy */
+export const CAMPFIRE_WORK = { heavy: 12 * 60, fine: 3 * 60 } as const;
 /** the fuel it burns a game hour while lit, and the most it holds */
 export const FUEL_PER_HOUR = 1.5, FUEL_MOST = 32;
 /** the game hours of fuel left below which it is running low */

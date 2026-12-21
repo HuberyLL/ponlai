@@ -104,6 +104,7 @@ import { reachable } from '../../packages/game/sim/resources.ts';
 import { dropAt } from '../../packages/game/sim/piles.ts';
 import { act } from '../../packages/game/sim/agent.ts';
 import { choicesFor } from '../../packages/game/sim/activities.ts';
+import { progressOf } from '../../packages/game/sim/buildings.ts';
 import { SIGHT } from '../../packages/game/sim/senses.ts';
 import { endSpent, mark, markRefusal } from '../../packages/game/sim/marks.ts';
 import { CHEST_BRANCHES, CHEST_WORK } from '../../packages/game/sim/content/chest.ts';
@@ -129,7 +130,7 @@ const DAYS = 10;
 // nobody takes out of a chest)
 register( {
 	items: [ { id: 'sand', weight: 5, uses: {} } ],
-	buildings: [ { id: 'wall', radius: 0.5, work: 600, materials: { stone: WALL_STONES } } ],
+	buildings: [ { id: 'wall', radius: 0.5, work: { heavy: 600, fine: 0 }, materials: { stone: WALL_STONES } } ],
 } );
 
 let world = null;
@@ -637,7 +638,7 @@ function storyFNothing( world ) {
 	} )() );
 	const events = play( sim, DAY );
 	const list = always( events );
-	if ( sim.state.buildings[ 0 ].worked > 0 ) list.push( { check: 'let go', text: `worked ${ sim.state.buildings[ 0 ].worked }` } );
+	if ( progressOf( sim.state.buildings[ 0 ] ) > 0 ) list.push( { check: 'let go', text: `worked ${ JSON.stringify( sim.state.buildings[ 0 ].worked ) }` } );
 	return { list, text: 'a site needing what nothing gives left as it is' };
 
 }
@@ -923,7 +924,7 @@ if ( world ) {
 
 register( {
 	items: [ { id: 'pearl', weight: 0.01, uses: {} }, { id: 'amber', weight: 0.01, uses: {} } ],
-	buildings: [ { id: 'cairn', radius: 0.5, work: 600, materials: { pearl: 1 } } ],
+	buildings: [ { id: 'cairn', radius: 0.5, work: { heavy: 600, fine: 0 }, materials: { pearl: 1 } } ],
 	yields: [ { id: 'quarry', of: 'stone', item: 'amber', each: 1, work: 1, ability: 'strength', own: true, from: 'left', most: 1e6, regrow: HOUR } ],
 } );
 {
