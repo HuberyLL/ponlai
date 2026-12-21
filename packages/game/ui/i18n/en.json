@@ -131,7 +131,7 @@
 		"hours": "h",
 		"locked": "Not buildable yet",
 		"place": "Click the island to place it",
-		"short": "Short of materials: the islanders will gather them",
+		"short": "Short of materials: {{how}}",
 		"copy": "{{name}} {{n}}",
 		"group": {
 			"live": "Homes",
@@ -644,8 +644,8 @@
 		"bamboo": "Bamboo grove"
 	},
 	"way": {
-		"gather": { "name": "Gather", "marked": "Marked for gathering", "by": "{{name}} is gathering here", "gives": "Amount that can be gathered now.", "spent": "Nothing to gather now" },
-		"fell": { "name": "Fell", "marked": "Marked for felling", "by": "{{name}} is felling here", "gives": "Amount that can be felled now.", "spent": "Nothing to fell now" }
+		"gather": { "name": "Gather", "marked": "Marked for gathering", "by": "{{name}} is gathering here", "gives": "Amount that can be gathered now.", "spent": "Nothing to gather now", "lacking": "islanders will gather more" },
+		"fell": { "name": "Fell", "marked": "Marked for felling", "by": "{{name}} is felling here", "gives": "Amount that can be felled now.", "spent": "Nothing to fell now", "lacking": "islanders fell what is marked" }
 	},
 	"card": {
 		"plan": "Today’s plan",
@@ -669,7 +669,8 @@
 			"hours": "about {{count}} hours",
 			"day": "about a day",
 			"days": "about {{count}} days",
-			"minutes": "about {{count}} minutes"
+			"minutes": "about {{count}} minutes",
+			"moments": "under 10 minutes"
 		}
 	},
 	"explain": {
@@ -677,29 +678,30 @@
 			"satiety": {
 				"full": "Well fed.",
 				"fine": "Hungry in {{time}}.",
-				"low": "Hungry: moves and works more slowly. Health starts to drop in {{time}}.",
+				"low": "Hungry: moves and works more slowly.",
 				"out": "Starving: health is dropping.",
 				"do": "Eating restores it."
 			},
 			"hydration": {
 				"full": "Well hydrated.",
 				"fine": "Thirsty in {{time}}.",
-				"low": "Thirsty: moves and works more slowly. Health starts to drop in {{time}}.",
+				"low": "Thirsty: moves and works more slowly.",
 				"out": "Severely dehydrated: health is dropping.",
 				"do": "Drinking restores it."
 			},
 			"energy": {
 				"full": "Well rested.",
 				"fine": "Tired in {{time}}.",
-				"low": "Tired: moves and works more slowly. Health starts to drop in {{time}}.",
+				"low": "Tired: moves and works more slowly.",
 				"out": "Exhausted: health is dropping.",
 				"do": "Sleeping restores it."
 			}
 		},
+		"harms": "Health starts to drop in {{time}}.",
+		"mending": "Recovering.",
 		"health": {
 			"name": "Health",
 			"fine": "In good health.",
-			"mending": "Recovering.",
 			"harmed": "Dropping. Cause: {{causes}}.",
 			"end": "Dies at 0."
 		},
@@ -767,8 +769,8 @@
 		},
 		"needs": {
 			"what": "Still to be brought before work can start.",
-			"who": "Islanders will find or gather it.",
-			"short": "The island has too little; islanders will gather more."
+			"who": "Islanders will bring it.",
+			"short": "The island has too little; {{how}}."
 		},
 		"attribute": {
 			"strength": {

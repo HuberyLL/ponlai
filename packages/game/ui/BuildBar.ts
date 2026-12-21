@@ -3,6 +3,7 @@ import { itemPicture } from './ItemCell.ts';
 import { iconSvg } from './Icons.ts';
 import { BUILD_GROUPS } from './data/buildings.ts';
 import type { BuildGroup, BuildingRow } from './data/buildings.ts';
+import { lackingWords } from './data/ways.ts';
 import { refusalWords } from './data/words.ts';
 import { attr, css, el, flag, iconButton, svgEl, text, words, type Words } from './dom.ts';
 import { InkPath } from './InkPath.ts';
@@ -496,8 +497,9 @@ export class BuildBar {
 		css( this.detailCost, 'display', row.buildable ? '' : 'none' );
 		// a building the simulation places says how, or why the spot under the pointer is refused
 		const hint = row.id === this.chosen && row.kind && this.placement.armed === row.kind ? this.placement.hint : null;
-		// (a shortage informs: the islanders gather what a site lacks, so it never stops the placing)
-		text( this.detailNote, ! row.buildable ? t( 'build.locked' ) : hint ? ( hint.refusal !== null ? refusalWords( hint.refusal ) : t( 'build.place' ) ) : Object.keys( lacks ).length > 0 && row.kind ? t( 'build.short' ) : '' );
+		// (a shortage informs, and says how the islanders come by what is lacking: it never stops the placing)
+		const how = row.kind ? lackingWords( Object.keys( lacks ) ) : '';
+		text( this.detailNote, ! row.buildable ? t( 'build.locked' ) : hint ? ( hint.refusal !== null ? refusalWords( hint.refusal ) : t( 'build.place' ) ) : how && t( 'build.short', { how } ) );
 		flag( this.detailNote, 'refused', hint !== null && hint.refusal !== null );
 
 	}

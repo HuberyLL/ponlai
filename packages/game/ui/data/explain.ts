@@ -4,7 +4,7 @@ import { CHILLED_BELOW, COLD_BELOW, FREEZING_BELOW, HEATED_ABOVE, HEATSTROKE_ABO
 import { HEALTH_MAX } from '../../sim/health.ts';
 import { weightOf, weightOfKind, type Holder } from '../../sim/items.ts';
 import { CRITICAL_NEED } from '../../sim/needs.ts';
-import { buildingKind, buildingKinds, itemKind, needs as needDefs } from '../../sim/registry.ts';
+import { buildingKind, buildingKinds, itemKind, needs as needDefs, restoredBy } from '../../sim/registry.ts';
 import { storedOf } from '../../sim/supply.ts';
 import { statesOf } from '../../sim/states.ts';
 import type { BuildingState, Villager, Workload } from '../../sim/types.ts';
@@ -12,6 +12,7 @@ import { costFactor } from '../../sim/warmth.ts';
 import { lookup, t } from '../i18n/i18n.ts';
 import type { UiShared } from '../Shared.ts';
 import { supplyWords } from './supplies.ts';
+import { lackingWords } from './ways.ts';
 import { itemName } from './words.ts';
 
 // What the interface explains of a reading: how it stands now and, when it is wrong, what puts it right.
@@ -31,10 +32,11 @@ export interface Explanation { name: string; value?: string; lines: string[] }
 const say = ( key: string, values?: globalThis.Record<string, unknown> ) => lookup( `explain.${ key }`, '', values );
 const lines = ( ...all: string[] ) => all.filter( Boolean );
 
-/** A length of time in words: about 40 minutes, about 5 hours, about 2 days. */
+/** A length of time in words: under 10 minutes, about 40 minutes, about 5 hours, about 2 days. */
 export function span( hours: number ): string {
 
-	if ( hours < 0.75 ) return t( 'card.span.minutes', { count: Math.max( Math.round( hours * 6 ) * 10, 10 ) } );
+	if ( hours < 1 / 6 ) return t( 'card.span.moments' );
+	if ( hours < 0.75 ) return t( 'card.span.minutes', { count: Math.round( hours * 6 ) * 10 } );
 	if ( hours < 1.5 ) return t( 'card.span.hour' );
 	if ( hours < 20 ) return t( 'card.span.hours', { count: Math.round( hours ) } );
 	if ( hours < 36 ) return t( 'card.span.day' );
@@ -42,16 +44,18 @@ export function span( hours: number ): string {
 
 }
 
-/** A need: how long until it is felt, or until it harms, at the rate the air costs now. */
+/** A need: how long until it is felt, or until it harms, at the rate the air costs now; that it is
+ * coming back, while what the islander does restores it; and no time where it does not fall (a world
+ * where nothing answers it: sim/needs.ts `answeredNeeds`). */
 export function explainNeed( shared: UiShared, v: Villager, need: string ): Explanation {
 
 	const value = v.needs[ need ], def = needDefs().find( ( n ) => n.id === need )!, perHour = def.perDay * costFactor( shared.game.air(), def ) / 24;
-	const state = value <= 0 ? 'out' : value <= CRITICAL_NEED ? 'low' : perHour > 0 ? 'fine' : 'full';
-	const time = perHour > 0 ? span( ( state === 'fine' ? value - CRITICAL_NEED : value ) / perHour ) : '';
-	return {
-		name: lookup( `need.${ need }`, need ), value: String( Math.round( value ) ),
-		lines: lines( say( `need.${ need }.${ state }`, { time } ), state === 'low' || state === 'out' ? say( `need.${ need }.do` ) : '' ),
-	};
+	const call = v.action?.call, mending = call?.tool === 'do' && restoredBy( ( call.args as { action?: unknown } ).action ) === need, falls = shared.game.sim.falling.has( need );
+	const told = { name: lookup( `need.${ need }`, need ), value: String( Math.round( value ) ) };
+	if ( value > CRITICAL_NEED ) return { ...told, lines: lines( mending ? say( 'mending' ) : falls ? say( `need.${ need }.fine`, { time: span( ( value - CRITICAL_NEED ) / perHour ) } ) : say( `need.${ need }.full` ) ) };
+	if ( value <= 0 ) return { ...told, lines: lines( say( `need.${ need }.out` ), mending ? '' : say( `need.${ need }.do` ) ) };
+	const next = mending ? say( 'mending' ) : falls ? say( 'harms', { time: span( value / perHour ) } ) : '';
+	return { ...told, lines: lines( say( `need.${ need }.low` ), next, mending ? '' : say( `need.${ need }.do` ) ) };
 
 }
 
@@ -59,7 +63,7 @@ export function explainNeed( shared: UiShared, v: Villager, need: string ): Expl
 export function explainHealth( v: Villager ): Explanation {
 
 	const harms = statesOf( v ).filter( ( s ) => s.harm?.while( v ) ).map( ( s ) => say( `cause.${ s.harm!.cause }` ) );
-	const now = harms.length > 0 ? say( 'health.harmed', { causes: harms.join( t( 'list.and' ) ) } ) : say( v.health >= HEALTH_MAX ? 'health.fine' : 'health.mending' );
+	const now = harms.length > 0 ? say( 'health.harmed', { causes: harms.join( t( 'list.and' ) ) } ) : say( v.health >= HEALTH_MAX ? 'health.fine' : 'mending' );
 	return { name: say( 'health.name' ), value: String( Math.round( v.health ) ), lines: lines( now, harms.length > 0 ? say( 'health.end' ) : '' ) };
 
 }
@@ -156,11 +160,12 @@ export function explainGives( item: string, way: string ): Explanation {
 
 }
 
-/** What a site still needs brought of a kind, and whether the island lacks it (more needed than
- * lies in the chests and on the ground). */
+/** What a site still needs brought of a kind, and where the island lacks it (more needed than lies
+ * in the chests and on the ground), how the islanders come by it. */
 export function explainNeeds( item: string, short: boolean ): Explanation {
 
-	return { name: itemName( item ), lines: lines( say( 'needs.what' ), short ? say( 'needs.short' ) : say( 'needs.who' ) ) };
+	const how = short ? lackingWords( [ item ] ) : '';
+	return { name: itemName( item ), lines: lines( say( 'needs.what' ), ! short ? say( 'needs.who' ) : how && say( 'needs.short', { how } ) ) };
 
 }
 

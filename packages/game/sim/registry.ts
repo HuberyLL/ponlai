@@ -115,6 +115,8 @@ export interface OptionDef<S = never> {
 	marked?: boolean;
 	/** whoever is at it hears and sees nothing round them (senses.ts): asleep */
 	unaware?: true;
+	/** the need it gives back for as long as it runs, so the need does not fall meanwhile: energy, asleep */
+	restores?: string;
 }
 
 /** An action as it can be done now, of one kind: its definition's arguments by name, and what the
@@ -430,6 +432,13 @@ export function markable( at: readonly string[], id: unknown ): boolean {
 export function isUnaware( id: unknown ): boolean {
 
 	return OPTIONS.some( ( o ) => o.id === id && o.unaware === true );
+
+}
+
+/** The need whoever is at an option gets back meanwhile (OptionDef `restores`), or undefined. */
+export function restoredBy( id: unknown ): string | undefined {
+
+	return OPTIONS.find( ( o ) => o.id === id )?.restores;
 
 }
 

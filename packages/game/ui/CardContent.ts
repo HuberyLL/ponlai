@@ -51,7 +51,7 @@ import type { UiShared } from './Shared.ts';
 // for. A built building that runs on a supply (sim/supply.ts; a campfire on fuel) is drawn by the
 // supply (data/supplies.ts: its icons and words): what it holds of it on a bar, whether it runs
 // (while out, the supply's out icon beside the name), the items that give it with what the island
-// has of each, and one action: marking it to be fed (the option `feed`, sim/content/feed.ts; 添柴 for
+// has of each, and one action: marking it to be fed (the option `feed`, sim/content/feed.ts; 添加燃料 for
 // fuel), or, once marked, clearing the mark; the mark ends by itself once it holds all it takes. An
 // item's explanation is what its place says of it, then its own lines (data/explain.ts explainItem:
 // what it is good for, its weight).
