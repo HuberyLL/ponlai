@@ -118,7 +118,7 @@ export function feed( sim: Sim, b: BuildingState, from: Holder, item?: string, n
 		put[ kind ] = pieces;
 
 	}
-	if ( was <= 0 && storedOf( b ) > 0 ) sim.emit( { kind: 'started', tick: sim.state.systems.clock.tick, building: b.id, of: b.kind, supply: runs.supply } );
+	if ( was <= 0 && storedOf( b ) > 0 ) sim.emitResult( { kind: 'started', tick: sim.state.systems.clock.tick, building: b.id, of: b.kind, supply: runs.supply } );
 	return put;
 
 }

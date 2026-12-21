@@ -36,6 +36,8 @@
 //   place, and the lines that stay are told word for word as before; the next time, what was told
 //   before goes with them. A text that is blank, too long or none changes nothing, and it is asked
 //   again no sooner than a game hour. English is counted in words.
+// - order: what an islander did stands before what came of it: a building built, by each who built
+//   it, a marked tree felled, a fire started.
 // - reasons: a mark wiped off while a tree is felled, and a bed two chose, told by the reasons the
 //   rules themselves give.
 // - body: the body reads all that happened since today's plan was made, however much, in the
@@ -57,7 +59,7 @@
 import '../kit/help.mjs';
 import '../kit/qos.mjs';
 import { assert } from '../kit/assert-count.mjs';
-import { HOUR, input, placeFirst } from './game-fixture.mjs';
+import { HOUR, input, placeFirst, supply } from './game-fixture.mjs';
 import { checkParts } from './planted-faults.mjs';
 
 /** The faults: the part each must fail, the file (under packages/game/), the text changed, what
@@ -80,6 +82,9 @@ const FAULTS = [
 	[ 'old', MEMORY, '...lines[ i ].tied ?? lines[ i ].of,', '...lines[ i ].of,', /one stretch of taking and bringing/ ],
 	[ 'old', 'sim/Sim.ts', '			if ( ! this.villager( id ) ) return false;\n			growOld', '			growOld', /died meanwhile/ ],
 	[ 'old', 'sim/Sim.ts', 'v.recent.indexOf( last ) + 1', 'old.through', /and no more/ ],
+	[ 'order', 'sim/Sim.ts', 'if ( this.results ) this.results.push( event );\n		else this.emit( event );', 'this.emit( event );', /doing it comes before/ ],
+	[ 'order', 'sim/Sim.ts', '			advanceAction( this, v );\n			stepActivity( this, v );\n\n		}\n		for ( const e of results )', '\n		}\n		for ( const e of results )', /whoever built with him/ ],
+	[ 'order', 'sim/activities.ts', 'if ( \'end\' in step && step.end === \'done\' ) finish( sim, body, doing, \'done\' );', '', /before it is done: the fire/ ],
 	[ 'reasons', MEMORY, 'no longer marked|is not marked to', 'no longer marked', /mark wiped off while/ ],
 	[ 'reasons', MEMORY, '/ sleeps in /', '/asleep/', /bed two chose/ ],
 	[ 'lines', MEMORY, 'had.seconds += d.seconds;', '', /sat/ ],
@@ -366,7 +371,7 @@ const parts = {
 
 				bring( 'deliver', chest, { branch: 2 } ); did( 'construct', { place: chest } ); built( chest ); built( fire ); tell( v, { kind: 'built', building: chest, of: 'chest' } );
 
-			}, [ '我把2根树枝搬到了要做箱子的地方。', '我做了一阵箱子。', '箱子做好了。' ], [ 'I carried 2 branches to the spot marked for the chest.', 'I worked on the chest for a while.', 'The chest was built.' ] );
+			}, [ '我把2根树枝搬到了要做箱子的地方。', '我在做箱子。', '箱子做好了。' ], [ 'I carried 2 branches to the spot marked for the chest.', 'I worked on the chest for a while.', 'The chest was built.' ] );
 			reads( 'what others do with a store and a fire, and give', () => {
 
 				theirs( w.id, 'put', chest, { branch: - 24 } ); theirs( w.id, 'take', chest, { coconut: 1 } ); theirs( w.id, 'feed', fire, { branch: - 2 } );
@@ -388,7 +393,7 @@ const parts = {
 
 				did( 'harvest', { way: 'fell', place: pines[ 0 ] }, { got: 3 } ); said( w.id, 'x' ); did( 'harvest', { way: 'fell', place: pines[ 0 ] }, { got: 3 } ); did( 'harvest', { way: 'fell', place: pines[ 1 ] }, { got: 2 } );
 
-			}, [ '我砍倒了一棵松树，砍出了3根木头。', '小禾对我说：“x”', '我砍倒了2棵松树，砍出了5根木头。' ], [ 'I cut down a pine tree and got 3 logs.', 'Ruth said to me, "x"', 'I cut down 2 pine trees and got 5 logs.' ] );
+			}, [ '我砍倒了一棵松树，砍成了3根木头。', '小禾对我说：“x”', '我砍倒了2棵松树，砍成了5根木头。' ], [ 'I cut down a pine tree and got 3 logs.', 'Ruth said to me, "x"', 'I cut down 2 pine trees and got 5 logs.' ] );
 			reads( 'how long he sat, all together', () => {
 
 				at = day( 5, 7.5 ); sit( 0.4 ); at = day( 5, 9 ); sit( 1.2 ); at = day( 5, 10 ); sit( 1, { outcome: 'interrupted', reason: 'chose approach shrub' } ); said( w.id, 'x' ); sit( 0.5 );
@@ -693,6 +698,63 @@ const parts = {
 
 	},
 
+	// what he did, then what came of it, as the rules themselves tell them
+	async order( m ) {
+
+		const sim = game( m, 2 ), [ v, w ] = sim.state.villagers, want = new Map();
+		sim.agent = { choose: ( p, who ) => ( { id: p.can.find( ( c ) => want.get( who )?.( c ) )?.id ?? p.can.find( ( c ) => c.does === 'repose' ).id } ) };
+		const news = ( one ) => told( m.wordsReading.write( m.perceive( sim, one ) ) ).news.map( ( line ) => line.replace( /^第\d+天 \S+ /, '' ) );
+		const until = ( done, what ) => {
+
+			for ( let n = 0; n < 12 * 60 && ! done(); n ++ ) sim.step( 60 );
+			assert.ok( done(), what );
+			want.clear();
+
+		};
+		const start = ( who, wants ) => {
+
+			for ( const one of who ) {
+
+				one.recent = [];
+				one.action = one.activity = one.path = null;
+				one.wake.due = true;
+				want.set( one.id, wants );
+
+			}
+
+		};
+		// both build the fire, whichever of them does the last of it
+		const { id: fire } = placeFirst( sim, 'campfire' ), site = sim.state.buildings.find( ( b ) => b.id === fire );
+		supply( sim, fire );
+		for ( const one of [ v, w ] ) standAt( sim, one, site, 2 );
+		start( [ v, w ], ( c ) => c.args.place === fire && ( c.does === 'construct' || c.does === 'approach' ) );
+		until( () => m.stageOf( site ) === 'built', 'the fire is built' );
+		for ( const one of [ v, w ] ) {
+
+			const lines = news( one ), doing = lines.indexOf( '我在搭火堆。' ), done = lines.indexOf( '火堆搭好了。' );
+			assert.ok( doing >= 0 && done >= 0, `${ one.name } built it and saw it built (${ lines })` );
+			assert.ok( doing < done, `doing it comes before it is done, for whoever built with him too (${ lines })` );
+
+		}
+		// a marked tree felled
+		const pine = sim.resources.list.find( ( r ) => r.kind === 'pine' ).id;
+		m.mark( sim, pine, 'fell' );
+		start( [ v ], ( c ) => c.args.place === pine && ( c.does === 'harvest' || c.does === 'approach' ) );
+		until( () => ! m.isMarked( sim, pine, 'fell' ), 'the tree is felled' );
+		const felled = news( v ), cut = felled.findIndex( ( line ) => line.startsWith( '我砍倒了一棵松树，砍成了' ) ), mark = felled.findIndex( ( line ) => line === '做了记号的那棵松树砍倒了。' );
+		assert.ok( cut >= 0 && mark >= 0 && cut < mark, `doing it comes before it is done: the tree (${ felled })` );
+		// a fire started
+		site.stored = 0;
+		standAt( sim, v, site, 2 );
+		v.bag = { branch: 2 };
+		start( [ v ], ( c ) => c.args.place === fire && ( c.does === 'fuel' || c.does === 'approach' ) );
+		until( () => site.stored > 0, 'the fire is fed' );
+		const lit = news( v ), fed = lit.findIndex( ( line ) => line.startsWith( '我给火堆添了' ) ), burns = lit.indexOf( '火堆烧起来了。' );
+		assert.ok( fed >= 0 && burns >= 0 && fed < burns, `doing it comes before it is done: the fire (${ lit })` );
+		return 'a fire two built, a marked tree felled, a fire started';
+
+	},
+
 	// why something came to nothing, by what the rules themselves say
 	async reasons( m ) {
 
@@ -776,5 +838,5 @@ const parts = {
 
 await checkParts( {
 	tool: 'verify-memory', faults: FAULTS, parts,
-	files: [ 'sim/Sim.ts', 'sim/agent.ts', 'sim/chat.ts', 'sim/clock.ts', 'sim/mind.ts', 'sim/senses.ts', 'sim/registry.ts', 'sim/marks.ts', 'brain/Reading.ts', 'brain/Remembering.ts', 'brain/Brain.ts' ],
+	files: [ 'sim/Sim.ts', 'sim/agent.ts', 'sim/chat.ts', 'sim/clock.ts', 'sim/mind.ts', 'sim/senses.ts', 'sim/registry.ts', 'sim/marks.ts', 'sim/buildings.ts', 'sim/activities.ts', 'brain/Reading.ts', 'brain/Remembering.ts', 'brain/Brain.ts' ],
 } );

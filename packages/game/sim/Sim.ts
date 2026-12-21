@@ -56,6 +56,9 @@ import './content/index.ts';
 // What happens is emitted as events (events.ts), at the tick it happens, by the rule that makes
 // it: here a landing, a death, a need falling critical and a blueprint placed;
 // the actions' own in actions.ts and the places'. The session takes them (`take`) and hands them on.
+// What the work of a tick brings about (a building built, a fire started, a mark done with) is told
+// after the work itself (`emitResult`): whoever did it is done with it first, whoever built with them
+// too, so they remember the doing before what came of it.
 //
 // Each tick: the weather turns if its turn has come (weather.ts; the sky or the wind shown changing
 // is an event), what was taken from the land grows back where its time has come (resources.ts), the
@@ -136,6 +139,8 @@ export class Sim {
 	private readonly retelling = new Map<EntityId, Agent>();
 	/** what happened since the session last took it, in order */
 	private events: SimEvent[] = [];
+	/** what the work of this tick brought about, until all of it is done; null outside a tick's work */
+	private results: SimEvent[] | null = null;
 	/** each islander's abilities, worked out again on what changes them (abilities.ts), not saved */
 	private readonly abilities = new Map<EntityId, Abilities>();
 	/** the states each islander is in (states.ts), kept to tell when one starts or ends, not saved */
@@ -303,6 +308,7 @@ export class Sim {
 		if ( now.wind !== was.wind ) this.emit( { kind: 'wind', tick: clock.tick, from: was.wind, to: now.wind } );
 		stepResources( this );
 		stepSupplies( this );
+		this.results = [];
 		for ( const v of state.villagers ) {
 
 			v.prev.x = v.pos.x;
@@ -325,6 +331,7 @@ export class Sim {
 			seeStores( this, v );
 
 		}
+		this.tellResults();
 		for ( const v of state.villagers ) seePeople( this, v );
 		if ( this.fatal.size > 0 || state.villagers.some( ( v ) => ageOf( v, state.systems.clock.tick ) >= v.lifespan ) ) this.die();
 		// the marks the tick saw done (a fire fed full)
@@ -390,6 +397,31 @@ export class Sim {
 		if ( names ) event.names = names;
 		this.events.push( event );
 		perceiveEvent( this, event );
+
+	}
+
+	/** Something came of what an islander does: emitted once all of this tick's work is done (see the
+	 * header), at once outside it. */
+	emitResult( event: SimEvent ): void {
+
+		if ( this.results ) this.results.push( event );
+		else this.emit( event );
+
+	}
+
+	private tellResults(): void {
+
+		const results = this.results ?? [];
+		this.results = null;
+		// (whoever else was at work on what is built now is done with it too)
+		for ( const e of results ) if ( e.kind === 'built' ) for ( const v of this.state.villagers ) {
+
+			if ( v.action?.call.tool !== 'do' || ( v.action.call.args as { place?: string } ).place !== e.building ) continue;
+			advanceAction( this, v );
+			stepActivity( this, v );
+
+		}
+		for ( const e of results ) this.emit( e );
 
 	}
 
