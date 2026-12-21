@@ -644,8 +644,8 @@
 		"bamboo": "Bamboo grove"
 	},
 	"way": {
-		"gather": { "name": "Gather", "marked": "Marked for gathering", "by": "{{name}} is gathering here", "gives": "What gathering gives now.", "spent": "Nothing to gather now" },
-		"fell": { "name": "Fell", "marked": "Marked for felling", "by": "{{name}} is felling here", "gives": "What felling gives now.", "spent": "Nothing to fell now" }
+		"gather": { "name": "Gather", "marked": "Marked for gathering", "by": "{{name}} is gathering here", "gives": "Amount that can be gathered now.", "spent": "Nothing to gather now" },
+		"fell": { "name": "Fell", "marked": "Marked for felling", "by": "{{name}} is felling here", "gives": "Amount that can be felled now.", "spent": "Nothing to fell now" }
 	},
 	"card": {
 		"plan": "Today’s plan",
@@ -712,13 +712,13 @@
 		},
 		"cold": {
 			"name": "Too cold",
-			"now": "Works more slowly. Any colder causes [frostbite](freezing).",
+			"now": "Works more slowly. Dropping further causes [frostbite](freezing).",
 			"harm": "[Frostbite](freezing). Works more slowly.",
 			"do": "Recovers when the air warms up."
 		},
 		"hot": {
 			"name": "Too hot",
-			"now": "Moves and works more slowly. Any hotter causes [heatstroke](heatstroke).",
+			"now": "Moves and works more slowly. Rising further causes [heatstroke](heatstroke).",
 			"harm": "[Heatstroke](heatstroke). Moves and works more slowly.",
 			"do": "Recovers when the air cools down."
 		},
@@ -730,7 +730,7 @@
 		"bag": {
 			"light": "Carried items.",
 			"half": "Heavy load: [moves more slowly](loaded).",
-			"full": "Close to the load limit: [moves more slowly](loaded)."
+			"full": "Close to carrying capacity: [moves more slowly](loaded)."
 		},
 		"size": {
 			"name": "Size",
@@ -773,11 +773,11 @@
 		"attribute": {
 			"strength": {
 				"name": "Strength",
-				"what": "Raises carrying capacity and building speed."
+				"what": "Raises carrying capacity and the speed of heavy work."
 			},
 			"dexterity": {
 				"name": "Dexterity",
-				"what": "Raises gathering speed."
+				"what": "Raises the speed of fine work and of gathering branches."
 			},
 			"constitution": {
 				"name": "Constitution",
@@ -785,7 +785,7 @@
 			},
 			"athletics": {
 				"name": "Athletics",
-				"what": "Raises movement speed."
+				"what": "Raises movement speed and the speed of gathering coconuts."
 			},
 			"high": "Above average.",
 			"low": "Below average.",

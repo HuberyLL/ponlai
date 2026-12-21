@@ -204,7 +204,8 @@ Labels are 苍, with wider letter spacing. The declarations and the stacks are i
   names of the world's own things (蓬莱) carry the style, not the sentences. The interface's own
   parts have plain names: 纪事 (the record), 近事 (the day's words), 传音 (the speak bar: only the
   player speaks across the island), 意图 (what an islander means to do).
-- Use one word for one thing everywhere: 健康, 饱食, 水分, 精力, 体温, 移动速度, 工作速度, 负重.
+- Use one word for one thing everywhere: 健康, 饱食, 水分, 精力, 体温, 移动速度, 工作速度, 负重,
+  力气活, 细活.
 - Avoid a number in an explanation that the thing it explains shows already.
 
 ### Button states
