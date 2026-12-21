@@ -14,6 +14,7 @@ import { wordsIn } from '../ui/i18n/catalogue.ts';
 import type { Words } from '../ui/i18n/catalogue.ts';
 import { SOURCE_LOCALE, matchLocale } from '../ui/i18n/locales.ts';
 import type { Reading } from './Brain.ts';
+import { parseModel } from './Waking.ts';
 import type { ToolText } from './Waking.ts';
 
 // What an islander reads, in his own words: what he perceives put into the first person, both ways.
@@ -41,6 +42,9 @@ import type { ToolText } from './Waking.ts';
 //   (events.ts `thought`, `unread`), so a thought reads what the last one did not. What he did in a
 //   thought (his words) belongs to the memory with it. Each thought's news joins the memory as it
 //   was read: his own steps told as one line (LINE_STEPS) are never told together across a thought.
+// - Every model reads the same words. Where one vendor's models go wrong for want of a word in a
+//   tool, the catalogue has that word for them alone (`islander.toolOf.<vendor>`, by the names of
+//   `islander.tool`), read in place of everyone's; no line here knows a model.
 // - The body reads today's plan, all that happened since that plan was made, in the memory's own
 //   sentences, and what he perceives now, word for word the brain's; and one question (Brain.ts),
 //   with every action he can do now by name, going on with the one in hand, or thinking it over.
@@ -916,15 +920,17 @@ class Telling {
 const text = ( description?: string ) => ( { type: 'string', ...description && { description } } );
 const tool = ( description: string, properties: Record<string, unknown> ): ToolText => ( { description, schema: { type: 'object', properties, required: Object.keys( properties ), additionalProperties: false } } );
 
-/** The tools the brain is told of: the same words for every islander of a game. */
-function tools( t: Telling ): Record<string, ToolText> {
+/** The tools the brain is told of: the same words for every islander of a game who thinks with the
+ * same model (its vendor's own few words, see the header). */
+function tools( t: Telling, model = '' ): Record<string, ToolText> {
 
+	const vendor = parseModel( model )?.vendor, say = ( key: string ) => vendor && t.say( `toolOf.${ vendor }.${ key }` ) || t.say( `tool.${ key }` );
 	return {
-		speak: tool( t.say( 'tool.speak' ), { to: { type: 'array', items: { type: 'string' }, minItems: 1, description: t.say( 'tool.speakTo' ) }, words: text( t.say( 'tool.speakWords' ) ) } ),
-		plan: tool( t.say( 'tool.plan' ), { text: text() } ),
-		self_add: tool( t.say( 'tool.selfAdd' ), { text: text() } ),
-		self_change: tool( t.say( 'tool.selfChange' ), { old: text( t.say( 'tool.selfOld' ) ), text: text( t.say( 'tool.selfText' ) ) } ),
-		want: tool( t.say( 'tool.want' ), { text: text() } ),
+		speak: tool( say( 'speak' ), { to: { type: 'array', items: { type: 'string' }, minItems: 1, description: say( 'speakTo' ) }, words: text( say( 'speakWords' ) ) } ),
+		plan: tool( say( 'plan' ), { text: text( say( 'planText' ) ) } ),
+		self_add: tool( say( 'selfAdd' ), { text: text() } ),
+		self_change: tool( say( 'selfChange' ), { old: text( say( 'selfOld' ) ), text: text( say( 'selfText' ) ) } ),
+		want: tool( say( 'want' ), { text: text() } ),
 	};
 
 }
@@ -958,12 +964,12 @@ export const wordsReading: Reading = {
 
 	},
 
-	write( p ) {
+	write( p, model ) {
 
 		const t = new Telling( p ), { memory, news, ...page } = t.pages();
 		const column = ( key: string, text: string ) => `${ t.say( 'column', { title: t.say( `title.${ key }` ), text } ) }\n`;
 		return {
-			tools: tools( t ),
+			tools: tools( t, model ),
 			kept: memory.map( ( line, i ) => i === 0 ? column( 'memory', line ) : `${ line }\n` ),
 			prompt: [
 				...memory.length === 0 ? [ column( 'memory', t.say( 'empty' ) ) ] : [ '' ],

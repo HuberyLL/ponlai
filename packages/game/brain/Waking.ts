@@ -11,18 +11,16 @@
 // (tools/game/model-prices.mjs): a question whose cost could not be told is never asked.
 
 /** the vendors, by the first half of a model's name */
-export const VENDORS = [ 'openai', 'anthropic', 'google' ] as const;
+export const VENDORS = [ 'openai', 'anthropic', 'google', 'deepseek' ] as const;
 export type Vendor = typeof VENDORS[ number ];
 
-/** the language model an islander thinks with when none is named for it (types.ts Mind `model`) */
-export const DEFAULT_MODEL = 'anthropic:claude-sonnet-5-5';
-
 /** the models the player may choose for the whole island, by the id the settings menu names them
- * by (`front.option.model.<id>`), DEFAULT_MODEL among them */
+ * by (`front.option.model.<id>`) */
 export const MODELS: Readonly<Record<string, string>> = {
-	'claude-sonnet': DEFAULT_MODEL,
+	'claude-sonnet': 'anthropic:claude-sonnet-5-5',
 	'claude-haiku': 'anthropic:claude-haiku-5-5',
 	'claude-opus': 'anthropic:claude-opus-5-5',
+	'deepseek-flash': 'deepseek:deepseek-flash',
 	'gpt-luna': 'openai:gpt-6-luna',
 	'gpt-terra': 'openai:gpt-6.1-terra',
 	'gpt-sol': 'openai:gpt-6.2-sol',
@@ -35,6 +33,17 @@ export const MODELS: Readonly<Record<string, string>> = {
 /** the ids of MODELS that would be a paid tier's: not offered to the player (a development build
  * offers them, ../LiveMinds.ts) */
 export const PAID_MODELS: readonly string[] = [ 'claude-opus' ];
+
+/** the game's own choice of MODELS, by id: the first that there is a key for */
+export const DEFAULTS: readonly string[] = [ 'claude-sonnet', 'deepseek-flash' ];
+
+/** The model (an id of MODELS) of an islander for whom none is chosen: the first of DEFAULTS that
+ * can be asked, as `can` tells of an id, or the first of all where none can or nobody knows. */
+export function defaultChoice( can: ( id: string ) => boolean = () => true ): string {
+
+	return DEFAULTS.find( can ) ?? DEFAULTS[ 0 ];
+
+}
 
 /** A model's vendor and its own name, or null when the name is not 'vendor:name' of a vendor here. */
 export function parseModel( name: string ): { vendor: Vendor; model: string } | null {

@@ -722,10 +722,10 @@ what it is.
   barely seen; on an HDR load then a mark at the peak set on a bright square, the peak raised until
   the mark is lost in it. 返回 puts back what it found.
 - 岛民思考用的模型 is the language model every islander without one of their own thinks with, by
-  its product name: those the server the page came from has a key for, Claude Sonnet the default;
-  Claude Opus only in a development build.
-  Where the page plays with the stand-in it reads as off. A model chosen that the server has no key
-  for falls back to the default.
+  its product name: those the server the page came from has a key for, Claude Sonnet the default, or
+  DeepSeek Flash where there is no key for it; Claude Opus only in a development build. Where the page
+  plays with the stand-in it reads as off. A model chosen that the server has no key for falls back
+  to the default, and the row names the one they think with.
 - 界面缩放 scales the interface in play only, so the menu that sets it stays still under the hand.
 - Keys: Q/E turn the pages, ↑/↓ between rows and on to the foot, ←/→ change the row's value, Enter
   takes, Esc goes back. Closing the menu gives the focus back to the choice that opened it.

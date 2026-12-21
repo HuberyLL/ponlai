@@ -12,7 +12,7 @@ import { parseEnv } from 'node:util';
 import { ROOT } from '../kit/root.mjs';
 
 /** whose key each name holds */
-export const KEY_NAMES = { jev: 'TYPESAFE_API_KEY', openai: 'OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY', google: 'GOOGLE_GENERATIVE_AI_API_KEY' };
+export const KEY_NAMES = { jev: 'TYPESAFE_API_KEY', openai: 'OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY', google: 'GOOGLE_GENERATIVE_AI_API_KEY', deepseek: 'DEEPSEEK_API_KEY' };
 
 // the main checkout's root, asked of git once (a server reads the keys for every question)
 let mainRoot = null;

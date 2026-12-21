@@ -16,6 +16,9 @@
 //   (Game `wantsPaused`), never the simulation's own.
 // - forget: what the islanders of a game read and answered is forgotten with a new game or a load,
 //   an answer to the game before that comes later included.
+// - own: with nothing chosen the islanders think with Sonnet where the server has a key for it, and
+//   with DeepSeek where it has none; so does one whose choice has no key. Minds down from the
+//   start come up with what there is a key for once the server says.
 // - paid: a paid tier's models are offered and chosen only where the host says.
 // - build: what only the dev server may run (DEV_ONLY: the minds' panel, the scripted minds, which
 //   would ask nothing of a model but whose script and lines are no player's) is imported only under
@@ -54,8 +57,12 @@ const FAULTS = [
 	[ 'pause', 'front/Front.ts', 'this.heldPause = game.wantsPaused;', 'this.heldPause = game.sim.paused;', /reads the player's pause/ ],
 	[ 'forget', 'LiveMinds.ts', 'if ( era !== this.era ) return;', '', /game before/ ],
 	[ 'forget', 'LiveMinds.ts', 'this.told.clear();', '', /forgotten/ ],
-	[ 'paid', 'LiveMinds.ts', '( this.options.paid || ! PAID_MODELS.includes( id ) )', 'true', /paid tier/ ],
-	[ 'paid', 'LiveMinds.ts', 'if ( ! this.options.paid && PAID_MODELS.includes( id ) ) return DEFAULT_MODEL;', '', /paid tier/ ],
+	[ 'paid', 'LiveMinds.ts', 'offered.models.includes( MODELS[ id ] ) && ( this.options.paid || ! PAID_MODELS.includes( id ) )', 'offered.models.includes( MODELS[ id ] )', /paid tier/ ],
+	[ 'paid', 'LiveMinds.ts', '&& ( this.options.paid || ! PAID_MODELS.includes( id ) ) && can( id )', '&& can( id )', /paid tier/ ],
+	[ 'own', 'brain/Waking.ts', '[ \'claude-sonnet\', \'deepseek-flash\' ]', '[ \'deepseek-flash\', \'claude-sonnet\' ]', /Sonnet is the game's own/ ],
+	[ 'own', 'brain/Waking.ts', 'DEFAULTS.find( can ) ?? DEFAULTS[ 0 ]', 'DEFAULTS[ 0 ]', /DeepSeek without a key/ ],
+	[ 'own', 'LiveMinds.ts', ' && can( id ) ? id', ' ? id', /DeepSeek without a key/ ],
+	[ 'own', 'LiveMinds.ts', 'this.offered = offered ?? this.offered;\n				return', 'return', /what there is a key for/ ],
 	[ 'build', 'Game.ts', 'if ( import.meta.env.DEV && context.params.has( \'scriptedMinds\' ) )', 'if ( ( import.meta.env.DEV || context.params.has( \'debug\' ) ) && context.params.has( \'scriptedMinds\' ) )', /ScriptedMinds/ ],
 	[ 'build', 'GameDebug.ts', 'if ( import.meta.env.DEV && ! this.minds && on ) {', 'if ( ! this.minds && on ) {', /MindsPanel/ ],
 ];
@@ -291,6 +298,33 @@ const parts = {
 
 		}
 		return `${ DEV_ONLY.map( ( [ , module ] ) => module ).join( ', ' ) } imported only under the dev server's switch`;
+
+	},
+
+	own: async ( r ) => {
+
+		const DEEPSEEK = 'deepseek:deepseek-flash', SONNET = 'anthropic:claude-sonnet-5-5', standard = r.defaultChoice();
+		const withKeys = ( ...models ) => ( { status: 200, json: { jev: true, models } } );
+		const think = async ( offered, chosen = standard ) => {
+
+			const { minds } = live( r, { offered, decide: DECIDED, write: DECIDED, check: OK }, { chosen: () => chosen } );
+			await settle();
+			return [ minds.model(), minds.choice(), minds.choices() ];
+
+		};
+		assert.deepEqual( await think( withKeys( DEEPSEEK, SONNET ) ), [ SONNET, 'claude-sonnet', [ 'claude-sonnet', 'deepseek-flash' ] ], 'with nothing chosen, Sonnet is the game\'s own' );
+		assert.deepEqual( await think( withKeys( DEEPSEEK ) ), [ DEEPSEEK, 'deepseek-flash', [ 'deepseek-flash' ] ], 'and DeepSeek without a key for it, which the menu names' );
+		assert.equal( ( await think( withKeys( DEEPSEEK, SONNET ), 'deepseek-flash' ) )[ 0 ], DEEPSEEK, 'DeepSeek where the player chose it' );
+		assert.equal( ( await think( withKeys( DEEPSEEK, SONNET ), 'gpt-sol' ) )[ 0 ], SONNET, 'a choice there is no key for: the game\'s own' );
+		// a server that was not there at first, and has no key for Sonnet
+		const routes = { offered: BUSY( 'x' ), decide: DECIDED, write: BUSY( SONNET ), check: ( { model } ) => model === DEEPSEEK ? OK : BUSY( model ) };
+		const { minds } = live( r, routes, { chosen: () => standard } );
+		for ( let n = 0; n < r.OUTAGE_AFTER; n ++ ) await fails( () => minds.write( { ...WRITE, model: minds.model() } ) );
+		assert.equal( minds.down?.why, 'unreachable' );
+		routes.offered = withKeys( DEEPSEEK );
+		await until( () => minds.down === null, 'minds down from the start come up with what there is a key for' );
+		assert.equal( minds.model(), DEEPSEEK );
+		return 'Sonnet where there is a key for it, else DeepSeek; down from the start, up with what there is a key for';
 
 	},
 

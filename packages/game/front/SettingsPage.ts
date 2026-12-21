@@ -52,6 +52,9 @@ export interface SettingsContext {
 	 * development server has a key for: Game.ts `minds`); null where the islanders do not think with
 	 * them (the stand-in, a page before any world) or the server has not said */
 	models(): readonly string[] | null;
+	/** the model they think with now, one the player chose or, without a key for that, the game's own;
+	 * null where they think with none */
+	model(): string | null;
 	/** back to the screen the menu was opened from */
 	close(): void;
 	/** where a reload opens: the screen's own place */
@@ -324,9 +327,10 @@ export class SettingsPage {
 		if ( hdr && ! graphics.hdr.display && ! graphics.hdr.on ) return;
 		if ( s.kind === 'choice' ) {
 
-			// (the models: those offered now, the one chosen among them; none offered, the one chosen, dimmed)
-			const model = s.id === 'model', offered = () => s.choices.filter( ( c ) => c === player.choice( s.id ) || this.context.models()?.includes( c ) );
-			return this.addStepper( page, s.id, () => ( model ? offered() : s.choices ).map( ( c ) => ( { id: c, words: choiceOf( s.id, c ) } ) ), () => player.choice( s.id ), ( c ) => {
+			// (the models: those offered now, the one they think with among them; none offered, that one, dimmed)
+			const model = s.id === 'model', current = () => model && this.context.model() || player.choice( s.id );
+			const offered = () => s.choices.filter( ( c ) => c === current() || this.context.models()?.includes( c ) );
+			return this.addStepper( page, s.id, () => ( model ? offered() : s.choices ).map( ( c ) => ( { id: c, words: choiceOf( s.id, c ) } ) ), current, ( c ) => {
 
 				player.set( s.id, c );
 				if ( s.id === 'hdr' ) this.askHdrReload();

@@ -3,7 +3,7 @@ import type { EntityId } from '../sim/types.ts';
 import { JEV } from './Jev.ts';
 import type { Decide, Decided, DecideRequest } from './Jev.ts';
 import { ModelError } from './ModelError.ts';
-import { DEFAULT_MODEL } from './Waking.ts';
+import { MODELS, defaultChoice } from './Waking.ts';
 import type { Write, WriteRequest, Written } from './Waking.ts';
 import { GO_ON, THINK } from './Reading.ts';
 
@@ -19,7 +19,7 @@ import { GO_ON, THINK } from './Reading.ts';
 //   nothing new since, need not again (Reading.ts, `ask.next`). The rules never choose for it and
 //   weigh no option above another.
 // - The brain is the language model (Models.ts; each islander's own: types.ts Mind `model`, else
-//   the one the player chose for the island (BrainOptions `model`), else the game's DEFAULT_MODEL).
+//   the one the player chose for the island (BrainOptions `model`), else the game's own (Waking.ts `defaultChoice`)).
 //   It thinks when the body chooses to, or when the player speaks to the islander (sim/chat.ts),
 //   and answers with calls of its tools: speak, write today's plan, add or change a sentence of how
 //   it sees itself, write its dream; several, or none. It never moves the body: what it means the
@@ -41,8 +41,9 @@ const LONGEST_WAIT = 30_000;
 export interface Reading {
 	/** the body's question, and its options' names with their ids (an action's, GO_ON or THINK) */
 	decide( p: Perception ): { request: DecideRequest; ids: ReadonlyMap<string, string> };
-	/** everything the brain reads, and its tools */
-	write( p: Perception ): Omit<WriteRequest, 'model'>;
+	/** everything the brain reads, and its tools, in the words of the model asked (a few of a tool's
+	 * may be its vendor's own; without a model, the words of all) */
+	write( p: Perception, model?: string ): Omit<WriteRequest, 'model'>;
 	/** the calls the brain made, as the game's (sim/agent.ts TOOLS); a call of a tool it was not
 	 * offered is left out */
 	calls( p: Perception, calls: Written[ 'calls' ] ): ToolCall[];
@@ -57,7 +58,7 @@ export interface BrainOptions {
 	write: Write;
 	reading: Reading;
 	/** the language model of an islander who has none of their own (types.ts Mind `model`), read at
-	 * each thought: the one the player chose for the island; DEFAULT_MODEL without it */
+	 * each thought: the one the player chose for the island; the game's own without it */
 	model?(): string;
 	/** told of every answer as it comes, before it is acted on (for a recording) */
 	asked?( who: EntityId, line: 'choice' | 'mind', told: Told ): void;
@@ -87,7 +88,7 @@ export class Brain implements Agent {
 
 	async think( p: Perception, who: EntityId ): Promise<ToolCall[]> {
 
-		const model = p.mind.model || this.options.model?.() || DEFAULT_MODEL, read = this.options.reading.write( p );
+		const model = p.mind.model || this.options.model?.() || MODELS[ defaultChoice() ], read = this.options.reading.write( p, model );
 		const { calls, text, usage, dollars } = await this.ask( model, () => this.options.write( { model, ...read } ) );
 		this.options.asked?.( who, 'mind', { model, read, said: { calls, text }, usage, ...dollars !== undefined && { dollars } } );
 		return this.options.reading.calls( p, calls );

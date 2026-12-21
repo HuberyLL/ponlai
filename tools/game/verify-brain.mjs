@@ -22,7 +22,8 @@
 //   with and one he is doing.
 // - page: the brain reads its six things under their titles in their order and nothing before them,
 //   each told as empty with nothing in it; what he can do as one sentence; the five tools and no
-//   other, each by its own words, the same for everyone; who he is a row each, then what he is good
+//   other, each by its own words, the same for everyone; DeepSeek's models alone are told to write
+//   the plan as one paragraph, and read nothing else of their own; who he is a row each, then what he is good
 //   and bad at in one sentence, which is told first of how he sees himself, changes as he ages and
 //   is out of his tools' reach.
 // - body: the body reads the plan word for word, first, and one question with nothing before or
@@ -51,7 +52,9 @@
 // - asking: the body's answer is an action's id, thinking, or going on; a name not on the list
 //   chooses nothing; a model that fails is held back longer each time and at once forgiven.
 // - keys: a key is in its request's header and nowhere else: in no answer, no error, nothing told to
-//   a recording, for each vendor and whatever the vendor's refusal quotes. What a waking reads begins
+//   a recording, for each vendor and whatever the vendor's refusal quotes. DeepSeek's models are
+//   asked to think, as much as they do by themselves, and the others little; what they thought is
+//   neither told nor kept. An answer that broke off is a failure that waiting may mend. What a waking reads begins
 //   the same from one moment to another, its beginnings marked for the vendor that has to be told,
 //   and no word of ours stands before it.
 // - server: the development server's side (brain/Server.ts) refuses a request without the page's
@@ -96,11 +99,14 @@ const FAULTS = [
 	[ 'page', 'brain/Reading.ts', '( [ \'now\', \'actions\', \'self\', \'dream\', \'plan\' ] as const )', '( [ \'now\', \'self\', \'actions\', \'dream\', \'plan\' ] as const )', /in their order/ ],
 	[ 'page', 'brain/Reading.ts', 'dream: mind.dream || empty', 'dream: mind.dream', /told as empty/ ],
 	[ 'page', 'brain/Reading.ts', 'actions: this.actions(), self', 'actions: [ ...this.options().named.keys() ].join( \'\\n\' ), self', /one sentence/ ],
-	[ 'page', 'brain/Reading.ts', '		want: tool( t.say( \'tool.want\' ), { text: text() } ),', '		want: tool( t.say( \'tool.want\' ), { text: text() } ), choose: tool( \'\', {} ),', /five tools/ ],
+	[ 'page', 'brain/Reading.ts', '		want: tool( say( \'want\' ), { text: text() } ),', '		want: tool( say( \'want\' ), { text: text() } ), choose: tool( \'\', {} ),', /five tools/ ],
 	[ 'page', 'brain/Reading.ts', 'sees = [ this.build(), ...mind.self ]', 'sees = [ ...mind.self, this.build() ]', /first of how he sees himself/ ],
 	[ 'page', 'brain/Reading.ts', 'strong.length > weak.length ?', 'strong.length < weak.length ?', /good and bad at/ ],
 	[ 'page', 'brain/Reading.ts', '`build.${ i > 0 ? \'also.\' : \'\' }${ id }.${ grade }`', '`build.${ id }.${ grade }`', /good and bad at/ ],
 	[ 'page', 'brain/Reading.ts', '[ 46, \'\' ]', '[ 46, \'less\' ]', /good and bad at/ ],
+	[ 'page', 'brain/Reading.ts', 'vendor && t.say( `toolOf.${ vendor }.${ key }` ) || t.say( `tool.${ key }` )', 't.say( `tool.${ key }` )', /one paragraph/ ],
+	[ 'page', 'brain/Reading.ts', '`toolOf.${ vendor }.${ key }`', '`toolOf.deepseek.${ key }`', /no other model/ ],
+	[ 'page', 'brain/Brain.ts', 'this.options.reading.write( p, model )', 'this.options.reading.write( p )', /one paragraph/ ],
 	[ 'body', 'brain/Reading.ts', '{ [ t.say( \'ask.plan\' ) ]: plan,', '{ [ t.say( \'ask.plan\' ) ]: t.say( \'empty\' ),', /plan word for word/ ],
 	[ 'body', 'brain/Reading.ts', 'instructions: t.say( \'ask.next\' )', 'instructions: `${ p.self.name } ${ t.say( \'ask.next\' ) }`', /nothing before or after/ ],
 	[ 'body', 'brain/Reading.ts', '( name ) => [ name, null ]', '( name ) => [ name, name ]', /no option has a note/ ],
@@ -132,14 +138,21 @@ const FAULTS = [
 	[ 'telling', 'brain/Reading.ts', 'place: this.place( place, kind === \'deliver\' ), items: into || out } )', 'place: this.place( place ), items: this.item( Object.keys( moved )[ 0 ] ?? \'\' ) } )', /with its numbers/ ],
 	[ 'telling', 'brain/Reading.ts', 'this.frozen = e.names;', 'this.frozen = undefined;', /reads the same once the site/ ],
 	[ 'telling', 'sim/Sim.ts', '		if ( names ) event.names = names;\n', '', /reads the same once the site/ ],
-	[ 'telling', 'brain/Reading.ts', 'speak: tool( t.say( \'tool.speak\' ), {', 'speak: tool( `${ t.say( \'tool.speak\' ) }${ [ ...t.persons().keys() ] }`, {', /tools are the same/ ],
+	[ 'telling', 'brain/Reading.ts', 'speak: tool( say( \'speak\' ), {', 'speak: tool( `${ say( \'speak\' ) }${ [ ...t.persons().keys() ] }`, {', /tools are the same/ ],
 	[ 'telling', 'brain/Reading.ts', 'this.say( \'self.age\', { age: self.age } )', 'this.say( \'self.age\', { age: 1 } )', /his age is told/ ],
 	[ 'asking', 'brain/Brain.ts', 'return id === THINK ? { mind: \'think\' } : id === GO_ON', 'return id === GO_ON', /thinking chosen/ ],
 	[ 'asking', 'brain/Brain.ts', 'this.failures.delete( model );', '', /forgiven/ ],
-	[ 'keys', 'brain/Reading.ts', 'speak: tool( t.say( \'tool.speak\' ), {', 'speak: tool( t.now(), {', /begins the same/ ],
+	[ 'keys', 'brain/Reading.ts', 'speak: tool( say( \'speak\' ), {', 'speak: tool( t.now(), {', /begins the same/ ],
 	[ 'keys', 'brain/Models.ts', 'kept.length - 1 - LOOK_BACK, ', '', /marked to be kept/ ],
 	[ 'keys', 'brain/Models.ts', 'text, ...marked.has( i ) && KEPT', 'text', /marked to be kept/ ],
 	[ 'keys', 'brain/Models.ts', ', baseURL: ADDRESSES.anthropic', '', /a key goes to elsewhere/ ],
+	[ 'keys', 'brain/Models.ts', '{ thinking: { type: \'enabled\' as const } }', '{ thinking: { type: \'disabled\' as const } }', /asked to think/ ],
+	[ 'keys', 'brain/Models.ts', '...THINKING[ named.vendor ],', '...THINKING[ named.vendor ], reasoning: \'low\' as const,', /as much as it does by itself/ ],
+	[ 'keys', 'brain/Models.ts', 'const LITTLE = { reasoning: \'low\' as const };', 'const LITTLE = {};', /think little/ ],
+	[ 'keys', 'brain/Models.ts', 'google: LITTLE,', 'google: {},', /think little/ ],
+	[ 'keys', 'brain/Models.ts', 'finishReason === \'error\' || ', '', /broke off/ ],
+	[ 'keys', 'brain/Models.ts', ' && ! toolCalls.some( ( call ) => ! call.invalid )', '', /whole call/ ],
+	[ 'keys', 'brain/Models.ts', ' || finishReason === \'length\' && ! toolCalls.some( ( call ) => ! call.invalid )', '', /broke off/ ],
 	[ 'server', 'brain/Server.ts', 'if ( header !== \'1\' || ! sameOrigin', 'if ( ! sameOrigin', /without the page's header/ ],
 	[ 'server', 'brain/Server.ts', 'if ( route !== \'decide\' && ! hasPrice( model ) )', 'if ( false )', /without a price is not asked/ ],
 	[ 'server', 'brain/Server.ts', 'if ( site !== undefined ) return site === \'same-origin\';', 'if ( site !== undefined ) return true;', /another origin is refused/ ],
@@ -153,6 +166,8 @@ const FAULTS = [
 ];
 
 const LOCALES = [ 'zh-CN', 'en' ];
+/** the vendor whose models have words of their own, and one that has none */
+const DEEPSEEK = 'deepseek:deepseek-flash', SONNET = 'anthropic:claude-sonnet-5-5';
 /** what the islanders never read, in each language */
 const NEVER = { 'zh-CN': /游戏|角色|扮演|玩家|助手|模型|输出|你/, en: /\b(game|role|play(er|ing)?|assistant|model|output|your?)\b/i };
 const CJK = /[㐀-鿿]/;
@@ -210,7 +225,7 @@ const parts = {
 			const numbered = language === 'en' ? new RegExp( `\\b(${ kinds.join( '|' ) }) \\d`, 'i' ) : /·/;
 			const look = ( p ) => {
 
-				const decide = r.wordsReading.decide( p ).request, write = r.wordsReading.write( p );
+				const decide = r.wordsReading.decide( p ).request, write = r.wordsReading.write( p, DEEPSEEK );
 				// (what was said and written is someone's own, whatever is in it)
 				let all = [ ...Object.entries( decide.state ).flat(), ...Object.values( decide.questions ).flatMap( ( q ) => [ q.instructions, ...Object.entries( q.criteria ).flat() ] ), ...write.kept, write.prompt, ...JSON.stringify( write.tools ).matchAll( /"description":"((?:[^"\\]|\\.)*)"/g ).map( ( m ) => m[ 1 ].replaceAll( '\\"', '"' ) ) ].filter( Boolean ).join( '\n' );
 				for ( const words of spoken ) all = all.replaceAll( `“${ words }”`, '' ).replaceAll( `"${ words }"`, '' ).replaceAll( words, '' );
@@ -341,6 +356,23 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 			self_change: [ say( 'tool.selfChange' ), `old: ${ say( 'tool.selfOld' ) }`, `text: ${ say( 'tool.selfText' ) }` ],
 			want: [ say( 'tool.want' ), 'text: ' ],
 		}, 'the five tools and no other, by their own words' );
+		// the words one vendor's models have of their own, as the brain asks each model
+		for ( const [ language, paragraph ] of [ [ 'zh-CN', '写成一段话' ], [ 'en', 'written as one paragraph' ] ] ) {
+
+			const seen = { ...r.perceive( sim, a ), language }, asked = {};
+			const brain = new r.Brain( { decide: null, reading: r.wordsReading, write: async ( { model, ...request } ) => {
+
+				asked[ model ] = request;
+				return { calls: [], text: '', usage: {} };
+
+			} } );
+			for ( const model of Object.values( r.MODELS ) ) await brain.think( { ...seen, mind: { ...seen.mind, model } }, a.id );
+			const all = r.wordsReading.write( seen ), own = structuredClone( all );
+			own.tools.plan.schema.properties.text.description = paragraph;
+			assert.deepEqual( asked[ DEEPSEEK ], own, `DeepSeek's models are told to write the plan as one paragraph, and read nothing else of their own (${ language })` );
+			for ( const model of Object.values( r.MODELS ) ) if ( r.parseModel( model ).vendor !== 'deepseek' ) assert.deepEqual( asked[ model ], all, `no other model reads it (${ model }, ${ language })` );
+
+		}
 		// who he is: rows, then what he is good and bad at, in one sentence, then what he wrote
 		const p = r.perceive( sim, a ), self = ( language, attributes ) => section( r, read( { ...p, language, self: { ...p.self, attributes: { strength: 50, constitution: 50, athletics: 50, dexterity: 50, ...attributes } } } ), 'self', language );
 		for ( const [ attributes, zh, en ] of [
@@ -712,13 +744,13 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 	keys: async ( r ) => {
 
 		// an address the environment names is not where a key goes
-		for ( const vendor of [ 'OPENAI', 'ANTHROPIC', 'GOOGLE' ] ) process.env[ `${ vendor }_BASE_URL` ] = 'https://elsewhere.invalid/v1';
+		for ( const vendor of [ 'OPENAI', 'ANTHROPIC', 'GOOGLE', 'DEEPSEEK' ] ) process.env[ `${ vendor }_BASE_URL` ] = 'https://elsewhere.invalid/v1';
 		const KEY = 'sk-planted-0123456789', { sim } = story( r, 'zh-CN' ), [ a ] = sim.state.villagers, p = r.perceive( sim, a ), told = [];
 		let reply = null, headers = '', elsewhere = null, sent = '';
 		// a network that answers what it is told to, quoting the key as a refusal may
 		const fetch = async ( url, init ) => {
 
-			if ( ! [ 'api.typesafe.ai', 'api.openai.com', 'api.anthropic.com', 'generativelanguage.googleapis.com' ].includes( new URL( url ).host ) ) elsewhere = new URL( url ).host;
+			if ( ! [ 'api.typesafe.ai', 'api.openai.com', 'api.anthropic.com', 'generativelanguage.googleapis.com', 'api.deepseek.com' ].includes( new URL( url ).host ) ) elsewhere = new URL( url ).host;
 			headers = JSON.stringify( [ ...new Headers( init.headers ) ] );
 			sent = String( init.body );
 			assert.ok( ! String( init.body ).includes( KEY ), 'a request\'s body holds the key' );
@@ -726,7 +758,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 			return new Response( JSON.stringify( reply.body ), { status: reply.status, headers: { 'content-type': 'application/json', 'x-echo': KEY } } );
 
 		};
-		const write = r.models( { keys: { openai: KEY, anthropic: KEY, google: KEY }, fetch } );
+		const write = r.models( { keys: { openai: KEY, anthropic: KEY, google: KEY, deepseek: KEY }, fetch } );
 		const brain = new r.Brain( { decide: r.jev( { key: KEY, fetch } ), write, reading: r.wordsReading, asked: ( ...x ) => told.push( x ) } );
 		const failed = async ( ask ) => {
 
@@ -750,7 +782,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 			}
 
 		};
-		const asks = [ () => brain.choose( p, a.id ), ...[ 'openai:m', 'anthropic:claude-haiku-5-5', 'google:m' ].map( ( model ) => () => brain.think( { ...p, mind: { ...p.mind, model } }, a.id ) ) ];
+		const asks = [ () => brain.choose( p, a.id ), ...[ 'openai:m', 'anthropic:claude-haiku-5-5', 'google:m', DEEPSEEK ].map( ( model ) => () => brain.think( { ...p, mind: { ...p.mind, model } }, a.id ) ) ];
 		for ( const ask of asks ) {
 
 			for ( const status of [ 401, 500 ] ) {
@@ -773,6 +805,41 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		reply = { status: 200, body: { id: 'm', type: 'message', role: 'assistant', model: 'm', content: [ { type: 'tool_use', id: 't', name: 'speak', input: { to: [ p.called.player ], words: 'x' } } ], stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 5, output_tokens: 1 } } };
 		assert.deepEqual( await brain.think( { ...p, mind: { ...p.mind, model: 'anthropic:claude-haiku-5-5' } }, a.id ), [ { tool: 'speak', args: { to: [ 'player' ], words: 'x' } } ] );
 		assert.equal( told.length, 2 );
+		// how much each vendor's models are asked to think, and an answer of one that thought
+		const answer = reply;
+		reply = null;
+		for ( const model of Object.values( r.MODELS ).filter( ( name ) => name !== DEEPSEEK ) ) {
+
+			await failed( () => brain.think( { ...p, mind: { ...p.mind, model } }, a.id ) );
+			const { output_config, reasoning, generationConfig } = JSON.parse( sent );
+			assert.equal( output_config?.effort ?? reasoning?.effort ?? generationConfig?.thinkingConfig?.thinkingLevel, 'low', `${ model } is asked to think little` );
+
+		}
+		reply = answer;
+		await brain.think( { ...p, mind: { ...p.mind, model: SONNET } }, a.id );
+		reply = { status: 200, body: { id: 'm', object: 'chat.completion', created: 1, model: 'deepseek-flash', choices: [ { index: 0, finish_reason: 'tool_calls', message: { role: 'assistant', content: 'aside', reasoning_content: 'THOUGHT', tool_calls: [ { id: 't', type: 'function', function: { name: 'speak', arguments: JSON.stringify( { to: [ p.called.player ], words: 'x' } ) } }, { id: 'u', type: 'function', function: { name: 'look', arguments: '{}' } } ] } } ], usage: { prompt_tokens: 100, completion_tokens: 30, total_tokens: 130, prompt_cache_hit_tokens: 60, prompt_cache_miss_tokens: 40, completion_tokens_details: { reasoning_tokens: 20 } } } };
+		assert.deepEqual( await brain.think( { ...p, mind: { ...p.mind, model: DEEPSEEK } }, a.id ), [ { tool: 'speak', args: { to: [ 'player' ], words: 'x' } } ], 'a call of a tool there is none of is as if it had never been' );
+		const body = JSON.parse( sent ), [ , , last ] = told.at( - 1 );
+		assert.deepEqual( body.thinking, { type: 'enabled' }, 'DeepSeek\'s model is asked to think' );
+		assert.ok( ! ( 'reasoning_effort' in body ), 'as much as it does by itself' );
+		assert.ok( body.messages.length === 1 && body.messages[ 0 ].role === 'user' && ! JSON.stringify( body.messages ).includes( 'reasoning_content' ), 'one message, with no turn of the model\'s before it whose thinking it would want back' );
+		assert.equal( body.messages[ 0 ].content, ( ( w ) => w.kept.join( '' ) + w.prompt )( r.wordsReading.write( p ) ), 'the page as one text, word for word' );
+		assert.deepEqual( last.usage, { input: 40, cached: 60, stored: 0, output: 30 }, 'what it read afresh, what from the cache, and what it wrote, its thinking included' );
+		assert.ok( last.said.text === 'aside' && ! JSON.stringify( last ).includes( 'THOUGHT' ), 'what it thought is not kept' );
+		// an answer that broke off: before a call was whole, a failure; after one, that call is made
+		const [ choice ] = reply.body.choices, [ whole ] = choice.message.tool_calls, broken = { ...whole, id: 'v', function: { name: 'plan', arguments: '{"text":"x' } };
+		const off = ( finish_reason, tool_calls ) => reply = { status: 200, body: { ...reply.body, choices: [ { ...choice, finish_reason, message: { ...choice.message, tool_calls } } ] } };
+		const deepseek = () => brain.think( { ...p, mind: { ...p.mind, model: DEEPSEEK } }, a.id );
+		for ( const [ reason, calls ] of [ [ 'insufficient_system_resource', undefined ], [ 'length', undefined ], [ 'length', [ broken ] ] ] ) {
+
+			off( reason, calls );
+			const error = await failed( deepseek );
+			assert.ok( error instanceof r.ModelError && error.status === null && ! error.permanent && /broke off/.test( error.message ), `an answer that broke off (${ reason }) is a failure that waiting may mend: ${ error.message }` );
+
+		}
+		off( 'length', [ whole ] );
+		assert.equal( ( await deepseek().catch( () => [] ) ).length, 1, 'a whole call before the end is made' );
+		reply = { status: 200, body: { id: 'm', type: 'message', role: 'assistant', model: 'm', content: [], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 5, output_tokens: 1 } } };
 		// what is read again costs little: the same beginning at another moment, its beginnings marked:
 		// what he remembers (its last block, and one far enough before it that a waking after many more
 		// lines still finds the mark); never what changes
@@ -800,7 +867,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		assert.equal( after.text, before.text, 'what a waking reads begins the same from one moment to another' );
 		assert.deepEqual( after.marks, [ after.last - 16, after.last - 1 ], 'what stays the same is marked to be kept, and what changes is not' );
 		assert.ok( ! JSON.stringify( told ).includes( KEY ), 'a recording holds the key' );
-		return 'the decision model and three vendors, each refused twice and cut off once, quoting the key';
+		return 'the decision model and four vendors, each refused twice and cut off once, quoting the key';
 
 	},
 

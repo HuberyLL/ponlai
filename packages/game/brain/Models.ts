@@ -1,4 +1,5 @@
 import { createAnthropic } from '@ai-sdk/anthropic';
+import { createDeepSeek } from '@ai-sdk/deepseek';
 import { createGoogle } from '@ai-sdk/google';
 import { createOpenAI } from '@ai-sdk/openai';
 import { generateText, jsonSchema, tool } from 'ai';
@@ -7,7 +8,7 @@ import { ModelError } from './ModelError.ts';
 import { VENDORS, parseModel } from './Waking.ts';
 import type { Vendor, Write } from './Waking.ts';
 
-// The language models' client: one waking put to any of three vendors' models, through one library.
+// The language models' client: one waking put to any of four vendors' models, through one library.
 //
 // The one place a language model is called, through the AI SDK (https://ai-sdk.dev), which speaks
 // to every vendor alike. A model is named by its vendor and its own name (Waking.ts, which holds
@@ -21,12 +22,17 @@ import type { Vendor, Write } from './Waking.ts';
 //   one from the environment; an error is told as ModelError.ts tells it.
 // - It asks once (`maxRetries: 0`): a failed question is asked again with what is perceived then
 //   (Brain.ts), never as it was.
-// - The models think little before they speak (EFFORT): a waking is a moment, and the world goes on
-//   meanwhile.
+// - The models think little before they speak (THINKING): a waking is a moment, and the world goes
+//   on meanwhile. DeepSeek's think as much as they do by themselves: we found that without thinking,
+//   or with little, they speak and stop there, and seldom write today's plan. What a model thought
+//   is not kept: DeepSeek wants it back with the model's earlier turns
+//   (https://api-docs.deepseek.com/guides/thinking_mode), and a waking has none.
+// - An answer that broke off (the vendor ran out of room for it, or it reached WRITES_MOST with no
+//   call whole) is a failure, never a thought with nothing to say.
 //
 // - What a waking reads goes from what stays the same to what is new, and a vendor keeps the
-//   beginnings it has read and charges less to read them again. Anthropic has to be told where a
-//   beginning worth keeping ends (KEPT:
+//   beginnings it has read and charges less to read them again, most of them unasked. Anthropic has
+//   to be told where a beginning worth keeping ends (KEPT:
 //   https://platform.claude.com/docs/en/build-with-claude/prompt-caching), at most four places, and
 //   it finds one kept before only at a block boundary within twenty blocks of a mark. So the page
 //   goes from `kept`, each islander's own beginning that only grows (what he remembers, a block a
@@ -40,8 +46,10 @@ import type { Vendor, Write } from './Waking.ts';
 // development dependencies and no build ships them.
 
 /** where each vendor is asked */
-const ADDRESSES: Readonly<Record<Vendor, string>> = { openai: 'https://api.openai.com/v1', anthropic: 'https://api.anthropic.com/v1', google: 'https://generativelanguage.googleapis.com/v1beta' };
-const EFFORT = 'low';
+const ADDRESSES: Readonly<Record<Vendor, string>> = { openai: 'https://api.openai.com/v1', anthropic: 'https://api.anthropic.com/v1', google: 'https://generativelanguage.googleapis.com/v1beta', deepseek: 'https://api.deepseek.com' };
+/** how much each vendor's models think before they answer */
+const LITTLE = { reasoning: 'low' as const };
+const THINKING = { openai: LITTLE, anthropic: LITTLE, google: LITTLE, deepseek: { providerOptions: { deepseek: { thinking: { type: 'enabled' as const } } } } };
 /** what ends a beginning worth keeping, for the one vendor that has to be told (kept five minutes:
  * what it costs to keep is tools/game/model-prices.mjs `stored`) */
 const KEPT = { providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' as const } } } };
@@ -59,6 +67,7 @@ export function models( { keys, fetch }: { keys: Partial<Record<Vendor, string>>
 		openai: ( apiKey ) => createOpenAI( { apiKey, fetch, baseURL: ADDRESSES.openai } ),
 		anthropic: ( apiKey ) => createAnthropic( { apiKey, fetch, baseURL: ADDRESSES.anthropic } ),
 		google: ( apiKey ) => createGoogle( { apiKey, fetch, baseURL: ADDRESSES.google } ),
+		deepseek: ( apiKey ) => createDeepSeek( { apiKey, fetch, baseURL: ADDRESSES.deepseek } ),
 	};
 	const vendors = new Map<Vendor, ( model: string ) => LanguageModel>();
 	for ( const vendor of VENDORS ) if ( keys[ vendor ] ) vendors.set( vendor, make[ vendor ]( keys[ vendor ] ) );
@@ -73,11 +82,12 @@ export function models( { keys, fetch }: { keys: Partial<Record<Vendor, string>>
 		const blocks = [ ...kept.map( ( text, i ) => ( { type: 'text' as const, text, ...marked.has( i ) && KEPT } ) ), { type: 'text' as const, text: prompt } ];
 		try {
 
-			const { toolCalls, text, usage } = await generateText( {
-				model: of( named.model ), tools: offered, reasoning: EFFORT,
+			const { toolCalls, text, usage, finishReason } = await generateText( {
+				model: of( named.model ), tools: offered, ...THINKING[ named.vendor ],
 				messages: [ { role: 'user', content: blocks } ],
 				maxOutputTokens: WRITES_MOST, maxRetries: 0, abortSignal: AbortSignal.timeout( PATIENCE ),
 			} );
+			if ( finishReason === 'error' || finishReason === 'length' && ! toolCalls.some( ( call ) => ! call.invalid ) ) throw new ModelError( model, null, 'the answer broke off' );
 			const cached = usage.inputTokenDetails?.cacheReadTokens ?? 0, stored = usage.inputTokenDetails?.cacheWriteTokens ?? 0;
 			return {
 				calls: toolCalls.map( ( call ) => ( { tool: call.toolName, args: call.input as unknown } ) ),

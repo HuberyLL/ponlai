@@ -1,5 +1,5 @@
 import { CAMERA_KEYS, type CameraAction } from '../../island/index.ts';
-import { MODELS } from '../brain/Waking.ts';
+import { MODELS, defaultChoice } from '../brain/Waking.ts';
 
 // The player's settings besides the graphics: the display's, the controls', the keys' and the game's.
 //
@@ -21,7 +21,9 @@ import { MODELS } from '../brain/Waking.ts';
 //   action holds up to two; a key belongs to one action, so binding it takes it from the other. Esc
 //   is always the way back, and the modifiers, Tab and the function keys are the browser's.
 // - A stored record is read value by value: a setting it lacks or holds out of its range keeps its
-//   standard value, so adding a setting keeps what a player set before.
+//   standard value, so adding a setting keeps what a player set before. A record holds only the
+//   settings that differ from the standard, so a standard that changes reaches every player who had
+//   not chosen otherwise.
 
 export type SettingPage = 'display' | 'controls' | 'game';
 
@@ -81,9 +83,9 @@ export const PLAYER_SETTINGS: readonly PlayerSetting[] = [
 	// (minutes)
 	choice( 'game', 'play', 'autosave', [ '1', '2', '5', '10' ], '1' ),
 	toggle( 'game', 'play', 'pauseOnBlur', 'off' ),
-	// the language model the island's minds think with (brain/Waking.ts MODELS: the first is the
-	// game's own); the menu offers those the development server has a key for
-	choice( 'game', 'play', 'model', Object.keys( MODELS ), Object.keys( MODELS )[ 0 ] ),
+	// the language model the island's minds think with (brain/Waking.ts MODELS); the menu
+	// offers those the development server has a key for
+	choice( 'game', 'play', 'model', Object.keys( MODELS ), defaultChoice() ),
 	// (a share of the interface's own scale, %)
 	slider( 'game', 'interface', 'uiScale', [ 80, 120 ], 5, 100 ),
 	choice( 'game', 'interface', 'clock', [ '24', '12' ], '24' ),
@@ -226,10 +228,10 @@ export class PlayerSettings {
 
 	}
 
-	/** What the app stores. */
+	/** What the app stores: the settings that are not at their standard value, and the keys. */
 	save(): PlayerRecord {
 
-		return { values: { ...this.values }, keys: Object.fromEntries( this.keys ) };
+		return { values: Object.fromEntries( PLAYER_SETTINGS.filter( ( s ) => this.values[ s.id ] !== s.standard ).map( ( s ) => [ s.id, this.values[ s.id ] ] ) ), keys: Object.fromEntries( this.keys ) };
 
 	}
 
