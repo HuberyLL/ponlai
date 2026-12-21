@@ -39,11 +39,13 @@
 //   name made up goes through and is refused; one far off is named all the same; a call of a tool
 //   there is none of is as if it had never been, those beside it done as ever, and so is what the
 //   brain writes beside its tools; a sentence changed for nothing is struck out.
-// - telling: what can be counted is told in numbers, in English one of a thing as one; what he
-//   feels, in words, never by number, each need by its own grades; what another did in sight with
-//   what is everyone's is a line of what happened with its numbers; a line of the past reads the
-//   same once a site is built or another of its kind placed; every islander's tools are word for
-//   word the same; his age is told among what changes and never in what he remembers.
+// - telling: what can be counted is told in numbers, in English one of a thing as one, and what he
+//   can take from a store as many; which of two of a kind, by its place among them (the second
+//   campfire), never by a number after the name; what he feels, in words, never by number, each
+//   need by its own grades; what another did in sight with what is everyone's is a line of what
+//   happened with its numbers; a line of the past reads the same once a site is built or another of
+//   its kind placed; every islander's tools are word for word the same; his age is told among what
+//   changes and never in what he remembers.
 // - asking: the body's answer is an action's id, thinking, or going on; a name not on the list
 //   chooses nothing; a model that fails is held back longer each time and at once forgiven.
 // - keys: a key is in its request's header and nowhere else: in no answer, no error, nothing told to
@@ -86,6 +88,7 @@ const FAULTS = [
 	[ 'reading', 'brain/Reading.ts', 'if ( ground ) stores.push( this.say( \'now.ground\', {', 'if ( ground ) stores.push( JSON.stringify( lying ), this.say( \'now.ground\', {', /names an id|another language/ ],
 	[ 'reading', 'brain/Reading.ts', 'if ( p.names[ id ] !== undefined ) return p.names[ id ];', '', /names an id|another language|a word missing/ ],
 	[ 'reading', 'brain/Reading.ts', 'matchLocale( p.language ) ?? SOURCE_LOCALE', 'SOURCE_LOCALE', /in another language/ ],
+	[ 'reading', 'brain/Reading.ts', 'const name = this.say( `${ this.makeRow( kind ) }.nth`, { n, name: this.buildingName( kind ) } );', 'const name = this.words.t( \'build.copy\', { name: this.buildingName( kind ), n } );', /by a number after the name/ ],
 	[ 'words', 'sim/content/condition.ts', 'id: \'chilled\'', 'id: \'clammy\'', /no words for/ ],
 	[ 'words', 'sim/content/actions.ts', 'id: \'unload\', args: [ \'item\' ],', 'id: \'drop\', args: [ \'item\' ],', /no words for/ ],
 	[ 'page', 'brain/Reading.ts', '( [ \'now\', \'actions\', \'self\', \'dream\', \'plan\' ] as const )', '( [ \'now\', \'self\', \'actions\', \'dream\', \'plan\' ] as const )', /in their order/ ],
@@ -110,7 +113,7 @@ const FAULTS = [
 	[ 'now', 'brain/Reading.ts', 'under( FULL, 1 - room / buildingKind( s.kind )!.capacity! )', '\'plenty\'', /more than half full/ ],
 	[ 'now', 'brain/Reading.ts', 'w.construction > 0 ? \'begun\' : \'ready\'', '\'ready\'', /a site begun/ ],
 	[ 'now', 'brain/Reading.ts', 'n > 1 ? \'many.\' : \'\'', '\'\'', /marks on several/ ],
-	[ 'back', 'brain/Reading.ts', 'for ( let n = 2; named.has( name ); n ++ ) name = this.words.t( \'build.copy\', { name: own, n } );', '', /told apart/ ],
+	[ 'back', 'brain/Reading.ts', 'for ( let n = 2; named.has( name ); n ++ ) name = this.say( \'another\', { name: own, n } );', '', /told apart/ ],
 	[ 'back', 'brain/Reading.ts', '[ ...new Set( to.map( named ) ) ]', 'to', /speaks to/ ],
 	[ 'back', 'brain/Reading.ts', '.filter( ( [ , value ] ) => value !== null )', '', /left empty/ ],
 	[ 'back', 'brain/Reading.ts', 'calls.filter( ( { tool } ) => tool in offered )', 'calls', /as if it had never been/ ],
@@ -119,7 +122,9 @@ const FAULTS = [
 	[ 'telling', 'brain/Reading.ts', 'NEED_GRADES.find( ( grade ) => ( body[ need.id ] as number ) > need.felt[ grade ] )', 'NEED_GRADES.find( ( grade ) => ( body[ need.id ] as number ) > needs()[ 0 ].felt[ grade ] )', /its own grades/ ],
 	[ 'telling', 'brain/Reading.ts', 'this.say( \'some\', { n, count: n,', 'this.say( \'some\', { n: \'\', count: n,', /told in numbers/ ],
 	[ 'telling', 'brain/Reading.ts', 'return this.words.lookup( `item.${ item }`, item, { count: n } );', 'return this.words.lookup( `item.${ item }`, item, { count: 2 } );', /one of a thing is one/ ],
-	[ 'telling', 'brain/Reading.ts', 'place: this.place( place ), items: into || out } )', 'place: this.place( place ), items: this.item( Object.keys( moved )[ 0 ] ?? \'\' ) } )', /with its numbers/ ],
+	[ 'telling', 'brain/Reading.ts', 'does === \'withdraw\' ? 2 :', 'does === \'withdraw\' ? 1 :', /as many as he can/ ],
+	[ 'telling', 'brain/Reading.ts', 'same.indexOf( id ) + 1 : undefined', 'same.indexOf( id ) + 2 : undefined', /which of two of a kind/ ],
+	[ 'telling', 'brain/Reading.ts', 'place: this.place( place, kind === \'deliver\' ), items: into || out } )', 'place: this.place( place ), items: this.item( Object.keys( moved )[ 0 ] ?? \'\' ) } )', /with its numbers/ ],
 	[ 'telling', 'brain/Reading.ts', 'this.frozen = e.names;', 'this.frozen = undefined;', /reads the same once the site/ ],
 	[ 'telling', 'sim/Sim.ts', '		if ( names ) event.names = names;\n', '', /reads the same once the site/ ],
 	[ 'telling', 'brain/Reading.ts', 'speak: tool( t.say( \'tool.speak\' ), {', 'speak: tool( `${ t.say( \'tool.speak\' ) }${ [ ...t.persons().keys() ] }`, {', /tools are the same/ ],
@@ -196,6 +201,8 @@ const parts = {
 			const spoken = language === 'en' ? [ 'There are 3 of you', 'Yes' ] : [ '你们有 3 个人', '好' ];
 			// (the simulation takes an agent that throws for one that gave no answer, so what is wrong is kept)
 			let wrong = null;
+			const kinds = [ ...r.buildingKinds().map( ( { id } ) => r.wordsIn( language ).lookup( `building.${ id }.name`, id ) ), ...language === 'en' ? [ 'tree', 'pile', 'bushes', 'bamboo' ] : [] ];
+			const numbered = language === 'en' ? new RegExp( `\\b(${ kinds.join( '|' ) }) \\d`, 'i' ) : /·/;
 			const look = ( p ) => {
 
 				const decide = r.wordsReading.decide( p ).request, write = r.wordsReading.write( p );
@@ -204,7 +211,7 @@ const parts = {
 				for ( const words of spoken ) all = all.replaceAll( `“${ words }”`, '' ).replaceAll( `"${ words }"`, '' ).replaceAll( words, '' );
 				for ( const name of [ ...names, sim.state.systems.names.player, sim.state.systems.names.people, sim.state.systems.names.island ] ) all = all.replaceAll( name, language === 'en' ? 'Xx' : '某' );
 				const line = ( at ) => all.slice( Math.max( 0, at - 30 ), at + 30 ).replaceAll( '\n', ' / ' );
-				for ( const [ what, of ] of [ [ 'names an id', /\b(v\d|campfire\d|chest\d|bed\d|pile\d+|player)\b|\w:\d+,\d+|undefined|\{\{|islander\./ ], [ 'says what he never reads', NEVER[ language ] ], [ 'gives a weight', /公斤|\bkg\b|kilogram/i ], [ 'has a word missing', /[^\n] {2}|[，、。]{2}| [,.]/ ], [ 'is in another language', language === 'en' ? CJK : /[a-z]{4,}/i ] ] ) {
+				for ( const [ what, of ] of [ [ 'names an id', /\b(v\d|campfire\d|chest\d|bed\d|pile\d+|player)\b|\w:\d+,\d+|undefined|\{\{|islander\./ ], [ 'says what he never reads', NEVER[ language ] ], [ 'gives a weight', /公斤|\bkg\b|kilogram/i ], [ 'tells two of a kind apart by a number after the name', numbered ], [ 'has a word missing', /[^\n] {2}|[，、。]{2}| [,.]/ ], [ 'is in another language', language === 'en' ? CJK : /[a-z]{4,}/i ] ] ) {
 
 					const found = of.exec( all );
 					if ( found ) wrong ??= `what an islander reads ${ what } (${ language }): ${ line( found.index ) }`;
@@ -283,8 +290,8 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 
 			}
 			assert.ok( uses.length > 0, 'something answers a need' );
-			for ( const { of, own } of r.yieldsOf() ) for ( const key of [ `thing.${ of }`, `marked.${ of }`, `others.${ of }.one`, `others.${ of }.many`, `asks.${ of }`, `asks.many.${ of }`, ...own ? [ `bare.${ of }`, `spent.${ of }` ] : [] ] ) has( key );
-			for ( const { id } of r.buildingKinds() ) for ( const key of [ 'do', 'doing', 'done', 'a' ] ) has( `make.${ id }.${ key }` );
+			for ( const { of, own } of r.yieldsOf() ) for ( const key of [ `thing.${ of }`, `marked.${ of }`, `markedNth.${ of }`, `others.${ of }.one`, `others.${ of }.many`, `asks.${ of }`, `asks.many.${ of }`, ...own ? [ `bare.${ of }`, `spent.${ of }` ] : [] ] ) has( key );
+			for ( const { id } of r.buildingKinds() ) for ( const key of [ 'do', 'doing', 'done', 'a', 'nth' ] ) has( `make.${ id }.${ key }` );
 			for ( const id of r.ATTRIBUTES ) for ( const grade of [ 'most', 'more', 'less', 'least' ] ) {
 
 				has( `build.${ id }.${ grade }` );
@@ -457,12 +464,12 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		const burning = ( hours ) => {
 
 			fire.stored = hours * low.perHour;
-			return now().find( ( line ) => line.startsWith( '火堆·一' ) );
+			return now().find( ( line ) => line.startsWith( '第一个火堆' ) );
 
 		};
-		assert.equal( burning( 0 ), '火堆·一是灭的。', 'a fire that is out' );
-		assert.match( burning( 0.6 ), /^火堆·一烧着，柴不够烧1小时了。火堆·一里还放得下\d+根树枝，或者\d+根木头，或者\d+根竹竿。火堆·一边上暖和。$/, 'a fire with not an hour left' );
-		assert.match( burning( 3 ), /^火堆·一烧着，柴还够烧3小时。/, 'a fire that burns for hours' );
+		assert.equal( burning( 0 ), '第一个火堆是灭的。', 'a fire that is out' );
+		assert.match( burning( 0.6 ), /^第一个火堆烧着，柴不够烧1小时了。第一个火堆里还放得下\d+根树枝，或者\d+根木头，或者\d+根竹竿。第一个火堆边上暖和。$/, 'a fire with not an hour left' );
+		assert.match( burning( 3 ), /^第一个火堆烧着，柴还够烧3小时。/, 'a fire that burns for hours' );
 		// a store: at it, and gone from it
 		stand( a, ...Object.values( sim.grid.centreOf( nearest( sim, chest ) ) ) );
 		const capacity = r.buildingKind( 'chest' ).capacity, weight = r.itemKind( 'stone' ).weight, stored = ( n ) => {
@@ -592,6 +599,15 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 			x.bag = { coconut: 1, branch: 2 };
 			const text = section( r, r.wordsReading.write( r.perceive( en.sim, x ) ), 'now', 'en' ).join( '\n' );
 			assert.ok( /\ba coconut\b/.test( text ) && /\b2 branches\b/.test( text ) && ! /\b(1|a) coconuts\b/.test( text ), `one of a thing is one, more are more (${ text })` );
+			// from a store he takes as many as he can; and which of two of a kind, as one says it
+			const at = en.sim.state.buildings.find( ( b ) => b.kind === 'chest' ), beside = en.sim.grid.centreOf( nearest( en.sim, at ) );
+			at.worked = r.buildingKind( 'chest' ).work;
+			at.items = { coconut: 3 };
+			Object.assign( x, { bag: {}, pos: beside, prev: beside, path: null, action: null } );
+			en.sim.step( 1 );
+			const can = Object.keys( r.wordsReading.decide( r.perceive( en.sim, x ) ).request.questions.next.criteria );
+			assert.ok( can.includes( 'take coconuts from the chest' ), `from a store he takes as many as he can, not one (${ can.join( ' / ' ) })` );
+			for ( const which of [ 'first', 'second' ] ) assert.ok( can.includes( `go to the spot marked for the ${ which } campfire` ), `which of two of a kind is told as one says it (${ can.join( ' / ' ) })` );
 
 		}
 		// what another did with what is everyone's, in sight: kept, with its numbers

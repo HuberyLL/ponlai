@@ -122,7 +122,7 @@ class Telling {
 		this.naming = {
 			resource: ( place ) => this.isResource( place ) ? this.kindOf( place ) : undefined,
 			marked: ( place ) => this.kind( this.kindOf( place ) ),
-			place: ( place ) => place === undefined ? '' : this.place( place ),
+			place: ( place ) => place === undefined ? '' : this.place( place, true ),
 		};
 
 	}
@@ -189,39 +189,56 @@ class Telling {
 
 	}
 
-	// one of the land's resources that has a mark
-	private marked( kind: string ): string {
+	// one of the land's resources that has a mark, the `n`th of its kind where there are several
+	private marked( kind: string, n?: number ): string {
 
-		return this.words.lookup( `islander.marked.${ kind }`, this.kind( kind ) );
+		return this.words.lookup( `islander.${ n ? 'markedNth' : 'marked' }.${ kind }`, this.kind( kind ), { n } );
+
+	}
+
+	// which of its kind a place is now, from 1, where there are several: buildings in the order they
+	// were placed, marks by their place (sim/senses.ts `namesOf` tells what happened the same way)
+	private among( id: string ): number | undefined {
+
+		const kind = this.kindOf( id ), order = ( place: string ) => Number( /\d+$/.exec( place )?.[ 0 ] );
+		const same = buildingKind( kind ) ? this.p.seen.filter( ( s ) => s.kind === kind ).map( ( s ) => s.place ).sort( ( a, b ) => order( a ) - order( b ) )
+			: this.p.work.filter( ( w ) => w.action !== undefined && w.kind === kind ).map( ( w ) => w.place ).sort();
+		return same.length > 1 && same.includes( id ) ? same.indexOf( id ) + 1 : undefined;
+
+	}
+
+	// one of several buildings of a kind: "第二个火堆", "the second campfire" (`bare`: "second campfire")
+	private nth( kind: string, n: number, bare = false ): string {
+
+		const name = this.say( `${ this.makeRow( kind ) }.nth`, { n, name: this.buildingName( kind ) } );
+		return bare ? name : this.say( 'the', { name } );
 
 	}
 
 	/** a place by its id, a kind of the land's resources by its own, a mark's by the resource it was
-	 * made on */
-	place( id: string ): string {
+	 * made on; `bare`: for a sentence that has the article itself */
+	place( id: string, bare = false ): string {
 
-		const { lookup, t } = this.words;
+		const { lookup } = this.words;
 		if ( this.p.names[ id ] !== undefined ) return this.p.names[ id ];
 		// (in an event, as it was told apart then)
 		const then = this.frozen?.[ id ];
 		if ( then ) {
 
-			const name = buildingKind( then.kind ) ? this.kind( then.kind ) : this.marked( then.kind );
-			return then.n ? t( 'build.copy', { name, n: then.n } ) : name;
+			if ( ! buildingKind( then.kind ) ) return this.marked( then.kind, then.n );
+			return then.n ? this.nth( then.kind, then.n, bare ) : this.kind( then.kind );
 
 		}
 		const kind = this.kindOf( id );
 		if ( this.isResource( id ) ) {
 
 			// (marks on several of a kind told apart, as buildings are)
-			const name = this.marked( kind ), marks = this.p.work.filter( ( w ) => w.action !== undefined && w.kind === kind ).map( ( w ) => w.place ).sort(), n = marks.indexOf( id );
-			return marks.length > 1 && n >= 0 ? t( 'build.copy', { name, n: n + 1 } ) : name;
+			return this.marked( kind, this.among( id ) );
 
 		}
 		if ( ! buildingKind( kind ) ) return lookup( `place_kind.${ kind }`, kind );
-		const same = this.p.seen.filter( ( s ) => s.kind === kind ).map( ( s ) => s.place ).sort( ( a, b ) => Number( /\d+$/.exec( a )?.[ 0 ] ) - Number( /\d+$/.exec( b )?.[ 0 ] ) );
-		const name = this.kind( kind ), n = same.indexOf( id );
-		return same.length > 1 && n >= 0 ? t( 'build.copy', { name, n: n + 1 } ) : name;
+		const n = this.among( id );
+		return n ? this.nth( kind, n, bare ) : this.kind( kind );
 
 	}
 
@@ -263,10 +280,16 @@ class Telling {
 
 	}
 
+	private makeRow( kind: string ): string {
+
+		return `make.${ this.words.lookup( `islander.make.${ kind }.do`, '' ) ? kind : 'hut' }`;
+
+	}
+
 	// what he does to have a building stand, and one of it: "搭", "一张"
 	private make( kind: string ): Values {
 
-		const row = `make.${ this.words.lookup( `islander.make.${ kind }.do`, '' ) ? kind : 'hut' }`;
+		const row = this.makeRow( kind );
 		return { name: this.buildingName( kind ), do: this.say( `${ row }.do` ), doing: this.say( `${ row }.doing` ), done: this.say( `${ row }.done` ), a: this.say( `${ row }.a` ) };
 
 	}
@@ -278,21 +301,23 @@ class Telling {
 	}
 
 	/** a place now: someone's name, a building, the spot marked for one, what grows by its kind, or
-	 * the one with a mark on it; numbered where there are several */
+	 * the one with a mark on it; which of them where there are several */
 	private thing( id: string ): string {
 
 		const { p } = this;
 		if ( p.names[ id ] !== undefined ) return p.names[ id ];
-		const kind = this.kindOf( id ), order = ( place: string ) => Number( /\d+$/.exec( place )?.[ 0 ] );
-		const numbered = ( name: string, same: string[] ) => same.length > 1 && same.includes( id ) ? this.words.t( 'build.copy', { name, n: same.indexOf( id ) + 1 } ) : name;
-		if ( ! buildingKind( kind ) ) {
+		const kind = this.kindOf( id );
+		if ( ! buildingKind( kind ) ) return p.work.some( ( w ) => w.place === id && w.action !== undefined ) ? this.marked( kind, this.among( id ) ) : this.say( `thing.${ kind }` );
+		const name = this.oneOf( id );
+		return this.isSite( id ) ? this.say( 'spot', { ...this.make( kind ), name } ) : this.say( 'the', { name } );
 
-			const marked = p.work.filter( ( w ) => w.action !== undefined && w.kind === kind ).map( ( w ) => w.place ).sort();
-			return marked.includes( id ) ? numbered( this.say( `marked.${ kind }` ), marked ) : this.say( `thing.${ kind }` );
+	}
 
-		}
-		const same = p.seen.filter( ( s ) => s.kind === kind ).map( ( s ) => s.place ).sort( ( a, b ) => order( a ) - order( b ) );
-		return this.isSite( id ) ? this.say( 'spot', { ...this.make( kind ), name: numbered( this.buildingName( kind ), same ) } ) : this.say( 'the', { name: numbered( this.buildingName( kind ), same ) } );
+	// a building's name, without an article: which of them where there are several of its kind
+	private oneOf( id: string ): string {
+
+		const kind = this.kindOf( id ), n = this.among( id );
+		return n ? this.nth( kind, n, true ) : this.buildingName( kind );
 
 	}
 
@@ -654,7 +679,7 @@ class Telling {
 				const then = e.names?.[ place ], site = then ? then.site === true : this.p.work.some( ( w ) => w.place === place && w.construction !== undefined ) || /site/.test( place );
 				const into = this.items( moved, - 1 ), out = this.items( moved );
 				const kind = action === 'feed' ? 'fuel' : into ? site ? 'deliver' : 'deposit' : 'withdraw';
-				return into || out ? this.say( `saw.${ kind }`, { who: this.person( e.who ), place: this.place( place ), items: into || out } ) : '';
+				return into || out ? this.say( `saw.${ kind }`, { who: this.person( e.who ), place: this.place( place, kind === 'deliver' ), items: into || out } ) : '';
 
 			}
 			case 'state': return this.say( `state.${ e.state }.${ e.on ? 'on' : 'off' }` );
@@ -663,7 +688,7 @@ class Telling {
 			case 'placed': return this.say( 'happened.placed', { player, place: this.kind( e.of ) } );
 			case 'built': return this.say( 'happened.built', { place: this.place( e.building ) } );
 			case 'started': case 'stopped': return this.say( `happened.${ e.kind }`, { place: this.place( e.building ) } );
-			case 'low': return this.say( 'happened.low', { place: this.place( e.building ), time: this.lasted( e.hours * 3600 ) } );
+			case 'low': return this.say( 'happened.low', { place: this.place( e.building, true ), time: this.lasted( e.hours * 3600 ) } );
 			case 'marked': return this.say( 'happened.marked', { player, activity: this.markWords( e.place, e.action ) } );
 			case 'unmarked': return this.say( `happened.${ e.done ? 'cleared' : 'unmarked' }`, { player, activity: this.markWords( e.place, e.action ) } );
 			case 'overran': return this.say( 'happened.overran' );
@@ -686,7 +711,7 @@ class Telling {
 		const { args } = e, changed = e.changed ?? {}, gave = this.items( changed, - 1 ), item = args.way ? yieldOf( this.kindOf( args.place ), args.way )?.item : undefined;
 		// (what a harvest took counts wherever it went: heavy things are left lying where they were taken)
 		const took = item && e.got ? this.items( { [ item ]: e.got } ) : this.items( changed );
-		const values = { place: args.place === undefined ? '' : this.place( args.place ), item: this.item( args.item ?? '' ), took, gave, person: this.person( args.place ?? '' ), lasted: e.since === undefined ? '' : this.lasted( e.tick - e.since ) };
+		const values = { place: args.place === undefined ? '' : this.place( args.place, e.does === 'deliver' ), item: this.item( args.item ?? '' ), took, gave, person: this.person( args.place ?? '' ), lasted: e.since === undefined ? '' : this.lasted( e.tick - e.since ) };
 		const how = args.way ?? args.use ?? ( e.does === 'approach' && args.place === 'ground' ? 'ground' : e.does === 'doze' && args.place === 'ground' ? 'ground' : 'other' );
 		return this.words.lookup( `islander.did.${ e.does }.${ how }`, this.say( `did.${ e.does }.other`, values ) || this.activity( e.does, args ), values );
 
@@ -806,10 +831,11 @@ class Telling {
 
 		const { place = '', item = '', use } = args, kind = this.kindOf( place ), { p } = this;
 		const how = does === 'harvest' ? kind : does === 'approach' ? p.names[ place ] !== undefined ? 'person' : place === GROUND ? GROUND : this.isSite( place ) ? 'spot' : 'other' : does === 'doze' ? place === GROUND ? GROUND : 'other' : use ?? '';
-		// (how many of an item it is about: of what he carries, or what lies there; one is taken by name)
+		// (how many of an item it is about: of what he carries, or what lies there; from a store, as many
+		// as he can)
 		const lies = () => p.seen.filter( ( s ) => s.kind === 'pile' && ( does === 'approach' || p.atHand.some( ( h ) => h.place === s.place ) ) ).reduce( ( n, s ) => n + ( ( s.shows?.items as Items | undefined )?.[ item ] ?? ( s.far ? 2 : 0 ) ), 0 );
-		const n = does === 'withdraw' || does === 'consume' ? 1 : place === GROUND ? lies() : carried( p, item );
-		const values = { ...buildingKind( kind ) && this.make( kind ), place: place === '' || place === GROUND ? '' : yieldsOf( place ).length > 0 ? this.say( `thing.${ place }` ) : this.thing( place ), item: item && this.counted( item, n ), where };
+		const n = does === 'consume' ? 1 : does === 'withdraw' ? 2 : place === GROUND ? lies() : carried( p, item );
+		const values = { ...buildingKind( kind ) && { ...this.make( kind ), name: this.oneOf( place ) }, place: place === '' || place === GROUND ? '' : yieldsOf( place ).length > 0 ? this.say( `thing.${ place }` ) : this.thing( place ), item: item && this.counted( item, n ), where };
 		// (a fire fed with more than one kind he carries: which, so the two read apart)
 		const several = as === 'can' && does === 'fuel' && p.can.filter( ( c ) => c.does === 'fuel' && c.args.place === place ).length > 1 ? 'fuelWith' : does;
 		return this.say( `${ as }.${ several }${ how ? `.${ how }` : '' }`, values ) || this.say( `${ as }.${ does }.other`, values ) || this.activity( does, args );
@@ -831,7 +857,7 @@ class Telling {
 			}
 			const own = this.act( 'can', c.does, c.args );
 			let name = own;
-			for ( let n = 2; named.has( name ); n ++ ) name = this.words.t( 'build.copy', { name: own, n } );
+			for ( let n = 2; named.has( name ); n ++ ) name = this.say( 'another', { name: own, n } );
 			named.set( name, c );
 
 		}
