@@ -299,7 +299,9 @@ The card is one flat upright sheet that stands on the island beside what it spea
 - **A site** waiting for materials shows what it still needs, each material in its cell with its
   count (what it needs less what was brought). A count turns 朱 where the island lacks it: more is
   needed than lies in the chests and on the ground. Once it
-  has them all, it shows its progress instead, so a site waiting reads apart from one being built.
+  has them all, it shows how far the work has come instead, so a site waiting reads apart from one
+  being built: a bar for its heavy work (a mallet) and one for its fine work (a needle and thread),
+  each full when that part is done. A kind that asks for one kind of work alone has the one bar.
 - **Actions**: last, what the player can do with the thing, each a button of an icon and a word on
   the icons' line, set apart from the counts above by a little air and a short faint stroke beneath
   it at rest, which hover and focus lengthen and light ([Button states](#button-states)). A

@@ -25,6 +25,8 @@
 //   the building stands only with both done; hunger slows both alike, the cold the fine part more.
 // - together: two on one site are done sooner than either alone, each adding their own seconds, and
 //   both stop when it stands.
+// - shown: the card's explanations say how far each kind of work has come and how much of it is left,
+//   and a kind with one kind of work has one bar.
 // - known: the work known to everyone says how much of what is left is fine work, as it changes.
 //
 // Planted faults: each part is shown to fail (FAULTS; planted-faults.mjs).
@@ -56,6 +58,8 @@ const FAULTS = [
 	[ 'parts', 'sim/buildings.ts', '( 1 - share ) * able.fine', '( share === 0 ? 2 : 1 - share ) * able.fine', /at that part's own ability/ ],
 	[ 'parts', 'sim/abilities.ts', 'ATTRIBUTES.map( ( a ) => [ a, factor ] )', 'ATTRIBUTES.map( ( a ) => [ a, a === \'dexterity\' ? 1 : factor ] )', /hunger slows both/ ],
 	[ 'together', 'sim/content/build.ts', 'return work( sim, b, {', 'return sim.state.villagers[ 0 ] !== body ? null : work( sim, b, {', /each adding their own/ ],
+	[ 'shown', 'ui/data/explain.ts', 'workLeft( b )[ of ]', 'workLeft( b ).fine', /told by itself/ ],
+	[ 'shown', 'sim/buildings.ts', '.filter( ( of ) => work[ of ] > 0 )', '', /that part alone/ ],
 	[ 'known', 'sim/work.ts', 'fine / ( heavy + fine ) * 100', 'heavy / ( heavy + fine ) * 100', /of what is left/ ],
 ];
 
@@ -251,6 +255,18 @@ const parts = {
 
 	},
 
+	shown: ( m ) => {
+
+		const { b } = site( m, 'bed', [ ORDINARY ] ), { work } = m.buildingKind( 'bed' ), told = ( of ) => { const { name, value, lines } = m.explainWork( b, of ); return [ name, value, ...lines ].join( ' ' ); };
+		b.worked = { heavy: work.heavy, fine: work.fine / 4 };
+		assert.deepEqual( m.partsOf( b ), [ { of: 'heavy', done: 1 }, { of: 'fine', done: 0.25 } ], 'each kind of work as far as it has come' );
+		assert.deepEqual( [ told( 'heavy' ), told( 'fine' ) ], [ '力气活 100% 已完成。', '细活 25% 剩余工作量：一名成年人约 2 小时。' ], 'each kind of work told by itself' );
+		m.register( { buildings: [ { id: 'pit', radius: 0.5, work: { heavy: 60, fine: 0 } } ] } );
+		assert.deepEqual( m.partsOf( { ...b, kind: 'pit', worked: { heavy: 30, fine: 0 } } ), [ { of: 'heavy', done: 0.5 } ], 'a kind with heavy work alone has that part alone' );
+		return `${ told( 'heavy' ) } / ${ told( 'fine' ) }`;
+
+	},
+
 	known: ( m ) => {
 
 		const { sim, b } = site( m, 'bed', [ ORDINARY ] ), { work } = m.buildingKind( 'bed' ), known = () => m.workOf( sim ).find( ( w ) => w.place === b.id );
@@ -271,4 +287,4 @@ const parts = {
 
 };
 
-await checkParts( { tool: 'verify-building', files: [ 'sim/Sim.ts', 'sim/content/index.ts', 'sim/agent.ts', 'sim/registry.ts', 'sim/buildings.ts', 'sim/work.ts', 'sim/attributes.ts' ], faults: FAULTS, parts } );
+await checkParts( { tool: 'verify-building', files: [ 'sim/Sim.ts', 'sim/content/index.ts', 'sim/agent.ts', 'sim/registry.ts', 'sim/buildings.ts', 'sim/work.ts', 'sim/attributes.ts', 'ui/data/explain.ts' ], faults: FAULTS, parts } );

@@ -1,4 +1,4 @@
-import { isBuilt, progressOf, workLeft } from '../../sim/buildings.ts';
+import { partsOf, workLeft } from '../../sim/buildings.ts';
 import { attributeNow, PEAK, type Attribute } from '../../sim/attributes.ts';
 import { CHILLED_BELOW, COLD_BELOW, FREEZING_BELOW, HEATED_ABOVE, HEATSTROKE_ABOVE, HOT_ABOVE, ILL_BELOW } from '../../sim/content/condition.ts';
 import { HEALTH_MAX } from '../../sim/health.ts';
@@ -7,7 +7,7 @@ import { CRITICAL_NEED } from '../../sim/needs.ts';
 import { buildingKind, buildingKinds, itemKind, needs as needDefs } from '../../sim/registry.ts';
 import { storedOf } from '../../sim/supply.ts';
 import { statesOf } from '../../sim/states.ts';
-import type { BuildingState, Villager } from '../../sim/types.ts';
+import type { BuildingState, Villager, Workload } from '../../sim/types.ts';
 import { costFactor } from '../../sim/warmth.ts';
 import { lookup, t } from '../i18n/i18n.ts';
 import type { UiShared } from '../Shared.ts';
@@ -128,11 +128,11 @@ export function explainSupply( b: BuildingState ): Explanation {
 
 }
 
-/** A building under way: how much work is left. */
-export function explainProgress( b: BuildingState ): Explanation {
+/** One kind of the work on a building under way: how far it has come and how much of it is left. */
+export function explainWork( b: BuildingState, of: keyof Workload ): Explanation {
 
-	const { heavy, fine } = workLeft( b );
-	return { name: say( 'progress.name' ), value: `${ Math.floor( progressOf( b ) * 100 ) }%`, lines: lines( isBuilt( b ) ? '' : say( 'progress.left', { time: span( ( heavy + fine ) / 3600 ) } ) ) };
+	const left = workLeft( b )[ of ], done = partsOf( b ).find( ( part ) => part.of === of )?.done ?? 1;
+	return { name: say( `progress.${ of }` ), value: `${ Math.floor( done * 100 ) }%`, lines: lines( left > 0 ? say( 'progress.left', { time: span( left / 3600 ) } ) : say( 'progress.done' ) ) };
 
 }
 

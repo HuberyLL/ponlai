@@ -1,4 +1,4 @@
-import { progressOf, siteNeeds, stageOf, storeOf } from '../sim/buildings.ts';
+import { partsOf, siteNeeds, stageOf, storeOf } from '../sim/buildings.ts';
 import { weightOf } from '../sim/items.ts';
 import { isMarked, markOver, markRefusal } from '../sim/marks.ts';
 import { pileKind } from '../sim/piles.ts';
@@ -11,7 +11,7 @@ import { HEALTH_MAX } from '../sim/health.ts';
 import { NEED_MAX } from '../sim/needs.ts';
 import type { BuildingState, Items, PileState, Villager } from '../sim/types.ts';
 import { healthColour, isIll, lean, needColour, temperatureScale } from './Body.ts';
-import { explainCarried, explainGives, explainItem, explainSupplier, explainHealth, explainIll, explainNeed, explainNeeds, explainProgress, explainRoom, explainStored, explainSupply, explainTemperature, explainThing, type Explanation } from './data/explain.ts';
+import { explainCarried, explainGives, explainItem, explainSupplier, explainHealth, explainIll, explainNeed, explainNeeds, explainWork, explainRoom, explainStored, explainSupply, explainTemperature, explainThing, type Explanation } from './data/explain.ts';
 import { needLook, needName } from './data/needs.ts';
 import { landReading } from './data/resources.ts';
 import { supplyLook, supplyWords } from './data/supplies.ts';
@@ -44,7 +44,8 @@ import type { UiShared } from './Shared.ts';
 // what all its clumps give and hold together, and whoever works at any of them. The ways come from
 // the rules and their words and icons from data/ways.ts, so a way the rules add (felling a tree)
 // shows with no change here. A site waiting for its materials shows what it still needs, each kind
-// with its count (needed less brought); once it needs nothing, its progress. A tree growing back after it was felled (sim/resources.ts
+// with its count (needed less brought); once it needs nothing, how far its work has come, a bar for
+// the heavy and one for the fine (sim/buildings.ts `partsOf`). A tree growing back after it was felled (sim/resources.ts
 // ResourceAmount `size`) says so in place of a reason, and its size bar reads the size it has now,
 // not its grown one. A built place one sleeps in (a bed) says who is asleep in it, else what it is
 // for. A built building that runs on a supply (sim/supply.ts; a campfire on fuel) is drawn by the
@@ -190,7 +191,8 @@ function pile( shared: UiShared, key: string, p: PileState ): CardContent {
 
 }
 
-// A site by what it still needs brought (the header), then by its progress; one that stores by the
+// A site by what it still needs brought (the header), then by how far its heavy and
+// its fine work have come; one that stores by the
 // room taken in it.
 function building( shared: UiShared, key: string, b: BuildingState ): CardContent {
 
@@ -211,7 +213,7 @@ function building( shared: UiShared, key: string, b: BuildingState ): CardConten
 		}
 		return {
 			...base, line: base.line || t( `card.stage.${ stage }` ),
-			gauges: [ { id: 'progress', icon: 'build', label: lookup( 'explain.progress.name', '' ), value: progressOf( b ), colour: gao, explain: () => explainProgress( b ) } ],
+			gauges: partsOf( b ).map( ( { of, done } ) => ( { id: of, icon: of === 'heavy' ? 'build' : 'fine', label: lookup( `explain.progress.${ of }`, '' ), value: done, colour: gao, explain: () => explainWork( b, of ) } ) ),
 		};
 
 	}

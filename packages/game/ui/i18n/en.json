@@ -760,8 +760,10 @@
 			"full": "Full."
 		},
 		"progress": {
-			"name": "Progress",
-			"left": "Work left: {{time}} for one adult."
+			"heavy": "Heavy work",
+			"fine": "Fine work",
+			"left": "Work left: {{time}} for one adult.",
+			"done": "Done."
 		},
 		"needs": {
 			"what": "Still to be brought before work can start.",

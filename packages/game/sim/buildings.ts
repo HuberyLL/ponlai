@@ -138,6 +138,14 @@ export function workLeft( b: BuildingState ): Workload {
 
 }
 
+/** How far each kind of work on a building has come, 0 to 1, heavy first: only those its kind asks for. */
+export function partsOf( b: BuildingState ): { of: keyof Workload; done: number }[] {
+
+	const { work } = kindOf( b );
+	return ( [ 'heavy', 'fine' ] as const ).filter( ( of ) => work[ of ] > 0 ).map( ( of ) => ( { of, done: Math.min( 1, b.worked[ of ] / work[ of ] ) } ) );
+
+}
+
 /** A building's stage, from its progress. */
 export function stageOf( b: BuildingState ): Stage {
 
