@@ -5,9 +5,9 @@ import type { GameTime } from './sim/clock.ts';
 import type { SimEvent } from './sim/events.ts';
 import type { EntityId } from './sim/types.ts';
 
-// The island's record (纪事): what happened, day by day, kept from the simulation's events.
+// The island's record (日志): what happened, day by day, kept from the simulation's events.
 //
-// The island's record (纪事, docs/design/ui.md): what happened, day by day. Islanders landing and
+// The island's record (日志, docs/design/ui.md): what happened, day by day. Islanders landing and
 // dying (and of what), the player's words and the islanders' (to whom, and who heard them), what
 // one islander handed another, buildings set out and finished, a need turning critical, and how
 // long each sky held on each day; and each islander's own life: what each set out to do and did (or

@@ -10,7 +10,7 @@ import type { UiShared } from './Shared.ts';
 
 // Who an islander is, on their page of the record: their name, their age and their four attributes.
 //
-// Who an islander is, on their page of the record (docs/design/ui.md, 纪事): the name, the age in
+// Who an islander is, on their page of the record (docs/design/ui.md, 日志): the name, the age in
 // years and the four attributes, each a word and a number, which explain themselves under the
 // pointer (Explain.ts). What changes by the hour (the needs, health, warmth) is the card's alone,
 // since the record is what lasts; and only what can turn urgent has an icon, so the attributes have

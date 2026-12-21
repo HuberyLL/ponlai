@@ -27,9 +27,9 @@ game behind it: [Game design](game-design.md).
   - [Minds unreachable](#minds-unreachable)
   - [近事, the day's words](#近事-the-days-words)
   - [Words and thoughts over heads](#words-and-thoughts-over-heads)
-  - [传音, the speak bar](#传音-the-speak-bar)
+  - [说话, the speak bar](#说话-the-speak-bar)
   - [Build bar](#build-bar)
-  - [纪事, the record](#纪事-the-record)
+  - [日志, the record](#日志-the-record)
 - [The front end](#the-front-end)
   - [Loading](#loading)
   - [Title](#title)
@@ -92,7 +92,7 @@ The interface is a mirage over the sea: hidden in mist until needed, then it sur
   danger line, the same 朱 for all.
 - **One colour means one grade everywhere**: 朱 someone in danger now, 墨 what cannot be undone (a
   death, on an ink ground under 缟), 金 what the islanders achieved, 缟 the rest. Running low has no
-  colour of its own. The icons over a head, the card and the record ([纪事](#纪事-the-record))
+  colour of its own. The icons over a head, the card and the record ([日志](#日志-the-record))
   agree.
 - **An icon is for what can turn urgent** or must be told at a glance. What only informs (the
   attributes) is a word and a number.
@@ -197,15 +197,21 @@ Labels are 苍, with wider letter spacing. The declarations and the stacks are i
 
 ### Words
 
-- Write what the player reads as games do: modern standard language, short, neutral in tone. A state
-  is a noun or a short phrase (坐着, 体温过低), an effect names what changes (移动和工作速度降低).
+- Write what the player reads as games do: modern standard language, short, neutral in tone. A
+  name is a noun of two to four characters (饱食, 柴火). A state is a noun or a short phrase (坐着,
+  空闲, 建造中, 体温过低), never 正在……中. A button is its action (建造, 取消, 添柴). An effect names what
+  changes (移动和工作速度降低).
+- The log's row is a whole sentence, as someone telling it: 火堆已建成。 An islander's deed is told
+  as done (从灌木丛采集了树枝) or as failed, in rows of its own (`record.did`, `record.failed`); the
+  card's line says what is under way.
 - Avoid speech and dialect (歇着, 身子, 手越巧), literary words and jokes. The calligraphy and the
   names of the world's own things (蓬莱) carry the style, not the sentences. The interface's own
-  parts have plain names: 纪事 (the record), 近事 (the day's words), 传音 (the speak bar: only the
+  parts have plain names: 日志 (the record), 近事 (the day's words), 说话 (the speak bar: only the
   player speaks across the island), 今天的规划 (what an islander means to
   do that day).
 - Use one word for one thing everywhere: 健康, 饱食, 水分, 精力, 体温, 移动速度, 工作速度, 负重,
-  力气活, 细活.
+  力气活, 细活; 采集, 砍伐, 建造, 运送, 存入, 取出 (from a chest), 拾取 (from the ground), 添柴. A
+  thing has the name the islanders call it by (木头, 竹竿, 灌木丛); an action may differ from theirs.
 - An explanation says only what the player cannot see beside it or take for granted: a time left, an
   effect, a cause, a limit. Avoid a line that says what a count counts, what a full bar means, that
   eating ends hunger, or how the islanders will go about it; with nothing left to say, the name
@@ -231,7 +237,7 @@ play), the current one is 缟 and the others 苍.
 
 At the left, the day and time (`第一日` in calligraphy, `08:00` in the brush numerals), then pause
 and play, with no speed control, since the game runs at one speed. At the centre, the weather. At
-the right, the record's scroll icon (纪事). There is no row of the island's resources: items are
+the right, the record's scroll icon (日志). There is no row of the island's resources: items are
 where they lie, in a bag, a chest or on the ground, and the game is fine-grained enough that a
 count for the whole island would mislead.
 
@@ -261,7 +267,7 @@ count for the whole island would mislead.
   up is what lies under the pointer (`packages/island/world/ResourceHighlight.ts`).
 - A click selects it: its light grows to the full one and its card opens. A click elsewhere or Esc
   lets go. A selected islander is also the one the player's words go to; Shift and a click adds
-  another listener, or takes one out ([传音](#传音-the-speak-bar)).
+  another listener, or takes one out ([说话](#说话-the-speak-bar)).
 - **The highlight is light on the thing itself** (`packages/render/post/Highlight.ts`): its own
   pixels grow brighter and keep their texture, more so toward the silhouette, with a faint wide
   glow. A grove takes less of it than a lone tree, so its stems and leaves keep their colours. Avoid
@@ -293,10 +299,10 @@ The card is one flat upright sheet that stands on the island beside what it spea
 - **A facility** (a campfire) is drawn by what it runs on, its supply, not by what it is: a gauge of
   what it holds of the supply against the most it holds, led by the supply's icon (fuel: a flame
   over crossed sticks); the pointer on it explains how long that lasts. Its line says 燃烧中 or
-  已熄灭, else who is adding fuel or on the way (等待添加燃料 while it is marked); while it is out, the
+  已熄灭, else who is adding fuel or on the way (等待添柴 while it is marked); while it is out, the
   supply's out icon stands in 缟 beside its name. Then each item that gives the supply in its cell,
   with what the island has of it in its chests and on the ground (a kind the island has none of
-  faint, its count 0 in 苍). Its action is 添加燃料, which marks it to be fed until full, and once
+  faint, its count 0 in 苍). Its action is 添柴, which marks it to be fed until full, and once
   marked 取消. The supplies' icons and words are data (`packages/game/ui/data/supplies.ts`), so a
   facility that runs on another supply has its own gauge, icons and words from one row there. A
   lit campfire shows a low flame among its sticks; one out, cold stones and ash.
@@ -313,11 +319,11 @@ The card is one flat upright sheet that stands on the island beside what it spea
   taken ([Marks](#marks)), and once marked 取消 with the × icon, which clears the mark. The ways,
   their words and icons are data (`packages/game/ui/data/ways.ts`), so a way the rules add shows
   with no change to the card. Where the rules refuse a mark, no action shows, and the reason does
-  in 苍 where a few words say it: 暂无可采 (nothing left now), 无法到达 (no way there); a young tree
-  says it is still growing (幼树，还在长大) and offers nothing.
+  in 苍 where a few words say it: 暂无可采集 (nothing left now), 无法到达 (no way there); a young tree
+  says it is still growing (幼树，尚未长成) and offers nothing.
 - Its name opens the islander's page in the record.
 - The card is the last islander clicked's, one added with Shift included
-  ([传音](#传音-the-speak-bar)).
+  ([说话](#说话-the-speak-bar)).
 
 ### Items
 
@@ -388,10 +394,10 @@ someone in danger. It stands at all times while it is so, until someone gives it
 
 When the islanders' models cannot be reached (a few failed questions in a row of either model, each
 already asked again), the game stops and two lines stand at the top centre over a 黛 mist:
-连不上思考用的模型，岛民没法思考 in 朱, then 游戏已暂停，连上后会自动继续
+无法连接思考模型，岛民无法思考 in 朱, then 游戏已暂停，连接恢复后自动继续
 (`packages/game/ui/MindsDown.ts`). When the server that asks them has spent its limit, the lines
-say so instead: 思考用的模型花费到了上限（5 美元），岛民没法思考, with the limit, then
-游戏已暂停，重启服务器或调高上限后会自动继续. The stand-in never takes over. While they stand, the
+say so instead: 思考模型的花费已达上限（5 美元），岛民无法思考, with the limit, then
+游戏已暂停，重启服务器或调高上限后自动继续. The stand-in never takes over. While they stand, the
 pause key and the menu's 继续 do not start the game; once the models answer again the lines fade
 and the game goes on as the player last had it, paused or running.
 
@@ -473,7 +479,7 @@ turns, one thing at a time (`packages/game/ui/People.ts`).
   head.
 - Nothing shows while a mind thinks; the player's words land on the islander and are gone.
 
-### 传音, the speak bar
+### 说话, the speak bar
 
 The player talks to the islanders in words, through the speak bar at the bottom centre. Only the
 player speaks across the island; islanders speak to those near them.
@@ -481,10 +487,10 @@ player speaks across the island; islanders speak to those near them.
 - The bar has brush strokes fading outwards on both sides. It unfolds from the middle as
   characters are typed, holds about 27 characters (560 px) and then scrolls left with a fade. Enter
   sends; the bar stays open, and each character that flies away makes room for the next. The caret
-  is a single brush stroke. The placeholder reads 传音.
+  is a single brush stroke. The placeholder reads 说话.
 - **Listeners**: the names above the bar are whom the words go to, side by side; no name is
   everyone. A click on an islander makes them the listener; Shift and a click adds another, or takes
-  one out; a click elsewhere or Esc leaves none. One asleep shows dim, with 睡着了 beside the name, so
+  one out; a click elsewhere or Esc leaves none. One asleep shows dim, with 睡眠中 beside the name, so
   the player sees at once that they will not hear.
 - **@ in the bar** opens a short list of names over it, narrowed by the letters after the @; a
   click, or the arrows and Enter, adds that name as a click would, and takes the @ and its letters
@@ -545,7 +551,7 @@ Today's rows (`packages/game/ui/data/buildings.ts`) are an example of scale, not
 names and costs are tentative. Placing the chosen building hands over to the game's placement in
 the scene.
 
-### 纪事, the record
+### 日志, the record
 
 The record opens from the scroll icon at the top right, over the dimmed, stopped world. The rest
 of the interface hides. Esc or × closes it, and ←/→ step the days.
@@ -628,7 +634,7 @@ layer's, merged in `app/Graphics.ts`: `packages/render/GraphicsOptions.ts`,
   reload into it, behind the loading screen.
 - The title's backdrop before any world is one replaceable part: a pre-rendered loop of the sea is
   meant to replace the live sea, which then stays as its fallback.
-- After play's 返回标题, the title stands over the loaded world: the island lives behind it, the sea
+- After play's 返回主菜单, the title stands over the loaded world: the island lives behind it, the sea
   moves, the camera turns slowly round the island, the time of day stands still. 继续 returns to
   play at once.
 - Choosing to play sinks the title into the mist and surfaces the game's interface.
@@ -653,7 +659,7 @@ layer's, merged in `app/Graphics.ts`: `packages/render/GraphicsOptions.ts`,
 
 - Esc in play, when no part of the interface takes it (a selection, the build bar, the record),
   opens it. The world dims and stands still.
-- The heading 暂停 in calligraphy, then 继续, 设置, 返回标题. 返回标题 saves first. Esc resumes.
+- The heading 暂停 in calligraphy, then 继续, 设置, 返回主菜单. 返回主菜单 saves first. Esc resumes.
 - Low at the left, the world's seed in figures and its size, with 复制, which copies the seed (or
   selects it where the clipboard is not allowed) and says so for two seconds.
 
@@ -726,7 +732,7 @@ what it is.
   下一步 or 完成 and 返回 at the foot: first a mark just above black, the brightness set until it is
   barely seen; on an HDR load then a mark at the peak set on a bright square, the peak raised until
   the mark is lost in it. 返回 puts back what it found.
-- 岛民思考用的模型 is the language model every islander without one of their own thinks with, by
+- 思考模型 is the language model every islander without one of their own thinks with, by
   its product name: those the server the page came from has a key for, Claude Sonnet the default, or
   DeepSeek Flash where there is no key for it; Claude Opus only in a development build. Where the page
   plays with the stand-in it reads as off. A model chosen that the server has no key for falls back

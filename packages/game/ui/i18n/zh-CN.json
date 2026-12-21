@@ -4,7 +4,8 @@
 	},
 	"list": {
 		"and": "、",
-		"then": "，"
+		"then": "，",
+		"stop": "。"
 	},
 	"top": {
 		"am": "上午",
@@ -24,16 +25,16 @@
 		"at": "{{hour}}时{{kind}}，{{air}}°"
 	},
 	"resource": {
-		"log": "木",
-		"culm": "竹",
-		"stone": "石",
-		"leaf": "叶",
+		"log": "木头",
+		"culm": "竹竿",
+		"stone": "石头",
+		"leaf": "叶子",
 		"coconut": "椰子",
 		"water": "水",
-		"rope": "绳",
+		"rope": "绳子",
 		"clay": "陶土",
-		"shell": "贝",
-		"fruit": "果",
+		"shell": "贝壳",
+		"fruit": "水果",
 		"salt": "盐",
 		"branch": "树枝"
 	},
@@ -52,9 +53,9 @@
 	"supply": {
 		"fuel": {
 			"name": "柴火",
-			"feed": "添加燃料",
-			"marked": "等待添加燃料",
-			"by": "{{name}}正在添加燃料",
+			"feed": "添柴",
+			"marked": "等待添柴",
+			"by": "{{name}}正在添柴",
 			"running": "燃烧中",
 			"out": "已熄灭",
 			"left": "最多 {{most}}，还能烧{{time}}。",
@@ -63,33 +64,33 @@
 	},
 	"doing": {
 		"go": "前往{{place}}",
-		"goTo": "前往{{place}}处",
+		"goTo": "前往{{place}}",
 		"wait": "坐着",
 		"walk": "移动中",
 		"think": "思考中",
-		"idle": "空闲中",
+		"idle": "空闲",
 		"do": {
-			"build": "正在建造{{place}}",
-			"put": "正在向{{place}}存放物品",
-			"take": "正在从{{place}}取出物品",
-			"sleep": "睡眠中",
-			"follow": "正在跟随{{place}}",
-			"gather": "正在采集{{item}}",
-			"fell": "正在砍伐{{place}}",
-			"feed": "正在给{{place}}添加燃料"
+			"build": "建造{{place}}",
+			"put": "向{{place}}存入物品",
+			"take": "从{{place}}取出物品",
+			"sleep": "睡觉",
+			"follow": "跟随{{place}}",
+			"gather": "采集{{item}}",
+			"fell": "砍伐{{place}}",
+			"feed": "给{{place}}添柴"
 		}
 	},
 	"activity": {
 		"marked": "标记的{{place}}",
 		"approach": { "ground": "前往地上的{{item}}", "other": "前往{{place}}" },
 		"harvest": { "gather": "从{{place}}采集{{item}}", "fell": "砍伐{{place}}", "other": "从{{place}}获取{{item}}" },
-		"fuel": { "other": "用{{item}}给{{place}}添加燃料" },
+		"fuel": { "other": "用{{item}}给{{place}}添柴" },
 		"deposit": { "other": "把{{item}}存入{{place}}" },
 		"withdraw": { "other": "从{{place}}取出{{item}}" },
-		"lift": { "ground": "拾起地上的{{item}}" },
-		"deliver": { "other": "把{{item}}运送到{{place}}工地" },
+		"lift": { "ground": "拾取地上的{{item}}" },
+		"deliver": { "other": "运送{{item}}到{{place}}工地" },
 		"construct": { "other": "建造{{place}}" },
-		"repose": { "other": "坐下" },
+		"repose": { "other": "坐着" },
 		"doze": { "ground": "在地上睡觉", "other": "在{{place}}上睡觉" },
 		"trail": { "other": "跟随{{place}}" },
 		"hand": { "other": "把{{item}}交给{{place}}" },
@@ -97,14 +98,14 @@
 		"unload": { "other": "放下{{item}}" }
 	},
 	"minds": {
-		"down": "连不上思考用的模型，岛民没法思考",
-		"waiting": "游戏已暂停，连上后会自动继续",
-		"limit": "思考用的模型花费到了上限（{{limit}} 美元），岛民没法思考",
-		"waitingLimit": "游戏已暂停，重启服务器或调高上限后会自动继续"
+		"down": "无法连接思考模型，岛民无法思考",
+		"waiting": "游戏已暂停，连接恢复后自动继续",
+		"limit": "思考模型的花费已达上限（{{limit}} 美元），岛民无法思考",
+		"waitingLimit": "游戏已暂停，重启服务器或调高上限后自动继续"
 	},
 	"speak": {
-		"title": "传音",
-		"asleep": "睡着了"
+		"title": "说话",
+		"asleep": "睡眠中"
 	},
 	"talk": {
 		"log": "近事",
@@ -151,8 +152,8 @@
 		"hut": { "name": "草棚", "use": "遮风挡雨，可供 2 人睡眠", "words": "屋 睡" },
 		"cabin": { "name": "木屋", "use": "比草棚坚固，可供 4 人睡眠", "words": "屋 睡" },
 		"stonehouse": { "name": "石屋", "use": "可抵御风暴，可供 4 人睡眠", "words": "屋 睡 风暴" },
-		"bed": { "name": "床", "use": "供一人离地而睡，精力恢复更快", "words": "睡 床" },
-		"campfire": { "name": "火堆", "use": "有柴时取暖、照明", "words": "火 暖 柴" },
+		"bed": { "name": "床", "use": "供 1 人睡眠，精力恢复更快", "words": "睡 床" },
+		"campfire": { "name": "火堆", "use": "燃烧时取暖、照明", "words": "火 暖 柴" },
 		"garden": { "name": "菜地", "use": "种植蔬菜，需要浇水", "words": "种 菜" },
 		"orchard": { "name": "果林", "use": "种植果树，数日后结果", "words": "果 种" },
 		"stove": { "name": "灶台", "use": "烹饪食物，熟食恢复更多饱食", "words": "煮 火" },
@@ -171,9 +172,9 @@
 		"lighthouse": { "name": "灯塔", "use": "夜间为船只导航", "words": "船 夜" }
 	},
 	"record": {
-		"title": "纪事",
+		"title": "日志",
 		"close": "关闭",
-		"contents": "纪事目录",
+		"contents": "日志目录",
 		"island": "蓬莱",
 		"earlier": "更早",
 		"later": "更晚",
@@ -187,52 +188,84 @@
 		"toSome": "对{{names}}",
 		"landings": "{{count, chinese}}人登岛",
 		"deed": {
-			"landed": "{{who}}　登岛",
-			"landed_own": "登岛",
-			"built": "{{building}}建成",
-			"need": "{{who}}　{{need}}",
-			"need_own": "{{need}}",
-			"placed": "{{building}}开始建造",
-			"gave": "{{who}}　给{{to}} {{count}} {{unit}}{{item}}",
-			"gave_own": "给{{to}} {{count}} {{unit}}{{item}}",
+			"landed": "{{who}}登岛。",
+			"landed_own": "登岛。",
+			"built": "{{building}}已建成。",
+			"need": "{{who}}感到{{need}}。",
+			"need_own": "感到{{need}}。",
+			"placed": "{{building}}已放置。",
+			"gave": "{{who}}给了{{to}} {{count}} {{unit}}{{item}}。",
+			"gave_own": "给了{{to}} {{count}} {{unit}}{{item}}。",
 			"other": "{{who}}　{{what}}",
 			"other_own": "{{what}}",
-			"broke": "{{who}}　{{item}}用坏了",
-			"broke_own": "{{item}}用坏了",
-			"saw": "{{who}}　写下对自己的认识：{{text}}",
+			"broke": "{{who}}的{{item}}已损坏。",
+			"broke_own": "{{item}}已损坏。",
+			"saw": "{{who}}写下对自己的认识：{{text}}",
 			"saw_own": "写下对自己的认识：{{text}}",
-			"struck": "{{who}}　划掉一句对自己的认识：{{text}}",
+			"struck": "{{who}}划掉一句对自己的认识：{{text}}",
 			"struck_own": "划掉一句对自己的认识：{{text}}",
-			"dreamt": "{{who}}　写下理想：{{text}}",
+			"dreamt": "{{who}}写下理想：{{text}}",
 			"dreamt_own": "写下理想：{{text}}",
-			"undreamt": "{{who}}　划掉了自己的理想",
-			"undreamt_own": "划掉了自己的理想",
-			"did": "{{who}}　{{what}}",
-			"did_own": "{{what}}",
-			"failed": "{{who}}　没能{{what}}",
-			"failed_own": "没能{{what}}"
+			"undreamt": "{{who}}划掉了理想。",
+			"undreamt_own": "划掉了理想。",
+			"did": "{{who}}{{what}}。",
+			"did_own": "{{what}}。",
+			"failed": "{{who}}没能{{what}}。",
+			"failed_own": "没能{{what}}。"
+		},
+		"did": {
+			"approach": { "ground": "前往地上的{{item}}", "other": "前往{{place}}" },
+			"harvest": { "gather": "从{{place}}采集了{{item}}", "fell": "砍伐了{{place}}", "other": "从{{place}}获取了{{item}}" },
+			"fuel": { "other": "用{{item}}给{{place}}添了柴" },
+			"deposit": { "other": "把{{item}}存入了{{place}}" },
+			"withdraw": { "other": "从{{place}}取出了{{item}}" },
+			"lift": { "ground": "拾取了地上的{{item}}" },
+			"deliver": { "other": "把{{item}}运送到了{{place}}工地" },
+			"construct": { "other": "建造{{place}}" },
+			"repose": { "other": "坐下" },
+			"doze": { "ground": "在地上睡了一觉", "other": "在{{place}}上睡了一觉" },
+			"trail": { "other": "跟随{{place}}" },
+			"hand": { "other": "把{{item}}交给了{{place}}" },
+			"consume": { "drink": "饮用了{{item}}", "eat": "食用了{{item}}", "other": "使用了{{item}}" },
+			"unload": { "other": "放下了{{item}}" }
+		},
+		"failed": {
+			"approach": { "ground": "前往地上的{{item}}", "other": "前往{{place}}" },
+			"harvest": { "gather": "从{{place}}采集{{item}}", "fell": "砍伐{{place}}", "other": "从{{place}}获取{{item}}" },
+			"fuel": { "other": "用{{item}}给{{place}}添柴" },
+			"deposit": { "other": "把{{item}}存入{{place}}" },
+			"withdraw": { "other": "从{{place}}取出{{item}}" },
+			"lift": { "ground": "拾取地上的{{item}}" },
+			"deliver": { "other": "把{{item}}运送到{{place}}工地" },
+			"construct": { "other": "建造{{place}}" },
+			"repose": { "other": "坐下" },
+			"doze": { "ground": "在地上睡觉", "other": "在{{place}}上睡觉" },
+			"trail": { "other": "跟随{{place}}" },
+			"hand": { "other": "把{{item}}交给{{place}}" },
+			"consume": { "drink": "饮用{{item}}", "eat": "食用{{item}}", "other": "使用{{item}}" },
+			"unload": { "other": "放下{{item}}" }
 		},
 		"death": {
-			"old-age": "{{who}}　自然死亡，享年 {{age}} 岁",
-			"old-age_own": "自然死亡，享年 {{age}} 岁",
-			"starvation": "{{who}}　饿死，享年 {{age}} 岁",
-			"starvation_own": "饿死，享年 {{age}} 岁",
-			"dehydration": "{{who}}　渴死，享年 {{age}} 岁",
-			"dehydration_own": "渴死，享年 {{age}} 岁",
-			"exhaustion": "{{who}}　过劳死亡，享年 {{age}} 岁",
-			"exhaustion_own": "过劳死亡，享年 {{age}} 岁",
-			"cold": "{{who}}　冻死，享年 {{age}} 岁",
-			"cold_own": "冻死，享年 {{age}} 岁",
-			"heat": "{{who}}　中暑死亡，享年 {{age}} 岁",
-			"heat_own": "中暑死亡，享年 {{age}} 岁",
-			"other": "{{who}}　去世，享年 {{age}} 岁",
-			"other_own": "去世，享年 {{age}} 岁"
+			"old-age": "{{who}}自然死亡，享年 {{age}} 岁。",
+			"old-age_own": "自然死亡，享年 {{age}} 岁。",
+			"starvation": "{{who}}饿死，享年 {{age}} 岁。",
+			"starvation_own": "饿死，享年 {{age}} 岁。",
+			"dehydration": "{{who}}渴死，享年 {{age}} 岁。",
+			"dehydration_own": "渴死，享年 {{age}} 岁。",
+			"exhaustion": "{{who}}过劳死亡，享年 {{age}} 岁。",
+			"exhaustion_own": "过劳死亡，享年 {{age}} 岁。",
+			"cold": "{{who}}冻死，享年 {{age}} 岁。",
+			"cold_own": "冻死，享年 {{age}} 岁。",
+			"heat": "{{who}}中暑死亡，享年 {{age}} 岁。",
+			"heat_own": "中暑死亡，享年 {{age}} 岁。",
+			"other": "{{who}}去世，享年 {{age}} 岁。",
+			"other_own": "去世，享年 {{age}} 岁。"
 		},
 		"need": {
 			"satiety": "饥饿",
 			"hydration": "口渴",
 			"energy": "疲惫",
-			"other": "状态危急"
+			"other": "不适"
 		},
 		"mind": {
 			"memory": "记忆",
@@ -241,7 +274,7 @@
 			"self": "自我",
 			"dream": "理想",
 			"plan": "今天的规划",
-			"empty": "还没有"
+			"empty": "暂无"
 		}
 	},
 	"front": {
@@ -266,7 +299,7 @@
 			"continue": "继续",
 			"new": "新游戏",
 			"settings": "设置",
-			"unreadVersion": "存档来自另一个版本的游戏，无法读取",
+			"unreadVersion": "存档来自其他版本，无法读取",
 			"unreadBroken": "存档已损坏，无法读取",
 			"menu": "主菜单"
 		},
@@ -274,7 +307,7 @@
 			"title": "暂停",
 			"continue": "继续",
 			"settings": "设置",
-			"toTitle": "返回标题",
+			"toTitle": "返回主菜单",
 			"seed": "种子",
 			"copy": "复制",
 			"copySeed": "复制种子",
@@ -290,17 +323,17 @@
 			"player": "你的名字",
 			"island": "岛的名字",
 			"islander": "第{{n, chinese}}位岛民",
-			"namesKept": "名字定下后，进了游戏就不能再改",
+			"namesKept": "游戏开始后，名字无法更改",
 			"name": {
-				"empty": "{{which}}不能空着",
+				"empty": "{{which}}不能为空",
 				"long": "{{which}}最多{{most}}个字",
-				"taken": "{{which}}和别人重名了"
+				"taken": "{{which}}与其他名字重复"
 			},
 			"create": "创建",
 			"back": "返回",
 			"ask": {
-				"replace": "新世界会覆盖现有的存档\n原来的岛和进度不再保留",
-				"replaceUnread": "新世界会覆盖无法读取的旧存档",
+				"replace": "新世界将覆盖现有存档\n原有的岛屿和进度不会保留",
+				"replaceUnread": "新世界将覆盖无法读取的旧存档",
 				"confirm": "覆盖",
 				"cancel": "取消"
 			}
@@ -448,7 +481,7 @@
 			},
 			"seaFloor": {
 				"name": "海底",
-				"cost": "水下礁石上的珊瑚与海藻；越少越省",
+				"cost": "水下礁石上的珊瑚与海藻，调低可提升性能",
 				"high": "高",
 				"medium": "中",
 				"low": "低"
@@ -534,7 +567,7 @@
 				"name": "切出窗口时暂停"
 			},
 			"model": {
-				"name": "岛民思考用的模型",
+				"name": "思考模型",
 				"claude-sonnet": "Claude Sonnet 5.5",
 				"claude-haiku": "Claude Haiku 5.5",
 				"claude-opus": "Claude Opus 5.5",
@@ -600,8 +633,8 @@
 				"pause": "暂停 / 继续",
 				"build": "建造",
 				"search": "搜索建筑",
-				"talk": "传音",
-				"record": "纪事"
+				"talk": "说话",
+				"record": "日志"
 			}
 		},
 		"stats": {
@@ -636,21 +669,21 @@
 		"bamboo": "竹林"
 	},
 	"way": {
-		"gather": { "name": "采集", "marked": "等待采集", "by": "{{name}}正在采集", "spent": "暂无可采" },
-		"fell": { "name": "砍伐", "marked": "等待砍伐", "by": "{{name}}正在砍伐", "spent": "暂无可伐" }
+		"gather": { "name": "采集", "marked": "等待采集", "by": "{{name}}正在采集", "spent": "暂无可采集" },
+		"fell": { "name": "砍伐", "marked": "等待砍伐", "by": "{{name}}正在砍伐", "spent": "暂无可砍伐" }
 	},
 	"card": {
 		"plan": "今天的规划",
-		"open": "在纪事中查看{{name}}",
+		"open": "在日志中查看{{name}}",
 		"coming": "{{name}}正在前来",
 		"building": "{{name}}正在建造",
-		"bringing": "{{name}}正在运来材料",
+		"bringing": "{{name}}正在运送材料",
 		"cancel": "取消",
 		"unmark": "取消{{way}}",
 		"whole": "整片{{way}}",
 		"unreachable": "无法到达",
-		"growing": "幼树，还在长大",
-		"asleep": "{{name}}睡在上面",
+		"growing": "幼树，尚未长成",
+		"asleep": "{{name}}正在睡觉",
 		"stage": {
 			"supplies": "等待材料",
 			"planned": "等待建造",

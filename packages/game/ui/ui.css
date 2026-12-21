@@ -556,7 +556,7 @@
 .pl-mallet { position: absolute; right: 34px; bottom: 30px; width: 52px; height: 52px; z-index: 1; }
 .pl-mallet > .pl-under { width: 40px; bottom: 2px; }
 
-/* ------------------------------------------------------------------ the record (纪事) */
+/* ------------------------------------------------------------------ the record (日志) */
 
 .pl-record { position: absolute; inset: 0; pointer-events: auto; opacity: 0; visibility: hidden; transition: opacity 0.35s ease, visibility 0s linear 0.35s; }
 .pl-record.open { opacity: 1; visibility: visible; transition: opacity 0.35s ease; }

@@ -10,10 +10,10 @@ import type { People } from './People.ts';
 import type { UiShared } from './Shared.ts';
 import { along, ease, swing as swingAt, type FlightPoint } from './WordFlight.ts';
 
-// 传音, the speak bar: the player talks to the islanders in words, across the island.
+// 说话, the speak bar: the player talks to the islanders in words, across the island.
 //
-// 传音, the speak bar (docs/design/ui.md, 传音): the player talks to the islanders in words, heard
-// wherever they are. At rest it is 传音 between two brush strokes fading outwards at the bottom
+// 说话, the speak bar (docs/design/ui.md, 说话): the player talks to the islanders in words, heard
+// wherever they are. At rest it is 说话 between two brush strokes fading outwards at the bottom
 // centre; it unfolds from the middle as characters are typed, holds about 27 characters (MAX_W) and
 // then scrolls left, fading out at its left edge. The caret is one brush stroke. The listeners'
 // names stand above it side by side (UiShared `listeners`: a click on an islander, Shift and a
