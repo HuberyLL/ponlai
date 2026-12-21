@@ -1,4 +1,4 @@
-import type { Agent, Choosing, Perception, ToolCall } from '../sim/agent.ts';
+import type { Agent, Choosing, Perception, Retelling, ToolCall } from '../sim/agent.ts';
 import type { EntityId } from '../sim/types.ts';
 import { JEV } from './Jev.ts';
 import type { Decide, Decided, DecideRequest } from './Jev.ts';
@@ -24,6 +24,9 @@ import { GO_ON, THINK } from './Reading.ts';
 //   and answers with calls of its tools: speak, write today's plan, add or change a sentence of how
 //   it sees itself, write its dream; several, or none. It never moves the body: what it means the
 //   body to do it writes in the plan, which the body reads at every decision.
+// - Once the islander remembers all it can, the same language model is asked, by itself, to tell the
+//   oldest of it again (sim/mind.ts, Reading.ts `retell`): it reads that, who it is and how it sees
+//   itself, nothing of the moment, and has one tool. What it writes takes the place of what it read.
 //
 // What the models read is all in the catalogues, put together by a Reading (Reading.ts), in the
 // islanders' own language. The models themselves come in as two functions over plain data, so the
@@ -44,6 +47,9 @@ export interface Reading {
 	/** everything the brain reads, and its tools, in the words of the model asked (a few of a tool's
 	 * may be its vendor's own; without a model, the words of all) */
 	write( p: Perception, model?: string ): Omit<WriteRequest, 'model'>;
+	/** the oldest of what it remembers, to be told again (sim/agent.ts Retelling), what the brain reads
+	 * for it, and the text among the calls it made; null while its memory is not full */
+	retell( p: Perception ): Omit<Retelling, 'text'> & { request: Omit<WriteRequest, 'model'>; told( calls: Written[ 'calls' ] ): unknown } | null;
 	/** the calls the brain made, as the game's (sim/agent.ts TOOLS); a call of a tool it was not
 	 * offered is left out */
 	calls( p: Perception, calls: Written[ 'calls' ] ): ToolCall[];
@@ -61,7 +67,7 @@ export interface BrainOptions {
 	 * each thought: the one the player chose for the island; the game's own without it */
 	model?(): string;
 	/** told of every answer as it comes, before it is acted on (for a recording) */
-	asked?( who: EntityId, line: 'choice' | 'mind', told: Told ): void;
+	asked?( who: EntityId, line: 'choice' | 'mind' | 'retell', told: Told ): void;
 }
 
 export class Brain implements Agent {
@@ -88,10 +94,34 @@ export class Brain implements Agent {
 
 	async think( p: Perception, who: EntityId ): Promise<ToolCall[]> {
 
-		const model = p.mind.model || this.options.model?.() || MODELS[ defaultChoice() ], read = this.options.reading.write( p, model );
+		const model = this.modelOf( p );
+		return this.options.reading.calls( p, await this.write( model, who, 'mind', this.options.reading.write( p, model ) ) );
+
+	}
+
+	retell( p: Perception, who: EntityId ): Retelling | null {
+
+		const old = this.options.reading.retell( p );
+		if ( ! old ) return null;
+		const { request, told, ...grown } = old;
+		// (what is no text the rules refuse: sim/mind.ts)
+		return { ...grown, text: this.write( this.modelOf( p ), who, 'retell', request ).then( ( calls ) => told( calls ) as string ) };
+
+	}
+
+	// the language model an islander thinks with
+	private modelOf( p: Perception ): string {
+
+		return p.mind.model || this.options.model?.() || MODELS[ defaultChoice() ];
+
+	}
+
+	// what an islander's language model calls, of what it is given to read
+	private async write( model: string, who: EntityId, line: 'mind' | 'retell', read: Omit<WriteRequest, 'model'> ): Promise<Written[ 'calls' ]> {
+
 		const { calls, text, usage, dollars } = await this.ask( model, () => this.options.write( { model, ...read } ) );
-		this.options.asked?.( who, 'mind', { model, read, said: { calls, text }, usage, ...dollars !== undefined && { dollars } } );
-		return this.options.reading.calls( p, calls );
+		this.options.asked?.( who, line, { model, read, said: { calls, text }, usage, ...dollars !== undefined && { dollars } } );
+		return calls;
 
 	}
 

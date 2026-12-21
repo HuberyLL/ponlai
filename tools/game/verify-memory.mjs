@@ -2,10 +2,11 @@
 //
 // It plays the simulation headless in node on the island of tools/game/game-fixture.mjs, with an
 // agent that answers when the check says, as a model answers late, and asserts how
-// packages/game/brain/Reading.ts lays out what is remembered (packages/game/sim/senses.ts keeps it;
-// packages/game/sim/Sim.ts `think` says what a thought had not read). Run it after a change to
-// them; it is part of `npm run check`. How the events are kept is tools/game/verify-agent.mjs
-// (`reach`); the sentences themselves, tools/game/verify-brain.mjs.
+// packages/game/brain/Remembering.ts tells what is remembered (packages/game/sim/senses.ts keeps it;
+// packages/game/sim/Sim.ts `think` says what a thought had not read, `retell` when the oldest of it
+// is told again). Run it after a change to them; it is part of `npm run check`. No model is asked.
+// Whom an event reaches is tools/game/verify-agent.mjs (`reach`); what else the islanders read,
+// tools/game/verify-brain.mjs.
 //
 // Usage:
 //   node tools/game/verify-memory.mjs [--only part]
@@ -20,7 +21,21 @@
 //   heard and a plan too long to keep; a thought that came to nothing leaves the news as it was; with nothing new there is no such part.
 // - grows: from one thought to the next, what the memory began with is told again word for word (so
 //   a vendor keeps it: brain/Models.ts), and what was news is the next of it: every line told
-//   once, in the order it came to be known, an islander's own steps too.
+//   once, in the order it came to be known, an islander's own steps too, though the same step goes
+//   on after a thought.
+// - lines: what happened word for word, in both languages, with the day and the part of the day: the
+//   same thing done again and again is one line with the numbers added up, what was taken and
+//   brought away one line, another's trips one line, a new line where something else came between or
+//   another part of the day began; walking left out but for going over to someone; a sleep at the
+//   time it began; what could not be done with why, what was left off halfway; a line reads the same
+//   whatever he holds when he reads it.
+// - world: the sky and the wind shown turning, each told once, as it turned, to who is awake;
+//   someone out of sight for half a day who walks back into it, and nobody else.
+// - old: a memory that is full has its oldest lines told again by the brain, apart from any thought:
+//   that and what he wrote of himself is all it reads, with one tool; what it writes takes their
+//   place, and the lines that stay are told word for word as before; the next time, what was told
+//   before goes with them. A text that is blank, too long or none changes nothing, and it is asked
+//   again no sooner than a game hour. English is counted in words.
 // - body: the body reads all that happened since today's plan was made, however much, in the
 //   memory's own sentences, and nothing from before it; a thought that made a plan and one that
 //   left it as it was are told apart, whatever else it did in that thought (words nobody heard, a
@@ -40,33 +55,61 @@
 import '../kit/help.mjs';
 import '../kit/qos.mjs';
 import { assert } from '../kit/assert-count.mjs';
-import { input } from './game-fixture.mjs';
+import { HOUR, input, placeFirst } from './game-fixture.mjs';
 import { checkParts } from './planted-faults.mjs';
 
 /** The faults: the part each must fail, the file (under packages/game/), the text changed, what
  * stands in its place and the message it fails with. */
+const MEMORY = 'brain/Remembering.ts';
 const FAULTS = [
-	[ 'news', 'brain/Reading.ts', 'rest.splice( Math.max( 0, rest.length - e.unread ) )', '[]', /while it thought is news/ ],
+	[ 'news', MEMORY, 'rest.splice( Math.max( 0, rest.length - e.unread ) )', '[]', /while it thought is news/ ],
 	[ 'news', 'sim/Sim.ts', '{ kind: \'thought\', tick, who: id, unread: unread() }', '{ kind: \'thought\', tick, who: id, unread: 0 }', /while it thought is news/ ],
-	[ 'news', 'brain/Reading.ts', 'new Set( [ \'said\', \'unsaid\', \'planned\', \'overran\' ] )', 'new Set( [ \'planned\' ] )', /its own words are no news/ ],
-	[ 'news', 'brain/Reading.ts', '\'said\', \'unsaid\', \'planned\', \'overran\' ]', '\'said\', \'planned\' ]', /came to nothing in a thought/ ],
-	[ 'news', 'brain/Reading.ts', 'if ( e.kind !== \'thought\' || e.failed ) {', 'if ( e.kind !== \'thought\' ) {', /came to nothing/ ],
+	[ 'news', MEMORY, 'new Set( [ \'said\', \'unsaid\', \'planned\', \'overran\' ] )', 'new Set( [ \'planned\' ] )', /its own words are no news/ ],
+	[ 'news', MEMORY, '\'said\', \'unsaid\', \'planned\', \'overran\' ]', '\'said\', \'planned\' ]', /came to nothing in a thought/ ],
+	[ 'news', MEMORY, 'if ( e.kind !== \'thought\' || e.failed ) {', 'if ( e.kind !== \'thought\' ) {', /came to nothing/ ],
 	[ 'news', 'brain/Reading.ts', '...news.length > 0 ? [ column( \'news\', news.join( \'\\n\' ) ) ] : []', 'column( \'news\', news.join( \'\\n\' ) )', /with nothing new/ ],
-	[ 'grows', 'brain/Reading.ts', '...this.lines( c.own ), ...this.lines( c.rest ) ] ), ...this.lines( last.own ) ]', '...this.lines( c.rest ), ...this.lines( c.own ) ] ), ...this.lines( last.own ) ]', /only grows/ ],
-	[ 'grows', 'brain/Reading.ts', 'if ( steps.length >= LINE_STEPS ) close();', '', /at most/ ],
-	[ 'body', 'brain/Reading.ts', 'while ( from > 0 && ! planned( chapters[ from ] ) ) from --;', '', /since the plan was made/ ],
-	[ 'body', 'brain/Reading.ts', 'let from = chapters.length - 1;', 'let from = 0;', /nothing from before it/ ],
-	[ 'body', 'brain/Reading.ts', 'planned( c ) ? \'ask.planned\' : \'ask.kept\'', '\'ask.planned\'', /left the plan as it was/ ],
-	[ 'body', 'brain/Reading.ts', 'recent[ i + 1 ].event.kind !== \'thought\'; i ++', '[ \'said\', \'planned\' ].includes( recent[ i + 1 ].event.kind ); i ++', /words nobody heard before it/ ],
-	[ 'body', 'brain/Reading.ts', '...c.thought ? [ this.line( c.thought.time, this.say(', '...false ? [ this.line( c.thought.time, this.say(', /made its plan/ ],
+	[ 'grows', MEMORY, '[ ...this.lines( c.own ), ...this.lines( c.rest ) ]', '[ ...this.lines( c.rest ), ...this.lines( c.own ) ]', /only grows/ ],
+	[ 'lines', MEMORY, 'if ( now !== stretch ) close();', '', /another part of the day/ ],
+	[ 'lines', MEMORY, 'const key = `${ now } ${ flow.key }`', 'const key = `${ i } ${ flow.key }`', /another's trips/ ],
+	[ 'lines', MEMORY, '			met = null;\n			close();\n', '			met = null;\n', /something else came between/ ],
+	[ 'lines', MEMORY, '&& same( taken, brings[ 0 ].items )', '', /not the same things/ ],
+	[ 'lines', MEMORY, 'had.seconds += d.seconds;', '', /sat/ ],
+	[ 'lines', MEMORY, '&& isDone( e ) ? e.since : e.tick', '&& isDone( e ) ? e.tick : e.tick', /slept/ ],
+	[ 'lines', MEMORY, 'contentOf( d.e ) === contentOf( before.e ) ) groups.pop();', 'contentOf( d.e ) === contentOf( before.e ) ) {}', /what he did with them follows/ ],
+	[ 'lines', MEMORY, '( isDone( e ) && this.p.names[ e.args.place ] !== undefined )', 'isDone( e )', /walking is left out/ ],
+	[ 'lines', MEMORY, '[ /no longer marked/, \'unmarked\' ], ', '', /mark wiped off/ ],
+	[ 'lines', 'brain/Reading.ts', 'does === \'withdraw\' || this.frozen ? 2', 'does === \'withdraw\' ? 2', /whatever he holds/ ],
+	[ 'lines', 'brain/Reading.ts', 'this.frozen ? this.frozen[ id ]?.site === true : this.p', 'this.p', /a site when it was one/ ],
+	[ 'world', 'sim/Sim.ts', 'if ( now.sky !== was.sky )', 'if ( false )', /the sky turning/ ],
+	[ 'world', 'sim/Sim.ts', 'if ( now.wind !== was.wind )', 'if ( false )', /the wind turning/ ],
+	[ 'world', MEMORY, 'to === OVERCAST ? \'overcast\' :', '', /the sky turning, as he tells it/ ],
+	[ 'world', 'sim/senses.ts', 'tick - last >= AWAY &&', '', /away for less/ ],
+	[ 'world', 'sim/senses.ts', '&& o.path && isAware( v )', '&& isAware( v )', /was walked up to/ ],
+	[ 'world', 'sim/senses.ts', '&& o.path && isAware( v )', '&& o.path', /asleep/ ],
+	[ 'old', MEMORY, '< MEMORY_MOST[ by ] ) return null;', '< 0 ) return null;', /not full/ ],
+	[ 'old', MEMORY, '> MEMORY_OLD[ by ] ) break;', '> Infinity ) break;', /the oldest of it alone/ ],
+	[ 'old', MEMORY, 'if ( reach >= stays[ i ] ) continue;', '', /what stays reads as it did/ ],
+	[ 'old', MEMORY, 'text: this.column( earlier, ', 'text: this.column( \'\', ', /what was told before goes with them/ ],
+	[ 'old', 'brain/Reading.ts', 't.self( true )', 't.self()', /what he wrote of himself alone/ ],
+	[ 'old', 'sim/mind.ts', 'body.recent.splice( 0, through );', '', /takes the place/ ],
+	[ 'old', 'sim/mind.ts', 'return long && `a telling ${ long }`;', 'return null;', /too long changes nothing/ ],
+	[ 'old', 'sim/mind.ts', 'typeof text !== \'string\' || text.trim() === \'\'', 'typeof text !== \'string\'', /blank changes nothing/ ],
+	[ 'old', 'sim/Sim.ts', '|| this.state.systems.clock.tick < v.wake.retellAfter', '', /no sooner than/ ],
+	[ 'old', 'sim/senses.ts', 'if ( ! sim.agent?.retell ) forget( v );', 'forget( v );', /nothing is forgotten/ ],
+	[ 'old', 'sim/length.ts', 'language.startsWith( \'zh\' ) ? \'characters\' : \'words\'', '\'characters\'', /counted in words \(en\)/ ],
+	[ 'body', MEMORY, 'while ( from > 0 && ! planned( chapters[ from ] ) ) from --;', '', /since the plan was made/ ],
+	[ 'body', MEMORY, 'let from = chapters.length - 1;', 'let from = 0;', /nothing from before it/ ],
+	[ 'body', MEMORY, 'planned( c ) ? \'ask.planned\' : \'ask.kept\'', '\'ask.planned\'', /left the plan as it was/ ],
+	[ 'body', MEMORY, 'recent[ i + 1 ].event.kind !== \'thought\'; i ++', '[ \'said\', \'planned\' ].includes( recent[ i + 1 ].event.kind ); i ++', /words nobody heard before it/ ],
+	[ 'body', MEMORY, '...c.thought === undefined ? [] : [', '...true ? [] : [', /made its plan/ ],
 ];
 
 const ADULTS = [ { sex: 'male', age: 30 }, { sex: 'female', age: 30 }, { sex: 'male', age: 30 } ];
 
 /** A game of `n` grown islanders with no agent, their landings forgotten. */
-function game( m, n = 1, seed = 3 ) {
+function game( m, n = 1, language = 'zh-CN' ) {
 
-	const sim = m.newGame( input, { seed, bodies: ADULTS.slice( 0, n ) } );
+	const sim = m.newGame( input, { seed: 3, language, bodies: ADULTS.slice( 0, n ) } );
 	for ( const v of sim.state.villagers ) v.recent = [];
 	sim.take();
 	return sim;
@@ -104,9 +147,9 @@ const settle = () => new Promise( ( resolve ) => setImmediate( resolve ) );
  * An islander with another beside it who both think when the check says: `ask` puts the mind's
  * question for the first (what it reads then), `answer` gives what it came to.
  */
-function thinker( m ) {
+function thinker( m, language = 'zh-CN' ) {
 
-	const sim = game( m, 2 ), [ v, w ] = sim.state.villagers;
+	const sim = game( m, 2, language ), [ v, w ] = sim.state.villagers;
 	standAt( sim, w, v.pos, 5 );
 	v.wake.due = w.wake.due = false;
 	let given = null, wants = false;
@@ -146,12 +189,13 @@ function thinker( m ) {
 
 }
 
-const lines = ( text ) => text.split( '\n' ).filter( ( line ) => line.startsWith( '- ' ) );
+const lines = ( text ) => text.split( '\n' ).filter( ( line ) => /^(第\d+天 |Day \d+, )/.test( line ) );
 /** the lines of the memory and of the news in what the mind reads */
-function told( { kept, prompt } ) {
+function told( { kept, prompt }, language = 'zh-CN' ) {
 
-	const [ page, news = '' ] = prompt.split( '# 刚才\n' );
-	assert.deepEqual( lines( page ), [], 'nothing that happened is told between the memory and the news' );
+	const [ page, news = '' ] = prompt.split( language === 'en' ? '# Just now\n' : '# 刚才\n' );
+	// (the first row of what he perceives now is the day in English too)
+	assert.deepEqual( lines( page.replace( /# Now\n\n.*\n/, '' ) ), [], 'nothing that happened is told between the memory and the news' );
 	return { memory: lines( kept.join( '' ) ), news: lines( news ) };
 
 }
@@ -209,7 +253,7 @@ const parts = {
 			asked.push( { kept: p.kept, ...told( p ) } );
 			await ask();
 			// (a step ends while it thinks, right after one it has read)
-			step( 30 + n );
+			step( 100 + n );
 			happens( `事${ n }二` );
 			await answer( [ { tool: 'speak', args: { to: [ 'player' ], words: `话${ n }` } }, ...n % 2 ? [ { tool: 'plan', args: { text: `规划${ n }` } } ] : [] ] );
 
@@ -223,12 +267,355 @@ const parts = {
 
 		}
 		const all = told( read() ), every = [ ...all.memory, ...all.news ];
-		for ( let n = 0; n < 6; n ++ ) for ( const words of [ `事${ n }一`, `事${ n }二`, `话${ n }`, `${ 10 + n }块`, `${ 20 + n }块`, `${ 30 + n }块` ] ) assert.equal( has( every, words ), 1, `${ words } is told once` );
-		// (a run of its own steps, told a line at most so many)
-		const { v: u, sim: one, read: reads } = thinker( m );
-		for ( let n = 0; n < 14; n ++ ) one.emit( { kind: 'finished', tick: one.state.systems.clock.tick, who: u.id, does: 'unload', args: { place: 'ground', item: 'stone' }, outcome: 'done', changed: { stone: - 40 - n } } );
-		assert.deepEqual( told( reads() ).news.map( ( line ) => line.match( /\d+块/g ).length ), [ 6, 6, 2 ], 'its own steps one after another are one line, at most 6 of them' );
+		for ( let n = 0; n < 6; n ++ ) for ( const words of [ `事${ n }一`, `事${ n }二`, `话${ n }`, `${ 30 + 2 * n }块`, `${ 100 + n }块` ] ) assert.equal( has( every, words ), 1, `${ words } is told once` );
 		return `${ asked.length } thoughts, ${ every.length } lines`;
+
+	},
+
+	async lines( m ) {
+
+		let cases = 0;
+		for ( const language of [ 'zh-CN', 'en' ] ) {
+
+			const zh = language === 'zh-CN', sim = m.newGame( input, { seed: 3, bodies: ADULTS, language, names: zh ? { player: '岛主', people: '岛民', island: '蓬莱' } : { player: 'Chief', people: 'islanders', island: 'Penglai' } } ), [ v, w, x ] = sim.state.villagers;
+			[ v, w, x ].forEach( ( one, i ) => one.name = ( zh ? [ '石头', '小禾', '阿凯' ] : [ 'Rock', 'Ruth', 'Tom' ] )[ i ] );
+			const fire = placeFirst( sim, 'campfire' ).id, chest = placeFirst( sim, 'chest' ).id, bed = placeFirst( sim, 'bed' ).id, built = ( id ) => sim.state.buildings.find( ( b ) => b.id === id ).worked = m.buildingKind( id.replace( /\d+$/, '' ) ).work;
+			const pines = sim.resources.list.filter( ( r ) => r.kind === 'pine' ).map( ( r ) => r.id ), day = ( d, hour ) => m.tickAt( d, hour * 60, sim.state.systems.clock.startHour );
+			// (the game says when it is; what happens is told to all who are to know of it)
+			let at = day( 5, 8 );
+			const tell = ( v_, e ) => {
+
+				const event = { tick: at, ...e }, names = m.namesOf( sim, event );
+				v_.recent.push( { event: names ? { ...event, names } : event } );
+
+			};
+			const did = ( does, args = {}, more = {} ) => tell( v, { kind: 'finished', who: v.id, does, args, outcome: 'done', since: at - 60, ...more } );
+			const pick = ( n, bagged = n ) => did( 'harvest', { way: 'gather', place: 'shrub' }, { got: n, changed: { branch: bagged } } ), stone = ( n ) => did( 'harvest', { way: 'gather', place: 'stone' }, { got: n, changed: { stone: n } } );
+			const bring = ( does, place, items ) => did( does, { place, item: Object.keys( items )[ 0 ] }, { changed: Object.fromEntries( Object.entries( items ).map( ( [ item, n ] ) => [ item, - n ] ) ) } );
+			const walk = ( place, more ) => did( 'approach', { place }, more ), sit = ( hours, more ) => did( 'repose', {}, { since: at - hours * HOUR, ...more } );
+			const theirs = ( who, action, place, moved ) => tell( v, { kind: 'outcome', who, call: { tool: 'do', args: { place, action } }, outcome: 'done', result: { ok: true }, moved: { [ who ]: moved } } );
+			const said = ( who, words, to = [ v.id ] ) => tell( v, { kind: 'said', who, n: 0, words, to, heard: [ v.id ] } );
+			const failed = ( does, args, reason ) => did( does, args, { outcome: 'failed', reason } );
+			const read = () => told( m.wordsReading.write( m.perceive( sim, v ) ), language ).news;
+			/** what happened, as he tells it: without the day where it is the fifth's morning */
+			const reads = ( why, happens, inChinese, inEnglish ) => {
+
+				v.recent = [];
+				at = day( 5, 8 );
+				happens();
+				assert.deepEqual( read().map( ( line ) => line.replace( zh ? '第5天 上午 ' : 'Day 5, morning. ', '' ) ), zh ? inChinese : inEnglish, `${ why } (${ language })` );
+				cases ++;
+
+			};
+			reads( 'the same trip again and again is one line, what was taken and brought away with it', () => {
+
+				for ( const n of [ 4, 5, 3 ] ) {
+
+					walk( 'shrub' ); pick( n ); walk( chest ); bring( 'deliver', chest, { branch: n } );
+
+				}
+
+			}, [ '我在灌木那儿捡了12根树枝，搬到了要做箱子的地方。' ], [ 'I picked up 12 branches by the bushes and carried them to the spot marked for the chest.' ] );
+			reads( 'things from two places brought to one', () => {
+
+				pick( 2 ); stone( 1 ); bring( 'deliver', fire, { branch: 2 } ); bring( 'deliver', fire, { stone: 1 } );
+
+			}, [ '我在灌木那儿捡了2根树枝，在石堆那儿捡了1块石头，搬到了要搭火堆的地方。' ], [ 'I picked up 2 branches by the bushes, picked up a rock from the rock pile, and carried them to the spot marked for the campfire.' ] );
+			reads( 'one thing is "it"', () => {
+
+				pick( 1 ); bring( 'deliver', chest, { branch: 1 } );
+
+			}, [ '我在灌木那儿捡了1根树枝，搬到了要做箱子的地方。' ], [ 'I picked up a branch by the bushes and carried it to the spot marked for the chest.' ] );
+			reads( 'what was brought is not the same things as were taken: told apart', () => {
+
+				pick( 6 ); bring( 'deliver', chest, { branch: 4 } );
+
+			}, [ '我在灌木那儿捡了6根树枝。', '我把4根树枝搬到了要做箱子的地方。' ], [ 'I picked up 6 branches by the bushes.', 'I carried 4 branches to the spot marked for the chest.' ] );
+			reads( 'a new line where something else came between', () => {
+
+				pick( 2 ); said( w.id, 'x' ); pick( 3 );
+
+			}, [ '我在灌木那儿捡了2根树枝。', '小禾对我说：“x”', '我在灌木那儿捡了3根树枝。' ], [ 'I picked up 2 branches by the bushes.', 'Ruth said to me, "x"', 'I picked up 3 branches by the bushes.' ] );
+			reads( 'a new line where another part of the day began', () => {
+
+				pick( 2 ); at = day( 5, 11.5 ); pick( 3 );
+
+			}, [ '我在灌木那儿捡了2根树枝。', '第5天 中午 我在灌木那儿捡了3根树枝。' ], [ 'I picked up 2 branches by the bushes.', 'Day 5, midday. I picked up 3 branches by the bushes.' ] );
+			reads( 'another\'s trips are one line for each and each place, whatever else goes on', () => {
+
+				theirs( w.id, 'put', chest, { branch: - 14 } ); theirs( x.id, 'put', chest, { branch: - 1 } ); said( w.id, 'x' ); pick( 1 ); theirs( w.id, 'put', chest, { branch: - 2 } ); theirs( w.id, 'put', chest, { stone: - 1 } );
+
+			}, [ '小禾把16根树枝、1块石头搬到了要做箱子的地方。', '阿凯把1根树枝搬到了要做箱子的地方。', '小禾对我说：“x”', '我在灌木那儿捡了1根树枝。' ], [ 'Ruth carried 16 branches and a rock to the spot marked for the chest.', 'Tom carried a branch to the spot marked for the chest.', 'Ruth said to me, "x"', 'I picked up a branch by the bushes.' ] );
+			// (a site told as a site once it stands)
+			reads( 'a place is told as it was then: a site when it was one', () => {
+
+				bring( 'deliver', chest, { branch: 2 } ); did( 'construct', { place: chest } ); built( chest ); built( fire ); tell( v, { kind: 'built', building: chest, of: 'chest' } );
+
+			}, [ '我把2根树枝搬到了要做箱子的地方。', '我做了一阵箱子。', '箱子做好了。' ], [ 'I carried 2 branches to the spot marked for the chest.', 'I worked on the chest for a while.', 'The chest was built.' ] );
+			reads( 'what others do with a store and a fire, and give', () => {
+
+				theirs( w.id, 'put', chest, { branch: - 24 } ); theirs( w.id, 'take', chest, { coconut: 1 } ); theirs( w.id, 'feed', fire, { branch: - 2 } );
+				tell( v, { kind: 'gave', who: w.id, to: v.id, item: 'coconut', count: 1 } ); tell( v, { kind: 'gave', who: w.id, to: x.id, item: 'coconut', count: 1 } );
+
+			}, [ '小禾往箱子里放了24根树枝。', '小禾从箱子里拿了1个椰子。', '小禾给火堆添了2根树枝。', '小禾给了我1个椰子。', '小禾给了阿凯1个椰子。' ], [ 'Ruth put 24 branches in the chest.', 'Ruth took a coconut from the chest.', 'Ruth put 2 branches on the campfire.', 'Ruth gave me a coconut.', 'Ruth gave Tom a coconut.' ] );
+			reads( 'what he took and put where', () => {
+
+				did( 'withdraw', { place: chest, item: 'coconut' }, { changed: { coconut: 1 } } ); did( 'consume', { item: 'coconut', use: 'drink' }, { changed: { coconut: - 1 } } );
+				did( 'lift', { place: 'ground', item: 'stone' }, { changed: { stone: 2 } } ); bring( 'unload', 'ground', { stone: 2 } );
+				did( 'consume', { item: 'coconut', use: 'drink' }, { changed: { coconut: - 1 } } ); did( 'consume', { item: 'coconut', use: 'drink' }, { changed: { coconut: - 1 } } );
+				did( 'harvest', { way: 'gather', place: 'palm' }, { got: 3, changed: { coconut: 3 } } ); bring( 'deposit', chest, { coconut: 3 } );
+				did( 'trail', { place: w.id } );
+				pick( 2 ); bring( 'fuel', fire, { branch: 2 } );
+
+			}, [ '我从箱子里拿了1个椰子。', '我喝了1个椰子。', '我捡起了地上放着的2块石头，放在了地上。', '我喝了2个椰子。', '我在椰子树上摘了3个椰子，放进了箱子里。', '我跟着小禾走了一段。', '我在灌木那儿捡了2根树枝，给火堆添上了。' ],
+			[ 'I took a coconut from the chest.', 'I drank from a coconut.', 'I picked up 2 rocks that were lying on the ground and put them down.', 'I drank from 2 coconuts.', 'I picked 3 coconuts from the coconut tree and put them in the chest.', 'I followed Ruth for a while.', 'I picked up 2 branches by the bushes and put them on the campfire.' ] );
+			reads( 'a tree is felled, and two', () => {
+
+				did( 'harvest', { way: 'fell', place: pines[ 0 ] }, { got: 3 } ); said( w.id, 'x' ); did( 'harvest', { way: 'fell', place: pines[ 0 ] }, { got: 3 } ); did( 'harvest', { way: 'fell', place: pines[ 1 ] }, { got: 2 } );
+
+			}, [ '我砍倒了一棵松树，砍出了3根木头。', '小禾对我说：“x”', '我砍倒了2棵松树，砍出了5根木头。' ], [ 'I cut down a pine tree and got 3 logs.', 'Ruth said to me, "x"', 'I cut down 2 pine trees and got 5 logs.' ] );
+			reads( 'how long he sat, all together', () => {
+
+				at = day( 5, 7.5 ); sit( 0.4 ); at = day( 5, 9 ); sit( 1.2 ); at = day( 5, 10 ); sit( 1, { outcome: 'interrupted', reason: 'chose approach shrub' } ); said( w.id, 'x' ); sit( 0.5 );
+
+			}, [ '我坐了3小时。', '小禾对我说：“x”', '我坐了一会儿。' ], [ 'I sat for 3 hours.', 'Ruth said to me, "x"', 'I sat for a while.' ] );
+			reads( 'walking is left out, but for going over to someone', () => {
+
+				walk( 'shrub' ); walk( chest ); walk( w.id ); walk( x.id, { outcome: 'interrupted', reason: 'chose approach shrub' } );
+
+			}, [ '我去了小禾那儿。' ], [ 'I went over to Ruth.' ] );
+			reads( 'going over to someone is left out where what he did with them follows', () => {
+
+				walk( w.id ); bring( 'hand', w.id, { coconut: 1 } ); walk( x.id ); bring( 'hand', w.id, { coconut: 1 } );
+
+			}, [ '我给了小禾1个椰子。', '我去了阿凯那儿。', '我给了小禾1个椰子。' ], [ 'I gave Ruth a coconut.', 'I went over to Tom.', 'I gave Ruth a coconut.' ] );
+			reads( 'what could not be done, and why; a mark wiped off', () => {
+
+				failed( 'approach', { place: 'palm' }, 'nothing to go to for palm' ); failed( 'approach', { place: w.id }, 'no way to v2' ); failed( 'harvest', { way: 'gather', place: 'shrub' }, 'nothing left to gather at shrub:1,2' ); failed( 'harvest', { way: 'gather', place: 'shrub' }, 'nothing left to gather at shrub:3,4' );
+				failed( 'harvest', { way: 'gather', place: 'stone' }, 'cannot carry another stone' ); failed( 'harvest', { way: 'fell', place: pines[ 0 ] }, `${ pines[ 0 ] } is no longer marked` );
+				failed( 'deposit', { place: chest, item: 'branch' }, 'chest1 is full' ); failed( 'hand', { place: w.id, item: 'stone' }, 'v2 cannot carry that much more' ); failed( 'lift', { place: 'ground', item: 'branch' }, 'the branch on the ground is gone' );
+				failed( 'deliver', { place: bed, item: 'log' }, 'bed1 needs no more log' ); failed( 'construct', { place: chest }, 'chest1 is built' ); failed( 'repose', {}, 'whatever' );
+
+			}, [ '我想去椰子树那儿，可是已经没有了。', '我想去小禾那儿，可是过不去。', '我想捡树枝，可是已经没有了。', '我想捡石头，可是拿不动了。', '我想砍那棵松树，可是记号已经抹掉了。', '我想把树枝放进箱子里，可是放不下了。', '我想把石头给小禾，可是小禾拿不动了。', '我想捡起地上放着的树枝，可是树枝已经不在了。', '我想把木头搬到要搭床的地方，可是已经够了。', '我想做箱子，可是已经做好了。', '我想坐下，可是没做成。' ],
+			[ 'I tried to go to the coconut tree, but there were none left.', 'I tried to go over to Ruth, but I couldn\'t get there.', 'I tried to pick up branches, but there were none left.', 'I tried to pick up rocks, but I couldn\'t carry any more.', 'I tried to cut down the pine tree, but the mark had been wiped off.', 'I tried to put the branches in the chest, but there was no room.', 'I tried to give Ruth the rocks, but Ruth couldn\'t carry any more.', 'I tried to pick up the branches lying on the ground, but they were no longer there.', 'I tried to carry the logs to the spot marked for the bed, but there were enough already.', 'I tried to build the chest, but it was already built.', 'I tried to sit down, but I couldn\'t.' ] );
+			const off = { outcome: 'interrupted', reason: 'chose approach shrub' };
+			reads( 'what he left off halfway', () => {
+
+				did( 'harvest', { way: 'gather', place: 'shrub' }, off ); did( 'construct', { place: bed }, off ); did( 'trail', { place: w.id }, off );
+
+			}, [ '我正捡树枝，做到一半停下了。', '我正搭床，做到一半停下了。', '我跟着小禾走了一段。' ], [ 'I stopped halfway through picking up branches.', 'I stopped halfway through building the bed.', 'I followed Ruth for a while.' ] );
+			reads( 'who said what to whom', () => {
+
+				said( w.id, 'a', [ v.id, x.id ] ); said( w.id, 'b', [ x.id ] ); tell( v, { kind: 'said', who: w.id, n: 0, words: 'c', to: [ v.id ], all: true, heard: [ v.id ] } ); tell( v, { kind: 'said', who: 'player', n: 0, words: 'd', to: [ v.id, w.id ], all: true, heard: [ v.id ] } );
+				tell( v, { kind: 'said', who: v.id, n: 0, words: 'e', to: [ w.id ], heard: [ w.id ], missed: [ x.id ] } ); tell( v, { kind: 'unsaid', who: v.id, words: 'f', to: [ w.id ] } ); tell( v, { kind: 'unsaid', who: v.id, words: 'g', to: [ x.id ] } ); tell( v, { kind: 'said', who: 'player', n: 0, to: [ v.id ], heard: [ v.id ] } );
+
+			}, [ '小禾对我和阿凯说：“a”', '小禾对阿凯说：“b”', '小禾对大家说：“c”', '岛主对大家说：“d”', '我对小禾说：“e”阿凯离得远，没听见。', '我想对小禾说：“f”，可是她离得远，没听见。', '我想对阿凯说：“g”，可是他离得远，没听见。', '岛主叫了我一声。' ],
+			[ 'Ruth said to me and Tom, "a"', 'Ruth said to Tom, "b"', 'Ruth said to everyone, "c"', 'Chief said to everyone, "d"', 'I said to Ruth, "e" Tom was too far away to hear.', 'I tried to say to Ruth, "f" but Ruth was too far away to hear.', 'I tried to say to Tom, "g" but Tom was too far away to hear.', 'Chief called my name.' ] );
+			reads( 'what happens on the island', () => {
+
+				for ( const one of [ w, x ] ) tell( v, { kind: 'landed', who: one.id } );
+				tell( v, { kind: 'placed', building: bed, of: 'bed' } ); tell( v, { kind: 'started', building: fire, of: 'campfire', supply: 'fuel' } ); tell( v, { kind: 'low', building: fire, of: 'campfire', supply: 'fuel', hours: 1 } ); tell( v, { kind: 'stopped', building: fire, of: 'campfire', supply: 'fuel' } );
+				tell( v, { kind: 'marked', place: pines[ 0 ], action: 'fell' } ); tell( v, { kind: 'unmarked', place: pines[ 0 ], action: 'fell', done: false } ); tell( v, { kind: 'unmarked', place: pines[ 0 ], action: 'fell', done: true } );
+				tell( v, { kind: 'died', who: w.id, age: 30, cause: 'dehydration' } ); tell( v, { kind: 'died', who: x.id, age: 80, cause: 'old-age' } ); tell( v, { kind: 'overran', who: v.id } );
+
+			}, [ '我看见了小禾和阿凯。', '岛主想搭一张床，划好了地方。', '火堆烧起来了。', '火堆的柴快烧完了，撑不到1小时。', '火堆灭了。', '岛主在一棵松树上做了记号，想把它砍了。', '岛主把松树上的记号抹掉了。', '做了记号的那棵松树砍倒了。', '小禾死了，是渴死的。', '阿凯老死了。', '我想改今天的规划，可是写得太长，没改成。' ],
+			[ 'I saw Ruth and Tom.', 'Chief marked out a spot for a bed.', 'The campfire started burning.', 'The campfire was running low, with less than an hour of wood left.', 'The campfire went out.', 'Chief marked a pine tree to be cut down.', 'Chief wiped the mark off the pine tree.', 'The marked pine tree was cut down.', 'Ruth died of thirst.', 'Tom died of old age.', 'I tried to change today\'s plan, but what I wrote was too long.' ] );
+			built( bed );
+			reads( 'a bed someone sleeps in', () => failed( 'doze', { place: bed }, 'v2 is asleep there' ), [ '我想在床上睡，可是有人占着。' ], [ 'I tried to sleep in the bed, but someone else was using it.' ] );
+			reads( 'he slept: told when he fell asleep, before what happened meanwhile', () => {
+
+				at = day( 5, 23 ); tell( v, { kind: 'state', who: v.id, state: 'chilled', on: true } ); at = day( 6, 5 ); did( 'doze', { place: bed }, { since: day( 5, 22 ) } );
+				at = day( 6, 23 ); did( 'doze', { place: 'ground' }, { since: day( 6, 22.5 ) } ); at = day( 6, 23.5 ); did( 'doze', { place: 'ground' }, { since: day( 6, 23 ), outcome: 'interrupted', reason: 'chose approach shrub' } );
+
+			}, [ '第5天 夜里 我在床上睡了7小时。', '第5天 夜里 我觉得有点冷。', '第6天 夜里 我在地上睡了一会儿。', '第6天 夜里 我睡到一半醒了。' ], [ 'Day 5, night. I slept in the bed for 7 hours.', 'Day 5, night. I started to feel a little cold.', 'Day 6, night. I slept on the ground for a while.', 'Day 6, night. I woke up halfway through my sleep.' ] );
+			// what he holds when he reads it, and what more there is by then
+			v.recent = [];
+			failed( 'deposit', { place: chest, item: 'branch' }, 'chest1 is full' ); failed( 'fuel', { place: fire, item: 'branch' }, 'campfire1 has no room for another branch' );
+			const before = read();
+			v.bag = { coconut: 1, branch: 1, log: 1 };
+			placeFirst( sim, 'chest' );
+			placeFirst( sim, 'campfire' );
+			assert.deepEqual( read().slice( - 2 ), before, 'a line reads the same whatever he holds, and whatever has been placed since' );
+
+		}
+		return `${ cases } things that happened, word for word`;
+
+	},
+
+	async world( m ) {
+
+		const sim = game( m, 2 ), [ v, w ] = sim.state.villagers, read = () => told( m.wordsReading.write( m.perceive( sim, v ) ) ).news.map( ( line ) => line.replace( /^第\d+天 \S+ /, '' ) );
+		// the sky and the wind as they are shown, over days in which nobody does anything
+		const turned = { sky: [], wind: [] }, front = ( from, to, fromWind, toWind ) => {
+
+			const { weather, clock } = sim.state.systems, last = weather.fronts.at( - 1 ), wind = ( level ) => ( { ...last.toWind, level } );
+			weather.fronts = [ { start: clock.tick, end: clock.tick + 100, from, to, fromWind: wind( fromWind ), toWind: wind( toWind ) } ];
+			weather.next = clock.tick + 86400;
+
+		};
+		const SKIES = [ [ 'fair', 'clear', '天晴了。' ], [ 'clear', 'fair', '云多起来了。' ], [ 'fair', 'cloudy', '云多起来了。' ], [ 'cloudy', 'fair', '云散了些。' ], [ 'fair', 'overcast', '天阴下来了。' ], [ 'overcast', 'cloudy', '云散了些。' ], [ 'cloudy', 'cloudy', null ] ];
+		const WINDS = [ [ 'light', 'gentle', '起风了。' ], [ 'gentle', 'fresh', '风大了。' ], [ 'fresh', 'strong', '风大了。' ], [ 'strong', 'gentle', '风小了。' ], [ 'gentle', 'light', '风停了。' ], [ 'light', 'strong', '起风了。' ], [ 'strong', 'strong', null ] ];
+		for ( const [ i, [ from, to, sky ] ] of SKIES.entries() ) {
+
+			const [ fromWind, toWind, wind ] = WINDS[ i ];
+			v.recent = [];
+			sim.take();
+			front( from, to, fromWind, toWind );
+			sim.step( 49 );
+			assert.ok( ! sim.take().some( ( e ) => e.kind === 'sky' || e.kind === 'wind' ), 'nothing before it shows' );
+			sim.step( 100 );
+			const events = sim.take(), kinds = ( kind ) => events.filter( ( e ) => e.kind === kind ).length;
+			assert.equal( kinds( 'sky' ), sky ? 1 : 0, `the sky turning is told once, ${ from } to ${ to }` );
+			assert.equal( kinds( 'wind' ), wind ? 1 : 0, `the wind turning is told once, ${ fromWind } to ${ toWind }` );
+			const lines_ = read();
+			assert.ok( ! sky || lines_.includes( sky ), `the sky turning, as he tells it: ${ sky } (${ lines_.join( ' / ' ) })` );
+			assert.ok( ! wind || lines_.includes( wind ), `the wind turning, as he tells it: ${ wind } (${ lines_.join( ' / ' ) })` );
+			turned.sky.push( sky );
+
+		}
+		// someone who walks back into sight
+		const { clock } = sim.state.systems, home = { ...v.pos }, back = () => sim.take().filter( ( e ) => e.kind === 'returned' && e.to === v.id ).length;
+		const comes = ( { away, walking = true, asleep = false } ) => {
+
+			sim.agent = null;
+			v.action = null;
+			standAt( sim, v, home, 0 );
+			standAt( sim, w, home, 60 );
+			sim.step( 1 );
+			v.sighted[ w.id ] = clock.tick - away;
+			sim.take();
+			standAt( sim, w, home, 10 );
+			if ( walking ) w.path = [ cellNear( sim, home, 3 ) ];
+			if ( asleep ) v.action = { call: { tool: 'do', args: { place: 'ground', action: 'sleep' } } };
+			const slept = ! m.isAware( v );
+			assert.equal( slept, asleep, 'asleep or not, as meant' );
+			m.seePeople( sim, v );
+			return back();
+
+		};
+		assert.equal( comes( { away: m.AWAY - 10 } ), 0, 'someone away for less is not told' );
+		assert.equal( comes( { away: m.AWAY } ), 1, 'someone who walks back into sight after half a day is told' );
+		m.seePeople( sim, v );
+		assert.equal( back(), 0, 'once' );
+		assert.ok( read().includes( `${ w.name }回来了。` ), 'and as that' );
+		assert.equal( comes( { away: m.AWAY, walking: false } ), 0, 'nor one who was walked up to' );
+		assert.equal( comes( { away: m.AWAY, asleep: true } ), 0, 'nor to one asleep' );
+		delete v.sighted[ w.id ];
+		w.path = [ cellNear( sim, home, 3 ) ];
+		v.action = null;
+		m.seePeople( sim, v );
+		assert.equal( back(), 0, 'nor one never seen before' );
+		return `${ SKIES.length } turns of the sky and the wind, someone back after half a day`;
+
+	},
+
+	async old( m ) {
+
+		const sizes = [];
+		for ( const language of [ 'zh-CN', 'en' ] ) {
+
+			const zh = language === 'zh-CN', { sim, v, w, read, ask, answer } = thinker( m, language ), by = zh ? 'characters' : 'words', size = ( of ) => zh ? Array.from( of.join( '\n' ) ).length : of.join( ' ' ).split( /\s+/ ).length;
+			const put = [];
+			let reply = null;
+			const brain = new m.Brain( { decide: () => Promise.reject( new Error( 'not asked' ) ), reading: m.wordsReading, write: ( request ) => new Promise( ( resolve, reject ) => put.push( request ) && ( reply = { resolve, reject } ) ) } );
+			sim.agent.retell = ( p, who ) => who === v.id ? brain.retell( p, who ) : null;
+			const retells = async ( text ) => {
+
+				const { resolve, reject } = reply;
+				reply = null;
+				if ( text === null ) reject( Object.assign( new Error( 'refused' ), { statusCode: 401 } ) );
+				else resolve( { calls: text === undefined ? [] : [ { tool: 'earlier', args: { text } } ], text: '', usage: { input: 0, cached: 0, stored: 0, output: 0 } } );
+				await settle();
+				await settle();
+
+			};
+			v.mind.self = [ zh ? '我怕黑。' : 'I am afraid of the dark.' ];
+			v.attributes.strength = 70;
+			const all = () => {
+
+				const { memory, news } = told( read(), language );
+				return [ ...memory, ...news ];
+
+			};
+			let n = 0;
+			// (something said, and something another does twice with it in between, so a line's events
+			// stand among those of the lines after it)
+			const chest = placeFirst( sim, 'chest' ).id;
+			const fill = ( upTo ) => {
+
+				while ( size( all() ) < upTo ) {
+
+					const tick = sim.state.systems.clock.tick, words = `${ n ++ }`.padEnd( 3, ' ' ) + ( zh ? '说了好长的一句话。'.repeat( 9 ) : 'and so it went on for quite a while. '.repeat( 8 ).trim() );
+					const theirs = () => sim.state.villagers[ 0 ].recent.push( { event: { kind: 'outcome', tick, who: w.id, call: { tool: 'do', args: { place: chest, action: 'put' } }, outcome: 'done', result: { ok: true }, moved: { [ w.id ]: { branch: - 1 } }, names: { [ chest ]: { kind: 'chest', site: true } } } } );
+					if ( n % 5 === 1 ) theirs();
+					sim.emit( { kind: 'said', tick, who: w.id, n: 0, words, to: [ 'player' ], heard: [ v.id ] } );
+					if ( n % 5 === 4 ) theirs();
+					sim.step( 900 );
+
+				}
+
+			};
+			const most = m.MEMORY_MOST[ by ], half = m.MEMORY_OLD[ by ];
+			fill( most * 0.9 );
+			// (walks, which are kept and make no line: more than one without a mind keeps)
+			for ( let i = 0; i <= m.RECENT_STEPS; i ++ ) sim.emit( { kind: 'finished', tick: sim.state.systems.clock.tick, who: v.id, does: 'approach', args: { place: 'shrub' }, outcome: 'done', since: 0 } );
+			await ask();
+			await answer( [] );
+			assert.equal( put.length, 0, `a memory not full is not told again, English counted in words (${ language })` );
+			assert.ok( v.recent.length > 0 && all().some( ( line ) => line.includes( zh ? '“0 ' : '"0 ' ) ), 'nothing is forgotten meanwhile' );
+			fill( most * 1.02 );
+			assert.equal( put.length, 0, 'nor before he has thought' );
+			await ask();
+			await answer( [ { tool: 'plan', args: { text: zh ? '歇着。' : 'Rest.' } } ] );
+			assert.equal( put.length, 1, `once it is full, the oldest is told again, English counted in words (${ language })` );
+			const page = put[ 0 ].prompt, was = all(), given = lines( page );
+			assert.deepEqual( [ put[ 0 ].kept, Object.keys( put[ 0 ].tools ) ], [ [], [ 'earlier' ] ], 'a question of its own with one tool' );
+			assert.deepEqual( [ ...page.matchAll( /^# (.+)$/gm ) ].map( ( x ) => x[ 1 ] ), zh ? [ '记忆', '自我', '刚才' ] : [ 'Memory', 'Self', 'Just now' ], 'it reads its memory, itself and what is asked, no more' );
+			assert.deepEqual( given, was.slice( 0, given.length ), 'the oldest of it, word for word' );
+			assert.ok( size( given ) <= half && size( given ) > half * 0.5, `the oldest of it alone, as much as is told at once (${ size( given ) } of ${ size( was ) })` );
+			assert.ok( page.includes( v.mind.self[ 0 ] ) && ! page.includes( zh ? '力气' : 'strong' ), 'what he wrote of himself alone, not what the game says of him' );
+			// text that cannot be used: nothing goes, and it is asked no sooner than a game hour after
+			const wrong = [ [ undefined, 'no text' ], [ ' \n', 'a blank' ], [ ( zh ? '字' : 'word ' ).repeat( m.RETOLD_MOST[ by ] + 1 ), 'one too long' ], [ null, 'no answer' ] ];
+			for ( const [ text, what ] of wrong ) {
+
+				const count = v.recent.length, asked = put.length;
+				sim.take();
+				await retells( text );
+				assert.deepEqual( [ v.mind.earlier, v.recent.length ], [ null, count ], `${ what } changes nothing` );
+				assert.deepEqual( sim.take().filter( ( e ) => e.kind === 'unanswered' ).map( ( e ) => e.line ), [ 'retell' ], 'and is told of for the record' );
+				await ask();
+				await answer( [] );
+				assert.equal( put.length, asked, 'it is asked again no sooner than a game hour after' );
+				sim.step( 3600 );
+				await ask();
+				await answer( [] );
+				assert.equal( put.length, asked + 1, 'and then it is' );
+
+			}
+			// the text: it takes the place of what it read; what happened meanwhile stays
+			const latest = lines( put.at( - 1 ).prompt );
+			sim.emit( { kind: 'said', tick: sim.state.systems.clock.tick, who: w.id, n: 0, words: 'meanwhile', to: [ 'player' ], heard: [ v.id ] } );
+			const whole = all();
+			await retells( zh ? '头几天我们说了好多话。' : 'We talked a lot in the first days.' );
+			assert.deepEqual( all(), whole.slice( latest.length ), 'what it wrote takes the place of what it read, and what stays reads as it did' );
+			const { from, to } = v.mind.earlier, text = m.wordsReading.write( m.perceive( sim, v ) ).kept[ 0 ];
+			assert.ok( from === 1 && to >= 1 && text.startsWith( zh ? `# 记忆\n\n从前（第1天${ to > 1 ? `到第${ to }天` : '' }）：头几天` : `# Memory\n\nEarlier (Day 1${ to > 1 ? ` to Day ${ to }` : '' }): We talked` ), `it is read first of the memory (${ text })` );
+			assert.ok( page.includes( zh ? '到第' : 'Everything up to Day' ), 'and the days it covers were named' );
+			assert.equal( m.mindPages( m.perceive( sim, v ) ).memory[ 0 ].slice( 0, 2 ), zh ? '从前' : 'Ea', 'the player reads it with the memory' );
+			// the next time
+			fill( most * 1.01 );
+			sim.step( 3600 );
+			const asked = put.length;
+			await ask();
+			await answer( [] );
+			assert.equal( put.length, asked + 1, 'full again, it is told again' );
+			assert.ok( put.at( - 1 ).prompt.includes( v.mind.earlier.text ), 'what was told before goes with them' );
+			await retells( zh ? '还是那些话。' : 'The same talk.' );
+			assert.ok( v.mind.earlier.from === 1 && v.mind.earlier.to >= to, 'and the days it covers go on' );
+			sizes.push( `${ language } ${ size( given ) } of ${ size( was ) } ${ by }` );
+
+		}
+		return `the oldest told again, four answers of no use, then twice (${ sizes.join( ', ' ) })`;
 
 	},
 
@@ -275,5 +662,5 @@ const parts = {
 
 await checkParts( {
 	tool: 'verify-memory', faults: FAULTS, parts,
-	files: [ 'sim/Sim.ts', 'sim/agent.ts', 'sim/chat.ts', 'sim/mind.ts', 'sim/registry.ts', 'brain/Reading.ts' ],
+	files: [ 'sim/Sim.ts', 'sim/agent.ts', 'sim/chat.ts', 'sim/clock.ts', 'sim/mind.ts', 'sim/senses.ts', 'sim/registry.ts', 'brain/Reading.ts', 'brain/Brain.ts' ],
 } );

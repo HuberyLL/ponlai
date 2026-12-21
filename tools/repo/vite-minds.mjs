@@ -18,7 +18,7 @@ import { readKeys } from '../game/model-keys.mjs';
 /** the address the page asks the minds at, under the server's root */
 export const MINDS = '/__minds/';
 /** the most a request may hold (bytes): the largest of some 120,000 recorded questions read about
- * 38 KB (a waking on the fourth day with a full diary), so this leaves about six times that */
+ * 38 KB (a waking on the fourth day), so this leaves about six times that */
 const LARGEST = 256 * 1024;
 /** the spending limit from the server's start (US dollars) unless PONLAI_MINDS_BUDGET names another */
 const BUDGET = 5;

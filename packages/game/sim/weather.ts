@@ -1,5 +1,5 @@
 import { RESTING_WIND, drawHold, drawTurn, seededStreams } from '../../render/weather.ts';
-import type { ChainStreams, WeatherName, SkyWind } from '../../render/weather.ts';
+import type { ChainStreams, WeatherName, SkyWind, WindLevel } from '../../render/weather.ts';
 import { dayOf } from './clock.ts';
 import type { ClockState } from './clock.ts';
 import { SECONDS_PER_GAME_DAY } from './types.ts';
@@ -28,7 +28,8 @@ import { SECONDS_PER_GAME_DAY } from './types.ts';
 //   every tick of it (warmth.ts `dayAir`); older ones are dropped as a turn adds one. The last
 //   front is the one under way, or the last one, at rest on its sky.
 // - The sky shown is the nearer of a front's two (its first half the sky it left), as the record
-//   tallies the skies of each day (../Session.ts `look`).
+//   tallies the skies of each day (../Session.ts `look`), and so is the wind (`shownAt`): what the
+//   islanders perceive, and halfway through a front that it changed (Sim.ts, events.ts `sky`, `wind`).
 //
 // Rules: nothing else draws from the weather's streams, and nothing but `stepWeather` writes its
 // state.
@@ -148,6 +149,14 @@ export function weatherIn( fronts: readonly Front[], t: number ): WeatherNow {
 export function weatherAt( w: Readonly<WeatherState>, t: number ): WeatherNow {
 
 	return weatherIn( w.fronts, t );
+
+}
+
+/** The sky and the wind as they show at tick `t`: of a front under way, the nearer of the two. */
+export function shownAt( w: Readonly<WeatherState>, t: number ): { sky: WeatherName; wind: WindLevel } {
+
+	const { shown, progress, fromWind, toWind } = weatherAt( w, t );
+	return { sky: shown, wind: ( progress < 0.5 ? fromWind : toWind ).level };
 
 }
 

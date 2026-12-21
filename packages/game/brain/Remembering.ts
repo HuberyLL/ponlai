@@ -1,0 +1,483 @@
+import type { Perception, RecentEvent } from '../sim/agent.ts';
+import { contentOf } from '../sim/activities.ts';
+import type { SimEvent } from '../sim/events.ts';
+import { countedBy, lengthOf } from '../sim/length.ts';
+import { MEMORY_MOST, MEMORY_OLD } from '../sim/mind.ts';
+import { yieldOf } from '../sim/registry.ts';
+import type { Items } from '../sim/types.ts';
+import type { Telling } from './Reading.ts';
+
+// What an islander remembers, in his own words: which of what happened makes a line, and how it reads.
+//
+// The rules keep what happened to him as it is (Villager.recent: sim/senses.ts), and here it is told:
+// a line of memory a sentence, or a few that belong together, with the day and the part of the day,
+// never a clock's minute. The sentences are the catalogue's (Reading.ts); what is decided here is
+// which of them, and which things are one line. Nothing here says what is worth remembering: all that
+// reached him is told, but for what nobody would tell (below), and nothing is weighed.
+//
+// - One line, one stretch of the day. Things of the same kind done one after another in the same part
+//   of the day are one line, their numbers added up: three trips for branches are "I picked up 12
+//   branches". Something else in between (words, how he feels, what he sees) begins a new line.
+// - What he took and what he did with it are one line where it is the same things: "and carried them
+//   to the spot marked for the chest". What he then has left over, or had before, is told apart.
+// - What another does with a store, a fire or a site is one line a stretch for each of them and each
+//   place, at the first of it, so somebody's ten trips are one line whatever else goes on.
+// - Walking is not told, but for going over to someone, and that only where nothing he then did with
+//   them follows. A walk that could not be done is told as what could not be.
+// - A sleep is told at the time he fell asleep, before what happened during it.
+// - His thoughts divide what he remembers (events.ts `thought`), and nothing is told together across
+//   one: a line once read reads the same ever after, so what a vendor keeps stays good (Models.ts).
+//   What came while he thought, which that thought did not read, follows it. That he thought is no
+//   line, nor that he made a plan: what he said is.
+// - The days grown old stand first, as he retold them (sim/mind.ts). When all of it holds MEMORY_MOST,
+//   the oldest lines up to MEMORY_OLD grow old together (`grownOld`), never half a line, never one
+//   whose events are mixed with those of a line that stays.
+
+/** what an islander's own act in a thought is, that belongs with it: all that its mind's tools leave
+ * among what it remembers, what came to nothing too */
+const OWN_ACTS: ReadonlySet<SimEvent[ 'kind' ]> = new Set( [ 'said', 'unsaid', 'planned', 'overran' ] );
+/** what puts things in his hands, and what takes them out of them to somewhere */
+const TAKES: ReadonlySet<string> = new Set( [ 'harvest', 'withdraw', 'lift' ] ), BRINGS: ReadonlySet<string> = new Set( [ 'fuel', 'deposit', 'deliver', 'hand', 'unload' ] );
+/** what the rules' reasons come to, for one who feels them and does not read them */
+const WHY: readonly ( readonly [ RegExp, string ] )[] = [
+	[ /no longer marked/, 'unmarked' ], [ /cannot carry that much/, 'theirs' ], [ /too heavy|cannot carry|that fits/, 'heavy' ],
+	[ /no room|is full|holds all/, 'full' ], [ /needs no more|does not need|needs only/, 'enough' ], [ /is built$/, 'built' ],
+	[ /taken|asleep|occupied/, 'taken' ], [ /is gone|no place called/, 'gone' ],
+	[ /nothing (left|here)|nothing to go to|holds no |holds 0|no .* in the bag/, 'none' ], [ /no way|get there/, 'way' ],
+];
+/** how clouded each sky is; the others are all as overcast (render/weather.ts) */
+const CLOUDS: Readonly<Record<string, number>> = { clear: 0, fair: 1, cloudy: 2 }, OVERCAST = 3;
+/** the winds from the least */
+const WINDS: readonly string[] = [ 'light', 'gentle', 'fresh', 'strong' ];
+
+type Finished = Extract<SimEvent, { kind: 'finished' }>;
+
+/** What happened from one thought to the next: the thought, his own acts in it, and what came after
+ * he was asked for it, oldest first (the first has no thought: what came before any he remembers).
+ * Each by its place among what he remembers. */
+interface Chapter { thought?: number; own: number[]; rest: number[] }
+
+/** A line of what he remembers: its words, the tick it tells of, and which of what he remembers it
+ * tells. */
+interface Line { text: string; tick: number; of: number[] }
+
+/** A line being made: what goes on it, and its words once nothing more does. */
+interface Draft { tick: number; of: number[]; words: () => string }
+
+/** A thing of his own, done once or more (`e`: the first; `items`: what it moved in all). */
+interface Deed { e: Finished; key: string; items: Items; seconds: number; times: number; tick: number; of: number[] }
+
+const add = ( to: Items, items: Items, sign = 1 ): void => {
+
+	for ( const [ item, n ] of Object.entries( items ) ) if ( n * sign > 0 ) to[ item ] = ( to[ item ] ?? 0 ) + n * sign;
+
+};
+const total = ( items: Items ) => Object.values( items ).reduce( ( sum, n ) => sum + n, 0 );
+const same = ( a: Items, b: Items ) => Object.keys( { ...a, ...b } ).every( ( item ) => ( a[ item ] ?? 0 ) === ( b[ item ] ?? 0 ) );
+const isDone = ( e: Finished ) => e.outcome === 'done';
+/** done, or left off in the middle of what has no end of its own: he sat, he followed */
+const asDone = ( e: Finished ) => isDone( e ) || ( e.outcome === 'interrupted' && ( e.does === 'repose' || e.does === 'trail' ) );
+
+/** a sentence begun with the name of a thing, whose first letter is small in the languages that have one */
+export const begun = ( sentence: string ) => sentence.slice( 0, 1 ).toUpperCase() + sentence.slice( 1 );
+
+/** One islander's memory, told in words. */
+export class Remembering {
+
+	private readonly t: Telling;
+	private readonly p: Perception;
+	private readonly recent: readonly RecentEvent[];
+
+	constructor( t: Telling ) {
+
+		this.t = t;
+		this.p = t.p;
+		this.recent = t.p.recent;
+
+	}
+
+	// ------------------------------------------------------------------ how it is told
+
+	/** the days grown old as he retold them, and what he remembers since, a line each: what he had
+	 * read when he last thought (`memory`), and what came since (`news`) */
+	remembered(): { earlier: string; memory: string[]; news: string[] } {
+
+		const chapters = this.chapters(), last = chapters.at( - 1 )!, text = ( of: readonly Line[] ) => of.map( ( line ) => line.text );
+		return { earlier: this.earlier(), memory: text( [ ...chapters.slice( 0, - 1 ).flatMap( ( c ) => this.linesOf( c ) ), ...this.lines( last.own ) ] ), news: text( this.lines( last.rest ) ) };
+
+	}
+
+	/** what happened since today's plan was made, a line each, his thoughts among it: the body's */
+	sincePlan(): string[] {
+
+		const chapters = this.chapters(), planned = ( c: Chapter ) => c.own.some( ( i ) => this.recent[ i ].event.kind === 'planned' );
+		let from = chapters.length - 1;
+		while ( from > 0 && ! planned( chapters[ from ] ) ) from --;
+		return chapters.slice( from ).flatMap( ( c ) => [
+			...c.thought === undefined ? [] : [ this.line( this.recent[ c.thought ].event.tick, this.t.say( planned( c ) ? 'ask.planned' : 'ask.kept' ) ) ],
+			...this.linesOf( c ).map( ( line ) => line.text ),
+		] );
+
+	}
+
+	/** Once he remembers all he can: the oldest of it, as he reads it, how many of the first things he
+	 * remembers that is, and the days it covers with what he had retold before; null until then. */
+	grownOld(): { text: string; through: number; from: number; to: number } | null {
+
+		const { language, mind } = this.p, by = countedBy( language ), chapters = this.chapters(), size = ( of: readonly string[] ) => lengthOf( language, of.join( '\n' ) );
+		const lines = chapters.flatMap( ( c ) => this.linesOf( c ).map( ( line ) => ( { ...line, thought: c.thought ?? - 1 } ) ) ), earlier = this.earlier();
+		if ( lines.length === 0 || size( [ earlier, ...lines.map( ( line ) => line.text ) ] ) < MEMORY_MOST[ by ] ) return null;
+		// the first of what stays after each line: where a line of the rest begins, or the thought it
+		// came after; a cut there parts nothing only where all that goes came before it
+		const stays: number[] = [];
+		for ( let i = lines.length - 1, first = this.recent.length; i >= 0; i -- ) {
+
+			stays[ i ] = first;
+			first = Math.min( first, ...lines[ i ].of, lines[ i ].thought !== lines[ i - 1 ]?.thought && lines[ i ].thought >= 0 ? lines[ i ].thought : Infinity );
+
+		}
+		let last = - 1;
+		for ( let i = 0, reach = - 1; i < lines.length; i ++ ) {
+
+			reach = Math.max( reach, ...lines[ i ].of );
+			if ( reach >= stays[ i ] ) continue;
+			if ( last >= 0 && size( lines.slice( 0, i + 1 ).map( ( line ) => line.text ) ) > MEMORY_OLD[ by ] ) break;
+			last = i;
+
+		}
+		const old = lines.slice( 0, last + 1 ), days = old.map( ( line ) => this.t.timeAt( line.tick ).day );
+		return { text: this.column( earlier, old.map( ( line ) => line.text ) ), through: stays[ last ], from: mind.earlier?.from ?? Math.min( ...days ), to: Math.max( mind.earlier?.to ?? 0, ...days ) };
+
+	}
+
+	/** the days grown old and the lines after them, as they stand under one title */
+	column( earlier: string, lines: readonly string[] ): string {
+
+		return [ earlier, lines.join( '\n' ) ].filter( Boolean ).join( '\n\n' );
+
+	}
+
+	// the days grown old, as he retold them; empty while there are none
+	private earlier(): string {
+
+		const { earlier } = this.p.mind;
+		return earlier ? this.t.say( `earlier.${ earlier.from < earlier.to ? 'days' : 'day' }`, { ...earlier } ) : '';
+
+	}
+
+	// ------------------------------------------------------------------ which things are one line
+
+	// what he remembers, by his thoughts (see the header): what came while he thought, which that
+	// thought did not read, follows it with what came after
+	private chapters(): Chapter[] {
+
+		const { recent } = this, me = this.p.self.id, out: Chapter[] = [ { own: [], rest: [] } ];
+		for ( let i = 0; i < recent.length; i ++ ) {
+
+			const e = recent[ i ].event, { rest } = out.at( - 1 )!;
+			if ( e.kind !== 'thought' || e.failed ) {
+
+				rest.push( i );
+				continue;
+
+			}
+			const next: Chapter = { thought: i, own: [], rest: rest.splice( Math.max( 0, rest.length - e.unread ) ) };
+			// (all he did at that moment, whatever else happened in between)
+			for ( ; recent[ i + 1 ]?.event.tick === e.tick && recent[ i + 1 ].event.kind !== 'thought'; i ++ ) {
+
+				const act = recent[ i + 1 ].event;
+				( OWN_ACTS.has( act.kind ) && 'who' in act && act.who === me ? next.own : next.rest ).push( i + 1 );
+
+			}
+			out.push( next );
+
+		}
+		return out;
+
+	}
+
+	private linesOf( c: Chapter ): Line[] {
+
+		return [ ...this.lines( c.own ), ...this.lines( c.rest ) ];
+
+	}
+
+	private line( tick: number, what: string ): string {
+
+		const { day, hour } = this.t.timeAt( tick );
+		return this.t.say( 'line', { day, part: this.t.part( hour ), what } );
+
+	}
+
+	// things that happened, a line each or several together, in the order of the time they are told at
+	private lines( of: readonly number[] ): Line[] {
+
+		const me = this.p.self.id, drafts: Draft[] = [], flows = new Map<string, { items: Items; draft: Draft }>();
+		const told = of.map( ( i ) => ( { i, e: this.recent[ i ].event } ) ).map( ( { i, e } ) => ( { i, e, tick: e.kind === 'finished' && e.does === 'doze' && isDone( e ) ? e.since : e.tick } ) ).sort( ( a, b ) => a.tick - b.tick );
+		let run: Deed[] = [], stretch = '', met: { ids: string[]; draft: Draft } | null = null;
+		const close = () => {
+
+			drafts.push( ...this.deeds( run ) );
+			run = [];
+
+		};
+		for ( const { i, e, tick } of told ) {
+
+			const { day, hour } = this.t.timeAt( tick ), now = `${ day } ${ this.t.part( hour ) }`;
+			if ( e.kind === 'finished' && e.who === me ) {
+
+				if ( ! this.isTold( e ) ) continue;
+				if ( now !== stretch ) close();
+				stretch = now;
+				met = null;
+				run.push( this.deed( e, tick, i ) );
+				continue;
+
+			}
+			const flow = this.flow( e );
+			if ( flow ) {
+
+				const key = `${ now } ${ flow.key }`, had = flows.get( key );
+				if ( had ) {
+
+					add( had.items, flow.items );
+					had.draft.of.push( i );
+
+				} else {
+
+					const { items } = flow, draft: Draft = { tick, of: [ i ], words: () => this.t.as( e, () => this.t.say( flow.row, { ...flow.values(), items: this.t.some( items ) } ) ) };
+					flows.set( key, { items, draft } );
+					drafts.push( draft );
+
+				}
+				continue;
+
+			}
+			const what = this.phrase( e );
+			if ( ! what ) continue;
+			// (those he sees come one after another are seen together)
+			if ( e.kind === 'landed' && met && now === stretch ) {
+
+				met.ids.push( e.who );
+				met.draft.of.push( i );
+				continue;
+
+			}
+			met = null;
+			close();
+			stretch = now;
+			if ( e.kind === 'landed' ) {
+
+				const ids = [ e.who ];
+				met = { ids, draft: { tick, of: [ i ], words: () => this.t.say( 'happened.landed', { who: this.names( ids ) } ) } };
+				drafts.push( met.draft );
+				continue;
+
+			}
+			drafts.push( { tick, of: [ i ], words: () => what } );
+
+		}
+		close();
+		// (what another did stands where it began, though it came to an end after what he did meanwhile)
+		return drafts.sort( ( a, b ) => a.tick - b.tick ).map( ( { tick, of: tells, words } ) => ( { tick, of: tells, text: this.line( tick, words() ) } ) );
+
+	}
+
+	// what another did with what is everyone's, or gave: whose and where it is one of, what it moved,
+	// and its sentence; null for anything else
+	private flow( e: SimEvent ): { key: string; row: string; items: Items; values: () => Record<string, string> } | null {
+
+		const { t } = this, me = this.p.self.id;
+		if ( e.kind === 'gave' && e.who !== me ) return { key: `gave ${ e.who } ${ e.to }`, row: `saw.${ e.to === me ? 'given' : 'gave' }`, items: { [ e.item ]: e.count }, values: () => ( { who: t.person( e.who ), to: t.person( e.to ) } ) };
+		if ( e.kind !== 'outcome' ) return null;
+		const { place, action } = e.call.args as { place: string; action: string }, moved = e.moved?.[ e.who ] ?? {}, put: Items = {}, took: Items = {};
+		add( put, moved, - 1 );
+		add( took, moved );
+		const into = total( put ) > 0, items = into ? put : took;
+		if ( total( items ) === 0 ) return null;
+		const kind = action === 'feed' ? 'fuel' : ! into ? 'withdraw' : e.names?.[ place ]?.site ? 'deliver' : 'deposit';
+		return { key: `${ kind } ${ e.who } ${ t.as( e, () => t.thing( place ) ) }`, row: `saw.${ kind }`, items, values: () => ( { who: t.person( e.who ), place: t.thing( place ) } ) };
+
+	}
+
+	// ------------------------------------------------------------------ what he did himself
+
+	// whether a thing of his own is told (see the header): not walking, but over to someone
+	private isTold( e: Finished ): boolean {
+
+		return e.does !== 'approach' || e.outcome === 'failed' || ( isDone( e ) && this.p.names[ e.args.place ] !== undefined );
+
+	}
+
+	private deed( e: Finished, tick: number, i: number ): Deed {
+
+		const items: Items = {}, { args } = e, y = args.way ? yieldOf( this.t.kindOf( args.place ), args.way ) : undefined;
+		// (what a harvest took counts wherever it went: heavy things are left lying where they were taken)
+		if ( y && e.got ) items[ y.item ] = e.got;
+		else add( items, e.changed ?? {}, TAKES.has( e.does ) ? 1 : - 1 );
+		if ( total( items ) === 0 && args.item ) items[ args.item ] = 1;
+		const place = args.place === undefined ? '' : e.does === 'harvest' ? this.t.kindOf( args.place ) : this.t.as( e, () => this.t.thing( args.place ) );
+		// (a thing eaten is one with the same eaten before it; what was not done, with the same not done)
+		const key = [ e.does, asDone( e ) ? 'done' : e.outcome, place, args.use ?? '', ...asDone( e ) ? [] : [ args.item ?? '', this.why( e ) ?? '' ] ].join( '|' );
+		return { e, key, items, seconds: e.tick - e.since, times: 1, tick, of: [ i ] };
+
+	}
+
+	// what he did one after another, a line each or several together
+	private deeds( run: readonly Deed[] ): Draft[] {
+
+		const groups: { moving: boolean; deeds: Deed[] }[] = [];
+		for ( const d of run ) {
+
+			const moving = isDone( d.e ) && ! this.isFelling( d.e ) && ( TAKES.has( d.e.does ) || BRINGS.has( d.e.does ) );
+			// (going over to someone is left out where what he did with them follows)
+			const before = groups.at( - 1 )?.deeds.at( - 1 );
+			if ( before?.e.does === 'approach' && isDone( before.e ) && asDone( d.e ) && d.e.does !== 'approach' && contentOf( d.e ) === contentOf( before.e ) ) groups.pop();
+			const group = groups.at( - 1 ), had = moving && group?.moving ? group.deeds.find( ( one ) => one.key === d.key ) : ! moving && group?.deeds.at( - 1 )?.key === d.key ? group.deeds.at( - 1 ) : undefined;
+			if ( had ) {
+
+				add( had.items, d.items );
+				had.seconds += d.seconds;
+				had.times ++;
+				had.of.push( ...d.of );
+
+			} else if ( moving && group?.moving ) group.deeds.push( d );
+			else groups.push( { moving, deeds: [ d ] } );
+
+		}
+		return groups.flatMap( ( { deeds } ) => this.together( deeds ) );
+
+	}
+
+	// what he took and where he brought it, as one line where it is the same things; else a line each
+	private together( deeds: readonly Deed[] ): Draft[] {
+
+		const { t } = this, takes = deeds.filter( ( d ) => TAKES.has( d.e.does ) ), brings = deeds.filter( ( d ) => BRINGS.has( d.e.does ) ), taken: Items = {};
+		for ( const d of takes ) add( taken, d.items );
+		if ( takes.length > 0 && brings.length === 1 && same( taken, brings[ 0 ].items ) ) return [ {
+			tick: deeds[ 0 ].tick, of: deeds.flatMap( ( d ) => d.of ),
+			words: () => t.say( 'did.one', { step: t.join( 'did', [ ...takes.map( ( d ) => this.did( d ) ), this.did( brings[ 0 ], 'didThen' ) ] ) } ),
+		} ];
+		return deeds.map( ( d ) => ( { tick: d.tick, of: d.of, words: () => this.sentence( d ) } ) );
+
+	}
+
+	private isFelling( e: Finished ): boolean {
+
+		return e.does === 'harvest' && this.t.kindOf( e.args.place ) === 'pine';
+
+	}
+
+	private sentence( d: Deed ): string {
+
+		const { t } = this, { e } = d;
+		if ( asDone( e ) ) return t.say( 'did.one', { step: this.isFelling( e ) && total( d.items ) > 0 ? t.join( 'did', [ this.did( d ), t.say( 'did.got', { items: t.some( d.items ) } ) ] ) : this.did( d ) } );
+		return t.as( e, () => {
+
+			if ( e.outcome === 'interrupted' ) return e.does === 'doze' ? t.say( 'half.sleep' ) : t.say( 'half.one', { doing: t.act( 'half', e.does, e.args ) } );
+			const why = this.why( e ), { place = '', item = '' } = e.args;
+			// (a tree whose mark was wiped off is that one)
+			const act = ( why === 'unmarked' && e.does === 'harvest' && t.say( `tried.harvest.${ t.kindOf( place ) }` ) ) || t.act( 'can', e.does, e.args );
+			if ( ! why ) return t.say( 'tried.other', { act } );
+			const lying = this.p.names[ place ] === undefined && item !== '' && ( place === '' || place === 'ground' );
+			return t.say( 'tried.why', { act, why: t.say( `couldNot.${ why }`, { ...t.makes( place ), place: lying ? t.counted( item, 2 ) : t.thing( place ), count: lying ? 2 : 1 } ) } );
+
+		} );
+
+	}
+
+	// a thing he did, as it stands in a sentence after "I"; `then`: of what he had just taken, not
+	// named again
+	private did( d: Deed, row: 'did' | 'didThen' = 'did' ): string {
+
+		const { t } = this, { e: { does, args }, items } = d, n = total( items );
+		return t.as( d.e, () => {
+
+			const place = args.place ?? '', kind = t.kindOf( place ), hours = Math.round( d.seconds / 3600 ), long = d.seconds < 3600 ? 'while' : 'hours';
+			const how = does === 'harvest' ? `.${ kind }${ this.isFelling( d.e ) && d.times > 1 ? 's' : '' }` : does === 'consume' ? `.${ args.use }` : does === 'repose' ? `.${ long }` : does === 'doze' ? `.${ place === 'ground' ? 'ground' : 'other' }.${ long }` : '';
+			const values = { ...t.makes( place ), place: t.thing( place ), items: t.some( items ), count: this.isFelling( d.e ) ? d.times : n, hours: t.say( 'hours', { count: hours } ) };
+			return t.say( `${ row }.${ does }${ how }`, values ) || t.say( `${ row }.${ does }.other`, values ) || t.act( 'can', does, args );
+
+		} );
+
+	}
+
+	private why( e: Finished ): string | undefined {
+
+		return e.outcome === 'failed' ? WHY.find( ( [ reason ] ) => reason.test( e.reason ?? '' ) )?.[ 1 ] : undefined;
+
+	}
+
+	// ------------------------------------------------------------------ what happened, a sentence each
+
+	// an event as he tells it, alone; empty for one nobody would tell
+	private phrase( e: SimEvent ): string {
+
+		return this.t.as( e, () => this.phraseOf( e ) );
+
+	}
+
+	private phraseOf( e: SimEvent ): string {
+
+		const { t } = this, me = this.p.self.id, { player } = this.p.called;
+		switch ( e.kind ) {
+
+			case 'said': return this.spoken( e );
+			case 'unsaid': return t.say( `said.unsaid.${ e.to.length > 1 ? 'many' : this.p.sexes[ e.to[ 0 ] ] }`, { names: this.names( e.to ), words: e.words } );
+			case 'state': return t.say( `state.${ e.state }.${ e.on ? 'on' : 'off' }` );
+			case 'landed': return e.who === me ? '' : t.say( 'happened.landed', { who: t.person( e.who ) } );
+			case 'returned': return t.say( 'happened.back', { who: t.person( e.who ) } );
+			case 'died': return t.say( `died.${ e.cause }`, { who: t.person( e.who ) } ) || t.say( 'died.other', { who: t.person( e.who ) } );
+			case 'placed': return t.say( 'happened.placed', { player, ...t.makes( e.of ) } );
+			case 'built': return begun( t.say( 'happened.built', { ...t.makes( e.building ), place: t.thing( e.building ) } ) );
+			case 'started': case 'stopped': return begun( t.say( `happened.${ e.kind }`, { place: t.thing( e.building ) } ) );
+			case 'low': return begun( t.say( 'happened.low', { place: t.thing( e.building ), count: Math.max( 1, Math.ceil( e.hours ) ) } ) );
+			case 'marked': return t.say( `happened.marked.${ e.action === 'feed' ? 'feed' : t.kindOf( e.place ) }`, { player, place: t.thing( e.place ) } );
+			case 'unmarked': {
+
+				if ( ! e.done ) return t.say( 'happened.unmarked', { player, place: t.thing( e.place ) } );
+				const kind = t.kindOf( e.place ), feed = e.action === 'feed';
+				return begun( t.say( `happened.cleared.${ feed ? 'feed' : kind }`, { place: feed ? t.thing( e.place ) : t.marked( kind, e.names?.[ e.place ]?.n ) } ) );
+
+			}
+			case 'overran': return t.say( 'happened.overran' );
+			case 'wind': {
+
+				const from = WINDS.indexOf( e.from ), to = WINDS.indexOf( e.to );
+				return t.say( `happened.wind.${ from === 0 ? 'up' : to === 0 ? 'down' : to > from ? 'stronger' : 'weaker' }` );
+
+			}
+			case 'sky': {
+
+				const from = CLOUDS[ e.from ] ?? OVERCAST, to = CLOUDS[ e.to ] ?? OVERCAST;
+				return from === to ? '' : t.say( `happened.sky.${ to === OVERCAST ? 'overcast' : to === 0 ? 'clear' : to > from ? 'more' : 'fewer' }` );
+
+			}
+			default: return '';
+
+		}
+
+	}
+
+	// names told together, "me" first where he is among them
+	private names( ids: readonly string[] ): string {
+
+		const me = this.p.self.id;
+		return this.t.join( 'and', [ ...ids.includes( me ) ? [ this.t.say( 'said.me' ) ] : [], ...ids.filter( ( id ) => id !== me ).map( ( id ) => this.t.person( id ) ) ] );
+
+	}
+
+	// words said, as he tells them: his own to all are to those who heard them, by name
+	private spoken( e: Extract<SimEvent, { kind: 'said' }> ): string {
+
+		const { t } = this, words = e.words ?? '', who = t.person( e.who );
+		if ( e.who === this.p.self.id ) return t.sentences( [
+			t.say( 'said.mine', { to: this.names( e.to ), words } ),
+			e.missed?.length ? t.say( 'said.missed', { names: this.names( e.missed ), count: e.missed.length } ) : '',
+		] );
+		if ( e.words === undefined ) return t.say( 'said.nudged', { who } );
+		return e.all ? t.say( 'said.all', { who, words } ) : t.say( 'said.other', { who, to: this.names( e.to ), words } );
+
+	}
+
+}

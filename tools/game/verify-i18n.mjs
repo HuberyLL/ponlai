@@ -50,7 +50,7 @@ const CJK = /[　-〿㐀-䶿一-鿿豈-﫿＀-￯]/;
 // will be); by file and the variable they are declared in
 const ALLOWED = {
 	'packages/game/sim/Sim.ts': [ 'NAMES', 'CALLED' ],
-	'packages/game/migrations.ts': [ 'FIRST_CALLED', 'FIRST_ISLAND' ],
+	'packages/game/migrations.ts': [ 'FIRST_CALLED', 'FIRST_ISLAND', 'NOTED' ],
 	'packages/game/GameDebug.ts': [ 'REPLIES' ],
 	'packages/game/ScriptedMinds.ts': [ 'LINES', 'REPLIES', 'TO_PLAYER', 'PLANS', 'SELF' ],
 	'packages/game/ui/data/record.ts': [ 'PLACEHOLDER_NAMES', 'PLACEHOLDER_DAYS' ],
@@ -61,15 +61,17 @@ const OWN = 'islander.';
 // values they leave out, the values they name that the source does not, and the keys
 const DIFFER = {
 	en: [
-		{ why: 'English has no measure words', without: [ 'unit' ], keys: [ 'count', 'some', 'someMore', 'room.couple', 'room.few', 'room.several', 'room.ten' ] },
+		{ why: 'English has no measure words', without: [ 'unit' ], keys: [ 'some', 'someMore', 'room.couple', 'room.few', 'room.several', 'room.ten' ] },
 		{ why: 'and says "a coconut", "one more coconut" for one', without: [ 'n', 'unit' ], keys: [ 'some_one', 'someMore_one' ] },
 		{ why: 'Chinese wants to build it, English wants it built', without: [ 'do' ], with: [ 'done' ], keys: [ 'now.site.needs', 'now.site.ready', 'now.sites.needs', 'now.sites.ready' ] },
 		{ why: 'the same, and a site begun is "not finished", whatever is built', without: [ 'do' ], keys: [ 'now.site.begun', 'now.sites.begun' ] },
-		{ why: 'a site is a spot marked for the thing, whatever is done to have it stand', without: [ 'do' ], keys: [ 'spot' ] },
+		{ why: 'a site is a spot marked for the thing, whatever is done to have it stand', without: [ 'do' ], keys: [ 'spot', 'happened.placed' ] },
+		{ why: 'one works on it in English, whatever is done to have it stand', without: [ 'doing' ], keys: [ 'did.construct' ] },
 		{ why: 'an English sentence needs its subject; the Chinese one follows the fire it is about', with: [ 'place' ], keys: [ 'now.fireFull' ] },
 		{ why: 'the Chinese sentence has its one place already, what is built needing no article', with: [ 'where', 'a' ], keys: [ 'others.build.one', 'others.build.many' ] },
 		{ why: 'the Chinese sentence has its one place already', with: [ 'where' ], keys: [ 'put', 'take', 'feed' ].flatMap( ( does ) => [ `others.${ does }.one`, `others.${ does }.many` ] ) },
 		{ why: 'coconuts are picked from the tree, not by it', without: [ 'where' ], keys: [ 'mine.harvest.palm' ] },
+		{ why: 'English says it or they, and the building is in the first clause', without: [ 'place' ], keys: [ 'couldNot.gone', 'couldNot.gone_one' ] },
 		{ why: 'going on with it is said without the thing in English', without: [ 'item' ], keys: [ 'goOn.withdraw' ] },
 	],
 };

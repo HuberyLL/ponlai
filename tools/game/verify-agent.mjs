@@ -113,7 +113,9 @@ const FAULTS = [
 	[ 'reach', 'sim/senses.ts', 'return sense !== \'known\' || isAware( v );', 'return sense !== \'known\' || isAware( v ) ? e.kind !== \'low\' && e.kind !== \'died\' : false;', /(low|died) has the right ones/ ],
 	[ 'reach', 'sim/senses.ts', 'if ( KEPT_ONLY.has( e.kind ) ) return false;', 'if ( KEPT_ONLY.has( e.kind ) && e.kind !== \'outcome\' ) return false;', /has nobody decide/ ],
 	[ 'reach', 'sim/senses.ts', 'if ( e.kind === \'gave\' ) return sense === \'given\';', '', /gave has the right ones/ ],
-	[ 'reach', 'sim/senses.ts', 'v.recent.splice( 0, v.recent.length - RECENT_STEPS + FORGET_AT_ONCE )', 'v.recent.splice( 0, v.recent.length - RECENT_STEPS )', /go together/ ],
+	[ 'reach', 'sim/senses.ts', 'if ( v.recent.length > RECENT_STEPS ) v.recent.splice', 'if ( false ) v.recent.splice', /the oldest goes/ ],
+	[ 'reach', 'sim/senses.ts', '( sense === \'sky\' && isAware( v ) )', 'sense === \'sky\'', /sky: someone asleep/ ],
+	[ 'reach', 'sim/senses.ts', '\'outcome\', \'sky\', \'wind\', ', '\'outcome\', ', /sky has the right ones decide/ ],
 	[ 'holding', 'sim/Sim.ts', '			if ( this.thinking( v.id ) ) continue;\n', '', /decides nothing while its mind thinks/ ],
 	[ 'holding', 'sim/Sim.ts', '			if ( this.thinking( id ) ) return null;\n', '', /lands while the mind thinks/ ],
 	[ 'failing', 'sim/Sim.ts', '			if ( this.thinking( v.id ) ) continue;\n', '			if ( this.minds( v ) || v.wake.mind.length > 0 ) continue;\n', /decides while its mind waits/ ],
@@ -475,6 +477,10 @@ const parts = {
 			wrote: [ { who, what: 'self', text: 'x' }, [], [] ],
 			overran: [ { who }, [ 'v' ], [] ],
 			thought: [ { who, unread: 0 }, [ 'v' ], [ 'v' ] ],
+			retold: [ { who, text: 'x', from: 1, to: 2, events: 3 }, [], [] ],
+			sky: [ { from: 'fair', to: 'clear' }, aware, [] ],
+			wind: [ { from: 'light', to: 'gentle' }, aware, [] ],
+			returned: [ { who, to: far.id }, [ 'far' ], [] ],
 			chose: [ { who, does: 'repose', args: {} }, [], [] ],
 			gathered: [ { who, place: 'pine:1,1', action: 'fell', item: 'log', count: 1, units: 1 }, [], [] ],
 			unanswered: [ { who, line: 'choice', reason: 'none' }, [], [] ],
@@ -509,10 +515,10 @@ const parts = {
 		const [ sawIt, askedFor ] = told( shared );
 		assert.ok( sawIt.includes( 'v' ) && ! sawIt.includes( 'near' ), `what another put into a building in sight is kept by those who saw it (${ sawIt })` );
 		assert.deepEqual( askedFor, [], 'and has nobody decide' );
-		// past what is kept, the oldest go together
+		// past what one without a mind keeps, the oldest goes
 		near.recent = [];
 		for ( let n = 0; n <= m.RECENT_STEPS; n ++ ) sim.emit( { kind: 'need', tick: n, who: near.id, need: 'satiety' } );
-		assert.deepEqual( [ near.recent.length, near.recent[ 0 ].event.tick, near.recent.at( - 1 ).event.tick ], [ m.RECENT_STEPS + 1 - ( m.FORGET_AT_ONCE + 1 ), m.FORGET_AT_ONCE + 1, m.RECENT_STEPS ], 'past what is kept the oldest go together' );
+		assert.deepEqual( [ near.recent.length, near.recent[ 0 ].event.tick, near.recent.at( - 1 ).event.tick ], [ m.RECENT_STEPS, 1, m.RECENT_STEPS ], 'past what is kept the oldest goes' );
 		return `${ kinds.length } kinds of event, to the one concerned, within ${ m.SIGHT } m, or to all; those within ${ m.NEAR } m near; ${ m.RECENT_STEPS } kept`;
 
 	},
@@ -886,7 +892,7 @@ const parts = {
 
 		const sim = game( m ), [ v ] = sim.state.villagers, slow = new Slow();
 		const does = ( tool, args ) => m.act( sim, v.id, [ { tool, args } ], 'mind' )[ 0 ];
-		assert.deepEqual( v.mind, { model: '', self: [], dream: '', plan: '' }, 'a mind starts with nothing written' );
+		assert.deepEqual( v.mind, { model: '', earlier: null, self: [], dream: '', plan: '' }, 'a mind starts with nothing written' );
 		for ( const text of [ 'I like the sea.', 'I am slow.\n\nI fear the dark.' ] ) assert.equal( does( 'self_add', { text } ).ok, true );
 		assert.deepEqual( v.mind.self, [ 'I like the sea.', 'I am slow.', 'I fear the dark.' ], 'a sentence added after the others, each line one' );
 		assert.equal( does( 'self_change', { old: 'I am slow.', text: 'I am not so slow.' } ).ok, true );

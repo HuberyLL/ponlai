@@ -56,7 +56,7 @@ export function livesMinds( params: GameSettingsQuery, page: { automated: boolea
 export type MindsDown = { why: 'unreachable' } | { why: 'limit'; limit: number };
 
 /** What an islander's body and brain last read and answered, and what they cost so far. */
-export interface MindsTold { choice?: Told; mind?: Told; dollars: number }
+export interface MindsTold { choice?: Told; mind?: Told; retell?: Told; dollars: number }
 
 export interface LiveMindsOptions {
 	/** the server's minds address (ending in a slash) and the page's network */

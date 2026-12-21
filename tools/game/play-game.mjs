@@ -66,7 +66,7 @@
 //                   tick it came at then: the same options play the same game again, free. Where a
 //                   question differs from the one recorded, the run says which was the first
 //   --thoughts      also write thoughts.jsonl: every question put to the agent (what to do, or its
-//                   mind's), what the islander perceived and the answer (or why it failed), for
+//                   mind's, or the oldest it remembers told again), what the islander perceived and the answer (or why it failed), for
 //                   judging an agent offline
 //   --out DIR       where the outputs go (default artifacts/play/<UTC stamp>/, git-ignored)
 //
@@ -156,7 +156,7 @@ const HOUR = 3600;
 const CURVE_MINUTES = 10;
 // the keys of every body that hold its agent's side (what it set out to do, remembers and is to be
 // asked): no curve of the body
-const MINDS = new Set( [ 'activity', 'stores', 'recent', 'wake', 'mind' ] );
+const MINDS = new Set( [ 'activity', 'stores', 'recent', 'sighted', 'wake', 'mind' ] );
 // rejected answers in a row that end the run
 const MAX_FAILURES = 10;
 // the game seconds a real second is on the page (the day clock's default)
@@ -592,8 +592,9 @@ function onEvent( e ) {
 
 		}
 			break;
-		// (an answer that failed is told where it lands; what was taken, with its action)
-		case 'unanswered': case 'gathered': break;
+		// (an answer that failed is told where it lands, and what grew old as it was told again; what was
+		// taken, with its action)
+		case 'unanswered': case 'gathered': case 'retold': break;
 		case 'began': open( e.who, e.call, e.tick, false ); break;
 		case 'outcome': ended( e ); break;
 		case 'died': flush( e.who ); break;
@@ -664,7 +665,7 @@ function talk( { who, tick } ) {
 // what the game did with it
 const events = [];
 let acting = null;
-const DEEDS = new Set( [ 'chose', 'said', 'voided', 'planned', 'wrote', 'overran', 'outcome' ] );
+const DEEDS = new Set( [ 'chose', 'said', 'voided', 'planned', 'wrote', 'overran', 'retold', 'outcome' ] );
 // what each question in flight was put as and took, by islander and line (the agent's `asked`)
 const told = new Map();
 let spent = 0, stopped = null;
@@ -708,10 +709,19 @@ if ( options.replay ) {
 
 }
 
-/** The agent of a replay: the recorded answers, none where the record has no more. */
+/** The agent of a replay: the recorded answers, none where the record has no more. One whose minds
+ * thought tells the oldest of a full memory again too, when and as far as the record says (without
+ * `retell` the rules forget the oldest themselves: sim/senses.ts). */
 const replaying = {
 	choose: ( p, who ) => replaying.next( who, 'choice', p ),
 	think: ( p, who ) => replaying.next( who, 'mind', p ),
+	...( [ ...replayed.keys() ].some( ( key ) => key.endsWith( ' mind' ) ) ? { retell( p, who ) {
+
+		const next = replayed.get( `${ who } retell` )?.[ 0 ];
+		if ( ! next || next.asked > sim.state.systems.clock.tick ) return null;
+		return { ...next.old, text: replaying.next( who, 'retell', p ) };
+
+	} } : {} ),
 	next( who, line, p ) {
 
 		const tick = sim.state.systems.clock.tick, a = replayed.get( `${ who } ${ line }` )?.shift();
@@ -786,8 +796,9 @@ function allowed( perception, who ) {
 
 }
 
-/** A question put to the inner agent: its answer, held to its tick when it comes later. */
-function put( who, about, perception, question, why ) {
+/** A question put to the inner agent: its answer, held to its tick when it comes later. `more`: what
+ * the recording keeps with it (what woke a mind; how far what is told again reaches). */
+function put( who, about, perception, question, more = {} ) {
 
 	asked ++;
 	bump( who, 'thoughts', sim.state.systems.clock.tick );
@@ -801,7 +812,7 @@ function put( who, about, perception, question, why ) {
 	const tick = sim.state.systems.clock.tick, real = options.latency === 'real' && answer.lands === undefined;
 	// (`due`: the tick it lands at, unknown while a real answer is on its way; `order`: which of two
 	// due at one tick goes first)
-	const entry = { who, about, why, asked: tick, saw: seen( perception ), began: performance.now(), due: answer.lands ?? ( real || answer.never ? null : tick + options.latency ), order: answer.order ?? asked, waits: real, answer, perception };
+	const entry = { who, about, more, asked: tick, saw: seen( perception ), began: performance.now(), due: answer.lands ?? ( real || answer.never ? null : tick + options.latency ), order: answer.order ?? asked, waits: real, answer, perception };
 	// settled meanwhile (in real time) without counting as unhandled
 	const land = () => {
 
@@ -838,7 +849,15 @@ const agent = inner && {
 	...( inner.think ? { think( perception, who, why ) {
 
 		const p = allowed( perception, who );
-		return put( who, 'mind', p, () => inner.think( p, who, why ), [ ...why ] );
+		return put( who, 'mind', p, () => inner.think( p, who, why ), { why: [ ...why ] } );
+
+	} } : {} ),
+	...( inner.retell ? { retell( perception, who ) {
+
+		const told = inner.retell( perception, who );
+		if ( ! told ) return null;
+		const { text, ...old } = told;
+		return { ...old, text: put( who, 'retell', perception, () => text, { old } ) };
 
 	} } : {} ),
 };
@@ -859,7 +878,7 @@ async function answerDue() {
 		await entry.settled;
 		// what came of the events before it is heard first, so what it brings about is told apart
 		session.look();
-		const landed = acting = { who: entry.who, line: entry.about, ...( entry.why ? { why: entry.why } : {} ), asked: entry.asked, landed: tick, at: when( entry.asked ), ms: entry.ms, saw: entry.saw, details: entry.details, did: [] };
+		const landed = acting = { who: entry.who, line: entry.about, ...entry.more, asked: entry.asked, landed: tick, at: when( entry.asked ), ms: entry.ms, saw: entry.saw, details: entry.details, did: [] };
 		try {
 
 			const answer = await entry.answer;
@@ -895,7 +914,7 @@ async function answerDue() {
 /** The questions whose answers never landed (asked anew after a reload, or under way at the end). */
 function unlanded() {
 
-	for ( const { who, about, why, asked: at, saw, details } of pending ) answers.push( { who, line: about, ...( why ? { why } : {} ), asked: at, landed: null, at: when( at ), saw, ...( details ? { details } : {} ) } );
+	for ( const { who, about, more, asked: at, saw, details } of pending ) answers.push( { who, line: about, ...more, asked: at, landed: null, at: when( at ), saw, ...( details ? { details } : {} ) } );
 
 }
 
@@ -1226,7 +1245,7 @@ function brainSummary() {
 	for ( const id of people.keys() ) {
 
 		const own = answers.filter( ( a ) => a.who === id && a.landed !== null ), minds = own.filter( ( a ) => a.line === 'mind' );
-		byIslander[ id ] = { name: label( id ), choices: own.length - minds.length, minds: minds.length, why: of( minds.flatMap( ( a ) => a.why ?? [] ), ( w ) => w ), refused: own.flatMap( ( a ) => a.did ).filter( ( e ) => e.kind === 'outcome' ).length, unheeded: unheeded( own ), failed: own.filter( ( a ) => a.failed !== undefined ).length };
+		byIslander[ id ] = { name: label( id ), choices: own.filter( ( a ) => a.line === 'choice' ).length, minds: minds.length, retold: own.filter( ( a ) => a.line === 'retell' ).length, why: of( minds.flatMap( ( a ) => a.why ?? [] ), ( w ) => w ), refused: own.flatMap( ( a ) => a.did ).filter( ( e ) => e.kind === 'outcome' ).length, unheeded: unheeded( own ), failed: own.filter( ( a ) => a.failed !== undefined ).length };
 
 	}
 	for ( const { details, asked: at } of answers ) if ( details?.usage ) {

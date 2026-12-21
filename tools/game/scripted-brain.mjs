@@ -27,7 +27,8 @@ export async function decide( request ) {
 export async function write( { model: _, ...read } ) {
 
 	await later( read );
-	const { tools: { speak } } = read, kind = drawn( read, 'what' ), words = `words ${ Math.floor( drawn( read, 'words' ) * 1e6 ) }`, calls = [];
+	const { tools: { speak, earlier } } = read, kind = drawn( read, 'what' ), words = `words ${ Math.floor( drawn( read, 'words' ) * 1e6 ) }`, calls = [];
+	if ( earlier ) return { calls: [ { tool: 'earlier', args: { text: words } } ], text: '', usage: { input: 6000, cached: 0, stored: 0, output: 300 } };
 	// (to everyone near, by the name its tool tells in quotation marks)
 	calls.push( { tool: 'speak', args: { to: [ speak.schema.properties.to.description.match( /[“"]([^”"]+)[”"]/ )[ 1 ] ], words } } );
 	if ( kind > 0.3 ) calls.push( { tool: 'plan', args: { text: words } } );

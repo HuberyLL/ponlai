@@ -18,18 +18,18 @@ import { nearestResources, resourcePlace } from './resources.ts';
 import { NEAR, SIGHT } from './senses.ts';
 import { hearersOf, speak } from './chat.ts';
 import { suppliesKnown } from './supply.ts';
-import { weatherAt } from './weather.ts';
+import { shownAt } from './weather.ts';
 import { onPlaces, workOf } from './work.ts';
 import type { Work } from './work.ts';
 import { checkArgs } from './schema.ts';
 import type { WeatherName, WindLevel } from '../../render/weather.ts';
 import type { Sim } from './Sim.ts';
-import type { ActionCall, ActionResult, EntityId, Items, Mind, MindReason, SimSystems, Villager } from './types.ts';
+import type { ActionCall, ActionResult, Earlier, EntityId, Items, Mind, MindReason, SimSystems, Villager } from './types.ts';
 
 // What stands between the rules and what decides for the islanders: perception, questions, entrance.
 //
-// What decides for the islanders is an Agent, put in from outside (Sim.agent). It is asked two
-// questions, each from what an islander perceives, and may answer either at once or later:
+// What decides for the islanders is an Agent, put in from outside (Sim.agent). It is asked three
+// questions, each from what an islander perceives, and may answer any at once or later:
 //
 // - `choose`: the body's: what to do now, as one of the options (Perception `can`: activities.ts),
 //   by its id; or, instead, to think (`mind`), where the agent has a mind.
@@ -37,8 +37,13 @@ import type { ActionCall, ActionResult, EntityId, Items, Mind, MindReason, SimSy
 //   islander or its body chose to think (types.ts MindReason). It answers with calls of the mind's
 //   tools: speak (chat.ts), write today's plan, how it sees itself, its dream (mind.ts). It never
 //   moves the body.
+// - `retell` (an agent without a mind has none): the mind's too, asked once what the islander
+//   remembers is full: to tell the oldest of it again, shorter, in its own words (mind.ts). The
+//   agent says whether it is full and how much of it grew old, since how long it is depends on the
+//   words it is read in, which the rules do not have. It takes nothing from an ordinary thought,
+//   and the answer is one text, no calls.
 //
-// When each is asked: senses.ts and Sim.ts (`ask`, `think`). Neither waits for the other.
+// When each is asked: senses.ts and Sim.ts (`ask`, `think`, `retell`). None waits for another.
 //
 // Every answer is outside input, and `act` is its one entrance: whatever an agent (or the game's
 // own controls) hands it, a list of calls each naming a tool of TOOLS with arguments its schema
@@ -134,8 +139,9 @@ export interface Perception {
 	recent: RecentEvent[];
 	/** who hears it now, by id (chat.ts `hearersOf`): those it can speak to, beside the player */
 	earshot: EntityId[];
-	/** the islanders' names by id, the dead's included, and those of them it knows to be dead */
+	/** the islanders' names and sexes by id, the dead's included, and those it knows to be dead */
 	names: Record<EntityId, string>;
+	sexes: Record<EntityId, Villager[ 'sex' ]>;
 	dead: EntityId[];
 	/** the action under way, whether or not it is among the options now; null: none */
 	activity: { does: string; args: Record<string, string> } | null;
@@ -192,7 +198,14 @@ export interface Agent {
 	/** the mind's answer, told why it is asked; none: the islanders have no mind, and the player's
 	 * words go unanswered */
 	think?( perception: Perception, who: EntityId, why: readonly MindReason[] ): ToolCall[] | Promise<ToolCall[]>;
+	/** the oldest of what it remembers told again, or null while it is not full; none: what is
+	 * remembered is never told again, and the oldest goes (senses.ts) */
+	retell?( perception: Perception, who: EntityId ): Retelling | null;
 }
+
+/** What grew old and is being told again: how many of the first things the islander remembers
+ * (Perception `recent`), the days it covers with what was told before, and the text, once it comes. */
+export interface Retelling extends Omit<Earlier, 'text'> { through: number; text: string | Promise<string> }
 
 /** The perception hook: what an islander perceives now (copies: the agent cannot touch the state). */
 export function perceive( sim: Sim, body: Villager ): Perception {
@@ -268,12 +281,12 @@ export function sense( sim: Sim, body: Villager ): Perception {
 
 	}
 	const seen = found.map( ( { at, as } ) => ( { d: at.distance( body.pos ), as } ) ).sort( ( a, b ) => a.d - b.d ).map( ( { as } ) => as );
-	const clock = sim.state.systems.clock, now = weatherAt( sim.state.systems.weather, clock.tick );
+	const clock = sim.state.systems.clock, people = [ ...sim.state.villagers, ...sim.state.systems.life.dead ];
 	const p: Perception = structuredClone( {
 		time: timeOf( clock.tick, clock.startHour ),
 		clock: { tick: clock.tick, startHour: clock.startHour },
 		self: { id: body.id, name: body.name, sex: body.sex, age: Math.floor( ageOf( body, clock.tick ) ), attributes: Object.fromEntries( ATTRIBUTES.map( ( id ) => [ id, Math.round( attributeNow( body, id, clock.tick ) ) ] ) ) as Attributes },
-		weather: { sky: now.shown, wind: ( now.progress < 0.5 ? now.fromWind : now.toWind ).level },
+		weather: shownAt( sim.state.systems.weather, clock.tick ),
 		seen,
 		work: workOf( sim, on ),
 		answers: answersOf(),
@@ -281,7 +294,8 @@ export function sense( sim: Sim, body: Villager ): Perception {
 		atHand: here.map( ( p ) => ( { place: p.id, options: Object.keys( p.options ).filter( ( o ) => p.options[ o ].open( sim ) ) } ) ),
 		recent: body.recent.map( ( { event } ) => ( { time: timeOf( event.tick, clock.startHour ), event } ) ),
 		earshot: hearersOf( sim, body ).map( ( o ) => o.id ),
-		names: Object.fromEntries( [ ...sim.state.villagers, ...sim.state.systems.life.dead ].map( ( v ) => [ v.id, v.name ] ) ),
+		names: Object.fromEntries( people.map( ( v ) => [ v.id, v.name ] ) ),
+		sexes: Object.fromEntries( people.map( ( v ) => [ v.id, v.sex ] ) ),
 		dead: body.knownDead,
 		activity: body.activity && { does: body.activity.does, args: body.activity.args },
 		called: sim.state.systems.names,

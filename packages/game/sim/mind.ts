@@ -1,11 +1,19 @@
 import type { Tool } from './actions.ts';
 import { tooLong } from './length.ts';
-import type { Mind } from './types.ts';
+import type { Most } from './length.ts';
+import type { Sim } from './Sim.ts';
+import type { Earlier, Mind, Villager } from './types.ts';
 
-// What an islander's mind keeps: how it sees itself, its dream, today's plan; and their tools.
+// What an islander's mind keeps: the days grown old, how it sees itself, its dream, today's plan; and the tools.
 //
 // Each is saved with the islander, in its own words (types.ts Mind):
 //
+// - The days grown old (`earlier`). What happens to an islander is remembered plainly, as it happened
+//   (Villager.recent: senses.ts). Once that holds MEMORY_MOST, the oldest of it, up to MEMORY_OLD, is
+//   put to its mind by itself (Sim.ts `retell`; agent.ts `retell` says when and which), together with
+//   what it retold before, and it tells them again in one text of at most RETOLD_MOST, which takes
+//   their place: what happened goes, and only its own words of it are left. So the older a day, the
+//   shorter it is told. A text that is longer is refused, and nothing goes.
 // - How it sees itself (`self`): sentences, one after another. It adds one (`self_add`) or changes
 //   one it names word for word (`self_change`); a new sentence left empty strikes the old one out.
 //   One that matches none changes nothing, and nobody guesses which it meant. What the body is good
@@ -26,12 +34,35 @@ import type { Mind } from './types.ts';
 // take nothing from it. A change is an event (events.ts `planned`, `wrote`).
 
 /** the most today's plan holds */
-export const PLAN_MOST = { characters: 300, words: 180 };
+export const PLAN_MOST: Most = { characters: 300, words: 180 };
+/** how much an islander remembers, as it reads it, before the oldest is retold; how much of the
+ * oldest is retold at once; and the most that telling holds (first values: some three days of a
+ * talkative game, of which it keeps the last as they happened) */
+export const MEMORY_MOST: Most = { characters: 6000, words: 3600 }, MEMORY_OLD: Most = { characters: 3000, words: 1800 }, RETOLD_MOST: Most = { characters: 600, words: 360 };
 
 /** A new islander's mind: nothing written yet. */
 export function newMind(): Mind {
 
-	return { model: '', self: [], dream: '', plan: '' };
+	return { model: '', earlier: null, self: [], dream: '', plan: '' };
+
+}
+
+/** Why a telling of the days grown old cannot take their place, or null where it can. */
+export function retoldRefusal( sim: Sim, text: unknown ): string | null {
+
+	if ( typeof text !== 'string' || text.trim() === '' ) return 'what was retold is a text that is not blank';
+	const long = tooLong( sim, text.trim(), RETOLD_MOST );
+	return long && `a telling ${ long }`;
+
+}
+
+/** The days grown old as the islander retold them, in the place of the first `through` things it
+ * remembers and of what it had retold before. */
+export function growOld( sim: Sim, body: Villager, through: number, { text, from, to }: Earlier ): void {
+
+	body.recent.splice( 0, through );
+	body.mind.earlier = { text: text.trim(), from, to };
+	sim.emit( { kind: 'retold', tick: sim.state.systems.clock.tick, who: body.id, events: through, ...body.mind.earlier } );
 
 }
 

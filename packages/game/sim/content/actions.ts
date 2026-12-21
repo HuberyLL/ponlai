@@ -94,6 +94,14 @@ function resourceHere( sim: Sim, body: Villager, way: string, place: string ) {
 
 }
 
+// whether the player took back the mark on a resource that still has something to take
+const wiped = ( sim: Sim, place: string ) => {
+
+	const r = sim.resources.get( place );
+	return r !== undefined && yieldsOf( r.kind ).every( ( y ) => ! markOver( sim, place, y.id ) ) && yieldsOf( r.kind ).some( ( y ) => sim.resources.available( r, y ) > 0 );
+
+};
+
 // what an approach to a content goes to now: the place itself, the nearest resource of a kind or of
 // a mark, or the nearest pile of an item
 function goal( sim: Sim, body: Villager, { place, item }: Record<string, string> ): string | null {
@@ -143,7 +151,7 @@ register( { activities: [
 		step: ( sim, body, doing ) => {
 
 			doing.target ??= goal( sim, body, doing.args ) ?? undefined;
-			if ( doing.target === undefined ) return failed( `nothing to go to for ${ doing.args.place }` );
+			if ( doing.target === undefined ) return failed( wiped( sim, doing.args.place ) ? `${ doing.args.place } is no longer marked` : `nothing to go to for ${ doing.args.place }` );
 			return at( sim, body, doing.target ) ? DONE : go( doing.target );
 
 		},
@@ -168,7 +176,7 @@ register( { activities: [
 		step: ( sim, body, doing ) => {
 
 			const { way, place } = doing.args, found = resourceHere( sim, body, way, place );
-			if ( ! found ) return doing.did[ way ] ? DONE : failed( `nothing here to ${ way }` );
+			if ( ! found ) return doing.did[ way ] ? DONE : failed( wiped( sim, place ) ? `${ place } is no longer marked` : `nothing here to ${ way }` );
 			if ( ! isHeavy( found.y.item ) && spare( sim, body, found.y.item ) === 0 ) return doing.did[ way ] ? DONE : failed( `cannot carry another ${ found.y.item }` );
 			return doAt( way, found.r.id, { count: eachOf( found.y, found.r ) } );
 
@@ -215,8 +223,8 @@ register( { activities: [
 		step: ( sim, body, { args: { place, item }, did } ) => {
 
 			if ( did.take ) return DONE;
-			const b = buildingOf( sim.state, place ), n = b ? Math.min( count( storeOf( b ).items, item ), spare( sim, body, item ) ) : 0;
-			return n > 0 ? doAt( 'take', place, { item, count: n } ) : failed( b ? `${ place } holds no ${ item } that fits` : `${ place } is gone` );
+			const b = buildingOf( sim.state, place ), stock = b ? count( storeOf( b ).items, item ) : 0, n = Math.min( stock, spare( sim, body, item ) );
+			return n > 0 ? doAt( 'take', place, { item, count: n } ) : failed( ! b ? `${ place } is gone` : stock > 0 ? `cannot carry another ${ item }` : `${ place } holds no ${ item }` );
 
 		},
 	},
@@ -229,7 +237,7 @@ register( { activities: [
 
 			if ( did.take ) return DONE;
 			const pile = pileHere( sim, body, item ), n = pile ? Math.min( count( pile.items, item ), spare( sim, body, item ) ) : 0;
-			return n > 0 ? doAt( 'take', pile!.id, { item, count: n } ) : failed( `no ${ item } here that fits` );
+			return n > 0 ? doAt( 'take', pile!.id, { item, count: n } ) : failed( pile ? `cannot carry another ${ item }` : `the ${ item } on the ground is gone` );
 
 		},
 	},

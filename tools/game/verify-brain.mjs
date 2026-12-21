@@ -93,21 +93,21 @@ const FAULTS = [
 	[ 'reading', 'brain/Reading.ts', 'if ( ground ) stores.push( this.say( \'now.ground\', {', 'if ( ground ) stores.push( JSON.stringify( lying ), this.say( \'now.ground\', {', /names an id|another language/ ],
 	[ 'reading', 'brain/Reading.ts', 'if ( p.names[ id ] !== undefined ) return p.names[ id ];', '', /names an id|another language|a word missing/ ],
 	[ 'reading', 'brain/Reading.ts', 'matchLocale( p.language ) ?? SOURCE_LOCALE', 'SOURCE_LOCALE', /in another language/ ],
-	[ 'reading', 'brain/Reading.ts', 'const name = this.say( `${ this.makeRow( kind ) }.nth`, { n, name: this.buildingName( kind ) } );', 'const name = this.words.t( \'build.copy\', { name: this.buildingName( kind ), n } );', /by a number after the name/ ],
+	[ 'reading', 'brain/Reading.ts', 'return this.say( `${ this.makeRow( kind ) }.nth`, { n, name: this.buildingName( kind ) } );', 'return this.words.t( \'build.copy\', { name: this.buildingName( kind ), n } );', /by a number after the name/ ],
 	[ 'words', 'sim/content/condition.ts', 'id: \'chilled\'', 'id: \'clammy\'', /no words for/ ],
 	[ 'words', 'sim/content/actions.ts', 'id: \'unload\', args: [ \'item\' ],', 'id: \'drop\', args: [ \'item\' ],', /no words for/ ],
 	[ 'page', 'brain/Reading.ts', '( [ \'now\', \'actions\', \'self\', \'dream\', \'plan\' ] as const )', '( [ \'now\', \'self\', \'actions\', \'dream\', \'plan\' ] as const )', /in their order/ ],
 	[ 'page', 'brain/Reading.ts', 'dream: mind.dream || empty', 'dream: mind.dream', /told as empty/ ],
 	[ 'page', 'brain/Reading.ts', 'actions: this.actions(), self', 'actions: [ ...this.options().named.keys() ].join( \'\\n\' ), self', /one sentence/ ],
 	[ 'page', 'brain/Reading.ts', '		want: tool( say( \'want\' ), { text: text() } ),', '		want: tool( say( \'want\' ), { text: text() } ), choose: tool( \'\', {} ),', /five tools/ ],
-	[ 'page', 'brain/Reading.ts', 'sees = [ this.build(), ...mind.self ]', 'sees = [ ...mind.self, this.build() ]', /first of how he sees himself/ ],
+	[ 'page', 'brain/Reading.ts', 'sees = [ own ? \'\' : this.build(), ...mind.self ]', 'sees = [ ...mind.self, this.build() ]', /first of how he sees himself/ ],
 	[ 'page', 'brain/Reading.ts', 'strong.length > weak.length ?', 'strong.length < weak.length ?', /good and bad at/ ],
 	[ 'page', 'brain/Reading.ts', '`build.${ i > 0 ? \'also.\' : \'\' }${ id }.${ grade }`', '`build.${ id }.${ grade }`', /good and bad at/ ],
 	[ 'page', 'brain/Reading.ts', '[ 46, \'\' ]', '[ 46, \'less\' ]', /good and bad at/ ],
 	[ 'page', 'brain/Reading.ts', 'vendor && t.say( `toolOf.${ vendor }.${ key }` ) || t.say( `tool.${ key }` )', 't.say( `tool.${ key }` )', /one paragraph/ ],
 	[ 'page', 'brain/Reading.ts', '`toolOf.${ vendor }.${ key }`', '`toolOf.deepseek.${ key }`', /no other model/ ],
 	[ 'page', 'brain/Brain.ts', 'this.options.reading.write( p, model )', 'this.options.reading.write( p )', /one paragraph/ ],
-	[ 'body', 'brain/Reading.ts', '{ [ t.say( \'ask.plan\' ) ]: plan,', '{ [ t.say( \'ask.plan\' ) ]: t.say( \'empty\' ),', /plan word for word/ ],
+	[ 'body', 'brain/Reading.ts', '{ [ t.say( \'ask.plan\' ) ]: p.mind.plan || t.say( \'empty\' ),', '{ [ t.say( \'ask.plan\' ) ]: t.say( \'empty\' ),', /plan word for word/ ],
 	[ 'body', 'brain/Reading.ts', 'instructions: t.say( \'ask.next\' )', 'instructions: `${ p.self.name } ${ t.say( \'ask.next\' ) }`', /nothing before or after/ ],
 	[ 'body', 'brain/Reading.ts', '( name ) => [ name, null ]', '( name ) => [ name, name ]', /no option has a note/ ],
 	[ 'body', 'brain/Reading.ts', '		ids.set( think, THINK );\n', '', /thinking it over is always/ ],
@@ -133,11 +133,11 @@ const FAULTS = [
 	[ 'telling', 'brain/Reading.ts', 'NEED_GRADES.find( ( grade ) => ( body[ need.id ] as number ) > need.felt[ grade ] )', 'NEED_GRADES.find( ( grade ) => ( body[ need.id ] as number ) > needs()[ 0 ].felt[ grade ] )', /its own grades/ ],
 	[ 'telling', 'brain/Reading.ts', 'this.say( \'some\', { n, count: n,', 'this.say( \'some\', { n: \'\', count: n,', /told in numbers/ ],
 	[ 'telling', 'brain/Reading.ts', 'return this.words.lookup( `item.${ item }`, item, { count: n } );', 'return this.words.lookup( `item.${ item }`, item, { count: 2 } );', /one of a thing is one/ ],
-	[ 'telling', 'brain/Reading.ts', 'does === \'withdraw\' ? 2 :', 'does === \'withdraw\' ? 1 :', /as many as he can/ ],
+	[ 'telling', 'brain/Reading.ts', 'does === \'withdraw\' || this.frozen ? 2 :', 'does === \'withdraw\' ? 1 :', /as many as he can/ ],
 	[ 'telling', 'brain/Reading.ts', 'same.indexOf( id ) + 1 : undefined', 'same.indexOf( id ) + 2 : undefined', /which of two of a kind/ ],
-	[ 'telling', 'brain/Reading.ts', 'place: this.place( place, kind === \'deliver\' ), items: into || out } )', 'place: this.place( place ), items: this.item( Object.keys( moved )[ 0 ] ?? \'\' ) } )', /with its numbers/ ],
-	[ 'telling', 'brain/Reading.ts', 'this.frozen = e.names;', 'this.frozen = undefined;', /reads the same once the site/ ],
-	[ 'telling', 'sim/Sim.ts', '		if ( names ) event.names = names;\n', '', /reads the same once the site/ ],
+	[ 'telling', 'brain/Remembering.ts', '...flow.values(), items: this.t.some( items )', '...flow.values(), items: Object.keys( items ).map( ( item ) => this.t.counted( item, 2 ) ).join( \'\' )', /with its numbers/ ],
+	[ 'telling', 'brain/Reading.ts', 'this.frozen = e.names ?? {};', 'this.frozen = undefined;', /reads the same once the site/ ],
+	[ 'telling', 'sim/Sim.ts', '		if ( names ) event.names = names;\n', '', /brought to a site in sight/ ],
 	[ 'telling', 'brain/Reading.ts', 'speak: tool( say( \'speak\' ), {', 'speak: tool( `${ say( \'speak\' ) }${ [ ...t.persons().keys() ] }`, {', /tools are the same/ ],
 	[ 'telling', 'brain/Reading.ts', 'this.say( \'self.age\', { age: self.age } )', 'this.say( \'self.age\', { age: 1 } )', /his age is told/ ],
 	[ 'asking', 'brain/Brain.ts', 'return id === THINK ? { mind: \'think\' } : id === GO_ON', 'return id === GO_ON', /thinking chosen/ ],
@@ -978,16 +978,18 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		const dir = mkdtempSync( join( tmpdir(), 'verify-brain-' ) );
 		try {
 
+			// (the player says enough that what an islander remembers is full, and its oldest told again)
+			writeFileSync( join( dir, 'script.json' ), JSON.stringify( Array.from( { length: 14 }, ( _, n ) => ( { at: `d1 ${ String( 8 + ( n >> 1 ) ).padStart( 2, '0' ) }:${ n % 2 ? '40' : '10' }`, to: 'all', words: `第${ n }句。${ '海风很轻。'.repeat( 95 ) }` } ) ) ) );
 			const play = ( out, ...more ) => {
 
-				const { status, stdout, stderr } = spawnSync( process.execPath, [ join( ROOT, 'tools/game/play-game.mjs' ), '--days', '0.3', '--place', 'campfire:built=1,stored=1', '--place', 'chest', '--model', 'anthropic:claude-haiku-5-5', '--out', join( dir, out ), ...more ], { encoding: 'utf8' } );
+				const { status, stdout, stderr } = spawnSync( process.execPath, [ join( ROOT, 'tools/game/play-game.mjs' ), '--days', '0.3', '--place', 'campfire:built=1,stored=1', '--place', 'chest', '--script', join( dir, 'script.json' ), '--model', 'anthropic:claude-haiku-5-5', '--out', join( dir, out ), ...more ], { encoding: 'utf8' } );
 				assert.equal( status, 0, `play-game: ${ stderr }` );
 				return stdout;
 
 			};
 			play( 'a', '--agent', join( ROOT, 'tools/game/scripted-brain.mjs' ), '--latency', 'real' );
 			const answers = readFileSync( join( dir, 'a/answers.jsonl' ), 'utf8' ).trim().split( '\n' ).map( ( l ) => JSON.parse( l ) );
-			assert.ok( answers.some( ( x ) => x.line === 'mind' ) && answers.some( ( x ) => x.line === 'choice' ), 'both questions are asked' );
+			for ( const line of [ 'choice', 'mind', 'retell' ] ) assert.ok( answers.some( ( x ) => x.line === line && x.landed !== null ), `a question of each line is asked and answered (${ line })` );
 			for ( const x of answers ) if ( x.landed !== null ) assert.ok( x.details.read && x.details.said && x.details.cost > 0, 'each with what was read, what was answered and what it cost' );
 			assert.match( play( 'b', '--replay', join( dir, 'a/answers.jsonl' ) ), /asked every question as it was recorded/ );
 			for ( const file of [ 'timeline.json', 'record.json', 'answers.jsonl' ] ) assert.equal( readFileSync( join( dir, 'b', file ), 'utf8' ), readFileSync( join( dir, 'a', file ), 'utf8' ), `the replay writes the same ${ file }` );
@@ -996,7 +998,10 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 			answers[ asked ].saw = 'something else';
 			writeFileSync( join( dir, 'other.jsonl' ), answers.map( ( x ) => JSON.stringify( x ) + '\n' ).join( '' ) );
 			assert.match( play( 'c', '--replay', join( dir, 'other.jsonl' ) ), /the replay first differs at/ );
-			return `${ answers.length } answers played again, and a question that differs told`;
+			// and so is what grew old, not told again
+			writeFileSync( join( dir, 'untold.jsonl' ), readFileSync( join( dir, 'a/answers.jsonl' ), 'utf8' ).split( '\n' ).filter( ( l ) => ! l.includes( '"line":"retell"' ) ).join( '\n' ) );
+			assert.match( play( 'd', '--replay', join( dir, 'untold.jsonl' ) ), /the replay first differs at/ );
+			return `${ answers.length } answers played again, ${ answers.filter( ( x ) => x.line === 'retell' ).length } of them what grew old told again; a question that differs told`;
 
 		} finally {
 

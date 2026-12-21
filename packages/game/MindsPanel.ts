@@ -13,7 +13,8 @@ import type { EntityId } from './sim/types.ts';
 // options as worded, the option chosen and every option's probability, the likelihoods; the
 // thought: the islander's own beginning (what they remember, each kept block) and
 // what changes, the tools offered, then the calls and the text it wrote. Each with its model, its
-// tokens and what it cost, and the islander's and the page's dollars so far. It shows English
+// tokens and what it cost, and the islander's and the page's dollars so far. The last time they told
+// the days grown old again is shown like a thought. It shows English
 // labels and the islanders' words as they were read; nothing of it is in the catalogues. A new game
 // or a load empties it (LiveMinds.ts `forget`).
 //
@@ -32,6 +33,7 @@ export class MindsPanel {
 	private shownTold: MindsTold | undefined = undefined;
 	private shownChoice: Told | undefined = undefined;
 	private shownMind: Told | undefined = undefined;
+	private shownRetold: Told | undefined = undefined;
 	private shownDollars = - 1;
 
 	constructor( game: Game, parent: HTMLElement ) {
@@ -68,11 +70,12 @@ export class MindsPanel {
 		const game = this.game, selected = game.ui?.focus.selected;
 		const who = selected?.kind === 'person' ? selected.id : inspected;
 		const minds = game.minds, told = minds?.told.get( who );
-		if ( who === this.shownWho && told === this.shownTold && told?.choice === this.shownChoice && told?.mind === this.shownMind && ( minds?.dollars ?? 0 ) === this.shownDollars ) return;
+		if ( who === this.shownWho && told === this.shownTold && told?.choice === this.shownChoice && told?.mind === this.shownMind && told?.retell === this.shownRetold && ( minds?.dollars ?? 0 ) === this.shownDollars ) return;
 		this.shownWho = who;
 		this.shownTold = told;
 		this.shownChoice = told?.choice;
 		this.shownMind = told?.mind;
+		this.shownRetold = told?.retell;
 		this.shownDollars = minds?.dollars ?? 0;
 		const name = game.sim.nameOf( who ) ?? who;
 		if ( ! minds ) {
@@ -86,6 +89,7 @@ export class MindsPanel {
 		this.body.replaceChildren(
 			...section( 'Last decision', told?.choice ? decision( told.choice ) : 'none yet' ),
 			...section( 'Last thought', told?.mind ? thought( told.mind ) : 'none yet' ),
+			...section( 'Last retelling of the days grown old', told?.retell ? thought( told.retell ) : 'none yet' ),
 		);
 
 	}

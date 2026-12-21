@@ -4,6 +4,7 @@ import { room } from './items.ts';
 import { distance } from './maths.ts';
 import { buildingKind, isUnaware } from './registry.ts';
 import type { Sim } from './Sim.ts';
+import { SECONDS_PER_GAME_DAY } from './types.ts';
 import type { Vec2, Villager, Wake } from './types.ts';
 
 // What reaches an islander of what happens: which events, what it keeps of them, and being asked.
@@ -12,9 +13,9 @@ import type { Vec2, Villager, Wake } from './types.ts';
 // perceived (PERCEIVED), and Sim.emit hands each one over as it happens (`perceiveEvent`). Two
 // things may follow for each islander it reaches:
 //
-// - It is kept in their recent events (Villager.recent), oldest first, about a day of them
-//   (RECENT_STEPS): past that the oldest FORGET_AT_ONCE go together, so what is read begins the
-//   same from one time to the next (brain/Models.ts). The event is kept as it is, data alone.
+// - It is kept in what they remember (Villager.recent), oldest first, as it is, data alone. It goes
+//   only when their mind has told it again in its own words (mind.ts `growOld`). An islander whose
+//   agent has no mind to do so (agent.ts `retell`: the stand-in) keeps the last RECENT_STEPS.
 // - Its body decides again (`decides`, Wake `due`; asked by Sim.ts) for everything of the world it
 //   perceives, one rule for all: what it sees (someone landed or died, a building built, one that
 //   runs on a supply started, running low or stopped), what it hears (words said to it, and words
@@ -23,7 +24,8 @@ import type { Vec2, Villager, Wake } from './types.ts';
 //   line (a state began or ended, a need fell to its critical line), its mind came back from
 //   thinking. The kinds kept and never asked about are named (KEPT_ONLY): what others do day to day
 //   with what is everyone's (put into or taken from a store, fuel put in, things brought to a site,
-//   a hand-over between others), and what its own mind did, its words included. The
+//   a hand-over between others), the sky and the wind turning, someone coming back into sight, and
+//   what its own mind did, its words included. The
 //   player's words go to its mind instead (chat.ts). Nothing polls: beside these, a body with
 //   nothing under way is asked (Sim.ts `wake`).
 //
@@ -33,6 +35,7 @@ import type { Vec2, Villager, Wake } from './types.ts';
 // - `given`: they are the one something was handed to.
 // - `heard`: words said that they heard (the event names who: chat.ts).
 // - `seen`: within SIGHT of where it happened.
+// - `sky`: by everyone awake, wherever they are: the sky and the wind turning.
 // - `known`: by everyone: what the player marks and sets out.
 //
 // Someone asleep (an option that declares it: registry.ts OptionDef `unaware`) sees and hears
@@ -40,6 +43,10 @@ import type { Vec2, Villager, Wake } from './types.ts';
 // know too, but it has them decide nothing. Their own body still reaches them.
 //
 // Whose death an islander perceived they know for good (`knownDead`), past the events they keep.
+//
+// Someone who was out of sight for AWAY or more and walks back into it has come back (`returned`), to
+// each who sees them (`seePeople`). Whom one lay beside asleep never left one's sight, and one who
+// is walked up to where they stand has not come back.
 //
 // A store is open only to someone at it, who then remembers what it held and when it last stood at
 // it (`seeStores`, Villager.stores): what they go by until they come back to it, whoever was there
@@ -50,10 +57,10 @@ import type { Vec2, Villager, Wake } from './types.ts';
 export const NEAR = 15;
 /** what an islander sees round them (m) */
 export const SIGHT = 20;
-/** the recent events an islander keeps (about a day of them: first value), and how many of the
- * oldest go at once past it, so what it reads begins the same from one time to the next
- * (brain/Models.ts, what a vendor keeps) */
-export const RECENT_STEPS = 240, FORGET_AT_ONCE = 40;
+/** how long (game seconds: half a day) someone was out of sight for their coming back to be noted */
+export const AWAY = SECONDS_PER_GAME_DAY / 2;
+/** the events an islander without a mind keeps (about a day of them: first value) */
+export const RECENT_STEPS = 240;
 
 /** Whether words an islander only overheard (said to others near it) have its body decide, as words
  * said to it do. Measured before it was set: on recorded decisions of an idle body, a line that
@@ -61,12 +68,12 @@ export const RECENT_STEPS = 240, FORGET_AT_ONCE = 40;
  * a hundred), and words said to it nearly always, so the body sifts what it overhears itself. */
 const OVERHEARD = true;
 
-type Sense = 'self' | 'given' | 'heard' | 'seen' | 'known';
+type Sense = 'self' | 'given' | 'heard' | 'seen' | 'sky' | 'known';
 
 /** The kinds kept without the body deciding (see the header): what others do day to day with what
- * is everyone's (`outcome`, a hand-over between others: `gave` seen), and what its own
- * mind did (its own words: `decides`). */
-const KEPT_ONLY: ReadonlySet<SimEventKind> = new Set( [ 'outcome', 'unsaid', 'planned', 'overran' ] );
+ * is everyone's (`outcome`, a hand-over between others: `gave` seen), the weather, someone back in
+ * sight, and what its own mind did (its own words: `decides`). */
+const KEPT_ONLY: ReadonlySet<SimEventKind> = new Set( [ 'outcome', 'sky', 'wind', 'returned', 'unsaid', 'planned', 'overran' ] );
 
 /** How each kind of event is perceived (see the header). A kind that reaches no islander is for the
  * player alone. */
@@ -101,6 +108,11 @@ const PERCEIVED: Readonly<Record<SimEventKind, readonly Sense[]>> = {
 	outcome: [ 'seen' ],
 	gathered: [],
 	unanswered: [],
+	// (it remembers what it told, not that it told it)
+	retold: [],
+	sky: [ 'sky' ],
+	wind: [ 'sky' ],
+	returned: [ 'given' ],
 };
 
 /** Whether an islander hears and sees what goes on round them now (see the header). */
@@ -114,7 +126,7 @@ export function isAware( v: Readonly<Villager> ): boolean {
 /** A new islander's: nothing to be asked yet. */
 export function newWake(): Wake {
 
-	return { due: false, asked: false, after: 0, mind: [], thinking: [], mindAfter: 0, failures: 0, since: 0 };
+	return { due: false, asked: false, after: 0, mind: [], thinking: [], mindAfter: 0, failures: 0, since: 0, retellAfter: 0 };
 
 }
 
@@ -132,8 +144,8 @@ function senseOf( sim: Sim, v: Villager, e: SimEvent ): Sense | null {
 	for ( const sense of PERCEIVED[ e.kind ] ) {
 
 		if ( sense === 'self' && 'who' in e && e.who === v.id ) return sense;
-		if ( sense === 'given' && e.kind === 'gave' && e.to === v.id ) return sense;
-		if ( sense === 'known' ) return sense;
+		if ( sense === 'given' && ( e.kind === 'gave' || e.kind === 'returned' ) && e.to === v.id ) return sense;
+		if ( sense === 'known' || ( sense === 'sky' && isAware( v ) ) ) return sense;
 		if ( sense === 'heard' && e.kind === 'said' && e.heard.includes( v.id ) ) return sense;
 		if ( sense === 'seen' && isAware( v ) ) {
 
@@ -192,7 +204,7 @@ export function perceiveEvent( sim: Sim, e: SimEvent ): void {
 		const sense = senseOf( sim, v, e );
 		if ( ! sense || ( ( e.kind === 'outcome' || ( e.kind === 'gave' && sense === 'seen' ) ) && ! shared( sim, v, e ) ) ) continue;
 		v.recent.push( { event: e } );
-		forget( v );
+		if ( ! sim.agent?.retell ) forget( v );
 		if ( e.kind === 'died' ) v.knownDead.push( e.who );
 		if ( decides( v, e, sense ) ) v.wake.due = true;
 
@@ -223,10 +235,26 @@ function decides( v: Villager, e: SimEvent, sense: Sense ): boolean {
 
 }
 
-// the oldest past what is kept go (once past it, FORGET_AT_ONCE more of them)
+// the oldest past what one without a mind keeps go
 function forget( v: Villager ): void {
 
-	if ( v.recent.length > RECENT_STEPS ) v.recent.splice( 0, v.recent.length - RECENT_STEPS + FORGET_AT_ONCE );
+	if ( v.recent.length > RECENT_STEPS ) v.recent.splice( 0, v.recent.length - RECENT_STEPS );
+
+}
+
+/** Each tick, once all have walked: whom an islander has in sight now, and who came back into it
+ * (see the header). */
+export function seePeople( sim: Sim, v: Villager ): void {
+
+	const tick = sim.state.systems.clock.tick;
+	for ( const o of sim.state.villagers ) {
+
+		if ( o === v || distance( o.pos, v.pos ) > SIGHT ) continue;
+		const last = v.sighted[ o.id ];
+		v.sighted[ o.id ] = tick;
+		if ( last !== undefined && tick - last >= AWAY && o.path && isAware( v ) ) sim.emit( { kind: 'returned', tick, who: o.id, to: v.id } );
+
+	}
 
 }
 

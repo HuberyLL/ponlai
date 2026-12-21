@@ -1,3 +1,4 @@
+import type { WeatherName, WindLevel } from '../../render/weather.ts';
 import type { ActionCall, ActionResult, EntityId, Items, Member, Outcome, Vec2 } from './types.ts';
 
 // What happened: the simulation's events, each emitted once at its tick and handed to listeners.
@@ -105,13 +106,22 @@ export type SimEvent = Named & (
 	| { kind: 'wrote'; tick: number; who: EntityId; what: 'self' | 'dream'; text: string; old?: string }
 	/** the plan its mind wrote was too long to keep, and the old one stands */
 	| { kind: 'overran'; tick: number; who: EntityId }
+	/** its mind told the days grown old again (mind.ts `growOld`): the text, the days it covers, and how
+	 * many of the things it remembered went; for a recording alone */
+	| { kind: 'retold'; tick: number; who: EntityId; text: string; from: number; to: number; events: number }
+	/** the sky or the wind shown turned from one to another (weather.ts `shownAt`) */
+	| { kind: 'sky'; tick: number; from: WeatherName; to: WeatherName }
+	| { kind: 'wind'; tick: number; from: WindLevel; to: WindLevel }
+	/** an islander walked back into the sight of another who had not seen them for long (senses.ts
+	 * `seePeople`): who came back, and to whom */
+	| { kind: 'returned'; tick: number; who: EntityId; to: EntityId }
 	/** its mind was woken and has answered, whatever came of it; `unread`: how many of the last things
 	 * it remembers reached it after it was asked, so what it thought does not take them in; `failed`:
 	 * it gave no answer (an error, no answer in time), and what was asked of it is dropped */
 	| { kind: 'thought'; tick: number; who: EntityId; unread: number; failed?: true }
 	/** an agent gave no answer it was asked for (it threw, or its promise was rejected): on which
 	 * line, and what it said; it is asked again (Sim.ts) */
-	| { kind: 'unanswered'; tick: number; who: EntityId; line: 'choice' | 'mind'; reason: string }
+	| { kind: 'unanswered'; tick: number; who: EntityId; line: 'choice' | 'mind' | 'retell'; reason: string }
 	/** an action with duration began (an instant one has only its outcome) */
 	| { kind: 'began'; tick: number; who: EntityId; call: ActionCall }
 	/** a call ended: how (the header), its result, and what it moved between bags, by islander (an

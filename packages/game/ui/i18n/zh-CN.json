@@ -821,8 +821,13 @@
 		"title": { "memory": "记忆", "now": "感知", "actions": "行动", "self": "自我", "dream": "理想", "plan": "今天的规划", "news": "刚才" },
 		"column": "# {{title}}\n\n{{text}}",
 		"empty": "（空）",
-		"line": "- {{when}} {{what}}",
-		"time": "第{{day}}天{{clock}}",
+		"line": "第{{day}}天 {{part}} {{what}}",
+		"earlier": {
+			"days": "从前（第{{from}}天到第{{to}}天）：{{text}}",
+			"day": "从前（第{{to}}天）：{{text}}",
+			"ask": "到第{{day}}天为止的这些事，过去有些日子了。",
+			"tool": "把“从前”和后面这些日子，换成我现在还记得的，写成一段，最多{{n}}个字。"
+		},
 		"self": {
 			"name": "名字：{{name}}",
 			"sex": { "female": "性别：女", "male": "性别：男" },
@@ -926,7 +931,8 @@
 			"unseen": { "then": "、", "two": "{{rest}}和{{last}}", "more": "{{rest}}和{{last}}" },
 			"hear": { "then": "、", "two": "{{rest}}、{{last}}", "more": "{{rest}}、{{last}}" },
 			"items": { "then": "、", "two": "{{rest}}、{{last}}", "more": "{{rest}}、{{last}}" },
-			"or": { "then": "，或者", "two": "{{rest}}，或者{{last}}", "more": "{{rest}}，或者{{last}}" }
+			"or": { "then": "，或者", "two": "{{rest}}，或者{{last}}", "more": "{{rest}}，或者{{last}}" },
+			"did": { "then": "，", "two": "{{rest}}，{{last}}", "more": "{{rest}}，{{last}}" }
 		},
 		"unit": { "stone": "块", "branch": "根", "log": "根", "culm": "根", "coconut": "个", "other": "份" },
 		"some": "{{n}}{{unit}}{{item}}",
@@ -1075,87 +1081,114 @@
 			}
 		},
 		"everyone": "大家",
-		"count": "{{n}}{{unit}}{{item}}",
-		"minutes": "{{n}}分钟",
-		"hours": "{{n}}小时",
-		"markTake": "{{verb}}{{place}}",
-		"markFuel": "给{{place}}添加燃料",
-		"verb": {
-			"harvest": { "gather": "采集{{item}}", "fell": "砍伐", "other": "获取{{item}}" }
-		},
+		"hours": "{{count}}小时",
 		"state": {
 			"hungry": { "on": "我很饿了。", "off": "我没那么饿了。" },
 			"thirsty": { "on": "我很渴了。", "off": "我没那么渴了。" },
 			"tired": { "on": "我很困了。", "off": "我没那么困了。" },
-			"chilled": { "on": "我觉得有点冷。", "off": "我不觉得凉了。" },
+			"chilled": { "on": "我觉得有点冷。", "off": "我不冷了。" },
 			"cold": { "on": "我冷得发抖。", "off": "我不发抖了。" },
-			"heated": { "on": "我觉得有点热。", "off": "我不觉得热了。" },
-			"hot": { "on": "我热得发昏。", "off": "我不发昏了。" },
+			"heated": { "on": "我觉得有点热。", "off": "我不热了。" },
+			"hot": { "on": "我热得难受。", "off": "我没那么热了。" },
 			"ill": { "on": "我病了。", "off": "我的病好了。" },
-			"loaded": { "on": "我背的东西太重，走不快了。", "off": "我背的东西不那么重了。" }
+			"loaded": { "on": "我拿的东西太重，走不快了。", "off": "我拿的东西没那么重了。" }
 		},
 		"died": {
 			"old-age": "{{who}}老死了。",
-			"starvation": "{{who}}饿死了。",
-			"dehydration": "{{who}}渴死了。",
-			"exhaustion": "{{who}}累死了。",
-			"cold": "{{who}}冻死了。",
-			"heat": "{{who}}热死了。",
+			"starvation": "{{who}}死了，是饿死的。",
+			"dehydration": "{{who}}死了，是渴死的。",
+			"exhaustion": "{{who}}死了，是累死的。",
+			"cold": "{{who}}死了，是冻死的。",
+			"heat": "{{who}}死了，是热死的。",
 			"other": "{{who}}死了。"
 		},
 		"said": {
 			"me": "我",
-			"meAnd": "我和{{names}}",
 			"mine": "我对{{to}}说：“{{words}}”",
-			"mineAll": "我对身边的{{to}}说：“{{words}}”",
-			"missed": "{{names}}听不见我，没听到这句。",
-			"nudged": "{{who}}拍了拍我。",
-			"all": "{{who}}对身边的人说：“{{words}}”",
-			"playerAll": "{{player}}对大家说：“{{words}}”",
+			"missed": "{{names}}离得远，没听见。",
+			"nudged": "{{who}}叫了我一声。",
+			"all": "{{who}}对大家说：“{{words}}”",
 			"other": "{{who}}对{{to}}说：“{{words}}”",
-			"unsaid": "我想对{{names}}说：“{{words}}”，可{{names}}听不见我，没说成。"
+			"unsaid": { "male": "我想对{{names}}说：“{{words}}”，可是他离得远，没听见。", "female": "我想对{{names}}说：“{{words}}”，可是她离得远，没听见。", "many": "我想对{{names}}说：“{{words}}”，可是他们离得远，没听见。" }
 		},
-		"couldNot": { "way": "过不去", "heavy": "拿不动了", "none": "东西已经没有了", "full": "放不下了", "taken": "有人占着", "gone": "那里已经不在了", "unmarked": "记号没有了" },
+		"couldNot": {
+			"way": "过不去",
+			"heavy": "拿不动了",
+			"theirs": "{{place}}拿不动了",
+			"none": "已经没有了",
+			"full": "放不下了",
+			"enough": "已经够了",
+			"built": "已经{{done}}了",
+			"taken": "有人占着",
+			"gone": "{{place}}已经不在了",
+			"unmarked": "记号已经抹掉了"
+		},
 		"saw": {
-			"fuel": "{{who}}给{{place}}添加了燃料：{{items}}。",
-			"deliver": "{{who}}把{{items}}运送到{{place}}工地。",
-			"deposit": "{{who}}把{{items}}存入{{place}}。",
-			"withdraw": "{{who}}从{{place}}取出{{items}}。"
+			"fuel": "{{who}}给{{place}}添了{{items}}。",
+			"deliver": "{{who}}把{{items}}搬到了{{place}}。",
+			"deposit": "{{who}}往{{place}}里放了{{items}}。",
+			"withdraw": "{{who}}从{{place}}里拿了{{items}}。",
+			"given": "{{who}}给了我{{items}}。",
+			"gave": "{{who}}给了{{to}}{{items}}。"
 		},
 		"happened": {
 			"landed": "我看见了{{who}}。",
-			"given": "{{who}}把{{items}}交给了我。",
-			"gaveOther": "{{who}}把{{items}}交给了{{to}}。",
-			"placed": "{{player}}要在岛上建造{{place}}，划好了地方。",
-			"built": "{{place}}建造好了。",
+			"back": "{{who}}回来了。",
+			"placed": "{{player}}想{{do}}{{a}}{{name}}，划好了地方。",
+			"built": "{{place}}{{done}}了。",
 			"started": "{{place}}烧起来了。",
 			"stopped": "{{place}}灭了。",
-			"low": "{{place}}快烧完了，剩下的烧不到{{time}}。",
-			"marked": "{{player}}做了记号，要人{{activity}}。",
-			"unmarked": "{{player}}抹掉了记号，不用{{activity}}了。",
-			"cleared": "记号上的事做完了：{{activity}}。",
-			"overran": "我想改今天的规划，可是写得太长，没改成。"
+			"low": "{{place}}的柴快烧完了，撑不到{{count}}小时。",
+			"marked": { "pine": "{{player}}在一棵松树上做了记号，想把它砍了。", "bamboo": "{{player}}在一片竹林上做了记号，想把竹子都砍了。", "shrub": "{{player}}在一丛灌木上做了记号，想把树枝都捡走。", "palm": "{{player}}在一棵椰子树上做了记号，想把椰子都摘下来。", "stone": "{{player}}在一堆石头上做了记号，想把石头都捡走。", "feed": "{{player}}在{{place}}上做了记号，想把柴添满。" },
+			"unmarked": "{{player}}把{{place}}上的记号抹掉了。",
+			"cleared": { "pine": "{{place}}砍倒了。", "bamboo": "{{place}}砍光了。", "shrub": "{{place}}捡光了。", "palm": "{{place}}摘光了。", "stone": "{{place}}捡光了。", "feed": "{{place}}的柴添满了。" },
+			"overran": "我想改今天的规划，可是写得太长，没改成。",
+			"wind": { "up": "起风了。", "down": "风停了。", "stronger": "风大了。", "weaker": "风小了。" },
+			"sky": { "more": "云多起来了。", "fewer": "云散了些。", "overcast": "天阴下来了。", "clear": "天晴了。" }
 		},
 		"did": {
 			"one": "我{{step}}。",
-			"joined": "我{{steps}}。",
-			"failed": "没能{{activity}}",
-			"stopped": "{{activity}}，做到一半停下了",
-			"failedWhy": "没能{{activity}}，{{why}}",
-			"approach": { "ground": "前往地上的{{item}}那儿", "other": "前往{{place}}" },
-			"harvest": { "gather": "在{{place}}采集了{{took}}，用了{{lasted}}", "fell": "砍伐{{place}}，得了{{took}}，用了{{lasted}}", "other": "从{{place}}获取了{{took}}" },
-			"fuel": { "other": "给{{place}}添加了燃料：{{gave}}" },
-			"deposit": { "other": "把{{gave}}存入{{place}}" },
-			"withdraw": { "other": "从{{place}}取出{{took}}" },
-			"lift": { "other": "拾起地上的{{took}}" },
-			"deliver": { "other": "把{{gave}}运送到{{place}}工地" },
-			"construct": { "other": "建造{{place}}，用了{{lasted}}" },
-			"repose": { "other": "休息了{{lasted}}" },
-			"doze": { "ground": "在地上睡了{{lasted}}", "other": "在{{place}}上睡了{{lasted}}" },
-			"trail": { "other": "跟随{{person}}走了{{lasted}}" },
-			"hand": { "other": "把{{gave}}交给了{{person}}" },
-			"consume": { "drink": "饮用了{{gave}}", "eat": "食用了{{gave}}", "other": "使用了{{gave}}" },
-			"unload": { "other": "放下了{{gave}}" }
+			"approach": "去了{{place}}那儿",
+			"harvest": { "shrub": "在灌木那儿捡了{{items}}", "stone": "在石堆那儿捡了{{items}}", "palm": "在椰子树上摘了{{items}}", "pine": "砍倒了一棵松树", "pines": "砍倒了{{count}}棵松树", "bamboo": "在竹林那儿砍了{{items}}" },
+			"got": "砍出了{{items}}",
+			"withdraw": "从{{place}}里拿了{{items}}",
+			"lift": "捡起了地上放着的{{items}}",
+			"fuel": "给{{place}}添了{{items}}",
+			"deposit": "把{{items}}放进了{{place}}里",
+			"deliver": "把{{items}}搬到了{{place}}",
+			"hand": "给了{{place}}{{items}}",
+			"unload": "把{{items}}放在了地上",
+			"construct": "{{doing}}了一阵{{name}}",
+			"repose": { "while": "坐了一会儿", "hours": "坐了{{hours}}" },
+			"doze": { "ground": { "while": "在地上睡了一会儿", "hours": "在地上睡了{{hours}}" }, "other": { "while": "在{{place}}上睡了一会儿", "hours": "在{{place}}上睡了{{hours}}" } },
+			"trail": "跟着{{place}}走了一段",
+			"consume": { "drink": "喝了{{items}}", "eat": "吃了{{items}}", "other": "用了{{items}}" }
+		},
+		"didThen": {
+			"fuel": "给{{place}}添上了",
+			"deposit": "放进了{{place}}里",
+			"deliver": "搬到了{{place}}",
+			"hand": "给了{{place}}",
+			"unload": "放在了地上"
+		},
+		"half": {
+			"one": "我正{{doing}}，做到一半停下了。",
+			"sleep": "我睡到一半醒了。",
+			"harvest": { "shrub": "捡树枝", "stone": "捡石头", "palm": "摘椰子", "pine": "砍树", "bamboo": "砍竹子" },
+			"fuel": "给{{place}}添柴",
+			"deposit": "把{{item}}放进{{place}}里",
+			"withdraw": "从{{place}}里拿{{item}}",
+			"lift": "捡地上放着的{{item}}",
+			"deliver": "把{{item}}搬到{{place}}",
+			"construct": "{{doing}}{{name}}",
+			"hand": "把{{item}}给{{place}}",
+			"consume": { "drink": "喝{{item}}", "eat": "吃{{item}}", "other": "用{{item}}" },
+			"unload": "把{{item}}放在地上"
+		},
+		"tried": {
+			"why": "我想{{act}}，可是{{why}}。",
+			"other": "我想{{act}}，可是没做成。",
+			"harvest": { "pine": "砍那棵松树", "bamboo": "砍那片竹子" }
 		}
 	}
 }
