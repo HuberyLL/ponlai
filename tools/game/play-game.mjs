@@ -1307,7 +1307,7 @@ const md = [
 	'',
 	`Islanders: ${ [ ...people.values() ].map( ( p ) => `${ label( p.id ) } (${ p.id }, ${ p.sex === 'male' ? 'man' : 'woman' }, ${ p.age }; ${ Object.entries( p.attributes ).map( ( [ k, x ] ) => `${ k } ${ x }` ).join( ', ' ) }; walks ${ p.walk ? `${ Math.round( p.walk.ability * 100 ) } %` : '?' })` ).join( ', ' ) }.`,
 	'',
-	'Lines: `[record]` the record\'s entries (纪事); `[body]` every six game hours, the air\'s temperature and each islander\'s needs, health, body temperature, walking ability, states and bag; `[state]` a state starting or ending; the other lines are the islanders\' actions from start to end, consecutive alike ones merged (×n) with their outcomes, their words (`says`) and, for an asynchronous agent, its thoughts from asked to answered.',
+	'Lines: `[record]` the record\'s entries (日志); `[body]` every six game hours, the air\'s temperature and each islander\'s needs, health, body temperature, walking ability, states and bag; `[state]` a state starting or ending; the other lines are the islanders\' actions from start to end, consecutive alike ones merged (×n) with their outcomes, their words (`says`) and, for an asynchronous agent, its thoughts from asked to answered.',
 ];
 lines.sort( ( a, b ) => a.tick - b.tick || a.seq - b.seq );
 const lastShown = Math.max( dayAt( Math.max( sim.state.systems.clock.tick - 1, 0 ) ), lines.length ? dayAt( lines.at( - 1 ).tick ) : 0 );

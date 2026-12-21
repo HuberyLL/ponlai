@@ -13,7 +13,7 @@ import type { UiShared } from './Shared.ts';
 // The top row (docs/design/ui.md, Top row): at the left the day in calligraphy and the time in the brush
 // numerals (08:00, the game's clock, or the 12-hour one by the settings; telling time in 时辰 is not decided), pause and play (the
 // game runs at one speed; the current one 缟, the other 苍), split by a brush stroke; at the centre the
-// weather and the hours ahead (Forecast.ts); at the right the record's scroll (纪事). There is no row of the
+// weather and the hours ahead (Forecast.ts); at the right the record's scroll (日志). There is no row of the
 // island's resources: items are where they lie, never summed into a count (docs/design/ui.md). They act through Game.setPaused, the scroll opens the record (Record.ts).
 
 const CLOCK: readonly { paused: boolean; label: () => string; icon: string }[] = [

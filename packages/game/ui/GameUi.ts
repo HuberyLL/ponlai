@@ -47,14 +47,14 @@ import { tones } from './Veil.ts';
 //   Explain.ts     the explanation of whatever the pointer rests on, in every part
 //   People.ts      the islanders' marks: alerts, speech and its flight to whom it was said to, thoughts
 //   TalkLog.ts     近事: what was said today and the islanders' plans, in a corner, to read back
-//   SpeakBar.ts    传音: talking to the islanders, and the words flying to them (WordFlight.ts)
+//   SpeakBar.ts    说话: talking to the islanders, and the words flying to them (WordFlight.ts)
 //   MindsDown.ts   the line that says the islanders' minds cannot be reached, the game waiting
 // What the player reads stays on the screen; what belongs to the islanders' world (the card, the
 // words over a head, the words in flight) stands in it, laid into the scene through the camera
 // (Space.ts; docs/design/ui.md, Screen and world).
 //   BuildBar.ts    the build bar, which hands a building the simulation knows to the placement in
 //                  the scene (../Placement.ts)
-//   Record.ts      纪事, the record, over the dimmed and stopped world (PersonBody.ts and
+//   Record.ts      日志, the record, over the dimmed and stopped world (PersonBody.ts and
 //                  MindPages.ts: who an islander is and what their mind keeps)
 // Every list they show is data in ./data (the buildings, the resources, the weather kinds, the
 // record's kinds of entry, the words for the simulation's states), each with placeholder rows that

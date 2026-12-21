@@ -38,7 +38,7 @@ import type { EntityId, Items } from './sim/types.ts';
 // The player's interface is 蜃光 (ui/GameUi.ts, docs/design/ui.md): the top row (day and time, pause and play,
 // the weather and its forecast, the island's stock, the record), the cards, the islanders' marks, the
 // speak bar, the build bar (which hands a building the simulation knows to the placement in the
-// scene, Placement.ts) and the record (纪事), whose history the session keeps. The debug panel's Game folder (GameDebug.ts) and
+// scene, Placement.ts) and the record (日志), whose history the session keeps. The debug panel's Game folder (GameDebug.ts) and
 // the methods below, reached from the console as window.__PONLAI__.game, drive the rest. The
 // simulation's clock sets the time of day; the app's sky follows it, so pausing the game stops the
 // sky with it. The weather is the rules' (sim/weather.ts): each frame the app's weather shows the
@@ -295,7 +295,7 @@ export class Game {
 
 	}
 
-	/** The island's record (纪事): what happened since the simulation was installed (Chronicle.ts). */
+	/** The island's record (日志): what happened since the simulation was installed (Chronicle.ts). */
 	get record(): Chronicle {
 
 		return this.session.record;

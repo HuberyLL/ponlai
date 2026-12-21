@@ -1,19 +1,20 @@
 import type { WeatherName } from '../../../render/weather.ts';
 import type { RecordEntry } from '../../Chronicle.ts';
 import { lookup, t } from '../i18n/i18n.ts';
+import type { ActivityForm } from './activities.ts';
 import { needLook } from './needs.ts';
 import { itemName } from './words.ts';
 
-// The kinds of entry the record (纪事) shows: each one's row in the log and its mark.
+// The kinds of entry the record (日志) shows: each one's row in the log and its mark.
 //
-// The kinds of entry the record (纪事) shows (docs/design/ui.md, 纪事): how each reads as a row of the
+// The kinds of entry the record (日志) shows (docs/design/ui.md, 日志): how each reads as a row of the
 // day's log, and the mark it puts over its day on the river. The game keeps the entries
 // (packages/game/Chronicle.ts); a new kind of entry is a row here, and the record's components never
 // change for it; a kind without a row reads as the default one (`recordKind`: who, and what), and
 // logs. `rank` orders the marks: over a day the most notable stands, with how many more (+N); a
 // kind without a mark only logs. What an entry names reads by its own words where the catalogue
-// has them, else the default: a need by `record.need`, else 告急, its mark by its look
-// (data/needs.ts); a death by its cause's sentence (`record.death`), else 故去; an item by its name
+// has them, else the default: a need by `record.need`, else 不适, its mark by its look
+// (data/needs.ts); a death by its cause's sentence (`record.death`), else 去世; an item by its name
 // (`item`), else its id.
 //
 // Words are the player's (精白) or an islander's (缟) and read as a speaker and their line; an
@@ -31,8 +32,9 @@ export interface RecordNames {
 	person( id: string ): string;
 	/** a building's name by the simulation's kind */
 	building( kind: string ): string;
-	/** an activity in a sentence (data/words.ts activityWords), where the page has it, else its id */
-	activity?( does: string, args: Readonly<Record<string, string>> ): string;
+	/** an activity in a sentence (data/words.ts activityWords), where the page has it, else its id;
+	 * in the log's form, empty where the catalogue has no such row */
+	activity?( does: string, args: Readonly<Record<string, string>>, form?: ActivityForm ): string;
 }
 
 /** what an entry asks of the player, by its colour (Palette.ts): a danger 朱, a feat 金, a loss 墨
@@ -77,7 +79,10 @@ export const RECORD_KINDS: Readonly<Record<string, RecordKind>> = {
 	wrote: { id: 'wrote', rank: 9, own: true, deed: ( e, n, mine ) => t( `record.deed.${ e.of === 'dream' ? e.text === '' ? 'undreamt' : 'dreamt' : e.text === '' ? 'struck' : 'saw' }`, { who: n.person( e.who ), text: e.text === '' ? e.old ?? '' : e.text ?? '', ...own( mine ) } ) },
 	did: { id: 'did', rank: 9, own: true, deed: ( e, n, mine ) => {
 
-		const what = n.activity?.( e.text ?? '', e.args ?? {} ) ?? e.text ?? '';
+		// (told as done or failed, else as the card's line has it; a sentence without its islander
+		// opens with the deed, so with a capital where the language has them)
+		const told = n.activity?.( e.text ?? '', e.args ?? {}, e.failed ? 'record.failed' : 'record.did' ) || ( n.activity?.( e.text ?? '', e.args ?? {} ) ?? e.text ?? '' );
+		const what = mine && ! e.failed ? told.charAt( 0 ).toUpperCase() + told.slice( 1 ) : told;
 		return t( e.failed ? 'record.deed.failed' : 'record.deed.did', { who: n.person( e.who ), what, ...own( mine ) } );
 
 	} },

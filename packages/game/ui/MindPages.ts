@@ -6,7 +6,7 @@ import type { UiShared } from './Shared.ts';
 
 // The six things on an islander's mind, folded on their page of the record.
 //
-// What is on an islander's mind, on their page of the record (docs/design/ui.md, 纪事): a row of six
+// What is on an islander's mind, on their page of the record (docs/design/ui.md, 日志): a row of six
 // words under who they are, each folding open one part in the place of the attributes, and folding
 // it again on a second click: 记忆 (what they remember, a line each, the newest first), 感知 (how
 // things are for them now), 行动 (what they can do now), 自我 (who they are and how they see

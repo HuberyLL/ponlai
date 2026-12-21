@@ -33,7 +33,8 @@ import { LOCALES, SOURCE_LOCALE, matchLocale, type Locale } from './locales.ts';
 //   something (两回), and a count by which a
 //   language's words change goes in as `count`, its forms as i18next's plural keys (`_one`, `_other`;
 //   Chinese has one form, so its key has no suffix). A variant by context is `_own` and the like.
-// - Lists are joined by `list.and` (、) and clauses by `list.then` (，), never by a character in code.
+// - Lists are joined by `list.and` (、) and clauses by `list.then` (，), never by a character in code;
+//   a sentence's full stop is `list.stop` (。), for the part that shows a sentence without it.
 // - Words for the simulation's own ids (an item's kind, a place, an action, a refusal) are looked up
 //   with `lookup`, which falls back to the id where the catalogue has no row.
 // - Interpolation is not HTML-escaped: the interface sets text, never markup.

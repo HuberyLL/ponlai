@@ -25,7 +25,7 @@ import { WORLD_GENERATOR, readIsland, sameWorld, worldName, type IslandRecord, t
 // - `things`: each thing there is, `{ id, kind, state }`: the islanders (kind `person`), then the
 //   buildings (kind: the building's kind), then the piles on the ground (kind `pile`), in their
 //   order (sim/Sim.ts `save`).
-// - `record`: the record (纪事, Chronicle.ts: its entries, each at its tick, and the skies of
+// - `record`: the record (日志, Chronicle.ts: its entries, each at its tick, and the skies of
 //   each day).
 // The island is saved, so a change to the generator never changes a saved game's island: the app
 // builds the world of a save from its record (app/WorldBoot.ts, island/world/WorldLand.ts
@@ -348,7 +348,7 @@ export function readSave( json: string | null, options: ReadOptions = {} ): Save
 }
 
 /** A game as a save's JSON: the world it is played on and its island's record, the simulation's
- * part (Sim.saved), the record (纪事), and the version of the game writing it (the host's:
+ * part (Sim.saved), the record (日志), and the version of the game writing it (the host's:
  * package.json). `land` is the version of the generator that made the island: the save's, for a
  * game loaded from one (`islandVersion`), else this build's. */
 export function writeSave( world: WorldName, island: IslandRecord, land: number, { systems, things }: SimSave, record: RecordSave, game: string ): string {

@@ -18,9 +18,9 @@ import { PersonBody } from './PersonBody.ts';
 import { activityWords } from './data/words.ts';
 import type { UiShared } from './Shared.ts';
 
-// 纪事, the record: the island's and each islander's log, day by day, over a paused world.
+// 日志, the record: the island's and each islander's log, day by day, over a paused world.
 //
-// 纪事, the record (docs/design/ui.md, 纪事, the record): opened by the scroll at the top
+// 日志, the record (docs/design/ui.md, 日志, the record): opened by the scroll at the top
 // right over the dimmed, stopped world (the game paused while it is open, and running again on
 // closing if it ran before); the rest of the interface hides. Esc or × closes it; ←/→ step the days.
 // - Left: 蓬莱 (the whole island) pinned on top, then every islander who has landed, scrolling past
@@ -289,7 +289,7 @@ export class Record {
 	private readonly naming: RecordNames = {
 		person: ( id: string ) => id.startsWith( PLACEHOLDER ) ? id.slice( PLACEHOLDER.length ) : id === 'player' ? this.shared.game.sim.state.systems.names.player : this.shared.personName( id ),
 		building: ( kind: string ) => this.shared.buildingName( kind ),
-		activity: ( does, args ) => activityWords( this.shared.game.sim, { does, args }, this.shared.buildingName ),
+		activity: ( does, args, form ) => activityWords( this.shared.game.sim, { does, args }, this.shared.buildingName, form ),
 	};
 
 	update(): void {
@@ -403,7 +403,9 @@ export class Record {
 		if ( ! top ) return null;
 		const kind = recordKind( top.kind ), own = this.who !== 'all';
 		const landings = top.kind === 'landed' && ! own ? marks.filter( ( e ) => e.kind === 'landed' ).length : 1;
-		const words = top.kind === 'landed' && ! own && landings > 1 ? LANDINGS( landings ) : kind.deed( top, this.naming, own && top.who === this.who );
+		// (a mark is a label, not a row of the log: the entry's sentence without its full stop)
+		const told = kind.deed( top, this.naming, own && top.who === this.who ), stop = t( 'list.stop' );
+		const words = top.kind === 'landed' && ! own && landings > 1 ? LANDINGS( landings ) : told.endsWith( stop ) ? told.slice( 0, - stop.length ) : told;
 		const more = marks.length - landings;
 		return { icon: kind.mark!.icon( top ), text: more > 0 ? t( 'record.more', { mark: words, count: more } ) : words, grade: kind.mark!.grade ?? '' };
 

@@ -5,7 +5,7 @@ import type { Villager } from '../../sim/types.ts';
 import { wordsIn } from '../i18n/catalogue.ts';
 import { locale, lookup, t } from '../i18n/i18n.ts';
 import type { UiShared } from '../Shared.ts';
-import { activitySentence } from './activities.ts';
+import { activitySentence, type ActivityForm } from './activities.ts';
 
 // What the interface says in words for the simulation's states, places, items and refusals.
 //
@@ -45,14 +45,15 @@ export function placeName( sim: Sim, id: unknown, building: ( kind: string ) => 
 }
 
 /** An activity (sim/activities.ts) in a sentence, the same words wherever one is told: what an
- * islander is doing, what it can do (activities.ts `activitySentence`). */
-export function activityWords( sim: Sim, { does, args }: { does: string; args: Readonly<Record<string, string>> }, building: ( kind: string ) => string ): string {
+ * islander is doing, what it can do (activities.ts `activitySentence`); in the log's form (`form`),
+ * what it did or failed to, empty where the catalogue has no such row. */
+export function activityWords( sim: Sim, { does, args }: { does: string; args: Readonly<Record<string, string>> }, building: ( kind: string ) => string, form?: ActivityForm ): string {
 
 	return activitySentence( wordsIn( locale ), { does, args }, {
 		resource: ( place ) => sim.resources.get( place )?.kind,
 		marked: ( place, way ) => markedName( sim, sim.resources.get( place )!, way ),
 		place: ( place ) => oneOf( sim, place, building ),
-	} );
+	}, form );
 
 }
 
