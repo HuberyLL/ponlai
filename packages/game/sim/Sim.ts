@@ -508,7 +508,7 @@ export class Sim {
 	/** Every question that is to be put now, put: to the minds first (`wakeMinds`); then to each
 	 * islander's agent, what to do next when something happened to it or round it that has it decide
 	 * (senses.ts) or it has nothing under way, never while its mind thinks. A body whose mind
-	 * waits for its turn, or to be asked again after it failed, decides as ever, by the intent it
+	 * waits for its turn, or to be asked again after it failed, decides as ever, by the plan it
 	 * has. A question written as put but not in flight is one a
 	 * loaded game takes up again. An islander moved from outside (an action or a walk that belongs to
 	 * no activity) is asked once that is over. */
@@ -650,7 +650,10 @@ export class Sim {
 		const wake = v.wake, why = [ ...new Set( [ ...wake.thinking, ...wake.mind ] ) ], since = wake.since;
 		wake.thinking = why;
 		wake.mind = [];
-		const said = this.state.systems.chat.count;
+		const said = this.state.systems.chat.count, read = v.recent.at( - 1 );
+		// (what reached it since the question was put, which it has not read: all it holds, where the
+		// last it read has been forgotten meanwhile)
+		const unread = () => v.recent.length - 1 - v.recent.lastIndexOf( read! );
 		return this.question<ToolCall[], ToolResult[]>( agent, this.minding, id, 'mind', () => agent.think!( perceive( this, v ), id, why ), ( calls: ToolCall[] ) => {
 
 			const tick = this.state.systems.clock.tick;
@@ -668,7 +671,7 @@ export class Sim {
 			wake.thinking = [];
 			wake.failures = 0;
 			// (that it thought is something it remembers, whatever came of it: else it would want to again)
-			if ( this.villager( id ) ) this.emit( { kind: 'thought', tick, who: id } );
+			if ( this.villager( id ) ) this.emit( { kind: 'thought', tick, who: id, unread: unread() } );
 			return act( this, id, calls, 'mind' );
 
 		}, () => {
@@ -679,7 +682,7 @@ export class Sim {
 			wake.thinking = [];
 			wake.since = since;
 			wake.mindAfter = this.state.systems.clock.tick + Math.min( ASK_AGAIN * ( 1 << Math.min( wake.failures, 8 ) ), ASK_AGAIN_MOST );
-			if ( wake.failures ++ === 0 && this.villager( id ) ) this.emit( { kind: 'thought', tick: this.state.systems.clock.tick, who: id, failed: true } );
+			if ( wake.failures ++ === 0 && this.villager( id ) ) this.emit( { kind: 'thought', tick: this.state.systems.clock.tick, who: id, unread: unread(), failed: true } );
 			return [];
 
 		} );

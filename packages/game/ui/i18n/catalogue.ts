@@ -27,6 +27,7 @@ i18n.init( {
 	interpolation: { escapeValue: false },
 } );
 i18n.services.formatter?.add( 'chinese', ( value ) => chineseNumber( Number( value ) ) );
+i18n.services.formatter?.add( 'ordinal', ( value ) => englishOrdinal( Number( value ) ) );
 i18n.services.formatter?.add( 'counted', ( value ) => chineseCount( Number( value ) ) );
 
 const source = i18n.getFixedT( SOURCE_LOCALE );
@@ -79,5 +80,16 @@ function chineseCount( v: number ): string {
 	if ( ! Number.isInteger( v ) || v < 100 || v >= 1000 ) return chineseNumber( v );
 	const hundreds = Math.floor( v / 100 ), rest = v % 100;
 	return ( hundreds === 2 ? '两' : DIGITS[ hundreds ] ) + '百' + ( rest === 0 ? '' : rest < 10 ? '零' + DIGITS[ rest ] : ( rest < 20 ? '一' : '' ) + chineseNumber( rest ) );
+
+}
+
+const ORDINALS = [ '', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth' ];
+const SUFFIXES: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'st', two: 'nd', few: 'rd' };
+const ordinalOf = new Intl.PluralRules( 'en', { type: 'ordinal' } );
+
+/** Which of several, in English (the second); from the eleventh on, in digits (the 11th). */
+function englishOrdinal( v: number ): string {
+
+	return ORDINALS[ v ] || `${ v }${ SUFFIXES[ ordinalOf.select( v ) ] ?? 'th' }`;
 
 }

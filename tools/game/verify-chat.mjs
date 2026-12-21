@@ -18,13 +18,12 @@
 // - speaking: an islander's words are heard by the others awake within EARSHOT, none while it is
 //   asleep; they are said to one or more of them, everyone near, or the player, never to nobody nor
 //   to itself; someone named out of earshot misses them, and words nobody named could hear are not
-//   said, which the speaker keeps; alone, it can speak to the player; lines are numbered and kept
-//   to a length; a reaction is of a registered kind, to the last line heard from someone still in
-//   earshot; all of it saved.
+//   said, which the speaker keeps; alone, its words to everyone are heard by the player, who always
+//   hears; lines are numbered and kept to a length; all of it saved.
 // - reach: those spoken to and those who overheard decide, not the speaker, nobody out of earshot
 //   or asleep, and no mind thinks for it; the player's words to one or more islanders, or naming
 //   none, to everyone, have each named mind awake think at once, wherever it is, and no body
-//   decide, or the body decide where there is no mind; a reaction has nobody decide; someone
+//   decide, or the body decide where there is no mind; someone
 //   asleep hears nothing and is not told of it on waking.
 // - quiet: the player's words wait while the player writes and until a while after the last, then
 //   come together: five in a row are one thought, each heard at the tick it comes, in their order;
@@ -34,18 +33,18 @@
 //   those one line of the player's names have their turn in an order drawn from the game's seed;
 //   each hears what the one before said, its own line among what happened at once; words said to
 //   it while it thinks drop what it thought, which is told, and it thinks again; words it only
-//   overheard, and a reaction, drop nothing.
+//   overheard drop nothing.
 // - queue: those the player spoke to first, then the others in the order they began to wait, so
 //   none waits for ever; a body whose mind waits decides as ever, its answers acted on; one whose
 //   turn came to nothing (dropped, failed) keeps its place; one who falls asleep waiting leaves the
 //   queue; a body asked asleep that chooses to think wakes up to.
-// - reading: the brain reads each line heard with whom it was said to, and who hears it now (or
-//   that only the player does); the body reads that someone spoke to it, or beside it to another,
-//   never the words; its own beginning only grows; the brain's names for whom it speaks to come
-//   back as ids, everyone near as everyone; someone beside whose hands are full is told so.
+// - reading: the brain reads each line heard with whom it was said to, and who hears it now, of the
+//   islanders alone; the body reads the same lines, word for word; its own beginning only grows;
+//   the brain's names for whom it speaks to come back as ids, everyone near as everyone; someone
+//   beside whose hands are full is told so.
 // - traces: what the interface shows: for each line who said it, to whom, when, where and who heard
 //   it, in the record too; who thinks and who waits; the player's words held, with the one or more
-//   they name; what came of a thought (that it thought, its intent's words, its words) at once.
+//   they name; what came of a thought (that it thought, its plan's words, its words) at once.
 //
 // Planted faults: each promise is shown to fail (planted-faults.mjs, as verify-agent.mjs).
 //
@@ -71,15 +70,12 @@ const FAULTS = [
 	[ 'speaking', 'sim/chat.ts', 'if ( id === v.id || ( id !== \'player\'', 'if ( ( id !== \'player\'', /not to itself/ ],
 	[ 'speaking', 'sim/chat.ts', 'id === \'player\' || hearers.includes( id ) );', 'true );', /misses/ ],
 	[ 'speaking', 'sim/chat.ts', '	if ( named.length === 0 ) {\n', '	if ( false ) {\n', /not said/ ],
-	[ 'speaking', 'sim/chat.ts', 'return n > WORDS_MOST ?', 'return false ?', /too long/ ],
+	[ 'speaking', 'sim/chat.ts', 'return refused && `a line ${ refused }`;', 'return null;', /too long/ ],
+	[ 'speaking', 'sim/length.ts', 'startsWith( \'zh\' )', 'startsWith( \'\' )', /by its words/ ],
 	[ 'speaking', 'sim/schema.ts', 'Array.isArray( x ) && x.length > 0 && ', 'Array.isArray( x ) && ', /never to nobody/ ],
-	[ 'speaking', 'sim/chat.ts', 'if ( ! reactionKind( kind ) ) return', 'if ( false ) return', /registered kind/ ],
-	[ 'speaking', 'sim/chat.ts', 'if ( ! line ) return', 'if ( false ) return', /heard nothing from|reading 'n'/ ],
-	[ 'speaking', 'sim/chat.ts', 'if ( to !== \'player\' && ! hearers.includes( to ) ) return', 'if ( false ) return', /still in earshot/ ],
-	[ 'reach', 'sim/senses.ts', '( e.kind === \'said\' || e.kind === \'reacted\' ) && e.heard.includes( v.id ) ) return sense;', '( e.kind === \'said\' || e.kind === \'reacted\' ) ) return sense;', /out of earshot|asleep/ ],
+	[ 'reach', 'sim/senses.ts', 'e.kind === \'said\' && e.heard.includes( v.id ) ) return sense;', 'e.kind === \'said\' ) return sense;', /out of earshot|asleep/ ],
 	[ 'reach', 'sim/senses.ts', '( OVERHEARD || e.to.includes( v.id ) )', 'e.to.includes( v.id )', /overheard/ ],
 	[ 'reach', 'sim/senses.ts', 'e.who !== \'player\' && ( OVERHEARD', '( OVERHEARD', /no body decide/ ],
-	[ 'reach', 'sim/senses.ts', 'new Set( [ \'outcome\', \'reacted\', ', 'new Set( [ \'outcome\', ', /reaction has nobody/ ],
 	[ 'reach', 'sim/chat.ts', 'heard = named.filter( ( id ) => isAware( sim.villager( id )! ) );', 'heard = named;', /asleep/ ],
 	[ 'reach', 'sim/chat.ts', 'const named = to === \'all\' ? sim.state.villagers.map( ( v ) => v.id ) :', 'const named = to === \'all\' ? [] :', /everyone/ ],
 	[ 'reach', 'sim/chat.ts', '		for ( const id of heard ) sim.villager( id )!.wake.due = true;\n', '', /without a mind/ ],
@@ -103,17 +99,16 @@ const FAULTS = [
 	[ 'queue', 'sim/Sim.ts', '		for ( const v of this.state.villagers ) if ( v.wake.mind.length > 0 && ! isAware( v ) ) v.wake.mind = [];\n', '', /leaves the queue/ ],
 	[ 'queue', 'sim/Sim.ts', ' && isAware( v ) ).sort(', ' ).sort(', /leaves the queue|asleep/ ],
 	[ 'queue', 'sim/Sim.ts', '				if ( ! isAware( v ) ) {', '				if ( false ) {', /wakes up to think/ ],
-	[ 'reading', 'brain/Reading.ts', 'return e.to.includes( me ) ? this.say( \'heard.toMe\', { who } ) : this.say( \'heard.toOther\', { who, to: this.hearers( e.to ) } );', 'return this.say( \'heard.toMe\', { who } );', /not to it/ ],
-	[ 'reading', 'brain/Reading.ts', 'r.event.kind === \'said\' ? this.heardWords( r.event ) : ', '', /never the words/ ],
-	[ 'reading', 'brain/Reading.ts', 'brain ? this.earshot() : \'\'', '\'\'', /who hears it now/ ],
+	[ 'reading', 'brain/Reading.ts', 'this.say( \'said.other\', { who, to: this.hearers( e.to ), words } )', 'this.say( \'said.other\', { who, to: this.say( \'said.me\' ), words } )', /with whom it was said to/ ],
+	[ 'reading', 'brain/Reading.ts', 'earshot.length > 0 ? this.say( \'now.hears\'', 'false ? this.say( \'now.hears\'', /who hears it now/ ],
 	[ 'reading', 'brain/Reading.ts', 'return this.say( \'said.other\', { who, to: this.hearers( e.to ), words } );', 'return this.say( \'said.all\', { who, player, words } );', /with whom it was said to/ ],
-	[ 'reading', 'brain/Reading.ts', 'name.trim() === everyone ) ? \'all\'', 'name.trim() === \'\' ) ? \'all\'', /everyone near/ ],
-	[ 'reading', 'brain/Reading.ts', 'this.isFull( s ) ? \'now.personFull\' : ', '', /hands are full/ ],
+	[ 'reading', 'brain/Reading.ts', 'name.trim().toLowerCase() === everyone ) ? \'all\'', 'name.trim() === \'\' ) ? \'all\'', /everyone near/ ],
+	[ 'reading', 'brain/Reading.ts', 'full = this.isFull( s )', 'full = false', /hands are full/ ],
 	[ 'traces', 'sim/chat.ts', ', where: { ...v.pos } };', ' };', /where/ ],
 	[ 'traces', 'Chronicle.ts', 'text: e.words, heard: e.heard } );', 'text: e.words } );', /who heard it, in the record/ ],
 	[ 'traces', 'Session.ts', 'ids( sim.state.villagers.filter( ( v ) => sim.thinking( v.id ) ) )', '[]', /who thinks/ ],
 	[ 'traces', 'sim/chat.ts', 'to: to === \'all\' ? \'all\' : [ ...new Set( to ) ]', 'to: to === \'all\' ? \'all\' : to.slice( 0, 1 )', /one or more they name/ ],
-	[ 'traces', 'sim/Sim.ts', '			if ( this.villager( id ) ) this.emit( { kind: \'thought\', tick, who: id } );\n', '', /what came of a thought/ ],
+	[ 'traces', 'sim/Sim.ts', '			if ( this.villager( id ) ) this.emit( { kind: \'thought\', tick, who: id, unread: unread() } );\n', '', /what came of a thought/ ],
 ];
 
 // ------------------------------------------------------------------ agents and steps
@@ -231,23 +226,20 @@ const parts = {
 		const lost = m.sayAsIslander( sim, v, 'can you hear me', [ far.id ] );
 		assert.deepEqual( [ lost.kind, chat.count, v.recent.some( ( r ) => r.event === lost ) ], [ 'unsaid', 4, true ], 'words nobody named could hear are not said, and the speaker keeps that' );
 		const alone = m.sayAsIslander( sim, far, 'anyone?', 'all' );
-		assert.equal( alone.kind, 'unsaid', 'alone, everyone near is nobody: not said' );
-		assert.deepEqual( [ m.sayAsIslander( sim, far, 'are you there', [ 'player' ] ).kind, chat.count ], [ 'said', 5 ], 'alone, it can speak to the player' );
+		assert.deepEqual( [ alone.kind, alone.to, alone.heard ], [ 'said', [ 'player' ], [] ], 'alone, its words to everyone are to the player' );
+		assert.deepEqual( [ m.sayAsIslander( sim, far, 'are you there', [ 'player' ] ).kind, chat.count ], [ 'said', 6 ], 'and so are its words to the player' );
 		assert.ok( typeof m.sayAsIslander( sim, v, 'me', [ v.id ] ) === 'string', 'words not to itself' );
 		assert.ok( typeof m.sayAsIslander( sim, v, 'hi', [ 'v99' ] ) === 'string', 'nor to someone there is not' );
 		sim.take();
-		assert.deepEqual( [ m.act( sim, v.id, [ { tool: 'say', args: { words: 'hi', to: [] } } ] )[ 0 ].ok, sim.take().filter( ( e ) => e.kind === 'unsaid' || e.kind === 'said' ) ], [ false, [] ], 'never to nobody: refused before it is meant' );
-		assert.ok( typeof m.sayAsIslander( sim, v, '字'.repeat( m.WORDS_MOST + 1 ), 'all' ) === 'string' && typeof m.sayAsIslander( sim, v, '  ', 'all' ) === 'string', 'too long, or no words, is refused' );
-		assert.equal( m.sayAsIslander( sim, v, '字'.repeat( m.WORDS_MOST ), 'all' ).kind, 'said', 'as long as it may be is not' );
+		assert.deepEqual( [ m.act( sim, v.id, [ { tool: 'speak', args: { words: 'hi', to: [] } } ] )[ 0 ].ok, sim.take().filter( ( e ) => e.kind === 'unsaid' || e.kind === 'said' ) ], [ false, [] ], 'never to nobody: refused before it is meant' );
+		assert.ok( typeof m.sayAsIslander( sim, v, '字'.repeat( m.WORDS_MOST.characters + 1 ), 'all' ) === 'string' && typeof m.sayAsIslander( sim, v, '  ', 'all' ) === 'string', 'too long, or no words, is refused' );
+		assert.equal( m.sayAsIslander( sim, v, '字'.repeat( m.WORDS_MOST.characters ), 'all' ).kind, 'said', 'as long as it may be is not' );
+		sim.state.systems.language.tag = 'en';
+		assert.deepEqual( [ 0, 1 ].map( ( more ) => typeof m.sayAsIslander( sim, v, 'coconuts '.repeat( m.WORDS_MOST.words + more ), 'all' ) ), [ 'object', 'string' ], 'a line in English is measured by its words' );
+		sim.state.systems.language.tag = 'zh-CN';
 		// asleep
 		sleep( m, sim, u );
 		assert.deepEqual( [ m.hearersOf( sim, v ).map( ( o ) => o.id ), m.hearersOf( sim, u ) ], [ [ w.id ], [] ], 'someone asleep hears nothing, and nobody hears them' );
-		// reactions
-		assert.equal( m.react( sim, w, v.id, 'nod' ).kind, 'reacted' );
-		assert.equal( typeof m.react( sim, w, v.id, 'dance' ), 'string', 'a reaction is of a registered kind' );
-		assert.equal( typeof m.react( sim, v, w.id, 'nod' ), 'string', 'to a line it heard: heard nothing from them' );
-		standAt( sim, w, v.pos, 40 );
-		assert.equal( typeof m.react( sim, w, v.id, 'nod' ), 'string', 'from someone still in earshot' );
 		const loaded = m.loadGame( sim.save(), input );
 		assert.deepEqual( loaded.state.systems.chat, chat, 'all of it saved' );
 		return `${ chat.count } lines said within ${ m.EARSHOT } m, the refusals refused`;
@@ -285,10 +277,6 @@ const parts = {
 		session.nudge( [ u.id ] );
 		m.stepChat( sim, m.QUIET );
 		assert.deepEqual( reasons( people ), [ '', '', 'spoken-to', '', '' ], 'a nudge: that mind' );
-		// a reaction has nobody decide
-		clear( people );
-		m.react( sim, v, w.id, 'nod' );
-		assert.deepEqual( dues( people ), [ false, false, false, false, false ], 'a reaction has nobody decide' );
 		// asleep: nothing, then or on waking
 		assert.deepEqual( [ heardBy( asleep ), session.hears( v.id ), session.hears( asleep.id ), session.talkStatus().asleep ], [ [], true, false, [ asleep.id ] ], 'someone asleep hears nothing, and the game can say who is asleep' );
 		m.act( sim, asleep.id, [ { tool: 'wait', args: { seconds: 60 } } ] );
@@ -378,7 +366,7 @@ const parts = {
 			const [ q ] = asked;
 			for ( const before of order ) assert.ok( heardIn( q.p ).includes( `here ${ before }` ), 'each hears what the one before said' );
 			order.push( q.who );
-			q.answer( [ { tool: 'say', args: { to: [ 'player' ], words: `here ${ q.who }` } } ] );
+			q.answer( [ { tool: 'speak', args: { to: [ 'player' ], words: `here ${ q.who }` } } ] );
 			await settle();
 			const me = sim.villager( q.who );
 			assert.ok( m.perceive( sim, me ).recent.some( ( r ) => r.event.kind === 'said' && r.event.who === me.id && r.event.words === `here ${ me.id }` ), 'its own line among what happened at once' );
@@ -422,7 +410,7 @@ const parts = {
 		const [ thinking ] = c.slow.take( 'mind' );
 		m.sayAsIslander( c.sim, s, 'wait for me', [ r.id ] );
 		c.sim.take();
-		thinking.answer( [ { tool: 'say', args: { to: [ 'player' ], words: 'coming' } } ] );
+		thinking.answer( [ { tool: 'speak', args: { to: [ 'player' ], words: 'coming' } } ] );
 		await settle();
 		const events = c.sim.take();
 		assert.deepEqual( [ events.filter( ( e ) => e.kind === 'voided' ).map( ( e ) => e.who ), events.filter( ( e ) => e.kind === 'said' ).length ], [ [ r.id ], 0 ], 'words said to it while it thought drop what it thought, which is told' );
@@ -431,7 +419,7 @@ const parts = {
 		assert.deepEqual( [ rethought?.why, heardIn( rethought.p ) ], [ [ 'spoken-to' ], [ 'come', 'wait for me' ] ], 'and it thinks again, for the same reasons' );
 		rethought.answer( [] );
 		await settle();
-		// words it only overheard, and a reaction, while it thinks: nothing dropped
+		// words it only overheard while it thinks: nothing dropped
 		const d = game( m, 3 ), [ e, f, g ] = d.people;
 		d.sim.step( 1 );
 		await d.slow.rest();
@@ -440,12 +428,11 @@ const parts = {
 		deliver( m, d.sim );
 		const [ busy ] = d.slow.take( 'mind' );
 		m.sayAsIslander( d.sim, f, 'not you', [ g.id ] );
-		m.react( d.sim, f, e.id, 'nod' );
 		d.sim.take();
-		busy.answer( [ { tool: 'say', args: { to: [ 'player' ], words: 'coming' } } ] );
+		busy.answer( [ { tool: 'speak', args: { to: [ 'player' ], words: 'coming' } } ] );
 		await settle();
 		const kept = d.sim.take();
-		assert.deepEqual( [ kept.filter( ( x ) => x.kind === 'voided' ).length, kept.filter( ( x ) => x.kind === 'said' ).length ], [ 0, 1 ], 'words it only overheard and a reaction drop nothing' );
+		assert.deepEqual( [ kept.filter( ( x ) => x.kind === 'voided' ).length, kept.filter( ( x ) => x.kind === 'said' ).length ], [ 0, 1 ], 'words it only overheard drop nothing' );
 		return `three minds in turn (${ order.join( ', ' ) }), each hearing the one before; those apart at once; a thought overtaken thought again`;
 
 	},
@@ -578,31 +565,19 @@ const parts = {
 		assert.deepEqual( read( u ).kept.slice( 0, before.length ), before, 'its own beginning only grows' );
 		assert.ok( a.prompt.includes( m.CALLED.player ), 'and why it thinks' );
 		// who hears it now
-		// (what the brain reads of how things are now that the body does not)
-		const more = ( prompt ) => {
-
-			const body = bodyReads( m, sim, v );
-			return prompt.split( '\n' ).filter( ( l ) => l !== '' && ! body.includes( l ) );
-
-		};
-		const hears = more( a.prompt ).filter( ( l ) => l.includes( w.name ) && l.includes( u.name ) && ! l.includes( '“' ) );
-		assert.ok( hears.length > 0, 'the brain reads who hears it now' );
+		const hears = a.prompt.split( '\n' ).filter( ( l ) => l.includes( w.name ) && l.includes( u.name ) && l.includes( '说话' ) && ! l.includes( '“' ) );
+		assert.ok( hears.length === 1 && ! hears[ 0 ].includes( m.CALLED.player ), `the brain reads who hears it now, of the islanders alone (${ hears })` );
+		// the body: the same lines, word for word
+		const body = bodyReads( m, sim, u );
+		for ( const words of [ 'morning', 'and you both' ] ) assert.ok( line( c, `“${ words }”` ) !== '' && body.includes( line( c, `“${ words }”` ) ), `the body reads the same line, word for word: ${ words }` );
+		assert.ok( ! body.includes( 'only you' ), 'and not what it did not hear' );
 		standAt( sim, w, v.pos, 60 );
 		standAt( sim, u, v.pos, 70 );
-		const alone = more( read( v ).prompt ).filter( ( l ) => l.includes( m.CALLED.player ) && ! a.prompt.includes( l ) );
-		assert.ok( alone.length > 0, 'who hears it now, or that only the player does' );
-		// the body: that someone spoke, never the words
-		// (the same line, as words to another and as words to it)
-		const body = bodyReads( m, sim, u ), line1 = u.recent.find( ( r ) => r.event.kind === 'said' && r.event.words === 'morning' ).event;
-		line1.to = [ u.id ];
-		const toMe = bodyReads( m, sim, u );
-		line1.to = [ w.id ];
-		assert.notEqual( body, toMe, 'the body reads that someone spoke to another beside it, not to it' );
-		assert.ok( ! [ 'morning', 'and you both', 'only you' ].some( ( words ) => body.includes( words ) || bodyReads( m, sim, v ).includes( words ) ), 'the body reads that someone spoke, never the words' );
+		assert.ok( ! read( v ).prompt.split( '\n' ).some( ( l ) => ( l.includes( w.name ) || l.includes( u.name ) ) && l.includes( '说话' ) && ! l.includes( '“' ) ), 'with nobody in earshot, nobody is told to hear it' );
 		// the brain's names back as ids
 		// (everyone near by the name its tool tells, the one in quotation marks)
-		const p = m.perceive( sim, v ), everyone = m.wordsReading.write( p, [ 'think' ] ).tools.say.schema.properties.to.description.match( /“([^”]+)”/ )[ 1 ];
-		const [ named, near, player ] = m.wordsReading.calls( p, [ { tool: 'say', args: { to: [ w.name, u.name ], words: 'hi' } }, { tool: 'say', args: { to: [ everyone ], words: 'hi' } }, { tool: 'say', args: { to: [ m.CALLED.player ], words: 'hi' } } ] );
+		const p = m.perceive( sim, v ), everyone = m.wordsReading.write( p, [ 'think' ] ).tools.speak.schema.properties.to.description.match( /[“"]([^”"]+)[”"]/ )[ 1 ];
+		const [ named, near, player ] = m.wordsReading.calls( p, [ { tool: 'speak', args: { to: [ w.name, u.name ], words: 'hi' } }, { tool: 'speak', args: { to: [ everyone ], words: 'hi' } }, { tool: 'speak', args: { to: [ m.CALLED.player ], words: 'hi' } } ] );
 		assert.deepEqual( [ named.args.to, near.args.to, player.args.to ], [ [ w.id, u.id ], 'all', [ 'player' ] ], 'the brain\'s names come back as ids, everyone near as everyone' );
 		// someone beside whose hands are full
 		standAt( sim, w, u.pos, 2 );
@@ -610,7 +585,7 @@ const parts = {
 		const full = bodyReads( m, sim, u );
 		w.bag = {};
 		assert.ok( full !== bodyReads( m, sim, u ), 'someone beside whose hands are full is told so' );
-		return 'lines with whom they were said to for the brain, who hears it now; the body without the words';
+		return 'lines with whom they were said to, alike for the brain and the body; who hears it now';
 
 	},
 
@@ -629,7 +604,7 @@ const parts = {
 		assert.equal( status.thinking.length, 1, 'who thinks' );
 		assert.equal( status.waiting.length, 1, 'and who waits' );
 		const [ q ] = slow.take( 'mind' ), me = sim.villager( q.who ), other = q.who === v.id ? w : v;
-		q.answer( [ { tool: 'intend', args: { text: 'the shore first' } }, { tool: 'say', args: { to: [ other.id, 'player' ], words: 'on my way' } } ] );
+		q.answer( [ { tool: 'plan', args: { text: 'the shore first' } }, { tool: 'speak', args: { to: [ other.id, 'player' ], words: 'on my way' } } ] );
 		await settle();
 		const events = sim.take();
 		for ( const e of events ) book.note( e );
@@ -637,8 +612,8 @@ const parts = {
 		assert.deepEqual( [ said.to, said.heard.sort(), said.tick ], [ [ other.id, 'player' ], [ v.id, w.id, u.id ].filter( ( id ) => id !== me.id ).sort(), sim.state.systems.clock.tick ], 'who said a line, to whom, when and who heard it' );
 		assert.deepEqual( said.where, me.pos, 'and where' );
 		const thought = events.filter( ( e ) => e.who === me.id && [ 'thought', 'planned', 'said' ].includes( e.kind ) ).map( ( e ) => [ e.kind, e.tick ] );
-		assert.deepEqual( thought.map( ( [ kind ] ) => kind ), [ 'thought', 'planned', 'said' ], 'what came of a thought: that it thought, its intent, its words' );
-		assert.ok( thought.every( ( [ , tick ] ) => tick === thought[ 0 ][ 1 ] ) && events.find( ( e ) => e.kind === 'planned' ).text === 'the shore first', 'at once, the intent\'s words with it' );
+		assert.deepEqual( thought.map( ( [ kind ] ) => kind ), [ 'thought', 'planned', 'said' ], 'what came of a thought: that it thought, its plan, its words' );
+		assert.ok( thought.every( ( [ , tick ] ) => tick === thought[ 0 ][ 1 ] ) && events.find( ( e ) => e.kind === 'planned' ).text === 'the shore first', 'at once, the plan\'s words with it' );
 		const entries = book.entries.filter( ( e ) => e.kind === 'said' );
 		assert.deepEqual( entries.map( ( e ) => [ e.who, e.to, e.text ] ), [ [ 'player', [ v.id, w.id ], 'what now' ], [ me.id, [ other.id, 'player' ], 'on my way' ] ], 'the record keeps who said each line and to whom' );
 		assert.deepEqual( entries.map( ( e ) => e.heard?.length ), [ 2, 2 ], 'and who heard it, in the record' );

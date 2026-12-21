@@ -283,10 +283,10 @@
 .pl-card > button.name { cursor: pointer; transition: color 0.2s ease; }
 .pl-card > button.name:hover, .pl-card > button.name:focus-visible { color: var( --jingbai ); text-shadow: 0 2px 6px rgba( 15, 30, 33, 0.75 ), 0 0 22px rgba( 214, 236, 240, 0.5 ); }
 /* (its words start on the text line: Card.ts TEXT, drawn at twice its size) */
-.pl-card > .intent { position: absolute; left: 0; top: 0; margin: 0; padding-left: 62px; transform-origin: 0 0; pointer-events: auto; cursor: default; color: var( --gao ); font-size: 25px; line-height: 34px; letter-spacing: 0.04em; text-shadow: 0 2px 5px rgba( 15, 30, 33, 0.8 ); }
-.pl-card > .intent > .k { position: absolute; left: 0; top: 2px; font-size: 20px; letter-spacing: 0; color: var( --cang ); }
-.pl-card > .intent > .w { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; opacity: 0.86; }
-.pl-card > .intent.whole > .w { display: block; opacity: 1; }
+.pl-card > .plan { position: absolute; left: 0; top: 0; margin: 0; display: flex; gap: 12px; transform-origin: 0 0; pointer-events: auto; cursor: default; color: var( --gao ); font-size: 25px; line-height: 34px; letter-spacing: 0.04em; text-shadow: 0 2px 5px rgba( 15, 30, 33, 0.8 ); }
+.pl-card > .plan > .k { flex: none; font-size: 20px; letter-spacing: 0; color: var( --cang ); }
+.pl-card > .plan > .w { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; opacity: 0.86; }
+.pl-card > .plan.whole > .w { display: block; opacity: 1; }
 .pl-card > .line { font-size: 30px; line-height: 40px; letter-spacing: 0.06em; text-shadow: 0 2px 5px rgba( 15, 30, 33, 0.8 ); pointer-events: none; }
 .pl-card > .gauge, .pl-card > .lead { display: flex; align-items: center; }
 .pl-card > .token { display: flex; align-items: center; gap: 8px; }
@@ -339,7 +339,7 @@
 .pl-explain .term > svg { position: absolute; left: 0; bottom: -2px; width: 100%; height: 4px; opacity: 0.65; }
 .pl-explain .term.explained, .pl-explain .term:hover { color: var( --jingbai ); }
 
-/* 近事 (TalkLog.ts): today's words and intents in the bottom left corner, dense, opening upward under
+/* 近事 (TalkLog.ts): today's words and plans in the bottom left corner, dense, opening upward under
    the pointer into a list the wheel scrolls; each row's own tight shadow holds it on bright ground */
 .pl-talk-log { position: absolute; left: 34px; bottom: 26px; width: 440px; pointer-events: auto; }
 .pl-talk-log .title { display: none; align-items: baseline; gap: 0.6em; font-size: 13px; letter-spacing: 0.3em; color: var( --cang ); text-shadow: var( --mist ); }
@@ -385,7 +385,7 @@
 .pl-talk-log .row .to { font-size: 12px; letter-spacing: 0.04em; color: var( --cang ); }
 .pl-talk-log .row .w { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pl-talk-log .row .x { font-size: 12px; color: var( --cang ); }
-.pl-talk-log .row.intent .w { font-size: 13px; color: var( --yuebai ); opacity: 0.72; }
+.pl-talk-log .row.plan .w { font-size: 13px; color: var( --yuebai ); opacity: 0.72; }
 .pl-talk-log .row.player .w { color: var( --jingbai ); }
 .pl-talk-log .row:hover .who, .pl-talk-log .row:hover .w, .pl-talk-log .row:focus-visible .who, .pl-talk-log .row:focus-visible .w { color: var( --jingbai ); opacity: 1; }
 .pl-talk-log.open .row .t { display: inline; }
@@ -613,16 +613,13 @@
 .pl-record .entry.loss .deed { justify-self: start; padding: 0 0.6em; border-radius: 3px; color: var( --gao ); background: var( --mo ); box-shadow: 0 0 6px 2px var( --mo ); opacity: 1; }
 .pl-record .entry .times { margin-left: 0.6em; font-size: 13px; letter-spacing: 0; color: var( --cang ); }
 /* what the mind keeps (MindPages.ts): four words under the attributes, one part open in their place */
-.pl-record .person .mind { display: flex; gap: 14px; margin: 2px 0 0 74px; }
+.pl-record .person .mind { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 2px 0 0 74px; }
 .pl-record .person .mind .pl-btn { padding: 2px 0; font-size: 15px; letter-spacing: 0.12em; color: var( --cang ); transition: color 0.2s ease; }
 .pl-record .person .mind .pl-btn:hover, .pl-record .person .mind .pl-btn:focus-visible { color: var( --gao ); }
 .pl-record .person .mind .pl-btn.current { color: var( --jingbai ); }
-.pl-record .person .mind-body { width: 320px; max-height: 300px; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 12px; user-select: text; mask-image: linear-gradient( 180deg, #000 88%, transparent ); }
+.pl-record .person .mind-body { width: 320px; max-height: 300px; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 6px; user-select: text; mask-image: linear-gradient( 180deg, #000 88%, transparent ); }
 .pl-record .person .mind-body::-webkit-scrollbar { display: none; }
-.pl-record .person .mind-body .k { font-size: 13px; letter-spacing: 0.15em; color: var( --cang ); }
 .pl-record .person .mind-body .w { font-size: 15px; line-height: 1.65; }
-.pl-record .person .mind-body .row .w { font-size: 14px; line-height: 1.5; }
-.pl-record .person .mind-body .row.off .w { color: var( --cang ); text-decoration: line-through; text-decoration-color: rgba( 138, 157, 158, 0.6 ); }
 .pl-record .person .mind-body .none { font-size: 14px; letter-spacing: 0.12em; color: var( --cang ); }
 .pl-record .empty { font-size: 15px; letter-spacing: 0.15em; color: var( --cang ); }
 .pl-record .river { position: absolute; left: 380px; top: 600px; width: 1160px; height: 300px; }

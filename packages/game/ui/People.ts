@@ -29,8 +29,8 @@ import { along, ease, swing, type FlightPoint } from './WordFlight.ts';
 //   listener off screen, a short way and fading; a near listener's flight is shorter. A new line
 //   while one still shows: the old melts quickly (its characters already in the air fly on), and
 //   the new comes out as it goes; a line said before the new one came out takes its place.
-// - A thought (its mind wrote a new intent: the `planned` event, a change of its words): the
-//   intent's first words come out a character at a time, in a form apart from words said (the
+// - A thought (its mind wrote a new plan: the `planned` event, a change of its words): the
+//   plan's first words come out a character at a time, in a form apart from words said (the
 //   looks being compared: UiShared `looks`), and an ellipsis where it is cut; the whole is on the
 //   card, in 近事 and in the record. It waits for words said to have gone: one thing over a head at a
 //   time, words said first, a thought after.
@@ -81,7 +81,7 @@ const SETTLE = 70;
 const FAR_HOLD = 0.3, WAIT = 6000;
 // the least size of a thought over a head (interface px): smaller than words said, but read from afar
 const THOUGHT_LEAST = 14;
-// where an intent may be cut short of its length: after a pause in it
+// where a plan may be cut short of its length: after a pause in it
 const BREAK = /[，。；！？、,.;!?]/;
 // the speech's lines: characters to a line, a character's advance, a line's height, and the last
 // line's middle over the bottom of the words' slot (em: half a character and a hair)
@@ -191,9 +191,9 @@ export class People {
 	// each islander's latest line said (its `said` events), numbered as heard, so a mark shows a line
 	// once, and two lines said within a frame show as the newer
 	private readonly lines = new Map<EntityId, { words: string; n: number; to: Member[] }>();
-	// each islander's latest new intent, numbered as heard, and the intent it last had
+	// each islander's latest new plan, numbered as heard, and the plan it last had
 	private readonly thoughts = new Map<EntityId, { words: string; n: number }>();
-	private readonly intents = new Map<EntityId, string>();
+	private readonly plans = new Map<EntityId, string>();
 	private heardLines = 0;
 	private frame = 0;
 	private arranged = 0;
@@ -213,11 +213,11 @@ export class People {
 		shared.game.listen( ( e ) => {
 
 			if ( e.kind === 'said' && e.who !== 'player' && e.words !== undefined ) this.lines.set( e.who, { words: e.words, n: ++ this.heardLines, to: e.all ? [] : e.to.filter( ( id ) => id !== e.who ) } );
-			// (a thought is an intent that changed)
+			// (a thought is a plan that changed)
 			if ( e.kind === 'planned' ) {
 
-				if ( this.intents.get( e.who ) !== e.text ) this.thoughts.set( e.who, { words: e.text, n: ++ this.heardLines } );
-				this.intents.set( e.who, e.text );
+				if ( this.plans.get( e.who ) !== e.text ) this.thoughts.set( e.who, { words: e.text, n: ++ this.heardLines } );
+				this.plans.set( e.who, e.text );
 
 			}
 
@@ -232,7 +232,7 @@ export class People {
 		this.marks.clear();
 		this.lines.clear();
 		this.thoughts.clear();
-		this.intents.clear();
+		this.plans.clear();
 
 	}
 
@@ -301,7 +301,7 @@ export class People {
 		const root = el( 'div', 'pl-person', this.root );
 		const alerts = el( 'div', 'pl-alerts', root );
 		const talkBox = el( 'div', 'pl-talk', this.world );
-		if ( ! this.intents.has( v.id ) ) this.intents.set( v.id, v.mind.intent );
+		if ( ! this.plans.has( v.id ) ) this.plans.set( v.id, v.mind.plan );
 		return { id: v.id, root, alerts, alertIcons: new Map(), wrong: 0, stack: troubles( v ).length > 0 ? 1 : 0, raise: 0, talkBox, talk: null, leaving: null, flying: [], said: this.lines.get( v.id )?.n ?? 0,
 			thought: this.thoughts.get( v.id )?.n ?? 0, idea: null, near: false, aside: 0, blocked: false, shown: false, x: 0, y: 0, size: 0, head: new THREE.Vector3(), depth: 0, across: 1, seen: 0 };
 
@@ -639,7 +639,7 @@ export class People {
 
 	}
 
-	// An intent's first words: up to the looks' count of characters, cut after a pause in it where
+	// A plan's first words: up to the looks' count of characters, cut after a pause in it where
 	// one comes late enough, else at the count, with an ellipsis where it was cut.
 	private cut( words: string ): string {
 

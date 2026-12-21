@@ -43,19 +43,6 @@ export function placeName( sim: Sim, id: unknown, building: ( kind: string ) => 
 
 }
 
-/** What a content of an islander's mind is (a note's, a pool row's: sim/mind.ts), by its key: the
- * player, an islander, a building or a resource as a place, an item on the ground, a kind of
- * place. */
-export function contentName( sim: Sim, key: string, building: ( kind: string ) => string ): string {
-
-	if ( key === 'player' ) return sim.state.systems.names.player;
-	// (an item on the ground: `ground:log`, sim/content/actions.ts)
-	const item = key.split( ':' )[ 1 ];
-	if ( item !== undefined ) return t( 'place_kind.ground', { item: itemName( item ) } );
-	return oneOf( sim, key, building );
-
-}
-
 /** An activity (sim/activities.ts) in a sentence, the same words wherever one is told: what an
  * islander is doing, what it can do (activities.ts `activitySentence`). */
 export function activityWords( sim: Sim, { does, args }: { does: string; args: Readonly<Record<string, string>> }, building: ( kind: string ) => string ): string {

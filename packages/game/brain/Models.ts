@@ -13,9 +13,9 @@ import type { Vendor, Write } from './Waking.ts';
 // to every vendor alike. A model is named by its vendor and its own name (Waking.ts, which holds
 // the names and what a waking reads and gives, for this client and the page's alike).
 //
-// - A waking is one request: what the islander reads (`instructions`, `prompt`) and the tools he
-//   may use. It comes back as the calls he made, to be acted on by the game (sim/agent.ts `act`),
-//   never carried out here, and whatever he wrote beside them.
+// - A waking is one request: what the islander reads (`kept`, `prompt`), as one message, and the
+//   tools he may use. It comes back as the calls he made, to be acted on by the game (sim/agent.ts
+//   `act`), never carried out here, and whatever he wrote beside them.
 // - The network and the keys come in from outside. A key goes to its vendor's client and nowhere
 //   else: each vendor's address is written here (ADDRESSES), since the library would otherwise take
 //   one from the environment; an error is told as ModelError.ts tells it.
@@ -26,15 +26,14 @@ import type { Vendor, Write } from './Waking.ts';
 //
 // - What a waking reads goes from what stays the same to what is new, and a vendor keeps the
 //   beginnings it has read and charges less to read them again. Anthropic has to be told where a
-//   beginning worth keeping ends (KEPT: https://platform.claude.com/docs/en/build-with-claude/prompt-caching),
-//   at most four places, and it finds one kept before only at a block boundary within twenty blocks
-//   of a mark. So the tools and `instructions` (every islander's alike, word for word) end with one
-//   mark, so a waking reads what another islander's waking kept; then `kept`, each islander's own
-//   beginning that only grows (who he is and his diary, then what happened, a block a line; a new
-//   diary entry, a day's few, is the one change in it), with a mark on its last block and on the one
-//   LOOK_BACK before it, so a waking after many lines heard still finds the last one kept; then
-//   `prompt`, what changes each time. It keeps a beginning for five minutes from when it was last
-//   read.
+//   beginning worth keeping ends (KEPT:
+//   https://platform.claude.com/docs/en/build-with-claude/prompt-caching), at most four places, and
+//   it finds one kept before only at a block boundary within twenty blocks of a mark. So the page
+//   goes from `kept`, each islander's own beginning that only grows (what he remembers, a block a
+//   line), with a mark on its last block and on the one LOOK_BACK before it, so a waking after many
+//   lines heard still finds the last one kept, to `prompt`, what changes each time. The tools come
+//   before both, too few words to be kept by themselves. It keeps a beginning for five minutes from
+//   when it was last read.
 //
 // It runs where the keys are: in node (a tool, or the development server that asks for the page:
 // Server.ts), never in the page, so the libraries it loads are among the
@@ -64,7 +63,7 @@ export function models( { keys, fetch }: { keys: Partial<Record<Vendor, string>>
 	const vendors = new Map<Vendor, ( model: string ) => LanguageModel>();
 	for ( const vendor of VENDORS ) if ( keys[ vendor ] ) vendors.set( vendor, make[ vendor ]( keys[ vendor ] ) );
 
-	return async ( { model, instructions, kept, prompt, tools } ) => {
+	return async ( { model, kept, prompt, tools } ) => {
 
 		const named = parseModel( model ), of = named && vendors.get( named.vendor );
 		if ( ! named || ! of ) throw new ModelError( model, 401, named ? `there is no key for ${ named.vendor }` : 'a model is named vendor:name' );
@@ -76,7 +75,6 @@ export function models( { keys, fetch }: { keys: Partial<Record<Vendor, string>>
 
 			const { toolCalls, text, usage } = await generateText( {
 				model: of( named.model ), tools: offered, reasoning: EFFORT,
-				instructions: { role: 'system', content: instructions, ...KEPT },
 				messages: [ { role: 'user', content: blocks } ],
 				maxOutputTokens: WRITES_MOST, maxRetries: 0, abortSignal: AbortSignal.timeout( PATIENCE ),
 			} );

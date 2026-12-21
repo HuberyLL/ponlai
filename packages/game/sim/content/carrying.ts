@@ -20,8 +20,11 @@ export const MARGIN = 0.1;
 /** How many of an item the islander knows it carries. */
 export const carried = ( p: Perception, item: string ): number => p.body.bag[ item ] ?? 0;
 
-/** Whether one more of an item fits with what the islander carries. */
-export const fits = ( p: Perception, item: string ): boolean => weightOfKind( item ) <= p.body.loadLimit - p.body.load - MARGIN;
+/** How many more of an item fit with what the islander carries. */
+export const roomFor = ( p: Perception, item: string ): number => Math.max( 0, Math.floor( ( p.body.loadLimit - p.body.load - MARGIN ) / weightOfKind( item ) ) );
+
+/** Whether one more of an item does. */
+export const fits = ( p: Perception, item: string ): boolean => roomFor( p, item ) > 0;
 
 /** Whether an islander stands at a place. */
 export function at( sim: Sim, body: Villager, place: string ): boolean {

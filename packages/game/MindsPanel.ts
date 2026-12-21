@@ -11,7 +11,7 @@ import type { EntityId } from './sim/types.ts';
 // the one the Game folder inspects), what LiveMinds.ts kept of their last decision and their last
 // thought. The decision: the whole text the decision model read (its state), each question with its
 // options as worded, the option chosen and every option's probability, the likelihoods; the
-// thought: the language model's instructions, the islander's own beginning (each kept block) and
+// thought: the islander's own beginning (what they remember, each kept block) and
 // what changes, the tools offered, then the calls and the text it wrote. Each with its model, its
 // tokens and what it cost, and the islander's and the page's dollars so far. It shows English
 // labels and the islanders' words as they were read; nothing of it is in the catalogues. A new game
@@ -137,11 +137,10 @@ function decision( told: Told ): string {
 // the language model's reading and what it wrote, in full
 function thought( told: Told ): string {
 
-	const read = told.read as { tools: Record<string, unknown>; instructions: string; kept: string[]; prompt: string }, said = told.said as { calls: { tool: string; args: unknown }[]; text: string };
+	const read = told.read as { tools: Record<string, unknown>; kept: string[]; prompt: string }, said = told.said as { calls: { tool: string; args: unknown }[]; text: string };
 	return [
 		usage( told ), '',
-		'— instructions —', read.instructions, '',
-		...read.kept.flatMap( ( block, i ) => [ `— his own beginning, kept block ${ i + 1 } of ${ read.kept.length } —`, block, '' ] ),
+		...read.kept.flatMap( ( block, i ) => [ `— what they remember, kept block ${ i + 1 } of ${ read.kept.length } —`, block, '' ] ),
 		'— what changes —', read.prompt, '',
 		`— tools offered — ${ Object.keys( read.tools ).join( ', ' ) }`, '',
 		'— wrote —', ...said.calls.map( ( c ) => `${ c.tool } ${ JSON.stringify( c.args ) }` ), said.text ? `text: ${ said.text }` : '',

@@ -393,12 +393,12 @@ and the game goes on as the player last had it, paused or running.
 ### 近事, the day's words
 
 The bottom left corner keeps what was said today, to read back: the islanders' words and the
-player's, and each islander's intent when it changes (`packages/game/ui/TalkLog.ts`). Nothing else
+player's, and each islander's plan when it changes (`packages/game/ui/TalkLog.ts`). Nothing else
 comes here: the record keeps what happened and every earlier day.
 
 - **A row**: who (缟; the player: 你), whom it was said to, small and in 苍 (对阿青, 对岛主; none
   when said to everyone near; over the head, whom is not written), then the words, cut with an
-  ellipsis. The player's words are 精白. An intent's row has no whom, and its
+  ellipsis. The player's words are 精白. A plan's row has no whom, and its
   words are smaller, a cooler white and dimmer, as a thought over a head is, so it reads apart from
   words without a label.
 - **Dense**: rows lie 20 px apart. A speaker's rows in a row stand under one name, the later ones
@@ -458,15 +458,15 @@ turns, one thing at a time (`packages/game/ui/People.ts`).
   written in 近事 and the record, not over the head.
 - **A new line while one shows**: the old one melts quickly, all at once, and does not fly; its
   characters already in the air fly on.
-- **A thought**: when an islander's mind writes a new intent (not the same words again), its first
+- **A thought**: when an islander's mind writes a new plan (not the same words again), its first
   words are typed out over the head a character at a time, in a form apart from words said, and an
-  ellipsis where it is cut; the whole is on the card, in 近事 and in the record. A diary entry or a
-  note goes only to the record. By default it is smaller and dimmer than words, in a cooler white,
-  up to 16 characters, held 4 s. The form, the number of characters and how long it holds are still
-  being compared (`UiShared.looks`, the console's `__PONLAI__.game.ui.looks`): beside the default,
-  in brackets in 苍, or smaller and dimmer with two small rings trailing to the head.
+  ellipsis where it is cut; the whole is on the card, in 近事 and in the record. What it writes of
+  itself or of its dream goes only to the record. By default it is smaller and dimmer than words, in
+  a cooler white, up to 16 characters, held 4 s. The form, the number of characters and how long it
+  holds are still being compared (`UiShared.looks`, the console's `__PONLAI__.game.ui.looks`):
+  beside the default, in brackets in 苍, or smaller and dimmer with two small rings trailing to the
+  head.
 - Nothing shows while a mind thinks; the player's words land on the islander and are gone.
-- A reaction (a nod, a shake of the head, a smile, a frown) is a row in the record only.
 
 ### 传音, the speak bar
 
@@ -552,22 +552,19 @@ of the interface hides. Esc or × closes it, and ←/→ step the days.
 - **A page** is one column in time order, filtered by whom it is about, never split by kind. Each
   row has the game time, who, and the words (the player's 精白, an islander's 缟) or a deed.
 - **蓬莱's page** logs everything that happened and every word said: landings, deaths, buildings,
-  needs, hand-overs, reactions and all the words, the player's and the islanders'.
-- **An islander's page** is their life from landing on: what they did (not resting or dozing,
-  which fill most of a day and say nothing; the same deed again and again, one after another, is
-  one row with ×N; one that failed says so), the words they said and
-  the words they heard or that were said to them, each intent their mind wrote (in a cooler white,
-  dimmer), when they wrote in their diary, noted someone, rewrote a document of their own or
-  disabled part of what they may do, and the island's deeds. Beside it, a large brush silhouette
-  (the list's person icon drawn big; no portraits), their name, age and four attributes, which
-  explain themselves under the pointer. What changes by the hour (health, the needs, the
-  temperature) is the card's alone. Landing (登岛) is a log entry.
-- **What their mind keeps** is folded under the attributes in four words (自述, 日记, 印象, 行动池);
-  a click opens one in the attributes' place and a second click folds it again. 自述 holds the
-  three documents they write about themselves under their titles (我是谁, 我从哪来, 我要到哪去);
-  日记 what they made of the days they merged, then each entry since by its day; 印象 each note by
-  whom or what it is of; 行动池 every row of what they may do, in its sentence, a disabled one dim
-  and struck through. What is empty says so.
+  needs, hand-overs and all the words, the player's and the islanders'.
+- **An islander's page** is their life from landing on: what they did (not resting or dozing, which
+  fill most of a day and say nothing; the same deed again and again, one after another, is one row
+  with ×N; one that failed says so), the words they said and the words they heard or that were said
+  to them, each plan their mind wrote (in a cooler white, dimmer), what they wrote of themselves and
+  of their dream, and the island's deeds. Beside it, a large brush silhouette (the list's person
+  icon drawn big; no portraits), their name, age and four attributes, which explain themselves under
+  the pointer. What changes by the hour (health, the needs, the temperature) is the card's alone.
+  Landing (登岛) is a log entry.
+- **What their mind keeps** is folded under the attributes in six words (记忆, 感知, 行动, 自我, 理想,
+  今天的规划), the six things their mind reads; a click opens one in the attributes' place and a
+  second click folds it again. Each shows the very sentences the islander reads
+  (`packages/game/ui/MindPages.ts`), the memory with the newest first. What is empty says so.
 - It is read-only: the islanders write it, the player reads it.
 - **River of days**: one ink drop per day, always seven in view, the rest reached by the wheel,
   brush arrows (shown only where more lie) or ←/→. Days slide in and out, and the chosen day is

@@ -43,7 +43,7 @@ export class UiShared {
 	/** the forms the watching interface is tried in, to be compared on screen until one is chosen
 	 * (the console's: `__PONLAI__.game.ui.looks`): how a thought over a head differs from words
 	 * said (`small`: smaller and dimmer; `paren`: in brackets, in 苍; `trail`: smaller and dimmer,
-	 * two small rings leading down to the head), how many characters of an intent it shows before
+	 * two small rings leading down to the head), how many characters of a plan it shows before
 	 * the ellipsis, how long it holds (ms), and what a line does whose place over the head another's
 	 * words hold (`wait`: comes out once the place is clear, or only to 近事 after a while;
 	 * `drop`: only to 近事 at once) */

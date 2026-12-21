@@ -7,12 +7,12 @@ import type { EntityId } from './sim/types.ts';
 
 // The island's record (纪事): what happened, day by day, kept from the simulation's events.
 //
-// The island's record (纪事, docs/design/ui.md): what happened, day by day. Islanders landing and dying
-// (and of what), the player's words and the islanders' (to whom, and who heard them), a reaction to
-// them, what one islander handed another, buildings set out and finished, a need turning critical,
-// and how long each sky held on each day; and each islander's own life: what each set out to do and
-// did (or could not; rest aside, an activity kind's `idle`: sim/registry.ts), each intent its mind wrote, each diary entry and merge, each note and document
-// it wrote and each change to its action pool. The interface reads it
+// The island's record (纪事, docs/design/ui.md): what happened, day by day. Islanders landing and
+// dying (and of what), the player's words and the islanders' (to whom, and who heard them), what
+// one islander handed another, buildings set out and finished, a need turning critical, and how
+// long each sky held on each day; and each islander's own life: what each set out to do and did (or
+// could not; rest aside, an activity kind's `idle`: sim/registry.ts), each plan its mind made, each
+// sentence it wrote of how it sees itself, and its dream. The interface reads it
 // (packages/game/ui/Record.ts) and turns each entry into words and a mark by its kind's row
 // (packages/game/ui/data/record.ts), so a new kind of entry is a new row there.
 //
@@ -36,8 +36,8 @@ import type { EntityId } from './sim/types.ts';
 export type RecordWho = EntityId | 'player' | 'island';
 
 export interface RecordEntry {
-	/** its kind (packages/game/ui/data/record.ts): landed, died, said, reacted, gave, placed, built,
-	 * need; planned, jotted, merged, noted, wrote, pooled, did */
+	/** its kind (packages/game/ui/data/record.ts): landed, died, said, gave, placed, built,
+	 * need; planned, wrote, did */
 	kind: string;
 	/** the tick it happened at (its day and time: Chronicle.timeOf) */
 	tick: number;
@@ -50,29 +50,29 @@ export interface RecordEntry {
 	 * to and those who overheard; the player's, those it spoke to who were awake */
 	heard?: EntityId[];
 	/** the words said; the item given; a building's kind; a need's id (sim/registry.ts);
-	 * the age one died at; an intent or a diary entry as written; a reaction's kind; a document's
-	 * key; what a note is of; a kind of activity (sim/activities.ts) */
+	 * the age one died at; a plan, or a sentence one wrote of oneself, as written (empty: struck
+	 * out); a kind of activity (sim/activities.ts) */
 	text?: string;
-	/** how many were given; the last day a diary's merge took in; how many times in a row a deed was
+	/** how many were given; how many times in a row a deed was
 	 * done (none: once) */
 	count?: number;
 	/** the building an entry is about (its id) */
 	subject?: string;
 	/** what one died of (sim/types.ts Departed) */
 	cause?: string;
-	/** an activity's arguments (sim/activities.ts); a change to the action pool: its rows */
+	/** an activity's arguments (sim/activities.ts) */
 	args?: Record<string, string>;
-	rows?: string[];
-	/** a change to the action pool enabled its rows (false: disabled them); a note was emptied; an
-	 * activity could not be done */
-	on?: boolean;
-	cleared?: true;
+	/** what a sentence one wrote is of: how one sees oneself, or one's dream; and the sentence it
+	 * took the place of */
+	of?: 'self' | 'dream';
+	old?: string;
+	/** an activity could not be done */
 	failed?: true;
 }
 
 /** The kinds of the simulation's events the record notes (`note`), each as an entry of the same
  * kind; a presentation that shows the others (tools/game/play-game.mjs) shows these through the record. */
-export const RECORDED: ReadonlySet<SimEvent[ 'kind' ]> = new Set( [ 'landed', 'died', 'said', 'reacted', 'gave', 'placed', 'built', 'need', 'planned', 'jotted', 'merged', 'noted', 'wrote', 'pooled', 'finished' ] );
+export const RECORDED: ReadonlySet<SimEvent[ 'kind' ]> = new Set( [ 'landed', 'died', 'said', 'gave', 'placed', 'built', 'need', 'planned', 'wrote', 'finished' ] );
 
 /** The record as a save holds it (plain JSON). */
 export interface RecordSave {
@@ -157,17 +157,12 @@ export class Chronicle {
 				break;
 
 			}
-			case 'reacted': this.add( { kind: 'reacted', tick, who: e.who, to: e.to === 'player' ? 'player' : [ e.to ], text: e.reaction, heard: e.heard } ); break;
 			case 'gave': this.add( { kind: 'gave', tick, who: e.who, to: [ e.to ], text: e.item, count: e.count } ); break;
 			case 'placed': this.add( { kind: 'placed', tick, who: 'player', text: e.of, subject: e.building } ); break;
 			case 'built': this.add( { kind: 'built', tick, who: 'island', text: e.of, subject: e.building } ); break;
 			case 'need': this.add( { kind: 'need', tick, who: e.who, text: e.need } ); break;
 			case 'planned': this.add( { kind: 'planned', tick, who: e.who, text: e.text } ); break;
-			case 'jotted': this.add( { kind: 'jotted', tick, who: e.who, text: e.text } ); break;
-			case 'merged': this.add( { kind: 'merged', tick, who: e.who, count: e.through } ); break;
-			case 'noted': this.add( { kind: 'noted', tick, who: e.who, text: e.about, ...e.cleared && { cleared: true as const } } ); break;
-			case 'wrote': this.add( { kind: 'wrote', tick, who: e.who, text: e.document } ); break;
-			case 'pooled': this.add( { kind: 'pooled', tick, who: e.who, rows: e.rows, on: e.on } ); break;
+			case 'wrote': this.add( { kind: 'wrote', tick, who: e.who, text: e.text, of: e.what, ...e.old !== undefined && { old: e.old } } ); break;
 			case 'finished': {
 
 				// (what it set out to do and did, or could not: one left off for another is not a deed)

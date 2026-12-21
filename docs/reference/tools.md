@@ -174,14 +174,14 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | What the islanders do over days of play, how the needs and the stock develop, how an agent plays | `tools/game/play-game.mjs` |
 | How an islander's needs, body temperature, health and states run over a game, as a chart; several runs on one | `tools/game/plot-curves.mjs` |
 | The game's simulation, session and rules' structure | `tools/game/verify-game.mjs` |
-| What an islander's body can choose from now, when it decides and when its mind thinks, a fire running low, what becomes of a late answer, its documents, intent and action pool | `tools/game/verify-agent.mjs` |
+| What an islander's body can choose from now, when it decides and when its mind thinks, a fire running low, what becomes of a late answer, what its mind writes of itself, its dream and its plan | `tools/game/verify-agent.mjs` |
 | Speaking: who hears an islander's words and the player's, whom they make decide or think, the islanders' turns to think, what each is told of words | `tools/game/verify-chat.mjs` |
 | What the islanders' brain gives its models to read, what it makes of their answers, its keys kept out of errors, recordings and the page's server (its origin check and spending limit), a recorded game played again | `tools/game/verify-brain.mjs` |
 | Whether the page's islanders think live or with the stand-in, when their minds are down (each model's failures, the server's spending limit) and come back, the player's pause kept apart from the minds' hold | `tools/game/verify-live-minds.mjs` |
 | How often small scenes come out as hoped with the islanders' brain | `tools/game/play-cards.mjs` |
 | An islander's body: attributes, abilities, states, health and causes of death | `tools/game/verify-islanders.mjs` |
 | Who can fall asleep, how much a sleep gives back, and whether one long sleep a day pays best | `tools/game/verify-sleep.mjs` |
-| What an islander remembers past its recent events: its diary, its notes, and being told what it is about to forget | `tools/game/verify-memory.mjs` |
+| What an islander remembers and what has just happened to it, from one thought to the next, and what its body reads of it | `tools/game/verify-memory.mjs` |
 | The game's weather as a rule: the render pipeline's chain taken alike, the forecast coming true, the weather and the air the same after a load, the air through a front, the record's skies | `tools/game/verify-weather-rules.mjs` |
 | Whether the game's page shows the rules' weather as its clock runs, and holds a weather the address sets | `tools/game/verify-game-sky.mjs` |
 | The items' weights: the load limit by strength and states, the walk a load slows, the bag's and the chest's capacity in kilograms, putting down, the piles on the ground, what the dead carried | `tools/game/verify-items.mjs` |

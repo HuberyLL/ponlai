@@ -502,13 +502,13 @@ function buildChest( sim, far ) {
 	assert.equal( one( 'wait', { seconds: 60 } ).ok, true );
 	assert.equal( v.path, null, 'a new action replaces the walk' );
 	assert.equal( v.action.call.tool, 'wait' );
-	assert.equal( one( 'say', { to: [ 'player' ], words: 'Hello' } ).ok, true );
+	assert.equal( one( 'speak', { to: [ 'player' ], words: 'Hello' } ).ok, true );
 	assert.equal( v.action.call.tool, 'wait', 'words go alongside the action under way' );
 	assert.equal( v.last.outcome, 'refused', 'and leaves the last outcome as it was' );
-	assert.deepEqual( one( 'say', { to: [ 'player' ], words: ' ' } ), { ok: false, reason: 'words must be a text that is not blank' }, 'blank words are refused' );
+	assert.deepEqual( one( 'speak', { to: [ 'player' ], words: ' ' } ), { ok: false, reason: 'words must be a text that is not blank' }, 'blank words are refused' );
 	assert.equal( v.last.call.tool, 'go', 'and its refusal is not the body\'s outcome either' );
 	const told = sim.take().map( ( e ) => e.kind === 'outcome' ? `${ e.outcome } ${ e.call.tool }` : e.kind === 'said' ? `${ e.kind } ${ e.words }` : `${ e.kind } ${ e.call.tool }` );
-	assert.deepEqual( told, [ 'began go', 'refused go', 'replaced go', 'began wait', 'said Hello', 'refused say' ], 'each told once, as it happened' );
+	assert.deepEqual( told, [ 'began go', 'refused go', 'replaced go', 'began wait', 'said Hello', 'refused speak' ], 'each told once, as it happened' );
 	assert.deepEqual( sim.take(), [], 'and taken once' );
 	console.log( 'actions: four, a new one replaces the one under way, words go alongside, each told as an event' );
 
@@ -540,8 +540,9 @@ function buildChest( sim, far ) {
 	assert.ok( numbers.every( ( n ) => Number.isInteger( n ) ), 'every number in it is a count, a need or the time' );
 	assert.ok( p.seen.every( ( s ) => s.shows?.room === undefined || s.kind !== 'person' ), 'how much more someone could carry is no number, only what they could take one more of' );
 	assert.ok( [ load, loadLimit ].every( ( kg ) => Number.isInteger( Math.round( kg * 10 ) ) && Math.abs( kg * 10 - Math.round( kg * 10 ) ) < 1e-9 ), 'but the weights, in tenths of a kilogram' );
-	assert.deepEqual( Object.keys( p ).sort(), [ 'activity', 'answers', 'atHand', 'body', 'called', 'can', 'clock', 'dead', 'earshot', 'fading', 'language', 'mind', 'names', 'notes', 'recent', 'seen', 'self', 'sexes', 'supplies', 'time', 'work' ] );
-	assert.deepEqual( p.sexes, Object.fromEntries( sim.state.villagers.map( ( o ) => [ o.id, o.sex ] ) ), 'who is a man and who a woman' );
+	assert.deepEqual( Object.keys( p ).sort(), [ 'activity', 'answers', 'atHand', 'body', 'called', 'can', 'clock', 'dead', 'earshot', 'language', 'mind', 'names', 'recent', 'seen', 'self', 'supplies', 'time', 'weather', 'work' ] );
+	assert.deepEqual( p.weather, { sky: weatherIn( sim.state.systems.weather.fronts, sim.state.systems.clock.tick ).shown, wind: p.weather.wind }, 'the sky as it shows' );
+	assert.deepEqual( p.seen.filter( ( s ) => s.kind === 'person' ).map( ( s ) => [ s.place, s.shows.sex ] ), p.seen.filter( ( s ) => s.kind === 'person' ).map( ( s ) => [ s.place, sim.villager( s.place ).sex ] ), 'who in sight is a man and who a woman' );
 	assert.deepEqual( p.answers, { satiety: { coconut: COCONUT_FOOD }, hydration: { coconut: COCONUT_WATER } }, 'what answers each need, by how much' );
 	const inSight = placesFor( sim, v ).filter( ( place ) => place.distance( v.pos ) <= SIGHT ).map( ( place ) => `${ place.id } ${ place.kind }` ).sort();
 	assert.ok( [ 'chest1 chest', 'v2 person', 'v3 person' ].every( ( s ) => inSight.includes( s ) ), 'the chest and the others stand in sight' );
@@ -725,7 +726,7 @@ function buildChest( sim, far ) {
 		standAt( sim, b, a.pos, 1 );
 		does( sim, b, 'wait', { seconds: 600 } );
 		const p = perceive( sim, a );
-		assert.deepEqual( p.seen.find( ( s ) => s.place === b.id ), { place: b.id, kind: 'person', shows: { name: b.name, age: Math.floor( sim.age( b ) ), doing: 'wait', takes: itemKinds().map( ( i ) => i.id ) }, near: true }, 'a person shows name, age and doing, and near, what they could take one more of' );
+		assert.deepEqual( p.seen.find( ( s ) => s.place === b.id ), { place: b.id, kind: 'person', shows: { name: b.name, sex: b.sex, age: Math.floor( sim.age( b ) ), at: undefined, doing: 'wait', takes: itemKinds().map( ( i ) => i.id ) }, near: true }, 'a person shows name, sex, age, what they stand at and doing, and near, what they could take one more of' );
 		assert.ok( ! p.seen.some( ( s ) => s.place === a.id ) && ! p.atHand.some( ( h ) => h.place === a.id ), 'never oneself' );
 		const { seenAt: _, ...kept } = p.seen.find( ( s ) => s.place === chest.id ).shows;
 		assert.deepEqual( kept, { items: {}, room: 100, remembered: true }, 'a chest\'s contents from afar as last seen' );
@@ -828,7 +829,7 @@ function buildChest( sim, far ) {
 		const far = farthestOpen( sim.grid, b.pos );
 		assert.equal( sim.walkTo( b.id, far ), null );
 		let gap = 0, ticks = 0, stops = 0, apart = 0, walking = a.path !== null;
-		does( sim, b, 'say', { to: [ 'player' ], words: 'this way' } );
+		does( sim, b, 'speak', { to: [ 'player' ], words: 'this way' } );
 		sim.step( 30 );
 		const loaded = loadGame( sim.save(), input );
 		assert.equal( loaded.save(), sim.save() );
@@ -934,10 +935,10 @@ function buildChest( sim, far ) {
 		assert.equal( sim.villager( a.id ), undefined );
 		sim.take();
 		const before = sim.save();
-		answer( [ { tool: 'go', args: { place: 'ground' } }, { tool: 'say', args: { to: [ 'player' ], words: 'late' } } ] );
+		answer( [ { tool: 'go', args: { place: 'ground' } }, { tool: 'speak', args: { to: [ 'player' ], words: 'late' } } ] );
 		const late = `${ a.id } is not on the island`;
 		assert.deepEqual( await thought, [ { ok: false, reason: late }, { ok: false, reason: late } ], 'each call refused' );
-		assert.deepEqual( sim.take().map( ( e ) => [ e.kind, e.who, e.outcome, e.call.tool ] ), [ [ 'outcome', a.id, 'refused', 'go' ], [ 'outcome', a.id, 'refused', 'say' ] ], 'told as refused, and nothing said' );
+		assert.deepEqual( sim.take().map( ( e ) => [ e.kind, e.who, e.outcome, e.call.tool ] ), [ [ 'outcome', a.id, 'refused', 'go' ], [ 'outcome', a.id, 'refused', 'speak' ] ], 'told as refused, and nothing said' );
 		assert.equal( sim.save(), before, 'and the state as it was' );
 		console.log( 'late answer: refused for an islander who died while it was thought' );
 
@@ -982,7 +983,7 @@ function buildChest( sim, far ) {
 		const given = { seconds: 60 };
 		assert.equal( act( sim, a.id, [ { tool: 'wait', args: given } ] )[ 0 ].ok, true );
 		assert.ok( a.action.call.args !== given && a.action.call.args.seconds === 60, 'and what passes comes in as a fresh copy' );
-		assert.equal( act( sim, a.id, [ { tool: 'say', args: { to: [ 'player' ], words: '  hello  ' } } ] )[ 0 ].ok, true );
+		assert.equal( act( sim, a.id, [ { tool: 'speak', args: { to: [ 'player' ], words: '  hello  ' } } ] )[ 0 ].ok, true );
 		assert.equal( sim.take().find( ( e ) => e.kind === 'said' )?.words, 'hello', 'texts come in trimmed, an islander\'s words as the player\'s' );
 		console.log( 'entrance: counts that are none, __proto__, stray, missing and mistyped arguments, answers that are not lists, unknown tools: each refused with its reason, changing nothing' );
 
@@ -997,7 +998,7 @@ function buildChest( sim, far ) {
 		const session = new Session( input, null );
 		session.install( sim );
 		session.advance( 30, SECONDS_PER_GAME_DAY );
-		session.act( a.id, [ { tool: 'say', args: { to: [ 'player' ], words: 'one' } }, { tool: 'say', args: { to: [ 'player' ], words: 'two' } } ] );
+		session.act( a.id, [ { tool: 'speak', args: { to: [ 'player' ], words: 'one' } }, { tool: 'speak', args: { to: [ 'player' ], words: 'two' } } ] );
 		const tick = sim.state.systems.clock.tick;
 		session.advance( 600, SECONDS_PER_GAME_DAY );
 		session.look();
@@ -1165,6 +1166,10 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 		assert.equal( needName( 'warmth' ), 'warmth', 'and is named by its id' );
 		const names = { person: ( id ) => id, building: ( kind ) => kind };
 		assert.equal( recordKind( 'need' ).deed( need, names, false ), t( 'record.deed.need', { who: v.id, need: t( 'record.need.other' ) } ), 'the record says it in the default words' );
+		// what one wrote of oneself, and one's dream, each written and struck out
+		const wrote = ( e ) => recordKind( 'wrote' ).deed( { kind: 'wrote', tick: 0, who: v.id, ...e }, names, false );
+		assert.deepEqual( [ wrote( { of: 'dream', text: 'x' } ), wrote( { of: 'dream', text: '' } ), wrote( { of: 'self', text: '', old: 'x' } ), wrote( { of: 'self', text: 'x' } ) ],
+			[ [ 'dreamt', 'x' ], [ 'undreamt' ], [ 'struck', 'x' ], [ 'saw', 'x' ] ].map( ( [ row, text ] ) => t( `record.deed.${ row }`, { who: v.id, text } ) ), 'a dream struck out is told as a dream, not as a sentence of oneself' );
 		assert.equal( recordKind( 'kindled' ).id, 'other', 'a kind of entry without a row reads as the default one' );
 		const rows = withItems( RESOURCES );
 		assert.deepEqual( rows.filter( ( r ) => r.item === 'ember' ).map( ( r ) => [ r.id, r.icon, r.group ] ), [ [ 'ember', null, 'material' ] ], 'an item without a row shows in the top row with the default one' );

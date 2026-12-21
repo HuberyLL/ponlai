@@ -16,13 +16,12 @@
 // - falling asleep: above SLEEPY nobody can fall asleep: the body's actions list no sleep, only
 //   rest, and a sleep asked for is refused as not sleepy; at SLEEPY, as the body feels it (whole),
 //   sleep is listed and starts, and one asleep sleeps on above it until rested. The body is told it feels sleepy (the words of the
-//   `strong` grade) exactly where sleep becomes possible, and its role tells it so.
+//   `strong` grade) exactly where sleep becomes possible.
 // - falling asleep again: one woken short of rested (here, by another action) lists sleep and can
 //   fall asleep again for a sleep cycle (RESLEEP_WITHIN) whatever its energy, and reads so in its
 //   body's words; a sleep cycle later it lists none and is refused as not sleepy; one who woke
 //   rested lists none; the new sleep starts light again (its first cycle gives half a deep one); a
-//   game saved and loaded just after the waking can fall asleep again alike, byte for byte; both
-//   roles tell it.
+//   game saved and loaded just after the waking can fall asleep again alike, byte for byte.
 // - depth: asleep, energy does not fall; the first sleep cycle (DEEP_AFTER) gives back half of what
 //   a cycle of deep sleep gives, the second all of it; a game saved and loaded mid-sleep sleeps on
 //   as deep, byte for byte.
@@ -74,7 +73,7 @@ const FAULTS = [
 	[ 'falling asleep again', 'sim/content/sleep.ts', 'sleeper.sleptUntil = rested ? null : tick;', 'sleeper.sleptUntil = tick;', /woke rested lists no sleep/ ],
 	[ 'falling asleep again', 'sim/content/sleep.ts', '( body as Sleeper ).asleepSince = sim.state.systems.clock.tick;', '( body as Sleeper ).asleepSince ??= sim.state.systems.clock.tick;', /starts light again/ ],
 	[ 'falling asleep again', 'sim/content/sleep.ts', "fill: ( saved ) => saved ?? null, felt", "fill: () => null, felt", /saved and loaded/ ],
-	[ 'falling asleep again', 'brain/Reading.ts', 'felt.push( this.say( `felt.${ id }.${ body[ id ] }` ) );', '{}', /reads that it can fall asleep again/ ],
+	[ 'falling asleep again', 'brain/Reading.ts', 'need.id === \'energy\' && body.sleptUntil === \'resleep\'', 'false', /reads that it can fall asleep again/ ],
 	[ 'depth', 'sim/content/sleep.ts', 'return Math.min( Math.max( asleep / DEEP_AFTER, 0 ), 1 );', 'return 1;', /first cycle gives half/ ],
 	[ 'depth', 'sim/content/sleep.ts', 'id: \'asleepSince\', make: () => null, fill: ( saved ) => saved ?? null', 'id: \'asleepSince\', make: () => null, fill: () => null', /sleeps on as deep/ ],
 	[ 'a day', 'sim/content/sleep.ts', '( DAY_ASLEEP - DEEP_AFTER / 2 )', 'DAY_ASLEEP', /a day of 24 hours/ ],
@@ -137,7 +136,6 @@ const parts = {
 		};
 		const sleepy = CATALOGUES.map( ( c ) => c.islander.need.energy.strong ), above = tell( r.SLEEPY + 0.5 ), at = tell( r.SLEEPY );
 		assert.ok( sleepy.some( ( w ) => at.includes( w ) ) && ! sleepy.some( ( w ) => above.includes( w ) ), `the body feels sleepy where it can fall asleep (${ r.SLEEPY })` );
-		for ( const c of CATALOGUES ) for ( const role of [ c.islander.body.role, c.islander.brain.role ] ) assert.ok( /困了才睡得着|only once I am sleepy/.test( role ) && /一个半小时|hour and a half/.test( role ), 'both roles tell that one falls asleep only sleepy and that a sleep begins light' );
 		return `nobody falls asleep above ${ r.SLEEPY } (refused, not listed, only rest); at it sleep starts and goes on to rested (${ ( slept / HOUR ).toFixed( 1 ) } h); the body feels sleepy from there`;
 
 	},
@@ -156,7 +154,7 @@ const parts = {
 			return { sim, v };
 
 		};
-		const words = CATALOGUES.map( ( c ) => c.islander.felt.sleptUntil.resleep );
+		const words = CATALOGUES.map( ( c ) => c.islander.body.energyMore.split( '}}' )[ 1 ] );
 		const reads = ( sim, v ) => words.some( ( w ) => Object.values( r.wordsReading.decide( r.perceive( sim, v ) ).request.state ).join( '\n' ).includes( w ) );
 		{
 
@@ -202,7 +200,6 @@ const parts = {
 			assert.ok( ! reads( sim, v ), 'nor reads that it can fall asleep again' );
 
 		}
-		for ( const c of CATALOGUES ) for ( const role of [ c.islander.body.role, c.islander.brain.role ] ) assert.ok( /还睡得回去|fall back asleep/.test( role ), 'both roles tell that one woken short can fall asleep again a while' );
 		return `woken short at ${ after.toFixed( 1 ) }: sleep listed, read and taken for ${ r.RESLEEP_WITHIN / 60 } minutes, starting light again; none after, none for the rested; alike after a save`;
 
 	},

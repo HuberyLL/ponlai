@@ -1,6 +1,6 @@
 import { ACTIONS, refuse, run } from './actions.ts';
 import type { Tool } from './actions.ts';
-import { choicesFor, choose, contentOf, interruptActivity, poolRows } from './activities.ts';
+import { choicesFor, choose, interruptActivity } from './activities.ts';
 import type { Choice } from './activities.ts';
 import { ATTRIBUTES, attributeNow } from './attributes.ts';
 import type { Attributes } from './attributes.ts';
@@ -9,18 +9,20 @@ import type { GameTime } from './clock.ts';
 import type { SimEvent } from './events.ts';
 import { weightOf } from './items.ts';
 import { ageOf } from './life.ts';
-import { PLAYER, diary, intend, merge, note, notesNow, pooled, write } from './mind.ts';
+import { plan, selfAdd, selfChange, want } from './mind.ts';
 import { pileById, nearestPiles } from './piles.ts';
 import { placesAt, placesFor } from './places.ts';
 import type { Place } from './places.ts';
-import { activityDef, bodyKeyDefs, itemKinds, needs } from './registry.ts';
+import { bodyKeyDefs, itemKinds, needs } from './registry.ts';
 import { nearestResources, resourcePlace } from './resources.ts';
-import { NEAR, SIGHT, fadingOf } from './senses.ts';
-import { hearersOf, reaction, say } from './chat.ts';
+import { NEAR, SIGHT } from './senses.ts';
+import { hearersOf, speak } from './chat.ts';
 import { suppliesKnown } from './supply.ts';
+import { weatherAt } from './weather.ts';
 import { onPlaces, workOf } from './work.ts';
 import type { Work } from './work.ts';
 import { checkArgs } from './schema.ts';
+import type { WeatherName, WindLevel } from '../../render/weather.ts';
 import type { Sim } from './Sim.ts';
 import type { ActionCall, ActionResult, EntityId, Items, Mind, MindReason, SimSystems, Villager } from './types.ts';
 
@@ -33,8 +35,8 @@ import type { ActionCall, ActionResult, EntityId, Items, Mind, MindReason, SimSy
 //   by its id; or, instead, to think (`mind`), where the agent has a mind.
 // - `think` (an agent without a mind has none): the mind's, asked when the player spoke to the
 //   islander or its body chose to think (types.ts MindReason). It answers with calls of the mind's
-//   tools: speak or react to what it heard (chat.ts), say what it means to do now, write a
-//   document, disable or enable rows of its action pool (mind.ts). It never moves the body.
+//   tools: speak (chat.ts), write today's plan, how it sees itself, its dream (mind.ts). It never
+//   moves the body.
 //
 // When each is asked: senses.ts and Sim.ts (`ask`, `think`). Neither waits for the other.
 //
@@ -49,7 +51,8 @@ import type { ActionCall, ActionResult, EntityId, Items, Mind, MindReason, SimSy
 // the checks: one that begins ends the activity under way, and no agent's answer needs them.
 //
 // Perception is what a person would perceive, never the world's state (docs/design/game-design.md,
-// "Perception"), its places the nearest first: the time; who it is; the places and people in sight
+// "Perception"), its places the nearest first: the time; the sky and the wind (weather.ts); who it
+// is; the places and people in sight
 // (within SIGHT, no occlusion yet), and the island's buildings wherever they are (the islanders
 // built them: what a store holds, while at it, else as it was when it was last there (`remembered`;
 // a store never stood at shows nothing: senses.ts); the options each offers and who is at it, of
@@ -67,11 +70,10 @@ import type { ActionCall, ActionResult, EntityId, Items, Mind, MindReason, SimSy
 // how much a piece (ItemDef `supplies`: `supplies`, as people know what burns), beside the
 // buildings that run on one, which show whether they run, what they hold of it and what they lack
 // (supply.ts); the places stood at and their open `do` options; what happened to it and round it
-// lately (`recent`: senses.ts), the last of it what it is asked about, how many of its oldest go
-// when they are next forgotten once that is near (`fading`), and the names of those it
-// tells of, the player's among them (`called`), and the islanders' sexes (`sexes`); who hears it now
+// lately (`recent`: senses.ts), the last of it what it is asked about, and the names of those it
+// tells of, the player's among them (`called`); who hears it now
 // (`earshot`: chat.ts `hearersOf`), those it can speak to beside the player; what its mind keeps
-// (mind.ts), and of its notes those it reads now (`notes`: mind.ts `notesNow`); the body as one
+// (mind.ts); the body as one
 // feels it: its needs and its health as whole numbers, how warm it feels (FEELS: a word for where its body temperature stands, never the
 // number), the states it is in by id (states.ts), its bag, what the bag weighs and what it can
 // carry (kilograms to a tenth: items.ts) and the action under way; and what it can do now (`can`).
@@ -83,7 +85,8 @@ export type ToolCall = ActionCall;
 
 /** A place in sight (or a building anywhere), by its id and kind, and what shows on it (a site's
  * progress and what it still needs; what a store holds, or held when one was last there
- * (`remembered`); a pile's items; a person's name, age and what they are doing, and, for one near,
+ * (`remembered`); a pile's items; a person's name, age, what they are doing and the place they do it
+ * to (`at`), the building or resource they stand at (`beside`), and, for one near,
  * the kinds of items they could take one more of (`takes`, from which whether their hands are full
  * shows: people.ts); what a resource gives, by each
  * way of taking, and who is at it; who is at a building, of those in sight). A person within NEAR
@@ -111,6 +114,8 @@ export interface Perception {
 	/** the game's tick now, and the hour the game began at, to tell the time of another tick
 	 * (clock.ts `timeOf`) */
 	clock: { tick: number; startHour: number };
+	/** the sky as it shows and how strongly the wind blows (weather.ts) */
+	weather: { sky: WeatherName; wind: WindLevel };
 	/** who it is: its age in whole years, its attributes as they are now (attributes.ts), whole */
 	self: { id: EntityId; name: string; sex: Villager[ 'sex' ]; age: number; attributes: Attributes };
 	/** what is in sight and what it knows of, the nearest first */
@@ -127,15 +132,10 @@ export interface Perception {
 	atHand: { place: string; options: string[] }[];
 	/** what happened to it and round it, oldest first: the last is what it is asked about */
 	recent: RecentEvent[];
-	/** how many of the oldest of `recent` go when they are next forgotten, once that is near (0: it
-	 * is not: senses.ts `fadingOf`) */
-	fading: number;
 	/** who hears it now, by id (chat.ts `hearersOf`): those it can speak to, beside the player */
 	earshot: EntityId[];
 	/** the islanders' names by id, the dead's included, and those of them it knows to be dead */
 	names: Record<EntityId, string>;
-	/** whether each of them is a man or a woman, by id */
-	sexes: Record<EntityId, Villager[ 'sex' ]>;
 	dead: EntityId[];
 	/** the action under way, whether or not it is among the options now; null: none */
 	activity: { does: string; args: Record<string, string> } | null;
@@ -143,9 +143,6 @@ export interface Perception {
 	called: SimSystems[ 'names' ];
 	/** what its mind keeps (mind.ts), and the language it writes in (a tag: zh-CN) */
 	mind: Mind;
-	/** the notes of its mind it reads now, in order (mind.ts `notesNow`): those of what is at hand
-	 * or in what it has still to read, never the rest of `mind.notes`; empty but in `perceive` */
-	notes: { about: string; text: string; tick: number }[];
 	language: string;
 	/** the needs by id, 0..100 in whole numbers, in the order registered (registry.ts), then the
 	 * what it feels of the body's keys that are felt (registry.ts BodyKeyDef `felt`), the
@@ -202,8 +199,6 @@ export function perceive( sim: Sim, body: Villager ): Perception {
 
 	const p = sense( sim, body );
 	p.can = choicesFor( sim, body, p );
-	// (what can be done where it stands is of what is at hand)
-	p.notes = notesNow( p, p.can.filter( ( c ) => ! activityDef( c.does )?.goes ).map( contentOf ) );
 	return p;
 
 }
@@ -215,7 +210,7 @@ export function sense( sim: Sim, body: Villager ): Perception {
 	const here = placesAt( sim, body, places );
 	const found: { at: Place; as: SeenPlace }[] = [];
 	const buildings = new Set( sim.state.buildings.map( ( b ) => b.id ) );
-	const on = onPlaces( sim, body, SIGHT );
+	const on = onPlaces( sim, body, SIGHT ), built = places.filter( ( place ) => buildings.has( place.id ) );
 	for ( const place of places ) {
 
 		const far = place.distance( body.pos ) > SIGHT;
@@ -225,13 +220,15 @@ export function sense( sim: Sim, body: Villager ): Perception {
 		if ( ! buildings.has( place.id ) ) {
 
 			const as: SeenPlace = shows ? { place: place.id, kind: place.kind, shows } : { place: place.id, kind: place.kind };
+			// (what someone in sight stands at: a building, else a resource of the land)
+			const person = sim.villager( place.id ), beside = person && placesAt( sim, person, built )[ 0 ]?.id;
+			if ( beside !== undefined ) as.shows = { ...shows, beside };
 			// (someone near: whether their hands are full shows, and so what they could take one more of)
-			const person = sim.villager( place.id );
 			if ( person && place.distance( body.pos ) <= NEAR ) {
 
 				const room = sim.loadLimit( person ) - weightOf( person.bag );
 				as.near = true;
-				as.shows = { ...shows, takes: itemKinds().filter( ( i ) => i.weight <= room ).map( ( i ) => i.id ) };
+				as.shows = { ...as.shows, takes: itemKinds().filter( ( i ) => i.weight <= room ).map( ( i ) => i.id ) };
 
 			}
 			found.push( { at: place, as } );
@@ -271,26 +268,24 @@ export function sense( sim: Sim, body: Villager ): Perception {
 
 	}
 	const seen = found.map( ( { at, as } ) => ( { d: at.distance( body.pos ), as } ) ).sort( ( a, b ) => a.d - b.d ).map( ( { as } ) => as );
-	const clock = sim.state.systems.clock;
+	const clock = sim.state.systems.clock, now = weatherAt( sim.state.systems.weather, clock.tick );
 	const p: Perception = structuredClone( {
 		time: timeOf( clock.tick, clock.startHour ),
 		clock: { tick: clock.tick, startHour: clock.startHour },
 		self: { id: body.id, name: body.name, sex: body.sex, age: Math.floor( ageOf( body, clock.tick ) ), attributes: Object.fromEntries( ATTRIBUTES.map( ( id ) => [ id, Math.round( attributeNow( body, id, clock.tick ) ) ] ) ) as Attributes },
+		weather: { sky: now.shown, wind: ( now.progress < 0.5 ? now.fromWind : now.toWind ).level },
 		seen,
 		work: workOf( sim, on ),
 		answers: answersOf(),
 		supplies: suppliesKnown(),
 		atHand: here.map( ( p ) => ( { place: p.id, options: Object.keys( p.options ).filter( ( o ) => p.options[ o ].open( sim ) ) } ) ),
 		recent: body.recent.map( ( { event } ) => ( { time: timeOf( event.tick, clock.startHour ), event } ) ),
-		fading: fadingOf( body.recent.length ),
 		earshot: hearersOf( sim, body ).map( ( o ) => o.id ),
 		names: Object.fromEntries( [ ...sim.state.villagers, ...sim.state.systems.life.dead ].map( ( v ) => [ v.id, v.name ] ) ),
-		sexes: Object.fromEntries( [ ...sim.state.villagers, ...sim.state.systems.life.dead ].map( ( v ) => [ v.id, v.sex ] ) ),
 		dead: body.knownDead,
 		activity: body.activity && { does: body.activity.does, args: body.activity.args },
 		called: sim.state.systems.names,
 		mind: body.mind,
-		notes: [],
 		language: sim.state.systems.language.tag,
 		body: { ...perceivedNeeds( body ), ...Object.fromEntries( bodyKeyDefs().flatMap( ( k ) => k.felt ? [ [ k.id, k.felt( sim, body ) ] ] : [] ) ), health: Math.round( body.health ), feels: feeling( body.temperature ), states: sim.statesOf( body ).map( ( s ) => s.id ), bag: body.bag, load: tenth( weightOf( body.bag ) ), loadLimit: tenth( sim.loadLimit( body ) ), doing: body.action?.call ?? null },
 		can: [],
@@ -323,21 +318,15 @@ function perceivedNeeds( body: Villager ): Record<string, number> {
 const CHOOSE = { id: { type: 'text' } } as const;
 
 /** The tools of the entrance: the four actions, picking one of the options (`choose`), and the
- * mind's: speaking and reacting to what it heard (chat.ts), and those that change what it keeps
- * (mind.ts). */
+ * mind's: speaking (chat.ts), and those that change what it keeps (mind.ts). */
 export const TOOLS: ReadonlyMap<string, Pick<Tool, 'args' | 'mind'>> = new Map<string, Pick<Tool, 'args' | 'mind'>>( [
 	...ACTIONS,
 	[ 'choose', { args: CHOOSE } ],
-	[ 'say', say ],
-	[ 'react', reaction ],
-	[ 'write', write ],
-	[ 'intend', intend ],
-	[ 'disable', pooled( false, ( sim, body ) => poolRows( perceive( sim, body ) ) ) ],
-	[ 'enable', pooled( true, ( sim, body ) => poolRows( perceive( sim, body ) ) ) ],
-	[ 'diary', diary ],
-	[ 'merge', merge ],
-	// (what may be noted: the player, and the contents of the pool but oneself)
-	[ 'note', note( ( sim, body ) => new Set( [ PLAYER, ...[ ...poolRows( perceive( sim, body ) ) ].filter( ( row ) => ! row.includes( ' ' ) && row !== 'self' ) ] ) ) ],
+	[ 'speak', speak ],
+	[ 'plan', plan ],
+	[ 'self_add', selfAdd ],
+	[ 'self_change', selfChange ],
+	[ 'want', want ],
 ] );
 
 /** The entrance: calls for an islander (by id), checked and run one by one, in order; each refused

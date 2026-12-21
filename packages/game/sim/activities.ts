@@ -18,9 +18,6 @@ import type { ActionResult, ActivityState, Items, Villager } from './types.ts';
 //
 // - What CAN be done now, never what should be: someone who is not hungry may eat. Each choice
 //   between things that differ is an entry of its own (which fire, which item).
-// - Only what the islander's action pool has open (types.ts Mind `disabled`): its mind may disable a
-//   row of a content, or a whole content, and enable it again (mind.ts). The pool itself is what
-//   each content offers at all (ActivityDef `pool`), as everyone knows the island.
 // - Nothing is left out for having failed: an option says only that it can be done now, reckoned
 //   from what the islander sees (a resource with nothing left, a store with no room, a bed someone
 //   sleeps in, a bag too full is no option). What only the doing finds out (someone took the last
@@ -69,27 +66,8 @@ export function activityId( does: string, args: Readonly<Record<string, string>>
 // every action there is something of to do now, as the islander knows it
 const there = ( p: Perception ): Choice[] => activityDefs().flatMap( ( def ) => def.list( p ).map( ( choice ) => ( { id: activityId( def.id, choice.args ), does: def.id, ...choice } ) ) );
 
-/** Whether a row of an islander's action pool is open to its body: neither the content nor that
- * kind of action of it is disabled (types.ts Mind `disabled`). */
-export const isEnabled = ( disabled: readonly string[], content: string, does: string ): boolean => ! disabled.includes( content ) && ! disabled.includes( `${ content } ${ does }` );
-
 /** The content an entry is about (registry.ts ActivityDef `content`). */
 export const contentOf = ( c: Pick<Choice, 'does' | 'args'> ): string => activityDef( c.does )!.content( c.args );
-
-/** Every row of an islander's action pool, from what it perceives: each content's key alone, and
- * each with a kind of action of it ('chest1 deposit'), as its mind names them (mind.ts). */
-export function poolRows( p: Perception ): Set<string> {
-
-	const rows = new Set<string>();
-	for ( const def of activityDefs() ) for ( const entry of def.pool?.( p ) ?? [] ) {
-
-		const content = def.content( entry.args );
-		rows.add( content ).add( `${ content } ${ def.id }` );
-
-	}
-	return rows;
-
-}
 
 // those with the one under way first, marked
 function withDoing( body: Villager, list: readonly Choice[] ): Choice[] {
@@ -104,7 +82,7 @@ function withDoing( body: Villager, list: readonly Choice[] ): Choice[] {
 /** What an islander can do now, from what it perceives (see the header). */
 export function choicesFor( _sim: Sim, body: Villager, p: Perception ): Choice[] {
 
-	return withDoing( body, there( p ).filter( ( c ) => isEnabled( body.mind.disabled, contentOf( c ), c.does ) ) );
+	return withDoing( body, there( p ) );
 
 }
 

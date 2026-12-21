@@ -17,13 +17,13 @@ import type { Vec2, Villager } from './types.ts';
 // What islanders see of one another, and that something was handed to them, reaches them as every
 // event does (senses.ts); nothing here needs the other's consent.
 //
-// What a person shows to anyone who sees them is their name, their age in whole years and what
-// they are doing (a `do` by its option, `go`, `wait`, or `walk` for a walk without an action), and
-// to someone near (senses.ts NEAR) what they could take one more of, as one sees full hands
-// (agent.ts `takes`: so handing them something is an option only where they can take one, and
-// the reading says only whether their hands are full); never their
-// needs, their bag or where they are. A body never stands at or sees itself
-// (places.ts `placesFor`).
+// What a person shows to anyone who sees them is their name, their sex, their age in whole years,
+// what they are doing (a `do` by its option, `go`, `wait`, or `walk` for a walk without an action),
+// the place they do it to (`at`: a `do`'s) and what they stand at (`beside`: agent.ts), and to
+// someone near (senses.ts NEAR) what they could take one more of, as one sees full hands (agent.ts
+// `takes`: so handing them something is an option only where they can take one, and the reading
+// says only whether their hands are full); never their needs or their bag. A body never stands at
+// or sees itself (places.ts `placesFor`).
 
 /** standing within this distance (m: a cell's centre from the person) is standing beside them */
 export const PERSON_REACH = 1.2;
@@ -40,6 +40,14 @@ function doingOf( v: Villager ): string | null {
 
 }
 
+// the place an option under way is done at, by its id; undefined for none
+function doneAt( v: Villager ): string | undefined {
+
+	const call = v.action?.call;
+	return call?.tool === 'do' ? ( call.args as DoArgs ).place : undefined;
+
+}
+
 /** A living islander as a place. */
 export function personPlace( sim: Sim, v: Villager ): Place {
 
@@ -50,7 +58,7 @@ export function personPlace( sim: Sim, v: Villager ): Place {
 		reaches: ( k ) => k >= 0 && planar( grid.centreX( k ) - p.x, grid.centreZ( k ) - p.z ) <= PERSON_REACH,
 		near: () => cellsWithin( grid, p, PERSON_REACH ),
 		distance: ( q ) => distance( q, p ),
-		shows: () => ( { name: v.name, age: Math.floor( ageOf( v, sim.state.systems.clock.tick ) ), doing: doingOf( v ) } ),
+		shows: () => ( { name: v.name, sex: v.sex, age: Math.floor( ageOf( v, sim.state.systems.clock.tick ) ), doing: doingOf( v ), at: doneAt( v ) } ),
 		moves: PERSON_REACH,
 		options: optionsAt( 'person', v ),
 	};

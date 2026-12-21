@@ -14,9 +14,7 @@ import type { Vec2, Villager, Wake } from './types.ts';
 //
 // - It is kept in their recent events (Villager.recent), oldest first, about a day of them
 //   (RECENT_STEPS): past that the oldest FORGET_AT_ONCE go together, so what is read begins the
-//   same from one time to the next (brain/Models.ts). The event is kept as it is, data alone. Once
-//   that is near (fewer than FORGET_AT_ONCE events away), which of them go next is perceived
-//   (`fadingOf`), so the mind may write down what it wants to keep; it has nobody think for it.
+//   same from one time to the next (brain/Models.ts). The event is kept as it is, data alone.
 // - Its body decides again (`decides`, Wake `due`; asked by Sim.ts) for everything of the world it
 //   perceives, one rule for all: what it sees (someone landed or died, a building built, one that
 //   runs on a supply started, running low or stopped), what it hears (words said to it, and words
@@ -25,7 +23,7 @@ import type { Vec2, Villager, Wake } from './types.ts';
 //   line (a state began or ended, a need fell to its critical line), its mind came back from
 //   thinking. The kinds kept and never asked about are named (KEPT_ONLY): what others do day to day
 //   with what is everyone's (put into or taken from a store, fuel put in, things brought to a site,
-//   a hand-over between others), a reaction, and what its own mind did, its words included. The
+//   a hand-over between others), and what its own mind did, its words included. The
 //   player's words go to its mind instead (chat.ts). Nothing polls: beside these, a body with
 //   nothing under way is asked (Sim.ts `wake`).
 //
@@ -33,7 +31,7 @@ import type { Vec2, Villager, Wake } from './types.ts';
 //
 // - `self`: it is the islander's own (`who`): their body, what they were doing, what their mind did.
 // - `given`: they are the one something was handed to.
-// - `heard`: words said or a reaction they heard (the event names who: chat.ts).
+// - `heard`: words said that they heard (the event names who: chat.ts).
 // - `seen`: within SIGHT of where it happened.
 // - `known`: by everyone: what the player marks and sets out.
 //
@@ -66,9 +64,9 @@ const OVERHEARD = true;
 type Sense = 'self' | 'given' | 'heard' | 'seen' | 'known';
 
 /** The kinds kept without the body deciding (see the header): what others do day to day with what
- * is everyone's (`outcome`, a hand-over between others: `gave` seen), a reaction, and what its own
+ * is everyone's (`outcome`, a hand-over between others: `gave` seen), and what its own
  * mind did (its own words: `decides`). */
-const KEPT_ONLY: ReadonlySet<SimEventKind> = new Set( [ 'outcome', 'reacted', 'unsaid', 'planned', 'wrote', 'pooled', 'jotted', 'merged', 'noted', 'unnoted', 'misnamed', 'overran' ] );
+const KEPT_ONLY: ReadonlySet<SimEventKind> = new Set( [ 'outcome', 'unsaid', 'planned', 'overran' ] );
 
 /** How each kind of event is perceived (see the header). A kind that reaches no islander is for the
  * player alone. */
@@ -80,7 +78,6 @@ const PERCEIVED: Readonly<Record<SimEventKind, readonly Sense[]>> = {
 	// (the speaker keeps its words as it says them, and those who heard them as they hear them)
 	said: [ 'self', 'heard' ],
 	unsaid: [ 'self' ],
-	reacted: [ 'self', 'heard' ],
 	voided: [],
 	woke: [],
 	gave: [ 'self', 'given', 'seen' ],
@@ -93,15 +90,10 @@ const PERCEIVED: Readonly<Record<SimEventKind, readonly Sense[]>> = {
 	low: [ 'seen' ],
 	finished: [ 'self' ],
 	planned: [ 'self' ],
-	wrote: [ 'self' ],
+	// (what it wrote of itself it reads as it now stands: brain/Reading.ts)
+	wrote: [],
 	overran: [ 'self' ],
 	thought: [ 'self' ],
-	pooled: [ 'self' ],
-	misnamed: [ 'self' ],
-	jotted: [ 'self' ],
-	merged: [ 'self' ],
-	noted: [ 'self' ],
-	unnoted: [ 'self' ],
 	// what an action is made of, and what it took from the land: it ends as a whole (`finished`)
 	chose: [],
 	began: [],
@@ -142,7 +134,7 @@ function senseOf( sim: Sim, v: Villager, e: SimEvent ): Sense | null {
 		if ( sense === 'self' && 'who' in e && e.who === v.id ) return sense;
 		if ( sense === 'given' && e.kind === 'gave' && e.to === v.id ) return sense;
 		if ( sense === 'known' ) return sense;
-		if ( sense === 'heard' && ( e.kind === 'said' || e.kind === 'reacted' ) && e.heard.includes( v.id ) ) return sense;
+		if ( sense === 'heard' && e.kind === 'said' && e.heard.includes( v.id ) ) return sense;
 		if ( sense === 'seen' && isAware( v ) ) {
 
 			const p = placeOf( sim, e );
@@ -235,15 +227,6 @@ function decides( v: Villager, e: SimEvent, sense: Sense ): boolean {
 function forget( v: Villager ): void {
 
 	if ( v.recent.length > RECENT_STEPS ) v.recent.splice( 0, v.recent.length - RECENT_STEPS + FORGET_AT_ONCE );
-
-}
-
-/** How many of the oldest of so many recent events go when they are next forgotten, once that is
- * near (fewer than FORGET_AT_ONCE events away); else 0. Told, never acted on: nothing here asks
- * anyone for it (brain/Reading.ts). */
-export function fadingOf( kept: number ): number {
-
-	return kept > RECENT_STEPS - FORGET_AT_ONCE ? FORGET_AT_ONCE + 1 : 0;
 
 }
 

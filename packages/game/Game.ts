@@ -780,7 +780,7 @@ export class Game {
 	 * agent's calls take: the debug panel's and the console's). Null when said, else why not. */
 	say( id: EntityId, words: string ): string | null {
 
-		const [ result ] = this.session.act( id, [ { tool: 'say', args: { to: 'all', words } } ] );
+		const [ result ] = this.session.act( id, [ { tool: 'speak', args: { to: 'all', words } } ] );
 		return result.ok ? null : result.reason;
 
 	}

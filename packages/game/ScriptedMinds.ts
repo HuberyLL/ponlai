@@ -6,14 +6,15 @@ import type { EntityId, Member } from './sim/types.ts';
 //
 // A development agent (the `scriptedMinds` URL option on a development or debug page: Game.ts), so
 // the interface that watches the islanders talk and think (ui/People.ts, ui/TalkLog.ts, the record)
-// can be built and judged without a language model. The body is the stand-in's (sim/standin.ts);
-// on top of it the body chooses to think at its first decision, then now and then, and always when
+// can be built and judged without a language model. The body is the stand-in's (sim/standin.ts); on
+// top of it the body chooses to think at its first decision, then now and then, and always when
 // someone spoke to it; its mind answers after a wait as a model's would: a line to someone in
-// earshot, to everyone near or to the player who spoke, a new intent, now and then a diary entry or
-// a reaction. Its words are placeholders, content like the debug panel's (what people say, not the
-// interface's words), drawn from what it perceives so two runs of one game say the same. It never
-// reaches a player's page: only the dev server's build reads the option and imports this module
-// (Game.ts, inside `import.meta.env.DEV`), so a player's build drops it (verify-live-minds, build).
+// earshot, to everyone near or to the player who spoke, a new plan, now and then a sentence of how
+// it sees itself. Its words are placeholders, content like the debug panel's (what people say, not
+// the interface's words), drawn from what it perceives so two runs of one game say the same. It
+// never reaches a player's page: only the dev server's build reads the option and imports this
+// module (Game.ts, inside `import.meta.env.DEV`), so a player's build drops it (verify-live-minds,
+// build).
 //
 // A capture that needs a given moment (words beside a thought, a crowd talking) cues what an
 // islander's next thought writes (`cue`, from the console: `__PONLAI__.game.sim.agent`) and has it
@@ -21,20 +22,20 @@ import type { EntityId, Member } from './sim/types.ts';
 
 const LINES = [
 	'我去灌木那边采些树枝，火堆快没柴了。', '箱子里还有椰子，渴了就去拿。', '你那边忙完了吗？过来搭把手。', '天快黑了，今晚我守着火。',
-	'石头够了，我先去歇一会儿。', '海边风大，别走太远。', '床的工地还缺原木，谁有空去看看？', '我刚喝过水，现在去采椰子。',
+	'石头够了，我先去歇一会儿。', '海边风大，别走太远。', '床的工地还缺木头，谁有空去看看？', '我刚喝过水，现在去采椰子。',
 	'你背得动吗？分我一半。', '火堆旁边暖和，晚上都过来睡吧。', '我先把这些树枝放进箱子里。', '明早我们一起去北边看看。',
 ];
 const REPLIES = [ '好，我这就去。', '知道了，等我做完手上的。', '行，你先去，我随后就到。', '我也正想说这个。', '不用，我自己拿得动。', '嗯，我记下了。', '那我去火堆那边。' ];
 const TO_PLAYER = [ '好的，岛主。', '明白，我马上去办。', '我这就去，岛主放心。', '岛主，箱子快满了，要不要再建一个？' ];
-const INTENTS = [
+const PLANS = [
 	'火堆最要紧，夜里不能灭。我先去灌木那里采树枝，背满了就送到火堆边添上；火烧旺了再去箱子旁歇一会儿，渴了就喝箱子里的椰子。',
 	'岛主要的箱子还缺树枝，我想先把它建起来。采够了就运送到工地，建好以后把身上多的椰子存进去，留着大家渴的时候喝。',
 	'今天累了，我想在火堆旁边休息，困了就睡。有人叫我就起来看看；夜里冷醒了先给火堆添加燃料，再接着睡。',
 	'北边的石堆还有石头，我想去看看。能采就采几块带回来放在火堆旁边，不够的话就先回来，别在外面待到天黑。',
 	'椰子快吃完了，我想多采一些存进箱子。每次背满就回来存一趟，箱子满了就停下，留出地方给别人放树枝。',
-	'床的工地缺原木，我去找有标记的松树砍伐。砍下来先放在工地旁边，等大家有空了一起运送，天黑前回到火堆边。',
+	'床的工地缺木头，我去找有标记的松树砍伐。砍下来先放在工地旁边，等大家有空了一起运送，天黑前回到火堆边。',
 ];
-const DIARY = [ '今天大家一起把火堆点起来了，晚上很暖和。', '箱子建好了，里面放了不少椰子。', '岛主让我去采树枝，我采了满满一背。' ];
+const SELF = [ '大家一起把火堆点起来了，我心里踏实。', '我肯干活，也愿意帮人。', '岛主让我做的事，我都放在心上。' ];
 
 // the game seconds a body waits after a thought before it may choose to think again of itself
 const QUIET = 1800;
@@ -87,19 +88,19 @@ export class ScriptedMinds extends StandInAgent {
 		if ( asked ) {
 
 			// (a line answered; not every one, so two who talk come to an end)
-			if ( asked.who === 'player' ) calls.push( { tool: 'say', args: { to: [ 'player' ], words: pick( TO_PLAYER, drawn( p, 'words' ) ) } } );
-			else if ( drawn( p, 'answer' ) < 0.25 ) calls.push( { tool: 'react', args: { to: asked.who, reaction: 'nod' } } );
-			else if ( drawn( p, 'answer' ) < 0.7 && p.earshot.includes( asked.who ) ) calls.push( { tool: 'say', args: { to: [ asked.who ], words: pick( REPLIES, drawn( p, 'words' ) ) } } );
+			if ( asked.who === 'player' ) calls.push( { tool: 'speak', args: { to: [ 'player' ], words: pick( TO_PLAYER, drawn( p, 'words' ) ) } } );
+			else if ( drawn( p, 'answer' ) < 0.7 && p.earshot.includes( asked.who ) ) calls.push( { tool: 'speak', args: { to: [ asked.who ], words: pick( REPLIES, drawn( p, 'words' ) ) } } );
 
 		} else if ( p.earshot.length > 0 && drawn( p, 'speak' ) < 0.75 ) {
 
 			const to: Member[] | 'all' = p.earshot.length > 2 && drawn( p, 'all' ) < 0.4 ? 'all' : [ pick( p.earshot, drawn( p, 'to' ) ) ];
-			calls.push( { tool: 'say', args: { to, words: pick( LINES, drawn( p, 'words' ) ) } } );
+			calls.push( { tool: 'speak', args: { to, words: pick( LINES, drawn( p, 'words' ) ) } } );
 
 		}
-		const intent = pick( INTENTS, drawn( p, 'intent' ) );
-		if ( intent !== p.mind.intent && drawn( p, 'intend' ) < 0.7 ) calls.push( { tool: 'intend', args: { text: intent } } );
-		if ( drawn( p, 'diary' ) < 0.12 ) calls.push( { tool: 'diary', args: { text: pick( DIARY, drawn( p, 'entry' ) ) } } );
+		const plan = pick( PLANS, drawn( p, 'plan' ) );
+		if ( plan !== p.mind.plan && drawn( p, 'planned' ) < 0.7 ) calls.push( { tool: 'plan', args: { text: plan } } );
+		const saw = pick( SELF, drawn( p, 'saw' ) );
+		if ( ! p.mind.self.includes( saw ) && drawn( p, 'self' ) < 0.12 ) calls.push( { tool: 'self_add', args: { text: saw } } );
 		// (as long as a model takes: two to four seconds)
 		return new Promise( ( resolve ) => setTimeout( () => resolve( calls ), 2000 + 2000 * drawn( p, 'late' ) ) );
 
