@@ -33,7 +33,8 @@
 //   is never among those near him nor among those who hear him, and is never he or she; who does
 //   the same in the same place is told together; his body is five rows, each time all of them, and
 //   what he carries tells room for one more exactly where he could take one more; a fire, a store,
-//   a site and a mark each have their sentence for how they stand.
+//   a site and a mark each have their sentence for how they stand, sites that stand the same one
+//   sentence with how many they are.
 // - back: every option the body may answer with is told apart from the others and comes back as the
 //   game's own id; whom the brain speaks to, everyone among them, comes back as the game's own; a
 //   name made up goes through and is refused; one far off is named all the same; a call of a tool
@@ -111,6 +112,7 @@ const FAULTS = [
 	[ 'now', 'sim/content/carrying.ts', 'Math.floor( ( p.body.loadLimit - p.body.load - MARGIN ) / weightOfKind( item ) )', 'Math.floor( p.body.loadLimit / weightOfKind( item ) )', /room for one more/ ],
 	[ 'now', 'brain/Reading.ts', 'hours < 1 ? this.say( \'now.fireShort\', { place } ) :', '', /not an hour/ ],
 	[ 'now', 'brain/Reading.ts', 'under( FULL, 1 - room / buildingKind( s.kind )!.capacity! )', '\'plenty\'', /more than half full/ ],
+	[ 'now', 'brain/Reading.ts', 'if ( same ) same.n ++;\n				else ', '', /sites that stand the same/ ],
 	[ 'now', 'brain/Reading.ts', 'w.construction > 0 ? \'begun\' : \'ready\'', '\'ready\'', /a site begun/ ],
 	[ 'now', 'brain/Reading.ts', 'n > 1 ? \'many.\' : \'\'', '\'\'', /marks on several/ ],
 	[ 'back', 'brain/Reading.ts', 'for ( let n = 2; named.has( name ); n ++ ) name = this.say( \'another\', { name: own, n } );', '', /told apart/ ],
@@ -291,7 +293,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 			}
 			assert.ok( uses.length > 0, 'something answers a need' );
 			for ( const { of, own } of r.yieldsOf() ) for ( const key of [ `thing.${ of }`, `marked.${ of }`, `markedNth.${ of }`, `others.${ of }.one`, `others.${ of }.many`, `asks.${ of }`, `asks.many.${ of }`, ...own ? [ `bare.${ of }`, `spent.${ of }` ] : [] ] ) has( key );
-			for ( const { id } of r.buildingKinds() ) for ( const key of [ 'do', 'doing', 'done', 'a', 'nth' ] ) has( `make.${ id }.${ key }` );
+			for ( const { id } of r.buildingKinds() ) for ( const key of [ 'do', 'doing', 'done', 'a', 'nth', 'many', 'each' ] ) has( `make.${ id }.${ key }` );
 			for ( const id of r.ATTRIBUTES ) for ( const grade of [ 'most', 'more', 'less', 'least' ] ) {
 
 				has( `build.${ id }.${ grade }` );
@@ -496,6 +498,18 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		has( now(), `${ player }想搭一张床，料齐了，还没人动手。`, 'a site with all of it there' );
 		bed.worked = r.buildingKind( 'bed' ).work / 2;
 		has( now(), `${ player }想搭一张床，料齐了，还没搭好。`, 'a site begun' );
+		// several that stand the same are one sentence with how many, those that do not each their own
+		const { id: other } = placeFirst( sim, 'bed' ), twin = sim.state.buildings.find( ( x ) => x.id === other ), beds = () => now().filter( ( line ) => line.startsWith( `${ player }想` ) && line.includes( '床' ) );
+		assert.equal( beds().length, 2, 'sites that stand otherwise are told each on its own' );
+		supply( sim, twin.id );
+		twin.worked = bed.worked;
+		assert.deepEqual( beds(), [ `${ player }想搭2张床，料都齐了，都还没搭好。` ], 'sites that stand the same are told together' );
+		bed.worked = twin.worked = 0;
+		assert.deepEqual( beds(), [ `${ player }想搭2张床，料都齐了，还没人动手。` ], 'sites that stand the same are told together' );
+		bed.items = {};
+		twin.items = {};
+		const [ lacking, ...more ] = beds();
+		assert.ok( more.length === 0 && /想搭2张床，地方都划好了，每张还缺.+。$/.test( lacking ), `sites that stand the same are told together (${ [ lacking, ...more ].join( ' / ' ) })` );
 		// marks
 		const pines = sim.resources.list.filter( ( x ) => x.kind === 'pine' );
 		r.mark( sim, pines[ 0 ].id );

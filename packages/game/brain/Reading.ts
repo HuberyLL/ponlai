@@ -574,15 +574,29 @@ class Telling {
 
 	}
 
-	// what the player wants built and what the player marked, a line each
+	// what the player wants built and what the player marked, a line each; sites that would read the
+	// same are one line with how many they are
 	private wants(): string[] {
 
 		const { work, called: { player } } = this.p, out: string[] = [], marks = new Map<string, number>();
+		const sites = new Map<string, { at: number; n: number; how: string; kind: string; items: string }>();
 		for ( const w of work ) {
 
-			if ( w.construction !== undefined ) out.push( this.say( `now.site.${ w.needs ? 'needs' : w.construction > 0 ? 'begun' : 'ready' }`, { player, ...this.make( w.kind ), items: this.some( w.needs ?? {} ) } ) );
-			else if ( this.isResource( w.place ) ) marks.set( w.kind, ( marks.get( w.kind ) ?? 0 ) + 1 );
+			if ( w.construction !== undefined ) {
+
+				const { kind } = w, how = w.needs ? 'needs' : w.construction > 0 ? 'begun' : 'ready', items = this.some( w.needs ?? {} );
+				const one = this.say( `now.site.${ how }`, { player, ...this.make( kind ), items } ), same = sites.get( one );
+				if ( same ) same.n ++;
+				else sites.set( one, { at: out.push( one ) - 1, n: 1, how, kind, items } );
+
+			} else if ( this.isResource( w.place ) ) marks.set( w.kind, ( marks.get( w.kind ) ?? 0 ) + 1 );
 			else out.push( this.say( `asks.${ w.action }`, { player, place: this.thing( w.place ) } ) );
+
+		}
+		for ( const { at, n, how, kind, items } of sites.values() ) if ( n > 1 ) {
+
+			const row = this.makeRow( kind ), make = this.make( kind );
+			out[ at ] = this.say( `now.sites.${ how }`, { player, ...make, many: this.say( `${ row }.many`, { n, name: make.name } ), each: this.say( `${ row }.each` ), items } );
 
 		}
 		for ( const [ kind, n ] of marks ) out.push( this.say( `asks.${ n > 1 ? 'many.' : '' }${ kind }`, { player, n } ) );
