@@ -31,8 +31,8 @@
 //   time it began; what could not be done with why, what was left off halfway; a line reads the same
 //   whatever he holds when he reads it.
 // - strangers: someone whose name an islander does not know is told of by what shows, in full where
-//   the page first tells of them, from its top, and short after that; once he knows the name, what
-//   happened before reads by it too.
+//   what he remembers, perceives or has just seen first tells of them, in that order, and short
+//   after that; once he knows the name, what happened before reads by it too.
 // - world: the sky and the wind shown turning, each told once, as it turned, to who is awake;
 //   someone out of sight for half a day who walks back into it, and nobody else.
 // - old: a memory that is full has its oldest lines told again by the brain, apart from any thought:
@@ -274,7 +274,8 @@ const parts = {
 			sim.step( 60 );
 			step( 20 + n );
 			const p = read();
-			asked.push( { kept: p.kept, ...told( p ) } );
+			// (a memory with nothing in it is one block that says so, and no beginning yet)
+			asked.push( { kept: told( p ).memory.length > 0 ? p.kept : [], ...told( p ) } );
 			await ask();
 			// (a step ends while it thinks, right after one it has read)
 			step( 100 + n );

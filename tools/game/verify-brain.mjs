@@ -20,8 +20,10 @@
 // - words: each registered need, state, cause of death, item, attribute, building, resource and
 //   kind of action has its words in each language, an action as one that can be done, one gone on
 //   with and one he is doing.
-// - page: the brain reads its six things under their titles in their order and nothing before them,
-//   each told as empty with nothing in it; what he can do as a list, a line each; the five tools and no
+// - page: the brain reads its six things under their titles in their order and nothing before them:
+//   what he remembers apart and first, then himself, his dream, today's plan, what he can do and
+//   what he perceives, then the news; each told as empty with nothing in it, his memory too, as a
+//   block of its own; what he can do as a list, a line each; the five tools and no
 //   other, each by its own words, the same for everyone; DeepSeek's models alone are told to write
 //   the plan as one paragraph, and read nothing else of their own; who he is a row each, then what he is good
 //   and bad at in one sentence, which is told first of how he sees himself, changes as he ages and
@@ -64,9 +66,11 @@
 // - keys: a key is in its request's header and nowhere else: in no answer, no error, nothing told to
 //   a recording, for each vendor and whatever the vendor's refusal quotes. DeepSeek's models are
 //   asked to think, as much as they do by themselves, and the others little; what they thought is
-//   neither told nor kept. An answer that broke off is a failure that waiting may mend. What a waking reads begins
+//   neither told nor kept. An answer that broke off is a failure that waiting may mend. What he remembers is put
+//   to every vendor's model as the system's words and the rest as the user's, word for word, and a
+//   question with no memory of its own as the user's alone. What a waking reads begins
 //   the same from one moment to another, its beginnings marked for the vendor that has to be told,
-//   and no word of ours stands before it.
+//   which alone reads them a block a line, and no word of ours stands before it.
 // - server: the development server's side (brain/Server.ts) refuses a request without the page's
 //   header or from another origin (another port of this machine too), refuses every question once
 //   what was asked costs its spending limit (and the page's client is told the limit), tells what there are keys for by name alone, answers with what each question cost, never
@@ -106,7 +110,10 @@ const FAULTS = [
 	[ 'reading', 'brain/Reading.ts', 'return this.say( `${ this.makeRow( kind ) }.nth`, { n, name: this.buildingName( kind ) } );', 'return this.words.t( \'build.copy\', { name: this.buildingName( kind ), n } );', /by a number after the name/ ],
 	[ 'words', 'sim/content/condition.ts', 'id: \'chilled\'', 'id: \'clammy\'', /no words for/ ],
 	[ 'words', 'sim/content/actions.ts', 'id: \'unload\', args: [ \'item\' ],', 'id: \'drop\', args: [ \'item\' ],', /no words for/ ],
-	[ 'page', 'brain/Reading.ts', '( [ \'now\', \'actions\', \'self\', \'dream\', \'plan\' ] as const )', '( [ \'now\', \'self\', \'actions\', \'dream\', \'plan\' ] as const )', /in their order/ ],
+	[ 'page', 'brain/Reading.ts', '( [ \'self\', \'dream\', \'plan\', \'actions\', \'now\' ] as const )', '( [ \'self\', \'dream\', \'plan\', \'now\', \'actions\' ] as const )', /in their order/ ],
+	[ 'page', 'brain/Reading.ts', '( [ \'self\', \'dream\', \'plan\', \'actions\', \'now\' ] as const )', '( [ \'now\', \'actions\', \'self\', \'dream\', \'plan\' ] as const )', /in their order/ ],
+	[ 'page', 'brain/Reading.ts', '		if ( kept.length === 0 ) kept.push( t.say( \'empty\' ) );\n', '', /a block that says so/ ],
+	[ 'page', 'brain/Reading.ts', '			prompt: [\n', '			prompt: [ column( \'memory\', t.say( \'empty\' ) ),\n', /stands apart/ ],
 	[ 'page', 'brain/Reading.ts', 'dream: mind.dream || empty', 'dream: mind.dream', /told as empty/ ],
 	[ 'page', 'brain/Reading.ts', '[ ...this.options().named.keys() ].join( \'\\n\' )', '[ ...this.options().named.keys() ].join( \'、\' )', /a line each/ ],
 	[ 'page', 'brain/Reading.ts', '		want: tool( say( \'want\' ), { text: text() } ),', '		want: tool( say( \'want\' ), { text: text() } ), choose: tool( \'\', {} ),', /five tools/ ],
@@ -181,7 +188,11 @@ const FAULTS = [
 	[ 'asking', 'brain/Brain.ts', 'this.failures.delete( model );', '', /forgiven/ ],
 	[ 'keys', 'brain/Reading.ts', 'speak: tool( say( \'speak\' ), {', 'speak: tool( t.now(), {', /begins the same/ ],
 	[ 'keys', 'brain/Models.ts', 'kept.length - 1 - LOOK_BACK, ', '', /marked to be kept/ ],
-	[ 'keys', 'brain/Models.ts', 'text, ...marked.has( i ) && KEPT', 'text', /marked to be kept/ ],
+	[ 'keys', 'brain/Models.ts', 'content, ...marked.has( i ) && KEPT', 'content', /marked to be kept/ ],
+	[ 'keys', 'brain/Models.ts', 'IN_BLOCKS: readonly Vendor[] = [ \'anthropic\' ]', 'IN_BLOCKS: readonly Vendor[] = []', /the vendor that has to be told/ ],
+	[ 'keys', 'brain/Models.ts', 'IN_BLOCKS: readonly Vendor[] = [ \'anthropic\' ]', 'IN_BLOCKS: readonly Vendor[] = [ \'anthropic\', \'deepseek\' ]', /the system\'s words/ ],
+	[ 'keys', 'brain/Models.ts', 'instructions: first, messages: [ { role: \'user\', content: prompt } ],', 'messages: [ { role: \'user\', content: kept.join( \'\' ) + prompt } ],', /the system\'s words/ ],
+	[ 'keys', 'brain/Models.ts', ': kept.length > 0 ? [ { role: \'system\' as const, content: kept.join( \'\' ) } ] : [];', ': [ { role: \'system\' as const, content: kept.join( \'\' ) } ];', /the user\'s alone/ ],
 	[ 'keys', 'brain/Models.ts', ', baseURL: ADDRESSES.anthropic', '', /a key goes to elsewhere/ ],
 	[ 'keys', 'brain/Models.ts', '{ thinking: { type: \'enabled\' as const } }', '{ thinking: { type: \'disabled\' as const } }', /asked to think/ ],
 	[ 'keys', 'brain/Models.ts', '...THINKING[ named.vendor ],', '...THINKING[ named.vendor ], reasoning: \'low\' as const,', /as much as it does by itself/ ],
@@ -223,10 +234,13 @@ function story( r, language ) {
 
 }
 
-/** the lines of what the brain reads under a title, null where there is no such part */
-function section( r, { kept, prompt }, title, language = 'zh-CN' ) {
+/** all the brain reads, from the top: what he remembers, then the rest */
+const pageOf = ( { kept, prompt } ) => `${ kept.join( '' ) }\n${ prompt }`;
 
-	const head = `# ${ r.wordsIn( language ).lookup( `islander.title.${ title }` ) }\n\n`, all = `${ kept.join( '' ) }${ prompt }`, at = all.indexOf( head );
+/** the lines of what the brain reads under a title, null where there is no such part */
+function section( r, w, title, language = 'zh-CN' ) {
+
+	const head = `# ${ r.wordsIn( language ).lookup( `islander.title.${ title }` ) }\n\n`, all = pageOf( w ), at = all.indexOf( head );
 	return at < 0 ? null : all.slice( at + head.length ).split( '\n\n# ' )[ 0 ].trim().split( '\n' );
 
 }
@@ -369,13 +383,15 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 
 		const { sim } = story( r, 'zh-CN' ), [ a ] = sim.state.villagers, { lookup } = r.wordsIn( 'zh-CN' ), say = ( key, values ) => lookup( `islander.${ key }`, '', values );
 		const read = ( p = r.perceive( sim, a ) ) => r.wordsReading.write( p ), empty = [ say( 'empty' ) ];
-		const TITLES = [ 'memory', 'now', 'actions', 'self', 'dream', 'plan', 'news' ];
-		const titles = ( w ) => [ ...`${ w.kept.join( '' ) }${ w.prompt }`.matchAll( /^# (.+)$/gm ) ].map( ( m ) => m[ 1 ] );
+		const TITLES = [ 'memory', 'self', 'dream', 'plan', 'actions', 'now', 'news' ];
+		const titlesIn = ( text ) => [ ...text.matchAll( /^# (.+)$/gm ) ].map( ( m ) => m[ 1 ] ), titles = ( w ) => titlesIn( pageOf( w ) );
 		// nothing remembered, nothing written: each thing told as empty, no news
 		a.recent = [];
 		const bare = read();
+		assert.deepEqual( bare.kept, [ `# ${ say( 'title.memory' ) }\n\n${ say( 'empty' ) }\n` ], 'his memory with nothing in it is a block that says so' );
+		assert.deepEqual( [ titlesIn( bare.kept.join( '' ) ), titlesIn( bare.prompt ).includes( say( 'title.memory' ) ) ], [ [ say( 'title.memory' ) ], false ], 'what he remembers stands apart from the rest' );
 		assert.deepEqual( titles( bare ), TITLES.slice( 0, 6 ).map( ( id ) => say( `title.${ id }` ) ), 'the six things in their order, and no news with nothing new' );
-		assert.ok( `${ bare.kept.join( '' ) }${ bare.prompt }`.startsWith( `# ${ say( 'title.memory' ) }\n` ), 'nothing stands before them' );
+		assert.ok( pageOf( bare ).startsWith( `# ${ say( 'title.memory' ) }\n` ), 'nothing stands before them' );
 		for ( const id of [ 'memory', 'dream', 'plan' ] ) assert.deepEqual( section( r, bare, id ), empty, `${ id } with nothing in it is told as empty` );
 		// something in each
 		Object.assign( a.mind, { dream: '去看看海那边。', plan: '先捡树枝。', self: [ '我怕黑。' ] } );
@@ -384,6 +400,8 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		sim.emit( { kind: 'landed', tick: sim.state.systems.clock.tick, who: sim.state.villagers[ 2 ].id } );
 		const full = read();
 		assert.deepEqual( titles( full ), TITLES.map( ( id ) => say( `title.${ id }` ) ), 'the six things in their order, then the news' );
+		assert.deepEqual( [ titlesIn( full.kept.join( '' ) ), titlesIn( full.prompt ) ], [ [ say( 'title.memory' ) ], TITLES.slice( 1 ).map( ( id ) => say( `title.${ id }` ) ) ], 'what he remembers stands apart from the rest' );
+		assert.ok( ! full.kept.join( '' ).includes( say( 'empty' ) ), 'and says nothing of being empty with something in it' );
 		assert.deepEqual( [ section( r, full, 'dream' ), section( r, full, 'plan' ) ], [ [ a.mind.dream ], [ a.mind.plan ] ], 'the dream and the plan word for word' );
 		// what he can do, a line each
 		const options = Object.keys( r.wordsReading.decide( r.perceive( sim, a ) ).request.questions.next.criteria ).slice( 0, - 1 ), can = section( r, full, 'actions' );
@@ -1039,8 +1057,8 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		const body = JSON.parse( sent ), [ , , last ] = told.at( - 1 );
 		assert.deepEqual( body.thinking, { type: 'enabled' }, 'DeepSeek\'s model is asked to think' );
 		assert.ok( ! ( 'reasoning_effort' in body ), 'as much as it does by itself' );
-		assert.ok( body.messages.length === 1 && body.messages[ 0 ].role === 'user' && ! JSON.stringify( body.messages ).includes( 'reasoning_content' ), 'one message, with no turn of the model\'s before it whose thinking it would want back' );
-		assert.equal( body.messages[ 0 ].content, ( ( w ) => w.kept.join( '' ) + w.prompt )( r.wordsReading.write( p ) ), 'the page as one text, word for word' );
+		assert.ok( ! body.messages.some( ( m ) => m.role !== 'system' && m.role !== 'user' ) && ! JSON.stringify( body.messages ).includes( 'reasoning_content' ), 'no turn of the model\'s whose thinking it would want back' );
+		assert.deepEqual( body.messages, ( ( w ) => [ { role: 'system', content: w.kept.join( '' ) }, { role: 'user', content: w.prompt } ] )( r.wordsReading.write( p ) ), 'what he remembers is the system\'s words, as one text, and the rest the user\'s, word for word' );
 		assert.deepEqual( last.usage, { input: 40, cached: 60, stored: 0, output: 30 }, 'what it read afresh, what from the cache, and what it wrote, its thinking included' );
 		assert.ok( last.said.text === 'aside' && ! JSON.stringify( last ).includes( 'THOUGHT' ), 'what it thought is not kept' );
 		// an answer that broke off: before a call was whole, a failure; after one, that call is made
@@ -1070,11 +1088,33 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		const beginning = async ( seen ) => {
 
 			await brain.think( { ...seen, mind: { ...seen.mind, model: 'anthropic:claude-haiku-5-5' } }, a.id );
-			const { tools, system, messages } = JSON.parse( sent ), blocks = messages[ 0 ].content;
-			assert.ok( system === undefined && messages.length === 1 && blocks[ 0 ].text.startsWith( '# ' ), 'no word of ours stands before his page' );
+			const { tools, system: blocks, messages } = JSON.parse( sent ), kept = r.wordsReading.write( seen ).kept;
+			assert.ok( blocks[ 0 ].text.startsWith( '# ' ) && messages.length === 1 && messages[ 0 ].content.length === 1 && messages[ 0 ].content[ 0 ].text.startsWith( '# ' ), 'no word of ours stands before his page' );
+			assert.deepEqual( blocks.map( ( x ) => x.text ), kept, 'the vendor that has to be told reads what he remembers a block a line' );
+			assert.ok( ! JSON.stringify( messages ).includes( 'cache_control' ), 'what changes is not marked to be kept' );
 			return { text: JSON.stringify( [ tools, blocks[ 0 ] ] ), marks: blocks.map( ( x, i ) => x.cache_control?.type ? i : null ).filter( ( i ) => i !== null ), last: blocks.length - 1 };
 
 		};
+		assert.ok( r.wordsReading.write( r.perceive( sim, a ) ).kept.length > 20, 'a memory of many lines' );
+		// every vendor alike; and a question with no memory of its own (the retelling) is the user's alone
+		const grown = r.wordsReading.write( r.perceive( sim, a ) ), alone = { tools: {}, kept: [], prompt: 'x' };
+		const put = async ( model, request ) => {
+
+			await write( { model, ...request } ).catch( () => null );
+			const { system, systemInstruction, messages, input, contents } = JSON.parse( sent ), all = messages ?? input ?? contents, text = ( x ) => typeof x === 'string' ? x : x.map( ( part ) => part.text ).join( '' );
+			const first = system ?? systemInstruction?.parts ?? all.filter( ( m ) => m.role !== 'user' ).map( ( m ) => ( { text: text( m.content ) } ) );
+			return { system: first.map( ( part ) => part.text ), user: all.filter( ( m ) => m.role === 'user' ).map( ( m ) => text( m.content ?? m.parts ) ) };
+
+		};
+		const answered = reply;
+		reply = null;
+		for ( const model of [ 'openai:m', 'anthropic:claude-haiku-5-5', 'google:m', DEEPSEEK ] ) {
+
+			assert.deepEqual( await put( model, grown ), { system: model.startsWith( 'anthropic:' ) ? grown.kept : [ grown.kept.join( '' ) ], user: [ grown.prompt ] }, `what he remembers is the system's words, as one text but for the vendor that has to be told, and the rest the user's (${ model })` );
+			assert.deepEqual( await put( model, alone ), { system: [], user: [ 'x' ] }, `a question with no memory of its own is the user's alone (${ model })` );
+
+		}
+		reply = answered;
 		const before = await beginning( r.perceive( sim, a ) );
 		a.bag = { branch: 3 };
 		a.needs.hydration = 20;
@@ -1082,7 +1122,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		a.pos = { x: a.pos.x + 30, z: a.pos.z };
 		const after = await beginning( r.perceive( sim, a ) );
 		assert.equal( after.text, before.text, 'what a waking reads begins the same from one moment to another' );
-		assert.deepEqual( after.marks, [ after.last - 16, after.last - 1 ], 'what stays the same is marked to be kept, and what changes is not' );
+		assert.deepEqual( after.marks, [ after.last - 15, after.last ], 'what stays the same is marked to be kept: its last block and one far enough before it' );
 		assert.ok( ! JSON.stringify( told ).includes( KEY ), 'a recording holds the key' );
 		return 'the decision model and four vendors, each refused twice and cut off once, quoting the key';
 

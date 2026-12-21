@@ -14,9 +14,11 @@ import type { Vendor, Write } from './Waking.ts';
 // to every vendor alike. A model is named by its vendor and its own name (Waking.ts, which holds
 // the names and what a waking reads and gives, for this client and the page's alike).
 //
-// - A waking is one request: what the islander reads (`kept`, `prompt`), as one message, and the
-//   tools he may use. It comes back as the calls he made, to be acted on by the game (sim/agent.ts
-//   `act`), never carried out here, and whatever he wrote beside them.
+// - A waking is one request: what the islander reads, as two messages, and the tools he may use.
+//   What he remembers (`kept`) is the system's, and the rest (`prompt`) the user's, for every
+//   vendor alike; with nothing in `kept` there is the user's message alone. It comes back as the
+//   calls he made, to be acted on by the game (sim/agent.ts `act`), never carried out here, and
+//   whatever he wrote beside them.
 // - The network and the keys come in from outside. A key goes to its vendor's client and nowhere
 //   else: each vendor's address is written here (ADDRESSES), since the library would otherwise take
 //   one from the environment; an error is told as ModelError.ts tells it.
@@ -36,10 +38,11 @@ import type { Vendor, Write } from './Waking.ts';
 //   https://platform.claude.com/docs/en/build-with-claude/prompt-caching), at most four places, and
 //   it finds one kept before only at a block boundary within twenty blocks of a mark. So the page
 //   goes from `kept`, each islander's own beginning that only grows (what he remembers, a block a
-//   line), with a mark on its last block and on the one LOOK_BACK before it, so a waking after many
-//   lines heard still finds the last one kept, to `prompt`, what changes each time. The tools come
-//   before both, too few words to be kept by themselves. It keeps a beginning for five minutes from
-//   when it was last read.
+//   line), to `prompt`, what changes each time. Anthropic reads `kept` as the system's blocks, a
+//   line each (IN_BLOCKS), with a mark on the last and on the one LOOK_BACK before it, so a waking
+//   after many lines heard still finds the last one kept; the others read it as one text. The
+//   tools come before both, too few words to be kept by themselves. It keeps a beginning for five
+//   minutes from when it was last read.
 //
 // It runs where the keys are: in node (a tool, or the development server that asks for the page:
 // Server.ts), never in the page, so the libraries it loads are among the
@@ -55,6 +58,9 @@ const THINKING = { openai: LITTLE, anthropic: LITTLE, google: LITTLE, deepseek: 
 const KEPT = { providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' as const } } } };
 /** how many blocks before the last of `kept` its first mark stands: a vendor looks back twenty */
 const LOOK_BACK = 15;
+/** the vendors that read `kept` block by block, having to be told where a beginning ends; the
+ * others read it as one text */
+const IN_BLOCKS: readonly Vendor[] = [ 'anthropic' ];
 /** the most a waking writes, thinking included (tokens) */
 const WRITES_MOST = 6000;
 /** how long a waking may take (ms) */
@@ -79,12 +85,14 @@ export function models( { keys, fetch }: { keys: Partial<Record<Vendor, string>>
 		const offered: ToolSet = {};
 		for ( const name in tools ) offered[ name ] = tool( { description: tools[ name ].description, inputSchema: jsonSchema( tools[ name ].schema ) } );
 		const marked = new Set( [ kept.length - 1 - LOOK_BACK, kept.length - 1 ] );
-		const blocks = [ ...kept.map( ( text, i ) => ( { type: 'text' as const, text, ...marked.has( i ) && KEPT } ) ), { type: 'text' as const, text: prompt } ];
+		// (his beginning: a block a message for the vendors told where to keep, one text for the others)
+		const first = IN_BLOCKS.includes( named.vendor ) ? kept.map( ( content, i ) => ( { role: 'system' as const, content, ...marked.has( i ) && KEPT } ) )
+			: kept.length > 0 ? [ { role: 'system' as const, content: kept.join( '' ) } ] : [];
 		try {
 
 			const { toolCalls, text, usage, finishReason } = await generateText( {
 				model: of( named.model ), tools: offered, ...THINKING[ named.vendor ],
-				messages: [ { role: 'user', content: blocks } ],
+				instructions: first, messages: [ { role: 'user', content: prompt } ],
 				maxOutputTokens: WRITES_MOST, maxRetries: 0, abortSignal: AbortSignal.timeout( PATIENCE ),
 			} );
 			if ( finishReason === 'error' || finishReason === 'length' && ! toolCalls.some( ( call ) => ! call.invalid ) ) throw new ModelError( model, null, 'the answer broke off' );

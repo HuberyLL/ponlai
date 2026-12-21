@@ -36,12 +36,14 @@ import type { ToolText } from './Waking.ts';
 // they wrote themselves, with the assistant's framing taken away). Nothing tells him how to speak,
 // what he is a part of or what to do.
 //
-// - The brain reads six things under their titles, and nothing before them: his memory, what he
-//   perceives now, what he can do now, himself, his dream, today's plan; then what has just
-//   happened (`news`), left out when nothing has. They stand from what stays the same to what
-//   changes most, so a vendor keeps the beginning (Models.ts): the memory only grows, a line a
-//   block (`kept`), after the days grown old as he retold them, and the rest is new each time
-//   (`prompt`). A thing with nothing in it says so.
+// - The brain reads six things under their titles, and nothing before them: his memory; then
+//   himself, his dream, today's plan, what he can do now and what he perceives now; then what has
+//   just happened (`news`), left out when nothing has. The memory stands first and apart from the
+//   rest (`kept`: Models.ts puts it to the model as the system's words, the rest as the user's): it
+//   only grows, a line a block, after the days grown old as he retold them, so a vendor keeps the
+//   beginning. The rest is new each time (`prompt`), and what he perceives stands next to what has
+//   just happened: a model speaks most of what it read last, and what it gets wrong is mostly what
+//   it perceives. A thing with nothing in it says so.
 // - The memory goes up to what he had read when he last thought, and `news` is what came since
 //   (events.ts `thought`, `unread`), so a thought reads what the last one did not. What makes a line
 //   of either, and what is told together: Remembering.ts.
@@ -765,7 +767,8 @@ export class Telling {
 	pages(): MindPages & { news: string[]; earlier: string } {
 
 		const { mind } = this.p, empty = this.say( 'empty' );
-		// (told in the order they are read in)
+		// (told in the order they are read in, but for what he can do, read before what he perceives,
+		// which names a stranger by the short words whatever was told before)
 		const { earlier, memory, news } = new Remembering( this ).remembered(), now = this.now();
 		return { earlier, memory, now, news: news(), actions: this.actions(), self: this.self(), dream: mind.dream || empty, plan: mind.plan || empty };
 
@@ -827,14 +830,15 @@ export const wordsReading: Reading = {
 	write( p, model ) {
 
 		const t = new Telling( p ), { earlier, memory, news, ...page } = t.pages(), column = ( key: string, text: string ) => columnOf( t, key, text );
-		// (the days grown old a block, then a line each: a blank line stands between them)
+		// (the days grown old a block, then a line each: a blank line stands between them; with nothing
+		// remembered, one block that says so)
 		const kept = [ ...earlier ? [ memory.length > 0 ? `${ earlier }\n` : earlier ] : [], ...memory ];
+		if ( kept.length === 0 ) kept.push( t.say( 'empty' ) );
 		return {
 			tools: tools( t, model ),
 			kept: kept.map( ( line, i ) => i === 0 ? column( 'memory', line ) : `${ line }\n` ),
 			prompt: [
-				...kept.length === 0 ? [ column( 'memory', t.say( 'empty' ) ) ] : [ '' ],
-				...( [ 'now', 'actions', 'self', 'dream', 'plan' ] as const ).map( ( key ) => column( key, page[ key ] ) ),
+				...( [ 'self', 'dream', 'plan', 'actions', 'now' ] as const ).map( ( key ) => column( key, page[ key ] ) ),
 				...news.length > 0 ? [ column( 'news', news.join( '\n' ) ) ] : [],
 			].join( '\n' ),
 		};
