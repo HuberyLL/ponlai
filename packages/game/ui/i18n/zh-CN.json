@@ -1121,6 +1121,7 @@
 			"built": "已经{{done}}了",
 			"taken": "有人占着",
 			"gone": "{{place}}已经不在了",
+			"goneWho": "{{place}}已经不在了",
 			"unmarked": "记号已经抹掉了"
 		},
 		"saw": {

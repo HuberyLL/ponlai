@@ -45,8 +45,9 @@ import type { Vec2, Villager, Wake } from './types.ts';
 // Whose death an islander perceived they know for good (`knownDead`), past the events they keep.
 //
 // Someone who was out of sight for AWAY or more and walks back into it has come back (`returned`), to
-// each who sees them (`seePeople`). Whom one lay beside asleep never left one's sight, and one who
-// is walked up to where they stand has not come back.
+// each who sees them (`seePeople`): it is their own walking that brought them near, more than that of
+// the one who sees them, so one who comes home does not find that the others came back. Whom one lay
+// beside asleep never left one's sight.
 //
 // A store is open only to someone at it, who then remembers what it held and when it last stood at
 // it (`seeStores`, Villager.stores): what they go by until they come back to it, whoever was there
@@ -252,7 +253,10 @@ export function seePeople( sim: Sim, v: Villager ): void {
 		if ( o === v || distance( o.pos, v.pos ) > SIGHT ) continue;
 		const last = v.sighted[ o.id ];
 		v.sighted[ o.id ] = tick;
-		if ( last !== undefined && tick - last >= AWAY && o.path && isAware( v ) ) sim.emit( { kind: 'returned', tick, who: o.id, to: v.id } );
+		if ( last === undefined || tick - last < AWAY || ! isAware( v ) ) continue;
+		// how much nearer each brought the two this tick
+		const was = distance( o.prev, v.prev ), theirs = was - distance( o.pos, v.prev ), own = was - distance( o.prev, v.pos );
+		if ( theirs > Math.max( own, 0 ) ) sim.emit( { kind: 'returned', tick, who: o.id, to: v.id } );
 
 	}
 

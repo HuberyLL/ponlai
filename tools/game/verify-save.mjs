@@ -1167,11 +1167,15 @@ function carried32( chain ) {
 	at42.systems.life.dead.push( { ...structuredClone( at42.systems.life.dead[ 0 ] ?? {} ), id: 'v9', name: 'Cleo' } );
 	delete ash.state.mind.earlier;
 	delete bo.state.mind.earlier;
-	Object.assign( ash.state.mind, { diary: { earlier: 'We came here.', entries: [ { tick: day( 3 ), text: 'Cold night.' } ] }, notes: { v9: { text: ' Kind. ', tick: day( 5 ) } } } );
+	Object.assign( ash.state.mind, { diary: { earlier: 'We came here', merged: day( 2 ), entries: [ { tick: day( 3 ), text: 'Cold night.' } ] }, notes: { v9: { text: ' Kind. ', tick: day( 5 ) }, v77: { text: 'Who?', tick: day( 8 ) } } } );
 	Object.assign( bo.state.mind, { diary: { earlier: '', entries: [ { tick: day( 3 ), text: 'Rested.' }, { tick: day( 4 ), text: '' } ] } } );
+	at42.systems.life.dead.push( null );
+	// (a diary summed up alone, up to the day it was)
+	Object.assign( people( at42 )[ 2 ].state.mind, { diary: { earlier: 'Busy days.', merged: day( 9 ), entries: [] } } );
+	delete people( at42 )[ 2 ].state.mind.earlier;
 	const after = people( migrate( at42, 42, 43 ) ).map( ( x ) => x.state.mind );
-	assert.deepEqual( after.slice( 0, 2 ).map( ( x ) => x.earlier ), [ { text: 'We came here. Cold night. Cleo: Kind.', from: 1, to: 5 }, { text: 'Rested.', from: 3, to: 3 } ], 'the diary and the notes one text, with the days they are of' );
-	assert.ok( after.every( ( x ) => ! ( 'diary' in x ) && ! ( 'notes' in x ) ) && after.slice( 2 ).every( ( x ) => x.earlier === null ), 'and gone themselves; a mind that had neither has nothing told' );
+	assert.deepEqual( after.slice( 0, 3 ).map( ( x ) => x.earlier ), [ { text: 'We came here. Cold night. Cleo: Kind.', from: 1, to: 5 }, { text: 'Rested.', from: 3, to: 3 }, { text: 'Busy days.', from: 1, to: 9 } ], 'the diary and the notes one text, with the days they are of' );
+	assert.ok( after.every( ( x ) => ! ( 'diary' in x ) && ! ( 'notes' in x ) ) && after.slice( 3 ).every( ( x ) => x.earlier === null ), 'and gone themselves; a mind that had neither has nothing told' );
 	const unread = inspectSave( JSON.stringify( old ), { chain: { ...MIGRATIONS, 42: ( save ) => save }, knows: knowsThing } );
 	assert.ok( unread.kind !== 'readable' || people( unread.save )[ 0 ].state.mind.earlier === undefined, 'a step from 42 that leaves it as it was is caught' );
 	// from 39

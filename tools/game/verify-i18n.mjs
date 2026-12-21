@@ -50,7 +50,7 @@ const CJK = /[　-〿㐀-䶿一-鿿豈-﫿＀-￯]/;
 // will be); by file and the variable they are declared in
 const ALLOWED = {
 	'packages/game/sim/Sim.ts': [ 'NAMES', 'CALLED' ],
-	'packages/game/migrations.ts': [ 'FIRST_CALLED', 'FIRST_ISLAND', 'NOTED' ],
+	'packages/game/migrations.ts': [ 'FIRST_CALLED', 'FIRST_ISLAND', 'NOTED', 'STOP' ],
 	'packages/game/GameDebug.ts': [ 'REPLIES' ],
 	'packages/game/ScriptedMinds.ts': [ 'LINES', 'REPLIES', 'TO_PLAYER', 'PLANS', 'SELF' ],
 	'packages/game/ui/data/record.ts': [ 'PLACEHOLDER_NAMES', 'PLACEHOLDER_DAYS' ],

@@ -30,6 +30,8 @@ export type Migrations = Readonly<Record<number, Migration>>;
 const FIRST_CALLED = { player: '岛主', people: '岛民' };
 // what stood between a name and what was noted of them, by the language of the game (42 to 43)
 const NOTED = { zh: '：', other: ': ' };
+// what ends a piece of a diary that ends with no mark of its own (42 to 43)
+const STOP = { zh: '。', other: '.' };
 // what the island is called in a game from before the chats (38 to 39)
 const FIRST_ISLAND = '蓬莱';
 
@@ -405,17 +407,18 @@ export const MIGRATIONS: Migrations = {
 		const start = systems?.clock?.startHour, day = ( tick: unknown ) => Math.floor( ( ( typeof tick === 'number' ? tick : 0 ) + ( typeof start === 'number' ? start : 0 ) * 3600 ) / 86400 ) + 1;
 		const chinese = words( systems?.language?.tag ).startsWith( 'zh' ), names = new Map<unknown, unknown>( [ [ 'player', systems?.names?.player ] ] );
 		const things = ( Array.isArray( save.things ) ? save.things : [] ) as { id?: unknown; kind?: unknown; state?: Record<string, unknown> | null }[], dead = systems?.life?.dead;
-		for ( const { id, name } of ( Array.isArray( dead ) ? dead : [] ) as { id?: unknown; name?: unknown }[] ) names.set( id, name );
+		for ( const one of ( Array.isArray( dead ) ? dead : [] ) as ( { id?: unknown; name?: unknown } | null )[] ) if ( one ) names.set( one.id, one.name );
 		for ( const thing of things ) if ( thing?.kind === 'person' ) names.set( thing.id, thing.state?.name );
 		for ( const thing of things ) {
 
 			const mind = thing?.kind === 'person' ? thing.state?.mind as Record<string, unknown> | undefined : undefined;
 			if ( ! mind || typeof mind !== 'object' ) continue;
-			const { diary, notes } = mind as { diary?: { earlier?: unknown; entries?: ( { tick?: unknown; text?: unknown } | null )[] } | null; notes?: Record<string, { text?: unknown; tick?: unknown } | null> | null };
-			const entries = ( Array.isArray( diary?.entries ) ? diary.entries : [] ).filter( ( e ) => words( e?.text ) ), noted = Object.entries( notes ?? {} ).filter( ( [ , note ] ) => words( note?.text ) );
-			const told = [ words( diary?.earlier ), ...entries.map( ( e ) => words( e!.text ) ), ...noted.map( ( [ who, note ] ) => `${ names.get( who ) ?? who }${ chinese ? NOTED.zh : NOTED.other }${ words( note!.text ) }` ) ].filter( Boolean );
-			const days = [ ...entries.map( ( e ) => day( e!.tick ) ), ...noted.map( ( [ , note ] ) => day( note!.tick ) ) ];
-			mind.earlier = told.length > 0 ? { text: told.join( chinese ? '' : ' ' ), from: words( diary?.earlier ) || days.length === 0 ? 1 : Math.min( ...days ), to: Math.max( 1, ...days ) } : null;
+			const { diary, notes } = mind as { diary?: { earlier?: unknown; merged?: unknown; entries?: ( { tick?: unknown; text?: unknown } | null )[] } | null; notes?: Record<string, { text?: unknown; tick?: unknown } | null> | null };
+			const entries = ( Array.isArray( diary?.entries ) ? diary.entries : [] ).filter( ( e ) => words( e?.text ) ), noted = Object.entries( notes ?? {} ).filter( ( [ who, note ] ) => names.has( who ) && words( note?.text ) );
+			const told = [ words( diary?.earlier ), ...entries.map( ( e ) => words( e!.text ) ), ...noted.map( ( [ who, note ] ) => `${ names.get( who ) }${ chinese ? NOTED.zh : NOTED.other }${ words( note!.text ) }` ) ].filter( Boolean );
+			// (the days a diary had summed up go to the one it was last summed up on)
+			const summed = words( diary?.earlier ) ? [ day( diary!.merged ) ] : [], days = [ ...summed, ...entries.map( ( e ) => day( e!.tick ) ), ...noted.map( ( [ , note ] ) => day( note!.tick ) ) ];
+			mind.earlier = told.length > 0 ? { text: told.map( ( piece ) => /[\p{Po}\p{Pf}"]$/u.test( piece ) ? piece : piece + ( chinese ? STOP.zh : STOP.other ) ).join( chinese ? '' : ' ' ), from: summed.length > 0 ? 1 : Math.min( ...days ), to: Math.max( 1, ...days ) } : null;
 			delete mind.diary;
 			delete mind.notes;
 

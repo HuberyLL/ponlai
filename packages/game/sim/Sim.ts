@@ -710,9 +710,12 @@ export class Sim {
 		if ( ! v || ! agent?.retell || this.retelling.get( id ) === agent || this.state.systems.clock.tick < v.wake.retellAfter ) return null;
 		const old = agent.retell( sense( this, v ), id );
 		if ( ! old ) return null;
+		// (up to the last thing that was read, wherever it is among what it remembers by then)
+		const last = v.recent[ old.through - 1 ];
 		return this.question<string, boolean>( agent, this.retelling, id, 'retell', () => old.text, ( text ) => {
 
-			growOld( this, v, old.through, { text, from: old.from, to: old.to } );
+			if ( ! this.villager( id ) ) return false;
+			growOld( this, v, v.recent.indexOf( last ) + 1, { text, from: old.from, to: old.to } );
 			return true;
 
 		}, () => {

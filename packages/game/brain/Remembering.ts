@@ -19,7 +19,8 @@ import type { Telling } from './Reading.ts';
 //   of the day are one line, their numbers added up: three trips for branches are "I picked up 12
 //   branches". Something else in between (words, how he feels, what he sees) begins a new line.
 // - What he took and what he did with it are one line where it is the same things: "and carried them
-//   to the spot marked for the chest". What he then has left over, or had before, is told apart.
+//   to the spot marked for the chest": all he took and nothing else, each thing after he had it. What
+//   he has left over, or had before, is told apart.
 // - What another does with a store, a fire or a site is one line a stretch for each of them and each
 //   place, at the first of it, so somebody's ten trips are one line whatever else goes on.
 // - Walking is not told, but for going over to someone, and that only where nothing he then did with
@@ -31,7 +32,8 @@ import type { Telling } from './Reading.ts';
 //   line, nor that he made a plan: what he said is.
 // - The days grown old stand first, as he retold them (sim/mind.ts). When all of it holds MEMORY_MOST,
 //   the oldest lines up to MEMORY_OLD grow old together (`grownOld`), never half a line, never one
-//   whose events are mixed with those of a line that stays.
+//   whose events are mixed with those of a line that stays, nor within one stretch of taking and
+//   bringing: what stays would be told together otherwise.
 
 /** what an islander's own act in a thought is, that belongs with it: all that its mind's tools leave
  * among what it remembers, what came to nothing too */
@@ -40,9 +42,9 @@ const OWN_ACTS: ReadonlySet<SimEvent[ 'kind' ]> = new Set( [ 'said', 'unsaid', '
 const TAKES: ReadonlySet<string> = new Set( [ 'harvest', 'withdraw', 'lift' ] ), BRINGS: ReadonlySet<string> = new Set( [ 'fuel', 'deposit', 'deliver', 'hand', 'unload' ] );
 /** what the rules' reasons come to, for one who feels them and does not read them */
 const WHY: readonly ( readonly [ RegExp, string ] )[] = [
-	[ /no longer marked/, 'unmarked' ], [ /cannot carry that much/, 'theirs' ], [ /too heavy|cannot carry|that fits/, 'heavy' ],
+	[ /no longer marked|is not marked to/, 'unmarked' ], [ /cannot carry that much/, 'theirs' ], [ /too heavy|cannot carry|that fits/, 'heavy' ],
 	[ /no room|is full|holds all/, 'full' ], [ /needs no more|does not need|needs only/, 'enough' ], [ /is built$/, 'built' ],
-	[ /taken|asleep|occupied/, 'taken' ], [ /is gone|no place called/, 'gone' ],
+	[ / sleeps in /, 'taken' ], [ /is gone|no place called/, 'gone' ],
 	[ /nothing (left|here)|nothing to go to|holds no |holds 0|no .* in the bag/, 'none' ], [ /no way|get there/, 'way' ],
 ];
 /** how clouded each sky is; the others are all as overcast (render/weather.ts) */
@@ -59,10 +61,10 @@ interface Chapter { thought?: number; own: number[]; rest: number[] }
 
 /** A line of what he remembers: its words, the tick it tells of, and which of what he remembers it
  * tells. */
-interface Line { text: string; tick: number; of: number[] }
+interface Line { text: string; tick: number; of: number[]; tied?: readonly number[] }
 
 /** A line being made: what goes on it, and its words once nothing more does. */
-interface Draft { tick: number; of: number[]; words: () => string }
+interface Draft { tick: number; of: number[]; words: () => string; tied?: readonly number[] }
 
 /** A thing of his own, done once or more (`e`: the first; `items`: what it moved in all). */
 interface Deed { e: Finished; key: string; items: Items; seconds: number; times: number; tick: number; of: number[] }
@@ -73,10 +75,26 @@ const add = ( to: Items, items: Items, sign = 1 ): void => {
 
 };
 const total = ( items: Items ) => Object.values( items ).reduce( ( sum, n ) => sum + n, 0 );
-const same = ( a: Items, b: Items ) => Object.keys( { ...a, ...b } ).every( ( item ) => ( a[ item ] ?? 0 ) === ( b[ item ] ?? 0 ) );
 const isDone = ( e: Finished ) => e.outcome === 'done';
 /** done, or left off in the middle of what has no end of its own: he sat, he followed */
 const asDone = ( e: Finished ) => isDone( e ) || ( e.outcome === 'interrupted' && ( e.does === 'repose' || e.does === 'trail' ) );
+
+/** One time he took or brought something, before any are told together. */
+interface Trip { takes: boolean; items: Items }
+const trip = ( d: Deed ): Trip => ( { takes: TAKES.has( d.e.does ), items: { ...d.items } } );
+/** whether all he brought away is what he had taken just before, and none of that is left */
+function isBrought( trips: readonly Trip[] ): boolean {
+
+	const held: Items = {};
+	for ( const { takes, items } of trips ) for ( const item in items ) {
+
+		held[ item ] = ( held[ item ] ?? 0 ) + ( takes ? 1 : - 1 ) * items[ item ];
+		if ( held[ item ] < 0 ) return false;
+
+	}
+	return total( held ) === 0;
+
+}
 
 /** a sentence begun with the name of a thing, whose first letter is small in the languages that have one */
 export const begun = ( sentence: string ) => sentence.slice( 0, 1 ).toUpperCase() + sentence.slice( 1 );
@@ -133,7 +151,7 @@ export class Remembering {
 		for ( let i = lines.length - 1, first = this.recent.length; i >= 0; i -- ) {
 
 			stays[ i ] = first;
-			first = Math.min( first, ...lines[ i ].of, lines[ i ].thought !== lines[ i - 1 ]?.thought && lines[ i ].thought >= 0 ? lines[ i ].thought : Infinity );
+			first = Math.min( first, ...lines[ i ].tied ?? lines[ i ].of, lines[ i ].thought !== lines[ i - 1 ]?.thought && lines[ i ].thought >= 0 ? lines[ i ].thought : Infinity );
 
 		}
 		let last = - 1;
@@ -279,7 +297,7 @@ export class Remembering {
 		}
 		close();
 		// (what another did stands where it began, though it came to an end after what he did meanwhile)
-		return drafts.sort( ( a, b ) => a.tick - b.tick ).map( ( { tick, of: tells, words } ) => ( { tick, of: tells, text: this.line( tick, words() ) } ) );
+		return drafts.sort( ( a, b ) => a.tick - b.tick ).map( ( { tick, of: tells, tied, words } ) => ( { tick, of: tells, tied, text: this.line( tick, words() ) } ) );
 
 	}
 
@@ -326,7 +344,7 @@ export class Remembering {
 	// what he did one after another, a line each or several together
 	private deeds( run: readonly Deed[] ): Draft[] {
 
-		const groups: { moving: boolean; deeds: Deed[] }[] = [];
+		const groups: { moving: boolean; deeds: Deed[]; trips: Trip[] }[] = [];
 		for ( const d of run ) {
 
 			const moving = isDone( d.e ) && ! this.isFelling( d.e ) && ( TAKES.has( d.e.does ) || BRINGS.has( d.e.does ) );
@@ -334,6 +352,7 @@ export class Remembering {
 			const before = groups.at( - 1 )?.deeds.at( - 1 );
 			if ( before?.e.does === 'approach' && isDone( before.e ) && asDone( d.e ) && d.e.does !== 'approach' && contentOf( d.e ) === contentOf( before.e ) ) groups.pop();
 			const group = groups.at( - 1 ), had = moving && group?.moving ? group.deeds.find( ( one ) => one.key === d.key ) : ! moving && group?.deeds.at( - 1 )?.key === d.key ? group.deeds.at( - 1 ) : undefined;
+			if ( moving && group?.moving ) group.trips.push( trip( d ) );
 			if ( had ) {
 
 				add( had.items, d.items );
@@ -342,23 +361,22 @@ export class Remembering {
 				had.of.push( ...d.of );
 
 			} else if ( moving && group?.moving ) group.deeds.push( d );
-			else groups.push( { moving, deeds: [ d ] } );
+			else groups.push( { moving, deeds: [ d ], trips: [ trip( d ) ] } );
 
 		}
-		return groups.flatMap( ( { deeds } ) => this.together( deeds ) );
+		return groups.flatMap( ( { deeds, trips } ) => this.together( deeds, trips ) );
 
 	}
 
 	// what he took and where he brought it, as one line where it is the same things; else a line each
-	private together( deeds: readonly Deed[] ): Draft[] {
+	private together( deeds: readonly Deed[], trips: readonly Trip[] ): Draft[] {
 
-		const { t } = this, takes = deeds.filter( ( d ) => TAKES.has( d.e.does ) ), brings = deeds.filter( ( d ) => BRINGS.has( d.e.does ) ), taken: Items = {};
-		for ( const d of takes ) add( taken, d.items );
-		if ( takes.length > 0 && brings.length === 1 && same( taken, brings[ 0 ].items ) ) return [ {
-			tick: deeds[ 0 ].tick, of: deeds.flatMap( ( d ) => d.of ),
+		const { t } = this, takes = deeds.filter( ( d ) => TAKES.has( d.e.does ) ), brings = deeds.filter( ( d ) => BRINGS.has( d.e.does ) ), of = deeds.flatMap( ( d ) => d.of );
+		if ( takes.length > 0 && brings.length === 1 && isBrought( trips ) ) return [ {
+			tick: deeds[ 0 ].tick, of,
 			words: () => t.say( 'did.one', { step: t.join( 'did', [ ...takes.map( ( d ) => this.did( d ) ), this.did( brings[ 0 ], 'didThen' ) ] ) } ),
 		} ];
-		return deeds.map( ( d ) => ( { tick: d.tick, of: d.of, words: () => this.sentence( d ) } ) );
+		return deeds.map( ( d ) => ( { tick: d.tick, of: d.of, tied: of, words: () => this.sentence( d ) } ) );
 
 	}
 
@@ -379,8 +397,8 @@ export class Remembering {
 			// (a tree whose mark was wiped off is that one)
 			const act = ( why === 'unmarked' && e.does === 'harvest' && t.say( `tried.harvest.${ t.kindOf( place ) }` ) ) || t.act( 'can', e.does, e.args );
 			if ( ! why ) return t.say( 'tried.other', { act } );
-			const lying = this.p.names[ place ] === undefined && item !== '' && ( place === '' || place === 'ground' );
-			return t.say( 'tried.why', { act, why: t.say( `couldNot.${ why }`, { ...t.makes( place ), place: lying ? t.counted( item, 2 ) : t.thing( place ), count: lying ? 2 : 1 } ) } );
+			const someone = this.p.names[ place ] !== undefined, lying = ! someone && item !== '' && ( place === '' || place === 'ground' );
+			return t.say( 'tried.why', { act, why: t.say( `couldNot.${ why === 'gone' && someone ? 'goneWho' : why }`, { ...t.makes( place ), place: lying ? t.counted( item, 2 ) : t.thing( place ), count: lying ? 2 : 1 } ) } );
 
 		} );
 

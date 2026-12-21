@@ -1194,6 +1194,7 @@
 			"built": "it was already {{done}}",
 			"taken": "someone else was using it",
 			"gone": "they were no longer there", "gone_one": "it was no longer there",
+			"goneWho": "{{place}} was no longer there",
 			"unmarked": "the mark had been wiped off"
 		},
 		"saw": {
