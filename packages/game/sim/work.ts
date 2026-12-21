@@ -1,4 +1,4 @@
-import { isBuilt, progressOf, siteNeeds, workLeft } from './buildings.ts';
+import { isBuilt, percentOf, siteNeeds, workLeft } from './buildings.ts';
 import { weightOfKind } from './items.ts';
 import { distance } from './maths.ts';
 import { placeById } from './places.ts';
@@ -89,7 +89,7 @@ export function workOf( sim: Sim, on = onPlaces( sim ) ): Work[] {
 
 		if ( isBuilt( b ) || ! buildingKind( b.kind ) ) continue;
 		const needs = siteNeeds( b ), by = on.get( b.id ) ?? [], { heavy, fine } = workLeft( b );
-		const site: Work = { place: b.id, kind: b.kind, construction: Math.floor( progressOf( b ) * 100 ), fine: Math.round( fine / ( heavy + fine ) * 100 ), by };
+		const site: Work = { place: b.id, kind: b.kind, construction: percentOf( b ), fine: Math.round( fine / ( heavy + fine ) * 100 ), by };
 		if ( Object.keys( needs ).length > 0 ) site.needs = needs;
 		work.push( site );
 

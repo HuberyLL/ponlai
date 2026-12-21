@@ -89,7 +89,9 @@ header.
    body a new need at its start ([needs.ts](../needs.ts) `fillNeeds`) and a new key of the body
    by its `fill` ([body.ts](../body.ts)), and a new kind of building is saved as its buildings are.
    States are not saved: a loaded game finds them from the bodies. A change to the shape of
-   something already saved raises `SAVE_FORMAT`: [save.ts](../../save.ts)'s header says when.
+   something already saved raises `SAVE_FORMAT`: [save.ts](../../save.ts)'s header says when. So does
+   a change to a kind's `work` once it is out: a save holds the heavy and the fine work done, and
+   a building stands only with both at the kind's, so a new split would open the built ones again.
 4. **The checks.**
    - `node tools/game/verify-game.mjs`: the rules, with the new content's asserts beside today's;
      its own content check, with the core naming none; and the exact maths of the rules and the

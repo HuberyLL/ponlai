@@ -438,9 +438,10 @@ export const MIGRATIONS: Migrations = {
 		for ( const thing of ( Array.isArray( save.things ) ? save.things : [] ) as { kind?: unknown; state?: { worked?: unknown } | null }[] ) {
 
 			const work = FIRST_WORK[ thing?.kind as string ], worked = thing?.state?.worked;
-			if ( ! work || typeof worked !== 'number' ) continue;
-			const all = work.heavy + work.fine;
-			thing.state!.worked = { heavy: worked * work.heavy / all, fine: worked * work.fine / all };
+			if ( ! work || ! thing.state ) continue;
+			// (what is no number, in a damaged save, is no work done)
+			const share = typeof worked === 'number' ? worked / ( work.heavy + work.fine ) : 0;
+			thing.state.worked = { heavy: share * work.heavy, fine: share * work.fine };
 
 		}
 		return save;

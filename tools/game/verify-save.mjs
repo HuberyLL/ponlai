@@ -118,7 +118,7 @@ import { assert, assertions } from '../kit/assert-count.mjs';
 import { knowsThing, newGame, loadGame } from '../../packages/game/sim/Sim.ts';
 import { newChats } from '../../packages/game/sim/chat.ts';
 import { act } from '../../packages/game/sim/agent.ts';
-import { buildingKinds, register } from '../../packages/game/sim/registry.ts';
+import { register } from '../../packages/game/sim/registry.ts';
 import { isBuilt } from '../../packages/game/sim/buildings.ts';
 import { bodyKeys } from '../../packages/game/sim/body.ts';
 import { StandInAgent } from '../../packages/game/sim/standin.ts';
@@ -1255,9 +1255,11 @@ function carried32( chain ) {
 	const session = new Session( input, new StandInAgent() );
 	const sim = newGame( input, { seed: 47 } );
 	session.install( sim );
-	const kinds = [ 'bed', 'chest', 'campfire' ], sites = kinds.flatMap( ( kind ) => [ 1, 0.5, 0 ].map( ( done ) => {
+	// (what each kind's work was as the format changed, kept here as the step keeps it)
+	const works = { bed: { heavy: 3600, fine: 7200 }, chest: { heavy: 1800, fine: 1800 }, campfire: { heavy: 720, fine: 180 } };
+	const sites = Object.entries( works ).flatMap( ( [ kind, work ] ) => [ 1, 0.5, 0 ].map( ( done ) => {
 
-		const { id } = placeFirst( sim, kind ), { work } = buildingKinds().find( ( k ) => k.id === kind ), b = sim.state.buildings.find( ( x ) => x.id === id );
+		const { id } = placeFirst( sim, kind ), b = sim.state.buildings.find( ( x ) => x.id === id );
 		if ( done === 0.5 ) supply( sim, id );
 		b.worked = { heavy: work.heavy * done, fine: work.fine * done };
 		return { id, done, worked: { ...b.worked } };
@@ -1274,6 +1276,9 @@ function carried32( chain ) {
 
 	};
 	assert.equal( wrong( MIGRATIONS ), null, 'a save of 43 is carried to the current format, its work shared as each kind\'s is' );
+	const damaged = JSON.parse( old ), first = damaged.things.find( ( t ) => t.id === sites[ 0 ].id );
+	first.state.worked = null;
+	assert.deepEqual( inspectSave( JSON.stringify( damaged ), { chain: MIGRATIONS, knows: knowsThing } ).save.things.find( ( t ) => t.id === first.id ).state.worked, { heavy: 0, fine: 0 }, 'work that is no number is none done' );
 	const read = new Session( input, new StandInAgent() ).read( old ), left = sites.filter( ( s ) => s.done === 0.5 );
 	const state = ( id ) => read.sim.state.buildings.find( ( b ) => b.id === id );
 	assert.deepEqual( sites.map( ( { id } ) => isBuilt( state( id ) ) ), sites.map( ( s ) => s.done === 1 ), 'the built are built, and no other' );

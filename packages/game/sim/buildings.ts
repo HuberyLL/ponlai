@@ -121,6 +121,15 @@ export function progressOf( b: BuildingState ): number {
 
 }
 
+/** The same in whole percent, as it is told: 0 only while no work is done, so a site being built is
+ * never told as one nobody has begun. */
+export function percentOf( b: BuildingState ): number {
+
+	const progress = progressOf( b );
+	return progress > 0 ? Math.max( 1, Math.floor( progress * 100 ) ) : 0;
+
+}
+
 /** The work left on a building, of each kind. */
 export function workLeft( b: BuildingState ): Workload {
 
@@ -199,7 +208,7 @@ export function storeOf( b: BuildingState ): Holder {
 function siteShows( b: BuildingState ): Record<string, unknown> {
 
 	const needs = siteNeeds( b );
-	return Object.keys( needs ).length > 0 ? { construction: Math.floor( progressOf( b ) * 100 ), needs } : { construction: Math.floor( progressOf( b ) * 100 ) };
+	return { construction: percentOf( b ), ...( Object.keys( needs ).length > 0 ? { needs } : {} ) };
 
 }
 

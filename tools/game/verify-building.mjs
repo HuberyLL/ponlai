@@ -22,7 +22,7 @@
 //   game saved and loaded midway, with both parts left and with one, ends the same.
 // - parts: the two parts go on together; one done, the whole second goes to the other at that
 //   part's own ability, neither faster nor slower than an ordinary second of it, and never past it;
-//   the building stands only with both done; what slows work slows both alike.
+//   the building stands only with both done; hunger slows both alike, the cold the fine part more.
 // - together: two on one site are done sooner than either alone, each adding their own seconds, and
 //   both stop when it stands.
 // - known: the work known to everyone says how much of what is left is fine work, as it changes.
@@ -54,7 +54,7 @@ const FAULTS = [
 	[ 'parts', 'sim/buildings.ts', 'return left.heavy === 0 && left.fine === 0;', 'return left.heavy === 0;', /only with both/ ],
 	[ 'parts', 'sim/buildings.ts', 'Math.min( heavy, b.worked.heavy + share * able.heavy )', 'b.worked.heavy + share * able.heavy', /never past/ ],
 	[ 'parts', 'sim/buildings.ts', '( 1 - share ) * able.fine', '( share === 0 ? 2 : 1 - share ) * able.fine', /at that part's own ability/ ],
-	[ 'parts', 'sim/abilities.ts', 'ATTRIBUTES.map( ( a ) => [ a, factor ] )', 'ATTRIBUTES.map( ( a ) => [ a, a === \'dexterity\' ? 1 : factor ] )', /slows both/ ],
+	[ 'parts', 'sim/abilities.ts', 'ATTRIBUTES.map( ( a ) => [ a, factor ] )', 'ATTRIBUTES.map( ( a ) => [ a, a === \'dexterity\' ? 1 : factor ] )', /hunger slows both/ ],
 	[ 'together', 'sim/content/build.ts', 'return work( sim, b, {', 'return sim.state.villagers[ 0 ] !== body ? null : work( sim, b, {', /each adding their own/ ],
 	[ 'known', 'sim/work.ts', 'fine / ( heavy + fine ) * 100', 'heavy / ( heavy + fine ) * 100', /of what is left/ ],
 ];
@@ -218,7 +218,12 @@ const parts = {
 		h.who[ 0 ].needs.satiety = 10;
 		h.sim.step( 1 );
 		const slowed = ableOf( h.sim, h.who[ 0 ] );
-		assert.ok( slowed.heavy < STRONG.heavy && Math.abs( slowed.heavy / STRONG.heavy - slowed.fine / STRONG.fine ) < 1e-12, 'what slows work slows both alike' );
+		assert.ok( slowed.heavy < STRONG.heavy && Math.abs( slowed.heavy / STRONG.heavy - slowed.fine / STRONG.fine ) < 1e-12, 'hunger slows both alike' );
+		const c = site( m, 'chest', [ STRONG ] );
+		c.who[ 0 ].temperature = 34;
+		c.sim.step( 1 );
+		const cold = ableOf( c.sim, c.who[ 0 ] );
+		assert.ok( cold.fine / STRONG.fine < cold.heavy / STRONG.heavy && cold.heavy < STRONG.heavy, 'the cold slows both, the fine part more' );
 		return `a deft builder ${ both } s at both, then ${ one } s at the one left`;
 
 	},

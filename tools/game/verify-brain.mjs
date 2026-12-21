@@ -123,6 +123,8 @@ const FAULTS = [
 	[ 'now', 'brain/Reading.ts', 'if ( same ) same.n ++;\n				else ', '', /sites that stand the same/ ],
 	[ 'now', 'brain/Reading.ts', 'w.construction > 0 ? \'begun\' : \'ready\'', '\'ready\'', /a site begun/ ],
 	[ 'now', 'brain/Reading.ts', 'of: upTo( WORK, w.fine! )', 'of: \'mostlyFine\'', /which kind of work/ ],
+	[ 'now', 'sim/buildings.ts', 'Math.max( 1, Math.floor( progress * 100 ) )', 'Math.floor( progress * 100 )', /how far along/ ],
+	[ 'now', 'brain/Reading.ts', '[ 50, \'less\' ]', '[ 44, \'less\' ]', /how far along/ ],
 	[ 'now', 'brain/Reading.ts', 'under( ALONG, w.construction )', '\'more\'', /how far along/ ],
 	[ 'now', 'brain/Reading.ts', 'place: many ? each : this.say(', 'place: this.say(', /sites that stand the same/ ],
 	[ 'now', 'brain/Reading.ts', 'n > 1 ? \'many.\' : \'\'', '\'\'', /marks on several/ ],
@@ -541,6 +543,9 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		// how far along it is told, and which kind of work is left, by whole sentences in both languages
 		const line = ( language ) => section( r, r.wordsReading.write( { ...r.perceive( sim, a ), language } ), 'now', language ).find( ( x ) => x.startsWith( `${ player }${ language === 'en' ? ' wants a bed' : '想搭一张床' }` ) );
 		for ( const [ heavy, fine, zh, en ] of [
+			[ 0.0001, 0.0001, '床刚搭了个头，剩下的多半是细活。', 'The bed is barely started, and what\'s left is mostly fine work.' ],
+			[ 0.49, 0.49, '床搭了一小半，剩下的多半是细活。', 'The bed is less than half built, and what\'s left is mostly fine work.' ],
+			[ 0.5, 0.5, '床搭了一半多，剩下的多半是细活。', 'The bed is more than half built, and what\'s left is mostly fine work.' ],
 			[ 0.05, 0.05, '床刚搭了个头，剩下的多半是细活。', 'The bed is barely started, and what\'s left is mostly fine work.' ],
 			[ 1, 0, '床搭了一小半，剩下的全是细活。', 'The bed is less than half built, and what\'s left is all fine work.' ],
 			[ 0.1, 0.6, '床搭了一小半，剩下的力气活和细活差不多各一半。', 'The bed is less than half built, and what\'s left is about half heavy work and half fine work.' ],

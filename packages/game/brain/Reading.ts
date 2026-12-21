@@ -54,7 +54,7 @@ import type { ToolText } from './Waking.ts';
 //   with every action he can do now by name, going on with the one in hand, or thinking it over.
 //   Two lines are the body's alone: that he thought it over, and whether the plan came out new.
 // - What can be counted by eye is told in numbers; what a person only feels, or judges roughly (how
-//   heavy, how full, how much longer) is told in words, by grades (`HEAVY`, `ROOM`, `FULL`), never
+//   heavy, how full, how much longer) is told in words, by grades (`HEAVY`, `ROOM`, `FULL`, `ALONG`, `WORK`), never
 //   in kilograms.
 // - What his body is good and bad at (`build`) is told from his attributes as they are now, first
 //   among how he sees himself; it is no part of what he wrote there, so his tools never reach it,
