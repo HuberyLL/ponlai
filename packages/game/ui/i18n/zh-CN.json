@@ -868,9 +868,9 @@
 				"spot": "{{player}}想{{do}}{{many}}，地方都划好了。",
 				"spotAt": "{{player}}想{{do}}{{many}}，地方都划在{{at}}。"
 			},
-			"takes": { "partly": "要{{items}}：到了{{there}}，还缺{{short}}。", "none": "要{{items}}，一{{unit}}还没到。", "noneOne": "要{{items}}，还没到。", "noneOf": "要{{items}}，都还没到。", "several": "要{{items}}：{{parts}}。", "all": "要的{{items}}都到了，还没人动手。", "allOne": "要的{{items}}到了，还没人动手。" },
-			"takesEach": { "partly": "{{each}}要{{items}}：到了{{there}}，还缺{{short}}。", "none": "{{each}}要{{items}}，一{{unit}}还没到。", "noneOne": "{{each}}要{{items}}，还没到。", "noneOf": "{{each}}要{{items}}，都还没到。", "several": "{{each}}要{{items}}：{{parts}}。", "all": "{{each}}要的{{items}}都到了，都还没人动手。", "allOne": "{{each}}要的{{items}}到了，都还没人动手。" },
-			"part": { "some": "{{item}}到了{{there}}，还缺{{short}}", "none": "{{item}}一{{unit}}还没到，还缺{{short}}", "noneOne": "{{item}}还没到", "all": "{{items}}都到了", "allOne": "{{items}}到了" },
+			"takes": { "partly": "要{{items}}：到了{{there}}，还缺{{short}}。", "none": "要{{items}}，一{{unit}}还没到。", "noneOf": "要{{items}}，都还没到。", "several": "要{{items}}：{{parts}}。", "all": "要的{{items}}都到了，还没人动手。" },
+			"takesEach": { "partly": "{{each}}要{{items}}：到了{{there}}，还缺{{short}}。", "none": "{{each}}要{{items}}，一{{unit}}还没到。", "noneOf": "{{each}}要{{items}}，都还没到。", "several": "{{each}}要{{items}}：{{parts}}。", "all": "{{each}}要的{{items}}都到了，都还没人动手。" },
+			"part": { "some": "{{item}}到了{{there}}，还缺{{short}}", "none": "{{item}}一{{unit}}还没到，还缺{{short}}", "all": "{{items}}都到了" },
 			"work": {
 				"heavy": "{{do}}{{name}}全是力气活。",
 				"mostlyHeavy": "{{do}}{{name}}多半是力气活。",

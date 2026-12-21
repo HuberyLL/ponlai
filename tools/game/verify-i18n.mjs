@@ -65,7 +65,7 @@ const DIFFER = {
 		{ why: 'and says "a coconut", "one more coconut" for one', without: [ 'n', 'unit' ], keys: [ 'some_one', 'someMore_one' ] },
 		{ why: 'Chinese wants to build it, English wants it built', without: [ 'do' ], with: [ 'done' ], keys: [ 'ready', 'spot', 'spotAt' ].flatMap( ( how ) => [ `now.site.${ how }`, `now.sites.${ how }` ] ) },
 		{ why: 'the same, and a site begun is "not finished", whatever is built', without: [ 'do' ], keys: [ 'now.site.begun', 'now.sites.begun', 'now.site.begunAt', 'now.sites.begunAt' ] },
-		{ why: 'nobody has "started building it" where in Chinese nobody has set a hand to it', with: [ 'doing' ], keys: [ 'now.takes.all', 'now.takes.allOne', 'now.takesEach.all', 'now.takesEach.allOne' ] },
+		{ why: 'nobody has "started building it" where in Chinese nobody has set a hand to it', with: [ 'doing' ], keys: [ 'now.takes.all', 'now.takesEach.all' ] },
 		{ why: 'work is called by the doing of it: "搭床", "building a bed"', without: [ 'do' ], with: [ 'doing', 'a' ], keys: [ 'heavy', 'mostlyHeavy', 'half', 'mostlyFine', 'fine' ].map( ( of ) => `now.work.${ of }` ) },
 		{ why: 'a thing is "less than half built" where Chinese has built less than half of it', without: [ 'do' ], with: [ 'done' ], keys: [ 'along.less', 'along.more' ] },
 		{ why: 'and barely started, whatever is built', without: [ 'do' ], keys: [ 'along.little' ] },

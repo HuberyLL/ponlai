@@ -680,8 +680,8 @@ export class Telling {
 	private material( item: string, takes: number, short: number ): string {
 
 		const there = takes - short;
-		if ( short === 0 ) return this.say( `now.part.${ takes === 1 ? 'allOne' : 'all' }`, { items: this.some( { [ item ]: takes } ) } );
-		if ( there === 0 ) return this.say( `now.part.${ takes === 1 ? 'noneOne' : 'none' }`, { item: this.counted( item, takes ), unit: this.unit( item ), short: this.number( item, short ) } );
+		if ( short === 0 ) return this.say( 'now.part.all', { items: this.some( { [ item ]: takes } ) } );
+		if ( there === 0 ) return this.say( 'now.part.none', { item: this.counted( item, takes ), unit: this.unit( item ), short: this.number( item, short ) } );
 		return this.say( 'now.part.some', { count: there, item: this.counted( item, there ), there: this.number( item, there ), short: this.number( item, short ) } );
 
 	}
@@ -692,8 +692,8 @@ export class Telling {
 
 		const row = each ? 'now.takesEach' : 'now.takes', kinds = Object.keys( materials ), whole = kinds.reduce( ( sum, item ) => sum + materials[ item ], 0 ), missing = kinds.reduce( ( sum, item ) => sum + ( short[ item ] ?? 0 ), 0 );
 		const values = { ...make, each, items: this.some( materials ) }, [ item ] = kinds, there = materials[ item ] - ( short[ item ] ?? 0 );
-		if ( missing === 0 ) return begun( this.say( `${ row }.${ whole === 1 ? 'allOne' : 'all' }`, values ) );
-		if ( missing === whole ) return begun( this.say( `${ row }.${ kinds.length > 1 ? 'noneOf' : whole === 1 ? 'noneOne' : 'none' }`, { ...values, unit: this.unit( item ) } ) );
+		if ( missing === 0 ) return begun( this.say( `${ row }.all`, values ) );
+		if ( missing === whole ) return begun( this.say( `${ row }.${ kinds.length > 1 ? 'noneOf' : 'none' }`, { ...values, unit: this.unit( item ) } ) );
 		if ( kinds.length === 1 ) return begun( this.say( `${ row }.partly`, { ...values, count: there, there: this.number( item, there ), short: this.number( item, short[ item ] ) } ) );
 		return begun( this.say( `${ row }.several`, { ...values, parts: this.join( 'parts', kinds.map( ( kind ) => this.material( kind, materials[ kind ], short[ kind ] ?? 0 ) ) ) } ) );
 
