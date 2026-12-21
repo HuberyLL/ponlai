@@ -61,8 +61,9 @@ import type { ToolText } from './Waking.ts';
 // - A call of a tool there is none of, and what the brain writes beside its tools, are as if they
 //   had never been: neither reaches the game, and nobody is told.
 
-/** what an islander's own act in a thought is, that belongs with it (see the header) */
-const OWN_ACTS: ReadonlySet<SimEvent[ 'kind' ]> = new Set( [ 'said', 'planned' ] );
+/** what an islander's own act in a thought is, that belongs with it (see the header): all that its
+ * mind's tools leave among what it remembers, what came to nothing too */
+const OWN_ACTS: ReadonlySet<SimEvent[ 'kind' ]> = new Set( [ 'said', 'unsaid', 'planned', 'overran' ] );
 /** the steps of one's own that one line of what happened tells at most */
 const LINE_STEPS = 6;
 /** the hours each part of the day begins at */
@@ -150,7 +151,7 @@ class Telling {
 
 	private sentences( of: readonly string[] ): string {
 
-		return of.filter( Boolean ).join( this.words.locale === 'zh-CN' ? '' : ' ' );
+		return of.filter( Boolean ).reduce( ( said, next ) => said ? this.say( 'after', { said, next } ) : next, '' );
 
 	}
 
@@ -596,7 +597,7 @@ class Telling {
 		for ( const { at, n, how, kind, items } of sites.values() ) if ( n > 1 ) {
 
 			const row = this.makeRow( kind ), make = this.make( kind );
-			out[ at ] = this.say( `now.sites.${ how }`, { player, ...make, many: this.say( `${ row }.many`, { n, name: make.name } ), each: this.say( `${ row }.each` ), items } );
+			out[ at ] = this.say( `now.sites.${ how }`, { player, ...make, many: this.say( `${ row }.many`, { n } ), each: this.say( `${ row }.each` ), items } );
 
 		}
 		for ( const [ kind, n ] of marks ) out.push( this.say( `asks.${ n > 1 ? 'many.' : '' }${ kind }`, { player, n } ) );
@@ -759,11 +760,11 @@ class Telling {
 
 			}
 			const next: Chapter = { thought: recent[ i ], own: [], rest: rest.splice( Math.max( 0, rest.length - e.unread ) ) };
-			for ( ; ; i ++ ) {
+			// (all he did at that moment, whatever else happened in between)
+			for ( ; recent[ i + 1 ]?.event.tick === e.tick && recent[ i + 1 ].event.kind !== 'thought'; i ++ ) {
 
-				const act = recent[ i + 1 ]?.event;
-				if ( ! act || act.tick !== e.tick || ! OWN_ACTS.has( act.kind ) || ! ( 'who' in act ) || act.who !== self.id ) break;
-				next.own.push( recent[ i + 1 ] );
+				const act = recent[ i + 1 ].event;
+				( OWN_ACTS.has( act.kind ) && 'who' in act && act.who === self.id ? next.own : next.rest ).push( recent[ i + 1 ] );
 
 			}
 			out.push( next );
@@ -975,8 +976,8 @@ export const wordsReading: Reading = {
 
 	calls( p, calls ) {
 
-		const t = new Telling( p ), offered = tools( t ), persons = new Map( [ ...t.persons(), [ p.called.player, 'player' ] ] ), everyone = t.say( 'everyone' );
-		const named = ( name: unknown ) => typeof name === 'string' ? persons.get( name.trim() ) ?? name : name;
+		const t = new Telling( p ), offered = tools( t ), persons = new Map( [ ...t.persons(), [ p.called.player, 'player' ] ] ), everyone = t.say( 'everyone' ).toLowerCase();
+		const named = ( name: unknown ) => typeof name === 'string' ? persons.get( name.trim() ) : undefined;
 		return calls.filter( ( { tool } ) => tool in offered ).map( ( { tool, args } ): ToolCall => {
 
 			if ( typeof args !== 'object' || args === null ) return { tool, args };
@@ -985,9 +986,15 @@ export const wordsReading: Reading = {
 			if ( tool === 'self_change' ) given.text ??= '';
 			if ( tool === 'speak' ) {
 
-				// (whom he speaks to: everyone, or people by name, the player's among them)
+				// (whom he speaks to: everyone, or people by name, the player's among them; a name that is
+				// nobody's is left out, and where none is anybody's they stay as written, and are refused)
 				const to = typeof given.to === 'string' ? [ given.to ] : given.to;
-				if ( Array.isArray( to ) ) given.to = to.some( ( name ) => typeof name === 'string' && name.trim() === everyone ) ? 'all' : [ ...new Set( to.map( named ) ) ];
+				if ( Array.isArray( to ) ) {
+
+					const ids = new Set( to.map( named ).filter( ( id ) => id !== undefined ) );
+					given.to = to.some( ( name ) => typeof name === 'string' && name.trim().toLowerCase() === everyone ) ? 'all' : ids.size > 0 ? [ ...ids ] : to;
+
+				}
 
 			}
 			return { tool, args: given };

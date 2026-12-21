@@ -1,5 +1,6 @@
 import type { Tool } from './actions.ts';
 import type { SimEvent } from './events.ts';
+import { tooLong } from './length.ts';
 import { distance } from './maths.ts';
 import { isAware } from './senses.ts';
 import type { Sim } from './Sim.ts';
@@ -44,8 +45,8 @@ export const QUIET = 180;
 /** how long the player is taken to be writing after the page last said so, unless it says they
  * stopped (game seconds: ten seconds on screen, longer than a pause between keys; first value) */
 export const TYPING_HOLD = 600;
-/** the most characters a line holds (first value) */
-export const WORDS_MOST = 500;
+/** the most a line holds, counted as the islanders' language is (length.ts; first values) */
+export const WORDS_MOST = { characters: 500, words: 300 };
 
 /** A new game's: nothing said, nothing held. */
 export function newChats(): SimSystems[ 'chat' ] {
@@ -63,11 +64,11 @@ export function hearersOf( sim: Sim, v: Villager ): Villager[] {
 }
 
 // words checked: some, and not too long; why not, else null
-function wordsRefusal( words: string ): string | null {
+function wordsRefusal( sim: Sim, words: string ): string | null {
 
 	if ( words === '' ) return 'words said are some words';
-	const n = Array.from( words ).length;
-	return n > WORDS_MOST ? `a line holds ${ WORDS_MOST } characters, and this has ${ n }` : null;
+	const refused = tooLong( sim, words, WORDS_MOST );
+	return refused && `a line ${ refused }`;
 
 }
 
@@ -77,7 +78,7 @@ function wordsRefusal( words: string ): string | null {
  * The event it made (`said` or `unsaid`), else why not. */
 export function sayAsIslander( sim: Sim, v: Villager, words: string, to: readonly Member[] | 'all' ): SimEvent | string {
 
-	const refused = wordsRefusal( words.trim() );
+	const refused = wordsRefusal( sim, words.trim() );
 	if ( refused ) return refused;
 	if ( to !== 'all' ) for ( const id of to ) if ( id === v.id || ( id !== 'player' && sim.nameOf( id ) === undefined ) ) return `${ id } is nobody to speak to`;
 	const tick = sim.state.systems.clock.tick, hearers = hearersOf( sim, v ).map( ( o ) => o.id );
@@ -107,7 +108,7 @@ export function writeAsPlayer( sim: Sim, to: readonly EntityId[] | 'all', words?
 	const said = words?.trim();
 	if ( said !== undefined ) {
 
-		const refused = wordsRefusal( said );
+		const refused = wordsRefusal( sim, said );
 		if ( refused ) return refused;
 
 	}

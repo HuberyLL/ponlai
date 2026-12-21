@@ -74,7 +74,7 @@ export const RECORD_KINDS: Readonly<Record<string, RecordKind>> = {
 	said: { id: 'said', rank: 9, words: true, deed: ( e ) => e.text ?? '' },
 	// one islander's inner life and deeds: their own page's
 	planned: { id: 'planned', rank: 9, own: true, words: true, thought: true, deed: ( e ) => e.text ?? '' },
-	wrote: { id: 'wrote', rank: 9, own: true, deed: ( e, n, mine ) => t( `record.deed.${ e.text === '' ? 'struck' : e.of === 'dream' ? 'dreamt' : 'saw' }`, { who: n.person( e.who ), text: e.text === '' ? e.old ?? '' : e.text ?? '', ...own( mine ) } ) },
+	wrote: { id: 'wrote', rank: 9, own: true, deed: ( e, n, mine ) => t( `record.deed.${ e.of === 'dream' ? e.text === '' ? 'undreamt' : 'dreamt' : e.text === '' ? 'struck' : 'saw' }`, { who: n.person( e.who ), text: e.text === '' ? e.old ?? '' : e.text ?? '', ...own( mine ) } ) },
 	did: { id: 'did', rank: 9, own: true, deed: ( e, n, mine ) => {
 
 		const what = n.activity?.( e.text ?? '', e.args ?? {} ) ?? e.text ?? '';

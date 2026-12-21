@@ -345,7 +345,8 @@ The islanders speak out loud, and the player speaks to them from anywhere
   words to nobody; alone, what an islander says to everyone is said to the player. Someone it names
   who cannot hear it now does not hear the words; words that nobody it named can hear are not said,
   and the islander keeps that it did not say them.
-- **A line**: up to 500 characters, said at once; it takes nothing from what the body is doing.
+- **A line**: up to 500 characters in Chinese, 300 words in English, said at once; it takes nothing
+  from what the body is doing.
   Lines are numbered in the order said. Everyone in earshot hears it, those it was said to and
   those who only overhear, and each keeps it among their recent events, with whom it was said to.
 - **The player's words** go to one or more islanders the player names, or, naming nobody, to
@@ -561,7 +562,8 @@ Each islander keeps, and the save with them (`packages/game/sim/mind.ts`):
   changes one it names word for word; changed for nothing, the sentence is struck out. One that is
   none of them changes nothing.
 - Their dream in life, written whole each time.
-- Today's plan: up to 300 characters in their own words, which the body reads at every decision.
+- Today's plan: up to 300 characters in Chinese, 180 words in English, in their own words, which
+  the body reads at every decision.
   Nothing counts or checks it, and nothing starts a new one when a day begins. A plan too long is
   not kept: the old one stands, and the islander knows it.
 - A name, given once and never changed or given again, because the language model knows people by

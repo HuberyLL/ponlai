@@ -137,7 +137,8 @@ const FAULTS = [
 	[ 'save', 'sim/Sim.ts', '		wake.thinking = why;\n', '', /the mind is asked again/ ],
 	[ 'save', 'sim/Sim.ts', '		v.wake.asked = true;\n', '', /what to do is asked again/ ],
 	[ 'mind', 'sim/agent.ts', 'from === \'mind\' && ! tool.mind', 'false', /never moves the body/ ],
-	[ 'mind', 'sim/mind.ts', 'if ( length( text ) > PLAN_MOST )', 'if ( false )', /a plan too long/ ],
+	[ 'mind', 'sim/mind.ts', 'if ( refused ) {', 'if ( false ) {', /a plan too long/ ],
+	[ 'mind', 'sim/length.ts', 'startsWith( \'zh\' )', 'startsWith( \'\' )', /in English, by its words/ ],
 	[ 'mind', 'sim/mind.ts', 'const at = body.mind.self.indexOf( old );', 'const at = body.mind.self.findIndex( ( line ) => line.includes( old ) );', /none of them changes nothing/ ],
 	[ 'mind', 'sim/mind.ts', 'body.mind.self.splice( at, 1, ...sentencesOf( text ) );', 'body.mind.self.splice( at, 1, text );', /struck out/ ],
 	[ 'mind', 'sim/mind.ts', 'what: \'self\', text, old } );', 'what: \'self\', text } );', /each change is told/ ],
@@ -897,9 +898,11 @@ const parts = {
 		for ( const text of [ 'a house', 'a boat' ] ) assert.equal( does( 'want', { text } ).ok, true );
 		assert.equal( v.mind.dream, 'a boat', 'the dream replaced whole' );
 		assert.equal( does( 'plan', { text: 'the shore first' } ).ok, true );
-		assert.equal( does( 'plan', { text: '字'.repeat( m.PLAN_MOST + 1 ) } ).ok, false, 'a plan too long is refused' );
+		assert.equal( does( 'plan', { text: '字'.repeat( m.PLAN_MOST.characters + 1 ) } ).ok, false, 'a plan too long is refused' );
 		assert.equal( v.mind.plan, 'the shore first', 'a plan too long is refused whole, the old kept' );
-		assert.equal( does( 'plan', { text: '字'.repeat( m.PLAN_MOST ) } ).ok, true, 'one as long as it may be is not' );
+		assert.equal( does( 'plan', { text: '字'.repeat( m.PLAN_MOST.characters ) } ).ok, true, 'one as long as it may be is not' );
+		const english = m.newGame( input, { seed: 3, language: 'en' } ), plans = ( text ) => m.act( english, english.state.villagers[ 0 ].id, [ { tool: 'plan', args: { text } } ], 'mind' )[ 0 ].ok;
+		assert.deepEqual( [ plans( 'coconuts '.repeat( m.PLAN_MOST.words ) ), plans( 'coconuts '.repeat( m.PLAN_MOST.words + 1 ) ), plans( '字'.repeat( m.PLAN_MOST.words + 1 ) ) ], [ true, false, false ], 'a plan in English is measured in English, by its words' );
 		const told = sim.take().filter( ( e ) => e.kind !== 'outcome' );
 		assert.deepEqual( told.map( ( e ) => [ e.kind, e.what, e.old ] ), [ ...[ 0, 1 ].map( () => [ 'wrote', 'self', undefined ] ), [ 'wrote', 'self', 'I am slow.' ], [ 'wrote', 'self', 'I fear the dark.' ], ...[ 0, 1 ].map( () => [ 'wrote', 'dream', undefined ] ), [ 'planned', undefined, undefined ], [ 'overran', undefined, undefined ], [ 'planned', undefined, undefined ] ], 'each change is told, and each that did not fit' );
 		v.mind.model = 'some-model';
@@ -918,7 +921,7 @@ const parts = {
 		const results = sim.take().filter( ( e ) => e.kind === 'outcome' && e.outcome === 'refused' ).map( ( e ) => e.call.tool );
 		assert.deepEqual( [ v.activity.does, results ], [ 'repose', [ 'choose', 'go' ] ], 'a mind\'s answer never moves the body' );
 		assert.deepEqual( [ v.mind.dream, v.mind.plan ], [ 'a bed', 'shrubs later' ], 'the rest of it is done' );
-		return `sentences of itself, a dream and a plan of ${ m.PLAN_MOST } characters; the body moved by nothing the mind says`;
+		return `sentences of itself, a dream and a plan of ${ m.PLAN_MOST.characters } characters, ${ m.PLAN_MOST.words } words in English; the body moved by nothing the mind says`;
 
 	},
 

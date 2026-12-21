@@ -1,4 +1,5 @@
 import type { Tool } from './actions.ts';
+import { tooLong } from './length.ts';
 import type { Mind } from './types.ts';
 
 // What an islander's mind keeps: how it sees itself, its dream, today's plan; and their tools.
@@ -13,8 +14,8 @@ import type { Mind } from './types.ts';
 // - What it wants of its life (`dream`): written whole (`want`).
 // - What it means to do today (`plan`): written whole (`plan`), which the body reads at each
 //   decision (brain/Reading.ts). Nothing counts or checks it: the body picks each step itself. It
-//   holds PLAN_MOST characters; a longer one is refused whole and the old one stands (`overran`),
-//   which the islander knows of.
+//   holds PLAN_MOST, counted as its language is (length.ts); a longer one is refused whole and the
+//   old one stands (`overran`), which the islander knows of.
 // - The language model it thinks with, by name; empty, the game's default. Nothing here reads it.
 //
 // That an agent keeps what it wrote of itself and reads it at each waking is after OpenLife
@@ -24,8 +25,8 @@ import type { Mind } from './types.ts';
 // The tools are the mind's (actions.ts Tool `mind`): they run beside whatever the body does and
 // take nothing from it. A change is an event (events.ts `planned`, `wrote`).
 
-/** the most characters today's plan holds */
-export const PLAN_MOST = 300;
+/** the most today's plan holds */
+export const PLAN_MOST = { characters: 300, words: 180 };
 
 /** A new islander's mind: nothing written yet. */
 export function newMind(): Mind {
@@ -33,8 +34,6 @@ export function newMind(): Mind {
 	return { model: '', self: [], dream: '', plan: '' };
 
 }
-
-const length = ( text: string ) => Array.from( text ).length;
 
 /** What was written as the sentences it is kept as: one a line, blank ones left out. */
 export const sentencesOf = ( text: string ): string[] => text.split( '\n' ).map( ( line ) => line.trim() ).filter( Boolean );
@@ -48,11 +47,11 @@ export const plan: Tool<typeof PLAN> = {
 	mind: true,
 	start: ( sim, body, { text } ) => {
 
-		const tick = sim.state.systems.clock.tick;
-		if ( length( text ) > PLAN_MOST ) {
+		const tick = sim.state.systems.clock.tick, refused = tooLong( sim, text, PLAN_MOST );
+		if ( refused ) {
 
 			sim.emit( { kind: 'overran', tick, who: body.id } );
-			return { ok: false, reason: `a plan holds ${ PLAN_MOST } characters, and this has ${ length( text ) }` };
+			return { ok: false, reason: `a plan ${ refused }` };
 
 		}
 		body.mind.plan = text;

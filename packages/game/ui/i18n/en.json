@@ -214,6 +214,8 @@
 			"struck_own": "Took back what they had written about themselves: {{text}}",
 			"dreamt": "{{who}} wrote down a dream: {{text}}",
 			"dreamt_own": "Wrote down a dream: {{text}}",
+			"undreamt": "{{who}} took back their dream",
+			"undreamt_own": "Took back their dream",
 			"did": "{{who}}: {{what}}",
 			"did_own": "{{what}}",
 			"failed": "{{who}} could not: {{what}}",
@@ -972,6 +974,7 @@
 			"ten": "can carry about ten more",
 			"lots": "can carry a lot more"
 		},
+		"after": "{{said}} {{next}}",
 		"join": {
 			"and": { "then": ", ", "two": "{{rest}} and {{last}}", "more": "{{rest}}, and {{last}}" },
 			"unseen": { "then": ", ", "two": "{{rest}} or {{last}}", "more": "{{rest}}, or {{last}}" },

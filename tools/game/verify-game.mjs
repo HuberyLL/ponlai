@@ -1166,6 +1166,10 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 		assert.equal( needName( 'warmth' ), 'warmth', 'and is named by its id' );
 		const names = { person: ( id ) => id, building: ( kind ) => kind };
 		assert.equal( recordKind( 'need' ).deed( need, names, false ), t( 'record.deed.need', { who: v.id, need: t( 'record.need.other' ) } ), 'the record says it in the default words' );
+		// what one wrote of oneself, and one's dream, each written and struck out
+		const wrote = ( e ) => recordKind( 'wrote' ).deed( { kind: 'wrote', tick: 0, who: v.id, ...e }, names, false );
+		assert.deepEqual( [ wrote( { of: 'dream', text: 'x' } ), wrote( { of: 'dream', text: '' } ), wrote( { of: 'self', text: '', old: 'x' } ), wrote( { of: 'self', text: 'x' } ) ],
+			[ [ 'dreamt', 'x' ], [ 'undreamt' ], [ 'struck', 'x' ], [ 'saw', 'x' ] ].map( ( [ row, text ] ) => t( `record.deed.${ row }`, { who: v.id, text } ) ), 'a dream struck out is told as a dream, not as a sentence of oneself' );
 		assert.equal( recordKind( 'kindled' ).id, 'other', 'a kind of entry without a row reads as the default one' );
 		const rows = withItems( RESOURCES );
 		assert.deepEqual( rows.filter( ( r ) => r.item === 'ember' ).map( ( r ) => [ r.id, r.icon, r.group ] ), [ [ 'ember', null, 'material' ] ], 'an item without a row shows in the top row with the default one' );

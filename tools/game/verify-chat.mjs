@@ -70,7 +70,8 @@ const FAULTS = [
 	[ 'speaking', 'sim/chat.ts', 'if ( id === v.id || ( id !== \'player\'', 'if ( ( id !== \'player\'', /not to itself/ ],
 	[ 'speaking', 'sim/chat.ts', 'id === \'player\' || hearers.includes( id ) );', 'true );', /misses/ ],
 	[ 'speaking', 'sim/chat.ts', '	if ( named.length === 0 ) {\n', '	if ( false ) {\n', /not said/ ],
-	[ 'speaking', 'sim/chat.ts', 'return n > WORDS_MOST ?', 'return false ?', /too long/ ],
+	[ 'speaking', 'sim/chat.ts', 'return refused && `a line ${ refused }`;', 'return null;', /too long/ ],
+	[ 'speaking', 'sim/length.ts', 'startsWith( \'zh\' )', 'startsWith( \'\' )', /by its words/ ],
 	[ 'speaking', 'sim/schema.ts', 'Array.isArray( x ) && x.length > 0 && ', 'Array.isArray( x ) && ', /never to nobody/ ],
 	[ 'reach', 'sim/senses.ts', 'e.kind === \'said\' && e.heard.includes( v.id ) ) return sense;', 'e.kind === \'said\' ) return sense;', /out of earshot|asleep/ ],
 	[ 'reach', 'sim/senses.ts', '( OVERHEARD || e.to.includes( v.id ) )', 'e.to.includes( v.id )', /overheard/ ],
@@ -101,7 +102,7 @@ const FAULTS = [
 	[ 'reading', 'brain/Reading.ts', 'this.say( \'said.other\', { who, to: this.hearers( e.to ), words } )', 'this.say( \'said.other\', { who, to: this.say( \'said.me\' ), words } )', /with whom it was said to/ ],
 	[ 'reading', 'brain/Reading.ts', 'earshot.length > 0 ? this.say( \'now.hears\'', 'false ? this.say( \'now.hears\'', /who hears it now/ ],
 	[ 'reading', 'brain/Reading.ts', 'return this.say( \'said.other\', { who, to: this.hearers( e.to ), words } );', 'return this.say( \'said.all\', { who, player, words } );', /with whom it was said to/ ],
-	[ 'reading', 'brain/Reading.ts', 'name.trim() === everyone ) ? \'all\'', 'name.trim() === \'\' ) ? \'all\'', /everyone near/ ],
+	[ 'reading', 'brain/Reading.ts', 'name.trim().toLowerCase() === everyone ) ? \'all\'', 'name.trim() === \'\' ) ? \'all\'', /everyone near/ ],
 	[ 'reading', 'brain/Reading.ts', 'full = this.isFull( s )', 'full = false', /hands are full/ ],
 	[ 'traces', 'sim/chat.ts', ', where: { ...v.pos } };', ' };', /where/ ],
 	[ 'traces', 'Chronicle.ts', 'text: e.words, heard: e.heard } );', 'text: e.words } );', /who heard it, in the record/ ],
@@ -231,8 +232,11 @@ const parts = {
 		assert.ok( typeof m.sayAsIslander( sim, v, 'hi', [ 'v99' ] ) === 'string', 'nor to someone there is not' );
 		sim.take();
 		assert.deepEqual( [ m.act( sim, v.id, [ { tool: 'speak', args: { words: 'hi', to: [] } } ] )[ 0 ].ok, sim.take().filter( ( e ) => e.kind === 'unsaid' || e.kind === 'said' ) ], [ false, [] ], 'never to nobody: refused before it is meant' );
-		assert.ok( typeof m.sayAsIslander( sim, v, '字'.repeat( m.WORDS_MOST + 1 ), 'all' ) === 'string' && typeof m.sayAsIslander( sim, v, '  ', 'all' ) === 'string', 'too long, or no words, is refused' );
-		assert.equal( m.sayAsIslander( sim, v, '字'.repeat( m.WORDS_MOST ), 'all' ).kind, 'said', 'as long as it may be is not' );
+		assert.ok( typeof m.sayAsIslander( sim, v, '字'.repeat( m.WORDS_MOST.characters + 1 ), 'all' ) === 'string' && typeof m.sayAsIslander( sim, v, '  ', 'all' ) === 'string', 'too long, or no words, is refused' );
+		assert.equal( m.sayAsIslander( sim, v, '字'.repeat( m.WORDS_MOST.characters ), 'all' ).kind, 'said', 'as long as it may be is not' );
+		sim.state.systems.language.tag = 'en';
+		assert.deepEqual( [ 0, 1 ].map( ( more ) => typeof m.sayAsIslander( sim, v, 'coconuts '.repeat( m.WORDS_MOST.words + more ), 'all' ) ), [ 'object', 'string' ], 'a line in English is measured by its words' );
+		sim.state.systems.language.tag = 'zh-CN';
 		// asleep
 		sleep( m, sim, u );
 		assert.deepEqual( [ m.hearersOf( sim, v ).map( ( o ) => o.id ), m.hearersOf( sim, u ) ], [ [ w.id ], [] ], 'someone asleep hears nothing, and nobody hears them' );

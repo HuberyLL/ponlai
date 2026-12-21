@@ -36,8 +36,9 @@
 //   a site and a mark each have their sentence for how they stand, sites that stand the same one
 //   sentence with how many they are.
 // - back: every option the body may answer with is told apart from the others and comes back as the
-//   game's own id; whom the brain speaks to, everyone among them, comes back as the game's own; a
-//   name made up goes through and is refused; one far off is named all the same; a call of a tool
+//   game's own id; whom the brain speaks to, everyone among them, comes back as the game's own,
+//   however everyone is written; a name that is nobody's is left out, and alone it goes through and
+//   is refused; one far off is named all the same; a call of a tool
 //   there is none of is as if it had never been, those beside it done as ever, and so is what the
 //   brain writes beside its tools; a sentence changed for nothing is struck out.
 // - telling: what can be counted is told in numbers, in English one of a thing as one, and what he
@@ -116,7 +117,9 @@ const FAULTS = [
 	[ 'now', 'brain/Reading.ts', 'w.construction > 0 ? \'begun\' : \'ready\'', '\'ready\'', /a site begun/ ],
 	[ 'now', 'brain/Reading.ts', 'n > 1 ? \'many.\' : \'\'', '\'\'', /marks on several/ ],
 	[ 'back', 'brain/Reading.ts', 'for ( let n = 2; named.has( name ); n ++ ) name = this.say( \'another\', { name: own, n } );', '', /told apart/ ],
-	[ 'back', 'brain/Reading.ts', '[ ...new Set( to.map( named ) ) ]', 'to', /speaks to/ ],
+	[ 'back', 'brain/Reading.ts', 'ids.size > 0 ? [ ...ids ] : to', 'to', /speaks to/ ],
+	[ 'back', 'brain/Reading.ts', '.filter( ( id ) => id !== undefined ) );', ' );', /left out, and the words go/ ],
+	[ 'back', 'brain/Reading.ts', 'name.trim().toLowerCase() === everyone', 'name.trim() === everyone', /is everyone/ ],
 	[ 'back', 'brain/Reading.ts', '.filter( ( [ , value ] ) => value !== null )', '', /left empty/ ],
 	[ 'back', 'brain/Reading.ts', 'calls.filter( ( { tool } ) => tool in offered )', 'calls', /as if it had never been/ ],
 	[ 'back', 'brain/Reading.ts', '			if ( tool === \'self_change\' ) given.text ??= \'\';\n', '', /struck out/ ],
@@ -535,6 +538,16 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		const put = ( tool, args ) => r.act( sim, a.id, [ calls( tool, args ) ], 'mind' )[ 0 ];
 		// whom it speaks to
 		for ( const [ to, back ] of [ [ [ b.name ], [ b.id ] ], [ b.name, [ b.id ] ], [ [ p.called.player, b.name ], [ 'player', b.id ] ], [ [ lookup( 'islander.everyone' ) ], 'all' ], [ [ b.name, b.name ], [ b.id ] ] ] ) assert.deepEqual( calls( 'speak', { words: 'x', to } ).args.to, back, `speaking to ${ JSON.stringify( to ) } speaks to ${ JSON.stringify( back ) }` );
+		// a name that is nobody's is left out; everyone is everyone however it is written
+		for ( const to of [ [ b.name, 'nonsense' ], [ null, a.name, b.name ] ] ) assert.deepEqual( calls( 'speak', { words: 'x', to } ).args.to, [ b.id ], `a name that is nobody's is left out, and the words go to the others (${ JSON.stringify( to ) })` );
+		for ( const to of [ 'everyone', 'Everyone', [ ' EVERYONE ' ] ] ) assert.equal( calls( 'speak', { words: 'x', to }, { ...p, language: 'en' } ).args.to, 'all', `${ JSON.stringify( to ) } is everyone` );
+		// one who hears it and one who does not: said to the first; none who does: not said
+		const spot = { ...c.pos };
+		c.pos = { x: a.pos.x + 500, z: a.pos.z };
+		assert.deepEqual( [ put( 'speak', { words: 'x', to: [ c.name, b.name, 'nonsense' ] } ).ok, a.recent.at( - 1 ).event.kind, a.recent.at( - 1 ).event.to ], [ true, 'said', [ b.id ] ], 'words go to those named who hear them' );
+		put( 'speak', { words: 'x', to: [ c.name, 'nonsense' ] } );
+		assert.equal( a.recent.at( - 1 ).event.kind, 'unsaid', 'where none named hears them, they are not said' );
+		c.pos = spot;
 		assert.ok( lookup( 'islander.tool.speakTo' ).includes( lookup( 'islander.everyone' ) ), 'the tool tells everyone by that name' );
 		assert.deepEqual( calls( 'speak', { words: 'x', to: [ b.name ], note: null } ), { tool: 'speak', args: { words: 'x', to: [ b.id ] } }, 'an argument left empty is left out' );
 		// a sentence of itself: added, changed, struck out, one that is none of them
