@@ -46,7 +46,7 @@ import { tones } from './Veil.ts';
 //   Outages.ts     a quiet icon over a building out of what it runs on (a campfire out of fuel)
 //   Explain.ts     the explanation of whatever the pointer rests on, in every part
 //   People.ts      the islanders' marks: alerts, speech and its flight to whom it was said to, thoughts
-//   TalkLog.ts     近事: what was said today and the islanders' intents, in a corner, to read back
+//   TalkLog.ts     近事: what was said today and the islanders' plans, in a corner, to read back
 //   SpeakBar.ts    传音: talking to the islanders, and the words flying to them (WordFlight.ts)
 //   MindsDown.ts   the line that says the islanders' minds cannot be reached, the game waiting
 // What the player reads stays on the screen; what belongs to the islanders' world (the card, the

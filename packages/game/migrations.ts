@@ -347,6 +347,52 @@ export const MIGRATIONS: Migrations = {
 		return save;
 
 	},
+	// 41 to 42: a mind keeps how the islander sees itself, sentence by sentence, its dream and today's
+	// plan (sim/mind.ts), not three documents, an intent and a pool of actions some of which are off.
+	// What it wrote of who it is and where it comes from is how it sees itself, a line a sentence;
+	// where it is going is its dream; its intent is the plan. A diary and notes with
+	// something in them stay as they were written, unread. What it remembers of the tools that are gone goes, from its memory and
+	// from the record; a thought says how much of what it remembers came while it thought, which an
+	// older save does not know: nothing.
+	41: ( save ) => {
+
+		const gone = ( kind: unknown ) => [ 'reacted', 'pooled', 'misnamed', 'jotted', 'merged', 'noted', 'unnoted', 'wrote' ].includes( kind as string );
+		const words = ( text: unknown ) => typeof text === 'string' ? text : '';
+		for ( const thing of ( Array.isArray( save.things ) ? save.things : [] ) as { kind?: unknown; state?: Record<string, unknown> | null }[] ) {
+
+			const state = thing?.kind === 'person' ? thing.state : undefined, mind = state?.mind as Record<string, unknown> | undefined;
+			if ( ! state || ! mind || typeof mind !== 'object' ) continue;
+			const { self, origin, aim } = ( mind.documents ?? {} ) as Record<string, unknown>;
+			mind.self = [ self, origin ].flatMap( ( text ) => words( text ).split( '\n' ) ).map( ( line ) => line.trim() ).filter( Boolean );
+			mind.dream = words( aim ).trim();
+			mind.plan = words( mind.intent );
+			delete mind.documents;
+			delete mind.intent;
+			delete mind.disabled;
+			const { diary, notes } = mind as { diary?: { earlier?: unknown; entries?: unknown[] }; notes?: object };
+			if ( ! diary?.earlier && ! diary?.entries?.length ) delete mind.diary;
+			if ( Object.keys( notes ?? {} ).length === 0 ) delete mind.notes;
+			if ( ! Array.isArray( state.recent ) ) continue;
+			state.recent = ( state.recent as ( { event?: Record<string, unknown> } | null )[] ).filter( ( r ) => {
+
+				const e = r?.event;
+				// (words to everyone with nobody near: now they are said, to the player)
+				if ( e?.kind === 'unsaid' && ( ! Array.isArray( e.to ) || e.to.length === 0 ) ) return false;
+				return ! gone( e?.kind ) && ! ( e?.kind === 'overran' && ( e.memory !== undefined || e.document !== undefined ) );
+
+			} ).map( ( r ) => {
+
+				if ( r!.event?.kind === 'thought' ) r!.event.unread = 0;
+				return r!;
+
+			} );
+
+		}
+		const record = save.record as { entries?: unknown } | undefined;
+		if ( record && Array.isArray( record.entries ) ) record.entries = ( record.entries as ( { kind?: unknown } | null )[] ).filter( ( e ) => ! gone( e?.kind ) );
+		return save;
+
+	},
 };
 
 /** A parsed save of format `from` brought to format `to` through `chain`; null when a step is

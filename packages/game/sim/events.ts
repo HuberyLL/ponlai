@@ -1,4 +1,4 @@
-import type { ActionCall, ActionResult, Documents, EntityId, Items, Member, Outcome, Vec2 } from './types.ts';
+import type { ActionCall, ActionResult, EntityId, Items, Member, Outcome, Vec2 } from './types.ts';
 
 // What happened: the simulation's events, each emitted once at its tick and handed to listeners.
 //
@@ -36,9 +36,9 @@ import type { ActionCall, ActionResult, Documents, EntityId, Items, Member, Outc
 //   (a refused call replaces nothing), so an instant one's own events (a `gave`) come before this,
 //   at the same tick.
 //
-// Speaking is the mind's (agent.ts `say`, `react`; chat.ts): words said are their `said` event
-// alone (a reaction its `reacted`, words nobody could hear their `unsaid`), with no outcome event;
-// a call refused (no words, a late answer) is a refused outcome like any call's.
+// Speaking is the mind's (agent.ts `speak`; chat.ts): words said are their `said` event alone
+// (words nobody could hear their `unsaid`), with no outcome event; a call refused (no words, a late
+// answer) is a refused outcome like any call's.
 
 export type SimEvent = Named & (
 	/** an islander came to the island (Sim.addIslander: a new game's at its start) */
@@ -55,11 +55,8 @@ export type SimEvent = Named & (
 	 * awake (none in `words`: a nudge) */
 	| { kind: 'said'; tick: number; who: Member; n: number; words?: string; to: Member[]; all?: true; heard: EntityId[]; where?: Vec2; missed?: EntityId[] }
 	/** an islander's mind meant to speak and nobody it named could hear it (chat.ts): its words, whom
-	 * it named (`all`: everyone near, and nobody was) */
-	| { kind: 'unsaid'; tick: number; who: EntityId; words: string; to: EntityId[]; all?: true }
-	/** a reaction of a registered kind to the last line someone said that the one reacting heard
-	 * (`n`), seen and heard by those in earshot (`heard`) */
-	| { kind: 'reacted'; tick: number; who: EntityId; to: Member; n: number; reaction: string; heard: EntityId[] }
+	 * it named */
+	| { kind: 'unsaid'; tick: number; who: EntityId; words: string; to: EntityId[] }
 	/** an islander's mind was thinking when someone spoke to it: what it thought is dropped, and it
 	 * thinks again with the new words (Sim.ts `think`) */
 	| { kind: 'voided'; tick: number; who: EntityId }
@@ -101,31 +98,17 @@ export type SimEvent = Named & (
 		 * `handles`), wherever they went */
 		since: number;
 		got?: number }
-	/** an islander's mind changed what it means to do now (mind.ts `intend`), to these words */
+	/** an islander's mind wrote today's plan (mind.ts `plan`), these words */
 	| { kind: 'planned'; tick: number; who: EntityId; text: string }
-	/** an islander's mind wrote one of its documents (mind.ts) */
-	| { kind: 'wrote'; tick: number; who: EntityId; document: keyof Documents }
-	/** what its mind wrote was too long to keep, and the old text stands: a document, or the intent;
-	 * or of its memory (mind.ts): a diary entry that did not fit (`room`, the characters left in the
-	 * diary; `size`, the entry's; `text`, the entry word for word, unless it is longer than a whole
-	 * diary), a merge that still left it too long, a note too long (`about`) */
-	| { kind: 'overran'; tick: number; who: EntityId; document?: keyof Documents; memory?: 'diary' | 'merge' | 'note'; about?: string; text?: string; room?: number; size?: number }
-	/** its mind wrote a few lines in its diary (mind.ts `diary`) */
-	| { kind: 'jotted'; tick: number; who: EntityId; text: string }
-	/** its mind made the diary's days up to `through` one account of earlier days (mind.ts `merge`) */
-	| { kind: 'merged'; tick: number; who: EntityId; through: number }
-	/** its mind wrote (`cleared`: emptied) its note of a content (mind.ts `note`) */
-	| { kind: 'noted'; tick: number; who: EntityId; about: string; cleared?: true }
-	/** its mind wrote a note of something by a name nobody or nothing has, as it wrote it, or of one
-	 * no longer there (`gone`: dead, or a note's content since gone) */
-	| { kind: 'unnoted'; tick: number; who: EntityId; about: string; gone?: true }
-	/** its mind was woken and has answered, whatever came of it; `failed`: it gave no answer (an
-	 * error, no answer in time), and what was asked of it is dropped */
-	| { kind: 'thought'; tick: number; who: EntityId; failed?: true }
-	/** its mind disabled (`on` false) or enabled rows of its action pool (mind.ts) */
-	| { kind: 'pooled'; tick: number; who: EntityId; rows: string[]; on: boolean }
-	/** rows named to its pool that it does not have, refused, as the mind wrote them */
-	| { kind: 'misnamed'; tick: number; who: EntityId; rows: string[]; on: boolean }
+	/** its mind changed what it wrote of itself (mind.ts): a sentence of how it sees itself added, put
+	 * in the place of another (`old`) or struck out (`text` empty), or its dream; for the record alone */
+	| { kind: 'wrote'; tick: number; who: EntityId; what: 'self' | 'dream'; text: string; old?: string }
+	/** the plan its mind wrote was too long to keep, and the old one stands */
+	| { kind: 'overran'; tick: number; who: EntityId }
+	/** its mind was woken and has answered, whatever came of it; `unread`: how many of the last things
+	 * it remembers reached it after it was asked, so what it thought does not take them in; `failed`:
+	 * it gave no answer (an error, no answer in time), and what was asked of it is dropped */
+	| { kind: 'thought'; tick: number; who: EntityId; unread: number; failed?: true }
 	/** an agent gave no answer it was asked for (it threw, or its promise was rejected): on which
 	 * line, and what it said; it is asked again (Sim.ts) */
 	| { kind: 'unanswered'; tick: number; who: EntityId; line: 'choice' | 'mind'; reason: string }

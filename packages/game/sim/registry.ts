@@ -11,12 +11,11 @@ import type { ActionCall, ActionResult, ActivityState, Items, Villager } from '.
 // definitions"): a need, an item and its uses, a kind of place, an option at a place, a kind of
 // building, a state of the body and what it does (states.ts), a key of the body (body.ts), a way of
 // taking from a kind of the land's resources (resources.ts), a supply a building may run on
-// (supply.ts), an action of the body (activities.ts), a kind of reaction to words heard (chat.ts).
-// Each is one definition,
-// registered once (`register`: the game's own in content/), and the core reads them here by id or
-// in order, never by name: the needs fall in Sim's tick by their definitions, `use` runs an item's
-// use, `do` an option of the place stood at, perception shows a building's site and store. Adding a
-// resource is adding definitions, never a change to the core.
+// (supply.ts), an action of the body (activities.ts). Each is one definition, registered once
+// (`register`: the game's own in content/), and the core reads them here by id or in order, never
+// by name: the needs fall in Sim's tick by their definitions, `use` runs an item's use, `do` an
+// option of the place stood at, perception shows a building's site and store. Adding a resource is
+// adding definitions, never a change to the core.
 //
 // Rules: ids are unique within their category, and the order of registration is the order the
 // core reads them in (the needs' order in the body and its perception, the options' at a place,
@@ -155,15 +154,10 @@ export interface ActivityDef {
 	/** rest that fills much of a day and says nothing of it: the record does not log it as a deed
 	 * (Chronicle.ts) */
 	idle?: true;
-	/** its choices go somewhere (the way there is an action of its own); every other kind's are done
-	 * where the islander stands, so what they are of is at hand (mind.ts `notesNow`) */
-	goes?: true;
 	/** The content an entry is about, by its key (a building's or a person's id, a kind of the land's
-	 * resources, an item, `self`): the row of the islander's action pool it belongs to. */
+	 * resources, an item, `self`): steps of one content done one after another are told as one
+	 * (brain/Reading.ts). */
 	content( args: Readonly<Record<string, string>> ): string;
-	/** the content that offers it at all, as everyone knows the island, whether or not it can be done
-	 * now: an entry each, with the arguments that tell its rows apart (a way of taking, a use) */
-	pool( p: Perception ): readonly ActivityChoice[];
 }
 
 /** A kind of building the player can place (buildings.ts). */
@@ -249,12 +243,6 @@ export interface StateDef {
 	harm?: { while( body: Readonly<Villager> ): boolean; perDay: number; cause: string };
 }
 
-/** A kind of reaction to words heard (chat.ts): its id alone; what it reads as is the
- * catalogue's (`islander.reaction`). */
-export interface ReactionDef {
-	id: string;
-}
-
 /** Definitions to register together (a resource's need, item and options, say). */
 export interface Content {
 	needs?: readonly NeedDef[];
@@ -268,7 +256,6 @@ export interface Content {
 	yields?: readonly YieldDef[];
 	supplies?: readonly SupplyDef[];
 	activities?: readonly ActivityDef[];
-	reactions?: readonly ReactionDef[];
 }
 
 // the ids the perceived body holds beside the needs (agent.ts `perceive`)
@@ -287,7 +274,6 @@ const STATES: StateDef[] = [];
 const YIELDS: YieldDef[] = [];
 const SUPPLIES: SupplyDef[] = [];
 const ACTIVITIES: ActivityDef[] = [];
-const REACTIONS: ReactionDef[] = [];
 
 // throws when a definition's id is taken, in the list or among the others registered with it
 function check<T extends { id: string }>( list: readonly T[], defs: readonly T[] | undefined, what: string, same: ( a: T, b: T ) => boolean = ( a, b ) => a.id === b.id ): void {
@@ -354,7 +340,6 @@ export function register( content: Content ): () => void {
 
 	}
 	check( ACTIVITIES, content.activities, 'The activity' );
-	check( REACTIONS, content.reactions, 'The reaction' );
 	for ( const o of content.options ?? [] ) if ( YIELDS.some( ( y ) => y.id === o.id && y.of === o.at ) ) throw new Error( `The option ${ o.id } is a way of taking at ${ o.at } already` );
 	add( NEEDS, content.needs );
 	add( ITEMS, content.items );
@@ -366,7 +351,6 @@ export function register( content: Content ): () => void {
 	add( YIELDS, content.yields );
 	add( SUPPLIES, content.supplies );
 	add( ACTIVITIES, content.activities );
-	add( REACTIONS, content.reactions );
 	return () => {
 
 		drop( NEEDS, content.needs );
@@ -379,7 +363,6 @@ export function register( content: Content ): () => void {
 		drop( YIELDS, content.yields );
 		drop( SUPPLIES, content.supplies );
 		drop( ACTIVITIES, content.activities );
-		drop( REACTIONS, content.reactions );
 
 	};
 
@@ -520,19 +503,5 @@ export function activityDefs(): readonly ActivityDef[] {
 export function activityDef( id: unknown ): ActivityDef | undefined {
 
 	return ACTIVITIES.find( ( a ) => a.id === id );
-
-}
-
-/** The kinds of reaction, in the order registered. */
-export function reactionKinds(): readonly ReactionDef[] {
-
-	return REACTIONS;
-
-}
-
-/** The kind of reaction with an id, or undefined. */
-export function reactionKind( id: unknown ): ReactionDef | undefined {
-
-	return REACTIONS.find( ( r ) => r.id === id );
 
 }

@@ -1,5 +1,5 @@
 import type { Agent, Choosing, Perception, ToolCall } from '../sim/agent.ts';
-import type { EntityId, MindReason } from '../sim/types.ts';
+import type { EntityId } from '../sim/types.ts';
 import { JEV } from './Jev.ts';
 import type { Decide, Decided, DecideRequest } from './Jev.ts';
 import { ModelError } from './ModelError.ts';
@@ -14,17 +14,16 @@ import { GO_ON, THINK } from './Reading.ts';
 // - The body is the decision model (Jev.ts). At each decision (the rules say when: sim/senses.ts)
 //   it is asked one question: which of the actions it can do now (sim/activities.ts), going on with
 //   the one in hand where there is one, or thinking. It writes no words. Thinking is one of its
-//   options like any other, and it knows what it is for: it is told that listening, speaking and
-//   deciding what to do are the brain's, and that a brain that has just thought, with
-//   nothing new since, need not be asked again (Reading.ts `body.role`). The rules never choose for
-//   it and weigh no option above another.
+//   options like any other, and the question says what it is for: words someone said that want an
+//   answer, or something today's plan does not cover; and that one who has just thought, with
+//   nothing new since, need not again (Reading.ts, `ask.next`). The rules never choose for it and
+//   weigh no option above another.
 // - The brain is the language model (Models.ts; each islander's own: types.ts Mind `model`, else
-//   the one the player chose for the island (BrainOptions `model`), else the game's DEFAULT_MODEL). It thinks when the body chooses to, or when the
-//   player speaks to the islander (sim/chat.ts), and answers with calls of its tools: speak or
-//   react to what it heard, rewrite the intent, disable or enable rows of the action
-//   pool, rewrite a document, write in its diary or merge its days, write a note; or none. It never
-//   moves the body: what it means the body to do it writes in the intent, which the body reads at
-//   every decision.
+//   the one the player chose for the island (BrainOptions `model`), else the game's DEFAULT_MODEL).
+//   It thinks when the body chooses to, or when the player speaks to the islander (sim/chat.ts),
+//   and answers with calls of its tools: speak, write today's plan, add or change a sentence of how
+//   it sees itself, write its dream; several, or none. It never moves the body: what it means the
+//   body to do it writes in the plan, which the body reads at every decision.
 //
 // What the models read is all in the catalogues, put together by a Reading (Reading.ts), in the
 // islanders' own language. The models themselves come in as two functions over plain data, so the
@@ -43,8 +42,9 @@ export interface Reading {
 	/** the body's question, and its options' names with their ids (an action's, GO_ON or THINK) */
 	decide( p: Perception ): { request: DecideRequest; ids: ReadonlyMap<string, string> };
 	/** everything the brain reads, and its tools */
-	write( p: Perception, why: readonly MindReason[] ): Omit<WriteRequest, 'model'>;
-	/** the calls the brain made, as the game's (sim/agent.ts TOOLS) */
+	write( p: Perception ): Omit<WriteRequest, 'model'>;
+	/** the calls the brain made, as the game's (sim/agent.ts TOOLS); a call of a tool it was not
+	 * offered is left out */
 	calls( p: Perception, calls: Written[ 'calls' ] ): ToolCall[];
 }
 
@@ -85,9 +85,9 @@ export class Brain implements Agent {
 
 	}
 
-	async think( p: Perception, who: EntityId, why: readonly MindReason[] ): Promise<ToolCall[]> {
+	async think( p: Perception, who: EntityId ): Promise<ToolCall[]> {
 
-		const model = p.mind.model || this.options.model?.() || DEFAULT_MODEL, read = this.options.reading.write( p, why );
+		const model = p.mind.model || this.options.model?.() || DEFAULT_MODEL, read = this.options.reading.write( p );
 		const { calls, text, usage, dollars } = await this.ask( model, () => this.options.write( { model, ...read } ) );
 		this.options.asked?.( who, 'mind', { model, read, said: { calls, text }, usage, ...dollars !== undefined && { dollars } } );
 		return this.options.reading.calls( p, calls );

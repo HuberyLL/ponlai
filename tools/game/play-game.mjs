@@ -88,7 +88,7 @@
 // included); and each state it was in, from and to: for tools/game/plot-curves.mjs), summary.json
 // (per islander its attributes, its walking speed at the start, the share of time by activity, each
 // need's lowest, mean and highest, each item's flows by the call that moved it, the questions its
-// agent was asked, its mind at the end (documents, intent, the rows of its pool disabled); the dead
+// agent was asked, its mind at the end (how it sees itself, its dream, its plan); the dead
 // with their causes, the buildings, when they were placed and built and, for a kind that runs on a
 // supply, what they hold of it at the end (sim/supply.ts), the island's stock, what lies on the
 // ground, the record's entries by kind), record.json (the record as a save holds it), talk.md
@@ -663,7 +663,7 @@ function talk( { who, tick } ) {
 // what the game did with it
 const events = [];
 let acting = null;
-const DEEDS = new Set( [ 'chose', 'said', 'reacted', 'voided', 'planned', 'wrote', 'pooled', 'jotted', 'merged', 'noted', 'unnoted', 'overran', 'misnamed', 'outcome' ] );
+const DEEDS = new Set( [ 'chose', 'said', 'voided', 'planned', 'wrote', 'overran', 'outcome' ] );
 // what each question in flight was put as and took, by islander and line (the agent's `asked`)
 const told = new Map();
 let spent = 0, stopped = null;

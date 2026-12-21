@@ -19,7 +19,9 @@
 // catalogue lacks (the page would show the Chinese for them), the keys the source no longer has,
 // and the values that name other values (`{{place}}`) than the source gives; a value that leaves
 // one of the source's values unsaid is counted apart and never fails (a language may say it
-// otherwise). A key's plural forms (`_one`, `_other`) count as the key.
+// otherwise). What the islanders read (OWN) is written in each language for itself, a whole
+// sentence for each case, so a row there may name any value the source names in that part. A key's
+// plural forms (`_one`, `_other`) count as the key.
 //
 // Output: on stdout, the count of code files and Chinese literals, the source's count of strings,
 // a line per other language with its drift (with --list, its keys), each failure as `FAIL ...`,
@@ -48,9 +50,11 @@ const ALLOWED = {
 	'packages/game/sim/Sim.ts': [ 'NAMES', 'CALLED' ],
 	'packages/game/migrations.ts': [ 'FIRST_CALLED', 'FIRST_ISLAND' ],
 	'packages/game/GameDebug.ts': [ 'REPLIES' ],
-	'packages/game/ScriptedMinds.ts': [ 'LINES', 'REPLIES', 'TO_PLAYER', 'INTENTS', 'DIARY' ],
+	'packages/game/ScriptedMinds.ts': [ 'LINES', 'REPLIES', 'TO_PLAYER', 'PLANS', 'SELF' ],
 	'packages/game/ui/data/record.ts': [ 'PLACEHOLDER_NAMES', 'PLACEHOLDER_DAYS' ],
 };
+// the part whose rows each language writes for itself
+const OWN = 'islander.';
 const PLURAL = /_(zero|one|two|few|many|other)$/;
 
 let failed = false;
@@ -150,13 +154,13 @@ for ( const name of readdirSync( CATALOGUES ) ) {
 	const missing = [ ...base.keys() ].filter( ( k ) => ! keys.has( k ) );
 	const stale = [ ...keys ].filter( ( k ) => ! base.has( k ) );
 	// a value naming one the source does not give shows its {{name}} raw; one dropping a value may be the language's way
-	const unknown = [], dropped = [];
+	const unknown = [], dropped = [], ours = new Set( [ ...base ].filter( ( [ k ] ) => k.startsWith( OWN ) ).flatMap( ( [ , given ] ) => [ ...given ] ) );
 	for ( const [ key, value ] of other ) {
 
 		const k = key.replace( PLURAL, '' ), given = base.get( k );
 		if ( ! given ) continue;
 		if ( typeof value !== 'string' ) unknown.push( `${ key } (not a string)` );
-		else if ( [ ...names( value ) ].some( ( n ) => ! given.has( n ) ) ) unknown.push( key );
+		else if ( [ ...names( value ) ].some( ( n ) => ! ( k.startsWith( OWN ) ? ours : given ).has( n ) ) ) unknown.push( key );
 		else if ( [ ...given ].some( ( n ) => ! names( value ).has( n ) && ! ( n === 'count' && PLURAL.test( key ) ) ) ) dropped.push( key );
 
 	}

@@ -65,26 +65,28 @@
 //   from 33: the words an islander had heard and the gifts it had noticed are recent events, the
 //   game's language is named, and the rest of what decides for it is filled in as a new islander's;
 //   it loads and plays on, and planted faults fail it. Its step from 34: the player and the
-//   islanders together are called what a new game calls them. Its step from 35: what a plan put first
-//   is what it sets out to do, in that order and not begun, and what it set aside is gone. Its step
-//   from 36: a thing to do until so many are in its place keeps so many there, for good, what it
-//   had come to kept and its number of pieces dropped; each step alone, and the chain from each on
-//   to today's format, which plays on. Its step from 37: the plan goes, the intent starts blank and
-//   nothing is disabled; what an islander was doing goes on only where it is one of the body's
-//   actions, with what it carried as its start, and what it could not do is kept for those alone;
-//   the reasons its mind is asked are the player's words and its own wish; its own words in its
-//   recent events are what it meant to say; it loads and plays on, and a chain without the step is
-//   caught. Its step from 38: the chat of everyone starts empty, named as a new game names the
-//   island; the lines being said and the words heard and meant are gone, an intent planned gets
-//   blank words, the minds wait in the order of the roll, the rest as it was; it loads and plays on,
-//   and a step that changes nothing is caught. Its step from 39: each islander keeps an empty diary
-//   and no notes. Its step from 40: the chats and how far each islander read them go, the count of
-//   lines goes on, the player's words held are kept to those they were for, the messages of an
-//   islander's chat with the player become words said between the two and a reaction there goes;
-//   it loads and plays on, and a step that changes nothing is caught. A campfire's fuel (its `stored`) is kept through a
-//   save and a load and burns alike after. What a save over the slot keeps aside first
-//   (`backupKey`): a save carried from an older format and one this build cannot read; never one of
-//   the current format.
+//   islanders together are called what a new game calls them. Its step from 35: what a plan put
+//   first is what it sets out to do, in that order and not begun, and what it set aside is gone.
+//   Its step from 36: a thing to do until so many are in its place keeps so many there, for good,
+//   what it had come to kept and its number of pieces dropped; each step alone, and the chain from
+//   each on to today's format, which plays on. Its step from 37: the plan goes and today's starts
+//   blank; what an islander was doing goes on only where it is one of the body's actions, with what
+//   it carried as its start, and what it could not do is kept for those alone; the reasons its mind
+//   is asked are the player's words and its own wish; its own words in its recent events are what
+//   it meant to say; it loads and plays on, and a chain without the step is caught. Its step from
+//   38: the chat of everyone starts empty, named as a new game names the island; the lines being
+//   said and the words heard and meant are gone, an intent planned gets blank words, the minds wait
+//   in the order of the roll, the rest as it was; it loads and plays on, and a step that changes
+//   nothing is caught. Its steps from 39 and from 41: what a mind wrote of itself is sentences, its
+//   aim its dream, its intent its plan; a diary and notes with something in them stay as written;
+//   what the tools that are gone left goes from what an islander remembers and from the record; it
+//   loads and plays on, and a step that changes nothing is caught. Its step from 40: the chats and
+//   how far each islander read them go, the count of lines goes on, the player's words held are
+//   kept to those they were for, the messages of an islander's chat with the player become words
+//   said between the two and a reaction there goes; it loads and plays on, and a step that changes
+//   nothing is caught. A campfire's fuel (its `stored`) is kept through a save and a load and burns
+//   alike after. What a save over the slot keeps aside first (`backupKey`): a save carried from an
+//   older format and one this build cannot read; never one of the current format.
 // - The slot's writes (`writeSlot`, on a storage of the check's with a size limit): one backup kept,
 //   the others removed; a backup that does not fit let go and the save written; a save that fits
 //   only without the backups written so; one that does not fit at all, or a storage that refuses
@@ -264,14 +266,14 @@ const slotOf = ( value ) => inspectSave( typeof value === 'string' || value === 
 	assert.equal( JSON.stringify( again.record.save() ), JSON.stringify( record.save() ), 'a restored record keeps the entries the original keeps' );
 
 	// a save of this format from before the record's newer kinds and optional fields (an islander's
-	// own life: its deeds, intents, diary, notes, documents and pool; a reaction; how many times a
+	// own life: its deeds, plans and what it wrote of itself; how many times a
 	// deed was done in a row): no new format, so it is read as it is and plays on (save.ts, Rules)
 	{
 
-		const NEWER = [ 'reacted', 'planned', 'jotted', 'merged', 'noted', 'wrote', 'pooled', 'did' ];
+		const NEWER = [ 'planned', 'wrote', 'did' ];
 		const old = JSON.parse( session.save( VERSION ) );
 		assert.ok( old.record.entries.some( ( e ) => NEWER.includes( e.kind ) ), 'the game played holds entries of the newer kinds, to take out' );
-		old.record.entries = old.record.entries.filter( ( e ) => ! NEWER.includes( e.kind ) ).map( ( { args, rows, on, cleared, failed, ...e } ) => e );
+		old.record.entries = old.record.entries.filter( ( e ) => ! NEWER.includes( e.kind ) ).map( ( { args, of, old, failed, ...e } ) => e );
 		const text = JSON.stringify( old ), reader = new Session( input, new StandInAgent() ), read = reader.read( text );
 		reader.install( read.sim, read.record );
 		reader.look();
@@ -1003,8 +1005,6 @@ function carried32( chain ) {
 	people( old ).forEach( ( { state }, i ) => {
 
 		state.mind.plan = [ { text: 'wood, then rest', not: [ 'follow' ], first: [ 'take gather shrub', 'sleep' ] }, { text: '', not: [ 'use' ], first: [] } ][ Math.min( i, 1 ) ];
-		delete state.mind.intent;
-		delete state.mind.disabled;
 
 	} );
 	const at35 = migrate( structuredClone( old ), 35, 36 );
@@ -1025,7 +1025,7 @@ function carried32( chain ) {
 		back.install( read.sim, read.record );
 		read.sim.agent = { choose: () => ( {} ), think: () => [] };
 		read.sim.step( 60 );
-		assert.equal( read.sim.state.villagers[ 0 ].mind.plan, undefined, 'and plays on without its plan' );
+		assert.equal( read.sim.state.villagers[ 0 ].mind.plan, '', 'and plays on without its plan' );
 
 	}
 	const idle = migrate( structuredClone( old ), 35, 36, { ...MIGRATIONS, 35: ( save ) => save } );
@@ -1052,14 +1052,14 @@ function carried32( chain ) {
 		couldNot: { 'feed campfire1 branch bag': tick + 60, 'fuel campfire1 branch': tick + 60 },
 		recent: [ { event: { kind: 'said', tick, who: who.id, words: 'Hello', to: 'all' } }, { event: { kind: 'said', tick, who: other.id, words: 'Hi' } }, { event: { kind: 'finished', tick, who: who.id, does: 'goto', args: { place: 'chest1' }, outcome: 'done' }, times: 3 }, { event: { kind: 'fulfilled', tick, who: who.id, what: 'sleep' } } ],
 	} );
-	who.state.mind = { model: '', documents: who.state.mind.documents, plan: { text: 'wood', tasks: [ { what: 'take gather shrub', did: 0, got: 0 } ] } };
+	who.state.mind = { model: '', documents: { self: '我怕黑。', origin: '', aim: '' }, plan: { text: 'wood', tasks: [ { what: 'take gather shrub', did: 0, got: 0 } ] } };
 	who.state.wake = { ...who.state.wake, mind: [ 'plan', 'spoken-to' ], thinking: [ 'stuck' ], minded: { plan: tick }, settled: tick };
 	other.state.activity = { does: 'harvest', args: { way: 'gather', place: 'shrub' }, since: tick, did: {}, ran: false, misses: 0 };
 	old.format = 37;
 	const carried = inspectSave( JSON.stringify( old ) );
 	assert.equal( carried.kind, 'readable', 'a save of 37 is carried to the current format' );
 	const [ a, b ] = people( carried.save ).map( ( x ) => x.state );
-	assert.deepEqual( a.mind, { model: '', documents: who.state.mind.documents, intent: '', disabled: [], diary: { earlier: '', entries: [] }, notes: {} }, 'the plan gone, the intent blank, nothing disabled' );
+	assert.deepEqual( a.mind, { model: '', self: [ '我怕黑。' ], dream: '', plan: '' }, 'the plan of things to do gone, today\'s blank' );
 	assert.equal( a.activity, null, 'what is not one of the body\'s actions stops' );
 	assert.deepEqual( b.activity.bag, other.state.bag, 'one of them goes on, with what it carried as its start' );
 	assert.equal( 'couldNot' in a, false, 'what it could not do no longer kept' );
@@ -1070,9 +1070,9 @@ function carried32( chain ) {
 	assert.ok( read.sim, 'it loads' );
 	back.install( read.sim, read.record );
 	read.sim.step( 600 );
-	assert.ok( read.sim.state.villagers.every( ( v ) => v.mind.plan === undefined && typeof v.mind.intent === 'string' ), 'and plays on' );
+	assert.ok( read.sim.state.villagers.every( ( v ) => v.mind.plan === '' ), 'and plays on' );
 	const idle = inspectSave( JSON.stringify( old ), { chain: { ...MIGRATIONS, 37: ( save ) => save }, knows: knowsThing } );
-	assert.ok( idle.kind !== 'readable' || people( idle.save )[ 0 ].state.mind.plan !== undefined, 'a step that leaves the plan as it was is caught' );
+	assert.ok( idle.kind !== 'readable' || JSON.stringify( people( idle.save )[ 0 ] ) !== JSON.stringify( people( carried.save )[ 0 ] ), 'a step that leaves the plan as it was is caught' );
 	console.log( 'steps: a save of 37 carried without its plan, what it was doing kept only where the body does it' );
 
 }
@@ -1120,32 +1120,58 @@ function carried32( chain ) {
 
 }
 
-// 39 to 40: an islander's mind keeps a diary and notes: a save of 39 is today's with neither, and
-// each islander comes out with an empty diary and no notes, the rest as it was.
+// 39 to 40 and 41 to 42: a mind once kept three documents, an intent, a pool of actions some of
+// them off, and from 40 a diary and notes. A save of 41 is today's with those in place of what a
+// mind keeps now, with what each of the tools that are gone left in an islander's recent events and
+// in the record. What it wrote of itself becomes sentences, its aim its dream, its intent its plan;
+// a diary and notes with something in them stay; what those tools left goes, and a thought has no
+// news in it. A save of 39 has no diary and no notes, and comes out with neither.
 {
 
 	const session = new Session( input, new StandInAgent() );
 	session.install( newGame( input, { seed: 41 } ) );
-	const today = JSON.parse( session.save( VERSION ) ), old = structuredClone( today );
-	for ( const thing of people( old ) ) {
-
-		delete thing.state.mind.diary;
-		delete thing.state.mind.notes;
-
-	}
-	old.format = 39;
+	session.advance( HOUR / 60, 24 * 60 );
+	const today = JSON.parse( session.save( VERSION ) ), old = structuredClone( today ), [ who, other ] = people( old ), tick = old.systems.clock.tick;
+	const diary = { earlier: '', entries: [ { tick, text: '今天很平静。' } ] }, notes = { player: { text: '说话算数。', tick } };
+	who.state.mind = { model: '', documents: { self: '我怕黑。\n\n我喜欢海。', origin: '我从海上来。', aim: ' 去看看海那边。 ' }, intent: '先去捡树枝。', disabled: [ 'shrub' ], diary, notes };
+	for ( const { id, state } of people( old ) ) if ( id !== who.id ) state.mind = { model: 'm', documents: { self: '', origin: '', aim: '' }, intent: '', disabled: [], diary: { earlier: '', entries: [] }, notes: {} };
+	const kept = who.state.recent.length, event = ( kind, more = {} ) => ( { event: { kind, tick, who: who.id, ...more } } );
+	who.state.recent.push( event( 'thought' ), event( 'wrote', { document: 'self' } ), event( 'pooled', { rows: [ 'self' ], on: false } ), event( 'misnamed', { rows: [ 'x' ], on: false } ), event( 'jotted', { text: 'x' } ), event( 'merged', { through: 1 } ), event( 'noted', { about: 'player' } ), event( 'unnoted', { about: 'x' } ), event( 'reacted', { to: 'player', n: 1, reaction: 'nod', heard: [] } ), event( 'overran', { document: 'self' } ), event( 'overran', { memory: 'diary', room: 1, size: 2 } ), event( 'overran' ), event( 'unsaid', { words: '有人吗', to: [], all: true } ), event( 'unsaid', { words: '喂', to: [ other.id ] } ), event( 'planned', { text: '先去捡树枝。' } ) );
+	const entries = old.record.entries.length;
+	for ( const kind of [ 'reacted', 'jotted', 'merged', 'noted', 'wrote', 'pooled', 'planned' ] ) old.record.entries.push( { kind, tick, who: who.id, text: 'x' } );
+	old.format = 41;
 	const carried = inspectSave( JSON.stringify( old ) );
-	assert.deepEqual( [ carried.kind, carried.from ], [ 'readable', 39 ], 'a save of 39 is carried to the current format' );
-	assert.ok( people( carried.save ).every( ( x ) => JSON.stringify( [ x.state.mind.diary, x.state.mind.notes ] ) === JSON.stringify( [ { earlier: '', entries: [] }, {} ] ) ), 'each islander with an empty diary and no notes' );
-	assert.deepEqual( lost( today, carried.save ), [], 'the rest as it was' );
+	assert.deepEqual( [ carried.kind, carried.from ], [ 'readable', 41 ], 'a save of 41 is carried to the current format' );
+	const [ a, b ] = people( carried.save ).map( ( x ) => x.state );
+	assert.deepEqual( a.mind, { model: '', self: [ '我怕黑。', '我喜欢海。', '我从海上来。' ], dream: '去看看海那边。', plan: '先去捡树枝。', diary, notes }, 'what it wrote of itself its sentences, its aim its dream, its intent its plan, its diary and notes left as they were' );
+	assert.deepEqual( b.mind, { model: 'm', self: [], dream: '', plan: '' }, 'a mind that wrote nothing keeps nothing' );
+	assert.deepEqual( a.recent.slice( kept ), [ event( 'thought', { unread: 0 } ), event( 'overran' ), event( 'unsaid', { words: '喂', to: [ other.id ] } ), event( 'planned', { text: '先去捡树枝。' } ) ], 'what the tools that are gone left goes from what it remembers' );
+	assert.deepEqual( carried.save.record.entries.slice( entries ).map( ( e ) => e.kind ), [ 'planned' ], 'and from the record' );
+	assert.deepEqual( lost( today, carried.save ).filter( ( path ) => ! /\/mind\//.test( path ) ), [], 'the rest as it was' );
+	assert.deepEqual( a.recent.slice( 0, kept ), who.state.recent.slice( 0, kept ), 'what it remembers else' );
 	const back = new Session( input, new StandInAgent() ), read = back.read( JSON.stringify( old ) );
 	assert.ok( read.sim, 'it loads' );
 	back.install( read.sim, read.record );
 	back.advance( HOUR / 60, 24 * 60 );
-	assert.equal( inspectSave( back.save( VERSION ) ).kind, 'readable', 'and plays on, saved as today\'s' );
-	const idle = inspectSave( JSON.stringify( old ), { chain: { ...MIGRATIONS, 39: ( save ) => save }, knows: knowsThing } );
-	assert.ok( idle.kind !== 'readable' || people( idle.save ).some( ( x ) => x.state.mind.diary === undefined ), 'a step that leaves it as it was is caught' );
-	console.log( 'steps: a save of 39 carried with an empty diary and no notes for each islander' );
+	const again = inspectSave( back.save( VERSION ) );
+	assert.equal( again.kind, 'readable', 'and plays on, saved as today\'s' );
+	assert.deepEqual( people( again.save )[ 0 ].state.mind.diary, diary, 'the diary still as it was written' );
+	const idle = inspectSave( JSON.stringify( old ), { chain: { ...MIGRATIONS, 41: ( save ) => save }, knows: knowsThing } );
+	assert.ok( idle.kind !== 'readable' || people( idle.save )[ 0 ].state.mind.self === undefined, 'a step that leaves it as it was is caught' );
+	// from 39
+	for ( const { state } of people( old ) ) {
+
+		delete state.mind.diary;
+		delete state.mind.notes;
+
+	}
+	other.state.mind.intent = '歇着。';
+	old.format = 39;
+	const at40 = migrate( structuredClone( old ), 39, 40 );
+	assert.deepEqual( people( at40 ).map( ( x ) => [ x.state.mind.diary, x.state.mind.notes ] ), people( old ).map( () => [ { earlier: '', entries: [] }, {} ] ), 'a step from 39: an empty diary and no notes' );
+	const from39 = inspectSave( JSON.stringify( old ) );
+	assert.deepEqual( [ from39.kind, people( from39.save )[ 1 ].state.mind ], [ 'readable', { model: 'm', self: [], dream: '', plan: '歇着。' } ], 'a save of 39 is carried to the current format, with neither' );
+	console.log( 'steps: saves of 39 and 41 carried with what each mind wrote as its sentences, its dream and its plan' );
 
 }
 

@@ -43,7 +43,7 @@ const CORE_KEYS: readonly BodyKeyDef[] = [
 	{ id: 'recent', make: () => [], fill: ( saved ) => saved ?? [] },
 	{ id: 'knownDead', make: () => [], fill: ( saved ) => saved ?? [] },
 	{ id: 'wake', make: () => newWake(), fill: ( saved ) => ( { ...newWake(), ...saved as object } ) },
-	// its mind's documents, intent and action pool (mind.ts)
+	// what its mind keeps (mind.ts)
 	{ id: 'mind', make: () => newMind(), fill: ( saved ) => saved ?? newMind() },
 ];
 

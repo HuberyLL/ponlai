@@ -22,16 +22,16 @@ import { Veil } from './Veil.ts';
 // dimming of the scene (Veil.ts).
 //
 // Everything on it shares two lines: the icons stand on one, what each says starts on the other.
-// From the top: the name, with what is wrong now beside it (in danger's 朱 where it puts someone
-// in danger); what they are doing; what they
-// mean to do (their intent: a small 苍 意图 on the icons' line and the words beside it, two lines at
-// most, the rest shown while the pointer is on them); the gauges,
-// health first and thicker, the body's temperature last, a short stroke on a scale of colours from
-// cold to hot; what they carry, each kind an item's cell (ItemCell.ts: its picture and its count,
-// 朱 when short), in rows that wrap; last, what the player can do with it: its actions, each a button of
-// an icon and a word on the icons' line, set apart from the counts above by air and a short faint
-// stroke beneath it at rest (the pointer and the keyboard's focus light it as they light any button:
-// 精白, the stroke longer and brighter), or, where the rules refuse, the reason in 苍.
+// From the top: the name, with what is wrong now beside it (in danger's 朱 where it puts someone in
+// danger); what they are doing; what they mean to do today (their plan: a small 苍 今天的规划 on the
+// icons' line and the words beside it, two lines at most, the rest shown while the pointer is on
+// them); the gauges, health first and thicker, the body's temperature last, a short stroke on a
+// scale of colours from cold to hot; what they carry, each kind an item's cell (ItemCell.ts: its
+// picture and its count, 朱 when short), in rows that wrap; last, what the player can do with it:
+// its actions, each a button of an icon and a word on the icons' line, set apart from the counts
+// above by air and a short faint stroke beneath it at rest (the pointer and the keyboard's focus
+// light it as they light any button: 精白, the stroke longer and brighter), or, where the rules
+// refuse, the reason in 苍.
 //
 // Pointing at a piece explains it (Explain.ts); while the pointer is on the card, the card stays
 // where it is, and catches up when the pointer leaves. The name opens the record's page.
@@ -158,7 +158,7 @@ export class CardView {
 		const said = this.content!;
 		// its pieces, built when what it holds (not how much) changed
 		const ids = ( list: readonly { id: string }[] ) => list.map( ( x ) => x.id ).join();
-		const shape = `${ said.key }|${ said.line ? 1 : 0 }|${ said.intent ? 1 : 0 }|${ ids( said.states ) }|${ ids( said.gauges ) }|${ said.held.map( ( k ) => k.id + ( k.aside !== undefined ? '+' : '' ) ).join() }|${ ids( said.actions ) }|${ said.note ? 1 : 0 }`;
+		const shape = `${ said.key }|${ said.line ? 1 : 0 }|${ said.plan ? 1 : 0 }|${ ids( said.states ) }|${ ids( said.gauges ) }|${ said.held.map( ( k ) => k.id + ( k.aside !== undefined ? '+' : '' ) ).join() }|${ ids( said.actions ) }|${ said.note ? 1 : 0 }`;
 		if ( shape !== this.shape ) {
 
 			// (the keyboard's focus on a piece stays on it as the card is built again: an action whose
@@ -309,16 +309,16 @@ export class CardView {
 
 		}
 		if ( c.line ) add( 'line', el( 'div', 'line', this.root ) );
-		if ( c.intent ) {
+		if ( c.plan ) {
 
 			// (its words wrap in the gauges' width, two lines until the pointer is on them)
-			const e = add( 'intent', el( 'div', 'intent', this.root ), TEXT + length );
-			el( 'span', 'k', e, () => t( 'card.intent' ) );
+			const e = add( 'plan', el( 'div', 'plan', this.root ), TEXT + length );
+			el( 'span', 'k', e, () => t( 'card.plan' ) );
 			el( 'span', 'w', e );
 			const whole = ( on: boolean ) => {
 
 				flag( e, 'whole', on );
-				this.parts.get( 'intent' )!.h = 0;
+				this.parts.get( 'plan' )!.h = 0;
 
 			};
 			e.addEventListener( 'pointerenter', () => whole( true ) );
@@ -419,14 +419,14 @@ export class CardView {
 		write( name, c.name );
 		if ( c.page ) attr( name.e, 'aria-label', t( 'card.open', { name: c.name } ) );
 		if ( line ) write( line, c.line );
-		const intent = this.parts.get( 'intent' );
-		if ( intent ) {
+		const plan = this.parts.get( 'plan' );
+		if ( plan ) {
 
-			const w = intent.e.querySelector( '.w' )!;
-			if ( w.textContent !== c.intent || intent.h === 0 ) {
+			const w = plan.e.querySelector( '.w' )!;
+			if ( w.textContent !== c.plan || plan.h === 0 ) {
 
-				text( w, c.intent );
-				intent.h = intent.e.offsetHeight / DRAWN;
+				text( w, c.plan );
+				plan.h = plan.e.offsetHeight / DRAWN;
 				moved = true;
 
 			}
@@ -508,11 +508,11 @@ export class CardView {
 			v += line.h;
 
 		}
-		const intent = this.parts.get( 'intent' );
-		if ( intent ) {
+		const plan = this.parts.get( 'plan' );
+		if ( plan ) {
 
-			put( intent, 0, v + 3 );
-			v += intent.h + 3;
+			put( plan, 0, v + 3 );
+			v += plan.h + 3;
 
 		}
 		if ( c.gauges.length > 0 ) v += small ? 5 : 12;

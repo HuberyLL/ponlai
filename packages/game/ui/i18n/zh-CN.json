@@ -40,7 +40,7 @@
 	"item": {
 		"stone": "石头",
 		"branch": "树枝",
-		"log": "原木",
+		"log": "木头",
 		"culm": "竹竿",
 		"coconut": "椰子"
 	},
@@ -156,20 +156,20 @@
 		"stonehouse": { "name": "石屋", "use": "可抵御风暴，可供 4 人睡眠", "words": "屋 睡 风暴" },
 		"bed": { "name": "床", "use": "供一人离地而睡，体力恢复更快", "words": "睡 床" },
 		"campfire": { "name": "火堆", "use": "有柴时取暖、照明", "words": "火 暖 柴" },
-		"garden": { "name": "菜圃", "use": "种植蔬菜，需要浇水", "words": "种 菜" },
+		"garden": { "name": "菜地", "use": "种植蔬菜，需要浇水", "words": "种 菜" },
 		"orchard": { "name": "果林", "use": "种植果树，数日后结果", "words": "果 种" },
 		"stove": { "name": "灶台", "use": "烹饪食物，熟食恢复更多饱食", "words": "煮 火" },
 		"jar": { "name": "雨水缸", "use": "收集雨水，容量 10 份", "words": "水 雨" },
 		"shed": { "name": "集水棚", "use": "大面积收集雨水，存入雨水缸", "words": "水 雨" },
 		"well": { "name": "井", "use": "提供淡水，不受降雨影响", "words": "水 挖" },
 		"chest": { "name": "箱子", "use": "存放物品，可装 {{kg}} 公斤", "words": "放 存" },
-		"granary": { "name": "仓", "use": "存放食物，防潮", "words": "粮 存" },
+		"granary": { "name": "仓库", "use": "存放食物，防潮", "words": "粮 存" },
 		"woodpile": { "name": "柴堆", "use": "存放木材，防雨", "words": "木 存" },
 		"carpentry": { "name": "木工坊", "use": "将木材加工成木板和横梁", "words": "木 做" },
 		"mason": { "name": "石工坊", "use": "加工石料", "words": "石 做" },
 		"windbreak": { "name": "挡风墙", "use": "抵挡风暴", "words": "风 风暴" },
 		"stonewall": { "name": "石墙", "use": "抵挡风暴，比挡风墙坚固", "words": "风 风暴 石" },
-		"fence": { "name": "竹篱", "use": "挡风，保护菜圃", "words": "竹 风 菜" },
+		"fence": { "name": "竹篱笆", "use": "挡风，保护菜地", "words": "竹 风 菜" },
 		"tower": { "name": "望楼", "use": "提前发现风暴", "words": "风暴 看" },
 		"lighthouse": { "name": "灯塔", "use": "夜间为船只导航", "words": "船 夜" }
 	},
@@ -184,7 +184,7 @@
 		"empty": "当日暂无记录。",
 		"more": "{{mark}}　+{{count}}",
 		"you": "你　{{to}}",
-		"intent": "{{who}}的意图",
+		"plan": "{{who}}的规划",
 		"times": "×{{count}}",
 		"toAll": "对所有人",
 		"toSome": "对{{names}}",
@@ -202,22 +202,12 @@
 			"other_own": "{{what}}",
 			"broke": "{{who}}　{{item}}用坏了",
 			"broke_own": "{{item}}用坏了",
-			"reacted": "{{who}}　对{{to}}{{reaction}}",
-			"reacted_own": "对{{to}}{{reaction}}",
-			"jotted": "{{who}}　写日记：{{text}}",
-			"jotted_own": "写日记：{{text}}",
-			"merged": "{{who}}　把到第{{day}}日为止的日记合并成一段从前的事",
-			"merged_own": "把到第{{day}}日为止的日记合并成一段从前的事",
-			"noted": "{{who}}　写下对{{about}}的印象",
-			"noted_own": "写下对{{about}}的印象",
-			"unnoted": "{{who}}　删掉对{{about}}的印象",
-			"unnoted_own": "删掉对{{about}}的印象",
-			"wrote": "{{who}}　改写「{{document}}」",
-			"wrote_own": "改写「{{document}}」",
-			"disabled": "{{who}}　禁用{{rows}}",
-			"disabled_own": "禁用{{rows}}",
-			"enabled": "{{who}}　启用{{rows}}",
-			"enabled_own": "启用{{rows}}",
+			"saw": "{{who}}　写下对自己的认识：{{text}}",
+			"saw_own": "写下对自己的认识：{{text}}",
+			"struck": "{{who}}　划掉一句对自己的认识：{{text}}",
+			"struck_own": "划掉一句对自己的认识：{{text}}",
+			"dreamt": "{{who}}　写下理想：{{text}}",
+			"dreamt_own": "写下理想：{{text}}",
 			"did": "{{who}}　{{what}}",
 			"did_own": "{{what}}",
 			"failed": "{{who}}　没能{{what}}",
@@ -245,17 +235,15 @@
 			"energy": "疲惫",
 			"other": "状态危急"
 		},
-		"reaction": { "nod": "点头", "shake": "摇头", "smile": "笑了笑", "frown": "皱眉" },
 		"mind": {
-			"self": "自述",
-			"diary": "日记",
-			"notes": "印象",
-			"pool": "行动池",
-			"empty": "还没有写",
-			"earlier": "从前",
-			"off": "{{row}}（已禁用）"
-		},
-		"document": { "self": "我是谁", "origin": "我从哪来", "aim": "我要到哪去" }
+			"memory": "记忆",
+			"now": "感知",
+			"actions": "行动",
+			"self": "自我",
+			"dream": "理想",
+			"plan": "今天的规划",
+			"empty": "还没有"
+		}
 	},
 	"front": {
 		"name": "蓬莱",
@@ -633,14 +621,14 @@
 		}
 	},
 	"resource_kind": {
-		"bamboo": "竹丛",
+		"bamboo": "竹林",
 		"pine": "松树",
 		"palm": "椰子树",
 		"shrub": "灌木",
 		"stone": "石堆"
 	},
 	"place_kind": {
-		"bamboo": "竹丛",
+		"bamboo": "竹林",
 		"pine": "松树",
 		"palm": "椰子树",
 		"shrub": "灌木",
@@ -659,7 +647,7 @@
 		"fell": { "name": "砍伐", "marked": "等待砍伐", "by": "{{name}}正在砍伐", "gives": "现在可以砍下的数量。", "spent": "暂无可伐" }
 	},
 	"card": {
-		"intent": "意图",
+		"plan": "今天的规划",
 		"open": "在纪事中查看{{name}}",
 		"coming": "{{name}}正在前来",
 		"building": "{{name}}正在建造",
@@ -835,127 +823,262 @@
 		"temperature": "{{value}}°"
 	},
 	"islander": {
+		"title": { "memory": "记忆", "now": "感知", "actions": "行动", "self": "自我", "dream": "理想", "plan": "今天的规划", "news": "刚才" },
+		"column": "# {{title}}\n\n{{text}}",
+		"empty": "（空）",
+		"line": "- {{when}} {{what}}",
+		"time": "第{{day}}天{{clock}}",
 		"self": {
-			"who": "我叫{{name}}，{{sex}}。",
-			"male": "男的",
-			"female": "女的",
-			"more": {
-				"strength": "我力气比一般人大。",
-				"dexterity": "我手比一般人巧。",
-				"constitution": "我身子比一般人结实。",
-				"athletics": "我腿脚比一般人快。"
-			},
-			"less": {
-				"strength": "我力气比一般人小。",
-				"dexterity": "我手比一般人笨。",
-				"constitution": "我身子比一般人弱。",
-				"athletics": "我腿脚比一般人慢。"
-			},
-			"born": "我生在这座岛上。岛上的人都叫自己{{people}}，我知道的还有{{names}}。",
-			"other": "{{name}}（{{sex}}）",
-			"bornAlone": "我生在这座岛上。岛上的人都叫自己{{people}}。",
-			"dead": "{{names}}已经死了。"
+			"name": "名字：{{name}}",
+			"sex": { "female": "性别：女", "male": "性别：男" },
+			"age": "年纪：{{age}}岁",
+			"sees": "我对自己的认识：",
+			"seesNothing": "我对自己的认识：{{empty}}"
 		},
-		"unit": {
-			"stone": "块",
-			"branch": "根",
-			"log": "根",
-			"culm": "根",
-			"coconut": "个",
-			"other": "份"
+		"build": {
+			"one": "我{{side}}。",
+			"weakFirst": "我{{first}}，不过{{second}}。",
+			"strongFirst": "我{{first}}，就是{{second}}。",
+			"two": "{{rest}}，{{last}}",
+			"more": "{{rest}}，{{last}}",
+			"then": "，",
+			"strength": { "most": "力气很大", "more": "力气大", "less": "力气不大", "least": "力气小" },
+			"constitution": { "most": "身子很结实", "more": "身子结实", "less": "身子不太结实", "least": "身子弱" },
+			"athletics": { "most": "走路、搬东西很快", "more": "走路、搬东西快", "less": "走路、搬东西不快", "least": "走路、搬东西慢" },
+			"dexterity": { "most": "很擅长细活", "more": "挺擅长细活的", "less": "细活不太在行", "least": "细活不在行" },
+			"also": {
+				"constitution": { "most": "身子也很结实", "more": "身子也结实", "less": "身子也不太结实", "least": "身子也弱" },
+				"athletics": { "most": "走路、搬东西也很快", "more": "走路、搬东西也快", "less": "走路、搬东西也不快", "least": "走路、搬东西也慢" },
+				"dexterity": { "most": "也很擅长细活", "more": "也挺擅长细活的", "less": "细活也不太在行", "least": "细活也不在行" }
+			}
+		},
+		"now": {
+			"when": "第{{day}}天，{{part}}。{{sky}}，{{wind}}。",
+			"crossed": "我是从现实世界穿越到这个虚拟世界里来的，以前的事都想不起来了。",
+			"player": "{{player}}没有过来，还在现实世界，隔着屏幕看得见这整座岛，这里的东西碰不到。{{player}}说话我们都听得见，我说话{{player}}也听得见。",
+			"alone": "旁边没有人。",
+			"away": "这会儿看不见{{names}}。",
+			"hears": "我说话，{{names}}听得见。",
+			"fireOut": "{{place}}是灭的。",
+			"fireShort": "{{place}}烧着，柴不够烧1小时了。",
+			"fire": "{{place}}烧着，柴还够烧{{count}}小时。",
+			"fireRoom": "{{place}}里还放得下{{items}}。",
+			"fireFull": "柴添满了。",
+			"fireWarm": "{{place}}边上暖和。",
+			"storeUnseen": "{{place}}里有什么，我还没看过。",
+			"storeEmpty": "{{place}}是空的。",
+			"store": { "plenty": "{{place}}里有{{items}}，还放得下很多。", "half": "{{place}}里有{{items}}，已经放了一半多。", "nearly": "{{place}}里有{{items}}，快满了。", "full": "{{place}}里有{{items}}，已经满了。" },
+			"storeSeen": "第{{day}}天{{part}}我看的时候，{{place}}里有{{items}}。",
+			"storeSeenEmpty": "第{{day}}天{{part}}我看的时候，{{place}}是空的。",
+			"ground": "地上放着{{items}}。",
+			"groundFar": "远处地上有{{items}}，不知道有多少。",
+			"groundFarToo": "远处地上也有{{items}}，不知道有多少。",
+			"site": {
+				"needs": "{{player}}想{{do}}{{a}}{{name}}，地方划好了，还缺{{items}}。",
+				"ready": "{{player}}想{{do}}{{a}}{{name}}，料齐了，还没人动手。",
+				"begun": "{{player}}想{{do}}{{a}}{{name}}，料齐了，还没{{done}}。"
+			}
+		},
+		"bare": { "shrub": "跟前这丛灌木的树枝捡光了。", "palm": "跟前这棵椰子树的椰子摘光了。", "stone": "跟前这堆石头捡光了。" },
+		"spent": { "shrub": "我知道的几处灌木，树枝都捡光了，要过一阵才会再有。", "palm": "我知道的几棵椰子树，椰子都摘光了，要过一阵才会再有。", "stone": "我知道的几处石堆，石头都捡光了，要过一阵才会再有。" },
+		"asks": {
+			"pine": "{{player}}在一棵松树上做了记号，想把它砍了。",
+			"bamboo": "{{player}}在一片竹林上做了记号，想把竹子都砍了。",
+			"shrub": "{{player}}在一丛灌木上做了记号，想把树枝都捡走。",
+			"palm": "{{player}}在一棵椰子树上做了记号，想把椰子都摘下来。",
+			"stone": "{{player}}在一堆石头上做了记号，想把石头都捡走。",
+			"feed": "{{player}}在{{place}}上做了记号，想把柴添满。",
+			"many": {
+				"pine": "{{player}}在{{n}}棵松树上做了记号，想把它们都砍了。",
+				"bamboo": "{{player}}在{{n}}片竹林上做了记号，想把竹子都砍了。",
+				"shrub": "{{player}}在{{n}}丛灌木上做了记号，想把树枝都捡走。",
+				"palm": "{{player}}在{{n}}棵椰子树上做了记号，想把椰子都摘下来。",
+				"stone": "{{player}}在{{n}}堆石头上做了记号，想把石头都捡走。"
+			}
+		},
+		"sky": { "clear": "天晴", "fair": "天上有点云", "cloudy": "天上云多", "overcast": "天阴" },
+		"wind": { "light": "没什么风", "gentle": "有点风", "fresh": "风大", "strong": "风大" },
+		"part": { "night": "天亮前", "dawn": "清早", "morning": "上午", "noon": "中午", "afternoon": "下午", "dusk": "傍晚", "evening": "夜里" },
+		"within": { "night": "天亮前", "dawn": "清早", "morning": "上午", "noon": "中午", "afternoon": "下午", "dusk": "傍晚", "evening": "夜里" },
+		"body": {
+			"satiety": "肚子：{{felt}}",
+			"hydration": "口渴：{{felt}}",
+			"energy": "精神：{{felt}}",
+			"energyMore": "精神：{{felt}}，还没睡够",
+			"feels": "冷暖：{{felt}}",
+			"health": "健康：{{felt}}",
+			"empty": "手上：空着",
+			"carries": "手上：{{items}}，{{weight}}，{{more}}",
+			"carriesSeveral": "手上：{{items}}，{{weight}}"
 		},
 		"need": {
-			"satiety": {
-				"fine": "不饿",
-				"slight": "有点饿",
-				"strong": "饿了",
-				"very": "很饿",
-				"dying": "饿得快撑不住了"
+			"satiety": { "fine": "不饿", "slight": "有点饿", "strong": "饿了", "very": "很饿", "dying": "饿得快撑不住了" },
+			"hydration": { "fine": "不渴", "slight": "有点渴", "strong": "渴了", "very": "很渴", "dying": "渴得快撑不住了" },
+			"energy": { "fine": "好", "slight": "有点累", "strong": "困了", "very": "很困", "dying": "困得快撑不住了" }
+		},
+		"feels": { "freezing": "冷得发抖", "chilly": "有点冷", "comfortable": "正好", "warm": "有点热", "overheated": "热得难受" },
+		"health": { "fine": "没病", "poor": "不太舒服", "ill": "病了", "dying": "病得快不行了" },
+		"weight": { "light": "很轻", "easy": "不算沉", "heavy": "有点沉", "most": "很沉" },
+		"room": { "none": "再拿不动了", "couple": "顶多再拿一两{{unit}}", "few": "还能再拿三五{{unit}}", "several": "还能再拿七八{{unit}}", "ten": "还能再拿十来{{unit}}", "lots": "还能再拿很多" },
+		"join": {
+			"and": { "then": "、", "two": "{{rest}}和{{last}}", "more": "{{rest}}和{{last}}" },
+			"unseen": { "then": "、", "two": "{{rest}}和{{last}}", "more": "{{rest}}和{{last}}" },
+			"hear": { "then": "、", "two": "{{rest}}、{{last}}", "more": "{{rest}}、{{last}}" },
+			"items": { "then": "、", "two": "{{rest}}、{{last}}", "more": "{{rest}}、{{last}}" },
+			"or": { "then": "，或者", "two": "{{rest}}，或者{{last}}", "more": "{{rest}}，或者{{last}}" }
+		},
+		"unit": { "stone": "块", "branch": "根", "log": "根", "culm": "根", "coconut": "个", "other": "份" },
+		"some": "{{n}}{{unit}}{{item}}",
+		"someMore": "{{n}}{{unit}}{{item}}",
+		"the": "{{name}}",
+		"thing": { "shrub": "灌木", "stone": "石堆", "palm": "椰子树", "pine": "松树", "bamboo": "竹林" },
+		"marked": { "shrub": "做了记号的那丛灌木", "stone": "做了记号的那堆石头", "palm": "做了记号的那棵椰子树", "pine": "做了记号的那棵松树", "bamboo": "做了记号的那片竹林" },
+		"spot": "要{{do}}{{name}}的地方",
+		"make": {
+			"hut": { "do": "盖", "doing": "盖", "done": "盖好", "a": "一间" },
+			"cabin": { "do": "盖", "doing": "盖", "done": "盖好", "a": "一间" },
+			"stonehouse": { "do": "盖", "doing": "盖", "done": "盖好", "a": "一间" },
+			"bed": { "do": "搭", "doing": "搭", "done": "搭好", "a": "一张" },
+			"campfire": { "do": "搭", "doing": "搭", "done": "搭好", "a": "一个" },
+			"garden": { "do": "开", "doing": "开", "done": "开好", "a": "一块" },
+			"orchard": { "do": "种", "doing": "种", "done": "种好", "a": "一片" },
+			"stove": { "do": "砌", "doing": "砌", "done": "砌好", "a": "一个" },
+			"jar": { "do": "做", "doing": "做", "done": "做好", "a": "一口" },
+			"shed": { "do": "搭", "doing": "搭", "done": "搭好", "a": "一个" },
+			"well": { "do": "挖", "doing": "挖", "done": "挖好", "a": "一口" },
+			"chest": { "do": "做", "doing": "做", "done": "做好", "a": "一个" },
+			"granary": { "do": "盖", "doing": "盖", "done": "盖好", "a": "一座" },
+			"woodpile": { "do": "码", "doing": "码", "done": "码好", "a": "一个" },
+			"carpentry": { "do": "盖", "doing": "盖", "done": "盖好", "a": "一间" },
+			"mason": { "do": "盖", "doing": "盖", "done": "盖好", "a": "一间" },
+			"windbreak": { "do": "垒", "doing": "垒", "done": "垒好", "a": "一道" },
+			"stonewall": { "do": "垒", "doing": "垒", "done": "垒好", "a": "一道" },
+			"fence": { "do": "扎", "doing": "扎", "done": "扎好", "a": "一道" },
+			"tower": { "do": "搭", "doing": "搭", "done": "搭好", "a": "一座" },
+			"lighthouse": { "do": "盖", "doing": "盖", "done": "盖好", "a": "一座" }
+		},
+		"where": { "near": "在我旁边", "far": "在远一点的地方", "thing": "在{{place}}那儿", "spot": "在{{place}}" },
+		"others": {
+			"idle": { "one": "{{who}}{{where}}闲着", "many": "{{who}}都{{where}}闲着" },
+			"sit": { "one": "{{who}}{{where}}坐着", "many": "{{who}}都{{where}}坐着" },
+			"sleep": { "one": "{{who}}{{where}}睡着了", "many": "{{who}}都{{where}}睡着了" },
+			"bed": { "one": "{{who}}在{{place}}上睡着了", "many": "{{who}}都在{{place}}上睡着了" },
+			"busy": { "one": "{{who}}{{where}}忙着", "many": "{{who}}都{{where}}忙着" },
+			"shrub": { "one": "{{who}}{{where}}捡树枝", "many": "{{who}}都{{where}}捡树枝" },
+			"stone": { "one": "{{who}}{{where}}捡石头", "many": "{{who}}都{{where}}捡石头" },
+			"palm": { "one": "{{who}}{{where}}摘椰子", "many": "{{who}}都{{where}}摘椰子" },
+			"pine": { "one": "{{who}}{{where}}砍树", "many": "{{who}}都{{where}}砍树" },
+			"bamboo": { "one": "{{who}}{{where}}砍竹子", "many": "{{who}}都{{where}}砍竹子" },
+			"build": { "one": "{{who}}在{{doing}}{{name}}", "many": "{{who}}都在{{doing}}{{name}}" },
+			"put": { "one": "{{who}}在往{{place}}里放东西", "many": "{{who}}都在往{{place}}里放东西" },
+			"take": { "one": "{{who}}在从{{place}}里拿东西", "many": "{{who}}都在从{{place}}里拿东西" },
+			"feed": { "one": "{{who}}在给{{place}}添柴", "many": "{{who}}都在给{{place}}添柴" },
+			"walk": {
+				"near": { "one": "{{who}}正从我旁边走过", "many": "{{who}}都正从我旁边走过" },
+				"far": { "one": "{{who}}正从远一点的地方走过", "many": "{{who}}都正从远一点的地方走过" }
 			},
-			"hydration": {
-				"fine": "不渴",
-				"slight": "有点渴",
-				"strong": "渴了",
-				"very": "很渴",
-				"dying": "渴得快撑不住了"
+			"follow": {
+				"near": { "one": "{{who}}正跟着{{whom}}从我旁边走过", "many": "{{who}}都正跟着{{whom}}从我旁边走过" },
+				"far": { "one": "{{who}}正跟着{{whom}}从远一点的地方走过", "many": "{{who}}都正跟着{{whom}}从远一点的地方走过" }
 			},
-			"energy": {
-				"fine": "有精神",
-				"slight": "有点累",
-				"strong": "困了",
-				"very": "很困",
-				"dying": "困得快撑不住了"
-			}
+			"followMe": { "one": "{{who}}正跟着我走", "many": "{{who}}都正跟着我走" }
 		},
-		"felt": {
-			"sleptUntil": {
-				"resleep": "没睡够，这会儿还睡得回去"
-			}
+		"hands": {
+			"free": "{{line}}。",
+			"full": { "female": "{{line}}，手上已经拿满了。", "male": "{{line}}，手上已经拿满了。", "many": "{{line}}，手上都已经拿满了。" }
 		},
-		"feels": {
-			"freezing": "冷得发抖",
-			"chilly": "有点冷",
-			"comfortable": "不冷不热",
-			"warm": "有点热",
-			"overheated": "热得发昏"
+		"mine": {
+			"idle": "我{{where}}闲着。",
+			"idleNowhere": "我这会儿闲着。",
+			"sit": "我{{where}}坐着。",
+			"sitNowhere": "我坐着。",
+			"approach": { "person": "我正往{{place}}那儿走。", "ground": "我正往地上放着的{{item}}那儿走。", "spot": "我正往{{place}}走。", "other": "我正往{{place}}那儿走。" },
+			"harvest": { "shrub": "我{{where}}捡树枝。", "stone": "我{{where}}捡石头。", "palm": "我{{where}}摘椰子。", "pine": "我正在砍树。", "bamboo": "我正在砍竹子。" },
+			"fuel": "我在给{{place}}添柴。",
+			"deposit": "我在往{{place}}里放东西。",
+			"withdraw": "我在从{{place}}里拿东西。",
+			"lift": "我正在捡地上放着的{{item}}。",
+			"deliver": "我正在把{{item}}搬到{{place}}。",
+			"construct": "我在{{doing}}{{name}}。",
+			"doze": { "ground": "我在地上睡着。", "other": "我在{{place}}上睡着。" },
+			"trail": "我正跟着{{place}}走。",
+			"hand": "我正在把{{item}}给{{place}}。",
+			"consume": { "drink": "我正在喝{{item}}。", "eat": "我正在吃{{item}}。", "other": "我正在用{{item}}。" },
+			"unload": "我正在把{{item}}放在地上。"
 		},
-		"health": {
-			"poor": "身上不太舒服",
-			"ill": "病了",
-			"dying": "病得快不行了"
+		"can": {
+			"approach": { "person": "去{{place}}那儿", "ground": "去地上放着的{{item}}那儿", "spot": "去{{place}}", "other": "去{{place}}那儿" },
+			"harvest": { "shrub": "捡树枝", "stone": "捡石头", "palm": "摘椰子", "pine": "砍树", "bamboo": "砍竹子" },
+			"fuel": "给{{place}}添柴",
+			"fuelWith": "用{{item}}给{{place}}添柴",
+			"deposit": "把{{item}}放进{{place}}里",
+			"withdraw": "从{{place}}里拿{{item}}",
+			"lift": "捡起地上放着的{{item}}",
+			"deliver": "把{{item}}搬到{{place}}",
+			"construct": "{{do}}{{name}}",
+			"repose": "坐下",
+			"doze": { "ground": "在地上睡", "other": "在{{place}}上睡" },
+			"trail": "跟着{{place}}走",
+			"hand": "把{{item}}给{{place}}",
+			"consume": { "drink": "喝{{item}}", "eat": "吃{{item}}", "other": "用{{item}}" },
+			"unload": "把{{item}}放在地上"
+		},
+		"goOn": {
+			"approach": { "person": "接着往{{place}}那儿走", "ground": "接着往地上放着的{{item}}那儿走", "spot": "接着往{{place}}走", "other": "接着往{{place}}那儿走" },
+			"harvest": { "shrub": "接着捡树枝", "stone": "接着捡石头", "palm": "接着摘椰子", "pine": "接着砍树", "bamboo": "接着砍竹子" },
+			"fuel": "接着给{{place}}添柴",
+			"deposit": "接着把{{item}}放进{{place}}里",
+			"withdraw": "接着从{{place}}里拿{{item}}",
+			"lift": "接着捡地上放着的{{item}}",
+			"deliver": "接着把{{item}}搬到{{place}}",
+			"construct": "接着{{doing}}{{name}}",
+			"repose": "接着坐着",
+			"doze": { "ground": "接着睡", "other": "接着睡" },
+			"trail": "接着跟{{place}}走",
+			"hand": "接着把{{item}}给{{place}}",
+			"consume": { "drink": "接着喝{{item}}", "eat": "接着吃{{item}}", "other": "接着用{{item}}" },
+			"unload": "接着把{{item}}放在地上"
+		},
+		"actions": { "one": "这会儿我可以{{last}}。", "two": "这会儿我可以{{rest}}，也可以{{last}}。", "more": "这会儿我可以{{rest}}，也可以{{last}}。", "then": "、" },
+		"ask": {
+			"next": "按`今天的规划`，我接下来做什么？有人对我说的话要我回，或者碰上规划里没有的事，就选`想一想`。刚想过、又没出新的事，就不用再想。",
+			"think": "想一想",
+			"planned": "我想过了，定了今天的规划。",
+			"kept": "我想过了，规划没改。",
+			"plan": "今天的规划",
+			"since": "刚才的事",
+			"now": "感知"
+		},
+		"tool": {
+			"speak": "开口说话。",
+			"speakTo": "对谁说：听得见我的人，一个或几个都行；也可以写“大家”",
+			"speakWords": "要说的话",
+			"plan": "把我今天的规划换成新写的。想完以后，我就照着它去做。",
+			"selfAdd": "在我对自己的认识里添一句。",
+			"selfChange": "把我对自己的认识里的一句改掉。",
+			"selfOld": "原来的那句",
+			"selfText": "改成什么；空着就是划掉",
+			"want": "把我的理想换成新写的。"
+		},
+		"everyone": "大家",
+		"count": "{{n}}{{unit}}{{item}}",
+		"minutes": "{{n}}分钟",
+		"hours": "{{n}}小时",
+		"markTake": "{{verb}}{{place}}",
+		"markFuel": "给{{place}}添加燃料",
+		"verb": {
+			"harvest": { "gather": "采集{{item}}", "fell": "砍伐", "other": "获取{{item}}" }
 		},
 		"state": {
-			"hungry": {
-				"on": "我很饿了。",
-				"off": "我没那么饿了。"
-			},
-			"thirsty": {
-				"on": "我很渴了。",
-				"off": "我没那么渴了。"
-			},
-			"tired": {
-				"on": "我很困了。",
-				"off": "我没那么困了。"
-			},
-			"chilled": {
-				"on": "我觉得有点冷。",
-				"off": "我不觉得凉了。"
-			},
-			"cold": {
-				"on": "我冷得发抖。",
-				"off": "我不发抖了。"
-			},
-			"heated": {
-				"on": "我觉得有点热。",
-				"off": "我不觉得热了。"
-			},
-			"hot": {
-				"on": "我热得发昏。",
-				"off": "我不发昏了。"
-			},
-			"ill": {
-				"on": "我病了。",
-				"off": "我的病好了。"
-			},
-			"loaded": {
-				"on": "我背的东西太重，走不快了。",
-				"off": "我背的东西不那么重了。"
-			}
-		},
-		"seen": {
-			"go": "在走路",
-			"walk": "在走路",
-			"wait": "在休息",
-			"idle": "没在做什么",
-			"build": "在建造",
-			"put": "在放东西",
-			"take": "在拿东西",
-			"sleep": "睡着了",
-			"follow": "在跟随别人",
-			"gather": "在采集",
-			"fell": "在砍东西",
-			"feed": "在添加燃料",
-			"other": "在忙"
+			"hungry": { "on": "我很饿了。", "off": "我没那么饿了。" },
+			"thirsty": { "on": "我很渴了。", "off": "我没那么渴了。" },
+			"tired": { "on": "我很困了。", "off": "我没那么困了。" },
+			"chilled": { "on": "我觉得有点冷。", "off": "我不觉得凉了。" },
+			"cold": { "on": "我冷得发抖。", "off": "我不发抖了。" },
+			"heated": { "on": "我觉得有点热。", "off": "我不觉得热了。" },
+			"hot": { "on": "我热得发昏。", "off": "我不发昏了。" },
+			"ill": { "on": "我病了。", "off": "我的病好了。" },
+			"loaded": { "on": "我背的东西太重，走不快了。", "off": "我背的东西不那么重了。" }
 		},
 		"died": {
 			"old-age": "{{who}}老死了。",
@@ -965,16 +1088,6 @@
 			"cold": "{{who}}冻死了。",
 			"heat": "{{who}}热死了。",
 			"other": "{{who}}死了。"
-		},
-		"document": {
-			"self": "我是谁",
-			"origin": "我从哪来",
-			"aim": "我要到哪去"
-		},
-		"answers": {
-			"satiety": "能顶饿",
-			"hydration": "能解渴",
-			"energy": "能提神"
 		},
 		"said": {
 			"me": "我",
@@ -986,186 +1099,9 @@
 			"all": "{{who}}对身边的人说：“{{words}}”",
 			"playerAll": "{{player}}对大家说：“{{words}}”",
 			"other": "{{who}}对{{to}}说：“{{words}}”",
-			"unsaid": "我想对{{names}}说：“{{words}}”，可{{names}}听不见我，没说成。",
-			"unsaidAll": "我想对身边的人说：“{{words}}”，可身边没有人听得见我，没说成。"
+			"unsaid": "我想对{{names}}说：“{{words}}”，可{{names}}听不见我，没说成。"
 		},
-		"reaction": {
-			"nod": "点了点头",
-			"shake": "摇了摇头",
-			"smile": "笑了笑",
-			"frown": "皱了皱眉"
-		},
-		"couldNot": {
-			"way": "过不去",
-			"heavy": "拿不动了",
-			"none": "东西已经没有了",
-			"full": "放不下了",
-			"taken": "有人占着",
-			"gone": "那里已经不在了",
-			"unmarked": "记号没有了"
-		},
-		"field": {
-			"intent": "我现在想做的事",
-			"recent": "最近的事",
-			"now": "此刻"
-		},
-		"body": {
-			"role": "我是身体。走路、干活、睡觉是我的事；听人说话、开口说话、拿主意是大脑的事。我每一步都朝着`我现在想做的事`挑下一个动作：看`此刻`眼前的样子，看`最近的事`里我刚做了什么。刚做成的事就是已经办了，不为了字面再办一遍。只有这几种时候我选`思考`：有人对我说了话，而我手上没在做事的时候（手上有事就先做完）；想做的事都办完了，它没说接下来做什么；想做的事眼下怎么也办不成；出了它没料到的事。大脑刚想过、之后没出新事，我不再找它。休息是站着不动，恢复不了精神。困了才睡得着；刚睡着的一个半小时睡得浅，恢复得少，之后才恢复得快；睡够了会自己醒；没睡够就醒了的，醒来一个半小时内还睡得回去，重新睡下又从浅睡开始。",
-			"ask": "我接下来做哪个动作？`{{now}}`是我眼前的样子。",
-			"goOn": "接着做手上的",
-			"goOnNote": "手上正在{{activity}}",
-			"think": "思考",
-			"thinkNote": "交给大脑：它会听人说了什么、开口回话，重新定想做的事。"
-		},
-		"brain": {
-			"role": "我是{{people}}中的一个，住在海上这座小岛上。\n\n我有一副身体，一个大脑。我是大脑：听人说话、开口说话、拿主意，是我的事；走路、干活、睡觉，是身体的事。身体每一步都自己挑下一个动作，挑的时候看三样：`我现在想做的事`、最近的事、此刻眼前的样子。它知道岛上有什么，看得见眼前，也记得自己刚做了什么，怎么一步步做到，它自己会挑。所以我在`我现在想做的事`里只说清：我想要什么样子，为什么，什么最要紧，都办完以后做什么（比如休息，等有人找我或身上不舒服再说）；不替它排一步步的做法。比如山里一个烧炭的人可能写：“入冬前要攒够两窑炭，最要紧的是趁晴天把柴码干；困了就在棚里睡；下雨就停工，等雨停再说。”休息是站着不动，恢复不了精神。困了才睡得着；刚睡着的一个半小时睡得浅，恢复得少，之后才恢复得快；睡够了会自己醒；没睡够就醒了的，醒来一个半小时内还睡得回去，重新睡下又从浅睡开始。身体做一件事都一次做到头：采集是一直采到那处采光或者身上背不下；取出、拾起是背得下多少拿多少；存入、添加燃料是放得下多少放多少；交给是对方拿得下多少给多少；放下是把身上那样东西全拿出去。\n\n我每思考一次要花一小会儿，这期间身体不做新的决定：手上有事就接着做，没事就只能站着等。所以我写的`我现在想做的事`要能管上一阵。\n\n说话就是开口说出来。我开口，只有附近的人听得见，远处的人听不见；想告诉远处的人，得走过去，或者托人带话。睡着的人什么也听不见，醒来也不知道。开口总是对着人说的：对身边一个人或几个人说，是叫他们听；对身边所有人说，身边的人都听。在旁边、没被说到的人也听得见，他知道不是对他说的。身边没有人听得见的时候，我只能对{{leader}}说。我说过的话、听见的话，都记在最近的事里。\n\n{{leader}}对我说话、拍我，我马上就会思考。别人对我说话，什么时候想由身体决定；我对别人说话也一样，他什么时候想，由他的身体决定。\n\n有些事不用说大家也知道：{{leader}}要建造什么、工地还缺什么、缺多少、谁在工地那儿，人人随时都看得到。火堆还能烧多久、我跟前的东西采没采光、身边的人在做什么，只有在跟前的人才看得到。\n\n身体碰到它管不了的事，就让我思考：有人对我说了话，想做的事都办完了，眼前和想做的事对不上。我思考的时候，它手上的事照常做。\n\n每次思考，我可以开口说话、对别人刚说的话做个表示，可以把`我现在想做的事`换成新的，可以在行动池里禁用或启用几行，也可以重写我的三份文档、写日记、写印象。什么都不做也行。\n\n{{player}}\n\n{{papers}}\n\n{{facts}}\n\n岛上有什么、能对它做什么，人人都知道。这是我的行动池，开头全开着：\n\n{{table}}",
-			"player": "还有一个人，我们叫{{player}}。谁也没见过{{player}}，只听得见声音，离多远都听得清；我对{{player}}说话，{{player}}在哪儿都听得见。地上的记号是{{player}}做的：要建造什么，要砍伐什么，大家都看得见。树和竹子，有记号的才能砍伐。",
-			"papers": "我有三份文档：《{{self}}》《{{origin}}》《{{aim}}》。只有我自己会写，想改哪份就改哪份，不想改就放着。我还有一本日记，也只有我自己会写：每次写几句，写进去的会记上是第几天写的，每次思考我都读到整本日记。日记有长度上限，写不下的就写不进去；想腾出地方，可以把老的几天合并成一段“从前的事”。我还可以给一个人、一个地方或一样东西写一两句印象：以后这个人在我跟前，或者上次思考以后对我说过话，我站在那个地方，或者那样东西在我身上、在我站的地方能拿它做事，我就会读到它。事情过去久了我会忘：最近的事满了，最老的就忘掉了；文档、日记和印象里写下的还在。"
-		},
-		"title": {
-			"recent": "# 最近的事",
-			"file": "# {{title}}.md",
-			"intent": "# 我现在想做的事",
-			"disabled": "# 行动池里我禁用的",
-			"now": "# 此刻",
-			"options": "# 身体此刻能做的",
-			"diary": "# 日记",
-			"notes": "# 我写下的印象"
-		},
-		"blank": "（还没写）",
-		"diary": {
-			"size": "（写了{{n}}个字，最多{{most}}个字）",
-			"earlier": "从前的事：{{text}}",
-			"day": "第{{day}}天"
-		},
-		"note": "- {{about}}（{{time}}写的）：{{text}}",
-		"fading": "最近的事里，到{{time}}为止的那些，我快要记不住了。",
-		"none": "（没有）",
-		"empty": "（没有）",
-		"entry": "- {{name}}",
-		"quoted": "“{{text}}”",
-		"noteJoin": "，",
-		"line": "- {{when}} {{what}}",
-		"time": "第{{day}}天{{clock}}",
-		"or": "或",
-		"minutes": "{{n}}分钟",
-		"hours": "{{n}}小时",
-		"count": "{{n}}{{unit}}{{item}}",
-		"part": {
-			"night": "后半夜",
-			"dawn": "清早",
-			"morning": "上午",
-			"noon": "中午",
-			"afternoon": "下午",
-			"dusk": "傍晚",
-			"evening": "夜里"
-		},
-		"markedPlace": "有记号的{{place}}",
-		"markTake": "{{verb}}{{place}}",
-		"markFuel": "给{{place}}添加燃料",
-		"pool": {
-			"self": "自己",
-			"ground": "地上的{{item}}",
-			"row": "{{content}}·{{verb}}"
-		},
-		"verb": {
-			"approach": {
-				"other": "前往"
-			},
-			"harvest": {
-				"gather": "采集{{item}}",
-				"fell": "砍伐",
-				"other": "获取{{item}}"
-			},
-			"fuel": {
-				"other": "添加燃料"
-			},
-			"deposit": {
-				"other": "存入"
-			},
-			"withdraw": {
-				"other": "取出"
-			},
-			"lift": {
-				"other": "拾起"
-			},
-			"deliver": {
-				"other": "运送材料"
-			},
-			"construct": {
-				"other": "建造"
-			},
-			"repose": {
-				"other": "休息"
-			},
-			"doze": {
-				"ground": "在地上睡觉",
-				"other": "睡觉"
-			},
-			"trail": {
-				"other": "跟随"
-			},
-			"hand": {
-				"other": "交给"
-			},
-			"consume": {
-				"drink": "饮用",
-				"eat": "食用",
-				"other": "使用"
-			},
-			"unload": {
-				"other": "放下身上的东西"
-			}
-		},
-		"table": {
-			"row": "- {{name}}：{{verbs}}",
-			"many": "- {{name}}（岛上有好多处，前往的是最近的一处）：{{verbs}}",
-			"people": "- 别的每个人：{{verbs}}"
-		},
-		"facts": {
-			"answers": "{{item}}{{what}}。",
-			"burns": "能当燃料烧的有{{items}}。"
-		},
-		"now": {
-			"age": "我今年{{age, chinese}}岁。",
-			"alone": "我身边没有人。",
-			"away": "我看不见{{names}}。",
-			"body": "我{{feelings}}。",
-			"by": "{{names}}在{{place}}那儿。",
-			"person": "{{name}}在我旁边，{{doing}}。",
-			"personOff": "{{name}}离我有一段路，{{doing}}。",
-			"fireWarm": "{{place}}边上暖和。",
-			"time": "现在是{{time}}，{{part}}。",
-			"change": "最近一次变化在{{time}}：{{what}}",
-			"bag": "我身上带着{{items}}。",
-			"bagNone": "我身上什么都没带。",
-			"bagFull": "再多就拿不动了。",
-			"doing": "我手上正在{{activity}}。",
-			"idle": "我手上没有在做的事。",
-			"fireOut": "{{place}}灭着。",
-			"fire": "{{place}}烧着，里面的燃料还能烧{{hours}}。",
-			"fireRoom": "还能再添{{items}}。",
-			"fireFull": "燃料已经满了。",
-			"storeUnseen": "我没看过{{place}}里有什么。",
-			"store": "{{place}}里有{{items}}。",
-			"storeEmpty": "{{place}}是空的。",
-			"storeRoom": "还能放{{kg}}公斤。",
-			"storeSeen": "{{time}}我看见{{place}}里有{{items}}。",
-			"storeSeenEmpty": "{{time}}我看见{{place}}是空的。",
-			"ground": "地上放着{{items}}。",
-			"groundFar": "远处地上也有{{items}}，不知道有多少。",
-			"site": "{{player}}要在岛上建造{{place}}，",
-			"siteNeeds": "还缺{{items}}。",
-			"siteReady": "材料齐了，还没建造。",
-			"sitesSeen": "工地缺什么、缺多少，大家都和我一样看得到。",
-			"noSite": "眼下岛上没有{{player}}要建造的工地。",
-			"mark": "{{player}}做了记号，要人{{activity}}。",
-			"bare": "我跟前的{{place}}已经采光了。",
-			"spent": "岛上的{{place}}眼下都采光了，要等一阵才会再有。",
-			"personFull": "{{name}}在我旁边，{{doing}}，手上拿满了。",
-			"hears": "我说话，{{names}}听得见。",
-			"hearsNone": "身边没有人听得见我说话，开口只能对{{player}}说。"
-		},
+		"couldNot": { "way": "过不去", "heavy": "拿不动了", "none": "东西已经没有了", "full": "放不下了", "taken": "有人占着", "gone": "那里已经不在了", "unmarked": "记号没有了" },
 		"saw": {
 			"fuel": "{{who}}给{{place}}添加了燃料：{{items}}。",
 			"deliver": "{{who}}把{{items}}运送到{{place}}工地。",
@@ -1184,26 +1120,7 @@
 			"marked": "{{player}}做了记号，要人{{activity}}。",
 			"unmarked": "{{player}}抹掉了记号，不用{{activity}}了。",
 			"cleared": "记号上的事做完了：{{activity}}。",
-			"blank": "我想了，没想出结果。",
-			"intended": "我改了我现在想做的事。",
-			"wrote": "我重写了《{{document}}》。",
-			"enabled": "我在行动池里启用了{{rows}}。",
-			"disabled": "我在行动池里禁用了{{rows}}。",
-			"unwritten": "《{{document}}》写得太长，没写成，还是原来的样子。",
-			"unintended": "我现在想做的事写得太长，没改成，还是原来的样子。",
-			"misnamedOff": "我想在行动池里禁用{{rows}}，可行动池里没有这样的行，没禁用成。",
-			"misnamedOn": "我想在行动池里启用{{rows}}，可行动池里没有这样的行，没启用成。",
-			"maybe": "照行动池表上的写法，可能是{{rows}}。",
-			"jotted": "我写了日记。",
-			"merged": "我把日记里到第{{day}}天为止的原话合并成了从前的事。",
-			"noted": "我写下了对{{about}}的印象。",
-			"unnoted": "我删掉了对{{about}}的印象。",
-			"nameless": "我想写下对{{about}}的印象，可没有叫这个名字的人、地方或东西，没写成。",
-			"gone": "我想写下对{{about}}的印象，可{{about}}已经不在了，没写成。",
-			"diaryFull": "日记里还剩{{room}}个字的地方，这几句有{{size}}个字，没写进去：“{{text}}”。老的几天可以合并成一段从前的事，腾出地方。",
-			"diaryLong": "日记整本最多{{most}}个字，这几句有{{size}}个字，没写进去。",
-			"unmerged": "日记合并以后还是太长，没合并成，还是原来的样子。",
-			"noteLong": "对{{about}}的印象写得太长，没写成，还是原来的样子。"
+			"overran": "我想改今天的规划，可是写得太长，没改成。"
 		},
 		"did": {
 			"one": "我{{step}}。",
@@ -1211,112 +1128,20 @@
 			"failed": "没能{{activity}}",
 			"stopped": "{{activity}}，做到一半停下了",
 			"failedWhy": "没能{{activity}}，{{why}}",
-			"approach": {
-				"ground": "前往地上的{{item}}那儿",
-				"other": "前往{{place}}"
-			},
-			"harvest": {
-				"gather": "在{{place}}采集了{{took}}，用了{{lasted}}",
-				"fell": "砍伐{{place}}，得了{{took}}，用了{{lasted}}",
-				"other": "从{{place}}获取了{{took}}"
-			},
-			"fuel": {
-				"other": "给{{place}}添加了燃料：{{gave}}"
-			},
-			"deposit": {
-				"other": "把{{gave}}存入{{place}}"
-			},
-			"withdraw": {
-				"other": "从{{place}}取出{{took}}"
-			},
-			"lift": {
-				"other": "拾起地上的{{took}}"
-			},
-			"deliver": {
-				"other": "把{{gave}}运送到{{place}}工地"
-			},
-			"construct": {
-				"other": "建造{{place}}，用了{{lasted}}"
-			},
-			"repose": {
-				"other": "休息了{{lasted}}"
-			},
-			"doze": {
-				"ground": "在地上睡了{{lasted}}",
-				"other": "在{{place}}上睡了{{lasted}}"
-			},
-			"trail": {
-				"other": "跟随{{person}}走了{{lasted}}"
-			},
-			"hand": {
-				"other": "把{{gave}}交给了{{person}}"
-			},
-			"consume": {
-				"drink": "饮用了{{gave}}",
-				"eat": "食用了{{gave}}",
-				"other": "使用了{{gave}}"
-			},
-			"unload": {
-				"other": "放下了{{gave}}"
-			}
-		},
-		"thought": {
-			"did": "我想过了，{{did}}。",
-			"nothing": "我想过了，想做的事没有变。",
-			"kept": "我想过了，{{did}}，想做的事没有变。",
-			"said": "开口说了话",
-			"planned": "改了我现在想做的事",
-			"wrote": "改了自己的文档",
-			"pooled": "改了行动池",
-			"reacted": "对别人的话做了表示",
-			"jotted": "写了日记",
-			"noted": "写了印象"
-		},
-		"option": {
-			"asked": "{{player}}要的",
-			"site": "{{player}}要建造的",
-			"sleep": "能恢复精神",
-			"inHand": "接着{{activity}}（手上正在做的）"
-		},
-		"why": {
-			"body": "身体让我思考：它手上的事照常做，我想好之前它不做新的决定。",
-			"nudged": "{{player}}拍了拍我。",
-			"spoken": "{{player}}对我说了话。"
-		},
-		"tool": {
-			"intend": "把`我现在想做的事`整个换成新写的：我想要什么，为什么，什么最要紧，都办完以后做什么。身体每一步都看着它挑。最多{{most}}个字。",
-			"intendText": "我现在想做的事，用我自己的话写",
-			"disable": "在行动池里禁用几行或几样内容。禁用的，身体看不见，也就不会做，直到我再启用。",
-			"enable": "在行动池里启用之前禁用的行或内容。",
-			"rows": "照行动池里的写法：一行写“内容·事”，一整样内容就写内容的名字",
-			"write": "把我的一份文档整个换成新写的，原来的内容就没有了。一份最多{{most}}个字。",
-			"writeDocument": "哪一份文档",
-			"writeText": "文档的内容",
-			"react": "对一个人刚说的话做个表示，不用开口。",
-			"reactReaction": "什么表示",
-			"diary": "在日记里写几句。写进去的会自动记上是第几天写的，不用自己再写日期。日记连“从前的事”一起最多{{most}}个字，写不下的就不写进去，会告诉我还剩多少字的地方。",
-			"diaryText": "要写的几句，用我自己的话写",
-			"merge": "把日记里到第几天为止的原话合并成一段新的“从前的事”：写下的这段代替原来的“从前的事”和那几天的原话，原来的就没有了。合并以后，日记连“从前的事”一起也不能超过{{most}}个字。",
-			"mergeThrough": "合并到第几天为止（含这一天）",
-			"mergeText": "新的“从前的事”，用我自己的话写",
-			"note": "给一个人、一个地方或一样东西写一两句我的印象，最多{{most}}个字。一样一条，再写就把原来的换掉；写空就是删掉。这个人在我跟前，或者上次思考以后对我说过话，我站在那个地方，或者那样东西在我身上、在我站的地方能拿它做事时，我才会读到它。写过的印象，对象不在了也能写空删掉。",
-			"noteAbout": "写给谁或什么：一个人的名字（也可以是{{player}}），或者行动池表上一样内容的名字",
-			"noteText": "我的印象，用我自己的话写",
-			"say": "开口说话。说出来的话，身边的人都听得见；对谁说至少要有一个：此刻听得见我的人（`此刻`里写着是谁），或者{{player}}。不这样说出来的，谁也听不见。",
-			"sayTo": "对谁说：一个或几个人的名字（也可以是{{player}}），或者“{{everyone}}”",
-			"sayWords": "要说的话",
-			"reactTo": "对谁：刚说过话的那个人的名字（也可以是{{player}}）"
-		},
-		"everyone": "身边所有人",
-		"heard": {
-			"toMe": "{{who}}对我说了话。",
-			"toOther": "{{who}}在旁边对{{to}}说话，不是对我说的。",
-			"nudged": "{{who}}拍了拍我。"
-		},
-		"reacted": {
-			"mine": "我听了{{to}}的话，{{what}}。",
-			"toMe": "{{who}}听了我的话，{{what}}。",
-			"other": "{{who}}听了{{to}}的话，{{what}}。"
+			"approach": { "ground": "前往地上的{{item}}那儿", "other": "前往{{place}}" },
+			"harvest": { "gather": "在{{place}}采集了{{took}}，用了{{lasted}}", "fell": "砍伐{{place}}，得了{{took}}，用了{{lasted}}", "other": "从{{place}}获取了{{took}}" },
+			"fuel": { "other": "给{{place}}添加了燃料：{{gave}}" },
+			"deposit": { "other": "把{{gave}}存入{{place}}" },
+			"withdraw": { "other": "从{{place}}取出{{took}}" },
+			"lift": { "other": "拾起地上的{{took}}" },
+			"deliver": { "other": "把{{gave}}运送到{{place}}工地" },
+			"construct": { "other": "建造{{place}}，用了{{lasted}}" },
+			"repose": { "other": "休息了{{lasted}}" },
+			"doze": { "ground": "在地上睡了{{lasted}}", "other": "在{{place}}上睡了{{lasted}}" },
+			"trail": { "other": "跟随{{person}}走了{{lasted}}" },
+			"hand": { "other": "把{{gave}}交给了{{person}}" },
+			"consume": { "drink": "饮用了{{gave}}", "eat": "食用了{{gave}}", "other": "使用了{{gave}}" },
+			"unload": { "other": "放下了{{gave}}" }
 		}
 	}
 }

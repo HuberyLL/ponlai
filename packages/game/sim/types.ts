@@ -143,35 +143,17 @@ export type Member = EntityId | 'player';
  * (none: a nudge), as written, at the tick written. */
 export interface HeldWords { tick: number; to: EntityId[] | 'all'; words?: string }
 
-/** What an islander's mind keeps (mind.ts): the language model it thinks with (empty: the game's
- * default), its three documents, what it means to do now, the rows of its action pool it has
- * disabled, its diary and its notes. */
+/** What an islander's mind keeps (mind.ts), in its own words: how it sees itself, what it wants of
+ * its life and what it means to do today; and the language model it thinks with (empty: the game's
+ * default). */
 export interface Mind {
 	model: string;
-	documents: Documents;
-	/** what the mind tells the body it means to do now, in its own words (mind.ts `intend`) */
-	intent: string;
-	/** the rows of its action pool it has disabled: a content's key with an action's kind
-	 * ('chest1 deposit'), or a content's key alone, all it offers (mind.ts) */
-	disabled: string[];
-	/** what it wrote down day by day (mind.ts `diary`, `merge`) */
-	diary: Diary;
-	/** what it wrote of a content (a person, a place, a thing: its key as the action pool has it,
-	 * an islander's id, or `player`), one note each (mind.ts `note`) */
-	notes: Record<string, Note>;
+	/** how it sees itself, a sentence each, in the order it wrote them */
+	self: string[];
+	dream: string;
+	/** today's plan, which the body goes by */
+	plan: string;
 }
-
-/** An islander's diary (mind.ts): what it made of the days it merged (`earlier`, rewritten at the
- * tick `merged`), then what it wrote since, each entry at the tick it was written (its day is the
- * stamp). The entry or note of the latest tick is the one written last. */
-export interface Diary { earlier: string; merged?: number; entries: { tick: number; text: string }[] }
-
-/** What an islander wrote of one content, and the tick it wrote it at. */
-export interface Note { text: string; tick: number }
-
-/** The documents an islander writes about itself: who it is, where it comes from, where it is
- * going. */
-export interface Documents { self: string; origin: string; aim: string }
 
 /** An islander who died: what the record still names them by. */
 export interface Departed {

@@ -14,9 +14,8 @@ import { attr, css, el, flag, iconButton, svgEl, text, words, type Words } from 
 import { InkPath } from './InkPath.ts';
 import type { Explain } from './Explain.ts';
 import { onLanguage, t } from './i18n/i18n.ts';
-import { rowName } from './MindPages.ts';
 import { PersonBody } from './PersonBody.ts';
-import { activityWords, contentName } from './data/words.ts';
+import { activityWords } from './data/words.ts';
 import type { UiShared } from './Shared.ts';
 
 // 纪事, the record: the island's and each islander's log, day by day, over a paused world.
@@ -291,7 +290,6 @@ export class Record {
 		person: ( id: string ) => id.startsWith( PLACEHOLDER ) ? id.slice( PLACEHOLDER.length ) : id === 'player' ? this.shared.game.sim.state.systems.names.player : this.shared.personName( id ),
 		building: ( kind: string ) => this.shared.buildingName( kind ),
 		activity: ( does, args ) => activityWords( this.shared.game.sim, { does, args }, this.shared.buildingName ),
-		content: ( who, key ) => key.includes( ' ' ) ? rowName( this.shared, who, key ) : contentName( this.shared.game.sim, key, this.shared.buildingName ),
 	};
 
 	update(): void {
@@ -383,7 +381,7 @@ export class Record {
 
 				// (the player by what the islanders call them, as over the heads and in 近事)
 				const to = e.to === 'all' ? t( 'record.toAll' ) : e.to ? t( 'record.toSome', { names: ( e.to === 'player' ? [ 'player' ] : e.to ).map( this.naming.person ).join( t( 'list.and' ) ) } ) : '';
-				el( 'span', 'who', row, e.who === 'player' ? t( 'record.you', { to } ) : kind.thought ? t( 'record.intent', { who: this.naming.person( e.who ) } ) : this.naming.person( e.who ) );
+				el( 'span', 'who', row, e.who === 'player' ? t( 'record.you', { to } ) : kind.thought ? t( 'record.plan', { who: this.naming.person( e.who ) } ) : this.naming.person( e.who ) );
 				el( 'span', `say${ e.who === 'player' ? ' player' : '' }`, row, kind.deed( e, this.naming, false ) );
 
 			} else el( 'span', 'deed', row, kind.deed( e, this.naming, own && e.who === this.who ) );

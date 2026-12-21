@@ -301,9 +301,6 @@ These rules decide what is among the options, and nothing else:
   stood at it, and they find out there if it has been emptied.
 - What a content offers is there only while the islander stands at it; from elsewhere it offers
   the way there.
-- Only what the islander's action pool has open: the mind may disable a row (a content with a kind
-  of action of it) or a whole content, and enable it again. The pool is what each content offers
-  at all, as everyone on the island knows it.
 - Nothing is left out for having failed. What the islander can see is reckoned exactly: a resource
   with nothing left, a store with no room, a bed someone sleeps in, a bag too full for one more and
   sleep for someone not sleepy ([Sleep](#sleep)) are no option. What only the doing finds out
@@ -345,15 +342,12 @@ The islanders speak out loud, and the player speaks to them from anywhere
   and nobody asleep. To tell someone far off, an islander walks over or has someone pass it on.
 - **Whom it speaks to**: always someone: one or more of those who hear it now, everyone near at
   once, or the player, who hears every word said to them wherever the islander is. There are no
-  words to nobody; alone, an islander can speak only to the player. Someone it names who cannot
-  hear it now does not hear the words; words that nobody it named can hear are not said, and the
-  islander keeps that it did not say them.
+  words to nobody; alone, what an islander says to everyone is said to the player. Someone it names
+  who cannot hear it now does not hear the words; words that nobody it named can hear are not said,
+  and the islander keeps that it did not say them.
 - **A line**: up to 500 characters, said at once; it takes nothing from what the body is doing.
   Lines are numbered in the order said. Everyone in earshot hears it, those it was said to and
   those who only overhear, and each keeps it among their recent events, with whom it was said to.
-- **A reaction**: one of a few registered kinds (a nod, a shake of the head, a smile, a frown), to
-  the last line someone said that the one reacting heard, while that someone still hears it (or is
-  the player). Those in earshot see it; it has nobody decide.
 - **The player's words** go to one or more islanders the player names, or, naming nobody, to
   everyone, wherever they are. A word without words is a nudge. They wait while the player types
   and until three game minutes after the last, then come together, so a burst of lines is heard as
@@ -364,9 +358,8 @@ The islanders speak out loud, and the player speaks to them from anywhere
 When an islander knows that someone spoke, and when its mind thinks:
 
 - An islander's words have those spoken to and those who overheard decide, not the speaker. The
-  body never reads the words: only that someone spoke to it, or beside it to someone else. On
-  recorded decisions of an idle body, words overheard had it choose to think about as often as
-  nothing new did, and words said to it nearly always, so the body sifts what it overhears itself.
+  body reads the words with whom they were said to, as the mind does, and sifts what it overhears
+  itself.
 - The player's words, and a nudge, have the mind of each islander they are for think at once,
   wherever it is; several named by one line think in an order drawn from the game's seed. An
   islander without a mind has its body decide instead.
@@ -378,10 +371,10 @@ When an islander knows that someone spoke, and when its mind thinks:
   came to nothing keeps its place; one who falls asleep waiting leaves the queue. A body whose mind
   waits decides as ever; only while its mind thinks does it make no new choice.
 - Words said to a mind while it thinks drop what it thought, and it thinks again for the same
-  reasons; words it only overheard and a reaction drop nothing.
+  reasons; words it only overheard drop nothing.
 - For each line the game keeps who said it, to whom, when, where and who heard it; the record keeps
   the words too. For each thought it keeps that it thought, and, at the same moment, what came of
-  it: its words, its intent, the rows it disabled or enabled, what it wrote.
+  it: its words, its plan, what it wrote of itself and of its dream.
 
 ### Building
 
@@ -512,7 +505,8 @@ An islander perceives what a person would, not the world's state:
 
 - **seen**: the places, people and things in sight, and what shows on them: a site's progress and
   the materials it still needs, a chest's contents and its room while at it (from elsewhere, as
-  they were when last there), a pile's contents, a person's name, age and what they are doing.
+  they were when last there), a pile's contents, a person's name, sex, age, what they are doing and
+  the place they stand at.
   Never a person's needs or bag, and no positions or distances. Of the land's resources, the
   nearest three of each kind with something to take (and any stood at), each with what it gives now
   in all and by each way of taking. Of the piles holding what the work needs, the nearest three
@@ -529,22 +523,21 @@ An islander perceives what a person would, not the world's state:
 - **recent**: what happened to them and round them lately, oldest first
   ([What reaches an islander](#what-reaches-an-islander)).
 - **can**: what they can do now ([What an islander can do](#what-an-islander-can-do)).
-- **themself**: who they are, their documents, what they mean to do and what of their action pool
-  they disabled ([The mind](#the-mind)), and what the islanders call the player and themselves.
+- **themself**: who they are, their attributes as they are now, what their mind keeps
+  ([The mind](#the-mind)), and what the islanders call the player and themselves.
 - **the body**: the needs and health as numbers, how warm they feel as a word (freezing, chilly,
   comfortable, warm, overheated), the states they are in, the bag's contents, what it weighs and
   what they can carry (kilograms to a tenth), and what they are doing.
 - **earshot**: the other islanders who hear it now, those it can speak to beside the player.
-- **the time**: the day and the time of day.
+- **the time and the weather**: the day, the time of day, the sky and how strong the wind is.
 
 ### What reaches an islander
 
 What happens reaches an islander by one of five ways (`packages/game/sim/senses.ts`): it is their
-own (their body, what they were doing), it is handed to them, they hear it (words, a reaction:
+own (their body, what they were doing), it is handed to them, they hear it (words:
 [Speaking](#speaking)), it happens in sight (20 m), or everyone knows it (what the player places and
 marks). Each is kept in their recent events, about a day of them (240); past that the oldest 40 go
-together. Once that is fewer than 40 events away, their mind reads up to what time the events that
-go next reach; it is only told, and nobody thinks for it. Some have their body decide again ([When
+together. Some have their body decide again ([When
 the body decides](#when-the-body-decides)).
 
 - What others did in sight with what is everyone's (a store, a fire, a site, a hand-over) is kept,
@@ -564,38 +557,24 @@ the body decides](#when-the-body-decides)).
 
 Each islander keeps, and the save with them (`packages/game/sim/mind.ts`):
 
-- Three documents they write about themself: who they are, where they come from, where they are
-  going. They start empty, hold 2,000 characters each, and nobody else writes them.
+- How they see themself: sentences in their own words, none at the start. Their mind adds one, or
+  changes one it names word for word; changed for nothing, the sentence is struck out. One that is
+  none of them changes nothing.
+- Their dream in life, written whole each time.
+- Today's plan: up to 300 characters in their own words, which the body reads at every decision.
+  Nothing counts or checks it, and nothing starts a new one when a day begins. A plan too long is
+  not kept: the old one stands, and the islander knows it.
 - A name, given once and never changed or given again, because the language model knows people by
   their names in the text it reads. What the islanders call the player and themselves is fixed when
   the game begins, for the same reason. The player may write the player's name, the island's and
   each first islander's on the create page; each holds at most twelve characters, and no two people
   (the player among them) share one.
-- What they mean to do now: up to 600 characters in their own words, which the body reads at every
-  decision. Nothing counts or checks it.
-- The rows of their action pool they have disabled, until they enable them again.
-- A diary: a few lines at a time, each stamped with the day it was written, after one account of
-  earlier days. It holds 1,200 characters, the account included. A line that does not fit is
-  refused, and the islander is told how much room was left and how long the line was, and is given
-  it back word for word unless it is longer than a whole diary, with the fact that old days can be
-  merged into one account of earlier days to make room. Nothing makes room for it: the mind
-  makes room itself, by merging the entries up to a day it names into a new account of earlier
-  days, which replaces the old one and those entries. The mind reads the whole diary every time it
-  thinks.
-- Notes: a line or two, up to 100 characters, of one person (an islander or the player), place or
-  thing each; writing one again replaces it, writing it empty strikes it out, even once what it is
-  of is gone; a new note of the dead, or of what a note was of and is gone, is refused as such. The
-  mind reads a note only while what it is of is at hand: the person in sight, or one who spoke to it
-  since its mind last thought (the player among them), the place stood at (a resource of the land by
-  its kind too), the thing carried or one it can do something with where it stands. It reads at most
-  400 characters of notes at once: first those at hand, nearest first whatever they are (as near,
-  the latest written first), then those who spoke to it, the latest first.
 
-What does not fit is not kept, the old text stands, and the islander knows it. Nothing chooses what
-they write down or when: what they did not write down goes with their recent events.
+Nothing chooses what they write down or when, and nobody else writes it. What their body is good
+and bad at is told beside how they see themself, from their attributes as they are now; it is no
+part of what they wrote, and their mind cannot change it.
 
-Only a mind speaks, intends, writes documents, its diary and notes, and changes the pool.
-The player reads all of it and changes none of it.
+Only a mind speaks, plans and writes of itself. The player reads all of it and changes none of it.
 
 ### When the body decides
 
@@ -616,9 +595,8 @@ rules' to say.
 - It has nothing under way.
 
 What reaches it and is kept only, never asked about: what others do in sight with what is
-everyone's (storing, taking out, adding fuel, delivering, handing to another), a reaction, what its
-mind did (its own words included), and the player's words to it, which go to its mind. It never
-reads the words themselves.
+everyone's (storing, taking out, adding fuel, delivering, handing to another), what its mind did
+(its own words included), and the player's words to it, which go to its mind.
 
 It is never asked while its mind thinks: then it goes on with what it has in hand. While its mind
 waits for its turn, it is asked as ever. An answer that
@@ -635,23 +613,27 @@ Its mind thinks for two reasons only: the player spoke to it, or the body chose 
 
 The brain that decides for the islanders (`packages/game/brain/`) is two models. The body is a
 decision model: at each decision it is asked one question, which of the actions it can do now,
-going on with the one in hand, or thinking, and it reads what it means to do, the last few things
-that happened and how things are now. The mind is a language model, asked when the body chooses to
-think or when the player speaks to the islander; it answers with calls of its tools: speak, to
-one or more of those who hear it, everyone near or the player, react to what someone just said,
-rewrite what it means to do, disable or enable rows of its action pool, rewrite a document, write
-in its diary or merge its days, write a note. It reads who hears it now, and every line it heard
-with whom it was said to. What it reads first is the same for every islander, word for word, and
-then its own beginning, which only grows, so the vendor can keep both; what changes with time, the
-islander's age among it, comes after them. Each islander may have a language model of their own;
+going on with the one in hand, or thinking it over, and it reads today's plan, everything that
+happened since that plan was made and what it perceives now, in the same sentences as the mind. The
+mind is a language model, asked when the body chooses to think or when the player speaks to the
+islander. It reads six things under their titles, with nothing before them: its memory, what it
+perceives, what it can do, itself, its dream and today's plan; and last what has just happened, if
+anything has. They stand from what changes least to what changes most, and the memory only grows,
+so the vendor can keep the beginning. It answers with calls of its five tools: speak, to one or
+more of those who hear it, everyone near or the player; write today's plan; add a sentence to how
+it sees itself; change one; write its dream. A call of any other tool, and what it writes outside
+them, are as if they had never been. Each islander may have a language model of their own;
 the others think with the one the player chose for the island in the settings, Claude Sonnet by
 default.
 
 - Nothing in the code prefers one action to another, and no rule chooses for the islander.
 - Everything the models read is in the first person, in the islander's own words and the language
-  the game began in. What is felt is told as a person would tell it, never as a number. Each
-  need has its own grades of feeling, registered with it: energy feels sleepy where sleep can
-  begin, at 30; hunger and thirst feel strong from 45 down.
+  the game began in, a whole sentence for each case. What nobody says aloud (a name, an age, how
+  hungry, what is in the hands) is a row with its label. What can be counted by eye is told in
+  numbers; what is felt or judged roughly (how heavy, how full) in words, never in kilograms.
+  Nothing tells the islander how to speak or what to do. Each need has its own grades of feeling,
+  registered with it: energy feels sleepy where sleep can begin, at 30; hunger and thirst feel
+  strong from 45 down.
 - All the wording is in the catalogues (`packages/game/ui/i18n/`, `islander`).
 
 The brain runs in the play tool ([Play tool](../reference/play-game.md#trying-the-brain)) and on the

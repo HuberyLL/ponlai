@@ -27,11 +27,11 @@ export async function decide( request ) {
 export async function write( { model: _, ...read } ) {
 
 	await later( read );
-	const { tools: { write, say } } = read, kind = drawn( read, 'what' ), words = `words ${ Math.floor( drawn( read, 'words' ) * 1e6 ) }`, calls = [];
+	const { tools: { speak } } = read, kind = drawn( read, 'what' ), words = `words ${ Math.floor( drawn( read, 'words' ) * 1e6 ) }`, calls = [];
 	// (to everyone near, by the name its tool tells in quotation marks)
-	calls.push( { tool: 'say', args: { to: [ say.schema.properties.to.description.match( /[“"]([^”"]+)[”"]/ )[ 1 ] ], words } } );
-	if ( kind > 0.3 ) calls.push( { tool: 'intend', args: { text: words } } );
-	if ( kind > 0.8 ) calls.push( { tool: 'write', args: { document: pick( write.schema.properties.document.enum, drawn( read, 'document' ) ), text: words } } );
+	calls.push( { tool: 'speak', args: { to: [ speak.schema.properties.to.description.match( /[“"]([^”"]+)[”"]/ )[ 1 ] ], words } } );
+	if ( kind > 0.3 ) calls.push( { tool: 'plan', args: { text: words } } );
+	if ( kind > 0.8 ) calls.push( { tool: pick( [ 'self_add', 'want' ], drawn( read, 'which' ) ), args: { text: words } } );
 	return { calls, text: '', usage: { input: 3000, cached: 0, stored: 0, output: 100 } };
 
 }

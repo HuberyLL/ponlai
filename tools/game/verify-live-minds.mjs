@@ -105,7 +105,7 @@ const DECIDED = { status: 200, json: { model: 'jev-1.16.0', choices: { next: { c
 const BUSY = ( model ) => ( { status: 502, json: { model, status: 529, what: 'HTTP 529' } } );
 const LIMIT = ( model ) => ( { status: 402, json: { model, status: 402, what: 'the server has spent its limit', limit: 5 } } );
 const REQUEST = { state: 's', questions: { next: { type: 'choice', instructions: 'i', criteria: { a: null } } } };
-const WRITE = { model: 'anthropic:claude-sonnet-5-5', tools: {}, instructions: 'i', kept: [], prompt: 'p' };
+const WRITE = { model: 'anthropic:claude-sonnet-5-5', tools: {}, kept: [], prompt: 'p' };
 
 /** LiveMinds over a made-up server, its hold on a made-up simulation. */
 function live( r, routes, more = {} ) {

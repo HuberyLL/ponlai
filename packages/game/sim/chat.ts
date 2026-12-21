@@ -1,7 +1,6 @@
 import type { Tool } from './actions.ts';
 import type { SimEvent } from './events.ts';
 import { distance } from './maths.ts';
-import { reactionKind } from './registry.ts';
 import { isAware } from './senses.ts';
 import type { Sim } from './Sim.ts';
 import type { EntityId, Member, SimSystems, Villager } from './types.ts';
@@ -11,13 +10,13 @@ import type { EntityId, Member, SimSystems, Villager } from './types.ts';
 // Words pass two ways (the design: the islanders talk where they stand, the player from anywhere):
 //
 // - An islander's mind speaks out loud, always to someone: one or more of those who hear it now, the
-//   player, or everyone near (`sayAsIslander`, the mind's `say`). Who hears it now is every other
+//   player, or everyone near (`sayAsIslander`, the mind's `speak`). Who hears it now is every other
 //   islander awake within EARSHOT (`hearersOf`); the player hears every word said to them wherever
 //   the speaker stands. The words are heard by everyone in earshot, those it spoke to and those who
 //   only overhear, and each keeps the line among what happened to them (senses.ts `heard`), marked
 //   with whom it was said to; someone named who cannot hear it now is not spoken to (`missed`), and
 //   words nobody named could hear are not said at all (`unsaid`), which the speaker keeps. There are
-//   no words to nobody: alone, an islander can speak only to the player.
+//   no words to nobody: what is said to everyone where nobody is near is said to the player.
 // - The player's words go to the one or more islanders they name, or, naming none, to everyone,
 //   wherever they are
 //   (`writeAsPlayer`), held while the player is writing (`typing`, which the page tells: that the
@@ -31,9 +30,6 @@ import type { EntityId, Member, SimSystems, Villager } from './types.ts';
 //   mind asked at once (Wake `mind`, `spoken-to`), those one line of the player's speaks to
 //   together in an order drawn (one without a mind has its body decide). Who thinks when, one at a time among those who hear each other, is
 //   Sim.ts `wakeMinds`; words said to a mind while it thinks void the thought (Sim.ts `think`).
-// - A reaction (`react`) is a registered kind (registry.ts ReactionDef; the core knows none by name)
-//   to the last line someone said that the one reacting heard, seen by those in earshot and the one
-//   it answers; it has nobody decide.
 //
 // Every line said is numbered (`count`) and said the moment the mind's answer is acted on; it takes
 // nothing from what the body is doing. The words themselves are kept by those who heard them and in
@@ -76,7 +72,8 @@ function wordsRefusal( words: string ): string | null {
 }
 
 /** An islander says words, to some of those who hear it (ids), the player, or everyone near
- * (`all`): said at once to those of them who hear it now, or, where none of them does, not said.
+ * (`all`; the player, where nobody is near): said at once to those of them who hear it now, or,
+ * where none of them does, not said.
  * The event it made (`said` or `unsaid`), else why not. */
 export function sayAsIslander( sim: Sim, v: Villager, words: string, to: readonly Member[] | 'all' ): SimEvent | string {
 
@@ -84,18 +81,18 @@ export function sayAsIslander( sim: Sim, v: Villager, words: string, to: readonl
 	if ( refused ) return refused;
 	if ( to !== 'all' ) for ( const id of to ) if ( id === v.id || ( id !== 'player' && sim.nameOf( id ) === undefined ) ) return `${ id } is nobody to speak to`;
 	const tick = sim.state.systems.clock.tick, hearers = hearersOf( sim, v ).map( ( o ) => o.id );
-	const named = to === 'all' ? hearers : to.filter( ( id ) => id === 'player' || hearers.includes( id ) );
+	const everyone = to === 'all' && hearers.length > 0;
+	const named = to === 'all' ? everyone ? hearers : [ 'player' ] : to.filter( ( id ) => id === 'player' || hearers.includes( id ) );
 	if ( named.length === 0 ) {
 
-		const e: SimEvent = { kind: 'unsaid', tick, who: v.id, words: words.trim(), to: to === 'all' ? [] : to.filter( ( id ) => id !== 'player' ) };
-		if ( to === 'all' ) e.all = true;
+		const e: SimEvent = { kind: 'unsaid', tick, who: v.id, words: words.trim(), to: ( to as readonly Member[] ).filter( ( id ) => id !== 'player' ) };
 		sim.emit( e );
 		return e;
 
 	}
 	const chat = sim.state.systems.chat;
 	const e: SimEvent = { kind: 'said', tick, who: v.id, n: ++ chat.count, words: words.trim(), to: named, heard: hearers, where: { ...v.pos } };
-	if ( to === 'all' ) e.all = true;
+	if ( everyone ) e.all = true;
 	const missed = to === 'all' ? [] : to.filter( ( id ) => ! named.includes( id ) );
 	if ( missed.length > 0 ) e.missed = missed;
 	sim.emit( e );
@@ -145,34 +142,6 @@ function sayAsPlayer( sim: Sim, to: EntityId[] | 'all', words: string | undefine
 
 }
 
-/** The last line someone said that an islander heard, among what it keeps (none: undefined). */
-export function lastHeard( v: Villager, from: Member ): Extract<SimEvent, { kind: 'said' }> | undefined {
-
-	for ( let i = v.recent.length - 1; i >= 0; i -- ) {
-
-		const e = v.recent[ i ].event;
-		if ( e.kind === 'said' && e.who === from && e.heard.includes( v.id ) ) return e;
-
-	}
-	return undefined;
-
-}
-
-/** An islander reacts, with a registered kind of reaction, to the last line someone (an islander
- * who hears it now, or the player) said that it heard. The reaction, else why not. */
-export function react( sim: Sim, v: Villager, to: Member, kind: string ): SimEvent | string {
-
-	if ( ! reactionKind( kind ) ) return `there is no reaction called ${ kind }`;
-	const line = lastHeard( v, to );
-	if ( ! line ) return `${ v.id } heard nothing from ${ to }`;
-	const hearers = hearersOf( sim, v ).map( ( o ) => o.id );
-	if ( to !== 'player' && ! hearers.includes( to ) ) return `${ to } cannot hear ${ v.id } now`;
-	const e: SimEvent = { kind: 'reacted', tick: sim.state.systems.clock.tick, who: v.id, to, n: line.n, reaction: kind, heard: hearers };
-	sim.emit( e );
-	return e;
-
-}
-
 /** Each tick, and for the time a paused frame stands for (`seconds`): the player's words held are
  * said once the player is quiet (see the header); words for someone who has died since are said
  * to those left, if any. */
@@ -190,31 +159,17 @@ export function stepChat( sim: Sim, seconds = 1 ): void {
 
 }
 
-const SAY = { words: { type: 'text' }, to: { type: 'audience' } } as const;
+const SPEAK = { words: { type: 'text' }, to: { type: 'audience' } } as const;
 
-/** `say( { words, to } )`: the mind speaks out loud, to some of those who hear it (ids), the player
+/** `speak( { words, to } )`: the mind speaks out loud, to some of those who hear it (ids), the player
  * (`player`), or everyone near (`all`): said at once (`sayAsIslander`). */
-export const say: Tool<typeof SAY> = {
-	args: SAY,
+export const speak: Tool<typeof SPEAK> = {
+	args: SPEAK,
 	mind: true,
 	start: ( sim, body, { words, to } ) => {
 
 		const e = sayAsIslander( sim, body, words, to );
 		return typeof e === 'string' ? { ok: false, reason: e } : e.kind === 'said' ? { ok: true, value: `said ${ e.n }` } : { ok: false, reason: 'nobody it named could hear it' };
-
-	},
-};
-
-const REACT = { to: { type: 'text' }, reaction: { type: 'text' } } as const;
-
-/** `react( { to, reaction } )`: the mind reacts to the last line someone said that it heard. */
-export const reaction: Tool<typeof REACT> = {
-	args: REACT,
-	mind: true,
-	start: ( sim, body, { to, reaction: kind } ) => {
-
-		const e = react( sim, body, to, kind );
-		return typeof e === 'string' ? { ok: false, reason: e } : { ok: true, value: `reacted to ${ to }` };
 
 	},
 };

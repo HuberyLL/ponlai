@@ -32,7 +32,7 @@ import type { Villager } from '../types.ts';
 //   light like any other, which is what waking costs, so a sleep broken on purpose still pays. The
 //   last tick asleep of such a sleep is the body's `sleptUntil` (null once it woke rested, or it
 //   never slept); the body feels it while it can fall asleep again (`felt`: `resleep`, its words
-//   islander.felt.sleptUntil), so what it reads, what its actions list (actions.ts `doze`) and what
+//   islander.body.energyMore), so what it reads, what its actions list (actions.ts `doze`) and what
 //   `sleep` takes are one rule (`canSleep`).
 // - `sleep` at the ground: while asleep, energy does not fall, and it rises by SLEEP_PER_DAY a game
 //   day on the bare ground, times the sleeper's rest (abilities.ts: less for a cold body,

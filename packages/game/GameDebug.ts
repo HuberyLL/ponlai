@@ -51,7 +51,7 @@ class HearingAgent extends StandInAgent {
 		const last = [ ...p.recent ].reverse().find( ( r ) => r.event.kind === 'said' && r.event.who === 'player' )?.event;
 		const heard = last?.kind === 'said' ? Array.from( last.words ?? '' ).length : 0;
 		const words = REPLIES[ this.replies ++ % REPLIES.length ];
-		return new Promise( ( resolve ) => setTimeout( () => resolve( [ { tool: 'say', args: { to: [ 'player' ], words } } ] ), Math.min( 7000, 2000 + 300 * heard ) ) );
+		return new Promise( ( resolve ) => setTimeout( () => resolve( [ { tool: 'speak', args: { to: [ 'player' ], words } } ] ), Math.min( 7000, 2000 + 300 * heard ) ) );
 
 	}
 

@@ -47,10 +47,10 @@ export function parseModel( name: string ): { vendor: Vendor; model: string } | 
 /** A tool as he is told of it: its description and its arguments' JSON schema. */
 export interface ToolText { description: string; schema: Record<string, unknown> }
 
-/** What a waking reads, from what stays the same to what is new each time: the tools and
- * `instructions` (every islander's alike), his own beginning that only grows (`kept`, in blocks),
- * and what changes (`prompt`). */
-export interface WriteRequest { model: string; tools: Record<string, ToolText>; instructions: string; kept: string[]; prompt: string }
+/** What a waking reads, from what stays the same to what is new each time: the tools (every
+ * islander's alike), his own beginning that only grows (`kept`, in blocks), and what changes
+ * (`prompt`). All of it is his page: there is no word of ours before it. */
+export interface WriteRequest { model: string; tools: Record<string, ToolText>; kept: string[]; prompt: string }
 
 /** What came of a waking: the tools he used in order, what he wrote beside them, what it took. */
 export interface Written {
