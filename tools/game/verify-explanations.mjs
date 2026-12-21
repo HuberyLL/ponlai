@@ -1,10 +1,10 @@
-// Checks what the interface explains of a need, a shortage and a length of time against the rules.
+// Checks what the interface explains of a need and a length of time against the rules.
 //
 // It plays the simulation headless in node and asserts that the explanations
-// (packages/game/ui/data/explain.ts, data/ways.ts) say only what the rules then do, in the source
+// (packages/game/ui/data/explain.ts) say only what the rules then do, in the source
 // language's words. A site's two kinds of work are verify-building.mjs, the catalogues' keys
-// tools/game/verify-i18n.mjs. Run it after a change to those files, to what restores a need or to
-// a way of taking; it is part of `npm run check`.
+// tools/game/verify-i18n.mjs. Run it after a change to that file or to what restores a need; it
+// is part of `npm run check`.
 //
 // Usage:
 //   node tools/game/verify-explanations.mjs [--only part]
@@ -18,8 +18,6 @@
 // - asleep: energy says it is coming back, on the ground and in a bed, with no time counted down,
 //   and it does come back; the other needs go on as they were.
 // - held: on an island without palms hunger and thirst say no time, and neither falls.
-// - lacking: what a site lacks says it waits for the player's mark where the islanders take none of
-//   it by themselves (a bed's logs and culms), and that they gather it where they do.
 // - spans: a length of time is told to the ten minutes, and one shorter than that as such.
 //
 // Planted faults: each part is shown to fail (FAULTS; planted-faults.mjs).
@@ -41,13 +39,11 @@ import { checkParts } from './planted-faults.mjs';
 /** The faults: the part each must fail, the file (under packages/game/), the text changed, what
  * stands in its place and the message it fails with. */
 const FAULTS = [
-	[ 'falling', 'ui/data/explain.ts', '( value - CRITICAL_NEED ) / perHour', 'value / perHour', /felt when it said/ ],
-	[ 'falling', 'ui/data/explain.ts', 'span( value / perHour )', 'span( 2 * value / perHour )', /harmed when it said/ ],
+	[ 'falling', 'ui/data/explain.ts', '( low ? value : value - CRITICAL_NEED )', 'value', /felt when it said/ ],
+	[ 'falling', 'ui/data/explain.ts', '( low ? value : value - CRITICAL_NEED )', '( low ? 2 * value : value - CRITICAL_NEED )', /harmed when it said/ ],
 	[ 'asleep', 'sim/content/sleep.ts', 'restores: \'energy\', ', '', /coming back on the ground/ ],
 	[ 'asleep', 'sim/registry.ts', 'OPTIONS.find( ( o ) => o.id === id )?.restores', 'OPTIONS.some( ( o ) => o.id === id && o.restores ) ? \'satiety\' : undefined', /coming back on the ground/ ],
 	[ 'held', 'ui/data/explain.ts', 'falls = shared.game.sim.falling.has( need )', 'falls = true', /no time/ ],
-	[ 'lacking', 'ui/data/ways.ts', 'ways.find( ( y ) => ! y.own ) ?? ways[ 0 ]', 'ways[ 0 ]', /one of them/ ],
-	[ 'lacking', 'sim/content/fell.ts', 'item: \'log\', each: logsOf, work: ( scale ) => logsOf( scale ) * FELL_WORK_PER_LOG, ability: \'strength\', own: false', 'item: \'log\', each: logsOf, work: ( scale ) => logsOf( scale ) * FELL_WORK_PER_LOG, ability: \'strength\', own: true', /waits for a mark/ ],
 	[ 'spans', 'ui/data/explain.ts', 'if ( hours < 1 / 6 )', 'if ( hours < 0 )', /under ten/ ],
 ];
 
@@ -93,7 +89,7 @@ const parts = {
 			assert.ok( Math.abs( hoursIn( fine ) - felt ) <= 0.6, `${ id }: felt when it said (${ fine } ${ felt } h)` );
 			const low = told( m, g, id ), harmed = until( g, id, 0 );
 			assert.ok( Math.abs( hoursIn( low ) - harmed ) <= 0.6, `${ id }: harmed when it said (${ low } ${ harmed } h)` );
-			assert.ok( low.includes( '健康开始下降' ) && low.includes( '可以恢复' ), `${ id }: a low need says what comes and what restores it` );
+			assert.ok( low.includes( '健康开始下降' ), `${ id }: a low need says what comes` );
 			read.push( fine );
 
 		}
@@ -144,31 +140,13 @@ const parts = {
 
 			g.v.needs[ need ] = value;
 			const text = told( m, g, need );
-			assert.ok( text !== '' && ! TIME.test( text ), `${ need } at ${ value } counts no time down: no time is told (${ text })` );
+			assert.ok( ! TIME.test( text ), `${ need } at ${ value } counts no time down: no time is told (${ text })` );
 			g.sim.step( HOUR );
 			assert.equal( g.v.needs[ need ], value, `${ need } does not fall` );
-			read.push( text );
+			if ( text ) read.push( text );
 
 		}
 		return read.join( ' ' );
-
-	},
-
-	lacking: ( m ) => {
-
-		const lines = ( item ) => m.explainNeeds( item, true ).lines.join( '' );
-		// (from the rules: whether any way the islanders take by themselves gives it)
-		for ( const item of new Set( m.yieldsOf().map( ( y ) => y.item ) ) ) {
-
-			const own = m.yieldsOf().some( ( y ) => y.item === item && y.own );
-			assert.equal( lines( item ).includes( '标记' ), ! own, `${ item }: whether it waits for a mark` );
-			assert.ok( ! m.explainNeeds( item, false ).lines.join( '' ).includes( '不够' ), `${ item }: enough of it is not short` );
-
-		}
-		for ( const item of Object.keys( m.buildingKind( 'bed' ).materials ) ) assert.ok( lines( item ).includes( '标记砍伐' ), `a bed's ${ item } waits for a mark` );
-		assert.ok( m.lackingWords( [ 'branch', 'log' ] ).includes( '标记' ), 'a mark is asked for where one of them has no other way' );
-		assert.equal( m.lackingWords( [ 'nothing gives this' ] ), '', 'nothing is said of what nothing gives' );
-		return `${ lines( 'log' ) } ${ lines( 'branch' ) }`;
 
 	},
 
@@ -182,4 +160,4 @@ const parts = {
 
 };
 
-await checkParts( { tool: 'verify-explanations', files: [ 'sim/Sim.ts', 'sim/content/index.ts', 'sim/agent.ts', 'sim/registry.ts', 'sim/buildings.ts', 'sim/needs.ts', 'ui/data/explain.ts', 'ui/data/ways.ts' ], faults: FAULTS, parts } );
+await checkParts( { tool: 'verify-explanations', files: [ 'sim/Sim.ts', 'sim/content/index.ts', 'sim/agent.ts', 'sim/registry.ts', 'sim/buildings.ts', 'sim/needs.ts', 'ui/data/explain.ts' ], faults: FAULTS, parts } );

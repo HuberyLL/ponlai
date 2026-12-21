@@ -58,9 +58,7 @@
 			"running": "燃烧中",
 			"out": "已熄灭",
 			"left": "最多 {{most}}，还能烧{{time}}。",
-			"empty": "已熄灭。添加燃料后燃起。",
-			"lasts": "添加到{{building}}里能烧{{time}}。",
-			"stock": "箱子里和地上的总数。"
+			"lasts": "添加到{{building}}里能烧{{time}}。"
 		}
 	},
 	"doing": {
@@ -126,7 +124,6 @@
 		"hours": "工时",
 		"locked": "尚未解锁",
 		"place": "点击岛屿放置",
-		"short": "材料不足，{{how}}",
 		"copy": "{{name}}·{{n, chinese}}",
 		"group": {
 			"live": "住所",
@@ -154,7 +151,7 @@
 		"hut": { "name": "草棚", "use": "遮风挡雨，可供 2 人睡眠", "words": "屋 睡" },
 		"cabin": { "name": "木屋", "use": "比草棚坚固，可供 4 人睡眠", "words": "屋 睡" },
 		"stonehouse": { "name": "石屋", "use": "可抵御风暴，可供 4 人睡眠", "words": "屋 睡 风暴" },
-		"bed": { "name": "床", "use": "供一人离地而睡，体力恢复更快", "words": "睡 床" },
+		"bed": { "name": "床", "use": "供一人离地而睡，精力恢复更快", "words": "睡 床" },
 		"campfire": { "name": "火堆", "use": "有柴时取暖、照明", "words": "火 暖 柴" },
 		"garden": { "name": "菜地", "use": "种植蔬菜，需要浇水", "words": "种 菜" },
 		"orchard": { "name": "果林", "use": "种植果树，数日后结果", "words": "果 种" },
@@ -638,8 +635,8 @@
 		"bamboo": "竹林"
 	},
 	"way": {
-		"gather": { "name": "采集", "marked": "等待采集", "by": "{{name}}正在采集", "gives": "现在可以采集到的数量。", "spent": "暂无可采", "lacking": "岛民会去采集" },
-		"fell": { "name": "砍伐", "marked": "等待砍伐", "by": "{{name}}正在砍伐", "gives": "现在可以砍下的数量。", "spent": "暂无可伐", "lacking": "标记砍伐后岛民会去砍伐" }
+		"gather": { "name": "采集", "marked": "等待采集", "by": "{{name}}正在采集", "spent": "暂无可采" },
+		"fell": { "name": "砍伐", "marked": "等待砍伐", "by": "{{name}}正在砍伐", "spent": "暂无可伐" }
 	},
 	"card": {
 		"plan": "今天的规划",
@@ -670,34 +667,26 @@
 	"explain": {
 		"need": {
 			"satiety": {
-				"full": "饱食充足。",
 				"fine": "{{time}}后会感到饥饿。",
 				"low": "饥饿，移动和工作速度降低。",
-				"out": "极度饥饿，健康持续下降。",
-				"do": "进食可以恢复。"
+				"out": "极度饥饿，健康持续下降。"
 			},
 			"hydration": {
-				"full": "水分充足。",
 				"fine": "{{time}}后会感到口渴。",
 				"low": "口渴，移动和工作速度降低。",
-				"out": "严重脱水，健康持续下降。",
-				"do": "饮水可以恢复。"
+				"out": "严重脱水，健康持续下降。"
 			},
 			"energy": {
-				"full": "精力充足。",
 				"fine": "{{time}}后会感到疲惫。",
 				"low": "疲惫，移动和工作速度降低。",
-				"out": "精疲力竭，健康持续下降。",
-				"do": "睡眠可以恢复。"
+				"out": "精疲力竭，健康持续下降。"
 			}
 		},
 		"harms": "{{time}}后健康开始下降。",
 		"mending": "正在恢复。",
 		"health": {
 			"name": "健康",
-			"fine": "健康状况良好。",
-			"harmed": "持续下降，原因：{{causes}}。",
-			"end": "降至 0 时死亡。"
+			"harmed": "持续下降，原因：{{causes}}。"
 		},
 		"cause": {
 			"starvation": "饥饿",
@@ -709,14 +698,12 @@
 		"cold": {
 			"name": "体温过低",
 			"now": "工作速度降低。继续下降会导致[冻伤](freezing)。",
-			"harm": "[冻伤](freezing)，工作速度降低。",
-			"do": "气温回升后恢复。"
+			"harm": "[冻伤](freezing)，工作速度降低。"
 		},
 		"hot": {
 			"name": "体温过高",
 			"now": "移动和工作速度降低。继续升高会导致[中暑](heatstroke)。",
-			"harm": "[中暑](heatstroke)，移动和工作速度降低。",
-			"do": "气温回落后恢复。"
+			"harm": "[中暑](heatstroke)，移动和工作速度降低。"
 		},
 		"ill": {
 			"name": "生病",
@@ -724,21 +711,14 @@
 			"do": "健康恢复到 {{health}} 后痊愈。"
 		},
 		"bag": {
-			"light": "随身携带的物品。",
-			"half": "负重较高，[移动速度降低](loaded)。",
-			"full": "负重接近上限，[移动速度降低](loaded)。"
+			"half": "负重较高，移动速度降低。",
+			"full": "负重接近上限，移动速度降低。"
 		},
 		"size": {
-			"name": "大小",
-			"what": "与岛上最大的同类相比。"
+			"name": "大小"
 		},
 		"culms": {
-			"name": "竹子",
-			"what": "这里的竹子数量。"
-		},
-		"stored": {
-			"pile": "所有岛民都可以拾取。",
-			"store": "所有岛民都可以取用。"
+			"name": "竹子"
 		},
 		"item": {
 			"answers": "吃下能{{needs}}。",
@@ -752,19 +732,12 @@
 		},
 		"room": {
 			"name": "容量",
-			"left": "还可存放 {{weight}} 公斤。",
-			"full": "已满。"
+			"left": "还可存放 {{weight}} 公斤。"
 		},
 		"progress": {
 			"heavy": "力气活",
 			"fine": "细活",
-			"left": "剩余工作量：一名成年人{{time}}。",
-			"done": "已完成。"
-		},
-		"needs": {
-			"what": "开工前还需运到工地的数量。",
-			"who": "岛民会去运来。",
-			"short": "岛上不够，{{how}}。"
+			"left": "剩余工作量：一名成年人{{time}}。"
 		},
 		"attribute": {
 			"strength": {
@@ -794,7 +767,6 @@
 		},
 		"temperature": {
 			"name": "体温",
-			"fine": "体温正常。",
 			"cool": "体温偏低，工作速度略微降低，饱食消耗加快。",
 			"warm": "体温偏高，工作速度略微降低，水分消耗加快。"
 		},
@@ -806,10 +778,6 @@
 			"heatstroke": {
 				"name": "中暑",
 				"text": "体温高于 {{heatstroke}}° 时，健康持续下降。"
-			},
-			"loaded": {
-				"name": "负重",
-				"text": "负重越高，移动速度越低。力量越高，负重上限越高。"
 			}
 		}
 	},

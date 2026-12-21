@@ -7,7 +7,7 @@ import { Veil } from './Veil.ts';
 // The explanation of what is under the pointer: one flat box for the whole interface.
 //
 // The explanation of what is under the pointer (docs/design/ui.md, Explanations): a name, a
-// bar's exact value, and one or two short sentences, flat on the screen beside the thing explained,
+// bar's exact value, and a short sentence or two where there is something to tell, flat on the screen beside the thing explained,
 // whatever part of the interface it is in. A term with a fine stroke under it has an explanation of its own, which opens over the first
 // when the pointer rests on it, so depth is reached by pointing and nothing is listed.
 //

@@ -198,8 +198,7 @@ Labels are 苍, with wider letter spacing. The declarations and the stacks are i
 ### Words
 
 - Write what the player reads as games do: modern standard language, short, neutral in tone. A state
-  is a noun or a short phrase (休息中, 体温过低), an effect names what changes (移动和工作速度降低),
-  a fix says what to do (进食可以恢复).
+  is a noun or a short phrase (休息中, 体温过低), an effect names what changes (移动和工作速度降低).
 - Avoid speech and dialect (歇着, 身子, 手越巧), literary words and jokes. The calligraphy and the
   names of the world's own things (蓬莱) carry the style, not the sentences. The interface's own
   parts have plain names: 纪事 (the record), 近事 (the day's words), 传音 (the speak bar: only the
@@ -207,7 +206,10 @@ Labels are 苍, with wider letter spacing. The declarations and the stacks are i
   do that day).
 - Use one word for one thing everywhere: 健康, 饱食, 水分, 精力, 体温, 移动速度, 工作速度, 负重,
   力气活, 细活.
-- Avoid a number in an explanation that the thing it explains shows already.
+- An explanation says only what the player cannot see beside it or take for granted: a time left, an
+  effect, a cause, a limit. Avoid a line that says what a count counts, what a full bar means, that
+  eating ends hunger, or how the islanders will go about it; with nothing left to say, the name
+  stands alone.
 
 ### Button states
 
@@ -335,10 +337,9 @@ in the mist's terms.
   bar says how full it is, not its cells.
 - **A shortage** turns the count 朱.
 - **The pointer** on a cell lights the picture and the count (精白; a short count stays 朱) and
-  explains it: the item's name, what its place says of it (carried, stored, still needed and
-  whether the island lacks it, what a resource gives), what it is good for (吃下能解渴、充饥;
-  添加到火堆里能烧约 40 分钟), and its weight (每个 1.5 公斤，共 3 公斤). The count is on the cell, so it
-  is not said again.
+  explains it: the item's name, what a heavy load does to the one carrying it, what it is good for
+  (吃下能解渴、充饥; 添加到火堆里能烧约 40 分钟), and its weight (每个 1.5 公斤，共 3 公斤). The count is
+  on the cell, so it is not said again.
 - The build bar's costs show each material as its picture too, smaller, beside its count.
 - Avoid a frame, a tile or a pale plate behind the picture: the mist holds it, and a plate reads as
   a product's inventory grid.
@@ -363,11 +364,10 @@ that is cut on the nearest still to be taken; its card shows 取消.
 ### Explanations
 
 The pointer on a piece of the card, or of the record's page, explains it beside it
-(`packages/game/ui/Explain.ts`): its name (a bar's with its exact value), then how it stands now in
-one sentence and, only when something is wrong, what puts it right. A word with a fine stroke under
-it has an explanation of its own. It says what lasts or is left, never a rate or a formula, and
-nothing the rules do not do yet. A need that is coming back (energy, asleep) or that does not fall
-on this island has no time counted down.
+(`packages/game/ui/Explain.ts`): its name (a bar's with its exact value), then what the card does
+not show ([Words](#words)). A word with a fine stroke under it has an explanation of its own. It
+says what lasts or is left, never a rate or a formula, and nothing the rules do not do yet. A need
+that is coming back (energy, asleep) or that does not fall on this island has no time counted down.
 
 ### Alerts
 
@@ -523,11 +523,10 @@ brush strokes leftward from the mallet.
   the first letter.
 - **Keys**: 1–9 pick from what is in view. Esc clears the search, then the choice, then closes the
   bar. Enter closes it and returns to talking. The bar's keys come before the speak bar's.
-- **Chosen**: the building lifts, with one 金 stroke between icon and line, and its name, use,
-  cost (each material its picture: [Items](#items)) and hours float above. A material the island
-  lacks (counted in its chests and its piles on
-  the ground) shows in 朱, with a line saying how the islanders come by it, by themselves
-  or once the player marks some: a shortage informs and never stops the placing.
+- **Chosen**: the building lifts, with one 金 stroke between icon and line, and its name, use, cost
+  (each material its picture: [Items](#items)) and hours float above. A material the island lacks
+  (counted in its chests and its piles on the ground) shows in 朱: a shortage informs and never stops
+  the placing.
 
 **The roster is data**, one row per building:
 

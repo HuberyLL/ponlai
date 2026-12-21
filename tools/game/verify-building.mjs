@@ -260,7 +260,7 @@ const parts = {
 		const { b } = site( m, 'bed', [ ORDINARY ] ), { work } = m.buildingKind( 'bed' ), told = ( of ) => { const { name, value, lines } = m.explainWork( b, of ); return [ name, value, ...lines ].join( ' ' ); };
 		b.worked = { heavy: work.heavy, fine: work.fine / 4 };
 		assert.deepEqual( m.partsOf( b ), [ { of: 'heavy', done: 1 }, { of: 'fine', done: 0.25 } ], 'each kind of work as far as it has come' );
-		assert.deepEqual( [ told( 'heavy' ), told( 'fine' ) ], [ '力气活 100% 已完成。', '细活 25% 剩余工作量：一名成年人约 2 小时。' ], 'each kind of work told by itself' );
+		assert.deepEqual( [ told( 'heavy' ), told( 'fine' ) ], [ '力气活 100%', '细活 25% 剩余工作量：一名成年人约 2 小时。' ], 'each kind of work told by itself' );
 		m.register( { buildings: [ { id: 'pit', radius: 0.5, work: { heavy: 60, fine: 0 } } ] } );
 		assert.deepEqual( m.partsOf( { ...b, kind: 'pit', worked: { heavy: 30, fine: 0 } } ), [ { of: 'heavy', done: 0.5 } ], 'a kind with heavy work alone has that part alone' );
 		return `${ told( 'heavy' ) } / ${ told( 'fine' ) }`;
