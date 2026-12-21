@@ -635,7 +635,7 @@ layer's, merged in `app/Graphics.ts`: `packages/render/GraphicsOptions.ts`,
   seed is random; then the names, each a field filled with the game's own: 你的名字 (what the
   islanders call the player, 岛主 by default), 岛的名字 (蓬莱), and one row for each islander
   (第一位岛民 and on). A line beneath says the names cannot be changed once the game begins. At the
-  foot the keys' hints, 创建 and 返回.
+  foot 创建 and 返回.
 - A name may not be empty, longer than twelve characters, or another person's (the player's and
   the islanders' are all people's names; the island may share one). 创建 then stays: the line
   beneath says which name and why, in 朱, and the focus goes to that field.
@@ -660,7 +660,7 @@ what it is.
 
 - A 黛 mist lies over the left and clears to the right, where the live island shows what a change
   does. The heading 设置 with the pages beside it, one long stroke beneath; the rows in one column
-  under small 苍 section names; at the foot the keys' hints at the left and, at the right, 恢复默认,
+  under small 苍 section names; at the foot, at the right, 恢复默认,
   应用 (only with a change waiting) and 返回. A list longer than the window scrolls, with a stroke
   at its right and its ends fading.
 - The pages, in their order:
@@ -730,7 +730,7 @@ what it is.
 - Keys: Q/E turn the pages, ↑/↓ between rows and on to the foot, ←/→ change the row's value, Enter
   takes, Esc goes back. Closing the menu gives the focus back to the choice that opened it.
 - The performance readout, when on, is small 缟 lines in a bottom corner: the left in play, whose
-  right holds the mallet, and the right on the screens, whose left holds the hints. 帧率 shows the
+  right holds the mallet, and the right on the screens, whose words are at the left. 帧率 shows the
   rate alone; 详细 adds the frame's time, the 1% low, the GPU's time and the rendered size.
 
 ## Motion

@@ -16,7 +16,7 @@ import { StepperRow } from './SettingsRows.ts';
 // one long stroke beneath it, two rows in the settings' form (a name at the left, its control at
 // the right): 大小 (小, 中, 大, each with its flat land's area: island/world/IslandShape.ts
 // WORLD_SIZES) as a stepper, and 种子 as a field of SEED_LENGTH characters at most, whose
-// placeholder says that an empty one is random; at the foot the keys' hints, 创建 and 返回.
+// placeholder says that an empty one is random; at the foot 创建 and 返回.
 //
 // 创建 names the world (the field's text read as the world reads it, island/world/WorldSeed.ts
 // `seedText`; an empty one a random seed of nine digits) and hands it to the front end, which
@@ -94,16 +94,6 @@ export class CreatePage {
 		words( this.note, () => this.trouble ? this.troubleText( this.trouble ) : t( 'front.create.namesKept' ) );
 
 		const foot = el( 'div', 'pl-settings-foot pl-create-foot', main );
-		const hints = el( 'div', 'pl-settings-hints', foot );
-		hints.setAttribute( 'aria-hidden', 'true' );
-		const hint: ReadonlyArray<readonly [ string, () => string ]> = [ [ '↑ ↓', () => t( 'front.settings.hint.move' ) ], [ '← →', () => t( 'front.settings.hint.adjust' ) ], [ 'Enter', () => t( 'front.create.create' ) ], [ 'Esc', () => t( 'front.settings.hint.back' ) ] ];
-		for ( const [ key, say ] of hint ) {
-
-			const item = el( 'span', 'pl-hint', hints );
-			el( 'span', 'pl-hint-key', item, key );
-			el( 'span', '', item, say );
-
-		}
 		this.foot = [ textButton( () => t( 'front.create.create' ), foot, () => this.create() ), textButton( () => t( 'front.create.back' ), foot, () => context.close() ) ];
 		// (the size's words are written as the row refreshes: open, and a change of language while open)
 		onLanguage( () => {

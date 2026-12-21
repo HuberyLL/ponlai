@@ -339,14 +339,6 @@
 				"interface": "界面",
 				"accessibility": "辅助功能"
 			},
-			"hint": {
-				"move": "选择",
-				"adjust": "调整",
-				"confirm": "确定",
-				"bind": "更改",
-				"clear": "清除",
-				"back": "返回"
-			},
 			"ask": {
 				"reset": "将「{{page}}」的设置恢复为默认？",
 				"detect": "重新检测适合这台电脑的画质\n显示与画质设置会重置，游戏将重新载入",

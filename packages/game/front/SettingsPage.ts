@@ -15,7 +15,7 @@ import { Calibration } from './Calibration.ts';
 // The settings menu (docs/design/ui.md, Settings): the heading 设置 with the pages beside it (显示,
 // 画质, 操控, 键位, 游戏), one long stroke beneath them, the page's rows (SettingsRows.ts) in a column
 // at the left under a mist that clears to the right, where the island shows what a change does, and
-// at the foot the keys' hints, 恢复默认 and 返回.
+// at the foot 恢复默认 and 返回.
 //
 // The rows are data: the graphics options of the render pipeline's table (GraphicsOptions.ts)
 // through the app's control, by group; the player's settings (PlayerSettings.ts) by page and
@@ -74,7 +74,6 @@ export class SettingsPage {
 	private readonly tabs = new Map<Page, HTMLButtonElement>();
 	private readonly bodies = new Map<Page, HTMLElement>();
 	private readonly rows: Record<Page, Row[]> = { display: [], graphics: [], controls: [], keys: [], game: [] };
-	private readonly hints: HTMLElement;
 	private readonly foot: HTMLElement;
 	private readonly question: Question;
 	private readonly calibration: Calibration;
@@ -120,8 +119,6 @@ export class SettingsPage {
 		this.buildPlayer( 'game' );
 
 		const foot = this.foot = el( 'div', 'pl-settings-foot', main );
-		this.hints = el( 'div', 'pl-settings-hints', foot );
-		this.hints.setAttribute( 'aria-hidden', 'true' );
 		this.button( () => t( 'front.settings.reset' ), foot, () => this.askReset() );
 		this.button( () => t( 'front.settings.back' ), foot, () => this.leave() );
 		this.question = new Question( screen, main );
@@ -132,9 +129,7 @@ export class SettingsPage {
 			this.refresh();
 
 		} );
-		// the hints follow the row in hand
-		main.addEventListener( 'focusin', () => this.showHints() );
-		// a change of language: the rows' values (on every page drawn so far) and the hints are written
+		// a change of language: the rows' values (on every page drawn so far) are written
 		// again (the names, headings and buttons follow by themselves: ui/dom.ts `words`)
 		onLanguage( () => {
 
@@ -490,30 +485,6 @@ export class SettingsPage {
 		for ( const row of this.rows[ this.page ] ) row.refresh();
 		this.drawn.add( this.page );
 		this.placeScroll();
-		this.showHints();
-
-	}
-
-	private showHints(): void {
-
-		const row = this.rows[ this.page ].find( ( r ) => r.element === document.activeElement );
-		const hint = row?.hint ?? 'confirm';
-		const keys: Array<[ string, string ]> = [ [ '↑ ↓', t( 'front.settings.hint.move' ) ] ];
-		if ( hint === 'adjust' ) keys.push( [ '← →', t( 'front.settings.hint.adjust' ) ] );
-		else keys.push( [ 'Enter', t( hint === 'bind' ? 'front.settings.hint.bind' : 'front.settings.hint.confirm' ) ] );
-		if ( hint === 'bind' ) keys.push( [ 'Del', t( 'front.settings.hint.clear' ) ] );
-		keys.push( [ 'Esc', t( 'front.settings.hint.back' ) ] );
-		const key = JSON.stringify( keys );
-		if ( this.hints.dataset.shown === key ) return;
-		this.hints.dataset.shown = key;
-		this.hints.replaceChildren();
-		for ( const [ name, words ] of keys ) {
-
-			const item = el( 'span', 'pl-hint', this.hints );
-			el( 'span', 'pl-hint-key', item, name );
-			el( 'span', '', item, words );
-
-		}
 
 	}
 
