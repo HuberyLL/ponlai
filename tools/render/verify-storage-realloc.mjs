@@ -180,6 +180,9 @@ await acquireGpuLock( 'verify-storage-realloc', { shared: true } );
 const root = ROOT + '/';
 const server = await createServer( {
 	root, configFile: false, logLevel: 'error',
+	// its own cache: with this config in the shared one, Vite throws away the bundles that a dev server
+	// running beside it serves, and that server's pages stop loading
+	cacheDir: 'node_modules/.vite-storage-realloc',
 	// three alone (the app's entry needs the app's Vite config, which this page does not)
 	optimizeDeps: { noDiscovery: true, include: [ 'three/webgpu', 'three/tsl' ] },
 	server: { host: '127.0.0.1', port: Number( argument( '--port', '5627' ) ) },
