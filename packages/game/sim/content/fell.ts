@@ -9,10 +9,10 @@ import { SECONDS_PER_GAME_DAY } from '../types.ts';
 // were felled until a site needs them.
 //
 // - log: a two-metre length of trunk 12 cm across, of green pine at about 700 kg/m3 (0.023 m3); an
-//   ordinary adult carries one at a time. A pine of scale 1 is 18 m tall (island/world/Pine.ts) and
-//   gives logs by its volume, the cube of its scale. This is a game's abstraction of a tree: the
-//   trunk of a pine of scale 1 holds some 2 m3 of wood, a hundred such logs; the logs are what the
-//   islanders cut from it and use, and the rest is not kept.
+//   ordinary adult carries one at a time. A pine of scale 1 is 18 m tall
+//   (island/things/pine/Place.ts) and gives logs by its volume, the cube of its scale. This is a
+//   game's abstraction of a tree: the trunk of a pine of scale 1 holds some 2 m3 of wood, a hundred
+//   such logs; the logs are what the islanders cut from it and use, and the rest is not kept.
 // - culm: a length of bamboo culm 10 cm across with walls a centimetre thick, green (about 800
 //   kg/m3; 0.011 m3). A clump is felled culm by culm from what it has left, each giving as many
 //   lengths as the clump's mean height holds (about three in a grove).

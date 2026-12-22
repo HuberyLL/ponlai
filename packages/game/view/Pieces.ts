@@ -146,9 +146,9 @@ function layBranches( b: PropBuilder, n: number, hash: ( k: number ) => number, 
 
 // logs and culms
 
-// the pine's bark (island/world/Pine.ts) with its plates and fissures about half and half, a little
-// less blue: in its own colour a cut log read lilac under the open sky, where the trunk's own maps
-// keep it brown; the bamboo's culm, new green and older (island/world/BambooColours.ts CULM)
+// the pine's bark (island/things/pine/Materials.ts) with its plates and fissures about half and half,
+// a little less blue: in its own colour a cut log read lilac under the open sky, where the trunk's own
+// maps keep it brown; the bamboo's culm, new green and older (island/world/BambooColours.ts CULM)
 export const PINE_BARK: RGB = [ 0.11, 0.066, 0.032 ], PINE_CUT: RGB = [ 0.36, 0.25, 0.13 ];
 export const CULM_GREEN: RGB = [ 0.068, 0.092, 0.024 ], CULM_OLD: RGB = [ 0.08, 0.088, 0.028 ];
 const CULM_NODE: RGB = [ 0.1, 0.115, 0.06 ], CULM_CUT: RGB = [ 0.3, 0.27, 0.15 ];

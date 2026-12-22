@@ -65,8 +65,8 @@ The registry:
 - Each page makes one registry (`new Vegetation( defaultRoot )`) and adds every kind with `add`, in
   the order the scene draws them. `placeVegetation` (`packages/render/RenderStages.ts`) places the
   kinds and closes the registry; a kind added after it throws.
-- On the island the kinds are added in `createVegetation` (`packages/island/IslandStages.ts`); a
-  thing with a folder of its own hands its kinds over through `packages/island/things/Drawn.ts`. On
+- On the island the kinds are added in `createVegetation` (`packages/island/IslandStages.ts`):
+  the bamboo's there, every other plant's through its thing (`packages/island/things/Drawn.ts`). On
   the test scenes' page, a scene returns its kinds from `build()` as `plants`, and
   `app/scenes/ScenePage.ts` adds them.
 - A kind drawn with the default plant (`packages/render/vegetation/DefaultPlant.ts`) is a merged
@@ -76,10 +76,10 @@ The registry:
   `node tools/render/scenes.mjs <baseUrl> <outDir> --scenes plants`
   ([verifying-rendering-changes](../bindings/verifying-rendering-changes.md#kinds)).
 - The plant bed shows a kind on the island, in its light, wind and camera: the island page with
-  `plantBed` plants one plant and a patch of each kind in `BED.kinds` (the understory's in
-  `BED.understory.kinds`, rows further out; `packages/island/world/PlantSites.ts`) on an open
-  stretch of the land, and the parity views `bed-near`, `bed-mid`, `bed-far` and `bed-island`
-  frame it. A new kind takes a slot there, a thing by its `bed` (`packages/island/things/Placed.ts`).
+  `plantBed` plants one plant and a patch of each kind on an open stretch of the
+  land (`packages/island/world/PlantBed.ts`), and the parity views `bed-near`, `bed-mid`, `bed-far`
+  and `bed-island` frame it. A thing takes a slot there by its `bed`
+  (`packages/island/things/Placed.ts`).
 
 ## Kinds of local light
 

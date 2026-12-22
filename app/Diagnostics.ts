@@ -62,13 +62,10 @@ export function islandHandles( render: RenderParts, island: IslandParts, page: P
 				// null without a plant bed; with `plantStand`, the counts are the stand's too
 				plantBed: island.plantBed && {
 					centre: island.plantBed.centre, toward: island.plantBed.toward, across: island.plantBed.across, radius: island.plantBed.radius,
-					plants: { broadleaf: island.plantBed.trees.length, fern: island.plantBed.ferns.length, banana: island.plantBed.bananas.length, ...counted( island.plantBed.things ) },
+					plants: counted( island.plantBed.things ),
 				},
 				hamlet: island.hamlet && { centre: island.hamlet.centre, toward: island.hamlet.toward, across: island.hamlet.across, fire: island.hamlet.fire },
-				islandPlants: {
-					broadleaf: island.plants.trees.length, pine: island.plants.pines.length, fern: island.plants.ferns.length, banana: island.plants.bananas.length, ...counted( island.plants.things ),
-					...counted( island.plants.understory ),
-				},
+				islandPlants: counted( island.plants ),
 				yunpengSites: () => ( { clumps: yunpeng.sites().flatMap( ( c ) => [ c.x, c.z, c.size ] ), lights: yunpeng.lights().map( ( l ) => ( { position: l.position.toArray(), intensity: l.intensity.toArray(), range: l.range } ) ) } ),
 				// the ambient light's irradiance on open level ground, from the probes (debug/AmbientProbe.ts)
 				ambientProbe: async ( options?: Record<string, number> ) => ( await import( '../packages/render/debug/AmbientProbe.ts' ) ).ambientProbe( { renderer, heightAt: ( x, z ) => controls.ground.heightAt( x, z ), land: island.landBox }, options ),

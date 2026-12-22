@@ -1,6 +1,7 @@
 import type { Bounds } from '../../render/data.ts';
+import type { ThingSites } from '../things/Placed.ts';
 import { plantCulms, withPlanting, type CulmSite } from './BambooGroves.ts';
-import { plantLand, type IslandPlants } from './IslandPlants.ts';
+import { plantLand } from './IslandPlants.ts';
 import { LAND, type LandLattice } from './LandLattice.ts';
 import { placeOutcrops, type Outcrop } from './Outcrops.ts';
 import { rosterOf, type Resource } from './Resources.ts';
@@ -46,7 +47,7 @@ export interface PlantOptions { plants?: boolean; bamboo?: string | null }
  * outcrops and the roster of the resources among them. */
 export interface LandPlacement {
 	culms: CulmSite[];
-	plants: IslandPlants;
+	plants: ThingSites;
 	outcrops: Outcrop[];
 	resources: Resource[];
 }

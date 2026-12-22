@@ -7,10 +7,10 @@
 
 import type * as THREE from 'three/webgpu';
 import { abs, attribute, clamp, float, floor, fract, fwidth, max, mix, select, sin, smoothstep, step, uv, vec2, vec3, vec4 } from 'three/tsl';
-import { type Shared, CROWN_DRAG, branchBend, hash12, leafFlutter, mainBend, placeVertex, sprayBend, vegetationMaterial, type PlantInstances } from '../../render/index.ts';
-import { facing, linear, valueNoise } from './PlantNodes.ts';
+import { type Shared, CROWN_DRAG, branchBend, hash12, leafFlutter, mainBend, placeVertex, sprayBend, vegetationMaterial, type PlantInstances } from '../../../render/index.ts';
+import { facing, linear, valueNoise } from '../../world/PlantNodes.ts';
 
-// The banana's surface (Banana.ts): its blades, torn and cut in the shader, and their colour.
+// The banana's surface (Draw.ts): its blades, torn and cut in the shader, and their colour.
 //
 // The cut (`bladeCut`), tidewater's banana: the blade whole but for its tears, along 13 lateral
 // strips a leaf (their line wavering by a sine of the share along it), each strip torn or not by a
@@ -26,9 +26,9 @@ import { facing, linear, valueNoise } from './PlantNodes.ts';
 //   distance), a low mottle, a pale midrib, the margin and the torn strips' edges dried brown (more
 //   with age), a dead leaf brown and papery;
 // - the underside of every part duller and a little bluer than its upper side (tidewater's factors).
-// The clump's seed is its `look` x (Banana.ts); its place on the greens, tidewater's hash of it. No
+// The clump's seed is its `look` x (Draw.ts); its place on the greens, tidewater's hash of it. No
 // compensation for tidewater's own light was there to leave out.
-// The wind (Banana.ts header): the clump's main bend at BANANA_WIND's rate, each leaf's branch and
+// The wind (Draw.ts header): the clump's main bend at BANANA_WIND's rate, each leaf's branch and
 // spray bends, the blade fluttering at BANANA_WIND.flutter Hz. The pseudostem lets no light
 // through; the blade the fern's share.
 

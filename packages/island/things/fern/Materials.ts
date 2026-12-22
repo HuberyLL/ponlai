@@ -7,9 +7,9 @@
 
 import type * as THREE from 'three/webgpu';
 import { abs, attribute, float, floor, fract, frontFacing, fwidth, max, min, mix, select, smoothstep, sqrt, uv, vec2, vec3, vec4 } from 'three/tsl';
-import { type Shared, branchBend, hash12, leafFlutter, placeVertex, sprayBend, vegetationMaterial, windField, type PlantInstances } from '../../render/index.ts';
+import { type Shared, branchBend, hash12, leafFlutter, placeVertex, sprayBend, vegetationMaterial, windField, type PlantInstances } from '../../../render/index.ts';
 
-// The fern's surface (Fern.ts): its pinnae, cut from each wing in the shader, and their colour.
+// The fern's surface (Draw.ts): its pinnae, cut from each wing in the shader, and their colour.
 //
 // The pinnae (`pinnaCut`), tidewater's fern pinnae on the wing's uv ( s along the frond, t across
 // the wing): 26 to a wing, each rounded (half an ellipse, about two thirds of its spacing wide at
@@ -23,7 +23,7 @@ import { type Shared, branchBend, hash12, leafFlutter, placeVertex, sprayBend, v
 // (0.4 of it by the plant's place on its tint, `look` w), each pinna 0.85 to 1.1 of it by its hash;
 // the wing's underside duller and a little bluer than its upper side (tidewater's factors). No
 // compensation for tidewater's own light was there to leave out.
-// The wind (Fern.ts header): each frond's branch and spray bends from the plant's wind field
+// The wind (Draw.ts header): each frond's branch and spray bends from the plant's wind field
 // (Deform.ts), its pinnae fluttering at FERN_FLUTTER Hz: a starting value.
 
 /** An sRGB colour ( 0xRRGGBB ) in linear values. */

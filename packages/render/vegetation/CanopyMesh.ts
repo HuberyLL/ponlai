@@ -11,7 +11,7 @@ import { MeshBuilder } from './TreeMesh.ts';
 
 // A broadleaf crown's mesh: tubes for the trunk and limbs, and leaf-cluster cards filling lobes.
 //
-// What a broadleaf tree's mesh is built from (the island's trees: packages/island/world/Broadleaf.ts):
+// What a broadleaf tree's mesh is built from (the island's trees: packages/island/things/broadleaf/Draw.ts):
 // tapered tubes for the trunk, the limbs and the twigs, and leaf-cluster cards filling a few lobes of
 // the crown, after tidewater's trees (its code, adapted). The kind composes them: where its lobes
 // stand, how its limbs run to them.

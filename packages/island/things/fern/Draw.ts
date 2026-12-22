@@ -6,11 +6,13 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { PLANT_PART, PlantInstances, type PlantDraw, type PlantInstance, type VegetationKind, type Shared, BRANCH_ATTRIBUTES, CanopyBuilder, addFrond, branchValues, frondRachis, smooth, sprayValues, type FrondOptions } from '../../render/index.ts';
-import { mulberry32 } from '../../render/data.ts';
-import { fernMaterial } from './FernMaterials.ts';
-import type { FernSite } from './PlantSites.ts';
-import { understoryShare } from './Understory.ts';
+import { PLANT_PART, PlantInstances, type PlantDraw, type PlantInstance, type Shared, BRANCH_ATTRIBUTES, CanopyBuilder, addFrond, branchValues, frondRachis, smooth, sprayValues, type FrondOptions } from '../../../render/index.ts';
+import { mulberry32 } from '../../../render/data.ts';
+import type { DrawnThing } from '../Drawn.ts';
+import type { ThingSite } from '../Placed.ts';
+import { fernMaterial } from './Materials.ts';
+import { fern } from './Place.ts';
+import { understoryShare } from '../../world/Understory.ts';
 
 // The fern, built from tidewater's fern (its code, adapted).
 //
@@ -24,7 +26,7 @@ import { understoryShare } from './Understory.ts';
 // (pinnae) longest a fifth of the way out and a fifth as long as the frond, angled 1.35 rad from the
 // rachis and drooping more toward the tip. One stream, seeded by the prototype's seed
 // (FERN.seeds), draws all of it in tidewater's order. The pinnae are cut out in the shader
-// (FernMaterials.ts).
+// (Materials.ts).
 // What the fern carries beyond tidewater's record, per vertex (`vertexValues`): where it hangs
 // (`plantPart`: the crown at the foot, off any stem), its flutter (`leafSway`), its frond's limbs
 // (TreeMesh.ts BRANCH_ATTRIBUTES) and the frond's own values for the cut (`frond`: its pinnae's
@@ -37,10 +39,9 @@ import { understoryShare } from './Understory.ts';
 // One level at every distance: past the point where a pinna is a few render pixels wide (its
 // `width`, vegetation/Lod.ts LEVEL_SWITCH) the ferns thin and the rest widen (PlantInstances.ts
 // `thin`, Lod.ts THIN), as a fern is small and set close; the pinnae turn solid in the distance in
-// the cut (FernMaterials.ts).
+// the cut (Materials.ts).
 // Drawn as instances (vegetation/PlantInstances.ts), one vegetation kind with the vegetation's
-// shadow filter and prepass, at the island's ferns (IslandPlants.ts) and the plant bed's
-// (PlantBed.ts).
+// shadow filter and prepass, at the island's ferns and the plant bed's (Place.ts).
 
 /** The fern: its prototypes' seeds (tidewater's fern is the first), a pinna's width at scale 1 (m:
  * a frond of about a metre holds 26 pinnae a side), the wind's starting values. */
@@ -127,12 +128,12 @@ function extent( b: CanopyBuilder ): { reach: number; height: number } {
 }
 
 /** The ferns at `sites`: their prototypes' draws under `root`, one level each (see the header). */
-export class Fern {
+class Fern {
 
 	readonly plants: PlantInstances;
 	readonly root: THREE.Group;
 
-	constructor( sites: readonly FernSite[], shared: Shared ) {
+	constructor( sites: readonly ThingSite[], shared: Shared ) {
 
 		const records = FERN.seeds.map( ( seed ) => fernRecord( seed ) );
 		const extents = records.map( extent );
@@ -158,9 +159,13 @@ export class Fern {
 
 }
 
-/** The fern's vegetation kind. No tier changes its cost and it keeps no history. */
-export function fernKind( ferns: Fern ): VegetationKind {
+/** The ferns in the scene, as one vegetation kind. No tier changes its cost and it keeps no history. */
+export const fernDrawn: DrawnThing = {
+	placed: fern,
+	build( sites, { shared } ) {
 
-	return { name: 'fern', root: ferns.root, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, cost: 'understoryDensity', testMode: 'stateless' };
+		const { plants, root } = new Fern( sites, shared );
+		return { plants, kinds: [ { name: 'fern', root, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, cost: 'understoryDensity', testMode: 'stateless' } ] };
 
-}
+	},
+};

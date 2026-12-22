@@ -13,7 +13,7 @@ import { register } from '../registry.ts';
 // the need falls at one rate asleep or awake, as satiety does: the night of ten hours costs 40, so
 // one who goes to bed above 60 wakes clear of the critical line.
 //
-// What the land gives: the four palms every world holds at least (island/world/IslandPlants.ts
+// What the land gives: the four palms every world holds at least (island/things/palm/Place.ts
 // `assured`) bear 4 x 24 / 4 = 24 coconuts a day once picked bare, with 24 ripe on them at the
 // start, against the 9 a day three islanders drink: more than twice what they need, so the coconuts
 // stocked in a chest and the walks to a palm someone else picked bare still leave room.

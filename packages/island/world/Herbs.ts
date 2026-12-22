@@ -7,10 +7,11 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { PLANT_PART, PlantInstances, levelDraws, type PlantDraw, type PlantInstance, type VegetationKind, type Shared, BRANCH_ATTRIBUTES, CanopyBuilder, addBlade, addTube, branchValues, petiolePoints, sprayValues } from '../../render/index.ts';
+import { PLANT_PART, PlantInstances, levelDraws, type PlantDraw, type PlantInstance, type Shared, BRANCH_ATTRIBUTES, CanopyBuilder, addBlade, addTube, branchValues, petiolePoints, sprayValues } from '../../render/index.ts';
 import { mulberry32 } from '../../render/data.ts';
 import { herbMaterial } from './HerbMaterials.ts';
-import type { BroadleafSite } from './PlantSites.ts';
+import type { DrawnThing } from '../things/Drawn.ts';
+import type { PlacedThing, ThingSite } from '../things/Placed.ts';
 import { understoryShare } from './Understory.ts';
 
 // The broad-leaved herbs: the monstera, the elephant ear, the heliconia and the bird of paradise.
@@ -39,7 +40,7 @@ import { understoryShare } from './Understory.ts';
 // (`plantPart`: its share of the clump's height), its sway (`leafSway`), its leaf's limbs
 // (TreeMesh.ts BRANCH_ATTRIBUTES) and the leaf's own values for its colour and its cut (`leaf`:
 // tidewater's part, age, half-width and seed).
-// The wind (Deform.ts), as the banana's (Banana.ts): the clump bends from its foot as one plant,
+// The wind (Deform.ts), as the banana's (things/banana/Draw.ts): the clump bends from its foot as one plant,
 // its load a starting value; each leaf bends from its petiole's foot as a branch, its blade from
 // where it joins the petiole as a spray; the blade flutters by tidewater's weight, most at its
 // margin. Starting values, to be set on the plant bed.
@@ -47,13 +48,10 @@ import { understoryShare } from './Understory.ts';
 // cell across each half), switched by a leaf's width (vegetation/Lod.ts LEVEL_SWITCH).
 // Drawn as instances (vegetation/PlantInstances.ts), one vegetation kind a species with the
 // vegetation's shadow filter and prepass, its petioles and blades in one draw, at the island's herbs
-// (IslandPlants.ts) and the plant bed's (PlantBed.ts).
+// and the plant bed's (each species' things/<species>/Place.ts; its form and its surface are still
+// here, all four together).
 
 export type HerbSpecies = 'monstera' | 'elephantEar' | 'heliconia' | 'strelitzia';
-export const HERB_SPECIES: readonly HerbSpecies[] = [ 'monstera', 'elephantEar', 'heliconia', 'strelitzia' ];
-
-/** A herb of the bed, as a broadleaf tree's site, its `tint` the clump's seed (0..1). */
-export type HerbSite = BroadleafSite;
 
 /** Each species: its prototypes' seeds (tidewater's, then one of ours), a leaf's width for its level
  * switch (m, at scale 1), the clump's main bend's load in fair's mean wind (Deform.ts mainBend's
@@ -398,12 +396,12 @@ function reach( b: CanopyBuilder ): number {
 }
 
 /** The herbs of one species at `sites`: their prototypes' draws under `root`, near and far. */
-export class Herb {
+class Herb {
 
 	readonly plants: PlantInstances;
 	readonly root: THREE.Group;
 
-	constructor( readonly species: HerbSpecies, sites: readonly HerbSite[], shared: Shared ) {
+	constructor( readonly species: HerbSpecies, sites: readonly ThingSite[], shared: Shared ) {
 
 		const P = HERBS[ species ];
 		const near = P.seeds.map( ( seed ) => herbRecord( species, seed, NEAR ) );
@@ -429,9 +427,14 @@ export class Herb {
 
 }
 
-/** A herb species' vegetation kind. No tier changes its cost and it keeps no history. */
-export function herbKind( herb: Herb ): VegetationKind {
+/** The herbs of a species in the scene, as one vegetation kind. No tier changes its cost and it keeps
+ * no history. */
+export const herbDrawn = ( placed: PlacedThing & { name: HerbSpecies } ): DrawnThing => ( {
+	placed,
+	build( sites, { shared } ) {
 
-	return { name: herb.species, root: herb.root, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, cost: 'understoryDensity', testMode: 'stateless' };
+		const { plants, root } = new Herb( placed.name, sites, shared );
+		return { plants, kinds: [ { name: placed.name, root, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, cost: 'understoryDensity', testMode: 'stateless' } ] };
 
-}
+	},
+} );

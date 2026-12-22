@@ -20,7 +20,7 @@
 // (an open cell of the main walkable ground within REACH of a block's edge) and asserts:
 //   palms    at least the palms' `assured`
 //   pines    at least the pines' `assured`
-//   shrubs   at least the shrubs' `assured` (PLANTS.islands)
+//   shrubs   at least the shrubs' `assured` (MEADOW)
 //   stones   at least OUTCROPS `least` outcrops with PIECES loose pieces or more each, and the
 //            nearest of them within OUTCROPS `near` of the land's middle, by the open ground people
 //            build on
@@ -68,7 +68,8 @@ import { assert, assertions } from '../kit/assert-count.mjs';
 import { verifyCache } from './verify-cache.mjs';
 import { worldLand } from '../../packages/island/world/WorldLand.ts';
 import { PALMS } from '../../packages/island/things/palm/Place.ts';
-import { PLANTS } from '../../packages/island/world/IslandPlants.ts';
+import { MEADOW } from '../../packages/island/things/arranged/MeadowIslands.ts';
+import { PINES } from '../../packages/island/things/pine/Place.ts';
 import { OUTCROPS } from '../../packages/island/world/Outcrops.ts';
 import { CLUMP } from '../../packages/island/world/Resources.ts';
 import { textHash } from '../../packages/island/world/IslandRecord.ts';
@@ -193,8 +194,8 @@ function short( held ) {
 
 	const wrong = [], stones = held.stones.filter( ( s ) => s.pieces >= PIECES );
 	if ( held.palm < PALMS.assured ) wrong.push( `palms ${ held.palm }, under ${ PALMS.assured }` );
-	if ( held.pine < PLANTS.pines.assured ) wrong.push( `pines ${ held.pine }, under ${ PLANTS.pines.assured }` );
-	if ( held.shrub < PLANTS.islands.assured ) wrong.push( `shrubs ${ held.shrub }, under ${ PLANTS.islands.assured }` );
+	if ( held.pine < PINES.assured ) wrong.push( `pines ${ held.pine }, under ${ PINES.assured }` );
+	if ( held.shrub < MEADOW.assured ) wrong.push( `shrubs ${ held.shrub }, under ${ MEADOW.assured }` );
 	if ( stones.length < OUTCROPS.least ) wrong.push( `outcrops of ${ PIECES } pieces or more ${ stones.length }, under ${ OUTCROPS.least }` );
 	const nearest = Math.min( ...stones.map( ( s ) => s.from ) );
 	if ( stones.length > 0 && nearest > OUTCROPS.near ) wrong.push( `the nearest outcrop ${ nearest.toFixed( 1 ) } m from the land's middle, over ${ OUTCROPS.near }` );
@@ -234,8 +235,8 @@ function plantFaults( seed ) {
 
 	};
 	fails( short( held( ( h ) => h.palm = PALMS.assured - 1 ) ), 'a palm too few' );
-	fails( short( held( ( h ) => h.pine = PLANTS.pines.assured - 1 ) ), 'a pine too few' );
-	fails( short( held( ( h ) => h.shrub = PLANTS.islands.assured - 1 ) ), 'a shrub too few' );
+	fails( short( held( ( h ) => h.pine = PINES.assured - 1 ) ), 'a pine too few' );
+	fails( short( held( ( h ) => h.shrub = MEADOW.assured - 1 ) ), 'a shrub too few' );
 	fails( short( held( ( h ) => h.stones.forEach( ( s ) => s.pieces = PIECES - 1 ) ) ), 'the outcrops\' pieces taken' );
 	fails( short( held( ( h ) => h.grove = GROVE - 1 ) ), 'a grove a culm short' );
 	const outcrops = first.land.placed.outcrops;

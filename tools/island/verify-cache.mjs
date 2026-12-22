@@ -96,7 +96,7 @@ export function refuseShaders( cache ) {
 	console.error( `FAIL the simulation's sources reach shader code, so every change to the picture would run it again: ${ found.length } of its ${ files.length } files import three/tsl or packages/render/index.ts` );
 	for ( const f of found.slice( 0, 5 ) ) console.error( `     ${ f }` );
 	if ( found.length > 5 ) console.error( `     and ${ found.length - 5 } more` );
-	console.error( `     Move what the simulation needs from the first of them into a module that draws nothing (as life/birds/BirdsMotion.ts is to Birds.ts, world/PineForm.ts to Pine.ts), take plain code from packages/render/data.ts, and use \`import type\` for types.` );
+	console.error( `     Move what the simulation needs from the first of them into a module that draws nothing (as life/birds/BirdsMotion.ts is to Birds.ts, a thing's Place.ts to its Draw.ts), take plain code from packages/render/data.ts, and use \`import type\` for types.` );
 	process.exit( 1 );
 
 }

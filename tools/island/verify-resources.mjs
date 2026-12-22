@@ -155,7 +155,7 @@ function plants( roster, placed ) {
 		else if ( r.kind !== 'stone' ) list( key( r.kind, r ) );
 
 	}
-	const sites = [ ...placed.culms.map( ( p ) => key( 'bamboo', p ) ), ...placed.plants.pines.map( ( p ) => key( 'pine', p ) ), ...standing( placed.plants.things ).filter( ( [ thing ] ) => thing.resource ).map( ( [ thing, p ] ) => key( thing.name, p ) ), ...placed.plants.understory.shrub.map( ( p ) => key( 'shrub', p ) ) ];
+	const sites = [ ...placed.culms.map( ( p ) => key( 'bamboo', p ) ), ...standing( placed.plants ).filter( ( [ thing ] ) => thing.resource ).map( ( [ thing, p ] ) => key( thing.name, p ) ) ];
 	for ( const s of sites ) {
 
 		if ( ! listed.get( s ) ) wrong.push( `the placement's ${ s } is not in the roster` );

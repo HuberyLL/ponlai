@@ -1,0 +1,17 @@
+[
+	{
+		"name": "pine-stand",
+		"q": "weather=fair&hour=9&dist=70&az=135",
+		"eval": "const p = s.placement().pines.reduce( ( m, q ) => q.scale > m.scale ? q : m ), t = s.controls.target, d = s.camera.position.clone().sub( t ); t.x = p.x; t.z = p.z; s.camera.position.copy( t ).add( d ); s.controls.update();"
+	},
+	{
+		"name": "pine-crown",
+		"q": "weather=clear&hour=10&dist=26&az=200",
+		"eval": "const p = s.placement().pines.reduce( ( m, q ) => q.scale > m.scale ? q : m ), t = s.controls.target, d = s.camera.position.clone().sub( t ); t.set( p.x, p.y + 11 * p.scale, p.z ); s.camera.position.copy( t ).add( d ); s.controls.update();"
+	},
+	{
+		"name": "pine-dusk",
+		"q": "weather=clear&preset=golden-hour&dist=45&az=135",
+		"eval": "const p = s.placement().pines.reduce( ( m, q ) => q.scale > m.scale ? q : m ), t = s.controls.target, d = s.camera.position.clone().sub( t ); t.x = p.x; t.z = p.z; s.camera.position.copy( t ).add( d ); s.controls.update();"
+	}
+]

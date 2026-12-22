@@ -13,8 +13,8 @@ import { smooth } from './TreeMesh.ts';
 //
 // A pinnate frond is a curved rachis with a strip of leaflets off each side.
 //
-// What a pinnate leaf is built from (a fern's fronds, packages/island/world/Fern.ts; a banana's,
-// Banana.ts; a palm's to come), after tidewater's fronds (its code, adapted):
+// What a pinnate leaf is built from (a fern's fronds, packages/island/things/fern/Draw.ts; a banana's,
+// banana/Draw.ts; a palm's to come), after tidewater's fronds (its code, adapted):
 // - The rachis (`frondRachis`): `segs` steps of length / segs from the origin, each at the azimuth
 //   turned by `twist` along it and at the elevation lowered by bend s^bendPow toward the tip, so it
 //   rises and arches over.
