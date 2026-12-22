@@ -87,6 +87,7 @@
 			"feed": "Adding fuel to the {{place}}"
 		}
 	},
+	"side": { "north": "north", "northeast": "northeast", "east": "east", "southeast": "southeast", "south": "south", "southwest": "southwest", "west": "west", "northwest": "northwest" },
 	"activity": {
 		"marked": "{{place}} (marked)",
 		"approach": { "ground": "Going to the {{item}} on the ground", "other": "Going to {{place}}" },
@@ -99,6 +100,7 @@
 		"construct": { "other": "Building the {{place}}" },
 		"repose": { "other": "Sitting" },
 		"doze": { "ground": "Sleeping on the ground", "other": "Sleeping in the {{place}}" },
+		"explore": { "other": "Exploring to the {{side}}" },
 		"trail": { "other": "Following {{place}}" },
 		"hand": { "other": "Giving the {{item}} to {{place}}" },
 		"consume": { "drink": "Drinking a {{item}}", "eat": "Eating a {{item}}", "other": "Using a {{item}}" },
@@ -231,6 +233,7 @@
 			"construct": { "other": "worked on the {{place}}" },
 			"repose": { "other": "sat down" },
 			"doze": { "ground": "slept on the ground", "other": "slept in the {{place}}" },
+			"explore": { "other": "explored to the {{side}}" },
 			"trail": { "other": "followed {{place}}" },
 			"hand": { "other": "gave the {{item}} to {{place}}" },
 			"consume": { "drink": "drank a {{item}}", "eat": "ate a {{item}}", "other": "used a {{item}}" },
@@ -247,6 +250,7 @@
 			"construct": { "other": "work on the {{place}}" },
 			"repose": { "other": "sit down" },
 			"doze": { "ground": "sleep on the ground", "other": "sleep in the {{place}}" },
+			"explore": { "other": "explore to the {{side}}" },
 			"trail": { "other": "follow {{place}}" },
 			"hand": { "other": "give the {{item}} to {{place}}" },
 			"consume": { "drink": "drink a {{item}}", "eat": "eat a {{item}}", "other": "use a {{item}}" },
@@ -961,9 +965,16 @@
 		},
 		"bare": { "shrub": "These bushes have no branches left.", "palm": "This coconut tree has no coconuts left.", "stone": "This rock pile has no rocks left." },
 		"spent": {
-			"shrub": "None of the bushes I know have any branches left. More will grow in a while.",
-			"palm": "None of the coconut trees I know have any coconuts left. More will grow in a while.",
-			"stone": "None of the rock piles I know have any rocks left. There will be more in a while."
+			"one": {
+				"shrub": "The only bushes I know have no branches left. More will grow in a while.",
+				"palm": "The only coconut tree I know has no coconuts left. More will grow in a while.",
+				"stone": "The only rock pile I know has no rocks left. There will be more in a while."
+			},
+			"many": {
+				"shrub": "None of the bushes I know have any branches left. More will grow in a while.",
+				"palm": "None of the coconut trees I know have any coconuts left. More will grow in a while.",
+				"stone": "None of the rock piles I know have any rocks left. There will be more in a while."
+			}
 		},
 		"asks": {
 			"pine": "{{player}} has marked a pine tree to be cut down.",
@@ -1179,6 +1190,7 @@
 			"deliver": "I am carrying the {{item}} to {{place}}.",
 			"construct": "I am {{doing}} the {{name}}.",
 			"doze": { "ground": "I am sleeping on the ground.", "other": "I am sleeping in {{place}}." },
+			"explore": "I am taking a look around to the {{side}}.",
 			"trail": "I am following {{place}}.",
 			"hand": "I am giving {{place}} the {{item}}.",
 			"consume": { "drink": "I am drinking from a {{item}}.", "eat": "I am eating the {{item}}.", "other": "I am using the {{item}}." },
@@ -1197,6 +1209,7 @@
 			"construct": "{{do}} the {{name}}",
 			"repose": "sit down",
 			"doze": { "ground": "sleep on the ground", "other": "sleep in {{place}}" },
+			"explore": "take a look around to the {{side}}",
 			"trail": "follow {{place}}",
 			"hand": "give {{place}} the {{item}}",
 			"consume": { "drink": "drink from a {{item}}", "eat": "eat the {{item}}", "other": "use the {{item}}" },
@@ -1225,6 +1238,7 @@
 			"construct": "keep {{doing}} the {{name}}",
 			"repose": "stay sitting",
 			"doze": { "ground": "keep sleeping", "other": "keep sleeping" },
+			"explore": "keep looking around to the {{side}}",
 			"trail": "keep following {{place}}",
 			"hand": "keep giving {{place}} the {{item}}",
 			"consume": { "drink": "keep drinking from the {{item}}", "eat": "keep eating the {{item}}", "other": "keep using the {{item}}" },
@@ -1304,6 +1318,19 @@
 			"goneHer": "I couldn't find her",
 			"unmarked": "the mark had been wiped off"
 		},
+		"found": {
+			"here": "I came this way for the first time and saw {{things}}.",
+			"one": { "shrub": "a patch of bushes", "stone": "a rock pile", "palm": "a coconut tree", "pine": "a pine tree", "bamboo": "a stand of bamboo" },
+			"few": { "shrub": "a few patches of bushes", "stone": "a few rock piles", "palm": "a few coconut trees", "pine": "a few pine trees", "bamboo": "a few stands of bamboo" },
+			"many": { "shrub": "a lot of bushes", "stone": "a lot of rock piles", "palm": "a lot of coconut trees", "pine": "a lot of pine trees", "bamboo": "a lot of bamboo" },
+			"building": "{{a}} {{name}}", "lying": "some {{items}} lying on the ground"
+		},
+		"again": {
+			"twice": "The same ones, twice.",
+			"twice_one": "The same one, twice.",
+			"times": "The same ones, {{times}} times.",
+			"times_one": "The same one, {{times}} times."
+		},
 		"saw": {
 			"fuel": "{{who}} put {{items}} on {{place}}.",
 			"deliver": "{{who}} carried {{items}} to {{place}}.",
@@ -1361,6 +1388,7 @@
 			"construct": "worked on the {{name}} for a while",
 			"repose": { "while": "sat for a while", "hours": "sat for {{hours}}" },
 			"doze": { "ground": { "while": "slept on the ground for a while", "hours": "slept on the ground for {{hours}}" }, "other": { "while": "slept in {{place}} for a while", "hours": "slept in {{place}} for {{hours}}" } },
+			"explore": "took a look around to the {{side}} and saw nothing new",
 			"trail": "followed {{place}} for a while",
 			"consume": { "drink": "drank from {{items}}", "eat": "ate {{items}}", "other": "used {{items}}" }
 		},

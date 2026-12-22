@@ -12,11 +12,13 @@ import { weightOf } from './items.ts';
 import { ageOf } from './life.ts';
 import { featuresOf } from '../../island/land.ts';
 import type { Features } from '../../island/land.ts';
+import { kindsKnown, knowsBuilding, knowsGround, knowsPlaced, sidesOf } from './known.ts';
+import type { Side } from './known.ts';
 import { plan, selfAdd, selfChange, want } from './mind.ts';
 import { pileById, nearestPiles } from './piles.ts';
 import { placesAt, placesFor } from './places.ts';
 import type { Place } from './places.ts';
-import { bodyKeyDefs, itemKinds, needs } from './registry.ts';
+import { bodyKeyDefs, itemKinds, needs, placeKinds } from './registry.ts';
 import { nearestResources, resourcePlace } from './resources.ts';
 import { NEAR, SIGHT } from './senses.ts';
 import { hearersOf, speak } from './chat.ts';
@@ -28,7 +30,7 @@ import type { Work } from './work.ts';
 import { checkArgs } from './schema.ts';
 import type { WeatherName, WindLevel } from '../../render/weather.ts';
 import type { Sim } from './Sim.ts';
-import type { ActionCall, ActionResult, Departed, Earlier, EntityId, Items, Landmark, Mind, MindReason, SimSystems, Villager } from './types.ts';
+import type { ActionCall, ActionResult, BuildingState, Departed, Earlier, EntityId, Items, Landmark, Mind, MindReason, SimSystems, Villager } from './types.ts';
 
 // What stands between the rules and what decides for the islanders: perception, questions, entrance.
 //
@@ -67,22 +69,23 @@ import type { ActionCall, ActionResult, Departed, Earlier, EntityId, Items, Land
 // Perception is what a person would perceive, never the world's state (docs/design/game-design.md,
 // "Perception"), its places the nearest first: the time; the sky and the wind (weather.ts); who it
 // is; the places and people in sight
-// (within SIGHT, no occlusion yet), and the island's buildings wherever they are (the islanders
-// built them: what a store holds, while at it, else as it was when it was last there (`remembered`;
+// (within SIGHT, no occlusion yet), and beyond it only what it has seen before of the island
+// (known.ts: nobody knows a place they have not been in sight of, and what others say of one is only
+// words): the buildings, wherever they are (what a store holds, while at it, else as it was when it was last there (`remembered`;
 // a store never stood at shows nothing: senses.ts); the options each offers and who is at it, of
 // those in sight who stand at it (work.ts `onPlaces`: never one on the way, nor one out of sight);
-// one out of sight marked `far`, the one hint of distance, as a person knows what lies across the
-// island), and the nearest piles of every item, wherever they lie (piles.ts `nearestPiles`), each
+// one out of sight marked `far`, the one hint of distance), and the nearest of the piles of every
+// item, wherever they lie (piles.ts `nearestPiles`), each
 // by its id and kind: one in sight shows how many of each item lie on it, one further off only
 // which items (`lies`, marked `far`), with no positions or distances (never the islander itself);
 // where a pile, a resource, a site, a marked resource and the islander itself are is told as
 // people say it, by the built building nearest it and in sight of it, close by or not (`landmark`:
-// buildings.ts `landmarkAt`), absent where there is none;
+// buildings.ts `landmarkAt`, one it knows of), absent where there is none;
 // of the land's resources, the nearest few of each kind with something to take that it can walk
-// to, wherever they are (resources.ts `nearestResources`: an islander knows their island; never all
-// of them), and those it stands at, each with what it gives and who is at it; the work known to
+// to, wherever they are (resources.ts `nearestResources`; never all of them), and those it stands at, each with what it gives and who is at it; the work known to
 // everyone (work.ts: the unfinished sites and the player's marks, what each needs or gives and who
-// is at it, as above); what answers each need, the items whose use raises it and by how much (registry.ts ItemDef
+// is at it, as above); how many it knows of each kind of what grows (`known`), and the sides to which
+// there is ground it has not seen (`around`); what answers each need, the items whose use raises it and by how much (registry.ts ItemDef
 // `answers`: `answers`, as people know what quenches thirst); what gives each supply, the items and
 // how much a piece (ItemDef `supplies`: `supplies`, as people know what burns), beside the
 // buildings that run on one, which show whether they run, what they hold of it and what they lack
@@ -145,6 +148,11 @@ export interface Perception {
 	seen: SeenPlace[];
 	/** the built building nearest it and in sight, and whether it is close by; absent for none */
 	landmark?: Landmark;
+	/** how many it knows of and could walk to of each kind of the land's resources, whether or not they
+	 * have something to take now, and of each registered kind of place it can walk to (known.ts) */
+	known: Record<string, number>;
+	/** the sides to which it could walk to ground it has not seen (known.ts `sidesOf`) */
+	around: Side[];
 	/** the work known to everyone: the unfinished sites, then the player's marks (work.ts) */
 	work: Work[];
 	/** what answers each need: by need, the items whose use raises it and by how much, in the order
@@ -248,18 +256,20 @@ export function sense( sim: Sim, body: Villager ): Perception {
 	const here = placesAt( sim, body, places );
 	const found: { at: Place; as: SeenPlace }[] = [];
 	const buildings = new Set( sim.state.buildings.map( ( b ) => b.id ) );
-	const on = onPlaces( sim, body, SIGHT ), built = places.filter( ( place ) => buildings.has( place.id ) );
+	// (only what it has seen, or has in sight: known.ts)
+	const knows = ( b: BuildingState ) => knowsBuilding( body, b ), of = new Set( sim.state.buildings.filter( knows ).map( ( b ) => b.id ) );
+	const on = onPlaces( sim, body, SIGHT ), built = places.filter( ( place ) => of.has( place.id ) );
 	for ( const place of places ) {
 
 		const far = place.distance( body.pos ) > SIGHT;
-		if ( far && ! buildings.has( place.id ) ) continue;
+		if ( far && ! of.has( place.id ) ) continue;
 		const isHere = here.includes( place );
 		let shows = place.shows( isHere );
 		if ( ! buildings.has( place.id ) ) {
 
 			const as: SeenPlace = shows ? { place: place.id, kind: place.kind, shows } : { place: place.id, kind: place.kind };
 			// (what someone in sight stands at: a building, else a resource of the land)
-			const person = sim.villager( place.id ), beside = person && placesAt( sim, person, built )[ 0 ]?.id;
+			const person = sim.villager( place.id ), beside = person && placesAt( sim, person, built ).find( ( { id } ) => of.has( id ) || knowsGround( sim, body, sim.resources.get( id )! ) )?.id;
 			if ( beside !== undefined ) as.shows = { ...shows, beside };
 			// (someone near: whether their hands are full shows, and so what they could take one more of)
 			if ( person && place.distance( body.pos ) <= NEAR ) {
@@ -270,7 +280,7 @@ export function sense( sim: Sim, body: Villager ): Perception {
 
 			}
 			// (what lies there: by which building)
-			const lying = sim.state.piles.find( ( pile ) => pile.id === place.id ), landmark = lying && landmarkAt( sim.state, lying, SIGHT );
+			const lying = sim.state.piles.find( ( pile ) => pile.id === place.id ), landmark = lying && landmarkAt( sim.state, lying, SIGHT, undefined, knows );
 			if ( landmark ) as.landmark = landmark;
 			found.push( { at: place, as } );
 			continue;
@@ -286,34 +296,34 @@ export function sense( sim: Sim, body: Villager ): Perception {
 		found.push( { at: place, as: building } );
 
 	}
-	// the land's resources: the nearest with something to take, then those stood at
-	const known = new Set<string>();
-	const resources = [ ...nearestResources( sim, body.pos ).map( ( r ) => resourcePlace( sim, r ) ), ...here.filter( ( p ) => sim.resources.get( p.id ) ) ];
+	// the land's resources: the nearest it knows with something to take, then those stood at
+	const listed = new Set<string>();
+	const resources = [ ...nearestResources( sim, body.pos, ( r ) => knowsGround( sim, body, r ) ).map( ( r ) => resourcePlace( sim, r ) ), ...here.filter( ( p ) => sim.resources.get( p.id ) ) ];
 	for ( const place of resources ) {
 
-		if ( known.has( place.id ) ) continue;
-		known.add( place.id );
+		if ( listed.has( place.id ) ) continue;
+		listed.add( place.id );
 		const by = on.get( place.id );
-		const as: SeenPlace = { place: place.id, kind: place.kind, shows: by ? { ...place.shows( false ), by } : place.shows( false )! }, landmark = landmarkAt( sim.state, sim.resources.get( place.id )!, SIGHT );
+		const as: SeenPlace = { place: place.id, kind: place.kind, shows: by ? { ...place.shows( false ), by } : place.shows( false )! }, landmark = landmarkAt( sim.state, sim.resources.get( place.id )!, SIGHT, undefined, knows );
 		if ( landmark ) as.landmark = landmark;
 		found.push( { at: place, as } );
 
 	}
-	// the piles nearest it of every item, wherever they lie: what one in sight holds, and of one out
+	// the piles nearest it of every item, of those it knows: what one in sight holds, and of one out
 	// of sight only what lies there
 	const seenIds = new Set( found.map( ( f ) => f.at.id ) );
-	for ( const { id: item } of itemKinds() ) for ( const pile of nearestPiles( sim, item, body.pos ) ) {
+	for ( const { id: item } of itemKinds() ) for ( const pile of nearestPiles( sim, item, body.pos, ( one ) => knowsPlaced( body, one ) ) ) {
 
 		if ( seenIds.has( pile.id ) ) continue;
 		seenIds.add( pile.id );
 		const place = pileById( sim, pile.id )!;
-		const as: SeenPlace = place.distance( body.pos ) > SIGHT ? { place: place.id, kind: place.kind, shows: { lies: Object.keys( pile.items ).sort() }, far: true } : { place: place.id, kind: place.kind, shows: place.shows( here.some( ( h ) => h.id === pile.id ) )! }, landmark = landmarkAt( sim.state, pile, SIGHT );
+		const as: SeenPlace = place.distance( body.pos ) > SIGHT ? { place: place.id, kind: place.kind, shows: { lies: Object.keys( pile.items ).sort() }, far: true } : { place: place.id, kind: place.kind, shows: place.shows( here.some( ( h ) => h.id === pile.id ) )! }, landmark = landmarkAt( sim.state, pile, SIGHT, undefined, knows );
 		if ( landmark ) as.landmark = landmark;
 		found.push( { at: place, as } );
 
 	}
 	const seen = found.map( ( { at, as } ) => ( { d: at.distance( body.pos ), as } ) ).sort( ( a, b ) => a.d - b.d ).map( ( { as } ) => as );
-	const clock = sim.state.systems.clock, met = peopleOf( sim, body, seen ), landmark = landmarkAt( sim.state, body.pos, SIGHT );
+	const clock = sim.state.systems.clock, met = peopleOf( sim, body, seen ), landmark = landmarkAt( sim.state, body.pos, SIGHT, undefined, knows );
 	const p: Perception = structuredClone( {
 		...landmark && { landmark },
 		time: timeOf( clock.tick, clock.startHour ),
@@ -321,7 +331,9 @@ export function sense( sim: Sim, body: Villager ): Perception {
 		self: { id: body.id, name: body.name, sex: body.sex, age: Math.floor( ageOf( body, clock.tick ) ), attributes: Object.fromEntries( ATTRIBUTES.map( ( id ) => [ id, Math.round( attributeNow( body, id, clock.tick ) ) ] ) ) as Attributes },
 		weather: shownAt( sim.state.systems.weather, clock.tick ),
 		seen,
-		work: workOf( sim, on ),
+		known: { ...kindsKnown( sim, body ), ...Object.fromEntries( placeKinds().flatMap( ( kind ) => kind.knownTo?.( sim, body ) ? [ [ kind.id, 1 ] ] : [] ) ) },
+		around: [ ...sidesOf( sim, body ).keys() ],
+		work: workOf( sim, on, knows ),
 		answers: answersOf(),
 		supplies: suppliesKnown(),
 		atHand: here.map( ( p ) => ( { place: p.id, options: Object.keys( p.options ).filter( ( o ) => p.options[ o ].open( sim ) ) } ) ),

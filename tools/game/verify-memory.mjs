@@ -36,6 +36,11 @@
 //   off halfway; what he took from the land and left lying there, added up over his trips; who built
 //   a building to its end, the work that ended so being no line; whose take ended a mark; a line
 //   reads the same whatever he holds when he reads it.
+// - counts: a number is how many different things there were: what is put down and picked up again,
+//   into a store and out of it, given and given back, by him or by another, is counted once a line,
+//   and a line all of whose times were the same things says how many times; new things are added
+//   up as before, the same place or not; played by the rules, a pile he goes on putting down and
+//   picking up reads so.
 // - where: the landmark of a point is the built building nearest it and in sight of it, beside it
 //   or near it, never a site and never the building asked about; what happens keeps its landmark as
 //   it happens, and its line says where, in both languages; one sentence names a landmark once;
@@ -77,7 +82,7 @@
 import '../kit/help.mjs';
 import '../kit/qos.mjs';
 import { assert } from '../kit/assert-count.mjs';
-import { HOUR, acquaint, cellNear, inland, input, placeFirst, supply } from './game-fixture.mjs';
+import { HOUR, acquaint, cellNear, inland, input, placeFirst, showAround, supply } from './game-fixture.mjs';
 import { checkParts } from './planted-faults.mjs';
 
 /** The faults: the part each must fail, the file (under packages/game/), the text changed, what
@@ -129,12 +134,19 @@ const FAULTS = [
 	[ 'lines', MEMORY, 'return [ t.say( \'did.took\', { took: t.number( item, n - d.left ) } ),', 'return [ t.say( \'did.took\', { took: t.number( item, n ) } ),', /left lying/ ],
 	[ 'lines', MEMORY, '			if ( out ) return out;\n', '', /left lying/ ],
 	[ 'lines', MEMORY, 'if ( d.left === n ) return [ t.say( `did.beside.${ t.kindOf( d.e.args.place ) }.${ many }` ) || t.say( `did.left.${ many }` ) ];', '', /left lying/ ],
+	[ 'counts', MEMORY, 'if ( ! lot.counted.has( line ) ) {', 'if ( lot ) {', /no more than they are/ ],
+	[ 'counts', MEMORY, 'line.same = false;', 'line.same = true;', /are added up/ ],
+	[ 'counts', MEMORY, 'e.pile ?? `ground', '`ground', /another laid down are added up/ ],
+	[ 'counts', MEMORY, 'if ( isDone( d.e ) && d.e.does === \'consume\' ) things.move', 'if ( false ) things.move', /not what he hands back/ ],
+	[ 'counts', MEMORY, 'from: into ? e.who : place, to: into ? place : e.who', 'from: e.who, to: e.who', /has taken the first/ ],
+	[ 'counts', MEMORY, 'lot.n - ( from === undefined ? left : 0 )', 'lot.n', /what stayed lying/ ],
+	[ 'counts', 'sim/activities.ts', '...doing.pile && { pile: doing.pile }, ', '', /another\'s pile, by the rules/ ],
 	[ 'where', 'sim/Sim.ts', 'if ( landmark ) event.landmark = landmark;', '', /says where/ ],
 	[ 'where', 'sim/senses.ts', 'add( e.landmark?.place );', '', /told apart when it happened/ ],
 	[ 'where', 'sim/buildings.ts', 'if ( d <= range && d < least )', 'if ( d < least )', /out of sight of every building there is no landmark/ ],
 	[ 'where', 'sim/buildings.ts', 'if ( d <= range && d < least )', 'if ( d <= range )', /the nearest one is the landmark/ ],
-	[ 'where', 'sim/buildings.ts', 'if ( b.id === but || ! buildingKind( b.kind ) || ! isBuilt( b ) ) continue;', 'if ( ! buildingKind( b.kind ) || ! isBuilt( b ) ) continue;', /never its own landmark/ ],
-	[ 'where', 'sim/buildings.ts', 'if ( b.id === but || ! buildingKind( b.kind ) || ! isBuilt( b ) ) continue;', 'if ( b.id === but || ! buildingKind( b.kind ) ) continue;', /a site is no landmark/ ],
+	[ 'where', 'sim/buildings.ts', 'if ( b.id === but || ! buildingKind( b.kind ) || ! isBuilt( b ) || ! known( b ) ) continue;', 'if ( ! buildingKind( b.kind ) || ! isBuilt( b ) || ! known( b ) ) continue;', /never its own landmark/ ],
+	[ 'where', 'sim/buildings.ts', 'if ( b.id === but || ! buildingKind( b.kind ) || ! isBuilt( b ) || ! known( b ) ) continue;', 'if ( b.id === but || ! buildingKind( b.kind ) || ! known( b ) ) continue;', /a site is no landmark/ ],
 	[ 'where', 'sim/buildings.ts', 'least <= CLOSE ? { place: best.id, close: true }', 'least <= 0 ? { place: best.id, close: true }', /is beside it/ ],
 	[ 'where', 'sim/buildings.ts', 'least <= CLOSE ? { place: best.id, close: true }', 'least <= range ? { place: best.id, close: true }', /is near it/ ],
 	[ 'where', 'sim/senses.ts', 'return at( b ?? sim.resources.get( id ) ?? sim.villager( who )?.pos, b?.id );', 'return at( sim.villager( who )?.pos, b?.id );', /where the thing stands is what counts/ ],
@@ -146,7 +158,7 @@ const FAULTS = [
 	[ 'where', 'brain/Reading.ts', 'landmark.close ? \'close\' : \'near\' }`, { place: mark } ), mark };', 'true ? \'close\' : \'near\' }`, { place: mark } ), mark };', /farther from the landmark it is near it/ ],
 	[ 'lines', MEMORY, 'had.seconds += d.seconds;', '', /sat/ ],
 	[ 'lines', MEMORY, '&& isDone( e ) ? e.since : e.tick', '&& isDone( e ) ? e.tick : e.tick', /slept/ ],
-	[ 'lines', MEMORY, 'contentOf( d.e ) === contentOf( before.e ) ) groups.pop();', 'contentOf( d.e ) === contentOf( before.e ) ) {}', /what he did with them follows/ ],
+	[ 'lines', MEMORY, 'contentOf( d.e ) === contentOf( before.e ) ) run.pop();', 'contentOf( d.e ) === contentOf( before.e ) ) {}', /what he did with them follows/ ],
 	[ 'lines', MEMORY, '( isDone( e ) && ( this.t.isPerson( e.args.place ) || e.args.place === SEA ) )', 'isDone( e )', /walking is left out/ ],
 	[ 'lines', MEMORY, ' || e.args.place === SEA ) )', ' ) )', /down to the sea is told/ ],
 	[ 'strangers', MEMORY, '=> of.map( ( line ) => this.read( line ) )', '=> of.map( ( line ) => this.line( line.tick, line.what ) )', /a stranger in what happened/ ],
@@ -403,6 +415,7 @@ const parts = {
 			acquaint( sim );
 			const fire = placeFirst( sim, 'campfire' ).id, chest = placeFirst( sim, 'chest' ).id, bed = placeFirst( sim, 'bed' ).id, built = ( id ) => sim.state.buildings.find( ( b ) => b.id === id ).worked = m.buildingKind( id.replace( /\d+$/, '' ) ).work;
 			const pines = sim.resources.list.filter( ( r ) => r.kind === 'pine' ).map( ( r ) => r.id ), day = ( d, hour ) => m.tickAt( d, hour * 60, sim.state.systems.clock.startHour );
+			showAround( sim );
 			// (he is out of sight of every building, so nothing he does is told by one: `where` has those)
 			standAt( sim, v, sim.state.buildings[ 0 ], 40 );
 			// (the game says when it is; what happens is told to all who are to know of it)
@@ -611,6 +624,73 @@ const parts = {
 	},
 
 	// where what happened is told to be: by the built building nearest it and in sight of it
+	async counts( m ) {
+
+		let cases = 0;
+		for ( const language of [ 'zh-CN', 'en' ] ) {
+
+			const zh = language === 'zh-CN', sim = m.newGame( inland, { seed: 3, bodies: ADULTS, language } ), [ v, w, x ] = sim.state.villagers;
+			[ w, x ].forEach( ( one, i ) => one.name = ( zh ? [ '小禾', '阿凯' ] : [ 'Ruth', 'Tom' ] )[ i ] );
+			acquaint( sim );
+			const chest = placeFirst( sim, 'chest' ).id;
+			supply( sim, chest );
+			showAround( sim );
+			const at = m.tickAt( 5, 8 * 60, sim.state.systems.clock.startHour ), tell = ( e ) => v.recent.push( { event: { tick: at, ...e } } );
+			const did = ( does, args, item, n, more = {} ) => tell( { kind: 'finished', who: v.id, does, args: { ...args, item }, outcome: 'done', since: at - 60, changed: { [ item ]: n }, ...more } );
+			const put = ( n, pile ) => did( 'unload', {}, 'branch', - n, { pile } ), lift = ( n, pile ) => did( 'lift', { place: 'ground' }, 'branch', n, { pile } );
+			const pick = ( n ) => tell( { kind: 'finished', who: v.id, does: 'harvest', args: { way: 'gather', place: 'shrub' }, outcome: 'done', since: at - 60, got: n, changed: { branch: n } } );
+			const store = ( n ) => did( n < 0 ? 'deposit' : 'withdraw', { place: chest }, 'coconut', n ), theirs = ( who, n ) => tell( { kind: 'outcome', who, call: { tool: 'do', args: { place: chest, action: n < 0 ? 'put' : 'take' } }, outcome: 'done', result: { ok: true }, moved: { [ who ]: { coconut: n } } } );
+			const gave = ( who, to, n ) => tell( { kind: 'gave', who, to, item: 'coconut', count: n } ), again = ( n, act ) => Array.from( { length: n }, act );
+			const read = () => told( m.wordsReading.write( m.perceive( sim, v ) ), language ).news.map( bare );
+			const reads = ( why, happens, inChinese, inEnglish ) => {
+
+				v.recent = [];
+				happens();
+				assert.deepEqual( read(), zh ? inChinese : inEnglish, `${ why } (${ language })` );
+				cases ++;
+
+			};
+			reads( 'the same things put down and picked up again are no more than they are', () => {
+
+				put( 6, 'pile1' );
+				again( 7, ( _, i ) => ( lift( 6, `pile${ i + 1 }` ), put( 6, `pile${ i + 2 }` ) ) );
+				lift( 6, 'pile8' );
+
+			}, [ '我把6根树枝放在了地上。同样的东西，来回8次。', '我捡起了地上放着的6根树枝。同样的东西，来回8次。' ], [ 'I put 6 branches down. The same ones, 8 times.', 'I picked up 6 branches that were lying on the ground. The same ones, 8 times.' ] );
+			reads( 'picked up and put down, over and over, in one line', () => again( 2, () => ( lift( 1, 'pile1' ), put( 1, 'pile1' ) ) ), [ '我捡起了地上放着的1根树枝，放在了地上。同样的东西，来回两次。' ], [ 'I picked up a branch that was lying on the ground and put it down. The same one, twice.' ] );
+			reads( 'a pile carried off and another laid down are added up', () => ( put( 6, 'pile1' ), lift( 4, 'pile9' ), put( 4, 'pile1' ) ), [ '我把10根树枝放在了地上。', '我捡起了地上放着的4根树枝。' ], [ 'I put 10 branches down.', 'I picked up 4 branches that were lying on the ground.' ] );
+			reads( 'some of the same and some new are counted once each', () => ( put( 6, 'pile1' ), lift( 6, 'pile1' ), pick( 3 ), put( 9, 'pile2' ) ), [ '我把9根树枝放在了地上。', '我捡起了地上放着的6根树枝。', '我在灌木丛那儿捡了3根树枝。' ], [ 'I put 9 branches down.', 'I picked up 6 branches that were lying on the ground.', 'I picked up 3 branches by the bushes.' ] );
+			reads( 'what went in and out of a store', () => ( store( - 3 ), store( 3 ), store( - 3 ) ), [ '我把3个椰子放进了箱子里。同样的东西，来回两次。', '我从箱子里拿了3个椰子。' ], [ 'I put 3 coconuts in the chest. The same ones, twice.', 'I took 3 coconuts from the chest.' ] );
+			reads( 'what he used up is not what he hands back', () => ( gave( w.id, v.id, 2 ), again( 2, () => did( 'consume', { use: 'drink' }, 'coconut', - 1 ) ), store( 2 ), did( 'hand', { place: w.id }, 'coconut', - 2 ), gave( w.id, v.id, 2 ) ), [ '小禾给了我4个椰子。', '我喝了2个椰子。', '我从箱子里拿了2个椰子，给了小禾。' ], [ 'Ruth gave me 4 coconuts.', 'I drank from 2 coconuts.', 'I took 2 coconuts from the chest and gave them to Ruth.' ] );
+			reads( 'what another put in and took out', () => again( 3, () => ( theirs( w.id, - 2 ), theirs( w.id, 2 ) ) ), [ '小禾往箱子里放了2个椰子。同样的东西，来回3次。', '小禾从箱子里拿了2个椰子。同样的东西，来回3次。' ], [ 'Ruth put 2 coconuts in the chest. The same ones, 3 times.', 'Ruth took 2 coconuts from the chest. The same ones, 3 times.' ] );
+			reads( 'what another puts in once he has taken the first is more', () => ( theirs( w.id, - 2 ), store( 2 ), theirs( w.id, - 2 ) ), [ '小禾往箱子里放了4个椰子。', '我从箱子里拿了2个椰子。' ], [ 'Ruth put 4 coconuts in the chest.', 'I took 2 coconuts from the chest.' ] );
+			reads( 'what was given and given back', () => ( gave( w.id, v.id, 2 ), did( 'hand', { place: w.id }, 'coconut', - 2 ), gave( w.id, v.id, 2 ), did( 'hand', { place: w.id }, 'coconut', - 2 ) ), [ '小禾给了我2个椰子。同样的东西，来回两次。', '我给了小禾2个椰子。同样的东西，来回两次。' ], [ 'Ruth gave me 2 coconuts. The same ones, twice.', 'I gave Ruth 2 coconuts. The same ones, twice.' ] );
+			reads( 'trips from the land, and one gift after another, are added up', () => ( again( 2, () => gave( w.id, x.id, 2 ) ), again( 3, () => ( pick( 4 ), did( 'deposit', { place: chest }, 'branch', - 4 ) ) ) ), [ '小禾给了阿凯4个椰子。', '我在灌木丛那儿捡了12根树枝，放进了箱子里。' ], [ 'Ruth gave Tom 4 coconuts.', 'I picked up 12 branches by the bushes and put them in the chest.' ] );
+			// (heavy things stay lying where he gets them out)
+			const rocks = ( n ) => tell( { kind: 'finished', who: v.id, does: 'harvest', args: { way: 'gather', place: 'stone' }, outcome: 'done', since: at - 60, got: n } );
+			reads( 'what stayed lying where he got it out is not in his hands', () => ( rocks( 2 ), did( 'lift', { place: 'ground' }, 'stone', 2, { pile: 'pile1' } ), again( 2, () => ( did( 'unload', {}, 'stone', - 2, { pile: 'pile2' } ), did( 'lift', { place: 'ground' }, 'stone', 2, { pile: 'pile2' } ) ) ) ), [ '我从石堆里搬出了2块石头，放在了旁边的地上。', '我捡起了地上放着的2块石头。同样的东西，来回3次。', '我把2块石头放在了地上。同样的东西，来回两次。' ], [ 'I pulled 2 rocks out of the rock pile and left them on the ground beside it.', 'I picked up 2 rocks that were lying on the ground. The same ones, 3 times.', 'I put 2 rocks down. The same ones, twice.' ] );
+			// played by the rules: the piles are told apart as the rules make them
+			v.recent = [];
+			v.bag = { branch: 6 };
+			const act = ( one, id ) => ( m.act( sim, one.id, [ { tool: 'choose', args: { id } } ] ), sim.step( 90 ) );
+			sim.agent = null;
+			for ( const id of [ 'unload branch', 'lift ground branch', 'unload branch', 'lift ground branch' ] ) act( v, id );
+			const played = read();
+			assert.deepEqual( [ played.length, played.filter( ( line ) => /6/.test( line ) && ! /12/.test( line ) && line.includes( zh ? '来回两次' : 'twice' ) ).length ], [ 2, 2 ], `a pile put down and picked up by the rules (${ language }): ${ played.join( ' ' ) }` );
+			// (another's pile, some way off, is not his)
+			w.bag = { branch: 4 };
+			act( w, 'unload branch' );
+			v.recent = [];
+			act( v, 'unload branch' );
+			v.pos = { ...w.pos };
+			for ( const id of [ 'lift ground branch', 'unload branch' ] ) act( v, id );
+			assert.ok( read().some( ( line ) => line.includes( zh ? '我把10根树枝' : 'I put 10 branches' ) ), `another's pile, by the rules (${ language }): ${ read().join( ' ' ) }` );
+
+		}
+		return `${ cases } comings and goings, word for word, and a pile played by the rules`;
+
+	},
+
 	async where( m ) {
 
 		let cases = 0;
@@ -628,7 +708,7 @@ const parts = {
 				return sim.state.buildings.find( ( b ) => b.id === id );
 
 			};
-			const build = ( b ) => ( b.worked = m.buildingKind( b.kind ).work, b );
+			const build = ( b ) => ( b.worked = m.buildingKind( b.kind ).work, showAround( sim ), b );
 			const shrub = of( 'shrub' ), pine = of( 'pine' ), fire = build( put( 'campfire', shrub, 3 ) ), mark = ( p, but ) => m.landmarkAt( sim.state, p, m.SIGHT, but );
 			// the rule
 			assert.ok( gap( fire, shrub ) <= m.CLOSE && gap( fire, pine ) > 2 * m.SIGHT, `the check's fire stands beside the bushes and far from the tree (${ gap( fire, shrub ) } m, ${ gap( fire, pine ) } m)` );

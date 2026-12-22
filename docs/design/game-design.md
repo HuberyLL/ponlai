@@ -295,10 +295,11 @@ content is a building, a kind of the land's resources, a mark of the player's, t
 the ground, a person, an item carried, or the islander itself. Going to a content is an action of
 its own, so the body picks each step and knows what it just did: go to the chest, take out the
 coconuts, go to the fire, put in the branches. The game carries each out with the four actions.
-The sea is a place as well, the beach along the water (`packages/game/sim/content/sea.ts`): one can
-go down to it from anywhere, and nothing is done there yet.
+The sea is a place as well, the beach along the water (`packages/game/sim/content/sea.ts`): one who
+has seen any of it can go down to it from anywhere, and nothing is done there yet.
 
-The actions are: go to a content, down to the sea among them; take from a resource by a way of
+The actions are: go to a content, down to the sea among them; look round to a side of the island
+([Knowing the island](#knowing-the-island)); take from a resource by a way of
 taking (gather, fell); put fuel into a building; put an item into a store or take it out; pick up
 what lies on the ground; bring an item to a site; build a site that lacks nothing; sit down a while;
 sleep, on the ground or in a bed; follow someone; hand them an item; use an item carried (drink a
@@ -308,7 +309,8 @@ These rules decide what is among the options, and nothing else:
 
 - What can be done, never what should be: someone who is not thirsty may drink. The options are
   made from what the islander perceives, so a store is offered for what it held when they last
-  stood at it, and they find out there if it has been emptied.
+  stood at it, and they find out there if it has been emptied. A place they have never seen is no
+  option.
 - What a content offers is there only while the islander stands at it; from elsewhere it offers
   the way there.
 - Nothing is left out for having failed. What the islander can see is reckoned exactly: a resource
@@ -319,7 +321,8 @@ These rules decide what is among the options, and nothing else:
 - What is under way is on the list, marked: picking it goes on with it.
 - Every choice between things that differ is an entry of its own: which fire, which item. The game
   settles only what costs nobody anything: which of several piles of the same thing, the way round.
-- A way of taking that is the islanders' own is one entry for the kind, the nearest that has any;
+- A way of taking that is the islanders' own is one entry for the kind, the nearest they know of
+  that has any;
   what the player marked is an entry each, and so are the actions at it.
 
 An action ends done, failed with the reason, or interrupted, by another or by the player taking
@@ -571,21 +574,25 @@ An islander perceives what a person would, not the world's state:
   the materials it still needs, a chest's contents and its room while at it (from elsewhere, as they
   were when last there), a pile's contents, a person's sex, age, hair, beard and skin, what they are
   doing and the place they stand at. Never a person's name ([People](#people)), needs or bag, and no
-  positions or distances. Of the land's resources, the nearest three of each kind with something to
-  take (and any stood at), each with what it gives now in all and by each way of taking. Of the
-  piles holding what the work needs, the nearest three wherever they lie: one in sight with how many
-  of each item lie on it, one further off only with which items. Every building wherever it is, with
-  the options it offers, one out of sight marked as far. A facility shows whether it runs, what it
-  holds and the most, and whether it warms. Who is at a place is seen only of those in sight who
-  stand at it, never of one on the way to it.
+  positions or distances. Of the land's resources they know of, the nearest three of each kind with
+  something to take (and any stood at), each with what it gives now in all and by each way of
+  taking. Of the piles they know of holding what the work needs, the nearest three wherever they
+  lie: one in sight with how many of each item lie on it, one further off only with which items.
+  Every building they know of ([Knowing the island](#knowing-the-island)) wherever it is, with the
+  options it offers, one out of sight marked as far. A facility shows whether it runs, what it holds
+  and the most, and whether it warms. Who is at a place is seen only of those in sight who stand at
+  it, never of one on the way to it.
 - **landmarks**: where a thing out in the open is, as people say it: the finished building nearest
   it within sight (20 m), and whether the thing is beside it (within 5 m) or only near it
   (`packages/game/sim/buildings.ts` `landmarkAt`). A resource, a pile, a site, a marked resource
-  and the islander have one. A site is no landmark, and with no finished building in sight there is
+  and the islander have one. A site is no landmark, nor is a building the islander does not know, and
+  with no finished building in sight there is
   none.
 - **work**: what everyone knows, wherever they are: the unfinished sites with what each needs, then
   the marks with what each gives (a facility marked to be fed: the supply it wants and its room),
   and who is at each, as seen.
+- **known**: how many places of each kind they know of, picked bare or not, and to which sides there
+  is ground they have not seen.
 - **supplies**: which items give which supply, and how much a piece.
 - **answers**: which items answer which need, and by how much.
 - **at hand**: the place they stand at, and so which `do` options are open.
@@ -599,6 +606,29 @@ An islander perceives what a person would, not the world's state:
   what they can carry (kilograms to a tenth), and what they are doing.
 - **earshot**: the other islanders who hear it now, those it can speak to beside the player.
 - **the time and the weather**: the day, the time of day, the sky and how strong the wind is.
+
+### Knowing the island
+
+Nobody knows the island they wake on. Each islander knows the places they have seen, and finds the
+rest by walking (`packages/game/sim/known.ts`).
+
+- **Seeing**: what comes within sight (20 m) while they are awake they know from then on: the ground
+  with what grows on it, the buildings, the piles. A building is seen too when someone in sight
+  stands at it. A pile that is gone is forgotten.
+- **What everyone knows**: the sites the player sets out, which stay known once built, and the marks,
+  wherever they are. Someone who comes to the island later sees for themselves what was built before.
+- **Being told**: what others say of a place, the player among them, teaches nothing by itself. Whoever
+  hears of coconut trees in the north walks there and sees them.
+- **Looking round**: one of the actions is a look round to a side: north, northeast and so on, as a
+  map of the island with north up has them. Only the sides are offered to which they can walk to
+  ground they have not seen, the way round a lagoon included, so never out over open sea. The look
+  goes on that way, from one stretch of ground to the next, until something new to them comes in
+  sight, there is no more of it, or it has lasted an hour: the stretch under way is walked to its
+  end. Nothing says when to look.
+- **Telling it**: a look tells of all it found, or that it found nothing new. Any other walk tells only
+  of a kind of place they had known none of, or of a building.
+
+What each has seen is saved with them. In a game saved before this, everyone knows the whole island.
 
 ### What reaches an islander
 

@@ -1,11 +1,12 @@
 import { atBuilding, buildingOf, isBuilt, landmarkAt, storeOf } from './buildings.ts';
 import type { PlaceName, SimEvent, SimEventKind } from './events.ts';
 import { room } from './items.ts';
+import { knowsBuilding } from './known.ts';
 import { distance } from './maths.ts';
 import { buildingKind, isUnaware } from './registry.ts';
 import type { Sim } from './Sim.ts';
 import { SECONDS_PER_GAME_DAY } from './types.ts';
-import type { Landmark, Vec2, Villager, Wake } from './types.ts';
+import type { BuildingState, Landmark, Vec2, Villager, Wake } from './types.ts';
 
 // What reaches an islander of what happens: which events, what it keeps of them, and being asked.
 //
@@ -51,7 +52,9 @@ import type { Landmark, Vec2, Villager, Wake } from './types.ts';
 // as it happens since a sentence of it is told long after, when others may have been built. Where:
 // the building or the resource it tells of, where someone died, else where its doer stood. The
 // building an event tells of is never its own landmark: it has the nearest other. With no built
-// building in sight there is none. Which sentences say it is the reader's (brain/Remembering.ts).
+// building in sight there is none. An islander knows an event by the buildings they know themselves
+// (known.ts, `asKnown`): one they have never seen is no landmark to them and has no part in how its
+// kind is numbered. Which sentences say it is the reader's (brain/Remembering.ts).
 //
 // Nobody knows another's name to begin with. Whoever hears a person say words with that person's own
 // name in them knows it from then on (`learnName`, Villager.knownNames); no one else's words teach
@@ -177,9 +180,9 @@ function senseOf( sim: Sim, v: Villager, e: SimEvent ): Sense | null {
 }
 
 /** The landmark of where an event happened (see the header); undefined for none. */
-export function landmarkOf( sim: Sim, e: SimEvent ): Landmark | undefined {
+export function landmarkOf( sim: Sim, e: SimEvent, known?: ( b: BuildingState ) => boolean ): Landmark | undefined {
 
-	const { state } = sim, at = ( p: Vec2 | undefined, but?: string ) => p && landmarkAt( state, p, SIGHT, but );
+	const { state } = sim, at = ( p: Vec2 | undefined, but?: string ) => p && landmarkAt( state, p, SIGHT, but, known );
 	// (where the building or what grows is, else where the doer stands)
 	const of = ( place: unknown, who: string ) => {
 
@@ -204,7 +207,7 @@ export function landmarkOf( sim: Sim, e: SimEvent ): Landmark | undefined {
  * (events.ts `names`): each by its kind, numbered among those of its kind where there are several
  * (buildings in the order placed, marks by their place), and a building still a site so marked;
  * undefined when it names none. */
-export function namesOf( sim: Sim, e: SimEvent ): Record<string, PlaceName> | undefined {
+export function namesOf( sim: Sim, e: SimEvent, known?: ( b: BuildingState ) => boolean ): Record<string, PlaceName> | undefined {
 
 	const ids = new Set<string>(), add = ( id: unknown ) => typeof id === 'string' && ids.add( id );
 	add( e.landmark?.place );
@@ -212,19 +215,19 @@ export function namesOf( sim: Sim, e: SimEvent ): Record<string, PlaceName> | un
 	if ( 'place' in e ) add( e.place );
 	if ( 'args' in e ) add( e.args.place );
 	if ( 'call' in e ) add( ( e.call.args as { place?: unknown } | undefined )?.place );
-	return placeNames( sim, ids );
+	return placeNames( sim, ids, known );
 
 }
 
 /** How the buildings and marked resources of these ids are told apart now (`namesOf`); undefined
  * for none of them. */
-function placeNames( sim: Sim, ids: Iterable<string> ): Record<string, PlaceName> | undefined {
+function placeNames( sim: Sim, ids: Iterable<string>, known: ( b: BuildingState ) => boolean = () => true ): Record<string, PlaceName> | undefined {
 
 	const out: Record<string, PlaceName> = {}, order = ( id: string ) => Number( /\d+$/.exec( id )?.[ 0 ] );
 	for ( const id of ids ) {
 
 		const b = buildingOf( sim.state, id ), r = b ? undefined : sim.resources.get( id );
-		const same = b ? sim.state.buildings.filter( ( x ) => x.kind === b.kind ).map( ( x ) => x.id ).sort( ( x, y ) => order( x ) - order( y ) )
+		const same = b ? sim.state.buildings.filter( ( x ) => x.kind === b.kind && ( x === b || known( x ) ) ).map( ( x ) => x.id ).sort( ( x, y ) => order( x ) - order( y ) )
 			: r ? sim.state.systems.marks.list.filter( ( m ) => sim.resources.get( m.place )?.kind === r.kind ).map( ( m ) => m.place ).sort() : null;
 		if ( ! same ) continue;
 		const name: PlaceName = { kind: b ? b.kind : r!.kind }, n = same.indexOf( id );
@@ -237,6 +240,22 @@ function placeNames( sim: Sim, ids: Iterable<string> ): Record<string, PlaceName
 
 }
 
+// an event as an islander knows it, by the buildings they know (see the header): itself, for whoever
+// knows them all
+function asKnown( sim: Sim, v: Villager, e: SimEvent ): SimEvent {
+
+	const known = ( b: BuildingState ) => knowsBuilding( v, b );
+	if ( sim.state.buildings.every( known ) ) return e;
+	const own = { ...e }, landmark = landmarkOf( sim, e, known );
+	delete own.landmark;
+	delete own.names;
+	if ( landmark ) own.landmark = landmark;
+	const names = namesOf( sim, own, known );
+	if ( names ) own.names = names;
+	return own;
+
+}
+
 /** What happened reaches the islanders it reaches (see the header). */
 export function perceiveEvent( sim: Sim, e: SimEvent ): void {
 
@@ -245,7 +264,7 @@ export function perceiveEvent( sim: Sim, e: SimEvent ): void {
 
 		const sense = senseOf( sim, v, e );
 		if ( ! sense || ( ( e.kind === 'outcome' || ( e.kind === 'gave' && sense === 'seen' ) ) && ! shared( sim, v, e ) ) ) continue;
-		v.recent.push( { event: e } );
+		v.recent.push( { event: asKnown( sim, v, e ) } );
 		if ( ! sim.agent?.retell ) forget( v );
 		if ( e.kind === 'died' ) v.knownDead.push( e.who );
 		if ( e.kind === 'said' && sense === 'heard' ) learnName( sim, v, e );

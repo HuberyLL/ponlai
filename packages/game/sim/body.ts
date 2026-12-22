@@ -3,6 +3,7 @@ import { HEALTH_MAX } from './health.ts';
 import { NORMAL_BODY } from './warmth.ts';
 import { fillNeeds, startNeeds } from './needs.ts';
 import { newMind } from './mind.ts';
+import { newKnown } from './known.ts';
 import { bodyKeyDefs } from './registry.ts';
 import { newWake } from './senses.ts';
 import type { BodyKeyDef } from './registry.ts';
@@ -44,6 +45,8 @@ const CORE_KEYS: readonly BodyKeyDef[] = [
 	{ id: 'knownDead', make: () => [], fill: ( saved ) => saved ?? [] },
 	{ id: 'knownNames', make: () => [], fill: ( saved ) => saved ?? [] },
 	{ id: 'sighted', make: () => ( {} ), fill: ( saved ) => saved ?? {} },
+	// what it has seen of the island (known.ts)
+	{ id: 'known', make: ( sim, v ) => newKnown( sim, v ), fill: ( saved, sim, v ) => saved ?? newKnown( sim, v ) },
 	{ id: 'wake', make: () => newWake(), fill: ( saved ) => ( { ...newWake(), ...saved as object } ) },
 	// what its mind keeps (mind.ts)
 	{ id: 'mind', make: () => newMind(), fill: ( saved ) => saved ?? newMind() },

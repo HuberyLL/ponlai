@@ -19,5 +19,6 @@ import './feed.ts';
 import './carry.ts';
 import './person.ts';
 import './sea.ts';
+import './spot.ts';
 import './actions.ts';
 import './condition.ts';

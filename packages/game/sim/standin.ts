@@ -17,7 +17,8 @@ import { isHeavy } from './work.ts';
 //
 // Each rule takes the action that does what it wants where the islander stands, else the approach to
 // a content where it can: the nearest pile of the item, a store that holds it, a kind of the land's
-// resources whose own way gives it. Its rules, the first that finds something:
+// resources whose own way gives it; where it knows of none, a look round to a side it has not seen
+// (known.ts), on the way it last looked where there is more there. Its rules, the first that finds something:
 //
 // 0. It goes on with what it is doing, unless that is resting, or a need is critical and rule 1 or
 //    3 finds something else for it.
@@ -25,7 +26,8 @@ import { isHeavy } from './work.ts';
 //    piece it carries, else, unless it is tired enough to sleep (rule 3) and the need is not
 //    critical, one it fetches; with no room to carry one, it puts down something else it carries
 //    first.
-// 2. A heavy thing it carries that no site lacks goes on the ground.
+// 2. A heavy thing it carries goes into the site it stands at that lacks it; one that no site lacks
+//    goes on the ground.
 // 3. Sleep with energy below TIRED, or while it can still fall asleep again after a sleep that
 //    ended short (content/sleep.ts `sleptUntil`): in a free bed, going to it first; else, feeling
 //    cold, it goes to a lit building that warms first; else where it stands.
@@ -67,7 +69,16 @@ export class StandInAgent implements Agent {
 		const store = ( place: string ) => ( p.seen.find( ( s ) => s.place === place )?.shows?.items as Record<string, number> | undefined )?.[ item ] ?? 0;
 		return this.find( p, 'approach', ( c ) => c.args.place === GROUND && c.args.item === item )
 			?? this.find( p, 'approach', ( c ) => store( c.args.place ) > 0 )
-			?? this.find( p, 'approach', ( c ) => yieldsOf( c.args.place ).some( ( y ) => y.own && y.item === item ) );
+			?? this.find( p, 'approach', ( c ) => yieldsOf( c.args.place ).some( ( y ) => y.own && y.item === item ) )
+			?? this.look( p );
+
+	}
+
+	// a look round for what it knows nowhere to get
+	private look( p: Perception ): Choice | undefined {
+
+		const last = p.recent.flatMap( ( { event: e } ) => e.kind === 'finished' && e.does === 'explore' ? [ e.args.side ] : [] ).at( - 1 );
+		return this.find( p, 'explore', ( c ) => c.args.side === last ) ?? this.find( p, 'explore' );
 
 	}
 
@@ -98,10 +109,10 @@ export class StandInAgent implements Agent {
 
 	}
 
-	// 2: a heavy thing carried that no site lacks
+	// 2: a heavy thing carried, to the site stood at, or that no site lacks
 	private heavy( p: Perception ): Choice | undefined {
 
-		return this.find( p, 'unload', ( c ) => isHeavy( c.args.item ) && ! p.work.some( ( w ) => ( w.needs?.[ c.args.item ] ?? 0 ) > 0 ) );
+		return this.find( p, 'deliver', ( c ) => isHeavy( c.args.item ) ) ?? this.find( p, 'unload', ( c ) => isHeavy( c.args.item ) && ! p.work.some( ( w ) => ( w.needs?.[ c.args.item ] ?? 0 ) > 0 ) );
 
 	}
 
