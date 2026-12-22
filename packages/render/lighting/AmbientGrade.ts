@@ -8,14 +8,13 @@ import { overcastDeckLight, withMoon } from '../sky/Weather.ts';
 
 // The ambient grade: one table of parameters on the ambient light, per sun elevation and weather.
 //
-// The ambient grade: one table of parameters on the island's ambient light, per sun elevation and per
-// weather, so the art direction can depart from the physically lit result by the hour and the sky
-// (a style grade on a physically based base, the approach Patry describes: lighting
-// parameters, among them the ambient diffuse and specular balance and the sky's brightness, adjusted
-// globally at the granularity of the weather and time-of-day states; "Real-Time Samurai Cinema",
-// SIGGRAPH 2021, p. 10, and "Samurai Shading in Ghost of Tsushima", SIGGRAPH 2020, p. 9). The
-// table multiplies on top of the sky's own grading (RenderStages.ts `skyFill`, look/SkyLook.ts `landSky`), which
-// it leaves as it is.
+// So the art direction can depart from the physically lit result by the hour and the sky (a style
+// grade on a physically based base, the approach Patry describes: lighting parameters, among them
+// the ambient diffuse and specular balance and the sky's brightness, adjusted globally at the
+// granularity of the weather and time-of-day states; "Real-Time Samurai Cinema", SIGGRAPH 2021, p.
+// 10, and "Samurai Shading in Ghost of Tsushima", SIGGRAPH 2020, p. 9). The table multiplies on top
+// of the sky's own grading (RenderStages.ts `skyFill`, look/SkyLook.ts `landSky`), which it leaves
+// as it is.
 //
 // Every cell starts from the same values (`D`): identity but for the volume's directionality,
 // 0.25 at every hour and in every weather, so that a surface in shadow turned toward the open sky
@@ -27,26 +26,26 @@ import { overcastDeckLight, withMoon } from '../sky/Weather.ts';
 // result from the middle to the low sun: the lit ground's own bounced light is carried further into
 // the shadow beside it, a choice of style; no parameter adds sky light to the shadows.
 //
-// Set so far: the sun's bounce. The sky's diffuse light takes no parameter: the volume's sky term and
-// the sky it bounces follow the sky itself at gain 1 (AmbientRelight.ts) at every hour and in every
-// weather, so the evening and the night take the light their own sky gives, and the metering
-// illuminance takes the sky's light as it stands (it is the incident light: Pipeline.ts
-// `meterLight`). The sky's reflection takes half from a sun at 5.5 degrees to one at -1.3
-// (`skySpecular`), under clear and fair skies alike, so a low sun's shadows stand dark against the
-// lit rock and does not rise back through the sunset; the night's row returns it by -2.6 degrees.
-// A clear evening keeps the day's exposure to -7 degrees (DayCycle.ts `displayNight`), but its
-// reflection there is of a warm or a deep sky: on the island view the rock's mean C is 0.022 to
-// 0.028 from -7 to -10 degrees, under a clear morning's 0.035 to 0.042 at -8 and -9 with the
-// reflection held at 0.1. A clear morning takes the day's exposure long before the sun
-// (DayCycle.ts `displayNight`, the island's look/Exposure.ts `dawn`), and under it the night's full
-// reflection of a bright, saturated sky lit the rock's ledges and the leaves cyan (at -8 degrees
-// the cliff's brightest tenth L 0.33, C 0.11 with it, 0.19, 0.03 without), so the rising sun's rows
-// (the table's `gradeRising`) hold the clear and the fair sky's reflection at 0.1 from -2.6 down to
-// -12, where the display's night is whole again (DayCycle.ts `displayNight`), and give it back to
-// the night's by -13. A return from -7 still lit the rock's edges from -9 to -7 degrees (on the
-// island view their brightest tenth C 0.083 to 0.085 at -9 and -8, 0.066 or less held). What blue
-// they keep (C about a fifth of their L at -6.5 degrees, whether the reflection is 0.1 or none) is
-// the dawn's white balance over a grey surface (look/DisplayLook.ts `whiteBalance`), not this light.
+// The sky's diffuse light takes no parameter: the volume's sky term and the sky it bounces follow
+// the sky itself at gain 1 (AmbientRelight.ts) at every hour and in every weather, so the evening
+// and the night take the light their own sky gives, and the metering illuminance takes the sky's
+// light as it stands (it is the incident light: Pipeline.ts `meterLight`). The sky's reflection
+// takes half from a sun at 5.5 degrees to one at -1.3 (`skySpecular`), under clear and fair skies
+// alike, so a low sun's shadows stand dark against the lit rock and does not rise back through the
+// sunset; the night's row returns it by -2.6 degrees. A clear evening keeps the day's exposure to
+// -7 degrees (DayCycle.ts `displayNight`), but its reflection there is of a warm or a deep sky: on
+// the island view the rock's mean C is 0.022 to 0.028 from -7 to -10 degrees, under a clear
+// morning's 0.035 to 0.042 at -8 and -9 with the reflection held at 0.1. A clear morning takes the
+// day's exposure long before the sun (DayCycle.ts `displayNight`, the island's look/Exposure.ts
+// `dawn`), and under it the night's full reflection of a bright, saturated sky lit the rock's
+// ledges and the leaves cyan (at -8 degrees the cliff's brightest tenth L 0.33, C 0.11 with it,
+// 0.19, 0.03 without), so the rising sun's rows (the table's `gradeRising`) hold the clear and the
+// fair sky's reflection at 0.1 from -2.6 down to -12, where the display's night is whole again
+// (DayCycle.ts `displayNight`), and give it back to the night's by -13. A return from -7 still lit
+// the rock's edges from -9 to -7 degrees (on the island view their brightest tenth C 0.083 to 0.085
+// at -9 and -8, 0.066 or less held). What blue they keep (C about a fifth of their L at -6.5
+// degrees, whether the reflection is 0.1 or none) is the dawn's white balance over a grey surface
+// (look/DisplayLook.ts `whiteBalance`), not this light.
 //
 // The sun's bounce under the clear and the fair sky is 1 (no grade) at the 60 degree row, about 1.3
 // at the sun's noon of 52 degrees, 2 at 30, 2.3 from 20 down to 9, 1.8 at 7 and 1.4 at 5.5, and 1
@@ -80,12 +79,10 @@ import { overcastDeckLight, withMoon } from '../sky/Weather.ts';
 // grove's shadow; under overcast a grove's floor reads about 0.6 to 0.7 of the open ground.
 //
 // The table: rows by the sun's elevation (degrees, descending), interpolated linearly, the end rows
-// held beyond them (look/SkyLook.ts `landSky`'s form), from the high sun down to the night; columns the kept
-// weathers (clear, fair, cloudy, overcast), weighted by the weather's own blend of them
+// held beyond them (look/SkyLook.ts `landSky`'s form), from the high sun down to the night; columns
+// the kept weathers (clear, fair, cloudy, overcast), weighted by the weather's own blend of them
 // (Weather.ts `skyMix`: a front moves the weights as it moves the sky; a parked weather counts as
-// overcast). Evaluated on the CPU once a frame from the scene clock's sun and the weather (`update`)
-// into the uniforms below, so it is a function of the clock and the weather alone, and a change of
-// hour or weather writes uniforms only, never building a pipeline.
+// overcast).
 //
 // The parameters and what reads them:
 //   skySpecular     the environment's specular light (with three's multiple-scattering share of
@@ -109,12 +106,7 @@ import { overcastDeckLight, withMoon } from '../sky/Weather.ts';
 //
 // The GUI's Ambient folder shows the values and, with `override`, replaces the table's output with
 // its sliders for live tuning; debug builds expose the controller as `__PONLAI__.ambient` and its
-// values in the diagnostics.
-// The table, its parameters and its gains under the deck are a look's, made into the grade's tables
-// where the render pipeline's light stage creates the controller (look/AmbientLook.ts
-// `createAmbientTables`, RenderStages.ts `createLight`), so the controller reads the tables it was
-// given; this file keeps the uniforms, the controller that writes them and the lighting models' use
-// of them.
+// values in the diagnostics. The table is a look's (look/AmbientLook.ts `createAmbientTables`).
 
 type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
@@ -131,7 +123,6 @@ export function overcastLandWeight( elevation: number, overcast: number ): numbe
 
 }
 
-/** The grade's uniforms, read by the lighting models. */
 export const ambient = {
 	skySpecular: uniform( 1 ),
 	skyBounce: uniform( 1 ),
@@ -156,11 +147,8 @@ export const ambient = {
 
 const _moonRow = { ...D } as AmbientSettings;
 
-/** The grade's controller: the values it wrote last, and the GUI's override. */
 export interface AmbientGrade {
-	/** The tables it reads (look/AmbientLook.ts `createAmbientTables`). */
 	readonly tables: AmbientTables;
-	/** The values in the uniforms. */
 	readonly current: AmbientSettings;
 	/** While on, `manual` replaces the table's output. */
 	override: boolean;
@@ -173,8 +161,6 @@ export interface AmbientGrade {
 	update( elevation: number, weights: readonly number[], rising: boolean, moonElevation: number, moonShare: number ): void;
 }
 
-/** The grade's controller on the grade's `tables`, made by the render pipeline's light stage
- * (RenderStages.ts `createLight`): it writes the uniforms above, which every lighting model reads. */
 export function createAmbientGrade( tables: AmbientTables ): AmbientGrade {
 
 	const { evaluate, sunBounceGain, overcastLand, overcastMoonLand } = tables;
@@ -213,8 +199,7 @@ export function createAmbientGrade( tables: AmbientTables ): AmbientGrade {
 
 }
 
-/** The ambient occlusion `ao` at the grade's strength, mix( 1, ao, k ), written so that k = 1 gives
- * ao exactly (a lerp's ao - 1 rounds). */
+/** mix( 1, ao, k ), written so that k = 1 gives ao exactly (a lerp's ao - 1 rounds). */
 export function gradeOcclusion( ao: F ): F {
 
 	return ao.mul( ambient.aoStrength ).add( ambient.aoStrength.oneMinus() );
@@ -246,19 +231,13 @@ export function diffuseOcclusion( builder: THREE.NodeBuilder ): F {
 }
 
 /** Applies the grade to a physical lighting model (three's PhysicalLightingModel or a subclass):
- * called in the constructor of the model root, SurfaceLightingModel. Its environment terms
- * (three adds the environment's diffuse and specular in `indirectSpecular`, and nothing else
- * there) are gathered apart and added back, the specular scaled by skySpecular; its `ambientOcclusion`
- * takes the occlusion at aoStrength. With the ambient volume on and a `receiver` (the model's way
- * of reading it, lighting/AmbientSample.ts), the volume's irradiance (graded already) replaces the
- * environment's there, and the environment's specular takes the volume's occlusion. Its
- * `ambientOcclusion` is replaced: the occlusion multiplies the ambient diffuse, and the occlusion
- * times the reflection cone against the horizon (AmbientSample.ts `specularOcclusion`) the
- * environment's specular, on every receiver. A thin layer's light (a receiver's `thin`:
- * AmbientSample.ts) is left on the context as `thinIrradiance` for its model (the environment's
- * stand-in without the volume: its irradiance, a uniform sky's). With every parameter at 1 the sums and products are exactly those
- * without the grade; the compiled shaders still differ, which moved a few dozen pixels of a 4K
- * frame by one level against the frame without it. */
+ * called in the constructor of the model root, SurfaceLightingModel. Its environment terms (three
+ * adds the environment's diffuse and specular in `indirectSpecular`, and nothing else there) are
+ * gathered apart and added back. A thin layer's light (a receiver's `thin`: AmbientSample.ts) is
+ * left on the context as `thinIrradiance` for its model (the environment's stand-in without the
+ * volume: its irradiance, a uniform sky's). With every parameter at 1 the sums and products are
+ * exactly those without the grade; the compiled shaders still differ, which moved a few dozen
+ * pixels of a 4K frame by one level against the frame without it. */
 export function useAmbientGrade( model: THREE.LightingModel, receiver: () => AmbientReceiver | null = () => null ): void {
 
 	const m = model as unknown as {
@@ -278,12 +257,10 @@ export function useAmbientGrade( model: THREE.LightingModel, receiver: () => Amb
 		const reads = wanted && ambientVolumeOn( wanted.kind ?? name ) ? wanted : null;
 		if ( reads ) {
 
-			// the volume's irradiance in the environment's place (graded by the relight already),
-			// the environment's specular occluded by it (lighting/AmbientSample.ts)
+			// (the volume's irradiance is graded by the relight already)
 			const iblIrradiance = context.iblIrradiance, radiance = context.radiance;
 			const volume = ambientEnvironment( iblIrradiance.mul( ambient.landSky ), reads );
 			context.iblIrradiance = volume.irradiance;
-			// a thin layer's light (AmbientSample.ts `thin`), for its model to read
 			context.thinIrradiance = volume.thin;
 			context.radiance = radiance.mul( volume.occlusion );
 			indirectSpecular( builder );
@@ -319,7 +296,6 @@ export function useAmbientGrade( model: THREE.LightingModel, receiver: () => Amb
 		const Ng = negateOnBackSide( normalViewGeometry ) as unknown as V3;
 		const cone = specularOcclusion( normalView, Ng, positionViewDirection, roughness.mul( roughness ) );
 		context.reflectedLight.indirectDiffuse.mulAssign( occlusion );
-		// the metering illuminance's ambient takes the ambient diffuse's occlusion (MeterLight.ts)
 		meterAmbient.mulAssign( occlusion );
 		context.reflectedLight.indirectSpecular.mulAssign( cone.mul( occlusion ) );
 

@@ -4,9 +4,8 @@ import { shBasis } from './ProbeFormat.ts';
 
 // Degree-2 spherical harmonics for the ambient light's relight, in three.js's basis.
 //
-// Degree-2 spherical harmonics for the ambient light's relight (AmbientRelight.ts): the products,
-// the cosine lobe, the deringing window and the directionality boost, in three.js's
-// SphericalHarmonics3 basis and order (y up; ProbeFormat.ts `shBasis`):
+// For AmbientRelight.ts, in three.js's SphericalHarmonics3 basis and order (y up; ProbeFormat.ts
+// `shBasis`):
 //   Y0 = 0.282095, Y1 = 0.488603 y, Y2 = 0.488603 z, Y3 = 0.488603 x, Y4 = 1.092548 x y,
 //   Y5 = 1.092548 y z, Y6 = 0.315392 ( 3 z^2 - 1 ), Y7 = 1.092548 x z, Y8 = 0.546274 ( x^2 - y^2 ).
 // On the GPU a function's nine coefficients travel as a mat3, the coefficient i in the column
@@ -14,12 +13,11 @@ import { shBasis } from './ProbeFormat.ts';
 // mat3 (each one shader function, and pure: they take no uniform).
 //
 // - The product (`shProduct`): the projection of the product of two functions, truncated back to
-//   degree 2, through the triple integrals of the basis (`GAUNT`), which the module computes when
-//   it loads by a quadrature exact for these polynomials (Gauss-Legendre in z, uniform in the
-//   azimuth): 83 of the 729 are not zero. The sky's radiance times a probe's sky visibility is
-//   Patry's ("Real-Time Samurai Cinema: Lighting, Atmosphere, and Tonemapping in Ghost of
-//   Tsushima", SIGGRAPH 2021 Advances in Real-Time Rendering in Games, p. 24); the triple product
-//   is Sloan's ("Stupid Spherical Harmonics (SH) Tricks", GDC 2008).
+//   degree 2, through the triple integrals of the basis (`GAUNT`): 83 of the 729 are not zero. The
+//   sky's radiance times a probe's sky visibility is Patry's ("Real-Time Samurai Cinema: Lighting,
+//   Atmosphere, and Tonemapping in Ghost of Tsushima", SIGGRAPH 2021 Advances in Real-Time
+//   Rendering in Games, p. 24); the triple product is Sloan's ("Stupid Spherical Harmonics (SH)
+//   Tricks", GDC 2008).
 // - The cosine lobe (`shConvolve`, Ramamoorthi and Hanrahan, "An efficient representation for
 //   irradiance environment maps", SIGGRAPH 2001): radiance coefficients times pi, 2 pi / 3, pi / 4
 //   per band are the irradiance's, E( n ) = sum c_i Y_i( n ), which is what three.js's
@@ -27,14 +25,12 @@ import { shBasis } from './ProbeFormat.ts';
 // - The deringing (`shDeringWindow`, `shWindow`): Sloan's window ("Deringing Spherical Harmonics",
 //   SIGGRAPH Asia 2017), h_l = 1 / ( 1 + lambda l^2 ( l + 1 )^2 ), with nearly the smallest lambda
 //   that leaves the function nowhere below a margin beta times its mean (beta 0: nowhere negative;
-//   the caller picks beta), found on the GPU as Patry derings (p. 46), who finds the minimum with
-//   one Newton step and lambda by a depth-3 search. Here the minimum's search starts from the
-//   lowest of the direction opposite the linear band and rings of candidates round it, then takes
-//   two Newton steps on the sphere (`shMinimumDirection`), and lambda comes in closed form at that
-//   direction, over three rounds that follow the minimum as the window moves it. On sets of
-//   irradiance functions (convolved sums of deltas) nearly all end no more than 1.6 % of the mean
-//   below zero (AmbientRelight.ts DERING_MARGIN); an exact search would need a 3 x 3 eigensolve per
-//   function.
+//   the caller picks beta). Patry (p. 46) finds the minimum with one Newton step and lambda by a
+//   depth-3 search. Here the minimum's search takes two Newton steps from the lowest of a ring of
+//   candidates (`shMinimumDirection`), and lambda comes in closed form (`shDeringWindow`). On sets
+//   of irradiance functions (convolved sums of deltas) nearly all end no more than 1.6 % of the
+//   mean below zero (AmbientRelight.ts DERING_MARGIN); an exact search would need a 3 x 3
+//   eigensolve per function.
 // - The directionality boost (`shTowardDelta`, Patry p. 43): a lerp toward the projection of a
 //   delta in the direction of the linear band's maximum, scaled to keep the constant band.
 // - The sun's bounce lobes (`bounceLobe`, CPU): a direction projected as it is (the basis at it,
@@ -48,9 +44,7 @@ export type M3 = THREE.Node<'mat3'>;
 
 const Y00 = 0.282095, K1 = 0.488603, KXY = 1.092548, KZZ = 0.315392, KXX = 0.546274;
 
-/** The cosine lobe's factor per coefficient. */
 export const COSINE_LOBE = [ Math.PI, 2 * Math.PI / 3, 2 * Math.PI / 3, 2 * Math.PI / 3, Math.PI / 4, Math.PI / 4, Math.PI / 4, Math.PI / 4, Math.PI / 4 ];
-/** The degree of each coefficient. */
 export const BAND = [ 0, 1, 1, 1, 2, 2, 2, 2, 2 ];
 
 // ------------------------------------------------------------------ the triple products
@@ -136,7 +130,7 @@ function bounceLobeShape(): { h1: number; h2: number } {
 const lobeBasis = new Float64Array( 9 );
 
 /** Adds `weight` times the sun's bounce lobe toward the unit direction ( x, y, z ) to out[ 0 .. 8 ]
- * (radiance coefficients; see the header). */
+ * (radiance coefficients). */
 export function bounceLobe( x: number, y: number, z: number, weight: number, out: Float64Array ): void {
 
 	shBasis( x, y, z, lobeBasis, 0 );
@@ -148,7 +142,6 @@ export function bounceLobe( x: number, y: number, z: number, weight: number, out
 
 const ROWS = [ 'x', 'y', 'z' ] as const;
 
-/** The nine coefficients of a mat3 (see the header). */
 export function coefficients( m: M3 ): F[] {
 
 	const columns = [ 0, 1, 2 ].map( ( c ) => ( m as unknown as { element( i: number ): V3 } ).element( c ) );
@@ -156,7 +149,6 @@ export function coefficients( m: M3 ): F[] {
 
 }
 
-/** Nine coefficients as a mat3 (see the header). */
 export function toMat3( c: ReadonlyArray<F | number> ): M3 {
 
 	const f = ( i: number ) => typeof c[ i ] === 'number' ? float( c[ i ] as number ) : c[ i ] as F;
@@ -164,7 +156,6 @@ export function toMat3( c: ReadonlyArray<F | number> ): M3 {
 
 }
 
-// a mat3 scaled coefficient by coefficient by per-band factors
 function scaleBands( m: M3, b0: F | number, b1: F | number, b2: F | number ): M3 {
 
 	const c = coefficients( m );
@@ -183,7 +174,6 @@ export const shBasisAt = Fn( ( [ d ]: [ V3 ] ) => {
 
 } ).setLayout( { name: 'shBasisAt', type: 'mat3', inputs: [ { name: 'd', type: 'vec3' } ] } );
 
-/** The function at a unit direction: sum c_i Y_i( n ). */
 export const shEvaluate = Fn( ( [ m, n ]: [ M3, V3 ] ) => {
 
 	const c = coefficients( m ), y = coefficients( shBasisAt( n ).toVar() as unknown as M3 );
@@ -222,7 +212,6 @@ export const shProduct = Fn( ( [ a, b ]: [ M3, M3 ] ) => {
 
 } ).setLayout( { name: 'shProduct', type: 'mat3', inputs: [ { name: 'a', type: 'mat3' }, { name: 'b', type: 'mat3' } ] } );
 
-/** Radiance coefficients convolved with the cosine lobe: the irradiance's (see the header). */
 export const shConvolve = Fn( ( [ m ]: [ M3 ] ) => {
 
 	return scaleBands( m, COSINE_LOBE[ 0 ], COSINE_LOBE[ 1 ], COSINE_LOBE[ 4 ] );
@@ -308,7 +297,6 @@ export const shMinimumDirection = Fn( ( [ m ]: [ M3 ] ) => {
 
 } ).setLayout( { name: 'shMinimumDirection', type: 'vec3', inputs: [ { name: 'm', type: 'mat3' } ] } );
 
-// the window's rounds (see shDeringWindow)
 const DERING_ROUNDS = 3;
 
 /** The smallest lambda of Sloan's window that leaves the function nowhere below `beta` times its
@@ -345,8 +333,7 @@ export const shDeringWindow = Fn( ( [ m, beta ]: [ M3, F ] ) => {
 
 } ).setLayout( { name: 'shDeringWindow', type: 'float', inputs: [ { name: 'm', type: 'mat3' }, { name: 'beta', type: 'float' } ] } );
 
-/** The directionality boost: a lerp by `amount` toward the projection of a delta in the unit
- * direction `d`, scaled to keep the constant band (see the header). */
+/** `d`: a unit direction. */
 export const shTowardDelta = Fn( ( [ m, d, amount ]: [ M3, V3, F ] ) => {
 
 	const c = coefficients( m ), y = coefficients( shBasisAt( d ).toVar() as unknown as M3 );

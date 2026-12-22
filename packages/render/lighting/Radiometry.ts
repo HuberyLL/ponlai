@@ -5,23 +5,22 @@
 // Exposure and display-space bloom thresholds undo this scale in Pipeline.
 export const SCENE_RADIANCE_SCALE = 1 / 16;
 // The physical sun (0.27 degrees), for its solid angle. The sky draws its disk at
-// SUN_DISPLAY_RADIUS, 1.1 degrees (about 4 times the true one), as games commonly draw it larger:
-// a true-size disk reads as a point at the island camera's field of view. Its edge is cut where
-// the view's cosine to the sun crosses the radius's, over one pixel's change of that cosine, so it
-// stays clean at any size; inside, it darkens toward the limb by the quadratic law
-// 1 - u1 (1 - m) - u2 (1 - m)^2, m = sqrt( 1 - (r / R)^2 ), with visible-light coefficients
-// u1 = 0.47, u2 = 0.23. The glow round it is the sun's flare, which goes through the bloom
-// (post/Flare.ts, post/PhysicalBloom.ts). The setting sun's light fades as a
-// disk of SUN_SETTING_RADIUS (twice the true one) sinks into the sea, which the key's handoff to
-// the moon is timed to (DayCycle.ts), and the moon is drawn at that size.
+// SUN_DISPLAY_RADIUS, 1.1 degrees (about 4 times the true one), as games commonly draw it larger: a
+// true-size disk reads as a point at the island camera's field of view. Its edge is cut where the
+// view's cosine to the sun crosses the radius's, over one pixel's change of that cosine, so it
+// stays clean at any size; inside, it darkens toward the limb by the quadratic law 1 - u1 (1 - m) -
+// u2 (1 - m)^2, m = sqrt( 1 - (r / R)^2 ), with visible-light coefficients u1 = 0.47, u2 = 0.23.
+// The setting sun's light fades as a disk of SUN_SETTING_RADIUS (twice the true one) sinks into the
+// sea, which the key's handoff to the moon is timed to (DayCycle.ts), and the moon is drawn at that
+// size.
 export const SUN_ANGULAR_RADIUS = 0.004675;
 export const SUN_DISPLAY_RADIUS = 1.1 * Math.PI / 180;
 export const SUN_LIMB_U1 = 0.47, SUN_LIMB_U2 = 0.23;
 export const SUN_SETTING_RADIUS = 2 * SUN_ANGULAR_RADIUS;
 // The disk the glints take their representative point on (lighting/SurfaceBRDF.ts `keyGlint`): the
 // sun as the sky draws it, so a smooth surface mirrors the disk the sky shows, and a highlight on
-// wet stone or a culm's node reads as a small full disk rather than a pin; tunable at load in
-// SunDisc.ts (`lighting.sun.glintRadius`). The moon's is its physical angular radius.
+// wet stone or a culm's node reads as a small full disk rather than a pin. The moon's is its
+// physical angular radius.
 export const SUN_GLINT_RADIUS = SUN_DISPLAY_RADIUS;
 export const MOON_GLINT_RADIUS = 0.0045;
 
