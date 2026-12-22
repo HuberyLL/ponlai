@@ -157,12 +157,14 @@ runs, or macOS's Game Mode is on, which turns itself on for a full-screen game, 
 word (`on`, `off`). While they play:
 
 - Every page draws with room between its frames, about nine times what the frame took and at
-  most a second (`tools/kit/gentle-pages.mjs`), pages already open included. The pixels are the same, so captures
-  and stored references stay valid; a capture takes longer. Waits for frames are given more time.
+  most a second (`tools/kit/gentle-pages.mjs`), pages already open included; the pieces of a page's
+  start leave the same room. The pixels are the same, so captures and stored references stay valid;
+  a capture takes longer. Waits for frames are given more time.
   A tool that launches a browser of its own takes `chromium` from that module, and one that steps
   frames itself passes `window.__frameRoom` as `loop.step`'s `pace`.
 - One page renders at a time instead of two. A second one already rendering gives its slot up
-  before its next view.
+  before its next view. A page's start counts too: a capture takes its slot before the world is
+  generated, not after, and a set runs one page.
 - Nothing takes the lock alone: frame times beside a game mean nothing. A request, one that waits
   and one that holds the lock each say so in one line and exit with 4 (a holder within seconds,
   its command stopped and no summary written). Report the timing as pending and go on with other
