@@ -10,30 +10,19 @@ import { grow, rootLine, surfaceNormal, type Part, type Range, type Station, typ
 
 // The shapes of the eagle ray, the green turtle and the moon jelly.
 //
-// The eagle ray, the green turtle and the moon jelly, in the fish's frame, so one material poses
-// and paints them.
+// They are tidewater's CreatureGeometry (4811ba4) in the fish's frame (the snout at z = +0.5, the back
+// at +y, the total length 1), so they share the swimmers' material and its data:
 //
-// Tidewater's CreatureGeometry (4811ba4), in the fish's frame (the snout at z = +0.5, the back at
-// +y, the total length 1), so they share the swimmers' material and its data:
-//  - the eagle ray: a flat disc (PART.DISC) whose wings flap in the vertex stage, its back and its
-//    belly closed by a band round the margin, eyes on top (PART.EYE), a whip tail (PART.WHIP)
-//    rooted inside the disc. aData: x the position along the body, z the distance from the midline
-//    (0 .. 1 at the wing's tip), w 1 on the back, -1 on the belly.
-//  - the turtle: a domed carapace (PART.CARAPACE, its pattern's coordinates in z and w) closed by a
-//    narrow band at its rim to the plastron (PART.SKIN, w 2), the head and neck and the short tail
-//    (PART.SKIN, w 1), each rooted inside the shell, and the flippers (PART.FLIPPER the front pair,
-//    PART.HIND_FLIPPER the hind), grown on the plastron's surface (`turtlePlastron`) from under the
-//    carapace's rim as parts of their own (Appendage.ts: limbs, a muscled arm out of the shell and a
-//    flat paddle beyond, a hydrofoil's section, bending past where they leave the shell).
-//  - a moon jelly: the bell (PART.BELL), a flat dome its diameter 1 across, its axis on y, an outer
-//    and an inner surface joined at the margin, and four frilled oral arms (PART.ORAL_ARM) grown on
-//    the bell's inner surface round its centre, hanging under it. aData: x the distance out from the
-//    bell's apex (0 .. 1 at the margin) or down the arm (0 .. 1 at its tip), z the angle round the
-//    bell (0 .. 1) or the arm's number, w 1 outside, -1 inside (or the arm's station across).
-// Each comes at two levels (`detail` 0 near, 1 far: fewer rings and stations, no eyes); the jelly
-// at one. A tube that grows from a body (a tail, a head) is closed at both ends, its first ring
-// inside the body, and recorded as a part that never moves (`rootedTube`), for the check that holds
-// it there (tools/island/verify-appendages.mjs).
+// - the eagle ray's disc (PART.DISC): aData x the position along the body, z the distance from the
+//   midline (0 .. 1 at the wing's tip), w 1 on the back, -1 on the belly.
+// - the turtle's carapace (PART.CARAPACE) has its pattern's coordinates in z and w; its skin
+//   (PART.SKIN) w 2 on the plastron, 1 on the head, neck and tail.
+// - the moon jelly, its axis on y (PART.BELL, PART.ORAL_ARM): aData x the distance out from the bell's
+//   apex (0 .. 1 at the margin) or down the arm (0 .. 1 at its tip), z the angle round the bell (0 ..
+//   1) or the arm's number, w 1 outside, -1 inside (or the arm's station across).
+//
+// Each comes at two levels (`detail` 0 near, 1 far: fewer rings and stations, no eyes); the jelly at
+// one.
 
 const TAU = Math.PI * 2;
 
@@ -102,8 +91,8 @@ function rootedTube( M: MeshData, body: Range, name: string, pts: readonly Pt[],
 
 }
 
-/** An eagle ray's mesh as built, its disc and its tail recorded: its pointed, swept wings that
- * flap, its head standing out and its whip tail some two and a half times its disc's length. */
+/** An eagle ray's mesh as built: its pointed, swept wings that flap, its head standing out and its
+ * whip tail some two and a half times its disc's length. */
 export function rayMesh( detail: 0 | 1 = 0 ): Built {
 
 	const M = new MeshData();
@@ -170,8 +159,7 @@ export function rayMesh( detail: 0 | 1 = 0 ): Built {
 		rims.push( rows[ nR - 1 ] );
 
 	}
-	// the band round the margin from the back down to the belly, closing the disc (the head's front
-	// some 0.04 tall, the wings' tips MARGIN)
+	// the band round the margin from the back down to the belly, closing the disc
 	for ( let j = 0; j < nA; j ++ ) {
 
 		const j1 = ( j + 1 ) % nA, [ T, B ] = rims;
@@ -186,7 +174,6 @@ export function rayMesh( detail: 0 | 1 = 0 ): Built {
 		tube( M, [ [ ex, thick * 0.7, ez + 0.012, 0.004 ], [ ex, thick * 0.85, ez, 0.013 ], [ ex, thick * 0.9, ez - 0.012, 0.004 ] ], 6, PART.EYE, () => [ 0, 0 ] );
 
 	}
-	// the whip tail, some two and a half times the disc's length
 	const tl = 1.15, tz0 = cz - 0.19, nT = detail ? 4 : 10;
 	const tp: Pt[] = [];
 	for ( let i = 0; i <= nT; i ++ ) {
@@ -200,7 +187,6 @@ export function rayMesh( detail: 0 | 1 = 0 ): Built {
 
 }
 
-/** The eagle ray's mesh (`rayMesh`'s, built). */
 export function rayGeometry( detail: 0 | 1 = 0 ): THREE.BufferGeometry {
 
 	return rayMesh( detail ).mesh.build();
@@ -240,8 +226,7 @@ export function turtlePlastron(): Surface {
 
 }
 
-/** The green turtle's mesh as built, its shell and its flippers recorded: its carapace some 0.72 of
- * the total length 1, the head forward. */
+/** The green turtle's mesh as built: its carapace some 0.72 of the total length 1, the head forward. */
 export function turtleMesh( detail: 0 | 1 = 0 ): Built {
 
 	const M = new MeshData();
@@ -249,7 +234,6 @@ export function turtleMesh( detail: 0 | 1 = 0 ): Built {
 	const nA = detail ? 14 : 30, nR = detail ? 3 : 7;
 	const first = M.idx.length;
 	const rims: number[][] = [];
-	// the carapace's heart-shaped dome above, the plastron flat below
 	for ( const top of [ true, false ] ) {
 
 		const rows: number[][] = [];
@@ -352,7 +336,6 @@ export function turtleMesh( detail: 0 | 1 = 0 ): Built {
 
 }
 
-/** The green turtle's mesh (`turtleMesh`'s, built). */
 export function turtleGeometry( detail: 0 | 1 = 0 ): THREE.BufferGeometry {
 
 	return turtleMesh( detail ).mesh.build();
@@ -454,7 +437,6 @@ export function jellyMesh(): Built {
 
 }
 
-/** The moon jelly's mesh (`jellyMesh`'s, built). */
 export function jellyGeometry(): THREE.BufferGeometry {
 
 	return jellyMesh().mesh.build();

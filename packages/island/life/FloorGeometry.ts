@@ -15,11 +15,10 @@ import { FloorMesh, ribbon, tube, smoothNormals, ShadeMedium, bakeShade, type Sh
 //     centre to its rim; on a thicket's canopy its height over the floor, as a share of the
 //     thicket's
 // and aSide, the half-width vector of a ribbon at that vertex (zero elsewhere): the material widens a
-// leaf seen from far along it, so that a blade narrower than a pixel keeps its coverage (fewer
-// blades, each wider) instead of flickering. A model with its own shade baked (the Sargassum:
-// FloorMesh.ts `bakeShade`) carries aLight too: the share of the sky (x) and of the sun's cone under
-// the water (y) that the point sees past the model's own parts. The models are built with
-// FloorMesh.ts's mesh and primitives.
+// leaf seen from far along it, so that a blade narrower than a pixel keeps its coverage (fewer blades,
+// each wider) instead of flickering. A model with its own shade baked (the Sargassum: FloorMesh.ts
+// `bakeShade`) carries aLight too: the share of the sky (x) and of the sun's cone under the water (y)
+// that the point sees past the model's own parts.
 //
 // Every kind has two levels. The far level is the one the island's views draw: they look down on
 // the floor from tens of metres, where a pixel covers one to a few centimetres of it, so it is the
@@ -28,49 +27,26 @@ import { FloorMesh, ribbon, tube, smoothNormals, ShadeMedium, bakeShade, type Sh
 // colony a few tens of pixels wide (the island's farthest views): their far level's triangles
 // covered a pixel or two there, and so many triangles that small cost the GPU far more to shade
 // than the pixels they cover (FloorLife.ts `farthest`).
-//
-// The reference sizes (the instance's scale multiplies them):
-//   - tape seagrass (Enhalus acoroides): a clump some 0.5 m across of six shoots, each of three to
-//     five strap leaves 0.5 to 1.3 m long and 1.2 to 1.8 cm wide, in one plane (the leaves of a
-//     shoot are two-ranked), arching over as they rise (ENHALUS)
-//   - table coral (Acropora hyacinthus): a thin solid plate of 0.5 m radius on a short stalk, its
-//     outline lobed and notched (TABLE)
-//   - branching coral (a staghorn Acropora): a piece of a thicket, a low mat of branches 2 m across
-//     and a third of a metre tall with a ragged outline, made to overlap its neighbours into one
-//     stand (THICKET)
-//   - Sargassum: an attached, upright plant a metre tall, six main axes from one holdfast that
-//     the air bladders hold up, set with laterals up to 26 cm long, longest in the upper middle and
-//     set closest toward the top, each bearing six oblong leaves 7 to 11 cm long (smaller up the
-//     plant); the plants' crowns meet in a bed (FloorLife.ts BEDS sets some five a square metre)
-
-//   - giant clam (Tridacna): a fluted shell 0.28 m long set hinge down in the reef's rock, its
-//     mantle open over the gape (CLAM); the instances' scales make it 0.4 to 0.9 m
-//   - black sea cucumber (Holothuria atra): a soft body 0.35 m long lying on the sand
-//   - sea stars, five-armed, lying flat: a slender one of 13 cm arms, round in section (the blue
-//     Linckia laevigata's form), and a stout one of 11 cm arms from a high disc, a row of blunt horns
-//     along each arm's ridge (Protoreaster nodosus's) (STARS)
 
 export const FLOOR_PART = { LEAF: 0, STIPE: 1, BLADE: 2, PLATE: 3, STALK: 4, BRANCH: 5, CANOPY: 6, BLADDER: 7, BODY: 8, SHELL: 9, MANTLE: 10, SIPHON: 11, ARM: 12, HORN: 13 } as const;
 
 /** The models' heights at scale 1 (m) of the kinds that reach up into the water, for keeping them
- * under the surface (FloorLife.ts): the Sargassum's tallest axis, the tape seagrass's tallest leaf
- * where it arches over, a thicket's branches' tips. */
+ * under the surface (FloorLife.ts). */
 export const FLOOR_HEIGHT = { sargassum: 1, enhalus: 1.15, thicket: 0.34 } as const;
 
 const TAU = Math.PI * 2;
 
 // ------------------------------------------------------------------ the kinds
 
-// The tape seagrass's clump (`enhalusGeometry`), at scale 1 (m): `shoots` shoots within `spread`
-// of its centre, overlapping its neighbours' (FloorLife.ts `meadow` sets one each MEADOW.cell
-// square), some sixty shoots a square metre where the meadow is full, as a meadow of Enhalus
-// acoroides has (tens to a hundred and more). Each shoot is a flat sheath `sheath` tall from which
-// its strap leaves rise in one plane (they are two-ranked), the youngest innermost and shortest,
-// the oldest longest and widest: three to five leaves 0.5 to 1.3 m long and 1.2 to 1.8 cm wide,
-// within the species' range (0.3 to 1.5 m and more by 1.25 to 1.75 cm). A leaf rises and arches
-// over toward its tip (`bend`), and the clump's shoots lean together, as a meadow's do in the
-// current. The far level keeps each shoot's longest leaf in `farSegments` segments without the
-// sheath's row, widened to keep the shoot's leaf area.
+// The tape seagrass's clump (`enhalusGeometry`), at scale 1 (m): `shoots` shoots within `spread` of its
+// centre, overlapping its neighbours' (FloorLife.ts `meadow` sets one each MEADOW.cell square), some
+// sixty shoots a square metre where the meadow is full, as a meadow of Enhalus acoroides has (tens to a
+// hundred and more). Each shoot is a flat sheath `sheath` tall from which its strap leaves rise in one
+// plane (they are two-ranked), the youngest innermost and shortest, the oldest longest and widest,
+// within the species' range (0.3 to 1.5 m and more by 1.25 to 1.75 cm). A leaf rises and arches over
+// toward its tip (`bend`), and the clump's shoots lean together, as a meadow's do in the current. The
+// far level keeps each shoot's longest leaf in `farSegments` segments without the sheath's row, widened
+// to keep the shoot's leaf area.
 const ENHALUS = { shoots: 6, spread: 0.26, leaves: [ 3, 5 ], length: [ 0.55, 1.2 ], half: [ 0.006, 0.009 ], sheath: 0.08, segments: 6, farSegments: 4, bend: 1.15, salt: 0x2e7a } as const;
 
 // a leaf: its length, half-width, way out of the sheath, lean and bend (rad), twist, random number,
@@ -96,7 +72,7 @@ function enhalusShoots(): SeagrassLeaf[][] {
 		const leaves: SeagrassLeaf[] = [];
 		for ( let l = 0; l < n; l ++ ) {
 
-			// the oldest (outermost, l = 0) longest; the youngest a third of its length
+			// the oldest (outermost, l = 0) longest
 			const age = 1 - l / Math.max( n - 1, 1 );
 			const L = tall * ( 0.35 + 0.65 * age ) * ( 0.9 + 0.2 * rng() );
 			const side = l % 2 ? 1 : - 1;
@@ -117,9 +93,7 @@ function enhalusShoots(): SeagrassLeaf[][] {
 
 }
 
-/** A clump of tape seagrass (`enhalusShoots`, ENHALUS): its shoots some 0.5 m across of three to
- * five strap leaves, two-ranked, arching over as they rise. aData.x is the arc length from the
- * floor. */
+/** aData.x is the arc length from the floor. */
 export function enhalusGeometry( far = false ): THREE.BufferGeometry {
 
 	const E = ENHALUS, M = new FloorMesh(), segments = far ? E.farSegments : E.segments;
@@ -149,7 +123,6 @@ export function enhalusGeometry( far = false ): THREE.BufferGeometry {
 				across.push( flat.clone().multiplyScalar( Math.cos( a ) ).addScaledVector( normal, Math.sin( a ) ).normalize() );
 
 			}
-			// the arc length from the floor at each point
 			const arc = [ 0 ];
 			for ( let k = 1; k < pts.length; k ++ ) arc.push( arc[ k - 1 ] + pts[ k ].distanceTo( pts[ k - 1 ] ) );
 			const last = pts.length - 1, w = f.half * grow;
@@ -208,7 +181,7 @@ interface SargassumAxis { axis: THREE.Vector3[]; arc: number[]; t: number[]; see
 
 let sargassum: { axes: SargassumAxis[]; medium: ShadeMedium } | null = null;
 
-/** The Sargassum's plant, shared by both levels, and its medium for the shade. */
+/** Shared by both levels, with its medium for the shade. */
 function sargassumPlant(): { axes: SargassumAxis[]; medium: ShadeMedium } {
 
 	if ( sargassum ) return sargassum;
@@ -242,7 +215,6 @@ function sargassumPlant(): { axes: SargassumAxis[]; medium: ShadeMedium } {
 		const laterals: SargassumLateral[] = [];
 		for ( let l = 0; l < F.laterals; l ++ ) {
 
-			// closer toward the top
 			const t = 0.1 + 0.88 * ( 1 - Math.pow( 1 - ( l + 0.3 + 0.4 * rng() ) / F.laterals, 1.5 ) );
 			const { at, s } = along( t );
 			const ph = az + l * 2.39996 + rng() * 0.4;
@@ -293,14 +265,13 @@ function sargassumPlant(): { axes: SargassumAxis[]; medium: ShadeMedium } {
 
 }
 
-/** A plant of Sargassum (`sargassumPlant`), its own shade baked (aLight). aData.x is the arc length
- * from the holdfast, .w the height along the main axis. The far level, which the island's views
- * draw, keeps SARGASSUM.farLeaves of each lateral's leaves where they grow, each one quad grown
- * alike in length and width to carry the area of those it drops, as a tree's distant level keeps
- * fewer leaves; and no axes, laterals or bladders, under a pixel where it draws. Its leaves stay
- * near a real leaf's size (some 1.4 times), so that its bed has the near level's grain: cards
- * standing for whole laterals read as leaves several times too big from the island's camera, a
- * leaf there covering a few pixels. */
+/** aData.x is the arc length from the holdfast, .w the height along the main axis. The far level,
+ * which the island's views draw, keeps SARGASSUM.farLeaves of each lateral's leaves where they grow,
+ * each one quad grown alike in length and width to carry the area of those it drops, as a tree's
+ * distant level keeps fewer leaves; and no axes, laterals or bladders, under a pixel where it draws.
+ * Its leaves stay near a real leaf's size (some 1.4 times), so that its bed has the near level's
+ * grain: cards standing for whole laterals read as leaves several times too big from the island's
+ * camera, a leaf there covering a few pixels. */
 export function sargassumGeometry( far = false ): THREE.BufferGeometry {
 
 	const F = SARGASSUM, { axes, medium } = sargassumPlant(), M = new FloorMesh(), up = new THREE.Vector3( 0, 1, 0 );
@@ -312,7 +283,6 @@ export function sargassumGeometry( far = false ): THREE.BufferGeometry {
 			for ( const L of B.laterals ) {
 
 				const kept = F.farLeaves.map( ( k ) => L.leaves[ k ] );
-				// each kept leaf grown alike in length and width, so that they carry the lateral's area
 				const grow = Math.sqrt( leafArea( L ) / kept.reduce( ( sum, f ) => sum + f.len * 2 * F.half * OBLONG_MEAN, 0 ) );
 				for ( const f of kept ) {
 
@@ -349,7 +319,6 @@ export function sargassumGeometry( far = false ): THREE.BufferGeometry {
 
 }
 
-// a bead: an octahedron of `radius` at `at`
 function bead( M: FloorMesh, at: THREE.Vector3, radius: number, data: [ number, number, number, number ] ): void {
 
 	const n = [ [ 1, 0, 0 ], [ 0, 0, 1 ], [ - 1, 0, 0 ], [ 0, 0, - 1 ], [ 0, 1, 0 ], [ 0, - 1, 0 ] ].map( ( c ) => new THREE.Vector3( c[ 0 ], c[ 1 ], c[ 2 ] ) );
@@ -440,7 +409,6 @@ const TABLE = {
 	// the stalk's radius at its foot and under the plate (m), and its foot under the floor (m)
 	stalk: [ 0.045, 0.07 ], foot: - 0.1,
 } as const;
-/** Where a table's paler growing rim starts, as a share of the way out from its centre. */
 export const TABLE_RIM = TABLE.rim;
 // the plate's sectors round its rim, near, far and farthest (each level's a multiple of the next's),
 // and the rings of its top and of its underside
@@ -484,14 +452,12 @@ export const TABLE_FORM = ( () => {
 
 } )();
 
-/** A table Acropora: a thin solid plate of 0.5 m radius on a short stalk (TABLE). aData.w is the way
- * out from the plate's centre to its rim, .z 1 on its top and 0 on its underside. `far`: the far
- * level, or `'farthest'` the coarsest (the header). */
+/** aData.w is the way out from the plate's centre to its rim, .z 1 on its top and 0 on its
+ * underside. */
 export function tableCoralGeometry( far: boolean | 'farthest' = false ): THREE.BufferGeometry {
 
 	const T = TABLE, M = new FloorMesh(), level = far === 'farthest' ? 2 : far ? 1 : 0, sectors = TABLE_SECTORS[ level ];
 	tube( M, [ new THREE.Vector3( 0, T.foot, 0 ), new THREE.Vector3( 0.01, T.height * 0.5, 0 ), new THREE.Vector3( 0, T.height, 0 ) ], ( t ) => T.stalk[ 0 ] + ( T.stalk[ 1 ] - T.stalk[ 0 ] ) * t * t, level > 0 ? 3 : 8, ( t ) => [ 0, FLOOR_PART.STALK, 0.5, t ] );
-	// a point of the plate at `f` of the way out at angle `a`, on its top or its underside
 	const surf = ( f: number, a: number, side: number ) => {
 
 		const ro = tableReach( a ) * f, x = Math.cos( a ) * ro, z = Math.sin( a ) * ro;
@@ -501,7 +467,6 @@ export function tableCoralGeometry( far: boolean | 'farthest' = false ): THREE.B
 	};
 	disc( M, TABLE_TOP[ level ], sectors, true, ( f, a ) => surf( f, a, 1 ), ( f ) => [ 0, FLOOR_PART.PLATE, 1, f ] );
 	disc( M, TABLE_UNDER[ level ], sectors, false, ( f, a ) => surf( f, a, - 1 ), ( f ) => [ 0, FLOOR_PART.PLATE, 0, f ] );
-	// the rim's edge
 	band( M, sectors, ( a ) => surf( 1, a, 1 ), ( a ) => surf( 1, a, - 1 ), ( _a, top ) => [ 0, FLOOR_PART.PLATE, top ? 1 : 0, 1 ] );
 	return M.build();
 
@@ -547,9 +512,7 @@ function thicketHeight( x: number, z: number ): number {
 
 }
 
-/** A piece of a branching Acropora's thicket: a mat 2 m across and a third of a metre tall at scale 1
- * (THICKET).
- * aData.w is, on the canopy, its height as a share of the thicket's, and on a bristle the way from
+/** aData.w is, on the canopy, its height as a share of the thicket's, and on a bristle the way from
  * its foot to its tip. */
 export function branchingCoralGeometry( far: boolean | 'farthest' = false ): THREE.BufferGeometry {
 
@@ -563,14 +526,12 @@ export function branchingCoralGeometry( far: boolean | 'farthest' = false ): THR
 	const shade = ( f: number, a: number ): [ number, number, number, number ] => [ 0, FLOOR_PART.CANOPY, 0.5, at( f, a ).y / ( T.canopy * T.height ) ];
 	disc( M, THICKET_RINGS[ level ], sectors, true, at, shade );
 	band( M, sectors, ( a ) => at( 1, a ), ( a ) => at( 1.03, a ).setY( - T.skirt ), () => [ 0, FLOOR_PART.CANOPY, 0.5, 0 ] );
-	// the bristles
 	const rng = mulberry32( level === 2 ? 0xb4aa : far ? 0xb4a9 : 0xb4a8 ), count = T.count[ level ], thick = T.thick[ level ], up = new THREE.Vector3( 0, 1, 0 );
 	for ( let k = 0; k < count; k ++ ) {
 
 		const a = k * 2.39996 + ( rng() - 0.5 ) * 0.6, rho = Math.sqrt( ( k + 0.5 ) / count ) * 0.97;
 		const foot = at( rho, a );
 		foot.y -= 0.03;
-		// leaning every way in the middle, as a staghorn's branches fork, and out toward the edge
 		const lean = 0.3 + 0.6 * rng() + 0.4 * rho ** 3, az = a + ( rng() - 0.5 ) * ( 1.4 + 4.9 * ( 1 - rho * rho ) );
 		const dir = new THREE.Vector3( Math.sin( lean ) * Math.cos( az ), Math.cos( lean ), Math.sin( lean ) * Math.sin( az ) );
 		const length = ( T.length[ 0 ] + ( T.length[ 1 ] - T.length[ 0 ] ) * rng() ) * ( 0.7 + 0.5 * rho );
@@ -579,7 +540,6 @@ export function branchingCoralGeometry( far: boolean | 'farthest' = false ): THR
 		if ( level > 0 ) spike( M, foot, tip, thick, data );
 		else {
 
-			// bent up along its length, as a staghorn's branch turns to the light
 			const mid = foot.clone().addScaledVector( dir, length * 0.5 );
 			tip.copy( mid ).addScaledVector( dir.addScaledVector( up, 0.5 ).normalize(), length * 0.5 );
 			tube( M, [ foot, mid, tip ], ( t ) => thick * ( 1 - ( 1 - T.tip ) * t ), 4, data, true, 0.8 );
@@ -624,7 +584,6 @@ export function seaCucumberGeometry( far = false ): THREE.BufferGeometry {
 	}
 	const first = M.pos.length / 3, i0 = M.idx.length;
 	tube( M, pts, ( t ) => R * Math.max( Math.pow( Math.sin( Math.PI * t ), 0.45 ), 0.12 ), far ? 5 : 9, ( t ) => [ 0, FLOOR_PART.BODY, 0.5, t ], true );
-	// flattened beneath: what lies below its axis is squashed onto the floor
 	for ( let v = first; v < M.pos.length / 3; v ++ ) {
 
 		const y = M.pos[ v * 3 + 1 ];
@@ -636,13 +595,13 @@ export function seaCucumberGeometry( far = false ): THREE.BufferGeometry {
 
 }
 
-// The sea stars (`seaStarGeometry`), lying flat on the floor, five arms round a disc. An arm is
-// `arm` long from the centre and `half` wide on each side at its root, narrowing by `taper` of that
-// to its tip, `high` at its ridge and round in section; the disc at the centre is a dome of radius
+// The sea stars (`seaStarGeometry`), lying flat on the floor, five arms round a disc: a slender one,
+// round in section (the blue Linckia laevigata's form), and a stout one (Protoreaster nodosus's). An
+// arm is `arm` long from the centre and `half` wide on each side at its root, narrowing by `taper` of
+// that to its tip, `high` at its ridge and round in section; the disc at the centre is a dome of radius
 // `disc` and height `dome`. Each arm bends a little to one side (`bend`: the most its tip is moved, a
-// share of its length), so no star is a regular figure. A horned star carries blunt cones on its
-// ridges (`horns`: their places along the arm, their radius and their height, m), the near level
-// only.
+// share of its length), so no star is a regular figure. A horned star carries blunt cones on its ridges
+// (`horns`: their places along the arm, their radius and their height, m), the near level only.
 export const STARS = {
 	slender: { arm: 0.13, half: 0.017, taper: 0.35, high: 0.015, disc: 0.03, dome: 0.017, bend: 0.12, horns: null },
 	horned: { arm: 0.11, half: 0.034, taper: 0.62, high: 0.022, disc: 0.05, dome: 0.036, bend: 0.05, horns: { at: [ 0.2, 0.45, 0.68 ], radius: 0.008, height: 0.016 } },
@@ -651,8 +610,7 @@ export const STARS = {
 // rings from its centre to its outline, near and far
 const STAR_GRID = [ { cols: 60, rings: 6 }, { cols: 20, rings: 2 } ] as const;
 
-/** A sea star of the form `form` (STARS): aData.w runs from 0 at its centre to 1 at an arm's tip,
- * aData.z is the arm's own number. */
+/** aData.w runs from 0 at its centre to 1 at an arm's tip, aData.z is the arm's own number. */
 export function seaStarGeometry( form: keyof typeof STARS, far = false ): THREE.BufferGeometry {
 
 	const M = new FloorMesh(), S = STARS[ form ], grid = STAR_GRID[ far ? 1 : 0 ], sector = TAU / 5;
@@ -673,7 +631,6 @@ export function seaStarGeometry( form: keyof typeof STARS, far = false ): THREE.
 		const w = Math.min( Math.abs( across ) / halfAt( along ), 1 ), end = Math.min( along / S.arm, 1 );
 		const ridge = S.high * ( 1 - 0.45 * end ) * Math.sqrt( Math.max( 0, 1 - w * w ) ) * Math.sqrt( Math.max( 0, 1 - end ** 6 ) );
 		const dome = r < S.disc ? S.dome * Math.sqrt( 1 - ( r / S.disc ) ** 2 ) : 0;
-		// (the arm's own bend, across it, growing with the square of the way along)
 		const moved = across + bends[ k ] * end * end, axis = k * sector;
 		p.set( along * Math.cos( axis ) - moved * Math.sin( axis ), rho >= 1 ? 0 : 0.003 + Math.max( ridge, dome ), along * Math.sin( axis ) + moved * Math.cos( axis ) );
 		return [ 0, FLOOR_PART.ARM, shades[ k ], end ] as [ number, number, number, number ];
@@ -710,7 +667,6 @@ export function seaStarGeometry( form: keyof typeof STARS, far = false ): THREE.
 		for ( let k = 0; k < 5; k ++ ) H.at.forEach( ( f, j ) => {
 
 			at( k * sector, f * 0.999 );
-			// (on the arm's ridge at that place, bent as the arm is)
 			const along = f * S.arm, axis = k * sector, moved = bends[ k ] * f * f;
 			horn( along * Math.cos( axis ) - moved * Math.sin( axis ), along * Math.sin( axis ) + moved * Math.cos( axis ), p.y, 1 - 0.22 * j, shades[ k ] );
 
@@ -741,11 +697,8 @@ export const CLAM = {
 } as const;
 // the columns round the clam, the shell's rows and the mantle's rings inside the rim, near and far
 const CLAM_GRID = [ { cols: 60, shell: 6, mantle: 5 }, { cols: 16, shell: 1, mantle: 2 } ] as const;
-// the siphon's columns
 const SIPHON_SIDES = 10;
 
-/** The giant clam (Tridacna), set hinge down in the rock, its mantle open over the
- * gape: see CLAM. */
 export function giantClamGeometry( far = false ): THREE.BufferGeometry {
 
 	const M = new FloorMesh(), C = CLAM, grid = CLAM_GRID[ far ? 1 : 0 ], cols = grid.cols;
@@ -767,7 +720,6 @@ export function giantClamGeometry( far = false ): THREE.BufferGeometry {
 		return start;
 
 	};
-	// the quads between each ring and the next, outward or downward
 	const quads = ( rows: number[] ) => {
 
 		for ( let i = 0; i + 1 < rows.length; i ++ ) for ( let k = 0; k < cols; k ++ ) {

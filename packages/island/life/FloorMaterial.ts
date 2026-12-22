@@ -15,82 +15,72 @@ type V4 = THREE.Node<'vec4'>;
 
 // The material of the sea floor's fixed life.
 //
-// The material of the sea floor's fixed life, one per kind: placed from its instance, moved by the
-// swell, painted from the vertex's data.
+// One per kind: placed from its instance, moved by the swell, painted from the vertex's data.
 //
-// A colony is read through a FloorInstance: by default from the instances' attributes, iPlace
-// ( x, y, z, scale ), iTurn (a unit quaternion: the model's up onto the surface it grows on, and
-// its own heading) and iVary ( a random number, the morph, the plate's tier, unused ) (FloorLife.ts's
-// corals and animals); a plant drawn through the shared plants (render/vegetation/PlantInstances.ts:
-// the seagrass, the Sargassum) gives its own (`plantFloorInstance`), placed by the plants' rule and
-// switched and thinned by them, so it takes neither `lod` nor `thin` here. The vertex stage:
-//   - gives a colony its own outline (`warp`, a share): the model is stretched round its axis by
-//     1 + warp ( 0.6 sin( 2 a + phi1 ) + 0.4 sin( 3 a + phi2 ) ) at the angle a of a point round
-//     it, the phases from the colony's random number (FloorLife.ts `tiers` reads the same outline)
+// A colony is read through a FloorInstance: by default from the instances' attributes, iPlace ( x, y,
+// z, scale ), iTurn (a unit quaternion: the model's up onto the surface it grows on, and its own
+// heading) and iVary ( a random number, the morph, the plate's tier, unused ); a plant drawn through the
+// shared plants (render/vegetation/PlantInstances.ts: the seagrass, the Sargassum) gives its own
+// (`plantFloorInstance`), placed by the plants' rule and switched and thinned by them, so it takes
+// neither `lod` nor `thin` here. The vertex stage:
+//   - gives a colony its own outline (`warp`, a share): the model is stretched round its axis by 1 +
+//     warp ( 0.6 sin( 2 a + phi1 ) + 0.4 sin( 3 a + phi2 ) ) at the angle a of a point round it, the
+//     phases from the colony's random number
 //   - gives a colony its own height (`tall`, a share): the model's height is scaled by
 //     1 + tall ( 2 r - 1 ), r the fraction of its random number times TALL_PHASE, and its normals by
 //     the inverse transpose, so one piece of a thicket is low and the next taller
 //   - raises a plate to its tier (`lift`: the stalk's height at scale 1, m): the parts over the
 //     stalk rise by iVary.z (at scale 1, m) and the stalk stretches to meet them (FloorLife.ts
 //     `tiers`)
-//   - widens a thin blade seen from far (`thin`: the blade's full width at scale 1, m): where the
-//     blade is narrower than MIN_PIXELS times the pixel's footprint at the instance, by the ratio,
-//     and keeps only that share of the shoots (by their random number), so the meadow keeps its
-//     coverage as it recedes instead of breaking into flickering sub-pixel blades (the meadow's
-//     grass does the same: world/Grass.ts). The footprint is `pixelAngle` (the view's angle per
-//     pixel) times the distance. A dropped shoot collapses to a point before the swell's work.
-//   - moves the free parts of a kind that sways (`sway`: the seagrass, the Sargassum) with the
-//     water. The water moves back and forth under the waves seen over it, the more the nearer the
-//     surface: each cascade's excursion and velocity at the point's own height (WaveMaps.ts
-//     `flowAt`, read at the colony's xz, so in step with the waves over it), a cycle in one to
-//     five seconds, growing with the weather's wind. A tip near the surface follows the waves
-//     passing over it; a base on a deep bed hardly moves. A kind may keep a least share of the
-//     surface's motion however deep it grows (`least`): a meadow a few metres down, where the
-//     water hardly moves, still sways in step with the waves over it. The coast's slow swell is left out: the
-//     eye follows the short waves on the water, and a plant swaying with the swell reads out of step
-//     with them. A flexible blade goes with the water, its base held: the displacement at an arc
-//     length s from the holdfast is the excursion times s^2 / ( s^2 + l^2 ), l the kind's
-//     stiffness length, at most its `lean` times s, and the point sinks by the displacement's
-//     square over twice s, so the blade keeps about its length. A blade's motion falls behind the water's
-//     the further it is from its holdfast (`lag` seconds a metre: the water's drag takes time to
-//     turn the blade's inertia and the water it carries), so it curls through each wave instead of
-//     tilting as a rod; each system's excursion a time tau back is its excursion and velocity
-//     turned back by omega tau, as for one harmonic wave. Over all of it lies the kind's own
-//     flutter (FloorFlutter): the vortices the flow sheds off a blade flap it across its face in a
-//     wave running up it, about once a second, more the faster the water runs past; a Sargassum's
-//     crown, held up by its bladders, quivers as one. The flutter fades out where it is under half
-//     a pixel on the screen, where it would only shimmer.
+//   - widens a thin blade seen from far (`thin`: the blade's full width at scale 1, m): where the blade
+//     is narrower than MIN_PIXELS times the pixel's footprint at the instance, by the ratio, and keeps
+//     only that share of the shoots (by their random number), so the meadow keeps its coverage as it
+//     recedes instead of breaking into flickering sub-pixel blades (the meadow's grass does the same:
+//     world/Grass.ts). A dropped shoot collapses to a point before the swell's work.
+//   - moves the free parts of a kind that sways (`sway`: the seagrass, the Sargassum) with the water.
+//     The water moves back and forth under the waves seen over it, the more the nearer the surface:
+//     each cascade's excursion and velocity at the point's own height (WaveMaps.ts `flowAt`, read at
+//     the colony's xz, so in step with the waves over it), a cycle in one to five seconds, growing with
+//     the weather's wind. A kind may keep a least share of the surface's motion however deep it grows
+//     (`least`): a meadow a few metres down, where the water hardly moves, still sways in step with the
+//     waves over it. The coast's slow swell is left out: the eye follows the short waves on the water,
+//     and a plant swaying with the swell reads out of step with them. A flexible blade goes with the
+//     water, its base held: the displacement at an arc length s from the holdfast is the excursion
+//     times s^2 / ( s^2 + l^2 ), l the kind's stiffness length, at most its `lean` times s, and the
+//     point sinks by the displacement's square over twice s, so the blade keeps about its length. A
+//     blade's motion falls behind the water's the further it is from its holdfast (`lag` seconds a
+//     metre: the water's drag takes time to turn the blade's inertia and the water it carries), so it
+//     curls through each wave instead of tilting as a rod; each system's excursion a time tau back is
+//     its excursion and velocity turned back by omega tau, as for one harmonic wave. Over all of it
+//     lies the kind's own flutter (FloorFlutter): the vortices the flow sheds off a blade flap it
+//     across its face in a wave running up it, about once a second, more the faster the water runs
+//     past; a Sargassum's crown quivers as one. The flutter fades out where it is under half a pixel on
+//     the screen, where it would only shimmer.
 // Every term is a function of the scene clock. Under the temporal modes the previous position is the
 // bend at the lagged excursion a step of the clock back along its rate, and the flutter at the
 // previous scene time.
 //
 // It is lit as everything under the water is (Underwater.ts), its specular at living tissue's share
 // under the water (TISSUE_UNDER_WATER), and receives the refracted sun's shadow
-// (`refractedSolarReceiver`: RefractedSun.ts bindTerrain), so a reef in the cliff's shadow is in
-// shade; it casts into neither map (its sway would not follow there). A kind of thin leaves
-// (`translucency`: the seagrass, the Sargassum) lets the key's light through and wraps its diffuse
-// round, as the land's blades do (Underwater.ts `translucency`): lit as an opaque sheet, every leaf
-// turned from the sun stood near black beside the lit ones. A kind with its own shade
-// baked (`baked`: a model's aLight, FloorGeometry.ts `bakeShade`) shades itself with it: the share
-// of the sky a point sees occludes its ambient (`aoNode`), the share of the sun's cone its key light
-// (the lighting model's `keyShade`), so a Sargassum's lower leaves lie in its crown's shade, which
-// the shadow map, far coarser than a leaf, cannot draw. A painter may add a relief finer than
-// the model's triangles (FloorSurface `height`), whose slopes tilt the shading normal (`reliefNormal`),
-// and the share of the ambient its hollows let in (`ao`), times the baked shade where there is one.
-// A canopy of small leaves (`canopy`: the height of a plane through its top and a leaf's width, at
-// scale 1, m) is resolved where a leaf spans CANOPY_PIXELS[ 1 ] pixels or more and not at
-// CANOPY_PIXELS[ 0 ] or fewer (`resolved`, smooth between, from the instance's footprint in the
-// vertex stage, so both levels of a kind with two agree at the switch). As it goes from resolved, its
-// leaves read the caustics on the canopy's plane instead of at their own heights (Underwater.ts
-// `causticsHeight`: leaves at different heights read unrelated caustics, which twinkled as the
-// pattern moved), and the painter fades each leaf's own shade to its mean (the painter's `resolved`),
-// as a pixel of a far canopy holds many leaves.
-// It takes the screen-space ambient occlusion as the sea floor does (post/GTAO.ts `receiveScreenAO`;
-// the opaque prepass draws the colonies into the depth it reads), the occlusion of what stands round
-// a colony: its neighbours in a stand and the floor's relief, which the bake of a lone colony does
-// not hold.
+// (`refractedSolarReceiver`: RefractedSun.ts bindTerrain), so a reef in the cliff's shadow is in shade;
+// it casts into neither map (its sway would not follow there). A kind of thin leaves (`translucency`:
+// the seagrass, the Sargassum) lets the key's light through and wraps its diffuse round, as the land's
+// blades do (Underwater.ts `translucency`): lit as an opaque sheet, every leaf turned from the sun
+// stood near black beside the lit ones. A kind with its own shade baked (`baked`: a model's aLight,
+// FloorGeometry.ts `bakeShade`) shades itself with it: the share of the sky a point sees occludes its
+// ambient, the share of the sun's cone its key light, so a Sargassum's lower leaves lie in its crown's
+// shade, which the shadow map, far coarser than a leaf, cannot draw. A canopy of small leaves
+// (`canopy`: the height of a plane through its top and a leaf's width, at scale 1, m) is resolved where
+// a leaf spans CANOPY_PIXELS[ 1 ] pixels or more and not at CANOPY_PIXELS[ 0 ] or fewer (`resolved`,
+// smooth between, from the instance's footprint in the vertex stage, so both levels of a kind with two
+// agree at the switch). As it goes from resolved, its leaves read the caustics on the canopy's plane
+// instead of at their own heights (Underwater.ts `causticsHeight`: leaves at different heights read
+// unrelated caustics, which twinkled as the pattern moved), and the painter fades each leaf's own shade
+// to its mean (the painter's `resolved`), as a pixel of a far canopy holds many leaves. It takes the
+// screen-space ambient occlusion as the sea floor does (post/GTAO.ts `receiveScreenAO`; the opaque
+// prepass draws the colonies into the depth it reads), the occlusion of what stands round a colony: its
+// neighbours in a stand and the floor's relief, which the bake of a lone colony does not hold.
 
-/** The clock and the view the sway reads, set each frame (FloorLife.ts). */
 export interface FloorSwell {
 	time: THREE.UniformNode<'float', number>;
 	previousTime: THREE.UniformNode<'float', number>;
@@ -98,15 +88,15 @@ export interface FloorSwell {
 	pixelAngle: THREE.UniformNode<'float', number>;
 }
 
-/** A kind's own flutter (see the header): `amplitude` (m) plus `gain` (s) times the water's speed
- * past it, at `rate` (Hz, a range the leaves or the colonies take their own from), in a wave
- * `wave` metres long; a 'blade' flaps across its face, a 'crown' moves as one. */
+/** A kind's own flutter: `amplitude` (m) plus `gain` (s) times the water's speed past it, at `rate`
+ * (Hz, a range the leaves or the colonies take their own from), in a wave `wave` metres long; a
+ * 'blade' flaps across its face, a 'crown' moves as one. */
 export interface FloorFlutter { mode: 'blade' | 'crown'; amplitude: number; gain: number; rate: readonly [ number, number ]; wave: number }
 
-/** How a kind that moves with the water sways (see the header): the length (m) over which a part
- * bends with the water, the most it leans (its reach over its arc length), the least share of the
- * surface's motion it keeps however deep it grows (WaveMaps.ts `flowAt`), how far (s) its motion
- * falls behind the water's for each metre of it, and its own flutter. */
+/** How a kind that moves with the water sways: the length (m) over which a part bends with the
+ * water, the most it leans (its reach over its arc length), the least share of the surface's motion
+ * it keeps however deep it grows (WaveMaps.ts `flowAt`), how far (s) its motion falls behind the
+ * water's for each metre of it, and its own flutter. */
 export interface FloorSway { stiffness: number; lean: number; least: number; lag: number; flutter: FloorFlutter }
 
 /** What a painter returns: the albedo (linear) and the roughness; and a relief finer than the
@@ -134,8 +124,8 @@ export const MIN_PIXELS = 2;
 // levels draws its far one: there a far level's hundred-odd triangles still give each a few
 // pixels, while the near level's hundreds crowd into the GPU's 2x2 quads
 export const LOD_PIXELS = 60;
-// a canopy's leaf on the screen (render pixels across): read on the canopy's plane and at its mean
-// shade at the first or fewer, at its own height and shade at the second or more (`canopy`)
+// a canopy's leaf on the screen (render pixels across): not resolved at the first or fewer, whole at
+// the second or more (`canopy`)
 const CANOPY_PIXELS = [ 2, 8 ] as const;
 // a colony's outline's phases (`warp`): its random number times these (rad)
 export const WARP_PHASE = [ 37.1, 53.7 ] as const;
@@ -189,7 +179,6 @@ const isPart = ( part: F, id: number ) => abs( part.sub( id ) ).lessThan( 0.5 );
 // 1 on the part `id`, else 0: a weight to blend by, where the values blended take screen derivatives
 // and so may not be built in a branch (docs/reference/three-behaviour.md, select() of large operands)
 const onPart = ( part: F, id: number ): F => step( abs( part.sub( id ) ), 0.5 );
-// the morph's colour of a list, by the morph index
 const pick = ( list: readonly number[], m: F ): V3 => {
 
 	let out = c( list[ list.length - 1 ] );
@@ -223,7 +212,6 @@ export interface FloorInstance {
 	paint: { seed: F; morph: F; scale: F };
 }
 
-// a colony read from the instances' attributes (see the header)
 function attributeInstance(): FloorInstance {
 
 	const place = attribute( 'iPlace', 'vec4' ), turn = attribute( 'iTurn', 'vec4' ), vary = attribute( 'iVary', 'vec4' );
@@ -262,8 +250,8 @@ export function plantFloorInstance( v: PlantVertex ): FloorInstance {
 
 }
 
-/** How a kind's model is shaped at rest, per colony: warped round its axis by `warp`, stretched up by
- * up to `tall`, its plate lifted on a stalk of `lift` (FloorLife.ts FloorKind). */
+/** How a kind's model is shaped at rest, per colony: warped round its axis by `warp`, stretched up
+ * by up to `tall`, its plate lifted on a stalk of `lift`. */
 export interface FloorShape { warp?: number; tall?: number; lift?: number }
 
 // Shapes the model's point `p` (a variable) at rest for its colony (iVary); returns the stretch up,
@@ -318,7 +306,6 @@ export function floorCasterPosition( o: FloorShape ): V3 {
 
 }
 
-/** The material of a kind drawn from instances (FloorLife.ts). */
 export function makeFloorMaterial( o: { name: string; palette: FloorPalette; paint: FloorPainter; thin?: number; doubleSided?: boolean; translucency?: number; canopy?: { height: number; leaf: number }; lod?: { extent: number; pixels: number; farthest?: number }; baked?: boolean; warp?: number; tall?: number; lift?: number; sway?: FloorSway; shared: Shared; waveMaps: WaveMaps; swell: FloorSwell; instance?: FloorInstance } ): THREE.MeshStandardNodeMaterial {
 
 	const mat = new THREE.MeshStandardNodeMaterial();
@@ -341,10 +328,10 @@ export function makeFloorMaterial( o: { name: string; palette: FloorPalette; pai
 		return at.add( vec3( capped.x, sink.negate(), capped.y ) ).add( flutter );
 
 	};
-	// The point's own flutter at scene time t (m, world), of `size` metres (FloorFlutter): a 'blade'
-	// flaps across its face (the world normal `face`) in a wave running up it, at its leaf's own rate
-	// and phase (aData.z); a 'crown' moves on two horizontal ways of its colony in waves through the
-	// model's rest position `p`, so the parts that meet move together.
+	// The point's own flutter at scene time t (m, world), of `size` metres: a 'blade' flaps across its
+	// face (the world normal `face`) in a wave running up it, at its leaf's own rate and phase
+	// (aData.z); a 'crown' moves on two horizontal ways of its colony in waves through the model's rest
+	// position `p`, so the parts that meet move together.
 	const flutterAt = ( own: FloorFlutter, t: F, s: F, p: V3, face: V3, size: F ): V3 => {
 
 		const TAU = 2 * Math.PI;
@@ -367,8 +354,8 @@ export function makeFloorMaterial( o: { name: string; palette: FloorPalette; pai
 	mat.positionNode = Fn( () => {
 
 		normalLocal.assign( I.turn( normalGeometry ) );
-		// the model's point, widened with the distance (a thin kind); a shoot past its share is not
-		// drawn: its vertices collapse to one point, without the swell's work
+		// a shoot past its share is not drawn: its vertices collapse to one point, without the swell's
+		// work
 		const p = positionGeometry.toVar();
 		const keep = float( 1 ).toVar();
 		const tall = restShape( p, o );
@@ -384,10 +371,9 @@ export function makeFloorMaterial( o: { name: string; palette: FloorPalette; pai
 		}
 		if ( o.lod ) {
 
-			// a kind with two levels (FloorLife.ts): each mesh draws the instances of its own level,
-			// the near one while the colony spans more than its kind's pixels on screen (LOD_PIXELS
-			// unless the kind sets its own); a kind with a third the farthest while it spans fewer than
-			// its `farthest` pixels
+			// each mesh draws the instances of its own level, the near one while the colony spans more
+			// than its kind's pixels on screen; a kind with a third the farthest while it spans fewer
+			// than its `farthest` pixels
 			const size = I.scale.mul( o.lod.extent ).div( distance( cameraPosition, I.foot ).mul( S.pixelAngle ) );
 			const far = step( size, o.lod.pixels );
 			const level = attribute( 'aLod', 'float' );
@@ -407,9 +393,7 @@ export function makeFloorMaterial( o: { name: string; palette: FloorPalette; pai
 				return;
 
 			}
-			// the water at the point's height over the colony (built here, with the shader: the sea's
-			// waves are attached after the world is made), as the point at the arc length s follows it,
-			// `lag` seconds a metre late: each cascade's excursion and its rate a phase omega tau back
+			// built here, with the shader: the sea's waves are attached after the world is made
 			const flow = o.waveMaps.flowAt( I.foot.xz, at.y, W.least );
 			const s = aData.x.mul( I.scale ).toVar();
 			const tau = s.mul( W.lag ).toVar();
@@ -424,8 +408,8 @@ export function makeFloorMaterial( o: { name: string; palette: FloorPalette; pai
 			}
 			const cap = min( float( 1 ), float( MAX_EXCURSION ).div( max( length( e ), 1e-6 ) ) ).toVar();
 			const lagged = e.mul( cap ).toVar(), moving = rate.mul( cap ).toVar();
-			// the flutter: its size (m), grown from the holdfast as the bend is and faded out where it
-			// is under half a pixel (a far meadow's leaves are under one)
+			// grown from the holdfast as the bend is, and faded out where it is under half a pixel (a
+			// far meadow's leaves are under one)
 			const own = W.flutter, s2 = s.mul( s );
 			const footprint = distance( cameraPosition, I.foot ).mul( S.pixelAngle );
 			const size = length( speed ).mul( own.gain ).add( own.amplitude ).mul( s2.div( s2.add( W.stiffness ** 2 ) ) )
@@ -441,7 +425,6 @@ export function makeFloorMaterial( o: { name: string; palette: FloorPalette; pai
 	} )();
 	if ( TEMPORAL ) mat.userData.previousPosition = true;
 
-	// a canopy: how far its leaves are resolved, and its plane's height (world y), per instance
 	const resolved = o.canopy ? varying( smoothstep( CANOPY_PIXELS[ 0 ], CANOPY_PIXELS[ 1 ], I.scale.mul( o.canopy.leaf ).div( distance( cameraPosition, I.foot ).mul( S.pixelAngle ) ) ) ) : undefined;
 	const canopyHeight = o.canopy ? varying( I.foot.y.add( I.turn( vec3( 0, o.canopy.height, 0 ) ).y.mul( I.scale ) ) ) : undefined;
 	const { seed, morph, scale } = I.paint;
@@ -454,14 +437,13 @@ export function makeFloorMaterial( o: { name: string; palette: FloorPalette; pai
 	// (the swimmers' shadows fall on the plants as on the floor under them: a turtle over the
 	// seagrass or a school over a coral shades the leaves and the branches it covers)
 	const light = underwaterLight( o.shared, o.waveMaps, { specular: TISSUE_UNDER_WATER, causticsHeight: canopyHeight && resolved ? mix( canopyHeight, positionWorld.y, resolved ) : undefined } );
-	// the model's own shade, baked: the sky's share for the ambient, the sun's for the key
 	const baked = o.baked ? attribute( 'aLight', 'vec2' ) : null;
 	const ao = baked && surface.ao ? baked.x.mul( surface.ao ) : baked?.x ?? surface.ao;
 	if ( ao ) mat.aoNode = ao;
 	( mat as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new UnderwaterLightingModel( light, { terminator: false, keyShade: baked ? baked.y : undefined, translucency: o.translucency } );
 	mat.userData.refractedSolarReceiver = true;
 	receiveScreenAO( mat );
-	// (the floor's life, lit by the refracted sun, takes no screen-space shadow: the march skips it)
+	// the floor's life, lit by the refracted sun, takes no screen-space shadow: the march skips it
 	readsNoScreenShadow( mat );
 	writeMeter( mat );
 	return mat;
@@ -483,9 +465,8 @@ export const seagrassPaint = ( rough: number ): FloorPainter => ( aData, _part, 
 
 };
 
-/** A table Acropora: a dark solid plate, each colony its own shade of the morph's colour, in faint
- * patches and growth bands (TABLE_PAINT), paler only along its thin growing rim, and there only on
- * the arcs that grow; its underside and its stalk in its own shade. */
+/** A table Acropora: a dark solid plate, each colony its own shade of the morph's colour
+ * (TABLE_PAINT); its underside and its stalk in its own shade. */
 export const tablePaint = ( rough: number ): FloorPainter => ( aData, part, p, main, tip, seed, scale ) => {
 
 	const T = TABLE_PAINT, w = aData.w, flat = vec2( p.x, p.z );
@@ -495,7 +476,6 @@ export const tablePaint = ( rough: number ): FloorPainter => ( aData, part, p, m
 	const bands = mix( float( 0.5 ), smoothstep( 0.2, 0.8, abs( fract( g ).sub( 0.5 ) ).mul( 2 ) ), smoothstep( 0.6, 0.3, fwidth( g ) ) );
 	const tone = mix( float( T.tone[ 0 ] ), float( T.tone[ 1 ] ), fract( seed.mul( 57.3 ) ) );
 	let col: V3 = main.mul( tone ).mul( mix( float( T.mottle[ 0 ] ), float( T.mottle[ 1 ] ), patches ) ).mul( mix( float( T.band[ 0 ] ), float( T.band[ 1 ] ), bands ) );
-	// the rim's growing arcs: a noise round the plate, read along its direction from the stalk
 	const round = flat.div( max( length( flat ), 1e-4 ) ).mul( T.arcs ).add( vec2( seed.mul( 9.1 ), seed.mul( 5.3 ) ) );
 	const growing = smoothstep( T.arc[ 0 ], T.arc[ 1 ], vnoise( round ) );
 	col = mix( col, tip, smoothstep( T.rim[ 0 ], T.rim[ 1 ], w ).mul( growing ).mul( T.pale ) );
@@ -512,7 +492,6 @@ export const tablePaint = ( rough: number ): FloorPainter => ( aData, part, p, m
 export const thicketPaint = ( rough: number ): FloorPainter => ( aData, part, p, main, tip, seed, scale ) => {
 
 	const T = THICKET_PAINT, w = aData.w, m = vec2( p.x, p.z ).mul( scale );
-	// a tip in each cell of a lattice, of its own size, at a jittered place
 	const dots = ( b: V2 ): F => {
 
 		const i = floor( b ), at = vec2( hash21( i ), hash21( i.add( 17.3 ) ) ).mul( 0.5 ).add( 0.25 );
@@ -523,7 +502,6 @@ export const thicketPaint = ( rough: number ): FloorPainter => ( aData, part, p,
 	// two lattices, one turned against the other, so that neither's rows show
 	const a = m.mul( T.tips[ 0 ] ).add( vec2( seed.mul( 41.3 ), seed.mul( 23.9 ) ) );
 	const b = vec2( m.x.mul( 0.8 ).sub( m.y.mul( 0.6 ) ), m.x.mul( 0.6 ).add( m.y.mul( 0.8 ) ) ).mul( T.tips[ 1 ] ).add( vec2( seed.mul( 13.7 ), seed.mul( 67.1 ) ) );
-	// (faded to the tips' mean share where a cell is under a pixel)
 	const tips = mix( float( T.mean ), max( dots( a ), dots( b ) ), smoothstep( 1.2, 0.4, length( fwidth( b ) ) ) );
 	const canopy = mix( main.mul( mix( float( T.shade[ 0 ] ), float( T.shade[ 1 ] ), w ) ), mix( main, tip, T.pale ), tips );
 	const branch = mix( main.mul( mix( float( T.foot ), float( 1 ), smoothstep( 0, 0.4, w ) ) ), tip, smoothstep( T.tipFrom, 1, w ).mul( T.tipPale ) ).mul( aData.z.mul( 0.3 ).add( 0.85 ) );
@@ -569,7 +547,6 @@ export const giantClamPaint = ( rough: number, shell: { colours: readonly number
 	const slit = smoothstep( C.slit, C.slit * 0.4, abs( p.z ) ).mul( step( C.slitAlong[ 0 ], along ) ).mul( step( along, C.slitAlong[ 1 ] ) );
 	mantle = mix( mantle, main.mul( 0.25 ), slit.mul( smoothstep( 1, 0.4, fwidth( p.z ).div( C.slit ) ) ) );
 	const siphon = mix( mix( main, c( 0xb4ac94 ), 0.45 ), c( 0x161410 ), smoothstep( 0.85, 0.95, aData.w ) );
-	// the shell
 	const g = aData.w.mul( C.growth );
 	const growth = mix( float( 0.5 ), smoothstep( 0.3, 0.7, fract( g ) ), smoothstep( 0.6, 0.3, fwidth( g ) ) );
 	const r = vec2( p.x.add( p.y ), p.z.sub( p.y ) ).mul( C.crust ).add( seed.mul( 17.3 ) ).toVar();

@@ -11,34 +11,20 @@ import { waterlines } from '../world/Beach.ts';
 
 // How many of the sea's life there are and where they swim (`layout`).
 //
-// The layout gives each kind's groups on a habitat, their homes, their routes and their members.
 // How many: the kinds fall in three layers (SeaKinds.ts `Layer`), each counted by its own measure
-// (`Count`): the reef's ground (the chromis, the parrotfish) by the reef's area (its tops and its
-// stones, so the reef's flats hold most; the chromis a group on every reef as well, `reefPatches`,
-// each reef taking one before the area's share is laid out), the flow (the schools of open
-// water) by the area of the water each kind swims, the leads (the large animals) by the coast's
-// length (the turtles by the seagrass's area); the jellies one bloom an island, its size by
-// the island's flat land (SeaKinds.ts JELLY_EACH). No budget caps the total: every group
-// gets its kind's members, on every tier, so a school of silversides keeps its hundreds and a large
-// island has more of them. The counts are set by how the sea looks; what they cost is the groups
-// in view (drawn) and the stepped runs (CPU time a frame, tools/island/sea-life-cpu.mjs).
-// The values were set against the ecology's census (tools/island/verify-sea-life.mjs `--ecology`;
-// docs/design/life-and-islanders.md, How many).
+// (`Count`). No budget caps the total: every group gets its kind's members, on every tier, so a school
+// of silversides keeps its hundreds and a large island has more of them. The counts are set by how the
+// sea looks; what they cost is the groups in view (drawn) and the stepped runs (CPU time a frame,
+// tools/island/sea-life-cpu.mjs). The values were set against the ecology's census
+// (tools/island/verify-sea-life.mjs `--ecology`; docs/design/life-and-islanders.md, How many).
 //
-// Where: every kind's homes are cells of a world-anchored grid whose jittered point lies in its
-// habitat (SeaHabitat.ts candidates), or the reefs. Each kind takes them farthest first
-// (`homeRoutes`): every next home the candidate farthest from the homes laid so far, its own kind's
-// and its layer's, so a kind's groups lie evenly over the whole of its habitat, near the shore and
-// far out alike, staggered with the other kinds of its layer (a kind with a group on every reef
-// takes one on each reef first); the prey are laid out before their predators (LAY_ORDER). The
-// habitats are the reef platform's zones, and the homes lie anywhere on the shallows their ground
-// allows (SeaKinds.ts). A group
-// swims a closed route round its home: a course (a kind with `course`: the schools and the large
-// swimmers), made from the kind's body, a school's width and its water alone (`courseRoute`,
-// below), along the shore from the home or round it; the jellies' drift, a loop through its habitat
-// round its home (SwimPath.ts `around`); the whale shark, a ring round the island past its outline
-// (`ring`). All of it is a function of the land and fixed seeds; each kind's seeds are salted by a
-// hash of its name, so adding or removing a kind leaves the others' places.
+// Where: every kind's homes are cells of a world-anchored grid whose jittered point lies in its habitat
+// (SeaHabitat.ts candidates), or the reefs, taken farthest first (`homeRoutes`). A group swims a closed
+// route round its home: a course (a kind with `course`: the schools and the large swimmers;
+// `courseRoute`); the jellies' drift, a loop through its habitat round its home (SwimPath.ts `around`);
+// the whale shark, a ring round the island past its outline (`ring`). All of it is a function of the
+// land and fixed seeds; each kind's seeds are salted by a hash of its name, so adding or removing a
+// kind leaves the others' places.
 
 const TAU = Math.PI * 2;
 
@@ -76,15 +62,13 @@ function refugeOf( H: SeaHabitat, K: Kind, home: Home | undefined ): Group[ 'ref
 
 }
 
-// a group's route, the stream its members are drawn from, and the home it runs round
+// a group's route and the stream its members are drawn from
 export interface Route { path: SwimPath; rng: Rng; home?: Home; room?: Room }
 
-// the homes of different kinds of one spread (`spreadOf`) keep CROSS_APART metres apart, so the
-// kinds lie staggered instead of heaped together; in choosing the farthest candidate, a home of
-// another kind of the spread counts as CROSS_NEAR times nearer than it is (its own kind's spacing
-// first, the layer's after)
+// the homes of different kinds of one spread (`spreadOf`) keep CROSS_APART metres apart, so the kinds
+// lie staggered instead of heaped together; in choosing the farthest candidate, a home of another kind
+// of the spread counts as CROSS_NEAR times nearer than it is
 const CROSS_APART = 8, CROSS_NEAR = 0.5;
-// a candidate's distance from its habitat's edge counts as a home this many times as far away
 const EDGE_MIRROR = 2;
 
 // the distance of each of `of` from the edge of its habitat (m): to the nearest cell of the
@@ -132,25 +116,23 @@ function routeReach( K: Kind ): number {
 
 }
 
-// The homes of a kind, each with its own stream, and the route from each until `count` are made (a
-// step a route, all run at once). The homes are taken farthest first: each next home is the free
-// candidate (kept `apart` from its own kind and CROSS_APART from its spread's other kinds) farthest
-// from the homes laid so far, its own kind's at their distance and its spread's other kinds' at
-// CROSS_NEAR of theirs (`nearest`), the hash's order kept among equals; the first a kind takes is
-// its best ranked (`rank`), or the one farthest from its spread's, or the hash's first. For the
-// flow's schools the edge of its habitat counts as a home's mirror: a candidate EDGE_MIRROR times its distance from the edge
-// (`edgeOf`) from one, so the homes keep in from the edge (the farthest points of a shape alone lie
-// on its edge, a pass's fish at the reef's crest) and the homes, the edge's mirrors among them, lie
-// some one spacing apart (the leads keep to the edge: their patrols run along the shore, where the
-// views stand). So the homes
-// lie as evenly over the habitat as its shape allows (farthest-point sampling: Eldar et al., "The
-// farthest point strategy for progressive image sampling", IEEE TIP, 1997), wherever the coast is.
-// A kind with a group on every reef (`Count.every`) takes the first candidate of each reef first
-// (`homeCands`), then the rest farthest first. A candidate whose route does not fit is passed over.
-// A predator settles only where its prey suffice: a home is taken only if its route comes within
-// PERCEIVE of PREY_LEAST prey groups, of a route or of the water a group roams round its home (most
-// of the day a group roams: SeaMotion.ts `roam`); where none does, the coast holds fewer of the kind
-// than its count wants (its prey bound its numbers).
+// The homes of a kind, each with its own stream, and the route from each until `count` are made (a step
+// a route, all run at once). The homes are taken farthest first: each next home is the free candidate
+// (kept `apart` from its own kind and CROSS_APART from its spread's other kinds) farthest from the
+// homes laid so far, its own kind's at their distance and its spread's other kinds' at CROSS_NEAR of
+// theirs (`nearest`), the hash's order kept among equals; the first a kind takes is its best ranked
+// (`rank`), or the one farthest from its spread's, or the hash's first. For the flow's schools the edge
+// of its habitat counts as a home's mirror: a candidate EDGE_MIRROR times its distance from the edge
+// (`edgeOf`) from one, so the homes keep in from the edge (the farthest points of a shape alone lie on
+// its edge, a pass's fish at the reef's crest) and the homes, the edge's mirrors among them, lie some
+// one spacing apart (the leads keep to the edge: their patrols run along the shore, where the views
+// stand). So the homes lie as evenly over the habitat as its shape allows (farthest-point sampling:
+// Eldar et al., "The farthest point strategy for progressive image sampling", IEEE TIP, 1997), wherever
+// the coast is. A candidate whose route does not fit is passed over. A predator settles only where its
+// prey suffice: a home is taken only if its route comes within PERCEIVE of PREY_LEAST prey groups, of a
+// route or of the water a group roams round its home (most of the day a group roams: SeaMotion.ts
+// `roam`); where none does, the coast holds fewer of the kind than its count wants (its prey bound its
+// numbers).
 function* homeRoutes( H: SeaHabitat, K: Kind, salt: number, count: number, laid: Laid ): Generator<void, Route[]> {
 
 	const out: Route[] = [];
@@ -202,7 +184,6 @@ function* homeRoutes( H: SeaHabitat, K: Kind, salt: number, count: number, laid:
 	}
 	const rank = 'rank' in K.home ? K.home.rank?.( H ) : undefined;
 	const ranks = rank ? open.map( ( c ) => rank( c.x, c.z ) ) : null;
-	// (a kind with a group on every reef: its leading candidates, one a reef, first)
 	const leads = 'reef' in K.home && K.count.every ? cands.filter( ( c ) => c.lead ).length : 0;
 	let tried = 0;
 	while ( out.length < count && tried < open.length ) {
@@ -229,9 +210,8 @@ function* homeRoutes( H: SeaHabitat, K: Kind, salt: number, count: number, laid:
 // a kind's candidate homes, in a hash's order: a reef kind's the stones that hold life and the reef
 // bodies' tops (or their feet) that its `fits` keeps, for a kind with a group on every reef
 // (`Count.every`) one on each reef first (`reefPatches`); another's the cells of its grid whose point
-// lies in its habitat. Those first ones are marked `lead`; `homeRoutes` takes the rest farthest
-// first, so a kind's second group goes to the reef's flats before the many small reefs of stones at
-// the cliffs' feet each get theirs.
+// lies in its habitat. Those first ones are marked `lead` (`homeRoutes`), so a kind's second group goes
+// to the reef's flats before the many small reefs of stones at the cliffs' feet each get theirs.
 function homeCands( H: SeaHabitat, K: Kind, salt: number ): ( Home & { seed: number; lead?: boolean } )[] {
 
 	if ( ! K.home ) return [];
@@ -259,10 +239,9 @@ function homeCands( H: SeaHabitat, K: Kind, salt: number ): ( Home & { seed: num
 
 }
 
-// The reefs as one sees them: the stones that hold life and the points on the reef bodies' tops,
-// joined into one reef wherever two lie within PATCH_LINK metres (single linkage), so a body's tops
-// and the stones heaped together are one reef each. A kind counted with `every` has a group on each
-// (`homeCands`, `wanted`).
+// The reefs as one sees them: the stones that hold life and the points on the reef bodies' tops, joined
+// into one reef wherever two lie within PATCH_LINK metres (single linkage), so a body's tops and the
+// stones heaped together are one reef each.
 const PATCH_LINK = 7;
 export interface ReefPatches {
 	// each reef's centre and its reach (m: its farthest point from the centre)
@@ -285,7 +264,6 @@ export function reefPatches( H: SeaHabitat ): ReefPatches {
 		return k;
 
 	};
-	// (a hash of PATCH_LINK cells: each point meets those in its cell and the eight round it)
 	const cellOf = ( x: number, z: number ) => `${ Math.floor( x / PATCH_LINK ) },${ Math.floor( z / PATCH_LINK ) }`;
 	const cells = new Map<string, number[]>();
 	pts.forEach( ( p, k ) => { const c = cellOf( p.x, p.z ); ( cells.get( c ) ?? cells.set( c, [] ).get( c )! ).push( k ); } );
@@ -301,7 +279,6 @@ export function reefPatches( H: SeaHabitat ): ReefPatches {
 		}
 
 	} );
-	// (the reefs numbered in the order of their first point)
 	const index = new Map<number, number>(), of = new Int32Array( n );
 	const sums: { x: number; z: number; n: number }[] = [];
 	for ( let k = 0; k < n; k ++ ) {
@@ -358,7 +335,6 @@ export function coastStations( H: SeaHabitat, spacing: number ): CoastStation[] 
 	const out: CoastStation[] = [], c = H.centre, e = 0.5;
 	for ( const line of waterlines( ( x, z ) => H.coast( x, z ), H.bounds ) ) {
 
-		// (the closed line's lengths, and a station each `spacing` along it, spread evenly)
 		const n = line.length / 2, lens = [ 0 ];
 		for ( let k = 1; k <= n; k ++ ) lens.push( lens[ k - 1 ] + Math.hypot( line[ 2 * ( k % n ) ] - line[ 2 * k - 2 ], line[ 2 * ( k % n ) + 1 ] - line[ 2 * k - 1 ] ) );
 		const total = lens[ n ];
@@ -399,7 +375,6 @@ function waterArea( H: SeaHabitat, fits: Fits ): number {
 
 }
 
-// the groups a kind asks for on a habitat (its `count`)
 export function wanted( H: SeaHabitat, K: Kind ): number {
 
 	const C = K.count;
@@ -431,21 +406,16 @@ export function wanted( H: SeaHabitat, K: Kind ): number {
 
 }
 
-// ------------------------------------------------------------------ a course
-
-// A course (the route of a kind with `course`: a large swimmer's, or a school's target's) follows
-// from the kind's body and its water alone: its bends are at least ROUTE_TURN of its lengths (a
-// ray's span: its scale) round, and its whole line keeps its body's half width and ROUTE_MARGIN
-// metres clear of its water's edge. A school's course keeps the school's half width clear as well,
-// and bends no tighter than that half width, so the school turns round its course instead of
-// folding over it. The water is first shrunk by that clearance (SwimPath.ts `Room`) and the route
-// made only inside what is left, its bends rounded to the least radius or wider by construction
-// (`SwimPath.rounded`); a shape that does not fit gives way to the next (`patrol`, then `loop`,
-// which tries round the home, round the widest water near it, then a round there), and a home that
-// fits none to the next home. Its heights keep the kind's gap over the floor
-// everywhere along it, eased over two lengths. A large swimmer's group's members beside the route
-// swim in lanes narrowed to what the water allows there (the room kept with the group, Pack.ts
-// `PackLanes`): in a narrow stretch they string out one behind the other.
+// A course (the route of a kind with `course`: a large swimmer's, or a school's target's) follows from
+// the kind's body and its water alone: its bends are at least ROUTE_TURN of its lengths (a ray's span:
+// its scale) round, and its whole line keeps its body's half width and ROUTE_MARGIN metres clear of its
+// water's edge. A school's course keeps the school's half width clear as well, and bends no tighter
+// than that half width, so the school turns round its course instead of folding over it. The water is
+// first shrunk by that clearance (SwimPath.ts `Room`) and the route made only inside what is left, its
+// bends rounded to the least radius or wider by construction (`SwimPath.rounded`); a shape that does
+// not fit gives way to the next (`patrol`, then `loop`, which tries round the home, round the widest
+// water near it, then a round there), and a home that fits none to the next home. Its heights keep the
+// kind's gap over the floor everywhere along it, eased over two lengths.
 const ROUTE_TURN = 2, ROUTE_MARGIN = 0.5;
 // the room's lattice (m): at most half the clearance, so what lies outside the water between its
 // nodes is narrower than the clearance's half
@@ -494,8 +464,6 @@ function schoolHalf( K: Kind ): number {
 export const courseNeed = ( K: Kind ) => halfWidth( K ) + ( K.school ? schoolHalf( K ) : 0 ) + ROUTE_MARGIN;
 export const courseLeast = ( K: Kind ) => Math.max( ROUTE_TURN * K.scale[ 1 ], K.school ? schoolHalf( K ) : 0 );
 
-// a kind's course round a home: its shapes in turn, in its water shrunk by its clearance; with the
-// room it was made in
 function courseRoute( H: SeaHabitat, K: Kind, home: Home, rng: Rng ): { path: SwimPath; room: Room } | null {
 
 	const C = K.course!, need = courseNeed( K ), least = courseLeast( K );
@@ -514,8 +482,6 @@ function courseRoute( H: SeaHabitat, K: Kind, home: Home, rng: Rng ): { path: Sw
 
 }
 
-// ------------------------------------------------------------------ the layout
-
 // how fast a group goes along its route (m/s): its speed, times a school's roam
 export const drift = ( g: Group ) => g.speed * ( g.kind.school?.roam ?? 1 );
 
@@ -531,9 +497,7 @@ const PACK_SLACK = 3;
 const LAY_ORDER = [ 'ground', 'flow', 'glow', 'lead' ];
 const layRank = ( K: Kind ) => LAY_ORDER.indexOf( spreadOf( K ) ) * 2 + ( K.prey ? 1 : 0 );
 
-// the groups of `list`'s kinds on a habitat: each kind's count of groups (`wanted`), then each
-// kind's routes (the layers in LAY_ORDER, so a predator settles by the prey that are laid) and each
-// route's members' count, then each route's members
+// the layers in LAY_ORDER, so a predator settles by the prey that are laid
 export function* layout( H: SeaHabitat, list: readonly Kind[] ): Generator<void, Group[]> {
 
 	const groups: Group[] = [];
@@ -557,7 +521,6 @@ export function* layout( H: SeaHabitat, list: readonly Kind[] ): Generator<void,
 			// together, the second a beat behind; a period seeded by each one's own offset drifted the
 			// pair apart, one gliding as the other flapped)
 			let shared: number | undefined;
-			// (a patch's members as many as its water took)
 			const patch = K.patch?.( H, home!, rng, n );
 			for ( let k = 0; k < ( patch ? patch.length : n ); k ++ ) {
 
@@ -583,7 +546,6 @@ export function* layout( H: SeaHabitat, list: readonly Kind[] ): Generator<void,
 			// reach, a little widened (a fish steering itself strays past its place, and a threat
 			// scatters it: SCATTER more)
 			const radius = 1.3 * Math.sqrt( members.reduce( ( r, m ) => r + m.a * m.a + m.b * m.b, 0 ) / members.length );
-			// (a large swimmer strays from its place by its following's lag: PACK_SLACK more)
 			const stepped = !! K.course && ! K.school;
 			const need = K.course ? courseNeed( K ) : undefined, least = K.course ? courseLeast( K ) : undefined;
 			const bound = new THREE.Sphere( new THREE.Vector3( b.x, b.y, b.z ), b.r + Math.hypot( across, up ) * reach + 10 + ( K.school ? radius * reach * K.school.stretch + SCATTER : 0 ) + ( stepped ? PACK_SLACK : 0 ) );
@@ -643,10 +605,9 @@ function* rings( H: SeaHabitat, K: Kind, salt: number, count: number ): Generato
 export interface Course { water: Fits; need: number; least: number; path: SwimPath }
 
 /** What the layout gives each kind on a habitat: the groups it asks for, the groups it gets and
- * their members (tools/island/verify-sea-life.mjs). */
+ * their members. */
 export interface SeaLifeCensus { name: string; wanted: number; groups: number; members: number }
 
-/** The layout's census on a habitat, without anything drawn. */
 export function seaLifeCensus( H: SeaHabitat ): SeaLifeCensus[] {
 
 	const list = kinds(), groups = runSteps( layout( H, list ) );

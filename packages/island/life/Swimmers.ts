@@ -2,22 +2,18 @@ import * as THREE from 'three/webgpu';
 
 // One kind of the sea's creatures as an instanced mesh.
 //
-// One kind of the sea's creatures as an instanced mesh of a fixed capacity, its instances written
-// from the CPU each frame (SeaLife.ts).
+// Of a fixed capacity, its instances written from the CPU each frame (SeaLife.ts). They carry no
+// matrix: iPose ( x, y, z, scale ), iTurn (a unit quaternion), iMotion ( the stroke's phase, its
+// amplitude, the turn's bend, the paired fins' fold ) and iBefore ( the previous x, y, z and phase, for
+// the temporal modes' motion vectors), which the material (SwimmerMaterial.ts) poses, turns and places.
 //
-// The instances carry no matrix: iPose ( x, y, z, scale ), iTurn (a unit quaternion), iMotion
-// ( the stroke's phase, its amplitude, the turn's bend, the paired fins' fold ) and iBefore ( the
-// previous x, y, z and phase, for the temporal modes' motion vectors), which the material
-// (SwimmerMaterial.ts) poses, turns and places. The buffers keep their capacity for the page's life.
-//
-// The mesh is drawn in the opaque pass, as everything under the sea is. It casts no shadow in the
-// sun's map (a kind that casts is drawn into the swimmers' shadow map by a caster sharing this
-// geometry: SeaLife.ts, render/lighting/SwimmerShadows.ts) but receives it, so a fish in a cliff's
-// or a reef's shade is shaded as the floor under it is, not lit white against it. It is never culled (its instances move anywhere round the island).
+// The mesh casts no shadow in the sun's map (a kind that casts is drawn into the swimmers' shadow map
+// by a caster sharing this geometry: SeaLife.ts, render/lighting/SwimmerShadows.ts) but receives it, so
+// a fish in a cliff's or a reef's shade is shaded as the floor under it is, not lit white against it.
+// It is never culled (its instances move anywhere round the island).
 
 export interface Pose {
 	x: number; y: number; z: number; scale: number;
-	// the unit quaternion
 	qx: number; qy: number; qz: number; qw: number;
 	phase: number; amp: number; bend: number; fold: number;
 	// the previous position and phase
@@ -51,7 +47,6 @@ export class Swimmers {
 
 	}
 
-	/** Starts a frame's writing. */
 	begin(): void {
 
 		this.n = 0;
@@ -76,7 +71,6 @@ export class Swimmers {
 	end(): void {
 
 		( this.mesh.geometry as THREE.InstancedBufferGeometry ).instanceCount = this.n;
-		// upload only the instances drawn
 		for ( const a of Object.values( this.attrs ) ) {
 
 			a.clearUpdateRanges();

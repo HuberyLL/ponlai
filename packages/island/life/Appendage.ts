@@ -2,39 +2,29 @@ import type { MeshData } from './FishGeometry.ts';
 
 // The parts that grow on a swimmer's body: its fins, a shark's fins and tail, a turtle's flippers.
 //
-// Every part that grows on a body is built here, the same way for every creature (FishGeometry.ts,
-// CreatureGeometry.ts), so three things hold by construction:
+// Every part is built here, the same way for every creature (FishGeometry.ts, CreatureGeometry.ts), so
+// three things hold by construction (tools/island/verify-appendages.mjs checks them on the recorded
+// `Part`s):
 //
-//  - Its root is a line on the body's surface. A body gives its surface as a function of two
-//    coordinates of its own (`Surface`: a fish's place along it and angle round it; a turtle's
-//    plastron, its place across and along); the part's root runs along it, as long as the part's
-//    root chord, each station's root point taken from the surface and sunk into the body along the
-//    surface's normal until the closed part's root lies inside the body's own mesh (`inside`, a
-//    winding number over the body's triangles: the far levels' facets cut well inside the smooth
-//    surface, so the smooth surface alone would not do).
-//  - It is a closed solid: a sheet lofted out along its span, given thickness on both sides and
-//    closed round its edges and its root. The thickness is the section's shape across the chord
-//    (`foil`: a symmetric hydrofoil's, the NACA four-digit thickness, its leading edge round, thickest
-//    three tenths back, the trailing edge thin, as fins and flippers are; `lens`: thin at both edges,
-//    a tail fin's, whose both edges trail) times a ratio of the part's size (the lesser of its root
-//    chord and its span), thinning toward the tip. A fleshy part keeps its ratio along its span; a
-//    rayed fin is a membrane a fiftieth of its size thick over a fleshy base. A limb (a turtle's
-//    flipper) is a muscular arm near the body and a flat paddle beyond: its thickness a ratio of its
-//    own chord at each row, LIMB_ARM where it leaves the body, falling to LIMB_PADDLE past its wrist.
-//    No part is two faces at one place.
-//  - It moves by bending, never by turning as a whole. Each vertex carries its station's root point
-//    and a weight (`aRoot`: xyz the root, w the weight), and the vertex stage turns it about that
-//    root by the motion's angle times the weight (SwimmerMaterial.ts), as one bone of a skin would
-//    (and as a pivot painted into the vertices does). The weight is 0 on the root and wherever the
-//    part is still inside the body, and rises to 1 over `bend` of the span past where it leaves the
-//    body: the root never leaves the body, and the part bends just outside it.
+// - Its root is a line on the body's surface (`Surface`), as long as the part's root chord, each
+//   station's root point sunk into the body along the surface's normal until the closed part's root
+//   lies inside the body's own mesh: the far levels' facets cut well inside the smooth surface, so the
+//   smooth surface alone would not do.
+// - It is a closed solid: a sheet lofted out along its span, given thickness on both sides and closed
+//   round its edges and its root. The thickness is the section's shape across the chord (`foil`: a
+//   symmetric hydrofoil's, as fins and flippers are; `lens`: thin at both edges, a tail fin's, whose
+//   both edges trail) times a ratio of the part's size (the lesser of its root chord and its span),
+//   thinning toward the tip. No part is two faces at one place.
+// - It moves by bending, never by turning as a whole. Each vertex carries its station's root point and
+//   a weight (`aRoot`: xyz the root, w the weight), and the vertex stage turns it about that root by
+//   the motion's angle times the weight (SwimmerMaterial.ts), as one bone of a skin would. The weight
+//   is 0 on the root and wherever the part is still inside the body, and rises to 1 over `bend` of the
+//   span past where it leaves the body: the root never leaves the body, and the part bends just outside
+//   it.
 //
 // aData for a part's vertices (unless the part says otherwise, `data`): x the position along the
-// creature (0.5 - z: the swimming wave), y the part (PART), z the position along the span (0 root ..
-// 1 tip), w the station across the chord (an integer on a ray, 0 the leading one).
-//
-// Each part's vertices, triangles and root vertices are recorded (`Part`), with the body's
-// triangles, for the check that holds these (tools/island/verify-appendages.mjs).
+// creature (0.5 - z: the swimming wave), y the part (PART), z the position along the span (0 root .. 1
+// tip), w the station across the chord (an integer on a ray, 0 the leading one).
 
 export type Vec = [ number, number, number ];
 
@@ -44,8 +34,8 @@ export type Surface = ( a: number, b: number ) => { p: Vec; n: Vec };
 /** A run of triangles in a mesh: the first index in its index list and the count of indices. */
 export interface Range { first: number; count: number }
 
-/** A part grown on a body, as built: its kind (PART), its vertices ( first, count ), its triangles,
- * the vertices of its root, the body's triangles and where it leaves the body (the span share). */
+/** A part grown on a body, as built: its kind (PART), its vertices ( first, count ), the vertices of
+ * its root, the body's triangles and where it leaves the body (the span share). */
 export interface Part { part: number; name: string; vertices: Range; triangles: Range; root: number[]; body: Range; exit: number }
 
 /** A station of a part across its chord: where it runs at a share of its span (0 its root on the
@@ -69,8 +59,8 @@ export interface PartSpec {
 /** A fleshy part's thickness, a share of its size (a shark's fins, a turtle's flippers: a hydrofoil
  * some an eighth as thick as its chord). */
 export const FLESH = 0.12;
-/** A rayed fin's membrane, a share of its size, and its fleshy base's, which it keeps over BASE of
- * its span past the body. */
+/** A rayed fin's membrane, a share of its size, and its fleshy base's, kept over BASE of its span
+ * past the body. */
 export const MEMBRANE = 0.02;
 export const BASE_FLESH = 0.08;
 const BASE = 0.15;
@@ -184,8 +174,7 @@ function section( shape: 'foil' | 'lens', x: number ): number {
 
 }
 
-/** Grows a part on the body whose triangles are `body` in M (built first): the closed, thick,
- * bending solid of the header, its vertices and triangles added to M. */
+/** Grows a part on the body whose triangles are `body` in M (built first). */
 export function grow( M: MeshData, body: Range, o: PartSpec ): Part {
 
 	// the stations, with a station between each two rays whose tip dips by the notch
@@ -258,7 +247,6 @@ export function grow( M: MeshData, body: Range, o: PartSpec ): Part {
 	const at = ( c: number, e: number ) => add( cols[ c ].at( e ), cols[ c ].normal, - sinks[ c ] * ( 1 - e ) * ( 1 - e ) );
 	const grid = cols.map( ( _col, c ) => Array.from( { length: R + 1 }, ( _, r ) => at( c, eta( c, r ) ) ) );
 
-	// where the part leaves the body: the farthest any station's middle runs inside it
 	let exit = 0;
 	for ( let c = 0; c < C; c ++ ) for ( let k = 1; k <= 32; k ++ ) {
 
@@ -294,7 +282,6 @@ export function grow( M: MeshData, body: Range, o: PartSpec ): Part {
 		}
 
 	}
-	// the faces: the front wound to face along the sheet's normal, the back the other way
 	const [ F, B ] = ids;
 	for ( let c = 0; c < C - 1; c ++ ) for ( let r = 0; r < R; r ++ ) M.quad( F[ c ][ r ], F[ c + 1 ][ r ], F[ c + 1 ][ r + 1 ], F[ c ][ r + 1 ] );
 	const fi1 = M.idx.length;

@@ -2,30 +2,24 @@ import type { Room } from './SwimPath.ts';
 
 // The way through a kind's water from one point to another, for a body that keeps clear of its edge.
 //
-// A kind's water (SeaLife.ts, a kind's `course.water`) is laid on a lattice once, over the reef's
-// box, with each node's distance from the water's edge (SwimPath.ts `Room`, an exact distance
-// transform); a node is open to a body that keeps `need` metres clear when its distance is `need`
-// or more, so the lattice's clearance is the body's size class: each kind's own (its body's half
-// width, a school's too, and a margin: SeaLayout.ts `courseNeed`).
+// A kind's water (a kind's `course.water`) is laid on a lattice once, over the reef's box, with each
+// node's distance from the water's edge (SwimPath.ts `Room`); a node is open to a body that keeps
+// `need` metres clear when its distance is `need` or more, so the lattice's clearance is the body's
+// size class (SeaLayout.ts `courseNeed`).
 //
-// The way (`way`) is A* over the open nodes (Hart, Nilsson and Raphael 1968, "A Formal Basis for
-// the Heuristic Determination of Minimum Cost Paths", IEEE Transactions on Systems Science and
-// Cybernetics 4(2)): eight neighbours, a diagonal step only where both of its sides are open (no
-// corner cut past the edge), the octile distance as the heuristic (admissible and consistent on
-// this lattice, so the way is a shortest one). The open set is a binary heap ordered by the
-// estimate, then by the node's index, so the way found never depends on anything but the lattice
-// and the ends. A search expands at most MOST nodes and gives up past that (none: the caller keeps
-// to what it was doing). The way's corners are then pulled taut (each kept only where the straight
-// line from the last one kept to the next leaves the open water: post-smoothing by line of sight,
-// Botea, Mueller and Schaeffer 2004, and Rabin 2000, "A* Aesthetic Optimizations", Game Programming
-// Gems): a few straight legs through the water, which a trip rounds by its body's bend
-// (SwimPath.ts `trip`).
+// The way (`way`) is A* over the open nodes (Hart, Nilsson and Raphael 1968, "A Formal Basis for the
+// Heuristic Determination of Minimum Cost Paths", IEEE Transactions on Systems Science and Cybernetics
+// 4(2)): eight neighbours, no corner cut past the edge, the octile distance as the heuristic
+// (admissible and consistent on this lattice, so the way is a shortest one). The open set is a binary
+// heap ordered by the estimate, then by the node's index, so the way found never depends on anything
+// but the lattice and the ends. A search gives up past MOST nodes (the caller keeps to what it was
+// doing). The way's corners are then pulled taut (each kept only where the straight line from the last
+// one kept to the next leaves the open water: post-smoothing by line of sight, Botea, Mueller and
+// Schaeffer 2004, and Rabin 2000, "A* Aesthetic Optimizations", Game Programming Gems): a few straight
+// legs through the water, which a trip rounds by its body's bend (SwimPath.ts `trip`).
 //
-// An end off the open water (a body pressed to the edge, a goal on it) starts from, or ends at, the
-// nearest open node within NEAR metres, the first in the lattice's order among equals.
-//
-// Everything here is a function of the lattice and the two points: no clock, no state carried
-// between searches but the scratch arrays (each search stamps its own nodes).
+// Everything here is a function of the lattice and the two points: no clock, no state carried between
+// searches but the scratch arrays (each search stamps its own nodes).
 
 // the most nodes a search expands before it gives up
 const MOST = 30000;
@@ -52,8 +46,6 @@ export class SeaNav {
 	private keys = new Float64Array( 1024 );
 	private size = 0;
 
-	/** The lattice `room` (a kind's water with each node's distance from its edge) for a body that
-	 * keeps `need` metres clear. */
 	constructor( room: Room, need: number ) {
 
 		this.room = room;
@@ -163,7 +155,6 @@ export class SeaNav {
 
 	}
 
-	// the node's place
 	private place( k: number ): { x: number; z: number } {
 
 		const R = this.room, i = k % R.n, j = ( k - i ) / R.n;
@@ -200,7 +191,6 @@ export class SeaNav {
 
 	}
 
-	// the heap, ordered by the estimate and then the node's index
 	private push( k: number, key: number ): void {
 
 		if ( this.size === this.heap.length ) {

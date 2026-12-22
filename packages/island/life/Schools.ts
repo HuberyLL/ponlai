@@ -2,64 +2,46 @@ import { hash3i } from '../../render/data.ts';
 
 // A school of fish as a stepped simulation: each fish steers by its nearest neighbours.
 //
-// Each fish of a school steers itself (Reynolds 1987, "Flocks, Herds, and Schools: A Distributed
-// Behavioral Model", SIGGRAPH: separation, alignment and cohesion with the flockmates of a
-// neighbourhood set by a distance and an angle). The neighbourhood is the zones' model (Couzin,
-// Krause, James, Ruxton and Franks 2002, "Collective Memory and Spatial Sorting in Animal Groups",
-// J. Theor. Biol. 218: three zones, repulsion first, then orientation and attraction, and a blind
-// volume behind), its radii in the fish's body lengths; and each fish reads only its NEIGHBOURS
-// nearest (a fixed number rather than all within a distance: Ballerini et al. 2008, "Interaction
-// ruling animal collective behavior depends on topological rather than metric distance", PNAS
-// 105(4), measured six or seven in starling flocks). Repulsion takes priority softly: the more a
-// fish is crowded, the less it heeds the others' heading and pull.
+// Each fish steers itself (Reynolds 1987, "Flocks, Herds, and Schools: A Distributed Behavioral Model",
+// SIGGRAPH: separation, alignment and cohesion with the flockmates of a neighbourhood set by a distance
+// and an angle). The neighbourhood is the zones' model (Couzin, Krause, James, Ruxton and Franks 2002,
+// "Collective Memory and Spatial Sorting in Animal Groups", J. Theor. Biol. 218: three zones, repulsion
+// first, then orientation and attraction, and a blind volume behind), its radii in the fish's body
+// lengths; and each fish reads only its nearest `neighbours` (a fixed number rather than all within a
+// distance: Ballerini et al. 2008, "Interaction ruling animal collective behavior depends on
+// topological rather than metric distance", PNAS 105(4), measured six or seven in starling flocks).
+// Repulsion takes priority softly: the more a fish is crowded, the less it heeds the others' heading
+// and pull.
 //
-// Besides its neighbours, each fish is drawn toward its group's target (`SchoolTarget`: a point that
-// moves along the group's route, or by night to the group's place for the night, SeaMotion.ts; for a
-// kind that strings out, `stretch`, a run of the route about that point, each fish its own place
-// along it, so a stream bends with the route), only past the target's radius and the harder the
-// farther; leans to the target's heading there (`follow`), the school's common direction; keeps its
-// target's depth; keeps clear of the floor under it and round it (pushed away from where the floor
-// rises into its way, RING), off the coast (the island's signed distance: the
-// stone at the shore is no part of the floor) and under the surface; and flees a threat (`Threat`: a
-// passing predator) within its reach: away from it and to the side of its track, faster and turning
-// harder, so a school splits round the predator and closes behind it; or, for a kind that hides
-// (`hide`), down into its target's refuge (a reef). A fright (`alarm`) lasts a while after the
-// threat has passed (`calm`) and passes to a fish's neighbours, weakened (RELAY), so it runs
-// through the school ahead of the predator. A slow wander (a relaxed random heading) keeps a still
-// school alive. The steering is a weighted sum (`SchoolTuning`, per kind: the kinds differ by their
-// values alone), but for the repulsion's part back along the fish's heading, from the fish ahead,
-// which slows it instead (BRAKE: Reynolds' vehicle), so a fish crowding the one ahead slows rather
-// than turning hard one way and then the other. The fish turns toward the steering with a turn rate
-// of its own that eases toward it (TURN_LAG: critically damped, so the heading neither swings with
-// each step's change of neighbours and wander nor overshoots), at most its turn rate; a steering
-// weaker than one full term asks for a turn as much weaker, so one that nearly cancels out barely
-// turns the fish, and one behind it turns it about the way its turn has begun (ABOUT). Its speed
-// eases toward a cruise that hurries a fish left behind its target and slows one ahead, times the
-// target's pace (slower at rest). A fish that cannot hover (all but a hovering kind's, `School` `hovers`) never
-// swims slower than SWIM_LEAST of its cruise, and its turn rate falls with its speed under its
-// cruise, so it turns no tighter slow than at its cruise: a fish nearly still whose heading followed
-// its steering swung about on the spot, its body bent to the most at every swing. Its body bends to
-// its turn (the state's curvature, which SeaLife.ts draws as the bend): its yaw rate through two
-// stages of BEND_LAG, over its speed but never over less than its cruise, so the bend follows the
-// turns and not each step's small change of them (tools/island/verify-sea-life.mjs counts the
-// shivers as the frames draw them).
+// Besides its neighbours, each fish is drawn toward its group's target (`SchoolTarget`), leans to the
+// target's heading there (`follow`), the school's common direction; keeps its target's depth; keeps
+// clear of the floor, off the coast (the island's signed distance: the stone at the shore is no part of
+// the floor) and under the surface; and flees a threat (a passing predator) away from it and to the
+// side of its track, so a school splits round the predator and closes behind it; or, for a kind that
+// hides (`hide`), down into its target's refuge (a reef). A fright (`alarm`) lasts a while after the
+// threat has passed (`calm`) and passes to a fish's neighbours, weakened (RELAY), so it runs through
+// the school ahead of the predator. A slow wander keeps a still school alive. The steering is a
+// weighted sum, the kinds differing by their values alone (`SchoolTuning`), but for the repulsion from
+// the fish ahead, which slows it instead (BRAKE).
+//
+// A fish that cannot hover never swims slower than SWIM_LEAST of its cruise, and its turn rate falls
+// with its speed under its cruise: a fish nearly still whose heading followed its steering swung about
+// on the spot, its body bent to the most at every swing. tools/island/verify-sea-life.mjs counts such
+// shivers as the frames draw them.
 //
 // The step. Every fish reads the state the step starts from and writes the next one apart, so the
 // result does not depend on the order the fish are taken in; the neighbours come from a grid of the
-// school's own (cells of half the attraction's radius, sorted by cell and then by index), the
-// nearest kept by distance, then by index. The wander's randomness is an integer hash of the fish,
-// the step's number and the school's seed. Nothing reads a clock: a step is a step.
+// school's own, the nearest kept by distance, then by index. The wander's randomness is an integer hash
+// of the fish, the step's number and the school's seed. Nothing reads a clock: a step is a step.
 //
 // Where it runs (SeaMotion.ts): at RATE steps a second on a grid of the scene clock (each school's
 // offset by its share of a step, so the schools' steps spread over the frames), a frame taking the
-// steps it crosses and drawing between the last two. A start
-// (`start`) places each fish where its group's formation puts it at the start's time, with that
-// motion's velocity, and WARMUP steps run before the first frame drawn: a load and a scene jump
-// both start from the same place at the same step, so they draw the same frame. A school out of the
-// camera's sight takes its steps as `carry` instead (the whole school moved with its target, its
-// fish's places from it held), and steps on from there once back in sight.
+// steps it crosses and drawing between the last two. A start (`start`) places each fish where its
+// group's formation puts it at the start's time, with that motion's velocity, and WARMUP steps run
+// before the first frame drawn: a load and a scene jump both start from the same place at the same
+// step, so they draw the same frame. A school out of the camera's sight takes its steps as `carry`
+// instead.
 
-/** Steps a second. */
 export const RATE = 20;
 // a carried school (`carry`): the farthest its fish are held from its target, in its reach (its
 // radius times its spread, and the half run of a school that strings out), and the times a fish's
@@ -68,8 +50,7 @@ export const RATE = 20;
 const HOLD_MOST = 1.5, HOLD_IN = 3;
 /** The step (s). */
 export const STEP = 1 / RATE;
-/** The numbers a fish's state holds (`School.state`): x, y, z, vx, vy, vz, the stroke's phase, the
- * turn's curvature and the fright. */
+/** The numbers a fish's state holds (`cur`). */
 export const STRIDE = 9;
 
 const TAU = Math.PI * 2;
@@ -115,10 +96,8 @@ const ABOUT = 0.75 * Math.PI;
 // divided its small corrections by its small speed: its body whipped from one bend to the other
 // several times a second though its heading barely moved
 export const BEND_LAG = 0.15;
-// an angle wrapped to -pi .. pi
 const angle = ( a: number ) => a - TAU * Math.round( a / TAU );
 
-/** How a kind schools: its values alone distinguish it (SeaKinds.ts). */
 export interface SchoolTuning {
 	/** The zones' outer radii, in body lengths: repulsion, orientation, attraction. */
 	zones: readonly [ number, number, number ];
@@ -154,9 +133,7 @@ export interface SchoolTuning {
 	wary: number; calm: number;
 }
 
-/** What the fish of a school have under, over and beside them. */
 export interface SchoolWater {
-	/** The floor's height (m) at ( x, z ). */
 	floor( x: number, z: number ): number;
 	/** The signed distance from the coast (m, > 0 at sea) at ( x, z ): the island's outline, whose
 	 * stone the floor does not hold. */
@@ -178,7 +155,6 @@ export interface SchoolTarget {
 	half: number; lx: Float64Array; lz: Float64Array;
 }
 
-/** The points a target's run of the route holds. */
 export const LINE = 7;
 
 /** A predator passing: its place, its heading (unit, level) and its reach (m) inside which prey
@@ -207,9 +183,9 @@ export class School {
 	private readonly seed: number;
 	// the least share of its cruise a fish swims at (0 for a kind that hovers: SWIM_LEAST otherwise)
 	private readonly least: number;
-	// the state at the last step (`cur`) and the one before it (`prev`), STRIDE numbers a fish: x, y,
-	// z, vx, vy, vz, the stroke's phase (unwrapped), the turn's curvature (1/m, > 0 turning left seen
-	// from above) and the fright (0 .. 1)
+	// the state at the last step and the one before it, STRIDE numbers a fish: x, y, z, vx, vy, vz, the
+	// stroke's phase (unwrapped), the turn's curvature (1/m, > 0 turning left seen from above) and the
+	// fright (0 .. 1)
 	private cur: Float64Array;
 	private prev: Float64Array;
 	private next: Float64Array;
@@ -225,17 +201,15 @@ export class School {
 	private readonly spin: Float64Array;
 	// each fish's turn rate as its body bends to it: its yaw rate through BEND_LAG's first stage
 	private readonly bending: Float64Array;
-	// the grid: each cell's first item, the items sorted by cell
 	private cellStart = new Int32Array( 1 );
 	private readonly items: Int32Array;
 	private readonly cellOf: Int32Array;
 	// the nearest found for one fish: index and squared distance
 	private readonly nearI: Int32Array;
 	private readonly nearD: Float64Array;
-	/** The step the state is at. */
 	stepNumber = 0;
 
-	/** `hovers`: its fish can hold still (a reef fish hanging over its coral), so no least speed. */
+	/** `hovers`: its fish can hold still, so no least speed. */
 	constructor( fish: readonly SchoolFish[], tuning: SchoolTuning, seed: number, hovers = false ) {
 
 		this.n = fish.length;
@@ -293,8 +267,7 @@ export class School {
 
 	}
 
-	/** The last step's state of every fish (STRIDE numbers a fish: x, y, z, vx, vy, vz, phase, curve,
-	 * fright). */
+	/** The last step's state of every fish, STRIDE numbers each (laid out as `cur`). */
 	get state(): Float64Array {
 
 		return this.cur;
@@ -307,7 +280,6 @@ export class School {
 		const T = this.tuning, n = this.n, cur = this.cur, nxt = this.next, dt = STEP;
 		const k = ++ this.stepNumber;
 		const spread = target.spread;
-		// the grid's cell: half the attraction's radius at the school's mean length
 		let mean = 0;
 		for ( const f of this.fish ) mean += f.scale;
 		mean /= n;
@@ -331,7 +303,6 @@ export class School {
 				dx = target.hx; dy = 0; dz = target.hz; s = 0;
 
 			}
-			// the nearest, inside the attraction's radius and out of the blind cone
 			const L = F.scale * spread, rr = T.zones[ 0 ] * L, ro = T.zones[ 1 ] * L, ra = T.zones[ 2 ] * L;
 			const found = this.nearest( i, x, y, z, dx, dy, dz, ra, cosBlind, cell );
 			let rpx = 0, rpy = 0, rpz = 0, alx = 0, aly = 0, alz = 0, atx = 0, aty = 0, atz = 0, heard = 0;
@@ -359,16 +330,14 @@ export class School {
 			}
 			const crowd = Math.min( 1, Math.sqrt( rpx * rpx + rpy * rpy + rpz * rpz ) );
 			const heed = 1 - 0.75 * crowd;
-			// (the repulsion's part back along the heading, from the fish ahead, slows the fish (BRAKE)
-			// rather than turning it)
+			// the repulsion from the fish ahead slows the fish (BRAKE) rather than turning it
 			const back = Math.min( 0, rpx * dx + rpy * dy + rpz * dz );
 			rpx -= back * dx; rpy -= back * dy; rpz -= back * dz;
 			const al = Math.sqrt( alx * alx + aly * aly + alz * alz ) || 1, at = Math.sqrt( atx * atx + aty * aty + atz * atz ) || 1;
 			let ex = T.repel * rpx + heed * ( T.align * alx / al + T.attract * atx / at );
 			let ey = ( T.repel * rpy + heed * ( T.align * aly / al + T.attract * aty / at ) ) * T.flat;
 			let ez = T.repel * rpz + heed * ( T.align * alz / al + T.attract * atz / at );
-			// the threats: away and to the side of the predator's track (a hiding kind's share of it
-			// goes to the refuge instead, below)
+			// the threats (a hiding kind's share of it goes to the refuge instead, below)
 			let near = 0;
 			for ( const h of threats ) {
 
@@ -376,7 +345,6 @@ export class School {
 				const px = x - h.x, py = ( y - h.y ) * 0.5, pz = z - h.z, r = Math.sqrt( px * px + py * py + pz * pz );
 				if ( r >= reach ) continue;
 				const c = 1 - r / reach, w = T.flee * c * c * ( hides ? 1 - T.hide : 1 ), rl = r || 1e-6;
-				// the side of its track the fish is on: away across it
 				const side = px * h.hz - pz * h.hx >= 0 ? 1 : - 1;
 				ex += ( px / rl * 0.5 + h.hz * side ) * w;
 				ez += ( pz / rl * 0.5 - h.hx * side ) * w;
@@ -386,7 +354,6 @@ export class School {
 			}
 			// the fright: the threat's own, what is left of the last, or a neighbour's passed on
 			const fear = Math.max( near, cur[ o + 8 ] * calm, RELAY * heard );
-			// into the refuge, the faster the farther from it; the target and the floor let go
 			let rush = 1, held = 1;
 			if ( hides && fear > 0 ) {
 
@@ -450,7 +417,6 @@ export class School {
 				ex += gx / gl * w; ez += gz / gl * w;
 
 			}
-			// the wander: relaxed toward a fresh random heading
 			const wo = i * 3, u = T.renew, wn = this.wander;
 			wn[ wo ] += ( hash3i( i, k, this.seed ) * 2 - 1 - wn[ wo ] ) * u;
 			wn[ wo + 1 ] += ( hash3i( i, k, this.seed + 1 ) * 2 - 1 - wn[ wo + 1 ] ) * u;
@@ -462,14 +428,14 @@ export class School {
 			// quicker and harder when afraid); the pitch eased toward the steering's, at most the same
 			// rate, within its most
 			const el = Math.sqrt( ex * ex + ey * ey + ez * ez );
-			// (one that cannot hover: the turn rate times its speed's share of its cruise, under it)
+			// (one that cannot hover turns slower as it swims slower than its cruise)
 			const slow = this.least > 0 ? Math.min( 1, Math.max( s, this.least * F.cruise ) / Math.max( F.cruise, 1e-3 ) ) : 1;
 			const most = T.turn * ( 1 + 2 * fear ) * slow, lag = TURN_LAG / ( 1 + fear ), aim = 4 * lag;
 			let yaw = Math.atan2( dx, dz ), pitch = Math.asin( Math.max( - 1, Math.min( 1, dy ) ) ), spinTo = 0, pitchTo = pitch;
 			if ( el > 1e-6 ) {
 
-				// (a steering behind the fish turns it about the way its turn has begun: one about
-				// straight behind flipped from side to side with each step's change)
+				// (ABOUT: a steering about straight behind flipped from side to side with each step's
+				// change)
 				let a = ex * ex + ez * ez > 1e-12 ? angle( Math.atan2( ex, ez ) - yaw ) : 0;
 				if ( Math.abs( a ) > ABOUT && a * this.spin[ i ] < 0 ) a += TAU * Math.sign( this.spin[ i ] );
 				spinTo = Math.max( - most, Math.min( most, a / aim * Math.min( 1, el ) ) );
@@ -489,16 +455,15 @@ export class School {
 			const ds = want - s, up = T.accel * ( 1 + 4 * fear ) * dt;
 			s = Math.max( this.least * F.cruise, s + Math.max( - T.accel * dt, Math.min( up, ds ) ) );
 			vx = nx * s; vy = ny * s; vz = nz * s;
-			// the turn's curvature (seen from above, as SwimPath's), which the body bends to: the yaw rate
-			// through two stages of BEND_LAG, over the speed but never over less than the fish's cruise,
-			// so a slow fish bends as much as one turning as fast at its cruise
+			// the turn's curvature (seen from above, as SwimPath's), which the body bends to
+			// (BEND_LAG): over the speed but never over less than the fish's cruise, so a slow fish
+			// bends as much as one turning as fast at its cruise
 			const hl0 = Math.sqrt( dx * dx + dz * dz ) || 1e-6, hl1 = Math.sqrt( nx * nx + nz * nz ) || 1e-6;
 			const yawRate = Math.asin( Math.max( - 1, Math.min( 1, ( dx * nz - dz * nx ) / ( hl0 * hl1 ) ) ) ) / dt;
 			const ease = 1 - Math.exp( - dt / BEND_LAG );
 			this.bending[ i ] += ( yawRate - this.bending[ i ] ) * ease;
 			const turn = Math.max( - 2, Math.min( 2, this.bending[ i ] / Math.max( s, F.cruise, 1e-3 ) ) );
 			const curve = cur[ o + 7 ] + ( turn - cur[ o + 7 ] ) * ease;
-			// the stroke: its frequency follows the speed
 			const rate = Math.max( 0.5, Math.min( 2.5, s / Math.max( F.cruise, 1e-3 ) ) );
 			nxt[ o + 3 ] = vx; nxt[ o + 4 ] = vy; nxt[ o + 5 ] = vz;
 			nxt[ o + 6 ] = cur[ o + 6 ] + TAU * F.freq * rate * dt;
@@ -593,7 +558,6 @@ export class School {
 
 	}
 
-	// the grid's corner (m) and size (cells)
 	private gridX0 = 0;
 	private gridZ0 = 0;
 	private gridNX = 1;
