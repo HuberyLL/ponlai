@@ -17,23 +17,24 @@ import type { Landmark, Vec2, Villager, Wake } from './types.ts';
 //   only when their mind has told it again in its own words (mind.ts `growOld`). An islander whose
 //   agent has no mind to do so (agent.ts `retell`: the stand-in) keeps the last RECENT_STEPS.
 // - Its body decides again (`decides`, Wake `due`; asked by Sim.ts) for everything of the world it
-//   perceives, one rule for all: what it sees (someone landed or died, a building built, one that
-//   runs on a supply started, running low or stopped), what it hears (words said to it, and words
-//   it overheard: chat.ts), what everyone knows (while it is awake), what is handed to it; and of
-//   its own, what it was doing ended (done or not, not broken off for another), its body crossed a
-//   line (a state began or ended, a need fell to its critical line), its mind came back from
-//   thinking. The kinds kept and never asked about are named (KEPT_ONLY): what others do day to day
-//   with what is everyone's (put into or taken from a store, fuel put in, things brought to a site,
-//   a hand-over between others), the sky and the wind turning, someone coming back into sight, and
-//   what its own mind did, its words included. The
-//   player's words go to its mind instead (chat.ts). Nothing polls: beside these, a body with
-//   nothing under way is asked (Sim.ts `wake`).
+//   perceives, one rule for all: what it sees (someone landed or died, a building built, one that runs
+//   on a supply started, running low or stopped), what it hears (words said to it, and words it
+//   overheard: chat.ts), what everyone knows (while it is awake), what is handed to it; and of its own,
+//   what it was doing ended (done or not, not broken off for another), its body crossed a line (a state
+//   began or ended, a need fell to its critical line), its mind came back from thinking. The kinds kept
+//   and never asked about are named (KEPT_ONLY): what others do day to day with what is everyone's (put
+//   into or taken from a store, fuel put in, things brought to a site, a hand-over between others), the
+//   sky and the wind turning, someone coming back into sight or leaving a talk, and what its own mind
+//   did, its words included. The player's words go to its mind instead (chat.ts), and so do all words
+//   where the agent takes part in talks (talk.ts): whoever is in one has its body decide once it is out
+//   of it. Nothing polls: beside these, a body with nothing under way is asked (Sim.ts `wake`).
 //
 // How an event is perceived:
 //
 // - `self`: it is the islander's own (`who`): their body, what they were doing, what their mind did.
 // - `given`: they are the one something was handed to.
-// - `heard`: words said that they heard (the event names who: chat.ts).
+// - `heard`: words said that they heard, someone leaving the talk they are in (the event names who:
+//   chat.ts, talk.ts).
 // - `seen`: within SIGHT of where it happened.
 // - `sky`: by everyone awake, wherever they are: the sky and the wind turning.
 // - `known`: by everyone: what the player marks and sets out.
@@ -85,8 +86,8 @@ type Sense = 'self' | 'given' | 'heard' | 'seen' | 'sky' | 'known';
 
 /** The kinds kept without the body deciding (see the header): what others do day to day with what
  * is everyone's (`outcome`, a hand-over between others: `gave` seen), the weather, someone back in
- * sight, and what its own mind did (its own words: `decides`). */
-const KEPT_ONLY: ReadonlySet<SimEventKind> = new Set( [ 'outcome', 'sky', 'wind', 'returned', 'unsaid', 'planned', 'overran' ] );
+ * sight or gone from a talk, and what its own mind did (its own words: `decides`). */
+const KEPT_ONLY: ReadonlySet<SimEventKind> = new Set( [ 'outcome', 'sky', 'wind', 'returned', 'unsaid', 'left', 'planned', 'overran' ] );
 
 /** How each kind of event is perceived (see the header). A kind that reaches no islander is for the
  * player alone. */
@@ -99,6 +100,8 @@ const PERCEIVED: Readonly<Record<SimEventKind, readonly Sense[]>> = {
 	said: [ 'self', 'heard' ],
 	unsaid: [ 'self' ],
 	voided: [],
+	left: [ 'heard' ],
+	parted: [],
 	woke: [],
 	gave: [ 'self', 'given', 'seen' ],
 	placed: [ 'known' ],
@@ -159,7 +162,7 @@ function senseOf( sim: Sim, v: Villager, e: SimEvent ): Sense | null {
 		if ( sense === 'self' && 'who' in e && e.who === v.id ) return sense;
 		if ( sense === 'given' && ( e.kind === 'gave' || e.kind === 'returned' ) && e.to === v.id ) return sense;
 		if ( sense === 'known' || ( sense === 'sky' && isAware( v ) ) ) return sense;
-		if ( sense === 'heard' && e.kind === 'said' && e.heard.includes( v.id ) ) return sense;
+		if ( sense === 'heard' && ( e.kind === 'said' || e.kind === 'left' ) && e.heard.includes( v.id ) ) return sense;
 		if ( sense === 'seen' && isAware( v ) ) {
 
 			const p = placeOf( sim, e );

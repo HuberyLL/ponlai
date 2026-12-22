@@ -49,6 +49,11 @@ import type { Vendor, Write } from './Waking.ts';
 //   that mark is the one the vendor wrote then, and a day of more than twenty lines lies between
 //   the two. With the two at the end that is the four marks Anthropic allows. The vendors that
 //   keep beginnings unasked find the same beginning by themselves.
+// - In a talk (../sim/talk.ts) an islander reads the same page several times within a minute, with
+//   the lines said since after it: the whole page is then a beginning worth keeping, so for Anthropic
+//   the user's message is a block for each time it was read (`ends`), marked where it ends, in
+//   place of the mark LOOK_BACK before the last of `kept`, and where it ended the time before, in
+//   place of the settled ones'.
 //
 // It runs where the keys are: in node (a tool, or the development server that asks for the page:
 // Server.ts), never in the page, so the libraries it loads are among the
@@ -84,21 +89,25 @@ export function models( { keys, fetch }: { keys: Partial<Record<Vendor, string>>
 	const vendors = new Map<Vendor, ( model: string ) => LanguageModel>();
 	for ( const vendor of VENDORS ) if ( keys[ vendor ] ) vendors.set( vendor, make[ vendor ]( keys[ vendor ] ) );
 
-	return async ( { model, kept, settled, prompt, tools } ) => {
+	return async ( { model, kept, settled, prompt, tools, ends } ) => {
 
 		const named = parseModel( model ), of = named && vendors.get( named.vendor );
 		if ( ! named || ! of ) throw new ModelError( model, 401, named ? `there is no key for ${ named.vendor }` : 'a model is named vendor:name' );
 		const offered: ToolSet = {};
 		for ( const name in tools ) offered[ name ] = tool( { description: tools[ name ].description, inputSchema: jsonSchema( tools[ name ].schema ) } );
-		const marked = new Set( [ ...settled.map( ( blocks ) => blocks - 1 ), kept.length - 1 - LOOK_BACK, kept.length - 1 ] );
+		// (in a talk the page itself is read again, and where it ends is marked in place of the one before
+		// the last; from the second beat on, where it ended before too, in place of the settled ones)
+		const inBlocks = IN_BLOCKS.includes( named.vendor ), again = ends !== undefined && ends.length > 0;
+		const marked = new Set( [ ...again ? [] : settled.map( ( blocks ) => blocks - 1 ), ...ends ? [] : [ kept.length - 1 - LOOK_BACK ], kept.length - 1 ] );
+		const parts = ends && inBlocks ? [ 0, ...ends ].map( ( from, i ) => prompt.slice( from, ends[ i ] ) ).filter( Boolean ) : [];
 		// (his beginning: a block a message for the vendors told where to keep, one text for the others)
-		const first = IN_BLOCKS.includes( named.vendor ) ? kept.map( ( content, i ) => ( { role: 'system' as const, content, ...marked.has( i ) && KEPT } ) )
+		const first = inBlocks ? kept.map( ( content, i ) => ( { role: 'system' as const, content, ...marked.has( i ) && KEPT } ) )
 			: kept.length > 0 ? [ { role: 'system' as const, content: kept.join( '' ) } ] : [];
 		try {
 
 			const { toolCalls, text, usage, finishReason } = await generateText( {
 				model: of( named.model ), tools: offered, ...THINKING[ named.vendor ],
-				instructions: first, messages: [ { role: 'user', content: prompt } ],
+				instructions: first, messages: [ { role: 'user', content: parts.length > 0 ? parts.map( ( text, i ) => ( { type: 'text' as const, text, ...i >= parts.length - 2 && KEPT } ) ) : prompt } ],
 				maxOutputTokens: WRITES_MOST, maxRetries: 0, abortSignal: AbortSignal.timeout( PATIENCE ),
 			} );
 			if ( finishReason === 'error' || finishReason === 'length' && ! toolCalls.some( ( call ) => ! call.invalid ) ) throw new ModelError( model, null, 'the answer broke off' );

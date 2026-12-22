@@ -127,7 +127,8 @@ const FAULTS = [
 	[ 'lines', MEMORY, 'by.includes( me ) ? \'with\' : \'and\'', '\'and\'', /who built a building to its end/ ],
 	[ 'lines', MEMORY, 'had.left += d.left;', '', /a tree is felled, and two/ ],
 	[ 'lines', MEMORY, 'return [ t.say( \'did.took\', { took: t.number( item, n - d.left ) } ),', 'return [ t.say( \'did.took\', { took: t.number( item, n ) } ),', /left lying/ ],
-	[ 'lines', MEMORY, 'if ( d.left === n ) return [ t.say( `did.left.${ n === 1 ? \'one\' : \'all\' }` ) ];', '', /left lying/ ],
+	[ 'lines', MEMORY, '			if ( out ) return out;\n', '', /left lying/ ],
+	[ 'lines', MEMORY, 'if ( d.left === n ) return [ t.say( `did.beside.${ t.kindOf( d.e.args.place ) }.${ many }` ) || t.say( `did.left.${ many }` ) ];', '', /left lying/ ],
 	[ 'where', 'sim/Sim.ts', 'if ( landmark ) event.landmark = landmark;', '', /says where/ ],
 	[ 'where', 'sim/senses.ts', 'add( e.landmark?.place );', '', /told apart when it happened/ ],
 	[ 'where', 'sim/buildings.ts', 'if ( d <= range && d < least )', 'if ( d < least )', /out of sight of every building there is no landmark/ ],
@@ -149,7 +150,7 @@ const FAULTS = [
 	[ 'lines', MEMORY, '( isDone( e ) && ( this.t.isPerson( e.args.place ) || e.args.place === SEA ) )', 'isDone( e )', /walking is left out/ ],
 	[ 'lines', MEMORY, ' || e.args.place === SEA ) )', ' ) )', /down to the sea is told/ ],
 	[ 'strangers', MEMORY, '=> of.map( ( line ) => this.read( line ) )', '=> of.map( ( line ) => this.line( line.tick, line.what ) )', /a stranger in what happened/ ],
-	[ 'strangers', MEMORY, 'news: () => text( this.lines( last.rest ) ) };', 'news: ( ( told ) => () => told )( text( this.lines( last.rest ) ) ) };', /in the order the page is read/ ],
+	[ 'strangers', MEMORY, 'news: () => text( this.lines( [ ...last.own.filter( ( i ) => i >= from ), ...last.rest ].sort( ( a, b ) => a - b ) ) ) };', 'news: ( ( told ) => () => told )( text( this.lines( last.rest ) ) ) };', /in the order the page is read/ ],
 	[ 'strangers', 'sim/agent.ts', 'v.id === body.id || body.knownNames.includes( v.id )', 'v.id === body.id', /once he knows the name/ ],
 	[ 'lines', MEMORY, '[ /no longer marked|is not marked to/, \'unmarked\' ], ', '', /mark wiped off/ ],
 	[ 'lines', 'brain/Reading.ts', 'does === \'withdraw\' || this.frozen ? 2', 'does === \'withdraw\' ? 2', /whatever he holds/ ],
@@ -563,13 +564,13 @@ const parts = {
 				pick( 5, 3 ); said( w.id, 'x' ); pick( 4, 3 ); said( w.id, 'x' ); did( 'harvest', { way: 'gather', place: 'stone' }, { got: 3 } ); said( w.id, 'x' ); did( 'harvest', { way: 'gather', place: 'stone' }, { got: 1 } );
 				said( w.id, 'x' ); did( 'harvest', { way: 'fell', place: sim.resources.list.find( ( r ) => r.kind === 'bamboo' ).id }, { got: 6 } );
 
-			}, [ '我在灌木丛那儿捡了5根树枝，拿了3根，剩下2根留在了那儿的地上。', '小禾对我说：“x”', '我在灌木丛那儿捡了4根树枝，拿了3根，剩下1根留在了那儿的地上。', '小禾对我说：“x”', '我在石堆那儿捡了3块石头，都留在了那儿的地上。', '小禾对我说：“x”', '我在石堆那儿捡了1块石头，留在了那儿的地上。', '小禾对我说：“x”', '我在做了记号的那片竹林砍了6根竹竿，都留在了那儿的地上。' ],
-			[ 'I picked up 5 branches by the bushes, took 3, and left the other 2 on the ground there.', 'Ruth said to me, "x"', 'I picked up 4 branches by the bushes, took 3, and left the other one on the ground there.', 'Ruth said to me, "x"', 'I picked up 3 rocks from the rock pile and left them on the ground there.', 'Ruth said to me, "x"', 'I picked up a rock from the rock pile and left it on the ground there.', 'Ruth said to me, "x"', 'I cut 6 bamboo poles from the marked bamboo and left them on the ground there.' ] );
+			}, [ '我从灌木丛里找出了5根树枝，拿了3根，剩下2根留在了那儿的地上。', '小禾对我说：“x”', '我从灌木丛里找出了4根树枝，拿了3根，剩下1根留在了那儿的地上。', '小禾对我说：“x”', '我从石堆里搬出了3块石头，放在了旁边的地上。', '小禾对我说：“x”', '我从石堆里搬出了1块石头，放在了旁边的地上。', '小禾对我说：“x”', '我在做了记号的那片竹林砍了6根竹竿，都留在了那儿的地上。' ],
+			[ 'I gathered 5 branches from the bushes, took 3, and left the other 2 on the ground there.', 'Ruth said to me, "x"', 'I gathered 4 branches from the bushes, took 3, and left the other one on the ground there.', 'Ruth said to me, "x"', 'I pulled 3 rocks out of the rock pile and left them on the ground beside it.', 'Ruth said to me, "x"', 'I pulled a rock out of the rock pile and left it on the ground beside the pile.', 'Ruth said to me, "x"', 'I cut 6 bamboo poles from the marked bamboo and left them on the ground there.' ] );
 			reads( 'what stayed lying over several trips is added up', () => {
 
 				pick( 5, 3 ); pick( 4, 2 );
 
-			}, [ '我在灌木丛那儿捡了9根树枝，拿了5根，剩下4根留在了那儿的地上。' ], [ 'I picked up 9 branches by the bushes, took 5, and left the other 4 on the ground there.' ] );
+			}, [ '我从灌木丛里找出了9根树枝，拿了5根，剩下4根留在了那儿的地上。' ], [ 'I gathered 9 branches from the bushes, took 5, and left the other 4 on the ground there.' ] );
 			reads( 'who built a building to its end: he, he with another, the others; the work that ended so is no line', () => {
 
 				at = day( 5, 7.5 ); did( 'construct', { place: chest } ); said( w.id, 'x' ); at = day( 5, 8 );
@@ -584,8 +585,8 @@ const parts = {
 
 				cleared( 'pine', 'fell', w.id ); cleared( 'pine', 'fell', v.id ); cleared( 'bamboo', 'fell', w.id ); cleared( 'shrub', 'gather', w.id ); cleared( 'palm', 'gather', w.id ); cleared( 'stone', 'gather', w.id ); cleared( 'shrub', 'gather', v.id );
 
-			}, [ '小禾把做了记号的那棵松树砍倒了，木头留在了树倒的地方。', '小禾把做了记号的那片竹林砍完了。', '小禾把做了记号的那片灌木丛的树枝捡完了。', '小禾把做了记号的那棵椰子树上的椰子摘完了。', '小禾把床附近那堆做了记号的石头捡完了。', '做了记号的那片灌木丛捡光了。' ],
-			[ 'Ruth cut down the marked pine tree and left the logs where it fell.', 'Ruth finished cutting the marked bamboo.', 'Ruth finished picking up the branches from the marked bushes.', 'Ruth finished picking the coconuts from the marked coconut tree.', 'Ruth finished picking up the rocks from the marked rock pile near the bed.', 'The marked bushes had no branches left.' ] );
+			}, [ '小禾把做了记号的那棵松树砍倒了，木头留在了树倒的地方。', '小禾把做了记号的那片竹林砍完了。', '小禾把做了记号的那片灌木丛的树枝捡完了。', '小禾把做了记号的那棵椰子树上的椰子摘完了。', '小禾把床附近那堆做了记号的石头搬完了，都放在了旁边的地上。', '做了记号的那片灌木丛捡光了。' ],
+			[ 'Ruth cut down the marked pine tree and left the logs where it fell.', 'Ruth finished cutting the marked bamboo.', 'Ruth finished picking up the branches from the marked bushes.', 'Ruth finished picking the coconuts from the marked coconut tree.', 'Ruth finished pulling the rocks out of the marked rock pile near the bed and left them on the ground beside it.', 'The marked bushes had no branches left.' ] );
 			reads( 'he slept: told when he fell asleep, before what happened meanwhile', () => {
 
 				at = day( 5, 23 ); tell( v, { kind: 'state', who: v.id, state: 'chilled', on: true } ); at = day( 6, 5 ); did( 'doze', { place: bed }, { since: day( 5, 22 ) } );
@@ -657,6 +658,8 @@ const parts = {
 			reads( 'where the one he went over to was', () => did( 'approach', { place: w.id } ), [ '我去了小禾那儿，她在火堆旁边。' ], [ 'I went over to Ruth, who was by the campfire.' ] );
 			reads( 'how far he followed someone', () => did( 'trail', { place: w.id } ), [ '我跟着小禾走了一段，走到了火堆旁边。' ], [ 'I followed Ruth for a while, as far as the campfire.' ] );
 			reads( 'where what he took from grows', () => did( 'harvest', { way: 'gather', place: shrub.id }, { got: 5, changed: { branch: 5 } } ), [ '我在火堆旁边的灌木丛那儿捡了5根树枝。' ], [ 'I picked up 5 branches from the bushes by the campfire.' ] );
+			reads( 'where the bushes are that he got branches out of and left them by', () => did( 'harvest', { way: 'gather', place: shrub.id }, { got: 4 } ), [ '我从火堆旁边的灌木丛里找出了4根树枝，都留在了那儿的地上。' ], [ 'I gathered 4 branches from the bushes by the campfire and left them on the ground there.' ] );
+			reads( 'where the rock pile is that he pulled rocks out of', () => did( 'harvest', { way: 'gather', place: of( 'stone' ).id }, { got: 3, landmark: { place: fire.id, close: true } } ), [ '我从火堆旁边的石堆里搬出了3块石头，放在了旁边的地上。' ], [ 'I pulled 3 rocks out of the rock pile by the campfire and left them on the ground beside it.' ] );
 			reads( 'where the site he brought something to is', () => did( 'deliver', { place: bed.id, item: 'log' }, { changed: { log: - 1 } } ), [ '我把1根木头搬到了火堆旁边要搭床的地方。' ], [ 'I carried a log to the spot marked for the bed, by the campfire.' ] );
 			reads( 'one sentence names a landmark once', () => {
 

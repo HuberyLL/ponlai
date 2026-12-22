@@ -80,10 +80,12 @@ function oneOf( sim: Sim, id: string | undefined, building: ( kind: string ) => 
 
 }
 
-/** What an islander is doing, in a few words: what it set out to do, else the action under way,
- * walking, thinking or resting. */
+/** What an islander is doing, in a few words: talking, where it stands in a talk with nothing in
+ * hand (sim/talk.ts), else what it set out to do, else the action under way, walking, thinking or
+ * resting. */
 export function doingWords( sim: Sim, v: Villager, building: ( kind: string ) => string ): string {
 
+	if ( sim.talks.has( v.id ) && v.action?.call.tool !== 'do' ) return t( 'doing.talk' );
 	if ( v.activity ) return activityWords( sim, v.activity, building );
 	// an action from outside any activity (the debug panel's, the console's)
 	const call = v.action?.call, args = ( call?.args ?? {} ) as Record<string, unknown>, place = placeName( sim, args.place, building );

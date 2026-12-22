@@ -35,7 +35,7 @@ import type { Telling } from './Reading.ts';
 //   one names it once.
 // - What a take from the land left lying is said, whenever not all of it went into his hands
 //   (`left`): what is heavy all stays where it was taken (sim/work.ts), and a full bag leaves the
-//   rest.
+//   rest. What stayed he got out of the rock pile or the bushes; that he picked it up is not said.
 // - One thing that happened is one line: who built a building to its end reads that he did
 //   (`built`), and the work that ended so is no line of its own; a tree he felled himself is not
 //   told again as the marked tree being down.
@@ -138,12 +138,21 @@ export class Remembering {
 
 	/** the days grown old as he retold them, and what he remembers since, a line each: what he had
 	 * read when he last thought (`memory`, with the day each line tells of: `days`), and what came
-	 * since (`news`: told once all that stands before it on the page is) */
-	remembered(): { earlier: string; memory: string[]; days: number[]; news: () => string[] } {
+	 * since (`news`: told once all that stands before it on the page is), the last `inTalk` of what he
+	 * remembers in any case, his own words that began the talk among them */
+	remembered( inTalk = 0 ): { earlier: string; memory: string[]; days: number[]; news: () => string[] } {
 
 		const chapters = this.chapters(), last = chapters.at( - 1 )!, text = ( of: readonly Line[] ) => of.map( ( line ) => this.read( line ) );
-		const memory = [ ...chapters.slice( 0, - 1 ).flatMap( ( c ) => this.linesOf( c ) ), ...this.lines( last.own ) ];
-		return { earlier: this.earlier(), memory: text( memory ), days: memory.map( ( line ) => this.t.timeAt( line.tick ).day ), news: () => text( this.lines( last.rest ) ) };
+		const from = this.recent.length - inTalk, memory = [ ...chapters.slice( 0, - 1 ).flatMap( ( c ) => this.linesOf( c ) ), ...this.lines( last.own.filter( ( i ) => i < from ) ) ];
+		return { earlier: this.earlier(), memory: text( memory ), days: memory.map( ( line ) => this.t.timeAt( line.tick ).day ), news: () => text( this.lines( [ ...last.own.filter( ( i ) => i >= from ), ...last.rest ].sort( ( a, b ) => a - b ) ) ) };
+
+	}
+
+	/** the last `n` things that happened to him, a line each or several together: what has come in a
+	 * talk since he was last asked in it */
+	latest( n: number ): string[] {
+
+		return this.lines( this.recent.map( ( _, i ) => i ).slice( this.recent.length - n ) ).map( ( line ) => this.read( line ) );
 
 	}
 
@@ -470,7 +479,8 @@ export class Remembering {
 		if ( d.e.does !== 'harvest' || n === 0 ) return [];
 		if ( this.isFelling( d.e ) ) return [ t.say( d.left === n ? `did.logsLeft.${ d.times > 1 ? 'trees' : n === 1 ? 'one' : 'all' }` : 'did.got', { items: t.some( d.items ) } ) ];
 		if ( d.left === 0 ) return [];
-		if ( d.left === n ) return [ t.say( `did.left.${ n === 1 ? 'one' : 'all' }` ) ];
+		const many = n === 1 ? 'one' : 'all';
+		if ( d.left === n ) return [ t.say( `did.beside.${ t.kindOf( d.e.args.place ) }.${ many }` ) || t.say( `did.left.${ many }` ) ];
 		return [ t.say( 'did.took', { took: t.number( item, n - d.left ) } ), t.say( 'did.leftOver', { count: d.left, left: t.number( item, d.left ) } ) ];
 
 	}
@@ -490,6 +500,9 @@ export class Remembering {
 			const asked = does === 'harvest' && yieldOf( kind, args.way )?.own === false;
 			const values = { ...t.makes( place ), place: ! asked ? t.thing( place ) : where ? t.grows( kind, where, true ) : t.marked( kind ), items: t.some( items ), count: this.isFelling( d.e ) ? d.times : n, hours: t.say( 'hours', { count: hours } ), ...where };
 			// (whom he went over to is there, he or she; whom he followed, as far as there)
+			// (what stayed lying there he did not pick up, though he got it out)
+			const out = does === 'harvest' && d.left > 0 && t.say( `${ row }${ where ? 'At' : '' }.out.${ kind }`, values );
+			if ( out ) return out;
 			const there = where && t.say( `${ row }At.${ does }${ does === 'approach' ? `.${ this.p.people[ place ].sex }` : does === 'trail' ? `.${ landmark!.close ? 'close' : 'near' }` : how }`, values );
 			return there || t.say( `${ row }.${ does }${ how }`, values ) || t.say( `${ row }.${ does }.other`, values ) || t.act( 'can', does, args );
 
@@ -519,6 +532,7 @@ export class Remembering {
 
 			case 'said': return this.spoken( e );
 			case 'unsaid': return t.say( `said.unsaid.${ e.to.length > 1 ? 'many' : this.p.people[ e.to[ 0 ] ]?.sex ?? 'called' }`, { names: this.names( e.to, e.called ), words: e.words } );
+			case 'left': return t.say( 'happened.left', { who: t.person( e.who ) } );
 			case 'state': return t.say( `state.${ e.state }.${ e.on ? 'on' : 'off' }` );
 			case 'landed': return e.who === me ? '' : t.say( 'happened.landed', { who: t.person( e.who ) } );
 			case 'returned': return t.say( 'happened.back', { who: t.person( e.who ) } );

@@ -43,7 +43,7 @@
 // `--help`), verify-three-internals and verify-kit (tools/repo/),
 // tools/verify-no-binaries.mjs (every file in the index), verify-licences (REUSE and the notices'
 // SPDX tags; it needs uv), verify-skill-links and verify-translations (tools/repo/), the game's
-// verify-game, verify-agent, verify-chat, verify-brain, verify-live-minds, verify-save,
+// verify-game, verify-agent, verify-chat, verify-talk, verify-brain, verify-live-minds, verify-save,
 // verify-islanders, verify-sleep, verify-memory, verify-weather-rules, verify-items, verify-invariants, verify-building,
 // verify-explanations, verify-gathering and verify-felling (each on the page's world, and on seed 2 small in a run of its
 // own), verify-supply, verify-gait, the world's names
@@ -169,6 +169,7 @@ const cheap = [
 	[ 'verify-game', node( 'game/verify-game.mjs' ) ],
 	[ 'verify-agent', node( 'game/verify-agent.mjs' ) ],
 	[ 'verify-chat', node( 'game/verify-chat.mjs' ) ],
+	[ 'verify-talk', node( 'game/verify-talk.mjs' ) ],
 	[ 'verify-brain', node( 'game/verify-brain.mjs' ) ],
 	[ 'verify-live-minds', node( 'game/verify-live-minds.mjs' ) ],
 	[ 'verify-save', node( 'game/verify-save.mjs' ) ],

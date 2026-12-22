@@ -13,6 +13,8 @@ import { direction, distance, planar } from './maths.ts';
 import { growOld, retoldRefusal } from './mind.ts';
 import { isAware, landmarkOf, namesOf, perceiveEvent, seePeople, seeStores } from './senses.ts';
 import { EARSHOT, newChats, stepChat } from './chat.ts';
+import { Talks, isTalkedOut } from './talk.ts';
+import type { InTalk } from './talk.ts';
 import { obstructPlaces } from './places.ts';
 import { dropAll } from './piles.ts';
 import { bagOf, weightOf } from './items.ts';
@@ -60,23 +62,23 @@ import './content/index.ts';
 // after the work itself (`emitResult`): whoever did it is done with it first, whoever built with them
 // too, so they remember the doing before what came of it.
 //
-// Each tick: the weather turns if its turn has come (weather.ts; the sky or the wind shown changing
-// is an event), what was taken from the land grows back where its time has come (resources.ts), the
-// needs fall (those something on the world answers: needs.ts `answeredNeeds`) and the body
-// temperature moves in the air where each body stands (warmth.ts), its health is harmed by the
-// states its body is in or recovers (health.ts), it walks a step (at its walking speed:
-// abilities.ts) and its action advances (once its condition held: actions.ts), then the next step
-// of what it set out to do begins (activities.ts). The player's words held are delivered once the
-// player is quiet (chat.ts). Those whose health ran out and those who reached their lifespan die
-// (life.ts; what they were doing ends interrupted, their cause of death recorded), then the
-// questions that are due are put to the agent (`wake`): what to do next, and what to think, each in
-// flight by itself (senses.ts says what has them asked), as is what grew old in a memory that is
-// full, told again (`retell`). An agent that answers at once (the stand-in) acts within the tick,
-// so a game with it is deterministic for a seed; a slow one acts when it answers, through the same
-// entrance (agent.ts `act`), which refuses the answer of an islander who died meanwhile. Last, the
-// states each body is in are found again (states.ts: one starting or ending is an event and works
-// the abilities out again), as they are after an answer or the debug panel changes a body between
-// ticks: between ticks an islander's states are always its body's.
+// Each tick: the weather turns if its turn has come (weather.ts; the sky or the wind shown changing is
+// an event), what was taken from the land grows back where its time has come (resources.ts), the needs
+// fall (those something on the world answers: needs.ts `answeredNeeds`) and the body temperature moves
+// in the air where each body stands (warmth.ts), its health is harmed by the states its body is in or
+// recovers (health.ts), it walks a step (at its walking speed: abilities.ts) and its action advances
+// (once its condition held: actions.ts), then the next step of what it set out to do begins
+// (activities.ts). The player's words held are delivered once the player is quiet (chat.ts). Those
+// whose health ran out and those who reached their lifespan die (life.ts; what they were doing ends
+// interrupted, their cause of death recorded), then the questions that are due are put to the agent
+// (`wake`): what to do next, and what to think, each in flight by itself (senses.ts says what has them
+// asked), as is what grew old in a memory that is full, told again (`retell`), and what those in a talk
+// say to each other (talk.ts). An agent that answers at once (the stand-in) acts within the tick, so a
+// game with it is deterministic for a seed; a slow one acts when it answers, through the same entrance
+// (agent.ts `act`), which refuses the answer of an islander who died meanwhile. Last, the states each
+// body is in are found again (states.ts: one starting or ending is an event and works the abilities out
+// again), as they are after an answer or the debug panel changes a body between ticks: between ticks an
+// islander's states are always its body's.
 //
 // A new game starts with three grown islanders: a man, a woman and one of either, each 20 to 35
 // years old, from the seed. An islander who dies leaves the roll for the list of the dead
@@ -118,6 +120,9 @@ const ASK_AGAIN = 60;
  * (game seconds: a minute on screen), the usual capped exponential backoff */
 const ASK_AGAIN_MOST = 3600;
 
+// why a mind's answer is as good as none
+const notCalls = ( answer: unknown ) => Array.isArray( answer ) ? null : 'an answer is a list of tool calls';
+
 export class Sim {
 
 	readonly state: SimState;
@@ -140,12 +145,15 @@ export class Sim {
 	 * `typing`), and it runs out by itself (chat.ts TYPING_HOLD); not saved */
 	typing = 0;
 	private carry = 0;
-	/** the questions in flight, what they do, what they think and what they tell again, each with the
-	 * agent it was put to: one put to an agent since replaced counts no more, and its answer is
-	 * dropped */
+	/** the questions in flight, what they do, what they think, what they tell again and what they do in
+	 * a talk, each with the agent it was put to: one put to an agent since replaced counts no more, and
+	 * its answer is dropped */
 	private readonly asking = new Map<EntityId, Agent>();
 	private readonly minding = new Map<EntityId, Agent>();
 	private readonly retelling = new Map<EntityId, Agent>();
+	private readonly talking = new Map<EntityId, Agent>();
+	/** the talks under way (talk.ts), not saved */
+	readonly talks = new Talks( this );
 	/** what happened since the session last took it, in order */
 	private events: SimEvent[] = [];
 	/** what the work of this tick brought about, until all of it is done; null outside a tick's work */
@@ -520,7 +528,8 @@ export class Sim {
 	private walk( v: Villager ): void {
 
 		const path = v.path;
-		if ( ! path ) return;
+		// (whoever is in a talk stands: talk.ts)
+		if ( ! path || this.talks.has( v.id ) ) return;
 		let left = this.walkSpeed( v );
 		while ( left > 0 && path.length > 0 ) {
 
@@ -559,11 +568,11 @@ export class Sim {
 
 	/** Every question that is to be put now, put: to the minds first (`wakeMinds`); then to each
 	 * islander's agent, what to do next when something happened to it or round it that has it decide
-	 * (senses.ts) or it has nothing under way, never while its mind thinks. A body whose mind
-	 * waits for its turn, or to be asked again after it failed, decides as ever, by the plan it
-	 * has. A question written as put but not in flight is one a
-	 * loaded game takes up again. An islander moved from outside (an action or a walk that belongs to
-	 * no activity) is asked once that is over. */
+	 * (senses.ts) or it has nothing under way, never while its mind thinks or it is in a talk
+	 * (talk.ts). A body whose mind waits for its turn, or to be asked again after it failed, decides as
+	 * ever, by the plan it has. A question written as put but not in flight is one a loaded game takes
+	 * up again. An islander moved from outside (an action or a walk that belongs to no activity) is
+	 * asked once that is over. */
 	wake(): void {
 
 		this.wakeMinds();
@@ -572,7 +581,7 @@ export class Sim {
 
 			const { due, asked, after } = v.wake, idle = ! v.action && ! v.path;
 			// (a body whose mind thinks decides nothing new: it goes on, or waits where it is)
-			if ( this.thinking( v.id ) ) continue;
+			if ( this.thinking( v.id ) || this.talks.has( v.id ) ) continue;
 			if ( ( due || asked || ( idle && ! v.activity ) ) && ( idle || v.activity ) && tick >= after ) this.ask( v.id );
 
 		}
@@ -597,16 +606,18 @@ export class Sim {
 	}
 
 	/** The minds that are waiting for their turn to think, in the order they will have it: those the
-	 * player spoke to first, then the one that has waited longer (Wake `since`); none asleep. */
+	 * player spoke to first, then the one that has waited longer (Wake `since`); none asleep, none in a
+	 * talk (talk.ts), whose turn comes once it is out of it. */
 	waiting(): Villager[] {
 
 		const later = ( v: Villager ) => v.wake.mind.includes( 'spoken-to' ) ? 0 : 1;
-		return this.state.villagers.filter( ( v ) => ! this.thinking( v.id ) && this.minds( v ) && isAware( v ) ).sort( ( a, b ) => later( a ) - later( b ) || a.wake.since - b.wake.since );
+		return this.state.villagers.filter( ( v ) => ! this.thinking( v.id ) && ! this.talks.has( v.id ) && this.minds( v ) && isAware( v ) ).sort( ( a, b ) => later( a ) - later( b ) || a.wake.since - b.wake.since );
 
 	}
 
-	/** The minds' questions alone (the player's words are heard while the game is paused too): one
-	 * mind at a time thinks among islanders who hear each other (within chat.ts EARSHOT, where they
+	/** The minds' questions alone (the player's words are heard while the game is paused too): the
+	 * talks' first (talk.ts `step`), then those of the minds that think by themselves, of which one at
+	 * a time thinks among islanders who hear each other (within chat.ts EARSHOT, where they
 	 * stand now), so the next hears what the one before said; those waiting have their turn in order
 	 * (`waiting`), each once nobody in its earshot is thinking. One who fell asleep waiting leaves
 	 * the queue: what it was to think over stays among what happened, and its body decides once it
@@ -614,6 +625,7 @@ export class Sim {
 	wakeMinds(): void {
 
 		for ( const v of this.state.villagers ) if ( v.wake.mind.length > 0 && ! isAware( v ) ) v.wake.mind = [];
+		this.talks.step();
 		const busy = this.state.villagers.filter( ( v ) => this.thinking( v.id ) );
 		for ( const v of this.waiting() ) {
 
@@ -649,9 +661,9 @@ export class Sim {
 
 			const { id: chosen, mind } = ( typeof answer === 'object' && answer !== null ? answer : {} ) as Choosing;
 			v.wake.asked = false;
-			// (an answer that lands while the mind thinks, begun since it was asked, is dropped: the body
-			// decides again when the mind comes back, from what it then holds)
-			if ( this.thinking( id ) ) return null;
+			// (an answer that lands while the mind thinks or is in a talk, begun since it was asked, is
+			// dropped: the body decides again when the mind comes back, from what it then holds)
+			if ( this.thinking( id ) || this.talks.has( id ) ) return null;
 			const result = chosen === undefined ? null : act( this, id, [ { tool: 'choose', args: { id: chosen } } ] )[ 0 ];
 			// (a body that chose to think waits for its turn to write, going on with what it had in hand:
 			// `waiting`; one asleep, woken by something that had it decide, wakes up to think)
@@ -691,7 +703,8 @@ export class Sim {
 	/** Ask an islander's mind (agent.ts Agent `think`), told why (Wake `mind`). Words said to it
 	 * while it thinks (by an islander, or the player; words it only overheard do not count) drop the
 	 * answer (`voided`), and the mind is asked again with them, for the same reasons, where it stood
-	 * in the queue. A question that failed is put again after ASK_AGAIN game seconds, twice as long
+	 * in the queue. What it says when all it was asked for is that a talk is over is not said (talk.ts).
+	 * A question that failed is put again after ASK_AGAIN game seconds, twice as long
 	 * after each failure in a row up to ASK_AGAIN_MOST; only the first failure of a run is an event,
 	 * so a mind that keeps failing does not fill what the islander remembers. Resolves to its calls'
 	 * results; null when there is no mind to ask, or it is in flight. */
@@ -724,22 +737,44 @@ export class Sim {
 			wake.failures = 0;
 			// (that it thought is something it remembers, whatever came of it: else it would want to again)
 			if ( this.villager( id ) ) this.emit( { kind: 'thought', tick, who: id, unread: unread() } );
-			const results = act( this, id, calls, 'mind' );
+			const results = act( this, id, isTalkedOut( why ) ? calls.filter( ( call ) => call?.tool !== 'speak' ) : calls, 'mind' );
 			this.retell( id );
 			return results;
 
 		}, () => {
 
 			// (what the body asked for is dropped, and that the mind came back empty is told: the body goes
-			// on as it meant to; the player's words wait to be thought over again)
-			wake.mind = [ ...new Set( [ ...why.filter( ( w ) => w === 'spoken-to' ), ...wake.mind ] ) ];
+			// on as it meant to; the player's words, and those of a talk, wait to be thought over again)
+			wake.mind = [ ...new Set( [ ...why.filter( ( w ) => w !== 'think' ), ...wake.mind ] ) ];
 			wake.thinking = [];
 			wake.since = since;
-			wake.mindAfter = this.state.systems.clock.tick + Math.min( ASK_AGAIN * ( 1 << Math.min( wake.failures, 8 ) ), ASK_AGAIN_MOST );
-			if ( wake.failures ++ === 0 && this.villager( id ) ) this.emit( { kind: 'thought', tick: this.state.systems.clock.tick, who: id, unread: unread(), failed: true } );
+			if ( this.backOff( wake ) === 0 && this.villager( id ) ) this.emit( { kind: 'thought', tick: this.state.systems.clock.tick, who: id, unread: unread(), failed: true } );
 			return [];
 
-		}, ( answer ) => Array.isArray( answer ) ? null : 'an answer is a list of tool calls' );
+		}, notCalls );
+
+	}
+
+	/** Ask an islander's mind what it does in a talk (talk.ts), whose rules act on the answer: a list
+	 * of calls (agent.ts Agent `talk`), or null: one that gave no answer said nothing, and thinks by
+	 * itself only after a while, as after a thought that failed. */
+	askInTalk( v: Villager, agent: Agent, talk: InTalk, answered: ( calls: ToolCall[] | null ) => void ): void {
+
+		this.question<ToolCall[], void>( agent, this.talking, v.id, 'talk', () => agent.talk!( perceive( this, v ), v.id, talk ), answered, () => {
+
+			this.backOff( v.wake );
+			answered( null );
+
+		}, notCalls );
+
+	}
+
+	// a mind that gave no answer is asked again later, twice as long after each failure in a row; how
+	// many there were before this one
+	private backOff( wake: Villager[ 'wake' ] ): number {
+
+		wake.mindAfter = this.state.systems.clock.tick + Math.min( ASK_AGAIN * ( 1 << Math.min( wake.failures, 8 ) ), ASK_AGAIN_MOST );
+		return wake.failures ++;
 
 	}
 
@@ -774,7 +809,7 @@ export class Sim {
 
 	// a question put to an agent, its answer acted on when it comes; `flight`: its line's in flight;
 	// `unusable`: why an answer is as good as none, so what was asked for stands
-	private question<A, R>( agent: Agent, flight: Map<EntityId, Agent>, id: EntityId, line: 'choice' | 'mind' | 'retell', pose: () => A | Promise<A>, answered: ( answer: A ) => R, failed: () => R, unusable: ( answer: unknown ) => string | null = () => null ): Promise<R | null> {
+	private question<A, R>( agent: Agent, flight: Map<EntityId, Agent>, id: EntityId, line: 'choice' | 'mind' | 'retell' | 'talk', pose: () => A | Promise<A>, answered: ( answer: A ) => R, failed: () => R, unusable: ( answer: unknown ) => string | null = () => null ): Promise<R | null> {
 
 		const act = ( answer: A ) => {
 

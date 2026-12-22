@@ -31,16 +31,17 @@ import type { ActionResult, ActivityState, Items, Villager } from './types.ts';
 // they are now: an answer that comes late to something that can no longer be done is refused. The
 // action under way ends interrupted and the new one begins.
 //
-// Carrying out (`stepActivity`, each tick the islander stands idle at one): the kind's `step` says
-// what comes next from where the world truly stands, so a chest believed full and found empty is
-// found out there. One step a tick runs, and an action whose last step is done at once ends with it,
-// before what came of it is told (Sim.ts `emitResult`). One that could not be done is asked about
-// once more: a step that then differs gets round it, the same one again, or MISSES in a row, ends
-// the action as could not be done, with the step's reason. An action ends done, failed or
-// interrupted, each an event (events.ts `finished`, with what came into the bag and went out of it,
-// and when it began); its state is the islander's (Villager.activity), saved, so a loaded game goes
-// on with it. One over in an instant (a thing put down) has the next asked for only PACE game
-// seconds after it began, so an agent that picks such things without end is not asked without end.
+// Carrying out (`stepActivity`, each tick the islander stands idle at one): the kind's `step` says what
+// comes next from where the world truly stands, so a chest believed full and found empty is found out
+// there. One step a tick runs, and an action whose last step is done at once ends with it, before what
+// came of it is told (Sim.ts `emitResult`). One that could not be done is asked about once more: a step
+// that then differs gets round it, the same one again, or MISSES in a row, ends the action as could not
+// be done, with the step's reason. An action ends done, failed or interrupted, each an event (events.ts
+// `finished`, with what came into the bag and went out of it, and when it began); its state is the
+// islander's (Villager.activity), saved, so a loaded game goes on with it. Whoever is in a talk begins
+// no next step until it is out of it (talk.ts); an action whose last step is done ends all the same.
+// One over in an instant (a thing put down) has the next asked for only PACE game seconds after it
+// began, so an agent that picks such things without end is not asked without end.
 
 /** the least time from setting out on one thing to being asked for the next (game seconds: a second
  * on screen) */
@@ -167,8 +168,8 @@ export function interruptActivity( sim: Sim, body: Villager, reason: string ): v
 /** The next step of the action under way, while no action of it runs (see the header). */
 export function stepActivity( sim: Sim, body: Villager ): void {
 
-	const doing = body.activity;
-	if ( ! doing || body.action || body.path ) return;
+	const doing = body.activity, held = sim.talks.has( body.id );
+	if ( ! doing || body.action || body.path || ( held && doing.ran && ! body.last!.result.ok ) ) return;
 	const hurdle = settle( body, doing );
 	let step: ActivityStep = activityDef( doing.does )!.step( sim, body, doing );
 	if ( ! ( 'end' in step ) && hurdle !== null && ( doing.misses >= MISSES || JSON.stringify( step ) === JSON.stringify( body.last!.call ) ) ) step = { end: 'failed', reason: hurdle };
@@ -178,6 +179,7 @@ export function stepActivity( sim: Sim, body: Villager ): void {
 		return;
 
 	}
+	if ( held ) return;
 
 	doing.ran = true;
 	const result = run( sim, body, step.tool, ACTIONS.get( step.tool )!, step.args as never );

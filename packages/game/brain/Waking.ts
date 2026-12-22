@@ -62,8 +62,10 @@ export interface ToolText { description: string; schema: Record<string, unknown>
  * nothing in `kept`, the question is `prompt` alone. All of it is his page: there is no word of
  * ours before it. The last of `kept` tells of today and yesterday by those words, which a new day
  * rewrites: `settled` says how many of its first blocks no day rewrites any more, and before that
- * how many of them were so the day before, from the fewest (none for a `kept` of nothing). */
-export interface WriteRequest { model: string; tools: Record<string, ToolText>; kept: string[]; settled: number[]; prompt: string }
+ * how many of them were so the day before, from the fewest (none for a `kept` of nothing). In a
+ * talk the `prompt` only grows too: `ends` says where it ended each time it was read before, in
+ * characters from its start. */
+export interface WriteRequest { model: string; tools: Record<string, ToolText>; kept: string[]; settled: number[]; prompt: string; ends?: number[] }
 
 /** What came of a waking: the tools he used in order, what he wrote beside them, what it took. */
 export interface Written {

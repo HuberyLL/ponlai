@@ -28,14 +28,17 @@ import type { EntityId, Member, SimSystems, Villager } from './types.ts';
 //   since the last of them, then said together (`stepChat`), so words written in a row are heard in
 //   one go. Someone asleep hears nothing, then or on waking. A
 //   word without words is a nudge.
-// - What happens next is each one's own: an islander spoken to has its body decide (senses.ts),
-//   one who only overheard too, and the body may choose to think; one the player spoke to has its
-//   mind asked at once (Wake `mind`, `spoken-to`), those one line of the player's speaks to
-//   together in an order drawn (one without a mind has its body decide). Who thinks when, one at a time among those who hear each other, is
-//   Sim.ts `wakeMinds`; words said to a mind while it thinks void the thought (Sim.ts `think`).
+// - What happens next: words said open a talk, in which the minds of those who heard them answer
+//   each other line by line (talk.ts), where the agent takes part in talks. Where it does not, it is
+//   each one's own: an islander spoken to has its body decide (senses.ts), one who only overheard
+//   too, and the body may choose to think. One the player spoke to has its mind called at once (Wake
+//   `mind`, `spoken-to`), those one line of the player's speaks to together in an order drawn (one
+//   without a mind has its body decide), and thinks by itself, after the talk where there is one, or
+//   where the player's was a nudge. Who thinks when, one at a time among those who hear each other,
+//   is Sim.ts `wakeMinds`; words said to a mind while it thinks void the thought (Sim.ts `think`).
 //
 // Every line said is numbered (`count`) and said the moment the mind's answer is acted on; it takes
-// nothing from what the body is doing. The words themselves are kept by those who heard them and in
+// no time of its own. The words themselves are kept by those who heard them and in
 // the record (../Chronicle.ts), never in the simulation's state.
 
 /** words carry this far (m: the distance one islander hears another's ordinary speech; first
@@ -101,6 +104,7 @@ export function sayAsIslander( sim: Sim, v: Villager, words: string, to: readonl
 	const missed = to === 'all' ? [] : to.filter( ( id ) => ! named.includes( id ) );
 	if ( missed.length > 0 ) e.missed = missed;
 	sim.emit( e );
+	sim.talks.said( e );
 	return e;
 
 }
@@ -144,6 +148,7 @@ function sayAsPlayer( sim: Sim, to: EntityId[] | 'all', words: string | undefine
 	}
 	const draws = heard.map( ( id ) => ( { v: sim.villager( id )!, at: sim.random() } ) ).sort( ( a, b ) => a.at - b.at );
 	for ( const [ k, { v } ] of draws.entries() ) sim.callMind( v, 'spoken-to', tick + ( k + 1 ) / ( draws.length + 1 ) );
+	sim.talks.said( e );
 
 }
 

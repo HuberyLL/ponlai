@@ -68,6 +68,7 @@
 		"wait": "坐着",
 		"walk": "移动中",
 		"think": "思考中",
+		"talk": "交谈中",
 		"idle": "空闲",
 		"do": {
 			"build": "建造{{place}}",
@@ -1144,10 +1145,10 @@
 			"now": "感知"
 		},
 		"tool": {
-			"speak": "开口说话。",
+			"speak": "说一句。",
 			"speakTo": "对谁说：听得见我的人，一个或几个都行；也可以写“大家”",
 			"speakFrom": "我要说的这些事，是从上面哪几句知道的",
-			"speakWords": "要说的话",
+			"speakWords": "要说的话，一口气说得完的，最多30个字", "silent": "这会儿不说话。", "go": "不说了，去做事。",
 			"plan": "把我今天的规划换成新写的。想完以后，我就照着它去做。",
 			"selfAdd": "在我对自己的认识里添一句。",
 			"selfChange": "把我对自己的认识里的一句改掉。",
@@ -1218,6 +1219,7 @@
 		"happened": {
 			"landed": "我看见了{{who}}。",
 			"back": "{{who}}回来了。",
+			"left": "{{who}}走开了。",
 			"placed": "{{player}}想{{do}}{{a}}{{name}}，划好了地方。",
 			"placedAt": "{{player}}想{{do}}{{a}}{{name}}，在{{at}}划好了地方。",
 			"placedNeeds": "{{player}}想{{do}}{{a}}{{name}}，划好了地方，一共要{{items}}。",
@@ -1233,7 +1235,7 @@
 			"markedAt": { "pine": "{{player}}在{{at}}的一棵松树上做了记号，想把它砍了。", "bamboo": "{{player}}在{{at}}的一片竹林上做了记号，想把竹子都砍了。", "shrub": "{{player}}在{{at}}的一片灌木丛上做了记号，想把树枝都捡走。", "palm": "{{player}}在{{at}}的一棵椰子树上做了记号，想把椰子都摘下来。", "stone": "{{player}}在{{at}}的一堆石头上做了记号，想把石头都捡走。" },
 			"unmarked": "{{player}}把{{place}}上的记号抹掉了。",
 			"cleared": { "pine": "{{place}}砍倒了。", "bamboo": "{{place}}砍光了。", "shrub": "{{place}}捡光了。", "palm": "{{place}}摘光了。", "stone": "{{place}}捡光了。", "feed": "{{place}}的柴添满了。" },
-			"clearedBy": { "pine": "{{who}}把{{place}}砍倒了，木头留在了树倒的地方。", "bamboo": "{{who}}把{{place}}砍完了。", "shrub": "{{who}}把{{place}}的树枝捡完了。", "palm": "{{who}}把{{place}}上的椰子摘完了。", "stone": "{{who}}把{{place}}捡完了。" },
+			"clearedBy": { "pine": "{{who}}把{{place}}砍倒了，木头留在了树倒的地方。", "bamboo": "{{who}}把{{place}}砍完了。", "shrub": "{{who}}把{{place}}的树枝捡完了。", "palm": "{{who}}把{{place}}上的椰子摘完了。", "stone": "{{who}}把{{place}}搬完了，都放在了旁边的地上。" },
 			"overran": "我想改今天的规划，可是写得太长，没改成。",
 			"wind": { "up": "起风了。", "down": "风停了。", "stronger": "风大了。", "weaker": "风小了。" },
 			"sky": { "more": "云多起来了。", "fewer": "云散了些。", "overcast": "天阴下来了。", "clear": "天晴了。" }
@@ -1245,6 +1247,8 @@
 			"got": "砍成了{{items}}",
 			"logsLeft": { "one": "砍成了{{items}}，留在了树倒的地方", "all": "砍成了{{items}}，都留在了树倒的地方", "trees": "砍成了{{items}}，都留在了树倒的地方" },
 			"left": { "one": "留在了那儿的地上", "all": "都留在了那儿的地上" },
+			"out": { "shrub": "从灌木丛里找出了{{items}}", "stone": "从石堆里搬出了{{items}}" },
+			"beside": { "stone": { "one": "放在了旁边的地上", "all": "放在了旁边的地上" } },
 			"took": "拿了{{took}}",
 			"leftOver": "剩下{{left}}留在了那儿的地上",
 			"withdraw": "从{{place}}里拿了{{items}}",
@@ -1260,7 +1264,7 @@
 			"trail": "跟着{{place}}走了一段",
 			"consume": { "drink": "喝了{{items}}", "eat": "吃了{{items}}", "other": "用了{{items}}" }
 		},
-		"didAt": { "approach": { "male": "去了{{place}}那儿，他在{{at}}", "female": "去了{{place}}那儿，她在{{at}}" }, "harvest": { "shrub": "在{{at}}的灌木丛那儿捡了{{items}}", "stone": "在{{at}}的石堆那儿捡了{{items}}", "palm": "在{{at}}的椰子树上摘了{{items}}", "pines": "砍倒了{{at}}的{{count}}棵做了记号的松树" }, "lift": "在{{at}}捡起了地上放着的{{items}}", "deliver": "把{{items}}搬到了{{at}}{{place}}", "unload": "把{{items}}放在了{{at}}的地上", "repose": { "while": "在{{at}}坐了一会儿", "hours": "在{{at}}坐了{{hours}}" }, "doze": { "ground": { "while": "在{{at}}的地上睡了一会儿", "hours": "在{{at}}的地上睡了{{hours}}" } }, "trail": { "close": "跟着{{place}}走了一段，走到了{{mark}}旁边", "near": "跟着{{place}}走了一段，走到了{{at}}" } },
+		"didAt": { "out": { "shrub": "从{{at}}的灌木丛里找出了{{items}}", "stone": "从{{at}}的石堆里搬出了{{items}}" }, "approach": { "male": "去了{{place}}那儿，他在{{at}}", "female": "去了{{place}}那儿，她在{{at}}" }, "harvest": { "shrub": "在{{at}}的灌木丛那儿捡了{{items}}", "stone": "在{{at}}的石堆那儿捡了{{items}}", "palm": "在{{at}}的椰子树上摘了{{items}}", "pines": "砍倒了{{at}}的{{count}}棵做了记号的松树" }, "lift": "在{{at}}捡起了地上放着的{{items}}", "deliver": "把{{items}}搬到了{{at}}{{place}}", "unload": "把{{items}}放在了{{at}}的地上", "repose": { "while": "在{{at}}坐了一会儿", "hours": "在{{at}}坐了{{hours}}" }, "doze": { "ground": { "while": "在{{at}}的地上睡了一会儿", "hours": "在{{at}}的地上睡了{{hours}}" } }, "trail": { "close": "跟着{{place}}走了一段，走到了{{mark}}旁边", "near": "跟着{{place}}走了一段，走到了{{at}}" } },
 		"didThen": {
 			"fuel": "给{{place}}添上了",
 			"deposit": "放进了{{place}}里",

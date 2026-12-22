@@ -447,18 +447,21 @@ turns, one thing at a time (`packages/game/ui/People.ts`).
 - **One thing at a time**: words said, or a thought, never stacked. A thought waits for the words
   said before it to go; a newer line takes the place of one that has not come out yet.
 - **One thing in one spot**: words never climb over other words. A line whose place another's words
-  hold waits to come out until the place is clear; after 6 s it goes only to 近事. Words said waiting
-  for a thought make the thought melt at once. What is out keeps its place, and the selected
-  islander's line goes first. Two lines out whose islanders walk together melt the thought, else
-  the later line, at once. (`UiShared.looks.crowd`: `wait`, or `drop`, which sends such a line to
-  近事 at once.) Rows of alerts may overlap, the nearer over the farther; none moves.
+  hold waits to come out until the place is clear; after 6 s it goes only to 近事. Words that wait for
+  words said before them have those hold only 2.5 s, so the lines of a talk follow one another in
+  the order they were said. Words said waiting for a thought make the thought melt at once. What is
+  out keeps its place, and the selected islander's line goes first. Two lines out whose islanders
+  walk together melt the thought, else the later line, at once. (`UiShared.looks.crowd`: `wait`, or
+  `drop`, which sends such a line to 近事 at once.) Rows of alerts may overlap, the nearer over the
+  farther; none moves.
 - **Clear of the screen's parts**: words that would lie over the top row, a card or the screen's
   top edge move aside by at most a character; with no room they do not show while in the way.
 - **Far off, nothing**: an islander whose figure stands under about 18 px on screen (zoomed out past
   the game's distance) has no words over the head, unless selected; the alerts still show.
 - **An islander speaks**: the characters pop out above the head one at a time. The line holds 2.5 s
-  plus 0.3 s per character. A character comes out of the mouth small and edge on, and swings open to
-  face the viewer as it takes its place.
+  plus 0.3 s per character. The full stop a line ends with is not shown (？ and ！ are); 近事 and the
+  record keep the words as said. A character comes out of the mouth small and edge on, and swings
+  open to face the viewer as it takes its place.
 - **Then it melts or flies**: words said to everyone near melt away character by character, each
   rising, turning aside and blurring. Words said to some fly to them: a character leaves about every
   55 ms along an arc bowing upward into the listener's head, following the head as it walks, and

@@ -73,6 +73,7 @@
 		"wait": "Sitting",
 		"walk": "Walking",
 		"think": "Thinking",
+		"talk": "Talking",
 		"idle": "Idle",
 		"do": {
 			"build": "Building the {{place}}",
@@ -1234,10 +1235,10 @@
 			"now": "Now"
 		},
 		"tool": {
-			"speak": "Say something out loud.",
+			"speak": "Say one thing.",
 			"speakTo": "who to: one or more of the people who can hear me, or \"everyone\"",
 			"speakFrom": "which lines above I know these things from",
-			"speakWords": "what I say",
+			"speakWords": "what I say, in one breath, 20 words at most", "silent": "Say nothing for now.", "go": "Stop talking and go do something.",
 			"plan": "Replace today's plan with a new one. Once I'm done thinking, I'll go by it.",
 			"selfAdd": "Add a sentence to how I see myself.",
 			"selfChange": "Change one sentence in how I see myself.",
@@ -1310,6 +1311,7 @@
 		"happened": {
 			"landed": "I saw {{who}}.",
 			"back": "{{who}} came back.",
+			"left": "{{who}} walked off.",
 			"placed": "{{player}} marked out a spot for {{a}} {{name}}.",
 			"placedAt": "{{player}} marked out a spot for {{a}} {{name}} {{at}}.",
 			"placedNeeds": "{{player}} marked out a spot for {{a}} {{name}}. It takes {{items}}.",
@@ -1326,7 +1328,7 @@
 			"markedAt": { "pine": "{{player}} marked a pine tree {{at}} to be cut down.", "bamboo": "{{player}} marked some bamboo {{at}} to be cut.", "shrub": "{{player}} marked some bushes {{at}} and wanted all their branches picked up.", "palm": "{{player}} marked a coconut tree {{at}} and wanted all its coconuts picked.", "stone": "{{player}} marked a rock pile {{at}} and wanted all its rocks picked up." },
 			"unmarked": "{{player}} wiped the mark off {{place}}.",
 			"cleared": { "pine": "{{place}} was cut down.", "bamboo": "{{place}} was all cut.", "shrub": "{{place}} had no branches left.", "palm": "{{place}} had no coconuts left.", "stone": "{{place}} had no rocks left.", "feed": "{{place}} was filled up with wood." },
-			"clearedBy": { "pine": "{{who}} cut down {{place}} and left the logs where it fell.", "bamboo": "{{who}} finished cutting {{place}}.", "shrub": "{{who}} finished picking up the branches from {{place}}.", "palm": "{{who}} finished picking the coconuts from {{place}}.", "stone": "{{who}} finished picking up the rocks from {{place}}." },
+			"clearedBy": { "pine": "{{who}} cut down {{place}} and left the logs where it fell.", "bamboo": "{{who}} finished cutting {{place}}.", "shrub": "{{who}} finished picking up the branches from {{place}}.", "palm": "{{who}} finished picking the coconuts from {{place}}.", "stone": "{{who}} finished pulling the rocks out of {{place}} and left them on the ground beside it." },
 			"overran": "I tried to change today's plan, but what I wrote was too long.",
 			"wind": { "up": "The wind picked up.", "down": "The wind died down.", "stronger": "The wind got stronger.", "weaker": "The wind eased off." },
 			"sky": { "more": "More clouds came in.", "fewer": "The clouds thinned out.", "overcast": "The sky clouded over.", "clear": "The sky cleared." }
@@ -1338,6 +1340,8 @@
 			"got": "got {{items}}",
 			"logsLeft": { "one": "got {{items}}, which I left lying where it fell", "all": "got {{items}}, which I left lying where it fell", "trees": "got {{items}}, which I left lying where they fell" },
 			"left": { "one": "left it on the ground there", "all": "left them on the ground there" },
+			"out": { "shrub": "gathered {{items}} from the bushes", "stone": "pulled {{items}} out of the rock pile" },
+			"beside": { "stone": { "one": "left it on the ground beside the pile", "all": "left them on the ground beside it" } },
 			"took": "took {{took}}",
 			"leftOver": "left the other {{left}} on the ground there",
 			"leftOver_one": "left the other one on the ground there",
@@ -1355,7 +1359,7 @@
 			"trail": "followed {{place}} for a while",
 			"consume": { "drink": "drank from {{items}}", "eat": "ate {{items}}", "other": "used {{items}}" }
 		},
-		"didAt": { "approach": { "male": "went over to {{place}}, who was {{at}}", "female": "went over to {{place}}, who was {{at}}" }, "harvest": { "shrub": "picked up {{items}} from the bushes {{at}}", "stone": "picked up {{items}} from the rock pile {{at}}", "palm": "picked {{items}} from the coconut tree {{at}}", "pines": "cut down {{count}} marked pine trees {{at}}" }, "lift": "picked up {{items}} that were lying on the ground {{at}}", "lift_one": "picked up {{items}} that was lying on the ground {{at}}", "deliver": "carried {{items}} to {{place}}, {{at}}", "unload": "put {{items}} down on the ground {{at}}", "repose": { "while": "sat {{at}} for a while", "hours": "sat {{at}} for {{hours}}" }, "doze": { "ground": { "while": "slept on the ground {{at}} for a while", "hours": "slept on the ground {{at}} for {{hours}}" } }, "trail": { "close": "followed {{place}} for a while, as far as {{mark}}", "near": "followed {{place}} for a while, to a spot {{at}}" } },
+		"didAt": { "out": { "shrub": "gathered {{items}} from the bushes {{at}}", "stone": "pulled {{items}} out of the rock pile {{at}}" }, "approach": { "male": "went over to {{place}}, who was {{at}}", "female": "went over to {{place}}, who was {{at}}" }, "harvest": { "shrub": "picked up {{items}} from the bushes {{at}}", "stone": "picked up {{items}} from the rock pile {{at}}", "palm": "picked {{items}} from the coconut tree {{at}}", "pines": "cut down {{count}} marked pine trees {{at}}" }, "lift": "picked up {{items}} that were lying on the ground {{at}}", "lift_one": "picked up {{items}} that was lying on the ground {{at}}", "deliver": "carried {{items}} to {{place}}, {{at}}", "unload": "put {{items}} down on the ground {{at}}", "repose": { "while": "sat {{at}} for a while", "hours": "sat {{at}} for {{hours}}" }, "doze": { "ground": { "while": "slept on the ground {{at}} for a while", "hours": "slept on the ground {{at}} for {{hours}}" } }, "trail": { "close": "followed {{place}} for a while, as far as {{mark}}", "near": "followed {{place}} for a while, to a spot {{at}}" } },
 		"didThen": {
 			"fuel": "put them on {{place}}",
 			"fuel_one": "put it on {{place}}",

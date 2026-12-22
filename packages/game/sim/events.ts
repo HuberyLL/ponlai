@@ -1,4 +1,5 @@
 import type { WeatherName, WindLevel } from '../../render/weather.ts';
+import type { TalkEnd } from './talk.ts';
 import type { ActionCall, ActionResult, EntityId, Items, Landmark, Member, Outcome, Vec2 } from './types.ts';
 
 // What happened: the simulation's events, each emitted once at its tick and handed to listeners.
@@ -62,6 +63,12 @@ export type SimEvent = Named & (
 	/** an islander's mind was thinking when someone spoke to it: what it thought is dropped, and it
 	 * thinks again with the new words (Sim.ts `think`) */
 	| { kind: 'voided'; tick: number; who: EntityId }
+	/** an islander stopped talking and went to do something, leaving a talk (talk.ts); those still in
+	 * it know (`heard`) */
+	| { kind: 'left'; tick: number; who: EntityId; heard: EntityId[] }
+	/** a talk ended (talk.ts): everyone who was in it, how many lines were said, and how: nobody said
+	 * more, fewer than two were left, or it had the most lines a talk has; for whoever looks into it */
+	| { kind: 'parted'; tick: number; of: EntityId[]; lines: number; how: TalkEnd }
 	/** an islander woke: it hears and sees again (senses.ts `isAware`; Sim.ts) */
 	| { kind: 'woke'; tick: number; who: EntityId }
 	/** a hand-over (content/person.ts `give`; perceived by the one given to: senses.ts) */
@@ -124,7 +131,7 @@ export type SimEvent = Named & (
 	| { kind: 'thought'; tick: number; who: EntityId; unread: number; failed?: true }
 	/** an agent gave no answer it was asked for (it threw, or its promise was rejected): on which
 	 * line, and what it said; it is asked again (Sim.ts) */
-	| { kind: 'unanswered'; tick: number; who: EntityId; line: 'choice' | 'mind' | 'retell'; reason: string }
+	| { kind: 'unanswered'; tick: number; who: EntityId; line: 'choice' | 'mind' | 'retell' | 'talk'; reason: string }
 	/** an action with duration began (an instant one has only its outcome) */
 	| { kind: 'began'; tick: number; who: EntityId; call: ActionCall }
 	/** a call ended: how (the header), its result, and what it moved between bags, by islander (an
