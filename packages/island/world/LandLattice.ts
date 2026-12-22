@@ -1,9 +1,7 @@
 // The island's land: a bit lattice over the world's square.
 //
-// The island's land: a bit lattice (`LandLattice`, 0.25 m cells over +-LAND.half, saved with
-// `toBytes`) on which the island's generator (IslandShape.ts) draws the one island a world's seed
-// and size make, generated once when the world loads (docs/design/game-design.md, "The island").
-// Worker-safe (no three). `turn` gives the generators their directions in exact arithmetic.
+// The island's generator (IslandShape.ts) draws the one island a world's seed and size make on it,
+// once when the world loads. Worker-safe (no three).
 
 import { Field2D } from './Field2D.ts';
 
@@ -17,7 +15,6 @@ export const LAND = {
 export const GROUND_CELL = 0.5;
 
 const CELL = LAND.cell;
-/** The lattice's cells along a side. */
 export const LAND_N = Math.round( 2 * LAND.half / CELL );
 const N = LAND_N;
 const X0 = - LAND.half;
