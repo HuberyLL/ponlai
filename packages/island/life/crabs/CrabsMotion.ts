@@ -7,43 +7,26 @@ import { DEN_DEPTH, DEN_OUT, PHASE_WRAP, SAMPLE, sampleCrab, startDenDweller, st
 //
 // Crabs.ts draws them and tells them the frame's sun and walkers; the checks run them alone
 // (tools/island/verify-sea-life.mjs `--crabs`). This module and all it loads import no drawing code:
-// neither three/tsl nor the render pipeline's main entry point, only its headless one
-// (render/data.ts). So that check runs again when the crabs or their land change, not when a shader
-// does, and it fails when an import here breaks this.
+// neither three/tsl nor the render pipeline's main entry point, only its headless one (render/data.ts).
+// So that check runs again when the crabs or their land change, not when a shader does, and it fails
+// when an import here breaks this.
 //
-// Where they live comes from the land (ShoreHomes.ts): a burrow for each ghost crab on a beach's
-// dry sand, three in four with a resident, a home for each hermit crab at the back of a beach, and
-// a den for each coconut crab under a tree's roots or a bank's foot in the coast's band, and one
-// for each lobster at the foot of a reef's wall, so their numbers follow the beaches, the coast
-// and the reef. What they do (ShoreCrabs.ts) is tidewater's for the ghost crabs, which forage round
-// their burrows and run into them from the islanders, and the hermit crabs, which trundle and pull
-// into their shells; the coconut crabs keep to their dens by day, forage round them by night and
-// raise their claws at the islanders, and the lobsters keep the same day under the water. The
-// islanders' places and speeds are held through a frame's steps (`near`). The day's share comes from
-// the sun's elevation at each step's scene time (`elevationAt`), and whether it is rising from the
-// elevation a little before and after: the ghost crabs are out more at dusk and by night, the
-// coconut crabs and the lobsters only then.
+// Where they live comes from the land (ShoreHomes.ts), so their numbers follow the beaches, the coast
+// and the reef. What they do is ShoreCrabs.ts. The day's share comes from the sun's elevation at each
+// step's scene time (`elevationAt`), and whether it is rising from the elevation a little before and
+// after: the ghost crabs are out more at dusk and by night, the coconut crabs and the lobsters only
+// then.
 //
 // They are a stepped simulation (ARCHITECTURE.md, rule 4), as the birds are (birds/BirdsMotion.ts):
 // every crab steps on a grid of the scene clock, RATE steps a second, as often as the frames, so a
-// start from rest is not drawn as a straight piece from a standstill (a frame takes the steps it
-// crosses, none paused), each in full wherever it is, so a crab does not depend on where the camera
-// has been, and is drawn between its last two steps. A load, a scene jump (`reset`), a clock set
-// back and one moved on more than CATCHUP steps start the crabs again WARMUP steps before the
-// clock's step, each from its own home and a generator its place and that step seed, so a jump draws
-// what a fresh load at its time draws.
-//
-// Where a crab is drawn is part of how it lives (`placeOf`): a coconut crab or a lobster in its den
-// is backed into it (DEN_DEPTH of its length back) as far as the ground behind it stays under its
-// body: the land has no hollow for a den, so a trunk hides a coconut crab's back, and at a bank's or
-// a reef's wall's foot it rests against the wall with nothing hidden, the lobster under the reef's
-// weed if any grows there.
-//
-// The species' sizes: each species' unit (CritterShapes.ts `UNIT`) times its scale here (`SCALE`),
-// enlarged as the island's figures and birds are (docs/design/life-and-islanders.md), each crab
-// within a tenth of it.
+// start from rest is not drawn as a straight piece from a standstill, each in full wherever it is, so a
+// crab does not depend on where the camera has been. A load, a scene jump (`reset`), a clock set back
+// and one moved on more than CATCHUP steps start the crabs again WARMUP steps before the clock's step,
+// each from its own home and a generator its place and that step seed, so a jump draws what a fresh
+// load at its time draws.
 
-/** Each species' scale over its unit. */
+/** Each species' scale over its unit (CritterShapes.ts `UNIT`), enlarged as the island's figures and
+ * birds are (docs/design/life-and-islanders.md); each crab is within a tenth of it. */
 export const SCALE: Readonly<Record<CritterKind, number>> = {
 	[ CRITTER.GHOST ]: 2.5, [ CRITTER.HERMIT ]: 2.5, [ CRITTER.BURROW ]: 2.5, [ CRITTER.COCONUT ]: 1, [ CRITTER.LOBSTER ]: 1.2,
 };
@@ -60,7 +43,6 @@ const RISE = 30;
 const DAWN = [ - 4, 2 ] as const, DUSK = [ 20, 3 ] as const;
 // the burrows' lookup cells (m)
 const CELL = 12;
-// the hashes' salts: a start's generator, a hermit crab's size
 const SALT_START = 0xc4ab, SALT_SIZE = 0xc4b1, SALT_COCONUT = 0xc4b7, SALT_LOBSTER = 0xc4bd;
 
 // a dweller backing into its den: the points behind its middle where the ground must stay under it
@@ -69,8 +51,6 @@ const SALT_START = 0xc4ab, SALT_SIZE = 0xc4b1, SALT_COCONUT = 0xc4b7, SALT_LOBST
 // finely the last is halved (of its length)
 const DEN_CLEAR = [ 0, 0.25, 0.48 ] as const, DEN_ROOM = 0.04, DEN_STEP = 0.05, DEN_FINE = 0.001;
 
-/** How the shore's crabs live, without anything drawn: their homes on the land and their stepped
- * simulation (tools/island/verify-sea-life.mjs `--crabs` runs it headless). */
 export class CrabsMotion {
 
 	readonly land: ShoreLand;
@@ -78,15 +58,13 @@ export class CrabsMotion {
 	readonly homes: readonly HermitHome[];
 	readonly dens: readonly Den[];
 	/** The ghost crabs (one for each burrow with a resident, in the burrows' order), then the hermit
-	 * crabs (one a home), then the coconut crabs and the lobsters (one a den: the coconut crabs'
-	 * dens, then the lobsters' at the reef's foot). */
+	 * crabs (one a home), then the coconut crabs and the lobsters (one a den). */
 	readonly crabs: Crab[] = [];
-	/** The people the crabs keep from: what a frame sets, held through its steps (the header). */
+	/** The people the crabs keep from: what a frame sets, held through its steps. */
 	readonly near: Near[] = [];
-	/** The sun's elevation (degrees) at a scene time: what a frame sets (the header). */
+	/** The sun's elevation (degrees) at a scene time: what a frame sets. */
 	elevationAt: ( time: number ) => number = () => 45;
 	protected readonly shore: Shore;
-	// each ghost crab's own burrow, where it starts
 	private readonly origins: number[] = [];
 	private readonly cells = new Map<number, number[]>();
 	// the clock's step at the last advance, whether the next starts the crabs again, and where the
@@ -167,7 +145,7 @@ export class CrabsMotion {
 	}
 
 	/** Takes the crabs to scene time `time`: the steps it crosses (none paused), or a fresh start
-	 * WARMUP steps back and the steps from there (the header). */
+	 * WARMUP steps back and the steps from there. */
 	advance( time: number ): void {
 
 		const N = Math.floor( time * RATE );
@@ -182,7 +160,6 @@ export class CrabsMotion {
 
 	}
 
-	// the day at scene time `time`: the night's share and how busy the ghost crabs are
 	private day( time: number ): void {
 
 		const e = this.elevationAt( time ), night = 1 - smoothstep( DAWN[ 0 ], DAWN[ 1 ], e );
@@ -224,7 +201,6 @@ export class CrabsMotion {
 
 	}
 
-	// one step of every crab, in their fixed order, to the next step's time
 	private step(): void {
 
 		this.day( ( this.stepNumber + 1 ) * STEP );

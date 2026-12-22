@@ -15,20 +15,10 @@ import type { Runner } from './Sanderlings.ts';
 
 // What every flight of the seabirds shares.
 //
-// It holds a bird's state as the steps carry it, flies a bird toward a point clear of what stands
-// below, and gives what every step reads (`Coast`): the air, the perches, the people near, the
-// day's share, the step's time and a way to make a splash.
-//
 // A bird's behaviour is a small state machine of its species' (Gulls.ts, Terns.ts, Pelicans.ts,
 // Frigates.ts, the perching in Perching.ts), stepped at the birds' fixed step (BirdsMotion.ts) with the
 // step's scene time. Its random draws come from its own generator (`rng`), seeded where the birds
 // start.
-//
-// A person is a threat by how near they are and how fast they come (`threat`: distance less speed
-// over 0.6 s), and each species flushes within its own distance (`FLUSH`, tidewater's). A
-// bird on or just over the sea rides its long waves by a share (`waveShare`): all of it on the
-// water, none from WAVE_HEIGHT up or within WAVE_SHORE of the coast, where the wave maps' level
-// meets the land's.
 
 export const TAU = Math.PI * 2;
 
@@ -77,9 +67,8 @@ export interface Bird {
 /** Someone on the ground the birds keep from: where (m) and how fast they move (m/s). */
 export interface Near { x: number; y: number; z: number; speed: number }
 
-/** What a bird's step reads beyond its own state: the air, the perches, the people near (each
- * frame's, held through its steps), the day's share (1 by day, 0 by night; each frame's), the
- * step's scene time, and where a splash is made. */
+/** What a bird's step reads beyond its own state. The people near and the day's share (1 by day, 0
+ * by night) are each frame's, held through its steps; the time is the step's scene time. */
 export interface Coast {
 	readonly air: BirdAir;
 	readonly perches: readonly Perch[];
@@ -89,8 +78,8 @@ export interface Coast {
 	splash( x: number, z: number, k: number ): void;
 }
 
-/** How near someone may come before a bird of `kind` flies off (m; tidewater's flight initiation
- * distances, the gull's wider on the sand). */
+/** How near someone may come before a bird of a kind flies off (m, by `threat`; tidewater's flight
+ * initiation distances, the gull's wider on the sand). */
 export const FLUSH: Readonly<Record<number, number>> = { [ BIRD.GULL ]: 7, [ BIRD.PELICAN ]: 5.5, [ BIRD.TERN ]: 9 };
 
 /** How near the nearest person is to ( x, y, z ), less what their speed closes in a moment (m;
@@ -103,7 +92,6 @@ export function threat( near: readonly Near[], x: number, y: number, z: number )
 
 }
 
-/** The nearest person to ( x, z ), or null with no one. */
 export function nearest( near: readonly Near[], x: number, z: number ): Near | null {
 
 	let best: Near | null = null, d = Infinity;
@@ -171,8 +159,8 @@ export function flyTo( a: Bird, air: BirdAir, dt: number, x: number, y: number, 
 	// (holding its line: no turn, its wander's too)
 	const held = wayClear && ! turnClear;
 	const least = top + ( top > SEA_LEVEL + 0.5 ? 4 : 2 );
-	// below its floor (what rose ahead faster than its climb): a pull-up, flapping hard, its climb
-	// raised smoothly; its height itself is never moved, which drew a jump of up to a metre a frame
+	// below its floor: a pull-up, flapping hard, its climb raised smoothly; its height itself is never
+	// moved, which drew a jump of up to a metre a frame
 	const short = least - 1.5 - f.y;
 	f.steer( dt, x, Math.max( y, least ), z, speed, short > 0 ? 2 : power, held ? 0 : turn, air.wind );
 	if ( short > 0 ) {

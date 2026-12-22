@@ -15,23 +15,18 @@ import { approachPerch, pickPerch, settle, stepApproach, stepLanding, stepStandi
 
 // The brown pelicans, as tidewater's live.
 //
-// A line skims the swell round the island, foragers circle over the water and plunge, and a few
-// rest on low perches by the water.
+// A line skims the swell round the island, foragers circle over the water and plunge, and a few rest on
+// low perches by the water.
 //
-// - The line (`Line`): its leader flies a loop round the island LOOP_OFF metres off the coast
-//   (SwimPath.ts `ring`), low over one half of it and a few metres higher over the other, and the
-//   others follow in its track a few metres apart, each a little to one side. A bout of flapping
-//   starts at the leader and runs back down the line. Where each bird is and when a bout starts
-//   are functions of the scene time (the leader at LINE_SPEED times the time along the loop, a bout
-//   in each BOUT window at a time hashed from the window), so the line is the same however the
-//   frames fall; the bank, the flapping and the body's pitch follow it in the steps.
-// - A forager circles FORAGE_HEIGHT metres over the water off the coast, its head down. After a
-//   while it plunges (DIVE of the times, where the water ahead of the dive is clear of the land): it
-//   tips over and twists into the water with a big splash, floats, draining its pouch and then
-//   swallowing, turned slowly into the wind, and runs off the water into the wind with heavy beats,
-//   its feet splashing, to circle again (out to sea instead, turned toward the wind within a perch's
-//   FAN, where the land lies within TAKEOFF_RUN ahead); or it rests on a low perch by the water (Perching.ts); or
-//   it moves on along the coast to circle again. Someone coming near a floating pelican puts it up.
+// - The line (`Line`): its leader flies a loop round the island, and the others follow in its track,
+//   each a little to one side. A bout of flapping starts at the leader and runs back down the line.
+//   Where each bird is and when a bout starts are functions of the scene time (a bout in each BOUT
+//   window at a time hashed from the window), so the line is the same however the frames fall; the
+//   bank, the flapping and the body's pitch follow it in the steps.
+// - A forager circles over the water off the coast, its head down (`stepPelican`). After a while it
+//   plunges, floats, draining its pouch and then swallowing, and runs off the water to circle again; or
+//   it rests on a low perch by the water (Perching.ts); or it moves on along the coast to circle again.
+//   Someone coming near a floating pelican puts it up.
 
 // the loop's distance off the coast (m), the line's speed along it (m/s), its birds' spacing along
 // it (m) and the most of them
@@ -81,7 +76,6 @@ export class Line {
 			const c = air.centre, low = rng() * TAU;
 			const path = SwimPath.ring( c, ( x, z ) => air.land( x, z ), rng, {
 				points: 12, off: LOOP_OFF, margin: 4,
-				// low over the half round `low`, rising over the other
 				height: ( x, z ) => SEA_LEVEL + LOOP_LOW + ( LOOP_HIGH - LOOP_LOW ) * ( 0.5 - 0.5 * Math.cos( Math.atan2( z - c.z, x - c.x ) - low ) ),
 			}, ( x, z ) => air.coast( x, z ) > LOOP_OFF[ 0 ] * 0.5 );
 			if ( path ) return new Line( path, hash3i( k, 1, SALT_LOOP ) * path.length );
@@ -123,7 +117,6 @@ export function startLine( a: Bird, line: Line, slot: number, time: number ): vo
 
 }
 
-/** One step of the line's bird `a`, `dt` seconds to scene time `time`. */
 export function stepLine( a: Bird, line: Line, dt: number, time: number ): void {
 
 	const f = a.f, slot = a.slot!;
@@ -147,7 +140,6 @@ export function stepLine( a: Bird, line: Line, dt: number, time: number ): void 
 /** Sets `a` circling over the water somewhere off the coast; `place`, there already. */
 export function startForage( a: Bird, air: BirdAir, place = false ): void {
 
-	// (a new circle lies along the coast from the bird, so it moves on over the water)
 	const r = a.rng, angle = place ? r() * TAU : air.angleOf( a.f.x, a.f.z ) + ( r() - 0.5 ) * FORAGE_MOVE;
 	const radius = FORAGE_RADIUS[ 0 ] + r() * ( FORAGE_RADIUS[ 1 ] - FORAGE_RADIUS[ 0 ] );
 	// out along the ray until the whole circle lies over the water (a coast that bends back past the
@@ -162,7 +154,6 @@ export function startForage( a: Bird, air: BirdAir, place = false ): void {
 
 }
 
-// whether the circle of `radius` round `p` lies over the water
 function overWater( air: BirdAir, p: { x: number; z: number }, radius: number ): boolean {
 
 	for ( let k = 0; k < 24; k ++ ) if ( air.land( p.x + Math.cos( k / 24 * TAU ) * radius, p.z + Math.sin( k / 24 * TAU ) * radius ) ) return false;
@@ -285,7 +276,6 @@ export function stepPelican( a: Bird, coast: Coast, dt: number ): void {
 			f.extraPitch = 0.25 * ( 1 - lift );
 			const beat = Math.floor( f.phase / TAU );
 			f.animate( dt );
-			// a splash at each stroke's top while the feet still run on the water
 			if ( lift < 0.9 && Math.floor( f.phase / TAU ) > beat ) coast.splash( f.x, f.z, 0.12 );
 			if ( a.t > 3 ) {
 
@@ -299,7 +289,6 @@ export function stepPelican( a: Bird, coast: Coast, dt: number ): void {
 		}
 
 	}
-	// circling over the water, looking for fish
 	const c = a.circle!;
 	a.t -= dt;
 	const angle = Math.atan2( f.z - c.z, f.x - c.x ) + c.dir * 0.5;
@@ -321,7 +310,6 @@ export function stepPelican( a: Bird, coast: Coast, dt: number ): void {
 
 }
 
-// whether the water `run` metres ahead of ( x, z ) along `yaw` is clear of the land
 function clearAhead( air: BirdAir, x: number, z: number, yaw: number, run: number ): boolean {
 
 	for ( let d = 0; d <= run; d += 2 ) if ( air.coast( x + Math.sin( yaw ) * d, z + Math.cos( yaw ) * d ) < DIVE_CLEAR ) return false;

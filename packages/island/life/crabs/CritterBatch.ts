@@ -12,23 +12,20 @@ import type { Shared, WaveMaps } from '../../../render/index.ts';
 
 // The crustaceans' instanced draws, their records written from the CPU each frame.
 //
-// Every species shares one template (CritterShapes.ts), whose rest shapes and limb tables are
-// read by every draw (`CritterTemplate`: a storage buffer of the bodies, a uniform array of the
-// limbs, written once). A draw (`CritterBatch`) is one mesh of a fixed capacity whose instances'
-// records (RECORD vec4 each, CritterMaterial.ts REC) a frame writes and uploads only as far as it
-// wrote. The sizes are fixed for the page's life (a storage buffer cannot grow in place:
-// docs/reference/three-behaviour.md, Storage buffers).
+// Every species shares one template (CritterShapes.ts), whose rest shapes and limb tables are read by
+// every draw (`CritterTemplate`). A draw (`CritterBatch`) is one mesh of a fixed capacity whose
+// instances' records (RECORD vec4 each, CritterMaterial.ts REC) a frame writes. The sizes are fixed for
+// the page's life (a storage buffer cannot grow in place: docs/reference/three-behaviour.md, Storage
+// buffers).
 //
 // A draw is a plain mesh whose geometry is instanced: never culled by three.js (its instances sit
 // anywhere round the island), its box the island's whole shore and its heights so that the sea's
 // mirror, which keeps a plain mesh by its box (render/ocean/SeaMirror.ts), mirrors it, or for what
 // lives under the water a box under the sea's level, which the mirror leaves out. The island keeps
-// four: the small crabs, the burrows, the coconut crabs and the lobsters (Crabs.ts), as the depth
-// the whole scene's screen-space shadows take a surface to have is one a material
-// (post/OpaquePrepass.ts `screenThickness`), and the lobsters are lit under the water; a burrow's
-// draw takes only the body's triangles (its limbs have no length). A draw that casts has a second
-// mesh of the same geometry in the shadow map of what moves (`shadowMesh`, with its own depth
-// material: render's lighting/MovingShadows.ts `addCaster`).
+// four: the small crabs, the burrows, the coconut crabs and the lobsters (Crabs.ts), as the depth the
+// whole scene's screen-space shadows take a surface to have is one a material (post/MeadowShadows.ts
+// `screenThickness`), and the lobsters are lit under the water. A draw that casts has a second mesh of
+// the same geometry (`shadowMesh`).
 
 /** One instance's record: its place and turn, its gait and pose now and the frame before
  * (CritterMaterial.ts REC). */
@@ -42,7 +39,6 @@ export interface CritterRecord {
 
 type Read = ( i: THREE.Node<'uint'> | THREE.Node<'int'> | number ) => THREE.Node<'vec4'>;
 
-/** The template every draw reads. */
 export class CritterTemplate {
 
 	readonly critters: Critters;
@@ -63,12 +59,11 @@ export class CritterTemplate {
 }
 
 export interface CritterBatchOptions {
-	/** the mesh's name */
 	name: string;
 	capacity: number;
 	/** the box the instances stay in (m) */
 	box: THREE.Box3;
-	/** draw the body only (the burrows) */
+	/** draw the body only (the burrows, whose limbs have no length) */
 	bodyOnly?: boolean;
 	/** the depth (m) the whole scene's screen-space shadows take its surface to have */
 	thickness: number;
@@ -137,7 +132,6 @@ export class CritterBatch {
 
 	}
 
-	/** The triangles one instance draws. */
 	get triangles(): number {
 
 		const g = this.mesh.geometry;
@@ -145,14 +139,12 @@ export class CritterBatch {
 
 	}
 
-	/** The instances written this frame. */
 	get count(): number {
 
 		return this.n;
 
 	}
 
-	/** Starts a frame's writing. */
 	begin(): void {
 
 		this.n = 0;

@@ -23,50 +23,30 @@ type Element = ( i: THREE.Node<'uint'> | THREE.Node<'int'> | number ) => V4;
 
 // The shore's crustaceans' materials: their pose from each instance's record, and their colours.
 //
-// The vertex stage poses each instance from its record, as tidewater's critter batch does
-// (4811ba4): a body vertex takes its species' rest shape from a storage buffer by its index
-// (CritterShapes.ts; the geometry's own position is a placeholder), lifted on the legs; a limb's
-// vertex is placed on its limb's three segments, whose four joints `critterJoints` sets by the
-// limb's role in the species' table:
-//   - a walking leg: the merus up and out, the carpus level, the dactyl reaching down to the
-//     ground; its gait phase swings it forward and lifts it, a tetrapod gait
-//   - a claw: folded in front of the mouth, raised by the record's `claws`
-//   - an eyestalk: up by the record's `eyes`, folded along the front edge at 0; its third segment
-//     carries on straight (the horned ghost crab's horn)
-//   - an antenna: a thick base up and forward, the whip curving out and back, swept by the
-//     record's `sweep`
-//   - none: no length at its root
-// A hermit crab pulls every limb into its shell's aperture by its `out`; a ghost crab sinks into
-// its burrow by its own (what is under the sand is hidden by the sand). The whole is scaled,
-// turned and placed by the record (no instance matrix). The pose is one laid-out function
-// (`critterPose`) that returns the position, the normal and the previous position as a matrix's
-// columns (its branches reach the normal's varying: docs/reference/three-behaviour.md, Inline
-// functions and varyings), and calls the laid-out `critterJoints` for the frame and the one
-// before. Under the temporal modes the previous position is the previous frame's whole pose: the
-// previous place, turn, gait phase, lift, out, eyes, claws and sweep (a ghost crab's dash into its
-// burrow takes a fifth of a second).
+// The vertex stage poses each instance from its record, as tidewater's critter batch does (4811ba4): a
+// body vertex takes its species' rest shape from a storage buffer by its index (CritterShapes.ts; the
+// geometry's own position is a placeholder), lifted on the legs; a limb's vertex is placed on its
+// limb's three segments, whose four joints `critterJoints` sets by the limb's role in the species'
+// table. The whole is scaled, turned and placed by the record (no instance matrix). The pose is one
+// laid-out function (`critterPose`) that returns the position, the normal and the previous position as
+// a matrix's columns (its branches reach the normal's varying: docs/reference/three-behaviour.md,
+// Inline functions and varyings), and calls the laid-out `critterJoints` for the frame and the one
+// before. Under the temporal modes the previous position is the previous frame's whole pose (a ghost
+// crab's dash into its burrow takes a fifth of a second).
 //
-// The fragment stage paints each species from the vertex's place on the body or the limb, its
-// colours sRGB values taken to linear by the sRGB curve, a fine granule noise over them: the
-// ghost crab's straw carapace, pale legs and dark-eyed horned stalks and the hermit crab's turban
-// shells (banded, chequered or plain by seed), red-orange legs and purple claw, as tidewater
-// paints them; the burrow's damp dug sand round a dark shaft, opaque to its edge (his dithered
-// fade reads the clock and shows its pattern in a still frame; the dug sand differs from the
-// beach's anyway), its edge under the ground; the coconut crab in its three colour forms
-// (orange-red, blue-violet and brown-yellow, mottled, the legs granular with dark tips, red-brown
-// antennae); the ornate spiny
-// lobster's blue-green carapace spotted orange in dark rings, its abdomen's dark bands and pale
-// spots, its black and cream ringed legs and pink antenna whips from blue spiny bases.
+// The fragment stage paints each species from the vertex's place on the body or the limb, its colours
+// sRGB values taken to linear by the sRGB curve, the ghost crab, the hermit crab and the burrow as
+// tidewater paints them; but the burrow is opaque to its edge (his dithered fade reads the clock and
+// shows its pattern in a still frame; the dug sand differs from the beach's anyway), its edge under the
+// ground.
 //
-// The land's species are lit as the birds are (lighting/SurfaceLighting.ts, the
-// ambient volume at degree 2 under the receiver name `crabs`), take the whole scene's screen-space
-// shadows and ambient occlusion (they are drawn into the opaque copies: post/OpaquePrepass.ts) and
-// cast into the shadow map of what moves with their own depth material. The lobsters are lit as the
-// sea's swimmers are (`underwater`: life/SwimmerMaterial.ts): the refracted sun down the water, its
-// caustics and the shadows of the reef (a receiver of the refracted sun's map), the ambient
-// darkening with depth, the gloss at living tissue's share under the water; they take none of the
-// screen-space shadows and occlusion, which the sea floor does not read, and cast into the
-// swimmers' shadow map instead of their own (so their lighting leaves it out, as a swimmer's does).
+// The land's species are lit as the birds are (lighting/SurfaceLighting.ts, the ambient volume at
+// degree 2 under the receiver name `crabs`), take the whole scene's screen-space shadows and ambient
+// occlusion (they are drawn into the opaque copies: post/OpaquePrepass.ts) and cast into the shadow map
+// of what moves with their own depth material. The lobsters are lit as the sea's swimmers are
+// (`underwater`: life/SwimmerMaterial.ts); they take none of the screen-space shadows and occlusion,
+// which the sea floor does not read, and cast into the swimmers' shadow map instead of their own (so
+// their lighting leaves it out, as a swimmer's does).
 
 /** The vec4 of an instance's record (the index of each): ( place, scale (m a unit) ), the turn,
  * ( species, gait phase, stride, lift ), ( out, eyes, claws, seed ), ( the previous place, the
@@ -86,7 +66,6 @@ const dir = ( az: F, el: F ): V3 => vec3( cos( az ).mul( cos( el ) ), sin( el ),
 // 1 where x is k (x an integer as a float), else 0
 const is = ( x: F, k: number ): F => step( abs( x.sub( k ) ), float( 0.5 ) );
 
-// a constant colour from an sRGB triple, linear
 const srgb = ( r: number, g: number, b: number ): V3 => {
 
 	const c = new THREE.Color().setRGB( r, g, b, THREE.SRGBColorSpace );
@@ -109,8 +88,8 @@ const critterJoints = /*@__PURE__*/ Fn( ( [ a, L, R, G, P ]: V4[] ) => {
 
 	If( role.lessThan( ROLE.LEG + 0.5 ), () => {
 
-		// a walking leg (or none, of no length): the merus up and out, the carpus level, the
-		// dactyl reaching down to the ground
+		// a walking leg (or none, of no length): the merus up and out, the carpus level, the dactyl
+		// reaching down to the ground; its gait phase swings it forward and lifts it
 		const az = a.w.add( cos( p ).mul( stride ).mul( 0.28 ) );
 		j1.assign( j0.add( dir( az, R.w.add( swing.mul( 0.22 ) ) ).mul( L.x ) ) );
 		j2.assign( j1.add( dir( az, swing.mul( 0.15 ).sub( 0.15 ) ).mul( L.y ) ) );
@@ -181,10 +160,10 @@ const limbVertex = ( J: M4, seg: F, t: F, rs: F, ring: V2 ) => {
 
 };
 
-// The pose of one vertex (the header): its position, normal and previous position in the
-// animal's frame, its units, as the columns of a matrix. A and B the body's rest shape, aLimb and
-// aRing the vertex's place on its limb, a, L, R, S0, S1 the limb's table, G and P this frame's
-// gait and pose, Gp and Pp the previous frame's (as `critterJoints`).
+// The pose of one vertex: its position, normal and previous position in the animal's frame, its units,
+// as the columns of a matrix. A and B the body's rest shape, aLimb and aRing the vertex's place on its
+// limb, a, L, R, S0, S1 the limb's table, G and P this frame's gait and pose, Gp and Pp the previous
+// frame's (as `critterJoints`).
 const critterPose = /*@__PURE__*/ Fn( ( [ A, B, aLimb, aRing, a, L, R, S0, S1, G, P, Gp, Pp ]: V4[] ) => {
 
 	const species = G.w;
@@ -254,8 +233,7 @@ export function critterInputs( records: Element, bodies: Element, limbs: Element
 
 }
 
-/** The crustaceans' depth in the shadow map of what moves (render's lighting/MovingShadows.ts
- * `addCaster`): the same pose, no colour. */
+/** The crustaceans' depth in the shadow map of what moves: the same pose, no colour. */
 export function makeCritterShadowMaterial( records: Element, bodies: Element, limbs: Element ): THREE.MeshBasicNodeMaterial {
 
 	const mat = new THREE.MeshBasicNodeMaterial();
@@ -270,9 +248,9 @@ export function makeCritterShadowMaterial( records: Element, bodies: Element, li
 
 }
 
-/** The land's crustaceans' material (the header), reading the records, the bodies and the limb
- * table as `critterInputs`; the whole scene's screen-space shadows take its surface as `thickness`
- * m deep (post/MeadowShadows.ts `screenThickness`: a crab is no wall behind its front). */
+/** The land's crustaceans' material, reading the records, the bodies and the limb table as
+ * `critterInputs`; the whole scene's screen-space shadows take its surface as `thickness` m deep
+ * (post/MeadowShadows.ts `screenThickness`: a crab is no wall behind its front). */
 export function makeCritterMaterial( records: Element, bodies: Element, limbs: Element, thickness: number, underwater?: { shared: Shared; waveMaps: WaveMaps } ): THREE.MeshStandardNodeMaterial {
 
 	const mat = new THREE.MeshStandardNodeMaterial( { roughness: 0.6, metalness: 0 } );
@@ -315,7 +293,6 @@ export function makeCritterMaterial( records: Element, bodies: Element, limbs: E
 	const isLeg = is( part, ROLE.LEG ).greaterThan( 0.5 ), isClaw = is( part, ROLE.CLAW ).greaterThan( 0.5 );
 	const isStalk = is( part, ROLE.STALK ).greaterThan( 0.5 ), isAntenna = is( part, ROLE.ANTENNA ).greaterThan( 0.5 );
 	const isShell = part.lessThan( 0.5 );
-	// the shell's fine granules
 	const n = mx_noise_float( P.mul( 14 ).add( seed.mul( 17 ) ) );
 
 	const paint = Fn( () => {
@@ -357,9 +334,9 @@ export function makeCritterMaterial( records: Element, bodies: Element, limbs: E
 
 		} ).ElseIf( species.lessThan( CRITTER.BURROW + 0.5 ), () => {
 
-			// the burrow (tidewater's colours): a dark shaft, damp dug sand round the lip, loose
-			// clumps fanned out, opaque to its edge, where it sinks under the beach (only the damp
-			// sand: his dry sand is not our beach's, which the terrain paints)
+			// the burrow (tidewater's colours): a dark shaft, damp dug sand round the lip, loose clumps
+			// fanned out (only the damp sand: his dry sand is not our beach's, which the terrain
+			// paints)
 			const damp = srgb( 0.66, 0.58, 0.45 ).mul( n.mul( 0.1 ).add( 0.95 ) );
 			const clumps = smoothstep( 0.35, 0.55, mx_noise_float( P.mul( 38 ).add( seed.mul( 5 ) ) ) );
 			const sand = mix( damp, damp.mul( 1.12 ), clumps.mul( smoothstep( 0.4, 0.6, v ) ) );
@@ -378,7 +355,6 @@ export function makeCritterMaterial( records: Element, bodies: Element, limbs: E
 			const m = mx_noise_float( P.mul( 9 ).add( seed.mul( 13 ) ) );
 			const mottled = mix( mix( base, dark, smoothstep( - 0.1, - 0.5, m ) ), pale, smoothstep( 0.2, 0.6, m ).mul( 0.7 ) );
 			const grain = mx_noise_float( P.mul( 60 ) ).mul( 0.1 ).add( 1 );
-			// the underside paler
 			const body = mix( mottled, mix( pale, srgb( 0.8, 0.72, 0.6 ), 0.4 ), smoothstep( - 0.2, - 0.7, vUp ) ).mul( grain );
 			const legs = mix( mottled.mul( grain ), srgb( 0.07, 0.05, 0.05 ), smoothstep( 2.7, 2.9, u ) );
 			const claw = mix( mottled.mul( grain ), srgb( 0.1, 0.07, 0.06 ), smoothstep( 2.6, 2.9, u ) );

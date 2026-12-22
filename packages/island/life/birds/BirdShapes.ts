@@ -49,7 +49,6 @@ export interface Species {
 	wing: { root: readonly [ number, number, number ]; span: number; elbow: number; wrist: number; thick: readonly [ number, number, number ]; le: Profile; chord: Profile };
 	fold: { front: number; tip: number; top: number; h: number; minX: number };
 	legs: { hip: readonly [ number, number, number ]; tibia: number; tarsus: number; r: number; toe: number; web: number };
-	// the eye: z, y, radius
 	eye: readonly [ number, number, number ];
 }
 
@@ -169,7 +168,6 @@ const AIR_TOP = [ 0.05, 1.0, 0.62, 0 ]; // the airfoil's half thickness above an
 const AIR_BOT = [ 0.05, 0.42, 0.22, 0 ];
 const AIR_CAMBER = [ 0, 0.05, 0.045, 0 ]; // its camber (a share of the chord)
 
-// a smooth piecewise profile over [ [ x, value ], ... ]
 function prof( pts: Profile, x: number ): number {
 
 	if ( x <= pts[ 0 ][ 0 ] ) return pts[ 0 ][ 1 ];
@@ -231,7 +229,6 @@ export interface BuiltBird { count: number; A: Float32Array; B: Float32Array; C:
 export function buildBird( sp: Species ): BuiltBird {
 
 	const pos: number[] = [], fold: number[] = [], part: number[] = [], wgt: number[] = [], uu: number[] = [], vv: number[] = [], idx: number[] = [];
-	// a leg's parameters (stored where the rest position and normal are)
 	const legA: Vec3[] = [], legB: Vec3[] = [];
 	const vtx = ( p: readonly number[], f: readonly number[], pt: number, w: number, u: number, v: number ): number => {
 
@@ -297,7 +294,7 @@ export function buildBird( sp: Species ): BuiltBird {
 		const taper = 1 - 0.72 * Math.pow( t, 1.3 );
 		const hw = Bl.w * taper;
 		const up = Bl.up * ( 1 - 0.65 * Math.pow( t, 1.2 ) );
-		// the lower mandible: the gonys's bulge (gulls), the pouch (pelicans)
+		// with the gonys's bulge (gulls), the pouch (pelicans)
 		const low = Bl.low * ( 1 - 0.7 * Math.pow( t, 1.1 ) ) + Bl.gonys * Math.exp( - Math.pow( ( t - 0.78 ) / 0.08, 2 ) ) + Bl.pouch * Math.sin( Math.PI * Math.min( 1, Math.pow( t, 0.7 ) * 1.05 ) ) * ( 1 - t * 0.6 );
 		return { cz, cy, hw, up, low };
 
@@ -499,7 +496,6 @@ export function buildBird( sp: Species ): BuiltBird {
 
 	}
 
-	// ---- the normals of the rest and the folded shape
 	const n = pos.length / 3;
 	const normalsOf = ( arr: number[] ): ArrayLike<number> => {
 

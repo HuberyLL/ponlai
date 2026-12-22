@@ -5,22 +5,17 @@ import type { BirdAir } from './BirdAir.ts';
 // Where the seabirds stand: perches along the coast, from the land.
 //
 // Tidewater's birds perch on its pier's rails, its huts' ridges and its boat, and loaf on its beach.
-// This island has none of those built things, so its perches come from the land alone (rule 5): one
-// in each GAP metres of the coast, at an angle hashed within its cell round the island's centre, the
-// first spot inland from the coast along that ray (BirdAir.ts `edge`) that is mostly dry (DRY metres
-// over the still sea, on the beach's face above the setup and most waves' reach, render's
-// Surf.ts SURF: the bamboo grows to the berm's top, so a perch above the berm is rare, and gulls loaf on
-// the face, where the biggest waves wet their feet), level (its ground within LEVEL metres over a
-// stride round it), open to the sky (no crown within CANOPY metres of it, a bamboo culm's by its foot:
-// BirdAir.ts `open`) and has a way off: out to sea (BirdAir.ts `seaward`), what stands over the
-// ground (the crowns' lattice a flight keeps clear of, BirdAir.ts `top`) stays under a climb of
-// CLIMB from FROM to OUT metres out, along it and FAN either side, so a bird leaving it within that
-// fan never meets a crown. A perch no
-// INLAND metres in from the coast finds is none. A perch under SAND metres over the sea is on the
-// beach (`sand`), where a loafing gull keeps a wider berth from people; higher ones are rock
-// (`rock`), the top of a cliff or a bank; the pelicans rest only on what lies under REST metres.
-// Each perch keeps which bird holds it (none: -1), so two birds never share one; the birds' starts
-// clear it.
+// This island has none of those built things, so its perches come from the land alone (rule 5): one in
+// each GAP metres of the coast, at an angle hashed within its cell round the island's centre, the first
+// spot inland from the coast along that ray (BirdAir.ts `edge`) that is mostly dry (on the beach's face
+// above the setup and most waves' reach, render's Surf.ts SURF: the bamboo grows to the berm's top, so
+// a perch above the berm is rare, and gulls loaf on the face, where the biggest waves wet their feet),
+// level, open to the sky (no crown within CANOPY metres of it: BirdAir.ts `open`) and has a way off:
+// out to sea (BirdAir.ts `seaward`), what stands over the ground (BirdAir.ts `top`) stays under a climb
+// of CLIMB, so a bird leaving it within FAN either side never meets a crown. A perch on the beach
+// (`sand`) is where a loafing gull keeps a wider berth from people; higher ones are rock (`rock`), the
+// top of a cliff or a bank. Two birds never share a perch: each keeps which bird holds it, and the
+// birds' starts clear it.
 
 // a perch in each GAP metres of the coast; the least height over the sea of a dry spot, the most
 // its ground may vary over the stride round it, and the most it lies inland of the coast (m)
@@ -49,7 +44,7 @@ export interface Perch {
 	bird: number;
 }
 
-/** The perches round the island `air` lies over (the header), after its crowns are known. */
+/** The perches round the island `air` lies over, after its crowns are known. */
 export function findPerches( air: BirdAir ): Perch[] {
 
 	const out: Perch[] = [], n = Math.max( 8, Math.round( air.coastLength / GAP ) ), c = air.centre;

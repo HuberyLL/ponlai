@@ -9,34 +9,25 @@ import { SAMPLE, type Crab } from './ShoreCrabs.ts';
 
 // The shore's crustaceans drawn: ghost crabs and their burrows, hermit crabs, coconut crabs, lobsters.
 //
-// The horned ghost crabs dig their burrows in the dry sand; the land hermit crabs and the coconut
-// crabs walk the beach and the coast's woods, the ornate spiny lobsters the reef's foot. They are
-// built unless the URL option `crabs=off` (IslandSettings.ts); off, nothing of them is. Where they
-// live and what they do is CrabsMotion.ts, a stepped simulation that this class extends.
+// They are built unless the URL option `crabs=off` (IslandSettings.ts); off, nothing of them is. Where
+// they live and what they do is CrabsMotion.ts, a stepped simulation that this class extends.
 //
-// Once a frame `update` hands the simulation what it holds through the frame's steps: the sun's
-// elevation by the scene time, and the game's walkers, where their feet are and how fast they go
-// (PACE). The walkers' places are not a function of the scene clock, so in the game the crabs follow
-// the calls made, and the art review (`?review`) passes none.
+// The walkers' places `update` hands the simulation are not a function of the scene clock, so in the
+// game the crabs follow the calls made, and the art review (`?review`) passes none.
 //
-// Each crab is drawn between its last two steps; its previous pose, for the temporal modes'
-// motion vectors, is the blend a frame's time earlier (the same pose when paused). No tier changes
-// their cost (they are not a registered plant kind, light or pass); the test mode is a paused page,
-// and the crabs stand where its load's start and warm-up left them.
+// Each crab is drawn between its last two steps; its previous pose, for the temporal modes' motion
+// vectors, is the blend a frame's time earlier (the same pose when paused). No tier changes their cost
+// (they are not a registered plant kind, light or pass); the test mode is a paused page, and the crabs
+// stand where its load's start and warm-up left them.
 //
-// Their draws on the land (CritterBatch.ts) are three meshes in one group: the small crabs, the
-// burrows and the coconut crabs, each with the depth the whole scene's screen-space shadows take its surface
-// to have (a ghost crab's some centimetres, a coconut crab's a decimetre and more, a burrow's
-// mound none to speak of). The island adds the group to its opaque prepass's roots, so the crabs
-// stand in the opaque copies the screen-space shadows and ambient occlusion read, and the crabs'
-// casters to the shadow map of what moves. A ghost crab down its burrow is not drawn; a coconut crab
-// or a lobster in its den is drawn backed into it (CrabsMotion.ts `placeOf`). The lobsters are a fourth
-// draw in a group of their own (`sea`), lit under the water (CritterMaterial.ts): out of the opaque
-// prepass's roots, their box under the sea's level so the sea's mirror leaves them out, casting
-// into the swimmers' shadow map.
-//
-// A debug handle lays every species out in a row at its size (`lineup`), posed still, for checking
-// the draw; a scene jump takes it away (`reset`), since a fresh load has none.
+// Their draws on the land (CritterBatch.ts) are three meshes in one group: the small crabs, the burrows
+// and the coconut crabs, each with the depth the whole scene's screen-space shadows take its surface to
+// have (a ghost crab's some centimetres, a coconut crab's a decimetre and more, a burrow's mound none
+// to speak of). The island adds the group to its opaque prepass's roots, so the crabs stand in the
+// opaque copies the screen-space shadows and ambient occlusion read. A ghost crab down its burrow is
+// not drawn; a coconut crab or a lobster in its den is drawn backed into it (CrabsMotion.ts `placeOf`).
+// The lobsters are a fourth draw in a group of their own (`sea`), lit under the water
+// (CritterMaterial.ts).
 
 // how long ago a walker's second place is read, for its speed (s of its trail's clock)
 const PACE = 0.5;
@@ -52,7 +43,6 @@ const LINEUP: readonly { kind: CritterKind; lift: number; eyes: number; claws: n
 
 // the island's shore and its heights (m): the box the sea's mirror judges the draws by
 const SHORE = new THREE.Box3( new THREE.Vector3( - 2000, - 40, - 2000 ), new THREE.Vector3( 2000, 200, 2000 ) );
-// the draws' capacities
 const SMALL = 1024, BURROWS = 512, COCONUTS = 128, LOBSTERS = 256;
 // the reef's foot and its waters: the lobsters' box, under the sea's level (so the sea's mirror,
 // which keeps a plain mesh by its box, leaves them out)
@@ -61,10 +51,8 @@ const REEF = new THREE.Box3( new THREE.Vector3( - 2000, - 40, - 2000 ), new THRE
 const _up = new THREE.Vector3( 0, 1, 0 ), _n = new THREE.Vector3(), _q = new THREE.Quaternion(), _yaw = new THREE.Quaternion();
 const _v = new THREE.Vector2(), _w = new THREE.Vector2();
 
-/** The shore's crustaceans drawn (the header). */
 export class Crabs extends CrabsMotion {
 
-	/** The draws: the island adds it to the scene and its opaque prepass's roots. */
 	readonly group = new THREE.Group();
 	readonly small: CritterBatch;
 	readonly burrowBatch: CritterBatch;
@@ -74,7 +62,6 @@ export class Crabs extends CrabsMotion {
 	readonly lobsters: CritterBatch | null;
 	readonly sea = new THREE.Group();
 	private lined: { batch: CritterBatch; record: CritterRecord }[] = [];
-	// the burrows' records, which never change
 	private readonly burrowRecords: CritterRecord[];
 
 	/** `sea`: the sea floor, and what the lobsters are lit by under the water; they cast into the
@@ -167,14 +154,14 @@ export class Crabs extends CrabsMotion {
 
 	}
 
-	/** Takes the lineup away. */
 	clearLineup(): void {
 
 		this.lined = [];
 
 	}
 
-	/** A scene jump: no lineup, and the next update starts the crabs again at its time. */
+	/** A scene jump: no lineup, since a fresh load has none, and the next update starts the crabs
+	 * again at its time. */
 	override reset(): void {
 
 		this.clearLineup();
