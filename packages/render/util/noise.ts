@@ -39,13 +39,16 @@ const P = new Uint8Array( 512 );
 
 const fade = ( t: number ) => t * t * t * ( t * ( t * 6 - 15 ) + 10 );
 
-function grad( h: number, x: number, y: number, z: number ): number {
-
-	const u = h < 8 ? x : y;
-	const v = h < 4 ? y : ( h === 12 || h === 14 ? x : z );
-	return ( ( h & 1 ) ? - u : u ) + ( ( h & 2 ) ? - v : v );
-
-}
+// The gradient of each entry of P, three factors an entry: the sixteen directions of improved Perlin
+// noise ( plus or minus one along two of the axes, none along the third ). Read from a table, a
+// corner costs three products; chosen by tests on the hash, its branches fall at random and cost
+// several times that, and the noise is most of what generating a world takes.
+const DIRECTIONS = [
+	[ 1, 1, 0 ], [ - 1, 1, 0 ], [ 1, - 1, 0 ], [ - 1, - 1, 0 ], [ 1, 0, 1 ], [ - 1, 0, 1 ], [ 1, 0, - 1 ], [ - 1, 0, - 1 ],
+	[ 0, 1, 1 ], [ 0, - 1, 1 ], [ 0, 1, - 1 ], [ 0, - 1, - 1 ], [ 1, 1, 0 ], [ 0, - 1, 1 ], [ - 1, 1, 0 ], [ 0, - 1, - 1 ],
+];
+const G = new Float64Array( 3 * P.length );
+P.forEach( ( p, i ) => G.set( DIRECTIONS[ p & 15 ], 3 * i ) );
 
 export function noise3( x: number, y: number, z: number ): number {
 
@@ -53,15 +56,14 @@ export function noise3( x: number, y: number, z: number ): number {
 	const X = xi & 255, Y = yi & 255, Z = zi & 255;
 	x -= xi; y -= yi; z -= zi;
 	const u = fade( x ), v = fade( y ), w = fade( z );
-	const A = P[ X ] + Y, AA = P[ A ] + Z, AB = P[ A + 1 ] + Z;
-	const B = P[ X + 1 ] + Y, BA = P[ B ] + Z, BB = P[ B + 1 ] + Z;
+	// (each corner's place in G; the corner above it is the next entry)
+	const A = P[ X ] + Y, AA = 3 * ( P[ A ] + Z ), AB = 3 * ( P[ A + 1 ] + Z );
+	const B = P[ X + 1 ] + Y, BA = 3 * ( P[ B ] + Z ), BB = 3 * ( P[ B + 1 ] + Z );
 	const x1 = x - 1, y1 = y - 1, z1 = z - 1;
-	// Each corner's gradient once (the lerps below used to evaluate every one of them twice); the
-	// arithmetic is unchanged, so the field stays bit-identical.
-	const gAA = grad( P[ AA ] & 15, x, y, z ), gBA = grad( P[ BA ] & 15, x1, y, z );
-	const gAB = grad( P[ AB ] & 15, x, y1, z ), gBB = grad( P[ BB ] & 15, x1, y1, z );
-	const gAA1 = grad( P[ AA + 1 ] & 15, x, y, z1 ), gBA1 = grad( P[ BA + 1 ] & 15, x1, y, z1 );
-	const gAB1 = grad( P[ AB + 1 ] & 15, x, y1, z1 ), gBB1 = grad( P[ BB + 1 ] & 15, x1, y1, z1 );
+	const gAA = G[ AA ] * x + G[ AA + 1 ] * y + G[ AA + 2 ] * z, gBA = G[ BA ] * x1 + G[ BA + 1 ] * y + G[ BA + 2 ] * z;
+	const gAB = G[ AB ] * x + G[ AB + 1 ] * y1 + G[ AB + 2 ] * z, gBB = G[ BB ] * x1 + G[ BB + 1 ] * y1 + G[ BB + 2 ] * z;
+	const gAA1 = G[ AA + 3 ] * x + G[ AA + 4 ] * y + G[ AA + 5 ] * z1, gBA1 = G[ BA + 3 ] * x1 + G[ BA + 4 ] * y + G[ BA + 5 ] * z1;
+	const gAB1 = G[ AB + 3 ] * x + G[ AB + 4 ] * y1 + G[ AB + 5 ] * z1, gBB1 = G[ BB + 3 ] * x1 + G[ BB + 4 ] * y1 + G[ BB + 5 ] * z1;
 	const l1 = gAA + u * ( gBA - gAA );
 	const l2 = gAB + u * ( gBB - gAB );
 	const l3 = gAA1 + u * ( gBA1 - gAA1 );
