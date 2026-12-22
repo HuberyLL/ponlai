@@ -13,81 +13,39 @@ import type { Items, ResourceAmount, SimSystems, Vec2 } from './types.ts';
 
 // The resources system: the land's roster by id, how much of each is left, what it bears, and taking.
 //
-// The resources system: what the land holds that the rules may take (the island's
-// world/Resources.ts roster: bamboo clumps, pines, palms, shrubs and stone outcrops), as the land's
-// job lists it and the simulation is given it (types.ts IslandInput `resources`, with the units of
-// each resource's parts, `parts`). The roster is the land's, never the game's state: a new game and
-// a loaded one on the same world read the same, by the same ids (`get`), in the roster's order
-// (`list`). This module names no kind: what can be taken from a kind, and how, is its ways of taking
-// (registry.ts YieldDef, the game's in content/).
-//
-// What grows in one stand, listed as several resources, is a patch (the island's
-// world/ResourcePatches.ts, given with the roster; `patchOf`: a bamboo grove's clumps): the player
-// marks it whole (marks.ts), while each clump keeps its own amounts and is stood at by itself.
-//
-// Two amounts. A resource's own (`left`, in units: an outcrop's stones, a clump's culms, a tree's
-// 1) falls as it is taken, and decides whether its blocks stand: a block stands while more than its
-// `over` is left (ResourceBlock), and a standing block blocks its ground on the grid
-// (`resourceGround`: a disc of radius `r`, or the cell under its point for `r` 0), beside the
-// buildings' (places.ts `obstructPlaces`, at a new game, a load, and whenever a block falls or
-// stands again: Sim.reground, which finds every walk's way again). What it bears (`bears`, by the
-// way of taking it: dry branches on a shrub, later coconuts on a palm) is taken without harming it,
-// at most the way's `most` units on a whole one. What a unit gives and the work it takes may follow
-// the resource's size (registry.ts BySize: a pine's logs; `eachOf`, `workOf`). A way of taking from
-// `left` takes the parts that go
-// first (the parts' order is the island's: world/Resources.ts) while each is at most its `most`
-// units: by hand an outcrop's pieces, never its blocks (`floor`, the units below which it takes
-// none). Only what is not whole is kept (SimSystems.resources.amounts, by id, in the order each first
-// changed; a resource whole again is dropped), so a save holds a few entries, never the roster.
-//
-// Growing back is a function of the game's ticks: a unit taken comes back after the way's `regrow`
-// game seconds, one unit at a time (`next`, the tick the next one comes back, kept by the way of
-// taking whose units they are), until the amount is whole (`stepResources`, each tick). A unit whose
-// blocks would stand again on ground a body, a pile or a building is on waits, tick by tick, until
-// the ground is clear, so nothing grows under anyone or anything. A way that names `sizes` (a felled
-// tree's) brings a unit back small: at the first of its sizes, then a step up each `regrow`, grown
-// after the last (ResourceAmount `size`, saved, handed to the view with the amounts: `sizeAll`).
-// While it grows, nothing can be taken from the resource's `left` (`available`): a sapling is not
-// felled.
-//
-// Taking (`yieldOption`): every resource is a place (`resourcePlace`, of its kind, by its id), stood
-// at from the cells within REACH of its blocks (of its middle, for one without), and offers the
-// option of each way of taking from its kind, open while there is something it takes and the
-// islander may take it (a way that is not `own` only where the player marked it: marks.ts). `do(
-// way, { count } )` works for the units the count asks (by default as many as the bag takes, at
-// least one), each a way's `work` over the islander's ability, refused when the bag takes not one
-// more of a light item; its finish takes the units still
-// there, puts in the bag what fits of what they give, and lays the rest on the ground at the
-// islander's feet (piles.ts), so nothing taken is lost. A heavy item (work.ts `isHeavy`: a stone, a
-// log) is all laid at its feet whatever the bag holds, so it stays where it was taken until someone
-// takes it for a site. Its condition (`holds`): the islander at the place, and something there it
-// may take; a resource emptied meanwhile ends it interrupted.
-// What a finish took is an event (events.ts `gathered`, with all it made: the bag's share and the
-// ground's), and a mark with nothing left to take ends (marks.ts `endSpent`).
-//
-// Perception: the resources are too many to list (some 1,500 on a large world). An islander perceives,
-// of those whose ground it has seen (known.ts), the NEAREST of each kind that have something it may
-// take and that it can walk to, however far off, nearest first (`nearestResources`), never the rest;
-// and each it stands at (`resourcesAt`, by a cell index built once a game). Every resource shows what it gives now, in
-// all and by each way of taking (`ways`: what it gives, and for a way that is not the islanders'
-// own whether it is marked).
+// - The roster (the island's world/Resources.ts, given to the simulation: types.ts IslandInput
+//   `resources`) is the land's, never the game's state: a new game and a loaded one on the same
+//   world read the same. What can be taken from a kind, and how, is its ways of taking (registry.ts
+//   YieldDef, the game's in content/); this module names no kind.
+// - Two amounts. A resource's own (`left`, in units: an outcrop's stones, a clump's culms, a tree's
+//   1) falls as it is taken, and decides whether its blocks stand: a block stands while more than
+//   its `over` is left, and a standing block blocks its ground (`resourceGround`). What it bears
+//   (`bears`, by the way of taking it: dry branches on a shrub) is taken without harming it, at
+//   most the way's `most` units on a whole one.
+// - Only what is not whole is kept (SimSystems.resources.amounts, by id, in the order each first
+//   changed), so a save holds a few entries, never the roster.
+// - What grows in one stand, listed as several resources, is a patch (the island's
+//   world/ResourcePatches.ts; `patchOf`: a bamboo grove's clumps): the player marks it whole
+//   (marks.ts), while each clump keeps its own amounts and is stood at by itself.
+// - The resources are too many to list to an islander (some 1,500 on a large world): it perceives
+//   the NEAREST of each kind it knows (`nearestResources`) and those it stands at (`resourcesAt`),
+//   never the rest.
 
-/** A number of a way of taking for a resource: its own, or its function of the resource's size. */
+/** Its own number, or its function of the resource's size. */
 function bySize( value: BySize, r: Resource ): number {
 
 	return typeof value === 'number' ? value : value( r.size );
 
 }
 
-/** What a unit of a way of taking gives from a resource: a whole number, at least one. */
+/** What a unit of a way of taking gives: a whole number, at least one. */
 export function eachOf( y: YieldDef, r: Resource ): number {
 
 	return Math.max( 1, Math.round( bySize( y.each, r ) ) );
 
 }
 
-/** The work a unit of a way of taking takes from a resource (game seconds of an ordinary adult's),
- * at least one. */
+/** The work a unit takes (game seconds of an ordinary adult's), at least one. */
 export function workOf( y: YieldDef, r: Resource ): number {
 
 	return Math.max( 1, bySize( y.work, r ) );
@@ -97,13 +55,11 @@ export function workOf( y: YieldDef, r: Resource ): number {
 /** standing within this distance (m) of a resource's blocks (its middle, for one without) is
  * standing at it: within arm's reach of a trunk, round an outcrop's blocks where its pieces lie */
 export const REACH = 1;
-/** the resources of each kind an islander perceives: the nearest it knows that have something to take */
+/** the resources of each kind an islander perceives beside those it stands at */
 export const NEAREST = 3;
 
-/** The amounts of the land's resources. */
 export class Resources {
 
-	/** the roster, in the land's order */
 	readonly list: readonly Resource[];
 	/** counts every change of an amount (not saved): a view draws again when it moved */
 	version = 0;
@@ -122,29 +78,28 @@ export class Resources {
 
 	}
 
-	/** The resource with an id, or undefined. */
 	get( id: string ): Resource | undefined {
 
 		return this.byId.get( id );
 
 	}
 
-	/** The clumps of the patch a resource grows in, itself among them, in the roster's order; null for
-	 * one that stands singly (the island's world/ResourcePatches.ts). */
+	/** The clumps of the patch a resource grows in, itself among them, in the roster's order; null
+	 * for one that stands singly. */
 	patchOf( id: string ): readonly string[] | null {
 
 		return this.patches.get( id ) ?? null;
 
 	}
 
-	/** How much of a resource is left, in its units; 0 for an id the land does not hold. */
+	/** In its units; 0 for an id the land does not hold. */
 	left( id: string ): number {
 
 		return this.state.amounts[ id ]?.left ?? this.byId.get( id )?.full ?? 0;
 
 	}
 
-	/** The units of a resource left, by id, for each one that is not whole (a view's `show`). */
+	/** By id, for each one that is not whole (a view's `show`). */
 	leftAll(): Record<string, number> {
 
 		const out: Record<string, number> = {};
@@ -168,8 +123,9 @@ export class Resources {
 
 	}
 
-	/** The units a way of taking from `left` leaves: of a resource's parts, those after the run that go
-	 * first while each is at most its `most` (0 when it takes them all). */
+	/** The units a way of taking from `left` leaves: it takes the parts that go first (the parts'
+	 * order is the island's: world/Resources.ts) while each is at most its `most` units, so by hand
+	 * an outcrop's pieces, never its blocks. */
 	floor( r: Resource, y: YieldDef ): number {
 
 		// (a resource without parts listed is parts of one unit, each of which every way takes)
@@ -186,7 +142,7 @@ export class Resources {
 
 	}
 
-	/** The units a way of taking can take from a resource now. */
+	/** Units. */
 	available( r: Resource, y: YieldDef ): number {
 
 		const a = this.state.amounts[ r.id ];
@@ -197,14 +153,13 @@ export class Resources {
 
 	}
 
-	/** The amount of a resource, made where it is whole (kept from now on until whole again). */
+	/** Made where it is whole, and kept from now on until whole again. */
 	amountOf( r: Resource ): ResourceAmount {
 
 		return this.state.amounts[ r.id ] ??= { left: r.full, bears: {}, next: {} };
 
 	}
 
-	/** The resources not whole, by id (resources.ts `stepResources`). */
 	get amounts(): Record<string, ResourceAmount> {
 
 		return this.state.amounts;
@@ -213,8 +168,7 @@ export class Resources {
 
 }
 
-/** The ground the standing resources block: a disc per block that stands (more than its `over`
- * left), in the roster's order. */
+/** A disc per block that stands, in the roster's order; `r` 0 is the cell under its point. */
 export function resourceGround( sim: Sim ): { x: number; z: number; r: number }[] {
 
 	const out: { x: number; z: number; r: number }[] = [];
@@ -263,7 +217,6 @@ function standingAgain( sim: Sim, r: Resource, left: number ): Set<number> {
 
 }
 
-// whether a body, a pile or a building is on any of the cells
 function inTheWay( sim: Sim, cells: Set<number> ): boolean {
 
 	if ( cells.size === 0 ) return false;
@@ -279,9 +232,12 @@ function inTheWay( sim: Sim, cells: Set<number> ): boolean {
 
 }
 
-/** A tick of growing back: each amount whose next unit's tick has come grows a unit (one of `left`
- * whose blocks would stand where something is waits) or, while one grows, a step of size, and a
- * resource whole and grown again is no longer kept. */
+/** A tick of growing back. A unit taken comes back after the way's `regrow` game seconds, one at a
+ * time (`next`, the tick the next one comes back, by the way whose units they are). One whose
+ * blocks would stand again where a body, a pile or a building is waits until the ground is clear,
+ * so nothing grows under anything. A way that names `sizes` (a felled tree's) brings a unit back
+ * small, then a step up each `regrow`; while it grows, nothing can be taken from `left`: a sapling
+ * is not felled. A resource whole and grown again is no longer kept. */
 export function stepResources( sim: Sim ): void {
 
 	const res = sim.resources, amounts = res.amounts, tick = sim.state.systems.clock.tick;
@@ -362,7 +318,10 @@ function unitsFor( sim: Sim, r: Resource, y: YieldDef, wanted: number | undefine
 
 }
 
-/** The option of a way of taking at a resource (see the header). */
+/** The option of a way of taking at a resource. It works for the units the count asks and is
+ * refused when the bag takes not one more of a light item. What the bag does not take is laid at
+ * the islander's feet, so nothing taken is lost; a heavy item (work.ts `isHeavy`) is all laid there
+ * whatever the bag holds. */
 function yieldOption( r: Resource, y: YieldDef, reaches: ( k: number ) => boolean ): PlaceOption {
 
 	return {
@@ -436,9 +395,9 @@ function reachOf( sim: Sim ) {
 
 }
 
-/** What a resource shows to anyone who perceives it: what its ways of taking give from it now, by
- * item (an item two ways give, added), and by way (those that give something now: what, and for a
- * way that is not the islanders' own whether it is marked). */
+/** What its ways of taking give from it now, to anyone who perceives it: by item (an item two ways
+ * give, added), and by way (those that give something now; `marked` for a way that is not the
+ * islanders' own). */
 function shows( sim: Sim, r: Resource ): Record<string, unknown> {
 
 	const gives: Items = {}, ways: Record<string, { gives: Items; marked?: boolean }> = {};
@@ -456,7 +415,6 @@ function shows( sim: Sim, r: Resource ): Record<string, unknown> {
 
 }
 
-/** A resource as a place. */
 export function resourcePlace( sim: Sim, r: Resource ): Place {
 
 	const { cells, set } = reachOf( sim ).reach.get( r.id )!;
@@ -475,7 +433,6 @@ export function resourcePlace( sim: Sim, r: Resource ): Place {
 
 }
 
-/** The resource with an id as a place, or null (places.ts `placeById`). */
 export function resourceById( sim: Sim, id: string ): Place | null {
 
 	const r = sim.resources.get( id );
@@ -483,14 +440,14 @@ export function resourceById( sim: Sim, id: string ): Place | null {
 
 }
 
-/** The resources whose reach holds cell k, as places, in the roster's order. */
+/** Those whose reach holds cell k, in the roster's order. */
 export function resourcesAt( sim: Sim, k: number ): Place[] {
 
 	return ( reachOf( sim ).byCell.get( k ) ?? [] ).map( ( r ) => resourcePlace( sim, r ) );
 
 }
 
-/** Whether a resource can be walked to: a cell of its reach on the main ground. */
+/** A cell of its reach is on the main ground. */
 export function reachable( sim: Sim, r: Resource ): boolean {
 
 	const grid = sim.grid;
@@ -505,8 +462,8 @@ export function offers( sim: Sim, r: Resource ): boolean {
 
 }
 
-/** The resource nearest a point that a way of taking can take something from now and that can be
- * walked to: of those `among` takes. Null when there is none. */
+/** Of those `among` takes, the nearest a point that a way of taking can take something from now and
+ * that can be walked to. */
 export function nearestTaking( sim: Sim, p: Vec2, y: YieldDef, among: ( r: Resource ) => boolean ): Resource | null {
 
 	let best: Resource | null = null, least = Infinity;
@@ -523,9 +480,9 @@ export function nearestTaking( sim: Sim, p: Vec2, y: YieldDef, among: ( r: Resou
 
 }
 
-/** The NEAREST resources of each kind to a point that have something to take and can be walked to, of
- * those `known` (all, without it), nearest first (then by the roster's order), the kinds in the order
- * their first comes. */
+/** The NEAREST of each kind to a point that have something an islander may take and can be walked
+ * to, of those `known`, nearest first (then by the roster's order), the kinds in the order their
+ * first comes. */
 export function nearestResources( sim: Sim, p: Vec2, known: ( r: Resource ) => boolean = () => true ): Resource[] {
 
 	const found = new Map<string, { r: Resource; d: number }[]>();

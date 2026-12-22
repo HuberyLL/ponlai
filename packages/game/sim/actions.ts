@@ -9,46 +9,29 @@ import type { ActionCall, ActionResult, ActionState, EntityId, Items, Outcome, V
 
 // The four actions an islander acts through, registered as the agent's tools.
 //
-// The four actions an islander acts through, registered as the agent's tools (ACTIONS), each with
-// the arguments it takes (schema.ts: the entrance, agent.ts `act`, checks them before any rule
-// here runs, so the rules take them as given):
+// - go( { place } ): walk to a place or a person, named by its id, never a point; it keeps after a
+//   person who moves until beside them
+// - wait( { seconds } ): stand for a while
+// - do( { action, place?, item?, count? } ): run an option of a place the islander stands at
+//   (places.ts): the one `place` names, else the first that offers it
+// - use( { item, use? } ): run a use of a carried item (registry.ts ItemDef); the first unless one
+//   is named
 //
-//   go( { place } )      walk to a place or a person, named by its id, never a point (the body
-//                        finds the way, and keeps after a person who moves until beside them)
-//   wait( { seconds } )  stand for a while
-//   do( { action, place?, item?, count? } ) run an option of a place the islander stands at
-//                        (places.ts; the options registered at its kind: registry.ts): the one
-//                        `place` names, else the first that offers it
-//   use( { item, use? } ) run a use of a carried item (its kind's uses: registry.ts ItemDef); the
-//                        first unless one is named
+// A new action replaces the one under way (a refused one replaces nothing); stopping is not an
+// action. An action with duration is Villager.action and advances per tick; an instant one is done
+// at once. Every call ends in one of a few outcomes (events.ts), which the activity it belongs to
+// goes on from (Villager.last, activities.ts) and the session hears as an event; a tool's own
+// result says whether the action began (or what it did, when instant).
 //
-// Rules: a new action replaces the one under way (a refused one replaces nothing); stopping is not
-// an action. The mind's tools (agent.ts TOOLS: writing in a chat, what it keeps) are tools of the
-// same entrance and the exception (`mind`): they neither replace the action under way nor take the
-// place of its outcome in Villager.last. An
-// action with duration (walking, waiting, gathering, building, following) is Villager.action and
-// advances per tick (`advanceAction`); an instant one (use, put, take, give) is done at once. Every
-// call ends in one of a few outcomes (events.ts: done, failed, interrupted, refused, replaced),
-// which the activity it belongs to goes on from (Villager.last, activities.ts) and the session
-// hears as an event; a tool's
-// own result says whether the action began (or what it did, when instant).
-//
-// An action under way holds only while what it needs is still there: each timed tool declares
-// that condition (`holds`: the place it goes to or acts at still there, still offering the option,
-// still stood at), and `holdAction` checks it every tick before the body walks or the action
-// advances, in this one place. When it fails the action ends interrupted, with the reason, whatever caused it (the one
-// followed died, the islander was moved). The rules for an
-// option under way need not check again what its condition says. A timed `do` runs its option's
-// `during` every tick it lasts (building adds its work there and ends when the work is done), then
-// its `finish` when its time is up; one without an end (`follow`) runs until a new action replaces
-// it, its `during` ends it, or its condition fails.
+// The condition an action under way needs is declared by its tool (`holds`) and checked in one
+// place (`holdAction`) every tick before the body walks or the action advances, so the rules for an
+// option under way need not check it again.
 
-/** An action as an agent's tool. */
 export interface Tool<S extends Schema = Schema> {
-	/** the arguments it takes, checked at the entrance before it begins (schema.ts) */
+	/** checked at the entrance before it begins (schema.ts) */
 	readonly args: S;
-	/** the mind's: it runs beside the action under way, replaces nothing, and what it did is an
-	 * event of its own, never Villager.last */
+	/** the mind's (speaking, what it keeps): it runs beside the action under way, replaces nothing,
+	 * and what it did is an event of its own, never Villager.last */
 	readonly mind?: true;
 	/** the arguments completed from where the body stands, before it begins (`do`: the place that
 	 * offers the option), so the call kept and perceived names them */
@@ -57,22 +40,20 @@ export interface Tool<S extends Schema = Schema> {
 	 * (null: until it ends itself), walking `path` where it walks. It must not touch the body's
 	 * action or path: a new action replaces the one under way only once it has begun. */
 	start( sim: Sim, body: Villager, args: ArgsOf<S> ): Start | { ok: true; seconds: null; path: Vec2[] };
-	/** Whether it can go on, every tick it is under way, before it advances: null, or why not (it
-	 * then ends interrupted). Without it, it always can. */
+	/** Whether it can go on: null, or why not (it then ends interrupted). Without it, it always
+	 * can. */
 	holds?( sim: Sim, body: Villager, args: ArgsOf<S> ): string | null;
 	/** A tick of it under way, after its condition held and the body walked: a result ends it. */
 	step?( sim: Sim, body: Villager, args: ArgsOf<S>, action: ActionState ): ActionResult | null;
 }
 
-/** Tool name to tool (the agent's tools: ACTIONS). */
 export type ToolRegistry = ReadonlyMap<string, Tool>;
 
-/** What a call that began with duration answers: its outcome comes when it ends. */
+/** Its outcome comes when it ends. */
 const UNDER_WAY: ActionResult = { ok: true, value: 'under way' };
 
-/** An action ends (or an instant one is done, or one under way is replaced): the body stops, its
- * activity goes on from how (never a replacement: the new action's own outcome comes), and the
- * session hears it. */
+/** An action ends, an instant one is done, or one under way is replaced: its activity goes on from
+ * how, but never from a replacement (the new action's own outcome comes). */
 function end( sim: Sim, body: Villager, call: ActionCall, outcome: Outcome, result: ActionResult, moved?: Record<EntityId, Items> ): ActionResult {
 
 	body.action = null;
@@ -84,8 +65,8 @@ function end( sim: Sim, body: Villager, call: ActionCall, outcome: Outcome, resu
 }
 
 /** A call refused: it changes nothing and replaces nothing, but it is how the last action ended
- * (`mind`: not so, a tool beside the body's actions), and the session hears it. The body is null when the
- * islander is no longer on the island (a late answer). */
+ * (not so for the `mind`'s). The body is null when the islander is no longer on the island (a late
+ * answer). */
 export function refuse( sim: Sim, body: Villager | null, who: EntityId, call: ActionCall, reason: string, mind = false ): ActionResult {
 
 	const result: ActionResult = { ok: false, reason };
@@ -95,8 +76,8 @@ export function refuse( sim: Sim, body: Villager | null, who: EntityId, call: Ac
 
 }
 
-/** The action under way ends: something else takes the body over (a new action; the debug
- * panel's walk). A body still lying where it came to (Villager.lying) gets up for it. */
+/** Something else takes the body over (a new action; the debug panel's walk). A body still lying
+ * where it came to (Villager.lying) gets up for it. */
 export function stopAction( sim: Sim, body: Villager ): void {
 
 	if ( body.action ) end( sim, body, body.action.call, 'replaced', { ok: false, reason: 'replaced' } );
@@ -105,7 +86,6 @@ export function stopAction( sim: Sim, body: Villager ): void {
 
 }
 
-/** The action under way ends as its islander dies. */
 export function interruptAction( sim: Sim, body: Villager, reason: string ): void {
 
 	if ( body.action ) end( sim, body, body.action.call, 'interrupted', { ok: false, reason } );
@@ -139,7 +119,7 @@ const go: Tool<typeof GO> = {
 		const place = placeById( sim, body, args.place ) as Place;
 		if ( place.moves !== undefined ) {
 
-			// a place that moves (a person): find the way again whenever it no longer ends at it
+			// a person: find the way again whenever it no longer ends at it
 			const tail = body.path?.[ body.path.length - 1 ];
 			if ( tail ? place.distance( tail ) > place.moves : ! place.reaches( sim.grid.indexAt( body.pos.x, body.pos.z ) ) ) {
 
@@ -186,8 +166,8 @@ const offers = ( p: Place, action: string ) => Object.hasOwn( p.options, action 
 
 const doAction: Tool<typeof DO> = {
 	args: DO,
-	// the place named, else one stood at that offers it now, first: a built building keeps the
-	// work on it closed (content/build.ts), so that does not take the place of its kind's options
+	// the place named, else one stood at that offers it now, first: a built building keeps the work
+	// on it closed (content/build.ts), so that does not take the place of its kind's options
 	complete: ( sim, body, args ) => {
 
 		if ( args.place !== undefined ) return args;
@@ -209,8 +189,7 @@ const doAction: Tool<typeof DO> = {
 
 	},
 	// its place still there and still offering it (a built site keeps `build`, closed: its other
-	// builders end done on their next step), and the option's own condition: by default the body
-	// still stands at the place
+	// builders end done on their next step), and the option's own condition
 	holds: ( sim, body, args ) => {
 
 		const place = placeById( sim, body, args.place );
@@ -233,7 +212,6 @@ const doAction: Tool<typeof DO> = {
 	},
 };
 
-/** The four actions as the agent's tools. */
 export const ACTIONS: ToolRegistry = new Map<string, Tool>( [
 	[ 'go', go as unknown as Tool ],
 	[ 'wait', wait as unknown as Tool ],
@@ -241,8 +219,7 @@ export const ACTIONS: ToolRegistry = new Map<string, Tool>( [
 	[ 'use', use as unknown as Tool ],
 ] );
 
-/** Run a call whose arguments the entrance checked (agent.ts `act`) on a body: refused, done at
- * once, or begun; a new action takes the body over from the one under way, which ends replaced. */
+/** Run a call whose arguments the entrance checked (agent.ts `act`). */
 export function run( sim: Sim, body: Villager, name: string, tool: Tool, given: ArgsOf<Schema> ): ActionResult {
 
 	const args = tool.complete ? tool.complete( sim, body, given ) : given;
@@ -262,9 +239,7 @@ export function run( sim: Sim, body: Villager, name: string, tool: Tool, given: 
 
 }
 
-/** The condition of the action under way, every tick before the body walks (walking is how `go`
- * and a follow advance): where it no longer holds the action ends interrupted, with the reason, and
- * the body stops where it stands. */
+/** Every tick before the body walks: walking is how `go` and a follow advance. */
 export function holdAction( sim: Sim, body: Villager ): void {
 
 	const action = body.action;
@@ -274,14 +249,13 @@ export function holdAction( sim: Sim, body: Villager ): void {
 
 }
 
-/** One tick of the action under way, after its condition held (`holdAction`) and the body walked:
- * advanced, and ended when it is done. */
+/** One tick of the action under way, after `holdAction` and the body's walk. */
 export function advanceAction( sim: Sim, body: Villager ): void {
 
 	const action = body.action;
 	if ( ! action ) return;
 	const call = action.call, tool = toolOf( call.tool ), args = call.args as ArgsOf<Schema>;
-	// what a finish brings or spends (a catch) is the outcome's (items.ts)
+	// what a finish brings or spends is the outcome's (items.ts)
 	const finishing = action.until !== null && sim.state.systems.clock.tick >= action.until;
 	if ( finishing ) watchMoves( sim );
 	const result = tool.step?.( sim, body, args, action ) ?? null;
@@ -290,8 +264,8 @@ export function advanceAction( sim: Sim, body: Villager ): void {
 
 }
 
-// The tool of an action under way: every one began through ACTIONS (a change to the actions is a
-// change of the save's shape, and a save of another format is never loaded as it is: ../save.ts).
+// Every action under way began through ACTIONS: a change to the actions is a change of the save's
+// shape, and a save of another format is never loaded as it is (../save.ts).
 function toolOf( name: string ): Tool {
 
 	const tool = ACTIONS.get( name );
@@ -300,7 +274,7 @@ function toolOf( name: string ): Tool {
 
 }
 
-/** After the ground changed: find each walking body's way again, to the same place or point. */
+/** After the ground changed: each walking body's way, to the same place or point. */
 export function findWaysAgain( sim: Sim ): void {
 
 	for ( const body of sim.state.villagers ) {
@@ -317,7 +291,7 @@ export function findWaysAgain( sim: Sim ): void {
 
 }
 
-/** A call in a few words, for a readout: "go chest1", "do gather shrub:510,500", "wait 600". */
+/** For a readout: "go chest1", "do gather shrub:510,500", "wait 600". */
 export function describeCall( call: ActionCall ): string {
 
 	const args = typeof call.args === 'object' && call.args !== null ? Object.values( call.args ) : [];

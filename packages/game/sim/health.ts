@@ -5,34 +5,24 @@ import type { Villager } from './types.ts';
 
 // An islander's health: lost only to the states that harm it, slowly regained otherwise; at 0, death.
 //
-// An islander's health (docs/design/game-design.md, The islanders), 0..HEALTH_MAX, like hit
-// points: it never falls by itself. Each state the islander is in that harms (registry.ts StateDef
-// `harm`, while its own condition holds: hunger at an empty stomach, cold below a body temperature)
-// takes its rate a day; with nothing harming it, it comes back RECOVERY_PER_DAY a day, up to the
-// top. Constitution (as it is now, with age: attributes.ts) is all it acts on: harm is scaled by
-// 1 − ( constitution − PEAK ) / 100 and recovery by 1 + ( constitution − PEAK ) / 100, so a hardy body
-// loses health more slowly and gets it back sooner, and a frail one the other way round; it changes
-// neither the top nor how fast the needs fall.
-//
-// Health at 0 is death (Sim.ts), and its cause is the harm that took the last of it: the harm
-// that was largest that tick, the first registered among equals. Death of old age (life.ts) stays
-// apart, with its own cause, OLD_AGE. The health is a key of the body (body.ts): a new body and a
-// body loaded from a save without it are at the top. Values are first values, each written once.
+// Constitution (as it is now, with age) acts on nothing else: a hardy body loses health more slowly
+// and gets it back sooner; it changes neither the top nor how fast the needs fall. Values are first
+// values.
 
 export const HEALTH_MAX = 100;
-/** health regained a game day while nothing harms (at an ordinary constitution) */
+/** health regained a game day while nothing harms, at an ordinary constitution */
 export const RECOVERY_PER_DAY = 10;
-/** the cause of a death of old age (life.ts) */
+/** the cause of a death of old age (life.ts), which health has no part in */
 export const OLD_AGE = 'old-age';
 
-/** Harm's factor at a constitution: below 1 for a hardy body. */
+/** Below 1 for a hardy body. */
 export function harmFactor( constitution: number ): number {
 
 	return 1 - ( constitution - PEAK ) / 100;
 
 }
 
-/** Recovery's factor at a constitution: above 1 for a hardy body. */
+/** Above 1 for a hardy body. */
 export function recoveryFactor( constitution: number ): number {
 
 	return 1 + ( constitution - PEAK ) / 100;
@@ -40,7 +30,8 @@ export function recoveryFactor( constitution: number ): number {
 }
 
 /** One game second of a body's health, in the states it is in: how fast it changed (health a game
- * day: below 0 harmed, above 0 recovering), and the cause of death when that took the last of it. */
+ * day), and the cause of death when that took the last of it: the harm that was largest that tick,
+ * the first registered among equals. */
 export function stepHealth( v: Villager, active: readonly StateDef[], tick: number ): { perDay: number; cause: string | null } {
 
 	let harm = 0, worst = 0, cause: string | null = null;

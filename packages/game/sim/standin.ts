@@ -11,31 +11,29 @@ import { isHeavy } from './work.ts';
 // What plays without a network (the checks, the captures, the play tool's headless days) picks with
 // this: from the options as they are (Perception `can`: activities.ts), in a fixed order, keeping
 // nothing between questions. It has no mind: it hears nothing the player says, speaks to nobody and
-// writes nothing, and it never asks to think. What answers a need, what gives a supply and what a
-// site lacks it reads from the perception; it names no item or kind of building. It is not the
-// game's agent (brain/): it shows that the options are enough to live and work by.
+// writes nothing, and it never asks to think. It names no item or kind of building: it reads what
+// answers a need, gives a supply or is lacked by a site from the perception. It is not the game's
+// agent (brain/): it shows that the options are enough to live and work by.
 //
-// Each rule takes the action that does what it wants where the islander stands, else the approach to
-// a content where it can: the nearest pile of the item, a store that holds it, a kind of the land's
-// resources whose own way gives it; where it knows of none, a look round to a side it has not seen
-// (known.ts), on the way it last looked where there is more there. Its rules, the first that finds something:
+// Each rule takes the action that does what it wants where the islander stands, else the approach
+// to a content where it can, else a look round. The first that finds something:
 //
 // 0. It goes on with what it is doing, unless that is resting, or a need is critical and rule 1 or
-//    3 finds something else for it.
+// 3 finds something else for it.
 // 1. Eat and drink: a need that has fallen by at least what a piece gives (so none is wasted): a
-//    piece it carries, else, unless it is tired enough to sleep (rule 3) and the need is not
-//    critical, one it fetches; with no room to carry one, it puts down something else it carries
-//    first.
+// piece it carries, else, unless it is tired enough to sleep (rule 3) and the need is not
+// critical, one it fetches; with no room to carry one, it puts down something else it carries
+// first.
 // 2. A heavy thing it carries goes into the site it stands at that lacks it; one that no site lacks
-//    goes on the ground.
+// goes on the ground.
 // 3. Sleep with energy below TIRED, or while it can still fall asleep again after a sleep that
-//    ended short (content/sleep.ts `sleptUntil`): in a free bed, going to it first; else, feeling
-//    cold, it goes to a lit building that warms first; else where it stands.
+// ended short (content/sleep.ts `sleptUntil`): in a free bed, going to it first; else, feeling
+// cold, it goes to a lit building that warms first; else where it stands.
 // 4. Feeling cold, it goes to a lit building that warms, and rests there.
 // 5. The work the player set: what a site lacks, carried, goes to it; a site that lacks nothing is
-//    built; what it lacks is fetched, the first site's first; a building marked to be fed is fed
-//    with what it carries, else with what it fetches, never with what a site lacks; then the other
-//    marks, in the order marked, what each gives taken where it stands.
+// built; what it lacks is fetched, the first site's first; a building marked to be fed is fed
+// with what it carries, else with what it fetches, never with what a site lacks; then the other
+// marks, in the order marked, what each gives taken where it stands.
 // 6. What it still carries goes into a store, else on the ground.
 // 7. It rests.
 
@@ -61,7 +59,8 @@ export class StandInAgent implements Agent {
 
 	}
 
-	// an item into the bag: taken where it stands, else the way to it
+	// an item into the bag: taken where it stands, else the way to it: the nearest pile, a store
+	// that holds it, a kind of the land's resources whose own way gives it, else a look round
 	private fetch( p: Perception, item: string ): Choice | undefined {
 
 		const here = p.can.find( ( c ) => ( c.does === 'lift' || c.does === 'withdraw' || c.does === 'harvest' ) && c.gives === item );
@@ -74,7 +73,8 @@ export class StandInAgent implements Agent {
 
 	}
 
-	// a look round for what it knows nowhere to get
+	// a look round for what it knows nowhere to get, on the way it last looked where there is more
+	// there
 	private look( p: Perception ): Choice | undefined {
 
 		const last = p.recent.flatMap( ( { event: e } ) => e.kind === 'finished' && e.does === 'explore' ? [ e.args.side ] : [] ).at( - 1 );

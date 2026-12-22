@@ -14,35 +14,15 @@ import type { BuildingState, EntityId, Known, Vec2, Villager } from './types.ts'
 // Each islander knows only the places they have seen (Villager.known, saved): nobody knows the
 // island they wake on, and it is found by walking it. It is kept in two parts:
 //
-// - The ground (`land`): in patches of PATCH ground cells a side (2 m), a bit each. What
-//   grows somewhere, or lies there as rock, is the land's and never moves, so whoever has seen the
-//   ground has seen it: one truth for "do I know of a palm" and "is there land over there I have
-//   not seen".
+// - The ground (`land`): a bit for each patch of PATCH ground cells a side (2 m). What grows
+//   somewhere, or lies there as rock, never moves, so whoever has seen the ground has seen it.
 // - The things put there since (`things`, by id): the buildings and the piles. Ground seen before
-//   one was put there tells nothing of it. A pile that is gone is forgotten by all (`forget`).
+//   one was put there tells nothing of it.
 //
-// Coming within SIGHT is seeing (`look`, each tick after the walk, for whoever hears and sees). The
-// ground is looked over from the cell of the ground grid one stands on, once for each cell come to,
-// and a patch is seen as soon as any of it could be in sight from anywhere on that cell: whatever
-// is in sight is known, and the edge of what is known lies up to a patch beyond. It is whole
-// numbers of cells alone. A building is seen too when someone in sight stands at it. What is said
-// of a place teaches nothing: whoever hears of palms in the north goes there and sees. A site the
-// player set out is the one thing known unseen, by everyone, as the player's marks are (work.ts).
-//
-// It is what happened to one islander, so nothing of the world follows from it: only what they
-// perceive (agent.ts), and where they go by it (content/actions.ts).
-//
-// What a walk came upon is told with its end (events.ts `finished` `saw`), counted by kind, a stand
-// that grows as one (resources.ts `patchOf`) once, and what lies on the ground by item (piles.ts
-// `heapOf`). What an islander set out to look round (registry.ts ActivityDef `looks`) tells of
-// every place it found; any other walk only of a kind they had known none of, or of a building:
-// that is new to them (`struck`), and ends a look round.
-//
-// Where there is more to see (`sidesOf`): the sides, as a map has them with north up (north is
-// towards -z, east towards +x), where there is ground they have not seen and can walk to, whichever way
-// the walk goes: over a lagoon too, where one can go round it. The land is walked out from where
-// they stand, patch by patch, so a side with nothing but sea, or whose land is all seen, is not
-// there. Where a look that way goes is the unseen patch of that side fewest steps off.
+// Coming within SIGHT is seeing (`look`), for whoever hears and sees. A building is seen too when
+// someone in sight stands at it. What is said of a place teaches nothing: whoever hears of palms in
+// the north goes there and sees. A site the player set out is the one thing known unseen, by
+// everyone, as the player's marks are (work.ts).
 
 /** the sides there are, as a map has them with north up */
 export const SIDES = [ 'north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest' ] as const;
@@ -57,29 +37,26 @@ const sideLength = ( grid: Grid ) => grid.cols / PATCH;
 const patchOfCell = ( grid: Grid, k: number ) => Math.floor( Math.floor( k / grid.cols ) / PATCH ) * sideLength( grid ) + Math.floor( k % grid.cols / PATCH );
 const has = ( land: readonly number[], patch: number ) => ( land[ patch >>> 5 ] >>> ( patch & 31 ) & 1 ) === 1;
 
-/** Whether an islander has seen the ground of a cell. */
 export function knowsCell( sim: Sim, body: Readonly<Villager>, k: number ): boolean {
 
 	return k >= 0 && has( body.known.land, patchOfCell( sim.grid, k ) );
 
 }
 
-/** Whether an islander knows what grows at a point: they have seen its ground, or have it in sight. */
 export function knowsGround( sim: Sim, body: Readonly<Villager>, p: Vec2 ): boolean {
 
 	return knowsCell( sim, body, sim.grid.indexAt( p.x, p.z ) ) || distance( p, body.pos ) <= SIGHT;
 
 }
 
-/** Whether an islander knows of a pile (or a building once built: `knowsBuilding`): they have seen it,
- * or have it in sight. */
+/** They have seen it, or have it in sight; for a building once built (`knowsBuilding`). */
 export function knowsPlaced( body: Readonly<Villager>, thing: { id: EntityId } & Vec2 ): boolean {
 
 	return body.known.things[ thing.id ] === true || distance( thing, body.pos ) <= SIGHT;
 
 }
 
-/** Whether an islander knows of a building: a site everyone does. */
+/** A site everyone knows. */
 export function knowsBuilding( body: Readonly<Villager>, b: BuildingState ): boolean {
 
 	return ! isBuilt( b ) || knowsPlaced( body, b );
@@ -108,7 +85,6 @@ function growsOn( sim: Sim ): Map<number, Resource[]> {
 
 }
 
-/** How many of each kind of the land's resources an islander knows of and could walk to. */
 export function kindsKnown( sim: Sim, body: Readonly<Villager> ): Record<string, number> {
 
 	const out: Record<string, number> = {};
@@ -130,8 +106,14 @@ export function newKnown( sim: Sim, body: Villager ): Known {
 // the cell each body last looked over the ground from (not saved: looking again from it adds nothing)
 const looked = new WeakMap<Villager, number>();
 
-/** Each tick, once it has walked: what has come into an islander's sight is known to it from now on
- * (see the header). */
+/** Each tick, once it has walked: what has come into an islander's sight is known to it from now
+ * on.
+ *
+ * What a walk came upon is told with its end (events.ts `finished` `saw`), counted by kind: a stand
+ * that grows as one (resources.ts `patchOf`) once, what lies on the ground by item (piles.ts
+ * `heapOf`). What an islander set out to look round (registry.ts ActivityDef `looks`) tells of
+ * every place it found; any other walk only of a kind they had known none of, or of a building:
+ * that is new to them (`struck`), and ends a look round. */
 export function look( sim: Sim, body: Villager ): void {
 
 	const found = seeThings( sim, body, body.known );
@@ -158,7 +140,10 @@ export function forget( sim: Sim, id: EntityId ): void {
 // what was found, by kind, and whether any walk tells of it
 interface Found { kind: string; told: boolean }
 
-// the ground come into sight; what grows there that was not known, a stand once
+// The ground come into sight, and what grows there that was not known. It is looked over once for
+// each cell come to, and a patch is seen as soon as any of it could be in sight from anywhere on
+// that cell: whatever is in sight is known, and the edge of what is known lies up to a patch
+// beyond.
 function seeGround( sim: Sim, body: Villager, known: Known ): Found[] {
 
 	const { grid } = sim, n = sideLength( grid ), k = grid.indexAt( body.pos.x, body.pos.z ), grows = growsOn( sim );
@@ -189,8 +174,7 @@ function seeGround( sim: Sim, body: Villager, known: Known ): Found[] {
 
 }
 
-// the buildings and piles come into sight, and the sites, which everyone knows of; those that were
-// not known
+// the buildings and piles come into sight, and the sites, which everyone knows of
 function seeThings( sim: Sim, body: Villager, known: Known ): Found[] {
 
 	const found: Found[] = [], aware = isAware( body ), { buildings, piles, villagers } = sim.state;
@@ -223,8 +207,13 @@ function sideOf( east: number, south: number ): Side {
 
 }
 
-/** The sides to which an islander can walk to ground it has not seen, each with the cell a look
- * that way goes to (see the header), in the order of SIDES. */
+/** The sides (north is towards -z, east towards +x) where there is ground an islander has not seen
+ * and can walk to, in the order of SIDES, each with the cell a look that way goes to: the unseen
+ * patch of that side fewest steps off.
+ *
+ * The land is walked out from where they stand, patch by patch, so a side lies where the ground is,
+ * whichever way the walk to it goes (round a lagoon too), and a side with nothing but sea, or whose
+ * land is all seen, is not there. */
 export function sidesOf( sim: Sim, body: Readonly<Villager> ): Map<Side, number> {
 
 	const { grid } = sim, n = sideLength( grid ), found = new Map<Side, number>(), k = grid.indexAt( body.pos.x, body.pos.z );

@@ -4,9 +4,8 @@ import type { Vec2 } from './types.ts';
 
 // Paths over the ground grid: A* across 8 neighbours, then pulled straight.
 //
-// Paths over the ground grid: A* across 8 neighbours without cutting corners, then pulled
-// straight wherever a body-wide line stays on walkable cells. A path to a point ends on it, or on
-// the nearest walkable cell when the point itself is blocked.
+// Corners are not cut, and a path is pulled straight wherever a body-wide line stays on walkable
+// cells.
 
 /** half a body's width: a straightened path keeps this clear of blocked cells */
 const CLEARANCE = 0.15;
@@ -50,7 +49,6 @@ export function placeGoal( grid: Grid, place: { near(): number[]; reaches( k: nu
 
 }
 
-/** True when a body can walk the straight segment from a to b on walkable cells. */
 export function lineClear( grid: Grid, a: Vec2, b: Vec2 ): boolean {
 
 	const dx = b.x - a.x, dz = b.z - a.z;

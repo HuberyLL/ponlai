@@ -3,13 +3,12 @@ import { count } from './items.ts';
 import type { Items, SimState } from './types.ts';
 
 // What the island holds: the items in its built buildings' stores (a chest's contents), counted by kind.
+//
 // What an islander carries is their own, what lies on the ground no one's store, and what was
-// brought to a site is the site's (buildings.ts). The build bar reads its costs against what lies on
-// the island for anyone to fetch (`islandStock`: the stores and the piles on the ground, where heavy
-// things stay: work.ts), and a cost it lacks informs and never stops a blueprint, since the
-// islanders gather what a site lacks. A cost is met when the stock holds every kind it names.
+// brought to a site is the site's (buildings.ts). A blueprint's cost the island lacks informs the
+// player and never stops the blueprint, since the islanders gather what a site lacks.
 
-/** The island's stock: every built building's store, summed by item kind. */
+/** Summed by item kind. */
 export function stockOf( state: SimState ): Items {
 
 	const stock: Items = {};
@@ -18,8 +17,8 @@ export function stockOf( state: SimState ): Items {
 
 }
 
-/** What lies on the island for anyone to fetch: the stores' stock and the piles on the ground,
- * summed by item kind. */
+/** What lies on the island for anyone to fetch, which the build bar reads its costs against: the
+ * stores and the piles on the ground, where heavy things stay (work.ts). */
 export function islandStock( state: SimState ): Items {
 
 	const stock = stockOf( state );
@@ -28,7 +27,7 @@ export function islandStock( state: SimState ): Items {
 
 }
 
-/** What a cost lacks against a stock: each kind it needs more of, and how many more; empty when met. */
+/** What a cost needs more of, and how many more; empty when met. */
 export function shortfall( cost: Items, stock: Items ): Items {
 
 	const short: Items = {};

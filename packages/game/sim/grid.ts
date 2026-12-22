@@ -4,29 +4,22 @@ import type { Cell, GridApi, IslandInput, Vec2 } from './types.ts';
 
 // The ground grid: 0.5 m world-anchored cells over the land, walkable on the island top.
 //
-// The ground grid: 0.5 m cells over the land lattice's whole extent, anchored to the world. A cell
-// is walkable where the island's ground is (WorldShapes.ts `walkableAt`: above the swash, not too
-// steep, clear of a cliff's rim; beaches included), and the game starts on a beach by the palms,
-// where its first islanders wake (`start`: the island's IslandRecord.ts `gameStart`). Everything
-// here is derived: the island from the world's own functions on the land and its grids, so a loaded
-// game rebuilds the same grid. The app gives the walkable ground from the world's chunks (their
-// walk tiles, `topFromTiles`, the same cells) and the land's height from the world's height map;
-// without them (the node checks) both are found from the land and its grids. What stands on the
-// ground is added on top by `obstruct` (one disc) and `obstructAll` (many, labelled once): the
-// standing resources' blocks and the buildings (places.ts `obstructPlaces`), from the land's roster
-// and the simulation's state.
+// A cell is walkable where the island's ground is (WorldShapes.ts `walkableAt`: above the swash,
+// not too steep, clear of a cliff's rim; beaches included). What stands on the ground is blocked on
+// top of that (`obstruct`, `obstructAll`): the standing resources and the buildings (places.ts
+// `obstructPlaces`).
 //
 // A game stands on its island's record (the island's world/IslandRecord.ts, which its save keeps):
 // the walkable ground, the start and the roster come from it (`recordInput`), never from the land
 // as today's generator makes it, so a saved game's ground is the ground it was played on. A new
-// game's record is made from the land as generated (`islandRecordOf`): the walkable ground and the
-// start found here (or the page's from the chunks), the roster and its placement the land's.
+// game's record is made from the land as generated (`islandRecordOf`). The app gives the walkable
+// ground from the world's chunks and the height from its height map; without them (the node checks)
+// both are found from the land and its grids, the same cells.
 
 const CELL = 0.5;
 const SIDE = Math.round( 2 * LAND.half / CELL );
 
-// the island's footprint and its walkable ground depend on the land and its grids alone: computed
-// once per land (the footprint takes a while, a distance transform)
+// computed once per land: the footprint takes a while (a distance transform)
 let island: { input: IslandInput; fp: Footprint; mask: Uint8Array | null } | null = null;
 
 function footprintOf( input: IslandInput ): { fp: Footprint; mask: Uint8Array | null } {
@@ -36,8 +29,7 @@ function footprintOf( input: IslandInput ): { fp: Footprint; mask: Uint8Array | 
 
 }
 
-// the walkable ground for an island (a byte per ground cell): its own `top`, else found from its
-// land and grids
+// a byte per ground cell: the input's own `top`, else found from its land and grids
 function topOf( input: IslandInput ): Uint8Array {
 
 	if ( input.top ) return input.top;
@@ -58,7 +50,6 @@ function topOf( input: IslandInput ): Uint8Array {
 
 }
 
-// the land's height for an island: its own `height`, else found from its land and grids
 function heightOf( input: IslandInput ): HeightFn {
 
 	if ( input.height ) return input.height;
@@ -68,7 +59,7 @@ function heightOf( input: IslandInput ): HeightFn {
 }
 
 /** The walkable ground from the world's chunks' walk tiles (Chunks.ts: 32 x 32 cells of 0.5 m per
- * 16 m chunk, on this grid's lattice), as the app has them. */
+ * 16 m chunk, on this grid's lattice). */
 export function topFromTiles( tiles: readonly { ci: number; cj: number; walk: Uint8Array }[] ): Uint8Array {
 
 	// (a sea chunk's walk tile is empty: the side comes from a coastal chunk's, and sea chunks add nothing)
@@ -91,10 +82,8 @@ export function topFromTiles( tiles: readonly { ci: number; cj: number; walk: Ui
 
 }
 
-/** The record a save keeps of a land as generated (the island's world/WorldLand.ts `worldLand`):
- * its walkable ground (`top`, the app's from the chunks' walk tiles; else found here from the land
- * and its grids, which are the same cells) and the game's start found on that ground among the
- * roster's palms (the island's IslandRecord.ts `gameStart`). */
+/** The record a save keeps of a land as generated (the island's world/WorldLand.ts `worldLand`),
+ * `top` its walkable ground where the caller has it. */
 export function islandRecordOf( world: Omit<Parameters<typeof islandRecord>[ 0 ], 'draw' | 'walk' | 'start'> & { grids: WorldGrids }, top?: Uint8Array ): IslandRecord {
 
 	const { land, grids, area, tail, candidate, placed } = world;
@@ -103,10 +92,8 @@ export function islandRecordOf( world: Omit<Parameters<typeof islandRecord>[ 0 ]
 
 }
 
-/** What the simulation reads of an island that stands on its `record`: the walkable ground, the
- * start, the roster and its parts (an outcrop's stones' units) the record holds, the land and its grids (the record's: WorldLand.ts
- * `recordedLand`) and the land's height (the app's, from its height map; else found from the land
- * and its grids). */
+/** What the simulation reads of an island that stands on its `record`. The land and its grids are
+ * the record's (WorldLand.ts `recordedLand`). */
 export function recordInput( record: IslandRecord, land: LandLattice, grids: WorldGrids, height?: HeightFn ): IslandInput {
 
 	return { land, grids, resources: record.resources, parts: resourceParts( record.outcrops ), patches: resourcePatches( record.resources ), top: recordWalk( record ), start: record.start, height };
@@ -120,18 +107,18 @@ export class Grid implements GridApi {
 	readonly rows: number;
 	readonly x0: number;
 	readonly z0: number;
-	/** 1 on the island top, clear of the rim, whatever grows there (shared: never written) */
+	/** 1 on the island top, whatever stands there; may be shared with other grids, so never
+	 * written */
 	readonly top: Uint8Array;
-	/** 1 where walkable: on the island top, clear of the rim, nothing standing there */
+	/** 1 where walkable now: `top`, with nothing standing there */
 	readonly open: Uint8Array;
 	/** connected walkable regions: a label per open cell, -1 elsewhere */
 	readonly region: Int32Array;
-	/** the land's height (m) */
 	private readonly heightAt: HeightFn;
 	/** the largest region: the island's open ground, where the islanders live */
 	main: number;
-	/** the game's start, where the first islanders wake: on a beach by the palms (the island's
-	 * IslandRecord.ts `gameStart`); a saved game's is its record's */
+	/** where the first islanders wake: on a beach by the palms (the island's IslandRecord.ts
+	 * `gameStart`) */
 	readonly start: Vec2;
 
 	// scratch for searches (path.ts), stamped by generation so nothing needs clearing
@@ -201,7 +188,6 @@ export class Grid implements GridApi {
 
 	}
 
-	/** cell index under a world position, or -1 off the grid */
 	indexAt( x: number, z: number ): number {
 
 		const i = Math.floor( ( x - this.x0 ) / CELL ), j = Math.floor( ( z - this.z0 ) / CELL );
@@ -292,7 +278,7 @@ export class Grid implements GridApi {
 
 	}
 
-	/** Block the cells of every disc (`obstruct`'s each), then label the regions once. */
+	/** The same for many discs, the regions labelled once. */
 	obstructAll( discs: Iterable<{ x: number; z: number; r: number }> ): void {
 
 		for ( const d of discs ) this.block( d.x, d.z, d.r );
@@ -316,12 +302,9 @@ export class Grid implements GridApi {
 
 	}
 
-	/**
-	 * Label the connected areas of the open cells into `region` (-1 elsewhere) and return
-	 * the largest one's label (-1 if none). A 4-connected flood fill: a diagonal step needs both
-	 * side cells open (no corner cutting), so 8-way movement connects exactly what 4-way
-	 * connectivity does.
-	 */
+	/** Label the connected areas of the open cells into `region` and return the largest one's label
+	 * (-1 if none). A 4-connected flood fill: a diagonal step needs both side cells open (no corner
+	 * cutting), so 8-way movement connects exactly what 4-way connectivity does. */
 	private label(): number {
 
 		const { cols, rows, queue: q, open, region } = this;
