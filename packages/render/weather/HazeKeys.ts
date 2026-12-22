@@ -11,11 +11,11 @@ import { blankKey, type FullKey, type HazeKey, type HazeKeyRows, type HazeTables
 export type { HazeKey };
 
 // The haze's key at an hour and a weather: the look's keys (look/HazeLook.ts `createHazeTables`,
-// whose header says what each key holds; every function here takes the tables as its first
-// argument) eased by the sun's elevation, the morning's and the evening's apart; the share of the
-// air's light over the land (`groundLight`) leaves at dawn over the evening's night window
-// mirrored, so a dawn and a dusk at one elevation lay one share; and blended by the weather's shares of the four skies, its wind, its rain and the fog's switches.
-// A function of those alone, never of the path to them: a paused frame and a scene jump hold one
+// whose header says what each key holds) eased by the sun's elevation, the morning's and the
+// evening's apart; the share of the air's light over the land (`groundLight`) leaves at dawn over
+// the evening's night window mirrored, so a dawn and a dusk at one elevation lay one share; and
+// blended by the weather's shares of the four skies, its wind, its rain and the fog's switches. A
+// function of those alone, never of the path to them: a paused frame and a scene jump hold one
 // value, and a change of hour or weather writes the haze's uniforms only.
 
 // (`skyDepth` is eased from each key's own value: the keys without a shape of their own keep
@@ -65,24 +65,22 @@ const _key = blankKey();
 /** The haze's key from the haze's `tables` (look/HazeLook.ts `createHazeTables`) under the day's
  * `windows` (look/DayLook.ts `createDayWindows`: the night key's depth through a clear evening and
  * the moon's key under cloud), with the sky's tables `sky` (look/SkyLook.ts `createSkyTables`: the
- * clouds' base, where a deck ends the aerosol) at the sun's `elevation` (degrees),
- * `rising` or setting, under the weather's
- * blend of the four skies, its wind (m/s), its rain (0 - 1), the sea fog's share (0 - 1,
- * its switch) and the parked fog weather's share of the sky (0 - 1: Weather.ts `origin` and
- * `target` by the front's progress). The fog weather counts as overcast in `skyMix`, but its air
- * keeps the sun's Rayleigh light the closed deck takes from overcast's and the fog layer's droplets
- * the clouded share takes back (see the header): the fog is parked and stays as it stands. The
+ * clouds' base, where a deck ends the aerosol) at the sun's `elevation` (degrees), `rising` or
+ * setting, under the weather's blend of the four skies, its wind (m/s), its rain (0 - 1), the sea
+ * fog's share (0 - 1, its switch) and the parked fog weather's share of the sky (0 - 1: Weather.ts
+ * `origin` and `target` by the front's progress). The fog weather counts as overcast in `skyMix`,
+ * but its air keeps the sun's Rayleigh light the closed deck takes from overcast's and the fog
+ * layer's droplets the clouded share takes back: the fog is parked and stays as it stands. The
  * share is taken out by a product. For the droplets, which go by the cloudy and overcast columns
- * together, it is exact at rest and on a front between the fog and the cloudy or overcast sky,
- * not on one between the fog and a clear or fair sky. For the sun's Rayleigh beam, which goes by
- * overcast's column alone, it is exact at rest and on a front between the fog and the overcast
- * sky, not on one between the fog and a clear, fair or cloudy sky.
- * Writes into `out`. */
+ * together, it is exact at rest and on a front between the fog and the cloudy or overcast sky, not
+ * on one between the fog and a clear or fair sky. For the sun's Rayleigh beam, which goes by
+ * overcast's column alone, it is exact at rest and on a front between the fog and the overcast sky,
+ * not on one between the fog and a clear, fair or cloudy sky. Writes into `out`. */
 export function hazeKeyAt( tables: HazeTables, windows: DayWindows, sky: SkyTables, elevation: number, rising: boolean, skyMix: readonly number[], wind: number, rain: number, dayFog: number, seaFog: number, fogWeather: number, target: HazeKey ): HazeKey {
 
 	const out = _key;
 	keyAlong( tables, windows, rising ? tables.rising : tables.setting, elevation, out );
-	// a clouded evening's afterglow (see the header)
+	// a clouded evening's afterglow
 	const clouded = cloudedShare( skyMix );
 	if ( ! rising && clouded > 0 ) {
 
@@ -92,7 +90,7 @@ export function hazeKeyAt( tables: HazeTables, windows: DayWindows, sky: SkyTabl
 		for ( const f of FOG_FIELDS ) out[ f ] += ( _cloudedKey[ f ] - out[ f ] ) * clouded;
 
 	}
-	// the day's fog layer by its switch: off, every key holds no fog (see the header)
+	// the day's fog layer by its switch: off, every key holds no fog
 	if ( dayFog < 1 ) for ( const f of FOG_FIELDS ) out[ f ] += ( tables.noFog[ f ] - out[ f ] ) * ( 1 - dayFog );
 	let keep = 0, gain = 0, red = 0, green = 0, blue = 0, aerosol = 0, height = 0, top = 0, width = 0, haze = 0, sunRayleigh = 0, inverseTop = 0;
 	for ( let s = 0; s < tables.keep.length; s ++ ) {
@@ -121,7 +119,7 @@ export function hazeKeyAt( tables: HazeTables, windows: DayWindows, sky: SkyTabl
 	out.aerosolHeight *= height;
 	// the fog layer under a clear or a fair sky, by its share, and the sea fog by its switch at
 	// every hour, which takes the open sky's layer's place: the ground layer takes its top and its
-	// edge's width; without it cloudy and overcast keep their own air (see the header)
+	// edge's width; without it cloudy and overcast keep their own air
 	const sea = seaFog, open = out.fogLayer * ( 1 - clouded ) * ( 1 - sea );
 	const fog = open + sea;
 	out.neutral *= 1 - clouded;
@@ -133,10 +131,10 @@ export function hazeKeyAt( tables: HazeTables, windows: DayWindows, sky: SkyTabl
 
 	}
 	// the droplets' share of the ground layer's light follows the fog layer's own share, the
-	// clouded share taking it back with the layer (the sea fog's kept); the parked fog weather, which
-	// counts as clouded, keeps the key's whole (exact at rest and on a front between the fog and the
-	// cloudy or overcast sky: see the header). (Written so that with no cloud, or under the fog
-	// weather alone, the key's share passes through unchanged to the bit.)
+	// clouded share taking it back with the layer (the sea fog's kept); the parked fog weather,
+	// which counts as clouded, keeps the key's whole (how exactly: `hazeKeyAt`). (Written so that
+	// with no cloud, or under the fog weather alone, the key's share passes through unchanged to
+	// the bit.)
 	const dropletLayer = out.fogLayer * ( 1 - clouded * ( 1 - fogWeather ) );
 	out.droplet = dropletLayer + ( 1 - dropletLayer ) * sea;
 	out.fogLayer = fog;
@@ -146,11 +144,12 @@ export function hazeKeyAt( tables: HazeTables, windows: DayWindows, sky: SkyTabl
 	out.amount *= haze;
 	out.sunRayleigh = 1 - ( 1 - out.sunRayleigh ) * ( 1 - sunRayleigh );
 	out.mist *= ( 1 - THREE.MathUtils.smoothstep( wind, 3.5, 5 ) ) * ( 1 - rain );
-	// (by night the whole clouded share, once the moon's key has come in: see the header)
+	// (by night the whole clouded share, once the moon's key has come in: see VolumetricHaze.ts's
+	// header)
 	out.deck = duskForce( 'deck', Math.max( deckLight( elevation, clouded, skyMix[ 3 ] ?? 0 ), clouded * moonKeyShare( windows, elevation ) ) );
 	out.overcastDeck = ( skyMix[ 3 ] ?? 0 ) * overcastDeckLight( elevation );
 	// no beam under overcast's closed deck: its share of the sun's Rayleigh light goes, the parked
-	// fog's kept (exact at rest and on a front between the fog and the overcast sky: see the header)
+	// fog's kept (how exactly: `hazeKeyAt`)
 	out.sunRayleigh *= 1 - out.overcastDeck * ( 1 - fogWeather );
 	return Object.assign( target, out );
 

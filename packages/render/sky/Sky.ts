@@ -39,8 +39,8 @@ type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
 type V3 = THREE.Node<'vec3'>;
 type V4 = THREE.Node<'vec4'>;
-// The haze toward a view direction, out to a distance (the sky's own by default): the light it adds
-// and its transmittance (VolumetricHaze.ts `skyHaze`).
+// The haze toward a view direction, out to a distance in metres (the sky's own by default): the
+// light it adds and its transmittance (VolumetricHaze.ts `skyHaze`).
 export type SkyHaze = ( d: V3, distance?: THREE.Node<'float'> ) => { light: V3; transmittance: V3 };
 // The sky's metering illuminance against its geometric-mean luminance (k_m), and the floor of the
 // luminance whose log the mean takes (scene units: far below a moonless night's sky).
@@ -60,93 +60,90 @@ export const ENVIRONMENT_ATLASES = 3;
 // environment's source (and so the environment's PMREM atlases, filtered from it): the radiance
 // times a power of two that each bake takes from the light on the clouds and the weather's skies at
 // its moment, worked out as the cloud dome's is (Clouds.ts `storeLight`, PreExposure.ts
-// `storeStops`, `look.storeRange`: the layer's `layerStops`, the panoramas' `panoramaStops`). Unscaled,
-// a clear midnight's sky lay near 2^-18 (its first percentile) and its layer near 2^-21, under
-// half float's 2^-14, where the steps are coarse, and one fixed power of two that lifts them and
-// keeps a day's brightest under STORE_CEILING leaves too little room for a night pressed darker
-// (the debug press, PreExposure.ts `storePress`). A power of two, so what lay in range keeps its
-// bits, and every reader multiplies by its inverse, set with the store
-// (`layerRead`, the panoramas' two sides in `samplePanorama`, the displayed environment's blend and
+// `storeStops`, `look.storeRange`: the layer's `layerStops`, the panoramas' `panoramaStops`).
+// Unscaled, a clear midnight's sky lay near 2^-18 (its first percentile) and its layer near 2^-21,
+// under half float's 2^-14, where the steps are coarse, and one fixed power of two that lifts them
+// and keeps a day's brightest under STORE_CEILING leaves too little room for a night pressed darker
+// (the debug press, PreExposure.ts `storePress`). A power of two keeps the bits of what lay in
+// range, and every reader multiplies by its inverse, set with the store (`layerRead`, the
+// panoramas' two sides in `samplePanorama`, the displayed environment's blend and
 // `environmentRead`, the source's for AmbientRelight.ts: `onEnvironmentSource`). It is worked out
-// from the scene's state, never read back and never from the frame's pre-exposure
-// (PreExposure.ts), which would ask for a rebake at every change of the exposure; a scene's bake
-// takes the same power whatever came before it. The irradiance probe's panorama (`small`, single
-// float) stores the radiance as it is.
+// from the scene's state, never read back and never from the frame's pre-exposure (PreExposure.ts),
+// which would ask for a rebake at every change of the exposure; a scene's bake takes the same power
+// whatever came before it. The irradiance probe's panorama (`small`, single float) stores the
+// radiance as it is.
 
 type DisplayedWeather = Pick<WeatherState, 'haze' | 'rain' | 'fog' | 'windSpeed' | 'windDirection'>;
 
-// The sky: atmosphere, clouds, night sky and the baked environment (the look's tables it reads,
-// `look` and the names under it below, are look/SkyLook.ts's `createSkyTables`). One cloud field feeds the
-// visible sky, water reflections, environment lighting and cloud shadows; on the island's direct
-// light the shadows keep a floor (`keyDirectVisibility`: a share of what the cloud layer passes
-// down, `look.keyThroughCloud`, which the sea and the air keep too: `seaKeyVisibility`, `deckKeyFloor`), and under a
-// closed deck the key and the clouds' sunlight lose their colour, not their luminance (Weather.ts), as from a cloudy sky on
-// the sunlight the clouds scatter many times does (trackClouds). By day the sky's light, the
-// sun's in-scattered light, takes one gain
-// against the sun's own (`look.skyLight`, an illuminance colour), which everything that reads the sky
-// takes, and under a clear or fair day's sun another that holds it against the key (`look.clearSky`);
-// a cloud deck does not mute the clear sky's colour behind it. At night the clear sky is the
-// moon's in-scatter, lit as the sun lights it (the moon's light above the air under the sun's sky
-// gain at the moon's height, `track`), and the stars: no airglow and no night floor of its own (the
-// clouds and the distant sea take a faint one, `displayNightAmbient`). The stars are drawn where
-// the eye sees the sky and never baked into the light the sky lends: starlight is a few hundredths
-// of the moonlit sky's light on level ground. The night sky the dome draws stands below the light
-// it sheds (Weather.ts `seenNight`, by the display's night weight: `track`, `domeGapGain`;
-// shared.ts `seenNight`): the moon's sky behind the clouds and the clouds as drawn, never the bakes, the
+// The sky: atmosphere, clouds, night sky and the baked environment (`look` and the names under it
+// are look/SkyLook.ts's `createSkyTables`). One cloud field feeds the visible sky, water
+// reflections, environment lighting and cloud shadows; on the island's direct light the shadows
+// keep a floor (`keyDirectVisibility`: a share of what the cloud layer passes down,
+// `look.keyThroughCloud`, which the sea and the air keep too: `seaKeyVisibility`, `deckKeyFloor`),
+// and under a closed deck the key and the clouds' sunlight lose their colour, not their luminance
+// (Weather.ts), as from a cloudy sky on the sunlight the clouds scatter many times does
+// (trackClouds). By day the sky's light, the sun's in-scattered light, takes one gain against the
+// sun's own (`look.skyLight`, an illuminance colour), which everything that reads the sky takes,
+// and under a clear or fair day's sun another that holds it against the key (`look.clearSky`); a
+// cloud deck does not mute the clear sky's colour behind it. At night the clear sky is the moon's
+// in-scatter, lit as the sun lights it (the moon's light above the air under the sun's sky gain at
+// the moon's height, `track`), and the stars: no airglow and no night floor of its own (the clouds
+// and the distant sea take a faint one, `displayNightAmbient`). The stars are drawn where the eye
+// sees the sky and never baked into the light the sky lends: starlight is a few hundredths of the
+// moonlit sky's light on level ground. The night sky the dome draws stands below the light it sheds
+// (Weather.ts `seenNight`, by the display's night weight: `track`, `domeGapGain`; shared.ts
+// `seenNight`): the moon's sky behind the clouds and the clouds as drawn, never the bakes, the
 // stars, the moon's disc or the haze laid over them, so the land and the sea keep the light it
 // gives and only the sky over them darkens; the far sea's reflection meets it (ocean/Water.ts
-// SEEN_SKY), the far air's in-scattered moon's sky and deck light take it (weather/VolumetricHaze.ts
-// SEEN_AIR), and the exposure's meter reads the sky's pixels at the light the sky sheds
-// (post/Metering.ts). The moon stands fixed in the sky (DayCycle.ts MOON): it is drawn and
-// lights the sky (and through the atmosphere's `moonDir` the clouds and the haze) from there, the
-// island takes its light from there (lighting/KeyLift.ts), and the key's direction (`keyDir`)
-// turns there over the handoff and holds there all night, so the water's glint and the clouds'
-// light see the moon where it is drawn. The clouds take their own path between the two in the
-// twilight, while no light reaches them (CLOUD_TURN). After sunset the light the sky lends the land takes a gain
-// of its own (`look.landSky`), and under a clouded high sun a tint of its own (`look.cloudLightTint`), which
-// the sky the eye sees, the sea's reflection of it and the sea's own body never take. The dome lays the air's haze over
-// itself (`fogDome`, VolumetricHaze.ts `skyHaze`): the clouds at the distance to their shell's middle
-// height (the weather's shell: `look.cloudSkies`, low under cloudy and overcast skies), under the low
-// deck's share at the march's own opacity-weighted depth, and under the cirrus's share of their
-// opacity at its own height (Clouds `sampleViewFog`), the sky behind them along the whole way; so the haze's composite leaves the sky's pixels. Measured on the horizon
-// views (paused, fresh loads): overcast's sky box spread .067 to .059, its gradient p99 .019 to .043
-// and its scale std under 3 degrees .0017 to .0030, the deck's rolls showing from about 8 degrees
-// up; cloudy's gradient p99 .042 to .071 and mass x 3.6 to 3.5 degrees.
-// The environment's bake lays the dome's haze over the seen panorama and the probe's (`fogEnvironment`,
-// VolumetricHaze.ts `openSky`, toward every direction from the sea's level, unshadowed), so the sea
-// reflects the light the haze scatters (the seen panorama, above the horizon) and the sky's meter
-// takes it. The land's source takes the same haze without the fog layer: the land's key loses
-// nothing to the fog layer, so its sky light takes none of the droplets' light either (the dome and
-// the land's sky are one sky wherever there is no fog layer: under cloud, and once the sun is a
-// degree below the horizon, without the deep sea fog). The deep sea fog (`?seaFog`) and the parked
-// fog weather's droplets are left out of the land's light too. Under
-// overcast the two part in three ways. The closed deck's glow (`deckGlow`: a narrow peak about the
-// key light and a broad tail) is drawn whole by the dome and the seen panorama; the lighting's
-// sources take the glow about the sun alone, as one smooth lobe of their own (SkyDome.ts `glowToward`, Clouds
-// `bakeGlowLobe`, `bakeGlowGain`), so the land is lit from the sun's side of the deck as the deck
-// is seen brighter there, and the moon's glow lights nothing. The deck itself is drawn as it
-// lights: the dome and the lighting's sources take one radiance from the march. The day's
-// level, gradation and glow form give way to the night's over the civil twilight (`deckDay`). And
-// the air's floor of the key under the deck (VolumetricHaze.ts `keyFloor`) is drawn but lights
+// SEEN_SKY), the far air's in-scattered moon's sky and deck light take it
+// (weather/VolumetricHaze.ts SEEN_AIR), and the exposure's meter reads the sky's pixels at the
+// light the sky sheds (post/Metering.ts). The moon stands fixed in the sky (DayCycle.ts MOON): it
+// is drawn and lights the sky (and through the atmosphere's `moonDir` the clouds and the haze) from
+// there, the island takes its light from there (lighting/KeyLift.ts), and the key's direction
+// (`keyDir`) turns there over the handoff and holds there all night, so the water's glint and the
+// clouds' light see the moon where it is drawn. The clouds take their own path between the two in
+// the twilight, while no light reaches them (CLOUD_TURN). After sunset the light the sky lends the
+// land takes a gain of its own (`look.landSky`), and under a clouded high sun a tint of its own
+// (`look.cloudLightTint`), which the sky the eye sees, the sea's reflection of it and the sea's own
+// body never take. The dome lays the air's haze over itself (`fogDome`, VolumetricHaze.ts
+// `skyHaze`): the clouds at the distance to their shell's middle height (the weather's shell:
+// `look.cloudSkies`, low under cloudy and overcast skies), under the low deck's share at the
+// march's own opacity-weighted depth, and under the cirrus's share of their opacity at its own
+// height (Clouds `sampleViewFog`), the sky behind them along the whole way; so the haze's composite
+// leaves the sky's pixels. The environment's bake lays the dome's haze over the seen panorama and
+// the probe's (`fogEnvironment`, VolumetricHaze.ts `openSky`, toward every direction from the sea's
+// level, unshadowed), so the sea reflects the light the haze scatters (the seen panorama, above the
+// horizon) and the sky's meter takes it. The land's source takes the same haze without the fog
+// layer: the land's key loses nothing to the fog layer, so its sky light takes none of the
+// droplets' light either (the dome and the land's sky are one sky wherever there is no fog layer:
+// under cloud, and once the sun is a degree below the horizon, without the deep sea fog). The deep
+// sea fog (`?seaFog`) and the parked fog weather's droplets are left out of the land's light too.
+// Under overcast the two part in three ways. The closed deck's glow (`deckGlow`: a narrow peak
+// about the key light and a broad tail) is drawn whole by the dome and the seen panorama; the
+// lighting's sources take the glow about the sun alone, as one smooth lobe of their own (SkyDome.ts
+// `glowToward`, Clouds `bakeGlowLobe`, `bakeGlowGain`), so the land is lit from the sun's side of
+// the deck as the deck is seen brighter there, and the moon's glow lights nothing. The deck itself
+// is drawn as it lights: the dome and the lighting's sources take one radiance from the march. The
+// day's level, gradation and glow form give way to the night's over the civil twilight (`deckDay`).
+// And the air's floor of the key under the deck (VolumetricHaze.ts `keyFloor`) is drawn but lights
 // nothing (`bakeKeyFloor`: it makes a few percent of the sky toward the sun and well under one
 // percent away from it). So the drawn sky stands above the sky the land's harmonics give toward the
 // sun at mid elevations, and under it at the horizon and away from the sun. Under the horizon the
 // environment is the distant sea, its reflection of the sky over its body, which the light that
-// reaches the sea lights, the sky's and the sun's (`look.seaKnee`).
-// The sun's disc and the moon's take the clouds' transmittance once, per pixel, in the composite
-// (SkyDome.ts `domeColour`); the march stores none once less than 0.003 gets through (CloudKernels.ts `makeMarch`),
-// so a deck some 6 deep along the view hides the disc whole. The mean over each disc, read from the
-// panorama into a texel ahead of the scene (`discCloudTransmittance`), is left only for the
-// flare (post/Flare.ts). The key light's colour does not take that mean
-// either: the lit surfaces already read the clouds' shadow map along the same ray.
-// Under a low key that map's rays spread over the key's disc (SHADOW_DISC): whatever lights the
-// ground and feeds the meter from it reads the whole disc, the air's shafts its centre from about
-// 5 degrees up (SHADOW_AIR_NARROW).
-// The dome writes the exposure's metering illuminance (Motion.ts `meterOutput`): one value for all
-// its pixels, the sky's geometric-mean luminance exp( mean ln Y ) over the upper hemisphere by solid
-// angle, times METER_SKY. The irradiance probe's pass reduces it from the same panorama once per
-// bake, as log2 in its alpha, so the cross-fade between bakes blends it geometrically; the exposure
-// reads that log directly (`meterLog2Node`, shared.ts `skyMeterLog2`).
+// reaches the sea lights, the sky's and the sun's (`look.seaKnee`). The sun's disc and the moon's
+// take the clouds' transmittance once, per pixel, in the composite (SkyDome.ts `domeColour`); the
+// march stores none once less than 0.003 gets through (CloudKernels.ts `makeMarch`), so a deck some
+// 6 deep along the view hides the disc whole. The mean over each disc, read from the panorama into
+// a texel ahead of the scene (`discCloudTransmittance`), is left only for the flare
+// (post/Flare.ts). The key light's colour does not take that mean either: the lit surfaces already
+// read the clouds' shadow map along the same ray. Under a low key that map's rays spread over the
+// key's disc (SHADOW_DISC): whatever lights the ground and feeds the meter from it reads the whole
+// disc, the air's shafts its centre from about 5 degrees up (SHADOW_AIR_NARROW). The dome writes
+// the exposure's metering illuminance (Motion.ts `meterOutput`): one value for all its pixels, the
+// sky's geometric-mean luminance exp( mean ln Y ) over the upper hemisphere by solid angle, times
+// METER_SKY. The irradiance probe's pass reduces it from the same panorama once per bake, as log2
+// in its alpha, so the cross-fade between bakes blends it geometrically; the exposure reads that
+// log directly (`meterLog2Node`, shared.ts `skyMeterLog2`).
 //
 // The bakes, whole or spread over frames, and what they publish: SkyBake.ts. What `track` works out
 // each frame, the clouds' light and shell (`trackClouds`) and the helpers they read (`skyGain`,
@@ -214,8 +211,7 @@ export class Sky {
 	readonly moonKeyColor = new THREE.Color();
 	elevation: number;
 	azimuth: number;
-	// whether the sun climbs, from where `sunDir` stands on its path (DayCycle.ts `sunRising`): what
-	// tells the morning's keys from the evening's at one height
+	// whether the sun climbs, from where `sunDir` stands on its path (DayCycle.ts `sunRising`)
 	rising = false;
 	// the weather's day sky as `track` last took it (Weather.ts `daySkyAt`), for the bake's sea
 	daySky = 1;
@@ -251,12 +247,10 @@ export class Sky {
 	sunTint = new THREE.Color( 1.0, 0.97, 0.9 );
 	sunDir = new THREE.Vector3();
 	sunColor = new THREE.Color(); // irradiance at sea level
-	// the key's direction: the sun's by day, by night the moon's where it is drawn, turning between
-	// them over the handoff (`track`)
+	// the key's direction (see the header)
 	keyDir = new THREE.Vector3();
 	keyColor = new THREE.Color();
-	// Whether the key is the moon (its light has come in: DayCycle `moonKeyGain`), which the
-	// surfaces take from one fixed direction all night (lighting/KeyLift.ts).
+	// Whether the key is the moon (its light has come in: DayCycle `moonKeyGain`).
 	keyIsMoon = false;
 	// The key light's colour before cloud and weather attenuation: what lights the cloud tops.
 	keyColorAboveClouds = new THREE.Color();
@@ -270,17 +264,14 @@ export class Sky {
 	viewHeight = 1;
 	cloudTime = 0;
 	solarIlluminance = new THREE.Color();
-	// the exposure the sky's grade and the display read (look/ExposureLook.ts), given to the constructor
+	// the exposure the sky's grade and the display read (look/ExposureLook.ts)
 	readonly exposure: Exposure;
-	// the day's windows the sky's night shares read (look/DayLook.ts), given to the constructor
+	// the day's windows the sky's night shares read (look/DayLook.ts)
 	readonly dayWindows: DayWindows;
-	// the low key's lift (look/AmbientLook.ts `createKeyLift`), given to the constructor: the
-	// shading elevation under a sun key, which lighting/KeyLift.ts turns into the direction the
-	// surfaces take the key's light from (`keyDir` lifted)
+	// the low key's lift (look/AmbientLook.ts `createKeyLift`): the shading elevation under a sun
+	// key, which lighting/KeyLift.ts turns into the direction the surfaces take the key's light
+	// from (`keyDir` lifted)
 	readonly keyLift: KeyLiftShading;
-	// the sky's tables (look/SkyLook.ts `createSkyTables`), given to the constructor: what the sky's
-	// state for a frame (SkyTrack.ts), the bakes' distant sea (SkyBake.ts) and the haze's aerosol top
-	// read
 	readonly look: SkyTables;
 	// (the grade's exposure starts at the exposure's by day: the constructor sets it)
 	readonly grade = { exposure: 0, daylight: 1, night: 0, exposureNight: 0 };
@@ -303,9 +294,9 @@ export class Sky {
 	readonly meterLog2Node: THREE.Node<'float'>;
 	// The irradiance probe as lent to the land after sunset (`look.landSky`): the figures' sky fill.
 	readonly landIrradianceNode: V3;
-	// The cloudless sky's irradiance over pi (the clear sky the atmosphere gives, with the night's
-	// moonlit sky, under no clouds and none of the weather's dimming), baked and cross-faded with
-	// irradianceNode: the haze's sky light, which the weather scales instead (weather/HazeKeys.ts).
+	// The cloudless sky's irradiance over pi (with the night's moonlit sky, and none of the
+	// weather's dimming), baked and cross-faded with irradianceNode: the haze's sky light, which
+	// the weather scales instead (weather/HazeKeys.ts).
 	readonly clearIrradianceNode: V3;
 	// The sky's irradiance over pi with its clouds but without the haze over it (the clear sky in the
 	// gaps times their transmittance, plus the clouds' own light, at the weather's ambient gain),
@@ -341,7 +332,6 @@ export class Sky {
 	// to, and the one a bake writes (allocated by the first bake that takes it).
 	environments: ( THREE.CubeRenderTarget | null )[] = Array.from( { length: ENVIRONMENT_ATLASES }, () => null );
 	environmentFront = 0;
-	// The atlases the displayed environment cross-fades from and to (by `blend`), as published.
 	environmentPair: [ number, number ] = [ 0, 0 ];
 	// The environment refreshes on every environmentEvery-th periodic bake (setEnvironmentCadence).
 	environmentEvery = 1;
@@ -372,7 +362,6 @@ export class Sky {
 	blend = uniform( 0 );
 	// The displayed PMREM's own weight (`ENVIRONMENT_STEP`): the cross-fade's, held at whole steps.
 	environmentBlendValue = uniform( 0 );
-	// the weight it was last drawn at (NaN: draw it at the next publish)
 	private environmentShown = NaN;
 	panoramaA: THREE.TextureNode;
 	panoramaB: THREE.TextureNode;
@@ -402,7 +391,7 @@ export class Sky {
 	private irradiancePending = 0;
 	displaySunDir = uniform( new THREE.Vector3( 0, 1, 0 ) );
 	displaySolarIlluminance = uniform( new THREE.Color( 0, 0, 0 ) );
-	// Live clear-sky terms for the dome; the bake keeps its own copies below.
+	// Live terms for the dome; the bake keeps its own copies below.
 	displayNightAmbient = uniform( new THREE.Color( 0, 0, 0 ) );
 	displayAmbientGain = uniform( 1 );
 	// the clear day's sky gain over the clouded sky's, which the open sky behind the clouds takes
@@ -441,8 +430,8 @@ export class Sky {
 	seaKnee = uniform( 1 );
 	ambientGain = uniform( 1 );
 	irradiancePass = uniform( 0 );
-	// the bake's store toward its target (its power of two, under the debug press PreExposure.ts
-	// `storePress`; 1 for the irradiance probe's panorama)
+	// the bake's store toward its target (under the debug press PreExposure.ts `storePress`; 1 for
+	// the irradiance probe's panorama)
 	bakeStore = uniform( 1 );
 	// the bake's cloud layer's store and its inverse, set together for the bake that writes and
 	// reads it (see the stores above)
@@ -469,11 +458,9 @@ export class Sky {
 	// all round (`fogEnvironment`; the source without the fog layer); the seen panorama takes it
 	// above the horizon only, as the dome fogs what it shows of it under the horizon itself
 	bakeHaze = uniform( 0 );
-	// 1 while the bake draws the seen panorama, which draws the closed deck's glow whole as the dome
-	// does (`deckGlow`, about the sun and about the moon), so the sea reflects it; 0 while it draws
-	// the environment's source and the probe's panorama, which take the glow about the sun alone
-	// (SkyDome.ts `glowToward`), so the land is lit from the sun's side of the deck as the deck is seen brighter
-	// there, and the moon's glow lights nothing
+	// 1 while the bake draws the seen panorama, which draws the closed deck's glow whole as the
+	// dome does (`deckGlow`, about the sun and about the moon); 0 while it draws the environment's
+	// source and the probe's panorama, which take the glow about the sun alone (the header)
 	readonly bakeGlow = uniform( 0 );
 	// 1 while the bake draws the seen panorama, which takes the air's floor of the key under the
 	// deck (VolumetricHaze.ts `keyFloor`) as the dome's air does, so the sea reflects it; the
@@ -507,14 +494,9 @@ export class Sky {
 	// (SkyDome.ts `glowToward`), turn into the night's over the civil twilight rather than in the frame the
 	// disk's light leaves
 	deckDay = uniform( 0 );
-	// the night's gain on the clouds as the dome draws them (Weather.ts `seenNight`), 1 by day
 	seenDeck = uniform( 1 );
 	keyFloorUnderDeck = 0;
 
-	/** `exposure`: the exposure made from the look's tables (look/ExposureLook.ts `createExposure`);
-	 * `dayWindows`: the day's windows made from them (look/DayLook.ts `createDayWindows`); `keyLift`:
-	 * the low key's lift made from them (look/AmbientLook.ts `createKeyLift`); `look`: the sky's
-	 * tables made from them (look/SkyLook.ts `createSkyTables`). */
 	constructor( renderer: THREE.WebGPURenderer, { exposure, dayWindows, keyLift, look, sunIlluminance = SUN_ILLUMINANCE, elevation = 32, azimuth = - 8 }: { exposure: Exposure; dayWindows: DayWindows; keyLift: KeyLiftShading; look: SkyTables; sunIlluminance?: number; elevation?: number; azimuth?: number } ) {
 
 		this.exposure = exposure;
@@ -667,7 +649,6 @@ export class Sky {
 				sum.addAssign( this.clouds.sample( equirectToDir( vec2( q.x, clamp( q.y, 0, 1 ).mul( 0.5 ).add( 0.5 ) ) ) ) );
 
 			}
-			// (stored at the bake's power of two, held at STORE_CEILING)
 			return vec4( min( sum.rgb.mul( 0.25 ).mul( this.layerStore ), vec3( STORE_CEILING ) ), sum.a.mul( 0.25 ) );
 
 		} )();
@@ -682,9 +663,6 @@ export class Sky {
 
 		const domeMat = new THREE.MeshBasicNodeMaterial( { side: THREE.BackSide, depthWrite: false } );
 		domeMat.colorNode = domeColour( this );
-		// The exposure's metering illuminance on the sky's pixels (Motion.ts `meterOutput`): the sky's
-		// geometric-mean luminance times METER_SKY, one value for the whole dome, so the meter reads a
-		// sky-filled view by the sky's overall brightness and not by the sun's surroundings.
 		const meter = exp2( this.meterLog2Node ).mul( METER_SKY );
 		domeMat.mrtNode = meterOutput( meter );
 		if ( TEMPORAL ) {
@@ -703,7 +681,6 @@ export class Sky {
 		this.dome.renderOrder = 1000;
 		this.dome.onBeforeRender = ( _renderer, _scene, camera ) => {
 
-			// Translation must not change the angular position of the sun or the horizon.
 			this.dome.position.copy( camera.position );
 			this.dome.updateMatrixWorld();
 
@@ -750,17 +727,14 @@ export class Sky {
 
 	}
 
-	/** The mean cloud transmittance over the sun's disc (r) and over the moon's (g), for the sky's
-	 * constants texel (SkyDome.ts `discCloudTransmittance`). */
 	discCloudTransmittance(): V4 {
 
 		return discCloudTransmittance( this );
 
 	}
 
-	/** Lays the haze over the dome (VolumetricHaze.ts `skyHaze`: see SkyDome.ts `domeColour`). The sky fogs
-	 * itself, so the haze's composite leaves the sky's pixels as they are. Called once, before the
-	 * dome first draws. */
+	/** Lays the haze over the dome (VolumetricHaze.ts `skyHaze`: see SkyDome.ts `domeColour`).
+	 * Called once, before the dome first draws. */
 	fogDome( haze: SkyHaze ): void {
 
 		const material = this.dome.material as THREE.MeshBasicNodeMaterial;
@@ -804,8 +778,8 @@ export class Sky {
 	}
 
 	/** The cloud view's resolution, a share of the render or of the display (`CloudViewScale`; the
-	 * quality tier's `cloudView`). High's share of the display keeps the view's size, and so its
-	 * kernels, while the render's scale moves, and does not soften the clouds a second time. */
+	 * quality tier's `cloudView`). A share of the display keeps the view's size, and so its
+	 * kernels, while the render's scale moves. */
 	setCloudView( scale: CloudViewScale ): void {
 
 		// Fixed targets keep sampler dimensions and both PMREM endpoints compatible while
@@ -832,9 +806,7 @@ export class Sky {
 
 	}
 
-	/** Applies the tier's runtime settings of the sky (Quality.ts RUNTIME_PARTS `sky`): the cloud
-	 * view, the clouds' panorama, march and shadow refresh, the environment's cadence and its source
-	 * (a new width bakes the sky again as a load does). */
+	/** Applies the tier's runtime settings of the sky (Quality.ts RUNTIME_PARTS `sky`). */
 	applyQuality( q: Readonly<Pick<QualityProfile, 'cloudView' | 'cloudDome' | 'cloudMarch' | 'cloudShadowRows' | 'environmentEvery' | 'environmentSource'>> ): void {
 
 		this.setCloudView( q.cloudView );
@@ -998,8 +970,6 @@ export class Sky {
 
 	}
 
-	/** Evaluate the sun, moon, key light, stars, grade and displayed weather for this frame.
-	 * Everything that moves with the clock is continuous here; bakes only capture this state. */
 	track( celestial: DayCycleSnapshot | null, weather: Readonly<WeatherState> | null, coverageOverride: number | null = null, skyMix: readonly number[] | null = null ): void {
 
 		trackSky( this, celestial, weather, coverageOverride, skyMix );
@@ -1046,7 +1016,6 @@ export class Sky {
 
 	}
 
-	/** Ends the fade under way, showing its destination. */
 	endTransition(): void {
 
 		this.fade( Infinity );
@@ -1076,9 +1045,8 @@ export class Sky {
 
 	private clearSky( direction: V3 ): V3 {
 
-		// The sun's and the moon's in-scatter (Atmosphere.ts); the night's sky is the moon's, with no
-		// floor of its own. Clouds do not mute the clear sky's colour: where they cover it, their own
-		// light does.
+		// The sun's and the moon's in-scatter (Atmosphere.ts). Clouds do not mute the clear sky's
+		// colour: where they cover it, their own light does.
 		return this.atmosphere.skyRadiance( direction );
 
 	}
@@ -1090,9 +1058,9 @@ export class Sky {
 
 	}
 
-	// The displayed PMREM is drawn (six faces at each level: about fifty render passes) only when its
-	// weight reaches the next whole step (`ENVIRONMENT_STEP`), or when the endpoints are new; a fade
-	// between two copies of one atlas (a bake that kept it) draws it once, at its end weight.
+	// The displayed PMREM is drawn only when its weight reaches the next whole step
+	// (`ENVIRONMENT_STEP`), or when the endpoints are new; a fade between two copies of one atlas
+	// (a bake that kept it) draws it once, at its end weight.
 	private renderDisplayMaps( amount: number, fresh: boolean ): void {
 
 		if ( ! this.environmentBlend || ! this.envMap ) return;
@@ -1188,8 +1156,6 @@ export class Sky {
 
 	}
 
-	/** The displayed environment's cross-fade: from atlas `a` to atlas `b` by `blend` (the displayed
-	 * PMREM's stepped weight). */
 	environmentWeights(): { a: number; b: number; blend: number } {
 
 		return { a: this.environmentPair[ 0 ], b: this.environmentPair[ 1 ], blend: this.environmentBlendValue.value };

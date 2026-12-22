@@ -174,7 +174,6 @@ const GRAPH_FOLDERS = [ 'packages/render/post/graph/', 'packages/render/three/' 
 // leaves the list when it no longer has such a call (the rule then reports it), and none joins it.
 const OFF_GRAPH_DRAWS = new Set( [
 	'packages/render/lighting/MovingShadows.ts',
-	'packages/render/lighting/OpticalInterface.ts',
 	'packages/render/lighting/RefractedSun.ts',
 	'packages/render/lighting/SolarShadow.ts',
 	'packages/render/lighting/SwimmerShadows.ts',

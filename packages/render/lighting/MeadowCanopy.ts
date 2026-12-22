@@ -9,23 +9,19 @@ type V3 = THREE.Node<'vec3'>;
 //
 // Grass blades are narrower than a sun-shadow texel, so the meadow does not cast into the sun's
 // shadow map: as the sun turns, re-rasterising sub-texel blades reshuffles their whole shadow
-// pattern at every map update. Larger casters (rock, figures) keep the map.
-// Shading inside the meadow is instead the light that survives the canopy above a point on its way
-// to the key light, the same at every point of the meadow at one depth: a lawn of even blades
-// darkens evenly toward the ground. A field of gaps once let light through in patches, which from
-// the overview read as fine dark blotches and, under a low sun, as dark streaks along its azimuth;
-// the lawn's own root-to-tip colour (Grass.ts) carries the darkening near the ground instead. Of
-// the key light, `open` passes as if through the gaps between blades, and the rest falls off with
-// the path through the canopy, so a low sun deepens the shadow without turning the meadow olive.
-// That canopy is level, as deep over every point, and gives every blade at one depth the same share
-// of the key, so none is lit and none shaded: with the meadow's screen-space shadows (post/
-// MeadowShadows.ts) the blades take its march in its place and keep this only under the temporal
-// modes. What it leaves out is the sward's own relief: the taller tussocks stand over their
-// neighbours and shade them on the side away from the light (`meadowCastLight`, once per tuft), and
-// the crowns shade the ground under and beside them (`meadowGroundLight`, the turf's).
-// Its medium's two numbers are the look's, uniforms the shared object makes from the look's tables
-// where it is created (shared.ts `meadowCanopy`: `density`, the extinction per metre of canopy
-// along the ray, and `open`, the share of the key light that reaches any depth between the blades).
+// pattern at every map update. Larger casters (rock, figures) keep the map. Shading inside the
+// meadow is instead the light that survives the canopy above a point on its way to the key light,
+// the same at every point of the meadow at one depth: a lawn of even blades darkens evenly toward
+// the ground. A field of gaps once let light through in patches, which from the overview read as
+// fine dark blotches and, under a low sun, as dark streaks along its azimuth; the lawn's own
+// root-to-tip colour (Grass.ts) carries the darkening near the ground instead. The light falls off
+// with the path through the canopy, so a low sun deepens the shadow without turning the meadow
+// olive. That canopy is level, as deep over every point, and gives every blade at one depth the
+// same share of the key, so none is lit and none shaded: with the meadow's screen-space shadows
+// (post/ MeadowShadows.ts) the blades take its march in its place and keep this only under the
+// temporal modes. What it leaves out is the sward's own relief: the taller tussocks stand over
+// their neighbours and shade them on the side away from the light (`meadowCastLight`, once per
+// tuft), and the crowns shade the ground under and beside them (`meadowGroundLight`, the turf's).
 
 // Uniforms reach a layout function only as arguments.
 const canopyLight = Fn( ( [ depth, key, density, open ]: [ F, V3, F, F ] ) => {
@@ -51,8 +47,7 @@ export function meadowCanopyLight( depth: F, key: V3 ): F {
 // A tuft's top stands CANOPY_TOP times its height scale above its root (plantGrass). The canopy's
 // depth above the turf is one value for the whole meadow, about the lawn's tuft top: the turf's
 // shade then varies with the sun's height alone. A blade takes this depth scaled by its share of
-// the way down its own tuft (Grass.ts), so its root meets the turf's shade; a plant that
-// stands in the sward takes its depth below its top (the meadow's flowers did; it draws none now).
+// the way down its own tuft (Grass.ts), so its root meets the turf's shade.
 export const CANOPY_TOP = 0.8;
 export const TURF_CANOPY_DEPTH = 0.2;
 
@@ -63,9 +58,6 @@ export const TURF_CANOPY_DEPTH = 0.2;
 // lower than those toward the light lies in their shade, a long one under a low sun. The ray is
 // looked up at CAST_STEPS (m along the ground) up to 3.5 m, where a tussock a metre over its
 // neighbour still shades it with the sun 16 degrees up; CAST_SOFT (m) softens a crown's edge.
-// Its medium's two numbers are the look's, as the canopy's (shared.ts `meadowCast`: the extinction
-// per metre of crowns along the ray, and the share of the key that passes between the crowns'
-// blades).
 const CAST_STEPS = [ 0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 3.5 ];
 const CAST_SOFT = 0.05;
 

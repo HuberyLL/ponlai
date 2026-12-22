@@ -1,10 +1,10 @@
 // Weather presets, their blending and the auto-weather chain.
 //
-// Weather presets, their blending and the auto-weather chain. Bad weather dims and desaturates the
-// existing light; it never adds a grey screen veil (docs/design/sea-and-sky.md, The parked weathers). A weather change moves
-// the whole sky from one preset's values to the next's (a front, in time alone: the clouds are one
-// model whose parameters the skies set, Clouds.ts), and the island's lighting follows its
-// progress. No tier or setting alters the weather state (Quality.ts).
+// Bad weather dims and desaturates the existing light; it never adds a grey screen veil
+// (docs/design/sea-and-sky.md, The parked weathers). A weather change moves the whole sky from one
+// preset's values to the next's (a front, in time alone: the clouds are one model whose parameters
+// the skies set, Clouds.ts), and the island's lighting follows its progress. No tier or setting
+// alters the weather state (Quality.ts).
 //
 // The wind is a dimension of its own beside the sky (`WIND_LEVELS`, a heading): any sky goes
 // with any level, as a day's wind follows the pressure pattern rather than the cloud. A real day's
@@ -61,8 +61,8 @@ export type { WeatherName, WindLevel } from './WeatherChain.ts';
  * keyed by these four, and every other sky is a blend of them (`skyShares`). */
 export const MIX_SKIES: ReadonlyArray<WeatherName> = [ 'clear', 'fair', 'cloudy', 'overcast' ];
 
-/** The cloud in the weather's blend of the skies (`skyMix`): the cloudy sky's share and the
- * overcast sky's, none under a clear or a fair sky. */
+/** The cloud in the weather's blend of the skies (`skyMix`): the cloudy sky's share and the overcast
+ * sky's. */
 export function cloudedShare( skyMix: readonly number[] ): number {
 
 	return ( skyMix[ 2 ] ?? 0 ) + ( skyMix[ 3 ] ?? 0 );
@@ -125,7 +125,7 @@ export function overcastDeckLight( elevation: number ): number {
 
 /** The deck's light at the sun's `elevation` (degrees) under the weather's cloud `clouded`
  * (`cloudedShare`), of which overcast's share is `overcast`: each clouded sky's share times how far
- * its own deck holds (`deckRamp`, `overcastDeckLight`). 0 under a clear or a fair sky. */
+ * its own deck holds (`deckRamp`, `overcastDeckLight`). */
 export function deckLight( elevation: number, clouded: number, overcast: number ): number {
 
 	return ( clouded - overcast ) * deckRamp( elevation ) + overcast * overcastDeckLight( elevation );
@@ -223,15 +223,14 @@ export interface WeatherState {
 	ambientGain: number;
 	// The weather's day sky over that: by day the light the sun gives the sky is scaled by `daySky`
 	// at a sun 18 degrees up, and by the sine of the sun's height over 18 degrees' to the power
-	// -`daySkyExponent` at other heights (held at its 12-degree value under 12 degrees: `daySkyAt`):
-	// the sky's day key (look/SkyLook.ts `skyLight`, so the drawn sky, the bake and the air's sky light; the
-	// sun's beam the air scatters keeps the key's light without it, as the land's key does: Sky.ts
-	// `sunBeamIlluminance`), the clouds' sunlight and the sun's light on the distant sea. The night's sources keep
-	// their light, so it leaves the sky as the sun's own light does. 1 and 0 leave the day's sky as
-	// the atmosphere and the clouds give it. `daySky` sets how bright the weather's sky and the land
-	// under it stand by day; `daySkyExponent` how much of the sky's own climb with the sun the day
-	// keeps (a larger one flattens it). Tunable per clouded sky on debug pages
-	// (`sky.daySky@cloudy|overcast`, `sky.daySkyExponent@...`), which rebakes the sky.
+	// -`daySkyExponent` at other heights (held at its 12-degree value under 12 degrees:
+	// `daySkyAt`): the sky's day key (look/SkyLook.ts `skyLight`, so the drawn sky, the bake and
+	// the air's sky light; the sun's beam the air scatters keeps the key's light without it, as the
+	// land's key does: Sky.ts `sunBeamIlluminance`), the clouds' sunlight and the sun's light on
+	// the distant sea. The night's sources keep their light, so it leaves the sky as the sun's own
+	// light does. 1 and 0 leave the day's sky as the atmosphere and the clouds give it. `daySky`
+	// sets how bright the weather's sky and the land under it stand by day; `daySkyExponent` how
+	// much of the sky's own climb with the sun the day keeps (a larger one flattens it).
 	daySky: number;
 	daySkyExponent: number;
 	// The same level and exponent on the moon's light the sky and the clouds take, at the moon's
@@ -308,35 +307,28 @@ export interface WindChoice { level?: WindLevel; heading?: number }
 // The wet skies' own winds; any other sky has none and takes the wind it is given.
 const PRESET_WIND: Partial<Record<WeatherName, WindLevel>> = { rain: 'fresh', storm: 'strong', fog: 'light' };
 
-// The atmosphere retains its colour. Cloud extinction, diffuse fill and distant air change
-// together; none of these presets adds a grey screen veil. Fog is a low layer over the sea that
-// the camera looks through, not a tint over the frame.
-// The island's direct light under cloud: the clouds pass the full sun through their gaps, and
-// under them the key keeps a floor on the land, the same rule under every sky (Sky.ts
-// `look.keyThroughCloud`, `keyDirectVisibility`: a share of what a layer of the sky's shell and density
-// passes down), through the sun's map: it is the direct key, so it takes the sun's map, the
+// The atmosphere retains its colour; cloud extinction, diffuse fill and distant air change
+// together. Fog is a low layer over the sea that the camera looks through, not a tint over the
+// frame. The island's direct light under cloud: the clouds pass the full sun through their gaps,
+// and under them the key keeps a floor on the land, the same rule under every sky (Sky.ts
+// `look.keyThroughCloud`, `keyDirectVisibility`: a share of what a layer of the sky's shell and
+// density passes down), through the sun's map: it is the direct key, so it takes the sun's map, the
 // meadow's screen-space shadows and the canopy's light, and the island's cast shadows show under
 // cloud (`castShadow` 1), soft because the sky's light is the larger share. The floor rides on the
 // moon's light by night as on the sun's by day; the sea keeps it too, its glint only the direct
-// beam, and under a closed sky the air does (Sky.ts `seaKeyVisibility`, `deckKeyFloor`). Overcast is a closed deck deep
-// enough that its disc does not show (SkyDome.ts `domeColour`): the land under it is even, its sky the
-// deck's own glow about the sun's place, which the land takes with the rest of the sky
-// (lighting/AmbientRelight.ts OVERCAST_LAND_UNIT, CLOUDY_LAND; under overcast the key's bounce
-// takes the weather's land gain too, its sun's part look/AmbientLook.ts `overcastLand`, its
-// moon's `overcastMoonLand`) and the water by
-// DECK_SKY_GAIN; exposed by the sky (post/Exposure.ts). A sky's own light by day may stand at a
-// level of the weather's (`daySky`, `daySkyExponent`), on the light the sun gives the sky alone
-// (`daySkyAt`). Overcast's stands at 0.092 at 18 degrees with an exponent of 1.15, on the closed
-// layer the clouds' model draws with its glow about the sun, whose glow the lighting's sources
-// take as one lobe: with the sun 30 degrees up the layer away from the sun reads at a display
-// lightness of about 0.33 over a meadow at about 0.28 (with the land's gain, the key's and the
-// exposure's key below), and the deck's light and the sea's fall with every step of the sun's
-// descent from 25 to 2 degrees.
-// Overcast's moonlit sky has a level and an exponent of its own (`moonSky`, `moonSkyExponent`), on which
-// the night was set. The other weathers keep the day's sky as the atmosphere and the clouds
-// give it.
-// The night sky the dome draws stands `seenNight` stops below the light it sheds, so the moonlit
-// sky reads dark over the land.
+// beam, and under a closed sky the air does (Sky.ts `seaKeyVisibility`, `deckKeyFloor`). Overcast
+// is a closed deck deep enough that its disc does not show (SkyDome.ts `domeColour`): the land
+// under it is even, its sky the deck's own glow about the sun's place, which the land takes with
+// the rest of the sky (lighting/AmbientRelight.ts OVERCAST_LAND_UNIT, CLOUDY_LAND; under overcast
+// the key's bounce takes the weather's land gain too, its sun's part look/AmbientLook.ts
+// `overcastLand`, its moon's `overcastMoonLand`) and the water by DECK_SKY_GAIN; exposed by the sky
+// (post/Exposure.ts). A sky's own light by day may stand at a level of the weather's (`daySky`,
+// `daySkyExponent`), on the light the sun gives the sky alone (`daySkyAt`). Overcast's stands at
+// 0.092 at 18 degrees with an exponent of 1.15, on the closed layer the clouds' model draws with
+// its glow about the sun, whose glow the lighting's sources take as one lobe: with the sun 30
+// degrees up the layer away from the sun reads at a display lightness of about 0.33 over a meadow
+// at about 0.28 (with the land's gain, the key's and the exposure's key below), and the deck's
+// light and the sea's fall with every step of the sun's descent from 25 to 2 degrees.
 export const WEATHER_PRESETS: Readonly<Record<WeatherName, Readonly<SkyPreset>>> = {
 	clear: { coverage: 0, density: 0.8, directVisibility: 1, castShadow: 1, shadowDensity: 1, glintSpread: 0, ambientGain: 1, daySky: 1, daySkyExponent: 0, moonSky: 1, moonSkyExponent: 0, seenNight: 2.9, haze: 0.003, rain: 0, fog: 0, storm: 0, streaks: 0.3 },
 	fair: { coverage: 0.32, density: 0.9, directVisibility: 0.97, castShadow: 1, shadowDensity: 1, glintSpread: 0, ambientGain: 0.99, daySky: 1, daySkyExponent: 0, moonSky: 1, moonSkyExponent: 0, seenNight: 1.9, haze: 0.003, rain: 0, fog: 0, storm: 0, streaks: 0.3 },
@@ -345,7 +337,7 @@ export const WEATHER_PRESETS: Readonly<Record<WeatherName, Readonly<SkyPreset>>>
 	rain: { coverage: 1, density: 2.6, directVisibility: 0.14, castShadow: 1, shadowDensity: 1, glintSpread: 0, ambientGain: 0.62, daySky: 1, daySkyExponent: 0, moonSky: 1, moonSkyExponent: 0, seenNight: 0, haze: 0.0095, rain: 0.75, fog: 0.22, storm: 0, streaks: 0 },
 	// A squall: the darkest deck, heavy rain, a strong wind (PRESET_WIND) and a rough, white-capped sea.
 	storm: { coverage: 1, density: 3.4, directVisibility: 0.06, castShadow: 1, shadowDensity: 1, glintSpread: 0, ambientGain: 0.45, daySky: 1, daySkyExponent: 0, moonSky: 1, moonSkyExponent: 0, seenNight: 0, haze: 0.0135, rain: 1, fog: 0.3, storm: 1, streaks: 0 },
-	// Sea fog forms in calm, moist air under thin high cloud; the sun shows as a pale disk.
+	// The sun shows as a pale disk.
 	fog: { coverage: 0.75, density: 0.85, directVisibility: 0.6, castShadow: 1, shadowDensity: 1, glintSpread: 0, ambientGain: 0.92, daySky: 1, daySkyExponent: 0, moonSky: 1, moonSkyExponent: 0, seenNight: 0, haze: 0.0046, rain: 0, fog: 1, storm: 0, streaks: 0.4 },
 };
 
@@ -373,8 +365,7 @@ const smoothIntegral = ( t: number ) => t * t * t * ( 1 - 0.5 * t );
 const headingDelta = ( from: number, to: number ) => ( ( ( to - from ) % 360 ) + 540 ) % 360 - 180;
 const wrapHeading = ( heading: number ) => ( ( heading % 360 ) + 360 ) % 360;
 
-// The presets the weather moves between: a working copy of WEATHER_PRESETS whose
-// `daySky` and `daySkyExponent` a debug page may tune (`Weather.setPresetValue`), so a
+// The presets the weather moves between: a working copy of WEATHER_PRESETS (`TunedField`), so a
 // load, a jump and a front all take the tuned value, as a page loaded with it would. Every other
 // reader keeps WEATHER_PRESETS.
 /** The preset fields a debug page may tune (`Weather.setPresetValue`). */
@@ -397,7 +388,6 @@ function requireWind( { level, heading }: WindChoice ): void {
 
 }
 
-// A sky with a wind: the endpoint of a transition.
 const endpoint = ( name: WeatherName, level: WindLevel, heading: number ): Preset =>
 	( { ...presetFor( name ), ...WIND_LEVELS[ level ], windDirection: heading } );
 
@@ -427,11 +417,8 @@ export class Weather {
 	auto = false;
 	private dwell = 0;
 	private streams: ChainStreams = { ...RENDER_STREAMS };
-	// led by a host (`follow`): the front under way moves only as the host says
 	private led = false;
 
-	/** `wind` overrides the wind the sky loads with (the gentle wind from the prevailing heading,
-	 * or a parked sky's own). */
 	constructor( name: WeatherName = 'fair', wind: WindChoice = {} ) {
 
 		presetFor( name );
@@ -482,7 +469,7 @@ export class Weather {
 	get target(): WeatherName { return this.targetName; }
 	/** The sky the front under way set out from (the target once it has arrived). */
 	get origin(): WeatherName { return this.duration > this.elapsed ? this.originName : this.targetName; }
-	/** The wind the weather is at or moving to: its level and heading (0 - 360 degrees). */
+	/** The wind the weather is at or moving to. */
 	get windTarget(): { level: WindLevel; heading: number } { return { level: this.windLevel, heading: this.windHeading }; }
 	get progress(): number { return this.duration > 0 ? this.elapsed / this.duration : 1; }
 	/** Whether a host leads the weather (`follow`), until a sky or a wind is set or established. */
@@ -491,11 +478,11 @@ export class Weather {
 
 	snapshot(): WeatherState { return { ...this.current }; }
 
-	/** Sets a tunable field of the sky `name`'s preset (`TunedField`: the day
-	 * sky's level and exponent; RenderStages.ts `createSky` tunes them on debug pages): every later load, jump
-	 * and front takes it, and the state as it stands follows as a page loaded with it would hold it.
-	 * Resting on that sky, the state and both ends of its front take it; on a front toward it, only
-	 * the end it moves to (the start is a snapshot of the sky it left). */
+	/** Sets a tunable field of the sky `name`'s preset (RenderStages.ts `createSky` tunes them on
+	 * debug pages): every later load, jump and front takes it, and the state as it stands follows
+	 * as a page loaded with it would hold it. Resting on that sky, the state and both ends of its
+	 * front take it; on a front toward it, only the end it moves to (the start is a snapshot of the
+	 * sky it left). */
 	setPresetValue( name: WeatherName, field: TunedField, value: number ): void {
 
 		presetFor( name );
@@ -508,10 +495,9 @@ export class Weather {
 
 	}
 
-	/** MIX_SKIES' shares in the sky as it stands (MIX_SKIES' order, summing to 1): a front
-	 * moves them from where they stood to its target's as it moves the state's fields; a parked sky
-	 * counts as overcast. The lighting's per-weather parameters weight their columns by it
-	 * (lighting/AmbientGrade.ts). */
+	/** MIX_SKIES' shares in the sky as it stands (MIX_SKIES' order, summing to 1): a front moves
+	 * them from where they stood to its target's as it moves the state's fields; a parked sky
+	 * counts as overcast. */
 	get skyMix(): readonly number[] { return this.mix; }
 
 	/** Moves to the sky `name` over `duration` seconds. The wind keeps its target unless `wind`
@@ -525,8 +511,6 @@ export class Weather {
 
 	}
 
-	/** Moves the wind alone to `wind` (its level, its heading or both) over `duration` seconds,
-	 * the sky keeping its target. */
 	setWind( wind: WindChoice, duration = 20 ): void {
 
 		requireWind( wind );

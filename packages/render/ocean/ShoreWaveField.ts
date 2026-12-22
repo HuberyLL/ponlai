@@ -8,9 +8,9 @@ import type { ShoreField } from '../RenderTypes.ts';
 
 // The shore's wave fields as plain data, functions of the shore's distance field and the coast.
 //
-// The shore's wave fields as plain data (no three, no DOM): the rock's, functions of the shore's
-// distance field alone, and the beaches' surf's, of the coast's beaches and floor as well, built at
-// load; ShoreWaves.ts makes their textures.
+// Without three and the DOM: the rock's, functions of the shore's distance field alone, and the
+// beaches' surf's, of the coast's beaches and floor as well, built at load; ShoreWaves.ts makes
+// their textures.
 
 /** What the beaches' surf reads of the coast (ShoreWaves.ts): the share of the coast that is a beach
  * at each point (0 to 1, carried out to sea and inland from the coast), the bed's height under
@@ -192,8 +192,7 @@ export function waveBed( floor: ShoreField, waterLevel: number, top: number ): S
 }
 
 
-// A geometric boundary only: confidence and distance gradient. Wave timing comes from FFT,
-// so crossing wave systems never inherit the old single-period arrival-time field.
+// A geometric boundary only: confidence and distance gradient. Wave timing comes from the FFT.
 export function shoreBoundaryPixels( shore: ShoreField ): FieldPixels {
 
 	const { nx, nz } = fieldGrid( shore );
@@ -417,18 +416,18 @@ export function coastPixels( shore: ShoreField, nx: number, nz: number, coast: S
 // The swell enters the field's bounds as one plane wave along `direction` from the sides it comes
 // in by, and travels at the shallow-water speed sqrt( g d ) of the floor's depth d there (d held
 // between SURF_DEPTH's ends: deeper water carries the swell at about its deep-water speed, and a
-// film of water at the shore at its least), so the travel time T is the eikonal's solution
-// |grad T| = 1 / c, solved by fast marching (Sethian, "A fast marching level set method for
-// monotonically advancing fronts", 1996) over the water alone: the land blocks it, and the swell
-// reaches a lee only round the island. Its crests are the lines of equal T: they turn to meet the
-// shore as the shallows slow them (refraction) and wrap round a headland into the bays beside it.
-// The way the swell travels is T's gradient. How much of it arrives is the shelter's transmission
+// film of water at the shore at its least), so the travel time T is the eikonal's solution |grad T|
+// = 1 / c, solved by fast marching (Sethian, "A fast marching level set method for monotonically
+// advancing fronts", 1996) over the water alone: the land blocks it, and the swell reaches a lee
+// only round the island. The crests are the lines of equal T: they turn to meet the shore as the
+// shallows slow them (refraction) and wrap round a headland into the bays beside it. The way the
+// swell travels is T's gradient. How much of it arrives is the shelter's transmission
 // (`shoreShelterPixels`) times the share of a wave that a shore facing away from the swell turns
 // toward itself: refraction spreads the crest over a longer stretch of shore as it turns, and its
 // height falls as the square root of the cosine of the angle it came in at (the refraction
-// coefficient of linear wave theory), to nothing on a shore the swell runs along or away from.
-// Over the land each channel holds the nearest water's.
-// R: T (s), GB: the travel direction times the share arriving, A: the place along the crest (m).
+// coefficient of linear wave theory), to nothing on a shore the swell runs along or away from. Over
+// the land each channel holds the nearest water's. R: T (s), GB: the travel direction times the
+// share arriving, A: the place along the crest (m).
 //
 // The place along the crest: a wave's height and its crest's wobble differ along the crest (Surf.ts
 // `waveAmplitude`, `wobble`), and a stretch of crest keeps its own as it runs in, so they are
@@ -580,9 +579,7 @@ export function surfFieldPixels( shore: ShoreField, shelter: FieldPixels, coast:
 	};
 	const deep = Math.sqrt( GRAVITY * SURF_DEPTH[ 1 ] );
 	// The swell's travel time over the floor; each texel's limit is its upwind neighbours' (known,
-	// earlier) under its own depth's, and the highest wave's height theirs shoaled to its depth and,
-	// where they were broken, relaxed toward the stable height over the way from them.
-	// the place along the crest (see the note above)
+	// earlier) under its own depth's. The place along the crest is carried with it
 	const crest = new Float32Array( count );
 	const time = march( speed, ( k, i, j, t, state ) => {
 

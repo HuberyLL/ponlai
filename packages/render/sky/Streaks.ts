@@ -40,14 +40,12 @@ const CLUSTER = { gain: 1.6, offset: 0.3 };
 export const FIBRE_RES = 1024;
 const LIC_STEPS = 72;
 
-// Tileable gradient noise in [-1, 1] on the unit square, `period` cells across.
 const noise2 = ( p: V2, period: number, seed: number ) => perlin3( vec3( p.mul( period ), seed ), float( period ) );
 // Fractal noise about [0, 1], with the contrast the clustering and breakup thresholds expect.
 const fbm2 = ( p: V2, period: number, seed: number ) => noise2( p, period, seed ).mul( 0.55 )
 	.add( noise2( p, period * 2, seed + 1.7 ).mul( 0.3 ) ).add( noise2( p, period * 4, seed + 3.1 ).mul( 0.15 ) )
 	.mul( 1.6 ).add( 0.5 );
 const sat = ( x: F ) => clamp( x, 0, 1 );
-// Where the seeds gather: tufts of fibres with bare sky between them.
 const clusterAt = ( p: V2 ) => sat( fbm2( p, 5, 0.9 ).mul( CLUSTER.gain ).sub( CLUSTER.offset ) );
 
 // Sparse jittered points, `n` cells across the texture: each cell holds one with probability
@@ -71,7 +69,7 @@ const points = ( p: V2, cluster: F, n: number, prob: number, sigma: number, seed
 
 };
 
-/** Bake the fibres: red their density, green the tufts' field. Needs an initialised renderer. */
+/** Needs an initialised renderer. */
 export function bakeStreaks( renderer: THREE.WebGPURenderer ): THREE.RenderTarget {
 
 	// The flow: r = seeds, g = the flow's angle, b = tufts, a = the sideways sag just downwind of them.
@@ -115,11 +113,9 @@ export function bakeStreaks( renderer: THREE.WebGPURenderer ): THREE.RenderTarge
 		Loop( LIC_STEPS, ( { i } ) => {
 
 			const k = float( i );
-			// Short strands: each fades in and out along its length.
 			const a = flowNode.sample( x1 ).level( float( 0 ) );
 			fib.addAssign( a.x.mul( sin( k.add( 0.5 ).mul( Math.PI / LIC_STEPS ) ) ) );
 			x1.subAssign( vec2( cos( a.y ), sin( a.y ) ).div( FIBRE_RES ) );
-			// Hooked tails: from a tuft downwind, sagging sideways.
 			const b = flowNode.sample( x2 ).level( float( 0 ) );
 			head.addAssign( b.z.mul( exp( k.mul( - 1 / 12 ) ) ) );
 			x2.subAssign( normalize( vec2( cos( b.y ), sin( b.y ).add( b.w.mul( 1.2 ) ) ) ).div( FIBRE_RES ) );

@@ -7,12 +7,11 @@ import { onSceneDispose } from '../SceneDispose.ts';
 
 // The displacement field: how far the things that part the meadow push its grass over.
 //
-// The displacement field: a two-channel map of how far the things that part the meadow push it
-// over, on the ground over the whole island, cleared every frame and drawn again from the sprites
-// the frame holds: after the 2D displacement buffer about the camera, written
-// by particles of a kind of their own, that bends and flattens the grass where the player passes
-// in Bill Rockenbeck's *Blowing from the West: Simulating Wind in Ghost of Tsushima* (GDC 2021).
-// The blades read it (Grass.ts): the direction turns their facing, its size adds to their lean.
+// A two-channel map on the ground over the whole island, cleared every frame and drawn again from
+// the sprites the frame holds: after the 2D displacement buffer about the camera, written by
+// particles of a kind of their own, that bends and flattens the grass where the player passes in
+// Bill Rockenbeck's *Blowing from the West: Simulating Wind in Ghost of Tsushima* (GDC 2021). The
+// blades read it (Grass.ts): the direction turns their facing, its size adds to their lean.
 //
 // Rules:
 // - It covers a square of the ground centred on the world's origin, as wide as the scene asks when
@@ -85,10 +84,8 @@ export const DISPLACEMENT_SIZE = 512;
  * tan += `lean` height |v| under the field's value v (`lean` per m: neutral 1). */
 export const RESPONSE = { height: 0.28, lean: 1 } as const;
 
-/** Whether the field exists (`debugFlags.trample`, read at load). */
 export const DISPLACEMENT_ON = debugFlags.trample !== false;
 
-/** The sprites' shapes (`DisplacementField.sprite`). */
 export const SPRITE = { strip: 0, ahead: 1, disc: 2 } as const;
 
 /** The way's cross-section and chevron (`trailPush`): p( d ) = `weight` e^( -d^2 / 2 `core`^2 ) +
@@ -123,7 +120,6 @@ export function createDisplacementUniforms() {
 
 export type DisplacementUniforms = ReturnType<typeof createDisplacementUniforms>;
 
-/** The field's uniforms (shared.ts holds them as `shared.displacement`). */
 export const displacementUniforms = createDisplacementUniforms();
 
 // The cubic B-spline's four bilinear taps about the texel coordinate x (texel k's centre at x = k,
@@ -187,7 +183,6 @@ export function displacementAt( p: V2, previous = false ): V2 {
 
 }
 
-/** The field, its sprites and its pass. */
 export class DisplacementField {
 
 	readonly uniforms: DisplacementUniforms;
@@ -245,7 +240,6 @@ export class DisplacementField {
 
 	}
 
-	/** Starts the frame's sprites (none). */
 	begin(): void {
 
 		this.count = 0;
@@ -358,7 +352,6 @@ const trailPush = Fn( ( [ y, d, turn ]: [ F, F, F ] ) => {
 
 } ).setLayout( { name: 'displacementTrail', type: 'vec2', inputs: [ { name: 'y', type: 'float' }, { name: 'd', type: 'float' }, { name: 'turn', type: 'float' } ] } );
 
-/** The standing disc's push at `local` (m from its centre): radial, of STAND's profile. */
 const standPush = Fn( ( [ local ]: [ V2 ] ) => {
 
 	const r = length( local );

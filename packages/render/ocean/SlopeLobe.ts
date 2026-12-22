@@ -3,11 +3,9 @@ import { Fn, abs, clamp, exp, float, max, min, select, sqrt } from 'three/tsl';
 
 // The sea's means over the slopes no pixel resolves, from their one Gaussian distribution.
 //
-// The water (Water.ts) reads its reflection's lobe here: the visible facets' cosine, their mean
-// Fresnel, the lobe's lift, width and spread in elevation, and Smith's shadowing, all from the
-// variance of the pixel's unresolved slopes along the view; and the normal integral and Smith's G1 its sky and its glint share.
-// `verify-slope-variance` (tools/render) restates these formulas and checks them against a
-// numerical integration over the same distribution.
+// The water (Water.ts) reads its reflection's lobe here, and the normal integral and Smith's G1 its
+// sky and its glint share. `verify-slope-variance` (tools/render) restates these formulas and
+// checks them against a numerical integration over the same distribution.
 
 type F = THREE.Node<'float'>;
 
@@ -66,13 +64,11 @@ export const smithG1 = Fn( ( [ y, s ]: [ F, F ] ) => {
 //   horizon, a normal integral over its elevation's spread, at least `edge` wide (the waves near the
 //   eye, which leave the lobe no width, keep a soft edge), takes the horizon's colour by
 //   BELOW_HORIZON.
-// (A mean over the slopes finer than the pixel: what the pixel would show if it resolved them.)
 export const REFLECTION_LOBE = { slopeScale: 1, lift: 2, edge: 0.05 } as const;
 
 export interface ReflectionLobe {
 	/** The slopes' spread along the view. */
 	sigmaV: F;
-	/** The mean Fresnel over the facets the eye sees. */
 	facetFresnel: F;
 	/** The lobe's centre over the mirror (an elevation's sine). */
 	lift: F;
@@ -80,12 +76,11 @@ export interface ReflectionLobe {
 	lobeW: F;
 	/** The spread of the lobe's elevation, at least `edge`: the width of its share over the horizon. */
 	rise: F;
-	/** The share of the reflected rays no other wave stops. */
 	lobeShadow: F;
 }
 
-/** The lobe of the mean surface over the unresolved slopes (REFLECTION_LOBE) for their variance
- * `viewVar` along the view and the flat sea's view cosine `cos`, with the reflectance `fresnel`. */
+/** REFLECTION_LOBE's, for the slopes' variance `viewVar` along the view and the flat sea's view
+ * cosine `cos`. */
 export function reflectionLobe( viewVar: F, cos: F, slopeScale: F, lift: F, fresnel: ( c: F ) => F ): ReflectionLobe {
 
 	const sigmaV = max( sqrt( viewVar ).mul( slopeScale ), 1e-5 ).toVar();

@@ -13,16 +13,17 @@ import { onSceneDispose } from '../SceneDispose.ts';
 
 // Local lights: small light sources on the island, every one in view, by clustered shading.
 //
-// Local lights: small light sources on the island (by night the yunpeng's clumps, Yunpeng.ts, and
-// the moon jellies under the water, life/SeaLife.ts) that light the ground and the plants round them, every source in view at once, by clustered forward
-// shading (Olsson, Billeter and Assarsson, "Clustered Deferred and Forward Shading", HPG 2012; the
-// mechanism as three r187's ClusteredLightsNode has it: a CPU sort by view depth with per-slice
-// ranges, one thread per cluster testing spheres against the cluster's box; written anew here,
-// none of its code; each cluster's list a run of one shared list, as the paper's compact lists). No light object per source: three would unroll every light into
-// every lit material, multiplying the shaders and their compile time, and a source coming or going
-// would build pipelines. No pipeline depends on the sources, their count or the view. (The sources
-// as the project's own list, evaluated by every lit material in a loop, inverse-square with the
-// window below and no shadows: the technique of tidewater's `src/materials/LocalLights.js`,
+// Small light sources (by night the yunpeng's clumps, Yunpeng.ts, and the moon jellies under the
+// water, life/SeaLife.ts) light the ground and the plants round them, every source in view at once,
+// by clustered forward shading (Olsson, Billeter and Assarsson, "Clustered Deferred and Forward
+// Shading", HPG 2012; the mechanism as three r187's ClusteredLightsNode has it: a CPU sort by view
+// depth with per-slice ranges, one thread per cluster testing spheres against the cluster's box;
+// written anew here, none of its code; each cluster's list a run of one shared list, as the paper's
+// compact lists). No light object per source: three would unroll every light into every lit
+// material, multiplying the shaders and their compile time, and a source coming or going would
+// build pipelines. No pipeline depends on the sources, their count or the view. (The sources as the
+// project's own list, evaluated by every lit material in a loop, inverse-square with the window
+// below and no shadows: the technique of tidewater's `src/materials/LocalLights.js`,
 // https://github.com/dgreenheck/tidewater, used without its code.)
 //
 // The light of one source at a receiving point, d from it, on a surface of normal N:
@@ -35,18 +36,16 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // shaded as the model shades its key's diffuse: the loop hands the model's `shade` the light's true
 // direction L (view space; a low key's lift is the sun's and the moon's alone) and its light
 // without the cosine, I W / ( d^2 + SOFT ), and the model returns what the surface reflects (on its
-// albedo) and its metering illuminance. The physical models take Lambert under 1 - lum( F( V.H ) )
-// (lighting/SurfaceLighting.ts `diffuseFresnel`), a plant its wrap, its light through and its thin
-// layer (vegetation/VegetationLighting.ts), an islander its plain Lambert. The sum takes the occlusion
-// the model's ambient diffuse takes (lighting/AmbientGrade.ts `diffuseOcclusion`: the material's,
-// times the screen's where it receives it; an islander's own), so a pool shows the contact shadow in
-// cracks, at blade roots and culm feet; the vegetation's occlusion from root to tip
-// (VegetationLighting `scale`) dims only the ambient terms, not these lights. Each source's light
-// is first taken by what reaches the point along its path, the model's `LocalPath` (SurfaceLighting.ts
-// `localPath`), from its distance and whether the source lies under the water (`LocalSource.water`):
-// in the air a source in the air's whole light and none of one under the water; under the water a
-// source in the air's carried down the column, as the ambient is, and one under the water's taken
-// along its distance through the water (lighting/Underwater.ts).
+// albedo) and its metering illuminance. The sum takes the occlusion the model's ambient diffuse
+// takes (lighting/AmbientGrade.ts `diffuseOcclusion`: the material's, times the screen's where it
+// receives it; an islander's own), so a pool shows the contact shadow in cracks, at blade roots and
+// culm feet; the vegetation's occlusion from root to tip (VegetationLighting `scale`) dims only the
+// ambient terms, not these lights. Each source's light is first taken by what reaches the point
+// along its path, the model's `LocalPath` (SurfaceLighting.ts `localPath`), from its distance and
+// whether the source lies under the water (`LocalSource.water`): in the air a source in the air's
+// whole light and none of one under the water; under the water a source in the air's carried down
+// the column, as the ambient is, and one under the water's taken along its distance through the
+// water (lighting/Underwater.ts).
 //
 // The clusters (their constants and the CPU sort in LocalLightClusters.ts, which node checks:
 // tools/render/verify-local-lights.mjs). The main camera's view is cut into GRID.x x GRID.y screen tiles
@@ -62,71 +61,50 @@ import { onSceneDispose } from '../SceneDispose.ts';
 //
 // The tables. The sources live in one storage buffer (position and range, intensity and whether
 // under the water), written only when the source table changes (a load, a test flag, a moving
-// kind's sources each frame while lit): checked each frame against what was written, it costs
-// nothing otherwise; a table that outgrows it takes a new, larger buffer (a
-// storage buffer cannot grow in place), the nodes' `value` swapped, so no pipeline is built. Each
-// frame the CPU sorts the sources in view (their spheres against the main view) by view depth, then
-// index (a deterministic order), and writes that order and each slice's range in it into a second
-// buffer: the kernel tests only a slice's range. The kernel, one compute pass on the frame graph
-// ahead of the scene passes (`localLightsPass`), runs one thread per cluster: its box in view
-// space, the slice's range in order, each source's sphere against the box. It counts the sources
-// that touch the box, takes a run of the shared list that long (an atomic add on the list's next
-// free word, which the CPU sets to 0 each frame) and lists them there in the sorted order, as
-// 16-bit source indices, two to a word; the cluster's header holds the run's start and length.
-// A cluster has no cap of its own: a fixed cap per cluster dropped the farthest sources of a full
-// cluster, so the light stepped at the cluster's edges (a square grid over a dense bloom of
-// jellies). Which run a cluster gets depends on the order the threads reach the atomic, which
-// varies between runs; its list and its order do not, so every fragment sums the same sources in
-// the same order and the frame is the same bit for bit. Only a full shared list (LIST_WORDS,
-// sized well above the heaviest views measured; `info().listFull`) would cut runs short, and then
-// which clusters lose sources would vary. Storage buffers, not textures:
-// the terrain's fragment stage already binds all of WebGPU's 16 sampled textures; the light table
-// and the clusters add two storage buffers to every lit material's fragment stage. With no source
-// in view (by day, the strength 0, unless a kind lit at every hour has some) the pass does not run
-// and the count uniform is 0, so the lit materials skip the lookup: a day frame without a fire costs
-// what it did before the lights.
+// kind's sources each frame while lit). Each frame the CPU sorts the sources in view (their spheres
+// against the main view) by view depth, then index (a deterministic order), and writes that order
+// and each slice's range in it into a second buffer: the kernel tests only a slice's range. The
+// kernel, one compute pass on the frame graph ahead of the scene passes (`localLightsPass`), runs
+// one thread per cluster: its box in view space, the slice's range in order, each source's sphere
+// against the box. It counts the sources that touch the box, takes a run of the shared list that
+// long (an atomic add on the list's next free word, which the CPU sets to 0 each frame) and lists
+// them there in the sorted order, as 16-bit source indices, two to a word; the cluster's header
+// holds the run's start and length. A cluster has no cap of its own: a fixed cap per cluster
+// dropped the farthest sources of a full cluster, so the light stepped at the cluster's edges (a
+// square grid over a dense bloom of jellies). Which run a cluster gets depends on the order the
+// threads reach the atomic, which varies between runs; its list and its order do not, so every
+// fragment sums the same sources in the same order and the frame is the same bit for bit. Only a
+// full shared list (LIST_WORDS, sized well above the heaviest views measured; `info().listFull`)
+// would cut runs short, and then which clusters lose sources would vary. Storage buffers, not
+// textures: the terrain's fragment stage already binds all of WebGPU's 16 sampled textures; the
+// light table and the clusters add two storage buffers to every lit material's fragment stage. With
+// no source in view (by day, the strength 0, unless a kind lit at every hour has some) the pass
+// does not run and the count uniform is 0, so the lit materials skip the lookup: a day frame
+// without a fire costs what it did before the lights.
 //
 // Receivers: every lit material through its lighting model root (lighting/SurfaceLighting.ts
-// SurfaceLightingModel: the terrain and the cliffs above and under the water, the stones, every
-// vegetation kind with the meadow, the bamboo and the yunpeng, the game's props and the islanders'
-// figures; under the water lighting/Underwater.ts UnderwaterLightingModel: the sea floor, its
-// meadows and reef, and the swimmers). A yunpeng clump (and a jelly) takes its own light too: the stalks of a glowing clump do light
-// each other, and the near field's SOFT keeps that below the glow's own radiance. The water, the sky,
-// the clouds and the haze take none (the haze could later, in its froxels' light).
+// SurfaceLightingModel; under the water lighting/Underwater.ts UnderwaterLightingModel). A yunpeng
+// clump (and a jelly) takes its own light too: the stalks of a glowing clump do light each other,
+// and the near field's SOFT keeps that below the glow's own radiance. The water, the sky, the
+// clouds and the haze take none.
 //
 // The result is a function of the view and the source table alone, with no history: a scene jump
-// clears nothing. `gain` is the art gain on top of every source's own intensity (the look's, which
-// the registry takes where it is made, `createLocalLights`; the GUI's Local lights folder); `flags.localLights = false` (or 0, at load or at run time) turns them off;
-// `flags=lightTest:N` (at load) adds N white test sources over the meadow (`testSources`), for cost
-// tests only; debug builds read the state as `__PONLAI__.localLights.info()` (a promise: the
-// sources, those in view, the fullest cluster, the indices listed and whether the shared list ran
-// out, read back from the last pass that ran).
+// clears nothing. `gain` is the art gain on top of every source's own intensity; `flags.localLights
+// = false` (or 0, at load or at run time) turns them off; `flags=lightTest:N` (at load) adds N
+// white test sources over the meadow (`testSources`), for cost tests only; debug builds read the
+// state as `__PONLAI__.localLights.info()`.
 //
 // The registry. The sources come from kinds of light (`LocalLightKind`: the yunpeng's clumps, the
-// moon jellies, the test sources) registered on the render pipeline's `LocalLights`
-// (`createLocalLights`, which the render pipeline's stages call once; `add`), read in the order
-// registered and never by name. A kind gives its sources (`sources()`), read when it is registered;
-// a kind whose sources move (`moves`) is read again every frame the lights are on, before the table
-// is compared, so by day nothing is read; its sources are a function of the scene clock, so a paused
-// frame and a jump read what a fresh load reads. A kind lit at every hour (`always`: the campfires,
-// fire/Campfires.ts) shines at its sources' own intensity, without the night's strength or the art
-// gain (both scale the others: `scale`), by day too, when its sources alone fill the table; the
-// table marks its sources (the colour's fourth word), so the other kinds' light is computed as it
-// was. A kind declares the two
-// things every registered definition does (Extensions.ts), or `add` refuses it. A source without an
-// intensity or a range of its own is the default, a white point light (DEFAULT_SOURCE). The
-// registry is an object of the render pipeline's; the buffers, the uniforms and the kernel above
-// stay the module's, since every lit material's shader names them: one light table per page.
+// moon jellies, the test sources) registered on the render pipeline's `LocalLights` (`add`), read
+// in the order registered and never by name. The registry is an object of the render pipeline's;
+// the buffers, the uniforms and the kernel above stay the module's, since every lit material's
+// shader names them: one light table per page.
 
-/** The light table's first capacity; a larger table takes the next power of two, up to 16 bits. */
+/** The light table's first capacity, and its last: a source's index has 16 bits. */
 const CAPACITY = 1024;
 const MAX_SOURCES = 1 << 16;
 // the near field's softening (m^2): the size of a source
 const SOFT = 1;
-// (The art gain over the sources' own intensity is the look's (look/Look.ts `LocalLightsLook`): the
-// registry takes its table as an argument where the render pipeline's stage makes it
-// (RenderStages.ts `createLight`), so two registries made from two tables hold their own gain
-// (tools/render/verify-look-params.mjs), and this module holds none.)
 
 type V3 = THREE.Node<'vec3'>;
 type F = THREE.Node<'float'>;
@@ -160,7 +138,6 @@ const u = {
 	// the main camera's view, and its unjittered projection's ( P00, P11, P20, P21 )
 	view: uniform( new THREE.Matrix4() ),
 	lens: uniform( new THREE.Vector4( 1, 1, 0, 0 ) ),
-	// the slices: the first's far end, the last's, and ( GRID.z - 1 ) / ln( far / first )
 	slices: uniform( new THREE.Vector3( ...slicesFor( 0 ) ) ),
 };
 
@@ -172,9 +149,7 @@ function sliceOf( depth: F ): THREE.Node<'int'> {
 
 }
 
-/** The kernel: one thread per cluster ( x fastest, then y, then the slice ), its box in view space,
- * its slice's range of the sorted sources tested in order: once to count those that touch the box,
- * then, with a run of that many in the shared list taken, again to list them. */
+/** One thread per cluster ( x fastest, then y, then the slice ). */
 export const localLightsKernel = Fn( () => {
 
 	const i = instanceIndex;
@@ -193,7 +168,6 @@ export const localLightsKernel = Fn( () => {
 	const lo = vec3( min( ax0.mul( near ), ax0.mul( far ) ), min( ay0.mul( near ), ay0.mul( far ) ), far.negate() ).toVar();
 	const hi = vec3( max( ax1.mul( near ), ax1.mul( far ) ), max( ay1.mul( near ), ay1.mul( far ) ), near.negate() ).toVar();
 	const start = orderRead.element( cz.mul( uint( 2 ) ) ).toVar(), end = orderRead.element( cz.mul( uint( 2 ) ).add( uint( 1 ) ) ).toVar();
-	// a source of the sorted order, and whether its sphere touches the box
 	const sourceAt = ( k: U ) => orderRead.element( uint( 2 * GRID.z ).add( k ) );
 	const touches = ( source: U ) => {
 
@@ -264,9 +238,9 @@ export const localLightsKernel = Fn( () => {
 
 } )().compute( CLUSTERS, [ 64 ] ).setName( 'local light clusters' );
 
-/** How a lighting model shades one light: from the view-space direction to the light, L (unit),
- * and the light without the cosine (rgb), what the surface reflects (on its albedo, before 1 / pi)
- * and the light's metering illuminance (lighting/MeterLight.ts). */
+/** From the view-space direction to the light, L (unit), and the light without the cosine (rgb),
+ * what the surface reflects (on its albedo, before 1 / pi) and the light's metering illuminance
+ * (lighting/MeterLight.ts). */
 export type LocalShade = ( L: V3, light: V3 ) => { reflected: V3; meter: V3 };
 
 /** What reaches the point of one source's light along its path, from the distance (m) and whether
@@ -277,11 +251,9 @@ export type LocalPath = ( distance: F, water: F ) => F | V3;
 /** The lights of the fragment's cluster, each times what reaches the point along its path (`path`),
  * shaded by the model's `shade`, added to its direct diffuse and the metering illuminance's key,
  * both times `weight` (the occlusion): called from the model's `indirect` (three has run the direct
- * lights by then), once per material. Inline, not a `setLayout` function: three r187 emits a
- * laid-out function once and reuses its code in later materials with the uniform names of the first
- * one's build (the count read as another material's `object.nodeUniform0`, which failed to
- * compile); it runs in the fragment stage only. `weight` is built before the loop (a `toVar`), so
- * nothing it samples is taken inside the branch. */
+ * lights by then), once per material. Inline, not a `setLayout` function, as it reads uniforms
+ * (three-behaviour.md, Shader functions); it runs in the fragment stage only. `weight` is built
+ * before the loop (a `toVar`), so nothing it samples is taken inside the branch. */
 export function shadeLocalLights( builder: THREE.NodeBuilder, shade: LocalShade, weight: F | V3 | undefined, path: LocalPath ): void {
 
 	const reflected = ( builder.context as unknown as { reflectedLight: { directDiffuse: V3 } } ).reflectedLight;
@@ -346,10 +318,9 @@ export interface LocalSource {
 	intensity: THREE.Vector3;
 	/** where its light ends (m) */
 	range: number;
-	/** under the water: its light reaches only what lies under the water too, and is taken along
-	 * its path through it (the lighting model's `LocalPath`) */
+	/** under the water: its light reaches only what lies under the water too */
 	water?: boolean;
-	/** lit at every hour at its intensity, without the strength or the gain (its kind's `always`) */
+	/** its kind's `always` */
 	always?: boolean;
 }
 
@@ -359,18 +330,14 @@ export type LocalSourceSpec = Pick<LocalSource, 'position'> & Partial<LocalSourc
 /** The default source, a white point light: its intensity (each of r, g, b) and its range (m). */
 export const DEFAULT_SOURCE = { intensity: 1, range: 6.5 };
 
-/** A kind of local light: a name, the two declarations and its sources. */
 export interface LocalLightKind extends Declarations {
-	/** 'yunpeng', ... */
 	name: string;
-	/** the kind's sources, read when the kind is registered, and again every frame the lights are on
-	 * if they move (`moves`) */
 	sources(): readonly LocalSourceSpec[];
 	/** its sources move: read every frame the lights are on, before the table is written (a
 	 * function of the scene clock, so a paused frame and a jump read what a fresh load reads) */
 	moves?: boolean;
-	/** its light is its own at every hour (a fire): its sources shine at their intensity by day and by
-	 * night, without the night's strength or the art gain, so the pass runs by day while it has any */
+	/** its light is its own at every hour (a fire): its sources shine at their intensity by day and
+	 * by night, without the night's strength or the art gain */
 	always?: boolean;
 }
 
@@ -385,29 +352,22 @@ let view = new Float64Array( CAPACITY * 4 );
 const WRITTEN = 8;
 let written: number[] = [ 0 ];
 
-/** The CPU side: the kinds of light and their sources, the tables written from them and the
- * frame's sort. */
 export class LocalLights {
 
-	/** the kinds, in the order registered */
 	readonly kinds: LocalLightKind[] = [];
-	/** every kind's sources, in the kinds' order */
 	sources: LocalSource[] = [];
 	/** the art gain (the look's at first), the GUI's */
 	gain: number;
-	/** off: no light (the GUI's; `flags.localLights = false` too) */
 	enabled = true;
 	/** the sources' share of their light now (0 by day) */
 	strength = 0;
-	/** the renderer, for `info()` (the pass sets it) */
 	renderer: THREE.WebGPURenderer | null = null;
-	/** `look`: the look's tables the registry takes its gain from. */
 	constructor( look: LocalLightsTables ) {
 
 		this.gain = look.localLights.gain;
 
 	}
-	/** Registers a kind of light and takes its sources; refused without its two declarations. */
+	/** Refused without its two declarations (Extensions.ts). */
 	add( kind: LocalLightKind ): void {
 
 		checkDeclarations( 'LocalLights', kind.name, kind );
@@ -416,11 +376,8 @@ export class LocalLights {
 		this.read();
 
 	}
-	// a kind's sources move (`LocalLightKind.moves`): every kind's are read again each lit frame
 	private moving = false;
-	// some source is lit at every hour (`LocalLightKind.always`)
 	private always = false;
-	// every kind's sources, in the kinds' order
 	private read(): void {
 
 		this.sources = this.kinds.flatMap( ( kind ) => kind.sources().map( ( s ) => ( {
@@ -462,7 +419,6 @@ export class LocalLights {
 		this.writeTable();
 
 	}
-	/** The source table into its buffer, if it differs from what the buffer holds. */
 	writeTable(): void {
 
 		// by day only the sources lit at every hour
@@ -565,12 +521,9 @@ export class LocalLights {
 // the app's registry, which the pass below reads (the pipeline declares the pass without it)
 let installed: LocalLights | null = null;
 
-/** The look's tables the local lights take (`LocalLights`, `createLocalLights`). */
 export type LocalLightsTables = Pick<Look, 'localLights'>;
 
-/** The render pipeline's local lights, made once a scene from `look`'s tables: the registry of the kinds
- * of light, whose table the module's buffers hold and whose pass (`localLightsPass`) the pipeline
- * declares. */
+/** Once a scene. */
 export function createLocalLights( look: LocalLightsTables ): LocalLights {
 
 	if ( installed ) throw new Error( 'LocalLights: a scene has one light table, and it is already made' );

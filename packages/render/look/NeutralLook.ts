@@ -2,13 +2,10 @@ import type { BloomKey, DuskWindow, FullKey, Look, Rgb, Span, StreakKeys } from 
 
 // The neutral look: every gain 1 and every grade off, for the test scenes' app.
 //
-// The neutral look: what the test scenes' app draws with (app/ScenesBoot.ts), and what
-// `renderLook=neutral` loads on a debug page of the island's. It is no picture of its own: every gain is 1,
-// every offset, strength and cast 0, no grade, no vignette, no bloom, nothing done for the night,
-// and one key held all day in every table that is keyed by the sun. Where a number has no such
-// identity it takes the plainest value its reader accepts, and the comment beside it says why.
-// The tables keep the shapes the readers take (a keyed table holds one key, a table by elevation
-// one row, a table per sky four equal rows). Numbers only: no three.js, nothing of the app.
+// What the test scenes' app draws with (app/ScenesBoot.ts), and what `renderLook=neutral` loads on
+// a debug page of the island's. Every gain is 1, every offset, strength and cast 0, and one key
+// held all day in every table that is keyed by the sun. Where a number has no such identity it
+// takes the plainest value its reader accepts, and the comment beside it says why.
 
 const WHITE = (): Rgb => ( { r: 1, g: 1, b: 1 } );
 
@@ -66,7 +63,6 @@ export const NEUTRAL_LOOK: Look = {
 		// one stop is the shallowest whole depth.
 		duskDepth: { sky: 1, ambient: 1, stars: 1, haze: 1, cloudMoon: 1 },
 		duskEase: 0,
-		// one exposure all day: 1
 		exposure: [ [ 0, 1 ] ],
 		nightMeterLift: 0,
 		nightExposureGain: 1,
@@ -187,7 +183,6 @@ export const NEUTRAL_LOOK: Look = {
 		// no ambient of the night's own
 		nightAmbientShare: 0,
 		moonHue: { red: 1, blue: 1 },
-		// the land keeps a cloud layer's diffuse transmission as it is
 		keyThroughCloud: 1,
 	},
 

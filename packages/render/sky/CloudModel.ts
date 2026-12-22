@@ -28,44 +28,41 @@ type V4 = THREE.Node<'vec4'>;
 
 // The clouds' model: the shell's, density's, light's and march's constants and shared helpers.
 //
-// The clouds' model (Clouds.ts, whose header says what it is and why): the constants of the shell, the
-// density, the light and the march, the dome's and the shadow map's layouts, and the helpers every
-// kernel shares (the density's weather noise, the phase, the dome's mapping, the deck's forward
-// level). A name in backticks with no file is this file's or Clouds.ts's.
+// Clouds.ts's header says what the model is and why. A name in backticks with no file is this
+// file's or Clouds.ts's.
 
 export const EARTH_RADIUS = 6_360_000;
 // The high shell's base and thickness (m), the clear and fair skies' cumulus. The shell the march
 // reads is `shellBottom` and `shellThickness`, blended by the sky's shares (look/SkyLook.ts `cloudSkies`), so
 // cloudy's and overcast's layers stand lower (`setShell`).
 export const SHELL_BOTTOM = 4000, SHELL_THICKNESS = 5200;
-// What the panorama stores is the radiance times a power of two that follows the clouds' light
-// and the weather's skies (`storeStops`, set by SkyTrack.ts trackClouds: 2^11 at noon, 2^16 to 2^20 on
+// What the panorama stores is the radiance times a power of two that follows the clouds' light and
+// the weather's skies (`storeStops`, set by SkyTrack.ts trackClouds: 2^11 at noon, 2^16 to 2^20 on
 // a moonlit night, by how far the weather's clouds spread the night's range; PreExposure.ts
 // `storeStops`, look/SkyLook.ts `storeRange`): unscaled, a clear midnight's panorama has its first
-// percentile near 2^-21 (2^-16 over the texels at least a tenth covered), under half float's 2^-14, where its steps are wide enough to show as dark flecks
-// once exposed, and no one fixed scale keeps a cloudy noon's brightest and a darker night's
-// thinnest both in range. A power of two, so what lay in range keeps its bits. The panorama is
-// refreshed a share per frame and kept for the frames between, so its scale is the light's and not
-// the frame's pre-exposure (the view takes that: see the rules above). When the light's power of
-// two changes (`domeStops`: twelve to seventeen times through a dusk, by the weather), the texels
-// the panorama holds are taken to the new one by the ratio of the two in that frame, ahead of
-// the frame's phase and of every reader (`rescaleKernels`: through a scratch of the panorama's
-// size, since a half-float texture cannot be read and written in one dispatch): marching every
-// phase again there doubled a cloudy frame's GPU time. A power of two scales a half float exactly
-// where it lies in range, and the power keeps the texels a margin clear of the subnormals and of
-// the ceiling (look/SkyLook.ts `storeRange`); a texel outside it carries its old rounding until its phase
-// comes round. The progressive refresh already keeps texels written frames apart, so this adds
-// no history of its own: once every phase has come round after a change, the panorama equals the
-// whole rewrite's bit for bit (measured through a cloudy dusk), a jump writes it whole
-// (`invalidate`), and a paused page settles it whole. Like the march, the rescale runs in
-// `update`, ahead of the frame graph: it must fall between the texels it scales and this frame's
-// phase. Its writes are held at STORE_CEILING. Lightning's light is stored apart and
-// bare (its reach is far above this range's top).
-// What the view stores over the pre-exposed radiance: by day P runs 1 to 3, and at that scale the
-// faint edges of thin cloud low over the sea fell under half float's 2^-14 (a low view across
-// the water lost a few dozen pixels a level or more, up to 54). Seven stops keep them at the 2^8
-// the view held under a fixed scale, a night (P 5 to 9) at 2^12 or more, and the brightest a
-// dusk shows (P 13) about three stops under STORE_CEILING.
+// percentile near 2^-21 (2^-16 over the texels at least a tenth covered), under half float's 2^-14,
+// where its steps are wide enough to show as dark flecks once exposed, and no one fixed scale keeps
+// a cloudy noon's brightest and a darker night's thinnest both in range. A power of two, so what
+// lay in range keeps its bits. The panorama is refreshed a share per frame and kept for the frames
+// between, so its scale is the light's and not the frame's pre-exposure (the view takes that: see
+// the rules above). When the light's power of two changes (`domeStops`: twelve to seventeen times
+// through a dusk, by the weather), the texels the panorama holds are taken to the new one by the
+// ratio of the two in that frame, ahead of the frame's phase and of every reader (`rescaleKernels`:
+// through a scratch of the panorama's size, since a half-float texture cannot be read and written
+// in one dispatch): marching every phase again there doubled a cloudy frame's GPU time. A power of
+// two scales a half float exactly where it lies in range, and the power keeps the texels a margin
+// clear of the subnormals and of the ceiling (look/SkyLook.ts `storeRange`); a texel outside it
+// carries its old rounding until its phase comes round. The progressive refresh already keeps
+// texels written frames apart, so this adds no history of its own: once every phase has come round
+// after a change, the panorama equals the whole rewrite's bit for bit, a jump writes it whole
+// (`invalidate`), and a paused page settles it whole. Like the march, the rescale runs in `update`,
+// ahead of the frame graph: it must fall between the texels it scales and this frame's phase. Its
+// writes are held at STORE_CEILING. Lightning's light is stored apart and bare (its reach is far
+// above this range's top). What the view stores over the pre-exposed radiance: by day P runs 1 to
+// 3, and at that scale the faint edges of thin cloud low over the sea fell under half float's 2^-14
+// (a low view across the water lost a few dozen pixels a level or more, up to 54). Seven stops keep
+// them at the 2^8 the view held under a fixed scale, a night (P 5 to 9) at 2^12 or more, and the
+// brightest a dusk shows (P 13) about three stops under STORE_CEILING.
 export const VIEW_HEADROOM = 2 ** 7;
 // The preset's scales, rounded so they nest: the wrapped wind offset (TILE) holds a whole
 // number of periods of the weather map, the shape noise and the erosion noise.
@@ -143,21 +140,21 @@ export const FAR = 250000;
 // run two to three times the 10 m wind; at 0.21 times it the cumulus all but stood still.
 export const LOW_DRIFT = 2.25, LOW_VEER = 12 * Math.PI / 180;
 export const SYNOPTIC_SIZE = 409600;
-// The cirrus (`streaksAt`): its height (m, `sky.streaks.height`), the vertical optical depth
-// of its densest fibres per unit of the weather's amount (`sky.streaks.peak`), the floor of the
-// vertical cosine its slant path divides by (`sky.streaks.muFloor`), and the ambient light's share
-// per unit of opacity (`sky.streaks.ambient`). Set on the clear and fair noon's horizon and sky
-// views and on the low sun's horizon views, against the sky round the layer (`img.py stats --mask`
-// over a `flags=streakMask` capture). From 7 to 10 km up the views drew alike. At a floor of 0.25
-// a low layer's streaks closed to eight tenths opaque from about 12 degrees down and stood 0.17
-// above the sky in Oklab L, white bars; at 0.8 a fibre seen low is at most a quarter more opaque
-// than overhead (a fibre about as deep as it is wide, whose slant path the width bounds). At these
+// The cirrus (`streaksAt`): its height (m, `sky.streaks.height`), the vertical optical depth of its
+// densest fibres per unit of the weather's amount (`sky.streaks.peak`), the floor of the vertical
+// cosine its slant path divides by (`sky.streaks.muFloor`), and the ambient light's share per unit
+// of opacity (`sky.streaks.ambient`). Set on the clear and fair noon's horizon and sky views and on
+// the low sun's horizon views, against the sky round the layer (`img.py stats --mask` over a
+// `flags=streakMask` capture). From 7 to 10 km up the views drew alike. At a floor of 0.25 a low
+// layer's streaks closed to eight tenths opaque from about 12 degrees down and stood 0.17 above the
+// sky in Oklab L, white bars; at 0.8 a fibre seen low is at most a quarter more opaque than
+// overhead (a fibre about as deep as it is wide, whose slant path the width bounds). At these
 // values a third of the clear noon's sky on its horizon view lies under the layer past 0.02 opaque
 // and 7 % past 0.1, its cores 0.019 above the sky round them in Oklab L (10 to 90 %: -0.007 to
-// 0.052), white and a little brighter than the sky (the earlier streaks stood 0.054); overhead
-// 14 % of the sky is past 0.1. On the low sun's horizon view the band from 1 to 5 degrees up stays
-// bare (under 0.02 opaque in all but 0.2 % of it), and 16 % of the sky within 15 degrees of the sun
-// is covered. The direct share sets most of its light (away from the sun, its back lobe).
+// 0.052), white and a little brighter than the sky; overhead 14 % of the sky is past 0.1. On the
+// low sun's horizon view the band from 1 to 5 degrees up stays bare (under 0.02 opaque in all but
+// 0.2 % of it), and 16 % of the sky within 15 degrees of the sun is covered. The direct share sets
+// most of its light (away from the sun, its back lobe).
 export const STREAK_HEIGHT = 8500, STREAK_PEAK = 0.9, STREAK_MU_FLOOR = 0.8, STREAK_AMBIENT = 0.7 * AMBIENT;
 // The radius (m) over which a point of the layer's lead toward the sun raises the sun's elevation
 // there (`sky.streaks.litRadius`), and the width (degrees) of the fade as the setting disc sinks
@@ -195,7 +192,6 @@ export const SHADOW_ORDER = [ 0, 4, 2, 6, 1, 5, 3, 7 ];
 // share as the light sets (`deckShadowShare`): rays from a world-anchored grid of DECK_MEAN_GRID
 // squared points over the middle DECK_MEAN_SPAN metres of the map, the island's.
 export const DECK_MEAN_GRID = 8, DECK_MEAN_SPAN = 6000, DECK_MEAN_RAYS = DECK_MEAN_GRID * DECK_MEAN_GRID;
-// Lightning inside the cloud: point sources lighting the march.
 export const FLASH_SOURCES = 4;
 // Rain curtains: marched from RAIN_START (nearer rain is the streaks of weather/Rain.ts) to the
 // cloud base or RAIN_FAR, in segments that lengthen with distance (CloudMarch.rainSteps).
@@ -222,11 +218,11 @@ export const ORDER = [ 0, 10, 2, 8, 5, 15, 7, 13, 1, 11, 3, 9, 4, 14, 6, 12 ];
 export const REBUILD_SLOTS = 4; // slots traced per frame right after a camera cut
 export const SETTLE_CYCLES = 12; // samples per pixel a scene at rest averages before its view is kept
 
-// The march's step caps and taps per tier (setMarch): today's high values by default. Each is a
-// compile-time constant of the kernels, so a change rebuilds them once.
+// The march's step caps and taps per tier (setMarch): each is a compile-time constant of the
+// kernels, so a change rebuilds them once.
 export interface CloudMarch {
-	viewSteps: number; // the view's march
-	panoramaSteps: number; // the panorama's march
+	viewSteps: number;
+	panoramaSteps: number;
 	lightTaps: number; // taps of the light march toward the key light (1 to MAX_LIGHT_TAPS)
 	rainSteps: number; // segments of the rain curtains' march
 }
@@ -317,7 +313,6 @@ export const layerDistance = Fn( ( [ h, mu, a ]: [ F, F, F ] ) => {
 	{ name: 'h', type: 'float' }, { name: 'mu', type: 'float' }, { name: 'a', type: 'float' },
 ] } );
 
-// Normalised Henyey-Greenstein phase.
 export const henyeyGreenstein = ( cosTheta: F, g: number ) =>
 	float( 1 - g * g ).div( max( float( 1 + g * g ).sub( cosTheta.mul( 2 * g ) ), 1e-3 ).pow( 1.5 ).mul( 4 * Math.PI ) );
 
@@ -345,23 +340,22 @@ export const OVERCAST_BROAD = 0.5, OVERCAST_WEIGHT = 2.4;
 // and sets its half-power radius, and a broad one (DECK_GLOW_BROAD_LOBE, weight DECK_GLOW_BROAD)
 // that makes its long tail, 35 - 90 degrees out. A single lobe could not do both: one narrow enough
 // for the half-power radius left no tail past 35 degrees, and one weighted for the tail stood too
-// high at the light's place. Raise the narrow
-// weight for a brighter peak, its mean cosine for a tighter one; the broad weight for a brighter
-// tail, which also lifts the deck far from the light (a weight of 1 is about 1.2 times the deck's
-// own level there). The glow follows the deck's own pattern (DECK_GLOW_TEXTURE, SkyDome.ts
-// `deckGlow`): it is multiplied by m^k, m the base's local radiance over the deck's mean (its
-// diffuse law divided out), so it brightens the thin parts of the base and leaves its dark masses
-// showing rather than laying a flat sheet of light over them. k is small: near the light m holds
-// the thin parts' own forward light, and at k = 1 they stood out as hot spots twice the glow round
-// them. Away from the key, where no thin part holds its forward light, the closed deck's glow by
-// day follows the pattern more (`deckGlowFar`): k rises from DECK_GLOW_TEXTURE at DECK_GLOW_FROM
-// degrees from the key to DECK_GLOW_FAR at DECK_GLOW_TO, so the glow, at half or more of the
-// drawn deck's radiance there, no longer lays a flat sheet over the base's rolls; the moon's
-// glow and the broken skies keep DECK_GLOW_TEXTURE everywhere (SkyDome.ts `glowToward`).
-// At these values, overcast under a sun of 30 degrees, the drawn sky about the sun's place stands
-// about two and a half stops over the sky on the far side. These are the day's: the glow about the moon keeps the
-// form the night was set with (MOON_DECK_GLOW: mean cosine and weight of the narrow lobe, then of
-// the broad one), the two passing over the civil twilight (Sky.ts `deckDay`, `glowToward`).
+// high at the light's place. Raise the narrow weight for a brighter peak, its mean cosine for a
+// tighter one; the broad weight for a brighter tail, which also lifts the deck far from the light
+// (a weight of 1 is about 1.2 times the deck's own level there). The glow is multiplied by m^k (k
+// is DECK_GLOW_TEXTURE), m the base's local radiance over the deck's mean (its diffuse law divided
+// out), so it brightens the thin parts of the base and leaves its dark masses showing rather than
+// laying a flat sheet of light over them. k is small: near the light m holds the thin parts' own
+// forward light, and at k = 1 they stood out as hot spots twice the glow round them. Away from the
+// key, where no thin part holds its forward light, the closed deck's glow by day follows the
+// pattern more (`deckGlowFar`): k rises from DECK_GLOW_TEXTURE at DECK_GLOW_FROM degrees from the
+// key to DECK_GLOW_FAR at DECK_GLOW_TO: the glow, at half or more of the drawn deck's radiance
+// there, would otherwise lay a flat sheet over the base's rolls. The moon's glow and the broken
+// skies keep DECK_GLOW_TEXTURE everywhere (SkyDome.ts `glowToward`). At these values, overcast
+// under a sun of 30 degrees, the drawn sky about the sun's place stands about two and a half stops
+// over the sky on the far side. These are the day's: the glow about the moon keeps the form the
+// night was set with (MOON_DECK_GLOW: mean cosine and weight of the narrow lobe, then of the broad
+// one), the two passing over the civil twilight (Sky.ts `deckDay`, `glowToward`).
 export const MOON_DECK_GLOW = [ 0.85, 0.45, 0.3, 0.48 ] as const;
 export const DECK_GLOW = 0.22, DECK_GLOW_LOBE = 0.8, DECK_GLOW_BROAD = 0.1, DECK_GLOW_BROAD_LOBE = 0.4, DECK_GLOW_TEXTURE = 0.2;
 export const DECK_GLOW_FAR = 1.2, DECK_GLOW_FROM = 30, DECK_GLOW_TO = 45;

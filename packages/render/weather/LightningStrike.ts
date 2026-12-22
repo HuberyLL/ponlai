@@ -12,11 +12,10 @@ import { SimplexNoise } from 'three/addons/math/SimplexNoise.js';
 
 // The branching channel of one lightning strike as triangular prisms.
 //
-// The branching channel of one lightning strike as triangular prisms, after three.js's former
-// LightningStrike: a subray from the source to the destination is split recursively, each
-// midpoint displaced by simplex noise in proportion to the segment's length (`roughness`
-// scales the displacement down each level, `straightness` damps the first), and leaf segments
-// spawn child subrays ("ramifications") that leave in a cone around their parent.
+// After three.js's former LightningStrike: a subray from the source to the destination is split
+// recursively, each midpoint displaced by simplex noise in proportion to the segment's length
+// (`roughness` scales the displacement down each level, `straightness` damps the first), and leaf
+// segments spawn child subrays ("ramifications") that leave in a cone around their parent.
 //
 // Changes from the original: the shape is fixed for a strike, so the tree is generated once
 // instead of every frame. Its life (the leader propagating down from the source, the steady
@@ -166,7 +165,6 @@ export class LightningStrike extends THREE.BufferGeometry {
 	private readonly positionAttribute: THREE.BufferAttribute;
 	private readonly axisAttribute: THREE.BufferAttribute;
 	private readonly timingAttribute: THREE.BufferAttribute;
-	// Temporaries.
 	private readonly forwards = new THREE.Vector3();
 	private readonly forwardsFill = new THREE.Vector3();
 	private readonly side = new THREE.Vector3();
@@ -215,7 +213,6 @@ export class LightningStrike extends THREE.BufferGeometry {
 
 	}
 
-	/** Generate the whole tree of a strike. */
 	build( parameters: LightningStrikeParameters ): void {
 
 		this.parameters = parameters;
@@ -271,9 +268,7 @@ export class LightningStrike extends THREE.BufferGeometry {
 	private fractalRay(): void {
 
 		this.numSubrays = 0;
-		// Add the top level subray
 		this.initSubray( this.addNewSubray() );
-		// Process all subrays that are being generated until consuming all of them
 		for ( let subrayIndex = 0; subrayIndex < this.numSubrays; subrayIndex ++ ) {
 
 			const subray = this.subrays[ subrayIndex ];
@@ -307,7 +302,6 @@ export class LightningStrike extends THREE.BufferGeometry {
 
 	private fractalRayRecursive( segment: Segment ): void {
 
-		// Leave recursion condition
 		if ( segment.iteration >= this.currentSubray!.maxIterations ) {
 
 			this.createPrism( segment );
@@ -315,7 +309,6 @@ export class LightningStrike extends THREE.BufferGeometry {
 			return;
 
 		}
-		// Interpolation
 		this.forwards.subVectors( segment.pos1, segment.pos0 );
 		let lForwards = this.forwards.length();
 		if ( lForwards < 0.000001 ) {
@@ -333,7 +326,6 @@ export class LightningStrike extends THREE.BufferGeometry {
 		this.newPos.set( this.simplexX.noise3d( p.x, p.y, p.z ), this.simplexY.noise3d( p.x, p.y, p.z ), this.simplexZ.noise3d( p.x, p.y, p.z ) );
 		this.newPos.multiplyScalar( segment.positionVariationFactor * lForwards );
 		this.newPos.add( this.middlePos );
-		// Recursion
 		const roughness = this.parameters.roughness;
 		const newSegment1 = this.getNewSegment();
 		newSegment1.pos0.copy( segment.pos0 );
@@ -369,7 +361,6 @@ export class LightningStrike extends THREE.BufferGeometry {
 
 	private createPrism( segment: Segment ): void {
 
-		// Creates one triangular prism and its vertices at the segment
 		this.forwardsFill.subVectors( segment.pos1, segment.pos0 ).normalize();
 		if ( this.isInitialSegment ) {
 

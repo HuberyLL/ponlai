@@ -15,27 +15,15 @@ type M4 = THREE.Node<'mat4'>;
 
 // The key light's shadow below the water: a map drawn along the sun refracted at the surface.
 //
-// The key light's shadow below the water: a map drawn along the sun refracted at the mean surface,
-// read by submerged receivers (and the sea floor's stones, which cast only here). It redraws when
-// the key light has turned by its angle gate (0.03 degrees on high; the quality tier sets it), and
-// exactly whenever the light is at rest (the same direction on two consecutive updates), so a
-// paused frame is the same however it was reached: after a paused seek it redraws on the second
-// update. The map's grid lies level at the water's surface, its projection slanted along the ray
-// (`floorMatrix`), so a redraw as the light turns moves no texel against the shallows' casters by
-// more than about a millimetre and casters thinner than a texel keep their shadows from one redraw
-// to the next (see `update`). The map grows from its constructed size as a light's fit needs it (up to 4096); a scene
-// jump (`reset`, then `update` at once) returns it to the constructed size and draws it, as a new
-// page fits and draws that light before its first frame. Its proxies draw only the casters'
-// triangles that reach below the water: cut here from the vertices, or for the chunks' meshes in
-// the world's workers (`setCasters`, ChunkDerived.ts). A mesh whose material places its instances
-// (the sea floor's tables) is drawn by a material of its own that places them at rest (`addPlaced`).
-// Its shadows soften with the distance to their blocker as the water's forward scattering softens
-// them: 2 forwardAngle (shared.ts) per metre (SolarShadow.ts `soft`), as the swimmers' do
-// (SwimmerShadows.ts).
-// A submerged receiver reads the air's map (the island's shadow) where its light entered the water:
-// up the sun ray refracted through the long waves' slope to their surface (`waveEntryNode`, from the
-// wave maps: WaveMaps.ts), as tidewater's hookShadowPosition finds it (`bindTerrain`), its penumbra
-// widened by the same spread over the light's path from there (`userData.sunSpread`, SunShadow.ts).
+// Read by submerged receivers (and the sea floor's stones, which cast only here). When it is
+// redrawn, so that a paused frame is the same however it was reached: `update`. The map's grid lies
+// level at the water's surface, its projection slanted along the ray (see `update`). Its proxies
+// draw only the casters' triangles that reach below the water: cut here from the vertices, or for
+// the chunks' meshes in the world's workers (`setCasters`, ChunkDerived.ts). Its shadows soften
+// with the distance to their blocker as the water's forward scattering softens them (SolarShadow.ts
+// `soft`), as the swimmers' do (SwimmerShadows.ts). A submerged receiver reads the air's map (the
+// island's shadow) where its light entered the water (`waveEntryNode`), its penumbra widened by the
+// same spread over the light's path from there (`userData.sunSpread`, SunShadow.ts).
 
 const WATER_IOR = 1.333;
 // Turn of the key light below which a running clock keeps the drawn map (see RefractedSun.update).
@@ -50,9 +38,6 @@ const SOFT_SEARCH = 0.42;
 const MOST_TEXEL = 0.08;
 const GROWTH_STEP = 512;
 const MOST_SIZE = 4096;
-// Caster triangles reaching no lower than LEVEL_MARGIN above the water level cannot write the map
-// (its material discards everything above the level), so the proxies leave them out
-// (ChunkDerived.ts, which cuts the chunks' meshes alike in the world's workers).
 
 // Snell's law for the mean horizontal surface. Both vectors point toward the source.
 // The source beam's irradiance changes by cos(thetaAir) / cos(thetaWater): a horizontal
@@ -241,7 +226,6 @@ function submergedTriangles( source: THREE.Mesh, level: number ): THREE.BufferGe
 
 }
 
-// A subset cut in a worker (ChunkDerived.ts), sharing the source's position as above.
 function givenTriangles( source: THREE.Mesh, index: Uint32Array | null ): THREE.BufferGeometry | null {
 
 	if ( ! index ) return allTriangles( source );
@@ -317,16 +301,14 @@ export class RefractedSun {
 	private readonly seenSun = new THREE.Vector3( NaN, NaN, NaN );
 	private readonly mapResolution = uniform( new THREE.Vector2() );
 	private lastLevel = NaN;
-	// the level the proxies' triangle subsets were cut at
 	private subsetLevel = NaN;
 	private dirty = true;
 	/** Maps drawn since the page loaded (the settled signal's signature, post/Settled.ts; the dynamic
 	 * resolution leaves frames with periodic work out of its quantiles). */
 	draws = 0;
-	// the map's size as constructed (it may grow: see update)
 	private readonly initialSize: number;
-	// Turn of the key light (radians) below which a moving light keeps the drawn map: a quality
-	// tier's setting. A light at rest is always drawn exactly.
+	// Turn of the key light (radians) below which a moving light keeps the drawn map (a quality
+	// tier's setting).
 	angleGate = ANGLE_GATE;
 
 	constructor( private readonly renderer: THREE.WebGPURenderer, private readonly shared: Pick<Shared, 'waterLevel' | 'sunDir' | 'forwardAngle'>, { mapSize = 1024, contactBias = 0.02 }: RefractedSunOptions = {} ) {
@@ -344,7 +326,6 @@ export class RefractedSun {
 
 	}
 
-	// The casters' material: depth only, under the water.
 	private casterMaterial(): THREE.NodeMaterial {
 
 		const material = new THREE.NodeMaterial();
@@ -402,8 +383,8 @@ export class RefractedSun {
 		const texel = max( this.worldSpan.x.div( this.mapSize.x ), this.worldSpan.y.div( this.mapSize.y ) );
 		const receiver = normal ? point.add( normal.mul( texel.mul( NORMAL_OFFSET.near ) ) ) : point;
 		const coordinate = shadowCoordinate( receiver, this.matrix, this.contactBias.div( this.depthRange ) );
-		// the penumbra the water's forward scattering draws: 2 forwardAngle wide per metre from the
-		// blocker along the ray (SolarShadow `soft`), at least the air's disk in this map's texels
+		// the penumbra the water's forward scattering draws, at least the air's disk in this map's
+		// texels
 		const soft = { spread: this.shared.forwardAngle.mul( 2 ), texel, depthRange: this.depthRange, search: SOFT_SEARCH };
 		return solarShadowVisibility( this.target.depthTexture!, coordinate, { mapSize: this.mapSize, active, soft } );
 
@@ -604,7 +585,7 @@ export class RefractedSun {
 		// A light that has not moved since the previous call is at rest (a paused clock, or a seek
 		// on one): draw it exactly, so a paused frame is the same however it was reached. A moving
 		// light keeps the drawn map until it has turned by the gate; the map then trails the light
-		// by at most that turn (debugFlags.refractedSunGate = false: redraw at any turn, as before).
+		// by at most that turn (debugFlags.refractedSunGate = false: redraw at any turn).
 		const resting = this.seenSun.equals( sun );
 		this.seenSun.copy( sun );
 		if ( ! this.dirty && this.lastLevel === level ) {
@@ -647,9 +628,6 @@ export class RefractedSun {
 		const fit = fitFloor( localBounds, direction, level, floorY );
 		const padding = 2;
 		const spanU = stepSpan( fit.u[ 1 ] - fit.u[ 0 ] + 2 * padding ), spanV = stepSpan( fit.v[ 1 ] - fit.v[ 0 ] + 2 * padding );
-		// Keep local contact detail without unbounded GPU allocations: the map grows to the size whose
-		// texel is MOST_TEXEL, in steps of GROWTH_STEP up to MOST_SIZE; it never shrinks while the light
-		// moves (a scene jump does: reset).
 		const needed = Math.ceil( Math.max( spanU, spanV ) / MOST_TEXEL / GROWTH_STEP ) * GROWTH_STEP;
 		const size = Math.min( needed, MOST_SIZE );
 		if ( size > this.target.width ) {

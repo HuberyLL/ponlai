@@ -11,7 +11,6 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // vegetation material registers itself with `followWindMotionFlag` as it is built (the grass), so
 // meshes made later share the state of the material they draw with.
 
-// the materials that follow `debugFlags.mv.wind`
 const followers = new Set<THREE.Material>();
 onSceneDispose( 'wind motion', () => followers.clear() );
 
@@ -31,8 +30,7 @@ export function followWindMotionFlag( material: THREE.Material ): void {
 
 }
 
-/** Apply `debugFlags.mv.wind` to every following material before each render of the scene, so a
- * change of the flag takes effect at run time. */
+/** Read before each render of the scene, so a change of the flag takes effect at run time. */
 export function installWindMotionFlag( scene: THREE.Scene ): void {
 
 	let still: boolean | undefined;

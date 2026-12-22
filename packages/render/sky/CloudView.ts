@@ -33,15 +33,13 @@ type V4 = THREE.Node<'vec4'>;
 
 // The clouds' view: its buffers for a view size and the kernels that trace and resolve it.
 //
-// The clouds' view (Clouds.ts, whose header says how it is traced, reprojected and resolved): its
-// buffers for a view size and the kernels that trace and resolve it, built once and kept across
-// sizes, each a function of the clouds. A name in backticks with no file is this file's,
-// Clouds.ts's or CloudModel.ts's.
+// Clouds.ts's header says how it is traced, reprojected and resolved. A name in backticks with no
+// file is this file's, Clouds.ts's or CloudModel.ts's.
 
-/** Build the view buffers for a view size, and the kernels for the first one. Later sizes keep
- * the kernels and their pipelines: their textures are swapped under them and the sizes they
- * index by are uniforms, so a resized window (and, on the tiers whose view follows the render
- * scale, a new scale) builds no compute pipeline mid-play (a kernel rebuilt per size built five). */
+/** Build the view buffers for a view size, and the kernels for the first one. Later sizes keep the
+ * kernels and their pipelines: their textures are swapped under them and the sizes they index by
+ * are uniforms, so a resized window (and, on the tiers whose view follows the render scale, a new
+ * scale) builds no compute pipeline mid-play. */
 export function buildView( clouds: Clouds, width: number, height: number ): void {
 
 	const make = ( w: number, h: number, name: string ) => {
@@ -155,7 +153,7 @@ export function buildView( clouds: Clouds, width: number, height: number ): void
 
 		} );
 		textureStore( highOut, tp, vec4( min( hi.rgb.mul( clouds.writeScale ), vec3( HALF_MAX ) ), hi.a ) );
-		// Motion for the resolve: the closest cumulus sample around clouds block (like the closest
+		// Motion for the resolve: the closest cumulus sample around this block (like the closest
 		// depth dilation of TAA), so a cloud's edges move with it and the foreground wins.
 		const best = vec3( 1e9, 0, 0 ).toVar();
 		const tmax = clouds.traceSize.sub( 1 );
@@ -182,14 +180,14 @@ export function buildView( clouds: Clouds, width: number, height: number ): void
 
 	const traceNode = read( ( t ) => t.trace ), highNode = read( ( t ) => t.high );
 	const boxMinOut = stored( ( t ) => t.boxMin ), boxMaxOut = stored( ( t ) => t.boxMax );
-	// The range of clouds frame's samples is taken over the clouds composited onto the sky: a
-	// per-channel range of radiance and transmittance would pair the dark radiance of clear
-	// samples with the low transmittance of cloudy ones, an opaque black cloud. The sky is the
-	// one the dome lays the clouds over (Sky.ts `clearSky`: the atmosphere's, polarised, with
-	// no night ambient, which is the clouds' own light): a history clamped over another sky
-	// trades that sky's light for its own as its transmittance moves, and where the two skies
-	// part (most before sunrise, when the night ambient is at its full) it printed dark and
-	// light blocks that grew while the clock ran.
+	// The range of this frame's samples is taken over the clouds composited onto the sky: a
+	// per-channel range of radiance and transmittance would pair the dark radiance of clear samples
+	// with the low transmittance of cloudy ones, an opaque black cloud. The sky is the one the dome
+	// lays the clouds over (Sky.ts `clearSky`: the atmosphere's, polarised, with no night ambient,
+	// which is the clouds' own light): a history clamped over another sky trades that sky's light
+	// for its own as its transmittance moves, and where the two skies part (most before sunrise,
+	// when the night ambient is at its full) it printed dark and light blocks that grew while the
+	// clock ran.
 	const boxKernel = Fn( () => {
 
 		const tp = tracePixel().toVar();
@@ -212,7 +210,6 @@ export function buildView( clouds: Clouds, width: number, height: number ): void
 	} )().compute( tw * th, [ 64 ] ).setName( 'Clouds.ViewBox' );
 
 	const motionNode = read( ( t ) => t.motion ), boxMinNode = read( ( t ) => t.boxMin ), boxMaxNode = read( ( t ) => t.boxMax );
-	// from history[ src ] into history[ dst ]
 	const resolve = ( src: number, dst: number ) => {
 
 		const srcNode = read( ( t ) => t.history[ src ] ), dstOut = stored( ( t ) => t.history[ dst ] );
@@ -236,9 +233,9 @@ export function buildView( clouds: Clouds, width: number, height: number ): void
 				const tp = p.div( 4 ).toVar();
 				const fresh = p.x.mod( 4 ).equal( int( clouds.slot.x ) ).and( p.y.mod( 4 ).equal( int( clouds.slot.y ) ) );
 				const dz = textureLoad( motionNode, tp ).toVar();
-				// Where clouds cloud point was last frame (camera motion and wind drift): the cumulus,
-				// or the cirrus, which drifts with it, where no cumulus is in front (with no layer,
-				// the sky beyond the shells).
+				// Where this cloud point was last frame (camera motion and wind drift): the
+				// cumulus, or the cirrus, which drifts with it, where no cumulus is in front (with
+				// no layer, the sky beyond the shells).
 				const pdC = normalize( rd.mul( dz.x ).add( clouds.camDelta ) );
 				const farHeight = select( clouds.streaks.greaterThan( 0.01 ), clouds.streakHeight, float( BEYOND_SHELLS ) );
 				const pdH = normalize( rd.mul( layerDistance( clouds.camY, rd.y, farHeight ) ).add( clouds.camDelta ) ).toVar();
@@ -253,9 +250,9 @@ export function buildView( clouds: Clouds, width: number, height: number ): void
 				const upsampledDepth = weighted( depthNode.sample( suv ).level( float( 0 ) ), upTrace, upHigh ).toVar();
 				If( valid, () => {
 
-					// Reprojected history clamped to the range of clouds frame's samples around it (with
-					// a margin): real changes cannot leave ghosts, so samples average over many frames.
-					// (taken to clouds dispatch's scale: `historyGain`)
+					// Reprojected history clamped to the range of this frame's samples around it
+					// (with a margin): real changes cannot leave ghosts, so samples average over
+					// many frames. (taken to this dispatch's scale: `historyGain`)
 					const reprojected = max( catmullRom( srcNode, puv, clouds.viewSize ), vec4( 0 ) ).toVar();
 					const h = vec4( reprojected.rgb.mul( clouds.historyGain ), reprojected.a ).toVar();
 					const lo = textureLoad( boxMinNode, tp ), hi = textureLoad( boxMaxNode, tp );
@@ -314,7 +311,6 @@ export function buildView( clouds: Clouds, width: number, height: number ): void
 	} );
 
 }
-// the view's new buffers in use, its history started over
 export function showView( clouds: Clouds, view: View ): void {
 
 	clouds.view = view;
@@ -358,7 +354,7 @@ export function sampleView( clouds: Clouds, direction: V3 ): V4 {
 }
 
 // How far inside the view's border (a share of its width and height) a reader whose directions
-// leave the view crosses over from the panorama to the view (`sampleViewOrPanorama`).
+// leave the view crosses over from the panorama to the view.
 const VIEW_EDGE = 0.04;
 
 /** The clouds toward `direction` as the view holds them inside its frame and as the panorama does

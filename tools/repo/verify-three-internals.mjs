@@ -79,7 +79,6 @@ const SRC_KNOWN = [];
 
 // Paths under tools/. Remove an entry with the change that removes its use; never add one.
 const TOOLS_KNOWN = [
-	'island/dusk-grid.mjs',
 	// a mock renderer with the members graph/Compile.ts builds through
 	'render/framegraph/tables-warm.mjs',
 	'render/pipeline-trace.mjs',

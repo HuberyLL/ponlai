@@ -15,31 +15,30 @@ type B = THREE.Node<'bool'>;
 
 // The sun's soft shadow: a rotated Poisson disk of comparison samples with a fixed penumbra.
 //
-// The sun's soft shadow: a Poisson disk of POISSON_POINTS points of POISSON_RADIUS map texels' radius,
-// turned per screen pixel by a fixed hash (the same every frame, so a paused frame is bit-identical;
-// a widened disk's turn moves under the temporal modes, WIDE_TURN), each
-// point one hardware comparison sample (a 2x2 bilinear comparison) whose comparison depth is the
-// receiver's moved along its plane to the point (the depth slope from the coordinate's screen
-// derivatives). The penumbra is the same width whatever the caster's distance: a contact-hardening
-// search (PCSS) varied it with the blocker depth, at the cost of six more loads per receiver and
-// penumbrae that hardened and softened as blockers came and went.
-// The hardware compares the four texels of a footprint at one depth, so the plane's change inside
-// a footprint (up to a texel's worth of slope) is left to the receivers' normal offset
-// (SunShadow `offsetCoordinate`): a blocker closer to its receiver than that offset clears is not
-// resolved by the map, and the screen-space shadow draws such contacts. Comparing at each texel's
-// centre instead (a gather compared by hand) resolved them but cost several milliseconds a frame.
-// The sun's narrow disk is sampled unconditionally and a receiver outside the map or not `active`
-// takes 1 by a select afterwards; only a uniform condition (the stepped sun's weight, the tier's
-// disk) branches around it. The widened disks under the water (`soft`, `spread`) branch round their
-// search and their disk instead, so a receiver outside the map reads none of it: much of the sea
-// floor in a far view lies outside one map or the other, and their samples were most of its cost.
-// Branching needs the comparisons in any control flow, which three's textureSampleCompare is not
-// (it takes its level from derivatives); the maps have one level and one filter, so they are
-// written at level 0 (three/ThreePatches.ts `installComparisonsAtLevel`), the same value.
-// three picks one sampler type per depth texture per material, so every sampled read of these maps
-// is a comparison: the volume lookups gather with a comparison (`solarVolumeVisibility`); raw
-// depths are read with textureLoad, which takes no sampler.
-// Filters that take `dFdx` / `dFdy` stay out of `select()` / `If` branches (`installOpenShadow`).
+// A Poisson disk of POISSON_POINTS points of POISSON_RADIUS map texels' radius, turned per screen
+// pixel by a fixed hash (the same every frame, so a paused frame is bit-identical; a widened disk's
+// turn moves under the temporal modes, WIDE_TURN), each point one hardware comparison sample (a 2x2
+// bilinear comparison) whose comparison depth is the receiver's moved along its plane to the point
+// (the depth slope from the coordinate's screen derivatives). The penumbra is the same width
+// whatever the caster's distance: a contact-hardening search (PCSS) varied it with the blocker
+// depth, at the cost of six more loads per receiver and penumbrae that hardened and softened as
+// blockers came and went. The hardware compares the four texels of a footprint at one depth, so the
+// plane's change inside a footprint (up to a texel's worth of slope) is left to the receivers'
+// normal offset (SunShadow `offsetCoordinate`): a blocker closer to its receiver than that offset
+// clears is not resolved by the map, and the screen-space shadow draws such contacts. Comparing at
+// each texel's centre instead (a gather compared by hand) resolved them but cost several
+// milliseconds a frame. The sun's narrow disk is sampled unconditionally and a receiver outside the
+// map or not `active` takes 1 by a select afterwards; only a uniform condition (the stepped sun's
+// weight, the tier's disk) branches around it. The widened disks under the water (`soft`, `spread`)
+// branch round their search and their disk instead, so a receiver outside the map reads none of it:
+// much of the sea floor in a far view lies outside one map or the other, and their samples were
+// most of its cost. Branching needs the comparisons in any control flow, which three's
+// textureSampleCompare is not (it takes its level from derivatives); the maps have one level and
+// one filter, so they are written at level 0 (three/ThreePatches.ts `installComparisonsAtLevel`),
+// the same value. three picks one sampler type per depth texture per material, so every sampled
+// read of these maps is a comparison: the volume lookups gather with a comparison
+// (`solarVolumeVisibility`); raw depths are read with textureLoad, which takes no sampler. Filters
+// that take `dFdx` / `dFdy` stay out of `select()` / `If` branches (`installOpenShadow`).
 
 // The disk: POISSON_POINTS points in the unit disk whose least distance apart is the largest
 // found, from a fixed seed (`poissonDisk`), scaled to POISSON_RADIUS texels. The disk with its
@@ -70,7 +69,6 @@ type B = THREE.Node<'bool'>;
 // receiver, and the caller passes the radius that path gives (`spread`, texels), filtered by the
 // same disk within the same bounds.
 
-// the maps' comparisons at level 0, so the widened disks may branch (the header)
 installComparisonsAtLevel();
 
 const POISSON_POINTS = 8, POISSON_RADIUS = 0.75;
@@ -145,7 +143,6 @@ const FEWER_DISK = poissonDisk( SUN_DISK_POINTS.fewer, 0x50ad4 );
 const MORE_DISK = poissonDisk( SUN_DISK_POINTS.more, 0x50ad16 );
 const sunDiskPoints = uniform( POISSON_POINTS );
 
-/** The points of the sun's disk: 4, 8 (POISSON_POINTS) or 16 (the tier's `shadowFilter`). */
 export function setSunShadowFilter( points: number ): void {
 
 	if ( points !== SUN_DISK_POINTS.fewer && points !== POISSON_POINTS && points !== SUN_DISK_POINTS.more ) throw new RangeError( `SolarShadow: a sun's disk of ${ points } points, not ${ SUN_DISK_POINTS.fewer }, ${ POISSON_POINTS } or ${ SUN_DISK_POINTS.more }` );
@@ -211,14 +208,12 @@ export interface SolarShadowParameters {
 	depthKind?: 'depth' | 'color';
 	// false skips the raw depth reads (the result is then fully lit): a map that is not in use
 	active?: B;
-	// the layer of an array depth texture
 	layer?: number;
 	// a penumbra that widens with the blocker's distance (the maps under the water), in place of the
 	// sun's fixed disk
 	soft?: SoftShadow;
 }
 
-// One map of a filtered lookup: its coordinate and layer.
 export interface SolarShadowLayer {
 	coordinate: V3;
 	active?: B;
@@ -233,7 +228,6 @@ interface SolarShadowSharedParameters {
 	spread?: F;
 }
 
-// Address one layer of an array depth texture; a plain texture passes through.
 function inLayer( node: THREE.TextureNode, layer?: number ): THREE.TextureNode {
 
 	return layer === undefined ? node : node.depth( int( layer ) ) as unknown as THREE.TextureNode;
@@ -344,8 +338,6 @@ export function solarDiscVisibility( depth: THREE.Texture | THREE.TextureNode, c
 
 }
 
-// The disk filter for one map (or one layer of an array) of a depth texture.
-// Call inside a Fn: it returns the visibility variable.
 function solarShadowLayer( depth: THREE.Texture | THREE.TextureNode, { coordinate, active, layer }: SolarShadowLayer,
 	{ mapSize, depthKind = 'depth', soft, spread }: SolarShadowSharedParameters ): F {
 
@@ -361,10 +353,7 @@ function solarShadowLayer( depth: THREE.Texture | THREE.TextureNode, { coordinat
 	const gradient = receiverGradient( dx, dy ).toVar();
 	const plane = select( max( abs( gradient.x ), abs( gradient.y ) ).greaterThan( 1e-7 ), gradient, vec2( 0 ) ).toVar();
 	const size = max( mapSize, vec2( 1 ) ).toVar();
-	// a widened disk's texels per screen pixel: the receiver's footprint on the map (FAR_DISK_PIXELS)
 	const footprint = soft || spread ? max( dx.xy.mul( size ).length(), dy.xy.mul( size ).length() ).toVar() : float( 0 );
-	// the disk's turn: a hash of the screen pixel, fixed per pixel; a widened disk's (`soft`,
-	// `spread`) moves on under the temporal modes (WIDE_TURN)
 	const pixel = TEMPORAL && ( soft || spread ) ? screenCoordinate.xy.add( float( jitter.uniforms.ditherIndex ).mul( WIDE_TURN ) ) : screenCoordinate.xy;
 	const angle = interleavedGradientNoise( pixel ).mul( 2 * Math.PI ).toVar();
 	const loadDepth = ( pixel: THREE.Node<'ivec2'> ): F => {
@@ -373,9 +362,7 @@ function solarShadowLayer( depth: THREE.Texture | THREE.TextureNode, { coordinat
 		return depthKind === 'color' ? loaded.x : loaded as unknown as F;
 
 	};
-	// the disk's radius in texels: the sun's fixed one, or under the water the penumbra the blocker's
-	// distance gives (`soft`), or the water's path gives (`spread`); its turn, made where the disk is
-	// read (inside the widened disks' branch)
+	// the turn is made where the disk is read (inside the widened disks' branch)
 	const disk = soft || spread ? SOFT_DISK : POISSON_DISK;
 	const turnOf = ( radius: F ): V2 => vec2( cos( angle ), sin( angle ) ).mul( radius ).div( size ).toVar();
 	let turn: V2 = vec2( 0 );
@@ -426,9 +413,6 @@ function solarShadowLayer( depth: THREE.Texture | THREE.TextureNode, { coordinat
 	const visibility = float( 1 ).toVar();
 	if ( disk !== POISSON_DISK ) {
 
-		// the widened disks: a receiver outside the map or not `active` reads nothing
-		// its radius in texels: the penumbra the blocker's distance gives (`soft`) or the water's path
-		// (`spread`); a disk under FAR_DISK_PIXELS on screen takes the far disk
 		If( inside, () => {
 
 			const radius = soft ? softRadius( sc, plane, size, angle, soft, loadDepth, footprint )
@@ -449,7 +433,6 @@ function solarShadowLayer( depth: THREE.Texture | THREE.TextureNode, { coordinat
 		return visibility;
 
 	}
-	// the sun's disk at the tier's points (`setSunShadowFilter`), branched on the uniform
 	turn = turnOf( float( POISSON_RADIUS ) );
 	If( sunDiskPoints.greaterThan( POISSON_POINTS ), () => {
 
@@ -494,7 +477,6 @@ function softRadius( sc: V3, plane: V2, size: V2, angle: F, soft: SoftShadow, lo
 		}
 
 	};
-	// a reach under FAR_DISK_PIXELS on screen searches with the far disk's loads
 	If( reach.lessThan( footprint.mul( FAR_DISK_PIXELS ) ), () => search( FAR_SEARCH_DISK ) )
 		.Else( () => search( SEARCH_DISK ) );
 	const blocker = total.div( max( count, 1 ) );
@@ -512,9 +494,9 @@ export function solarShadowVisibility( depth: THREE.Texture | THREE.TextureNode,
 
 }
 
-// Two maps of one depth texture blended by weight (the stepped sun: previous, current), each
-// filtered on its own: a map's result never depends on the other, so the cross-fade stays
-// continuous across a redraw, when the current map becomes the previous one.
+// Two maps of one depth texture blended by weight, each filtered on its own: a map's result never
+// depends on the other, so the cross-fade stays continuous across a redraw, when the current map
+// becomes the previous one.
 export function solarSteppedShadowVisibility( depth: THREE.Texture | THREE.TextureNode, previous: SolarShadowLayer, current: SolarShadowLayer, weight: F,
 	{ mapSize, spread }: { mapSize: V2; spread?: F } ): F {
 
@@ -575,8 +557,8 @@ export function installOpenShadow( sun: THREE.DirectionalLight, visibility: ( po
 
 }
 
-// QuadMesh temporarily installs its own full-screen vertex node during render. Capture that
-// node for compileAsync so the precompiled cache key is identical to the subsequent draw.
+// QuadMesh installs its own full-screen vertex node during render. Capture that node for
+// compileAsync so the precompiled cache key is identical to the subsequent draw.
 async function renderSolarProbeQuad( renderer: THREE.WebGPURenderer, quad: THREE.QuadMesh ): Promise<void> {
 
 	const material = quad.material as THREE.NodeMaterial;
@@ -938,9 +920,7 @@ export async function verifySolarShadowRamp( renderer: THREE.WebGPURenderer ) {
 				volumeClearMinimum: volumeMinimum, volumeReferenceDifference: volumeDifference, contactMaximumUmbra: maximumUmbra,
 				contactMinimumLit: minimumLit, contactWidthMetres, contactEdgeErrorMetres, maximumDifference, blockerGapMetres: blockerMetres };
 			cases.push( result );
-			// The gathered volume lookup must be the hardware comparison's bilinear PCF, to within the
-			// filtering hardware's sub-texel weight precision; a misplaced texel differs by a quarter
-			// or more somewhere along the step.
+			// A misplaced texel differs by a quarter or more somewhere along the step.
 			if ( clearMinimum.some( ( v ) => v < 0.99999 ) || nativeMinimum > 0.95 || volumeDifference > VOLUME_REFERENCE_TOLERANCE ||
 				maximumUmbra.some( ( v ) => v > 1e-5 ) || minimumLit.some( ( v ) => v < 0.99999 ) ||
 				contactWidthMetres.some( ( v ) => v > ( 2 * POISSON_RADIUS + 1.5 ) * span / mapSize ) ||

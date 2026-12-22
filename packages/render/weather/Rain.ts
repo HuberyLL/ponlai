@@ -16,17 +16,17 @@ type V4 = THREE.Node<'vec4'>;
 
 // Rain: GPU streaks and splashes, a distant veil and ripples on the water.
 //
-// Rain: light streaks (GPU drops in nested camera volumes, RainDrops.ts; a distant veil of streaks
-// in the post pass) plus analytic ripples on the water normal. Drops are a stateless function of
-// the clock, the wind's integrated travel and the camera, so a paused frame is bit-identical; they
-// stop on the first surface in the collision map (RainCollision.ts, the island's rest pose) and
-// splash there (crown and droplets on land, rings on the sea). `registerLatent` registers its draws and kernels with the frame graph's `rain`
-// pass, whose warm-up (post/graph/FrameGraph.ts) compiles them at startup, so a weather change
-// builds no pipeline.
-// Under the temporal modes (Antialiasing.ts) they draw before the resolve: the drops in the overlay
-// pass, which keeps the motion of the surface behind them and takes their opacity as the reactive
-// weight (RainDrops.ts, Motion.ts), and the veil in the composite, which writes its opacity as the
-// resolve's per-pixel `veilReactive` (Pipeline.ts), at the render's pixel (`pixelAngle`).
+// Light streaks (GPU drops in nested camera volumes, RainDrops.ts; a distant veil of streaks in the
+// post pass) plus analytic ripples on the water normal. Drops are a stateless function of the
+// clock, the wind's integrated travel and the camera, so a paused frame is bit-identical; they stop
+// on the first surface in the collision map (RainCollision.ts, the island's rest pose) and splash
+// there (crown and droplets on land, rings on the sea). `registerLatent` registers its draws and
+// kernels with the frame graph's `rain` pass, whose warm-up (post/graph/FrameGraph.ts) compiles
+// them at startup, so a weather change builds no pipeline. Under the temporal modes
+// (Antialiasing.ts) they draw before the resolve: the drops in the overlay pass, which keeps the
+// motion of the surface behind them and takes their opacity as the reactive weight (RainDrops.ts,
+// Motion.ts), and the veil in the composite, which writes its opacity as the resolve's per-pixel
+// `veilReactive` (Pipeline.ts), at the render's pixel (`pixelAngle`).
 
 // The veil: shells around the viewer at these distances (metres), each carrying a sheet of
 // streaks. Mapped on the sphere about the rain's own direction, streaks converge on its
@@ -80,15 +80,13 @@ const rainHash = Fn( ( [ p ]: [ V2 ] ) => {
  * caller supplies its existing world-space pixel footprint; no derivatives are taken here. */
 export const rainRippleGradient = ( worldXZ: V2, time: F, rain: F, footprint: F ): V2 => rippleGradient( worldXZ, time, rain, footprint, rippleLayers );
 
-// (the layers drawn an input, not a uniform read inside: a laid-out helper that reads a uniform can
-// be emitted with another build's uniform's name)
+// (the layers drawn an input, not a uniform read inside: three-behaviour.md, Shader functions)
 const rippleGradient = Fn( ( [ worldXZ, time, rain, footprint, layers ]: [ V2, F, F, F, F ] ) => {
 
 	const gradient = vec2( 0 ).toVar();
 	const filter = float( 1 ).sub( smoothstep( 0.018, 0.075, footprint ) ).toVar();
 	If( rain.greaterThan( 0.0001 ).and( filter.greaterThan( 0.001 ) ), () => {
 
-		// every layer built, the ones past `layers` skipped (see `setRainShading`)
 		Loop( 2, ( { i } ) => {
 
 			const layer = float( i ).toVar();
@@ -128,9 +126,6 @@ const rippleGradient = Fn( ( [ worldXZ, time, rain, footprint, layers ]: [ V2, F
 	{ name: 'rain', type: 'float' }, { name: 'footprint', type: 'float' }, { name: 'layers', type: 'float' },
 ] } );
 
-/** The rain: GPU drops that fall through the scene and splash where they land (RainDrops,
- * with collision against RainCollision's height map), a veil of distant streaks laid over
- * the composite, and the analytic impact rings on the water normal (`rainRippleGradient`). */
 export class Rain {
 
 	readonly uniforms = {
@@ -144,7 +139,6 @@ export class Rain {
 	readonly pixelAngle = uniform( 0.001 );
 	readonly collision: RainCollision;
 	readonly drops: RainDrops;
-	/** The drops' streak draw; `group` holds it with the splashes. */
 	readonly mesh: THREE.Mesh;
 	readonly group: THREE.Group;
 	private light: RainLight;
@@ -164,15 +158,13 @@ export class Rain {
 
 	}
 
-	/** Draw the island's collision heights; call once the island and its plants exist. */
+	/** Call once the island and its plants exist. */
 	bakeCollision( renderer: THREE.WebGPURenderer, roots: THREE.Object3D[] ): void {
 
 		this.collision.bake( renderer, roots );
 
 	}
 
-	/** Draw the collision heights again from the same roots: what stands on the island changed
-	 * (RainCollision.ts `rebake`). */
 	rebakeCollision( renderer: THREE.WebGPURenderer ): void {
 
 		this.collision.rebake( renderer );
@@ -249,7 +241,6 @@ export class Rain {
 				// Columns crowd toward both vanishing points; fade them out before they alias.
 				const away = smoothstep( 0.12, 0.45, abs( sin( polar ) ) ).toVar();
 				const amount = clamp( u.rain, 0, 1 ).toVar();
-				// every shell built, each drawn where its set holds it (`setRainShading`)
 				VEIL_SHELLS.forEach( ( radius, index ) => If( veilShellOn[ index ].greaterThan( 0.5 ), () => {
 
 					// Each shell keeps its own pattern whichever set it is drawn in.

@@ -30,7 +30,7 @@ export interface HazeCover {
 	late?: boolean;
 }
 
-/** What the app tells the haze each frame (main.ts): the rest's signature (what changes the
+/** What the app tells the haze each frame (FrameStages.ts): the rest's signature (what changes the
  * frame without changing the camera or the clock: a forced strike, the sun maps' redraws) and
  * whether the scene may rest (no sky bake in flight, no transition running). */
 export interface HazeFrame { time: number; signature: readonly number[]; stable: boolean }

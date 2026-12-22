@@ -106,7 +106,6 @@ Contents:
 | Whether each graphics option changed on a running page draws what a fresh load with the choice draws | `tools/render/verify-live-options.mjs` |
 | Bake the rainbow's colours by angle | `tools/render/bake-rainbow-table.mjs` |
 | Bake the campfire's flame and smoke from threejs-fire-pro's simulation, and its own renders to compare | `tools/render/bake-campfire.mjs` (`record`, `pack`, `--shots`) |
-| A material's linear albedo from a measured reflectance spectrum | `tools/render/spectrum-rgb.py` (`uv run`) |
 
 To read how much light reaches a surface, its colour and how much of it comes from the sun, apart
 from the albedos and the display chain, use `flags=lightOnly` (or `ambientOnly`) and
@@ -127,8 +126,6 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | Question | Tool |
 | --- | --- |
 | What colour a surface shows on screen, by surface kind and by lighting, before and after a change | `tools/island/region-colours.mjs` |
-| Whether anything brightens as the sun goes down or comes up, and which of the dusk's shares (the weights of the night lighting layers, `DayCycle.ts`) causes it | `tools/island/dusk-grid.mjs` |
-| Where the slope of each night share may start and end, from a dusk grid | `tools/island/dusk-fit.mjs` |
 | How bright the meadow's sunlit blades are against bare ground, how many are lit and what colour the lawn shows; the land's ratio of key light to ambient light | `tools/island/meadow-light.mjs` |
 | Where the sea's life lies from above, how far out it reaches, the swell at the bed it follows, and each swimmer's water, routes and homes (`--swimmers`); where the fish spend a span of hours over the shallows (`--hours`); the path one group of each kind swims over a span of hours (`--tracks`) | `tools/island/sea-map.mjs` |
 | What the sea's life draws at a view: each kind's colonies and triangles by level, largest first | `tools/island/sea-draws.mjs` |

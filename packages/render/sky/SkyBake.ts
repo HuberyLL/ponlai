@@ -16,8 +16,8 @@ import { HAZE_PROBE, HAZE_SEEN, HAZE_SOURCE } from './SkyDome.ts';
 
 // The sky's bakes: reflection panorama, environment and irradiance, spread over frames.
 //
-// The sky's bakes (Sky.ts, whose header says what they hold), each a function of the sky; a name in
-// backticks with no file is this file's or Sky.ts's.
+// Sky.ts's header says what the bakes hold. A name in backticks with no file is this file's or
+// Sky.ts's.
 //
 // Only the reflection panorama, environment and irradiance cross-fade between bakes. A periodic
 // bake on a running clock spreads over its fade's length (the bake interval), as engines time-slice
@@ -31,15 +31,14 @@ import { HAZE_PROBE, HAZE_SEEN, HAZE_SOURCE } from './SkyDome.ts';
 // atlas the fade under way leaves free (Sky.ts ENVIRONMENT_ATLASES), so it runs while the bake
 // before it fades in, and it shows (with the same products as a whole bake) once that fade has
 // ended, about one interval after it began. Explicit bakes (presets, seeks, weather jumps, the
-// first bake) and any bake while the scene clock is paused run whole, so paused frames stay exact. A paused page keeps its last explicit bake's products, and
-// every explicit bake (the load's, a scene jump's, a seek's, a retune's) starts from the state
-// before a fresh load's first bake, the clouds set to the scene clock (`reset`), so each makes the ones
-// a fresh load of its scene makes. A bake waits for the warm-up's
-// pipelines (`warm`) before it draws: three r187 skips a draw whose pipeline an asynchronous
-// compile is still creating, so a bake drawn meanwhile left its products empty (the irradiance
-// probe at 0: no sky light, and the exposure about five stops off at noon), and a paused page,
-// which bakes no more, kept them. The environment's prefilter is our own (Prefilter.ts), so a
-// spread bake runs its steps one face at a time.
+// first bake) and any bake while the scene clock is paused run whole, so paused frames stay exact.
+// A paused page keeps its last explicit bake's products, and every explicit bake (the load's, a
+// scene jump's, a seek's, a retune's) starts from the state before a fresh load's first bake, the
+// clouds set to the scene clock (`reset`), so each makes the ones a fresh load of its scene makes.
+// A bake waits for the warm-up's pipelines (`warm`) before it draws: three r187 skips a draw whose
+// pipeline an asynchronous compile is still creating, so a bake drawn meanwhile left its products
+// empty (the irradiance probe at 0: no sky light, and the exposure about five stops off at noon),
+// and a paused page, which bakes no more, kept them.
 
 // what a panorama that lends the land no light takes for its tint (`bakeLandTint`)
 const NEUTRAL_TINT = new THREE.Vector4( 1, 1, 1, 0 );
@@ -80,8 +79,7 @@ export async function bake( sky: Sky, transitionSeconds: number ): Promise<void>
 	const readback = transitionSeconds === 0 || ! sky.initialized;
 	const weather = sky.weatherState ? { ...sky.weatherState } : null;
 	await sky.renderer.init();
-	// the warm-up's pipelines first: r187 skips a draw whose pipeline is still being created
-	// (see the header)
+	// the warm-up's pipelines first (see the header)
 	await sky.warmed;
 	if ( ! sky.clouds.ready ) await sky.clouds.init( sky.renderer );
 	await sky.night.load();
@@ -134,7 +132,6 @@ export async function bake( sky: Sky, transitionSeconds: number ): Promise<void>
 export function beginBake( sky: Sky, version: number, readback: boolean, transitionSeconds: number, weather: WeatherState | null ): Bake {
 
 	const illuminance = sky.sunIlluminance * SCENE_RADIANCE_SCALE;
-	// the endpoint no fade shows (`ENVIRONMENT_ATLASES`)
 	const next = sky.initialized ? free( sky.endpoints.length, [ sky.front, sky.destination ] ) : 0;
 	const state = sky.endpoints[ next ];
 	state.version = version;
@@ -145,8 +142,8 @@ export function beginBake( sky: Sky, version: number, readback: boolean, transit
 	// as it was
 	const ambientGain = weather?.ambientGain ?? 1;
 	sky.ambientGain.value = ambientGain;
-	// the distant sea's body (`look.seaKnee`): the body is written as it stood before it followed the
-	// light, the colour times the illuminance times the gain, so a body at the knee is that value
+	// the distant sea's body (`look.seaKnee`): the colour times the illuminance times the gain is
+	// the body at the knee
 	sky.seaBody.value.copy( sky.seaColor ).multiplyScalar( illuminance ).multiplyScalar( ambientGain );
 	sky.seaNight.value.copy( sky.displayNightAmbient.value ).multiplyScalar( ambientGain );
 	sky.seaSun.value = luma( sky.sunColor ) * Math.max( sky.sunDir.y, 0 ) / Math.PI * ambientGain * sky.daySky;
@@ -165,7 +162,6 @@ export function beginBake( sky: Sky, version: number, readback: boolean, transit
 
 }
 
-// The first of `count` slots not in `taken`.
 function free( count: number, taken: readonly number[] ): number {
 
 	for ( let i = 0; i < count; i ++ ) if ( ! taken.includes( i ) ) return i;
@@ -173,8 +169,6 @@ function free( count: number, taken: readonly number[] ): number {
 
 }
 
-// The cloud layer, the panoramas (seen, the environment's source, irradiance probe) and the
-// irradiance integral, whole.
 export function renderPanoramas( sky: Sky, bake: Bake ): void {
 
 	for ( const step of panoramaSteps( sky, bake ) ) step.run();
@@ -190,9 +184,8 @@ export function renderPanoramas( sky: Sky, bake: Bake ): void {
 function panoramaSteps( sky: Sky, bake: Bake ): Slice[] {
 
 	const { state } = bake;
-	// The bake's powers of two, the layer's and the panoramas' at this moment (trackClouds, see
-	// the stores above): the layer is written and read within the bake, the panoramas keep
-	// theirs with them.
+	// The bake's powers of two at this moment (trackClouds): the layer is written and read within
+	// the bake, the panoramas keep theirs with them.
 	const layer = sky.layerStops, stops = sky.panoramaStops;
 	sky.layerStore.value = 2 ** layer * storePress.store.value;
 	sky.layerRead.value = 2 ** - layer * storePress.read.value;
@@ -248,12 +241,10 @@ function panoramaSteps( sky: Sky, bake: Bake ): Slice[] {
 		} ) );
 
 	}
-	// The uniforms of the panorama `rt`'s draw.
 	const panoramaUniforms = ( rt: THREE.RenderTarget ) => {
 
 		sky.irradiancePass.value = rt === sky.small ? 1 : 0;
 		sky.bakeStore.value = rt === sky.small ? 1 : 2 ** stops * storePress.store.value;
-		// Only the environment's source takes the island's light after sunset (`look.landSky`).
 		const lends = rt === sky.reflectionSource;
 		sky.bakeLandTint.value.copy( lends ? sky.landTint.value : NEUTRAL_TINT );
 		sky.bakeLandGain.value = lends ? sky.landGain.value : 1;
@@ -302,7 +293,6 @@ function panoramaSteps( sky: Sky, bake: Bake ): Slice[] {
 
 }
 
-// The environment of the source in atlas `index`, whole.
 export function filterEnvironment( sky: Sky, index: number ): void {
 
 	sky.environments[ index ] = sky.prefilter.run( sky.reflectionSource.texture, sky.environments[ index ] );
@@ -388,7 +378,6 @@ export function startSlices( sky: Sky, transitionSeconds: number ): void {
 
 	} };
 	sky.slices = [ ...panoramas, ...bake.environment === null ? [] : environmentSlices( sky, bake.environment ) ];
-	// shown once the fade before it has ended (`runSlices`)
 	sky.slices.push( { cost: COST.publish, run: () => publishBake( sky, bake ) } );
 	sky.sliceCost = sky.slices.reduce( ( sum, slice ) => sum + slice.cost, 0 );
 	sky.sliceSpent = 0;
@@ -481,7 +470,6 @@ export function armSliceTimer( sky: Sky ): void {
 
 }
 
-// Show a finished bake: an explicit one at once, a periodic one by cross-fading to it.
 export function publishBake( sky: Sky, bake: Bake ): void {
 
 	// (a bake that shows while the fade before it runs, explicit or finished at once, ends it first)

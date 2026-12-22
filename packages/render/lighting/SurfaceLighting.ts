@@ -15,28 +15,13 @@ import { meterAmbient, meterKey, meterStart } from './MeterLight.ts';
 
 // The lighting model every lit material builds on: three's physical one with this renderer's light.
 //
-// It reads the ambient volume (lighting/AmbientSample.ts), whose relight carries the light the
-// ground and the sea bounce (AmbientRelight.ts), applies the ambient grade to the ambient light and
-// the occlusion (lighting/AmbientGrade.ts) and the lighting layer's debug views
-// (debug/LightLayer.ts: `flags=lightOnly`, `ambientOnly`). A model of its own calls `useLightLayer`
-// in its constructor and reads the grade's uniforms itself.
-// The model's direct light is its own: Lambert under 1 - lum( F ) and the shared GGX of
-// lighting/SurfaceBRDF.ts (alpha the perceptual roughness squared, Schlick-GGX visibility) in place
-// of three's BRDF_GGX; F90 follows F0 (`fresnel90`, set over the material's own F90 in `start`);
-// the environment's specular takes the split sum integrated for that GGX
-// (lighting/EnvironmentBRDF.ts) in place of three's DFG table, and its prefiltered environment is
-// read at the roughness whose square is the GGX's alpha.
-// The diffuse, direct and ambient, loses the Fresnel's luminance (1 - lum( F ), 1 - lum( F0 A +
-// F90 B )), not a colour, and three's multiple scattering terms are gone. The whole direct term,
-// diffuse and specular with its Fresnel, takes the key's shading direction (`shadeDirection`:
-// lifted under a low key, lighting/KeyLift.ts), as the sun's shadows do; the specular takes its
-// light from the disk's representative point round that direction (lighting/SurfaceBRDF.ts
-// `keyGlint`). The diffuse of one light is `diffuseResponse` (Lambert under 1 - lum( F( V.H ) ), a
-// subclass's own on top), which the key and every local light (lighting/LocalLights.ts, along their
-// true direction, under the ambient diffuse's occlusion) take alike.
-// Each term also adds its irradiance to the metering illuminance's sums (lighting/MeterLight.ts):
-// the key's times its cosine in `direct`, the irradiance and the environment's (or the volume's)
-// in the ambient diffuse; the occlusion multiplies them in the ambient grade's (AmbientGrade.ts).
+// A model of its own calls `useLightLayer` in its constructor and reads the grade's uniforms
+// itself. It takes the shared GGX of lighting/SurfaceBRDF.ts in place of three's BRDF_GGX; F90
+// follows F0 (`fresnel90`, set over the material's own F90 in `start`); the environment's specular
+// takes the split sum integrated for that GGX (lighting/EnvironmentBRDF.ts) in place of three's DFG
+// table. The diffuse, direct and ambient, loses the Fresnel's luminance (1 - lum( F ), 1 - lum( F0
+// A + F90 B )), not a colour, and three's multiple scattering terms are gone. Each term also adds
+// its irradiance to the metering illuminance's sums (lighting/MeterLight.ts).
 
 type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
@@ -54,13 +39,11 @@ export const diffuseFresnel = /*@__PURE__*/ Fn( ( [ N, V, L, f0, f90 ]: [ V3, V3
 	{ name: 'N', type: 'vec3' }, { name: 'V', type: 'vec3' }, { name: 'L', type: 'vec3' }, { name: 'f0', type: 'vec3' }, { name: 'f90', type: 'float' },
 ] } );
 
-/** Three's physical lighting under this renderer's light: the game's props and the other lit materials
- * without a model of their own use it as it is, and the physical models (the terrain's and the
- * vegetation's, lighting/Underwater.ts and vegetation/VegetationLighting.ts, the feathers') extend it, so
- * the ambient volume's diffuse (lighting/AmbientSample.ts, `ambient`: degree 2 by default), the
- * ambient grade (lighting/AmbientGrade.ts), the local lights (lighting/LocalLights.ts), the low
- * key's lift (lighting/KeyLift.ts) and the lighting layer's debug views (debug/LightLayer.ts) reach
- * every one of them from here. */
+/** Three's physical lighting under this renderer's light: the game's props and the other lit
+ * materials without a model of their own use it as it is, and the physical models extend it, so the
+ * ambient volume (lighting/AmbientSample.ts), the ambient grade (lighting/AmbientGrade.ts), the
+ * local lights (lighting/LocalLights.ts), the low key's lift (lighting/KeyLift.ts) and the lighting
+ * layer's debug views (debug/LightLayer.ts) reach every one of them from here. */
 export class SurfaceLightingModel extends THREE.PhysicalLightingModel {
 
 	/** How the model reads the ambient volume for its ambient diffuse (lighting/AmbientSample.ts;
@@ -85,22 +68,18 @@ export class SurfaceLightingModel extends THREE.PhysicalLightingModel {
 
 	}
 
-	/** GGX's alpha from the material's gloss (lighting/SurfaceBRDF.ts), set in `start`. */
 	protected alpha: F | null = null;
-	/** The environment BRDF's ( A, B ) (lighting/EnvironmentBRDF.ts), set in `start`. */
 	protected envBRDF: THREE.Node<'vec2'> | null = null;
 
 	start( builder: THREE.NodeBuilder ): void {
 
-		// the metering illuminance's sums (lighting/MeterLight.ts), filled by the terms below
 		meterStart();
 		const gloss = roughness.oneMinus().toVar( 'surfaceGloss' );
 		this.alpha = glossAlpha( gloss ).toVar( 'surfaceAlpha' );
-		// the split sum's A and B for the shared GGX (lighting/EnvironmentBRDF.ts), and the
-		// environment's prefiltered lookup at the roughness whose square is the GGX's alpha
+		// the environment's prefiltered lookup takes the roughness whose square is the GGX's alpha
 		this.envBRDF = environmentBRDF( gloss, clamp( dot( normalView, positionViewDirection ), 0, 1 ) ).toVar( 'envBRDF' );
 		roughness.assign( this.alpha.sqrt() );
-		// F90 from F0, whatever the material's setupSpecular set (lighting/SurfaceBRDF.ts)
+		// whatever the material's setupSpecular set
 		specularF90.assign( fresnel90( specularColor as unknown as V3 ) );
 		// three's PhysicalLightingModel.start adds only iridescence and transmission (unused here)
 		// and its DFG table, which this model replaces: binding that table beside ours took the
@@ -109,7 +88,6 @@ export class SurfaceLightingModel extends THREE.PhysicalLightingModel {
 
 	}
 
-	/** The split sum's single scattering F0 A + F90 B for a reflectance F0. */
 	private envSpecular( f0: V3 ): V3 {
 
 		const fab = this.envBRDF!;
@@ -145,8 +123,8 @@ export class SurfaceLightingModel extends THREE.PhysicalLightingModel {
 	/** The diffuse a light gives, from the view-space direction to it L and its light without the
 	 * cosine: what the surface reflects (on its albedo, before 1 / pi) and its metering illuminance
 	 * (lighting/MeterLight.ts). Here Lambert under 1 - lum( F( V.H ) ) (`diffuseFresnel`);
-	 * VegetationLighting's adds its wrap, light through and thin layer. The key's `direct` and every
-	 * local light (lighting/LocalLights.ts) shade by it, so one light is the same on every kind. */
+	 * VegetationLighting's adds its wrap, light through and thin layer. The key and every local
+	 * light shade by it, so one light is the same on every kind. */
 	diffuseResponse( L: V3, light: V3 ): { reflected: V3; meter: V3 } {
 
 		const r = diffuseFresnel( normalView, positionViewDirection, L, specularColor as unknown as V3, specularF90 as unknown as F ).toVar();
@@ -154,10 +132,7 @@ export class SurfaceLightingModel extends THREE.PhysicalLightingModel {
 
 	}
 
-	/** The physical direct light along `shadeDirection` (the key lifted under a low key: the key is
-	 * the scene's one direct light, RenderStages.ts `sun`): Lambert under 1 - lum( F ) for the diffuse, and
-	 * the shared GGX (lighting/SurfaceBRDF.ts) for the specular, from the disk's representative
-	 * point round that direction. */
+	/** The key's: it is the scene's one direct light (RenderStages.ts `sun`). */
 	direct( input: THREE.LightingModelDirectInput, builder: THREE.NodeBuilder ): void {
 
 		void builder;
@@ -202,9 +177,7 @@ export class SurfaceLightingModel extends THREE.PhysicalLightingModel {
 
 		const scale = this.ambientScale();
 		if ( scale ) ( builder.context as unknown as { irradiance: V3 } ).irradiance.mulAssign( scale );
-		// the local lights' diffuse (lighting/LocalLights.ts), once per material: shaded as the key's
-		// diffuse, under the ambient diffuse's occlusion, each light times what reaches the point
-		// along its path
+		// the local lights' diffuse, once per material, under the ambient diffuse's occlusion
 		shadeLocalLights( builder, ( L, light ) => this.diffuseResponse( L, light ), diffuseOcclusion( builder ), this.localPath() );
 		super.indirect( builder );
 

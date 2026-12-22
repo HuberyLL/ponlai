@@ -1,8 +1,7 @@
 // The local lights' cluster grid and its CPU side: the depth slices and each frame's sort.
 //
-// The local lights' cluster grid and its CPU side (lighting/LocalLights.ts has the why): the grid,
-// the depth slices, and each frame's sort of the sources in view with every slice's range in it.
-// Plain TypeScript with no TSL, so node runs it (tools/render/verify-local-lights.mjs).
+// lighting/LocalLights.ts has the why. Plain TypeScript with no TSL, so node runs it
+// (tools/render/verify-local-lights.mjs).
 
 /** The screen tile, px at the 2K baseline, and the cluster grid: tiles across, down, depth slices. */
 export const TILE = 32;
@@ -33,7 +32,6 @@ export function sliceStart( s: number, [ first, , k ]: readonly [ number, number
 
 }
 
-/** The slice of a view depth (m). */
 export function sliceAt( depth: number, [ first, , k ]: readonly [ number, number, number ] ): number {
 
 	return depth < first ? 0 : Math.min( Math.max( Math.floor( Math.log( Math.max( depth, 1e-6 ) / first ) * k ) + 1, 1 ), GRID.z - 1 );
@@ -41,7 +39,6 @@ export function sliceAt( depth: number, [ first, , k ]: readonly [ number, numbe
 }
 
 export interface InView {
-	/** the sources in view, by view depth, then index */
 	order: number[];
 	/** each slice's range in `order`, ( start, end ) */
 	ranges: Uint32Array;

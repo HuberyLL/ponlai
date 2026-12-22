@@ -10,10 +10,10 @@ type V4 = THREE.Node<'vec4'>;
 
 // The fog layer's banks: a noise factor that gathers the fog into banks the wind carries.
 //
-// The fog layer's banks (VolumetricHaze.ts, the light kernel): the fog layer's density times a
-// factor of mean 1 that gathers the fog into banks with clear air between them, which the wind
-// carries over the island and which slowly change their shape. The layer's height profile is the
-// banks' mean; the factor only moves its fog about.
+// VolumetricHaze.ts's light kernel multiplies the fog layer's density by a factor of mean 1 that
+// gathers the fog into banks with clear air between them, which the wind carries over the island and
+// which slowly change their shape. The layer's height profile is the banks' mean; the factor only
+// moves its fog about.
 //
 // - The field: the sum of two fields of Perlin noise (Perlin, "Improving Noise", SIGGRAPH 2002;
 //   CloudNoise.ts `perlin3`), each scaled to a spread of about 1 (one octave's standard deviation
@@ -51,10 +51,9 @@ export const FOG_EVOLUTION = 0.02;
 /** The field's period in cells on every axis, where the evolution's time wraps. */
 export const FOG_PERIOD = FOG_EVOLUTION * CLOCK_PERIOD;
 
-/** The parameters: the cell's size (metres) and its height over its width, the amplitude, the threshold
- * at the sea and at the ramp's top, the regions' cell (metres) and share of the field's variance,
- * the detail's roughness and its warp (cells)
- * (`haze.fog.<noiseScale|squash|noiseAmp|coverLow|coverHigh|regionScale|regionShare|rough|warp>`). */
+/** The parameters: the cell's size (metres) and its height over its width, the amplitude, the
+ * threshold at the sea and at the ramp's top, the regions' cell (metres) and share of the field's
+ * variance, the detail's roughness and its warp (cells). */
 export const FOG_NOISE = {
 	scale: tune( 'haze.fog.noiseScale', 40, { min: 10, max: 150, scale: 'log' } ),
 	squash: tune( 'haze.fog.squash', 0.45, { min: 0.15, max: 1 } ),
@@ -67,7 +66,6 @@ export const FOG_NOISE = {
 	warp: tune( 'haze.fog.warp', 0.3, { min: 0, max: 1.5 } ),
 };
 
-// one octave's spread (see above)
 const OCTAVE_SPREAD = 0.22;
 
 // the detail field at p (cells), of spread about 1, repeating every `period` cells: four octaves,

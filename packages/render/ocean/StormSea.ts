@@ -45,12 +45,10 @@ type IV2 = THREE.Node<'ivec2'>;
 // stage already binds as many sampled textures as WebGPU guarantees. It fades out toward the
 // window's edge, and where a pixel covers several cells (the pixel's own fold takes over there).
 //
-// Determinism: a paused frame must be bit-identical, so the state is a function of scene
-// time and weather. A jump in time, or a change of the weather while the clock stands still,
-// rebuilds the state by replaying the last seconds at fixed steps (the FFT is a closed-form
-// function of time); live frames integrate their own time step. The window follows the camera with
-// slack, so it depends on where the storm was first seen from: a scene jump forgets the state
-// (`reset`), and the next update places the window and replays as on a new page.
+// Determinism: a paused frame must be bit-identical, so the state is a function of scene time and
+// weather. A jump in time, or a change of the weather while the clock stands still, rebuilds the
+// state by replaying the last seconds at fixed steps (the FFT is a closed-form function of time);
+// live frames integrate their own time step.
 
 const RES = 512;
 const CELL = 0.625; // m
@@ -118,8 +116,9 @@ export class StormSea {
 
 		const sizes = fft.sizes;
 		const cascade = ( field: THREE.Texture, c: number, at: V2 ) => texture( field, at.div( sizes[ c ] ) ).depth( int( c ) );
-		// The water's own shore shelter of each cascade (Water.ts vertex stage: the two long ones
-		// alike), with the fine cascade at full weight: breaking is physical, not a level of detail.
+		// The shore's shelter of each cascade after WaveDamping.ts (the lee's and the coast's,
+		// without the depth's), with the fine cascade at full weight: breaking is physical, not a
+		// level of detail.
 		const cascadeWeights = ( xz: V2 ): THREE.Node<'vec4'> => {
 
 			const q = xz.sub( shared.shoreXform.xy ).mul( shared.shoreXform.zw );
@@ -230,9 +229,9 @@ export class StormSea {
 
 	}
 
-	/** Foam for the water shader at an undisplaced xz: ( persistent, fresh, weight ), bilinear.
-	 * The weight fades the field out at the window's edge and where the pixel's footprint (m)
-	 * spans several cells, which the unfiltered buffer would alias. */
+	/** At an undisplaced xz: ( persistent, fresh, weight ), bilinear. The weight fades the field out
+	 * at the window's edge and where the pixel's footprint (m) spans several cells, which the
+	 * unfiltered buffer would alias. */
 	foamAt( xz: V2, footprint: F ): V3 {
 
 		const g = xz.div( CELL ).sub( 0.5 ).toVar();
@@ -253,9 +252,9 @@ export class StormSea {
 
 	}
 
-	/** Forgets the storm's state, as a new page has none (a scene jump, assemble/SceneJump.ts `establishScene`):
-	 * the window is placed afresh and the history replayed on the next update. The window follows the
-	 * camera with slack, so without this a storm seen from the scene before kept that scene's window. */
+	/** As a new page has no state (a scene jump, assemble/SceneJump.ts `establishScene`): the window
+	 * is placed afresh and the history replayed on the next update. The window follows the camera
+	 * with slack, so without this a storm seen from the scene before kept that scene's window. */
 	reset(): void {
 
 		this.active = false;
@@ -271,7 +270,7 @@ export class StormSea {
 		this.spray.params.gate.value = storm;
 		if ( storm <= 1e-3 ) {
 
-			// Calm: nothing to integrate. A later storm starts from a clean sea.
+			// A later storm starts from a clean sea.
 			this.active = false;
 			this.spray.mesh.visible = false;
 			this.time = time;
@@ -351,10 +350,10 @@ export class StormSea {
 
 	}
 
-	/** Registers the storm's draws and kernels with the frame graph's water pass (`aa=off` draws
-	 * the spray in the water scene): the spray's mesh, the foam's step and clear and the spray's
-	 * kernels, so the graph's warm-up compiles them before a storm's onset, without running them
-	 * (the calm sea's state stays as it is). Call it with the spray's mesh in the water scene. */
+	/** Registers the storm's draws and kernels with the frame graph's water pass (`aa=off` draws the
+	 * spray in the water scene): the spray's mesh, the foam's step and clear and the spray's
+	 * kernels, so the graph's warm-up compiles them before a storm's onset, without running them.
+	 * Call it with the spray's mesh in the water scene. */
 	registerLatent( graph: SceneLatents ): Promise<void> {
 
 		return graph.latent( 'water', [ this.spray.mesh ], [ this.stepKernel, this.clearKernel, ...this.spray.kernels ] );

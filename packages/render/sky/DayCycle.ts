@@ -7,98 +7,68 @@ import type { Exposure } from '../look/ExposureLook.ts';
 
 // The day cycle: the sun, the moon and the stars over an equinox day, and the key light.
 //
-// The day cycle: an equinox day at a fixed latitude, its stars a fixed real sky; the moon is
-// placed, not orbited. One dominant key light (the sun by day, the moon by
-// night) drives terrain, characters, water and every shadow map; a sun/moon handoff
-// passes through zero direct light: the sun's key fades as its drawn disk sinks below the horizon,
-// and only then turns toward the moon (the windows' `handoffTop`; `keyDir` turns along the great circle from the
-// sun to the moon). The sun is drawn at twice its true
-// size and the moon larger (NightSky.ts `MOON_ANGULAR_RADIUS`); shadows and glints use the true sun. A low sun's key stays
-// orange red: the optical depth that sets its hue is capped (and a high sun's key is a warm white
-// of its own, taking the air's reddening only as the sun sinks), while its brightness still follows
-// the full extinction (look/SkyLook.ts `keyHue`). The sky, sun, moon, stars, key light and grade follow
-// the clock every frame. `reset` sets the clock as the constructor does (a scene jump).
+// One dominant key light (the sun by day, the moon by night) drives terrain, characters, water and
+// every shadow map. The handoff passes through zero direct light: the sun's key fades as its drawn
+// disk sinks below the horizon, and only then turns toward the moon (the windows' `handoffTop`).
+// The sun is drawn at twice its true size and the moon larger (NightSky.ts `MOON_ANGULAR_RADIUS`);
+// shadows and glints use the true sun. A low sun's key stays orange red: the optical depth that
+// sets its hue is capped, while its brightness still follows the full extinction (look/SkyLook.ts
+// `keyHue`).
 //
-// The base exposure follows the sun's elevation (the exposure's `at`, look/ExposureLook.ts: the
-// cycle is given the exposure it reads), set once under an earlier
-// display chain: it only rises from afternoon into night. It does not set the frame's exposure,
-// which the display chain meters from the light (post/Exposure.ts): it is the exposure the night
-// sky's own lights, the stars and the moon's disk, are tuned against (`nightSkyLevel`),
-// and nothing they light reads it. So it follows the metered exposure: under the twilight it holds
-// from -6 to -7 degrees, and below it climbs with the meter as the night falls to the moon's light,
-// the exposure's `nightMeterLift` stops by about -12 degrees, so the stars and the disk keep their
-// display.
-// The night ambient rises as the sun's skylight fades after sunset, and the moon's key comes in
-// once the handoff has turned it (the windows' `moonKeyTop`). Each night share comes in over a window placed
-// so that what it adds in half a degree is no more than what the twilight loses in it. The aim:
-// every light the dusk is judged by (the land's, the sea's, the sky's, the haze's) falls as the
-// sun sinks, rising by no more than 2 % of itself in any half degree (tools/island/dusk-grid.mjs, its
-// step-wise check, from +2 down to -8 degrees) and never climbing more than 2 % over the level it
-// held at any higher sun down to midnight (its overall check); and the exposure, in stops of
-// gain, never falls as the sun sinks to -8 degrees (its exposure check). Known exceptions to the
-// overall check, as the moon's light takes over toward midnight: the sea's radiance under a clear
-// or fair evening climbs back about twofold, the far meadow's under cloudy and overcast skies
-// about 10 to 27 %, and the land's light and its illuminance 2 to 4 %; and the step-wise check
-// stops at -8 degrees.
-// So the night is the twilight's end, not a lift after a dip; the night sky's own light (stars, the moon's disk and its in-scatter in the
-// sky, clouds) scales back to keep its tuned look in deep night (Sky.track). The night is
-// art-directed, not a simulation of the eye's night vision (docs/design/night.md).
-// A clear twilight is not yet the night, on either side of it. After a clear sunset the glow
-// holds low in the west under a blue sky for a long while, falling slowly to about -9 degrees,
-// and long before a clear sunrise the air is blue and the sea a clear blue under it, lit by the
-// sun's own light on the high air. So under a clear or fair sky the display's night weight
-// (`displayNight`), the sky's night key (`skyNight`), the night's ambient (`nightAmbientShare`)
-// and the night glow (`nightGlowShare`: glowing plants and their local lights, which would glow at
-// their brightest under a day's exposure) come in only from -7 to -11 degrees after sunset, and the rising sun takes them away
-// early, from about -12 degrees. The moon's key and its sky take no window: at the moon's
-// magnitude (SkyTrack.ts MOON_OVER_SUN) the key's whole light on the land is 2.9 stops under the
-// twilight's own at -7 degrees after sunset and 2.4 under it before sunrise, and the moonlit
-// sky's light on it 4.5 stops under, so each adds to a twilight that is falling and is in whole
-// as soon as the moon holds the key (the snapshot's `moonKeyGain`). Held out from -7 to -11 by
-// stops, as a moon some ten stops brighter had been, the moon gave the land under a thousandth
-// of its light at -8 degrees, and the twilight's haze in front of them, twice the
-// land's light after sunset and eight times it before sunrise, filled the frame with its glow. The evening's window ends where the atmosphere's own twilight does: the sun's light on
+// The base exposure by the sun's elevation (`exposure.at`, look/ExposureLook.ts) does not set the
+// frame's exposure, which the display chain meters from the light (post/Exposure.ts): it is the
+// exposure the night sky's own lights, the stars and the moon's disk, are tuned against
+// (`nightSkyLevel`), and nothing they light reads it. So it follows the metered exposure: under the
+// twilight it holds from -6 to -7 degrees, and below it climbs with the meter as the night falls to
+// the moon's light, the exposure's `nightMeterLift` stops by about -12 degrees, so the stars and
+// the disk keep their display.
+//
+// Each night share comes in over a window placed so that what it adds in half a degree is no more
+// than what the twilight loses in it. The aim: every light the dusk is judged by (the land's, the
+// sea's, the sky's, the haze's) falls as the sun sinks, rising by no more than 2 % of itself in any
+// half degree (measured in half-degree steps from +2 down to -8 degrees) and never climbing more
+// than 2 % over the level it held at any higher sun down to midnight; and the exposure, in stops of
+// gain, never falls as the sun sinks to -8 degrees. Known exceptions to the second aim, as the
+// moon's light takes over toward midnight: the sea's radiance under a clear or fair evening climbs
+// back about twofold, the far meadow's under cloudy and overcast skies about 10 to 27 %, and the
+// land's light and its illuminance 2 to 4 %. The night is art-directed, not a simulation of the
+// eye's night vision (docs/design/night.md).
+//
+// A clear twilight is not yet the night. After a clear sunset the glow holds low in the west under
+// a blue sky, falling slowly to about -9 degrees, and long before a clear sunrise the air is blue
+// and the sea a clear blue under it. So under a clear or fair sky the night's layers come in only
+// from -7 to -11 degrees after sunset, and the rising sun takes them away early, from about -12
+// degrees. The evening's window ends where the atmosphere's own twilight does: the sun's light on
 // the high air above about 10 degrees falls by three orders of magnitude from -7 to -9 (its table
 // lights the multiple scattering only where the sun reaches), and a night that came in only from
-// -11 to -14 left the upper sky black at -9 to -11 under a day's exposure. Through the evening's
-// window each of the other night layers comes in by stops (`duskIn`: the night ambient, the sky's
-// night key, the stars and the haze's and the clouds' own moonlight), from some stops under the
-// twilight's own light it adds to (the windows' `depth`) to all of
-// it at -11, easing into it over the last three degrees (the windows' `ease`); the display's night weight,
-// which keys the exposure to that light, keeps an even fade. Faded evenly in light from -7, the
-// night's layers raised the land's light 2.5 stops in the first half degree: the land rose by 0.05
-// in Oklab L and the exposure fell 2.2 stops from -7 to -7.5 degrees, where the steps before it rose
-// 0.9. By stops, the clear evening's exposure turns at -7.5, falls 1.6 to 2.1 stops each half degree
-// from -8 to -10 and lands at -11 by 1.4 and 0.5, no step on the land rises by more than 0.01 in L,
-// and the sky's falls to the night's without turning. The clouded share keeps
-// the daylight's timing for the display (its night whole by about -2.5 degrees); the exposure's
-// night comes in from the horizon to -5 and the sky's by -6 (the windows' `dusk`), and a
-// side's flip at noon or midnight moves nothing: every weight here is 0 by day and 1 by night on
-// both sides.
+// -11 to -14 left the upper sky black at -9 to -11 under a day's exposure.
 //
-// The moon is fixed in the sky (MOON, `moonDirection`): 20 degrees up on the noon meridian unless
-// set, where it stands all night, every night. The default island view's sea carries its path, and
-// its light comes in at a slant, so slopes have a lit and a shaded side and the moon's shadows run
-// long; it neither rises nor sets, so the night's composition holds while the game is played. It is the
-// night's one cool key: lighting/KeyLift.ts shades from its direction for as long as it is the
-// key, so the night keeps one shading and one level; the moon is drawn there, the sky's and the
-// haze's moonlight come from there, and the key's direction turns there over the handoff, along
-// the great circle from the sun, and holds there all night. It shows as the sun's light leaves:
-// its visibility (and so the key's moonlight) rises over the sun's first five degrees under the
-// horizon.
-// The phase (a full moon unless set) shapes only the drawn moon: its disk is lit from the phase's
-// angle round from the moon's own direction toward the west (`moonSunDir`: from behind it at a new
-// moon, from the west at the first quarter, from the front at the full), and nothing else follows
-// it (the key, the night sky's moonlit wash, the clouds' moonlight), so advancing it never darkens a
-// night.
-// The numbers chosen for the look (where the key turns to the moon, the dusk's windows and depths,
-// the ease) are the day's windows the cycle is given (look/DayLook.ts `createDayWindows`), which
-// every share's function here takes as its first argument; the exposure keys and the night sky's
-// exposure are the exposure's it is given (look/ExposureLook.ts). The sun's elevation by
-// the hour is SunPath.ts's. This file keeps the sun's direction, the moon's and the stars' places,
-// the shares' forms that read those tables, and the clock.
+// The moon's key and its sky take no window: at the moon's magnitude (SkyTrack.ts MOON_OVER_SUN)
+// the key's whole light on the land is 2.9 stops under the twilight's own at -7 degrees after
+// sunset and 2.4 under it before sunrise, and the moonlit sky's light on it 4.5 stops under, so
+// each adds to a twilight that is falling and is in whole as soon as the moon holds the key (the
+// snapshot's `moonKeyGain`).
+//
+// Through the evening's window each of the other night layers comes in by stops (`duskIn`: the
+// night ambient, the sky's night key, the stars and the haze's and the clouds' own moonlight); the
+// display's night weight, which keys the exposure to that light, keeps an even fade. Faded evenly
+// in light from -7, the night's layers raised the land's light 2.5 stops in the first half degree
+// and the exposure fell 2.2 stops from -7 to -7.5 degrees. By stops, the clear evening's exposure
+// turns at -7.5, falls 1.6 to 2.1 stops each half degree from -8 to -10 and lands at -11 by 1.4 and
+// 0.5, no step on the land rises by more than 0.01 in Oklab L, and the sky's falls to the night's
+// without turning. A side's flip (rising or setting) at noon or midnight moves nothing: every
+// weight here is 0 by day and 1 by night on both sides.
+//
+// The moon is fixed in the sky (MOON), where it stands all night, every night: the default island
+// view's sea carries its path, its light comes in at a slant, so slopes have a lit and a shaded
+// side, and the night's composition holds while the game is played. Its visibility (and so the
+// key's moonlight) rises over the sun's first five degrees under the horizon. The phase shapes only
+// the drawn moon (`moonSunDir`: lit from behind at a new moon, from the west at the first quarter,
+// from the front at the full); nothing else follows it, so advancing it never darkens a night.
+//
+// The numbers chosen for the look are the day's windows (look/DayLook.ts `createDayWindows`), which
+// every share's function here takes as its first argument.
 
-// the sun's path is the day cycle's to its readers
 export { NOON_ELEVATION, eveningHour, morningHour, sunElevationAt } from './SunPath.ts';
 
 export type DayPreset = keyof typeof DAY_PRESETS;
@@ -169,7 +139,7 @@ const WEST = new Vector3( SIN_NOON_AZIMUTH, 0, - COS_NOON_AZIMUTH );
 /** The day's presets (hours): each the hour its sun stands at its elevation, the morning's or the
  * evening's, so a preset keeps its light whatever the path's tilt (dawn and dusk 8.6 degrees under
  * the horizon, sunrise and sunset 2 up, the golden hour 26.2 up in the afternoon); noon and
- * midnight are 12 and 0. The clock starts at the golden hour. */
+ * midnight are 12 and 0. */
 export const DAY_PRESETS = {
 	'dawn': morningHour( - 8.6 ),
 	'sunrise': morningHour( 2 ),
@@ -179,8 +149,7 @@ export const DAY_PRESETS = {
 	'dusk': eveningHour( - 8.6 ),
 	'midnight': 0,
 } as const;
-/** Whether the sun at `dir` (unit, on its path) is rising: east of the meridian, before noon (the
- * haze's keys tell the morning from the evening by it: weather/HazeKeys.ts). */
+/** Whether the sun at `dir` (unit, on its path) is rising: east of the meridian, before noon. */
 export const sunRising = ( dir: Readonly<Vector3> ): boolean => dir.dot( WEST ) < 0;
 /** A share that comes in as the sun sinks through `window` ( [ whole, none ], degrees): a
  * smoothstep, exactly 0 and 1 at the ends. */
@@ -189,7 +158,6 @@ export function rampIn( elevation: number, [ whole, none ]: Span ): number {
 	return 1 - smoothstep( whole, none, elevation );
 
 }
-// a clouded sky's night by the daylight (the windows' `cloudedDaylight`)
 function fromDaylight( windows: DayWindows, daylight: number ): number {
 
 	return 1 - smoothstep( windows.cloudedDaylight[ 0 ], windows.cloudedDaylight[ 1 ], daylight );
@@ -212,9 +180,9 @@ function inStops( t: number, least: number, cloud = 0 ): number {
 }
 /** A night layer's share through the evening's `window` (degrees: all of it under the first, none
  * over the second), coming in from `depth` stops under all of it (the windows' `depth`), under a
- * clouded share `cloud` all of it: exactly none and all at the window's ends, as the smoothstep it
- * replaced, and over the night end's last degrees (the windows' `ease`) its rate falls to none (a
- * cubic in the window's place there, whose slope is the even stops' where it starts). */
+ * clouded share `cloud` all of it: exactly none and all at the window's ends, and over the night
+ * end's last degrees (the windows' `ease`) its rate falls to none (a cubic in the window's place
+ * there, whose slope is the even stops' where it starts). */
 export function duskIn( windows: DayWindows, elevation: number, window: readonly [ number, number ], depth: number, cloud = 0 ): number {
 
 	const t = across( elevation, window );
@@ -223,13 +191,12 @@ export function duskIn( windows: DayWindows, elevation: number, window: readonly
 	return inStops( t < ease ? ease * x * x * ( 2 - x ) : t, 2 ** - depth, cloud );
 
 }
-/** The display's night weight (the night keys of the look's display tables), at
- * `daylight` (the snapshot's) and the sun's `elevation` (degrees), `rising` or setting, under a
- * clouded share `cloud` (Weather.ts `cloudedShare`). Under cloud none through the afterglow, all of
- * it once the daylight has gone; a clear sky's comes in from -7 to -11 degrees after sunset and
- * leaves from -12 to -7 before sunrise (the header), evenly (a smoothstep) on both sides: it keys
- * the exposure to the light, and by stops it lagged the night's light through the evening's
- * window, the land rising by 0.06 in Oklab L. */
+/** The display's night weight (the night keys of the look's display tables), at `daylight` (the
+ * snapshot's) and the sun's `elevation` (degrees), `rising` or setting, under a clouded share
+ * `cloud` (Weather.ts `cloudedShare`). Under cloud none through the afterglow, all of it once the
+ * daylight has gone; a clear sky's comes and goes over the header's windows, evenly (a smoothstep)
+ * on both sides: it keys the exposure to the light, and by stops it lagged the night's light
+ * through the evening's window, the land rising by 0.06 in Oklab L. */
 export function displayNight( windows: DayWindows, daylight: number, elevation: number, rising: boolean, cloud: number ): number {
 
 	const night = fromDaylight( windows, daylight );
@@ -239,14 +206,12 @@ export function displayNight( windows: DayWindows, daylight: number, elevation: 
 }
 /** The exposure's night weight (look/ExposureLook.ts `keysAt`: the night key's share, and the
  * overcast night's offset by it) at the sun's `elevation` (degrees), `rising` or setting, under a
- * clouded share `cloud` (Weather.ts `cloudedShare`), over its own windows (`windows.dusk.exposure`):
- * the meter's handover to the night key is a question of the light it reads, the display's of how
- * the night looks, so each is set apart. A clear sky's comes in as the display's does; a clouded
- * one's from the horizon to -5 degrees, a smoothstep by elevation, as the deck's twilight goes
- * (its own window, `windows.dusk.exposure.clouded`). Taken by the daylight, as the display's is, it
- * came in from the horizon to about -3 degrees, and the handover from the deck's dusk keys
- * (look/Exposure.ts `cloudySunset` -2.5, `cloudyDusk` -2.9, then) to the night key (-2.57) came too
- * early for the metered light: the exposure fell while the land under the deck grew darker. */
+ * clouded share `cloud` (Weather.ts `cloudedShare`), over its own windows
+ * (`windows.dusk.exposure`): the meter's handover to the night key is a question of the light it
+ * reads, the display's of how the night looks, so each is set apart. A clear sky's comes in as the
+ * display's does; a clouded one's from the horizon to -5 degrees, a smoothstep by elevation, as the
+ * deck's twilight goes. Taken by the daylight, as the display's is, it came in too early for the
+ * metered light: the exposure fell while the land under the deck grew darker. */
 export function exposureNight( windows: DayWindows, elevation: number, rising: boolean, cloud: number ): number {
 
 	const night = rampIn( elevation, windows.dusk.exposure.clouded );
@@ -264,11 +229,8 @@ export function starNight( windows: DayWindows, daylight: number, elevation: num
 	return dusk + ( night - dusk ) * cloud;
 
 }
-/** The night key's share in the sky's light (look/SkyLook.ts `skyLight`, its one reader), at the sun's
- * `elevation` (degrees), `rising` or setting, under a clouded share `cloud`: under cloud none from
- * 2 degrees up, all of it by -6; a clear sky's comes in from -7 to -11 degrees after sunset by
- * stops (`windows.depth.sky`) and leaves from -13 to -3 before sunrise (the header). A debug page can
- * force it (`duskForce`). */
+/** The night key's share in the sky's light (look/SkyLook.ts `skyLight`, its one reader), under a
+ * clouded share `cloud`. */
 export function skyNight( windows: DayWindows, elevation: number, rising: boolean, cloud: number ): number {
 
 	const night = rampIn( elevation, windows.dusk.sky.clouded );
@@ -276,25 +238,23 @@ export function skyNight( windows: DayWindows, elevation: number, rising: boolea
 	return duskForce( 'skyNight', dawn + ( night - dawn ) * cloud );
 
 }
-/** The stars' sky: a real sky, the one seen from `latitude` degrees south at the local sidereal
- * time `sidereal` (hours), fixed. It neither turns through the night nor drifts over the year, so
- * the night's composition holds while the game is played, and its constellations stand upright as
- * seen from that latitude. 38 degrees south at 14h raises the Milky Way out of the sea in the
- * horizon view, split by the Great Rift, up to its core 43 degrees high in the east below Scorpius,
- * with Crux and Alpha Centauri high in the south, and sets the moon (MOON) on a dark part of the
- * sky, 81 degrees from the core, with no star brighter than the second magnitude within 8 degrees
- * of it. 38 degrees south is the latitude we set the island at: the stars' sky and the sun's path
- * (NOON_ELEVATION, 90 less it) share one pole, 38 degrees up on the side away from noon. Tunable on
- * debug pages (debug/Tune.ts): `sky.stars.latitude`, `sky.stars.sidereal`. */
+/** The stars' sky: a real sky, the one seen from `latitude` degrees south at the local sidereal time
+ * `sidereal` (hours), fixed. It neither turns through the night nor drifts over the year, so the
+ * night's composition holds while the game is played, and its constellations stand upright as seen
+ * from that latitude. 38 degrees south at 14h raises the Milky Way out of the sea in the horizon
+ * view, split by the Great Rift, up to its core 43 degrees high in the east below Scorpius, with
+ * Crux and Alpha Centauri high in the south, and sets the moon (MOON) on a dark part of the sky, 81
+ * degrees from the core, with no star brighter than the second magnitude within 8 degrees of it. 38
+ * degrees south is the latitude we set the island at: the stars' sky and the sun's path
+ * (NOON_ELEVATION, 90 less it) share one pole, 38 degrees up on the side away from noon. */
 export const STARS = tuneObject( { latitude: 38, sidereal: 14 }, { latitude: 'sky.stars.latitude', sidereal: 'sky.stars.sidereal' }, {
 	latitude: { min: 0, max: 90, onChange: placeStars },
 	sidereal: { min: 0, max: 24, onChange: placeStars },
 } );
-/** Where the moon stands (the header): `elevation` degrees up, at the noon meridian's azimuth
- * turned `turn` degrees (0 the noon side, 180 the pole's side, positive toward the west). At least
- * 15 degrees up: from there down the low key's floor (lighting/KeyLift.ts) would hold the shading
- * up to the end of the handoff, a small turn at no light. Tunable on debug pages (debug/Tune.ts):
- * `sky.moon.elevation`, `sky.moon.turn`. */
+/** Where the moon stands: `elevation` degrees up, at the noon meridian's azimuth turned `turn`
+ * degrees (0 the noon side, 180 the pole's side, positive toward the west). At least 15 degrees up:
+ * from there down the low key's floor (lighting/KeyLift.ts) would hold the shading up to the end of
+ * the handoff, a small turn at no light. */
 export const MOON = tuneObject( { elevation: 20, turn: 0 }, { elevation: 'sky.moon.elevation', turn: 'sky.moon.turn' }, {
 	elevation: { min: 15, max: 40, onChange: markSkyRetune },
 	turn: { min: - 180, max: 180, onChange: markSkyRetune },
@@ -315,24 +275,22 @@ export function nightAmbientAt( windows: DayWindows, elevation: number ): number
 	return rampIn( elevation, windows.dusk.ambient.clouded );
 
 }
-/** The night ambient's share under a clouded share `cloud` (the night sky's ambient in the
- * clouds and the sea, the leaves' night key, and the night that
- * takes the sward's tint under cloud away, materials/SwardTint.ts): under cloud
- * `nightAmbientAt`'s, a clear sky's in from -7 to -11 degrees after sunset by stops
- * (`windows.depth.ambient`) and out from -12 to -7 before sunrise with the display's night
- * (`displayNight`). Through a clear twilight the frame
- * keeps a day's exposure, five stops over the night's at -7 degrees: the clumps lit by -5 then
- * glowed brightest in the twilight and dimmed as the night came in. */
+/** The night ambient's share under a clouded share `cloud` (the night sky's ambient in the clouds
+ * and the sea, the leaves' night key, and the night that takes the sward's tint under cloud away,
+ * materials/SwardTint.ts): under cloud `nightAmbientAt`'s, a clear sky's over the header's windows.
+ * Through a clear twilight the frame keeps a day's exposure, five stops over the night's at -7
+ * degrees: the clumps lit by -5 then glowed brightest in the twilight and dimmed as the night came
+ * in. */
 export function nightAmbientShare( windows: DayWindows, elevation: number, rising: boolean, cloud: number ): number {
 
 	const clear = rising ? rampIn( elevation, windows.dusk.ambient.morning ) : duskIn( windows, elevation, windows.dusk.ambient.evening, windows.depth.ambient );
 	return clear + ( nightAmbientAt( windows, elevation ) - clear ) * cloud;
 
 }
-/** The night glow's share of the night (what glows by night and its local lights, set from it by
- * the scene), at the sun's `elevation` (degrees), `rising` or setting, under a clouded share `cloud`: the night ambient's
- * own form (`nightAmbientShare`) over windows of its own (`windows.dusk.nightGlow`), so the lamps keep
- * their coming in whatever the ambient's windows become. */
+/** The night glow's share of the night (what glows by night and its local lights, set from it by the
+ * scene), under a clouded share `cloud`: the night ambient's own form (`nightAmbientShare`) over
+ * windows of its own (`windows.dusk.nightGlow`), so the lamps keep their coming in whatever the
+ * ambient's windows become. */
 export function nightGlowShare( windows: DayWindows, elevation: number, rising: boolean, cloud: number ): number {
 
 	const own = windows.dusk.nightGlow;
@@ -340,10 +298,9 @@ export function nightGlowShare( windows: DayWindows, elevation: number, rising: 
 	return clear + ( rampIn( elevation, own.clouded ) - clear ) * cloud;
 
 }
-/** The clouds' own moonlight's share (Sky.ts, the clouds' `moonShare`), at the sun's `elevation`
- * (degrees), `rising` or setting, under a clouded share `cloud`: a clear evening's with the night
- * sky's own light, by stops (`windows.depth.cloudMoon`), the morning's and a clouded sky's over their
- * own windows (`windows.dusk.cloudMoon`). */
+/** The clouds' own moonlight's share (Sky.ts, the clouds' `moonShare`), under a clouded share
+ * `cloud`: a clear evening's with the night sky's own light, by stops (`windows.depth.cloudMoon`),
+ * the morning's and a clouded sky's over their own windows (`windows.dusk.cloudMoon`). */
 export function cloudMoonShare( windows: DayWindows, elevation: number, rising: boolean, cloud: number ): number {
 
 	const own = windows.dusk.cloudMoon;
@@ -353,8 +310,7 @@ export function cloudMoonShare( windows: DayWindows, elevation: number, rising: 
 }
 
 /** The dusk's shares a script can force on a debug page, to take the light of the twilight and of
- * the night apart (tools/island/dusk-grid.mjs `--split`, `--night-split`), in the order that tool puts them
- * back one at a time. The night's: `moonKey`, the moon's share of the key (SkyTrack.ts `moonGain`);
+ * the night apart (`sky.dusk.force.<name>`). The night's: `moonKey`, the moon's share of the key (SkyTrack.ts `moonGain`);
  * `moonSky`, of the moonlit sky (Sky.ts `moonSkyShare`, which the probes' sky gain mixes its moon's
  * part by: lighting/AmbientRelight.ts); `skyNight`, the sky's twilight night key (`skyNight`);
  * `nightAmbient`, the night's ambient in the sky, the clouds and the sea, the leaves'
@@ -376,7 +332,7 @@ export type DuskForce = typeof DUSK_FORCES[ number ];
 // 0 to 1 forces it to that value; the sky is baked again on a change
 const duskForces = Object.fromEntries( DUSK_FORCES.map( ( name ) => [ name, tune( `sky.dusk.force.${ name }`, - 1, { min: - 1, max: 1, onChange: markSkyRetune } ) ] ) ) as Record<DuskForce, () => number>;
 
-/** The value the share `name` is forced to on a debug page (DUSK_FORCES), or null when it is not. */
+/** The value the share `name` is forced to, or null when it is not. */
 export function duskForced( name: DuskForce ): number | null {
 
 	const value = duskForces[ name ]();
@@ -384,26 +340,9 @@ export function duskForced( name: DuskForce ): number | null {
 
 }
 
-/** The values each share took as the code made it, forced or not, since a script last cleared the
- * map: [ least, greatest ] over every call (a share some frames or readers take at other values
- * shows the range). Kept on debug pages only (`TUNE_ON`, where `__PONLAI__` exists to read it):
- * elsewhere it stays empty and a call costs nothing. tools/island/dusk-grid.mjs reads it to report the
- * shares and to skip forcing a share to the value it already has. `hazeNight` has no value of its
- * own here (`duskForced`). */
-export const duskShares = new Map<DuskForce, [ number, number ]>();
-
-/** The share `name` (DUSK_FORCES): `value` itself unless it is forced. */
 export function duskForce( name: DuskForce, value: number ): number {
 
 	if ( ! TUNE_ON ) return value;
-	const range = duskShares.get( name );
-	if ( range === undefined ) duskShares.set( name, [ value, value ] );
-	else {
-
-		range[ 0 ] = Math.min( range[ 0 ], value );
-		range[ 1 ] = Math.max( range[ 1 ], value );
-
-	}
 	return duskForced( name ) ?? value;
 
 }
@@ -452,7 +391,6 @@ function equatorialFrame(): Matrix3 {
 
 }
 
-// the stars' frame, worked out at load and again when STARS changes
 let starFrame = equatorialFrame();
 function placeStars(): void {
 
@@ -472,8 +410,7 @@ function direction( angle: number ): Vector3 {
 
 }
 
-/** The moon's fixed direction (unit, world: MOON's elevation and azimuth), into `target`. The low
- * key's lift (lighting/KeyLift.ts) reads it at every publish of the lighting. */
+/** The moon's fixed direction (unit, world: MOON's elevation and azimuth), into `target`. */
 export function moonDirection( target: Vector3 ): Vector3 {
 
 	const azimuth = NOON_AZIMUTH - MOON.turn / DEG, e = MathUtils.degToRad( MOON.elevation );
@@ -493,13 +430,9 @@ export class DayCycle {
 	private phase = 0.5;
 	private lunarDays = 29.53;
 	private completedDays = 0;
-	/** The exposure the cycle reads its base exposure and the night sky's from. */
 	readonly exposure: Exposure;
-	/** The day's windows the cycle's handoff and the night's shares read (look/DayLook.ts). */
 	readonly windows: DayWindows;
 
-	/** `exposure`: the base exposure by the sun's elevation and the night sky's (look/ExposureLook.ts);
-	 * `windows`: the day's windows (look/DayLook.ts `createDayWindows`). */
 	constructor( exposure: Exposure, windows: DayWindows, options: DayCycleOptions = {} ) {
 
 		this.exposure = exposure;
@@ -510,7 +443,7 @@ export class DayCycle {
 
 	}
 
-	/** The clock as the constructor sets it from `options` (a scene jump: no days completed). */
+	/** Also a scene jump's: no days completed. */
 	reset( options: DayCycleOptions = {} ): void {
 
 		this.hour = options.hour ?? DAY_PRESETS[ 'golden-hour' ];
@@ -560,9 +493,8 @@ export class DayCycle {
 
 		const hourAngle = ( this.currentHour - 12 ) / 24 * TAU;
 		const sunDir = direction( hourAngle );
-		// The moon stands where MOON puts it at every hour and phase (the header). Its disk is lit
-		// from the phase's angle round from its own direction toward the west: WEST made square to
-		// the moon's direction.
+		// Its disk is lit from the phase's angle round from its own direction toward the west: WEST
+		// made square to the moon's direction.
 		const moonDir = moonDirection( new Vector3() );
 		const moonWest = WEST.clone().addScaledVector( moonDir, - WEST.dot( moonDir ) ).normalize();
 		const moonSunDir = moonDir.clone().multiplyScalar( Math.cos( TAU * this.phase ) ).addScaledVector( moonWest, Math.sin( TAU * this.phase ) );
@@ -576,7 +508,6 @@ export class DayCycle {
 		// moon lighting the deck as the sun does.
 		const dusk = smoothstep( - 6, - 1, elevation );
 		const moonIllumination = ( 1 - Math.cos( TAU * this.phase ) ) * 0.5;
-		// over the sun's first five degrees under the horizon (the header)
 		const moonVisibility = smoothstep( 0, 5, - elevation );
 		// Turn along the great circle from the sun to the moon only after the sun is blocked and
 		// before the moon's key light fades in. Through the handoff the sun stands near the east or

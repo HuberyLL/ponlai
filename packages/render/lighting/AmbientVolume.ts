@@ -6,11 +6,10 @@ import { onSceneCut, renderEvent } from '../post/SceneEvents.ts';
 
 // The ambient light's probes on the GPU: the lattice's buffer and the irradiance 3D texture.
 //
-// The ambient light's probes on the GPU: the merged lattice (world/AmbientProbes.ts, merged in
-// ChunkMerge.ts, its invalid probes filled from their neighbours there) as one read-only storage
-// buffer of vec4, described by uniforms, for the relight (AmbientRelight.ts) to read; and the
-// relight's output, the probes' irradiance, as a 3D texture (`irradiance`; its layout and how a
-// material reads it: AmbientRelight.ts).
+// The merged lattice (world/AmbientProbes.ts, merged in ChunkMerge.ts, its invalid probes filled
+// from their neighbours there) as one read-only storage buffer of vec4, described by uniforms, for
+// the relight (AmbientRelight.ts) to read; and the relight's output, the probes' irradiance, as a
+// 3D texture (`irradiance`; its layout and how a material reads it: AmbientRelight.ts).
 //
 // - The buffer: PROBE_STRIDE / 4 = 20 vec4 per probe. For the coefficient i (0 .. 8, three.js's
 //   SphericalHarmonics3 order, y up) the vec4 i holds ( sky visibility, bounced r, g, b ): the
@@ -54,7 +53,6 @@ import { onSceneCut, renderEvent } from '../post/SceneEvents.ts';
 //   third shows the fill's value). Built on first show, so its pipeline exists only in an app that
 //   shows it.
 
-/** The debug view's modes. */
 export type AmbientView = 'off' | 'sky' | 'bounce' | 'irradiance';
 const MODES: Record<AmbientView, number> = { off: 0, sky: 0, bounce: 1, irradiance: 2 };
 
@@ -73,16 +71,14 @@ export class AmbientVolume {
 
 	/** the probe ( 0, 0, 0 )'s point (m) */
 	readonly origin = uniform( new THREE.Vector3() );
-	/** ( nx, ny, nz ): the box's probes per axis (whole numbers, as floats) */
 	readonly dims = uniform( new THREE.Vector3() );
 	/** the lattice's spacing (m), set from the lattice's own */
 	readonly spacing = uniform( 0 );
-	/** the probes: VEC4S vec4 each (see the header) */
+	/** VEC4S vec4 each (see the header) */
 	readonly probes;
-	/** the lamps' records: LAMP_VEC4S vec4 each (see the header) */
+	/** LAMP_VEC4S vec4 each */
 	readonly lamps;
-	/** the probes before the last change and their lamps' records, which the relight fades from (see
-	 * the header) */
+	/** the probes before the last change and their lamps' records, which the relight fades from */
 	readonly previous;
 	readonly previousLamps;
 	/** the fade's weight on the probes now (1: no fade; eased), for the relight */
@@ -90,9 +86,8 @@ export class AmbientVolume {
 	/** what the relight multiplies the lamps' records by, as the local lights multiply their sources'
 	 * intensity (LocalLights.ts `scale`: the night's strength times the gain; the frame sets it) */
 	readonly lampScale = uniform( 0 );
-	/** the relight's output, for its kernel to write (AmbientRelight.ts) */
 	readonly irradianceStore;
-	/** the relight's output, for materials to sample (filtered) or load (AmbientRelight.ts) */
+	/** the relight's output (AmbientRelight.ts), filtered */
 	readonly irradiance;
 	/** the output's storage scale at a shader (AmbientRelight.ts `storageGain`, which sets it): its
 	 * readers multiply what they read by it */
@@ -106,7 +101,6 @@ export class AmbientVolume {
 	// where it differs from the lattice
 	private previousAttribute: THREE.StorageBufferAttribute | null = null;
 	private stale: [ number, number ][] = [];
-	// the fade's progress (0 .. 1)
 	private faded = 1;
 	private readonly mode = uniform( 0 );
 	private readonly gain = uniform( SKY_GAIN );
@@ -171,7 +165,6 @@ export class AmbientVolume {
 
 	}
 
-	/** Whether the relight still fades from the probes before their last change (see the header). */
 	get fading(): boolean {
 
 		return this.faded < 1;
@@ -216,7 +209,6 @@ export class AmbientVolume {
 
 	}
 
-	/** Shows the debug view in `mode` under `parent` (built on first show). */
 	show( mode: AmbientView, parent: THREE.Object3D ): void {
 
 		if ( mode !== 'off' && ! this.view ) parent.add( this.view = this.buildView() );
@@ -227,7 +219,6 @@ export class AmbientVolume {
 
 	}
 
-	/** The lattice's description, for the diagnostics. */
 	info(): { origin: number[]; dims: number[]; spacing: number; probes: number; bytes: number } {
 
 		const { x0, y0, z0, nx, ny, nz, spacing, probes } = this.lattice;
@@ -256,7 +247,6 @@ export class AmbientVolume {
 
 	}
 
-	// The debug view (see the header): one instanced mesh of spheres over the box's probes.
 	private buildView(): THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshBasicNodeMaterial> {
 
 		const geometry = new THREE.InstancedBufferGeometry().copy( new THREE.SphereGeometry( RADIUS, 10, 6 ) as unknown as THREE.InstancedBufferGeometry );
@@ -307,7 +297,6 @@ export class AmbientVolume {
 
 }
 
-// the lattice's buffer: its probes as vec4
 function probeBuffer( lattice: AmbientLattice ): THREE.StorageBufferAttribute {
 
 	const attribute = new THREE.StorageBufferAttribute( lattice.probes, 4 );
@@ -316,7 +305,6 @@ function probeBuffer( lattice: AmbientLattice ): THREE.StorageBufferAttribute {
 
 }
 
-// a buffer of `records` lamps' records
 function lampBuffer( records: number ): THREE.StorageBufferAttribute {
 
 	const attribute = new THREE.StorageBufferAttribute( new Float32Array( records * LAMP_VEC4S * 4 ), 4 );
@@ -325,8 +313,8 @@ function lampBuffer( records: number ): THREE.StorageBufferAttribute {
 
 }
 
-// the relight's output for a lattice: ( nx + 1 ) x IRRADIANCE_SLABS ny x nz half-float texels,
-// filtered (AmbientRelight.ts)
+// for the relight's output: ( nx + 1 ) x IRRADIANCE_SLABS ny x nz half-float texels, filtered
+// (AmbientRelight.ts)
 function outputTexture( lattice: AmbientLattice ): THREE.Storage3DTexture {
 
 	const output = new THREE.Storage3DTexture( lattice.nx + 1, IRRADIANCE_SLABS * lattice.ny, Math.max( lattice.nz, 1 ) );
@@ -339,7 +327,7 @@ function outputTexture( lattice: AmbientLattice ): THREE.Storage3DTexture {
 
 }
 
-// the probes in the box (the debug view's instances; the open sea's per level follow them)
+// the probes in the box; the open sea's per level follow them
 function boxProbes( lattice: AmbientLattice ): number {
 
 	return lattice.nx * lattice.ny * lattice.nz;

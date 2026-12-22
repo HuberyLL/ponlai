@@ -42,13 +42,12 @@ export const PREVAILING_HEADING = 40;
 /** The wind a sky loads with, at rest: gentle, from the prevailing heading. */
 export const RESTING_WIND: Readonly<SkyWind> = { level: 'gentle', heading: PREVAILING_HEADING };
 
-/** The chain's two random streams: mulberry32 states, the sky's and the wind's. */
+/** Two mulberry32 states. */
 export interface ChainStreams { sky: number; wind: number }
 
 /** The render pipeline's streams at the start (Weather.ts: a load, a scene jump). */
 export const RENDER_STREAMS: Readonly<ChainStreams> = { sky: 0x5eed, wind: 0x3b1d };
 
-/** The streams of a game with seed `seed`: one per game, apart from the game's own generator. */
 export function seededStreams( seed: number ): ChainStreams {
 
 	return { sky: ( Math.imul( seed ^ 0x5eed, 0x9E3779B1 ) ^ 0x2545F491 ) | 0, wind: ( Math.imul( seed ^ 0x3b1d, 0x85EBCA6B ) ^ 0x68E31DA4 ) | 0 };
@@ -103,7 +102,6 @@ function draw( streams: ChainStreams, stream: keyof ChainStreams ): number {
 
 }
 
-// one of weighted options, for a draw in [ 0, total )
 function pick<T>( options: ReadonlyArray<readonly [ T, number ]>, at: number ): T {
 
 	for ( const [ value, weight ] of options ) {
@@ -116,18 +114,16 @@ function pick<T>( options: ReadonlyArray<readonly [ T, number ]>, at: number ): 
 
 }
 
-/** How long the sky holds before its next turn (chain units), drawn from the sky's stream. */
+/** Chain units. */
 export function drawHold( streams: ChainStreams ): number {
 
 	return DWELL.min + draw( streams, 'sky' ) * DWELL.span;
 
 }
 
-/** A turn of the chain: the sky it moves to, the front's length (chain units) and the wind it brings. */
+/** A turn of the chain; `duration` is the front's length (chain units). */
 export interface ChainTurn { to: WeatherName; duration: number; wind: SkyWind }
 
-/** The chain's next turn from the sky `from` and the wind level `level`: the sky and the front's
- * length from the sky's stream, the wind from the wind's. */
 export function drawTurn( streams: ChainStreams, from: WeatherName, level: WindLevel ): ChainTurn {
 
 	const to = pick( NEXT[ from ], draw( streams, 'sky' ) );

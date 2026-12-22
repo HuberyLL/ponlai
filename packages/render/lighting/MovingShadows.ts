@@ -13,21 +13,17 @@ type Filter = ( input: FilterInput ) => F;
 
 // The shadow map of what moves, drawn every frame over the view along the sun.
 //
-// It is read with a tent filter.
-//
 // The sun's shadow map is drawn once and redrawn only when the light changes. What moves gets a map
 // of its own along the same sun direction, drawn every frame by its pass on the frame graph
 // (`movingShadowsPass`, the frame's first), and every shadow receiver multiplies both visibilities
 // through the sun's shadow filter (`install`): the ground, the props and the moving figures
-// themselves take the shadows of all that moves. The sea's surface reads the sun's map apart from
-// that filter and multiplies this map in itself (`visibility`, ocean/Water.ts). The layer above hands over what casts (`addCaster`,
-// or its meshes on LAYER) and the heights the map spans (the constructor); a page that builds no map
-// (RenderStages.ts `createMovingShadows`) leaves the sun's filter as it is. This map is read with a
-// 5 x 5 texel tent made of nine bilinear comparisons (`tentVisibility`; Castaño's PCF weights,
-// "Shadow Mapping Summary - Part 1", 2013), each a 2 x 2 footprint gathered with a comparison
-// (textureGatherCompare): only what moves casts into it, so it needs no receiver plane. Under a low
-// key the sun's map is drawn along the key's lifted direction (SunShadow.ts, KeyLift.ts), and so is
-// this one (`along`).
+// themselves take the shadows of all that moves. The layer above hands over what casts
+// (`addCaster`, or its meshes on LAYER) and the heights the map spans (the constructor); a page
+// that builds no map (RenderStages.ts `createMovingShadows`) leaves the sun's filter as it is. This
+// map is read with a 5 x 5 texel tent of nine bilinear comparisons (`tentVisibility`), each a 2 x 2
+// footprint gathered with a comparison (textureGatherCompare): only what moves casts into it, so it
+// needs no receiver plane. Under a low key the sun's map is drawn along the key's lifted direction
+// (SunShadow.ts, KeyLift.ts), and so is this one (`along`).
 // - The map covers the ground the camera sees (`fit`, LightMapFit.ts): where the view's rays cross
 //   the heights from `low` to `high`, at most FAR from the camera, across the light. Its span is
 //   rounded up to a quarter of an octave and its centre to whole texels, so a still view draws the
@@ -46,8 +42,9 @@ const NDC_TO_TEXTURE = new THREE.Matrix4().set(
 	0, 0, 0, 1,
 );
 
-// A 5 x 5 texel tent from nine bilinear comparisons: per axis three taps whose bilinear weights
-// and offsets add up to the tent's five texel weights at any sub-texel position s (Castaño).
+// A 5 x 5 texel tent from nine bilinear comparisons: per axis three taps whose bilinear weights and
+// offsets add up to the tent's five texel weights at any sub-texel position s (Castaño, "Shadow
+// Mapping Summary - Part 1", 2013).
 function tentVisibility( depth: THREE.DepthTexture, coordinate: V3, size: F ): F {
 
 	const texel = float( 1 ).div( size );
@@ -98,7 +95,6 @@ export interface MovingShadowsOptions {
 
 export class MovingShadows {
 
-	// meshes that cast into this map render on this layer as well as the default one
 	static readonly LAYER = 5;
 	readonly camera = new THREE.OrthographicCamera();
 	readonly target: THREE.RenderTarget;
@@ -111,7 +107,6 @@ export class MovingShadows {
 	// sun shadow coordinates -> this map's coordinates (read by the debug handles' tools)
 	readonly toLocal = uniform( new THREE.Matrix4() );
 	private readonly material = new THREE.MeshBasicNodeMaterial();
-	// the casters drawn with their own depth material (`addCaster`)
 	private readonly casters = new THREE.Scene();
 	private readonly sunToTexture = new THREE.Matrix4();
 	private readonly localToTexture = new THREE.Matrix4();
@@ -176,7 +171,6 @@ export class MovingShadows {
 
 	}
 
-	/** Multiply this map into the sun's existing shadow filter. */
 	install( sun: THREE.DirectionalLight ): void {
 
 		const shadow = sun.shadow as unknown as { filterNode: Filter };
@@ -224,8 +218,7 @@ export class MovingShadows {
 
 	}
 
-	/** A caster drawn with its own depth material, whose vertex stage places it (the header): it
-	 * joins the map's own scene, on the map's layer. */
+	/** A caster drawn with its own depth material (the header). */
 	addCaster( mesh: THREE.Mesh ): void {
 
 		mesh.layers.set( MovingShadows.LAYER );
@@ -240,8 +233,6 @@ export class MovingShadows {
 
 	}
 
-	/** Fit the map to the ground `view` sees and draw the depth of what moves from the sun (the
-	 * graph's pass, `movingShadowsPass`). */
 	update( renderer: THREE.WebGPURenderer, scene: THREE.Scene, sun: THREE.DirectionalLight, view: THREE.Camera ): void {
 
 		if ( this.size === 0 ) {
@@ -294,8 +285,7 @@ export class MovingShadows {
 
 	}
 
-	// Fits the map's camera to the ground `view` sees (the header), looking down `L`, the direction
-	// toward the light.
+	// `L`: the direction toward the light.
 	private fit( view: THREE.Camera, L: THREE.Vector3 ): void {
 
 		const fitter = this.fitter, low = this.low, high = this.high;
@@ -305,7 +295,6 @@ export class MovingShadows {
 		for ( const v of VIEW ) {
 
 			_ray.set( v.x, v.y, 0.5 ).unproject( view ).sub( _o ).normalize();
-			// the stretch of the ray between `low` and `high`, at most FAR from the camera
 			const t = ( y: number ) => ( y - _o.y ) / _ray.y;
 			const ts = t( low ), tp = t( high );
 			const ta = Math.max( Math.min( ts, tp ), 0 ), tb = Math.min( Math.max( ts, tp ), FAR );

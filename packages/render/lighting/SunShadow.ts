@@ -100,37 +100,37 @@ type FilterInput = { shadowCoord: V3 };
 // clock then: a paused page holds the wind, so every redraw draws the same map and it still settles.
 // A change of the flag redraws from scratch on the next update.
 const STEP = THREE.MathUtils.degToRad( 0.2 );
-// how far closed solids' cast depth is pushed away from the light (m), see above
+// how far closed solids' cast depth is pushed away from the light (m)
 const FRONT_PUSH = 0.03;
-// A larger turn in one frame is a cut (a new hour, preset or manual sun): redraw without history.
+// A larger turn in one frame is a cut: redraw without history.
 const CUT = THREE.MathUtils.degToRad( 1 );
 const PREVIOUS = 0, CURRENT = 1;
 // The receivers' normal offset (`offsetCoordinate`), in the current map's texels: `near` at the
-// eye, `far` from `depth` metres of view depth on (`depth` the island camera's middle distance).
-// It is what keeps a lit plane out of its own shadow under the filter's hardware comparisons
+// eye, `far` from `depth` metres of view depth on (`depth` the island camera's middle distance). It
+// is what keeps a lit plane out of its own shadow under the filter's hardware comparisons
 // (SolarShadow.ts): a bilinear comparison tests its footprint's four texels at one depth, and a
-// texel up to one texel away along each axis sits higher on a plane lit at elevation e by up to
-// cot e * ( |cos a| + |sin a| ) texels (a the plane's direction across the map), while an offset of
-// d texels along the normal clears d / sin e. Both meet at d = cos e * ( |cos a| + |sin a| ), at
-// most cos e * 1.41: 1.4 texels, about 3 cm in a clear noon's map (45 m over 2048 texels). Measured
-// on the ramp probe (verifySolarShadowRamp, sun 32 and 10 degrees up): a clear plane kept 1 at every
-// phase with 1.4, but fell to 0.93 at 32 degrees and 0.80 at 10 with the former 0.55 (1.2 cm).
-// A caster nearer its receiver than this clears is not resolved by the map: the screen-space
-// shadow draws those contacts. `far` keeps the same floor, since the footprint's rise is the same
-// in texels at any distance. Vegetation turns the offset toward the light by
-// clamp( VEGETATION_FLIP * N.L, -1, 1 ): a leaf lit from behind looks up its shadow from its
-// sunlit side, not from inside its own depth, which left lit specks on backlit foliage (tunable,
-// `lighting.sunShadow.vegetationFlip`, a uniform). By the bound above, a face at incidence cosine c
-// needs at least sqrt( 1 - c^2 ) of the offset, which clamp( k c ) gives for c >= 1 / sqrt( 1 + k^2 ):
-// a band of grazing leaves about 1 / k wide still looks its shadow up too near itself. Measured on
-// paused captures of a bamboo crown, lit from in front and from behind, under a clear noon and a
-// clear golden hour, against the sign's limit (k = 10^4): the share of foliage pixels more than 8
-// levels off falls about as 1 / k (golden hour from behind, the worst: 0.585 % at 4, 0.046 % at 24,
-// 0.018 % at 48; the noon views settle by 3). At 48 the isolated specks (at most 4 pixels, more than
-// 8 levels off) come to about 1 in 10^4 foliage pixels at worst: 1.07 from behind in the golden
-// hour, against 24 at 4, with 0.82 at 64 gaining little; 0.12 from in front; none at noon. It pushes
-// no lit leaf into shadow: from 4 to 48 the mean of the brightest tenth of the backlit crown's
-// foliage moves under 0.05 % (the specks it loses), the front-lit crowns' under 0.01 %.
+// texel up to one texel away along each axis sits higher on a plane lit at elevation e by up to cot
+// e * ( |cos a| + |sin a| ) texels (a the plane's direction across the map), while an offset of d
+// texels along the normal clears d / sin e. Both meet at d = cos e * ( |cos a| + |sin a| ), at most
+// cos e * 1.41: 1.4 texels, about 3 cm in a clear noon's map (45 m over 2048 texels). Measured on
+// the ramp probe (verifySolarShadowRamp, sun 32 and 10 degrees up): a clear plane kept 1 at every
+// phase with 1.4, but fell to 0.93 at 32 degrees and 0.80 at 10 with 0.55 (1.2 cm). A caster nearer
+// its receiver than this clears is not resolved by the map: the screen-space shadow draws those
+// contacts. `far` keeps the same floor, since the footprint's rise is the same in texels at any
+// distance. Vegetation turns the offset toward the light by clamp( VEGETATION_FLIP * N.L, -1, 1 ):
+// a leaf lit from behind looks up its shadow from its sunlit side, not from inside its own depth,
+// which left lit specks on backlit foliage (tunable, `lighting.sunShadow.vegetationFlip`, a
+// uniform). By the bound above, a face at incidence cosine c needs at least sqrt( 1 - c^2 ) of the
+// offset, which clamp( k c ) gives for c >= 1 / sqrt( 1 + k^2 ): a band of grazing leaves about 1 /
+// k wide still looks its shadow up too near itself. Measured on paused captures of a bamboo crown,
+// lit from in front and from behind, under a clear noon and a clear golden hour, against the sign's
+// limit (k = 10^4): the share of foliage pixels more than 8 levels off falls about as 1 / k (golden
+// hour from behind, the worst: 0.585 % at 4, 0.046 % at 24, 0.018 % at 48; the noon views settle by
+// 3). At 48 the isolated specks (at most 4 pixels, more than 8 levels off) come to about 1 in 10^4
+// foliage pixels at worst: 1.07 from behind in the golden hour, against 24 at 4, with 0.82 at 64
+// gaining little; 0.12 from in front; none at noon. It pushes no lit leaf into shadow: from 4 to 48
+// the mean of the brightest tenth of the backlit crown's foliage moves under 0.05 % (the specks it
+// loses), the front-lit crowns' under 0.01 %.
 export const NORMAL_OFFSET = { near: 1.4, far: 1.4, depth: 100 };
 const VEGETATION_FLIP = /*@__PURE__*/ tuneUniform( 'lighting.sunShadow.vegetationFlip', 48, { min: 1, max: 128, scale: 'log' } );
 // The caster-depth grid (nearestCasterDepth): light-space cells per side of each map, world cells
@@ -183,29 +183,23 @@ export class SunShadow {
 	readonly direction = uniform( new THREE.Vector3( 0, 1, 0 ) );
 	private readonly sun: THREE.DirectionalLight;
 	// Both maps share one array texture (previous, current), so a receiver binds one texture.
-	// three's own map is only the raster each step is drawn into. A render target owns the array,
-	// though nothing draws into it: a depth texture without one is taken for a multisampled
-	// attachment of the main pass.
+	// three's own map is never drawn: each redraw goes into the array. A render target owns it: a
+	// depth texture without one is taken for a multisampled attachment of the main pass.
 	private readonly maps: THREE.RenderTarget;
 	private readonly depth: THREE.TextureNode;
 	private readonly casters = new THREE.Box3();
-	// materials of closed solids, cast by their front faces (see the header)
 	private readonly frontCasters = new Set<THREE.Material>();
-	// their cast depth, pushed FRONT_PUSH away from the light (world space, set at each draw)
+	// world space, set at each draw
 	private readonly frontPush = uniform( new THREE.Vector3() );
 	private readonly drawn = new THREE.Vector3();
 	private readonly bias: number;
 	private readonly floor: number;
 	private readonly margin: number;
-	// the light's turn between redraws (radians)
 	step = STEP;
 	private hasPrevious = false;
 	private cut = true;
-	// Whether the casters' passes into the map have their pipelines (see the header).
 	private casterPipelines: 'none' | 'compiling' | 'ready' = 'none';
-	/** Whether the plants cast their swayed pose, the map redrawn every frame (the tier's
-	 * `shadowWind`, applied on a running page too), or their rest pose with the stepped redraws (see
-	 * the header). `flags.shadowWind`, when set, overrides it. */
+	/** See the header. `flags.shadowWind`, when set, overrides it. */
 	swaying = true;
 	/** Maps drawn since the page loaded (the settled signal's signature, post/Settled.ts; the dynamic
 	 * resolution leaves frames with periodic work out of its quantiles). */
@@ -226,7 +220,6 @@ export class SunShadow {
 	// A receiver asked for the grid since the last projection: project both halves on the next
 	// update, whether or not the map is redrawn then (a paused clock may never redraw it).
 	private gridDirty = false;
-	// world-space caster columns: per WORLD_CELLS cell, the lowest and highest caster point
 	private columns: { x0: number; z0: number; cell: number; nx: number; nz: number; low: Float32Array; high: Float32Array } | null = null;
 	// meshes whose columns came with them (setCasters): folded in rather than walked
 	private given: ReadonlyMap<THREE.Object3D, CasterColumns> = new Map();
@@ -250,25 +243,19 @@ export class SunShadow {
 
 	}
 
-	/** Install the blended filter on the sun's shadow; receivers built afterwards use it. */
+	/** Receivers built afterwards use it. */
 	install(): void {
 
 		const filter = Fn( ( { shadowCoord: unbiased }: FilterInput, builder: THREE.NodeBuilder ) => {
 
 			const material = builder.material as THREE.Material | null;
-			// A receiver that brings its own visibility takes it in place of the filter.
 			const own = material?.userData.sunVisibility as F | undefined;
 			if ( own ) return own;
 			const shadowCoord = this.offsetCoordinate( unbiased, material?.userData.vegetation === true );
-			// Vegetation is told by its tag (vegetation/Coverage.ts `markVegetation`).
 			const visibility = this.surfaceVisibility( shadowCoord, material?.userData.sunSpread as F | undefined );
-			// A receiver's own shadow on top of the map's (the meadow's blades: their screen-space
-			// shadows, post/MeadowShadows.ts; they and the ground under and beside them: the meadow's
-			// layer, MeadowLayer.ts `meadowLayerLight`), or the whole scene's screen-space shadow at its
-			// pixel for one marked for it (`receiveScreenShadow`: the bamboo, the yunpeng)
+			// a receiver's own shadow, or the whole scene's screen-space shadow (see the header)
 			const shade = ( material?.userData.sunOcclusion as F | undefined ) ?? ( material?.userData.screenShadow === true ? screenShadowAt() : undefined );
 			const seen = shade ? visibility.mul( shade ) : visibility;
-			// the light a shaded leaf takes through the leaves over it (`userData.keyThrough`)
 			return material?.userData.keyThrough === true ? seen.add( leafThrough.mul( float( 1 ).sub( seen ) ) ) : seen;
 
 		} );
@@ -278,8 +265,8 @@ export class SunShadow {
 	}
 
 	/** A receiver's coordinate in the current map moved along its normal by the normal offset
-	 * (NORMAL_OFFSET, in texels, growing with view depth), the normal turned toward the light for
-	 * vegetation. three's own normal bias stays 0 (RenderStages.ts `createLight`): this one replaces it. */
+	 * (NORMAL_OFFSET). three's own normal bias stays 0 (RenderStages.ts `createLight`): this one
+	 * replaces it. */
 	offsetCoordinate( coordinate: V3, vegetation: boolean ): V3 {
 
 		const texel = max( this.span.x.div( this.mapSize.x ), this.span.y.div( this.mapSize.y ) );
@@ -290,7 +277,6 @@ export class SunShadow {
 
 	}
 
-	/** The previous map's coordinate for a coordinate in the current map (both orthographic). */
 	previousCoordinateNode( coordinate: V3 ): V3 {
 
 		return this.toPrevious.mul( vec4( coordinate, 1 ) ).xyz;
@@ -298,8 +284,8 @@ export class SunShadow {
 	}
 
 	/** A surface's visibility from its coordinate in the current map (three's shadow coordinate).
-	 * Both maps keep the same filter, so the cross-fade between them stays continuous. `spread`: the
-	 * radius (m) the penumbra widens by (a receiver under the water, `userData.sunSpread`). */
+	 * `spread`: the radius (m) the penumbra widens by (a receiver under the water,
+	 * `userData.sunSpread`). */
 	surfaceVisibility( coordinate: V3, spread?: F ): F {
 
 		const texel = max( this.span.x.div( this.mapSize.x ), this.span.y.div( this.mapSize.y ) );
@@ -352,12 +338,12 @@ export class SunShadow {
 
 	}
 
-	/** World-space bounds of everything that casts into this map (static). Only their part
-	 * above the floor can shade a receiver of this map. `columns` gives meshes' caster columns
-	 * made off the main thread (the chunks', ChunkDerived.ts: world space, for meshes drawn with an
-	 * identity world matrix); the caster-depth grid folds them in instead of walking those meshes'
-	 * vertices, and walks every other caster as before. Without it the columns given last stay
-	 * (a prop that grows the box keeps them). */
+	/** World-space bounds of everything that casts into this map (static). Only their part above the
+	 * floor can shade a receiver of this map. `columns` gives meshes' caster columns made off the
+	 * main thread (the chunks', ChunkDerived.ts: world space, for meshes drawn with an identity
+	 * world matrix); the caster-depth grid folds them in instead of walking those meshes' vertices,
+	 * and walks every other caster. Without it the columns given last stay (a prop that grows the
+	 * box keeps them). */
 	setCasters( box: THREE.Box3, columns?: ReadonlyMap<THREE.Object3D, CasterColumns> ): void {
 
 		if ( columns ) this.given = columns;
@@ -392,7 +378,7 @@ export class SunShadow {
 			if ( ( object as THREE.Mesh ).isMesh && object.castShadow ) meshes.push( object as THREE.Mesh );
 
 		} );
-		// one caster at a time, as a frame draws them (see main.ts on the game's props)
+		// one caster at a time, as a frame draws them
 		const compile = ( mesh: THREE.Mesh ): Promise<void> => {
 
 			// three's shadow material (ShadowBaseNode), as the draw leaves it for this caster
@@ -439,9 +425,8 @@ export class SunShadow {
 
 	}
 
-	/** Sets the map's side in texels (the tier's `sunShadowMap`, Quality.ts): three's shadow pass draws
-	 * at the new size. True when the size changed, which the caller redraws from scratch
-	 * (`invalidate`, with what reads the map). */
+	/** Sets the map's side in texels (the tier's `sunShadowMap`, Quality.ts). True when the size
+	 * changed, which the caller redraws from scratch (`invalidate`, with what reads the map). */
 	setMapSize( size: number ): boolean {
 
 		if ( this.sun.shadow.mapSize.x === size ) return false;
@@ -475,7 +460,6 @@ export class SunShadow {
 		}
 		if ( this.casterPipelines !== 'ready' ) {
 
-			// the map's first redraw, its pipelines compiled first (see the header)
 			if ( this.casterPipelines === 'none' ) {
 
 				this.casterPipelines = 'compiling';
@@ -564,13 +548,12 @@ export class SunShadow {
 
 	}
 
-	// The array at the light's map size: three's own map, never drawn, keeps its first size.
 	private sizeArray( renderer: THREE.WebGPURenderer ): void {
 
 		const { width, height } = this.sun.shadow.mapSize;
 		if ( this.maps.width === width && this.maps.height === height ) return;
-		// a new map size (the menu's shadow map, applied live): setSize disposes the array but sizes
-		// only colour layers, and three sizes a target without them from its depth texture
+		// setSize disposes the array but sizes only colour layers, and three sizes a target without
+		// them from its depth texture
 		this.maps.setSize( width, height, 2 );
 		const image = this.maps.depthTexture!.image as { width: number; height: number };
 		image.width = width;
@@ -579,10 +562,7 @@ export class SunShadow {
 
 	}
 
-	// The map, fitted to the casters for `keyDir` and drawn along it (the light stands there for
-	// the draw: see the header), straight into the current step's layer of the array the receivers
-	// read, never into three's map and across; the first draw, which compiles the casters'
-	// pipelines, too, as three keys a draw's objects on its target and layer.
+	// The light stands along `keyDir` for the draw (see the header).
 	private render( renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.Camera, node: ShadowRenderer, keyDir: THREE.Vector3 ): void {
 
 		// (a light already along it stays as it is, so an unlifted key's map is the light's own bit for bit)
@@ -591,7 +571,6 @@ export class SunShadow {
 		this.lightPosition.copy( sun.position );
 		if ( moved ) sun.position.copy( keyDir ).normalize().multiplyScalar( along.length() ).add( sun.target.position );
 		this.fit( renderer, keyDir );
-		// closed solids cast their front faces into this map alone (see the header)
 		const sides = new Map( [ ...this.frontCasters ].map( ( material ) => [ material, material.shadowSide ] ) );
 		for ( const material of this.frontCasters ) material.shadowSide = THREE.FrontSide;
 		this.frontPush.value.copy( keyDir ).normalize().multiplyScalar( - FRONT_PUSH );

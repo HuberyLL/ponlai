@@ -5,8 +5,8 @@ type F = THREE.Node<'float'>;
 
 // The vegetation's level of detail by distance: the rule every plant kind thins by.
 //
-// It covers a plant kind drawn as instances with `thin` (PlantInstances.ts and THIN below), and in
-// its form for strips the meadow's blades (the island's world/Grass.ts THIN_BLADES).
+// It covers a plant kind drawn as instances with `thin` (PlantInstances.ts), and in its form for
+// strips the meadow's blades (the island's world/Grass.ts THIN_BLADES).
 //
 // Rules:
 // - Beyond a reference distance a record keeps the share ( reference / distance )^2 of the parts it
@@ -35,7 +35,6 @@ export function screenShare( distance: number, reference: number ): number {
 
 }
 
-/** `screenShare` as a node, for the vertex stage and the cull's kernels alike. */
 export const screenShareNode = Fn( ( [ distance, reference ]: [ F, F ] ) => {
 
 	const r = reference.div( max( distance, float( 1e-3 ) ) );
@@ -72,7 +71,7 @@ export function switchScale( projectionY: number ): number {
 let detail = 1;
 export const detailDistance = uniform( 1 );
 
-/** Sets the detail distance (a share of the design's, above 0), on a running page too. */
+/** Sets the detail distance (a share of the design's, above 0). */
 export function setDetailDistance( share: number ): void {
 
 	if ( ! ( share > 0 ) ) throw new RangeError( `Lod: a detail distance of ${ share }` );
@@ -97,7 +96,6 @@ export function viewSwitchScale( camera: THREE.Camera ): number {
  * meadow in tidewater, whose thinning this is, widens its blades at most 3.5 times). */
 export const THIN = { fade: 0.25, least: 0.25 } as const;
 
-/** A thinning kind's share at `distance` past the reference distance `reference` (THIN). */
 export const thinShareNode = ( distance: F, reference: F ): F => max( screenShareNode( distance, reference ), float( THIN.least ) );
 
 /** The far level's share in the switch's band, 0 at `start` (m) and 1 at ( 1 + band ) start, as

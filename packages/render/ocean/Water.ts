@@ -47,46 +47,44 @@ import { MIRROR_SCALE, type MirrorContent, type MirrorRead } from './SeaMirror.t
 //   - the normal from the cascades' slopes over their horizontal stretch (WaterSurface), with
 //     near-field capillary ripples (in the reflection and the glint, not the refraction), the rocky
 //     shore's reflected wave and the rain's rings
-//   - the grid's rise and fall held under the depth-limited wave (`BREAKING`): in water d deep no
-//     wave stands higher than 0.78 d, so its crest and trough stay within 0.39 d of the still level
-//     and the water's edge on a beach stays at the still waterline, where the waves run out
-//     (ShoreWaves.ts, Surf.ts); the grid's cells, a metre and a half wide by
-//     the island, drew the edge where the cell's slope met the sand instead, a crest's cell running
-//     a metre up the beach and a trough's baring the sand under the still level
+//   - the grid's rise and fall held under the depth-limited wave (`BREAKING`), so the water's edge
+//     on a beach stays at the still waterline, where the waves run out (ShoreWaves.ts, Surf.ts);
+//     the grid's cells, a metre and a half wide by the island, drew the edge where the cell's slope
+//     met the sand instead, a crest's cell running a metre up the beach and a trough's baring the
+//     sand under the still level
 //   - the sea's large-scale detail in world space (SeaDetail): gusts roughen the short waves the
 //     pixel cannot resolve and the near ripples, slicks smooth them, gusts and windrows add whitecaps;
 //     around the island the gusts are the meadow's, read in the vertex stage
 //   - the key reaching the surface: the sun or the moon through the clouds, which every term takes
-//     whole (the glint only the direct beam, without the light the cloud scatters on through, which is
-//     diffuse and makes no mirror image of the key: Sky.ts `cloudDirectVisibility`), and through the
-//     sun shadow's maps, read once, in the vertex stage, over a disc some
-//     metres wide (`vKeyShadow`, SunShadow `discVisibility`), which each term takes by what it is
-//     (the constants at `SHADOW_SOFT_RADIUS`): the glint, the meter and a storm's foam whole
-//     (`sunLight`), the foam raised (`foamLight`), the water body in part (`bodyLight`), and the
-//     floor keeps its own sharp shadow. The shadow map of what moves (the birds, the figures: render's
-//     lighting/MovingShadows.ts) is read sharp, at the displaced surface in the fragment stage, and
-//     multiplied into the soft read (`keyShadow`): its casters are a metre or less across, which a
-//     disc metres wide read at the grid's vertices, some two metres apart, does not resolve, and
-//     without it a bird over water deeper than its floor shows cast no shadow at all; the moon's glint is grey (`keyChroma`), so its path on the
-//     sea stays pale rather than a sheet of the moon's saturated blue, which the water body keeps.
-//     The sea's key is the land's (Sky.ts `seaKeyVisibility`): the sky's
-//     (shared.sunColor) through the clouds' own transmittance over the land's floor, the cumulus'
-//     and under a closed deck the deck's floor with its gain, the air's. The sunlight the deck
-//     passes down reaches the sea's surface as it reaches the land, so the water body, its
-//     foam, the floor seen through it (the light under the water) and the sea the ambient light
-//     bounces are lit by one key, and the floor enters ahead of the surface, taking the key's share
-//     into the water, its refraction and its path down the column as the key does. The glint keeps
-//     the direct beam alone: under a deck that lets almost none of it through, the soft sheen
-//     toward the sun is the sky's reflection (the deck's glow about the sun's place is drawn in the
-//     sky), not a glitter road. The surface's metering illuminance is a share of what a white card
-//     laid level at the point would meter (the sky's upper hemisphere and the key by its shadow and
-//     clouds, no reflection, refraction, body nor foam): clear water sends back little diffuse
-//     light, and yet it is read as bright water, not a black hole, in the exposure's image. The
-//     key's cosine in it is the one level ground takes (the lifted key's: KeyLift.ts), so under one
-//     key the sea's sunlit term and the ground's are metered alike, and a low sun's sea is not a
-//     dark hole in the meter at dusk and dawn; reflection and refraction enter the colour only. The
-//     meter follows the lighting state: the sea's share of a frame moves the exposure the same way
-//     under every sky, and by less than when the sea metered as open ground
+//     whole (the glint only the direct beam, without the light the cloud scatters on through, which
+//     is diffuse and makes no mirror image of the key: Sky.ts `cloudDirectVisibility`), and through
+//     the sun shadow's maps, read once, in the vertex stage, over a disc some metres wide
+//     (`vKeyShadow`, SunShadow `discVisibility`), which each term takes by what it is (the
+//     constants at `SHADOW_SOFT_RADIUS`). The shadow map of what moves (the birds, the figures:
+//     render's lighting/MovingShadows.ts) is read sharp, at the displaced surface in the fragment
+//     stage, and multiplied into the soft read (`keyShadow`): its casters are a metre or less
+//     across, which a disc metres wide read at the grid's vertices, some two metres apart, does not
+//     resolve, and without it a bird over water deeper than its floor shows cast no shadow at all;
+//     the moon's glint is grey (`keyChroma`), so its path on the sea stays pale rather than a sheet
+//     of the moon's saturated blue, which the water body keeps. The sea's key is the land's (Sky.ts
+//     `seaKeyVisibility`): the sky's (shared.sunColor) through the clouds' own transmittance over
+//     the land's floor, the cumulus' and under a closed deck the deck's floor with its gain, the
+//     air's. The sunlight the deck passes down reaches the sea's surface as it reaches the land, so
+//     the water body, its foam, the floor seen through it (the light under the water) and the sea
+//     the ambient light bounces are lit by one key, and the floor enters ahead of the surface,
+//     taking the key's share into the water, its refraction and its path down the column as the key
+//     does. The glint keeps the direct beam alone: under a deck that lets almost none of it
+//     through, the soft sheen toward the sun is the sky's reflection (the deck's glow about the
+//     sun's place is drawn in the sky), not a glitter road. The surface's metering illuminance is a
+//     share of what a white card laid level at the point would meter (the sky's upper hemisphere
+//     and the key by its shadow and clouds, no reflection, refraction, body nor foam): clear water
+//     sends back little diffuse light, and yet it is read as bright water, not a black hole, in the
+//     exposure's image. The key's cosine in it is the one level ground takes (the lifted key's:
+//     KeyLift.ts), so under one key the sea's sunlit term and the ground's are metered alike, and a
+//     low sun's sea is not a dark hole in the meter at dusk and dawn; reflection and refraction
+//     enter the colour only. The meter follows the lighting state: the sea's share of a frame moves
+//     the exposure the same way under every sky, and by less than when the sea metered as open
+//     ground
 //   - one distribution of the slopes no pixel resolves, which every term below that depends on them
 //     reads: a Gaussian about the pixel's resolved normal, its variance what the cascades' filtered
 //     reads leave out at the pixel's footprint (a table built from the spectrum, UnresolvedSlopes.ts),
@@ -98,35 +96,28 @@ import { MIRROR_SCALE, type MirrorContent, type MirrorRead } from './SeaMirror.t
 //   - exact dielectric Fresnel, its mean over those slopes (a mirror's grazing reflectance is too
 //     much for a sheet of small facets turned every way): the facets the eye sees turn toward it,
 //     and other waves stop part of their reflected rays (Smith's shadowing), all from the slopes'
-//     spread along the view (`REFLECTION_LOBE`); it scales
-//     the pixel's own Fresnel, so the waves the pixel does resolve keep their relief; the sky
-//     reflected over a lobe as wide as those slopes, lifted by the same facets' tilt toward the
-//     higher sky, its share under the horizon darkened toward the horizon's colour, and by the
-//     view's elevation (`REFLECTION_BAND`) a low sun's lift of the sky's light (shared.ts
-//     `skyLift`), so the far sea keeps the band it mirrors, never brighter than the sky over the
-//     horizon (the lobe, the horizon's level and its darkening are means over what no pixel
-//     resolves, the slopes and the waves' occlusion, not a grade of the sky's colour); by night the
-//     far sea's reflection comes, with the distance, to the night sky as the dome draws it
-//     (SEEN_SKY: the dome's night sky stands below the light it sheds, which the bake holds); the
-//     Fresnel and the sky's lobe read the distribution before the waves' damping, so a lee stands
-//     level with the sea round it in the reflection, never a pale tongue of a mirror's reflectance;
-//     the sky and what stands above the sea come from the sea's mirror (SeaMirror.ts), read along
-//     the lobe's direction at the level its width gives, the panorama taking the sky where the
-//     lobe is too wide for the mirror or leaves its image
+//     spread along the view (`REFLECTION_LOBE`); it scales the pixel's own Fresnel, so the waves
+//     the pixel does resolve keep their relief; the sky reflected over a lobe as wide as those
+//     slopes, lifted by the same facets' tilt toward the higher sky, its share under the horizon
+//     darkened toward the horizon's colour, and by the view's elevation a low sun's lift of the
+//     sky's light (`REFLECTION_BAND`) (the lobe, the horizon's level and its darkening are means
+//     over what no pixel resolves, the slopes and the waves' occlusion, not a grade of the sky's
+//     colour); by night the far sea's reflection comes, with the distance, to the night sky as the
+//     dome draws it (`SEEN_SKY`); the Fresnel and the sky's lobe read the distribution before the
+//     waves' damping, so a lee stands level with the sea round it in the reflection, never a pale
+//     tongue of a mirror's reflectance; the sky and what stands above the sea come from the sea's
+//     mirror (SeaMirror.ts), read along the lobe's direction at the level its width gives, the
+//     panorama taking the sky where the lobe is too wide for the mirror or leaves its image
 //   - the key's specular: the sun's Beckmann lobe of the base roughness and the same distribution,
 //     damped as the waves are (in a lee, at the waterline and by the rock the fine waves are damped
 //     and the slopes under the pixel with them, so the glints narrow there; its mean square slope
-//     over both axes is Beckmann's alpha^2 itself), with Beckmann's Smith
-//     shadowing (Walter et al. 2007's rational form), and no ceiling but half float's: a glint is
-//     some 1e5 times the sky, and the display chain takes it from there; the moon's, the same
-//     Gaussian lobe of twice a smaller share of those slopes, with GGX's visibility, under a fixed
-//     ceiling (`MOON_KNEE`), so its field stands broken on the dark sea (values set for the moon)
+//     over both axes is Beckmann's alpha^2 itself), with Beckmann's Smith shadowing (Walter et al.
+//     2007's rational form), and no ceiling but half float's: a glint is some 1e5 times the sky,
+//     and the display chain takes it from there; the moon's, the same Gaussian lobe of twice a
+//     smaller share of those slopes, with GGX's visibility, under a fixed ceiling (`MOON_KNEE`)
 //   - refraction: the waves' disturbance of what lies straight behind, not the full refraction of a
-//     flat sea (WAVE_REFRACTION): the opaque image read where the view ray refracted through the
-//     waves (the surface without the near ripples) ends, less where the ray refracted through a
-//     level sea ends, both followed down to the depth of water behind the pixel; a level sea reads
-//     straight behind. Everything under the sea, the floor and what lies or swims on it, is shown
-//     by the one rule
+//     flat sea (`WAVE_REFRACTION`). Everything under the sea, the floor and what lies or swims on
+//     it, is shown by the one rule
 //   - the water body: Lee et al.'s semi-analytic shallow-water model along the refracted view to
 //     the point read (`WATER_BODY`), for Case 1 water's absorption and backscattering (shared.ts
 //     `sigA`, `bb`): the floor seen through the column, and the deep water's reflectance under the
@@ -134,13 +125,10 @@ import { MIRROR_SCALE, type MirrorContent, type MirrorRead } from './SeaMirror.t
 //     area, so the body dims as the sun sinks) and under the sky (through the surface at the sky's
 //     diffuse transmittance, the sky the surface sees and reflects, under a deck too: the light
 //     that enters the water agrees with the deck it mirrors), each filling in as the column
-//     deepens, the whole leaving the water at 1 / n^2; the floor's image formed of its unscattered
-//     light, sharp, and the light the water scatters forward by small angles, blurred over the path
-//     (`WATER_BODY`, the floor's image), so the floor's detail softens with the water between and
-//     its large shapes stay; whitecaps where the surface is compressed (tidewater's fresh foam, not
-//     its persistent foam, which integrates in time), lit as a bright diffuse scatterer
-//   - the surf's water (`SURF_WATER`): bubbles and sediment the waves stir in at the shore, added
-//     to the water body's coefficients where the shore field's foam marks them
+//     deepens, the whole leaving the water at 1 / n^2; whitecaps where the surface is compressed
+//     (tidewater's fresh foam, not its persistent foam, which integrates in time), lit as a bright
+//     diffuse scatterer
+//   - the surf's water (`SURF_WATER`): bubbles and sediment the waves stir in at the shore
 //   - the shore's foam (ShoreWaves: the white water at the rock) drawn and lit as tidewater's surf foam (SurfFoam.ts): its lace carried by the water,
 //     thresholded by the foam's amount from a mat into lace and strands, fresh white water (the
 //     field's above SHORE_FRESH) as a lumpy, self-shadowed mass, thin foam translucent; it takes
@@ -152,12 +140,6 @@ import { MIRROR_SCALE, type MirrorContent, type MirrorRead } from './SeaMirror.t
 // them back in scene units (`sceneUnits`) and shades in scene units, and its `outputStruct` stores
 // the result.
 //
-// Kept of our own: the grid and its skirt, the waves' damping by the shore (the vertex stage), the
-// rocky shore's reflected wave and the foam the waves leave on it (ShoreWaves), the read of the sea's
-// mirror, the soft line where the surface cuts the rock, the motion vectors, the
-// rain's ripples and the storm's foam (parked weathers), the water body, Lee et al. 1999's
-// shallow-water reflectance of the sea's measured optics (WATER_BODY), and the sun's glint,
-// Beckmann's lobe of Cox & Munk's slopes (`D_Gaussian`, `smithG1`).
 // The sea continues to the horizon: a skirt around the wave grid out to SKIRT_RADIUS, whose outer
 // ring stands at the eye's height (`onHorizon`), so from any height the sea's far edge meets the
 // sky at the eye's level, where the dome's horizon lies. Left flat, the ring stood a little under
@@ -268,7 +250,6 @@ const onHorizon = ( xz: V2 ) => step( SKIRT_RADIUS * 0.999, max( abs( xz.x ), ab
 // one (or a step back) is a seek, which has none (as StormSea's live step).
 const MAX_MOTION_STEP = 0.25;
 
-// The whitecaps' foam pattern, repeats per metre (tidewater's foamScale).
 const FOAM_SCALE = 0.09;
 
 // The share of the key's chroma in the glint: 1 by day, 0 under the moon (RenderStages.ts publishLighting).
@@ -383,14 +364,13 @@ const SEEN_SKY = { near: 200, far: 2000 } as const;
 export const WATER_BODY = { rrs: [ 0.084, 0.170 ], column: [ 1.03, 2.4 ], floor: [ 1.04, 5.4 ], back: 1.5, rrsMax: 0.6 / Math.PI } as const;
 
 // The surf's water, as tidewater's surf-zone medium: bubbles the waves mix down behind the white
-// water (none on dry sand) and fine sediment they
-// stir up in a window of depths over the shallows (from about 4.5 m in, gone on the sand). Each is
-// marked by the shore field's foam channel (ShoreWaves.ts), which stands for the water the waves
-// have worked: where no wave has reached it is 0. The bubbles' share is that foam times `bubbles`,
-// the sediment's that foam times `sediment`, each at most 1 (tidewater's gains). They add their
-// absorption and backscattering (`SURF_SEDIMENT`, `SURF_BUBBLES`) to the water body's, which the
-// model then takes as it takes the sea's: the surf clouds paler and the floor dims under it. The
-// bubbles also roughen the surface a little (`roughness` of alpha^2 at full aeration, tidewater's).
+// water (none on dry sand) and fine sediment they stir up in a window of depths over the shallows
+// (from about 4.5 m in, gone on the sand). Each is marked by the shore field's foam channel
+// (ShoreWaves.ts), which stands for the water the waves have worked: where no wave has reached it
+// is 0. The bubbles' share is that foam times `bubbles`, the sediment's that foam times `sediment`,
+// each at most 1 (tidewater's gains). Added to the water body's coefficients, they make the surf
+// cloud paler and the floor dim under it. The bubbles also roughen the surface a little
+// (`roughness` of alpha^2 at full aeration, tidewater's).
 const SURF_WATER = { bubbles: 1.2, sediment: 2.5, roughness: 0.03 } as const;
 
 // The surf's water's coefficients (`SURF_WATER`), added to the sea's (SeaOptics.ts) per channel
@@ -519,7 +499,6 @@ export class Water {
 	mesh: THREE.Mesh;
 	material: THREE.NodeMaterial;
 	readonly quality: WaterQuality;
-	// tidewater's water material's settings
 	uniforms = {
 		// the alpha of the slopes the cascades do not describe: Beckmann's for the sun's glint, GGX's
 		// for the moon's
@@ -528,7 +507,6 @@ export class Water {
 		foamIntensity: uniform( 1 ),
 		foamCoverage: uniform( 1 ),
 		shoreFoam: uniform( 1 ), // the foam the waves leave at the rock (ShoreWaves)
-		// the surf's water's coefficients (SURF_WATER)
 		surfSediment: { absorption: uniform( new THREE.Vector3( ...SURF_SEDIMENT.absorption ) ), backscatter: uniform( new THREE.Vector3( ...SURF_SEDIMENT.backscatter ) ) },
 		surfBubbles: uniform( SURF_BUBBLES ),
 	};
@@ -543,7 +521,6 @@ export class Water {
 
 	constructor( inputs: WaterInputs ) {
 
-		// the foam's lace, baked off the main thread before the material first builds (LaceBake.ts)
 		startLaceBake();
 		const { size = 700, res = 320, quality } = inputs;
 
@@ -617,7 +594,6 @@ export class Water {
 
 	}
 
-	// The sea's shading.
 	private buildMaterial(): THREE.NodeMaterial {
 
 		const { fft, sky, shared, shore, seabedHeight, shoreWaves, sunShadow, movingShadows, storm, detail, sceneColor, linearDepth, mirror } = this.inputs;
@@ -627,8 +603,7 @@ export class Water {
 		const lobeSlopeScale = tuneUniform( 'sea.reflection.slopeScale', REFLECTION_LOBE.slopeScale, { min: 0.5, max: 1.5 } );
 		const lobeLift = tuneUniform( 'sea.reflection.lobeLift', REFLECTION_LOBE.lift, { min: 0, max: 3 } );
 		const panoramaTexel = PI / sky.equirect.height;
-		// a clip position in the sea's mirror to its image's uv (SeaMirror.ts), and the share of a uv
-		// inside the image, faded over MIRROR_EDGE at its borders
+		// a clip position in the sea's mirror to its image's uv (SeaMirror.ts)
 		const mirrorUv = ( clip: V4 ) => {
 
 			const w = max( clip.w, 1e-5 );
@@ -667,12 +642,10 @@ export class Water {
 		const geometric = float( 1 ).sub( smoothstep( 600, 1500, far ) );
 		const d = weighted( disps, weights, fineWeight ).mul( geometric );
 		const material = new THREE.NodeMaterial();
-		// (the rise held under the depth-limited wave at the grid point's bed, BREAKING)
 		const bed = shoreWaves.floorAt( xz ).toVar();
 		const displaced = vec3( xz.x.add( d.x ), shared.waterLevel.add( depthLimited( d.y
 			.add( shoreWaves.surfaceAt( xz.add( d.xz ), shared.time ).x ), bed, shared.waterLevel ) ), xz.y.add( d.z ) );
 		material.positionNode = displaced;
-		// the skirt's outer ring at the eye's height (`onHorizon`)
 		material.vertexNode = Fn( () => {
 
 			const clip = ( modelViewProjection as THREE.Node<'vec4'> ).toVar();
@@ -686,8 +659,7 @@ export class Water {
 		} )();
 		if ( TEMPORAL ) {
 
-			// (motion vectors: the note at the top) the vertex a step of the clock ago, seen from the
-			// previous camera's level of detail
+			// the vertex a step of the clock ago, seen from the previous camera's level of detail
 			const previousFar = length( xz.sub( motionUniforms.previousCameraPosition.xz ) );
 			const previousFine = float( 1 ).sub( smoothstep( 60, 140, previousFar ) );
 			const previousGeometric = float( 1 ).sub( smoothstep( 600, 1500, previousFar ) );
@@ -718,10 +690,9 @@ export class Water {
 
 		}
 		const vLag = varying( xz ), vWeights = varying( weights );
-		// the meadow's gust at the grid point (SeaDetail.ts: its map read here, in the vertex stage)
 		const vLandGust = varying( detail.landGust( xz ) );
-		// the key's soft shadow at the grid point (the constants at SHADOW_SOFT_RADIUS): the map's
-		// coordinate is an affine function of the world, so the disc's radii are its columns
+		// the map's coordinate is an affine function of the world, so the disc's radii are its
+		// columns
 		const toMap = sunShadow.coordinate;
 		const vKeyShadow = varying( sunShadow.discVisibility(
 			toMap.mul( vec4( xz.x, shared.waterLevel.add( SHADOW_LIFT ), xz.y, 1 ) ).xyz,
@@ -744,7 +715,6 @@ export class Water {
 		// drawn only into the samples it is in front of, so where a cliff or a figure covers part of
 		// the pixel, the sea's samples hold what is behind them, not the figure of sample 0.
 		const behindViewZ = textureLoad( tDepth, pixel( screenUV ) ).y;
-		// (the scene's images hold radiance pre-exposed: read back in scene units, PreExposure.ts)
 		const sceneAt = ( q: V2 ) => sceneUnits( texture( sceneColor, q ).level( float( 0 ) ).rgb );
 		// the world point of the opaque image at a screen uv and view z
 		const worldAt = ( q: V2, z: F ) => {
@@ -754,8 +724,8 @@ export class Water {
 
 		};
 
-		// the surface's metering illuminance, assigned inside the shading (from its sun's shadow and
-		// clouds) and read by the outputs after it: a fragment-stage property, no varying
+		// assigned inside the shading (from its sun's shadow and clouds) and read by the outputs
+		// after it: a fragment-stage property, no varying
 		const meter = property( 'float', 'WaterMeter' ) as unknown as THREE.Node<'float'>;
 		// (temporal modes) the share of the light from what lies under the water that reaches the eye,
 		// assigned at the shading's end and read by the velocity (Motion.ts, Clear water)
@@ -868,23 +838,16 @@ export class Water {
 			const jac = d.z.add( 1 ).mul( d.w.add( 1 ) ).toVar();
 			const L = shared.sunDir;
 
-			// ---- the key reaching the surface: through the clouds, on every path, and by the shadow's
-			// soft read from the vertex stage times the sharp read of what moves (the header), whole
-			// here (the terms' shares: SHADOW_SOFT_RADIUS)
+			// ---- the key reaching the surface (the header)
 			const keyShadow = movingShadows ? vKeyShadow.mul( movingShadows.visibility( toMap.mul( vec4( wp, 1 ) ).xyz ) ).toVar() : vKeyShadow;
 			const cloudVisibility = sky.cloudVisibility( wp ).toVar();
 			// the sea's key: the clouds' own over the land's floor (Sky.ts `seaKeyVisibility`, from the same
 			// read); the clouds' own alone is what the deck's gaps let through of the sky (`inAmb`)
 			const keyLight = shared.sunColor.mul( mix( sky.seaKeyFloor, float( 1 ), cloudVisibility ) ).toVar();
 			const sunLight = keyLight.mul( keyShadow ).toVar();
-			// the glint's: the key's direct beam alone, the light the cloud scatters on through being
-			// diffuse (Sky.ts `cloudDirectVisibility`)
 			const glintKey = shared.sunColor.mul( sky.cloudDirectVisibility( wp ) ).mul( keyShadow ).toVar();
-			// the surface's metering illuminance (lighting/MeterLight.ts): a share of what a white card
-			// laid level at the point would meter, the sky's upper hemisphere (its irradiance over pi)
-			// and the key by the cosine level ground takes it by (the lifted key's, KeyLift.ts); no
-			// reflection, no light from within the water. The key is the colour's (the clouds and the
-			// sun's shadow in it). Zero in the ambient-only view, which reads the two terms apart.
+			// the surface's metering illuminance (the header): zero in the ambient-only view, which
+			// reads the two terms apart.
 			const meterSunTerm = AMBIENT_ONLY ? float( 0 ) : lum( sunLight ).mul( max( liftKeyWorld( L ).y, 0 ) ).mul( 1 / Math.PI );
 			meter.assign( meterShare.mul( luminance( shared.skyIrradianceSource ).add( meterSunTerm ) ) );
 
@@ -940,9 +903,8 @@ export class Water {
 
 			// ---- reflection
 			const Rraw = reflect( V.negate(), N ).toVar();
-			// The mean surface's reflection over the slopes the pixel does not resolve (REFLECTION_LOBE):
-			// the slopes' spread along the view, the visible facets' mean cosine, the lobe's lift, width
-			// and shadowing (whose mean Fresnel the water's blend takes below).
+			// The mean surface's reflection over the slopes the pixel does not resolve
+			// (REFLECTION_LOBE); the water's blend takes its mean Fresnel below.
 			const cosMean = max( V.y, 1e-4 ).toVar();
 			const { facetFresnel, lift, lobeW, rise, lobeShadow } = reflectionLobe( viewVar, cosMean, lobeSlopeScale, lobeLift, ( c ) => fresnelDielectric( c, float( IOR ) ) );
 			// The pixel's own mirror, lifted as the mean surface's lobe is; its share over the horizon
@@ -985,12 +947,8 @@ export class Water {
 			// (the band at the mirror's own elevation, what the flat sea here reflects)
 			const horizon = sky.sampleBackground( normalize( vec3( Rraw.x, V.y, Rraw.z ).add( vec3( 1e-5, 0, 0 ) ) ), float( HORIZON_MIP ) );
 			const bandRamp = smoothstep( 0, REFLECTION_BAND.ramp, V.y ).toVar();
-			// (a low sun's lift of the sky's light, shared.ts `skyLift`, by the band's ramp: the far sea
-			// keeps the band it mirrors and stays under the sky over the horizon; written 1 + ( lift - 1 )
-			// ramp, exactly 1 where there is no lift)
-			// (the night sky as the dome draws it, shared.ts `seenNight`, faded in with the distance:
-			// the far sea meets the seen sky at the horizon, the near sea keeps the light the sky
-			// sheds; written 1 + ( seen - 1 ) fade, exactly 1 by day)
+			// (REFLECTION_BAND, written 1 + ( lift - 1 ) ramp, exactly 1 where there is no lift)
+			// (SEEN_SKY, written 1 + ( seen - 1 ) fade, exactly 1 by day)
 			const seenSky = shared.seenNight.sub( 1 ).mul( smoothstep( SEEN_SKY.near, SEEN_SKY.far, length( toCam ) ) ).add( 1 );
 			const refl = mix( horizon.mul( BELOW_HORIZON ), skyReflection, skyShare )
 				.mul( shared.skyLift.sub( 1 ).mul( bandRamp ).add( 1 ) ).mul( seenSky ).toVar();
@@ -1054,10 +1012,8 @@ export class Water {
 			} );
 			refl.mulAssign( u.reflection );
 
-			// ---- the key's specular: Beckmann's (Gaussian) distribution of the slopes' alpha^2 under
-			// the sun and the moon; under the sun with Beckmann's own Smith shadowing (smithG1 per axis
-			// of spread sqrt( alpha^2 / 2 ), separable), under the moon with GGX's visibility and a soft
-			// ceiling, the values set for the moon (MOON_UNRESOLVED, MOON_KNEE); the shadowed light above
+			// ---- the key's specular (the header): Beckmann's Smith shadowing is smithG1 per axis
+			// of spread sqrt( alpha^2 / 2 ), separable
 			const H = normalize( L.add( V ) );
 			const NdL = max( dot( N, L ), 0 ).toVar();
 			const NdH = max( dot( N, H ), 0 ).toVar();
@@ -1071,10 +1027,8 @@ export class Water {
 			const knee = mix( float( MOON_KNEE ), float( 0 ), keyChroma );
 			const sunSpec = glintLight.mul( glint.div( glint.mul( knee ).add( 1 ) ) ).toVar();
 
-			// ---- refraction: the waves' disturbance of what lies straight behind (WAVE_REFRACTION).
-			// The view ray refracted through the waves and through a level sea (Snell; each kept heading
-			// down where a coarse crest would turn it up), followed down to one depth of water; the
-			// pixel moved by the difference of their ends on the screen.
+			// ---- refraction (WAVE_REFRACTION): each refracted ray kept heading down where a
+			// coarse crest would turn it up
 			const heading = ( T: V3 ) => normalize( vec3( T.x, min( T.y, - 0.08 ), T.z ) );
 			const Tv = heading( refract( V.negate(), Nrefracted, 1 / IOR ) ).toVar();
 			const Tl = heading( refract( V.negate(), vec3( 0, 1, 0 ), 1 / IOR ) ).toVar();
@@ -1114,8 +1068,6 @@ export class Water {
 			// (the body's light: its share of the shadow, SHADOW_BODY)
 			const bodyShare = mix( float( 1 ), float( SHADOW_BODY ), smoothstep( ...SHADOW_BODY_DEPTH, thickness ) );
 			const bodyLight = keyLight.mul( mix( float( 1 ), keyShadow, bodyShare ) ).toVar();
-			// (the surf's water adds its sediment's absorption and backscattering and its bubbles'
-			// backscattering: SURF_WATER)
 			const sigA = shared.sigA.add( u.surfSediment.absorption.mul( turbidity ) );
 			const bb = shared.bb.add( u.surfSediment.backscatter.mul( turbidity ) ).add( u.surfBubbles.mul( aeration ) );
 			const kappa = sigA.add( bb ).toVar();
@@ -1135,7 +1087,7 @@ export class Water {
 			// surface at its diffuse transmittance (SKY_INTO_WATER): the sky as the surface sees it and
 			// reflects it, under a deck too
 			const edSky = shared.skyIrradianceSource.mul( PI * SKY_INTO_WATER ).toVar();
-			// the floor through the column: Lee's floor term (WATER_BODY), from its one sharp image
+			// Lee's floor term, from the floor's one sharp image
 			const floorSeen = sceneCol.mul( exp( kappa.mul( duFloor ).mul( pathLen ).negate() ) ).toVar();
 			const bodySun = edSun.mul( rrsDeep ).mul( float( 1 ).sub( exp( kappa.mul( depthV.div( muS ).add( duColumn.mul( pathLen ) ) ).negate() ) ) ).toVar();
 			const bodySky = edSky.mul( rrsDeep ).mul( float( 1 ).sub( exp( kappa.mul( depthV.mul( SKY_PATH ).add( duColumn.mul( pathLen ) ) ).negate() ) ) ).toVar();
@@ -1147,7 +1099,6 @@ export class Water {
 
 			// ---- foam: a bright diffuse scatterer (albedo 0.85) under the wrapped sun and the sky
 			const foamLight = keyLight.mul( min( keyShadow.mul( FOAM_SHADOW_GAIN ), 1 ) );
-			// (the shore's foam lit as tidewater's surf foam: SurfFoam.ts `surfFoamLight`)
 			const foamLit = mix( foamLight.mul( max( dot( N, L ), 0 ).mul( 0.75 ).add( 0.25 ) ).div( PI ).add( shared.skyIrradianceSource.mul( 0.95 ) ).mul( 0.85 ),
 				surfFoamLight( shoreLook, N, L, V, foamLight, shared.skyIrradianceSource, wp ), shoreLook.surf ).toVar();
 			// (the mean Fresnel over the visible facets, shadowed: REFLECTION_LOBE)
@@ -1159,8 +1110,7 @@ export class Water {
 			// which a dark fish over bright sand keeps low in the clearest water
 			const floorLight = TEMPORAL ? lum( exp( kappa.mul( duFloor ).mul( pathLen ).negate() ) )
 				.mul( float( 1 ).sub( meanFresnel ) ).mul( float( 1 ).sub( sat( foam ) ) ).toVar() : null;
-			// (temporal modes) the glints' reactive weight: their luminance against a white diffuse
-			// surface under the same sun and sky (the note at the top)
+			// (temporal modes) the glints' reactive weight (the header)
 			const reactive = TEMPORAL ? smoothstep( reactiveUniforms.glintFrom, reactiveUniforms.glintTo, lum( glintLight.mul( glint ) )
 				.div( max( lum( shared.skyIrradianceSource.add( sunLight.mul( max( L.y, 0 ) ).div( PI ) ) ), 1e-6 ) ) ).mul( reactiveUniforms.glintMax ) : null;
 

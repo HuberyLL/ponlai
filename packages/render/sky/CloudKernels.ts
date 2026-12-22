@@ -44,13 +44,11 @@ type V3 = THREE.Node<'vec3'>;
 
 // The clouds' kernels: density, march, panorama, shadow map, rain, cirrus and deck mean.
 //
-// The clouds' kernels (Clouds.ts, whose header says what they draw): the density, the march, the
-// panorama, the shadow map, the rain, the cirrus and the deck's mean, built for the current tier
-// settings as one function of the clouds. A name in backticks with no file is this file's, Clouds.ts's
-// or CloudModel.ts's.
+// Clouds.ts's header says what they draw. A name in backticks with no file is this file's,
+// Clouds.ts's or CloudModel.ts's.
 
-/** Build the march and the panorama and shadow kernels for the current tier settings; the view's
- * kernels follow on its next update. */
+/** The march and the panorama and shadow kernels for the current tier settings; the view's kernels
+ * follow on its next update. */
 export function buildKernels( clouds: Clouds ): void {
 
 	const shape = clouds.shape!, weather = clouds.weather!, bounds = clouds.bounds!, synoptic = clouds.synoptic!;
@@ -159,10 +157,9 @@ export function buildKernels( clouds: Clouds ): void {
 		return density;
 
 	};
-	// The density at p: the eroded cloud, or under `cheap` its smooth bound alone (the light's
-	// far taps and the sky's probes, which need no margins). A plain function, not a shared
-	// helper: one read from several kernels can be emitted with another kernel's uniform names
-	// (r187).
+	// The density at p: the eroded cloud, or under `cheap` its smooth bound alone (the light's far
+	// taps and the sky's probes, which need no margins). A plain function, not a shared one
+	// (three-behaviour.md, Shader functions).
 	const cloudDensity = ( p: V3, coverage: F, lods: V2, cheap: THREE.Node<'bool'> | boolean ) => {
 
 		const c = candidateAt( p, coverage, lods );
@@ -370,10 +367,10 @@ export function buildKernels( clouds: Clouds ): void {
 
 				} );
 				// The key's light at the sample: each order of scattering takes half the optical
-				// depth of the one before and half its energy, at its own phase (`phaseOrders`),
-				// over the light's path and the sample's own first stretch. The powder term dims
-				// the thin margins seen away from the key, which have scattered little light back
-				// yet; the bases' own shade deepens toward the shell's floor.
+				// depth of the one before and half its energy, at its own phase, over the light's
+				// path and the sample's own first stretch. The powder term dims the thin margins
+				// seen away from the key, which have scattered little light back yet; the bases'
+				// own shade deepens toward the shell's floor.
 				const local = sigmaT.mul( STEP );
 				const quarter = exp( shadowTau.add( local ).mul( - 0.25 ) ).toVar(), half = quarter.mul( quarter ).toVar();
 				const energy = dot( vec3( half.mul( half ), half.mul( 0.5 ), quarter.mul( 0.25 ) ), phases );
@@ -439,9 +436,7 @@ export function buildKernels( clouds: Clouds ): void {
 
 		} );
 		const depth = select( alpha.greaterThan( 1e-4 ), weightedDepth.div( max( alpha, 1e-4 ) ), start.add( 4000 ) ).toVar();
-		// No air of its own: the dome fogs the clouds at their distance (Sky.ts fogDome).
 		const L = color;
-		// The lightning inside the cloud, kept apart (see buildView).
 		const F = flashColor;
 		// The march stops once 0.3 % of the light gets through: the rest counts as opaque.
 		return { L, F, T: sat( transmission.sub( 0.003 ).div( 0.997 ) ), depth };
@@ -449,15 +444,12 @@ export function buildKernels( clouds: Clouds ): void {
 	};
 
 	// Distant rain below the cloud base, after VolumetricCloudsCS1's rain march: grey curtains
-	// marched along the view ray under the cloud that is raining. A drop at some height left
-	// the base upwind of where it is now, so the cloud above is read where the drop came from
-	// and the curtains lean with the wind; their streaky texture is the shape noise stretched
-	// along the fall and sliding down with it. A raining deck rains everywhere, harder under
-	// its richest cells; the tall heaps of a broken sky shower; and after the rain has passed
-	// showers linger under the thicker cells. The curtains are lit by the light under the
-	// cloud (dark under a thick deck) and by the sun where it reaches them under the clouds,
-	// bright from the side; in sunlight opposite the sun they carry the rainbows. They fade
-	// into the haze with distance as the clouds do.
+	// marched along the view ray under the cloud that is raining. A drop at some height left the
+	// base upwind of where it is now, so the cloud above is read where the drop came from and the
+	// curtains lean with the wind; their streaky texture is the shape noise stretched along the
+	// fall and sliding down with it. A raining deck rains everywhere, harder under its richest
+	// cells; the tall heaps of a broken sky shower; and after the rain has passed showers linger
+	// under the thicker cells.
 	const rainbowNode = texture( clouds.rainbowTable! );
 	// Cloud standing at the shell height h above a camera-relative point, from the weather map
 	// alone (the shape noise at its mean, the weather's own type): enough to say whether the sun
@@ -534,7 +526,6 @@ export function buildKernels( clouds: Clouds ): void {
 				// The base sits anywhere in the lowest part of the shell, lower under richer weather.
 				const above = cloudAbove( source, BASE_WEATHER_END );
 				const rain = clouds.rain;
-				// A raining deck rains everywhere, hardest under the richest weather of its cells.
 				const core = smoothstep( 0.25, 0.45, above.w );
 				const deck = rain.mul( core.mul( core ).mul( 0.75 ).add( 0.25 ) ).mul( above.presence );
 				const broken = smoothstep( 0.55, 0.62, above.coverage ).mul( float( 1 ).sub( smoothstep( 0.7, 0.85, above.coverage ) ) );
@@ -646,7 +637,6 @@ export function buildKernels( clouds: Clouds ): void {
 			const fibre = f1.x.mul( 0.6 ).add( f2.x.mul( 0.4 ) );
 			const tufts = f1.y.mul( 0.6 ).add( f2.y.mul( 0.4 ) );
 			const silk = tufts.mul( clouds.streakFloor ).add( fibre.mul( float( 1 ).sub( clouds.streakFloor ) ) );
-			// a patch's edge eaten by the fibres: toward it only the densest reach out
 			const reach = clamp( patches.sub( float( 1 ).sub( fibre ).mul( clouds.streakErode ) ).div( float( 1 ).sub( clouds.streakErode ) ), 0, 1 );
 			// where the fine fibres' mips average them, the layer thins
 			const thin = mix( 1, clouds.streakThin, smoothstep( 1, 4, f1.z ) );
@@ -668,10 +658,10 @@ export function buildKernels( clouds: Clouds ): void {
 				return mix( henyeyGreenstein( nu, - 0.15 ).mul( 2.16 ), forward, smoothstep( 0, 1, through.mul( own ) ) ).mul( through );
 
 			};
-			// The sun at clouds point of the sheet: its elevation there, the sun's raised by the point's
-			// lead toward it over `streakLitRadius`; its light through the air from there, which
-			// gives the direct share its colour as well as its level; and its
-			// fade, none once its setting disc is under the layer's horizon (the dip at its height).
+			// The sun at each point of the sheet: its elevation there, the sun's raised by the
+			// point's lead toward it over `streakLitRadius`; its light through the air from there,
+			// which gives the direct share its colour as well as its level; and its fade, none once
+			// its setting disc is under the layer's horizon (the dip at its height).
 			const flat = A.sunDir.xz.div( max( length( A.sunDir.xz ), 1e-4 ) );
 			const local = asin( clamp( A.sunDir.y, - 1, 1 ) ).add( dot( sheet, flat ).div( clouds.streakLitRadius ) ).toVar();
 			const dip = acos( float( EARTH_RADIUS ).div( clouds.streakHeight.add( EARTH_RADIUS ) ) );
@@ -695,9 +685,8 @@ export function buildKernels( clouds: Clouds ): void {
 	const domeCone = float( domeTexelAngle );
 	const marchPano = makeMarch( panoramaSteps, domeCone, domeCone );
 	const pixelCone = clouds.cam.tan.y.mul( 2 ).div( clouds.displayHeight );
-	// The panorama refreshes a fraction of its texels per frame and feeds bakes that cross-fade
-	// over seconds, too slow for a flash: only the view carries the lightning in its march;
-	// reflections take it from `flashAt`.
+	// The panorama and the bakes it feeds take seconds to refresh, too slow for a flash: only the
+	// view carries the lightning in its march; reflections take it from `flashAt`.
 	const viewCone = clouds.cam.tan.y.mul( 2 ).div( clouds.viewSize.y );
 	clouds.marchView = makeMarch( viewSteps, pixelCone, viewCone, true, true );
 	clouds.streaksAt = streaksAt;
@@ -738,11 +727,10 @@ export function buildKernels( clouds: Clouds ): void {
 		} )().compute( domeWidth * domeHeight, [ 64 ] ).setName( 'Clouds.PanoramaRescale' ),
 	];
 
-	// ---- cloud shadow: transmittance of the shell along the key light around the island, one
-	// of every SHADOW_PHASES rows per pass.
-	// What gets through the shell to a ground point along a ray climbing `ly` per unit of `L.xz`:
-	// ( the direct beam, the direct beam with the light scattered on through ). One function per
-	// kernel: a helper reading uniforms can be emitted with another kernel's uniform names (r187).
+	// ---- cloud shadow: transmittance of the shell along the key light around the island, one of
+	// every SHADOW_PHASES rows per pass. What gets through the shell to a ground point along a ray
+	// climbing `ly` per unit of `L.xz`: ( the direct beam, the direct beam with the light scattered
+	// on through ). One function per kernel (three-behaviour.md, Shader functions).
 	const makeCastRay = ( name: string ) => Fn( ( [ ground, ly ]: [ V2, F ] ) => {
 
 		const ray = vec3( clouds.lightDir.x, ly, clouds.lightDir.z ).toVar();

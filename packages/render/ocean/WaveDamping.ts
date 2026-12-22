@@ -6,20 +6,19 @@ import type { Shared } from '../shared.ts';
 
 // How much of each FFT cascade a point of the sea keeps: depth, the lee and the rock.
 //
-// How much of each FFT cascade a point of the sea keeps: tidewater's shallow-water attenuation by
-// the floor's depth under it (OceanFFT.attenuation), the island's lee (the shelter field: every
-// band, see LEE), the shallows' calmer ripples (SHALLOW_RIPPLES) and, for the two short cascades,
-// the last 7 m before the rock.
-// The two long cascades (waves over 5.5 m) keep LONG_KEEP of their height over a deeper floor on
-// the shelf, where tidewater's attenuation would leave them a tenth: tidewater hands its shallows
-// to beach waves of their own, while ours keep the sea's own waves, which reach the rock and break
-// on it (ShoreWaves.ts). On the shelf (about 2 m deep) the sea's long waves, 5 to 25 m, slow by a
-// quarter at most and bend little, so they keep their open-sea course.
-// The sea's surface (Water.ts), the long waves the light under it follows (WaveMaps.ts) and the
-// waves that break on the rock (ShoreWaves.ts) all take these weights, so all see one sea.
-// Near the island the swell is the coast's own (ShoreWaves.ts `swellAt`): refracted over the shelf
-// and bent round into the lee, where the FFT's swell would run straight on. `coast` is its share
-// (COAST_SWELL), and the longest cascade, which holds the swell, gives way to it by that share.
+// Tidewater's shallow-water attenuation by the floor's depth under it (OceanFFT.attenuation), the
+// island's lee (LEE), the shallows' calmer ripples (SHALLOW_RIPPLES) and, for the two short
+// cascades, the last 7 m before the rock. The two long cascades (waves over 5.5 m) keep LONG_KEEP
+// of their height over a deeper floor on the shelf, where tidewater's attenuation would leave them
+// a tenth: tidewater hands its shallows to beach waves of their own, while ours keep the sea's own
+// waves, which reach the rock and break on it (ShoreWaves.ts). On the shelf (about 2 m deep) the
+// sea's long waves, 5 to 25 m, slow by a quarter at most and bend little, so they keep their
+// open-sea course. The sea's surface (Water.ts), the long waves the light under it follows
+// (WaveMaps.ts) and the waves that break on the rock (ShoreWaves.ts) all take these weights, so all
+// see one sea. Near the island the swell is the coast's own (ShoreWaves.ts `swellAt`): refracted
+// over the shelf and bent round into the lee, where the FFT's swell would run straight on. `coast`
+// is its share (COAST_SWELL), and the longest cascade, which holds the swell, gives way to it by
+// that share.
 
 type V2 = THREE.Node<'vec2'>;
 
@@ -69,7 +68,6 @@ export function waveDamping( { fft, shared, shore, seabedHeight, shoreWaves }: W
 	const fieldUV = ( p: V2 ) => p.sub( shared.shoreXform.xy ).mul( shared.shoreXform.zw );
 	const uvAt = fieldUV( xz );
 	const sd = texture( shore, uvAt ).level( float( 0 ) ).r;
-	// Shelter changes the physical wave amplitude; the finest wind detail stays alive.
 	const shelter = shoreWaves.shelter.sample( uvAt ).level( float( 0 ) );
 	const coastDamp = mix( float( 0.45 ), float( 1 ), smoothstep( 0, 7, sd ) );
 	const longDamp = mix( float( LEE.long ), float( 1 ), shelter.r );

@@ -491,9 +491,7 @@ brackets.
 - Dusk: `sky.dusk.force.<name>` forces the dusk's shares, to separate the twilight's light from the
   night's. -1, the default, leaves a share as the code computes it; 0 to 1 forces it to that value.
   The twilight's shares are weights on the sun's light. The names and what each one forces are in
-  `packages/render/sky/DayCycle.ts` DUSK_FORCES. On debug pages only, `duskShares` holds the values
-  the code gave them since a script last cleared it. `tools/island/dusk-grid.mjs` sets and reads
-  them.
+  `packages/render/sky/DayCycle.ts` DUSK_FORCES.
 
 `renderLook=neutral` (debug pages only) loads the render pipeline with its neutral look instead of
 the island's (`packages/render/look/NeutralLook.ts`): gains of 1, no colour grade, no vignette, no

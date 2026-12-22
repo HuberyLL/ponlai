@@ -25,15 +25,10 @@ type V4 = THREE.Node<'vec4'>;
 
 // The sky's colour nodes: the dome's colour, the bakes' panoramas and the deck's glow.
 //
-// The sky's colour nodes (Sky.ts, whose header says what the sky draws and why): the dome's colour
-// toward each pixel (`domeColour`), the bakes' toward each texel of their panoramas (`bakeColour`,
-// the distant sea's body in `seaNode`), the closed deck's glow (`glowToward`) and the mean cloud
-// transmittance over the discs (`discCloudTransmittance`), and the shader functions they share.
-// Each takes the sky and is built when its material is; a name in backticks with no file is this
-// file's or Sky.ts's.
+// Sky.ts's header says what the sky draws and why. A name in backticks with no file is this file's
+// or Sky.ts's.
 
-// Directions the discs' cloud transmittance averages over each disc (discCloudTransmittance): the
-// disc is about a degree wide, and 32 dim it without visible steps.
+// The disc is about a degree wide, and 32 dim it without visible steps.
 const DISC_SAMPLES = 32;
 // The height over a low deck's base (metres) the bake fogs its clouds out to, where a closed deck's
 // march gathers most of its light (the dome reads the march's own depth: `domeColour`).
@@ -79,20 +74,16 @@ export const lendLand = Fn( ( [ light, tint, gain ]: [ V3, V4, F ] ) => {
 
 } ).setLayout( { name: 'lendLand', type: 'vec3', inputs: [ { name: 'light', type: 'vec3' }, { name: 'tint', type: 'vec4' }, { name: 'gain', type: 'float' } ] } );
 
-// The closed deck's glow about the key light toward `d` (CloudModel.ts DECK_GLOW), drawn where the sky is
-// composed, not marched: smooth and round whatever the deck's depth and its rolls. The drawn deck
-// takes it with both lobes; the lighting's sources (the bakes) take one smooth lobe of their own
-// about the sun (Clouds `bakeGlowLobe`, `bakeGlowGain`) by the day's weight (`deckDay`,
-// `glowToward`). The deck's mean radiance `deck` times the key's
-// share of the light on its tops, two forward lobes toward the sun and the same two toward the moon
-// mixed by the sun's share (each a Henyey-Greenstein lobe of mean 1 over the sphere, a narrow one
-// for the peak and a broad one for the tail; the sun's tinted as the deck's tops take its light),
-// the clouds' opacity toward `d`, the deck's share of the sky, and `pattern` to the power k: the
-// base's local radiance over the deck's mean as its diffuse law gives it there (`deckPattern`), so
-// the glow follows the base's own pattern, brightening its thin parts and leaving its dark masses
-// dark (at k = 0 a smooth glow). `shares` = ( the key's share, the sun's share, the deck's share,
-// k ), `form` = ( the narrow lobe's mean cosine, its weight, the broad lobe's mean cosine, its
-// weight ).
+// The closed deck's glow about the key light toward `d` (CloudModel.ts DECK_GLOW). Drawn where the
+// sky is composed, not marched, it is smooth and round whatever the deck's depth and its rolls. The
+// deck's mean radiance `deck` times the key's share of the light on its tops, two forward lobes
+// toward the sun and the same two toward the moon mixed by the sun's share (each a
+// Henyey-Greenstein lobe of mean 1 over the sphere, a narrow one for the peak and a broad one for
+// the tail; the sun's tinted as the deck's tops take its light), the clouds' opacity toward `d`,
+// the deck's share of the sky, and `pattern` to the power k: the base's local radiance over the
+// deck's mean as its diffuse law gives it there (`deckPattern`) (at k = 0 a smooth glow). `shares`
+// = ( the key's share, the sun's share, the deck's share, k ), `form` = ( the narrow lobe's mean
+// cosine, its weight, the broad lobe's mean cosine, its weight ).
 const deckGlow = Fn( ( [ d, deck, opacity, sunDir, moonDir, tint, shares, form, pattern ]: [ V3, V3, F, V3, V3, V3, V4, V4, F ] ) => {
 
 	const hg = ( g: F, nu: F ) => float( 1 ).sub( g.mul( g ) ).div( max( float( 1 ).add( g.mul( g ) ).sub( nu.mul( g ).mul( 2 ) ), 1e-4 ).pow( 1.5 ) );
@@ -143,14 +134,13 @@ export function seaNode( sky: Sky ): V3 {
 export const HAZE_TABLE = { width: 128, height: 32 } as const;
 export const HAZE_GROUPS = 2;
 export const HAZE_COLUMNS = HAZE_TABLE.width + 2;
-// The tables (Sky.ts `hazeTables`): the seen panorama's, the environment's source's and the probe's.
 export const HAZE_TABLES = 3;
 export const HAZE_SEEN = 0, HAZE_SOURCE = 1, HAZE_PROBE = 2;
 // A reach past the haze's own end (m): the march over the clear sky goes the whole way.
 const OPEN_REACH = 1e9;
 
-/** A texel of the haze's table (`HAZE_TABLE`) through `haze`, its light stored at `hazeTableStore`:
- * the outputs of the table's two textures. */
+/** A texel of the haze's table (`HAZE_TABLE`) through `haze`: the outputs of the table's two
+ * textures. */
 export function hazeTableColour( sky: Sky, haze: SkyHaze ): THREE.Node {
 
 	// (the two outputs as a matrix's columns, given to the output struct outside the Fn:
@@ -208,9 +198,8 @@ export function bakeColour( sky: Sky, hazed = false ): V4 {
 		// (the environment's source takes the light lent to the land: `look.landSky`; the haze as the
 		// dome lays it, from the sea's level: see `fogEnvironment`)
 		const clear = sky.gapSky( up ).toVar();
-		// the closed deck's glow over the clouds, whole in the seen panorama, about the sun alone in
-		// the lighting's sources (`bakeGlow`); its deck level without the weather's gain, which the
-		// source takes below.
+		// the closed deck's glow over the clouds (`bakeGlow`); its deck level without the weather's
+		// gain, which the source takes below.
 		const bakeDeck = sky.bakeDeckIrradianceNode.div( max( sky.ambientGain, 1e-6 ) ).toVar();
 		const pattern = deckPattern( up, cloud.rgb, bakeDeck, sky.clouds.deckFlat ).toVar();
 		const glow = glowToward( sky, up, bakeDeck, cloud.a, pattern ).mul( sky.bakeGlow );
@@ -271,7 +260,6 @@ export function mirrorSkyColour( sky: Sky, direction: V3, haze: { open: { light:
 	const cloud = sky.clouds.sampleViewOrPanorama( d ).toVar();
 	const clear = sky.gapSky( d ).mul( sky.displayAmbientGain ).toVar();
 	const shown = cloud.rgb.mul( sky.displayAmbientGain ).toVar();
-	// the closed deck's glow over the clouds, whole, as the seen panorama draws it (`glowToward`)
 	const pattern = deckPattern( d, shown, sky.deckIrradianceNode, sky.clouds.deckFlat ).toVar();
 	const lit = shown.add( glowToward( sky, d, sky.deckIrradianceNode, cloud.a, pattern ) ).toVar();
 	// (each star's light spread over the pixel's footprint and kept whole, as the water's read of the
@@ -284,11 +272,9 @@ export function mirrorSkyColour( sky: Sky, direction: V3, haze: { open: { light:
 
 }
 
-/** The dome's colour toward each pixel, seen through `haze` when given: a function of a view
- * direction and a distance along it (the sky's own by default) that returns the light the haze
- * adds and its transmittance (VolumetricHaze.ts `skyHaze`). The clouds are fogged at the
- * distance to the shell's middle height, under the low deck's share at the march's depth, and
- * under the cirrus's share of their opacity at the distance to the layer, the sky behind
+/** The dome's colour toward each pixel, seen through `haze` when given (`SkyHaze`). The clouds are
+ * fogged at the distance to the shell's middle height, under the low deck's share at the march's
+ * depth, and under the cirrus's share of their opacity at the distance to the layer, the sky behind
  * them along the whole way. */
 export function domeColour( sky: Sky, haze?: SkyHaze ): V4 {
 
@@ -384,8 +370,6 @@ export function glowToward( sky: Sky, d: V3, deck: V3, transmittance: F, pattern
 	const c = sky.clouds;
 	if ( sunOnly ) {
 
-		// the lighting's sources: one lobe of their own (`bakeGlowLobe`, `bakeGlowGain`), smooth
-		// (the pattern's power 0)
 		return deckGlow( d, deck, float( 1 ).sub( transmittance ), sky.atmosphere.sunDir, sky.atmosphere.moonDir, c.lobeTint.rgb,
 			vec4( top.keyShare, 1, c.broadShare, 0 ), vec4( c.bakeGlowLobe, c.bakeGlowGain, 0, 0 ), pattern ).mul( sky.deckDay );
 
@@ -407,9 +391,8 @@ export function glowToward( sky: Sky, d: V3, deck: V3, transmittance: F, pattern
 
 /** The mean cloud transmittance over the sun's disc (r) and over the moon's (g): DISC_SAMPLES
  * directions spread over each disc (a Vogel spiral, uniform by area) read from the clouds'
- * panorama, for the sky's constants texel (Pipeline.ts `skyConstants`), which the flare
- * reads; the dome's discs do not. One ray would switch the flare on and off as a
- * cloud's edge crosses the disc. */
+ * panorama, for the sky's constants texel (Pipeline.ts `skyConstants`), which the flare reads. One
+ * ray would switch the flare on and off as a cloud's edge crosses the disc. */
 export function discCloudTransmittance( sky: Sky ): V4 {
 
 	const mean = ( centre: V3, radius: number ) => {

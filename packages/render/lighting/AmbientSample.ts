@@ -10,22 +10,20 @@ import { onSceneDispose } from '../SceneDispose.ts';
 
 // How the island's lit materials read the ambient volume for their ambient diffuse light.
 //
-// How the island's lit materials read the ambient volume (AmbientVolume.ts, relit every frame by
-// AmbientRelight.ts) for their ambient diffuse light, in place of the environment's irradiance: the
-// probes see the land, so a grove's floor darkens, light reaches it from its open side, and a face
-// turned from the sky takes the ground's warm bounce. The environment map keeps the specular, which
-// the volume's local irradiance occludes.
+// The volume (AmbientVolume.ts, relit every frame by AmbientRelight.ts) takes the place of the
+// environment's irradiance: the probes see the land, so a grove's floor darkens, light reaches it
+// from its open side, and a face turned from the sky takes the ground's warm bounce. The
+// environment map keeps the specular, which the volume's local irradiance occludes.
 //
 // - The lookup (`ambientField`): the point's lattice coordinates (`latticeAt`), then each slab of
 //   the output texture sampled once, filtered (trilinear between the eight probes round the point),
 //   and the harmonics evaluated at the normal (`irradianceL1`, `irradianceL2`), clamped at zero per
-//   channel (the relight's deringing holds the luminance, not each channel). Degree 1 reads three
-//   slabs, degree 2 seven (`AmbientReceiver.bands`). The island's receivers (the ground, the
-//   meadow, the culms, the leaves, the Hanming islanders) take degree 2, as Patry's probes are
-//   second-order harmonics throughout ("Real-Time Samurai Cinema", p. 16): at degree 1 the
-//   relight's directionality boost turns light that comes from below (the lit meadow's bounce)
-//   against a face turned up, which degree 2's quadratic band gives back (AmbientRelight.ts, known
-//   limits).
+//   channel (the relight's deringing holds the luminance, not each channel). The island's receivers
+//   (the ground, the meadow, the culms, the leaves, the Hanming islanders) take degree 2, as
+//   Patry's probes are second-order harmonics throughout ("Real-Time Samurai Cinema", p. 16): at
+//   degree 1 the relight's directionality boost turns light that comes from below (the lit meadow's
+//   bounce) against a face turned up, which degree 2's quadratic band gives back
+//   (AmbientRelight.ts, known limits).
 // - The seam: outside the box in x or z every point reads the open sea's probe of its level (the
 //   output's last column). Over the cell beyond the box's border probes the coefficients blend
 //   from the border's to the sea's, so the light does not step at the box's edge; each side's
@@ -36,30 +34,25 @@ import { onSceneDispose } from '../SceneDispose.ts';
 //   it rather than between probes on both sides of a solid (a lattice of 2 m cells, filtered, leaks
 //   the far side's light through anything thinner than a cell otherwise; the offsets along the
 //   normal and toward the eye as in Majercik et al., "Scaling Probe-Based Real-Time Dynamic Global
-//   Illumination for Production", JCGT 2021). A blade of the meadow reads straight above its point instead (its normals turn every
-//   way across a tuft, and a sample offset along them would scatter over the cell). The probes' own
-//   placement (moved out of solids, the invalid ones filled from their neighbours:
-//   world/AmbientProbes.ts) does the rest. A wall thinner than a cell (what people build: the
-//   island's world/HamletPlan.ts) has probes on both sides within one cell, so a room read the
-//   yard's light through its walls and a house's outside the room's dark. Such a receiver takes
-//   `sided`: the eight probes fetched by hand instead of the filter's one, each weighted by its
-//   side of the surface's plane (`sidedProbes`), which takes the far side's probes out. A floor
-//   within a cell of a room's wall still reads the probes beyond it, which stand above the floor's
-//   plane; a depth test per probe (DDGI's) would answer that. The other receivers keep the
-//   filter's one fetch: their leaks are the offsets' to answer.
+//   Illumination for Production", JCGT 2021). A blade of the meadow reads straight above its point
+//   instead (its normals turn every way across a tuft, and a sample offset along them would scatter
+//   over the cell). The probes' own placement (moved out of solids, the invalid ones filled from
+//   their neighbours: world/AmbientProbes.ts) does the rest. A wall thinner than a cell (what
+//   people build: the island's world/HamletPlan.ts) has probes on both sides within one cell, so a
+//   room read the yard's light through its walls and a house's outside the room's dark. Such a
+//   receiver takes `sided` (`sidedProbes`). The other receivers keep the filter's one fetch: their
+//   leaks are the offsets' to answer.
 // - The texture: the volume's one `irradiance` node; every fetch here is a sample of it. The
-//   fetches name an explicit level (the texture has none other), so they may sit in branches. The lattice helpers are layout functions taking the volume's uniforms as arguments:
-//   r187 emits a layout function that reads uniforms with the first material's binding names in
-//   the next one (SeaDetail.ts). The texture holds the irradiance over its storage scale
+//   fetches name an explicit level (the texture has none other), so they may sit in branches. The
+//   lattice helpers are layout functions, so they take the volume's uniforms as arguments
+//   (three-behaviour.md, Shader functions). The texture holds the irradiance over its storage scale
 //   (AmbientRelight.ts `storageGain`, a power of two from the sky's geometric mean luminance, read
 //   from the sky's harmonics buffer: no texture binding), which the lookup multiplies back, times
-//   the receiver's gain tier (`AmbientReceiver.tier`, `AMBIENT_TIERS`: 'normal' 1, every
-//   receiver's; a tier of another gain would be a parameter to give a few materials). The
-//   last slab's w holds the probe's sky view factor (the share of a level surface's light under a
-//   uniform sky that reaches it: AmbientRelight.ts) as one number, unscaled
-//   (`ambientSkyVisibility`, at least 0.01), for what needs only how much sky a point sees. The
-//   volumetric haze reads it (weather/VolumetricHaze.ts, its cover's `skyVisibility`, given by
-//   Pipeline.ts) as the sky its froxels see; no material reads it.
+//   the receiver's gain tier (`AMBIENT_TIERS`). The last slab's w holds the probe's sky view factor
+//   (the share of a level surface's light under a uniform sky that reaches it: AmbientRelight.ts)
+//   as one number, unscaled (`ambientSkyVisibility`, at least 0.01), for what needs only how much
+//   sky a point sees. The volumetric haze reads it (weather/VolumetricHaze.ts, its cover's
+//   `skyVisibility`, given by Pipeline.ts) as the sky its froxels see.
 // - The receivers (`AmbientReceiver`), through the one place each lighting model takes its ambient
 //   diffuse: SurfaceLightingModel and every model built on it hand theirs to the ambient grade
 //   (AmbientGrade.ts `useAmbientGrade`), which replaces three's environment irradiance with
@@ -101,17 +94,17 @@ import { onSceneDispose } from '../SceneDispose.ts';
 //   close up, the cliffs from the water): the median 0.3 to 1.2, the 99th percentile at most 1.8
 //   (2.7 for the leaves close up), the culms at most 2.9 and an islander's jaw 2.0; above 4 only
 //   about twenty texels of a golden hour's frame, at a cliff's foot by the sunlit sea, up to 4.3,
-//   with no highlight to see there. The cap (our own choice) keeps a point lit by far more than the
-//   sky from a mirror brighter than any reflection of it. E_px is the volume's irradiance at the
-//   point read without a translucent receiver's weighting; E_env the harmonics of the source the
-//   environment's reflections are filtered from (AmbientRelight.ts `environmentSlabs`, at the
-//   volume's scale: `installEnvironmentHarmonics`), never another sky's, or the ratio in the open
-//   would drift from 1 and every reflection with it. The denominator keeps a floor of
-//   ENVIRONMENT_FLOOR times the environment's mean irradiance, which only keeps the night from a
-//   division by zero. The idea, a reflection normalised by the irradiance where it is read, is
-//   Patry's ("Real-Time Samurai Cinema", SIGGRAPH 2021 Advances in Real-Time Rendering, p. 63: the
-//   reflection probes' luminance normalised by a single sample of the harmonics' irradiance,
-//   converted to luminance); the form is ours.
+//   with no highlight to see there. The cap keeps a point lit by far more than the sky from a
+//   mirror brighter than any reflection of it. E_px is the volume's irradiance at the point read
+//   without a translucent receiver's weighting; E_env the harmonics of the source the environment's
+//   reflections are filtered from (AmbientRelight.ts `environmentSlabs`, at the volume's scale:
+//   `installEnvironmentHarmonics`), never another sky's, or the ratio in the open would drift from
+//   1 and every reflection with it. The denominator keeps a floor of ENVIRONMENT_FLOOR times the
+//   environment's mean irradiance, which only keeps the night from a division by zero. The idea, a
+//   reflection normalised by the irradiance where it is read, is Patry's ("Real-Time Samurai
+//   Cinema", SIGGRAPH 2021 Advances in Real-Time Rendering, p. 63: the reflection probes' luminance
+//   normalised by a single sample of the harmonics' irradiance, converted to luminance); the form
+//   is ours.
 // - The reflection cone against the horizon (`specularOcclusion`, which the ambient grade applies
 //   with the ambient occlusion to every receiver: AmbientGrade.ts): a cone round the reflected
 //   direction r = reflect( -V, N ), its half-angle the GGX lobe's (CONE_FIT), meets the surface's
@@ -120,7 +113,7 @@ import { onSceneDispose } from '../SceneDispose.ts';
 //   it, and the specular keeps sat( 1 - k s^2 ( 2 - s^2 ) ) times the ambient occlusion. The idea,
 //   a cone of the reflection's lobe against an occluder, is Lagarde and de Rousiers' ("Moving
 //   Frostbite to PBR", SIGGRAPH 2014); this form and its constants are ours. It replaces three's
-//   specular occlusion from the AO and N.V and the stones' own horizon band.
+//   specular occlusion from the AO and N.V.
 // - The bamboo's canopy: its probes see the groves (world/AmbientProbes.ts), so the volume darkens
 //   a grove's floor and its culms' feet itself, and the canopy's own shadowing of their sky light (the
 //   island's and the meadow's baked sky visibility, world/Chunks.ts `underCanopy` and the
@@ -135,27 +128,24 @@ import { onSceneDispose } from '../SceneDispose.ts';
 //   (world/Grass.ts `aoCanopy`, `grass.ao.canopy`).
 //
 // Load flags (debug builds, `flags=`): `ambientVolume:0` (or false) builds every material on the
-// environment's irradiance as before the volume;
-// `canopyShadow` keeps the canopy's shadowing beside it (the A/B of the double darkening; the world's
-// chunks are baked with it, so the flag is part of their cache key: world/WorldChunks.ts);
-// `ambientVolumeOff:<kinds>` sends the receivers named (`/` between them; `all` every one) back to
-// the environment's irradiance, the rest unchanged, to time each one's read of the volume
-// (`AmbientReceiver.kind`: terrain, stones, meadow, culms, leaves, figures (both looks), else the
-// material's name, such as yunpeng or fish). It is for timing only: the chunks' bakes stay
-// the volume path's (`CANOPY_SHADE`), so a receiver sent back is lit as neither path lights it; `ambientVolume:0` gives the old path.
+// environment's irradiance alone; `canopyShadow` keeps the canopy's shadowing beside it (the A/B of
+// the double darkening; the world's chunks are baked with it, so the flag is part of their cache
+// key: world/WorldChunks.ts); `ambientVolumeOff:<kinds>` sends the receivers named (`/` between
+// them; `all` every one) back to the environment's irradiance, the rest unchanged, to time each
+// one's read of the volume (`AmbientReceiver.kind`: terrain, stones, meadow, culms, leaves, figures
+// (both looks), else the material's name, such as yunpeng or fish). It is for timing only: the
+// chunks' bakes stay the volume path's (`CANOPY_SHADE`), so a receiver sent back is lit as neither
+// path lights it; `ambientVolume:0` gives the old path.
 
 type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
 type V4 = THREE.Node<'vec4'>;
 
-/** Materials read the ambient volume (off with `flags=ambientVolume:0`, at load). */
 export const AMBIENT_VOLUME = debugFlags.ambientVolume !== false && debugFlags.ambientVolume !== 0;
-/** The bamboo's canopy darkens the sky light of what stands under it on its own (the island's and
- * the meadow's baked sky visibility, world/Chunks.ts; the culms' by their height,
- * world/BambooMaterials.ts): without the volume, or with `flags=canopyShadow`. */
+/** The bamboo's canopy darkens the sky light of what stands under it on its own (see the header):
+ * without the volume, or with `flags=canopyShadow`. */
 export const CANOPY_SHADE = ! AMBIENT_VOLUME || debugFlags.canopyShadow === true || debugFlags.canopyShadow === 1;
 
-// receivers sent back to the environment's irradiance (`flags=ambientVolumeOff:terrain/meadow`)
 const OFF = new Set( typeof debugFlags.ambientVolumeOff === 'string' ? debugFlags.ambientVolumeOff.split( '/' ) : [] );
 
 // the point read: along the normal and toward the eye (m), or straight up for a blade
@@ -175,7 +165,6 @@ const CONE_FIT = [ 0.051, 5.612, - 8.899, 4.728 ];
 const CONE_OCCLUSION = tune( 'lighting.specularOcclusion.strength', 0.91, { min: 0.5, max: 1, load: true } )();
 // the specular relight's floor on its denominator, a share of the environment's mean irradiance
 const ENVIRONMENT_FLOOR = 1e-4;
-// the specular relight's cap (see the header)
 const RELIGHT_MAX = 4;
 
 let installed: AmbientVolume | null = null;
@@ -206,7 +195,6 @@ export function ambientVolumeOn( kind?: string ): boolean {
 
 /** How a lighting model reads the volume. */
 export interface AmbientReceiver {
-	/** the harmonics' degree: 1 (three slabs) or 2 (seven) */
 	bands: 1 | 2;
 	/** where it reads: 'normal' (default) in front of the surface, 'up' straight above it (the
 	 * meadow's blades) */
@@ -215,19 +203,18 @@ export interface AmbientReceiver {
 	weight?: F;
 	/** the receiver's name for `flags=ambientVolumeOff` (default: the material's name) */
 	kind?: string;
-	/** how much light it lets through, 0..1, a number or a node (see the header) */
+	/** how much light it lets through, 0..1 (see the header) */
 	translucency?: F | number;
-	/** a thin layer: `ambientEnvironment` also returns its single scattering's light (see the
-	 * header) */
+	/** a thin layer: `ambientEnvironment` also returns its single scattering's light */
 	thin?: boolean;
-	/** its gain tier (`AMBIENT_TIERS`; default 'normal') */
 	tier?: AmbientTier;
-	/** weighs the eight probes round its point by the side of the surface they stand on (see the
-	 * header): what people build, whose walls are thinner than a cell */
+	/** weighs the eight probes round its point by the side of the surface they stand on: what people
+	 * build, whose walls are thinner than a cell */
 	sided?: boolean;
 }
 
-/** The ambient gain tiers a receiver picks from (see the header). */
+/** The ambient gain tiers a receiver picks from; a tier of another gain would be a parameter to give
+ * a few materials. */
 export const AMBIENT_TIERS = { normal: 1 };
 export type AmbientTier = keyof typeof AMBIENT_TIERS;
 
@@ -238,8 +225,7 @@ export type AmbientTier = keyof typeof AMBIENT_TIERS;
 const WRAP_WHOLE = 0.55;
 
 /** A blade's wrap share s( t ): how far its key's diffuse has moved from the clamped cosine toward
- * the squared half-Lambert at translucency t, rising smoothly from 0 to whole at WRAP_WHOLE
- * (vegetation/VegetationLighting.ts, and the ambient bands' weights here). */
+ * the squared half-Lambert at translucency t, rising smoothly from 0 to whole at WRAP_WHOLE. */
 export const translucentWrap = ( t: F ): F => smoothstep( 0, WRAP_WHOLE, t );
 
 /** A translucent receiver's weights on the constant, the linear band and degree 2 at translucency
@@ -251,7 +237,6 @@ const translucentBands = ( t: F ): [ F, F, F ] => {
 
 };
 
-/** Whether a receiver of translucency `t` is weighted at all. */
 const translucent = ( t: F | number ): boolean => typeof t !== 'number' || t > 0;
 
 /** ( u of the box, v of slab 0, w, the open sea's share ) for a world point. */
@@ -275,7 +260,7 @@ const latticeAt = /*@__PURE__*/ Fn( ( [ P, origin, dims, spacing ]: [ V3, V3, V3
 	inputs: [ { name: 'P', type: 'vec3' }, { name: 'origin', type: 'vec3' }, { name: 'dims', type: 'vec3' }, { name: 'spacing', type: 'float' } ],
 } );
 
-/** The degree 0 and 1 basis ( Y0, Y1, Y2, Y3 ) at n (three.js's order: y, z, x). */
+/** In three.js's order: y, z, x. */
 const basis1 = ( n: V3 ): V4 => vec4( 0.282095, n.y.mul( 0.488603 ), n.z.mul( 0.488603 ), n.x.mul( 0.488603 ) );
 
 /** E( n ) from the degree 1 slabs ( c0 .. c3 ) of r, g and b, clamped at zero. */
@@ -290,7 +275,6 @@ const irradianceL1 = /*@__PURE__*/ Fn( ( [ r, g, b, n ]: [ V4, V4, V4, V3 ] ) =>
 	inputs: [ { name: 'r', type: 'vec4' }, { name: 'g', type: 'vec4' }, { name: 'b', type: 'vec4' }, { name: 'n', type: 'vec3' } ],
 } );
 
-/** E( n ) from all seven slabs, clamped at zero. */
 const irradianceL2 = /*@__PURE__*/ Fn( ( [ r, g, b, r2, g2, b2, last, n ]: [ V4, V4, V4, V4, V4, V4, V4, V3 ] ) => {
 
 	const y = basis1( n ).toVar();
@@ -319,16 +303,14 @@ export interface AmbientField {
 	low( n: V3 ): V3;
 }
 
-/** E( n ) from seven slabs of degree 2 coefficients, or the first three at degree 1. */
 function evaluate( c: V4[], n: V3 ): V3 {
 
 	return c.length === IRRADIANCE_SLABS ? irradianceL2( c[ 0 ], c[ 1 ], c[ 2 ], c[ 3 ], c[ 4 ], c[ 5 ], c[ 6 ], n ) as V3 : irradianceL1( c[ 0 ], c[ 1 ], c[ 2 ], n ) as V3;
 
 }
 
-/** The volume's coefficients at world point P (see the header), of degree `bands`, for a receiver
- * of translucency `t` (see the header). Called while a material's fragment stage builds (its seam's
- * branches), with the volume installed. */
+/** The volume's coefficients at world point P (see the header), of degree `bands`. Called while a
+ * material's fragment stage builds (its seam's branches), with the volume installed. */
 export function ambientField( P: V3, bands: 1 | 2, t: F | number = 0, tier: AmbientTier = 'normal', sided?: { surface: V3; normal: V3 } ): AmbientField {
 
 	const volume = installed!;
@@ -356,8 +338,6 @@ export function ambientField( P: V3, bands: 1 | 2, t: F | number = 0, tier: Ambi
 	// the storage scale back, times the tier's gain (see the header)
 	const gain = AMBIENT_TIERS[ tier ] === 1 ? volume.storageGain() : volume.storageGain().mul( AMBIENT_TIERS[ tier ] );
 	c.forEach( ( v ) => v.mulAssign( gain ) );
-	// each band weighted whole: the constant by 1 + t, the linear band by w1( t ), degree 2 by
-	// w2( t ) (see the header)
 	let weighted: V4[] = c;
 	if ( translucent( t ) ) {
 
@@ -376,17 +356,17 @@ export function ambientField( P: V3, bands: 1 | 2, t: F | number = 0, tier: Ambi
 }
 
 // The coefficients at P from the eight probes round it, each weighted by its trilinear share times
-// its side of the surface: smoothstep( - 0.1, 0.4, h ) + 0.001, h the probe's signed distance from the
-// surface's plane (along its normal n), and the sum over the weights' total (see the header). A
-// probe behind the plane, beyond a wall, is taken out. This is the backface weight of Majercik et
-// al., "Dynamic Diffuse Global Illumination with Ray-Traced Irradiance Fields" (JCGT 2019) on the
-// plane's distance instead of the direction to the probe: their smooth form, ( ( d . n + 1 ) / 2 )^2
-// + 0.2, left a probe behind the wall about a seventh of the weight, and without their depth test a
-// room's back wall read the yard's sky through it at several times its own light; a weight sharp in
-// the direction drew each probe close in front of a wall as a round spot where the wall passes
-// under it, while the plane's distance is the same along a flat wall. The floor only keeps the
-// total above zero. A probe beyond a wall that stands in front of the plane (a floor's, across the
-// room's wall) still counts.
+// its side of the surface: smoothstep( - 0.1, 0.4, h ) + 0.001, h the probe's signed distance from
+// the surface's plane (along its normal n), over the weights' total. A probe behind the plane,
+// beyond a wall, is taken out. This is the backface weight of Majercik et al., "Dynamic Diffuse
+// Global Illumination with Ray-Traced Irradiance Fields" (JCGT 2019) on the plane's distance
+// instead of the direction to the probe: their smooth form, ( ( d . n + 1 ) / 2 )^2 + 0.2, left a
+// probe behind the wall about a seventh of the weight, and without their depth test a room's back
+// wall read the yard's sky through it at several times its own light; a weight sharp in the
+// direction drew each probe close in front of a wall as a round spot where the wall passes under
+// it, while the plane's distance is the same along a flat wall. The floor only keeps the total
+// above zero. A probe beyond a wall that stands in front of the plane (a floor's, across the room's
+// wall) still counts; a depth test per probe (DDGI's) would answer that.
 function sidedProbes( P: V3, surface: V3, normal: V3, slabs: number, volume: AmbientVolume ): V4[] {
 
 	const { origin, dims, spacing } = volume;
@@ -412,9 +392,8 @@ function sidedProbes( P: V3, surface: V3, normal: V3, slabs: number, volume: Amb
 
 }
 
-/** The sky view factor v_sky at world point P (the volume's last slab's w: AmbientRelight.ts), at
- * least 0.01 (see the header). Called while a shader builds, with the volume installed: the
- * volumetric haze's ambient visibility reads it (weather/VolumetricHaze.ts HazeCover). */
+/** The sky view factor v_sky at world point P (the volume's last slab's w: AmbientRelight.ts).
+ * Called while a shader builds, with the volume installed. */
 export function ambientSkyVisibility( P: V3 ): F {
 
 	const volume = installed!;
@@ -459,8 +438,7 @@ export function ambientEnvironment( env: V3, receiver: AmbientReceiver ): { irra
 	const sky = env.toVar();
 	const P = positionWorld, N = normalWorld, t = receiver.translucency ?? 0;
 	const point = receiver.offset === 'up' ? P.add( vec3( 0, LIFT, 0 ) ) : ambientPoint( P, N );
-	// a thin layer's light, E01( 3/4 n ) at the face toward the viewer (see the header); the
-	// environment's stand-in is a uniform sky's, its irradiance
+	// the environment's stand-in is a uniform sky's, its irradiance
 	const thinAt = ( field: AmbientField ): V3 => field.low( normalWorldGeometry.mul( faceDirection ).mul( 0.75 ) );
 	let E: V3, front: V3, thin: V3 | undefined;
 	if ( receiver.weight ) {
@@ -488,9 +466,7 @@ export function ambientEnvironment( env: V3, receiver: AmbientReceiver ): { irra
 		thin = receiver.thin ? thinAt( field ).toVar() : undefined;
 
 	}
-	// the specular's relight: the point's irradiance (its front face's) over the environment's own
-	// at the same normal, with a floor at a share of the environment's mean, at most RELIGHT_MAX
-	// (see the header)
+	// the specular's relight (see the header)
 	const slabs = environment!.environmentSlabs();
 	const own = luminance( evaluate( slabs, N ) );
 	const mean = luminance( vec3( slabs[ 0 ].x, slabs[ 1 ].x, slabs[ 2 ].x ) ).mul( 0.282095 );

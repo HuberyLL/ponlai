@@ -1,14 +1,10 @@
 // The surfaces' anisotropic filtering, scaled to the quality table's setting.
 //
 // Each surface texture names the ratio it takes at high (`filterSurface( texture, 8 )`), and the
-// quality table's `textureFiltering` (8 on every tier; the menu's texture filtering) scales it, held
-// to WebGPU's range. The setting changes on a running page (`setTextureFiltering`, from the
-// `textureFiltering` part, RenderStages.ts `createLight`): every surface texture takes its new ratio
-// and its sampler is made again at its next draw (three/Samplers.ts), the texture itself kept, so a page switched on the
-// run draws what a fresh load with the setting draws. A bake drawn once reads them at the base
-// filtering (8x, high's) whatever the setting (`atBaseFiltering`; the rain's collision map, whose leaves' alpha
-// test the haze's cover reads), so it needs no redraw. The sea's maps are not among them: their
-// filter is part of the sea's slopes (ocean/UnresolvedSlopes.ts).
+// quality table's `textureFiltering` scales it, held to WebGPU's range. A bake drawn once reads
+// them at the base filtering whatever the setting (`atBaseFiltering`; the rain's collision map,
+// whose leaves' alpha test the haze's cover reads). The sea's maps are not among them: their filter
+// is part of the sea's slopes (ocean/UnresolvedSlopes.ts).
 import type * as THREE from 'three/webgpu';
 import { loadTier, qualityProfile } from '../Quality.ts';
 import { refreshSampler } from '../three/Samplers.ts';
@@ -32,9 +28,8 @@ export function filterSurface( texture: THREE.Texture, base: number ): void {
 
 }
 
-/** Runs `draw` (a one-time bake) with every surface texture at the base filtering (8x), then gives
- * them back the setting's: a bake drawn once reads the surfaces the same whatever the setting, so a
- * page whose setting changes later holds what a fresh load with that setting holds. */
+/** Runs `draw` (a one-time bake) with every surface texture at the base filtering, so a page whose
+ * setting changes later holds what a fresh load with that setting holds. */
 export function atBaseFiltering<T>( renderer: THREE.WebGPURenderer, draw: () => T ): T {
 
 	const setting = ratio * BASE;
@@ -45,8 +40,7 @@ export function atBaseFiltering<T>( renderer: THREE.WebGPURenderer, draw: () => 
 
 }
 
-/** Applies the quality table's `textureFiltering` to every surface texture; true when a texture's
- * filtering changed. */
+/** True when a texture's filtering changed. */
 export function setTextureFiltering( renderer: THREE.WebGPURenderer, setting: number ): boolean {
 
 	ratio = setting / BASE;

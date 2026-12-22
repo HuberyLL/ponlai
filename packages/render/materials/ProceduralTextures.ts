@@ -19,19 +19,17 @@ import { filterSurface } from './TextureFiltering.ts';
 
 // Tileable detail textures baked on the GPU once at startup: rock, moss and sand.
 //
-// Tileable detail textures baked on the GPU once at startup (no image files):
 //   heights   R rock (beds, fractures)   G moss cushions   B sand ripples   A lichen spots
 //   normalsA  RG rock normal             BA moss normal
 //   normalsB  RG sand normal             B crack mask      A low-frequency variation
 //   sand      RG the grain's slope (`SAND_GRAIN_SLOPE`)   B the beach sand's grain   A smooth fbm
 //             (`sandBake`: tidewater's sand grain and its generic fbm)
-// All periodic over [0, 1), mipmapped, anisotropic. Each is baked into a 2D target of its own (the
-// normals read the heights), then every level of the four is copied into the layers of one array
-// texture (`DETAIL_LAYER`), which the materials read: one binding where there were four, the same
-// texels and the same filtering, so the terrain's fragment stage keeps slots free under WebGPU's 16
-// sampled textures.
-// The scans' texture arrays are loaded here too (`scanArray`): the scene names the files, a layer
-// each, and what each layer is (the island's: GroundTextures.ts).
+// All are periodic over [0, 1), mipmapped, anisotropic. Each is baked into a 2D target of its own
+// (the normals read the heights), then every level of the four is copied into the layers of one
+// array texture (`DETAIL_LAYER`), which the materials read: one binding where there were four, the
+// same texels and the same filtering, so the terrain's fragment stage keeps slots free under
+// WebGPU's 16 sampled textures. What each layer of the scans is, the scene decides (the island's:
+// GroundTextures.ts).
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -54,7 +52,6 @@ export const hash12 = Fn( ( [ p ]: [ V2 ] ) => {
 
 } ).setLayout( { name: 'hash12', type: 'float', inputs: [ { name: 'p', type: 'vec2' } ] } );
 
-// gradient noise with an integer period
 export const pnoise = Fn( ( [ p, per ]: [ V2, V2 ] ) => {
 
 	const i = floor( p ).toVar();
@@ -85,7 +82,6 @@ const pfbm = Fn( ( [ q, per0, oct ]: [ V2, F, I ] ) => {
 
 const fbm = ( q: V2, per: number, oct: number ) => pfbm( q, float( per ), int( oct ) );
 
-// periodic cellular noise: F1, F2
 const pcell = Fn( ( [ q, per ]: [ V2, F ] ) => {
 
 	const p = q.mul( per );
@@ -177,12 +173,11 @@ export interface DetailTextures {
 	normalsA: THREE.TextureNode;
 	normalsB: THREE.TextureNode;
 	sand: THREE.TextureNode;
-	// the scans, a layer per file given: colour (sRGB) and detail (normal x, y and roughness)
+	// a layer per scan: colour (sRGB) and detail (normal x, y and roughness)
 	scanAlbedo: THREE.DataArrayTexture;
 	scanDetail: THREE.DataArrayTexture;
 }
 
-/** The baked maps' layers in their array texture. */
 export const DETAIL_LAYER = { heights: 0, normalsA: 1, normalsB: 2, sand: 3 } as const;
 
 // The scans' texels on a side. One array per map (colour, detail), a layer per scan, keeps a
@@ -221,7 +216,6 @@ async function scanArray( files: readonly string[], suffix: string, colorSpace: 
 
 }
 
-// texels on a side of the baked detail layers
 export const DETAIL_SIZE = 1024;
 
 /** Bakes the detail maps and loads the scans `scans` names, a layer each in that order: files
@@ -259,7 +253,7 @@ export async function bakeProceduralTextures( renderer: THREE.WebGPURenderer, sc
 	const prev = renderer.getRenderTarget();
 	render( heights, heightBake( uv() ) );
 
-	// normals from the height channels: relief (m) / texel size (m) per channel
+	// relief (m) / texel size (m) per channel
 	const strength = uniform( new THREE.Vector3( 18.0, 8.0, 9.0 ) );
 	const tH = heights.texture;
 	const e = 1 / size;

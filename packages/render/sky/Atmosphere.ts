@@ -28,132 +28,103 @@ import { markSkyRetune } from './SkyRetune.ts';
 // degrees under the horizon down it is the only air over the viewer still in sunlight (the earth's
 // shadow over the zenith stands near 62 km at -8 degrees, 98 km at -10). With the top at 60 km the
 // deep twilight's sky was the multiple scattering alone: 20 degrees up it stood 1.7 stops under
-// this sky at -8, 4.1 at -10, 4.5 at -10.5 and 2.4 at -14 (.34 at -6, nothing by day), and the
-// zenith fell by about 3 stops a degree down to -10.25, then by under 1 from -10.75, a kink; now
-// it falls by 2.2 stops a degree at -8 and 1.5 at -11 to -12, smoothly. The march's steps hold at
-// this height (twice the table's or the multiple-scattering bake's steps change the sky by .03
-// stop or less). The in-scatter table's 21 r slices keep its lowest three near the heights over the
-// sea that 16 gave a 60 km shell (0.25, 1.01 and 2.27 km, then 0.27, 1.07 and 2.41), where the
-// clouds and the haze read it.
-// The aerosol scatters through one Cornette-Shanks lobe of anisotropy MIE_G, nothing else: no
-// isotropic base and no extra gain along long paths. The soft wide glow round the sun is that lobe
-// seen through the haze in front of the sky (weather/VolumetricHaze.ts), whose forward lobe takes
-// the same anisotropy.
-// The aerosol's amount is `mieScale` (our clear sea air) times a density ρ_M (`aerosol`, a
-// tunable): one value for all weathers, applied wherever the medium is (the bakes and the sun's
-// transmittance), so a change rebakes the tables and the environment. The air aloft is clean, 1.0,
-// and the sun's aureole is carried by the lobe's anisotropy, 0.76, and by the haze's aerosol share
-// near the sea (HazeKeys.ts), not by the amount aloft. With seven times as much aloft (6.89 at an
-// anisotropy of 0.63) the aerosol's extinction along the low sky's long rays darkened the sky's last
-// few degrees under the sky above them: on the horizon views the band over the horizon stood about
-// a quarter of the sky's lightness (Oklab L) under the sky 10 degrees up from sun -2 to 0, a dark
-// ribbon, and 0.06 - 0.08 over it at noon. At 1.75 the ribbon was gone, the low sky brightening to
-// the horizon, and the sun at the golden hour less red, but the glow over the horizon toward a low
-// sun stood too far over the band away from it; the amount is tuned with the phases below. Over
-// the sea the band is mostly the haze's light (VolumetricHaze.ts), lit by these rows: its weights
-// set how it stands against the sky above.
+// this sky at -8 and 4.1 at -10, and the zenith's fall kinked at -10.5. The march's steps hold at
+// this height (twice the table's or the multiple-scattering bake's steps change the sky by .03 stop
+// or less). The in-scatter table's 21 r slices keep its lowest three near the heights over the sea
+// where the clouds and the haze read it (0.25, 1.01 and 2.27 km). The aerosol scatters through one
+// Cornette-Shanks lobe of anisotropy MIE_G, nothing else: no isotropic base and no extra gain along
+// long paths. The soft wide glow round the sun is that lobe seen through the haze in front of the
+// sky (weather/VolumetricHaze.ts), whose forward lobe takes the same anisotropy. The aerosol's
+// amount is `mieScale` (our clear sea air) times a density ρ_M (`aerosol`, a tunable): one value
+// for all weathers, applied wherever the medium is (the bakes and the sun's transmittance), so a
+// change rebakes the tables and the environment. The air aloft is clean, 1.0, and the sun's aureole
+// is carried by the lobe's anisotropy, 0.76, and by the haze's aerosol share near the sea
+// (HazeKeys.ts), not by the amount aloft. With seven times as much aloft (6.89 at an anisotropy of
+// 0.63) the aerosol's extinction along the low sky's long rays darkened the sky's last few degrees
+// under the sky above them: on the horizon views the band over the horizon stood about a quarter of
+// the sky's lightness (Oklab L) under the sky 10 degrees up from sun -2 to 0, a dark ribbon, and
+// 0.06 - 0.08 over it at noon. At 1.75 the ribbon was gone, the low sky brightening to the horizon,
+// and the sun at the golden hour less red, but the glow over the horizon toward a low sun stood too
+// far over the band away from it. Over the sea the band is mostly the haze's light
+// (VolumetricHaze.ts), lit by these rows: its weights set how it stands against the sky above.
 //
-// The sky's in-scatter is one table without azimuth or phase (Elek 2009, "Rendering
-// parametrizable planetary atmospheres with multiple scattering in real-time"): single plus
-// multiple scattering along a view ray, per unit of the sun's illuminance, over the sun's
-// elevation (cosine muS), the ray's (mu) and the viewer's radius r, Rayleigh RGB (the multiple
-// scattering, near isotropic, folded into it, times 4 pi: `tableBake`) and Mie RGB apart. Under the
-// seen sky's polariser the folded term's mean over the directions is 0.86 of the isotropic term's
-// (1 under the Rayleigh phase alone). The phase is applied where the
-// table is read, so the Mie peak round the sun needs no texels and each reader takes its own
-// phase; with the phase out, what is left depends only weakly on the azimuth between the view and
-// the sun, so the table holds its mean over the azimuth. It is 89 (muS) x 96 (mu) x 21 (r), baked
-// once per change of the medium (not when the sun moves: its elevation is an axis), as a 2D atlas
-// of the r slices side by side, 32-bit floats (as every table here: `makeLUT`): RGBA Rayleigh RGB
-// and Mie R, RG Mie GB. Its axes are
-// non-linear (Bruneton and Neyret 2008, Yusov 2013): r by the square root of the height's share
-// of the shell (the camera stays within about 200 m of the sea), mu split at the horizon of the
-// radius it is read at, each half by the square root of its distance from the horizon (more
-// texels near it), muS by Bruneton and Neyret's exponential, finer toward sunset (the day's
-// sunsets are long), from the sun 18 degrees under the horizon (`muSUnit`). A ray under the
-// horizon of its radius ends on the ground, its length in closed form (none from the ground
-// itself). Each frame that the sun or the moon moves, two slices are
-// cut from it for the sun's and for the moon's muS: a sky row at the viewer's height over mu (512
-// texels, which a cubic B-spline makes smooth on a 4K sky) and a fog table over mu and altitude
-// (128 x 16, the altitude spaced quadratically from 2 m up to `fogReach`, finer low down: the fog grid is
-// coarser than either axis), which the haze reads per froxel (`fogRows`). The haze reads the fog
-// table's sky half only: a view ray under its froxel's horizon is read as the horizon's sky-side
-// ray at that radius. The ground half holds the in-scatter of the short way down to the sea, a
-// few hundred metres, so read there the haze over the far sea came out about a fifth of the
-// horizon sky and a dark band lay between the sea and the sky; read on the sky side, the far sea
-// and land fade into the horizon sky's colour, while near the eye the haze is too thin for the
-// change to show, and no ray above the horizon reads anything else. The slices are cut at a viewer height of 2 m (`viewHeight`), not the
-// camera's: the management camera stands 22 - 190 m up, where the sky row differs from the 2 m one
-// by little. Every read, of the table and of the slices, is a cubic B-spline built
-// from bilinear taps (Sigg and Hadwiger, "Fast Third-Order Texture Filtering", GPU Gems 2, 2005),
-// each tap held inside its half of mu (and its r slice in the atlas), so the ground-hitting and
-// the sky-hitting halves never blend. `skyRadiance` is the sky row by the view's elevation times
-// the phases and the earth's shadow, applied per pixel where it is read, with no other axis of the
-// azimuth from the sun: the Rayleigh share by half Rayleigh's phase and half a linear forward lobe
-// (`skyRayleighPhase`, k = SKY_LEAN), darkened by a polariser (`polariser`, p = SKY_POLARISER: the
-// band 90 degrees from the sun that the sky's partial polarisation deepens, the aerosol and the
-// multiple scattering depolarising the rest), the aerosol's by its Cornette-Shanks lobe (MIE_G);
-// the light the sky sheds on the clouds is read without the polariser. The earth's shadow over the
-// seen sky (`skyShadow`) is a factor of its own that only takes light away: on the side away from
-// the light, by the cosine of the angle past 90 degrees from it (none at 90), falling off with the
-// elevation over the shadow's edge (the plane through the viewer that holds the light's direction,
-// square to the planet's radius toward it: the edge rises opposite a set sun and sinks under the
-// horizon as the sun climbs), so it lies on the low sky opposite a low sun and is gone by day.
-// The polariser, the lean, the aerosol aloft (`aerosol`) and the rising sun's haze aerosol weight
-// (the haze look's mist key) are tuned together by least squares against the clear sky as the eye
-// sees it (the haze over it, no clouds) at sun 0, 2, 12 and noon, with the noon sea's level held;
-// the haze's weights at a low sun were tuned again later with these rows held beside the haze's own
-// (HazeKeys.ts). The sky
-// 130 degrees from the sun stands at .85-.91 of the sky 60 degrees from it 5 - 20 degrees up from
-// sun 0 to 12, the sky opposite a sun at 0 at 1.29-1.43 times the sky 90 degrees from it 5 - 15
-// degrees up (1.23 at 2; the haze before the dawn, its weight set by the band over the horizon,
-// flattens the lowest of these from about 1.34), and on the horizon view at a rising sun of 2 -
-// 2.7 degrees the band over the horizon 15 - 25 degrees from the sun 1.61-1.62 times (display,
-// linear) the band 40 degrees from it, 2.5 before that tuning (polariser 0.35, lean 0.35, aerosol
-// 1.75, the mist's weight 0.76). With the multiple scattering whole, the bare sky's
-// first two relations moved by under 1 % and the third fell by 7 % with the aerosol's share; a
-// second tuning of the lean, the polariser and the sky's shadow on the bare sky could not take it back
-// (their rms over the relations 0.018 to 0.017 in log), so they stay, and the mist's weights
-// were tuned again with the dawn's rows (HazeKeys.ts). With the polariser
-// near full strength (0.835, as it was) the first two stood at 1.0-1.24 and about 7: the 90 degree
-// band was a deep trench. A march per azimuth (the table's at each of 32 azimuths, the planet's
-// shadow over each point's horizon) was
-// tried in place of the rows and left the side away from a low sun too bright.
-// The haze takes `skyShadow` too, read 17 degrees or more over the horizon (VolumetricHaze.ts).
-// The clouds' shell reads the table at its own height, whose shadow is the ratio form
-// (`earthShadow`): the view ray's lit share toward the view (the share of its length in
-// the air outside the planet's shadow, a cylinder behind it along the light, its edge softened by
-// the sun's angular radius) over that share's mean over the azimuth (`shadowMean`, a small table
-// cut with the slices), 1 averaged over the azimuth and by day. The moon lights the sky the
-// same way, with its own row, direction and illuminance (`moonIlluminance`), added to the sun's: a
-// moonlit night's faint blue sky, brightest round the moon. Its Rayleigh rows and its aerosol's
-// rows each take a gain (`moonRayleigh`, `moonMie`: `sky.night.moonRayleigh`,
-// `sky.night.moonMie`, 1 the atmosphere's own; their ratio the night sky's structure and one
-// level over both its light, MOON_SKY_LEVEL), applied where the rows are read
-// (`bodyGains`, in `skyRows`, `fogRows` and `cloudRows`), so every reader follows: the seen sky,
-// the environment's bakes and the light they lend, the haze's light and the far sea it fades
-// into the horizon's colour, and the clouds' sky light and march, which keep agreeing with the
-// sky behind them. The moon's in-scatter grows toward the horizon with the path's length, so the
-// night sky away from the moon brightens low down (the haze reads the moon's rows along the moon,
-// not the view, so it does not: weather/VolumetricHaze.ts); the Rayleigh share's gain under the
-// aerosol's presses the dome down to a dark floor there, the aerosol's rows also feeding the glow
-// round the moon (the haze's moon lobe).
-// The level both moon row gains take over their ratio (`moonRayleigh`, `moonMie`). Its definition:
-// the whole moonlit sky (the dome, the haze and the clouds) gives level ground the cosine-weighted
-// irradiance (Sky.ts `skyIrradiance`, from the environment's harmonics) it gives with both gains at
-// 1, on the clear midnight with the moon at its default height. It is a measured value, so it is
-// measured again whenever what reads the moon's rows changes: the 2.4 stops measured first had come
-// to give 0.58 stop over the gains at 1, and the land's sky light as much over the light the sun's
-// sky lends it at the same height. 1.65 stops gives that irradiance within 0.1 %; the
-// irradiance is linear in the level, its part outside the rows (the clouds' direct moonlight, the
-// stars, the night's ambient) a constant.
+// The sky's in-scatter is one table without azimuth or phase (Elek 2009, "Rendering parametrizable
+// planetary atmospheres with multiple scattering in real-time"): single plus multiple scattering
+// along a view ray, per unit of the sun's illuminance, over the sun's elevation (cosine muS), the
+// ray's (mu) and the viewer's radius r, Rayleigh RGB (the multiple scattering, near isotropic,
+// folded into it, times 4 pi: `tableBake`) and Mie RGB apart. Under the seen sky's polariser the
+// folded term's mean over the directions is 0.86 of the isotropic term's (1 under the Rayleigh
+// phase alone). The phase is applied where the table is read, so the Mie peak round the sun needs
+// no texels and each reader takes its own phase; with the phase out, what is left depends only
+// weakly on the azimuth between the view and the sun, so the table holds its mean over the azimuth.
+// It is 89 (muS) x 96 (mu) x 21 (r), baked once per change of the medium (not when the sun moves:
+// its elevation is an axis), as a 2D atlas of the r slices side by side, 32-bit floats (as every
+// table here: `makeLUT`): RGBA Rayleigh RGB and Mie R, RG Mie GB. Its axes are non-linear (Bruneton
+// and Neyret 2008, Yusov 2013): r by the square root of the height's share of the shell (the camera
+// stays within about 200 m of the sea), mu split at the horizon of the radius it is read at, each
+// half by the square root of its distance from the horizon (more texels near it), muS by Bruneton
+// and Neyret's exponential (`muSUnit`). A ray under the horizon of its radius ends on the ground,
+// its length in closed form (none from the ground itself). Each frame that the sun or the moon
+// moves, two slices are cut from it for the sun's and for the moon's muS: a sky row at the viewer's
+// height over mu (512 texels, which a cubic B-spline makes smooth on a 4K sky) and a fog table over
+// mu and altitude (128 x 16, the altitude spaced quadratically from 2 m up to `fogReach`, finer low
+// down: the fog grid is coarser than either axis), which the haze reads per froxel (`fogRows`). The
+// haze reads the fog table's sky half only: a view ray under its froxel's horizon is read as the
+// horizon's sky-side ray at that radius. The ground half holds the in-scatter of the short way down
+// to the sea, a few hundred metres, so read there the haze over the far sea came out about a fifth
+// of the horizon sky and a dark band lay between the sea and the sky; read on the sky side, the far
+// sea and land fade into the horizon sky's colour, while near the eye the haze is too thin for the
+// change to show, and no ray above the horizon reads anything else. The slices are cut at a viewer
+// height of 2 m (`viewHeight`), not the camera's: the management camera stands 22 - 190 m up, where
+// the sky row differs from the 2 m one by little. Every read, of the table and of the slices, is a
+// cubic B-spline built from bilinear taps (Sigg and Hadwiger, "Fast Third-Order Texture Filtering",
+// GPU Gems 2, 2005), each tap held inside its half of mu (and its r slice in the atlas), so the
+// ground-hitting and the sky-hitting halves never blend. `skyRadiance` is the sky row by the view's
+// elevation times the phases and the earth's shadow, applied per pixel where it is read, with no
+// other axis of the azimuth from the sun: the Rayleigh share by `skyRayleighPhase` (k = SKY_LEAN),
+// darkened by a polariser (`polariser`, p = SKY_POLARISER), the aerosol's by its Cornette-Shanks
+// lobe (MIE_G); the light the sky sheds on the clouds is read without the polariser. The earth's
+// shadow over the seen sky (`skyShadow`) is a factor of its own that only takes light away: on the
+// side away from the light, so it lies on the low sky opposite a low sun and is gone by day. The
+// polariser, the lean, the aerosol aloft (`aerosol`) and the rising sun's haze aerosol weight (the
+// haze look's mist key) are tuned together by least squares against the clear sky as the eye sees
+// it (the haze over it, no clouds) at sun 0, 2, 12 and noon, with the noon sea's level held. The
+// sky 130 degrees from the sun stands at .85-.91 of the sky 60 degrees from it 5 - 20 degrees up
+// from sun 0 to 12, the sky opposite a sun at 0 at 1.29-1.43 times the sky 90 degrees from it 5 -
+// 15 degrees up (1.23 at 2), and on the horizon view at a rising sun of 2 - 2.7 degrees the band
+// over the horizon 15 - 25 degrees from the sun 1.61-1.62 times (display, linear) the band 40
+// degrees from it. A march per azimuth (the planet's shadow over each point's horizon) in place of
+// the rows left the side away from a low sun too bright. The haze takes `skyShadow` too, read 17
+// degrees or more over the horizon (VolumetricHaze.ts). The clouds' shell reads the table at its
+// own height, whose shadow is the ratio form (`earthShadow`): the view ray's lit share toward the
+// view (the share of its length in the air outside the planet's shadow, a cylinder behind it along
+// the light, its edge softened by the sun's angular radius) over that share's mean over the azimuth
+// (`shadowMean`), 1 averaged over the azimuth and by day. The moon lights the sky the same way,
+// with its own row, direction and illuminance (`moonIlluminance`), added to the sun's: a moonlit
+// night's faint blue sky, brightest round the moon. Its Rayleigh rows and its aerosol's rows each
+// take a gain (`moonRayleigh`, `moonMie`), applied where the rows are read (`bodyGains`, in
+// `skyRows`, `fogRows` and `cloudRows`), so every reader follows: the seen sky, the environment's
+// bakes and the light they lend, the haze's light and the far sea it fades into the horizon's
+// colour, and the clouds' sky light and march, which keep agreeing with the sky behind them. The
+// moon's in-scatter grows toward the horizon with the path's length, so the night sky away from the
+// moon brightens low down (the haze reads the moon's rows along the moon, not the view, so it does
+// not: weather/VolumetricHaze.ts); the Rayleigh share's gain under the aerosol's presses the dome
+// down to a dark floor there, the aerosol's rows also feeding the glow round the moon (the haze's
+// moon lobe). The level both moon row gains take over their ratio (`moonRayleigh`, `moonMie`). Its
+// definition: the whole moonlit sky (the dome, the haze and the clouds) gives level ground the
+// cosine-weighted irradiance (Sky.ts `skyIrradiance`, from the environment's harmonics) it gives
+// with both gains at 1, on the clear midnight with the moon at its default height. It is a measured
+// value, so it is measured again whenever what reads the moon's rows changes: the 2.4 stops
+// measured first had come to give 0.58 stop over the gains at 1, and the land's sky light as much
+// over the light the sun's sky lends it at the same height. 1.65 stops gives that irradiance within
+// 0.1 %; the irradiance is linear in the level, its part outside the rows (the clouds' direct
+// moonlight, the stars, the night's ambient) a constant.
 const MOON_SKY_LEVEL = 2 ** 1.65;
 const RG = 6360, RT = 6460;
 /** The planet's radius and the atmosphere's top, km from the planet's centre. */
 export const PLANET_RADIUS = RG, ATMOSPHERE_RADIUS = RT;
 // the transmittance LUT; the multiple-scattering LUT, MS_SUN nodes over the sun's cosine c by MS_R
-// over the height (linear), its sun axis u = 0.5 + 0.5 sign( c ) sqrt( |c| ), dense near the
-// horizon (`multipleScattering`)
+// over the height (linear), its sun axis u = 0.5 + 0.5 sign( c ) sqrt( |c| ) (`multipleScattering`)
 const T_W = 256, T_H = 64, MS_SUN = 192, MS_R = 32;
 // the in-scatter table (muS, mu, r) and its atlas, the sky row, the fog table (mu, altitude); the
 // azimuths the table averages over, and its march's steps
@@ -173,41 +144,37 @@ const RAYLEIGH = [ 5.802e-3, 13.558e-3, 33.1e-3 ] as const;
 // The ozone's absorption per band (per km at the tent's peak) is integrated over each display
 // channel's band, not sampled at one wavelength per band as the Rayleigh coefficients are. Its
 // Chappuis band is broad and peaks near 600 nm, between the red and the green samples, so point
-// samples near 680, 550 and 440 nm (the values it had, 0.65, 1.88, 0.085 e-3) gave the red about a
-// quarter of the absorption its channel takes over its band, and green more than its own: the
-// twilight sky, lit through hundreds of kilometres of the ozone layer, kept its red and lost its
-// green, a magenta red from 10 degrees up with the sun 5.6 under the horizon (red over green about
-// 2.1, blue over green 1.5 at 20 degrees). Each channel's coefficient here is the cross section
-// averaged over the channel's linear Rec. 709 response (from the CIE 1931 2-degree colour matching
-// functions, its negative lobes included, the linearisation of a display channel's absorption)
-// weighted by a 5778 K black body, at 223 K, for a column of 300 Dobson units over the tent's 15 km
-// equivalent width: 2.59, 1.66 and -0.08 e-3, the blue's slight negative taken as none (our
-// computation; the cross sections are Serdyuchenko, Gorshelev et al. 2014, "High spectral
-// resolution ozone absorption cross-sections - Part 2: Temperature dependence", Atmospheric
-// Measurement Techniques 7). Over grazing columns of 10 - 60 vertical ones the effective red rises
-// to 2.6 - 2.85 and the green falls to 1.65 - 1.58; a black body of 6504 K and a temperature of
-// 293 K move them less. The column (OZONE_COLUMN, `ozoneScale`, in units of 300 DU) sets the
-// twilight sky's hue by elevation, here under the twilight's near-neutral warm sky light (Sky.ts
-// `look.skyLight`, `dusk`): at a column of 0.6 the bare sky with the sun 5.6 under the horizon goes
-// from orange at the glow (Oklab hue 59 at 1 degree) through yellow to near grey from 20 degrees
-// up (chroma under 0.007 to the zenith); at 1 it turned blue from 12 degrees up (chroma 0.031 at
-// 20 degrees), at 0.5 a yellow grey (0.010). The day's sky hardly moves (red over green 0.02 - 0.04
-// lower at noon); the low sun's transmittance loses red (red over green 3.06 to 2.34 at
-// 2.9 degrees, 1.45 to 1.29 at 12), and the golden hour's bare sky away from the sun turns from
-// orange toward yellow.
+// samples near 680, 550 and 440 nm (0.65, 1.88, 0.085 e-3) gave the red about a quarter of the
+// absorption its channel takes over its band, and green more than its own: the twilight sky, lit
+// through hundreds of kilometres of the ozone layer, kept its red and lost its green, a magenta red
+// from 10 degrees up with the sun 5.6 under the horizon (red over green about 2.1, blue over green
+// 1.5 at 20 degrees). Each channel's coefficient here is the cross section averaged over the
+// channel's linear Rec. 709 response (from the CIE 1931 2-degree colour matching functions, its
+// negative lobes included, the linearisation of a display channel's absorption) weighted by a 5778
+// K black body, at 223 K, for a column of 300 Dobson units over the tent's 15 km equivalent width:
+// 2.59, 1.66 and -0.08 e-3, the blue's slight negative taken as none (our computation; the cross
+// sections are Serdyuchenko, Gorshelev et al. 2014, "High spectral resolution ozone absorption
+// cross-sections - Part 2: Temperature dependence", Atmospheric Measurement Techniques 7). Over
+// grazing columns of 10 - 60 vertical ones the effective red rises to 2.6 - 2.85 and the green
+// falls to 1.65 - 1.58; a black body of 6504 K and a temperature of 293 K move them less. The
+// column (OZONE_COLUMN, `ozoneScale`, in units of 300 DU) sets the twilight sky's hue by elevation,
+// here under the twilight's near-neutral warm sky light (Sky.ts `look.skyLight`, `dusk`): at a
+// column of 0.6 the bare sky with the sun 5.6 under the horizon goes from orange at the glow (Oklab
+// hue 59 at 1 degree) through yellow to near grey from 20 degrees up (chroma under 0.007 to the
+// zenith); at 1 it turned blue from 12 degrees up (chroma 0.031 at 20 degrees), at 0.5 a yellow
+// grey (0.010). The day's sky hardly moves (red over green 0.02 - 0.04 lower at noon); the low
+// sun's transmittance loses red (red over green 3.06 to 2.34 at 2.9 degrees, 1.45 to 1.29 at 12),
+// and the golden hour's bare sky away from the sun turns from orange toward yellow.
 const OZONE = [ 2.59e-3, 1.66e-3, 0 ] as const;
 const OZONE_COLUMN = 0.6;
 const _traced = new THREE.Vector3();
 
 export const SUN_ILLUMINANCE = 11;
-/** The aerosol's Cornette-Shanks anisotropy, the sky's and the haze's alike. */
 export const MIE_G = 0.76;
-/** The sky's Rayleigh phase's forward lean (`skyRayleighPhase`'s k), the sky's and the haze's alike. */
 export const SKY_LEAN = 0.32;
-/** The polariser's strength on the seen sky's Rayleigh share (`polariser`'s p). */
 export const SKY_POLARISER = 0.26;
-/** The earth's shadow over the seen sky (`skyShadow`): the share it takes at most, straight away
- * from the light on its edge, and the angle (degrees) over the edge in which it falls by e. */
+/** `skyShadow`: the share it takes at most, straight away from the light on its edge, and the angle
+ * (degrees) over the edge in which it falls by e. */
 const SKY_SHADOW_DEPTH = 0.55, SKY_SHADOW_SOFTNESS = 3.2;
 export { SUN_ANGULAR_RADIUS } from '../lighting/Radiometry.ts';
 
@@ -235,9 +202,7 @@ const raySphereNearest = Fn( ( [ ro, rd, radius ]: [ V3, V3, F ] ) => {
 
 // A march step's in-scatter weight per unit of its length, ( 1 - exp( -x ) ) / x for the step's
 // optical depth x per channel, by its series under x = 0.01: in 32-bit floats 1 - exp( -x ) keeps
-// no digits under x of about 1e-7, a step's depth in the air some 80 km up. (The bakes divided
-// 1 - exp( -x ) by the extinction floored at 1e-6 per km, which lost most of the light that the air
-// above 69 km scatters in red, 76 in green and 83 in blue.)
+// no digits under x of about 1e-7, a step's depth in the air some 80 km up.
 const stepShare = Fn( ( [ x ]: [ V3 ] ) => {
 
 	const series = vec3( 1 ).sub( x.mul( 0.5 ) ).add( x.mul( x ).div( 6 ) );
@@ -328,7 +293,6 @@ const bsplineWeights = Fn( ( [ f ]: [ F ] ) => {
 
 } ).setLayout( { name: 'atmoBsplineWeights', type: 'vec4', inputs: [ { name: 'f', type: 'float' } ] } );
 
-/** Rayleigh's phase function (1/sr). */
 export const rayleighPhase = Fn( ( [ nu ]: [ F ] ) => {
 
 	return nu.mul( nu ).add( 1 ).mul( 3 / ( 16 * Math.PI ) );
@@ -355,10 +319,10 @@ export const polariser = Fn( ( [ nu, p ]: [ F, F ] ) => {
 
 } ).setLayout( { name: 'atmoPolariser', type: 'float', inputs: [ { name: 'nu', type: 'float' }, { name: 'p', type: 'float' } ] } );
 
-/** The earth's shadow over the seen sky toward `dir` for a light toward `light` (the module's
- * header): 1 - depth max( 0, -nu ) exp( -e / softness ), nu the cosine between the two and e the
- * sine of `dir`'s elevation over the shadow's edge (the plane that holds the light's direction,
- * square to the vertical's part across it), held at 0 under the edge; `softness` a sine too. */
+/** The earth's shadow over the seen sky (the module's header): 1 - depth max( 0, -nu ) exp( -e /
+ * softness ), nu the cosine between the two and e the sine of `dir`'s elevation over the shadow's
+ * edge (the plane that holds the light's direction, square to the vertical's part across it), held
+ * at 0 under the edge; `softness` a sine too. */
 export const skyShadow = Fn( ( [ dir, light, depth, softness ]: [ V3, V3, F, F ] ) => {
 
 	const across = vec3( 0, 1, 0 ).sub( light.mul( light.y ) ).toVar();
@@ -458,7 +422,6 @@ const chapman = Fn( ( [ X, h, cosChi ]: [ F, F, F ] ) => {
 	{ name: 'X', type: 'float' }, { name: 'h', type: 'float' }, { name: 'cosChi', type: 'float' },
 ] } );
 
-/** The Cornette-Shanks phase function of anisotropy g (1/sr). */
 export const cornetteShanks = Fn( ( [ nu, g ]: [ F, F ] ) => {
 
 	const g2 = g.mul( g ).toVar();
@@ -527,34 +490,24 @@ export class Atmosphere {
 	readonly aerosol = tuneUniform( 'sky.atmosphere.aerosol', 1.0, { min: 0.5, max: 40, scale: 'log', onChange: markSkyRetune } );
 	private readonly mieDensity = this.mieScale.mul( this.aerosol );
 	readonly mieG = tuneUniform( 'sky.atmosphere.mieG', MIE_G, { min: 0.55, max: 0.9, onChange: markSkyRetune } );
-	/** the forward lean k of the sky's Rayleigh phase (`skyRayleighPhase`) */
 	readonly rayleighForward = tuneUniform( 'sky.atmosphere.rayleighForward', SKY_LEAN, { min: 0, max: 1, onChange: markSkyRetune } );
-	/** the polariser's strength p on the sky's Rayleigh share (`polariser`) */
 	readonly polarisation = tuneUniform( 'sky.atmosphere.polarisation', SKY_POLARISER, { min: 0, max: 1, onChange: markSkyRetune } );
-	/** the earth's shadow over the seen sky (`skyShadow`): its depth and its softness (degrees) */
 	readonly shadowDepth = tuneUniform( 'sky.atmosphere.shadowDepth', SKY_SHADOW_DEPTH, { min: 0, max: 1, onChange: markSkyRetune } );
 	readonly shadowSoftness = tuneUniform( 'sky.atmosphere.shadowSoftness', SKY_SHADOW_SOFTNESS, { min: 0.5, max: 15, onChange: markSkyRetune } );
-	/** the floor added to both sides of the clouds' shadow ratio (`earthShadow`) */
 	readonly shadowFloor = tuneUniform( 'sky.atmosphere.shadowFloor', SHADOW_FLOOR, { min: 0, max: 1, onChange: markSkyRetune } );
 	/** the ozone's absorption per band (per km at its density's peak, OZONE) and its column's scale:
-	 * tunable on debug pages (`sky.atmosphere.ozoneR`, `ozoneG`, `ozoneB`, `sky.atmosphere.ozone`),
 	 * each a change of the medium that rebakes the tables and the environment */
 	readonly ozone = uniform( new THREE.Vector3( ...OZONE ) );
 	readonly ozoneScale = tuneUniform( 'sky.atmosphere.ozone', OZONE_COLUMN, { min: 0, max: 4, onChange: markSkyRetune } );
 	readonly groundAlbedo = uniform( new THREE.Color( 0.06, 0.08, 0.1 ) );
 	readonly viewHeight = uniform( RG + 0.002 );
-	// the moon's direction, for the moon's slices of the in-scatter table
 	readonly moonDir = uniform( new THREE.Vector3( 0, - 1, 0 ) );
 	// the moon's illuminance the moonlit sky is drawn with (Sky.ts keys it)
 	readonly moonIlluminance = uniform( new THREE.Color( 0, 0, 0 ) );
-	/** gains on the moon's Rayleigh rows and on its aerosol's rows, as every reader takes them
-	 * (`bodyGains`: the sky's, the fog table's, the clouds'): 1, the atmosphere's own. Their ratio is
-	 * the clear night sky's structure, a dark dome under the haze's moonlit light: the Rayleigh's
-	 * 0.175 against the aerosol's 1.3, set by least squares against the clear night's sky rows with the
-	 * multiple scattering whole. Both then take one level, MOON_SKY_LEVEL, so the whole moonlit sky
-	 * (the dome, the haze and the clouds, which read these rows alike) gives level ground the
-	 * cosine-weighted irradiance it gives at gains of 1, the atmosphere's own: the land takes the
-	 * moonlit sky's light as the sun's sky lends it, and the sky's look keeps its ratio. */
+	/** the ratio of the gains (`bodyGains`) is the clear night sky's structure, a dark dome under
+	 * the haze's moonlit light: the Rayleigh's 0.175 against the aerosol's 1.3, set by least
+	 * squares against the clear night's sky rows with the multiple scattering whole. Both then take
+	 * one level, MOON_SKY_LEVEL. */
 	readonly moonRayleigh = tuneUniform( 'sky.night.moonRayleigh', 0.175 * MOON_SKY_LEVEL, { min: 0, max: 8, onChange: markSkyRetune } );
 	readonly moonMie = tuneUniform( 'sky.night.moonMie', 1.3 * MOON_SKY_LEVEL, { min: 0, max: 16, onChange: markSkyRetune } );
 	// the highest altitude the fog table holds (km): the haze grid's far end
@@ -566,7 +519,6 @@ export class Atmosphere {
 	readonly table = [ makeLUT( ATLAS_W, TABLE_MU, 'atmoInScatter', THREE.RGBAFormat ), makeLUT( ATLAS_W, TABLE_MU, 'atmoInScatterMie', THREE.RGFormat ) ] as const;
 	readonly skyRow = [ makeLUT( SKY_ROW, 2, 'atmoSkyRow', THREE.RGBAFormat ), makeLUT( SKY_ROW, 2, 'atmoSkyRowMie', THREE.RGFormat ) ] as const;
 	readonly fogTable = [ makeLUT( FOG_MU, 2 * FOG_H, 'atmoFogTable', THREE.RGBAFormat ), makeLUT( FOG_MU, 2 * FOG_H, 'atmoFogTableMie', THREE.RGFormat ) ] as const;
-	// the lit share's mean over the azimuth, cut with the slices: the sun's rows, then the moon's
 	readonly shadowMean = makeLUT( SHADOW_MU, 2 * SHADOW_H, 'atmoShadowMean', THREE.RedFormat );
 
 	private readonly quads: THREE.QuadMesh[];
@@ -766,8 +718,6 @@ export class Atmosphere {
 
 		} )();
 
-		// a slice cut from the table: per texel, its body (0 the sun, 1 the moon), the ray's mu and the
-		// radius, read through the table's B-spline
 		const cut = ( part: number, place: () => { body: F; mu: F; r: F } ) => Fn( () => {
 
 			const { body, mu, r } = place();
@@ -903,8 +853,6 @@ export class Atmosphere {
 
 	}
 
-	/** A body's rows as its readers take them: the sun's as the tables hold them, the moon's
-	 * Rayleigh row times `moonRayleigh` and its aerosol's row times `moonMie`. */
 	private bodyGains( rows: { rayleigh: V3; mie: V3 }, body: 0 | 1 ): { rayleigh: V3; mie: V3 } {
 
 		if ( body === 0 ) return rows;
@@ -938,8 +886,6 @@ export class Atmosphere {
 
 	}
 
-	/** One body's share of the sky toward `dir`: its sky row times the phases at use and the earth's
-	 * shadow, times its illuminance. */
 	private bodySky( dir: V3, body: 0 | 1, light: V3, illuminance: THREE.UniformNode<'color', THREE.Color>, polarised: boolean ): V3 {
 
 		const row = this.skyRows( dir.y, body );
@@ -951,8 +897,6 @@ export class Atmosphere {
 
 	}
 
-	/** The earth's shadow over the seen sky toward `dir` for a light toward `light` (`skyShadow`,
-	 * at this atmosphere's depth and softness). */
 	skyShadowOf( dir: V3, light: V3 ): F {
 
 		return skyShadow( dir, light, this.shadowDepth, this.shadowSoftness.mul( Math.PI / 180 ) );
@@ -982,14 +926,13 @@ export class Atmosphere {
 	 * below, and the shadow rises opposite the setting sun as a band from the horizon. By day both
 	 * shares are 1 and so is the factor. The floor stands for the light the table holds that no
 	 * shadow takes (the multiple scattering), taken as a share of a fully lit ray's single
-	 * scattering: 0.15, the multiple scattering's share of the in-scatter at the clouds' shell (6.6 km
-	 * up) with the sun 0 - 6 degrees up, 0.12 - 0.18 in luminance (it was 0.1 when the multiple
-	 * scattering stood at 1 / 4 pi of its level, and its share there 0.015 - 0.022). Where the whole ray lies in
+	 * scattering: 0.15, the multiple scattering's share of the in-scatter at the clouds' shell (6.6
+	 * km up) with the sun 0 - 6 degrees up, 0.12 - 0.18 in luminance. Where the whole ray lies in
 	 * the shadow at every azimuth the factor goes to 1 (the table's value kept), and it never
-	 * exceeds ( 1 + floor ) / floor, about 7.7. Tunable: `sky.atmosphere.shadowFloor`. The divisor is
-	 * held at 1e-6 or more, a no-op at any floor above that: at a floor of 0 a ray in the shadow at
-	 * every azimuth (any at night) would divide 0 by 0, and a NaN in the clouds' sky light spreads
-	 * through the bloom and the meter over the whole frame; it takes 0 instead. */
+	 * exceeds ( 1 + floor ) / floor, about 7.7. The divisor is held at 1e-6 or more, a no-op at any
+	 * floor above that: at a floor of 0 a ray in the shadow at every azimuth (any at night) would
+	 * divide 0 by 0, and a NaN in the clouds' sky light spreads through the bloom and the meter
+	 * over the whole frame; it takes 0 instead. */
 	private earthShadow( height: F, dir: V3, body: 0 | 1 ): F {
 
 		const light = body === 0 ? this.sunDir : this.moonDir;
@@ -997,8 +940,6 @@ export class Atmosphere {
 
 	}
 
-	/** The earth's shadow toward `dir` from a point `height` km above the sea, for the body `body`
-	 * (the haze's froxels, the clouds' shell). */
 	earthShadowAt( height: F, dir: V3, body: 0 | 1 ): F {
 
 		return this.earthShadow( max( height, 0 ), dir, body );
@@ -1109,7 +1050,6 @@ export class Atmosphere {
 
 		const horizon = - Math.acos( RG / ( RG + heightKm ) );
 		const elevation = Math.asin( THREE.MathUtils.clamp( dir.y, - 1, 1 ) );
-		// Transmittance depends only on the ray's elevation.
 		const traced = Math.max( elevation, horizon + 1e-4 );
 		_traced.set( Math.cos( traced ), Math.sin( traced ), 0 );
 		return this.transmittanceAt( _traced, heightKm );
@@ -1126,7 +1066,6 @@ export class Atmosphere {
 
 	}
 
-	/** Sunlight transmittance from `heightKm` above sea level toward a direction. */
 	transmittanceAt( dir: THREE.Vector3, heightKm: number ): THREE.Color {
 
 		const r = RG + heightKm;
@@ -1176,7 +1115,6 @@ export class Atmosphere {
 
 			if ( staticKey !== this.staticKey ) {
 
-				// the medium changed: the LUTs and the in-scatter table (the sun's motion leaves them)
 				render( this.transmittanceLUT, 0 );
 				render( this.multiScatLUT, 1 );
 				render( this.table[ 0 ], 2 );

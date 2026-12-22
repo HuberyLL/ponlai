@@ -98,7 +98,7 @@ export const rainRadiance = Fn( ( [ view, sky, skySeen, keyDirection, key, skyBi
 	{ name: 'keyDirection', type: 'vec3' }, { name: 'key', type: 'vec3' }, { name: 'skyBias', type: 'float' },
 ] } );
 
-/** The light around the rain, in linear radiometric units (see `rainRadiance`). */
+/** In linear radiometric units (see `rainRadiance`). */
 export interface RainLight {
 	sky: V3;
 	skySeen: V3;
@@ -129,7 +129,6 @@ export interface RainDropsOptions {
 
 export class RainDrops {
 
-	/** The drops' draws: the streaks and the splashes. */
 	readonly group = new THREE.Group();
 	readonly streaks: THREE.Mesh;
 	readonly sprays: THREE.Mesh;
@@ -428,7 +427,6 @@ export class RainDrops {
 
 	}
 
-	/** The light around the drops (see `RainLight`). */
 	setLight( light: RainLight ): void {
 
 		this.light = light;

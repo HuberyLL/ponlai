@@ -5,16 +5,14 @@ type F = THREE.Node<'float'>;
 
 // The environment's specular BRDF for the shared GGX, by Karis's split sum, as a table.
 //
-// The environment's specular BRDF for the shared GGX (lighting/SurfaceBRDF.ts), by Karis's split
-// sum (Karis, "Real Shading in Unreal Engine 4", SIGGRAPH 2013): environment specular = the
+// Karis's split sum ( "Real Shading in Unreal Engine 4", SIGGRAPH 2013): environment specular = the
 // prefiltered environment x ( F0 A + F90 B ), A and B integrated over the same D and visibility the
 // direct light takes, so the two highlights agree in roughness: alpha = ( 1 - g ) squared and the
-// Schlick-GGX visibility. Three's DFG table takes the same alpha but its own Smith visibility.
-// The table: SIZE x SIZE, RG half floats, gloss g along u, N.V along v over [ NV_MIN, 1 ] (an edge
-// at N.V = 0 would hold nothing and blacken a ring at grazing angles). A and B are smooth, and
-// bilinear lookups of 32 x 32 texels stay within a percent of them. It is integrated on the CPU at
-// load (SAMPLES Hammersley points per texel, GGX importance sampled, a few milliseconds): it
-// depends on the code alone, so it needs no asset and no GPU pass.
+// Schlick-GGX visibility. Three's DFG table takes the same alpha but its own Smith visibility. The
+// table: gloss g along u, N.V along v over [ NV_MIN, 1 ] (an edge at N.V = 0 would hold nothing and
+// blacken a ring at grazing angles). A and B are smooth, and bilinear lookups of 32 x 32 texels
+// stay within a percent of them. It is integrated on the CPU at load (a few milliseconds): it
+// depends on the code alone.
 
 const SIZE = 32;
 const NV_MIN = 1 / 64;
@@ -84,8 +82,6 @@ function bake(): THREE.DataTexture {
 
 }
 
-/** ( A, B ) of the split sum for gloss g and N.V: the environment's specular is
- * prefiltered x ( F0 A + F90 B ). */
 export function environmentBRDF( g: F, NV: F ): THREE.Node<'vec2'> {
 
 	table ??= bake();

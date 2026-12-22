@@ -3,10 +3,7 @@ import * as THREE from 'three/webgpu';
 // The fit of a per-frame light map's orthographic camera to what the view sees.
 //
 // The two maps drawn every frame along a light over the view (MovingShadows.ts, SwimmerShadows.ts)
-// fit their cameras the same way once each has found the stretch of the view's rays it covers;
-// this is that shared half. The caller sets the light's frame (`begin`), adds the points its view
-// segments reach (`add`) and the near edge's (`addNear`), handles a view that reaches nothing
-// itself (`empty`), then places the camera (`place`):
+// fit their cameras the same way:
 // - the light's frame: z toward the light, y the world's -z across it, x completing it;
 // - the span: the points' extent across the light, rounded up to a quarter of an octave between
 //   the least and the most span, so a slow change of the view keeps the same map;
@@ -23,8 +20,8 @@ import * as THREE from 'three/webgpu';
 // nothing. A change to the order of the operations here moves the maps' texels, which a paused
 // frame's byte comparison sees.
 
-/** What `place` takes: the span's least and most (m), the map's texels a side for the centre's
- * rounding, the light's slope, the height of the near plane (m) and the depth under it (m). */
+/** The span's least and most (m), the map's texels a side for the centre's rounding, the light's
+ * slope, the height of the near plane (m) and the depth under it (m). */
 export interface LightMapPlacement {
 	least: number;
 	most: number;
@@ -41,7 +38,6 @@ export class LightMapFit {
 	/** The light's frame: x and y across the light. */
 	readonly x = new THREE.Vector3();
 	readonly y = new THREE.Vector3();
-	/** The last placement's span (m) and texel (m). */
 	span = 0;
 	texel = 0;
 	private x0 = Infinity;
@@ -52,7 +48,7 @@ export class LightMapFit {
 	private ny = 0;
 	private near = 0;
 
-	/** Sets the light's frame for `L`, the unit direction toward the light, and clears the bounds. */
+	/** `L`: the unit direction toward the light. */
 	begin( L: THREE.Vector3 ): void {
 
 		this.y.set( 0, 0, - 1 ).addScaledVector( L, L.z ).normalize();
@@ -62,7 +58,6 @@ export class LightMapFit {
 
 	}
 
-	/** Takes a point into the bounds across the light. */
 	add( p: THREE.Vector3 ): void {
 
 		const a = p.dot( this.x ), b = p.dot( this.y );
@@ -70,21 +65,19 @@ export class LightMapFit {
 
 	}
 
-	/** Takes a point of the view's near edge into its mean. */
+	/** A point of the view's near edge. */
 	addNear( p: THREE.Vector3 ): void {
 
 		this.nx += p.dot( this.x ); this.ny += p.dot( this.y ); this.near ++;
 
 	}
 
-	/** Whether no point has been added since `begin`. */
 	get empty(): boolean {
 
 		return this.x1 < this.x0;
 
 	}
 
-	/** Places `c` over the points along `L` (the header), and sets `span` and `texel`. */
 	place( c: THREE.OrthographicCamera, L: THREE.Vector3, { least, most, texels, slope, top, depth }: LightMapPlacement ): void {
 
 		const _x = this.x, _y = this.y;
