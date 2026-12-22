@@ -16,51 +16,48 @@ type U = THREE.Node<'uint'>;
 
 // The lens's optional effects: depth of field, motion blur, film grain and chromatic aberration.
 //
-// The player's tastes (Quality.ts `effects`; no preset sets them, all off by default:
-// docs/design/art-direction.md, Post-processing). Each works after the temporal resolve, on the image
-// at the output's resolution, as AMD's FSR 2 integration notes place them (FidelityFX-FSR2 README,
-// "Placement in the frame": depth of field, motion blur, bloom, film grain, chromatic aberration and
-// tone mapping after the upscale). Under `aa=off` they run on the render's image, which the output
-// pass then upscales.
+// They are the player's tastes (Quality.ts `effects`; no preset sets them, all off by default:
+// docs/design/art-direction.md, Post-processing). Each works after the temporal resolve, on the
+// image at the output's resolution, as AMD's FSR 2 integration notes place them (FidelityFX-FSR2
+// README, "Placement in the frame"). Under `aa=off` they run on the render's image, which the
+// output pass then upscales.
 //
-// - Depth of field and motion blur are passes of their own on the frame graph, after the sharp image
-//   (the resolve's image with the bloom added, scene radiance) and before the grade: `dof` reads the
-//   sharp image and writes `lensFocus`, `motionBlur` reads whichever came last and writes
+// - Depth of field and motion blur are passes of their own on the frame graph, after the sharp
+//   image (the resolve's image with the bloom added, scene radiance) and before the grade: `dof`
+//   reads the sharp image and writes `lensFocus`, `motionBlur` reads whichever came last and writes
 //   `lensMotion`. Each runs only while its option is on (the graph's `when`); the warm-up compiles
 //   both. The display pass reads the last image the frame drew through texture nodes whose value is
-//   set each frame (`shown`, `beginFrame`), as FSR's output and its held copy are read
-//   (fsr3/Fsr3Upscaler.ts `source`); the local tone mapping's grid keeps reading the sharp image.
-// - Depth of field: a thin lens's circle of confusion at a fixed aperture, c( z ) = K | 1 / f - 1 / z |
-//   for a surface at view depth z with the focus at f, at most `maxCoc` (K = the aperture's circle
-//   for a surface at infinity with the focus at FOCUS_REF, times FOCUS_REF; in pixels of the image it
-//   blurs). So a far focus leaves the far distance nearly sharp and a near one blurs it, and it blurs
-//   by depth alone: no band of the screen is blurred for its place on it (no tilt-shift miniature).
-//   The focus is the camera's target (the island's controls: `PipelineFrame.focusTarget`, its view
-//   depth), or without one the screen centre's depth, averaged in inverse depth over a small grid so
-//   a jittered edge at the centre does not move it far. The gather is Gustafsson's single pass ("Bokeh
-//   depth of field in a single pass", Blog of Dennis Gustafsson, 2018): samples on a golden-angle
-//   spiral out to the largest circle, each taken in the measure its own circle covers the distance to
-//   the centre, a sample behind the centre at most twice the centre's circle, so a sharp foreground
-//   does not bleed over a blurred background or the other way round.
+//   set each frame (`shown`, `beginFrame`); the local tone mapping's grid keeps reading the sharp
+//   image.
+// - Depth of field: a thin lens's circle of confusion at a fixed aperture, c( z ) = K | 1 / f - 1 /
+//   z | for a surface at view depth z with the focus at f, at most `maxCoc` (K = the aperture's
+//   circle for a surface at infinity with the focus at FOCUS_REF, times FOCUS_REF; in pixels of the
+//   image it blurs). So a far focus leaves the far distance nearly sharp and a near one blurs it,
+//   and no band of the screen is blurred for its place on it (no tilt-shift miniature). The focus
+//   is the camera's target (`PipelineFrame.focusTarget`, its view depth), or without one the screen
+//   centre's depth, averaged in inverse depth over a small grid so a jittered edge at the centre
+//   does not move it far. The gather is Gustafsson's single pass ("Bokeh depth of field in a single
+//   pass", Blog of Dennis Gustafsson, 2018): samples on a golden-angle spiral out to the largest
+//   circle, each taken in the measure its own circle covers the distance to the centre, a sample
+//   behind the centre at most twice the centre's circle, so a sharp foreground does not bleed over
+//   a blurred background or the other way round.
 // - Motion blur (temporal modes only: aa=off has no velocity): the reconstruction filter of McGuire
-//   et al. ("A Reconstruction Filter for Plausible Motion Blur", I3D 2012) without its tiles, along the
-//   pixel's own motion over the shutter (the share of the frame's motion, Motion.ts's velocity), at
-//   most `maxBlur` of the image's height, each sample weighted by which of the two is in front and
-//   whether its motion covers the centre. Without the tiles a moving object's blur stays inside its
-//   silhouette; the camera's own motion, which moves every pixel, blurs as in full. A still camera
-//   over a still scene has no velocity and leaves the image as it is; a paused clock moves nothing.
-//   The samples' offsets are shifted per pixel by the blue-noise tile, so few samples show grain
-//   rather than copies.
+//   et al. ("A Reconstruction Filter for Plausible Motion Blur", I3D 2012) without its tiles, along
+//   the pixel's own motion over the shutter, each sample weighted by which of the two is in front
+//   and whether its motion covers the centre. Without the tiles a moving object's blur stays inside
+//   its silhouette; the camera's own motion, which moves every pixel, blurs as in full. The
+//   samples' offsets are shifted per pixel by the blue-noise tile, so few samples show grain rather
+//   than copies.
 // - Film grain and chromatic aberration are in the display pass's material (PipelineDisplay.ts):
-//   the aberration samples the image's red and blue a little in and out toward the frame's corners
-//   (none at the centre); the grain is a monochrome value noise of about one 1080p pixel added to the
-//   display values, strongest in the midtones, under the dither, at the output's pixels. Its seed
-//   steps with the scene clock at 24 per second, so a paused frame is the same at every capture and
-//   a jump draws a fresh load's grain.
+//   the aberration samples the image's red and blue a little in and out toward the frame's corners;
+//   the grain is a monochrome value noise of about one 1080p pixel added to the display values,
+//   strongest in the midtones, under the dither, at the output's pixels. Its seed steps with the
+//   scene clock, so a paused frame is the same at every capture and a jump draws a fresh load's
+//   grain.
 // - Each is a uniform's switch around its own work (`If`), so off draws the image as it was without
 //   them, to the byte.
-// Test mode: depth of field, the grain and the aberration hold no state and stay as chosen (a paused
-// frame stays bit-identical); motion blur is never drawn (aa=off).
+// Test mode: depth of field, the grain and the aberration hold no state and stay as chosen; motion
+// blur is never drawn (aa=off).
 
 /** The effects' values per option level: [ off, on, high ] for the depth of field and motion blur,
  * [ off, low, medium, high ] for the grain, [ off, on ] for the aberration. Chosen by eye on the
@@ -86,7 +83,6 @@ const FOCUS_FAR = 2000;
 // the focus distance at which `aperture` is the circle of a surface at infinity (m): a close view
 // of the land, as the island's play distance
 const FOCUS_REF = 70;
-// the golden angle (rad)
 const GOLDEN = Math.PI * ( 3 - Math.sqrt( 5 ) );
 
 // PCG hash of a uint (O'Neill, "PCG: A Family of Simple Fast Space-Efficient Statistically Good
@@ -130,24 +126,22 @@ export class LensEffects {
 		shutter: uniform( 0 ), maxBlur: uniform( 1 ), blurSamples: uniform( 1, 'int' ),
 		// the grain's amplitude (0 off), its cell (output pixels) and its seed
 		grain: uniform( 0 ), grainCell: uniform( 1 ), grainSeed: uniform( 0, 'uint' ),
-		// the aberration's shift at the corner (uv of the height, 0 off)
+		// the aberration's shift at the corner (a share of the height, 0 off)
 		chromatic: uniform( 0 ),
 	};
 	private settings: QualityProfile[ 'effects' ] | null = null;
-	// the texture nodes that read the last image the frame drew (the display's), and the motion
-	// blur's input (the depth of field's image or the sharp one), their values set each frame
+	// the texture nodes of the display's image and of the motion blur's input (the depth of field's
+	// image or the sharp one), their values set each frame
 	private readonly shownNodes: THREE.TextureNode[] = [];
 	private readonly blurInputs: THREE.TextureNode[] = [];
 	private textures = { sharp: null as THREE.Texture | null, focus: null as THREE.Texture | null, motion: null as THREE.Texture | null };
 	private resources: { focus: ResourceHandle; motion: ResourceHandle | null } | null = null;
 	private quads: { focus: THREE.QuadMesh; motion: THREE.QuadMesh | null } | null = null;
 
-	/** Whether the depth of field runs this frame. */
 	get focusOn(): boolean { return ( this.settings?.depthOfField ?? 0 ) > 0; }
-	/** Whether the motion blur runs this frame (never under aa=off). */
 	get motionOn(): boolean { return TEMPORAL && ( this.settings?.motionBlur ?? 0 ) > 0; }
 
-	/** Sets the effects' levels (Quality.ts `effects`), on a running page too. */
+	/** Sets the effects' levels, on a running page too. */
 	set( effects: QualityProfile[ 'effects' ] ): void {
 
 		this.settings = { ...effects };
@@ -170,8 +164,8 @@ export class LensEffects {
 		const c = sample.rgb.toVar();
 		If( this.u.chromatic.greaterThan( 0 ), () => {
 
-			// the offset from the centre in units of the height (round, whatever the aspect); the shift
-			// grows with its cube, `chromatic` at the corner; red is drawn in, blue out
+			// the offset from the centre in units of the height (round, whatever the aspect); the
+			// shift grows with its cube, `chromatic` at the corner
 			const d = at.sub( 0.5 ).mul( vec2( this.aspect, 1 ) ).toVar();
 			const corner2 = this.aspect.mul( this.aspect ).add( 1 ).mul( 0.25 );
 			const shift = d.mul( d.dot( d ).div( corner2.mul( sqrt( corner2 ) ) ) ).mul( this.u.chromatic ).div( vec2( this.aspect, 1 ) ).toVar();
@@ -184,11 +178,9 @@ export class LensEffects {
 
 	}
 
-	// the output's width over its height (set with the sizes)
 	private readonly aspect = uniform( 16 / 9 );
 	private readonly view = new THREE.Vector3();
 
-	/** The grain added to display values `s` at the output pixel `pixel`. */
 	grain( s: V3, pixel: V2 ): void {
 
 		If( this.u.grain.greaterThan( 0 ), () => {
@@ -202,9 +194,10 @@ export class LensEffects {
 
 	}
 
-	/** Builds the passes' materials and targets on the pipeline's graph, as the display chain builds
-	 * (before any node reads `shown`). `size`: the sharp image's size class; `blueNoise`: the
-	 * dither's tile (BlueNoise.ts). */
+	/**
+	 * Builds the passes' materials and targets on the pipeline's graph, before any node reads
+	 * `shown`. `size`: the sharp image's size class; `blueNoise`: the dither's tile (BlueNoise.ts).
+	 */
 	build( p: Pipeline, size: SizeClass, blueNoise: THREE.Texture ): void {
 
 		const g = p.graph;
@@ -216,19 +209,17 @@ export class LensEffects {
 		this.textures = { sharp: g.texture( sharp ), focus: g.texture( focus ), motion: motion ? g.texture( motion ) : null };
 		const out = g.extent( size ), render = g.extent( { of: 'render' } );
 		const depthMap = texture( g.texture( surfaceDepth ) );
-		// the nearest surface's distance along the view at screen uv `at` (the sky far away)
+		// the nearest surface's distance along the view at screen uv `at`
 		const depthAt = ( at: V2 ): F => ( textureLoad( depthMap, ivec2( clamp( at.mul( render ), vec2( 0 ), render.sub( 1 ) ) ), int( 0 ) ) as unknown as F ).negate();
 		const u = this.u;
 
-		// ---- depth of field (Gustafsson's gather)
 		const sharpTex = this.textures.sharp!;
 		const focusMat = new THREE.NodeMaterial();
 		focusMat.name = 'Lens.DepthOfField';
 		focusMat.fragmentNode = Fn( () => {
 
 			const at = uv();
-			// (the screen centre's depth: the mean inverse depth of a 3 x 3 grid 2 % of the height
-			// apart, the sky's none)
+			// (the mean inverse depth of a 3 x 3 grid 2 % of the height apart, the sky's none)
 			const inverse = float( 0 ).toVar();
 			for ( let y = - 1; y <= 1; y ++ ) for ( let x = - 1; x <= 1; x ++ ) {
 
@@ -254,7 +245,6 @@ export class LensEffects {
 				const q = at.add( vec2( cos( a ), sin( a ) ).mul( r ).div( out ) ).toVar();
 				const zs = depthAt( q );
 				const cs = coc( zs ).toVar();
-				// (a sample behind the centre at most twice the centre's circle)
 				const limited = mix( cs, min( cs, cc.mul( 2 ) ), step( zc, zs ) );
 				const m = smoothstep( r.sub( spacing ), r.add( spacing ), limited );
 				const c = ( texture( sharpTex, q ).level( float( 0 ) ) as unknown as V4 ).rgb;
@@ -268,7 +258,6 @@ export class LensEffects {
 		let motionQuad: THREE.QuadMesh | null = null;
 		if ( motion && velocity ) {
 
-			// ---- motion blur (McGuire's reconstruction filter without the tiles)
 			const velocityMap = texture( g.texture( velocity ) );
 			// the motion over the shutter at screen uv `at`, in output pixels (NDC y up, uv y down),
 			// at most the longest blur
@@ -344,10 +333,11 @@ export class LensEffects {
 
 	}
 
-	/** Declares the passes on the graph, after the sharp image: each reads the image before it and
-	 * the nearest surface's depth (the motion blur the velocity too). `readSharp`: what reading the
-	 * sharp image declares; `surfaceDepth`, `velocity`: their last versions. Returns what the display
-	 * pass declares to read the last image. */
+	/**
+	 * Declares the passes on the graph, after the sharp image: `readSharp` is what reading the
+	 * sharp image declares; `surfaceDepth`, `velocity` are their last versions. Returns what the
+	 * display pass declares to read the last image.
+	 */
 	passes( p: Pipeline, readSharp: ( b: PassBuilder ) => void, surfaceDepth: ResourceHandle, velocity: ResourceHandle | null ): ( b: PassBuilder ) => void {
 
 		const g = p.graph;
@@ -381,14 +371,16 @@ export class LensEffects {
 
 	}
 
-	/** Sets the frame's uniforms and which image each reader takes, from the camera as it is (its
-	 * matrices updated), before the graph runs. */
+	/**
+	 * Sets the frame's uniforms and which image each reader takes, before the graph runs. The
+	 * camera's matrices must be updated.
+	 */
 	beginFrame( frame: PipelineFrame, camera: THREE.Camera, outputHeight: number ): void {
 
 		const s = this.settings, u = this.u, t = this.textures;
 		const dof = s ? LENS.depthOfField[ s.depthOfField ] : null;
 		const blur = s ? LENS.motionBlur[ s.motionBlur ] : null;
-		// (the target's view depth; 0, the centre's depth, without one or behind the camera)
+		// (0, the centre's depth, without a target or with it behind the camera)
 		u.focus.value = frame.focusTarget ? Math.max( - this.view.copy( frame.focusTarget ).applyMatrix4( camera.matrixWorldInverse ).z, 0 ) : 0;
 		if ( dof ) {
 

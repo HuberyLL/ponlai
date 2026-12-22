@@ -5,12 +5,11 @@ import { ffxFsr3UpscalerGetJitterPhaseCount } from './fsr3/Host.ts';
 
 // The temporal modes' sub-pixel jitter: a Halton (2, 3) shift of the camera's projection.
 //
-// The temporal modes' sub-pixel jitter (Antialiasing.ts: aa=taa, gt): each frame the scene
-// half of the frame graph (its jittered span, from the opaque scene to the overlay) renders with the
-// camera's projection shifted by a fraction of a render pixel, so successive frames sample each
-// pixel at different points and the resolve can accumulate them. After Karis, "High Quality
-// Temporal Supersampling" (SIGGRAPH 2014): a Halton (2, 3) sequence, whose points fill the pixel
-// evenly whatever the length a frame cuts it at.
+// Each frame the scene half of the frame graph (its jittered span, from the opaque scene to the
+// overlay) renders with the camera's projection shifted by a fraction of a render pixel, so
+// successive frames sample each pixel at different points and the resolve can accumulate them.
+// After Karis, "High Quality Temporal Supersampling" (SIGGRAPH 2014): a Halton (2, 3) sequence,
+// whose points fill the pixel evenly whatever the length a frame cuts it at.
 //
 // The ground truth (aa=gt, GroundTruth.ts) renders at the output's size: frame k of its running
 // sequence takes Halton index (k mod 16) + 1, the offset (h2 - 0.5, h3 - 0.5) in render pixels. At
@@ -23,11 +22,9 @@ import { ffxFsr3UpscalerGetJitterPhaseCount } from './fsr3/Host.ts';
 //
 // The offset moves the sampled point, x right and y down in render pixels: each render pixel shows
 // the scene at its centre plus `px`. The projection is shifted the other way in NDC (by `ndc`),
-// applied to the camera by `begin` and undone exactly by `end` (the graph's jitter hooks, around
-// the jittered passes that run). Everything outside the span sees the camera unjittered: the sky
-// and grass cull keys, the haze's froxel grid, the flare's place on screen, the motion vectors (which are the motion
-// of the unjittered views: the jitter is no motion). `debugFlags.jitter = false` renders without
-// it (the motion vectors' unit checks).
+// applied to the camera by `begin` and undone exactly by `end` (the graph's jitter hooks).
+// Everything outside the span sees the camera unjittered, the motion vectors included: the jitter
+// is no motion. `debugFlags.jitter = false` renders without it (the motion vectors' unit checks).
 //
 // Under FSR 3 (aa=taa) the sequence is FSR 3's own (post/fsr3/Host.ts): its length is
 // `ffxFsr3UpscalerGetJitterPhaseCount( render width, canvas width )`, int( 8 r^2 ) without a clamp
@@ -39,7 +36,7 @@ import { ffxFsr3UpscalerGetJitterPhaseCount } from './fsr3/Host.ts';
 // every L frames ( ( restIndex - 1 ) mod L ), with no centring: FSR weighs its samples by its own
 // accumulation, not by a box over the sequence; the dither then follows the rest index itself.
 
-/** The radical inverse of `index` in `base`: the Halton sequence's value. */
+/** The radical inverse of `index` in `base`. */
 export function halton( index: number, base: number ): number {
 
 	let f = 1, r = 0;
@@ -76,11 +73,10 @@ export function haltonMean( n: number ): THREE.Vector2 {
 
 }
 
-/** Whose sequence the jitter runs (Pipeline sets it for the app's mode): the ground truth's or FSR 3's. */
+/** The ground truth's sequence or FSR 3's (Pipeline sets it for the app's mode). */
 export type JitterMode = 'gt' | 'fsr3';
 
-/** The running sequence's length: the ground truth's 16, FSR 3's phase count (`ratio`: the
- * output's size over the render's, per axis). */
+/** The running sequence's length: `ratio` is the output's size over the render's, per axis. */
 export function sequenceLength( mode: JitterMode, ratio: number, renderWidth = 1, outputWidth = renderWidth * ratio ): number {
 
 	if ( mode === 'fsr3' ) return Math.max( ffxFsr3UpscalerGetJitterPhaseCount( renderWidth, Math.round( outputWidth ) ), 1 );
@@ -110,23 +106,25 @@ export class Jitter {
 		// times it, mod 16; `coverageDither` in vegetation/Coverage.ts): the rendered frame mod 16 in the
 		// running sequence, k mod 16 at rest (see `prepare`)
 		ditherIndex: uniform( 0 ),
-		// the offset in render pixels (`px`)
+		// `px`
 		px: uniform( new THREE.Vector2() ),
 		// what to add to a jittered fragment's NDC for the unjittered view's: ( 2 px.x / w, -2 px.y / h )
 		ndc: uniform( new THREE.Vector2() ).setGroup( renderGroup ),
-		// the camera's projection without the jitter (the sky, which must not jitter, and the culls)
+		// the camera's projection without the jitter, for the sky, which must not jitter, and the
+		// culls
 		unjitteredProjection: uniform( new THREE.Matrix4() ).setGroup( renderGroup ),
 		unjitteredProjectionInverse: uniform( new THREE.Matrix4() ).setGroup( renderGroup ),
 	};
-	/** The ground truth's sequence or FSR 3's (Pipeline sets it for the app's mode). */
 	mode: JitterMode = 'fsr3';
 	private readonly projection = new THREE.Matrix4();
 	private readonly projectionInverse = new THREE.Matrix4();
 	private readonly shift = new THREE.Matrix4();
 	private applied: THREE.Camera | null = null;
 
-	/** Before a frame renders (the camera unjittered): this frame's offset, from the render's size and
-	 * the output's ratio to it (and under fsr3 the output's width), and the unjittered projection. */
+	/**
+	 * Before a frame renders (the camera unjittered): `ratio` is the output's over the render's
+	 * size.
+	 */
 	prepare( camera: THREE.Camera, width: number, height: number, ratio: number, outputWidth = width * ratio ): void {
 
 		const fsr3 = this.mode === 'fsr3';
@@ -158,8 +156,7 @@ export class Jitter {
 
 	}
 
-	/** Shifts the camera's projection by this frame's offset (the scene point at a pixel's centre plus
-	 * `px` lands on the centre). */
+	/** Shifts the camera's projection by this frame's offset. */
 	begin( camera: THREE.Camera ): void {
 
 		const d = this.uniforms.ndc.value;

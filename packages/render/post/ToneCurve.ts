@@ -1,7 +1,7 @@
 // The display's tone curve: a rational function per channel, solved from six constraints.
 //
-// The display's tone curve, one per channel in the curve's space (ToneSpace.ts), on the exposed
-// colour directly: a rational function of the third degree over the third,
+// It runs in the curve's space (ToneSpace.ts), on the exposed colour directly: a rational function
+// of the third degree over the third,
 //   y = clamp( ( a x^3 + b x^2 + c x ) / ( d x^3 + e x^2 + f x + 1 ), 0, 1 )
 // a smooth toe from black (its slope there c), mid grey where `mid` puts it and a long shoulder
 // into white at `white`. Its six coefficients are solved on the CPU from six constraints, at load
@@ -19,28 +19,25 @@
 // the denominator stays positive and y rises over [ 0, white ], and a / d > 1 (the curve's
 // asymptote over white, so it reaches 1 before it flattens). A failure of the default set
 // (look/DisplayLook.ts `toneCurve`) throws in development; any other set that fails (a GUI
-// combination) warns and the pipeline keeps the last good curve (Pipeline.ts).
-// ONE was measured once on the curve before this one (Lottes's form with a bent toe, two and a half
-// stops over its mid grey) and fixed, so the lights keep the level they had. That curve's log-log
-// slope at mid grey, 1.10, leaves no solution without a pole with a slope of 2.2 at black (the
-// denominator crosses zero in the toe; the system is linear, so its solution is the only one), and
-// a slope of 1 or under does; 1 is the neutral choice, tunable. Pure TypeScript, so
-// node runs it (strip types).
+// combination) warns and the pipeline keeps the last good curve (Pipeline.ts). ONE was measured
+// once on an earlier curve (Lottes's form with a bent toe, two and a half stops over its mid grey)
+// and fixed, so the lights keep the level they had. That curve's log-log slope at mid grey, 1.10,
+// leaves no solution without a pole with a slope of 2.2 at black (the denominator crosses zero in
+// the toe; the system is linear, so its solution is the only one), and a slope of 1 or under does;
+// 1 is the neutral choice, tunable. Pure TypeScript, so node runs it (strip types).
 
 export interface ToneCurve { toe: number; mid: number; white: number }
 
-// the log-log slope at mid grey, and y( 1 ), the previous curve's (see above)
+// the log-log slope at mid grey, and y( 1 ): see the header
 const MID_SLOPE = 1;
 const ONE = 0.666;
-// white times the slope at white
 const WHITE_SLOPE = 0.02;
 const MID_GREY = 0.18;
 
-/** The coefficients [ a, b, c, d, e, f ] (see the header). */
 export function solveToneCurve( { toe, mid, white }: ToneCurve ): number[] {
 
-	// each row: the coefficients of a, b, d, e, f (c fixed at `toe`) and the right-hand side
-	// y( x ) = y: N( x ) - y D( x ) = 0
+	// each row: the factors of a, b, d, e, f (c fixed at `toe`) and the right-hand side y( x ) = y:
+	// N( x ) - y D( x ) = 0
 	const value = ( x: number, y: number ) => [ x ** 3, x ** 2, - y * x ** 3, - y * x ** 2, - y * x, y - toe * x ];
 	// x y'( x ) = k where y( x ) = y: N'( x ) - y D'( x ) - ( k / x ) D( x ) = 0
 	const slope = ( x: number, y: number, k: number ) => {
@@ -51,7 +48,7 @@ export function solveToneCurve( { toe, mid, white }: ToneCurve ): number[] {
 	};
 	const rows = [
 		value( MID_GREY, mid ),
-		// (a log-log slope s at mid grey: x y' = s y)
+		// a log-log slope s at mid grey: x y' = s y
 		slope( MID_GREY, mid, MID_SLOPE * mid ),
 		value( white, 1 ),
 		slope( white, 1, WHITE_SLOPE ),
@@ -80,7 +77,6 @@ export function solveToneCurve( { toe, mid, white }: ToneCurve ): number[] {
 
 }
 
-/** y at `x` for the coefficients `k`. */
 export function toneAt( k: readonly number[], x: number ): number {
 
 	const [ a, b, c, d, e, f ] = k;

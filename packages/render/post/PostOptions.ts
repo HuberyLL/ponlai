@@ -3,13 +3,12 @@ import { settings, type SettingsQuery } from '../Settings.ts';
 
 // The frame graph's structural choices, read once when the pipeline builds its graph.
 //
-// The frame graph's structural choices (`PostOptions`), the quality tier's and the address's
-// (`?post=`, declared in Settings.ts): the pipeline (Pipeline.ts) reads them once, when it builds
-// its graph.
+// The quality tier sets them, and the address over it (`?post=`, declared in Settings.ts).
 
-/** The frame graph's structural choices, fixed when the app loads (the quality tier sets them;
- * the defaults are today's high). `?post=legacy` restores the graph before they were introduced,
- * for A/B timing; `?post=` also takes a comma list of single switches (see `postOptionsFromURL`). */
+/**
+ * The defaults are high's. `?post=legacy` is the graph without them, for A/B timing; `?post=` also
+ * takes a comma list of single switches.
+ */
 export interface PostOptions {
 	// the haze's froxel grid (VolumetricHaze.ts)
 	hazeGrid: HazeGrid;
@@ -32,8 +31,7 @@ const LEGACY_SWITCHES: Record<string, Partial<PostOptions>> = {
 	'store-scene': {},
 };
 
-/** The defaults (with a tier's options over them), with `?post=legacy` (every switch below) or
- * `?post=a,b` applied (the app's options, or `params`). */
+/** The defaults (with a tier's options over them), with `?post=` applied. */
 export function postOptionsFromURL( params: SettingsQuery = settings, base: Partial<PostOptions> = {} ): PostOptions {
 
 	const options = { ...DEFAULT_POST_OPTIONS, ...base };

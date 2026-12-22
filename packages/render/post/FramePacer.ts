@@ -1,8 +1,5 @@
 // Frame pacing: renders on a steady divisor of the display's refresh.
 //
-// Frame pacing: renders on a steady divisor of the display's refresh, so a display faster than the
-// frame rate the scene holds shows every frame for the same number of refreshes.
-//
 // Chrome runs `requestAnimationFrame` at the display's refresh (120 Hz on a ProMotion display). A
 // frame that keeps the GPU busy for 12-16 ms then finishes one, two or three refreshes after the
 // previous one, as the queue happens to drain: on such a display the frames came 8.3, 16.7 and
@@ -13,81 +10,68 @@
 // sees them, so the scene clock, the camera's damping and the GPU all advance in equal steps.
 //
 // The refresh period is estimated from the animation frames' own timestamps (the vblank times the
-// browser hands to rAF): the median of the shortest intervals between consecutive callbacks,
-// rendered or skipped. The divisor is the whole number of refreshes nearest the target interval, never
-// more than a quarter above it (so 144 Hz holds 72 fps, 165 Hz 55 and 90 Hz renders every refresh); at
-// 60 Hz or a target of 0 every callback renders, as without the pacer. The estimate moves by a fraction
-// of a percent from frame to frame, and 165 Hz sits right on a boundary of that rule (2.75 refreshes
-// per 60 fps frame, plus the quarter, is 3): the divisor changes only once the estimate puts it at
-// least BOUNDARY (1 %) past a boundary, and the first estimate (or a new rate) counts a boundary
-// within BOUNDARY as reached, so 165 Hz holds 55 from the start instead of flipping 55 <-> 82.5.
+// browser hands to rAF), rendered or skipped. In 'auto' the divisor is the whole number of
+// refreshes nearest the target interval, never more than a quarter above it (so 144 Hz holds 72
+// fps, 165 Hz 55 and 90 Hz renders every refresh); at 60 Hz or a target of 0 every callback
+// renders, as without the pacer. The estimate moves by a fraction of a percent from frame to frame,
+// and 165 Hz sits right on a boundary of that rule (2.75 refreshes per 60 fps frame, plus the
+// quarter, is 3): the divisor changes only once the estimate puts it at least BOUNDARY past a
+// boundary, and the first estimate (or a new rate) counts a boundary within BOUNDARY as reached, so
+// 165 Hz holds 55 from the start instead of flipping 55 <-> 82.5.
 //
 // High and medium hold 60 (Quality.ts `frameRate`). Low renders on every refresh (`frameRate: 0`):
 // its light frames, held to 60 Hz, finished right at the compositor's deadline and were shown one
 // and three refreshes apart in turn. The scene's clock steps by the frames' vblank times (rAF's
-// timestamp), not by when the tick starts (a few milliseconds into the frame, by a varying
-// amount), and the camera applies its input once per rendered frame (IslandCameraControls'
-// `advance`): three's OrbitControls damped on every event, so a frame took one to three damping
-// steps by chance. A hidden page renders nothing (main.ts stops the loop).
+// timestamp), not by when the tick starts (a few milliseconds into the frame, by a varying amount),
+// and the camera applies its input once per rendered frame (IslandCameraControls' `advance`).
 //
 // The rate (`mode`): 'auto' (the default wherever the tier has a target) holds the tier's divisor
-// and never steps on its own: the rate a player sees is the rate they or their tier chose, and a
-// change of pace (60 -> 40 fps on a 120 Hz display) would be a visible change they did not ask
-// for. A machine that cannot hold the tier's rate at the dynamic scale's floor shows late frames;
-// its player picks a lower tier or a slower rate in the settings menu. The divisor changes only
-// with the refresh's estimate (a window moved to another display).
-// A fixed rate (`setRate( fps )`, `?frameRate=<fps>`) is a cap: the fastest
-// whole-divisor rate not above fps (CAP_TOLERANCE over it allowed), every refresh when fps is at or
-// above the refresh, picked again when the refresh's estimate changes (a fixed 72 on a window moved
-// to a 120 Hz display holds 60). The tolerance is more than twice BOUNDARY: with 1 %, a rate set
-// right on a divisor's (40 at 120 Hz) took the slower divisor whenever the estimate read the
-// refresh a fraction of a percent fast, as a fresh estimate takes a boundary within BOUNDARY as
-// reached, and 40 ran at 30. A fixed divisor (`setDivisor( n )`, the settings menu's choice) holds
-// every n-th refresh on any display, never below MIN_CHOICE_FPS (on a slower display the largest
-// divisor at or above it). For a settings menu: `choices()` lists the divisors the display holds
-// at MIN_CHOICE_FPS or above with their rates (read it when the menu opens: until about 30
-// animation frames have measured the refresh it lists a 60 Hz display's), `mode` and `rate` the
-// choice ('auto', or the fixed rate), `fps` the rate held now, `setRate()` and `setDivisor()` set it
-// at any time between frames. The pacer counts its changes (`generation`: a new rate, a new divisor
-// from the refresh), so the remembered render scale is keyed by the rate it was measured at
-// (assemble/SceneFrame.ts).
+// and never steps on its own: a change of pace (60 -> 40 fps on a 120 Hz display) would be a
+// visible change the player did not ask for. A machine that cannot hold the tier's rate at the
+// dynamic scale's floor shows late frames; its player picks a lower tier or a slower rate in the
+// settings menu. The divisor changes only with the refresh's estimate (a window moved to another
+// display). A fixed rate (`setRate( fps )`, `?frameRate=<fps>`) is a cap: the fastest whole-divisor
+// rate not above fps (CAP_TOLERANCE over it allowed), picked again when the refresh's estimate
+// changes (a fixed 72 on a window moved to a 120 Hz display holds 60). The tolerance is more than
+// twice BOUNDARY: with 1 %, a rate set right on a divisor's (40 at 120 Hz) took the slower divisor
+// whenever the estimate read the refresh a fraction of a percent fast, as a fresh estimate takes a
+// boundary within BOUNDARY as reached, and 40 ran at 30. A fixed divisor (`setDivisor( n )`, the
+// settings menu's choice) holds every n-th refresh on any display, never below MIN_CHOICE_FPS (on a
+// slower display the largest divisor at or above it).
 //
 // A paused page's queue. A paused page in the test mode (debug/TestMode.ts) keeps at most
-// PAUSED_QUEUE (2) rendered frames outstanding on the GPU: main.ts hands each such frame's
-// `queue.onSubmittedWorkDone()` to `submitted()` and sets `queueLimit`, and a due frame waits
-// (`held`) while that many have not completed. Nothing else bounds the queue in the tools' headless
-// browser (no vsync, no frame-rate limit): Chrome's own back-pressure sets in only seconds of frames
-// later. One page alone kept the GPU up with it (less than a frame of work queued); two such pages
-// asked more of the GPU than it has, and each page's queue grew to a few hundred times what one page
-// alone kept queued. Every read-back then waited behind it (the pre-exposure's readings, the sky's,
-// a probe's radiance), so a page took up to ten times as many frames to settle (60-300 instead of
-// 31), a radiance read took 30 to 100 times as long, and two probes sweeping six points each ran 12
-// times as long as one (a sixth of one probe's throughput), a probe beside a capture page 4 times.
-// Bounded, the queue holds four to five times one page's alone with two pages (about two frames of
-// work), a page settles in 31-33 frames, and two probes take about 1.4 times one probe's time for
-// twice the points (1.45 times its throughput), a probe beside a capture page 1.1 times its time
-// alone; one page alone is unchanged, and paused frames and readings are the same bytes (only how
-// many frames a second the page draws changes, and a paused frame does not depend on it). A running
-// page, and a paused one outside the test mode (capture-clip's stepped clips), is left alone:
-// holding a running page's ticks until the GPU caught up bunched them and made the frame intervals
-// jitter (debug/FrameProfiler.ts), since Chrome reports finished work in batches, and a player's
-// browser has its vsync to bound the queue.
+// PAUSED_QUEUE rendered frames outstanding on the GPU: assemble/SceneFrame.ts hands each such
+// frame's `queue.onSubmittedWorkDone()` to `submitted()` and sets `queueLimit`, and a due frame
+// waits (`held`) while that many have not completed. Nothing else bounds the queue in the tools'
+// headless browser (no vsync, no frame-rate limit): Chrome's own back-pressure sets in only seconds
+// of frames later. One page alone kept the GPU up with it (less than a frame of work queued); two
+// such pages asked more of the GPU than it has, and each page's queue grew to a few hundred times
+// what one page alone kept queued. Every read-back then waited behind it (the pre-exposure's
+// readings, the sky's, a probe's radiance), so a page took up to ten times as many frames to settle
+// (60-300 instead of 31), a radiance read took 30 to 100 times as long, and two probes sweeping six
+// points each ran 12 times as long as one (a sixth of one probe's throughput), a probe beside a
+// capture page 4 times. Bounded, the queue holds four to five times one page's alone with two pages
+// (about two frames of work), a page settles in 31-33 frames, and two probes take about 1.4 times
+// one probe's time for twice the points, a probe beside a capture page 1.1 times its time alone;
+// one page alone is unchanged. A running page, and a paused one outside the test mode
+// (capture-clip's stepped clips), is left alone: holding a running page's ticks until the GPU
+// caught up bunched them and made the frame intervals jitter (debug/FrameProfiler.ts), since Chrome
+// reports finished work in batches, and a player's browser has its vsync to bound the queue.
 
 // callbacks in the window the refresh period is taken from, and its quantile (low, as a callback
 // delayed by the main thread or a skipped vblank only lengthens an interval)
 const WINDOW = 240, QUANTILE = 0.05;
 // intervals outside this range (ms) are not refresh periods (a hidden page, a stall)
 const MIN_PERIOD = 2, MAX_PERIOD = 50;
-// the lowest rate a player may pick (fps, choices())
+// the lowest rate a player may pick (fps)
 const MIN_CHOICE_FPS = 30;
 // how far (share of the period) the refresh's estimate must pass a divisor's boundary to change it
 const BOUNDARY = 0.01;
-// how far over a fixed rate (share) a divisor's rate may lie and still be taken (see the header)
+// how far over a fixed rate (share) a divisor's rate may lie and still be taken
 const CAP_TOLERANCE = 0.03;
-// the frames a paused page may keep queued on the GPU (see the header, "A paused page's queue")
+// the frames a paused page may keep queued on the GPU
 export const PAUSED_QUEUE = 2;
 
-/** 'auto': the tier's rate; 'fixed': a rate held as it is. */
 export type FrameRateMode = 'auto' | 'fixed';
 
 /** The display's next frame (its time): the code's other wait on the page's frames, beside the
@@ -100,17 +84,21 @@ export class FramePacer {
 	readonly target: number;
 	/** The display's refresh period (ms), as measured. */
 	period = 1000 / 60;
-	/** Refreshes per rendered frame (the tier's rate in 'auto', the chosen one if fixed). */
+	/** Refreshes per rendered frame. */
 	divisor = 1;
-	/** Bumped by every change of pace: `setRate`, `setDivisor`, a new divisor from the refresh's
-	 * estimate. */
+	/**
+	 * Bumped by every change of pace: the remembered render scale is keyed by the rate it was
+	 * measured at (assemble/SceneFrame.ts).
+	 */
 	generation = 0;
 	/** Animation frames the pacer let through and skipped (for diagnostics). */
 	rendered = 0;
 	skipped = 0;
-	/** The queue's bound (see the header, "A paused page's queue"): the most rendered frames whose
-	 * GPU work may be outstanding before a due frame waits (0: unbounded, the browser's own
-	 * backpressure alone); the frames outstanding now; the animation frames held for them. */
+	/**
+	 * The queue's bound: the most rendered frames whose GPU work may be outstanding before a due
+	 * frame waits (0: unbounded, the browser's own backpressure alone); the frames outstanding now;
+	 * the animation frames held for them.
+	 */
 	queueLimit = 0;
 	queued = 0;
 	held = 0;
@@ -126,7 +114,6 @@ export class FramePacer {
 	private fixed = 0;
 	private fixedDivisor = 0;
 	private current: FrameRateMode;
-	// whether the refresh period has been measured yet
 	private measured = false;
 
 	/** `target`: the tier's rate; `rate`: 'auto' or a fixed rate (fps, 0 every refresh) to start at. */
@@ -168,14 +155,12 @@ export class FramePacer {
 
 	}
 
-	/** The interval (ms) between rendered frames. */
 	get interval(): number {
 
 		return this.divisor * this.period;
 
 	}
 
-	/** 'auto' (the tier's rate) or 'fixed' (set through `setRate` or `setDivisor`). */
 	get mode(): FrameRateMode {
 
 		return this.current;
@@ -200,9 +185,12 @@ export class FramePacer {
 
 	}
 
-	/** The divisors the display can hold evenly with their rates (fps): every whole divisor whose rate
-	 * is MIN_CHOICE_FPS or above, from 1 (every refresh) up (a settings menu's list; the refresh rounded
-	 * to a whole Hz; a 60 Hz display's until the refresh is measured). */
+	/**
+	 * The divisors the display can hold evenly with their rates (fps): every whole divisor whose
+	 * rate is MIN_CHOICE_FPS or above, from 1 (every refresh) up (the refresh rounded to a whole
+	 * Hz). It is a settings menu's list, read when the menu opens: until about 30 animation frames
+	 * have measured the refresh it is a 60 Hz display's.
+	 */
 	choices(): Array<{ divisor: number; fps: number }> {
 
 		const hz = Math.round( 1000 / this.period );
@@ -212,8 +200,7 @@ export class FramePacer {
 
 	}
 
-	/** Holds `fps` (fixed: a cap, the fastest whole-divisor rate of the refresh not above it; 0 renders
-	 * on every refresh) or returns to 'auto'. */
+	/** Holds `fps` as a cap (0 renders on every refresh) or returns to 'auto'. */
 	setRate( rate: number | 'auto' ): void {
 
 		this.fixedDivisor = 0;
@@ -227,7 +214,7 @@ export class FramePacer {
 
 	}
 
-	/** Holds every `divisor`-th refresh (fixed; at MIN_CHOICE_FPS or above, see the header). */
+	/** Holds every `divisor`-th refresh. */
 	setDivisor( divisor: number ): void {
 
 		if ( ! ( Number.isInteger( divisor ) && divisor > 0 ) ) throw new RangeError( `a frame divisor is a whole number from 1: ${ divisor }` );
@@ -303,9 +290,7 @@ export class FramePacer {
 
 	}
 
-	// The divisor at a period: in 'auto' the nearest to the target, never more than a quarter above
-	// it; a fixed divisor, itself, or the largest whose rate is MIN_CHOICE_FPS or above; a fixed rate,
-	// the fewest refreshes whose rate is not above the chosen one (0: every refresh).
+	// The divisor at a period (0 as the rate: every refresh).
 	private divisorAt( period: number ): number {
 
 		if ( this.current === 'fixed' && this.fixedDivisor > 0 ) return Math.max( 1, Math.min( this.fixedDivisor, Math.floor( 1000 / ( ( MIN_CHOICE_FPS - 0.5 ) * period ) ) ) );
@@ -316,9 +301,7 @@ export class FramePacer {
 
 	}
 
-	// A new period estimate: the divisor moves only once the estimate is BOUNDARY past a boundary;
-	// `fresh` (the first estimate, a new rate) takes a boundary within BOUNDARY as reached (the
-	// slower side).
+	// A new period estimate; `fresh`: the first one, or a new rate's.
 	private setPeriod( period: number, fresh = false ): void {
 
 		this.period = period;

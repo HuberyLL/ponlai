@@ -18,70 +18,58 @@ type V4 = THREE.Node<'vec4'>;
 
 // The bloom: a pyramid of downsamples and tent upsamples over the frame's radiance.
 //
-// The bloom, begun as tidewater's PostFX (4811ba4): a pyramid of downsamples from the frame's
-// radiance and the tent upsamples that add it back (Jimenez, "Next Generation Post Processing in
-// Call of Duty: Advanced Warfare", SIGGRAPH 2014), with a threshold on the exposed image at its
-// first level, so only what is bright glows, and a weight per level. Every target is the frame
-// graph's, half float, at its render-relative size class.
-// - Level 0, half the render: the input's 13-tap downsample (taps one and two render texels off
-//   the texel's centre, five overlapping 2x2 boxes weighed 1/2 for the inner box and 1/8 for each
-//   corner box), each tap, the mean of its 2x2 render pixels, weighed by its share times
-//   1 / ( 1 + its exposed luminance ) and the weights normalised (a Karis average per tap), so a
-//   lone hot pixel, which only the five taps about the centre reach, is outweighed by the eight
-//   beyond it: a few grass blades' shading singularities spread into glowing discs without it.
-//   The taps make two such averages, the land's and the sky's (below), and each goes through the
-//   threshold and the cap of its own set. (A source at the canvas's size, as hdr is under taa,
-//   keeps the taps at render texels: the same footprint on screen.)
-// - The threshold, on an average's exposed colour x (mid grey 0.18): its brightness b = max( r, g, b ) goes
-//   through a quadratic soft knee, the curve of Unity's Post Processing Stack v2 bloom (used
-//   as a technique only, with no code), set so the glow starts at the threshold T: the knee
-//   q = clamp( b - T, 0, 2K )^2 / 4K rises from T to T + 2K and meets the line b - T - K there, and
-//   the colour is scaled by k max( q, b - T - K ) / b, k the share. A value just over T enters with
-//   a square, a bright one linearly, and the colour keeps its hue (the scale is the same for every
-//   channel).
-// - The cap: the result's luminance Y is compressed smoothly toward `cap`,
-//   y cap / sqrt( cap^2 + Y^2 ): a faint glow passes nearly whole (99.5 % at a tenth of the cap),
-//   one at the cap keeps 71 %, and no glow, however bright its source, exceeds the cap. (The
-//   first-order form y cap / ( cap + Y ) halved a glow at the cap and took a tenth off one at a
-//   tenth of it: the square keeps the faint glow and compresses only near the cap.)
+// It began as tidewater's PostFX (4811ba4): a pyramid of downsamples from the frame's radiance and
+// the tent upsamples that add it back (Jimenez, "Next Generation Post Processing in Call of Duty:
+// Advanced Warfare", SIGGRAPH 2014), with a threshold on the exposed image at its first level, so
+// only what is bright glows, and a weight per level.
+// - Level 0, half the render: the input's 13-tap downsample (TAPS), each tap, the mean of its 2x2
+//   render pixels, weighed by its share times 1 / ( 1 + its exposed luminance ) and the weights
+//   normalised (a Karis average per tap), so a lone hot pixel, which only the five taps about the
+//   centre reach, is outweighed by the eight beyond it: a few grass blades' shading singularities
+//   spread into glowing discs without it. The taps make two such averages, the land's and the sky's
+//   (below), and each goes through the threshold and the cap of its own set. (A source at the
+//   canvas's size, as hdr is under taa, keeps the taps at render texels: the same footprint on
+//   screen.)
+// - The threshold, on an average's exposed colour x (mid grey 0.18): its brightness b = max( r, g,
+//   b ) goes through a quadratic soft knee, the curve of Unity's Post Processing Stack v2 bloom
+//   (used as a technique only, with no code), set so the glow starts at the threshold T: the knee q
+//   = clamp( b - T, 0, 2K )^2 / 4K rises from T to T + 2K and meets the line b - T - K there, and
+//   the colour is scaled by k max( q, b - T - K ) / b, k the share. The scale is the same for every
+//   channel, so the colour keeps its hue.
+// - The cap: the result's luminance Y is compressed smoothly toward `cap`, y cap / sqrt( cap^2 +
+//   Y^2 ): a faint glow passes nearly whole (99.5 % at a tenth of the cap), one at the cap keeps 71
+//   %, and no glow, however bright its source, exceeds the cap. (The first-order form y cap / ( cap
+//   + Y ) halves a glow at the cap and takes a tenth off one at a tenth of it.)
 // - The sky (depth past the far plane) takes a set of its own (`skyThreshold`, `skyKnee`,
 //   `skyShare`, `skyCap`), high enough by day that only the sun and the brightest clouds near it
 //   pass, so the open sky does not glow. A pass before level 0 writes the sky's mask at half the
-//   render, 1 where any of a texel's four render pixels is sky (one depth read a render pixel), and
-//   each tap reads it once, bilinearly at its own centre: a tap that reaches no sky joins the
-//   land's average, any other the sky's. (A tap one texel off the level's centre falls between the
-//   mask's texels and reads two or four of them, a pixel or two more than its own; it then goes to
-//   the sky a little sooner.) The two averages, thresholded and capped, are added back by their
-//   weights' sums. So a tap straddling the skyline, its mean of bright sky and dark land, is
-//   thresholded as sky and does not glow as land would (a share of the sky between the sets drew a
-//   glowing line along a bright skyline), and the land beside the sky keeps its own set whatever
-//   the sky about it holds. Against one set for the whole texel mixed by its share of sky, only
-//   the skyline's glow changes: mostly less, at most 1.5 % more. `skyShare` is the sky's share of
-//   the glow.
+//   render, 1 where any of a texel's four render pixels is sky, and each tap reads it once,
+//   bilinearly at its own centre: a tap that reaches no sky joins the land's average, any other the
+//   sky's. (A tap one texel off the level's centre falls between the mask's texels and reads two or
+//   four of them, so it goes to the sky a little sooner.) The two averages, thresholded and capped,
+//   are added back by their weights' sums. So a tap straddling the skyline, its mean of bright sky
+//   and dark land, is thresholded as sky and does not glow as land would (a share of the sky
+//   between the sets drew a glowing line along a bright skyline), and the land beside the sky keeps
+//   its own set whatever the sky about it holds.
 // - An extra term (`extra`: the sun's or the moon's flare, Flare.ts) joins level 0 after the
 //   threshold and the cap, so it shows only through the bloom.
-// - Levels 1 to 7, each half the size of the one above (1/4 ... 1/256 of the render): the same
-//   13-tap downsample of the level above, without the Karis weights. Each level keeps its colour.
-//   Eight levels reach about a fifth of the frame's height at the widest (in one dimension the
-//   widest level's spread has a standard deviation of some 310 render pixels at 1440 rows; the
-//   finest 1.6, each about twice the one before).
+// - Levels 1 to 7, each half the size of the one above: the same 13-tap downsample of the level
+//   above, without the Karis weights. Eight levels reach about a fifth of the frame's height at the
+//   widest (in one dimension the widest level's spread has a standard deviation of some 310 render
+//   pixels at 1440 rows; the finest 1.6, each about twice the one before).
 // - The upsamples, from the widest level back to level 0: up_i = w_i L_i + tent( up_( i + 1 ) ),
-//   the tent a 3x3 [ 1, 2, 1 ] x [ 1, 2, 1 ] / 16 of the smaller level's texels at the larger's
-//   uv (the widest level enters as w_7 L_7). Each level's image keeps its energy through the
-//   pyramid, so the result is the levels' images times their weights, and the weights' sum is the
-//   strength. The reader reads up_0 bilinearly at half the render and adds it (times its own
-//   factor).
+//   the tent a 3x3 [ 1, 2, 1 ] x [ 1, 2, 1 ] / 16 of the smaller level's texels at the larger's uv
+//   (the widest level enters as w_7 L_7). Each level's image keeps its energy through the pyramid,
+//   so the result is the levels' images times their weights, and the weights' sum is the strength.
 // - The extra term, smooth over a level's texel, comes out of every level whole: the result holds
 //   it times the weights' sum (`strength`), so its caller divides it by that and the reader's
 //   factor, and it leaves at its own radiance.
-// The keys come with the display's tables the bloom is made with (look/DisplayLook.ts `bloom`, the
-// uniforms starting from `bloomStart`); their values and why they are what they are are the look's.
+// The keys' values and why they are what they are are the look's (look/DisplayLook.ts `bloom`).
 
 const LEVELS = 8;
 
 const levelSize = ( i: number ): SizeClass => ( { of: 'render', scale: 0.5 / 2 ** i, min: 1 } );
 
-// the bloom's uniforms, from the key `start`: the land's and the sky's sets and the levels' weights
 const bloomUniforms = ( start: BloomKey ) => ( {
 	threshold: uniform( start.threshold ), knee: uniform( start.knee ), share: uniform( start.share ), cap: uniform( start.cap ),
 	skyThreshold: uniform( start.skyThreshold ), skyKnee: uniform( start.skyKnee ), skyShare: uniform( start.skyShare ), skyCap: uniform( start.skyCap ),
@@ -89,7 +77,7 @@ const bloomUniforms = ( start: BloomKey ) => ( {
 } );
 
 // The 13-tap downsample's taps (render or source texels off the destination texel's centre) and
-// their shares: the inner 2x2 box's four taps and the centre, the edges' and the corners'.
+// their shares: five overlapping 2x2 boxes, the inner one weighed 1/2 and each corner one 1/8.
 const TAPS: readonly ( readonly [ number, number, number ] )[] = [
 	[ 0, 0, 1 / 8 ], [ - 1, - 1, 1 / 8 ], [ 1, - 1, 1 / 8 ], [ - 1, 1, 1 / 8 ], [ 1, 1, 1 / 8 ],
 	[ 0, - 2, 1 / 16 ], [ - 2, 0, 1 / 16 ], [ 2, 0, 1 / 16 ], [ 0, 2, 1 / 16 ],
@@ -105,19 +93,20 @@ export class PhysicalBloom {
 	private readonly up: ResourceHandle[];
 	private readonly quads: { sky: THREE.QuadMesh; down: THREE.QuadMesh[]; up: THREE.QuadMesh[] };
 
-	/** Whether the passes run (off, their reader's strength is 0: Pipeline.ts `setEffects`). */
+	/** Off, their reader's strength is 0 (Pipeline.ts `setEffects`). */
 	on = true;
 	readonly uniforms: ReturnType<typeof bloomUniforms>;
 	private readonly keyedValues: BloomKey;
 
-	/** The weights' sum: what a smooth term added to level 0 comes out times (see the header). */
+	/** The weights' sum: what a smooth term added to level 0 comes out times. */
 	readonly strength: F;
 
-	/** `look`: the display's tables, whose bloom keys it reads (look/DisplayLook.ts); `input`: the
-	 * image to bloom (scene radiance), at the render's size or the canvas's; `exposure` scales it to
-	 * the exposed image; `isSky` is 1 where screen uv `at` shows the sky; `extra`, radiance added at
-	 * screen uv to level 0 (the sun's or the moon's flare, Flare.ts), given `strength` to divide
-	 * by; the targets are declared on `graph`. */
+	/**
+	 * `look`: the display's tables, whose bloom keys it reads; `input`: the image to bloom (scene
+	 * radiance), at the render's size or the canvas's; `exposure` scales it to the exposed image;
+	 * `isSky` is 1 where screen uv `at` shows the sky; `extra`, radiance added at screen uv to
+	 * level 0 (the sun's or the moon's flare, Flare.ts), given `strength` to divide by.
+	 */
 	constructor( private readonly look: Pick<DisplayTables, 'bloom' | 'bloomStart'>, private readonly graph: GraphResources, input: THREE.TextureNode, private readonly exposure: F, private readonly isSky: ( at: V2 ) => F, private readonly extra?: ( at: V2, strength: F ) => V3 ) {
 
 		this.uniforms = bloomUniforms( look.bloomStart );
@@ -156,8 +145,8 @@ export class PhysicalBloom {
 
 	}
 
-	// the sky's mask at level 0's texel (`texel` a render pixel's size in uv): 1 where any of its
-	// four render pixels, half a pixel off its centre either way, is sky
+	// the sky's mask at level 0's texel (`texel` a render pixel's size in uv): its four render
+	// pixels lie half a pixel off its centre either way
 	private skyMask( texel: V2 ): V4 {
 
 		return Fn( () => {
@@ -171,9 +160,7 @@ export class PhysicalBloom {
 
 	}
 
-	// level 0 (`texel` a render pixel's size in uv): the 13 taps' Karis averages, the land's and the
-	// sky's by the sky's mask (`mask`) at each tap, each through the threshold and the cap of its own
-	// set, added back by their weights' sums, with the extra term (see the header)
+	// level 0 (`texel` a render pixel's size in uv)
 	private prefilter( source: THREE.TextureNode, mask: THREE.TextureNode, texel: V2 ): V4 {
 
 		return Fn( () => {
@@ -183,12 +170,10 @@ export class PhysicalBloom {
 			let land: V3 = vec3( 0 ), sky: V3 = vec3( 0 ), landWeight: F = float( 0 ), skyWeight: F = float( 0 );
 			for ( const [ x, y, share ] of TAPS ) {
 
-				// (the tap: its 2x2 render pixels' mean, one bilinear sample at their shared corner;
-				// on land only if the mask holds no sky there)
+				// (one bilinear sample at the shared corner of the tap's 2x2 render pixels)
 				const p = at.add( texel.mul( vec2( x, y ) ) );
 				const c = source.sample( p ).rgb.mul( this.exposure ).toVar();
 				const isSky = select( mask.sample( p ).r.greaterThan( 0 ), float( 1 ), float( 0 ) ).toVar();
-				// the Karis weight, by the tap's own exposed luminance
 				const w = float( share ).div( luminance( c ).add( 1 ) ).toVar();
 				const ws = w.mul( isSky ).toVar(), wl = w.sub( ws ).toVar();
 				land = land.add( c.mul( wl ) ); landWeight = landWeight.add( wl );
@@ -198,7 +183,7 @@ export class PhysicalBloom {
 			const lw = landWeight.toVar(), sw = skyWeight.toVar();
 			const landGlow = bloomKnee( land.div( max( lw, 1e-30 ) ), u.threshold, max( u.knee, 1e-4 ), u.share, u.cap );
 			const skyGlow = bloomKnee( sky.div( max( sw, 1e-30 ) ), u.skyThreshold, max( u.skyKnee, 1e-4 ), u.skyShare, u.skyCap );
-			// back to the input's units (hdr's, pre-exposed: PreExposure.ts), with the extra term
+			// back to the input's units (hdr's, pre-exposed: PreExposure.ts)
 			const result = landGlow.mul( lw ).add( skyGlow.mul( sw ) ).div( lw.add( sw ) ).div( this.exposure );
 			return vec4( this.extra ? result.add( this.extra( at, this.strength ) ) : result, 1 );
 
@@ -224,8 +209,10 @@ export class PhysicalBloom {
 
 	}
 
-	/** Sets the land's and the sky's sets and the levels' weights for the sun's `elevation`
-	 * (degrees), the night's weight and the weather's cloud (its tables' `bloom`, DayKeys.ts). */
+	/**
+	 * Sets the uniforms for the sun's `elevation` (degrees), the night's weight and the weather's
+	 * cloud (DayKeys.ts).
+	 */
 	update( elevation: number, night: number, cloud: number ): void {
 
 		const k = keyed( this.look.bloom, elevation, night, this.keyedValues, cloud ), u = this.uniforms;
@@ -236,11 +223,11 @@ export class PhysicalBloom {
 
 	}
 
-	/** Adds the passes to `graph`: the sky's mask (its reads of `isSky` declared by `skyReads`),
-	 * the downsamples (the first one's reads of the input declared by `reads`, its reads of `extra`
-	 * by `extraReads`), then the upsamples. Returns the result's version (the last upsample's), for
-	 * the reader to declare (optionally: they are skipped while the bloom is off, `on`, and its strength
-	 * is then 0). */
+	/**
+	 * Adds the passes to `graph`: `reads` declares the first downsample's reads of the input,
+	 * `skyReads` those of `isSky` and `extraReads` those of `extra`. Returns the result's version,
+	 * for the reader to declare optionally: the passes are skipped while the bloom is off.
+	 */
 	passes<Frame>( graph: FrameGraph<Frame>, label: string, reads: ( b: PassBuilder ) => void, skyReads: ( b: PassBuilder ) => void, extraReads?: ( b: PassBuilder ) => void ): ResourceHandle {
 
 		const down = [ ...this.down ], up = [ ...this.up ], q = this.quads;
@@ -296,8 +283,8 @@ export class PhysicalBloom {
 
 }
 
-// The soft knee and the cap on the exposed colour `x` (see the header): the threshold `T`, the
-// knee's half width `K`, the share `k` and the cap
+// The soft knee and the cap on the exposed colour `x`: the threshold `T`, the knee's half width
+// `K`, the share `k` and the cap
 const bloomKnee = Fn( ( [ x, T, K, k, cap ]: [ V3, F, F, F, F ] ) => {
 
 	const b = max( x.r, max( x.g, x.b ) ).toVar();

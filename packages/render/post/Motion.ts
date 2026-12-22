@@ -11,10 +11,9 @@ import { preExposedRGBA, preExposedScalar } from './PreExposure.ts';
 
 // Motion vectors for the temporal modes, written with the scene's colour through an MRT.
 //
-// Motion vectors for the temporal modes (Antialiasing.ts: aa=taa): where each surface point
-// drawn this frame was in the previous rendered frame, as NDC of the unjittered views. They are
-// written with the scene's colour into the frame graph's `sceneColor` and `velocity` (Pipeline.ts)
-// through an MRT, which finds its outputs and its blend modes by the textures' names, the graph's
+// They say where each surface point drawn this frame was in the previous rendered frame, as NDC of
+// the unjittered views. The MRT writes them into the frame graph's `sceneColor` and `velocity`
+// (Pipeline.ts), and finds its outputs and its blend modes by the textures' names, the graph's
 // resource names. The velocity is RGBA16F, cleared to ( 0, 0, 1, 0 ):
 //   rg  ndcNow - ndcPrev, unjittered (the jitter is no motion)
 //   b   the surface's class (MOTION_CLASS: how the resolve treats its history)
@@ -42,20 +41,19 @@ import { preExposedRGBA, preExposedScalar } from './PreExposure.ts';
 //   rebases it (CharacterMaterial.ts, the islanders);
 // - a material whose positionNode animates (the wind's sway, the sea) assigns `positionPrevious`
 //   in its position stage and says so with `userData.previousPosition = true`;
-// - any other positionNode is taken as not moving: its displaced position now.
-// The object's own motion comes from its world matrix in the previous frame (per rendered frame, not
-// per draw: an object drawn twice in a frame keeps its motion), the camera's from the previous
+// - any other positionNode is taken as not moving: it gets the camera's and the object's motion
+//   only.
+// The object's own motion comes from its world matrix in the previous frame (per rendered frame,
+// not per draw: an object drawn twice in a frame keeps its motion), the camera's from the previous
 // view-projection. A material can write a velocity of its own through `velocityOutput` (its MRT
-// node, merged over the context's), a fragmentNode material through `outputStruct`.
-// A material with a fragmentNode ignores the MRT: under the temporal modes it must write both
-// outputs (`outputStruct`), or its pipeline has an output too few; a material whose positionNode
-// animates without `positionPrevious` gets the camera's and the object's motion only. A material's
-// MRT node replaces its output when the pass has no MRT: set one only under the temporal modes
-// (`velocityOutput` returns null otherwise). Drawing a scene material into a second target layout or
-// MRT in one page builds it twice, which r187 may emit with the first build's uniform names in a
-// layout function (the sea's `sceneViewZ` then fails to compile): time the velocity's cost by
-// comparing pages (`--compare` of `aa=off` against a temporal mode), not by switching a page's
-// target.
+// node, merged over the context's). A material with a fragmentNode ignores the MRT: under the
+// temporal modes it must write both outputs (`outputStruct`), or its pipeline has an output too
+// few. A material's MRT node replaces its output when the pass has no MRT: set one only under the
+// temporal modes (`velocityOutput` returns null otherwise). Drawing a scene material into a second
+// target layout or MRT in one page builds it twice, which r187 may emit with the first build's
+// uniform names in a layout function (the sea's `sceneViewZ` then fails to compile): time the
+// velocity's cost by comparing pages (`--compare` of `aa=off` against a temporal mode), not by
+// switching a page's target.
 //
 // Clear water: the sea is drawn last over the seabed and what swims there, so its velocity and its
 // depth (the nearest surface's, Pipeline.ts `surfaceDepth`) replace theirs. Where the water is
@@ -70,21 +68,18 @@ import { preExposedRGBA, preExposedScalar } from './PreExposure.ts';
 // its one blend factor per pixel would be the velocity's alpha, which holds the reactive weight.
 //
 // The metering illuminance (`meterLight`, Pipeline.ts) is the scene target's attachment beside the
-// colour in every mode: after `velocity` under the temporal modes, second under off. Every
-// pass that draws into the scene target therefore has an MRT (three gives a pass without one a
-// single output, which a pipeline of two attachments does not validate), and every fragmentNode
-// material drawn there writes it through `outputStruct`. The scene MRT writes 0 (no reading: the
-// meter skips it), unblended: the attachment has one channel, so three outputs it as a scalar and
-// WebGPU refuses any blend that reads the source's alpha, which every transparent blending of three
-// does. A transparent draw in the opaque or the water pass (the lightning's bolt, the spray in
-// aa=off's water pass) therefore writes 0 over the M under it, and its pixels drop out of the meter.
-// The overlay MRT and aa=off's rain MRT keep it (src x 0 + dst x 1, no alpha read). A lit material
-// writes its own M through `meterOutput` (its MRT node, merged over the pass's); its MRT node would
-// replace its output in a pass without an MRT, so such a material is drawn only in passes that have
-// one (the scene's).
-// Both are pre-exposed here (PreExposure.ts): the scene MRT's and the overlay MRT's colour, an
-// `outputStruct`'s colour and M, and a `meterOutput`'s M are given in scene units and stored times
-// 2^P, so a material never multiplies by it itself.
+// colour in every mode: after `velocity` under the temporal modes, second under off. Every pass
+// that draws into the scene target therefore has an MRT (three gives a pass without one a single
+// output, which a pipeline of two attachments does not validate), and every fragmentNode material
+// drawn there writes it through `outputStruct`. The scene MRT writes 0 (no reading: the meter skips
+// it), unblended: the attachment has one channel, so three outputs it as a scalar and WebGPU
+// refuses any blend that reads the source's alpha, which every transparent blending of three does.
+// A transparent draw in the opaque or the water pass (the lightning's bolt, the spray in aa=off's
+// water pass) therefore writes 0 over the M under it, and its pixels drop out of the meter. The
+// overlay MRT and aa=off's rain MRT keep it (src x 0 + dst x 1, no alpha read). A lit material
+// writes its own M through `meterOutput` (its MRT node), so it is drawn only in passes that have an
+// MRT. Colour and M are pre-exposed here (PreExposure.ts): both are given in scene units and stored
+// times 2^P, so a material never multiplies by it itself.
 //
 // A cut (`taaCut`: a seek, a jump of the camera, a new scene) makes the previous frame the current
 // one for the camera, the objects and whatever else registers with `onTaaCut` (the wind's previous
@@ -97,11 +92,13 @@ import { preExposedRGBA, preExposedScalar } from './PreExposure.ts';
 export const MOTION_CLASS = { opaque: 0, vegetation: 0.25, water: 0.5, clearWater: 0.625, character: 0.75, sky: 1 } as const;
 export type MotionClass = keyof typeof MOTION_CLASS;
 
-/** The share of the light from under the water that reaches the eye above which a water pixel
- * takes the motion and depth of what lies under it (class `clearWater`: the note at the top). */
+/**
+ * The share of the light from under the water that reaches the eye above which a water pixel takes
+ * the motion and depth of what lies under it (class `clearWater`).
+ */
 export const CLEAR_WATER_SHARE = 0.5;
 
-/** Whether a velocity's class `b` is `clearWater` (the classes lie 0.125 apart or more). */
+/** The classes lie 0.125 apart or more. */
 export function isClearWater( b: THREE.Node<'float'> ): THREE.Node<'bool'> {
 
 	return b.sub( MOTION_CLASS.clearWater ).abs().lessThan( 0.0625 );
@@ -119,14 +116,15 @@ export const motionUniforms = {
 	previousCameraPosition: uniform( new THREE.Vector3() ).setGroup( renderGroup ),
 };
 
-/** Reactive weights that are not per pixel: `flash`, a lightning strike's light over the whole frame
- * (the resolve trusts its history less while it changes; set by Lightning.update). And the sea's
+/**
+ * Reactive weights that are not per pixel: `flash`, a lightning strike's light over the whole frame
+ * (the resolve trusts its history less while it changes; set by Lightning.update). The sea's
  * glints' reactive weight (Water.ts): smoothstep( glintFrom, glintTo, the glint's luminance over a
- * white diffuse surface's ) times glintMax (TemporalSettings.glintReactive, set by the resolve). */
+ * white diffuse surface's ) times glintMax (TemporalSettings.glintReactive, set by the resolve).
+ */
 export const reactiveUniforms = { flash: uniform( 0 ), glintFrom: uniform( 2 ), glintTo: uniform( 8 ), glintMax: uniform( 1 ) };
 
-/** Sets the glints' reactive weight from a temporal mode's settings (`TemporalSettings.glintReactive`):
- * the resolve or FSR 3, each frame. */
+/** Sets the glints' reactive weight from a temporal mode's settings, each frame. */
 export function setGlintReactive( glint: { from: number; to: number; max: number } ): void {
 
 	reactiveUniforms.glintFrom.value = glint.from;
@@ -137,8 +135,10 @@ export function setGlintReactive( glint: { from: number; to: number; max: number
 
 // ---- the frame's state
 
-/** Rendered frames (the motion's clock), the cuts applied and the last one's reason, and whether the
- * frame being rendered is one. */
+/**
+ * `frame` counts rendered frames (the motion's clock), `historyResets` the cuts applied; `cut` is
+ * true while the frame being rendered is one.
+ */
 export const motionState = { frame: 0, historyResets: 0, lastCut: null as string | null, cut: false };
 let cutPending: string | null = 'start';
 const cutListeners: ( ( reason: string ) => void )[] = [];
@@ -154,8 +154,10 @@ onSceneDispose( 'motion', () => {
 } );
 const _position = new THREE.Vector3(), _quaternion = new THREE.Quaternion(), _scale = new THREE.Vector3(), _viewProjection = new THREE.Matrix4();
 
-/** Asks for a cut: the next frame rendered has no motion from the one before (the camera's, the
- * objects', the wind's: see `onTaaCut`) and the histories start over. */
+/**
+ * Asks for a cut: the next frame rendered has no motion from the one before and the histories start
+ * over.
+ */
 export function taaCut( reason: string ): void {
 
 	cutPending ??= reason;
@@ -169,11 +171,12 @@ export function onTaaCut( listener: ( reason: string ) => void ): void {
 
 }
 
-// the vertical field of view of a projection, in radians
 const fovOf = ( p: THREE.Matrix4 ) => 2 * Math.atan( 1 / p.elements[ 5 ] );
 
-/** At the start of a rendered frame, with its camera unjittered: the view-projections, the camera's
- * jumps, and any cut asked for since the last frame. */
+/**
+ * At the start of a rendered frame, with its camera unjittered: the view-projections, the camera's
+ * jumps and any cut asked for.
+ */
 export function beginMotionFrame( view: THREE.Camera ): void {
 
 	motionState.frame ++;
@@ -200,7 +203,7 @@ export function beginMotionFrame( view: THREE.Camera ): void {
 		motionState.lastCut = cut;
 
 	}
-	// the camera's motion (left out under `flags.mv.camera = false`)
+	// (`flags.mv.camera = false` leaves the camera's motion out)
 	const still = cut !== null || ! camera.valid || debugFlags.mv.camera === false;
 	u.previousViewProjection.value.copy( still ? _viewProjection : u.viewProjection.value );
 	u.previousCameraPosition.value.copy( still ? _position : camera.position );
@@ -212,8 +215,6 @@ export function beginMotionFrame( view: THREE.Camera ): void {
 	if ( cut !== null ) for ( const listener of cutListeners ) listener( cut );
 
 }
-
-// ---- per object: its world matrix in the frame being rendered and in the previous rendered frame
 
 interface Track { frame: number; current: THREE.Matrix4; previous: THREE.Matrix4 }
 const tracks = new WeakMap<THREE.Object3D, Track>();
@@ -246,8 +247,6 @@ function previousModelOf( object: THREE.Object3D ): THREE.Matrix4 {
 // (an object uniform: set for each draw before its bindings are uploaded)
 const previousModel = uniform( new THREE.Matrix4() ).onObjectUpdate( ( { object } ) => object ? previousModelOf( object ) : undefined );
 
-/** A surface's motion vector, class and reactive weight (the velocity's rgba): see the note at the
- * top for the previous position it takes. */
 class MotionNode extends THREE.TempNode<'vec4'> {
 
 	static get type(): string {
@@ -274,7 +273,7 @@ class MotionNode extends THREE.TempNode<'vec4'> {
 		const positioned = ( material as THREE.NodeMaterial | null )?.positionNode != null;
 		const local = positioned && ! own ? positionLocal : positionPrevious;
 		const previous = motionUniforms.previousViewProjection.mul( previousModel.mul( vec4( local, 1 ) ) ).toVarying( 'vMotionPrevious' );
-		// the unjittered NDC of the point this pixel's centre shows (screen uv's y runs down)
+		// the unjittered NDC of the point this pixel's centre shows
 		const now = vec2( screenUV.x.mul( 2 ).sub( 1 ), float( 1 ).sub( screenUV.y.mul( 2 ) ) ).add( jitter.uniforms.ndc );
 		// (a point behind the previous camera has no previous NDC: no motion)
 		const motion = select( previous.w.greaterThan( 1e-6 ), now.sub( previous.xy.div( previous.w ) ), vec2( 0 ) );
@@ -284,8 +283,7 @@ class MotionNode extends THREE.TempNode<'vec4'> {
 
 }
 
-/** The velocity of a surface of class `cls` (camera and object motion, and the material's own
- * through `positionPrevious`), with a reactive weight. */
+/** The velocity of a surface of class `cls`, with a reactive weight. */
 export function motionNode( cls: MotionClass, reactive: THREE.Node<'float'> | number = 0 ): THREE.Node<'vec4'> {
 
 	return new MotionNode( cls, typeof reactive === 'number' ? float( reactive ) : reactive ) as unknown as THREE.Node<'vec4'>;
@@ -306,10 +304,11 @@ export const METER_LIGHT = 'meterLight';
 // M as the attachment's output (one channel: the MRT outputs it as a scalar)
 const NO_METER = float( 0 );
 
-/** A fragmentNode material's outputs in the scene target's attachment order: its colour (an RGBA
- * in scene units), under the temporal modes its velocity, and the metering illuminance `meter` (M,
- * scene units; 0, no reading, when not given: see the note at the top); colour and M stored
- * pre-exposed. */
+/**
+ * A fragmentNode material's outputs in the scene target's attachment order: its colour (an RGBA in
+ * scene units), under the temporal modes its velocity, and the metering illuminance `meter` (M,
+ * scene units; 0, no reading, when not given).
+ */
 export function outputStruct( color: THREE.Node, velocity: THREE.Node<'vec4'>, meter?: THREE.Node<'float'> ): THREE.Node {
 
 	const m = meter ? preExposedScalar( meter ) : NO_METER;
@@ -326,9 +325,11 @@ export function velocityOutput( velocity: THREE.Node<'vec4'> ): THREE.MRTNode | 
 
 }
 
-/** A lit material's metering illuminance M (scene units of luminance: Pipeline.ts `meterLight`), and
- * under the temporal modes its own velocity if given, as its `mrtNode` (merged over the pass's MRT).
- * Only for materials drawn in passes with an MRT (see the note at the top). */
+/**
+ * A lit material's metering illuminance M (scene units), and under the temporal modes its own
+ * velocity if given, as its `mrtNode` (merged over the pass's MRT). Only for materials drawn in
+ * passes with an MRT.
+ */
 export function meterOutput( meter: THREE.Node<'float'>, velocity?: THREE.Node<'vec4'> ): THREE.MRTNode {
 
 	const m = preExposedScalar( meter );
@@ -365,9 +366,10 @@ function keepBlending(): THREE.BlendMode {
 
 }
 
-/** The opaque and water passes' MRT: every material's colour as it blends, under the temporal modes
- * its motion as an ordinary surface's (class opaque), overwriting the velocity, and the metering
- * illuminance, overwritten, no reading (0) unless the material writes one (cleared to 0). */
+/**
+ * The opaque and water passes' MRT. A material without a velocity of its own moves as an ordinary
+ * surface (class opaque).
+ */
 export const sceneMRT: THREE.MRTNode = mrt( TEMPORAL
 	? { sceneColor: preExposedRGBA( output ), velocity: motionNode( 'opaque' ), [ METER_LIGHT ]: NO_METER }
 	: { sceneColor: preExposedRGBA( output ), [ METER_LIGHT ]: NO_METER } )
@@ -375,8 +377,7 @@ export const sceneMRT: THREE.MRTNode = mrt( TEMPORAL
 	.setClearColor( METER_LIGHT, new THREE.Color( 0, 0, 0 ), 0 )
 	.setClearColor( 'velocity', new THREE.Color( VELOCITY_CLEAR[ 0 ], VELOCITY_CLEAR[ 1 ], VELOCITY_CLEAR[ 2 ] ), VELOCITY_CLEAR[ 3 ] );
 
-/** The overlay pass's MRT (the rain, the storm's spray): the velocity kept, its reactive weight the
- * larger, and the metering illuminance kept. Under off the rain pass's (no velocity). */
+/** The overlay pass's MRT; under off the rain pass's (no velocity). */
 export const overlayMRT: THREE.MRTNode = mrt( TEMPORAL
 	? { sceneColor: preExposedRGBA( output ), velocity: overlayVelocity( 0 ), [ METER_LIGHT ]: NO_METER }
 	: { sceneColor: preExposedRGBA( output ), [ METER_LIGHT ]: NO_METER } )
@@ -384,12 +385,10 @@ export const overlayMRT: THREE.MRTNode = mrt( TEMPORAL
 	.setBlendMode( 'velocity', keepMaxBlending() )
 	.setBlendMode( METER_LIGHT, keepBlending() );
 
-// ---- the debug check
-
-/** One material the debug check lists: where it draws, what it lacks. */
 export interface MotionIssue { pass: string; object: string; material: string; issue: string }
 
-/** Debug builds: the materials of the scenes the temporal passes draw (`passes`: a pass's name, the
+/**
+ * Debug builds: the materials of the scenes the temporal passes draw (`passes`: a pass's name, the
  * scene it draws, and whether its MRT keeps the velocity, the overlay's) that would leave a wrong or
  * missing velocity:
  * - a fragmentNode without a velocity output (`outputStruct`), or a vertexNode without a velocity of
@@ -397,10 +396,10 @@ export interface MotionIssue { pass: string; object: string; material: string; i
  *   does): under an MRT with a velocity its pipeline has an output too few, or its motion is not
  *   where its vertices are;
  * - an animated positionNode (`userData.motion = 'animated'`, or a wind displacement) without its
- *   previous position (`userData.previousPosition`): its own motion is missing, camera and object
- *   motion only;
+ *   previous position (`userData.previousPosition`): its own motion is missing;
  * - a positionNode of unknown motion (no `userData.motion`): taken as not moving.
- * The overlay keeps the velocity under its draws, so only their outputs count there. */
+ * The overlay keeps the velocity under its draws, so only their outputs count there.
+ */
 export function motionCheck( passes: { pass: string; scene: THREE.Object3D; keeps: boolean }[] ): MotionIssue[] {
 
 	const issues: MotionIssue[] = [];

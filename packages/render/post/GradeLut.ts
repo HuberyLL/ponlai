@@ -3,30 +3,28 @@ import { float, texture3D } from 'three/tsl';
 
 // The grade's look-up tables: two colour cubes after the tone curve, blended by a weight.
 //
-// The grade's look-up tables: colour cubes of LUT_SIZE^3 applied after the tone curve, two of them
-// blended by a weight (Pipeline.ts `settings.lut`) so a look can move between two grades, by the
-// time of day or by place. After Patry, "Real-Time Samurai Cinema" (SIGGRAPH 2021): 32^3 tables,
-// used conservatively (a table that bends colours hard bands between its texels), the larger moves
-// left to the white balance (and here the exposure). Their content is ours, tuned in our own scenes.
-// - Encoding, our own choice: a table is indexed by q = sqrt( L ), L the curve's output (linear
-//   display light, 0..1), and holds q too: a texel at q_in grades the linear colour q_in^2 and
-//   stores the square root of the graded linear colour. Indexed by L itself, a table would spend
-//   most of its cells on the highlights; the square root gives the darks more of them, spacing the
-//   texels about as evenly in lightness as the sRGB transfer did, with no transfer of its own to
-//   undo, so the output transfer (Pipeline.ts) is applied after the tables, once.
+// Blended (Pipeline.ts `settings.lut`), so a look can move between two grades, by the time of day
+// or by place. After Patry, "Real-Time Samurai Cinema" (SIGGRAPH 2021): 32^3 tables, used
+// conservatively (a table that bends colours hard bands between its texels), the larger moves left
+// to the white balance (and here the exposure). Their content is ours, tuned in our own scenes.
+// - Encoding: a table is indexed by q = sqrt( L ), L the curve's output (linear display light,
+//   0..1), and holds q too: a texel at q_in grades the linear colour q_in^2 and stores the square
+//   root of the graded linear colour. Indexed by L itself, a table would spend most of its cells on
+//   the highlights; the square root gives the darks more of them, spacing the texels about as
+//   evenly in lightness as the sRGB transfer would; the output transfer (Pipeline.ts) is applied
+//   after the tables, once.
 // - Half float, rounded to the nearest: the identity cube holds its values to 2^-12, so it returns
 //   its input within a tenth of a display level (eight-bit texels would round to half a level).
 // - Sampled at texel centres (the colour scaled by ( size - 1 ) / size and offset half a texel),
 //   trilinear, at level 0: the rain layer grades inside branches, where an implicit level is not
 //   allowed.
 // - The page samples each table through one base node (`lutNodes`), so a table is swapped by
-//   setting its `value` (a table of LUT_SIZE^3): new bind groups, no new pipeline; a table refilled
-//   in place (`fillGradeLut`) is uploaded again.
+//   setting its `value`: new bind groups, no new pipeline; a table refilled in place
+//   (`fillGradeLut`) is uploaded again.
 //
 // A table is generated from a grade's parameters (`GradeParams`) when the app loads, never stored
-// as an image, so its parameters stay readable and later grades build on them (the day's, which the
-// others build on: look/DisplayLook.ts `baseGrade`). On a display colour, in order, on the linear
-// colour a texel stands for:
+// as an image, so its parameters stay readable and later grades build on them (look/DisplayLook.ts
+// `baseGrade`). On a display colour, in order, on the linear colour a texel stands for:
 // - Its zone: shadows, midtones and highlights by its lightness (Oklab L of the linear colour, the
 //   display's perceived lightness), the shadows fading out by `split[ 0 ]` and the highlights in from `split[ 1 ]` to
 //   white, the midtones between (the shadows / midtones / highlights split of an editor's colour
@@ -50,18 +48,17 @@ export const LUT_SIZE = 32;
 type RGB = [ number, number, number ];
 
 export interface GradeZone {
-	// stops of brightness
 	value: number;
-	// the colour this zone's white becomes (linear Rec.709; its luminance kept)
+	// the colour this zone's white becomes (linear Rec.709; only its hue and saturation count: its
+	// luminance is kept)
 	tint: RGB;
-	// times the chroma
 	saturation: number;
 }
 
 export interface GradeBand {
 	// the band's centre and half-width (Oklab hue, degrees)
 	hue: number; width: number;
-	// times the chroma, stops of brightness, degrees of hue turned, at the band's centre
+	// at the band's centre: times the chroma, stops of brightness, degrees of hue turned
 	saturation: number; value: number; shift: number;
 	// the chroma (Oklab) the band fades out above, gone 0.03 higher (1: none, no display colour's
 	// chroma reaches 0.33)
@@ -71,7 +68,6 @@ export interface GradeBand {
 export interface GradeParams {
 	// the contrast curve's slope at the pivot
 	contrast: number;
-	// times the chroma
 	saturation: number;
 	// the lightness (Oklab L) where the shadows have faded out, and where the highlights begin
 	split: [ number, number ];
@@ -82,22 +78,24 @@ export interface GradeParams {
 const zone = (): GradeZone => ( { value: 0, tint: [ 1, 1, 1 ], saturation: 1 } );
 const band = ( hue: number, width: number, ceiling = 1 ): GradeBand => ( { hue, width, saturation: 1, value: 0, shift: 0, ceiling } );
 
-/** The grade that changes nothing: its table is the identity. The bands sit where the kinds'
- * colours fall in the fair noon views (Oklab hue of their display colours, measured): the meadow
- * and the trees about 120 to 145 degrees, the sea 180 (the shallows) to 220 (the open sea toward
- * the horizon), the sky 230 (low) to 260 (high), the red flowers 20 to 30 when the meadow drew
- * them. The meadow draws no flowers now: the `flowers` band stays at their hue and grades whatever
- * red falls in it. Two bands are hues, not kinds: the warm ones from red to yellow (the low sun's
- * light, earth, bark), wide, and purple. A table grades colours, not things: the sky band's chroma
- * ceiling (between the noon sky's chroma, about 0.05 to 0.08, and the blue flowers' 0.12 to 0.14
- * when they were drawn) keeps a saturated blue that shares the sky's hue out of its band. */
+/**
+ * The grade that changes nothing: its table is the identity. The bands sit where the kinds' colours
+ * fall in the fair noon views (Oklab hue of their display colours, measured): the meadow and the
+ * trees about 120 to 145 degrees, the sea 180 (the shallows) to 220 (the open sea toward the
+ * horizon), the sky 230 (low) to 260 (high), the red flowers 20 to 30 when the meadow drew them.
+ * The meadow draws no flowers now, so the `flowers` band grades whatever red falls in it. Two bands
+ * are hues, not kinds: the warm ones from red to yellow (the low sun's light, earth, bark), wide,
+ * and purple. A table grades colours, not things: the sky band's chroma ceiling (between the noon
+ * sky's chroma, about 0.05 to 0.08, and the blue flowers' 0.12 to 0.14 when they were drawn) keeps
+ * a saturated blue that shares the sky's hue out of its band.
+ */
 export const NEUTRAL_GRADE: Readonly<GradeParams> = {
 	contrast: 1, saturation: 1, split: [ 0.45, 0.7 ],
 	shadows: zone(), midtones: zone(), highlights: zone(),
 	bands: { grass: band( 132, 35 ), sky: band( 252, 30, 0.08 ), sea: band( 198, 28 ), flowers: band( 25, 35 ), warm: band( 70, 75 ), purple: band( 330, 35 ) },
 };
 
-/** A grade of `NEUTRAL_GRADE`'s parameters with `changes` over them (a deep copy). */
+/** A deep copy of `base` with `changes` over it. */
 export function gradeOf( changes: GradeChanges, base: Readonly<GradeParams> = NEUTRAL_GRADE ): GradeParams {
 
 	const g = structuredClone( base ) as GradeParams;
@@ -106,10 +104,8 @@ export function gradeOf( changes: GradeChanges, base: Readonly<GradeParams> = NE
 
 }
 
-/** Some of a grade's parameters, nested as the grade's own. */
 export type GradeChanges = Partial<{ [ K in keyof GradeParams ]: GradeParams[ K ] extends readonly number[] ? GradeParams[ K ] : GradeParams[ K ] extends object ? Partial<{ [ L in keyof GradeParams[ K ] ]: GradeParams[ K ][ L ] extends readonly number[] ? GradeParams[ K ][ L ] : Partial<GradeParams[ K ][ L ]> }> : GradeParams[ K ] }>;
 
-/** Sets `changes` over `grade` in place. */
 export function mergeGrade( grade: GradeParams, changes: GradeChanges ): GradeParams {
 
 	const into = ( target: Record<string, unknown>, from: Record<string, unknown> ) => {
@@ -136,7 +132,6 @@ const half = ( v: number ) => {
 
 };
 
-/** The identity table: each texel holds its own colour. */
 export function identityLut( size = LUT_SIZE ): THREE.Data3DTexture {
 
 	const data = new Uint16Array( size * size * size * 4 );
@@ -161,7 +156,6 @@ export function identityLut( size = LUT_SIZE ): THREE.Data3DTexture {
 
 }
 
-// the tables' encoding: the square root of linear display light, and back
 const decode = ( q: number ) => q * q;
 const encode = ( v: number ) => Math.sqrt( v );
 const smoothstep = ( a: number, b: number, x: number ) => {
@@ -196,14 +190,14 @@ function fromOklab( L: number, a: number, b: number, out: RGB ): RGB {
 
 }
 
-/** A table's colour ( 0..1, the square root of linear display light ) through the grade `p`, whose
- * contrast pivots at the lightness of the linear display value `grey` (the exposed mid grey
- * through the tone curve); returned in the same encoding. */
+/**
+ * A table's colour (encoded: the header) through the grade `p`, whose contrast pivots at the
+ * lightness of the linear display value `grey` (the exposed mid grey through the tone curve).
+ */
 export function gradeColour( p: Readonly<GradeParams>, grey: number, c: Readonly<RGB>, out: RGB = [ 0, 0, 0 ] ): RGB {
 
 	const lin: RGB = [ decode( c[ 0 ] ), decode( c[ 1 ] ), decode( c[ 2 ] ) ];
 	const lab = toOklab( lin[ 0 ], lin[ 1 ], lin[ 2 ], [ 0, 0, 0 ] );
-	// the zones' weights by the input's lightness
 	const L0 = Math.max( lab[ 0 ], 0 );
 	const ws = 1 - smoothstep( 0, p.split[ 0 ], L0 ), wh = smoothstep( p.split[ 1 ], 1, L0 ), wm = Math.max( 1 - ws - wh, 0 );
 	const zones = [ p.shadows, p.midtones, p.highlights ], weights = [ ws, wm, wh ];
@@ -224,7 +218,6 @@ export function gradeColour( p: Readonly<GradeParams>, grey: number, c: Readonly
 	let touched = ! near( gain, 1 ) || ! near( tint[ 0 ], 1 ) || ! near( tint[ 1 ], 1 ) || ! near( tint[ 2 ], 1 );
 	if ( touched ) toOklab( lin[ 0 ] * gain * tint[ 0 ], lin[ 1 ] * gain * tint[ 1 ], lin[ 2 ] * gain * tint[ 2 ], lab );
 	let [ L, a, b ] = lab;
-	// the contrast curve on the lightness, the chroma following it
 	if ( p.contrast !== 1 && L > 0 ) {
 
 		touched = true;
@@ -233,7 +226,6 @@ export function gradeColour( p: Readonly<GradeParams>, grey: number, c: Readonly
 		a *= shown / L; b *= shown / L; L = shown;
 
 	}
-	// the hue bands
 	const chroma = Math.hypot( a, b );
 	let hue = Math.atan2( b, a ) * 180 / Math.PI, bandSaturation = 1, bandStops = 0, turn = 0;
 	const coloured = smoothstep( 0.015, 0.05, chroma );
@@ -264,8 +256,7 @@ export function gradeColour( p: Readonly<GradeParams>, grey: number, c: Readonly
 
 }
 
-/** Fills `lut` (a table of LUT_SIZE^3, half float) with the grade `p` (see `gradeColour`) and marks
- * it for upload; a new table when none is given. */
+/** Fills `lut` with the grade `p` and marks it for upload; a new table when none is given. */
 export function fillGradeLut( p: Readonly<GradeParams>, grey: number, lut = identityLut() ): THREE.Data3DTexture {
 
 	const n = LUT_SIZE, data = lut.image.data as Uint16Array;
@@ -291,8 +282,9 @@ export function lutNodes(): [ THREE.Texture3DNode, THREE.Texture3DNode ] {
 
 }
 
-/** A table's colour q ( 0..1, the square root of linear display light: q = sqrt( L ) ) through a
- * table's base node, at texel centres and level 0; returned in the same encoding. */
+/**
+ * A table's colour (encoded: the header) through a table's base node, at texel centres and level 0.
+ */
 export function sampleLut( lut: THREE.Texture3DNode, c: THREE.Node<'vec3'> ): THREE.Node<'vec3'> {
 
 	const n = LUT_SIZE;

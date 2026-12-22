@@ -9,11 +9,10 @@ import type { FrameGraph, ResourceHandle, SizeClass } from './graph/FrameGraph.t
 
 // The ground truth the temporal modes are measured against: a box filter over many jittered frames.
 //
-// The ground truth (Antialiasing.ts: aa=gt, debug builds) stands where FSR 3 stands under the other
-// temporal modes (Pipeline.ts): on the composite's HDR image (`hdr`, scene radiance, pre-exposed),
-// before the bloom and the grade, which run on its image. The page renders at the canvas's
-// resolution (nothing to upscale), so each pixel's jittered samples are the samples of a box
-// filter over that pixel.
+// Under aa=gt (Antialiasing.ts) it stands where FSR 3 stands under aa=taa: on the composite's HDR
+// image (`hdr`, scene radiance, pre-exposed), before the bloom and the grade, which run on its
+// image. The page renders at the canvas's resolution (nothing to upscale), so each pixel's jittered
+// samples are the samples of a box filter over that pixel.
 //
 // At rest (TemporalRest.ts: after `restSettle` frames, `gtJitters` frames from Halton index 1,
 // centred on the sequence's mean: Jitter.ts) the image is the running mean of the sequence's frames
@@ -28,10 +27,9 @@ const RENDER: SizeClass = { of: 'render' };
 export class GroundTruth {
 
 	readonly settings: TemporalSettings;
-	/** The rest convergence. */
 	readonly rest = new TemporalRest();
-	// the running mean's weight for this frame's image: 1 outside the rest, 1 / ( i + 1 ) at the
-	// rest's frame i, 0 while the rest holds
+	// the running mean's weight: 1 outside the rest, 1 / ( i + 1 ) at the rest's frame i, 0 while
+	// the rest holds
 	private readonly weight = uniform( 1 );
 	private readonly graph: FrameGraph<unknown>;
 	// the image the post chain reads, and its copy kept for the next frame
@@ -40,7 +38,6 @@ export class GroundTruth {
 	private readonly quad: THREE.QuadMesh;
 	private readonly key: number[] = [];
 
-	/** `hdr`: the composite's image it averages (Pipeline.ts). */
 	constructor( graph: FrameGraph<unknown>, hdr: ResourceHandle, settings: TemporalSettings ) {
 
 		this.settings = settings;
@@ -67,15 +64,16 @@ export class GroundTruth {
 
 	}
 
-	/** A texture node the post chain reads the image through (at `uvNode`). */
 	source( uvNode?: THREE.Node<'vec2'> ): THREE.TextureNode {
 
 		return texture( this.graph.texture( this.image ), uvNode );
 
 	}
 
-	/** Declares the accumulation after the composite: the running mean of `hdr` into `gtImage`, kept
-	 * for the next frame in `gtPrevious`; returns the image the post chain reads. */
+	/**
+	 * Declares the running mean of `hdr` after the composite; returns the image the post chain
+	 * reads.
+	 */
 	declare( hdr: ResourceHandle ): ResourceHandle {
 
 		const g = this.graph;
@@ -94,8 +92,10 @@ export class GroundTruth {
 
 	}
 
-	/** Before the frame's jitter is chosen (the camera unjittered): the rest test, which sets the
-	 * jitter's rest index, and the running mean's weight. */
+	/**
+	 * Before the frame's jitter is chosen (the camera unjittered): the rest testand the running
+	 * mean's weight.
+	 */
 	beginFrame( camera: THREE.Camera, renderWidth: number, renderHeight: number, outputWidth: number, outputHeight: number, time: number, frame: TemporalFrame = {} ): void {
 
 		const S = this.settings;
@@ -111,28 +111,24 @@ export class GroundTruth {
 
 	}
 
-	/** Whether the image shown is the rest's. */
 	get converged(): boolean {
 
 		return this.rest.converged;
 
 	}
 
-	/** Restarts the rest (the next frame is the first at rest). */
 	restartRest(): void {
 
 		this.rest.restart();
 
 	}
 
-	/** The graph's warm-up compiles the pass: nothing more. */
 	warm(): Promise<void> {
 
 		return Promise.resolve();
 
 	}
 
-	/** The diagnostics' `taa` block. */
 	diagnostics(): Record<string, unknown> {
 
 		return {
