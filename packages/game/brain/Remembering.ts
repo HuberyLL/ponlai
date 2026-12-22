@@ -35,7 +35,7 @@ import type { Telling } from './Reading.ts';
 //   one names it once.
 // - What a take from the land left lying is said, whenever not all of it went into his hands
 //   (`left`): what is heavy all stays where it was taken (sim/work.ts), and a full bag leaves the
-//   rest.
+//   rest. What stayed he got out of the rock pile or the bushes; that he picked it up is not said.
 // - One thing that happened is one line: who built a building to its end reads that he did
 //   (`built`), and the work that ended so is no line of its own; a tree he felled himself is not
 //   told again as the marked tree being down.
@@ -470,7 +470,8 @@ export class Remembering {
 		if ( d.e.does !== 'harvest' || n === 0 ) return [];
 		if ( this.isFelling( d.e ) ) return [ t.say( d.left === n ? `did.logsLeft.${ d.times > 1 ? 'trees' : n === 1 ? 'one' : 'all' }` : 'did.got', { items: t.some( d.items ) } ) ];
 		if ( d.left === 0 ) return [];
-		if ( d.left === n ) return [ t.say( `did.left.${ n === 1 ? 'one' : 'all' }` ) ];
+		const many = n === 1 ? 'one' : 'all';
+		if ( d.left === n ) return [ t.say( `did.beside.${ t.kindOf( d.e.args.place ) }.${ many }` ) || t.say( `did.left.${ many }` ) ];
 		return [ t.say( 'did.took', { took: t.number( item, n - d.left ) } ), t.say( 'did.leftOver', { count: d.left, left: t.number( item, d.left ) } ) ];
 
 	}
@@ -490,6 +491,9 @@ export class Remembering {
 			const asked = does === 'harvest' && yieldOf( kind, args.way )?.own === false;
 			const values = { ...t.makes( place ), place: ! asked ? t.thing( place ) : where ? t.grows( kind, where, true ) : t.marked( kind ), items: t.some( items ), count: this.isFelling( d.e ) ? d.times : n, hours: t.say( 'hours', { count: hours } ), ...where };
 			// (whom he went over to is there, he or she; whom he followed, as far as there)
+			// (what stayed lying there he did not pick up, though he got it out)
+			const out = does === 'harvest' && d.left > 0 && t.say( `${ row }${ where ? 'At' : '' }.out.${ kind }`, values );
+			if ( out ) return out;
 			const there = where && t.say( `${ row }At.${ does }${ does === 'approach' ? `.${ this.p.people[ place ].sex }` : does === 'trail' ? `.${ landmark!.close ? 'close' : 'near' }` : how }`, values );
 			return there || t.say( `${ row }.${ does }${ how }`, values ) || t.say( `${ row }.${ does }.other`, values ) || t.act( 'can', does, args );
 
