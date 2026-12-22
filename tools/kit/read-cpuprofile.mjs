@@ -1,9 +1,8 @@
 // Reads a .cpuprofile: where a function's time goes, and who calls it.
 //
 // It answers "what under this function takes the time" and "from where is it called" for a profile
-// that probe.mjs or profile-frame.mjs wrote with `--cpu-profile` (V8's sampling profiler through the
-// DevTools protocol), without opening DevTools. The summary those tools print lists the busiest
-// functions; this splits one of them.
+// that probe.mjs or profile-frame.mjs wrote with `--cpu-profile`, without opening DevTools. The
+// summary those tools print lists the busiest functions; this splits one of them.
 //
 // Usage:
 //   node tools/kit/read-cpuprofile.mjs <file.cpuprofile> [--under name]... [--callers name]...

@@ -1,13 +1,11 @@
 // Captures a set of paused views in a few warm pages, and checks it against a stored reference.
 //
 // It answers whether a change moved the paused frame of a fixed set of views: the parity views of
-// tools/island/parity/views.mjs, or ad-hoc views given on the command line. Each view's frame is
-// the one its own fresh load draws, but most views are reached in place by the exact scene jump,
-// so a set costs a fraction of a page load per view. Use it instead of a script that loops
-// tools/kit/capture.mjs over views, which loads a cold page per view. For one view, use
-// tools/kit/capture.mjs; to try values on a page kept open, tools/kit/look.mjs; for frames in motion, tools/kit/parity/capture-clip.mjs. How to judge a
-// set (byte-exact or within a tolerance) and when to recapture a reference is method:
-// tools/kit/parity/README.md.
+// tools/island/parity/views.mjs, or ad-hoc views given on the command line. Most views are reached
+// in place by the exact scene jump, so a set costs a fraction of a page load per view. For one
+// view, use tools/kit/capture.mjs; to try values on a page kept open, tools/kit/look.mjs; for
+// frames in motion, tools/kit/parity/capture-clip.mjs. How to judge a set (byte-exact or within a
+// tolerance) and when to recapture a reference is method: tools/kit/parity/README.md.
 //
 // Usage:
 //   node tools/kit/parity/capture-set.mjs <baseUrl> <outDir> [options] [-- capture.mjs options]
@@ -40,9 +38,11 @@
 //
 // Every view is the frame of `<baseUrl>?debug&paused&t=12&quality=<tier>[&aa=<mode>][&<extra>]&<the
 // view's query>` (the page reads the first of a repeated option), captured after the view's eval
-// once capture.mjs finds it ready. `<baseUrl>` is a server's root or a page of it (`<server>/scenes.html`). The default size renders natively on ultra (3456x2234) and at
-// two thirds per axis on high (2304x1489), which FSR 1 brings to 3456x2234. A temporal mode (taa, and the ground truth gt: 64 jitters
-// at the canvas's resolution) is captured once its paused rest has converged.
+// once capture.mjs finds it ready. `<baseUrl>` is a server's root or a page of it
+// (`<server>/scenes.html`). The default size renders natively on ultra (3456x2234) and at two
+// thirds per axis on high (2304x1489), which FSR 1 brings to 3456x2234. A temporal mode (taa, and
+// the ground truth gt: 64 jitters at the canvas's resolution) is captured once its paused rest has
+// converged.
 //
 // One page per set: only load-time options (tier, aa, size and ratio, the debug switches in --q)
 // need a new page. Each page loads the first view it is given and reaches each later one by
@@ -106,8 +106,7 @@
 // test capture failed; 2 usage, an unknown option, a bad --size or view, or with --check a
 // reference that could not be made or needs --ref-url, or a server of another commit.
 import '../help.mjs';
-// The set and its capture.mjs workers run with the application scheduling policy on macOS; a worker
-// is started with it, since re-executing would close its IPC channel.
+// The capture.mjs workers are started with the policy too, since re-executing would close its IPC channel.
 import { appPolicy } from '../qos.mjs'; // first: the set and its workers run with the application policy
 import { spawn } from 'node:child_process';
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -161,7 +160,6 @@ const sizeText = options.size ?? '1728x1117@2';
 const size = sizeText.match( /^(\d+)x(\d+)(?:@([\d.]+))?$/ );
 if ( ! size ) { console.error( `bad --size ${ options.size }` ); process.exit( 2 ); }
 const [ , W, H, scale = '1' ] = size;
-// views.mjs's views and ad-hoc ones (adhoc.mjs)
 let views;
 try { views = selectViews( options ); } catch ( error ) { console.error( error.message ); process.exit( 2 ); }
 const quality = options.quality ?? PROJECT.quality;
@@ -170,13 +168,12 @@ if ( options.aa ) common += `&aa=${ options.aa }`;
 if ( options.q ) common += `&${ options.q }`;
 const captures = views.length * ( options.repeat ? 2 : 1 );
 // Captures are GPU-bound: 2 pages at once give about 1.75 times one page's throughput, 3 about 2
-// times with the slowest views taking twice as long as at 2, 4 hardly more; and every extra page
-// costs a load (a jump costs about half of one), which a small set does not earn back. So the
-// default is one page per 5 captures, at most 2, the GPU lock's shared slots: a third page waits for
-// a slot unless the set runs under an exclusive hold (6 captures or more take 2, up to 5 one).
+// times with the slowest views taking twice as long as at 2, 4 hardly more. An extra page costs a
+// load (a jump costs about half of one), which a small set does not earn back. Two are also the GPU
+// lock's shared slots: a third page waits for a slot unless the set runs under an exclusive hold.
 const jobs = Math.max( 1, Number( options.jobs ?? Math.min( 2, Math.ceil( captures / 5 ) ) ) );
 const retries = Math.max( 0, Number( options.retries ?? 1 ) );
-// capture.mjs's waits for the page: generous, since other agents' pages may share the GPU
+// generous, since other agents' pages may share the GPU
 const timeout = Number( options.timeout ?? 240000 );
 const procedure = options.procedure ?? `capture-set${ options.repeat ? ' --repeat' : '' }`;
 
@@ -195,14 +192,13 @@ function run( cmd, argList, log ) {
 }
 
 let jumpless = false;
-/** Captures [ view, suffix ] pairs from `url` into `dir`; resolves to the pairs that succeeded.
- * One page per worker (capture.mjs --worker, see the header): a page serves first captures or
+/** Resolves to the [ view, suffix ] pairs that succeeded. A page serves first captures or
  * repeats, never both, so a view's repeat comes from another page load than its first capture. */
 async function captureList( url, dir, list ) {
 
 	await mkdir( dir, { recursive: true } );
-	// views whose load-time options differ cannot share a page: a group of pages per set of them, in
-	// the order given (views.mjs's views all share the set's, so they make one group; adhoc.mjs)
+	// views whose load-time options differ cannot share a page: a group of pages per set of them,
+	// in the order given
 	const groups = new Map();
 	for ( const pair of list ) {
 
@@ -218,10 +214,8 @@ async function captureList( url, dir, list ) {
 
 }
 
-/** captureList's views of one set of load-time options. */
 async function captureGroup( url, dir, list ) {
 
-	// every first capture before every repeat, the repeats in reverse order (see the header)
 	const queue = [ ...list.filter( ( [ , s ] ) => ! s ), ...list.filter( ( [ , s ] ) => s ).reverse() ]
 		.map( ( [ view, suffix ] ) => ( { view, suffix, key: `${ view }${ suffix }`, attempts: 0 } ) );
 	const done = [];
@@ -237,12 +231,11 @@ async function captureGroup( url, dir, list ) {
 		} else console.log( `${ item.key } rc=1 FAILED (${ why })` );
 
 	};
-	// pages in a row that ended before asking for a view (see the header), and why the last one did
+	// pages in a row that ended before asking for a view, and why the last one did
 	let failedStarts = 0, startError = null;
-	// a page: one capture.mjs worker, serving items of one kind (first or repeat) until none is left
+	// serves items of one kind (first or repeat) until none is left
 	const runPage = ( repeat ) => new Promise( ( resolve ) => {
 
-		// started with the application policy: an exec would close its IPC channel (tools/kit/qos.mjs)
 		const child = spawn( ...appPolicy( process.execPath, [ 'tools/kit/capture.mjs', '--worker', '--url', url, '--w', W, '--h', H, '--scale', scale,
 			'--timeout', String( timeout ), ...( options[ 'page-per-view' ] ? [ '--page-per-view' ] : [] ), ...passThrough ] ),
 		{ cwd: REPO, stdio: [ 'ignore', 'pipe', 'pipe', 'ipc' ] } );
@@ -251,7 +244,7 @@ async function captureGroup( url, dir, list ) {
 		child.stdout.on( 'data', ( d ) => output.push( d ) );
 		child.stderr.on( 'data', ( d ) => { output.push( d ); stderr.push( d ); } );
 		child.on( 'error', ( error ) => output.push( Buffer.from( `capture.mjs: ${ error.message }\n` ) ) );
-		// (the page's close waits for the logs: the set's results are read once every page is done)
+		// the page's close waits for the logs: the set's results are read once every page is done
 		const flushLog = ( item, text ) => {
 
 			const log = Buffer.concat( [ ...output, Buffer.from( text + '\n' ) ] );
@@ -263,7 +256,6 @@ async function captureGroup( url, dir, list ) {
 
 			if ( m.type === 'next' ) {
 
-				// (the page started: the run of failed starts is over)
 				if ( ! asked ) { asked = true; failedStarts = 0; }
 				const i = queue.findIndex( ( item ) => !! item.suffix === repeat );
 				current = i >= 0 ? queue.splice( i, 1 )[ 0 ] : null;
@@ -276,9 +268,9 @@ async function captureGroup( url, dir, list ) {
 
 			} else if ( m.type === 'locked' ) {
 
-				// a page that stopped answering (capture.mjs gives up on a view after 3 x timeout + 1 min),
-				// counted from the view's GPU slot: the wait for the lock is not silence (exclusive timing
-				// runs and normal-priority work may hold it far longer than any timeout)
+				// a page that stopped answering (capture.mjs gives up on a view after 3 x timeout +
+				// 1 min), counted from the view's GPU slot: an exclusive timing run may hold the
+				// lock far longer than any timeout
 				timer = setTimeout( () => {
 
 					console.log( `${ current?.key } no answer from its page: killing it` );
@@ -326,7 +318,7 @@ async function captureGroup( url, dir, list ) {
 
 			} else if ( ! asked ) {
 
-				// a failed start: no view was handed out, so none is charged; the group stops after too many
+				// no view was handed out, so none is charged
 				failedStarts ++;
 				const tail = Buffer.concat( stderr ).toString().split( '\n' ).filter( ( l ) => l.trim() ).slice( - 15 ).join( '\n' );
 				startError = `capture.mjs exited ${ code ?? signal } before asking for a view${ tail ? `; its stderr ends:\n${ tail }` : ' (no stderr)' }`;
@@ -339,7 +331,7 @@ async function captureGroup( url, dir, list ) {
 		} );
 
 	} );
-	// (never more workers than views, so a view's repeat cannot start beside its first capture)
+	// never more workers than views, so a view's repeat cannot start beside its first capture
 	const distinct = new Set( list.map( ( [ v ] ) => v ) ).size;
 	await Promise.all( Array.from( { length: Math.min( jobs, distinct ) }, async () => {
 
@@ -348,7 +340,7 @@ async function captureGroup( url, dir, list ) {
 	} ) );
 	if ( failedStarts > retries ) {
 
-		// (the other pages have closed; a worker also exits when this process goes)
+		// the other pages have closed; a worker also exits when this process goes
 		console.error( `capture-set: ${ failedStarts } pages in a row failed to start, giving up. ${ startError }` );
 		process.exit( 1 );
 
@@ -357,7 +349,7 @@ async function captureGroup( url, dir, list ) {
 
 }
 
-/** Pixel comparison of each view's two captures (decoded PNGs): { view: true | false | null (no pair) }. */
+/** By decoded pixels: { view: true | false | null (no pair) }. */
 async function repeatability( dir, list, quiet ) {
 
 	const out = {};
@@ -394,16 +386,16 @@ const defs = viewDefs( views );
 async function reference( url, { dryRun = false } = {} ) {
 
 	const { dir } = resolveRefDir( options.reference ?? options.check );
-	// (how the views are reached is part of the key: a check of the jump needs fresh loads)
+	// a check of the jump needs fresh loads
 	const { key, files } = await setKey( { quality, aa: options.aa, q: options.q, size: sizeText, capture: passThrough, pages: options[ 'page-per-view' ] ? 'view' : 'jump' } );
 	return ensureReference( {
 		dir, kind: 'set', key, files, want: { views, repeat: !! options.repeat, defs }, url, siblings: true, dryRun,
-		// (a check's test side, captured meanwhile, takes the wrapper's slot over itself)
+		// a check's test side, captured meanwhile, takes the wrapper's slot over itself
 		yieldGpu: mode === 'reference',
 		force: options[ 'recapture-reference' ], label: `capture-set ${ options.task ?? '' } ${ procedure }`.trim(),
 		capture: async ( todo, into ) => {
 
-			// (also when this process takes over a capture that another one left unfinished)
+			// also when this process takes over a capture that another one left unfinished
 			served ??= checkServed( url, resolveRefDir( into ).sha );
 			const done = await captureList( url, into, todo );
 			refCaptured += todo.length;
@@ -411,7 +403,6 @@ async function reference( url, { dryRun = false } = {} ) {
 			const repeats = new Set( done.filter( ( [ , s ] ) => s ).map( ( [ v ] ) => v ) );
 			const same = await repeatability( into, [ ...repeats ], true );
 			const coverage = { views: {} };
-			// (an ad-hoc view's definition goes with it: reference.mjs SET)
 			const def = ( v ) => defs[ v ] ? { def: defs[ v ] } : {};
 			for ( const v of firsts ) coverage.views[ v ] = { captured: true, ...def( v ) };
 			for ( const v of repeats ) if ( firsts.has( v ) || existsSync( path.join( into, `${ v }.png` ) ) ) coverage.views[ v ] = { ...coverage.views[ v ], captured: true, repeat: true, identical: same[ v ], ...def( v ) };
@@ -423,7 +414,6 @@ async function reference( url, { dryRun = false } = {} ) {
 
 }
 
-/** The ad-hoc views' definitions beside their captures (`views.json`), when there are any. */
 async function writeViews( dir ) {
 
 	const adhoc = describeViews( views, common );
@@ -451,7 +441,6 @@ if ( mode === 'plain' ) {
 
 } else {
 
-	// the URL to capture the reference from: the positional one for --reference, --ref-url for --check
 	const refUrl = mode === 'reference' ? base : options[ 'ref-url' ] ? slash( options[ 'ref-url' ] ) : null;
 	const { sha } = resolveRefDir( options.reference ?? options.check );
 	const probe = await reference( refUrl, { dryRun: true } );
@@ -505,7 +494,7 @@ if ( mode === 'plain' ) {
 	} else {
 
 		const diffArgs = options.diff ? options.diff.split( /\s+/ ).filter( Boolean ) : [ '--temporal' ];
-		// (not `python -I`: diff-set.py imports tolerance.py from its own directory)
+		// not `python -I`: diff-set.py imports tolerance.py from its own directory
 		const { code, out } = await run( 'uv', [ 'run', '--with', 'numpy', '--with', 'pillow', 'python', path.join( REPO, 'tools/kit/diff-set.py' ),
 			ref.dir, outDir, '--views', views.join( ',' ), '--out', path.join( outDir, 'diff' ), ...diffArgs ], path.join( outDir, 'diff.txt' ) );
 		process.stdout.write( out );

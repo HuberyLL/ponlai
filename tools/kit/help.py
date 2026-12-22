@@ -27,13 +27,12 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def header_of(text):
-    """The module docstring of a Python file's text, as lines."""
     doc = ast.get_docstring(ast.parse(text), clean=True)
     return doc.split("\n") if doc else []
 
 
 def section_of(header, name):
-    """The section that opens with `name:`: from its heading to the next blank line or heading."""
+    """From its heading to the next blank line or heading."""
     for start, line in enumerate(header):
         if line.startswith(name + ":") and HEADING.match(line):
             end = start + 1
@@ -44,7 +43,6 @@ def section_of(header, name):
 
 
 def manual_of(header, file, full=False):
-    """What `--help` prints for a header (`--help --full`: the whole header)."""
     if full:
         return "\n".join(header) + "\n"
     rel = Path(file).resolve().relative_to(ROOT)
@@ -54,7 +52,6 @@ def manual_of(header, file, full=False):
 
 
 def answer_help(file):
-    """Print the manual of `file` and exit 0 when `--help` is among the arguments before `--`."""
     args = sys.argv[1:]
     own = args[:args.index("--")] if "--" in args else args
     if "--help" in own:

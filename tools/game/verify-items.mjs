@@ -1,19 +1,16 @@
 // Checks the items' weights: the load limit, the walk a load slows, and the piles on the ground.
 //
-// It plays the simulation headless in node on the island of tools/game/game-fixture.mjs and asserts
-// what the items' rules promise (packages/game/sim: items.ts, abilities.ts `loadedWalk`, piles.ts,
-// content/carry.ts). Run it after a change to them; it is part of `npm run check`. The rest of the
-// rules are tools/game/verify-game.mjs; that the items add up at every tick of random games is
-// tools/game/verify-invariants.mjs.
+// It asserts what the items' rules promise (packages/game/sim: items.ts, abilities.ts `loadedWalk`,
+// piles.ts, content/carry.ts). Run it after a change to them. That the items add up at every tick
+// of random games is tools/game/verify-invariants.mjs.
 //
 // Usage:
 //   node tools/game/verify-items.mjs
 //
 // Options: none.
 //
-// Its light item is the dry branch (content/gather.ts), whose kilogram makes a count of branches
-// also their weight (asserted first). It registers a thing of 10 kg of its own, which no rule takes
-// or uses, to tell weights from counts, and takes it away at the end.
+// It registers a thing of 10 kg of its own, which no rule takes or uses, to tell weights from
+// counts.
 //
 // What it asserts, in order: the load limit going with strength and falling with the states that
 // slow work; a bag weighed by its items' kinds, walking slowed by that weight, and what fits
@@ -30,10 +27,9 @@
 // where it was taken (resources.ts).
 //
 // Output: on stdout a line with what it measured, then `verify-items: all checks passed` with the
-// count of assertions. A failed assertion prints node's assertion error on stderr.
+// count of assertions.
 //
-// GPU lock and browser: neither. Cost: seconds, CPU only (Node 22.18+ strips the imported
-// TypeScript).
+// GPU lock and browser: neither. Cost: seconds, CPU only.
 //
 // Exit codes: 0 every assertion holds; 1 an assertion failed or an error. Arguments are ignored.
 import '../kit/help.mjs';
@@ -56,8 +52,8 @@ import { CRITICAL_NEED } from '../../packages/game/sim/needs.ts';
 import { nearestResources } from '../../packages/game/sim/resources.ts';
 import { input, placeFirst, run } from './game-fixture.mjs';
 
-// a thing of 10 kg for the checks below, taken away at the end: a branch weighs 1 kg, so a count of
-// branches is also their weight, and only a heavier thing tells the two apart
+// taken away at the end: a branch weighs 1 kg, so a count of branches is also their weight, and
+// only a heavier thing tells the two apart
 assert.equal( BRANCH_WEIGHT, 1, 'a branch weighs a kilogram: the checks below count branches as kilograms' );
 const WEIGHT = 10;
 const undoWeight = register( { items: [ { id: 'weight', weight: WEIGHT, uses: { lift: () => ( { ok: false, reason: 'too heavy' } ) } } ] } );
@@ -70,7 +66,6 @@ const teleport = ( sim, b, k ) => {
 
 };
 
-// the load limit by strength and states, and weights that are not counts
 {
 
 	const sim = newGame( input, { seed: 5, bodies: [ { sex: 'male', age: 30 }, { sex: 'male', age: 30 }, { sex: 'male', age: 30 } ] } );
@@ -87,7 +82,6 @@ const teleport = ( sim, b, k ) => {
 	assert.ok( near( sim.loadLimit( strong ), LOAD_AT_PEAK * 70 / 50 ) && near( sim.loadLimit( weak ), LOAD_AT_PEAK * 40 / 50 ), 'the load limit goes with strength' );
 	assert.ok( near( sim.loadLimit( worn ), LOAD_AT_PEAK * HUNGRY_WORK * TIRED_WORK * ILL_ABILITY ), 'and falls with what slows work' );
 
-	// a weight of 10 kg against branches of 1: the load in kilograms, not in pieces
 	strong.bag = { weight: 3, branch: 2 };
 	assert.equal( weightOf( strong.bag ), 3 * WEIGHT + 2, 'a bag weighs its items by their kinds' );
 	assert.ok( near( sim.walkSpeed( strong ) / sim.walkSpeed( { ...strong, bag: {} } ), 1 - ( 1 - LOADED_WALK ) * ( 3 * WEIGHT + 2 ) / sim.loadLimit( strong ) ), 'and walks slowed by that weight' );
@@ -98,7 +92,6 @@ const teleport = ( sim, b, k ) => {
 
 }
 
-// the chest's capacity in kilograms, and taking from it within the load limit
 {
 
 	const sim = newGame( input, { seed: 5, bodies: [ { sex: 'male', age: 30 } ] } );
@@ -131,7 +124,6 @@ const teleport = ( sim, b, k ) => {
 	const branchesAll = () => sim.state.villagers.reduce( ( n, b ) => n + count( b.bag, 'branch' ), 0 ) + sim.state.piles.reduce( ( n, p ) => n + count( p.items, 'branch' ), 0 );
 	const moveTo = ( b, k ) => teleport( sim, b, k );
 
-	// the load limit and the walk
 	assert.equal( sim.loadLimit( v ), LOAD_AT_PEAK, 'an ordinary adult at their peak carries LOAD_AT_PEAK' );
 	const walk = ( branches ) => {
 
@@ -143,7 +135,6 @@ const teleport = ( sim, b, k ) => {
 	assert.equal( fits( bagOf( sim, v ), 'branch', 1 ), false, 'a bag past its limit takes nothing more' );
 	assert.equal( weightOf( v.bag ), LOAD_AT_PEAK + 10, 'and keeps what it holds' );
 
-	// putting down: on the cell at the feet, what it cannot take on the nearest that can
 	const spot = placeFirst( loadGame( sim.save(), input ) );
 	const home = sim.grid.indexAt( spot.x, spot.z );
 	moveTo( v, home );
@@ -156,13 +147,11 @@ const teleport = ( sim, b, k ) => {
 	assert.ok( step > 0 && step <= sim.grid.size * Math.SQRT2 + 1e-9 && sim.grid.openAt( second.x, second.z ), 'the second on an open cell beside it' );
 	assert.equal( branchesAll(), PILE_CAPACITY + 10, 'nothing lost' );
 
-	// seen from afar with what it holds; a blueprint over it refused
 	moveTo( u, sim.grid.nearestOpen( sim.grid.indexAt( first.x + SIGHT / 2, first.z ), 40, sim.grid.main ) );
 	assert.deepEqual( perceive( sim, u ).seen.find( ( s ) => s.place === first.id ), { place: first.id, kind: 'pile', shows: { items: { branch: PILE_CAPACITY } } }, 'a pile shows what it holds from afar' );
 	moveTo( v, sim.grid.indexAt( u.pos.x, u.pos.z ) );
 	assert.equal( sim.placeBlueprint( 'chest', spot.x, spot.z ), 'Something lies there', 'no blueprint over a pile' );
 
-	// taken from: refused past the load limit, and gone once empty
 	assert.equal( run( sim, { tool: 'go', args: { place: first.id } } ).ok, true );
 	assert.deepEqual( run( sim, { tool: 'do', args: { action: 'take', place: first.id, item: 'branch', count: LOAD_AT_PEAK + 1 } } ), { ok: false, reason: 'too heavy to carry' } );
 	assert.deepEqual( run( sim, { tool: 'do', args: { action: 'take', place: first.id, item: 'branch', count: PILE_CAPACITY + 1 } } ), { ok: false, reason: `${ first.id } holds ${ PILE_CAPACITY } branch` } );
@@ -170,7 +159,6 @@ const teleport = ( sim, b, k ) => {
 	assert.equal( run( sim, { tool: 'do', args: { action: 'put', item: 'branch', count: LOAD_AT_PEAK } } ).ok, true, 'put down again' );
 	assert.equal( branchesAll(), PILE_CAPACITY + 10, 'nothing lost' );
 
-	// no more put down than carried, and nothing taken from a pile one is not at
 	const lying = JSON.stringify( sim.state.piles );
 	v.bag = { branch: 2 };
 	assert.deepEqual( run( sim, { tool: 'do', args: { action: 'put', item: 'branch', count: 3 } } ), { ok: false, reason: 'the bag holds 2 branch' } );
@@ -196,7 +184,6 @@ const teleport = ( sim, b, k ) => {
 	assert.deepEqual( sim.state.piles, [], `taken empty, the piles (${ left.join( ', ' ) }) are gone` );
 	assert.equal( perceive( sim, u ).seen.some( ( s ) => s.kind === 'pile' ), false, 'and seen no more' );
 
-	// what the dead carried falls where they stood, a pile a kind; the ids go on
 	v.bag = { branch: 3, weight: 1 };
 	const fell = sim.grid.indexAt( v.pos.x, v.pos.z );
 	v.lifespan = ageOf( v, sim.state.systems.clock.tick + 1 );
@@ -217,7 +204,6 @@ const teleport = ( sim, b, k ) => {
 	const sim = newGame( input, { seed: 5, bodies: [ { sex: 'male', age: 30 } ] } );
 	const [ v ] = sim.state.villagers;
 	const g = sim.grid, side = g.cols;
-	// the cell of the main region nearest to an open cell of another
 	let best = null;
 	for ( let c = 0; c < g.open.length; c ++ ) {
 
@@ -253,7 +239,6 @@ const teleport = ( sim, b, k ) => {
 
 }
 
-// a load that reached the limit while gathering: what the gather took lies where it was taken
 {
 
 	const sim = newGame( input, { seed: 5, bodies: [ { sex: 'male', age: 30 } ] } );

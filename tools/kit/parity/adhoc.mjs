@@ -1,7 +1,6 @@
 // Ad-hoc views for capture-set.mjs: views given on the command line or in a
 // JSON file instead of the views table (tables.mjs), captured through the same path (one page per set, the scene jump,
-// readiness, --jobs, the reference store). They replace the scripts that looped tools/kit/capture.mjs
-// over a list of their own, one cold page per view.
+// readiness, --jobs, the reference store).
 //
 //   --view "name:query[::js]"   one view: its query, and optionally an eval (js run in the page as a
 //                               table view's eval is, with what the table gives it: Ponlai's gives `s`,
@@ -19,16 +18,14 @@
 //
 // The query: an ad-hoc view's own options win over the set's (`t=12`, --quality, --aa, --q), so it
 // may set its own time or tier; the page reads the first of a repeated option, so the view's query
-// goes after the set's with the keys it sets taken out. The table's views keep the set's query first,
-// unchanged. Views whose load-time options differ (anything outside the page's scene options: the
-// tier, aa, debug switches, `game`, `seed` ...) cannot share a page (establishScene refuses them),
-// so capture-set captures them in groups, one group of pages per set of load-time options, in the
-// order the views were given. The groups are made before any page loads, so the scene options are
-// read from the module the configuration's `sceneOptions` names (the list the page hands its
-// assembly, which the page mounts as `sceneOptions` on its handle). A project that names none
-// counts every option as a load-time one: views that differ at all take pages of their own, slower
-// but never refused. A list that names an option the page does not let a jump change still fails
-// at the page, which refuses the jump.
+// goes after the set's with the keys it sets taken out. Views whose load-time options differ
+// (anything outside the page's scene options: the tier, aa, debug switches, `game`, `seed` ...)
+// cannot share a page (establishScene refuses them), so capture-set captures them in groups, one
+// group of pages per set of load-time options, in the order the views were given. The groups are
+// made before any page loads, so the scene options are read from the module the configuration's
+// `sceneOptions` names (the list the page hands its assembly). A project that names none counts
+// every option as a load-time one: views that differ at all take pages of their own, slower but
+// never refused.
 //
 // An eval of an ad-hoc view's own (`::js`, a views-file `eval`, the js of a `like=` view or of a
 // sweep over one) is not covered by the scene jump, which undoes the scene's options but not GUI
@@ -48,8 +45,7 @@ import { ROOT } from '../root.mjs';
 const { VIEWS, viewNames, expandViews, ANCHOR_NAMES } = viewTable;
 const NAME = /^[A-Za-z0-9_-]+$/;
 
-// the page's scene options: what a scene jump may change (the configuration's `sceneOptions`; none
-// in a project that names no module, so that every option groups views by page)
+// none in a project that names no module, so that every option groups views by page
 const SCENE_OPTIONS = ! PROJECT.sceneOptions ? new Set() : ( () => {
 
 	const m = readFileSync( path.join( ROOT, PROJECT.sceneOptions ), 'utf8' ).match( /const SCENE_OPTIONS = \[([^\]]*)\]/ );
@@ -58,7 +54,7 @@ const SCENE_OPTIONS = ! PROJECT.sceneOptions ? new Set() : ( () => {
 
 } )();
 
-// a query as [ key, raw pair ] in order (no decoding: the pairs are passed on as written)
+// as [ key, raw pair ] in order; no decoding: the pairs are passed on as written
 const pairs = ( q ) => ( q ?? '' ).split( '&' ).filter( Boolean ).map( ( p ) => [ p.split( '=' )[ 0 ], p ] );
 // the first pair of each key, in order
 const firstWins = ( list ) => {
@@ -68,19 +64,17 @@ const firstWins = ( list ) => {
 
 };
 const hash = ( text ) => createHash( 'sha256' ).update( text ).digest( 'hex' ).slice( 0, 16 );
-// the table's crop anchor names
 const ANCHORS = new Set( ANCHOR_NAMES );
-// the table's own evals, taken before any ad-hoc view is defined (see jumpClean)
+// taken before any ad-hoc view is defined (see jumpClean)
 const VIEWS_EVALS = new Set( Object.values( VIEWS ).map( ( v ) => v.eval ).filter( Boolean ) );
 
 /** Whether the next scene jump undoes what the view's eval did, so its page can serve another view:
- * no eval, or exactly a table view's (the jump's contract covers those: tools/island/verify-scene-jump.mjs
- * checks the views reached from each other). Any other js (an ad-hoc `::js`, a views-file `eval`, a
- * `like=` view's js on top, a sweep over such a view) may change what no jump resets (the GUI's
- * settings, Tune, debug flags, a uniform): capture-set ends that view's page after it. */
+ * no eval, or exactly a table view's (tools/island/verify-scene-jump.mjs checks those views reached
+ * from each other). Any other js may change what no jump resets (the GUI's settings, Tune, debug
+ * flags, a uniform): capture-set ends that view's page after it. */
 export const jumpClean = ( name ) => ! VIEWS[ name ].eval || VIEWS_EVALS.has( VIEWS[ name ].eval );
 
-/** Registers an ad-hoc view into VIEWS (so viewEval and every reader of VIEWS take it). */
+/** Adds the view to VIEWS, so viewEval and every reader of VIEWS take it. */
 function define( { name, q = '', eval: js, crops, like } ) {
 
 	if ( ! NAME.test( name ?? '' ) ) throw new Error( `ad-hoc view name ${ JSON.stringify( name ) }: letters, digits, - and _ only` );
@@ -100,8 +94,8 @@ function define( { name, q = '', eval: js, crops, like } ) {
 
 }
 
-/** The views a command line asks for, ad-hoc ones registered into VIEWS: an array of names.
- * `o`: { views, view: [...], 'views-file', sweep: [...] }. */
+/** An array of names, ad-hoc ones registered into VIEWS. `o`: { views, view: [...], 'views-file',
+ * sweep: [...] }. */
 export function selectViews( o ) {
 
 	const given = [];
@@ -139,7 +133,7 @@ export function selectViews( o ) {
 
 	} );
 	if ( ! sweeps.length ) return given.length ? given : viewNames();
-	// every combination of the sweeps' values, over the given views (or one bare scene)
+	// over the given views, or one bare scene
 	let combos = [ [] ];
 	for ( const s of sweeps ) combos = combos.flatMap( ( c ) => s.values.map( ( v ) => [ ...c, [ s.key, v ] ] ) );
 	const out = [];
@@ -157,7 +151,7 @@ export function selectViews( o ) {
 
 }
 
-/** A view's full query on top of the set's `common` one (see the header). */
+/** The view's query on top of the set's `common` one (see the header). */
 export function viewQuery( name, common ) {
 
 	const v = VIEWS[ name ];
@@ -174,14 +168,14 @@ export function loadSignature( query ) {
 
 }
 
-/** The ad-hoc views' definitions among `names`: { name: hash } (empty for the table's views). */
+/** { name: hash }, empty for the table's views */
 export function viewDefs( names ) {
 
 	return Object.fromEntries( names.filter( ( n ) => VIEWS[ n ].adhoc ).map( ( n ) => [ n, VIEWS[ n ].def ] ) );
 
 }
 
-/** The ad-hoc views among `names` as written to a set's views.json. */
+/** The ad-hoc views as written to a set's views.json. */
 export function describeViews( names, common ) {
 
 	return Object.fromEntries( names.filter( ( n ) => VIEWS[ n ].adhoc ).map( ( n ) => {

@@ -2,9 +2,9 @@
 //
 // It plays the simulation headless in node on the island of tools/game/game-fixture.mjs and asserts
 // what the rules of the body promise (packages/game/sim: attributes.ts, abilities.ts, states.ts,
-// health.ts and the states content registers). Run it after a change to them; it is part of `npm
-// run check`. The rest of the rules are tools/game/verify-game.mjs; to read what happens to the
-// islanders over days of play instead, use tools/game/play-game.mjs.
+// health.ts and the states content registers). Run it after a change to them. The rest of the rules
+// are tools/game/verify-game.mjs; to read what happens to the islanders over days of play instead,
+// use tools/game/play-game.mjs.
 //
 // Usage:
 //   node tools/game/verify-islanders.mjs
@@ -50,10 +50,9 @@
 //   keeping warm costing satiety and keeping cool hydration.
 //
 // Output: on stdout a line per part with what it measured, then `verify-islanders: all checks
-// passed` with the count of assertions. A failed assertion prints node's assertion error on stderr.
+// passed` with the count of assertions.
 //
-// GPU lock and browser: neither. Cost: seconds, CPU only (Node 22.18+ strips the imported
-// TypeScript).
+// GPU lock and browser: neither. Cost: seconds, CPU only.
 //
 // Exit codes: 0 every assertion holds; 1 an assertion failed or an error. Arguments are ignored.
 import '../kit/help.mjs';
@@ -78,13 +77,11 @@ import { Session } from '../../packages/game/Session.ts';
 import { HOUR, farthestOpen, input, without } from './game-fixture.mjs';
 
 // the page's island without its palms, where nothing answers hunger or thirst and both needs hold
-// (needs.ts `answeredNeeds`): the bodies here stand for days with no agent, and their stories are
-// about something else than eating and drinking; hunger, thirst and their falls in the cold and the
-// heat are played on the island itself
+// (needs.ts `answeredNeeds`): the bodies here stand for days with no agent. Hunger, thirst and
+// their falls in the cold and the heat are played on the island itself
 const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== 'palm' ) };
 
-// the islanders' lives: the starting three, a year a game day, lifespans by Gompertz's law, the
-// walking speed by athletics and age, a death noted, ids never reused
+// the islanders' lives
 {
 
 	// the starting three: a man, a woman and one of either, grown, named by sex
@@ -109,8 +106,8 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 	assert.ok( Math.abs( sim.age( v ) - age0 - 1 ) < 1e-9, 'a game day is a year' );
 	assert.deepEqual( newGame( dry, { bodies: [ { sex: 'female', age: 6 }, { sex: 'male', age: 80 } ] } ).state.villagers.map( ( u ) => [ u.sex, Math.round( ageOf( u, 0 ) ) ] ), [ [ 'female', 6 ], [ 'male', 80 ] ], 'a new game with the bodies asked for' );
 
-	// lifespans: Gompertz's law, a man's drawn at 20 averaging about 82, a woman's about 88, none
-	// before the age drawn at
+	// Gompertz's law: a man's drawn at 20 averages about 82, a woman's about 88, none before the
+	// age drawn at
 	const draws = { male: [], female: [] }, rng = { rng: 12345 };
 	for ( const sex of [ 'male', 'female' ] ) for ( let k = 0; k < 20000; k ++ ) draws[ sex ].push( drawLifespan( rng, sex, 20 ) );
 	const mean = ( xs ) => xs.reduce( ( s, x ) => s + x, 0 ) / xs.length;
@@ -135,8 +132,6 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 	assert.ok( Math.abs( pace( 30, 70 ) - WALK_SPEED * 70 / PEAK ) < 1e-9 && Math.abs( pace( 30, 30 ) - WALK_SPEED * 30 / PEAK ) < 1e-9, 'athletics scales it' );
 	assert.ok( pace( 85 ) < 0.8 * WALK_SPEED && pace( 4 ) < 0.8 * WALK_SPEED, 'the old and a small child slower' );
 
-	// a death: the islander leaves the roll for the list of the dead at its lifespan, the record
-	// notes it at the tick it died at and names it, and a newcomer takes a new id
 	const session = new Session( dry, null ), record = session.record;
 	session.install( sim );
 	const dying = sim.state.villagers[ 1 ];
@@ -166,15 +161,12 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 	assert.equal( loaded.save(), sim.save(), 'a game with its dead loads back and plays on the same' );
 	console.log( `lives: the starting three grown, a year a game day; mean lifespans at 20 of ${ man.toFixed( 1 ) } (men) and ${ woman.toFixed( 1 ) } (women); a slower pace young and old; a death noted and named` );
 
-	// names: those a new game takes by itself are those the create page offers; those the player
-	// gives are theirs, the rest of the game drawn as without them; empty, too long or someone
-	// else's refused, naming which
+	// names
 	for ( const options of [ {}, { seed: 9 }, { language: 'en' }, { bodies: [ { sex: 'female' }, { sex: 'female' }, {}, {} ] } ] ) {
 
 		assert.deepEqual( newGame( dry, options ).state.villagers.map( ( u ) => u.name ), startingNames( options ), `the names offered are the new game's own (${ JSON.stringify( options ) })` );
 
 	}
-	// (ordinary names of the game's language, and nobody's twice however many come)
 	for ( const [ language, ordinary ] of [ [ 'zh-CN', /^\p{Script=Han}{2}\d*$/u ], [ 'en', /^[A-Z][a-z]+\d*$/ ] ] ) {
 
 		const crowd = newGame( dry, { language } );
@@ -202,9 +194,7 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 
 }
 
-// attributes: drawn once from the game's seed and the islander's id round its sex's mean, whole,
-// 0..100, the sexes overlapping; what one is now is its peak scaled by its age in whole years, and
-// the abilities move on birthdays only
+// attributes
 {
 
 	assert.deepEqual( drawAttributes( 3, 'v2', 'female' ), drawAttributes( 3, 'v2', 'female' ), 'a function of the seed and the id' );
@@ -240,13 +230,10 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 
 }
 
-// the states and health: a need past its line is a state (an event as it starts and ends) that
-// slows walking and work; at 0 it harms health at its rate, scaled by constitution; nothing harming,
-// health comes back; low health is ill; health at 0 is death, of the harm that took the last of it
+// the states and health
 {
 
-	// a game run on with everyone kept rested and watered (sleep's and thirst's own checks are
-	// below), an hour at a time
+	// a game run on with everyone kept rested and watered, an hour at a time
 	const rested = ( sim, ticks ) => {
 
 		for ( let left = ticks; left > 0; left -= HOUR ) {
@@ -257,8 +244,8 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 		}
 
 	};
-	// one islander of a given constitution, standing, with no agent, in the air of the comfort band
-	// (the night's chill is the warmth's story, below)
+	// one islander standing, with no agent, in the air of the comfort band (the night's chill is
+	// the warmth's story, below)
 	const one = ( constitution, seed = 21 ) => {
 
 		const sim = newGame( input, { seed, bodies: [ { sex: 'male', age: 30 } ] } );
@@ -291,7 +278,6 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 	rested( sim, 24 * HOUR );
 	assert.equal( v.health, HEALTH_MAX, 'up to the top, no further' );
 
-	// constitution scales harm and recovery, and nothing else
 	const rate = ( c ) => {
 
 		const o = one( c );
@@ -319,8 +305,7 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 	assert.deepEqual( sim.statesOf( v ).map( ( st ) => st.id ), [ 'ill' ], 'low health is ill' );
 	assert.ok( Math.abs( sim.ability( v, 'strength' ) - before.strength * ILL_ABILITY ) < 1e-12, 'which slows everything' );
 
-	// death: of the harm that took the last of it, kept on the list of the dead, an event and a
-	// record entry with the cause; thirst's chain as hunger's
+	// thirst's chain as hunger's
 	const death = ( set, keep = () => {} ) => {
 
 		const o = one( PEAK );
@@ -391,12 +376,11 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 	} );
 	assert.equal( old.cause, OLD_AGE, 'old age, its own cause' );
 
-	// a loaded game finds the states afresh and starts none of them
 	const o = one( PEAK );
 	o.v.needs.satiety = 5;
 	rested( o.sim, 1 );
 	const loaded = loadGame( o.sim.save(), input );
-	// (the fixed air is the check's, not the save's)
+	// the fixed air is the check's, not the save's
 	loaded.airOverride = o.sim.airOverride;
 	assert.deepEqual( loaded.statesOf( loaded.state.villagers[ 0 ] ).map( ( st ) => st.id ), [ 'hungry' ], 'a loaded game finds the states' );
 	rested( loaded, HOUR );
@@ -408,9 +392,7 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 
 }
 
-// energy and sleep: energy falls awake; tired below its line slows walking and work; at 0 it harms
-// health like an empty stomach, and kills by exhaustion; nothing makes one sleep; sleeping on the
-// ground, wherever one stands, gives it back until rested; the stand-in sleeps about once a day
+// energy and sleep
 {
 
 	// in the air of the comfort band: how the cold takes from sleep is below
@@ -433,9 +415,8 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 	assert.equal( v.needs.energy, 0, 'awake, nothing makes one sleep' );
 	assert.ok( Math.abs( health - v.health - EXHAUSTED_HARM / 4 ) < 1e-6, 'no energy left harms health at its rate' );
 
-	// asleep where it stands: energy back at its rate, as deep as the sleep is (the first hour of the
-	// first cycle a third of it: tools/game/verify-sleep.mjs has the rules of depth), until rested,
-	// then awake
+	// as deep as the sleep is: the first hour of the first cycle gives a third of the rate
+	// (tools/game/verify-sleep.mjs has the rules of depth)
 	const at = { ...v.pos };
 	assert.deepEqual( act( sim, v.id, [ { tool: 'do', args: { action: 'sleep' } } ] ), [ { ok: true, value: 'under way' } ], 'sleep anywhere: the ground is where one stands' );
 	assert.deepEqual( v.action.call.args, { action: 'sleep', place: 'ground' } );
@@ -453,8 +434,7 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 	assert.ok( Math.abs( slept - NEED_MAX / SLEEP_PER_DAY * 86400 - DEEP_AFTER / 2 ) <= 60, `${ ( slept / HOUR ).toFixed( 1 ) } h from empty to full` );
 	assert.deepEqual( v.pos, at, 'where it lay down' );
 
-	// a cold body rests less: chilled a degree below the bearable range, cold six below it, deep sleep
-	// gives back its share of what it would
+	// chilled a degree below the bearable range, cold six below it
 	for ( const [ below, state, share ] of [ [ 1, 'chilled', CHILLED_REST ], [ 6, 'cold', COLD_REST ] ] ) {
 
 		const g = newGame( dry, { seed: 31, bodies: [ { sex: 'female', age: 30 } ] } ), u = g.state.villagers[ 0 ];
@@ -471,7 +451,6 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 
 	}
 
-	// exhaustion kills like hunger, by its own cause
 	const tired = newGame( dry, { seed: 31, bodies: [ { sex: 'female', age: 30 } ] } ), u = tired.state.villagers[ 0 ];
 	u.attributes.constitution = PEAK;
 	u.lifespan = 1000;
@@ -486,8 +465,7 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 	assert.equal( tired.state.systems.life.dead[ 0 ].cause, 'exhaustion', 'no sleep at all kills by exhaustion' );
 	assert.ok( Math.abs( days - HEALTH_MAX / EXHAUSTED_HARM ) < 0.01, `in ${ days.toFixed( 2 ) } days` );
 
-	// the stand-in sleeps about once a day and never gets tired (when it sleeps drifts: its cycle of
-	// waking and sleeping is shorter than a day)
+	// when it sleeps drifts: its cycle of waking and sleeping is shorter than a day
 	const game = newGame( dry, { seed: 2 } );
 	game.agent = new StandInAgent();
 	let lowest = NEED_MAX, nights = 0;
@@ -503,8 +481,6 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 
 }
 
-// the stand-in with something left out of what it can do does the next thing instead: without eating
-// and picking, it still sleeps, or puts its food down; without sleeping, it still eats
 {
 
 	const chooses = ( left, set ) => {
@@ -531,16 +507,11 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 
 }
 
-// the air and the body temperature: the island's air from the seed and the time, continuous, coldest
-// at sunrise and warmest after noon, within the bearable range on every day; the body temperature
-// unmoved within the range, drifting outside it by how far, the cold and the heat mirrored, back
-// toward normal within it; cold and hot as states that slow, then harm and kill; keeping warm and
-// keeping cool each cost a need
+// the air and the body temperature
 {
 
-	// the island's air over sixty days of seed 4: each minute, the second before it and the second
-	// after, so every seam between its stretches (midnight, the coldest hour, the warmest: each a
-	// whole minute) is crossed; and its extremes
+	// each minute of sixty days, the second before it and the second after, so every seam between
+	// the air's stretches (midnight, the coldest hour, the warmest: each a whole minute) is crossed
 	let low = Infinity, high = - Infinity, jump = 0, seam = 0, coldest = 0, warmest = 0;
 	const means = new Set(), seams = new Set( [ 0, COLDEST_HOUR * HOUR, WARMEST_HOUR * HOUR ] );
 	for ( let t = 60; t < 60 * 86400; t += 60 ) {
@@ -562,7 +533,7 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 	assert.ok( coldest === 6 * HOUR && warmest === 14 * HOUR, 'coldest at sunrise, warmest at two' );
 	assert.ok( means.size > 50, 'each day its own' );
 	assert.equal( islandAir( 4, 12345 ), islandAir( 4, 12345 ), 'a function of the seed and the time' );
-	// a sky's share of the swing narrows it about the same mean: half its share off the coldest and the warmest
+	// half its share off the coldest and the warmest
 	const fair = SKY_SWING.fair, narrowed = ( 1 - fair ) * AIR_SWING / 2;
 	assert.ok( Math.abs( islandAir( 4, 30 * 86400 + COLDEST_HOUR * HOUR, fair ) - islandAir( 4, 30 * 86400 + COLDEST_HOUR * HOUR ) - narrowed ) < 1e-9, `under fair cloud the dawn ${ narrowed.toFixed( 2 ) } °C warmer` );
 	assert.ok( Math.abs( islandAir( 4, 30 * 86400 + WARMEST_HOUR * HOUR ) - islandAir( 4, 30 * 86400 + WARMEST_HOUR * HOUR, fair ) - narrowed ) < 1e-9, 'and the afternoon as much cooler' );
@@ -594,7 +565,6 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 	const within = body( BEARABLE.low + 1 );
 	within.run( 6 * HOUR );
 	assert.equal( within.v.temperature, NORMAL_BODY, 'within the bearable range the body temperature holds' );
-	// outside the range the body settles at its balance with its time constant, the cold and the heat mirrored
 	const settled = ( air, hours, from = NORMAL_BODY ) => {
 
 		const o = body( air );
@@ -614,7 +584,6 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 	}
 	const back = settled( 20, 2, 33 );
 	assert.ok( Math.abs( back.v.temperature - settle( 33, NORMAL_BODY, 2 ) ) < 1e-6, 'back within the range, it comes back toward normal by the same rule' );
-	// a degree or two outside the range: chilled or heated, slowed a little, never harmed
 	for ( const [ air, state ] of [ [ BEARABLE.low - 1, 'chilled' ], [ BEARABLE.low - 2, 'chilled' ], [ BEARABLE.high + 1, 'heated' ], [ BEARABLE.high + 2, 'heated' ] ] ) {
 
 		const o = settled( air, 10 * 24 );
@@ -649,8 +618,8 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 		return { seen, hours, cause: o.sim.state.systems.life.dead[ 0 ].cause };
 
 	};
-	// twenty degrees outside the range: the balance is past the lines where the cold and the heat harm.
-	// A state is seen within a minute of its line, which the body crosses at its rate there
+	// twenty degrees outside the range the balance is past the lines where the cold and the heat
+	// harm. A state is seen within a minute of its line, which the body crosses at its rate there
 	const COLD_AIR = BEARABLE.low - 20, HOT_AIR = BEARABLE.high + 20;
 	const cold = exposure( COLD_AIR ), hot = exposure( HOT_AIR );
 	const slack = ( air, line ) => Math.abs( balanceOf( air, BEARABLE ) - line ) / ( SETTLE_HOURS * HOUR ) * 60 + 1e-9;
@@ -671,7 +640,6 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 	assert.equal( frail.seen.cold.at, hardy.seen.cold.at, 'constitution changes neither the bearable range nor the balance' );
 	assert.ok( frail.hours < cold.hours && cold.hours < hardy.hours, `but how long the harm takes (${ frail.hours.toFixed( 0 ) }, ${ cold.hours.toFixed( 0 ) } and ${ hardy.hours.toFixed( 0 ) } h at constitution 30, 50 and 70)` );
 
-	// keeping warm costs satiety; keeping cool costs hydration
 	const fall = ( air, need ) => {
 
 		const o = body( air );

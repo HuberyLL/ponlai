@@ -1,10 +1,8 @@
 // Rebuilds the islanders' clips (public/characters/motions/) from motion-capture takes, as tools/characters/motions.json lists them, and compares each with its take.
 //
-// The clips are made from people's captured motion (CMU's motion capture database, CREDITS.md):
-// each is a stretch of one take, or one stride of a walk, carried over to the islanders' rig and
-// then changed by the steps its manifest entry names. This tool is the one way to make them, so
-// every change to a clip is a change to the manifest or to a step, and its effect can be measured.
-// What the manifest holds, the cuts' search, the steps and the comparison: tools/characters/README.md.
+// This tool is the one way to make the clips, so every change to a clip is a change to the manifest
+// or to a step, and its effect can be measured. What the manifest holds, the cuts' search, the
+// steps and the comparison: tools/characters/README.md.
 //
 // Usage:
 //   node tools/characters/build-motions.mjs [--clip <Name>] [--out <dir>] [--no-export]
@@ -18,24 +16,14 @@
 //   --search        runs the cuts' searches, writes the frames they find into the manifest's
 //                   `range`s, prints them, and builds nothing
 //
-// Steps, for the clips to build: download each take the manifest names that the cache lacks
-// (artifacts/motions/takes/, from the manifest's mirror, checked against its SHA-256); level each
-// take's neck and head (cut.py --level), which the searches and the cuts then read; search each
-// clip's `search` (tools/characters/poses.mjs: a loop's two ends, a first frame near the stand, the
-// frames where one clip hands over to the next, where the poses are nearest) and stop unless it
-// lands on the manifest's `range`; cut each clip's stretch (tools/characters/cut.py; a cycle's
-// search must land on the manifest's `range` too); cut each take's stretch again without the
-// loop's blend, for the comparison; then one Blender run (tools/characters/blender/build.py) loads
-// the rig from the shipped model (public/characters/hanming-hips/, pulled by tools/repo/assets.mjs)
-// or opens the last build's file, carries the clips over in the manifest's order (their feet and
-// bodies kept out of the ground), relaxes the hands, saves the file, compares and exports. Blender
-// is the one in the BLENDER environment variable, else `blender` on the PATH (Blender 4.4 or later:
-// the scripts key actions through slots).
+// Blender is the one in the BLENDER environment variable, else `blender` on the PATH (Blender 4.4
+// or later: the scripts key actions through slots). The takes the cache lacks are downloaded from
+// the manifest's mirror and checked against their SHA-256; the rig comes from the shipped model
+// (public/characters/hanming-hips/, pulled by tools/repo/assets.mjs).
 //
 // After an export into public/characters/motions, the motion check runs on the new clips
-// (tools/island/verify-motions.mjs, its report in artifacts/motions/verify.json), its flags are
-// summed up by rule and clip, and any flag fails the build (exit 3); a clip written elsewhere
-// (--out) is not checked, since the check reads the shipped file.
+// (tools/island/verify-motions.mjs) and any flag fails the build; a clip written elsewhere (--out)
+// is not checked, since the check reads the shipped file.
 //
 // Output: under artifacts/motions/ (git-ignored): takes/ (the downloads), build/ (the cuts, the
 // plan given to Blender, the build's motions.blend and stamp.json, the clips' specs it was built
@@ -77,7 +65,6 @@ function fail( code, message ) {
 
 }
 
-// options
 let only = null, out = SHIPPED, doExport = true, searchOnly = false;
 const argv = process.argv.slice( 2 );
 for ( let i = 0; i < argv.length; i ++ ) {
@@ -95,8 +82,8 @@ const clips = manifest.clips;
 const names = Object.keys( clips );
 if ( only && ! clips[ only ] ) fail( 2, `no clip '${ only }' in the manifest (${ names.join( ', ' ) })` );
 
-// the clips a clip is joined to: the one it is placed after (`at`) and the one whose ground it shares
-// (`origin`), each listed before it
+// the one it is placed after (`at`) and the one whose ground it shares (`origin`), each listed
+// before it
 const joinedTo = ( name ) => [ clips[ name ].retarget.at, clips[ name ].origin ].filter( Boolean );
 for ( const name of names ) {
 
@@ -109,7 +96,7 @@ for ( const name of names ) {
 
 }
 
-// the clips to build: all, or the one asked for and every clip joined to it either way
+// all, or the one asked for and every clip joined to it either way
 let build = names;
 if ( only ) {
 
@@ -133,7 +120,6 @@ if ( only ) {
 
 }
 
-// Blender and the rig
 const blender = process.env.BLENDER || 'blender';
 if ( ! searchOnly && spawnSync( blender, [ '--version' ], { stdio: 'ignore' } ).status !== 0 ) fail( 2, `no Blender at '${ blender }': set BLENDER to its executable` );
 const rig = path.join( ROOT, manifest.rig );
@@ -149,7 +135,6 @@ if ( only && ! searchOnly ) {
 
 }
 
-// the takes, downloaded once and checked
 mkdirSync( TAKES, { recursive: true } );
 mkdirSync( CUTS, { recursive: true } );
 const takePath = ( take ) => path.join( TAKES, `${ take }.bvh` );
@@ -179,10 +164,8 @@ for ( const take of new Set( names.map( ( n ) => clips[ n ].take ) ) ) {
 
 }
 
-// The cuts' search (README, The cuts): each clip's frames a and b, found where its `search` asks
-// (poses.mjs) and given as they are by its `range` where it has none. A clip stands where its
-// `origin` clip's first frame does (clips of one take sharing their ground), or where its `at` clip's
-// body ends, turned to face as it does, or else where its own first frame does.
+// The cuts' search (README, The cuts).
+//
 // A take with its neck and head levelled (cut.py --level; README, The steps): over the whole take,
 // or over its frames a to b. The searches and the cuts read these, never the take as downloaded, so
 // a search compares the poses the clips will have.
@@ -202,8 +185,7 @@ function levelled( take, a, b ) {
 	return file;
 
 }
-// a clip's take as its cut reads it: levelled over the whole take, or with `neutral: "stretch"`
-// over the clip's own frames, given by `ends` (a posture whose actor looks to one side throughout)
+// with `neutral: "stretch"`, levelled over the clip's own frames, given by `ends`
 const sourceOf = ( name, ends ) => clips[ name ].neutral === 'stretch' ? levelled( clips[ name ].take, ...ends() ) : levelled( clips[ name ].take );
 const takes = new Map();
 const read = ( file ) => {
@@ -212,10 +194,10 @@ const read = ( file ) => {
 	return takes.get( file );
 
 };
-// a clip's take for another clip's search to compare with (it waits for a stretch's frames), and
-// for the clip's own search and its place, which come before those frames: the whole take's
-// levelling, under which a loop's two ends compare as they do under the stretch's, and the body
-// is the same
+// `takeOf`, for another clip's search to compare with, waits for a stretch's frames;
+// `searchedTake`, for the clip's own search and its place, comes before those frames, so it is the
+// whole take's levelling, under which a loop's two ends compare as they do under the stretch's, and
+// the body is the same
 const takeOf = ( name ) => read( sourceOf( name, () => [ frameOf( name, 'first' ), frameOf( name, 'last' ) ] ) );
 const searchedTake = ( name ) => read( levelled( clips[ name ].take ) );
 const frames = Object.fromEntries( names.map( ( n ) => [ n, {} ] ) );
@@ -251,7 +233,6 @@ function momentOf( spec ) {
 	return { take: takeOf( name ), frame: frameOf( name, end ), origin: originOf( name, frameOf( name, 'first' ) ) };
 
 }
-// with a clip's frame set for a moment (a clip placed after this one depends on where it ends)
 function trying( name, end, f, fn ) {
 
 	const was = frames[ name ][ end ];
@@ -316,9 +297,7 @@ function step( name, what ) {
 	}
 
 }
-// what a clip's end frame must meet, where frames that do exist in its window: its body no faster
-// along the ground than its pacing's `ends`, and its first and last 0.5 s turning no bone faster
-// than the rest of it by more than the check's seam rule allows (poses.mjs `seams`)
+// what a clip's end frame must meet, where frames that do exist in its window (README, The cuts)
 const still = ( name, f, side ) => clips[ name ].pacing?.ends === undefined || speedAt( searchedTake( name ), f, side ) <= clips[ name ].pacing.ends;
 const calmEnds = ( name, first, last ) => {
 
@@ -339,7 +318,7 @@ for ( const name of names ) {
 	else if ( ! s.loop ) frames[ name ].last = clips[ name ].range[ 1 ];
 
 }
-// (a first frame found by the clip before it, `into`, is no step of its own)
+// a first frame found by the clip before it, `into`, is no step of its own
 for ( const name of names ) {
 
 	const into = clips[ name ].search?.last?.into;
@@ -395,12 +374,11 @@ if ( searchOnly ) {
 }
 if ( moved.length ) fail( 1, `the searches found other frames than the manifest's ranges for ${ moved.map( ( n ) => `${ n } (${ frames[ n ].first }-${ frames[ n ].last })` ).join( ', ' ) }: run --search to write them, then build` );
 
-// the most a range may be sped up (README, Pacing): a clip past its pacing's time is cut from a
-// take at an ordinary pace first, its idle stretches trimmed next, and only then played faster
+// README, Pacing
 const QUICKEST = 1.1;
 const rate = ( c ) => c.rate ? [ '--rate', String( c.rate ) ] : [];
-// a cut of a clip's levelled take, made once per spec (its low-pass's cut-off in its name); returns
-// its BVH and what cut.py says it cut
+// made once per spec (its low-pass's cut-off in its name); returns its BVH and what cut.py says it
+// cut
 function cut( name, args, tag ) {
 
 	const source = sourceOf( name, () => clips[ name ].range );
@@ -416,8 +394,8 @@ function cut( name, args, tag ) {
 
 const smooth = ( u ) => u * u * ( 3 - 2 * u );
 const clamp = ( x ) => Math.min( Math.max( x, 0 ), 1 );
-// the low-pass's cut-off before a take is resampled (README, The low-pass): the clip's `smooth`, in
-// Hz, else SMOOTH; a clip and the stretch it is compared with are cut through the same filter
+// Hz (README, The low-pass); a clip and the stretch it is compared with are cut through the same
+// filter
 const SMOOTH = 6;
 const smoothing = ( c ) => [ '--smooth', String( c.smooth ?? SMOOTH ) ];
 
@@ -481,13 +459,11 @@ for ( const name of names ) {
 
 }
 
-// the retarget's run: each clip in the manifest's order, its options as the retarget reads them
 const sources = [];
 for ( const name of build ) {
 
 	const o = { ...clips[ name ].retarget };
-	// (the build's own options: floor and fingers, from the manifest; cycle, a clip whose last frame
-	// is its first)
+	// the build's own options; cycle: a clip whose last frame is its first
 	const own = { ...( clips[ name ].floor ? { floor: 1 } : {} ), ...( clips[ name ].loop || clips[ name ].cut === 'cycle' ? { cycle: 1 } : {} ),
 		fingers: clips[ name ].fingers ?? 0 };
 	sources.push( [ made[ name ].piece.file, [ [ name, { tpose: 1, ...o, ...own } ] ] ] );
@@ -518,7 +494,6 @@ if ( r.status !== 0 ) fail( 1, `Blender's build failed (exit ${ r.status })` );
 writeFileSync( stampFile, JSON.stringify( { rig: manifest.rig, clips: only ? { ...JSON.parse( readFileSync( stampFile, 'utf8' ) ).clips, ...Object.fromEntries( build.map( ( n ) => [ n, clips[ n ] ] ) ) } : clips }, null, '\t' ) );
 console.log( `built ${ build.join( ', ' ) }${ doExport ? ` into ${ path.relative( ROOT, out ) }` : '' }; report: ${ path.relative( ROOT, plan.report.text ) }` );
 
-// the motion check on the shipped clips, summed up by rule and clip: a flag fails the build
 if ( doExport && out === SHIPPED ) {
 
 	const json = path.join( OUT, 'verify.json' );

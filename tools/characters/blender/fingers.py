@@ -1,6 +1,6 @@
 """Relaxes a clip's hands: each finger curled a little toward the palm and drawn a little together.
 
-A module of the clips' build (tools/characters/README.md), read by retarget.py inside Blender.
+A module of the clips' build (tools/characters/README.md), read by retarget.py.
 The retarget gives the fingers none of the source's turns (its relaxed curl, on our straight and
 fanned-out fingers, read as claws); instead each finger's joints are turned by these amounts in
 every frame, from the rig's rest, before the arms are kept out of the body (contact.py), which
@@ -20,8 +20,7 @@ THUMB = (0, 12, 10)
 
 
 def turns(T, scale=1.0):
-	"""Each finger joint's turn (by bone name), relative to its rest, every angle above times
-	`scale` (0: as they rest)."""
+	"""By bone name, relative to its rest; `scale` 0: as they rest."""
 	rest = {b.name: b.matrix_local.to_quaternion() for b in T.data.bones}
 	dirs = {b.name: (b.matrix_local.to_3x3() @ Vector((0, 1, 0))).normalized() for b in T.data.bones}
 	out = {}

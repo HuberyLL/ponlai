@@ -1,11 +1,10 @@
 // Runs a command under the machine-wide GPU lock and reports, schedules and explains the lock's queue.
 //
-// Everything that renders the scene in a browser takes this lock: timing runs hold it alone, paused
-// captures and probes share its slots. The lock's rules (the modes, the shared slots, the queue,
-// the levels and how a request's level is decided, ageing, leases, inheritance below a holder, older
-// copies of the lock) are in docs/reference/gpu-lock.md; this header is the command line and the
-// entry that loads the lock. Tools take the lock through this file's exports (`acquireGpuLock`,
-// `withGpuLock`, `leaseGpuLock`, ...; their forms: tools/kit/gpu-lock-impl.mjs's header).
+// Everything that renders the scene in a browser takes this lock. Its rules (the modes, the shared
+// slots, the queue, the levels, ageing, leases, inheritance below a holder, older copies of the
+// lock) are in docs/reference/gpu-lock.md; this header is the command line. Tools take the lock
+// through this file's exports (`acquireGpuLock`, `withGpuLock`, `leaseGpuLock`, ...; their forms:
+// tools/kit/gpu-lock-impl.mjs's header).
 //
 // Usage:
 //   node tools/kit/gpu-lock.mjs run [--shared] [--label name] [--timeout seconds] -- <command ...>
@@ -79,23 +78,13 @@
 // number when a signal ends it); 0 for the other commands; 1 an error (a bad option or level, a
 // `--timeout` that ran out, `prio clear` of no entry, a pid with no ticket); 2 an unknown command.
 //
-// The entry. Every worktree carries its own copy of the lock, and copies that disagree on the rules
-// share one lock, so this file loads whichever implementation declares the higher LOCK_VERSION,
-// this worktree's tools/kit/gpu-lock-impl.mjs or the main checkout's (found through `git rev-parse
-// --git-common-dir`), and the main checkout's on a tie: a branch runs every later lock upgrade once
-// main has it, without merging main.
-// - The version is read from the file's text (`export const LOCK_VERSION = n;`), so the copy not
-//   chosen is never loaded. A main checkout without gpu-lock-impl.mjs counts as version 0.
-// - The main checkout's implementation is tools/kit/gpu-lock-impl.mjs, or tools/gpu-lock-impl.mjs
-//   on a main checkout from before the tools were grouped (the first of the two that exists). On a
-//   main checkout after then, tools/gpu-lock-impl.mjs is a stand-in that re-exports the kit's.
-// - If the main checkout's implementation does not load (a conflict mid-merge, a syntax error, no
-//   readable version), this worktree's runs instead, said once on stderr.
-// - <prefix>GPU_LOCK_IMPL=local forces this worktree's copy (to test a change to the lock);
-//   <prefix>GPU_LOCK_MAIN=<dir> stands in for the main checkout's root (for the entry's own tests).
-// A change to the lock goes in gpu-lock-impl.mjs, bumps LOCK_VERSION there and in the stand-in, and
-// keeps the exports and the CLI additive: whatever this entry loads provides every name it
-// re-exports.
+// The entry. Every worktree carries its own copy of the lock, and one lock serves them all, so this
+// file loads whichever implementation declares the higher LOCK_VERSION, this worktree's or the main
+// checkout's (docs/reference/gpu-lock.md, "Copies of the lock"). If the main checkout's does not
+// load (a conflict mid-merge, a syntax error, no readable version), this worktree's runs instead,
+// said once on stderr. <prefix>GPU_LOCK_IMPL=local forces this worktree's copy (to test a change to
+// the lock); <prefix>GPU_LOCK_MAIN=<dir> stands in for the main checkout's root (for the entry's own
+// tests).
 import './help.mjs';
 import './qos.mjs'; // first, as the implementation does: it re-executes the process before the choice below
 import { execFileSync } from 'node:child_process';
@@ -108,8 +97,7 @@ const NAME = 'gpu-lock-impl.mjs';
 const MAIN_ENV = `${ PROJECT.machine.envPrefix }GPU_LOCK_MAIN`, IMPL_ENV = `${ PROJECT.machine.envPrefix }GPU_LOCK_IMPL`;
 const here = path.dirname( fileURLToPath( import.meta.url ) );
 const local = path.join( here, NAME );
-// where a main checkout keeps the implementation: in the kit, or at the top of tools/ before the
-// tools were grouped
+// in the kit, or at the top of tools/ in a checkout from before the tools were grouped
 const MAIN_PLACES = [ [ 'tools', 'kit', NAME ], [ 'tools', NAME ] ];
 
 // the main checkout's root: the directory holding the repository's common .git
@@ -129,8 +117,8 @@ function mainRoot() {
 
 }
 
-// a file's LOCK_VERSION: 0 when the file is absent (a lock from before the entry), null when it is
-// there without a readable version
+// Read from the text, so the copy not chosen is never loaded: 0 when the file is absent (a lock
+// from before the entry), null when it is there without a readable version.
 function versionOf( file ) {
 
 	let text;
@@ -201,7 +189,6 @@ try {
 
 }
 
-/** The implementation that runs: its file, its version and why it was chosen. */
 export const IMPL = { file, version: impl.LOCK_VERSION ?? 0, why };
 
 export const {

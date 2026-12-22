@@ -1,9 +1,8 @@
 // Runs a game check part by part and, with `--faults`, again with the rules' lines changed one at a time.
 //
-// What verify-agent.mjs and verify-brain.mjs share: a check made of parts, each a set of promises,
-// and of planted faults, each a line of the game's source changed, which its part must fail for
-// with the message named. So no promise is checked by something never seen to fail. A module; it is
-// no command of its own.
+// What the checks made of parts share: each part is a set of promises, and each planted fault a
+// line of the game's source changed, which its part must fail for with the message named. So no
+// promise is checked by something never seen to fail. A module; it is no command of its own.
 //
 //   const parts = { name: async ( rules, fault ) => 'what it measured', ... };
 //   await checkParts( { tool: 'verify-agent', files, faults, parts } );
@@ -18,10 +17,10 @@
 // The faults prove the check, not the game, and take most of its time, so they run only with
 // `--faults`, by hand, after a change to a part or its faults; no list of tools/check.mjs has them.
 //
-// It reads `--only part` and `--faults` from the command line, prints a line per part with what it
-// measured, one for the faults, and `<tool>: all checks passed` with the count of assertions. A
-// part without a fault (unless it is one of `own`, which show by themselves that they can fail), a
-// fault whose text is not in its file once, and one that its part does not
+// It reads `--only part` and `--faults` from the command line and prints a line per part with what
+// it measured, one for the faults and one for the assertions. A part without a fault (unless it is
+// one of `own`, which show by themselves that they can fail), a fault whose text is not in its file
+// once, and one that its part does not
 // fail for are failures.
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
@@ -30,10 +29,9 @@ import { importCatalogues } from './game-fixture.mjs';
 
 const GAME = new URL( '../../packages/game/', import.meta.url ).href;
 
-/** Whether the planted faults run too. */
 export const FAULTS_TOO = process.argv.includes( '--faults' );
 
-/** Plays the parts, or the one named on the command line, then the faults where asked (see the header). */
+/** The parts, or the one named on the command line, then the faults where asked. */
 export async function checkParts( { tool, files, faults, parts, own = [] } ) {
 
 	let only = null;

@@ -68,28 +68,21 @@
 //    mild days' times the heat's cost over the hot hours, within a hundredth (hot); nobody
 //    critical, no loop.
 // p. Grown thirsty with a full bag (stones and branches) and a grove marked to fell: nobody can
-// carry a coconut,
-//    so they put a stone down and drink before thirst is at its critical line (critical).
+//    carry a coconut, so they put a stone down and drink before thirst is at its critical line
+//    (critical).
 // The marks through the session: set and cleared with their events, refused with a reason for an
-// unknown resource, a kind nothing can be taken from yet (one of the check's own), a way its kind lacks, a mark
-// already there, one not there, and arguments that are not texts.
+// unknown resource, a kind nothing can be taken from yet (one of the check's own), a way its kind
+// lacks, a mark already there, one not there, and arguments that are not texts.
 //
-// Planted faults (with `--faults`): each expectation is shown to fail. The story is played again with one fault made
-// by hand or an agent that breaks it (an agent that never eats or drinks, a coconut ripened too
-// soon, thirst falling on a world without palms, a hot day's air ignored, a branch lost from a bag,
-// an agent that only waits, a need set below its line, an agent that repeats a refused call, one
-// that walks to and fro, a block taken, a stone lost from a pile, a mark that never ends, a branch
-// kept in a bag, the second chest full too, one that stores stones in the chest, one that knows only
-// the piles in sight, a loaded game's generator nudged,
-// one that keeps going back to the emptied target, a branch borne again too soon, a block stood up
-// under a body), and must be reported by its own expectation, or the tool fails.
+// Planted faults (with `--faults`): each story is played again with one fault made by hand or an
+// agent that breaks an expectation, and must be reported by that expectation, or the tool fails.
 //
 // Output: on stdout a line per story and world with what it measured (hours, counts, trips), a line
 // for the planted faults, then `verify-gathering: all checks passed` with the count of assertions. A
 // broken expectation prints the story, the world and what broke on stderr.
 //
-// GPU lock and browser: neither. Cost: some 30 s on the default world, CPU only (Node 22.18+ strips
-// the imported TypeScript); some 10 s for each world named.
+// GPU lock and browser: neither. Cost: some 30 s on the default world, CPU only ; some 10 s for
+// each world named.
 //
 // Exit codes: 0 every expectation holds; 1 one failed or an error; 2 a bad option.
 import '../kit/help.mjs';
@@ -122,9 +115,7 @@ const USAGE = 'usage: node tools/game/verify-gathering.mjs [--worlds 2:small,7:l
 /** a call refused this many times in a row by one islander is a loop, and so are this many walks in
  * a row with nothing done between them */
 const LOOP = 3, WANDER = 6;
-/** a wall of the check's own takes WALL_STONES */
 const WALL_STONES = 6;
-/** the days of the longer stories */
 const DAYS = 10;
 
 // content of the check's own that changes nothing else: a wall of stones, and sand (a light item
@@ -149,13 +140,13 @@ for ( let i = 2; i < argv.length; i ++ ) {
 	world = { name: `${ seed } ${ size }`, seed: Number( seed ), size };
 
 }
-// the world played: the one named, else the page's (the fixture's, built on import)
+// the page's world is the fixture's, built on import
 const input = world ? worldInput( world.seed, world.size ) : ( await import( './game-fixture.mjs' ) ).input;
 const name = world ? world.name : '1 medium';
 
 // ------------------------------------------------------------------ playing and judging
 
-/** A new game of the world's three islanders, the stand-in (or `agent`) thinking for them. */
+/** The world's three islanders, the stand-in (or `agent`) thinking for them. */
 function game( world, agent = new StandInAgent() ) {
 
 	const sim = newGame( world, { seed: 1 } );
@@ -164,8 +155,8 @@ function game( world, agent = new StandInAgent() ) {
 
 }
 
-/** Plays `seconds` of a game a tick at a time; `fault( sim, t )` may break something by hand after a
- * tick, and `stop( sim )` end it early. Returns its events (each tagged with its tick). */
+/** A tick at a time; `fault( sim, t )` may break something by hand after a tick, and `stop( sim )`
+ * end it early. Returns its events. */
 function play( sim, seconds, { fault = null, stop = null, events = [] } = {} ) {
 
 	for ( let t = 1; t <= seconds; t ++ ) {
@@ -180,7 +171,7 @@ function play( sim, seconds, { fault = null, stop = null, events = [] } = {} ) {
 
 }
 
-/** The items of a kind held anywhere: in bags, buildings and piles. */
+/** In bags, buildings and piles. */
 function held( sim, item ) {
 
 	let n = 0;
@@ -189,13 +180,13 @@ function held( sim, item ) {
 
 }
 
-/** The expectations every story keeps: nobody critical, no loop. */
+/** The expectations every story keeps. */
 function always( events ) {
 
 	const found = [];
-	// (a need at its line is answered: woken, and a meal or a drink: game-steps.mjs `unanswered`)
+	// a need at its line is answered: woken, and a meal or a drink: game-steps.mjs `unanswered`
 	for ( const u of unanswered( events ) ) found.push( { check: 'critical', text: `${ u.who }'s ${ u.need } at its line at ${ ( u.tick / HOUR ).toFixed( 1 ) } h: ${ u.text }` } );
-	// (a game day is a year: a long story may see someone die of old age)
+	// a game day is a year: a long story may see someone die of old age
 	const died = events.find( ( e ) => e.kind === 'died' && e.cause !== OLD_AGE );
 	if ( died ) found.push( { check: 'critical', text: `${ died.who } died of ${ died.cause } at ${ ( died.tick / HOUR ).toFixed( 1 ) } h` } );
 	// a call refused LOOP times in a row, WANDER walks in a row, or what was just taken put back where
@@ -207,7 +198,7 @@ function always( events ) {
 		const call = JSON.stringify( e.call ), was = last.get( e.who ) ?? { call: '', refused: 0, took: null, walks: 0 };
 		const refused = e.outcome === 'refused' ? ( was.call === call ? was.refused + 1 : 1 ) : 0;
 		if ( refused === LOOP ) found.push( { check: 'loop', text: `${ e.who } refused ${ LOOP } times: ${ call }` } );
-		// (a walk of a look round goes to ground not seen before, so none comes twice)
+		// a walk of a look round goes to ground not seen before, so none comes twice
 		const walks = e.call.tool === 'go' ? was.walks + ( String( e.call.args?.place ).startsWith( 'spot:' ) ? 0 : 1 ) : 0;
 		if ( walks === WANDER ) found.push( { check: 'loop', text: `${ e.who } walked ${ WANDER } times in a row with nothing done, the last to ${ e.call.args?.place } at ${ ( e.tick / HOUR ).toFixed( 1 ) } h` } );
 		const a = e.call.args ?? {};
@@ -221,14 +212,12 @@ function always( events ) {
 }
 
 const found = ( list, check ) => list.some( ( f ) => f.check === check );
-/** asserts a story kept every expectation, printing what broke */
 function kept( story, world, list ) {
 
 	for ( const f of list ) console.error( `verify-gathering: ${ story } on ${ world }: ${ f.check }: ${ f.text }` );
 	assert.deepEqual( list.map( ( f ) => f.check ), [], `${ story } on ${ world }: every expectation holds` );
 
 }
-/** asserts a planted fault was reported by its own expectation */
 const planted = [];
 function caught( story, check, list ) {
 
@@ -239,7 +228,7 @@ function caught( story, check, list ) {
 
 // ------------------------------------------------------------------ a: a chest on a new island
 
-/** The branches the reachable shrubs bear now and how many shrubs bear them. */
+/** On the reachable shrubs, now, and how many shrubs bear them. */
 function branchesOn( sim ) {
 
 	let bear = 0, shrubs = 0;
@@ -259,8 +248,8 @@ function storyA( world, { agent, fault } = {} ) {
 
 	const sim = game( world, agent );
 	const { bear, shrubs } = branchesOn( sim );
-	// the day it is built by: the first, or the one by which the shortfall has grown back (a branch a
-	// shrub a day, each starting from its first take)
+	// the first day, or the one by which the shortfall has grown back (a branch a shrub a day, each
+	// starting from its first take)
 	const days = bear >= CHEST_BRANCHES ? 1 : 1 + Math.ceil( ( CHEST_BRANCHES - bear ) / Math.max( 1, shrubs ) );
 	const site = placeFirst( sim );
 	const events = play( sim, days * DAY, { fault } );
@@ -274,10 +263,8 @@ function storyA( world, { agent, fault } = {} ) {
 
 }
 
-/** an agent that only waits */
 const idle = { choose: () => ( { id: 'repose' } ) };
-/** an agent of which one islander walks between the others and the site, doing nothing, and the
- * others stand */
+/** one islander walks between the others and the site, doing nothing, and the others stand */
 const wanderer = { choose: ( p, who ) => {
 
 	if ( who !== 'v1' ) return { id: 'repose' };
@@ -286,13 +273,12 @@ const wanderer = { choose: ( p, who ) => {
 	return { id: ( to.find( ( c ) => c.args.place !== last ) ?? to[ 0 ] )?.id ?? 'repose' };
 
 } };
-/** an agent that asks for the first building's work wherever it stands, again and again */
+/** it asks for the first building's work wherever it stands, again and again */
 const stubborn = { choose: ( p ) => ( { id: `build ${ p.work[ 0 ]?.place ?? 'chest1' }` } ) };
 
 // ------------------------------------------------------------------ b: an outcrop marked
 
-/** The resource nearest the start that gives an item (stone: an outcrop with pieces; branch: a
- * shrub), with its way and distance. */
+/** Stone: an outcrop with pieces; branch: a shrub. With its way and distance. */
 function nearestSource( sim, item ) {
 
 	const start = sim.state.villagers[ 0 ].pos;
@@ -310,8 +296,8 @@ function nearestSource( sim, item ) {
 }
 const nearestOutcrop = ( sim ) => nearestSource( sim, 'stone' );
 
-/** A chest placed, given its materials and built by the first islander, who stands at it after (the
- * agent left out meanwhile, the others standing). */
+/** Its materials brought to it, built by the first islander, who stands at it after (the agent left
+ * out meanwhile, the others standing). */
 function builtChest( sim ) {
 
 	const agent = sim.agent;
@@ -336,7 +322,6 @@ function storyB( world, { fault, end, full = false, agent } = {} ) {
 
 	const sim = game( world, agent );
 	builtChest( sim );
-	// a second chest beside the first, the first filled with fish; a shrub marked
 	if ( full ) {
 
 		builtChest( sim );
@@ -381,7 +366,7 @@ function storyB( world, { fault, end, full = false, agent } = {} ) {
 
 }
 
-/** an agent like the stand-in that stores stones in the chest */
+/** like the stand-in, but it stores stones in the chest */
 class Hoarder extends StandInAgent {
 
 	choose( p, who ) {
@@ -395,7 +380,6 @@ class Hoarder extends StandInAgent {
 
 // ------------------------------------------------------------------ c: two sites and a mark
 
-/** Two chests placed apart and the nearest outcrop marked, three islanders. */
 function setupC( world, agent ) {
 
 	const sim = game( world, agent );
@@ -411,7 +395,7 @@ function setupC( world, agent ) {
 function storyC( world, { agent } = {} ) {
 
 	const { sim } = setupC( world, agent );
-	// the day both are built by: the first, or the one by which the shortfall has grown back (story a)
+	// as in story a
 	const { bear, shrubs } = branchesOn( sim );
 	const days = bear >= 2 * CHEST_BRANCHES ? 1 : 1 + Math.ceil( ( 2 * CHEST_BRANCHES - bear ) / Math.max( 1, shrubs ) );
 	const events = play( sim, days * DAY );
@@ -460,8 +444,8 @@ function under( sim ) {
 
 function storyE( land, { early, stood } = {} ) {
 
-	// (the island without its palms, where hydration holds: the islander stands for days with no
-	// agent, as the regrowth is waited for; needs.ts `answeredNeeds`)
+	// the island without its palms, where hydration holds: the islander stands for days with no
+	// agent, as the regrowth is waited for; needs.ts `answeredNeeds`
 	const world = { ...land, resources: land.resources.filter( ( r ) => r.kind !== 'palm' ) };
 	const list = [], text = [];
 	let sim = newGame( world, { seed: 1 } );
@@ -472,7 +456,7 @@ function storyE( land, { early, stood } = {} ) {
 
 	};
 
-	// a shrub picked bare: a branch a day, whole in three
+	// a shrub picked bare: a branch a day, whole after BRANCHES_PER_SHRUB
 	const shrub = sim.resources.list.find( ( r ) => yieldOf( r.kind, 'gather' )?.item === 'branch' && reachable( sim, r ) );
 	const branch = yieldOf( shrub.kind, 'gather' );
 	assert.equal( run( sim, { tool: 'go', args: { place: shrub.id } } ).ok, true );
@@ -492,8 +476,7 @@ function storyE( land, { early, stood } = {} ) {
 	if ( sim.resources.amounts[ shrub.id ] ) list.push( { check: 'regrow', text: 'whole, but still kept' } );
 	text.push( `a shrub bare at ${ ( picked / HOUR ).toFixed( 1 ) } h bore again a branch a day, whole in ${ BRANCHES_PER_SHRUB }` );
 
-	// an outcrop's piece: back after its days (a new game: three days unfed leave the islander too
-	// weak to lift a stone)
+	// a new game: three days unfed leave the islander too weak to lift a stone
 	sim = newGame( world, { seed: 1 } );
 	v = sim.state.villagers[ 0 ];
 	const { r, y } = nearestOutcrop( sim );
@@ -510,18 +493,18 @@ function storyE( land, { early, stood } = {} ) {
 	const block = ( r.blocks ?? [] ).find( ( b ) => b.over === 0 );
 	const quarry = yieldOf( r.kind, 'quarry' );
 	v.pos = { ...sim.grid.centreOf( sim.grid.indexAt( block.x, block.z ) ) };
-	// (beside the block before cornerwise from it: a large block's corner lies out of its reach)
+	// beside the block before cornerwise from it: a large block's corner lies out of its reach
 	const reach = sim.grid.centreOf( [ 1, 3, 5, 7, 0, 2, 6, 8 ].map( ( k ) => sim.grid.indexAt( block.x + ( k % 3 - 1 ) * ( block.r + 0.6 ), block.z + ( Math.floor( k / 3 ) - 1 ) * ( block.r + 0.6 ) ) ).find( ( k ) => sim.grid.open[ k ] === 1 && sim.grid.region[ k ] === sim.grid.main ) );
 	v.pos = { ...reach };
 	v.prev = { ...reach };
-	// (fed and rested, the bag empty: the days of waiting left the islander weak)
+	// fed and rested, the bag empty: the days of waiting left the islander weak
 	v.bag = {};
 	for ( const need of Object.keys( v.needs ) ) sim.setNeed( v.id, need, 100 );
 	const quarried = run( sim, { tool: 'do', args: { action: 'quarry', place: r.id, count: r.full } } );
 	assert.equal( quarried.ok, true, `the check's way takes the outcrop (${ JSON.stringify( quarried ) })` );
 	sim.take();
 	if ( sim.resources.left( r.id ) !== 0 || ! sim.grid.openAt( block.x, block.z ) ) list.push( { check: 'never under', text: 'the block taken, its ground not open' } );
-	// a body on its ground, then a pile, then a building's site: it waits for each
+	// a body on its ground, then a pile, then a building's site
 	const cell = sim.grid.centreOf( sim.grid.indexAt( block.x, block.z ) );
 	v.pos = { ...cell };
 	v.prev = { ...cell };
@@ -552,7 +535,7 @@ function storyE( land, { early, stood } = {} ) {
 	v.pos = { ...reach };
 	v.prev = { ...reach };
 	waits( 'a pile' );
-	// the pile taken away: it stands, and blocks its ground; a walk that went over it goes round
+	// a walk that went over it goes round
 	const pile = sim.state.piles.find( ( p ) => sim.grid.indexAt( p.x, p.z ) === sim.grid.indexAt( block.x, block.z ) );
 	sim.state.piles = sim.state.piles.filter( ( p ) => p !== pile );
 	sim.reground();
@@ -594,17 +577,17 @@ function storyF( world, { agent } = {} ) {
 
 	} } );
 	const list = always( events );
-	// the calls naming it started after it was emptied (one that ends at once has no `began`)
+	// one that ends at once has no `began`
 	const began = new Map(), still = [];
 	for ( const e of events ) {
 
 		if ( e.kind === 'chose' && e.args.place === r.id && e.tick > emptied ) still.push( e );
 		if ( e.kind === 'began' ) began.set( e.who, e );
 		if ( e.kind !== 'outcome' ) continue;
-		// (a `began` belongs to the one call whose outcome follows it)
+		// a `began` belongs to the one call whose outcome follows it
 		const start = began.get( e.who ), at = start && JSON.stringify( start.call ) === JSON.stringify( e.call ) ? start.tick : e.tick;
 		began.delete( e.who );
-		// (a choice refused is kept with its tool alone: its reason names what was chosen)
+		// a choice refused is kept with its tool alone: its reason names what was chosen
 		if ( e.call.args?.place !== r.id && ! ( e.call.tool === 'choose' && e.result.reason.includes( r.id ) ) ) continue;
 		if ( at > emptied ) still.push( e );
 
@@ -614,8 +597,7 @@ function storyF( world, { agent } = {} ) {
 
 }
 
-/** an agent like the stand-in that, once it has set out for a marked resource, keeps asking for
- * it */
+/** like the stand-in, but once it has set out for a marked resource it keeps asking for it */
 class Stuck extends StandInAgent {
 
 	target = new Map();
@@ -649,7 +631,7 @@ function storyFNothing( world ) {
 
 // ------------------------------------------------------------------ g: piles beyond sight
 
-/** an agent like the stand-in that knows only the piles in sight */
+/** like the stand-in, but it knows only the piles in sight */
 class Blind extends StandInAgent {
 
 	choose( p, who ) {
@@ -671,7 +653,7 @@ class Blind extends StandInAgent {
 
 }
 
-/** The open cell of the main ground at least `d` from each point, the nearest such to the first. */
+/** At least `d` from each point; the nearest such cell of the main ground to the first. */
 function groundBeyond( sim, points, d ) {
 
 	const grid = sim.grid;
@@ -694,7 +676,7 @@ function groundBeyond( sim, points, d ) {
 
 }
 
-/** Items of a kind laid on the ground at a point, as if someone had left them there. */
+/** as if someone had left them there */
 const lay = ( sim, at, item, n ) => dropAt( sim, { items: { [ item ]: n }, capacity: Infinity }, at, item, n );
 
 function storyG( world, { agent } = {} ) {
@@ -719,22 +701,20 @@ function storyG( world, { agent } = {} ) {
 
 // ------------------------------------------------------------------ k to o: thirst
 
-/** the days of an ordinary stretch and the game seeds it is played on; the hot hours of a hot day,
- * its air and a mild day's (°C) */
+/** the hot hours of a hot day; °C */
 const SEEDS = [ 1, 2, 3 ], HOT_FROM = 10, HOT_TO = 18, HOT_AIR = 38, MILD_AIR = 25;
 
-/** Whether a resource is a palm: of a kind whose way gives a coconut. */
 const isPalm = ( r ) => yieldsOf( r.kind ).some( ( y ) => y.item === 'coconut' );
-/** Plays `days` days of a game on a world (`chests` built first). `air( sim )` sets the air each
- * tick (none: the island's). Returns the events, the coconuts used, the hydration lost (what fell
- * each tick, all islanders) and its lowest after the first evening. */
+/** `chests` are built first; `air( sim )` sets the air each tick (none: the island's). Returns the
+ * events, the coconuts used, the hydration lost (what fell each tick, all islanders) and its lowest
+ * after the first evening. */
 function thirsty( world, { seed = 1, chests = 0, agent, days = DAYS, air = null } = {} ) {
 
 	const sim = newGame( world, { seed } );
 	sim.agent = typeof agent === 'function' ? agent( sim ) : agent ?? new StandInAgent();
 	for ( let n = 0; n < chests; n ++ ) builtChest( sim );
-	// (the water lost: each tick's fall, so a coconut eaten for its flesh while the water is nearly
-	// full, its water partly spilled over the top, does not count as lost)
+	// the water lost is each tick's fall, so a coconut eaten for its flesh while the water is
+	// nearly full, its water partly spilled over the top, does not count as lost
 	const was = new Map( sim.state.villagers.map( ( v ) => [ v.id, v.needs.hydration ] ) );
 	const events = [];
 	let low = 100, lost = 0;
@@ -757,7 +737,7 @@ function thirsty( world, { seed = 1, chests = 0, agent, days = DAYS, air = null 
 
 }
 
-/** k: ten ordinary days, without a chest and with two built, on each seed. */
+/** The header's story k, on each seed. */
 function storyK( world, { agent, seeds = SEEDS, chests = [ 0, 2 ] } = {} ) {
 
 	const list = [], text = [];
@@ -765,7 +745,7 @@ function storyK( world, { agent, seeds = SEEDS, chests = [ 0, 2 ] } = {} ) {
 
 		const run = thirsty( world, { seed, chests: n, agent } );
 		for ( const f of always( run.events ) ) list.push( { check: f.check, text: `seed ${ seed }, ${ n } chests: ${ f.text }` } );
-		// (those who died of old age among them)
+		// those who died of old age among them
 		const people = run.sim.state.villagers.length + run.sim.state.systems.life.dead.length;
 		text.push( `seed ${ seed } ${ n } chests ${ ( run.drinks / people / DAYS ).toFixed( 1 ) } drinks a day, lowest ${ run.low.toFixed( 0 ) }` );
 
@@ -774,8 +754,7 @@ function storyK( world, { agent, seeds = SEEDS, chests = [ 0, 2 ] } = {} ) {
 
 }
 
-/** m: a palm picked bare by one islander (no agent) ripens a coconut every COCONUT_REGROW and is
- * whole after COCONUTS_PER_PALM of them. */
+/** The header's story m. */
 function storyM( world, { early } = {} ) {
 
 	const list = [], sim = newGame( world, { seed: 1 } );
@@ -805,8 +784,7 @@ function storyM( world, { early } = {} ) {
 
 }
 
-/** n: the island without its palms, ten days with two chests: hydration holds where it started, and
- * nobody is harmed or reaches for a coconut. `fault( sim )` may break it as the game begins. */
+/** The header's story n; `fault( sim )` may break it as the game begins. */
 function storyN( world, { fault } = {} ) {
 
 	const dry = { ...world, resources: world.resources.filter( ( r ) => ! isPalm( r ) ) };
@@ -820,9 +798,8 @@ function storyN( world, { fault } = {} ) {
 
 }
 
-/** o: two days hot from HOT_FROM to HOT_TO (HOT_AIR) against two mild ones (MILD_AIR all day):
- * hydration falls faster in the hot hours by its heat cost, so the water lost is the mild days' times
- * ( 24 + hours x cost ) / 24, and nobody goes critical. `hot`: the hot day's air (a fault's). */
+/** The header's story o; `hot`: the hot day's air (a fault's). The water lost is the mild days'
+ * times ( 24 + hours x cost ) / 24. */
 function storyO( world, { hot = HOT_AIR } = {} ) {
 
 	const days = 2, hours = HOT_TO - HOT_FROM;
@@ -840,12 +817,11 @@ function storyO( world, { hot = HOT_AIR } = {} ) {
 
 }
 
-/** an agent that never drinks */
 const parched = () => without( ( c ) => c.does === 'consume' );
 
 // ------------------------------------------------------------------ the island's stories
 
-/** p: three islanders with their bags full, thirsty, a grove marked to fell. */
+/** The header's story p. */
 function storyP( world, { agent = new StandInAgent() } = {} ) {
 
 	const list = [], sim = newGame( world, { seed: 1 } );
@@ -897,8 +873,8 @@ if ( world ) {
 
 {
 
-	// (every kind of the land gives something now: a kind of the check's own, a reed by a palm, gives
-	// nothing)
+	// every kind of the land gives something now: a kind of the check's own, a reed by a palm,
+	// gives nothing
 	const palm = input.resources.find( ( r ) => r.kind === 'palm' );
 	const reed = { id: 'reed:0,0', kind: 'reed', x: palm.x, z: palm.z, full: 1, size: 1 };
 	const reeds = { ...input, resources: [ ...input.resources, reed ] };

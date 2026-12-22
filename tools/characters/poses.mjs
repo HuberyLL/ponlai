@@ -1,8 +1,6 @@
 // Reads the poses of a motion-capture take and finds where to cut it: the frames where two poses are nearest.
 //
-// A module of the clips' build (tools/characters/README.md, The cuts): build-motions.mjs searches
-// each clip's take with it before cutting, so a loop's two ends and the frames where one clip
-// hands over to the next are chosen by a measure, not by eye. The take is a BVH of CMU's
+// A module of the clips' build (tools/characters/README.md, The cuts). The take is a BVH of CMU's
 // MotionBuilder-friendly release (Y up, frame 0 a T pose), read as cut.py reads it.
 //
 // The measure is the one the game's blends use (packages/game/view/Blend.ts): a pose is each
@@ -22,19 +20,15 @@
 // two moments match in their motion as well as in their pose.
 //
 // What the check (tools/island/verify-motions.mjs) flags at a clip's ends is read here from the
-// take too: a gesture that stands out in a loop (`standout`), a bone turning faster at a clip's
-// start or end than in the rest of it (`seams`), the body's speed at an end (`speedAt`). The check
-// reads our figure after the retarget, whose feet and floor steps move the legs a little more, so
-// these steer the search and the check stays the judge.
-//
-// Usage (a module):
-//   import { readTake, originAt, nearest, handover, loop, standout, seams, speedAt } from './poses.mjs';
+// take too (`standout`, `seams`, `speedAt`). The check reads our figure after the retarget, whose
+// feet and floor steps move the legs a little more, so these steer the search and the check stays
+// the judge.
 import { readFileSync } from 'node:fs';
 import { DRIFT, STEEPEST, TURNING, groupOf } from '../../packages/game/view/Blend.ts';
 
 /** seconds: the window two moments are compared over (Kovar et al.'s 1/3 s) */
 export const WINDOW = 1 / 3;
-/** the clips' frame rate: poses are compared at it */
+/** the clips' frame rate */
 export const RATE = 30;
 
 // our bone <- the take's joint, and our bone's parent in the rig (null: its turn is the world's,
@@ -51,7 +45,6 @@ for ( const [ s, side ] of [ [ 'L', 'Left' ], [ 'R', 'Right' ] ] ) {
 }
 export const BONES = Object.keys( MAP );
 const NB = BONES.length;
-// the bones whose turn is the world's, not under a parent's
 const WORLD = BONES.map( ( b ) => ! MAP[ b ][ 1 ] );
 
 // 3x3 matrices as arrays of 9, row-major
@@ -182,15 +175,13 @@ function pose( take, f, o ) {
 
 }
 
-/** The place (m) and facing (rad, from +Z) of a clip's body at frame f, in its frame. */
 export function placeOf( take, f, o ) {
 
 	return { place: pose( take, f, o ).place, facing: take.facing[ f ] - take.facing[ o.frame ] - o.turn };
 
 }
 
-/** Seconds a blend needs between two poses (Blend.ts `blendTime` before its clamp), and the bone
- * (or `place`) that needs it. */
+/** Blend.ts `blendTime` before its clamp, and the bone (or `place`) that needs it. */
 function need( a, b ) {
 
 	let most = STEEPEST * Math.hypot( a.place[ 0 ] - b.place[ 0 ], a.place[ 1 ] - b.place[ 1 ] ) / DRIFT, by = 'place';
@@ -243,8 +234,8 @@ const grid = ( take, [ lo, hi ] ) => {
 
 /** The frame of a take in the window [ lo, hi ] whose moment is nearest another's (`toOf( f )`, a
  * moment as `distance` takes it, which may depend on the frame chosen: a clip placed where this one
- * ends); `originOf( f )` is where the clip stands if it starts or ends at f. Of the frames, those
- * that miss the fewest of what a clip's end must meet (`misses( f )`, a count) are taken first. */
+ * ends); `originOf( f )` is where the clip stands if it starts or ends at f. The frames that miss
+ * the fewest of what a clip's end must meet (`misses( f )`, a count) come first. */
 export function nearest( take, window, toOf, originOf, misses = () => 0 ) {
 
 	let best = null;
@@ -330,7 +321,6 @@ export function standout( take, a, b, work = false ) {
 	ratesOf( take ).forEach( ( { r, most }, k ) => {
 
 		if ( work && WORKING.has( groupOf( BONES[ k ] ) ) ) return;
-		// the quickest before each frame of the loop and from each on
 		const pre = new Float64Array( n + 1 ), post = new Float64Array( n + 1 );
 		for ( let i = 0; i < n; i ++ ) pre[ i + 1 ] = Math.max( pre[ i ], r[ i0 + i ] );
 		for ( let i = n - 1; i >= 0; i -- ) post[ i ] = Math.max( post[ i + 1 ], r[ i0 + i ] );
@@ -350,8 +340,7 @@ export function standout( take, a, b, work = false ) {
 
 /** How much a clip's first and last GESTURE seconds (the take's frames a to b) turn a bone faster
  * than the rest of it does, over its group's STANDOUT (above 1: the check's seam rule flags that
- * end; tools/island/verify-motions.mjs, seam), each with its bone; -Infinity where the clip has no
- * rest between its ends. */
+ * end), each with its bone; -Infinity where the clip has no rest between its ends. */
 export function seams( take, a, b ) {
 
 	const step = take.fps / RATE, i0 = a / step, w = Math.round( GESTURE * RATE ), n = ( b - a ) / step;

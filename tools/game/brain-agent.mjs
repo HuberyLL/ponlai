@@ -1,8 +1,7 @@
 // The brain as play-game's agent: the models' clients, made with the player's own keys.
 //
 // `node tools/game/play-game.mjs --agent brain` loads it: packages/game/brain/Brain.ts over the
-// network, every question and its cost told to the tool. The keys come from tools/game/model-keys.mjs
-// and stay in the clients made here. This is no command of its own.
+// network, every question and its cost told to the tool. The keys stay in the clients made here.
 import { Brain } from '../../packages/game/brain/Brain.ts';
 import { jev } from '../../packages/game/brain/Jev.ts';
 import { models } from '../../packages/game/brain/Models.ts';

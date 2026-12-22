@@ -9,7 +9,7 @@
 // is not held to it. The grades told apart by lightness and form (`LIGHTNESS_PAIRS`: a death's ink, a
 // feat's gold, the rest's white) stay `MIN_LIGHTNESS_DIFFERENCE` apart in CIELAB L* in every mode under
 // every vision, normal vision's palette included.
-// Run it after a change to the palette or a mode; it is part of `npm run check`.
+// Run it after a change to the palette or a mode.
 //
 // The simulation is Machado, Oliveira and Fernandes, "A Physiologically-based Model for Simulation
 // of Color Vision Deficiency" (IEEE TVCG, 2009), at severity 1 (dichromacy, the hardest case),
@@ -81,7 +81,7 @@ function ciede2000( [ L1, a1, b1 ], [ L2, a2, b2 ] ) {
 
 }
 
-// the formula against Sharma et al.'s published test pairs (their table 1, pairs 1, 7, 17 and 25)
+// Sharma et al.'s published test pairs (their table 1, pairs 1, 7, 17 and 25)
 for ( const [ a, b, expected ] of [
 	[ [ 50, 2.6772, - 79.7751 ], [ 50, 0, - 82.7485 ], 2.0425 ],
 	[ [ 50, 0, 0 ], [ 50, - 1, 2 ], 2.3669 ],

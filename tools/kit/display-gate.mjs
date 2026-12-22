@@ -1,10 +1,9 @@
 // Allows, forbids or reports headed browser runs, which take over the user's screen.
 //
 // A headed run (tools/render/profile-frame.mjs `--display`, any script that opens a visible Chrome
-// window) takes over the screen of whoever uses the machine, so it runs only while the user allows
-// it. When a run may be headed at all, and how many scenes it covers, is the policy in
-// docs/reference/gpu-lock.md; this tool is the switch. Run `status` before a headed
-// run; record a run that is not allowed now as pending instead.
+// window) runs only while the user allows it. When a run may be headed at all, and how many scenes
+// it covers, is the policy in docs/reference/gpu-lock.md; this tool is the switch. Run `status`
+// before a headed run; record a run that is not allowed now as pending instead.
 //
 // Usage:
 //   node tools/kit/display-gate.mjs allow [hours]
@@ -17,12 +16,11 @@
 //   status          says whether headed runs are allowed now (the default command)
 //
 // The permission is a file under the user's home, `.ponlai/display-allowed` (the folder is the
-// configuration's `machine.home`), holding the time it ends (`GATE_FILE`). Scripts read it through
-// this module: `requireDisplayAllowed( label )` throws unless headed runs are allowed now, and
-// `profile-frame --display` refuses without it. `announceHeadedRun( { label, scenes, minutes } )`
-// posts a desktop notification titled with the configuration's `name` (osascript: macOS only;
-// elsewhere it fails and is logged) and then waits 10 s before the window opens, without asking for
-// a reply. A notification that fails is logged on stderr and never stops the run.
+// configuration's `machine.home`), holding the time it ends. Scripts read it through this module:
+// `requireDisplayAllowed( label )` throws unless headed runs are allowed now, and `profile-frame
+// --display` refuses without it. `announceHeadedRun( { label, scenes, minutes } )` posts a desktop
+// notification (osascript: macOS only) and then waits 10 s before the window opens, without asking
+// for a reply. A notification that fails is logged on stderr and never stops the run.
 //
 // Output: one line on stdout, `headed runs allowed until <local time>` or `headed runs not
 // allowed`. `allow` writes the file; `deny` removes it.
@@ -41,7 +39,7 @@ import PROJECT from '../project.mjs';
 
 export const GATE_FILE = path.join( os.homedir(), PROJECT.machine.home, 'display-allowed' );
 
-/** When the permission for headed runs ends, or null if they are not allowed now. */
+/** The time the permission ends, or null if headed runs are not allowed now. */
 export function displayAllowedUntil() {
 
 	try {
@@ -57,7 +55,6 @@ export function displayAllowedUntil() {
 
 }
 
-/** Throws unless the user currently allows headed runs on the screen. */
 export function requireDisplayAllowed( label = 'a headed run' ) {
 
 	if ( displayAllowedUntil() ) return;
@@ -67,8 +64,7 @@ export function requireDisplayAllowed( label = 'a headed run' ) {
 
 }
 
-// A headed run takes over the screen: post a notification, then wait 10 s before the window opens,
-// so whoever uses the machine sees it coming. A failed notification never stops a run.
+// so whoever uses the machine sees the run coming
 export async function announceHeadedRun( { label, scenes, minutes } ) {
 
 	const quote = ( t ) => t.replace( /\\/g, '\\\\' ).replace( /"/g, '\\"' );

@@ -5,7 +5,7 @@
 // (content/feed.ts), a building marked to be fed (marks.ts), the campfire and its fuel
 // (content/campfire.ts, fuel.ts, the fuel each item gives in gather.ts and fell.ts), its warmth in
 // the air (warmth.ts `airAt`) and the stand-in's turning to it in the cold (standin.ts). Run it after
-// a change to any of them; it is part of `npm run check`.
+// a change to any of them.
 //
 // Usage:
 //   node tools/game/verify-supply.mjs [--faults]
@@ -42,16 +42,14 @@
 //    game twice, byte for byte (same seed), and a game saved at three points of the first three days
 //    and loaded ends those days as the game never saved (same).
 //
-// Planted faults (with `--faults`): each expectation is shown to fail. The story is played again with one fault made
-// by hand or an agent that breaks it, and must be reported by its own expectation, or the tool
-// fails.
+// Planted faults (with `--faults`): each story is played again with one fault made by hand or an
+// agent that breaks an expectation, and must be reported by that expectation, or the tool fails.
 //
 // Output: on stdout a line per story with what it measured, a line for the planted faults, then
 // `verify-supply: all checks passed` with the count of assertions. A broken expectation prints the
 // story and what broke on stderr.
 //
-// GPU lock and browser: neither. Cost: some 30 s, CPU only (Node 22.18+ strips the imported
-// TypeScript).
+// GPU lock and browser: neither. Cost: some 30 s, CPU only.
 //
 // Exit codes: 0 every expectation holds; 1 one failed or an error.
 import '../kit/help.mjs';
@@ -75,12 +73,12 @@ import { FAULTS_TOO } from './planted-faults.mjs';
 import { HOUR, input, placeFirst, run, supply, without } from './game-fixture.mjs';
 
 const DAY = SECONDS_PER_GAME_DAY;
-/** e: the days played, the fuel below which the script marks the fire (game hours of burning), and
- * the longest the fire may stay out once lit (hours) */
+/** story e: game days; the fuel below which the script marks the fire (game hours of burning); the
+ * longest the fire may stay out once lit (hours) */
 const DAYS = 10, LOW = 3, OUT = 4;
-/** c: the night's air (°C) */
+/** story c, °C */
 const NIGHT_AIR = 16;
-/** c: the body temperature each islander starts the night at (°C): cold, as after a night in the open */
+/** story c, °C: cold, as after a night in the open */
 const COLD_START = 35;
 assert.ok( NIGHT_AIR < BEARABLE.low, 'the night is below what a body with nothing on bears' );
 
@@ -109,8 +107,8 @@ function caught( story, check, list ) {
 }
 const near = ( a, b, within = 1e-9 ) => Math.abs( a - b ) <= within;
 
-/** A game with nobody thinking, the first islander's needs full; a building of a kind placed near it,
- * its materials brought and built by it, who then stands at it. */
+/** A game with nobody thinking, the first islander's needs full; the building stands near it, built
+ * by it from materials brought, and it stands at the building. */
 function builtNear( kind, sim = newGame( input, { seed: 1 } ) ) {
 
 	const v = sim.state.villagers[ 0 ];
@@ -124,7 +122,6 @@ function builtNear( kind, sim = newGame( input, { seed: 1 } ) ) {
 
 }
 
-/** Step a game `n` ticks, its events kept. */
 function step( sim, n, events = [] ) {
 
 	for ( let t = 0; t < n; t ++ ) {
@@ -169,7 +166,6 @@ function storyA( { fault = {} } = {} ) {
 	if ( ! near( at( 0 ), LAMP.degrees ) || ! near( at( LAMP.radius / 2 ), LAMP.degrees / 2 ) || at( LAMP.radius ) !== 0 ) list.push( { check: 'warms', text: `${ at( 0 ) }, ${ at( LAMP.radius / 2 ) }, ${ at( LAMP.radius ) } degrees at its middle, half its radius and its radius` } );
 	const running = shown( far );
 	if ( running.running !== true || running.stored !== 8 || running.lacks !== undefined ) list.push( { check: 'shows', text: `fed, shown as ${ JSON.stringify( running ) }` } );
-	// uses its rate an hour
 	const before = storedOf( b );
 	step( sim, HOUR, events );
 	if ( fault.slow ) b.stored += 0.01;
@@ -181,7 +177,6 @@ function storyA( { fault = {} } = {} ) {
 	const stops = events.filter( ( e ) => e.kind === 'stopped' && e.building === b.id );
 	const lasted = stops.length ? stops[ 0 ].tick - starts[ 0 ]?.tick : NaN;
 	if ( stops.length !== 1 || ! near( lasted, 8 / LAMP.perHour * HOUR, 2 ) || isRunning( b ) || at( 0 ) !== 0 ) list.push( { check: 'stops', text: `${ stops.length } stops, after ${ ( lasted / HOUR ).toFixed( 3 ) } h; ${ isRunning( b ) ? 'running' : 'out' }, ${ at( 0 ) } degrees` } );
-	// marked to be fed: the mark ends by itself once it is as full as it gets
 	if ( mark( sim, b.id, 'feed' ) !== null ) list.push( { check: 'mark ends', text: 'the empty lamp could not be marked' } );
 	v.bag = { cell: 9 };
 	run( sim, { tool: 'do', args: { action: 'feed', place: b.id } } );
@@ -241,7 +236,7 @@ function storyB( { fault = {} } = {} ) {
 
 // ------------------------------------------------------------------ c: a cold night by the fire
 
-/** an agent like the stand-in that does not know a fire warms */
+/** like the stand-in, but it does not know a fire warms */
 class Unknowing extends StandInAgent {
 
 	choose( p, who ) {
@@ -255,14 +250,14 @@ class Unknowing extends StandInAgent {
 function storyC( { agent = new StandInAgent(), lit = true, air = NIGHT_AIR, warmless = false } = {} ) {
 
 	const list = [], { sim, b } = builtNear( 'campfire' );
-	// (a fault: the kind declares no warmth)
+	// a fault: the kind declares no warmth
 	const kind = buildingKind( 'campfire' ), warms = kind.warms;
 	if ( warmless ) delete kind.warms;
 	if ( lit ) b.stored = FUEL_MOST;
 	for ( const v of sim.state.villagers ) for ( const need of Object.keys( v.needs ) ) sim.setNeed( v.id, need, 100 );
 	for ( const v of sim.state.villagers ) v.temperature = COLD_START;
-	// (each starts out of the fire's warmth and in sight of it, 10 m and more away: it stands where
-	// the first of them woke, with the others beside)
+	// each starts out of the fire's warmth and in sight of it, 10 m and more away: it stands where
+	// the first of them woke, with the others beside
 	const { grid } = sim;
 	for ( const [ n, v ] of sim.state.villagers.entries() ) {
 
@@ -294,7 +289,8 @@ function storyC( { agent = new StandInAgent(), lit = true, air = NIGHT_AIR, warm
 	}
 	if ( warmless ) kind.warms = warms;
 	const chilled = sim.state.villagers.filter( ( v ) => statesOf( v ).some( ( s ) => s.id === 'chilled' || s.id === 'cold' ) );
-	// by the fire: where the air it adds brings the night within what a body with nothing on bears
+	// by the fire is where the air it adds brings the night within what a body with nothing on
+	// bears
 	const late = cold(), out = [ ...early.map( ( v ) => `${ v.id } away from it an hour into the night` ), ...late.map( ( v ) => `${ v.id } ${ Math.hypot( v.pos.x - b.x, v.pos.z - b.z ).toFixed( 1 ) } m from it at the end` ) ];
 	if ( lit && out.length ) list.push( { check: 'to the fire', text: out.join( ', ' ) } );
 	const cool = [ ...warmest ].filter( ( [ , t ] ) => t < CHILLED_BELOW );
@@ -306,7 +302,7 @@ function storyC( { agent = new StandInAgent(), lit = true, air = NIGHT_AIR, warm
 
 // ------------------------------------------------------------------ d: fed by the stand-in
 
-/** an agent like the stand-in that does not see what a marked building wants */
+/** like the stand-in, but it does not see what a marked building wants */
 class Wantless extends StandInAgent {
 
 	choose( p, who ) {
@@ -322,7 +318,7 @@ function storyD( { agent = new StandInAgent() } = {} ) {
 	const list = [], { sim, b } = builtNear( 'campfire' );
 	sim.agent = agent;
 	assert.equal( mark( sim, b.id, 'feed' ), null );
-	// (played until the mark ends, or a day)
+	// played until the mark ends, or a day
 	const events = [];
 	let ended;
 	for ( let t = 0; t < DAY && ! ended; t ++ ) ended = step( sim, 1, events ).find( ( e ) => e.kind === 'unmarked' && e.place === b.id && e.done );
@@ -347,7 +343,7 @@ function tenDayGame( agent ) {
 
 }
 
-/** The player's part: the fire marked to be fed whenever built, unmarked and low. */
+/** Marked to be fed whenever built, unmarked and low. */
 function keep( sim, id ) {
 
 	const b = sim.state.buildings.find( ( x ) => x.id === id );
@@ -382,7 +378,6 @@ function storyE( { agent = () => new StandInAgent(), player = keep } = {} ) {
 
 }
 
-/** e, the same: the same seed twice, and saved at three points and loaded. */
 function storyESame( { nudge } = {} ) {
 
 	const list = [], days = 3;
@@ -453,8 +448,8 @@ if ( FAULTS_TOO ) {
 	caught( 'd', 'fed by hand', storyD( { agent: new Wantless() } ).list );
 	caught( 'e', 'kept lit', storyE( { player: () => {} } ).list );
 	caught( 'e', 'alive', storyE( { agent: () => without( ( c ) => c.does === 'consume' ) } ).list );
-	// (the loaded game's agent answers nothing once, so that islander is asked again a game minute
-	// later, then chooses as before: the game, not its save, differs)
+	// the loaded game's agent answers nothing once, so that islander is asked again a game minute
+	// later, then chooses as before: the game, not its save, differs
 	caught( 'e same', 'same', storyESame( { nudge: ( sim ) => {
 
 		const agent = sim.agent;

@@ -1,10 +1,8 @@
 // Plays the game headless in node and writes what happened, day by day.
 //
-// A designer can read days of play without a browser, and an AI agent can be judged offline on the
-// same island, the same day clock and the same record the page keeps. It answers what the islanders
-// do over days of play, how the needs and the stock run, and how an agent plays from what it
-// perceives; it replaces a loop over the simulation of one's own. To assert the rules instead, use
-// tools/game/verify-game.mjs.
+// It answers what the islanders do over days of play, how the needs and the stock run, and how an
+// agent plays from what it perceives, on the island, the day clock and the record the page has. To
+// assert the rules instead, use tools/game/verify-game.mjs.
 //
 // Usage:
 //   node tools/game/play-game.mjs [--days 5] [--seed 1] [--hour 8] [--population 0]
@@ -104,19 +102,16 @@
 // events.jsonl (every event of the game, sim/events.ts). On stdout a line per day played and a
 // short summary; errors on stderr.
 //
-// GPU lock and browser: neither; pure CPU (Node 22.18+ strips the imported TypeScript), under the
-// application scheduling policy (tools/kit/qos.mjs). Cost: five game days of the stand-in take
-// about two seconds. A long run (many days, a language-model agent) goes through tools/kit/job.mjs.
+// GPU lock and browser: neither; pure CPU. Cost: five game days of the stand-in take about two
+// seconds. A long run (many days, a language-model agent) goes through tools/kit/job.mjs.
 //
 // Exit codes: 0 the run played through; 1 it failed (an agent that kept failing, an error); 2 a bad
 // option.
 //
-// Generic: no need, item, option, building, state, attribute or kind of record entry is named here.
-// The needs and the body's numbers are its declared keys (sim/body.ts), the states their ids, the
-// activities the calls under way, an item's flows what each call's outcome moved between bags, the
-// buildings and the stock the state's, the record's lines its kinds' rows (a kind without one, the record's default row), and an event of a kind that neither
-// the record notes nor this tool has a line for a line of its own (`[event]`, its kind and what it
-// holds): a new rule shows in the outputs without a change to the tool.
+// Generic: no need, item, option, building, state, attribute or kind of record entry is named here,
+// so a new rule shows in the outputs without a change to the tool. An event of a kind that neither
+// the record notes nor this tool has a line for gets a line of its own (`[event]`, its kind and
+// what it holds).
 import { headerOf, manualOf } from '../kit/help.mjs';
 import '../kit/qos.mjs';
 import { createHash } from 'node:crypto';
@@ -143,9 +138,7 @@ import { costOf, hasPrice } from './model-prices.mjs';
 import { DEFAULTS, MODELS } from '../../packages/game/brain/Waking.ts';
 import { ROOT } from '../kit/root.mjs';
 
-// The record's lines in the interface's words (packages/game/ui/data/record.ts, its catalogue
-// i18n/zh-CN.json): the page's bundler imports a catalogue as JSON, node as a module whose default
-// export it is.
+// the record's lines in the interface's words
 importCatalogues();
 const { recordKind } = await import( '../../packages/game/ui/data/record.ts' );
 const { BUILDINGS } = await import( '../../packages/game/ui/data/buildings.ts' );
@@ -154,8 +147,7 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 const HOUR = 3600;
 // the game minutes between two points of curves.json
 const CURVE_MINUTES = 10;
-// the keys of every body that hold its agent's side (what it set out to do, remembers and is to be
-// asked): no curve of the body
+// the keys of every body that hold its agent's side: no curve of the body
 const MINDS = new Set( [ 'activity', 'stores', 'recent', 'knownNames', 'sighted', 'wake', 'mind' ] );
 // rejected answers in a row that end the run
 const MAX_FAILURES = 10;
@@ -292,7 +284,7 @@ function parseOptions( argv ) {
 
 }
 
-/** The leader's lines, by the tick each is said at (a line before the game's start is an error). */
+/** By the tick each is said at (a line before the game's start is an error). */
 function readScript( file, startHour ) {
 
 	let lines;
@@ -322,7 +314,7 @@ function readScript( file, startHour ) {
 
 }
 
-/** The tick of a time "d<day> HH:MM", or null when it is not one. */
+/** Null when it is not a time "d<day> HH:MM". */
 function tickOf( text, startHour ) {
 
 	const m = /^d(\d+) (\d{1,2}):(\d{2})$/.exec( String( text ) );
@@ -331,7 +323,7 @@ function tickOf( text, startHour ) {
 
 }
 
-/** The player's commands (--act), by the tick each is given at. */
+/** By the tick each is given at. */
 function readActs( file, startHour ) {
 
 	let entries;
@@ -363,7 +355,7 @@ const options = parseOptions( process.argv.slice( 2 ) );
 const script = options.script ? readScript( options.script, options.hour ) : [];
 const acts = options.act ? readActs( options.act, options.hour ) : [];
 const reloads = options.reload.map( ( text ) => tickOf( text, options.hour ) ?? fail( `bad value for --reload: ${ text }` ) ).sort( ( a, b ) => a - b );
-// the run's own items (--item), registered before the game is made
+// registered before the game is made
 for ( const item of options.item ) {
 
 	if ( itemKind( item.id ) ) fail( `--item ${ item.id }: there is an item called ${ item.id } already` );
@@ -374,13 +366,12 @@ const realStart = performance.now();
 
 // ------------------------------------------------------------------ the game
 
-// the page's session (Game.ts) without the page (installed below, once what hears its events is
-// ready)
+// the page's session (Game.ts) without the page; installed below, once what hears its events is
+// ready
 const session = new Session( input );
 let sim = newGame( session.island, { seed: options.seed, startHour: options.hour, bodies: options.body.map( ( b ) => ( { sex: b.sex, age: b.age } ) ) } );
 for ( let n = 0; n < options.population; n ++ ) sim.addIslander();
 sim.airOverride = options.air;
-// what --body sets, each a number already on the body by its path
 options.body.forEach( ( b, i ) => {
 
 	const v = sim.state.villagers[ i ];
@@ -402,12 +393,12 @@ options.body.forEach( ( b, i ) => {
 	}
 
 } );
-// --model: what each islander thinks with is their own (types.ts Mind `model`)
+// what each islander thinks with is their own (types.ts Mind `model`)
 for ( const who in options.model ) if ( who !== 'all' && ! sim.villager( who ) ) fail( `--model: there is no islander ${ who }` );
 for ( const v of sim.state.villagers ) v.mind.model = options.model[ v.id ] ?? options.model.all ?? '';
 const unpriced = DEFAULTS.map( ( id ) => MODELS[ id ] ).filter( ( name ) => ! hasPrice( name ) );
 if ( options.agent === 'brain' && unpriced.length > 0 ) fail( `${ unpriced.join( ', ' ) } has no price (tools/game/model-prices.mjs)` );
-// --forbid, each with the tick it ends at (null: never)
+// each with the tick it ends at (null: never)
 const forbids = options.forbid.map( ( f ) => {
 
 	if ( f.who !== 'all' && ! sim.villager( f.who ) ) fail( `--forbid ${ f.text }: there is no islander ${ f.who }` );
@@ -424,12 +415,12 @@ const forbids = options.forbid.map( ( f ) => {
 } );
 const record = session.record;
 
-// the time of a tick as the perception and the record tell it (clock.ts)
+// as the perception and the record tell it (clock.ts)
 const clockOf = ( tick ) => clockText( timeOf( tick, options.hour ) );
 const dayAt = ( tick ) => timeOf( tick, options.hour ).day;
 const when = ( tick ) => `d${ dayAt( tick ) } ${ clockOf( tick ) }`;
 
-// what the islanders are called in the outputs: by name, with the id where a name repeats
+// by name, with the id where a name repeats
 const people = new Map();
 const label = ( id ) => {
 
@@ -439,7 +430,7 @@ const label = ( id ) => {
 
 };
 
-/** A call in a few words, people by name: "go chest1", "do give 李婷 coconut 1". */
+/** "go chest1", "do give 李婷 coconut 1" */
 function describe( call ) {
 
 	const args = call.args && typeof call.args === 'object' ? call.args : {};
@@ -456,8 +447,8 @@ const lines = [];
 let seq = 0;
 const push = ( tick, text ) => lines.push( { tick, seq: seq ++, text } );
 
-// each islander's current run of alike actions: consecutive calls of the same words (a gathering
-// spell, a night of waits, a refusal repeated) make one line with their outcomes tallied
+// consecutive calls of the same words (a gathering spell, a night of waits, a refusal repeated)
+// make one line with their outcomes tallied
 const spells = new Map();
 
 function flush( id ) {
@@ -468,7 +459,7 @@ function flush( id ) {
 	const span = clockOf( s.end ) !== clockOf( s.start ) ? `${ clockOf( s.start ) }–${ clockOf( s.end ) }` : clockOf( s.start );
 	const outcomes = [ ...s.outcomes ].map( ( [ text, n ] ) => s.count > 1 && n > 1 ? `${ text } ×${ n }` : text ).join( ', ' );
 	const tail = s.open ? `${ outcomes ? `${ outcomes }, ` : '' }under way at the end` : outcomes;
-	// a single action that took time, with how long in game seconds (a story's measure)
+	// a single action that took time, with how long
 	const took = s.count === 1 && s.end > s.start ? ` (${ s.end - s.start } s)` : '';
 	push( s.start, `${ span }${ took } ${ label( id ) }: ${ s.text }${ s.count > 1 ? ` ×${ s.count }` : '' }${ s.refused ? ' refused: ' : ' → ' }${ tail }` );
 
@@ -503,11 +494,9 @@ function close( id, outcome, tick ) {
 
 // ------------------------------------------------------------------ statistics
 
-// Nothing below names a need, an item, an option or a building: the needs are the body's own keys,
-// the activities the calls under way, and an item's flows are what each outcome moved between bags
-// (events.ts `moved`), put down to the call that moved it (its tool, and a do's option: "do gather",
-// "use", "do feed") or, for what another's call brought, `received`; so new rules show here without
-// a change to the tool.
+// An item's flows are what each outcome moved between bags (events.ts `moved`), put down to the
+// call that moved it (its tool, and a do's option: "do gather", "use", "do feed") or, for what
+// another's call brought, `received`.
 const blank = () => ( { ticks: {}, needs: {}, samples: 0, items: {}, refused: 0, thoughts: 0 } );
 const totals = new Map(), days = new Map();
 function statsOf( id, day ) {
@@ -525,10 +514,9 @@ const bump = ( id, key, tick ) => {
 
 };
 
-/** What a call is called in the item flows: its tool, and a do's option. */
 const flowOf = ( call ) => call?.tool === 'do' ? `do ${ String( call.args?.action ) }` : String( call?.tool ?? 'other' );
 
-/** What a call moved into or out of an islander's bag (signed counts), put down to a flow. */
+/** `moved`: signed counts, into or out of the islander's bag */
 function account( id, moved, flow, tick ) {
 
 	for ( const [ item, delta ] of Object.entries( moved ) ) {
@@ -544,7 +532,6 @@ function account( id, moved, flow, tick ) {
 
 }
 
-/** What the body does this tick, for the share of time. */
 function activity( v ) {
 
 	const call = v.action?.call;
@@ -557,14 +544,14 @@ function activity( v ) {
 
 const outcomeOf = ( result ) => result.ok ? result.value ?? 'done' : result.reason;
 
-/** What happened, as the session hands it on (packages/game/sim/events.ts), into the transcript and the
- * statistics; the record's own entries come through `readRecord`. */
+/** As the session hands it on (packages/game/sim/events.ts); the record's own entries come through
+ * `readRecord`. */
 function onEvent( e ) {
 
 	if ( options.thoughts ) events.push( e );
 	if ( e.kind === 'said' ) talk( e );
 	if ( e.kind === 'said' || e.kind === 'unsaid' ) spoken.push( e );
-	// (which line of a beat is said is known once its last answer is there: sim/talk.ts)
+	// which line of a beat is said is known once its last answer is there: sim/talk.ts
 	if ( acting && ( e.who === acting.who || acting.line === 'talk' ) && DEEDS.has( e.kind ) && ( e.kind !== 'outcome' || e.outcome === 'refused' ) ) acting.did.push( e );
 	switch ( e.kind ) {
 
@@ -577,7 +564,7 @@ function onEvent( e ) {
 		}
 		case 'said': {
 
-			// (the player's lines are the record's)
+			// the player's lines are the record's
 			if ( e.who === 'player' ) break;
 			push( e.tick, `${ clockOf( e.tick ) } ${ label( e.who ) } says #${ e.n } ${ audience( e ) }: ${ e.words ?? '(nudge)' }` );
 			break;
@@ -601,8 +588,8 @@ function onEvent( e ) {
 
 		}
 			break;
-		// (an answer that failed is told where it lands, and what grew old as it was told again; what was
-		// taken, with its action)
+		// an answer that failed is told where it lands, and what grew old as it was told again;
+		// what was taken, with its action
 		case 'unanswered': case 'gathered': case 'retold': break;
 		case 'began': open( e.who, e.call, e.tick, false ); break;
 		case 'outcome': ended( e ); break;
@@ -620,9 +607,8 @@ function onEvent( e ) {
 
 }
 
-/** A call's outcome: it closes the action's line (an instant one opens and closes it at once), and
- * what it moved between bags is accounted. A refused call replaces nothing: beside an action under
- * way it is a line of its own. */
+/** It closes the action's line (an instant one opens and closes it at once). A refused call replaces
+ * nothing: beside an action under way it is a line of its own. */
 function ended( { who, tick, call, outcome, result, moved } ) {
 
 	if ( outcome === 'refused' ) {
@@ -648,7 +634,6 @@ function ended( { who, tick, call, outcome, result, moved } ) {
 const conversations = [];
 // the talks the rules held (sim/talk.ts), and how each ended
 const talks = [], ENDED = { quiet: 'nobody said more', left: 'fewer than two were left', most: 'it had the most lines a talk has' };
-/** whom words were said to, and who else heard them */
 function audience( e ) {
 
 	const to = e.all && e.who === 'player' ? 'to everyone' : e.all ? `to everyone near (${ e.to.map( label ).join( ', ' ) })` : `to ${ e.to.map( label ).join( ', ' ) || 'nobody' }`;
@@ -657,7 +642,7 @@ function audience( e ) {
 
 }
 
-// every line said, and every one not said, in order (talk.md)
+// for talk.md: every line in order, said or not
 const spoken = [];
 
 function talk( { who, tick } ) {
@@ -672,8 +657,8 @@ function talk( { who, tick } ) {
 
 // ------------------------------------------------------------------ the agent
 
-// every event (--thoughts); the question whose answer is being acted on, and the events that tell
-// what the game did with it
+// `events`: every one (--thoughts); `acting`: the question whose answer is being acted on; DEEDS:
+// the events that tell what the game did with it
 const events = [];
 let acting = null;
 const DEEDS = new Set( [ 'chose', 'said', 'left', 'voided', 'planned', 'wrote', 'overran', 'retold', 'outcome' ] );
@@ -694,7 +679,7 @@ const context = {
 	options: { ...options, out: undefined },
 };
 
-// --replay: the recorded questions, each islander's and line's in the order asked
+// the recorded questions, each islander's and line's in the order asked
 const replayed = new Map();
 let differs = null, recordedStop = null;
 if ( options.replay ) {
@@ -720,9 +705,9 @@ if ( options.replay ) {
 
 }
 
-/** The agent of a replay: the recorded answers, none where the record has no more. One whose minds
- * thought tells the oldest of a full memory again too, when and as far as the record says (without
- * `retell` the rules forget the oldest themselves: sim/senses.ts). */
+/** The recorded answers, none where the record has no more. One whose minds thought tells the oldest
+ * of a full memory again too, when and as far as the record says (without `retell` the rules forget
+ * the oldest themselves: sim/senses.ts). */
 const replaying = {
 	choose: ( p, who ) => replaying.next( who, 'choice', p ),
 	think: ( p, who ) => replaying.next( who, 'mind', p ),
@@ -747,7 +732,7 @@ const replaying = {
 	},
 };
 
-/** A perception's mark: two alike have the same. */
+/** Two alike perceptions have the same. */
 const seen = ( perception ) => createHash( 'sha256' ).update( JSON.stringify( perception ) ).digest( 'hex' ).slice( 0, 16 );
 
 async function loadAgent( spec ) {
@@ -774,18 +759,18 @@ async function loadAgent( spec ) {
 }
 
 const inner = await loadAgent( options.agent );
-// answers on their way, in the order asked; every one that landed, and, of the same, what was
-// perceived (--thoughts)
+// answers on their way, in the order asked; every one that landed; and what was perceived
+// (--thoughts)
 const pending = [], answers = [], thoughts = [];
 const out = path.resolve( options.out ?? path.join( ROOT, 'artifacts', 'play', new Date().toISOString().replace( /[-:]/g, '' ).replace( /\..*/, '' ) ) );
 mkdirSync( out, { recursive: true } );
 const jsonl = ( list ) => list.map( ( x ) => JSON.stringify( x ) + '\n' ).join( '' );
-// (an answer may have been paid for: each is kept as it lands, so a run cut off leaves them)
+// an answer may have been paid for: each is kept as it lands, so a run cut off leaves them
 const answersFile = path.join( out, 'answers.jsonl' );
 rmSync( answersFile, { force: true } );
 let asked = 0, answered = 0, failed = 0, failures = 0, settled = 0;
-/** What an islander perceives, less what --forbid keeps it from now; the first time a rule leaves
- * something out, the transcript notes it. */
+/** Less what --forbid keeps it from now; the first time a rule leaves something out, the transcript
+ * notes it. */
 const noted = new Set();
 function allowed( perception, who ) {
 
@@ -822,8 +807,8 @@ function put( who, about, perception, question, more = {} ) {
 
 	}
 	const tick = sim.state.systems.clock.tick, real = options.latency === 'real' && answer.lands === undefined;
-	// (`due`: the tick it lands at, unknown while a real answer is on its way; `order`: which of two
-	// due at one tick goes first)
+	// `due`: the tick it lands at, unknown while a real answer is on its way; `order`: which of two
+	// due at one tick goes first
 	const entry = { who, about, more, asked: tick, saw: seen( perception ), began: performance.now(), due: answer.lands ?? ( real || answer.never ? null : tick + options.latency ), order: answer.order ?? asked, waits: real, answer, perception };
 	// settled meanwhile (in real time) without counting as unhandled
 	const land = () => {
@@ -849,8 +834,7 @@ function put( who, about, perception, question, more = {} ) {
 
 }
 
-// the agent in the islanders' slot: the inner agent, told only of what --forbid leaves, an
-// asynchronous answer held to its tick (none with `--agent none`)
+// the agent in the islanders' slot; none with `--agent none`
 const agent = inner && {
 	choose( perception, who ) {
 
@@ -878,12 +862,11 @@ const agent = inner && {
 
 	} } : {} ),
 };
-// what happened, heard from the start: the islanders the game starts with land as it is installed
+// heard from the start: the islanders the game starts with land as it is installed
 session.listen( onEvent );
 session.install( sim );
 session.setAgent( agent );
 
-/** The answers due by now: wait for each answer, then let it act on the body at this tick. */
 async function answerDue() {
 
 	for ( ;; ) {
@@ -928,15 +911,15 @@ async function answerDue() {
 
 }
 
-/** The questions whose answers never landed (asked anew after a reload, or under way at the end). */
+/** Asked anew after a reload, or under way at the end. */
 function unlanded() {
 
 	for ( const { who, about, more, asked: at, saw, details } of pending ) answers.push( { who, line: about, ...more, asked: at, landed: null, at: when( at ), saw, ...( details ? { details } : {} ) } );
 
 }
 
-/** While real answers are on their way, the world goes no faster than the page's: until the next
- * tick's time has come for each of them, or one has landed. */
+/** The world goes no faster than the page's: until the next tick's time has come for each real
+ * answer on its way, or one has landed. */
 async function keepPace() {
 
 	for ( ;; ) {
@@ -953,7 +936,6 @@ async function keepPace() {
 
 // ------------------------------------------------------------------ the start
 
-// the player's, as from the build bar (Session.place)
 for ( const spec of options.place ) {
 
 	const refusal = spec.at ? session.place( spec.kind, spec.at.x, spec.at.z ) : placeAnywhere( spec.kind );
@@ -971,8 +953,8 @@ for ( const spec of options.place ) {
 
 }
 
-/** A blueprint at the first open ground that takes it, outward from the island's middle; null when
- * placed, else why not. */
+/** At the first open ground that takes it, outward from the island's middle; null when placed, else
+ * why not. */
 function placeAnywhere( kind ) {
 
 	const grid = sim.grid, cells = [];
@@ -989,8 +971,8 @@ const timeline = [];
 const end = Math.round( options.days * SECONDS_PER_GAME_DAY );
 let line = 0, acted = 0, recorded = 0, ok = true;
 
-/** A body's numbers by their key's path (`needs.satiety`, `health`, `attributes.strength`), from
- * its declared keys (sim/body.ts): what a story's curves and the timeline show. */
+/** By their key's path (`needs.satiety`, `health`, `attributes.strength`), from its declared keys
+ * (sim/body.ts). */
 function numbersOf( v ) {
 
 	const out = {};
@@ -1011,8 +993,7 @@ function numbersOf( v ) {
 const statesText = ( v ) => sim.statesOf( v ).map( ( s ) => s.id ).join( ', ' );
 const roundAll = ( o, digits ) => Object.fromEntries( Object.entries( o ).map( ( [ k, x ] ) => [ k, round( x, digits ) ] ) );
 
-/** Every hour: the air and each islander's body (timeline.json); every six, the body in the
- * transcript. */
+/** Every hour the timeline's entry; every six, the body in the transcript. */
 function sample() {
 
 	const tick = sim.state.systems.clock.tick;
@@ -1035,7 +1016,7 @@ function sample() {
 
 }
 
-// curves.json: every CURVE_MINUTES, the air and each islander's numbers; their states as spans
+// each islander's states as spans
 const curves = { minutes: CURVE_MINUTES, t: [], air: [], islanders: {} };
 function curvePoint() {
 
@@ -1065,19 +1046,18 @@ function round( x, digits ) {
 
 }
 
-// the record's namer, as the interface's (ui/Shared.ts): islanders by name, buildings by the
-// build bar's row for their kind
+// as the interface's (ui/Shared.ts): islanders by name, buildings by the build bar's row for their
+// kind
 const naming = { person: label, building: ( kind ) => BUILDINGS.find( ( r ) => r.kind === kind )?.name ?? kind };
 
-/** The record's new entries as transcript lines, each as the record's page writes it (the kind's
- * row in ui/data/record.ts, a kind without one its default row); the building an entry is about by its
- * id. Words: the player's to whom (ui/Record.ts), an islander's come from its `say`. */
+/** As the record's page writes each (the kind's row in ui/data/record.ts), the building an entry is
+ * about by its id. Words: the player's to whom (ui/Record.ts), an islander's come from its `say`. */
 function readRecord() {
 
 	for ( ; recorded < record.entries.length; recorded ++ ) {
 
 		const e = record.entries[ recorded ], row = recordKind( e.kind );
-		// (what only an islander's own page shows has a line of its own here: the events')
+		// what only an islander's own page shows has a line of its own here: the events'
 		if ( row.own ) continue;
 		let text;
 		if ( ! row.words ) text = row.deed( e, naming, false ) + ( e.subject ? ` (${ e.subject })` : '' );
@@ -1099,14 +1079,14 @@ curvePoint();
 let lastDay = dayAt( 0 );
 for ( ;; ) {
 
-	// between frames: a reload due, the leader's lines and the player's commands due, the answers due
+	// between frames
 	while ( reloads.length && reloads[ 0 ] <= sim.state.systems.clock.tick ) {
 
 		reloads.shift();
 		const back = session.read( session.save( VERSION ) );
 		if ( ! back ) fail( `the game saved at ${ when( sim.state.systems.clock.tick ) } could not be read back` );
 		session.install( back.sim, back.record );
-		// (an answer on its way is not saved: the question is put again)
+		// an answer on its way is not saved: the question is put again
 		unlanded();
 		pending.length = 0;
 		// what the save does not hold: the air fixed for a story
@@ -1151,7 +1131,7 @@ for ( ;; ) {
 		break;
 
 	}
-	// (a recorded run that was stopped stops where it was)
+	// a recorded run that was stopped stops where it was
 	if ( recordedStop && sim.state.systems.clock.tick >= recordedStop.at ) stopped ??= recordedStop.reason;
 	if ( stopped ) {
 
@@ -1162,15 +1142,15 @@ for ( ;; ) {
 	}
 	if ( sim.state.systems.clock.tick >= end ) break;
 	if ( options.latency === 'real' ) await keepPace();
-	// (one that has landed in the past of this tick lands now)
+	// one that has landed in the past of this tick lands now
 	if ( pending.some( ( x ) => x.due !== null && x.due <= sim.state.systems.clock.tick ) ) continue;
-	// a frame of one tick (a real second at a day of as many): the tick, the look
+	// a frame of one tick: a real second at a day of as many
 	session.advance( 1, SECONDS_PER_GAME_DAY );
 	session.look();
 	const tick = sim.state.systems.clock.tick;
 	for ( const v of sim.state.villagers ) {
 
-		// the walking speed each starts with, once the first tick has found its states
+		// once the first tick has found its states
 		const p = people.get( v.id );
 		if ( p && p.walk === null ) p.walk = { metresPerGameSecond: round( sim.walkSpeed( v ), 5 ), ability: round( sim.ability( v, 'walk' ), 3 ) };
 		const kind = activity( v );
@@ -1221,7 +1201,7 @@ const share = ( s ) => {
 
 };
 const shareText = ( s ) => Object.entries( share( s ) ).filter( ( [ , x ] ) => x >= 0.01 ).map( ( [ k, x ] ) => `${ k } ${ Math.round( x * 100 ) } %` ).join( ', ' );
-// each need's lowest, mean and highest; each item's flows by call, gains first
+// lowest, mean and highest; flows by call, gains first
 const needsOf = ( s ) => Object.fromEntries( Object.entries( s.needs ).map( ( [ k, n ] ) => [ k, { min: round( n.min, 1 ), mean: round( n.sum / s.samples, 1 ), max: round( n.max, 1 ) } ] ) );
 const needsText = ( s, mean = false ) => Object.entries( s.needs ).map( ( [ k, n ] ) => `${ k } ${ Math.round( n.min ) }–${ Math.round( n.max ) }${ mean ? ` (mean ${ Math.round( n.sum / s.samples ) })` : '' }` ).join( ', ' );
 const flowsText = ( s ) => Object.entries( s.items ).map( ( [ item, flows ] ) => `${ item } ${ Object.entries( flows ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).map( ( [ f, n ] ) => `${ n > 0 ? '+' : '' }${ n } ${ f }` ).join( ', ' ) }` ).join( '; ' ) || 'no items';
@@ -1250,11 +1230,9 @@ const islanders = [ ...people.values() ].map( ( p ) => {
 
 } );
 const buildings = sim.state.buildings.map( ( b ) => ( { id: b.id, kind: b.kind, x: round( b.x, 2 ), z: round( b.z, 2 ), placed: entryAt( 'placed', b.id ), built: entryAt( 'built', b.id ), progress: round( progressOf( b ), 3 ), items: { ...b.items }, ...( buildingKind( b.kind ).runs ? { stored: round( b.stored ?? 0, 2 ), supply: buildingKind( b.kind ).runs.supply } : {} ) } ) );
-/** How many choices came to nothing: the thing chosen could no longer be done. */
+/** The thing chosen could no longer be done. */
 const unheeded = ( list ) => list.filter( ( a ) => a.line === 'choice' && a.answer?.id !== undefined && a.did.some( ( e ) => e.kind === 'outcome' && e.outcome === 'refused' ) ).length;
 
-/** What the brain did and cost: the questions and what woke the minds, by islander; how many lines
- * each conversation ran to; tokens and dollars by model, and dollars by game day. */
 function brainSummary() {
 
 	const of = ( list, key ) => list.reduce( ( all, x ) => ( { ...all, [ key( x ) ]: ( all[ key( x ) ] ?? 0 ) + 1 } ), {} );
@@ -1302,7 +1280,6 @@ writeFileSync( path.join( out, 'summary.json' ), JSON.stringify( summary, null, 
 writeFileSync( path.join( out, 'timeline.json' ), JSON.stringify( { start: { seed: options.seed, hour: options.hour }, hours: timeline } ) + '\n' );
 writeFileSync( path.join( out, 'record.json' ), JSON.stringify( record.save(), null, '\t' ) + '\n' );
 writeFileSync( path.join( out, 'curves.json' ), JSON.stringify( { options: context.options, ...curves } ) + '\n' );
-// (every line said, and not said, in order)
 writeFileSync( path.join( out, 'talk.md' ), spoken.map( ( e ) => e.kind === 'said' ? `- ${ clockOf( e.tick ) } ${ label( e.who ) } ${ audience( e ) }: ${ e.words ?? '(nudge)' }` : `- ${ clockOf( e.tick ) } ${ label( e.who ) } (not said: nobody named in earshot) ${ audience( e ) }: ${ e.words }` ).join( '\n' ) + '\n' );
 if ( answers.length > 0 ) writeFileSync( answersFile, jsonl( stopped ? [ ...answers, { line: 'stopped', at: sim.state.systems.clock.tick, reason: stopped } ] : answers ) );
 if ( options.thoughts ) {
@@ -1312,7 +1289,6 @@ if ( options.thoughts ) {
 
 }
 
-// the transcript, day by day
 const command = [ 'node tools/game/play-game.mjs', `--days ${ options.days }`, `--seed ${ options.seed }`, `--hour ${ options.hour }`,
 	options.population ? `--population ${ options.population }` : '', ...options.body.map( ( b ) => `--body "${ b.text }"` ),
 	options.air === null ? '' : `--air ${ options.air }`, ...options.forbid.map( ( f ) => `--forbid "${ f.text }"` ), ...options.place.map( ( p ) => `--place ${ p.text }` ),

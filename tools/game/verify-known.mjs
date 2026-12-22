@@ -2,8 +2,7 @@
 //
 // It plays the simulation headless in node on the island of tools/game/game-fixture.mjs and asserts
 // what the rules of seen places promise (packages/game/sim/known.ts, the `explore` action of
-// content/actions.ts, and what the brain reads of both). Run it after a change to them; it is part
-// of `npm run check`.
+// content/actions.ts, and what the brain reads of both). Run it after a change to them.
 //
 // Usage:
 //   node tools/game/verify-known.mjs [--only part] [--faults]
@@ -29,9 +28,8 @@
 //   is there, on an island whose lagoon lies across the straight way too.
 // - a look: a look round goes on until something new to it comes in sight, the side has no more, or
 //   A_LOOK is over as a stretch ends; its end tells of every stand, place and heap on the ground it
-//   found, once each; another walk's, only
-//   of a kind it had known none of, or a building. A game saved and loaded midway plays on the same,
-//   byte for byte.
+//   found, once each; another walk's, only of a kind it had known none of, or a building. A game
+//   saved and loaded midway plays on the same, byte for byte.
 // - words: what is told of a look or a walk, word for word, in both languages.
 // - spent: that what it knows of a kind is all picked, told of one and of several, and not of a kind
 //   it knows none of.
@@ -39,14 +37,10 @@
 //   rest as it was, and one who comes after knowing what it sees.
 // - living: an islander who knows of no palm finds one and drinks, with the stand-in alone.
 //
-// Planted faults: each promise is shown to fail (planted-faults.mjs, as verify-agent.mjs).
-//
 // Output: on stdout a line per part with what it measured, a line for the planted faults, then
-// `verify-known: all checks passed` with the count of assertions. A failed assertion prints node's
-// assertion error on stderr.
+// `verify-known: all checks passed` with the count of assertions.
 //
-// GPU lock and browser: neither. Cost: about a minute, CPU only (Node 22.18+ strips the imported
-// TypeScript).
+// GPU lock and browser: neither. Cost: about a minute, CPU only.
 //
 // Exit codes: 0 every assertion holds; 1 one failed or an error; 2 a bad option.
 import '../kit/help.mjs';
@@ -56,8 +50,6 @@ import { HOUR, VERSION, cellNear, farthestOpen, inland, input, placeFirst, seenA
 import { checkParts } from './planted-faults.mjs';
 
 const KNOWN = 'sim/known.ts', ACTIONS = 'sim/content/actions.ts';
-/** The faults: the part each must fail, the file (under packages/game/), the text changed, what
- * stands in its place and the message it fails with. */
 const FAULTS = [
 	[ 'ground', KNOWN, 'reach = Math.round( SIGHT / grid.size )', 'reach = Math.round( 1.5 * SIGHT / grid.size )', /knows nothing farther/ ],
 	[ 'ground', KNOWN, 'reach = Math.round( SIGHT / grid.size )', 'reach = Math.round( SIGHT / 2 / grid.size )', /all it has walked by/ ],
@@ -109,7 +101,7 @@ const FAULTS = [
 
 const ADULTS = [ { sex: 'male', age: 30 }, { sex: 'female', age: 30 }, { sex: 'male', age: 30 } ];
 const gap = ( a, b ) => Math.hypot( a.x - b.x, a.z - b.z );
-/** a patch of ground is this wide (m): how far beyond sight what is known may lie, at most its diagonal */
+/** metres: how far beyond sight what is known may lie, at most a patch's diagonal */
 const PATCH = 2, EDGE = PATCH * Math.SQRT2;
 
 /** A game of `n` grown islanders up and about, with no agent. */
@@ -168,9 +160,8 @@ function spotBy( grid, r, p, d ) {
 	return best;
 
 }
-/** the stands among some of what grows: a patch once, by its first */
+/** a patch once, by its first */
 const standsOf = ( sim, ids ) => new Set( [ ...ids ].map( ( id ) => sim.resources.patchOf( id )?.[ 0 ] ?? id ) );
-/** all an islander perceives, can do and reads, as text */
 const allOf = ( m, sim, v ) => {
 
 	const p = m.perceive( sim, v );
@@ -179,7 +170,7 @@ const allOf = ( m, sim, v ) => {
 };
 const choose = ( m, sim, v, id ) => m.act( sim, v.id, [ { tool: 'choose', args: { id } } ] )[ 0 ];
 
-/** plays an action chosen to its end; the event of it */
+/** to its end; returns that event */
 function play( m, sim, v, id, limit = 12 * HOUR ) {
 
 	assert.deepEqual( choose( m, sim, v, id ), { ok: true, value: id }, `${ id } is there to choose` );
@@ -194,12 +185,12 @@ function play( m, sim, v, id, limit = 12 * HOUR ) {
 
 }
 
-/** a building built where there was none before, unknown to those who have not seen it */
+/** where there was none before, unknown to those who have not seen it */
 function standing( m, sim, kind, p ) {
 
 	const { id } = placeFirst( sim, kind, ( x, z ) => Math.hypot( x - p.x, z - p.z ) ), b = sim.state.buildings.find( ( x ) => x.id === id );
 	b.worked = { ...m.buildingKind( kind ).work };
-	// (nobody heard of its placing)
+	// nobody heard of its placing
 	for ( const v of sim.state.villagers ) v.recent = [];
 	return b;
 
@@ -274,7 +265,7 @@ const parts = {
 			other.state.piles.push( { id: 'pile9', ...cellNear( other, p, m.SIGHT + 20 ), items: { coconut: 5 } } );
 			assert.ok( gap( chest, p ) > m.SIGHT, 'the chest stands out of its sight' );
 			assert.equal( allOf( m, other, w ), bare, 'it perceives and reads the same whatever was put where it has not been' );
-			// (a mark is known to all, and where it is, only by what it knows)
+			// a mark is known to all, and where it is, only by what it knows
 			const mark = ( game_, who ) => {
 
 				assert.equal( m.mark( game_, pine.id ), null );
@@ -294,8 +285,8 @@ const parts = {
 			w.recent = [];
 			other.emit( { kind: 'finished', tick: other.state.systems.clock.tick, who: w.id, does: 'approach', args: { place: mine.id }, outcome: 'done', since: 0 } );
 			assert.deepEqual( w.recent[ 0 ].event.names?.[ mine.id ], { kind: 'chest' }, 'a building it has not seen has no part in the numbering of what it hears of' );
-			// the nearest of a kind is none it has not seen, though it is nearer: from ground with no rock
-			// in sight, the nearest of it not one of those seen from beside the first
+			// from ground with no rock in sight, the nearest of it not one of those seen from
+			// beside the first
 			const back = game( m, 1, { language } ), [ x ] = back.state.villagers, rocks = back.resources.list.filter( ( r ) => r.kind === 'stone' && m.reachable( back, r ) );
 			wakeAt( m, back, x, cellNear( back, rocks[ 0 ], 3 ) );
 			const knew = knownOf( m, back, x ), nearestTo = ( p_ ) => rocks.reduce( ( a, b ) => gap( b, p_ ) < gap( a, p_ ) ? b : a );
@@ -331,8 +322,8 @@ const parts = {
 
 		}
 		assert.ok( went > 10, `the check walks to the sea from all over (${ went })` );
-		// what lies on the ground: the nearest it knows, not the nearest there is; and a building it
-		// has not seen tells where nothing is
+		// the nearest it knows, not the nearest there is; and a building it has not seen tells
+		// where nothing is
 		const other = game( m, 2, {}, inland ), [ w, x ] = other.state.villagers, p = w.pos, seen = m.perceive( other, w ).seen.flatMap( ( s ) => other.resources.get( s.place ) ?? [] ).filter( ( r ) => gap( r, p ) <= m.SIGHT ).reduce( ( a, r ) => gap( r, p ) > gap( a, p ) ? r : a );
 		const beyond = { x: p.x + ( seen.x - p.x ) * ( m.SIGHT + 8 ) / gap( seen, p ), z: p.z + ( seen.z - p.z ) * ( m.SIGHT + 8 ) / gap( seen, p ) }, chest = standing( m, other, 'chest', beyond );
 		const off = cellNear( other, p, m.SIGHT + 25 ), store = standing( m, other, 'chest', off );
@@ -388,7 +379,7 @@ const parts = {
 
 		} else Object.assign( late, { pos: { ...cellNear( sim, chest, 5 ) } } ), sim.step( 1 );
 		assert.ok( seen( late, id ), 'it knows it once in its sight, or once someone in sight stands at it' );
-		// (someone in sight standing at a building just out of it)
+		// someone in sight standing at a building just out of it
 		const edge = [ ...sim.grid.region.keys() ].filter( ( k ) => sim.grid.region[ k ] === sim.grid.main ).map( ( k ) => sim.grid.centreOf( k ) ).find( ( p ) => gap( p, chest ) > m.SIGHT && gap( p, v.pos ) <= m.SIGHT );
 		assert.ok( edge && m.atBuilding( sim.grid, chest, v.pos ), 'the check has ground in sight of the one at the chest and not of the chest' );
 		const third = sim.villager( sim.addIslander( { sex: 'male', age: 30 } ) );
@@ -423,7 +414,8 @@ const parts = {
 		for ( let turn = 0; turn < 360; turn += 5 ) {
 
 			if ( Math.abs( turn % 45 - 22.5 ) < 6 ) continue;
-			// (a map with north up, as the loading screen's: right is +x, down is +z; clockwise from north)
+			// a map with north up, as the loading screen's: right is +x, down is +z; clockwise from
+			// north
 			const a = turn * Math.PI / 180, at = { x: middle.x + 30 * Math.sin( a ), z: middle.z - 30 * Math.cos( a ) }, k = grid.indexAt( at.x, at.z );
 			if ( grid.region[ k ] !== grid.main ) continue;
 			showAround( sim );
@@ -443,7 +435,7 @@ const parts = {
 		const shore = game( m ), [ w ] = shore.state.villagers, sides = m.sidesOf( shore, w ), out = [];
 		for ( const [ n, side ] of words.entries() ) {
 
-			// (every cell of the ground there, in that eighth of the way round)
+			// every cell of the ground there, in that eighth of the way round
 			const land = [];
 			for ( let k = 0; k < grid.region.length; k ++ ) if ( shore.grid.region[ k ] === shore.grid.main ) {
 
@@ -460,7 +452,6 @@ const parts = {
 			if ( sides.has( side ) ) assert.ok( shore.grid.region[ sides.get( side ) ] === shore.grid.main && ! m.knowsCell( shore, w, sides.get( side ) ), 'a side leads to ground not seen that can be walked to' );
 
 		}
-		// on two islands, from all over: the sides are those with ground not seen that can be walked to
 		let round = 0;
 		for ( const island of [ inland, LAGOON ] ) {
 
@@ -484,7 +475,6 @@ const parts = {
 
 	'a look'( m ) {
 
-		// a look finds what it finds, each stand once
 		const lengths = [];
 		let ends = 0, struck = 0, stands = 0;
 		for ( const [ island, nth ] of [ [ inland, 0 ], [ inland, - 1 ], [ LAGOON, 0 ], [ LAGOON, - 1 ] ] ) for ( let n = 0, sim = game( m, 1, {}, island ), [ v ] = sim.state.villagers; n < 24; n ++ ) {
@@ -494,7 +484,7 @@ const parts = {
 			if ( ! side ) break;
 			const before = knownOf( m, sim, v ), had = new Set( [ ...before ].map( ( id ) => sim.resources.get( id ).kind ) ), t = sim.state.systems.clock.tick;
 			assert.deepEqual( choose( m, sim, v, `explore ${ side }` ).ok, true );
-			// (where it goes as something new to it comes in sight is where it ends)
+			// where it goes as something new to it comes in sight is where it ends
 			let goal = null, last, end;
 			for ( let t_ = 0; ! end && t_ < 12 * HOUR; t_ ++ ) {
 
@@ -518,11 +508,11 @@ const parts = {
 
 		}
 		assert.ok( ends >= 8 && struck > 0 && stands > 0, `the check's looks find something new (${ ends }, ${ struck }, ${ stands })` );
-		// (what lies on the ground where it goes)
+		// what lies on the ground where it goes
 		const heap = game( m, 1, {}, inland ), [ h ] = heap.state.villagers, [ to, spot ] = [ ...m.sidesOf( heap, h ) ][ 0 ];
 		heap.state.piles.push( { id: 'pile9', ...heap.grid.centreOf( spot ), items: { coconut: 5 } } );
 		assert.equal( play( m, heap, h, `explore ${ to }` ).saw?.[ 'pile:coconut' ], 1, 'a look tells of what lies on the ground' );
-		// (one that goes on from stretch to stretch ends with the first once its time is over)
+		// one that goes on from stretch to stretch ends with the first once its time is over
 		const legs = ( side, late ) => {
 
 			const other = game( m, 1, {}, inland ), [ b ] = other.state.villagers, to = new Set();
@@ -560,7 +550,7 @@ const parts = {
 			return end;
 
 		};
-		// (it knows the one palm it goes to, by the ground that bears it)
+		// it knows the one palm it goes to, by the ground that bears it
 		const found = walks( input, showGround );
 		assert.ok( found.saw && Object.keys( found.saw ).length > 0, 'another walk tells of a kind it had known none of' );
 		assert.ok( ! ( 'palm' in found.saw ), 'and nothing of a kind it knew' );
@@ -664,7 +654,6 @@ const parts = {
 		assert.ok( knownOf( m, back.sim, late ).size < back.sim.resources.list.length / 2, 'someone who comes after knows what they see' );
 		back.advance( 120, 24 * 60 );
 		assert.equal( m.inspectSave( back.save( VERSION ) ).kind, 'readable', 'it plays on, saved as today\'s' );
-		// a save of today's holds what each has seen
 		const again = m.loadGame( sim.save(), input );
 		assert.deepEqual( again.state.villagers.map( ( x ) => x.known ), sim.state.villagers.map( ( x ) => x.known ), 'a save of today keeps what each has seen' );
 		return `a save of 45 carried with ${ back.sim.state.villagers.length - 1 } islanders who know it all`;

@@ -1,15 +1,12 @@
 // Keeps public/ in step with the assets a commit pins, and publishes a new version of them.
 //
-// Every binary file the page loads (textures, models, fonts, audio, baked data) is an asset, and no
-// asset goes into git: a repository that keeps every version of every binary only grows, and its
+// No asset goes into git: a repository that keeps every version of every binary only grows, and its
 // history cannot be cut back without rewriting it. The assets live in public/, git-ignored, which
 // Vite serves at the site's root and copies into dist/. Each version of the whole set is published
 // as one archive (`ponlai-assets-<version>.tar.gz`) on a GitHub release tagged `assets-<version>`,
 // the version the UTC date it was packed on (`2026.11.16`, a second that day `2026.11.16.2`).
 // assets.lock.json, committed, pins the release, the archive's size and SHA-256 and every file's,
-// so a commit names the assets it runs with and a checkout of it gets exactly those back (the
-// byte-for-byte checks compare commits). Use it to see whether public/ matches the lock, to fill
-// it, and to cut a release; tools/verify-no-binaries.mjs is the check that keeps assets out of git.
+// so a checkout of a commit gets back exactly the assets it ran with.
 //
 // Usage:
 //   node tools/repo/assets.mjs [status]
@@ -54,7 +51,6 @@
 // - Adding, changing or removing an asset cuts the next release; a published release never changes
 //   (a broken one is followed by the next, never replaced). The commit that needs the new files
 //   carries the new assets.lock.json, so every commit still builds with its own assets.
-// - The archive holds the whole set, so one release is one version of the assets.
 // - A release holds only files that may be redistributed: every third-party source is credited in
 //   CREDITS.md (title, author, source, licence) with its path in public/ before it ships.
 // - A file made by a tool from a source (the moon, the stars, the Milky Way) keeps its tool in
@@ -89,7 +85,7 @@ const PUBLIC = 'public';
 
 const sha256 = ( path ) => createHash( 'sha256' ).update( readFileSync( path ) ).digest( 'hex' );
 
-/** The files under `dir`, as sorted paths with forward slashes; dot files (.DS_Store) are skipped. */
+/** Sorted paths with forward slashes; dot files (.DS_Store) are skipped. */
 function listFiles( dir ) {
 
 	const out = [];
@@ -117,7 +113,6 @@ export function readLock( root ) {
 
 }
 
-/** public/ against the lock: the files it lacks, those whose content differs, and those it does not list. */
 export function assetStatus( root, lock = readLock( root ) ) {
 
 	const dir = join( root, PUBLIC );
@@ -136,7 +131,7 @@ export function assetStatus( root, lock = readLock( root ) ) {
 
 }
 
-/** Where downloads and packed archives are kept: git's common directory, shared by the worktrees. */
+/** Git's common directory, shared by the worktrees. */
 function cacheRoot( root ) {
 
 	try {
@@ -168,7 +163,6 @@ function hasGh() {
 
 }
 
-/** The lock's archive, downloaded once into the cache and checked against its size and hash. */
 async function fetchArchive( root, lock ) {
 
 	const dir = join( cacheRoot( root ), lock.release );
@@ -196,7 +190,6 @@ async function fetchArchive( root, lock ) {
 
 }
 
-/** The release's files, unpacked once beside its archive. */
 async function unpacked( root, lock ) {
 
 	const archive = await fetchArchive( root, lock );
@@ -214,7 +207,7 @@ async function unpacked( root, lock ) {
 
 }
 
-/** Copies the lock's files into public/: the missing ones, and with `force` the changed ones too. */
+/** The missing files, and with `force` the changed ones too. */
 export async function pullAssets( root, { force = false } = {} ) {
 
 	const lock = readLock( root );
@@ -241,8 +234,7 @@ export async function pullAssets( root, { force = false } = {} ) {
 
 }
 
-/** For the dev server and the build: pulls what public/ lacks and reports what differs. Returns how
- * many listed files are still missing. */
+/** For the dev server and the build. Returns how many listed files are still missing. */
 export async function ensureAssets( root, logger ) {
 
 	const lock = readLock( root );
@@ -267,7 +259,6 @@ export async function ensureAssets( root, logger ) {
 
 }
 
-/** The GitHub repository the first release goes to: origin's. */
 function originRepo( root ) {
 
 	const url = execFileSync( 'git', [ 'remote', 'get-url', 'origin' ], { cwd: root, encoding: 'utf8' } ).trim();
@@ -283,14 +274,11 @@ const needGh = () => {
 
 };
 
-/** A release named by its date (`assets-2026.11.16`), not by the number the first ones carried. */
 const DATED = /^assets-\d{4}\.\d{2}\.\d{2}(\.\d+)?$/;
 
-/** A release's version: its tag without `assets-`. */
 const versionOf = ( lock ) => lock.release.replace( /^assets-/, '' );
 
-/** The next release's version: today's UTC date, with a count past the first that day that the
- * lock or the cache holds. */
+/** Today's UTC date, with a count past the first that day that the lock or the cache holds. */
 function nextVersion( root, old ) {
 
 	const date = new Date().toISOString().slice( 0, 10 ).replaceAll( '-', '.' );
@@ -301,8 +289,7 @@ function nextVersion( root, old ) {
 
 }
 
-/** Uploads a packed release from the cache: its archive, its notes and `attach`. Never marked the
- * repository's latest release, which the project's own versions hold. */
+/** Never marked the repository's latest release, which the project's own versions hold. */
 function upload( root, lock, attach ) {
 
 	const dir = join( cacheRoot( root ), lock.release );
@@ -311,7 +298,6 @@ function upload( root, lock, attach ) {
 
 }
 
-/** Packs public/ as the next release, writes the lock and, unless `local`, publishes it. */
 export function releaseAssets( root, { notes = '', attach = [], local = false } = {} ) {
 
 	if ( local && attach.length > 0 ) throw new Error( '--attach goes with publish, not with --local' );
@@ -365,7 +351,6 @@ export function releaseAssets( root, { notes = '', attach = [], local = false } 
 
 }
 
-/** Publishes the lock's release, packed earlier with --local. */
 export function publishAssets( root, { attach = [] } = {} ) {
 
 	needGh();

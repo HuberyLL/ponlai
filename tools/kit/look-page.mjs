@@ -21,8 +21,8 @@
 // inline source map whose `sourcesContent` is the text it was compiled from, so each module is
 // fetched again and that text compared with the file: every one after the page's first load, and
 // after an edit the changed ones, before the page is loaded with them. A file is known by the URLs
-// the page requested (a module a worker imports has a URL, and a compiled copy, of its own).
-// Files of public/ are sent as they are on disk, so only their change is watched. The packages in
+// the page requested (a module a worker imports has a URL, and a compiled copy, of its own). Files
+// of public/ are sent as they are on disk, so only their change is watched. The packages in
 // node_modules are not followed.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -36,7 +36,6 @@ const PAGE = PROJECT.page;
 // how long the server gets to notice an edit (ms): file events arrive within a fraction of it
 const NOTICE = 4000;
 
-/** The server serves code that is not the code on disk. */
 export class StaleError extends Error {}
 
 const INLINE_MAP = 'sourceMappingURL=data:application/json;base64,';
@@ -52,7 +51,7 @@ export class ServedSources {
 
 	}
 
-	/** Notes a URL the page requested; `module`: the server answered it with a script. */
+	/** `module`: the server answered it with a script. */
 	see( address, module ) {
 
 		const url = new URL( address );
@@ -64,7 +63,7 @@ export class ServedSources {
 		const file = places.find( ( f ) => existsSync( f ) && statSync( f ).isFile() );
 		if ( ! file ) return;
 		if ( ! this.files.has( file ) ) this.files.set( file, { urls: new Set(), module, mark: this.markOf( file ), proven: false } );
-		// (the time stamp the server adds to a module it reloaded is not part of its name)
+		// the time stamp the server adds to a module it reloaded is not part of its name
 		url.searchParams.delete( 't' );
 		if ( module ) this.files.get( file ).urls.add( url.href.replace( /=(?=&|$)/g, '' ) );
 
@@ -88,10 +87,9 @@ export class ServedSources {
 
 	}
 
-	/** The files the page has requested that no `prove` has compared yet. */
 	unproven() { return [ ...this.files.keys() ].filter( ( file ) => ! this.files.get( file ).proven ); }
 
-	/** Takes the files' present state as the page's (before a load); a deleted file is forgotten. */
+	/** Takes the files' present state as the page's, before a load; a deleted file is forgotten. */
 	mark() {
 
 		for ( const [ file, entry ] of this.files ) {
@@ -103,8 +101,8 @@ export class ServedSources {
 
 	}
 
-	/** The served copies of `files` that are not the file on disk: [ { file, why } ]. Throws with the
-	 * server's message when it cannot compile one. */
+	/** Those that are not the file on disk: [ { file, why } ]. Throws with the server's message when
+	 * it cannot compile one. */
 	async stale( files ) {
 
 		const out = [], queue = files.filter( ( f ) => this.files.get( f )?.module && existsSync( f ) ).flatMap( ( f ) => [ ...this.files.get( f ).urls ].map( ( url ) => ( { file: f, url } ) ) );
@@ -114,8 +112,8 @@ export class ServedSources {
 
 				const { file, url } = queue.shift();
 				let response, text;
-				// (as the browser asks for it: a plain request may be answered with another form of the file;
-				// a server that is just starting refuses the first ones)
+				// as the browser asks for it: a plain request may be answered with another form of
+				// the file; a server that is just starting refuses the first ones
 				try { response = await fetch( url, { headers: { accept: '*/*', 'sec-fetch-dest': 'script' } } ); text = await response.text(); } catch { out.push( { file, why: 'the server does not answer' } ); continue; }
 				if ( ! response.ok ) throw new Error( `${ this.name( file ) } does not compile:\n${ serverMessage( text ) }` );
 				const why = await mismatch( file, text );
@@ -128,7 +126,7 @@ export class ServedSources {
 
 	}
 
-	/** Waits until the server serves `files` as they are on disk; throws StaleError past NOTICE ms. */
+	/** Throws StaleError past NOTICE ms. */
 	async prove( files ) {
 
 		const deadline = Date.now() + NOTICE;
@@ -172,7 +170,7 @@ async function mismatch( file, text ) {
 
 }
 
-/** What a dev server's error page says: its message and the place. */
+/** The message and the place in a dev server's error page. */
 function serverMessage( text ) {
 
 	const m = /const error = (\{.*\})/.exec( text );
@@ -233,11 +231,10 @@ export class LookPage {
 
 	}
 
-	/** Starts a new record of the page's errors. */
 	begin() { this.errors = []; }
 
-	/** Loads `query` afresh and runs the view's `js`; returns { ms, worldMs, generated }: the time it
-	 * took without the wait for a slot, the world's share, whether the world was generated. */
+	/** Returns { ms, worldMs, generated }: the time it took without the wait for a slot, the world's
+	 * share, whether the world was generated. */
 	async load( query, js ) {
 
 		this.loaded = false;
@@ -252,7 +249,7 @@ export class LookPage {
 			// a start that failed says so at once, not when the wait for its parts runs out
 			if ( PAGE.failed ) page.waitForSelector( PAGE.failed, { state: 'attached', timeout: this.timeout * 5 } )
 				.then( () => this.fail?.( new Error( `the page did not start:\n${ this.errors.join( '\n' ) }` ) ), () => {} );
-			// (the loading screen goes at once: its fade, a second, shows nothing the pictures use)
+			// the loading screen goes at once: its fade, a second, shows nothing the pictures use
 			await orFail( page.addStyleTag( { content: `#${ PAGE.loading } { transition: none !important; }` } ) );
 			await orFail( page.waitForFunction( ( n ) => window[ n.world ]?.ready || ( ! window[ n.world ] && window[ n.gpuGate ]?.asked ), PAGE, { timeout: this.timeout * 5, polling: 50 } ) );
 			const worldMs = Date.now() - started;
@@ -260,7 +257,6 @@ export class LookPage {
 			await page.evaluate( ( n ) => window[ n.gpuGate ]?.open(), PAGE );
 			await orFail( page.waitForFunction( ( n ) => window[ n.handle ] && window[ n.diagnostics ], PAGE ) );
 			await orFail( runInPage( page, js, { timeout: this.timeout } ) );
-			// up: the first frames drawn and the loading screen gone
 			await orFail( waitForScene( page, { frames: STABLE.min, timeout: this.timeout } ) );
 			const chunks = await page.evaluate( ( n ) => window[ n.load ]?.timeline?.()?.filter( ( e ) => e.kind === 'chunks' ).pop()?.what ?? null, PAGE );
 			this.loaded = true;
@@ -278,9 +274,10 @@ export class LookPage {
 		if ( ! rule || ! names.every( ( name ) => rule.file.test( name ) ) ) return false;
 		await this.slot();
 		this.sources.mark();
-		// (one that fails leaves the page to a fresh load)
+		// one that fails leaves the page to a fresh load
 		this.loaded = false;
-		// (the server names the edited files anew in what imports them; the module itself is asked for anew here)
+		// the server names the edited files anew in what imports them; the module itself is asked
+		// for anew here
 		await this.page.evaluate( async ( { modules, handle, call, stamp } ) => {
 
 			for ( const module of modules ) window[ handle ][ call ]( await import( `/${ module }?t=${ stamp }` ) );
@@ -291,7 +288,7 @@ export class LookPage {
 
 	}
 
-	/** Moves the loaded page to `query` by the exact scene jump and runs the view's `js`. */
+	/** Goes to `query` by the exact scene jump, then runs the view's `js`. */
 	async jump( query, js ) {
 
 		const from = await this.page.evaluate( async ( { q, handle } ) => {
@@ -307,11 +304,10 @@ export class LookPage {
 
 	}
 
-	/** The page's tunable numbers. */
 	tunables() { return this.page.evaluate( ( n ) => window[ n ].tune?.list() ?? [], PAGE.handle ); }
 
-	/** Sets the page's tunable numbers to their defaults but for `values`, without a reload; returns
-	 * the combinations the page says it cannot use. */
+	/** Every other number goes to its default; no reload. Returns the combinations the page says it
+	 * cannot use. */
 	async tune( values ) {
 
 		const invalid = await this.page.evaluate( ( { values, handle } ) => {
@@ -326,8 +322,7 @@ export class LookPage {
 
 	}
 
-	/** Waits until the frame is final and returns its PNG and the view's crop anchors; the frame loop
-	 * is left stopped. */
+	/** Its PNG once the frame is final, and the view's crop anchors; the frame loop is left stopped. */
 	async shoot() {
 
 		const { page, timeout } = this;
@@ -339,8 +334,9 @@ export class LookPage {
 			return ! t || t.restTarget === 0 || ( t.converged && t.restEpoch === window[ n.handle ].taa.epoch.value );
 
 		}, PAGE, { polling: 100 } );
-		// (a page that says when it is settled draws the same frame from then on: docs/reference/test-mode.md;
-		// comparing its images as well takes a third of a view's time and changes no pixel)
+		// a page that says when it is settled draws the same frame from then on
+		// (docs/reference/test-mode.md); comparing its images as well takes a third of a view's
+		// time and changes no pixel
 		const { settled } = await waitForSettled( page, { timeout } );
 		const ready = settled ? await stopLoop( page ) : await waitForStable( page, { ...STABLE, timeout } );
 		const capturer = await pngCapturer( page, { timeout } );
@@ -353,7 +349,7 @@ export class LookPage {
 
 	}
 
-	/** Leaves the page drawing nothing: its loop stopped, or the page blank when it cannot be. */
+	/** Its loop stopped, or the page blank when it cannot be. */
 	async rest() {
 
 		if ( this.loaded ) try { await stopLoop( this.page ); return; } catch { /* blank, below */ }

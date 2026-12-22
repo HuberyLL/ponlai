@@ -2,9 +2,9 @@
 //
 // It answers how an anti-aliasing mode compares with the ground truth, on the rest images and
 // stepped clips of a plan, measured at one commit. The ground truth (capture-clip's `--aa gt`) is
-// the commit's reference, captured once and shared by every label; each label's run captures and
-// measures only its own mode. Captures go through tools/kit/parity/capture-clip.mjs, metrics
-// through tools/kit/clip-metrics.py; tools/kit/gates.py and tools/kit/table.py read the result.
+// captured once and shared by every label; each label's run captures and measures only its own
+// mode. Captures go through tools/kit/parity/capture-clip.mjs, metrics through
+// tools/kit/clip-metrics.py; tools/kit/gates.py and tools/kit/table.py read the result.
 //
 // Usage:
 //   node tools/kit/parity/baseline.mjs --url <preview> --sha <sha> [options]
@@ -52,15 +52,14 @@
 //   <label>/<tier>/...                    the label's side, the same way (crops, clip.json, metrics/)
 //   <label>/metrics.json                  every entry's metrics against the ground truth
 //
-// The ground truth's entries are references of the commit in the store (tools/kit/reference.mjs,
-// each entry with its own manifest): reused when they match, waited for while another process
-// captures them, else captured, saying why. They are captured from the commit's own preview only:
-// --url without --label, --ref-url with it; a label's run without --ref-url reports the missing
-// ones and skips their entries. --capture-only without a URL only reuses or waits for them.
+// The ground truth's entries are references of the commit in the store, each with its own manifest:
+// reused when they match, waited for while another process captures them, else captured, saying
+// why. They are captured from the commit's own preview only: --url without --label, --ref-url with
+// it; a label's run without --ref-url reports the missing ones and skips their entries.
+// --capture-only without a URL only reuses or waits for them.
 //
 // High's ground truth of each entry picks its own crop anchors; the other tiers' ground truth and
 // every label take them (capture-clip `--anchors-from`), so every side frames the same subjects.
-// aa=gt renders every tier, so each tier is measured against its own ground truth.
 //
 // --carry-from A clones a missing or stale ground-truth entry from commit A's store when
 // tools/kit/parity/carry.mjs finds nothing between A and this sha that could change it, and A's
@@ -110,7 +109,7 @@ const TOOLS = path.join( ROOT, 'tools' );
 const { VIEWS, viewNames, expandViews } = viewTable;
 const { CLIPS, CLIP_GROUPS, clipNames, gtSampling } = clipTable;
 
-// the entries per tier: { tier: { rest: [ view ], full: [ view ], clips: [ [ clip, view | null ] ] } }
+// per tier: { tier: { rest: [ view ], full: [ view ], clips: [ [ clip, view | null ] ] } }
 const PLAN = clipTable.BASELINE_PLAN;
 
 // ------------------------------------------------------------------ options
@@ -118,7 +117,7 @@ const PLAN = clipTable.BASELINE_PLAN;
 const FLAGS = new Set( [ 'metrics-only', 'capture-only', 'skip-existing', 'recapture-reference', 'verbose', 'carry-recheck' ] );
 const KNOWN = [ 'url', 'ref-url', 'sha', 'root', 'label', 'aa', 'tiers', 'only', 'views', 'clips', 'jobs', 'thresholds', 'runs', 'task', 'size', 'q', 'carry-from', 'carry-url', ...FLAGS ];
 
-// the ground truth's folder under <root>/<sha>/, and the modes a label can measure against it
+// the modes a label can measure against the ground truth
 const GT = 'gt';
 const MODES = [ 'off', 'taa' ];
 
@@ -138,7 +137,7 @@ function parse( argv ) {
 
 }
 
-/** The entries of the plan for the options: { tier, kind, name, clip, view, key, dir }. */
+/** The plan's entries for the options: { tier, kind, name, clip, view, key, dir }. */
 export function entries( o ) {
 
 	const tiers = ( o.tiers ?? PROJECT.quality ).split( ',' );
@@ -147,7 +146,6 @@ export function entries( o ) {
 	const clipItems = o.clips ? o.clips.split( ',' ).filter( Boolean ) : null;
 	const named = clipItems ? clipItems.filter( ( c ) => ! CLIP_GROUPS.includes( c ) ) : null;
 	const clips = clipItems ? new Set( [ ...named, ...clipItems.filter( ( c ) => CLIP_GROUPS.includes( c ) ).flatMap( ( g ) => clipNames( g ) ) ] ) : null;
-	// the views table's `special` views, run only when asked for
 	const parked = new Set( viewNames( 'special' ) );
 	const out = [];
 	for ( const tier of tiers ) {
@@ -167,8 +165,7 @@ export function entries( o ) {
 			out.push( { tier, kind: 'clip', name, clip, view: view ?? CLIPS[ clip ].view, full: false, key: `${ tier }/clip/${ name }` } );
 
 		}
-		// clips named with --clips beyond the gates' (a task's own clip, such as drs-steps): its
-		// ground truth is a reference of the merge-base like the gates'
+		// clips named with --clips beyond the plan's (a task's own clip, such as drs-steps)
 		if ( o.only !== 'rest' && named ) for ( const name of named ) {
 
 			if ( out.some( ( e ) => e.tier === tier && e.kind === 'clip' && ( e.name === name || e.clip === name ) ) ) continue;
@@ -220,7 +217,7 @@ async function pool( jobs, n, fn ) {
 
 // ------------------------------------------------------------------ capture
 
-// reference entries the run could not use (stale, missing, failed): metrics skip them
+// stale, missing or failed reference entries: metrics skip them
 const unusable = new Map();
 
 async function capture( o, list, root ) {
@@ -229,15 +226,13 @@ async function capture( o, list, root ) {
 	const size = o.size ?? '1728x1117@2';
 	const common = [ ...( o.size ? [ '--size', o.size ] : [] ), ...( o.q ? [ '--q', o.q ] : [] ),
 		...( o.runs ? [ '--runs', o.runs ] : [] ), ...( o.task ? [ '--task', o.task ] : [] ) ];
-	// where the ground truth is captured from: it is the merge-base's, so --url without a label or
-	// --ref-url, never a test build's
+	// never a test build's: it is the reference commit's ground truth
 	const refUrl = o[ 'ref-url' ] ?? ( label ? null : o.url );
 	let served = null;
 	const checkRefServed = () => { served ??= checkServed( refUrl, o.sha ); };
 	const clipArgs = ( url, side, e, mode, dir, extra ) => [ path.join( HERE, 'capture-clip.mjs' ), `${ side }-${ e.tier }-${ e.name }`, '--url', url, ...common,
 		'--clip', e.clip, '--view', e.view, '--quality', e.tier, '--aa', mode, '--out', dir, ...( e.full ? [ '--full', '0' ] : [] ), ...extra ];
-	// every entry's ground truth (high's with its own anchors, the other tiers' with high's) and,
-	// with a label, the side under test with high's ground-truth anchors
+	// high's ground truth with its own anchors, every other side with high's
 	const jobs = [];
 	for ( const e of list ) {
 
@@ -246,7 +241,7 @@ async function capture( o, list, root ) {
 		if ( label ) jobs.push( { e, side: label, mode: aa, dir: entryDir( root, label, e ), needs: highAnchors } );
 
 	}
-	// carry-over from an earlier commit: decided once for the run's reference entries
+	// the carry-over is decided once for the run's reference entries
 	let carry = null;
 	if ( o[ 'carry-from' ] && ! o[ 'recapture-reference' ] ) {
 
@@ -254,8 +249,7 @@ async function capture( o, list, root ) {
 			url: refUrl, fromUrl: o[ 'carry-url' ], size: o.size, q: o.q, jobs: o.jobs, recheck: o[ 'carry-recheck' ] } );
 
 	}
-	// a reference entry that is not stored, may not carry and has no URL to capture it from fails
-	// its job only after every other capture: fail the run here instead, before any capture
+	// such an entry would fail its job only after every other capture: fail the run here instead
 	if ( carry ) {
 
 		const missing = jobs.filter( ( j ) => j.store && ! refUrl && ! existsSync( path.join( j.dir, 'complete.json' ) ) )
@@ -270,8 +264,8 @@ async function capture( o, list, root ) {
 
 	}
 	const done = [];
-	// a job whose anchors another job of this run writes (a lower tier's, high's of the same view)
-	// waits for it; the queue puts high first, so the writer has started by then
+	// a job whose anchors another job of this run writes waits for it; the queue puts high first,
+	// so the writer has started by then
 	const writers = new Map();
 	for ( const j of jobs ) {
 
@@ -304,7 +298,6 @@ async function capture( o, list, root ) {
 		const t0 = Date.now();
 		if ( j.store ) {
 
-			// a reference entry (reference.mjs): reused, waited for, or captured from the reference's URL
 			const extra = [ ...( j.sampling.every > 1 ? [ '--every', String( j.sampling.every ) ] : [] ),
 				...( j.sampling.dense.length ? [ '--dense', j.sampling.dense.map( ( r ) => r.join( '-' ) ).join( ',' ) ] : [] ),
 				...( j.needs ? [ '--anchors-from', j.needs ] : [] ) ];
@@ -349,7 +342,7 @@ async function capture( o, list, root ) {
 		finish( { ...j, code: r.code } );
 
 	};
-	// high's ground truth first: every other job takes its anchors, and waits for it while it runs
+	// every other job takes its anchors
 	const first = ( j ) => j.side === GT && j.e.tier === PROJECT.quality ? 0 : 1;
 	await pool( jobs.sort( ( a, b ) => first( a ) - first( b ) ), Number( o.jobs ?? 2 ), one );
 	return done;
@@ -384,8 +377,7 @@ async function metrics( o, list, root ) {
 		const testClip = JSON.parse( await readFile( path.join( test, 'clip.json' ), 'utf8' ) );
 		const logged = testClip.errors ?? [];
 		const consoleErrors = logged.filter( ( l ) => /^(error|pageerror):/.test( l ) || /validation|GPUValidationError/i.test( l ) );
-		// upscaled: the render is smaller than the canvas (FSR 1, EASU or TAA bring it up), which
-		// sets the alignment bound (aggregates)
+		// the render is smaller than the canvas, which sets the alignment bound (aggregates)
 		const vp = testClip.viewport, render = testClip.boxes?.[ 0 ]?.render;
 		const upscaled = vp && render ? render[ 0 ] < Math.round( vp.width * vp.deviceScaleFactor ) : null;
 		out.entries[ e.key ] = { tier: e.tier, kind: e.kind, clip: e.clip, view: e.view, metric: m.metric, gates: m.gates ?? null, console: consoleErrors, upscaled,
@@ -409,11 +401,9 @@ function cropNames( dir ) {
 }
 
 
-/** Aggregate gates over entries (thresholds.json `aggregates`, the header): a share of views whose
- * metric is within a bound, or (`medianVector`) the length of the median signed shift (per component) over every named crop
- * of the entries against a bound, `maxNative` when no entry is upscaled, else `max`: a jitter or
- * reprojection bias moves every crop the same way, while an upscaler's content-dependent offsets
- * (up to half a pixel on single crops of the lower tiers) do not move the median. */
+/** The rules are in the header (Thresholds). `medianVector`: a jitter or reprojection bias moves
+ * every crop the same way, while an upscaler's content-dependent offsets (up to half a pixel on
+ * single crops of the lower tiers) do not move the median. */
 function aggregates( thresholds, result ) {
 
 	const out = [];
@@ -484,7 +474,7 @@ async function logRun( o, started, captures, failed, out, what, contended ) {
 async function main() {
 
 	const o = parse( process.argv.slice( 2 ) );
-	// (--capture-only without --url only reuses or waits for the ground truth)
+	// --capture-only without --url only reuses or waits for the ground truth
 	if ( ! o.sha || ( o.label && ! o.url && ! o[ 'metrics-only' ] ) || ( ! o.label && ! o.url && ! o[ 'capture-only' ] ) ) {
 
 		console.error( 'usage: baseline.mjs --url U --sha SHA [--label L] [options] (see the file header)' );
@@ -502,8 +492,7 @@ async function main() {
 	if ( ! list.length ) throw new Error( 'nothing to do: no entry matches --tiers, --views, --clips and --only' );
 	for ( const e of list ) if ( ! VIEWS[ e.view ] ) throw new Error( `unknown view ${ e.view }` );
 	const started = Date.now();
-	// contended: the GPU busy before the captures start (their own load would count later); a
-	// metrics-only run uses no GPU
+	// the GPU busy before the captures start: their own load would count later
 	let contended = 'n';
 	if ( ! o[ 'metrics-only' ] ) {
 
@@ -528,8 +517,7 @@ async function main() {
 	const thresholds = o.thresholds ? JSON.parse( await readFile( o.thresholds, 'utf8' ) ) : null;
 	const result = await metrics( o, list, root );
 	result.wall = { captureMinutes, metricsMinutes: ( Date.now() - t1 ) / 60000, captures: captured.length, failedCaptures: captured.filter( ( c ) => c.code ).map( ( c ) => `${ c.side } ${ c.e.key }` ) };
-	// a partial run (some views or clips) merges into the existing file: the entries and failures it
-	// did not measure stay, those it measured are replaced
+	// a partial run: the entries and failures it did not measure stay
 	const file = path.join( root, o.label, 'metrics.json' );
 	if ( existsSync( file ) && ( o.views || o.clips || o.only || o.tiers ) ) {
 
@@ -541,7 +529,7 @@ async function main() {
 
 	}
 	result.entries = Object.fromEntries( Object.entries( result.entries ).sort( ( [ a ], [ b ] ) => a < b ? - 1 : 1 ) );
-	// the aggregates over every entry of the file, merged ones included
+	// over the merged entries too
 	result.aggregates = aggregates( thresholds, result );
 	await mkdir( path.dirname( file ), { recursive: true } );
 	await writeFile( file, JSON.stringify( result, null, 1 ) );

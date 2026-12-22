@@ -6,7 +6,7 @@
 // third-party code carries that code's copyright and licence as SPDX-FileCopyrightText and
 // SPDX-License-Identifier tags inside its /*! */ notice (the notice the build keeps in the bundle).
 // The bulk entry aggregates with them, so `reuse lint` alone passes a notice whose tags were
-// dropped; the second check here fails it. It is part of `npm run check`.
+// dropped; the second check here fails it.
 //
 // Usage:
 //   node tools/repo/verify-licences.mjs
@@ -53,7 +53,6 @@ for ( const a of process.argv.slice( 2 ) ) {
 
 const failures = [];
 
-// 1. The REUSE tool, from uv's cache; fetched once when the cache does not hold it.
 const uvx = ( offline, args, stdio ) => spawnSync( 'uvx', [ ...( offline ? [ '--offline' ] : [] ), ...REUSE, ...args ], { cwd: ROOT, encoding: 'utf8', stdio } );
 let probe = uvx( true, [ '--version' ], 'pipe' );
 if ( probe.error ) {
@@ -78,7 +77,6 @@ const lint = uvx( true, [ 'lint', '--lines' ], 'pipe' );
 const lintOut = ( lint.stdout + lint.stderr ).trim();
 if ( lint.status !== 0 ) failures.push( `reuse lint failed:\n${ lintOut }` );
 
-// 2. The notices' tags.
 const tracked = execFileSync( 'git', [ 'ls-files', '-z' ], { cwd: ROOT, encoding: 'utf8' } ).split( '\0' ).filter( ( f ) => CODE.test( f ) );
 let notices = 0;
 for ( const file of tracked ) {

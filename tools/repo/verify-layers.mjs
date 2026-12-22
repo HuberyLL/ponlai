@@ -1,37 +1,32 @@
 // Checks the direction of the imports between the code's layers and the other rules of the layers.
 //
-// It also checks that a package is imported only through its entry points, that the world's chunk
-// worker and the headless entry points import only plain code, that the render pipeline and the
-// island keep off browser globals, which files write another module's state and that each layer
-// names only the userData keys declared for it. Run it after adding a file or an import across
-// folders, or a userData key; it is part of `npm run check`. tools/repo/verify-entry-points.mjs
-// checks how the entry points themselves load.
+// Run it after adding a file or an import across folders, or a userData key; it is part of `npm run
+// check`. tools/repo/verify-entry-points.mjs checks how the entry points themselves load.
 //
 // Usage:
 //   node tools/repo/verify-layers.mjs
 //
 // Options: none.
 //
-// The layers, lowest first: render (light, sky, weather, sea, the frame's passes, the generic
-// materials and vegetation machinery, the quality tiers), island (this island's generation, its
-// materials, plants, camera, characters, creatures), game (the page at `/`: everything but the art-review scene)
-// and app (the app's entry, which assembles the others). A file may import its own layer and the
-// layers below it, never one above: a lower layer defines an interface and the higher one fills it.
-// A file's folder is its layer: the three lower layers are packages, each a folder of `packages/`
-// (`packages/render/`, `packages/island/`, `packages/game/`), and the app layer is `app/`. Each
-// package offers two entry points (`tools/repo/layers.json`, `entryPoints`), files of re-exports
-// only. The main entry point is for the app (render/index.ts, island/index.ts, game/index.ts). The
-// headless entry point is for the code that loads without three.js, in the chunk worker and in
-// node (render/data.ts, island/land.ts, game/sim/index.ts). The render pipeline has a third, its
-// setup entry point (render/setup.ts): what the app needs before the render pipeline's other
-// modules load (the settings, the look, the quality tiers and the render scale they set). It loads
-// in node too. Its fourth is its weather entry point (render/weather.ts: the weather's chain the
-// game's rules run), headless too, apart from render/data.ts so the chunk worker does not load it.
-// Its fifth is its browser entry point (render/browser.ts): the host a running scene takes from a
-// browser page, which only the app layer imports. The game has a third too, its front-end entry point (game/front.ts: the loading screen the app shows before the
-// game loads), a browser-side entry point checked as a main one. The modules
-// the app loads on demand are lazy entry points (`lazy`): the main entry points leave them out, so
-// they keep chunks of their own.
+// The layers, lowest first: render, island, game and app; a file's folder is its layer
+// (`packages/render/`, `packages/island/`, `packages/game/`, `app/`). A file may import its own
+// layer and the layers below it, never one above: a lower layer defines an interface and the higher
+// one fills it.
+//
+// Each package offers entry points (`tools/repo/layers.json`, `entryPoints`), files of re-exports
+// only, by side:
+// - main: for the app.
+// - headless: for the code that loads without three.js, in the chunk worker and in node.
+// - setup (the render pipeline's): what the app needs before the pipeline's other modules load (the
+//   settings, the look, the quality tiers and the render scale they set).
+// - weather (the render pipeline's): the weather's chain the game's rules run, apart from the
+//   headless one so the chunk worker does not load it.
+// - browser (the render pipeline's): the host a running scene takes from a browser page, which only
+//   the app layer imports.
+// - front (the game's): the loading screen the app shows before the game loads, checked as a main
+//   one.
+// The modules the app loads on demand are lazy entry points (`lazy`): the main entry points leave
+// them out, so they keep chunks of their own.
 //
 // Guarantees, each a failure (exit 1) when broken:
 // - Every code file under `packages/` (.ts, .mts, .js, .mjs) is in the folder of one of the three
@@ -51,20 +46,17 @@
 //   or a dynamic import that names it (a namespace import takes them all). A lazy entry point that
 //   is not one of its package's entry points is a module of the package as well, and its names
 //   need only some other file that takes them. No name is exported by two entry points.
-//   tools/repo/verify-entry-points.mjs tests the entry points themselves: the headless and setup
-//   ones load in node, and the main ones neither await nor read browser globals at load.
 // - The test scenes: a file under `app/scenes/` (the scene page and the scenes it shows) imports
 //   only the render pipeline's entry points, its lazy entry points and the files beside it, by any
 //   kind of import: a scene is built from the render pipeline alone, and the island's numbers reach
 //   the scene page only through its entry (app/ScenesBoot.ts).
-// - Each headless entry point, the setup and weather entry points and every file they load (static imports and
+// - The entry points but the main and front ones, and every file they load (static imports and
 //   re-exports, `import type` left out) import relative paths only: no package, three.js least of
 //   all, so node and a worker load them as they are.
 // - The chunk worker (packages/island/world/chunkWorker.ts) and everything it imports, followed
 //   through relative imports, imports no package except the files
-//   tools/repo/vite-world-generator.mjs hashes: the same walk and the same exceptions as the build's world generator plugin, run here so the
-//   check fails before a build does. (Its files are hashed into the world's cache key, and a
-//   package such as three.js would not run in the worker's plain code.)
+//   tools/repo/vite-world-generator.mjs hashes: the build's world generator plugin makes the same
+//   walk, run here so the check fails before a build does.
 // - The browser-globals check: the render and island layers and the game's headless simulation
 //   (packages/game/sim/) name none of the browser globals in PAGE (the address, the browser's
 //   storage, the document, window, navigator, URLSearchParams, the frame callbacks, workers,
@@ -110,22 +102,19 @@ import { worldGeneratorSources } from './vite-world-generator.mjs';
 import { ROOT } from '../kit/root.mjs';
 
 const SRC = ROOT;
-// the folders the layered code lives in, from the repository's root
 const CODE_ROOTS = [ 'packages', 'app' ];
 const outside = ( file ) => ! CODE_ROOTS.some( ( root ) => file.startsWith( `${ root }/` ) );
 const TABLE = path.join( ROOT, 'tools', 'repo', 'layers.json' );
 const RANK = { render: 0, island: 1, game: 2, app: 3 };
 const CODE = /\.(ts|mts|js|mjs)$/;
 
-// Upward imports not yet turned round, as 'from -> to' (paths from the repository's root). Remove
-// an entry with the change that removes its import; never add one.
+// As 'from -> to' (paths from the repository's root). Remove an entry with the change that removes
+// its import; never add one.
 const KNOWN = [];
 
-// The browser globals the lower layers must not name.
 const PAGE = [ 'location', 'localStorage', 'sessionStorage', 'document', 'window', 'navigator', 'URLSearchParams', 'requestAnimationFrame', 'cancelAnimationFrame', 'Worker', 'indexedDB', 'fetch' ];
-// The one file of each need the render pipeline and the island have of the browser, and the names
-// it may use. Workers start in the module that names their script: the build bundles a worker only
-// from a literal `new Worker( new URL( ... ) )`, so each layer's workers start in their own file.
+// Workers start in the module that names their script: the build bundles a worker only from a
+// literal `new Worker( new URL( ... ) )`, so each layer's workers start in their own file.
 const PAGE_NEEDS = {
 	'packages/render/post/FramePacer.ts': { need: 'frame pacing', names: [ 'requestAnimationFrame', 'cancelAnimationFrame' ] },
 	'packages/island/world/WorldChunks.ts': { need: 'the world\'s workers', names: [ 'Worker', 'navigator' ] },
@@ -139,9 +128,8 @@ const PAGE_NEEDS = {
 	'packages/render/assemble/BrowserHost.ts': { need: 'a running scene\'s host in a browser page', names: [ 'window', 'document', 'navigator' ] },
 };
 
-// Module state written from another file, as 'owner file:variable' -> the files that write it
-// (paths from the repository's root). Remove a writer, or the entry, with the change that ends its
-// writes; never add one.
+// As 'owner file:variable' -> the files that write it (paths from the repository's root). Remove a
+// writer, or the entry, with the change that ends its writes; never add one.
 const STATE = {
 	'packages/render/debug/DebugFlags.ts:debugFlags': [ 'packages/render/post/SubmitBatch.ts', 'packages/render/vegetation/VegetationPrepass.ts' ],
 	'packages/render/lighting/AmbientGrade.ts:ambient': [ 'packages/render/lighting/AmbientRelight.ts' ],
@@ -161,8 +149,8 @@ const STATE = {
 	'packages/render/vegetation/VegetationShadow.ts:shadowWindOn': [ 'packages/render/lighting/SunShadow.ts' ],
 	'packages/island/world/WorldStart.ts:worldProgress': [ 'packages/island/IslandStages.ts' ],
 };
-// The pairs of STATE whose writer sits in another layer than the state's owner, as
-// 'owner file:variable <- writer': none left.
+// The pairs of STATE whose writer sits in another layer than the state's owner, as 'owner
+// file:variable <- writer'.
 const ACROSS = [];
 
 for ( const a of process.argv.slice( 2 ) ) {
@@ -185,7 +173,7 @@ function walk( dir, out = [] ) {
 
 }
 
-/** The file a relative specifier names (from the repository's root, with '/'), or null for a package. */
+/** From the repository's root, with '/'; null for a package. */
 function resolve( from, spec ) {
 
 	if ( ! spec.startsWith( '.' ) ) return null;
@@ -195,7 +183,7 @@ function resolve( from, spec ) {
 
 }
 
-/** Each relative import of a file: its target (from the repository's root) and its specifier, as written. */
+/** The target from the repository's root, and the specifier as written. */
 function imports( file ) {
 
 	const text = readFileSync( path.join( SRC, file ), 'utf8' );
@@ -212,8 +200,8 @@ function imports( file ) {
 
 }
 
-/** Each import of a file, relative or not: its specifier and how it loads ('static', 'type' for
- * `import type` / `export type` and `import( ... )` types, 'dynamic' for `import( ... )`). */
+/** Relative or not; 'type' is `import type`, `export type` and `import( ... )` types, 'dynamic' is
+ * `import( ... )`. */
 function importKinds( file ) {
 
 	const source = ts.createSourceFile( file, readFileSync( path.join( SRC, file ), 'utf8' ), ts.ScriptTarget.Latest, true );
@@ -242,10 +230,8 @@ function importKinds( file ) {
 
 }
 
-/** The files a file loads as it loads, itself included: its static imports and re-exports that are
- * not `import type` / `export type` (those are erased), followed through relative specifiers.
- * Dynamic imports load later and are left out; `import { type X }` still loads its module and
- * counts. */
+/** The entry included. `import type` / `export type` are erased, and dynamic imports load later;
+ * `import { type X }` still loads its module and counts. */
 function loadClosure( entry ) {
 
 	const seen = new Set();
@@ -269,7 +255,6 @@ function loadClosure( entry ) {
 
 }
 
-/** TypeScript's program over the code (tsconfig.json), which the browser-globals and the state checks read. */
 function typedProgram() {
 
 	const config = ts.getParsedCommandLineOfConfigFile( path.join( ROOT, 'tsconfig.json' ), {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic: ( d ) => { throw new Error( ts.flattenDiagnosticMessageText( d.messageText, '\n' ) ); } } );
@@ -277,7 +262,6 @@ function typedProgram() {
 
 }
 
-/** Every identifier in the checked files that resolves to one of PAGE's globals. */
 function pageGlobals( table, program ) {
 
 	const checker = program.getTypeChecker();
@@ -315,10 +299,7 @@ function pageGlobals( table, program ) {
 }
 
 /**
- * The exported module-level variables another file writes, as 'file:name' -> the writers' files.
- * A write is an assignment (or ++ / --) whose target is a property chain rooted at the variable
- * (`state.field = x`, `uniforms.gain.value = x`); a method that mutates (`vector.copy( x )`) is
- * not seen.
+ * As 'file:name' -> the writers' files.
  */
 function stateWrites( program ) {
 
@@ -366,7 +347,6 @@ function stateWrites( program ) {
 
 }
 
-/** Every `userData` key named in the files under packages/ and app/, as { file, line, key }. */
 function userDataKeys( program ) {
 
 	const hits = [];
@@ -391,12 +371,11 @@ function userDataKeys( program ) {
 
 }
 
-/** Each name a file of the code takes from another file, as a map from the file it names (from
- * the repository's root) to { name: [ the files that take it ] }: the names of its `import` and `import type`
- * declarations and re-exports (the exported name, not a local alias), and of its dynamic imports
- * where the name is written at the import (`( await import( ... ) ).name`, `const { name } = await
- * import( ... )`, `import( ... ).Type` in a type). A namespace import (`import * as`) takes every
- * name and is recorded as '*'. */
+/** Each name a file of the code takes from another file, as a map from the file it names (from the
+ * repository's root) to { name: [ the files that take it ] }. A re-export counts under the exported
+ * name, not a local alias; a dynamic import where the name is written at the import (`( await
+ * import( ... ) ).name`, `const { name } = await import( ... )`, `import( ... ).Type` in a type); a
+ * namespace import takes every name and is recorded as '*'. */
 function takenNames( program ) {
 
 	const taken = new Map();
@@ -455,7 +434,6 @@ function takenNames( program ) {
 
 }
 
-/** The names a module exports, by TypeScript's checker. */
 function exportedNames( program, file ) {
 
 	const checker = program.getTypeChecker();
@@ -468,11 +446,9 @@ function exportedNames( program, file ) {
 const failures = [];
 const layers = JSON.parse( readFileSync( TABLE, 'utf8' ) );
 const files = CODE_ROOTS.flatMap( ( root ) => walk( path.join( SRC, root ) ) ).sort();
-// each file's layer, its folder: app/, or the package's folder under packages/
 const table = Object.fromEntries( files.map( ( f ) => [ f, f.startsWith( 'app/' ) ? 'app' : f.split( '/' )[ 1 ] ] ) );
 for ( const [ f, layer ] of Object.entries( table ) ) if ( ! ( layer in RANK ) || layer === 'app' && ! f.startsWith( 'app/' ) ) failures.push( `${ f }: not in the folder of a package (packages/render/, packages/island/, packages/game/)` );
 
-// the imports' direction
 const upward = new Map();
 let edges = 0;
 for ( const from of files ) {
@@ -501,7 +477,6 @@ const known = new Set( KNOWN );
 for ( const [ key, pair ] of upward ) if ( ! known.has( key ) ) failures.push( `upward import (${ pair }): ${ key }` );
 for ( const key of KNOWN ) if ( ! upward.has( key ) ) failures.push( `KNOWN lists ${ key }, which no longer imports upward: remove the entry` );
 
-// the entry points
 const entryPoints = new Map(); // file -> { layer, side: 'main' | 'headless' | 'setup' | 'browser' | 'front' }
 for ( const [ layer, sides ] of Object.entries( layers.entryPoints ) ) for ( const [ side, file ] of Object.entries( sides ) ) entryPoints.set( file, { layer, side } );
 const lazy = new Set( layers.lazy );
@@ -531,7 +506,6 @@ for ( const from of files ) {
 		if ( table[ from ] === table[ to ] || table[ to ] === 'app' ) continue;
 		across ++;
 		const entryPoint = entryPoints.get( to );
-		// the render pipeline's browser entry point (render/browser.ts) is the app layer's alone
 		if ( entryPoint?.side === 'browser' && table[ from ] !== 'app' ) failures.push( `${ from }: imports ${ to }, the browser's host, which only the app layer (app/) takes: a package is handed what it needs of the browser` );
 		if ( entryPoint || lazy.has( to ) ) continue;
 		failures.push( `${ from }: imports ${ to } across packages: import it from ${ Object.values( layers.entryPoints[ table[ to ] ] ).join( ' or ' ) }, the ${ table[ to ] } package's entry points` );
@@ -540,8 +514,7 @@ for ( const from of files ) {
 
 }
 
-// the test scenes: under app/scenes/ a file imports the render pipeline's entry points, its lazy
-// entry points and its neighbours only, whatever the kind of import
+// whatever the kind of import
 const SCENES_DIR = 'app/scenes/';
 const sceneFiles = files.filter( ( f ) => f.startsWith( SCENES_DIR ) );
 if ( sceneFiles.length === 0 ) failures.push( `test scenes: no file under ${ SCENES_DIR }` );
@@ -558,11 +531,9 @@ for ( const from of sceneFiles ) {
 
 }
 
-// the headless and setup entry points' reach: relative imports only
 const headlessFiles = new Set();
 for ( const [ file, { side } ] of entryPoints ) {
 
-	// (the game's front-end entry point loads in the browser, as a main one does)
 	if ( side === 'main' || side === 'front' ) continue;
 	for ( const f of loadClosure( file ) ) {
 
@@ -573,7 +544,6 @@ for ( const [ file, { side } ] of entryPoints ) {
 
 }
 
-// the chunk worker's imports
 let workerFiles = 0;
 try {
 
@@ -585,7 +555,6 @@ try {
 
 }
 
-// the browser-globals check
 const program = typedProgram();
 const pageHits = pageGlobals( table, program );
 for ( const [ f ] of Object.entries( PAGE_NEEDS ) ) if ( ! files.includes( f ) ) failures.push( `PAGE_NEEDS names ${ f }, which does not exist` );
@@ -596,7 +565,6 @@ for ( const { file, line, name } of pageHits ) {
 
 }
 
-// the state check
 const states = stateWrites( program );
 let statePairs = 0;
 for ( const [ key, writers ] of states ) {
@@ -630,7 +598,7 @@ let exitNameCount = 0;
 for ( const file of new Set( [ ...entryPoints.keys(), ...lazy ] ) ) {
 
 	// a lazy entry point that is not one of its package's entry points is a module of the package
-	// as well, whose names the package's own files may take too
+	// as well
 	const layer = table[ file ], module = ! entryPoints.has( file );
 	const takers = taken.get( file ) ?? new Map();
 	const takenBy = ( name ) => [ ...( takers.get( name ) ?? [] ), ...( takers.get( '*' ) ?? [] ) ].some( ( f ) => module ? f !== file : table[ f ] !== layer );
@@ -648,7 +616,6 @@ for ( const file of new Set( [ ...entryPoints.keys(), ...lazy ] ) ) {
 }
 for ( const [ name, from ] of entryPointNames ) if ( from.length > 1 ) failures.push( `${ name }: exported by ${ from.join( ' and ' ) }: a name leaves its package through one entry point` );
 
-// the userData check: the render pipeline's keys, and each upper layer's own
 const userLists = {};
 for ( const [ layer, { file, list } ] of Object.entries( layers.userData ?? {} ) ) {
 

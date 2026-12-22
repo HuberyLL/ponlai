@@ -3,9 +3,9 @@
 // It plays the simulation headless in node on the island of tools/game/game-fixture.mjs, saves it
 // and asserts what the save promises. Run it after a change to what is saved or how
 // (packages/game/save.ts, migrations.ts, Session.ts, Chronicle.ts, sim/Sim.ts's state) and after
-// a sample save is added to tools/game/saves/ (its README says when); it is part of
-// `npm run check`. The rules themselves are tools/game/verify-game.mjs, which also saves in the
-// middle of what it plays (a game with its dead, a follow, content of its own).
+// a sample save is added to tools/game/saves/ (its README says when). The rules themselves are
+// tools/game/verify-game.mjs, which also saves in the middle of what it plays (a game with its
+// dead, a follow, content of its own).
 //
 // Usage:
 //   node tools/game/verify-save.mjs
@@ -51,46 +51,11 @@
 //   the step adds; a save of the current format runs none; a chain that lacks a step, a step that
 //   throws and a format past the current one read as another format's, and a format that is not a
 //   whole number as broken; the game's own chain, whose steps are not the check's, does not read
-//   the older save. The game's own step from 28 (`weatherStep`): a save from before the weather was
-//   the rules' takes a new game's weather from its tick, its streams the game's seed's, and loads
-//   and plays on. Its step from 30: every resource whole and nothing marked; a chest begun holds
-//   the branches it is made of and is finished as the game plays on, one built and one only placed
-//   as they were. Its step from 31: nothing changes (no tree could be felled), and a pine growing
-//   back keeps its size through a save, a load and a day of play, while a size that is not a number
-//   reads as broken. Its step from 32, on a save of 32 made by hand (fish and an axe in a bag, a
-//   chest's site and piles, fish handed over, an islander fishing at the shore, a broken axe and a
-//   fish given in the record): it comes out as the save it was made from, without them, the
-//   islander standing, the piles of nothing else gone, and loads and plays on; planted faults fail
-//   it (a chain without the step, a step that keeps everything, one that drops too much). Its step
-//   from 33: the words an islander had heard and the gifts it had noticed are recent events, the
-//   game's language is named, and the rest of what decides for it is filled in as a new islander's;
-//   it loads and plays on, and planted faults fail it. Its step from 34: the player and the
-//   islanders together are called what a new game calls them. Its step from 35: what a plan put
-//   first is what it sets out to do, in that order and not begun, and what it set aside is gone.
-//   Its step from 36: a thing to do until so many are in its place keeps so many there, for good,
-//   what it had come to kept and its number of pieces dropped; each step alone, and the chain from
-//   each on to today's format, which plays on. Its step from 37: the plan goes and today's starts
-//   blank; what an islander was doing goes on only where it is one of the body's actions, with what
-//   it carried as its start, and what it could not do is kept for those alone; the reasons its mind
-//   is asked are the player's words and its own wish; its own words in its recent events are what
-//   it meant to say; it loads and plays on, and a chain without the step is caught. Its step from
-//   38: the chat of everyone starts empty, named as a new game names the island; the lines being
-//   said and the words heard and meant are gone, an intent planned gets blank words, the minds wait
-//   in the order of the roll, the rest as it was; it loads and plays on, and a step that changes
-//   nothing is caught. Its steps from 39 and from 41: what a mind wrote of itself is sentences, its
-//   aim its dream, its intent its plan; a diary and notes become its days
-//   grown old, one text with the days they are of (its step from 42); what the tools that are gone
-//   left goes from what an islander remembers and from the record; it loads and plays on, and a step that changes nothing is caught. Its step from 40: the chats and
-//   how far each islander read them go, the count of lines goes on, the player's words held are
-//   kept to those they were for, the messages of an islander's chat with the player become words
-//   said between the two and a reaction there goes; it loads and plays on, and a step that changes
-//   nothing is caught. A campfire's fuel (its `stored`) is kept through a save and a load and burns
-//   alike after. What a save over the slot keeps aside first (`backupKey`): a save carried from an
-//   older format and one this build cannot read; never one of the current format.
-//   Its step from 43: the work done on each building is shared between heavy and fine as its kind's
-//   is, one built still built, one half built finished as it plays on, and planted faults fail it.
-//   Its step from 44: everyone knows everyone's name, the dead's too, who keep the look they had, and
-//   nobody that of someone who comes after; it loads and plays on, and planted faults fail it.
+//   the older save. The game's own steps, a block of the tool each (`28 to 29`, which tells what
+//   the step carries): a save of the older format, made by hand from one of today's, comes out as
+//   the step promises, loads and plays on; planted faults fail it. What a save over the slot keeps
+//   aside first (`backupKey`): a save carried from an older format and one this build cannot read;
+//   never one of the current format.
 // - The slot's writes (`writeSlot`, on a storage of the check's with a size limit): one backup kept,
 //   the others removed; a backup that does not fit let go and the save written; a save that fits
 //   only without the backups written so; one that does not fit at all, or a storage that refuses
@@ -109,10 +74,9 @@
 //   written, both playing on as the original; no save and another format's save read as none.
 //
 // Output: on stdout a line per part with what it measured, then `verify-save: all checks passed`
-// with the count of assertions. A failed assertion prints node's assertion error on stderr.
+// with the count of assertions.
 //
-// GPU lock and browser: neither. Cost: seconds, CPU only (Node 22.18+ strips the imported
-// TypeScript).
+// GPU lock and browser: neither. Cost: seconds, CPU only.
 //
 // Exit codes: 0 every assertion holds; 1 an assertion failed, an error or an unknown option.
 import '../kit/help.mjs';
@@ -173,8 +137,7 @@ for ( const a of process.argv.slice( 2 ) ) {
 
 // ------------------------------------------------------------------ a save taken mid-action
 
-// a save taken mid-action plays on as the original: picking coconuts at the nearest palm, and
-// walking to the farthest
+// picking coconuts at the nearest palm, and walking to the farthest
 {
 
 	for ( const what of [ 'picking', 'walking' ] ) {
@@ -208,13 +171,11 @@ for ( const a of process.argv.slice( 2 ) ) {
 
 // ------------------------------------------------------------------ the save file
 
-// what the slot holds of a value (a text as it is, anything else as its JSON)
+// a text as it is, anything else as its JSON
 const slotOf = ( value ) => inspectSave( typeof value === 'string' || value === null ? value : JSON.stringify( value ) );
 
-// the save file: the simulation and its record (Chronicle) read back as written; a record restored
-// and hearing the same events keeps the entries the original keeps, a loaded game noting nothing
-// again (it has emitted nothing yet) and a landing not noted again on a game resumed at its start; a
-// save of another format refused
+// a loaded game notes nothing again (it has emitted nothing yet), nor does a game resumed at its
+// start note a landing again
 {
 
 	// the page's frames: the session runs a minute, then the record looks (the sky by the day)
@@ -236,7 +197,7 @@ const slotOf = ( value ) => inspectSave( typeof value === 'string' || value === 
 	assert.equal( session.speak( 'words', 'all' ), null );
 	const hungry = sim.state.villagers[ 0 ].id;
 	sim.setNeed( hungry, 'satiety', 5 );
-	// (the player's words come once the player is quiet a while: sim/chat.ts)
+	// the player's words come once the player is quiet a while: sim/chat.ts
 	watch( session, 240 );
 	const kinds = new Set( record.entries.map( ( e ) => e.kind ) );
 	for ( const kind of [ 'landed', 'placed', 'built', 'said', 'need' ] ) assert.ok( kinds.has( kind ), `the record holds a ${ kind } entry` );
@@ -272,8 +233,8 @@ const slotOf = ( value ) => inspectSave( typeof value === 'string' || value === 
 	assert.equal( JSON.stringify( again.record.save() ), JSON.stringify( record.save() ), 'a restored record keeps the entries the original keeps' );
 
 	// a save of this format from before the record's newer kinds and optional fields (an islander's
-	// own life: its deeds, plans and what it wrote of itself; how many times a
-	// deed was done in a row): no new format, so it is read as it is and plays on (save.ts, Rules)
+	// own life: its deeds, plans and what it wrote of itself; how many times a deed was done in a
+	// row): no new format, so it is read as it is and plays on (save.ts, Rules)
 	{
 
 		const NEWER = [ 'planned', 'wrote', 'did' ];
@@ -310,9 +271,7 @@ const slotOf = ( value ) => inspectSave( typeof value === 'string' || value === 
 
 	}
 
-	// the save names its world (the seed's text, the size, the generator's version) and holds its
-	// island's record; a session reads only a save of its own world and island: the page builds the
-	// save's island from its record before it loads it (WorldBoot.ts)
+	// the page builds the save's island from its record before it loads it (WorldBoot.ts)
 	assert.deepEqual( save.world, { ...input.world, land: WORLD_GENERATOR.version, island: input.island }, 'the save names its world and holds its island' );
 	const named = ( world, island = input.island ) => new Session( { ...input, world, island }, null );
 	assert.notEqual( named( { seed: '001', size: 'medium' } ).read( json ), null, 'another text of the same seed (001 is 1) reads it' );
@@ -336,10 +295,9 @@ const slotOf = ( value ) => inspectSave( typeof value === 'string' || value === 
 	const unsaved = { ...save, format: ISLAND_FORMAT - 1, world: bare };
 	assert.equal( slotOf( unsaved ).kind, 'readable', 'a save from before the island, of this generator, is read' );
 	assert.notEqual( named( input.world ).read( JSON.stringify( unsaved ) ), null, 'and played on the island its name makes' );
-	// a saved island is read whatever generator made it: the generator no longer makes the island
+	// whatever generator made it: this build no longer makes it
 	assert.equal( slotOf( { ...save, world: { ...save.world, land: WORLD_GENERATOR.version + 1 } } ).kind, 'readable', 'a saved island of another generator is read' );
 
-	// what the slot holds, and why a save cannot be read: never an error
 	const slot = slotOf;
 	assert.deepEqual( slot( null ), { kind: 'empty' } );
 	assert.deepEqual( slot( '' ), { kind: 'empty' } );
@@ -374,8 +332,8 @@ const slotOf = ( value ) => inspectSave( typeof value === 'string' || value === 
 
 // ------------------------------------------------------------------ the file's shape
 
-// a value JSON does not keep (it writes -0 as 0, NaN and the infinities as null, and drops
-// undefined) anywhere in a value, by its path; none may be in what a save holds
+// what JSON does not keep (it writes -0 as 0, NaN and the infinities as null, and drops undefined)
+// anywhere in a value, by its path
 function unkept( value, path = '' ) {
 
 	if ( value === undefined || ( typeof value === 'number' && ( ! Number.isFinite( value ) || Object.is( value, - 0 ) ) ) ) return [ path ];
@@ -384,8 +342,6 @@ function unkept( value, path = '' ) {
 
 }
 
-// the file: its keys in order, the systems and things as the simulation keeps them, the same bytes
-// for the same game, nothing JSON does not keep; and what this build does not know stays
 {
 
 	const sim = newGame( input, { seed: 9 } );
@@ -446,8 +402,8 @@ function unkept( value, path = '' ) {
 	assert.equal( JSON.stringify( after.systems ), JSON.stringify( mine.systems ), 'which no rule read' );
 	assert.equal( JSON.stringify( after.things ), JSON.stringify( mine.things ), 'nor changed the game' );
 
-	// a thing of a kind this build does not know: another build's save to the game, kept aside
-	// before a save over it; read without the game's kinds (the world-less title), a save
+	// kept aside before a save over it; read without the game's kinds (the world-less title), a
+	// save
 	const unknown = JSON.stringify( { ...foreign, things: [ ...foreign.things, { id: 'kiln1', kind: 'kiln', state: { x: 0, z: 0 } } ] } );
 	const known = inspectSave( unknown, { knows: knowsThing } );
 	assert.deepEqual( known, { kind: 'unreadable', why: 'version' }, 'a thing of an unknown kind makes it another build\'s save' );
@@ -460,8 +416,7 @@ function unkept( value, path = '' ) {
 
 // ------------------------------------------------------------------ defaults
 
-// a need registered since a save was written: the bodies it loads into get it at its start, after
-// the needs they have; one taken away again stays in the save as it was
+// a need registered since a save was written, then taken away again
 {
 
 	const sim = newGame( input, { seed: 6 } );
@@ -500,9 +455,7 @@ function unkept( value, path = '' ) {
 
 }
 
-// every key declared on the body (sim/body.ts), the core's and one of content's: a body whose save
-// lacks it loads with what `make` gives that body, the others keeping theirs; a save that holds it
-// loads it as it was
+// every key declared on the body (sim/body.ts), the core's and one of content's
 {
 
 	const undo = register( { body: [ { id: 'mark', make: ( _sim, v ) => `${ v.id }:${ v.sex }`, fill: ( saved, _sim, v ) => saved ?? `${ v.id }:${ v.sex }` } ] } );
@@ -560,8 +513,6 @@ function unkept( value, path = '' ) {
 	session.look();
 	session.speak( 'words', 'all' );
 
-	// a save reads back into another session: the simulation and the record as written, and both
-	// play on the same
 	const json = session.save( VERSION );
 	const other = new Session( input, null );
 	const saved = other.read( json );
@@ -582,8 +533,8 @@ function unkept( value, path = '' ) {
 
 // ------------------------------------------------------------------ the upgrade chain
 
-// a save made two formats older by hand, carried back by a chain of the check's own: a rename and
-// a removal, which says so in the record
+// made two formats older by hand, carried back by a chain of the check's own: a rename and a
+// removal, which says so in the record
 const rename = ( object, from, to ) => Object.fromEntries( Object.entries( object ).map( ( [ k, v ] ) => [ k === from ? to : k, v ] ) );
 const chained = ( () => {
 
@@ -665,9 +616,8 @@ const chained = ( () => {
 
 // ------------------------------------------------------------------ the slot's writes
 
-// a storage of the check's: localStorage's calls, at most `limit` characters in keys and values,
-// past which a write throws as a browser's full storage does (`refuse`: every write throws as a
-// page refused storage)
+// localStorage's calls, at most `limit` characters in keys and values, past which a write throws as
+// a browser's full storage does (`refuse`: every write throws as a page refused storage)
 class Storage {
 
 	constructor( limit, entries = {}, refuse = false ) {
@@ -698,19 +648,15 @@ class Storage {
 
 	const old = 'o'.repeat( 1000 ), save = 's'.repeat( 1000 ), key = `${ OLDER_KEY }29`;
 	const room = ( ...texts ) => texts.reduce( ( n, t ) => n + t.length, 0 );
-	// backups pile no more: one kept, the latest
 	let store = new Storage( 1e9, { [ SAVE_KEY ]: old, [ `${ OLDER_KEY }27` ]: 'a', [ UNREAD_KEY ]: 'b', [ REPLACED_KEY ]: 'c', other: 'd' } );
 	assert.deepEqual( writeSlot( store, save, { key, text: old } ), { saved: true, kept: key } );
 	assert.deepEqual( store.state, { [ SAVE_KEY ]: save, other: 'd', [ key ]: old }, 'the latest backup kept, the others removed, nothing else touched' );
-	// a backup that does not fit is let go: the save comes first
 	store = new Storage( room( SAVE_KEY, save, key, old ) - 1, { [ SAVE_KEY ]: old } );
 	assert.deepEqual( writeSlot( store, save, { key, text: old } ), { saved: true, kept: null }, 'a backup that does not fit let go' );
 	assert.deepEqual( store.state, { [ SAVE_KEY ]: save }, 'and the save written' );
-	// a save that fits only without the backups there are
 	store = new Storage( room( SAVE_KEY, save, UNREAD_KEY ), { [ SAVE_KEY ]: old, [ UNREAD_KEY ]: old } );
 	assert.deepEqual( writeSlot( store, save ), { saved: true, kept: null }, 'a save that fits only without the backups' );
 	assert.deepEqual( store.state, { [ SAVE_KEY ]: save }, 'written so' );
-	// one that does not fit at all, and a storage that refuses the page: the slot as it was
 	store = new Storage( room( SAVE_KEY, save ) - 1, { [ SAVE_KEY ]: 'x' } );
 	assert.deepEqual( writeSlot( store, save, { key, text: 'x' } ), { saved: false, why: 'full' }, 'a save that does not fit says so' );
 	assert.equal( store.getItem( SAVE_KEY ), 'x', 'and leaves the slot as it was' );
@@ -718,7 +664,6 @@ class Storage {
 	assert.deepEqual( writeSlot( store, save ), { saved: false, why: 'refused' }, 'a storage that refuses the page' );
 	assert.equal( store.getItem( SAVE_KEY ), old );
 	assert.deepEqual( writeSlot( null, save ), { saved: false, why: 'refused' }, 'and no storage' );
-	// a save read from a file: written only with the slot's kept, which stays where the file does not fit
 	store = new Storage( room( SAVE_KEY, old, REPLACED_KEY, old ) + 10, { [ SAVE_KEY ]: old } );
 	assert.deepEqual( writeSlot( store, save + 'f'.repeat( 100 ), { key: REPLACED_KEY, text: old }, { asideFirst: true } ), { saved: false, why: 'full' }, 'a file that does not fit beside the slot\'s save' );
 	assert.deepEqual( store.state, { [ SAVE_KEY ]: old, [ REPLACED_KEY ]: old }, 'leaves the slot\'s save, and its copy' );
@@ -1206,7 +1151,7 @@ function carried32( chain ) {
 	Object.assign( ash.state.mind, { diary: { earlier: 'We came here', merged: day( 2 ), entries: [ { tick: day( 3 ), text: 'Cold night.' } ] }, notes: { v9: { text: ' Kind. ', tick: day( 5 ) }, v77: { text: 'Who?', tick: day( 8 ) } } } );
 	Object.assign( bo.state.mind, { diary: { earlier: '', entries: [ { tick: day( 3 ), text: 'Rested.' }, { tick: day( 4 ), text: '' } ] } } );
 	at42.systems.life.dead.push( null );
-	// (a diary summed up alone, up to the day it was)
+	// a diary summed up alone, up to the day it was
 	Object.assign( people( at42 )[ 2 ].state.mind, { diary: { earlier: 'Busy days.', merged: day( 9 ), entries: [] } } );
 	delete people( at42 )[ 2 ].state.mind.earlier;
 	const after = people( migrate( at42, 42, 43 ) ).map( ( x ) => x.state.mind );
@@ -1281,7 +1226,7 @@ function carried32( chain ) {
 	const session = new Session( input, new StandInAgent() );
 	const sim = newGame( input, { seed: 47 } );
 	session.install( sim );
-	// (what each kind's work was as the format changed, kept here as the step keeps it)
+	// what each kind's work was as the format changed, kept here as the step keeps it
 	const works = { bed: { heavy: 3600, fine: 7200 }, chest: { heavy: 1800, fine: 1800 }, campfire: { heavy: 720, fine: 180 } };
 	const sites = Object.entries( works ).flatMap( ( [ kind, work ] ) => [ 1, 0.5, 0 ].map( ( done ) => {
 
@@ -1407,11 +1352,7 @@ function lost( before, after, path = '' ) {
 
 }
 
-/** Whether a sample save holds what every public version's save must: null when it does, else why
- * not. It reads through `chain` (the game's) with the game's kinds of thing, is named after the
- * version that wrote it (v<game>.json), loads on its own world (made in node from its land) losing
- * nothing it read (a need registered since it was written is added) and saves back the same, then
- * plays on three days with the stand-in twice alike, holding nothing JSON does not keep. */
+/** Null when the sample holds what every public version's save must (the header), else why not. */
 function checkSample( text, name, chain = MIGRATIONS ) {
 
 	const slot = inspectSave( text, { chain, knows: knowsThing } );
@@ -1429,8 +1370,8 @@ function checkSample( text, name, chain = MIGRATIONS ) {
 	};
 	try {
 
-		// (a save carried from before format 30 holds no island, which a save of 30 must: it takes the
-		// island it is played on, as the game's next save writes it)
+		// a save carried from before format 30 holds no island, which a save of 30 must: it takes
+		// the island it is played on, as the game's next save writes it
 		const carried = world.island ? slot.save : { ...slot.save, world: { ...world, island: island.island } };
 		const read = JSON.stringify( carried ), a = load( read ).save( game );
 		const gone = lost( JSON.parse( read ), JSON.parse( a ) );
@@ -1482,13 +1423,11 @@ function checkSample( text, name, chain = MIGRATIONS ) {
 	];
 	for ( const [ fault, why, expected ] of faults ) assert.match( String( why ), expected, `a sample with ${ fault } fails for it` );
 
-	// a loader that drops what it does not know on the first load: the sample check sees it
 	const dropping = JSON.parse( now );
 	dropping.things[ 0 ].state.mood = 'calm';
 	const dropped = lost( dropping, JSON.parse( now ) );
 	assert.deepEqual( dropped, [ '/things/0/state/mood' ], 'what a first load drops is found' );
 
-	// the samples of the public versions: each holds
 	const folder = new URL( './saves/', import.meta.url );
 	const samples = readdirSync( folder ).filter( ( f ) => f.endsWith( '.json' ) ).sort();
 	for ( const file of samples ) assert.equal( checkSample( readFileSync( new URL( file, folder ), 'utf8' ), file ), null, `the sample ${ file }` );

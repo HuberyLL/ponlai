@@ -2,8 +2,8 @@
 //
 // The rules are in tools/repo/lint/plugin.mjs (its header lists them and how to add one), scoped in
 // eslint.config.mjs. A selector that silently matches nothing, or a scope that leaves its folder
-// out, fails here rather than letting the error through. Run it after changing a rule, its scope
-// or its fixture; it is part of `npm run check -- --slow`. The fixtures are left out of `npm run lint`.
+// out, fails here rather than letting the error through. Run it after changing a rule, its scope or
+// its fixture; it is part of `npm run check -- --slow`.
 //
 // Usage:
 //   node tools/repo/verify-lint.mjs
@@ -25,9 +25,7 @@
 //
 // Output: a line per rule on stdout (pass or FAIL, how many marked lines were reported), then the
 // failures or a closing line.
-//
-// GPU lock and browser: neither. It runs under the application scheduling policy
-// (tools/kit/qos.mjs).
+// GPU lock and browser: neither.
 //
 // Cost: a few seconds (ESLint with type information).
 //
@@ -49,7 +47,7 @@ if ( process.argv.length > 2 ) {
 
 }
 
-// where each rule's fixture is linted from (the file need not exist): a place inside its scope
+// the file need not exist
 const FIXTURE_PATHS = {
 	'chunk-normals': 'packages/island/world/lint-fixture.ts',
 };

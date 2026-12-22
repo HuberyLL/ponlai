@@ -44,22 +44,19 @@
 //   --verbose             records every console line, not only errors and warnings
 //   --worker              capture-set's worker (below); --page-per-view, --ready-reads, --lease s
 //
-// Readiness. Every capture waits until the page is up (`__PONLAI__` and the diagnostics exist, the
-// floor's frames rendered, the loading screen's fade finished: a screenshot during the fade has the
-// screen blended over the frame). A paused page (aa=off) then waits for its `settled` signal
-// with the loop running (docs/reference/test-mode.md; past --timeout it goes on and prints
-// `unsettled`) and is captured once its image stops changing: grabbed every --stable-every frames,
-// with the loop stopped for each grab, and captured once --stable-repeats comparisons in a row
-// found it unchanged, with --stable-patience and --stable-cap as above. A paused page of a temporal mode
-// (aa=taa|gt) is not compared: its rest image is started over once the page is up (what
-// the evals changed need not be in its key), and it is captured once the rest has converged
-// (`diag.taa.converged`) and `settled` holds (packages/render/post/TemporalRest.ts; the --stable-*
-// options do not apply; with `tier.taa.restSequence=0` there is no rest and the page is compared
-// like an aa=off one). A running page waits --ready-frames. The rule and its evidence:
-// tools/kit/capture-browser.mjs, "readiness by stability". The frame loop is stopped (the GPU queue
-// drained) for the screenshot, which is the compositor's image PNG-encoded for speed: the pixels of
-// Playwright's screenshot, not its bytes, so compare captures by decoded pixels. Under --frames n
-// the loop runs between the screenshots and stops for each.
+// Readiness (tools/kit/capture-browser.mjs has the rule and its evidence, "Readiness by
+// stability"). Every capture waits until the page is up: `__PONLAI__` and the diagnostics exist,
+// the floor's frames are rendered, the loading screen's fade is finished. A paused page (aa=off)
+// then waits for its `settled` signal with the loop running (docs/reference/test-mode.md; past
+// --timeout it goes on and prints `unsettled`) and is captured once its image stops changing, by
+// the --stable-* options. A paused page of a temporal mode (aa=taa|gt) is not compared: its rest
+// image is started over once the page is up (what the evals changed need not be in its key), and it
+// is captured once the rest has converged (`diag.taa.converged`) and `settled` holds (the
+// --stable-* options do not apply; with `tier.taa.restSequence=0` there is no rest and the page is
+// compared like an aa=off one). A running page waits --ready-frames. The frame loop is stopped for
+// the screenshot; the PNG has the pixels of Playwright's screenshot, not its bytes, so compare
+// captures by decoded pixels. Under --frames n the loop runs between the screenshots and stops for
+// each.
 //
 // Evals. --eval and --eval-ready take probe's forms and scope (tools/kit/page-eval.mjs: an
 // expression, a function or statements with a `return`, `await` in all three; `P`, `D`,
@@ -85,11 +82,9 @@
 //   changes, so a view whose message says `last` ends its page after its capture. --eval takes a page
 //   per view, and so does --eval-ready unless `--ready-reads` says those steps only read the frame
 //   (tools/island/region-colours.mjs `capture --warm`).
-// - The GPU slot is leased (`leaseGpuLock`): the worker keeps it from one view to the next and gives
-//   it up before a view only when it has held it for --lease seconds (20) and a request ranked
-//   before its next one waits for it; it then queues again. It frees the slot whenever it has no
-//   next view. --lease 0 frees it after every view. The lease changes when views run, never what
-//   they render.
+// - The GPU slot is leased (`leaseGpuLock`, docs/reference/gpu-lock.md): the worker may give it up
+//   before a view once it has held it for --lease seconds; --lease 0 frees it after every view. The
+//   lease changes when views run, never what they render.
 // - A view that fails (a timeout, a page or console error, a crash, no answer within three times
 //   --timeout plus a minute) ends the worker: the page is not trusted after it, and capture-set
 //   retries the view on a fresh page. The worker says when the view holds its GPU slot (`locked`),
@@ -127,18 +122,15 @@ import PROJECT from '../project.mjs';
 import { outputDir } from './root.mjs';
 import { reviewUrl } from './page-query.mjs';
 
-/** The scene jump contract's version this tool drives (`__PONLAI__.sceneJump`, packages/render/assemble/SceneJump.ts). */
+/** the contract's version this tool drives (`__PONLAI__.sceneJump`,
+ * packages/render/assemble/SceneJump.ts) */
 const SCENE_JUMP = 1;
-/** The worker's GPU slot lease in seconds (--lease; see the header). The worker used to free the
- * slot after every view, so a set behind another session's back-to-back timing runs waited one
- * whole timing run per view: nearly all of such a set's time went to waiting, not to its views.
- * Why 20 s: a paused view alone takes about a third of the lease, so such a set advances about four
- * views per timing run before it yields, and still two when three pages share the GPU and a view
- * takes nearly the whole lease; a waiting timing run gets the GPU at most one lease plus the view in
- * flight after its turn, small against the minutes it then holds it, and it already waited for a
- * view in flight (about as long as a lease). A longer lease gives the set little more (the timing
- * runs still alternate with it) and delays every run of a series by as much. Nobody waiting, the
- * slot is kept for the whole set. */
+/** Seconds. A paused view alone takes about a third of the lease, so a set behind another session's
+ * back-to-back timing runs advances about four views per timing run before it yields, and still two
+ * when three pages share the GPU; freeing the slot after every view, it would wait one whole timing
+ * run per view. A waiting timing run gets the GPU at most one lease plus the view in flight after
+ * its turn, small against the minutes it then holds it. A longer lease gives the set little more
+ * and delays every run of a series by as much. */
 const LEASE = 20;
 
 const args = process.argv.slice( 2 );
@@ -146,33 +138,30 @@ const opt = ( k, d ) => { const i = args.indexOf( '--' + k ); return i >= 0 ? ar
 const worker = args.includes( '--worker' );
 const name = ! worker && args[ 0 ] && ! args[ 0 ].startsWith( '--' ) ? args[ 0 ] : 'shot';
 const W = Number( opt( 'w', 1600 ) ), H = Number( opt( 'h', 900 ) );
-// the --eval steps, in order: `eval` as given (js or @file), `js` what runs (see the header)
+// `eval` as given (js or @file), `js` what runs
 const evalsOf = ( flag ) => args.flatMap( ( a, i ) => a === flag && args[ i + 1 ] ? [ { eval: args[ i + 1 ], js: evalSource( args[ i + 1 ] ) } ] : [] );
 const argEvals = evalsOf( '--eval' );
-// the --eval-ready steps: the same, run once the page is ready, before the screenshot (see the header)
 const readyEvals = evalsOf( '--eval-ready' );
 const wait = Number( opt( 'wait', 0 ) ), settle = Number( opt( 'settle', 0 ) );
 const stable = stableOptions( ( k ) => k === 'stable-trace' ? ( args.includes( '--stable-trace' ) ? '' : undefined ) : opt( k ) );
 const baseUrl = opt( 'url', PROJECT.url );
-// the app's globals, as the project's configuration names them, for the page code below (passed
-// in: a closure run in the page sees nothing of node's scope)
+// passed in: a closure run in the page sees nothing of node's scope
 const PAGE = PROJECT.page;
 const sampleCount = Number( opt( 'samples', 1 ) );
 const waitFor = opt( 'wait-for', '' );
 const timeout = Number( opt( 'timeout', 60000 ) );
-// a load's wait for its world, without the slot (generous: a cold large island under load)
+// generous: a cold large island under load
 const worldTimeout = timeout * 5;
 const frameCount = Math.max( 1, Number( opt( 'frames', 1 ) ) );
 const frameEvery = Math.max( 1, Number( opt( 'every', 1 ) ) );
 const verbose = args.includes( '--verbose' );
 const HEADED = args.includes( '--headed' );
 const paused = ( query ) => new URLSearchParams( query ).has( 'paused' );
-// the fixed frame count instead of stability: --ready-frames n, or a running scene (it never stands still)
+// --ready-frames n, or a running scene, which never stands still
 const readyFramesFor = ( query ) => args.includes( '--ready-frames' ) ? Number( opt( 'ready-frames' ) ) : paused( query ) ? null : READY_FRAMES;
-// tools/kit/gpu-lock.mjs: shared for a paused scene, exclusive otherwise
 const sharedFor = ( query ) => paused( query ) && ! args.includes( '--exclusive' );
 
-// a promise that rejects after `ms` (a page that stopped answering)
+// rejects after `ms` (a page that stopped answering)
 function within( promise, ms, what ) {
 
 	let timer;
@@ -183,7 +172,7 @@ function within( promise, ms, what ) {
 
 }
 
-/** Opens the capture page and listens to it: `begin()` starts a view's error record. */
+/** `begin()` starts a view's error record. */
 async function openPage( viewport ) {
 
 	const capture = await launchCapture( { ...viewport, url: baseUrl, ...( HEADED ? { headless: false, args: LAUNCH_ARGS.filter( ( a ) => a !== '--disable-gpu-vsync' && a !== '--disable-frame-rate-limit' ) } : {} ) } );
@@ -194,8 +183,8 @@ async function openPage( viewport ) {
 	page.on( 'crash', () => current.errors.push( 'pageerror: the page crashed' ) );
 	page.on( 'response', ( r ) => { if ( r.status() >= 400 ) current.failures.push( `${ r.status() } ${ r.url() }` ); } );
 	page.on( 'requestfailed', ( r ) => current.failures.push( `${ r.failure()?.errorText } ${ r.url() }` ) );
-	// the GPU gate (loadToWorld, "The slot after the world"): a load gets its GPU device, and so
-	// does any GPU work, only once the gate is opened (`asked`: the page has asked for it)
+	// the GPU gate (loadToWorld): a load gets its GPU device, and so does any GPU work, only once
+	// the gate is opened (`asked`: the page has asked for it)
 	await page.addInitScript( ( gpuGate ) => {
 
 		if ( ! window.GPUAdapter || window !== window.top ) return;
@@ -216,25 +205,20 @@ async function openPage( viewport ) {
 
 }
 
-/** A fresh load of `url` up to its world, without the GPU (see the header, GPU lock and browser):
- * returns the time it took (ms), or null on a page that does not say when its world is in.
- * The slot after the world: up to now the page's GPU use is held back (the init script in openPage
- * gates `GPUAdapter.requestDevice`), so the page starts its world, then waits in the renderer's
- * start with no device, no render, no compile; the caller then takes the slot and opens the gate,
- * and the page sets up the sky, textures and pipelines, renders and is captured under it. The world's
- * marker is `window.__PONLAI_WORLD__.ready` (packages/island/world/WorldStart.ts, debug pages). The
- * tool used to take the slot before the load, so on a large island a load held a shared slot through
- * its CPU world generation (7-35 s cold) with the GPU nearly idle. The production bundle starts the
- * world after the quality choice (a top-level await, which once requested the adapter), and the
- * gate stays on the device. The cost: the GPU set-up no longer overlaps the world's generation, so
- * a load takes that much longer from end to end. The world wait has its own deadline (five times
- * --timeout); a page without the marker (an older build) takes the slot once it asks for its
- * device, so its world is generated under the slot as before. The JSON's `page.worldMs` is the
- * load's time to its world. A jump has no load and is unchanged. */
+/** Returns the time to the world (ms), or null on a page that does not say when its world is in. The
+ * page's GPU use is held back meanwhile (the init script in openPage gates
+ * `GPUAdapter.requestDevice`): it starts its world, then waits in the renderer's start with no
+ * device, no render, no compile; the caller then takes the slot and opens the gate. Otherwise a
+ * load would hold a shared slot through its CPU world generation with the GPU nearly idle. The
+ * cost: the GPU set-up no longer overlaps the world's generation, so a load takes that much longer
+ * from end to end. The gate is on the device, not the adapter: the page may ask for the adapter
+ * before its world starts. The world's marker is `window.__PONLAI_WORLD__.ready`
+ * (packages/island/world/WorldStart.ts, debug pages); a page without it (an older build) takes the
+ * slot once it asks for its device, so its world is generated under the slot. */
 async function loadToWorld( page, url ) {
 
 	const started = Date.now();
-	// (not the load event: the page's top-level awaits wait for the gate)
+	// not the load event: the page's top-level awaits wait for the gate
 	await page.goto( reviewUrl( url ), { waitUntil: 'domcontentloaded', timeout: worldTimeout } );
 	// the world in, or the device asked for (the renderer's start, after the world's module has run)
 	// on a page without the marker
@@ -246,16 +230,15 @@ async function loadToWorld( page, url ) {
 
 const failed = ( record ) => record.evalFailed || record.errors.some( ( e ) => e.startsWith( 'pageerror:' ) || e.startsWith( 'error:' ) ) || record.failures.length > 0;
 
-// the renderer's frame counter (three's animation loop: rendered frames only)
+// three's animation loop: rendered frames only
 const renderedFrame = ( page ) => page.evaluate( ( n ) => window[ n.handle ]?.renderer.info.frame ?? window[ n.diagnostics ]?.frame ?? 0, PAGE );
 
-/** Brings the page to the view (`load`: the fresh load of `url` loadToWorld started, its GPU gate
- * opened; `jump`: the scene jump to `query`), runs the view's `evals` (js; a throw fails the view)
- * and the --eval `steps` (recorded in the JSON's `evals`; a throw is recorded and fails the capture,
- * which is still taken), waits until it is ready, runs the --eval-ready `readySteps` (recorded as
- * `readyEvals`, likewise) and captures it into `<out>.png` (and further
- * frames), `<out>.json`, with the view's error record (`session.begin()`, called before the load).
- * `pageInfo` (async) adds the JSON's `page`. Returns { out, ready, diag, record, evals, readyEvals }. */
+/** Brings the page to the view (`load`: the load that loadToWorld started, its GPU gate opened;
+ * `jump`: the scene jump to `query`), runs the view's `evals` (js; a throw fails the view) and the
+ * --eval `steps`, waits until it is ready, runs the --eval-ready `readySteps` and captures it into
+ * `<out>.png` (and further frames) and `<out>.json`, with the view's error record
+ * (`session.begin()`, called before the load). `pageInfo` (async) adds the JSON's `page`. Returns {
+ * out, ready, diag, record, evals, readyEvals }. */
 async function captureView( session, { url, query, evals, steps, readySteps = [], out, mode, pageInfo = null } ) {
 
 	const { capture, page } = session;
@@ -280,7 +263,7 @@ async function captureView( session, { url, query, evals, steps, readySteps = []
 		await page.waitForFunction( ( { f, handle } ) => window[ handle ].renderer.info.frame > f, { f: jumped, handle: PAGE.handle }, { timeout, polling: 'raf' } );
 
 	}
-	// the --eval and --eval-ready steps, recorded (a throw fails the capture)
+	// a throw is recorded and fails the capture, which is still taken
 	const runSteps = async ( list ) => {
 
 		const records = [];
@@ -297,15 +280,13 @@ async function captureView( session, { url, query, evals, steps, readySteps = []
 		return records;
 
 	};
-	// the view's evals, then the --eval steps, with probe's forms and scope (tools/kit/page-eval.mjs)
 	for ( const js of evals ) await runInPage( page, js, { timeout } );
 	const evalRecords = await runSteps( steps );
 	const readyFrames = readyFramesFor( query );
-	// up: the floor's frames after the evals, the loading screen gone (an edit can trigger a Vite reload)
+	// an edit can trigger a Vite reload
 	await waitForScene( page, { frames: readyFrames ?? stable.min, wait, settle, timeout } );
-	// a paused temporal page: its rest, started over after the evals (its epoch: what the evals
-	// changed need not be in its key), converged; the settled wait below follows, and a rest that
-	// converged before the page was quiet is started over (packages/render/post/TemporalRest.ts)
+	// a paused temporal page's rest, started over after the evals: what they changed need not be in
+	// its key
 	if ( paused( query ) ) {
 
 		await page.evaluate( ( n ) => window[ n.handle ]?.taa?.epoch.bump( 'capture' ), PAGE );
@@ -318,13 +299,10 @@ async function captureView( session, { url, query, evals, steps, readySteps = []
 
 	}
 	if ( waitFor ) await page.waitForFunction( waitFor, null, { timeout: 60000, polling: 100 } );
-	// a paused page's settled signal, with the loop running (tools/kit/capture-browser.mjs)
 	const settled = readyFrames === null && paused( query ) ? await waitForSettled( page, { timeout } ) : null;
-	// ready: the image stopped changing, or a temporal page's rest converged (or the fixed count
-	// above); the loop is stopped
+	// the loop is stopped on return
 	const ready = readyFrames === null ? await waitForStable( page, { ...stable, timeout } ) : { rule: 'frames', frames: readyFrames };
 	if ( settled ) ready.settled = settled;
-	// the --eval-ready steps, on the frame the screenshot takes (the loop stopped)
 	if ( readySteps.length ) await stopLoop( page );
 	const readyRecords = await runSteps( readySteps );
 	const samples = [];
@@ -335,7 +313,6 @@ async function captureView( session, { url, query, evals, steps, readySteps = []
 
 	}
 	const frames = [];
-	// the screenshot: the compositor's image, PNG encoded for speed (tools/kit/capture-browser.mjs, "The screenshot")
 	const capturer = await pngCapturer( page, { timeout } );
 	for ( let i = 0; i < frameCount; i ++ ) {
 
@@ -346,7 +323,6 @@ async function captureView( session, { url, query, evals, steps, readySteps = []
 				{ f: frames[ i - 1 ].frame + frameEvery, n: PAGE }, { timeout, polling: 'raf' } );
 
 		}
-		// no frames queued behind the screenshot (tools/kit/capture-browser.mjs)
 		await stopLoop( page );
 		const frame = await renderedFrame( page );
 		const file = i === 0 ? `${ out }.png` : `${ out }.f${ i }.png`;
@@ -354,7 +330,7 @@ async function captureView( session, { url, query, evals, steps, readySteps = []
 		frames.push( { file, frame } );
 
 	}
-	// (the device metrics back before the crop anchors read the page's ratio)
+	// the device metrics back before the crop anchors read the page's ratio
 	await capturer.close();
 	const diag = await page.evaluate( ( n ) => ( { ...window[ n.diagnostics ] } ), PAGE );
 	const crops = await page.evaluate( ( n ) => window[ n.crops ] ?? null, PAGE );
@@ -377,7 +353,6 @@ async function captureView( session, { url, query, evals, steps, readySteps = []
 
 }
 
-// the lines capture.mjs prints for a view
 function report( { out, ready, diag, record, evals, readyEvals } ) {
 
 	const lines = [];
@@ -428,7 +403,6 @@ if ( ! worker ) {
 	const session = await openPage( { viewport: { width: W, height: H }, deviceScaleFactor: Number( opt( 'scale', 1 ) ) } );
 	try {
 
-		// the world without the slot, then the rest under it (see the header)
 		session.begin();
 		await loadToWorld( session.page, url );
 		await acquireGpuLock( `capture ${ name }`, { shared: sharedFor( query ) } );
@@ -445,7 +419,7 @@ if ( ! worker ) {
 
 } else {
 
-	// capture-set's worker (see the header): views arrive over IPC
+	// capture-set's worker: views arrive over IPC
 	if ( ! process.send ) { console.error( 'capture.mjs --worker runs under capture-set.mjs (an IPC channel)' ); process.exit( 2 ); }
 	const send = ( message ) => new Promise( ( resolve ) => process.send( message, () => resolve() ) );
 	const next = () => new Promise( ( resolve ) => {
@@ -454,10 +428,9 @@ if ( ! worker ) {
 		process.send( { type: 'next' } );
 
 	} );
-	// (capture-set gone: no orphaned browser; Playwright closes it on exit)
+	// capture-set gone: no orphaned browser; Playwright closes it on exit
 	process.on( 'disconnect', () => process.exit( 1 ) );
-	// (--eval and --eval-ready run on every view and no jump undoes them: a page per view, unless
-	// --ready-reads says the --eval-ready steps only read; see the header)
+	// no jump undoes the evals (see the header)
 	const onePerPage = args.includes( '--page-per-view' ) || argEvals.length > 0 || ( readyEvals.length > 0 && ! args.includes( '--ready-reads' ) );
 	const viewDeadline = timeout * 3 + 60000;
 	const lease = Number( opt( 'lease', LEASE ) ) * 1000;
@@ -474,7 +447,6 @@ if ( ! worker ) {
 			const url = `${ baseUrl }?${ query }`;
 			const started = Date.now();
 			session.begin();
-			// a load: its world first, without the slot (loadToWorld, "The slot after the world")
 			let worldMs = 0;
 			if ( mode === 'load' ) {
 
@@ -492,7 +464,6 @@ if ( ! worker ) {
 				}
 
 			}
-			// the slot: kept from the view before while the lease allows (see the header), else queued for
 			const { waitMs: lockMs, kept } = lease > 0 ? await leaseGpuLock( `capture ${ key }`, { shared: sharedFor( query ), budget: lease } )
 				: { waitMs: await acquireGpuLock( `capture ${ key }`, { shared: sharedFor( query ) } ), kept: false };
 			// capture-set's watchdog counts from here, not from the view's hand-out
@@ -521,8 +492,7 @@ if ( ! worker ) {
 
 			}
 			await send( { type: 'shot', key, mode, from: previous, seconds: ( Date.now() - started - worldMs - lockMs ) / 1000, lockSeconds: lockMs / 1000, worldSeconds: worldMs / 1000, ...result } );
-			// a failed view leaves a page not to be trusted; without the jump, a page per view; after a
-			// view whose evals the jump does not undo (`last`), a fresh page for the next
+			// a failed view leaves a page not to be trusted
 			if ( ! result.ok || ! jump || onePerPage || last ) { releaseGpuLock(); break; }
 			previous = key;
 

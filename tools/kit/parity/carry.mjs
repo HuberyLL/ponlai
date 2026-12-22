@@ -1,10 +1,10 @@
 // Decides whether a commit can take over an earlier commit's anti-aliasing ground truth uncaptured.
 //
-// A commit B takes the aa=gt ground truth of an earlier commit A instead of capturing it again,
-// when nothing between them can have changed those captures. The ground truth costs 64 jittered
-// renders per rest view and 32 per clip frame: most of a reference round, spent again on every
-// commit whose diff only touched tools, docs or code that draws nothing.
-// tools/kit/parity/baseline.mjs `--carry-from A` applies it; `check` prints the verdict alone.
+// B takes the aa=gt ground truth of an earlier commit A when nothing between them can have changed
+// those captures. The ground truth costs 64 jittered renders per rest view and 32 per clip frame:
+// most of a reference round, spent again on every commit whose diff only touched tools, docs or
+// code that draws nothing. tools/kit/parity/baseline.mjs `--carry-from A` applies it; `check`
+// prints the verdict alone.
 //
 // Usage:
 //   node tools/kit/parity/carry.mjs check --from <A> --to <B> [options]
@@ -91,15 +91,14 @@ const REPO = ROOT, TOOLS = path.join( ROOT, 'tools' );
 const { viewNames } = viewTable;
 const { CLIPS } = clipTable;
 
-// the build inputs whose change can alter motion (`motion`) or the ground truth (`gt`) without
-// touching a paused frame (an entry ending in '/' is a folder)
+// an entry ending in '/' is a folder
 const WATCH = PROJECT.reference.watch;
-// the spot checks' clips and ground-truth views (the clips table's), each clip's first 16 frames
+// `frames`: each clip's first ones
 export const SPOT = { ...clipTable.CARRY_SPOT, frames: 16 };
-// the ground truth's noise between two captures (measured: crops 1-2 levels, max 4; whole frames
-// max 7 on a few pixels): per image, the largest channel difference and the share of pixels over 2 levels
+// measured between two captures: crops 1-2 levels, max 4; whole frames max 7 on a few pixels. Per
+// image, the largest channel difference and the share of pixels over 2 levels.
 export const GT_TOLERANCE = { max: 8, over2Share: 0.0005 };
-// the paused sets are taken at the gates' size and query only (another size would be another set)
+// the gates' size: another size would be another set
 const SIZE = '1728x1117@2';
 const pausedSet = ( tier ) => tier === PROJECT.quality ? 'S1' : path.join( 'S2', tier );
 
@@ -111,7 +110,7 @@ const readJson = ( file ) => {
 const git = ( args ) => execFileSync( 'git', args, { cwd: REPO, encoding: 'utf8', timeout: 30000, stdio: [ 'ignore', 'pipe', 'ignore' ] } ).trim();
 const fullSha = ( sha ) => git( [ 'rev-parse', '--verify', '--quiet', `${ sha }^{commit}` ] );
 
-/** The paths of `list` that `names` touch (an entry ending in '/' is a directory). */
+/** an entry ending in '/' is a directory */
 export const watchHits = ( names, list ) => names.filter( ( n ) => list.some( ( w ) => w.endsWith( '/' ) ? n.startsWith( w ) : n === w ) );
 
 function run( cmd, args, log ) {
@@ -134,7 +133,7 @@ function run( cmd, args, log ) {
 
 }
 
-// pixel comparison of two PNG files (equal bytes are equal pixels)
+// equal bytes are equal pixels
 function comparePng( a, b ) {
 
 	const x = readFileSync( a ), y = readFileSync( b );
@@ -145,7 +144,7 @@ function comparePng( a, b ) {
 
 }
 
-// the images of a capture-clip folder: { '<crop>/<i>.png': path }, frames below `frames` only
+// { '<crop>/<i>.png': path }, frames below `frames` only
 function clipImages( dir, frames = Infinity ) {
 
 	const out = {};
@@ -197,7 +196,7 @@ export async function planCarry( options ) {
 	const say = ( text ) => log( `carry ${ short( from ) } -> ${ short( to ) }: ${ text }` );
 	const save = () => writeFileSync( verdictFile, JSON.stringify( v, null, 1 ) );
 
-	// the entries that could carry at all: the ground truth's, A holding a manifest
+	// those A holds a manifest of
 	const sides = new Set( [ 'gt' ] );
 	const entryDir = ( root, side, e ) => path.join( root, side, e.tier, e.kind, e.name );
 	const candidates = options.targets.filter( ( t ) => sides.has( t.side ) && existsSync( path.join( entryDir( dirA, t.side, t.e ), 'complete.json' ) ) );
@@ -260,7 +259,7 @@ export async function planCarry( options ) {
 			return r.code === 0;
 
 		};
-		// A's: stored with the same key and every view, else captured from A's preview when given
+		// stored with the same key and every view, else captured from A's preview when given
 		const m = readJson( path.join( a, 'complete.json' ) );
 		const lacks = keyMatches( m, key ) ? views.filter( ( view ) => ! m.coverage?.views?.[ view ]?.captured ) : views;
 		if ( lacks.length ) {
@@ -271,7 +270,6 @@ export async function planCarry( options ) {
 			if ( ! await capture( options.fromUrl, a, 'from' ) ) return fail( name, `${ why }, and its capture failed (${ path.join( work, set + '-from.log' ) })` );
 
 		}
-		// B's: the store reuses, extends or captures it
 		const mb = readJson( path.join( b, 'complete.json' ) );
 		const bLacks = keyMatches( mb, key ) ? views.filter( ( view ) => ! mb.coverage?.views?.[ view ]?.captured ) : views;
 		if ( bLacks.length ) {
@@ -293,8 +291,8 @@ export async function planCarry( options ) {
 
 	}
 
-	// --- the motion spot check (only for clips to carry; high only)
-	// (A's spot frames by their last capture: recaptured ones are checked again)
+	// Only for clips to carry, high only. A's spot frames count by their last capture: recaptured
+	// ones are checked again.
 	const spotDir = ( sha, clip ) => path.join( storeRoot, sha, 'spot', PROJECT.quality, 'clip', clip );
 	const lastRound = ( dir ) => readJson( path.join( dir, 'complete.json' ) )?.rounds?.at( - 1 )?.finished ?? null;
 	const spotInputs = { clipTool: clipTool.tool, browser, frames: SPOT.frames, clips: SPOT.clips, refs: SPOT.clips.map( ( c ) => lastRound( spotDir( from, c ) ) ) };
@@ -311,13 +309,12 @@ export async function planCarry( options ) {
 		const results = {};
 		for ( const clip of SPOT.clips ) {
 
-			// A's spot frames from its store, else captured from A's preview into it
 			const a = await spotFrames( from, options.fromUrl, clip, false, 'from' );
 			if ( ! a.dir ) { results[ clip ] = { ok: false, why: `${ short( from ) }'s spot frames: ${ a.why }${ options.fromUrl ? '' : `: pass --carry-url <a preview of ${ short( from ) }>` }` }; break; }
 			let tries = 0, diff = null;
 			while ( tries < 2 ) {
 
-				// B's, from its store or its preview; on the retry captured afresh
+				// on the retry captured afresh
 				const b = await spotFrames( to, options.url, clip, tries > 0, tries ? 'to-retry' : 'to' );
 				if ( ! b.dir ) { diff = { error: `${ short( to ) }'s spot frames: ${ b.why }` }; break; }
 				diff = compareClips( a.dir, b.dir );
@@ -337,8 +334,7 @@ export async function planCarry( options ) {
 
 	}
 
-	// A commit's spot frames of a clip, a reference of its store: the clip's first SPOT.frames
-	// frames, whole, under aa=off at the gates' size. Resolves to { dir } or { why }.
+	// A reference of the commit's store. Resolves to { dir } or { why }.
 	async function spotFrames( sha, url, clip, force, which ) {
 
 		const { key, files } = await clipKey( { tier: PROJECT.quality, aa: 'off', size: SIZE, q: null, clip, view: CLIPS[ clip ].view, full: 'all', frames: SPOT.frames, crops: [] } );
@@ -423,7 +419,6 @@ export async function planCarry( options ) {
 	v.finished = new Date().toISOString();
 	save();
 
-	/** Whether an entry may carry, and if not why. */
 	function allows( side, e ) {
 
 		const no = ( why ) => ( { ok: false, why } );
@@ -444,8 +439,8 @@ export async function planCarry( options ) {
 
 	}
 
-	/** Clones A's entry into B's directory `dir` (claimed by the caller) when A's manifest has the key
-	 * B asks for; resolves to the manifest's additions, or { why } when it cannot carry. */
+	/** Into B's directory `dir` (claimed by the caller), when A's manifest has the key B asks for;
+	 * resolves to the manifest's additions, or { why } when it cannot carry. */
 	function carryEntry( side, e, key, dir ) {
 
 		const src = entryDir( dirA, side, e );

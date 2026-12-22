@@ -33,20 +33,20 @@ capture of each side), or when the reference is nondeterministic (its A/A pair d
 cross difference stays within the larger of the two sides' A/A differences (max level and the count
 of pixels over 1 and 2 levels). A test that is deterministic while the reference is not passes when
 its frame lies within the reference's spread (noted as such). A view that is deterministic on the
-reference must be deterministic on the test side, and must match it pixel for pixel. Comparing a set with itself (refDir =
-testDir) lists its A/A floor.
+reference must be deterministic on the test side, and must match it pixel for pixel. Comparing a set
+with itself (refDir = testDir) lists its A/A floor.
 
 --temporal judges temporal AA captures (taa) by the tolerance in tools/kit/tolerance.py, whose
-header holds the thresholds, the model and their calibration: per-pixel differences up to a level
-are ignored, the share of pixels over it is bounded on the frame, in every 32 px window and on
-every named crop, and the windows' and crops' mean signed difference bounds coherent shifts under
-the level. A failure counts only after one recapture: the view passes when any pairing of the two
-sides' captures (<view>.png, <view>.repeat.png) passes, and a failing view without a recapture on
-the test side is marked unconfirmed, so capture temporal sets with --repeat. `use` is the largest
-measurement / threshold ratio of the best pairing (pass: at most 1). The crops are those of
---crops-from, else of the test side's JSON. FLIP is reported only: a frame's mean hides a missing
-flower entirely. Sets without history (aa=off, the test mode) are judged the same way by
-capture-set.mjs; `--max-px1 0` and --aa-floor ask whether anything changed at all.
+header holds the model and its calibration: per-pixel differences up to a level are ignored, the
+share of pixels over it is bounded on the frame, in every 32 px window and on every named crop, and
+the windows' and crops' mean signed difference bounds coherent shifts under the level. A failure
+counts only after one recapture: the view passes when any pairing of the two sides' captures
+(<view>.png, <view>.repeat.png) passes, and a failing view without a recapture on the test side is
+marked unconfirmed, so capture temporal sets with --repeat. `use` is the largest measurement /
+threshold ratio of the best pairing (pass: at most 1). The crops are those of --crops-from, else of
+the test side's JSON. FLIP is reported only: a frame's mean hides a missing flower entirely.
+capture-set.mjs judges sets without history (aa=off, the test mode) the same way; `--max-px1 0` and
+--aa-floor ask whether anything changed at all.
 
 --crops-from: `ref` or `test` reads <view>.json on that side, a directory reads <view>.json there,
 and a JSON file holds either one capture's `crops` (used for every view) or { view: crops }.
@@ -56,11 +56,10 @@ reported as a warning, since no frame then matches pixel for pixel. Compare sets
 stored set verified for the other build (tools/kit/reference.mjs).
 
 Output: a table on stdout, one row per view; <out>/report.json with everything. For views that
-differ, <out>/<view>.diff.png (the per-pixel max channel difference, x8 and clipped) and the N
-worst regions as side-by-side crops (ref | test | diff x8) at 1:1, the windows holding the most
-difference, non-overlapping. With --crops-from, per anchor its difference counts and a sheet
-<out>/<view>.<anchor>.png, and per view <out>/<view>.anchors.png (the test frame at a quarter size
-with its anchor boxes).
+differ, <out>/<view>.diff.png (the per-pixel max channel difference, x8 and clipped) and the N worst
+regions as side-by-side crops (ref | test | diff x8) at 1:1, non-overlapping. With --crops-from, per
+anchor its difference counts and a sheet <out>/<view>.<anchor>.png, and per view
+<out>/<view>.anchors.png (the test frame at a quarter size with its anchor boxes).
 
 GPU lock and browser: neither; it reads PNG files. On macOS the process and its threads run with
 the application scheduling policy (tools/kit/qos.mjs).
@@ -86,9 +85,9 @@ import sys  # noqa: E402
 from concurrent.futures import ThreadPoolExecutor  # noqa: E402
 from project import project  # noqa: E402
 
-# The application scheduling policy on macOS (tools/kit/qos.mjs says why): this process re-executes
-# itself in place under taskpolicy -a, and its pool threads ask for the user-initiated QoS, which
-# such a process is granted (threads do not inherit the main thread's).
+# The application scheduling policy on macOS (tools/kit/qos.mjs): this process re-executes itself in
+# place under taskpolicy -a, and its pool threads ask for the user-initiated QoS, which such a
+# process is granted (threads do not inherit the main thread's).
 QOS_ENV = project()["machine"]["envPrefix"] + "QOS"
 QOS = sys.platform == "darwin" and os.environ.get(QOS_ENV) != "off"
 if QOS and os.environ.get(QOS_ENV) != str(os.getpid()):
@@ -122,8 +121,7 @@ ap.add_argument("--md", default=None)
 ap.add_argument("--crops-from", default=None)
 ap.add_argument("--temporal", action="store_true")
 ap.add_argument("--flip", action="store_true")
-# views compared at once: 4, or half the cores when the CPU has fewer than 8, since captures and
-# world generation share the CPU
+# captures and world generation share the CPU
 ap.add_argument("--jobs", type=int, default=min(4, max(1, (os.cpu_count() or 2) // 2)))
 a = ap.parse_args()
 if a.temporal and a.aa_floor:
@@ -134,8 +132,8 @@ out = Path(a.out) if a.out else test / "diff"
 out.mkdir(parents=True, exist_ok=True)
 views = a.views.split(",") if a.views else sorted(p.stem for p in ref.glob("*.png") if "." not in p.stem)
 def worst_windows(v, A, B, D, M, r):
-    # worst windows: sum of the difference over crop-sized windows on a half-crop grid, the largest
-    # first (ties: the larger x, then the larger y), picked greedily without overlap
+    # worst windows: crop-sized, on a half-crop grid, by the sum of the difference (ties: the larger
+    # x, then the larger y), picked greedily without overlap
     c = a.crop
     S, ys, xs = tolerance.window_sums(M, c, c // 2)
     yy, xx = np.meshgrid(ys, xs, indexing="ij")
@@ -185,7 +183,7 @@ def named_crops(v, A, B, D, r):
         r["anchors"][name] = st
         sheet(A, B, D, (x, y, w, h), f"{v} / {name} @ {x},{y}: ref | test | diff x8 (max {st['max']})").save(out / st["file"])
         boxes.append((name, x, y, w, h))
-    # where the anchors fall: the test frame at a quarter size
+    # the test frame at a quarter size
     k = 4
     im = Image.fromarray(B).resize((B.shape[1] // k, B.shape[0] // k), Image.BOX)
     dr = ImageDraw.Draw(im)
@@ -199,7 +197,7 @@ def named_crops(v, A, B, D, r):
 
 
 def view_crops(v):
-    """The named crops the tolerances judge: --crops-from's, else the test side's JSON's."""
+    """--crops-from's, else the test side's JSON's"""
     if a.crops_from:
         return crops_for(v)
     f = test / f"{v}.json"
@@ -226,7 +224,7 @@ def fmt(st):
 
 
 def temporal(fs, v):
-    """The tolerance on the best pairing of the two sides' captures (one recapture before a failure counts)."""
+    """The tolerance on the best pairing of the two sides' captures"""
     same = ref.resolve() == test.resolve()
     sides = [("", ".repeat")] if same else [(s, t) for s in ("", ".repeat") for t in ("", ".repeat")]
     crops = view_crops(v)
@@ -261,7 +259,7 @@ def browser(d, v):
 
 
 def compare(v):
-    """One view: (printed lines, report entry, table row, passed)."""
+    """Returns (printed lines, report entry, table row, passed)"""
     fa, fb = ref / f"{v}.png", test / f"{v}.png"
     if not fb.exists() or not fa.exists():
         return [f"{v:24} missing"], {"missing": True}, (v, "missing", "", "", "FAIL"), False
@@ -342,7 +340,7 @@ def compare(v):
     return lines, r, row, bool(ok)
 
 
-# frames from two browser builds never match pixel for pixel: say so before the table
+# frames from two browser builds never match pixel for pixel
 seen = {(browser(ref, v), browser(test, v)) for v in views}
 mixed = sorted({f"{r} vs {t}" for r, t in seen if r and t and r != t})
 if mixed:
@@ -356,12 +354,9 @@ elif a.temporal:
 else:
     print(f"{'view':24} {'ident':5} {'max':>4} {'mean':>8} " + " ".join(f"{'>' + str(l):>9}" for l in LEVELS) + "  pass")
 sys.stdout.flush()
-# Views run in threads: numpy and Pillow's PNG codec release the GIL. Each view decodes each of its
-# PNGs once and keeps them as uint8; the output is the same as one view at a time, printed in view
-# order. Window sums are exact integer sums on a coarse integral image (tolerance.window_sums), and
-# every mean is an exact integer sum divided once, so no number depends on the order of summation.
+# Threads, since numpy and Pillow's PNG codec release the GIL.
 with ThreadPoolExecutor(max_workers=max(1, a.jobs), initializer=raise_thread) as pool:
-    # map() yields in view order: the table prints as the views finish, in order
+    # map() yields in view order, so the table prints as the views finish
     for v, (lines, r, row, ok) in zip(views, pool.map(compare, views)):
         print("\n".join(lines), flush=True)
         report[v], failed = r, failed or not ok

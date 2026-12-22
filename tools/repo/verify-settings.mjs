@@ -1,11 +1,9 @@
 // Checks the URL options against their docs, the entry that installs them and the tools' addresses.
 //
-// The settings (packages/render/Settings.ts) are the one entrance every URL option is read through;
-// each layer declares its own options in a table (the render pipeline's RENDER_SETTINGS there,
+// Each layer declares its own options in a table (packages/render/Settings.ts,
 // packages/island/IslandSettings.ts, packages/game/GameSettings.ts, app/AppSettings.ts), which the
-// app merges (app/AppSettings.ts PAGE_SETTINGS); docs/reference/url-options.md documents them. Run
-// it after adding or changing an option; it is part of `npm run check`. A usage a tool needs is
-// declared in the table of the layer that reads it, not changed in the tool.
+// app merges; docs/reference/url-options.md documents them. Run it after adding or changing an
+// option.
 //
 // Usage:
 //   node tools/repo/verify-settings.mjs [--write]
@@ -15,10 +13,8 @@
 //
 // Guarantees, each a failure (exit 1) when broken:
 // - docs/reference/url-options.md ends with a table of every declared option and prefix (between
-//   the markers TABLE_START and TABLE_END), and the table is the one this tool writes from the
-//   four layers' tables, in the layers' order, and SETTING_PREFIXES, its Owner column the layer of
-//   each option's table: a new or changed option rewrites it (`--write`), so the table never drifts
-//   from the code.
+//   the markers TABLE_START and TABLE_END), and the table is the one `--write` writes from the four
+//   layers' tables, in the layers' order, its Owner column the layer of each option's table.
 // - No option is declared by two layers (mergeSettings throws as the app merges them).
 // - Every declared option and prefix is also named in the page's prose (a backticked `name`,
 //   `name=...` or `?name...` outside the table and the code blocks), anywhere in it: the table
@@ -43,11 +39,11 @@
 //   code's folders, render lowest, then island, game, app): the owner the table prints is a
 //   layer that reads it. (A layer's reader takes only its own names and those below it, so a read
 //   above the declaring layer cannot type-check: this check sees the other way round.) A read is a call `<any>.get( 'name' )`, `.has`, `.getAll` or `.prefixed`
-//   (a prefix), or `numberSetting( 'name', ... )`, in a file under `packages/` or `app/`, comments left out; a
-//   read through a helper of its own is not seen.
+//   (a prefix), or `numberSetting( 'name', ... )`, in a file under `packages/` or `app/`; a read
+//   through a helper of its own is not seen.
 //
 // Output: a summary line on stdout (with --write, first a line saying the table was rewritten),
-// then PASS or FAIL with the failures. --write rewrites docs/reference/url-options.md's table.
+// then PASS or FAIL with the failures.
 //
 // GPU lock and browser: neither. Cost: well under a second, CPU only (plain node, which strips the
 // module's types).
@@ -81,14 +77,13 @@ const { ISLAND_SETTINGS } = await import( path.join( ROOT, 'packages', 'island',
 const { GAME_SETTINGS } = await import( path.join( ROOT, 'packages', 'game', 'GameSettings.ts' ) );
 // the app's merge throws as it loads where two layers declare one name
 const { APP_SETTINGS, PAGE_SETTINGS } = await import( path.join( ROOT, 'app', 'AppSettings.ts' ) );
-// each layer's table and where it is declared, render lowest
+// render lowest
 const TABLES = [
 	[ 'render', RENDER_SETTINGS, 'packages/render/Settings.ts' ],
 	[ 'island', ISLAND_SETTINGS, 'packages/island/IslandSettings.ts' ],
 	[ 'game', GAME_SETTINGS, 'packages/game/GameSettings.ts' ],
 	[ 'app', APP_SETTINGS, 'app/AppSettings.ts' ],
 ];
-// every option with its layer and its table's file, in the layers' order
 const SETTINGS = {};
 for ( const [ layer, options, file ] of TABLES ) for ( const [ name, spec ] of Object.entries( options ) ) SETTINGS[ name ] = { ...spec, layer, file };
 const PREFIX_LAYER = 'render';
@@ -96,7 +91,6 @@ const PREFIX_LAYER = 'render';
 const code = ( v ) => `\`${ v }\``;
 const number = ( n ) => n === Infinity ? 'any' : n === - Infinity ? 'any' : String( n );
 
-/** The values column: what the option takes. */
 function values( spec ) {
 
 	switch ( spec.type ) {
@@ -152,7 +146,7 @@ else {
 
 }
 
-// the prose: the page without the table and the fenced code
+// the page without the table and the fenced code
 const prose = ( start >= 0 && end > start ? doc.slice( 0, start ) + doc.slice( end ) : doc ).replace( /^```[^\n]*\n[\s\S]*?^```$/gm, '' );
 const named = new Set(), valued = new Map();
 for ( const [ , token ] of prose.matchAll( /`([^`\n]+)`/g ) ) {
@@ -169,9 +163,7 @@ for ( const [ name, spec ] of Object.entries( SETTINGS ) ) if ( ! named.has( nam
 for ( const prefix of prefixes ) if ( ! [ ...named ].some( ( n ) => n.startsWith( prefix ) ) ) failures.push( `prefix ${ prefix }: declared in packages/render/Settings.ts, but the prose of url-options.md never uses it` );
 for ( const [ name, token ] of valued ) if ( ! declared( name ) ) failures.push( `url-options.md writes \`${ token }\`, but no layer's table declares an option ${ name }` );
 
-// each option's layer against its readers'
 const RANK = { render: 0, island: 1, game: 2, app: 3 };
-// each code file's layer, its folder: app/, or the package's folder under packages/
 const LAYERS = {};
 for ( const root of [ 'packages', 'app' ] ) for ( const f of readdirSync( path.join( ROOT, root ), { recursive: true } ) ) {
 

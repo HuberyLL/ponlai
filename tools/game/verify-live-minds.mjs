@@ -25,13 +25,12 @@
 //   a condition that opens with `import.meta.env.DEV &&` and has no `||`, so a player's build, where
 //   the bundler knows the condition false, drops the import and the module's chunk. Read from the
 //   source, no build made.
-// Each part has planted faults (tools/game/planted-faults.mjs).
 //
 // Usage:
 //   node tools/game/verify-live-minds.mjs [--only part] [--faults]
 //
 // Output: a line per part, the planted faults, then `verify-live-minds: all checks passed` with the
-// count of assertions; a failed assertion prints node's assertion error on stderr.
+// count of assertions.
 //
 // GPU lock and browser: neither. Cost: seconds, CPU only.
 //
@@ -70,7 +69,7 @@ const FAULTS = [
 // the modules only the dev server may load, and the file of packages/game/ that imports each
 const DEV_ONLY = [ [ 'Game.ts', 'ScriptedMinds.ts' ], [ 'GameDebug.ts', 'MindsPanel.ts' ] ];
 
-// a file of packages/game/ as it reads, or with the planted fault n in it
+// as it reads, or with the planted fault n in it
 const source = ( file, n ) => {
 
 	const text = readFileSync( new URL( `../../packages/game/${ file }`, import.meta.url ), 'utf8' );
@@ -89,8 +88,8 @@ const until = async ( f, what ) => {
 
 };
 
-/** A made-up server for the minds: each route answers as `routes` says at the time (a status and
- * JSON, or a function of the request's body giving them, or a promise of them). */
+/** Each route answers as `routes` says at the time: a status and JSON, or a function of the
+ * request's body giving them, or a promise of them. */
 function server( routes ) {
 
 	const asked = [];
@@ -163,7 +162,7 @@ const parts = {
 		const routes = { offered: OFFERED, decide: DECIDED, write: BUSY( WRITE.model ), check: BUSY( WRITE.model ) };
 		const { minds, sim, downs } = live( r, routes );
 		await settle();
-		// (the body asks far more often than the mind: every answer of the decision model between)
+		// the body asks far more often than the mind: every answer of the decision model between
 		for ( let n = 1; n < r.OUTAGE_AFTER; n ++ ) {
 
 			for ( let k = 0; k < 5; k ++ ) await minds.decide( REQUEST );
@@ -179,7 +178,6 @@ const parts = {
 		routes.check = OK;
 		await until( () => minds.down === null, 'the minds are up again once the check answers' );
 		assert.ok( ! sim.paused && downs.at( - 1 ) === null, 'up again, and the game goes on' );
-		// a failure between answers of its own model starts the count again
 		let writes = 0;
 		const second = live( r, { offered: OFFERED, decide: DECIDED, write: () => ++ writes % r.OUTAGE_AFTER === 0 ? DECIDED : BUSY( WRITE.model ), check: OK } );
 		for ( let n = 0; n < 3 * r.OUTAGE_AFTER; n ++ ) await fails( () => second.minds.write( WRITE ) );
@@ -234,12 +232,10 @@ const parts = {
 		assert.equal( sim.paused, true, 'up again while the record is open: the game waits behind it' );
 		if ( hold.wanted && resume ) hold.want( false );
 		assert.equal( sim.paused, false, 'and goes on once the record closes' );
-		// the player pauses while down: still paused once up
 		hold.hold( true );
 		hold.want( true );
 		hold.hold( false );
 		assert.equal( sim.paused, true, 'the player\'s pause while down holds once up' );
-		// a game installed while down waits, its own pause the player's
 		hold.want( false );
 		hold.hold( true );
 		const next = { paused: false };
@@ -247,7 +243,6 @@ const parts = {
 		assert.ok( next.paused && ! hold.wanted, 'a game installed while the minds are down waits, and the hold holds the game' );
 		hold.hold( false );
 		assert.equal( next.paused, false );
-		// the menu and the record read the player's pause, never the simulation's own
 		for ( const file of READERS ) {
 
 			let text = readFileSync( new URL( `../../packages/game/${ file }`, import.meta.url ), 'utf8' );
@@ -347,5 +342,5 @@ await checkParts( {
 	tool: 'verify-live-minds', faults: FAULTS, parts, own: [],
 	files: [ 'sim/Sim.ts', 'sim/agent.ts', 'ui/i18n/catalogue.ts', 'brain/Jev.ts', 'brain/ModelError.ts', 'brain/Waking.ts', 'brain/Reading.ts', 'brain/Brain.ts', 'brain/Remote.ts', 'LiveMinds.ts', 'PauseHold.ts' ],
 } );
-// (the minds a planted fault left down go on asking the made-up server whether they are back)
+// the minds a planted fault left down go on asking the made-up server whether they are back
 process.exit( 0 );

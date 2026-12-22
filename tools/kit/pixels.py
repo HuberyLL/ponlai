@@ -1,9 +1,9 @@
 """Pixel helpers shared by the image tools: tools/kit/img.py and tools/kit/diff-set.py
 import them, so a number means the same in both.
 
-All images are uint8 H x W x 3 RGB arrays (decoded once, never converted to float for a
-difference). Every mean of a difference is an exact integer sum divided once, so it does not depend
-on the order of summation (the value numpy's own mean() returns).
+All images are uint8 H x W x 3 RGB arrays, decoded once and never converted to float for a
+difference. Every mean of a difference is an exact integer sum divided once, so it does not depend
+on the order of summation.
 """
 from io import BytesIO
 from pathlib import Path
@@ -14,21 +14,21 @@ from PIL import Image, ImageDraw
 # the difference levels counted by default: a pixel counts when its largest channel difference
 # exceeds the level
 LEVELS = (1, 2, 8, 32)
-# the difference amplified x8 and clipped, as a lookup on uint8 differences
+# a lookup on uint8 differences
 X8 = np.minimum(np.arange(256) * 8, 255).astype(np.uint8)
-# Rec. 709 luma weights (on the 8-bit code values, not linearised)
+# Rec. 709, on the 8-bit code values, not linearised
 LUMA = np.array([0.2126, 0.7152, 0.0722])
 
 
 def decode(data):
-    """A PNG's bytes (or a path) decoded to uint8 RGB."""
+    """`data`: a PNG's bytes or a path; returns uint8 RGB"""
     if isinstance(data, (str, Path)):
         data = Path(data).read_bytes()
     return np.asarray(Image.open(BytesIO(data)).convert("RGB"))
 
 
 class Files:
-    """A set of PNGs, each read and decoded once (uint8 H x W x 3)."""
+    """each read and decoded once (uint8 H x W x 3)"""
 
     def __init__(self):
         self.raw, self.img = {}, {}
@@ -46,7 +46,7 @@ class Files:
         return self.img[k]
 
     def same(self, p, q):
-        """Identical pixels: equal bytes, else equal decoded arrays (the bytes depend on the encoder)."""
+        """equal bytes, else equal decoded arrays: the bytes depend on the encoder"""
         if self.bytes(p) == self.bytes(q):
             return True
         A, B = self.load(p), self.load(q)
@@ -58,7 +58,6 @@ def stats(A, B, levels=LEVELS):
     D = np.maximum(A, B)
     D -= np.minimum(A, B)
     M = np.maximum(np.maximum(D[..., 0], D[..., 1]), D[..., 2])
-    # the mean: an exact integer sum over one division (what D.mean() returns, whatever the order);
     # a row of a frame sums to under 2^32
     total = int(D.reshape(D.shape[0], -1).sum(1, dtype=np.uint32).sum(dtype=np.int64))
     return D, M, {
@@ -70,7 +69,7 @@ def stats(A, B, levels=LEVELS):
 
 
 def bbox(M, level=0):
-    """[x, y, w, h] of the pixels of M over level, or None when there are none."""
+    """[x, y, w, h] of the pixels over level, or None when there are none"""
     rows, cols = np.flatnonzero((M > level).any(1)), np.flatnonzero((M > level).any(0))
     if not rows.size:
         return None
@@ -78,13 +77,13 @@ def bbox(M, level=0):
 
 
 def bias(A, B):
-    """The mean signed difference B - A per channel (exact integer sums, one division each)."""
+    """B - A per channel"""
     n = A.shape[0] * A.shape[1]
     return [round(float((int(B[..., k].sum(dtype=np.int64)) - int(A[..., k].sum(dtype=np.int64))) / n), 5) for k in range(3)]
 
 
 def sheet(A, B, D, box, title):
-    """ref | test | diff x8 of one box (x, y, w, h), 1:1, under a title."""
+    """ref | test | diff x8 of one box (x, y, w, h), 1:1, under a title"""
     x, y, w, h = box
     tiles = (A[y:y + h, x:x + w], B[y:y + h, x:x + w], X8[D[y:y + h, x:x + w]])
     im = Image.new("RGB", (w * 3 + 8, h + 18), "#202020")
@@ -95,8 +94,8 @@ def sheet(A, B, D, box, title):
 
 
 def metrics(im):
-    """A region's metrics (img.py stats): mean RGB, luma mean and spread, local contrast (the
-    mean luma difference of adjacent pixels) and the share of bright pixels (luma > 245)."""
+    """Mean RGB, luma mean and spread, local contrast (the mean luma difference of adjacent pixels) and
+    the share of bright pixels (luma > 245)."""
     a = np.asarray(im, dtype=np.float64)
     y = a @ LUMA
     dx = np.abs(np.diff(y, axis=1)).mean()

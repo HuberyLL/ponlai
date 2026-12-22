@@ -1,14 +1,12 @@
 // Checks what stands between the islanders and what decides for them: the options, the deciding, the mind.
 //
-// It plays the simulation headless in node and asserts what each rule promises of the actions an
-// islander's body can choose from (packages/game/sim/activities.ts and content/actions.ts), of what
-// reaches it and has its body decide or its mind think (senses.ts, Sim.ts `wake`, `ask` and
-// `think`), of a building running low (supply.ts) and of what its mind keeps (mind.ts); what the
-// words reach and when they have a body decide or a mind think is verify-chat.mjs. These rules say
-// only what is among the options and when the body decides; none
-// of them chooses. The agents it plays with are its own: one that answers late, when the check
-// says, for whatever waits on a model; and one that plays a day so. Run it after a change to any of
-// them; it is part of `npm run check`. What the islanders make of it over days with the stand-in is
+// It asserts what each rule promises of the actions an islander's body can choose from
+// (packages/game/sim/activities.ts and content/actions.ts), of what reaches it and has its body
+// decide or its mind think (senses.ts, Sim.ts `wake`, `ask` and `think`), of a building running low
+// (supply.ts) and of what its mind keeps (mind.ts); the words that reach it are verify-chat.mjs.
+// None of these rules chooses for it. The agents the check plays with are its own: one that answers
+// late, when the check says, for whatever waits on a model; and one that plays a day so. Run it
+// after a change to any of them. What the islanders make of it over days with the stand-in is
 // tools/game/verify-gathering.mjs, verify-felling.mjs and verify-supply.mjs.
 //
 // Usage:
@@ -75,16 +73,10 @@
 //   plans: the chest built, nobody in want, every word of the player's to everyone answered once by
 //   each.
 //
-// Planted faults: each promise is shown to fail. The rules are loaded again with one line of their
-// source changed (FAULTS: the file, the text and what stands in its place), and the part must fail
-// with the message named, or the tool does (planted-faults.mjs).
-//
 // Output: on stdout a line per part with what it measured, a line for the planted faults, then
-// `verify-agent: all checks passed` with the count of assertions. A failed assertion prints node's
-// assertion error on stderr.
+// `verify-agent: all checks passed` with the count of assertions.
 //
-// GPU lock and browser: neither. Cost: some 40 s, CPU only (Node 22.18+ strips the imported
-// TypeScript).
+// GPU lock and browser: neither. Cost: some 40 s, CPU only.
 //
 // Exit codes: 0 every assertion holds; 1 one failed or an error; 2 a bad option.
 import '../kit/help.mjs';
@@ -99,8 +91,6 @@ const GAME = new URL( '../../packages/game/', import.meta.url ).href;
 
 // ------------------------------------------------------------------ the rules, sound or faulty
 
-/** The faults: the part each must fail, the file (under packages/game/), the text changed, what
- * stands in its place and the message it fails with. */
 const FAULTS = [
 	[ 'options', 'sim/content/actions.ts', 'list: ( p ) => stores( p ).filter( ( s ) => isHere( p, s.place ) ).flatMap( ( { place, shows } ) => Object.keys( p.body.bag )', 'list: ( p ) => stores( p ).flatMap( ( { place, shows } ) => Object.keys( p.body.bag )', /not stood at offers only/ ],
 	[ 'options', 'sim/content/actions.ts', '...p.seen.filter( ( s ) => isBuilding( s ) && ! isHere( p, s.place ) ).map(', '...p.seen.filter( isBuilding ).map(', /no way there/ ],
@@ -172,7 +162,7 @@ const FAULTS = [
 
 // ------------------------------------------------------------------ agents and steps
 
-/** lets what was answered be acted on: every promise settled */
+/** every promise settled, so what was answered is acted on */
 const settle = () => new Promise( ( resolve ) => setImmediate( resolve ) );
 
 /** An agent whose every answer waits until the check gives it: the questions put, in order. */
@@ -186,7 +176,7 @@ class Slow {
 		return new Promise( ( resolve, reject ) => this.asked.push( { line, p, who, why, answer: resolve, fail: reject } ) );
 
 	}
-	/** the questions of a line put for an islander and not taken yet, oldest first, taken */
+	/** and not taken yet, oldest first */
 	take( line, who ) {
 
 		const found = this.asked.filter( ( q ) => q.line === line && q.who === who );
@@ -199,7 +189,7 @@ class Slow {
 
 const ADULTS = [ { sex: 'male', age: 30 }, { sex: 'female', age: 30 }, { sex: 'male', age: 30 } ];
 
-/** A game of `n` grown islanders with no agent, its landings taken and forgotten. */
+/** No agent; its landings taken and forgotten. */
 function game( m, n = 1, seed = 3 ) {
 
 	const sim = m.newGame( input, { seed, bodies: ADULTS.slice( 0, n ) } );
@@ -217,7 +207,6 @@ function standAt( sim, v, p, d ) {
 
 }
 
-/** a building of a kind placed `d` metres from a body */
 const placeNear = ( sim, v, kind, d ) => placeFirst( sim, kind, ( x, z ) => Math.abs( Math.hypot( x - v.pos.x, z - v.pos.z ) - d ) );
 
 /** a chest placed `d` metres from a body and built, holding `items` */
@@ -233,7 +222,7 @@ function chestAt( m, sim, v, d, items = {} ) {
 
 const ids = ( m, sim, v ) => m.perceive( sim, v ).can.map( ( c ) => c.id );
 const choose = ( m, sim, v, id ) => m.act( sim, v.id, [ { tool: 'choose', args: { id } } ] )[ 0 ];
-/** plays a body's activity to its end (or `limit` ticks): the events meanwhile */
+/** or `limit` ticks; returns the events meanwhile */
 function finish( sim, v, limit = 12 * HOUR ) {
 
 	const events = [];
@@ -247,7 +236,7 @@ function finish( sim, v, limit = 12 * HOUR ) {
 	return events;
 
 }
-/** goes to a place the islander is not at: the approach played to its end */
+/** for an islander not there yet: the approach played to its end */
 function come( m, sim, v, place ) {
 
 	assert.equal( choose( m, sim, v, `approach ${ place }` ).ok, true, `${ place } is there to go to` );
@@ -255,7 +244,7 @@ function come( m, sim, v, place ) {
 
 }
 const ended = ( events, who ) => events.filter( ( e ) => e.kind === 'finished' && e.who === who ).map( ( e ) => [ e.does, e.outcome, ...( e.reason === undefined ? [] : [ e.reason ] ) ] );
-/** the player's words a perception holds since its mind last thought */
+/** since its mind last thought */
 const playerSince = ( p ) => {
 
 	const out = [];
@@ -268,14 +257,14 @@ const playerSince = ( p ) => {
 	return out;
 
 };
-/** the player's words held, delivered at once, as a paused frame past the player's quiet does */
+/** as a paused frame past the player's quiet does */
 const deliver = ( m, sim ) => {
 
 	m.stepChat( sim, m.QUIET );
 	sim.wakeMinds();
 
 };
-/** the player writes to one islander, delivered at once */
+/** delivered at once */
 const tell = ( m, session, words, who ) => {
 
 	assert.equal( session.speak( words, [ who ] ), null );
@@ -299,13 +288,10 @@ const parts = {
 		assert.ok( can.includes( 'consume coconut drink' ), 'nothing is left out for not being sensible: one who is not thirsty may drink' );
 		assert.equal( new Set( can ).size, can.length, 'no id comes twice' );
 		for ( const c of m.perceive( sim, v ).can ) assert.equal( c.id, m.activityId( c.does, c.args ), `an id is its kind and its arguments: ${ c.id }` );
-		// stood at it
 		come( m, sim, v, chest.id );
 		can = ids( m, sim, v );
 		assert.ok( can.includes( `deposit ${ chest.id } coconut` ) && can.includes( `withdraw ${ chest.id } branch` ), `stood at, a store offers what can be done there (${ can.join( ', ' ) })` );
 		assert.ok( ! can.includes( `approach ${ chest.id }` ), 'and no way there' );
-		// what it sees cannot be done is no option: a store with no room, a bag too full for one more;
-		// resting is always there
 		const items = chest.items;
 		chest.items = { ...items, stone: Math.ceil( m.buildingKind( 'chest' ).capacity / m.weightOfKind( 'stone' ) ) };
 		can = ids( m, sim, v );
@@ -316,13 +302,11 @@ const parts = {
 		can = ids( m, sim, v );
 		assert.ok( ! can.some( ( id ) => id.startsWith( 'withdraw' ) ) && can.includes( 'repose' ), `a bag too full takes nothing out, and resting is still there (${ can.join( ', ' ) })` );
 		v.bag = bag;
-		// what is under way
 		assert.equal( choose( m, sim, v, 'repose' ).ok, true );
 		sim.step( 1 );
 		const [ first ] = m.perceive( sim, v ).can;
 		assert.deepEqual( [ first.id, first.doing ], [ 'repose', true ], 'what is under way is on it, first, marked' );
 		v.activity = null;
-		// a pine is to be felled once marked, and not after
 		const pine = sim.resources.list.filter( ( r ) => r.kind === 'pine' && m.markRefusal( sim, r.id ) === null ).sort( ( a, b ) => Math.hypot( a.x - v.pos.x, a.z - v.pos.z ) - Math.hypot( b.x - v.pos.x, b.z - v.pos.z ) )[ 0 ];
 		assert.ok( ! ids( m, sim, v ).some( ( id ) => id.includes( pine.id ) ), 'an unmarked pine is nothing to go to' );
 		assert.equal( m.mark( sim, pine.id ), null );
@@ -330,7 +314,6 @@ const parts = {
 		assert.ok( ids( m, sim, v ).includes( `harvest fell ${ pine.id }` ), 'a pine marked is there to fell, stood at' );
 		assert.equal( m.unmark( sim, pine.id ), null );
 		assert.ok( ! ids( m, sim, v ).some( ( id ) => id.startsWith( 'harvest fell' ) ), `an unmarked pine is not to be felled (${ ids( m, sim, v ).join( ', ' ) })` );
-		// handing: as much as the other can carry, and nothing to one whose hands are too full for one
 		const two = game( m, 2 ), [ a, b ] = two.state.villagers, stone = m.weightOfKind( 'stone' );
 		standAt( two, b, a.pos, 0 );
 		a.bag = { stone: 3 };
@@ -350,14 +333,12 @@ const parts = {
 	'carry out': ( m ) => {
 
 		const sim = game( m, 2 ), [ v, w ] = sim.state.villagers;
-		// done, told once with when it began; resting as long as it lasts
 		const from = sim.state.systems.clock.tick;
 		assert.equal( choose( m, sim, v, 'repose' ).ok, true );
 		const rested = finish( sim, v ), took = sim.state.systems.clock.tick - from;
 		assert.deepEqual( ended( rested, v.id ), [ [ 'repose', 'done' ] ] );
 		assert.equal( rested.find( ( e ) => e.kind === 'finished' ).since, from, 'told with when it began' );
 		assert.ok( took >= m.A_REST && took <= m.A_REST + 2, `resting lasts ${ m.A_REST } s (${ took })` );
-		// trailing someone who walks on, over once they rest
 		assert.equal( m.act( sim, w.id, [ { tool: 'go', args: { place: placeNear( sim, w, 'chest', 60 ).id } } ] )[ 0 ].ok, true );
 		sim.step( 1 );
 		standAt( sim, v, w.pos, 1 );
@@ -366,7 +347,6 @@ const parts = {
 		assert.equal( v.activity?.does, 'trail' );
 		Object.assign( w, { path: null, action: null } );
 		assert.deepEqual( ended( finish( sim, v ), v.id ).slice( 0, 1 ), [ [ 'trail', 'done' ] ], 'trailing is over once the one trailed has come to rest' );
-		// picked again it goes on, untold; another picked breaks it off
 		v.bag = { coconut: 1 };
 		choose( m, sim, v, 'repose' );
 		sim.step( 5 );
@@ -376,7 +356,6 @@ const parts = {
 		choose( m, sim, v, 'consume coconut drink' );
 		assert.deepEqual( ended( sim.take(), v.id ), [ [ 'repose', 'interrupted', 'chose consume coconut drink' ] ], 'what was under way is told interrupted' );
 		finish( sim, v );
-		// what could not be done: its reason; nothing is left out for having failed
 		const pile = { id: 'pile9', ...cellNear( sim, v.pos, 8 ), items: { stone: 1 } }, id = 'approach ground stone';
 		sim.state.piles.push( pile );
 		assert.ok( ids( m, sim, v ).includes( id ), 'a pile in sight is there to go to' );
@@ -385,7 +364,6 @@ const parts = {
 		assert.deepEqual( ended( finish( sim, v ), v.id ), [ [ 'approach', 'failed', 'nothing to go to for ground' ] ], 'what could not be done is told so, with its reason' );
 		sim.state.piles.push( pile );
 		assert.ok( ids( m, sim, v ).includes( id ), 'what failed and can be done again is offered at once' );
-		// things over in an instant: the next is asked for a game minute after they began
 		let count = 0;
 		sim.agent = { choose: ( p, who ) => ( { id: who === v.id && ++ count ? 'consume coconut drink' : 'repose' } ) };
 		v.activity = v.action = null;
@@ -414,7 +392,7 @@ const parts = {
 		assert.equal( sim.state.systems.marks.list.length, 0 );
 		assert.equal( m.mark( sim, second ), null );
 		sim.take();
-		// felled by one, who eats nothing the while, to the last culm: the mark ends then and not before
+		// one who eats nothing the while fells to the last culm
 		const pick = ( p ) => p.can.find( ( c ) => c.does === 'harvest' && c.asked ) ?? p.can.find( ( c ) => c.does === 'approach' && c.asked ) ?? p.can.find( ( c ) => c.does === 'unload' ) ?? { id: 'repose' };
 		sim.agent = { choose: ( p ) => ( { id: pick( p ).id } ) };
 		let done = null, gathered = 0;
@@ -432,7 +410,6 @@ const parts = {
 
 		}
 		assert.ok( done?.done && gathered >= culms, `the mark ends with the last culm (${ gathered } of ${ culms })` );
-		// a save from before patches: a mark of one clump, for that clump alone
 		const other = game( m );
 		other.state.systems.marks.list.push( { place: first, action: 'fell', tick: 0 } );
 		const old = m.loadGame( other.save(), input );
@@ -456,8 +433,7 @@ const parts = {
 		asleep.needs.energy = 25;
 		m.act( sim, asleep.id, [ { tool: 'do', args: { action: 'sleep', place: 'ground' } } ] );
 		const who = v.id, building = chest.id, at = { ...v.pos }, all = [ 'v', 'near', 'mid', 'far', 'asleep' ], seen = [ 'v', 'near', 'mid' ], aware = [ 'v', 'near', 'mid', 'far' ];
-		/** by kind: the event, whom it reaches, and whom it has decide (words reach those the event
-		 * says heard them: sim/chat.ts) */
+		/** by kind: the event, whom it reaches, and whom it has decide */
 		const table = {
 			landed: [ { who }, seen, seen ],
 			died: [ { who: 'v99', age: 30, cause: 'old-age', at }, seen, seen ],
@@ -515,12 +491,10 @@ const parts = {
 		assert.deepEqual( told( { kind: 'finished', who, does: 'repose', args: {}, outcome: 'interrupted', reason: 'chose', since: 0 } ), [ [ 'v' ], [] ], 'what it broke off itself is kept, and has it decide nothing' );
 		assert.deepEqual( told( { kind: 'state', who: asleep.id, state: 'cold', on: true } ), [ [ 'asleep' ], [ 'asleep' ] ], 'its own body reaches a sleeper' );
 		assert.deepEqual( told( { kind: 'said', who: 'player', n: 3, words: 'you', to: [ v.id ], heard: [ v.id ] } ), [ [ 'v' ], [] ], 'the player\'s words are kept by the one who heard them, and have no body decide' );
-		// what others do with what is everyone's, seen: kept, nobody asked
 		const shared = { kind: 'outcome', who: near.id, call: { tool: 'do', args: { action: 'put', place: building, item: 'branch', count: 2 } }, outcome: 'done', result: { ok: true }, moved: { [ near.id ]: { branch: - 2 } } };
 		const [ sawIt, askedFor ] = told( shared );
 		assert.ok( sawIt.includes( 'v' ) && ! sawIt.includes( 'near' ), `what another put into a building in sight is kept by those who saw it (${ sawIt })` );
 		assert.deepEqual( askedFor, [], 'and has nobody decide' );
-		// past what one without a mind keeps, the oldest goes
 		near.recent = [];
 		for ( let n = 0; n <= m.RECENT_STEPS; n ++ ) sim.emit( { kind: 'need', tick: n, who: near.id, need: 'satiety' } );
 		assert.deepEqual( [ near.recent.length, near.recent[ 0 ].event.tick, near.recent.at( - 1 ).event.tick ], [ m.RECENT_STEPS, 1, m.RECENT_STEPS ], 'past what is kept the oldest goes' );
@@ -531,7 +505,6 @@ const parts = {
 	sight( m ) {
 
 		const sim = game( m, 3 ), [ v, w, u ] = sim.state.villagers;
-		// a pile in sight shows how much it holds; one out of sight only what lies there
 		const near = { id: 'pile8', ...cellNear( sim, v.pos, 8 ), items: { stone: 3 } }, far = { id: 'pile9', ...cellNear( sim, v.pos, m.SIGHT + 20 ), items: { coconut: 5 } };
 		sim.state.piles.push( near, far );
 		showAround( sim );
@@ -539,7 +512,6 @@ const parts = {
 		assert.deepEqual( pile( near.id )?.shows?.items, { stone: 3 }, 'a pile in sight shows how much it holds' );
 		assert.deepEqual( [ pile( far.id )?.far, pile( far.id )?.shows ], [ true, { lies: [ 'coconut' ] } ], 'one out of sight only what lies there' );
 		assert.ok( ids( m, sim, v ).includes( 'approach ground coconut' ), 'and it is there to go to' );
-		// who is at a place: those in sight who stand at it, never those on the way to it
 		const chest = chestAt( m, sim, v, 10 ), doing = ( place ) => ( { does: 'construct', args: { place }, since: 0, did: {}, ran: false, misses: 0, bag: {} } );
 		come( m, sim, w, chest.id );
 		standAt( sim, u, v.pos, 3 );
@@ -556,9 +528,9 @@ const parts = {
 
 	sea( m ) {
 
-		// (from the land's middle, in from every edge: the game's start lies on the beach)
+		// from the land's middle, in from every edge: the game's start lies on the beach
 		const sim = game( m ), [ v ] = sim.state.villagers, { grid } = sim, home = landMiddle( input.grids.terrain ), far = farthestOpen( grid, home );
-		// where the ground ends nearest to where it stands: how far that is, and how high up
+		// how far off the ground ends nearest to p, and how high up
 		const end = ( g, p ) => {
 
 			let d = Infinity, height = 0;
@@ -574,7 +546,7 @@ const parts = {
 		for ( const [ where, p ] of [ [ 'the middle', home ], [ 'the far side', far ] ] ) {
 
 			standAt( sim, v, p, 0 );
-			// (the far side may lie at the water: then there is no way to go)
+			// the far side may lie at the water: then there is no way to go
 			const { i, j } = grid.cellAt( v.pos ), there = m.placeById( sim, v, 'sea' ).reaches( j * grid.cols + i );
 			assert.equal( ids( m, sim, v ).includes( 'approach sea' ), ! there, `the way down to the sea is there from anywhere (${ where })` );
 
@@ -617,11 +589,9 @@ const parts = {
 		const doing = ( v, w ) => m.perceive( sim, v ).seen.find( ( s ) => s.place === w.id )?.shows?.doing;
 		assert.ok( m.perceive( sim, a ).body.lying, 'it knows it lies there' );
 		assert.deepEqual( [ doing( a, b ), doing( a, c ) ], [ 'woke', 'woke' ], 'it sees the others lying, just woken' );
-		// what the mind does leaves the body lying
 		assert.equal( m.act( sim, a.id, [ { tool: 'speak', args: { to: 'all', words: 'Where are we?' } } ], 'mind' )[ 0 ].ok, true, 'it speaks' );
 		sim.step( 60 );
 		assert.ok( a.lying && doing( b, a ) === 'woke', 'speaking leaves it lying' );
-		// the body's first action gets it up
 		assert.equal( choose( m, sim, b, 'approach sea' ).ok, true, 'it sets out for the sea' );
 		sim.step( 1 );
 		assert.ok( ! b.lying && ! m.perceive( sim, b ).body.lying, 'the body\'s first action gets it up' );
@@ -651,7 +621,6 @@ const parts = {
 		sim.step( 1 );
 		const [ thought ] = slow.take( 'mind', v.id );
 		assert.deepEqual( thought?.why, [ 'think' ], 'a body that chose to think has its mind asked' );
-		// what would have it decide, while it thinks
 		sim.emit( { kind: 'need', tick: tick(), who: v.id, need: 'satiety' } );
 		sim.step( 120 );
 		assert.deepEqual( slow.take( 'choice', v.id ), [], 'a body decides nothing while its mind thinks' );
@@ -674,10 +643,9 @@ const parts = {
 		assert.ok( after, 'it decides once it is back, with nothing else new' );
 		after.answer( { id: 'repose' } );
 		await settle();
-		// what has the body decide has its mind think nothing
 		for ( const e of [ { kind: 'need', who: v.id, need: 'hydration' }, { kind: 'words' }, { kind: 'marked', place: 'pine:1,1', action: 'fell' } ] ) {
 
-			// (another's words to it, where it stands)
+			// another's words to it, where it stands
 			if ( e.kind === 'words' ) {
 
 				Object.assign( w, { pos: { ...v.pos }, prev: { ...v.pos } } );
@@ -701,8 +669,7 @@ const parts = {
 		sim.step( 1 );
 		slow.take( 'choice', v.id ).forEach( ( q ) => q.answer( { id: 'repose' } ) );
 		await settle();
-		// a body's answer that lands while its mind thinks, begun since it was asked: dropped, and the
-		// body decides again once the mind is back
+		// begun since the body was asked
 		sim.emit( { kind: 'need', tick: tick(), who: v.id, need: 'satiety' } );
 		sim.step( 1 );
 		const [ late ] = slow.take( 'choice', v.id );
@@ -754,7 +721,7 @@ const parts = {
 			}
 			if ( t === 30 ) {
 
-				// (something that has the body decide, while its mind waits to be asked again)
+				// something that has the body decide, while its mind waits to be asked again
 				sim.emit( { kind: 'need', tick: tick(), who: v.id, need: 'hydration' } );
 
 			}
@@ -833,14 +800,12 @@ const parts = {
 		await settle();
 		sim.step( 1800 );
 		assert.deepEqual( slow.take( 'choice', v.id ), [], 'nothing happened: nobody asks' );
-		// three things in one tick: one question, which knows them all
 		for ( const state of [ 'tired', 'cold', 'hungry' ] ) sim.emit( { kind: 'state', tick: sim.state.systems.clock.tick, who: v.id, state, on: true } );
 		sim.step( 1 );
 		const [ asked, ...again ] = slow.take( 'choice', v.id );
 		assert.ok( asked, 'asked for what happened' );
 		assert.equal( again.length, 0 );
 		assert.deepEqual( asked.p.recent.slice( - 3 ).map( ( r ) => r.event.state ), [ 'tired', 'cold', 'hungry' ], 'with all that happened, the last of it last' );
-		// in flight: not asked twice; what happens meanwhile has it asked after
 		sim.emit( { kind: 'state', tick: sim.state.systems.clock.tick, who: v.id, state: 'tired', on: false } );
 		sim.step( 100 );
 		assert.deepEqual( slow.take( 'choice', v.id ), [], 'one question at a time' );
@@ -860,7 +825,7 @@ const parts = {
 			sleeper.needs.energy = 25;
 			m.act( night, sleeper.id, [ { tool: 'choose', args: { id: 'doze ground' } } ] );
 			let slept = 0;
-			// (a night in the open is chilly, which slows sleep: content/condition.ts)
+			// a night in the open is chilly, which slows sleep: content/condition.ts
 			for ( ; sleeper.activity && slept < 18 * HOUR; slept ++ ) night.step( 1 );
 			assert.ok( sleeper.needs.energy > 99 && slept > 9 * HOUR && slept < 18 * HOUR, `one who lies down sleepy at ${ hour }:00 sleeps until rested (${ ( slept / HOUR ).toFixed( 1 ) } hours)` );
 
@@ -887,7 +852,6 @@ const parts = {
 		await settle();
 		assert.equal( v.activity.does, 'consume', 'a late answer that can still be done is done' );
 		finish( sim, v );
-		// one that can no longer be done: refused, and asked again a game minute later
 		sim.step( m.PACE );
 		const [ gone ] = slow.take( 'choice', v.id );
 		sim.take();
@@ -907,7 +871,6 @@ const parts = {
 		sim.step( 1 );
 		const [ old ] = slow.take( 'choice', v.id );
 		assert.ok( old, 'and put again' );
-		// an agent put in its place: the old one's answer counts no more
 		const next = new Slow();
 		sim.agent = next;
 		old.answer( { id: 'repose' } );
@@ -919,7 +882,6 @@ const parts = {
 		fresh.answer( { id: 'repose' } );
 		await settle();
 		assert.equal( v.activity.does, 'repose' );
-		// nonsense is no answer
 		for ( const nonsense of [ null, 'go', 7, { id: 5 }, { mind: 'dance' } ] ) {
 
 			v.activity = null;
@@ -945,7 +907,7 @@ const parts = {
 		// the body's question in flight
 		const asking = m.loadGame( sim.save(), input ), other = new Slow(), av = asking.state.villagers[ 0 ];
 		asking.agent = other;
-		// (the choice's own flag asks again: with an activity under way nothing else would)
+		// the choice's own flag asks again: with an activity under way nothing else would
 		av.activity = { does: 'repose', args: {}, since: 0, did: {}, ran: false, misses: 0, bag: {} };
 		av.wake.due = false;
 		asking.step( 1 );
@@ -1000,7 +962,6 @@ const parts = {
 		assert.deepEqual( told.map( ( e ) => [ e.kind, e.what, e.old ] ), [ ...[ 0, 1 ].map( () => [ 'wrote', 'self', undefined ] ), [ 'wrote', 'self', 'I am slow.' ], [ 'wrote', 'self', 'I fear the dark.' ], ...[ 0, 1 ].map( () => [ 'wrote', 'dream', undefined ] ), [ 'planned', undefined, undefined ], [ 'overran', undefined, undefined ], [ 'planned', undefined, undefined ] ], 'each change is told, and each that did not fit' );
 		v.mind.model = 'some-model';
 		assert.deepEqual( m.loadGame( sim.save(), input ).state.villagers[ 0 ].mind, v.mind, 'all of it saved' );
-		// a mind's answer never moves the body
 		sim.agent = slow;
 		sim.step( 1 );
 		slow.take( 'choice', v.id )[ 0 ].answer( { id: 'repose', mind: 'think' } );
@@ -1040,7 +1001,7 @@ const parts = {
 		placeNear( sim, v, 'chest', 14 );
 		supply( sim, placeNear( sim, v, 'chest', 16 ).id );
 		sim.state.piles.push( { id: 'pile7', ...cellNear( sim, v.pos, 4 ), items: { coconut: 1, branch: 4 } } );
-		// (two pines marked: told apart)
+		// two pines marked: told apart
 		for ( const pine of sim.resources.list.filter( ( r ) => r.kind === 'pine' && m.markRefusal( sim, r.id ) === null ).slice( 0, 2 ) ) m.mark( sim, pine.id );
 		sim.step( 1 );
 		const seen = new Map(), look = () => {
@@ -1075,13 +1036,13 @@ const parts = {
 
 	async day( m ) {
 
-		// the stand-in's choices a minute and a half late, a mind's answers ten minutes late
+		// game seconds: a minute and a half, ten minutes
 		const late = { choice: 90, mind: 600 }, inner = new m.StandInAgent(), waiting = [];
 		let tick = 0, thoughts = 0, chosen = 0;
 		const wished = new Set();
 		const later = ( line, answer ) => new Promise( ( resolve ) => waiting.push( { due: tick + late[ line ], answer: () => resolve( answer ) } ) );
 		const agent = {
-			// (each body chooses to think once, when it has seen the chest stand)
+			// each body chooses to think once, when it has seen the chest stand
 			choose: ( p, who ) => {
 
 				const wish = ! wished.has( who ) && p.recent.some( ( r ) => r.event.kind === 'built' );
@@ -1110,7 +1071,7 @@ const parts = {
 		const asked = [ 'one', 'two', 'three' ];
 		for ( ; tick < 24 * HOUR; tick ++ ) {
 
-			// (to everyone: every mind is to think it over)
+			// to everyone: every mind is to think it over
 			if ( tick % ( 3 * HOUR ) === HOUR && tick / HOUR < 9 ) session.speak( asked[ Math.floor( tick / ( 3 * HOUR ) ) ], 'all' );
 			session.advance( 1, 24 * HOUR );
 			const due = waiting.filter( ( x ) => x.due <= tick );

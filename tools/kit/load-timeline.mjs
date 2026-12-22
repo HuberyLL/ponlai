@@ -57,9 +57,9 @@ export function processTree( procs, root ) {
 
 }
 
-// top's logging output, fed in chunks: returns the samples completed by the chunk. A sample is
-// complete once it listed as many processes as its "Processes: n total" line says (top writes a
-// sample at once, then waits), or when the next one begins.
+// Fed in chunks; returns the samples completed by the chunk. A sample is complete once it listed as
+// many processes as its "Processes: n total" line says (top writes a sample at once, then waits),
+// or when the next one begins.
 export function topParser() {
 
 	let buffer = '', current = null;
@@ -106,8 +106,8 @@ const sumGroups = ( list ) => {
 
 };
 
-// Starts sampling; `runPid()` gives the run's Chrome (null before it opens; it changes when the
-// browser is reopened). Returns { samples, until( t ), stop() }, or null off macOS.
+// `runPid()` gives the run's Chrome (null before it opens; it changes when the browser is
+// reopened). Returns { samples, until( t ), stop() }, or null off macOS.
 export function startLoadTimeline( { file, runPid, log = console.error } ) {
 
 	if ( process.platform !== 'darwin' ) {
@@ -155,8 +155,8 @@ export function startLoadTimeline( { file, runPid, log = console.error } ) {
 				return [ g === 'kernel' ? 'rest' : g, c.percent ];
 
 			} ) ) : null;
-			// gpuClients reads the registry, waits a second and reads it again: the second it
-			// covers sits in the middle of the call
+			// gpuClients waits a second between its two reads: the second it covers sits in the
+			// middle of the call
 			const sample = { t: Math.round( ( t0 + t1 ) / 2 ), cpu, gpu };
 			samples.push( sample );
 			out.write( JSON.stringify( sample ) + '\n' );
@@ -197,7 +197,7 @@ export function startLoadTimeline( { file, runPid, log = console.error } ) {
 
 }
 
-// the load outside the run in one sample's groups (null without that source)
+// null without that source
 export function outside( groups ) {
 
 	if ( ! groups ) return null;
@@ -207,8 +207,8 @@ export function outside( groups ) {
 
 const mean = ( v ) => v.length ? r1( v.reduce( ( a, b ) => a + b, 0 ) / v.length ) : null;
 
-// A window's load: the mean outside the run over the samples whose second overlaps [ t0, t1 ]
-// (ms since the epoch). Contended when the outside GPU mean exceeds `threshold`.
+// The mean outside the run over the samples whose second overlaps [ t0, t1 ] (ms since the epoch).
+// Contended when the outside GPU mean exceeds `threshold`.
 export function windowLoad( samples, t0, t1, { threshold } ) {
 
 	const mine = samples.filter( ( s ) => s.t + 500 > t0 && s.t - 500 < t1 );

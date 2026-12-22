@@ -1,12 +1,11 @@
 // What else uses the GPU (macOS with an Apple GPU): its utilisation, each process's share of its
-// time, and the idle check before a measurement (waitForIdleGpu). The GPU lock's implementation
-// (gpu-lock-impl.mjs) re-exports these, and tools take them through the lock's entry
-// (tools/kit/gpu-lock.mjs); profile-frame's load timeline samples gpuClients (load-timeline.mjs).
-// Elsewhere the utilisation and the clients are null and the idle check passes without a reading.
+// time, and the idle check before a measurement (waitForIdleGpu). Tools take these through the
+// lock's entry (tools/kit/gpu-lock.mjs). Elsewhere the utilisation and the clients are null and the
+// idle check passes without a reading.
 
 import { execFile } from 'node:child_process';
 
-/** The GPU's "Device Utilization %" from the IOAccelerator's statistics, or null where unknown. */
+/** "Device Utilization %" of the IOAccelerator's statistics, or null where unknown */
 export function gpuUtilisation() {
 
 	if ( process.platform !== 'darwin' ) return Promise.resolve( null );
@@ -23,11 +22,10 @@ export function gpuUtilisation() {
 
 }
 
-// GPU time per process: the Apple GPU driver keeps each client's accumulated GPU time (ns) in the
-// I/O registry, so two snapshots name whatever else is rendering. ioreg lists a client's
-// properties alphabetically, its "AppUsage" before its "IOUserClientCreator", so the time is
-// attributed per client node (from one "+-o" line to the next): read line by line it went to the
-// client listed before, and named the wrong process (another app's idle client) for a busy one.
+// The Apple GPU driver keeps each client's accumulated GPU time (ns) in the I/O registry, so two
+// snapshots name whatever else is rendering. ioreg lists a client's properties alphabetically, its
+// "AppUsage" before its "IOUserClientCreator", so the time is attributed per client node (from one
+// "+-o" line to the next): read line by line it would go to the client listed before.
 function gpuTimes() {
 
 	return new Promise( ( resolve ) => {
@@ -61,9 +59,7 @@ function gpuTimes() {
 
 }
 
-/** The processes that used the GPU over `seconds`, busiest first: [ { name, percent } ] (macOS
- * with an Apple GPU; null elsewhere), the `limit` busiest (profile-frame's load timeline takes
- * them all). */
+/** Over `seconds`, the `limit` busiest first: [ { name, percent } ]; null where unknown. */
 export async function gpuClients( seconds = 2, limit = 6 ) {
 
 	if ( process.platform !== 'darwin' ) return null;
@@ -78,7 +74,7 @@ export async function gpuClients( seconds = 2, limit = 6 ) {
 
 }
 
-/** Samples the utilisation for `seconds` (every 0.25 s): { mean, max, samples }. */
+/** Samples for `seconds`, every 0.25 s: { mean, max, samples } */
 export async function sampleGpuUtilisation( seconds = 3 ) {
 
 	const samples = [];
@@ -99,7 +95,7 @@ export async function sampleGpuUtilisation( seconds = 3 ) {
 /** The share of the GPU's time (%) that clients other than WindowServer and `own` (a Set of pids:
  * the caller's own processes) took over `seconds`: { sum, clients, excluded }, or null where the
  * clients are unknown. WindowServer composites the screen every run shares (a full-screen run's own
- * window), as the load timeline leaves it out (load-timeline.mjs). */
+ * window). */
 export async function otherGpuShare( seconds = 2, own = new Set() ) {
 
 	const all = await gpuClients( seconds, Infinity );
@@ -111,19 +107,15 @@ export async function otherGpuShare( seconds = 2, own = new Set() ) {
 
 }
 
-/** Checks that nothing else is rendering before a measurement (call it while holding the lock,
- * so none of our own runs are): the share of the GPU's time the other clients take (otherGpuShare;
- * `own()` gives the caller's pids, read at each sample) must be at most `threshold` %, or it
- * warns and waits up to `wait` seconds for it to fall. Returns { idle: { mean, max, samples },
- * contended, waitedMs, samples: [...], clients, excluded, by: 'clients' }.
- *
+/** Checks that nothing else is rendering before a measurement (call it while holding the lock, so
+ * none of our own runs are): the share of the GPU's time the other clients take (otherGpuShare;
+ * `own()` gives the caller's pids, read at each sample) must be at most `threshold` %, or it warns
+ * and waits up to `wait` seconds for it to fall. Returns { idle: { mean, max, samples }, contended,
+ * waitedMs, samples: [...], clients, excluded, by: 'clients' }.
  * Not the GPU's utilisation ("Device Utilization %"): that is the time the GPU was busy, not the
- * work done, and a light app keeps the GPU at its lowest clock, where little work fills much time.
- * Measured with a card game open: the utilisation read 11-46 % at about a fifth of the top clock
- * while the game drew a few percent of the GPU's capacity, and once a run loaded the GPU (and it
- * clocked up) the clients outside the run took 0.7 % of its time. A client that really competes
- * keeps its share under load, so the share judges contention where the utilisation refused runs
- * for nothing. Where the clients are unknown (not macOS with an Apple GPU) there is no check. */
+ * work done, and a light app keeps the GPU at its lowest clock, where little work fills much time
+ * (a card game that drew a few percent of the GPU's capacity read as 11-46 %, and took 0.7 % once a
+ * run loaded the GPU). A client that really competes keeps its share under load. */
 export async function waitForIdleGpu( { threshold = 15, seconds = 3, wait = 60, log = console.error, own = () => new Set() } = {} ) {
 
 	const started = Date.now();

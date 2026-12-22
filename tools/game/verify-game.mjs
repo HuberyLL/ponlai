@@ -1,9 +1,8 @@
 // Checks the game's simulation, its session and its rules' structure, asserted.
 //
-// It plays the simulation headless in node on the island of tools/game/game-fixture.mjs and asserts
-// what each rule promises. Run it after any change under packages/game/ that is not the view; it is
-// part of `npm run check`. The save's own checks (a round trip, the save file, a session read back)
-// are tools/game/verify-save.mjs, the items' weights and the piles on the ground
+// It plays the simulation headless in node and asserts what each rule promises. Run it after any
+// change under packages/game/ that is not the view. The save's own checks are
+// tools/game/verify-save.mjs, the items' weights and the piles on the ground
 // tools/game/verify-items.mjs, what an islander can set out to do and how its agent is asked
 // tools/game/verify-agent.mjs. To read what happens over days of play instead, use
 // tools/game/play-game.mjs.
@@ -47,10 +46,9 @@
 //   differs between engines, and its own exp and log against Math's.
 //
 // Output: on stdout a line per part with what it measured, then `verify-game: all checks passed`
-// with the count of assertions. A failed assertion prints node's assertion error on stderr.
+// with the count of assertions.
 //
-// GPU lock and browser: neither. Cost: seconds, CPU only (Node 22.18+ strips the imported
-// TypeScript).
+// GPU lock and browser: neither. Cost: seconds, CPU only.
 //
 // Exit codes: 0 every assertion holds; 1 an assertion failed or an error. Arguments are ignored.
 import '../kit/help.mjs';
@@ -98,7 +96,7 @@ import { HOUR, VERSION, farthestOpen, importCatalogues, input, placeFirst, run, 
 	sim.step( HOUR );
 	assert.equal( sim.state.systems.clock.tick, HOUR, 'one tick per game second' );
 	assert.equal( sim.hour(), 9 );
-	// a game day lasts the day clock's length: a 1440 s day runs 60 game seconds a real one
+	// a 1440 s day runs 60 game seconds a real one
 	assert.equal( sim.advance( 1, 1440 ), 60, 'the day length sets the ticks per real second' );
 	sim.paused = true;
 	assert.equal( sim.advance( 1, 1440 ), 0, 'a paused game runs no ticks' );
@@ -107,8 +105,7 @@ import { HOUR, VERSION, farthestOpen, importCatalogues, input, placeFirst, run, 
 	assert.equal( sim.day(), 1, 'the day turns at midnight' );
 	const a = newGame( input, { seed: 7 } ), b = newGame( input, { seed: 7 } );
 	assert.deepEqual( [ a.random(), a.random() ], [ b.random(), b.random() ], 'one seed, one sequence' );
-	// the minute of the day counts whole seconds: a minute's first second is that minute, as the
-	// islanders perceive it and the record notes it (( 8 + 60 / 3600 ) * 60 floors to 480)
+	// the minute of the day counts whole seconds: ( 8 + 60 / 3600 ) * 60 floors to 480
 	for ( const startHour of [ 8, 7.5, 0 ] ) for ( let tick = 0; tick < 2 * SECONDS_PER_GAME_DAY; tick += 60 ) {
 
 		assert.equal( minuteOf( { tick, startHour } ), ( startHour * 60 + tick / 60 ) % 1440, `the minute at ${ tick } s from ${ startHour } h` );
@@ -120,7 +117,6 @@ import { HOUR, VERSION, farthestOpen, importCatalogues, input, placeFirst, run, 
 	book.reset( 8 );
 	book.add( { kind: 'said', tick: early.state.systems.clock.tick, who: 'player', to: 'all', text: 'now' } );
 	assert.deepEqual( book.timeOf( book.entries[ 0 ].tick ), { day: 1, hour: 8, minute: 1 }, 'and the record tells its tick the same' );
-	// one function tells a tick as a time and reads one back
 	for ( const startHour of [ 8, 7.5, 0 ] ) for ( let tick = 0; tick < 2 * SECONDS_PER_GAME_DAY; tick += 60 ) {
 
 		const t = timeOf( tick, startHour );
@@ -156,8 +152,6 @@ import { HOUR, VERSION, farthestOpen, importCatalogues, input, placeFirst, run, 
 
 // ------------------------------------------------------------------ the land's resources
 
-// the roster kept by id, every standing block's cell blocked at a new game and at a load alike, no
-// islander ever standing in one, and a run that plays the same twice
 {
 
 	const sim = newGame( input, { seed: 3 } ), grid = sim.grid;
@@ -166,7 +160,7 @@ import { HOUR, VERSION, farthestOpen, importCatalogues, input, placeFirst, run, 
 	assert.deepEqual( sim.resources.list, input.resources, 'in the land\'s order' );
 	assert.equal( new Set( input.resources.map( ( r ) => r.id ) ).size, input.resources.length, 'no id twice' );
 	assert.equal( sim.resources.left( 'pine:-1,-1' ), 0, 'nothing left of what the land does not hold' );
-	// every block stands while nothing is taken, and blocks the cell under its foot and the cells
+	// nothing is taken yet, so every block stands: it blocks the cell under its foot and the cells
 	// whose centres its disc holds (a stone block's; a trunk's disc is a point)
 	const blocked = new Set();
 	for ( const b of resourceGround( sim ) ) {
@@ -184,7 +178,7 @@ import { HOUR, VERSION, farthestOpen, importCatalogues, input, placeFirst, run, 
 	const blocks = input.resources.reduce( ( n, r ) => n + ( r.blocks?.length ?? 0 ), 0 );
 	assert.equal( resourceGround( sim ).length, blocks, 'every block stands' );
 	assert.ok( [ ...blocked ].every( ( k ) => ! grid.walkable( { i: k % grid.cols, j: Math.floor( k / grid.cols ) } ) ), 'no standing block\'s cell is walkable' );
-	// against bare land: the blocks close only their own cells (those on the walkable top)
+	// against bare land, on the walkable top
 	const t0 = performance.now(), bare = newGame( { ...input, resources: [] }, { seed: 3 } ), bareMs = performance.now() - t0;
 	const t1 = performance.now(); newGame( input, { seed: 3 } ); const fullMs = performance.now() - t1;
 	let closed = 0, onTop = 0;
@@ -194,13 +188,11 @@ import { HOUR, VERSION, farthestOpen, importCatalogues, input, placeFirst, run, 
 	const mainOf = ( g ) => g.region.reduce( ( n, r ) => n + ( r === g.main ? 1 : 0 ), 0 );
 	const bareMain = mainOf( bare.grid ), withMain = mainOf( grid );
 	const t2 = performance.now(); grid.obstructAll( resourceGround( sim ) ); const blockMs = performance.now() - t2;
-	// a loaded game, a building placed, blocks the same ground
 	placeFirst( sim );
 	const loaded = loadGame( sim.save(), input );
 	assert.deepEqual( loaded.grid.open, sim.grid.open, 'a loaded game blocks the same ground as the new one' );
 	assert.deepEqual( loaded.grid.region, sim.grid.region, 'and labels the same regions' );
-	// a run: the three with the stand-in, and the first sent across the island again and again,
-	// never standing in a blocked cell; twice, the same
+	// the three with the stand-in, and the first sent across the island again and again
 	const play = () => {
 
 		const game = newGame( input, { seed: 3 } ), g = game.grid;
@@ -294,8 +286,8 @@ function walkFrom( sim, v, p, far ) {
 
 }
 
-/** the chest placed (in the order of `far`, as `placeFirst`), its materials there, and built by the
- * islander, who stands at it after */
+/** in the order of `far`, as `placeFirst`; its materials brought there; the islander stands at it
+ * after */
 function buildChest( sim, far ) {
 
 	const at = placeFirst( sim, 'chest', far );
@@ -318,7 +310,7 @@ function buildChest( sim, far ) {
 	sim.step( HOUR );
 	assert.ok( Math.abs( before.hydration - v.needs.hydration - HYDRATION_PER_DAY / 24 ) < 1e-9, 'hydration falls by its hourly rate' );
 	assert.ok( Math.abs( before.satiety - v.needs.satiety - SATIETY_PER_DAY / 24 ) < 1e-9, 'satiety falls by its hourly rate' );
-	// (a day and a few hours: both empty, before the harm of an empty body kills it)
+	// a day and a few hours: both empty, before the harm of an empty body kills it
 	sim.step( 27 * HOUR );
 	assert.deepEqual( [ v.needs.satiety, v.needs.hydration ], [ 0, 0 ], 'satiety and hydration clamp at 0' );
 	v.bag = { coconut: 1 };
@@ -398,8 +390,8 @@ function buildChest( sim, far ) {
 	assert.deepEqual( perceive( sim, v ).atHand.find( ( h ) => h.place === 'chest1' ).options, [ 'build' ], 'with all of it, it offers only build' );
 	v.bag = { coconut: 1 };
 
-	// work for a while, then a new action interrupts: the work done stays
-	// (a second of both kinds of work shares it between them: tools/game/verify-building.mjs)
+	// the work done stays (a second of both kinds of work shares it between them:
+	// tools/game/verify-building.mjs)
 	const part = 1000, all = CHEST_WORK.heavy + CHEST_WORK.fine, able = { heavy: sim.ability( v, 'strength' ), fine: sim.ability( v, 'dexterity' ) };
 	const did = () => [ 'heavy', 'fine' ].every( ( of ) => Math.abs( site.worked[ of ] - part * CHEST_WORK[ of ] / all * able[ of ] ) < 1e-6 );
 	assert.equal( act( sim, v.id, [ { tool: 'do', args: { action: 'build' } } ] )[ 0 ].ok, true );
@@ -411,7 +403,6 @@ function buildChest( sim, far ) {
 	assert.ok( did(), 'the work done stays when the building stops' );
 	assert.deepEqual( perceive( sim, v ).seen.find( ( s ) => s.place === 'chest1' ).shows, { construction: Math.floor( ( site.worked.heavy + site.worked.fine ) / all * 100 ) }, 'how far along, in percent' );
 
-	// a save mid-build plays on as the original
 	assert.equal( act( sim, v.id, [ { tool: 'do', args: { action: 'build' } } ] )[ 0 ].ok, true );
 	sim.step( 30 );
 	const loaded = loadGame( sim.save(), input );
@@ -452,7 +443,6 @@ function buildChest( sim, far ) {
 	assert.equal( stageOf( sim.state.buildings[ 1 ] ), 'planned', 'the second is a site of its own' );
 	assert.deepEqual( perceive( sim, v ).seen.filter( ( s ) => s.kind === 'chest' ).map( ( s ) => s.place ).sort(), [ 'chest1', 'chest2' ] );
 
-	// a second islander, standing where the first does
 	const other = structuredClone( v );
 	other.id = 'v9';
 	sim.state.villagers.push( other );
@@ -462,7 +452,7 @@ function buildChest( sim, far ) {
 	assert.equal( act( sim, v.id, [ { tool: 'do', args: { action: 'build' } } ] )[ 0 ].ok, true );
 	assert.equal( act( sim, other.id, [ { tool: 'do', args: { action: 'build' } } ] )[ 0 ].ok, true );
 	const tick = sim.state.systems.clock.tick;
-	// (how much sooner two are done: tools/game/verify-building.mjs)
+	// how much sooner two are done: tools/game/verify-building.mjs
 	while ( v.action || other.action ) {
 
 		sim.step( 1 );
@@ -473,7 +463,6 @@ function buildChest( sim, far ) {
 	assert.deepEqual( site.worked, CHEST_WORK, 'no work beyond the kind\'s' );
 	assert.deepEqual( [ v.last.result, other.last.result ].map( ( r ) => r.value ).sort(), [ 'built chest2', 'chest2 is built' ], 'both end, one finishing it, the other finding it done' );
 
-	// a save keeps the ids and the count: the next chest is chest3
 	const loaded = loadGame( sim.save(), input );
 	assert.deepEqual( loaded.state.buildings.map( ( b ) => b.id ), [ 'chest1', 'chest2' ], 'ids stable across a save' );
 	assert.equal( placeFirst( loaded ).id, 'chest3' );
@@ -583,15 +572,15 @@ function buildChest( sim, far ) {
 		if ( store ) {
 
 			v.bag = { ...v.bag, branch: ( v.bag.branch ?? 0 ) + spare };
-			// (within a day: it may be asleep when they are handed to it)
+			// within a day: it may be asleep when they are handed to it
 			for ( let t = 0; t < 24 * HOUR && v.bag.branch; t ++ ) sim.step( 1 );
 
 		}
 		return { sim, low, built };
 
 	};
-	// (a night's sleep, seven hours without eating, takes a fed islander well below where it eats:
-	// by the seed, to between 18 and 30 on this island, so a seed that keeps well clear of the line)
+	// a night's sleep, seven hours without eating, takes a fed islander well below where it eats:
+	// by the seed, to between 18 and 30 on this island, so a seed that keeps well clear of the line
 	const SEED = 1, bare = play( SEED, 0 ), stocked = play( SEED, 2 );
 	assert.ok( bare.low > CRITICAL_NEED, `needs kept above the critical line without a chest (lowest ${ bare.low.toFixed( 1 ) })` );
 	assert.ok( stocked.low > CRITICAL_NEED, `needs kept above the critical line with a chest (lowest ${ stocked.low.toFixed( 1 ) })` );
@@ -600,7 +589,6 @@ function buildChest( sim, far ) {
 	for ( const b of stocked.sim.state.buildings ) for ( const kind in b.items ) stored[ kind ] = ( stored[ kind ] ?? 0 ) + b.items[ kind ];
 	assert.ok( ( stored.branch ?? 0 ) >= spare && ! stocked.sim.state.villagers[ 0 ].bag.branch, `and puts what it carries that no work needs into a chest (${ JSON.stringify( stored ) })` );
 	assert.equal( play( SEED, 2 ).sim.save(), stocked.sim.save(), 'deterministic for a seed' );
-	// the island's stock is what its stores hold, not what the islander carries (the interface's top row)
 	const stock = stockOf( stocked.sim.state );
 	assert.deepEqual( stock, stored, 'the stock sums the stores' );
 	assert.deepEqual( stockOf( bare.sim.state ), {}, 'with no store the island holds nothing, whatever the bag holds' );
@@ -612,11 +600,7 @@ function buildChest( sim, far ) {
 
 // ------------------------------------------------------------------ the session
 
-// the game around the simulation (Session.ts), as the page and the play tool host it: installing a
-// new game hands on its islanders' landing and the record notes them at the start; a blueprint
-// placed is the player's, at its tick, and the player's commands are checked at the entrance; the
-// ticks of frames wait for the record's look, which notes the sky shown over them; the player's
-// words are recorded
+// the game around the simulation, as the page and the play tool host it
 {
 
 	const frames = ( session, n ) => {
@@ -632,8 +616,6 @@ function buildChest( sim, far ) {
 	const chest = placeFirst( sim );
 	session.look();
 	assert.deepEqual( record.entries.at( - 1 ), { kind: 'placed', tick: 0, who: 'player', text: 'chest', subject: chest.id }, 'a blueprint placed is the player\'s, at its tick' );
-	// the player's placing, checked at the entrance before any rule: a point that is not one, a
-	// kind not named, an argument of its own
 	assert.equal( session.place( 'chest', Number.NaN, 0 ), 'x must be a number' );
 	assert.equal( session.place( 'chest', 0, null ), 'z must be a number', 'null is not a point' );
 	assert.equal( session.place( 'chest', 0 ), 'place needs z' );
@@ -641,7 +623,7 @@ function buildChest( sim, far ) {
 	assert.equal( session.place( 'tower', 0, 0 ), 'There is no building called tower', 'a kind the rules do not know: theirs to refuse' );
 	assert.equal( record.entries.at( - 1 ).subject, chest.id, 'nothing refused is noted' );
 
-	// a frame of a real second at a day of as many real seconds runs a tick
+	// at a day of as many real seconds
 	assert.equal( session.advance( 1, SECONDS_PER_GAME_DAY ), 1 );
 	frames( session, HOUR - 1 );
 	session.look();
@@ -663,8 +645,7 @@ function buildChest( sim, far ) {
 	assert.deepEqual( Object.keys( noted[ 1 ] ).sort(), Object.keys( shown ).sort(), 'the record notes the skies the rules\' weather showed' );
 	for ( const sky of Object.keys( shown ) ) assert.ok( Math.abs( noted[ 1 ][ sky ] * 3600 - shown[ sky ] ) <= 0.5 * sim.state.systems.weather.fronts.length, `for as long as each showed: ${ sky } ${ noted[ 1 ][ sky ] * 3600 } s, ${ shown[ sky ] } s` );
 
-	// the player's words go into the record once they are delivered, the player quiet a while
-	// (sim/chat.ts): on a paused page too
+	// delivered once the player is quiet a while (sim/chat.ts), on a paused page too
 	const [ a ] = sim.state.villagers.map( ( v ) => v.id ), entries = record.entries.length;
 	session.speak( '  words  ', 'all' );
 	assert.equal( record.entries.length, entries, 'the player\'s words wait while the player may write more' );
@@ -676,7 +657,6 @@ function buildChest( sim, far ) {
 	assert.deepEqual( heard, sim.state.villagers.filter( ( v ) => isAware( v ) ).map( ( v ) => v.id ), 'heard by everyone awake' );
 	assert.equal( clockText( record.timeOf( record.entries.at( - 1 ).tick ) ), '10:00' );
 	const said = record.entries.length;
-	// the player's words, checked at the entrance: none, to no one, to someone not on the island
 	assert.equal( session.speak( '   ', 'all' ), 'words must be a text that is not blank', 'no words, nothing said' );
 	assert.equal( session.speak( 'come', [ '' ] ), 'to must be "all" or a list of islanders\' ids, each once' );
 	assert.equal( session.speak( 'come', 'everyone' ), 'to must be "all" or a list of islanders\' ids, each once' );
@@ -790,7 +770,6 @@ function buildChest( sim, far ) {
 
 	}
 
-	// go( person ): reaches someone walking away
 	{
 
 		const sim = newGame( input, { seed: 5, bodies: adults } );
@@ -810,8 +789,6 @@ function buildChest( sim, far ) {
 
 	}
 
-	// follow: within the gap while the leader walks, at rest beside them whenever both stand,
-	// replaced by a new action, ended by a death; a save mid-follow plays on the same
 	{
 
 		const sim = newGame( input, { seed: 6, bodies: adults } );
@@ -840,7 +817,6 @@ function buildChest( sim, far ) {
 			loaded.step( 1 );
 			ticks ++;
 			gap = Math.max( gap, dist( a.pos, b.pos ) );
-			// it comes to rest beside them, and stands apart only while they walk on
 			if ( walking && ! a.path ) {
 
 				stops ++;
@@ -872,9 +848,7 @@ function buildChest( sim, far ) {
 
 	}
 
-	// an action's condition holds every tick, checked in one place (actions.ts `holds`): going to
-	// someone who dies, gathering by one moved off the resource, an islander who dies mid-action;
-	// each ends interrupted with the reason, told once
+	// actions.ts `holds`
 	{
 
 		const sim = newGame( input, { seed: 5, bodies: adults } );
@@ -904,7 +878,7 @@ function buildChest( sim, far ) {
 		const told = events.map( ( e ) => e.kind === 'outcome' ? `${ e.who } ${ e.outcome } ${ e.call.tool }: ${ e.result.reason }` : `${ e.who } ${ e.kind }` );
 		assert.deepEqual( told, [ `${ b.id } died`, `${ a.id } interrupted go: ${ b.id } is gone`, `${ c.id } interrupted wait: died`, `${ c.id } died` ], 'the one going to someone who died interrupted after them; one who dies mid-action, its own' );
 
-		// gathering at a resource, then moved away (the debug panel's move): interrupted
+		// moved as the debug panel does
 		const gatherer = sim.villager( a.id ), grid = sim.grid;
 		const palm = nearestResources( sim, gatherer.pos ).find( ( r ) => r.kind === 'palm' );
 		assert.ok( palm, 'a palm with coconuts' );
@@ -945,9 +919,7 @@ function buildChest( sim, far ) {
 
 	}
 
-	// outside input checked once, at the entrance (agent.ts `act`, schema.ts): what a tool does not
-	// take is refused with the reason before any rule runs, kept with its tool alone, and changes
-	// nothing else
+	// agent.ts `act`, schema.ts
 	{
 
 		const sim = newGame( input, { seed: 3, bodies: adults } );
@@ -980,7 +952,6 @@ function buildChest( sim, far ) {
 		refused( [ { tool: 'toString' } ], 'there is no tool called toString', 'a name of the registry\'s own' );
 		assert.deepEqual( a.last, { call: { tool: 'toString' }, outcome: 'refused', result: { ok: false, reason: 'there is no tool called toString' } }, 'the last refusal kept with its tool alone' );
 		assert.ok( ! sim.save().includes( 'polluted' ) && ! sim.save().includes( 'speed' ), 'nothing refused reaches the save' );
-		// what passes comes in clean: a fresh object of the schema's names alone
 		const given = { seconds: 60 };
 		assert.equal( act( sim, a.id, [ { tool: 'wait', args: given } ] )[ 0 ].ok, true );
 		assert.ok( a.action.call.args !== given && a.action.call.args.seconds === 60, 'and what passes comes in as a fresh copy' );
@@ -990,8 +961,7 @@ function buildChest( sim, far ) {
 
 	}
 
-	// what happened is told once, as events at their tick: two lines said within one frame are two
-	// entries in the record, each at the tick it was said, not when the record looked
+	// each at the tick it was said, not when the record looked
 	{
 
 		const sim = newGame( input, { seed: 3, bodies: adults } );
@@ -1017,11 +987,7 @@ function buildChest( sim, far ) {
 // ember, which warms), a kind of place with an option (the hearth, on the open ground farthest from
 // the island's middle, where kindling brings an ember), and a kind of building with a store (a
 // rack, built by the work every building offers) with an option of its own (hanging an ember on
-// it). Nothing outside this check changes for it: it plays, is perceived, noted in the record,
-// saved and loaded as the game's own content is, and the interface's words and looks show it with
-// their defaults; then it is taken away again. Last, the core names no content: none of the ids
-// sim/content/ registers is written as a string in the rules outside it (the stand-in agent plays
-// the content, as any agent does, and may).
+// it). The stand-in agent may name the content, as any agent does; the rules may not.
 importCatalogues();
 const { recordKind } = await import( '../../packages/game/ui/data/record.ts' );
 const { needLook, needName } = await import( '../../packages/game/ui/data/needs.ts' );
@@ -1031,7 +997,7 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 {
 
 	const WARMTH_PER_DAY = 48, EMBER_WARMTH = 30, KINDLE_SECONDS = 600, HEARTH_REACH = 1.5;
-	// the hearth's point, per ground (worked out once: farthestOpen walks every cell)
+	// worked out once per ground: farthestOpen walks every cell
 	const hearthPoints = new WeakMap();
 	const hearth = ( sim ) => {
 
@@ -1142,8 +1108,6 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 		assert.deepEqual( run( sim, { tool: 'do', args: { action: 'hang' } } ), { ok: true, value: `hung an ember on ${ rack.id }` } );
 		assert.deepEqual( stockOf( sim.state ), { ember: 1 }, 'the stock counts its store' );
 
-		// the activity: on the list while it can be done, set out on by its id and carried out, told
-		// and worded by its id
 		assert.ok( ! perceive( sim, v ).can.some( ( c ) => c.does === 'hang-ember' ), 'no ember in the bag: not on the list' );
 		v.bag = { ember: 1 };
 		assert.ok( perceive( sim, v ).can.some( ( c ) => c.id === `hang-ember ${ rack.id }` ), 'a registered activity is on the list' );
@@ -1152,8 +1116,6 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 		sim.step( 3 );
 		assert.deepEqual( [ v.activity, v.bag, stockOf( sim.state ), v.recent.at( - 1 ).event.outcome ], [ null, {}, { ember: 2 }, 'done' ], 'and carried out' );
 
-		// the record: the need falling to its line is noted as any need's, the building as any
-		// building's
 		sim.setNeed( v.id, 'warmth', 21 );
 		sim.step( HOUR );
 		session.look();
@@ -1161,8 +1123,6 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 		assert.deepEqual( need, { kind: 'need', tick: need.tick, who: v.id, text: 'warmth' }, 'the record notes the need' );
 		assert.ok( record.entries.some( ( e ) => e.kind === 'placed' && e.text === 'rack' ) && record.entries.some( ( e ) => e.kind === 'built' && e.subject === rack.id ) );
 
-		// the interface's defaults: a need without a look, its name, the record's words for it; a
-		// kind of entry without a row; an item without a row in the top row
 		assert.equal( needLook( 'warmth' ).icon, null, 'a need without a look draws the default glyph' );
 		assert.equal( needName( 'warmth' ), 'warmth', 'and is named by its id' );
 		const names = { person: ( id ) => id, building: ( kind ) => kind };
@@ -1176,7 +1136,6 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 		assert.deepEqual( rows.filter( ( r ) => r.item === 'ember' ).map( ( r ) => [ r.id, r.icon, r.group ] ), [ [ 'ember', null, 'material' ] ], 'an item without a row shows in the top row with the default one' );
 		assert.equal( rows.filter( ( r ) => r.item === 'branch' ).length, 1, 'an item with a row keeps it alone' );
 
-		// the save: the simulation and its record read back and play on the same
 		const json = session.save( VERSION );
 		const other = new Session( input, null );
 		const saved = other.read( json );
@@ -1198,11 +1157,11 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 	assert.deepEqual( Object.keys( newGame( input ).state.villagers[ 0 ].needs ), [ 'satiety', 'hydration', 'energy' ], 'taken away, a new game has the game\'s own needs alone' );
 	assert.equal( act( newGame( input ), 'v1', [ { tool: 'go', args: { place: 'hearth' } } ] )[ 0 ].ok, false, 'and no hearth' );
 
-	// the core names no content: the ids registered in sim/content/ (each definition's `id`, and an
-	// item's use names) are no string, no word of a template, no property's name and no key in the
-	// rules, the session, the save or the record. A core method that shares a word with an option
-	// (Sim's `take` of its events, an option `take` at the chest) is a name of its own, listed in
-	// METHODS: only a property access calling it may use the word.
+	// the ids registered in sim/content/ (each definition's `id`, and an item's use names) are no
+	// string, no word of a template, no property's name and no key in the rules, the session, the
+	// save or the record. A core method that shares a word with an option (Sim's `take` of its
+	// events, an option `take` at the chest) is a name of its own, listed in METHODS: only a
+	// property access calling it may use the word.
 	const literals = ( file, keep ) => {
 
 		const found = [];
@@ -1226,7 +1185,7 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 		return false;
 
 	} ) ) );
-	// (an activity named as one of the five actions, as using and waiting are, shares the core's word)
+	// an activity named as one of the actions, as using and waiting are, shares the core's word
 	for ( const tool of ACTIONS.keys() ) ids.delete( tool );
 	assert.ok( [ 'satiety', 'coconut', 'drink', 'ground', 'chest', 'give', 'deliver' ].every( ( id ) => ids.has( id ) ), 'the content\'s ids are found' );
 	const METHODS = new Set( [ 'take' ] );
@@ -1265,10 +1224,9 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 
 {
 
-	// exact operations only (sim/maths.ts), in the rules, their content (sim/content/) and in what
-	// they call (Ages.ts, the weather's chain WeatherChain.ts): any use of
-	// Math but a listed exact function, and any ** (TypeScript strips the comments and types first,
-	// so a // inside a string or a type cannot hide or fake one)
+	// exact operations only (sim/maths.ts), in the rules, their content and in what they call: any
+	// use of Math but a listed exact function, and any ** (TypeScript strips the comments and types
+	// first, so a // inside a string or a type cannot hide or fake one)
 	const ts_ = ( dir ) => readdirSync( `${ ROOT }/${ dir }` ).filter( ( f ) => f.endsWith( '.ts' ) ).map( ( f ) => `${ dir }${ f }` );
 	const files = ts_( 'packages/game/sim/' ).concat( ts_( 'packages/game/sim/content/' ), 'packages/island/characters/Ages.ts', 'packages/render/sky/WeatherChain.ts' );
 	const exact = /\bMath\b(?!\.(?:sqrt|floor|ceil|round|trunc|abs|min|max|sign|fround|imul|clz32|PI|SQRT2|SQRT1_2)\b)/;

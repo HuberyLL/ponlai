@@ -1,29 +1,25 @@
 """The islanders' skinned body, posed from a clip's frames without Blender's scene: where its skin is, frame by frame.
 
-A module of the clips' build (tools/characters/README.md), used by retarget.py and contact.py
-inside Blender. The steps that keep a clip's body out of the ground and out of itself (the floor,
-the feet, the arms) need the skin as it is drawn at every frame and at every trial pose, many
-times a frame; posing through Blender's scene and its evaluated meshes would take minutes. So the
-body is read once from the rig's meshes and skinned here as the page skins it: each vertex moved
-by its four heaviest bones' turns since their rest, by weight (linear blend skinning), with numpy.
+A module of the clips' build (tools/characters/README.md), used by retarget.py and contact.py inside
+Blender. They need the skin as it is drawn at every trial pose, many times a frame; posing through
+Blender's scene and its evaluated meshes would take minutes. So the body is read once from the rig's
+meshes and skinned here as the page skins it: each vertex moved by its four heaviest bones' turns
+since their rest, by weight (linear blend skinning).
 
-The meshes are the bare islander's, as the motion check reads it (tools/island/verify-motions.mjs
-`PARTS`): the head, the body (with the arms and hands), the chest, the hips, the legs and the bare
-feet. Each vertex belongs to the bone that moves it most (its main bone), and the regions below
-group those bones into the parts that can touch: the trunk, each thigh, each shin, each upper arm
-and each forearm, each hand.
+The meshes are the bare islander's, those the motion check reads (tools/island/verify-motions.mjs
+`PARTS`).
 """
 import bpy
 import numpy as np
 from mathutils import Matrix
 
-# the bare islander's meshes, those the motion check reads
 PARTS = ('Hanming_Head', 'Hanming_Body', 'Hanming_Chest', 'Hanming_Hips', 'Hanming_Legs', 'Hanming_FeetBare')
 TRUNK = ('Body', 'Hips', 'Abdomen', 'Torso', 'Chest', 'Neck', 'Head', 'Shoulder.L', 'Shoulder.R')
 
 
 def region(bone):
-	"""The part a bone moves: trunk, thigh.L, shin.L, foot.L, upperarm.L, forearm.L, hand.L (and .R)."""
+	"""trunk, thigh.L, shin.L, foot.L, upperarm.L, forearm.L, hand.L (and .R), by the bone that moves a
+	vertex most."""
 	if bone in TRUNK: return 'trunk'
 	part, _, side = bone.partition('.')
 	names = {'UpperLeg': 'thigh', 'LowerLeg': 'shin', 'Foot': 'foot', 'UpperArm': 'upperarm', 'LowerArm': 'forearm'}
@@ -66,7 +62,7 @@ class Body:
 		self._homo = np.hstack([self.verts, np.ones((len(verts), 1))])
 
 	def where(self, *names):
-		"""The vertices of the regions named (indices)."""
+		"""Indices."""
 		return np.nonzero(np.isin(self.regions, names))[0]
 
 	def pose(self, basis):

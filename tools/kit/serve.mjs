@@ -1,10 +1,9 @@
 // Starts the dev or preview server of the checkout the cwd is in, or of another commit, on a free port.
 //
-// A worktree's server must not collide with another worktree's, and an agent must not pick a port
-// by hand, look it up with lsof or start vite itself. This picks a free port (or names who holds
-// the one asked for), starts vite detached through tools/kit/job.mjs, waits until its own server
-// answers and prints the URL and how to stop it. `--sha` serves another commit instead, for a
-// comparison against an older build.
+// It picks a free port (or names who holds the one asked for), so that worktrees' servers never
+// collide, starts vite detached through tools/kit/job.mjs, waits until its own server answers and
+// prints the URL and how to stop it. `--sha` serves another commit instead, for a comparison
+// against an older build.
 //
 // Usage:
 //   node tools/kit/serve.mjs dev|preview [--port N] [--no-build] [--sha <rev>]
@@ -12,15 +11,12 @@
 //
 // Options:
 //   dev          the dev server (vite)
-//   preview      the production build (the configuration's `serve.build` first, then `vite preview`)
+//   preview      the production build (tools/project.mjs's `serve.build` first, then `vite preview`)
 //   --port N     uses port N, or fails naming the process that listens on it (default: the first
 //                free port in the configuration's range, 6400-6499)
 //   --no-build   preview: serves the dist/ there is, without building
 //   --sha rev    serves that commit from a detached worktree instead of this checkout
 //   clean        removes every --sha worktree but those with a live job (no options)
-//
-// The project's values come from the configuration (tools/project.mjs `serve`): the build, vite's
-// command per mode, the ports, where `--sha` worktrees go and the module that fills them.
 //
 // The served checkout is the one containing the cwd, not the one holding this file: an agent may
 // call the tool by the main checkout's absolute path from its worktree, and must not serve (and
@@ -73,11 +69,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import PROJECT from '../project.mjs';
 import { ROOT, outputDir } from './root.mjs';
 
-// This checkout's root and the job tool beside this file; the checkout it serves is `caller`, below.
+// beside this file; the checkout it serves is `caller`, below
 const here = ROOT;
 const jobTool = join( dirname( fileURLToPath( import.meta.url ) ), 'job.mjs' );
-// the build, vite's commands, the ports, where `--sha` worktrees go and what fills them (the
-// configuration's `serve`)
 const SERVE = PROJECT.serve;
 const [ FIRST_PORT, LAST_PORT ] = SERVE.ports;
 const usage = 'usage: node tools/kit/serve.mjs dev|preview [--port N] [--no-build] [--sha <rev>] | clean';
@@ -125,8 +119,8 @@ function git( a, cwd ) {
 
 const commonDir = ( cwd ) => git( [ 'rev-parse', '--path-format=absolute', '--git-common-dir' ], cwd );
 
-// The checkout the cwd is in: it is served, built and logged into. It must be a checkout of this
-// repository (the same common git directory as the tool's own), or the tool would serve a stranger.
+// The checkout the cwd is in must be one of this repository (the same common git directory as the
+// tool's own), or the tool would serve a stranger.
 let caller;
 try {
 
@@ -141,7 +135,7 @@ try {
 
 if ( ! caller ) fail( `${ process.cwd() } is not in a checkout of ${ dirname( commonDir( here ) ) }; run serve.mjs from one` );
 
-// The main checkout: sha-* worktrees live there whichever worktree this script runs from.
+// sha-* worktrees live there whichever worktree this script runs from
 const mainCheckout = dirname( commonDir( caller ) );
 const shaRoot = join( mainCheckout, SERVE.worktrees );
 
@@ -235,7 +229,6 @@ if ( rev !== null ) {
 
 	}
 
-	// what git does not hold, by the project's module (the configuration's `serve.prepare`)
 	const { prepareCheckout } = await import( pathToFileURL( join( here, SERVE.prepare ) ).href );
 	prepareCheckout( { repo, caller } );
 
@@ -289,12 +282,11 @@ function holder( p ) {
 
 }
 
-// A port free here can still be taken before vite binds it: two sessions starting at the same moment
-// both saw 6400 free, the second vite exited "Port 6400 is already in use", and the URL check was
-// answered by the other worktree's server, so serve.mjs printed a URL serving another checkout.
-// So success is judged from this job alone: its log shows vite's ready line for this port and the
-// job is still running (vite binds --strictPort before it prints the line). A vite that exits
-// first moves on to the next free port, or with `--port N` fails naming who holds N.
+// A port free here can still be taken before vite binds it, and the URL then answered by another
+// worktree's server. So success is judged from this job alone: its log shows vite's ready line for
+// this port and the job is still running (vite binds --strictPort before it prints the line). A
+// vite that exits first moves on to the next free port, or with `--port N` fails naming who holds
+// N.
 const fixed = port !== null;
 if ( fixed && ! await isFree( port ) ) fail( `port ${ port } is taken by ${ holder( port ) }` );
 
@@ -336,8 +328,7 @@ const readLog = ( f ) => {
 const tailOf = ( text ) => text.split( '\n' ).slice( - 20 ).join( '\n' );
 const jobRunning = ( f ) => spawnSync( 'node', [ jobTool, 'status', f, '--lines', '0' ], { stdio: 'ignore' } ).status === 124;
 
-// Starts vite on `p` and waits for it: 'ready', 'exited' (its job ended, the log says why) or
-// 'timeout'.
+// 'ready', 'exited' (its job ended, the log says why) or 'timeout'
 async function serve( p, log ) {
 
 	mkdirSync( dirname( log ), { recursive: true } );
@@ -356,7 +347,7 @@ async function serve( p, log ) {
 			try {
 
 				await fetch( `http://127.0.0.1:${ p }/`, { signal: AbortSignal.timeout( 5000 ) } );
-				// Checked again after the answer: a job that died meanwhile was not the one answering.
+				// a job that died meanwhile was not the one answering
 				if ( jobRunning( log ) ) return 'ready';
 
 			} catch {}

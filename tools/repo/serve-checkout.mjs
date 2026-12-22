@@ -3,9 +3,9 @@
 //
 // The assets fill its public/ themselves (tools/repo/vite-assets.mjs, in commits that have
 // assets.lock.json). A commit without the lock, from before the assets left git, holds none of
-// them (the history was rewritten without them): the files its public/ lacks are copied from the
-// calling checkout's public/ (the brush fonts, which then sat in src/game/ui/fonts/, there), so an
-// asset changed since shows in its later version.
+// them: the files its public/ lacks are copied from the calling checkout's public/ (the brush
+// fonts, which then sat in src/game/ui/fonts/, there), so an asset changed since shows in its later
+// version.
 //   prepareCheckout( { repo, caller } )   repo: the commit's worktree; caller: the checkout serving it
 import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -36,7 +36,6 @@ export function prepareCheckout( { repo, caller } ) {
 
 	fill( '' );
 
-	// The brush fonts sat beside the UI's stylesheet before they moved to public/fonts/.
 	const ui = join( repo, 'src', 'game', 'ui' ), fonts = join( from, 'fonts' );
 	if ( existsSync( join( ui, 'ui.css' ) ) && existsSync( fonts ) ) {
 

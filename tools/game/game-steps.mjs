@@ -1,9 +1,6 @@
 // The steps the CPU-only game checks play a game with, without building a world: a world's island
-// built as the page builds it (`worldInput`), the game hour (`HOUR`), the open ground farthest from
-// a point (`farthestOpen`), one action played to its end (`run`), a building placed (`placeFirst`),
-// a site given its materials (`supply`), islanders who know each other by name (`acquaint`) or have
-// seen the whole island (`showAround`, and in a save `seenAll`), an agent some things are kept from (`without`), and the
-// needs fallen to their critical line that were left there (`unanswered`).
+// and what stands on it.
+//
 // game-fixture.mjs passes them on beside the page's world; a check that plays another world imports
 // them from here, so a process builds one world.
 import { assert } from '../kit/assert-count.mjs';
@@ -14,8 +11,7 @@ import { StandInAgent } from '../../packages/game/sim/standin.ts';
 import { worldLand } from '../../packages/island/world/WorldLand.ts';
 import { islandRecordOf, recordInput } from '../../packages/game/sim/grid.ts';
 
-/** Another world's island, standing on its record as a page's game does (grid.ts `islandRecordOf`,
- * `recordInput`; a few seconds each). */
+/** Another world's island, standing on its record as a page's game does (a few seconds each). */
 export function worldInput( seed, size ) {
 
 	const land = worldLand( seed, size ), record = islandRecordOf( land );
@@ -23,7 +19,7 @@ export function worldInput( seed, size ) {
 
 }
 
-/** A game hour in ticks (a tick is a game second). */
+/** in ticks (a tick is a game second) */
 export const HOUR = 3600;
 
 /** the open cell of the main ground farthest from a point */
@@ -62,7 +58,7 @@ export function cellNear( sim, p, d ) {
 
 }
 
-/** run one action on the islander and step until it ends; returns its outcome */
+/** returns its outcome */
 export function run( sim, call, limit = 86400 ) {
 
 	const v = sim.state.villagers[ 0 ];
@@ -74,9 +70,8 @@ export function run( sim, call, limit = 86400 ) {
 
 }
 
-/** a building of a kind (a chest unless named) placed at the first open ground that takes it,
- * outward from the game's start, where its first islanders wake (or in the order of `far`): its
- * point and id */
+/** at the first open ground that takes it, outward from the game's start, where its first islanders
+ * wake (or in the order of `far`): its point and id */
 export function placeFirst( sim, kind = 'chest', far = ( x, z ) => Math.hypot( x - sim.grid.start.x, z - sim.grid.start.z ) ) {
 
 	const grid = sim.grid;
@@ -85,7 +80,7 @@ export function placeFirst( sim, kind = 'chest', far = ( x, z ) => Math.hypot( x
 	const key = new Float64Array( grid.open.length );
 	let least = Infinity;
 	for ( const k of cells ) least = Math.min( least, key[ k ] = far( grid.centreX( k ), grid.centreZ( k ) ) );
-	// in order of `far`, sorting only the cells below a bound that doubles until one takes it
+	// sorting only the cells below a bound that doubles until one takes it
 	let low = - Infinity;
 	for ( let high = least + 8; low < Infinity; high = high * 2 + 8 ) {
 
@@ -99,7 +94,7 @@ export function placeFirst( sim, kind = 'chest', far = ( x, z ) => Math.hypot( x
 
 }
 
-/** A site's materials brought into it from nowhere, as if islanders had carried them there: for a
+/** Its materials brought into a site from nowhere, as if islanders had carried them there: for a
  * check about something else than materials (a check of what the island holds does not use it). */
 export function supply( sim, id ) {
 
@@ -109,8 +104,8 @@ export function supply( sim, id ) {
 
 }
 
-/** Every islander told every other's name, the dead's too, as if they had heard it: for a check that
- * reads names and is not about how they come to be known. */
+/** Every islander told every other's name, the dead's too: for a check that reads names and is not
+ * about how they come to be known. */
 export function acquaint( sim ) {
 
 	const { villagers, systems } = sim.state, all = [ ...villagers, ...systems.life.dead ].map( ( v ) => v.id );
@@ -118,8 +113,8 @@ export function acquaint( sim ) {
 
 }
 
-/** Every islander shown the whole island as it stands, as if they had walked all of it (sim/known.ts):
- * for a check that is not about what they have seen. */
+/** As if they had walked all of it (sim/known.ts): for a check that is not about what they have
+ * seen. */
 export function showAround( sim ) {
 
 	const { villagers, buildings, piles } = sim.state;
@@ -133,7 +128,7 @@ export function showAround( sim ) {
 }
 
 /** A save (its JSON read) whose islanders have seen the whole island, as the step from 45 leaves one
- * from before they knew only what they had seen (packages/game/migrations.ts): returned. */
+ * from before they knew only what they had seen (packages/game/migrations.ts). */
 export function seenAll( save ) {
 
 	const put = save.things.filter( ( t ) => t.kind !== 'person' ).map( ( t ) => [ t.id, true ] );
@@ -147,8 +142,7 @@ export function seenAll( save ) {
 
 }
 
-/** An agent as `agent` (the stand-in unless named), from whose list the things a test names are
- * left out, as if they could not be done. */
+/** An agent from whose list the things a test names are left out, as if they could not be done. */
 export function without( test, agent = new StandInAgent() ) {
 
 	return { choose: ( p, who ) => agent.choose( { ...p, can: p.can.filter( ( c ) => ! test( c, who ) ) }, who ) };

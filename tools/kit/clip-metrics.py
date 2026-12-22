@@ -103,9 +103,9 @@ from concurrent.futures import ProcessPoolExecutor  # noqa: E402
 from threshold_rules import find_rule  # noqa: E402
 from project import project  # noqa: E402
 
-# The application scheduling policy on macOS (tools/kit/qos.mjs says why): the main process
-# re-executes itself in place under taskpolicy -a; the workers are new processes, which do not
-# inherit it, so they start through a shim that does the same (pool_context).
+# The application scheduling policy on macOS (tools/kit/qos.mjs): the main process re-executes
+# itself in place under taskpolicy -a; the workers are new processes, which do not inherit it, so
+# they start through a shim that does the same (pool_context).
 QOS_ENV = project()[ 'machine' ][ 'envPrefix' ] + 'QOS'
 QOS = sys.platform == 'darwin' and os.environ.get( QOS_ENV ) != 'off'
 if QOS and __name__ == '__main__' and os.environ.get( QOS_ENV ) != str( os.getpid() ):
@@ -141,7 +141,7 @@ except Exception:  # noqa: BLE001
 	flip = None
 
 
-# The mask parameters before calibration (calibrate() replaces them per view from GT images).
+# calibrate() replaces them per view from GT images
 DEFAULT_MASKS = {
 	# flower heads: outside the green hue band [ lo, hi ] (or below greenSat), at least `chroma`
 	# (Y'CbCr units) from the crop's median green chroma, and bright (L above brightLuma) or
@@ -175,7 +175,7 @@ def load_u8( path, size=None, box=None ):
 
 	im = Image.open( path ).convert( 'RGB' )
 	if box is not None:
-		# a crop box of --crops <json>, in the whole frame's pixels
+		# `box` is in the whole frame's pixels
 		im = im.crop( tuple( box ) )
 	if size is not None and im.size != size:
 		im = im.resize( size, Image.BOX )
@@ -261,8 +261,6 @@ def masks_for( cfg, view, crop ):
 	return merge( merge( m, per.get( '*' ) ), per.get( crop ) )
 
 
-# ------------------------------------------------------------------ masks
-
 def flower_mask( rgb, m, hsv3=None ):
 
 	f = m[ 'flower' ]
@@ -282,12 +280,11 @@ def flower_mask( rgb, m, hsv3=None ):
 
 def flower_heads( rgb, m, away=None, hsv3=None ):
 
-	"""Flower heads: (count, contrast). `away` masks out what is not meadow (the GT frame's sea and
-	sky, dilated): the same pixels on every side. A component of up to maxArea is one head; a larger
-	one, up to MERGED x maxArea, is a cluster of touching heads (umbels in a bed) and counts one head
-	per peak of its distance transform (the watershed's seeds: local maxima over 5 x 5 at least
-	1.5 px from its border, a plateau one peak), at least one; anything larger is a region, not
-	flowers. A head that breaks into fragments counts as more: the gates read a loss only."""
+	"""Returns (count, contrast). `away` masks out what is not meadow (the GT frame's sea and sky,
+	dilated): the same pixels on every side. The peaks of a cluster of touching heads are the
+	watershed's seeds: local maxima over 5 x 5 at least 1.5 px from its border, a plateau one peak.
+	Anything larger than MERGED x maxArea is a region, not flowers. A head that breaks into
+	fragments counts as more: the gates read a loss only."""
 	f = m[ 'flower' ]
 	mask = flower_mask( rgb, m, hsv3 )
 	if away is not None:
@@ -323,7 +320,6 @@ def flower_heads( rgb, m, away=None, hsv3=None ):
 	return count, contrast
 
 
-# a flower component up to this many times maxArea is a cluster of heads (flower_heads)
 MERGED = 8
 # the fewest meadow pixels (meadow_region) in every GT frame for the meadow statistics
 MIN_MEADOW_PX = 400
@@ -331,10 +327,9 @@ MIN_MEADOW_PX = 400
 
 def meadow_region( gt_rgb, m, away=None ):
 
-	"""The meadow of a GT frame: its blades dilated over the soil between them (4 px at the GT's
-	288 px crop), less its sea and sky (dilated 2 px). The test's and the GT's meadow statistics are
-	taken over this one mask, so a crop's sea, sky and bare stone do not move them and their ratio
-	compares the same pixels."""
+	"""The test's and the GT's meadow statistics are taken over this one mask, so a crop's sea, sky and
+	bare stone do not move them and their ratio compares the same pixels. The soil margin is 4 px at
+	the GT's 288 px crop."""
 	r = max( 2, int( round( 4 * gt_rgb.shape[ 1 ] / 288 ) ) )
 	return dilate( blade_mask( gt_rgb, m ), r ) & ~( dilate( blue_mask( gt_rgb ), 2 ) if away is None else away )
 
@@ -346,8 +341,8 @@ LOOK_CONTRAST = 0.04
 
 def to_linear( rgb ):
 
-	"""Linear light of 8-bit display values: the sRGB transfer and the look's S-curve
-	( s = x + c ( x^2 ( 3 - 2x ) - x ) ) undone (Newton from x = s)."""
+	"""The sRGB transfer and the look's S-curve ( s = x + c ( x^2 ( 3 - 2x ) - x ) ) undone (Newton
+	from x = s)."""
 	s = rgb / 255.0
 	x = s.copy()
 	for _ in range( 6 ):
@@ -357,8 +352,7 @@ def to_linear( rgb ):
 	return np.where( x <= 0.04045, x / 12.92, ( ( x + 0.055 ) / 1.055 ) ** 2.4 )
 
 
-# to_linear() of the 256 levels: the frames hold 8-bit values, so a lookup gives the same numbers
-# (checked element for element, at every offset of numpy's vector loops)
+# the frames hold 8-bit values, so a lookup gives the same numbers
 LINEAR_LUT = to_linear( np.arange( 256, dtype=np.float64 ) )
 
 
@@ -386,9 +380,8 @@ def twigs( lum, m ):
 
 def star_points( lum, m, bg=None ):
 
-	# excess over the local sky (a 7 x 7 median, `bg` when given), so a gradient or thin cloud behind
-	# the stars does not hide the faint ones or count as stars; visible stars only (the mask's
-	# `visible` level)
+	# excess over the local sky (a 7 x 7 median, `bg` when given), so a gradient or thin cloud
+	# behind the stars does not hide the faint ones or count as stars
 	bg = ndi.median_filter( lum, size=7 ) if bg is None else bg
 	peak = ndi.maximum_filter( lum, size=3 )
 	points = ( lum == peak ) & ( lum >= bg + m[ 'stars' ][ 'visible' ] )
@@ -411,8 +404,8 @@ def phase_shift( a, b, ref=None ):
 	"""Sub-pixel shift ( dx, dy ) of b against a by phase correlation, refined on the correlation
 	surface upsampled by SHIFT_UPSAMPLE around its integer peak (a matrix-multiply DFT, as in
 	Guizar-Sicairos, Thurman and Fienup, "Efficient subpixel image registration algorithms", 2008).
-	A parabola through the peak's neighbours read about half the true shift on the whitened
-	correlation's narrow peak (0.0077 px measured as 0.004), so bounds in px meant twice that."""
+	A parabola through the peak's neighbours alone reads about half the true shift on the whitened
+	correlation's narrow peak."""
 	h, w = a.shape
 	wy, fa = ref or phase_ref( a )
 	fb = np.fft.fft2( ( b - b.mean() ) * wy )
@@ -512,14 +505,10 @@ def mean_or_none( xs ):
 	return float( np.mean( xs ) ) if xs else None
 
 
-# ------------------------------------------------------------------ measuring
-
-# The work is split in two (the header's "Speed"): frame_job() reads one frame index of a crop (the
-# test's and, where it has one, the GT's frame) and takes every per-frame value, in a worker
-# process; measure() and own_metrics() then combine them, and the metrics that pair frames (F, Fhp,
-# TI, G, Rec, the twinkle) are taken from the frames' luma, in the main process. Every value is the
-# same expression on the same pixels as when one loop took them all, and the per-frame values are
-# combined in frame order, so the results do not depend on the worker count.
+# frame_job() reads one frame index of a crop (the test's and, where it has one, the GT's frame) and
+# takes every per-frame value, in a worker process; measure() and own_metrics() then combine them in
+# frame order, and the metrics that pair frames (F, Fhp, TI, G, Rec, the twinkle) are taken from the
+# frames' luma, in the main process. So the results do not depend on the worker count.
 
 def is_vegetation( crop ):
 
@@ -533,8 +522,8 @@ def is_flower_crop( crop ):
 
 def meadow_stats( rgb, region, m, u8, hsv3 ):
 
-	"""The meadow statistics of one frame over the GT frame's meadow region (measure()); u8 the
-	frame's 8-bit values (the linear values by lookup) and hsv3 its hsv()."""
+	"""Over the GT frame's meadow region; u8 the frame's 8-bit values (the linear values by lookup) and
+	hsv3 its hsv()."""
 	lum = luma( rgb )
 	_, s, _ = hsv3
 	local = np.sqrt( np.maximum( ndi.uniform_filter( lum * lum, 5 ) - ndi.uniform_filter( lum, 5 ) ** 2, 0 ) )
@@ -575,7 +564,7 @@ def gt_frame( G, u8, crop, m ):
 		ctx[ 'region' ] = region
 		own[ 'regionMean' ] = region.mean()
 		own[ 'regionSum' ] = int( region.sum() )
-		# a frame below the floor drops the meadow statistics of the whole crop (measure())
+		# a frame below the floor drops the meadow statistics of the whole crop
 		if own[ 'regionSum' ] >= MIN_MEADOW_PX:
 			own[ 'stats' ] = meadow_stats( G, region, m, u8, hsv3 )
 	if 'twig' in crop:
@@ -595,8 +584,8 @@ def gt_frame( G, u8, crop, m ):
 
 def side_vs_gt( X, u8, Lx, sharp, gt, crop, m, use_flip, bg=None ):
 
-	"""One side's frame against the GT frame (measure()'s per-frame values); bg the 7 x 7 median of
-	Lx in star crops, when side_own() took it."""
+	"""One side's per-frame values against the GT frame; bg the 7 x 7 median of Lx in star crops, when
+	side_own() took it."""
 	G, Lg, g = gt[ 'G' ], gt[ 'Lg' ], gt[ 'own' ]
 	hsv3 = hsv( X )
 	v = { 'mean': Lx.mean(), 'S': safe_ratio( sharp, g[ 'sharp' ] ) }
@@ -635,8 +624,8 @@ def side_vs_gt( X, u8, Lx, sharp, gt, crop, m, use_flip, bg=None ):
 
 def side_own( X, Lx, crop, m, twinkle ):
 
-	"""One side's own per-frame values (own_metrics()); with the twinkle, the frame's 7 x 7 median
-	under `bg` (star_points() reads it too; not returned)."""
+	"""One side's own per-frame values; with the twinkle, the frame's 7 x 7 median under `bg`
+	(star_points() reads it too; not returned)."""
 	v = { 'sharp': float( sobel( Lx ).mean() ) }
 	if is_vegetation( crop ):
 		# the max of three elementwise: the same as X.max( -1 ), faster
@@ -644,7 +633,7 @@ def side_own( X, Lx, crop, m, twinkle ):
 	if 'glint' in crop:
 		v[ 'glintCount' ] = float( ( Lx >= m[ 'glints' ][ 'level' ] ).sum() )
 	if twinkle:
-		# each pixel's excess over the local sky, its 3 x 3 maximum: read at the stars of the mean frame
+		# the 3 x 3 maximum is read at the stars of the mean frame
 		v[ 'bg' ] = ndi.median_filter( Lx, size=7 )
 		v[ 'excess' ] = ndi.maximum_filter( Lx - v[ 'bg' ], size=3 )
 	return v
@@ -652,9 +641,8 @@ def side_own( X, Lx, crop, m, twinkle ):
 
 def frame_job( job ):
 
-	"""Every per-frame value of one frame index of a crop: the test's own, and with a GT frame, the
-	GT's and the test's against it. Returns them with the frames' 8-bit pixels (the main process
-	takes the metrics that pair frames from their luma)."""
+	"""Returns the values with the frames' 8-bit pixels, from whose luma the main process takes the
+	metrics that pair frames."""
 	crop, m, size, use_flip, twinkle = job[ 'crop' ], job[ 'm' ], job[ 'size' ], job[ 'flip' ], job[ 'twinkle' ]
 	out = { 'rgb': {} }
 	out[ 'rgb' ][ 'test' ] = load_u8( job[ 'test' ], size, job[ 'box' ] )
@@ -786,9 +774,9 @@ def redraws_of( clip ):
 
 def own_metrics( L, own, crop, m, hashes, clock, path=None, redraws=None ):
 
-	"""Metrics of a side's own frames (every frame it captured), no GT: L its luma and own its
-	per-frame values (side_own()), by frame index; with redraws (redraws_of()), Fhp near them and
-	between them too. Returns the metrics and the per-frame Fhp series."""
+	"""L is the side's luma and own its per-frame values (side_own()), by frame index; with redraws
+	(redraws_of()), Fhp near them and between them too. Returns the metrics and the per-frame Fhp
+	series."""
 	idx = sorted( L )
 	out = {}
 	pairs = [ ( a, b ) for a, b in zip( idx, idx[ 1: ] ) if b == a + 1 ]
@@ -797,9 +785,7 @@ def own_metrics( L, own, crop, m, hashes, clock, path=None, redraws=None ):
 	hp = { i: float( np.abs( L[ i ] - ( L[ i - 2 ] + L[ i + 2 ] ) / 2 ).mean() ) for i in trip }
 	out[ 'Fhp' ] = float( np.mean( list( hp.values() ) ) ) if trip else None
 	if redraws is not None:
-		# a map redraw shows as a step: the frames within 2 of one (those whose high-pass reaches it)
-		# are near, the rest between; near well above between is the redraw's step, between itself
-		# high (against a lit control crop) is the filter's own noise
+		# the frames within 2 of a redraw are those whose high-pass reaches it
 		near = { k for r in redraws for k in range( r - 2, r + 3 ) }
 		hn, hb = [ hp[ i ] for i in trip if i in near ], [ hp[ i ] for i in trip if i not in near ]
 		out[ 'FhpNear' ] = float( np.mean( hn ) ) if hn else None
@@ -807,7 +793,7 @@ def own_metrics( L, own, crop, m, hashes, clock, path=None, redraws=None ):
 	sharp = { i: own[ i ][ 'sharp' ] for i in idx }
 	steps = [ abs( sharp[ b ] - sharp[ a ] ) for a, b in pairs ]
 	out[ 'Vown' ] = float( max( steps ) / np.mean( list( sharp.values() ) ) ) if steps and np.mean( list( sharp.values() ) ) > 1e-9 else None
-	# recovery after the camera stops (paused clips)
+	# paused clips only
 	out[ 'Rec' ] = None
 	if clock == 'paused' and hashes and len( idx ) > 2:
 		# the stop: from the path where it says (a jittered projection changes the view hash every
@@ -824,10 +810,8 @@ def own_metrics( L, own, crop, m, hashes, clock, path=None, redraws=None ):
 	if is_vegetation( crop ):
 		out[ 'holes' ] = float( np.mean( [ own[ i ][ 'holes' ] for i in idx ] ) )
 	if 'star' in crop:
-		# scintillation: on a still camera (the clip's path), the stars found in the mean frame, each
-		# one's excess over the local sky (its 3 x 3 maximum, so a sub-pixel offset does not count)
-		# frame by frame, its standard deviation over the clip, the mean over the stars; under a pan
-		# a star's brightness changes with its pixel phase, so no value
+		# under a pan a star's brightness changes with its pixel phase, so no value; the 3 x 3
+		# maximum keeps a sub-pixel offset from counting
 		out[ 'stars.twinkle' ] = None
 		if path and path[ 0 ] == 'still' and len( idx ) > 2:
 			mean = np.mean( [ L[ i ] for i in idx ], axis=0 )
@@ -844,14 +828,11 @@ def own_metrics( L, own, crop, m, hashes, clock, path=None, redraws=None ):
 
 def measure( L, Lg, vs, gt, crop, use_flip ):
 
-	"""Metrics of one side's frames against the GT's, at the GT's frames: L and Lg the luma, vs the
-	side's per-frame values against the GT (side_vs_gt()) and gt the GT's own (gt_frame()), by GT
-	frame index."""
+	"""At the GT's frames: L and Lg the luma, vs the side's per-frame values against the GT
+	(side_vs_gt()) and gt the GT's own (gt_frame()), by GT frame index."""
 	idx = sorted( Lg )
 	out, series = {}, {}
 	out[ 'B' ] = safe_ratio( float( np.mean( [ vs[ i ][ 'mean' ] for i in idx ] ) ), float( np.mean( [ gt[ i ][ 'mean' ] for i in idx ] ) ) )
-	# temporal metrics against the GT use consecutive GT frames only (its dense runs): a change over
-	# four frames hides a shimmer of a shorter period and aliases a jitter sequence to one phase
 	pairs = [ ( a, b ) for a, b in zip( idx, idx[ 1: ] ) if b == a + 1 ]
 	out[ 'TI' ] = float( np.mean( [ np.abs( ( L[ b ] - L[ a ] ) - ( Lg[ b ] - Lg[ a ] ) ).mean() for a, b in pairs ] ) ) if pairs else None
 	sharp = { i: vs[ i ][ 'S' ] for i in idx }
@@ -863,7 +844,6 @@ def measure( L, Lg, vs, gt, crop, use_flip ):
 	errs = [ vs[ i ][ name ] for i in idx ]
 	series[ name ] = errs
 	out[ name ] = float( np.mean( errs ) )
-	# ghosting over moving content (two GT frames back)
 	ghost, moving = 0, 0
 	for t in idx:
 		p = t - 2
@@ -874,7 +854,7 @@ def measure( L, Lg, vs, gt, crop, use_flip ):
 		err = np.abs( L[ t ] - Lg[ t ] )
 		ghost += int( ( mv & ( err > 8 ) & ( np.abs( L[ t ] - Lg[ p ] ) + 4 < err ) ).sum() )
 	out[ 'G' ] = ghost / moving if moving else None
-	# lag of the mean luma's changes, in frames: over the longest run of consecutive GT frames
+	# over the longest run of consecutive GT frames
 	run, cur = [], []
 	for i in idx:
 		cur = cur + [ i ] if cur and i == cur[ -1 ] + 1 else [ i ]
@@ -894,20 +874,16 @@ def measure( L, Lg, vs, gt, crop, use_flip ):
 			out[ 'L' ] = 0
 	else:
 		out[ 'L' ] = None
-	# a flash: the largest rise of the mean over its median
 	if len( idx ) > 6:
 		mt = np.array( [ vs[ i ][ 'mean' ] for i in idx ] )
 		mg = np.array( [ gt[ i ][ 'mean' ] for i in idx ] )
 		rise_g = float( mg.max() - np.median( mg ) )
 		out[ 'peak' ] = float( mt.max() - np.median( mt ) ) / rise_g if rise_g > 2 else None
-	# ringing over the GT's edges
 	ring = [ vs[ i ][ 'R' ] for i in idx if 'R' in vs[ i ] ]
 	out[ 'R' ] = float( np.mean( ring ) ) if ring else None
-	# vegetation coverage and the fringe against sea or sky
 	out[ 'W' ] = mean_or_none( vs[ i ][ 'W' ] for i in idx )
 	fr = [ vs[ i ][ 'fringe' ] for i in idx if 'fringe' in vs[ i ] ]
 	out[ 'fringe' ] = float( np.mean( fr ) ) if fr else None
-	# flowers
 	if is_flower_crop( crop ):
 		nf, cf, counts = [], [], []
 		for i in idx:
@@ -927,7 +903,7 @@ def measure( L, Lg, vs, gt, crop, use_flip ):
 			out[ 'meadow' ] = { k: safe_ratio( float( x ), float( y ) ) for k, x, y in zip( keys, a, g ) }
 		else:
 			out[ 'meadow' ] = { k: None for k in keys }
-		# the share of the crop the statistics cover (the same on every side: not a ratio to gate)
+		# the same on every side: not a ratio to gate
 		out[ 'meadowShare' ] = share
 	if 'twig' in crop:
 		tw = [ vs[ i ][ 'twigs' ] for i in idx ]
@@ -954,8 +930,7 @@ def measure( L, Lg, vs, gt, crop, use_flip ):
 	shifts = [ float( np.hypot( dx, dy ) ) for dx, dy in vec ]
 	series[ 'shift' ] = shifts
 	out[ 'shift' ] = float( np.mean( shifts ) )
-	# the signed offset (x right, y down, GT px): a jitter bias moves every crop the same way, an
-	# upscaler's content-dependent offset does not
+	# a jitter bias moves every crop the same way, an upscaler's content-dependent offset does not
 	out[ 'shiftX' ] = float( np.mean( [ v[ 0 ] for v in vec ] ) )
 	out[ 'shiftY' ] = float( np.mean( [ v[ 1 ] for v in vec ] ) )
 	return out, series
@@ -983,8 +958,6 @@ def unflatten( d ):
 		node[ parts[ -1 ] ] = v
 	return out
 
-
-# ------------------------------------------------------------------ gates
 
 # The rules' forms (a thresholds file's `rules`; the lookup order is in the docstring). Every bound
 # is absolute, on the test's value as the table shows it: a ratio to the GT's (meadow.luma, S, N_f:
@@ -1061,8 +1034,6 @@ def verdict( rule, test, gt_value=None ):
 		return 'FAIL'
 	return 'PASS'
 
-
-# ------------------------------------------------------------------ calibration
 
 def otsu( values, bins=256, lo=0.0, hi=255.0 ):
 
@@ -1195,22 +1166,11 @@ def calibrate( sources, overlays=None ):
 	return out
 
 
-# ------------------------------------------------------------------ main
-
-# Speed: the frames are measured in worker processes, one frame index of a crop per job (its test
-# and GT frames), and the per-frame values are combined in frame order in the main process, which also takes the metrics
-# that pair frames from the frames' luma. Every number is the same expression on the same pixels as
-# in one loop, so the output does not depend on the worker count (byte-identical metrics.json).
-# Workers: --workers N, else the environment's CLIP_METRICS_WORKERS, else a quarter of the CPUs
-# within 1 to 4 (the CPU is shared with captures, and baseline.mjs runs several metric runs at once);
-# 1 measures in the main process. On macOS the main process and the workers run with the application
-# scheduling policy (tools/kit/qos.mjs says why; see QOS above).
-
 
 def default_workers():
 
-	"""Worker processes by default: CLIP_METRICS_WORKERS, else a quarter of the CPUs, 1 to 4 (the
-	CPU is shared with captures, world generation and other metric runs: baseline.mjs runs several)."""
+	"""CLIP_METRICS_WORKERS, else a quarter of the CPUs, 1 to 4: the CPU is shared with captures, world
+	generation and other metric runs (baseline.mjs runs several)."""
 	env = os.environ.get( 'CLIP_METRICS_WORKERS' )
 	if env:
 		return max( 1, int( env ) )
@@ -1255,7 +1215,7 @@ def main():
 	clock = ( clip_json[ 'test' ].get( 'clipDef' ) or {} ).get( 'clock' )
 	cam_path = ( clip_json[ 'test' ].get( 'clipDef' ) or clip_json[ 'gt' ].get( 'clipDef' ) or {} ).get( 'path' )
 	tier = a.key.split( '/' )[ 0 ] if a.key else None
-	# whole frames only when named (see the docstring); crop boxes are the view's in the JSON file
+	# whole frames only when named; the boxes are the view's in the JSON file
 	boxes = {}
 	if a.crops and a.crops.endswith( '.json' ):
 		boxes = json.load( open( a.crops ) ).get( view )
@@ -1275,8 +1235,7 @@ def main():
 	result = { 'clip': sorted( names ), 'view': view, 'key': a.key, 'metric': 'FLIP' if use_flip else 'MAE', 'test': a.test, 'gt': a.gt,
 		'thresholds': a.thresholds, 'crops': {} }
 	failed = { }
-	# every crop's frames are measured by frame_job() in a pool of worker processes (the header's
-	# "Speed"), then combined crop by crop in the order the frames were given
+	# combined crop by crop in the order the frames were given
 	plans = []
 	for crop in crops:
 		box = boxes.get( crop )
@@ -1289,7 +1248,7 @@ def main():
 			plans.append( { 'crop': crop } )
 			continue
 		m = masks_for( mask_cfg, view, crop )
-		# the GT frame's size, which every metric runs at (without a GT, the test's)
+		# without a GT, the test's size
 		if box:
 			size = ( box[ 2 ] - box[ 0 ], box[ 3 ] - box[ 1 ] )
 		else:
@@ -1313,14 +1272,13 @@ def main():
 		lumas = lambda side, frames: { i: luma( np.asarray( recs[ i ][ 'rgb' ][ side ], dtype=np.float64 ) ) for i in frames }
 		Lt, Lg = lumas( 'test', own_idx ), lumas( 'gt', idx )
 		gt = { i: recs[ i ][ 'gt' ] for i in idx }
-		# without a GT only the test's own metrics; merged, not updated: own_metrics adds to nested
-		# groups (stars, glints) that measure() fills
+		# merged, not updated: own_metrics adds to nested groups (stars, glints) that measure()
+		# fills
 		mx, sx = measure( { i: Lt[ i ] for i in idx }, Lg, { i: recs[ i ][ 'vs' ] for i in idx }, gt, crop, use_flip ) if a.gt else ( {}, {} )
 		mo, so = own_metrics( Lt, { i: recs[ i ][ 'own' ] for i in own_idx }, crop, m, hashes, clock, cam_path, redraws )
 		mt, st = merge( mx, unflatten( mo ) ), { **sx, **so }
 		ft_ = flatten( mt )
-		# the GT's own values: its frame-to-frame change over its consecutive frames (its dense runs),
-		# and in flower crops its head count (what the rules' `requires` reads)
+		# the flower crops' head count is what the rules' `requires` reads
 		gpairs = [ ( p, q ) for p, q in zip( idx, idx[ 1: ] ) if q == p + 1 ]
 		gown = { 'F': float( np.mean( [ np.abs( Lg[ q ] - Lg[ p ] ).mean() for p, q in gpairs ] ) ) if gpairs else None }
 		if idx and is_flower_crop( crop ):
@@ -1345,7 +1303,6 @@ def main():
 	out = a.out or os.path.join( a.test, 'metrics' )
 	os.makedirs( out, exist_ok=True )
 	json.dump( result, open( os.path.join( out, 'metrics.json' ), 'w' ), indent=1 )
-	# the table
 	fmt = lambda v: '–' if v is None else ( f'{ v:.4g}' if isinstance( v, float ) else str( v ) )
 	lines = [ f'# clip metrics: { ", ".join( result[ "clip" ] ) } ({ view })', '', f'test `{ a.test }`, ' + ( f'GT `{ a.gt }`; { result[ "metric" ] }' if a.gt else 'no GT: own metrics only' ), '' ]
 	for crop, e in result[ 'crops' ].items():

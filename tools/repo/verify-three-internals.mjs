@@ -1,7 +1,7 @@
 // Checks what the code depends on of three.js beyond its public interface, against the installed three.
 //
 // Run it after an upgrade of three (packages/render/three/README.md) and after a change that uses
-// three.js internals; it is part of `npm run check`.
+// three.js internals.
 //
 // Usage:
 //   node tools/repo/verify-three-internals.mjs [--verbose] [--fingerprints]
@@ -13,13 +13,13 @@
 //
 // The renderer uses three.js internals where no public path gives what it needs: private members
 // of the renderer and of its helpers, the WebGPU backend and its device, methods it replaces or
-// wraps, and code of three's it mirrors. Those uses cannot be removed without changing the
-// rendered image, so they are listed and checked, and an upgrade of three finds every one of them
-// at once. `packages/render/three/three-internals.json` is that list: for each entry, the file of
-// three it lives in (under node_modules/three), its class (`owner`), its name, what it is there (`kind`), how we use it
-// (`use`) and which of our files use it (`users`). Its categories: 1, three's private members and
-// the code we replace or mirror; 2, the backend and the device; 3, the extension hooks three
-// leaves for materials, lighting models, shadows and inspectors, which @types/three does not
+// wraps, and code of three's it mirrors. Removing them would change the rendered image, so an
+// upgrade of three must find every one of them at once.
+// `packages/render/three/three-internals.json` lists them: for each entry, the file of three it
+// lives in (under node_modules/three), its class (`owner`), its name, what it is there (`kind`),
+// how we use it (`use`) and which of our files use it (`users`). Its categories: 1, three's private
+// members and the code we replace or mirror; 2, the backend and the device; 3, the extension hooks
+// three leaves for materials, lighting models, shadows and inspectors, which @types/three does not
 // declare (they are its interface, listed so that an upgrade sees one go).
 //
 // Four checks, each a failure (exit 1) when broken:
@@ -39,10 +39,9 @@
 // - Location. No file under packages/ or app/ outside packages/render/three/ uses three.js
 //   internals: no `.backend`, no cast to a structural type with a member whose name starts with an
 //   underscore, and no name of a category 1 or 2 entry that starts with one (comments are not
-//   read): each use is a function of packages/render/three/, named for what it does, and
-//   SRC_KNOWN is empty.
-//   tools/ is white-box (its tools run scripts in the page) and keeps a list of its own,
-//   TOOLS_KNOWN, which only shrinks too.
+//   read): each use is a function of packages/render/three/, named for what it does. tools/ is
+//   white-box (its tools run scripts in the page) and keeps a list of its own, TOOLS_KNOWN, which
+//   only shrinks.
 // - Count. The list's `limits` hold the number of entries of each category and of the fingerprinted
 //   ones, and the list holds exactly that many: a new entry raises its limit in the same change, so
 //   the diff shows it, and a removed one lowers it, so the limits only fall as uses go.
@@ -66,22 +65,19 @@ const THREE = path.join( ROOT, 'node_modules', 'three' );
 const LIST = path.join( ROOT, 'packages', 'render', 'three', 'three-internals.json' );
 const SELF = path.relative( ROOT, fileURLToPath( import.meta.url ) );
 
-// Whether a three or @types/three not pinned to an exact version in package.json fails the check
-// or is only reported.
+// Whether a three not pinned to an exact version in package.json fails the check or is only
+// reported.
 const UNPINNED_FAILS = true;
 
-// how an entry is used; the ones whose source text is fingerprinted
 const USES = [ 'read', 'call', 'write', 'hook', 'replace', 'wrap', 'mirror', 'relies' ];
 const FINGERPRINTED = new Set( [ 'replace', 'wrap', 'mirror', 'relies' ] );
 const KINDS = [ 'method', 'member', 'declaration', 'text' ];
 
-// The files under packages/ and app/ that use three.js internals, outside packages/render/three/
-// (repository paths): none. A new use goes into a function of packages/render/three/; never add an
-// entry.
+// Repository paths outside packages/render/three/. A new use goes into a function of
+// packages/render/three/; never add an entry.
 const SRC_KNOWN = [];
 
-// The tools that use three.js internals (paths under tools/). Remove an entry with the change that
-// removes its use; never add one.
+// Paths under tools/. Remove an entry with the change that removes its use; never add one.
 const TOOLS_KNOWN = [
 	'island/dusk-grid.mjs',
 	// a mock renderer with the members graph/Compile.ts builds through
@@ -165,7 +161,6 @@ function findClass( sf, owner ) {
 
 }
 
-// the node an entry names, or null
 function locate( sf, entry ) {
 
 	if ( entry.kind === 'declaration' ) {
@@ -306,7 +301,7 @@ function walk( dir, out = [] ) {
 
 }
 
-// the file's text with its comments blanked (lines kept)
+// lines kept, so the line numbers hold
 function code( file ) {
 
 	const text = readFileSync( file, 'utf8' );

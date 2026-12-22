@@ -3,8 +3,8 @@
 // It plays the simulation headless in node on the island of tools/game/game-fixture.mjs and asserts
 // what the rules of sleep promise (packages/game/sim/content/sleep.ts, bed.ts and the `doze` action
 // of content/actions.ts). None of them says when to sleep: they make a long sleep the one that pays,
-// and the check shows it. Run it after a change to them; it is part of `npm run check`. Energy
-// falling awake, tiredness, exhaustion and the cold's share of rest are tools/game/verify-islanders.mjs.
+// and the check shows it. Run it after a change to them. Energy falling awake, tiredness,
+// exhaustion and the cold's share of rest are tools/game/verify-islanders.mjs.
 //
 // Usage:
 //   node tools/game/verify-sleep.mjs [--only part] [--faults]
@@ -36,15 +36,10 @@
 //   at the critical line: the best sleeps once or twice a day, every way that sleeps four times a
 //   day or more gives at least an hour less awake, and no broken sleep beats the best.
 //
-// Planted faults: each promise is shown to fail. The rules are loaded again with one line of their
-// source changed (FAULTS), and the part must fail with the message named (planted-faults.mjs).
-//
 // Output: on stdout a line per part with what it measured (the search's table among them), a line
-// for the planted faults, then `verify-sleep: all checks passed` with the count of assertions. A
-// failed assertion prints node's assertion error on stderr.
+// for the planted faults, then `verify-sleep: all checks passed` with the count of assertions.
 //
-// GPU lock and browser: neither. Cost: a few seconds, CPU only (Node 22.18+ strips the imported
-// TypeScript).
+// GPU lock and browser: neither. Cost: a few seconds, CPU only.
 //
 // Exit codes: 0 every assertion holds; 1 one failed or an error; 2 a bad option.
 import '../kit/help.mjs';
@@ -58,11 +53,9 @@ const CATALOGUES = [ 'zh-CN', 'en' ].map( ( name ) => JSON.parse( readFileSync( 
 const DAY = 24 * HOUR;
 // the days the search plays each schedule for, the first two to settle
 const DAYS = 12;
-// the pauses (minutes) after a sleep that ended short before lying down again (null: up until sleepy)
+// minutes after a sleep that ended short before lying down again (null: up until sleepy)
 const GAPS = [ null, 1, 30, 90 ];
 
-/** The faults: the part each must fail, the file (under packages/game/), the text changed, what
- * stands in its place and the message it fails with. */
 const FAULTS = [
 	[ 'falling asleep', 'sim/content/actions.ts', 'list: ( p ) => ( p.body.energy as number ) > SLEEPY &&', 'list: ( p ) => ( p.body.energy as number ) >= 100 &&', /not sleepy lists no sleep/ ],
 	[ 'falling asleep', 'sim/content/sleep.ts', '( canSleep( sim, body ) ? null : \'not sleepy\' )', 'null', /refused as not sleepy/ ],
@@ -81,7 +74,7 @@ const FAULTS = [
 	[ 'best', 'sim/content/sleep.ts', 'return Math.min( Math.max( asleep / DEEP_AFTER, 0 ), 1 );', 'return 1;', /one or two sleeps a day give the most|an hour less awake/ ],
 ];
 
-// one islander in mild air (no cold to take from its rest), energy where asked
+// in mild air: no cold to take from its rest
 function sleeper( r, energy ) {
 
 	const sim = r.newGame( input, { seed: 5, bodies: [ { sex: 'female', age: 30 } ] } ), v = sim.state.villagers[ 0 ];
@@ -93,8 +86,8 @@ function sleeper( r, energy ) {
 
 const sleeps = ( r, sim, v ) => r.perceive( sim, v ).can.filter( ( c ) => c.does === 'doze' );
 
-// energy over a day of the rules' values, minute by minute: a sleep of each length gives back
-// SLEEP_PER_DAY a day as deep as it is (depthOf), and holds energy where it is meanwhile
+// energy over the rules' values, minute by minute: a sleep gives back SLEEP_PER_DAY a day as deep
+// as it is (depthOf), and holds energy where it is meanwhile
 function gained( r, minutes, perDay = r.SLEEP_PER_DAY ) {
 
 	let e = 0;
@@ -114,7 +107,7 @@ const parts = {
 		assert.ok( refused.ok === false && /not sleepy/.test( refused.reason ?? refused.error ?? '' ), `a sleep asked for is refused as not sleepy (${ JSON.stringify( refused ) })` );
 		assert.equal( v.action, null );
 
-		// (energy as the body feels it, whole: what is listed is what starts)
+		// energy as the body feels it, whole: what is listed is what starts
 		v.needs.energy = r.SLEEPY + 0.4;
 		assert.equal( sleeps( r, sim, v ).length, 1, 'sleepy: sleep is listed' );
 		assert.deepEqual( r.act( sim, v.id, [ { tool: 'do', args: { action: 'sleep' } } ] ), [ { ok: true, value: 'under way' } ], 'and starts' );
@@ -127,7 +120,6 @@ const parts = {
 		}
 		assert.deepEqual( v.last.result, { ok: true, value: 'woke rested' }, 'asleep, one sleeps on above SLEEPY until rested' );
 
-		// the body is told it is sleepy where sleep becomes possible, and not above it
 		const tell = ( energy ) => {
 
 			v.needs.energy = energy;
@@ -163,7 +155,7 @@ const parts = {
 			assert.ok( v.needs.energy > r.SLEEPY + r.ENERGY_PER_DAY * r.RESLEEP_WITHIN / DAY + 1 && v.action?.call?.args?.action !== 'sleep', `woken short, above SLEEPY (${ v.needs.energy.toFixed( 1 ) })` );
 			assert.equal( sleeps( r, sim, v ).length, 1, 'woken short, sleep is listed' );
 			assert.ok( reads( sim, v ), 'and the body reads that it can fall asleep again' );
-			// (half the save: saved and loaded just after the waking, it can fall asleep again alike)
+			// half the save: saved and loaded just after the waking, it can fall asleep again alike
 			const loaded = r.loadGame( sim.save(), input );
 			loaded.airOverride = 25;
 			const lv = loaded.state.villagers[ 0 ];
@@ -213,7 +205,7 @@ const parts = {
 		assert.ok( Math.abs( v.needs.energy - 30 ) < 0.01, 'asleep, energy does not fall' );
 		sim.step( r.DEEP_AFTER - 1 );
 		const first = v.needs.energy - 30, cycle = r.SLEEP_PER_DAY * r.DEEP_AFTER / DAY;
-		// (half the save: saved and loaded mid-sleep, it sleeps on as deep)
+		// half the save: saved and loaded mid-sleep, it sleeps on as deep
 		const loaded = r.loadGame( sim.save(), input );
 		loaded.airOverride = 25;
 		sim.step( r.DEEP_AFTER );
@@ -249,12 +241,12 @@ const parts = {
 
 	best: ( r ) => {
 
-		// one way of sleeping: lie down once energy is at `at` or below (never above SLEEPY: one
-		// cannot fall asleep there), sleep `length` minutes or until rested, from rested at the
-		// start; the days after the first two are judged: energy above the critical line; the hours
-		// awake and the sleeps a day, or null where it fails
-		// start; after a sleep that ended short, up until sleepy (gap null) or down again `gap` minutes
-		// later, within RESLEEP_WITHIN, and light again
+		// one way of sleeping, from rested at the start: lie down once energy is at `at` or below
+		// (never above SLEEPY: one cannot fall asleep there), sleep `length` minutes or until
+		// rested; after a sleep that ended short, up until sleepy (gap null) or down again `gap`
+		// minutes later, within RESLEEP_WITHIN, and light again. The days after the first two are
+		// judged: the hours awake and the sleeps a day, or null where energy reaches the critical
+		// line
 		const play = ( at, length, gap ) => {
 
 			let e = r.NEED_MAX, into = null, short = null, slept = 0, sleeps = 0, ok = true;
@@ -287,7 +279,7 @@ const parts = {
 			return ok ? { awake: 24 - slept / ( DAYS - 2 ) / 60, sleeps: sleeps / ( DAYS - 2 ) } : null;
 
 		};
-		// the most hours awake for each number of sleeps a day (rounded), over every way
+		// the most hours awake for each number of sleeps a day (rounded)
 		const best = new Map();
 		let broken = null;
 		for ( let at = r.CRITICAL_NEED + 1; at <= r.SLEEPY; at ++ ) for ( let length = 10; length <= 16 * 60; length += 10 ) for ( const gap of GAPS ) {
@@ -296,7 +288,7 @@ const parts = {
 			if ( got === null ) continue;
 			const n = Math.round( got.sleeps );
 			if ( ! best.has( n ) || got.awake > best.get( n ).awake ) best.set( n, { at, length, gap, ...got } );
-			// (a way that did lie down again after a short waking)
+			// a way that did lie down again after a short waking
 			if ( gap !== null && length < 16 * 60 && got.sleeps > play( at, length, null )?.sleeps && ( ! broken || got.awake > broken.awake ) ) broken = { at, length, gap, ...got };
 
 		}

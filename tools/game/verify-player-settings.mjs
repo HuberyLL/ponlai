@@ -5,10 +5,10 @@
 // (packages/game/settings/PlayerSettings.ts). Their words are in the catalogues by id, so no type
 // catches a missing one. It checks that every page, section, setting, choice and action has its
 // words in every catalogue; that the standard values are valid and the standard keys bindable and
-// each one action's; that the colour-blind mode's choices are the palette's modes; that a setting takes only its own values; that a key belongs to one action;
-// that a record holds only what is not standard; and that a stored record is read value by value, the
-// invalid ones left at the standard. Run it
-// after a change to the settings' data or their words; it is part of `npm run check`.
+// each one action's; that the colour-blind mode's choices are the palette's modes; that a setting
+// takes only its own values; that a key belongs to one action; that a record holds only what is not
+// standard; and that a stored record is read value by value, the invalid ones left at the standard.
+// Run it after a change to the settings' data or their words.
 //
 // Usage:
 //   node tools/game/verify-player-settings.mjs
@@ -66,7 +66,7 @@ for ( const file of readdirSync( catalogues ).filter( ( f ) => f.endsWith( '.jso
 	for ( const o of GRAPHICS.options ) {
 
 		has( `front.option.${ o.id }.name` );
-		// (a resolution is named by its size, a frame rate's share of the refresh by its rate)
+		// a resolution is named by its size, a frame rate's share of the refresh by its rate
 		if ( o.id === 'resolution' ) has( 'front.option.resolution.size' );
 		else if ( o.id === 'frameRate' ) { has( 'front.option.frameRate.rate' ); choice( o.id, 'auto' ); }
 		else for ( const c of o.choices ) choice( o.id, c.id );
@@ -91,7 +91,6 @@ for ( const s of PLAYER_SETTINGS ) {
 
 	const standard = s.kind === 'choice' ? settings.choice( s.id ) : settings.number( s.id );
 	assert.equal( standard, s.standard, `${ s.id } starts at its standard value` );
-	// a value that is not the setting's own is not taken
 	for ( const bad of s.kind === 'choice' ? [ 'none of these', 1 ] : [ s.min - s.step, s.max + s.step, s.min + s.step / 2, '50', NaN ] ) {
 
 		settings.set( s.id, bad );

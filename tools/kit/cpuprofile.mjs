@@ -1,20 +1,21 @@
 // The page's main-thread profile, the `--cpu-profile` of tools/render/profile-frame.mjs (over each
 // scene's window) and of tools/kit/probe.mjs (over a load): the page's JavaScript sampled by V8's
-// profiler through the DevTools protocol, written as a .cpuprofile (open it in DevTools' Performance
-// panel or speedscope) and summed per function: self time (samples in the function itself) and
-// total time (samples with it on the stack), per frame of the window. The sampling slows the page's JavaScript a little; read its frame times from a run
-// without it (docs/reference/profile-frame.md, CPU profile).
+// profiler through the DevTools protocol, written as a .cpuprofile (open it in DevTools'
+// Performance panel or speedscope) and summed per function: self time (samples in the function
+// itself) and total time (samples with it on the stack), per frame of the window. The sampling
+// slows the page's JavaScript a little; read its frame times from a run without it
+// (docs/reference/profile-frame.md, CPU profile).
 
 import fs from 'node:fs';
 import path from 'node:path';
 
-// the sampling interval (µs) and how many functions each table keeps
+// INTERVAL in µs; TOP: the functions each table keeps
 const INTERVAL = 200, TOP = 25;
 
-/** Starts sampling `page`'s main thread; `stop()` ends it and returns `write( file, frames, options )`,
- * which writes the profile and returns its summary per frame of the window (`options.top`: how many
- * functions each table keeps). The session follows the page across a navigation within its process
- * (tools/kit/probe.mjs samples a load from the blank page on). */
+/** `stop()` returns `write( file, frames, options )`, which writes the profile and returns its
+ * summary per frame of the window (`options.top`: how many functions each table keeps). The session
+ * follows the page across a navigation within its process (tools/kit/probe.mjs samples a load from
+ * the blank page on). */
 export async function startCpuProfile( page ) {
 
 	const cdp = await page.context().newCDPSession( page );
@@ -44,8 +45,7 @@ export async function startCpuProfile( page ) {
 
 }
 
-// Self and total ms per frame by function (name, file's base name and line), from a V8 CPU profile.
-// A function on the stack twice counts once in its total.
+// Per function (name, file's base name and line); one on the stack twice counts once in its total.
 export function summariseProfile( profile, frames, { top: count = TOP } = {} ) {
 
 	const nodes = new Map( profile.nodes.map( ( n ) => [ n.id, n ] ) );

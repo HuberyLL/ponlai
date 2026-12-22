@@ -47,13 +47,12 @@
 //   then `start --url http://127.0.0.1:6490/ --views <v>`, edit a material, `look`.
 //
 // The pictures are paused frames (docs/reference/test-mode.md), captured as tools/kit/capture.mjs
-// captures them: the pixels capture-set.mjs draws for the same views and size, after a reload, a
-// jump and a number set or reset; after an edit the open page took, but for a few pixels of what was
-// edited. They have no anti-aliasing, because a rest of `taa` takes several times as long as the
-// settled frame (three views: over twice the whole look's time), and a whole view is averaged down
-// on the sheet anyway. Crops show the raw pixels: judge fine edges and thin
-// foliage with `--aa taa`, whose looks repeat only within the temporal tolerance. An ad-hoc
-// view's js runs again at each visit and should only place the camera: no jump undoes anything else.
+// captures them: the pixels capture-set.mjs draws for the same views and size, but for a few pixels
+// of what was edited after an edit the open page took. They have no anti-aliasing, because a rest
+// of `taa` takes several times as long as the settled frame, and a whole view is averaged down on
+// the sheet anyway. Crops show the raw pixels: judge fine edges and thin foliage with `--aa taa`,
+// whose looks repeat only within the temporal tolerance. An ad-hoc view's js runs again at each
+// visit and should only place the camera: no jump undoes anything else.
 // `clip` shows motion: a sheet of frames of one view as the clock runs, stepped by
 // tools/kit/parity/capture-clip.mjs on a page of its own.
 //
@@ -92,12 +91,12 @@ import { ROOT, TOOLS, outputDir } from './root.mjs';
 
 const SELF = fileURLToPath( import.meta.url );
 const JOB = path.join( TOOLS, 'kit', 'job.mjs' );
-// the long side of a sheet (px), and the height of its labels
+// px
 const SHEET = 2000, TEXT = 18;
 // what tools/kit/img.py's sheet puts between tiles, and the label's row over each (its gap with it)
 const GAP = 4, BAR = TEXT + 12;
 const MAX_VIEWS = 6;
-// the header that carries the bench's token (bench.json)
+// carries the bench's token (bench.json)
 const TOKEN = 'x-look-token';
 
 class Usage extends Error {}
@@ -134,7 +133,7 @@ function parse( argv ) {
 
 }
 
-/** `name=value` texts as { name: number }. */
+/** as { name: number } */
 function numbers( list ) {
 
 	return Object.fromEntries( list.map( ( text ) => {
@@ -174,7 +173,7 @@ const count = ( text, name ) => {
 const readState = () => { try { return JSON.parse( readFileSync( STATE, 'utf8' ) ); } catch { return null; } };
 const alive = ( pid ) => { try { process.kill( pid, 0 ); return true; } catch { return false; } };
 
-/** Sends a command to the bench, prints the lines it answers with and returns its exit code. */
+/** Prints the lines the bench answers with; returns its exit code. */
 function ask( state, command, o ) {
 
 	return new Promise( ( resolve, reject ) => {
@@ -220,7 +219,7 @@ async function client( { command, o } ) {
 
 	}
 	if ( open ) throw new Usage( `a bench is open here (views ${ state.views.join( ', ' ) }): use it, or look.mjs stop` );
-	// (checked here, so that a wrong option costs no page)
+	// checked here, so that a wrong option costs no page
 	const { selectViews } = await import( './parity/adhoc.mjs' );
 	if ( ! o.views && ! o.view && ! o[ 'views-file' ] ) throw new Usage( 'start needs --views <a,b,c>, --view or --views-file' );
 	if ( o[ 'views-file' ] ) o[ 'views-file' ] = path.resolve( o[ 'views-file' ] );
@@ -275,7 +274,7 @@ async function bench( o ) {
 
 	};
 	const stopServer = () => { if ( server ) spawnSync( process.execPath, [ JOB, 'stop', server.log ], { stdio: 'ignore' } ); server = null; };
-	// (on every way out, a signal's included: capture-browser.mjs exits on one)
+	// on every way out, a signal's included: capture-browser.mjs exits on one
 	process.on( 'exit', () => { stopServer(); rmSync( STATE, { force: true } ); } );
 	if ( o.url ) await requireDevServer( o.url, 'look.mjs' ); else serve();
 	const base = ( o.url ?? server.url ).replace( /\/*$/, '/' );
@@ -312,7 +311,7 @@ async function bench( o ) {
 	const loadSet = ( values ) => JSON.stringify( Object.entries( values ).filter( ( [ n ] ) => atLoad.has( n ) ).sort() );
 	const seconds = ( ms ) => `${ ( ms / 1000 ).toFixed( 1 ) } s`;
 
-	/** Proves the server serves `files` as they are on disk, restarting its own server once. */
+	/** Restarts its own server once when it serves old files. */
 	async function prove( files ) {
 
 		try { await page.sources.prove( files ); } catch ( error ) {
@@ -328,7 +327,7 @@ async function bench( o ) {
 
 	}
 
-	/** Captures every view with each variant's numbers; returns what it did. */
+	/** returns what it did */
 	async function capture( variants, folder ) {
 
 		page.begin();
@@ -349,7 +348,7 @@ async function bench( o ) {
 			}
 
 		};
-		// (a changed file may bring a new name: then checked after the load)
+		// a changed file may bring a new name: then checked after the load
 		if ( ! reload ) check();
 		const load = async ( view, values ) => {
 
@@ -379,13 +378,14 @@ async function bench( o ) {
 			const group = left.filter( ( v ) => loadSet( v.values ) === loadSet( loadedWith ) );
 			left = left.filter( ( v ) => ! group.includes( v ) );
 			const from = Date.now(), lock = waited;
-			// (the view the page stands at first: it needs no jump)
+			// the view the page stands at first: it needs no jump
 			for ( const view of [ ...views ].sort( ( a, b ) => ( b === at ) - ( a === at ) ) ) {
 
 				await slot();
 				if ( view !== at ) {
 
-					// (the tunables stay through a jump; the page's own `tune` must be named, as any load-time option)
+					// the tunables stay through a jump; the page's own `tune` must be named, as any
+					// load-time option
 					await page.jump( viewQuery( view, common ) + tuneQuery( loadedWith ), viewTable.viewEval( view ) );
 					at = view;
 
@@ -422,7 +422,8 @@ async function bench( o ) {
 
 	const img = async ( files, labels, out, ...rest ) => {
 
-		// (its packages from uv's cache, so that a look does not hang on the network; fetched when they are not in it)
+		// its packages from uv's cache, so that a look does not hang on the network; fetched when
+		// they are not in it
 		const run = ( ...offline ) => promisify( execFile )( 'uv', [ 'run', ...offline, path.join( TOOLS, 'kit', 'img.py' ), 'sheet', ...files, '--labels', labels.join( ',' ), '--text', String( TEXT ), '--out', out, ...rest ] );
 		await run( '--offline' ).catch( () => run() );
 
@@ -433,7 +434,7 @@ async function bench( o ) {
 		return `${ look === kept && look.label !== 'before' ? `before (${ look.label })` : look.label }${ values ? `  ${ values }` : '' }`;
 
 	};
-	// (a label ends before its picture does: a letter is about half as wide as it is high)
+	// a label ends before its picture does: a letter is about half as wide as it is high
 	const fit = ( text, width ) => { const n = Math.floor( width / ( TEXT * 0.5 ) ); return ( text.length > n ? `${ text.slice( 0, n - 2 ) }..` : text ).replaceAll( ',', ';' ); };
 
 	/** The grid of `n` views, its columns a divisor of `columns` when given, whose tiles are the
@@ -452,7 +453,7 @@ async function bench( o ) {
 
 	}
 
-	/** Writes the sheet of `columns` (looks), and the crops' sheet; returns their paths. */
+	/** `columns` are looks; returns the paths of their sheet and the crops'. */
 	async function sheet( columns, crops ) {
 
 		const id = ++ sheets;
@@ -523,7 +524,6 @@ async function bench( o ) {
 
 	}
 
-	/** Says what a capture did and how long it took. */
 	function report( did, sheetMs, head ) {
 
 		const how = did.why === 'first' ? 'the first load' : did.why ? `reloaded: ${ did.why === 'code changed' ? `${ did.files.length } file${ did.files.length > 1 ? 's' : '' } changed (${ did.files.slice( 0, 4 ).map( ( f ) => page.sources.name( f ) ).join( ', ' ) }${ did.files.length > 4 ? ', ...' : '' })` : did.why }` : did.rebuilt ? `no reload: ${ did.files.map( ( f ) => page.sources.name( f ) ).join( ', ' ) } taken by the open page` : 'no reload: numbers set live';
@@ -537,7 +537,7 @@ async function bench( o ) {
 	const verdict = () => {
 
 		if ( ! page.errors.length ) return 0;
-		// (one fault met on several paths differs in its stack alone)
+		// one fault met on several paths differs in its stack alone
 		const errors = new Map( page.errors.map( ( e ) => [ e.split( '\n' )[ 0 ], e ] ) );
 		say( `the page logged errors:\n${ [ ...errors.values() ].slice( 0, 8 ).map( ( e ) => `  ${ e.slice( 0, 600 ) }` ).join( '\n' ) }` );
 		return 1;
@@ -572,13 +572,14 @@ async function bench( o ) {
 			const labels = list.map( ( v ) => v.label );
 			if ( new Set( labels ).size < labels.length ) throw new Usage( 'two variants have the same label' );
 			for ( const l of labels ) if ( looks.has( l ) ) throw new Usage( `there is a look ${ l } already: give another name` );
-			// (a value equal to the page's default is still told apart: the numbers are the look's own)
+			// a value equal to the page's default is still told apart: the numbers are the look's
+			// own
 			const did = await capture( list, ( v ) => v.label );
 			releaseGpuLock();
 			for ( const r of did.results ) looks.set( r.label, r );
 			last = labels;
 			const t = Date.now(), columns = [ kept, ...beside, ...did.results ], writing = sheet( columns, a.crop ?? o.crop ?? [] );
-			// (counted while the sheet is written)
+			// counted while the sheet is written
 			const changes = did.results.flatMap( ( r ) => views.map( ( v ) => `  ${ list.length > 1 ? `${ r.label }, ` : '' }${ v }: ${ change( kept, r, v ) }` ) );
 			const files = await writing;
 			report( did, Date.now() - t, labels.join( ', ' ) );
@@ -586,7 +587,7 @@ async function bench( o ) {
 			const late = page.sources.changed();
 			if ( late.length ) say( `saved during the look, so its pictures may not show it: ${ late.map( ( f ) => page.sources.name( f ) ).join( ', ' ) }; look again` );
 			say( files.join( '\n' ) );
-			// (only the "before" is compared again and again)
+			// only the "before" is compared again and again
 			for ( const file of pictures.keys() ) if ( ! Object.values( kept.files ).includes( file ) ) pictures.delete( file );
 			return verdict();
 
@@ -629,7 +630,7 @@ async function bench( o ) {
 			const values = { ...kept?.values, ...numbers( a.set ?? [] ) }, started = Date.now(), out = path.join( dir, `clip-${ ++ sheets }` );
 			await prove( page.sources.changed() );
 			const extra = [ o.q, tuneQuery( values ).slice( 1 ) ].filter( Boolean ).join( '&' );
-			// (its table's clip for footage: the view's own pose, the scene running)
+			// its table's clip for footage: the view's own pose, the scene running
 			const r = spawnSync( process.execPath, [ path.join( TOOLS, 'kit', 'parity', 'capture-clip.mjs' ), 'look', '--url', base, '--clip', 'shot', '--view', view, '--crops', '', '--full', 'all',
 				'--frames', String( frames ), '--every', String( every ), '--aa', o.aa ?? 'taa', '--quality', o.quality ?? PROJECT.quality, '--size', o.size, '--out', out, ...( extra ? [ '--q', extra ] : [] ) ], { cwd: checkout, encoding: 'utf8' } );
 			if ( r.status !== 0 ) throw new Error( `capture-clip.mjs failed:\n${ r.stderr }${ r.stdout }` );
@@ -654,7 +655,8 @@ async function bench( o ) {
 	const token = randomBytes( 32 ).toString( 'hex' );
 	const listener = http.createServer( ( request, response ) => {
 
-		// (any page in a browser on this machine can post here; only a reader of bench.json has the token)
+		// any page in a browser on this machine can post here; only a reader of bench.json has the
+		// token
 		if ( request.headers[ TOKEN ] !== token || request.headers.origin !== undefined ) { response.writeHead( 403, { connection: 'close' } ).end(); return; }
 
 		let body = '';
@@ -670,7 +672,7 @@ async function bench( o ) {
 
 				exit = error instanceof StaleError ? 3 : error instanceof Usage ? 2 : 1;
 				say( error.message );
-				// (a page that failed half way is loaded afresh by the next look)
+				// a page that failed half way is loaded afresh by the next look
 				if ( exit !== 2 ) page.loaded = false;
 
 			}

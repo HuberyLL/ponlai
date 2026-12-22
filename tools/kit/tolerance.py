@@ -1,18 +1,17 @@
-"""The parity tolerance: when two paused frames of a temporal AA mode (taa) count as the same
-image. Paused frames without history (aa=off, the test mode) are normally bit-identical between
-runs of one build; between two builds they are judged by the same tolerance. Imported by diff-set.py (--temporal); every threshold lives in TEMPORAL below.
+"""The parity tolerance: when two paused frames of a temporal AA mode (taa) count as the same image.
+Imported by diff-set.py (--temporal); every threshold lives in TEMPORAL below.
 
-Why a tolerance: paused frames without history are bit-identical between runs, temporal ones are
-not. The GPU ends a render pass on its own (a tile's binned geometry overflows, preemption) at
+Why a tolerance: paused frames without history (aa=off, the test mode) are normally bit-identical
+between runs of one build (between two builds they are judged by the same tolerance), temporal ones
+are not. The GPU ends a render pass on its own (a tile's binned geometry overflows, preemption) at
 points that vary from draw to draw, and a split pass shades a few samples differently (mostly
-through fragment derivatives). A mode without history shows one frame, so a glitch in it is gone
-the next frame; the temporal rest averages 40 frames and
-freezes whatever glitches those frames held. Making that bit-exact would cost product changes we
-chose not to make, so temporal frames are compared the way engine screenshot tests compare frames:
-per-pixel differences under a level are ignored, the share of pixels over it is bounded on the
-frame and in every local window, and a coherent shift that stays under the level everywhere is
-caught by the window's mean signed difference. A failure counts only after one recapture
-(diff-set.py: the best of the pairings of both sides' captures, <view>.png and <view>.repeat.png).
+through fragment derivatives). A mode without history shows one frame, so a glitch in it is gone the
+next frame; the temporal rest averages 40 frames and freezes whatever glitches those frames held.
+Making that bit-exact would cost product changes we chose not to make, so temporal frames are
+compared the way engine screenshot tests compare frames: per-pixel differences under a level are
+ignored, the share of pixels over it is bounded on the frame and in every local window, and a
+coherent shift that stays under the level everywhere is caught by the window's mean signed
+difference. A failure counts only after one recapture (diff-set.py).
 
 The model (all levels are 8-bit code values of the PNG, per channel):
   - Unity's Graphics Test Framework (ImageComparisonSettings): a per-pixel threshold, the share of
@@ -23,18 +22,17 @@ The model (all levels are 8-bit code values of the PNG, per channel):
   - NVIDIA FLIP (perceptual difference), reported only and only when flip-evaluator is installed:
     the levels above are the gate, since FLIP's mean over a frame is too forgiving of small regions.
 
-Calibration: every temporal A/A pair of one build recorded (quiet and contended GPU;
-forced strike, storm, rain; vegPrepass=0), and synthetic regressions cut into those frames (a 1-level change over a 48 px
-square, a recoloured flower patch, a 0.25 px shift of a 384 px crop, a missing 6 px flower or the
-islander's head) that must fail. The worst A/A pair (dense vegetation on a busy GPU) uses 0.43 of
-the tolerance (`use`: the largest measurement / threshold); the weakest regression 3.9 times it.
-Each threshold sits at two to four times the worst A/A value of its measurement. Windows are
-W x W at a stride of W / 2, so any square of 1.5 W lies whole inside one.
+Calibration: every temporal A/A pair of one build recorded (quiet and contended GPU; forced strike,
+storm, rain; vegPrepass=0), and synthetic regressions cut into those frames (a 1-level change over a
+48 px square, a recoloured flower patch, a 0.25 px shift of a 384 px crop, a missing 6 px flower or
+the islander's head) that must fail. The worst A/A pair (dense vegetation on a busy GPU) uses 0.43
+of the tolerance (`use`: the largest measurement / threshold); the weakest regression 3.9 times it.
+Each threshold sits at two to four times the worst A/A value of its measurement. Windows are W x W
+at a stride of W / 2, so any square of 1.5 W lies whole inside one.
 """
 import numpy as np
 
-# Every threshold of the temporal rule. A pixel is "off" when its largest channel difference
-# exceeds `level`; "big" when it exceeds `big`.
+# A pixel is "off" when its largest channel difference exceeds `level`; "big" when it exceeds `big`.
 TEMPORAL = {
 	"level": 2,
 	"big": 16,
@@ -74,13 +72,12 @@ def window_sums(X, w, s):
 
 
 def _windows(X, w):
-	"""Sums of X over w x w windows at a stride of w / 2."""
+	"""at a stride of w / 2"""
 	return window_sums(X, w, w // 2)
 
 
 def _region(S, M, T, absS=None):
-	# every float here is an exact integer sum divided once, so it does not depend on the order of
-	# summation: the same value as the arrays' own mean()
+	# an exact integer sum divided once, so it does not depend on the order of summation
 	n = M.size
 	absS = np.abs(S) if absS is None else absS
 	return {
@@ -93,7 +90,7 @@ def _region(S, M, T, absS=None):
 
 
 def measure(A, B, crops=None, T=TEMPORAL):
-	"""The rule's measurements for frames A (reference) and B (test), H x W x 3 (uint8 or int16)."""
+	"""The measurements of frames A (reference) and B (test), H x W x 3 (uint8 or int16)"""
 	S = np.subtract(B, A, dtype=np.int16)
 	absS = np.abs(S)
 	M = np.maximum(np.maximum(absS[..., 0], absS[..., 1]), absS[..., 2])
@@ -118,7 +115,7 @@ def measure(A, B, crops=None, T=TEMPORAL):
 
 
 def checks(r, T=TEMPORAL):
-	"""Every measurement against its threshold: (criterion, value, limit, where) per check."""
+	"""(criterion, value, limit, where) per check"""
 	f, wn = r["frame"], r["window"]
 	yield f"frame px>{T['level']}", f["off"], T["frame_off"], ""
 	yield "frame mean", f["mean"], T["frame_mean"], ""

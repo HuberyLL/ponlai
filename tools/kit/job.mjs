@@ -1,13 +1,11 @@
 // Runs long commands as jobs with their output in a log, waits on jobs or a condition, and stops jobs.
 //
 // It is the one waiting tool: every wait goes through it, never a sleep or polling loop of one's
-// own. A command that may run longer than a few minutes (a capture set, a profile, a build of the
-// references) runs as a job; whoever waits for it, or for anything else, waits here. Every job
-// writes the same start and end lines, and `wait` knows a job has ended even when it was killed
-// before it could say so, so no wait hangs on a line that never comes. In a checkout whose own
-// settings turn the automatic disk clean on (tools/kit/storage.mjs; off without them), every command
-// also starts it in the background when one is due, every 6 h: every session waits through here, so
-// the clean needs no schedule of its own.
+// own (docs/reference/gpu-lock.md, "Long jobs and waiting"). `wait` knows a job has ended even when
+// it was killed before it could say so, so no wait hangs on a line that never comes. In a checkout
+// whose own settings turn the automatic disk clean on (tools/kit/storage.mjs; off without them),
+// every command also starts it in the background when one is due, every 6 h: every session waits
+// through here, so the clean needs no schedule of its own.
 //
 // Usage:
 //   node tools/kit/job.mjs run [--log <file>] -- <command ...>
@@ -48,20 +46,19 @@
 // SIGINT, SIGTERM and SIGHUP to the command and still writes the end line. The command runs with
 // the application policy (tools/kit/qos.mjs).
 //
-// `start --wait` starts the job the same way, then waits on it as `wait` does: when it ends within
-// the budget it prints the log's last `--lines` lines and exits with the command's code; otherwise
-// it exits 124 and prints the `wait` command to call next. Nothing is killed at the budget, and the
-// output goes to the log from the start, so no child holds the caller's pipe (a Bash tool call
-// returns as soon as the budget ends): a command that may be short or long needs no guess.
+// `start --wait` starts the job the same way, then waits on it: when it ends within the budget it
+// prints the log's last `--lines` lines and exits with the command's code; otherwise it exits 124
+// and prints the `wait` command to call next. Nothing is killed at the budget, and no child holds
+// the caller's pipe (the output goes to the log), so a command that may be short or long needs no
+// guess.
 //
 // Budgets. Every wait ends at a wall-clock deadline counted from this process's start, whatever the
-// load, because a wait written as "N times sleep S" stretches on a busy machine. `--role agent`
-// waits at most 240 s: an agent's prompt cache lives five minutes between its requests, so no
-// single wait may outlive it; an agent runs it in the foreground with the Bash tool's timeout above
-// that, one wait per message, and calls it again until the jobs end. `--role main` waits at most
-// 3300 s, under a one-hour prompt cache: a session with that cache can keep a plain
-// `wait --role main` running in the background as a keep-alive while it waits on agents or jobs,
-// and re-arm it each time it fires.
+// load. `--role agent` waits at most 240 s: an agent's prompt cache lives five minutes between its
+// requests, so no single wait may outlive it; an agent runs it in the foreground with the Bash
+// tool's timeout above that, one wait per message, and calls it again until the jobs end. `--role
+// main` waits at most 3300 s, under a one-hour prompt cache: a session with that cache can keep a
+// plain `wait --role main` running in the background as a keep-alive and re-arm it each time it
+// fires.
 //
 // `wait <file>...` returns as soon as every job has ended. A job has ended when its log's last line
 // is the end line, or when its runner is gone without one (killed: reported as lost, exit 1). A file
@@ -157,8 +154,8 @@ function repoTop( dir ) {
 
 }
 
-// <repo top>/artifacts/jobs/<UTC stamp>-<slug>.log (the folder: the configuration's `output.jobs`),
-// numbered when the same command starts twice in a second
+// <repo top>/artifacts/jobs/<UTC stamp>-<slug>.log, numbered when the same command starts twice in
+// a second
 function defaultLog( cmd ) {
 
 	const stamp = new Date().toISOString().replace( /[-:]/g, '' ).replace( /\.\d+Z$/, 'Z' );
@@ -191,7 +188,7 @@ function unregister( runner ) {
 
 }
 
-// the running jobs' entries; those whose runner is gone are removed
+// those whose runner is gone are removed
 function registry() {
 
 	let files = [];
@@ -227,8 +224,8 @@ function registry() {
 
 const under = ( dir, root ) => dir === root || dir.startsWith( root.endsWith( path.sep ) ? root : root + path.sep );
 
-// The checkout a directory belongs to: the nearest ancestor (or itself) holding a `.git` entry,
-// a directory or a worktree's file, so a nested worktree counts as another checkout.
+// The nearest ancestor (or itself) holding a `.git` entry, a directory or a worktree's file, so a
+// nested worktree counts as another checkout.
 function checkoutOf( dir ) {
 
 	for ( let d = dir; ; d = path.dirname( d ) ) {
@@ -250,7 +247,7 @@ async function run( log, cmd ) {
 	writeFileSync( log, `[job] start ${ new Date( start ).toISOString() } pid ${ process.pid }: ${ cmd.join( ' ' ) }\n` );
 	const fd = openSync( log, 'a' );
 	const shell = cmd.length === 1;
-	// the command runs at the application policy too: children do not inherit it (tools/kit/qos.mjs)
+	// children do not inherit the application policy (tools/kit/qos.mjs)
 	const child = spawn( ...appPolicy( shell ? '/bin/sh' : cmd[ 0 ], shell ? [ '-c', cmd[ 0 ] ] : cmd.slice( 1 ) ), { stdio: [ 'ignore', fd, fd ] } );
 	// a signal to the runner is how `stop` (or a Ctrl-C) ends a job: the end line says so
 	let stopped = false;
@@ -309,8 +306,8 @@ function readRange( file, from, length ) {
 
 }
 
-// The job a log describes: { pid, start, command, ended, code, lost, endText }, or null when the
-// file is missing or does not start with a start line.
+// { pid, start, command, ended, code, lost, endText }, or null when the file is missing or does not
+// start with a start line.
 function readJob( log ) {
 
 	let size;
@@ -339,7 +336,7 @@ function readJob( log ) {
 
 // --- status ----------------------------------------------------------------------------------
 
-// pid -> parent pid for every process, read once
+// for every process, read once
 function parents() {
 
 	const parent = new Map();
@@ -365,7 +362,7 @@ function processTree() {
 
 }
 
-// every process below the roots (the roots themselves excluded)
+// the roots themselves excluded
 function descendants( roots ) {
 
 	const children = new Map();
@@ -390,7 +387,7 @@ function lockLine( job, lock, below ) {
 	const waiting = lock.queue.map( ( t, i ) => ( { t, i } ) ).filter( ( { t } ) => below( t.pid, job.pid ) );
 	const level = ( t ) => `${ t.level }${ t.source === 'table' ? ` from the table's "${ t.match }"` : t.source === 'default' ? '' : ` from ${ t.source }` }`;
 	const parts = held.map( ( h ) => h.mode === 'exclusive' ? `holding the lock alone (${ h.label }, ${ level( h ) })` : `holding shared slot ${ h.slot ?? '?' } (${ h.label }, ${ level( h ) })` );
-	// when a queued job should start, from gpu-lock's run of the queue forward (an estimate)
+	// from gpu-lock's run of the queue forward (an estimate)
 	const estimate = waiting.length ? estimateWaits( { state: lock } ) : null;
 	for ( const { t, i } of waiting ) {
 
@@ -414,7 +411,7 @@ function lockSummary( lock ) {
 
 }
 
-// the command's last lines: without the start line (in the tail when the log is short) and the end line
+// without the start line (in the tail when the log is short) and the end line
 function lastLines( job, n ) {
 
 	const body = job.tail.filter( ( line, i ) => ! ( i === 0 && job.size <= 65536 ) && ! ( i === job.tail.length - 1 && job.ended && ! job.lost ) );
@@ -445,7 +442,7 @@ function report( logs, jobs, lines ) {
 const left = ( budget ) => BEGIN + budget * 1000 - Date.now();
 const secs = () => `${ Math.round( ( Date.now() - BEGIN ) / 1000 ) }s`;
 
-// polls until every job has ended or the budget is spent; null when a file is not a job's log
+// null when a file is not a job's log
 async function pollJobs( logs, budget ) {
 
 	for ( ;; ) {
@@ -661,8 +658,8 @@ async function stop( files, options ) {
 
 	}
 
-	// the trees as they stand before the signal: a child that detached into a group of its own is
-	// found now, while its parent still lives, and reparented to launchd once that parent dies
+	// a child that detached into a group of its own is found now, while its parent still lives, and
+	// reparented to launchd once that parent dies
 	const tree = new Map( targets.map( ( t ) => [ t, descendants( [ t.runner ] ) ] ) );
 	for ( const t of targets ) {
 
@@ -724,7 +721,7 @@ const USAGE = `usage: node tools/kit/job.mjs
   list [--cwd dir | --all] [--lines n]
   stop file... | --cwd dir | --all [--grace s]`;
 
-// the flags each command takes; true marks a flag without a value
+// true marks a flag without a value
 const FLAGS = {
 	run: { log: false },
 	start: { log: false, wait: true, lines: false, role: false, max: false },
@@ -794,9 +791,9 @@ const count = ( value, fallback, flag ) => {
 
 };
 
-// A single-string command runs through sh -c, where an unquoted & inside a word (a query such as
-// near:like=a&dist=40) backgrounds the first half and drops the rest without a word. Returns
-// the word holding such an &, or null; 2>&1, &&, `cmd &` and `a & b` pass.
+// Under sh -c an unquoted & inside a word (a query such as near:like=a&dist=40) backgrounds the
+// first half and drops the rest without a word. Returns the word holding such an &, or null; 2>&1,
+// &&, `cmd &` and `a & b` pass.
 function splitAmpersand( line ) {
 
 	let quote = null;
@@ -825,7 +822,7 @@ function splitAmpersand( line ) {
 
 async function main( argv ) {
 
-	// every session's waits come through here: the disk clean rides on them where it is on
+	// every session's waits come through here, so the disk clean rides on them
 	// (tools/kit/storage.mjs)
 	autoClean();
 	const [ command, ...rest ] = argv;
@@ -901,7 +898,6 @@ async function main( argv ) {
 		return list( options, lines );
 
 	}
-	// stop
 	if ( [ files.length > 0, options.all === true, options.cwd !== undefined ].filter( Boolean ).length !== 1 ) throw new UsageError( 'stop takes job logs, --cwd or --all (one of them)' );
 	return stop( files, options );
 

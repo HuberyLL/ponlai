@@ -1,10 +1,9 @@
 // Checks what the interface explains of a need and a length of time against the rules.
 //
-// It plays the simulation headless in node and asserts that the explanations
-// (packages/game/ui/data/explain.ts) say only what the rules then do, in the source
-// language's words. A site's two kinds of work are verify-building.mjs, the catalogues' keys
-// tools/game/verify-i18n.mjs. Run it after a change to that file or to what restores a need; it
-// is part of `npm run check`.
+// It asserts that the explanations (packages/game/ui/data/explain.ts) say only what the rules then
+// do, in the source language's words. A site's two kinds of work are verify-building.mjs, the
+// catalogues' keys tools/game/verify-i18n.mjs. Run it after a change to that file or to what
+// restores a need.
 //
 // Usage:
 //   node tools/game/verify-explanations.mjs [--only part] [--faults]
@@ -21,14 +20,10 @@
 // - held: on an island without palms hunger and thirst say no time, and neither falls.
 // - spans: a length of time is told to the ten minutes, and one shorter than that as such.
 //
-// Planted faults: each part is shown to fail (FAULTS; planted-faults.mjs).
-//
 // Output: on stdout a line per part with what it read, a line for the planted faults, then
-// `verify-explanations: all checks passed` with the count of assertions. A failed assertion prints
-// node's assertion error on stderr.
+// `verify-explanations: all checks passed` with the count of assertions.
 //
-// GPU lock and browser: neither. Cost: seconds, CPU only (Node 22.18+ strips the imported
-// TypeScript).
+// GPU lock and browser: neither. Cost: seconds, CPU only.
 //
 // Exit codes: 0 every assertion holds; 1 one failed or an error; 2 a bad option.
 import '../kit/help.mjs';
@@ -37,8 +32,6 @@ import { assert } from '../kit/assert-count.mjs';
 import { HOUR, input, placeFirst, supply } from './game-fixture.mjs';
 import { checkParts } from './planted-faults.mjs';
 
-/** The faults: the part each must fail, the file (under packages/game/), the text changed, what
- * stands in its place and the message it fails with. */
 const FAULTS = [
 	[ 'falling', 'ui/data/explain.ts', '( low ? value : value - CRITICAL_NEED )', 'value', /felt when it said/ ],
 	[ 'falling', 'ui/data/explain.ts', '( low ? value : value - CRITICAL_NEED )', '( low ? 2 * value : value - CRITICAL_NEED )', /harmed when it said/ ],
@@ -50,7 +43,7 @@ const FAULTS = [
 
 const AIR = 25, MENDING = '正在恢复。', TIME = /小时|分钟|天/;
 
-/** A game of one adult in mild air, no agent, on an island's input, and the interface's view of it. */
+/** One adult in mild air, no agent, on an island's input, and the interface's view of it. */
 function one( m, on = input ) {
 
 	const sim = m.newGame( on, { seed: 3, bodies: [ { sex: 'female', age: 30 } ] } );
@@ -60,7 +53,6 @@ function one( m, on = input ) {
 }
 const told = ( m, { shared, v }, need ) => m.explainNeed( shared, v, need ).lines.join( '' );
 
-/** the hours an explanation says */
 const hoursIn = ( text ) => Number( /约 (\d+) 小时/.exec( text )?.[ 1 ] );
 
 /** game hours until a need is at a line */
