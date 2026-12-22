@@ -20,7 +20,7 @@ import type { Runner } from './Sanderlings.ts';
 // day's share, the step's time and a way to make a splash.
 //
 // A bird's behaviour is a small state machine of its species' (Gulls.ts, Terns.ts, Pelicans.ts,
-// Frigates.ts, the perching in Perching.ts), stepped at the birds' fixed step (Birds.ts) with the
+// Frigates.ts, the perching in Perching.ts), stepped at the birds' fixed step (BirdsMotion.ts) with the
 // step's scene time. Its random draws come from its own generator (`rng`), seeded where the birds
 // start.
 //
@@ -34,7 +34,7 @@ export const TAU = Math.PI * 2;
 
 /** A bird as the steps carry it. */
 export interface Bird {
-	/** its place in the roster (Birds.ts), which seeds it */
+	/** its place in the roster (BirdsMotion.ts), which seeds it */
 	readonly id: number;
 	readonly kind: BirdKind;
 	/** its flight's state, made again at each start */
@@ -42,7 +42,7 @@ export interface Bird {
 	rng: Rng;
 	/** its pose, drawn from its samples (Flight.ts `flightPose`) */
 	readonly P: Pose;
-	/** its last steps' samples (Birds.ts KEPT), the oldest first */
+	/** its last steps' samples (BirdsMotion.ts KEPT), the oldest first */
 	readonly samples: Float64Array[];
 	state: string;
 	/** a timer (s) the state reads */

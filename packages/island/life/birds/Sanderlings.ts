@@ -26,10 +26,10 @@ import { MODE, angleDiff, approach, spring, type Spring } from './Flight.ts';
 // STRETCH metres of it, at most FLOCKS in all, and a flock of 7 to 10 birds (its place's hash). A
 // flock keeps to its own stretch of the beach.
 //
-// They are a stepped simulation as the other seabirds are (Birds.ts): a flock steps before its
+// They are a stepped simulation as the other seabirds are (BirdsMotion.ts): a flock steps before its
 // birds, on its own generator seeded where the birds start; a bird's draws come from its own. The
 // distances are tidewater's, in metres of the beach (the beach is at the world's scale), except
-// the birds' spacing, which keeps them apart at their drawn size (Birds.ts SCALE).
+// the birds' spacing, which keeps them apart at their drawn size (BirdsMotion.ts SCALE).
 
 /** A stretch of sandy coast: its waterline's points ( x, z ) in order, the arc length to each (m)
  * and its whole length. */

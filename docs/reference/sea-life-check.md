@@ -96,8 +96,8 @@ going without rest longer than AWAKE_MOST.
 ## The birds' runs
 
 The birds' runs (`--birds`): the seabirds on each world without anything drawn (packages/island/
-life/birds/Birds.ts `BirdsMotion`, over the bamboo's culms, the pines and the palms as the page
-plants them (Birds.ts `plantStands`), in a steady breeze, BIRD_WIND), run as
+life/birds/BirdsMotion.ts, over the bamboo's culms, the pines and the palms as the page
+plants them (BirdsMotion.ts `plantStands`), in a steady breeze, BIRD_WIND), run as
 the schools are, for `--span` seconds but at least BIRD_SPAN: twice at 60 frames a second, once at
 uneven frames and a scene jump against a fresh load, each the same bit for bit. Every flight of the
 roster (BIRD_FLIGHTS) has birds on every world, the pelicans' line its loop, and the land gives
@@ -111,7 +111,7 @@ the page does); a feeding one fails off its sand by more than FOOT, the flock fa
 water (its sand under the still sea) in more than SOAKED of its samples, and one in flight fails
 under LOW metres over the ground or the sea; a world whose coast has no beach long enough for a
 flock has none. Every step of that run, every behaviour of BIRD_DOINGS must show at least once (a
-sanderling's only with a beach). Every frame of that run, each bird's drawn sample (Birds.ts
+sanderling's only with a beach). Every frame of that run, each bird's drawn sample (BirdsMotion.ts
 `drawn`: its place, yaw, pitch, roll and head) must move without a
 [stutter](#stutters-in-the-drawn-motion), within one mode (Flight.ts `MODE`) and not under the
 water, where a bird is not drawn; the failure lists each species and state and what jumped. Then a walker
@@ -137,7 +137,7 @@ jumped, and shows its first case.
 ## The crabs' runs
 
 The crabs' runs (`--crabs`): the ghost crabs, the hermit crabs, the coconut crabs and the lobsters
-on each world without anything drawn (packages/island/life/crabs/Crabs.ts `CrabsMotion`, their homes
+on each world without anything drawn (packages/island/life/crabs/CrabsMotion.ts, their homes
 from the land and the trees as the page plants them, the lobsters' from the reef), run as the birds
 are, from noon (the day CRAB_DAY seconds long): twice at 60 frames a second, once at uneven frames
 and a scene jump against a fresh load, each the same bit for bit. A world with palms on its beaches

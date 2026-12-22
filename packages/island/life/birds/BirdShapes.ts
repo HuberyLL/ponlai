@@ -14,7 +14,7 @@ import * as THREE from 'three/webgpu';
 // vertex's index (BirdMaterial.ts). The rest pose is the flight posture: the wings spread along
 // +x (the left wing; the right one mirrors it), forward +z, y up, in metres, the origin at the
 // centre of mass. The sizes are the species' as tidewater models them (4811ba4); the island draws
-// them at its own scale (Birds.ts).
+// them at its own scale (BirdsMotion.ts).
 //
 // Four vec4 a vertex and species:
 //   A the rest position, the part   (PART below)

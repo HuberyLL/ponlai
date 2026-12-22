@@ -22,7 +22,7 @@ import { DRY, WET, slopeAt, type Burrow, type Den, type ShoreLand } from './Shor
 // once they have gone; it lingers less by night, when land hermit crabs are about.
 //
 // Tidewater's clock (each frame's dt) and its one shared random stream become the steps of a fixed
-// STEP (Crabs.ts) and a generator of each crab's own (`Crab.rng`, seeded at each start), so a crab
+// STEP (CrabsMotion.ts) and a generator of each crab's own (`Crab.rng`, seeded at each start), so a crab
 // does the same however the frames fall and whatever the other crabs drew. A crab that takes a
 // neighbour's burrow takes it in the step it decides to, and the crabs step in their fixed order, so
 // two never pick the same one. Tidewater's targets on its hand-drawn beach become targets checked
@@ -32,7 +32,7 @@ import { DRY, WET, slopeAt, type Burrow, type Den, type ShoreLand } from './Shor
 // cliff's top over the beach).
 //
 // A coconut crab keeps to its den by day, backed in under its tree's roots or against its bank's
-// foot (as far as Crabs.ts draws it). As the sun goes down it comes out, each at its own elevation of the
+// foot (as far as CrabsMotion.ts backs it in). As the sun goes down it comes out, each at its own elevation of the
 // sun under COCONUT_OUT, and forages the night through: a slow forward walk to a spot a few metres
 // from its den (COCONUT_RANGE, short enough to walk back from in the hour before dawn), a while
 // there turning the ground over with its claws, then the next. As the sun comes back up, each at
@@ -42,7 +42,7 @@ import { DRY, WET, slopeAt, type Burrow, type Den, type ShoreLand } from './Shor
 // the swash.
 //
 // A lobster lives the same day at the reef's foot: by day still in its den, against the wall
-// (Crabs.ts draws it as far back as the ground lets it); by night
+// (CrabsMotion.ts backs it in as far as the ground lets it); by night
 // out walking slowly forwards over the sand and the reef's low top round its den, stopping to feed
 // (LOBSTER_RANGE, LOBSTER_PACE), home before dawn. Someone close (SCARE_LOBSTER) makes it dart
 // backwards, as a lobster's tail flick does (FLICK: its top speed and while), then hurry home. It keeps
