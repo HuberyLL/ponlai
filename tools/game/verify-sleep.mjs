@@ -23,9 +23,9 @@
 //   body's words; a sleep cycle later it lists none and is refused as not sleepy; one who woke
 //   rested lists none; the new sleep starts light again (its first cycle gives half a deep one); a
 //   game saved and loaded just after the waking can fall asleep again alike, byte for byte.
-// - depth: asleep, energy does not fall; the first sleep cycle (DEEP_AFTER) gives back half of what
-//   a cycle of deep sleep gives, the second all of it; a game saved and loaded mid-sleep sleeps on
-//   as deep, byte for byte.
+// - depth: asleep, energy does not fall, and rising through the critical line is no fall to it; the
+//   first sleep cycle (DEEP_AFTER) gives back half of what a cycle of deep sleep gives, the second
+//   all of it; a game saved and loaded mid-sleep sleeps on as deep, byte for byte.
 // - a day: waking rested, staying up until sleepy (fourteen hours) and sleeping on the ground until
 //   rested (ten) is a day of 24 hours; in a bed the sleep takes about seven hours.
 // - best: a search over ways of sleeping, on the rules' own values: lying down once energy falls to
@@ -70,6 +70,7 @@ const FAULTS = [
 	[ 'falling asleep again', 'brain/Reading.ts', 'need.id === \'energy\' && body.sleptUntil === \'resleep\'', 'false', /reads that it can fall asleep again/ ],
 	[ 'depth', 'sim/content/sleep.ts', 'return Math.min( Math.max( asleep / DEEP_AFTER, 0 ), 1 );', 'return 1;', /first cycle gives half/ ],
 	[ 'depth', 'sim/content/sleep.ts', 'id: \'asleepSince\', make: () => null, fill: ( saved ) => saved ?? null', 'id: \'asleepSince\', make: () => null, fill: () => null', /sleeps on as deep/ ],
+	[ 'depth', 'sim/Sim.ts', 'if ( v.needs[ need ] <= CRITICAL_NEED ) this.emit', 'this.emit', /told as no fall to it/ ],
 	[ 'a day', 'sim/content/sleep.ts', '( DAY_ASLEEP - DEEP_AFTER / 2 )', 'DAY_ASLEEP', /a day of 24 hours/ ],
 	[ 'best', 'sim/content/sleep.ts', 'return Math.min( Math.max( asleep / DEEP_AFTER, 0 ), 1 );', 'return 1;', /one or two sleeps a day give the most|an hour less awake/ ],
 ];
@@ -203,6 +204,13 @@ const parts = {
 		r.act( sim, v.id, [ { tool: 'do', args: { action: 'sleep' } } ] );
 		sim.step( 1 );
 		assert.ok( Math.abs( v.needs.energy - 30 ) < 0.01, 'asleep, energy does not fall' );
+		// one who lies down below the critical line rises through it, which is no fall to it
+		const low = sleeper( r, r.CRITICAL_NEED - 0.5 );
+		r.act( low.sim, low.v.id, [ { tool: 'do', args: { action: 'sleep' } } ] );
+		low.sim.take();
+		low.sim.step( 2 * HOUR );
+		assert.ok( low.v.needs.energy > r.CRITICAL_NEED + 1, `asleep, energy rises through the line (${ low.v.needs.energy.toFixed( 1 ) })` );
+		assert.deepEqual( low.sim.take().filter( ( e ) => e.kind === 'need' ), [], 'energy rising through the critical line in a sleep is told as no fall to it' );
 		sim.step( r.DEEP_AFTER - 1 );
 		const first = v.needs.energy - 30, cycle = r.SLEEP_PER_DAY * r.DEEP_AFTER / DAY;
 		// half the save: saved and loaded mid-sleep, it sleeps on as deep
