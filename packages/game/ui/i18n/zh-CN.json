@@ -113,8 +113,7 @@
 		"log": "近事",
 		"you": "你",
 		"to": "对{{names}}",
-		"more": "…",
-		"thought": "（{{words}}）"
+		"more": "…"
 	},
 	"build": {
 		"title": "建造",

@@ -235,9 +235,8 @@
 	/* (from afar, `--far` toward 1, a wider dark under the small words: People.ts) */
 	text-shadow: 0 0.07em 0.2em rgba( 15, 30, 33, 0.9 ), 0 0 0.6em rgba( 15, 30, 33, calc( 0.45 + 0.25 * var( --far, 0 ) ) ), 0 0 1.2em rgba( 15, 30, 33, calc( 0.5 * var( --far, 0 ) ) );
 }
-/* a thought over a head (People.ts): a cooler white than words said, or 苍 in brackets */
+/* a thought over a head (People.ts): a cooler white than words said */
 .pl-glyph.thought { color: var( --yuebai ); }
-.pl-glyph.thought.paren { color: var( --cang ); }
 
 /* ------------------------------------------------------------------ what is pointed at and selected */
 
