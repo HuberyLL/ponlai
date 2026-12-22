@@ -1,8 +1,8 @@
 // The sea's inherent optical properties per channel, as plain numbers shared by all readers.
 //
-// The sea's inherent optical properties, per channel (1 / m), as plain numbers: shared.ts makes the
-// page's uniforms of them, and the ambient probes (world/AmbientProbes.ts), baked in the chunk
-// workers and in node, read them here, so both take the water from one place.
+// In 1 / m. shared.ts makes the page's uniforms of them, and the ambient probes
+// (world/AmbientProbes.ts), baked in the chunk workers and in node, read them here, so both take the
+// water from one place.
 //
 // Open Case 1 water with 0.5 mg m^-3 of chlorophyll: its absorption ABSORPTION and its
 // backscattering coefficient BACKSCATTER. The water is our choice for the temperate open sea round a

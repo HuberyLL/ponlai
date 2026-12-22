@@ -8,8 +8,8 @@
 // with a material that leaves the underwater light out (island/world/World.ts, its dry ground).
 // Plain numbers that import nothing, for the island's chunk worker (data.ts).
 
-// the wave maps' extents (m), near to far, and their texels across
+// (m), near to far, and their texels across
 export const WAVE_EXTENTS = [ 128, 1024 ] as const;
 export const WAVE_RES = 512;
-// the farthest (m), across, a point reads a texel from: the far map's texel diagonal
+// (m), across: the far map's texel diagonal
 export const WAVE_SPREAD = Math.SQRT2 * WAVE_EXTENTS[ WAVE_EXTENTS.length - 1 ] / WAVE_RES;

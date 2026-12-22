@@ -1,11 +1,9 @@
 // What the sun shadow and the refracted sun take from a mesh, as plain data.
 //
-// What the render pipeline's sun shadow and refracted sun take from a mesh, as data: the caster
-// columns (SunShadow.ts fits its casters' box and grid from them) and the subset of triangles that
-// reach under the water (RefractedSun.ts draws only those). The render pipeline reads this format;
-// whoever derives it from its meshes writes it (the island's world/ChunkDerived.ts, in the world's
-// workers). Plain numbers that import nothing, so the workers and node can run it: a file the chunk
-// worker imports must not reach three.js (tools/repo/verify-layers.mjs).
+// SunShadow.ts fits its casters' box and grid from the caster columns, and RefractedSun.ts draws only
+// the subset of triangles that reach under the water. The island's world/ChunkDerived.ts writes both,
+// in the world's workers. Plain numbers that import nothing: a file the chunk worker imports must not
+// reach three.js (tools/repo/verify-layers.mjs).
 
 // Caster triangles reaching no lower than this above the water level cannot write the refracted map
 // (its material discards everything above the level), so the proxies leave them out. The margin only

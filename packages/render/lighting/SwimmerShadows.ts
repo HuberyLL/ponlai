@@ -11,12 +11,11 @@ type V3 = THREE.Node<'vec3'>;
 
 // The shadows of what swims in the water on what lies under it.
 //
-// The refracted sun's map (RefractedSun.ts) is drawn only when the sun turns, so a swimmer moving
-// over the floor cannot go into it. This map is drawn every frame instead, along the same refracted
-// sun, from the swimmers' own meshes: the island hands over a caster mesh per kind that casts
-// (`add`: life/SeaLife.ts), sharing the kind's instances and posed by the same vertex stage, so a
-// fin, a tail, a flapping wing and every fish of a school cast their own shape. A school's shadow is
-// its fish's.
+// The refracted sun's map (RefractedSun.ts) is drawn only when the sun turns, so a swimmer moving over
+// the floor cannot go into it. This map is drawn every frame instead, along the same refracted sun,
+// from the swimmers' own meshes: the island hands over a caster mesh per kind that casts (`add`:
+// life/SeaLife.ts), sharing the kind's instances and posed by the same vertex stage, so every fin, wing
+// and fish of a school casts its own shape.
 //
 // What it holds: per texel, the share of it that a body covers (red) and that share times the
 // covering body's height over the water level (green), the highest body where two overlap. It is
@@ -68,7 +67,6 @@ const EDGE = 0.5 / ( LAYER >> MOST_LEVEL );
 // touches through the map's texels
 const LIFT = 0.05;
 
-// the camera's view, in normalized device coordinates: its corners, its edges' middles, its centre
 const VIEW = [ - 1, 0, 1 ].flatMap( ( x ) => [ - 1, 0, 1 ].map( ( y ) => new THREE.Vector2( x, y ) ) );
 
 const _sun = new THREE.Vector3();
@@ -81,9 +79,8 @@ export class SwimmerShadows {
 		generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
 	} );
 	readonly camera = new THREE.OrthographicCamera();
-	// world to the map's clip space
 	readonly matrix = uniform( new THREE.Matrix4() );
-	// the map's span (m) and the level of the blocker search
+	// (m)
 	readonly span = uniform( 64 );
 	readonly searchLevel = uniform( 0 );
 	// 1 while the map holds this frame's casters, 0 when the view sees no water or no caster is
@@ -97,8 +94,8 @@ export class SwimmerShadows {
 	private readonly material: THREE.NodeMaterial[] = [];
 	private readonly clear = new THREE.Color();
 	private readonly fitter = new LightMapFit();
-	// the drawn map averaged 2 by 2 into the layer: each of the layer's texel centres lies on a corner
-	// of four of the map's, where the bilinear sample is their mean
+	// averages 2 by 2: each of the layer's texel centres lies on a corner of four of the map's, where the
+	// bilinear sample is their mean
 	private readonly reduce: THREE.QuadMesh;
 
 	constructor() {
@@ -115,8 +112,8 @@ export class SwimmerShadows {
 
 	}
 
-	/** A caster: a mesh of the swimmers' instances (sharing their geometry, so drawing what they
-	 * draw) whose material places them (`positionNode`, the swimmers' own pose at this frame). */
+	/** `geometry` is the swimmers' own (so drawing what they draw), `positionNode` their pose at this
+	 * frame. */
 	add( geometry: THREE.BufferGeometry, positionNode: V3, name: string, waterLevel: F ): void {
 
 		const material = new THREE.NodeMaterial();
@@ -138,12 +135,9 @@ export class SwimmerShadows {
 
 	}
 
-	/** Fits the map to the water `view` sees, before the frame's draw (the frame loop): `level` the
-	 * water level, `sunDir` the key's direction in the air. */
+	/** Before the frame's draw: `level` the water level, `sunDir` the key's direction in the air. */
 	fit( view: THREE.Camera, level: number, sunDir: THREE.Vector3 ): void {
 
-		// the light's frame (LightMapFit.ts), and where the view's rays cross the water from the
-		// surface to REACH, across the light
 		if ( ! this.enabled ) {
 
 			this.active.value = 0;
@@ -191,8 +185,7 @@ export class SwimmerShadows {
 
 	}
 
-	/** Draws the map into its layer of `waves`' target, then that target's mip chain (the graph's
-	 * pass, `swimmerShadowsPass`). */
+	/** As the graph's pass (`swimmerShadowsPass`), in `waves`' layer. */
 	render( renderer: THREE.WebGPURenderer, waves: WaveMaps ): void {
 
 		if ( this.active.value === 0 ) return;
@@ -224,9 +217,8 @@ export class SwimmerShadows {
 
 	}
 
-	/** Compiles the casters' pipelines into the map and the reduction's into `waves`' layer (once the
-	 * casters are in, before the first frame): the graph's warm-up passes over a callback pass, so the
-	 * first frame with a swimmer in view would build them. */
+	/** Once the casters are in, before the first frame: the graph's warm-up passes over a callback pass, so
+	 * the first frame with a swimmer in view would build their pipelines. */
 	async prepare( renderer: THREE.WebGPURenderer, waves: WaveMaps ): Promise<void> {
 
 		if ( this.casters.length === 0 ) return;
@@ -241,9 +233,9 @@ export class SwimmerShadows {
 
 }
 
-/** The share of the key the swimmers leave at point `p`, its ray toward the light `L` (unit, up);
- * `spread` the blur's width per metre along the ray (2 forwardAngle); `waves` the wave maps that
- * hold the map's layer. Explicit levels: any branch. */
+/** The share of the key the swimmers leave at point `p`; `L` toward the light (unit, up); `spread` the
+ * blur's width per metre along the ray (2 forwardAngle); `waves` the wave maps that hold the map's
+ * layer. Explicit levels: any branch. */
 export function swimmerShade( map: SwimmerShadows, waves: WaveMaps, waterLevel: F, p: V3, L: V3, spread: F ): F {
 
 	return Fn( () => {
@@ -261,11 +253,10 @@ export function swimmerShade( map: SwimmerShadows, waves: WaveMaps, waterLevel: 
 				// (the wave maps' target repeats: a read stays half a texel of the coarsest level inside the
 				// map, so no footprint reaches round to the far side)
 				const read = ( at: THREE.Node<'vec2'>, level: F ) => texture( waves.target.texture, clamp( at, EDGE, 1 - EDGE ) ).depth( int( waves.swimmerLayer ) ).level( level ).xy;
-				// the blockers over the point: their mean height round it, and the gap along the ray
 				const around = read( st, map.searchLevel );
 				const over = around.y.div( max( around.x, 1e-4 ) );
 				const gap = max( over.sub( height ), 0 ).div( max( L.y, 0.2 ) );
-				// the blur's width (m), the level whose texel is half of it, the taps a quarter apart
+				// the level whose texel is half the blur's width (m), the taps a quarter of it apart
 				const width = gap.mul( spread ).toVar();
 				// (no blocker over it: no width, and the finest level)
 				const level = clamp( log2( max( width.mul( 0.5 ).mul( LAYER ).div( map.span ), 1 ) ), 0, MOST_LEVEL );
@@ -288,8 +279,7 @@ export function swimmerShade( map: SwimmerShadows, waves: WaveMaps, waterLevel: 
 
 }
 
-/** The map's draw on the frame graph, ahead of the scene passes that read it (the terrain and the
- * floor's life under the water). */
+/** Ahead of the scene passes that read it (the terrain and the floor's life under the water). */
 export function swimmerShadowsPass<Frame>( g: FrameGraph<Frame>, renderer: THREE.WebGPURenderer, map: () => SwimmerShadows, waves: () => WaveMaps | null ): void {
 
 	g.addPass( 'swimmerShadows', 'callback', () => ( {
