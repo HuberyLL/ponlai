@@ -59,7 +59,7 @@ Contents:
 | What a page's load spends its main thread on, function by function (a stage of the start, the first frame) | `tools/kit/probe.mjs --cpu-profile` |
 | Play the page as a player does, with the browser's own mouse and keyboard (a click on a thing or a button, a key) | `tools/kit/probe.mjs --click`, `--press` |
 | Where a function's time in a recorded CPU profile goes, and who calls it | `tools/kit/read-cpuprofile.mjs` |
-| Diff, crop, lay out, average or measure captures, or check two captures for flicker; how much structure a cloud deck shows (`stats --deck`) | `tools/kit/img.py` |
+| Diff, crop, lay out, average or measure captures, or check two captures for flicker | `tools/kit/img.py` |
 | Capture a set of paused views and check it against a commit's references | `tools/kit/parity/capture-set.mjs` |
 | Compare a capture set with a reference set, exactly or within a tolerance | `tools/kit/diff-set.py` |
 | Keep a commit's reference captures once, for every process that checks against them | `tools/kit/reference.mjs` |
