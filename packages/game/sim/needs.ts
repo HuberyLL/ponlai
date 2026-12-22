@@ -1,4 +1,6 @@
-import { isNeed, needs } from './registry.ts';
+import { isNeed, itemKind, needs, yieldsOf } from './registry.ts';
+import { reachable } from './resources.ts';
+import type { Sim } from './Sim.ts';
 import { SECONDS_PER_GAME_DAY } from './types.ts';
 import { costFactor } from './warmth.ts';
 import type { Needs } from './types.ts';
@@ -17,6 +19,13 @@ import type { Needs } from './types.ts';
 // definition starts it (`fillNeeds`), after the needs it has, so adding a need changes no save's
 // shape; a need in a save that is no longer registered stays in the body as it was, and nothing
 // reads it (../save.ts).
+//
+// A need falls only where something answers it: one that only the land's resources answer (its
+// definition's `fromLand`: hydration, the sea being salt) falls only on a world where a resource the
+// islanders can walk to gives, by a way of taking, an item that answers it (registry.ts ItemDef
+// `answers`); elsewhere it holds where it is, and nobody is harmed for want of what their land
+// cannot give (`answeredNeeds`). Which needs fall is the land's alone (its roster and its bare
+// ground, before anything is built or felled), so a game and the same game saved and loaded agree.
 //
 // A need that falls to CRITICAL_NEED is an event (events.ts `need`), at the tick it crossed the
 // line from above, which the record notes; it is noted again only once the need has risen above the
@@ -47,6 +56,13 @@ export function fillNeeds( n: Needs ): Needs {
 
 }
 
+/** Whether any need is at its critical line or below it. */
+export function isPressed( n: Readonly<Needs> ): boolean {
+
+	return needs().some( ( { id } ) => n[ id ] <= CRITICAL_NEED );
+
+}
+
 /** Whether a need went from above the critical line to on or below it. */
 export function fellCritical( was: number, now: number ): boolean {
 
@@ -54,12 +70,43 @@ export function fellCritical( was: number, now: number ): boolean {
 
 }
 
+/** The needs that fall on a sim's world (see the header): every need but one `fromLand` that no
+ * resource the islanders can walk to answers. Read on the bare land: call it before the land's
+ * resources and the buildings block the ground (Sim's constructor). */
+export function answeredNeeds( sim: Sim ): Set<string> {
+
+	const falling = new Set<string>(), kinds = new Map<string, Set<string>>();
+	// the needs answered by what a way of taking from each kind gives
+	const answeredBy = ( kind: string ) => {
+
+		let found = kinds.get( kind );
+		if ( ! found ) {
+
+			kinds.set( kind, found = new Set() );
+			for ( const y of yieldsOf( kind ) ) for ( const need in itemKind( y.item )?.answers ?? {} ) found.add( need );
+
+		}
+		return found;
+
+	};
+	for ( const need of needs() ) {
+
+		if ( ! need.fromLand || sim.resources.list.some( ( r ) => answeredBy( r.kind ).has( need.id ) && reachable( sim, r ) ) ) falling.add( need.id );
+
+	}
+	return falling;
+
+}
+
 /** One game second of the needs falling in air of a temperature (°C: keeping warm or cool costs,
- * warmth.ts `costFactor`); the needs that fell to the critical line, or null. */
-export function fallNeeds( n: Needs, air: number ): string[] | null {
+ * warmth.ts `costFactor`), those of `falling` only (`answeredNeeds`; all by default); the needs that
+ * fell to the critical line, or null. */
+export function fallNeeds( n: Needs, air: number, falling?: ReadonlySet<string> ): string[] | null {
 
 	let fell: string[] | null = null;
 	for ( const need of needs() ) {
+
+		if ( falling && ! falling.has( need.id ) ) continue;
 
 		const was = n[ need.id ];
 		n[ need.id ] = Math.max( 0, was - need.perDay * costFactor( air, need ) / SECONDS_PER_GAME_DAY );
@@ -74,6 +121,13 @@ export function fallNeeds( n: Needs, air: number ): string[] | null {
 export function raiseNeed( n: Needs, need: string, amount: number ): void {
 
 	n[ need ] = Math.min( NEED_MAX, n[ need ] + amount );
+
+}
+
+/** Raise needs by amounts (an item's `answers`), each up to NEED_MAX. */
+export function raiseNeeds( n: Needs, amounts: Readonly<Record<string, number>> ): void {
+
+	for ( const need in amounts ) raiseNeed( n, need, amounts[ need ] );
 
 }
 

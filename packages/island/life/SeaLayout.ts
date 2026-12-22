@@ -597,7 +597,7 @@ export function* layout( H: SeaHabitat, list: readonly Kind[] ): Generator<void,
 			// a kind of large swimmers: each member stepped, all at the group's cruise (a forager's, the
 			// speed that covers its period's way in its share of it swimming on), the first leading
 			const cruise = speed / ( K.probe?.move ?? 1 );
-			const pack = stepped ? new Pack( members.map( ( m ) => ( { scale: m.scale, cruise, freq: m.freq, a: m.a, b: m.b, c: m.c, wa: m.wa, wb: m.wb, wc: m.wc, wf: m.wf, pa: m.pa, pb: m.pb, pc: m.pc } ) ), path, K.pitch, { room: lanes!, need: need! } ) : undefined;
+			const pack = stepped ? new Pack( members.map( ( m ) => ( { scale: m.scale, cruise, freq: m.freq, a: m.a, b: m.b, c: m.c, wa: m.wa, wb: m.wb, wc: m.wc, wf: m.wf, pa: m.pa, pb: m.pb, pc: m.pc } ) ), path, K.pitch, speed, { room: lanes!, need: need! } ) : undefined;
 			// (its bound reaches as far round its home as its lattice, where it roams and trips, SeaMotion.ts
 			// `roam`: its range or its roam's reach, the lattice's margin and its clearance; with the same
 			// reach past that as past its route)

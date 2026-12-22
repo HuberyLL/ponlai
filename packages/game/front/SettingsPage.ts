@@ -15,7 +15,7 @@ import { Calibration } from './Calibration.ts';
 // The settings menu (docs/design/ui.md, Settings): the heading 设置 with the pages beside it (显示,
 // 画质, 操控, 键位, 游戏), one long stroke beneath them, the page's rows (SettingsRows.ts) in a column
 // at the left under a mist that clears to the right, where the island shows what a change does, and
-// at the foot the keys' hints, 恢复默认 and 返回.
+// at the foot 恢复默认 and 返回.
 //
 // The rows are data: the graphics options of the render pipeline's table (GraphicsOptions.ts)
 // through the app's control, by group; the player's settings (PlayerSettings.ts) by page and
@@ -48,6 +48,13 @@ export interface SettingsContext {
 	graphics: GraphicsControl;
 	language: LanguageControl;
 	player: PlayerSettings;
+	/** the islanders' models the player may choose now (the `model` setting's ids that the
+	 * development server has a key for: Game.ts `minds`); null where the islanders do not think with
+	 * them (the stand-in, a page before any world) or the server has not said */
+	models(): readonly string[] | null;
+	/** the model they think with now, one the player chose or, without a key for that, the game's own;
+	 * null where they think with none */
+	model(): string | null;
 	/** back to the screen the menu was opened from */
 	close(): void;
 	/** where a reload opens: the screen's own place */
@@ -67,7 +74,6 @@ export class SettingsPage {
 	private readonly tabs = new Map<Page, HTMLButtonElement>();
 	private readonly bodies = new Map<Page, HTMLElement>();
 	private readonly rows: Record<Page, Row[]> = { display: [], graphics: [], controls: [], keys: [], game: [] };
-	private readonly hints: HTMLElement;
 	private readonly foot: HTMLElement;
 	private readonly question: Question;
 	private readonly calibration: Calibration;
@@ -113,8 +119,6 @@ export class SettingsPage {
 		this.buildPlayer( 'game' );
 
 		const foot = this.foot = el( 'div', 'pl-settings-foot', main );
-		this.hints = el( 'div', 'pl-settings-hints', foot );
-		this.hints.setAttribute( 'aria-hidden', 'true' );
 		this.button( () => t( 'front.settings.reset' ), foot, () => this.askReset() );
 		this.button( () => t( 'front.settings.back' ), foot, () => this.leave() );
 		this.question = new Question( screen, main );
@@ -125,9 +129,7 @@ export class SettingsPage {
 			this.refresh();
 
 		} );
-		// the hints follow the row in hand
-		main.addEventListener( 'focusin', () => this.showHints() );
-		// a change of language: the rows' values (on every page drawn so far) and the hints are written
+		// a change of language: the rows' values (on every page drawn so far) are written
 		// again (the names, headings and buttons follow by themselves: ui/dom.ts `words`)
 		onLanguage( () => {
 
@@ -318,12 +320,19 @@ export class SettingsPage {
 		const { player, graphics } = this.context;
 		const hdr = s.id === 'hdr' || s.id === 'hdrPeak' || s.id === 'paperWhite';
 		if ( hdr && ! graphics.hdr.display && ! graphics.hdr.on ) return;
-		if ( s.kind === 'choice' ) return this.addStepper( page, s.id, () => s.choices.map( ( c ) => ( { id: c, words: choiceOf( s.id, c ) } ) ), () => player.choice( s.id ), ( c ) => {
+		if ( s.kind === 'choice' ) {
 
-			player.set( s.id, c );
-			if ( s.id === 'hdr' ) this.askHdrReload();
+			// (the models: those offered now, the one they think with among them; none offered, that one, dimmed)
+			const model = s.id === 'model', current = () => model && this.context.model() || player.choice( s.id );
+			const offered = () => s.choices.filter( ( c ) => c === current() || this.context.models()?.includes( c ) );
+			return this.addStepper( page, s.id, () => ( model ? offered() : s.choices ).map( ( c ) => ( { id: c, words: choiceOf( s.id, c ) } ) ), current, ( c ) => {
 
-		} );
+				player.set( s.id, c );
+				if ( s.id === 'hdr' ) this.askHdrReload();
+
+			}, { inactive: model ? () => this.context.models() === null : undefined } );
+
+		}
 		this.rows[ page ].push( new SliderRow( this.bodies.get( page )!, {
 			id: s.id, label: () => nameOf( s.id ), min: s.min, max: s.max, step: s.step, standard: s.standard,
 			inactive: hdr ? () => ! graphics.hdr.on : undefined,
@@ -476,30 +485,6 @@ export class SettingsPage {
 		for ( const row of this.rows[ this.page ] ) row.refresh();
 		this.drawn.add( this.page );
 		this.placeScroll();
-		this.showHints();
-
-	}
-
-	private showHints(): void {
-
-		const row = this.rows[ this.page ].find( ( r ) => r.element === document.activeElement );
-		const hint = row?.hint ?? 'confirm';
-		const keys: Array<[ string, string ]> = [ [ '↑ ↓', t( 'front.settings.hint.move' ) ] ];
-		if ( hint === 'adjust' ) keys.push( [ '← →', t( 'front.settings.hint.adjust' ) ] );
-		else keys.push( [ 'Enter', t( hint === 'bind' ? 'front.settings.hint.bind' : 'front.settings.hint.confirm' ) ] );
-		if ( hint === 'bind' ) keys.push( [ 'Del', t( 'front.settings.hint.clear' ) ] );
-		keys.push( [ 'Esc', t( 'front.settings.hint.back' ) ] );
-		const key = JSON.stringify( keys );
-		if ( this.hints.dataset.shown === key ) return;
-		this.hints.dataset.shown = key;
-		this.hints.replaceChildren();
-		for ( const [ name, words ] of keys ) {
-
-			const item = el( 'span', 'pl-hint', this.hints );
-			el( 'span', 'pl-hint-key', item, name );
-			el( 'span', '', item, words );
-
-		}
 
 	}
 

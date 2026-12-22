@@ -16,11 +16,12 @@
 // - Saving and loading the simulation: a loaded game saves back the same bytes, rebuilds the same
 //   ground, goes on as the original mid-walk and draws the same numbers next; a thing of a kind
 //   this build does not know is refused.
-// - A save taken mid-action (fishing, walking): loaded back, it plays on for two days as the
-//   original.
+// - A save taken mid-action (picking coconuts, walking): loaded back, it plays on for two days as
+//   the original.
 // - The save file (packages/game/save.ts): the simulation and its record read back as written, a
 //   record restored from a save that keeps the entries the original keeps, a game resumed at its
-//   start included; the world the save names (seed, size, the version of the generator that made its
+//   start included; a save of this format without the record's newer kinds of entry and optional
+//   fields read back as written and played on; the world the save names (seed, size, the version of the generator that made its
 //   land) and its island's record, read back as written and read only by a session on that world
 //   and island, which keeps a saved island's generator version; the file's name; a save from before
 //   the island was saved (format 29) read where its generator is this build's, a saved island
@@ -46,14 +47,50 @@
 //   theirs, and a save that holds them loads them as they were.
 // - The upgrade chain (packages/game/migrations.ts), with a chain of the check's own over a save
 //   made two formats older by hand (the clock under another name, a thing of a kind since removed):
-//   each step runs once, in order, carrying it to the save it was made from with the record's
-//   entry the step adds; a save of the current format runs none; a chain that lacks a step, a step
-//   that throws and a format past the current one read as another format's, and a format that is
-//   not a whole number as broken; the game's own chain, whose steps are not the check's, does not
-//   read the older save. The game's own step from 28 (`weatherStep`): a save from before the weather
-//   was the rules' takes a new game's weather from its tick, its streams the game's seed's, and loads
-//   and plays on. What a save over the slot keeps aside first (`backupKey`): a save carried from an
+//   each step runs once, in order, carrying it to the save it was made from with the record's entry
+//   the step adds; a save of the current format runs none; a chain that lacks a step, a step that
+//   throws and a format past the current one read as another format's, and a format that is not a
+//   whole number as broken; the game's own chain, whose steps are not the check's, does not read
+//   the older save. The game's own step from 28 (`weatherStep`): a save from before the weather was
+//   the rules' takes a new game's weather from its tick, its streams the game's seed's, and loads
+//   and plays on. Its step from 30: every resource whole and nothing marked; a chest begun holds
+//   the branches it is made of and is finished as the game plays on, one built and one only placed
+//   as they were. Its step from 31: nothing changes (no tree could be felled), and a pine growing
+//   back keeps its size through a save, a load and a day of play, while a size that is not a number
+//   reads as broken. Its step from 32, on a save of 32 made by hand (fish and an axe in a bag, a
+//   chest's site and piles, fish handed over, an islander fishing at the shore, a broken axe and a
+//   fish given in the record): it comes out as the save it was made from, without them, the
+//   islander standing, the piles of nothing else gone, and loads and plays on; planted faults fail
+//   it (a chain without the step, a step that keeps everything, one that drops too much). Its step
+//   from 33: the words an islander had heard and the gifts it had noticed are recent events, the
+//   game's language is named, and the rest of what decides for it is filled in as a new islander's;
+//   it loads and plays on, and planted faults fail it. Its step from 34: the player and the
+//   islanders together are called what a new game calls them. Its step from 35: what a plan put
+//   first is what it sets out to do, in that order and not begun, and what it set aside is gone.
+//   Its step from 36: a thing to do until so many are in its place keeps so many there, for good,
+//   what it had come to kept and its number of pieces dropped; each step alone, and the chain from
+//   each on to today's format, which plays on. Its step from 37: the plan goes and today's starts
+//   blank; what an islander was doing goes on only where it is one of the body's actions, with what
+//   it carried as its start, and what it could not do is kept for those alone; the reasons its mind
+//   is asked are the player's words and its own wish; its own words in its recent events are what
+//   it meant to say; it loads and plays on, and a chain without the step is caught. Its step from
+//   38: the chat of everyone starts empty, named as a new game names the island; the lines being
+//   said and the words heard and meant are gone, an intent planned gets blank words, the minds wait
+//   in the order of the roll, the rest as it was; it loads and plays on, and a step that changes
+//   nothing is caught. Its steps from 39 and from 41: what a mind wrote of itself is sentences, its
+//   aim its dream, its intent its plan; a diary and notes become its days
+//   grown old, one text with the days they are of (its step from 42); what the tools that are gone
+//   left goes from what an islander remembers and from the record; it loads and plays on, and a step that changes nothing is caught. Its step from 40: the chats and
+//   how far each islander read them go, the count of lines goes on, the player's words held are
+//   kept to those they were for, the messages of an islander's chat with the player become words
+//   said between the two and a reaction there goes; it loads and plays on, and a step that changes
+//   nothing is caught. A campfire's fuel (its `stored`) is kept through a save and a load and burns
+//   alike after. What a save over the slot keeps aside first (`backupKey`): a save carried from an
 //   older format and one this build cannot read; never one of the current format.
+//   Its step from 43: the work done on each building is shared between heavy and fine as its kind's
+//   is, one built still built, one half built finished as it plays on, and planted faults fail it.
+//   Its step from 44: everyone knows everyone's name, the dead's too, who keep the look they had, and
+//   nobody that of someone who comes after; it loads and plays on, and planted faults fail it.
 // - The slot's writes (`writeSlot`, on a storage of the check's with a size limit): one backup kept,
 //   the others removed; a backup that does not fit let go and the save written; a save that fits
 //   only without the backups written so; one that does not fit at all, or a storage that refuses
@@ -81,14 +118,17 @@
 import '../kit/help.mjs';
 import { assert, assertions } from '../kit/assert-count.mjs';
 import { knowsThing, newGame, loadGame } from '../../packages/game/sim/Sim.ts';
-import { act } from '../../packages/game/sim/agent.ts';
+import { newChats } from '../../packages/game/sim/chat.ts';
+import { act, perceive } from '../../packages/game/sim/agent.ts';
 import { register } from '../../packages/game/sim/registry.ts';
+import { isBuilt } from '../../packages/game/sim/buildings.ts';
 import { bodyKeys } from '../../packages/game/sim/body.ts';
 import { StandInAgent } from '../../packages/game/sim/standin.ts';
 import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
 import { readFileSync, readdirSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { ISLAND_FORMAT, OLDER_KEY, REPLACED_KEY, SAVE_FORMAT, SAVE_KEY, UNREAD_KEY, backupKey, exportName, inspectSave, readSave, writeSave, writeSlot } from '../../packages/game/save.ts';
-import { MIGRATIONS } from '../../packages/game/migrations.ts';
+import { MIGRATIONS, migrate } from '../../packages/game/migrations.ts';
 import { START_SKY, START_WIND, TICKS_PER_UNIT } from '../../packages/game/sim/weather.ts';
 import { DWELL, seededStreams } from '../../packages/render/sky/WeatherChain.ts';
 import { recordedLand, worldLand } from '../../packages/island/world/WorldLand.ts';
@@ -96,7 +136,10 @@ import { islandRecordOf, recordInput } from '../../packages/game/sim/grid.ts';
 import { seedOf } from '../../packages/island/world/WorldSeed.ts';
 import { WORLD_GENERATOR } from '../../packages/island/land.ts';
 import { Session } from '../../packages/game/Session.ts';
-import { HOUR, VERSION, farthestOpen, input, placeFirst, run } from './game-fixture.mjs';
+import { HOUR, VERSION, farthestOpen, input, placeFirst, run, supply } from './game-fixture.mjs';
+import { reachable } from '../../packages/game/sim/resources.ts';
+import { CHEST_BRANCHES, CHEST_WORK } from '../../packages/game/sim/content/chest.ts';
+import { CAMPFIRE_WORK } from '../../packages/game/sim/content/campfire.ts';
 
 for ( const a of process.argv.slice( 2 ) ) {
 
@@ -130,18 +173,27 @@ for ( const a of process.argv.slice( 2 ) ) {
 
 // ------------------------------------------------------------------ a save taken mid-action
 
-// a save taken mid-action plays on as the original
+// a save taken mid-action plays on as the original: picking coconuts at the nearest palm, and
+// walking to the farthest
 {
 
-	for ( const [ what, call ] of [ [ 'fishing', { tool: 'do', args: { action: 'fish' } } ], [ 'walking', { tool: 'go', args: { place: 'shore' } } ] ] ) {
+	for ( const what of [ 'picking', 'walking' ] ) {
 
 		const sim = newGame( input, { seed: 11 } );
 		const v = sim.state.villagers[ 0 ];
-		if ( what === 'fishing' ) run( sim, { tool: 'go', args: { place: 'shore' } } );
+		const away = ( r ) => Math.hypot( r.x - v.pos.x, r.z - v.pos.z );
+		const palms = sim.resources.list.filter( ( r ) => r.kind === 'palm' && reachable( sim, r ) ).sort( ( a, b ) => away( a ) - away( b ) );
+		let call = { tool: 'go', args: { place: palms.at( - 1 ).id } };
+		if ( what === 'picking' ) {
+
+			run( sim, { tool: 'go', args: { place: palms[ 0 ].id } } );
+			call = { tool: 'do', args: { action: 'gather', place: palms[ 0 ].id, count: 3 } };
+
+		}
 		sim.agent = new StandInAgent();
 		assert.equal( act( sim, v.id, [ call ] )[ 0 ].ok, true );
 		sim.step( 30 );
-		assert.deepEqual( v.action.call.args, { ...call.args, ...( what === 'fishing' ? { place: 'shore' } : {} ) }, `mid-${ what }` );
+		assert.deepEqual( v.action.call.args, call.args, `mid-${ what }` );
 		const loaded = loadGame( sim.save(), input );
 		loaded.agent = new StandInAgent();
 		assert.equal( loaded.save(), sim.save() );
@@ -150,7 +202,7 @@ for ( const a of process.argv.slice( 2 ) ) {
 		assert.equal( loaded.save(), sim.save(), `a game saved mid-${ what } plays on as the original` );
 
 	}
-	console.log( 'save: mid-action, loaded back and played on for two days the same' );
+	console.log( 'save: mid-action (picking coconuts, walking), loaded back and played on for two days the same' );
 
 }
 
@@ -184,7 +236,8 @@ const slotOf = ( value ) => inspectSave( typeof value === 'string' || value === 
 	assert.equal( session.speak( 'words', 'all' ), null );
 	const hungry = sim.state.villagers[ 0 ].id;
 	sim.setNeed( hungry, 'satiety', 5 );
-	watch( session, 60 );
+	// (the player's words come once the player is quiet a while: sim/chat.ts)
+	watch( session, 240 );
 	const kinds = new Set( record.entries.map( ( e ) => e.kind ) );
 	for ( const kind of [ 'landed', 'placed', 'built', 'said', 'need' ] ) assert.ok( kinds.has( kind ), `the record holds a ${ kind } entry` );
 	assert.ok( record.entries.some( ( e ) => e.kind === 'need' && e.who === hungry && e.text === 'satiety' ), 'and the need it noted' );
@@ -217,6 +270,24 @@ const slotOf = ( value ) => inspectSave( typeof value === 'string' || value === 
 	watch( again, 2 * 24 * HOUR );
 	assert.equal( again.sim.save(), sim.save() );
 	assert.equal( JSON.stringify( again.record.save() ), JSON.stringify( record.save() ), 'a restored record keeps the entries the original keeps' );
+
+	// a save of this format from before the record's newer kinds and optional fields (an islander's
+	// own life: its deeds, plans and what it wrote of itself; how many times a
+	// deed was done in a row): no new format, so it is read as it is and plays on (save.ts, Rules)
+	{
+
+		const NEWER = [ 'planned', 'wrote', 'did' ];
+		const old = JSON.parse( session.save( VERSION ) );
+		assert.ok( old.record.entries.some( ( e ) => NEWER.includes( e.kind ) ), 'the game played holds entries of the newer kinds, to take out' );
+		old.record.entries = old.record.entries.filter( ( e ) => ! NEWER.includes( e.kind ) ).map( ( { args, of, old, failed, ...e } ) => e );
+		const text = JSON.stringify( old ), reader = new Session( input, new StandInAgent() ), read = reader.read( text );
+		reader.install( read.sim, read.record );
+		reader.look();
+		assert.equal( JSON.stringify( reader.record.save() ), JSON.stringify( old.record ), 'a save without the record\'s newer kinds and fields reads back as written' );
+		watch( reader, 24 * HOUR );
+		assert.ok( reader.record.entries.some( ( e ) => e.kind === 'did' ) && reader.record.entries.length > old.record.entries.length, 'and plays on, noting them from then on' );
+
+	}
 
 	// a game saved before its first tick (a paused game page) and resumed again and again: each islander
 	// landed once
@@ -281,7 +352,7 @@ const slotOf = ( value ) => inspectSave( typeof value === 'string' || value === 
 		broken: [ 'not json', '{', '[]', '7', 'null', {}, { ...save, format: undefined }, { ...save, format: String( SAVE_FORMAT ) },
 			{ ...save, world: undefined }, { ...save, world: { ...save.world, seed: ' 1' } }, { ...save, world: { ...save.world, seed: '' } },
 			{ ...save, world: { ...save.world, size: 'huge' } }, { ...save, world: { ...save.world, land: '1' } },
-			{ ...save, game: undefined }, { ...save, savedAt: 0 }, { ...save, mods: null }, { ...save, mods: [ 'more-fish' ] },
+			{ ...save, game: undefined }, { ...save, savedAt: 0 }, { ...save, mods: null }, { ...save, mods: [ 'more-palms' ] },
 			{ ...save, systems: null }, systems( { clock: undefined } ), systems( { rng: { seed: 1 } } ), systems( { weather: undefined } ), systems( { weather: { ...save.systems.weather, fronts: [] } } ), systems( { weather: { ...save.systems.weather, streams: { sky: 1 } } } ), systems( { life: { dead: null } } ), systems( { buildings: {} } ),
 			{ ...save, things: {} }, thing( { id: 7 } ), thing( { kind: undefined } ), thing( { state: null } ), thing( { state: { ...save.things[ 0 ].state, id: 'v9' } } ),
 			thing( { state: { ...save.things[ 0 ].state, kind: 'person' } } ), thing( { id: save.things[ 1 ].id } ), thing( { owner: 'v2' } ),
@@ -328,24 +399,25 @@ function unkept( value, path = '' ) {
 
 	}
 	assert.deepEqual( unkept( session.record.save() ), [], 'and the record' );
-	// something lying on the ground: two fish put down
+	// something lying on the ground: two branches put down
 	const dropper = sim.state.villagers[ 0 ];
-	dropper.bag.fish = ( dropper.bag.fish ?? 0 ) + 2;
-	assert.equal( act( sim, dropper.id, [ { tool: 'do', args: { action: 'put', item: 'fish', count: 2 } } ] )[ 0 ].ok, true, 'two fish put down' );
-	assert.equal( sim.state.piles.length, 1, 'in a pile' );
+	dropper.bag.branch = ( dropper.bag.branch ?? 0 ) + 2;
+	const piles = sim.state.piles.length;
+	assert.equal( act( sim, dropper.id, [ { tool: 'do', args: { action: 'put', place: 'ground', item: 'branch', count: 2 } } ] )[ 0 ].ok, true, 'two branches put down' );
+	assert.equal( sim.state.piles.length, piles + 1, 'in a pile' );
 	const json = session.save( VERSION );
 	assert.equal( session.save( VERSION ), json, 'the same game saves to the same bytes' );
 	const file = JSON.parse( json );
 	assert.deepEqual( Object.keys( file ), [ 'format', 'game', 'world', 'mods', 'systems', 'things', 'record' ], 'the file\'s keys in their order' );
 	assert.deepEqual( file.mods, [] );
 	assert.equal( JSON.stringify( file.systems ), JSON.stringify( sim.state.systems ), 'the systems as the simulation keeps them' );
-	assert.deepEqual( Object.keys( file.systems ), [ 'clock', 'rng', 'weather', 'life', 'buildings', 'piles' ] );
+	assert.deepEqual( Object.keys( file.systems ), [ 'clock', 'rng', 'weather', 'life', 'buildings', 'piles', 'resources', 'marks', 'language', 'names', 'chat' ] );
 	assert.deepEqual( file.things.map( ( t ) => [ t.id, t.kind ] ), [ ...sim.state.villagers.map( ( v ) => [ v.id, 'person' ] ), ...sim.state.buildings.map( ( b ) => [ b.id, b.kind ] ), ...sim.state.piles.map( ( p ) => [ p.id, 'pile' ] ) ], 'the islanders, then the buildings, then the piles, as things' );
 	for ( const t of file.things ) assert.deepEqual( Object.keys( t ), [ 'id', 'kind', 'state' ] );
-	const v = sim.state.villagers[ 0 ], b = sim.state.buildings[ 0 ], pile = sim.state.piles[ 0 ];
+	const v = sim.state.villagers[ 0 ], b = sim.state.buildings[ 0 ], pile = sim.state.piles.at( - 1 );
 	const { id: _v, ...vState } = v, { id: _b, kind: _k, ...bState } = b, { id: _p, ...pState } = pile;
-	// the chest is the last building, before the pile
-	const chestAt = file.things.length - 2;
+	// the chest is the last building, before the piles
+	const chestAt = file.things.length - 1 - sim.state.piles.length;
 	assert.equal( JSON.stringify( file.things[ 0 ].state ), JSON.stringify( vState ), 'an islander\'s state is all of it but its id, in its order' );
 	assert.equal( JSON.stringify( file.things[ chestAt ].state ), JSON.stringify( bState ), 'a building\'s, all but its id and kind' );
 	assert.equal( JSON.stringify( file.things.at( - 1 ).state ), JSON.stringify( pState ), 'a pile\'s, all but its id' );
@@ -398,7 +470,7 @@ function unkept( value, path = '' ) {
 	const levels = sim.state.villagers.map( ( v ) => ( { ...v.needs } ) );
 	const missing = JSON.parse( json );
 	delete missing.things[ 1 ].state.needs.satiety;
-	const undo = register( { needs: [ { id: 'warmth', start: 70, perDay: 24 } ] } );
+	const undo = register( { needs: [ { id: 'warmth', start: 70, perDay: 24, felt: { fine: 70, slight: 45, strong: 20, very: 5 } } ] } );
 	let withWarmth;
 	try {
 
@@ -661,13 +733,77 @@ class Storage {
 
 // ------------------------------------------------------------------ the game's own steps
 
+// A save of today's as one of 33 would hold it: no language, names or chats, and of each islander no recent events
+// but the words heard and the gifts taken (`noticed`), and none of what a load fills in (`FILLED`:
+// sim/body.ts fillBody), and what later formats added taken away (`as43`). `as34` is what the steps from 33 make of it again, before a load: the chat
+// of everyone empty (the step from 38 begins it so), everyone known to everyone by name (`from44`).
+const FILLED = [ 'activity', 'stores', 'sighted', 'wake', 'mind' ];
+const people = ( save ) => save.things.filter( ( t ) => t.kind === 'person' );
+function as34( save ) {
+
+	save.systems.chat = newChats();
+	for ( const { state } of people( save ) ) {
+
+		const { recent } = state;
+		for ( const key of [ ...FILLED, 'recent' ] ) delete state[ key ];
+		state.recent = recent.filter( ( { event: e } ) => e.kind === 'said' || e.kind === 'gave' );
+
+	}
+	return from44( save );
+
+}
+// A save of today's as one of 44 would hold its people: not whose names each knows, nor the dead's look.
+function as44( save ) {
+
+	for ( const { state } of people( save ) ) delete state.knownNames;
+	for ( const one of save.systems.life.dead ) delete one.look;
+	return save;
+
+}
+// A save of today's as the step from 44 leaves it: each knows everyone else's name, the living's in
+// the order of the roll and then the dead's.
+function from44( save ) {
+
+	const all = [ ...people( save ), ...save.systems.life.dead ].map( ( one ) => one.id );
+	for ( const { id, state } of people( save ) ) {
+
+		delete state.knownNames;
+		state.knownNames = all.filter( ( other ) => other !== id );
+
+	}
+	return save;
+
+}
+// A save of today's as one of 43 would hold it: a building's work one number, and as `as44`.
+function as43( save ) {
+
+	as44( save );
+	for ( const { state } of save.things ) if ( state.worked ) state.worked = state.worked.heavy + state.worked.fine;
+	return save;
+
+}
+function as33( save ) {
+
+	delete as44( as34( as43( save ) ) ).systems.language;
+	delete save.systems.names;
+	delete save.systems.chat;
+	for ( const { state } of people( save ) ) {
+
+		state.noticed = state.recent.map( ( { event: e } ) => e.kind === 'said' ? { who: e.who, tick: e.tick, said: e.words } : { who: e.who, tick: e.tick, gave: { [ e.item ]: e.count } } );
+		delete state.recent;
+
+	}
+	return save;
+
+}
+
 // 28 to 29: the weather saved. A save of 28 is this build's without `systems.weather`.
 {
 
 	const session = new Session( input, new StandInAgent() );
 	session.install( newGame( input, { seed: 13 } ) );
 	session.advance( 5 * HOUR / 60, 24 * 60 );
-	const old = JSON.parse( session.save( VERSION ) );
+	const old = as33( JSON.parse( session.save( VERSION ) ) );
 	const tick = old.systems.clock.tick;
 	delete old.systems.weather;
 	old.format = 28;
@@ -683,6 +819,564 @@ class Storage {
 	back.advance( 2 * 24 * 60, 24 * 60 );
 	assert.ok( back.sim.state.systems.weather.fronts.length > 1, 'and the weather turns as the game plays on' );
 	console.log( `steps: a save of 28 carried to ${ SAVE_FORMAT }, its weather a new game's from its tick, played on two days` );
+
+}
+
+// 30 to 31: the land's resources taken from and marked, and buildings that take materials. A save of
+// 30 is this build's without `systems.resources` and `systems.marks`, its sites holding nothing.
+{
+
+	const session = new Session( input, new StandInAgent() );
+	const sim = newGame( input, { seed: 17 } );
+	session.install( sim );
+	const ids = [ 0, 1, 2 ].map( () => placeFirst( sim ).id );
+	const [ built, begun, planned ] = ids.map( ( id ) => sim.state.buildings.find( ( b ) => b.id === id ) );
+	built.worked = { ...CHEST_WORK };
+	begun.worked = { heavy: 500, fine: 500 };
+	const old = as33( JSON.parse( session.save( VERSION ) ) );
+	delete old.systems.resources;
+	delete old.systems.marks;
+	old.format = 30;
+	const carried = inspectSave( JSON.stringify( old ) );
+	assert.deepEqual( [ carried.kind, carried.from ], [ 'readable', 30 ], 'a save of 30 is carried to the current format' );
+	assert.deepEqual( [ carried.save.systems.resources, carried.save.systems.marks ], [ { amounts: {} }, { list: [] } ], 'every resource whole, nothing marked' );
+	const items = ( id ) => carried.save.things.find( ( t ) => t.id === id ).state.items;
+	assert.deepEqual( [ items( built.id ), items( begun.id ), items( planned.id ) ], [ {}, { branch: CHEST_BRANCHES }, {} ], 'a chest begun keeps going with its materials there; one built stays built, one only placed needs its own' );
+	const back = new Session( input, new StandInAgent() ), read = back.read( JSON.stringify( old ) );
+	back.install( read.sim, read.record );
+	back.advance( SECONDS_PER_GAME_DAY / 2 / 60, 24 * 60 );
+	const stage = ( id ) => back.sim.state.buildings.find( ( b ) => b.id === id );
+	assert.ok( isBuilt( stage( begun.id ) ) && Object.keys( stage( begun.id ).items ).length === 0, 'the one begun is finished, its branches part of it' );
+	console.log( `steps: a save of 30 carried to ${ SAVE_FORMAT }, its begun chest finished with the branches the step gave it, the one only placed short of its own` );
+
+}
+
+// 31 to 32: a felled tree grows back through sizes, kept in its amount. No tree could be felled in a
+// save of 31, so the step carries it as it is; the size a save of 32 holds comes back as it was.
+{
+
+	const session = new Session( input, new StandInAgent() );
+	const sim = newGame( input, { seed: 17 } );
+	session.install( sim );
+	const pine = sim.resources.list.find( ( r ) => r.kind === 'pine' );
+	const old = as33( JSON.parse( session.save( VERSION ) ) );
+	old.format = 31;
+	const carried = inspectSave( JSON.stringify( old ) );
+	assert.deepEqual( [ carried.kind, carried.from, carried.save.systems.resources ], [ 'readable', 31, old.systems.resources ], 'a save of 31 is carried as it is' );
+	sim.state.systems.resources.amounts[ pine.id ] = { left: 1, bears: {}, next: { fell: sim.state.systems.clock.tick + SECONDS_PER_GAME_DAY }, size: 0.5 };
+	const saved = session.save( VERSION ), read = new Session( input, new StandInAgent() ).read( saved );
+	assert.deepEqual( read.sim.state.systems.resources.amounts[ pine.id ], sim.state.systems.resources.amounts[ pine.id ], 'a pine growing back keeps its size through a save' );
+	assert.deepEqual( read.sim.resources.sizeAll(), { [ pine.id ]: 0.5 }, 'and hands it to the view' );
+	const broken = JSON.parse( saved );
+	broken.systems.resources.amounts[ pine.id ].size = 'half';
+	assert.deepEqual( inspectSave( JSON.stringify( broken ) ), { kind: 'unreadable', why: 'broken' }, 'a size that is not a number reads as broken' );
+	console.log( `steps: a save of 31 carried to ${ SAVE_FORMAT } as it is; a growing pine's size kept through a save` );
+
+}
+
+// 32 to 33: fishing, the axe and making things by hand gone. A save of 32 made by hand from one of
+// today's: fish and an axe in a bag, fish in a chest's site, on a pile beside a stone and alone on a
+// pile of their own, fish and a branch handed over and not yet noticed, an islander fishing at the
+// shore, and the record's entry of a broken axe and of a fish given. `carried32` reads it through
+// `chain`: null when it comes out as the save it was made from, the islander standing, else why not.
+const made32 = ( () => {
+
+	const session = new Session( input, new StandInAgent() );
+	const sim = newGame( input, { seed: 23 } );
+	session.install( sim );
+	const chest = placeFirst( sim ).id;
+	supply( sim, chest );
+	const [ v, w ] = sim.state.villagers;
+	v.bag.stone = 1;
+	assert.equal( act( sim, v.id, [ { tool: 'do', args: { action: 'put', place: 'ground', item: 'stone', count: 1 } } ] )[ 0 ].ok, true, 'a stone put down' );
+	v.bag.coconut = 1;
+	w.recent.push( { event: { kind: 'gave', tick: 0, who: v.id, to: w.id, item: 'branch', count: 1 } } );
+	const now = as34( JSON.parse( session.save( VERSION ) ) );
+	const old = as33( JSON.parse( session.save( VERSION ) ) );
+	old.format = 32;
+	const thing = ( id ) => old.things.find( ( t ) => t.id === id ).state;
+	Object.assign( thing( v.id ).bag, { fish: 2, axe: 1 } );
+	thing( v.id ).action = { call: { tool: 'do', args: { action: 'fish', place: 'shore' } }, until: null };
+	thing( w.id ).noticed.at( - 1 ).gave.fish = 1;
+	thing( w.id ).noticed.push( { who: v.id, tick: 0, gave: { fish: 1 } } );
+	thing( chest ).items.fish = 2;
+	const pile = old.things.find( ( t ) => t.kind === 'pile' );
+	pile.state.items.fish = 3;
+	old.things.push( { id: `${ pile.id }f`, kind: 'pile', state: { ...pile.state, items: { fish: 1 } } } );
+	old.record.entries.push( { kind: 'broke', tick: 0, who: v.id, text: 'axe' }, { kind: 'gave', tick: 0, who: v.id, to: [ w.id ], text: 'fish', count: 1 } );
+	// what the step makes of it: today's save, the islander standing where it fished
+	Object.assign( now.things.find( ( t ) => t.id === v.id ).state, { action: null, path: null } );
+	return { old: JSON.stringify( old ), now: JSON.stringify( now ) };
+
+} )();
+
+function carried32( chain ) {
+
+	const slot = inspectSave( made32.old, { chain, knows: knowsThing } );
+	if ( slot.kind !== 'readable' ) return `it cannot be read (${ slot.kind === 'unreadable' ? slot.why : 'empty' })`;
+	const text = JSON.stringify( slot.save );
+	const left = [ 'fish', 'axe', 'shore', 'broke' ].filter( ( word ) => text.includes( `"${ word }"` ) );
+	if ( left.length > 0 ) return `it still holds ${ left.join( ', ' ) }`;
+	return text === made32.now ? null : 'it is not the save it was made from';
+
+}
+
+{
+
+	assert.equal( carried32( MIGRATIONS ), null, 'a save of 32 comes out without its fish, its axe, its fishing and their record, the rest kept' );
+	const back = new Session( input, new StandInAgent() ), read = back.read( made32.old );
+	assert.notEqual( read, null, 'and loads' );
+	back.install( read.sim, read.record );
+	back.advance( 2 * 60, 24 * 60 );
+	const faults = [
+		[ 'a chain without the step', carried32( { ...MIGRATIONS, 32: undefined } ), /cannot be read \(version\)/ ],
+		[ 'a step that keeps everything', carried32( { ...MIGRATIONS, 32: ( save ) => save } ), /still holds fish, axe, shore, broke/ ],
+		[ 'a step that drops a pile whole', carried32( { ...MIGRATIONS, 32: ( save ) => {
+
+			MIGRATIONS[ 32 ]( save );
+			save.things = save.things.filter( ( t ) => t.kind !== 'pile' );
+			return save;
+
+		} } ), /not the save it was made from/ ],
+	];
+	for ( const [ fault, why, expected ] of faults ) assert.match( String( why ), expected, `the step from 32 checked with ${ fault } fails for it` );
+
+	// a campfire's fuel is the building's `stored`: kept through a save and a load, and burnt alike after
+	const session = new Session( input, new StandInAgent() );
+	const sim = newGame( input, { seed: 23 } );
+	session.install( sim );
+	const id = placeFirst( sim, 'campfire' ).id, fire = sim.state.buildings.find( ( b ) => b.id === id );
+	fire.worked = { ...CAMPFIRE_WORK };
+	fire.stored = 5.25;
+	const saved = session.save( VERSION ), other = new Session( input, new StandInAgent() ), file = other.read( saved );
+	other.install( file.sim, file.record );
+	const stored = ( s ) => s.sim.state.buildings.find( ( b ) => b.id === id ).stored;
+	assert.equal( stored( other ), 5.25, 'a campfire\'s stored fuel kept through a save' );
+	assert.equal( other.save( VERSION ), saved, 'and saved back the same' );
+	session.advance( 60, 24 * 60 );
+	other.advance( 60, 24 * 60 );
+	assert.ok( stored( other ) < 5.25 && stored( other ) === stored( session ), `burnt alike as both play on (${ stored( other ).toFixed( 2 ) } left after an hour)` );
+	console.log( `steps: a save of 32 carried to ${ SAVE_FORMAT } without fish, axes, fishing or their record, the rest as it was, loaded and played on; planted faults fail it (${ faults.map( ( f ) => f[ 1 ] ).join( '; ' ) }); a campfire's stored fuel kept through a save` );
+
+}
+
+// 33 to 34: what an islander noticed is in its recent events, with what else its agent is asked by.
+// `carried33` reads a save of 33 made by hand from one of today's, with words and a gift noticed:
+// null when it comes out as the save it was made from, less what a load fills in and the words heard
+// (no longer kept from 38 to 39), else why not.
+{
+
+	const session = new Session( input, new StandInAgent() );
+	session.install( newGame( input, { seed: 29 } ) );
+	const [ v, w ] = session.sim.state.villagers;
+	session.advance( 2 * HOUR / 60, 24 * 60 );
+	w.recent.push( { event: { kind: 'said', tick: 5, who: v.id, words: 'hello' } }, { event: { kind: 'gave', tick: 6, who: v.id, to: w.id, item: 'branch', count: 2 } } );
+	const today = session.save( VERSION ), old = JSON.stringify( { ...as33( JSON.parse( today ) ), format: 33 } ), now = as34( JSON.parse( today ) );
+	for ( const { state } of people( now ) ) state.recent = state.recent.filter( ( { event: e } ) => e.kind !== 'said' );
+	assert.ok( old.includes( '"noticed":[{' ) && ! old.includes( '"language"' ) && ! old.includes( '"recent"' ), 'a save of 33 as that build wrote it' );
+	const carried33 = ( chain ) => {
+
+		const slot = inspectSave( old, { chain, knows: knowsThing } );
+		if ( slot.kind !== 'readable' ) return `it cannot be read (${ slot.kind === 'unreadable' ? slot.why : 'empty' })`;
+		return JSON.stringify( slot.save ) === JSON.stringify( now ) ? null : 'it is not the save it was made from';
+
+	};
+	assert.equal( carried33( MIGRATIONS ), null, 'a save of 33 comes out with what was noticed as recent events' );
+	const back = new Session( input, new StandInAgent() ), read = back.read( old );
+	back.install( read.sim, read.record );
+	const body = back.sim.state.villagers[ 1 ], fresh = newGame( input ).state.villagers[ 1 ];
+	assert.deepEqual( body.recent.map( ( r ) => r.event.kind ), [ 'gave' ] );
+	for ( const key of FILLED.filter( ( k ) => k !== 'wake' ) ) assert.deepEqual( body[ key ], fresh[ key ], `its ${ key } is a new islander's` );
+	back.advance( 24 * HOUR / 60, 24 * 60 );
+	assert.ok( back.sim.state.villagers.every( ( u ) => u.recent.some( ( r ) => r.event.kind === 'finished' ) ), 'and they set out on things as it plays on' );
+	const faults = [
+		[ 'a chain without the step', carried33( { ...MIGRATIONS, 33: undefined } ), /cannot be read \(version\)/ ],
+		[ 'a step that keeps everything', carried33( { ...MIGRATIONS, 33: ( save ) => save } ), /cannot be read \(broken\)/ ],
+		[ 'a step that forgets what was noticed', carried33( { ...MIGRATIONS, 33: ( save ) => {
+
+			for ( const { state } of people( save ) ) state.noticed = [];
+			return MIGRATIONS[ 33 ]( save );
+
+		} } ), /not the save it was made from/ ],
+	];
+	for ( const [ fault, why, expected ] of faults ) assert.match( String( why ), expected, `the step from 33 checked with ${ fault } fails for it` );
+	console.log( `steps: a save of 33 carried to ${ SAVE_FORMAT }, the gift noticed kept as a recent event, loaded and played on a day; planted faults fail it (${ faults.map( ( f ) => f[ 1 ] ).join( '; ' ) })` );
+
+}
+
+// 34 to 35: what the islanders call the player and themselves, as a new game has it.
+{
+
+	const session = new Session( input, new StandInAgent() );
+	session.install( newGame( input, { seed: 31 } ) );
+	const today = session.save( VERSION ), old = JSON.parse( today );
+	delete old.systems.names;
+	old.format = 34;
+	const carried = inspectSave( JSON.stringify( old ) );
+	assert.equal( carried.kind, 'readable', 'a save of 34 is carried to the current format' );
+	assert.deepEqual( carried.save, from44( JSON.parse( today ) ), 'and comes out as the game it was made from' );
+	const unnamed = inspectSave( JSON.stringify( old ), { chain: { ...MIGRATIONS, 34: ( save ) => save }, knows: knowsThing } );
+	assert.equal( unnamed.why, 'broken', 'a step that names nobody is caught' );
+	// of two alike in an older save the second gets a number
+	const twice = JSON.parse( JSON.stringify( old ) ), people = twice.things.filter( ( x ) => x.kind === 'person' ), [ first, second ] = people;
+	second.state.name = first.state.name;
+	assert.deepEqual( inspectSave( JSON.stringify( twice ) ).save.things.filter( ( x ) => x.kind === 'person' ).slice( 0, 2 ).map( ( x ) => x.state.name ), [ first.state.name, `${ first.state.name }2` ], 'no name is carried twice' );
+	// given names are kept, and no islander gets one another has or had, the player's included
+	const sim = newGame( input, { names: { player: '林浩', people: '海民' } } );
+	for ( let i = 0; i < 30; i ++ ) sim.addIslander( { sex: 'male' } );
+	const all = sim.state.villagers.map( ( v ) => v.name );
+	assert.ok( new Set( all ).size === all.length && ! all.includes( '林浩' ), 'every name is one person\'s' );
+	console.log( `steps: a save of 34 carried to ${ SAVE_FORMAT } with what the player is called; ${ all.length } islanders, no name twice` );
+
+}
+
+// 35 to 36 and 36 to 37: a plan of what to do first and what not to became the things it sets out
+// to do, and one that went until so many were in its place keeps so many there. Each step alone,
+// then the chain from each to today's format: the plan gone with 37 to 38, the save plays on.
+{
+
+	const session = new Session( input, new StandInAgent() );
+	session.install( newGame( input, { seed: 31 } ) );
+	const today = session.save( VERSION ), old = JSON.parse( today );
+	people( old ).forEach( ( { state }, i ) => {
+
+		state.mind.plan = [ { text: 'wood, then rest', not: [ 'follow' ], first: [ 'take gather shrub', 'sleep' ] }, { text: '', not: [ 'use' ], first: [] } ][ Math.min( i, 1 ) ];
+
+	} );
+	const at35 = migrate( structuredClone( old ), 35, 36 );
+	const [ first, second ] = people( at35 ).map( ( x ) => x.state.mind.plan );
+	assert.deepEqual( first, { text: 'wood, then rest', tasks: [ { what: 'take gather shrub', did: 0, got: 0 }, { what: 'sleep', did: 0, got: 0 } ] }, 'what was put first is what there is to do, what was set aside gone' );
+	assert.deepEqual( second, { text: '', tasks: [] } );
+	const keeping = structuredClone( old );
+	people( keeping )[ 0 ].state.mind.plan = { text: 'keep the fire', tasks: [ { what: 'feed campfire1 branch', until: 6, did: 2, got: 5, over: true }, { what: 'store chest1 branch', amount: 3, until: 9, did: 0, got: 0 }, { what: 'take gather shrub', amount: 4, did: 1, got: 2 } ] };
+	const at36 = migrate( structuredClone( keeping ), 36, 37 );
+	assert.deepEqual( people( at36 )[ 0 ].state.mind.plan.tasks, [ { what: 'feed campfire1 branch', keep: 6, did: 2, got: 5 }, { what: 'store chest1 branch', keep: 9, did: 0, got: 0 }, { what: 'take gather shrub', amount: 4, did: 1, got: 2 } ], 'what went until so many were there keeps so many, back in the plan and counted there alone; the rest as it was' );
+	for ( const format of [ 35, 36 ] ) {
+
+		const save = { ...structuredClone( old ), format };
+		const carried = inspectSave( JSON.stringify( save ) );
+		assert.equal( carried.kind, 'readable', `a save of ${ format } is carried to the current format` );
+		const back = new Session( input, new StandInAgent() ), read = back.read( JSON.stringify( save ) );
+		assert.ok( read.sim, 'it loads' );
+		back.install( read.sim, read.record );
+		read.sim.agent = { choose: () => ( {} ), think: () => [] };
+		read.sim.step( 60 );
+		assert.equal( read.sim.state.villagers[ 0 ].mind.plan, '', 'and plays on without its plan' );
+
+	}
+	const idle = migrate( structuredClone( old ), 35, 36, { ...MIGRATIONS, 35: ( save ) => save } );
+	assert.ok( ! people( idle )[ 0 ].state.mind.plan.tasks, 'a step 35 that leaves the plan as it was is caught' );
+	const idle36 = migrate( structuredClone( keeping ), 36, 37, { ...MIGRATIONS, 36: ( save ) => save } );
+	assert.ok( people( idle36 )[ 0 ].state.mind.plan.tasks[ 0 ].keep === undefined, 'a step 36 that leaves the plan as it was is caught' );
+	console.log( `steps: saves of 35 and 36 carried with their plans, each step alone, and on to ${ SAVE_FORMAT } without them` );
+
+}
+
+// 37 to 38: the body picks each step and the mind writes its intent: the plan goes, the intent
+// starts blank, nothing disabled; what it was doing goes on only where it is one of the body's
+// actions; what it could not do is no longer kept (nothing is left out for having failed); the
+// reasons to think are the player's words and its own wish, no failure counted; what it said is what
+// it meant to say, and (38 to 39) neither is kept further on.
+{
+
+	const session = new Session( input, new StandInAgent() );
+	session.install( newGame( input, { seed: 31 } ) );
+	const old = JSON.parse( session.save( VERSION ) ), [ who, other ] = people( old );
+	const tick = old.systems.clock.tick;
+	Object.assign( who.state, {
+		activity: { does: 'feed', args: { place: 'campfire1', item: 'branch', from: 'bag' }, since: tick, did: {}, ran: false, misses: 0, load: { item: 'branch', n: 2 } },
+		couldNot: { 'feed campfire1 branch bag': tick + 60, 'fuel campfire1 branch': tick + 60 },
+		recent: [ { event: { kind: 'said', tick, who: who.id, words: 'Hello', to: 'all' } }, { event: { kind: 'said', tick, who: other.id, words: 'Hi' } }, { event: { kind: 'finished', tick, who: who.id, does: 'goto', args: { place: 'chest1' }, outcome: 'done' }, times: 3 }, { event: { kind: 'fulfilled', tick, who: who.id, what: 'sleep' } } ],
+	} );
+	who.state.mind = { model: '', documents: { self: '我怕黑。', origin: '', aim: '' }, plan: { text: 'wood', tasks: [ { what: 'take gather shrub', did: 0, got: 0 } ] } };
+	who.state.wake = { ...who.state.wake, mind: [ 'plan', 'spoken-to' ], thinking: [ 'stuck' ], minded: { plan: tick }, settled: tick };
+	other.state.activity = { does: 'harvest', args: { way: 'gather', place: 'shrub' }, since: tick, did: {}, ran: false, misses: 0 };
+	old.format = 37;
+	const carried = inspectSave( JSON.stringify( old ) );
+	assert.equal( carried.kind, 'readable', 'a save of 37 is carried to the current format' );
+	const [ a, b ] = people( carried.save ).map( ( x ) => x.state );
+	assert.deepEqual( a.mind, { model: '', self: [ '我怕黑。' ], earlier: null, dream: '', plan: '' }, 'the plan of things to do gone, today\'s blank' );
+	assert.equal( a.activity, null, 'what is not one of the body\'s actions stops' );
+	assert.deepEqual( b.activity.bag, other.state.bag, 'one of them goes on, with what it carried as its start' );
+	assert.equal( 'couldNot' in a, false, 'what it could not do no longer kept' );
+	assert.deepEqual( [ a.wake.mind, a.wake.thinking, a.wake.minded, a.wake.settled, a.wake.failures ], [ [ 'spoken-to' ], [], undefined, undefined, 0 ], 'the reasons to think the player\'s words and its own wish, no failure counted' );
+	assert.deepEqual( migrate( structuredClone( old ), 37, 38 ).things.find( ( x ) => x.id === who.id ).state.recent, [ { event: { kind: 'meant', tick, who: who.id, words: 'Hello' } }, { event: { kind: 'said', tick, who: other.id, words: 'Hi' } }, { event: { kind: 'finished', tick, who: who.id, does: 'goto', args: { place: 'chest1' }, outcome: 'done', since: tick } } ], 'its own words what it meant, a step its start, no counts' );
+	assert.deepEqual( a.recent, [ { event: { kind: 'finished', tick, who: who.id, does: 'goto', args: { place: 'chest1' }, outcome: 'done', since: tick } } ], 'and on to today\'s, the words said and heard no longer kept' );
+	const back = new Session( input, new StandInAgent() ), read = back.read( JSON.stringify( old ) );
+	assert.ok( read.sim, 'it loads' );
+	back.install( read.sim, read.record );
+	read.sim.step( 600 );
+	assert.ok( read.sim.state.villagers.every( ( v ) => v.mind.plan === '' ), 'and plays on' );
+	const idle = inspectSave( JSON.stringify( old ), { chain: { ...MIGRATIONS, 37: ( save ) => save }, knows: knowsThing } );
+	assert.ok( idle.kind !== 'readable' || JSON.stringify( people( idle.save )[ 0 ] ) !== JSON.stringify( people( carried.save )[ 0 ] ), 'a step that leaves the plan as it was is caught' );
+	console.log( 'steps: a save of 37 carried without its plan, what it was doing kept only where the body does it' );
+
+}
+
+// 38 to 39: words are written in chats, not said aloud. A save of 38 is today's with no chats and no
+// island's name, each islander saying a line with another waiting, its recent events holding words
+// heard, said and meant (heard ones unread) and an intent planned without its words, its mind
+// waiting without the roll that orders it. The chat of everyone comes out empty, named 蓬莱, the
+// lines and the words gone, the rest as it was; it loads and plays on.
+{
+
+	const session = new Session( input, new StandInAgent() );
+	session.install( newGame( input, { seed: 37 } ) );
+	session.advance( HOUR / 60, 24 * 60 );
+	const today = JSON.parse( session.save( VERSION ) ), old = structuredClone( today ), [ who, other ] = people( old );
+	const tick = old.systems.clock.tick;
+	delete old.systems.chat;
+	delete old.systems.names.island;
+	for ( const { state } of people( old ) ) {
+
+	state.speech = { until: tick + 5, waiting: [ { words: 'and then', to: 'player' } ] };
+	delete state.wake.since;
+
+	}
+	const kept = who.state.recent.length;
+	who.state.recent.push( { event: { kind: 'said', tick, who: other.id, words: 'Hi', to: [ who.id ] }, unread: true }, { event: { kind: 'meant', tick, who: who.id, words: 'Hello' } }, { event: { kind: 'planned', tick, who: who.id } } );
+	old.format = 38;
+	const carried = inspectSave( JSON.stringify( old ) );
+	assert.deepEqual( [ carried.kind, carried.from ], [ 'readable', 38 ], 'a save of 38 is carried to the current format' );
+	assert.deepEqual( [ carried.save.systems.chat, carried.save.systems.names ], [ newChats(), today.systems.names ], 'the chat of everyone empty, named after the island as a new game names it' );
+	const [ a, b ] = people( carried.save ).map( ( x ) => x.state );
+	assert.ok( ! ( 'speech' in a ) && ! ( 'speech' in b ), 'the lines being said and waiting gone' );
+	assert.deepEqual( a.recent.slice( kept ), [ { event: { kind: 'planned', tick, who: who.id, text: '' } } ], 'the words heard and meant gone, an intent planned without its words' );
+	assert.deepEqual( [ 'sure' in a.wake, a.wake.since ], [ false, 0 ], 'the minds waiting in the order of the roll' );
+	assert.deepEqual( lost( today, carried.save ).filter( ( path ) => ! /^\/systems\/chat\//.test( path ) ), [], 'the rest as it was' );
+	const back = new Session( input, new StandInAgent() ), read = back.read( JSON.stringify( old ) );
+	assert.ok( read.sim, 'it loads' );
+	back.install( read.sim, read.record );
+	assert.equal( read.sim.villager( who.id ).chat, undefined, 'and gone again with the chats (40 to 41)' );
+	back.advance( 2 * HOUR / 60, 24 * 60 );
+	assert.equal( inspectSave( back.save( VERSION ) ).kind, 'readable', 'and plays on, saved as today\'s' );
+	const idle = inspectSave( JSON.stringify( old ), { chain: { ...MIGRATIONS, 38: ( save ) => save }, knows: knowsThing } );
+	assert.equal( idle.kind, 'unreadable', 'a step that leaves it as it was is caught' );
+	console.log( 'steps: a save of 38 carried with an empty chat of everyone named after the island, the lines and words gone' );
+
+}
+
+// 39 to 40 and 41 to 42: a mind once kept three documents, an intent, a pool of actions some of
+// them off, and from 40 a diary and notes. A save of 41 is today's with those in place of what a
+// mind keeps now, with what each of the tools that are gone left in an islander's recent events and
+// in the record. What it wrote of itself becomes sentences, its aim its dream, its intent its plan;
+// what those tools left goes, and a thought has no news in it. A diary and notes with something in
+// them become the days it no longer remembers as they happened (42 to 43): what the diary had summed
+// up, its entries, what it noted of each by name, the dead's too, with the days they are of. A save
+// of 39 has no diary and no notes, and comes out with neither.
+{
+
+	const session = new Session( input, new StandInAgent() );
+	session.install( newGame( input, { seed: 41 } ) );
+	session.advance( HOUR / 60, 24 * 60 );
+	const today = JSON.parse( session.save( VERSION ) ), old = structuredClone( today ), [ who, other ] = people( old ), tick = old.systems.clock.tick;
+	const diary = { earlier: '', entries: [ { tick, text: '今天很平静。' } ] }, notes = { player: { text: '说话算数。', tick } };
+	who.state.mind = { model: '', documents: { self: '我怕黑。\n\n我喜欢海。', origin: '我从海上来。', aim: ' 去看看海那边。 ' }, intent: '先去捡树枝。', disabled: [ 'shrub' ], diary, notes };
+	for ( const { id, state } of people( old ) ) if ( id !== who.id ) state.mind = { model: 'm', documents: { self: '', origin: '', aim: '' }, intent: '', disabled: [], diary: { earlier: '', entries: [] }, notes: {} };
+	const kept = who.state.recent.length, event = ( kind, more = {} ) => ( { event: { kind, tick, who: who.id, ...more } } );
+	who.state.recent.push( event( 'thought' ), event( 'wrote', { document: 'self' } ), event( 'pooled', { rows: [ 'self' ], on: false } ), event( 'misnamed', { rows: [ 'x' ], on: false } ), event( 'jotted', { text: 'x' } ), event( 'merged', { through: 1 } ), event( 'noted', { about: 'player' } ), event( 'unnoted', { about: 'x' } ), event( 'reacted', { to: 'player', n: 1, reaction: 'nod', heard: [] } ), event( 'overran', { document: 'self' } ), event( 'overran', { memory: 'diary', room: 1, size: 2 } ), event( 'overran' ), event( 'unsaid', { words: '有人吗', to: [], all: true } ), event( 'unsaid', { words: '喂', to: [ other.id ] } ), event( 'planned', { text: '先去捡树枝。' } ) );
+	const entries = old.record.entries.length;
+	for ( const kind of [ 'reacted', 'jotted', 'merged', 'noted', 'wrote', 'pooled', 'planned' ] ) old.record.entries.push( { kind, tick, who: who.id, text: 'x' } );
+	old.format = 41;
+	const carried = inspectSave( JSON.stringify( old ) );
+	assert.deepEqual( [ carried.kind, carried.from ], [ 'readable', 41 ], 'a save of 41 is carried to the current format' );
+	const [ a, b ] = people( carried.save ).map( ( x ) => x.state );
+	assert.deepEqual( a.mind, { model: '', self: [ '我怕黑。', '我喜欢海。', '我从海上来。' ], earlier: { text: '今天很平静。岛主：说话算数。', from: 1, to: 1 }, dream: '去看看海那边。', plan: '先去捡树枝。' }, 'what it wrote of itself its sentences, its aim its dream, its intent its plan, its diary and notes its days grown old' );
+	assert.deepEqual( b.mind, { model: 'm', self: [], earlier: null, dream: '', plan: '' }, 'a mind that wrote nothing keeps nothing' );
+	assert.deepEqual( a.recent.slice( kept ), [ event( 'thought', { unread: 0 } ), event( 'overran' ), event( 'unsaid', { words: '喂', to: [ other.id ] } ), event( 'planned', { text: '先去捡树枝。' } ) ], 'what the tools that are gone left goes from what it remembers' );
+	assert.deepEqual( carried.save.record.entries.slice( entries ).map( ( e ) => e.kind ), [ 'planned' ], 'and from the record' );
+	assert.deepEqual( lost( today, carried.save ).filter( ( path ) => ! /\/mind\//.test( path ) ), [], 'the rest as it was' );
+	assert.deepEqual( a.recent.slice( 0, kept ), who.state.recent.slice( 0, kept ), 'what it remembers else' );
+	const back = new Session( input, new StandInAgent() ), read = back.read( JSON.stringify( old ) );
+	assert.ok( read.sim, 'it loads' );
+	back.install( read.sim, read.record );
+	back.advance( HOUR / 60, 24 * 60 );
+	const again = inspectSave( back.save( VERSION ) );
+	assert.equal( again.kind, 'readable', 'and plays on, saved as today\'s' );
+	assert.deepEqual( people( again.save )[ 0 ].state.mind.earlier, a.mind.earlier, 'the days grown old as they were' );
+	const idle = inspectSave( JSON.stringify( old ), { chain: { ...MIGRATIONS, 41: ( save ) => save }, knows: knowsThing } );
+	assert.ok( idle.kind !== 'readable' || people( idle.save )[ 0 ].state.mind.self === undefined, 'a step that leaves it as it was is caught' );
+	// from 42: an English game's, a diary summed up once and written over days, notes on one who died;
+	// a diary alone, begun on a later day
+	const at42 = structuredClone( today ), [ ash, bo ] = people( at42 ), day = ( n ) => ( n - 1 ) * 24 * HOUR;
+	at42.systems.language = { ...at42.systems.language, tag: 'en' };
+	at42.systems.life.dead.push( { ...structuredClone( at42.systems.life.dead[ 0 ] ?? {} ), id: 'v9', name: 'Cleo' } );
+	delete ash.state.mind.earlier;
+	delete bo.state.mind.earlier;
+	Object.assign( ash.state.mind, { diary: { earlier: 'We came here', merged: day( 2 ), entries: [ { tick: day( 3 ), text: 'Cold night.' } ] }, notes: { v9: { text: ' Kind. ', tick: day( 5 ) }, v77: { text: 'Who?', tick: day( 8 ) } } } );
+	Object.assign( bo.state.mind, { diary: { earlier: '', entries: [ { tick: day( 3 ), text: 'Rested.' }, { tick: day( 4 ), text: '' } ] } } );
+	at42.systems.life.dead.push( null );
+	// (a diary summed up alone, up to the day it was)
+	Object.assign( people( at42 )[ 2 ].state.mind, { diary: { earlier: 'Busy days.', merged: day( 9 ), entries: [] } } );
+	delete people( at42 )[ 2 ].state.mind.earlier;
+	const after = people( migrate( at42, 42, 43 ) ).map( ( x ) => x.state.mind );
+	assert.deepEqual( after.slice( 0, 3 ).map( ( x ) => x.earlier ), [ { text: 'We came here. Cold night. Cleo: Kind.', from: 1, to: 5 }, { text: 'Rested.', from: 3, to: 3 }, { text: 'Busy days.', from: 1, to: 9 } ], 'the diary and the notes one text, with the days they are of' );
+	assert.ok( after.every( ( x ) => ! ( 'diary' in x ) && ! ( 'notes' in x ) ) && after.slice( 3 ).every( ( x ) => x.earlier === null ), 'and gone themselves; a mind that had neither has nothing told' );
+	const unread = inspectSave( JSON.stringify( old ), { chain: { ...MIGRATIONS, 42: ( save ) => save }, knows: knowsThing } );
+	assert.ok( unread.kind !== 'readable' || people( unread.save )[ 0 ].state.mind.earlier === undefined, 'a step from 42 that leaves it as it was is caught' );
+	// from 39
+	for ( const { state } of people( old ) ) {
+
+		delete state.mind.diary;
+		delete state.mind.notes;
+
+	}
+	other.state.mind.intent = '歇着。';
+	old.format = 39;
+	const at40 = migrate( structuredClone( old ), 39, 40 );
+	assert.deepEqual( people( at40 ).map( ( x ) => [ x.state.mind.diary, x.state.mind.notes ] ), people( old ).map( () => [ { earlier: '', entries: [] }, {} ] ), 'a step from 39: an empty diary and no notes' );
+	const from39 = inspectSave( JSON.stringify( old ) );
+	assert.deepEqual( [ from39.kind, people( from39.save )[ 1 ].state.mind ], [ 'readable', { model: 'm', self: [], earlier: null, dream: '', plan: '歇着。' } ], 'a save of 39 is carried to the current format, with neither' );
+	console.log( 'steps: saves of 39, 41 and 42 carried with what each mind wrote as its sentences, its dream, its plan and its days grown old' );
+
+}
+
+// 40 to 41: words are said out loud, not written in chats. A save of 40 is today's with the chats
+// (the chat of everyone and one of the player's with an islander, three messages, and three of the
+// player's held: to that islander in their chat, to everyone, a nudge naming another), how far each
+// islander read them, and in the first islander's recent events the messages of its chat with the
+// player and a reaction there. The chats and the reading go, the count of lines goes on from the
+// messages', the words held are kept to those they were for, the messages of its own chat become
+// words between the two, the reaction goes, the rest as it was; it loads and plays on.
+{
+
+	const session = new Session( input, new StandInAgent() );
+	session.install( newGame( input, { seed: 43 } ) );
+	session.advance( HOUR / 60, 24 * 60 );
+	const today = JSON.parse( session.save( VERSION ) ), old = structuredClone( today ), [ who, other ] = people( old );
+	const tick = old.systems.clock.tick, direct = `player:${ who.id }`;
+	old.systems.chat = {
+		count: 3, quiet: 100,
+		groups: [ { id: 'island', members: 'all', dropped: 0, messages: [ { n: 1, group: 'island', tick, from: other.id, words: 'hello' } ] }, { id: direct, members: [ 'player', who.id ], dropped: 0, messages: [ { n: 2, group: direct, tick, from: 'player', words: 'hi' }, { n: 3, group: direct, tick, from: who.id, words: 'yes' } ] } ],
+		held: [ { n: 4, group: direct, tick, from: 'player', words: 'come' }, { n: 5, group: 'island', tick, from: 'player', words: 'all of you', at: 'all' }, { n: 6, group: 'island', tick, from: 'player', at: [ other.id ] } ],
+	};
+	for ( const { state } of people( old ) ) state.chat = { read: { island: 1 } };
+	const kept = who.state.recent.length;
+	who.state.recent.push( { event: { kind: 'said', tick, who: 'player', group: direct, n: 2, words: 'hi' } }, { event: { kind: 'said', tick, who: who.id, group: direct, n: 3, words: 'yes' } }, { event: { kind: 'reacted', tick, who: 'player', group: direct, n: 7, to: 3, reaction: 'like' } } );
+	old.format = 40;
+	const carried = inspectSave( JSON.stringify( old ) );
+	assert.deepEqual( [ carried.kind, carried.from ], [ 'readable', 40 ], 'a save of 40 is carried to the current format' );
+	assert.deepEqual( carried.save.systems.chat, { count: 3, held: [ { tick, to: [ who.id ], words: 'come' }, { tick, to: 'all', words: 'all of you' }, { tick, to: [ other.id ] } ], quiet: 100 }, 'the chats gone, the count going on, the words held kept to those they were for' );
+	const [ a, b ] = people( carried.save ).map( ( x ) => x.state );
+	assert.ok( ! ( 'chat' in a ) && ! ( 'chat' in b ), 'how far each read gone' );
+	assert.deepEqual( a.recent.slice( kept ), [ { event: { kind: 'said', tick, who: 'player', n: 2, words: 'hi', to: [ who.id ], heard: [ who.id ] } }, { event: { kind: 'said', tick, who: who.id, n: 3, words: 'yes', to: [ 'player' ], heard: [] } } ], 'its chat with the player words between the two, the reaction gone' );
+	assert.deepEqual( lost( today, carried.save ).filter( ( path ) => ! /^\/systems\/chat\//.test( path ) ), [], 'the rest as it was' );
+	const back = new Session( input, new StandInAgent() ), read = back.read( JSON.stringify( old ) );
+	assert.ok( read.sim, 'it loads' );
+	back.install( read.sim, read.record );
+	back.advance( HOUR / 60, 24 * 60 );
+	assert.equal( inspectSave( back.save( VERSION ) ).kind, 'readable', 'and plays on, saved as today\'s' );
+	const idle = inspectSave( JSON.stringify( old ), { chain: { ...MIGRATIONS, 40: ( save ) => save }, knows: knowsThing } );
+	assert.equal( idle.kind, 'unreadable', 'a step that leaves it as it was is caught' );
+	console.log( 'steps: a save of 40 carried without its chats, the player\'s words held and its own chat kept as words said' );
+
+}
+
+// 43 to 44: a building's work is heavy work and fine work. A save of 43 holds one number for each
+// building: one of each kind built, one half built and one only placed. The step shares the number as
+// the kind's work is shared, so the built is built, the half built half built in both parts, and the
+// sum is what it was; the rest as it was; it loads, and the half built are built as it plays on.
+{
+
+	const session = new Session( input, new StandInAgent() );
+	const sim = newGame( input, { seed: 47 } );
+	session.install( sim );
+	// (what each kind's work was as the format changed, kept here as the step keeps it)
+	const works = { bed: { heavy: 3600, fine: 7200 }, chest: { heavy: 1800, fine: 1800 }, campfire: { heavy: 720, fine: 180 } };
+	const sites = Object.entries( works ).flatMap( ( [ kind, work ] ) => [ 1, 0.5, 0 ].map( ( done ) => {
+
+		const { id } = placeFirst( sim, kind ), b = sim.state.buildings.find( ( x ) => x.id === id );
+		if ( done === 0.5 ) supply( sim, id );
+		b.worked = { heavy: work.heavy * done, fine: work.fine * done };
+		return { id, done, worked: { ...b.worked } };
+
+	} ) );
+	const today = from44( JSON.parse( session.save( VERSION ) ) ), old = JSON.stringify( { ...as43( structuredClone( today ) ), format: 43 } );
+	const wrong = ( chain ) => {
+
+		const carried = inspectSave( old, { chain, knows: knowsThing } );
+		if ( carried.kind !== 'readable' ) return 'it is not read';
+		const worked = ( id ) => carried.save.things.find( ( t ) => t.id === id ).state.worked;
+		for ( const site of sites ) if ( JSON.stringify( worked( site.id ) ) !== JSON.stringify( site.worked ) ) return `${ site.id }, ${ site.done } built, holds ${ JSON.stringify( worked( site.id ) ) }`;
+		return JSON.stringify( carried.save ) === JSON.stringify( today ) ? null : 'the rest is not as it was';
+
+	};
+	assert.equal( wrong( MIGRATIONS ), null, 'a save of 43 is carried to the current format, its work shared as each kind\'s is' );
+	const damaged = JSON.parse( old ), first = damaged.things.find( ( t ) => t.id === sites[ 0 ].id );
+	first.state.worked = null;
+	assert.deepEqual( inspectSave( JSON.stringify( damaged ), { chain: MIGRATIONS, knows: knowsThing } ).save.things.find( ( t ) => t.id === first.id ).state.worked, { heavy: 0, fine: 0 }, 'work that is no number is none done' );
+	const read = new Session( input, new StandInAgent() ).read( old ), left = sites.filter( ( s ) => s.done === 0.5 );
+	const state = ( id ) => read.sim.state.buildings.find( ( b ) => b.id === id );
+	assert.deepEqual( sites.map( ( { id } ) => isBuilt( state( id ) ) ), sites.map( ( s ) => s.done === 1 ), 'the built are built, and no other' );
+	const back = new Session( input, new StandInAgent() );
+	back.install( read.sim, read.record );
+	back.advance( SECONDS_PER_GAME_DAY / 60, 24 * 60 );
+	assert.ok( left.every( ( { id } ) => isBuilt( back.sim.state.buildings.find( ( b ) => b.id === id ) ) ), 'the half built are built as it plays on' );
+	const faults = [
+		[ 'a chain whose step leaves it as it was', wrong( { ...MIGRATIONS, 43: ( save ) => save } ), /holds \d+/ ],
+		[ 'a step that calls it all heavy work', wrong( { ...MIGRATIONS, 43: ( save ) => {
+
+			for ( const { state: s } of save.things ) if ( typeof s.worked === 'number' ) s.worked = { heavy: s.worked, fine: 0 };
+			return save;
+
+		} } ), /bed1, 1 built/ ],
+	];
+	for ( const [ fault, why, expected ] of faults ) assert.match( String( why ), expected, `the step from 43 checked with ${ fault } fails for it` );
+	console.log( `steps: a save of 43 carried with its ${ sites.length } buildings' work in two parts, the half built finished as it plays on; planted faults fail it` );
+
+}
+
+// 44 to 45: an islander knows the names it has heard. In a save of 44 everyone knew everyone, so the
+// step has each know every other, the dead too, and the dead keep the look they had; the rest as it
+// was; it loads, all of them are read by name, and someone who comes after is not.
+{
+
+	const session = new Session( input, new StandInAgent() );
+	const sim = newGame( input, { seed: 53, bodies: [ {}, {}, {}, {} ] } );
+	session.install( sim );
+	const gone = sim.state.villagers[ 1 ];
+	Object.assign( gone, { health: 0.01, needs: { ...gone.needs, hydration: 0 } } );
+	for ( let t = 0; t < 2 * HOUR && sim.state.systems.life.dead.length === 0; t ++ ) session.advance( 1 / 60, 24 * 60 );
+	assert.deepEqual( sim.state.systems.life.dead.map( ( d ) => [ d.id, d.look ] ), [ [ gone.id, gone.look ] ], 'one dies, and keeps its look' );
+	const now = JSON.parse( session.save( VERSION ) ), today = from44( structuredClone( now ) ), old = JSON.stringify( { ...as44( structuredClone( now ) ), format: 44 } );
+	assert.ok( ! old.includes( 'knownNames' ) && now.things.some( ( t ) => t.state.knownNames?.length === 0 ), 'a save of 44 holds no names known, and in today\'s game nobody knows one by itself' );
+	const wrong = ( chain ) => {
+
+		const carried = inspectSave( old, { chain, knows: knowsThing } );
+		if ( carried.kind !== 'readable' ) return 'it is not read';
+		for ( const { id, state } of people( carried.save ) ) if ( state.knownNames?.length !== 3 || state.knownNames.includes( id ) ) return `${ id } knows ${ state.knownNames }`;
+		if ( carried.save.systems.life.dead[ 0 ].look !== gone.look ) return 'the dead has another look';
+		return isDeepStrictEqual( carried.save, today ) ? null : 'the rest is not as it was';
+
+	};
+	assert.equal( wrong( MIGRATIONS ), null, 'a save of 44 is carried to the current format, everyone known to everyone by name' );
+	const back = new Session( input, new StandInAgent() ), read = back.read( old );
+	back.install( read.sim, read.record );
+	const roll = [ ...back.sim.state.villagers ], names = Object.fromEntries( [ ...roll, gone ].map( ( v ) => [ v.id, v.name ] ) );
+	for ( const v of roll ) assert.deepEqual( perceive( back.sim, v ).names, names, `${ v.id } reads everyone by name, the dead too` );
+	const late = back.sim.addIslander();
+	assert.ok( roll.every( ( v ) => ! ( late in perceive( back.sim, v ).names ) ), 'and not someone who comes after' );
+	back.advance( 2 * HOUR / 60, 24 * 60 );
+	assert.equal( inspectSave( back.save( VERSION ) ).kind, 'readable', 'it plays on, saved as today\'s' );
+	const faults = [
+		[ 'a chain without the step', wrong( { ...MIGRATIONS, 44: undefined } ), /not read/ ],
+		[ 'a step that leaves it as it was', wrong( { ...MIGRATIONS, 44: ( save ) => save } ), /knows undefined/ ],
+		[ 'a step that forgets the dead', wrong( { ...MIGRATIONS, 44: ( save ) => {
+
+			const all = people( save ).map( ( one ) => one.id );
+			for ( const { id, state } of people( save ) ) state.knownNames = all.filter( ( other ) => other !== id );
+			return save;
+
+		} } ), /knows v\d,v\d$/ ],
+		[ 'a step that gives the dead one look', wrong( { ...MIGRATIONS, 44: ( save ) => {
+
+			MIGRATIONS[ 44 ]( save ).systems.life.dead[ 0 ].look = 0;
+			return save;
+
+		} } ), /another look/ ],
+	];
+	for ( const [ fault, why, expected ] of faults ) assert.match( String( why ), expected, `the step from 44 checked with ${ fault } fails for it` );
+	console.log( 'steps: a save of 44 carried with everyone known to everyone by name, the dead too, someone who comes after not; planted faults fail it' );
 
 }
 

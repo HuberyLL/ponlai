@@ -2,8 +2,7 @@ import * as THREE from 'three/webgpu';
 import 'lxgw-wenkai-gb-web/lxgwwenkaigb-regular/result.css';
 import '@fontsource/ma-shan-zheng/400.css';
 import './ui.css';
-import type { Copies } from '../../island/index.ts';
-import type { Resource } from '../../island/land.ts';
+import type { ResourcePointing } from '../../island/index.ts';
 import type { Game } from '../Game.ts';
 import { BlueprintPlacement } from '../Placement.ts';
 import { BuildBar } from './BuildBar.ts';
@@ -12,11 +11,13 @@ import { cardContent } from './CardContent.ts';
 import { BUILDINGS, rosterTimes } from './data/buildings.ts';
 import { dayName } from './data/record.ts';
 import { el, flag } from './dom.ts';
-import { Events } from './Events.ts';
 import { Explain } from './Explain.ts';
 import { Flight } from './Flight.ts';
 import { Focus, type Subject } from './Focus.ts';
 import { Hint } from './Hint.ts';
+import { Marks } from './Marks.ts';
+import { MindsDown } from './MindsDown.ts';
+import { Outages } from './Outages.ts';
 import { setInkUnit } from './InkPath.ts';
 import type { KeyAction } from '../settings/PlayerSettings.ts';
 import { locale, onLanguage, t } from './i18n/i18n.ts';
@@ -25,6 +26,7 @@ import { People } from './People.ts';
 import { Record } from './Record.ts';
 import { UiShared } from './Shared.ts';
 import { SpeakBar } from './SpeakBar.ts';
+import { TalkLog } from './TalkLog.ts';
 import { TopRow } from './TopRow.ts';
 import { tones } from './Veil.ts';
 
@@ -39,17 +41,21 @@ import { tones } from './Veil.ts';
 //   Focus.ts       what the pointer is on and what is selected, and the light on it; Hint.ts, its
 //                  name beside the pointer
 //   Card.ts        the information card that stands beside what is selected (CardContent.ts: what
-//                  it says; Body.ts: an islander's readings)
+//                  it says and the actions on it; Body.ts: an islander's readings)
+//   Marks.ts       the player's marks, an icon standing over each thing marked to be taken
+//   Outages.ts     a quiet icon over a building out of what it runs on (a campfire out of fuel)
 //   Explain.ts     the explanation of whatever the pointer rests on, in every part
-//   Events.ts      what happened, down the right edge, a click taking the camera there (Flight.ts)
-//   People.ts      the islanders' marks: alerts, thinking, speech
-//   SpeakBar.ts    talking to the islanders, and the words flying to them
+//   People.ts      the islanders' marks: alerts, speech and its flight to whom it was said to, thoughts
+//   TalkLog.ts     近事: what was said today and the islanders' plans, in a corner, to read back
+//   SpeakBar.ts    说话: talking to the islanders, and the words flying to them (WordFlight.ts)
+//   MindsDown.ts   the line that says the islanders' minds cannot be reached, the game waiting
 // What the player reads stays on the screen; what belongs to the islanders' world (the card, the
 // words over a head, the words in flight) stands in it, laid into the scene through the camera
 // (Space.ts; docs/design/ui.md, Screen and world).
 //   BuildBar.ts    the build bar, which hands a building the simulation knows to the placement in
 //                  the scene (../Placement.ts)
-//   Record.ts      沧海录, the record, over the dimmed and stopped world
+//   Record.ts      日志, the record, over the dimmed and stopped world (PersonBody.ts and
+//                  MindPages.ts: who an islander is and what their mind keeps)
 // Every list they show is data in ./data (the buildings, the resources, the weather kinds, the
 // record's kinds of entry, the words for the simulation's states), each with placeholder rows that
 // cover every state, their words in the catalogue by the rows' ids; the icons are Icons.ts, the
@@ -81,9 +87,8 @@ export interface UiContext {
 	scene: THREE.Scene;
 	/** a change of the scene for the temporal anti-aliasing (the game's scene events, Game.ts) */
 	sceneEvent( reason: 'game input' ): void;
-	/** what the highlight draws of a resource of the island, and the box it stands in (Game.ts GameContext) */
-	resourceCopies( resource: Resource ): Copies | null;
-	resourceBox( resource: Resource ): THREE.Box3;
+	/** what the pointer meets of the island's resources, and what the highlight draws (Game.ts GameContext) */
+	pointing: ResourcePointing;
 }
 
 const _box = new THREE.Box3(), _size = new THREE.Vector3();
@@ -110,12 +115,16 @@ export class GameUi {
 	private readonly placement: BlueprintPlacement;
 	/** what the player points at and has selected, and its highlight */
 	readonly focus: Focus;
-	/** the camera's flight to what an event is about */
+	/** the camera's flight to what a row of 近事 is about */
 	readonly flight: Flight;
 	readonly cards: Cards;
+	private readonly cardsRoot: HTMLElement;
 	private readonly explain: Explain;
 	private readonly hint: Hint;
-	private readonly events: Events;
+	private readonly talkLog: TalkLog;
+	private readonly marks: Marks;
+	private readonly outages: Outages;
+	private readonly mindsDown: MindsDown;
 	// the subjects the cards show, the one closing too
 	private readonly subjects = new Map<string, Subject>();
 	private readonly feet = new Map<string, Foot>();
@@ -129,7 +138,7 @@ export class GameUi {
 		root.lang = locale;
 		tones( root );
 		const edges = el( 'div', 'pl-edges', root );
-		for ( const part of [ 'top', 'sky', 'record', 'speak', 'mallet' ] ) el( 'div', `pl-veil edge ${ part }`, edges );
+		for ( const part of [ 'top', 'sky', 'record', 'speak', 'mallet', 'talk' ] ) el( 'div', `pl-veil edge ${ part }`, edges );
 		this.recolour();
 		// (the scale first: the parts' inked strokes draw for it as they are built)
 		this.rescale();
@@ -139,11 +148,16 @@ export class GameUi {
 		this.focus = new Focus( shared, context );
 		this.flight = new Flight( context.camera, context.canvas );
 		this.explain = new Explain( root, shared );
+		// (the marks under the words beside the pointer and the cards)
+		this.marks = new Marks( root, shared, this.focus, this.people.space );
+		this.outages = new Outages( root, shared, this.focus, this.people.space );
 		this.hint = new Hint( root, shared, this.focus, this.people.space );
-		this.cards = new Cards( el( 'div', 'pl-cards', root ), context.canvas, this.people.space, this.explain, ( id ) => this.record.setOpen( true, id ) );
+		const cards = this.cardsRoot = el( 'div', 'pl-cards', root );
+		this.cards = new Cards( cards, context.canvas, this.people.space, this.explain, ( id ) => this.record.setOpen( true, id ) );
 		const hud = el( 'div', 'pl-hud', root );
 		this.top = new TopRow( hud, shared, () => this.record.setOpen( true ) );
-		this.events = new Events( hud, shared, this.focus, this.flight );
+		this.mindsDown = new MindsDown( hud, game );
+		this.talkLog = new TalkLog( hud, shared, this.focus, this.flight );
 		const flights = el( 'div', 'pl-flights', root );
 		this.speak = new SpeakBar( root, flights, shared, this.people );
 		this.placement = new BlueprintPlacement( game, context );
@@ -216,8 +230,10 @@ export class GameUi {
 	reset(): void {
 
 		this.focus.reset();
-		this.events.reset();
+		this.talkLog.reset();
 		this.people.reset();
+		this.marks.reset();
+		this.outages.reset();
 		this.speak.reset();
 		this.build.reset();
 		this.record.reset();
@@ -228,6 +244,9 @@ export class GameUi {
 	/** Per frame, after the simulation advanced and the record noted it. */
 	update(): void {
 
+		// what words over heads keep clear of, read before anything is written this frame (a read after a
+		// write lays the page out again)
+		if ( this.people.speaking ) this.shared.keepClear = this.keepClear();
 		this.rescale();
 		this.recolour();
 		// eslint-disable-next-line ponlai/scene-clock -- the interface's animations (the words melting, the speak bar) run in the player's time, as the wheel's repeat limit does: they go on while the scene is paused
@@ -236,12 +255,30 @@ export class GameUi {
 		this.flight.update( this.shared.now );
 		this.focus.update();
 		this.people.update();
+		this.marks.update( innerWidth / this.shared.k, innerHeight / this.shared.k );
+		this.outages.update( innerWidth / this.shared.k, innerHeight / this.shared.k );
 		this.read();
-		this.events.update();
+		this.talkLog.update();
 		this.top.update();
+		this.mindsDown.update();
 		this.build.update();
 		this.speak.update();
 		this.record.update();
+
+	}
+
+	// the top row's pieces (the clock, the forecast, the record's button), and the part of each card
+	// the pointer takes as the card's (interface px)
+	private keepClear(): UiShared[ 'keepClear' ] {
+
+		const k = this.shared.k, boxes: UiShared[ 'keepClear' ] = [];
+		for ( const piece of [ ...this.top.root.children, ...this.cardsRoot.querySelectorAll( '.pl-card:not( .closing ) > .hit' ) ] ) {
+
+			const r = piece.getBoundingClientRect();
+			if ( r.width > 0 && r.height > 0 ) boxes.push( { x0: r.left / k, x1: r.right / k, y0: r.top / k, y1: r.bottom / k } );
+
+		}
+		return boxes;
 
 	}
 
@@ -275,9 +312,10 @@ export class GameUi {
 			return this.shared.game.anchor( s.id, foot.at ) ? foot : null;
 
 		}
-		const box = this.focus.box( s, _box );
+		// (a patch's: at the clump pointed at, where the player looks, while it stands)
+		const r = s.resource, box = ( r && this.focus.standing( r.id ) ) ?? this.focus.box( s, _box );
 		if ( ! box ) return null;
-		const r = s.resource, size = box.getSize( _size );
+		const size = box.getSize( _size );
 		if ( r ) foot.at.set( r.x, this.shared.game.sim.grid.height( r.x, r.z ), r.z );
 		else foot.at.set( ( box.min.x + box.max.x ) / 2, box.min.y, ( box.min.z + box.max.z ) / 2 );
 		foot.beside = Math.min( Math.max( size.x, size.z ) / 2 * ( r && r.kind !== 'stone' ? 0.8 : 1 ), 3 );
@@ -378,7 +416,7 @@ export class GameUi {
 			this.resetView();
 			take();
 
-		} else if ( e.key === 'Escape' && this.focus.selected !== null ) {
+		} else if ( e.key === 'Escape' && ( this.focus.selected !== null || this.shared.listeners.length > 0 ) ) {
 
 			this.focus.select( null );
 			take();

@@ -264,6 +264,9 @@ export interface QualityProfile {
 	swimmerShadows: boolean;
 	// applied to: weather/Rain.ts `setQuality` (the drops drawn)
 	rainDrops: number;
+	// the samples along each ray through a campfire's box
+	// applied to: fire/Campfires.ts `setSteps`
+	campfireSteps: number;
 	// the lens's effects: the bloom, the sun's and the moon's flare (which shows only through the
 	// bloom) and the vignette; the depth of field and the motion blur (0 off, 1 on, 2 high), the film
 	// grain (0 off to 3 high) and the chromatic aberration (post/LensEffects.ts `LENS`), off on every
@@ -286,6 +289,7 @@ export type RuntimeParts = Readonly<Record<string, readonly string[]>>;
 export const RUNTIME_PARTS = {
 	sky: [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows', 'environmentEvery', 'environmentSource' ],
 	rainDrops: [ 'rainDrops' ],
+	campfires: [ 'campfireSteps' ],
 	rainShading: [ 'rainShading' ],
 	sharpening: [ 'sharpening' ],
 	effects: [ 'effects' ],
@@ -373,6 +377,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		refractedSun: { interval: 0.05, angleGate: 0.02 },
 		swimmerShadows: true,
 		rainDrops: 49152,
+		campfireSteps: 96,
 		effects: { ...LENS_DEFAULTS },
 	},
 	high: {
@@ -408,6 +413,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		refractedSun: { interval: 0.08, angleGate: 0.03 },
 		swimmerShadows: true,
 		rainDrops: 49152,
+		campfireSteps: 64,
 		effects: { ...LENS_DEFAULTS },
 	},
 	// Medium and low: each a step down every preset option takes (GraphicsOptions.ts `levels`),
@@ -451,6 +457,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		refractedSun: { interval: 0.12, angleGate: 0.05 },
 		swimmerShadows: true,
 		rainDrops: 32768,
+		campfireSteps: 48,
 		effects: { ...LENS_DEFAULTS },
 	},
 	low: {
@@ -493,6 +500,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		refractedSun: { interval: 0.2, angleGate: 0.1 },
 		swimmerShadows: false,
 		rainDrops: 16384,
+		campfireSteps: 32,
 		effects: { ...LENS_DEFAULTS },
 	},
 };

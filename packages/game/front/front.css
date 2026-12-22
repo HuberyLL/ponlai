@@ -137,10 +137,7 @@
 .pl-set-row:focus .pl-key.waits { color: var( --jin ); animation: pl-key-waits 1.2s ease-in-out infinite; }
 @keyframes pl-key-waits { 50% { opacity: 0.45; } }
 
-.pl-settings-foot { position: absolute; left: 110px; bottom: 36px; width: 1000px; display: flex; align-items: center; gap: 44px; font-size: 22px; }
-.pl-settings-hints { flex: 1; display: flex; gap: 26px; font-size: 15px; color: var( --cang ); letter-spacing: 0.06em; white-space: nowrap; }
-.pl-hint { display: flex; align-items: baseline; gap: 8px; }
-.pl-hint > .pl-hint-key { color: var( --gao ); opacity: 0.75; font-size: 15px; }
+.pl-settings-foot { position: absolute; left: 110px; bottom: 36px; width: 1000px; display: flex; justify-content: flex-end; align-items: center; gap: 44px; font-size: 22px; }
 .pl-settings-foot .pl-btn.text { letter-spacing: 0.12em; white-space: nowrap; }
 
 /* the create page: the settings' form, with two rows under its heading and the foot beneath them */
@@ -149,15 +146,17 @@
 .pl-create-list { position: absolute; left: 88px; top: 262px; width: min( 782px, calc( 100% - 128px ) ); display: flex; flex-direction: column; gap: 8px; }
 .pl-create .pl-set-row { height: 56px; }
 .pl-create .pl-set-control { flex: 0 1 372px; min-width: 0; }
-.pl-create-foot { top: 420px; bottom: auto; width: min( 760px, calc( 100% - 150px ) ); }
+.pl-create-foot { top: calc( 318px + var( --rows, 2 ) * 64px ); bottom: auto; width: min( 760px, calc( 100% - 150px ) ); }
+.pl-create-note { position: absolute; left: 112px; top: calc( 266px + var( --rows, 2 ) * 64px ); font-size: 18px; color: var( --cang ); text-shadow: var( --mist ); transition: color 0.16s ease; }
+.pl-create-note.trouble { color: var( --zhu ); }
 .pl-seed-control { cursor: text; }
 .pl-seed-field { width: 300px; min-width: 0; padding: 0 0 9px; border: 0; outline: none; background: none; color: var( --gao ); font: inherit; letter-spacing: 0.06em; text-align: center; text-shadow: var( --mist ); caret-color: var( --jingbai ); user-select: text; }
 .pl-seed-field::placeholder { color: var( --cang ); opacity: 1; }
 .pl-seed-line { position: absolute; left: 36px; bottom: 5px; width: 300px; height: 6px; color: var( --cang ); opacity: 0.5; overflow: visible; pointer-events: none; transition: color 0.16s ease, opacity 0.16s ease; }
-.pl-create-seed:focus-within::before { opacity: 1; }
-.pl-create-seed:focus-within .pl-set-mark { opacity: 1; transform: none; }
-.pl-create-seed:focus-within .pl-set-name { color: var( --jingbai ); }
-.pl-create-seed:focus-within .pl-seed-line { color: var( --jin ); opacity: 1; }
+.pl-create-field:focus-within::before { opacity: 1; }
+.pl-create-field:focus-within .pl-set-mark { opacity: 1; transform: none; }
+.pl-create-field:focus-within .pl-set-name { color: var( --jingbai ); }
+.pl-create-field:focus-within .pl-seed-line { color: var( --jin ); opacity: 1; }
 
 /* a question over the settings: words on a pool of mist */
 .pl-confirm { position: absolute; inset: 0; display: none; place-items: center; background: radial-gradient( ellipse 62% 56% at 50% 50%, rgba( 5, 15, 18, 0.94 ), rgba( 5, 15, 18, 0.86 ) 46%, rgba( 5, 15, 18, 0.5 ) 100% ); pointer-events: auto; }
@@ -176,7 +175,7 @@
 .pl-calibrate-words { font-size: 25px; line-height: 1.6; letter-spacing: 0.08em; text-align: center; text-shadow: var( --mist ); }
 .pl-calibrate-row { width: 660px; }
 
-/* the performance readout: bottom left in play, bottom right on the screens, whose hints are at the left */
+/* the performance readout: bottom left in play, bottom right on the screens, whose words are at the left */
 .pl-stats { position: fixed; left: calc( 18px * var( --k, 1 ) ); bottom: calc( 14px * var( --k, 1 ) ); z-index: 9; color: var( --gao ); font: calc( 16px * var( --k, 1 ) )/1.35 'Ponlai Brush', 'LXGW WenKai GB', serif; text-shadow: 0 1px 2px rgba( 15, 30, 33, 0.95 ), 0 0 6px rgba( 15, 30, 33, 0.6 ); pointer-events: none; }
 .pl-stats.right { left: auto; right: calc( 18px * var( --k, 1 ) ); text-align: right; }
 .pl-stats[hidden] { display: none; }

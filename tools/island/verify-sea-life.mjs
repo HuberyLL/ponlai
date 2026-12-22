@@ -96,6 +96,7 @@ import { SEA_LEVEL } from '../../packages/island/world/ChunkDerived.ts';
 import { LandLattice } from '../../packages/island/world/LandLattice.ts';
 import { beachShare } from '../../packages/island/world/Terrain.ts';
 import { simplifierReady } from '../../packages/island/world/IslandSimplify.ts';
+import { PLANTS } from '../../packages/island/world/IslandPlants.ts';
 import { refuseShaders, verifyCache } from './verify-cache.mjs';
 
 const SIZES = [ 'small', 'medium', 'large' ];
@@ -1420,7 +1421,7 @@ function crabRuns( make, span, levels, reef ) {
 		reef,
 		bankDens: a.dens.filter( ( d ) => d.under === 'bank' ).length,
 		trunks: a.land.trunks.length,
-		palms: a.land.palms.length,
+		palms: a.land.palms.filter( ( p ) => a.land.beachAt( p.x, p.z ) >= PLANTS.palms.beach ).length, // on a beach, not a coast's top
 		span,
 		samples, waded, lowest,
 		hitches: stutter.hitches,
@@ -1451,8 +1452,7 @@ function crabFailures( m ) {
 	if ( ! m.repeat ) out.push( 'two runs from the same start differ' );
 	if ( ! m.frameRate ) out.push( 'a run at uneven frames differs from one at 60 frames a second' );
 	if ( ! m.jump ) out.push( 'a scene jump differs from a fresh load at its time' );
-	// (a palm stands only on a beach, so a world with one has a beach for burrows)
-	if ( m.palms && ! m.burrows ) out.push( `the land has ${ m.palms } beach palms but no burrow` );
+	if ( m.palms && ! m.burrows ) out.push( `the land has ${ m.palms } palms on a beach but no burrow` );
 	if ( m.samples && m.waded > WADED * m.samples ) out.push( `${ m.waded } of ${ m.samples } crab-samples stand more than ${ WADE } m past their ground's edge, under the land's or over a lobster's depth (the lowest ${ m.lowest.toFixed( 2 ) } m)` );
 	for ( const doing of m.missing ) out.push( `no crab was seen ${ doing } in ${ m.span } s` );
 	if ( m.ghostScare !== 'ok' && m.ghostScare !== 'none' ) out.push( `a ghost crab ${ SCARE_GHOST } m from someone was still ${ m.ghostScare } after ${ GHOST_GONE } s` );

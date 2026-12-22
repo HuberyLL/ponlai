@@ -4,7 +4,8 @@
 	},
 	"list": {
 		"and": "、",
-		"then": "，"
+		"then": "，",
+		"stop": "。"
 	},
 	"top": {
 		"am": "上午",
@@ -24,50 +25,95 @@
 		"at": "{{hour}}时{{kind}}，{{air}}°"
 	},
 	"resource": {
-		"wood": "木",
-		"bamboo": "竹",
-		"stone": "石",
-		"leaf": "叶",
-		"fish": "鱼",
+		"log": "木头",
+		"culm": "竹竿",
+		"stone": "石头",
+		"leaf": "叶子",
+		"coconut": "椰子",
 		"water": "水",
-		"rope": "绳",
+		"rope": "绳子",
 		"clay": "陶土",
-		"shell": "贝",
-		"fruit": "果",
-		"salt": "盐"
+		"shell": "贝壳",
+		"fruit": "水果",
+		"salt": "盐",
+		"branch": "树枝"
 	},
 	"item": {
-		"fish": "鱼"
-	},
-	"unit": {
-		"fish": "条"
+		"stone": "石头",
+		"branch": "树枝",
+		"log": "木头",
+		"culm": "竹竿",
+		"coconut": "椰子"
 	},
 	"need": {
 		"satiety": "饱食",
 		"hydration": "水分",
 		"energy": "精力"
 	},
-	"place": {
-		"shore": "海边"
+	"supply": {
+		"fuel": {
+			"name": "柴火",
+			"feed": "添柴",
+			"marked": "等待添柴",
+			"by": "{{name}}正在添柴",
+			"running": "燃烧中",
+			"out": "已熄灭",
+			"left": "最多 {{most}}，还能烧{{time}}。",
+			"lasts": "添加到{{building}}里能烧{{time}}。"
+		}
 	},
 	"doing": {
 		"go": "前往{{place}}",
-		"goTo": "前往{{place}}处",
-		"wait": "休息中",
+		"goTo": "前往{{place}}",
+		"wait": "坐着",
 		"walk": "移动中",
 		"think": "思考中",
-		"idle": "空闲中",
+		"talk": "交谈中",
+		"idle": "空闲",
+		"woke": "刚醒来",
 		"do": {
-			"fish": "钓鱼中",
-			"build": "正在建造{{place}}",
-			"put": "正在向{{place}}存放物品",
-			"take": "正在从{{place}}取出物品",
-			"sleep": "睡眠中",
-			"follow": "正在跟随{{place}}"
+			"build": "建造{{place}}",
+			"put": "向{{place}}存入物品",
+			"take": "从{{place}}取出物品",
+			"sleep": "睡觉",
+			"follow": "跟随{{place}}",
+			"gather": "采集{{item}}",
+			"fell": "砍伐{{place}}",
+			"feed": "给{{place}}添柴"
 		}
 	},
+	"activity": {
+		"marked": "标记的{{place}}",
+		"approach": { "ground": "前往地上的{{item}}", "other": "前往{{place}}" },
+		"harvest": { "gather": "从{{place}}采集{{item}}", "fell": "砍伐{{place}}", "other": "从{{place}}获取{{item}}" },
+		"fuel": { "other": "用{{item}}给{{place}}添柴" },
+		"deposit": { "other": "把{{item}}存入{{place}}" },
+		"withdraw": { "other": "从{{place}}取出{{item}}" },
+		"lift": { "ground": "拾取地上的{{item}}" },
+		"deliver": { "other": "运送{{item}}到{{place}}工地" },
+		"construct": { "other": "建造{{place}}" },
+		"repose": { "other": "坐着" },
+		"doze": { "ground": "在地上睡觉", "other": "在{{place}}上睡觉" },
+		"trail": { "other": "跟随{{place}}" },
+		"hand": { "other": "把{{item}}交给{{place}}" },
+		"consume": { "drink": "饮用{{item}}", "eat": "食用{{item}}", "other": "使用{{item}}" },
+		"unload": { "other": "放下{{item}}" }
+	},
+	"minds": {
+		"down": "无法连接思考模型，岛民无法思考",
+		"waiting": "游戏已暂停，连接恢复后自动继续",
+		"limit": "思考模型的花费已达上限（{{limit}} 美元），岛民无法思考",
+		"waitingLimit": "游戏已暂停，重启服务器或调高上限后自动继续"
+	},
 	"speak": {
-		"title": "说话"
+		"title": "说话",
+		"asleep": "睡眠中"
+	},
+	"talk": {
+		"log": "近事",
+		"you": "你",
+		"to": "对{{names}}",
+		"more": "…"
 	},
 	"build": {
 		"title": "建造",
@@ -93,7 +139,6 @@
 		"sub": {
 			"home": "住",
 			"fire": "火",
-			"sea": "海",
 			"land": "地",
 			"stove": "灶",
 			"wind": "风",
@@ -108,34 +153,29 @@
 		"hut": { "name": "草棚", "use": "遮风挡雨，可供 2 人睡眠", "words": "屋 睡" },
 		"cabin": { "name": "木屋", "use": "比草棚坚固，可供 4 人睡眠", "words": "屋 睡" },
 		"stonehouse": { "name": "石屋", "use": "可抵御风暴，可供 4 人睡眠", "words": "屋 睡 风暴" },
-		"hearth": { "name": "火塘", "use": "夜间取暖，烘干衣物", "words": "火 暖" },
-		"rack": { "name": "晒鱼架", "use": "晒制鱼干，延长保存时间", "words": "鱼 晒" },
-		"net": { "name": "渔网架", "use": "修补和晾晒渔网，提高捕鱼量", "words": "鱼 网" },
-		"jetty": { "name": "栈桥", "use": "可在深水区钓鱼", "words": "鱼 钓 海" },
-		"perch": { "name": "钓台", "use": "可在礁石上钓鱼", "words": "鱼 钓" },
-		"pond": { "name": "鱼塘", "use": "养殖活鱼，随时取用", "words": "鱼 养" },
-		"garden": { "name": "菜圃", "use": "种植蔬菜，需要浇水", "words": "种 菜" },
+		"bed": { "name": "床", "use": "供 1 人睡眠，精力恢复更快", "words": "睡 床" },
+		"campfire": { "name": "火堆", "use": "燃烧时取暖、照明", "words": "火 暖 柴" },
+		"garden": { "name": "菜地", "use": "种植蔬菜，需要浇水", "words": "种 菜" },
 		"orchard": { "name": "果林", "use": "种植果树，数日后结果", "words": "果 种" },
-		"stove": { "name": "灶台", "use": "烹饪鱼类，熟食恢复更多饱食", "words": "煮 火" },
-		"smoke": { "name": "熏房", "use": "熏制鱼类，延长保存时间", "words": "鱼 熏" },
+		"stove": { "name": "灶台", "use": "烹饪食物，熟食恢复更多饱食", "words": "煮 火" },
 		"jar": { "name": "雨水缸", "use": "收集雨水，容量 10 份", "words": "水 雨" },
 		"shed": { "name": "集水棚", "use": "大面积收集雨水，存入雨水缸", "words": "水 雨" },
 		"well": { "name": "井", "use": "提供淡水，不受降雨影响", "words": "水 挖" },
-		"chest": { "name": "箱子", "use": "存放物品，容量 20 件", "words": "放 存" },
-		"granary": { "name": "仓", "use": "存放食物，防潮", "words": "粮 存" },
+		"chest": { "name": "箱子", "use": "存放物品，可装 {{kg}} 公斤", "words": "放 存" },
+		"granary": { "name": "仓库", "use": "存放食物，防潮", "words": "粮 存" },
 		"woodpile": { "name": "柴堆", "use": "存放木材，防雨", "words": "木 存" },
 		"carpentry": { "name": "木工坊", "use": "将木材加工成木板和横梁", "words": "木 做" },
 		"mason": { "name": "石工坊", "use": "加工石料", "words": "石 做" },
 		"windbreak": { "name": "挡风墙", "use": "抵挡风暴", "words": "风 风暴" },
 		"stonewall": { "name": "石墙", "use": "抵挡风暴，比挡风墙坚固", "words": "风 风暴 石" },
-		"fence": { "name": "竹篱", "use": "挡风，保护菜圃", "words": "竹 风 菜" },
+		"fence": { "name": "竹篱笆", "use": "挡风，保护菜地", "words": "竹 风 菜" },
 		"tower": { "name": "望楼", "use": "提前发现风暴", "words": "风暴 看" },
 		"lighthouse": { "name": "灯塔", "use": "夜间为船只导航", "words": "船 夜" }
 	},
 	"record": {
-		"title": "沧海录",
+		"title": "日志",
 		"close": "关闭",
-		"contents": "沧海录目录",
+		"contents": "日志目录",
 		"island": "蓬莱",
 		"earlier": "更早",
 		"later": "更晚",
@@ -143,42 +183,99 @@
 		"empty": "当日暂无记录。",
 		"more": "{{mark}}　+{{count}}",
 		"you": "你　{{to}}",
+		"plan": "{{who}}的规划",
+		"times": "×{{count}}",
 		"toAll": "对所有人",
 		"toSome": "对{{names}}",
 		"landings": "{{count, chinese}}人登岛",
 		"deed": {
-			"landed": "{{who}}　登岛",
-			"landed_own": "登岛",
-			"built": "{{building}}建成",
-			"need": "{{who}}　{{need}}",
-			"need_own": "{{need}}",
-			"placed": "{{building}}开始建造",
-			"gave": "{{who}}　给{{to}} {{count}} {{unit}}{{item}}",
-			"gave_own": "给{{to}} {{count}} {{unit}}{{item}}",
+			"landed": "{{who}}登岛。",
+			"landed_own": "登岛。",
+			"built": "{{building}}已建成。",
+			"need": "{{who}}感到{{need}}。",
+			"need_own": "感到{{need}}。",
+			"placed": "{{building}}已放置。",
+			"gave": "{{who}}给了{{to}} {{count}} {{unit}}{{item}}。",
+			"gave_own": "给了{{to}} {{count}} {{unit}}{{item}}。",
 			"other": "{{who}}　{{what}}",
-			"other_own": "{{what}}"
+			"other_own": "{{what}}",
+			"broke": "{{who}}的{{item}}已损坏。",
+			"broke_own": "{{item}}已损坏。",
+			"saw": "{{who}}写下对自己的认识：{{text}}",
+			"saw_own": "写下对自己的认识：{{text}}",
+			"struck": "{{who}}划掉一句对自己的认识：{{text}}",
+			"struck_own": "划掉一句对自己的认识：{{text}}",
+			"dreamt": "{{who}}写下理想：{{text}}",
+			"dreamt_own": "写下理想：{{text}}",
+			"undreamt": "{{who}}划掉了理想。",
+			"undreamt_own": "划掉了理想。",
+			"did": "{{who}}{{what}}。",
+			"did_own": "{{what}}。",
+			"failed": "{{who}}没能{{what}}。",
+			"failed_own": "没能{{what}}。"
+		},
+		"did": {
+			"approach": { "ground": "前往地上的{{item}}", "other": "前往{{place}}" },
+			"harvest": { "gather": "从{{place}}采集了{{item}}", "fell": "砍伐了{{place}}", "other": "从{{place}}获取了{{item}}" },
+			"fuel": { "other": "用{{item}}给{{place}}添了柴" },
+			"deposit": { "other": "把{{item}}存入了{{place}}" },
+			"withdraw": { "other": "从{{place}}取出了{{item}}" },
+			"lift": { "ground": "拾取了地上的{{item}}" },
+			"deliver": { "other": "把{{item}}运送到了{{place}}工地" },
+			"construct": { "other": "建造{{place}}" },
+			"repose": { "other": "坐下" },
+			"doze": { "ground": "在地上睡了一觉", "other": "在{{place}}上睡了一觉" },
+			"trail": { "other": "跟随{{place}}" },
+			"hand": { "other": "把{{item}}交给了{{place}}" },
+			"consume": { "drink": "饮用了{{item}}", "eat": "食用了{{item}}", "other": "使用了{{item}}" },
+			"unload": { "other": "放下了{{item}}" }
+		},
+		"failed": {
+			"approach": { "ground": "前往地上的{{item}}", "other": "前往{{place}}" },
+			"harvest": { "gather": "从{{place}}采集{{item}}", "fell": "砍伐{{place}}", "other": "从{{place}}获取{{item}}" },
+			"fuel": { "other": "用{{item}}给{{place}}添柴" },
+			"deposit": { "other": "把{{item}}存入{{place}}" },
+			"withdraw": { "other": "从{{place}}取出{{item}}" },
+			"lift": { "ground": "拾取地上的{{item}}" },
+			"deliver": { "other": "把{{item}}运送到{{place}}工地" },
+			"construct": { "other": "建造{{place}}" },
+			"repose": { "other": "坐下" },
+			"doze": { "ground": "在地上睡觉", "other": "在{{place}}上睡觉" },
+			"trail": { "other": "跟随{{place}}" },
+			"hand": { "other": "把{{item}}交给{{place}}" },
+			"consume": { "drink": "饮用{{item}}", "eat": "食用{{item}}", "other": "使用{{item}}" },
+			"unload": { "other": "放下{{item}}" }
 		},
 		"death": {
-			"old-age": "{{who}}　自然死亡，享年 {{age}} 岁",
-			"old-age_own": "自然死亡，享年 {{age}} 岁",
-			"starvation": "{{who}}　饿死，享年 {{age}} 岁",
-			"starvation_own": "饿死，享年 {{age}} 岁",
-			"dehydration": "{{who}}　渴死，享年 {{age}} 岁",
-			"dehydration_own": "渴死，享年 {{age}} 岁",
-			"exhaustion": "{{who}}　过劳死亡，享年 {{age}} 岁",
-			"exhaustion_own": "过劳死亡，享年 {{age}} 岁",
-			"cold": "{{who}}　冻死，享年 {{age}} 岁",
-			"cold_own": "冻死，享年 {{age}} 岁",
-			"heat": "{{who}}　中暑死亡，享年 {{age}} 岁",
-			"heat_own": "中暑死亡，享年 {{age}} 岁",
-			"other": "{{who}}　去世，享年 {{age}} 岁",
-			"other_own": "去世，享年 {{age}} 岁"
+			"old-age": "{{who}}自然死亡，享年 {{age}} 岁。",
+			"old-age_own": "自然死亡，享年 {{age}} 岁。",
+			"starvation": "{{who}}饿死，享年 {{age}} 岁。",
+			"starvation_own": "饿死，享年 {{age}} 岁。",
+			"dehydration": "{{who}}渴死，享年 {{age}} 岁。",
+			"dehydration_own": "渴死，享年 {{age}} 岁。",
+			"exhaustion": "{{who}}过劳死亡，享年 {{age}} 岁。",
+			"exhaustion_own": "过劳死亡，享年 {{age}} 岁。",
+			"cold": "{{who}}冻死，享年 {{age}} 岁。",
+			"cold_own": "冻死，享年 {{age}} 岁。",
+			"heat": "{{who}}中暑死亡，享年 {{age}} 岁。",
+			"heat_own": "中暑死亡，享年 {{age}} 岁。",
+			"other": "{{who}}去世，享年 {{age}} 岁。",
+			"other_own": "去世，享年 {{age}} 岁。"
 		},
 		"need": {
 			"satiety": "饥饿",
 			"hydration": "口渴",
 			"energy": "疲惫",
-			"other": "状态危急"
+			"other": "不适"
+		},
+		"mind": {
+			"memory": "记忆",
+			"now": "感知",
+			"actions": "行动",
+			"self": "自我",
+			"dream": "理想",
+			"plan": "今天的规划",
+			"empty": "暂无"
 		}
 	},
 	"front": {
@@ -203,7 +300,7 @@
 			"continue": "继续",
 			"new": "新游戏",
 			"settings": "设置",
-			"unreadVersion": "存档来自另一个版本的游戏，无法读取",
+			"unreadVersion": "存档来自其他版本，无法读取",
 			"unreadBroken": "存档已损坏，无法读取",
 			"menu": "主菜单"
 		},
@@ -211,7 +308,7 @@
 			"title": "暂停",
 			"continue": "继续",
 			"settings": "设置",
-			"toTitle": "返回标题",
+			"toTitle": "返回主菜单",
 			"seed": "种子",
 			"copy": "复制",
 			"copySeed": "复制种子",
@@ -224,11 +321,20 @@
 			"sizeArea": "{{size}}　{{area}} 平方米",
 			"seed": "种子",
 			"seedEmpty": "留空则随机",
+			"player": "你的名字",
+			"island": "岛的名字",
+			"islander": "第{{n, chinese}}位岛民",
+			"namesKept": "游戏开始后，名字无法更改",
+			"name": {
+				"empty": "{{which}}不能为空",
+				"long": "{{which}}最多{{most}}个字",
+				"taken": "{{which}}与其他名字重复"
+			},
 			"create": "创建",
 			"back": "返回",
 			"ask": {
-				"replace": "新世界会覆盖现有的存档\n原来的岛和进度不再保留",
-				"replaceUnread": "新世界会覆盖无法读取的旧存档",
+				"replace": "新世界将覆盖现有存档\n原有的岛屿和进度不会保留",
+				"replaceUnread": "新世界将覆盖无法读取的旧存档",
 				"confirm": "覆盖",
 				"cancel": "取消"
 			}
@@ -263,14 +369,6 @@
 				"play": "游玩",
 				"interface": "界面",
 				"accessibility": "辅助功能"
-			},
-			"hint": {
-				"move": "选择",
-				"adjust": "调整",
-				"confirm": "确定",
-				"bind": "更改",
-				"clear": "清除",
-				"back": "返回"
 			},
 			"ask": {
 				"reset": "将「{{page}}」的设置恢复为默认？",
@@ -384,7 +482,7 @@
 			},
 			"seaFloor": {
 				"name": "海底",
-				"cost": "水下礁石上的珊瑚与海藻；越少越省",
+				"cost": "水下礁石上的珊瑚与海藻，调低可提升性能",
 				"high": "高",
 				"medium": "中",
 				"low": "低"
@@ -469,6 +567,20 @@
 			"pauseOnBlur": {
 				"name": "切出窗口时暂停"
 			},
+			"model": {
+				"name": "思考模型",
+				"claude-sonnet": "Claude Sonnet 5.5",
+				"claude-haiku": "Claude Haiku 5.5",
+				"claude-opus": "Claude Opus 5.5",
+				"deepseek-flash": "DeepSeek Flash",
+				"gpt-luna": "GPT-6 Luna",
+				"gpt-terra": "GPT-6.1 Terra",
+				"gpt-sol": "GPT-6.2 Sol",
+				"gemini-flash-lite": "Gemini 3.5 Flash-Lite",
+				"gemini-flash": "Gemini 3.8 Flash",
+				"gemini-hydrogen": "Gemini 4 Hydrogen",
+				"gemini-neon": "Gemini 4 Neon"
+			},
 			"lang": {
 				"name": "语言",
 				"auto": "自动",
@@ -523,7 +635,7 @@
 				"build": "建造",
 				"search": "搜索建筑",
 				"talk": "说话",
-				"record": "沧海录"
+				"record": "日志"
 			}
 		},
 		"stats": {
@@ -535,17 +647,46 @@
 		}
 	},
 	"resource_kind": {
-		"bamboo": "竹丛",
+		"bamboo": "竹林",
 		"pine": "松树",
-		"palm": "棕榈",
-		"shrub": "灌木",
+		"palm": "椰子树",
+		"shrub": "灌木丛",
 		"stone": "石堆"
 	},
+	"place_kind": {
+		"bamboo": "竹林",
+		"pine": "松树",
+		"palm": "椰子树",
+		"shrub": "灌木丛",
+		"stone": "石堆",
+		"sea": "海边",
+		"pile": "{{item}}堆",
+		"ground": "地上的{{item}}"
+	},
+	"patch": {
+		"bamboo": "竹林"
+	},
+	"patch_kind": {
+		"bamboo": "竹林"
+	},
+	"way": {
+		"gather": { "name": "采集", "marked": "等待采集", "by": "{{name}}正在采集", "spent": "暂无可采集" },
+		"fell": { "name": "砍伐", "marked": "等待砍伐", "by": "{{name}}正在砍伐", "spent": "暂无可砍伐" }
+	},
 	"card": {
-		"open": "在沧海录中查看{{name}}",
+		"plan": "今天的规划",
+		"open": "在日志中查看{{name}}",
 		"coming": "{{name}}正在前来",
 		"building": "{{name}}正在建造",
+		"bringing": "{{name}}正在运送材料",
+		"cancel": "取消",
+		"unmark": "取消{{way}}",
+		"whole": "整片{{way}}",
+		"unreachable": "无法到达",
+		"growing": "幼树，尚未长成",
+		"asleep": "{{name}}正在睡觉",
 		"stage": {
+			"supplies": "等待材料",
 			"planned": "等待建造",
 			"building": "建造中"
 		},
@@ -553,39 +694,34 @@
 			"hour": "约 1 小时",
 			"hours": "约 {{count}} 小时",
 			"day": "约 1 天",
-			"days": "约 {{count}} 天"
+			"days": "约 {{count}} 天",
+			"minutes": "约 {{count}} 分钟",
+			"moments": "不到 10 分钟"
 		}
 	},
 	"explain": {
 		"need": {
 			"satiety": {
-				"full": "饱食充足。",
 				"fine": "{{time}}后会感到饥饿。",
-				"low": "饥饿，移动和工作速度降低。{{time}}后健康开始下降。",
-				"out": "极度饥饿，健康持续下降。",
-				"do": "进食可以恢复。"
+				"low": "饥饿，移动和工作速度降低。",
+				"out": "极度饥饿，健康持续下降。"
 			},
 			"hydration": {
-				"full": "水分充足。",
 				"fine": "{{time}}后会感到口渴。",
-				"low": "口渴，移动和工作速度降低。{{time}}后健康开始下降。",
-				"out": "严重脱水，健康持续下降。",
-				"do": "饮水可以恢复。"
+				"low": "口渴，移动和工作速度降低。",
+				"out": "严重脱水，健康持续下降。"
 			},
 			"energy": {
-				"full": "精力充足。",
 				"fine": "{{time}}后会感到疲惫。",
-				"low": "疲惫，移动和工作速度降低。{{time}}后健康开始下降。",
-				"out": "精疲力竭，健康持续下降。",
-				"do": "睡眠可以恢复。"
+				"low": "疲惫，移动和工作速度降低。",
+				"out": "精疲力竭，健康持续下降。"
 			}
 		},
+		"harms": "{{time}}后健康开始下降。",
+		"mending": "正在恢复。",
 		"health": {
 			"name": "健康",
-			"fine": "健康状况良好。",
-			"mending": "正在恢复。",
-			"harmed": "持续下降，原因：{{causes}}。",
-			"end": "降至 0 时死亡。"
+			"harmed": "持续下降，原因：{{causes}}。"
 		},
 		"cause": {
 			"starvation": "饥饿",
@@ -597,14 +733,12 @@
 		"cold": {
 			"name": "体温过低",
 			"now": "工作速度降低。继续下降会导致[冻伤](freezing)。",
-			"harm": "[冻伤](freezing)，工作速度降低。",
-			"do": "气温回升后恢复。"
+			"harm": "[冻伤](freezing)，工作速度降低。"
 		},
 		"hot": {
 			"name": "体温过高",
 			"now": "移动和工作速度降低。继续升高会导致[中暑](heatstroke)。",
-			"harm": "[中暑](heatstroke)，移动和工作速度降低。",
-			"do": "气温回落后恢复。"
+			"harm": "[中暑](heatstroke)，移动和工作速度降低。"
 		},
 		"ill": {
 			"name": "生病",
@@ -612,43 +746,42 @@
 			"do": "健康恢复到 {{health}} 后痊愈。"
 		},
 		"bag": {
-			"light": "随身携带的物品。",
-			"half": "负重较高，[移动速度降低](loaded)。",
-			"full": "负重接近上限，[移动速度降低](loaded)。"
+			"half": "负重较高，移动速度降低。",
+			"full": "负重接近上限，移动速度降低。"
 		},
 		"size": {
-			"name": "大小",
-			"what": "与岛上最大的同类相比。"
+			"name": "大小"
 		},
 		"culms": {
-			"name": "竹子",
-			"what": "这一丛的竹子数量。"
+			"name": "竹子"
 		},
-		"left": {
-			"name": "石料",
-			"what": "剩余的石料。"
-		},
-		"stored": {
-			"pile": "总重 {{weight}} 公斤，所有岛民都可以拾取。",
-			"store": "所有岛民都可以取用。"
+		"item": {
+			"answers": "吃下能{{needs}}。",
+			"need": {
+				"satiety": "充饥",
+				"hydration": "解渴",
+				"energy": "恢复精力"
+			},
+			"weight": "重 {{each}} 公斤。",
+			"weights": "每个 {{each}} 公斤，共 {{all}} 公斤。"
 		},
 		"room": {
 			"name": "容量",
-			"left": "还可存放 {{weight}} 公斤。",
-			"full": "已满。"
+			"left": "还可存放 {{weight}} 公斤。"
 		},
 		"progress": {
-			"name": "建造进度",
+			"heavy": "力气活",
+			"fine": "细活",
 			"left": "剩余工作量：一名成年人{{time}}。"
 		},
 		"attribute": {
 			"strength": {
 				"name": "力量",
-				"what": "提高负重上限和建造速度。"
+				"what": "提高负重上限和力气活的速度。"
 			},
 			"dexterity": {
 				"name": "灵巧",
-				"what": "提高钓鱼速度。"
+				"what": "提高细活和采集树枝的速度。"
 			},
 			"constitution": {
 				"name": "体质",
@@ -656,7 +789,7 @@
 			},
 			"athletics": {
 				"name": "运动",
-				"what": "提高移动速度。"
+				"what": "提高移动速度和采集椰子的速度。"
 			},
 			"high": "高于平均水平。",
 			"low": "低于平均水平。",
@@ -669,7 +802,6 @@
 		},
 		"temperature": {
 			"name": "体温",
-			"fine": "体温正常。",
 			"cool": "体温偏低，工作速度略微降低，饱食消耗加快。",
 			"warm": "体温偏高，工作速度略微降低，水分消耗加快。"
 		},
@@ -681,33 +813,489 @@
 			"heatstroke": {
 				"name": "中暑",
 				"text": "体温高于 {{heatstroke}}° 时，健康持续下降。"
-			},
-			"loaded": {
-				"name": "负重",
-				"text": "负重越高，移动速度越低。力量越高，负重上限越高。"
 			}
 		}
 	},
 	"air": {
 		"now": "{{air}}°"
 	},
-	"event": {
-		"need": {
-			"satiety": "{{who}}饥饿",
-			"hydration": "{{who}}口渴",
-			"energy": "{{who}}疲惫"
-		},
-		"cold": "{{who}}体温过低",
-		"hot": "{{who}}体温过高",
-		"ill": "{{who}}生病",
-		"dying": "{{who}}生命垂危",
-		"died": "{{who}}去世了",
-		"built": "{{building}}已建成",
-		"many": "{{who}}等 {{count}} 人"
-	},
 	"person": {
 		"age": "{{age}} 岁",
 		"health": "健康",
 		"temperature": "{{value}}°"
+	},
+	"islander": {
+		"title": { "memory": "记忆", "now": "感知", "actions": "行动", "self": "自我", "dream": "理想", "plan": "今天的规划", "news": "刚才" },
+		"column": "# {{title}}\n\n{{text}}",
+		"empty": "（空）",
+		"line": "第{{day}}天 {{part}} {{what}}",
+		"lineToday": { "night": "今天 天亮前 {{what}}", "dawn": "今天 清早 {{what}}", "morning": "今天 上午 {{what}}", "noon": "今天 中午 {{what}}", "afternoon": "今天 下午 {{what}}", "dusk": "今天 傍晚 {{what}}", "evening": "今天 夜里 {{what}}" },
+		"lineYesterday": { "night": "昨天 天亮前 {{what}}", "dawn": "昨天 清早 {{what}}", "morning": "昨天 上午 {{what}}", "noon": "昨天 中午 {{what}}", "afternoon": "昨天 下午 {{what}}", "dusk": "昨天 傍晚 {{what}}", "evening": "昨天 夜里 {{what}}" },
+		"earlier": {
+			"days": "从前（第{{from}}天到第{{to}}天）：{{text}}",
+			"day": "从前（第{{to}}天）：{{text}}",
+			"ask": "到第{{day}}天为止的这些事，过去有些日子了。",
+			"tool": "把“从前”和后面这些日子，换成我现在还记得的，写成一段，最多{{n}}个字。"
+		},
+		"self": {
+			"name": "名字：{{name}}",
+			"sex": { "female": "性别：女", "male": "性别：男" },
+			"age": "年纪：{{age}}岁",
+			"sees": "我对自己的认识：",
+			"seesNothing": "我对自己的认识：{{empty}}"
+		},
+		"build": {
+			"one": "我{{side}}。",
+			"weakFirst": "我{{first}}，不过{{second}}。",
+			"strongFirst": "我{{first}}，就是{{second}}。",
+			"two": "{{rest}}，{{last}}",
+			"more": "{{rest}}，{{last}}",
+			"then": "，",
+			"strength": { "most": "力气很大", "more": "力气大", "less": "力气不大", "least": "力气小" },
+			"constitution": { "most": "身子很结实", "more": "身子结实", "less": "身子不太结实", "least": "身子弱" },
+			"athletics": { "most": "走路、搬东西很快", "more": "走路、搬东西快", "less": "走路、搬东西不快", "least": "走路、搬东西慢" },
+			"dexterity": { "most": "很擅长细活", "more": "挺擅长细活的", "less": "细活不太在行", "least": "细活不在行" },
+			"also": {
+				"constitution": { "most": "身子也很结实", "more": "身子也结实", "less": "身子也不太结实", "least": "身子也弱" },
+				"athletics": { "most": "走路、搬东西也很快", "more": "走路、搬东西也快", "less": "走路、搬东西也不快", "least": "走路、搬东西也慢" },
+				"dexterity": { "most": "也很擅长细活", "more": "也挺擅长细活的", "less": "细活也不太在行", "least": "细活也不在行" }
+			}
+		},
+		"now": {
+			"when": "第{{day}}天，{{part}}。{{sky}}，{{wind}}。",
+			"crossed": "我是从现实世界穿越到这个虚拟世界里来的，以前的事都想不起来了。",
+			"player": "{{player}}没有过来，还在现实世界，隔着屏幕看得见这整座岛，这里的东西碰不到。{{player}}说话我们都听得见，我说话{{player}}也听得见。",
+			"alone": "旁边没有人。",
+			"away": "这会儿看不见{{names}}。",
+			"strangers": { "male": "我不认识他。", "female": "我不认识她。", "many": "我不认识他们。", "women": "我不认识她们。" },
+			"hears": "我说话，{{names}}听得见。",
+			"hearsThese": { "two": "我说话，这两个人听得见。", "more": "我说话，这{{n, counted}}个人听得见。" },
+			"fireOut": "{{place}}是灭的。",
+			"fireShort": "{{place}}烧着，柴不够烧1小时了。",
+			"fire": "{{place}}烧着，柴还够烧{{count}}小时。",
+			"fireRoom": "{{place}}里还放得下{{items}}。",
+			"fireFull": "柴添满了。",
+			"fireWarm": "{{place}}边上暖和。",
+			"storeUnseen": "{{place}}里有什么，我还没看过。",
+			"storeEmpty": "{{place}}是空的。",
+			"store": { "plenty": "{{place}}里有{{items}}，还放得下很多。", "half": "{{place}}里有{{items}}，已经放了一半多。", "nearly": "{{place}}里有{{items}}，快满了。", "full": "{{place}}里有{{items}}，已经满了。" },
+			"storeSeen": "第{{day}}天{{part}}我看的时候，{{place}}里有{{items}}。",
+			"storeSeenEmpty": "第{{day}}天{{part}}我看的时候，{{place}}是空的。",
+			"storeSeenLately": "{{when}}我看的时候，{{place}}里有{{items}}。",
+			"storeSeenLatelyEmpty": "{{when}}我看的时候，{{place}}是空的。",
+			"ground": "地上放着{{items}}。",
+			"groundAt": "{{at}}的地上放着{{items}}。",
+			"groundFar": "远处地上有{{items}}，不知道有多少。",
+			"groundFarToo": "远处地上也有{{items}}，不知道有多少。",
+			"groundFarAt": { "close": "{{mark}}那边的地上有{{items}}，离我远，不知道有多少。", "near": "{{at}}的地上有{{items}}，离我远，不知道有多少。" },
+			"site": {
+				"ready": "{{player}}想{{do}}{{a}}{{name}}，材料齐了，还没人动手。",
+				"begun": "{{player}}想{{do}}{{a}}{{name}}，材料齐了，还没{{done}}。",
+				"begunAt": "{{player}}想{{do}}{{a}}{{name}}，地方划在{{at}}，材料齐了，还没{{done}}。",
+				"spot": "{{player}}想{{do}}{{a}}{{name}}，地方划好了。",
+				"spotAt": "{{player}}想{{do}}{{a}}{{name}}，地方划在{{at}}。"
+			},
+			"sites": {
+				"ready": "{{player}}想{{do}}{{many}}，材料都齐了，还没人动手。",
+				"begun": "{{player}}想{{do}}{{many}}，材料都齐了，都还没{{done}}。",
+				"begunAt": "{{player}}想{{do}}{{many}}，地方都划在{{at}}，材料都齐了，都还没{{done}}。",
+				"spot": "{{player}}想{{do}}{{many}}，地方都划好了。",
+				"spotAt": "{{player}}想{{do}}{{many}}，地方都划在{{at}}。"
+			},
+			"takes": { "partly": "要{{items}}：到了{{there}}，还缺{{short}}。", "none": "要{{items}}，一{{unit}}还没到。", "noneOf": "要{{items}}，都还没到。", "several": "要{{items}}：{{parts}}。", "all": "要的{{items}}都到了，还没人动手。" },
+			"takesEach": { "partly": "{{each}}要{{items}}：到了{{there}}，还缺{{short}}。", "none": "{{each}}要{{items}}，一{{unit}}还没到。", "noneOf": "{{each}}要{{items}}，都还没到。", "several": "{{each}}要{{items}}：{{parts}}。", "all": "{{each}}要的{{items}}都到了，都还没人动手。" },
+			"part": { "some": "{{item}}到了{{there}}，还缺{{short}}", "none": "{{item}}一{{unit}}还没到，还缺{{short}}", "all": "{{items}}都到了" },
+			"work": {
+				"heavy": "{{do}}{{name}}全是力气活。",
+				"mostlyHeavy": "{{do}}{{name}}多半是力气活。",
+				"half": "{{do}}{{name}}，力气活和细活差不多各一半。",
+				"mostlyFine": "{{do}}{{name}}多半是细活。",
+				"fine": "{{do}}{{name}}全是细活。"
+			},
+			"along": { "one": "{{place}}{{along}}，剩下的{{left}}。", "many": "{{place}}都{{along}}，剩下的{{left}}。" }
+		},
+		"bare": { "shrub": "旁边这片灌木丛的树枝捡光了。", "palm": "旁边这棵椰子树的椰子摘光了。", "stone": "旁边这堆石头捡光了。" },
+		"spent": { "shrub": "我知道的几处灌木丛，树枝都捡光了，要过一阵才会再有。", "palm": "我知道的几棵椰子树，椰子都摘光了，要过一阵才会再有。", "stone": "我知道的几处石堆，石头都捡光了，要过一阵才会再有。" },
+		"asks": {
+			"pine": "{{player}}在一棵松树上做了记号，想把它砍了。",
+			"bamboo": "{{player}}在一片竹林上做了记号，想把竹子都砍了。",
+			"shrub": "{{player}}在一片灌木丛上做了记号，想把树枝都捡走。",
+			"palm": "{{player}}在一棵椰子树上做了记号，想把椰子都摘下来。",
+			"stone": "{{player}}在一堆石头上做了记号，想把石头都捡走。",
+			"feed": "{{player}}在{{place}}上做了记号，想把柴添满。",
+			"many": {
+				"pine": "{{player}}在{{n}}棵松树上做了记号，想把它们都砍了。",
+				"bamboo": "{{player}}在{{n}}片竹林上做了记号，想把竹子都砍了。",
+				"shrub": "{{player}}在{{n}}片灌木丛上做了记号，想把树枝都捡走。",
+				"palm": "{{player}}在{{n}}棵椰子树上做了记号，想把椰子都摘下来。",
+				"stone": "{{player}}在{{n}}堆石头上做了记号，想把石头都捡走。"
+			}
+		},
+		"asksAt": { "pine": "{{player}}在{{at}}的一棵松树上做了记号，想把它砍了。", "bamboo": "{{player}}在{{at}}的一片竹林上做了记号，想把竹子都砍了。", "shrub": "{{player}}在{{at}}的一片灌木丛上做了记号，想把树枝都捡走。", "palm": "{{player}}在{{at}}的一棵椰子树上做了记号，想把椰子都摘下来。", "stone": "{{player}}在{{at}}的一堆石头上做了记号，想把石头都捡走。", "many": { "pine": "{{player}}在{{at}}的{{n}}棵松树上做了记号，想把它们都砍了。", "bamboo": "{{player}}在{{at}}的{{n}}片竹林上做了记号，想把竹子都砍了。", "shrub": "{{player}}在{{at}}的{{n}}片灌木丛上做了记号，想把树枝都捡走。", "palm": "{{player}}在{{at}}的{{n}}棵椰子树上做了记号，想把椰子都摘下来。", "stone": "{{player}}在{{at}}的{{n}}堆石头上做了记号，想把石头都捡走。" } },
+		"sky": { "clear": "天晴", "fair": "天上有点云", "cloudy": "天上云多", "overcast": "天阴" },
+		"wind": { "light": "没什么风", "gentle": "有点风", "fresh": "风大", "strong": "风大" },
+		"part": { "night": "天亮前", "dawn": "清早", "morning": "上午", "noon": "中午", "afternoon": "下午", "dusk": "傍晚", "evening": "夜里" },
+		"within": { "night": "天亮前", "dawn": "清早", "morning": "上午", "noon": "中午", "afternoon": "下午", "dusk": "傍晚", "evening": "夜里" },
+		"when": { "today": { "night": "今天天亮前", "dawn": "今天清早", "morning": "今天上午", "noon": "今天中午", "afternoon": "今天下午", "dusk": "今天傍晚", "evening": "今天夜里" }, "yesterday": { "night": "昨天天亮前", "dawn": "昨天清早", "morning": "昨天上午", "noon": "昨天中午", "afternoon": "昨天下午", "dusk": "昨天傍晚", "evening": "昨天夜里" } },
+		"body": {
+			"satiety": "肚子：{{felt}}",
+			"hydration": "口渴：{{felt}}",
+			"energy": "精神：{{felt}}",
+			"energyMore": "精神：{{felt}}，还没睡够",
+			"feels": "冷暖：{{felt}}",
+			"health": "健康：{{felt}}",
+			"empty": "手上：空着",
+			"carries": "手上：{{items}}，{{weight}}，{{more}}",
+			"carriesSeveral": "手上：{{items}}，{{weight}}"
+		},
+		"need": {
+			"satiety": { "fine": "不饿", "slight": "有点饿", "strong": "饿了", "very": "很饿", "dying": "饿得快撑不住了" },
+			"hydration": { "fine": "不渴", "slight": "有点渴", "strong": "渴了", "very": "很渴", "dying": "渴得快撑不住了" },
+			"energy": { "fine": "好", "slight": "有点累", "strong": "困了", "very": "很困", "dying": "困得快撑不住了" }
+		},
+		"feels": { "freezing": "冷得发抖", "chilly": "有点冷", "comfortable": "正好", "warm": "有点热", "overheated": "热得难受" },
+		"health": { "fine": "没病", "poor": "不太舒服", "ill": "病了", "dying": "病得快不行了" },
+		"along": { "little": "刚开始{{do}}", "less": "{{do}}了一小半", "more": "{{do}}了一半多", "nearly": "快{{done}}了" },
+		"left": { "heavy": "全是力气活", "mostlyHeavy": "多半是力气活", "half": "力气活和细活差不多各一半", "mostlyFine": "多半是细活", "fine": "全是细活" },
+		"weight": { "light": "很轻", "easy": "不算沉", "heavy": "有点沉", "most": "很沉" },
+		"room": { "none": "再拿不动了", "couple": "顶多再拿一两{{unit}}", "few": "还能再拿三五{{unit}}", "several": "还能再拿七八{{unit}}", "ten": "还能再拿十来{{unit}}", "lots": "还能再拿很多" },
+		"after": "{{said}}{{next}}",
+		"join": {
+			"and": { "then": "、", "two": "{{rest}}和{{last}}", "more": "{{rest}}和{{last}}" },
+			"unseen": { "then": "、", "two": "{{rest}}和{{last}}", "more": "{{rest}}和{{last}}" },
+			"hear": { "then": "、", "two": "{{rest}}、{{last}}", "more": "{{rest}}、{{last}}" },
+			"items": { "then": "、", "two": "{{rest}}、{{last}}", "more": "{{rest}}、{{last}}" },
+			"or": { "then": "，或者", "two": "{{rest}}，或者{{last}}", "more": "{{rest}}，或者{{last}}" },
+			"did": { "then": "，", "two": "{{rest}}，{{last}}", "more": "{{rest}}，{{last}}" },
+			"parts": { "then": "；", "two": "{{rest}}；{{last}}", "more": "{{rest}}；{{last}}" },
+			"with": { "then": "、", "two": "{{rest}}、{{last}}", "more": "{{rest}}、{{last}}" }
+		},
+		"unit": { "stone": "块", "branch": "根", "log": "根", "culm": "根", "coconut": "个", "other": "份" },
+		"some": "{{n}}{{unit}}{{item}}",
+		"someMore": "{{n}}{{unit}}{{item}}",
+		"number": "{{n}}{{unit}}",
+		"the": "{{name}}",
+		"thing": { "shrub": "灌木丛", "stone": "石堆", "palm": "椰子树", "pine": "松树", "bamboo": "竹林", "sea": "海边" },
+		"marked": { "shrub": "做了记号的那片灌木丛", "stone": "做了记号的那堆石头", "palm": "做了记号的那棵椰子树", "pine": "做了记号的那棵松树", "bamboo": "做了记号的那片竹林" },
+		"markedNth": {
+			"shrub": "第{{n, chinese}}片做了记号的灌木丛",
+			"stone": "第{{n, chinese}}堆做了记号的石头",
+			"palm": "第{{n, chinese}}棵做了记号的椰子树",
+			"pine": "第{{n, chinese}}棵做了记号的松树",
+			"bamboo": "第{{n, chinese}}片做了记号的竹林"
+		},
+		"thingAt": { "shrub": "{{at}}那片灌木丛", "stone": "{{at}}那堆石头", "palm": "{{at}}那棵椰子树", "pine": "{{at}}那棵松树", "bamboo": "{{at}}那片竹林" },
+		"markedAt": { "shrub": "{{at}}那片做了记号的灌木丛", "stone": "{{at}}那堆做了记号的石头", "palm": "{{at}}那棵做了记号的椰子树", "pine": "{{at}}那棵做了记号的松树", "bamboo": "{{at}}那片做了记号的竹林" },
+		"someone": "一个人",
+		"stranger": {
+			"age": {
+				"20": { "male": "二十来岁", "female": "二十来岁" },
+				"30": { "male": "三十来岁", "female": "三十来岁" },
+				"40": { "male": "四十来岁", "female": "四十来岁" },
+				"50": { "male": "五十来岁", "female": "五十来岁" }
+			},
+			"shows": {
+				"male": { "Tail": "扎着头发", "Spiky": "头发竖着", "Short": "短头发", "Parted": "梳分头", "Long": "长头发", "Swept": "头发往后梳", "Goatee": "留山羊胡", "Moustache": "留小胡子", "Full": "留大胡子" },
+				"female": { "Bun": "盘着头发", "Long": "长头发", "Tail": "扎着头发", "Parted": "头发中分", "Short": "短头发" }
+			},
+			"skin": { "darker": "皮肤黑一点", "lighter": "皮肤白一点" },
+			"who": {
+				"child": { "male": "小男孩", "female": "小女孩" },
+				"teen": { "male": "男孩", "female": "女孩" },
+				"grown": { "male": "男人", "female": "女人" },
+				"old": { "male": "老头", "female": "老太太" }
+			},
+			"first": { "child": "一个{{who}}", "teen": "一个十几岁、{{shows}}的{{who}}", "grown": "一个{{age}}、{{shows}}的{{who}}", "old": "一个头发花白的{{who}}" },
+			"firstSkin": { "child": "一个{{skin}}的{{who}}", "teen": "一个十几岁、{{skin}}、{{shows}}的{{who}}", "grown": "一个{{age}}、{{skin}}、{{shows}}的{{who}}", "old": "一个{{skin}}、头发花白的{{who}}" },
+			"later": {
+				"child": "那个{{who}}",
+				"teen": "那个{{shows}}的{{who}}",
+				"old": "那个头发花白的{{who}}",
+				"male": { "Tail": "那个扎着头发的男人", "Spiky": "那个头发竖着的男人", "Short": "那个短头发的男人", "Parted": "那个梳分头的男人", "Long": "那个长头发的男人", "Swept": "那个头发往后梳的男人", "Goatee": "那个留山羊胡的男人", "Moustache": "那个留小胡子的男人", "Full": "那个留大胡子的男人" },
+				"female": { "Bun": "那个盘着头发的女人", "Long": "那个长头发的女人", "Tail": "那个扎着头发的女人", "Parted": "那个头发中分的女人", "Short": "那个短头发的女人" }
+			},
+			"laterSkin": {
+				"child": "那个{{skin}}的{{who}}",
+				"teen": "那个{{skin}}、{{shows}}的{{who}}",
+				"old": "那个{{skin}}、头发花白的{{who}}",
+				"male": { "Tail": "那个{{skin}}、扎着头发的男人", "Spiky": "那个{{skin}}、头发竖着的男人", "Short": "那个{{skin}}、短头发的男人", "Parted": "那个{{skin}}、梳分头的男人", "Long": "那个{{skin}}、长头发的男人", "Swept": "那个{{skin}}、头发往后梳的男人", "Goatee": "那个{{skin}}、留山羊胡的男人", "Moustache": "那个{{skin}}、留小胡子的男人", "Full": "那个{{skin}}、留大胡子的男人" },
+				"female": { "Bun": "那个{{skin}}、盘着头发的女人", "Long": "那个{{skin}}、长头发的女人", "Tail": "那个{{skin}}、扎着头发的女人", "Parted": "那个{{skin}}、头发中分的女人", "Short": "那个{{skin}}、短头发的女人" }
+			},
+			"laterAge": "那个{{age}}、{{shows}}的{{who}}",
+			"nth": { "child": "第{{n, chinese}}个{{who}}", "teen": "第{{n, chinese}}个{{shows}}的{{who}}", "grown": "第{{n, chinese}}个{{shows}}的{{who}}", "old": "第{{n, chinese}}个头发花白的{{who}}" }
+		},
+		"another": "{{name}}（第{{n, chinese}}处）",
+		"spot": "要{{do}}{{name}}的地方",
+		"at": { "close": "{{place}}旁边", "near": "{{place}}附近", "there": "，就在{{at}}" },
+		"make": {
+			"hut": { "do": "盖", "doing": "盖", "done": "盖好", "a": "一间", "nth": "第{{n, chinese}}间{{name}}", "many": "{{n}}间草棚", "each": "每间" },
+			"cabin": { "do": "盖", "doing": "盖", "done": "盖好", "a": "一间", "nth": "第{{n, chinese}}间{{name}}", "many": "{{n}}间木屋", "each": "每间" },
+			"stonehouse": { "do": "盖", "doing": "盖", "done": "盖好", "a": "一间", "nth": "第{{n, chinese}}间{{name}}", "many": "{{n}}间石屋", "each": "每间" },
+			"bed": { "do": "搭", "doing": "搭", "done": "搭好", "a": "一张", "nth": "第{{n, chinese}}张{{name}}", "many": "{{n}}张床", "each": "每张" },
+			"campfire": { "do": "搭", "doing": "搭", "done": "搭好", "a": "一个", "nth": "第{{n, chinese}}个{{name}}", "many": "{{n}}个火堆", "each": "每个" },
+			"garden": { "do": "开", "doing": "开", "done": "开好", "a": "一块", "nth": "第{{n, chinese}}块{{name}}", "many": "{{n}}块菜地", "each": "每块" },
+			"orchard": { "do": "种", "doing": "种", "done": "种好", "a": "一片", "nth": "第{{n, chinese}}片{{name}}", "many": "{{n}}片果林", "each": "每片" },
+			"stove": { "do": "砌", "doing": "砌", "done": "砌好", "a": "一个", "nth": "第{{n, chinese}}个{{name}}", "many": "{{n}}个灶台", "each": "每个" },
+			"jar": { "do": "做", "doing": "做", "done": "做好", "a": "一口", "nth": "第{{n, chinese}}口{{name}}", "many": "{{n}}口雨水缸", "each": "每口" },
+			"shed": { "do": "搭", "doing": "搭", "done": "搭好", "a": "一个", "nth": "第{{n, chinese}}个{{name}}", "many": "{{n}}个集水棚", "each": "每个" },
+			"well": { "do": "挖", "doing": "挖", "done": "挖好", "a": "一口", "nth": "第{{n, chinese}}口{{name}}", "many": "{{n}}口井", "each": "每口" },
+			"chest": { "do": "做", "doing": "做", "done": "做好", "a": "一个", "nth": "第{{n, chinese}}个{{name}}", "many": "{{n}}个箱子", "each": "每个" },
+			"granary": { "do": "盖", "doing": "盖", "done": "盖好", "a": "一座", "nth": "第{{n, chinese}}座{{name}}", "many": "{{n}}座仓库", "each": "每座" },
+			"woodpile": { "do": "码", "doing": "码", "done": "码好", "a": "一个", "nth": "第{{n, chinese}}个{{name}}", "many": "{{n}}个柴堆", "each": "每个" },
+			"carpentry": { "do": "盖", "doing": "盖", "done": "盖好", "a": "一间", "nth": "第{{n, chinese}}间{{name}}", "many": "{{n}}间木工坊", "each": "每间" },
+			"mason": { "do": "盖", "doing": "盖", "done": "盖好", "a": "一间", "nth": "第{{n, chinese}}间{{name}}", "many": "{{n}}间石工坊", "each": "每间" },
+			"windbreak": { "do": "垒", "doing": "垒", "done": "垒好", "a": "一道", "nth": "第{{n, chinese}}道{{name}}", "many": "{{n}}道挡风墙", "each": "每道" },
+			"stonewall": { "do": "垒", "doing": "垒", "done": "垒好", "a": "一道", "nth": "第{{n, chinese}}道{{name}}", "many": "{{n}}道石墙", "each": "每道" },
+			"fence": { "do": "扎", "doing": "扎", "done": "扎好", "a": "一道", "nth": "第{{n, chinese}}道{{name}}", "many": "{{n}}道竹篱笆", "each": "每道" },
+			"tower": { "do": "搭", "doing": "搭", "done": "搭好", "a": "一座", "nth": "第{{n, chinese}}座{{name}}", "many": "{{n}}座望楼", "each": "每座" },
+			"lighthouse": { "do": "盖", "doing": "盖", "done": "盖好", "a": "一座", "nth": "第{{n, chinese}}座{{name}}", "many": "{{n}}座灯塔", "each": "每座" }
+		},
+		"where": { "near": "在我旁边", "far": "在远一点的地方", "thing": "在{{place}}那儿", "spot": "在{{place}}" },
+		"others": {
+			"idle": { "one": "{{who}}{{where}}闲着", "many": "{{who}}都{{where}}闲着" },
+			"sit": { "one": "{{who}}{{where}}坐着", "many": "{{who}}都{{where}}坐着" },
+			"woke": {
+				"near": { "one": "{{who}}躺在我旁边的沙滩上，刚醒", "many": "{{who}}都躺在我旁边的沙滩上，刚醒" },
+				"far": { "one": "{{who}}躺在远一点的沙滩上，刚醒", "many": "{{who}}都躺在远一点的沙滩上，刚醒" }
+			},
+			"sleep": { "one": "{{who}}{{where}}睡着了", "many": "{{who}}都{{where}}睡着了" },
+			"bed": { "one": "{{who}}在{{place}}上睡着了", "many": "{{who}}都在{{place}}上睡着了" },
+			"busy": { "one": "{{who}}{{where}}忙着", "many": "{{who}}都{{where}}忙着" },
+			"shrub": { "one": "{{who}}{{where}}捡树枝", "many": "{{who}}都{{where}}捡树枝" },
+			"stone": { "one": "{{who}}{{where}}捡石头", "many": "{{who}}都{{where}}捡石头" },
+			"palm": { "one": "{{who}}{{where}}摘椰子", "many": "{{who}}都{{where}}摘椰子" },
+			"pine": { "one": "{{who}}{{where}}砍树", "many": "{{who}}都{{where}}砍树" },
+			"bamboo": { "one": "{{who}}{{where}}砍竹子", "many": "{{who}}都{{where}}砍竹子" },
+			"build": { "one": "{{who}}在{{doing}}{{name}}", "many": "{{who}}都在{{doing}}{{name}}" },
+			"put": { "one": "{{who}}在往{{place}}里放东西", "many": "{{who}}都在往{{place}}里放东西" },
+			"take": { "one": "{{who}}在从{{place}}里拿东西", "many": "{{who}}都在从{{place}}里拿东西" },
+			"feed": { "one": "{{who}}在给{{place}}添柴", "many": "{{who}}都在给{{place}}添柴" },
+			"walk": {
+				"near": { "one": "{{who}}正从我旁边走过", "many": "{{who}}都正从我旁边走过" },
+				"far": { "one": "{{who}}正从远一点的地方走过", "many": "{{who}}都正从远一点的地方走过" }
+			},
+			"follow": {
+				"near": { "one": "{{who}}正跟着{{whom}}从我旁边走过", "many": "{{who}}都正跟着{{whom}}从我旁边走过" },
+				"far": { "one": "{{who}}正跟着{{whom}}从远一点的地方走过", "many": "{{who}}都正跟着{{whom}}从远一点的地方走过" }
+			},
+			"followMe": { "one": "{{who}}正跟着我走", "many": "{{who}}都跟着我走" }
+		},
+		"hands": {
+			"free": "{{line}}。",
+			"full": { "female": "{{line}}，手上已经拿满了。", "male": "{{line}}，手上已经拿满了。", "many": "{{line}}，手上都已经拿满了。" }
+		},
+		"mine": {
+			"idle": "我{{where}}闲着。",
+			"idleNowhere": "我这会儿闲着。",
+			"idleNear": "我在离{{place}}不远的地方闲着。",
+			"sit": "我{{where}}坐着。",
+			"sitNowhere": "我坐着。",
+			"sitNear": "我在离{{place}}不远的地方坐着。",
+			"woke": "我躺在沙滩上，刚醒。",
+			"approach": { "person": "我正往{{place}}那儿走。", "ground": "我正往地上放着的{{item}}那儿走。", "spot": "我正往{{place}}走。", "sea": "我正往海边走。", "other": "我正往{{place}}那儿走。" },
+			"harvest": { "shrub": "我{{where}}捡树枝。", "stone": "我{{where}}捡石头。", "palm": "我{{where}}摘椰子。", "pine": "我正在砍树。", "bamboo": "我正在砍竹子。" },
+			"fuel": "我在给{{place}}添柴。",
+			"deposit": "我在往{{place}}里放东西。",
+			"withdraw": "我在从{{place}}里拿东西。",
+			"lift": "我正在捡地上放着的{{item}}。",
+			"deliver": "我正在把{{item}}搬到{{place}}。",
+			"construct": "我在{{doing}}{{name}}。",
+			"doze": { "ground": "我在地上睡着。", "other": "我在{{place}}上睡着。" },
+			"trail": "我正跟着{{place}}走。",
+			"hand": "我正在把{{item}}给{{place}}。",
+			"consume": { "drink": "我正在喝{{item}}。", "eat": "我正在吃{{item}}。", "other": "我正在用{{item}}。" },
+			"unload": "我正在把{{item}}放在地上。"
+		},
+		"mineAt": { "harvest": { "shrub": "我在{{at}}的灌木丛那儿捡树枝。", "stone": "我在{{at}}的石堆那儿捡石头。", "palm": "我在{{at}}的椰子树上摘椰子。", "pine": "我正在砍{{at}}那棵做了记号的松树。", "bamboo": "我正在{{at}}那片做了记号的竹林砍竹子。" }, "lift": "我正在{{at}}捡地上放着的{{item}}。", "deliver": "我正在把{{item}}搬到{{at}}{{place}}。", "doze": { "ground": "我在{{at}}的地上睡着。" }, "unload": "我正在把{{item}}放在{{at}}的地上。" },
+		"can": {
+			"approach": { "person": "去{{place}}那儿", "ground": "去地上放着的{{item}}那儿", "spot": "去{{place}}", "sea": "去海边", "other": "去{{place}}那儿" },
+			"harvest": { "shrub": "捡树枝", "stone": "捡石头", "palm": "摘椰子", "pine": "砍树", "bamboo": "砍竹子" },
+			"fuel": "给{{place}}添柴",
+			"fuelWith": "用{{item}}给{{place}}添柴",
+			"deposit": "把{{item}}放进{{place}}里",
+			"withdraw": "从{{place}}里拿{{item}}",
+			"lift": "捡起地上放着的{{item}}",
+			"deliver": "把{{item}}搬到{{place}}",
+			"construct": "{{do}}{{name}}",
+			"repose": "坐下",
+			"doze": { "ground": "在地上睡", "other": "在{{place}}上睡" },
+			"trail": "跟着{{place}}走",
+			"hand": "把{{item}}给{{place}}",
+			"consume": { "drink": "喝{{item}}", "eat": "吃{{item}}", "other": "用{{item}}" },
+			"unload": "把{{item}}放在地上"
+		},
+		"goOn": {
+			"approach": { "person": "接着往{{place}}那儿走", "ground": "接着往地上放着的{{item}}那儿走", "spot": "接着往{{place}}走", "sea": "接着往海边走", "other": "接着往{{place}}那儿走" },
+			"harvest": { "shrub": "接着捡树枝", "stone": "接着捡石头", "palm": "接着摘椰子", "pine": "接着砍树", "bamboo": "接着砍竹子" },
+			"fuel": "接着给{{place}}添柴",
+			"deposit": "接着把{{item}}放进{{place}}里",
+			"withdraw": "接着从{{place}}里拿{{item}}",
+			"lift": "接着捡地上放着的{{item}}",
+			"deliver": "接着把{{item}}搬到{{place}}",
+			"construct": "接着{{doing}}{{name}}",
+			"repose": "接着坐着",
+			"doze": { "ground": "接着睡", "other": "接着睡" },
+			"trail": "接着跟{{place}}走",
+			"hand": "接着把{{item}}给{{place}}",
+			"consume": { "drink": "接着喝{{item}}", "eat": "接着吃{{item}}", "other": "接着用{{item}}" },
+			"unload": "接着把{{item}}放在地上"
+		},
+		"ask": {
+			"next": "按`今天的规划`，我接下来做什么？有人对我说的话要我回，或者碰上规划里没有的事，就选`想一想`。刚想过、又没出新的事，就不用再想。",
+			"think": "想一想",
+			"planned": "我想过了，定了今天的规划。",
+			"kept": "我想过了，规划没改。",
+			"plan": "今天的规划",
+			"since": "刚才的事",
+			"now": "感知"
+		},
+		"tool": {
+			"speak": "说一句。",
+			"speakTo": "对谁说：听得见我的人，一个或几个都行；也可以写“大家”",
+			"speakFrom": "我要说的这些事，是从上面哪几句知道的",
+			"speakWords": "要说的话，一口气说得完的，最多30个字", "silent": "这会儿不说话。", "go": "不说了，去做事。",
+			"plan": "把我今天的规划换成新写的。想完以后，我就照着它去做。",
+			"selfAdd": "在我对自己的认识里添一句。",
+			"selfChange": "把我对自己的认识里的一句改掉。",
+			"selfOld": "原来的那句",
+			"selfText": "改成什么；空着就是划掉",
+			"want": "把我的理想换成新写的。"
+		},
+		"toolOf": {
+			"deepseek": {
+				"planText": "写成一段话"
+			}
+		},
+		"everyone": "大家",
+		"hours": "{{count}}小时",
+		"state": {
+			"hungry": { "on": "我很饿了。", "off": "我没那么饿了。" },
+			"thirsty": { "on": "我很渴了。", "off": "我没那么渴了。" },
+			"tired": { "on": "我很困了。", "off": "我没那么困了。" },
+			"chilled": { "on": "我觉得有点冷。", "off": "我不冷了。" },
+			"cold": { "on": "我冷得发抖。", "off": "我不发抖了。" },
+			"heated": { "on": "我觉得有点热。", "off": "我不热了。" },
+			"hot": { "on": "我热得难受。", "off": "我没那么热了。" },
+			"ill": { "on": "我病了。", "off": "我的病好了。" },
+			"loaded": { "on": "我拿的东西太重，走不快了。", "off": "我拿的东西没那么重了。" }
+		},
+		"died": {
+			"old-age": "我看见{{who}}死了，是老死的{{there}}。",
+			"starvation": "我看见{{who}}死了，是饿死的{{there}}。",
+			"dehydration": "我看见{{who}}死了，是渴死的{{there}}。",
+			"exhaustion": "我看见{{who}}死了，是累死的{{there}}。",
+			"cold": "我看见{{who}}死了，是冻死的{{there}}。",
+			"heat": "我看见{{who}}死了，是热死的{{there}}。",
+			"other": "我看见{{who}}死了{{there}}。"
+		},
+		"said": {
+			"me": "我",
+			"mine": "我对{{to}}说：“{{words}}”",
+			"missed": "{{names}}离得远，没听见。",
+			"nudged": "{{who}}叫了我一声。",
+			"all": "{{who}}对大家说：“{{words}}”",
+			"other": "{{who}}对{{to}}说：“{{words}}”",
+			"unsaid": { "called": "我想对{{names}}说：“{{words}}”，可是{{names}}离得远，没听见。", "male": "我想对{{names}}说：“{{words}}”，可是他离得远，没听见。", "female": "我想对{{names}}说：“{{words}}”，可是她离得远，没听见。", "many": "我想对{{names}}说：“{{words}}”，可是他们离得远，没听见。" }
+		},
+		"couldNot": {
+			"way": "过不去",
+			"heavy": "拿不动了",
+			"theirs": "{{place}}拿不动了",
+			"none": "已经没有了",
+			"full": "放不下了",
+			"enough": "已经够了",
+			"built": "已经{{done}}了",
+			"taken": "有人占着",
+			"takenBy": "{{who}}睡在上面",
+			"gone": "{{place}}已经不在了",
+			"goneHim": "找不到他了",
+			"goneHer": "找不到她了",
+			"unmarked": "记号已经抹掉了"
+		},
+		"saw": {
+			"fuel": "{{who}}给{{place}}添了{{items}}。",
+			"deliver": "{{who}}把{{items}}搬到了{{place}}。",
+			"deliverAt": "{{who}}把{{items}}搬到了{{at}}{{place}}。",
+			"deposit": "{{who}}往{{place}}里放了{{items}}。",
+			"withdraw": "{{who}}从{{place}}里拿了{{items}}。",
+			"given": "{{who}}给了我{{items}}。",
+			"gave": "{{who}}给了{{to}}{{items}}。"
+		},
+		"happened": {
+			"landed": "我看见了{{who}}。",
+			"back": "{{who}}回来了。",
+			"left": "{{who}}走开了。",
+			"placed": "{{player}}想{{do}}{{a}}{{name}}，划好了地方。",
+			"placedAt": "{{player}}想{{do}}{{a}}{{name}}，在{{at}}划好了地方。",
+			"placedNeeds": "{{player}}想{{do}}{{a}}{{name}}，划好了地方，一共要{{items}}。",
+			"placedAtNeeds": "{{player}}想{{do}}{{a}}{{name}}，在{{at}}划好了地方，一共要{{items}}。",
+			"built": "{{place}}{{done}}了{{there}}。",
+			"builtBy": "{{who}}把{{name}}{{done}}了{{there}}。",
+			"builtMine": "我把{{name}}{{done}}了{{there}}。",
+			"builtWith": "我和{{who}}把{{name}}{{done}}了{{there}}。",
+			"started": "{{place}}烧起来了。",
+			"stopped": "{{place}}灭了。",
+			"low": "{{place}}的柴快烧完了，撑不到{{count}}小时。",
+			"marked": { "pine": "{{player}}在一棵松树上做了记号，想把它砍了。", "bamboo": "{{player}}在一片竹林上做了记号，想把竹子都砍了。", "shrub": "{{player}}在一片灌木丛上做了记号，想把树枝都捡走。", "palm": "{{player}}在一棵椰子树上做了记号，想把椰子都摘下来。", "stone": "{{player}}在一堆石头上做了记号，想把石头都捡走。", "feed": "{{player}}在{{place}}上做了记号，想把柴添满。" },
+			"markedAt": { "pine": "{{player}}在{{at}}的一棵松树上做了记号，想把它砍了。", "bamboo": "{{player}}在{{at}}的一片竹林上做了记号，想把竹子都砍了。", "shrub": "{{player}}在{{at}}的一片灌木丛上做了记号，想把树枝都捡走。", "palm": "{{player}}在{{at}}的一棵椰子树上做了记号，想把椰子都摘下来。", "stone": "{{player}}在{{at}}的一堆石头上做了记号，想把石头都捡走。" },
+			"unmarked": "{{player}}把{{place}}上的记号抹掉了。",
+			"cleared": { "pine": "{{place}}砍倒了。", "bamboo": "{{place}}砍光了。", "shrub": "{{place}}捡光了。", "palm": "{{place}}摘光了。", "stone": "{{place}}捡光了。", "feed": "{{place}}的柴添满了。" },
+			"clearedBy": { "pine": "{{who}}把{{place}}砍倒了，木头留在了树倒的地方。", "bamboo": "{{who}}把{{place}}砍完了。", "shrub": "{{who}}把{{place}}的树枝捡完了。", "palm": "{{who}}把{{place}}上的椰子摘完了。", "stone": "{{who}}把{{place}}搬完了，都放在了旁边的地上。" },
+			"overran": "我想改今天的规划，可是写得太长，没改成。",
+			"wind": { "up": "起风了。", "down": "风停了。", "stronger": "风大了。", "weaker": "风小了。" },
+			"sky": { "more": "云多起来了。", "fewer": "云散了些。", "overcast": "天阴下来了。", "clear": "天晴了。" }
+		},
+		"did": {
+			"one": "我{{step}}。",
+			"approach": { "sea": "去了海边", "other": "去了{{place}}那儿" },
+			"harvest": { "shrub": "在灌木丛那儿捡了{{items}}", "stone": "在石堆那儿捡了{{items}}", "palm": "在椰子树上摘了{{items}}", "pine": "砍倒了{{place}}", "pines": "砍倒了{{count}}棵做了记号的松树", "bamboo": "在{{place}}砍了{{items}}" },
+			"got": "砍成了{{items}}",
+			"logsLeft": { "one": "砍成了{{items}}，留在了树倒的地方", "all": "砍成了{{items}}，都留在了树倒的地方", "trees": "砍成了{{items}}，都留在了树倒的地方" },
+			"left": { "one": "留在了那儿的地上", "all": "都留在了那儿的地上" },
+			"out": { "shrub": "从灌木丛里找出了{{items}}", "stone": "从石堆里搬出了{{items}}" },
+			"beside": { "stone": { "one": "放在了旁边的地上", "all": "放在了旁边的地上" } },
+			"took": "拿了{{took}}",
+			"leftOver": "剩下{{left}}留在了那儿的地上",
+			"withdraw": "从{{place}}里拿了{{items}}",
+			"lift": "捡起了地上放着的{{items}}",
+			"fuel": "给{{place}}添了{{items}}",
+			"deposit": "把{{items}}放进了{{place}}里",
+			"deliver": "把{{items}}搬到了{{place}}",
+			"hand": "给了{{place}}{{items}}",
+			"unload": "把{{items}}放在了地上",
+			"construct": "在{{doing}}{{name}}",
+			"repose": { "while": "坐了一会儿", "hours": "坐了{{hours}}" },
+			"doze": { "ground": { "while": "在地上睡了一会儿", "hours": "在地上睡了{{hours}}" }, "other": { "while": "在{{place}}上睡了一会儿", "hours": "在{{place}}上睡了{{hours}}" } },
+			"trail": "跟着{{place}}走了一段",
+			"consume": { "drink": "喝了{{items}}", "eat": "吃了{{items}}", "other": "用了{{items}}" }
+		},
+		"didAt": { "out": { "shrub": "从{{at}}的灌木丛里找出了{{items}}", "stone": "从{{at}}的石堆里搬出了{{items}}" }, "approach": { "male": "去了{{place}}那儿，他在{{at}}", "female": "去了{{place}}那儿，她在{{at}}" }, "harvest": { "shrub": "在{{at}}的灌木丛那儿捡了{{items}}", "stone": "在{{at}}的石堆那儿捡了{{items}}", "palm": "在{{at}}的椰子树上摘了{{items}}", "pines": "砍倒了{{at}}的{{count}}棵做了记号的松树" }, "lift": "在{{at}}捡起了地上放着的{{items}}", "deliver": "把{{items}}搬到了{{at}}{{place}}", "unload": "把{{items}}放在了{{at}}的地上", "repose": { "while": "在{{at}}坐了一会儿", "hours": "在{{at}}坐了{{hours}}" }, "doze": { "ground": { "while": "在{{at}}的地上睡了一会儿", "hours": "在{{at}}的地上睡了{{hours}}" } }, "trail": { "close": "跟着{{place}}走了一段，走到了{{mark}}旁边", "near": "跟着{{place}}走了一段，走到了{{at}}" } },
+		"didThen": {
+			"fuel": "给{{place}}添上了",
+			"deposit": "放进了{{place}}里",
+			"deliver": "搬到了{{place}}",
+			"hand": "给了{{place}}",
+			"unload": "放在了地上"
+		},
+		"didThenAt": { "deliver": "搬到了{{at}}{{place}}", "unload": "放在了{{at}}的地上" },
+		"half": {
+			"one": "我正{{doing}}，做到一半停下了。",
+			"sleep": "我睡到一半醒了。",
+			"harvest": { "shrub": "捡树枝", "stone": "捡石头", "palm": "摘椰子", "pine": "砍树", "bamboo": "砍竹子" },
+			"fuel": "给{{place}}添柴",
+			"deposit": "把{{item}}放进{{place}}里",
+			"withdraw": "从{{place}}里拿{{item}}",
+			"lift": "捡地上放着的{{item}}",
+			"deliver": "把{{item}}搬到{{place}}",
+			"construct": "{{doing}}{{name}}",
+			"hand": "把{{item}}给{{place}}",
+			"consume": { "drink": "喝{{item}}", "eat": "吃{{item}}", "other": "用{{item}}" },
+			"unload": "把{{item}}放在地上"
+		},
+		"tried": {
+			"why": "我想{{act}}，可是{{why}}。",
+			"other": "我想{{act}}，可是没做成。",
+			"harvest": { "pine": "砍那棵松树", "bamboo": "砍那片竹子" }
+		}
 	}
 }

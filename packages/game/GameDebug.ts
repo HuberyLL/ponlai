@@ -3,12 +3,14 @@ import type GUI from 'lil-gui';
 import type { Controller } from 'lil-gui';
 import { CLICK_SLOP } from '../island/index.ts';
 import type { Game } from './Game.ts';
+import type { MindsPanel } from './MindsPanel.ts';
 import { IMPORT_LIMIT } from './save.ts';
 import { groundPoint, pointerRay } from './pick.ts';
 import { describeCall } from './sim/actions.ts';
+import { activityId } from './sim/activities.ts';
 import { tickAt } from './sim/clock.ts';
 import { needs } from './sim/registry.ts';
-import type { Agent, Perception, ToolCall } from './sim/agent.ts';
+import type { Perception, ToolCall } from './sim/agent.ts';
 import { StandInAgent } from './sim/standin.ts';
 import type { EntityId } from './sim/types.ts';
 import { PLACEHOLDER_DAYS, PLACEHOLDER_NAMES, PLACEHOLDER_SKIES } from './ui/data/record.ts';
@@ -28,35 +30,28 @@ import { LOCALES, locale, setLocale } from './ui/i18n/i18n.ts';
 // (entries like any other, so they go into the save: a new game clears them), an agent that hears
 // the player and answers after a thought (HearingAgent), a line said by the islander inspected, and
 // their needs low and critical; and it picks the interface's language on the running page
-// (ui/i18n/i18n.ts `setLocale`), written into the address's `?lang=` for a reload. Everything goes through the Game's methods, which the
-// console reaches as window.__PONLAI__.game.
+// (ui/i18n/i18n.ts `setLocale`), written into the address's `?lang=` for a reload. In a development
+// build its Inspect islander folder also opens the panel of an islander's mind (MindsPanel.ts).
+// Everything goes through the Game's methods, which the console reaches as window.__PONLAI__.game.
 
 // placeholder answers of the hearing agent
 const REPLIES = [ '好，这就去。', '知道了。', '箱子放哪儿？', '我先喝口水，马上就来。', '嗯。', '鱼够不够？' ];
 
-// An agent for seeing the interface's speech at work until the language model hears the player: it
-// hears (Agent.hears), thinks over what it heard for a while (the thinking ring shows: two seconds
-// and 0.3 s a character, at most seven) and answers with a placeholder line; otherwise it thinks as
-// the stand-in does.
-class HearingAgent implements Agent {
+// An agent for seeing the interface's talk at work until a language model hears the player: it
+// chooses as the stand-in does, and has a mind that thinks over what it heard for a while (two
+// seconds and 0.3 s a character, at most seven) and answers the player
+// with a placeholder line.
+class HearingAgent extends StandInAgent {
 
-	readonly hears = true;
-	private readonly game: Game;
-	private readonly inner = new StandInAgent();
 	private replies = 0;
 
-	constructor( game: Game ) {
+	think( p: Perception ): Promise<ToolCall[]> {
 
-		this.game = game;
-
-	}
-
-	think( perception: Perception, who: EntityId ): ToolCall[] | Promise<ToolCall[]> {
-
-		if ( ! this.game.hasHeard( who ) ) return this.inner.think( perception );
-		const heard = Array.from( this.game.takeHeard( who ).join( '' ) ).length;
+		// (the player's last words to it, as long as they are)
+		const last = [ ...p.recent ].reverse().find( ( r ) => r.event.kind === 'said' && r.event.who === 'player' )?.event;
+		const heard = last?.kind === 'said' ? Array.from( last.words ?? '' ).length : 0;
 		const words = REPLIES[ this.replies ++ % REPLIES.length ];
-		return new Promise( ( resolve ) => setTimeout( () => resolve( [ { tool: 'say', args: { words } } ] ), Math.min( 7000, 2000 + 300 * heard ) ) );
+		return new Promise( ( resolve ) => setTimeout( () => resolve( [ { tool: 'speak', args: { to: [ 'player' ], words } } ] ), Math.min( 7000, 2000 + 300 * heard ) ) );
 
 	}
 
@@ -79,6 +74,9 @@ export class GameDebug {
 	private readonly readouts: Controller[] = [];
 	private readonly armButton: Controller;
 	private nextRefresh = 0;
+	// the panel of an islander's mind (development builds alone), made when first opened
+	private minds: MindsPanel | null = null;
+	private nextMinds = 0;
 	// send-to-click: armed by the panel, spent by the next click (not a camera drag) on the island
 	private armed = false;
 	private downX = 0;
@@ -146,9 +144,9 @@ export class GameDebug {
 		const ui = folder.addFolder( 'Interface' );
 		ui.add( { many: false }, 'many' ).name( 'many rows (x3)' ).onChange( ( many: boolean ) => game.ui?.setMany( many ) );
 		ui.add( { days: () => this.placeholderDays() }, 'days' ).name( 'placeholder days' );
-		ui.add( { hearing: false }, 'hearing' ).name( 'hearing agent' ).onChange( ( on: boolean ) => game.setAgent( on ? new HearingAgent( game ) : new StandInAgent() ) );
+		ui.add( { hearing: false }, 'hearing' ).name( 'hearing agent' ).onChange( ( on: boolean ) => game.setAgent( on ? new HearingAgent() : new StandInAgent() ) );
 		let line = 0;
-		ui.add( { say: () => this.say( game.say( f.islander, REPLIES[ line ++ % REPLIES.length ] ) ?? 'Said' ) }, 'say' ).name( 'inspected islander says a line' );
+		ui.add( { say: () => this.say( game.say( f.islander, REPLIES[ line ++ % REPLIES.length ] ) ?? 'Said' ) }, 'say' ).name( 'inspected islander writes a line' );
 		// the registered needs in turn to these values: one low and one critical, both critical
 		const setNeeds = ( values: number[] ) => needs().forEach( ( need, i ) => game.setNeed( f.islander, need.id, values[ i % values.length ] ) );
 		ui.add( { low: () => setNeeds( [ 38, 12 ] ) }, 'low' ).name( 'needs low (38, 12)' );
@@ -167,6 +165,8 @@ export class GameDebug {
 		this.islander = who.add( f, 'islander', {} );
 		for ( const key of [ 'position', 'doing', 'thinking' ] as const ) this.readouts.push( who.add( f, key ).disable() );
 		this.armButton = who.add( { arm: () => this.arm( ! this.armed ) }, 'arm' ).name( 'send to next click' );
+		// (a developer's: a player's build has no such panel, nor its code)
+		if ( import.meta.env.DEV ) who.add( { minds: false }, 'minds' ).name( 'mind panel (selected or inspected)' ).onChange( ( on: boolean ) => void this.showMinds( on ) );
 
 		canvas.addEventListener( 'pointerdown', this.onDown );
 		canvas.addEventListener( 'pointerup', this.onUp );
@@ -192,6 +192,12 @@ export class GameDebug {
 	update(): void {
 
 		const now = performance.now();
+		if ( this.minds && now >= this.nextMinds ) {
+
+			this.nextMinds = now + REFRESH_MS;
+			this.minds.update( this.fields.islander );
+
+		}
 		if ( now < this.nextRefresh || this.folder._closed || this.folder.root._hidden ) return;
 		this.nextRefresh = now + REFRESH_MS;
 		const f = this.fields, sim = this.game.sim;
@@ -202,7 +208,7 @@ export class GameDebug {
 		f.population = `${ sim.population() } islanders`;
 		const v = sim.state.villagers.find( ( o ) => o.id === f.islander );
 		f.position = v ? `${ v.pos.x.toFixed( 1 ) }, ${ v.pos.z.toFixed( 1 ) }` : '';
-		f.doing = v ? ( v.action ? describeCall( v.action.call ) : v.path ? 'walking' : 'standing' ) : '';
+		f.doing = v ? ( v.activity ? `${ activityId( v.activity.does, v.activity.args ) }: ` : '' ) + ( v.action ? describeCall( v.action.call ) : v.path ? 'walking' : 'standing' ) : '';
 		f.thinking = v ? sim.thinking( v.id ) : false;
 		for ( const c of this.folder.controllersRecursive() ) c.updateDisplay();
 
@@ -223,6 +229,20 @@ export class GameDebug {
 		}
 		PLACEHOLDER_SKIES.forEach( ( sky, i ) => game.record.addSky( i + 1, sky, 24 ) );
 		this.say( 'Nine placeholder days in the record' );
+
+	}
+
+	private async showMinds( on: boolean ): Promise<void> {
+
+		// (inside the build's switch, so a player's build drops the import and the panel's chunk)
+		if ( import.meta.env.DEV && ! this.minds && on ) {
+
+			const { MindsPanel } = await import( './MindsPanel.ts' );
+			this.minds ??= new MindsPanel( this.game, document.body );
+
+		}
+		if ( this.minds ) this.minds.shown = on;
+		this.nextMinds = 0;
 
 	}
 

@@ -2,7 +2,9 @@ import { drawAttributes, fillAttributes } from './attributes.ts';
 import { HEALTH_MAX } from './health.ts';
 import { NORMAL_BODY } from './warmth.ts';
 import { fillNeeds, startNeeds } from './needs.ts';
+import { newMind } from './mind.ts';
 import { bodyKeyDefs } from './registry.ts';
+import { newWake } from './senses.ts';
 import type { BodyKeyDef } from './registry.ts';
 import type { Sim } from './Sim.ts';
 import type { Villager } from './types.ts';
@@ -33,6 +35,22 @@ const CORE_KEYS: readonly BodyKeyDef[] = [
 	{ id: 'health', make: () => HEALTH_MAX, fill: ( saved ) => saved ?? HEALTH_MAX },
 	// the body temperature, normal (warmth.ts)
 	{ id: 'temperature', make: () => NORMAL_BODY, fill: ( saved ) => saved ?? NORMAL_BODY },
+	// what it set out to do (activities.ts)
+	{ id: 'activity', make: () => null, fill: ( saved ) => saved ?? null },
+	// what it saw in the stores, what happened to it and round it, whose death and whose name it knows
+	// of, when it last saw each other, and what its agent is to be asked (senses.ts)
+	{ id: 'stores', make: () => ( {} ), fill: ( saved ) => saved ?? {} },
+	{ id: 'recent', make: () => [], fill: ( saved ) => saved ?? [] },
+	{ id: 'knownDead', make: () => [], fill: ( saved ) => saved ?? [] },
+	{ id: 'knownNames', make: () => [], fill: ( saved ) => saved ?? [] },
+	{ id: 'sighted', make: () => ( {} ), fill: ( saved ) => saved ?? {} },
+	{ id: 'wake', make: () => newWake(), fill: ( saved ) => ( { ...newWake(), ...saved as object } ) },
+	// what its mind keeps (mind.ts)
+	{ id: 'mind', make: () => newMind(), fill: ( saved ) => saved ?? newMind() },
+	// whether it still lies where it came to, just woken: a new game's first islanders do (Sim.ts
+	// `newGame` lays them down), until something takes the body over (actions.ts `stopAction`);
+	// one loaded from a save without it is up
+	{ id: 'lying', make: () => false, fill: ( saved ) => saved ?? false },
 ];
 
 /** Every key a body holds beyond its core fields: the core's, then content's, in their order. */

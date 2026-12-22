@@ -10,9 +10,9 @@ import type { ResourceRow } from './data/resources.ts';
 
 // What the interface's parts share: the game, the selection, the chosen building, the stock.
 //
-// What the interface's parts share: the game, the islander selected, the building chosen in the
-// build bar, the lists in use, the island's stock by resource and the palette of the player's
-// colour-vision mode. GameUi owns it and refreshes the stock and the palette once a frame; the parts
+// What the interface's parts share: the game, the islander selected, whom the player's words go
+// to, the building chosen in the build bar, the lists in use, the island's stock by resource, the
+// palette of the player's colour-vision mode and the forms the watching interface is tried in. GameUi owns it and refreshes the stock and the palette once a frame; the parts
 // read it and change the selection through it.
 
 export class UiShared {
@@ -37,8 +37,12 @@ export class UiShared {
 	k = 1;
 	/** real time now (ms), for the interface's own motion */
 	now = 0;
-	/** the lines the player has said so far (each one's number: People.hear) */
-	lines = 0;
+	/** whom the player's words go to: the islanders named (a click, Shift and a click, an @ in the
+	 * speak bar), in the order named; none: everyone */
+	listeners: EntityId[] = [];
+	/** the boxes words over heads keep clear of (the top row, the cards: interface px), as they
+	 * stood at the frame's start, while words show (GameUi) */
+	keepClear: { x0: number; x1: number; y0: number; y1: number }[] = [];
 
 	constructor( game: Game ) {
 
@@ -81,6 +85,9 @@ export class UiShared {
 
 	/** A building's name by the simulation's kind (the roster's row that places it). */
 	readonly buildingName = ( kind: string ): string => this.roster.find( ( r ) => r.kind === kind )?.name ?? kind;
+
+	/** What a building is for, in a few words, by the simulation's kind (its roster row's `use`). */
+	readonly buildingUse = ( kind: string ): string => this.roster.find( ( r ) => r.kind === kind )?.use ?? '';
 
 	/** An islander's name by id, the dead's included. */
 	readonly personName = ( id: string ): string => this.game.sim.nameOf( id ) ?? id;

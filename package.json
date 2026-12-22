@@ -23,7 +23,12 @@
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@ai-sdk/anthropic": "^4.0.125",
+    "@ai-sdk/deepseek": "^3.0.102",
+    "@ai-sdk/google": "^4.0.145",
+    "@ai-sdk/openai": "^4.0.140",
     "@types/three": "0.187.0",
+    "ai": "^7.1.14",
     "eslint": "^10.15.0",
     "markdownlint-cli2": "^0.24.2",
     "playwright": "^1.63.0",

@@ -17,6 +17,7 @@ artifacts/
 !.claude/skills/writing-docs-and-skills
 !.claude/skills/verifying-rendering-changes
 !.claude/skills/writing-tools-and-checks
+!.claude/skills/making-motion-clips
 CLAUDE.local.md
 # The game's assets: public/ is filled from a GitHub release (tools/repo/assets.mjs, assets.lock.json),
 # and no binary file goes into git anywhere else either (tools/verify-no-binaries.mjs)
@@ -58,3 +59,7 @@ CLAUDE.local.md
 *.7z
 # The blank project's public/ holds links to files of public/, not the files themselves
 !/templates/*/public/**
+# The models' keys: only .env.example, which holds names without values, is committed
+.env
+.env.*
+!.env.example

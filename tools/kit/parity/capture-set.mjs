@@ -42,7 +42,7 @@
 //
 // Every view is the frame of `<baseUrl>?debug&paused&t=12&quality=<tier>[&aa=<mode>][&<extra>]&<the
 // view's query>` (the page reads the first of a repeated option), captured after the view's eval
-// once capture.mjs finds it ready. The default size renders natively on ultra (3456x2234) and at
+// once capture.mjs finds it ready. `<baseUrl>` is a server's root or a page of it (`<server>/scenes.html`). The default size renders natively on ultra (3456x2234) and at
 // two thirds per axis on high (2304x1489), which FSR 1 brings to 3456x2234. A temporal mode (taa, fsr3, and the ground truth gt: 64 jitters
 // at the canvas's resolution) is captured once its paused rest has converged.
 //
@@ -163,7 +163,8 @@ if ( positional.length !== positionals || unknown.length || ( options.reference 
 	process.exit( 2 );
 
 }
-const slash = ( u ) => ! u.endsWith( '/' ) && ! u.includes( '?' ) ? u + '/' : u;
+// a server's root gets its slash; a page of it (`<server>/scenes.html`) is loaded as named
+const slash = ( u ) => ! u.endsWith( '/' ) && ! u.includes( '?' ) && ! /\.html?$/.test( u ) ? u + '/' : u;
 const base = slash( positional[ 0 ] );
 const outDir = mode === 'reference' ? null : path.resolve( positional[ 1 ] );
 const sizeText = options.size ?? '1728x1117@2';

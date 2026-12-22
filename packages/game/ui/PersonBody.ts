@@ -3,17 +3,19 @@ import type { Villager } from '../sim/types.ts';
 import { explainAge, explainAttribute, type Explanation } from './data/explain.ts';
 import { el, text } from './dom.ts';
 import type { Explain } from './Explain.ts';
+import { MindPages } from './MindPages.ts';
 import { iconSvg } from './Icons.ts';
 import { lookup, t } from './i18n/i18n.ts';
 import type { UiShared } from './Shared.ts';
 
 // Who an islander is, on their page of the record: their name, their age and their four attributes.
 //
-// Who an islander is, on their page of the record (docs/design/ui.md, 沧海录): the name, the age in
+// Who an islander is, on their page of the record (docs/design/ui.md, 日志): the name, the age in
 // years and the four attributes, each a word and a number, which explain themselves under the
 // pointer (Explain.ts). What changes by the hour (the needs, health, warmth) is the card's alone,
 // since the record is what lasts; and only what can turn urgent has an icon, so the attributes have
-// none. One who died keeps their name alone.
+// none. One who died keeps their name alone. Under the attributes, what their mind keeps, folded
+// (MindPages.ts).
 
 export class PersonBody {
 
@@ -22,6 +24,7 @@ export class PersonBody {
 	private readonly age: HTMLElement;
 	private readonly able: HTMLElement;
 	private readonly rows: { id: Attribute; label: HTMLElement; value: HTMLElement }[] = [];
+	private readonly mind: MindPages;
 	private who = '';
 
 	constructor( parent: HTMLElement, shared: UiShared, explain: Explain ) {
@@ -42,6 +45,7 @@ export class PersonBody {
 			explain.on( root, () => this.say( ( v ) => explainAttribute( v, id, shared.game.sim.state.systems.clock.tick, shared.game.sim.age( v ) ) ) );
 
 		}
+		this.mind = new MindPages( parent, shared, this.able );
 
 	}
 
@@ -59,6 +63,7 @@ export class PersonBody {
 		const { sim } = this.shared.game, v = sim.villager( who );
 		this.able.style.display = v ? '' : 'none';
 		text( this.age, v ? t( 'person.age', { age: Math.floor( sim.age( v ) ) } ) : '' );
+		this.mind.show( who );
 		if ( ! v ) return;
 		for ( const row of this.rows ) {
 

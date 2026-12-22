@@ -18,12 +18,14 @@ import { WORLD_GENERATOR, readIsland, sameWorld, worldName, type IslandRecord, t
 // - `mods`: the mods the game was played with; always empty, as the game loads none.
 // - `systems`: each system's own state, by the system's name (sim/types.ts SimSystems): the clock,
 //   the seeded generator, the weather (its fronts, its next turn and its chain's streams:
-//   sim/weather.ts), the list of the dead (each with what they died of), the buildings' count
-//   and the piles'.
+//   sim/weather.ts), the list of the dead (each with what they died of), the buildings' count,
+//   the piles', the amounts of the land's resources that are not whole (a felled tree's size as it
+//   grows back among them), the player's marks (sim/resources.ts, sim/marks.ts), the language
+//   the islanders think in and what they call the player and themselves.
 // - `things`: each thing there is, `{ id, kind, state }`: the islanders (kind `person`), then the
 //   buildings (kind: the building's kind), then the piles on the ground (kind `pile`), in their
 //   order (sim/Sim.ts `save`).
-// - `record`: the record (沧海录, Chronicle.ts: its entries, each at its tick, and the skies of
+// - `record`: the record (日志, Chronicle.ts: its entries, each at its tick, and the skies of
 //   each day).
 // The island is saved, so a change to the generator never changes a saved game's island: the app
 // builds the world of a save from its record (app/WorldBoot.ts, island/world/WorldLand.ts
@@ -51,9 +53,8 @@ import { WORLD_GENERATOR, readIsland, sameWorld, worldName, type IslandRecord, t
 // content, cannot be (its callers only read the save's world).
 //
 // What is not saved: what the app holds rather than the game (the camera, which page of the record
-// is open), an agent's thought in flight (the islander is asked again once it has
-// nothing under way, and still holds what it noticed, which only an answer acted on takes) and the
-// player's words no thought has taken yet. Events (sim/events.ts) are not saved: the session hands
+// is open) and an agent's answer still on its way: that the question was put is saved with the
+// islander (sim/types.ts Wake), with what it was about, so a loaded game puts it again. Events (sim/events.ts) are not saved: the session hands
 // them on before it saves.
 //
 // A save moves to another browser as a file (Game.ts `exportSave`, `importSave`): the slot's text
@@ -76,8 +77,12 @@ import { WORLD_GENERATOR, readIsland, sameWorld, worldName, type IslandRecord, t
 // shape, unless it comes with its own filling in sim/Sim.ts `loadGame` and an assertion beside the
 // body's. Defaults are filled at the level of a key
 // only: a change inside a key already saved (its value's shape, its meaning) is a change of shape,
-// and so is removing a kind of building a save may hold (from the first public version with a step
-// of the chain that says where its buildings go: migrations.ts).
+// with one exception: a new kind of record entry, or a new optional field of one (Chronicle.ts
+// RecordEntry), needs no new format, since an older save's entries stay what they were and read the
+// same (tools/game/verify-save.mjs reads a save without the newer ones); removing a kind of entry
+// or changing what a field means is a change of shape. So is removing a kind of building a save
+// may hold (from the first public version with a step of the chain that says where its buildings
+// go: migrations.ts).
 //
 // A save of an older format is carried to the current one through the upgrade chain
 // (migrations.ts) before its shape is checked; `inspectSave` says which format it came from. The
@@ -115,7 +120,7 @@ export function isBackupKey( key: string ): boolean {
 export const IMPORT_LIMIT = 5_000_000;
 
 /** the number of the save's shape this build writes and reads */
-export const SAVE_FORMAT = 30;
+export const SAVE_FORMAT = 45;
 /** the first format that keeps its island (`world.island`): a save of an older one is read without */
 export const ISLAND_FORMAT = 30;
 
@@ -151,14 +156,22 @@ export type SlotState =
 const isObject = ( value: unknown ): value is Record<string, unknown> => value !== null && typeof value === 'object' && ! Array.isArray( value );
 const areNumbers = ( value: unknown, keys: readonly string[] ): boolean => isObject( value ) && keys.every( ( k ) => typeof value[ k ] === 'number' );
 
+// whether the player's words held are of their shape (sim/types.ts HeldWords)
+const isHeld = ( m: unknown ): boolean => isObject( m ) && typeof m.tick === 'number' && ( m.words === undefined || typeof m.words === 'string' ) &&
+	( m.to === 'all' || ( Array.isArray( m.to ) && m.to.every( ( id ) => typeof id === 'string' ) ) );
+
 // whether the systems hold the core's own, of their shape
 function coreSystems( systems: unknown ): systems is SimSystems {
 
 	if ( ! isObject( systems ) ) return false;
-	const { clock, rng, weather, life, buildings, piles } = systems;
+	const { clock, rng, weather, life, buildings, piles, resources, marks, language, names, chat } = systems;
 	return areNumbers( clock, [ 'tick', 'startHour' ] ) && areNumbers( rng, [ 'seed', 'state' ] ) &&
 		isObject( weather ) && Array.isArray( weather.fronts ) && weather.fronts.length > 0 && typeof weather.next === 'number' && areNumbers( weather.streams, [ 'sky', 'wind' ] ) &&
-		isObject( life ) && Array.isArray( life.dead ) && isObject( buildings ) && isObject( buildings.placed ) && areNumbers( piles, [ 'made' ] );
+		isObject( life ) && Array.isArray( life.dead ) && isObject( buildings ) && isObject( buildings.placed ) && areNumbers( piles, [ 'made' ] ) &&
+		isObject( resources ) && isObject( resources.amounts ) && Object.values( resources.amounts ).every( ( a ) => isObject( a ) && typeof a.left === 'number' && isObject( a.bears ) && isObject( a.next ) && ( a.size === undefined || typeof a.size === 'number' ) ) &&
+		isObject( marks ) && Array.isArray( marks.list ) && marks.list.every( ( m ) => isObject( m ) && typeof m.place === 'string' && typeof m.action === 'string' && typeof m.tick === 'number' && ( m.left === undefined || ( Array.isArray( m.left ) && m.left.every( ( id ) => typeof id === 'string' ) ) ) ) &&
+		isObject( language ) && typeof language.tag === 'string' && isObject( names ) && typeof names.player === 'string' && typeof names.people === 'string' && typeof names.island === 'string' &&
+		isObject( chat ) && typeof chat.count === 'number' && typeof chat.quiet === 'number' && Array.isArray( chat.held ) && chat.held.every( isHeld );
 
 }
 
@@ -335,7 +348,7 @@ export function readSave( json: string | null, options: ReadOptions = {} ): Save
 }
 
 /** A game as a save's JSON: the world it is played on and its island's record, the simulation's
- * part (Sim.saved), the record (沧海录), and the version of the game writing it (the host's:
+ * part (Sim.saved), the record (日志), and the version of the game writing it (the host's:
  * package.json). `land` is the version of the generator that made the island: the save's, for a
  * game loaded from one (`islandVersion`), else this build's. */
 export function writeSave( world: WorldName, island: IslandRecord, land: number, { systems, things }: SimSave, record: RecordSave, game: string ): string {

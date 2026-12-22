@@ -25,12 +25,13 @@ game in Node.js.
 The two halves meet in five places only:
 
 - the land: the game's ground is the world generator's land;
-- the land's resources: the world generator lists what the land holds that people may take (the
-  resource plants and the stone outcrops), each with an id and an amount
-  (`packages/island/world/Resources.ts`). The game's rules read that list and block the ground
-  under what stands. The island draws each resource at the amount it is given
-  (`packages/island/world/ResourceView.ts`, `show`); no rule takes from a resource yet, so every
-  resource is drawn whole;
+- the land's resources, both ways: the world generator lists what the land holds that people may
+  take (the resource plants and the stone outcrops), each with an id, an amount and the units of
+  its parts (`packages/island/world/Resources.ts`). The game's rules read that list, take from it
+  and let it grow back, keep how much of each is left as the game's state, and block the ground
+  under what stands (`packages/game/sim/resources.ts`). The island draws each resource at the
+  amount the rules leave of it (`packages/island/world/ResourceView.ts`, `show`, handed the
+  amounts by the game's host whenever they change);
 - the clock: the sky follows the game's time of day;
 - the weather: the game's rules run the sky and the wind (`packages/game/sim/weather.ts`, on the
   weather chain the render pipeline's own pages run, `packages/render/sky/WeatherChain.ts`), and
@@ -64,7 +65,7 @@ package's entry points (rule 11).
   creatures and its values for the look's tables. Its stages fill the render pipeline's
   interfaces: they register its plant kinds, its local lights, its scene events and its histories,
   and they pass the land's data to the render pipeline.
-- **The game** (`packages/game/`) is the game at `/`, in three parts:
+- **The game** (`packages/game/`) is the game at `/`, in four parts:
   - The rules (`sim/`): the simulation in plain TypeScript, with no three.js or DOM. One tick is one
     game second, the state is saved whole, and every random choice comes from the game's seed: its
     seeded generator, or a draw of the seed and a key (an islander's id, a day) that leaves the
@@ -73,6 +74,14 @@ package's entry points (rule 11).
   - The session (`Session.ts`): the rules run as a game, without a browser page. The session owns
     the order in which listeners hear what happened, and what is saved. Everything it does is a
     function of the calls made to it.
+  - The brain (`brain/`): the models that decide for the islanders. It reads what the rules let an
+    islander perceive and answers through the same entrance as any agent. Its keys and
+    its network are handed to it. The play tool runs it with the keys; the app's game runs it with
+    a client that posts each question to the server the page came from (`brain/Remote.ts`), whose
+    side (`brain/Server.ts`, mounted by the Vite plugin `tools/repo/vite-minds.mjs`) holds the keys
+    and asks the models, so no key reaches the page; it answers the page it serves alone, within a
+    spending limit. The test mode and an automated browser, as the app layer tells, play with the
+    stand-in (`LiveMinds.ts`).
   - The hosts, which own only the presentation: the app's game (`Game.ts`, with its view and the
     player's interface), the play tool that plays the same session headless, and the checks.
 - **The app layer** (`app/`) is the one place that assembles the render pipeline, the island and the
@@ -81,7 +90,9 @@ package's entry points (rule 11).
   assembly, with the island's stages in the assembly's slots. Its own parts are the camera views,
   the GUI and its share of the per-frame work, the scene jump and the debug handles that the tools
   drive. A second browser page (`app/scenes/`, loaded from `scenes.html`) assembles the render
-  pipeline alone into small test scenes, on the render pipeline's neutral data and look.
+  pipeline alone into small test scenes, on the render pipeline's neutral data and look. A third
+  (`app/motions/`, loaded from `motions.html`) assembles the render pipeline on the same neutral
+  data with one of the island's islanders, posed by the game's view, to preview its clips.
 
 ### Why the layers are split this way
 
@@ -154,10 +165,12 @@ The folders, with what each holds. For the files in a folder, run
 | --- | --- |
 | `app/` | The app layer: its entry module, its content for the render pipeline's assembly (the island's stages, its per-frame work, the scene jump and the debug handles), the layers' quality merged with the graphics menu's records, the title's page before any world with its backdrop, and the GUI. |
 | `app/scenes/` | The render pipeline's test scenes, a second browser page loaded from `scenes.html`. |
+| `app/motions/` | The motion preview, a third browser page loaded from `motions.html`: an islander playing its clips and the game's sequences of them. |
 | `packages/render/` | The render pipeline's stages, entry points, settings, quality tiers (its own table and options, and the merge every layer's go through), extension declarations and neutral inputs. |
 | `packages/render/assemble/` | The assembly: a running scene built from the render pipeline's stages and the caller's content, with its frame loop, scene jump, debug handles and browser host. |
 | `packages/render/sky/` | The atmosphere, the clouds, the day cycle, the weathers and the night sky. |
 | `packages/render/weather/` | The wind, the haze, the rain, the puddles and the lightning. |
+| `packages/render/fire/` | The campfires: a baked flame and smoke played back over the scene, and their light. |
 | `packages/render/ocean/` | The FFT sea, the shore's waves and the water's optics. |
 | `packages/render/lighting/` | The shared lighting every material receives, and the lighting models that use it. |
 | `packages/render/materials/` | The generic materials, procedural textures and wet surfaces. |
@@ -178,8 +191,9 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/island/look/` | The island's values for the look's tables. |
 | `packages/island/debug/` | The wind's arrows and probe, and the chunks' borders. |
 | `packages/game/` | The game's session, record, save, browser host and placement. |
-| `packages/game/sim/` | The headless rules: the islanders and their bodies (attributes, needs, states, health, warmth), their actions and places, the items they carry, store and put down, and the events. |
+| `packages/game/sim/` | The headless rules: the islanders and their bodies (attributes, needs, states, health, warmth), their actions and places, the items they carry, store and put down, the land's resources they take, the player's marks, the buildings that run on a supply, the events, the actions each islander's body can choose from, what reaches them and when they decide, and what they say, mean to do and write of themselves. |
 | `packages/game/sim/content/` | The game's content as registered definitions. |
+| `packages/game/brain/` | The islanders' brain: the decision model, the language models and the words they read. |
 | `packages/game/view/` | The game drawn into the scene. |
 | `packages/game/ui/` | The player's interface, with its text in `i18n/`. |
 | `packages/game/front/` | The screens around play: loading, the title, the pause and the settings. |
@@ -188,6 +202,7 @@ The folders, with what each holds. For the files in a folder, run
 | `tools/kit/` | What the other tools share: servers, captures, image work, the GPU lock and jobs. |
 | `tools/repo/` | The repository's own checks, the code lint, the code map and the assets. |
 | `tools/render/`, `tools/island/`, `tools/game/` | The tools and checks for each package. |
+| `tools/characters/` | The islanders' clips, rebuilt from motion-capture takes in Blender, and their comparison with the takes. |
 | `docs/` | The documentation by kind ([docs/README.md](docs/README.md)). |
 | `skills/` | Methods as skills, linked from `.claude/skills/`. |
 | `public/` | The assets, git-ignored, filled from the release that `assets.lock.json` pins. |

@@ -15,11 +15,12 @@ import { InkPath } from './InkPath.ts';
 import type { Explain } from './Explain.ts';
 import { onLanguage, t } from './i18n/i18n.ts';
 import { PersonBody } from './PersonBody.ts';
+import { activityWords } from './data/words.ts';
 import type { UiShared } from './Shared.ts';
 
-// 沧海录, the record: the island's and each islander's log, day by day, over a paused world.
+// 日志, the record: the island's and each islander's log, day by day, over a paused world.
 //
-// 沧海录, the record (docs/design/ui.md, 沧海录, the record): opened by the scroll at the top
+// 日志, the record (docs/design/ui.md, 日志, the record): opened by the scroll at the top
 // right over the dimmed, stopped world (the game paused while it is open, and running again on
 // closing if it ran before); the rest of the interface hides. Esc or × closes it; ←/→ step the days.
 // - Left: 蓬莱 (the whole island) pinned on top, then every islander who has landed, scrolling past
@@ -30,10 +31,11 @@ import type { UiShared } from './Shared.ts';
 // - The river of days: one ink drop a day, seven in view, the rest reached by the wheel, the brush
 //   arrows (shown only where more lie) or ←/→; days slide in and out; the chosen day is ringed; an
 //   islander's river starts at their landing. Over a drop the day's notable happening by its kind's
-//   rank (a landing as a boat, a building as the mallet, a critical need in 朱; 蓬莱 groups landings
-//   as N人登岛), with +N for more; under it the day's weather, the kind that held longest. The river
-//   runs to today, or to the last day the record names (the debug panel's placeholder days, which
-//   are entries like any other and so are saved too).
+//   rank (a death first, in 缟 on ink; a landing as a boat; a building as the mallet in the feats'
+//   金; a critical need in danger's 朱; 蓬莱 groups landings as N人登岛), with +N for more; the day's
+//   rows of those kinds take the same colours. Under it the day's weather, the kind that held
+//   longest. The river runs to today, or to the last day the record names (the debug panel's
+//   placeholder days, which are entries like any other and so are saved too).
 //
 // Focus: the dialog itself takes the keyboard's focus on opening (not its ×, which Space or Enter
 // would press) and gives it back on closing, only to where the keyboard had it; while it is open no
@@ -168,7 +170,7 @@ export class Record {
 		flag( this.root, 'open', open );
 		if ( open ) {
 
-			this.resume = ! game.sim.paused;
+			this.resume = ! game.wantsPaused;
 			if ( this.resume ) game.setPaused( true );
 			// the focus goes back on closing only to where the keyboard had it: a button the pointer
 			// pressed keeps no focus, so Space stays the game's pause
@@ -181,7 +183,7 @@ export class Record {
 
 		} else {
 
-			if ( game.sim.paused && this.resume ) game.setPaused( false );
+			if ( game.wantsPaused && this.resume ) game.setPaused( false );
 			// the interface shows again first: a hidden element cannot take the focus back
 			this.onOpen( open );
 			if ( this.returnFocus ) this.returnFocus.focus( { preventScroll: true } );
@@ -285,8 +287,9 @@ export class Record {
 	};
 
 	private readonly naming: RecordNames = {
-		person: ( id: string ) => id.startsWith( PLACEHOLDER ) ? id.slice( PLACEHOLDER.length ) : this.shared.personName( id ),
+		person: ( id: string ) => id.startsWith( PLACEHOLDER ) ? id.slice( PLACEHOLDER.length ) : id === 'player' ? this.shared.game.sim.state.systems.names.player : this.shared.personName( id ),
 		building: ( kind: string ) => this.shared.buildingName( kind ),
+		activity: ( does, args, form ) => activityWords( this.shared.game.sim, { does, args }, this.shared.buildingName, form ),
 	};
 
 	update(): void {
@@ -332,13 +335,16 @@ export class Record {
 
 	}
 
-	// what a page holds: everything for 蓬莱; for an islander, their own entries, words to them or to
-	// everyone, and the island's deeds, from their landing on
+	// what a page holds: for 蓬莱, everything that happened and every word said (not an islander's
+	// inner life: their own pages'); for an islander, their own entries (their inner life
+	// included), words to them or that they heard, and the island's deeds, from their landing on
 	private mine( e: RecordEntry ): boolean {
 
 		const who = this.who;
-		if ( who === 'all' ) return true;
-		if ( e.who === who || ( Array.isArray( e.to ) && e.to.includes( who ) ) ) return true;
+		if ( who === 'all' ) return ! recordKind( e.kind ).own;
+		if ( e.who === who || ( Array.isArray( e.to ) && e.to.includes( who ) ) || e.heard?.includes( who ) ) return true;
+		// (words to everyone near that it did not hear are not its)
+		if ( e.heard && e.who !== 'player' ) return false;
 		return ( e.to === 'all' || e.who === 'island' ) && this.dayOf( e.tick ) >= this.range( who )[ 0 ];
 
 	}
@@ -354,19 +360,32 @@ export class Record {
 		const box = el( 'div', '' );
 		const record = this.shared.game.record;
 		const entries = record.entries.filter( ( e ) => this.dayOf( e.tick ) === this.day && this.mine( e ) ).sort( ( a, b ) => a.tick - b.tick );
+		// (the same deed again and again, one after another, is one row with how many times: the record
+		// counts them as it notes them, and rows still apart on this page, a save's from before it did
+		// included, are joined here)
+		let last: { e: RecordEntry; count: number; times: HTMLElement } | null = null;
 		for ( const e of entries ) {
 
 			const kind = recordKind( e.kind );
-			const row = el( 'div', 'entry', box );
+			if ( last && e.kind === 'did' && last.e.kind === 'did' && e.who === last.e.who && e.text === last.e.text && e.failed === last.e.failed && JSON.stringify( e.args ) === JSON.stringify( last.e.args ) ) {
+
+				last.count += e.count ?? 1;
+				text( last.times, t( 'record.times', { count: last.count } ) );
+				continue;
+
+			}
+			const row = el( 'div', `entry${ kind.thought ? ' thought' : '' }${ kind.mark?.grade ? ` ${ kind.mark.grade }` : '' }`, box );
 			const time = record.timeOf( e.tick ), words = clockWords( time.hour, time.minute, this.shared.game.settings.choice( 'clock' ) );
 			el( 'span', 't pl-num', row, `${ words.half ? `${ words.half } ` : '' }${ words.digits }` );
 			if ( kind.words ) {
 
-				const to = e.to === 'all' ? t( 'record.toAll' ) : Array.isArray( e.to ) ? t( 'record.toSome', { names: e.to.map( this.naming.person ).join( t( 'list.and' ) ) } ) : '';
-				el( 'span', 'who', row, e.who === 'player' ? t( 'record.you', { to } ) : this.naming.person( e.who ) );
+				// (the player by what the islanders call them, as over the heads and in 近事)
+				const to = e.to === 'all' ? t( 'record.toAll' ) : e.to ? t( 'record.toSome', { names: ( e.to === 'player' ? [ 'player' ] : e.to ).map( this.naming.person ).join( t( 'list.and' ) ) } ) : '';
+				el( 'span', 'who', row, e.who === 'player' ? t( 'record.you', { to } ) : kind.thought ? t( 'record.plan', { who: this.naming.person( e.who ) } ) : this.naming.person( e.who ) );
 				el( 'span', `say${ e.who === 'player' ? ' player' : '' }`, row, kind.deed( e, this.naming, false ) );
 
 			} else el( 'span', 'deed', row, kind.deed( e, this.naming, own && e.who === this.who ) );
+			last = e.kind === 'did' ? { e, count: e.count ?? 1, times: el( 'span', 'times pl-num', row.lastElementChild as HTMLElement, ( e.count ?? 1 ) > 1 ? t( 'record.times', { count: e.count } ) : undefined ) } : null;
 
 		}
 		if ( entries.length === 0 ) el( 'div', 'empty', box, t( 'record.empty' ) );
@@ -376,7 +395,7 @@ export class Record {
 	}
 
 	// The day's notable happening on this page: the most notable kind's mark, and how many more.
-	private notable( day: number ): { icon: string | null; text: string; alarm: boolean } | null {
+	private notable( day: number ): { icon: string | null; text: string; grade: string } | null {
 
 		const marks = this.shared.game.record.entries.filter( ( e ) => this.dayOf( e.tick ) === day && this.mine( e ) && recordKind( e.kind ).mark && ( e.kind !== 'landed' || this.who === 'all' || e.who === this.who ) )
 			.sort( ( a, b ) => recordKind( a.kind ).rank - recordKind( b.kind ).rank );
@@ -384,9 +403,11 @@ export class Record {
 		if ( ! top ) return null;
 		const kind = recordKind( top.kind ), own = this.who !== 'all';
 		const landings = top.kind === 'landed' && ! own ? marks.filter( ( e ) => e.kind === 'landed' ).length : 1;
-		const words = top.kind === 'landed' && ! own && landings > 1 ? LANDINGS( landings ) : kind.deed( top, this.naming, own && top.who === this.who );
+		// (a mark is a label, not a row of the log: the entry's sentence without its full stop)
+		const told = kind.deed( top, this.naming, own && top.who === this.who ), stop = t( 'list.stop' );
+		const words = top.kind === 'landed' && ! own && landings > 1 ? LANDINGS( landings ) : told.endsWith( stop ) ? told.slice( 0, - stop.length ) : told;
 		const more = marks.length - landings;
-		return { icon: kind.mark!.icon( top ), text: more > 0 ? t( 'record.more', { mark: words, count: more } ) : words, alarm: kind.mark!.alarm === true };
+		return { icon: kind.mark!.icon( top ), text: more > 0 ? t( 'record.more', { mark: words, count: more } ) : words, grade: kind.mark!.grade ?? '' };
 
 	}
 
@@ -431,7 +452,7 @@ export class Record {
 			attr( v.drop, 'd', d === this.day ? RING : DROP );
 			const mark = this.notable( d ), wx = this.dayWeather( d );
 			css( v.mark, 'visibility', mark ? '' : 'hidden' );
-			flag( v.mark, 'alarm', mark?.alarm === true );
+			for ( const grade of [ 'loss', 'danger', 'feat' ] ) flag( v.mark, grade, mark?.grade === grade );
 			if ( mark ) setIcon( v.markIcon, mark.icon );
 			text( v.markText, mark?.text ?? '' );
 			css( v.wx, 'visibility', wx ? '' : 'hidden' );

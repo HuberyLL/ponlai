@@ -103,8 +103,8 @@ node tools/render/wgsl-build.mjs <entry> [--out <dir>] [--q "<query>"] [--featur
     node tools/render/scenes.mjs <url> <out>/after --verify --check --ref <out>/before/neutral
   ```
 
-- The scenes are `ball`, `empty`, `plants` (compared to the pixel) and `sea` (named only, read by
-  its `readings.tsv`). Which changes they cover:
+- The scenes are `ball`, `empty`, `plants`, `instances` (compared to the pixel) and `sea` (named
+  only, read by its `readings.tsv`). Which changes they cover:
   [verifying-rendering-changes](verifying-rendering-changes.md), Kinds.
 - To read one value from the page without a capture, run `tools/kit/probe.mjs` on
   `<url>scenes.html`.

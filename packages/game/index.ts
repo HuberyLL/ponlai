@@ -7,3 +7,8 @@ export { Game } from './Game.ts';
 export { Front } from './front/Front.ts';
 export type { GraphicsControl, LanguageControl } from './front/Front.ts';
 export { PlayerSettings, scale } from './settings/PlayerSettings.ts';
+// the islanders' figures as the game draws them, for the motion preview (app/motions/)
+export { Drawn } from './view/Drawn.ts';
+export type { Measures, Rest } from './view/Drawn.ts';
+export { GRACE, POSTURES } from './view/Pose.ts';
+export { clipBlends, poseFigure } from './view/VillagerView.ts';

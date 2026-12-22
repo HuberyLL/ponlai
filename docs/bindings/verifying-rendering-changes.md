@@ -53,8 +53,9 @@ Split draws) and changing the order in which materials are first built (Build or
   option (`docs/reference/url-options.md`, Every option; for example `vegPrepass=0`), and check that
   the view changes.
 - The test scenes (`scenes.html`) are `ball` (an 18 % grey card, with rows of balls that vary albedo
-  and roughness), `empty` (level ground under the sky), `plants` (a patch of the default plant kind)
-  and `sea` (two balls in the open sea). They load in seconds and draw with the render pipeline's
+  and roughness), `empty` (level ground under the sky), `plants` (a patch of the default plant kind),
+  `instances` (plants drawn as instances and culled on the GPU, each at a size a handle sets) and
+  `sea` (two balls in the open sea). They load in seconds and draw with the render pipeline's
   neutral look. They show no shore, terrain, island plants or game, so go on to the island's views
   whatever they show.
 - The sea scene's reflected objects stand within a few tens of metres, so a change to the water's

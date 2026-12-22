@@ -15,7 +15,8 @@
 //
 // A reload says where the next page opens through `reloadInto`, which writes the session's choice
 // and reloads with the address's changes (PageSettings.ts `reloadWith`). The front end's hand-off
-// into a new world (`reloadIntoNewWorld`: its `seed`, `size` and `new`) is for the next load alone:
+// into a new world (`reloadIntoNewWorld`: its `seed`, `size` and `new`, and the names the player
+// gave the game, which the session holds) is for the next load alone:
 // the session names those options, and that page forgets them in its address as it opens
 // (history.replaceState, once the settings have read the address). So a reload of it, at any point
 // of its load or play, is a fresh visit: the title alone, 继续 resuming the save, and never a second
@@ -30,6 +31,8 @@ export type Opening = 'sea' | 'title' | 'play';
 // the session's choice for the next load, and the address's options for that load alone
 const OPENING_KEY = 'ponlai.front.opening';
 const ONCE_KEY = 'ponlai.front.once';
+// the names the player gave the new world's game, for the next load alone
+const NAMES_KEY = 'ponlai.front.names';
 // the address's options that name a world or make the page a tool's
 const WORLD_PAGE: readonly PageSettingName[] = [ 'review', 'seed', 'size', 'load', 'new', 'paused', 'debug', 'profile' ];
 const isOpening = ( v: string | null ): v is Opening => v === 'sea' || v === 'title' || v === 'play';
@@ -42,8 +45,10 @@ function chooseOpening(): Opening {
 
 		stored = sessionStorage.getItem( OPENING_KEY );
 		once = sessionStorage.getItem( ONCE_KEY );
+		names = sessionStorage.getItem( NAMES_KEY );
 		sessionStorage.removeItem( OPENING_KEY );
 		sessionStorage.removeItem( ONCE_KEY );
+		sessionStorage.removeItem( NAMES_KEY );
 
 	} catch { /* storage refused: as without one */ }
 	if ( once ) {
@@ -60,8 +65,27 @@ function chooseOpening(): Opening {
 
 }
 
+// the names handed over by the last page, as it reloaded into a new world (read with the opening)
+let names: string | null = null;
+
 /** Where this page opens. */
 export const OPENING: Opening = chooseOpening();
+
+/** The names the player gave the new game on the create page before the page reloaded into its
+ * world (`reloadIntoNewWorld`), as they were handed over; null: none. */
+export const NEW_GAME_NAMES: unknown = ( () => {
+
+	try {
+
+		return names === null ? null : JSON.parse( names ) as unknown;
+
+	} catch {
+
+		return null;
+
+	}
+
+} )();
 
 /** Reloads the page into `into` (`sea`: the title alone, unless the address names a world) with
  * the address's options set or removed (PageSettings.ts `reloadWith`). */
@@ -72,9 +96,15 @@ export function reloadInto( into: Opening, changes: Parameters<typeof reloadWith
 }
 
 /** Reloads into play on a new world (the create page's): the world's name and a new game asked for
- * in the address for the next load alone, which forgets them as it opens. */
-export function reloadIntoNewWorld( world: { readonly seed: string; readonly size: string } ): void {
+ * in the address for the next load alone, which forgets them as it opens, and the names the player
+ * gave the game, handed over in the session for that load alone. */
+export function reloadIntoNewWorld( world: { readonly seed: string; readonly size: string }, given: unknown = null ): void {
 
+	try {
+
+		if ( given !== null ) sessionStorage.setItem( NAMES_KEY, JSON.stringify( given ) );
+
+	} catch { /* storage refused: the new game takes its own names */ }
 	reload( 'play', { seed: world.seed, size: world.size, new: '', load: null }, [ 'seed', 'size', 'new' ] );
 
 }

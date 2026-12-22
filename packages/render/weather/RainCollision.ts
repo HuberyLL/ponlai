@@ -32,7 +32,8 @@ const PAD = 6;
  * orthographic camera draws world height into a small half-float target over the land's box
  * (`setArea`). Beyond it, and wherever nothing was drawn, the sea is the ground. The island
  * never moves, so the map is drawn once (with the plants at rest), not every frame, whatever the
- * weather: besides the rain's drops, the haze reads it for the cover that hides it from the open
+ * weather, and again when what stands on it changes (`rebake`: a plant felled or grown, the
+ * island's ResourceView.ts), from the same roots: besides the rain's drops, the haze reads it for the cover that hides it from the open
  * sky (VolumetricHaze.ts HazeCover, `topAt` and `version`).
  * The bake draws into a second map (`setArea` sizes it) while the readers keep the empty one they
  * were built with; the finished map is swapped in whole, with its placement, through the one
@@ -132,6 +133,9 @@ export class RainCollision {
 	 * proxy per mesh, a height material per source material). Once. */
 	bake( renderer: THREE.WebGPURenderer, roots: THREE.Object3D[] ): void {
 
+		this.roots = roots;
+		// (a bake after the first draws into the map the last one released: sized to the area again)
+		this.back.setSize( this.area.size.x, this.area.size.y );
 		const scene = this.scene;
 		for ( const root of roots ) root.traverse( ( object ) => {
 
@@ -179,6 +183,15 @@ export class RainCollision {
 
 	}
 
+	/** Draws the map again from the last bake's roots over the same area, when what stands under
+	 * them changed (a plant hidden or resized in place: vegetation/PlantInstances.ts `resize`); none
+	 * before the first bake. The readers' rest starts over on it (`version`), as on the first. */
+	rebake( renderer: THREE.WebGPURenderer ): void {
+
+		if ( this.roots ) this.bake( renderer, this.roots );
+
+	}
+
 	// The mesh's proxy, made on first need: its height material, its instances.
 	private proxyOf( mesh: THREE.Mesh ): THREE.Mesh {
 
@@ -216,6 +229,8 @@ export class RainCollision {
 	}
 
 	private readonly scene = new THREE.Scene();
+	// the last bake's roots (`rebake`)
+	private roots: THREE.Object3D[] | null = null;
 	private readonly proxies = new Map<THREE.Mesh, THREE.Mesh>();
 	private readonly materials = new Map<THREE.Material, THREE.MeshBasicNodeMaterial>();
 

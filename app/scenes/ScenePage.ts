@@ -25,8 +25,8 @@
 //   probes and the bounce's ground of NeutralInputs.ts); the water is drawn, its floor and what
 //   reaches under its surface are the scene's own.
 // - The scene's plant kinds join the registry before `placeVegetation` closes it, drawn with the
-//   default plant (vegetation/DefaultPlant.ts), and cast into the sun's map with the scene's
-//   casters.
+//   default plant (vegetation/DefaultPlant.ts) unless they bring their own (instances.ts), and cast
+//   into the sun's map with the scene's casters. A scene's own handles join `scenePage`'s.
 import * as THREE from 'three/webgpu';
 import { startScene, bakeRainCollision, defaultPlant, placeVegetation, vegetationCasters, neutralBounceGround, neutralFields, neutralLattice, neutralSeaLattice, OPEN_SEA_SHORE, Vegetation, renderEvent, type SceneContext } from '../../packages/render/index.ts';
 import { browserHost } from '../../packages/render/browser.ts';
@@ -173,6 +173,7 @@ export async function startScenePage( name: string, look: Look ): Promise<void> 
 					views: views.map( ( v ) => v.name ), times: testScene.times, readings: testScene.readings.map( ( r ) => r.name ),
 					get view() { return shownView; },
 					setView, read,
+					...content.handles,
 				},
 			} ),
 		} ),

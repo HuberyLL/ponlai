@@ -1,4 +1,4 @@
-import { buildFootprint, islandRecord, landHeight, landStart, recordWalk, walkableAt, LAND, type Footprint, type HeightFn, type IslandRecord, type LandLattice, type WorldGrids } from '../../island/land.ts';
+import { buildFootprint, gameStart, islandRecord, landHeight, recordWalk, resourceParts, resourcePatches, walkableAt, LAND, type Footprint, type HeightFn, type IslandRecord, type LandLattice, type WorldGrids } from '../../island/land.ts';
 import { planar } from './maths.ts';
 import type { Cell, GridApi, IslandInput, Vec2 } from './types.ts';
 
@@ -6,14 +6,15 @@ import type { Cell, GridApi, IslandInput, Vec2 } from './types.ts';
 //
 // The ground grid: 0.5 m cells over the land lattice's whole extent, anchored to the world. A cell
 // is walkable where the island's ground is (WorldShapes.ts `walkableAt`: above the swash, not too
-// steep, clear of a cliff's rim; beaches included), and the game starts at the island's
-// flat land nearest the world's origin (`start`). Everything here is derived: the island from the
-// world's own functions on the land and its grids, so a loaded game rebuilds the same grid. The app
-// gives the walkable ground from the world's chunks (their walk tiles, `topFromTiles`, the same
-// cells) and the land's height from the world's height map; without them (the node checks) both
-// are found from the land and its grids. What stands on the ground is added on top by `obstruct`
-// (one disc) and `obstructAll` (many, labelled once): the standing resources' blocks and the
-// buildings (places.ts `obstructPlaces`), from the land's roster and the simulation's state.
+// steep, clear of a cliff's rim; beaches included), and the game starts on a beach by the palms,
+// where its first islanders wake (`start`: the island's IslandRecord.ts `gameStart`). Everything
+// here is derived: the island from the world's own functions on the land and its grids, so a loaded
+// game rebuilds the same grid. The app gives the walkable ground from the world's chunks (their
+// walk tiles, `topFromTiles`, the same cells) and the land's height from the world's height map;
+// without them (the node checks) both are found from the land and its grids. What stands on the
+// ground is added on top by `obstruct` (one disc) and `obstructAll` (many, labelled once): the
+// standing resources' blocks and the buildings (places.ts `obstructPlaces`), from the land's roster
+// and the simulation's state.
 //
 // A game stands on its island's record (the island's world/IslandRecord.ts, which its save keeps):
 // the walkable ground, the start and the roster come from it (`recordInput`), never from the land
@@ -92,21 +93,23 @@ export function topFromTiles( tiles: readonly { ci: number; cj: number; walk: Ui
 
 /** The record a save keeps of a land as generated (the island's world/WorldLand.ts `worldLand`):
  * its walkable ground (`top`, the app's from the chunks' walk tiles; else found here from the land
- * and its grids, which are the same cells) and the game's start found from its grids. */
+ * and its grids, which are the same cells) and the game's start found on that ground among the
+ * roster's palms (the island's IslandRecord.ts `gameStart`). */
 export function islandRecordOf( world: Omit<Parameters<typeof islandRecord>[ 0 ], 'draw' | 'walk' | 'start'> & { grids: WorldGrids }, top?: Uint8Array ): IslandRecord {
 
 	const { land, grids, area, tail, candidate, placed } = world;
-	return islandRecord( { land, area, tail, draw: grids.terrain.draw, candidate, walk: top ?? topOf( { land, grids, resources: [] } ), start: landStart( grids.terrain ), placed } );
+	const walk = top ?? topOf( { land, grids, resources: [] } );
+	return islandRecord( { land, area, tail, draw: grids.terrain.draw, candidate, walk, start: gameStart( grids.terrain, walk, placed.resources ), placed } );
 
 }
 
 /** What the simulation reads of an island that stands on its `record`: the walkable ground, the
- * start and the roster the record holds, the land and its grids (the record's: WorldLand.ts
+ * start, the roster and its parts (an outcrop's stones' units) the record holds, the land and its grids (the record's: WorldLand.ts
  * `recordedLand`) and the land's height (the app's, from its height map; else found from the land
  * and its grids). */
 export function recordInput( record: IslandRecord, land: LandLattice, grids: WorldGrids, height?: HeightFn ): IslandInput {
 
-	return { land, grids, resources: record.resources, top: recordWalk( record ), start: record.start, height };
+	return { land, grids, resources: record.resources, parts: resourceParts( record.outcrops ), patches: resourcePatches( record.resources ), top: recordWalk( record ), start: record.start, height };
 
 }
 
@@ -127,8 +130,8 @@ export class Grid implements GridApi {
 	private readonly heightAt: HeightFn;
 	/** the largest region: the island's open ground, where the islanders live */
 	main: number;
-	/** the game's start: the island's flat land nearest the world's origin (the island's
-	 * Terrain.ts `landStart`), where the first islanders stand */
+	/** the game's start, where the first islanders wake: on a beach by the palms (the island's
+	 * IslandRecord.ts `gameStart`); a saved game's is its record's */
 	readonly start: Vec2;
 
 	// scratch for searches (path.ts), stamped by generation so nothing needs clearing
@@ -149,7 +152,7 @@ export class Grid implements GridApi {
 		const n = this.cols * this.rows;
 		this.top = topOf( input );
 		this.heightAt = heightOf( input );
-		this.start = input.start ? { x: input.start.x, z: input.start.z } : landStart( input.grids.terrain );
+		this.start = input.start ? { x: input.start.x, z: input.start.z } : gameStart( input.grids.terrain, this.top, input.resources );
 		this.open = this.top.slice();
 		this.region = new Int32Array( n );
 		this.g = new Float64Array( n );

@@ -4,7 +4,7 @@ import {
 } from 'three/tsl';
 import { pipelineQuad } from '../three/DrawBuilds.ts';
 import { depthMaterial } from '../vegetation/VegetationPrepass.ts';
-import type { PlantInstances } from '../vegetation/PlantInstances.ts';
+import { PLANT_LISTS, type PlantInstances } from '../vegetation/PlantInstances.ts';
 import type { FrameGraph } from './graph/FrameGraph.ts';
 import type { ResourceHandle } from './graph/GraphCompiler.ts';
 
@@ -30,12 +30,16 @@ import type { ResourceHandle } from './graph/GraphCompiler.ts';
 //   nothing can grow brighter than the ground, so the image also dims a little round the object
 //   (`shade`), in a ring outside the glow; on dark ground that hardly shows.
 //
-// Cost: 2 to 3 % of the GPU's frame on ultra at native 4K while something is highlighted (a figure the
-// least, a crown the most); nothing otherwise.
+// Cost: 2 to 3 % of the GPU's frame on ultra at native 4K while something is highlighted (a figure
+// the least, a single crown the most), about 12 % with a whole bamboo grove that fills the view;
+// nothing otherwise.
 //
-// Rules: the copies are the pass's own scene, never the world's, so nothing else draws them.
+// Rules: the copies are the pass's own scene, never the world's, so nothing else draws them. Each is
+// made once and given again (`copied`): three keeps a render object, and its uniform buffers, for
+// every object it has drawn, so a copy for each thing the pointer passes would pile them up.
 
-const SLOTS = 2;
+// (a slot's plants are drawn from the kinds' list of its index)
+const SLOTS = PLANT_LISTS;
 const TAPS = 8;
 
 /** How a slot's highlight is drawn: shares of 0..1 in display values. */
@@ -85,6 +89,9 @@ class Highlight {
 		light: uniform( new THREE.Vector4() ), shape: uniform( new THREE.Vector3( 4, 0, 0 ) ), bias: 0.3,
 	} ) );
 	private readonly materials = new WeakMap<THREE.Material, THREE.Material>();
+	// the copies made: a mesh's by the geometry drawn of it, and a plant kind's draws' by theirs
+	private readonly copied = new WeakMap<THREE.Mesh, WeakMap<THREE.BufferGeometry, THREE.Mesh>>();
+	private readonly planted = new WeakMap<THREE.BufferGeometry, THREE.Mesh>();
 	// the rectangle the highlights lie in, device pixels (x0, y0, x1, y1)
 	private readonly bounds = uniform( new THREE.Vector4() );
 	private surface: THREE.Node<'float'> | null = null;
@@ -157,18 +164,24 @@ class Highlight {
 
 	}
 
-	/** One mesh's copy, or its `geometry`'s in its place (a part of it). */
+	/** One mesh's copy, or its `geometry`'s in its place (a part of it): the same one each time. */
 	copy( mesh: THREE.Mesh, geometry = mesh.geometry ): THREE.Mesh {
 
 		const material = this.mask( mesh.material as THREE.Material );
 		const skinned = ( mesh as THREE.SkinnedMesh ).isSkinnedMesh ? mesh as THREE.SkinnedMesh : null;
-		const copy = skinned ? new THREE.SkinnedMesh( geometry, material ) : new THREE.Mesh( geometry, material );
+		let ofMesh = this.copied.get( mesh );
+		if ( ! ofMesh ) this.copied.set( mesh, ofMesh = new WeakMap() );
+		const made = ofMesh.get( geometry );
+		const copy = made ?? ( skinned ? new THREE.SkinnedMesh( geometry, material ) : new THREE.Mesh( geometry, material ) );
+		copy.material = material;
 		if ( skinned ) {
 
 			( copy as THREE.SkinnedMesh ).bindMode = skinned.bindMode;
 			( copy as THREE.SkinnedMesh ).bind( skinned.skeleton, skinned.bindMatrix );
 
 		}
+		if ( made ) return made;
+		ofMesh.set( geometry, copy );
 		copy.frustumCulled = false;
 		copy.matrixAutoUpdate = false;
 		// (the mesh's place as it is drawn, taken as the copy is)
@@ -182,15 +195,20 @@ class Highlight {
 
 	}
 
-	/** Copies of plants of one kind (their places in the kind's list), their near level whole. */
-	plants( kind: PlantInstances, which: readonly number[] ): THREE.Mesh[] {
+	/** Copies of plants of one kind (their places in the kind's list) for `slot`, their near level
+	 * whole: a few instanced draws, however many plants there are. They draw what the slot was last
+	 * given of the kind, so they go to `set` in the same frame. */
+	plants( slot: number, kind: PlantInstances, which: readonly number[] ): THREE.Mesh[] {
 
-		return kind.single( which ).map( ( { geometry, material, draw, slot } ) => {
+		return kind.list( slot, which ).map( ( { geometry, material, draw } ) => {
 
-			const mesh = new THREE.Mesh( geometry, this.mask( material ) );
+			// (the geometry is the draw's and the list's own)
+			let mesh = this.planted.get( geometry );
+			if ( mesh ) return mesh;
+			this.planted.set( geometry, mesh = new THREE.Mesh( geometry, this.mask( material ) ) );
 			mesh.frustumCulled = false;
 			mesh.userData.plantDraw = draw;
-			mesh.userData.plantOnly = slot;
+			mesh.userData.plantList = slot;
 			return mesh;
 
 		} );

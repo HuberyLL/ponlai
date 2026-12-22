@@ -24,10 +24,10 @@
 // island's part: app/Scene.ts), and `loop` and `step` hold, resume and step the frame loop.
 // the app's settings, which its entry (Boot.ts) installed before this module's imports load
 import { QUALITY_CHOICE, PAGE_LOOK } from './PageSettings.ts';
-import { highlight, startScene, type ExtraPass, type RenderParts } from '../packages/render/index.ts';
+import { TEST_MODE, highlight, startScene, type ExtraPass, type RenderParts } from '../packages/render/index.ts';
 import { browserHost } from '../packages/render/browser.ts';
 import { settings as params } from './AppSettings.ts';
-import { FallingLeaves, leavesPass, setSoilStrength, islandBounceGround, Villagers, loadVillager, PROPORTIONS, createIslandCamera, createTrample, createIslandShadows, type IslandParts, bakeIslandGround, awaitWorld, createLand, createWorld, createWorldViews, createVegetation, holdOpaque, surfaceHeights, surfCoast, createBirdSplash, resourceBox, resourceCopies } from '../packages/island/index.ts';
+import { FallingLeaves, leavesPass, setSoilStrength, islandBounceGround, Villagers, loadVillager, PROPORTIONS, createIslandCamera, createTrample, createIslandShadows, type IslandParts, bakeIslandGround, awaitWorld, createLand, createWorld, createWorldViews, createVegetation, holdOpaque, surfaceHeights, surfCoast, createBirdSplash, resourcePointing } from '../packages/island/index.ts';
 import { islandRecordOf, topFromTiles } from '../packages/game/sim/index.ts';
 // the game's version, which its saves record
 import { version } from '../package.json';
@@ -41,6 +41,7 @@ import { islandHandles } from './Diagnostics.ts';
 import { islandJump } from './Scene.ts';
 import { LOADING } from './LoadingScreen.ts';
 import { startFront } from './FrontStart.ts';
+import { NEW_GAME_NAMES } from './Opening.ts';
 
 const island = {} as IslandParts;
 const page = {} as PageParts;
@@ -136,9 +137,12 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 				dayCycle: render.dayCycle, weather: render.weather, invalidateSunShadow: render.invalidateSunShadow, refreshEnvironment: render.refreshEnvironment,
 				// A prop can rise above all the island grows: the sun's map fits its casters and the sea's reflection traces through its box, so both grow to hold it.
 				holdOpaque: ( box ) => holdOpaque( render, island, box ),
-				// what the highlight draws of a tree or a stone (world/ResourceHighlight.ts)
-				resourceCopies: ( resource ) => resourceCopies( island, resource ),
-				resourceBox: ( resource ) => resourceBox( island, resource ),
+				// the campfires' fire (packages/render/fire/Campfires.ts), lit by the game's hearths
+				fires: render.campfires,
+				// what the pointer meets of the trees and stones, and the highlight draws (world/ResourceHighlight.ts)
+				pointing: resourcePointing( island ),
+				// what the rules took hidden, what grew back shown at its size (world/ResourceView.ts)
+				showResources: ( left, size ) => island.resources.show( left, size ),
 				// the game's props, for the scene's pass and the sun's map (see compileDraws)
 				compileDraws: island.compileDraws,
 				// every islander in the scene islander's proportions (the `islander` URL option). A figure
@@ -157,6 +161,13 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 
 				},
 				lookColours: ( look ) => island.GAME_LOOKS[ look % island.GAME_LOOKS.length ].colours,
+				// the names the player gave a new world's game before the page reloaded into it (Opening.ts)
+				names: NEW_GAME_NAMES,
+				// the islanders' minds, asked by the server the page came from (tools/repo/vite-minds.mjs)
+				minds: { base: `${ import.meta.env.BASE_URL }__minds/`, fetch: ( input, init ) => fetch( input, init ) },
+				// what the page is: an automated browser's and the test mode's play with the stand-in, a
+				// development build may choose a paid tier's model (packages/game/LiveMinds.ts)
+				page: { automated: host.automated, testMode: TEST_MODE, development: import.meta.env.DEV },
 			} );
 
 		} else {

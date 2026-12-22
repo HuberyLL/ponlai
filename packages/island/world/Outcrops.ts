@@ -1,13 +1,13 @@
 import { hash3i, mulberry32, noise3, type Bounds } from '../../render/data.ts';
-import { groveAt, outsideGroves, startOf } from './BambooGroves.ts';
+import { groveAt, middleOf, outsideGroves } from './BambooGroves.ts';
 import { JOINTS } from './Cliff.ts';
 import { PLANTS, type IslandPlants } from './IslandPlants.ts';
 import type { LandLattice } from './LandLattice.ts';
 import { BED } from './PlantSites.ts';
-import { beachShare, inlandDepth, type TerrainGrids } from './Terrain.ts';
+import { beachShare, inlandDepth, terrainSample, type TerrainGrids } from './Terrain.ts';
 import { makeRockSDF } from './Stones.ts';
 import type { Rock } from './types.ts';
-import { landArea, walkableAt, type Footprint, type HeightFn } from './WorldShapes.ts';
+import { groundAt, landArea, walkableAt, type Footprint, type HeightFn } from './WorldShapes.ts';
 
 // The island's rock showing through the meadow: where its outcrops stand and the stones each holds.
 //
@@ -26,11 +26,18 @@ import { landArea, walkableAt, type Footprint, type HeightFn } from './WorldShap
 //   cell's hash), on the turf's top at least `inland` m in from the coast and `inset` m in from the
 //   top's edge (the rim ground's distance), where people walk, off a beach and its bank (where the
 //   coast is a beach, `inland` + `bank` m in), at least `groves` m out of every grove, `pines` m
-//   clear of every pine's crown, `start` m from the game's start (BambooGroves.ts `startOf`) and
+//   clear of every pine's crown, `middle` m from the land's middle (BambooGroves.ts `middleOf`) and
 //   clear of every plant by its room and its own first block's (its width and `clear` of it).
-// - The first outcrop is the candidate nearest the game's start, so the first stone is a short walk
-//   away; each next one the candidate farthest from those taken, never nearer than `gap` m (fewer
-//   outcrops where the meadow is narrow: a ring island's).
+// - The first outcrop is the candidate nearest the land's middle, so a stone lies by the open
+//   ground people build on; each next one the candidate farthest from those taken, never nearer
+//   than `gap` m (fewer outcrops where the meadow is narrow: a ring island's).
+// - Every world holds at least `least` outcrops of `loose` pieces or more (the stone people gather
+//   by hand), the first within `near` m of the middle. Where the nearest candidate stands farther or
+//   holds fewer pieces, the first is the nearest within `near` m that holds them, of the candidates
+//   and then of the wider ones (`wide`: in from the coast's walk on the plateau's level, off a
+//   beach's bank, nearer the groves and the pines); where the land gives fewer than `least` that
+//   hold them, more stand among the wider candidates, farthest from those taken and `wide.gap` m
+//   apart, each that holds fewer passed over.
 // - Its stones, from the candidate's own stream (its rank's, salted by the land's area: lands that
 //   share a cell share no stones): `blocks` blocks, the first at the candidate, the others leaning
 //   against it (their centres `lean` of the two half widths apart, at the first of `tries` turns
@@ -49,7 +56,15 @@ import { landArea, walkableAt, type Footprint, type HeightFn } from './WorldShap
 // Plain numbers and no three.js: the headless game places the same (WorldLand.ts).
 
 export const OUTCROPS = {
-	per: 1400, least: 2, most: 9, lattice: 4, inland: 8, bank: 4, inset: 1.2, groves: 4, pines: 3, start: 10, gap: 16,
+	per: 1400, least: 2, most: 9, lattice: 4, inland: 8, bank: 4, inset: 1.2, groves: 4, pines: 3, middle: 10, gap: 16,
+	// every world holds at least `least` outcrops of `loose` pieces or more (the stone the first
+	// islanders gather by hand), the first within `near` m of the middle; where the land gives fewer,
+	// or none that near, more stand among the wider candidates (`wide`): `inland` m in, within `level`
+	// m of the plateau's level (off a beach's bank), `groves` m out of every grove, `pines` m clear of
+	// every pine's crown and `gap` m apart
+	// (`near`: a short walk, and room on a narrow ring, where the grove and the pines fill the land
+	// round the middle, for a stone beyond them)
+	near: 26, loose: 3, wide: { inland: 6, level: 0.05, groves: 2, pines: 1, gap: 8 },
 	blocks: [ 1, 3 ] as const, blockSize: [ 1.5, 2.6 ] as const, smaller: [ 0.55, 0.8 ] as const, lean: [ 0.75, 0.95 ] as const, turn: 0.35, tries: 4,
 	pieces: [ 5, 9 ] as const, pieceSize: [ 0.25, 0.5 ] as const, spread: [ 1.2, 3.4 ] as const, pieceInset: 0.5,
 	// a block's height over its size (Stones.ts's thickness), and a piece's
@@ -111,7 +126,7 @@ const RING = Array.from( { length: 8 }, ( _, k ) => [ Math.cos( k * Math.PI / 4 
 /** The outcrops on `ground` (see the header), in the order they were taken. */
 export function placeOutcrops( ground: OutcropGround ): Outcrop[] {
 
-	const O = OUTCROPS, g = ground.terrain, start = startOf(), cell = O.lattice, b = ground.box;
+	const O = OUTCROPS, g = ground.terrain, middle = middleOf(), cell = O.lattice, b = ground.box;
 	// every plant with its room (IslandPlants.ts PLANTS `room`)
 	const P = ground.plants, rooms: { x: number; z: number; room: number }[] = [];
 	const hold = ( sites: readonly { x: number; z: number }[], room: number ) => { for ( const p of sites ) rooms.push( { x: p.x, z: p.z, room } ); };
@@ -127,32 +142,57 @@ export function placeOutcrops( ground: OutcropGround ): Outcrop[] {
 	const onTop = ( x: number, z: number, inset: number ) => ground.rim( x, z ) < - inset;
 
 	// (the outcrops' streams salted by the land's area, so lands that share a lattice cell near the
-	// start do not share its stones)
+	// middle do not share its stones)
 	const area = landArea( ground.land ), salt = Math.round( area ) % 65536;
-	const candidates: Candidate[] = [];
-	for ( let j = Math.floor( b.z0 / cell ); j * cell < b.z1; j ++ ) for ( let i = Math.floor( b.x0 / cell ); i * cell < b.x1; i ++ ) {
+	// the candidates where `fits` lets them, clear of every plant by their first block's room, in
+	// their ranks' order (among equals the first so ranked wins)
+	const gather = ( fits: ( x: number, z: number ) => boolean ) => {
 
-		const rng = mulberry32( ( hash3i( i, j, 9203 ) * 4294967296 ) >>> 0 ), x = ( i + rng() ) * cell, z = ( j + rng() ) * cell;
+		const list: Candidate[] = [];
+		for ( let j = Math.floor( b.z0 / cell ); j * cell < b.z1; j ++ ) for ( let i = Math.floor( b.x0 / cell ); i * cell < b.x1; i ++ ) {
+
+			const rng = mulberry32( ( hash3i( i, j, 9203 ) * 4294967296 ) >>> 0 ), x = ( i + rng() ) * cell, z = ( j + rng() ) * cell;
+			if ( ! fits( x, z ) ) continue;
+			const rank = hash3i( i, j, 9209 + salt );
+			if ( ! clearOfPlants( x, z, roomOf( firstBlock( rank ) ) ) ) continue;
+			list.push( { i, j, x, z, rank, salt } );
+
+		}
+		return list.sort( ( p, q ) => p.rank - q.rank );
+
+	};
+	const fromMiddle = ( c: { x: number; z: number } ) => Math.hypot( c.x - middle.x, c.z - middle.z );
+	const candidates = gather( ( x, z ) => {
+
 		const depth = inlandDepth( g, x, z );
-		if ( depth < O.inland || beachShare( g, x, z ) >= 0.3 && depth < O.inland + O.bank || ! onTop( x, z, O.inset ) || ! walkableAt( ground.fp, x, z ) ) continue;
-		if ( outsideGroves( x, z ) < O.groves || pineEdge( x, z ) < O.pines || Math.hypot( x - start.x, z - start.z ) < O.start ) continue;
-		const rank = hash3i( i, j, 9209 + salt );
-		if ( ! clearOfPlants( x, z, roomOf( firstBlock( rank ) ) ) ) continue;
-		candidates.push( { i, j, x, z, rank, salt } );
+		if ( depth < O.inland || beachShare( g, x, z ) >= 0.3 && depth < O.inland + O.bank || ! onTop( x, z, O.inset ) || ! walkableAt( ground.fp, x, z ) ) return false;
+		return outsideGroves( x, z ) >= O.groves && pineEdge( x, z ) >= O.pines && fromMiddle( { x, z } ) >= O.middle;
 
-	}
-	// (in their ranks' order: among equals the first so ranked wins)
-	candidates.sort( ( p, q ) => p.rank - q.rank );
+	} );
+	// the wider candidates (`wide`), found when needed: on the plateau's level (off a beach's bank),
+	// out of the coast's walk, nearer the groves and the pines
+	const W = O.wide, top = terrainSample();
+	let wider: Candidate[] | null = null;
+	const wide = () => wider ??= gather( ( x, z ) => {
+
+		if ( inlandDepth( g, x, z ) < W.inland || ! onTop( x, z, O.inset ) || ! walkableAt( ground.fp, x, z ) ) return false;
+		groundAt( ground.fp, x, z, top );
+		return top.height >= top.plateau - W.level && outsideGroves( x, z ) >= W.groves && pineEdge( x, z ) >= W.pines && fromMiddle( { x, z } ) >= O.middle;
+
+	} );
 
 	const count = Math.min( O.most, Math.max( O.least, Math.round( area / O.per ) ) );
 	const outcrops: Outcrop[] = [];
-	while ( outcrops.length < count ) {
+	const lay = ( c: Candidate ) => outcropAt( c, ground, ( x, z, size, inset ) => onTop( x, z, inset ) && groveAt( x, z ) === 0 && clearOfPlants( x, z, roomOf( size ) ) );
+	// whether an outcrop holds `loose` pieces or more, to gather by hand
+	const loose = ( o: Outcrop ) => o.stones.filter( ( s ) => ! s.block ).length >= O.loose;
+	// the candidate of `list` farthest from the outcrops taken, at least `gap` m from them
+	const farthest = ( list: Candidate[], gap: number ) => {
 
-		// the first nearest the start; the others farthest from those taken, at least `gap` from them
-		let best: typeof candidates[ number ] | null = null, most = outcrops.length === 0 ? - Infinity : O.gap;
-		for ( const c of candidates ) {
+		let best: Candidate | null = null, most = gap;
+		for ( const c of list ) {
 
-			const r = outcrops.length === 0 ? - Math.hypot( c.x - start.x, c.z - start.z ) : Math.min( ...outcrops.map( ( o ) => Math.hypot( c.x - o.x, c.z - o.z ) ) );
+			const r = Math.min( ...outcrops.map( ( o ) => Math.hypot( c.x - o.x, c.z - o.z ) ) );
 			if ( r > most ) {
 
 				most = r;
@@ -161,8 +201,50 @@ export function placeOutcrops( ground: OutcropGround ): Outcrop[] {
 			}
 
 		}
-		if ( ! best ) break;
-		outcrops.push( outcropAt( best, ground, ( x, z, size, inset ) => onTop( x, z, inset ) && groveAt( x, z ) === 0 && clearOfPlants( x, z, roomOf( size ) ) ) );
+		return best;
+
+	};
+	// the candidate of `list` nearest the middle, and those of `list` within `near` m of it, the
+	// nearest first (among equals the first so ranked)
+	const nearest = ( list: Candidate[] ) => list.reduce<Candidate | null>( ( n, c ) => n === null || fromMiddle( c ) < fromMiddle( n ) ? c : n, null );
+	const near = ( list: Candidate[] ) => list.filter( ( c ) => fromMiddle( c ) <= O.near ).sort( ( p, q ) => fromMiddle( p ) - fromMiddle( q ) );
+	// the first: the candidate nearest the middle where it stands within `near` m and holds `loose`
+	// pieces; else the nearest that does of the candidates within `near` m, then of the wider ones;
+	// else the nearest candidate, then the nearest wider one
+	const first = nearest( candidates );
+	let laid = first && lay( first );
+	if ( ! laid || fromMiddle( first! ) > O.near || ! loose( laid ) ) {
+
+		for ( const c of [ ...near( candidates ), ...near( wide() ) ] ) {
+
+			const o = lay( c );
+			if ( ! loose( o ) ) continue;
+			laid = o;
+			break;
+
+		}
+
+	}
+	if ( ! laid ) {
+
+		const other = nearest( wide() );
+		laid = other && lay( other );
+
+	}
+	if ( ! laid ) return outcrops;
+	outcrops.push( laid );
+	// the others farthest from those taken
+	for ( let c = farthest( candidates, O.gap ); c && outcrops.length < count; c = farthest( candidates, O.gap ) ) outcrops.push( lay( c ) );
+	// while fewer than `least` hold `loose` pieces, the wider candidates farthest from those taken,
+	// `gap` m apart; one that holds fewer is passed over
+	const passed = new Set<Candidate>();
+	while ( outcrops.filter( loose ).length < O.least ) {
+
+		const c = farthest( wide().filter( ( q ) => ! passed.has( q ) ), W.gap );
+		if ( ! c ) break;
+		passed.add( c );
+		const o = lay( c );
+		if ( loose( o ) ) outcrops.push( o );
 
 	}
 	return outcrops;

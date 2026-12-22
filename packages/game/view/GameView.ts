@@ -1,28 +1,38 @@
 import * as THREE from 'three/webgpu';
-import { FIGURE_HEIGHT, type Villager as Figure, type LookColours } from '../../island/index.ts';
+import { FIGURE_HEIGHT, bakedFor, type Villager as Figure, type LookColours } from '../../island/index.ts';
 import { type Body, type Sex } from '../../island/land.ts';
 import type { EntityId } from '../sim/types.ts';
 import type { Sim } from '../sim/Sim.ts';
 import { stageOf } from '../sim/buildings.ts';
-import { buildingKinds } from '../sim/registry.ts';
+import { buildingKind, buildingKinds } from '../sim/registry.ts';
+import { isRunning } from '../sim/supply.ts';
+import { isHeavy } from '../sim/work.ts';
 import type { BuildingState, Villager } from '../sim/types.ts';
 import { standIn } from './StandIn.ts';
+import { BedView, deckAbove, sleeperAt } from './BedView.ts';
+import { CampfireView, FLAME_SCALE, type Fires } from './CampfireView.ts';
 import { ChestView } from './ChestView.ts';
-import { PileView } from './PileView.ts';
+import { PileView, groupPiles } from './PileView.ts';
+import { hashAt } from './Props.ts';
 import { SiteView } from './SiteView.ts';
-import { VillagerView, disposeFigure } from './VillagerView.ts';
+import { VillagerView, disposeFigure, type Carry, type Rest } from './VillagerView.ts';
 
 // The game drawn into the island scene: its islanders, construction sites and buildings.
 //
 // The game drawn into the island scene: its islanders, the items lying on the ground (PileView) and
 // its buildings, each a construction site
 // (SiteView, the same stages for every kind) until it is built and then its kind's own model
-// (MODELS: ChestView), or, for a kind art has not drawn yet, its site finished (`modelOf`). Each
+// (MODELS: ChestView, BedView, CampfireView), or, for a kind art has not drawn yet, its site finished (`modelOf`). Each
 // frame it diffs the simulation's islanders and buildings by id (create, update, remove) and keeps
 // every view in place between frames, so a steady scene allocates nothing. The buildings cast into the sun's shadow map, which is redrawn only as the sun turns
 // (SunShadow.ts): whatever changes their shape (a site set down or grown by a piece, a building
 // finished) asks for a redraw. A prop may rise above everything the island grows, so each prop's
 // box grows the sun map's casters (GameViewOptions.holdOpaque).
+// An islander at work at a place that stands somewhere faces it, one asleep on a built bed lies
+// down on it and one asleep anywhere else lies down where they stand, and one waiting within the
+// warmth of a lit fire sits down facing it (`restOf`, VillagerView): the rules turn a body only as
+// it walks, stand a sleeper beside the bed and have a body wait by a fire, and this is what the
+// figure shows of it. What a body carries of the heavy pieces it carries in its arms (`carryOf`).
 //
 // First draws: a mesh whose material or vertex layout nothing on screen has drawn yet builds its
 // pipelines in the frame that first shows it, synchronously: the chest's model stalled the frame
@@ -53,16 +63,19 @@ export interface GameViewOptions {
 	body( v: Readonly<Villager> ): Readonly<Body>;
 	/** the colours of a look index, for the stand-in shown when its figure cannot load */
 	lookColours( look: number ): LookColours;
+	/** where the campfires burn (the render pipeline's: CampfireView) */
+	fires: Fires;
 	/** game ticks per second of the scene's clock at the game's normal pace (the day's length):
 	 * the meadow's trail recovers by it (world/Trample.ts) */
 	ticksPerSecond(): number;
 }
 
-// Figures kept from the last GameView for the next one, by look and sex (`spareKey`): a loaded
-// game has the same islanders, and taking a figure over is instant where loading it again leaves
-// the islanders unseen for a moment. The next view disposes whatever it does not take.
+// Figures kept from the last GameView for the next one, by look, sex and what their load baked in
+// for the body's age (`spareKey`: a beard, the hair's grey): a loaded game has the same islanders,
+// and taking a figure over is instant where loading it again leaves the islanders unseen for a
+// moment. The next view disposes whatever it does not take.
 const spares = new Map<string, Figure[]>();
-const spareKey = ( look: number, sex: Sex ) => `${ look } ${ sex }`;
+const spareKey = ( look: number, sex: Sex, baked: string ) => `${ look } ${ sex } ${ baked }`;
 
 function disposeSpares(): void {
 
@@ -80,30 +93,57 @@ export function propSamples(): THREE.Object3D[] {
 	samples = [];
 	for ( const { id: kind, work } of buildingKinds() ) {
 
-		const sample = ( worked: number ): BuildingState => ( { id: kind, kind, x: 0, z: 0, worked, items: {} } );
-		samples.push( modelOf( sample( work ), 0 ).mesh );
+		// (holding a supply, so a kind that runs on one stands as it does running: the campfire lit)
+		const sample = ( done: number ): BuildingState => ( { id: kind, kind, x: 0, z: 0, worked: { heavy: work.heavy * done, fine: work.fine * done }, items: {}, stored: 1 } );
+		samples.push( modelOf( sample( 1 ), 0, null ).mesh );
 		// its site half built (the marks, the frame, the pile)
-		samples.push( new SiteView( sample( work / 2 ), 0 ).mesh );
+		samples.push( new SiteView( sample( 0.5 ), 0 ).mesh );
 
 	}
 	// and items lying on the ground, one of them
-	samples.push( new PileView( { id: 'pile', x: 0, z: 0, items: { fish: 1 } }, 0 ).mesh );
+	samples.push( new PileView( { id: 'pile', x: 0, z: 0, items: { stone: 1 } }, 0 ).mesh );
 	return samples;
 
 }
 
-/** A built building's model. */
-interface BuildingModel { readonly mesh: THREE.Mesh; dispose(): void }
+/** A built building's model; one that shows a state of the building (a fire lit) follows it each
+ * frame, saying whether its shape changed. */
+interface BuildingModel { readonly mesh: THREE.Mesh; update?( b: BuildingState ): boolean; dispose(): void }
 
 /** The finished models art has drawn, by building kind (sim/registry.ts BuildingDef). */
-const MODELS: Readonly<Record<string, ( b: BuildingState, ground: number ) => BuildingModel>> = {
+/** (`fires` null: a sample's, which lights no fire) */
+const MODELS: Readonly<Record<string, ( b: BuildingState, ground: number, fires: Fires | null ) => BuildingModel>> = {
 	chest: ( b, ground ) => new ChestView( b, ground ),
+	bed: ( b, ground ) => new BedView( b, ground ),
+	campfire: ( b, ground, fires ) => new CampfireView( b, ground, fires ),
 };
 
 /** A built building's model: its kind's own, else its site finished (the frame standing whole). */
-function modelOf( b: BuildingState, ground: number ): BuildingModel {
+function modelOf( b: BuildingState, ground: number, fires: Fires | null ): BuildingModel {
 
-	return Object.hasOwn( MODELS, b.kind ) ? MODELS[ b.kind ]( b, ground ) : new SiteView( b, ground );
+	return Object.hasOwn( MODELS, b.kind ) ? MODELS[ b.kind ]( b, ground, fires ) : new SiteView( b, ground );
+
+}
+
+/** the seats round a fire, and how near its middle (m) the feet of one sitting or lying there come:
+ * outside its stones and its flame (CampfireView.ts) */
+const SEATS = 6, FEET = 0.55;
+/** how far ahead of its root a seated figure's feet reach (m: the clip Sit, a leg stretched out),
+ * and how far to its root's left a lying one's soles lie (m: the clip LieDown's end; they lie down
+ * to their right) */
+const SITTING_REACH = 0.65, LYING_SOLES = 0.2;
+
+/** What an islander carries in its arms: the heavy kind its bag holds most of (none: nothing heavy). */
+function carryOf( v: Readonly<Villager> ): Carry | null {
+
+	let best: Carry | null = null;
+	for ( const kind in v.bag ) {
+
+		const n = v.bag[ kind ];
+		if ( n > 0 && isHeavy( kind ) && ( ! best || n > best.n || ( n === best.n && kind < best.kind ) ) ) best = { kind, n };
+
+	}
+	return best;
 
 }
 
@@ -122,8 +162,9 @@ export class GameView {
 	private readonly byId = new Map<EntityId, VillagerView>();
 	private readonly buildings = new Map<string, BuildingDraw>();
 	private readonly piles = new Map<string, PileView>();
+	// the seats taken round each fire (by its id): who sits where, and the frame they last rested there
+	private readonly seats = new Map<string, Map<EntityId, { k: number; stamp: number }>>();
 	private stamp = 0;
-	private lastAlpha = NaN;
 	private disposed = false;
 
 	constructor( options: GameViewOptions ) {
@@ -134,6 +175,9 @@ export class GameView {
 		this.props.name = 'buildings';
 		this.group.add( this.islanders, this.props );
 		options.scene.add( this.group );
+		options.fires.setScale( FLAME_SCALE );
+		// (the fire's bake loads now, not in the frame the first fire is lit in)
+		options.fires.preload();
 
 	}
 
@@ -144,6 +188,18 @@ export class GameView {
 		const view = this.byId.get( id );
 		if ( ! view || ! view.drawn ) return false;
 		out.copy( view.root.position );
+		return true;
+
+	}
+
+	/** The top of an islander's head as drawn this frame (world metres), into `out`, wherever its
+	 * pose puts it (VillagerView `crown`); false while nothing is drawn for it. The interface's words
+	 * and alerts hang over it (ui/People.ts). */
+	crown( id: EntityId, out: THREE.Vector3 ): boolean {
+
+		const view = this.byId.get( id );
+		if ( ! view || ! view.drawn ) return false;
+		out.copy( view.crown );
 		return true;
 
 	}
@@ -185,9 +241,8 @@ export class GameView {
 	/**
 	 * Per frame, after the simulation advanced: sync the islanders and animate their figures (the
 	 * frame's first pass then draws their shadows: render's lighting/MovingShadows.ts).
-	 * gameDt: the whole ticks (game seconds) the simulation stepped this frame.
 	 */
-	update( realDt: number, gameDt: number ): void {
+	update( realDt: number ): void {
 
 		if ( this.disposed ) return;
 		const { sim } = this.options;
@@ -195,10 +250,7 @@ export class GameView {
 		// the game's pace against real time: 1 while it runs, 0 while paused
 		const factor = sim.paused ? 0 : 1;
 		const stamp = ++ this.stamp;
-		// Game seconds per game-paced second (the figures' clock): the ticks stepped plus the
-		// change in the tick fraction give exactly the game time this frame advanced
-		const pace = factor > 0 && realDt > 0 ? ( gameDt + sim.alpha - this.lastAlpha ) / realDt : NaN;
-		this.lastAlpha = sim.alpha;
+		const kindOf = ( place: unknown ) => typeof place === 'string' ? sim.resources.get( place )?.kind : undefined;
 
 		// one figure a frame puts on a body prepared for its age (a copy of its meshes and rig)
 		let swap = true;
@@ -212,20 +264,130 @@ export class GameView {
 				this.villagers.push( view );
 				this.byId.set( v.id, view );
 				this.islanders.add( view.root );
-				const spare = spares.get( spareKey( v.look, body.sex ) )?.pop();
+				const spare = spares.get( spareKey( v.look, body.sex, bakedFor( body ) ) )?.pop();
 				if ( spare ) view.attach( spare );
 
 			}
 			view.stamp = stamp;
 			if ( ! view.drawn && ! view.loading ) this.load( view, body.age );
-			if ( view.update( v, body.age, grid, sim.alpha, realDt, factor, pace, swap ) ) swap = false;
+			if ( view.update( v, body.age, grid, this.above, sim.alpha, realDt, factor, swap, this.restOf( v ), carryOf( v ), kindOf ) ) swap = false;
 			view.record( state.systems.clock.tick + sim.alpha, this.options.ticksPerSecond() );
 
 		}
 		// the figures this view did not take over from the last one
 		if ( spares.size > 0 ) disposeSpares();
 		this.sweep( stamp );
+		this.sweepSeats( stamp );
 		if ( this.syncPlaces( stamp ) ) this.options.invalidateSunShadow();
+
+	}
+
+	// Where an islander's body rests while they do something at a place (the header): asleep on a
+	// built bed, stepping up onto its deck and lying down along it; resting within a lit fire's warmth (waiting, or asleep), sitting
+	// or lying down at a seat of their own by it, facing it; asleep anywhere else, lying down where
+	// they are, as is one who still lies where they came to, just woken (Villager.lying); at work at
+	// a place that stands somewhere (a resource, a building, a pile, another islander), facing it.
+	// None: as the rules turn them.
+	private restOf( v: Readonly<Villager> ): Rest | null {
+
+		const call = v.action?.call;
+		const { sim } = this.options;
+		const args = ( call?.args ?? {} ) as { action?: unknown; place?: unknown };
+		const asleep = call?.tool === 'do' && args.action === 'sleep';
+		if ( call?.tool === 'wait' || asleep ) {
+
+			const b = asleep ? sim.state.buildings.find( ( x ) => x.id === args.place ) : undefined;
+			if ( b && stageOf( b ) === 'built' ) return { posture: 'lie', seat: sleeperAt( b ) };
+			const fire = this.fireBy( v );
+			if ( fire ) return { posture: asleep ? 'lie' : 'sit', seat: this.seatBy( fire, v, asleep ) };
+			return asleep ? { posture: 'lie' } : null;
+
+		}
+		if ( ! call && v.lying ) return { posture: 'lie' };
+		if ( call?.tool !== 'do' || typeof args.place !== 'string' ) return null;
+		const b = sim.state.buildings.find( ( x ) => x.id === args.place );
+		const at = b ?? sim.resources.get( args.place ) ?? sim.state.piles.find( ( p ) => p.id === args.place ) ?? sim.villager( args.place )?.pos;
+		return at ? { face: { x: at.x, z: at.z } } : null;
+
+	}
+
+	// How high above the ground what stands at a point is to stand on: a built bed's deck, else 0.
+	private readonly above = ( x: number, z: number ): number => {
+
+		for ( const b of this.options.sim.state.buildings ) {
+
+			if ( b.kind !== 'bed' || Math.abs( b.x - x ) > 1.5 || Math.abs( b.z - z ) > 1.5 || stageOf( b ) !== 'built' ) continue;
+			const h = deckAbove( b, x, z );
+			if ( h > 0 ) return h;
+
+		}
+		return 0;
+
+	};
+
+	// the lit fire whose warmth a body is in, the nearest (none: none)
+	private fireBy( v: Readonly<Pick<Villager, 'pos'>> ): BuildingState | undefined {
+
+		let best: BuildingState | undefined, near = Infinity;
+		for ( const b of this.options.sim.state.buildings ) {
+
+			const warms = buildingKind( b.kind )?.warms, d = Math.hypot( b.x - v.pos.x, b.z - v.pos.z );
+			if ( warms && d < warms.radius && d < near && isRunning( b ) ) {
+
+				best = b;
+				near = d;
+
+			}
+
+		}
+		return best;
+
+	}
+
+	// An islander's seat by a fire: one of SEATS round it, from a bearing of the fire's own, their
+	// feet FEET from its middle: sitting, they face it; lying, they stand side on to it and lie down
+	// away from it, their soles toward it. One coming to rest by the fire takes the free seat nearest the side they stand on,
+	// and keeps it while they rest there (`seats`, swept each frame of those who no longer do), so
+	// a seat is never taken twice and nobody is moved by another's coming.
+	private seatBy( fire: BuildingState, v: Readonly<Villager>, lying: boolean ): { x: number; z: number; turn: number } {
+
+		let table = this.seats.get( fire.id );
+		if ( ! table ) this.seats.set( fire.id, table = new Map() );
+		const base = hashAt( fire.x, fire.z, 7 ) * 2 * Math.PI, step = 2 * Math.PI / SEATS;
+		let seat = table.get( v.id );
+		if ( ! seat ) {
+
+			const taken = new Set( [ ...table.values() ].map( ( t ) => t.k ) ), side = Math.atan2( v.pos.x - fire.x, v.pos.z - fire.z );
+			let k = 0, best = Infinity;
+			for ( let n = 0; n < SEATS; n ++ ) {
+
+				const off = Math.abs( Math.atan2( Math.sin( base + n * step - side ), Math.cos( base + n * step - side ) ) );
+				if ( ! taken.has( n ) && off < best ) {
+
+					k = n;
+					best = off;
+
+				}
+
+			}
+			table.set( v.id, seat = { k, stamp: this.stamp } );
+
+		}
+		seat.stamp = this.stamp;
+		const a = base + seat.k * step, r = FEET + ( lying ? LYING_SOLES : SITTING_REACH );
+		return { x: fire.x + Math.sin( a ) * r, z: fire.z + Math.cos( a ) * r, turn: a + ( lying ? Math.PI / 2 : Math.PI ) };
+
+	}
+
+	// the seats of those who no longer rest by a fire this frame let go
+	private sweepSeats( stamp: number ): void {
+
+		for ( const [ fire, table ] of this.seats ) {
+
+			for ( const [ id, seat ] of table ) if ( seat.stamp !== stamp ) table.delete( id );
+			if ( table.size === 0 ) this.seats.delete( fire );
+
+		}
 
 	}
 
@@ -280,10 +442,15 @@ export class GameView {
 			const ground = grid.height( b.x, b.z );
 			if ( stageOf( b ) === 'built' ) {
 
-				if ( draw.model ) continue;
+				if ( draw.model ) {
+
+					if ( draw.model.update?.( b ) ) changed = true;
+					continue;
+
+				}
 				draw.site?.dispose();
 				draw.site = null;
-				draw.model = modelOf( b, ground );
+				draw.model = modelOf( b, ground, this.options.fires );
 				this.add( draw.model.mesh );
 				changed = true;
 
@@ -304,19 +471,21 @@ export class GameView {
 			changed = true;
 
 		}
+		const groups = groupPiles( state.piles );
 		for ( const p of state.piles ) {
 
 			let draw = this.piles.get( p.id );
+			const group = groups.get( p.id )!;
 			if ( draw && ! draw.draws( p ) ) {
 
 				draw.dispose();
 				draw = undefined;
 
 			}
-			if ( draw ) changed = draw.update( p ) || changed;
+			if ( draw ) changed = draw.update( p, group ) || changed;
 			else {
 
-				this.piles.set( p.id, draw = new PileView( p, grid.height( p.x, p.z ) ) );
+				this.piles.set( p.id, draw = new PileView( p, grid.height( p.x, p.z ), group ) );
 				this.add( draw.mesh );
 				changed = true;
 
@@ -368,7 +537,7 @@ export class GameView {
 
 			const f = v.release();
 			if ( ! f ) continue;
-			const key = spareKey( v.look, v.sex );
+			const key = spareKey( v.look, v.sex, f.baked );
 			let list = spares.get( key );
 			if ( ! list ) spares.set( key, list = [] );
 			list.push( f );

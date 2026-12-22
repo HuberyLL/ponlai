@@ -15,7 +15,7 @@ import type { PileState } from '../types.ts';
 //   when the islander cannot carry them all (items.ts, the load limit). A pile taken empty is gone.
 
 register( { options: [
-	{ id: 'put', at: 'ground', make: () => ( {
+	{ id: 'put', at: 'ground', motion: 'crouch', make: () => ( {
 		open: () => true,
 		start: ( sim, body, args ) => {
 
@@ -29,7 +29,7 @@ register( { options: [
 
 		},
 	} ) },
-	{ id: 'take', at: 'pile', make: ( pile: PileState ) => ( {
+	{ id: 'take', at: 'pile', motion: 'crouch', make: ( pile: PileState ) => ( {
 		open: () => true,
 		start: ( sim, body, args ) => {
 

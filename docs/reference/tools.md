@@ -29,6 +29,7 @@ Concepts that several tools share have reference pages of their own:
   keyboard shortcuts and the island camera's controls.
 - [URL options](url-options.md): the app's query options.
 - [Frame profiler](profile-frame.md): the long part of the profiler's manual.
+- [Play tool](play-game.md): the long part of the play tool's manual.
 - [Sea-life check](sea-life-check.md): the long part of `verify-sea-life`'s manual.
 - The parity method (when a comparison is byte-exact, how a tolerance is set, how the reference
   library is used): `tools/kit/parity/README.md`.
@@ -42,6 +43,8 @@ Contents:
   (`tools/render/`)](#render-the-render-pipelines-tools-toolsrender)
 - [Island: the island's tools (`tools/island/`)](#island-the-islands-tools-toolsisland)
 - [Game: the game's tools (`tools/game/`)](#game-the-games-tools-toolsgame)
+- [Characters: the islanders' clips
+  (`tools/characters/`)](#characters-the-islanders-clips-toolscharacters)
 - [Repo: the repository's checks (`tools/repo/`,
   `tools/`)](#repo-the-repositorys-checks-toolsrepo-tools)
 - [Parked weathers and quality tiers](#parked-weathers-and-quality-tiers)
@@ -55,6 +58,7 @@ Contents:
 | What a change does to the look: before beside after on one sheet, on a page kept open (a number set live, a material edited, variants side by side) | `tools/kit/look.mjs` |
 | Read a value from the running page (a diagnostic, a uniform, a timing, the pipelines an action builds) | `tools/kit/probe.mjs` |
 | What a page's load spends its main thread on, function by function (a stage of the start, the first frame) | `tools/kit/probe.mjs --cpu-profile` |
+| Play the page as a player does, with the browser's own mouse and keyboard (a click on a thing or a button, a key) | `tools/kit/probe.mjs --click`, `--press` |
 | Where a function's time in a recorded CPU profile goes, and who calls it | `tools/kit/read-cpuprofile.mjs` |
 | Diff, crop, lay out, average or measure captures, or check two captures for flicker; how much structure a cloud deck shows (`stats --deck`) | `tools/kit/img.py` |
 | Measure two overview captures region by region | `tools/kit/compare-captures.py` |
@@ -106,6 +110,7 @@ Contents:
 | Whether replacing a storage buffer with a larger one builds no new pipeline | `tools/render/verify-storage-realloc.mjs` |
 | Whether each graphics option changed on a running page draws what a fresh load with the choice draws | `tools/render/verify-live-options.mjs` |
 | Bake the rainbow's colours by angle | `tools/render/bake-rainbow-table.mjs` |
+| Bake the campfire's flame and smoke from threejs-fire-pro's simulation, and its own renders to compare | `tools/render/bake-campfire.mjs` (`record`, `pack`, `--shots`) |
 | A material's linear albedo from a measured reflectance spectrum | `tools/render/spectrum-rgb.py` (`uv run`) |
 
 To read how much light reaches a surface, its colour and how much of it comes from the sun, apart
@@ -141,9 +146,11 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | How dense the sea's life is (groups per area, ranges, prey per predator) and what the game's views of it show by the time of day | `tools/island/verify-sea-life.mjs --ecology` |
 | How much CPU time a frame the sea's life takes, and at the game's views where it goes | `tools/island/sea-life-cpu.mjs` (`--views`) |
 | Whether every fin, flipper and oral arm of the sea's creatures is a closed solid whose root lies inside the body and never moves | `tools/island/verify-appendages.mjs` |
+| Whether the islanders' clips move without defects, read from their data alone: one- and two-frame spikes, jerks, a loop's seam, the joins `Pose.ts` plays, the ground, sliding and floating feet, arms and legs inside the body, a head held turned or tilted, knees and elbows past their range, shaking joints, and each clip's pacing; with a self-test that plants one fault of each kind | `tools/island/verify-motions.mjs` |
 | Whether a plant built from tidewater's code (the broadleaf tree, its crowns' variants, the shrub, the fern, the banana, the coconut palm, the monstera, elephant ear, heliconia and bird of paradise) keeps tidewater's shape value for value | `tools/island/verify-plant-shapes.mjs` |
 | The parity views, their groups and their crop anchors | `tools/island/parity/views.mjs` |
 | The named clips | `tools/island/parity/clips.mjs` |
+| What an islander's clip does frame by frame over a stretch of it (a pose that jumps for a frame, a head that swings back), as one contact sheet of stills | `tools/island/motion-sheet.mjs` |
 | Whether a scene jump draws what a fresh load draws | `tools/island/verify-scene-jump.mjs` |
 | The world generator's chunks: determinism, seams, locality | `tools/island/verify-world-chunks.mjs` |
 | A world's name: the seed's text, the generator's seed and the generator's pinned version | `tools/island/verify-world-seed.mjs` |
@@ -151,7 +158,9 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | Whether the ambient probes baked again round what people build are the lattice a load would merge, and come back when it goes | `tools/island/verify-built-probes.mjs` |
 | Whether `plants=off` leaves the land without its plants | `tools/island/verify-plants-off.mjs` |
 | Whether the land's roster of resources is sound: unique ids, the same on every run and path, on the land, each clump and outcrop whole, the placed plants, every outcrop reachable | `tools/island/verify-resources.mjs` |
-| Whether the islanders can walk the island: the grass and the dry sand walkable but on short steep banks, none of the swash or a cliff's rim, no ledge between neighbours, the walkable ground one piece, every resource, the game's start and its first islanders on it | `tools/island/verify-walkable.mjs` |
+| Whether the island's plants hidden or resized on a running page (felled, cut, growing back) draw what a load at those amounts draws, shadows and the sea's mirror included | `tools/island/verify-plant-amounts.mjs` |
+| Whether the islanders can walk the island: the grass and the dry sand walkable but on short steep banks, none of the swash or a cliff's rim, no ledge between neighbours, the walkable ground one piece, every resource and the game's start on it, the start on a beach's sand and its first islanders by it | `tools/island/verify-walkable.mjs` |
+| Whether every world holds the least of each resource (palms, pines, shrubs, outcrops with loose pieces near the land's middle, a grove), each where people walk to it, and a beach on the open sea with palms by it that its first islanders wake on; how large each world's beaches are and how far its start lies from the sand and the palms (`--beaches`) | `tools/island/verify-world-minimums.mjs` |
 | Whether a save's record of its island builds the island bit for bit, a record unlike today's generator's is what is built, played and placed, and the kept records of older generators still stand on the island built from them (walkable ground, start, resources, culms) | `tools/island/verify-island-record.mjs` |
 | Whether the chunked world keeps the statistics the island's look was tuned on | `tools/island/verify-world-stats.mjs` |
 | What the generated islands look like from above (the terrain's surfaces, relief and coast, with cross-sections), for many seeds and sizes, with the terrain's, the sea floor's and the reef's measures, and how often they pass the playability check, with how many retries and how long each takes; with the land's resources (plants, stone outcrops, the start) drawn over them | `tools/island/top-view.mjs` |
@@ -166,18 +175,44 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | What the islanders do over days of play, how the needs and the stock develop, how an agent plays | `tools/game/play-game.mjs` |
 | How an islander's needs, body temperature, health and states run over a game, as a chart; several runs on one | `tools/game/plot-curves.mjs` |
 | The game's simulation, session and rules' structure | `tools/game/verify-game.mjs` |
+| What an islander's body can choose from now, when it decides and when its mind thinks, a fire running low, what becomes of a late answer, what its mind writes of itself, its dream and its plan | `tools/game/verify-agent.mjs` |
+| Speaking: who hears an islander's words and the player's, whom they make decide or think, the islanders' turns to think, what each is told of words, how a name comes to be known | `tools/game/verify-chat.mjs` |
+| Talks: who is in one, whose line is said, how it ends, what the body does meanwhile, what each reads in it | `tools/game/verify-talk.mjs` |
+| What the islanders' brain gives its models to read, what it makes of their answers, its keys kept out of errors, recordings and the page's server (its origin check and spending limit), a recorded game played again | `tools/game/verify-brain.mjs` |
+| Whether the page's islanders think live or with the stand-in, when their minds are down (each model's failures, the server's spending limit) and come back, the player's pause kept apart from the minds' hold | `tools/game/verify-live-minds.mjs` |
+| How often small scenes come out as hoped with the islanders' brain | `tools/game/play-cards.mjs` |
 | An islander's body: attributes, abilities, states, health and causes of death | `tools/game/verify-islanders.mjs` |
+| Who can fall asleep, how much a sleep gives back, and whether one long sleep a day pays best | `tools/game/verify-sleep.mjs` |
+| What an islander remembers and what has just happened to it, from one thought to the next, and what its body reads of it | `tools/game/verify-memory.mjs` |
 | The game's weather as a rule: the render pipeline's chain taken alike, the forecast coming true, the weather and the air the same after a load, the air through a front, the record's skies | `tools/game/verify-weather-rules.mjs` |
 | Whether the game's page shows the rules' weather as its clock runs, and holds a weather the address sets | `tools/game/verify-game-sky.mjs` |
 | The items' weights: the load limit by strength and states, the walk a load slows, the bag's and the chest's capacity in kilograms, putting down, the piles on the ground, what the dead carried | `tools/game/verify-items.mjs` |
-| What holds at every tick of any game: ranges, states and abilities as the body's, the dead and their causes, health lost only to harm, the items adding up and the piles' shape, a save's round trip, the same seed's replay | `tools/game/verify-invariants.mjs` |
+| What holds at every tick of any game: ranges, states and abilities as the body's, the dead and their causes, health lost only to harm, the items adding up and the piles' shape, the land's resources taken only as told, a save's round trip, the same seed's replay | `tools/game/verify-invariants.mjs` |
+| Who is quicker at building what by strength and dexterity, a building's two kinds of work kept to their sums, and several building together | `tools/game/verify-building.mjs` |
+| Whether the interface's explanations of a need and a length of time say what the rules then do | `tools/game/verify-explanations.mjs` |
+| Whether the islanders gather, fill and build sites, take what is marked, keep heavy things in piles and carry light ones in, eat and drink what the land gives, sleep when tired and let go of what is gone, and whether what they take grows back | `tools/game/verify-gathering.mjs` |
+| Whether a marked pine or clump is felled by hand, whether a felled pine grows back through its sizes, and whether a bed is built from the wood and slept in | `tools/game/verify-felling.mjs` |
+| Whether a building that runs on a supply (the campfire on fuel, and a facility the check registers itself) is fed, burns down, goes out and lights again as its numbers say, warms the air only while lit, draws the islanders in the cold, and whether ten days of a fire kept by the player end with nobody dead and play the same after a load | `tools/game/verify-supply.mjs` |
 | The game's save: a round trip of the simulation, the save file and its shape, defaults, the upgrade chain, the slot's writes and backups, the sample saves | `tools/game/verify-save.mjs` |
+| Whether an islander's figure starts, stops, turns, sits, lies down and gets up smoothly, frame by frame, blends from clip to clip no quicker than people turn, and starts from rest and catches up after a posture | `tools/game/verify-gait.mjs` |
 | Whether the page builds and plays a saved game's island from the save's record, not from today's generator | `tools/game/verify-saved-island.mjs` |
 | No player-facing word in the code, and each language's drift | `tools/game/verify-i18n.mjs` |
 | The settings menu's words, values, keys and stored record | `tools/game/verify-player-settings.mjs` |
 | Whether each colour-vision mode keeps the interface's state colours apart | `tools/game/verify-palette.mjs` |
 | Where the page opens on a visit and a reload; a reload after a new world is a fresh visit | `tools/game/verify-opening.mjs` |
 | The interface's ink effect on strokes drawn the way the app draws them | `tools/game/verify-ink.mjs` |
+| Whether every item has a picture drawn from its own model, whole and the same each time | `tools/game/verify-item-pictures.mjs` |
+
+## Characters: the islanders' clips (`tools/characters/`)
+
+How the clips are made, the manifest and the comparison: `tools/characters/README.md`.
+
+| Question | Tool |
+| --- | --- |
+| Rebuild the islanders' clips from the motion-capture takes the manifest names, and how each clip differs from its take (a bone turning faster, the body's speed, a hand's place) and which step explains it | `tools/characters/build-motions.mjs` |
+| Find where to cut the clips (a loop's two ends, the frames where one clip hands over to the next, nearest by the game's blend) and write them into the manifest | `tools/characters/build-motions.mjs --search` (the measure: `tools/characters/poses.mjs`) |
+| Cut a stretch or one stride cycle out of a motion-capture take, as a BVH at 30 frames a second | `tools/characters/cut.py` |
+| Repeat a build's Blender half from the plan it left | `tools/characters/blender/build.py` |
 
 ## Repo: the repository's checks (`tools/repo/`, `tools/`)
 

@@ -41,8 +41,7 @@ Contents:
 - A round island is an uneven oval, longer one way than the other and swollen on one side. Avoid a
   disc. A teardrop is a round body with a tail that narrows to a point in the island's lee, the way
   sand trails behind an island. A ring is a closed loop of land, wider on one side, round a shallow
-  lagoon: the lagoon's shore is sand all round, and the outer coast is sand all round or rock all
-  round.
+  lagoon: the lagoon's shore is sand all round, and so is the outer coast.
 - No archipelago yet: the generator can draw several pieces of land, but every piece must be
   reachable on foot, so no recipe draws one.
 - The skeleton and the coast's bays and headlands are scaled to the size, so an island of any size
@@ -60,15 +59,15 @@ Contents:
 - The ground is two layers, rock and sand, and the ground is the higher of the two. What lies on top
   follows from the layers, so no surface has an outline of its own: a beach ends where its sand runs
   out against the rock.
-- An island has at most one beach, a single continuous stretch of its coast, and the rest of its
-  coast is rock. Sand stays where the waves let it. An island with a bay has its beach in the bay,
-  over a third to a half of the coast. An island without a bay has a shorter beach in its lee, the
-  side that faces away from the swell. A teardrop has its beach round the end of its tail. Whatever
-  its shape and size, about one island in seven has a beach all the way round, as a sand island
-  has, and about one in ten has no beach at all. Each world draws the heading
-  its swell comes from, and the sea shows the swell from that heading, so the exposed coast is
-  where its waves run in hardest and worlds differ in which way their beaches face. Avoid a beach
-  on the coast that faces the swell.
+- Every island has one beach on the open sea, a single continuous stretch of its coast, and the rest
+  of its coast is rock: the first islanders wake on it and the coconut palms grow there. Sand stays
+  where the waves let it. An island with a bay has its beach in the bay, over a third to a half of
+  the coast. An island without a bay has a shorter beach in its lee, the side that faces away from
+  the swell. A teardrop has its beach round the end of its tail. Whatever its shape and size, about
+  one island in seven has a beach all the way round, as a sand island has, and so has every ring.
+  Each world draws the heading its swell comes from, and the sea shows the swell from that heading,
+  so the exposed coast is where its waves run in hardest and worlds differ in which way their
+  beaches face. Avoid a beach on the coast that faces the swell.
 - The land meets the sea in two ways only: as a beach's sand or as a sea cliff's stone. All the
   coast off the beach is sea cliff. Turf never slopes into the water: a grass slope that plunged
   into deep water read as a kerb round the island.
@@ -98,14 +97,15 @@ Contents:
 
 ## Playability
 
-Every world's flat land is its size's by construction: its largest stretch of flat land is
-measured and the land drawn again, larger or smaller, until the two agree within 1%. Then it is
-checked before it is played on: the ground under a house's footprint is level, the land is one
-piece, no part of it is too narrow to use, it fits the world, and the ground the islanders walk is
-one piece, so the beach and the island's top are one walk. The coast needs no check: the
-game asks for no beach, and where an island has one it is a single stretch by construction. A
-world that fails gives way to another drawn from the same seed, up to a limit, so the same seed and
-size always make the same world. The checks' values: `packages/island/world/Playability.ts`.
+Every world's flat land is its size's by construction: its largest stretch of flat land is measured
+and the land drawn again, larger or smaller, until the two agree within 1%. Then it is checked
+before it is played on: the ground under a house's footprint is level, the land is one piece, no
+part of it is too narrow to use, some of it lies far enough in from the coast for a grove and a
+stand of pines, it fits the world, and the ground the islanders walk is one piece, so the beach and
+the island's top are one walk. The coast needs no check: every island has its beach, a single
+stretch by construction. A world that fails gives way to another drawn from the same seed, up to a
+limit, so the same seed and size always make the same world. The checks' values:
+`packages/island/world/Playability.ts`.
 
 ## The sea floor
 
@@ -351,9 +351,11 @@ for when it returns:
   thicker, edges that run out in lobes and single culms ahead of them on the open meadow. Avoid one
   round crown and a closed forest.
 - The groves stand anywhere on the land in from the walker's loop, except a clearing about the
-  game's start, where the first islanders stand. They hold about a tenth of the land: one to a few
-  groves on a small island, more on a large one, fewer and smaller on a narrow one. With the pines
-  they are the island's tallest layer, seen against the sea from the island view.
+  land's middle, the flat land nearest the world's centre: open ground to build on. They hold about
+  a tenth of the land: one to a few groves on a small island, more on a large one, fewer and smaller
+  on a narrow one, and never none: a narrow island, such as a ring round a lagoon, holds one where
+  its land is widest. With the pines they are the island's tallest layer, seen against the sea from
+  the island view.
 - Its culms are tall and slender, bare to about half their height, their leaves narrow and in loose
   drooping layers, so the culms show from above between them.
 - Its stems are a warm olive green, one family with its leaves and the meadow, a little darker than
@@ -400,9 +402,10 @@ bright flowers against the bamboo's and the pines' fine dark greens.
   look is reworked: the island grows none.
 - Pines stand in stands of three to six, about one stand per 2,600 m² of land, each stand on the
   open land farthest from the woods already there, so the woods spread over the island with
-  meadow between them. None stands at the game's start. A stand's middle pine is its tallest and
+  meadow between them. None stands at the land's middle. A stand's middle pine is its tallest and
   the others smaller the farther out, with a young pine or two at its edge: a stand is never a row
-  of equal cones.
+  of equal cones. Every island holds at least four pines: where its open land is too narrow or lies
+  about the middle, a stand goes nearer the coast and the groves.
 - Bananas stand in small groups of two to five clumps on the open side of a grove's edge, where
   the meadow meets the culms: a mid-height layer between the grass and the bamboo. Heliconias
   stand in small groups just in front of a grove's edge.
@@ -414,14 +417,25 @@ bright flowers against the bamboo's and the pines' fine dark greens.
 - Now and then, well clear of the woods, a small island of the middle layer stands in the sun on
   the open meadow: a shrub or a few with a group of strelitzias on one side, or a clump of shrubs
   of mixed sizes. An island stands whole or not at all, so no strelitzia stands alone on the
-  grass.
+  grass. Every island holds at least eight shrubs: where it has few woods to skirt, more of these
+  islands stand nearer the coast and the woods.
 - Monsteras, elephant ears and ferns grow low in the shade just inside a grove's edge and under
   the pines' crowns, each kind in drifts of its own. Ferns also grow in a ring under each broadleaf
   tree's crown and now and then along the top of a cliff, smaller there, between its edge and the
   walker's loop.
-- Palms grow only on a beach, above its swash, alone or a few together, leaning out to the sea;
-  their number follows the beach's length. None stands on a rock coast.
+- Palms grow on a beach, above its swash, alone or a few together, leaning out to the sea; their
+  number follows the beach's length. Every island holds at least four: where its beach is short,
+  the rest stand on the top of the coast in its lee, between the cliff's edge and the walker's
+  loop, leaning out over the sea.
+- The game starts on the beach: on the dry sand of the open sea's beach, with sand all round for
+  three people to lie a few steps apart, within 8 m of a palm, and of such places the one nearest
+  the land's middle. Where a ring's lagoon has a beach too, the start is still on the open sea's.
 - Each plant keeps clear of the others' crowns, and each has a seed of its own that names it.
+- A felled pine, palm or shrub and a cut culm leave nothing behind: no stump, no fallen trunk.
+  Its shadow goes with it. What the plants first made of the ground stays as it was: the grove's
+  floor of fallen leaves, its shade in the ambient light and the meadow's thinning under it, and
+  the skirt of shrubs round a felled pine. A tree that grows back stands where it stood, at a few
+  sizes, as a smaller tree of the same form, never another tree.
 
 ## The stone outcrops
 
@@ -431,9 +445,11 @@ broken off them lying round on the grass. The outcrops are the island's stone fo
 block and piece can be taken, and a taken stone is gone from the ground.
 
 - There are few outcrops, about one per 1,400 m² of land, never fewer than two and never more than
-  nine, far apart from each other. The first is a short walk from the game's start, so the first
-  stone is near at hand; each next one stands where the meadow is farthest from those already
-  there.
+  nine, far apart from each other. The first is a short walk from the land's middle, within 26 m,
+  so the first stone is near the open ground; each next one stands where the meadow is farthest
+  from those already there. At least two of them, the first among them, have three or more pieces
+  lying round: where the meadow is narrow, they may stand nearer the walker's loop, the groves and
+  the pines, and nearer each other.
 - An outcrop stands on the open meadow, well inland: none on a beach or its bank, none along the
   rim and the walker's loop, none in a grove or under a pine's crown, none on a plant. The rock
   that shows at the coast is the cliffs'; an outcrop is the same rock showing through the turf

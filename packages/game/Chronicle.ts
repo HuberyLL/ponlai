@@ -1,14 +1,18 @@
 import type { WeatherName } from '../render/weather.ts';
 import { timeOf } from './sim/clock.ts';
+import { activityDef } from './sim/registry.ts';
 import type { GameTime } from './sim/clock.ts';
 import type { SimEvent } from './sim/events.ts';
 import type { EntityId } from './sim/types.ts';
 
-// The island's record (沧海录): what happened, day by day, kept from the simulation's events.
+// The island's record (日志): what happened, day by day, kept from the simulation's events.
 //
-// The island's record (沧海录, docs/design/ui.md): what happened, day by day. Islanders landing and dying
-// (and of what), the player's words and the islanders', what one islander handed another, buildings
-// set out and finished, a need turning critical, and how long each sky held on each day. The interface reads it
+// The island's record (日志, docs/design/ui.md): what happened, day by day. Islanders landing and
+// dying (and of what), the player's words and the islanders' (to whom, and who heard them), what
+// one islander handed another, buildings set out and finished, a need turning critical, and how
+// long each sky held on each day; and each islander's own life: what each set out to do and did (or
+// could not; rest aside, an activity kind's `idle`: sim/registry.ts), each plan its mind made, each
+// sentence it wrote of how it sees itself, and its dream. The interface reads it
 // (packages/game/ui/Record.ts) and turns each entry into words and a mark by its kind's row
 // (packages/game/ui/data/record.ts), so a new kind of entry is a new row there.
 //
@@ -17,7 +21,9 @@ import type { EntityId } from './sim/types.ts';
 // happened at;
 // it never reads or changes the simulation's state. So it keeps every line said, two in one frame
 // included, and keeps no copy of what the simulation decides (a need's line is the simulation's:
-// sim/needs.ts). An entry keeps its tick, and its day and time of day are derived from it
+// sim/needs.ts). The one entry it changes after noting it is a deed: the same deed done again by the
+// same islander, with nothing of theirs noted between and on the same day, adds one to that entry's
+// `count` rather than a new entry, so a day of the same work is one entry, not hundreds. An entry keeps its tick, and its day and time of day are derived from it
 // (`timeOf`, sim/clock.ts), never stored beside it. It is part of the save (save.ts): `save` gives
 // its entries and the skies of each day, and `restore` takes them back into a record just reset; a
 // loaded game's simulation has emitted nothing yet, so the record notes nothing twice. A record
@@ -30,27 +36,43 @@ import type { EntityId } from './sim/types.ts';
 export type RecordWho = EntityId | 'player' | 'island';
 
 export interface RecordEntry {
-	/** its kind (packages/game/ui/data/record.ts): landed, died, said, gave, placed, built, need */
+	/** its kind (packages/game/ui/data/record.ts): landed, died, said, gave, placed, built,
+	 * need; planned, wrote, did */
 	kind: string;
 	/** the tick it happened at (its day and time: Chronicle.timeOf) */
 	tick: number;
 	who: RecordWho;
-	/** whom words were said to (the islanders' ids, or everyone), or whom something was given to */
-	to?: EntityId[] | 'all';
-	/** the words said; the item given; a building's kind; a need's id (sim/registry.ts); the age
-	 * one died at */
+	/** whom words were said to (the islanders' ids, the player among them as `player`; the player
+	 * alone; everyone: the player's to everyone, an islander's to everyone beside it), or whom
+	 * something was given to */
+	to?: EntityId[] | 'all' | 'player';
+	/** who heard words said (the islanders' ids): an islander's, everyone in earshot, those it spoke
+	 * to and those who overheard; the player's, those it spoke to who were awake */
+	heard?: EntityId[];
+	/** the words said; the item given; a building's kind; a need's id (sim/registry.ts);
+	 * the age one died at; a plan, or a sentence one wrote of oneself, as written (empty: struck
+	 * out); a kind of activity (sim/activities.ts) */
 	text?: string;
-	/** how many were given */
+	/** how many were given; how many times in a row a deed was
+	 * done (none: once) */
 	count?: number;
 	/** the building an entry is about (its id) */
 	subject?: string;
 	/** what one died of (sim/types.ts Departed) */
 	cause?: string;
+	/** an activity's arguments (sim/activities.ts) */
+	args?: Record<string, string>;
+	/** what a sentence one wrote is of: how one sees oneself, or one's dream; and the sentence it
+	 * took the place of */
+	of?: 'self' | 'dream';
+	old?: string;
+	/** an activity could not be done */
+	failed?: true;
 }
 
 /** The kinds of the simulation's events the record notes (`note`), each as an entry of the same
  * kind; a presentation that shows the others (tools/game/play-game.mjs) shows these through the record. */
-export const RECORDED: ReadonlySet<SimEvent[ 'kind' ]> = new Set( [ 'landed', 'died', 'said', 'gave', 'placed', 'built', 'need' ] );
+export const RECORDED: ReadonlySet<SimEvent[ 'kind' ]> = new Set( [ 'landed', 'died', 'said', 'gave', 'placed', 'built', 'need', 'planned', 'wrote', 'finished' ] );
 
 /** The record as a save holds it (plain JSON). */
 export interface RecordSave {
@@ -68,6 +90,8 @@ export class Chronicle {
 	readonly landed = new Map<EntityId, number>();
 	/** changes so far */
 	version = 0;
+	// the last entry about each islander (the player, the island), so the same deed again adds to it
+	private readonly lastOf = new Map<RecordWho, RecordEntry>();
 	// the game's start hour, which a tick's time of day counts from
 	private startHour = 0;
 
@@ -77,6 +101,7 @@ export class Chronicle {
 		this.entries.length = 0;
 		this.skies.clear();
 		this.landed.clear();
+		this.lastOf.clear();
 		this.startHour = startHour;
 		this.version ++;
 
@@ -101,7 +126,8 @@ export class Chronicle {
 	/** Take a saved record back, into a record just reset. */
 	restore( saved: RecordSave ): void {
 
-		for ( const e of saved.entries ) this.keep( e );
+		// (copies: a deed done again changes its entry, never the save's)
+		for ( const e of saved.entries ) this.keep( { ...e } );
 		for ( const [ day, tally ] of Object.entries( saved.skies ) ) this.skies.set( Number( day ), new Map( Object.entries( tally ) as [ WeatherName, number ][] ) );
 		this.version ++;
 
@@ -123,11 +149,37 @@ export class Chronicle {
 
 			case 'landed': this.add( { kind: 'landed', tick, who: e.who } ); break;
 			case 'died': this.add( { kind: 'died', tick, who: e.who, text: String( e.age ), cause: e.cause } ); break;
-			case 'said': this.add( e.to ? { kind: 'said', tick, who: e.who, to: e.to, text: e.words } : { kind: 'said', tick, who: e.who, text: e.words } ); break;
+			case 'said': {
+
+				// (a nudge has no words to keep)
+				if ( e.words === undefined ) break;
+				this.add( { kind: 'said', tick, who: e.who, to: e.all ? 'all' : e.to.length === 1 && e.to[ 0 ] === 'player' ? 'player' : e.to, text: e.words, heard: e.heard } );
+				break;
+
+			}
 			case 'gave': this.add( { kind: 'gave', tick, who: e.who, to: [ e.to ], text: e.item, count: e.count } ); break;
 			case 'placed': this.add( { kind: 'placed', tick, who: 'player', text: e.of, subject: e.building } ); break;
 			case 'built': this.add( { kind: 'built', tick, who: 'island', text: e.of, subject: e.building } ); break;
 			case 'need': this.add( { kind: 'need', tick, who: e.who, text: e.need } ); break;
+			case 'planned': this.add( { kind: 'planned', tick, who: e.who, text: e.text } ); break;
+			case 'wrote': this.add( { kind: 'wrote', tick, who: e.who, text: e.text, of: e.what, ...e.old !== undefined && { old: e.old } } ); break;
+			case 'finished': {
+
+				// (what it set out to do and did, or could not: one left off for another is not a deed)
+				// (nor is rest, which fills most of a day and says nothing of it)
+				if ( e.outcome === 'interrupted' || activityDef( e.does )?.idle ) break;
+				const last = this.lastOf.get( e.who ), failed = e.outcome === 'failed';
+				if ( last?.kind === 'did' && last.text === e.does && ( last.failed === true ) === failed && JSON.stringify( last.args ) === JSON.stringify( e.args ) && this.timeOf( last.tick ).day === this.timeOf( tick ).day ) {
+
+					last.count = ( last.count ?? 1 ) + 1;
+					this.version ++;
+					break;
+
+				}
+				this.add( { kind: 'did', tick, who: e.who, text: e.does, args: e.args, ...failed && { failed: true as const } } );
+				break;
+
+			}
 
 		}
 
@@ -145,6 +197,7 @@ export class Chronicle {
 	private keep( e: RecordEntry ): void {
 
 		this.entries.push( e );
+		this.lastOf.set( e.who, e );
 		if ( e.kind === 'landed' && ! this.landed.has( e.who ) ) this.landed.set( e.who, e.tick );
 
 	}

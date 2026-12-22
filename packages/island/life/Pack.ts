@@ -43,7 +43,9 @@ import type { PathPoint, Room, SwimPath } from './SwimPath.ts';
 // breath, a rest on the floor), reached within RISE seconds at most its climb; and its climb, as its
 // turn, builds up over ONSET (a body's rise starts and ends gradually), so its pitch, its climb's
 // over its speed, turns smoothly. (A push off the floor within a margin over the route's own
-// clearance had a member low over a shallow floor dip and level again every other step.)
+// clearance had a member low over a shallow floor dip and level again every other step.) A member
+// the water's edge slows has its climb cut with the level speed its pitch is drawn over (PITCH_LEVEL),
+// so its drawn pitch holds.
 //
 // The kind's rhythms are its inputs: the height it wants at a time (a breath's rise, a rest on the
 // floor), the share of its cruise it wants (a forager's stop and go) and a place it is drawn to off
@@ -88,6 +90,10 @@ const STILL = 1e-3;
 // how much nearer its kind's water's edge (m) a step along that edge may come: a step round a bend
 // of the edge loses its square over the bend's diameter, far under this
 const SLIDE_SLACK = 1e-4;
+/** The least level speed a member's pitch is drawn over, a share of its group's speed (SeaMotion.ts
+ * `drawnPitch`): one nearly still, resting or rising for a breath, drew its velocity's pitch,
+ * flipping to its kind's most and back as its climb changed sign. */
+export const PITCH_LEVEL = 0.2;
 
 /** One member's fixed values: its length (m), its cruise (m/s), its stroke's frequency at it (Hz),
  * its place in the formation (m: `a` along the route, ahead of the leader > 0; `b` across it to the
@@ -159,6 +165,7 @@ export class Pack {
 	private readonly members: readonly PackMember[];
 	private path: SwimPath;
 	private readonly pitch: number;
+	private readonly level: number;
 	/** The water its route was made in (or the way it follows, `follow`). */
 	lanes: PackLanes;
 	// the state at the last step and the one before it, STRIDE numbers a member: x, y, z, vx, vy, vz,
@@ -176,13 +183,15 @@ export class Pack {
 	/** The step the state is at. */
 	stepNumber = 0;
 
-	/** `pitch`: the most pitch (rad). */
-	constructor( members: readonly PackMember[], path: SwimPath, pitch: number, lanes: PackLanes ) {
+	/** `pitch`: the most pitch (rad); `speed`: the group's (m/s), which its pitch is drawn over a
+	 * share of at least (PITCH_LEVEL). */
+	constructor( members: readonly PackMember[], path: SwimPath, pitch: number, speed: number, lanes: PackLanes ) {
 
 		this.n = members.length;
 		this.members = members;
 		this.path = path;
 		this.pitch = pitch;
+		this.level = PITCH_LEVEL * speed;
 		this.lanes = lanes;
 		this.cur = new Float64Array( this.n * STRIDE );
 		this.prev = new Float64Array( this.n * STRIDE );
@@ -386,7 +395,7 @@ export class Pack {
 			const nx = hx * c - hz * s, nz = hx * s + hz * c;
 			// (its climb toward the height, at most its pitch at its speed, eased as its turn is)
 			const climb = Math.sin( this.pitch ) * Math.max( v, 0.2 * cruise ), lift = Math.sin( this.pitch ) * cruise / ONSET * dt;
-			const ny = cur[ o + 4 ] + Math.max( - lift, Math.min( lift, Math.max( - climb, Math.min( climb, ( ay - y ) / RISE ) ) - cur[ o + 4 ] ) );
+			let ny = cur[ o + 4 ] + Math.max( - lift, Math.min( lift, Math.max( - climb, Math.min( climb, ( ay - y ) / RISE ) ) - cur[ o + 4 ] ) );
 			const nvx = nx * v, nvz = nz * v;
 			nxt[ o + 3 ] = nvx; nxt[ o + 4 ] = ny; nxt[ o + 5 ] = nvz;
 			nxt[ o + 6 ] = cur[ o + 6 ] + TAU * M.freq * Math.max( 0.5, Math.min( 2.5, v / Math.max( cruise, 1e-3 ) ) ) * dt;
@@ -448,7 +457,12 @@ export class Pack {
 
 				}
 				const got = Math.min( v, Math.max( STILL * cruise, ml / dt ) );
-				nxt[ o + 3 ] = bx * got; nxt[ o + 5 ] = bz * got;
+				// (its climb cut as the level speed its pitch is drawn over, so that pitch holds as the edge
+				// stops it: one that kept its climb while its speed fell to the slide's within a step threw
+				// its nose up to its kind's most pitch, and one whose climb fell with its speed, past the
+				// least its pitch is drawn over, dropped its nose and raised it again the next step)
+				ny *= Math.max( got, this.level ) / Math.max( v, this.level );
+				nxt[ o + 3 ] = bx * got; nxt[ o + 4 ] = ny; nxt[ o + 5 ] = bz * got;
 				nxt[ o + 6 ] = cur[ o + 6 ] + TAU * M.freq * Math.max( 0.5, Math.min( 2.5, got / Math.max( cruise, 1e-3 ) ) ) * dt;
 				turned = rate1; swum = got;
 

@@ -1,4 +1,5 @@
 import { levelStroke, upright } from './Brush.ts';
+import { itemPicture } from './ItemCell.ts';
 import { iconSvg } from './Icons.ts';
 import { BUILD_GROUPS } from './data/buildings.ts';
 import type { BuildGroup, BuildingRow } from './data/buildings.ts';
@@ -24,9 +25,11 @@ import type { UiShared } from './Shared.ts';
 // matches name, use, group, small group and search words across all groups. 1-9 pick from what is
 // in view; Esc clears the search, then the choice, then closes; Enter closes and returns to talking.
 // The chosen building lifts with one 金 stroke beneath, and its name, use, cost and hours float
-// above it; a material it lacks shows 朱, here and in the top row (UiShared.shown). A row not yet
-// buildable is faint and cannot be chosen, but still shows its detail on hover (还不能建). The
-// recent group lists what the island has had placed, one of each kind, the latest first.
+// above it; a material the island lacks (its stores and its piles: sim/stock.ts islandStock) shows
+// 朱, with a line saying the islanders will gather it: it informs, and never stops the placing. A
+// row not yet buildable is faint and cannot be chosen, but still shows its detail on hover
+// (还不能建). The recent group lists what the island has had placed, one of each kind, the latest
+// first.
 //
 // Choosing a building the simulation knows (its row's `kind`) hands it to the placement in the
 // scene (Placement.ts: the ring under the pointer, a click to place); the detail then says how, or
@@ -438,7 +441,6 @@ export class BuildBar {
 			flag( it.button, 'chosen', chosen );
 			flag( it.button, 'on', chosen );
 			flag( it.button, 'locked', locked );
-			flag( it.button, 'short', Object.keys( shared.short( it.row ) ).length > 0 );
 			attr( it.button, 'aria-disabled', String( locked ) );
 			attr( it.button, 'aria-pressed', String( chosen ) );
 			attr( it.button, 'tabindex', it.inView ? '0' : '-1' );
@@ -478,7 +480,9 @@ export class BuildBar {
 					const res = shared.resources.find( ( r ) => r.id === id );
 					const part = el( 'span', '', this.detailCost );
 					part.setAttribute( 'aria-label', t( 'build.cost', { name: res?.name ?? id, count: row.cost[ id ] } ) );
-					part.appendChild( iconSvg( res?.icon ?? null, 18 ) );
+					// (an item is its picture; what the rules have no item for yet, a line icon)
+					if ( res?.item !== undefined ) itemPicture( res.item, part );
+					else part.appendChild( iconSvg( res?.icon ?? null, 18 ) );
 					el( 'span', `pl-num${ Object.hasOwn( lacks, id ) ? ' pl-zhu' : '' }`, part, String( row.cost[ id ] ) );
 
 				}

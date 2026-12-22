@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
 import { along, profile, type BrushShape, type Point } from './Brush.ts';
-import type { CardContent, Gauge, Token } from './CardContent.ts';
-import { attr, css, el, flag, svgEl, text } from './dom.ts';
+import type { CardAction, CardContent, Gauge, Token } from './CardContent.ts';
+import { attr, css, el, flag, svgEl, text, under } from './dom.ts';
 import type { Explain } from './Explain.ts';
 import { iconSvg, setIcon } from './Icons.ts';
+import { itemCell } from './ItemCell.ts';
 import { t } from './i18n/i18n.ts';
 import { PALETTE } from './Palette.ts';
 import type { Space } from './Space.ts';
@@ -21,9 +22,16 @@ import { Veil } from './Veil.ts';
 // dimming of the scene (Veil.ts).
 //
 // Everything on it shares two lines: the icons stand on one, what each says starts on the other.
-// From the top: the name, with what is wrong now beside it in red; what they are doing; the gauges,
-// health first and thicker, the body's temperature last, a short stroke on a scale of colours from
-// cold to hot; what they carry.
+// From the top: the name, with what is wrong now beside it (in danger's 朱 where it puts someone in
+// danger); what they are doing; what they mean to do today (their plan: a small 苍 今天的规划 on the
+// icons' line and the words beside it, two lines at most, the rest shown while the pointer is on
+// them); the gauges, health first and thicker, the body's temperature last, a short stroke on a
+// scale of colours from cold to hot; what they carry, each kind an item's cell (ItemCell.ts: its
+// picture and its count, 朱 when short), in rows that wrap; last, what the player can do with it:
+// its actions, each a button of an icon and a word on the icons' line, set apart from the counts
+// above by air and a short faint stroke beneath it at rest (the pointer and the keyboard's focus
+// light it as they light any button: 精白, the stroke longer and brighter), or, where the rules
+// refuse, the reason in 苍.
 //
 // Pointing at a piece explains it (Explain.ts); while the pointer is on the card, the card stays
 // where it is, and catches up when the pointer leaves. The name opens the record's page.
@@ -43,6 +51,8 @@ const SCALE: BrushShape = { entry: 0.06, exit: 0.06, start: 0.25, end: 0.25, swe
 let shades = 0;
 // its measures (units of its frame): the icons, where what they say starts, a bar's length, a row
 const ICON = 19, TEXT = 31, BAR = { person: 148, thing: 92 }, ROW = 23;
+// an item's cell: its picture, its count in the corner
+const CELL = 44, GAP = 4;
 
 /** Where the card stands: the foot of what it speaks of, the room to leave beside it (m), and the
  * least of it on screen (interface px: the icons over a head). */
@@ -120,6 +130,7 @@ export class CardView {
 
 		this.key = content.key;
 		this.closing = this.flipping = false;
+		this.root.inert = false;
 		this.fresh = true;
 		this.open = 0;
 		this.nudge = { x: 0, y: 0 };
@@ -133,6 +144,8 @@ export class CardView {
 		this.closing = true;
 		if ( this.explain.holds( this.root ) ) this.explain.close();
 		this.root.style.pointerEvents = 'none';
+		// (and out of the keyboard's reach: its actions are the last selection's)
+		this.root.inert = true;
 		flag( this.root, 'closing', true );
 
 	}
@@ -145,11 +158,15 @@ export class CardView {
 		const said = this.content!;
 		// its pieces, built when what it holds (not how much) changed
 		const ids = ( list: readonly { id: string }[] ) => list.map( ( x ) => x.id ).join();
-		const shape = `${ said.key }|${ said.line ? 1 : 0 }|${ ids( said.states ) }|${ ids( said.gauges ) }|${ ids( said.held ) }`;
+		const shape = `${ said.key }|${ said.line ? 1 : 0 }|${ said.plan ? 1 : 0 }|${ ids( said.states ) }|${ ids( said.gauges ) }|${ said.held.map( ( k ) => k.id + ( k.aside !== undefined ? '+' : '' ) ).join() }|${ ids( said.actions ) }|${ said.note ? 1 : 0 }`;
 		if ( shape !== this.shape ) {
 
+			// (the keyboard's focus on a piece stays on it as the card is built again: an action whose
+			// mark was set takes a line above it)
+			const focused = [ ...this.parts ].find( ( [ , p ] ) => p.e === document.activeElement )?.[ 0 ];
 			this.shape = shape;
 			this.build( said );
+			if ( focused ) this.parts.get( focused )?.e.focus( { preventScroll: true } );
 
 		}
 		this.say( said, dt );
@@ -292,6 +309,22 @@ export class CardView {
 
 		}
 		if ( c.line ) add( 'line', el( 'div', 'line', this.root ) );
+		if ( c.plan ) {
+
+			// (its words wrap in the gauges' width, two lines until the pointer is on them)
+			const e = add( 'plan', el( 'div', 'plan', this.root ), TEXT + length );
+			el( 'span', 'k', e, () => t( 'card.plan' ) );
+			el( 'span', 'w', e );
+			const whole = ( on: boolean ) => {
+
+				flag( e, 'whole', on );
+				this.parts.get( 'plan' )!.h = 0;
+
+			};
+			e.addEventListener( 'pointerenter', () => whole( true ) );
+			e.addEventListener( 'pointerleave', () => whole( false ) );
+
+		}
 		const explained = ( e: HTMLElement, list: 'states' | 'gauges' | 'held', id: string ) => {
 
 			const all = (): readonly ( Gauge | Token )[] => this.content?.[ list ] ?? [];
@@ -302,7 +335,7 @@ export class CardView {
 		};
 		for ( const k of c.states ) {
 
-			const e = add( `states.${ k.id }`, el( 'div', 'token alarm', this.root ), 24, 24 );
+			const e = add( `states.${ k.id }`, el( 'div', `token${ k.danger ? ' danger' : '' }`, this.root ), 24, 24 );
 			e.appendChild( iconSvg( k.icon, 22 * DRAWN, 'pl-sh' ) );
 			explained( e, 'states', k.id );
 
@@ -322,12 +355,40 @@ export class CardView {
 		if ( c.lead && c.held.length > 0 ) add( 'lead', el( 'div', 'lead', this.root ), ICON, 26 ).appendChild( iconSvg( c.lead, ICON * DRAWN, 'pl-sh' ) );
 		for ( const k of c.held ) {
 
-			const e = add( `held.${ k.id }`, el( 'div', 'token', this.root ), 46, 26 );
+			// (one with words aside takes the room they need: measured as they are written)
+			if ( k.item !== undefined ) {
+
+				const e = add( `held.${ k.id }`, itemCell( k.item, this.root, 'token' ), CELL, CELL );
+				if ( k.aside !== undefined ) el( 'span', 'aside', e );
+				explained( e, 'held', k.id );
+				continue;
+
+			}
+			const e = add( `held.${ k.id }`, el( 'div', 'token', this.root ), k.aside !== undefined ? 0 : 46, 26 );
 			e.appendChild( iconSvg( k.icon, 22 * DRAWN, 'pl-sh' ) );
 			el( 'span', 'count pl-num', e );
+			if ( k.aside !== undefined ) el( 'span', 'aside', e );
 			explained( e, 'held', k.id );
 
 		}
+		for ( const a of c.actions ) {
+
+			const b = add( `actions.${ a.id }`, el( 'button', 'act', this.root ) ) as HTMLButtonElement;
+			b.type = 'button';
+			b.appendChild( iconSvg( a.icon, 22 * DRAWN, 'pl-sh' ) );
+			el( 'span', 'word', b );
+			under( b );
+			const { id } = a;
+			b.addEventListener( 'click', ( e: MouseEvent ) => {
+
+				this.content?.actions.find( ( x: CardAction ) => x.id === id )?.run();
+				// (from the pointer the focus goes back to the page, so Space stays the pause)
+				if ( e.detail > 0 ) b.blur();
+
+			} );
+
+		}
+		if ( c.note ) add( 'note', el( 'div', 'note', this.root ) );
 
 	}
 
@@ -358,6 +419,19 @@ export class CardView {
 		write( name, c.name );
 		if ( c.page ) attr( name.e, 'aria-label', t( 'card.open', { name: c.name } ) );
 		if ( line ) write( line, c.line );
+		const plan = this.parts.get( 'plan' );
+		if ( plan ) {
+
+			const w = plan.e.querySelector( '.w' )!;
+			if ( w.textContent !== c.plan || plan.h === 0 ) {
+
+				text( w, c.plan );
+				plan.h = plan.e.offsetHeight / DRAWN;
+				moved = true;
+
+			}
+
+		}
 		for ( const g of c.gauges ) {
 
 			const bar = this.bars.get( g.id )!;
@@ -370,12 +444,40 @@ export class CardView {
 		for ( const k of c.states ) attr( this.parts.get( `states.${ k.id }` )!.e, 'aria-label', k.label );
 		for ( const k of c.held ) {
 
-			const { e } = this.parts.get( `held.${ k.id }` )!;
-			setIcon( e.firstElementChild as SVGSVGElement, k.icon );
-			text( e.lastElementChild!, k.count );
-			attr( e, 'aria-label', `${ k.label } ${ k.count }` );
+			const p = this.parts.get( `held.${ k.id }` )!, { e } = p;
+			if ( k.item === undefined ) setIcon( e.firstElementChild as SVGSVGElement, k.icon );
+			flag( e, 'short', k.short === true );
+			flag( e, 'none', k.count === '0' );
+			const count = e.querySelector( '.count' )!, aside = e.querySelector( '.aside' );
+			const changed = count.textContent !== k.count || ( aside !== null && aside.textContent !== ( k.aside ?? '' ) );
+			text( count, k.count );
+			if ( aside ) text( aside, k.aside ?? '' );
+			attr( e, 'aria-label', [ k.label, k.count, k.aside ?? '' ].join( ' ' ).trim() );
+			if ( aside && ( changed || p.w === 0 ) ) {
+
+				p.w = k.item !== undefined ? CELL + ( aside as HTMLElement ).offsetWidth / DRAWN + 4 : e.offsetWidth / DRAWN;
+				moved = true;
+
+			}
 
 		}
+		for ( const a of c.actions ) {
+
+			const p = this.parts.get( `actions.${ a.id }` )!;
+			setIcon( p.e.firstElementChild as SVGSVGElement, a.icon );
+			attr( p.e, 'aria-label', a.aria );
+			if ( p.e.querySelector( '.word' )!.textContent !== a.label || p.w === 0 ) {
+
+				text( p.e.querySelector( '.word' )!, a.label );
+				p.w = p.e.offsetWidth / DRAWN;
+				p.h = p.e.offsetHeight / DRAWN;
+				moved = true;
+
+			}
+
+		}
+		const note = this.parts.get( 'note' );
+		if ( note ) write( note, c.note );
 		if ( moved ) this.arrange( c );
 
 	}
@@ -406,6 +508,13 @@ export class CardView {
 			v += line.h;
 
 		}
+		const plan = this.parts.get( 'plan' );
+		if ( plan ) {
+
+			put( plan, 0, v + 3 );
+			v += plan.h + 3;
+
+		}
 		if ( c.gauges.length > 0 ) v += small ? 5 : 12;
 		for ( const g of c.gauges ) {
 
@@ -419,24 +528,54 @@ export class CardView {
 
 			order += 0.1;
 			v += small ? 4 : 9;
-			const lead = this.parts.get( 'lead' ), from = lead ? TEXT - 2 : 0, room = Math.max( this.width, from + 3 * 48 );
-			if ( lead ) put( lead, 0, v );
-			let u = from;
+			const lead = this.parts.get( 'lead' ), from = lead ? TEXT - 2 : 0, room = Math.max( this.width, from + 4 * ( CELL + GAP ) );
+			// (beside the middle of the first row: its cells stand taller than the icon)
+			if ( lead ) put( lead, 0, v + ( c.held[ 0 ].item !== undefined ? ( CELL - 26 ) / 2 : 0 ) );
+			let u = from, high = 0;
 			for ( const k of c.held ) {
 
 				const p = this.parts.get( `held.${ k.id }` )!;
 				if ( u > from && u + p.w > room ) {
 
 					u = from;
-					v += 28;
+					v += high + 4;
+					high = 0;
 
 				}
 				put( p, u, v );
-				u += p.w + 6;
-				this.width = Math.max( this.width, u - 6 );
+				u += p.w + GAP;
+				high = Math.max( high, p.h );
+				this.width = Math.max( this.width, u - GAP );
 
 			}
-			v += 26;
+			v += high;
+
+		}
+		// the actions in a row on the icons' line, or the reason there are none
+		const note = this.parts.get( 'note' );
+		if ( c.actions.length > 0 || note ) {
+
+			order += 0.1;
+			// (air above: an action is something to press, not one more count)
+			v += 16;
+			let u = 0, high = 0;
+			for ( const a of c.actions ) {
+
+				const p = this.parts.get( `actions.${ a.id }` )!;
+				put( p, u - 2, v );
+				u += p.w + 18;
+				high = Math.max( high, p.h );
+
+			}
+			if ( note ) {
+
+				put( note, 0, v );
+				u = note.w + 18;
+				high = Math.max( high, note.h );
+
+			}
+			this.width = Math.max( this.width, u - 18 );
+			v += high;
 
 		}
 		// from the ground up

@@ -171,6 +171,14 @@ export class Rain {
 
 	}
 
+	/** Draw the collision heights again from the same roots: what stands on the island changed
+	 * (RainCollision.ts `rebake`). */
+	rebakeCollision( renderer: THREE.WebGPURenderer ): void {
+
+		this.collision.rebake( renderer );
+
+	}
+
 	/** Bind the resolved linear view-Z textures of the opaque pass and of the nearest surface (the
 	 * sea's included). The drops draw into the scene's target after the water; these tests reject
 	 * drops hidden by island/character pixels with a little slack for the splashes on them. */

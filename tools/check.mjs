@@ -14,7 +14,8 @@
 //   --full    adds `npm run build`, the blank project's build (`npm run build:template`:
 //             templates/blank/, the render pipeline in a project of its own),
 //             tools/island/verify-world-chunks.mjs, tools/island/verify-chunk-derived.mjs,
-//             tools/island/verify-built-probes.mjs, tools/island/verify-plants-off.mjs and
+//             tools/island/verify-built-probes.mjs, tools/island/verify-plants-off.mjs,
+//             tools/island/verify-world-minimums.mjs and
 //             tools/island/verify-sea-life.mjs (with `--schools --birds --crabs`, on all its worlds, in
 //             place of the commit-time list's one world), and runs the docs' lint whatever is
 //             staged; the type check runs once, as the build's first step
@@ -29,7 +30,7 @@
 // a recorded pass prints one line and exits 0; a `--full` pass also counts for the commit-time
 // list. So a merge of a branch that was checked whole on the same tree, or a second merge of the
 // same work, costs nothing. Within a run, the world's verifiers (verify-world-chunks,
-// verify-chunk-derived, verify-built-probes, verify-plants-off, verify-sea-life) each skip themselves when the sources they load have not
+// verify-chunk-derived, verify-built-probes, verify-plants-off, verify-world-minimums, verify-sea-life) each skip themselves when the sources they load have not
 // changed since they passed (tools/island/verify-cache.mjs, which holds both records): a change
 // that does not touch the generator or the sea's life never builds a world.
 //
@@ -42,13 +43,16 @@
 // `--help`), verify-three-internals and verify-kit (tools/repo/),
 // tools/verify-no-binaries.mjs (every file in the index), verify-licences (REUSE and the notices'
 // SPDX tags; it needs uv), verify-skill-links and verify-translations (tools/repo/), the game's
-// verify-game, verify-save, verify-islanders, verify-weather-rules, verify-items and verify-invariants, the world's names
+// verify-game, verify-agent, verify-chat, verify-talk, verify-brain, verify-live-minds, verify-save,
+// verify-islanders, verify-sleep, verify-memory, verify-weather-rules, verify-items, verify-invariants, verify-building,
+// verify-explanations, verify-gathering and verify-felling (each on the page's world, and on seed 2 small in a run of its
+// own), verify-supply, verify-gait, the world's names
 // (tools/island/verify-world-seed.mjs), the land's roster of resources
 // (tools/island/verify-resources.mjs: recorded like the world's verifiers), the ground people walk
 // (tools/island/verify-walkable.mjs, recorded too), the record a save keeps of its island
 // (tools/island/verify-island-record.mjs, recorded too), the sea creatures' fins
 // and flippers (tools/island/verify-appendages.mjs), the game's verify-i18n, verify-ink,
-// verify-player-settings, verify-palette and verify-opening (tools/game/), the render pipeline's
+// verify-item-pictures, verify-player-settings, verify-palette and verify-opening (tools/game/), the render pipeline's
 // verify-framegraph, verify-day-cycle, verify-graphics-options, verify-frame-pacer,
 // verify-weather-state, verify-wind, verify-local-lights, verify-extensions, verify-look-params and
 // verify-slope-variance (tools/render/), tools/repo/verify-lint.mjs, and the docs' lint (`npm run lint:docs`) when a
@@ -163,11 +167,26 @@ const cheap = [
 	[ 'verify-skill-links', node( 'repo/verify-skill-links.mjs' ) ],
 	[ 'verify-translations', node( 'repo/verify-translations.mjs' ) ],
 	[ 'verify-game', node( 'game/verify-game.mjs' ) ],
+	[ 'verify-agent', node( 'game/verify-agent.mjs' ) ],
+	[ 'verify-chat', node( 'game/verify-chat.mjs' ) ],
+	[ 'verify-talk', node( 'game/verify-talk.mjs' ) ],
+	[ 'verify-brain', node( 'game/verify-brain.mjs' ) ],
+	[ 'verify-live-minds', node( 'game/verify-live-minds.mjs' ) ],
 	[ 'verify-save', node( 'game/verify-save.mjs' ) ],
 	[ 'verify-islanders', node( 'game/verify-islanders.mjs' ) ],
+	[ 'verify-sleep', node( 'game/verify-sleep.mjs' ) ],
+	[ 'verify-memory', node( 'game/verify-memory.mjs' ) ],
 	[ 'verify-weather-rules', node( 'game/verify-weather-rules.mjs' ) ],
 	[ 'verify-items', node( 'game/verify-items.mjs' ) ],
 	[ 'verify-invariants', node( 'game/verify-invariants.mjs' ) ],
+	[ 'verify-building', node( 'game/verify-building.mjs' ) ],
+	[ 'verify-explanations', node( 'game/verify-explanations.mjs' ) ],
+	[ 'verify-gathering', node( 'game/verify-gathering.mjs' ) ],
+	[ 'verify-gathering --world 2:small', node( 'game/verify-gathering.mjs', '--world', '2:small' ) ],
+	[ 'verify-felling', node( 'game/verify-felling.mjs' ) ],
+	[ 'verify-felling --world 2:small', node( 'game/verify-felling.mjs', '--world', '2:small' ) ],
+	[ 'verify-supply', node( 'game/verify-supply.mjs' ) ],
+	[ 'verify-gait', node( 'game/verify-gait.mjs' ) ],
 	[ 'verify-world-seed', node( 'island/verify-world-seed.mjs' ) ],
 	[ 'verify-resources', node( 'island/verify-resources.mjs', ...( force ? [ '--force' ] : [] ) ) ],
 	[ 'verify-walkable', node( 'island/verify-walkable.mjs', ...( force ? [ '--force' ] : [] ) ) ],
@@ -175,6 +194,7 @@ const cheap = [
 	[ 'verify-appendages', node( 'island/verify-appendages.mjs' ) ],
 	[ 'verify-i18n', node( 'game/verify-i18n.mjs' ) ],
 	[ 'verify-ink', node( 'game/verify-ink.mjs' ) ],
+	[ 'verify-item-pictures', node( 'game/verify-item-pictures.mjs' ) ],
 	[ 'verify-player-settings', node( 'game/verify-player-settings.mjs' ) ],
 	[ 'verify-palette', node( 'game/verify-palette.mjs' ) ],
 	[ 'verify-opening', node( 'game/verify-opening.mjs' ) ],
@@ -193,7 +213,7 @@ const cheap = [
 ];
 const heavy = full
 	? [ [ 'build', npm( 'build' ) ], [ 'build:template', npm( 'build:template' ) ],
-		...[ 'verify-world-chunks', 'verify-chunk-derived', 'verify-built-probes', 'verify-plants-off', 'verify-sea-life' ].map( ( name ) => [ name, node( `island/${ name }.mjs`, ...( name === 'verify-sea-life' ? [ '--schools', '--birds', '--crabs' ] : [] ), ...( force ? [ '--force' ] : [] ) ) ] ) ]
+		...[ 'verify-world-chunks', 'verify-chunk-derived', 'verify-built-probes', 'verify-plants-off', 'verify-world-minimums', 'verify-sea-life' ].map( ( name ) => [ name, node( `island/${ name }.mjs`, ...( name === 'verify-sea-life' ? [ '--schools', '--birds', '--crabs' ] : [] ), ...( force ? [ '--force' ] : [] ) ) ] ) ]
 	// (the fish schools' and the birds' simulations on one world: a pass is recorded, so it builds
 	// the world only after a change to the sea's life, the birds or the world's generator; `--full`
 	// runs it on every world instead, that one among them)

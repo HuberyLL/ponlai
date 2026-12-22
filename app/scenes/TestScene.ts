@@ -61,9 +61,11 @@ export interface SceneContent {
 	/** the box of everything that casts into the sun's map (m), or null where nothing does; the
 	 * plant kinds' casters are added to it */
 	casters: THREE.Box3 | null;
-	/** the plant kinds it registers (vegetation/Registry.ts), each without a root, drawn with the
-	 * registry's default plant at its sites */
+	/** the plant kinds it registers (vegetation/Registry.ts): a kind without a root drawn with the
+	 * registry's default plant at its sites, one with a root (instanced plants) as it is */
 	plants?: VegetationKind[];
+	/** the scene's own handles, beside the scene page's (`__PONLAI__.scenePage`) */
+	handles?: Record<string, unknown>;
 }
 
 /** The scene's ground: level land of a linear albedo at a height over the sea's mean level (m), or

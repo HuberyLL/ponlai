@@ -4,6 +4,9 @@ Every page of the documentation, the skills and the rules files. The project's s
 [ARCHITECTURE.md](../ARCHITECTURE.md); the third-party sources whose licences ask for a credit are
 in [CREDITS.md](../CREDITS.md).
 
+Contents: [Rules files](#rules-files), [Skills](#skills), [Design](#design),
+[Reference](#reference).
+
 ## Rules files
 
 The rules an agent or a contributor follows, loaded as the work reaches their folder.
@@ -33,6 +36,9 @@ Methods for one kind of task, each with this project's facts in its binding (`do
 - [Fitting a look to reference images](../skills/fitting-a-look-to-reference-images/SKILL.md)
   ([binding](bindings/fitting-a-look-to-reference-images.md)): the lighting, atmosphere and
   post-processing values that bring a frame close to the reader's own reference images.
+- [Making motion clips](../skills/making-motion-clips/SKILL.md)
+  ([binding](bindings/making-motion-clips.md)): a character's clips from motion capture, checked
+  with fixed measures of motion quality.
 - [Measuring performance changes](../skills/measuring-performance-changes/SKILL.md)
   ([binding](bindings/measuring-performance-changes.md)): whether a change is faster, and where a
   frame's time goes.
@@ -78,6 +84,7 @@ Facts to look up.
   the keys, the island camera's controls and the performance readout.
 - [Frame profiler](reference/profile-frame.md): what `tools/render/profile-frame.mjs` measures and
   how to read its results.
+- [Play tool](reference/play-game.md): how `tools/game/play-game.mjs` plays an agent and records it.
 - [Sea-life check](reference/sea-life-check.md): what `tools/island/verify-sea-life.mjs` holds in
   its stepped runs, its ecology census, its birds' runs and its crabs' runs.
 - [Extension points](reference/extension-points.md): where a plant kind, a kind of local light, an

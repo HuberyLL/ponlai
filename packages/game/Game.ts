@@ -2,35 +2,43 @@ import type * as THREE from 'three/webgpu';
 import type GUI from 'lil-gui';
 import { type DayCycle, declareSceneEvents, type Weather } from '../render/index.ts';
 import type { GameSettingsQuery } from './GameSettings.ts';
-import { FIGURE_HEIGHT, type Copies, type Villager as Figure, type LookColours, type TrampleWalker } from '../island/index.ts';
-import { parseBodies, type Body, type HeightFn, type IslandRecord, type LandLattice, type Resource, type WorldGrids, type WorldName } from '../island/land.ts';
+import { FIGURE_HEIGHT, type Villager as Figure, type LookColours, type ResourcePointing, type TrampleWalker } from '../island/index.ts';
+import { parseBodies, type Body, type HeightFn, type IslandRecord, type LandLattice, type WorldGrids, type WorldName } from '../island/land.ts';
 import { PlayerSettings } from './settings/PlayerSettings.ts';
 import { GameUi } from './ui/GameUi.ts';
-import { knowsThing, newGame } from './sim/Sim.ts';
+import { checkNames, knowsThing, newGame, startingNames, type NewGame } from './sim/Sim.ts';
 import { IMPORT_LIMIT, REPLACED_KEY, backupKey, exportName, inspectSave, keepsSave, playsOn, readSlot, resumesSave, slotStorage, writeSlot, type SaveFailure, type SlotState } from './save.ts';
 import { recordInput } from './sim/grid.ts';
 import type { Sim } from './sim/Sim.ts';
 import type { Agent, ToolResult } from './sim/agent.ts';
 import type { SimEvent } from './sim/events.ts';
 import { GameView, propSamples } from './view/GameView.ts';
+import type { Fires } from './view/CampfireView.ts';
 import { SECONDS_PER_GAME_DAY } from './sim/types.ts';
 import { forecastTurns, weatherAt, type ForecastTurn, type WeatherNow } from './sim/weather.ts';
 import { airAt, airForecast, dayAir, dayCurve } from './sim/warmth.ts';
 import type { Chronicle, RecordSave } from './Chronicle.ts';
 import { Session } from './Session.ts';
-import { stockOf } from './sim/stock.ts';
+import { LiveMinds, livesMinds, type MindsDown } from './LiveMinds.ts';
+import { PauseHold } from './PauseHold.ts';
+import { StandInAgent } from './sim/standin.ts';
+import { isAware } from './sim/senses.ts';
+import { locale } from './ui/i18n/i18n.ts';
+import { islandStock } from './sim/stock.ts';
 import type { EntityId, Items } from './sim/types.ts';
 
 // The island as a game (the page at `/`): the headless session hosted in the app, with its view and UI.
 //
 // The island as a game (the page at `/`; `?review` is the art-review scene instead): the game around its simulation runs headless in a session
 // (Session.ts: the simulation of packages/game/sim, which runs the islanders' bodies, their needs and the
-// places they act at; its record, Chronicle.ts; the agent in its slot, the stand-in of plain rules by
-// default, sim/standin.ts; the leader's words; the save's contents), and the app hosts it here: GameView draws the islanders and the chest into the scene.
+// places they act at; its record, Chronicle.ts; the agent in its slot: the islanders' real body and
+// brain, asked through the development server, in a player's page, else the stand-in of plain rules,
+// sim/standin.ts, as the `minds` URL option says (LiveMinds.ts); the leader's words; the save's
+// contents), and the app hosts it here: GameView draws the islanders and the chest into the scene.
 // The player's interface is 蜃光 (ui/GameUi.ts, docs/design/ui.md): the top row (day and time, pause and play,
 // the weather and its forecast, the island's stock, the record), the cards, the islanders' marks, the
 // speak bar, the build bar (which hands a building the simulation knows to the placement in the
-// scene, Placement.ts) and the record (沧海录), whose history the session keeps. The debug panel's Game folder (GameDebug.ts) and
+// scene, Placement.ts) and the record (日志), whose history the session keeps. The debug panel's Game folder (GameDebug.ts) and
 // the methods below, reached from the console as window.__PONLAI__.game, drive the rest. The
 // simulation's clock sets the time of day; the app's sky follows it, so pausing the game stops the
 // sky with it. The weather is the rules' (sim/weather.ts): each frame the app's weather shows the
@@ -40,28 +48,36 @@ import type { EntityId, Items } from './sim/types.ts';
 // `weather`, `wind` or `windDir` URL option, the debug panel's weather folder: the app's weather
 // neither on auto nor led), the sky shows that and the rules run on beneath it. Waves, wind and
 // rain keep real time. The player speaks to the islanders through `speak` (Session.speak:
-// the words go into the record and, for an agent that hears, wait per listener for its next
-// thought); the stand-in does not hear. What happened reaches the interface as the simulation's
+// heard by them wherever they are, sim/chat.ts, and kept in the record; the islanders' minds answer
+// them, the stand-in has none). When the minds cannot be asked (unreachable, or the server's
+// spending limit) the game holds its pause until they can (`mindsDown`; LiveMinds.ts), apart from
+// the pause the player wants (`setPaused`, `wantsPaused`; PauseHold.ts), and the interface says
+// why. What happened reaches the interface as the simulation's
 // events, which the session hands to whoever listens (`listen`, Session.listen; sim/events.ts),
 // never by watching the state for changes.
 //
 // A frame: `update` advances the session (its ticks: Session.advance), shows its weather and
 // returns the day clock's seconds the app steps the sky by; `render` draws the islanders, and the
 // record notes the sky the weather then shows (Session.look). The sky shown is checked on a running
-// page by tools/game/verify-game-sky.mjs: run it after a change to how the weather reaches it.
+// page by tools/game/verify-game-sky.mjs: run it after a change to how the weather reaches it. The
+// land's resources are drawn at the amounts the rules leave of them: at a simulation's install and
+// after a frame whose ticks changed an amount (the rules' Resources `version`), the island's view is
+// handed every amount not whole and the size of each tree growing back (GameContext
+// `showResources`), so a gathered stone or a felled pine is gone from the scene, one grown back
+// stands again, and a pine growing back stands at its size.
 //
 // URL options: hour (start hour, default 8), paused (start paused), load (resume the saved game),
-// new (start a new game), autosave (on, off), dayLength (real seconds per game day at 1x); see
+// new (start a new game), autosave (on, off), dayLength (real seconds per game day at 1x),
+// scriptedMinds (the dev server's islanders speak and think from a script); see
 // docs/reference/url-options.md.
 //
 // Rules: under `?review` the app stays the art-review scene, unchanged. The game follows
 // docs/design/game-design.md: nothing is built ahead of that design. The agent's
-// tools are the five actions (sim/actions.ts). Thinking is asynchronous to the world: `think( id )`
-// asks the agent with the islander's perception, the simulation never waits for the answer, the
+// tools are the four actions (sim/actions.ts). Thinking is asynchronous to the world: a mind is
+// asked with the islander's perception, the simulation never waits for the answer, the
 // body goes on with what it is doing meanwhile, and the answer's tool calls run on the body when it
-// arrives; one thought per islander may be in flight. What starts a thought is not decided: until
-// it is, the simulation asks whenever an islander has nothing under way (sim/Sim.ts), and the
-// console may ask with `think`. Walking is the body's motor, reached by the `go` action (walkTo is
+// arrives; one mind at a time writes (sim/Sim.ts `wakeMinds`). The console may have a mind think
+// with `think`, in its turn. Walking is the body's motor, reached by the `go` action (walkTo is
 // the debug panel's). The save is the simulation's state and the record as JSON under a format
 // number, in one slot (Session.save, save.ts, which says what is saved and how a save carries over
 // to the next build). Where the app keeps it (`keepsSave`: not in an automated browser) the game resumes it at
@@ -73,8 +89,8 @@ import type { EntityId, Items } from './sim/types.ts';
 // `new` asks for a new game there, which is saved at once. The debug panel and the console save, load and start over by hand anywhere. The ground
 // comes from the world generator's own exports: the land (its walkable grid, sim/grid.ts, spans the
 // land lattice's extent anchored to the world). What changes the drawn scene at once (a simulation
-// installed at start or load, the pause, a placed blueprint, the placement ring the
-// pointer moves) raises one of the game's scene events (`gameEvent`, declared below with
+// installed at start or load, the pause, a placed blueprint or a resource's amount, the placement
+// ring the pointer moves) raises one of the game's scene events (`gameEvent`, declared below with
 // post/SceneEvents.ts), so the temporal anti-aliasing cuts its history or converges a paused frame
 // again.
 //
@@ -113,22 +129,55 @@ export interface GameContext {
 	loadLook( look: number, body: Body ): Promise<Figure>;
 	/** the colours of a look index, for a stand-in figure (GameView) */
 	lookColours( look: number ): LookColours;
-	/** the copies the highlight draws of a resource of the island, and the box it stands in
-	 * (the island's world/ResourceHighlight.ts) */
-	resourceCopies( resource: Resource ): Copies | null;
-	resourceBox( resource: Resource ): THREE.Box3;
+	/** what the pointer meets of the island's resources, and what the highlight draws for them (the
+	 * island's world/ResourceHighlight.ts) */
+	pointing: ResourcePointing;
+	/** draws the island's resources at the units left of each by id, an id not listed whole, and each
+	 * tree growing back at its size, an id not listed grown (the island's world/ResourceView.ts
+	 * IslandResources `show`) */
+	showResources?( left: Readonly<Record<string, number>>, size: Readonly<Record<string, number>> ): void;
 	invalidateSunShadow(): void;
+	/** where the campfires burn: the render pipeline's (view/CampfireView.ts) */
+	fires: Fires;
 	/** an opaque prop the game draws spans this box: the sun's shadow casters grow to hold it */
 	holdOpaque( box: THREE.Box3 ): void;
 	refreshEnvironment(): Promise<void>;
 	/** compile the pipelines these objects will draw with (the scene's pass, the sun's shadow map) off the frame */
 	compileDraws( objects: THREE.Object3D[] ): Promise<void>;
+	/** the names the player gave the new game on the create page before the page reloaded into its
+	 * world (the `new` URL option's game), as handed over: taken where they are names a new game
+	 * takes (sim/Sim.ts `checkNames`), else the game's own */
+	names: unknown;
+	/** where the islanders' minds are asked (the development server's minds address, ending in a
+	 * slash) and the page's network, for LiveMinds.ts */
+	minds: { base: string; fetch: typeof globalThis.fetch };
+	/** what the page is, as the app layer tells: an automated browser's (a capture, a check), the
+	 * test mode's, a development build's (LiveMinds.ts `livesMinds`, its paid tier) */
+	page: { automated: boolean; testMode: boolean; development: boolean };
+}
+
+/** The names the player gives a new game on the create page (sim/Sim.ts `checkNames`): what the
+ * islanders call the player, the island, and each islander's, in order. They are the game's for
+ * good: nothing changes them once it begins. */
+export interface GameNames { player: string; island: string; cast: string[] }
+
+// a new game's options beyond the hour, the bodies and the language: the names given
+const named = ( names: GameNames | null ): Pick<NewGame, 'names' | 'cast'> => names ? { names: { player: names.player, island: names.island }, cast: names.cast } : {};
+
+// names handed over through a reload, where they are names a new game of these bodies takes
+function namesOf( given: unknown, count: number ): GameNames | null {
+
+	const g = ( typeof given === 'object' && given !== null ? given : {} ) as Partial<GameNames>;
+	if ( typeof g.player !== 'string' || typeof g.island !== 'string' || ! Array.isArray( g.cast ) || g.cast.length !== count || ! g.cast.every( ( x ) => typeof x === 'string' ) ) return null;
+	const names = { player: g.player, island: g.island, cast: g.cast };
+	return checkNames( names ) === null ? names : null;
+
 }
 
 // a stalled frame (a background tab, a debugger stop) resumes without running hours at once
 // The game's scene events (post/SceneEvents.ts), and whether each cuts the temporal history: a
 // simulation installed (start, load), its speed or pause, an order that changes what stands on the
-// island (a placed blueprint), and an overlay the player's input moves (the placement ring
+// island (a placed blueprint, a resource's amount), and an overlay the player's input moves (the placement ring
 // following the pointer, Placement.ts).
 const gameEvent = declareSceneEvents( {
 	'game begin': true,
@@ -146,12 +195,15 @@ export class Game {
 		const game = new Game( context );
 		// a new game starts at the app's hour (the `hour` URL option), on the island loaded
 		const saved = resumesSave( context.params ) ? game.savedGame() : null;
-		const sim = saved?.sim ?? newGame( game.session.island, { startHour: game.startHour, bodies: game.bodies } );
+		const sim = saved?.sim ?? newGame( game.session.island, { startHour: game.startHour, bodies: game.bodies, language: locale, ...named( context.params.has( 'new' ) ? namesOf( context.names, game.startingNames().length ) : null ) } );
 		if ( context.params.has( 'paused' ) ) sim.paused = true;
 		// `new` is the player's new game (the create page's, or the address's), saved over the slot at once
 		const fresh = context.params.has( 'new' );
 		game.resumed = saved !== null || fresh;
 		await game.begin( sim, saved?.record );
+		// (the dev server's islanders may speak and think from a script: ScriptedMinds.ts; inside the
+		// build's switch, so a player's build drops the import and the script's lines)
+		if ( import.meta.env.DEV && context.params.has( 'scriptedMinds' ) ) game.setAgent( new ( await import( './ScriptedMinds.ts' ) ).ScriptedMinds() );
 		if ( fresh && game.keeps ) game.autosave();
 		if ( game.keeps ) {
 
@@ -171,7 +223,16 @@ export class Game {
 	/** the game around the simulation, headless (Session.ts): the simulation, its record, the agent,
 	 * the leader's words */
 	readonly session: Session;
+	/** the islanders' real body and brain, where they think with them (LiveMinds.ts: the `minds` URL
+	 * option); null: the stand-in decides for them */
+	readonly minds: LiveMinds | null;
+	// the pause the player wants and the minds' hold (PauseHold.ts), over the simulation installed
+	private pause: PauseHold | null = null;
+	// the minds' hold before a simulation is installed
+	private holding = false;
 	private view: GameView | null = null;
+	// the resources' amounts last handed to the island's view: the simulation's and their version
+	private shownResources: { of: Sim[ 'resources' ]; version: number } | null = null;
 	private readonly context: GameContext;
 	private debug: { update(): void; reset(): void } | null = null;
 	/** the player's interface (null until the first simulation is installed) */
@@ -216,7 +277,11 @@ export class Game {
 	private constructor( context: GameContext ) {
 
 		this.context = context;
-		this.session = new Session( { ...recordInput( context.island, context.land, context.grids, context.height ), world: context.world, island: context.island, version: context.islandVersion } );
+		// (a dev server's page whose islanders speak from a script asks no model)
+		this.minds = livesMinds( context.params, context.page ) && ! ( import.meta.env.DEV && context.params.has( 'scriptedMinds' ) ) ? new LiveMinds( { ...context.minds, paid: context.page.development, chosen: () => this.settings.choice( 'model' ), changed: ( down ) => this.mindsChanged( down ) } ) : null;
+		this.session = new Session( { ...recordInput( context.island, context.land, context.grids, context.height ), world: context.world, island: context.island, version: context.islandVersion }, this.minds?.brain ?? new StandInAgent() );
+		// (a talk that ran to the most lines it may have: for whoever develops the game, sim/talk.ts)
+		if ( context.page.development ) this.listen( ( e ) => e.kind === 'parted' && e.how === 'most' && console.warn( `A talk of ${ e.of.join( ', ' ) } was ended after ${ e.lines } lines` ) );
 		this.keeps = keepsSave( context.params );
 		const slot = this.slotOf( readSlot() );
 		this.mayWrite = ( context.saves ?? true ) && ( context.params.has( 'new' ) || slot.kind !== 'readable' || playsOn( slot.save, context.world, context.island ) );
@@ -232,14 +297,14 @@ export class Game {
 
 	}
 
-	/** The island's record (沧海录): what happened since the simulation was installed (Chronicle.ts). */
+	/** The island's record (日志): what happened since the simulation was installed (Chronicle.ts). */
 	get record(): Chronicle {
 
 		return this.session.record;
 
 	}
 
-	/** A new islander near the island's middle (the debug panel's population bump); returns its id. */
+	/** A new islander near the game's start (the debug panel's population bump); returns its id. */
 	addIslander(): EntityId {
 
 		const id = this.sim.addIslander();
@@ -329,9 +394,19 @@ export class Game {
 	private async begin( sim: Sim, record?: RecordSave ): Promise<void> {
 
 		const c = this.context;
+		// (while the minds are down, a game loaded or begun waits too, as the player set it)
+		if ( this.pause ) this.pause.install( sim );
+		else {
+
+			this.pause = new PauseHold( sim );
+			this.pause.hold( this.holding );
+
+		}
+		this.minds?.forget();
 		this.session.install( sim, record );
+		this.showResources();
 		this.view?.dispose();
-		this.view = new GameView( { sim, scene: c.scene, camera: c.camera, invalidateSunShadow: c.invalidateSunShadow, holdOpaque: c.holdOpaque, loadLook: c.loadLook, lookColours: c.lookColours,
+		this.view = new GameView( { sim, scene: c.scene, camera: c.camera, invalidateSunShadow: c.invalidateSunShadow, holdOpaque: c.holdOpaque, fires: c.fires, loadLook: c.loadLook, lookColours: c.lookColours,
 			body: ( v ) => ( { sex: v.sex, age: sim.age( v ) } ),
 			ticksPerSecond: () => SECONDS_PER_GAME_DAY / c.dayCycle.dayLength } );
 		this.lastSaved = '';
@@ -340,7 +415,7 @@ export class Game {
 		gameEvent( 'game begin' );
 		this.debug?.reset();
 		if ( this.ui ) this.ui.reset();
-		else this.ui = new GameUi( this, { canvas: c.canvas, camera: c.camera, scene: c.scene, sceneEvent: gameEvent, resourceCopies: c.resourceCopies, resourceBox: c.resourceBox } );
+		else this.ui = new GameUi( this, { canvas: c.canvas, camera: c.camera, scene: c.scene, sceneEvent: gameEvent, pointing: c.pointing } );
 		// the simulation owns the time of day; the day clock only follows it
 		c.dayCycle.paused = false;
 		const before = c.dayCycle.hour;
@@ -360,7 +435,19 @@ export class Game {
 		const secondsPerDay = this.context.dayCycle.dayLength;
 		this.gameDt = this.session.advance( Math.min( Math.max( rawDt, 0 ), MAX_FRAME ), secondsPerDay );
 		this.showWeather();
+		this.showResources();
 		return this.gameDt * secondsPerDay / SECONDS_PER_GAME_DAY;
+
+	}
+
+	// the island's resources drawn at the rules' amounts, when they changed (the header)
+	private showResources(): void {
+
+		const r = this.sim.resources, shown = this.shownResources;
+		if ( shown && shown.of === r && shown.version === r.version ) return;
+		this.shownResources = { of: r, version: r.version };
+		// (the view raises its own scene event and draws the shadows again when what stands changed)
+		this.context.showResources?.( r.leftAll(), r.sizeAll() );
 
 	}
 
@@ -393,7 +480,8 @@ export class Game {
 	 * shown, the HUD and the debug panel. */
 	render( rawDt: number ): void {
 
-		this.view?.update( rawDt, this.gameDt );
+		// (the figures' clock is the game's: a stalled frame runs no more of it than the rules do)
+		this.view?.update( Math.min( Math.max( rawDt, 0 ), MAX_FRAME ) );
 		// Once a frame has drawn the scene, what can first show mid-game builds its pipelines, off
 		// the frame, rather than in the frame it appears in (GameView "First draws"). Not sooner:
 		// compiled during startup, the chest's main pass did not match the draw it was for (its
@@ -416,13 +504,41 @@ export class Game {
 
 	togglePause(): void {
 
-		this.setPaused( ! this.sim.paused );
+		this.setPaused( ! this.wantsPaused );
 
 	}
 
+	/** Pauses or resumes the game: while the minds are down it stays paused, and goes on as last set
+	 * once they are back (LiveMinds.ts, PauseHold.ts). */
 	setPaused( paused: boolean ): void {
 
-		this.sim.paused = paused;
+		this.pause!.want( paused );
+		gameEvent( 'game pause' );
+
+	}
+
+	/** The pause the player wants, which the game keeps once the minds are back: what a menu or the
+	 * record reads to put the player's pause back, never the simulation's own `paused`. */
+	get wantsPaused(): boolean {
+
+		return this.pause?.wanted ?? this.sim.paused;
+
+	}
+
+	/** Why the islanders' minds cannot be asked now (LiveMinds.ts), or null: while not, the game holds
+	 * its pause, and the interface says why. */
+	get mindsDown(): MindsDown | null {
+
+		return this.minds?.down ?? null;
+
+	}
+
+	// the minds went down (the game held paused), came back (it goes on as the player last set it),
+	// or are down for another reason
+	private mindsChanged( down: MindsDown | null ): void {
+
+		this.holding = down !== null;
+		this.pause?.hold( this.holding );
 		gameEvent( 'game pause' );
 
 	}
@@ -495,11 +611,12 @@ export class Game {
 
 	}
 
-	/** The player's new game on the island shown, at the app's start hour; where the app keeps the
-	 * save it replaces the saved game at once. */
-	async startOver(): Promise<string> {
+	/** The player's new game on the island shown, at the app's start hour, with the names the player
+	 * gave it (the create page's; none: the game's own); where the app keeps the save it replaces the
+	 * saved game at once. */
+	async startOver( names: GameNames | null = null ): Promise<string> {
 
-		await this.begin( newGame( this.session.island, { startHour: this.startHour, bodies: this.bodies } ) );
+		await this.begin( newGame( this.session.island, { startHour: this.startHour, bodies: this.bodies, language: locale, ...named( names ) } ) );
 		this.resumed = true;
 		this.mayWrite = ( this.context.saves ?? true ) && this.imported === null;
 		if ( this.keeps ) this.autosave();
@@ -507,15 +624,21 @@ export class Game {
 
 	}
 
-	/** Whether the agent hears the player's words (sim/agent.ts Agent.hears): the interface keeps
-	 * the characters that land for its next thought only then. */
-	hears(): boolean {
+	/** The names a new game's islanders have unless the player writes others (the create page's). */
+	startingNames(): string[] {
 
-		return this.session.hears();
+		return startingNames( { bodies: this.bodies, language: locale } );
 
 	}
 
-	/** The agent that thinks for the islanders (sim/agent.ts Agent; null: none), kept across a load
+	/** Whether an islander is asleep (sim/senses.ts `isAware`): words to them go unheard. */
+	asleep( id: EntityId ): boolean {
+
+		return this.session.talkStatus().asleep.includes( id );
+
+	}
+
+	/** The agent that decides for the islanders (sim/agent.ts Agent; null: none), kept across a load
 	 * (Session.setAgent). */
 	setAgent( agent: Agent | null ): void {
 
@@ -523,10 +646,16 @@ export class Game {
 
 	}
 
-	/** Ask the agent to think for an islander now (Sim.think): the results of its tool calls once they ran, or null. */
-	think( villager: EntityId ): Promise<ToolResult[]> | null {
+	/** Have an islander's mind think (the console): it waits for its turn to write as when its body
+	 * chose to (Sim.ts `callMind`), so one mind at a time writes still; false for no mind to ask or
+	 * one asleep. */
+	think( villager: EntityId ): boolean {
 
-		return this.sim.think( villager );
+		const v = this.sim.villager( villager );
+		if ( ! v || ! this.sim.agent?.think || ! isAware( v ) ) return false;
+		this.sim.callMind( v, 'think' );
+		this.sim.wakeMinds();
+		return true;
 
 	}
 
@@ -543,6 +672,23 @@ export class Game {
 		const refusal = this.session.place( kind, x, z );
 		if ( refusal === null ) gameEvent( 'game order' );
 		return refusal;
+
+	}
+
+	/** Mark a resource of the land (by its id) to be taken by a way of taking (Session.mark): null
+	 * when marked, else why not. The mark stands over it in the interface (ui/Marks.ts), which is DOM:
+	 * the scene drawn does not change, so it is no scene event. */
+	mark( place: string, action?: string ): string | null {
+
+		return this.session.mark( place, action );
+
+	}
+
+	/** Clear a resource's mark for a way of taking (every way, when none is named: Session.unmark):
+	 * null when cleared, else why not. */
+	unmark( place: string, action?: string ): string | null {
+
+		return this.session.unmark( place, action );
 
 	}
 
@@ -595,19 +741,25 @@ export class Game {
 	}
 
 
-	/** What the island holds: its stores' items by kind (sim/stock.ts). */
+	/** What lies on the island for anyone to fetch, by kind: its stores and its piles (sim/stock.ts islandStock). */
 	stock(): Items {
 
-		return stockOf( this.sim.state );
+		return islandStock( this.sim.state );
 
 	}
 
-	/** The player speaks: words to some islanders (their ids) or to everyone (Session.speak: an
-	 * event, and for an agent that hears to each listener's next thought, asked for now). Null when
-	 * said, else why not. */
+	/** The player speaks: words to one or more islanders (their ids; none named is everyone) or to
+	 * everyone (Session.speak, sim/chat.ts). Null when held to be said, else why not. */
 	speak( words: string, to: EntityId[] | 'all' ): string | null {
 
 		return this.session.speak( words, to );
+
+	}
+
+	/** The speak bar says the player is writing words, or stopped (Session.typing). */
+	typing( on: boolean ): void {
+
+		this.session.typing( on );
 
 	}
 
@@ -618,7 +770,7 @@ export class Game {
 
 	}
 
-	/** Tool calls for an islander, `[ { tool, args } ]` (the five actions, sim/actions.ts: the
+	/** Tool calls for an islander, `[ { tool, args } ]` (sim/agent.ts TOOLS: the
 	 * console's), through the entrance an agent's answer takes (Session.act): each call's result. */
 	act( id: EntityId, calls: unknown ): ToolResult[] {
 
@@ -626,11 +778,11 @@ export class Game {
 
 	}
 
-	/** An islander says something (the `say` action, through the entrance an agent's calls take:
-	 * the debug panel's and the console's). Null when said, else why not. */
+	/** An islander says words to everyone beside it (its mind's `say`, through the entrance an
+	 * agent's calls take: the debug panel's and the console's). Null when said, else why not. */
 	say( id: EntityId, words: string ): string | null {
 
-		const [ result ] = this.session.act( id, [ { tool: 'say', args: { words } } ] );
+		const [ result ] = this.session.act( id, [ { tool: 'speak', args: { to: 'all', words } } ] );
 		return result.ok ? null : result.reason;
 
 	}
@@ -642,21 +794,6 @@ export class Game {
 
 	}
 
-	/** The player's words an islander has heard since the last call for it, oldest first
-	 * (Session.takeHeard). */
-	takeHeard( id: EntityId ): string[] {
-
-		return this.session.takeHeard( id );
-
-	}
-
-	/** Whether the player's words wait for an islander's next thought (Session.hasHeard). */
-	hasHeard( id: EntityId ): boolean {
-
-		return this.session.hasHeard( id );
-
-	}
-
 	/** Where an islander stands as drawn (its feet, world metres), into `out`; false while not drawn. */
 	anchor( id: EntityId, out: THREE.Vector3 ): boolean {
 
@@ -664,7 +801,14 @@ export class Game {
 
 	}
 
-	/** An islander's height as drawn (m, feet to crown), which the interface's marks hang over. */
+	/** The top of an islander's head as drawn, wherever its pose puts it, into `out`; false while not drawn. */
+	crown( id: EntityId, out: THREE.Vector3 ): boolean {
+
+		return this.view?.crown( id, out ) ?? false;
+
+	}
+
+	/** An islander's height as drawn (m, feet to crown), which the interface's marks are sized by. */
 	figureHeight( id: EntityId ): number {
 
 		return this.view?.figureHeight( id ) ?? FIGURE_HEIGHT;

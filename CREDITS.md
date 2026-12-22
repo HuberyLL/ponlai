@@ -87,12 +87,24 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   acknowledgement, which this is. `public/sky/stars.bin`.
 - *Ultimate Modular Men Pack*, Quaternius,
   [quaternius.com](https://quaternius.com/packs/ultimatemodularcharacters.html), CC0-1.0:
-  `public/characters/hanming/` is built from it, and Ponlai's changes to it are MIT.
+  `public/characters/hanming/` and `public/characters/hanming-hips/` are built from it, and
+  Ponlai's changes to it are MIT.
+- *CMU Graphics Lab Motion Capture Database*, Carnegie Mellon University,
+  [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu/), through Bruce Hahne's MotionBuilder-friendly BVH
+  release: free for all uses, and it may be included in products but not resold directly, even
+  converted. With the acknowledgement it asks for: the data used in this project was obtained from
+  mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217. The clips in
+  `public/characters/motions/` are cut from its motions 136_21 (the walk), 16_36 (the jog), 77_02
+  (the stand), 77_07 (kneeling down, the work low down and rising), 80_20 (the work with the
+  hands), 82_05 (sitting) and 113_08 (sitting down, standing up, lying down and getting up),
+  carried over to the kit's rig, and keep these terms rather than Ponlai's.
 - *A single white feather closeup*, João Estevão Andrade de Freitas,
   [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:A_single_white_feather_closeup.jpg),
-  public domain: `public/characters/hanming/textures/feather-atlas.png`.
+  public domain: `public/characters/hanming/textures/feather-atlas.png` and its copy in
+  `public/characters/hanming-hips/textures/`.
 - *Wicker 005*, Lennart Demes, [ambientCG](https://ambientcg.com/view?id=Wicker005), CC0-1.0:
-  `public/characters/hanming/textures/wicker-*`.
+  `public/characters/hanming/textures/wicker-*` and their copies in
+  `public/characters/hanming-hips/textures/`.
 - Cloud shape noise, © 2026 DRG Software Solutions LLC, from
   [tidewater](https://github.com/dgreenheck/tidewater) (`public/clouds/baseShape64.bin` at commit
   `4811ba4`), MIT: tidewater's credits say its cloud noise comes from the same holder's Sky Pro

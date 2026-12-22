@@ -45,8 +45,8 @@
 //   along the foot: the surfaces' swatches, numbered in `SURFACES`' order, then the reef's, and a
 //   scale bar of 50 m (--land 20 m). --resources adds the roster (Resources.ts): culms dark green
 //   dots, pines dark, palms teal, shrubs green, each stone a grey disc of its width (a block rimmed
-//   white), the start (BambooGroves.ts `startOf`) a red cross; and per island a line (stdout,
-//   index.json `outcrops`): outcrops, blocks, pieces, units, the nearest's distance from the start.
+//   white), the land's middle a red cross, the game's start a red ring; and prints per island its
+//   counts of stones and how far from the middle the nearest outcrop and the start lie (index.json).
 // - relief.png, the ground's shape alone: a grey hillshade of the height (light from the upper
 //   left, vertical exaggeration 3 on land and under the sea), the sea tinted blue, the waterline
 //   dark, no contours; it shows creases.
@@ -70,7 +70,7 @@
 // - the island: the recipe, the candidate kept and how many were drawn, whether it passed, and the
 //   checks' measures (Playability.ts: the flat land's area, the largest plateau stretch's, the most the
 //   ground rises and falls under a house on the plateau, the land's pieces, the land's share in
-//   narrows, the farthest land from the centre), and the generation's time;
+//   narrows, the land's deepest point, the farthest land from the centre), and the generation's time;
 // - the terrain: the land's area (m^2), the equivalent radius R, whether the beach runs all round,
 //   whether the island has no beach (`bare`), how much of a bay the island has, the beach's direction ( dx, dz ), the coast's share drawn as
 //   beach; then on a 0.5 m grid: the flat share (land points within 0.15 m of the plateau's level),
@@ -132,7 +132,8 @@ import { reefAt, reefSample } from '../../packages/island/world/Reef.ts';
 import { buildFarGrid } from '../../packages/island/world/Bathymetry.ts';
 import { floorCells } from '../../packages/island/world/SeabedTile.ts';
 import { worldLand } from '../../packages/island/world/WorldLand.ts';
-import { setGroveLand, startOf } from '../../packages/island/world/BambooGroves.ts';
+import { middleOf, setGroveLand } from '../../packages/island/world/BambooGroves.ts';
+import { islandRecordOf } from '../../packages/game/sim/grid.ts';
 
 const FRAME = { small: 90, medium: 105, large: 120 };
 
@@ -220,6 +221,7 @@ function failedChecks( c ) {
 	if ( c.pieces !== 1 ) failed.push( 'pieces' );
 	if ( c.narrow > CHECKS.narrow ) failed.push( 'narrow' );
 	if ( ! ( c.radius <= LAND_RADIUS ) ) failed.push( 'fits' );
+	if ( ! ( c.deep >= CHECKS.deep ) ) failed.push( 'deep' );
 	if ( c.walks !== 1 ) failed.push( 'walks' );
 	return failed;
 
@@ -930,7 +932,7 @@ function run() {
 	for ( const size of opts.sizes ) for ( const seed of opts.seeds ) {
 
 		const t = island( seed, size ), r = terrainMeasures( t );
-		// (--resources: the world's placement on this island, and the start it keeps clear of)
+		// (--resources: the world's placement on this island, the middle it keeps clear of and the game's start)
 		const placed = opts.resources ? placeResources( seed, size ) : null;
 		// the first candidate's failures (one more run of it when it was not kept)
 		const firstFailed = failedChecks( t.candidate === 0 ? t.checks : candidate( candidateSeed( seed, 0 ), size ).checks );
@@ -960,13 +962,13 @@ function run() {
 
 			entry.outcrops = placed.measures;
 			const o = placed.measures;
-			console.log( `${ size } ${ seed } outcrops: ${ o.outcrops }, ${ o.blocks } blocks, ${ o.pieces } pieces, ${ o.units } units, the nearest ${ o.nearest.toFixed( 1 ) } m from the start` );
+			console.log( `${ size } ${ seed } outcrops: ${ o.outcrops }, ${ o.blocks } blocks, ${ o.pieces } pieces, ${ o.units } units, the nearest ${ o.nearest.toFixed( 1 ) } m from the middle, the start ${ o.start.toFixed( 1 ) } m from it` );
 
 		}
 		index.push( entry );
 		const k = r.crease;
 		console.log( `${ size } ${ seed }: ${ entry.recipe }, candidate ${ t.candidate } of ${ t.tries } (drawn ${ t.draws } times), ${ c.pass ? 'pass' : 'FAIL' } (${ c.passed } checks passed); `
-			+ `checks: flat land ${ c.flat.toFixed( 0 ) } m2, level ${ c.level.toFixed( 3 ) } m, pieces ${ c.pieces }, narrow ${ c.narrow.toFixed( 3 ) }, radius ${ c.radius.toFixed( 1 ) } m, walks ${ c.walks }; generated in ${ entry.ms } ms` );
+			+ `checks: flat land ${ c.flat.toFixed( 0 ) } m2, level ${ c.level.toFixed( 3 ) } m, pieces ${ c.pieces }, narrow ${ c.narrow.toFixed( 3 ) }, deep ${ c.deep.toFixed( 1 ) } m, radius ${ c.radius.toFixed( 1 ) } m, walks ${ c.walks }; generated in ${ entry.ms } ms` );
 		console.log( `${ size } ${ seed } terrain: ${ entry.kind } island, area ${ entry.area.toFixed( 0 ) } m2, R ${ entry.R.toFixed( 1 ) } m, around ${ entry.around }, bare ${ entry.bare }, bay ${ entry.bay.toFixed( 2 ) }, beach toward (${ rule.dx.toFixed( 2 ) }, ${ rule.dz.toFixed( 2 ) }), fraction ${ entry.fraction.toFixed( 2 ) }; `
 			+ `flat ${ r.flatShare.toFixed( 3 ) }, coast beach ${ r.coast.beach.toFixed( 2 ) } cliff ${ r.coast.cliff.toFixed( 2 ) }, beach stretches ${ r.beachRuns }${ r.beachRuns > 1 ? ' (MORE THAN ONE)' : '' } of ${ r.beachStretches.join( '+' ) || 0 } m in ${ r.coastLength } m (${ r.lines } line${ r.lines > 1 ? 's' : '' }), `
 			+ `band 50th/90th ${ fx( r.band.p50 ) }/${ fx( r.band.p90 ) } m (${ r.band.never } never), waterline ${ r.waterline.toFixed( 3 ) } m (median height ${ r.waterlineMedian.toFixed( 3 ) } m over ${ r.waterlinePoints } points), `
@@ -983,7 +985,7 @@ function run() {
 
 		const list = index.filter( ( e ) => e.size === size ), n = list.length, passed = list.filter( ( e ) => e.checks.pass );
 		const flats = list.map( ( e ) => e.flatShare ), worst = ( zone, key ) => Math.max( ...list.map( ( e ) => e.crease[ zone ][ key ] ) );
-		const firstFailures = { level: 0, pieces: 0, narrow: 0, fits: 0, walks: 0 };
+		const firstFailures = { level: 0, pieces: 0, narrow: 0, fits: 0, deep: 0, walks: 0 };
 		const flatLand = list.map( ( e ) => e.checks.flat );
 		for ( const e of list ) for ( const name of e.firstFailed ) firstFailures[ name ] ++;
 		// how many islands each recipe drew and how many of them passed (with --raw, each seed's own
@@ -1024,18 +1026,18 @@ function run() {
 
 }
 
-// The world's placement on the island of `seed` and `size` (WorldLand.ts `worldLand`), the game's
-// start on it and the outcrops' measures (--resources).
+// The world's placement on the island of `seed` and `size` (WorldLand.ts `worldLand`), the land's
+// middle, the game's start on it and the outcrops' measures (--resources).
 function placeResources( seed, size ) {
 
 	const w = worldLand( seed, size );
 	setGroveLand( w.grids.terrain );
-	const start = startOf(), outcrops = w.placed.outcrops, stones = outcrops.flatMap( ( o ) => o.stones );
+	const middle = middleOf(), start = islandRecordOf( w ).start, outcrops = w.placed.outcrops, stones = outcrops.flatMap( ( o ) => o.stones );
 	return {
-		roster: w.placed.resources, outcrops, start,
+		roster: w.placed.resources, outcrops, middle, start,
 		measures: {
 			outcrops: outcrops.length, blocks: stones.filter( ( q ) => q.block ).length, pieces: stones.filter( ( q ) => ! q.block ).length,
-			units: stones.reduce( ( n, q ) => n + q.units, 0 ), nearest: Math.min( ...outcrops.map( ( o ) => Math.hypot( o.x - start.x, o.z - start.z ) ) ),
+			units: stones.reduce( ( n, q ) => n + q.units, 0 ), nearest: Math.min( ...outcrops.map( ( o ) => Math.hypot( o.x - middle.x, o.z - middle.z ) ) ), start: Math.hypot( start.x - middle.x, start.z - middle.z ),
 		},
 	};
 
@@ -1066,8 +1068,11 @@ function drawResources( tile, f, placed ) {
 
 	}
 	for ( const o of placed.outcrops ) for ( const q of o.stones ) disc( q.x, q.z, q.size / 2, [ 150, 150, 145 ], q.block ? [ 255, 255, 255 ] : null );
-	const sx = Math.round( ( placed.start.x - x0 ) / m - 0.5 ), sy = Math.round( ( placed.start.z - z0 ) / m - 0.5 );
+	const sx = Math.round( ( placed.middle.x - x0 ) / m - 0.5 ), sy = Math.round( ( placed.middle.z - z0 ) / m - 0.5 );
 	for ( let k = - 4; k <= 4; k ++ ) { put( sx + k, sy, [ 220, 0, 0 ] ); put( sx, sy + k, [ 220, 0, 0 ] ); }
+	// (the start: a ring of 5 pixels' radius)
+	const wx = ( placed.start.x - x0 ) / m - 0.5, wy = ( placed.start.z - z0 ) / m - 0.5;
+	for ( let a = 0; a < 64; a ++ ) put( Math.round( wx + 5 * Math.cos( a * Math.PI / 32 ) ), Math.round( wy + 5 * Math.sin( a * Math.PI / 32 ) ), [ 220, 0, 0 ] );
 
 }
 

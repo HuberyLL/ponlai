@@ -74,9 +74,6 @@ export abstract class Row {
 	/** A key on the focused row; true when the row took it. */
 	abstract key( e: KeyboardEvent ): boolean;
 
-	/** What the row says at the menu's foot. */
-	abstract readonly hint: 'adjust' | 'confirm' | 'bind';
-
 }
 
 export interface Choice { readonly id: string; readonly words: string }
@@ -94,7 +91,6 @@ const PIPS = 236, PIP = 30, GAP = 7;
 export class StepperRow extends Row {
 
 	declare protected readonly spec: StepperSpec;
-	readonly hint = 'adjust';
 	private readonly words: HTMLElement;
 	private readonly arrows: HTMLElement[];
 	private readonly pips: SVGSVGElement;
@@ -185,7 +181,6 @@ const TRACK = 264, X0 = 4, X1 = 260, KEY_STEP = 5;
 export class SliderRow extends Row {
 
 	declare protected readonly spec: SliderSpec;
-	readonly hint = 'adjust';
 	private readonly number: HTMLElement;
 	private readonly fill: SVGSVGElement;
 	private readonly knob: SVGGElement;
@@ -281,7 +276,6 @@ export interface ActionSpec extends RowSpec {
 export class ActionRow extends Row {
 
 	declare protected readonly spec: ActionSpec;
-	readonly hint = 'confirm';
 
 	constructor( parent: Element, spec: ActionSpec ) {
 
@@ -310,7 +304,6 @@ export interface KeysSpec extends RowSpec {
 export class KeysRow extends Row {
 
 	declare protected readonly spec: KeysSpec;
-	readonly hint = 'bind';
 	private readonly cells: HTMLElement[];
 	private slot: 0 | 1 = 0;
 	private waits = false;

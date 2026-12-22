@@ -11,8 +11,10 @@ Each file is `<seed>-<size>-v<version>.json`, the version of the generator that 
 version (`land`) and the record (`island`), as a save holds them.
 
 The kept islands are of different kinds, so a change that touches one kind shows: a round island
-with its beach (seed 1, small), a ring island with its lagoon (seed 2, medium) and an island with
-no beach (seed 3, medium).
+with its beach (seed 1, small), a ring island with its lagoon (seed 2, medium) and a broad island
+(seed 3, medium). The records up to version 27 hold coasts the generator no longer draws, which
+their saves keep: seed 2's ring with rock all round its outer coast, and seed 3's island with no
+beach at all.
 
 ## Add a record
 

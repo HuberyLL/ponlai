@@ -2,22 +2,25 @@ import { buildingById, buildingGround, buildings } from './buildings.ts';
 import { people, personById } from './people.ts';
 import { pileById, piles } from './piles.ts';
 import { placeKinds } from './registry.ts';
-import { resourceGround } from './resources.ts';
+import { resourceById, resourceGround, resourcesAt } from './resources.ts';
 import type { PlaceKindDef } from './registry.ts';
 import type { Sim } from './Sim.ts';
 import type { ActionResult, Vec2, Villager } from './types.ts';
 
-// The places an islander can go to and act at: buildings, people, piles and registered kinds.
+// The places an islander can go to and act at: buildings, people, piles, registered kinds, resources.
 //
 // The places an islander can go to and act at, of a few kinds: the buildings (buildings.ts, each a
 // place by its id: chest1), the people (people.ts: every living islander, a place that moves, by
 // its id: v2), the piles on the ground (piles.ts, each by its id: pile1), then the kinds content
-// registers (registry.ts PlaceKindDef: the shore, content/).
+// registers (registry.ts PlaceKindDef: the ground, content/), then the land's resources
+// (resources.ts: each by its id, stone:31,40, of its kind). The resources are too many to list:
+// `placesOf` and `placesFor` hold the others, and the resources come by their id (`placeById`), by
+// the cell one stands on (`placesAt`) and as perception picks them (agent.ts).
 // What a place offers is its options (registry.ts OptionDef, registered at its kind), which
 // `do( action )` (actions.ts) runs at a place the islander stands at; the simulation holds no
 // branch per place or option, so a new kind of place, or a new option at one, is a definition.
 //
-// Every place has an id, which the agent names it by, and a kind (shore, chest, person), which
+// Every place has an id, which the agent names it by, and a kind (ground, chest, person), which
 // perception shows beside the id so that several of a kind read as such.
 //
 // Standing at a place means standing on one of its cells (`reaches`): walking to it (`go`) ends on
@@ -61,7 +64,7 @@ export interface Place {
 	moves?: number;
 	/** whether standing on cell k is standing at the place */
 	reaches( k: number ): boolean;
-	/** the cells near it to test with `reaches` (all of them for the shore) */
+	/** the cells near it to test with `reaches` (none for the ground, never walked to) */
 	near(): number[];
 	/** metres from a point to the place, for sight */
 	distance( p: Vec2 ): number;
@@ -98,8 +101,8 @@ export function placesFor( sim: Sim, body: Villager ): Place[] {
 
 }
 
-/** The place with an id there is for a body (never its own person), or null; builds only that one,
- * for what looks a place up every tick (a `go`, a timed `do`). */
+/** The place with an id there is for a body (never its own person), a resource among them, or
+ * null; builds only that one, for what looks a place up every tick (a `go`, a timed `do`). */
 export function placeById( sim: Sim, body: Villager, id: unknown ): Place | null {
 
 	if ( typeof id !== 'string' || id === body.id ) return null;
@@ -116,16 +119,17 @@ export function placeById( sim: Sim, body: Villager, id: unknown ): Place | null
 		if ( place ) return place;
 
 	}
-	return null;
+	return resourceById( sim, id );
 
 }
 
-/** The places a body stands at (several where their reaches overlap: a chest by the shore, someone
- * beside it), never its own person. */
+/** The places a body stands at (several where their reaches overlap: a chest by a shrub, someone
+ * beside it), never its own person: those of `places` (by default all but the resources),
+ * then the resources whose reach holds its cell. */
 export function placesAt( sim: Sim, body: Villager, places = placesFor( sim, body ) ): Place[] {
 
 	const k = sim.grid.indexAt( body.pos.x, body.pos.z );
-	return places.filter( ( p ) => p.id !== body.id && p.reaches( k ) );
+	return [ ...places.filter( ( p ) => p.id !== body.id && p.reaches( k ) ), ...resourcesAt( sim, k ) ];
 
 }
 

@@ -2,7 +2,7 @@ import { runSteps } from '../../render/data.ts';
 import { hash3i, mulberry32 } from '../../render/data.ts';
 import type { SeaHabitat } from './SeaHabitat.ts';
 import { SwimPath, type Fits, type PathPoint } from './SwimPath.ts';
-import { Pack, type PackRhythm, type PackLanes } from './Pack.ts';
+import { Pack, PITCH_LEVEL, type PackRhythm, type PackLanes } from './Pack.ts';
 import { Mind, GroupNav, THINK, ACTIVITIES, restDrive, huntClock, choose, type Activity } from './SeaMind.ts';
 import { School, RATE, STRIDE, LINE, STEP as SIM_STEP, type SchoolTarget, type SchoolWater, type Threat, type FishState } from './Schools.ts';
 import { nameSalt, smooth, breath, kinds, courseWater, type Kind, type Member, type Layer } from './SeaKinds.ts';
@@ -138,12 +138,8 @@ const SIGHT_HOLD = 2;
 /** The numbers a member takes in `drawnStates`: x, y, z, vx, vy, vz, the stroke's phase, the turn's
  * curvature, its drawn pitch (`drawnPitch`) and its drawn bend (`drawnBend`). */
 export const DRAWN = 10;
-// the least level speed a stepped member's pitch is drawn over, a share of its group's speed (a large
-// swimmer climbs at least at that share, Pack.ts): one nearly still, resting or rising for a breath,
-// drew its velocity's pitch, flipping to its kind's most and back as its climb changed sign
-const PITCH_LEVEL = 0.2;
 /** A stepped member's drawn pitch (rad, > 0 nose up): its climb over its level speed, but over no less
- * than PITCH_LEVEL of its group's `speed`, within its kind's `most`. */
+ * than PITCH_LEVEL of its group's `speed` (Pack.ts), within its kind's `most`. */
 export function drawnPitch( vx: number, vy: number, vz: number, speed: number, most: number ): number {
 
 	const level = Math.max( Math.sqrt( vx * vx + vz * vz ), PITCH_LEVEL * speed, 1e-9 );

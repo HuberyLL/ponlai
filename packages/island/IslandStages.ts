@@ -43,7 +43,7 @@ import type { WorldSize } from './world/IslandShape.ts';
 import { buildWorldMeshes } from './world/World.ts';
 import { makeTerrainMaterial } from './materials/TerrainMaterial.ts';
 import { outcropClearing } from './world/Outcrops.ts';
-import { outcropView, type OutcropView } from './world/ResourceView.ts';
+import { outcropView, plantView, readAmounts, resourceView, type OutcropView, type ResourceView } from './world/ResourceView.ts';
 import type { WorldData } from './world/types.ts';
 import { WorldFields } from './world/WorldFields.ts';
 import { worldProgress, landFraming, plantsOn } from './world/WorldStart.ts';
@@ -81,7 +81,7 @@ import { Trample } from './world/Trample.ts';
 import { PROPORTION_NAMES, type ProportionName, PROPORTIONS } from './characters/Proportions.ts';
 import { type Body, parseBodies } from './characters/Ages.ts';
 import { registerIslandClasses } from './world/IslandClasses.ts';
-import { HANMING, HANMING_LOOKS } from './characters/looks.ts';
+import { BARE_LOOKS, DRESSES, HANMING, bareLook } from './characters/looks.ts';
 import type { GroundTextures } from './materials/GroundTextures.ts';
 import type { LoadedWorld } from './world/WorldChunks.ts';
 import type { Bounds } from '../render/data.ts';
@@ -148,7 +148,7 @@ export interface IslandParts {
 	/** the island's plants beside the bamboo (world/IslandPlants.ts) */
 	plants: IslandPlants;
 	/** the island's resources drawn at the amounts the game's rules leave (world/ResourceView.ts) */
-	resources: OutcropView;
+	resources: ResourceView;
 	heldOpaque: THREE.Box3[];
 	SCENE_LOOK: Look;
 	GAME_LOOKS: readonly Look[];
@@ -168,6 +168,7 @@ interface StageParts {
 	sunCasters: THREE.Box3;
 	/** the outcrops' stones (world/ResourceView.ts), one mesh */
 	outcrops: THREE.Mesh;
+	outcropView: OutcropView;
 }
 
 /** The island's parts as its own stages see them. */
@@ -404,15 +405,9 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	render.content.add( 'seabed', [ world.seabed ] );
 	// The stone outcrops (world/ResourceView.ts): the cliff's rock, dry, out of the world's group (its
 	// one-time bakes: a gathered stone leaves nothing behind), each stone hidden as the game's rules
-	// take it, the sun's map and the haze's shadow history drawn again after (as the understory's
-	// density does, `createVegetation`)
-	const outcrops = outcropView( data.placed.outcrops, data.outcrops, makeTerrainMaterial( 'cliff', textures, shared, waveMaps, fields.shore, { vegetation: false, dry: true, skin: true } ), () => {
-
-		render.invalidateSunShadow();
-		render.pipeline.air.invalidate();
-
-	} );
-	island.resources = outcrops;
+	// take it (the island's resources, with the plants: `createVegetation`)
+	const outcrops = outcropView( data.placed.outcrops, data.outcrops, makeTerrainMaterial( 'cliff', textures, shared, waveMaps, fields.shore, { vegetation: false, dry: true, skin: true } ) );
+	staged( island ).outcropView = outcrops;
 	staged( island ).outcrops = outcrops.mesh;
 	scene.add( outcrops.mesh );
 	render.content.add( 'outcrops', [ outcrops.mesh ] );
@@ -632,6 +627,23 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	// the birds keep clear of the crowns that stand over the land: the bamboo's, the pines' and the
 	// palms' (the broadleaf trees are parked, and the lower kinds stand under a flight's clearance)
 	island.birds?.standOver( plantStands( bamboo.sites().culms, pineSites, palmSites ) );
+	// The island's resources drawn at the amounts the game's rules leave (world/ResourceView.ts): the
+	// outcrops' stones and the plants the rules count, the sun's map, the haze's shadow history and
+	// the rain's collision map (which the haze's cover reads) drawn again after a change (the map
+	// once the load has baked it, below); the load's amounts are the `amounts` option's (a debug
+	// load: the game shows its own once it has begun)
+	island.resources = resourceView( staged( island ).outcropView, plantView( [
+		{ kind: 'bamboo', plants: bamboo.plants }, { kind: 'pine', plants: pines.plants },
+		{ kind: 'palm', plants: palms.plants }, { kind: 'shrub', plants: shrubs.plants },
+	] ), () => {
+
+		render.invalidateSunShadow();
+		render.pipeline.air.invalidate();
+		atFullUnderstory( () => render.rain!.rebakeCollision( renderer ) );
+
+	} );
+	const amounts = params.get( 'amounts' );
+	if ( amounts !== null ) island.resources.show( ...readAmounts( amounts ) );
 	// the sea floor's seagrass and Sargassum, drawn as plants (life/FloorLife.ts)
 	for ( const kind of island.floorLife.plantKinds ) vegetation.add( kind );
 	// The shore's crustaceans (life/crabs/Crabs.ts), unless `crabs=off`: out of the world's group (its
@@ -682,18 +694,19 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	atFullUnderstory( () => bakeRainCollision( render, vegetation, { ground: [ world.group ], area: island.landBox } ) );
 	mark( 'meshes' );
 	setStatus( 'Waking the villagers…' );
-	// The islanders are the Hanming people (packages/island/characters/looks.ts HANMING: a woven bamboo hat, a
-	// short-sleeved feather top worn open and feather shorts, lit as the island is). The game dresses
-	// its islanders in the look's variants.
+	// The islanders start with nothing on (packages/island/characters/looks.ts `bareLook`: the kit's
+	// body, its hair and beards, lit as the island is). The game's islanders take the looks in turn;
+	// the scene's walker the `look` URL option's, in the `dress` option's dress.
 	// Their proportions (`islander` URL option, GUI Islander folder) are the look's build of
 	// Proportions.ts by default (the Hanming's realistic `real`); the character kit's own (`stock`)
 	// and the other builds stay selectable for comparison. A Hanming islander
 	// has a sex and an age (characters/Ages.ts, FigureAge.ts), the build that of its adult man: the
 	// scene's walker the `body` URL option's (`F6`: a girl of six; a man of 30 by default, GUI
 	// Islander folder), the game's from the game (Game.ts).
-	const SCENE_LOOK = HANMING;
+	const sceneDress = params.get( 'dress' ) ?? '';
+	const SCENE_LOOK = sceneDress === 'feather' ? HANMING : bareLook( Number( params.get( 'look' ) ) || 0, DRESSES[ sceneDress ] );
 	island.SCENE_LOOK = SCENE_LOOK;
-	island.GAME_LOOKS = HANMING_LOOKS;
+	island.GAME_LOOKS = BARE_LOOKS;
 	island.islanderBuild = { proportions: ( PROPORTION_NAMES as string[] ).includes( params.get( 'islander' ) ?? '' ) ? params.get( 'islander' ) as ProportionName : SCENE_LOOK.build ?? 'medium' };
 	const sceneBody: Body = { ...parseBodies( params.get( 'body' ) )[ 0 ] ?? { sex: 'male', age: 30 } };
 	island.sceneBody = sceneBody;

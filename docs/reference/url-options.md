@@ -15,6 +15,7 @@ Contents:
 - [Radiance](#radiance)
 - [Tunable parameters](#tunable-parameters)
 - [The test scenes](#the-test-scenes)
+- [The motion preview](#the-motion-preview)
 - [Ambient light, occlusion and other views](#ambient-light-occlusion-and-other-views)
 - [Wind and haze](#wind-and-haze)
 - [Islanders](#islanders)
@@ -111,6 +112,15 @@ Contents:
   the load (`packages/island/world/BuiltProbes.ts`); `flags=builtProbes:false` leaves them as the
   load baked them, without the houses, to compare; the warm light's bounce is baked with them, and
   `flags=lampBounce:false` leaves it out. Without it, nothing changes.
+- `amounts` (debug pages) loads the island with its resources at given amounts, as the game's
+  rules would leave them: `<id>=<left>[@<size>]`, with `;` between entries, such as
+  `amounts=pine:212,87=0;bamboo:40,12=3;pine:200,90=1@0.5`. An id is a resource's in the land's
+  roster (`packages/island/world/Resources.ts`; `__PONLAI__.placement().resources` lists them),
+  `left` its units left (a tree's or a shrub's 0 or 1, a bamboo clump's culms, an outcrop's units),
+  and `size` a tree's or a shrub's size while it grows back (0 to 1). The page draws what
+  `__PONLAI__.resources.show` draws given the same amounts on a running page
+  (`packages/island/world/ResourceView.ts`), so the two compare byte for byte. Without it, every
+  resource is whole.
 - `plantStand` (debug pages) loads the plant bed and plants one of its kinds (`broadleaf`, `fern`,
   `banana`, `palm`), or all four when named bare, over the island's groves in place of their
   bamboo, each plant kept a crown's width from the plants beside it. It is a load to measure the
@@ -518,6 +528,13 @@ the island's or the game's.
     and the wind's four levels.
   - `plants`: a patch of a plant kind registered without art of its own, so drawn with the default
     plant, around a post whose shadow falls across it.
+  - `instances`: a stand of plants drawn as instances of two prototypes and culled on the GPU
+    (`packages/render/vegetation/PlantInstances.ts`), each at a size of its own.
+    `__PONLAI__.scenePage.resize( { <plant>: <size> } )` sets sizes on the running page (0 hides a
+    plant), and `__PONLAI__.rebuild()` builds the stand again at the sizes last set, as a load at
+    those sizes builds it, so the two compare byte for byte.
+  - `campfire`: a campfire in a ring of stones on dark ground, with a post its light reaches. It
+    shows the fire's flame, smoke and light by night and against the sun.
 - `renderLook=ponlai` (debug pages only) loads the scenes with the island's look instead of the
   render pipeline's neutral one, to compare a scene with the island's own values
   (`docs/reference/look-values.md`).
@@ -528,6 +545,44 @@ the island's or the game's.
   `setView( name )`, and `read()`. `read()` returns every reading the frame holds: the scene's
   linear radiance over its box, the exposure, the key light, and the sky's irradiance.
   `tools/render/scenes.mjs` captures and reads them (see its header).
+
+## The motion preview
+
+`motions.html` is a third page: one of the game's islanders on level grey ground under a clear sky,
+playing one of its clips or a sequence the game joins, for reading the clips up close
+(`app/motions/`). The development server serves it, and so does a preview the tools start, as for
+the test scenes. Open `http://127.0.0.1:5190/motions.html` on the development server. The page
+accepts the render pipeline's options (the sky and weather, `paused`, `t`, `quality`, `aa`, `debug`)
+and its own:
+
+- `motion` names what plays: one of the islanders' clips (`Idle`, `Walk`, `Jog`, `Reach`,
+  `KneelDown`, `Kneel`, `KneelUp`, `SitDown`, `Sit`, `StandUp`, `LieDown`, `GetUp`; the default is
+  `Idle`, which also shows for a clip the motions file lacks), or a sequence that the game's own
+  code poses and joins (`packages/game/view/Pose.ts` and `Drawn.ts`): `sit` (SitDown, Sit,
+  StandUp), `lie` (LieDown, its last frame held, GetUp), `walk` (standing, a walk straight ahead at
+  the game's walking speed, standing: a start and a stop), `kneel` (standing, the low work:
+  KneelDown, Kneel, KneelUp, or Kneel alone where the file lacks the other two, standing) or `wake`
+  (lying, then GetUp as the body walks off, the start from rest and the catch-up, standing). A time
+  past the motion's end wraps round, so the page plays in a loop.
+- `t` is the motion's time (s), as it is the scene's: `?paused&motion=Sit&t=4.2` is a still of Sit
+  at 4.2 s (frame 126) in the test mode. A scene jump may change `t`, `motion` and `motionView`.
+- `motionView` sets the side the camera looks from: `front`, `side` (the islander's left),
+  `top` or `three-quarter` (the default). The camera frames every joint over the whole motion and
+  orbits with the mouse; in the `walk` and `wake` sequences it follows the islander.
+- `joints` shows the skeleton's joints and bones over the islander.
+- `motionClose` frames the islander as it is at the shown time, not the box of the whole motion: a
+  still of a figure on the ground fills the frame.
+- `motionReport` is the address of a motion check's JSON report (its `flags`, each with `clip`,
+  `time`, `bone`, `rule`, `value` and `limit`). The page marks the flags' times on the current
+  clip's timeline and lists them under it. Without it, the page shows no flags.
+
+The page shows the motion's name, time and frame (30 a second) in its top-left corner, and the
+timeline at its bottom, where a click seeks. Its panel (hidden in the test mode) chooses the
+motion, plays or pauses it, steps a frame back or forward, and sets the speed from 0.1 to 1, the
+camera's side, the joints and the sequences' walking speed. The keys: space plays or pauses, the
+left and right arrows step a frame. While the page is paused, the motion stays at its time.
+`__PONLAI__.motionPage` holds `state`, `show( motion, time )` and `setView( side )`.
+`tools/island/motion-sheet.mjs` captures a stretch of a clip frame by frame as one contact sheet.
 
 ## Ambient light, occlusion and other views
 
@@ -711,6 +766,12 @@ the island's or the game's.
   (`packages/island/characters/Ages.ts`). The GUI's Islander folder sets both: a new sex dresses
   the walker again, and a new age prepares its body in idle time and puts it on in one frame
   (`FigureAge.ts`). In game mode, both are disabled.
+- `look` gives the scene's walker one of the game's looks by its number: a man's hair and beard, a
+  woman's hair and a skin (`packages/island/characters/looks.ts` `bareLook`). The game's islanders
+  take the looks in turn.
+- `dress` dresses the scene's walker, which wears nothing by default, for comparison: `shorts`
+  (the feather shorts), `hat` (the bamboo hat in place of the hair), `shorts-hat` (both) or
+  `feather` (the Hanming look's feather top, shorts, hat and sandals).
 - `bodies` starts a new game with islanders of these sexes and ages instead of the simulation's
   three (a man, a woman and one of either, 20 to 35 years old): `bodies=F28,M75,M6`. A resumed
   save keeps its own (add `new` to start over). They age a year per game day from there.
@@ -756,6 +817,14 @@ the island's or the game's.
   loaded on).
 - `new` starts a new game on the page's world, which replaces the save at once where the page keeps
   it (`autosave`).
+- `minds=live|standin` sets how the islanders think: `live` with their body and brain, the models
+  asked by the development or preview server that serves the page (it holds the keys:
+  `packages/game/brain/Server.ts`), or `standin` with the stand-in of plain rules. By default they
+  think live in a player's page, and with the stand-in in the test mode and in an automated browser,
+  so a capture, a check or a timing run costs nothing and draws the frames it always drew
+  (`packages/game/LiveMinds.ts`). A page served without the minds' server, or whose models cannot
+  be reached or whose server has spent its limit ([Play tool](play-game.md#trying-the-brain)),
+  stops the game and says so; the stand-in never takes over.
 - `autosave=on|off` sets whether the page keeps the save itself, resuming it as it loads and saving
   every minute (or at the interval the settings menu sets) and when the page is hidden or left. It
   is on by default, and off in an automated browser, so that a capture or a check neither resumes a
@@ -798,9 +867,17 @@ the island's or the game's.
     inspected islander, their needs low or critical, and the language (changed on the running
     page, and written into the address's `lang`).
   - The stand-in agent (`packages/game/sim/standin.ts`) thinks for the islander by default.
+- `scriptedMinds` (the dev server only) gives the islanders minds that speak and think from a
+  script, with no model and no cost (`packages/game/ScriptedMinds.ts`): the stand-in's body, which
+  now and then chooses to think and always when spoken to, and a mind that answers after two to four
+  seconds with placeholder lines to those in earshot, a new plan, and now and then a sentence about
+  itself. It is for building and judging the interface that watches the islanders talk and think; a
+  player's build does not hold it (the script and its lines are dropped from the bundle). With it,
+  no model is asked, whatever `minds` says.
 - `window.__PONLAI__.game` is the Game object for the console:
-  - `.sim`; `act( id, calls )`: tool calls for an islander, `[ { tool, args } ]`, the five actions,
-    through the same entry point as an agent's answer; `listen( fn )`: the simulation's events as
+  - `.sim`; `act( id, calls )`: tool calls for an islander, `[ { tool, args } ]`, through the
+    same entry point as an agent's answer (`choose` with an `id` of the list, or one of the five
+    actions); `listen( fn )`: the simulation's events as
     they come; `setAgent( agent )`: kept across a load, `null` leaves the islander idle.
   - `think( id )`, `walkTo( id, x, z )`, and `placeBlueprint( kind, x, z )`: a building of a kind,
     `'chest'`, any number of them, each with an id such as `chest1`; it returns the reason it
@@ -879,16 +956,21 @@ the two equal).
 | `crabs` | `off` | on | island | `off`: the island without its crabs and lobsters |
 | `plantBed` | named (its value unread) | off | island | the plant bed: one plant and a patch of each kind on an open stretch of the land |
 | `hamlet` | named (its value unread) | off | island | the test hamlet: three houses round a yard on the plant bed's stretch of the land, for the light round buildings |
+| `amounts` | text | every resource whole | island | the resources drawn at these amounts from the load: `<id>=<left>[@<size>]`, `;` between them (a tree's or a shrub's size while it grows back, 0 to 1) (debug pages only) |
 | `plantStand` | `broadleaf`, `fern`, `banana`, `palm`, named bare | off | island | the plant bed, and one of its kinds (named bare, all four) over the island's groves in place of their bamboo: a load to measure the kinds by (debug pages only) |
 | `terrainHex` | `0` | on | island | `0`: the cliff's plain triplanar tiling |
 | `chunkBorders` | named (its value unread) | off | island | shows the world's chunks as lines |
 | `islander` | `stock`, `subtle`, `medium`, `strong`, `real` | the look's own | island | the islanders' proportions |
 | `body` | text | M30 | island | the scene's walker's sex and age |
+| `look` | text | 0 | island | the scene's walker's look, by its number among the game's (hair, beard, skin) (debug pages only) |
+| `dress` | `feather`, `shorts`, `shorts-hat`, `hat` | none | island | the scene's walker in other dress, for comparison: the feather top and shorts under the hat, the fitted feather shorts, the hat (debug pages only) |
+| `minds` | `live`, `standin` | live, the stand-in in the test mode or an automated browser | game | whether the islanders think with the real body and brain (the models, asked by the development server) or the stand-in of plain rules |
 | `bodies` | a comma list | the simulation's three | game | a new game's islanders' sexes and ages |
 | `load` | named (its value unread) | off | game | resumes the saved game |
 | `new` | named (its value unread) | off | game | starts a new game |
 | `autosave` | `on`, `off` | on, off in an automated browser | game | whether the app keeps the save itself |
 | `lang` | text | the player's choice, else zh-CN | game | the interface's language (`zh-CN`, `en`) |
+| `scriptedMinds` | named (its value unread) | off | game | the dev server only: the islanders speak and think from a script, with no model |
 | `polar` | a number | 45 | app | the island view's tilt from straight down (degrees), fixed while the hand moves it |
 | `az` | a number | 180 | app | the island view's heading (degrees) |
 | `dist` | a number from 0 | frames the land | app | the island view's distance from the default pivot (m) |
@@ -899,7 +981,12 @@ the two equal).
 | `graphicsStore` | `on`, `off` | on (off in an automated browser) | app | whether the page reads and writes the player's settings and language |
 | `autoQualitySlow` | a number from 0.01 | 1 | app | scales the GPU timing's measured time |
 | `renderLook` | `neutral`, `ponlai` | the app's own | app | the look the render pipeline draws with, over the app's own: `neutral` (the render pipeline's) on the island's page, `ponlai` (the island's) on the test scenes' (debug pages only) |
-| `scene` | `ball`, `empty`, `sea`, `plants` | none | app | the test scene `scenes.html` shows |
+| `scene` | `ball`, `empty`, `sea`, `plants`, `instances`, `campfire` | none | app | the test scene `scenes.html` shows |
+| `motion` | `Idle`, `Walk`, `Jog`, `Reach`, `KneelDown`, `Kneel`, `KneelUp`, `SitDown`, `Sit`, `StandUp`, `LieDown`, `GetUp`, `sit`, `lie`, `walk`, `kneel`, `wake` | Idle | app | what `motions.html` plays: one of the islanders' clips, or a sequence the game joins (`sit`, `lie`, `walk`, `kneel`, `wake`) |
+| `motionView` | `front`, `side`, `top`, `three-quarter` | three-quarter | app | the side `motions.html` looks at the islander from |
+| `joints` | named (its value unread) | off | app | shows the islander's joints on `motions.html` |
+| `motionClose` | named (its value unread) | off | app | frames the islander as it is at the shown time on `motions.html`, not the whole motion |
+| `motionReport` | text | none | app | the address of a motion check's report, whose flags `motions.html` marks |
 | `review` | named (its value unread) | off (the game) | app | the art-review scene (one islander walking a loop, the GUI) instead of the game |
 | `opening` | `sea`, `title`, `play` | the title alone, or over the world one names | app | where the game opens: the title alone before any world (`sea`), the title over the world (`title`), or straight into play |
 | `loadingView` | a number, 0 to 1 | off | app | shows the loading screen again over the loaded page as it stood at this share of the bar, for a capture (debug pages only) |

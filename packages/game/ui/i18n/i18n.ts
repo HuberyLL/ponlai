@@ -1,17 +1,15 @@
-import i18next from 'i18next';
-import en from './en.json';
-import zh from './zh-CN.json';
 import { settings } from '../../GameSettings.ts';
+import { wordsIn } from './catalogue.ts';
 import { LOCALES, SOURCE_LOCALE, matchLocale, type Locale } from './locales.ts';
 
-// The interface's languages, on i18next: every word the player reads is a catalogue's key.
+// The interface's language and its words: every word the player reads is a catalogue's key.
 //
-// The interface's languages, on i18next (https://www.i18next.com). Every word the player reads is a
-// key of a catalogue here, one JSON file per language: zh-CN.json is the source, written with the
-// game; en.json is its translation, kept complete with it (tools/game/verify-i18n.mjs fails on a
-// key it lacks). A key a catalogue still lacked would show the Chinese (i18next's fallback, key by
-// key). The languages and how a tag names one are in locales.ts. The words stay in the
-// catalogues, never in code, so that a translation is a catalogue and changes no code.
+// Every word the player reads is a key of a catalogue here, one JSON file per language: zh-CN.json
+// is the source, written with the game; en.json is its translation, kept complete with it
+// (tools/game/verify-i18n.mjs fails on a key it lacks). The catalogues themselves, read in any
+// language without a page, are catalogue.ts; this module is the interface's one language of them.
+// The languages and how a tag names one are in locales.ts. The words stay in the catalogues, never
+// in code, so that a translation is a catalogue and changes no code.
 //
 // The load's language is read from `?lang=` (zh-CN or en; none or another: zh-CN). On a player's
 // page the app fills it in when the address names none: the language chosen in the settings menu,
@@ -31,10 +29,12 @@ import { LOCALES, SOURCE_LOCALE, matchLocale, type Locale } from './locales.ts';
 //   zh-CN.json (i18next.d.ts), so a key that is not there fails the type check. A list's row names
 //   its words by its id (`building.hut.name`), so a new row is a row in data/ and its words here.
 // - Values go in by name (`{{place}}`); the order and the words around them are the language's.
-//   `{{n, chinese}}` writes a whole number in Chinese numerals (第十二日), and a count by which a
+//   `{{n, chinese}}` writes a whole number in Chinese numerals (第十二日), `{{n, counted}}` how many of
+//   something (两回), and a count by which a
 //   language's words change goes in as `count`, its forms as i18next's plural keys (`_one`, `_other`;
 //   Chinese has one form, so its key has no suffix). A variant by context is `_own` and the like.
-// - Lists are joined by `list.and` (、) and clauses by `list.then` (，), never by a character in code.
+// - Lists are joined by `list.and` (、) and clauses by `list.then` (，), never by a character in code;
+//   a sentence's full stop is `list.stop` (。), for the part that shows a sentence without it.
 // - Words for the simulation's own ids (an item's kind, a place, an action, a refusal) are looked up
 //   with `lookup`, which falls back to the id where the catalogue has no row.
 // - Interpolation is not HTML-escaped: the interface sets text, never markup.
@@ -47,6 +47,7 @@ import { LOCALES, SOURCE_LOCALE, matchLocale, type Locale } from './locales.ts';
 // forgets what it wrote on `onLanguage`.
 
 export { LOCALES, SOURCE_LOCALE, type Locale } from './locales.ts';
+export type { Catalogue } from './catalogue.ts';
 
 /** The interface's language: `?lang=`, else the source, until `setLocale` changes it. */
 export let locale: Locale = ( () => {
@@ -59,32 +60,15 @@ export let locale: Locale = ( () => {
 
 } )();
 
-/** The catalogue's shape (the source's), for typed ids of a list's rows. */
-export type Catalogue = typeof zh;
-
-const i18n = i18next.createInstance();
-i18n.init( {
-	lng: locale,
-	fallbackLng: SOURCE_LOCALE,
-	supportedLngs: LOCALES,
-	load: 'currentOnly',
-	// the catalogues are bundled: ready before the first word is asked for
-	initAsync: false,
-	resources: { 'zh-CN': { translation: zh }, en: { translation: en } },
-	interpolation: { escapeValue: false },
-} );
-i18n.services.formatter?.add( 'chinese', ( value ) => chineseNumber( Number( value ) ) );
-
-let fixed = i18n.getFixedT( locale );
+let words = wordsIn( locale );
 
 /** A word of the catalogue in the interface's language. */
-export const t = ( ( ...args: unknown[] ) => ( fixed as unknown as ( ...a: unknown[] ) => string )( ...args ) ) as unknown as typeof fixed;
+export const t = ( ( ...args: unknown[] ) => ( words.t as unknown as ( ...a: unknown[] ) => string )( ...args ) ) as unknown as typeof words.t;
 
 /** Words for one of the simulation's ids: the catalogue's `key`, or `fallback` where it has none. */
 export function lookup( key: string, fallback: string, values?: Record<string, unknown> ): string {
 
-	// (a key built from a simulation's id is not one the type check can know)
-	return i18n.exists( key, { lng: locale } ) ? ( t as unknown as ( key: string, values?: Record<string, unknown> ) => string )( key, values ) : fallback;
+	return words.lookup( key, fallback, values );
 
 }
 
@@ -105,7 +89,7 @@ export function setLocale( tag: string ): void {
 	const next = matchLocale( tag );
 	if ( ! next || next === locale ) return;
 	locale = next;
-	fixed = i18n.getFixedT( locale );
+	words = wordsIn( locale );
 	changes ++;
 	for ( const listener of listeners ) listener();
 
@@ -127,17 +111,5 @@ export function localized( say: () => string ): () => string {
 		return held;
 
 	};
-
-}
-
-const DIGITS = '〇一二三四五六七八九';
-
-/** A whole number in Chinese numerals, as days are named (第十二日); from 100 on, in digits. */
-function chineseNumber( v: number ): string {
-
-	if ( ! Number.isInteger( v ) || v < 0 || v >= 100 ) return String( v );
-	if ( v < 10 ) return DIGITS[ v ];
-	const tens = Math.floor( v / 10 ), ones = v % 10;
-	return ( tens > 1 ? DIGITS[ tens ] : '' ) + '十' + ( ones ? DIGITS[ ones ] : '' );
 
 }
