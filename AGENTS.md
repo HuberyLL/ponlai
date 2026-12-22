@@ -54,17 +54,17 @@ the game, `?review` the tools' art-review scene.
 ## Skills
 
 Each is `skills/<name>/SKILL.md`, the project's facts in `docs/bindings/<name>.md`:
-building-cinematic-stylised-realism (the look, materials), diagnosing-nondeterministic-frames
-(frames that differ by run), diagnosing-visual-defects (faults on screen),
-fitting-a-look-to-reference-images (lighting, atmosphere, post-processing), making-motion-clips
-(clips), measuring-performance-changes (frame time), removing-motion-stutters (stutters),
+building-cinematic-stylised-realism (the look, lighting, materials),
+diagnosing-nondeterministic-frames (frames differing by run), diagnosing-visual-defects (faults on
+screen), fitting-a-look-to-reference-images (given images), making-motion-clips (clips),
+measuring-performance-changes (frame time), removing-motion-stutters (stutters),
 verifying-rendering-changes (renders), writing-docs-and-skills (docs, rules),
-writing-tools-and-checks (checks), writing-tsl-and-passes (TSL, passes, GPU buffers).
+writing-tools-and-checks (checks), writing-tsl-and-passes (GPU work).
 
 ## Rules for every change
 
-- Lookdev and lighting are kept strictly apart (`docs/design/art-direction.md`, How the look is
-  made). A new material follows the building skill and its binding's Materials section.
+- The look's pages and values record what stands, not a limit (`docs/design/art-direction.md`). No
+  material makes up for the lighting; a new one follows the building skill's binding, Materials.
 - Simulation and generation are deterministic and path-independent: the world, the weather, the
   wind and every integrated state are functions of the land, seeds, scene clock and weather, never
   of the path or the thread count. After a scene jump, the page holds what a fresh load holds

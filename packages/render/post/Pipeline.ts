@@ -32,7 +32,6 @@ import { ambientSkyVisibility } from '../lighting/AmbientSample.ts';
 import { liftedKeyHeight } from '../lighting/KeyLift.ts';
 import { duskForce } from '../sky/DayCycle.ts';
 import type { Rain } from '../weather/Rain.ts';
-import { debugFlags } from '../debug/DebugFlags.ts';
 import { whiteBalance } from './ToneSpace.ts';
 import { checkToneCurve, solveToneCurve, type ToneCurve } from './ToneCurve.ts';
 import { HDR, gradedPeak, kneeOf } from './HdrOutput.ts';
@@ -52,7 +51,7 @@ import { settings } from '../Settings.ts';
 import { DEFAULT_POST_OPTIONS, postOptionsFromURL, type PostOptions } from './PostOptions.ts';
 import type { DisplayTables } from '../look/DisplayLook.ts';
 import { declarePasses } from './PipelinePasses.ts';
-import { buildDisplay, NIGHT, TONE_SPACE } from './PipelineDisplay.ts';
+import { buildDisplay, TONE_SPACE } from './PipelineDisplay.ts';
 import { LensEffects } from './LensEffects.ts';
 
 // The frame's pipeline: the frame graph of its targets and passes, from scene to canvas.
@@ -121,7 +120,7 @@ import { LensEffects } from './LensEffects.ts';
 //   local tone: the sharp image's log luminance (localTone.luma), its bilateral grid and the grid
 //   blurred across (localTone.grid, gridX, gridXY: LocalTone.ts), at fixed sizes
 //   display: the chromatic aberration (LensEffects.ts), the exposure, the local tone mapping,
-//   tidewater's grade (the night's grade, the tone, the vignette), the white balance and the tone curve in their
+//   tidewater's grade (the vignette), the white balance and the tone curve in their
 //   curve space (ToneSpace.ts), the grade's two tables (GradeLut.ts, indexed by the square root of linear light),
 //   overcast's highlights toward grey (`highlightGrey`), the BT.709 OETF, the film grain
 //   (LensEffects.ts), dither ── displayRT
@@ -245,7 +244,7 @@ import { LensEffects } from './LensEffects.ts';
 //   tone mapping, curve space and white balance after Patry, "Real-Time Samurai Cinema" (SIGGRAPH
 //   2021), in this order: the desaturation (`desaturation`) and the local tone mapping first
 //   (LocalTone.ts: a function of the frame, nothing kept between frames), one
-//   curve and grade (the shadows' contrast, `shadowContrast`; the tone, TONE, and the night's grade, NIGHT, over it are off by default), then
+//   curve and grade (the shadows' contrast, `shadowContrast`), then
 //   the grade's tables (GradeLut.ts, indexed by the square root of the curve's linear output: the first generated from the grade's parameters, `grade` and
 //   `setGrade`, the second the identity), then overcast's highlights toward grey (`highlightGrey`).
 //   The curve maps each channel in the
@@ -317,10 +316,8 @@ export interface PipelineSettings {
 	lut: number;
 	// tidewater's grade: the bloom's strength and the vignette's
 	bloom: number; vignette: number;
-	// the lighting's tone over tidewater's grade (0 none, 1 full): highlights a touch golden,
-	// shadows a touch teal, the contrast round mid grey softer and the bloom a little stronger
-	tone: number;
-	// 0 by day, 1 at night (from the clock, FrameStages.ts): how far the night's grade has come in (NIGHT)
+	// 0 by day, 1 at night (from the clock, FrameStages.ts): how far the display's night keys have
+	// come in (DayKeys.ts)
 	night: number;
 	// 0 by day, 1 at night: how far the exposure's night key has come in (sky/DayCycle.ts
 	// `exposureNight`, apart from the display's)
@@ -329,19 +326,6 @@ export interface PipelineSettings {
 	// day's keys (DayKeys.ts `cloudy`, the cloudy and overcast skies' share)
 	skyMix: number[];
 }
-
-// The lighting's tone over tidewater's grade (docs/design/art-direction.md, Lighting): a
-// photographic image pushed a little toward a painted one. Highlights turn a touch golden and
-// shadows a touch teal (by the exposed luminance, so the night takes it as the day), the contrast
-// round mid grey softens by a tenth and the bloom strengthens by a quarter. It lifts no black: a
-// constant fill in the grade greyed everything below mid grey alike and veiled the frame; the
-// shadows' openness comes from the sky light the island takes instead (look/SkyLook.ts
-// `clearSkyFill`). 0.5 of the full step was chosen over 0 and 1 by eye. It is off by default
-// (docs/design/art-direction.md, Lighting: the lighting keeps the sun's and the sky's own
-// balance): with the clear-sky fill light (`clearSkyFill`) it took the light's direction out of the
-// meadow. `flags=tone:<t>` sets it at load for A/Bs.
-const TONE = Number( debugFlags.tone ?? 0 );
-
 
 export class Pipeline {
 
@@ -448,7 +432,7 @@ export class Pipeline {
 	private toneCurveKey = '';
 	u = {
 		// tidewater's grade (the bloom's strength the display's: the constructor sets it)
-		bloom: uniform( 0 ), tone: uniform( 0 ), night: uniform( 0 ),
+		bloom: uniform( 0 ),
 		vignette: uniform( 1 ),
 		// the shadows' contrast (`shadowContrast`): its pivot as an exposed luminance, and its slope
 		shadePivot: uniform( 0.8 ), shadeSlope: uniform( 0 ),
@@ -559,7 +543,7 @@ export class Pipeline {
 			// (tunable on debug pages, debug/Tune.ts: `post.tone.blackSlope`, `midGrey`, `white`)
 			curve: tuneObject( { ...look.toneCurve }, { toe: 'post.tone.blackSlope', mid: 'post.tone.midGrey', white: 'post.tone.white' },
 				{ toe: { min: 1.5, max: 3 }, mid: { min: 0.12, max: 0.22 }, white: { min: 8, max: 32, scale: 'log' } } ),
-			lut: 0, ...look.strengths, tone: TONE, night: 0, exposureNight: 0, skyMix: [ 0, 1, 0, 0 ],
+			lut: 0, ...look.strengths, night: 0, exposureNight: 0, skyMix: [ 0, 1, 0, 0 ],
 		} as PipelineSettings, { bloom: 'post.bloom.strength', vignette: 'post.vignette.strength' },
 		{ bloom: { min: 0, max: 2 }, vignette: { min: 0, max: 1.5 } } );
 		this.u.bloom.value = look.strengths.bloom;
@@ -993,7 +977,7 @@ export class Pipeline {
 		// for its keys (sky/DayCycle.ts `displayNight`, `exposureNight`), each of which a debug page
 		// may force (`duskForce`)
 		const night = duskForce( 'displayNight', S.night ), exposureNight = duskForce( 'exposureNight', S.exposureNight );
-		u.tone.value = S.tone; u.night.value = night; u.lut.value = S.lut;
+		u.lut.value = S.lut;
 		u.vignette.value = this.effects.vignette ? S.vignette : 0;
 		u.ditherOn.value = this.upscaling ? 0 : 1;
 		// the clouded day's share: the cloudy and overcast skies' (DayKeys.ts `cloudy`)
@@ -1013,7 +997,7 @@ export class Pipeline {
 		mu.snap.value = reset ? 1 : 0;
 		mu.dt.value = reset ? 0 : dt;
 		mu.up.value = ex.adaptUp; mu.down.value = ex.adaptDown;
-		u.bloom.value = this.effects.bloom === false ? 0 : S.bloom * ( 1 + S.tone * 0.5 ) * ( 1 + night * NIGHT.bloom );
+		u.bloom.value = this.effects.bloom === false ? 0 : S.bloom;
 		const D = this.look;
 		const shade = keyed( D.shadowContrast, this.sky.elevation, night, this.shade, cloud );
 		u.shadePivot.value = 0.18 * 2 ** shade.pivot; u.shadeSlope.value = shade.slope;

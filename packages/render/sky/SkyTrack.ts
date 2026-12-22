@@ -21,37 +21,6 @@ import type { DayWindows } from '../look/DayLook.ts';
 // here; the bakes (SkyBake.ts) only capture this state. A name in backticks with no file is this
 // file's or Sky.ts's; the sky's tables are the sky's (Sky.ts `look`, look/SkyLook.ts).
 
-/** How far the low sun's look has come in at `elevation` (degrees) under a sky of direct
- * visibility `direct`: 0 above the tables' `lowSun.top` and below the horizon, 1 from their
- * `lowSun.full` down to 3 degrees (the island's blue-violet shadows). */
-export function lowSun( look: SkyTables, elevation: number, direct: number ): number {
-
-	// (off unless a number is set, with the clear-sky fill light)
-	const scale = typeof debugFlags.lowSun === 'number' ? debugFlags.lowSun : debugFlags.lowSun === true ? 1 : 0;
-	return THREE.MathUtils.smoothstep( elevation, 0, 3 ) * ( 1 - THREE.MathUtils.smoothstep( elevation, look.lowSun.full, look.lowSun.top ) )
-		* THREE.MathUtils.smoothstep( direct, 0.3, 0.95 ) * scale;
-
-}
-
-// The tables' `clearSkyFill` share at `elevation` under a sky of direct visibility `direct`.
-function clearSkyFill( look: SkyTables, elevation: number, direct: number ): number {
-
-	const rows = look.clearSkyFill;
-	let share = rows[ rows.length - 1 ].share;
-	if ( elevation >= rows[ 0 ].at ) share = rows[ 0 ].share;
-	else for ( let i = 1; i < rows.length; i ++ ) if ( elevation >= rows[ i ].at ) {
-
-		const t = ( elevation - rows[ i ].at ) / ( rows[ i - 1 ].at - rows[ i ].at );
-		share = rows[ i ].share + ( rows[ i - 1 ].share - rows[ i ].share ) * t;
-		break;
-
-	}
-	// (off unless a number is set: the lifted shadows took the light's direction out of the meadow)
-	const scale = typeof debugFlags.clearSkyFill === 'number' ? debugFlags.clearSkyFill : debugFlags.clearSkyFill === true ? 1 : 0;
-	return share * THREE.MathUtils.smoothstep( direct, 0.3, 0.95 ) * scale;
-
-}
-
 const _skyLight = { r: 0, g: 0, b: 0 };
 const _clearSky = { gain: 1 };
 // The tables' `clearSky` gain at `elevation` under a sky of clouded share `cloud`: exactly 1 with the
@@ -265,19 +234,8 @@ export function trackSky( sky: Sky, celestial: DayCycleSnapshot | null, weather:
 		sky.grade.exposure = celestial.exposure;
 		sky.grade.daylight = celestial.daylight;
 		sky.landGain.value = landSky( look, celestial.elevation, sky.rising, sky.landTint.value, cloud );
-		const direct = weather?.directVisibility ?? 1;
-		const shade = clearSkyFill( look, celestial.elevation, direct ), low = lowSun( look, celestial.elevation, direct );
-		const tint = sky.landTint.value;
-		if ( shade > 0 ) {
-
-			sky.landGain.value *= 1 + shade;
-			tint.set( look.clearSkyFillTint[ 0 ], look.clearSkyFillTint[ 1 ], look.clearSkyFillTint[ 2 ], look.clearSkyFillTint[ 3 ] * shade );
-
-		}
-		if ( low > 0 ) tint.set( tint.x + ( look.lowSunTint[ 0 ] - tint.x ) * low, tint.y + ( look.lowSunTint[ 1 ] - tint.y ) * low,
-			tint.z + ( look.lowSunTint[ 2 ] - tint.z ) * low, Math.max( tint.w, look.lowSun.amount * low ) );
 		const clouded = skyMix ? cloudedHighSun( celestial.elevation, skyMix, 12 ) : 0;
-		if ( clouded > 0 ) tint.set( look.cloudLightTint[ 0 ], look.cloudLightTint[ 1 ], look.cloudLightTint[ 2 ], look.cloudLightTint[ 3 ] * clouded );
+		if ( clouded > 0 ) sky.landTint.value.set( look.cloudLightTint[ 0 ], look.cloudLightTint[ 1 ], look.cloudLightTint[ 2 ], look.cloudLightTint[ 3 ] * clouded );
 
 	} else {
 

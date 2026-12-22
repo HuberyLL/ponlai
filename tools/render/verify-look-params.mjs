@@ -884,10 +884,10 @@ console.log( `Display: three sets from three tables, each its own (${ displayRea
 // - Each set holds its own table's numbers: every field as the table wrote it (a tint at unit
 //   luminance), and each function that reads them at every row of the table that row's numbers: the
 //   light lent to the island (`landSky`) at every setting row, every clouded row under a full
-//   cloud and every rising row, under no cloud and a full one; the clear shade's and the low key's
-//   rows; the sky's light, the clear day's gain and the cirrus colours (DayKeys.ts `keyed`) at
-//   every key on both sides, under a full cloud at every clouded key and at full night; the clouds'
-//   rows and base (`cloudBase`) per sky, and the shadow's share the weather's; each store's night
+//   cloud and every rising row, under no cloud and a full one; the low key's rows;
+//   the sky's light, the clear day's gain and the cirrus colours (DayKeys.ts `keyed`) at every key
+//   on both sides, under a full cloud at every clouded key and at full night; the clouds' rows and
+//   base (`cloudBase`) per sky, and the shadow's share the weather's; each store's night
 //   range (`storeNight`) under each sky alone and with no blend; the sea's knee, the key under cloud
 //   and the key's hue's numbers, and the key's hue (`keyHue`) and the moon's (`moonHue`) worked out
 //   from the table.
@@ -944,8 +944,8 @@ const SKY_MIXES = [ null, ...ONE_SKY, [ 0.4, 0.1, 0.3, 0.2 ], [ 0.5, 0.5, 0, 0 ]
 const SKY_TRANSMITTANCES = [ [ 0.93, 0.95, 0.97 ], [ 0.7, 0.8, 0.88 ], [ 0.3, 0.45, 0.6 ], [ 0.02, 0.08, 0.2 ], [ 1e-4, 2e-3, 2e-2 ], [ 0.5, 0, 0.1 ] ];
 const SKY_TINTS = [ [ 1, 1, 1 ], [ 1.1, 0.98, 0.9 ] ];
 const SKY_KEYED = [ 'skyLight', 'clearSky', 'streakDirect', 'streakAmbient' ];
-const SKY_PLAIN = [ 'cloudLightTint', 'clearSkyFillTint', 'lowSun', 'lowSunTint', 'keyDeckWhite', 'moonKey', 'moonKeyLuminance', 'moonSkyHue', 'nightAmbientHue', 'nightAmbientShare' ];
-const SKY_READ = [ 'landSky', 'clearSkyFill', 'storeRange', 'lowKey', 'cloudSkies', 'shadowDensity', 'seaKnee', 'keyHue', 'moonHue', 'keyThroughCloud' ];
+const SKY_PLAIN = [ 'cloudLightTint', 'keyDeckWhite', 'moonKey', 'moonKeyLuminance', 'moonSkyHue', 'nightAmbientHue', 'nightAmbientShare' ];
+const SKY_READ = [ 'landSky', 'storeRange', 'lowKey', 'cloudSkies', 'shadowDensity', 'seaKnee', 'keyHue', 'moonHue', 'keyThroughCloud' ];
 const SKY_FIELDS = [ ...SKY_KEYED, ...SKY_PLAIN, ...SKY_READ ];
 
 // every number a set of tables gives, by field: what its functions read over a grid of elevations,
@@ -963,7 +963,6 @@ function skyReadings( t ) {
 	for ( const e of SKY_ELEVATIONS ) {
 
 		out.lowKey.push( byElevation( t.lowKey, e, 'gain' ) );
-		out.clearSkyFill.push( byElevation( t.clearSkyFill, e, 'share' ) );
 
 	}
 	for ( const group of [ 'dome', 'layer', 'panorama' ] ) for ( const mix of SKY_MIXES ) out.storeRange.push( storeNight( t, group, mix ) );
@@ -1028,9 +1027,7 @@ function ownSky( t, table, name ) {
 	};
 	assert.deepEqual( Object.keys( t ).sort(), [ ...SKY_FIELDS ].sort(), `${ name } sky: its fields` );
 	tinted( t.cloudLightTint, table.cloudLightTint, 'cloudLightTint' );
-	tinted( t.clearSkyFillTint, table.clearSkyFillTint, 'clearSkyFillTint' );
-	tinted( t.lowSunTint, table.lowSunTint, 'lowSunTint' );
-	for ( const f of [ 'clearSkyFill', 'lowSun', 'keyDeckWhite', 'storeRange', 'lowKey', 'moonKey', 'moonSkyHue', 'nightAmbientHue', 'nightAmbientShare' ] ) {
+	for ( const f of [ 'keyDeckWhite', 'storeRange', 'lowKey', 'moonKey', 'moonSkyHue', 'nightAmbientHue', 'nightAmbientShare' ] ) {
 
 		assert.deepEqual( t[ f ], table[ f ], `${ name } sky: ${ f }` );
 		reads ++;
@@ -1048,12 +1045,7 @@ function ownSky( t, table, name ) {
 		read( gain, rising && cloud ? landSky( t, row.at, false, clouded, 1 ) : row.gain ?? 1, `${ what }'s gain` );
 
 	} );
-	for ( const rows of [ table.clearSkyFill, table.lowKey ] ) for ( const row of rows ) {
-
-		const key = rows === table.lowKey ? 'gain' : 'share';
-		read( byElevation( rows === table.lowKey ? t.lowKey : t.clearSkyFill, row.at, key ), row[ key ], `${ key } at ${ row.at }` );
-
-	}
+	for ( const row of table.lowKey ) read( byElevation( t.lowKey, row.at, 'gain' ), row.gain, `gain at ${ row.at }` );
 	reads += keysReadOwn( t.skyLight, table.skyLight, `${ name } sky: skyLight` );
 	reads += keysReadOwn( t.clearSky, table.clearSky, `${ name } sky: clearSky` );
 	for ( const f of [ 'streakDirect', 'streakAmbient' ] ) {
