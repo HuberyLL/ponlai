@@ -320,6 +320,16 @@ graph's warm-up. Register a draw that appears only some of the time as a latent 
 map's draws with `compileLatentInto`). The warm-up's priming renders only what keeps no state, and
 it never leaves a persistent resource written (`fgPrime=0` turns priming off).
 
+**r187, Chrome.** A frame that meets a new material creates its pipeline with the blocking call
+(`createRenderPipeline`, `createComputePipeline`), and the browser compiles blocking pipelines one
+after another, while it compiles asynchronous ones side by side on a pool of threads. Without a
+shader cache, the scene's materials took about twelve times as long one by one. The scene passes
+therefore compile once more when the world is in them, before the loop (`FrameGraph.warmScenes`),
+and a part that dispatches or bakes outside the graph has a `warm` of its own that the start awaits
+(`RenderStages.ts` `awaitWarmUp`). A draw's `onBeforeRender` runs in a compile too, and the kernels
+it dispatches are held back, compiled asynchronously and then dispatched (`Compile.ts`
+`holdKernels`).
+
 **r187.** `compileAsync` lists its draws through the renderer's drawing pipeline, so a draw that
 the pipeline's own test leaves out for the compile's camera would not be compiled. The compiles
 list every draw (`three/DrawingPipeline.ts` `compilingEveryDraw`).

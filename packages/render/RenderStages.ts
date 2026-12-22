@@ -87,8 +87,8 @@ import { MOON_GLINT_RADIUS, SCENE_RADIANCE_SCALE } from './lighting/Radiometry.t
 import { SUN_GLINT_DISC } from './lighting/SunDisc.ts';
 import { debugViewFromURL, installDebugView } from './post/graph/DebugView.ts';
 import { createAmbientGrade, type AmbientGrade } from './lighting/AmbientGrade.ts';
-import { installVegetationPrepass } from './vegetation/VegetationPrepass.ts';
-import { installOpaquePrepass } from './post/OpaquePrepass.ts';
+import { installVegetationPrepass, prepassScene } from './vegetation/VegetationPrepass.ts';
+import { installOpaquePrepass, opaquePrepassScene } from './post/OpaquePrepass.ts';
 import { installWindMotionFlag } from './vegetation/WindMotion.ts';
 import { GTAO, applyScreenAO, setGtaoSteps } from './post/GTAO.ts';
 import { setDetailDistance } from './vegetation/Lod.ts';
@@ -937,6 +937,7 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 	const own = [
 		sky.warm( renderer ),
 		waveMaps.warm(),
+		render.fft.warm(),
 		// the drops and splashes, and the bolts, registered with the passes they draw in before the
 		// graph's warm-up starts, which compiles them with every pass (graph/FrameGraph.ts `warm`)
 		render.rain.registerLatent( overlayLatents ),
@@ -1130,13 +1131,15 @@ export function bakeWithHaze( render: RenderParts ) {
  * part of the warm-up as one), from the call on. */
 export function awaitWarmUp( render: RenderParts, count?: ( done: number, total: number ) => void ) {
 
-	const { stormSea, pipeline } = render;
+	const { stormSea, pipeline, shoreWaves, waveMaps, ambientRelight } = render;
 	const { overlayLatents, warming, warmParts, hazeShadowCompiled } = staged( render );
 
 	// The storm's foam and spray need the world's shore fields, so they register (and compile) last;
 	// the loop then waits for every first-use pipeline (see "first-use pipelines"), the haze's shadow
 	// kernels' included.
-	const late = [ hazeShadowCompiled, stormSea.registerLatent( overlayLatents ) ];
+	// What the frame's owners dispatch and bake by themselves, outside the graph's compiles, comes here
+	// too: the shore's surface, the wave maps and the ambient light's relight.
+	const late = [ hazeShadowCompiled, stormSea.registerLatent( overlayLatents ), shoreWaves.warm(), waveMaps.warmBakes(), ambientRelight.warm() ];
 	if ( count ) {
 
 		const { graph } = pipeline;
@@ -1160,6 +1163,19 @@ export function awaitWarmUp( render: RenderParts, count?: ( done: number, total:
 		pipeline.graph.warmCount.heard = null;
 
 	} );
+
+}
+
+/** Compiles what the loop's first frame draws, once the scene holds it: the scene passes, whose
+ * warm-up ran before there was a world (post/graph/FrameGraph.ts `warmScenes`). The assembly starts it
+ * after the shared builds and awaits it before the loop. `count` hears its compiles after the warm-up's. */
+export function compileScenes( render: RenderParts, count?: ( done: number, total: number ) => void ): Promise<void> {
+
+	const { pipeline, scene, waterScene, rainScene, camera, water, sun } = render;
+	const { warmCount } = pipeline.graph;
+	warmCount.heard = count ? () => count( warmCount.done, warmCount.total ) : null;
+	return pipeline.graph.warmScenes( { scene, prepassScene, opaquePrepassScene, waterScene, rainScene, overlay: true, camera, water: water!, sun, time: render.simTime } )
+		.finally( () => { warmCount.heard = null; } );
 
 }
 

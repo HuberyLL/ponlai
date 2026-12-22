@@ -579,9 +579,49 @@ function bankAt( g: TerrainGrids, x: number, z: number, u: number, R: number, ox
 
 }
 
+// The samples last worked out, each at the place its arguments hash to. Two in five of a chunk's
+// samples near the coast are asked for again a moment later (the island's solid, its wall and the
+// floor's ground stand on one another and read the same column), and one costs dozens of noise
+// octaves. A place holds its arguments exactly, so what is found is what would be worked out.
+const KEPT = 4096;
+const keptAt = new Float64Array( 3 * KEPT ).fill( NaN );
+const kept: TerrainSample[] = Array.from( { length: KEPT }, terrainSample );
+let keptOf: TerrainGrids | null = null;
+
+function copySample( from: TerrainSample, to: TerrainSample ): TerrainSample {
+
+	to.height = from.height; to.rock = from.rock; to.sand = from.sand; to.sandTop = from.sandTop;
+	to.beach = from.beach; to.cliff = from.cliff; to.wide = from.wide; to.edge = from.edge;
+	to.across = from.across; to.edgeRun = from.edgeRun; to.meadow = from.meadow; to.plateau = from.plateau;
+	to.reef = from.reef; to.reefPool = from.reefPool; to.reefAmount = from.reefAmount; to.reefPass = from.reefPass;
+	to.facing = from.facing; to.crest = from.crest;
+	return to;
+
+}
+
 /** The terrain at ( x, z ), into `out`. `d` is the land's signed distance there (m, negative
  * inland), exact near the coast. */
 export function terrainAt( g: TerrainGrids, d: number, x: number, z: number, out: TerrainSample ): TerrainSample {
+
+	// (inland of the coast's band a sample costs less than looking it up)
+	if ( - d > INLAND ) return sampleTerrain( g, d, x, z, out );
+	if ( g !== keptOf ) {
+
+		keptAt.fill( NaN );
+		keptOf = g;
+
+	}
+	const h = Math.imul( ( x * 4096 ) | 0, 73856093 ) ^ Math.imul( ( z * 4096 ) | 0, 19349663 ) ^ ( ( d * 64 ) | 0 );
+	const k = ( h ^ ( h >>> 15 ) ) & ( KEPT - 1 ), a = 3 * k;
+	if ( keptAt[ a ] === x && keptAt[ a + 1 ] === z && keptAt[ a + 2 ] === d ) return copySample( kept[ k ], out );
+	sampleTerrain( g, d, x, z, out );
+	keptAt[ a ] = x; keptAt[ a + 1 ] = z; keptAt[ a + 2 ] = d;
+	copySample( out, kept[ k ] );
+	return out;
+
+}
+
+function sampleTerrain( g: TerrainGrids, d: number, x: number, z: number, out: TerrainSample ): TerrainSample {
 
 	const C = COAST, F = SHALLOWS, { ox, oz } = g.draw, R = g.R;
 	const P = plateau( x, z ), u = - d, s = Math.max( d, 0 );

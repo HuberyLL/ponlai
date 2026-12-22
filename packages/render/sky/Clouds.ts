@@ -589,7 +589,8 @@ export class Clouds {
 
 	}
 
-	get ready(): boolean { return this.panoramaKernel !== null; }
+	/** Whether the weather is baked and the kernels of `update` are built (`init`). */
+	ready = false;
 
 	/** Loads the shape noise, bakes the weather and the cirrus's fibres, and builds the panorama and
 	 * shadow kernels. */
@@ -600,7 +601,7 @@ export class Clouds {
 
 	}
 
-	private build( renderer: THREE.WebGPURenderer, shape: THREE.Data3DTexture ): void {
+	private async build( renderer: THREE.WebGPURenderer, shape: THREE.Data3DTexture ): Promise<void> {
 
 		this.shape = shape;
 		const texels = shape.image.data as Uint8Array;
@@ -651,8 +652,6 @@ export class Clouds {
 			textureStore( bounds, c, vec4( min( highest.add( 1 / 255 ), 1 ), 0, 0, 1 ) );
 
 		} )().compute( BOUNDS_RES * BOUNDS_RES, [ 64 ] ).setName( 'Clouds.WeatherBounds' );
-		renderer.compute( weatherKernel );
-		renderer.compute( boundsKernel );
 		this.rainbowTable = makeRainbowTexture();
 		this.columnKernel = Fn( () => {
 
@@ -684,6 +683,12 @@ export class Clouds {
 
 		} )().compute( 1, [ 1 ] ).setName( 'Clouds.ColumnTop' );
 		buildKernels( this );
+		// The kernels the first bake runs, compiled side by side: the weather's is the longest shader of
+		// the title, and the first bake would compile them one after another where nothing else can start.
+		await renderer.compileComputeAsync( [ weatherKernel, boundsKernel, this.columnKernel, this.panoramaKernel!, this.shadowKernel! ] );
+		renderer.compute( weatherKernel );
+		renderer.compute( boundsKernel );
+		this.ready = true;
 
 	}
 
@@ -767,7 +772,7 @@ export class Clouds {
 	 * has converged, so a paused frame is bit-identical. */
 	update( renderer: THREE.WebGPURenderer, camera: THREE.PerspectiveCamera | null, width: number, height: number, time: number ): void {
 
-		if ( ! this.panoramaKernel || ! this.shadowKernel ) return;
+		if ( ! this.ready ) return;
 		// debugFlags.cloudShadowRows = 4 restores the old rate (a quarter of the rows per frame).
 		const rowsFlag = debugFlags.cloudShadowRows;
 		const shadowRows = typeof rowsFlag === 'number' && Number.isFinite( rowsFlag ) && rowsFlag > 0 ? 1 / rowsFlag : this.shadowRowsPerFrame;

@@ -5,7 +5,7 @@ import {
 	type ResourceDecl, type ResourceDesc, type ResourceHandle, type Samples, type Size, type SizeClass, type TargetInfo,
 } from './GraphCompiler.ts';
 import { AttachmentOps } from './AttachmentOps.ts';
-import { compileBound, compileChain, compileLatent, compileNodes, compileQuad, sceneOf } from './Compile.ts';
+import { compileBound, compileChain, compileLatent, compileNodes, compileQuad, holdKernels, sceneOf } from './Compile.ts';
 import { ownDepthClears } from '../../three/ThreePatches.ts';
 import { ExtentUniforms, type Uniform2 } from './ExtentUniforms.ts';
 
@@ -47,8 +47,10 @@ import { ExtentUniforms, type Uniform2 } from './ExtentUniforms.ts';
 // the depth to keep it.
 //
 // The warm-up (`warm`, with Compile.ts) compiles every pass and the latents registered with it at
-// startup; the world, vegetation, water, character and shadow-map materials still build in their
-// first frames (the warm-up runs before the world exists, the water's pass on an empty scene). It
+// startup, while the world is still being made: the scene passes find nearly empty scenes then, so
+// `warmScenes` compiles them again once the world, the vegetation and the water are in them, just
+// before the loop. (The first frame would create those pipelines with blocking calls, which the
+// browser compiles one after another: half a minute without a shader cache.) The warm-up
 // compiles each pass under its own binding (target, MRT, depth flags), the passes three's nodes
 // render inside a pass (a bloom chain), and the objects and kernels owners register as run only at
 // times (`latent( pass, objects, kernels )`: the rain, the bolts, the storm's spray and foam, the game's
@@ -1048,9 +1050,7 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 		}
 		// the latents registered so far, each under its pass's binding
 		for ( const latent of this.latents.splice( 0 ) ) pending.push( this.compileLatents( latent ).then( latent.resolve ) );
-		const count = this.warmCount;
-		count.total += pending.length;
-		for ( const p of pending ) void p.then( () => undefined, () => undefined ).then( () => { count.done ++; count.heard?.(); } );
+		this.countCompiles( pending );
 		await Promise.all( pending );
 		stats.ms = performance.now() - started; // eslint-disable-line ponlai/scene-clock -- the graph's build and warm-up times, a readout
 		if ( unreached.length > 0 ) {
@@ -1060,6 +1060,61 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 			stats.primeMs = performance.now() - priming; // eslint-disable-line ponlai/scene-clock -- the graph's build and warm-up times, a readout
 
 		}
+
+	}
+
+	/** Compiles the scene passes again, for the frame `f` the loop will open with. The warm-up starts
+	 * before the scene's content exists, so it finds nearly empty scenes; without this, the first
+	 * frame creates every material's pipeline with the blocking call, and the browser compiles those
+	 * one after another where it compiles asynchronous ones side by side. The passes build in the
+	 * frame's order, under their own bindings, so a material's code is what the first frame would
+	 * have built. Call it once everything the first frame draws is in its scene, before the loop, and
+	 * await it: a draw whose pipeline is not there yet draws nothing. */
+	async warmScenes( f: F ): Promise<void> {
+
+		const compiled = this.compiled ?? this.compile();
+		if ( this.executing ) throw new GraphError( 'warmScenes() inside execute()' );
+		this.warmFrame = f;
+		const pending: Promise<unknown>[] = [];
+		const kernels = holdKernels( this.renderer, () => {
+
+			for ( const index of compiled.live ) {
+
+				const { kind, name } = this.decl.passes[ index ];
+				const def = this.defs[ index ];
+				if ( kind !== 'scene' || def.when?.( f ) === false ) continue;
+				const scene = this.ofFrame( def.scene ), camera = this.ofFrame( def.camera );
+				if ( ! scene || ! camera ) continue;
+				this.bind( index );
+				try {
+
+					pending.push( this.warmPromise( name, compileBound( this.renderer, scene, camera ).done ) );
+
+				} catch ( error ) {
+
+					this.warmFailed( name, error );
+
+				} finally {
+
+					this.unbind();
+
+				}
+
+			}
+
+		} );
+		pending.push( this.warmPromise( 'the draws\' kernels', kernels() ) );
+		this.countCompiles( pending );
+		await Promise.all( pending );
+
+	}
+
+	// counts compiles as they end, for who hears them (`warmCount`)
+	private countCompiles( pending: readonly Promise<unknown>[] ): void {
+
+		const count = this.warmCount;
+		count.total += pending.length;
+		for ( const p of pending ) void p.then( () => undefined, () => undefined ).then( () => { count.done ++; count.heard?.(); } );
 
 	}
 

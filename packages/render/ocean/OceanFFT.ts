@@ -641,6 +641,14 @@ export class OceanFFT {
 
 	}
 
+	/** Compiles the frame's kernels ahead of the first `update`, which would build each with a call that
+	 * blocks. */
+	async warm(): Promise<void> {
+
+		await this.renderer.compileComputeAsync( [ this.spectrumKernel, ...( debugFlags.fftShared === false ? this.passes.perStage : this.passes.shared ) ] );
+
+	}
+
 	update( dt: number, time?: number ): void {
 
 		// A shared clock makes frozen captures and resume agree with the vegetation.

@@ -22,9 +22,9 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 //   instance for that camera, so the image is the one without it, to the byte.
 // - A draw is built before the frame needs it whatever its test: the frame graph's compiles
 //   (post/graph/Compile.ts) list every draw (`compilingEveryDraw`), and an object is listed the
-//   first time a camera draws its scene, so a draw the warm-up does not reach (the island's plants,
-//   built with the first frame) has its pipeline from that frame on, as without the test, where a
-//   level first left out would build its pipeline mid-play, the moment the camera reached it.
+//   first time a camera draws its scene, so a draw those compiles do not reach has its pipeline
+//   from its scene's first render on, as without the test, where a level first left out would build
+//   its pipeline mid-play, the moment the camera reached it.
 // - `debugFlags.drawCull = false` lists every draw again, read every render: --toggle
 //   "s.flags.drawCull = on" times it.
 

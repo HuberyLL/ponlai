@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, If, float, int, vec2, vec4, uniform, texture, uv, positionWorld, log2, max, min, clamp, smoothstep, step } from 'three/tsl';
 import type { FrameGraph } from '../post/graph/FrameGraph.ts';
-import { compileQuad } from '../post/graph/Compile.ts';
+import { compileInto } from '../post/graph/Compile.ts';
 import type { WaveMaps } from '../ocean/WaveMaps.ts';
 import { refractedSunDirection } from './RefractedSun.ts';
 import { LightMapFit } from './LightMapFit.ts';
@@ -231,15 +231,11 @@ export class SwimmerShadows {
 
 		if ( this.casters.length === 0 ) return;
 		this.camera.coordinateSystem = renderer.coordinateSystem;
-		const state = THREE.RendererUtils.resetRendererState( renderer, {} as THREE.RendererUtils.RendererState );
-		try {
-
-			renderer.setRenderTarget( this.target );
-			await renderer.compileAsync( this.scene, this.camera );
-			renderer.setRenderTarget( waves.target, waves.swimmerLayer );
-			await compileQuad( renderer, this.reduce ).done;
-
-		} finally { THREE.RendererUtils.restoreRendererState( renderer, state ); }
+		// (both build within this call, so other compiles may run beside it)
+		await Promise.all( [
+			compileInto( renderer, this.scene, this.camera, this.target ),
+			compileInto( renderer, this.reduce, ( this.reduce as unknown as { camera: THREE.Camera } ).camera, waves.target ),
+		] );
 
 	}
 

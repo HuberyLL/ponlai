@@ -389,6 +389,17 @@ export class WaveMaps {
 
 	}
 
+	/** Compiles the wave maps' bakes and the layers' mip chains ahead of their first frame, once the
+	 * waves are attached (`attachWaves`). */
+	async warmBakes(): Promise<void> {
+
+		await Promise.all( [
+			...this.bakes.map( ( { quad } ) => compileInto( this.renderer, quad, ( quad as unknown as { camera: THREE.Camera } ).camera, this.target ) ),
+			this.renderer.compileComputeAsync( [ ...this.mips.values() ].flat() ),
+		] );
+
+	}
+
 	/** Bakes the wave maps from now on (the world's fields and the shore waves exist): until then
 	 * the lookups read a level sea. */
 	attachWaves( inputs: WaveMapInputs ): void {

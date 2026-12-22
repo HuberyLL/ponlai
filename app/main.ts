@@ -126,8 +126,7 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 					const dress = island.GAME_LOOKS[ look % island.GAME_LOOKS.length ];
 					const figure = await loadVillager( dress.base, dress.parts, PROPORTIONS[ island.islanderBuild.proportions ], dress.ages ? body : undefined );
 					await render.latents.latent( 'opaque', [ figure.group ] );
-					await render.movingShadows!.compile( render.renderer, render.scene, figure.group );
-					await highlight.compile( highlight.copies( figure.group ) );
+					await Promise.all( [ render.movingShadows!.compile( render.renderer, render.scene, figure.group ), highlight.compile( highlight.copies( figure.group ) ) ] );
 					return figure;
 
 				},
@@ -172,21 +171,24 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 	async afterShared() {
 
 		if ( page.game ) await startFront( render, island, page );
+		// (each builds its draws as it is called, in this order; their pipelines are awaited together,
+		// so the browser compiles them side by side)
+		const compiles: Promise<void>[] = [];
 		// The falling leaves, which the warm-up ran before they existed, and their kernels are precompiled
 		// as latents of the opaque pass, so the view that first finds them builds no pipeline.
-		if ( island.fallingLeaves ) await render.latents.latent( 'opaque', [ island.fallingLeaves.mesh ], [ island.fallingLeaves.kernel, island.fallingLeaves.prewarm ] );
+		if ( island.fallingLeaves ) compiles.push( render.latents.latent( 'opaque', [ island.fallingLeaves.mesh ], [ island.fallingLeaves.kernel, island.fallingLeaves.prewarm ] ) );
 		// the same for the seabirds and their splashes; their draws and the crabs' go into the
 		// shadow map of what moves too
 		if ( island.birds ) {
 
-			await render.latents.latent( 'opaque', [ island.birds.mesh ] );
-			await createBirdSplash( render, island );
+			compiles.push( render.latents.latent( 'opaque', [ island.birds.mesh ] ), createBirdSplash( render, island ) );
 
 		}
-		if ( island.crabs ) await render.latents.latent( 'opaque', [ island.crabs.group, island.crabs.sea ] );
+		if ( island.crabs ) compiles.push( render.latents.latent( 'opaque', [ island.crabs.group, island.crabs.sea ] ) );
 		// (the lobsters cast into the swimmers' shadow map, which compiled its casters before them)
-		if ( island.crabs?.lobsters ) await page.shared.swimmerShadows.prepare( render.renderer, render.waveMaps );
-		if ( island.birds || island.crabs ) await render.movingShadows!.compileCasters( render.renderer );
+		if ( island.crabs?.lobsters ) compiles.push( page.shared.swimmerShadows.prepare( render.renderer, render.waveMaps ) );
+		if ( island.birds || island.crabs ) compiles.push( render.movingShadows!.compileCasters( render.renderer ) );
+		await Promise.all( compiles );
 
 	},
 	...islandLoop( () => render, page ),

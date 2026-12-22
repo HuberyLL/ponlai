@@ -28,7 +28,8 @@ import type { AmbientLattice } from '../../render/data.ts';
 //
 // - A chunk without pieces near bakes the probes the load's chunk holds, bit for bit (Chunks.ts
 //   `bakeChunkProbes`), so a piece taken away leaves the lattice as it was.
-// - The workers, as many as the load ran (WorldChunks.ts `threads`), each build the land field when a
+// - The workers, as many as the load ran (WorldChunks.ts `threads`) but at most MOST_WORKERS, since
+//   they run beside the game and not behind the loading screen, each build the land field when a
 //   bake starts (a few tenths of a second) and end with it; the chunks are dealt to them in turn, and
 //   each takes about what its probes took at the load. While a bake runs `pending` is
 //   true, so the page's `settled` waits for it; a `set` during a bake bakes again from the newest
@@ -36,6 +37,7 @@ import type { AmbientLattice } from '../../render/data.ts';
 // - Nothing runs until the first `set`: a page without buildings starts no worker.
 
 const CHUNK = COLUMNS * SPACING;
+const MOST_WORKERS = 6;
 
 export class BuiltProbes {
 
@@ -165,7 +167,7 @@ export class BuiltProbes {
 	private start(): void {
 
 		const { land, grids } = this.world.land;
-		for ( let n = 0; n < this.world.threads; n ++ ) {
+		for ( let n = 0; n < Math.min( MOST_WORKERS, this.world.threads ); n ++ ) {
 
 			const worker = startChunkWorker(), waiting: Waiting[] = [ { reply: () => undefined, fail: () => undefined } ];
 			worker.onmessage = ( e: MessageEvent<ChunkReply> ) => waiting.shift()?.reply( e.data );
