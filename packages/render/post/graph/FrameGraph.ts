@@ -9,8 +9,9 @@ import { compileBound, compileChain, compileLatent, compileNodes, compileQuad, h
 import { ownDepthClears } from '../../three/ThreePatches.ts';
 import { ExtentUniforms, type Uniform2 } from './ExtentUniforms.ts';
 
-// The frame graph's runtime: its textures and targets, and the compiled passes run in order. The passes
-// run with three's own executors (a scene render, a QuadMesh, a RenderPipeline, three's nodes that
+// The frame graph's runtime: its textures and targets, and the compiled passes run in order.
+//
+// The passes run with three's own executors (a scene render, a QuadMesh, a RenderPipeline, three's nodes that
 // render passes of their own (a bloom chain), a compute dispatch, or a callback). The graph decides
 // which passes run (`when`), binds each pass's target and MRT, clears or loads its attachments, and
 // rewrites the stores and resolves three records (AttachmentOps); at the frame's end it swaps ping-pong

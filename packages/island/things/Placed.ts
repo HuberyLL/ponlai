@@ -15,8 +15,7 @@ import type { Grown, Range } from './Planting.ts';
 import { shrub } from './shrub/Place.ts';
 import { strelitzia } from './strelitzia/Place.ts';
 
-// The island's things as data: what each says of where it stands, and the order they take the ground
-// in.
+// The island's things as data: what each says of where it stands, and the order they take the ground in.
 //
 // A thing is one folder here (`things/palm/`) and its line in two lists: `PLACED` below, for where it
 // stands, and `DRAWN` (things/Drawn.ts), for how it is drawn. Nobody else names it: whoever needs
