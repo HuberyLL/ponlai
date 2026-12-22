@@ -1,5 +1,6 @@
 import type { Choosing, Perception, ToolCall } from './sim/agent.ts';
 import { StandInAgent } from './sim/standin.ts';
+import type { InTalk } from './sim/talk.ts';
 import type { EntityId, Member } from './sim/types.ts';
 
 // Minds that speak and think from a script, for developing the interface: no model, no cost.
@@ -8,7 +9,8 @@ import type { EntityId, Member } from './sim/types.ts';
 // the interface that watches the islanders talk and think (ui/People.ts, ui/TalkLog.ts, the record)
 // can be built and judged without a language model. The body is the stand-in's (sim/standin.ts); on
 // top of it the body chooses to think at its first decision, then now and then, and always when
-// someone spoke to it; its mind answers after a wait as a model's would: a line to someone in
+// someone spoke to it; in a talk (sim/talk.ts) it answers a line said to it more often than not,
+// and now and then goes; its mind answers after a wait as a model's would: a line to someone in
 // earshot, to everyone near or to the player who spoke, a new plan, now and then a sentence of how
 // it sees itself. Its words are placeholders, content like the debug panel's (what people say, not
 // the interface's words), drawn from what it perceives so two runs of one game say the same. It
@@ -18,7 +20,8 @@ import type { EntityId, Member } from './sim/types.ts';
 //
 // A capture that needs a given moment (words beside a thought, a crowd talking) cues what an
 // islander's next thought writes (`cue`, from the console: `__PONLAI__.game.sim.agent`) and has it
-// think (Game.think); a cued thought answers at once.
+// think (Game.think); a cued thought answers at once, and so does a beat of a talk, which takes the
+// cue where it comes first.
 
 const LINES = [
 	'我去灌木丛那边采些树枝，火堆快没柴了。', '箱子里还有椰子，渴了就去拿。', '你那边忙完了吗？过来搭把手。', '天快黑了，今晚我守着火。',
@@ -103,6 +106,27 @@ export class ScriptedMinds extends StandInAgent {
 		if ( ! p.mind.self.includes( saw ) && drawn( p, 'self' ) < 0.12 ) calls.push( { tool: 'self_add', args: { text: saw } } );
 		// (as long as a model takes: two to four seconds)
 		return new Promise( ( resolve ) => setTimeout( () => resolve( calls ), 2000 + 2000 * drawn( p, 'late' ) ) );
+
+	}
+
+	talk( p: Perception, who: EntityId, _: InTalk ): Promise<ToolCall[]> {
+
+		const cued = this.cues.get( who );
+		if ( cued ) {
+
+			this.cues.delete( who );
+			return Promise.resolve( cued );
+
+		}
+		const last = [ ...p.recent ].reverse().map( ( r ) => r.event ).find( ( e ) => e.kind === 'said' ), calls: ToolCall[] = [];
+		if ( last?.kind === 'said' && last.who !== who && last.to.includes( who ) && drawn( p, 'answer' ) < 0.8 ) {
+
+			const words = last.who === 'player' ? pick( TO_PLAYER, drawn( p, 'words' ) ) : pick( REPLIES, drawn( p, 'words' ) );
+			calls.push( { tool: 'speak', args: { to: [ last.who ], words } } );
+			if ( drawn( p, 'go' ) < 0.3 ) calls.push( { tool: 'go' } );
+
+		}
+		return new Promise( ( resolve ) => setTimeout( () => resolve( calls ), 1500 + 1500 * drawn( p, 'late' ) ) );
 
 	}
 

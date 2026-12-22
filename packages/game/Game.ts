@@ -280,6 +280,8 @@ export class Game {
 		// (a dev server's page whose islanders speak from a script asks no model)
 		this.minds = livesMinds( context.params, context.page ) && ! ( import.meta.env.DEV && context.params.has( 'scriptedMinds' ) ) ? new LiveMinds( { ...context.minds, paid: context.page.development, chosen: () => this.settings.choice( 'model' ), changed: ( down ) => this.mindsChanged( down ) } ) : null;
 		this.session = new Session( { ...recordInput( context.island, context.land, context.grids, context.height ), world: context.world, island: context.island, version: context.islandVersion }, this.minds?.brain ?? new StandInAgent() );
+		// (a talk that ran to the most lines it may have: for whoever develops the game, sim/talk.ts)
+		if ( context.page.development ) this.listen( ( e ) => e.kind === 'parted' && e.how === 'most' && console.warn( `A talk of ${ e.of.join( ', ' ) } was ended after ${ e.lines } lines` ) );
 		this.keeps = keepsSave( context.params );
 		const slot = this.slotOf( readSlot() );
 		this.mayWrite = ( context.saves ?? true ) && ( context.params.has( 'new' ) || slot.kind !== 'readable' || playsOn( slot.save, context.world, context.island ) );

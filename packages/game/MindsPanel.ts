@@ -6,17 +6,17 @@ import type { EntityId } from './sim/types.ts';
 
 // The developer's panel of an islander's mind: what their body and brain last read and answered.
 //
-// A developer's panel, not a player interface (no player sees it: the debug panel's Game folder
-// opens it, in a development build alone, GameDebug.ts): for the islander selected in the game (else
-// the one the Game folder inspects), what LiveMinds.ts kept of their last decision and their last
-// thought. The decision: the whole text the decision model read (its state), each question with its
-// options as worded, the option chosen and every option's probability, the likelihoods; the
-// thought: the islander's own beginning (what they remember, each kept block) and
-// what changes, the tools offered, then the calls and the text it wrote. Each with its model, its
-// tokens and what it cost, and the islander's and the page's dollars so far. The last time they told
-// the days grown old again is shown like a thought. It shows English
-// labels and the islanders' words as they were read; nothing of it is in the catalogues. A new game
-// or a load empties it (LiveMinds.ts `forget`).
+// A developer's panel, not a player interface (no player sees it: the debug panel's Game folder opens
+// it, in a development build alone, GameDebug.ts): for the islander selected in the game (else the one
+// the Game folder inspects), what LiveMinds.ts kept of their last decision and their last thought. The
+// decision: the whole text the decision model read (its state), each question with its options as
+// worded, the option chosen and every option's probability, the likelihoods; the thought: the
+// islander's own beginning (what they remember, each kept block) and what changes, the tools offered,
+// then the calls and the text it wrote. Each with its model, its tokens and what it cost, and the
+// islander's and the page's dollars so far. What they last read and did in a talk, and the last time
+// they told the days grown old again, are shown like a thought. It shows English labels and the
+// islanders' words as they were read; nothing of it is in the catalogues. A new game or a load empties
+// it (LiveMinds.ts `forget`).
 //
 // It writes its text only when what it shows changed (another islander, a newer answer), and
 // reads the kept answers a few times a second (GameDebug.ts `update`), so it costs nothing per
@@ -34,6 +34,7 @@ export class MindsPanel {
 	private shownChoice: Told | undefined = undefined;
 	private shownMind: Told | undefined = undefined;
 	private shownRetold: Told | undefined = undefined;
+	private shownTalk: Told | undefined = undefined;
 	private shownDollars = - 1;
 
 	constructor( game: Game, parent: HTMLElement ) {
@@ -70,12 +71,13 @@ export class MindsPanel {
 		const game = this.game, selected = game.ui?.focus.selected;
 		const who = selected?.kind === 'person' ? selected.id : inspected;
 		const minds = game.minds, told = minds?.told.get( who );
-		if ( who === this.shownWho && told === this.shownTold && told?.choice === this.shownChoice && told?.mind === this.shownMind && told?.retell === this.shownRetold && ( minds?.dollars ?? 0 ) === this.shownDollars ) return;
+		if ( who === this.shownWho && told === this.shownTold && told?.choice === this.shownChoice && told?.mind === this.shownMind && told?.retell === this.shownRetold && told?.talk === this.shownTalk && ( minds?.dollars ?? 0 ) === this.shownDollars ) return;
 		this.shownWho = who;
 		this.shownTold = told;
 		this.shownChoice = told?.choice;
 		this.shownMind = told?.mind;
 		this.shownRetold = told?.retell;
+		this.shownTalk = told?.talk;
 		this.shownDollars = minds?.dollars ?? 0;
 		const name = game.sim.nameOf( who ) ?? who;
 		if ( ! minds ) {
@@ -89,6 +91,7 @@ export class MindsPanel {
 		this.body.replaceChildren(
 			...section( 'Last decision', told?.choice ? decision( told.choice ) : 'none yet' ),
 			...section( 'Last thought', told?.mind ? thought( told.mind ) : 'none yet' ),
+			...section( 'Last beat of a talk', told?.talk ? thought( told.talk ) : 'none yet' ),
 			...section( 'Last retelling of the days grown old', told?.retell ? thought( told.retell ) : 'none yet' ),
 		);
 

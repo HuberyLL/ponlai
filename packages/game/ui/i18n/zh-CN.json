@@ -68,6 +68,7 @@
 		"wait": "坐着",
 		"walk": "移动中",
 		"think": "思考中",
+		"talk": "交谈中",
 		"idle": "空闲",
 		"do": {
 			"build": "建造{{place}}",
@@ -1144,10 +1145,10 @@
 			"now": "感知"
 		},
 		"tool": {
-			"speak": "开口说话。",
+			"speak": "说一句。",
 			"speakTo": "对谁说：听得见我的人，一个或几个都行；也可以写“大家”",
 			"speakFrom": "我要说的这些事，是从上面哪几句知道的",
-			"speakWords": "要说的话",
+			"speakWords": "要说的话，一口气说得完的，最多30个字", "silent": "这会儿不说话。", "go": "不说了，去做事。",
 			"plan": "把我今天的规划换成新写的。想完以后，我就照着它去做。",
 			"selfAdd": "在我对自己的认识里添一句。",
 			"selfChange": "把我对自己的认识里的一句改掉。",
@@ -1218,6 +1219,7 @@
 		"happened": {
 			"landed": "我看见了{{who}}。",
 			"back": "{{who}}回来了。",
+			"left": "{{who}}走开了。",
 			"placed": "{{player}}想{{do}}{{a}}{{name}}，划好了地方。",
 			"placedAt": "{{player}}想{{do}}{{a}}{{name}}，在{{at}}划好了地方。",
 			"placedNeeds": "{{player}}想{{do}}{{a}}{{name}}，划好了地方，一共要{{items}}。",

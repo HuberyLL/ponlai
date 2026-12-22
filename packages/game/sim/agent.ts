@@ -21,6 +21,7 @@ import { nearestResources, resourcePlace } from './resources.ts';
 import { NEAR, SIGHT } from './senses.ts';
 import { hearersOf, speak } from './chat.ts';
 import { suppliesKnown } from './supply.ts';
+import type { InTalk } from './talk.ts';
 import { shownAt } from './weather.ts';
 import { onPlaces, workOf } from './work.ts';
 import type { Work } from './work.ts';
@@ -31,22 +32,28 @@ import type { ActionCall, ActionResult, Departed, Earlier, EntityId, Items, Land
 
 // What stands between the rules and what decides for the islanders: perception, questions, entrance.
 //
-// What decides for the islanders is an Agent, put in from outside (Sim.agent). It is asked three
+// What decides for the islanders is an Agent, put in from outside (Sim.agent). It is asked four
 // questions, each from what an islander perceives, and may answer any at once or later:
 //
 // - `choose`: the body's: what to do now, as one of the options (Perception `can`: activities.ts),
 //   by its id; or, instead, to think (`mind`), where the agent has a mind.
 // - `think` (an agent without a mind has none): the mind's, asked when the player spoke to the
-//   islander or its body chose to think (types.ts MindReason). It answers with calls of the mind's
-//   tools: speak (chat.ts), write today's plan, how it sees itself, its dream (mind.ts). It never
-//   moves the body.
+//   islander, its body chose to think or a talk it was in is over (types.ts MindReason). It answers
+//   with calls of the mind's tools: speak (chat.ts), write today's plan, how it sees itself, its dream
+//   (mind.ts). It never moves the body. After a talk it says nothing: what it had to say it could say
+//   there (talk.ts).
 // - `retell` (an agent without a mind has none): the mind's too, asked once what the islander
 //   remembers is full: to tell the oldest of it again, shorter, in its own words (mind.ts). The
 //   agent says whether it is full and how much of it grew old, since how long it is depends on the
 //   words it is read in, which the rules do not have. It takes nothing from an ordinary thought,
 //   and the answer is one text, no calls.
+// - `talk` (an agent without it takes part in no talk, and words said have the bodies decide): the
+//   mind's too, asked at each beat of a talk (talk.ts): to say a line (`speak`), to say nothing for
+//   now, or to stop talking and go (`go`), a line said first or not. Nothing else can be done in a
+//   talk: a call of any other tool is no answer to it.
 //
-// When each is asked: senses.ts and Sim.ts (`ask`, `think`, `retell`). None waits for another.
+// When each is asked: senses.ts, Sim.ts (`ask`, `think`, `retell`) and talk.ts. None waits for
+// another, but that whoever is in a talk is asked nothing else.
 //
 // Every answer is outside input, and `act` is its one entrance: whatever an agent (or the game's
 // own controls) hands it, a list of calls each naming a tool of TOOLS with arguments its schema
@@ -216,6 +223,9 @@ export interface Agent {
 	/** the oldest of what it remembers told again, or null while it is not full; none: what is
 	 * remembered is never told again, and the oldest goes (senses.ts) */
 	retell?( perception: Perception, who: EntityId ): Retelling | null;
+	/** what it does in a talk (talk.ts): `speak` (as `think`'s), `go`, both or neither; any other call
+	 * counts for nothing. None: the islanders take part in no talk */
+	talk?( perception: Perception, who: EntityId, talk: InTalk ): ToolCall[] | Promise<ToolCall[]>;
 }
 
 /** What grew old and is being told again: how many of the first things the islander remembers

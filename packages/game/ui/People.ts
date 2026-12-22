@@ -21,7 +21,9 @@ import { along, ease, swing, type FlightPoint } from './WordFlight.ts';
 //   farther; none moves out of its place.
 // - Speaking (an islander's `said` event, sim/events.ts, heard through Game.listen: the latest
 //   line each islander said, never the state polled): the characters pop out of the mouth one at a
-//   time, each swinging open to face the viewer; the line holds 2.5 s and 0.3 s a character. Then
+//   time, each swinging open to face the viewer; the line holds 2.5 s and 0.3 s a character, or 2.5 s
+//   where the next line said waits for its place. The full stop it ends with is not shown (近事 and
+//   the record keep it). Then
 //   words said to everyone near melt away one by one, each turning aside as it rises; words said to
 //   some fly to them, a character about every 55 ms, each along an arc into its listener's head
 //   (shared with the speak bar's flight: WordFlight.ts), the line cut into runs across the
@@ -59,6 +61,8 @@ import { along, ease, swing, type FlightPoint } from './WordFlight.ts';
 // canvas: a paused frame's pixels never change for it. Its own motion (words, flights) runs on real
 // time, as a mind's does; of it only the alerts show on a page loaded paused.
 
+// the full stop a line ends with, not shown over a head (one of an ellipsis is)
+const LAST_STOP = /(?<![.。])[.。]$/;
 const POP_EVERY = 70, POP = 280, HOLD = 2500, HOLD_PER_CHAR = 300, MELT = 700, MELT_EVERY = 40;
 // how quickly a line giving way to another melts, all at once (ms); how far ahead a line waiting for
 // its place keeps its coming out, longer than a frame, so not a character of it shows (ms)
@@ -212,7 +216,7 @@ export class People {
 		this.world = el( 'div', 'pl-space', this.root );
 		shared.game.listen( ( e ) => {
 
-			if ( e.kind === 'said' && e.who !== 'player' && e.words !== undefined ) this.lines.set( e.who, { words: e.words, n: ++ this.heardLines, to: e.all ? [] : e.to.filter( ( id ) => id !== e.who ) } );
+			if ( e.kind === 'said' && e.who !== 'player' && e.words !== undefined ) this.lines.set( e.who, { words: e.words.replace( LAST_STOP, '' ), n: ++ this.heardLines, to: e.all ? [] : e.to.filter( ( id ) => id !== e.who ) } );
 			// (a thought is a plan that changed)
 			if ( e.kind === 'planned' ) {
 
@@ -394,15 +398,16 @@ export class People {
 
 	}
 
-	// Words over heads, each in its own slot. Words never climb over each other (a word far over a
-	// head reads as no one's), so one spot holds one thing at a time. A line is placed once, when it
-	// would come out: those out already, and the selected islander's, keep their places; one whose
-	// place is taken waits, its coming out put off, until the place is clear, and after WAIT goes only
-	// to 近事 (UiShared looks `crowd`: 'wait'; 'drop' gives it up at once). Words said waiting for
-	// thoughts make the thoughts melt at once: words said first. Two lines out that come to lie over
-	// each other as their islanders walk together: the thought, else the later line, melts at once (it
-	// is in 近事). A line in the way of the top row, a card or the screen's top stands aside by at most
-	// a character, else it does not show while it is in the way.
+	// Words over heads, each in its own slot. Words never climb over each other (a word far over a head
+	// reads as no one's), so one spot holds one thing at a time. A line is placed once, when it would
+	// come out: those out already, and the selected islander's, keep their places; one whose place is
+	// taken waits, its coming out put off, until the place is clear, and after WAIT goes only to 近事
+	// (UiShared looks `crowd`: 'wait'; 'drop' gives it up at once). Words said waiting for thoughts
+	// make the thoughts melt at once: words said first; waiting for words said before them, they have
+	// those hold only HOLD, so the lines of a talk come out in the order they were said. Two lines out
+	// that come to lie over each other as their islanders walk together: the thought, else the later
+	// line, melts at once (it is in 近事). A line in the way of the top row, a card or the screen's top
+	// stands aside by at most a character, else it does not show while it is in the way.
 	private arrange(): void {
 
 		const now = this.shared.now, dt = Math.min( Math.max( now - this.arranged, 0 ), 100 );
@@ -473,7 +478,13 @@ export class People {
 
 					// words said make thoughts in their way melt; what is melting (its own line before
 					// too) is waited for, never given up for
-					if ( ! talk.idea ) for ( const p of blocking ) if ( p.talk.idea && ! p.talk.out ) this.melt( p.talk, true );
+					if ( ! talk.idea ) for ( const p of blocking ) {
+
+						if ( p.talk.idea && ! p.talk.out ) this.melt( p.talk, true );
+						// (words said before, once they could be read: a talk's next line answers them)
+						else if ( ! p.talk.idea ) p.talk.until = Math.min( p.talk.until, p.talk.start + ( p.talk.chars.length - 1 ) * POP_EVERY + HOLD );
+
+					}
 					const passing = blocking.every( ( p ) => p.talk.out );
 					if ( ! passing ) talk.waited += dt;
 					const giveUp = ! passing && ( this.shared.looks.crowd === 'drop' || talk.waited > WAIT );

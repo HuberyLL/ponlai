@@ -18,7 +18,7 @@ import { SOURCE_LOCALE, matchLocale } from '../ui/i18n/locales.ts';
 import type { Reading } from './Brain.ts';
 import { Remembering, begun } from './Remembering.ts';
 import { parseModel } from './Waking.ts';
-import type { ToolText } from './Waking.ts';
+import type { ToolText, WriteRequest } from './Waking.ts';
 
 // What an islander reads, in his own words: what he perceives put into the first person, both ways.
 //
@@ -51,6 +51,11 @@ import type { ToolText } from './Waking.ts';
 // - The memory goes up to what he had read when he last thought, and `news` is what came since
 //   (events.ts `thought`, `unread`), so a thought reads what the last one did not. What makes a line
 //   of either, and what is told together: Remembering.ts.
+// - In a talk (sim/talk.ts) he reads that same page, as it was when the talk came to him, with the
+//   talk from its first line as what has just happened (`talk`), his own first words among it. From
+//   then on nothing on the page changes: what is said, and what else happens to him, is written
+//   after it, a line each, as his memory has it. He has three tools there: `speak`, the same as when
+//   he thinks, `silent` and `go`. The page says nothing of how one talks.
 // - Once what he remembers is full, the oldest of it is put to the brain by itself (`retell`): those
 //   lines after what it retold before, how he sees himself in his own words alone, and one tool.
 // - To speak he first writes which lines he knows it from, between whom he speaks to and his
@@ -146,9 +151,11 @@ export class Telling {
 	private readonly met = new Set<string>();
 	private readonly strangers: ReadonlyMap<string, { first: string; later: string }>;
 
-	constructor( p: Perception ) {
+	/** `met`: the strangers told of on the page this one goes on from (`known`) */
+	constructor( p: Perception, met: readonly string[] = [] ) {
 
 		this.p = p;
+		for ( const id of met ) this.met.add( id );
 		this.words = wordsIn( matchLocale( p.language ) ?? SOURCE_LOCALE );
 		this.naming = {
 			resource: ( place ) => this.isResource( place ) ? this.kindOf( place ) : undefined,
@@ -156,6 +163,13 @@ export class Telling {
 			place: ( place ) => place === undefined ? '' : this.thing( place ),
 		};
 		this.strangers = this.apart();
+
+	}
+
+	/** the strangers told of so far */
+	known(): string[] {
+
+		return [ ...this.met ];
 
 	}
 
@@ -881,13 +895,14 @@ export class Telling {
 
 	}
 
-	/** the six things on his mind (see the header), and the day each line of his memory tells of */
-	pages(): MindPages & { news: string[]; earlier: string; days: number[] } {
+	/** the six things on his mind (see the header), and the day each line of his memory tells of;
+	 * `inTalk`: how many of the last things that happened are a talk's (Remembering.ts `remembered`) */
+	pages( inTalk = 0 ): MindPages & { news: string[]; earlier: string; days: number[] } {
 
 		const { mind } = this.p, empty = this.say( 'empty' );
 		// (told in the order they are read in, but for what he can do, read before what he perceives,
 		// which names a stranger by the short words whatever was told before)
-		const { earlier, memory, days, news } = new Remembering( this ).remembered(), now = this.now();
+		const { earlier, memory, days, news } = new Remembering( this ).remembered( inTalk ), now = this.now();
 		return { earlier, memory, days, now, news: news(), actions: this.actions(), self: this.self(), dream: mind.dream || empty, plan: mind.plan || empty };
 
 	}
@@ -904,12 +919,14 @@ const text = ( description?: string ) => ( { type: 'string', ...description && {
 const tool = ( description: string, properties: Record<string, unknown> ): ToolText => ( { description, schema: { type: 'object', properties, required: Object.keys( properties ), additionalProperties: false } } );
 
 /** The tools the brain is told of: the same words for every islander of a game who thinks with the
- * same model (its vendor's own few words, see the header). */
-function tools( t: Telling, model = '' ): Record<string, ToolText> {
+ * same model (its vendor's own few words, see the header); `inTalk`: the three of a talk. */
+function tools( t: Telling, model = '', inTalk = false ): Record<string, ToolText> {
 
 	const vendor = parseModel( model )?.vendor, say = ( key: string ) => vendor && t.say( `toolOf.${ vendor }.${ key }` ) || t.say( `tool.${ key }` );
+	const speak = tool( say( 'speak' ), { to: { type: 'array', items: { type: 'string' }, minItems: 1, description: say( 'speakTo' ) }, [ FROM ]: text( say( 'speakFrom' ) ), words: text( say( 'speakWords' ) ) } );
+	if ( inTalk ) return { speak, silent: tool( say( 'silent' ), {} ), go: tool( say( 'go' ), {} ) };
 	return {
-		speak: tool( say( 'speak' ), { to: { type: 'array', items: { type: 'string' }, minItems: 1, description: say( 'speakTo' ) }, [ FROM ]: text( say( 'speakFrom' ) ), words: text( say( 'speakWords' ) ) } ),
+		speak,
 		plan: tool( say( 'plan' ), { text: text( say( 'planText' ) ) } ),
 		self_add: tool( say( 'selfAdd' ), { text: text() } ),
 		self_change: tool( say( 'selfChange' ), { old: text( say( 'selfOld' ) ), text: text( say( 'selfText' ) ) } ),
@@ -924,6 +941,29 @@ export function mindPages( p: Perception ): MindPages {
 
 	const { earlier, memory, news, now, actions, self, dream, plan } = new Telling( p ).pages();
 	return { now, actions, self, dream, plan, memory: [ earlier, ...memory, ...news ].filter( Boolean ) };
+
+}
+
+// all he reads to think, or, where the last `inTalk` things that happened are a talk's, to take part in it
+function written( t: Telling, model?: string, inTalk = 0 ): Omit<WriteRequest, 'model'> {
+
+	const { p } = t, { earlier, memory, days, news, ...page } = t.pages( inTalk ), column = ( key: string, text: string ) => columnOf( t, key, text );
+	// (the days grown old a block, then a line each: a blank line stands between them; with nothing
+	// remembered, one block that says so)
+	const kept = [ ...earlier ? [ memory.length > 0 ? `${ earlier }\n` : earlier ] : [], ...memory ];
+	if ( kept.length === 0 ) kept.push( t.say( 'empty' ) );
+	// (how many of those blocks stand before the first line of a day or of a later one)
+	const before = ( day: number ) => ( earlier ? 1 : 0 ) + ( days.some( ( d ) => d >= day ) ? days.findIndex( ( d ) => d >= day ) : days.length );
+	return {
+		tools: tools( t, model, inTalk > 0 ),
+		kept: kept.map( ( line, i ) => i === 0 ? column( 'memory', line ) : `${ line }\n` ),
+		// (the days before yesterday; and, first, those of them that were so yesterday already)
+		settled: [ before( p.time.day - 2 ), before( p.time.day - 1 ) ],
+		prompt: [
+			...( [ 'self', 'dream', 'plan', 'actions', 'now' ] as const ).map( ( key ) => column( key, page[ key ] ) ),
+			...news.length > 0 ? [ column( 'news', news.join( '\n' ) ) ] : [],
+		].join( '\n' ),
+	};
 
 }
 
@@ -947,25 +987,25 @@ export const wordsReading: Reading = {
 
 	},
 
-	write( p, model ) {
+	write( p, model, talked ) {
 
-		const t = new Telling( p ), { earlier, memory, days, news, ...page } = t.pages(), column = ( key: string, text: string ) => columnOf( t, key, text );
-		// (the days grown old a block, then a line each: a blank line stands between them; with nothing
-		// remembered, one block that says so)
-		const kept = [ ...earlier ? [ memory.length > 0 ? `${ earlier }\n` : earlier ] : [], ...memory ];
-		if ( kept.length === 0 ) kept.push( t.say( 'empty' ) );
-		// (how many of those blocks stand before the first line of a day or of a later one)
-		const before = ( day: number ) => ( earlier ? 1 : 0 ) + ( days.some( ( d ) => d >= day ) ? days.findIndex( ( d ) => d >= day ) : days.length );
-		return {
-			tools: tools( t, model ),
-			kept: kept.map( ( line, i ) => i === 0 ? column( 'memory', line ) : `${ line }\n` ),
-			// (the days before yesterday; and, first, those of them that were so yesterday already)
-			settled: [ before( p.time.day - 2 ), before( p.time.day - 1 ) ],
-			prompt: [
-				...( [ 'self', 'dream', 'plan', 'actions', 'now' ] as const ).map( ( key ) => column( key, page[ key ] ) ),
-				...news.length > 0 ? [ column( 'news', news.join( '\n' ) ) ] : [],
-			].join( '\n' ),
-		};
+		const request = written( new Telling( p ), model );
+		if ( talked ) delete request.tools.speak;
+		return request;
+
+	},
+
+	talk( p, since, model, before ) {
+
+		const t = new Telling( p, before?.met );
+		if ( ! before ) {
+
+			const request = written( t, model, since );
+			return { request: { ...request, ends: [] }, met: t.known() };
+
+		}
+		const { request } = before, lines = new Remembering( t ).latest( since ).map( ( line ) => `${ line }\n` );
+		return { request: { ...request, prompt: request.prompt + lines.join( '' ), ends: [ ...request.ends!, request.prompt.length ] }, met: t.known() };
 
 	},
 
@@ -986,9 +1026,9 @@ export const wordsReading: Reading = {
 
 	},
 
-	calls( p, calls ) {
+	calls( p, calls, inTalk ) {
 
-		const t = new Telling( p ), offered = tools( t ), everyone = t.say( 'everyone' ).toLowerCase();
+		const t = new Telling( p ), offered = tools( t, '', inTalk ), everyone = t.say( 'everyone' ).toLowerCase();
 		// (whom he names: an id, else the name as he wrote it, which may be one he has only heard: chat.ts `speak`)
 		const named = ( name: string ) => {
 

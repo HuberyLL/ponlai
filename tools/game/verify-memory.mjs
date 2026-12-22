@@ -150,7 +150,7 @@ const FAULTS = [
 	[ 'lines', MEMORY, '( isDone( e ) && ( this.t.isPerson( e.args.place ) || e.args.place === SEA ) )', 'isDone( e )', /walking is left out/ ],
 	[ 'lines', MEMORY, ' || e.args.place === SEA ) )', ' ) )', /down to the sea is told/ ],
 	[ 'strangers', MEMORY, '=> of.map( ( line ) => this.read( line ) )', '=> of.map( ( line ) => this.line( line.tick, line.what ) )', /a stranger in what happened/ ],
-	[ 'strangers', MEMORY, 'news: () => text( this.lines( last.rest ) ) };', 'news: ( ( told ) => () => told )( text( this.lines( last.rest ) ) ) };', /in the order the page is read/ ],
+	[ 'strangers', MEMORY, 'news: () => text( this.lines( [ ...last.own.filter( ( i ) => i >= from ), ...last.rest ].sort( ( a, b ) => a - b ) ) ) };', 'news: ( ( told ) => () => told )( text( this.lines( last.rest ) ) ) };', /in the order the page is read/ ],
 	[ 'strangers', 'sim/agent.ts', 'v.id === body.id || body.knownNames.includes( v.id )', 'v.id === body.id', /once he knows the name/ ],
 	[ 'lines', MEMORY, '[ /no longer marked|is not marked to/, \'unmarked\' ], ', '', /mark wiped off/ ],
 	[ 'lines', 'brain/Reading.ts', 'does === \'withdraw\' || this.frozen ? 2', 'does === \'withdraw\' ? 2', /whatever he holds/ ],

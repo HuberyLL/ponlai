@@ -280,7 +280,8 @@ by the thing, so new content adds places and items with their own options, never
 - `use` uses an item the islander carries (drink a coconut), and spends it. A new item is a
   definition too, never a new action.
 - A new action replaces the one under way; stopping is not an action. `say` is the exception:
-  speech comes from the mind, like thinking, so the islander talks while the body goes on.
+  speech comes from the mind, like thinking. The body finishes what is in its hands and starts
+  nothing new until the talk is over ([Talks](#talks)).
 
 ### What an islander can do
 
@@ -358,10 +359,11 @@ The islanders speak out loud, and the player speaks to them from anywhere
   who cannot hear it now does not hear the words; words that nobody it named can hear are not said,
   and the islander keeps that it did not say them. A name called out reaches whoever bears it, though
   the one who calls may not know which of those near that is.
-- **A line**: up to 500 characters in Chinese, 300 words in English, said at once; it takes nothing
-  from what the body is doing.
-  Lines are numbered in the order said. Everyone in earshot hears it, those it was said to and
-  those who only overhear, and each remembers it, with whom it was said to.
+- **A line**: said at once. The mind is told that a line is said in one breath, of at most 30
+  characters in Chinese, 20 words in English; a longer one is said as it is. The rules refuse one of
+  more than 500 characters, 300 words. Lines are numbered in the order said. Everyone in earshot
+  hears it, those it was said to and those who only overhear, and each remembers it, with whom it
+  was said to.
 - **The player's words** go to one or more islanders the player names, or, naming nobody, to
   everyone, wherever they are. A word without words is a nudge. They wait while the player types
   and until three game minutes after the last, then come together, so a burst of lines is heard as
@@ -371,24 +373,55 @@ The islanders speak out loud, and the player speaks to them from anywhere
 
 When an islander knows that someone spoke, and when its mind thinks:
 
-- An islander's words have those spoken to and those who overheard decide, not the speaker. The
-  body reads the words with whom they were said to, as the mind does, and sifts what it overhears
-  itself.
-- The player's words, and a nudge, have the mind of each islander they are for think at once,
-  wherever it is; several named by one line think in an order drawn from the game's seed. An
+- Words open a talk among the minds of those who hear them ([Talks](#talks)). Where there are no
+  minds for it (the stand-in), an islander's words have the bodies of those who hear them decide,
+  not the speaker's.
+- The player's words open a talk too, and a nudge has the mind of each islander it is for think at
+  once, wherever it is; several nudged at once think in an order drawn from the game's seed. An
   islander without a mind has its body decide instead.
 - Someone asleep hears nothing, the player's words included, and is not told of them on waking. A
   body asked while asleep (woken by cold or thirst) that chooses to think wakes up to do so.
 - One mind at a time thinks among islanders who hear each other, so the next hears what the one
   before said; minds out of each other's earshot think at the same time. Those waiting take turns:
   those the player spoke to first, then the others in the order they began to wait. One whose turn
-  came to nothing keeps its place; one who falls asleep waiting leaves the queue. A body whose mind
+  came to nothing keeps its place; one who falls asleep waiting leaves the queue. Those in a talk
+  answer together instead, and wait for their turn once out of it. A body whose mind
   waits decides as ever; only while its mind thinks does it make no new choice.
 - Words said to a mind while it thinks drop what it thought, and it thinks again for the same
   reasons; words it only overheard drop nothing.
 - For each line the game keeps who said it, to whom, when, where and who heard it; the record keeps
   the words too. For each thought it keeps that it thought, and, at the same moment, what came of
   it: its words, its plan, what it wrote of itself and of its dream.
+
+### Talks
+
+What an islander says is answered there and then, mind to mind, with no step of the body in between
+(`packages/game/sim/talk.ts`).
+
+- **Who is in it**: whoever speaks and the islanders who hear it, those it was said to and those who
+  only overhear. The player's words open a talk with the islanders they are for; those of them who
+  do not hear each other each talk with the player alone. Whoever hears a later line and is in no
+  talk comes into it, and whoever speaks beside a talk joins it.
+- **A beat**: everyone in it is asked at once, from the same moment, to say one line, to say nothing
+  for now, or to stop talking and go do something, which may come with a last line. One of the lines
+  is said: that of someone the last line was said to, else of any of the others, else of whoever
+  spoke last. Where several could, the game's seed draws one. What the others would have said was
+  never said. The player says what they like when they like, and is in no beat.
+- **Its end**: a talk ends when nobody has anything to say, or when fewer than two are left, the
+  player counted among them once they spoke in it. After fourteen lines it ends by itself, as a
+  safeguard. Those left read who walked off.
+- **Afterwards**: each of them thinks by itself, with all that was said, and may write its plan.
+  Then its body decides. One who answered in the talk says nothing in that thought: words said then
+  would open the next talk before anybody did what they said they would.
+- **The body meanwhile**: it stands where it is, finishes what is in its hands and chooses nothing.
+  A walk goes on afterwards. A line takes as long as its answer takes to come, and hunger, thirst,
+  warmth and health run on. What comes over the body in the talk (it is thirsty, it is cold) the
+  mind reads at the next beat, and it is for the mind to go or to stay.
+- Words the player says while a beat is being answered void it: everyone is asked again with them.
+  An islander whose mind gave no answer said nothing. One who walked off is not brought back by
+  what they still overhear.
+- In a pause only the talks the player spoke in go on. A saved game keeps what was said, and not the
+  talk: loaded, whoever was in one thinks by itself.
 
 ### Building
 
@@ -646,10 +679,10 @@ rules' to say.
 
 What reaches it and is kept only, never asked about: what others do in sight with what is
 everyone's (storing, taking out, adding fuel, delivering, handing to another), the sky and the wind
-turning, someone coming back into sight, what its mind did (its own words included), and the
-player's words to it, which go to its mind.
+turning, someone coming back into sight, what its mind did (its own words included), who walked off
+from a talk, and the player's words to it, which go to its mind.
 
-It is never asked while its mind thinks: then it goes on with what it has in hand. While its mind
+It is never asked while its mind thinks. Then it goes on with what it has in hand. While its mind
 waits for its turn, it is asked as ever. An answer that
 lands while its mind thinks, begun since it was asked, is dropped, and the body is asked again once
 the mind is back. After an action over in an instant, the next is asked a game minute after it
@@ -658,7 +691,10 @@ not be done is asked again a game minute later. A mind that gives no answer is a
 minute later, then twice as long each time, at most a game hour apart, and the islander remembers
 once for the run that its mind went blank; meanwhile the body decides as usual.
 
-Its mind thinks for two reasons only: the player spoke to it, or the body chose to think.
+In a talk the body is never asked ([Talks](#talks)).
+
+Its mind thinks by itself for three reasons only: the player nudged it, the body chose to think, or
+a talk it was in is over.
 
 ### The brain
 
@@ -666,23 +702,29 @@ The brain that decides for the islanders (`packages/game/brain/`) is two models.
 decision model: at each decision it is asked one question, which of the actions it can do now, going
 on with the one in hand, or thinking it over, and it reads today's plan, everything that happened
 since that plan was made and what it perceives now, in the same sentences as the mind. The mind is a
-language model, asked when the body chooses to think or when the player speaks to the islander. It
-reads six things under their titles, with nothing before them: its memory; then itself, its dream,
-today's plan, what it can do and what it perceives; and last what has just happened, if anything
-has. The memory stands apart, as the system's message, and the rest is the user's: the memory only
-grows, until its oldest is retold, so the vendor can keep the beginning, and what the islander
-perceives stands next to what has just happened, nearest the answer. A new day rewrites only the
-lines of the two days before it, which stand last in the memory; the lines before them read the
-same from then on. It answers with calls of its
-five tools: speak, to one or more of those who hear it, everyone near or the player; write today's
-plan; add a sentence to how it sees itself; change one; write its dream. To speak, it also writes
-which lines it knows its words from, before the words. That is for the islander alone: the game
-drops it, so nobody hears it and nothing remembers, records or shows it. A call of any other tool,
-and what it writes outside them, are as if they had never been. Each islander may have a language
-model of their own; the others think with the one the player chose for the island in the settings:
-by default Claude Sonnet, or DeepSeek Flash where there is no key for it. All of them read the same
-words, but for a few of a tool's that one vendor's models need: DeepSeek's are told to write the
-plan as one paragraph.
+language model, asked when the body chooses to think, when the player nudges the islander, and in a
+talk. It reads six things under their titles, with nothing before them: its memory; then itself, its
+dream, today's plan, what it can do and what it perceives; and last what has just happened, if
+anything has. The memory stands apart, as the system's message, and the rest is the user's: the
+memory only grows, until its oldest is retold, so the vendor can keep the beginning, and what the
+islander perceives stands next to what has just happened, nearest the answer. A new day rewrites
+only the lines of the two days before it, which stand last in the memory; the lines before them read
+the same from then on. It answers with calls of its five tools: speak, to one or more of those who
+hear it, everyone near or the player; write today's plan; add a sentence to how it sees itself;
+change one; write its dream. To speak, it also writes which lines it knows its words from, before
+the words. That is for the islander alone: the game drops it, so nobody hears it and nothing
+remembers, records or shows it. A call of any other tool, and what it writes outside them, are as if
+they had never been.
+
+In a talk the mind reads the same page, its own first words and what it heard among what has just
+happened, and after it only the lines that came since, so that the vendor can keep the whole of it.
+Its tools there are three: speak, the same as ever; say nothing for now; stop talking and go do
+something.
+
+Each islander may have a language model of their own; the others think with the one the player chose
+for the island in the settings: by default Claude Sonnet, or DeepSeek Flash where there is no key
+for it. All of them read the same words, but for a few of a tool's that one vendor's models need:
+DeepSeek's are told to write the plan as one paragraph.
 
 - Nothing in the code prefers one action to another, and no rule chooses for the islander.
 - Everything the models read is in the first person, in the islander's own words and the language

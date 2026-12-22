@@ -73,6 +73,7 @@
 		"wait": "Sitting",
 		"walk": "Walking",
 		"think": "Thinking",
+		"talk": "Talking",
 		"idle": "Idle",
 		"do": {
 			"build": "Building the {{place}}",
@@ -1234,10 +1235,10 @@
 			"now": "Now"
 		},
 		"tool": {
-			"speak": "Say something out loud.",
+			"speak": "Say one thing.",
 			"speakTo": "who to: one or more of the people who can hear me, or \"everyone\"",
 			"speakFrom": "which lines above I know these things from",
-			"speakWords": "what I say",
+			"speakWords": "what I say, in one breath, 20 words at most", "silent": "Say nothing for now.", "go": "Stop talking and go do something.",
 			"plan": "Replace today's plan with a new one. Once I'm done thinking, I'll go by it.",
 			"selfAdd": "Add a sentence to how I see myself.",
 			"selfChange": "Change one sentence in how I see myself.",
@@ -1310,6 +1311,7 @@
 		"happened": {
 			"landed": "I saw {{who}}.",
 			"back": "{{who}} came back.",
+			"left": "{{who}} walked off.",
 			"placed": "{{player}} marked out a spot for {{a}} {{name}}.",
 			"placedAt": "{{player}} marked out a spot for {{a}} {{name}} {{at}}.",
 			"placedNeeds": "{{player}} marked out a spot for {{a}} {{name}}. It takes {{items}}.",

@@ -27,10 +27,12 @@ export async function decide( request ) {
 export async function write( { model: _, ...read } ) {
 
 	await later( read );
-	const { tools: { speak, earlier } } = read, kind = drawn( read, 'what' ), words = `words ${ Math.floor( drawn( read, 'words' ) * 1e6 ) }`, calls = [];
+	const { tools: { speak, earlier, silent } } = read, kind = drawn( read, 'what' ), words = `words ${ Math.floor( drawn( read, 'words' ) * 1e6 ) }`, calls = [];
 	if ( earlier ) return { calls: [ { tool: 'earlier', args: { text: words } } ], text: '', usage: { input: 6000, cached: 0, stored: 0, output: 300 } };
-	// (to everyone near, by the name its tool tells in quotation marks)
-	calls.push( { tool: 'speak', args: { to: [ speak.schema.properties.to.description.match( /[“"]([^”"]+)[”"]/ )[ 1 ] ], words } } );
+	// (to everyone near, by the name its tool tells in quotation marks; once a talk is over it has none)
+	if ( speak ) calls.push( { tool: 'speak', args: { to: [ speak.schema.properties.to.description.match( /[“"]([^”"]+)[”"]/ )[ 1 ] ], words } } );
+	// (in a talk: a line, silence, or going)
+	if ( silent ) return { calls: kind < 0.6 ? calls : [ { tool: kind < 0.8 ? 'silent' : 'go', args: {} } ], text: '', usage: { input: 300, cached: 3000, stored: 0, output: 20 } };
 	if ( kind > 0.3 ) calls.push( { tool: 'plan', args: { text: words } } );
 	if ( kind > 0.8 ) calls.push( { tool: pick( [ 'self_add', 'want' ], drawn( read, 'which' ) ), args: { text: words } } );
 	return { calls, text: '', usage: { input: 3000, cached: 0, stored: 0, output: 100 } };

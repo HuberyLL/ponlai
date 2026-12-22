@@ -66,8 +66,8 @@
 //                   tick it came at then: the same options play the same game again, free. Where a
 //                   question differs from the one recorded, the run says which was the first
 //   --thoughts      also write thoughts.jsonl: every question put to the agent (what to do, or its
-//                   mind's, or the oldest it remembers told again), what the islander perceived and the answer (or why it failed), for
-//                   judging an agent offline
+//                   mind's, in a talk too, or the oldest it remembers told again), what the islander
+//                   perceived and the answer (or why it failed), for judging an agent offline
 //   --out DIR       where the outputs go (default artifacts/play/<UTC stamp>/, git-ignored)
 //
 // What it guarantees, how the world waits for an agent that answers late, how a recorded run plays
@@ -93,12 +93,12 @@
 // supply, what they hold of it at the end (sim/supply.ts), the island's stock, what lies on the
 // ground, the record's entries by kind), record.json (the record as a save holds it), talk.md
 // (every line said, in order: when, who, to whom, who else heard it, the words; and the lines not
-// said, nobody named being in earshot); for an
-// asynchronous agent, answers.jsonl (a line per question, in the order the answers landed, each
-// written as it lands, those still on their way at the end last: who, what was read and answered
-// word for word, the ticks it was asked and landed at, what the game did with the answer, its
-// tokens and its cost) and, in summary.json, `brain` (the questions by islander, what woke their
-// minds, the conversations and how long each was, refusals and failures, tokens and dollars by
+// said, nobody named being in earshot); for an asynchronous agent, answers.jsonl (a line per
+// question, in the order the answers landed, each written as it lands, those still on their way at
+// the end last: who, what was read and answered word for word, the ticks it was asked and landed
+// at, what the game did with the answer, its tokens and its cost) and, in summary.json, `brain` (the
+// questions by islander, what woke their minds, the conversations and how long each was, the talks
+// the rules held (sim/talk.ts) and how each ended, refusals and failures, tokens and dollars by
 // model and by game day); and, with --thoughts, thoughts.jsonl (a line per thought: who, when it
 // was asked and answered, the perception and the calls; about 1 MB a day for three islanders) and
 // events.jsonl (every event of the game, sim/events.ts). On stdout a line per day played and a
@@ -564,7 +564,8 @@ function onEvent( e ) {
 	if ( options.thoughts ) events.push( e );
 	if ( e.kind === 'said' ) talk( e );
 	if ( e.kind === 'said' || e.kind === 'unsaid' ) spoken.push( e );
-	if ( acting && e.who === acting.who && DEEDS.has( e.kind ) && ( e.kind !== 'outcome' || e.outcome === 'refused' ) ) acting.did.push( e );
+	// (which line of a beat is said is known once its last answer is there: sim/talk.ts)
+	if ( acting && ( e.who === acting.who || acting.line === 'talk' ) && DEEDS.has( e.kind ) && ( e.kind !== 'outcome' || e.outcome === 'refused' ) ) acting.did.push( e );
 	switch ( e.kind ) {
 
 		case 'landed': {
@@ -584,6 +585,14 @@ function onEvent( e ) {
 		}
 		case 'unsaid': push( e.tick, `${ clockOf( e.tick ) } ${ label( e.who ) } meant to say ${ audience( e ) }, nobody named in earshot: ${ e.words }` ); break;
 		case 'voided': push( e.tick, `${ clockOf( e.tick ) } ${ label( e.who ) } (agent): what it thought is dropped, someone spoke to it meanwhile` ); break;
+		case 'left': push( e.tick, `${ clockOf( e.tick ) } ${ label( e.who ) } stops talking and goes` ); break;
+		case 'parted': {
+
+			talks.push( { ended: when( e.tick ), who: e.of, lines: e.lines, how: e.how } );
+			push( e.tick, `${ clockOf( e.tick ) } a talk of ${ e.of.map( label ).join( ', ' ) } ended after ${ e.lines } line${ e.lines === 1 ? '' : 's' }: ${ ENDED[ e.how ] }` );
+			break;
+
+		}
 		case 'chose': flush( e.who ); push( e.tick, `${ clockOf( e.tick ) } ${ label( e.who ) } sets out: ${ activityId( e.does, e.args ) }` ); break;
 		case 'finished': if ( e.outcome !== 'done' ) {
 
@@ -637,6 +646,8 @@ function ended( { who, tick, call, outcome, result, moved } ) {
 
 // the conversations: runs of lines with no long silence between them, and who spoke in each
 const conversations = [];
+// the talks the rules held (sim/talk.ts), and how each ended
+const talks = [], ENDED = { quiet: 'nobody said more', left: 'fewer than two were left', most: 'it had the most lines a talk has' };
 /** whom words were said to, and who else heard them */
 function audience( e ) {
 
@@ -665,7 +676,7 @@ function talk( { who, tick } ) {
 // what the game did with it
 const events = [];
 let acting = null;
-const DEEDS = new Set( [ 'chose', 'said', 'voided', 'planned', 'wrote', 'overran', 'retold', 'outcome' ] );
+const DEEDS = new Set( [ 'chose', 'said', 'left', 'voided', 'planned', 'wrote', 'overran', 'retold', 'outcome' ] );
 // what each question in flight was put as and took, by islander and line (the agent's `asked`)
 const told = new Map();
 let spent = 0, stopped = null;
@@ -715,6 +726,7 @@ if ( options.replay ) {
 const replaying = {
 	choose: ( p, who ) => replaying.next( who, 'choice', p ),
 	think: ( p, who ) => replaying.next( who, 'mind', p ),
+	...( [ ...replayed.keys() ].some( ( key ) => key.endsWith( ' talk' ) ) ? { talk: ( p, who ) => replaying.next( who, 'talk', p ) } : {} ),
 	...( [ ...replayed.keys() ].some( ( key ) => key.endsWith( ' mind' ) ) ? { retell( p, who ) {
 
 		const next = replayed.get( `${ who } retell` )?.[ 0 ];
@@ -850,6 +862,11 @@ const agent = inner && {
 
 		const p = allowed( perception, who );
 		return put( who, 'mind', p, () => inner.think( p, who, why ), { why: [ ...why ] } );
+
+	} } : {} ),
+	...( inner.talk ? { talk( perception, who, inTalk ) {
+
+		return put( who, 'talk', allowed( perception, who ), () => inner.talk( perception, who, inTalk ), { inTalk } );
 
 	} } : {} ),
 	...( inner.retell ? { retell( perception, who ) {
@@ -1245,7 +1262,7 @@ function brainSummary() {
 	for ( const id of people.keys() ) {
 
 		const own = answers.filter( ( a ) => a.who === id && a.landed !== null ), minds = own.filter( ( a ) => a.line === 'mind' );
-		byIslander[ id ] = { name: label( id ), choices: own.filter( ( a ) => a.line === 'choice' ).length, minds: minds.length, retold: own.filter( ( a ) => a.line === 'retell' ).length, why: of( minds.flatMap( ( a ) => a.why ?? [] ), ( w ) => w ), refused: own.flatMap( ( a ) => a.did ).filter( ( e ) => e.kind === 'outcome' ).length, unheeded: unheeded( own ), failed: own.filter( ( a ) => a.failed !== undefined ).length };
+		byIslander[ id ] = { name: label( id ), choices: own.filter( ( a ) => a.line === 'choice' ).length, minds: minds.length, beats: own.filter( ( a ) => a.line === 'talk' ).length, retold: own.filter( ( a ) => a.line === 'retell' ).length, why: of( minds.flatMap( ( a ) => a.why ?? [] ), ( w ) => w ), refused: own.flatMap( ( a ) => a.did ).filter( ( e ) => e.kind === 'outcome' ).length, unheeded: unheeded( own ), failed: own.filter( ( a ) => a.failed !== undefined ).length };
 
 	}
 	for ( const { details, asked: at } of answers ) if ( details?.usage ) {
@@ -1261,6 +1278,7 @@ function brainSummary() {
 	return {
 		islanders: byIslander, models, dollars: round( spent, 5 ), dollarsByDay: Object.fromEntries( Object.entries( dollars ).map( ( [ d, x ] ) => [ d, round( x, 5 ) ] ) ),
 		conversations: conversations.filter( ( c ) => c.who.size > 1 ).map( ( c ) => ( { from: when( c.from ), to: when( c.to ), lines: c.lines, who: [ ...c.who ] } ) ),
+		talks,
 		spokenAlone: conversations.filter( ( c ) => c.who.size === 1 ).reduce( ( n, c ) => n + c.lines, 0 ),
 	};
 

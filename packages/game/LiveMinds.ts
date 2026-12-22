@@ -33,8 +33,9 @@ import type { EntityId } from './sim/types.ts';
 //   and to ask both models the cheapest question there is; once both answer, the minds are up again and the game goes on as
 //   the player had it.
 // - What each islander's body and brain last read and answered, and what they cost, is kept for the
-//   developer's panel (MindsPanel.ts): the last decision, the last thought, the dollars, by
-//   islander. A new game or a load forgets it (`forget`), an answer to the game before included.
+//   developer's panel (MindsPanel.ts): the last decision, the last thought, the last beat of a talk,
+//   the dollars, by islander. A new game or a load forgets it (`forget`), an answer to the game before
+//   included.
 
 /** failures in a row of one model after which the minds are down */
 export const OUTAGE_AFTER = 4;
@@ -56,7 +57,7 @@ export function livesMinds( params: GameSettingsQuery, page: { automated: boolea
 export type MindsDown = { why: 'unreachable' } | { why: 'limit'; limit: number };
 
 /** What an islander's body and brain last read and answered, and what they cost so far. */
-export interface MindsTold { choice?: Told; mind?: Told; retell?: Told; dollars: number }
+export interface MindsTold { choice?: Told; mind?: Told; retell?: Told; talk?: Told; dollars: number }
 
 export interface LiveMindsOptions {
 	/** the server's minds address (ending in a slash) and the page's network */

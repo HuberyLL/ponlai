@@ -120,8 +120,8 @@ const FAULTS = [
 	[ 'words', 'sim/content/actions.ts', 'id: \'unload\', args: [ \'item\' ],', 'id: \'drop\', args: [ \'item\' ],', /no words for/ ],
 	[ 'page', 'brain/Reading.ts', '( [ \'self\', \'dream\', \'plan\', \'actions\', \'now\' ] as const )', '( [ \'self\', \'dream\', \'plan\', \'now\', \'actions\' ] as const )', /in their order/ ],
 	[ 'page', 'brain/Reading.ts', '( [ \'self\', \'dream\', \'plan\', \'actions\', \'now\' ] as const )', '( [ \'now\', \'actions\', \'self\', \'dream\', \'plan\' ] as const )', /in their order/ ],
-	[ 'page', 'brain/Reading.ts', '		if ( kept.length === 0 ) kept.push( t.say( \'empty\' ) );\n', '', /a block that says so/ ],
-	[ 'page', 'brain/Reading.ts', '			prompt: [\n', '			prompt: [ column( \'memory\', t.say( \'empty\' ) ),\n', /stands apart/ ],
+	[ 'page', 'brain/Reading.ts', '	if ( kept.length === 0 ) kept.push( t.say( \'empty\' ) );\n', '', /a block that says so/ ],
+	[ 'page', 'brain/Reading.ts', '		prompt: [\n', '		prompt: [ column( \'memory\', t.say( \'empty\' ) ),\n', /stands apart/ ],
 	[ 'page', 'brain/Reading.ts', 'dream: mind.dream || empty', 'dream: mind.dream', /told as empty/ ],
 	[ 'page', 'brain/Reading.ts', '[ ...this.options().named.keys() ].join( \'\\n\' )', '[ ...this.options().named.keys() ].join( \'、\' )', /a line each/ ],
 	[ 'page', 'brain/Reading.ts', '		want: tool( say( \'want\' ), { text: text() } ),', '		want: tool( say( \'want\' ), { text: text() } ), choose: tool( \'\', {} ),', /five tools/ ],
@@ -133,7 +133,7 @@ const FAULTS = [
 	[ 'page', 'brain/Reading.ts', '[ 46, \'\' ]', '[ 46, \'less\' ]', /good and bad at/ ],
 	[ 'page', 'brain/Reading.ts', 'vendor && t.say( `toolOf.${ vendor }.${ key }` ) || t.say( `tool.${ key }` )', 't.say( `tool.${ key }` )', /one paragraph/ ],
 	[ 'page', 'brain/Reading.ts', '`toolOf.${ vendor }.${ key }`', '`toolOf.deepseek.${ key }`', /no other model/ ],
-	[ 'page', 'brain/Brain.ts', 'this.options.reading.write( p, model )', 'this.options.reading.write( p )', /one paragraph/ ],
+	[ 'page', 'brain/Brain.ts', 'this.options.reading.write( p, model, ', 'this.options.reading.write( p, undefined, ', /one paragraph/ ],
 	[ 'body', 'brain/Reading.ts', '{ [ t.say( \'ask.plan\' ) ]: p.mind.plan || t.say( \'empty\' ),', '{ [ t.say( \'ask.plan\' ) ]: t.say( \'empty\' ),', /plan word for word/ ],
 	[ 'body', 'brain/Reading.ts', 'instructions: t.say( \'ask.next\' )', 'instructions: `${ p.self.name } ${ t.say( \'ask.next\' ) }`', /nothing before or after/ ],
 	[ 'body', 'brain/Reading.ts', '( name ) => [ name, null ]', '( name ) => [ name, name ]', /no option has a note/ ],
@@ -208,18 +208,18 @@ const FAULTS = [
 	[ 'telling', 'brain/Remembering.ts', '...flow.values(), items: this.t.some( items )', '...flow.values(), items: Object.keys( items ).map( ( item ) => this.t.counted( item, 2 ) ).join( \'\' )', /with its numbers/ ],
 	[ 'telling', 'brain/Reading.ts', 'this.frozen = e.names ?? {};', 'this.frozen = undefined;', /reads the same once the site/ ],
 	[ 'telling', 'sim/Sim.ts', '		if ( names ) event.names = names;\n', '', /brought to a site in sight/ ],
-	[ 'telling', 'brain/Reading.ts', 'speak: tool( say( \'speak\' ), {', 'speak: tool( `${ say( \'speak\' ) }${ t.p.self.name }`, {', /tools are the same/ ],
+	[ 'telling', 'brain/Reading.ts', 'speak = tool( say( \'speak\' ), {', 'speak = tool( `${ say( \'speak\' ) }${ t.p.self.name }`, {', /tools are the same/ ],
 	[ 'telling', 'brain/Reading.ts', 'this.say( \'self.age\', { age: self.age } )', 'this.say( \'self.age\', { age: 1 } )', /his age is told/ ],
 	[ 'asking', 'brain/Brain.ts', 'return id === THINK ? { mind: \'think\' } : id === GO_ON', 'return id === GO_ON', /thinking chosen/ ],
 	[ 'asking', 'brain/Brain.ts', 'this.failures.delete( model );', '', /forgiven/ ],
-	[ 'keys', 'brain/Reading.ts', 'speak: tool( say( \'speak\' ), {', 'speak: tool( t.now(), {', /begins the same/ ],
-	[ 'keys', 'brain/Models.ts', 'kept.length - 1 - LOOK_BACK, ', '', /marked to be kept/ ],
-	[ 'keys', 'brain/Models.ts', '...settled.map( ( blocks ) => blocks - 1 ), ', '', /no day rewrites is marked/ ],
+	[ 'keys', 'brain/Reading.ts', 'speak = tool( say( \'speak\' ), {', 'speak = tool( t.now(), {', /begins the same/ ],
+	[ 'keys', 'brain/Models.ts', '[ kept.length - 1 - LOOK_BACK ]', '[]', /marked to be kept/ ],
+	[ 'keys', 'brain/Models.ts', 'settled.map( ( blocks ) => blocks - 1 )', '[]', /no day rewrites is marked/ ],
 	[ 'keys', 'brain/Reading.ts', 'settled: [ before( p.time.day - 2 ), before( p.time.day - 1 ) ]', 'settled: [ before( p.time.day - 1 ), before( p.time.day ) ]', /reads as it did then/ ],
 	[ 'keys', 'brain/Models.ts', 'content, ...marked.has( i ) && KEPT', 'content', /marked to be kept/ ],
 	[ 'keys', 'brain/Models.ts', 'IN_BLOCKS: readonly Vendor[] = [ \'anthropic\' ]', 'IN_BLOCKS: readonly Vendor[] = []', /the vendor that has to be told/ ],
 	[ 'keys', 'brain/Models.ts', 'IN_BLOCKS: readonly Vendor[] = [ \'anthropic\' ]', 'IN_BLOCKS: readonly Vendor[] = [ \'anthropic\', \'deepseek\' ]', /the system\'s words/ ],
-	[ 'keys', 'brain/Models.ts', 'instructions: first, messages: [ { role: \'user\', content: prompt } ],', 'messages: [ { role: \'user\', content: kept.join( \'\' ) + prompt } ],', /the system\'s words/ ],
+	[ 'keys', 'brain/Models.ts', 'instructions: first, messages: [ { role: \'user\', content: parts.length > 0 ? parts.map( ( text, i ) => ( { type: \'text\' as const, text, ...i >= parts.length - 2 && KEPT } ) ) : prompt } ],', 'messages: [ { role: \'user\', content: kept.join( \'\' ) + prompt } ],', /the system\'s words/ ],
 	[ 'keys', 'brain/Models.ts', ': kept.length > 0 ? [ { role: \'system\' as const, content: kept.join( \'\' ) } ] : [];', ': [ { role: \'system\' as const, content: kept.join( \'\' ) } ];', /the user\'s alone/ ],
 	[ 'keys', 'brain/Models.ts', ', baseURL: ADDRESSES.anthropic', '', /a key goes to elsewhere/ ],
 	[ 'keys', 'brain/Models.ts', '{ thinking: { type: \'enabled\' as const } }', '{ thinking: { type: \'disabled\' as const } }', /asked to think/ ],
@@ -1419,7 +1419,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 			};
 			play( 'a', '--agent', join( ROOT, 'tools/game/scripted-brain.mjs' ), '--latency', 'real' );
 			const answers = readFileSync( join( dir, 'a/answers.jsonl' ), 'utf8' ).trim().split( '\n' ).map( ( l ) => JSON.parse( l ) );
-			for ( const line of [ 'choice', 'mind', 'retell' ] ) assert.ok( answers.some( ( x ) => x.line === line && x.landed !== null ), `a question of each line is asked and answered (${ line })` );
+			for ( const line of [ 'choice', 'mind', 'retell', 'talk' ] ) assert.ok( answers.some( ( x ) => x.line === line && x.landed !== null ), `a question of each line is asked and answered (${ line })` );
 			for ( const x of answers ) if ( x.landed !== null ) assert.ok( x.details.read && x.details.said && x.details.cost > 0, 'each with what was read, what was answered and what it cost' );
 			assert.match( play( 'b', '--replay', join( dir, 'a/answers.jsonl' ) ), /asked every question as it was recorded/ );
 			for ( const file of [ 'timeline.json', 'record.json', 'answers.jsonl' ] ) assert.equal( readFileSync( join( dir, 'b', file ), 'utf8' ), readFileSync( join( dir, 'a', file ), 'utf8' ), `the replay writes the same ${ file }` );

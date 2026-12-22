@@ -138,12 +138,21 @@ export class Remembering {
 
 	/** the days grown old as he retold them, and what he remembers since, a line each: what he had
 	 * read when he last thought (`memory`, with the day each line tells of: `days`), and what came
-	 * since (`news`: told once all that stands before it on the page is) */
-	remembered(): { earlier: string; memory: string[]; days: number[]; news: () => string[] } {
+	 * since (`news`: told once all that stands before it on the page is), the last `inTalk` of what he
+	 * remembers in any case, his own words that began the talk among them */
+	remembered( inTalk = 0 ): { earlier: string; memory: string[]; days: number[]; news: () => string[] } {
 
 		const chapters = this.chapters(), last = chapters.at( - 1 )!, text = ( of: readonly Line[] ) => of.map( ( line ) => this.read( line ) );
-		const memory = [ ...chapters.slice( 0, - 1 ).flatMap( ( c ) => this.linesOf( c ) ), ...this.lines( last.own ) ];
-		return { earlier: this.earlier(), memory: text( memory ), days: memory.map( ( line ) => this.t.timeAt( line.tick ).day ), news: () => text( this.lines( last.rest ) ) };
+		const from = this.recent.length - inTalk, memory = [ ...chapters.slice( 0, - 1 ).flatMap( ( c ) => this.linesOf( c ) ), ...this.lines( last.own.filter( ( i ) => i < from ) ) ];
+		return { earlier: this.earlier(), memory: text( memory ), days: memory.map( ( line ) => this.t.timeAt( line.tick ).day ), news: () => text( this.lines( [ ...last.own.filter( ( i ) => i >= from ), ...last.rest ].sort( ( a, b ) => a - b ) ) ) };
+
+	}
+
+	/** the last `n` things that happened to him, a line each or several together: what has come in a
+	 * talk since he was last asked in it */
+	latest( n: number ): string[] {
+
+		return this.lines( this.recent.map( ( _, i ) => i ).slice( this.recent.length - n ) ).map( ( line ) => this.read( line ) );
 
 	}
 
@@ -523,6 +532,7 @@ export class Remembering {
 
 			case 'said': return this.spoken( e );
 			case 'unsaid': return t.say( `said.unsaid.${ e.to.length > 1 ? 'many' : this.p.people[ e.to[ 0 ] ]?.sex ?? 'called' }`, { names: this.names( e.to, e.called ), words: e.words } );
+			case 'left': return t.say( 'happened.left', { who: t.person( e.who ) } );
 			case 'state': return t.say( `state.${ e.state }.${ e.on ? 'on' : 'off' }` );
 			case 'landed': return e.who === me ? '' : t.say( 'happened.landed', { who: t.person( e.who ) } );
 			case 'returned': return t.say( 'happened.back', { who: t.person( e.who ) } );
