@@ -59,7 +59,6 @@ export interface FireLook {
 	light: number;
 }
 
-/** A volume's lattice. */
 export interface FireLattice {
 	/** a voxel's edge (m) */
 	cell: number;
@@ -105,7 +104,6 @@ export function parseFire( buffer: ArrayBuffer ): { header: FireHeader; flame: U
 
 }
 
-/** The asset's bytes from its header and voxels. */
 export function encodeFire( header: FireHeader, voxels: Uint8Array ): Uint8Array {
 
 	const json = new TextEncoder().encode( JSON.stringify( header ) );
@@ -170,7 +168,6 @@ function blackbodyRGB( kelvin: number ): [ number, number, number ] {
 
 }
 
-/** Entries of the blackbody table. */
 export const BLACKBODY_SIZE = 256;
 /** The blackbody's temperature at no heat (K). */
 const COLD = 800;
