@@ -1,7 +1,5 @@
 // The reef: the island's platform of rock under the sea and the sand in its lows.
 //
-// It is one function of the point, read by the terrain (Terrain.ts).
-//
 // The island stands on a platform of reef rock that runs all the way round it. The platform is
 // drawn as a reef grows: in zones from the shore to the open sea, each at its own depth.
 // - Behind the shore's first metres lies the moat: a floor of sand a few metres down, the deepest
@@ -12,16 +10,13 @@
 // - Past the crest the fore reef falls away, cut into spurs and grooves that run down the slope, to
 //   a terrace some metres down; from the terrace's edge the bed falls to the deep floor
 //   (Terrain.ts).
-// Two layers make all of it, as on the land: the rock, and the sand that lies in the rock's lows.
-// The rock's tops reach an envelope, the depth a reef grows up to in that zone, and between its
-// masses the rock is low; the sand's level is a smooth field that lies under the tops and over the
-// lows. So a pool of sand has the outline the rock's own relief gives it, and the share of the
-// floor that is rock is the share of a noise over a threshold (`cover`), which changes by zone and
-// round the island: much rock and a whole crest on the swell's side, more sand and a broken crest
-// in the lee.
-// Passes cut the platform from the moat out to the sea, where a noise of the direction from the
-// world's centre crosses zero: channels of sand that deepen seaward. A few holes, metres deeper
-// than the floor round them, lie in the flat.
+// Two layers make all of it, as on the land: the rock, whose tops reach an envelope, the depth a reef
+// grows up to in that zone, and the sand, a smooth field that lies under the tops and over the rock's
+// lows. So a pool of sand has the outline the rock's own relief gives it, and the share of the floor
+// that is rock is the share of a noise over a threshold (`cover`), which changes by zone and round the
+// island: much rock and a whole crest on the swell's side, more sand and a broken crest in the lee.
+// Passes, channels of sand that deepen seaward, cut the platform from the moat out to the sea. A few
+// holes, metres deeper than the floor round them, lie in the flat.
 //
 // A point's distance inside the reef's outline (`inside`) is an estimate from how far the rock
 // stands over the sand there: right in sign, and about right in metres near the outline.
@@ -75,13 +70,13 @@ const MASS = { size: 24, warp: 22, warpReach: 6, fine: 0.14, fineSize: 5, patch:
 // at its line and its fall per unit of that noise away from it, and the band of the way in that
 // carries it (none, whole, whole, none).
 const NET = { size: 30, peak: 0.35, fall: 2.5, band: [ 0.2, 0.35, 0.65, 0.85 ] } as const;
-// The passes: channels of sand from the moat out to the sea. They lie where a noise of the
-// direction from the world's centre crosses zero (`turns`: the radius of the circle the directions
-// draw in the noise, so as many passes to a small island as to a large one), bent by a noise of
-// the place (how far it moves the place and its size, R); their width (R) at the width noise's two ends and that
-// noise's size (R); the step (m) the noise's slope is taken over, the distance from a pass's side
-// (m) over which the reef comes back and a noise's reach and size (m) that make that side ragged, how much deeper than the moat a pass is at the crest's line
-// (m), and how far under the bed the rock lies in one (m).
+// The passes lie where a noise of the direction from the world's centre crosses zero (`turns`: the radius
+// of the circle the directions draw in the noise, so as many passes to a small island as to a large
+// one), bent by a noise of the place (how far it moves the place and its size, R); their width (R) at the
+// width noise's two ends and that noise's size (R); the step (m) the noise's slope is taken over, the
+// distance from a pass's side (m) over which the reef comes back and a noise's reach and size (m) that
+// make that side ragged, how much deeper than the moat a pass is at the crest's line (m), and how far
+// under the bed the rock lies in one (m).
 const CHANNEL = { turns: 0.55, wind: 0.25, windSize: 0.6, width: [ 0.1, 0.3 ], widthSize: 0.8, step: 0.6, bank: 6, ragged: 4, raggedSize: 8, deeper: 1.2, bury: 2 } as const;
 // The holes: their noise's size (R) and the window of it they fill, their depth under the sand
 // round them (m), and the band of the way in that has them (none, whole, whole, none).
@@ -100,7 +95,6 @@ const RIM = 1.6;
 // The masses' noise at which a share of the floor lies over it: the share, then the noise's value.
 const LEVELS = [ [ 0, 0.5 ], [ 0.1, 0.2 ], [ 0.25, 0.11 ], [ 0.5, 0 ], [ 0.75, - 0.11 ], [ 0.9, - 0.2 ], [ 1, - 0.5 ] ] as const;
 
-/** The least `inside` reads far from the reef (m). */
 export const REEF_LIMIT = LIMIT;
 /** The terrace's middle depth (m): the bed's depth where the fall to the deep floor begins. */
 export const REEF_TERRACE = 0.5 * ( FORE.terrace[ 0 ] + FORE.terrace[ 1 ] );
@@ -128,7 +122,6 @@ function threshold( cover: number ): number {
 
 }
 
-// The passes' noise at a point: of the direction from the world's centre, bent by the place.
 function pass( x: number, z: number, ox: number, oz: number, R: number ): number {
 
 	// (the place is moved before its direction is taken, so a pass bends on its way out and the
@@ -139,7 +132,6 @@ function pass( x: number, z: number, ox: number, oz: number, R: number ): number
 
 }
 
-/** The reef's plan at a point, for the terrain. */
 export interface ReefPlan {
 	inside: number; // how far inside the reef's outline the point lies (m; negative outside, -REEF_LIMIT far from it)
 	rock: number; // the reef's rock there (m above the sea's level)
@@ -153,9 +145,8 @@ export const reefPlan = (): ReefPlan => ( { inside: - LIMIT, rock: 0, sand: 0, p
 /**
  * The reef's plan at ( x, z ) into `out`. `ox`, `oz` are the world's noise offsets; `d` the land's
  * distance (m); `q` the terrain's seaward coordinate and `crestAt` its value at the crest (m);
- * `facing` how far round to the island's swell side the point lies (0 .. 1); `lagoon` a
- * lagoon's share (0 .. 1); ( nx, nz ) the way out to sea (a unit vector); `R` the
- * island's radius (m).
+ * `facing` how far round to the island's swell side the point lies (0 .. 1); `lagoon` a lagoon's share
+ * (0 .. 1); ( nx, nz ) the way out to sea (a unit vector); `R` the island's radius (m).
  */
 export function planReef( x: number, z: number, ox: number, oz: number, d: number, q: number, crestAt: number, facing: number, lagoon: number, nx: number, nz: number, R: number, out: ReefPlan ): ReefPlan {
 
