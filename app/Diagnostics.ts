@@ -6,7 +6,7 @@
 // mode), and in `window.__PONLAI__` the island's handles for the capture and profiling tools and
 // the console. Both exist only on the dev server or with `?debug` / `?profile`.
 import { renderEvent, type RenderParts, type SceneHandlesContent } from '../packages/render/index.ts';
-import { soilUniforms, setGroundGain, MEADOW_EXTENT, swardField, type IslandParts } from '../packages/island/index.ts';
+import { soilUniforms, setGroundGain, MEADOW_EXTENT, swardField, type DrawnThing, type IslandParts } from '../packages/island/index.ts';
 import { recordedPlacement } from '../packages/island/land.ts';
 import type { PageParts } from './Page.ts';
 
@@ -55,6 +55,9 @@ export function islandHandles( render: RenderParts, island: IslandParts, page: P
 					return { data: image.data, size: image.width, extent: MEADOW_EXTENT };
 
 				},
+				// a thing of the island built again from its edited module's exports (tools/kit/look-page.mjs
+				// `rebuild`, by the configuration's rule)
+				rebuildThing: ( exports: Record<string, DrawnThing> ) => island.rebuildThing( Object.values( exports ).find( ( thing ) => 'build' in thing )! ),
 				// where the bamboo's culms stand on the current land ( x, z, ... flat), for tools that keep a
 				// view clear of the groves
 				bambooSites: () => {

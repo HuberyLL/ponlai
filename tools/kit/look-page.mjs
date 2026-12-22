@@ -270,6 +270,27 @@ export class LookPage {
 
 	}
 
+	/** Has the loaded page take the edit of `files` (proven served) without a reload, by the
+	 * configuration's rule; false when the rule does not cover them all. */
+	async rebuild( files ) {
+
+		const rule = PROJECT.rebuild, names = files.map( ( file ) => this.sources.name( file ) );
+		if ( ! rule || ! names.every( ( name ) => rule.file.test( name ) ) ) return false;
+		await this.slot();
+		this.sources.mark();
+		// (one that fails leaves the page to a fresh load)
+		this.loaded = false;
+		// (the server names the edited files anew in what imports them; the module itself is asked for anew here)
+		await this.page.evaluate( async ( { modules, handle, call, stamp } ) => {
+
+			for ( const module of modules ) window[ handle ][ call ]( await import( `/${ module }?t=${ stamp }` ) );
+
+		}, { modules: [ ...new Set( names.map( ( name ) => name.replace( rule.file, rule.module ) ) ) ], handle: PAGE.handle, call: rule.call, stamp: Date.now() } );
+		this.loaded = true;
+		return true;
+
+	}
+
 	/** Moves the loaded page to `query` by the exact scene jump and runs the view's `js`. */
 	async jump( query, js ) {
 

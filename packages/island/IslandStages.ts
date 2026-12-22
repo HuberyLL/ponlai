@@ -72,7 +72,7 @@ import { Herb, HERB_SPECIES, herbKind } from './world/Herbs.ts';
 import { Shrub, shrubKinds } from './world/Shrub.ts';
 import { atFullUnderstory, setUnderstoryDensity } from './world/Understory.ts';
 import { Pine, PINE_BARK, pineAtlas, pineKinds } from './world/Pine.ts';
-import { DRAWN, type BuiltThing } from './things/Drawn.ts';
+import { DRAWN, type BuiltThing, type DrawnThing } from './things/Drawn.ts';
 import type { ThingSites } from './things/Placed.ts';
 import { loadBambooLook, setGroveLand, setPlants } from './world/BambooGroves.ts';
 import { singleLeaf, leafAtlas as bambooAtlas } from './world/BambooMaterials.ts';
@@ -139,6 +139,11 @@ export interface IslandParts {
 	pines: Pine;
 	/** the things built (things/Drawn.ts), by their names */
 	things: Partial<Record<string, BuiltThing>>;
+	/** Builds a thing again from its module as edited, in the place of the one that stands (for
+	 * tuning on an open page: tools/kit/look.mjs). For an edit of its materials: what was read from
+	 * its shape as it was placed (the sun's caster box, the rain's bake) stays, and so do the old
+	 * one's buffers, until the page is loaded again. */
+	rebuildThing: ( thing: DrawnThing ) => void;
 	shrubs: Shrub;
 	/** the plant bed, on a page with `plantBed` (world/PlantBed.ts) */
 	plantBed: PlantBed | null;
@@ -630,6 +635,14 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 
 	}
 	island.things = things;
+	// (the prepasses follow what is under a kind's root, so the roots stay and what they hold is changed)
+	island.rebuildThing = ( thing ) => {
+
+		const { name } = thing.placed, { kinds } = thing.build( thingSites[ name ]!, { shared, renderer } );
+		things[ name ]!.kinds.forEach( ( { root }, k ) => root.clear().add( ...kinds[ k ].root.children ) );
+		render.invalidateSunShadow();
+
+	};
 	// the birds keep clear of the crowns that stand over the land: the bamboo's, the pines' and the
 	// things' (the broadleaf trees are parked, and the lower kinds stand under a flight's clearance)
 	island.birds?.standOver( plantStands( bamboo.sites().culms, pineSites, thingSites ) );

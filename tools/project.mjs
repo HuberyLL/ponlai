@@ -121,6 +121,11 @@ export default Object.freeze( {
 	// null: every option is a load-time one, a page per distinct query
 	sceneOptions: 'app/Scene.ts',
 
+	// what an open page takes without a reload (tools/kit/look-page.mjs `rebuild`): an edit of a file
+	// that `file` matches has the page load `module` anew and hand its exports to the handle's
+	// function `call`; null: every edit reloads
+	rebuild: Object.freeze( { file: /^packages\/island\/things\/([^/]+)\/Materials\.ts$/, module: 'packages/island/things/$1/Draw.ts', call: 'rebuildThing' } ),
+
 	// the module whose installScript() gives an eval's `pipelines` (tools/kit/page-eval.mjs)
 	pipelines: 'tools/render/pipeline-trace.mjs',
 

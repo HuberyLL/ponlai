@@ -9,7 +9,9 @@ import { palmDrawn } from './palm/Draw.ts';
 // stage (IslandStages.ts `createVegetation`) builds every thing of `DRAWN` at its sites, registers
 // its kinds with the render pipeline (render/vegetation/Registry.ts) and keeps what was built by the
 // thing's name, where the resources' amounts (world/ResourceView.ts) and the pointer
-// (world/ResourceHighlight.ts) find it.
+// (world/ResourceHighlight.ts) find it. A thing's materials are its folder's Materials.ts: an edit
+// of that file alone is taken by an open page, which builds the thing again (`rebuildThing`,
+// IslandStages.ts), so the look bench shows it without a reload (tools/kit/look.mjs).
 
 /** What a thing is built with. */
 export interface ThingScene { shared: Shared; renderer: THREE.WebGPURenderer }
@@ -19,7 +21,7 @@ export interface BuiltThing {
 	/** its instances, in its sites' order */
 	plants: PlantInstances;
 	/** what the render pipeline draws, in this order */
-	kinds: VegetationKind[];
+	kinds: ( VegetationKind & { root: THREE.Object3D } )[];
 	/** for a resource, its crown as the pointer meets it: at shares of the stem's height, how far it
 	 * reaches out from the axis, a share of the plant's reach (world/ResourceHighlight.ts) */
 	outline?: Outline;
