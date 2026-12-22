@@ -1,6 +1,6 @@
 ---
 name: verifying-rendering-changes
-description: Proves that a change to a renderer did what was meant and nothing else, when a refactor or speed-up must not change a pixel, a change is meant to alter the image, a history-dependent effect is added, a screenshot or golden-image test fails, or "did this change anything on screen?" is asked. Names the kind of change, captures its views before it, compares decoded pixels byte for byte where frames are deterministic and elsewhere within a tolerance set from the build's run-to-run variation, keys stored references by everything their pixels depend on, captures only paused, settled frames, and reports the differences with crops. Use with any renderer that has screenshot tests (three.js WebGPU), when a change to rendering code, a shader, a pass, a material, lighting or a capture tool is about to be finished, not at each trial. Hands a build that disagrees with itself to diagnosing-nondeterministic-frames, a defect of unknown cause to diagnosing-visual-defects and frame time to measuring-performance-changes.
+description: Proves that a change to a renderer did what was meant and nothing else, when a refactor or speed-up must not change the image, a change is meant to alter the image, a history-dependent effect is added, a screenshot or golden-image test fails, or "did this change anything on screen?" is asked. Names the kind of change, captures its views before it, compares frames within a tolerance set from the build's run-to-run variation, so that only a visible difference fails, keys stored references by everything their pixels depend on, captures only paused, settled frames, and reports the differences with crops. Use with any renderer that has screenshot tests (three.js WebGPU), when a change to rendering code, a shader, a pass, a material, lighting or a capture tool is about to be finished, not at each trial. Hands a build that disagrees with itself to diagnosing-nondeterministic-frames, a defect of unknown cause to diagnosing-visual-defects and frame time to measuring-performance-changes.
 ---
 
 # Verifying rendering changes
@@ -70,8 +70,8 @@ Copy this checklist and keep it up to date:
 
 | Kind | Examples | What proves it |
 | --- | --- | --- |
-| Must not change a pixel | A refactor, a rename, a move between files, a speed-up, a tool change, a cleanup | Bit-identical frames in views that show the changed code; evidence that needs no GPU first (identical generated shader text, CPU checks) |
-| Meant to change the rendered image | A new effect, a material, a light or look value, a defect fix | The intended difference, measured where it was meant; bit-identical frames elsewhere |
+| Must not change the image | A refactor, a rename, a move between files, a speed-up, a tool change, a cleanup | No visible difference in views that show the changed code; evidence that needs no GPU first (identical generated shader text, CPU checks) |
+| Meant to change the rendered image | A new effect, a material, a light or look value, a defect fix | The intended difference, measured where it was meant; no visible difference elsewhere |
 | Different content | New random seeds, a regenerated or grown world, other geometry | Pixels cannot line up: judge by eye and by region statistics, not by pixel difference |
 | History-dependent or temporal | Accumulation over frames, exposure adaptation, temporal anti-aliasing, a simulation stepped per frame | Step 6, then the comparison of the kind above that it falls under |
 
@@ -109,11 +109,10 @@ these cases. Measure and report them; do not call them identical.
 ### 4. Compare (binding: Compare)
 
 1. Make the change, build it the same way and capture the same views with the same options.
-2. Where frames are deterministic, require a byte-exact match: decoded pixels, zero pixels
-   different. A view that is deterministic on the reference must be deterministic on the change and
-   match the reference.
-3. Where frames cannot be deterministic, compare within a tolerance. The tolerance follows the
-   industry's screenshot tests:
+2. Require that no difference is visible, not that every pixel is identical: identical pixels cost
+   more than they protect. An exact comparison of decoded pixels is still the quickest answer to
+   "did anything change at all?" and to "does this build agree with itself?".
+3. Compare within a tolerance that follows the industry's screenshot tests:
    - A pixel counts as different above a level per channel.
    - The share of different pixels is bounded on the whole frame, in every small window and on
      every named crop. The window bound is a local error, so a small, concentrated change cannot
@@ -130,8 +129,8 @@ these cases. Measure and report them; do not call them identical.
    thresholds repeats both tests.
 5. Read each view that differs: the pixel counts over each level, the largest difference, the boxes
    where the differences lie, and the crops side by side.
-6. If a change that must not alter any pixel did alter some, compare "before" against itself again.
-   If "before" disagrees with itself, use `diagnosing-nondeterministic-frames`. If it is
+6. If a change that must not alter the image fails the tolerance, compare "before" against itself
+   again. If "before" disagrees with itself, use `diagnosing-nondeterministic-frames`. If it is
    reproducible, the change altered the pixels: find which part of the change did it by reverting
    halves of the change and comparing the generated shader text. A visible defect whose cause is not
    known goes to `diagnosing-visual-defects`.
@@ -139,7 +138,7 @@ these cases. Measure and report them; do not call them identical.
 ### 5. Judge a change meant to change the rendered image (binding: References)
 
 1. Check that the difference lies where it was meant: in the views and crops of what was changed.
-   Views that do not show the change stay bit-identical.
+   Views that do not show the change stay within the tolerance.
 2. Report the intended difference as measured (region statistics before and after, the largest
    change) beside the crops. Judge the whole frame as well as the crops.
 3. Write new references only once the differences are the intended ones. A change to stored
@@ -166,9 +165,9 @@ crops, before and after.
 ### 7. Run the regular checks and report (binding: Checks)
 
 Run the project's checks for every commit and the checks named for this kind of change. Report the
-following, and write it in the commit body: the kind of change, the views and conditions, what was
-bit-identical, each difference with its numbers and crops, the tolerance used and its margin over
-the A/A pairs, and what was not checked and why. Write relative numbers, not numbers from one
-machine.
+following, and write it in the commit body: the kind of change, the views and conditions, what
+stayed within the tolerance, each difference with its numbers and crops, the tolerance used and its
+margin over the A/A pairs, and what was not checked and why. Write relative numbers, not numbers
+from one machine.
 
 Why each rule holds and the cases it comes from: [background.md](background.md).

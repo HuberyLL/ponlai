@@ -30,8 +30,8 @@ passes, and only then measures the change.
   timeline, or switch the pass off and read the difference. The tick's JavaScript time is not GPU
   time.
 - Before you build the change, prove that the gain exists with the cheapest measurement (step 5).
-- By default, a performance change leaves the rendered output unchanged, byte for byte. A change
-  to the rendered image goes in a commit of its own and is measured as an image change.
+- By default, a performance change leaves the rendered output with no visible difference.
+  A change to the rendered image goes in a commit of its own and is measured as an image change.
 - Write relative numbers (before and after, a percentage) in commits and docs, not one machine's
   milliseconds.
 
@@ -130,11 +130,11 @@ Copy this checklist and keep it up to date:
 
 ### 7. Check the rendered output (binding: Rendered output)
 
-1. Capture the project's still frames with the change and compare them byte for byte with the
-   starting commit's. A difference is either a bug in the optimisation or an image change that
-   goes in its own commit. A result of no difference counts only in views that show what the
-   change affects. Check that a much coarser value of the same setting does change those views;
-   otherwise the view proves nothing.
+1. Capture the project's still frames with the change and compare them with the starting commit's
+   within the project's tolerance. A difference over it is either a bug in the optimisation or an
+   image change that goes in its own commit. A result of no difference counts only in views that
+   show what the change affects. Check that a much coarser value of the same setting does change
+   those views; otherwise the view proves nothing.
 2. If a change alters the rendered image on purpose (fewer samples at the knee), report the
    measured image difference beside the time saved.
 

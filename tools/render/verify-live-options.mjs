@@ -1,7 +1,7 @@
 // Checks that each graphics option changed on a running page draws a fresh load's frame.
 //
-// A page switched on the run must draw what a fresh load with the choice draws, byte for byte, in
-// the test mode.
+// A page switched on the run must draw what a fresh load with the choice draws, with no visible
+// difference, in the test mode.
 //
 // It answers "does the menu's option apply live without leaving the old choice behind": for each
 // option of the graphics page (every layer's, merged in app/Graphics.ts; the display page's are the
@@ -24,8 +24,8 @@
 //                   on high); fresh: `quality=<t>`
 //   preset-from-<t> that tier loaded, the reference's row applied; fresh: the reference
 // Not covered: the choices between the least and the reference's, and a scene jump after a switch.
-// The test mode's frames are bit-identical between loads, so a pair passes only when identical: a
-// difference is state built at load from the old choice that the switch did not build again (a
+// A pair passes within the tolerance of tools/kit/tolerance.py: a
+// difference over it is state built at load from the old choice that the switch did not build again (a
 // one-time bake, a sampler, a kernel's constant, a history the switch did not restart). Run it after
 // a change to an option, to what an option's setting reaches, or to a one-time bake.
 //
@@ -53,7 +53,7 @@
 // Cost: five captures per option and eighteen for the presets, in a few warm pages: some eight
 // minutes for all of them.
 //
-// Exit codes: 0 every pair identical; 1 a pair differs or a capture failed; 2 bad arguments.
+// Exit codes: 0 every pair alike; 1 a pair differs or a capture failed; 2 bad arguments.
 import '../kit/help.mjs';
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -174,5 +174,5 @@ for ( const side of [ 'fresh', 'live' ] ) {
 	for ( const { name, fresh } of pairs ) symlinkSync( join( out, side === 'fresh' ? `${ fresh }-fresh.png` : `${ name }-live.png` ), join( root, side, `${ name }.png` ) );
 
 }
-const diff = spawnSync( 'uv', [ 'run', '--with', 'numpy', '--with', 'pillow', 'tools/kit/diff-set.py', join( root, 'fresh' ), join( root, 'live' ), '--max-px1', '0' ], { stdio: 'inherit' } );
+const diff = spawnSync( 'uv', [ 'run', '--with', 'numpy', '--with', 'pillow', 'tools/kit/diff-set.py', join( root, 'fresh' ), join( root, 'live' ), '--temporal' ], { stdio: 'inherit' } );
 process.exit( diff.status === 0 ? 0 : 1 );

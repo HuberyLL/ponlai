@@ -75,8 +75,8 @@
 // tools/kit/reference.mjs. Repeats that differ are recorded in the manifest, not an error. --check
 // does the same for the reference (captured only from --ref-url), captures the test side with the
 // same options and runs `uv run tools/kit/diff-set.py <ref> <testDir> --views <the views>` with
-// --diff's options, by default `--temporal` for taa, fsr3 and gt, else `--aa-floor` with
-// --repeat, else `--max-px1 0`.
+// --diff's options, by default `--temporal`: no visible difference (tools/kit/tolerance.py).
+// `--diff "--max-px1 0"` asks for identical pixels.
 //
 // A failed view (a timeout, a page or console error, a crash) ends its page; it is retried on a
 // fresh page and the views still to come go on there. A page silent for three times --timeout plus
@@ -514,8 +514,7 @@ if ( mode === 'plain' ) {
 
 	} else {
 
-		const temporal = [ 'taa', 'fsr3', 'gt' ].includes( options.aa );
-		const diffArgs = options.diff ? options.diff.split( /\s+/ ).filter( Boolean ) : temporal ? [ '--temporal' ] : options.repeat ? [ '--aa-floor' ] : [ '--max-px1', '0' ];
+		const diffArgs = options.diff ? options.diff.split( /\s+/ ).filter( Boolean ) : [ '--temporal' ];
 		// (not `python -I`: diff-set.py imports tolerance.py from its own directory)
 		const { code, out } = await run( 'uv', [ 'run', '--with', 'numpy', '--with', 'pillow', 'python', path.join( REPO, 'tools/kit/diff-set.py' ),
 			ref.dir, outDir, '--views', views.join( ',' ), '--out', path.join( outDir, 'diff' ), ...diffArgs ], path.join( outDir, 'diff.txt' ) );

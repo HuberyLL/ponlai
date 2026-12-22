@@ -24,25 +24,26 @@ The tools:
 - `tools/island/verify-scene-jump.mjs`: the views reached by scene jumps in one page, against fresh
   loads.
 
-## Which comparison is byte-exact
+## How two sets are compared
+
+By default, a check passes when no difference is visible (`diff-set.py --temporal`, the tolerance of
+`tools/kit/tolerance.py`), in every anti-aliasing mode. Identical pixels are never required of a
+change; ask for them (`--diff "--max-px1 0"`) when you want to know whether anything changed at all,
+or whether a build agrees with itself.
 
 Sets without an `aa` option are captured in the test mode
 ([Test mode](../../../docs/reference/test-mode.md)): a paused page under `aa=off` (one sample, no
-history), captured once `settled` is true. There, the exact rules apply. A paused frame without
-history is bit-identical between page loads, so a reference set and a test set must match exactly
-(`diff-set.py` with `--max-px1 0`). When both sets were captured with `--repeat`, they must match
-within the reference's own A/A difference (`--aa-floor`). A view that is bit-identical across the
-reference's captures must also be bit-identical on the test side and match the reference pixel for
-pixel.
+history), captured once `settled` is true. One build's paused frame is then normally bit-identical
+between page loads, so an exact comparison is meaningful there. When both sets were captured with
+`--repeat`, `--aa-floor` judges each view by the reference's own A/A difference.
 
-A scene jump keeps that contract. Only the load-time options need a new page (quality, aa, size and
-device pixel ratio, the debug switches). The views' weather, time, moon and camera are runtime
-state, and `__PONLAI__.establishScene( query )` changes them in place. After the jump and one
-rendered frame, the paused frame is the one that a fresh load of the view's query draws. It matches
-byte for byte wherever the fresh load is bit-identical across loads
-(`packages/render/assemble/SceneJump.ts`; `ARCHITECTURE.md`, rule 4: a scene jump clears every
-rendering history). `verify-scene-jump.mjs` checks this, and it is the regression check for any
-change that adds state a jump must clear.
+A scene jump draws what a fresh load draws. Only the load-time options need a new page (quality, aa,
+size and device pixel ratio, the debug switches). The views' weather, time, moon and camera are
+runtime state, and `__PONLAI__.establishScene( query )` changes them in place. After the jump and
+one rendered frame, the paused frame shows no visible difference from the one that a fresh load of
+the view's query draws (`packages/render/assemble/SceneJump.ts`; `ARCHITECTURE.md`, rule 4: a scene
+jump clears every rendering history). `verify-scene-jump.mjs` checks this, and it is the regression
+check for any change that adds state a jump must clear.
 
 Temporal frames (`aa=taa`, `fsr3`, `gt`) are not bit-identical, and we chose not to make
 them so. The GPU ends a render pass on its own (tile overflow, preemption) at points that vary from

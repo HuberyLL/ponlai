@@ -76,7 +76,7 @@ Facts to look up.
 - [URL options](reference/url-options.md): the app's URL options, debug views and console handles.
 - [Tools](reference/tools.md): the index of the tools in `tools/`, by the question each answers;
   each tool's manual is its header (`node <tool> --help`).
-- [Test mode](reference/test-mode.md): how a page is loaded so that its frames are bit-identical
+- [Test mode](reference/test-mode.md): how a page is loaded so that its frames are reproducible
   between runs, and the `settled` signal.
 - [GPU lock](reference/gpu-lock.md): the lock every tool that renders takes, long jobs and waiting,
   process priority and headed runs.
