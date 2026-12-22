@@ -103,11 +103,12 @@
 // GPU lock and browser: a headless browser in a persistent profile slot (with --headed, a
 // window). A paused capture takes the GPU lock shared (its pixels do not depend on what else
 // renders); a running one, or --exclusive, takes it alone, since its frame times are reported too
-// (docs/reference/gpu-lock.md). While the user plays, a running one shares it, and its JSON says
-// `besideGame`: its frame times mean nothing then. A load takes its slot only once the page has its world: until then
+// (docs/reference/gpu-lock.md). A load takes its slot only once the page has its world: until then
 // an init script holds the page's GPU device back, and the tool waits without a slot for
 // `window.__PONLAI_WORLD__.ready`, then takes the slot and opens the gate (a page without the marker
-// takes it when it asks for its device).
+// takes it when it asks for its device). While the user plays, a load takes its slot before all
+// that, so that one page starts at a time, and a running capture shares the lock: its JSON says
+// `besideGame`, since its frame times mean nothing then.
 //
 // Cost: a page load (seconds warm; a cold one generates the island and compiles every shader); a
 // paused capture takes about 5-7 s alone.
@@ -408,8 +409,11 @@ if ( ! worker ) {
 	try {
 
 		session.begin();
+		// (beside the user's game one page starts at a time, its world's generation included)
+		const early = playing();
+		if ( early ) await acquireGpuLock( `capture ${ name }`, { shared: sharedFor( query ) } );
 		await loadToWorld( session.page, url );
-		await acquireGpuLock( `capture ${ name }`, { shared: sharedFor( query ) } );
+		if ( ! early ) await acquireGpuLock( `capture ${ name }`, { shared: sharedFor( query ) } );
 		const shot = await captureView( session, { url, query, evals: [], steps: argEvals, readySteps: readyEvals, out: `${ captures }/${ name }`, mode: 'load' } );
 		console.log( report( shot ) );
 		if ( failed( shot.record ) ) process.exitCode = 1;
@@ -451,6 +455,9 @@ if ( ! worker ) {
 			const url = `${ baseUrl }?${ query }`;
 			const started = Date.now();
 			session.begin();
+			const lock = async () => lease > 0 ? await leaseGpuLock( `capture ${ key }`, { shared: sharedFor( query ), budget: lease } )
+				: { waitMs: await acquireGpuLock( `capture ${ key }`, { shared: sharedFor( query ) } ), kept: false };
+			const early = mode === 'load' && playing() ? await lock() : null;
 			let worldMs = 0;
 			if ( mode === 'load' ) {
 
@@ -468,8 +475,7 @@ if ( ! worker ) {
 				}
 
 			}
-			const { waitMs: lockMs, kept } = lease > 0 ? await leaseGpuLock( `capture ${ key }`, { shared: sharedFor( query ), budget: lease } )
-				: { waitMs: await acquireGpuLock( `capture ${ key }`, { shared: sharedFor( query ) } ), kept: false };
+			const { waitMs: lockMs, kept } = early ?? await lock();
 			// capture-set's watchdog counts from here, not from the view's hand-out
 			await send( { type: 'locked', key } );
 			let result;
