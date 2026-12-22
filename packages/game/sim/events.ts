@@ -108,7 +108,9 @@ export type SimEvent = Named & (
 		/** the tick it began at, and how many it took of what it handles (registry.ts ActivityDef
 		 * `handles`), wherever they went */
 		since: number;
-		got?: number }
+		got?: number;
+		/** the pile it took up things from or laid them on */
+		pile?: EntityId }
 	/** an islander's mind wrote today's plan (mind.ts `plan`), these words */
 	| { kind: 'planned'; tick: number; who: EntityId; text: string }
 	/** its mind changed what it wrote of itself (mind.ts): a sentence of how it sees itself added, put

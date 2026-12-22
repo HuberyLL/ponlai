@@ -236,10 +236,12 @@ register( { activities: [
 		content: ( { item } ) => `${ GROUND }:${ item }`,
 		list: ( p ) => [ ...new Set( here( p ).filter( ( s ) => s.kind === 'pile' ).flatMap( ( s ) => Object.keys( s.shows?.items as Record<string, number> ) ) ) ]
 			.filter( ( item ) => fits( p, item ) ).map( ( item ) => one( { place: GROUND, item }, { gives: item } ) ),
-		step: ( sim, body, { args: { item }, did } ) => {
+		step: ( sim, body, doing ) => {
 
+			const { args: { item }, did } = doing;
 			if ( did.take ) return DONE;
 			const pile = pileHere( sim, body, item ), n = pile ? Math.min( count( pile.items, item ), spare( sim, body, item ) ) : 0;
+			if ( pile ) doing.pile = pile.id;
 			return n > 0 ? doAt( 'take', pile!.id, { item, count: n } ) : failed( pile ? `cannot carry another ${ item }` : `the ${ item } on the ground is gone` );
 
 		},
@@ -303,6 +305,14 @@ register( { activities: [
 		id: 'unload', args: [ 'item' ],
 		content: () => SELF,
 		list: ( p ) => Object.keys( p.body.bag ).filter( ( item ) => carried( p, item ) > 0 ).map( ( item ) => one( { item } ) ),
-		step: ( _sim, body, { args: { item }, did } ) => did.put ? DONE : count( body.bag, item ) === 0 ? failed( `no ${ item } in the bag` ) : doAt( 'put', GROUND, { item, count: count( body.bag, item ) } ),
+		step: ( sim, body, doing ) => {
+
+			const { args: { item }, did } = doing;
+			if ( ! did.put ) return count( body.bag, item ) === 0 ? failed( `no ${ item } in the bag` ) : doAt( 'put', GROUND, { item, count: count( body.bag, item ) } );
+			const pile = nearestPiles( sim, item, body.pos )[ 0 ];
+			if ( pile ) doing.pile = pile.id;
+			return DONE;
+
+		},
 	},
 ] } );

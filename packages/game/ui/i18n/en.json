@@ -1304,6 +1304,12 @@
 			"goneHer": "I couldn't find her",
 			"unmarked": "the mark had been wiped off"
 		},
+		"again": {
+			"twice": "The same ones, twice.",
+			"twice_one": "The same one, twice.",
+			"times": "The same ones, {{times}} times.",
+			"times_one": "The same one, {{times}} times."
+		},
 		"saw": {
 			"fuel": "{{who}} put {{items}} on {{place}}.",
 			"deliver": "{{who}} carried {{items}} to {{place}}.",

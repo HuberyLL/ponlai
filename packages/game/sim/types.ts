@@ -106,6 +106,8 @@ export interface ActivityState {
 	misses: number;
 	/** the one of several it settled on (the shrub it picks from) */
 	target?: EntityId;
+	/** the pile it took up things from or laid them on (piles.ts), told with its end */
+	pile?: EntityId;
 	/** the pieces it has handled so far, where its kind counts them (registry.ts ActivityDef `handles`) */
 	got?: number;
 	/** what the bag held as it began, so its end tells what came and went (events.ts `finished`

@@ -20,6 +20,10 @@ import type { Telling } from './Reading.ts';
 // - One line, one stretch of the day. Things of the same kind done one after another in the same part
 //   of the day are one line, their numbers added up: three trips for branches are "I picked up 12
 //   branches". Something else in between (words, how he feels, what he sees) begins a new line.
+// - A number in a line is how many different things there were, never how often they changed hands
+//   (`Whereabouts`): six branches put down, picked up and put down again are six, and a line all of
+//   whose times were the same things says how many times. It holds for all that can come back: the
+//   ground, a store, somebody's hands; what another did is counted the same way.
 // - What he took and what he did with it are one line where it is the same things: "and carried them
 //   to the spot marked for the chest": all he took and nothing else, each thing after he had it. What
 //   he has left over, or had before, is told apart.
@@ -87,9 +91,17 @@ interface Line { what: string; tick: number; of: number[]; tied?: readonly numbe
 /** A line being made: what goes on it, and its words once nothing more does. */
 interface Draft { tick: number; of: number[]; words: () => string; tied?: readonly number[] }
 
-/** A thing of his own, done once or more (`e`: the first; `items`: what it moved in all; `left`:
- * how many of what he took from the land stayed lying there). */
-interface Deed { e: Finished; key: string; items: Items; left: number; seconds: number; times: number; tick: number; of: number[] }
+/** What a line counts: the different things it moved (`items`), over how many times, and whether each
+ * of those times it was the same ones (`same`). */
+interface Counted { items: Items; times: number; same: boolean }
+
+/** A thing of his own, done once or more (`e`: the first; `left`: how many of what he took from the
+ * land stayed lying there). */
+interface Deed extends Counted { e: Finished; key: string; left: number; seconds: number; tick: number; of: number[] }
+
+/** Deeds done one after another that may be one line (`moving`: taking and bringing, each time by
+ * itself in `trips`). */
+interface Group { moving: boolean; deeds: Deed[]; trips: Trip[] }
 
 const add = ( to: Items, items: Items, sign = 1 ): void => {
 
@@ -115,6 +127,67 @@ function isBrought( trips: readonly Trip[] ): boolean {
 
 	}
 	return total( held ) === 0;
+
+}
+
+/** Things somebody has had in hand, by where they are now and which lines counted them already.
+ * Things of a kind look alike, so of those at a place the ones a line counted before are taken for
+ * the ones it moves again: a line never says more than there can have been. */
+class Whereabouts {
+
+	private readonly at = new Map<string, { n: number; counted: Set<Counted> }[]>();
+
+	/** A line's things go from one place to another (undefined: from the land, or used up); the line
+	 * counts those it had not counted. `left`: how many of what it took from the land stayed lying
+	 * there, counted and in nobody's hands. */
+	move( line: Counted, items: Items, from: string | undefined, to: string | undefined, left = 0 ): void {
+
+		const first = line.times === 0;
+		let fresh = 0;
+		for ( const [ item, n ] of Object.entries( items ) ) for ( const lot of this.take( line, item, n, from ) ) {
+
+			if ( ! lot.counted.has( line ) ) {
+
+				lot.counted.add( line );
+				line.items[ item ] = ( line.items[ item ] ?? 0 ) + lot.n;
+				fresh += lot.n;
+
+			}
+			const moved = lot.n - ( from === undefined ? left : 0 );
+			if ( to !== undefined && moved > 0 ) this.lots( to, item ).push( { ...lot, n: moved } );
+
+		}
+		line.times ++;
+		if ( ! first && ( fresh > 0 || total( items ) !== total( line.items ) ) ) line.same = false;
+
+	}
+
+	private lots( place: string, item: string ) {
+
+		const key = `${ place } ${ item }`;
+		if ( ! this.at.has( key ) ) this.at.set( key, [] );
+		return this.at.get( key )!;
+
+	}
+
+	// so many of an item from a place: those the line counted first, then any others known to be there,
+	// then others nobody has told of
+	private take( line: Counted, item: string, n: number, from: string | undefined ) {
+
+		const out: { n: number; counted: Set<Counted> }[] = [], there = from === undefined ? [] : this.lots( from, item );
+		for ( const lot of [ ...there ].sort( ( a, b ) => Number( b.counted.has( line ) ) - Number( a.counted.has( line ) ) ) ) {
+
+			const taken = Math.min( n, lot.n );
+			if ( taken === 0 ) break;
+			lot.n -= taken;
+			n -= taken;
+			out.push( { n: taken, counted: new Set( lot.counted ) } );
+			if ( lot.n === 0 ) there.splice( there.indexOf( lot ), 1 );
+
+		}
+		return n > 0 ? [ ...out, { n, counted: new Set<Counted>() } ] : out;
+
+	}
 
 }
 
@@ -280,12 +353,12 @@ export class Remembering {
 	// things that happened, a line each or several together, in the order of the time they are told at
 	private lines( of: readonly number[] ): Line[] {
 
-		const me = this.p.self.id, drafts: Draft[] = [], flows = new Map<string, { items: Items; draft: Draft }>();
+		const me = this.p.self.id, drafts: Draft[] = [], flows = new Map<string, Counted & { draft: Draft }>(), things = new Whereabouts();
 		const told = of.map( ( i ) => ( { i, e: this.recent[ i ].event } ) ).map( ( { i, e } ) => ( { i, e, tick: e.kind === 'finished' && e.does === 'doze' && isDone( e ) ? e.since : e.tick } ) ).sort( ( a, b ) => a.tick - b.tick );
-		let run: Deed[] = [], stretch = '', met: { ids: string[]; draft: Draft } | null = null;
+		let run: Group[] = [], stretch = '', met: { ids: string[]; draft: Draft } | null = null;
 		const close = () => {
 
-			drafts.push( ...this.deeds( run ) );
+			drafts.push( ...run.flatMap( ( { deeds, trips } ) => this.together( deeds, trips ) ) );
 			run = [];
 
 		};
@@ -298,7 +371,7 @@ export class Remembering {
 				if ( now !== stretch ) close();
 				stretch = now;
 				met = null;
-				run.push( this.deed( e, tick, i ) );
+				this.done( run, this.deed( e, tick, i ), things );
 				continue;
 
 			}
@@ -306,18 +379,16 @@ export class Remembering {
 			if ( flow ) {
 
 				const key = `${ now } ${ flow.key }`, had = flows.get( key );
-				if ( had ) {
+				let line = had;
+				if ( line ) line.draft.of.push( i );
+				else {
 
-					add( had.items, flow.items );
-					had.draft.of.push( i );
-
-				} else {
-
-					const { items } = flow, draft: Draft = { tick, of: [ i ], words: () => this.t.as( e, () => this.t.say( flow.row, { ...flow.values(), items: this.t.some( items ) } ) ) };
-					flows.set( key, { items, draft } );
+					const one: Counted = { items: {}, times: 0, same: true }, draft: Draft = { tick, of: [ i ], words: () => this.again( this.t.as( e, () => this.t.say( flow.row, { ...flow.values(), items: this.t.some( one.items ) } ) ), one ) };
+					flows.set( key, line = Object.assign( one, { draft } ) );
 					drafts.push( draft );
 
 				}
+				things.move( line, flow.items, flow.from, flow.to );
 				continue;
 
 			}
@@ -351,12 +422,19 @@ export class Remembering {
 
 	}
 
+	// a line all of whose times were the same things says so, and how many times
+	private again( line: string, { items, times, same }: Counted ): string {
+
+		return times < 2 || ! same ? line : this.t.sentences( [ line, this.t.say( `again.${ times === 2 ? 'twice' : 'times' }`, { count: total( items ), times } ) ] );
+
+	}
+
 	// what another did with what is everyone's, or gave: whose and where it is one of, what it moved,
-	// and its sentence; null for anything else
-	private flow( e: SimEvent ): { key: string; row: string; items: Items; values: () => Record<string, string> } | null {
+	// from where to where, and its sentence; null for anything else
+	private flow( e: SimEvent ): { key: string; row: string; items: Items; from: string; to: string; values: () => Record<string, string> } | null {
 
 		const { t } = this, me = this.p.self.id;
-		if ( e.kind === 'gave' && e.who !== me ) return { key: `gave ${ e.who } ${ e.to }`, row: `saw.${ e.to === me ? 'given' : 'gave' }`, items: { [ e.item ]: e.count }, values: () => ( { who: t.person( e.who ), to: t.person( e.to ) } ) };
+		if ( e.kind === 'gave' && e.who !== me ) return { key: `gave ${ e.who } ${ e.to }`, row: `saw.${ e.to === me ? 'given' : 'gave' }`, items: { [ e.item ]: e.count }, from: e.who, to: e.to, values: () => ( { who: t.person( e.who ), to: t.person( e.to ) } ) };
 		if ( e.kind !== 'outcome' ) return null;
 		const { place, action } = e.call.args as { place: string; action: string }, moved = e.moved?.[ e.who ] ?? {}, put: Items = {}, took: Items = {};
 		add( put, moved, - 1 );
@@ -366,7 +444,7 @@ export class Remembering {
 		const kind = action === 'feed' ? 'fuel' : ! into ? 'withdraw' : e.names?.[ place ]?.site ? 'deliver' : 'deposit';
 		// (a site by the building it is at)
 		const where = kind === 'deliver' ? e.landmark : undefined;
-		return { key: `${ kind } ${ e.who } ${ t.as( e, () => t.thing( place ) ) }`, row: `saw.${ kind }${ where ? 'At' : '' }`, items, values: () => ( { who: t.person( e.who ), place: t.thing( place ), ...t.at( where ) } ) };
+		return { key: `${ kind } ${ e.who } ${ t.as( e, () => t.thing( place ) ) }`, row: `saw.${ kind }${ where ? 'At' : '' }`, items, from: into ? e.who : place, to: into ? place : e.who, values: () => ( { who: t.person( e.who ), place: t.thing( place ), ...t.at( where ) } ) };
 
 	}
 
@@ -405,35 +483,49 @@ export class Remembering {
 		// done; what is told with a landmark, with the same done at that one)
 		const landmark = asDone( e ) ? this.where( e ) : undefined;
 		const key = [ e.does, asDone( e ) ? 'done' : e.outcome, place, args.use ?? '', landmark ? `${ landmark.place } ${ landmark.close }` : '', ...asDone( e ) ? [] : [ args.item ?? '', this.why( e ) ?? '' ] ].join( '|' );
-		return { e, key, items, left, seconds: e.tick - e.since, times: 1, tick, of: [ i ] };
+		return { e, key, items, left, seconds: e.tick - e.since, times: 1, same: false, tick, of: [ i ] };
 
 	}
 
-	// what he did one after another, a line each or several together
-	private deeds( run: readonly Deed[] ): Draft[] {
+	// where a thing of his own took its things from and brought them to: his hands, the land (none), a
+	// pile (by its id; before that was kept, by its landmark), a store, a site, somebody; what he uses is gone
+	private way( e: Finished ): { from?: string; to?: string } {
 
-		const groups: { moving: boolean; deeds: Deed[]; trips: Trip[] }[] = [];
-		for ( const d of run ) {
+		const me = this.p.self.id, { does, args: { place } } = e, there = place === undefined || place === 'ground' ? e.pile ?? `ground ${ e.landmark?.place ?? '' }` : place;
+		return does === 'harvest' ? { to: me } : TAKES.has( does ) ? { from: there, to: me } : BRINGS.has( does ) ? { from: me, to: there } : { from: me };
 
-			const moving = isDone( d.e ) && ! this.isFelling( d.e ) && ( TAKES.has( d.e.does ) || BRINGS.has( d.e.does ) );
-			// (going over to someone is left out where what he did with them follows)
-			const before = groups.at( - 1 )?.deeds.at( - 1 );
-			if ( before?.e.does === 'approach' && isDone( before.e ) && asDone( d.e ) && d.e.does !== 'approach' && contentOf( d.e ) === contentOf( before.e ) ) groups.pop();
-			const group = groups.at( - 1 ), had = moving && group?.moving ? group.deeds.find( ( one ) => one.key === d.key ) : ! moving && group?.deeds.at( - 1 )?.key === d.key ? group.deeds.at( - 1 ) : undefined;
-			if ( moving && group?.moving ) group.trips.push( trip( d ) );
-			if ( had ) {
+	}
 
-				add( had.items, d.items );
-				had.left += d.left;
-				had.seconds += d.seconds;
-				had.times ++;
-				had.of.push( ...d.of );
+	// one more thing he did, after those of a run: with those it is one line with, or by itself
+	private done( run: Group[], d: Deed, things: Whereabouts ): void {
 
-			} else if ( moving && group?.moving ) group.deeds.push( d );
-			else groups.push( { moving, deeds: [ d ], trips: [ trip( d ) ] } );
+		const moving = isDone( d.e ) && ! this.isFelling( d.e ) && ( TAKES.has( d.e.does ) || BRINGS.has( d.e.does ) );
+		// (going over to someone is left out where what he did with them follows)
+		const before = run.at( - 1 )?.deeds.at( - 1 );
+		if ( before?.e.does === 'approach' && isDone( before.e ) && asDone( d.e ) && d.e.does !== 'approach' && contentOf( d.e ) === contentOf( before.e ) ) run.pop();
+		const group = run.at( - 1 ), had = moving && group?.moving ? group.deeds.find( ( one ) => one.key === d.key ) : ! moving && group?.deeds.at( - 1 )?.key === d.key ? group.deeds.at( - 1 ) : undefined;
+		if ( moving && group?.moving ) group.trips.push( trip( d ) );
+		if ( had ) {
+
+			had.left += d.left;
+			had.seconds += d.seconds;
+			had.of.push( ...d.of );
+
+		} else if ( moving && group?.moving ) group.deeds.push( d );
+		else run.push( { moving, deeds: [ d ], trips: [ trip( d ) ] } );
+		const { items } = d, { from, to } = this.way( d.e );
+		if ( ! moving ) {
+
+			// (what he used up is in his hands no more)
+			if ( isDone( d.e ) && d.e.does === 'consume' ) things.move( { items: {}, times: 0, same: true }, items, from, to );
+			if ( ! had ) return;
+			add( had.items, items );
+			had.times ++;
+			return;
 
 		}
-		return groups.flatMap( ( { deeds, trips } ) => this.together( deeds, trips ) );
+		if ( ! had ) Object.assign( d, { items: {}, times: 0, same: true } );
+		things.move( had ?? d, items, from, to, d.left );
 
 	}
 
@@ -441,12 +533,14 @@ export class Remembering {
 	private together( deeds: readonly Deed[], trips: readonly Trip[] ): Draft[] {
 
 		const { t } = this, takes = deeds.filter( ( d ) => TAKES.has( d.e.does ) ), brings = deeds.filter( ( d ) => BRINGS.has( d.e.does ) ), of = deeds.flatMap( ( d ) => d.of );
-		if ( takes.length > 0 && brings.length === 1 && isBrought( trips ) ) return [ {
+		// (the same things more than once over: only where it was so of all of it)
+		const once = deeds.reduce( ( n, d ) => n + total( d.items ), 0 ) === trips.reduce( ( n, one ) => n + total( one.items ), 0 ), over = deeds.every( ( d ) => d.same && d.times === deeds[ 0 ].times );
+		if ( takes.length > 0 && brings.length === 1 && ( once || over ) && isBrought( trips ) ) return [ {
 			tick: deeds[ 0 ].tick, of,
 			words: () => {
 
 				const named = new Set<string>();
-				return t.say( 'did.one', { step: t.join( 'did', [ ...takes.map( ( d ) => this.did( d, 'did', named ) ), this.did( brings[ 0 ], 'didThen', named ) ] ) } );
+				return this.again( t.say( 'did.one', { step: t.join( 'did', [ ...takes.map( ( d ) => this.did( d, 'did', named ) ), this.did( brings[ 0 ], 'didThen', named ) ] ) } ), brings[ 0 ] );
 
 			},
 		} ];
@@ -463,7 +557,7 @@ export class Remembering {
 	private sentence( d: Deed ): string {
 
 		const { t } = this, { e } = d;
-		if ( asDone( e ) ) return t.say( 'did.one', { step: t.join( 'did', [ this.did( d ), ...this.kept( d ) ] ) } );
+		if ( asDone( e ) ) return this.again( t.say( 'did.one', { step: t.join( 'did', [ this.did( d ), ...this.kept( d ) ] ) } ), d );
 		return t.as( e, () => {
 
 			if ( e.outcome === 'interrupted' ) return e.does === 'doze' ? t.say( 'half.sleep' ) : t.say( 'half.one', { doing: t.act( 'half', e.does, e.args ) } );

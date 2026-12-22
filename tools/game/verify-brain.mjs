@@ -209,7 +209,7 @@ const FAULTS = [
 	[ 'telling', 'brain/Reading.ts', 'return this.words.lookup( `item.${ item }`, item, { count: n } );', 'return this.words.lookup( `item.${ item }`, item, { count: 2 } );', /one of a thing is one/ ],
 	[ 'telling', 'brain/Reading.ts', 'does === \'withdraw\' || this.frozen ? 2 :', 'does === \'withdraw\' ? 1 :', /as many as he can/ ],
 	[ 'telling', 'brain/Reading.ts', 'same.indexOf( id ) + 1 : undefined', 'same.indexOf( id ) + 2 : undefined', /which of two of a kind/ ],
-	[ 'telling', 'brain/Remembering.ts', '...flow.values(), items: this.t.some( items )', '...flow.values(), items: Object.keys( items ).map( ( item ) => this.t.counted( item, 2 ) ).join( \'\' )', /with its numbers/ ],
+	[ 'telling', 'brain/Remembering.ts', '...flow.values(), items: this.t.some( one.items )', '...flow.values(), items: Object.keys( one.items ).map( ( item ) => this.t.counted( item, 2 ) ).join( \'\' )', /with its numbers/ ],
 	[ 'telling', 'brain/Reading.ts', 'this.frozen = e.names ?? {};', 'this.frozen = undefined;', /reads the same once the site/ ],
 	[ 'telling', 'sim/Sim.ts', '		if ( names ) event.names = names;\n', '', /brought to a site in sight/ ],
 	[ 'telling', 'brain/Reading.ts', 'speak: tool( say( \'speak\' ), {', 'speak: tool( `${ say( \'speak\' ) }${ t.p.self.name }`, {', /tools are the same/ ],

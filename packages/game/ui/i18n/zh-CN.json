@@ -1212,6 +1212,10 @@
 			"goneHer": "找不到她了",
 			"unmarked": "记号已经抹掉了"
 		},
+		"again": {
+			"twice": "同样的东西，来回两次。",
+			"times": "同样的东西，来回{{times}}次。"
+		},
 		"saw": {
 			"fuel": "{{who}}给{{place}}添了{{items}}。",
 			"deliver": "{{who}}把{{items}}搬到了{{place}}。",
