@@ -4,8 +4,8 @@
 // after a change", where a hand-placed box mixes sun and shade: final-pixel Oklab L, C and h per
 // view, per kind of surface and per kind of light, with the sky, the sea, the land's darkest 5 % and
 // any boxes. It prints what the frames hold and judges nothing: it knows no ranges. For the lighting
-// in scene units over the meadow's blades use tools/island/meadow-light.mjs; for the day as a whole,
-// tools/island/day-sweep.mjs (which runs this tool).
+// in scene units over the meadow's blades use tools/island/meadow-light.mjs. To cover
+// the day, give it a view per hour.
 //
 // Usage:
 //   node tools/island/region-colours.mjs capture <url> <dir> --views-file f.json [--pages normal,light,ambient,classes]

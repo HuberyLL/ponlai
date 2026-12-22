@@ -128,8 +128,6 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | Question | Tool |
 | --- | --- |
 | What colour a surface shows on screen, by surface kind and by lighting, before and after a change | `tools/island/region-colours.mjs` |
-| How the island's lighting, colour and exposure change through the day under each kept weather, and whether anything jumps at one hour | `tools/island/day-sweep.mjs` |
-| The day sweep's curves as plots | `tools/island/day-sweep-plot.py` |
 | Whether anything brightens as the sun goes down or comes up, and which of the dusk's shares (the weights of the night lighting layers, `DayCycle.ts`) causes it | `tools/island/dusk-grid.mjs` |
 | Where the slope of each night share may start and end, from a dusk grid | `tools/island/dusk-fit.mjs` |
 | How bright the meadow's sunlit blades are against bare ground, how many are lit and what colour the lawn shows; the land's ratio of key light to ambient light | `tools/island/meadow-light.mjs` |

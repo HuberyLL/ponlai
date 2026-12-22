@@ -34,8 +34,8 @@ Rules): keep them and the run's notes in the task's artifacts folder.
   `__PONLAI__.radiance` (`docs/reference/url-options.md`, The lighting layer and Radiance). From a
   probe, use `tools/kit/probe.mjs` with `P.radiance( ... )`.
 - To see how a quantity varies with the sun's elevation (for the form check), use
-  `tools/island/dusk-grid.mjs` through dusk and dawn, and `tools/island/day-sweep.mjs` over the
-  day.
+  `tools/island/dusk-grid.mjs` through dusk and dawn, and `tools/island/region-colours.mjs` with a
+  view per hour over the day.
 
 ## Parameters
 
@@ -54,10 +54,9 @@ Rules): keep them and the run's notes in the task's artifacts folder.
 
 ## Judge
 
-- This project has no single written acceptance threshold. Unless the task sets one, use the day
-  sweep's thresholds, which are about the smallest differences a viewer sees in a whole frame: a
-  third of a stop in luminance, and 0.03 in the Oklab (a, b) plane for colour, lightness aside
-  (`tools/island/day-sweep.mjs`, `--thr-stops`, `--thr-de`).
+- This project has no single written acceptance threshold. Unless the task sets one, use about
+  the smallest differences a viewer sees in a whole frame: a third of a stop in luminance, and 0.03
+  in the Oklab (a, b) plane for colour, lightness aside.
 - Measured ranges that the look already holds are in `docs/reference/look-values.md`. To check the
   clear day's ratio of key light to ambient light on the meadow, run
   `tools/island/meadow-light.mjs --expect`.

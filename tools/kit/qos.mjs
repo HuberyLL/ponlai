@@ -29,8 +29,8 @@
 //   capture-set's capture.mjs workers) and for the commands `gpu-lock.mjs run` and `job.mjs`
 //   start.
 // - The Python tools that do heavy work (tools/kit/clip-metrics.py and its worker processes,
-//   tools/kit/diff-set.py, tools/kit/img.py, tools/island/day-sweep-plot.py) re-execute themselves
-//   the same way with os.execv; a new one copies those few lines of diff-set.py.
+//   tools/kit/diff-set.py, tools/kit/img.py) re-execute themselves the same way with os.execv; a
+//   new one copies those few lines of diff-set.py.
 // - The CLI runs any command with the policy: `npm run build`, `typecheck` and `lint` start tsc,
 //   vite and eslint through it, and a one-off script runs through it too.
 // Chrome's helper processes (GPU, renderers, the world's workers) set their own QoS and are not held
