@@ -12,21 +12,18 @@ import { flapWings, groundPose, qYawPitchRoll, setHead, setWings, standHeight, t
 //
 // Both are tidewater's (4811ba4).
 //
-// A flyer is a point mass flying coordinated turns (its bank from its turn rate), climbing or
-// sinking toward a target height, flapping when it needs power (climbing, slow, taking off) and
-// otherwise in its species' rhythm of flapping and gliding bouts. Its owner steers it (`steer`: a
-// target point, a height, a speed and how much it may flap) and advances its wingbeat (`animate`),
-// once a step of the birds' fixed step (BirdsMotion.ts), so it is integrated on the scene clock's grid.
-// Its random draws come from the bird's own generator, seeded where the birds start (BirdsMotion.ts).
+// A flyer is a point mass flying coordinated turns (its bank from its turn rate), climbing or sinking
+// toward a target height, flapping when it needs power (climbing, slow, taking off) and otherwise in
+// its species' rhythm of flapping and gliding bouts. Its owner steers it (`steer`) and advances its
+// wingbeat (`animate`), once a step of the birds' fixed step (BirdsMotion.ts), so it is integrated on
+// the scene clock's grid. Its random draws come from the bird's own generator, seeded where the birds
+// start (BirdsMotion.ts).
 //
-// What the pose is drawn from is kept as a sample of plain numbers each step (`sample`, SAMPLE's
-// fields): the birds are drawn between their last two steps, each field interpolated linearly (the
-// heading and the wingbeat's phase are kept unwrapped, so they interpolate across a turn), and the
-// pose is made from the blend (`birdPose`). A bird not in the air is a flyer in another mode
-// (`MODE`): standing (on its feet at ( x, y, z ), its body pitched by `pitch`, stepping by `gait`
-// and `stride`, its wings folded and now and then stretched), floating (its body at ( x, y, z ) on
-// the water, bobbing by its pitch and roll) or under the water (not drawn); two samples of
-// different modes are never blended (BirdsMotion.ts takes the nearer).
+// What the pose is drawn from is kept as a sample of plain numbers each step (`sample`): the birds are
+// drawn between their last two steps, each field interpolated linearly (the heading and the wingbeat's
+// phase are kept unwrapped, so they interpolate across a turn), and the pose is made from the blend
+// (`birdPose`). Two samples of different modes (`MODE`) are never blended (BirdsMotion.ts takes the
+// nearer).
 
 const GRAV = 9.81;
 const TAU = Math.PI * 2;
@@ -74,10 +71,8 @@ export const SAMPLE = {
 	GAIT: 19, STRIDE: 20, STRETCH: 21, WAVE: 22, N: 23,
 } as const;
 
-/** A flyer's modes: in the air, standing on its feet, floating on the water, under it (not drawn). */
 export const MODE = { AIR: 0, STAND: 1, FLOAT: 2, UNDER: 3 } as const;
 
-/** The wind the birds feel: its velocity over the ground (m/s), the way it blows. */
 export interface Breeze { x: number; z: number }
 
 const clamp = ( x: number, a: number, b: number ) => Math.min( b, Math.max( a, x ) );
@@ -144,13 +139,11 @@ export class Flyer {
 	extraPitch = 0;
 	/** a roll offset (a pelican twisting into its dive) */
 	twirl = 0;
-	/** its mode (MODE), a standing bird's step (phase, stride) and wings' stretch, and the waves'
-	 * lift (the sample's fields) */
+	/** as the sample's fields (SAMPLE) */
 	mode: number = MODE.AIR;
 	gait = 0; stride = 0; stretch = 0; wave = 0;
 	private heave = 0;
 
-	/** `rng`: the bird's own generator; `scale`, its drawn scale. */
 	constructor( species: BirdKind, rng: Rng, scale: number ) {
 
 		this.species = species;
@@ -177,11 +170,11 @@ export class Flyer {
 
 	}
 
-	/** Where steering toward ( tx, tz ) with `turnGain` carries it in each of the next `out.length / 2`
-	 * steps of `step` seconds, into `out` ( x, z by turn): the turn `steer` makes, its bank rolled in
-	 * at its roll rate, at its speed and climb now, with the wind's drift and without its wander. A
-	 * bird turning onto a new target flies a curve between its way now and the way to the target,
-	 * which neither straight way crosses. */
+	/** Where steering toward ( tx, tz ) with `turnGain` carries it in each of the next `out.length /
+	 * 2` steps of `step` seconds, into `out` (x and z in turn): the turn `steer` makes, its bank
+	 * rolled in at its roll rate, at its speed and climb now, with the wind's drift and without its
+	 * wander. A bird turning onto a new target flies a curve between its way now and the way to the
+	 * target, which neither straight way crosses. */
 	ahead( tx: number, tz: number, turnGain: number, step: number, wind: Breeze, out: Float64Array ): void {
 
 		const c = this.cfg, V = Math.max( this.speed, 1 ), maxRate = GRAV * Math.tan( c.maxBank ) / V, h = Math.cos( this.gamma ) * this.speed;
@@ -217,7 +210,6 @@ export class Flyer {
 		this.bank += clamp( bankWant - this.bank, - c.roll * dt, c.roll * dt );
 		this.yaw += GRAV * Math.tan( this.bank ) / V * dt;
 
-		// climb or sink toward the target height
 		const dy = ty - this.y;
 		const vyWant = clamp( dy * 0.6, - c.sink * 3.5, c.climb * ( power > 1.5 ? 1.6 : 1 ) );
 		this.vy += ( vyWant - this.vy ) * approach( 2.5, dt );
@@ -240,7 +232,6 @@ export class Flyer {
 		const rhythm = this.bursting ? 0.75 : 0;
 		this.flapWant = power <= 0 ? 0 : clamp( Math.max( need, rhythm * power ), 0, power > 1.5 ? 1.25 : 1 );
 
-		// the ground velocity: the air velocity and some of the wind's drift
 		const h = Math.cos( this.gamma ) * this.speed;
 		this.vx = Math.sin( this.yaw ) * h;
 		this.vz = Math.cos( this.yaw ) * h;
@@ -283,7 +274,6 @@ export class Flyer {
 
 	}
 
-	/** Writes what its pose is drawn from into `out` (SAMPLE's fields). */
 	sample( out: Float64Array ): void {
 
 		const S = SAMPLE;
@@ -299,8 +289,6 @@ export class Flyer {
 
 	}
 
-	/** Takes it out of the air: its flight's pose cleared (no flapping, no bank, legs and dive), in
-	 * `mode`. */
 	ground( mode: number ): void {
 
 		this.mode = mode;
@@ -359,7 +347,6 @@ function standPose( P: Pose, s: Float64Array ): void {
 
 }
 
-// A bird floating on the water: its wings folded, its legs tucked, its body bobbing.
 function floatPose( P: Pose, s: Float64Array ): void {
 
 	const S = SAMPLE;

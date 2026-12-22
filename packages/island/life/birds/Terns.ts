@@ -13,17 +13,14 @@ import { MODE, approach } from './Flight.ts';
 
 // The royal terns, as tidewater's patrol and plunge.
 //
-// They fly back and forth along a lane outside the surf, looking down for fish, weaving across the
-// lane and rising and falling a little; every PATROL seconds or so one stops and hovers into the
-// wind, and PLUNGE of the times plunges: wings swept back, straight down into the water with a
-// splash, a moment under (not drawn), then out again with a smaller splash, climbing back to its
-// lane (`rise`, until RISEN metres up).
+// They fly back and forth along a lane outside the surf, looking down for fish; now and then one stops
+// and hovers into the wind, and may plunge: straight down into the water with a splash, a moment under
+// (not drawn), then out again with a smaller splash, climbing back to its lane (`rise`).
 //
-// The lanes are stretches of one loop round the island LANE_OFF metres off its coast (`Lanes`,
-// SwimPath.ts `ring`), kept CLEAR metres off the coast all along, so a lane follows the coast's own
-// shape and never cuts across a headland. A tern flies after a point that runs along its lane at
-// its speed and turns back at the lane's ends, AHEAD metres in front of it and WEAVE metres to
-// either side.
+// The lanes are stretches of one loop round the island (`Lanes`), kept CLEAR metres off the coast all
+// along, so a lane follows the coast's own shape and never cuts across a headland. A tern flies after a
+// point that runs along its lane at its speed, AHEAD metres in front of it and WEAVE metres to either
+// side.
 
 // the loop's distance off the coast (m), and the least it keeps from the coast all along (m)
 const LANE_OFF = [ 25, 45 ] as const, CLEAR = 16;
@@ -37,7 +34,6 @@ const RISEN = 3;
 const SALT_LANES = 0x7e2a;
 const _at: PathPoint = { x: 0, z: 0, y: 0, hx: 0, hz: 1, curve: 0 };
 
-/** The terns' lanes: a loop round the island off its coast. */
 export class Lanes {
 
 	readonly path: SwimPath;
@@ -81,7 +77,6 @@ export function startTern( a: Bird, lanes: Lanes ): void {
 
 }
 
-/** One step of `dt` seconds. */
 export function stepTern( a: Bird, lanes: Lanes, coast: Coast, dt: number ): void {
 
 	const f = a.f, air = coast.air;
@@ -148,7 +143,6 @@ export function stepTern( a: Bird, lanes: Lanes, coast: Coast, dt: number ): voi
 			a.t -= dt;
 			if ( a.t <= 0 ) {
 
-				// it bursts out of the water and climbs away
 				f.mode = MODE.AIR;
 				f.y = SEA_LEVEL + 0.05;
 				f.speed = 4;
@@ -167,7 +161,6 @@ export function stepTern( a: Bird, lanes: Lanes, coast: Coast, dt: number ): voi
 	// back and forth along the lane, looking down for fish
 	a.t -= dt;
 	const L = a.lane!;
-	// the lane's point runs on at the tern's speed, and turns back at the lane's ends
 	L.s += a.dir! * f.cfg.speed * dt;
 	if ( L.s > L.from + L.length ) a.dir = - 1;
 	else if ( L.s < L.from ) a.dir = 1;
@@ -175,7 +168,6 @@ export function stepTern( a: Bird, lanes: Lanes, coast: Coast, dt: number ): voi
 	lanes.path.at( L.s + a.dir! * AHEAD, _at );
 	const time = coast.time, side = Math.sin( time * 0.13 + a.id * 2 ) * WEAVE;
 	flyTo( a, air, dt, _at.x + _at.hz * side, L.y + Math.sin( time * 0.4 + a.id ) * 1.5, _at.z - _at.hx * side, f.cfg.speed, 1, 0.8 );
-	// out of a hover, which lets go of the air as it speeds up again
 	if ( f.hover > 0 ) {
 
 		f.hover = Math.max( 0, f.hover - dt * 2 );
@@ -206,7 +198,7 @@ function holdStill( f: Bird[ 'f' ], dt: number ): void {
 
 }
 
-// back to patrolling its lane (its lane's point stood still while it hovered, over it)
+// its lane's point stood still while it hovered, over it
 function patrol( a: Bird ): void {
 
 	a.state = 'patrol';

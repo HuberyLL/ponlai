@@ -15,37 +15,33 @@ import { banana } from './Place.ts';
 
 // The banana, built from tidewater's banana plant (its code, adapted).
 //
-// A clump of banana plants: a main pseudostem, a second one and two young suckers, each crowned
-// with broad leaves that stand up young and arch out and droop with age, the oldest hanging dead
-// against the stem.
+// A clump of banana plants: a main pseudostem, a second one and two young suckers, each crowned with
+// broad leaves that stand up young and arch out and droop with age, the oldest hanging dead against the
+// stem.
 //
 // The form (`bananaRecord`), as tidewater's banana builds it, value for value
-// (tools/island/verify-plant-shapes.mjs compares the two): four pseudostems (2.1 to 2.6, 1.3 to
-// 1.7, 0.55 to 0.8 and 0.35 to 0.55 m tall), the side ones set 0.28 to 0.32 m out from the clump's
-// middle and leaning away from it, each a tapering tube (vegetation/Frond.ts `addTube`, six sides,
-// four on a sucker) crowned by its leaves (eight and three dead, six and one, three, three): each a
-// frond (Frond.ts `addFrond`) one cell across each half of the blade, turned on from the last by the
-// golden angle with a little jitter, 1.9 to 2.7 m long times its stem's height over 2.4 m (1.7 to
-// 2.9 m on the main stem), the later ones lower and arching over further. One stream, seeded by the prototype's
-// seed (BANANA.seeds), draws all of it in tidewater's order. The blade's tears and ragged edge are
-// cut in the shader (Materials.ts).
+// (tools/island/verify-plant-shapes.mjs compares the two): each pseudostem a tapering tube
+// (vegetation/Frond.ts `addTube`) crowned by its leaves, each a frond (Frond.ts `addFrond`) one cell
+// across each half of the blade, turned on from the last by the golden angle with a little jitter. One
+// stream, seeded by the prototype's seed (BANANA.seeds), draws all of it in tidewater's order. The
+// blade's tears and ragged edge are cut in the shader (Materials.ts).
+//
 // What the banana carries beyond tidewater's record, per vertex (`vertexValues`): where it hangs
 // (`plantPart`: its share of the clump's height, on the tube, as nothing in the clump leans of its
-// own), its sway (`leafSway`), its leaf's limbs (TreeMesh.ts BRANCH_ATTRIBUTES) and the leaf's
-// own values for its colour and its cut (`blade`: its age and seed).
-// The wind, in four layers (Deform.ts): the whole clump bends from its foot as one plant, its
-// load a starting value (BANANA.wind.load: no stiffness of a pseudostem is published that would
-// give it); each leaf bends about its foot as a branch (`branchBend`, from its foot to its tip),
-// its outer half again as a spray (`sprayBend`, from its middle to its tip); the blade flutters on
-// its leaf's phase, by its share across the half blade (tidewater's flutter weight), so the torn
-// strips at its edge move most. The yields, the flutter and the load are starting values, to be
+// own), its sway (`leafSway`), its leaf's limbs (TreeMesh.ts BRANCH_ATTRIBUTES) and the leaf's own
+// values for its colour and its cut (`blade`: its age and seed).
+//
+// The wind, in four layers (Deform.ts): the whole clump bends from its foot as one plant, its load a
+// starting value (no stiffness of a pseudostem is published that would give it); each leaf bends about
+// its foot as a branch (`branchBend`), its outer half again as a spray (`sprayBend`); the blade
+// flutters on its leaf's phase, by its share across the half blade (tidewater's flutter weight), so the
+// torn strips at its edge move most. The yields, the flutter and the load are starting values, to be
 // set on the plant bed.
-// Each prototype has a far level (`FAR`: every tube four-sided, every leaf three rows long),
-// switched by a leaf's width (vegetation/Lod.ts LEVEL_SWITCH: past the island's views at this
-// size).
-// Drawn as instances (vegetation/PlantInstances.ts), one vegetation kind with the vegetation's
-// shadow filter and prepass, the pseudostems and the leaves in one draw (as tidewater draws them),
-// at the island's banana clumps and the plant bed's (Place.ts).
+//
+// Each prototype has a far level (`FAR`), switched by a leaf's width (vegetation/Lod.ts LEVEL_SWITCH:
+// past the island's views at this size). Drawn as instances (vegetation/PlantInstances.ts), one
+// vegetation kind with the vegetation's shadow filter and prepass, the pseudostems and the leaves in
+// one draw (as tidewater draws them), at the island's banana clumps and the plant bed's (Place.ts).
 
 /** The banana: its prototypes' seeds (tidewater's two), a leaf's width for its level switch (m, at
  * scale 1), the wind's starting values. */
@@ -81,8 +77,8 @@ const LAYOUT = { leafSway: 4, [ PLANT_PART ]: 2, ...BRANCH_ATTRIBUTES, blade: 2 
 type Limbs = ReturnType<typeof branchValues>;
 const NONE = branchValues();
 
-/** The banana's own attributes at a point of the record (`CanopyBuilder.values`): see the header.
- * Its share of the clump's height is set once the clump is built (`bananaRecord`). */
+/** The banana's own attributes at a point of the record (`CanopyBuilder.values`). Its share of the
+ * clump's height is set once the clump is built (`bananaRecord`). */
 function vertexValues( veg: readonly number[], mat: readonly number[], leaf: Limbs, outer: Limbs, split: number ): Record<string, readonly number[]> {
 
 	return {
@@ -121,7 +117,6 @@ export function bananaRecord( seed: number, level: Level = NEAR ): { record: Can
 
 		az0 += 2.1 + rand() * 0.8;
 		const base = new THREE.Vector3( Math.cos( az0 ) * st.off, 0, Math.sin( az0 ) * st.off );
-		// a little lean (away from the clump's middle for the side stems)
 		const leanA = st.off > 0 ? az0 : rand() * Math.PI * 2;
 		const lean = new THREE.Vector3( Math.cos( leanA ), 0, Math.sin( leanA ) ).multiplyScalar( ( st.off > 0 ? 0.1 : 0.04 ) + rand() * 0.05 );
 		const pts: THREE.Vector3[] = [];
@@ -160,7 +155,6 @@ export function bananaRecord( seed: number, level: Level = NEAR ): { record: Can
 				curl: dead ? 0.5 : 0.15, part: BANANA_PART, age: dead ? 0.92 + rand() * 0.06 : a * 0.45 + rand() * 0.15, seed: rand(), phase: rand(),
 				minWidth: 0.03, flutter: dead ? 0.3 : 0.8, sBase: sTop,
 			};
-			// the leaf bends from its foot; its outer half from its middle
 			const rachis = frondRachis( o );
 			leaf = branchValues( rachis[ 0 ], rachis[ rachis.length - 1 ], BANANA.wind.leaf );
 			outer = sprayValues( leaf, along( rachis, 0.5 ), rachis[ rachis.length - 1 ], BANANA.wind.outer );

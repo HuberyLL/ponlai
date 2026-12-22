@@ -9,11 +9,10 @@ import type { FishSkin } from './SwimmerMaterial.ts';
 
 // The bodies and skins of the sea's creatures.
 //
-// The bodies and skins of the sea's creatures: real species of a warm coast that a warm current
-// reaches (as the Kuroshio reaches Taiwan, the Ryukyu Islands and southern Japan), round the
-// reef the island's floor carries (Seabed.ts: shallows of white coral sand with tropical
-// seagrass, the stones that stand on it, grown over, the slope below the shallows, the open sea
-// deeper). Docs: docs/design/life-and-islanders.md, The sea's life.
+// Real species of a warm coast that a warm current reaches (as the Kuroshio reaches Taiwan, the Ryukyu
+// Islands and southern Japan), round the reef the island's floor carries (Seabed.ts: shallows of white
+// coral sand with tropical seagrass, the stones that stand on it, grown over, the slope below the
+// shallows, the open sea deeper).
 //
 // The anatomy tables are in the fish's frame (FishGeometry.ts: the total length 1), their profiles
 // from tidewater's FishSpecies (4811ba4) where it has the family (the mullet, a jack, a clupeid's
@@ -97,7 +96,6 @@ export const GIANT_TREVALLY: Anatomy = {
 	anal: [ { from: 0.56, to: 0.86, rays: 10, h: [ [ 0, 0.095 ], [ 0.18, 0.042 ], [ 1, 0.016 ] ], rake: [ 0.6, 1.05 ], notch: 0.015 } ],
 	pectoral: { u: 0.27, y: - 0.02, rays: 7, root: 0.22, lead: 1.1, last: 0.3, len: 0.24, tail: 0.3, dihedral: - 0.1 },
 	pelvic: { u: 0.3, y: - 0.1, rays: 4, root: 0.35, lead: 0.9, last: 0.4, len: 0.07, tail: 0.6, dihedral: - 0.1 },
-	// (a jack's tail is stiff and thick at its base, its rays sheathed in skin)
 	caudal: { len: 0.24, span: 0.26, fork: 0.2, lower: 1, rays: 15, flesh: true },
 };
 export const GIANT_TREVALLY_SKIN: FishSkin = {

@@ -13,25 +13,19 @@ import type { Pose } from './BirdPose.ts';
 // Every seabird in one instanced draw, its records written from the CPU each frame.
 //
 // One mesh of a fixed capacity draws every bird of every species (BirdShapes.ts: they share their
-// vertices and triangles). Two storage buffers feed its vertex stage (BirdMaterial.ts): the
-// species' rest shapes (four vec4 a vertex, species-major, written once) and the instances' records
-// (RECORD vec4 each, BirdMaterial.ts REC), of which a frame uploads only the part it wrote. Their
-// sizes are fixed for the page's life (a storage buffer cannot grow in place:
-// docs/reference/three-behaviour.md, Storage buffers).
+// vertices and triangles). Two storage buffers feed its vertex stage (BirdMaterial.ts): the species'
+// rest shapes (four vec4 a vertex, species-major, written once) and the instances' records (RECORD vec4
+// each, BirdMaterial.ts REC). Their sizes are fixed for the page's life (a storage buffer cannot grow
+// in place: docs/reference/three-behaviour.md, Storage buffers).
 //
-// The mesh is a plain mesh whose geometry is instanced: never culled (its instances fly anywhere
-// round the island), its box the whole air over the island so that the sea's mirror, which keeps a
-// plain mesh by its box (render/ocean/SeaMirror.ts), mirrors it. Its geometry's position is the
-// first species' folded shape, a placeholder the material never reads. It receives the island's
-// shadows and casts none into the sun's map (drawn only when the light changes); a second mesh of
-// the same geometry casts the birds into the map of what moves (`shadowMesh`, with its own depth
-// material: render's lighting/MovingShadows.ts `addCaster`).
-//
-// Given the sea's wave maps (`waves`), both materials lift a bird by the long waves under it, as
-// much as its record's wave share asks (BirdMaterial.ts): a bird floating or skimming rides the
-// swell the water's surface shows, a bird higher up or ashore does not.
+// The mesh is a plain mesh whose geometry is instanced: never culled (its instances fly anywhere round
+// the island), its box the whole air over the island so that the sea's mirror, which keeps a plain mesh
+// by its box (render/ocean/SeaMirror.ts), mirrors it. Its geometry's position is the first species'
+// folded shape, a placeholder the material never reads. It receives the island's shadows and casts none
+// into the sun's map (drawn only when the light changes); a second mesh of the same geometry casts the
+// birds into the map of what moves (`shadowMesh`).
 
-// the air the birds may fly in (m): the box the sea's mirror judges the mesh by
+// the box the sea's mirror judges the mesh by (m)
 const AIR = new THREE.Box3( new THREE.Vector3( - 2000, - 20, - 2000 ), new THREE.Vector3( 2000, 400, 2000 ) );
 
 export class BirdBatch {
@@ -44,11 +38,11 @@ export class BirdBatch {
 	private readonly data: Float32Array;
 	private n = 0;
 
-	/** `waves`: the sea's long waves the birds on the water ride (BirdMaterial.ts). */
+	/** `waves`: the sea's long waves, which both materials lift a bird by as much as its record's
+	 * wave share asks (BirdMaterial.ts). */
 	constructor( capacity: number, waves: BirdWaves | null = null ) {
 
 		this.capacity = capacity;
-		// the species' rest shapes, species-major
 		const built = SPECIES.map( ( sp ) => buildBird( sp ) );
 		const NV = built[ 0 ].count;
 		const shapes = new Float32Array( SPECIES.length * NV * 16 );
@@ -115,7 +109,6 @@ export class BirdBatch {
 		this.mesh.matrixAutoUpdate = false;
 		this.mesh.castShadow = false;
 		this.mesh.receiveShadow = true;
-		// the same instances in the shadow map of what moves, with their own depth material
 		this.shadowMesh = new THREE.Mesh( geometry, makeBirdShadowMaterial( ...reads, NV, waves ) );
 		this.shadowMesh.name = 'birds shadow';
 		this.shadowMesh.frustumCulled = false;
@@ -123,14 +116,12 @@ export class BirdBatch {
 
 	}
 
-	/** The triangles one bird draws. */
 	get triangles(): number {
 
 		return ( this.mesh.geometry.index?.count ?? 0 ) / 3;
 
 	}
 
-	/** Starts a frame's writing. */
 	begin(): void {
 
 		this.n = 0;

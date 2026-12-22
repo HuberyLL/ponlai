@@ -3,10 +3,9 @@ import { LAND } from '../world/LandLattice.ts';
 
 // The ground's fields that are functions of position alone, and their maps' texels.
 //
-// The meadow's fields (Meadow.ts) and the root bed's (Soil.ts), and the texels of their maps over
-// the land lattice's whole extent, at 0.25 m. They import nothing of three's, so the ground's bake
-// worker (GroundBake.ts) runs them off the main thread; the main thread reads the same functions
-// (the meadow's colours at a point), and both give the same bits.
+// The meadow's fields (Meadow.ts) and the root bed's (Soil.ts), and the texels of their maps over the
+// land lattice's whole extent, at 0.25 m. They import nothing of three's, so the ground's bake worker
+// (GroundBake.ts) runs them off the main thread.
 
 export const MEADOW_EXTENT = 2 * LAND.half;
 export const MEADOW_SIZE = MEADOW_EXTENT * 4;
@@ -72,7 +71,6 @@ function sampleSoil( x: number, z: number ): SoilSample {
 
 }
 
-/** A share in 0 to 1 as a byte. */
 export const pack = ( value: number ) => Math.round( Math.min( 1, Math.max( 0, value ) ) * 255 );
 
 /** The soil map's texels before the land is known (Soil.ts `createSoilTexture`), SOIL_SIZE square in
@@ -89,7 +87,6 @@ export function soilTexels(): Uint8Array {
 			const x = ( ( column + 0.5 ) / SOIL_SIZE - 0.5 ) * SOIL_EXTENT;
 			const soil = sampleSoil( x, z );
 			const k = ( row * SOIL_SIZE + column ) * 4;
-			// R is unused; the land's height starts level at ISLAND_TOP (`setSoilLevels`)
 			data[ SOIL_SIZE * SOIL_SIZE * 4 + k + 1 ] = 128;
 			data[ k + 1 ] = pack( soil.thickness );
 			data[ k + 2 ] = pack( soil.exposure );

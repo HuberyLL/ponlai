@@ -21,47 +21,28 @@ type V4 = THREE.Node<'vec4'>;
 
 // The material of the sea's creatures, one per kind, posed and painted from the vertex's data.
 //
-// Drawn from instances (SeaLife.ts), posed in the vertex stage and painted in the fragment stage
-// from the vertex's place on the body.
+// The vertex stage poses the model by how the kind swims (`Motion`, `swimmerPose`), as tidewater's
+// swimVertex does (4811ba4). A part grown on the body (Appendage.ts: a fish's paired fins, the turtle's
+// flippers, a jelly's arms) moves only by bending: each vertex turns (or, an arm, moves) about its
+// station's root by the motion times its weight (aRoot: xyz the root, w the weight, 0 on the root and
+// inside the body), so its root never leaves the body. Then it scales, turns and places the creature by
+// its instance (no instance matrix, the pose is local). Under the temporal modes the same pose at the
+// instance's previous position and phase is the previous position.
 //
-// The vertex stage poses the model by how the kind swims (`Motion`), as tidewater's swimVertex
-// does (4811ba4):
-//   - a fish: a travelling wave down the body that grows toward the tail, sideways, and the
-//     turning bend; its paired fins (wings) fold back by `fold` (the instance's)
-//   - an eagle ray: each wing turns up and down about its root along the body's side, bending
-//     toward its tip, which follows a beat behind; the whip tail trails
-//   - the turtle: the front flippers beat like wings, down and back in the power stroke and up and
-//     forward in the recovery, twisting their leading edge down as they come down; the hind ones
-//     paddle a little
-//   - a jelly: the bell's margin draws in and down in a quick contraction and eases back out, a
-//     pulse a stroke; the oral arms trail and sway
-// A part grown on the body (Appendage.ts: a fish's paired fins, the turtle's flippers, a jelly's
-// arms) moves only by bending: each vertex turns (or, an arm, moves) about its station's root by
-// the motion times its weight (aRoot: xyz the root, w the weight, 0 on the root and inside the
-// body), so its root never leaves the body.
-// Then it scales, turns and places the creature by its instance (iPose, iTurn: no instance matrix,
-// the pose is local). Under the temporal modes the same pose at the instance's previous position
-// and phase is the previous position.
-//
-// The fragment stage paints the skin from aData (FishGeometry.ts, CreatureGeometry.ts) by the
-// kind's painter (FishSkin and the others below): counter-shading, the species' markings and fins,
-// a painted eye. A jelly's clear bell is alpha blended over what lies behind it (`transparent`, no
-// depth write): three draws it after the opaque scene in the same pass, so it is in the opaque
-// copy the water refracts (post/PipelinePasses.ts), and it stays out of the opaque depth copies
-// (post/OpaquePrepass.ts). Its instances and their triangles blend in their fixed order, unsorted:
-// at its alpha (a tenth or so over most of the bell) the order hardly shows. (A share of the
-// pixels kept by alpha to coverage, or with one sample by an ordered dither that the temporal
-// resolve was to average, broke the bell into bright dots under TAA: under the water the resolve
-// reprojects by the sea's motion, not the jelly's, and a dither keeping one pixel in sixteen
-// never converged.) The blend is premultiplied: what the tissue reflects is scaled by its alpha,
-// what it gives is added whole, as a thin emitting layer gives its light however little of the
-// light behind it it stops. A painter's `glow` is the skin's own light (emission), scaled
-// by the night's share (`setSwimmerGlow`, each frame: SeaLife.ts): none by day. A fish's silvery flank is a metal-like specular layer (guanine),
-// so a school that turns flashes; the rest of the skin reflects under the water at living tissue's
-// share (FloorMaterial.ts TISSUE_UNDER_WATER). It is lit as everything under the water is
-// (Underwater.ts: the key down the water column, the ambient dimmer with depth); above the water
-// (a shark's dorsal fin, a turtle's head taking a breath), as in the air. Its ambient diffuse is
-// the ambient volume's (lighting/AmbientSample.ts) through the model's default, weighted by depth.
+// The fragment stage paints the skin from aData (FishGeometry.ts, CreatureGeometry.ts) by the kind's
+// painter (`fishSkin` and the others below). A jelly's clear bell is alpha blended over what lies
+// behind it (`transparent`, no depth write): three draws it after the opaque scene in the same pass, so
+// it is in the opaque copy the water refracts (post/PipelinePasses.ts), and it stays out of the opaque
+// depth copies (post/OpaquePrepass.ts). Its instances and their triangles blend in their fixed order,
+// unsorted: at its alpha (a tenth or so over most of the bell) the order hardly shows. (A share of the
+// pixels kept by alpha to coverage, or with one sample by an ordered dither that the temporal resolve
+// was to average, broke the bell into bright dots under TAA: under the water the resolve reprojects by
+// the sea's motion, not the jelly's, and a dither keeping one pixel in sixteen never converged.) A
+// fish's silvery flank is a metal-like specular layer (guanine), so a school that turns flashes. The
+// skin is lit as everything under the water is (Underwater.ts: the key down the water column, the
+// ambient dimmer with depth); above the water (a shark's dorsal fin, a turtle's head taking a breath),
+// as in the air. Its ambient diffuse is the ambient volume's (lighting/AmbientSample.ts) through the
+// model's default, weighted by depth.
 
 /** How a kind swims (the vertex stage's pose). */
 export type Motion = 'fish' | 'eagleRay' | 'turtle' | 'jelly';
@@ -74,8 +55,7 @@ export interface Surface { color: V3; metal: F; rough: F; alpha?: F; glow?: V3 }
 // the night's share of the swimmers' own light, times the lamps' scale (2 to minus the exposure's
 // night lift, as the island's other lights: world/Yunpeng.ts)
 const swimmerGlow = uniform( 0 );
-/** Sets the swimmers' own light for the frame: the night's share of it times the lamps' scale
- * (SeaLife.ts does, each update). */
+/** Sets the swimmers' own light for the frame: the night's share of it. */
 export function setSwimmerGlow( level: number ): void {
 
 	swimmerGlow.value = level;
@@ -120,7 +100,7 @@ const isPart = ( part: F, id: number ) => abs( part.sub( id ) ).lessThan( 0.5 );
 export interface Stroke { wave: number; envelope: readonly [ number, number, number ] }
 
 /** How a kind is posed (the vertex stage's): how it swims, a lofted kind's table (its wings fold
- * about their roots) and a fish's stroke, where it is not a bony fish's. */
+ * about their roots) and a fish's stroke. */
 export interface SwimmerBody { motion: Motion; anatomy?: Anatomy; stroke?: Stroke }
 
 /** The material for a mesh whose instances carry iPose ( x, y, z, length ), iTurn (quaternion),
@@ -147,8 +127,8 @@ export function makeSwimmerMaterial( o: SwimmerBody & { name: string; paint: Pai
 
 	const surface = o.paint( aData, part, positionGeometry );
 	mat.colorNode = surface.color;
-	// a clear body blends over what lies behind it, its alpha the share of the light behind it that
-	// it covers, in every anti-aliasing mode (see the header)
+	// a clear body blends over what lies behind it, by its alpha, in every anti-aliasing mode (see the
+	// header)
 	const glow = surface.glow ? surface.glow.mul( swimmerGlow ) : null;
 	if ( glow ) mat.emissiveNode = glow;
 	if ( surface.alpha ) {
@@ -156,8 +136,9 @@ export function makeSwimmerMaterial( o: SwimmerBody & { name: string; paint: Pai
 		mat.transparent = true;
 		mat.depthWrite = false;
 		mat.opacityNode = surface.alpha.clamp( 0, 1 );
-		// premultiplied: the light it reflects scaled by its alpha, the light it gives added whole
-		// (three's own premultiplication scales the emission too)
+		// premultiplied: the light it reflects scaled by its alpha, the light it gives added whole, as
+		// a thin emitting layer gives its light however little of the light behind it it stops (three's
+		// own premultiplication scales the emission too)
 		mat.premultipliedAlpha = true;
 		const emission = glow ?? vec3( 0 );
 		( mat as unknown as { setupPremultipliedAlpha: ( b: unknown, out: THREE.Node<'vec4'> ) => THREE.Node<'vec4'> } ).setupPremultipliedAlpha = ( _b, out ) =>
@@ -187,11 +168,9 @@ export function swimmerCasterPosition( o: SwimmerBody ): V3 {
 
 }
 
-// The model posed at a phase of its stroke (the header), and placed by its instance.
 function swimmerPose( o: SwimmerBody ): { posed: ( phase: F ) => { p: V3; n: V3 }; place: ( p: V3, at: V3 ) => V3 } {
 
 	const aData = attribute( 'aData', 'vec4' );
-	// a grown part's vertex: its station's root and its bending weight (Appendage.ts)
 	const aRoot = attribute( 'aRoot', 'vec4' );
 	const root = aRoot.xyz, weight = aRoot.w;
 	const pose = attribute( 'iPose', 'vec4' ), turn = attribute( 'iTurn', 'vec4' );
@@ -200,7 +179,6 @@ function swimmerPose( o: SwimmerBody ): { posed: ( phase: F ) => { p: V3; n: V3 
 	const u = aData.x;
 	const S = o.anatomy;
 
-	// the model at a phase of its stroke
 	const posed = ( phase: F ): { p: V3; n: V3 } => {
 
 		const p = positionGeometry.toVar(), n = normalGeometry.toVar();
@@ -295,8 +273,6 @@ function swimmerPose( o: SwimmerBody ): { posed: ( phase: F ) => { p: V3; n: V3 
 
 }
 
-// ------------------------------------------------------------------ fish
-
 /** A fish's skin (sRGB hex colours). `pattern`: the markings over the counter-shading. */
 export interface FishSkin {
 	back: number; flank: number; belly: number; fin: number; finEdge: number; iris: number;
@@ -350,7 +326,6 @@ export function fishSkin( skin: FishSkin ): Painter {
 			col = mix( col, c( P.color ), max( spot.mul( 0.85 ), stripe.mul( 0.45 ) ).mul( smoothstep( - 0.35, 0.1, h ) ) );
 
 		}
-		// the painted eye on each side of the head
 		const eye = length( p.zy.sub( vec2( 0.5 - skin.eye.u, skin.eye.y ) ) ).div( skin.eye.r );
 		col = mix( col, c( skin.iris ), float( 1 ).sub( smoothstep( 0.85, 1, eye ) ) );
 		// (a fish's round lens fills most of the eye: the pupil is some two thirds of its width and the
@@ -374,8 +349,6 @@ export function fishSkin( skin: FishSkin ): Painter {
 	};
 
 }
-
-// ------------------------------------------------------------------ the jelly
 
 /** A moon jelly's skin: the thin bell picks up little light, milky at the margin, the four gonads
  * rings of colour seen through it, the radial canals fine lines out to the margin, the oral arms
@@ -414,9 +387,8 @@ export function jellySkin( o: { bell: number; margin: number; gonad: number; arm
 		// frilled arms are denser
 		const slant = float( 1 ).div( max( abs( dot( normalView, normalize( positionView.negate() ) ) ), 0.25 ) );
 		const bell = min( float( 0.07 ).mul( slant ), 0.5 ).max( margin.mul( 0.4 ) ).max( ring.mul( 0.6 ) ).max( canal.mul( 0.25 ) );
-		// its light: each tissue's share of the strength, given whole however clear the tissue (a thin
-		// layer's emission does not depend on how much of the light behind it it stops), brighter
-		// through the contraction
+		// its light: each tissue's share of the strength, given whole however clear the tissue,
+		// brighter through the contraction
 		const pulse = pow( sin( attribute( 'iMotion', 'vec4' ).x ).mul( 0.5 ).add( 0.5 ), 2 );
 		const lit = select( arm, float( 0.35 ), ring.max( margin.mul( 0.8 ) ).max( canal.mul( 0.45 ) ).max( 0.12 ) );
 		const glow = vec3( ...o.glow.color ).mul( lit ).mul( pulse.mul( 0.5 ).add( 0.6 ) ).mul( o.glow.level );
@@ -473,8 +445,6 @@ export function jellyLightPerGlow(): number {
 
 }
 
-// ------------------------------------------------------------------ rays and the turtle
-
 /** A ray's skin: the back mottled, the belly pale; `spots`, pale spots over the back, one in most
  * cells `cell` across (the model's units: the disc's width 1), of radius `r`, some of them rings
  * round a dark centre `ring` of the radius across. */
@@ -515,8 +485,6 @@ export function raySkin( o: { back: number; mottle: number; margin: number; bell
 
 }
 
-/** The green turtle: the carapace's scutes with dark seams and radiating streaks, scaled skin, a
- * pale plastron. */
 export function turtleSkin( o: { shell: number; streak: number; ochre: number; seam: number; skin: number; scale: number; plastron: number } ): Painter {
 
 	return ( aData, part, p ) => {

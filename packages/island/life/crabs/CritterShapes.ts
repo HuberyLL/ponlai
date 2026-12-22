@@ -8,40 +8,35 @@ import * as THREE from 'three/webgpu';
 
 // The shore's crustaceans and the one mesh all of them share.
 //
-// Every species is built on the same vertices and triangles, so one instanced draw draws them all,
-// as tidewater's beach critters are (4811ba4): a body, a grid of NU x NV vertices and two poles
-// whose rest shape is the species' own (a storage buffer, read by the vertex's index), and LIMBS
-// limbs, parametric tubes that the vertex stage poses from the species' limb table and the
-// instance's gait (CritterMaterial.ts). The species: the horned ghost crab, the land hermit crab in
-// its turban shell and the ghost crab's burrow (a hole in a fan of dug-out sand) are tidewater's;
-// the coconut crab and the ornate spiny lobster are built on the same template.
+// Every species is built on the same vertices and triangles, so one instanced draw draws them all, as
+// tidewater's beach critters are (4811ba4): a body, a grid of NU x NV vertices and two poles whose rest
+// shape is the species' own (a storage buffer, read by the vertex's index), and LIMBS limbs, parametric
+// tubes that the vertex stage poses from the species' limb table and the instance's gait
+// (CritterMaterial.ts). The horned ghost crab, the land hermit crab in its turban shell and the ghost
+// crab's burrow are tidewater's; the coconut crab and the ornate spiny lobster are built on the same
+// template.
 //
-// Units: the species' own (`UNIT`): a crab's carapace width, the hermit crab's shell, the burrow's,
-// the coconut crab's and the lobster's whole body length. The instance's scale is that unit in
-// metres. Frame: +z the animal's front, +x its left, y up, the origin on the ground under the body.
+// Units: the species' own (`UNIT`). The instance's scale is that unit in metres. Frame: +z the animal's
+// front, +x its left, y up, the origin on the ground under the body.
 //
-// A limb takes its role from its species' table, not from its place in it (tidewater's legs, claws
-// and eyestalks were its slots 0-7, 8-9 and 10-11): a walking leg, a claw (a cheliped, its hand as
-// large as the table says), an eyestalk, an antenna or none (a limb of no length at its root). So
-// the lobster's front walking legs take the claws' slots and its antennae the eyestalks', and the
-// coconut crab's antennae a pair of walking legs' (its fifth legs are hidden under its carapace).
-// Every limb has STATIONS rings of four vertices over its three segments and a tip; each station's
-// radius is the limb's radius times the table's profile at it, so a claw's hand, an eyestalk's eye
-// and an antenna's taper are the table's numbers alone. A limb is closed but at its root, whose
-// ring lies inside the body (the joint's first station), which is why the lobster, though it lives
-// in the sea, needs no tools/island/verify-appendages.mjs check: that check is for the sea's
+// A limb takes its role from its species' table, not from its place in it (tidewater's legs, claws and
+// eyestalks were its slots 0-7, 8-9 and 10-11), so the lobster's front walking legs take the claws'
+// slots. Every limb has STATIONS rings of four vertices over its three segments and a tip; each
+// station's radius is the limb's radius times the table's profile at it, so a claw's hand, an
+// eyestalk's eye and an antenna's taper are the table's numbers alone. A limb is closed but at its
+// root, whose ring lies inside the body (the joint's first station), which is why the lobster, though
+// it lives in the sea, needs no tools/island/verify-appendages.mjs check: that check is for the sea's
 // species' fins (SeaSpecies.ts), grown from their own outlines, and reads only those.
 //
-// Two vec4 a body vertex and species (the storage buffer):
-//   A the rest position, u (round the body)
-//   B the rest normal, v (from the first pole to the second)
-// A limb's vertex carries aLimb ( the limb, the station, its segment, t along it; the tip's t is
-// -1, for the table's ) and aRing ( cos, sin ) round it; a body vertex has aLimb.x = -1.
+// Two vec4 a body vertex and species (the storage buffer): A the rest position, u (round the body); B
+// the rest normal, v (from the first pole to the second).
+//
+// A limb's vertex carries aLimb ( the limb, the station, its segment, t along it; the tip's t is -1,
+// for the table's ) and aRing ( cos, sin ) round it; a body vertex has aLimb.x = -1.
 
 /** The species, their index in the instance's record. */
 export const CRITTER = { GHOST: 0, HERMIT: 1, BURROW: 2, COCONUT: 3, LOBSTER: 4 } as const;
 export type CritterKind = typeof CRITTER[ keyof typeof CRITTER ];
-/** A limb's role (its table's `role`). */
 export const ROLE = { NONE: 0, LEG: 1, CLAW: 2, STALK: 3, ANTENNA: 4 } as const;
 
 /** The body's grid: round it and along it. */
@@ -122,7 +117,6 @@ const burrow: Body = ( u, v ) => {
 	const lip = Math.exp( - Math.pow( ( v - 0.4 ) / 0.1, 2 ) ) * 0.2;
 	const mound = v > 0.34 ? 0.12 * Math.sin( Math.PI * ( v - 0.34 ) / 0.66 ) * ( fan - 0.6 ) : 0;
 	const y = v < 0.34 ? - 0.05 + 0.2 * Math.pow( v / 0.34, 2 ) : lip + mound;
-	// (the fan sinks from its middle on, unevenly round, so the ground cuts it in a ragged edge)
 	const rag = 0.1 * Math.sin( 3 * th + 1.3 ) + 0.07 * Math.sin( 5 * th + 0.4 );
 	const edge = Math.min( 1, Math.max( 0, ( v - 0.5 - rag ) / 0.35 ) );
 	return [ r * Math.sin( th ), Math.max( y, 0 ) * 0.9 + 0.01 - BURROW_SINK * edge * edge * ( 3 - 2 * edge ), r * Math.cos( th ) ];
@@ -193,8 +187,6 @@ const BODIES: readonly Body[] = [ carapace, shell, burrow, coconut, lobster ];
 export const UNIT: Readonly<Record<CritterKind, number>> = {
 	[ CRITTER.GHOST ]: 0.05, [ CRITTER.HERMIT ]: 0.05, [ CRITTER.BURROW ]: 0.05, [ CRITTER.COCONUT ]: 0.4, [ CRITTER.LOBSTER ]: 0.5,
 };
-
-// ---- limb tables
 
 interface Limb {
 	at: readonly [ number, number, number ]; az: number;
@@ -354,7 +346,6 @@ export function buildCritters(): Critters {
 
 	}
 
-	// the limbs: STATIONS rings of four, and a tip
 	const limb: number[] = [], ring: number[] = [];
 	for ( let i = 0; i < BODY_VERTS; i ++ ) {
 

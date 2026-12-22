@@ -7,15 +7,13 @@ import type { WorldData } from '../world/types.ts';
 
 // The wind view's arrows, built only on a page that shows them.
 //
-// The wind view's arrows (`windView`, see WindView.ts): the island's stages (IslandStages.ts) build
-// them for the land only on a page that shows them, so their pipeline exists only there.
+// The view (`windView`): WindView.ts.
 
 type V3 = THREE.Node<'vec3'>;
 
 // the arrows: their spacing (m) and lift above the canopy (m), over the meadow (inside the coast)
 const STEP = 2, LIFT = 0.15;
 
-/** The arrows over `data`'s land (see the header): one instanced mesh. */
 export function buildWindArrows( data: WorldData, wind: WindUniforms ): THREE.Mesh {
 
 	const mesh = new THREE.Mesh( windArrowGeometry( data ), windArrowMaterial( wind ) );
@@ -26,7 +24,6 @@ export function buildWindArrows( data: WorldData, wind: WindUniforms ): THREE.Me
 
 }
 
-/** The arrows' geometry over `data`'s land. */
 function windArrowGeometry( data: WorldData ): THREE.InstancedBufferGeometry {
 
 	const f = data.shore, top = surfaceHeights( data ), cells: number[] = [];

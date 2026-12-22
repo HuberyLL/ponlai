@@ -12,25 +12,27 @@ import { facing, linear, valueNoise } from '../../world/PlantNodes.ts';
 
 // The banana's surface (Draw.ts): its blades, torn and cut in the shader, and their colour.
 //
-// The cut (`bladeCut`), tidewater's banana: the blade whole but for its tears, along 13 lateral
-// strips a leaf (their line wavering by a sine of the share along it), each strip torn or not by a
-// hash of its number and the leaf's seed (more on an older leaf, most on a dead one), a tear running
-// in from the margin past a share across the half blade drawn per strip, cutting the strip's edge
-// off; the margin ragged by a value noise. The pseudostem (u < 0) is never cut. A tear narrower than
-// a pixel closes, so a far leaf turns whole rather than shimmering (tidewater draws every tear).
+// The cut (`bladeCut`), tidewater's banana: the blade whole but for its tears, along lateral strips,
+// each strip torn or not by a hash of its number and the leaf's seed (more on an older leaf, most on a
+// dead one), a tear running in from the margin past a share across the half blade drawn per strip,
+// cutting the strip's edge off; the margin ragged by a value noise. The pseudostem (u < 0) is never
+// cut. A tear narrower than a pixel closes, so a far leaf turns whole rather than shimmering (tidewater
+// draws every tear).
+//
 // The colour (`bananaColour`), tidewater's banana (its sRGB values in linear):
-// - the pseudostem: overlapping sheaths in vertical streaks, dark blotches, dry brown sheath
-//   peeling low down;
+//
+// - the pseudostem: overlapping sheaths in vertical streaks, dark blotches, dry brown sheath peeling
+//   low down;
 // - the blade: a muted green by the clump and the leaf, yellowing with age; faint lateral veins
-//   (260 a leaf, which fade to their mean where they near a pixel apart: tidewater draws them at any
-//   distance), a low mottle, a pale midrib, the margin and the torn strips' edges dried brown (more
-//   with age), a dead leaf brown and papery;
+//   (tidewater draws them at any distance), a low mottle, a pale midrib, the margin and the torn
+//   strips' edges dried brown (more with age), a dead leaf brown and papery;
 // - the underside of every part duller and a little bluer than its upper side (tidewater's factors).
+//
 // The clump's seed is its `look` x (Draw.ts); its place on the greens, tidewater's hash of it. No
 // compensation for tidewater's own light was there to leave out.
-// The wind (Draw.ts header): the clump's main bend at BANANA_WIND's rate, each leaf's branch and
-// spray bends, the blade fluttering at BANANA_WIND.flutter Hz. The pseudostem lets no light
-// through; the blade the fern's share.
+//
+// The wind (Draw.ts header): the clump's main bend, each leaf's branch and spray bends, the blade
+// fluttering. The pseudostem lets no light through; the blade the fern's share.
 
 /** The banana's wind (Deform.ts mainBend's rate and drag exponent, a leaved crown's; leafFlutter's
  * rate in Hz): starting values. */
@@ -47,8 +49,8 @@ const onStalk = ( s: F ): F => step( s, float( - 0.25 ) );
 const strips = ( s: F, fseed: F ): F => s.mul( 13 ).add( sin( s.mul( 31 ).add( fseed.mul( 10 ) ) ).mul( 0.35 ) );
 
 /** The blade's cut at uv ( s, t ), its leaf's age and seed and the clump's seed: 1 on the blade or
- * the pseudostem, 0 in a tear or past the margin (see the header). fwidth is taken before any
- * branch (the cut has none). */
+ * the pseudostem, 0 in a tear or past the margin. fwidth is taken before any branch (the cut has
+ * none). */
 function bladeCut( s: F, t: F, age: F, fseed: F, seed: F ): F {
 
 	const x = strips( s, fseed ).toVar();
@@ -71,8 +73,7 @@ function bladeCut( s: F, t: F, age: F, fseed: F, seed: F ): F {
 
 }
 
-/** The banana's albedo at uv ( s, t ), its leaf's age and seed and the clump's seed (see the
- * header). */
+/** The banana's albedo at uv ( s, t ), its leaf's age and seed and the clump's seed. */
 function bananaColour( s: F, t: F, age: F, fseed: F, seed: F ): THREE.Node<'vec3'> {
 
 	const iv = hash12( vec2( seed.mul( 37.1 ), 1.7 ) );
@@ -83,7 +84,6 @@ function bananaColour( s: F, t: F, age: F, fseed: F, seed: F ): THREE.Node<'vec3
 	const sheath = mix( mix( linear( 0x55672e ), linear( 0x6e7d3a ), streakS.mul( 0.7 ).add( iv.mul( 0.3 ) ) ), linear( 0x3a2a28 ), smoothstep( 0.6, 0.8, blotch ).mul( 0.6 ) );
 	const dry = smoothstep( 0.45, 0.7, valueNoise( vec2( t.mul( 14 ).add( 3 ), f.mul( 2.5 ).add( fseed.mul( 19 ) ) ) ) ).mul( smoothstep( 0.8, 0.2, f ) );
 	const stem = mix( sheath, mix( linear( 0x6a5233 ), linear( 0x8e7a52 ), streakS ), dry.mul( 0.9 ) );
-	// the blade
 	const lf = hash12( vec2( fseed.mul( 23.1 ), seed.mul( 3.7 ) ) );
 	const base = mix( mix( linear( 0x3f5f24 ), linear( 0x55742d ), iv.mul( 0.55 ).add( lf.mul( 0.45 ) ) ), linear( 0x7c7d35 ), smoothstep( 0.35, 0.6, age ).mul( 0.55 ) );
 	// the veins: 260 a leaf, at their mean ( 0.035 ) where they near a pixel apart
@@ -129,7 +129,6 @@ export function bananaMaterial( shared: Shared, plants: PlantInstances ): THREE.
 		},
 		sway: () => bend,
 		beforePosition: place.before,
-		// the pseudostem lets no light through
 		light: { scale: float( 1 ), translucency: float( 1 ).sub( onStalk( st.x ) ).mul( 0.5 ) },
 	} );
 	plants.useStipple( material );

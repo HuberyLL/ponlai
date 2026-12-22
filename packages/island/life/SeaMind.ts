@@ -5,46 +5,39 @@ import { SeaNav } from './SeaNav.ts';
 
 // What each group of the sea's life wants, and what it does about it.
 //
-// Its needs, the activity it chooses and where it finds what it needs. A group of the sea's life (SeaMotion.ts: a school, a pack of large swimmers) has one mind. Its needs
-// (`Needs`) are its hunger, its fear, its breath (a turtle's) and the day's own pull to rest (the
-// clock's, `restDrive`), each a number from 0 to 1. Its activity is the one of ACTIVITIES whose
-// utility is the highest (`choose`, utility scoring as in game AI: Dill, "Introducing GOAP and
-// utility" and Mark, "Behavioral Mathematics for Game AI", 2009), the one it is at given STICK more
-// so a group does not flap between two at a tie, and none left before it has run HOLD seconds (but
-// for a fright or a breath, which cut in at once):
-//   - cruise: roaming round its home: to a place within its roam's reach (`Ways.roam`,
-//     `GroupNav.roamAt`, the water left longest first) by a way, about it a while (`Ways.linger`),
-//     then on to the next; idling, and a predator's search for prey. A run starts on its route
-//     (SeaMotion.ts: a place that is a function of the clock) and roams from its first thought
-//   - feed: at a place its food lies (`FoodMap`), found in its range; a kind whose food comes to it
-//     (the plankton of the reef's water: the chromis, the fusiliers) feeds as it roams
+// A group (SeaMotion.ts: a school, a pack of large swimmers) has one mind. Its needs are its hunger,
+// its fear, its breath (a turtle's) and the day's own pull to rest (the clock's, `restDrive`), each a
+// number from 0 to 1. Its activity is the one of ACTIVITIES whose utility is the highest (`choose`,
+// utility scoring as in game AI: Dill, "Introducing GOAP and utility" and Mark, "Behavioral Mathematics
+// for Game AI", 2009), the one it is at given STICK more so a group does not flap between two at a tie,
+// and none left before it has run HOLD seconds (but for a fright or a breath, which cut in at once):
+//
+//   - cruise: roaming round its home (`Ways.roam`, `GroupNav.roamAt`); idling, and a predator's search
+//     for prey. A run starts on its route (SeaMotion.ts: a place that is a function of the clock) and
+//     roams from its first thought
+//   - feed: at a place its food lies (`GroupNav.food`), found in its range; a kind whose food comes to
+//     it (the plankton of the reef's water: the chromis, the fusiliers) feeds as it roams
 //   - hunt: a predator's, after prey it has perceived (SeaMotion.ts, the hunt)
 //   - flee and hide: a school frightened by a predator swims off out of its way (flee); a reef fish
 //     goes into its reef (hide)
-//   - rest: by night for the kinds about by day, by day for those about by night (`Ways.about`): into
-//     the reef, or a slow, loose swim (a fish that cannot hover never stops: Schools.ts
-//     SWIM_LEAST), its share eased in over REST_EASE seconds
+//   - rest: by night or by day (`Ways.about`): into the reef, or a slow, loose swim (a fish that cannot
+//     hover never stops: Schools.ts SWIM_LEAST)
 //   - breathe: a turtle's rise to the surface when its breath runs out
-// Hunger rises by itself (`Ways.hungry`: the seconds from sated to starving) and falls while the
-// group feeds (`Ways.sate`), or to nothing on a catch; fear rises with a threat near and fades over
-// the kind's calm; the breath runs out over its period, slower at rest. The scores (`choose`):
-//   breathe 3 when the breath is out; flee or hide 1.5 x fear; rest 1.2 x the day's pull; hunt hunger
-//   x the clock's hunting (`huntClock`); feed hunger x (1 - the day's pull); cruise BASE.
+//
+// Hunger rises by itself and falls while the group feeds, or to nothing on a catch; fear rises with a
+// threat near and fades over the kind's calm; the breath runs out over its period, slower at rest.
 //
 // Thinking is a step of the group's run (SeaMotion.ts `advance`): a mind thinks every THINK steps, on
 // its own step of THINK (its run's index), so the minds' thinking and the ways they search for
 // (SeaNav.ts) spread over the steps by a rule of their own, the same whatever the frames. Between
 // thoughts the body steers toward what the mind last gave it.
 //
-// The ways: each group has its own lattice (`GroupNav`: SeaNav.ts over its kind's water, out to its
-// range or its roam's reach round its home, the wider, on NAV_CELL metres), made the first time the
-// group needs it. So no trip leaves that reach, and the ranges stay what the census measures
-// (tools/island/verify-sea-life.mjs `--ecology`). The food in it (`FoodMap`) is read from the land's
-// fields on FOOD_CELL metres, within the range, when the lattice is made.
+// Each group has its own lattice (`GroupNav`), made the first time the group needs it. No trip leaves
+// its reach, and the ranges stay what the census measures (tools/island/verify-sea-life.mjs
+// `--ecology`).
 //
 // Everything here is a function of the habitat, the group, the needs and the scene clock's step.
 
-/** A group's activity. */
 export type Activity = 'cruise' | 'feed' | 'hunt' | 'flee' | 'hide' | 'rest' | 'breathe';
 export const ACTIVITIES: readonly Activity[] = [ 'cruise', 'feed', 'hunt', 'flee', 'hide', 'rest', 'breathe' ];
 
@@ -55,7 +48,6 @@ export const ACTIVITIES: readonly Activity[] = [ 'cruise', 'feed', 'hunt', 'flee
  * life here shows (the whale shark and the jellies, which drift as the clock says). */
 export type Food = 'seagrass' | 'algae' | 'plankton' | 'detritus' | 'shellfish' | 'fish';
 
-/** A kind's ways. */
 export interface Ways {
 	food: Food;
 	/** Seconds from sated to starving, and of feeding from starving to sated. */
@@ -74,7 +66,6 @@ export interface Ways {
 	linger: readonly [ number, number ];
 }
 
-/** The scores' constants (the header). */
 const BASE = 0.3, STICK = 0.15;
 /** The seconds an activity holds before another is chosen (a fright and a breath cut in). */
 export const HOLD = 12;
@@ -109,16 +100,13 @@ export function huntClock( elevation: number ): number {
 
 }
 
-/** A group's needs and its activity. */
 export class Mind {
 
 	hunger: number;
 	fear = 0;
 	breath = 0;
-	/** The rest's share (0 .. 1), eased toward 1 while it rests. */
 	rest = 0;
 	activity: Activity = 'cruise';
-	/** When the activity began (s). */
 	since = 0;
 	/** The day's pull's offset (degrees) and the group's own hash. */
 	readonly offset: number;
@@ -180,7 +168,6 @@ export class Mind {
 
 	}
 
-	/** The rest's share eased `dt` seconds toward its activity's. */
 	ease( dt: number ): void {
 
 		const to = this.activity === 'rest' ? 1 : 0;
@@ -188,7 +175,7 @@ export class Mind {
 
 	}
 
-	/** Chooses its activity at scene time `t` (the header), the day's pull `drive`, the clock's hunting
+	/** Chooses its activity at scene time `t`, the day's pull `drive`, the clock's hunting
 	 * `hunting`; true if it changed. */
 	think( t: number, drive: number, hunting: number ): boolean {
 
@@ -212,7 +199,7 @@ export class Mind {
 
 }
 
-/** The activity a mind's needs choose (the header's scores), `current` scored STICK more. */
+/** The activity a mind's needs choose, `current` scored STICK more. */
 export function choose( m: Mind, drive: number, hunting: number, current: Activity | null ): Activity {
 
 	const w = m.ways, scores: [ Activity, number ][] = [
@@ -232,8 +219,6 @@ export function choose( m: Mind, drive: number, hunting: number, current: Activi
 	return best;
 
 }
-
-// ------------------------------------------------------------------ the ways and the food
 
 /** The metres round its home a group's lattice reaches past its range, and its largest cell (m). */
 export const NAV_MARGIN = 6;
@@ -269,7 +254,6 @@ export class GroupNav {
 	readonly food: FoodPlace[];
 	private readonly home: { x: number; z: number };
 	private readonly reach: number;
-	// the places it roams to (made the first time it roams)
 	private spots: { x: number; z: number }[] | null = null;
 
 	/** `water`: its kind's; `reach`: how far round its home the lattice serves its trips and its
@@ -277,8 +261,8 @@ export class GroupNav {
 	 * (SeaLayout.ts `courseNeed`). */
 	constructor( H: SeaHabitat, water: Fits, home: { x: number; z: number }, reach: number, range: number, need: number, food: Food ) {
 
-		// (on the lattice a course is made on, SeaLayout.ts `courseRoute`, which sees the water's edge as
-		// finely as the body's clearance asks)
+		// (on a lattice as SeaLayout.ts `courseRoute`'s, which sees the water's edge as finely as the
+		// body's clearance asks)
 		this.nav = new SeaNav( new Room( water, home, reach + NAV_MARGIN + need, Math.min( NAV_CELL, need / 2 ) ), need );
 		this.home = home;
 		this.reach = reach;

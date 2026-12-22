@@ -6,11 +6,10 @@ import { ATLAS, canopyTint, cardColour, toSrgb, type CanopyLook, type Palette } 
 
 // The pine's surfaces: its needles and its bark, in the materials the leaved plants share.
 //
-// The needles: bottle-brush sprays (`pineAtlas`, on the leaves' painter): a shoot with side shoots,
-// needles along every shoot angled forward and a fan at each shoot's tip; each card a
-// dark pine green from its darker to its lighter value, the most exposed sometimes the paler green
-// of a new shoot (SHOOTS); each tree's colour on a tint of three greens (`PINE_LOOK`).
-// The bark (`PINE_BARK`): reddish grey brown in plates between dark fissures.
+// The needles: bottle-brush sprays (`pineAtlas`); each card a dark pine green from its darker to its
+// lighter value, the most exposed sometimes the paler green of a new shoot (SHOOTS); each tree's
+// colour on a tint of three greens (`PINE_LOOK`). The bark (`PINE_BARK`): reddish grey brown in plates
+// between dark fissures.
 
 // the needles' greens (linear): a grown needle's, and a new shoot's
 const NEEDLES: Palette = [ [ 0x2a3f22, 0x3b5230 ], [ 0x55702f, 0x6f8838 ] ].map( ( pair ) => pair.map( linearRgb ) );
@@ -51,7 +50,6 @@ export function pineAtlas( size = 1024 ): LeafAtlas {
 	const paint = new LeafPainter( size, rng, 24, `rgb(${ grey },${ grey },${ grey })`, true );
 	const twig = `rgb(${ toSrgb( ATLAS.grey * 0.55 ) },${ toSrgb( ATLAS.grey * 0.45 ) },${ toSrgb( ATLAS.grey * 0.35 ) })`;
 	const scale = size / 1024;
-	// needles along a shoot from ( x0, y0 ) to ( x1, y1 ) (px), both sides, then a fan at its tip
 	const shoot = ( x0: number, y0: number, x1: number, y1: number, tile: number ) => {
 
 		const dx = x1 - x0, dy = y1 - y0, len = Math.hypot( dx, dy ), dir = Math.atan2( dy, dx );
@@ -81,7 +79,6 @@ export function pineAtlas( size = 1024 ): LeafAtlas {
 		const x0 = ox + tile * ( 0.5 + ( rng() - 0.5 ) * 0.08 ), y0 = oy + tile * 0.97;
 		const lean = ( rng() - 0.5 ) * 0.2;
 		const x1 = x0 + Math.sin( lean ) * SPRAY.shoot * tile, y1 = y0 - Math.cos( lean ) * SPRAY.shoot * tile;
-		// side shoots off it, alternately, longest low down
 		let side = rng() < 0.5 ? - 1 : 1;
 		for ( let f = SPRAY.side.from; f < 0.8; f += SPRAY.side.step * ( 0.8 + 0.4 * rng() ) ) {
 
@@ -118,7 +115,6 @@ export const PINE_BARK: BarkBake = {
 	},
 };
 
-/** The pine's surfaces: its names, tint, wind and bark (CanopyMaterials.ts CanopyLook). */
 export const PINE_LOOK: CanopyLook = {
 	name: 'pine', tint: canopyTint( TREES, 1 ),
 	wind: { rate: 0.045, drag: 2 + CROWN_DRAG.v, flutter: 2 },

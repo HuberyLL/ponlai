@@ -9,24 +9,16 @@ import { grow, rootLine, surfaceNormal, type Part, type Range, type Station, typ
 
 // A swimmer's mesh from its anatomy table: a lofted body and the fins grown on it.
 //
-// A fish's mesh from its anatomy table (tidewater's FishGeometry, 4811ba4: the body lofted from
-// superellipse rings, the fins' planforms from their rays), cut to what a swimming fish seen from
-// the island needs: no mouth cavity, eye domes, cut faces or poses. The same loft makes the sea's
-// other long bodies: the sharks (a fish with a heterocercal tail, its lower lobe the shorter).
+// Tidewater's FishGeometry (4811ba4: the body lofted from superellipse rings, the fins' planforms from
+// their rays), cut to what a swimming fish seen from the island needs: no mouth cavity, eye domes, cut
+// faces or poses. The same loft makes the sea's other long bodies: the sharks (a fish with a
+// heterocercal tail, its lower lobe the shorter).
 //
 // Local frame, the total length 1: the snout at z = +0.5, the tip of the tail fin at z = -0.5,
 // the back at +y, the body's axis on y = 0.
 //
-// The fins are parts grown on the body (Appendage.ts): each a closed, thick solid whose root runs
-// along the body's surface (`fishSurface`) and lies inside the body's mesh. The dorsal and anal fins
-// stand on the midline from `from` to `to`; the tail fin rises from the tail's stalk; the paired
-// fins (`Wing`) spread from a root along the flank `root` times their leading ray long, their rays
-// fanning out sideways in one plane, and bend back along the flank by the instance's `fold`
-// (SwimmerMaterial.ts). Each fin is fleshy (`flesh`: a shark's fins and tail, a jack's tail) or a
-// rayed membrane over a fleshy base, as the species' own are. A fin of no rays is left out.
-//
-// The eagle ray, the turtle and the moon jelly (CreatureGeometry.ts) share the frame, the parts and
-// aData's x (the position along the body), so one material poses and paints them all.
+// The fins are parts grown on the body (Appendage.ts): each a closed, thick solid whose root runs along
+// the body's surface (`fishSurface`) and lies inside the body's mesh.
 //
 // aData per vertex:
 //   x  the position along the fish (0 snout .. 1 tail tip): the swimming wave
@@ -41,18 +33,16 @@ export const PART = { BODY: 0, DORSAL: 1, ANAL: 2, CAUDAL: 3, PECTORAL: 4, PELVI
 
 type Profile = readonly ( readonly [ number, number ] )[];
 
-/** A midline fin: rays from `from` to `to` along the body (u), each `h` high over its segment;
- * `flesh`: fleshy, else rayed. */
+/** A midline fin: rays from `from` to `to` along the body (u), each `h` high over its segment. */
 export interface MidlineFin { from: number; to: number; rays: number; h: Profile; rake: readonly [ number, number ]; notch: number; flesh?: boolean }
 
 /** A paired fin spread as a wing: `rays` from a root along the flank at `u` and height `y`
  * (fractions of the total length), `root` times the leading ray's length long, the leading ray at
  * `lead` and the last at `last` (rad, from the body's axis toward the tail, in the wing's plane),
- * `len` the leading ray's length, falling to `len * tail` at the last; `dihedral` tilts the plane
- * up from the horizontal (rad); `flesh`: fleshy, else rayed. */
+ * `len` the leading ray's length, falling to `len * tail` at the last; `dihedral` tilts the plane up
+ * from the horizontal (rad). */
 export interface Wing { u: number; y: number; rays: number; root: number; lead: number; last: number; len: number; tail: number; dihedral: number; flesh?: boolean }
 
-/** The anatomy, the total length 1 (tidewater's FishSpecies fields, those kept here). */
 export interface Anatomy {
 	// fraction of the total length up to the tail fin's base
 	body: number;
@@ -92,8 +82,6 @@ export function prof( pts: Profile, u: number ): number {
 const lerp = ( a: number, b: number, t: number ) => a + ( b - a ) * t;
 const lerp3 = ( a: Vec, b: Vec, t: number ): Vec => [ lerp( a[ 0 ], b[ 0 ], t ), lerp( a[ 1 ], b[ 1 ], t ), lerp( a[ 2 ], b[ 2 ], t ) ];
 
-/** A mesh's positions, aData, aRoot and triangles as they are built (CreatureGeometry.ts and
- * Appendage.ts build with it too). */
 export class MeshData {
 
 	pos: number[] = [];
@@ -138,7 +126,6 @@ export class MeshData {
 
 }
 
-/** A creature's mesh as built: the mesh, its body's triangles and the parts grown on it. */
 export interface Built { mesh: MeshData; body: Range; parts: Part[] }
 
 // ------------------------------------------------------------------ body
@@ -309,9 +296,7 @@ function caudalFin( M: MeshData, body: Range, S: Anatomy, maxRays: number, rows:
 
 }
 
-// A paired fin spread as a wing: rays fanning out from a root along the flank in a plane tilted up
-// by the dihedral, the leading ray nearly square to the body and the last along it; it bends back
-// along the flank over BEND of its span.
+// A paired fin spread as a wing.
 const BEND = 0.6;
 function wing( M: MeshData, body: Range, S: Anatomy, F: Wing, part: number, name: string, maxRays: number, rows: number ): Part[] {
 
@@ -325,7 +310,6 @@ function wing( M: MeshData, body: Range, S: Anatomy, F: Wing, part: number, name
 			const { p, n } = line[ Math.round( t * 32 ) ];
 			const angle = lerp( F.lead, F.last, t );
 			const len = F.len * lerp( 1, F.tail, Math.pow( t, 0.8 ) );
-			// out to the side and back, lifted by the dihedral
 			const out = Math.sin( angle ) * len, back = Math.cos( angle ) * len;
 			const base: Vec = [ side * p[ 0 ], p[ 1 ], p[ 2 ] ];
 			return { at: straight( base, [ base[ 0 ] + side * out * Math.cos( F.dihedral ), base[ 1 ] + out * Math.sin( F.dihedral ), base[ 2 ] - back ] ), normal: [ side * n[ 0 ], n[ 1 ], n[ 2 ] ], id: k };
@@ -339,8 +323,8 @@ function wing( M: MeshData, body: Range, S: Anatomy, F: Wing, part: number, name
 
 // ------------------------------------------------------------------ the fish
 
-/** The fish's mesh as built, its body and its fins recorded. `detail` 0 is the near level (more
- * rings and rays), 1 the middle one, 2 the far one, for a fish a few pixels long. */
+/** `detail` 0 is the near level (more rings and rays), 1 the middle one, 2 the far one, for a fish a
+ * few pixels long. */
 export function fishMesh( S: Anatomy, detail: 0 | 1 | 2 = 0 ): Built {
 
 	const M = new MeshData();
@@ -357,7 +341,6 @@ export function fishMesh( S: Anatomy, detail: 0 | 1 | 2 = 0 ): Built {
 
 }
 
-/** The fish's mesh (`fishMesh`'s, built). */
 export function fishGeometry( S: Anatomy, detail: 0 | 1 | 2 = 0 ): THREE.BufferGeometry {
 
 	return fishMesh( S, detail ).mesh.build();

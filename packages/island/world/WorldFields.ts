@@ -4,10 +4,10 @@ import type { WorldData } from './types.ts';
 
 // The world fields on the GPU: shore distance, floor height, the floor's beds and the rim ground.
 //
-// The world fields on the GPU (ChunkMerge.ts assembles them on the CPU): the shore's sea-level
-// distance and the floor's height (32-bit floats), the floor's beds and the rim ground (half
-// floats: filterable everywhere, and half the memory of floats; the rim's distance is clamped to
-// 1.5 m and the beds are shares, so they keep them to a millimetre).
+// ChunkMerge.ts assembles them on the CPU. The shore's sea-level distance and the floor's height are
+// 32-bit floats, the floor's beds and the rim ground half floats ( filterable everywhere, and half the
+// memory of floats; the rim's distance is clamped to 1.5 m and the beds are shares, so they keep them
+// to a millimetre).
 //
 // Every material samples a field through one base node per field (`texture( node, uv )` follows
 // the base node's `value`).
@@ -46,7 +46,6 @@ function fieldTexture( key: FieldKey, texels: Float32Array | Uint16Array, nx: nu
 
 export class WorldFields {
 
-	/** The base nodes the materials sample the fields through. */
 	readonly shore: THREE.TextureNode;
 	readonly floor: THREE.TextureNode;
 	readonly beds: THREE.TextureNode;

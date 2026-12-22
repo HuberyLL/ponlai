@@ -18,11 +18,9 @@ import { approachPerch, pickPerch, settle, stepApproach, stepLanding, stepStandi
 // onto a perch (Perching.ts) and stand there until they grow restless or someone comes too near; by
 // night they go to a perch and stay.
 //
-// Their goals are points on rays from the island's centre, offset from the coast (BirdAir.ts
-// `around`), or near a person. An updraft climbs to THERMAL_TOP, about the island camera's height,
-// where tidewater's rose to 45 m over a walker's view: higher, they would leave the island view.
+// An updraft climbs to THERMAL_TOP, about the island camera's height, where tidewater's rose to 45 m
+// over a walker's view: higher, they would leave the island view.
 
-// how high an updraft takes a gull (m over the sea)
 const THERMAL_TOP = SEA_LEVEL + 40;
 /** The highest a gull's updraft takes it (m over the sea). */
 export const GULL_TOP = THERMAL_TOP - SEA_LEVEL;
@@ -48,7 +46,6 @@ export function startPerchedGull( a: Bird, coast: Coast, p: Perch | null ): void
 
 }
 
-// the next goal: near someone, low along the shore, over the water off it, or over the island
 function goal( a: Bird, coast: Coast ): void {
 
 	const r = a.rng, k = r(), air: BirdAir = coast.air;
@@ -87,7 +84,6 @@ function goal( a: Bird, coast: Coast ): void {
 
 }
 
-/** One step of `dt` seconds. */
 export function stepGull( a: Bird, coast: Coast, dt: number ): void {
 
 	const f = a.f, air = coast.air;
@@ -151,7 +147,6 @@ export function stepGull( a: Bird, coast: Coast, dt: number ): void {
 		} else goal( a, coast );
 
 	}
-	// (this step flies on to its goal whatever comes next)
 	flyTo( a, air, dt, a.goal!.x, a.goal!.y, a.goal!.z, f.cfg.speed, 1 );
 
 }

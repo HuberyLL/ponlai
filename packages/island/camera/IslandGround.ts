@@ -3,17 +3,10 @@ import { GROUND_CELL as CELL, type GroundGrid } from '../world/ChunkDerived.ts';
 
 // The island's ground for the camera on the CPU: a coarse height grid to find the cursor's point.
 //
-// The island's ground for the camera on the CPU: a coarse top-down height grid of the island's own
-// meshes (the highest vertex in each cell) over a flat sea, enough to find the point under the
-// cursor that a drag grabs or a zoom closes in on. It derives from the meshes alone, so any tile
-// layout works; plants are left out (a grab on a crown takes the ground under it). The app takes
-// `fromGrids`: it merges the grids the world's workers made for the chunks' island meshes
-// (ChunkDerived.ts) on the world's lattice, so the main thread walks none of their vertices.
-// `build` walks the meshes' vertices on a grid from their box's corner, as the app did before;
-// tools/island/verify-chunk-derived.mjs checks that the two differ by less than a cell.
-// A ray that reaches the sea's distance meets the sea there: its height at that distance rounds an
-// ulp or two above the sea for a few rays in a hundred, which a height test alone read as misses
-// (a wheel zoom over the water lost its anchor and closed in on the pivot).
+// The grid holds the highest vertex of the island's own meshes in each cell, over a flat sea. Plants
+// are left out: a grab on a crown takes the ground under it. The app takes `fromGrids`, so the main
+// thread walks none of the meshes' vertices. `build` walks them, for
+// tools/island/verify-chunk-derived.mjs, which checks that the two differ by less than a cell.
 
 // the sea's height for the camera (the waves' few decimetres do not matter to a grab)
 const SEA = 0;
@@ -96,7 +89,6 @@ export class IslandGround {
 
 	}
 
-	/** The ground's height at ( x, z ): the island's top where it stands, else the sea. */
 	heightAt( x: number, z: number ): number {
 
 		const k = this.cell( x, z );
@@ -119,7 +111,9 @@ export class IslandGround {
 		let previous = t0;
 		for ( let t = t0; ; t = Math.min( t + step, t1 ) ) {
 
-			// (at the sea's distance the ray is on the sea, whatever its height there rounds to)
+			// at the sea's distance the ray is on the sea: its height there rounds an ulp or two above
+			// it for a few rays in a hundred, which a height test alone read as misses (a wheel zoom
+			// over the water then closed in on the pivot)
 			if ( t >= sea || origin.y + dir.y * t <= this.heightAt( origin.x + dir.x * t, origin.z + dir.z * t ) ) {
 
 				// bisect between the last point above the ground and this one

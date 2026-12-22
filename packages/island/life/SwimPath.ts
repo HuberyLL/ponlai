@@ -2,31 +2,24 @@ import type { Rng } from '../../render/data.ts';
 
 // A closed route through the water that a group of creatures follows, as a function of arc length.
 //
-// A course (SeaLayout.ts `courseRoute`) is made in its kind's water shrunk by a clearance (`Room`: the
-// distance from the water's edge, by an exact distance transform): a patrol along the shore from
-// its home (`patrol`: out along one line of equal distance from the coast and back along another,
-// for a habitat that is a band) or a loop round it (`loop`), its corners where the room keeps the
-// clearance, each corner rounded by a circle's arc no narrower than the least radius (`rounded`),
-// so its bends keep that radius by construction; a route any of whose samples leaves the room is
-// cut back or drawn again, and one that still does not fit is none (null).
+// A course (SeaLayout.ts `courseRoute`) is made in its kind's water shrunk by a clearance (`Room`): a
+// patrol along the shore from its home, for a habitat that is a band (`patrol`), or a loop round it
+// (`loop`), each corner rounded by a circle's arc no narrower than the least radius (`rounded`), so its
+// bends keep that radius by construction; a route any of whose samples leaves the room is cut back or
+// drawn again, and one that still does not fit is none (null).
 //
-// The other routes are loops through control points chosen round a home (`around`) or round the
-// island (`ring`), each kept where the kind's habitat test passes, joined by a centripetal
-// Catmull-Rom spline (no cusps or loops between unevenly spaced points) and sampled every SAMPLE
-// metres. Every sample of the route and its sides out to `margin` metres must pass the habitat
-// test; a control point whose stretch fails is drawn back toward the home (a ring's, out from the
-// island), and a route that still fails after several rounds is left out (null). Each control point
-// also carries a height, interpolated along the route like the points.
+// The other routes are loops through control points chosen round a home (`around`) or round the island
+// (`ring`), joined by a centripetal Catmull-Rom spline (no cusps or loops between unevenly spaced
+// points) and sampled every SAMPLE metres. Every sample of the route and its sides out to `margin`
+// metres must pass the kind's habitat test; a control point whose stretch fails is drawn back toward
+// the home (a ring's, out from the island), and a route that still fails after several rounds is left
+// out (null). Each control point also carries a height, interpolated along the route like the points.
 //
 // A way (`trip`) is an open path instead: a group's trip from where it is to a place, through the
-// corners its way-finder gave (SeaNav.ts), rounded the same way; it holds at its ends.
+// corners its way-finder gave (SeaNav.ts).
 //
-// `at( s )` returns the point, the unit heading and the height at arc length `s`, taken modulo the
-// route's length (a way's held at its ends), so a creature or a school's target placed at `s = v t`
-// swims on for any scene time: its place is a function of the scene clock, with nothing integrated
-// (a school's fish then steer after their target in steps, SeaLife.ts, Schools.ts; a large swimmer
-// steers along its route in steps itself, Pack.ts). `nearest( x, z )` is the arc length of the
-// sample nearest a point, where a group that changes its path joins the new one.
+// `at( s )` takes any arc length, so a creature or a school's target placed at `s = v t` swims on for
+// any scene time: its place is a function of the scene clock, with nothing integrated.
 
 const SAMPLE = 0.5;
 // the arc length (m) between the entries of a route's index into its samples
@@ -49,7 +42,8 @@ export class SwimPath {
 	private readonly ss: Float64Array;
 	// the sample at or before each INDEX_STEP of arc length, where `at`'s search starts
 	private readonly index: Int32Array;
-	// each segment's unit direction ( to the next sample ) and length (1 where it has none)
+	// each segment's unit direction (to the next sample) and length (1 where it has none, so nothing
+	// divides by 0)
 	private readonly ux: Float64Array;
 	private readonly uz: Float64Array;
 	private readonly lens: Float64Array;
@@ -208,7 +202,6 @@ export class SwimPath {
 			ex.push( ( b.x - a.x ) / l ); ez.push( ( b.z - a.z ) / l ); el.push( l );
 
 		}
-		// each corner's arc: from A along the side in to B along the side out, about its centre
 		const out: { x: number; z: number; y: number }[] = [], marks: number[] = [];
 		const push = ( x: number, z: number ) => out.push( { x, z, y: 0 } );
 		const arcs = pts.map( ( p, i ) => {
@@ -266,7 +259,6 @@ export class SwimPath {
 
 		}
 		for ( const s of middles ) marks.push( Math.round( s / h ) % count );
-		// the heights: the corners' at their marks, by arc length between them
 		const m = out.length, s = new Float64Array( m + 1 );
 		for ( let i = 0; i < m; i ++ ) s[ i + 1 ] = s[ i ] + Math.hypot( out[ ( i + 1 ) % m ].x - out[ i ].x, out[ ( i + 1 ) % m ].z - out[ i ].z );
 		const L = s[ m ];
@@ -318,7 +310,6 @@ export class SwimPath {
 			if ( l0 < 1e-6 || l1 < 1e-6 ) continue;
 			const ix = ( p.x - a.x ) / l0, iz = ( p.z - a.z ) / l0, ox = ( c.x - p.x ) / l1, oz = ( c.z - p.z ) / l1;
 			const cross = ix * oz - iz * ox, turn = Math.atan2( Math.abs( cross ), ix * ox + iz * oz );
-			// the straight up to the arc's start, then the arc
 			const most = Math.min( i === 1 ? l0 : 0.5 * l0, i === n - 2 ? l1 : 0.5 * l1 );
 			const t = turn < 1e-4 ? 0 : Math.min( most, bend.least * Math.tan( turn / 2 ) );
 			const ax = p.x - ix * t, az = p.z - iz * t;
@@ -491,7 +482,6 @@ export class SwimPath {
 
 	}
 
-	/** Whether every sample passes `fits`. */
 	within( fits: Fits ): boolean {
 
 		for ( let i = 0; i < this.xs.length; i ++ ) if ( ! fits( this.xs[ i ], this.zs[ i ] ) ) return false;
@@ -513,7 +503,6 @@ export class SwimPath {
 
 	}
 
-	/** Whether some sample lies within `d` metres of ( x, z ). */
 	near( x: number, z: number, d: number ): boolean {
 
 		for ( let i = 0; i < this.xs.length; i ++ ) if ( ( this.xs[ i ] - x ) ** 2 + ( this.zs[ i ] - z ) ** 2 <= d * d ) return true;
@@ -531,7 +520,6 @@ export class SwimPath {
 
 	}
 
-	/** Whether every sample lies `need` metres or more inside `room`. */
 	inside( room: Room, need: number ): boolean {
 
 		for ( let i = 0; i < this.xs.length; i ++ ) if ( room.at( this.xs[ i ], this.zs[ i ] ) < need ) return false;
@@ -567,7 +555,7 @@ const DRAWS = 8;
 // the least a loop's corners lie out (least radii): a regular loop of n corners rounds to cos( pi / n )
 // of that (0.81 for five), and its corners' jitter shortens a side by up to a quarter
 const LOOP_REACH = 1.6;
-// a round's circle (least radii): a little wider than the least, so its arcs' sampling keeps to it
+// a round's circle: a little wider than the least, so its arcs' sampling keeps to it
 const ROUND = 1.05;
 // a patrol's lines lie this many times two least radii apart: an end's corners, a right angle each,
 // round to 1.25 least radii, and still to the least where the line's own bend turns them to 103
@@ -581,8 +569,6 @@ const END_SLACK = 1.25;
  * goes unseen). */
 export class Room {
 
-	/** The lattice: its first node, its cell (m), its nodes a side, each node's distance (m) from the
-	 * water's edge (row by row, from the first). */
 	readonly x0: number;
 	readonly z0: number;
 	readonly cell: number;
@@ -745,8 +731,8 @@ function lineWalker( field: ( x: number, z: number ) => number ) {
 
 }
 
-// Places the control points, then draws back toward the home those whose stretch leaves the
-// habitat (a ring's: out from the island), a few rounds at most.
+// Places the control points, then draws back toward the home those whose stretch leaves the habitat (a
+// ring's: out from the island).
 function settle( pts: { a: number; r: number; x: number; z: number; y: number }[], home: { x: number; z: number }, rng: Rng, o: { margin: number; height: ( x: number, z: number, rng: Rng ) => number }, fits: Fits, outward = false ): SwimPath | null {
 
 	const place = () => {

@@ -13,16 +13,11 @@ import { MODE, angleDiff, approach, spring } from './Flight.ts';
 // How a seabird comes down onto a perch, stands on it and leaves it, as tidewater's birds do.
 //
 // A bird picks a free perch of its kind, flies to a point out along the perch's way off (where
-// tidewater's come in from downwind: here the groves stand behind the perches), glides in along a
-// cubic Hermite curve from its flight to a standing stop (braking, legs let down, quick shallow beats
-// in the last second) and stands: facing into the wind with a few shuffling steps when the wind has
-// turned past it, its head flicking about, its wings stretched up now and then and just after
-// landing. It leaves when it grows restless, or when someone comes nearer than its species' flight
-// distance (Aloft.ts FLUSH; on the sand a gull's is wider), opening its wings and jumping up, flapping
-// hard: away from whoever came near (or along the perch's way off) and turned toward the wind, as
-// tidewater's, but held within the fan of ways off the perch has clear of the groves
-// (BirdPerches.ts FAN). By night a standing gull does not grow restless. A perch with someone within PICK_CLEAR metres is not picked, and a bird gives up its
-// approach when someone comes within APPROACH_CLEAR times its flight distance of the perch.
+// tidewater's come in from downwind: here the groves stand behind the perches), glides in to a standing
+// stop, and stands facing into the wind. It leaves when it grows restless, or when someone comes nearer
+// than its species' flight distance (Aloft.ts FLUSH; on the sand a gull's is wider): away from whoever
+// came near (or along the perch's way off) and turned toward the wind, as tidewater's, but held within
+// the fan of ways off the perch has clear of the groves (BirdPerches.ts FAN).
 
 // no perch is picked with someone within PICK_CLEAR metres of it; an approach is given up with
 // someone within APPROACH_CLEAR times the flight distance
@@ -48,7 +43,6 @@ function flush( a: Bird ): number {
 
 }
 
-/** Sets `a` standing on `p` (already there, as a start places it). */
 export function settle( a: Bird, coast: Coast, p: Perch ): void {
 
 	a.perch = p;
@@ -58,7 +52,6 @@ export function settle( a: Bird, coast: Coast, p: Perch ): void {
 
 }
 
-// standing on its perch from now, for `restless` seconds, its wings' fold `fold`
 function stand( a: Bird, restless: number, fold: number ): void {
 
 	const f = a.f, p = a.perch!;
@@ -77,7 +70,6 @@ function stand( a: Bird, restless: number, fold: number ): void {
 
 }
 
-/** Lets go of its perch. */
 export function unperch( a: Bird ): void {
 
 	if ( a.perch && a.perch.bird === a.id ) a.perch.bird = - 1;
@@ -102,7 +94,6 @@ export function pickPerch( a: Bird, coast: Coast, roost: boolean ): Perch | null
 
 }
 
-/** Sends `a` to perch `p`. */
 export function approachPerch( a: Bird, p: Perch ): void {
 
 	a.state = 'approach';
@@ -111,8 +102,8 @@ export function approachPerch( a: Bird, p: Perch ): void {
 
 }
 
-/** One step of `a` flying to its perch: to a point out from it, then the landing. Returns false
- * once it has given up (someone came too near the perch). */
+/** One step of `a` flying to its perch: to a point out from it, then the landing. Returns false once
+ * it has given up. */
 export function stepApproach( a: Bird, coast: Coast, dt: number ): boolean {
 
 	const f = a.f, p = a.perch!, air = coast.air, [ back, over ] = APPROACH[ a.kind ];
@@ -122,7 +113,6 @@ export function stepApproach( a: Bird, coast: Coast, dt: number ): boolean {
 		return false;
 
 	}
-	// (in along its way off, the one way in that is clear of the groves)
 	const ax = p.x + p.out.x * back, az = p.z + p.out.z * back;
 	if ( Math.hypot( ax - f.x, az - f.z ) < ( a.kind === BIRD.PELICAN ? 6 : 5 ) ) {
 
@@ -135,7 +125,6 @@ export function stepApproach( a: Bird, coast: Coast, dt: number ): boolean {
 
 }
 
-// begins the landing on its perch along a curve from its flight
 function beginLanding( a: Bird ): void {
 
 	const f = a.f, p = a.perch!, h = bodyHeight( a );
@@ -221,7 +210,6 @@ export function stepStanding( a: Bird, coast: Coast, dt: number ): boolean {
 	spring( H.yaw, H.yawTo, HEAD_FLICK, dt );
 	spring( H.pitch, H.pitchTo, HEAD_FLICK, dt );
 	f.headYaw = H.yaw.x; f.headPitch = H.pitch.x;
-	// the wings: folded, stretched up for a moment now and then
 	a.stretch = Math.max( 0, a.stretch! - dt );
 	if ( a.stretch <= 0 && a.rng() < dt / 90 ) a.stretch = 1.6;
 	f.stretch = Math.sin( Math.PI * Math.min( 1, a.stretch / 1.6 ) );
@@ -235,7 +223,6 @@ export function stepStanding( a: Bird, coast: Coast, dt: number ): boolean {
 		a.alarm! += dt;
 		if ( a.alarm! > ( pelican ? 0.3 : 0.15 + ( a.id % 5 ) * 0.07 ) ) {
 
-			// away from them, and out to sea, clear of the groves behind the coast
 			const n = nearestAway( coast, p );
 			takeOff( a, coast, n.x, n.z );
 			return true;
@@ -257,7 +244,6 @@ export function stepStanding( a: Bird, coast: Coast, dt: number ): boolean {
 
 }
 
-// the way from the nearest person to the perch (x, z)
 function nearestAway( coast: Coast, p: Perch ): { x: number; z: number } {
 
 	let best = { x: 0, z: 1 }, d = Infinity;
@@ -276,7 +262,6 @@ function nearestAway( coast: Coast, p: Perch ): { x: number; z: number } {
 export function takeOff( a: Bird, coast: Coast, ux: number, uz: number ): void {
 
 	const f = a.f, p = a.perch!;
-	// between away and into the wind, held within the perch's clear fan
 	const away = Math.atan2( ux, uz ), into = windYaw( coast.air ), off = Math.atan2( p.out.x, p.out.z );
 	const want = away + Math.min( INTO_WIND, Math.max( - INTO_WIND, angleDiff( into, away ) ) );
 	f.mode = MODE.AIR;

@@ -6,32 +6,26 @@ import { runSteps } from '../../render/data.ts';
 
 // A figure's body at an age: shape keys, bone proportions and stoop, made again from the file.
 //
-// A figure's body at an age (Ages.ts's curves), on its own load of the rig. Everything an age
-// changes is made again from what the file holds, never from the last body:
+// Everything an age (Ages.ts's curves) changes is made again from what the file holds, never from the
+// last body:
 //
 // - the shape keys (Female, Child and Elder on every part but the hats, Small on the hats, made in
-//   Blender) are mixed into the meshes' rest positions and normals on the CPU, and the geometry
-//   keeps no morph targets: every figure draws with its look's material and vertex layout,
-//   whatever its age, so no age builds a pipeline;
-// - the bones' proportions are solved on the bind skeleton for the curves' shares of the height:
-//   the legs for the leg's share, the head for the head's, the widths and lengths kept to the
-//   height's scale, the spine shortened for the old (Proportions.ts, which also moves the clips'
-//   keys);
-// - the figure is scaled so that its height before the old's loss is the curve's, its soles on
-//   the ground, and its walk's and its jog's ground speeds with it;
-// - the old stoop: a fixed bend of the back, neck and head about the body's sideways axis, the
-//   upper arms turned back against it, laid on the clips' pose after each mixer update (`bend`)
-//   and taken off before the next (`unbend`).
+//   Blender) are mixed into the meshes' rest positions and normals on the CPU, and the geometry keeps
+//   no morph targets: every figure draws with its look's material and vertex layout, whatever its age,
+//   so no age builds a pipeline;
+// - the bones' proportions are solved on the bind skeleton for the curves' shares of the height, the
+//   widths and lengths kept to the height's scale (Proportions.ts, which also moves the clips' keys);
+// - the figure is scaled so that its height before the old's loss is the curve's, its soles on the
+//   ground, and its walk's and its jog's ground speeds with it;
+// - the old's stoop is laid on the clips' pose after each mixer update (`bend`) and taken off before
+//   the next (`unbend`).
 //
-// The body is built again when the age leaves the one it was built for (Ages.ts builtAge: a
-// quarter year for a child, a year for the old); between builds the height, the stride and the
-// stoop follow the age itself, so a child grows smoothly. A build took about 16 ms at once, so it
-// is prepared in idle time instead, the figures' builds one after another, in slices of at most
-// SLICE ms of steps of a few tenths of a millisecond (util/Steps.ts `runSteps`):
-// the keys mixed and the vertices moved a block at a time into copies of the meshes' arrays, the
-// rig and the clips on a copy of the skeleton (`shadow`), the stride measured on it. The owner
-// then puts it on in one frame (`swap`: copies of arrays, the clips' keys written into the tracks
-// the actions read, so a cross-fade runs on). The first body is built at once, by the same steps.
+// The body is built again when the age leaves the one it was built for (Ages.ts builtAge); between
+// builds the height, the stride and the stoop follow the age itself, so a child grows smoothly. A build
+// took about 16 ms at once, so it is prepared in idle time, the figures' builds one after another, in
+// slices of at most SLICE ms of steps of a few tenths of a millisecond, on copies of the meshes' arrays
+// and of the skeleton (`shadow`). The owner then puts it on in one frame (`swap`). The first body is
+// built at once, by the same steps.
 
 /** A mesh's shape keys as offsets of its rest positions and normals (as glTF morph targets are). */
 export interface ShapeKeys {
@@ -121,7 +115,6 @@ export function mergeShapeKeys( parts: { geometry: THREE.BufferGeometry; keys: S
  * of the foot. The model's bones are as before when it ends. */
 export function* strideSteps( model: THREE.Object3D, clip: THREE.AnimationClip ): Generator<void, number> {
 
-	// GLTFLoader drops the dot from node names (Foot.L -> FootL)
 	const foot = model.getObjectByName( 'FootL' )!;
 	const mixer = new THREE.AnimationMixer( model );
 	const walk = mixer.clipAction( clip ).play();
@@ -158,7 +151,6 @@ export interface AgeingParts {
 	build: Proportions;
 }
 
-/** A body prepared for an age, to be put on (`swap`). */
 interface Body {
 	age: number;
 	ref: number;
@@ -179,7 +171,7 @@ const VERTICES = 1024;
 // the idle time a slice of preparation takes at most (ms)
 const SLICE = 1;
 
-// The preparations waiting, run one after another: each call takes a step, true once it is done.
+// each call takes a step, true once it is done.
 const queue: ( () => boolean )[] = [];
 let queued = false;
 
@@ -308,7 +300,6 @@ export class FigureAge {
 
 	}
 
-	/** True when a body is prepared for the age shown, to be put on (`swap`). */
 	get ready(): boolean {
 
 		return this.body !== null;
@@ -353,7 +344,6 @@ export class FigureAge {
 
 	}
 
-	/** The height, stride and stoop of the age shown on the body built. */
 	private show(): void {
 
 		const h = growth( this.sex, this.age ).height;
@@ -368,8 +358,7 @@ export class FigureAge {
 
 	}
 
-	/** Prepare the body of an age, in steps, on copies: the meshes' arrays, the skeleton (`shadow`)
-	 * and the clips' tracks. */
+	/** Prepare the body of an age, in steps, on copies. */
 	private* prepare( age: number ): Generator<void, Body> {
 
 		const g = growth( this.sex, age );
@@ -432,7 +421,6 @@ export class FigureAge {
 
 		}
 
-		// the rig and the clips
 		const clips = this.parts.clips.map( ( c, i ) => new THREE.AnimationClip( c.name, c.duration, this.tracks[ i ].map( ( t ) => t.clone() ) ) );
 		rerig( skeleton, clips, plan );
 		const rest = skeleton.bones.map( ( b ) => ( { position: b.position.clone(), quaternion: b.quaternion.clone(), scale: b.scale.clone() } ) );
@@ -452,8 +440,7 @@ export class FigureAge {
 
 	}
 
-	/** Put on the body prepared (`ready`), in one frame: the bones' rest and bind poses, the
-	 * meshes' arrays and the clips' keys. */
+	/** Put on the body prepared, in one frame. */
 	swap(): void {
 
 		const body = this.body;

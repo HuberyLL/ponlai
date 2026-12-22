@@ -15,28 +15,22 @@ export { reefPatches, coastStations, seaLifeCensus, PERCEIVE, type ReefPatches, 
 
 // The sea's life round the island, drawn.
 //
-// A warm coast's fringing reef's animals, each where it lives and in the numbers its habitat holds.
-// The kinds and their values (body, numbers, homes, routes, night, ways) are SeaKinds.ts's; how many
-// groups each kind gets, where their homes lie and each one's route, from the land: SeaLayout.ts.
-// How they move and decide, the stepped runs and the night: SeaMotion.ts. Those modules draw
-// nothing and import nothing that draws (each kind's paint is here, by its name: `paints`), so the
-// node tools load them alone (tools/island/verify-sea-life.mjs).
+// The kinds and their values are SeaKinds.ts's; how many groups each kind gets, where their homes lie
+// and each one's route, from the land: SeaLayout.ts. How they move and decide, the stepped runs and the
+// night: SeaMotion.ts. Those modules draw nothing and import nothing that draws (each kind's paint is
+// here, by its name: `paints`), so the node tools load them alone (tools/island/verify-sea-life.mjs).
 //
-// Drawn as one instanced mesh per kind (Swimmers.ts) in the opaque pass, as everything under the
-// sea is: the water shows them as it shows the floor (Water.ts, refraction). A stepped animal is
-// drawn between its run's last two steps (the motion vectors' previous place a frame's step back on
-// that same line). The kinds whose shadow shows on the floor from the island's view (`casts`: the
-// large ones, the parrotfish and the schools over the sand and in the passes) draw their own meshes
-// into the swimmers' shadow map each frame (render/lighting/SwimmerShadows.ts), so a shadow has its
-// animal's shape and a school's its fish's. A group wholly out of the camera's view is skipped:
-// neither posed nor drawn, nor casting (its bound reaches 10 m under its route, over the floor its
-// shadow falls on).
+// Drawn as one instanced mesh per kind (Swimmers.ts) in the opaque pass, as everything under the sea
+// is: the water shows them as it shows the floor (Water.ts, refraction). The kinds that cast (`casts`)
+// draw their own meshes into the swimmers' shadow map each frame (render/lighting/SwimmerShadows.ts),
+// so a shadow has its animal's shape and a school's its fish's. A group wholly out of the camera's view
+// is skipped: neither posed nor drawn, nor casting (its bound reaches 10 m under its route, over the
+// floor its shadow falls on).
 //
-// The moon jellies by night give a pale light of their own (SwimmerMaterial.ts `setSwimmerGlow`),
-// which lights what lies round each: a local light per jelly under the water, at its bell, of the
-// intensity its glow gives and pulsing with it (`seaLifeLights`, render/lighting/LocalLights.ts),
-// its place read at the scene time each lit frame. A light per jelly, not per swarm: they cost the
-// same within the measurement's noise, and each jelly's own pool moves and pulses with it.
+// The moon jellies by night give a pale light of their own (SwimmerMaterial.ts `setSwimmerGlow`), which
+// lights what lies round each: a local light per jelly under the water (`seaLifeLights`,
+// render/lighting/LocalLights.ts). A light per jelly, not per swarm: they cost the same within the
+// measurement's noise, and each jelly's own pool moves and pulses with it.
 
 const TAU = Math.PI * 2;
 // what the view shows of a group by its fish's length on the screen, as a share of the screen's
@@ -47,7 +41,6 @@ const SIM_LEAST = 3 / 1080, DRAW_LEAST = 1 / 1080;
 
 const _q = new THREE.Quaternion(), _e = new THREE.Euler( 0, 0, 0, 'YXZ' );
 
-// each kind's paint (SwimmerMaterial.ts), by its name in SeaKinds.ts's kinds
 const paints = (): Record<KindName, Painter> => ( {
 	'mullet': fishSkin( SP.MULLET_SKIN ),
 	'silversides': fishSkin( SP.SILVERSIDE_SKIN ),
@@ -62,8 +55,6 @@ const paints = (): Record<KindName, Painter> => ( {
 	'fusiliers': fishSkin( SP.FUSILIER_SKIN ),
 } );
 
-/** The sea's creatures drawn: a mesh a kind, posed each frame (`update`), and the moon jellies'
- * lights. */
 export class SeaLife extends SeaLifeMotion {
 
 	readonly group = new THREE.Group();
@@ -94,16 +85,14 @@ export class SeaLife extends SeaLifeMotion {
 		} );
 		this.light();
 		this.update( time, 0 );
-		// (the schools start again at the first frame, with its night's share: the sky's elevation is
-		// set each frame, so the share given here may not be the scene's; a load then starts them as
-		// a scene jump does)
+		// the schools start again at the first frame, with its night's share: the sky's elevation is
+		// set each frame, so the share given here may not be the scene's; a load then starts them as a
+		// scene jump does
 		this.reset();
 
 	}
 
-	// a local light per member of a kind with a light of its own, in the groups' order: under the
-	// water, its intensity at the pulse's share 1 its glow's (SwimmerMaterial.ts `jellyLightPerGlow`)
-	// over its diameter squared, scaled as the glow is (`lamp`)
+	// a local light per member of a kind with a light of its own, in the groups' order
 	private light(): void {
 
 		this.glowing.length = 0;
@@ -129,10 +118,9 @@ export class SeaLife extends SeaLifeMotion {
 	private readonly glowing: { g: Group; m: Member; base: THREE.Vector3; source: LocalSource }[] = [];
 	private readonly sources: LocalSource[] = [];
 
-	/** The lights of the members that give one (the moon jellies), every one wherever the camera
-	 * looks, at scene time `time`: each at its bell, as bright as its glow's pulse (`jellyPulse` at
-	 * its stroke's phase). A function of the time alone, as their poses are; the same sources each
-	 * call, moved. */
+	/** The lights of the members that give one, every one wherever the camera looks, at scene time
+	 * `time`: each at its bell, as bright as its glow's pulse (`jellyPulse` at its stroke's phase).
+	 * A function of the time alone, as their poses are; the same sources each call, moved. */
 	glowSources( time: number ): LocalSource[] {
 
 		this.sources.length = 0;
@@ -159,14 +147,12 @@ export class SeaLife extends SeaLifeMotion {
 
 	}
 
-	/** Takes the schools to scene time `time` (`advance`: a school near the view runs its
-	 * simulation, one out of it is carried with its target, SeaMotion.ts `sees`) and writes every
-	 * creature there; `dt` the clock's step since the last frame (0 paused: no step, and the previous
-	 * position is the current one);
-	 * with `view`, the camera's view-projection, only the groups that can lie in it, or cast a shadow
-	 * there (all, without one); `elevation`, the sun's (degrees), which sets the night's share (DUSK;
-	 * none: the day's); `glow`, the night's share of the creatures' own light (sky/DayCycle.ts
-	 * `nightGlowShare`: the moon jellies'). */
+	/** Takes the schools to scene time `time` and writes every creature there; `dt` the clock's step
+	 * since the last frame (0 paused: no step, and the previous position is the current one); with
+	 * `view`, the camera's view-projection, only the groups that can lie in it, or cast a shadow
+	 * there (all, without one); `elevation`, the sun's (degrees), which sets the night's share
+	 * (DUSK; none: the day's); `glow`, the night's share of the creatures' own light
+	 * (sky/DayCycle.ts `nightGlowShare`: the moon jellies'). */
 	update( time: number, dt: number, view?: THREE.Matrix4, elevation?: number, glow = 0 ): void {
 
 		setSwimmerGlow( glow * this.lamp );
@@ -194,7 +180,6 @@ export class SeaLife extends SeaLifeMotion {
 	// the view-projection's elements (column-major), and each group's fish's mean length (m)
 	private vp: ArrayLike<number> = [];
 	private readonly lengths = new Map( this.groups.map( ( g ) => [ g, g.members.reduce( ( n, m ) => n + m.scale, 0 ) / g.members.length ] ) );
-	// (the schools run their simulation only near the view, where their fish show: SeaMotion.ts `sees`)
 	private readonly inView = ( x: number, y: number, z: number, r: number, length: number ) => {
 
 		this.sphere.center.set( x, y, z );
@@ -280,7 +265,6 @@ export class SeaLife extends SeaLifeMotion {
 		P.fold = K.fold;
 		P.phase = ( m.phase + TAU * m.freq * t ) % TAU;
 		P.pphase = ( m.phase + TAU * m.freq * ( t - dt ) ) % TAU;
-		// (the previous place feeds the temporal modes' motion vectors alone: Swimmers.ts iBefore)
 		if ( dt > 0 && TEMPORAL ) {
 
 			this.where( g, m, t - dt, p1 );
@@ -297,9 +281,8 @@ export class SeaLife extends SeaLifeMotion {
 
 }
 
-/** The moon jellies' light by night as a kind of local light (lighting/LocalLights.ts): a source per
- * jelly under the water, moving with it, read at the scene time `time` gives. No tier changes its
- * cost, and it keeps no history: a function of the scene clock. */
+/** The moon jellies' light by night as a kind of local light (lighting/LocalLights.ts), read at the
+ * scene time `time` gives. */
 export function seaLifeLights( seaLife: SeaLife, time: () => number ): LocalLightKind {
 
 	return { name: 'moon jellies', cost: 'none', testMode: 'stateless', moves: true, sources: () => seaLife.glowSources( time() ) };

@@ -3,12 +3,9 @@ import { uniform, vec4, select, positionLocal, positionPrevious } from 'three/ts
 import { motionNode, motionState, velocityOutput, debugFlags } from '../../render/index.ts';
 
 // What every figure's material shares: the shading channels and the motion vectors.
-//
-// The figures' painted parts carry a shading channel per vertex (`KIND`, the `shade` attribute's
-// x), which their materials (FigureSurfaces.ts) read to tell skin and leather from cloth. Under the
-// temporal modes each figure material writes its motion vectors through `addSkinnedMotion`.
 
-// Shading channel per vertex (the `shade` attribute's x).
+// Shading channel per vertex (the `shade` attribute's x), which the figures' materials
+// (FigureSurfaces.ts) read to tell skin and leather from cloth.
 export const KIND = { cloth: 0, skin: 1, hair: 2, leather: 3, metal: 4 } as const;
 
 // ---- motion vectors (the temporal modes: Antialiasing.ts, Motion.ts)
@@ -54,12 +51,11 @@ function skinTrackOf( object: THREE.Object3D ): SkinTrack {
 
 }
 
-// (object uniforms: set for each draw before its bindings are uploaded)
 const skinRebase = uniform( new THREE.Matrix4() ).onObjectUpdate( ( { object } ) => object ? skinTrackOf( object ).rebase : undefined );
 const skinMoving = uniform( 0 ).onObjectUpdate( ( { object } ) => object ? ( skinTrackOf( object ).moving ? 1 : 0 ) : undefined );
 
-/** A figure's velocity under the temporal modes: class character, its skin's previous vertex in
- * the mesh's previous space (see above). */
+/** A figure's velocity under the temporal modes: class character, its skin's previous vertex rebased
+ * as above. */
 export function addSkinnedMotion( mat: THREE.MeshStandardNodeMaterial ): void {
 
 	const material = mat as unknown as { setupPosition( builder: THREE.NodeBuilder ): THREE.Node };

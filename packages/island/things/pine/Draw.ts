@@ -10,18 +10,19 @@ import { PINES, pine } from './Place.ts';
 
 // The pine: the island's timber tree, a straight trunk under a narrow cone of a crown.
 //
-// The form (`pineRecord`), drawn from one stream per prototype (PINE.seeds) at that prototype's
-// height and spread (Place.ts PINES `forms`: tall and slender, short and broad): a straight trunk,
-// flared a little at its foot, tapering to the leader at the top; from PINE.whorls.from up, a whorl
-// of branches every PINE.whorls.step or so, each whorl turned from the last; a branch's length
-// falls with its height (`reach`: the cone, drawn in at its foot), its tip turned up, the lower
-// branches drooping and the upper rising; along each branch's outer four fifths, sprays of needle cards, each pointing out
-// along the branch with its face up, and a spray at its tip and at the leader's.
+// The form (`pineRecord`), drawn from one stream per prototype (PINE.seeds) at that prototype's height
+// and spread (Place.ts PINES `forms`: tall and slender, short and broad): a trunk tapering to the
+// leader at the top; from PINE.whorls.from up, whorls of branches, each turned from the last; a
+// branch's length falls with its height (`reach`), its tip turned up, the lower branches drooping and
+// the upper rising; along each branch's outer four fifths, sprays of needle cards, and a spray at its
+// tip and at the leader's.
+//
 // The wind, as the broadleaf's (broadleaf/Draw.ts): the whole tree by its load (`crownLoad`), each
 // branch about its start, each tuft on the branch; the yields are starting values (PINE.wind).
+//
 // Drawn as instances (vegetation/PlantInstances.ts): two vegetation kinds, the wood and the needles,
-// at the island's pines and the plant bed's (Place.ts), at two levels (PINE.far). The views to check it
-// by: views.json, for tools/kit/look.mjs's and capture-set.mjs's `--views-file`.
+// at the island's pines and the plant bed's (Place.ts), at two levels (PINE.far). The views to check
+// it by: views.json, for tools/kit/look.mjs's and capture-set.mjs's `--views-file`.
 
 /** The tree: the trunk, the whorls and branches, the sprays, its prototypes' seeds (their heights and
  * spreads are Place.ts PINES `forms`), the far level and the wind. */
@@ -109,7 +110,6 @@ function pineRecord( k: number, level: Level = NEAR ): CanopyBuilder {
 	let limbs = branchValues();
 	b.values = ( p, veg, mat ) => vertexValues( p, veg, mat, limbs, H );
 
-	// the trunk to the leader, a little flared at its foot
 	const trunkR = ( f: number, _a: number, c: THREE.Vector3 ) => ( PINE.trunk * Math.pow( 1 - f, 0.85 ) + 0.015 ) * ( 1 + 0.35 * Math.exp( - Math.max( c.y, 0 ) / 0.6 ) );
 	addBranch( b, new THREE.Vector3( 0, - 0.4, 0 ), new THREE.Vector3( 0, H, 0 ), PINE.trunk, 0.015, level.trunk, 14, [ 0, 0, 0, 0 ], H, flex, trunkR );
 
@@ -143,7 +143,6 @@ function pineRecord( k: number, level: Level = NEAR ): CanopyBuilder {
 
 	};
 
-	// the whorls
 	let turn = rand() * Math.PI * 2, id = 0;
 	for ( let y = PINE.whorls.from; y < H - 0.6; y += PINE.whorls.step * ( 0.8 + 0.4 * rand() ) ) {
 
@@ -163,7 +162,6 @@ function pineRecord( k: number, level: Level = NEAR ): CanopyBuilder {
 			const ctrl = start.clone().addScaledVector( out, L * 0.55 ).add( new THREE.Vector3( 0, L * Math.sin( rise ) * 0.5 - L * 0.04, 0 ) );
 			const branch = limbs = branchValues( start, end, W.limb );
 			addLimb( b, start, ctrl, end, 0.025 + 0.05 * L / PINES.reach, 0.008, level.branch, 3, [ 0, 0, 0, 0 ], H, flex );
-			// its tufts along the outer four fifths, and one at its tip
 			const lobeC = start.clone().lerp( end, 0.6 );
 			const at = ( t: number ) => start.clone().multiplyScalar( ( 1 - t ) ** 2 ).addScaledVector( ctrl, 2 * t * ( 1 - t ) ).addScaledVector( end, t * t );
 			const n = Math.max( 1, Math.round( L * 0.8 / T.spacing ) );
@@ -179,11 +177,9 @@ function pineRecord( k: number, level: Level = NEAR ): CanopyBuilder {
 		}
 
 	}
-	// the leader's tuft
 	limbs = branchValues();
 	tuft( new THREE.Vector3( 0, H - 0.2, 0 ), new THREE.Vector3( 0, 1, 0 ), T.size, new THREE.Vector3( 0, H - 0.5, 0 ), 0.8, id, new THREE.Vector3( 0, H - 1, 0 ), limbs );
 
-	// a card swings with its branch, from a little inside its tuft
 	emitCards( b, cards, crownC, ( card ) => {
 
 		const s = sways.get( card )!;

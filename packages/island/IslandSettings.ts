@@ -2,13 +2,10 @@ import { settingsFor, type SettingName, type SettingsQuery, type SettingsTable }
 
 // The island's URL options, and the reader the island's modules take them by.
 //
-// The island's own URL options (the world, the islanders), declared as the render
-// pipeline declares its own (render/Settings.ts, which holds the rules of every table): the app
-// merges the layers' tables (app/AppSettings.ts) and installs the URL's options before anything
-// reads them. `settings` here is the app's one installed reader, typed for the render pipeline's names and the
-// island's; docs/reference/url-options.md explains each option (tools/repo/verify-settings.mjs).
+// The app merges the layers' tables (app/AppSettings.ts) and installs the URL's options before anything
+// reads them; the rules of every table are in render/Settings.ts. docs/reference/url-options.md
+// explains each option (tools/repo/verify-settings.mjs).
 
-/** The island's options. */
 export const ISLAND_SETTINGS = {
 	// view and capture
 	cameraInput: { type: 'choice', default: 'on', values: [ 'on', 'off', '' ], about: '`off`: the hand does not move the island camera; named bare, as `on`' },
@@ -35,11 +32,9 @@ export const ISLAND_SETTINGS = {
 	dress: { type: 'choice', default: 'none', values: [ 'feather', 'shorts', 'shorts-hat', 'hat' ], debug: true, about: 'the scene\'s walker in other dress, for comparison: the feather top and shorts under the hat, the fitted feather shorts, the hat' },
 } as const satisfies SettingsTable;
 
-/** The island's option names, beside the render pipeline's. */
 export type IslandSettingName = keyof typeof ISLAND_SETTINGS;
 
-/** The installed settings, read by the render pipeline's names and the island's. */
+/** The app's one installed reader, typed for the render pipeline's names and the island's. */
 export const settings = settingsFor( ISLAND_SETTINGS );
 
-/** A query read by the render pipeline's names and the island's. */
 export type IslandSettingsQuery = SettingsQuery<SettingName | IslandSettingName>;

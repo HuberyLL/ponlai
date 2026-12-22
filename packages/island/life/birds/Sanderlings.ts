@@ -13,23 +13,21 @@ import { MODE, angleDiff, approach, spring, type Spring } from './Flight.ts';
 
 // The sanderlings: small flocks working the water's edge on the beaches, tidewater's (4811ba4).
 //
-// They keep to the wet sand just above the water, probing in stop-and-go spurts. The beach's waves
-// run out at the still waterline (render's ocean/Surf.ts), so the water's edge they keep to is the
-// still sea's, where tidewater's chase its swash up and down the sand. They run along the beach
-// from someone walking up, and when pressed the flock bursts up, flies off low over the surf on
-// one curve, wheels, and lands further along the beach, each bird on a spot of its own a little
-// above the water. At night they roost in a group above the wet sand.
+// They keep to the wet sand just above the water, probing in stop-and-go spurts. The beach's waves run
+// out at the still waterline (render's ocean/Surf.ts), so the water's edge they keep to is the still
+// sea's, where tidewater's chase its swash up and down the sand. They run along the beach from someone
+// walking up, and when pressed the flock bursts up, flies off low over the surf on one curve, wheels,
+// and lands further along the beach, each bird on a spot of its own a little above the water. At night
+// they roost in a group above the wet sand.
 //
-// Their beaches come from the land: the stretches of the coast whose shore is sand (the terrain's
-// beach share, `sandAt`), found along the waterline itself (a bay's beach behind a point of land
-// included) and kept where they run at least LEAST metres (`findBeaches`); each holds a flock per
-// STRETCH metres of it, at most FLOCKS in all, and a flock of 7 to 10 birds (its place's hash). A
-// flock keeps to its own stretch of the beach.
+// Their beaches come from the land: the stretches of the coast whose shore is sand (`sandAt`), found
+// along the waterline itself, a bay's beach behind a point of land included (`findBeaches`). A flock
+// keeps to its own stretch of the beach.
 //
 // They are a stepped simulation as the other seabirds are (BirdsMotion.ts): a flock steps before its
 // birds, on its own generator seeded where the birds start; a bird's draws come from its own. The
-// distances are tidewater's, in metres of the beach (the beach is at the world's scale), except
-// the birds' spacing, which keeps them apart at their drawn size (BirdsMotion.ts SCALE).
+// distances are tidewater's, in metres of the beach (the beach is at the world's scale), except the
+// birds' spacing, which keeps them apart at their drawn size (BirdsMotion.ts SCALE).
 
 /** A stretch of sandy coast: its waterline's points ( x, z ) in order, the arc length to each (m)
  * and its whole length. */
@@ -71,7 +69,6 @@ const FRONT = 0.25;
 const FLOCK_SPEED = 12.5, CAPTURE = 5;
 // the springs (Flight.ts `spring`, 1/s) of a bird's pivot to face its run and of its bill's jabs
 const PIVOT = 22, JAB = 40;
-// the hash's salts: a flock's generator, its size
 const SALT_FLOCK = 0x5a4d, SALT_SIZE = 0x5a1e;
 
 const _p = { x: 0, z: 0 }, _q = { x: 0, z: 0 }, _v = new THREE.Vector3(), _t = new THREE.Vector3();
@@ -82,8 +79,8 @@ const smooth = ( a: number, b: number, x: number ) => {
 	return t * t * ( 3 - 2 * t );
 
 };
-/** The beaches round the island (the header): the waterline's sandy points (`sandAt`: the sand's
- * share of the shore), chained into lines. */
+/** The beaches round the island: the waterline's sandy points (`sandAt`: the sand's share of the
+ * shore), chained into lines. */
 export function findBeaches( air: BirdAir, sandAt: ( x: number, z: number ) => number ): Beach[] {
 
 	// the waterline's cells on a lattice of GRID metres (the land's within a cell of the still water)
@@ -174,7 +171,7 @@ export function findBeaches( air: BirdAir, sandAt: ( x: number, z: number ) => n
 
 }
 
-/** The flocks on the beaches (the header): a beach's stretches, each with its birds' count. */
+/** The flocks on the beaches: a beach's stretches, each with its birds' count. */
 export function layFlocks( beaches: readonly Beach[] ): { beach: Beach; s0: number; s1: number; n: number }[] {
 
 	const out: { beach: Beach; s0: number; s1: number; n: number }[] = [];
@@ -210,7 +207,6 @@ function along( b: Beach, x: number, z: number ): number {
 
 }
 
-// the beach's line at arc length s (held to its ends), into out
 function lineAt( b: Beach, s: number, out: { x: number; z: number } ): { x: number; z: number } {
 
 	s = clamp( s, 0, b.length );
@@ -500,7 +496,6 @@ function flyBird( a: Bird, F: Flock, air: BirdAir, dt: number ): void {
 	R.t += dt;
 	if ( R.t < 0 ) {
 
-		// not off yet: still standing
 		standing( a, air, 0 );
 		return;
 
@@ -527,7 +522,6 @@ function flyBird( a: Bird, F: Flock, air: BirdAir, dt: number ): void {
 	const dl = Math.hypot( R.lx - f.x, R.lz - f.z );
 	if ( end || near ) {
 
-		// the final approach to its own spot
 		tx = R.lx; tz = R.lz;
 		ty = air.height( R.lx, R.lz ) + Math.min( 1.2, dl * 0.25 );
 

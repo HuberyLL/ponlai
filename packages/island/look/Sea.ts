@@ -3,10 +3,8 @@ import { SWELL_HEADING } from './Swell.ts';
 
 // The island's sea look: the sea's large-scale detail, the distant swell and the finest slopes' share.
 //
-// The island's sea look (packages/island/look/: the island's numbers for the render pipeline's look
-// tables, look/Look.ts; the render pipeline's stage hands them to the sea as it makes it,
-// render/RenderStages.ts `createSeaAndPipeline`): the strengths of the sea's large-scale detail, the
-// distant swell, and how much of the surface's slope lies in waves finer than any pixel. The sea's optical properties are physical quantities, not look, and stay in
+// The render pipeline's stage hands it to the sea as it makes it (render/RenderStages.ts
+// `createSeaAndPipeline`). The sea's optical properties are physical quantities, not look, and stay in
 // ocean/SeaOptics.ts.
 
 export const SEA: SeaLook = {

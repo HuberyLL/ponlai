@@ -3,34 +3,23 @@ import * as THREE from 'three/webgpu';
 // The islanders' stylised proportions, applied once to the assembled figure's bind pose.
 //
 // The builds move the kit's slender stock figure toward a realistic figure (`real`) or toward
-// friendlier, chunkier proportions (a larger head, shorter legs and neck, a broader torso, thicker
-// limbs, larger hands and feet), in the spirit of Alba, Sky and Tchia. Rather than editing
-// each part, the assembled figure is re-proportioned once at build time, on its bind pose:
+// friendlier, chunkier proportions in the spirit of Alba, Sky and Tchia. Rather than editing each part,
+// the assembled figure is re-proportioned on its bind pose:
 //
-// - every bone moves to a new bind position (bone offsets scaled: legs, arms, neck, hands, the
-//   spine's segments, the shoulders and hip joints spread), its rotation kept;
-// - every vertex follows the bones it is skinned to, each bone carrying its flesh along and
-//   scaling it about the bone's origin (uniformly for the head and hands, across the bone for
-//   the limbs' thickness, along it for their length, sideways for the torso), blended by the
-//   skin weights, so a seam between two bones stays closed;
-// - the clips' bone translations move by the same offsets, and since the kit's feet are IK
-//   targets under the root rather than children of the shins, the hips and feet are re-solved
-//   for the shorter legs at every key: the hips sink so that a foot planted at the bind pose's
-//   height stays planted, and each foot sits where the scaled leg now ends (the ankle lies on
-//   the shin's axis in the kit, so leg and foot stay joined). Rotations are never touched.
+// - every bone moves to a new bind position, its rotation kept;
+// - every vertex follows the bones it is skinned to, each bone carrying its flesh along and scaling it
+//   about the bone's origin, blended by the skin weights, so a seam between two bones stays closed;
+// - the clips' bone translations move by the same offsets, and since the kit's feet are IK targets
+//   under the root rather than children of the shins, the hips and feet are re-solved for the new legs
+//   at every key (`rerig`). The ankle lies on the shin's axis in the kit, so leg and foot stay joined.
 //
-// Everything is derived from the shared rig's bone names, so any figure assembled from the kit
-// takes the same proportions, and the ears (bound wholly to the head) grow with the head. Per-frame
-// skinning stays plain (bone matrices only).
+// Everything is derived from the shared rig's bone names, so any figure assembled from the kit takes
+// the same proportions, and the ears (bound wholly to the head) grow with the head. Per-frame skinning
+// stays plain (bone matrices only).
 //
-// The feather-robed Hanming islanders use the realistic `real` build (about 6.5 heads, against
-// the kit's 5.5); `stock` (the kit's own) and the stylised builds (`medium`, about 4.7 heads, and
-// `subtle`, `strong`) stay selectable for comparison (`?islander`).
-// A figure drawn as several meshes on one skeleton (a painted body, its textured parts) is
-// re-proportioned as one: the bones and clips once, every mesh's geometry alike.
-// The work comes in three parts: the plan on the bind pose (`planProportions`), the vertices
-// (`reshape`) and the rig and clips (`rerig`). `reproportion` runs them at once; a figure that
-// changes with its age runs them on copies, a few vertices at a time (FigureAge.ts).
+// The islanders use the `real` build (about 6.5 heads, against the kit's 5.5); `stock` (the kit's own)
+// and the stylised builds (`medium`, about 4.7 heads, and `subtle`, `strong`) stay selectable for
+// comparison (`?islander`).
 
 export interface Proportions {
 	/** uniform scale of the head (and ears) about the top of the neck */
@@ -65,8 +54,8 @@ export const PROPORTIONS = {
 	subtle: { head: 1.08, neck: 0.9, torso: 1.06, hips: 1.03, spine: 1, limbs: 1.06, arms: 0.97, hands: 1.1, legs: 0.93, feet: 1.05, armsOut: 1.5 },
 	medium: { head: 1.16, neck: 0.8, torso: 1.12, hips: 1.06, spine: 1, limbs: 1.12, arms: 0.94, hands: 1.2, legs: 0.86, feet: 1.1, armsOut: 2.5 },
 	strong: { head: 1.26, neck: 0.68, torso: 1.2, hips: 1.1, spine: 1, limbs: 1.2, arms: 0.9, hands: 1.3, legs: 0.78, feet: 1.16, armsOut: 3.5 },
-	// about 6.5 heads tall: a smaller head and longer legs than the kit's, the arms held out a little
-	// over the feathers (looks.ts HANMING)
+	// a smaller head and longer legs than the kit's, the arms held out a little over the feathers
+	// (looks.ts HANMING)
 	real: { head: 0.85, neck: 1, torso: 1, hips: 1, spine: 1, limbs: 1, arms: 1, hands: 1, legs: 1.07, feet: 1, armsOut: 3 },
 } satisfies Record<string, Proportions>;
 
@@ -79,7 +68,6 @@ export function isStock( p: Proportions ): boolean {
 
 }
 
-// the kit's bones, as GLTFLoader names them (it drops the dot: Foot.L -> FootL)
 const SIDES = [ 'L', 'R' ] as const;
 const SPINE = /^(Body|Hips|Abdomen|Torso|Chest)$/;
 // the spine's segments, each from its parent: the hips to the abdomen, on to the neck
@@ -119,10 +107,10 @@ export interface Plan {
 }
 
 /**
- * Re-proportion a skinned figure built on the kit's rig: its geometry (every mesh bound to the
- * one skeleton), its skeleton's bind pose and rest pose, and the bone translations of its clips
- * (changed in place). In three parts, which a figure that changes with age runs on copies, a few
- * vertices at a time (FigureAge.ts): the plan, the vertices (`reshape`) and the rig (`rerig`).
+ * Re-proportion a skinned figure built on the kit's rig: its geometry (every mesh bound to the one
+ * skeleton), its skeleton's bind pose and rest pose, and the bone translations of its clips (changed
+ * in place). In three parts, which a figure that changes with age runs on copies, (FigureAge.ts):
+ * the plan, the vertices (`reshape`) and the rig (`rerig`).
  */
 export function reproportion( meshes: THREE.SkinnedMesh | THREE.SkinnedMesh[], clips: THREE.AnimationClip[], p: Proportions ): void {
 
@@ -146,7 +134,6 @@ export function reproportion( meshes: THREE.SkinnedMesh | THREE.SkinnedMesh[], c
 
 }
 
-/** Plan the proportions on a skeleton's bind pose (its bone inverses). */
 export function planProportions( skeleton: THREE.Skeleton, p: Proportions ): Plan {
 
 	const bones = skeleton.bones;
@@ -206,7 +193,6 @@ export function planProportions( skeleton: THREE.Skeleton, p: Proportions ): Pla
 		const shoulder = find( 'Shoulder' + s ), upperArm = find( 'UpperArm' + s ), lowerArm = find( 'LowerArm' + s ), wrist = find( 'Wrist' + s );
 		if ( shoulder >= 0 ) {
 
-			// the arm's root moves out with the broader chest
 			offset[ shoulder ] = diagonal( p.torso, 1, 1 );
 			flesh[ shoulder ] = torso.clone();
 
@@ -329,7 +315,6 @@ export function reshape( mesh: THREE.SkinnedMesh, plan: Plan, position: THREE.Bu
 const _m = new THREE.Matrix3(), _n = new THREE.Matrix3(), _bindInverse = new THREE.Matrix4();
 const _v = new THREE.Vector3(), _q = new THREE.Vector3(), _sum = new THREE.Vector3(), _nrm = new THREE.Vector3(), _nsum = new THREE.Vector3();
 
-/** The rig: the skeleton's bind and rest poses and the clips' keys, moved as planned. */
 export function rerig( skeleton: THREE.Skeleton, clips: THREE.AnimationClip[], plan: Plan ): void {
 
 	const { p, parent, bind, origin, moved, legs, body, ground } = plan;
@@ -460,7 +445,6 @@ export function rerig( skeleton: THREE.Skeleton, clips: THREE.AnimationClip[], p
 		};
 
 	};
-	// the rest pose
 	legs.forEach( ( l, k ) => {
 
 		const r = leg( k, restT, restQ, bones[ l.upper ].quaternion, bones[ l.lower ].quaternion, bones[ l.foot ].position );

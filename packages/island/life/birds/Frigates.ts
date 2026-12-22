@@ -14,9 +14,8 @@ import { approach } from './Flight.ts';
 // They circle on the wind with their wings still, the circle drifting downwind and pulled back to
 // its home, the height breathing slowly.
 //
-// A home is a point over the island or the water near it (BirdAir.ts `around`). Tidewater's soar
-// 75 to 160 m up, over a walker's view; ours circle at HEIGHT, which the island camera sees past
-// and through the top of its view, and breathe by BREATH.
+// Tidewater's soar 75 to 160 m up, over a walker's view; ours circle at HEIGHT, which the island camera
+// sees past and through the top of its view.
 
 // a circle's height and how far its height breathes (m)
 const HEIGHT = [ 30, 55 ] as const, BREATH = 10;
@@ -38,7 +37,6 @@ export function startFrigate( a: Bird, air: BirdAir ): void {
 
 }
 
-/** One step of `dt` seconds. */
 export function stepFrigate( a: Bird, air: BirdAir, dt: number ): void {
 
 	const f = a.f, c = a.circle!, home = a.home!;

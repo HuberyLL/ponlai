@@ -20,35 +20,21 @@ type Element = ( i: THREE.Node<'uint'> | THREE.Node<'int'> | number ) => V4;
 
 // The seabirds' materials: their pose from each instance's record, and their plumage.
 //
-// The vertex stage poses each instance from its record, the fragment stage paints the species'
-// plumage, and a depth material draws the same pose into the shadow map of what moves.
+// The vertex stage poses each instance from its record, as tidewater's bird batch does (4811ba4), the
+// fragment stage paints the species' plumage, and a depth material draws the same pose into the shadow
+// map of what moves. The species' rest shape is read by the vertex's index from a storage buffer
+// (BirdShapes.ts; the geometry's own position is only a placeholder), then posed by part, scaled,
+// turned and placed by the record (no instance matrix). The pose is one laid-out function (`birdPose`),
+// its uniforms passed in, which returns the position, the normal and the previous position as a
+// matrix's columns: its branches reach the normal's varying (docs/reference/three-behaviour.md, Inline
+// functions and varyings). Under the temporal modes the previous position is the previous frame's body,
+// wings and legs (the head and the tail take their current pose; their motion is small).
 //
-// The vertex stage, as tidewater's bird batch does (4811ba4): the species' rest shape is read by
-// the vertex's index from a storage buffer (BirdShapes.ts; the geometry's own position is only a
-// placeholder), then posed by part:
-//   - the body, the neck, the head and the bill: the head turns about the neck's pivot and moves
-//     by its offset, the neck blending from the body into it
-//   - the tail: spread across its centre line and pitched about its base
-//   - a wing: three bones blended at the joints, mirrored for the right wing, morphed toward the
-//     folded shape by the record's `fold`
-//   - a leg: a tube from the hip through the posed knee to the foot, the toes at the foot; a leg
-//     tucked into the feathers (its knee and foot at the hip) has no width
-// and is scaled, turned and placed by the record (no instance matrix). The pose is one laid-out
-// function (`birdPose`), its uniforms passed in, which returns the position, the normal and the
-// previous position as a matrix's columns: its branches reach the normal's varying
-// (docs/reference/three-behaviour.md, Inline functions and varyings). Under the temporal modes the
-// previous position is the previous frame's body, wings and legs (the head and the tail take their
-// current pose; their motion is small).
-//
-// The fragment stage paints from the rest position, the rest normal and the part's ( u, v )
-// tidewater's plumage per species (the laughing gull's hooded breeding and grey-smudged winter
-// birds, the royal tern, the brown pelican's chestnut hind neck in breeding birds, the
-// frigatebird's male, female and juvenile, the sanderling in winter), its colours his sRGB values
-// taken to linear by the sRGB curve, with a fine feather noise and a painted eye. It is lit as the
-// island's figures are (lighting/SurfaceLighting.ts, the ambient volume at degree
-// 2 under the receiver name `birds`), and the thin wing and tail feathers let the light through as
-// the figures' feathers do (characters/FigureSurfaces.ts): wrapped round to the shade side and a
-// glow looking into the sun.
+// The fragment stage paints from the rest position, the rest normal and the part's ( u, v ) tidewater's
+// plumage per species, its colours his sRGB values taken to linear by the sRGB curve. It is lit as the
+// island's figures are (lighting/SurfaceLighting.ts, the ambient volume at degree 2 under the receiver
+// name `birds`), and the thin wing and tail feathers let the light through as the figures' feathers do
+// (characters/FigureSurfaces.ts).
 
 /** The vec4 of an instance's record (the index of each). */
 export const REC = {
@@ -70,7 +56,6 @@ const WAVE_DROP = 2;
 // rotates v by the unit quaternion q
 const rotateQ = ( q: V4, v: V3 ): V3 => v.add( cross( q.xyz, cross( q.xyz, v ).add( v.mul( q.w ) ) ).mul( 2 ) );
 
-// a constant colour from tidewater's sRGB triple, linear
 const srgb = ( r: number, g: number, b: number ): V3 => {
 
 	const c = new THREE.Color().setRGB( r, g, b, THREE.SRGBColorSpace );
@@ -78,8 +63,8 @@ const srgb = ( r: number, g: number, b: number ): V3 => {
 
 };
 
-// The pose of one vertex (the header): its position, normal and previous position in the body's
-// frame, the model's units, as the columns of a matrix.
+// The pose of one vertex: its position, normal and previous position in the body's frame, the model's
+// units, as the columns of a matrix.
 const birdPose = /*@__PURE__*/ Fn( ( [ A, B, C, D, QA, QB, QC, pQA, pQB, pQC, qH, headOff, kneeL, footL, kneeR, footR, p16, p17, p18, S4, E4, W4, pivot4, tail4, hip4 ]: V4[] ) => {
 
 	const part = A.w, fold = headOff.w;
@@ -87,7 +72,8 @@ const birdPose = /*@__PURE__*/ Fn( ( [ A, B, C, D, QA, QB, QC, pQA, pQB, pQC, qH
 
 	If( part.lessThan( PART.TAIL - 0.5 ), () => {
 
-		// the body, the neck, the head and the bill: the head turns about the neck's pivot
+		// the body, the neck, the head and the bill: the head turns about the neck's pivot and moves by
+		// its offset, the neck blending from the body into it
 		const piv = pivot4.xyz;
 		const hp = piv.add( headOff.xyz ).add( rotateQ( qH, A.xyz.sub( piv ) ) );
 		const w = B.w.mul( step( part, float( PART.BILL - 0.5 ) ) );
@@ -116,7 +102,6 @@ const birdPose = /*@__PURE__*/ Fn( ( [ A, B, C, D, QA, QB, QC, pQA, pQB, pQC, qH
 		const seg = part.sub( PART.ARM );
 		const inArm = step( seg, float( 0.5 ) ), inForearm = step( seg, float( 1.5 ) ).sub( inArm );
 		const inHand = float( 1 ).sub( inArm ).sub( inForearm );
-		// a bone's turn of the position and the normal, blended as the vertex's bone and weight ask
 		const wing = ( a: V4, b: V4, c: V4 ) => {
 
 			const Ep = S.add( rotateQ( a, E.sub( S ) ) );
@@ -156,7 +141,6 @@ const birdPose = /*@__PURE__*/ Fn( ( [ A, B, C, D, QA, QB, QC, pQA, pQB, pQC, qH
 			const ax = across.div( max( length( across ), 1e-6 ) );
 			const ay = cross( dir, ax );
 			const radial = ax.mul( B.x ).add( ay.mul( B.y ) );
-			// a tucked leg (collapsed into the hip) has no width
 			const r = S4.w.mul( B.z ).mul( smoothstep( 0, 0.01, length( knee.sub( hip ) ).add( length( foot.sub( knee ) ) ) ) );
 			const ring = c.add( radial.mul( r ) );
 			const toes = foot.add( C.xyz.mul( smoothstep( 0, 0.01, length( foot.sub( knee ) ) ) ) );
@@ -180,8 +164,8 @@ const birdPose = /*@__PURE__*/ Fn( ( [ A, B, C, D, QA, QB, QC, pQA, pQB, pQC, qH
 	inputs: [ 'A', 'B', 'C', 'D', 'QA', 'QB', 'QC', 'pQA', 'pQB', 'pQC', 'qH', 'headOff', 'kneeL', 'footL', 'kneeR', 'footR', 'p16', 'p17', 'p18', 'S', 'E', 'W', 'pivot', 'tail', 'hip' ].map( ( name ) => ( { name, type: 'vec4' } ) ),
 } );
 
-// light through thin feathers (the header): wrapped round to the shade side, and a glow looking
-// into the sun, scaled by the fragment's share `through`
+// light through thin feathers: wrapped round to the shade side, and a glow looking into the sun, scaled
+// by the fragment's share `through`
 class BirdLighting extends SurfaceLightingModel {
 
 	private readonly through: F;
@@ -230,8 +214,8 @@ function birdInputs( records: Element, shapes: Element, joints: Element, vertice
 
 }
 
-/** The birds' depth in the shadow map of what moves (render's lighting/MovingShadows.ts `addCaster`):
- * the same pose, lifted by the same waves, no colour. */
+/** The birds' depth in the shadow map of what moves: the same pose, lifted by the same waves, no
+ * colour. */
 export function makeBirdShadowMaterial( records: Element, shapes: Element, joints: Element, vertices: number, waves: BirdWaves | null = null ): THREE.MeshBasicNodeMaterial {
 
 	const mat = new THREE.MeshBasicNodeMaterial();
@@ -299,7 +283,6 @@ export function makeBirdMaterial( records: Element, shapes: Element, joints: Ele
 	const isBill = abs( part.sub( PART.BILL ) ).lessThan( 0.5 ), isTail = abs( part.sub( PART.TAIL ) ).lessThan( 0.5 );
 	const isWing = part.greaterThan( PART.ARM - 0.5 ).and( part.lessThan( PART.LEG - 0.5 ) ), isLeg = part.greaterThan( PART.LEG - 0.5 );
 	const top = N.y.greaterThan( 0 );
-	// the feathers' fine texture, in the rest frame
 	const fnz = mx_noise_float( P.mul( 160 ) );
 
 	const plumage = Fn( () => {

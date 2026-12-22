@@ -8,12 +8,10 @@ import { SPECIES, type BirdKind, type Species, type Vec3 } from './BirdShapes.ts
 
 // One bird's pose as the instance record holds it, and the helpers that articulate it.
 //
-// The record is BirdBatch.ts's; the helpers turn the wings', legs' and head's articulation into it.
-//
-// The vectors are plain arrays and nothing is allocated per frame. The body's frame is the rest
-// pose's (BirdShapes.ts): forward +z, y up, the left wing along +x. The pose keeps the previous
-// frame's body, wings, knees and feet for the temporal modes' motion vectors (`storePrevious`);
-// the head and the tail take their current pose for the previous one, their motion is small.
+// The record is BirdBatch.ts's. Nothing is allocated per frame. The body's frame is the rest pose's
+// (BirdShapes.ts): forward +z, y up, the left wing along +x. The pose keeps the previous frame's body,
+// wings, knees and feet for the temporal modes' motion vectors (`storePrevious`); the head and the tail
+// take their current pose for the previous one, their motion is small.
 
 export type Quat = [ number, number, number, number ];
 
@@ -31,8 +29,6 @@ export interface Pose {
 	pPos: Vec3; pScale: number; pQ: Quat; pQA: Quat; pQB: Quat; pQC: Quat;
 	pKneeL: Vec3; pFootL: Vec3; pKneeR: Vec3; pFootR: Vec3;
 }
-
-// ---------------------------------------------------------------- quaternions ( x, y, z, w )
 
 export function qAxis( out: Quat, ax: number, ay: number, az: number, angle: number ): Quat {
 
@@ -67,7 +63,6 @@ export function qYawPitchRoll( out: Quat, yaw: number, pitch: number, roll: numb
 
 }
 
-/** Rotates ( x, y, z ) by q into out. */
 export function qRotate( out: Vec3, q: Quat, x: number, y: number, z: number ): Vec3 {
 
 	const qx = q[ 0 ], qy = q[ 1 ], qz = q[ 2 ], qw = q[ 3 ];
@@ -78,8 +73,6 @@ export function qRotate( out: Vec3, q: Quat, x: number, y: number, z: number ): 
 	return out;
 
 }
-
-// ---------------------------------------------------------------- the pose
 
 const v3 = (): Vec3 => [ 0, 0, 0 ];
 const q1 = (): Quat => [ 0, 0, 0, 1 ];
@@ -185,7 +178,6 @@ export function solveLeg( knee: Vec3, foot: Vec3, hx: number, hy: number, hz: nu
 
 }
 
-/** Both feet at body-frame positions (the left foot's; the right one's). */
 export function setLegs( P: Pose, lx: number, ly: number, lz: number, rx: number, ry: number, rz: number ): void {
 
 	const L = P.sp.legs;
@@ -214,7 +206,6 @@ export function tuckLegs( P: Pose, dangle = 0 ): void {
 
 	}
 
-	// let down for the landing: hanging and a little forward
 	const reach = ( L.tibia + L.tarsus ) * ( 0.55 + 0.4 * dangle );
 	const fy = L.hip[ 1 ] - reach * 0.85, fz = L.hip[ 2 ] + reach * 0.35 * dangle - reach * 0.4 * ( 1 - dangle );
 	setLegs( P, L.hip[ 0 ] * 0.9, fy, fz, - L.hip[ 0 ] * 0.9, fy, fz );
@@ -263,7 +254,6 @@ export function groundPose( P: Pose, x: number, y: number, z: number, yaw: numbe
 		const fz = base + Math.sin( ph ) * stride * 0.5;
 		const fy = - h + Math.max( 0, Math.cos( ph ) ) * lift;
 		const lx = k === 0 ? fx : - fx;
-		// the level frame -> the body's
 		const by = fy * c - fz * s, bz = fy * s + fz * c;
 		if ( k === 0 ) solveLeg( P.kneeL, P.footL, L.hip[ 0 ], L.hip[ 1 ], L.hip[ 2 ], lx, by, bz, L.tibia, L.tarsus );
 		else solveLeg( P.kneeR, P.footR, - L.hip[ 0 ], L.hip[ 1 ], L.hip[ 2 ], lx, by, bz, L.tibia, L.tarsus );

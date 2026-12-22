@@ -1,12 +1,11 @@
 // The world's map for the loading screen: the island from above, one coarse tile per chunk.
 //
-// The world's map, which the loading screen draws while the world is generated (game/front/
-// Loading.ts): the land's outline as soon as the land is made (`mapFrame`), then one tile per chunk
-// as the chunk arrives (`mapTile`), so the island fills in chunk by chunk, nearest the camera's pivot
-// first, and a cached world draws whole at once. Both are read from what the world's workers already
-// return, on the main thread, and change nothing they make: the land's lattice (LandLattice.ts), and
-// a chunk's height map, walk tile and turf anchors (Chunks.ts `ChunkData`). A tile costs a pass
-// over those arrays, under a millisecond.
+// The loading screen draws it while the world is generated (game/front/Loading.ts): the land's outline
+// as soon as the land is made (`mapFrame`), then one tile per chunk as the chunk arrives (`mapTile`),
+// so the island fills in chunk by chunk, nearest the camera's pivot first, and a cached world draws
+// whole at once. Both are read from what the world's workers already return, on the main thread, and
+// change nothing they make: the land's lattice (LandLattice.ts), and a chunk's height map, walk tile
+// and turf anchors (Chunks.ts `ChunkData`). A tile costs a pass over those arrays, under a millisecond.
 //
 // A tile has MAP_CELLS x MAP_CELLS cells of 1 m over its 16 m chunk, row by row (z, then x) from
 // the chunk's corner ( ci * 16, cj * 16 ), each with its kind and its height (m above the sea; the
@@ -27,7 +26,7 @@ export const MAP_CELLS = 16;
 /** What a cell of the map shows. */
 export const MAP_KINDS = { sea: 0, sand: 1, meadow: 2, rock: 3 } as const;
 
-/** One chunk's tile: MAP_CELLS x MAP_CELLS cells, row by row (z, then x) from its corner. */
+/** One chunk's tile, its cells in the header's order. */
 export interface MapTile { ci: number; cj: number; kind: Uint8Array; height: Float32Array }
 
 /** The map's frame, before its chunks: its extent ( i0, j0 ) and ( ni, nj ) chunks (the land's
@@ -45,7 +44,6 @@ const TURF = 4;
 // the chunks of sea the map shows round the land's: the shallows, past which the sea has faded
 const MARGIN = 2;
 
-/** The map's frame for a land: its chunks' extent and the land's outline. */
 export function mapFrame( land: LandData ): MapFrame {
 
 	let i0 = Infinity, j0 = Infinity, i1 = - Infinity, j1 = - Infinity;
@@ -55,7 +53,7 @@ export function mapFrame( land: LandData ): MapFrame {
 		j0 = Math.min( j0, land.chunks[ k + 1 ] ); j1 = Math.max( j1, land.chunks[ k + 1 ] );
 
 	}
-	// the map frames the land's chunks and a margin of sea round them (MARGIN), within the chunks
+	// the map frames the land's chunks and a margin of sea round them, within the chunks
 	const lattice = LandLattice.fromBytes( land.land );
 	const inside = ( i: number, j: number, x: number, y: number ) => lattice.inside( i * CHUNK + ( x + 0.5 ) * CELL, j * CHUNK + ( y + 0.5 ) * CELL );
 	let li0 = Infinity, lj0 = Infinity, li1 = - Infinity, lj1 = - Infinity;
@@ -81,7 +79,6 @@ export function mapFrame( land: LandData ): MapFrame {
 
 }
 
-/** A chunk's tile of the map. */
 export function mapTile( chunk: ChunkData ): MapTile {
 
 	const n = MAP_CELLS, kind = new Uint8Array( n * n ), height = new Float32Array( n * n );

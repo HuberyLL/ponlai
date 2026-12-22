@@ -13,31 +13,23 @@ import { SEA_LEVEL } from '../../world/ChunkDerived.ts';
 
 // The seabirds of the island's coast, tidewater's (4811ba4) in their real colours, drawn.
 //
-// They are laughing gulls, royal terns, brown pelicans, magnificent frigatebirds and sanderlings.
-// Where they live and how they fly is BirdsMotion.ts, a stepped simulation that this class
-// extends; what draws them is here and in BirdBatch.ts, BirdMaterial.ts and Splash.ts.
+// Where they live and how they fly is BirdsMotion.ts, a stepped simulation that this class extends;
+// what draws them is here and in BirdBatch.ts, BirdMaterial.ts and Splash.ts.
 //
-// They are drawn at the island's scale, larger than life as the sea's creatures are, so that the
-// island view, which looks down from tens of metres, does not lose them: BirdsMotion.ts `SCALE` over
-// tidewater's model (BirdShapes.ts), by the rule in docs/design/life-and-islanders.md (The coast's
-// birds). A plunge splashes (Splash.ts), and a bird on or just over the sea rides its long waves
-// (BirdMaterial.ts).
+// They are drawn larger than life, as the sea's creatures are, so that the island view, which looks
+// down from tens of metres, does not lose them: BirdsMotion.ts `SCALE` over tidewater's model
+// (BirdShapes.ts), by the rule in docs/design/life-and-islanders.md (The coast's birds).
 //
 // The URL option `birds=off` (IslandSettings.ts) leaves them out: nothing of them is built.
 //
-// Once a frame `update` hands the simulation what it holds through the frame's steps: the wind, the
-// day's share from the sun's elevation, and the game's walkers, where their feet are and how fast
-// they go. The walkers' places are not a function of the scene clock (the game's clock runs apart
-// from it), so in the game the birds follow the calls made, not the scene time alone; the art review
-// (`?review`) passes none, and its birds are the scene time's alone.
+// The walkers' places `update` hands the simulation are not a function of the scene clock (the game's
+// clock runs apart from it), so in the game the birds follow the calls made, not the scene time alone;
+// the art review (`?review`) passes none, and its birds are the scene time's alone.
 //
 // Each bird is drawn between its last two steps; its previous pose, for the temporal modes' motion
-// vectors, is the blend a frame's time earlier (the same pose when paused). No tier changes their
-// cost (they are not a registered plant kind, light or pass); the test mode is a paused page, and
-// the birds stand where its load's start and warm-up left them.
-//
-// A debug handle lays every species out in a row, standing and gliding (`lineup`), for comparing
-// sizes and checking the draw; a scene jump takes it away (`reset`), since a fresh load has none.
+// vectors, is the blend a frame's time earlier (the same pose when paused). No tier changes their cost
+// (they are not a registered plant kind, light or pass); the test mode is a paused page, and the birds
+// stand where its load's start and warm-up left them.
 
 // the lineup: each species with its seeds (the plumage's variants: BirdMaterial.ts)
 const LINEUP: readonly { kind: BirdKind; seeds: readonly number[] }[] = [
@@ -47,7 +39,6 @@ const LINEUP: readonly { kind: BirdKind; seeds: readonly number[] }[] = [
 	{ kind: BIRD.FRIGATE, seeds: [ 0.2, 0.6, 0.9 ] },
 	{ kind: BIRD.SANDERLING, seeds: [ 0.3, 0.6 ] },
 ];
-// the most birds drawn
 const CAPACITY = 256;
 
 const _q: [ number, number, number, number ] = [ 0, 0, 0, 1 ];
@@ -57,11 +48,9 @@ const PACE = 0.5;
 // the day's share by the sun's elevation (degrees): night under the first, day over the second
 const DAWN = [ - 4, 2 ] as const;
 
-/** The birds drawn (the header). */
 export class Birds extends BirdsMotion {
 
 	readonly batch: BirdBatch;
-	/** The splashes' spray, once made (`attachSplash`). */
 	private splash: BirdSplash | null = null;
 	private poses: Pose[] = [];
 
@@ -94,7 +83,6 @@ export class Birds extends BirdsMotion {
 
 		this.poses = [];
 		const ax = Math.sin( heading ), az = Math.cos( heading );
-		// to the row's left (seen along it)
 		const lx = az, lz = - ax;
 		let along = 0;
 		for ( const { kind, seeds } of LINEUP ) {
@@ -139,14 +127,14 @@ export class Birds extends BirdsMotion {
 
 	}
 
-	/** Takes the lineup away. */
 	clearLineup(): void {
 
 		this.poses = [];
 
 	}
 
-	/** A scene jump: no lineup, and the next update starts the birds again at its time. */
+	/** A scene jump: no lineup, since a fresh load has none, and the next update starts the birds
+	 * again at its time. */
 	override reset(): void {
 
 		this.clearLineup();

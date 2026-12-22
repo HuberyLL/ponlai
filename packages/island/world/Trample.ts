@@ -4,57 +4,52 @@ import { debugFlags, type DisplacementField } from '../../render/index.ts';
 
 // The islanders' trail through the meadow, drawn as sprites into the displacement field.
 //
-// The islanders' trail through the meadow: a walker lays the blades in its way over forward and
-// out, the middle of its way the deepest and nearly straight ahead, those to either side the more
-// to the side the farther out (a chevron); once it has gone on, a blade lies a moment, springs up
-// nearly upright, is pressed down again by about a quarter and again by less, so two or three
-// bands of pressed grass follow some three metres apart behind a walking islander, and the trail
-// is gone in about six seconds. Trample draws that as sprites into the displacement field
-// (Displacement.ts), which the blades read (Grass.ts).
+// A walker lays the blades in its way over forward and out, the middle of its way the deepest and
+// nearly straight ahead, those to either side the more to the side the farther out (a chevron); once it
+// has gone on, a blade lies a moment, springs up nearly upright, is pressed down again by about a
+// quarter and again by less, so two or three bands of pressed grass follow some three metres apart
+// behind a walking islander, and the trail is gone in about six seconds. Trample draws that as sprites
+// into the displacement field (Displacement.ts), which the blades read (Grass.ts).
 //
 // Rules:
+//
 // - The trail is a function of where the walkers were, never a field that accumulates frames: each
-//   frame every walker is asked for its ground track at TRAMPLE.samples ages (`TrampleWalker.track`),
-//   now and at whole steps of its own clock (`TrampleWalker.clock`) back to the trail's end, and the
-//   sprites are drawn along that polyline. Pinned to the clock's steps, the older samples stay where
-//   they are from frame to frame and only the newest stretch follows the walker: taken at fixed ages
-//   instead, every sample slid along the way each frame, and on a bend the chords swept the blades
-//   near the middle from one side to the other several times a second. The art-review islander's
-//   track is its walking schedule at the scene clock's earlier times (characters/Villagers.ts), so a
-//   paused frame and a scene jump draw the trail a fresh load of the same
-//   query draws, with nothing to clear or freeze in the test mode. The game's islanders keep the
-//   positions their views have shown since they appeared, by the game's clock
+//   frame every walker is asked for its ground track at TRAMPLE.samples ages, now and at whole steps of
+//   its own clock back to the trail's end, and the sprites are drawn along that polyline. Pinned to the
+//   clock's steps, the older samples stay where they are from frame to frame and only the newest
+//   stretch follows the walker: taken at fixed ages instead, every sample slid along the way each
+//   frame, and on a bend the chords swept the blades near the middle from one side to the other several
+//   times a second. The art-review islander's track is its walking schedule at the scene clock's
+//   earlier times (characters/Villagers.ts), so a paused frame and a scene jump draw the trail a fresh
+//   load of the same query draws, with nothing to clear or freeze in the test mode. The game's
+//   islanders keep the positions their views have shown since they appeared, by the game's clock
 //   (game/view/VillagerView.ts): a paused game holds its trails, and a new view (a game started or
 //   loaded) starts with none.
 // - The way: a strip sprite along each stretch of track between two samples, its axis toward the
-//   walker, of the trail's cross-section and chevron (Displacement.ts `trailPush`) out to
-//   TRAMPLE.reach either side; a half disc ahead of the newest sample closes it, of the same
-//   section and the same directions where it meets the strip, turning straight ahead in front.
-//   Each strip covers only the band between its own two ends: overlapping at the samples they
-//   share, the pushes there would add up to twice one push. The oldest end needs no closing, the
-//   trail being gone there. A sample closer than STRETCH to the one kept before it joins that one
-//   and takes the older age, the time since the walker came there: a standing walker's samples, all
-//   at its feet, make one point as old as its stop, so the trail behind it goes as it would had it
-//   walked on, and its feet keep no push of the way.
-// - Standing: a disc at the feet pushes the grass about them out a little (TRAMPLE.stand: `share`
-//   of the way's push, Displacement.ts `standPush`), the more the slower the walker over the last
-//   step of its clock, none once it walks at `speed` m/s; it does not age.
-// - What a blade keeps of a push is a share of its lean, the tangent of the angle a full push lays
-//   the reference blade (Displacement.ts RESPONSE) over by (TRAMPLE.angle): the trail's curve at
-//   the sprite's age (`trailCurve`), along a strip by the age interpolated from one end's to the
-//   other's. The curve is a rectified damped oscillation, e^( -t / tau ) | cos( pi t / P ) | from
-//   the deepest press on, after an onset that presses the blades from a quarter to full over
-//   TRAMPLE.onset s (without it the grass just ahead of a walker would lie down at once, as before
-//   an invisible board). Linear in the lean, a long blade lies flat through the first lobe, springs
-//   up quickly and is pressed down again: the rise and fall the bands are made of. Rectified, it
-//   never changes sign, so a blade never swings over to the other side of upright.
-// - Order: the walkers nearest the camera's point of interest (at most TRAMPLE.walkers, more than
-//   the island's population at its largest), by distance then by their index, each one's strips
-//   from the newest stretch to the oldest, then its half disc and its disc: a fixed order, so the
-//   field's sums are bit-identical from frame to frame. Sprites whose push is 0 (past the trail's end, or the
-//   disc of a walker on its way) are left out.
-// - `debugFlags.trample = false` at load builds no field (Displacement.ts `displacementField` null,
-//   the blades reading none); set at run time it empties the walkers (profile-frame's --toggle).
+//   walker, of the trail's cross-section and chevron (Displacement.ts `trailPush`) out to TRAMPLE.reach
+//   either side; a half disc ahead of the newest sample closes it, of the same section and the same
+//   directions where it meets the strip, turning straight ahead in front. Each strip covers only the
+//   band between its own two ends: overlapping at the samples they share, the pushes there would add up
+//   to twice one push. The oldest end needs no closing, the trail being gone there. A sample closer
+//   than STRETCH to the one kept before it joins that one and takes the older age, the time since the
+//   walker came there: a standing walker's samples, all at its feet, make one point as old as its stop,
+//   so the trail behind it goes as it would had it walked on, and its feet keep no push of the way.
+// - Standing: a disc at the feet pushes the grass about them out a little (Displacement.ts
+//   `standPush`), the more the slower the walker over the last step of its clock; it does not age.
+// - What a blade keeps of a push is a share of its lean, the tangent of the angle a full push lays the
+//   reference blade (Displacement.ts RESPONSE) over by: the trail's curve at the sprite's age
+//   (`trailCurve`), along a strip by the age interpolated from one end's to the other's. The curve is a
+//   rectified damped oscillation from the deepest press on, after an onset that presses the blades from
+//   a quarter to full (without it the grass just ahead of a walker would lie down at once, as before an
+//   invisible board). Linear in the lean, a long blade lies flat through the first lobe, springs up
+//   quickly and is pressed down again: the rise and fall the bands are made of. Rectified, it never
+//   changes sign, so a blade never swings over to the other side of upright.
+// - Order: the walkers nearest the camera's point of interest (at most TRAMPLE.walkers, more than the
+//   island's population at its largest), by distance then by their index, each one's strips from the
+//   newest stretch to the oldest, then its half disc and its disc: a fixed order, so the field's sums
+//   are bit-identical from frame to frame.
+// - `debugFlags.trample = false` at load builds no field (Displacement.ts `displacementField` null, the
+//   blades reading none); set at run time it empties the walkers (profile-frame's --toggle).
 
 type F = THREE.Node<'float'>;
 
@@ -112,7 +107,7 @@ export function trailCurve( age: F ): F {
 const _p = new THREE.Vector2();
 
 /** Draws the walkers' trails into the displacement field once per rendered frame, as the field's
- * source of sprites: it gives the field the trail's curve (`trailCurve`) when it is made. */
+ * source of sprites. */
 export class Trample {
 
 	private readonly field: DisplacementField | null;
@@ -189,7 +184,6 @@ export class Trample {
 			if ( a1 < END ) field.sprite( ( x0 + x1 ) / 2, ( z0 + z1 ) / 2, dx, dz, reach, STRIP, a0, a1, angle, 1 );
 
 		}
-		// the half disc ahead of the newest sample
 		if ( p[ 2 ] < END ) field.sprite( p[ 0 ], p[ 1 ], fx * reach, fz * reach, reach, AHEAD, p[ 2 ], p[ 2 ], angle, 1 );
 		// standing: the walker's speed over the last step of its clock
 		walker.track( step, _p );

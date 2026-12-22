@@ -22,7 +22,6 @@ export class FreeCameraControls {
 	private pointerId: number | null = null;
 	private pointerX = 0;
 	private pointerY = 0;
-	// the page the element is in, for its keys, focus and visibility
 	private readonly page: Document;
 	private readonly view: Window;
 

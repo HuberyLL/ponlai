@@ -12,75 +12,37 @@ import { LOD_PIXELS, MAX_EXCURSION, MIN_PIXELS, WARP_PHASE, floorHeading, makeFl
 
 // The sea floor's fixed life.
 //
-// The sea floor's fixed life, as the island's views see it, looking down through the water from
-// tens of metres: few kinds, many of each. A wide top of the reef shows three things from above:
-// the corals' dark stands, the Sargassum's golden-brown beds, and the bare reef rock and its pools
-// of sand between them; the sand round the reef is bright, with the seagrass's meadows on it. Each
-// kind is at its real size (FloorSpecies.ts, FloorGeometry.ts) and is laid out from the sea's
-// habitat (SeaHabitat.ts), from the zone to the stand to the colony, the large before the small:
-//   - on the tops of the reef's bodies (Reef.ts, read through SeaHabitat.ts's lattice), each of
-//     these on its own ground, none in a pool of sand:
-//       - the Sargassum's beds (BEDS) on the shallow tops, in a belt along the coast through
-//         the middle of the platform, longer along the coast than across it, their edges ragged: an attached, upright plant per
-//         square of a grid, every one held under the sea's surface
-//       - the corals' stands (COVER) over most of the rest, most along a body's rim and fewer in
-//         the middle of a wide top, some 5 to 20 m across, the reef rock bare between them. A stand
-//         is of one kind by where it lies (ZONE): table Acropora along every body's outline, in a
-//         band that is widest where the coast faces the swell; branching Acropora on the rest. The
-//         tables are laid out in passes from the largest to the smallest (TABLES), each pass taking
-//         the room the last left and overlapping the plates before it, which `tiers` then raises
-//         clear of each other, as tables shingle a reef's edge. The branching corals' pieces
-//         (THICKETS) overlap each other by about half, each with its own outline, heading and
-//         height, into one continuous thicket per stand. A stand's colonies are mostly of one morph
-//         (MORPH). Every coral stays CLEAR metres under the sea's mean level.
-//   - on the sand, the tape seagrass (Enhalus acoroides) by the floor's seagrass cover (Terrain.ts
-//     `meadow`: the sheltered shallows' sand, never on a reef body or close to one). Where the cover
-//     is whole, a clump of shoots per MEADOW.cell square, the clumps overlapping into a closed
-//     meadow; where it is thin, lone tufts of a few clumps (TUFTS), fewer the thinner it is. The
-//     leaves lengthen with the depth, from under a metre in the shallows to about two in the
-//     deepest meadows. The blades alone draw it, and cast the shade on the sand under and beside
-//     them (`casts`), so the shade ends where the leaves do. It keeps out of
-//     the pale sand round a body (ReefMap.ts) and is drawn no deeper than MEADOW.depth.
-//   - the animals that lie on the floor, few of each, where each lives: giant clams (Tridacna) set
-//     in the reef's bare rock in the light of the shallow tops (CLAMS); slender sea stars (Linckia)
-//     on that bare rock and on the sand at a body's foot; horned sea stars (Protoreaster nodosus)
-//     on the sand of the meadows' thin ground; black sea cucumbers (Holothuria atra) on the sand,
-//     most at a body's foot and in its pools of sand (LYING).
-// Nothing grows on the stones at the cliffs' feet (Stones.ts). Everything is a function of the land
-// (the habitat's fields, the reef's bodies) and fixed seeds, laid out once at load: every pass takes
-// one candidate per square of its own world-anchored grid, its numbers from the square's hash.
-// Nothing integrates: the sway is a function of the scene clock (FloorMaterial.ts), so the test mode
-// needs nothing of it (docs/reference/test-mode.md).
+// The island's views look down on it through the water from tens of metres: few kinds, many of each. A
+// wide top of the reef shows three things from above: the corals' dark stands, the Sargassum's
+// golden-brown beds, and the bare reef rock and its pools of sand between them; the sand round the reef
+// is bright, with the seagrass's meadows on it. Each kind is at its real size (FloorSpecies.ts,
+// FloorGeometry.ts) and is laid out from the sea's habitat (SeaHabitat.ts), from the zone to the stand
+// to the colony, the large before the small; the rules are beside the constants below. Nothing grows on
+// the stones at the cliffs' feet (Stones.ts).
 //
-// The tier's `seaFloor` (Quality.ts) sets the share of the corals' colonies and of the Sargassum
-// laid out: below 1, each is kept or left by a hash of its place (`write`), the reef's cost falling
-// with it, and the corals kept grow to keep the reef's cover (up to THIN_GROW); the seagrass, which
-// costs little, is laid out whole. The setting changes on a running page (`setDensity`): the sites
-// the load found are kept, and kept or left again and written as a load at the new share writes
-// them, so the page draws what a fresh load with the setting draws.
+// Everything is a function of the land and fixed seeds, laid out once at load: every pass takes one
+// candidate per square of its own world-anchored grid, its numbers from the square's hash. Nothing
+// integrates: the sway is a function of the scene clock (FloorMaterial.ts), so the test mode needs
+// nothing of it (docs/reference/test-mode.md).
+//
+// The tier's `seaFloor` (IslandQuality.ts) sets the share of the corals' colonies and of the Sargassum
+// kept (`write`); the seagrass, which costs little, is laid out whole. The setting changes on a running
+// page (`setDensity`): the page then draws what a fresh load with the setting draws.
 //
 // The seagrass and the Sargassum are plants as the land's are: each a kind of the shared plants
 // (render/vegetation/PlantInstances.ts; `plantKinds`, registered with the vegetation by the island's
-// stages), culled on the GPU, switched between their two levels where the colony spans its kind's
-// `lodPixels`, and thinned past where their finest parts grow under MIN_PIXELS on screen (`plant`),
-// by the rule every plant thins by (Lod.ts THIN); the Sargassum's share kept by the tier is the
-// plants' `share`. They are placed by the plants' rule (FloorMaterial.ts `plantFloorInstance`) and
-// cast into the refracted sun's map from the plants' rest casters at their far level. The rest
-// below holds for the corals and the animals.
-// Drawn as one instanced mesh per kind, its buffers made for every site the layout found, which no
-// share exceeds (the layout runs once, at load, before them, so a kind has no limit of its own: how
-// much grows is the layout's constants', judged on what a frame costs), in the world's group, so
-// the refracted sun's map shades it (RefractedSun.ts bindTerrain) and the opaque prepass takes it (OpaquePrepass.ts). A kind
-// that `casts` (the tables, whose plates stand over the sand, and the seagrass and the Sargassum,
-// whose leaves shade the sand and the rock under them) is drawn into that map too, every colony at rest (`casters`); the others
-// cast no shadow. Each kind's colonies are kept sorted by
-// CELL metres square of the floor, and only the squares that can lie in the camera's view are drawn
-// (`update`). Every kind has two levels
-// (FloorGeometry.ts): each instance is drawn by the level its screen size picks (the kind's
-// `lodPixels`), and the kinds' switches are set so that the island's views draw the far level, but
-// for the largest tables seen from the nearest. The far level's mesh draws every colony in view;
-// the near level's only those near enough to want it, copied into its own instances each frame
-// (tools/island/sea-draws.mjs counts them).
+// stages), culled on the GPU, switched between their two levels, and thinned past where their finest
+// parts grow under MIN_PIXELS on screen (`plant`), by the rule every plant thins by (Lod.ts THIN); the
+// Sargassum's share kept by the tier is the plants' `share`. They cast into the refracted sun's map
+// from the plants' rest casters at their far level.
+//
+// The corals and the animals are drawn as one instanced mesh per kind, its buffers made for every site
+// the layout found, in the world's group, so the refracted sun's map shades it (RefractedSun.ts
+// bindTerrain) and the opaque prepass takes it (OpaquePrepass.ts). Each kind's colonies are kept sorted
+// by CELL metres square of the floor, and only the squares that can lie in the camera's view are drawn
+// (`update`). Every kind has two levels (FloorGeometry.ts), picked by each instance's screen size; the
+// kinds' switches are set so that the island's views draw the far level, but for the largest tables
+// seen from the nearest (tools/island/sea-draws.mjs counts them).
 
 type Range = readonly [ number, number ];
 
@@ -101,7 +63,7 @@ export interface FloorKind {
 	// a third, coarser level (FloorGeometry.ts, the corals), drawn while the colony spans fewer than
 	// its `pixels` on screen
 	farthest?: { geometry: () => THREE.BufferGeometry; pixels: number };
-	// a ribbon's full width at scale 1 (m), for the far widening; double-sided ribbons
+	// a ribbon's full width at scale 1 (m), for the far widening
 	thin?: number; doubleSided?: boolean;
 	// how much of the light a thin leaf lets through (FloorMaterial.ts; a coral lets none)
 	translucency?: number;
@@ -109,7 +71,7 @@ export interface FloorKind {
 	// through its top on which its leaves read the caustics once they are a pixel or two on the
 	// screen, and a leaf's width at scale 1 (m), against which their size on the screen is measured
 	canopy?: { height: number; leaf: number };
-	// laid out whole at any density (the tier's `seaFloor`): the seagrass, which costs little
+	// laid out whole at any density (the tier's `seaFloor`)
 	whole?: boolean;
 	// drawn as a kind of the shared plants (see the header): its model's height at scale 1 (m, where
 	// its share along the stem runs to 1), and the width at scale 1 (m) of its finest part, which
@@ -117,8 +79,7 @@ export interface FloorKind {
 	plant?: { height: number; thin: number };
 	// its colonies kept at a density under 1 grow to keep the reef's cover (`write`): the corals
 	regrow?: boolean;
-	// how it moves with the water (FloorMaterial.ts FloorSway): the seagrass and the Sargassum; the
-	// corals and the animals stand still
+	// how it moves with the water
 	sway?: FloorSway;
 	scale: Range;
 	// the footprint's radius at scale 1 (m)
@@ -126,11 +87,11 @@ export interface FloorKind {
 	// each colony's own outline and height (FloorMaterial.ts `warp`, `tall`), and the plates' tiers
 	// (`tiers`)
 	warp?: number; tall?: number; tiers?: TierForm;
-	// whether it casts in the refracted sun's map (`casters`): a kind whose shadow on the floor is
-	// seen beside it, a plate standing over the sand; or under it, a meadow's leaves over the sand
-	// between them, a Sargassum bed's crowns over the reef's rock (without it the bed stood lit
-	// underneath, as if afloat over the rock) (a shade by the cover alone, its leaves casting none, ended at the cover's edge
-	// in a hard line beyond the leaves, a dark blob round a small patch)
+	// whether it casts in the refracted sun's map (`casters`): a kind whose shadow on the floor is seen
+	// beside it (a plate standing over the sand) or under it (a meadow's leaves over the sand between
+	// them; a Sargassum bed's crowns over the reef's rock, without which the bed stood lit underneath,
+	// as if afloat). A shade by the seagrass's cover alone, its leaves casting none, ended at the
+	// cover's edge in a hard line beyond the leaves
 	casts?: boolean;
 }
 
@@ -205,7 +166,6 @@ const TABLES = {
 const THICKETS = { cell: 1.25, scale: [ 0.9, 1.5 ], rim: 0.6, inside: 0.9, apart: 0.42, offTables: 0.5, sunk: 0.05, own: 0.85 } as const;
 const MORPH = { cell: 9, warp: 4, salt: 0x9a7c } as const;
 const CLEAR = 0.45;
-// the square (m) the reef's tops are sampled on for the beds' and the cover's levels
 const LEVEL_CELL = 1;
 const coverNoise = ( x: number, z: number ) => fbm2( x / COVER.size + 17.3, z / COVER.size - 4.9, 3 );
 const zoneNoise = ( x: number, z: number ) => fbm2( x / ZONE.wander + 3.3, z / ZONE.wander + 11.7, 2 );
@@ -243,13 +203,10 @@ const GRASS = [ 0.02, 0.2 ] as const;
 // the share of a kind that lives between the depths `d` at `depth` (m), fading over a metre at
 // each end
 const depthShare = ( d: Range, depth: number ) => smoothstep( d[ 0 ] - 0.5, d[ 0 ] + 0.5, depth ) * ( 1 - smoothstep( d[ 1 ] - 1, d[ 1 ] + 1, depth ) );
-// the square (m) the colonies are kept in for drawing only those in view
 const CELL = 16;
-// a cell's levels in a frame, for a kind with a third (`FloorLife.update`)
 const BOTH = 0, FAR_ONLY = 1, FARTHEST_ONLY = 2;
 // the salt of the hash that keeps a colony at a density under 1
 const THIN_SALT = 0x5eaf;
-// the most a coral kept at a density under 1 grows (`write`)
 const THIN_GROW = 1.3;
 /** The cell of a jittered Voronoi diagram of `cell` metres at ( x, z ), its domain warped by `warp`
  * metres: its random number. */
@@ -308,11 +265,10 @@ function discs( cell: number ) {
 
 }
 const between = ( rng: Rng, r: Range ) => r[ 0 ] + ( r[ 1 ] - r[ 0 ] ) * rng();
-// an integer seed from a cell's hash
 const seedOf = ( i: number, j: number, salt: number ) => Math.floor( hash3i( i, j, salt ) * 4294967296 );
 
-/** A kind's material over its near model `near`, its extent from the origin `extent` (m), as the
- * floor makes it (also tools/render/wgsl-build's floor-life entry). */
+/** A kind's material over its near model `near`, its extent from the origin `extent` (m) (also
+ * tools/render/wgsl-build's floor-life entry). */
 export function floorMaterial( K: FloorKind, near: THREE.BufferGeometry, extent: number, shared: Shared, waveMaps: WaveMaps, swell: FloorSwell ): THREE.MeshStandardNodeMaterial {
 
 	return makeFloorMaterial( { name: K.name, palette: K.palette, paint: K.paint, thin: K.thin, doubleSided: K.doubleSided, translucency: K.translucency, canopy: K.canopy, lod: K.lod ? { extent, pixels: K.lodPixels ?? LOD_PIXELS, farthest: K.farthest?.pixels } : undefined, baked: near.hasAttribute( 'aLight' ), warp: K.warp, tall: K.tall, lift: K.tiers?.stalk, sway: K.sway, shared, waveMaps, swell } );
@@ -346,8 +302,8 @@ export function floorKinds(): FloorKind[] {
 			plant: { height: G.FLOOR_HEIGHT.enhalus, thin: 0.036 }, doubleSided: true, translucency: FS.LEAF_TRANSLUCENCY, sway: SEAGRASS_SWAY, scale: [ 0.6, 1.7 ], radius: 0.26,
 		},
 		{
-			// (its scale is its height in metres: FloorGeometry.ts FLOOR_HEIGHT)
-			// (`plant.thin`: its leaf's width, as its canopy's)
+			// (its scale is its height in metres: FloorGeometry.ts FLOOR_HEIGHT; `plant.thin`: its
+			// leaf's width, as its canopy's)
 			name: 'sargassum', casts: true, palette: FS.SARGASSUM, paint: sargassumPaint( FS.SARGASSUM.rough ), geometry: G.sargassumGeometry, lod: true, lodPixels: 260,
 			plant: { height: G.FLOOR_HEIGHT.sargassum, thin: 0.022 }, doubleSided: true, translucency: FS.LEAF_TRANSLUCENCY, canopy: { height: G.FLOOR_HEIGHT.sargassum * 0.75, leaf: 0.022 }, sway: SARGASSUM_SWAY, scale: [ BEDS.scale[ 0 ], BEDS.scale[ 1 ] ], radius: 0.35,
 		},
@@ -384,17 +340,15 @@ export function floorKinds(): FloorKind[] {
 
 }
 
-// a kind that casts in the refracted sun's map: its instances there and their bounds
 type Caster = { kind: number; geometry: THREE.InstancedBufferGeometry; attrs: Record<'iPlace' | 'iTurn' | 'iVary', THREE.InstancedBufferAttribute>; bounds: THREE.Box3 };
 
-/** A kind drawn as plants (see the header; also tools/render/wgsl-build's floor-life entry): its
- * two levels, each vertex with its share along the stem (PLANT_PART: its height over the model's,
- * the parts off the stem's tube, so a plant takes its scale whole and its lean as a shear), and a
- * plant at every site: turned and leant onto the floor it grows on (its `up`), its own heading
- * kept (FloorMaterial.ts `plantFloorInstance`), switching where the colony spans `lodPixels` (the
- * stem's width that switches at the plants' LEVEL_SWITCH pixels then) and thinning from where its
- * finest part is MIN_PIXELS wide; its share kept by the tier, `share`, for a kind not laid out
- * whole. */
+/** A kind drawn as plants (also tools/render/wgsl-build's floor-life entry): its two levels, each
+ * vertex with its share along the stem (PLANT_PART: its height over the model's, the parts off the
+ * stem's tube, so a plant takes its scale whole and its lean as a shear), and a plant at every site:
+ * turned and leant onto the floor it grows on (its `up`), its own heading kept (FloorMaterial.ts
+ * `plantFloorInstance`), switching where the colony spans `lodPixels` (the stem's width that
+ * switches at the plants' LEVEL_SWITCH pixels then) and thinning from where its finest part is
+ * MIN_PIXELS wide; its share kept by the tier, `share`, for a kind not laid out whole. */
 export function floorPlants( K: FloorKind, near: THREE.BufferGeometry, extent: number, sites: readonly FloorSite[], o: { shared: Shared; waveMaps: WaveMaps; swell: FloorSwell; density: number } ): { plants: PlantInstances; kind: VegetationKind; share: THREE.UniformNode<'float', number> | null } {
 
 	const P = K.plant!, pixels = K.lodPixels ?? LOD_PIXELS;
@@ -450,25 +404,18 @@ export function floorPlants( K: FloorKind, near: THREE.BufferGeometry, extent: n
 
 }
 
-/** The sea floor's fixed life (see the header). */
 export class FloorLife {
 
 	readonly group = new THREE.Group();
-	/** The casters of the refracted sun's map (render/lighting/RefractedSun.ts `addPlaced`): each
-	 * kind that `casts`, every colony at rest. */
+	/** The casters of the refracted sun's map (render/lighting/RefractedSun.ts `addPlaced`). */
 	readonly casters: { geometry: THREE.BufferGeometry; position: THREE.Node<'vec3'>; name: string; bounds: THREE.Box3 }[] = [];
-	// each caster's kind and its instances (`casters`: every colony laid out)
 	private readonly casting: Caster[] = [];
 	private readonly kinds: FloorKind[];
-	// every site the layout found, by kind, before the share kept (`write`)
 	private readonly sites: FloorSite[][];
-	// each kind's far mesh (a kind drawn as plants: none)
 	private readonly meshes: ( THREE.Mesh | null )[];
-	/** The kinds drawn as plants (see the header), for the vegetation's registry. */
+	/** The kinds drawn as plants, for the vegetation's registry. */
 	readonly plantKinds: VegetationKind[] = [];
-	// their share kept by the tier (`setDensity`), for a kind not laid out whole
 	private readonly plantShares: THREE.UniformNode<'float', number>[] = [];
-	// their plants, by kind (null for the others)
 	private readonly plants: ( PlantInstances | null )[] = [];
 	// each kind's colonies (`store`: place, turn and vary, four floats each), sorted by CELL metres
 	// square of the floor (`cells`: a sphere round each cell's colonies, and their range), and the
@@ -502,7 +449,6 @@ export class FloorLife {
 
 	private density: number;
 
-	/** Lays out the share of the living colonies the tier's `seaFloor` keeps (IslandQuality.ts). */
 	constructor( habitat: SeaHabitat, shared: Shared, waveMaps: WaveMaps, reefMap: ReefMap ) {
 
 		this.group.name = 'floor life';
@@ -520,8 +466,7 @@ export class FloorLife {
 			return near;
 
 		} );
-		// the layout first: each kind's buffers hold every site it found, whatever the island's size
-		// and whatever share of them is kept (`setDensity`)
+		// the layout first: each kind's buffers hold every site it found
 		const laid = runSteps( this.layout( habitat ) );
 		this.sites = laid.sites;
 		this.meshes = this.kinds.map( ( K, i ) => {
@@ -707,16 +652,13 @@ export class FloorLife {
 		this.frustum.setFromProjectionMatrix( view ?? this._m.multiplyMatrices( camera.projectionMatrix, camera.matrixWorldInverse ) );
 		this.kinds.forEach( ( _K, i ) => {
 
-			// (a kind drawn as plants is culled by them)
 			const mesh = this.meshes[ i ], to = this.attrs[ i ];
 			if ( ! mesh || ! to ) return;
 			const from = this.store[ i ], cells = this.cells[ i ], seen = this.seen[ i ];
 			// a kind with a third level sorts its cells by the sizes their colonies may span on screen
-			// (with a margin for a camera that moves after the update): a cell whose colonies are all
-			// above the farthest level's pixels goes to the far mesh alone, one whose colonies are all
-			// below to the farthest mesh alone, one between to both, and the material picks each
-			// colony's level exactly (the farthest views see nearly every cell at the farthest level,
-			// and a far level drawn over them spent its vertices on the colonies it collapsed)
+			// (with a margin for a camera that moves after the update) (the farthest views see nearly
+			// every cell at the farthest level, and a far level drawn over them spent its vertices on
+			// the colonies it collapsed)
 			const farthest = this.farthestMeshes[ i ], farthestTo = this.farthestAttrs[ i ];
 			const levels = this.cellLevels[ i ], scales = this.cellScales[ i ];
 			const span = farthest ? this.lodExtents[ i ] / ( this.kinds[ i ].farthest!.pixels * pixelAngle ) : 0;
@@ -739,7 +681,6 @@ export class FloorLife {
 			seen.count = count;
 			if ( ! same ) {
 
-				// the cells' colonies copied, in their order, into a mesh's instances
 				const copy = ( into: THREE.Mesh, to: Record<'iPlace' | 'iTurn' | 'iVary', THREE.InstancedBufferAttribute>, skip: number ) => {
 
 					let n = 0;
@@ -814,7 +755,6 @@ export class FloorLife {
 
 		const sites: FloorSite[][] = this.kinds.map( () => [] );
 		yield* this.reef( H, sites );
-		// the reef map (ReefMap.ts), whose pale sand round the bodies the meadow's shoots keep out of
 		const map = yield* reefMapSteps( H );
 		const clumps = discs( 2 );
 		yield* this.meadow( H, map, sites, clumps );
@@ -860,10 +800,10 @@ export class FloorLife {
 
 	}
 
-	// The tape seagrass's meadow (MEADOW): a clump of shoots per grid cell with the cover's chance
-	// (Seabed.ts `meadow`), except in the pale sand round a reef body and next to a stone; the clumps'
-	// heights vary little (their shoots' own vary more), so no clump stands apart. `clumps` takes
-	// each clump's footprint, for what lies on the sand between them (`sand`).
+	// The tape seagrass's meadow (MEADOW): a clump of shoots per grid cell with the cover's chance,
+	// except in the pale sand round a reef body and next to a stone; the clumps' heights vary little
+	// (their shoots' own vary more), so no clump stands apart. `clumps` takes each clump's footprint,
+	// for what lies on the sand between them (`sand`).
 	private * meadow( H: SeaHabitat, map: Uint8Array, sites: FloorSite[][], clumps: ReturnType<typeof discs> ): Generator<void, void> {
 
 		const cell = MEADOW.cell, B = H.bounds, k = this.index( 'enhalus' ), K = this.kinds[ k ];
@@ -914,9 +854,7 @@ export class FloorLife {
 
 	// The life on the tops of the reef's bodies (BEDS, COVER, ZONE, TABLES, THICKETS, MORPH): the
 	// Sargassum's beds first, then on the rest the tables from the largest pass to the smallest, then
-	// the branching corals' pieces. Each pass takes a candidate per square of its own world grid over
-	// the reef's box, its numbers from the square's hash, so the layout is a function of the land
-	// alone.
+	// the branching corals' pieces.
 	private * reef( H: SeaHabitat, sites: FloorSite[][] ): Generator<void, void> {
 
 		const B = H.reefBox;
@@ -924,7 +862,6 @@ export class FloorLife {
 		const weed = this.index( 'sargassum' ), table = this.index( 'table coral' ), branching = this.index( 'branching coral' );
 		// how far a top at the height `top` lies in the beds' depths (0 .. 1)
 		const shallow = ( top: number ) => smoothstep( BEDS.depth[ 0 ], BEDS.depth[ 1 ], - top ) * ( 1 - smoothstep( BEDS.depth[ 2 ], BEDS.depth[ 3 ], - top ) );
-		// the beds' noise, read round the island's centre: along the coast and across it
 		const C = H.centre, ring = ( C.radius + BEDS.out ) / BEDS.along;
 		const bedNoise = ( x: number, z: number ) => {
 
@@ -997,7 +934,6 @@ export class FloorLife {
 
 		};
 
-		// the Sargassum's beds
 		{
 
 			const K = this.kinds[ weed ];
@@ -1005,7 +941,6 @@ export class FloorLife {
 
 				const top = H.reefTop( x, z ), over = bed( x, z, top );
 				if ( inside < 0.3 || over <= 0 || rng() >= shallow( top ) * smoothstep( 0, BEDS.edge, over ) ) return;
-				// the taller toward the bed's middle, and under the sea's surface
 				const wanted = between( rng, BEDS.scale ) * ( 0.7 + 0.3 * smoothstep( 0, 3 * BEDS.edge, over ) );
 				const scale = Math.min( wanted, ( - top - BEDS.clear ) / G.FLOOR_HEIGHT.sargassum );
 				if ( scale < BEDS.scale[ 0 ] * 0.8 ) return;
@@ -1015,7 +950,6 @@ export class FloorLife {
 
 		}
 
-		// the tables, the largest first
 		const K = this.kinds[ table ], T = K.tiers!;
 		const reach = T.reach * ( 1 + ( K.warp ?? 0 ) );
 		const plates = discs( 2 * reach * K.scale[ 1 ] * 1.05 );
@@ -1039,7 +973,6 @@ export class FloorLife {
 
 		}
 
-		// the branching corals' pieces
 		const pieces = discs( 2 * this.kinds[ branching ].radius * this.kinds[ branching ].scale[ 1 ] * 1.05 );
 		{
 
@@ -1064,8 +997,8 @@ export class FloorLife {
 
 		}
 
-		// on the rock the corals and the Sargassum leave bare: the giant clams, set in it with their
-		// gape turned up toward the light, then what lies on it (LYING `rock`)
+		// on the rock the corals and the Sargassum leave bare: the giant clams, their gape turned up
+		// toward the light, then what lies on it (LYING `rock`)
 		const lying = discs( 2 );
 		const bare = ( x: number, z: number, top: number, r: number ) => bed( x, z, top ) <= - BEDS.gap && plates.fits( x, z, r, BARE.tables ) && pieces.fits( x, z, r, BARE.thickets ) && lying.fits( x, z, r, 1 );
 		{
@@ -1102,10 +1035,9 @@ export class FloorLife {
 
 	}
 
-	// What lies on the sand (LYING): the sea cucumbers and the sea stars, each kind a candidate per
-	// square of its own grid, on the sand off the reef's rock and in the pools of sand in a body's
-	// top, clear of the stones, of the seagrass's clumps (`clumps`) and of each other, turned onto the
-	// floor's slope.
+	// What lies on the sand (LYING): on the sand off the reef's rock and in the pools of sand in a
+	// body's top, clear of the stones, of the seagrass's clumps (`clumps`) and of each other, turned
+	// onto the floor's slope.
 	private * sand( H: SeaHabitat, sites: FloorSite[][], clumps: ReturnType<typeof discs> ): Generator<void, void> {
 
 		const B = H.bounds, lying = discs( 2 ), e = 0.2;
@@ -1142,7 +1074,6 @@ export class FloorLife {
 
 	}
 
-	// the index of the kind named `name`
 	private index( name: string ): number {
 
 		return this.kinds.findIndex( ( K ) => K.name === name );
@@ -1193,7 +1124,6 @@ export class FloorLife {
 				stalk: ( T.stalkRadius + tilt * ( T.stalk + T.rise ) ) * scale,
 			};
 			const above = T.above * scale + tilt * reach, below = T.below * scale + tilt * reach;
-			// the plate's centre's height at a lift, and the lift at a height
 			const height = ( lift: number ) => s.y + s.up.y * ( T.stalk * scale + lift );
 			const liftAt = ( h: number ) => ( h - s.y ) / s.up.y - T.stalk * scale;
 			// the heights of the plate's centre it may not take: (from, to) for each neighbour
@@ -1225,7 +1155,6 @@ export class FloorLife {
 				return true;
 
 			};
-			// (the plate's top stays CLEAR under the sea's mean level)
 			const ceiling = Math.min( T.most, T.rise * scale, liftAt( - CLEAR - above ) );
 			if ( ceiling < 0 ) return null;
 			const want = ceiling * hashUnit( s.seed );
@@ -1326,13 +1255,10 @@ export class FloorLife {
 
 }
 
-/** A layout of the floor's life, ready to take in: each kind's arrays, squares and count, and the
- * reef map's bytes (ReefMap.ts) and every site found. */
 export interface FloorLaid {
 	store: Record<'iPlace' | 'iTurn' | 'iVary', Float32Array>[];
 	cells: { sphere: THREE.Sphere; start: number; count: number }[][];
 	counts: number[];
 	map: Uint8Array;
-	// every site found, by kind, before the share kept
 	sites: FloorSite[][];
 }

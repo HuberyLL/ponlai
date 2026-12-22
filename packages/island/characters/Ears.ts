@@ -3,12 +3,8 @@ import { KIND } from './CharacterMaterial.ts';
 
 // The islanders' long pointed ears, grown on each head at its own ear and bound to the head bone.
 //
-// The islanders are human in shape but for long pointed ears that sweep back and a
-// little up. Rather than editing each head of the kit, a small faceted ear is grown at the place
-// the head's own ear sits, found from the head's skin in the head bone's frame. Any head with
-// skin gets a pair (helmets, with no skin at the sides, get none), sized from the head's width,
-// painted with the skin's colour and bound wholly to the head bone, so the ears follow the head
-// through every clip.
+// Rather than editing each head of the kit, a small faceted ear is grown at the place the head's own
+// ear sits, found from the head's skin in the head bone's frame.
 
 // Ear outline in the ear's plane, in head half-widths: along the ear (back from the root to the
 // tip) and across it (up). The root starts inside the head so no seam shows at any turn; the
@@ -35,9 +31,8 @@ const EAR_ZONE = 0.84;
 const ROOT_INSET = 0.86;
 
 /**
- * A pair of pointed ears for a painted head part (one geometry per material, all bound like
- * `mesh`), in the part's mesh space with its attribute layout, or null when the part has no skin
- * at its sides.
+ * A pair of pointed ears (one geometry per material, all bound like `mesh`), in the part's mesh
+ * space with its attribute layout, or null when the part has no skin at its sides.
  */
 export function pointedEars( mesh: THREE.SkinnedMesh, parts: THREE.BufferGeometry[] ): THREE.BufferGeometry | null {
 

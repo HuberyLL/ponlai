@@ -1,10 +1,7 @@
 // The islanders' bodies by age and sex, as growth curves relative to the adult of the same sex.
 //
-// The islanders' bodies by age and sex, as growth curves relative to the adult of the same sex:
-// keyed values, linearly interpolated, so that a child grows and an elder ages smoothly. Pure
-// numbers, no three.js, so the simulation can read them too. A figure takes them on its rig in
-// FigureAge.ts (the bones' proportions solved from the shares of the height below, the shape keys
-// weighted, the elder's stoop).
+// Pure numbers, no three.js, so the simulation can read them too. A figure takes them on its rig in
+// FigureAge.ts.
 //
 // Sources, taken as rounded key values only: stature by age, the CDC 2000 growth charts' medians
 // (public domain); sitting height over stature (the leg's share), Bogin & Varela-Silva 2010,
@@ -61,7 +58,7 @@ const HIPS: Keys = [ [ 3, 1.08 ], [ 12, 1 ] ];
 // a toddler's fat, then the lean years, then the adult
 const LIMBS: Keys = [ [ 2, 1.08 ], [ 6, .92 ], [ 10, .92 ], [ 16, 1 ] ];
 const NECK: Keys = [ [ 2, .7 ], [ 3, .8 ], [ 8, .95 ], [ 12, 1 ] ];
-// the small child's shape key, and the old's (which also drives the stoop and the lost height)
+// the elder's key also drives the stoop and the lost height
 const CHILD: Keys = [ [ 2, 1 ], [ 5, .6 ], [ 9, .25 ], [ 14, 0 ] ];
 const ELDER: Keys = [ [ 50, 0 ], [ 60, .25 ], [ 70, .55 ], [ 80, .85 ], [ 90, 1 ] ];
 // the adult woman against the adult man
@@ -113,7 +110,6 @@ function puberty( sex: Sex, age: number ): number {
 
 }
 
-/** The body at an age (years). */
 export function growth( sex: Sex, age: number ): Growth {
 
 	age = Math.max( age, 2 );
@@ -140,14 +136,13 @@ export function growth( sex: Sex, age: number ): Growth {
 
 }
 
-/** The elder weight alone (the stoop follows it every frame). */
+/** The elder weight alone. */
 export function elderAt( age: number ): number {
 
 	return at( ELDER, age );
 
 }
 
-/** The walking pace at an age, against the adult's. */
 export function paceAt( age: number ): number {
 
 	return at( PACE, Math.max( age, 2 ) );
@@ -156,8 +151,8 @@ export function paceAt( age: number ): number {
 
 /**
  * The age a figure's body is built for while it is `age` (FigureAge.ts builds it again when this
- * changes): a quarter year for a child, one body from 18 to 50 (nothing changes between), a year
- * for the old. The height follows the age itself between rebuilds.
+ * changes), in steps of a quarter year for a child, one body from 18 to 50 (nothing changes
+ * between), a year for the old. The height follows the age itself between rebuilds.
  */
 export function builtAge( age: number ): number {
 
@@ -166,13 +161,12 @@ export function builtAge( age: number ): number {
 
 }
 
-/** A figure's sex and age (years). */
 export interface Body {
 	sex: Sex;
 	age: number;
 }
 
-/** Bodies written as sex and age, `M30,F28,F6` (the `body` and `bodies` URL options): those that read. */
+/** Bodies written as sex and age, `M30,F28,F6`: those that read. */
 export function parseBodies( text: string | null ): Body[] {
 
 	const out: Body[] = [];

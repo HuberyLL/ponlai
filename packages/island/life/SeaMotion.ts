@@ -12,105 +12,50 @@ import { layout, drift, spreadOf, DISPERSE, SCATTER, PERCEIVE, type Group, type 
 //
 // SeaLife.ts draws it each frame; tools/island/verify-sea-life.mjs runs it headless.
 //
-// How they move. The schooling kinds (the mullet, the silversides, the chromis, the fusiliers: a
-// kind with `school`) are stepped simulations (Schools.ts): each fish steers itself by its nearest
-// neighbours, toward its group's target and away from the predators passing (the sharks, the
-// trevally: a kind with `threat`, each a threat whose reach is led ahead of it, THREAT_LEAD), and
-// the kinds differ by their tunings' values alone. A group's target is where its mind sends it
-// (below, How they decide): along its route at the group's drift, along a way at its speed, or
-// milling round a place it stays at, and by night its night's place (below); this class gives it each
-// step (`step`). The kinds of large swimmers (the trevally, the eagle rays, the sharks,
-// the turtles, the parrotfish: a kind with a course and no school) are stepped simulations too
-// (Pack.ts): each group a leader following its route and the others following the leader in their
-// places of its formation, each turning, speeding and slowing within its body's limits, with its
-// kind's rhythm as what it wants (`rhythm`: a breath's rise, a forager's stops, a rest on the floor
-// or a refuge in the reef by night); a school reads a stepped threat's place from its last step,
-// carried on to the school's own step's time.
+// How they move. The schooling kinds (a kind with `school`) are stepped simulations (Schools.ts): each
+// fish steers itself by its nearest neighbours, toward its group's target and away from the predators
+// passing (a kind with `threat`), and the kinds differ by their tunings' values alone. The target is
+// where the group's mind sends it (`step`). The kinds of large swimmers (a kind with a course and no
+// school) are stepped too (Pack.ts): a leader follows its route and the others follow the leader in
+// their places of its formation, each within its body's limits, with its kind's rhythm as what it wants
+// (`rhythm`).
 //
-// How they decide. Each stepped group has a mind (SeaMind.ts `Mind`: its hunger, its fear, a
-// turtle's breath and the day's pull to rest, an activity chosen from them by utility), and the body
-// goes where its activity sends it: roaming round its home (cruise, a predator's search; rest,
-// slowed, its night's places a refuge's or its route's start), along a way to a place and about it
-// (feed, flee), along a hunt's approach and strike, into its reef (hide), up to the surface
-// (breathe). Roaming (`roam`) is a way to a place within its roam's reach of its home that its
-// lattice draws (SeaMind.ts `GroupNav.roamAt`; the water no group was over for longest first, from
-// the water's last visits, VISIT_CELL), a while about it (`Ways.linger`; a pack whose while is
-// shorter than a thought goes straight on), then the next: no group swims one loop over and over,
-// and the groups take turns over all their water. The last visits are a stepped state too: the
-// groups step in their fixed order, and a restart clears them.
-// Its route is where a run starts (below) and where a group goes when it roams nowhere. A way is a
-// path through the group's own lattice round its home (SeaMind.ts `GroupNav`, SeaNav.ts: A* on its
-// kind's water, keeping its body's clearance), so no trip leaves that lattice's reach. A pack is
-// never put on a path far from where it is: it rejoins its route by a way where the route's nearest
-// point is more than 3 m off (`rejoin`),
-// takes the loop about a place the way round it heads, by a way onto it where the loop lies off
-// (`setStay`), and a step that would leave the water slides along the edge (Pack.ts); a member sent
-// straight across to a path, or turning back at a forager's pace, left its water where the water
-// bends in. The food chain (`Ways.food`, `prey`): the turtles
-// crop the seagrass, the parrotfish graze the reef's algae, the mullet sift the bare sand's detritus,
-// the eagle rays dig the sand's shellfish, the silversides, the chromis and the fusiliers pick
-// plankton (the last two where they are, on their routes), and the whale shark and the jellies drift
-// with the plankton as the clock says; the giant trevally hunt the silversides, the fusiliers and the
-// mullet, the blacktips the mullet and the reef fish. A hunt: a predator perceives a prey group within
-// PERCEIVE metres, approaches it by a way, strikes once a prey fish is within STRIKE_REACH of its
-// snout (a burst along a line through where the fish will be) and catches it if a fish comes within
-// CATCH of its snout before the strike ends (nearer in the full light of day). A catch sates it (its
-// hunger gone), a miss makes it wait MISS_REST, longer in the light that favours it less (SeaMind.ts
-// `huntClock`: most at dawn and dusk, less by day, hardly at all by night); most strikes miss. The prey hunted grow afraid as it closes
-// in and most at its strike: its fish scatter by their own flight (the striker felt STRIKE_FRIGHT
-// times as far), the school flees FLEE metres and gathers again on its route; a reef fish hides. A
-// catch takes no fish: a school keeps its members. A mind thinks every THINK steps on its own step
-// (its run's index), so the minds' thoughts and the ways they search for spread over the steps by a
-// rule of their own, the same whatever the frames; a run's start (a load, a scene jump) sets each
-// mind from the clock alone (SeaMind.ts `Mind.start`) and ends any hunt.
+// How they decide. Each stepped group has a mind (SeaMind.ts), and the body goes where its activity
+// sends it (`think`). A way is a path through the group's own lattice round its home (SeaMind.ts
+// `GroupNav`), so no trip leaves that lattice's reach. A roaming group goes from place to place
+// (`roam`), so no group swims one loop over and over; its route is where a run starts and where a group
+// goes when it roams nowhere. A pack is never put on a path far from where it is (`rejoin`, `setStay`):
+// a member sent straight across to a path, or turning back at a forager's pace, left its water where
+// the water bends in. A hunt (`huntThink`, `huntStep`) mostly misses; the prey hunted grow afraid as it
+// closes in (`threatTo`), a school flees and gathers again on its route, a reef fish hides. A catch
+// takes no fish: a school keeps its members.
 //
-// The stepped runs, the schools and then the large swimmers' groups, step on a grid of the scene
-// clock (RATE steps a second; run j of n takes step k at ( k + j / n ) / RATE s, so the steps
-// spread evenly over the frames; `advance`): a frame takes the steps it crosses, none when paused,
-// in the order of their times (so a school reads a threat's step from before its own), and draws
-// each animal between its run's last two (the motion vectors' previous place a frame's step back
-// on that same line). A load, a scene jump (`reset`) and a clock moved on more than CATCHUP steps
-// or set back start every run again WARMUP steps before the clock's step, each animal where the
-// formation's function below puts it at that step's time, and run the warm-up's steps; so a jump
-// draws what a fresh load at its time draws with the same camera (ARCHITECTURE.md rule 4;
-// tools/island/verify-sea-life.mjs `--schools`). Only the schools that may lie in the camera's view
-// run their fish's simulation (`sees`, `watch`: with a margin, and on for a while after they leave
-// it); the others are carried whole with their targets (Schools.ts `carry`), their minds and targets
-// stepping as ever, and run on from there once in sight. The fish seen are what matter, and a
-// school's simulation is most of the sea's cost a frame; so where an unseen school's fish are
-// depends on where the camera looked, and a still camera draws what a fresh load with it draws. The
-// large swimmers always run (a few bodies, whose hunts reach the schools). Headless, with no view,
-// every school runs. The night's share is read once a frame and held over the steps it takes.
+// The stepped runs step on a grid of the scene clock (RATE steps a second; run j of n takes step k at (
+// k + j / n ) / RATE s): a frame takes the steps it crosses (`advance`) and draws each animal between
+// its run's last two (the motion vectors' previous place a frame's step back on that same line). A
+// start (a load, a scene jump, a jump of the clock) puts each animal where the formation's function
+// below has it, sets each mind from the clock alone (SeaMind.ts `Mind.start`), clears the water's last
+// visits and runs WARMUP steps, so a jump draws what a fresh load at its time draws with the same
+// camera (ARCHITECTURE.md rule 4; tools/island/verify-sea-life.mjs `--schools`). Only the schools that
+// may lie in the camera's view run their fish's simulation (`sees`, `watch`), which is most of the
+// sea's cost a frame; the others are carried whole with their targets (Schools.ts `carry`), their minds
+// and targets stepping as ever. The large swimmers always run (a few bodies, whose hunts reach the
+// schools). The night's share is read once a frame and held over the steps it takes.
 //
-// The other kinds (the whale shark, the jellies) move as a function of the scene clock, with
-// nothing integrated: their routes turn gently and they drift, so a body's limits change nothing
-// there. A group's place on its route is its speed times the time; each member keeps its place in
-// the group's formation (along, across and above the route), wandering about it in slow sines, and
-// follows the route's bends, so a long group curves with it; a patch's members (the jellies'
-// blooms, SeaKinds.ts `patch`) keep their places east and south of the route's point instead, so
-// the patch drifts without turning. The heading and the pitch follow the
+// The other kinds (the whale shark, the jellies) move as a function of the scene clock, with nothing
+// integrated (`where`): their routes turn gently and they drift, so a body's limits change nothing
+// there. Each member keeps its place in the group's formation, wandering about it in slow sines, and
+// follows the route's bends, so a long group curves with it. The heading and the pitch follow the
 // motion's direction a moment before (a finite difference of the same function), the bank and the
 // body's bend the route's curvature (the bend is the arc's own: curvature times the length squared,
-// over two). The stroke's phase is its frequency times the time. The same function places a
-// stepped animal where a run starts. A stepped animal's heading and pitch are its velocity's (a
-// forager's head down while it grazes), its bank and bend its own turn's (which builds up and eases
-// off), its stroke's frequency follows its speed (SeaLife.ts `writeStepped`); an eagle ray's glides are a
-// periodic easing of its flaps.
+// over two). The stroke's phase is its frequency times the time. A stepped animal's heading and pitch
+// are its velocity's, its bank and bend its own turn's, and its stroke's frequency follows its speed
+// (SeaLife.ts `writeStepped`).
 //
-// By night: the kinds about by day rest, each group from its own moment round the dusk (SeaMind.ts
-// `restDrive`): the day's reef fish (the chromis, the parrotfish) take to the reef in the twilight,
-// the fusiliers to the reef beside their pass (SeaLayout.ts `refugeOf`), and none of them is drawn
-// until dawn; the turtles settle on the floor where they are; the mullet's shoals swim slow, loose
-// circles low over the sand. The silversides, at rest by day in slow schools along the shore, break
-// up at the dusk and feed through the night, spread out just under the surface. The blacktips and the
-// trevally patrol on through the night, hunting hardly at all; the eagle rays dig on; the whale shark
-// swims deeper (`nightDepth`); the jellies rise and glow. A rest is never a stop: a fish that cannot
-// hover keeps a least speed and turns no tighter for going slow (Schools.ts SWIM_LEAST), and a
-// school at rest is a slow, loose swim (REST_PACE, REST_LOOSE), on along its route or in circles
-// round its night's place (MILL_LEAST). A school's target eases there by its rest's share (a mullet's
-// shoal first goes to its night's place by a way, `goRest`: drawn from far along its route, the place
-// outran the fish), or into its refuge by its share in the reef; a large swimmer is drawn there by
-// the same share (`rhythm`). A large swimmer that holds still keeps its own heading.
+// By night each kind does what its `night` says (SeaKinds.ts), each group from its own moment round the
+// dusk (SeaMind.ts `restDrive`). A rest is never a stop: a fish that cannot hover keeps a least speed
+// and turns no tighter for going slow (Schools.ts SWIM_LEAST), so a school at rest is a slow, loose
+// swim. A large swimmer that holds still keeps its own heading.
 
 const TAU = Math.PI * 2;
 /** The finite difference's step (s) for the heading and the pitch. */
@@ -124,15 +69,13 @@ const DUSK = [ 1, - 4 ] as const;
 /** The night's share at the sun's elevation (degrees): 0 by day .. 1 by night, over DUSK. */
 export const nightShare = ( elevation: number ) => smooth( DUSK[ 0 ], DUSK[ 1 ], elevation );
 
-// the steps run before a start's first frame (WARMUP) and the most a frame takes before the schools
-// start again where the clock is instead (CATCHUP: a jump of the clock that was no scene jump, a
-// clock set back)
+// the steps run before a start's first frame, and the most a frame takes before the schools start again
+// where the clock is instead (a jump of the clock that was no scene jump)
 const WARMUP = 4 * RATE;
 const CATCHUP = 3 * RATE;
-// a school runs its simulation while it may lie in the camera's view or soon will: its centre within
-// its reach (its radius drawn out by its stretch, its scatter from a threat) and SIGHT_MARGIN metres
-// more of the view, and for SIGHT_HOLD seconds after it last was, so a glance away and back leaves it
-// running (`watch`); out of sight, it is carried with its target (Schools.ts `carry`)
+// a school counts as in sight while its centre lies within its reach (its radius drawn out by its
+// stretch, its scatter from a threat) and SIGHT_MARGIN metres more of the camera's view, and for
+// SIGHT_HOLD seconds after, so a glance away and back leaves it running (`watch`)
 const SIGHT_MARGIN = 10;
 const SIGHT_HOLD = 2;
 /** The numbers a member takes in `drawnStates`: x, y, z, vx, vy, vz, the stroke's phase, the turn's
@@ -153,10 +96,10 @@ export function drawnBend( curve: number, scale: number ): number {
 	return Math.max( - 0.3, Math.min( 0.3, - curve * scale / 2 ) );
 
 }
-// the water's last visits: on squares of VISIT_CELL metres over the habitat's fields, the scene time
-// a group (its first member: a pack's leader) was last over each, and the time without one after
-// which a square counts as wholly unvisited (s); a roaming group goes first where the water was left
-// longest (SeaMind.ts `GroupNav.roamAt`), so the groups take turns over all their water
+// the water's last visits: on squares of VISIT_CELL metres over the habitat's fields, the scene time a
+// group was last over each, and the time without one after which a square counts as wholly unvisited
+// (s); a roaming group goes first where the water was left longest (SeaMind.ts `GroupNav.roamAt`), so
+// the groups take turns over all their water
 const VISIT_CELL = 8;
 const VISIT_STALE = 240;
 // the water the other groups of a roaming group's spread (SeaLayout.ts `spreadOf`) hold now: the
@@ -168,9 +111,7 @@ const CROWD_REACH = 20;
 // what comes at them
 const THREAT_LEAD = 0.3;
 
-// The mind's reach into the body (SeaMind.ts; the header, How they decide):
-// how far a predator perceives prey (SeaLayout.ts `PERCEIVE`), and the longest it approaches before
-// it gives up (s)
+// the longest a predator approaches its prey before it gives up (s)
 const APPROACH_MOST = 30;
 // a strike: begun with a prey within STRIKE_REACH metres of the snout, a burst at STRIKE_PACE times
 // the cruise with its speed eased STRIKE_URGE times as fast, for STRIKE_TIME seconds along a line
@@ -203,19 +144,17 @@ const WAY_TIGHTEST = 0.5;
 const ROAM_TRIES = 3;
 
 // the hunt a predator is on: the prey group, its phase (the approach, the strike) and when it began
-// (the strike's end, for a strike)
+// (`until`: the strike's end)
 interface Hunt { prey: Run; phase: 'approach' | 'strike'; since: number; until: number }
 
-// a stepped group as it runs (a school, or a pack of large swimmers): its group, its simulation, its
-// water, a school's target at the last step and the nearest threat to that (m, level), its grid's
-// offset (a share of a step) and where the last advance's frame lies between its last two steps
-// (0 .. 1); its index among the runs (its thinking's step); its mind, and where the mind sends it
-// (`mode`: along its route, along a way, or about a place it stays at; a school's target's place
-// along its route or way, `s`; the way and what follows its end; the place; the pace along a way),
-// its own lattice (SeaMind.ts `GroupNav`, made when first needed; null where none fits), its route's
-// lanes (a pack's), the choices of a place to feed it has made, its hiding's and its grazing's shares,
-// its hunt and when it may hunt again; a school's nearest yet to its way's end, and when it was last
-// nearer by GAIN
+// a stepped group as it runs (a school, or a pack of large swimmers): a school's target at the last
+// step and the nearest threat to that (m, level), its grid's offset (a share of a step) and where the
+// last advance's frame lies between its last two steps (0 .. 1); its index among the runs (its
+// thinking's step); where its mind sends it (`mode`: along its route, along a way, or about a place it
+// stays at; a school's target's place along its route or way, `s`); its lattice (undefined until first
+// needed, null where none fits), the choices of a place to feed it has made, its hiding's and its
+// grazing's shares, and when it may hunt again; a school's nearest yet to its way's end, and when it
+// was last nearer by GAIN
 interface Run {
 	g: Group; sim: School | Pack; water: SchoolWater; target?: SchoolTarget; rhythm?: PackRhythm; closest: number; offset: number; between: number;
 	index: number; mind: Mind;
@@ -242,9 +181,7 @@ export class SeaLifeMotion {
 	protected readonly kinds: Kind[];
 	protected groups: Group[] = [];
 	protected readonly at: PathPoint = { x: 0, z: 0, y: 0, hx: 0, hz: 1, curve: 0 };
-	// a member's place by night on its route (`rest`)
 	private readonly station: PathPoint = { x: 0, z: 0, y: 0, hx: 0, hz: 1, curve: 0 };
-	// the night's share (0 by day .. 1 by night: DUSK), set each update
 	protected night = 0;
 	// the heading the last `where` left: the route's (or by night the station's)
 	protected hx = 0;
@@ -256,10 +193,8 @@ export class SeaLifeMotion {
 	private stepNumber = 0;
 	private restartDue = true;
 	// the stepped groups (the schools, then the packs), each on its own grid of steps: run j of n steps
-	// at ( k + j / n ) / RATE s, so their steps spread evenly over the frames instead of all falling
-	// in one
+	// at ( k + j / n ) / RATE s
 	private runs: Run[] = [];
-	// each stepped group's run
 	protected readonly runOf = new Map<Group, Run>();
 	private threatGroups: Group[] = [];
 	private readonly threats: Threat[] = [];
@@ -301,7 +236,6 @@ export class SeaLifeMotion {
 
 	};
 
-	// the groups, and their stepped runs
 	private lay(): void {
 
 		const habitat = this.habitat;
@@ -313,7 +247,6 @@ export class SeaLifeMotion {
 		for ( const g of this.groups ) {
 
 			if ( ! g.school ) continue;
-			// (the refuge in the reef of a kind that shelters there: SeaLayout.ts `refugeOf`)
 			const refuge = g.refuge;
 			const target: SchoolTarget = {
 				x: 0, y: 0, z: 0, hx: 0, hz: 1, radius: g.radius, spread: 1, pace: 1,
@@ -354,9 +287,7 @@ export class SeaLifeMotion {
 	/** What the camera may see, set before each advance by what draws the sea's life: whether a
 	 * sphere at ( x, y, z ) of radius `r` (m) lies in the view with fish `length` metres long in it
 	 * large enough on the screen to show how they swim; none (headless, or no view given) runs every
-	 * school. A school out of it (or too far off to read) is carried with its target instead of
-	 * simulated (`watch`), so where a school's fish are depends on where the camera looked: a still
-	 * camera draws what a fresh load with that camera draws (ARCHITECTURE.md rule 4). */
+	 * school. */
 	sees: ( ( x: number, y: number, z: number, r: number, length: number ) => boolean ) | null = null;
 
 	/** A scene jump: the next advance starts the stepped groups again at its time. */
@@ -379,13 +310,11 @@ export class SeaLifeMotion {
 
 	}
 
-	// ------------------------------------------------------------------ the minds
-
 	// the sun's elevation (degrees) at the last advance
 	protected elevation = 30;
 
-	// a group's share at rest or hidden in its reef (its night's places' share: SeaLife's header, By
-	// night), its mind's; a group moved by the clock alone, the night's
+	// a group's share at rest or hidden in its reef (its mind's); a group moved by the clock alone, the
+	// night's
 	protected restOf( g: Group ): number {
 
 		const R = this.runOf.get( g );
@@ -393,7 +322,6 @@ export class SeaLifeMotion {
 
 	}
 
-	// whether a group is drawn: not one in its reef (by night, or hidden there wholly)
 	protected drawn( g: Group ): boolean {
 
 		return this.sheltered( g ) < 1;
@@ -491,7 +419,6 @@ export class SeaLifeMotion {
 
 	}
 
-	// puts the group on its route at its point nearest the group
 	private setRoute( S: Run ): void {
 
 		S.mode = 'route'; S.way = null; S.stay = null; S.loop = null; S.roaming = false;
@@ -564,7 +491,6 @@ export class SeaLifeMotion {
 
 		const nav = this.navOf( S );
 		if ( ! nav ) return false;
-		// (its heading: its velocity's, a pack's leader's or a school's mean)
 		const c = this.centre( S, this.c0 ), hx = c.vx, hz = c.vz;
 		const spread = spreadOf( S.g.kind ), held: { x: number; z: number }[] = [];
 		for ( const o of this.runs ) {
@@ -606,7 +532,6 @@ export class SeaLifeMotion {
 
 	}
 
-	// back to its route, by a way where it is off it
 	private goRoute( S: Run ): void {
 
 		if ( S.mode === 'route' || ( S.mode === 'way' && S.after === 'route' ) ) return;
@@ -699,8 +624,7 @@ export class SeaLifeMotion {
 	}
 
 	// a pack at its way's end: its leader along the way to within a length of the end, or within two
-	// lengths of the end's point (a lane beside the way, or an end the leader rounds without reaching
-	// it along the way)
+	// lengths of the end's point (a lane beside the way, or an end the leader rounds)
 	private arrived( S: Run ): boolean {
 
 		const st = S.g.pack!.state, L = S.g.members[ 0 ].scale, q = this.at;
@@ -777,7 +701,6 @@ export class SeaLifeMotion {
 
 	}
 
-	// each run's strikes and catches by the time of day
 	private readonly tallies = new Map<Run, { strikes: Record<string, number>; catches: Record<string, number> }>();
 	private strikesOf( S: Run ): { strikes: Record<string, number>; catches: Record<string, number> } {
 
@@ -787,12 +710,11 @@ export class SeaLifeMotion {
 
 	}
 
-	// a mind's thought, on its step of THINK (the header): its needs carried on, its activity chosen,
-	// and its body sent where that activity takes it
+	// a mind's thought, on its step of THINK: its needs carried on, its activity chosen, and its body
+	// sent where that activity takes it
 	private think( S: Run, t: number ): void {
 
 		const M = S.mind, W = M.ways, g = S.g, dt = THINK * SIM_STEP;
-		// (a kind whose food comes to it feeds as it roams)
 		const feeding = M.activity === 'feed' && ( S.mode !== 'way' || ( S.roaming && W.inPlace === true ) );
 		M.live( dt, feeding, this.threatTo( S ), g.kind.school?.calm ?? 3 );
 		// (a breather's breath runs out over its period, three times slower asleep)
@@ -806,7 +728,6 @@ export class SeaLifeMotion {
 			case 'flee': this.goFlee( S ); break;
 			case 'hunt': this.huntThink( S, t ); break;
 			case 'rest': this.goRest( S, t ); break;
-			// (into its reef where it is)
 			case 'hide': this.settle( S ); break;
 			default: this.goCruise( S, t );
 
@@ -814,9 +735,9 @@ export class SeaLifeMotion {
 
 	}
 
-	// a predator's hunt at a thought: searching as it roams for prey it perceives (within PERCEIVE of
-	// its leader, drawn and out of its reef), then approaching it by a way found again each thought;
-	// a hunt that loses its prey or takes longer than APPROACH_MOST ends, and the search goes on
+	// a predator's hunt at a thought: searching as it roams for prey it perceives (drawn and out of
+	// its reef), then approaching it by a way found again each thought; a hunt that loses its prey or
+	// takes longer than APPROACH_MOST ends, and the search goes on
 	private huntThink( S: Run, t: number ): void {
 
 		if ( t < S.cool ) { S.hunt = null; this.goCruise( S, t ); return; }
@@ -916,13 +837,13 @@ export class SeaLifeMotion {
 
 	}
 
-	/** Takes the stepped groups to scene time `time`: the steps it crosses on each one's grid of steps
-	 * (none paused), taken in the order of their times on the clock (whatever the frames, a school
-	 * stepping at a time reads the large swimmers stepped to it), or a fresh start WARMUP steps back
-	 * and the steps from there, after a reset, a clock set back or one moved on more than CATCHUP
-	 * steps. `night`, the night's share to read the night's places by (the kinds moved by the clock);
-	 * `elevation`, the sun's (degrees), which the minds read the time of day by (none: one that gives
-	 * that night's share). */
+	/** Takes the stepped groups to scene time `time`: the steps it crosses on each one's grid of
+	 * steps (none paused), taken in the order of their times on the clock (whatever the frames, a
+	 * school stepping at a time reads the large swimmers stepped to it), or a fresh start WARMUP
+	 * steps back and the steps from there, after a reset, a clock set back or one moved on more than
+	 * CATCHUP steps. `night`, the night's share to read the night's places by (the kinds moved by
+	 * the clock); `elevation`, the sun's (degrees), which the minds read the time of day by (none:
+	 * one that gives that night's share). */
 	advance( time: number, night = this.night, elevation?: number ): void {
 
 		this.night = night;
@@ -965,7 +886,6 @@ export class SeaLifeMotion {
 
 	}
 
-	// each run's last step at the advance's time
 	private readonly last: number[] = [];
 
 	// which schools run their simulation over the advance's steps (`sees`, SIGHT_MARGIN, SIGHT_HOLD):
@@ -1071,7 +991,6 @@ export class SeaLifeMotion {
 		if ( S.mode === 'route' || S.roaming || ( S.mode === 'stay' && S.purpose === 'rest' ) || M.activity !== 'rest' ) M.ease( SIM_STEP );
 		S.hide += Math.max( - SIM_STEP / HIDE_EASE, Math.min( SIM_STEP / HIDE_EASE, ( M.activity === 'hide' ? 1 : 0 ) - S.hide ) );
 		S.graze += Math.max( - SIM_STEP / GRAZE_EASE, Math.min( SIM_STEP / GRAZE_EASE, ( M.activity === 'feed' && ( S.mode === 'stay' || S.mode === 'route' || S.roaming ) ? 1 : 0 ) - S.graze ) );
-		// a breath taken: back to what its needs choose
 		if ( M.activity === 'breathe' && t - M.since >= S.g.kind.breathe!.window ) {
 
 			M.breath = 0;
@@ -1124,7 +1043,6 @@ export class SeaLifeMotion {
 		// at its speed times the way's pace (held at its end until the school is there), or milling
 		// round the place it stays at
 		let path = g.path, pace = 1;
-		// (slowed at rest, as its fish are)
 		if ( S.mode === 'route' ) S.s += drift( g ) * SIM_STEP * ( 1 - ( 1 - REST_PACE ) * M.rest );
 		else if ( S.mode === 'way' ) {
 
@@ -1184,7 +1102,6 @@ export class SeaLifeMotion {
 			target.radius = g.radius * ( 1 - 0.7 * n );
 			const c = this.centre( S, this.c1 ), away = Math.hypot( c.x - target.rx, c.z - target.rz );
 			target.pace = pace * ( 1 - 0.8 * n * ( 1 - smooth( g.radius, 3 * g.radius + 2, away ) ) );
-			// (the run drawn in to the refuge with it)
 			for ( let j = 0; j < LINE; j ++ ) {
 
 				target.lx[ j ] += ( target.rx - target.lx[ j ] ) * n; target.lz[ j ] += ( target.rz - target.lz[ j ] ) * n;
@@ -1194,10 +1111,10 @@ export class SeaLifeMotion {
 
 		} else if ( n > 0 ) {
 
-			// at rest: a slow, loose swim, never a stop (its fish keep their least speed: Schools.ts
-			// SWIM_LEAST). A kind that rests low over the floor (`rest`; one that shelters, where it
-			// has no refuge) circles slowly round its route's start, its target eased there by its rest's
-			// share; another goes on along its way, slowed (its target's drift above)
+			// at rest: a slow, loose swim, never a stop. A kind that rests low over the floor (`rest`;
+			// one that shelters, where it has no refuge) circles slowly round its route's start, its
+			// target eased there by its rest's share; another goes on along its way, slowed (its
+			// target's drift above)
 			if ( K.night === 'rest' || K.night === 'shelter' ) {
 
 				const st = g.path.at( g.s0, this.station ), r = Math.max( MILL_LEAST, g.radius );
@@ -1302,7 +1219,6 @@ export class SeaLifeMotion {
 
 	}
 
-	/** How many of each kind swim (the diagnostics). */
 	counts(): Record<string, number> {
 
 		return this.groups.reduce( ( out, g ) => ( out[ g.kind.name ] = ( out[ g.kind.name ] ?? 0 ) + g.members.length, out ), {} as Record<string, number> );
@@ -1396,7 +1312,6 @@ export class SeaLifeMotion {
 		// kept clear of the floor (a soft floor: it eases up over a rise) and under the surface
 		const floor = H.floor( x, z ) + K.clear, d = y - floor, soft = 0.3;
 		y = floor + ( d > soft * 6 ? d : soft * Math.log1p( Math.exp( d / soft ) ) );
-		// (a kind moved by the clock alone lies higher or deeper by night)
 		if ( K.nightDepth ) y += K.nightDepth * this.night;
 		y = Math.min( y, K.ceiling );
 		if ( K.breathe ) y = Math.max( this.breathed( K, m, t, y ), floor );

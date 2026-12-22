@@ -6,7 +6,6 @@ import type { SeaHabitat } from './SeaHabitat.ts';
 
 // The floor round the reef, as a map the floor reads.
 //
-// The floor round the reef: the reef's own sand and the bare ring a meadow keeps round it.
 // A reef body changes the sand round it in two ways that read from above:
 //   - its own sand: the coral and shell fragments the reef sheds (broken colonies, the grazers'
 //     and borers' leavings) gather at its foot as a band of pale carbonate sand and rubble, the
@@ -16,9 +15,8 @@ import type { SeaHabitat } from './SeaHabitat.ts';
 //     meadow stands in a ring of bare sand (DiFiore et al. 2019, Mar. Ecol. Prog. Ser. 627:71, who
 //     measured them round patch reefs from satellite images). Round a reef on bare sand there is
 //     nothing to graze, and no halo shows.
-// Both are a function of how far outside a body's outline a point lies (SeaHabitat.ts
-// `reefInside`); the widths are ours: the sand whole to SAND[ 0 ] metres from the outline and gone
-// by SAND[ 1 ], the halo likewise by HALO. Under a body both are whole.
+// Both are a function of how far outside a body's outline a point lies (SeaHabitat.ts `reefInside`).
+// Under a body both are whole.
 //
 // The map covers the square the life is laid out in (Seabed.ts SEA_HALF) at CELL metres a
 // texel, two shares a texel (r the sand, g the halo; 0 past the reef's box), as bytes. The floor's
@@ -29,11 +27,10 @@ import type { SeaHabitat } from './SeaHabitat.ts';
 /** The map's texel (m) and its side in texels. */
 export const REEF_MAP_CELL = 0.5;
 export const REEF_MAP_SIDE = Math.round( 2 * SEA_HALF / REEF_MAP_CELL );
-// how far outside a body's outline (m) its sand and its halo are whole, and where they end
+// how far outside a body's outline (m) its sand and its halo are whole, and where they end (ours)
 const SAND = [ 1, 3 ] as const, HALO = [ 1.5, 3 ] as const;
 
-/** The map's bytes from the reef's bodies (SeaHabitat.ts), some rows a step, all
- * run at once (render/data.ts `runSteps`). */
+/** The map's bytes, some rows a step (render/data.ts `runSteps`). */
 export function* reefMapSteps( H: SeaHabitat ): Generator<void, Uint8Array> {
 
 	const n = REEF_MAP_SIDE, out = new Uint8Array( n * n * 2 ), B = H.reefBox;
@@ -58,7 +55,7 @@ export function* reefMapSteps( H: SeaHabitat ): Generator<void, Uint8Array> {
 
 }
 
-/** The halo's share at ( x, z ) on the map's bytes (0 .. 1), bilinear as the material reads it. */
+/** The halo's share at ( x, z ) (0 .. 1), bilinear as the material reads it. */
 export function haloAt( map: Uint8Array, x: number, z: number ): number {
 
 	const n = REEF_MAP_SIDE;
@@ -91,12 +88,11 @@ export class ReefMap {
 
 	constructor() {
 
-		// (made with a uv of its own, which the material's sampling replaces: WorldFields.ts)
+		// made with a uv of its own, which the material's sampling replaces: WorldFields.ts
 		this.node = texture( mapTexture( new Uint8Array( REEF_MAP_SIDE * REEF_MAP_SIDE * 2 ) ), vec2( 0 ) );
 
 	}
 
-	/** Sets the map's bytes (the floor's layout, once at load). */
 	set( bytes: Uint8Array ): void {
 
 		const tex = this.node.value as THREE.DataTexture;

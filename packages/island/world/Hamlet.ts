@@ -6,13 +6,12 @@ import type { HamletPlan } from './HamletPlan.ts';
 
 // The test hamlet's mesh and its fire's stand-in light.
 //
-// The test hamlet's houses (HamletPlan.ts, which holds what it is for) as one mesh: every piece's
-// faces with flat normals and its albedo in the vertex colours, under one rough material in the
-// island's own light, as the game's stand-in props are drawn (game/view/Props.ts), its walls reading
-// the ambient probes on their own side (render/lighting/AmbientSample.ts `sided`). It casts into
-// the sun's map and stands in the world's group like the stones. The fire's place holds a warm
-// local light by night until a fire stands there (`hamletFireLight`), whose bounce the ambient
-// probes bake (`hamletLamp`).
+// The houses (HamletPlan.ts, which holds what they are for) as one mesh: every piece's faces with flat
+// normals and its albedo in the vertex colours, under one rough material in the island's own light, as
+// the game's stand-in props are drawn (game/view/Props.ts), its walls reading the ambient probes on
+// their own side (render/lighting/AmbientSample.ts `sided`). It casts into the sun's map and stands in
+// the world's group like the stones. The fire's place holds a warm local light by night until a fire
+// stands there (`hamletFireLight`), whose bounce the ambient probes bake (`hamletLamp`).
 
 // a box's corners in its own frame (signs), and its faces as quads of them, counter-clockwise from
 // outside
@@ -35,7 +34,6 @@ function piecePoints( p: BuiltPiece ): Vec3[] {
 
 }
 
-/** The houses as one geometry: positions, flat normals, colours. */
 export function hamletGeometry( plan: HamletPlan ): THREE.BufferGeometry {
 
 	const position: number[] = [], normal: number[] = [], color: number[] = [];

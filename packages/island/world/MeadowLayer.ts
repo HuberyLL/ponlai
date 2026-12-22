@@ -6,11 +6,9 @@ import { GROUND_A, HEIGHT_MAP, LIP, SINK, SWARD_DEPTH } from './GrassGround.ts';
 
 // The meadow's layer: the ground maps its blades and its shade read, and the shade it casts on itself.
 //
-// The meadow (Grass.ts) generates its blades from the ground map and the lip's map here, which it
-// fills as it is built; the island's ground (materials/TerrainMaterial.ts) reads the ground under the
-// meadow (`GRASS_ROOTS`) and the layer's shade (`meadowGroundRuns`, `meadowLayerLight`), as the
-// blades do (`meadowLayerDepth`). The layer stands on the blades' lengths: FULL_LENGTH is their
-// height where the grass-height map stands at 1 (Grass.ts LENGTH).
+// The meadow (Grass.ts) generates its blades from the ground map and the lip's map here, which it fills
+// as it is built; the island's ground (materials/TerrainMaterial.ts) reads the ground under the meadow
+// and the layer's shade.
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -27,8 +25,7 @@ export const FULL_LENGTH = 0.5;
  * left there under the full sward (`key`, `sky`), the share of its colour the sward darkens
  * (`darkening`), the sward's depth where the meadow grows (`tall`) and the shadow left under the
  * shortest turf (`open`). `sky` is the sky a blade's root sees (AO at the median length), so the
- * gaps render darker than the blades by their shade alone, near the eye and far alike; tunable
- * (`grass.roots.sky`, the uniform `rootsSky` the ground reads). */
+ * gaps render darker than the blades by their shade alone, near the eye and far alike. */
 export const GRASS_ROOTS = {
 	key: 1, sky: 0.407,
 	darkening: 0, tall: SWARD_DEPTH, open: 1,
@@ -66,55 +63,53 @@ export function groundHeights( a: F ): { free: F; short: F } {
 // --- the meadow's shadow
 //
 // The blades stay out of the sun's map: generated per view, they would need the whole pipeline run
-// again for the light. The meadow shades its own layer instead: a layer whose top stands LAYER.top
-// of the blades' mean length over their roots (the ground map's turf and grass-height map), as a
-// volume the key's light crosses. A point under the top (a blade low in the sward, the turf under
-// it, a stone's foot beside it) takes exp( -l / s ) of the key, l the length of its ray toward the
-// light under the top (m: its depth under the top over the light's height over the horizon) and s
-// LAYER.mean (m, along the ray); above the top it takes all of it. Blades, turf and stones take the
-// one law, with no floor: the deeper and the lower the sun, the darker. It is the mean shade of a
-// proxy of the ground raised to the layer's top whose depths are pushed down by exponentially
-// distributed lengths along the light, as a filtered shadow map would give it, multiplied into the
-// whole key light (wrap, light through, highlight); the translucency's floor raises the meadow's
-// screen-space shadows only (post/MeadowShadows.ts), never this one, and the two multiply: the layer
-// is the sward's mean depth, the screen-space march the shadowing of blade on blade. (A shadow proxy of the terrain
-// raised to the grass's height, whose filtered shadow gives the grass's shadow density, and
-// screen-space shadows for the fine detail: Wohllaib 21:14-21:47; working it out where it is
-// received, not through the map, is ours.) Drawn into the sun's map with its depth dithered over
-// 4 x 4 texels, the layer was averaged only by the blades' filter: every other receiver's,
-// contact-hardened so near its caster, printed the dither as a grid of dots on the soil between the
-// blades, the rock lip and the rim, at the game's views too. Worked out where it is received
-// (`meadowLayerDepth`), it gives the dither's mean shade with no pattern, for two bilinear lookups
-// of the ground map per blade fragment (the ground's eleven per vertex: the two at itself and at its
-// ring's four points and one at its own column, forty-four texel loads for its two runs and the
-// meadow's foot) where the dither's filter took thirty-two of the sun's map.
+// again for the light. The meadow shades its own layer instead: a layer whose top stands LAYER.top of
+// the blades' mean length over their roots, as a volume the key's light crosses. A point under the top
+// (a blade low in the sward, the turf under it, a stone's foot beside it) takes exp( -l / s ) of the
+// key, l the length of its ray toward the light under the top and s LAYER.mean (both m, along the ray);
+// above the top it takes all of it. Blades, turf and stones take the one law, with no floor: the deeper
+// and the lower the sun, the darker.
+//
+// It is the mean shade of a proxy of the ground raised to the layer's top whose depths are pushed down
+// by exponentially distributed lengths along the light, as a filtered shadow map would give it,
+// multiplied into the whole key light (wrap, light through, highlight); the translucency's floor raises
+// the meadow's screen-space shadows only (post/MeadowShadows.ts), never this one, and the two multiply:
+// the layer is the sward's mean depth, the screen-space march the shadowing of blade on blade. (A
+// shadow proxy of the terrain raised to the grass's height, whose filtered shadow gives the grass's
+// shadow density, and screen-space shadows for the fine detail: Wohllaib 21:14-21:47; working it out
+// where it is received, not through the map, is ours.)
+//
+// Drawn into the sun's map with its depth dithered over 4 x 4 texels, the layer was averaged only by
+// the blades' filter: every other receiver's, contact-hardened so near its caster, printed the dither
+// as a grid of dots on the soil between the blades, the rock lip and the rim, at the game's views too.
+// Worked out where it is received, it gives the dither's mean shade with no pattern, for two bilinear
+// lookups of the ground map per blade fragment where the dither's filter took thirty-two of the sun's
+// map (the ground's eleven lookups are per vertex).
 
 /** The meadow left out at load (`flags=bareGround`): the blades hidden, no shade of their layer,
  * and the turf lit as bare ground (TerrainMaterial.ts), for the lighting layer's reading of bare
  * ground under the light the sward takes (debug/LightLayer.ts). */
 export const BARE_GROUND = debugFlags.bareGround === true;
-/** The meadow shades its own layer (`meadowLayerLight`: the blades, the turf under them and the
- * ground beside it; on unless `flags=grassShadow:false` at load); the ground under it then takes no
- * crowns' shade of its own (TerrainMaterial.ts). */
+/** The meadow shades its own layer; the ground under it then takes no crowns' shade of its own
+ * (TerrainMaterial.ts). */
 export const GRASS_SHADOW = debugFlags.grassShadow !== false && ! BARE_GROUND;
-// the least share of the ground map the layer stands on, and the share either side of it across
-// which it fades in (`share`, `edge`); the layer's top over the roots as a share of the blades'
-// mean upright length there (`top`; the mean length per unit of the grass-height map is
-// FULL_LENGTH); the mean length (m) the key's light runs under the top for each 1 / e of it
-// (`mean`, along the ray, `meadowLayerLight`); the light's least height over the horizon (sin) the
-// ray's run divides by, so a low sun does not reach across the meadow (`least`: the lifted key's
-// daytime height is at least sin 14° ≈ 0.24, so it acts only with the lift off,
-// `flags=keyLift:false`); and the radius (m) of the ring the ground's depth is averaged over
-// (`spread`), a shadow filter's footprint, so the ground beside the meadow (the rock lip, the rim)
-// fades out of its shade over that width, as it did under the sun's filter, rather than where the
-// layer's height falls to nothing (without it the rock lip beside the meadow rendered 6 % brighter
-// at the game's view than under the filter, in a pale band along the meadow's edge; the mean alone,
-// not held to the point's own depth, lit the sparse turf inside the edge as well). `top` 0.628 and
-// `mean` 0.395 m are tunable (`grass.layer.top`, `grass.layer.mean`): the shaders read uniforms of
-// the top's terms worked out here, the numbers they read as constants at the default. The mean is
-// read once as the page loads (a new value reloads the page): the shader divides by it as a constant,
-// which compiles to other code than any uniform form of it (a division, a reciprocal's product or
-// an exp2's factor all moved pixels a level).
+// The layer's numbers:
+//
+// - `share`, `edge`: the least share of the ground map the layer stands on, and the share either side
+//   of it across which it fades in;
+// - `top`: the layer's top over the roots as a share of the blades' mean upright length there;
+// - `mean`: the mean length (m) the key's light runs under the top for each 1 / e of it, along the ray.
+//   Read once as the page loads (a new value reloads the page): the shader divides by it as a constant,
+//   which compiles to other code than any uniform form of it (a division, a reciprocal's product or an
+//   exp2's factor all moved pixels a level);
+// - `least`: the light's least height over the horizon (sin) the ray's run divides by, so a low sun
+//   does not reach across the meadow (the lifted key's daytime height is at least sin 14° ≈ 0.24, so it
+//   acts only with the lift off, `flags=keyLift:false`);
+// - `spread`: the radius (m) of the ring the ground's depth is averaged over, a shadow filter's
+//   footprint, so the ground beside the meadow (the rock lip, the rim) fades out of its shade over that
+//   width rather than where the layer's height falls to nothing (without it the rock lip beside the
+//   meadow rendered 6 % brighter at the game's view, in a pale band along the meadow's edge; the mean
+//   alone, not held to the point's own depth, lit the sparse turf inside the edge as well).
 const LAYER = { share: 0.5, edge: 0.1, top: 0.628, mean: 0.395, least: 0.15, spread: 0.6 };
 const layerDepthScale = uniform( 0 ), layerRunScale = uniform( 0 );
 tuneApply( 'grass.layer.top', LAYER.top, { min: 0.4, max: 0.7 }, ( a ) => { layerDepthScale.value = a * FULL_LENGTH; layerRunScale.value = a * FULL_LENGTH * HEIGHT_MAP.mean; } );
@@ -178,7 +173,7 @@ function layerRuns( at: V3, key: V3 ): { run: F; turf: F; ground: F; path: F } {
 }
 
 /** How far (m) the ray from `at` toward the key runs under the meadow's layer as the blades stand
- * (`layerRuns`), for `meadowLayerLight`. Texel loads only: for any stage and inside any branch. */
+ * (`layerRuns`). Texel loads only: for any stage and inside any branch. */
 export function meadowLayerDepth( at: V3, key: V3 ): F {
 
 	return layerRuns( at, key ).run;
@@ -196,33 +191,39 @@ const FOOT = { under: 0.05, band: 0.1, up: [ MEADOW_MIN_UP - 0.25, MEADOW_MIN_UP
 
 /** The island's ground's two runs (`layerRuns`), for one set of texel loads: x as everything but the
  * turf takes it, y as the turf does, each at least its mean over four points on a level ring of
- * LAYER.spread around `at`. The second is free of the land's edge: the same run inland, and along
- * the rim the run of the turf inland, where a depth falling to nothing over HEIGHT_MAP.edge let the
- * key through to a band of turf about 1.3 m wide under the shortened blades, at about twice the
- * meadow's lightness at a low sun. The ground beside the meadow keeps the first: a depth held to the
- * rim darkens lit rock on the ring.
- * The first is taken only where the ray toward the key goes through the sward. On a face steeper
- * than the turf (`up`, the surface's normal's height), a ring's point that lies under the ground its
- * ray meets the layer over is inside the rock under the meadow's foot, and the point's own ray
- * leaves the layer out where the point lies under the turf of its own column (the ground map, of a
- * quarter metre, holds the lip's turf over the top of a cliff's face) and its walk finds the ground
- * over the ray at either look (`layerRuns`' `path`): such a face's light goes out from the face,
- * over the sea, and only rock lies between it and the sward (the sun's map shades it where that rock
- * does). Without it the faces under the lip took the full layer down their height when the key went
- * out over the sea (a ring's point under the lip and the point's own column fall back to the turf's
- * depth over them: `layerRuns`). The own ray's test is the ray's own, not the ground's height over
- * the point: a ray that crosses air to a higher sward in front, as from a gully's wall under its
- * rim (Cliff.ts' gullies are 0.4 - 0.84 m wide, the meadow on both rims), runs over the ground at
- * both looks and keeps its run where the walk's first look reaches the far rim (the ray's climb of
- * the layer's mean height: about a metre at a 14 degree key, a quarter of one at 45). A higher
- * sward beyond that, across a gap whose floor lies under the point, the walk does not see, and the
- * face there takes no shadow of the layer. A ring's point keeps the ground's test, and takes none
- * from a sward across a gap, so there the shadow is the point's own, not widened over the ring: it
- * lies off the surface, often in the rock under the lip, where the walk climbs over the lip's turf
- * and the path's test passes it (taken for the ring as well, it put the layer back on the top 0.3 m
- * or so of the faces under the lip, a darker band along the rims at every sun height). The meadow's
- * ground keeps its runs, and the turf's run (y) keeps its ring whole: the turf takes it, never a
- * face. */
+ * LAYER.spread around `at`.
+ *
+ * The turf's is free of the land's edge: the same run inland, and along the rim the run of the turf
+ * inland, where a depth falling to nothing over HEIGHT_MAP.edge let the key through to a band of turf
+ * about 1.3 m wide under the shortened blades, at about twice the meadow's lightness at a low sun. The
+ * ground beside the meadow keeps the first: a depth held to the rim darkens lit rock on the ring.
+ *
+ * The first is taken only where the ray toward the key goes through the sward. On a face steeper than
+ * the turf (`up`, the surface's normal's height) two tests leave the layer out:
+ *
+ * - A ring's point that lies under the ground its ray meets the layer over is inside the rock under the
+ *   meadow's foot.
+ * - The point's own ray, where the point lies under the turf of its own column (the ground map, of a
+ *   quarter metre, holds the lip's turf over the top of a cliff's face) and its walk finds the ground
+ *   over the ray at either look (`layerRuns`' `path`).
+ *
+ * Such a face's light goes out from the face, over the sea, and only rock lies between it and the sward
+ * (the sun's map shades it where that rock does). Without the tests the faces under the lip took the
+ * full layer down their height when the key went out over the sea.
+ *
+ * The own ray's test is the ray's own, not the ground's height over the point: a ray that crosses air
+ * to a higher sward in front, as from a gully's wall under its rim (Cliff.ts' gullies are 0.4 - 0.84 m
+ * wide, the meadow on both rims), runs over the ground at both looks and keeps its run where the walk's
+ * first look reaches the far rim (the ray's climb of the layer's mean height: about a metre at a 14
+ * degree key, a quarter of one at 45). A higher sward beyond that, across a gap whose floor lies under
+ * the point, the walk does not see, and the face there takes no shadow of the layer.
+ *
+ * A ring's point keeps the ground's test, and takes none from a sward across a gap, so there the
+ * shadow is the point's own, not widened over the ring: it lies off the surface, often in the rock
+ * under the lip, where the walk climbs over the lip's turf and the path's test passes it (taken for
+ * the ring as well, it put the layer back on the top 0.3 m or so of the faces under the lip, a
+ * darker band along the rims at every sun height). The turf's run (y) keeps its ring whole: the turf
+ * takes it, never a face. */
 export function meadowGroundRuns( at: V3, key: V3, up: F ): V2 {
 
 	// the share of a point's run kept, by the height of the ground over it (where its ray meets the
@@ -250,8 +251,7 @@ export function meadowGroundRuns( at: V3, key: V3, up: F ): V2 {
 }
 
 /** The share of the key light the meadow's layer lets through to a point whose ray toward it runs
- * `run` m under the layer's top (`meadowLayerDepth`): exp( -run / LAYER.mean ), for the blades, the
- * turf and the stones alike. */
+ * `run` m under the layer's top (`meadowLayerDepth`). */
 export function meadowLayerLight( run: F ): F {
 
 	// held at 0: an interpolated run (the ground's, a varying) taken outside its triangle at an

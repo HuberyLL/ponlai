@@ -4,12 +4,10 @@ import type { MeshData } from './types.ts';
 
 // A loose piece of an outcrop on its own, for what is made of such pieces elsewhere.
 //
-// The game's heaps of gathered stone are made of it. The solid an outcrop's loose piece takes (Outcrops.ts, a piece: Stones.ts `makeRockSDF`), meshed
-// as the outcrops' stones are (OutcropMesh.ts: dual contouring in every cell, so its joints and beds
-// stay sharp, the normals from the solid). It is made well above the waves, where a stone's breaks
-// are only blunted, and handed back centred on the origin. Its occlusion is left to whoever places
-// it (`ao` is 1). Runs on the main thread, at its caller's load: a piece is meshed in a few
-// milliseconds. Plain numbers and no three.js.
+// The game's heaps of gathered stone are made of it. The solid an outcrop's loose piece takes
+// (Stones.ts `makeRockSDF`), meshed as the outcrops' stones are (OutcropMesh.ts: dual contouring in
+// every cell, so its joints and beds stay sharp). Its occlusion is left to whoever places it (`ao` is
+// 1). Runs on the main thread, at its caller's load: a piece is meshed in a few milliseconds.
 
 // a height well above the waves (Stones.ts WAVES), where the breaks keep their dry bevel
 const DRY_Y = 20;

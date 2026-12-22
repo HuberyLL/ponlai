@@ -10,43 +10,35 @@ import { DRY, WET, slopeAt, type Burrow, type Den, type ShoreLand } from './Shor
 // What the shore's crabs and lobsters do, a step at a time.
 //
 // The ghost crabs keep round their burrows and the hermit crabs round their homes, as tidewater's
-// (4811ba4) do, and the coconut crabs and the lobsters round their dens, ours on the same
-// pattern.
+// (4811ba4) do, and the coconut crabs and the lobsters round their dens, ours on the same pattern.
 //
-// A ghost crab hides in its burrow, peeks out (its eyestalks over the rim), comes up, picks at the
-// sand, strolls or sprints sideways a few metres (now and then down toward the water), freezes when
-// someone comes near, and when they come nearer runs flat out for its burrow, for a free burrow
-// away from them, or just away and freezes (with nowhere it can walk to, it brakes where it ran). Down its burrow, it stays there while anyone is near and
-// comes up again after a while, sooner at dusk and by night (`Shore.activity`). A hermit crab
-// trundles round its home, pulls into its shell when someone comes close and comes out again slowly
-// once they have gone; it lingers less by night, when land hermit crabs are about.
+// A ghost crab hides in its burrow, peeks out, comes up, picks at the sand, strolls or sprints sideways
+// a few metres, freezes when someone comes near, and when they come nearer runs flat out (`flee`). Down
+// its burrow, it stays there while anyone is near and comes up again after a while, sooner at dusk and
+// by night (`Shore.activity`). A hermit crab trundles round its home, pulls into its shell when someone
+// comes close and comes out again slowly once they have gone; it lingers less by night, when land
+// hermit crabs are about.
 //
-// Tidewater's clock (each frame's dt) and its one shared random stream become the steps of a fixed
-// STEP (CrabsMotion.ts) and a generator of each crab's own (`Crab.rng`, seeded at each start), so a crab
+// Tidewater's clock (each frame's dt) and its one shared random stream become the steps of a fixed STEP
+// (CrabsMotion.ts) and a generator of each crab's own (`Crab.rng`, seeded at each start), so a crab
 // does the same however the frames fall and whatever the other crabs drew. A crab that takes a
 // neighbour's burrow takes it in the step it decides to, and the crabs step in their fixed order, so
 // two never pick the same one. Tidewater's targets on its hand-drawn beach become targets checked
-// against the land: a ghost crab keeps to the sand above the wet band's top (WET) and a hermit crab
-// to the dry ground (DRY) short of a steep bank. A walker counts as tidewater's viewer did: its
-// distance, its speed as the closing speed, and none more than 6 m above or below the crab (the
-// cliff's top over the beach).
+// against the land: a ghost crab keeps to the sand above the wet band's top (WET) and a hermit crab to
+// the dry ground (DRY) short of a steep bank. A walker counts as tidewater's viewer did: its distance,
+// its speed as the closing speed, and none more than LEVEL above or below the crab (the cliff's top
+// over the beach).
 //
-// A coconut crab keeps to its den by day, backed in under its tree's roots or against its bank's
-// foot (as far as CrabsMotion.ts backs it in). As the sun goes down it comes out, each at its own elevation of the
-// sun under COCONUT_OUT, and forages the night through: a slow forward walk to a spot a few metres
-// from its den (COCONUT_RANGE, short enough to walk back from in the hour before dawn), a while
-// there turning the ground over with its claws, then the next. As the sun comes back up, each at
-// its own elevation over COCONUT_HOME, it walks home. Someone near makes it stop and raise its
-// claws (a coconut crab's guard, not a ghost crab's dash); someone close makes it back off to its
-// den if it is near, else hold its guard until they have gone. It keeps to the dry ground above
-// the swash.
+// A coconut crab keeps to its den by day. As the sun goes down it comes out and forages the night
+// through: a slow forward walk to a spot a few metres from its den (COCONUT_RANGE, short enough to walk
+// back from in the hour before dawn), a while there turning the ground over with its claws, then the
+// next; as the sun comes back up it walks home. Someone near makes it stop and raise its claws (a
+// coconut crab's guard, not a ghost crab's dash); someone close makes it back off to its den if it is
+// near, else hold its guard until they have gone. It keeps to the dry ground above the swash.
 //
-// A lobster lives the same day at the reef's foot: by day still in its den, against the wall
-// (CrabsMotion.ts backs it in as far as the ground lets it); by night
-// out walking slowly forwards over the sand and the reef's low top round its den, stopping to feed
-// (LOBSTER_RANGE, LOBSTER_PACE), home before dawn. Someone close (SCARE_LOBSTER) makes it dart
-// backwards, as a lobster's tail flick does (FLICK: its top speed and while), then hurry home. It keeps
-// under the water (LOBSTER_DEEP).
+// A lobster lives the same day at the reef's foot, foraging over the sand and the reef's low top round
+// its den. Someone close makes it dart backwards, as a lobster's tail flick does, then hurry home. It
+// keeps under the water (LOBSTER_DEEP).
 
 /** A crab's drawn values in a step's sample. */
 export const SAMPLE = { X: 0, Z: 1, YAW: 2, PHASE: 3, STRIDE: 4, LIFT: 5, OUT: 6, EYES: 7, CLAWS: 8, SHOWN: 9, N: 10 } as const;
@@ -100,7 +92,6 @@ export interface Shore {
 
 /** A crab as the steps carry it. */
 export interface Crab {
-	/** Its place among the crabs, which seeds it. */
 	id: number;
 	kind: typeof CRITTER.GHOST | typeof CRITTER.HERMIT | typeof CRITTER.COCONUT | typeof CRITTER.LOBSTER;
 	/** Its burrow (a ghost crab's index into `Shore.burrows`, a coconut crab's den's into
@@ -134,7 +125,6 @@ const angleDiff = ( a: number, b: number ) => {
 
 };
 
-/** Writes the crab's drawn values into `s`. */
 export function sampleCrab( c: Crab, s: Float64Array ): void {
 
 	s[ SAMPLE.X ] = c.x; s[ SAMPLE.Z ] = c.z; s[ SAMPLE.YAW ] = c.yaw; s[ SAMPLE.PHASE ] = c.phase;
@@ -223,7 +213,6 @@ function pickSpot( c: Crab, land: ShoreLand, r0: number, r1: number, down = 0 ):
 
 }
 
-// a crab at its start's common values
 function begin( c: Crab, x: number, z: number ): void {
 
 	c.x = c.tx = x; c.z = c.tz = z;
@@ -268,7 +257,6 @@ export function startHermit( c: Crab ): void {
 
 }
 
-/** One step of a ghost crab. */
 export function stepGhost( c: Crab, S: Shore, dt: number ): void {
 
 	const th = threat( c, S );
@@ -353,7 +341,6 @@ export function stepGhost( c: Crab, S: Shore, dt: number ): void {
 
 		case 'flee': {
 
-			// flat out; into the burrow when it reaches it
 			const d = moveTo( c, dt, 2.1 + c.seed * 0.9, 25 );
 			c.claws = 0;
 			c.eyes = c.target >= 0 ? 0.6 : 1;
@@ -388,7 +375,6 @@ export function stepGhost( c: Crab, S: Shore, dt: number ): void {
 				c.state = 'hidden';
 				c.shown = false;
 				c.x = c.tx = c.hx; c.z = c.tz = c.hz;
-				// down while it is busy up there; up again after a while
 				c.t = 12 + c.rng() * 25 + ( 1 - S.activity ) * 30;
 
 			}
@@ -431,7 +417,6 @@ function flee( c: Crab, S: Shore, from: Near ): void {
 
 		if ( best !== c.home ) {
 
-			// moves in, now
 			S.occupant[ c.home ] = - 1;
 			S.occupant[ best ] = c.id;
 			c.home = best;
@@ -461,7 +446,6 @@ function flee( c: Crab, S: Shore, from: Near ): void {
 
 }
 
-/** One step of a hermit crab. */
 export function stepHermit( c: Crab, S: Shore, dt: number ): void {
 
 	const th = threat( c, S );
@@ -479,7 +463,6 @@ export function stepHermit( c: Crab, S: Shore, dt: number ): void {
 
 			const d = moveTo( c, dt, 0.035 + c.seed * 0.03, 0.3 );
 			if ( close ) withdraw( c );
-			// (it lingers less by night)
 			else if ( d < 0.03 || c.t <= 0 ) { c.state = 'idle'; c.t = ( 3 + c.rng() * 12 ) * ( 1 - 0.5 * S.night ); }
 			break;
 
@@ -528,7 +511,6 @@ function abroad( c: Crab, S: Shore ): boolean {
 
 }
 
-// a coconut crab's or a lobster's next foraging spot round its den
 function forageSpot( c: Crab, S: Shore ): void {
 
 	const [ r0, r1 ] = c.kind === CRITTER.LOBSTER ? LOBSTER_RANGE : COCONUT_RANGE;
@@ -565,7 +547,6 @@ export function startDenDweller( c: Crab, S: Shore ): void {
 
 }
 
-/** One step of a coconut crab (the header). */
 export function stepCoconut( c: Crab, S: Shore, dt: number ): void {
 
 	const th = threat( c, S ), out = abroad( c, S );
@@ -656,7 +637,6 @@ function flickTop( c: Crab, S: Shore ): number {
 
 }
 
-/** One step of a lobster (the header). */
 export function stepLobster( c: Crab, S: Shore, dt: number ): void {
 
 	const th = threat( c, S ), out = abroad( c, S );

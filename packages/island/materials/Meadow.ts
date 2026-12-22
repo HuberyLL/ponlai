@@ -8,26 +8,24 @@ export { MEADOW_EXTENT, MEADOW_SIZE, sampleMeadow } from './GroundFields.ts';
 
 // The meadow's ground: the lawn's one colour, its gains and the soil and habitat fields.
 //
-// The lawn is one grass colour (docs/design/island.md, The meadow): every tuft takes it and the turf under
-// the blades shows it too, so the far meadow, where the blades are under a pixel and the turf shows
-// between them, reads as one carpet with the near blades. Only a gentle, low-frequency swing of its
-// value (+-4 %, drifts some 10 m across) keeps a large lawn from looking printed; the blades' own
-// root-to-tip colour (Grass.ts) carries the rest. Separate fields of tone, dryness and hue, and a
-// field of bare earth, once broke it into patches that from the overview read as camouflage and
-// dark blotches.
-// The growth field is the island top's structure for the root bed at the rim (Soil.ts). The sward's
-// layering comes from the blades themselves (Grass.ts: each blade's length and lean, its clump's
-// height and colour), never from zones of the soil. Height tiers by the soil (short exposed turf, a
-// deep soil's taller grass) and their tints read from above as zoning across the island top, a map
-// laid over the meadow, and were taken off the screen. The soil's fields stay in code (`meadowSoil`,
-// `meadowTurf`, `soilShort`, `soilDeep`, `meadowVigour`, `meadowShallow`): the plants to come will
-// be placed by the habitat fields (`meadowMoisture`, `meadowTurf`). The sward runs to the edge on
-// every coast: a windward lip shown short, yellow, thin over gravel and bared to the cliff's stone
-// in stretches read from above as one more zone, and was taken off.
-// The map covers the land lattice's whole extent, wherever the land lies, at 0.25 m: R the
-// turf's tone, G the sward's cover, B the height of its crowns over the ground and A the sward's
-// depth over it, the last three baked from the meadow's anchors (world/SwardField.ts, which holds
-// the map; Grass.ts gives each anchor that holds turf the sward's depth).
+// The lawn is one grass colour (docs/design/island.md, The meadow): every tuft takes it and the turf
+// under the blades shows it too, so the far meadow, where the blades are under a pixel and the turf
+// shows between them, reads as one carpet with the near blades. Only a gentle, low-frequency swing of
+// its value (LAWN_TONE, drifts some 10 m across) keeps a large lawn from looking printed; the blades'
+// own root-to-tip colour (Grass.ts) carries the rest. Separate fields of tone, dryness and hue, and a
+// field of bare earth, break it into patches that from the overview read as camouflage and dark
+// blotches. The growth field is the island top's structure for the root bed at the rim (Soil.ts). The
+// sward's layering comes from the blades themselves (Grass.ts: each blade's length and lean, its
+// clump's height and colour), never from zones of the soil: height tiers by the soil (short exposed
+// turf, a deep soil's taller grass) and their tints read from above as zoning across the island top, a
+// map laid over the meadow. The soil's fields stay in code (`meadowSoil`, `meadowTurf`, `soilShort`,
+// `soilDeep`, `meadowVigour`, `meadowShallow`): the plants to come will be placed by the habitat fields
+// (`meadowMoisture`, `meadowTurf`). The sward runs to the edge on every coast: a windward lip shown
+// short, yellow, thin over gravel and bared to the cliff's stone in stretches reads from above as one
+// more zone. The map covers the land lattice's whole extent, wherever the land lies, at 0.25 m: R the
+// turf's tone, G the sward's cover, B the height of its crowns over the ground and A the sward's depth
+// over it, the last three baked from the meadow's anchors (world/SwardField.ts, which holds the map;
+// Grass.ts gives each anchor that holds turf the sward's depth).
 
 /** The lawn's tuft height scale (m) on ordinary soil, the middle of its three levels: the mean
  * length of its blades, which arc over under their weight (Grass.ts). */
@@ -54,7 +52,6 @@ export const groundGains = {
 	// SUBMERGED_ROCK of it (TerrainMaterial.ts), darker only by the water round it
 	rockGain: uniform( 1.6 ),
 };
-/** Sets a ground albedo's gain: the app's debug handles do (`setLawnGain`, `setRockGain`). */
 export function setGroundGain( name: keyof typeof groundGains, gain: number ): void {
 
 	groundGains[ name ].value = gain;
@@ -62,10 +59,6 @@ export function setGroundGain( name: keyof typeof groundGains, gain: number ): v
 }
 /** How far the turf's value varies about the lawn's colour (a broad noise's -1 to 1 times it). */
 export const LAWN_TONE = 0.04;
-
-// The meadow's habitat: two broad fields of fixed seeds that say where its plants grow, the way a
-// real island top's turf and wildflowers follow the ground; the plants to come will be placed by
-// them. Neither changes the lawn's colour or height.
 
 /** The ground's moisture under the meadow at ( x, z ), 0 dry to 1 damp: a low-frequency field (its
  * drifts some 25 m across), so the island top has a damp hollow or two and a dry stretch or two. */
@@ -75,39 +68,33 @@ export function meadowMoisture( x: number, z: number ): number {
 
 }
 
-// The soil (docs/design/island.md, The meadow): on a real island top the salt spray and the wind
-// come from the prevailing wind's side, and they set the turf. On the windward coast a band of
-// short, salt-pruned turf reaches far in from the edge, the farther the more exposed the coast; on
-// the lee coast the tall turf runs to the edge. A headland, the sea round it on several sides, is
-// the most exposed (the turf shortest, the soil thinnest); a cove the
-// least. The spray thins inland, so the short turf's inner edge is ragged, with tongues of it
-// stretched downwind into the ordinary sward. The soil is thinnest at the windward lip and on
-// headland tips, and deepest on the sheltered ground far from any coast, where the island's tall
-// grasses will grow. (Cliff-top vegetation in the JNCC and EUNIS descriptions of sea cliffs; a
-// Californian headland's soil salinity and annual grasses zoned some 240 m in from its edge;
-// the grazed turf on top of the Oki islands' Matengai cliff and the wind-cropped turf of Penghu's
-// basalt mesas.)
-// So the soil is a function of the land's shape and the wind at rest (Wind.ts: heading 40 degrees,
-// coming from UPWIND), read from the world's shore field: `exposure` sums how much of the ground
-// upwind is sea (SOIL.reach and SOIL.weight: near sea counts most; a sample counts fully only once
-// the coast lies SOIL.open of its distance behind it, so the samples that just clear a small
-// island's far coast leave its lee green), scaled by the sea on either side of the wind
-// (SOIL.side: a headland into the wind takes more, a cove less, a lee shore nothing), with a little
-// more on the lip itself (SOIL.lip, the coast's own salt: the lee keeps 0 - 1 m of short turf at
-// most). Noise only frays the exposed ground's edges (none where the exposure is under SOIL.fray):
-// stretched SOIL.stretch times along the wind (`meadowTongueWith`), it
-// draws the short turf's inner edge out into downwind tongues and gives the moderately exposed
-// ground downwind of the windward coast a streak or two. The soil's `depth` is the shelter squared
-// times the distance from the coast (SOIL.far) times a broad field (SOIL.deepRate, a few patches
-// across a large island). Measured on the anchors (each about equal area):
-// on a large island the short tier is some 27 % of the meadow (the windward coast's band 21 %,
-// half of it 6 m deep and its tongues to 13 m; the lee coast's 0 - 1 m 4 %; inland streaks under
-// 1 %), its core 4 % and deep soil 18 %; on the default island the short tier is 46 % (the
-// windward half of a small island), its core 11 %, deep soil 12 % at its centre, the lee half
-// green, so the default island shows all three of the sward's levels (deep soil was 3 % of it and
-// 14 % of the large one with the depth reaching full from 8 m in and the tier over 0.53 - 0.78 of
-// it). The
-// blades do not read it (Grass.ts); the plants to come will.
+// The soil (docs/design/island.md, The meadow): on a real island top the salt spray and the wind come
+// from the prevailing wind's side, and they set the turf. On the windward coast a band of short,
+// salt-pruned turf reaches far in from the edge, the farther the more exposed the coast; on the lee
+// coast the tall turf runs to the edge. A headland, the sea round it on several sides, is the most
+// exposed (the turf shortest, the soil thinnest); a cove the least. The spray thins inland, so the
+// short turf's inner edge is ragged, with tongues of it stretched downwind into the ordinary sward. The
+// soil is thinnest at the windward lip and on headland tips, and deepest on the sheltered ground far
+// from any coast, where the island's tall grasses will grow. (Cliff-top vegetation in the JNCC and
+// EUNIS descriptions of sea cliffs; a Californian headland's soil salinity and annual grasses zoned
+// some 240 m in from its edge; the grazed turf on top of the Oki islands' Matengai cliff and the
+// wind-cropped turf of Penghu's basalt mesas.) So the soil is a function of the land's shape and the
+// wind at rest (Wind.ts: heading 40 degrees, coming from UPWIND), read from the world's shore field:
+// `exposure` sums how much of the ground upwind is sea (SOIL.reach and SOIL.weight: near sea counts
+// most; a sample counts fully only once the coast lies SOIL.open of its distance behind it, so the
+// samples that just clear a small island's far coast leave its lee green), scaled by the sea on either
+// side of the wind (SOIL.side: a headland into the wind takes more, a cove less, a lee shore nothing),
+// with a little more on the lip itself (SOIL.lip, the coast's own salt: the lee keeps 0 - 1 m of short
+// turf at most). Noise only frays the exposed ground's edges (none where the exposure is under
+// SOIL.fray): stretched SOIL.stretch times along the wind (`meadowTongueWith`), it draws the short
+// turf's inner edge out into downwind tongues and gives the moderately exposed ground downwind of the
+// windward coast a streak or two. The soil's `depth` is the shelter squared times the distance from the
+// coast (SOIL.far) times a broad field (SOIL.deepRate, a few patches across a large island). Measured
+// on the anchors (each about equal area): on a large island the short tier is some 27 % of the meadow
+// (the windward coast's band 21 %, half of it 6 m deep and its tongues to 13 m; the lee coast's 0 - 1 m
+// 4 %; inland streaks under 1 %), its core 4 % and deep soil 18 %; on the default island the short tier
+// is 46 % (the windward half of a small island), its core 11 %, deep soil 12 % at its centre, the lee
+// half green, so the default island shows all three of the sward's levels.
 
 /** The prevailing wind's origin at rest: the unit vector toward where it comes from (Wind.ts's
  * heading of 40 degrees). */
@@ -153,8 +140,6 @@ export function meadowSoil( x: number, z: number, shore: ShoreAt ): MeadowSoil {
 /** `meadowSoil` with the numbers `P` (a sweep's). */
 export function meadowSoilWith( P: typeof SOIL, x: number, z: number, shore: ShoreAt ): MeadowSoil {
 
-	// a sample's sea counts fully once the coast lies `open` of its distance behind it, so far samples
-	// that only just clear a small island's far coast add little
 	const sea = ( d: number, t: number ) => smoothstep( - P.soft, t * P.open, d + SHORE_RIM );
 	let e = 0, side = 0;
 	for ( let k = 0; k < P.reach.length; k ++ ) e += P.weight[ k ] * sea( shore( x + UPWIND[ 0 ] * P.reach[ k ], z + UPWIND[ 1 ] * P.reach[ k ] ), P.reach[ k ] );
@@ -164,12 +149,9 @@ export function meadowSoilWith( P: typeof SOIL, x: number, z: number, shore: Sho
 		side += sea( shore( x + ( UPWIND[ 0 ] * c - UPWIND[ 1 ] * s ) * P.sideReach, z + ( UPWIND[ 0 ] * s + UPWIND[ 1 ] * c ) * P.sideReach ), P.sideReach );
 
 	}
-	// the sea either side of the wind only scales the exposure the upwind sea gives: a headland into
-	// the wind takes more, a cove less, a lee shore none
 	e *= P.sideBase + P.sideGain * side / ( 2 * P.side.length );
 	const inside = - ( shore( x, z ) + SHORE_RIM );
 	e += P.lipWeight * ( 1 - smoothstep( P.lip[ 0 ], P.lip[ 1 ], inside ) );
-	// the noise frays only exposed ground's edges
 	const tongue = meadowTongueWith( P, x, z );
 	const exposure = Math.min( Math.max( e + P.tongue * ( tongue - 0.5 ) * smoothstep( 0, P.fray, e ), 0 ), 1 );
 	return {
@@ -268,7 +250,6 @@ export function soilShort( exposure: number ): number {
 
 }
 
-/** How deep the soil of depth `depth` is: 0 ordinary or thin, 1 deep. */
 export function soilDeep( depth: number ): number {
 
 	return smoothstep( SOIL.deep[ 0 ], SOIL.deep[ 1 ], depth );
@@ -289,18 +270,16 @@ export function meadowColor( x: number, z: number, target: THREE.Color ): THREE.
 
 let texels: Uint8Array | null = null;
 
-/** The meadow map's texels, MEADOW_SIZE square: R the turf's tone (its colour is the lawn's times
- * 1 + LAWN_TONE ( 2 R - 1 ), `colorFromSample`), G, B and A left at 0 for the sward's cover, crowns and depth
- * (world/SwardField.ts). Baked once: a function of position alone (GroundFields.ts
- * `meadowToneTexels`), by the ground's bake worker (`useMeadowTexels`) or here. (The turf's colour,
- * one hue whose value alone varies, took three channels the sward's cover now needs one of.) */
+/** The meadow map's texels, MEADOW_SIZE square: R the turf's tone (its colour is the lawn's times 1
+ * + LAWN_TONE ( 2 R - 1 ), `colorFromSample`), G, B and A left at 0 for the sward's cover, crowns
+ * and depth (world/SwardField.ts). Baked once: a function of position alone (GroundFields.ts
+ * `meadowToneTexels`), by the ground's bake worker (`useMeadowTexels`) or here. */
 export function meadowTexels(): Uint8Array {
 
 	return texels ??= meadowToneTexels();
 
 }
 
-/** Takes the meadow map's texels the ground's bake worker made (GroundBake.ts). */
 export function useMeadowTexels( data: Uint8Array ): void {
 
 	texels = data;

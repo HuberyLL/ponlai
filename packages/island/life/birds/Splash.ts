@@ -12,18 +12,14 @@ import { SEA_LEVEL } from '../../world/ChunkDerived.ts';
 
 // The splashes of the seabirds' plunges, drawn as the storm's spray is drawn.
 //
-// A tern's plunge, its burst out of the water, a pelican's dive and the beats of its feet running
-// off the water each make a splash (BirdsMotion.ts keeps them: scene time, place, size k from 0 to 1), as
-// tidewater's birds make theirs: a burst of clear drops, a white cloud of spray, and for a big one
-// a little mist, each more for a bigger splash. Its particles are the storm spray's sprites
-// (render/ocean/Spray.ts `sprayMesh`: their look and light), but nothing integrates them: each
-// particle's place is a closed form of the time since its splash, launched from the still sea's
-// level with a velocity hashed from the splash and its number, falling under its kind's gravity
-// and gone when it falls back into the water or its life ends. So a paused frame is the same every
-// time, a scene jump shows only the splashes its own start made, and there is no history. The
-// buffers are written from the CPU each frame; their count is fixed (SPLASHES of the birds, PER
-// particles each), so the draw never changes. The splashes stand on the still sea, not on its
-// waves: they are small and short.
+// BirdsMotion.ts keeps the splashes (scene time, place, size k from 0 to 1). Each is, as tidewater's
+// birds make theirs, a burst of clear drops, a white cloud of spray, and for a big one a little mist.
+// Its particles are the storm spray's sprites (render/ocean/Spray.ts `sprayMesh`: their look and
+// light), but nothing integrates them: each particle's place is a closed form of the time since its
+// splash, launched with a velocity hashed from the splash and its number. So a paused frame is the same
+// every time, a scene jump shows only the splashes its own start made, and there is no history. The
+// buffers are written from the CPU each frame; their count is fixed, so the draw never changes. The
+// splashes stand on the still sea, not on its waves: they are small and short.
 
 // a splash's particles by kind: the most of them, how many a splash of size k makes (at + per k),
 // their radius (m), their speed up and out (m/s, times the root of k for up), their life (s)
@@ -67,7 +63,6 @@ export class BirdSplash {
 		for ( let e = 0; e < n; e ++ ) {
 
 			const t0 = splashes[ e * 4 ], x = splashes[ e * 4 + 1 ], z = splashes[ e * 4 + 2 ], k = splashes[ e * 4 + 3 ];
-			// (none made, or every particle's life over: LONGEST)
 			const age = time - t0, live = age >= 0 && age < LONGEST, key = live ? Math.floor( t0 * 1000 ) : 0;
 			let i = e * PER;
 			for ( const part of PARTS ) {

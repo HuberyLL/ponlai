@@ -1,17 +1,17 @@
 // The test hamlet's plan: three houses round a yard, as solid pieces in plain numbers.
 //
 // The test hamlet (`hamlet`, a URL option of the island page): a fixture for the ambient light round
-// buildings, three houses round a yard with a fire's place in it, on the land's most open stretch
-// (the plant bed's, PlantBed.ts `pickBed`, so the two options exclude each other). Nothing of it
-// exists without the option. The houses are what the light round buildings must get right: a hall
-// of pale plaster with an open door into a dark room, two side houses of a red-painted and a dark
-// timber wall, each 1.3 m from the hall's ends (two alleys under nearly meeting eaves), and eaves
-// 0.6 m out over every wall. Their walls take the range of albedos a village shows (pale plaster
-// to dark timber), so the bounce between them can be judged.
+// buildings, on the land's most open stretch (the plant bed's, PlantBed.ts `pickBed`, so the two
+// options exclude each other). Nothing of it exists without the option. The houses are what the light
+// round buildings must get right: a hall of pale plaster with an open door into a dark room, two side
+// houses of a red-painted and a dark timber wall, each 1.3 m from the hall's ends (two alleys under
+// nearly meeting eaves), and eaves over every wall. Their walls take the range of albedos a village
+// shows (pale plaster to dark timber), so the bounce between them can be judged.
 //
 // The plan is plain numbers and imports no three.js: the mesh is built from it (Hamlet.ts), and the
-// ambient light's bake reads its pieces as solids (BuiltSolids.ts) in the world's workers. Everything is a function of the land: the site and its bearing are
-// the bed's (centre, toward the coast, across), the heights the land's top under each house.
+// ambient light's bake reads its pieces as solids (BuiltSolids.ts) in the world's workers. Everything
+// is a function of the land: the site and its bearing are the bed's (centre, toward the coast, across),
+// the heights the land's top under each house.
 
 import type { BuiltPiece, Vec3 } from './BuiltSolids.ts';
 
@@ -38,7 +38,7 @@ export const HAMLET_ALBEDO = {
 
 export const HAMLET = {
 	clear: 18, // the disc cleared of culms (m)
-	wall: 0.25, // a wall's thickness (m)
+	wall: 0.25, // (m)
 	height: 2.8, // from the floor to the eaves (m)
 	rise: 1.7, // from the eaves to the ridge (m)
 	eave: 0.6, // the roof's overhang past every wall (m)
@@ -60,7 +60,7 @@ const add = ( a: Vec3, b: Vec3, s = 1 ): Vec3 => [ a[ 0 ] + b[ 0 ] * s, a[ 1 ] +
 const scale = ( a: Vec3, s: number ): Vec3 => [ a[ 0 ] * s, a[ 1 ] * s, a[ 2 ] * s ];
 const UP: Vec3 = [ 0, 1, 0 ];
 
-/** The hamlet at the bed's site (see the header); `top` is the land's height. */
+/** The hamlet at the bed's site; `top` is the land's height. */
 export function layHamlet( site: { centre: { x: number; z: number }; toward: { x: number; z: number }; across: { x: number; z: number } }, top: ( x: number, z: number ) => number ): HamletPlan {
 
 	const H = HAMLET, A = HAMLET_ALBEDO, { toward, across } = site;
@@ -89,9 +89,7 @@ export function layHamlet( site: { centre: { x: number; z: number }; toward: { x
 		// the plinth, a little wider than the walls
 		box( [ o[ 0 ], ( foot + floor ) / 2, o[ 2 ] ], frame, [ w + 0.15, ( floor - foot ) / 2, d + 0.15 ], A.stone );
 		const wallY = floor + H.height / 2;
-		// the back wall
 		box( add( [ o[ 0 ], wallY, o[ 2 ] ], b, - ( d - t / 2 ) ), frame, [ w, H.height / 2, t / 2 ], walls );
-		// the front wall either side of the door, and the lintel over it
 		const dw = H.door.width / 2, side = ( w - dw ) / 2;
 		for ( const s of [ - 1, 1 ] ) box( add( add( [ o[ 0 ], wallY, o[ 2 ] ], b, d - t / 2 ), a, s * ( dw + side ) ), frame, [ side, H.height / 2, t / 2 ], walls );
 		const lintel = ( H.height - H.door.height ) / 2;

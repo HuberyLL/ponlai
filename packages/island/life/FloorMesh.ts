@@ -2,9 +2,7 @@ import * as THREE from 'three/webgpu';
 
 // The builder of the sea floor's models.
 //
-// The builder of the sea floor's models (FloorGeometry.ts): a mesh of the attributes the floor's
-// material reads (FloorGeometry.ts's header lists them), its primitives (ribbons and tubes) and the
-// bake of a model's own shade into aLight.
+// It makes the attributes the floor's material reads (FloorGeometry.ts's header lists them).
 
 const TAU = Math.PI * 2;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
@@ -121,7 +119,6 @@ export function tube( M: FloorMesh, pts: THREE.Vector3[], radius: ( t: number ) 
 
 }
 
-// the normals of the vertices from `first` on, from their triangles
 export function smoothNormals( M: FloorMesh, first: number, firstIndex: number ): void {
 
 	const n = new Float64Array( M.nrm.length );
@@ -203,7 +200,6 @@ export class ShadeMedium {
 
 	}
 
-	/** Adds a projected area (m^2) at a point. */
 	add( q: THREE.Vector3, area: number ): void {
 
 		const cell = this.cellOf( q );
