@@ -1,39 +1,27 @@
 // What the motion preview's islander shows at a time: one of its clips, or a sequence the game joins.
 //
-// The motion preview's player (MotionPage.ts draws it). A motion is one of the islanders' clips
-// (characters/Villagers.ts `CLIPS`), shown alone with the whole of the pose at a time in it, or a
-// sequence: the islander standing, taking a posture or walking, posed by the game's own code
-// (the game's view/Drawn.ts, Pose.ts and VillagerView.ts `poseFigure` and `clipBlends`), which
-// joins the clips as a game does:
-// - `sit`: standing, then a seat wanted until SitDown and one loop of Sit have played, then not
-//   (SitDown, Sit, then after the pose's grace StandUp, as by a fire);
-// - `lie`: standing, then lying wanted until LieDown and HOLD seconds of its last frame have
-//   played, then not (LieDown, its last frame held, GetUp, as a sleeper on the ground);
-// - `walk`: standing, a walk of WALK seconds straight ahead at the walk's speed (`walkSpeed`), then
-//   standing again (Idle, the walk and the jog by the speed drawn, Idle): a start from a stand and
-//   a stop;
-// - `kneel`: standing, then the low work under way (a building) until its way down and WORK
-//   seconds of it have played, then not (KneelDown, Kneel, then after the pose's grace KneelUp; a
-//   figure whose clips lack the ways plays Kneel alone, in and out through the pose's spring);
-// - `wake`: lying, then not, the body sent off at once on a walk of WAKE seconds at the walk's
-//   speed, as the rules send off a sleeper as it wakes (GetUp, the start from rest, the catch-up
-//   at a fast walk, Idle).
+// A sequence is the islander standing, taking a posture or walking, posed by the game's own code,
+// which joins the clips as a game does:
+// - `sit`: a seat wanted until SitDown and one loop of Sit have played (then StandUp after the
+//   pose's grace);
+// - `lie`: lying wanted until LieDown and HOLD seconds of its last frame have played (then GetUp);
+// - `walk`: a walk of WALK seconds straight ahead between two stands;
+// - `kneel`: the low work under way until its way down and WORK seconds of it have played; a figure
+//   whose clips lack the ways plays Kneel alone, in and out through the pose's spring;
+// - `wake`: lying, then sent off at once on a walk of WAKE seconds, as the rules send off a sleeper
+//   as it wakes (GetUp, the start from rest, the catch-up at a fast walk, Idle).
+//
 // A sequence is a stepped simulation: a fixed step (STEP) from its start, so the pose at a time is
-// the same whatever showed before it (a seek back starts it over). Its body moves on that step and
-// the figure follows it as the game's figures follow theirs; the stand's clip runs on its own, from
-// the sequence's start, as a game's does.
-// The time is the motion's own, in [ 0, its length ): a time past the end wraps round, so a loop's
-// seam shows as it plays. Frames are counted at FRAME_RATE.
+// the same whatever showed before it (a seek back starts it over). The motion's time is in [ 0, its
+// length): a time past the end wraps round, so a loop's seam shows as it plays.
 import type * as THREE from 'three/webgpu';
 import { animate, CLIPS, type Clip, type Villager } from '../../packages/island/index.ts';
 import type { Rest } from '../../packages/game/index.ts';
 
 type GameView = typeof import( '../../packages/game/index.ts' );
 
-/** The sequences the game joins clips in. */
 export const SEQUENCES = [ 'sit', 'lie', 'walk', 'kneel', 'wake' ] as const;
 export type Sequence = typeof SEQUENCES[ number ];
-/** What the preview plays: a clip, or a sequence. */
 export type Motion = Clip | Sequence;
 export const MOTIONS: readonly Motion[] = [ ...CLIPS, ...SEQUENCES ];
 
@@ -55,21 +43,18 @@ export const GAME_WALK = 1.3;
 /** the work the kneeling sequence does (the rules' option, whose class is the low work) */
 const BUILD = { call: { tool: 'do', args: { action: 'build', place: 'site' } }, until: null };
 
-/** The frame a time falls in. */
 export const frameOf = ( time: number ) => Math.floor( time * FRAME_RATE + 1e-6 );
 
-// A sequence's script: its length (s), what the body rests in, where it is and what it does at a
-// time (null: nothing), and whether the camera follows it.
+// `rest`: what the body rests in at a time; `z`: where it is (m); `action`: what it does (null:
+// nothing); `moves`: whether the camera follows it.
 interface Script { length: number; rest( s: number ): Rest | null; z( s: number ): number; action( s: number ): typeof BUILD | null; moves: boolean }
 
 export class MotionPlayer {
 
-	/** the figure's root: its place and heading on the ground */
 	readonly root: THREE.Group;
 	readonly figure: Villager;
 	/** each clip's length (s) */
 	readonly lengths: Readonly<Record<string, number>>;
-	/** the sequences' walk (m/s) */
 	walkSpeed = GAME_WALK;
 	private readonly game: GameView;
 	private motion: Motion = 'Idle';
@@ -77,7 +62,6 @@ export class MotionPlayer {
 	private drawn: InstanceType<GameView[ 'Drawn' ]> | null = null;
 	// the length of a blend between two of the figure's clips' frames, as the game reads it
 	private readonly blends: ReturnType<GameView[ 'clipBlends' ]>;
-	// the steps the sequence has taken
 	private stepped = 0;
 
 	constructor( root: THREE.Group, figure: Villager, game: GameView ) {
@@ -100,36 +84,32 @@ export class MotionPlayer {
 
 	}
 
-	/** The motion shown. */
 	get name(): Motion {
 
 		return this.motion;
 
 	}
 
-	/** Whether the motion is a sequence. */
 	get sequence(): boolean {
 
 		return this.script !== null;
 
 	}
 
-	/** Whether the motion is a sequence in which the islander walks off (the camera follows it). */
 	get moves(): boolean {
 
 		return this.script?.moves ?? false;
 
 	}
 
-	/** The motions this figure can show: its clips (a clip the motions file lacks is left out) and
-	 * the sequences. */
+	/** A clip the motions file lacks is left out. */
 	get motions(): Motion[] {
 
 		return MOTIONS.filter( ( m ) => ( SEQUENCES as readonly string[] ).includes( m ) || this.figure.actions[ m ] );
 
 	}
 
-	/** Play another motion (or the same again, as at its start: a new walk speed). */
+	/** Set again, a motion starts over: the way to take a new walk speed. */
 	set( motion: Motion ): void {
 
 		this.motion = motion;
@@ -139,14 +119,12 @@ export class MotionPlayer {
 
 	}
 
-	/** The motion's length (s). */
 	get length(): number {
 
 		return this.script ? this.script.length : this.lengths[ this.motion ];
 
 	}
 
-	/** A time as the motion's own, in [ 0, length ). */
 	wrap( time: number ): number {
 
 		const length = this.length;
@@ -154,7 +132,7 @@ export class MotionPlayer {
 
 	}
 
-	/** Pose the figure at `time` of the motion (wrapped into it). */
+	/** `time` is wrapped into the motion. */
 	show( time: number ): void {
 
 		const f = this.figure, a = f.actions, t = this.wrap( time );
@@ -178,7 +156,6 @@ export class MotionPlayer {
 			while ( this.stepped < n ) this.step( this.drawn, this.script, this.stepped ++ );
 			const drawn = this.drawn;
 			this.game.poseFigure( f, drawn.pose, this.lengths );
-			// (the stand runs on its own from the sequence's start, as a game's does)
 			a.Idle.time = ( n * STEP ) % this.lengths.Idle;
 			this.root.position.set( drawn.x, drawn.y, drawn.z );
 			this.root.rotation.y = drawn.heading;
@@ -189,7 +166,7 @@ export class MotionPlayer {
 
 	}
 
-	/** The clips showing and their shares and times (s), largest share first. */
+	/** Largest share first; times in s. */
 	shares(): { clip: string; share: number; time: number }[] {
 
 		const out: { clip: string; share: number; time: number }[] = [];
@@ -203,7 +180,6 @@ export class MotionPlayer {
 
 	}
 
-	// one step of the sequence, from step k: the body where the script puts it, the figure after it
 	private step( drawn: NonNullable<MotionPlayer[ 'drawn' ]>, script: Script, k: number ): void {
 
 		const s0 = k * STEP, s1 = ( k + 1 ) * STEP;

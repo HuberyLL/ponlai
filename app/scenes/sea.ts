@@ -1,16 +1,8 @@
 // The open sea: the water alone, with two balls in it, under the sky and the wind.
 //
-// The open sea: the water alone, far from any shore and equally deep everywhere, with two balls in
-// it, one floating high on the surface and one sunk to its middle, so the waterline, the light under
-// the surface and the view through it show on plain surfaces. It shows the far sea against the
-// sky over the horizon, the water's own colour seen from above and from low over it, the sun's
-// glitter, and the sea's answer to the four levels of the wind.
-//
-// The layout (m): the sea's mean level at the render pipeline's sea level, its floor DEPTH under it
-// (deep enough that the floor's light hardly reaches the eye: the water's own colour is what
-// shows); the balls side by side along x at the origin. The glitter view follows the key: it looks
-// toward the sun's reflection, down at the key's elevation (at least a few degrees), its eye at a
-// fixed height.
+// The floor lies deep enough that its light hardly reaches the eye: the water's own colour is what
+// shows. The two balls show the waterline, the light under the surface and the view through it on
+// plain surfaces.
 import * as THREE from 'three/webgpu';
 import { shared, underwaterLight, UnderwaterLightingModel, writeMeter, type RenderParts } from '../../packages/render/index.ts';
 import type { ReadingContext, SceneReading, TestScene, Triple } from './TestScene.ts';
@@ -24,8 +16,7 @@ const FLOAT: Triple = [ - 1.5, SEA + 0.6, 0 ], SUNK: Triple = [ 1.5, SEA, 0 ];
 // the balls toward the sun, and aside of them, so they stand beside the reflection, not in it)
 const GLITTER_EYE = 10, GLITTER_LEAST = 3, GLITTER_BEYOND = 2, GLITTER_ASIDE = 3;
 
-/** A surface lit as everything that reaches under the water is (lighting/Underwater.ts): above
- * the surface as every other surface, below it by the light carried down the water column. */
+/** Lit as everything that reaches under the water is (lighting/Underwater.ts). */
 function underwaterSurface( render: RenderParts, name: string, albedo: number, roughness: number ): THREE.MeshStandardNodeMaterial {
 
 	const material = new THREE.MeshStandardNodeMaterial( { roughness, metalness: 0 } );
@@ -38,8 +29,8 @@ function underwaterSurface( render: RenderParts, name: string, albedo: number, r
 
 }
 
-// The glitter view's pose for a key: the point GLITTER_BEYOND past the balls toward the sun and
-// GLITTER_ASIDE beside them, seen along the sun's reflection from GLITTER_EYE over the sea.
+// The point GLITTER_BEYOND past the balls toward the sun and GLITTER_ASIDE beside them, seen along
+// the sun's reflection.
 function glitter( key: THREE.Vector3 ): { eye: Triple; target: Triple } {
 
 	const flat = Math.hypot( key.x, key.z ) || 1;
@@ -51,7 +42,7 @@ function glitter( key: THREE.Vector3 ): { eye: Triple; target: Triple } {
 
 }
 
-// a direction at an elevation (degrees) over the heading the view looks along
+// `elevation` in degrees, over the heading the view looks along
 function ahead( { camera }: ReadingContext, elevation: number ): Triple {
 
 	const forward = camera.getWorldDirection( new THREE.Vector3() );
@@ -65,12 +56,9 @@ const readings: SceneReading[] = [
 	// the far sea just under the horizon and the sky just over it, along the view
 	{ name: 'sea-far', toward: ( context ) => ahead( context, - 0.5 ), size: 0.01 },
 	{ name: 'sky-low', toward: ( context ) => ahead( context, 2 ), size: 0.02 },
-	// the sea near the balls, beside them and behind them
 	{ name: 'sea-near', at: [ 4, SEA, 4 ], size: 0.03 },
 	{ name: 'sea-behind', at: [ 0, SEA, - 6 ], size: 0.01 },
-	// the sun's reflection, from wherever the eye is
 	{ name: 'glitter', toward: ( { key } ) => [ key.x, - key.y, key.z ], size: 0.02 },
-	// the balls' middles: the floating one's, and the sunk one's over the surface and under it
 	{ name: 'float-ball', at: FLOAT, size: 0.008 },
 	{ name: 'sunk-ball-above', at: [ SUNK[ 0 ], SEA + 0.5, SUNK[ 2 ] ], size: 0.008 },
 	{ name: 'sunk-ball-under', at: [ SUNK[ 0 ], SEA - 0.5, SUNK[ 2 ] ], size: 0.008 },
@@ -106,18 +94,15 @@ export const sea: TestScene = {
 
 	},
 	views: [
-		// the balls from above, steep, the sea round them
 		{ name: 'high', eye: [ 0, SEA + 18, 22 ], target: [ 0, SEA, 0 ], fov: 34 },
-		// low over the water, looking level: the horizon across the middle of the frame
+		// level, so the horizon crosses the middle of the frame
 		{ name: 'level', eye: [ 0, SEA + 1.2, 16 ], target: [ 0, SEA + 1.2, 0 ] },
-		// toward the sun's glitter, the balls beside it
 		{ name: 'glitter', eye: ( key ) => glitter( key ).eye, target: ( key ) => glitter( key ).target },
 	],
 	times: [
 		{ name: 'clear-noon', query: 'weather=clear&preset=noon' },
 		{ name: 'clear-low-sun', query: 'weather=clear&hour=17' },
 		{ name: 'fair-noon', query: 'weather=fair&preset=noon' },
-		// the wind's four levels (sky/Weather.ts WIND_LEVELS), at a clear noon
 		{ name: 'wind-light', query: 'weather=clear&preset=noon&wind=light' },
 		{ name: 'wind-gentle', query: 'weather=clear&preset=noon&wind=gentle' },
 		{ name: 'wind-fresh', query: 'weather=clear&preset=noon&wind=fresh' },

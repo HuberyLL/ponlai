@@ -1,20 +1,14 @@
 // The empty scene: the sky and level grey ground alone, read through a day.
 //
-// The empty scene's light: the sky and level grey ground without end, and nothing else. It shows
-// what the sky and the key give a scene by themselves through the day: the sky's luminance toward
-// the sun, away from it and overhead, and the ground's light under it, at eight hours of a clear
-// and of a fair day, the hours before sunrise, after sunset and at midnight among them. Its
-// readings make a day's curve, which is judged by its continuity and by the key's illuminance
-// against the sky's.
-//
-// The views (m): the sun rises in the east (+x) and sets in the west, so one view looks west, one
-// east, and one straight up; each hour has the sun before one of them or behind it.
+// The readings make a day's curve, judged by its continuity and by the key's illuminance against
+// the sky's. The sun rises in the east (+x) and sets in the west, so with one view west, one east
+// and one straight up, each hour has the sun before one of them or behind it.
 import type { SceneReading, SceneTime, TestScene, Triple } from './TestScene.ts';
 import { groundDisc, surface } from './TestScene.ts';
 
 const GROUND = 2, GREY = 0.18, EYE = GROUND + 1.7;
 
-// a direction at an elevation (degrees) over a heading on the ground
+// `elevation` in degrees
 const up = ( x: number, z: number, elevation: number ): Triple => {
 
 	const e = elevation * Math.PI / 180;
@@ -22,8 +16,6 @@ const up = ( x: number, z: number, elevation: number ): Triple => {
 
 };
 
-// the sky at three heights over the horizon in the two level views, overhead in the third, and the
-// ground before each level view
 const readings: SceneReading[] = [
 	...[ 5, 20, 40 ].flatMap( ( elevation ): SceneReading[] => [
 		{ name: `sky-west-${ elevation }`, toward: up( - 1, 0, elevation ), size: 0.04 },

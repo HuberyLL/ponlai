@@ -4,14 +4,9 @@ import { GAME_SETTINGS } from '../packages/game/sim/index.ts';
 
 // The app's own URL options, every layer's options merged, and the app's reader.
 //
-// The app's own URL options (the island's view, the GUI, the tier's detection, the test scene, the
-// motion preview, the review page, the game's opening and the loading screen's debug view), declared as the render pipeline declares its own (render/Settings.ts, which holds
-// the rules of every table). `PAGE_SETTINGS` merges the four layers' tables: the entries (Boot.ts
-// through PageSettings.ts, ScenesBoot.ts) report the address's problems against it, and `settings`
-// here reads every layer's names. docs/reference/url-options.md explains each option
-// (tools/repo/verify-settings.mjs).
+// The rules of every layer's table are in render/Settings.ts; docs/reference/url-options.md
+// explains each option (tools/repo/verify-settings.mjs holds the two together).
 
-/** The app's own URL options. */
 export const APP_SETTINGS = {
 	// view and capture
 	polar: { type: 'number', default: '45', about: 'the island view\'s tilt from straight down (degrees), fixed while the hand moves it' },
@@ -40,14 +35,11 @@ export const APP_SETTINGS = {
 	loadingView: { type: 'number', default: 'off', range: [ 0, 1 ], debug: true, about: 'shows the loading screen again over the loaded page as it stood at this share of the bar, for a capture' },
 } as const satisfies SettingsTable;
 
-/** Every URL option of the page: the render pipeline's, the island's, the game's and the app's own. */
 export const PAGE_SETTINGS = mergeSettings( RENDER_SETTINGS, ISLAND_SETTINGS, GAME_SETTINGS, APP_SETTINGS );
 
-/** Every option name of the page. */
 export type PageSettingName = Extract<keyof typeof PAGE_SETTINGS, string>;
 
-/** The installed settings, read by every layer's names. */
 export const settings = settingsFor( PAGE_SETTINGS );
 
-/** A query read by every layer's names (the address, a scene jump's). */
+/** A query read by every layer's names: the address, or a scene jump's. */
 export type PageSettingsQuery = SettingsQuery<PageSettingName>;

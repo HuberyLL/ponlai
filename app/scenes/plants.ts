@@ -1,16 +1,8 @@
 // A patch of plants: one plant kind drawn with the default plant, lit, shadowed and measured.
 //
-// A patch of plants: one plant kind registered without art of its own, so the registry draws it with
-// the default plant (vegetation/DefaultPlant.ts), scattered over a 32 m square of level grey
-// ground, and an upright post among them whose shade falls across them. It shows a plant kind
-// placed, lit, shadowed and measured through the registry alone: the leaves in the key and in the
-// shade, against the sky's light, by day, at a low sun and in a light and a strong wind.
-//
-// The layout (m): the patch is a square round the origin, a site in each cell of a world-anchored
-// grid that a hash of the cell keeps or leaves and moves about inside the cell, so the scatter is a
-// function of the cell alone. The post stands at the origin, the plants kept clear of it. The views
-// look from the north-west over the patch, toward the noon sun, so the post's shade falls toward
-// them by day and to the west at a low sun.
+// The scatter is a function of each cell of a world-anchored grid alone. The views look from the
+// north-west toward the noon sun, so the post's shade falls toward them by day and to the west at a
+// low sun.
 import * as THREE from 'three/webgpu';
 import type { PlantSite } from '../../packages/render/index.ts';
 import type { ReadingContext, SceneReading, TestScene, Triple } from './TestScene.ts';
@@ -21,7 +13,6 @@ const GROUND = 2, GREY = 0.18;
 // moves inside its cell (a share of the cell) and the clearing round the post
 const HALF = 16, CELL = 1, KEEP = 0.7, JITTER = 0.35, CLEAR = 0.3;
 const POST = { side: 1, height: 4 };
-// the plants' middle height, where the readings look at them
 const LEAVES = 0.5;
 
 // A hash of a cell and a salt to [ 0, 1 ): integer mixing (a murmur3-style finaliser), so a cell's
@@ -35,7 +26,6 @@ function hash( i: number, j: number, salt: number ): number {
 
 }
 
-// the patch's sites, row by row
 function sites(): PlantSite[] {
 
 	const out: PlantSite[] = [];
@@ -99,9 +89,7 @@ export const plants: TestScene = {
 
 	},
 	views: [
-		// the patch from the north-west, a little above it
 		{ name: 'front', eye: [ - 4, GROUND + 5, - 36 ], target: [ 0, GROUND + LEAVES, 0 ], fov: 34 },
-		// from above the patch, steep
 		{ name: 'high', eye: [ 0, GROUND + 24, - 16 ], target: [ 0, GROUND, 0 ], fov: 34 },
 	],
 	times: [

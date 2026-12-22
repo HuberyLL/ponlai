@@ -1,14 +1,10 @@
 // The material balls: rows of balls, grey cards and a post that show the light on plain surfaces.
 //
-// The material balls: the light on plain surfaces. On level grey ground stand a row of balls whose
-// roughness runs from 0 to 1, a row whose albedo runs from 0.03 to 0.8, an 18 % grey card and a
-// white card lying flat, and an upright post that casts a shadow. It shows the key light against the
-// ambient light, the shadow on flat ground, the specular's answer to the sky and the exposure a
-// grey card lands at, by day, at a low sun and by night.
+// It shows the key light against the ambient light, the shadow on flat ground, the specular's
+// answer to the sky and the exposure a grey card lands at.
 //
-// The layout (m, x to the east): the rows run along x, so the long shadows of a low sun, which
-// fall east or west, run along the rows and miss the cards in front of them; the post stands
-// apart to the north-east, and its shadow's reading follows the key light.
+// The rows run along x (east), so the long shadows of a low sun, which fall east or west, run along
+// the rows and miss the cards in front of them; the post stands apart to the north-east.
 import * as THREE from 'three/webgpu';
 import type { ReadingContext, SceneReading, TestScene, Triple } from './TestScene.ts';
 import { groundDisc, surface } from './TestScene.ts';
@@ -17,16 +13,15 @@ const GROUND = 2, GREY = 0.18;
 const BALLS = 7, RADIUS = 0.5, STEP = 1.5;
 // the rows' z: the roughness row in front, the albedo row behind it
 const ROUGH_Z = 0, ALBEDO_Z = - 4;
-// the albedo row's ends (linear)
 const ALBEDO = [ 0.03, 0.8 ];
 // the roughness row's albedo, and the albedo row's roughness
 const ROUGH_ALBEDO = 0.5, ALBEDO_ROUGHNESS = 0.6;
-// the cards (1 m squares lying flat) and the post (a square column)
+// the cards lie flat
 const CARD_Z = 3, CARD = 1, GREY_X = - 1.25, WHITE_X = 1.25, WHITE = 0.9;
 const POST = { x: 9, z: - 9, side: 1, height: 3 };
 
 const ballX = ( k: number ) => ( k - ( BALLS - 1 ) / 2 ) * STEP;
-// the albedo row's albedos: even steps of lightness (a geometric run)
+// even steps of lightness (a geometric run)
 const albedoAt = ( k: number ) => ALBEDO[ 0 ] * ( ALBEDO[ 1 ] / ALBEDO[ 0 ] ) ** ( k / ( BALLS - 1 ) );
 
 // Where the post's shadow lies on the ground: the shadow of the point half way up the post, at
@@ -47,7 +42,6 @@ const readings: SceneReading[] = [
 	{ name: 'white-card', at: [ WHITE_X, GROUND + 0.02, CARD_Z ] },
 	{ name: 'ground-lit', at: ( context ) => shade( context, 2.5 ) },
 	{ name: 'ground-shade', at: ( context ) => shade( context ), size: 0.008 },
-	// the middle of each ball's disc
 	...Array.from( { length: BALLS }, ( _, k ): SceneReading => ( { name: `rough-${ k }`, at: [ ballX( k ), GROUND + RADIUS, ROUGH_Z ], size: 0.008 } ) ),
 	...Array.from( { length: BALLS }, ( _, k ): SceneReading => ( { name: `albedo-${ k }`, at: [ ballX( k ), GROUND + RADIUS, ALBEDO_Z ], size: 0.008 } ) ),
 ];
@@ -96,9 +90,8 @@ export const ball: TestScene = {
 
 	},
 	views: [
-		// the whole layout from the south, a little above eye height
 		{ name: 'front', eye: [ 1.5, GROUND + 7, 19 ], target: [ 1.5, GROUND, - 2.5 ], fov: 34 },
-		// from above the cards, steep, for the cards, the balls' tops and the post's shade
+		// steep, for the cards, the balls' tops and the post's shade
 		{ name: 'high', eye: [ 2, GROUND + 22, 12 ], target: [ 2, GROUND, - 2 ], fov: 34 },
 	],
 	times: [

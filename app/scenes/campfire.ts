@@ -1,21 +1,14 @@
 // The campfire: logs in a ring of stones on level ground, its flame, smoke, sparks and light.
 //
-// The campfire: the render pipeline's campfires (packages/render/fire/Campfires.ts) as a scene
-// places one. On level dark ground stand a ring of stones and two crossed logs, a fire over them
-// (`render.campfires.add`), and a grey post 3 m off that its light reaches. By night the fire is the
-// key: the stones, the ground and the post are lit by its local light, the smoke by it and the
-// moon. By day the same fire stands against the sun, its flame still showing, its light all but lost
-// on the sunlit ground.
-// The near view stands as close as a person at the fire; the game view is the island camera's
-// distance and angle.
+// By night the fire is the key. By day the same fire stands against the sun, its flame still
+// showing, its light all but lost on the sunlit ground.
 import * as THREE from 'three/webgpu';
 import type { SceneReading, TestScene } from './TestScene.ts';
 import { groundDisc, surface } from './TestScene.ts';
 
 const GROUND = 2, SOIL = 0.1, STONE = 0.22, WOOD = 0.08;
-// the ring of stones round the fire's foot (m)
+// (m)
 const RING = { stones: 9, radius: 0.85, size: 0.24 };
-// the grey post the fire's light reaches
 const POST = { x: 3, z: - 1, side: 0.3, height: 1.6 };
 
 const readings: SceneReading[] = [
@@ -41,7 +34,7 @@ export const campfire: TestScene = {
 			things.add( mesh );
 
 		};
-		// stones: flattened balls, each turned and sized a little differently (fixed numbers)
+		// each stone turned and sized a little differently, by fixed numbers
 		const stone = new THREE.IcosahedronGeometry( 1, 2 );
 		const grey = surface( 'stone', [ STONE, STONE, STONE ], { roughness: 0.8 } );
 		for ( let k = 0; k < RING.stones; k ++ ) {
@@ -55,7 +48,6 @@ export const campfire: TestScene = {
 			add( mesh, `stone-${ k }` );
 
 		}
-		// two crossed logs in the ring
 		const log = new THREE.CylinderGeometry( 0.07, 0.08, 1.2, 12 );
 		const wood = surface( 'log', [ WOOD, WOOD * 0.8, WOOD * 0.65 ], { roughness: 0.85 } );
 		for ( let k = 0; k < 2; k ++ ) {
@@ -75,7 +67,7 @@ export const campfire: TestScene = {
 
 	},
 	views: [
-		// as close as a person at the fire, a little above its flame
+		// as close as a person at the fire
 		{ name: 'near', eye: [ - 3.4, GROUND + 1.7, 4.4 ], target: [ 0, GROUND + 0.9, 0 ], fov: 44 },
 		// the island camera's distance and angle
 		{ name: 'game', eye: [ - 22, GROUND + 24, 28 ], target: [ 0, GROUND + 0.6, 0 ] },
