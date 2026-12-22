@@ -181,23 +181,20 @@ page are in `packages/render/debug/DebugFlags.ts`.
 
 - `aa` selects the anti-aliasing mode (`packages/render/post/Antialiasing.ts`), over the tier's
   `aa` setting. Every tier's default is `taa`; a paused page loads `off` (the test mode). The GUI's
-  Antialiasing control reloads the page with any of TAA, FSR and Off; the game's settings menu has
+  Antialiasing control reloads the page with TAA or Off; the game's settings menu has
   no anti-aliasing option.
   - `off`: one sample, no history (the test mode).
   - `taa`: the game's TAA, AMD's FSR 3.1 upscaler specialised for this renderer (below).
-  - `fsr3`: FSR 3.1 as AMD ships it, kept for comparison with `taa`.
 
   The capture and parity tools apply the temporal tolerances through their own `--aa` option, so a
   set of captures under a temporal mode passes `--aa taa`.
-- `aa=taa` and `aa=fsr3` run AMD's FSR 3.1 upscaler (the TSL port in `packages/render/post/fsr3/`,
+- `aa=taa` runs AMD's FSR 3.1 upscaler (the TSL port in `packages/render/post/fsr3/`,
   integrated by `Fsr3Upscaler.ts`) at the position in the frame that AMD specifies: one sample,
   jittered with FSR's own sequence, with motion vectors. FSR takes the composite's HDR image at the
   render resolution, and the bloom and the colour grade run on its output at the canvas resolution.
-  - Under `aa=taa` FSR skips or shares work the stock upscaler does: the sky passed through, RCAS
+  - It skips or shares work the stock upscaler does: the sky passed through, RCAS
     moved into the post chain's first pass, and the reactivity pass's neighbourhoods shared per
-    workgroup (`fsr3/Specialised.ts`). Under `aa=fsr3` it runs as AMD ships it.
-    `flags=fsrSpecSky:false`, `fsrSpecRcas:false` and `fsrSpecTile:false` turn one specialisation
-    off (read at load).
+    workgroup (`fsr3/Specialised.ts`).
   - Once it has converged, a paused page shows FSR's rest image (`tier.taa.restSequence` frames
     from a reset, then held: `TemporalRest.ts`). Anything that changes the scene raises a scene
     event (`SceneEvents.ts`), which restarts the rest image and may cut the history. See the
@@ -210,7 +207,7 @@ page are in `packages/render/debug/DebugFlags.ts`.
     `flags=fsrJitterSign:-1` and `fsrMotionScale:<k>` scale the jitter and the motion vectors that
     FSR is given (live). In the checks of these conventions, FSR's image against the ground truth
     is best at 1.
-- `fsrDebug` (debug builds, under `aa=taa` and `aa=fsr3`) draws FSR's debug view over its output, a
+- `fsrDebug` (debug builds, under `aa=taa`) draws FSR's debug view over its output, a
   3x3 grid: dilated motion, protected areas, dilated depth; disocclusion, shading change, detail
   protection takedown. It is drawn through the post-processing chain, so it is colour graded.
 - `aa=gt` (debug builds only; refused with a warning otherwise) renders the ground truth that the
@@ -920,9 +917,9 @@ the two equal).
 | `dayFog` | named (its value unread) | off | render | the day's fog layer under a clear or fair sky |
 | `seaFog` | named (its value unread) | off | render | the deep sea fog |
 | `quality` | `low`, `medium`, `high`, `ultra` | ultra | render | the quality tier, the settings menu's preset |
-| `aa` | `taa`, `fsr3`, `off`, `gt` | the tier's (taa); off in the test mode | render | the anti-aliasing mode (`gt` on debug pages only) |
+| `aa` | `taa`, `off`, `gt` | the tier's (taa); off in the test mode | render | the anti-aliasing mode (`gt` on debug pages only) |
 | `hdr` | `on`, `off` | off; the player's display setting on an HDR display | render | `on`: an HDR canvas, the highlights past SDR white (post/HdrOutput.ts) |
-| `fsrDebug` | named (its value unread) | off | render | FSR 3's debug view over its output, under `aa=taa` and `aa=fsr3` (debug pages only) |
+| `fsrDebug` | named (its value unread) | off | render | FSR 3's debug view over its output, under `aa=taa` (debug pages only) |
 | `post` | a comma list of `legacy`, `inline-composite`, `three-fsr`, `store-scene` | none | render | the frame graph without the first performance round's changes |
 | `gpuTimer` | `off` | on | render | `off`: the dynamic resolution without its timestamp queries |
 | `drsStore` | `on`, `off` | on, off in an automated browser | render | whether the dynamic resolution starts from the scale it last held |

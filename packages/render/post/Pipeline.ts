@@ -124,9 +124,8 @@ import { LensEffects } from './LensEffects.ts';
 //   (LensEffects.ts), dither ── displayRT
 //   ── copied to the screen
 // Under the temporal modes (Antialiasing.ts: aa=taa, the game's TAA, which is FSR 3 specialised for
-// this renderer; aa=fsr3, FSR 3 as AMD ships it; aa=gt, the ground truth) the scene half is
-// jittered (the sky dome too, with its motion: Sky.ts), and writes the motion
-// vectors beside the colour:
+// this renderer; aa=gt, the ground truth) the scene half is jittered (the sky dome too, with its
+// motion: Sky.ts), and writes the motion vectors beside the colour:
 //   opaque scene ── sceneColor, velocity and meterLight (an MRT: Motion.ts's sceneMRT), sceneDepth
 //   depth resolve ── depthRT
 //   (under FSR 3) velocity copy ── opaqueVelocity, the motion under the water (Motion.ts, Clear water)
@@ -136,9 +135,9 @@ import { LensEffects } from './LensEffects.ts';
 //     Motion.ts's overlayMRT: the velocity under them kept
 // The composite writes veilReactive beside hdr (under FSR 3), and the resolve runs after the
 // composite, before the rest of the post chain:
-//   FSR 3 (taa and fsr3: fsr3/Fsr3Upscaler.ts) ── its compute passes (the clears, prepare inputs,
+//   FSR 3 (taa: fsr3/Fsr3Upscaler.ts) ── its compute passes (the clears, prepare inputs,
 //     the luma and shading-change pyramids, shading change, prepare reactivity, luma instability,
-//     accumulate, RCAS) on hdr, the nearest surface's depth, the velocity and veilReactive, into its
+//     accumulate) on hdr, the nearest surface's depth, the velocity and veilReactive, into its
 //     output: scene radiance at the canvas's size (an import written through storage); the rest's
 //     held copy of the last running output (fsr3Held) is read instead while the rest's sequence runs
 //   or the ground truth (gt: GroundTruth.ts) ── gtImage: the running mean of hdr over the rest's
@@ -163,15 +162,16 @@ import { LensEffects } from './LensEffects.ts';
 // The graph runs the whole frame as passes that declare what they read and write: the scene half
 // (with the meadow's screen-space shadows first the vegetation's depth, its resolve and the
 // shadows, MeadowShadows.ts; then opaque over that depth, the depth and copy resolves, water, the
-// surface resolve, rain), the haze's two kernels, the composite's constants, the composite, the metering histograms (and their clear before the composite), the meter, the bloom (PhysicalBloom.ts: a pass per level), the sharp image, the display pass,
-// and the canvas pass, or EASU and the sharpening canvas pass while upscaling. Every pass but the
-// scene passes and the canvas passes is a full-screen quad of its own, and no pass renders another
-// inside it (but three's FSR1Node, `post=three-fsr`, in its canvas pass). Each pass that runs only
-// now and then (rain, the haze's shadow, either output) says when by a predicate
-// the graph evaluates at the frame's start. A pass whose output weighs nothing in what reads it is
-// skipped rather than drawn and multiplied by 0; its reader reads it optionally and gets what it
-// last held, finite, times 0. The
-// `post=` legacy switches are variants of the graph, chosen as it is built.
+// surface resolve, rain), the haze's two kernels, the composite's constants, the composite, the
+// metering histograms (and their clear before the composite), the meter, the bloom
+// (PhysicalBloom.ts: a pass per level), the sharp image, the display pass, and the canvas pass, or
+// EASU and the sharpening canvas pass while upscaling. Every pass but the scene passes and the
+// canvas passes is a full-screen quad of its own, and no pass renders another inside it (but
+// three's FSR1Node, `post=three-fsr`, in its canvas pass). Each pass that runs only now and then
+// (rain, the haze's shadow, either output) says when by a predicate the graph evaluates at the
+// frame's start. A pass whose output weighs nothing in what reads it is skipped rather than drawn
+// and multiplied by 0; its reader reads it optionally and gets what it last held, finite, times 0.
+// The `post=` legacy switches are variants of the graph, chosen as it is built.
 // At startup the graph's warm-up (`graph.warm`, from RenderStages.ts `createSeaAndPipeline`) compiles every pass, so one that
 // first runs later (the rain, the upscale) builds nothing then.
 // Where the parts are: the graph's structural choices (`PostOptions`, `?post=`) in PostOptions.ts;
@@ -361,7 +361,7 @@ export class Pipeline {
 	/** The sun's flare, or the moon's, which joins the bloom. */
 	readonly flare = new Flare();
 	readonly options: Readonly<PostOptions>;
-	/** FSR 3 under taa and fsr3 (Fsr3Upscaler.ts), else null. */
+	/** FSR 3 under taa (Fsr3Upscaler.ts), else null. */
 	readonly fsr3: Fsr3Upscaler | null = null;
 	/** The ground truth under gt (GroundTruth.ts), else null. */
 	readonly groundTruth: GroundTruth | null = null;

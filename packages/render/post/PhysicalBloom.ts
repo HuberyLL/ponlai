@@ -30,7 +30,7 @@ type V4 = THREE.Node<'vec4'>;
 //   lone hot pixel, which only the five taps about the centre reach, is outweighed by the eight
 //   beyond it: a few grass blades' shading singularities spread into glowing discs without it.
 //   The taps make two such averages, the land's and the sky's (below), and each goes through the
-//   threshold and the cap of its own set. (A source at the canvas's size, as hdr is under fsr3,
+//   threshold and the cap of its own set. (A source at the canvas's size, as hdr is under taa,
 //   keeps the taps at render texels: the same footprint on screen.)
 // - The threshold, on an average's exposed colour x (mid grey 0.18): its brightness b = max( r, g, b ) goes
 //   through a quadratic soft knee, the curve of Unity's Post Processing Stack v2 bloom (used

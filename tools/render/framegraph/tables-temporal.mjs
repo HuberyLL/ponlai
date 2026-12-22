@@ -1,4 +1,4 @@
-// The frame graph under the temporal modes (aa=taa, fsr3, gt; Pipeline.declareTemporalScene): the
+// The frame graph under the temporal modes (aa=taa, gt; Pipeline.declareTemporalScene): the
 // scene half Pipeline declares, mirrored in its order of
 // declaration and followed by aa=off's post passes (the temporal resolve's own passes, FSR 3's and the
 // ground truth's, and FSR 3's velocity copy before the water are not mirrored here), compiled to its expected table (passes, reads, targets, the jittered

@@ -98,7 +98,7 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 	// change reloads the page with `aa=`. It shows the running mode, the tier's default or the
 	// URL's, and the ground truth (URL only) is listed while it runs.
 	const antialiasingF = gui.addFolder( 'Antialiasing' );
-	const aaChoices: Record<string, AAMode> = { 'TAA': 'taa', 'FSR': 'fsr3', 'Off': 'off' };
+	const aaChoices: Record<string, AAMode> = { 'TAA': 'taa', 'Off': 'off' };
 	if ( AA_MODE === 'gt' ) aaChoices[ 'Ground truth' ] = 'gt';
 	antialiasingF.add( { mode: AA_MODE }, 'mode', aaChoices ).name( 'mode (reloads)' ).onFinishChange( ( mode: AAMode ) => {
 

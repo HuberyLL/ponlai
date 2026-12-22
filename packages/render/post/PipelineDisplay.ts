@@ -15,7 +15,7 @@ import { FSR } from './FSR.ts';
 import { PhysicalBloom } from './PhysicalBloom.ts';
 import { Metering } from './Metering.ts';
 import { purkinjeScale, purkinjeShift } from './Purkinje.ts';
-import { FSR3, FSR3_SPECIALISED, GROUND_TRUTH, TEMPORAL } from './Antialiasing.ts';
+import { FSR3, GROUND_TRUTH, TEMPORAL } from './Antialiasing.ts';
 import { onTaaCut } from './Motion.ts';
 import { preExposed, preExposure, sceneUnits } from './PreExposure.ts';
 import { onSceneCut } from './SceneEvents.ts';
@@ -234,19 +234,19 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 		p.compositeQuad = new THREE.QuadMesh( compositeMat );
 		p.compositeQuad.name = 'Post.Composite';
 		// Under the temporal modes what follows the composite reads the resolve's image instead: FSR's
-		// output (Fsr3Upscaler.ts: the game's TAA, or as AMD ships it) or the ground truth's
+		// output (Fsr3Upscaler.ts: the game's TAA) or the ground truth's
 		// (GroundTruth.ts), their passes declared after the composite pass on hdr.
 		const settingsOf = temporal ?? { ...QUALITY[ DEFAULT_QUALITY ].taa };
 		if ( FSR3 ) ( p as { fsr3: Fsr3Upscaler | null } ).fsr3 = new Fsr3Upscaler( renderer, g as unknown as FrameGraph<unknown>, {
 			hdr, surfaceDepth, velocity: velocity!, opaqueVelocity: p.resources.opaqueVelocity, linearDepth: p.resources.linearDepth, veilReactive, sceneColor, opaqueColor,
-		}, { settings: settingsOf, specialised: FSR3_SPECIALISED, exposure: exposureRead, debugView: DEV && settings.has( 'fsrDebug' ) } );
+		}, { settings: settingsOf, exposure: exposureRead, debugView: DEV && settings.has( 'fsrDebug' ) } );
 		if ( GROUND_TRUTH ) ( p as { groundTruth: GroundTruth | null } ).groundTruth = new GroundTruth( g as unknown as FrameGraph<unknown>, hdr, settingsOf );
 		// (with the uv rtt() gave its texture: a texture() without one transforms it)
 		tHdr = p.fsr3 ? p.fsr3.source( uv() ) : p.groundTruth ? p.groundTruth.source( uv() ) : texture( g.texture( hdr ), uv() );
 
 	}
-	// (FSR's output sharpened here when its RCAS moved into this pass: fsr3/Specialised.ts, Sharpening)
-	const hdrColor: V3 = p.fsr3?.postSharpening ? p.fsr3.sharpened() as unknown as V3 : tHdr ? tHdr.rgb : composited;
+	// (FSR's output is sharpened here, not in a pass of FSR's own: fsr3/Specialised.ts, Sharpening)
+	const hdrColor: V3 = p.fsr3 ? p.fsr3.sharpened() as unknown as V3 : tHdr ? tHdr.rgb : composited;
 	// the metering histograms of hdr (without the composite pass they are never taken, and the
 	// meter reads none) and the meter, from the sky's geometric-mean luminance (Exposure.ts; the
 	// log the dome's metering illuminance is made of, set by main.ts before the pipeline)

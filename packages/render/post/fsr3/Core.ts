@@ -83,13 +83,6 @@ export const ffxBitfieldInsertMask = ( src: N, ins: N, bits: number ): N => {
 
 };
 
-/** ffx_core_gpu_common.h: remaps a 64x1 index to 8x8 in quads (RCAS's swizzle). */
-export const ffxRemapForQuad = /*@__PURE__*/ Fn( ( [ a ]: N[] ) => {
-
-	return uvec2( ffxBitfieldExtract( a, 1, 3 ), ffxBitfieldInsertMask( ffxBitfieldExtract( a, 3, 3 ), a, 1 ) );
-
-} ).setLayout( { name: 'ffxRemapForQuad', type: 'uvec2', inputs: [ { name: 'a', type: 'uint' } ] } );
-
 /** ffx_core_gpu_common.h: remaps a 64x1 index to 8x8 for 2D reductions (SPD's swizzle). */
 export const ffxRemapForWaveReduction = /*@__PURE__*/ Fn( ( [ a ]: N[] ) => {
 

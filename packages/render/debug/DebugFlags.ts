@@ -23,12 +23,12 @@
 // (`wind`: the vegetation's materials, through WindMotion.ts, rebuild without the previous
 // sway, so a --toggle of it also times that sway).
 //
-// Under aa=fsr3: `fsrMipBias = false` holds the terrain's mip bias at none (post/fsr3/MipBias.ts,
+// Under aa=taa: `fsrMipBias = false` holds the terrain's mip bias at none (post/fsr3/MipBias.ts,
 // read every frame; on unless false); `fsrAutoReactive = true` builds and runs FSR's reactive-mask
 // generator (post/fsr3/Fsr3Upscaler.ts, read at load; off unless true); `fsrJitterSign` and
 // `fsrMotionScale` (numbers, 1 unless set) multiply the jitter offset and the motion vector scale
 // FSR is given, every frame (the conventions' checks: -1 tells FSR the wrong jitter sign).
-// Under aa=taa and aa=fsr3, `fsrSkip<Pass> = true` (the pass's graph name less `fsr3`, as
+// `fsrSkip<Pass> = true` (the pass's graph name less `fsr3`, as
 // `fsrSkipLumaInstability`) skips that FSR pass, read every frame: at load its outputs keep their
 // cleared 0s (an ablation's clip), and --toggle "s.flags.fsrSkipLumaInstability = on" times it.
 //

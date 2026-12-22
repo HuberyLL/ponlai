@@ -97,7 +97,7 @@ export type RenderScaleRule =
 	// change on a running page (assemble/SceneFrame.ts `setResolution`).
 	| { dynamic: { max: number; floorShare: number; step: number; rows: number; upscale: number; pinned: boolean } };
 
-/** The temporal modes' settings (`aa=taa`, `fsr3` and `gt`; post/fsr3/Fsr3Upscaler.ts,
+/** The temporal modes' settings (`aa=taa` and `gt`; post/fsr3/Fsr3Upscaler.ts,
  * post/GroundTruth.ts). */
 export interface TemporalSettings {
 	// the sea's glints' reactive weight (Water.ts): from 0 at `from` to `max` at `to` times the

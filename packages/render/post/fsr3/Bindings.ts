@@ -76,8 +76,7 @@ import { ownBinding } from '../../util/OwnBinding.ts';
 //   edge texel. Every `Store*` here skips texels outside its resource (render-max, half of it,
 //   upscale-max, a mip's size), and the loads whose coordinates can leave the resource
 //   (`LoadDilatedDepth`, `LoadDilatedMotionVector`, `LoadReconstructedPrevDepth`, reached from
-//   ComputeMotionDivergence's reprojected position, and `LoadRCAS_Input`, whose cross reads one
-//   texel past the image's edges) return 0 outside it. The other loads clamp
+//   ComputeMotionDivergence's reprojected position) return 0 outside it. The other loads clamp
 //   their coordinates to the live size first (`ClampLoad`, `ClampCoord`, `IsOnScreen`), except
 //   `LoadRwNewLocks`: it reads past NEW_LOCKS only in the last partial workgroup of an upscale
 //   size that is not a multiple of 8, where the store it feeds (`storeIf`) drops the texel.
@@ -526,11 +525,6 @@ export class Fsr3Bindings {
 	LoadLumaHistory( iPxPos: N ): N { return this.srvLoad( R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_LUMA_HISTORY, iPxPos ); }
 
 	SampleLumaHistory( fUV: N ): N { return this.srvSample( R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_LUMA_HISTORY, fUV ); }
-
-	/** ( RCAS reads one texel past the image's edges: 0 outside the resource, as a D3D load ) */
-	LoadRCAS_Input( iPxPos: N ): N { return this.srvLoadZeroOutside( R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_RCAS_INPUT, iPxPos ); }
-
-	SampleRCAS_Input( fUV: N ): N { return this.srvSample( R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_RCAS_INPUT, fUV ).rgb; }
 
 	StoreReprojectedHistory( iPxHistory: N, fHistory: N ): void {
 

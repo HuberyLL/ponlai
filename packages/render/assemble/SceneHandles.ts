@@ -283,7 +283,7 @@ export function exposeSceneHandles( render: RenderParts, shared: Shared, host: S
 			get converged() { return pipeline.resolver!.converged; },
 			restart: () => renderEvent( 'restart' ),
 		} : null,
-		// FSR 3 (post/fsr3/Fsr3Upscaler.ts, aa=taa and fsr3): its rest, live settings and diagnostics()
+		// FSR 3 (post/fsr3/Fsr3Upscaler.ts, aa=taa): its rest, live settings and diagnostics()
 		fsr3: pipeline.fsr3,
 		// the profiler's A/B (profile-frame --compare): while it keeps this page stopped for the other
 		// page's slices, the dynamic scale's clock stands still (DynamicResolution.ts `clock`), so its

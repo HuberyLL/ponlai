@@ -6,7 +6,7 @@
 // when one is built. The frame time itself is measured by tools/render/profile-frame.mjs.
 //
 // Usage:
-//   node tools/render/verify-first-use.mjs --url <base> [--quality ultra] [--aa taa,fsr3,off]
+//   node tools/render/verify-first-use.mjs --url <base> [--quality ultra] [--aa taa,off]
 //       [--q "extra&query"] [--steps rest,events,wind,idle,gui,camera,scale,resize,presets,pause]
 //       [--frames 20] [--out file.json] [--compare ref.json] [--strict] [--fresh]
 //   node tools/render/verify-first-use.mjs --url http://127.0.0.1:5191/ --aa taa,off --quality ultra,high,medium,low

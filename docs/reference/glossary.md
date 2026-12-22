@@ -122,8 +122,8 @@ Sward
   ([The island](../design/island.md#the-meadow)).
 
 Temporal modes
-: The anti-aliasing modes that resolve over frames: `taa`, `fsr3` and `gt` (the ground
-  truth, debug builds only), as opposed to `off` (`packages/render/post/Antialiasing.ts`).
+: The anti-aliasing modes that resolve over frames: `taa` and `gt` (the ground truth,
+  debug builds only), as opposed to `off` (`packages/render/post/Antialiasing.ts`).
 
 Test mode
 : A paused page rendered without anti-aliasing (`aa=off`), with every history-dependent effect

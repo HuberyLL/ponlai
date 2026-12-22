@@ -261,7 +261,7 @@ export function declarePasses( p: Pipeline ): void {
 		if ( hdr ) readHdr( b );
 		else compositeReads( b );
 		// (FSR's RCAS in this pass works on exposed colour)
-		if ( p.fsr3?.postSharpening ) readExposure( b );
+		if ( p.fsr3 ) readExposure( b );
 		b.readOptional( bloomResult );
 		sharp = b.write( sharp );
 		return { label: hdr ? 'sharp (composite + blooms)' : 'composite (air, fog, veil)', quad: sharpQuad };

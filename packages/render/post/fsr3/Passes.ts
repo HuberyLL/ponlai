@@ -11,8 +11,7 @@ import { ffxAsUInt32Cpu, type N } from './Core.ts';
 import {
 	FFX_FSR3UPSCALER_PASS_PREPARE_INPUTS, FFX_FSR3UPSCALER_PASS_LUMA_PYRAMID, FFX_FSR3UPSCALER_PASS_SHADING_CHANGE_PYRAMID,
 	FFX_FSR3UPSCALER_PASS_SHADING_CHANGE, FFX_FSR3UPSCALER_PASS_PREPARE_REACTIVITY, FFX_FSR3UPSCALER_PASS_LUMA_INSTABILITY,
-	FFX_FSR3UPSCALER_PASS_ACCUMULATE, FFX_FSR3UPSCALER_PASS_ACCUMULATE_SHARPEN, FFX_FSR3UPSCALER_PASS_RCAS,
-	FFX_FSR3UPSCALER_PASS_DEBUG_VIEW, FFX_FSR3UPSCALER_PASS_GENERATE_REACTIVE,
+	FFX_FSR3UPSCALER_PASS_ACCUMULATE, FFX_FSR3UPSCALER_PASS_DEBUG_VIEW, FFX_FSR3UPSCALER_PASS_GENERATE_REACTIVE,
 	getPassOptions, type Fsr3ClearJob,
 } from './Host.ts';
 import * as R from './Resources.ts';
@@ -26,18 +25,16 @@ import { iShadingChangeMipStart } from './Common.ts';
 import { PrepareReactivity } from './PrepareReactivity.ts';
 import { LumaInstability } from './LumaInstability.ts';
 import { AccumulatePixel } from './Accumulate.ts';
-import { RCAS } from './Rcas.ts';
 import { DebugView } from './DebugView.ts';
 import { GenerateReactive } from './AutogenReactive.ts';
-import type { Fsr3Specialisation } from './Specialised.ts';
+import { skyPassThrough, tiledReactivity } from './Specialised.ts';
 
 // FSR 3's pass entry points: one compute kernel per upstream pass, with its permutation.
 //
-// The pass entry points: one compute kernel per `*_pass.hlsl` with upstream's workgroup size
-// (8 x 8, SPD's 256 x 1, RCAS's 64 x 1) and the permutation upstream builds it with
-// (`getPipelinePermutationFlags`: HDR colour, low-resolution and jittered motion vectors, inverted
-// depth, sharpening for ACCUMULATE_SHARPEN, the reprojection's Lanczos type), the SPD tails as
-// kernels of their own, and kernels for upstream's clear jobs.
+// The pass entry points: one compute kernel per `*_pass.hlsl` with upstream's workgroup size (8 x
+// 8, SPD's 256 x 1) and the permutation upstream builds it with (`getPipelinePermutationFlags`: HDR
+// colour, low-resolution and jittered motion vectors, inverted depth, the reprojection's Lanczos
+// type), the SPD tails as kernels of their own, and kernels for upstream's clear jobs.
 //
 // How the integration dispatches them (three r187): `renderer.compute( kernel, [ x, y, 1 ] )` with
 // the workgroup counts of `getFixedDispatchSize` (from the context's max render and upscale sizes,
@@ -54,14 +51,15 @@ import type { Fsr3Specialisation } from './Specialised.ts';
 // Per frame, in order: `Host.ts` `Fsr3UpscalerContext.dispatch` -> `Bindings.setFrame( plan )` ->
 // the plan's clears (`clear( job )`) -> each job's kernel (`pass( id )`), the SPD tail
 // (`lumaPyramidTail`) right after the luminance pyramid when `plan.spdTail` (the shading-change
-// tail stores nothing, ShadingChangePyramid.ts: the integration skips it, Fsr3Upscaler.ts) -> RCAS when sharpening.
+// tail stores nothing, ShadingChangePyramid.ts: the integration skips it, Fsr3Upscaler.ts).
 //
-// A specialised build (Specialised.ts, this renderer's own, not upstream's) wraps or replaces passes' bodies.
-//
-// Differences from upstream: the early-outs above (upstream sizes its dispatches instead); the SPD
-// tails; the SPD_MIPS clear clears only the levels some pass reads (0..2 and 5); the clears are kernels (a WebGPU clear exists only for render attachments and buffers),
-// one per target, writing the values Host.ts lists; the Xbox variants (paired 16-bit
-// accumulation, wave32, scheduler hints) and the root signatures are not ported.
+// Differences from upstream: this renderer's own versions of the reactivity pass's neighbourhoods
+// and of the accumulation over the sky, and no ACCUMULATE_SHARPEN nor RCAS kernel, the post chain
+// sharpening instead (Specialised.ts); the early-outs above (upstream sizes its dispatches
+// instead); the SPD tails; the SPD_MIPS clear clears only the levels some pass reads (0..2 and 5);
+// the clears are kernels (a WebGPU clear exists only for render attachments and buffers), one per
+// target, writing the values Host.ts lists; the Xbox variants (paired 16-bit accumulation, wave32,
+// scheduler hints) and the root signatures are not ported.
 
 // SPD_MIPS's levels some pass reads: the shading change's ( iShadingChangeMipStart ..
 // s_MipLevelsToUse - 1 ) and the luminance pyramid tail's 5
@@ -80,10 +78,10 @@ export interface Fsr3PassKernels {
 
 type Size = { width: number, height: number };
 
-/** Builds the pass and clear kernels of a context on its bindings. `useLut` picks the Lanczos LUT
- * for the history reprojection (upstream's choice on AMD hardware; Host.ts). `specialised`: this
- * renderer's replacements around passes' bodies (Specialised.ts; not upstream's). */
-export function createPassKernels( b: Fsr3Bindings, maxRenderSize: Size, maxUpscaleSize: Size, useLut = false, specialised: Fsr3Specialisation = {} ): Fsr3PassKernels {
+/** Builds the pass and clear kernels of a context on its bindings. `sampleColor` samples the input
+ * colour at a render uv (Specialised.ts `skyPassThrough`). `useLut` picks the Lanczos LUT for the
+ * history reprojection (upstream's choice on AMD hardware; Host.ts). */
+export function createPassKernels( b: Fsr3Bindings, maxRenderSize: Size, maxUpscaleSize: Size, sampleColor: ( uv: N ) => N, useLut = false ): Fsr3PassKernels {
 
 	const flags = b.flags;
 	const kernels = new Map<number, THREE.ComputeNode>();
@@ -98,14 +96,12 @@ export function createPassKernels( b: Fsr3Bindings, maxRenderSize: Size, maxUpsc
 	const half: [ number, number, number ] = [ groups( Math.trunc( Math.fround( maxRenderSize.width * 0.5 ) ), 8 ), groups( Math.trunc( Math.fround( maxRenderSize.height * 0.5 ) ), 8 ), 1 ];
 	const spdSetup = ffxSpdSetup( [ 0, 0, maxRenderSize.width, maxRenderSize.height ] );
 	const spd: [ number, number, number ] = [ spdSetup.dispatchThreadGroupCountXY[ 0 ], spdSetup.dispatchThreadGroupCountXY[ 1 ], 1 ];
-	const rcas: [ number, number, number ] = [ groups( maxUpscaleSize.width, 16 ), groups( maxUpscaleSize.height, 16 ), 1 ];
 
 	// upstream's workgroup counts for this frame, from the live sizes
 	const srcGroups = () => ivec2( b.RenderSize() ).add( 7 ).div( 8 );
 	const dstGroups = () => ivec2( b.UpscaleSize() ).add( 7 ).div( 8 );
 	const shadingChangeGroups = () => ivec2( vec2( b.RenderSize() ).mul( 0.5 ) ).add( 7 ).div( 8 );
 	const spdGroups = () => ivec2( uvec2( b.SPD_RenderSize() ).sub( 1 ).div( 64 ).add( 1 ).sub( b.WorkGroupOffset() ) );
-	const rcasGroups = () => ivec2( b.UpscaleSize() ).add( 15 ).div( 16 );
 
 	const skipWorkgroupsOutside = ( count: N ) => {
 
@@ -158,8 +154,7 @@ export function createPassKernels( b: Fsr3Bindings, maxRenderSize: Size, maxUpsc
 			case FFX_FSR3UPSCALER_PASS_PREPARE_REACTIVITY: return kernel( 'PrepareReactivity', [ 8, 8 ], src, () => {
 
 				skipWorkgroupsOutside( srcGroups() );
-				const around = specialised.reactivityNeighbourhood?.( b );
-				PrepareReactivity( b, ivec2( globalId.xy ), around );
+				PrepareReactivity( b, ivec2( globalId.xy ), tiledReactivity( b ) );
 
 			} );
 			case FFX_FSR3UPSCALER_PASS_LUMA_INSTABILITY: return kernel( 'LumaInstability', [ 8, 8 ], src, () => {
@@ -168,20 +163,11 @@ export function createPassKernels( b: Fsr3Bindings, maxRenderSize: Size, maxUpsc
 				LumaInstability( b, ivec2( globalId.xy ) );
 
 			} );
-			case FFX_FSR3UPSCALER_PASS_ACCUMULATE:
-			case FFX_FSR3UPSCALER_PASS_ACCUMULATE_SHARPEN: return kernel( passId === FFX_FSR3UPSCALER_PASS_ACCUMULATE ? 'Accumulate' : 'AccumulateSharpen', [ 8, 8 ], dst, () => {
+			case FFX_FSR3UPSCALER_PASS_ACCUMULATE: return kernel( 'Accumulate', [ 8, 8 ], dst, () => {
 
 				skipWorkgroupsOutside( dstGroups() );
 				const iPxHrPos = ivec2( globalId.xy );
-				const accumulate = () => AccumulatePixel( b, o, iPxHrPos );
-				if ( specialised.accumulate ) specialised.accumulate( b, iPxHrPos, accumulate );
-				else accumulate();
-
-			} );
-			case FFX_FSR3UPSCALER_PASS_RCAS: return kernel( 'RCAS', [ 64 ], rcas, () => {
-
-				skipWorkgroupsOutside( rcasGroups() );
-				RCAS( b, localId, workgroupId );
+				skyPassThrough( b, iPxHrPos, sampleColor, () => AccumulatePixel( b, o, iPxHrPos ) );
 
 			} );
 			case FFX_FSR3UPSCALER_PASS_DEBUG_VIEW: return kernel( 'DebugView', [ 8, 8 ], dst, () => {
