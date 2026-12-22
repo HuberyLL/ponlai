@@ -5,14 +5,9 @@ import type { PileState } from '../types.ts';
 
 // Putting down and picking up: `put` at the ground, wherever one stands, and `take` at a pile.
 //
-// Putting things down and picking them up again, as a chest's `put` and `take` (chest.ts) on the
-// ground (piles.ts):
-//
-// - `put` ( { item, count = 1 } ) at the ground (content/sleep.ts: every islander stands at it),
-//   instant: what the islander carries falls at its feet, and what that cell cannot take on the
-//   nearest cells that can, so it always succeeds for what the bag holds.
-// - `take` ( { item, count = 1 } ) at a pile, instant: refused whole when the pile holds fewer, or
-//   when the islander cannot carry them all (items.ts, the load limit). A pile taken empty is gone.
+// As a chest's `put` and `take` (chest.ts) on the ground (piles.ts). What the cell at the feet
+// cannot take falls on the nearest cells that can, so `put` always succeeds for what the bag holds;
+// a `take` that does not fit is refused whole.
 
 register( { options: [
 	{ id: 'put', at: 'ground', motion: 'crouch', make: () => ( {

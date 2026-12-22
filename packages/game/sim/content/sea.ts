@@ -8,16 +8,15 @@ import type { Villager } from '../types.ts';
 
 // The sea, as a place to walk down to: the beaches along the water, all of them one place.
 //
-// The sea's edge is one place by the id `sea`, wherever it is reached, which shows nothing: an
-// islander goes down to it (actions.ts `approach`) from anywhere on the island. What it offers is
-// the options registered at `sea`; there are none.
+// It shows nothing, and offers the options registered at `sea`; there are none. Where it is follows
+// from the ground alone. Walkable ground ends in front of the water, on a beach low (WorldShapes.ts
+// `walkableAt`) and on a cliff or a bank high up; the edge is the band of ground within a walk of
+// BAND from a low end, so the top of a steep bank above a beach is no part of it, however near. A
+// lagoon's beach is one like any other. An island with no beach has no low end, and there it is the
+// band along the high one.
 //
-// Where it is follows from the ground alone. Walkable ground ends in front of the water, on a beach
-// low (WorldShapes.ts `walkableAt`) and on a cliff or a bank high up; the edge is the band of ground
-// within a walk of BAND from a low end, so the top of a steep bank above a beach is no part of it,
-// however near. A lagoon's beach is one like any other. An island with no beach has no low end, and
-// there it is the band along the high one. An islander goes down to what it has seen of it
-// (known.ts), and has it for a place to go to once it has seen any.
+// An islander goes down to what it has seen of it (known.ts), and has it for a place to go to once
+// it has seen any.
 
 export const SEA = 'sea';
 /** walkable ground that ends below this height (m) ends at a beach's water */

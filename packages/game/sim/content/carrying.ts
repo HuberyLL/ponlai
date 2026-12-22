@@ -17,16 +17,13 @@ export const GROUND = 'ground';
  * to a tenth */
 export const MARGIN = 0.1;
 
-/** How many of an item the islander knows it carries. */
 export const carried = ( p: Perception, item: string ): number => p.body.bag[ item ] ?? 0;
 
-/** How many more of an item fit with what the islander carries. */
+/** As the islander knows it. */
 export const roomFor = ( p: Perception, item: string ): number => Math.max( 0, Math.floor( ( p.body.loadLimit - p.body.load - MARGIN ) / weightOfKind( item ) ) );
 
-/** Whether one more of an item does. */
 export const fits = ( p: Perception, item: string ): boolean => roomFor( p, item ) > 0;
 
-/** Whether an islander stands at a place. */
 export function at( sim: Sim, body: Villager, place: string ): boolean {
 
 	return placeById( sim, body, place )?.reaches( sim.grid.indexAt( body.pos.x, body.pos.z ) ) ?? false;
@@ -35,16 +32,15 @@ export function at( sim: Sim, body: Villager, place: string ): boolean {
 
 export const go = ( place: string ): ActionCall => ( { tool: 'go', args: { place } } );
 
-/** An option at a place. */
 export const doAt = ( action: string, place: string, more: { item?: string; count?: number } = {} ): ActionCall => ( { tool: 'do', args: { action, place, ...more } } );
 
 export const failed = ( reason: string ): ActivityStep => ( { end: 'failed', reason } );
 export const DONE: ActivityStep = { end: 'done' };
 
-/** How many more of an item the bag takes. */
+/** How many more of an item the bag takes, in truth. */
 export const spare = ( sim: Sim, body: Villager, item: string ): number => Math.max( 0, Math.floor( room( bagOf( sim, body ) ) / weightOfKind( item ) ) );
 
-/** How many more of an item another islander's bag takes (none for one not on the island). */
+/** None for one not on the island. */
 export function spareOf( sim: Sim, who: string, item: string ): number {
 
 	const v = sim.villager( who );
