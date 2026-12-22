@@ -1,9 +1,9 @@
 import type { Bounds } from '../../render/data.ts';
 import type { ThingSites } from '../things/Placed.ts';
 import { withGroves } from '../things/bamboo/Groves.ts';
+import { outcropResource, placeOutcrops, type Outcrop } from '../things/outcrop/Place.ts';
 import { plantLand } from './IslandPlants.ts';
 import { LAND, type LandLattice } from './LandLattice.ts';
-import { placeOutcrops, type Outcrop } from './Outcrops.ts';
 import { withPlants } from './PlantSwitch.ts';
 import { rosterOf, type Resource } from './Resources.ts';
 import { landRimDistance } from './RimGround.ts';
@@ -27,14 +27,14 @@ import { buildFootprint, coastGround, groundDistance, landHeight, walkableAt, IS
 //   (`walkableAt`), the game's ground grid's own (game/sim/grid.ts).
 // - The lattices run over the box of the chunks that may hold the island (those within
 //   ISLAND_REACH and a land cell of the land's box).
-// - After every plant, the stone outcrops (Outcrops.ts `placeOutcrops`), which keep clear of the
+// - After every plant, the stone outcrops (things/outcrop/Place.ts), which keep clear of the
 //   plants and move none of them.
 // - The feet stand on the land's height here; the page seats them on its own height map
 //   (IslandPlants.ts `plantIsland`).
 // - Its options (`PlantOptions`) are the page's: `plants=off` (no plant and no outcrop) and the
 //   groves' look (`bamboo=`), set for the placement alone.
 // - The roster (`resources`) is what of it the game's rules may take, listed from these lists
-//   (Resources.ts `rosterOf`, whose header maps the draw lists to it), so the page and the headless
+//   (Resources.ts, whose header maps the draw lists to it), so the page and the headless
 //   game read the same one from the land's record.
 // Plain numbers and no three.js.
 
@@ -79,7 +79,7 @@ export function placeOnLand( land: LandLattice, grids: WorldGrids, { plants = tr
 			},
 		} );
 		const outcrops = placeOutcrops( { land, fp, terrain: g, rim, height, box, plants: placed } );
-		return { plants: placed, outcrops, resources: rosterOf( placed, outcrops ) };
+		return { plants: placed, outcrops, resources: [ ...rosterOf( placed ), ...outcrops.map( outcropResource ) ] };
 
 	} ) );
 

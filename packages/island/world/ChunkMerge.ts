@@ -44,9 +44,10 @@ import type { WorldSize } from './IslandShape.ts';
 import type { Bounds, ShoreField } from '../../render/data.ts';
 import { submergedIndex, SEA_LEVEL } from './ChunkDerived.ts';
 import { mergeProbes } from './AmbientProbes.ts';
-import type { IslandChunk, MeshData, Rock, WorldData } from './types.ts';
+import { mergeMeshes } from './SurfaceNets.ts';
+import type { IslandChunk, Rock, WorldData } from './types.ts';
 import type { LandPlacement } from './LandPlacement.ts';
-import type { OutcropMeshes } from './OutcropMesh.ts';
+import type { OutcropMeshes } from '../things/outcrop/Mesh.ts';
 
 // The world fields' cells (m): the shore's distance, the floor's height and the floor's beds.
 export const SHORE_CELL = 0.125, FLOOR_CELL = 0.25, BED_CELL = 0.5, SURFACE_CELL = 0.25;
@@ -81,7 +82,7 @@ export interface LandData {
 	walk: Float64Array;
 	// what stands on the land, placed from it alone (LandPlacement.ts)
 	placed: LandPlacement;
-	// the outcrops' stones as meshes, each with its range of indices (OutcropMesh.ts)
+	// the outcrops' stones as meshes, each with its range of indices (things/outcrop/Mesh.ts)
 	outcrops: OutcropMeshes;
 }
 
@@ -289,32 +290,6 @@ function joinSubsets( parts: Subset[] ): Uint32Array | null {
 
 		for ( const v of subset ?? index ) out[ k ++ ] = v + offset;
 		offset += vertices;
-
-	}
-	return out;
-
-}
-
-// Meshes concatenated in order, one index space (the stones: they carry no cliff detail).
-function mergeMeshes( parts: MeshData[] ): MeshData {
-
-	let nv = 0, ni = 0;
-	for ( const p of parts ) { nv += p.positions.length / 3; ni += p.indices.length; }
-	const out: MeshData = {
-		positions: new Float32Array( nv * 3 ), normals: new Float32Array( nv * 3 ), ao: new Float32Array( nv ),
-		tint: new Float32Array( nv ), curv: new Float32Array( nv ), indices: new Uint32Array( ni ),
-	};
-	let ov = 0, oi = 0;
-	for ( const p of parts ) {
-
-		out.positions.set( p.positions, ov * 3 );
-		out.normals.set( p.normals, ov * 3 );
-		out.ao.set( p.ao, ov );
-		out.tint.set( p.tint, ov );
-		out.curv.set( p.curv, ov );
-		for ( let k = 0; k < p.indices.length; k ++ ) out.indices[ oi + k ] = p.indices[ k ] + ov;
-		ov += p.positions.length / 3;
-		oi += p.indices.length;
 
 	}
 	return out;

@@ -41,9 +41,7 @@ import { setSoilGroves, setSoilLevels, setSoilShore } from './materials/Soil.ts'
 import type { LandOptions } from './world/WorldStart.ts';
 import type { WorldSize } from './world/IslandShape.ts';
 import { buildWorldMeshes } from './world/World.ts';
-import { makeTerrainMaterial } from './materials/TerrainMaterial.ts';
-import { outcropClearing } from './world/Outcrops.ts';
-import { outcropView, plantView, readAmounts, resourceView, type OutcropView, type ResourceView } from './world/ResourceView.ts';
+import { plantView, readAmounts, resourceView, type ResourceView } from './world/ResourceView.ts';
 import type { WorldData } from './world/types.ts';
 import { WorldFields } from './world/WorldFields.ts';
 import { worldProgress, landFraming, plantsOn } from './world/WorldStart.ts';
@@ -67,6 +65,8 @@ import { DRAWN, type BuiltThing, type DrawnThing } from './things/Drawn.ts';
 import type { ThingFoot, ThingSites } from './things/Placed.ts';
 import { loadBambooLook, setGroveLand } from './things/bamboo/Groves.ts';
 import { looseLeaf } from './things/bamboo/Materials.ts';
+import { outcropClearing } from './things/outcrop/Clearing.ts';
+import { outcropDrawn, type OutcropView } from './things/outcrop/Draw.ts';
 import { setPlants } from './world/PlantSwitch.ts';
 import { loadVillager, type Villagers } from './characters/Villagers.ts';
 import { Trample } from './world/Trample.ts';
@@ -132,7 +132,7 @@ export interface IslandParts {
 	 * tuning on an open page: tools/kit/look.mjs). For an edit of its materials: what was read from
 	 * its shape as it was placed (the sun's caster box, the rain's bake) stays, and so do the old
 	 * one's buffers, until the page is loaded again. */
-	rebuildThing: ( thing: DrawnThing<ThingFoot> ) => void;
+	rebuildThing: ( thing: DrawnThing<ThingFoot> | typeof outcropDrawn ) => void;
 	/** the plant bed, on a page with `plantBed` (world/PlantBed.ts) */
 	plantBed: PlantBed | null;
 	/** the test hamlet, on a page with `hamlet` (world/HamletPlan.ts) */
@@ -160,9 +160,7 @@ interface StageParts {
 	t0: number;
 	/** the box of everything that casts into the sun's map (`setSunCasters`, `holdOpaque`) */
 	sunCasters: THREE.Box3;
-	/** the outcrops' stones (world/ResourceView.ts), one mesh */
-	outcrops: THREE.Mesh;
-	outcropView: OutcropView;
+	outcrops: OutcropView;
 }
 
 /** The island's parts as its own stages see them. */
@@ -393,12 +391,8 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	const world = buildWorldMeshes( data, textures, shared, waveMaps, fields, reefMap );
 	island.world = world;
 	scene.add( world.group );
-	// The stone outcrops (world/ResourceView.ts): the cliff's rock, dry, out of the world's group (its
-	// one-time bakes: a gathered stone leaves nothing behind), each stone hidden as the game's rules
-	// take it (the island's resources, with the plants: `createVegetation`)
-	const outcrops = outcropView( data.placed.outcrops, data.outcrops, makeTerrainMaterial( 'cliff', textures, shared, waveMaps, fields.shore, { vegetation: false, dry: true, skin: true } ) );
-	staged( island ).outcropView = outcrops;
-	staged( island ).outcrops = outcrops.mesh;
+	// The stone outcrops (things/outcrop/), out of the world's group and its one-time bakes
+	const outcrops = staged( island ).outcrops = outcropDrawn.build( data.placed.outcrops, data.outcrops, { textures, shared, waveMaps, fields } );
 	scene.add( outcrops.mesh );
 	// The sea's life is laid out from one reading of its habitat (life/SeaHabitat.ts): the land's
 	// fields, the floor's zones and the reef's bodies.
@@ -490,10 +484,10 @@ export function createWorldViews( render: RenderParts, island: IslandParts ) {
 export function createVegetation( render: RenderParts, island: IslandParts, { framing }: { framing: IslandFraming } ) {
 
 	const { mark, setStatus, renderer, sunShadow } = render;
-	const { controls, data, world } = island;
+	const { controls, data, world, textures, fields } = island;
+	const { outcrops } = staged( island );
 	const { frameLand } = framing;
 	island.compileDraws = compileDraws;
-	// (the meadow worn round the stone outcrops: world/Outcrops.ts `outcropClearing`)
 	const grass = buildGrass( plantGrass( data.vegetation, data.rimGround, surfaceHeights( data ), bankShares( data ), outcropClearing( data.placed.outcrops ) ), shared );
 	island.grass = grass;
 	// the tier's `grassDensity` on the running page: the meadow's blades generated again on their
@@ -579,8 +573,17 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	// (the prepasses follow what is under a kind's root, so the roots stay and what they hold is changed)
 	island.rebuildThing = ( thing ) => {
 
-		const { name } = thing.placed, { kinds } = thing.build( thingSites[ name ]!, { shared, renderer } );
-		things[ name ]!.kinds.forEach( ( { root }, k ) => root.clear().add( ...kinds[ k ].root.children ) );
+		if ( 'placed' in thing ) {
+
+			const { name } = thing.placed, { kinds } = thing.build( thingSites[ name ]!, { shared, renderer } );
+			things[ name ]!.kinds.forEach( ( { root }, k ) => root.clear().add( ...kinds[ k ].root.children ) );
+
+		} else {
+
+			outcrops.mesh.material = thing.material( { textures, shared, waveMaps: render.waveMaps, fields } );
+			sunShadow.castFrontFaces( outcrops.mesh );
+
+		}
 		render.invalidateSunShadow();
 
 	};
@@ -592,7 +595,7 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	// the rain's collision map (which the haze's cover reads) drawn again after a change (the map
 	// once the load has baked it, below); the load's amounts are the `amounts` option's (a debug
 	// load: the game shows its own once it has begun)
-	island.resources = resourceView( staged( island ).outcropView, plantView(
+	island.resources = resourceView( outcrops, plantView(
 		DRAWN.filter( ( { placed } ) => placed.resource ).map( ( { placed } ) => ( { thing: placed, plants: things[ placed.name ]!.plants } ) ),
 	), () => {
 
@@ -622,8 +625,7 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	// every kind is registered: the render pipeline places them in the scene and its prepasses,
 	// with the island, its stones and floor, the outcrops (and the crabs) as the ground, and the
 	// registry takes no more
-	const { outcrops } = staged( island );
-	placeVegetation( render, vegetation, { ground: island.crabs ? [ world.group, outcrops, island.crabs.group ] : [ world.group, outcrops ] } );
+	placeVegetation( render, vegetation, { ground: island.crabs ? [ world.group, outcrops.mesh, island.crabs.group ] : [ world.group, outcrops.mesh ] } );
 	// Everything that casts into the sun's map: the figures cast through their own map, and the sea
 	// floor's stones only into the refracted one. The game's props grow it (`holdOpaque`).
 	const sunCasters = new THREE.Box3();
@@ -635,14 +637,14 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	const bambooBox = new THREE.Box3();
 	for ( const { root } of things.bamboo!.kinds ) bambooBox.expandByObject( root );
 	heldOpaque.push( bambooBox.expandByScalar( 0.6 ), new THREE.Box3().setFromObject( yunpeng.root ) );
-	vegetationCasters( vegetation, { ground: [ world.group, outcrops ], box: sunCasters } );
+	vegetationCasters( vegetation, { ground: [ world.group, outcrops.mesh ], box: sunCasters } );
 	for ( const box of heldOpaque ) sunCasters.union( box );
 	// (the island parts' caster columns come with the chunks, World.ts)
 	sunShadow.setCasters( sunCasters, world.columns );
 	// the island's terrain and the outcrops' stones are closed solids: they cast their front faces
 	// (SunShadow)
 	sunShadow.castFrontFaces( world.group );
-	sunShadow.castFrontFaces( outcrops );
+	sunShadow.castFrontFaces( outcrops.mesh );
 	// the camera grabs the island's ground (the chunks' grids, World.ts) and keeps its pivot over the land
 	// and the shallows round it (their hull, from the floor's height field)
 	controls.setIsland( world.grounds, shallowsOutline( island.data.seabedField, island.outline ) );

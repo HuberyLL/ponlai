@@ -93,7 +93,7 @@ import {
 	ISLAND_BOTTOM, ISLAND_PEAK, ISLAND_REACH, LAND_REACH, ROCK_BAND, type Footprint, type WorldGrids,
 } from './WorldShapes.ts';
 import type { Bounds, CasterColumns } from '../../render/data.ts';
-import { surfaceNets } from './SurfaceNets.ts';
+import { mergeMeshes, surfaceNets } from './SurfaceNets.ts';
 import { groundMesh, wallOverGround } from './GroundMesh.ts';
 import { compactMesh, simplifyIslandMesh } from './IslandSimplify.ts';
 import { makeRockSDF, placeStones } from './Stones.ts';
@@ -751,30 +751,6 @@ function shoreTile( sdf: SDF, fp: Footprint, box: Bounds ): Float32Array {
 
 	}
 	return out;
-
-}
-
-// Meshes merged in order, one index space.
-function mergeMeshes( parts: MeshData[] ): MeshData {
-
-	let nv = 0, ni = 0;
-	for ( const p of parts ) { nv += p.positions.length / 3; ni += p.indices.length; }
-	const positions = new Float32Array( nv * 3 ), normals = new Float32Array( nv * 3 ), ao = new Float32Array( nv );
-	const tint = new Float32Array( nv ), curv = new Float32Array( nv ), indices = new Uint32Array( ni );
-	let ov = 0, oi = 0;
-	for ( const p of parts ) {
-
-		positions.set( p.positions, ov * 3 );
-		normals.set( p.normals, ov * 3 );
-		ao.set( p.ao, ov );
-		tint.set( p.tint, ov );
-		curv.set( p.curv, ov );
-		for ( let k = 0; k < p.indices.length; k ++ ) indices[ oi + k ] = p.indices[ k ] + ov;
-		ov += p.positions.length / 3;
-		oi += p.indices.length;
-
-	}
-	return { positions, normals, ao, tint, curv, indices };
 
 }
 

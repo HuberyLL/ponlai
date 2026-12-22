@@ -184,7 +184,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/util/` | Deterministic noise, and work split into small steps. |
 | `packages/island/` | The island's stages, entry points and its part of the quality tiers. |
 | `packages/island/world/` | The land's generator (shape, coast, height map, playability checks), what stands on the land and the list of its resources, the world generated from the land in chunks, and its kinds. |
-| `packages/island/things/` | The things that stand on the island, a folder each, the arrangements of several of them, and the lists that place and draw them in order. |
+| `packages/island/things/` | The things that stand on the island and the stone outcrops, a folder each, the arrangements of several things, and the lists that place and draw them in order. |
 | `packages/island/materials/` | The island's terrain, sea floor and meadow materials. |
 | `packages/island/camera/` | The island camera and the free camera. |
 | `packages/island/characters/` | The islanders' figures, appearance and ages. |

@@ -459,3 +459,29 @@ export function meanCurvature( positions: Float32Array, normals: Float32Array, i
 	return out;
 
 }
+
+/** Meshes joined in order, one index space, without the cliff's detail. */
+export function mergeMeshes( parts: MeshData[] ): MeshData {
+
+	let nv = 0, ni = 0;
+	for ( const p of parts ) { nv += p.positions.length / 3; ni += p.indices.length; }
+	const out: MeshData = {
+		positions: new Float32Array( nv * 3 ), normals: new Float32Array( nv * 3 ), ao: new Float32Array( nv ),
+		tint: new Float32Array( nv ), curv: new Float32Array( nv ), indices: new Uint32Array( ni ),
+	};
+	let ov = 0, oi = 0;
+	for ( const p of parts ) {
+
+		out.positions.set( p.positions, ov * 3 );
+		out.normals.set( p.normals, ov * 3 );
+		out.ao.set( p.ao, ov );
+		out.tint.set( p.tint, ov );
+		out.curv.set( p.curv, ov );
+		for ( let k = 0; k < p.indices.length; k ++ ) out.indices[ oi + k ] = p.indices[ k ] + ov;
+		ov += p.positions.length / 3;
+		oi += p.indices.length;
+
+	}
+	return out;
+
+}

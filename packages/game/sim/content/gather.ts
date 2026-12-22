@@ -8,7 +8,7 @@ import { SECONDS_PER_GAME_DAY } from '../types.ts';
 // - stone: about 22 cm across (some 3.8 litres of rock at 2.65 t/m3), a hearth's or a wall's stone
 //   lifted with two hands. Only an outcrop's pieces are taken (parts of at most one unit: `most`
 //   1): its blocks stay, for a tool later. The island lays pieces 0.25 to 0.5 m across and 0.4 to
-//   0.75 of that thick (world/Outcrops.ts), so a piece of the mean size is about 0.011 m3, some 28
+//   0.75 of that thick (the island's things/outcrop/Place.ts), so a piece of the mean size is about 0.011 m3, some 28
 //   kg of rock, taken as three such stones.
 // - branch: a dry fallen branch about 1.5 m long and 4 cm thick (1.9 litres of dry wood at about
 //   500 kg/m3). A shrub of a metre or two drops and holds half a dozen dead sticks.

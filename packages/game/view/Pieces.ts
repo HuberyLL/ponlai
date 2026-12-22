@@ -47,8 +47,8 @@ const place = ( o: HeapAt, u: number, v: number ): [ number, number ] => {
 // the outcrops' rock, between its dark and its pale grey
 export const ROCK: RGB = [ 0.085, 0.088, 0.083 ];
 // unit sized (centred, a unit across and a unit high): loose pieces of an outcrop
-// (island/world/LooseStone.ts) at a middling piece's size and thickness, meshed as finely, once
-// laid at its size, as the smallest pieces by their outcrops (OutcropMesh.ts: 3 cm cells), so a
+// (island/things/outcrop/Mesh.ts) at a middling piece's size and thickness, meshed as finely, once
+// laid at its size, as the smallest pieces by their outcrops (3 cm cells), so a
 // stone gathered looks in its heap as it lay by its outcrop
 export const ROCKS = [ 1, 2, 3, 4 ].map( ( k ) => {
 

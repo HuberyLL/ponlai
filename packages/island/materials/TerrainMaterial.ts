@@ -86,7 +86,8 @@ type F = THREE.Node<'float'>;
 const SUBMERGED_ROCK = 0.94;
 // The stone the rim's turf leaves open on the lip's bevel is darkened by LIP_SKIN (linear
 // multiplier) on its upward faces.
-const LIP_SKIN = [ 0.5, 0.52, 0.5 ], LIP_LEDGE = 1.2, RIM_SOIL_TONE = 0.6;
+export const LIP_SKIN = [ 0.5, 0.52, 0.5 ] as const;
+const LIP_LEDGE = 1.2, RIM_SOIL_TONE = 0.6;
 // The meadow's ground. Between the blades, near and far alike, the meadow scan's soil (below): brown
 // earth seen through the gaps in the sward, at every distance, so the meadow's colour is its
 // blades' over its soil.
@@ -229,7 +230,7 @@ interface Ctx {
 	meadowRun?: THREE.Node<'vec2'> | null;
 	reefMap?: ReefMapNodes;
 	dry?: boolean;
-	skin?: boolean;
+	skin?: StoneSkin;
 }
 // hex: hex-tiled stone and height-blended layers (the default; the URL option `terrainHex=0`
 // builds the plain tiling with smooth masks, as before)
@@ -240,10 +241,10 @@ interface TerrainOptions {
 	// for ground the water never reaches (world/World.ts): the underwater light leaves its water
 	// out (lighting/Underwater.ts `dry`), and the refracted sun's map neither shades it nor takes it
 	dry?: boolean;
-	// for stone that lies out on the land (world/ResourceView.ts, the outcrops): its upward faces
-	// carry the lip's weathering skin (LIP_SKIN), as the cliff's old top does
-	skin?: boolean;
+	skin?: StoneSkin;
 }
+/** What a stone's colour is multiplied by, given its relief (0..1) and how far its face looks up. */
+export type StoneSkin = ( relief: F, up: F ) => V3;
 
 function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGroundXform, hex, meadowRun, skin }: Ctx ) {
 
@@ -556,9 +557,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 			rock.mulAssign( mix( vec3( 1 ), vec3( ...LIP_SKIN ).mul( mix( float( 0.85 ), float( 1.1 ), hRock ) ), max( rimBlend, ledge ).mul( smoothstep( 0.3, 0.75, n0.y ) ) ) );
 
 		}
-		// Stone out on the land (`skin`: the outcrops) has weathered as long as the cliff's old top:
-		// its upward faces carry the same skin, without which the noon sun drew them pale.
-		if ( skin ) rock.mulAssign( mix( vec3( 1 ), vec3( ...LIP_SKIN ).mul( mix( float( 0.85 ), float( 1.1 ), hRock ) ), smoothstep( 0.1, 0.6, n0.y ) ) );
+		if ( skin ) rock.mulAssign( skin( hRock, n0.y ) );
 		// the sea's level at the point, with a slow wobble
 		const wl = shared.waterLevel.add( sin( shared.time.mul( 0.9 ).add( p.x.mul( 0.4 ) ).add( p.z.mul( 0.3 ) ) ).mul( 0.08 ) ).toVar();
 		const stoneRough = clamp( ( Fc ? Fc.b : rX.mul( ws.x ).add( rY.mul( ws.y ) ).add( rZ.mul( ws.z ) ) ).mul( 0.34 ).add( 0.62 ), 0.8, 0.98 ).toVar();
@@ -1020,7 +1019,7 @@ class TurfLightingModel extends UnderwaterLightingModel {
 
 type TerrainVariant = ( hex: boolean, from?: THREE.NodeMaterial ) => THREE.MeshStandardNodeMaterial;
 
-export function makeTerrainMaterial( kind: 'cliff' | 'seabed', tex: GroundTextures, shared: Shared, waveMaps: WaveMaps, shore: FieldTexture, { topY = 3.1, vegetation = true, rimGround, rimGroundXform, hex, reefMap, dry = false, skin = false }: TerrainOptions = {} ): THREE.MeshStandardNodeMaterial {
+export function makeTerrainMaterial( kind: 'cliff' | 'seabed', tex: GroundTextures, shared: Shared, waveMaps: WaveMaps, shore: FieldTexture, { topY = 3.1, vegetation = true, rimGround, rimGroundXform, hex, reefMap, dry = false, skin }: TerrainOptions = {} ): THREE.MeshStandardNodeMaterial {
 
 	const topYU = uniform( topY );
 	const ctx: Omit<Ctx, 'hex'> = { tex, shared, topY: topYU, vegetation, shore, rimGround, rimGroundXform: rimGroundXform ? uniform( rimGroundXform ) : undefined, reefMap, dry, skin };

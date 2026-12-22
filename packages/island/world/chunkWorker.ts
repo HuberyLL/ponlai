@@ -9,7 +9,7 @@
 //   record holds (IslandRecord.ts; WorldLand.ts `recordedLand`), the world's grids
 //   (the terrain's rasters, the far floor's grid) and what stands on the land by the page's plant
 //   options (LandPlacement.ts: the culms, the island's plants and the stone outcrops, and the
-//   outcrops' meshes: OutcropMesh.ts), with what the main thread needs
+//   outcrops' meshes: things/outcrop/Mesh.ts), with what the main thread needs
 //   before any chunk arrives (ChunkMerge.ts `LandData`: the chunks, the far floor, the floor's
 //   fields over the fields' bounds, the walking loop). Cached under its own key, which holds those
 //   options.
@@ -39,7 +39,7 @@ import { simplifierReady } from './IslandSimplify.ts';
 import { LAND_N, LandLattice } from './LandLattice.ts';
 import { buildFarFloor, floorCells } from './SeabedTile.ts';
 import { farHeight, openSeaBeds } from './Bathymetry.ts';
-import { meshOutcrops } from './OutcropMesh.ts';
+import { meshOutcrops } from '../things/outcrop/Mesh.ts';
 import { recordedLand, worldLand } from './WorldLand.ts';
 import { landIdentity, recordedPlacement, writeBits, type IslandRecord } from './IslandRecord.ts';
 import type { PlantOptions } from './LandPlacement.ts';

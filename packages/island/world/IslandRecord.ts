@@ -2,7 +2,7 @@ import type { ThingSite, ThingSites } from '../things/Placed.ts';
 import type { CulmSite } from '../things/bamboo/Place.ts';
 import { GROUND_CELL, LAND, LAND_N, LandLattice } from './LandLattice.ts';
 import type { LandPlacement } from './LandPlacement.ts';
-import type { Outcrop } from './Outcrops.ts';
+import type { Outcrop } from '../things/outcrop/Place.ts';
 import type { Resource } from './Resources.ts';
 import { beachStart, landMiddle, type TerrainDraw, type TerrainGrids } from './Terrain.ts';
 

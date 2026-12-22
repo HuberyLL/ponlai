@@ -3,7 +3,7 @@
 // The rules find a resource by its id, block the ground under it and count it down, and the page
 // and the headless game must hold the same roster. Run it after a change to the land's placement or
 // the roster (packages/island/world/LandPlacement.ts, Resources.ts, IslandPlants.ts,
-// things/bamboo/Place.ts, Outcrops.ts); `npm run check -- --slow` runs it.
+// things/bamboo/Place.ts, things/outcrop/Place.ts); `npm run check -- --slow` runs it.
 //
 // Usage:
 //   node tools/island/verify-resources.mjs [--worlds 1:small,2:small] [--force]
@@ -30,7 +30,7 @@
 //   reach    every outcrop can be walked to on the game's grid with every block of the roster
 //            standing on it: an open cell of the island's main walkable region within a metre of its
 //            largest block
-//   apart    no two outcrops stand nearer than their gap (Outcrops.ts OUTCROPS `gap`)
+//   apart    no two outcrops stand nearer than their gap (OUTCROPS `gap`)
 //   cells    a pine's, a palm's or a shrub's id names its foot's cell of the game's ground grid
 // and, with `plants=off`, that the land's job places nothing. Before the worlds it plants a fault
 // for each assertion in a copy of a roster and sees it fail, so a check that cannot fail is seen.
@@ -54,8 +54,8 @@ import { PLACED, standing } from '../../packages/island/things/Placed.ts';
 import { buildLand } from '../../packages/island/world/chunkWorker.ts';
 import { worldLand } from '../../packages/island/world/WorldLand.ts';
 import { placeOnLand } from '../../packages/island/world/LandPlacement.ts';
-import { outcropId, resourceId } from '../../packages/island/world/Resources.ts';
-import { OUTCROPS } from '../../packages/island/world/Outcrops.ts';
+import { resourceId } from '../../packages/island/world/Resources.ts';
+import { OUTCROPS, outcropId } from '../../packages/island/things/outcrop/Place.ts';
 import { Grid } from '../../packages/game/sim/grid.ts';
 
 const argument = ( name, fallback ) => {
@@ -208,7 +208,7 @@ function reach( roster, grid ) {
 
 }
 
-// Outcrops.ts OUTCROPS `gap`
+// OUTCROPS `gap`
 function apart( roster ) {
 
 	const wrong = [], stones = roster.filter( ( q ) => q.kind === 'stone' );
