@@ -91,8 +91,6 @@ export function surface( name: string, albedo: Triple, { roughness = 0.9, metaln
 // the views are small (a varying interpolated over a triangle tens of kilometres wide loses the
 // centimetres the shadow's lookup needs) and the disc still reaches the horizon.
 const GROUND_RINGS = 14, GROUND_INNER = 4, GROUND_SEGMENTS = 64;
-/** Past the horizon of every view (m). */
-export const GROUND_RADIUS = GROUND_INNER * 2 ** ( GROUND_RINGS - 1 );
 
 /** It receives shadows and casts none. */
 export function groundDisc( height: number, material: THREE.Material ): THREE.Mesh {

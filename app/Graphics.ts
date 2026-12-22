@@ -6,4 +6,3 @@ import { ISLAND_GRAPHICS } from '../packages/island/land.ts';
 
 export const GRAPHICS = createGraphics( [ RENDER_GRAPHICS, ISLAND_GRAPHICS ] );
 
-export type GraphicsProfile = ReturnType<typeof GRAPHICS.profile>;

@@ -1,4 +1,4 @@
-import { settingsFor, type SettingName, type SettingsQuery, type SettingsTable } from '../render/setup.ts';
+import { settingsFor, type SettingsTable } from '../render/setup.ts';
 
 // The island's URL options, and the reader the island's modules take them by.
 //
@@ -32,9 +32,6 @@ export const ISLAND_SETTINGS = {
 	dress: { type: 'choice', default: 'none', values: [ 'feather', 'shorts', 'shorts-hat', 'hat' ], debug: true, about: 'the scene\'s walker in other dress, for comparison: the feather top and shorts under the hat, the fitted feather shorts, the hat' },
 } as const satisfies SettingsTable;
 
-export type IslandSettingName = keyof typeof ISLAND_SETTINGS;
-
 /** The app's one installed reader, typed for the render pipeline's names and the island's. */
 export const settings = settingsFor( ISLAND_SETTINGS );
 
-export type IslandSettingsQuery = SettingsQuery<SettingName | IslandSettingName>;

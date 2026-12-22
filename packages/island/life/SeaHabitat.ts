@@ -108,7 +108,6 @@ export class SeaHabitat {
 	private readonly reefPools: Float32Array;
 	private readonly reefRims: Float32Array;
 	private readonly rockGrid: RockGrid;
-	private readonly reefGrid: RockGrid;
 
 	constructor( data: WorldData, size: WorldSize ) {
 
@@ -120,7 +119,6 @@ export class SeaHabitat {
 		this.rocks = data.rocks;
 		this.reefs = data.rocks.filter( ( r ) => r.s >= REEF_SIZE && r.floor <= REEF_FOOT );
 		this.rockGrid = new RockGrid( this.rocks );
-		this.reefGrid = new RockGrid( this.reefs );
 		const f = data.shore;
 		this.bounds = { x0: f.x0, z0: f.z0, x1: f.x0 + f.nx * f.cell, z1: f.z0 + f.nz * f.cell };
 		const { terrain } = data.grids, Z = seaZonesRecord(), T = terrainSample(), R = reefSample();
@@ -347,14 +345,6 @@ export class SeaHabitat {
 	offStones( x: number, z: number, gap: number, above = - Infinity ): boolean {
 
 		return this.rockGrid.off( x, z, gap, above );
-
-	}
-
-	/** Whether ( x, z ) lies `gap` metres or more outside every reef body's outline and every stone
-	 * that holds life. */
-	offReef( x: number, z: number, gap: number ): boolean {
-
-		return this.reefInside( x, z ) <= - gap && this.reefGrid.off( x, z, gap );
 
 	}
 

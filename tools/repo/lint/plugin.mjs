@@ -181,7 +181,6 @@ const OFF_GRAPH_DRAWS = new Set( [
 	'packages/render/ocean/ShoreWaves.ts',
 	'packages/render/ocean/WaveMaps.ts',
 	'packages/render/sky/Atmosphere.ts',
-	'packages/render/sky/Clouds.ts',
 	'packages/render/sky/SkyBake.ts',
 	'packages/render/sky/Sky.ts',
 	'packages/render/sky/Streaks.ts',

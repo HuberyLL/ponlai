@@ -91,8 +91,6 @@ import { hasGpuFeature } from '../three/Backend.ts';
 type UintMax = ( a: THREE.Node<'uint'>, b: THREE.Node<'uint'> ) => THREE.Node<'uint'>;
 
 const GROUP = 256;
-/** The cull's workgroup size: a kernel over the pool's slots dispatched by `workgroups` takes it. */
-export const CULL_GROUP = GROUP;
 const LOG2_GROUP = 8;
 // A batch's bands at most, counted per workgroup in BAND_WORDS words of three 10-bit fields.
 export const MAX_BANDS = 9;
@@ -355,7 +353,7 @@ export class VegetationCull<R> {
 
 	}
 
-	/** The workgroups of CULL_GROUP slots the pool fills: an array a kernel over the slots takes as
+	/** The workgroups of GROUP slots the pool fills: an array a kernel over the slots takes as
 	 * its `dispatchSize`, so a new pool's size reaches it. */
 	get workgroups(): [ number, number, number ] {
 

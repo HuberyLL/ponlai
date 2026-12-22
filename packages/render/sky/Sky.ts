@@ -956,20 +956,6 @@ export class Sky {
 
 	}
 
-	/** The sky's irradiance over pi as lent to the land (`landIrradianceNode`) on the CPU, from
-	 * `skyIrradiance`. */
-	landSkyIrradiance( target = new THREE.Color() ): THREE.Color {
-
-		const light = this.skyIrradiance, tint = this.landTint.value, gain = this.landGain.value;
-		const l = 0.2126 * light.r + 0.7152 * light.g + 0.0722 * light.b;
-		return target.setRGB(
-			( light.r + ( tint.x * l - light.r ) * tint.w ) * gain,
-			( light.g + ( tint.y * l - light.g ) * tint.w ) * gain,
-			( light.b + ( tint.z * l - light.b ) * tint.w ) * gain,
-		);
-
-	}
-
 	track( celestial: DayCycleSnapshot | null, weather: Readonly<WeatherState> | null, coverageOverride: number | null = null, skyMix: readonly number[] | null = null ): void {
 
 		trackSky( this, celestial, weather, coverageOverride, skyMix );

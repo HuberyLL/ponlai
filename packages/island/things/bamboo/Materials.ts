@@ -81,14 +81,7 @@ const LEAF_BAND = {
  * (Place.ts CulmSite `seed`), by a hash of its own. */
 export function leafBandAt( seed: number ): number {
 
-	return leafBandOf( mulberry32( seed ^ 0x1eafba4d )() );
-
-}
-
-/** The place on the leaf band at `u`, a uniform draw (0..1). */
-function leafBandOf( u: number ): number {
-
-	return u;
+	return mulberry32( seed ^ 0x1eafba4d )();
 
 }
 
@@ -408,7 +401,7 @@ const FALLING_TINTS = 10, YELLOW = LEAF_COLOURS.length - 1;
 const clearGreen = ( v: number, k: number ) => v / srgbToLinear( LEAF_COLOURS[ 0 ][ k ] );
 const LEAF_TINTS: readonly { tint: readonly [ number, number, number ]; share: number }[] = [
 	...Array.from( { length: FALLING_TINTS }, ( _, i ) => ( {
-		tint: leafBandColour( leafBandOf( ( i + 0.5 ) / FALLING_TINTS ) ).map( clearGreen ) as [ number, number, number ],
+		tint: leafBandColour( ( i + 0.5 ) / FALLING_TINTS ).map( clearGreen ) as [ number, number, number ],
 		share: ( 1 - LEAF_SHARE[ YELLOW ] ) / FALLING_TINTS,
 	} ) ),
 	{

@@ -89,13 +89,6 @@ export class InkPath {
 
 	}
 
-	setPaint( paint: InkPaint ): void {
-
-		this.paint = paint;
-		this.draw();
-
-	}
-
 	draw(): void {
 
 		const stroke = this.stroke, paint = this.paint;

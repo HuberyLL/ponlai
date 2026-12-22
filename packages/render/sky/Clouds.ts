@@ -17,7 +17,7 @@
 import * as THREE from 'three/webgpu';
 import {
 	cos, exp, float, Fn, If, instancedArray, instanceIndex, int, ivec2, length, Loop, max, min, mix,
-	normalize, sin, smoothstep, storage, texture, textureLoad, textureStore, uint, uniform, uv, vec2,
+	normalize, sin, smoothstep, storage, texture, textureLoad, textureStore, uint, uniform, vec2,
 	vec3, vec4,
 } from 'three/tsl';
 import { bakeSynoptic, loadCloudShape } from '../materials/CloudNoise.ts';
@@ -1164,42 +1164,6 @@ export class Clouds {
 	sampleViewFog( direction: V3, fallback: F ): { depth: F; thin: F } {
 
 		return sampleViewFog( this, direction, fallback );
-
-	}
-
-	/** Review aid: the cosine-weighted fraction of the upper sky behind cloud (transmittance
-	 * under one half) in the panorama. */
-	async skyCoverage( renderer: THREE.WebGPURenderer ): Promise<number> {
-
-		const width = 256, height = 64;
-		const target = new THREE.RenderTarget( width, height, { type: THREE.FloatType, depthBuffer: false } );
-		const material = new THREE.NodeMaterial();
-		material.depthTest = material.depthWrite = false;
-		material.toneMapped = false;
-		material.fragmentNode = vec4( this.domeNode.sample( uv() ).level( float( 0 ) ).a );
-		const quad = new THREE.QuadMesh( material );
-		const previous = renderer.getRenderTarget();
-		renderer.setRenderTarget( target );
-		quad.render( renderer );
-		renderer.setRenderTarget( previous );
-		const pixels = await renderer.readRenderTargetPixelsAsync( target, 0, 0, width, height ) as Float32Array;
-		let covered = 0, total = 0;
-		for ( let y = 0; y < height; y ++ ) {
-
-			// Rows may come back flipped; the weight is symmetric in neither, so use the row's own uv.
-			const v = ( y + 0.5 ) / height, lat = v * v * Math.PI / 2;
-			const weight = Math.cos( lat ) * Math.sin( lat ) * v;
-			for ( let x = 0; x < width; x ++ ) {
-
-				total += weight;
-				if ( pixels[ ( y * width + x ) * 4 ] < 0.5 ) covered += weight;
-
-			}
-
-		}
-		target.dispose();
-		material.dispose();
-		return covered / total;
 
 	}
 
