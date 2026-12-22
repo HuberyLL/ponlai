@@ -1,10 +1,9 @@
 // The ambient light's probes: a world-anchored lattice of sky visibility and bounce, per chunk.
 //
-// The ambient light's probes: a world-anchored lattice of points, each holding how much of the sky
-// it sees and how much sky light the world round it bounces to it, by direction, baked per chunk
-// in the world's workers (Chunks.ts `buildChunk`) from the chunk's window alone. Plain numbers and
-// no three.js, so the workers and node run it. The app uploads the merged lattice
-// (lighting/AmbientVolume.ts), which relights it with the sky's colour every frame
+// Each point holds how much of the sky it sees and how much sky light the world round it bounces to
+// it, by direction, baked per chunk in the world's workers (Chunks.ts `buildChunk`) from the chunk's
+// window alone. No three.js here, so the workers and node run it. The app uploads the merged lattice
+// (lighting/AmbientVolume.ts) and relights it with the sky's colour every frame
 // (lighting/AmbientRelight.ts).
 //
 // The method is the probe grid of Jasmin Patry, "Real-Time Samurai Cinema: Lighting, Atmosphere,
@@ -17,15 +16,12 @@
 // harmonics' basis and their cosine lobe are Ramamoorthi and Hanrahan's ("An efficient
 // representation for irradiance environment maps", SIGGRAPH 2001).
 //
-// - The lattice: SPACING (2 m) apart on all three axes, columns at ( ( I + 0.5 ) 2, ( K + 0.5 ) 2 ),
-//   LEVELS levels from Y0 (2 m under the sea's mean level) to the bamboo's crowns over the land's
-//   highest top (ISLAND_PEAK + the default groves' height + two cells: 13 levels, up to 22 m).
-//   The tallest culm a site can take, 1.33 GROVES.height (things/bamboo/Groves.ts `size`), tops out
-//   on the highest top at about 21.6 m, 0.4 m under the top level: this holds at the default height
-//   only; with `bamboo=,height` above about 13.3 m the tallest culms pass the top level. A chunk owns
-//   the 8 x 8 columns its square holds. Only the chunks with land within PROBE_NEAR of their square
-//   bake theirs (Chunks.ts); everywhere else the probe is the open sea's (`openSeaProbe`), which
-//   depends on the level alone.
+// - The lattice: columns at ( ( I + 0.5 ) 2, ( K + 0.5 ) 2 ), levels from Y0 up to the bamboo's crowns
+//   over the land's highest top. The tallest culm a site can take, 1.33 GROVES.height
+//   (things/bamboo/Groves.ts `size`), tops out on the highest top 0.4 m under the top level: this holds
+//   at the default height only; with `bamboo=,height` above about 13.3 m the tallest culms pass it.
+//   Only the chunks with land within PROBE_NEAR of their square bake theirs (Chunks.ts); everywhere
+//   else the probe is the open sea's (`openSeaProbe`), which depends on the level alone.
 // - A probe's data (PROBE_STRIDE floats, twenty vec4, in the render pipeline's format:
 //   lighting/ProbeFormat.ts): for each of the nine coefficients i, ( sky visibility c_i, bounced r
 //   c_i, g c_i, b c_i ); then the groves' in-scatter alone, the part of the bounced light the
@@ -35,36 +31,31 @@
 //   vec4, from SEA_VEC4); then ( relocation dx, dy, dz, valid ) (META_VEC4). The coefficients are
 //   the functions' projections in three.js's SphericalHarmonics3 basis and order (y up), not
 //   convolved: the relight applies the cosine lobe ( pi, 2 pi / 3, pi / 4 ). A probe within half a
-//   cell of the outside of a solid is moved to the nearest free point (0.25 m steps) and baked
-//   there; one deeper is invalid (all zeros, `valid` 0), and the merge fills it from its neighbours
-//   (`mergeProbes`, FILL_PASSES). A chunk's probes run in rows of its columns ( K, then the level
-//   J, then I ).
+//   cell of the outside of a solid is moved to the nearest free point and baked there; one deeper is
+//   invalid (all zeros, `valid` 0), and the merge fills it from its neighbours (`fillInvalid`). A
+//   chunk's probes run in rows of its columns ( K, then the level J, then I ).
 // - The rays: RAYS directions of a spherical Fibonacci set, each weighted 4 pi / RAYS, summed in
 //   their fixed order (so a probe's bits never depend on threads or order). A ray ends at a solid,
-//   at the sea's surface (from above it), or at REACH (20 m, 6 m under the water) measured
-//   horizontally, so a ray straight down always finds the ground or the sea; beyond, it is open sky
-//   above the horizon and open sea below it. Sky visibility: the ray's transmittance if it reaches
-//   the sky, else 0. Bounced: at a solid, the transmittance times the solid's albedo times its own
-//   sky visibility toward its normal (cosine weighted, SECONDARY rays to HIT_REACH, 10 m; 3 m under
-//   the water): one bounce of a uniform white sky. Plus what the groves' medium scatters along the
-//   ray. A ray that reaches the sea from above it (at its surface, or below the horizon beyond
+//   at the sea's surface (from above it), or at REACH measured horizontally, so a ray straight down
+//   always finds the ground or the sea; beyond, it is open sky above the horizon and open sea below
+//   it. Sky visibility: the ray's transmittance if it reaches the sky, else 0. Bounced: at a solid,
+//   the transmittance times the solid's albedo times its own sky visibility toward its normal: one
+//   bounce of a uniform white sky. Plus what the groves' medium scatters along the ray. A ray that
+//   reaches the sea from above it (at its surface, or below the horizon beyond
 //   REACH) counts as sea visibility, its transmittance: the relight lights it as a level bounce
 //   surface, the sea's diffuse albedo times the sky's and the key's irradiance at its surface over
 //   pi, the same radiance in every such direction (AmbientRelight.ts), and the sky's harmonics hold
-//   the sky above the horizon only. (Baked as bounced light, the sea's Fresnel reflection, which
-//   nears 1 at the grazing angles a probe on the plateau sees it at beyond the cliff, was the
-//   brightest thing in the lower hemisphere, a thin band under the horizon that the harmonics
-//   spread over the upper half; the diffuse bounce stays dim.) The bright shallows send up more of
-//   the key than that: it does not show on the cliffs above them, so nothing carries it.
+//   the sky above the horizon only. (Do not bake the sea as bounced light: its Fresnel reflection
+//   nears 1 at the grazing angles a probe on the plateau sees it at beyond the cliff, a thin bright
+//   band under the horizon that the harmonics spread over the upper half.) The bright shallows send
+//   up more of the key than that: it does not show on the cliffs above them, so nothing carries it.
 //   Under the water a ray down finds the floor or, beyond its reach, the water's body.
 // - The solids: the island (the window's SDF; away from the coast its side from the footprint,
 //   `solidSide`), the stones round the chunk (Chunks.ts CONTACT_STONES: with the under-water
 //   reach their bounds cover every stone the rays meet) and the rendered floor, voxelised lazily
 //   on a world-anchored 0.5 m lattice (each voxel by its centre, evaluated when a ray first asks).
-//   What people built (BuiltSolids.ts: boxes and gables, none at the load) is met exactly instead,
-//   each piece a convex solid the ray enters at one face (`pieceHit`): a wall a voxel would thicken
-//   by half a voxel each side darkened the probes within half a metre of it. A hit on a face takes
-//   the light of the face's 0.5 m cell it falls in, as a voxel's (`builtRadiance`).
+//   What people built (BuiltSolids.ts: boxes and gables) is met exactly instead (`pieceHit`): a wall
+//   a voxel would thicken by half a voxel each side darkened the probes within half a metre of it.
 //   Primary reach plus a hit's reach (30 m) stays inside the chunk's 32 m window, so everything is
 //   a function of the window. The floor's height depends on the coast up to LAND_REACH (24 m) from
 //   it, so the rays read it only within 9 m of a probe (the reaches under the water; a ray above
@@ -72,22 +63,17 @@
 //   march starts from a fixed CEILING, so where its samples fall is the same whatever the groves
 //   round the chunk.
 // - The groves are a participating medium over the land (things/bamboo/Medium.ts): the culms, and the
-//   crown over them, each by its extinction.
-//   It scatters (single scattering, isotropic) the culms' or the leaves' albedo times the sky light
-//   reaching that point: half the sphere times its crown's vertical transmittance above it. That
-//   in-scatter is kept apart as well (the probe's data): lit by the sky alone, it does not know
-//   which crowns the sun lights, so the relight weighs its share of the key's bounce by the probe's
-//   view of the sky toward the key.
-// - The lamps (BuiltSolids.ts `BuiltLamp`: the fires among what people built; none at the load): at
-//   a ray's hit, its surface's irradiance from each lamp as a local light gives it (the inverse
-//   square, the range's window and the softening, lighting/LocalLights.ts), unless a solid stands
-//   between them (`clear`, the voxels at STEP along the segment and the pieces), times the albedo
-//   over pi, is the ray's lamp light; projected apart from the rest (LAMP_FLOATS per probe), only
-//   for the probes within a lamp's range, and kept beside the lattice as records the relight adds
+//   crown over them, each by its extinction. It scatters (single scattering, isotropic) the culms' or
+//   the leaves' albedo times the sky light reaching that point. That in-scatter is kept apart as well
+//   (the probe's data): lit by the sky alone, it does not know which crowns the sun lights, so the
+//   relight weighs its share of the key's bounce by the probe's view of the sky toward the key.
+// - The lamps (BuiltSolids.ts `BuiltLamp`: the fires among what people built): a ray's hit takes each
+//   lamp's irradiance as a local light gives it, unless a solid stands between them (`clear`), times
+//   the albedo over pi; projected apart from the rest (LAMP_FLOATS per probe), only for the probes
+//   within a lamp's range, and kept beside the lattice as records the relight adds
 //   (`nameLampRecords`; ProbeFormat.ts LAMP_INDEX). One bounce: the lamps' own direct light is the
 //   local lights' pass.
-// - Albedos: averages of our own materials' linear albedos (below). The meadow's grass is no
-//   occluder, but it colours the ground under it.
+// - The meadow's grass is no occluder, but it colours the ground under it.
 // - The bounce's sun and the sky's colour are the relight's; under the water the light is
 //   Underwater.ts's, and the probes there carry only the geometry (the water's surface lets the sky
 //   through, no attenuation).
@@ -103,14 +89,13 @@ import { insidePiece, pieceBounds, type BuiltLamp, type BuiltPiece, type Vec3 } 
 
 // ------------------------------------------------------------------ the lattice
 
-/** The lattice's spacing (m), on all three axes. */
+/** m, on all three axes. */
 export const SPACING = 2;
 /** The lowest level (m): 2 m under the sea's mean level. */
 export const Y0 = - 2;
 /** The levels, up to the bamboo's crowns over the land's highest top and two cells more. Fixed when the
  * module loads, from the default groves (the workers plant those: docs/reference/url-options.md, `bamboo=`). */
 export const LEVELS = Math.ceil( ( ISLAND_PEAK + GROVES.height + 2 * SPACING - Y0 ) / SPACING ) + 1;
-/** The columns along a chunk's side. */
 export const COLUMNS = SEABED_TILE / SPACING;
 /** A chunk bakes probes when land lies within this of its square (m). */
 export const PROBE_NEAR = 8;
@@ -134,7 +119,6 @@ const WATER_BODY = bodyReflectance();
 
 // ------------------------------------------------------------------ the rays
 
-/** Primary rays per probe. */
 export const RAYS = 128;
 // a hit's cosine-weighted rays toward the sky
 const SECONDARY = 16;
@@ -142,9 +126,8 @@ const SECONDARY = 16;
 const REACH = 20, HIT_REACH = 10, REACH_UNDER = 6, HIT_REACH_UNDER = 3;
 // the march's step and the solids' voxel (m)
 const STEP = 0.375, VOXEL = 0.5;
-// what people built is met exactly, not voxelised (`pieceHit`), so a wall stops a ray where it
-// stands, as thin as it is; a hit on it takes its light once per cell of its face, BUILT_CELL square
-// (as a voxel's), and starts its own rays BUILT_LIFT off the face
+// a hit on what people built takes its light once per cell of its face, BUILT_CELL square (as a
+// voxel's), and starts its own rays BUILT_LIFT off the face
 const BUILT_CELL = VOXEL, BUILT_LIFT = VOXEL / 2;
 /** How far round a chunk's square its bake reads what people built (m): its voxels' pad and the reach
  * of a probe's ray. Not the reach of its hits' rays as well: a piece beyond a probe's rays changes
@@ -156,13 +139,12 @@ const VOX_LOW = - 12, VOX_HIGH = ISLAND_PEAK + 1;
 // above this nothing stops or scatters a ray (m): the voxels' top, or the tallest grove's crowns on
 // the plateau's peak
 const CEILING = Math.max( VOX_HIGH, ISLAND_PEAK + MEDIUM_TOP );
-// the relocation's search: 0.25 m steps within half a cell
 const RELOCATE_STEP = 0.25, RELOCATE_REACH = SPACING / 2;
 // a lamp's softening (m^2), the local lights' SOFT (lighting/LocalLights.ts)
 const LAMP_SOFT = 1;
 /** Floats of a probe's lamp light: the radiance's nine coefficients, r g b per coefficient in turn. */
 export const LAMP_FLOATS = 27;
-// the sea's mean level (m)
+// (m)
 const SEA = 0;
 
 // the spherical Fibonacci directions and their basis values
@@ -205,15 +187,12 @@ const OFFSETS: number[][] = [];
 /** What a chunk's bake reads, all from its window (Chunks.ts `setup`). */
 export interface AmbientScene {
 	fp: Footprint;
-	// the island's SDF over the window
 	sdf: SDF;
-	// the rendered floor's height
 	floor: HeightFn;
-	// the stones round the chunk, with their bounds
 	stones: readonly SolidBounds[];
-	// what people built round the chunk (BuiltSolids.ts): every piece within the window's reach
+	// every piece within the window's reach
 	built?: readonly BuiltPiece[];
-	// the lamps among it whose light reaches the chunk's probes (BuiltSolids.ts; `lampReaches`)
+	// those whose light reaches the chunk's probes (`lampReaches`)
 	lamps?: readonly BuiltLamp[];
 }
 
@@ -261,8 +240,7 @@ function rock( y: number, out: number[] ): void {
 
 }
 
-// One chunk's tracer: the lazily voxelised solids and the groves' medium over the chunk and what
-// its rays reach round it.
+// One chunk's tracer: the lazily voxelised solids and the groves' medium over what its rays reach.
 class Tracer {
 
 	// ray results: sky visibility, sea visibility and bounced light, and the groves' in-scatter
@@ -275,7 +253,7 @@ class Tracer {
 	scatterR = 0;
 	scatterG = 0;
 	scatterB = 0;
-	// and the lamps' light it brings, bounced once (with `bounce`, where there are lamps)
+	// and the lamps' light, bounced once (with `bounce`)
 	lampR = 0;
 	lampG = 0;
 	lampB = 0;
@@ -295,14 +273,12 @@ class Tracer {
 	private readonly floorAt: Float32Array;
 	private readonly columnStones: ( Int32Array | null )[];
 	private readonly stoneTop: number;
-	// what people built: the pieces as the rays meet them, their top, and the piece and face the last
-	// `pieceHit` met
+	// and the piece and face the last `pieceHit` met
 	private readonly built: readonly BuiltPiece[];
 	private readonly solids: readonly Solid[];
 	private readonly builtTop: number;
 	private hitSolid = - 1;
 	private hitPlane = - 1;
-	// the voxels' top and the ceiling over them (CEILING raised over what people built)
 	private readonly voxHigh = VOX_HIGH;
 	private readonly ceiling: number;
 	// a hit voxel's bounced radiance: its index into `hits` (-1: not yet); a hit face cell's, by its
@@ -327,8 +303,7 @@ class Tracer {
 		const pad = REACH + HIT_REACH + 2 * VOXEL;
 		this.vi0 = Math.floor( ( box.x0 - pad ) / VOXEL ); this.vk0 = Math.floor( ( box.z0 - pad ) / VOXEL );
 		this.nx = Math.ceil( ( box.x1 + pad ) / VOXEL ) - this.vi0; this.nz = Math.ceil( ( box.z1 + pad ) / VOXEL ) - this.vk0;
-		// (what people built may stand above the ceiling: it rises over it, so a chunk without it
-		// marches as before)
+		// (what people built may stand above CEILING; a chunk without it must keep marching from CEILING)
 		this.built = scene.built ?? [];
 		this.solids = this.built.map( solidOf );
 		this.builtTop = this.solids.reduce( ( m, b ) => Math.max( m, b.max[ 1 ] ), - Infinity );
@@ -345,7 +320,6 @@ class Tracer {
 		this.lamps = scene.lamps ?? [];
 		if ( this.lamps.length > 0 ) this.hitLamps = new Float32Array( this.hits.length );
 
-		// the medium over the land
 		const mpad = REACH + HIT_REACH + 2;
 		this.mi0 = Math.floor( ( box.x0 - mpad ) / MEDIUM_CELL ); this.mk0 = Math.floor( ( box.z0 - mpad ) / MEDIUM_CELL );
 		this.mn = Math.ceil( ( box.x1 - box.x0 + 2 * mpad ) / MEDIUM_CELL ) + 1;
@@ -439,7 +413,6 @@ class Tracer {
 		for ( let s = 0; s < this.solids.length; s ++ ) {
 
 			const { piece, min, max, planes } = this.solids[ s ];
-			// its bounds first (the slabs of the axes' box)
 			let t0 = 0, t1 = best;
 			const o = [ ox, oy, oz ], d = [ dx, dy, dz ];
 			for ( let c = 0; c < 3 && t0 <= t1; c ++ ) {
@@ -450,7 +423,6 @@ class Tracer {
 
 			}
 			if ( t0 > t1 ) continue;
-			// the ray in the piece's frame, against its faces' planes
 			const [ ax, ay, az ] = piece.axes, rx = ox - piece.centre[ 0 ], ry = oy - piece.centre[ 1 ], rz = oz - piece.centre[ 2 ];
 			const lo = [ rx * ax[ 0 ] + ry * ax[ 1 ] + rz * ax[ 2 ], rx * ay[ 0 ] + ry * ay[ 1 ] + rz * ay[ 2 ], rx * az[ 0 ] + ry * az[ 1 ] + rz * az[ 2 ] ];
 			const ld = [ dx * ax[ 0 ] + dy * ax[ 1 ] + dz * ax[ 2 ], dx * ay[ 0 ] + dy * ay[ 1 ] + dz * ay[ 2 ], dx * az[ 0 ] + dy * az[ 1 ] + dz * az[ 2 ] ];
@@ -475,10 +447,9 @@ class Tracer {
 
 	/**
 	 * One ray from ( ox, oy, oz ) along the unit ( dx, dy, dz ), `reach` m measured horizontally.
-	 * Sets `vis` (the sky's share it sees: its transmittance if it reaches the sky) and, with
+	 * Sets `vis` and `sea` (its transmittance if it reaches the sky or, from above, the sea) and, with
 	 * `bounce`, `r g b` (what the world bounces along it of a uniform white sky) and `scatter*`
-	 * (the groves' in-scatter among it); a hit's own visibility takes no bounce. The voxel it
-	 * starts in never stops it.
+	 * (the groves' in-scatter among it). The voxel it starts in never stops it.
 	 */
 	trace( ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, reach: number, bounce: boolean ): void {
 
@@ -497,7 +468,6 @@ class Tracer {
 		}
 		const start = this.voxelOf( ox, oy, oz );
 		const { mi0, mk0, mn } = this, { ground, top, crown, culms, leaves } = this.medium;
-		// what people built, met exactly: the march stops where the ray enters a piece
 		const piece = this.solids.length > 0 ? this.pieceHit( ox, oy, oz, dx, dy, dz, end ) : Infinity;
 		const solid = this.hitSolid, plane = this.hitPlane;
 		let T = 1, sr = 0, sg = 0, sb = 0, hit = - 1, floorBelow = false;
@@ -512,7 +482,6 @@ class Tracer {
 				if ( v < 0 ) { if ( y < VOX_LOW ) { floorBelow = true; break; } } else if ( v !== start && this.voxel( v ) !== EMPTY ) { hit = v; break; }
 
 			}
-			// the groves' medium
 			const mi = Math.floor( x / MEDIUM_CELL ) - mi0, mk = Math.floor( z / MEDIUM_CELL ) - mk0;
 			if ( mi < 0 || mk < 0 || mi >= mn || mk >= mn ) continue;
 			const c = mk * mn + mi;
@@ -557,12 +526,11 @@ class Tracer {
 
 		} else if ( dy >= 0 ) {
 
-			// the sky
 			this.vis = T;
 
 		} else if ( oy >= SEA ) {
 
-			// the sea from above its surface: a level bounce surface the relight lights (the header)
+			// a level bounce surface the relight lights (the header)
 			this.sea = T;
 
 		}
@@ -595,10 +563,8 @@ class Tracer {
 		let l = Math.hypot( ax, ay, az );
 		if ( l < 1e-6 ) { ax = 0; ay = 1; az = 0; l = 1; }
 		const nX = ax / l, nY = ay / l, nZ = az / l;
-		// its sky visibility: cosine-weighted rays from a voxel out along the normal
 		const sx = x + nX * VOXEL, sy = y + nY * VOXEL, sz = z + nZ * VOXEL;
 		const visibility = this.skyVisibility( sx, sy, sz, nX, nY, nZ );
-		// its albedo
 		const albedo = this.albedo, kind = this.kind[ v ], { fp } = this.scene;
 		if ( kind === ISLAND && y > landHeight( fp, x, z ) - 0.75 ) {
 
@@ -638,8 +604,7 @@ class Tracer {
 			const u = HEMI[ s * 3 ], w = HEMI[ s * 3 + 1 ], q = HEMI[ s * 3 + 2 ];
 			const dx = t1x * u + nX * w + t2x * q, dy = t1y * u + nY * w + t2y * q, dz = t1z * u + nZ * w + t2z * q;
 			this.trace( sx, sy, sz, dx, dy, dz, reach, false );
-			// (the sea seen from a hit stays sky to it, as before the sea had a channel of its own:
-			// the hit's light is one bounce of a uniform white sky)
+			// the sea seen from a hit counts as sky: the hit's light is one bounce of a uniform white sky
 			seen += this.vis + this.sea;
 
 		}
@@ -669,9 +634,7 @@ class Tracer {
 		for ( let c = 0; c < 3; c ++ ) this.hits[ n * 3 + c ] = albedo[ c ] * visibility;
 		if ( this.lamps.length > 0 ) {
 
-			// the lamps' light on it, as a local light lights a surface (lighting/LocalLights.ts: the
-			// inverse square, its window and its softening; no shadow there, here the march to the
-			// lamp), reflected: albedo over pi
+			// reflected: albedo over pi
 			const e = this.lampLight( x, y, z, nX, nY, nZ );
 			for ( let c = 0; c < 3; c ++ ) this.hitLamps[ n * 3 + c ] = albedo[ c ] * e[ c ] / Math.PI;
 
@@ -680,9 +643,8 @@ class Tracer {
 
 	}
 
-	// A hit on a piece's face's light (as `hitRadiance`'s), once per BUILT_CELL square cell of the
-	// face, taken at the cell's centre on the face, whatever point of the cell the ray hit (so it is
-	// a function of the cell alone): its index into `hits`.
+	// The light of a hit on a piece's face, once per cell of the face, taken at the cell's centre so that
+	// it is a function of the cell alone: its index into `hits`.
 	private builtRadiance( s: number, f: number, x: number, y: number, z: number ): number {
 
 		const { piece, planes } = this.solids[ s ], plane = planes[ f ];
@@ -692,8 +654,6 @@ class Tracer {
 		const key = ( ( s * 8 + f ) * 4096 + cu + 2048 ) * 4096 + cv + 2048;
 		const known = this.faceIndex.get( key );
 		if ( known !== undefined ) return known;
-		// the cell's centre on the face (within the face's extent along u and v), its third coordinate
-		// from the face's plane
 		const half = piece.half, p = [ 0, 0, 0 ];
 		p[ plane.u ] = Math.min( Math.max( ( cu + 0.5 ) * BUILT_CELL, - half[ plane.u ] ), half[ plane.u ] );
 		p[ plane.v ] = Math.min( Math.max( ( cv + 0.5 ) * BUILT_CELL, - half[ plane.v ] ), half[ plane.v ] );
@@ -711,8 +671,8 @@ class Tracer {
 
 	}
 
-	// The lamps' irradiance at ( x, y, z ) on a surface of unit normal n, each lamp's through the
-	// solids between them (`clear`), in `lampE`.
+	// The lamps' irradiance at ( x, y, z ) on a surface of unit normal n, as a local light gives it
+	// (lighting/LocalLights.ts: the inverse square, its window and its softening; its shadow is `clear`).
 	private readonly lampE = [ 0, 0, 0 ];
 	private lampLight( x: number, y: number, z: number, nX: number, nY: number, nZ: number ): number[] {
 
@@ -735,9 +695,8 @@ class Tracer {
 
 	}
 
-	// Whether the segment from ( ax, ay, az ) to ( bx, by, bz ) meets no solid: the voxels at
-	// STEP along it, the one it starts in left out (as a ray's), the floor below the voxels, and the
-	// pieces, exactly.
+	// Whether the segment from ( ax, ay, az ) to ( bx, by, bz ) meets no solid; the voxel it starts in is
+	// left out.
 	private clear( ax: number, ay: number, az: number, bx: number, by: number, bz: number ): boolean {
 
 		const dx = bx - ax, dy = by - ay, dz = bz - az, d = Math.sqrt( dx * dx + dy * dy + dz * dz );
@@ -769,7 +728,6 @@ class Tracer {
 
 		}
 		const reach = py < SEA ? REACH_UNDER : REACH;
-		// the lamps' light only for a probe within a lamp's range (see the header)
 		const lit = lamps && this.lamps.some( ( l ) => Math.hypot( l.position[ 0 ] - px, l.position[ 1 ] - py, l.position[ 2 ] - pz ) < l.range ) ? lamps : undefined;
 		project( ( k ) => this.trace( px, py, pz, DIRS[ k * 3 ], DIRS[ k * 3 + 1 ], DIRS[ k * 3 + 2 ], reach, true ), this, out, o, lit, lo );
 		const m = o + META_VEC4 * 4;
@@ -833,8 +791,7 @@ export function bakeProbes( scene: AmbientScene, box: Bounds, lamps?: Float32Arr
 
 }
 
-/** Whether a lamp's light reaches a probe of the chunk whose square is ( x0, z0 ) .. ( x1, z1 ):
- * its range round the square (the lamp's light is baked only for the probes within its range). */
+/** Whether a lamp's light reaches a probe of the chunk whose square is ( x0, z0 ) .. ( x1, z1 ). */
 export function lampReaches( lamp: BuiltLamp, x0: number, z0: number, x1: number, z1: number ): boolean {
 
 	const [ x, , z ] = lamp.position, r = lamp.range;
@@ -864,11 +821,9 @@ export function openSeaProbe( level: number ): Float32Array {
 
 // ------------------------------------------------------------------ the merge
 
-/** The chunks' probes merged into one lattice over the box of the chunks that baked them
- * (ChunkMerge.ts). Each chunk's rows are copied into
- * its square, a square without probes (no chunk there, or one without land near) takes the open
- * sea's, and the open sea's probe per level follows the lattice. A function of the chunks' set,
- * whatever order they come in. */
+/** The chunks' probes merged into one lattice over the box of the chunks that baked them; a square
+ * without probes (no chunk there, or one without land near) takes the open sea's. A function of the
+ * chunks' set, whatever order they come in. */
 export function mergeProbes( chunks: readonly { ci: number; cj: number; ambient: Float32Array }[] ): AmbientLattice {
 
 	const baked = chunks.filter( ( c ) => c.ambient.length > 0 );
@@ -1082,12 +1037,11 @@ export function columnRanges( lattice: AmbientLattice, box: ColumnBox ): [ numbe
  * lookup reads the probes of its cell, which a relocation leaves at most a cell into the solid. */
 export const FILL_PASSES = 3;
 
-// The invalid probes' fill: FILL_PASSES passes of a dilation, in
-// which an invalid probe not yet filled takes the mean of its six neighbours that are valid or were
-// filled in an earlier pass (summed in a fixed order, in doubles), so a pass never reads its own
-// writes and the result is a function of the lattice alone; its lamps' record (LAMP_INDEX) is none. Valid probes are left as they are; a
-// filled one keeps `valid` 0 and no offset, so the debug view still shows where the bake found a
-// solid, and one deeper than the passes reach stays zero.
+// The invalid probes' fill, a dilation: an invalid probe not yet filled takes the mean of its six
+// neighbours that are valid or were filled in an earlier pass (summed in a fixed order, in doubles),
+// so a pass never reads its own writes and the result is a function of the lattice alone. A filled
+// probe keeps `valid` 0 and no offset, so the debug view still shows where the bake found a solid,
+// and one deeper than the passes reach stays zero.
 function fillInvalid( probes: Float32Array, nx: number, ny: number, nz: number ): void {
 
 	const VALID = 255, COEFFICIENTS = PROBE_STRIDE - 4;
