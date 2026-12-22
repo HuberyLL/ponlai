@@ -11,91 +11,64 @@ import type { Telling } from './Reading.ts';
 
 // What an islander remembers, in his own words: which of what happened makes a line, and how it reads.
 //
-// The rules keep what happened to him as it is (Villager.recent: sim/senses.ts), and here it is told:
-// a line of memory a sentence, or a few that belong together, with the day and the part of the day,
-// never a clock's minute. The sentences are the catalogue's (Reading.ts); what is decided here is
-// which of them, and which things are one line. Nothing here says what is worth remembering: all that
-// reached him is told, but for what nobody would tell (below), and nothing is weighed.
+// The rules keep what happened to him as it is (Villager.recent: sim/senses.ts); here it is told, a
+// sentence a line, or a few that belong together, with the day and the part of the day, never a
+// clock's minute. The sentences are the catalogue's (Reading.ts). Nothing here says what is worth
+// remembering: all that reached him is told, but for what nobody would tell (below), and nothing is
+// weighed.
 //
-// - One line, one stretch of the day. Things of the same kind done one after another in the same part
-//   of the day are one line, their numbers added up: three trips for branches are "I picked up 12
-//   branches". Something else in between (words, how he feels, what he sees) begins a new line.
+// - Things of the same kind done one after another in the same part of the day are one line, their
+//   numbers added up: three trips for branches are "I picked up 12 branches". Something else in
+//   between (words, how he feels, what he sees) begins a new line.
 // - A number in a line is how many different things there were, never how often they changed hands
-//   (`Whereabouts`): six branches put down, picked up and put down again are six, and a line all of
-//   whose times were the same things says how many times. It holds for all that can come back: the
-//   ground, a store, somebody's hands; what another did is counted the same way.
-// - What he took and what he did with it are one line where it is the same things: "and carried them
-//   to the spot marked for the chest": all he took and nothing else, each thing after he had it. What
-//   he has left over, or had before, is told apart.
-// - What another does with a store, a fire or a site is one line a stretch for each of them and each
-//   place, at the first of it, so somebody's ten trips are one line whatever else goes on.
-// - Walking is not told, but for going down to the sea and for going over to someone, and that only
-//   where nothing he then did with them follows. A walk that could not be done is told as what could not be.
-// - What he came upon that he had not seen before is told as he comes to it (events.ts `finished`
-//   `saw`), all of one walk in one sentence, whatever he walked for. A look round that found nothing
-//   says so, so he does not take it for one he never took.
+//   (`Whereabouts`): six branches put down, picked up and put down again are six.
+// - What another does with a store, a fire or a site is one line a stretch for each of them and
+//   each place, at the first of it, so somebody's ten trips are one line whatever else goes on.
+// - What he came upon that he had not seen before is told as he comes to it, whatever he walked
+//   for. A look round that found nothing says so, so he does not take it for one he never took.
 // - A sleep is told at the time he fell asleep, before what happened during it.
-// - A line says where, by the landmark kept with what happened (events.ts `landmark`): what he
-//   took from the land, picked up, laid down or brought to a site, where he sat, lay down or
-//   caught up with someone, where the player marked or set out something, where someone died.
-//   Things done at different landmarks are different lines; what he took and brought by the same
+// - Things done at different landmarks are different lines; what he took and brought by the same
 //   one names it once.
-// - What a take from the land left lying is said, whenever not all of it went into his hands
-//   (`left`): what is heavy all stays where it was taken (sim/work.ts), and a full bag leaves the
-//   rest. What stayed he got out of the rock pile or the bushes; that he picked it up is not said.
 // - One thing that happened is one line: who built a building to its end reads that he did
 //   (`built`), and the work that ended so is no line of its own; a tree he felled himself is not
 //   told again as the marked tree being down.
-// - A line of today begins with that word, one of yesterday with that, and an older one with its
-//   day's number (`line`): we found that a model reading every day by its number tells this
-//   morning's as yesterday's, where someone's words name yesterday. So a line reads otherwise on
-//   each of the two days after its own, and the same from then on. What grows old is put to the
-//   brain by the days' numbers alone (`grownOld`): what it retells is read long after.
-// - His thoughts divide what he remembers (events.ts `thought`), and nothing is told together across
-//   one: a line once read tells the same ever after, whatever word its day goes by, so what a
-//   vendor keeps stays good (Models.ts).
-//   What came while he thought, which that thought did not read, follows it. That he thought is no
-//   line, nor that he made a plan: what he said is. A talk (sim/talk.ts) is no such thought: all of
-//   it is among what came since the last one, and a plan he made in it is made at its place there
-//   (`sincePlan`).
-// - The days grown old stand first, as he retold them (sim/mind.ts). When all of it holds MEMORY_MOST,
-//   the oldest lines up to MEMORY_OLD grow old together (`grownOld`), never half a line, never one
-//   whose events are mixed with those of a line that stays, nor within one stretch of taking and
-//   bringing: what stays would be told together otherwise.
+// - His thoughts divide what he remembers (events.ts `thought`), and nothing is told together
+//   across one: a line once read tells the same ever after, whatever word its day goes by, so what
+//   a vendor keeps stays good (Models.ts). That he thought is no line, nor that he made a plan:
+//   what he said is. A talk (sim/talk.ts) is no such thought: all of it is among what came since
+//   the last one.
 
-/** what an islander's own act in a thought is, that belongs with it: all that its mind's tools leave
- * among what it remembers, what came to nothing too */
+/** what an islander's own act in a thought is, that belongs with it: all that its mind's tools
+ * leave among what it remembers, what came to nothing too */
 const OWN_ACTS: ReadonlySet<SimEvent[ 'kind' ]> = new Set( [ 'said', 'unsaid', 'planned', 'overran' ] );
-/** what puts things in his hands, and what takes them out of them to somewhere */
 const TAKES: ReadonlySet<string> = new Set( [ 'harvest', 'withdraw', 'lift' ] ), BRINGS: ReadonlySet<string> = new Set( [ 'fuel', 'deposit', 'deliver', 'hand', 'unload' ] );
-/** what the rules' reasons come to, for one who feels them and does not read them */
+/** the rules' reasons, for one who feels them and does not read them */
 const WHY: readonly ( readonly [ RegExp, string ] )[] = [
 	[ /no longer marked|is not marked to/, 'unmarked' ], [ /cannot carry that much/, 'theirs' ], [ /too heavy|cannot carry|that fits/, 'heavy' ],
 	[ /no room|is full|holds all/, 'full' ], [ /needs no more|does not need|needs only/, 'enough' ], [ /is built$/, 'built' ],
 	[ / sleeps in /, 'taken' ], [ /is gone|no place called/, 'gone' ],
 	[ /nothing (left|here)|nothing to go to|holds no |holds 0|no .* in the bag/, 'none' ], [ /no way|get there/, 'way' ],
 ];
-/** how clouded each sky is; the others are all as overcast (render/weather.ts) */
+/** the others are all as overcast (render/weather.ts) */
 const CLOUDS: Readonly<Record<string, number>> = { clear: 0, fair: 1, cloudy: 2 }, OVERCAST = 3;
-/** the winds from the least */
 const WINDS: readonly string[] = [ 'light', 'gentle', 'fresh', 'strong' ];
 
 type Finished = Extract<SimEvent, { kind: 'finished' }>;
 
 /** What happened from one thought to the next: the thought, his own acts in it, and what came after
- * he was asked for it, oldest first (the first has no thought: what came before any he remembers).
- * Each by its place among what he remembers. */
+ * he was asked for it (the first has no thought: what came before any he remembers). Each by its
+ * place among what he remembers, oldest first. */
 interface Chapter { thought?: number; own: number[]; rest: number[] }
 
-/** A line of what he remembers: what it says, the tick it tells of (which `line` puts before it),
- * and which of what he remembers it tells. */
+/** `tick` is what `line` puts before it; `of`, which of what he remembers it tells; `tied`, those a
+ * cut may not part from it (`grownOld`). */
 interface Line { what: string; tick: number; of: number[]; tied?: readonly number[] }
 
-/** A line being made: what goes on it, and its words once nothing more does. */
+/** A line being made: its words once nothing more goes on it. */
 interface Draft { tick: number; of: number[]; words: () => string; tied?: readonly number[] }
 
-/** What a line counts: the different things it moved (`items`), over how many times, and whether each
- * of those times it was the same ones (`same`). */
+/** The different things a line moved (`items`), over how many times, and whether each of those
+ * times it was the same ones (`same`). */
 interface Counted { items: Items; times: number; same: boolean }
 
 /** A thing of his own, done once or more (`e`: the first; `left`: how many of what he took from the
@@ -116,7 +89,6 @@ const isDone = ( e: Finished ) => e.outcome === 'done';
 /** done, or left off in the middle of what has no end of its own: he sat, he followed */
 const asDone = ( e: Finished ) => isDone( e ) || ( e.outcome === 'interrupted' && ( e.does === 'repose' || e.does === 'trail' ) );
 
-/** One time he took or brought something, before any are told together. */
 interface Trip { takes: boolean; items: Items }
 const trip = ( d: Deed ): Trip => ( { takes: TAKES.has( d.e.does ), items: { ...d.items } } );
 /** whether all he brought away is what he had taken just before, and none of that is left */
@@ -140,9 +112,9 @@ class Whereabouts {
 
 	private readonly at = new Map<string, { n: number; counted: Set<Counted> }[]>();
 
-	/** A line's things go from one place to another (undefined: from the land, or used up); the line
-	 * counts those it had not counted. `left`: how many of what it took from the land stayed lying
-	 * there, counted and in nobody's hands. */
+	/** A line's things go from one place to another (undefined: from the land, or used up); the
+	 * line counts those it had not counted. `left`: how many of what it took from the land stayed
+	 * lying there, counted and in nobody's hands. */
 	move( line: Counted, items: Items, from: string | undefined, to: string | undefined, left = 0 ): void {
 
 		const first = line.times === 0;
@@ -194,10 +166,10 @@ class Whereabouts {
 
 }
 
-/** a sentence begun with the name of a thing, whose first letter is small in the languages that have one */
+/** for a sentence that begins with the name of a thing, whose first letter is small in the
+ * languages that have one */
 export const begun = ( sentence: string ) => sentence.slice( 0, 1 ).toUpperCase() + sentence.slice( 1 );
 
-/** One islander's memory, told in words. */
 export class Remembering {
 
 	private readonly t: Telling;
@@ -214,10 +186,11 @@ export class Remembering {
 
 	// ------------------------------------------------------------------ how it is told
 
-	/** the days grown old as he retold them, and what he remembers since, a line each: what he had
-	 * read when he last thought (`memory`, with the day each line tells of: `days`), and what came
-	 * since (`news`: told once all that stands before it on the page is), the last `inTalk` of what he
-	 * remembers in any case, his own words that began the talk among them */
+	/** the days grown old as he retold them, and what he remembers since: what he had read when he
+	 * last thought (`memory`, with the day each line tells of: `days`), and what came since
+	 * (`news`: a function, to be called once all that stands before it on the page is told), the
+	 * last `inTalk` of what he remembers in any case, his own words that began the talk among
+	 * them */
 	remembered( inTalk = 0 ): { earlier: string; memory: string[]; days: number[]; news: () => string[] } {
 
 		const chapters = this.chapters(), last = chapters.at( - 1 )!, text = ( of: readonly Line[] ) => of.map( ( line ) => this.read( line ) );
@@ -226,17 +199,17 @@ export class Remembering {
 
 	}
 
-	/** the last `n` things that happened to him, a line each or several together: what has come in a
-	 * talk since he was last asked in it */
+	/** the last `n` things that happened to him: what has come in a talk since he was last asked in
+	 * it */
 	latest( n: number ): string[] {
 
 		return this.lines( this.recent.map( ( _, i ) => i ).slice( this.recent.length - n ) ).map( ( line ) => this.read( line ) );
 
 	}
 
-	/** what happened since today's plan was made, a line each, his thoughts among it: the body's. A plan
-	 * made in a thought is told with all he did in that thought; one made in a talk with what came
-	 * after it there. */
+	/** what happened since today's plan was made, his thoughts among it: the body's. A plan made in
+	 * a thought is told with all he did in that thought; one made in a talk with what came after it
+	 * there. */
 	sincePlan(): string[] {
 
 		const chapters = this.chapters(), isPlan = ( i: number ) => this.recent[ i ].event.kind === 'planned', planned = ( c: Chapter ) => c.own.some( isPlan );
@@ -255,8 +228,11 @@ export class Remembering {
 
 	}
 
-	/** Once he remembers all he can: the oldest of it, as he reads it, how many of the first things he
-	 * remembers that is, and the days it covers with what he had retold before; null until then. */
+	/** Once he remembers all he can (MEMORY_MOST), the oldest lines up to MEMORY_OLD: never half a
+	 * line, never one whose events are mixed with those of a line that stays, nor within one
+	 * stretch of taking and bringing, since what stays would be told together otherwise. `through`:
+	 * how many of the first things he remembers that is; `from` and `to`: the days it covers with
+	 * what he had retold before. */
 	grownOld(): { text: string; through: number; from: number; to: number } | null {
 
 		const { language, mind } = this.p, by = countedBy( language ), chapters = this.chapters(), size = ( of: readonly string[] ) => lengthOf( language, of.join( '\n' ) );
@@ -285,14 +261,13 @@ export class Remembering {
 
 	}
 
-	/** the days grown old and the lines after them, as they stand under one title */
 	column( earlier: string, lines: readonly string[] ): string {
 
 		return [ earlier, lines.join( '\n' ) ].filter( Boolean ).join( '\n\n' );
 
 	}
 
-	// the days grown old, as he retold them; empty while there are none
+	// empty while there are none
 	private earlier(): string {
 
 		const { earlier } = this.p.mind;
@@ -300,10 +275,8 @@ export class Remembering {
 
 	}
 
-	// ------------------------------------------------------------------ which things are one line
-
-	// what he remembers, by his thoughts (see the header): what came while he thought, which that
-	// thought did not read, follows it with what came after
+	// what he remembers, by his thoughts: what came while he thought, which that thought did not
+	// read, follows it with what came after
 	private chapters(): Chapter[] {
 
 		const { recent } = this, me = this.p.self.id, out: Chapter[] = [ { own: [], rest: [] } ];
@@ -317,7 +290,7 @@ export class Remembering {
 
 			}
 			const next: Chapter = { thought: i, own: [], rest: rest.splice( Math.max( 0, rest.length - e.unread ) ) };
-			// (all he did at that moment, whatever else happened in between)
+			// all he did at that moment, whatever else happened in between
 			for ( ; recent[ i + 1 ]?.event.tick === e.tick && recent[ i + 1 ].event.kind !== 'thought'; i ++ ) {
 
 				const act = recent[ i + 1 ].event;
@@ -337,8 +310,10 @@ export class Remembering {
 
 	}
 
-	// when, then what: today's and yesterday's by those words, an older day's (and, `dated`, every
-	// day's) by its number
+	// today's and yesterday's by those words, an older day's by its number: we found that a model
+	// reading every day by its number tells this morning's as yesterday's, where someone's words
+	// name yesterday. `dated`: every day's by its number, for what grows old, since what he retells
+	// is read long after
 	private line( tick: number, what: string, dated = false ): string {
 
 		const { day, hour } = this.t.timeAt( tick ), ago = this.p.time.day - day;
@@ -346,14 +321,14 @@ export class Remembering {
 
 	}
 
-	// a line as he reads it, those told of before it on the page known (Reading.ts `told`)
+	// a line as he reads it, those told of before it on the page known
 	private read( line: Line, dated = false ): string {
 
 		return this.t.told( this.line( line.tick, line.what, dated ) );
 
 	}
 
-	// things that happened, a line each or several together, in the order of the time they are told at
+	// things that happened, in the order of the time they are told at
 	private lines( of: readonly number[] ): Line[] {
 
 		const me = this.p.self.id, drafts: Draft[] = [], flows = new Map<string, Counted & { draft: Draft }>(), things = new Whereabouts();
@@ -401,7 +376,7 @@ export class Remembering {
 			}
 			const what = this.phrase( e );
 			if ( ! what ) continue;
-			// (those he sees come one after another are seen together)
+			// those he sees come one after another are seen together
 			if ( e.kind === 'landed' && met && now === stretch ) {
 
 				met.ids.push( e.who );
@@ -424,7 +399,8 @@ export class Remembering {
 
 		}
 		close();
-		// (what another did stands where it began, though it came to an end after what he did meanwhile)
+		// what another did stands where it began, though it came to an end after what he did
+		// meanwhile
 		return drafts.sort( ( a, b ) => a.tick - b.tick ).map( ( { tick, of: tells, tied, words } ) => ( { tick, of: tells, tied, what: words() } ) );
 
 	}
@@ -436,8 +412,6 @@ export class Remembering {
 
 	}
 
-	// what another did with what is everyone's, or gave: whose and where it is one of, what it moved,
-	// from where to where, and its sentence; null for anything else
 	private flow( e: SimEvent ): { key: string; row: string; items: Items; from: string; to: string; values: () => Record<string, string> } | null {
 
 		const { t } = this, me = this.p.self.id;
@@ -449,7 +423,7 @@ export class Remembering {
 		const into = total( put ) > 0, items = into ? put : took;
 		if ( total( items ) === 0 ) return null;
 		const kind = action === 'feed' ? 'fuel' : ! into ? 'withdraw' : e.names?.[ place ]?.site ? 'deliver' : 'deposit';
-		// (a site by the building it is at)
+		// a site by the building it is at
 		const where = kind === 'deliver' ? e.landmark : undefined;
 		return { key: `${ kind } ${ e.who } ${ t.as( e, () => t.thing( place ) ) }`, row: `saw.${ kind }${ where ? 'At' : '' }`, items, from: into ? e.who : place, to: into ? place : e.who, values: () => ( { who: t.person( e.who ), place: t.thing( place ), ...t.at( where ) } ) };
 
@@ -457,20 +431,21 @@ export class Remembering {
 
 	// ------------------------------------------------------------------ what he did himself
 
-	// whether a thing of his own is told (see the header): not walking, but over to someone or
-	// down to the sea
+	// walking is not told, but for going over to someone or down to the sea, or where it could not
+	// be done
 	private isTold( e: Finished ): boolean {
 
-		// (the work that built a building to its end is told as that: `built`)
+		// the work that built a building to its end is told as that: `built`
 		if ( e.does === 'construct' && isDone( e ) && this.recent.some( ( { event: b } ) => b.kind === 'built' && b.building === e.args.place && b.tick === e.tick && ( b.by?.includes( e.who ) ?? false ) ) ) return false;
-		// (a look round that found something is told by what it found, and one left off is no more than a walk)
+		// a look round that found something is told by what it found, and one left off is no more
+		// than a walk
 		if ( e.does === 'explore' ) return e.outcome === 'failed' || ( isDone( e ) && ! e.saw );
 		return e.does !== 'approach' || e.outcome === 'failed' || ( isDone( e ) && ( this.t.isPerson( e.args.place ) || e.args.place === SEA ) );
 
 	}
 
-	// the landmark a thing of his own is told with (see the header): none for what is done at a
-	// building, which tells where by itself, nor for what he does with what he carries
+	// none for what is done at a building, which tells where by itself, nor for what he does with
+	// what he carries
 	private where( e: Finished ): Landmark | undefined {
 
 		const { does, args: { place = '' } } = e;
@@ -482,22 +457,24 @@ export class Remembering {
 	private deed( e: Finished, tick: number, i: number ): Deed {
 
 		const items: Items = {}, { args } = e, y = args.way ? yieldOf( this.t.kindOf( args.place ), args.way ) : undefined;
-		// (what a harvest took counts wherever it went: heavy things are left lying where they were taken)
+		// what a harvest took counts wherever it went: heavy things are left lying where they were
+		// taken
 		if ( y && e.got ) items[ y.item ] = e.got;
 		else add( items, e.changed ?? {}, TAKES.has( e.does ) ? 1 : - 1 );
 		const left = y && e.got ? Math.max( 0, e.got - ( e.changed?.[ y.item ] ?? 0 ) ) : 0;
 		if ( total( items ) === 0 && args.item ) items[ args.item ] = 1;
 		const place = args.place === undefined ? '' : e.does === 'harvest' ? this.t.kindOf( args.place ) : this.t.as( e, () => this.t.thing( args.place ) );
-		// (a thing eaten is one with the same eaten before it; what was not done, with the same not
-		// done; what is told with a landmark, with the same done at that one)
+		// a thing eaten is one with the same eaten before it; what was not done, with the same not
+		// done; what is told with a landmark, with the same done at that one
 		const landmark = asDone( e ) ? this.where( e ) : undefined;
 		const key = [ e.does, asDone( e ) ? 'done' : e.outcome, place, args.use ?? args.side ?? '', landmark ? `${ landmark.place } ${ landmark.close }` : '', ...asDone( e ) ? [] : [ args.item ?? '', this.why( e ) ?? '' ] ].join( '|' );
 		return { e, key, items, left, seconds: e.tick - e.since, times: 1, same: false, tick, of: [ i ] };
 
 	}
 
-	// where a thing of his own took its things from and brought them to: his hands, the land (none), a
-	// pile (by its id; before that was kept, by its landmark), a store, a site, somebody; what he uses is gone
+	// where a thing of his own took its things from and brought them to: his hands, the land
+	// (none), a pile (by its id; from before that was kept, by its landmark), a store, a site,
+	// somebody; what he uses is gone
 	private way( e: Finished ): { from?: string; to?: string } {
 
 		const me = this.p.self.id, { does, args: { place } } = e, there = place === undefined || place === 'ground' ? e.pile ?? `ground ${ e.landmark?.place ?? '' }` : place;
@@ -505,11 +482,10 @@ export class Remembering {
 
 	}
 
-	// one more thing he did, after those of a run: with those it is one line with, or by itself
 	private done( run: Group[], d: Deed, things: Whereabouts ): void {
 
 		const moving = isDone( d.e ) && ! this.isFelling( d.e ) && ( TAKES.has( d.e.does ) || BRINGS.has( d.e.does ) );
-		// (going over to someone is left out where what he did with them follows)
+		// going over to someone is left out where what he did with them follows
 		const before = run.at( - 1 )?.deeds.at( - 1 );
 		if ( before?.e.does === 'approach' && isDone( before.e ) && asDone( d.e ) && d.e.does !== 'approach' && contentOf( d.e ) === contentOf( before.e ) ) run.pop();
 		const group = run.at( - 1 ), had = moving && group?.moving ? group.deeds.find( ( one ) => one.key === d.key ) : ! moving && group?.deeds.at( - 1 )?.key === d.key ? group.deeds.at( - 1 ) : undefined;
@@ -525,7 +501,7 @@ export class Remembering {
 		const { items } = d, { from, to } = this.way( d.e );
 		if ( ! moving ) {
 
-			// (what he used up is in his hands no more)
+			// what he used up is in his hands no more
 			if ( isDone( d.e ) && d.e.does === 'consume' ) things.move( { items: {}, times: 0, same: true }, items, from, to );
 			if ( ! had ) return;
 			add( had.items, items );
@@ -538,11 +514,13 @@ export class Remembering {
 
 	}
 
-	// what he took and where he brought it, as one line where it is the same things; else a line each
+	// what he took and where he brought it, as one line where it is the same things (all he took
+	// and nothing else, each after he had it): "and carried them to the spot marked for the chest";
+	// else a line each
 	private together( deeds: readonly Deed[], trips: readonly Trip[] ): Draft[] {
 
 		const { t } = this, takes = deeds.filter( ( d ) => TAKES.has( d.e.does ) ), brings = deeds.filter( ( d ) => BRINGS.has( d.e.does ) ), of = deeds.flatMap( ( d ) => d.of );
-		// (the same things more than once over: only where it was so of all of it)
+		// the same things more than once over: only where it was so of all of it
 		const once = deeds.reduce( ( n, d ) => n + total( d.items ), 0 ) === trips.reduce( ( n, one ) => n + total( one.items ), 0 ), over = deeds.every( ( d ) => d.same && d.times === deeds[ 0 ].times );
 		if ( takes.length > 0 && brings.length === 1 && ( once || over ) && isBrought( trips ) ) return [ {
 			tick: deeds[ 0 ].tick, of,
@@ -571,11 +549,12 @@ export class Remembering {
 
 			if ( e.outcome === 'interrupted' ) return e.does === 'doze' ? t.say( 'half.sleep' ) : t.say( 'half.one', { doing: t.act( 'half', e.does, e.args ) } );
 			const why = this.why( e ), { place = '', item = '' } = e.args;
-			// (a tree whose mark was wiped off is that one)
+			// a tree whose mark was wiped off is that one
 			const act = ( why === 'unmarked' && e.does === 'harvest' && t.say( `tried.harvest.${ t.kindOf( place ) }` ) ) || t.act( 'can', e.does, e.args );
 			if ( ! why ) return t.say( 'tried.other', { act } );
 			const someone = t.isPerson( place ), lying = ! someone && item !== '' && ( place === '' || place === 'ground' );
-			// (who lies in the bed he wanted: the reason names them, by id; one from before it did, by nobody)
+			// who lies in the bed he wanted: the reason names them, by id; one from before it did,
+			// by nobody
 			const sleeper = why === 'taken' ? /^(\S+) sleeps in /.exec( e.reason ?? '' )?.[ 1 ] : undefined, who = sleeper !== undefined && t.isPerson( sleeper ) ? t.person( sleeper ) : '';
 			const row = why === 'gone' && someone ? this.p.people[ place ].sex === 'female' ? 'goneHer' : 'goneHim' : who ? 'takenBy' : why;
 			return t.say( 'tried.why', { act, why: t.say( `couldNot.${ row }`, { ...t.makes( place ), who, place: lying ? t.counted( item, 2 ) : t.thing( place ), count: lying ? 2 : 1 } ) } );
@@ -584,8 +563,10 @@ export class Remembering {
 
 	}
 
-	// what became of what he took from the land, after the taking: a tree's logs, and what stayed
-	// lying where he took it, where not all of it went into his hands (see the header)
+	// what became of what he took from the land: a tree's logs, and what stayed lying where he took
+	// it, whenever not all of it went into his hands: what is heavy all stays there (sim/work.ts),
+	// and a full bag leaves the rest. What stayed he got out of the rock pile or the bushes; that
+	// he picked it up is not said
 	private kept( d: Deed ): string[] {
 
 		const { t } = this, n = total( d.items ), [ item ] = Object.keys( d.items );
@@ -598,8 +579,8 @@ export class Remembering {
 
 	}
 
-	// a thing he did, as it stands in a sentence after "I"; `then`: of what he had just taken, not
-	// named again; `named`: the landmarks the sentence has named, each said once
+	// a thing he did, as it stands in a sentence after "I"; `didThen`: of what he had just taken,
+	// not named again; `named`: the landmarks the sentence has named, each said once
 	private did( d: Deed, row: 'did' | 'didThen' = 'did', named = new Set<string>() ): string {
 
 		const { t } = this, { e: { does, args }, items } = d, n = total( items );
@@ -609,11 +590,11 @@ export class Remembering {
 			const how = does === 'harvest' ? `.${ kind }${ this.isFelling( d.e ) && d.times > 1 ? 's' : '' }` : does === 'consume' ? `.${ args.use }` : does === 'repose' ? `.${ long }` : does === 'approach' ? `.${ place === SEA ? SEA : 'other' }` : does === 'doze' ? `.${ place === 'ground' ? 'ground' : 'other' }.${ long }` : '';
 			const landmark = this.where( d.e ), where = landmark && ! named.has( landmark.place ) ? t.at( landmark ) : undefined;
 			if ( landmark ) named.add( landmark.place );
-			// (what is taken only where the player marked it is that marked one)
+			// what is taken only where the player marked it is that marked one
 			const asked = does === 'harvest' && yieldOf( kind, args.way )?.own === false;
 			const values = { ...t.makes( place ), place: ! asked ? t.thing( place ) : where ? t.grows( kind, where, true ) : t.marked( kind ), items: t.some( items ), count: this.isFelling( d.e ) ? d.times : n, hours: t.say( 'hours', { count: hours } ), side: t.side( args.side ), ...where };
-			// (whom he went over to is there, he or she; whom he followed, as far as there)
-			// (what stayed lying there he did not pick up, though he got it out)
+			// whom he went over to is there, he or she; whom he followed, as far as there. What
+			// stayed lying there he did not pick up, though he got it out
 			const out = does === 'harvest' && d.left > 0 && t.say( `${ row }${ where ? 'At' : '' }.out.${ kind }`, values );
 			if ( out ) return out;
 			const there = where && t.say( `${ row }At.${ does }${ does === 'approach' ? `.${ this.p.people[ place ].sex }` : does === 'trail' ? `.${ landmark!.close ? 'close' : 'near' }` : how }`, values );
@@ -631,7 +612,7 @@ export class Remembering {
 
 	// ------------------------------------------------------------------ what happened, a sentence each
 
-	// an event as he tells it, alone; empty for one nobody would tell
+	// empty for one nobody would tell
 	private phrase( e: SimEvent ): string {
 
 		return this.t.as( e, () => this.phraseOf( e ) );
@@ -651,7 +632,7 @@ export class Remembering {
 			case 'returned': return t.say( 'happened.back', { who: t.person( e.who ) } );
 			case 'died': {
 
-				// (he was there: only who is in sight of a death is told of it, sim/senses.ts)
+				// he was there: only who is in sight of a death is told of it (sim/senses.ts)
 				const values = { who: t.person( e.who ), there: t.there( e.landmark ) };
 				return t.say( `died.${ e.cause }`, values ) || t.say( 'died.other', values );
 
@@ -664,9 +645,9 @@ export class Remembering {
 			}
 			case 'built': {
 
-				// (who built it to its end, where that is kept: himself, with whom, or the others)
+				// who built it to its end, where that is kept
 				const by = e.by ?? [], others = by.filter( ( id ) => id !== me );
-				// (with him, the others are a list: "我和小禾、阿凯", "Ruth, Tom and I")
+				// with him, the others are a list: "我和小禾、阿凯", "Ruth, Tom and I"
 				const values = { ...t.makes( e.building ), place: t.thing( e.building ), there: t.there( e.landmark ), who: t.join( by.includes( me ) ? 'with' : 'and', others.map( ( id ) => t.person( id ) ) ) };
 				if ( by.length === 0 ) return begun( t.say( 'happened.built', values ) );
 				return t.say( `happened.${ ! by.includes( me ) ? 'builtBy' : others.length > 0 ? 'builtWith' : 'builtMine' }`, values );
@@ -685,10 +666,11 @@ export class Remembering {
 				const kind = t.kindOf( e.place ), feed = e.action === 'feed', where = t.at( e.landmark );
 				if ( ! e.done ) return t.say( 'happened.unmarked', { player, place: where ? t.grows( kind, where, false ) : t.thing( e.place ) } );
 				if ( feed ) return begun( t.say( 'happened.cleared.feed', { place: t.thing( e.place ) } ) );
-				// (a tree he felled himself: he told that already)
+				// he told that already
 				if ( e.by === me && kind === 'pine' ) return '';
 				const place = where ? t.grows( kind, where, true ) : t.marked( kind, e.names?.[ e.place ]?.n ), item = yieldOf( kind, e.action )?.item;
-				// (whose take ended it, where that is kept; a tree's logs lie where it fell, being heavy)
+				// whose take ended it, where that is kept; a tree's logs lie where it fell, being
+				// heavy
 				if ( e.by !== undefined && e.by !== me && ( kind !== 'pine' || ( item !== undefined && isHeavy( item ) ) ) ) return t.say( `happened.clearedBy.${ kind }`, { who: t.person( e.by ), place } );
 				return begun( t.say( `happened.cleared.${ kind }`, { place } ) );
 
@@ -712,8 +694,8 @@ export class Remembering {
 
 	}
 
-	// names told together, "me" first where he is among them; whom he called by a name he had only
-	// heard (`called`), by that name
+	// "me" first where he is among them; whom he called by a name he had only heard (`called`), by
+	// that name
 	private names( ids: readonly string[], called: Readonly<Record<string, string>> = {} ): string {
 
 		const me = this.p.self.id;
@@ -721,7 +703,7 @@ export class Remembering {
 
 	}
 
-	// words said, as he tells them: his own to all are to those who heard them, by name
+	// his own words to all are to those who heard them, by name
 	private spoken( e: Extract<SimEvent, { kind: 'said' }> ): string {
 
 		const { t } = this, words = e.words ?? '', who = t.person( e.who );
