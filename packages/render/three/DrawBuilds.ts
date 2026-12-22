@@ -17,8 +17,8 @@ import { missing } from './Internals.ts';
 // the drawing pipeline's `prepareAsync`, is synchronous for the standard drawing pipeline, so the
 // collection still runs within the call.
 
-/** A draw's node state: the nodes that render passes of their own before the draw. */
-export type NodeState = { updateBeforeNodes: Node[] };
+/** A draw's node state: the nodes that render passes of their own before the draw, and its code. */
+export type NodeState = { updateBeforeNodes: Node[]; fragmentShader: string };
 
 type RenderObject = { drawRange: unknown; group: unknown };
 type RenderContext = { textures: unknown; depthTexture: unknown; depth: boolean; stencil: boolean };
@@ -66,14 +66,16 @@ function internals( renderer: WebGPURenderer ): Internals {
 // where both builds emit the same code, as a material that writes every output itself does, the
 // second draw gets the first one's pipeline and blends as the first MRT says. Each pass's MRT is
 // fixed with its target (post/graph/GraphCompiler.ts `checkMrt`); this refuses a material that two
-// of them would draw with different blends. The warm-up builds every draw the frame makes
+// of them would draw with different blends and the same code (the sea's mirror and the scene, whose
+// MRTs write different values, never share one). The warm-up builds every draw the frame makes
 // (Compile.ts), so the check sees them all.
 type Blend = { blending: number; blendSrc: number; blendDst: number; blendEquation: number; blendSrcAlpha: number | null;
 	blendDstAlpha: number | null; blendEquationAlpha: number | null };
-const mrtBlends = new WeakMap<WebGPURenderer, WeakMap<Material, { mrt: MRTNode; count: number; blends: string }>>();
+const mrtBlends = new WeakMap<WebGPURenderer, WeakMap<Material, Map<string, { mrt: MRTNode; blends: string }>>>();
 
-// the refusal for `material`'s draw under the renderer's MRT and target, or null
-function checkMrtBlends( renderer: WebGPURenderer, material: Material ): string | null {
+// the refusal for `material`'s draw of the fragment code `code` under the renderer's MRT and target,
+// or null
+function checkMrtBlends( renderer: WebGPURenderer, material: Material, code: string ): string | null {
 
 	const mrt = renderer.getMRT();
 	const textures = renderer.getRenderTarget()?.textures;
@@ -86,9 +88,12 @@ function checkMrtBlends( renderer: WebGPURenderer, material: Material ): string 
 	} ).join( ' ' );
 	let seen = mrtBlends.get( renderer );
 	if ( ! seen ) mrtBlends.set( renderer, seen = new WeakMap() );
-	const first = seen.get( material );
-	if ( ! first ) seen.set( material, { mrt, count: textures.length, blends } );
-	else if ( first.mrt !== mrt && first.count === textures.length && first.blends !== blends )
+	let drawn = seen.get( material );
+	if ( ! drawn ) seen.set( material, drawn = new Map() );
+	// (the code declares an output per attachment, so the same code has the same attachment count)
+	const first = drawn.get( code );
+	if ( ! first ) drawn.set( code, { mrt, blends } );
+	else if ( first.mrt !== mrt && first.blends !== blends )
 		return `material '${ material.name || material.type }' is drawn under two MRTs that blend differently (${ first.blends } | ${ blends }): three r187 would give both draws one pipeline; draw it under one MRT, or let MaterialBlending decide`;
 	return null;
 
@@ -126,14 +131,15 @@ export function buildDrawsNow( renderer: WebGPURenderer, object: Object3D, camer
 			context = nested;
 
 		}
-		// (refused after the collection, so three's precompilation state is ended first)
-		refused ??= checkMrtBlends( renderer, material );
 		const ro = r._objects.get( object, material, scene, camera, lightsNode, context, clippingContext, passId );
 		ro.drawRange = ( object as Mesh ).geometry.drawRange;
 		ro.group = group;
 		// (within compileAsync's collection: the precompilation state is set)
 		if ( r._precompilationState === null ) throw missing( 'Renderer._precompilationState', 'buildDrawsNow (packages/render/three/DrawBuilds.ts)' );
-		states.push( r._nodes.getForRender( ro ) );
+		const state = r._nodes.getForRender( ro );
+		states.push( state );
+		// (refused after the collection, so three's precompilation state is ended first)
+		refused ??= checkMrtBlends( renderer, material, state.fragmentShader );
 		r._geometries.updateForRender( ro );
 		r._nodes.updateForRender( ro );
 		r._bindings.updateForRender( ro );
