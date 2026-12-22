@@ -2,11 +2,10 @@
 //
 // It plays the simulation headless in node on the island of tools/game/game-fixture.mjs, with an
 // agent that answers when the check says, as a model answers late, and asserts how
-// packages/game/brain/Remembering.ts tells what is remembered (packages/game/sim/senses.ts keeps it;
-// packages/game/sim/Sim.ts `think` says what a thought had not read, `retell` when the oldest of it
-// is told again). Run it after a change to them; it is part of `npm run check`. No model is asked.
-// Whom an event reaches is tools/game/verify-agent.mjs (`reach`); what else the islanders read,
-// tools/game/verify-brain.mjs.
+// packages/game/brain/Remembering.ts tells what is remembered (packages/game/sim/senses.ts keeps
+// it; packages/game/sim/Sim.ts `think` says what a thought had not read, `retell` when the oldest
+// of it is told again). Run it after a change to them. No model is asked. Whom an event reaches is
+// tools/game/verify-agent.mjs (`reach`); what else the islanders read, tools/game/verify-brain.mjs.
 //
 // Usage:
 //   node tools/game/verify-memory.mjs [--only part] [--faults]
@@ -69,15 +68,10 @@
 //   left it as it was are told apart, whatever else it did in that thought (words nobody heard, a
 //   plan too long before one that fits); neither of those two lines is ever in what the mind reads.
 //
-// Planted faults: each promise is shown to fail. The rules are loaded again with one line of their
-// source changed (FAULTS), and the part must fail with the message named (planted-faults.mjs).
-//
 // Output: on stdout a line per part with what it measured, a line for the planted faults, then
-// `verify-memory: all checks passed` with the count of assertions. A failed assertion prints node's
-// assertion error on stderr.
+// `verify-memory: all checks passed` with the count of assertions.
 //
-// GPU lock and browser: neither. Cost: a few seconds, CPU only (Node 22.18+ strips the imported
-// TypeScript).
+// GPU lock and browser: neither. Cost: a few seconds, CPU only.
 //
 // Exit codes: 0 every assertion holds; 1 one failed or an error; 2 a bad option.
 import '../kit/help.mjs';
@@ -86,8 +80,6 @@ import { assert } from '../kit/assert-count.mjs';
 import { HOUR, acquaint, cellNear, inland, input, placeFirst, showAround, supply } from './game-fixture.mjs';
 import { checkParts } from './planted-faults.mjs';
 
-/** The faults: the part each must fail, the file (under packages/game/), the text changed, what
- * stands in its place and the message it fails with. */
 const MEMORY = 'brain/Remembering.ts';
 const FAULTS = [
 	[ 'news', MEMORY, 'rest.splice( Math.max( 0, rest.length - e.unread ) )', '[]', /while it thought is news/ ],
@@ -198,7 +190,7 @@ const FAULTS = [
 
 const ADULTS = [ { sex: 'male', age: 30 }, { sex: 'female', age: 30 }, { sex: 'male', age: 30 } ];
 
-/** A game of `n` grown islanders who know each other by name, with no agent, their landings forgotten. */
+/** They are grown, know each other by name, have no agent, and their landings are forgotten. */
 function game( m, n = 1, language = 'zh-CN' ) {
 
 	const sim = m.newGame( input, { seed: 3, language, bodies: ADULTS.slice( 0, n ) } );
@@ -217,12 +209,12 @@ function standAt( sim, v, p, d ) {
 
 }
 
-/** lets what was answered be acted on: every promise settled */
+/** every promise settled, so what was answered is acted on */
 const settle = () => new Promise( ( resolve ) => setImmediate( resolve ) );
 
 /**
- * An islander with another beside it who both think when the check says: `ask` puts the mind's
- * question for the first (what it reads then), `answer` gives what it came to.
+ * An islander with another beside it: `ask` puts the mind's question for the first (what it reads
+ * then), `answer` gives what it came to.
  */
 function thinker( m, language = 'zh-CN' ) {
 
@@ -266,7 +258,7 @@ function thinker( m, language = 'zh-CN' ) {
 
 }
 
-// (a line begins with its day: today, yesterday, or an older day's number)
+// a line begins with its day: today, yesterday, or an older day's number
 const WHEN = /^(第\d+天 \S+ |今天 \S+ |昨天 \S+ |Day \d+, [a-z ]+\. |(Today before dawn|Early this morning|This morning|Today at midday|This afternoon|This evening|Tonight|Yesterday before dawn|Early yesterday morning|Yesterday morning|Yesterday at midday|Yesterday afternoon|Yesterday evening|Last night)\. )/;
 const lines = ( text ) => text.split( '\n' ).filter( ( line ) => WHEN.test( line ) );
 const DATED = /^(第\d+天 |Day \d+, )/;
@@ -276,7 +268,7 @@ const bare = ( line ) => line.replace( WHEN, '' );
 function told( { kept, prompt }, language = 'zh-CN' ) {
 
 	const [ page, news = '' ] = prompt.split( language === 'en' ? '# Just now\n' : '# 刚才\n' );
-	// (the first row of what he perceives now is the day in English too)
+	// the first row of what he perceives now is the day in English too
 	assert.deepEqual( lines( page.replace( /# Now\n\n.*\n/, '' ) ), [], 'nothing that happened is told between the memory and the news' );
 	return { memory: lines( kept.join( '' ) ), news: lines( news ) };
 
@@ -289,7 +281,7 @@ const parts = {
 	async news( m ) {
 
 		const { sim, v, w, read, ask, answer } = thinker( m );
-		// (kept only, so nobody is asked for them)
+		// kept only, so nobody is asked for them
 		const happens = ( words ) => sim.emit( { kind: 'said', tick: sim.state.systems.clock.tick, who: w.id, n: 0, words, to: [ 'player' ], heard: [ v.id ] } );
 		assert.ok( ! read().prompt.includes( '# 刚才' ), 'with nothing new there is no such part' );
 		happens( '头一句' );
@@ -332,10 +324,10 @@ const parts = {
 			sim.step( 60 );
 			step( 20 + n );
 			const p = read();
-			// (a memory with nothing in it is one block that says so, and no beginning yet)
+			// a memory with nothing in it is one block that says so, and no beginning yet
 			asked.push( { kept: told( p ).memory.length > 0 ? p.kept : [], ...told( p ) } );
 			await ask();
-			// (a step ends while it thinks, right after one it has read)
+			// a step ends while it thinks, right after one it has read
 			step( 100 + n );
 			happens( `事${ n }二` );
 			await answer( [ { tool: 'speak', args: { to: [ 'player' ], words: `话${ n }` } }, ...n % 2 ? [ { tool: 'plan', args: { text: `规划${ n }` } } ] : [] ] );
@@ -357,7 +349,7 @@ const parts = {
 
 	async days( m ) {
 
-		// (the hours of a day's seven parts, and how each is told on its day, the day after and later)
+		// how each part of a day is told on its day, the day after and later
 		const HOURS = [ 2, 5.5, 8, 12, 15, 18, 21 ];
 		const WORDS = {
 			'zh-CN': [ [ '今天 天亮前', '今天 清早', '今天 上午', '今天 中午', '今天 下午', '今天 傍晚', '今天 夜里' ], [ '昨天 天亮前', '昨天 清早', '昨天 上午', '昨天 中午', '昨天 下午', '昨天 傍晚', '昨天 夜里' ], ( d ) => [ '天亮前', '清早', '上午', '中午', '下午', '傍晚', '夜里' ].map( ( part ) => `第${ d }天 ${ part }` ) ],
@@ -417,9 +409,10 @@ const parts = {
 			const fire = placeFirst( sim, 'campfire' ).id, chest = placeFirst( sim, 'chest' ).id, bed = placeFirst( sim, 'bed' ).id, built = ( id ) => sim.state.buildings.find( ( b ) => b.id === id ).worked = m.buildingKind( id.replace( /\d+$/, '' ) ).work;
 			const pines = sim.resources.list.filter( ( r ) => r.kind === 'pine' ).map( ( r ) => r.id ), day = ( d, hour ) => m.tickAt( d, hour * 60, sim.state.systems.clock.startHour );
 			showAround( sim );
-			// (he is out of sight of every building, so nothing he does is told by one: `where` has those)
+			// he is out of sight of every building, so nothing he does is told by one: `where` has
+			// those
 			standAt( sim, v, sim.state.buildings[ 0 ], 40 );
-			// (the game says when it is; what happens is told to all who are to know of it)
+			// the game says when it is; what happens is told to all who are to know of it
 			let at = day( 5, 8 );
 			const tell = ( v_, e ) => {
 
@@ -574,7 +567,7 @@ const parts = {
 			reads( 'over to someone who is no more', () => failed( 'approach', { place: w.id }, `${ w.id } is gone` ), [ '我想去小禾那儿，可是找不到她了。' ], [ 'I tried to go over to Ruth, but I couldn\'t find her.' ] );
 			reads( 'over to someone who is no more, a man', () => failed( 'approach', { place: x.id }, `${ x.id } is gone` ), [ '我想去阿凯那儿，可是找不到他了。' ], [ 'I tried to go over to Tom, but I couldn\'t find him.' ] );
 			reads( 'a bed someone sleeps in: who sleeps in it', () => failed( 'doze', { place: bed }, `${ w.id } sleeps in ${ bed }` ), [ '我想在床上睡，可是小禾睡在上面。' ], [ 'I tried to sleep in the bed, but Ruth was asleep in it.' ] );
-			// (what was kept before the rules said who: by a name, which is nobody's id)
+			// what was kept before the rules said who: by a name, which is nobody's id
 			reads( 'a bed someone slept in, kept from before the reason said who by id', () => failed( 'doze', { place: bed }, `Ruth sleeps in ${ bed }` ), [ '我想在床上睡，可是有人占着。' ], [ 'I tried to sleep in the bed, but someone else was using it.' ] );
 			reads( 'what he took from the land and left lying: all of it where it is heavy, else what his hands had no room for', () => {
 
@@ -624,7 +617,6 @@ const parts = {
 
 	},
 
-	// where what happened is told to be: by the built building nearest it and in sight of it
 	async counts( m ) {
 
 		let cases = 0;
@@ -667,10 +659,10 @@ const parts = {
 			reads( 'what another puts in once he has taken the first is more', () => ( theirs( w.id, - 2 ), store( 2 ), theirs( w.id, - 2 ) ), [ '小禾往箱子里放了4个椰子。', '我从箱子里拿了2个椰子。' ], [ 'Ruth put 4 coconuts in the chest.', 'I took 2 coconuts from the chest.' ] );
 			reads( 'what was given and given back', () => ( gave( w.id, v.id, 2 ), did( 'hand', { place: w.id }, 'coconut', - 2 ), gave( w.id, v.id, 2 ), did( 'hand', { place: w.id }, 'coconut', - 2 ) ), [ '小禾给了我2个椰子。同样的东西，来回两次。', '我给了小禾2个椰子。同样的东西，来回两次。' ], [ 'Ruth gave me 2 coconuts. The same ones, twice.', 'I gave Ruth 2 coconuts. The same ones, twice.' ] );
 			reads( 'trips from the land, and one gift after another, are added up', () => ( again( 2, () => gave( w.id, x.id, 2 ) ), again( 3, () => ( pick( 4 ), did( 'deposit', { place: chest }, 'branch', - 4 ) ) ) ), [ '小禾给了阿凯4个椰子。', '我在灌木丛那儿捡了12根树枝，放进了箱子里。' ], [ 'Ruth gave Tom 4 coconuts.', 'I picked up 12 branches by the bushes and put them in the chest.' ] );
-			// (heavy things stay lying where he gets them out)
+			// heavy things stay lying where he gets them out
 			const rocks = ( n ) => tell( { kind: 'finished', who: v.id, does: 'harvest', args: { way: 'gather', place: 'stone' }, outcome: 'done', since: at - 60, got: n } );
 			reads( 'what stayed lying where he got it out is not in his hands', () => ( rocks( 2 ), did( 'lift', { place: 'ground' }, 'stone', 2, { pile: 'pile1' } ), again( 2, () => ( did( 'unload', {}, 'stone', - 2, { pile: 'pile2' } ), did( 'lift', { place: 'ground' }, 'stone', 2, { pile: 'pile2' } ) ) ) ), [ '我从石堆里搬出了2块石头，放在了旁边的地上。', '我捡起了地上放着的2块石头。同样的东西，来回3次。', '我把2块石头放在了地上。同样的东西，来回两次。' ], [ 'I pulled 2 rocks out of the rock pile and left them on the ground beside it.', 'I picked up 2 rocks that were lying on the ground. The same ones, 3 times.', 'I put 2 rocks down. The same ones, twice.' ] );
-			// played by the rules: the piles are told apart as the rules make them
+			// the piles are told apart as the rules make them
 			v.recent = [];
 			v.bag = { branch: 6 };
 			const act = ( one, id ) => ( m.act( sim, one.id, [ { tool: 'choose', args: { id } } ] ), sim.step( 90 ) );
@@ -678,7 +670,7 @@ const parts = {
 			for ( const id of [ 'unload branch', 'lift ground branch', 'unload branch', 'lift ground branch' ] ) act( v, id );
 			const played = read();
 			assert.deepEqual( [ played.length, played.filter( ( line ) => /6/.test( line ) && ! /12/.test( line ) && line.includes( zh ? '来回两次' : 'twice' ) ).length ], [ 2, 2 ], `a pile put down and picked up by the rules (${ language }): ${ played.join( ' ' ) }` );
-			// (another's pile, some way off, is not his)
+			// another's pile, some way off, is not his
 			w.bag = { branch: 4 };
 			act( w, 'unload branch' );
 			v.recent = [];
@@ -781,14 +773,11 @@ const parts = {
 
 			}, [ '我在地上睡了一会儿。', '我坐了一会儿。' ], [ 'I slept on the ground for a while.', 'I sat for a while.' ] );
 			reads( 'where the thing stands is what counts, wherever he is', () => did( 'harvest', { way: 'gather', place: shrub.id }, { got: 2, changed: { branch: 2 } } ), [ '我在火堆旁边的灌木丛那儿捡了2根树枝。' ], [ 'I picked up 2 branches from the bushes by the campfire.' ] );
-			// the same thing by two landmarks is two lines
 			reads( 'things done at different landmarks are different lines', () => {
 
 				standAt( sim, v, fire, 3 ); did( 'repose' ); standAt( sim, v, chest, 3 ); did( 'repose' );
 
 			}, [ '我在火堆旁边坐了一会儿。', '我在箱子旁边坐了一会儿。' ], [ 'I sat by the campfire for a while.', 'I sat by the chest for a while.' ] );
-			// kept as it happened: what is built afterwards changes no line, and a landmark is named as it
-			// was told apart then
 			v.recent = [];
 			standAt( sim, v, fire, 12 ); did( 'repose' ); put( 'chest', fire, 12 );
 			const before = read(), spot = v.pos, second = build( put( 'campfire', spot, 2 ) );
@@ -815,7 +804,7 @@ const parts = {
 			await answer( [] );
 			says( 'c' );
 			const now = told( read(), language );
-			// (the news stands after how things are now, where she is told of too)
+			// the news stands after how things are now, where she is told of too
 			assert.deepEqual( [ now.memory.length, now.news.length ], [ 2, 1 ], 'two of them its memory, one the news' );
 			assert.deepEqual( short( now ), [ words[ 0 ]( first ), words[ 1 ]( later ), words[ 2 ]( later ) ], `a stranger in what happened is told in full first and short after (${ language })` );
 			assert.deepEqual( short( alone ), [ words[ 0 ]( later ), words[ 1 ]( later ) ], `what happened is told in the order the page is read, the news after how things are now (${ language })` );
@@ -869,7 +858,7 @@ const parts = {
 			sim.step( 1 );
 			v.sighted[ w.id ] = clock.tick - away;
 			sim.take();
-			// (w has come `theirs` metres to where they see each other, v `own`)
+			// w has come `theirs` metres to where they see each other, v `own`
 			v.pos = { x: home.x, z: home.z };
 			w.pos = { x: home.x + m.SIGHT - 1, z: home.z };
 			v.prev = { x: v.pos.x - own, z: v.pos.z };
@@ -927,8 +916,8 @@ const parts = {
 
 			};
 			let n = 0;
-			// (something said, and something another does twice with it in between, so a line's events
-			// stand among those of the lines after it)
+			// something said, and something another does twice with it in between, so a line's
+			// events stand among those of the lines after it
 			const chest = placeFirst( sim, 'chest' ).id;
 			const fill = ( upTo ) => {
 
@@ -946,7 +935,7 @@ const parts = {
 			};
 			const most = m.MEMORY_MOST[ by ], half = m.MEMORY_OLD[ by ];
 			fill( most * 0.9 );
-			// (walks, which are kept and make no line: more than one without a mind keeps)
+			// walks, which are kept and make no line: more than one without a mind keeps
 			for ( let i = 0; i <= m.RECENT_STEPS; i ++ ) sim.emit( { kind: 'finished', tick: sim.state.systems.clock.tick, who: v.id, does: 'approach', args: { place: 'shrub' }, outcome: 'done', since: 0 } );
 			await ask();
 			await answer( [] );
@@ -961,7 +950,7 @@ const parts = {
 			assert.deepEqual( [ put[ 0 ].kept, Object.keys( put[ 0 ].tools ) ], [ [], [ 'earlier' ] ], 'a question of its own with one tool' );
 			assert.deepEqual( [ ...page.matchAll( /^# (.+)$/gm ) ].map( ( x ) => x[ 1 ] ), zh ? [ '记忆', '自我', '刚才' ] : [ 'Memory', 'Self', 'Just now' ], 'it reads its memory, itself and what is asked, no more' );
 			assert.deepEqual( given.map( bare ), was.slice( 0, given.length ).map( bare ), 'the oldest of it, word for word' );
-			// (what it retells is read long after: no line of it says today or yesterday)
+			// what it retells is read long after: no line of it says today or yesterday
 			assert.ok( was.slice( 0, given.length ).some( ( line ) => ! DATED.test( line ) ) && given.every( ( line ) => DATED.test( line ) ), `what grows old is put by the days' numbers alone (${ given[ 0 ] })` );
 			assert.ok( size( given ) <= half && size( given ) > half * 0.5, `the oldest of it alone, as much as is told at once (${ size( given ) } of ${ size( was ) })` );
 			assert.ok( page.includes( v.mind.self[ 0 ] ) && ! page.includes( zh ? '力气' : 'strong' ), 'what he wrote of himself alone, not what the game says of him' );
@@ -1013,7 +1002,7 @@ const parts = {
 			let tick = sim.state.systems.clock.tick;
 			const page = ( recent ) => new m.Remembering( new m.Telling( { ...m.perceive( sim, v ), recent } ) ), read = ( recent ) => page( recent ).remembered().news().map( ( line ) => line.text ?? line );
 			const did = ( does, args, item, count ) => v.recent.push( { event: { kind: 'finished', tick: tick += 60, who: v.id, does, args, outcome: 'done', since: tick - 60, changed: { [ item ]: count }, names } } );
-			// (from each place in a stretch the cut could fall at)
+			// from each place in a stretch the cut could fall at
 			for ( let first = 0; first < 6; first ++ ) {
 
 				v.recent = [];
@@ -1034,7 +1023,6 @@ const parts = {
 			}
 
 		}
-		// one who died before the answer came is told nothing
 		{
 
 			const { sim, v, w } = thinker( m );
@@ -1064,7 +1052,6 @@ const parts = {
 
 	},
 
-	// what he did, then what came of it, as the rules themselves tell them
 	async order( m ) {
 
 		const sim = game( m, 3 ), [ v, w, x ] = sim.state.villagers, want = new Map();
@@ -1094,7 +1081,7 @@ const parts = {
 		const { id: fire } = placeFirst( sim, 'campfire' ), site = sim.state.buildings.find( ( b ) => b.id === fire );
 		supply( sim, fire );
 		for ( const one of [ v, w ] ) standAt( sim, one, site, 2 );
-		// (the third looks on, a little way off)
+		// the third looks on, a little way off
 		standAt( sim, x, site, 6 );
 		start( [ x ], () => false );
 		start( [ v, w ], ( c ) => c.args.place === fire && ( c.does === 'construct' || c.does === 'approach' ) );
@@ -1104,8 +1091,6 @@ const parts = {
 		assert.ok( building( v ) && building( w ) && m.stageOf( site ) === 'building', 'both are at work on the fire' );
 		site.worked = { heavy: work.heavy, fine: work.fine - last( v ) - last( w ) / 2 };
 		until( () => m.stageOf( site ) === 'built', 'the fire is built' );
-		// one thing that happened is one line: who built it to its end reads that he did and with
-		// whom, and the work that ended so is no line of its own
 		for ( const [ one, other ] of [ [ v, w ], [ w, v ] ] ) {
 
 			const lines = news( one );
@@ -1113,7 +1098,7 @@ const parts = {
 			assert.ok( ! lines.includes( '我在搭火堆。' ) && ! lines.includes( '火堆搭好了。' ), `the building built is one line, for whoever built with him too (${ lines })` );
 
 		}
-		// (the one whose work it was is named first: the second of them in the tick)
+		// the one whose work it was is named first: the second of them in the tick
 		assert.ok( news( x ).includes( `${ w.name }和${ v.name }把火堆搭好了。` ), `whoever looked on reads who built it (${ news( x ) })` );
 		// a marked tree felled, with someone looking on: he tells that he felled it, once; the other, who did
 		const tree = sim.resources.list.find( ( r ) => r.kind === 'pine' ), pine = tree.id;
@@ -1126,7 +1111,6 @@ const parts = {
 		assert.equal( cut.length, 1, `he felled the marked tree, and its logs lie where it fell (${ felled })` );
 		assert.ok( ! felled.some( ( line ) => down.test( line ) ), `a tree he felled himself is told once (${ felled })` );
 		assert.ok( news( w ).some( ( line ) => line.startsWith( `${ v.name }把` ) && line.endsWith( '松树砍倒了，木头留在了树倒的地方。' ) ), `whoever looked on reads who felled it (${ news( w ) })` );
-		// a fire started
 		site.stored = 0;
 		standAt( sim, v, site, 2 );
 		v.bag = { branch: 2 };

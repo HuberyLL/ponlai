@@ -44,20 +44,15 @@
 //    to its critical line. It wakes at once, drinks within the hour and lies down again within a
 //    sleep cycle of drinking, while it can still fall asleep again (critical, woken).
 //
-// Planted faults (with `--faults`): each expectation is shown to fail. The story is played again with one fault made
-// by hand or an agent that breaks it (an agent that never drinks, one that never sleeps in a bed,
-// one that sleeps on through thirst, one that does not feel it can fall asleep again,
-// one that keeps logs in its bag, a need set below its line, a pine taken by hand while unmarked, a
-// log put in the site by hand, a size step skipped, a loaded game's generator nudged, a sapling
-// stood under a pile, one that sees only the first kind a site lacks), and must be reported by its
-// own expectation, or the tool fails.
+// Planted faults (with `--faults`): each story is played again with one fault made by hand or an
+// agent that breaks an expectation, and must be reported by that expectation, or the tool fails.
 //
 // Output: on stdout a line per story and world with what it measured, a line for the planted faults,
 // then `verify-felling: all checks passed` with the count of assertions. A broken expectation prints
 // the story, the world and what broke on stderr.
 //
-// GPU lock and browser: neither. Cost: some 40 s on the default world, CPU only (Node 22.18+ strips
-// the imported TypeScript); some 20 s for each world named.
+// GPU lock and browser: neither. Cost: some 40 s on the default world, CPU only ; some 20 s for
+// each world named.
 //
 // Exit codes: 0 every expectation holds; 1 one failed or an error; 2 a bad option.
 import '../kit/help.mjs';
@@ -81,9 +76,9 @@ import { HOUR, eventsOf, placeFirst, run, supply, unanswered, without, worldInpu
 const DAY = SECONDS_PER_GAME_DAY;
 const USAGE = 'usage: node tools/game/verify-felling.mjs [--world 2:small] (see the header)';
 /** a call refused this many times in a row by one islander is a loop, and so are this many walks in
- * a row with nothing done between them (verify-gathering's) */
+ * a row with nothing done between them */
 const LOOP = 3, WANDER = 6;
-/** the days the stories play: the work done within DAYS, the long story's nights within NIGHTS */
+/** the work done within DAYS, the long story's nights within NIGHTS */
 const DAYS = 2, NIGHTS = 10;
 const FELL = yieldOf( 'pine', 'fell' );
 
@@ -102,13 +97,13 @@ for ( let i = 2; i < argv.length; i ++ ) {
 	world = { name: `${ seed } ${ size }`, seed: Number( seed ), size };
 
 }
-// the world played: the one named, else the page's (the fixture's, built on import)
+// the page's world is the fixture's, built on import
 const input = world ? worldInput( world.seed, world.size ) : ( await import( './game-fixture.mjs' ) ).input;
 const name = world ? world.name : '1 medium';
 
 // ------------------------------------------------------------------ playing and judging
 
-/** A new game of the world's three islanders, the stand-in (or `agent`) thinking for them. */
+/** The world's three islanders, the stand-in (or `agent`) thinking for them. */
 function game( agent = new StandInAgent() ) {
 
 	const sim = newGame( input, { seed: 1 } );
@@ -117,8 +112,7 @@ function game( agent = new StandInAgent() ) {
 
 }
 
-/** Plays `seconds` of a game a tick at a time; `fault( sim, t )` may break something by hand after a
- * tick. Returns its events. */
+/** A tick at a time; `fault( sim, t )` may break something by hand after a tick. Returns its events. */
 function play( sim, seconds, { fault = null, events = [] } = {} ) {
 
 	for ( let t = 1; t <= seconds; t ++ ) {
@@ -132,7 +126,7 @@ function play( sim, seconds, { fault = null, events = [] } = {} ) {
 
 }
 
-/** The items of a kind in bags, buildings and piles. */
+/** In bags, buildings and piles. */
 function heldIn( sim ) {
 
 	const sum = ( list, item ) => list.reduce( ( n, h ) => n + ( h[ item ] ?? 0 ), 0 );
@@ -144,11 +138,11 @@ function heldIn( sim ) {
 
 }
 
-/** The expectations every story keeps: nobody critical, no loop (as verify-gathering's). */
+/** Nobody critical, no loop: the expectations every story keeps. */
 function always( events ) {
 
 	const found = [];
-	// (a need at its line is answered: woken, and a meal or a drink: game-steps.mjs `unanswered`)
+	// a need at its line is answered: woken, and a meal or a drink: game-steps.mjs `unanswered`
 	for ( const u of unanswered( events ) ) found.push( { check: 'critical', text: `${ u.who }'s ${ u.need } at its line at ${ ( u.tick / HOUR ).toFixed( 1 ) } h: ${ u.text }` } );
 	const died = events.find( ( e ) => e.kind === 'died' && e.cause !== OLD_AGE );
 	if ( died ) found.push( { check: 'critical', text: `${ died.who } died of ${ died.cause } at ${ ( died.tick / HOUR ).toFixed( 1 ) } h` } );
@@ -159,7 +153,7 @@ function always( events ) {
 		const call = JSON.stringify( e.call ), was = last.get( e.who ) ?? { call: '', refused: 0, took: null, walks: 0 };
 		const refused = e.outcome === 'refused' ? ( was.call === call ? was.refused + 1 : 1 ) : 0;
 		if ( refused === LOOP ) found.push( { check: 'loop', text: `${ e.who } refused ${ LOOP } times: ${ call }` } );
-		// (a walk of a look round goes to ground not seen before, so none comes twice)
+		// a walk of a look round goes to ground not seen before, so none comes twice
 		const walks = e.call.tool === 'go' ? was.walks + ( String( e.call.args?.place ).startsWith( 'spot:' ) ? 0 : 1 ) : 0;
 		if ( walks === WANDER ) found.push( { check: 'loop', text: `${ e.who } walked ${ WANDER } times in a row with nothing done, the last to ${ e.call.args?.place } at ${ ( e.tick / HOUR ).toFixed( 1 ) } h` } );
 		const a = e.call.args ?? {};
@@ -190,7 +184,7 @@ function caught( story, check, list ) {
 const hourOf = ( sim, tick ) => ( sim.state.systems.clock.startHour + tick / HOUR ) % 24;
 const at = ( sim, tick ) => `day ${ Math.floor( ( sim.state.systems.clock.startHour * HOUR + tick ) / DAY ) + 1} ${ hourOf( sim, tick ).toFixed( 1 ) } h`;
 
-/** The reachable pines or clumps that give at least `least` logs or culms, nearest a point first. */
+/** The reachable ones that give at least `least` logs or culms, nearest a point first. */
 function nearest( sim, kind, p, least = 1 ) {
 
 	const y = yieldOf( kind, 'fell' );
@@ -223,7 +217,7 @@ function storyA( { agent, fault, days = NIGHTS, chests = 0 } = {} ) {
 
 	const sim = game( agent );
 	const bed = placeFirst( sim, 'bed' );
-	// (chests built beside it: placed, and their work done with their branches in them)
+	// chests built beside it: placed, and their work done with their branches in them
 	for ( let n = 0; n < chests; n ++ ) {
 
 		const { id } = placeFirst( sim );
@@ -232,7 +226,7 @@ function storyA( { agent, fault, days = NIGHTS, chests = 0 } = {} ) {
 	}
 	const pines = enough( sim, 'pine', bed, BED_LOGS ), clumps = enough( sim, 'bamboo', bed, BED_CULMS );
 	if ( ! pines || ! clumps ) return { list: [], text: `the island's pines or clumps give fewer than the bed's ${ BED_LOGS } logs and ${ BED_CULMS } culms` };
-	// (a clump of a grove marked already is marked with it)
+	// a clump of a grove marked already is marked with it
 	for ( const r of [ ...pines, ...clumps ] ) if ( ! markOver( sim, r.id, 'fell' ) ) assert.equal( mark( sim, r.id ), null );
 	const list = [], events = [];
 	const heavy = [];
@@ -250,7 +244,7 @@ function storyA( { agent, fault, days = NIGHTS, chests = 0 } = {} ) {
 	}
 	for ( const f of always( events ) ) list.push( f );
 	const by = DAYS * DAY;
-	// (the last of the marked pines and clumps first felled from)
+	// the last of the marked pines and clumps first felled from
 	const last = ( rs ) => {
 
 		const firsts = rs.map( ( r ) => events.find( ( e ) => e.kind === 'gathered' && e.place === r.id ) );
@@ -262,9 +256,8 @@ function storyA( { agent, fault, days = NIGHTS, chests = 0 } = {} ) {
 	const built = events.find( ( e ) => e.kind === 'built' && e.building === bed.id );
 	if ( ! built || built.tick > by ) list.push( { check: 'bed', text: built ? `built at ${ at( sim, built.tick ) }` : `not built; it holds ${ JSON.stringify( sim.state.buildings.find( ( b ) => b.id === bed.id ).items ) }` } );
 	if ( heavy.length ) list.push( { check: 'heavy stays', text: heavy.join( '; ' ) } );
-	// the bed once built: nobody lies down on the ground while it is free, and someone sleeps in it
 	const inBed = events.filter( ( e ) => e.kind === 'began' && e.call?.args?.action === 'sleep' && e.call.args.place === bed.id );
-	// (free: nobody in it and nobody on the way to it)
+	// free: nobody in it and nobody on the way to it
 	let inIt = null;
 	const coming = new Set(), ground = [];
 	if ( built ) for ( const e of events ) {
@@ -333,12 +326,12 @@ function under( sim ) {
 
 }
 
-/** A pine felled by hand by the first islander, its bag empty, the others standing by: the game,
- * the pine, the felling's tick. */
+/** By the first islander, its bag empty, the others standing by: the game, the pine, the felling's
+ * tick. */
 function felledPine() {
 
 	const sim = newGame( input, { seed: 1 } );
-	// (none of them dies of old age while it grows)
+	// none of them dies of old age while it grows
 	for ( const u of sim.state.villagers ) u.lifespan = 1000;
 	const v = sim.state.villagers[ 0 ];
 	const pine = nearest( sim, 'pine', v.pos )[ 0 ];
@@ -353,7 +346,7 @@ function felledPine() {
 
 }
 
-/** Keeps the islanders fed and rested while the game steps `n` ticks, an hour at a time. */
+/** The islanders are kept fed and rested, an hour at a time. */
 function wait( sim, _v, n, each = () => {} ) {
 
 	for ( let done = 0; done < n; ) {
@@ -372,7 +365,6 @@ function wait( sim, _v, n, each = () => {} ) {
 function storyD( { skip, nudge, stood } = {} ) {
 
 	const list = [], text = [];
-	// the sizes, each after its period, and a sapling refusing felling
 	{
 
 		const { sim, v, pine, tick } = felledPine();
@@ -395,7 +387,6 @@ function storyD( { skip, nudge, stood } = {} ) {
 			if ( sim.resources.available( pine, y ) !== 0 ) list.push( { check: 'regrow', text: `fellable at size ${ sim.resources.amounts[ pine.id ]?.size }` } );
 			if ( n === 0 ) {
 
-				// a sapling refuses felling
 				v.pos = { ...v.pos };
 				const r = act( sim, v.id, [ { tool: 'do', args: { action: 'fell', place: pine.id } } ] )[ 0 ];
 				if ( r.ok ) list.push( { check: 'regrow', text: 'a sapling was felled' } );
@@ -410,7 +401,6 @@ function storyD( { skip, nudge, stood } = {} ) {
 		text.push( `a felled pine came back at ${ sizes.join( ', ' ) } a period apart and was grown after ${ ( ( PINE_SIZES.length + 1 ) * PINE_REGROW / DAY ).toFixed( 0 ) } days` );
 
 	}
-	// saved and loaded while it grows: the same as never saved
 	{
 
 		const { sim, v, tick } = felledPine();
@@ -452,7 +442,6 @@ function storyD( { skip, nudge, stood } = {} ) {
 
 		} );
 		if ( stoodUnder || sim.resources.left( pine.id ) !== 0 ) list.push( { check: 'never under', text: `it stood with ${ what } on its ground` } );
-		// the ground cleared: it stands
 		if ( what === 'a body' ) v.action = null, v.pos = { ...reach }, v.prev = { ...reach };
 		if ( what === 'a pile' ) sim.state.piles = sim.state.piles.filter( ( p ) => sim.grid.indexAt( p.x, p.z ) !== sim.grid.indexAt( cell.x, cell.z ) ), sim.reground();
 		if ( what === 'a site' ) sim.state.buildings.pop(), sim.reground();
@@ -461,7 +450,6 @@ function storyD( { skip, nudge, stood } = {} ) {
 
 	}
 	text.push( 'a body, a pile and a site on its ground each kept it waiting, standing once clear' );
-	// a clump's culm comes back after its period
 	{
 
 		const sim = newGame( input, { seed: 1 } );
@@ -530,13 +518,13 @@ function storyW( { agent } = {} ) {
 	const after = ( does ) => events.find( ( e ) => e.kind === 'finished' && e.who === v.id && e.does === does && e.tick >= set );
 	const woke = after( 'doze' ), drank = events.find( ( e ) => e.kind === 'finished' && e.who === v.id && e.does === 'consume' && e.outcome === 'done' && e.tick >= set );
 	const slept = events.find( ( e ) => e.kind === 'chose' && e.who === v.id && e.does === 'doze' && drank && e.tick > drank.tick );
-	// (short of rested, it can fall asleep again for a sleep cycle: content/sleep.ts RESLEEP_WITHIN)
+	// short of rested, it can fall asleep again for a sleep cycle: content/sleep.ts RESLEEP_WITHIN
 	if ( ! slept || slept.tick - drank.tick > RESLEEP_WITHIN ) list.push( { check: 'woken', text: `${ v.id } did not lie down again within ${ RESLEEP_WITHIN / 60 } minutes of drinking` } );
 	return { list, text: `${ v.id } thirsty at its line ${ at( sim, set ) } asleep: woke after ${ woke ? woke.tick - set : '-' } s, drank after ${ drank ? ( ( drank.tick - set ) / 60 ).toFixed( 0 ) : '-' } min, slept again after ${ slept ? ( ( slept.tick - set ) / 60 ).toFixed( 0 ) : '-' } min` };
 
 }
 
-// a stand-in that sleeps on whatever its needs say (the fault for w)
+// whatever its needs say (the fault for w)
 const sleepsOn = { choose: ( p, who ) => {
 
 	const doing = p.can.find( ( c ) => c.doing );

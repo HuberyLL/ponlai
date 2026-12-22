@@ -1,10 +1,9 @@
 // Checks the items' pictures: every item the rules register has one drawn from its own model.
 //
-// An item's picture is the heap it lies in on the island, drawn small on the CPU
-// (packages/game/view/ItemThumbs.ts, its header has the rules; the heaps: view/Pieces.ts). The
-// interface shows items only as these pictures, so a kind the rules add needs a row in Pieces.ts, or
-// it lies and shows as the cloth bundles of a kind not drawn yet. Run it after a change to an item,
-// to Pieces.ts or to ItemThumbs.ts; it is part of `npm run check`.
+// The interface shows items only as these pictures (packages/game/view/ItemThumbs.ts; the heaps
+// they are drawn from: view/Pieces.ts), so a kind the rules add needs a row in Pieces.ts, or it
+// lies and shows as the cloth bundles of a kind not drawn yet. Run it after a change to an item, to
+// Pieces.ts or to ItemThumbs.ts.
 //
 // Usage:
 //   node tools/game/verify-item-pictures.mjs
@@ -17,8 +16,7 @@
 // drawn twice. A kind without a row (the fallback) still draws.
 //
 // Output: on stdout a line per kind (its share of the square and the time it took), then
-// `verify-item-pictures: all checks passed` with the count of assertions. A failed assertion prints
-// node's assertion error on stderr.
+// `verify-item-pictures: all checks passed` with the count of assertions.
 //
 // GPU lock and browser: neither. Cost: a few seconds, CPU only (Vite loads the modules, which
 // Node's own type stripping cannot).
@@ -69,7 +67,6 @@ try {
 		check( kind );
 
 	}
-	// the fallback, for a kind with no row
 	check( 'verify-unknown-kind' );
 	console.log( `verify-item-pictures: all checks passed (${ assertions() } assertions)` );
 

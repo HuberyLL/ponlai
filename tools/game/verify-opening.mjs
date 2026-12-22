@@ -1,13 +1,12 @@
 // Checks where the game's page opens on each visit and reload (app/Opening.ts), with no browser.
 //
-// The page opens on the title alone, the title over a world, or play (app/Opening.ts). The front
-// end's hand-off into a new world puts the world's name and a new game in the address for the next
-// load alone: a reload of that page, during its load or in play, must open as a fresh visit does
-// (the title alone, 继续 for the save), and never make a new world again. An address a tool or a
-// person wrote keeps its options, and its reload opens that world again. It loads app/Opening.ts
-// once per page, over a stand-in for the browser's address, history and session storage, and walks
-// a player's and a tool's paths through visits and reloads. Run it after a change to the opening or
-// to a reload the front end makes; it is part of `npm run check`.
+// The front end's hand-off into a new world puts the world's name and a new game in the address for
+// the next load alone: a reload of that page, during its load or in play, must open as a fresh
+// visit does (the title alone, 继续 for the save), and never make a new world again. An address a
+// tool or a person wrote keeps its options, and its reload opens that world again. It loads
+// app/Opening.ts once per page, over a stand-in for the browser's address, history and session
+// storage, and walks a player's and a tool's paths through visits and reloads. Run it after a
+// change to the opening or to a reload the front end makes.
 //
 // Usage:
 //   node tools/game/verify-opening.mjs
@@ -65,7 +64,7 @@ registerHooks( { resolve( specifier, context, nextResolve ) {
 } } );
 
 let loads = 0;
-/** Loads the page at its address: where it opened, the address it shows then, and its module. */
+/** At its address: where it opened, the address it shows then, and its module. */
 async function load() {
 
 	const page = await import( `../../app/Opening.ts?load=${ ++ loads }` );

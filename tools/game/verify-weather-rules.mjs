@@ -1,9 +1,9 @@
 // Checks the game's weather as a rule: the chain the render pipeline runs, its forecast, its save and the air it sets.
 //
-// It plays the simulation headless in node on the island of tools/game/game-fixture.mjs and checks
-// the weather the rules run (packages/game/sim/weather.ts) and the air that follows it
-// (packages/game/sim/warmth.ts). Run it after a change to either, or to the weather's chain
-// (packages/render/sky/WeatherChain.ts); it is part of `npm run check`.
+// It plays the simulation headless in node on the island of tools/game/game-fixture.mjs. Run it
+// after a change to the weather the rules run (packages/game/sim/weather.ts), to the air that
+// follows it (packages/game/sim/warmth.ts) or to the weather's chain
+// (packages/render/sky/WeatherChain.ts).
 //
 // Usage:
 //   node tools/game/verify-weather-rules.mjs
@@ -28,10 +28,9 @@
 //   day's start after a turn trims the fronts.
 //
 // Output: on stdout a line per part with what it measured, then `verify-weather-rules: all checks
-// passed` with the count of assertions. A failed assertion prints node's assertion error on stderr.
+// passed` with the count of assertions.
 //
-// GPU lock and browser: neither. Cost: seconds, CPU only (Node 22.18+ strips the imported
-// TypeScript).
+// GPU lock and browser: neither. Cost: seconds, CPU only.
 //
 // Exit codes: 0 every assertion holds; 1 an assertion failed, an error or an unknown option.
 import '../kit/help.mjs';
@@ -61,8 +60,8 @@ const copy = ( value ) => JSON.parse( JSON.stringify( value ) );
 
 {
 
-	// the render pipeline's auto weather from a fair sky, stepped at a quarter of its unit, its turns
-	// as they come: when, to what sky and wind, over how long
+	// the render pipeline's auto weather from a fair sky, stepped at a quarter of its unit; a turn:
+	// when, to what sky and wind, over how long
 	const step = 0.25, render = new Weather( 'fair' ), turns = [];
 	render.auto = true;
 	let sky = render.target, t = 0;
@@ -79,8 +78,8 @@ const copy = ( value ) => JSON.parse( JSON.stringify( value ) );
 		}
 
 	}
-	// the rules' weather from the same streams, at rest on fair from tick 0
-	// (the first hold drawn from them, as the render chain draws it on its first step)
+	// at rest on fair from tick 0, the first hold drawn from the same streams, as the render chain
+	// draws it on its first step
 	const rules = startWeather( 1, 0 ), streams = { ...RENDER_STREAMS };
 	rules.next = Math.round( drawHold( streams ) * TICKS_PER_UNIT );
 	rules.streams = streams;
@@ -92,7 +91,7 @@ const copy = ( value ) => JSON.parse( JSON.stringify( value ) );
 		assert.equal( f.to, r.to, `turn ${ i }: to ${ r.to }` );
 		assert.deepEqual( f.toWind, r.wind, `turn ${ i }: the wind ${ JSON.stringify( r.wind ) }` );
 		assert.ok( Math.abs( ( f.end - f.start ) - r.duration * TICKS_PER_UNIT ) <= 0.5, `turn ${ i }: a front of ${ r.duration } units` );
-		// the rules' first turn starts at its first hold; the render chain's holds count down by steps
+		// the render chain's holds count down by steps
 		drift = Math.max( drift, Math.abs( f.start / TICKS_PER_UNIT - r.at ) );
 		assert.ok( Math.abs( f.start / TICKS_PER_UNIT - r.at ) <= ( i + 2 ) * step + ( i + 1 ) / TICKS_PER_UNIT, `turn ${ i } at ${ r.at } units, the rules' at ${ f.start / TICKS_PER_UNIT }` );
 
@@ -119,7 +118,6 @@ const copy = ( value ) => JSON.parse( JSON.stringify( value ) );
 
 	}
 	assert.deepEqual( taken.filter( ( f ) => f.start < until ), read.filter( ( f ) => f.start < until ), 'the fronts read ahead are the fronts taken' );
-	// each front sets out from the sky and the wind the one before it left: no jump at its start
 	for ( let i = 1; i < read.length; i ++ ) {
 
 		assert.equal( read[ i ].from, read[ i - 1 ].to, `front ${ i } sets out from the sky before it` );

@@ -24,9 +24,9 @@
 //   ground, starts at its start and holds its resources; the drawn world stands the record's culms,
 //   pines, palms, shrubs, resources and outcrops (`__PONLAI__.placement()`; the outcrops by their
 //   stones' places, which the page seats on its ground) on the record's land (its identity).
-// - Planted faults, so each part is seen to fail: the same page read against the record today's
-//   generator makes fails on the ground, the start, the resources and what is drawn; against a
-//   record of another land (its draw a hair off), on the land.
+// - Planted faults: the same page read against the record today's generator makes fails on the
+//   ground, the start, the resources and what is drawn; against a record of another land (its draw
+//   a hair off), on the land.
 // - No error on the page and no failed request. The slot is emptied afterwards.
 //
 // Output: a line per part with what it saw, then `verify-saved-island: all checks passed` with the
@@ -70,7 +70,6 @@ for ( const a of process.argv.slice( 2 ) ) {
 }
 const TIMEOUT = 240000;
 
-// the save: a game of the stand-in's on the unlike record
 const world = { seed: '1', size: 'small' };
 const today = islandRecordOf( worldLand( 1, 'small' ) ), { record } = unlikeRecord( today );
 const built = recordedLand( record );
@@ -86,7 +85,6 @@ const READ = `( () => {
 	return JSON.parse( JSON.stringify( { world: g.world, start: g.sim.grid.start, top, resources: g.sim.resources.list, placement: P.placement() } ) );
 } )()`;
 
-// what the page shows that is not `record`'s, by part
 const cells = ( r ) => { const w = recordWalk( r ), out = []; for ( let k = 0; k < w.length; k ++ ) if ( w[ k ] ) out.push( k ); return out; };
 const places = ( outcrops ) => outcrops.map( ( o ) => o.stones.map( ( s ) => [ s.x, s.z, s.size ] ) );
 const same = ( a, b ) => JSON.stringify( a ) === JSON.stringify( b );

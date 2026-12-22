@@ -1,10 +1,7 @@
 // Checks the interface's words: no Chinese in the code outside the catalogues, and each language's drift.
 //
 // The catalogues are in packages/game/ui/i18n/ (its header has the rules); zh-CN.json is the
-// source. Every word the player reads goes through one, so no Chinese is written in the code under
-// packages/ or app/ outside them. For each other language it reports how far its catalogue has
-// drifted from the source. Run it after a change to the interface's text; it is part of
-// `npm run check`.
+// source. Run it after a change to the interface's text.
 //
 // Usage:
 //   node tools/game/verify-i18n.mjs [--list]
@@ -29,8 +26,7 @@
 // a line per other language with its drift (with --list, its keys), each failure as `FAIL ...`,
 // and a closing `verify-i18n: ok` or `verify-i18n: FAILED`.
 //
-// GPU lock and browser: neither. Cost: about a second, CPU only (it reads the sources with
-// TypeScript's parser).
+// GPU lock and browser: neither. Cost: about a second, CPU only.
 //
 // Exit codes: 0 no failure; 1 a failure. Other arguments are ignored.
 import '../kit/help.mjs';
@@ -45,9 +41,9 @@ const list = process.argv.includes( '--list' );
 
 // Chinese characters, CJK punctuation and full-width forms
 const CJK = /[　-〿㐀-䶿一-鿿豈-﫿＀-￯]/;
-// the literals that are content, not the interface's words: the islanders' names and what they
-// call the player, themselves and the island (they are the save's), and the debug panel's placeholder lines and days (what people say, as an agent's lines
-// will be); by file and the variable they are declared in
+// content, not the interface's words: the islanders' names and what they call the player,
+// themselves and the island (they are the save's), and the debug panel's placeholder lines and
+// days; by file and the variable they are declared in
 const ALLOWED = {
 	'packages/game/sim/Sim.ts': [ 'NAMES', 'CALLED' ],
 	'packages/game/migrations.ts': [ 'FIRST_CALLED', 'FIRST_ISLAND', 'NOTED', 'STOP' ],
@@ -57,8 +53,8 @@ const ALLOWED = {
 };
 // the part the islanders read
 const OWN = 'islander.';
-// the keys of that part that name other values than the source does, by language: why, the source's
-// values they leave out, the values they name that the source does not, and the keys
+// the keys that name other values than the source does, by language: why, the source's values they
+// leave out, the values they name that the source does not, and the keys
 const DIFFER = {
 	en: [
 		{ why: 'English has no measure words', without: [ 'unit' ], keys: [ 'some', 'someMore', 'room.couple', 'room.few', 'room.several', 'room.ten', 'number', 'now.takes.none', 'now.takesEach.none', 'now.part.none' ] },
@@ -93,7 +89,7 @@ const fail = ( line ) => {
 
 };
 
-// 1. Chinese literals in the code (the catalogues' folder aside: its formatter writes numerals)
+// the catalogues' folder aside: its formatter writes numerals
 function walk( dir, out ) {
 
 	for ( const name of readdirSync( dir ) ) {
@@ -144,7 +140,7 @@ for ( const path of [ 'packages', 'app' ].flatMap( ( root ) => walk( join( ROOT,
 }
 console.log( `code: ${ files } files, ${ literals } Chinese literal(s) outside the catalogues` );
 
-// 2. the catalogues: every leaf a string, keyed by its dotted path
+// every leaf a string, keyed by its dotted path
 function flatten( object, prefix = '', out = new Map() ) {
 
 	for ( const [ key, value ] of Object.entries( object ) ) {
@@ -163,7 +159,7 @@ const read = ( locale ) => flatten( JSON.parse( readFileSync( join( CATALOGUES, 
 
 const source = read( SOURCE );
 for ( const [ key, value ] of source ) if ( typeof value !== 'string' || value === '' ) fail( `${ SOURCE }.json ${ key }: not a non-empty string` );
-// the source's keys without their plural forms, each with the values it names
+// without their plural forms, each with the values it names
 const base = new Map();
 for ( const [ key, value ] of source ) {
 

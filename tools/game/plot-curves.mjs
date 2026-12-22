@@ -1,10 +1,8 @@
 // Draws the curves of one or more headless games (play-game's curves.json) as one chart.
 //
-// A story about the islanders is judged by eye: how each one's needs, body temperature and health
-// run over the days, against the air's temperature and the states each was in. This draws that
-// chart from the files tools/game/play-game.mjs writes, so a story needs no plotting script of its
-// own; several runs (a story told twice, with one thing changed) go on one chart, their islanders
-// told apart by the run's label.
+// It shows how each islander's needs, body temperature and health run over the days, against the
+// air's temperature and the states each was in, from the files tools/game/play-game.mjs writes.
+// Several runs (a story told twice, with one thing changed) go on one chart, their islanders
 //
 // Usage:
 //   node tools/game/plot-curves.mjs <curves.json[=label]>... [--title text] [--days N] [--keys k,...]
@@ -26,9 +24,8 @@
 // air); and under the panels a strip per islander with a band for each state it was in. A line
 // stops where its islander died.
 //
-// Generic: no need, state or key is named here; each panel's range is fixed from its values (0 to
-// the largest for a need or health, the values' own span widened to whole degrees for
-// temperatures).
+// Each panel's range is fixed from its values (0 to the largest for a need or health, the values'
+// own span widened to whole degrees for temperatures).
 //
 // GPU lock and browser: neither; it reads JSON and writes text.
 //
@@ -96,18 +93,15 @@ title ??= runs.map( ( r ) => path.basename( path.dirname( path.resolve( r.file )
 
 // ------------------------------------------------------------------ what to draw
 
-// the hours drawn
 const lastHour = Math.min( Math.max( ...runs.map( ( r ) => r.data.t.at( - 1 ) ?? 0 ) ), days === null ? Infinity : days * 24 );
 const startHour = runs[ 0 ].data.options?.hour ?? 8;
-// every islander of every run: its line's name, points and states
 const lines = [];
 for ( const run of runs ) for ( const [ id, c ] of Object.entries( run.data.islanders ) ) {
 
 	lines.push( { run, id, name: run.label ? `${ run.label }: ${ c.name }` : c.name, from: c.from, series: c.series, states: c.states } );
 
 }
-// the panels: the keys asked for, else every key that changes for some islander, the needs first,
-// then temperature and health, then the rest
+// the needs first, then temperature and health, then the rest
 const changes = ( xs ) => xs.some( ( v ) => v !== null && v !== xs.find( ( y ) => y !== null ) );
 const keys = only ?? [ ...new Set( lines.flatMap( ( l ) => Object.keys( l.series ).filter( ( k ) => changes( l.series[ k ] ) ) ) ) ];
 for ( const k of keys ) if ( ! lines.some( ( l ) => l.series[ k ] ) ) fail( `no islander has a curve of ${ k }` );
@@ -138,12 +132,12 @@ svg.push( `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ W } ${ H }" w
 svg.push( `<rect width="${ W }" height="${ H }" fill="#fff"/>` );
 svg.push( `<text x="${ LEFT }" y="24" font-size="16" font-weight="600">${ esc( title ) }</text>` );
 
-// midnights and six-hour marks (hours from the start: the start is startHour on day 1)
+// midnights, in hours from the start: the start is startHour on day 1
 const marks = [];
 for ( let h = ( 24 - startHour ) % 24 || 24; h <= lastHour; h += 24 ) marks.push( h );
 const day = ( h ) => 1 + Math.floor( ( startHour + h ) / 24 );
 
-/** A run's points of one key, within the hours drawn, as [hour, value]; null values skipped. */
+/** Within the hours drawn, as [hour, value]; null values skipped. */
 function pointsOf( run, from, values ) {
 
 	const pts = [];
@@ -161,7 +155,7 @@ function pointsOf( run, from, values ) {
 keys.forEach( ( key, p ) => {
 
 	const top = panelTop( p ), bottom = top + PANEL;
-	// the panel's range from every value drawn in it (the air's too on a temperature)
+	// the air's values too on a temperature
 	const values = lines.flatMap( ( l ) => l.series[ key ] ? pointsOf( l.run, l.from, l.series[ key ] ).map( ( q ) => q[ 1 ] ) : [] );
 	if ( isTemperature( key ) ) for ( const run of runs ) values.push( ...pointsOf( run, 0, run.data.air ).map( ( q ) => q[ 1 ] ) );
 	let lo, hi, step;
@@ -183,7 +177,6 @@ keys.forEach( ( key, p ) => {
 	const y = ( v ) => bottom - 4 - ( PANEL - 8 ) * ( v - lo ) / ( hi - lo || 1 );
 	svg.push( `<rect x="${ LEFT }" y="${ top }" width="${ plotW }" height="${ PANEL }" fill="#fafafa" stroke="#ccc"/>` );
 	svg.push( `<text x="${ LEFT }" y="${ top - 6 }" font-weight="600">${ esc( key ) }${ isTemperature( key ) ? ' (°C; grey: the air)' : '' }</text>` );
-	// the value axis: a line at each step
 	for ( let v = lo; v <= hi + 1e-9; v += step ) {
 
 		svg.push( `<line x1="${ LEFT }" x2="${ LEFT + plotW }" y1="${ num( y( v ) ) }" y2="${ num( y( v ) ) }" stroke="#eee"/>` );
@@ -195,7 +188,6 @@ keys.forEach( ( key, p ) => {
 
 		const pts = pointsOf( run, 0, run.data.air );
 		svg.push( `<polyline fill="none" stroke="#aaa" stroke-width="1.5" points="${ pts.map( ( [ h, v ] ) => `${ num( x( h ) ) },${ num( y( v ) ) }` ).join( ' ' ) }"/>` );
-		// several runs: each air line named by its run, at its end
 		const last = pts.at( - 1 );
 		if ( runs.length > 1 && run.label && last ) svg.push( `<text x="${ num( x( last[ 0 ] ) + 4 ) }" y="${ num( y( last[ 1 ] ) + 4 ) }" fill="#888">air: ${ esc( run.label ) }</text>` );
 
@@ -210,12 +202,10 @@ keys.forEach( ( key, p ) => {
 
 } );
 
-// the time axis under the last panel: each midnight's day
 const axisY = panelTop( keys.length ) - GAP + 14;
 for ( const h of marks ) svg.push( `<text x="${ num( x( h ) ) }" y="${ axisY }" text-anchor="middle" fill="#555">day ${ day( h ) }</text>` );
 if ( ! marks.some( ( h ) => x( lastHour ) - x( h ) < 60 ) ) svg.push( `<text x="${ LEFT + plotW }" y="${ axisY }" text-anchor="end" fill="#555">${ num( lastHour ) } h</text>` );
 
-// the state strips
 lines.forEach( ( l, i ) => {
 
 	const top = stripsTop + i * ( STRIP + 4 );
@@ -232,7 +222,7 @@ lines.forEach( ( l, i ) => {
 
 } );
 
-// the legend: islanders beside the panels, states under the strips
+// islanders beside the panels, states under the strips
 lines.forEach( ( l, i ) => {
 
 	const ly = TOP + 10 + i * 18;

@@ -4,8 +4,8 @@
 // what brain/Brain.ts, brain/Reading.ts and brain/Models.ts make of a talk. The agent it plays with
 // is its own, one that answers when the check says, in the order the check says. What an islander
 // says in a talk, and whether, is nobody's rule and is not looked at. Run it after a change to any of
-// them, to chat.ts or to Sim.ts `wakeMinds`; it is part of `npm run check`. Words said by islanders
-// whose agent takes part in no talk: verify-chat.mjs.
+// them, to chat.ts or to Sim.ts `wakeMinds`. Words said by islanders whose agent takes part in no
+// talk: verify-chat.mjs.
 //
 // Usage:
 //   node tools/game/verify-talk.mjs [--only part] [--faults]
@@ -50,14 +50,10 @@
 //   has to be told, the page's end is marked to be kept, and where it ended before, with four marks
 //   at most.
 //
-// Planted faults: each promise is shown to fail (planted-faults.mjs, as verify-agent.mjs).
-//
 // Output: on stdout a line per part with what it measured, a line for the planted faults, then
-// `verify-talk: all checks passed` with the count of assertions. A failed assertion prints node's
-// assertion error on stderr.
+// `verify-talk: all checks passed` with the count of assertions.
 //
-// GPU lock and browser: neither. Cost: some seconds, CPU only (Node 22.18+ strips the imported
-// TypeScript).
+// GPU lock and browser: neither. Cost: some seconds, CPU only.
 //
 // Exit codes: 0 every assertion holds; 1 one failed or an error; 2 a bad option.
 import '../kit/help.mjs';
@@ -67,8 +63,6 @@ import { cellNear, input } from './game-fixture.mjs';
 import { checkParts } from './planted-faults.mjs';
 
 const TALK = 'sim/talk.ts';
-/** The faults: the part each must fail, the file (under packages/game/), the text changed, what
- * stands in its place and the message it fails with. */
 const FAULTS = [
 	[ 'opening', 'sim/chat.ts', '	if ( missed.length > 0 ) e.missed = missed;\n	sim.emit( e );\n	sim.talks.said( e );\n', '	if ( missed.length > 0 ) e.missed = missed;\n	sim.emit( e );\n', /open a talk/ ],
 	[ 'opening', TALK, 'if ( heard.length === 0 && ! this.has( e.who ) ) return;', '', /nobody hears/ ],
@@ -129,7 +123,7 @@ const FAULTS = [
 
 const settle = () => new Promise( ( resolve ) => setImmediate( resolve ) );
 
-/** An agent whose every answer waits until the check gives it: the questions put, in order. */
+/** Every answer waits until the check gives it: the questions put, in order. */
 class Slow {
 
 	asked = [];
@@ -156,8 +150,8 @@ const standAt = ( sim, v, p, d ) => Object.assign( v, { pos: { ...cellNear( sim,
 const speak = ( words, ...to ) => ( { tool: 'speak', args: { to: to[ 0 ] === 'all' ? 'all' : to, words } } );
 const go = { tool: 'go' }, silent = { tool: 'silent' };
 
-/** A session of `n` islanders who rest, within a few metres of the first, but those of `far` (their
- * places in the roll), 60 m off from it and near each other. */
+/** Islanders who rest, within a few metres of the first, but those of `far` (their places in the
+ * roll), 60 m off from it and near each other. */
 async function game( m, n = 3, { seed = 3, far = [], language } = {} ) {
 
 	const slow = new Slow(), session = new m.Session( input, null ), sim = m.newGame( input, { seed, bodies: ADULTS.slice( 0, n ), language } ), people = sim.state.villagers;
@@ -179,7 +173,7 @@ async function game( m, n = 3, { seed = 3, far = [], language } = {} ) {
 			return slow.take( 'talk' );
 
 		},
-		/** a beat, answered by islander (none: silent), in the order given, and what came of it */
+		/** answered by islander (none: silent), in the order given; what came of it */
 		play: async ( answers, order = ( list ) => list ) => {
 
 			const asked = g.beat();
@@ -216,7 +210,6 @@ const parts = {
 		m.sayAsIslander( sim, a, 'morning', [ b.id ] );
 		assert.deepEqual( ids( sim.state.villagers.filter( ( v ) => sim.talks.has( v.id ) ) ), ids( [ a, b, c ] ), 'an islander\'s words open a talk with everyone who hears them, those who overhear too' );
 		assert.deepEqual( beat().map( ( q ) => q.who ), ids( [ a, b, c ] ), 'and all of them are asked' );
-		// someone who comes near hears the next line
 		const g = await game( m, 3, { far: [ 2 ] } ), [ x, y, z ] = g.people;
 		m.sayAsIslander( g.sim, x, 'one', [ y.id ] );
 		standAt( g.sim, z, x.pos, 3 );
@@ -227,7 +220,6 @@ const parts = {
 		standAt( h.sim, r, p.pos, 3 );
 		m.sayAsIslander( h.sim, r, 'hello', [ q.id ] );
 		assert.deepEqual( [ h.beat().length, h.sim.talks.talks.length ], [ 3, 1 ], 'one who speaks where there is a talk joins the talk' );
-		// the player's
 		const e = await game( m, 4, { far: [ 2, 3 ] } ), all = e.people;
 		e.player( undefined, [ all[ 0 ].id ] );
 		assert.ok( ! e.sim.talks.has( all[ 0 ].id ), 'a nudge opens no talk' );
@@ -257,7 +249,6 @@ const parts = {
 		await settle();
 		assert.deepEqual( says( sim.take() ), [ 'from c' ], 'one line is said, by whom the last was said to, whoever answered first' );
 		for ( const v of [ a, b, c ] ) assert.deepEqual( [ kept( v, 'you two' ), kept( v, 'from c' ), kept( v, 'from a' ), kept( v, 'from b' ) ], [ 1, 1, 0, 0 ], 'each line said is kept once by each, and the others\' by nobody' );
-		// whoever answers first, the same comes of it
 		const run = async ( seed, order ) => {
 
 			const g = await game( m, 3, { seed } ), [ x, y, z ] = g.people;
@@ -277,10 +268,8 @@ const parts = {
 		g.sim.take();
 		assert.deepEqual( says( ( await g.play( { [ x.id ]: [ speak( 'x', y.id ) ], [ z.id ]: [ speak( 'z', x.id ) ] } ) ).events ), [ 'z' ], 'whom it was said to silent, another speaks before who spoke last (who spoke last goes on only then)' );
 		assert.deepEqual( says( ( await g.play( { [ z.id ]: [ speak( 'z again', x.id ) ] } ) ).events ), [ 'z again' ], 'who spoke last goes on where nobody else speaks' );
-		// words that cannot be said give the next their turn
 		const { events } = await g.play( { [ x.id ]: [ speak( 'to nobody', 'v99' ) ], [ y.id ]: [ speak( 'y', x.id ) ] } );
 		assert.deepEqual( says( events ), [ 'y' ], 'words to nobody who hears them give the next their turn' );
-		// what each writes of its own is its own, whoever speaks
 		const w = await game( m ), [ i, j, k ] = w.people, wrote = ( v ) => [ v.mind.plan, v.mind.self.join(), v.mind.dream ];
 		m.sayAsIslander( w.sim, i, 'one', [ j.id ] );
 		w.sim.take();
@@ -298,7 +287,6 @@ const parts = {
 
 	async ending( m ) {
 
-		// nobody speaks: every body decides, and no mind is made to think
 		const g = await game( m ), [ a, b, c ] = g.people;
 		m.sayAsIslander( g.sim, a, 'well', [ b.id ] );
 		g.sim.take();
@@ -317,7 +305,7 @@ const parts = {
 		minds[ 0 ].answer( [ speak( 'another thing', a.id ) ] );
 		await settle();
 		assert.ok( says( g.sim.take() ).join() === 'another thing' && g.sim.talks.has( b.id ), 'and what it says then opens a talk, as any words do' );
-		// what a memory holds past its fill is told again once out of a talk, as after a thought
+		// told again once out of a talk, as after a thought
 		const f = await game( m, 2 ), [ full, other ] = f.people, retold = [];
 		f.slow.retell = ( p, who ) => who === full.id ? { from: 1, to: 1, through: 1, text: ( retold.push( who ), Promise.resolve( 'Once we met.' ) ) } : null;
 		m.sayAsIslander( f.sim, full, 'well', [ other.id ] );
@@ -363,7 +351,7 @@ const parts = {
 
 	async called( m ) {
 
-		// the player's words are answered in the talk, by whatever its answer is
+		// the player's words count as answered, whatever the answer is
 		for ( const answer of [ [ speak( 'I hear you', 'player' ) ], [ silent ], [] ] ) {
 
 			const g = await game( m, 2 ), { sim, slow, people: [ a ] } = g;
@@ -402,7 +390,6 @@ const parts = {
 		b.wake.failures = 2;
 		await g.play( {} );
 		assert.deepEqual( [ b.wake.failures, b.wake.mindAfter ], [ 0, 0 ], 'one that answered waits no more for the failure before it' );
-		// a void answer answers nothing
 		const o = await game( m, 2 ), [ c ] = o.people;
 		o.player( 'one', [ c.id ] );
 		const asked = o.beat();
@@ -467,7 +454,7 @@ const parts = {
 		sim.agent = null;
 		sim.step( 5 );
 		assert.notDeepEqual( b.pos, at, 'out of the talk the walk goes on' );
-		// the next step of what it set out to do: a step that is done begins none after it
+		// a step that is done begins none after it
 		const h = await game( m, 2 ), [ c, d ] = h.people, options = () => [ ...m.wordsReading.decide( m.perceive( h.sim, c ) ).ids.values() ];
 		assert.equal( m.act( h.sim, c.id, [ { tool: 'choose', args: { id: 'approach shrub' } } ] )[ 0 ].ok, true );
 		while ( c.activity?.does === 'approach' ) h.sim.step( 1 );
@@ -494,7 +481,7 @@ const parts = {
 			const slow = new Slow(), session = new m.Session( input, null ), sim = m.newGame( input, { seed: 3 } ), people = sim.state.villagers, [ a, b, c ] = people;
 			session.install( sim );
 			session.setAgent( slow );
-			// (their bodies are asked as the game starts, and those answers come once they talk)
+			// their bodies are asked as the game starts, and those answers come once they talk
 			sim.paused = first === 'player, paused';
 			const step = () => sim.paused ? sim.wakeMinds() : sim.step( 1 );
 			step();
@@ -547,7 +534,6 @@ const parts = {
 
 	async meanwhile( m ) {
 
-		// words said while a beat is answered
 		const g = await game( m, 2 ), { sim, slow, people: [ a, b ] } = g;
 		m.sayAsIslander( sim, a, 'one', [ b.id ] );
 		sim.take();
@@ -558,7 +544,6 @@ const parts = {
 		assert.deepEqual( [ says( sim.take() ), a.mind.plan, b.mind.plan ], [ [ 'listen' ], '', '' ], 'words said meanwhile make the answers void, what is written in them too' );
 		const again = g.beat();
 		assert.deepEqual( again.map( ( q ) => [ q.who, q.p.recent.at( - 1 ).event.words, q.inTalk ] ), [ [ a.id, 'listen', { first: false, since: 1 } ], [ b.id, 'one', { first: false, since: 0 } ] ], 'and everyone is asked again with them' );
-		// a failure
 		again[ 1 ].fail( new Error( 'no connection' ) );
 		again[ 0 ].answer( [ speak( 'yes', 'player' ) ] );
 		await settle();
@@ -567,7 +552,6 @@ const parts = {
 		assert.deepEqual( says( events ), [ 'yes' ], 'one whose answer failed said nothing, and the others talk on' );
 		assert.ok( b.wake.mindAfter > sim.state.systems.clock.tick && a.wake.mindAfter <= sim.state.systems.clock.tick, 'and by itself its mind is asked only after a while' );
 		assert.deepEqual( ended( ( await g.play( {} ) ).events ), [ 'quiet' ] );
-		// a beat waits for one who thinks by itself
 		const t = await game( m, 2 ), [ r, s ] = t.people;
 		t.sim.callMind( r, 'think' );
 		t.sim.step( 1 );
@@ -577,7 +561,6 @@ const parts = {
 		thinking.answer( [ speak( 'old news', s.id ) ] );
 		await settle();
 		assert.equal( t.beat().length, 2, 'and is put once it has thought' );
-		// paused
 		const p = await game( m, 2 ), [ c, d ] = p.people;
 		m.sayAsIslander( p.sim, c, 'one', [ d.id ] );
 		p.sim.paused = true;
@@ -586,7 +569,6 @@ const parts = {
 		p.player( 'go on', [ c.id ] );
 		p.session.advance( 0.1, 1440 );
 		assert.equal( p.slow.take( 'talk' ).length, 2, 'paused, one the player spoke in goes on' );
-		// a saved game
 		const saved = m.loadGame( p.sim.save(), input );
 		saved.agent = new Slow();
 		assert.ok( ! saved.talks.has( c.id ), 'a saved game has no talk' );
@@ -594,7 +576,6 @@ const parts = {
 		const after = saved.agent.take( 'choice' );
 		assert.deepEqual( after.map( ( u ) => [ u.who, u.p.recent.filter( ( e ) => e.event.kind === 'said' ).length ] ), [ [ d.id, 1 ] ], 'and the bodies of those who were in one decide, with all that was said' );
 		assert.deepEqual( saved.agent.take( 'mind' ).map( ( u ) => u.who ), [ c.id ], 'but one the player spoke to, whose mind is still asked for that' );
-		// another agent
 		p.sim.paused = false;
 		p.session.setAgent( new Slow() );
 		p.sim.step( 1 );
@@ -608,7 +589,7 @@ const parts = {
 		for ( const language of [ 'zh-CN', 'en' ] ) {
 
 			const g = await game( m, 3, { language } ), { sim, people: [ a, b, c ] } = g, zh = language === 'zh-CN', reads = {}, say = ( key, values ) => m.wordsIn( language ).lookup( `islander.${ key }`, '', values );
-			// (a knows b's name and b a's; c is a stranger to both)
+			// a knows b's name and b a's; c is a stranger to both
 			a.knownNames = [ b.id ];
 			b.knownNames = [ a.id ];
 			const brain = new m.Brain( { reading: m.wordsReading, model: () => 'deepseek:deepseek-flash', write: async ( { model: _, ...read } ) => ( { calls: reads.answer, text: '', usage: {} } ), asked: ( who, line, told ) => reads[ who ] = { line, ...told.read } } );
@@ -648,11 +629,12 @@ const parts = {
 				assert.ok( after.prompt.startsWith( before.prompt ) && JSON.stringify( [ after.kept, after.tools ] ) === JSON.stringify( [ before.kept, before.tools ] ), 'the page only grows' );
 				assert.deepEqual( after.ends, [ before.prompt.length ], 'and says where it ended before' );
 				const more = after.prompt.slice( before.prompt.length ), added = ( v === b ? more.slice( more.lastIndexOf( '# ' ) ).split( '\n' ).slice( 2 ).join( '\n' ) : more ).trim().split( '\n' );
-				// (under the title it has on any page, before what was said after it: `written` as a page would)
+				// under the title it has on any page, before what was said after it: `written` as a
+				// page would
 				const written = m.wordsReading.write( two.find( ( q ) => q.who === v.id ).p ).prompt.split( '\n# ' ), column = ( key ) => `\n# ${ written.find( ( one ) => one.replace( /^# /, '' ).startsWith( `${ say( `title.${ key }` ) }\n` ) ).replace( /^# /, '' ) }`;
 				if ( v === b ) assert.ok( more.startsWith( `${ column( 'self' ) }${ column( 'plan' ) }\n# ${ say( 'title.news' ) }\n\n` ) && more.includes( 'the shore' ) && more.includes( 'I am slow.' ), `what it wrote is under its own title, before what came after it (${ more })` );
 				assert.ok( added.length === 2 && added[ 0 ].includes( 'me too' ) && added[ 1 ].endsWith( zh ? '走开了。' : ' walked off.' ), `a line for each thing that happened since (${ added.join( ' / ' ) })` );
-				// (c was told of in full on the page already: here by what tells them apart)
+				// c was told of in full on the page already: here by what tells them apart
 				assert.ok( ! /岁|in (his|her|their) (thirties|30s)/.test( added.join() ), `a stranger is told of as before, not anew (${ added.join( ' / ' ) })` );
 
 			}
@@ -660,11 +642,10 @@ const parts = {
 			await settle();
 			const [ third ] = g.beat(), added = ( await ask( third ) ).prompt.slice( later[ a.id ].prompt.length ).trim().split( '\n' );
 			assert.ok( added.length === 1 && added[ 0 ].includes( 'third' ), `a line for each thing that happened since it was last asked (${ added.join( ' / ' ) })` );
-			// (b's plan and what it wrote of itself stand there once)
+			// b's plan and what it wrote of itself stand there once
 			const last = m.wordsReading.talk( m.perceive( sim, b ), 1, undefined, { request: later[ b.id ], met: [], own: new m.Telling( m.perceive( sim, b ) ).own() } ), count = ( { prompt } ) => prompt.split( 'the shore' ).length - 1;
 			const spoken = await ask( { p: m.perceive( sim, b ), who: b.id, inTalk: { first: false, since: 1 } } );
 			assert.deepEqual( [ count( last.request ), count( spoken ) ], [ 1, 1 ], 'what it wrote is written once' );
-			// with nothing new to read, what it wrote waits for the next line
 			b.mind.plan = 'the hill';
 			const quiet = await ask( { p: m.perceive( sim, b ), who: b.id, inTalk: { first: false, since: 0 } } ), then = await ask( { p: m.perceive( sim, b ), who: b.id, inTalk: { first: false, since: 1 } } );
 			assert.deepEqual( [ quiet.prompt === spoken.prompt, then.prompt.split( 'the hill' ).length ], [ true, 2 ], 'with nothing new to read the page stays, and what it wrote comes with the next line' );
@@ -685,7 +666,7 @@ const parts = {
 		assert.ok( content.length === 2 && content[ 0 ].text === page.request.prompt && content.every( ( part ) => part.cache_control ), `the end of the page is marked to be kept, and where it ended before (${ content.length } blocks)` );
 		assert.ok( marks >= 2, 'the end of what it remembers too' );
 		await write( { model: 'anthropic:claude-haiku-5-5', ...next.request, kept: Array.from( { length: 60 }, ( _, i ) => `line ${ i }\n` ), settled: [ 10, 30 ] } ).catch( () => {} );
-		// (the vendor's own client leaves out a fifth)
+		// the vendor's own client leaves out a fifth
 		assert.ok( sent.messages[ 0 ].content.at( - 1 ).cache_control, 'the end of the page is among the four marks a request may have, two days settled before it' );
 		await write( { model: 'deepseek:deepseek-flash', ...next.request } ).catch( () => {} );
 		assert.equal( sent.messages.at( - 1 ).content, next.request.prompt, 'one text for the others' );

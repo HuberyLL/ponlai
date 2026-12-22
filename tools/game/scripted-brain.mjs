@@ -1,11 +1,10 @@
 // A brain that costs nothing: the islanders' own, with made-up answers in place of the models'.
 //
 // `node tools/game/play-game.mjs --agent tools/game/scripted-brain.mjs --latency real` plays it:
-// packages/game/brain/Brain.ts and what it gives the models to read, every answer a function of what
-// was read and as late as a real one might be. So the way from what an islander perceives to what
-// the game does, the recording and the replay are tried without a key or a cost (verify-brain.mjs
-// does). What the islanders do is of no interest: the answers mean nothing. This is no command of
-// its own.
+// packages/game/brain/Brain.ts and what it gives the models to read, every answer a function of
+// what was read and as late as a real one might be. So the way from what an islander perceives to
+// what the game does, the recording and the replay are tried without a key or a cost. What the
+// islanders do is of no interest: the answers mean nothing.
 import { createHash } from 'node:crypto';
 import { Brain } from '../../packages/game/brain/Brain.ts';
 import { JEV } from '../../packages/game/brain/Jev.ts';
@@ -29,9 +28,9 @@ export async function write( { model: _, ...read } ) {
 	await later( read );
 	const { tools: { speak, earlier, silent } } = read, kind = drawn( read, 'what' ), words = `words ${ Math.floor( drawn( read, 'words' ) * 1e6 ) }`, calls = [];
 	if ( earlier ) return { calls: [ { tool: 'earlier', args: { text: words } } ], text: '', usage: { input: 6000, cached: 0, stored: 0, output: 300 } };
-	// (to everyone near, by the name its tool tells in quotation marks)
+	// to everyone near, by the name its tool tells in quotation marks
 	calls.push( { tool: 'speak', args: { to: [ speak.schema.properties.to.description.match( /[“"]([^”"]+)[”"]/ )[ 1 ] ], words } } );
-	// (in a talk: a line, silence, or going)
+	// in a talk: a line, silence, or going
 	if ( silent && kind > 0.6 ) calls.splice( 0, 1, { tool: kind < 0.8 ? 'silent' : 'go', args: {} } );
 	if ( kind > 0.3 ) calls.push( { tool: 'plan', args: { text: words } } );
 	if ( kind > 0.8 ) calls.push( { tool: pick( [ 'self_add', 'want' ], drawn( read, 'which' ) ), args: { text: words } } );

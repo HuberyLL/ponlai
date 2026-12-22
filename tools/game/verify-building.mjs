@@ -1,11 +1,11 @@
 // Checks the two kinds of building's work: who is quicker at what, building together, the sums kept.
 //
-// It plays the simulation headless in node and asserts what a building's work promises
-// (packages/game/sim/buildings.ts, `work`; content/build.ts, the option `build`): heavy work at the
-// builder's strength and fine work at their dexterity, both done before the building stands. The
-// building's other stages (its materials, an interruption, its own options) are verify-game.mjs, the
-// words the islanders read of it verify-brain.mjs, an older save's sites verify-save.mjs. Run it
-// after a change to building or to a kind's work; it is part of `npm run check`.
+// It asserts what a building's work promises (packages/game/sim/buildings.ts, `work`;
+// content/build.ts, the option `build`): heavy work at the builder's strength and fine work at
+// their dexterity, both done before the building stands. The building's other stages (its
+// materials, an interruption, its own options) are verify-game.mjs, the words the islanders read of
+// it verify-brain.mjs, an older save's sites verify-save.mjs. Run it after a change to building or
+// to a kind's work.
 //
 // Usage:
 //   node tools/game/verify-building.mjs [--only part] [--faults]
@@ -30,14 +30,10 @@
 //   and a kind with one kind of work has one bar.
 // - known: the work known to everyone says how much of what is left is fine work, as it changes.
 //
-// Planted faults: each part is shown to fail (FAULTS; planted-faults.mjs).
-//
 // Output: on stdout a line per part with what it measured, a line for the planted faults, then
-// `verify-building: all checks passed` with the count of assertions. A failed assertion prints node's
-// assertion error on stderr.
+// `verify-building: all checks passed` with the count of assertions.
 //
-// GPU lock and browser: neither. Cost: seconds, CPU only (Node 22.18+ strips the imported
-// TypeScript).
+// GPU lock and browser: neither. Cost: seconds, CPU only.
 //
 // Exit codes: 0 every assertion holds; 1 one failed or an error; 2 a bad option.
 import '../kit/help.mjs';
@@ -46,8 +42,6 @@ import { assert } from '../kit/assert-count.mjs';
 import { HOUR, input, placeFirst, supply } from './game-fixture.mjs';
 import { checkParts } from './planted-faults.mjs';
 
-/** The faults: the part each must fail, the file (under packages/game/), the text changed, what
- * stands in its place and the message it fails with. */
 const FAULTS = [
 	[ 'table', 'sim/content/bed.ts', 'BED_WORK = { heavy: 3600, fine: 2 * 3600 }', 'BED_WORK = { heavy: 3600, fine: 3600 }', /bed: its work in all/ ],
 	[ 'table', 'sim/content/campfire.ts', '{ heavy: 12 * 60, fine: 3 * 60 }', '{ heavy: 3 * 60, fine: 12 * 60 }', /campfire: the work it leans to/ ],
@@ -83,7 +77,7 @@ function site( m, kind, ables ) {
 	who.forEach( ( v, i ) => {
 
 		Object.assign( v, { pos: { ...at }, prev: { ...at }, path: null, action: null } );
-		// (at thirty an attribute is its peak: sim/attributes.ts)
+		// at thirty an attribute is its peak: sim/attributes.ts
 		Object.assign( v.attributes, { strength: m.PEAK * ables[ i ].heavy, dexterity: m.PEAK * ables[ i ].fine } );
 		assert.deepEqual( ableOf( sim, v ), ables[ i ], 'the builder does what was asked' );
 
@@ -95,7 +89,7 @@ const ableOf = ( sim, v ) => ( { heavy: sim.ability( v, 'strength' ), fine: sim.
 
 const start = ( m, sim, v, b ) => assert.equal( m.act( sim, v.id, [ { tool: 'do', args: { action: 'build', place: b.id } } ] )[ 0 ].ok, true, 'the building begins' );
 
-/** plays a game second with everyone's needs whole, so nothing but the work changes */
+/** everyone's needs whole, so nothing but the work changes */
 function second( sim ) {
 
 	for ( const v of sim.state.villagers ) for ( const need in v.needs ) v.needs[ need ] = 100;
@@ -124,7 +118,7 @@ const parts = {
 	table: ( m ) => {
 
 		const told = [];
-		// (the hours each took before its work was two: the build bar's)
+		// the hours each took before its work was two: the build bar's
 		for ( const [ kind, hours, leans ] of [ [ 'bed', 3, 1 ], [ 'chest', 1, 0 ], [ 'campfire', 0.25, - 1 ] ] ) {
 
 			const { work } = m.buildingKind( kind );
@@ -146,7 +140,7 @@ const parts = {
 			times[ kind ] = [ ORDINARY, STRONG, DEFT ].map( ( able ) => {
 
 				const t = took( m, kind, able ), due = work.heavy / able.heavy + work.fine / able.fine;
-				// (a second lost as each part ends within one)
+				// a second lost as each part ends within one
 				assert.ok( Math.abs( t - due ) <= 2, `one builder takes as long as their abilities say (${ kind }: ${ t } s, ${ due.toFixed( 1 ) } s)` );
 				return t;
 
@@ -156,7 +150,6 @@ const parts = {
 		}
 		assert.ok( times.campfire[ 1 ] < times.campfire[ 2 ], 'the strong and clumsy is quicker at the campfire' );
 		assert.ok( times.bed[ 2 ] < times.bed[ 1 ], 'the weak and deft is quicker at the bed' );
-		// saved and loaded with both parts left, and with one
 		const { work } = m.buildingKind( 'bed' );
 		for ( const at of [ 1000, Math.ceil( sum( work ) / STRONG.heavy ) + 500 ] ) {
 
@@ -208,7 +201,6 @@ const parts = {
 
 		}
 		assert.ok( both > 0 && one > 0 && m.isBuilt( b ), 'the bed was built through both' );
-		// each part in turn the one left, a second of it
 		for ( const of of [ 'heavy', 'fine' ] ) {
 
 			const s = site( m, 'chest', [ STRONG ] ), all = m.buildingKind( 'chest' ).work;
@@ -218,7 +210,6 @@ const parts = {
 			assert.equal( s.b.worked[ of ], STRONG[ of ], `the ${ of } part left takes the whole second at that part's own ability` );
 
 		}
-		// hunger slows both alike
 		const h = site( m, 'chest', [ STRONG ] );
 		h.who[ 0 ].needs.satiety = 10;
 		h.sim.step( 1 );

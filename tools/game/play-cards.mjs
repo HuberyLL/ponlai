@@ -1,11 +1,10 @@
 // Plays small scenes many times over with the islanders' brain and counts how often each comes out.
 //
 // A language model answers differently each time, so whether the islanders behave is a count: so
-// many times of ten. A card is one small scene: how it starts, how long it lasts, and a judge that
-// reads what happened. The cards are a module of one's own; they are for judging what the models
-// are given to read, never rules: a card that fails is answered by changing the words
-// (packages/game/ui/i18n/, `mind`) or the list, and then all of them are played again. Each play is
-// a run of tools/game/play-game.mjs, kept whole, so any of them can be read or played again.
+// many times of ten. The cards are for judging what the models are given to read, never rules: a
+// card that fails is answered by changing the words (packages/game/ui/i18n/, `mind`) or the list,
+// and then all of them are played again. Each play is a run of tools/game/play-game.mjs, kept
+// whole, so any of them can be read or played again.
 //
 // Usage:
 //   node tools/game/play-cards.mjs --cards <module> [--times 10] [--only id]... [--agent brain]
@@ -80,7 +79,6 @@ const out = path.resolve( o.from ?? o.out ?? path.join( ROOT, 'artifacts', 'card
 
 const lines = ( file ) => existsSync( file ) ? readFileSync( file, 'utf8' ).split( '\n' ).filter( Boolean ).map( ( l ) => JSON.parse( l ) ) : [];
 
-/** A play as its judge reads it. */
 function read( dir ) {
 
 	const events = lines( path.join( dir, 'events.jsonl' ) ).map( ( e ) => ( { ...e, hour: e.tick / 3600 } ) ), answers = lines( path.join( dir, 'answers.jsonl' ) );
@@ -121,7 +119,7 @@ async function play( card, n ) {
 	}
 	if ( ! existsSync( path.join( dir, 'summary.json' ) ) ) {
 
-		// (nothing says what it cost: as much as it was allowed)
+		// nothing says what it cost: as much as it was allowed
 		if ( ! o.from ) spent += allowed;
 		return;
 
@@ -137,7 +135,7 @@ async function play( card, n ) {
 
 mkdirSync( out, { recursive: true } );
 for ( const c of cards ) for ( const name of [ 'script', 'act' ] ) if ( c[ name ] && ! o.from ) writeFileSync( path.join( out, `${ c.id }.given.${ name }.json` ), JSON.stringify( c[ name ] ) );
-// (a round of every card before the next, so a budget that runs out leaves each with its plays)
+// a round of every card before the next, so a budget that runs out leaves each with its plays
 const queue = Array.from( { length: o.times }, ( _, i ) => cards.map( ( c ) => [ c, i + 1 ] ) ).flat();
 let unplayed = 0;
 await Promise.all( Array.from( { length: o.jobs }, async () => {

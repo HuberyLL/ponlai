@@ -1,11 +1,10 @@
 // Checks on the game's page that the sky shows the rules' weather as the game's clock runs, and that a held weather holds.
 //
-// The game's rules run the weather (packages/game/sim/weather.ts) and the page's sky shows it:
-// each frame the game hands the app's weather the front under way and its progress
-// (packages/game/Game.ts `showWeather`, render/sky/Weather.ts `follow`). The rules' weather and
-// the drawing of a led sky are checked in node (tools/game/verify-weather-rules.mjs,
+// Each frame the game hands the app's weather the front under way and its progress
+// (packages/game/Game.ts `showWeather`, packages/render/sky/Weather.ts `follow`). The rules'
+// weather and the drawing of a led sky are checked in node (tools/game/verify-weather-rules.mjs,
 // tools/render/verify-weather-state.mjs); this checks the hand-over on a running page. Run it after
-// a change to how the game reaches the sky (Game.ts, the app's frame, Weather.ts `follow`).
+// a change to how the game reaches the sky.
 //
 // Usage:
 //   node tools/game/verify-game-sky.mjs [url]
@@ -53,8 +52,7 @@ for ( const a of process.argv.slice( 2 ) ) {
 
 }
 const TIMEOUT = 240000;
-// the page's part: the game's clock run, the loop stepped at fixed frames, and at each sample the
-// rules' weather now beside the app's sky
+// the page's part: at each sample the rules' weather now beside the app's sky
 const RUN = `( async () => {
 
 	const P = window.__PONLAI__, g = P.game, w = P.weather;
@@ -87,7 +85,7 @@ page.on( 'console', ( m ) => { if ( m.type() === 'error' ) errors.push( m.text()
 page.on( 'response', ( r ) => { if ( r.status() >= 400 ) errors.push( `${ r.status() } ${ r.url() }` ); } );
 page.on( 'requestfailed', ( r ) => errors.push( `${ r.failure()?.errorText } ${ r.url() }` ) );
 
-// a new game's page with the query's extra options, its clock run; the samples
+// with the query's extra options; returns the samples
 async function play( extra ) {
 
 	await page.goto( reviewUrl( `${ base }?game&debug&new&dpr=1&quality=low${ extra }` ), { timeout: TIMEOUT } );
@@ -100,7 +98,6 @@ async function play( extra ) {
 let failed = false;
 try {
 
-	// the sky follows the rules
 	const followed = await play( '' );
 	const skies = new Set(), turns = new Set();
 	let within = 0;
@@ -122,7 +119,6 @@ try {
 	assert.ok( within >= 3, `samples within a front (${ within })` );
 	console.log( `followed: ${ followed.length } samples over ${ ticks } ticks, ${ turns.size - 1 } turns (${ within } samples within a front): the sky the rules' at each` );
 
-	// a held weather holds
 	const held = await play( '&weather=clear' );
 	for ( const { tick, sky } of held ) {
 
