@@ -5,7 +5,7 @@ import type { SimEvent } from './events.ts';
 import { distance } from './maths.ts';
 import { isAware } from './senses.ts';
 import type { Sim } from './Sim.ts';
-import type { EntityId, Member, MindReason, Recent, Villager } from './types.ts';
+import type { EntityId, Member, Recent, Villager } from './types.ts';
 
 // Talks: words said open one, in which the minds of those present answer each other, a line at a time.
 //
@@ -21,45 +21,44 @@ import type { EntityId, Member, MindReason, Recent, Villager } from './types.ts'
 //   hears it and is in none; one who speaks where there is a talk within hearing joins it. One heard
 //   by those of another talk is a line of that one too where it is said to them. An islander is in
 //   one talk at a time.
-// - A beat. Everyone in the talk is asked at once, from the same state of the world, to say a line,
-//   to say nothing for now, or to stop talking and go; nothing is acted on until every answer is
-//   there, so which came first is nothing. One line of them all is said: that of whom the last line
-//   was said to; else of any of the others; else that of who spoke last, going on (one drawn, where
-//   there are several). The lines of the others are lost: they never happened, and nobody remembers
-//   them. One who wanted to say something and go, and was not the one, is still there, and is asked
-//   again.
+// - A beat. Everyone in the talk is asked at once, from the same state of the world. Taking part in
+//   a talk is thinking: a mind can do all it can do when it thinks by itself (say a line, write its
+//   plan, how it sees itself, its dream), and two things more, say nothing for now and stop talking
+//   and go; all of it is its own to do or leave. Nothing is acted on until every answer is there, so
+//   which came first is nothing. What each wrote is its own mind's and stands, whoever speaks. One
+//   line of them all is said: that of whom the last line was said to; else of any of the others; else
+//   that of who spoke last, going on (one drawn, where there are several). The lines of the others are
+//   lost: they never happened, and nobody remembers them. One who wanted to say something and go, and
+//   was not the one, is still there, and is asked again.
 // - Its end. It ends when nobody says a line in a beat, when fewer than two are left (the player is
 //   one of them once they spoke in it), and at LINES_MOST lines, which is a safeguard and not how a
 //   talk is meant to end: how each ended is an event for whoever looks into it (`parted`), which no
 //   islander knows of. Those left read who went (events.ts `left`).
-// - Afterwards. Whoever is in a talk has had its mind called (Wake `mind`) as it joined, and is only
-//   held back while the talk lasts. So however it leaves (it went, the talk ended, a saved game was
-//   loaded), nothing has to be brought back: the mind thinks when its turn comes, with all that was
-//   said among what happened to it, may write its plan, and the body then decides. One who answered in
-//   the talk says nothing in that thought (`talked`: agent.ts, Sim.ts `think`): it had its say, and
-//   words said now would open the next talk with the same people, before any of them did what they said
-//   they would. A talk is therefore no part of the state and is not saved: a loaded game has none, and
-//   everyone who was in it thinks.
+// - Afterwards. Nobody is made to think a talk over: what was said is among what happened to each,
+//   the plan is as they left it, and the body decides what comes next, thinking among its options as
+//   ever. It is due to decide (Wake `due`) from the moment it came into the talk, and only held back
+//   while the talk lasts. What a mind was called for when the talk came to it, the player's words
+//   first of all, waits in the state until it has answered in a beat, which settles it (Sim.ts
+//   `settle`). So however one leaves (it went, the talk ended, a saved game was loaded, another agent
+//   took over), nothing has to be brought back: the body decides, and a mind still called for thinks
+//   when its turn comes. A talk is therefore no part of the state and is not saved.
 // - The body meanwhile. It chooses nothing new. It stands where it is and finishes what is in its hands
 //   there; a walk, and the next step of what it set out to do, wait (activities.ts). A line takes no
 //   time of its own beyond what its answer took. Needs, health and warmth run on, and what comes over
 //   the body (thirst, cold) reaches the mind at the next beat as what has just happened, so it can
 //   choose to go.
 // - Words that land while a beat is being answered (the player's, those of someone who comes up) make
-//   its answers void, as they do a thought (Sim.ts `think`): everyone is asked again with them once
-//   the answers are in. A beat waits while one of the talk is still thinking by itself, whose
-//   words would do the same. One whose answer failed said nothing in that beat, and once out of the
-//   talk its mind is asked after a while, as after a thought that failed.
+//   its answers void, as they do a thought (Sim.ts `think`), all that was written in them too:
+//   everyone is asked again with them once the answers are in. A beat waits while one of the talk is
+//   still thinking by itself, whose words would do the same. One whose answer failed said nothing in
+//   that beat; what its mind was called for still waits, and once out of the talk it is asked after a
+//   while, as after a thought that failed.
 // - One who went is not brought back by what they still overhear of the talk, only by speaking.
 // - While the game is paused only the talks the player spoke in go on: the player's words are
 //   answered in a pause (Session.ts), and the islanders' own talk is of the world that stands still.
 
 /** the most lines a talk has, a safeguard (see the header; first value) */
 export const LINES_MOST = 14;
-
-/** Whether a mind is asked only because a talk it answered in is over: it says nothing then (see the
- * header). A thought asked for without a reason (from outside) is none of those. */
-export const isTalkedOut = ( why: readonly MindReason[] ) => why.length > 0 && why.every( ( w ) => w === 'talked' );
 
 /** What an agent is told of a talk beside what the islander perceives: whether it is asked in it for
  * the first time, and how many of the last things the islander remembers (Perception `recent`) are
@@ -69,16 +68,19 @@ export interface InTalk { first: boolean; since: number }
 /** How a talk ended: nobody said a line, fewer than two were left, or LINES_MOST. */
 export type TalkEnd = 'quiet' | 'left' | 'most';
 
-/** The answers of a beat as they come, by islander (the line it would say, as the arguments of
- * `speak`, and whether it goes), how many are still to come, and whether words said since void them. */
-interface Beat { answers: Map<EntityId, { line?: unknown; goes: boolean }>; waits: number; void: boolean }
+/** The answers of a beat as they come, by islander (null: it gave none), how many are still to come,
+ * and whether words said since void them. */
+interface Beat { answers: Map<EntityId, readonly ToolCall[] | null>; waits: number; void: boolean }
+
+/** the calls that are the talk's own to act on; the others are what the mind writes */
+const OF_TALK: readonly unknown[] = [ 'speak', 'silent', 'go' ];
 
 interface Talk {
 	/** the agent its minds are asked of */
 	agent: Agent;
-	/** those in it now, each with the first line of it they heard, the last thing they had read
-	 * when they were last asked, and whether they answered yet */
-	members: Map<EntityId, { heard: Recent; read?: Recent; answered?: true }>;
+	/** those in it now, each with the first line of it they heard and the last thing they had read
+	 * when they were last asked */
+	members: Map<EntityId, { heard: Recent; read?: Recent }>;
 	/** those who went, and everyone who was ever in it */
 	went: Set<EntityId>;
 	all: Set<EntityId>;
@@ -173,14 +175,14 @@ export class Talks {
 
 	}
 
-	// an islander comes into a talk with a line it said or heard; its mind is called, for once it is
-	// out of it again (see the header)
+	// an islander comes into a talk with a line it said or heard; its body is to decide once it is out
+	// of it again (see the header)
 	private join( talk: Talk, v: Villager, e: Said ): void {
 
 		if ( this.has( v.id ) ) return;
 		talk.members.set( v.id, { heard: v.recent[ v.recent.map( ( r ) => r.event ).lastIndexOf( e ) ] } );
 		talk.all.add( v.id );
-		if ( v.wake.mind.length === 0 ) this.sim.callMind( v, 'think' );
+		v.wake.due = true;
 
 	}
 
@@ -240,9 +242,7 @@ export class Talks {
 			member.read = v.recent.at( - 1 );
 			sim.askInTalk( v, talk.agent, { first: ! read, since }, ( calls ) => {
 
-				if ( calls ) member.answered = true;
-				const line = calls?.find( ( call ) => call?.tool === 'speak' );
-				beat.answers.set( v.id, { ...line && { line: line.args }, goes: calls?.some( ( call ) => call?.tool === 'go' ) ?? false } );
+				beat.answers.set( v.id, calls );
 				if ( -- beat.waits === 0 ) this.answered( talk, beat );
 
 			} );
@@ -251,21 +251,26 @@ export class Talks {
 
 	}
 
-	// every answer of a beat is there: one line said, those who go gone (see the header)
+	// every answer of a beat is there: what each wrote kept, one line said, those who go gone (see the
+	// header)
 	private answered( talk: Talk, beat: Beat ): void {
 
 		const { sim } = this, { last } = talk;
 		talk.beat = null;
+		for ( const [ id, calls ] of beat.answers ) sim.settle( id, ! beat.void && calls !== null );
 		if ( beat.void || talk.agent !== sim.agent ) return;
 		this.few( talk );
-		const present = this.inOrder( talk ), wants = present.map( ( v ) => v.id ).filter( ( id ) => beat.answers.get( id )?.line !== undefined ), others = wants.filter( ( id ) => id !== last.who );
+		const present = this.inOrder( talk ), answer = ( id: EntityId ) => beat.answers.get( id ) ?? [], line = ( id: EntityId ) => answer( id ).find( ( call ) => call?.tool === 'speak' );
+		// (before the line is said, which none of them had read)
+		for ( const { id } of present ) act( sim, id, answer( id ).filter( ( call ) => ! OF_TALK.includes( call?.tool ) ), 'mind' );
+		const wants = present.map( ( v ) => v.id ).filter( ( id ) => line( id ) !== undefined ), others = wants.filter( ( id ) => id !== last.who );
 		const turns = [ ...this.drawn( others.filter( ( id ) => last.to.includes( id ) ) ), ...this.drawn( others.filter( ( id ) => ! last.to.includes( id ) ) ), ...wants.filter( ( id ) => id === last.who ) ];
 		// (the first whose words can be said: they may name nobody who hears them)
 		const unsaid = new Set<EntityId>();
 		let speaker: EntityId | undefined;
 		for ( const id of turns ) {
 
-			if ( act( sim, id, [ { tool: 'speak', args: beat.answers.get( id )!.line } as ToolCall ], 'mind' )[ 0 ].ok ) {
+			if ( act( sim, id, [ line( id ) ], 'mind' )[ 0 ].ok ) {
 
 				speaker = id;
 				break;
@@ -274,7 +279,7 @@ export class Talks {
 			unsaid.add( id );
 
 		}
-		const going = present.filter( ( { id } ) => beat.answers.get( id )?.goes && ( id === speaker || unsaid.has( id ) || ! wants.includes( id ) ) );
+		const going = present.filter( ( { id } ) => answer( id ).some( ( call ) => call?.tool === 'go' ) && ( id === speaker || unsaid.has( id ) || ! wants.includes( id ) ) );
 		for ( const { id } of going ) {
 
 			this.over( talk, id );
@@ -296,11 +301,11 @@ export class Talks {
 
 	}
 
-	// an islander is out of a talk: its mind thinks what was said over (see the header)
+	// an islander is out of a talk, which is as much to remember as a thought is
 	private over( talk: Talk, id: EntityId ): void {
 
-		if ( talk.members.get( id )!.answered ) this.sim.villager( id )!.wake.mind = [ 'talked' ];
 		talk.members.delete( id );
+		this.sim.retell( id );
 
 	}
 

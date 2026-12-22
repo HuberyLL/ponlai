@@ -8,15 +8,14 @@ import type { EntityId, Member } from './sim/types.ts';
 // A development agent (the `scriptedMinds` URL option on a development or debug page: Game.ts), so
 // the interface that watches the islanders talk and think (ui/People.ts, ui/TalkLog.ts, the record)
 // can be built and judged without a language model. The body is the stand-in's (sim/standin.ts); on
-// top of it the body chooses to think at its first decision, then now and then, and always when
-// someone spoke to it; in a talk (sim/talk.ts) it answers a line said to it more often than not,
-// and now and then goes; its mind answers after a wait as a model's would: a line to someone in
-// earshot, to everyone near or to the player who spoke, a new plan, now and then a sentence of how
-// it sees itself. Its words are placeholders, content like the debug panel's (what people say, not
-// the interface's words), drawn from what it perceives so two runs of one game say the same. It
-// never reaches a player's page: only the dev server's build reads the option and imports this
-// module (Game.ts, inside `import.meta.env.DEV`), so a player's build drops it (verify-live-minds,
-// build).
+// top of it the body chooses to think at its first decision, then now and then; in a talk
+// (sim/talk.ts) it answers a line said to it more often than not, and now and then goes, or writes a
+// new plan; its mind answers after a wait as a model's would: a line to someone in earshot, to
+// everyone near or to the player who nudged it, a new plan, now and then a sentence of how it sees
+// itself. Its words are placeholders, content like the debug panel's (what people say, not the
+// interface's words), drawn from what it perceives so two runs of one game say the same. It never
+// reaches a player's page: only the dev server's build reads the option and imports this module
+// (Game.ts, inside `import.meta.env.DEV`), so a player's build drops it (verify-live-minds, build).
 //
 // A capture that needs a given moment (words beside a thought, a crowd talking) cues what an
 // islander's next thought writes (`cue`, from the console: `__PONLAI__.game.sim.agent`) and has it
@@ -69,9 +68,7 @@ export class ScriptedMinds extends StandInAgent {
 
 	choose( p: Perception, who: EntityId ): Choosing {
 
-		// (the player's words have its mind think of themselves: Session.ts)
-		const asked = this.asked( p ), last = this.lastThought( p );
-		if ( asked && asked.who !== 'player' ) return { mind: 'think' };
+		const last = this.lastThought( p );
 		// (a mind that never thought thinks first: a new game has something to watch at once)
 		if ( last === - Infinity || ( p.clock.tick - last > QUIET && drawn( p, 'whim' ) < WHIM ) ) return { mind: 'think' };
 		return super.choose( p, who );
@@ -87,21 +84,16 @@ export class ScriptedMinds extends StandInAgent {
 			return Promise.resolve( cued );
 
 		}
-		const calls: ToolCall[] = [], asked = this.asked( p );
-		if ( asked ) {
-
-			// (a line answered; not every one, so two who talk come to an end)
-			if ( asked.who === 'player' ) calls.push( { tool: 'speak', args: { to: [ 'player' ], words: pick( TO_PLAYER, drawn( p, 'words' ) ) } } );
-			else if ( drawn( p, 'answer' ) < 0.7 && p.earshot.includes( asked.who ) ) calls.push( { tool: 'speak', args: { to: [ asked.who ], words: pick( REPLIES, drawn( p, 'words' ) ) } } );
-
-		} else if ( p.earshot.length > 0 && drawn( p, 'speak' ) < 0.75 ) {
+		const calls: ToolCall[] = [], last = p.recent.map( ( r ) => r.event ).filter( ( e ) => e.kind === 'thought' || e.kind === 'said' ).at( - 1 );
+		// (the player's nudge answered; words are, in a talk)
+		if ( last?.kind === 'said' && last.who === 'player' ) calls.push( { tool: 'speak', args: { to: [ 'player' ], words: pick( TO_PLAYER, drawn( p, 'words' ) ) } } );
+		else if ( p.earshot.length > 0 && drawn( p, 'speak' ) < 0.75 ) {
 
 			const to: Member[] | 'all' = p.earshot.length > 2 && drawn( p, 'all' ) < 0.4 ? 'all' : [ pick( p.earshot, drawn( p, 'to' ) ) ];
 			calls.push( { tool: 'speak', args: { to, words: pick( LINES, drawn( p, 'words' ) ) } } );
 
 		}
-		const plan = pick( PLANS, drawn( p, 'plan' ) );
-		if ( plan !== p.mind.plan && drawn( p, 'planned' ) < 0.7 ) calls.push( { tool: 'plan', args: { text: plan } } );
+		calls.push( ...this.planned( p, 0.7 ) );
 		const saw = pick( SELF, drawn( p, 'saw' ) );
 		if ( ! p.mind.self.includes( saw ) && drawn( p, 'self' ) < 0.12 ) calls.push( { tool: 'self_add', args: { text: saw } } );
 		// (as long as a model takes: two to four seconds)
@@ -124,23 +116,18 @@ export class ScriptedMinds extends StandInAgent {
 			const words = last.who === 'player' ? pick( TO_PLAYER, drawn( p, 'words' ) ) : pick( REPLIES, drawn( p, 'words' ) );
 			calls.push( { tool: 'speak', args: { to: [ last.who ], words } } );
 			if ( drawn( p, 'go' ) < 0.3 ) calls.push( { tool: 'go' } );
+			calls.push( ...this.planned( p, 0.2 ) );
 
 		}
 		return new Promise( ( resolve ) => setTimeout( () => resolve( calls ), 1500 + 1500 * drawn( p, 'late' ) ) );
 
 	}
 
-	// the last words said to it since it last thought, by whom
-	private asked( p: Perception ): { who: Member } | null {
+	// a new plan, this share of the times
+	private planned( p: Perception, share: number ): ToolCall[] {
 
-		for ( let i = p.recent.length - 1; i >= 0; i -- ) {
-
-			const e = p.recent[ i ].event;
-			if ( e.kind === 'thought' && e.who === p.self.id ) return null;
-			if ( e.kind === 'said' && e.who !== p.self.id && e.to.includes( p.self.id ) && e.heard.includes( p.self.id ) ) return { who: e.who };
-
-		}
-		return null;
+		const plan = pick( PLANS, drawn( p, 'plan' ) );
+		return plan !== p.mind.plan && drawn( p, 'planned' ) < share ? [ { tool: 'plan', args: { text: plan } } ] : [];
 
 	}
 

@@ -173,9 +173,12 @@ const FAULTS = [
 	[ 'old', 'sim/Sim.ts', '|| this.state.systems.clock.tick < v.wake.retellAfter', '', /no sooner than/ ],
 	[ 'old', 'sim/senses.ts', 'if ( ! sim.agent?.retell ) forget( v );', 'forget( v );', /nothing is forgotten/ ],
 	[ 'old', 'sim/length.ts', 'language.startsWith( \'zh\' ) ? \'characters\' : \'words\'', '\'characters\'', /counted in words \(en\)/ ],
-	[ 'body', MEMORY, 'while ( from > 0 && ! planned( chapters[ from ] ) ) from --;', '', /since the plan was made/ ],
+	[ 'body', MEMORY, 'while ( from > 0 && ! planned( chapters[ from ] ) && ! chapters[ from ].rest.some( isPlan ) ) from --;', '', /since the plan was made/ ],
+	[ 'body', MEMORY, ' && ! chapters[ from ].rest.some( isPlan )', '', /what came after it there/ ],
+	[ 'body', MEMORY, 'rest.slice( rest.indexOf( inTalk ) + 1 )', 'rest', /what came after it there/ ],
+	[ 'body', MEMORY, '...inTalk === undefined ? [] : [ says( inTalk, \'planned\' ) ]', '...[]', /made in a talk is told/ ],
 	[ 'body', MEMORY, 'let from = chapters.length - 1;', 'let from = 0;', /nothing from before it/ ],
-	[ 'body', MEMORY, 'planned( c ) ? \'ask.planned\' : \'ask.kept\'', '\'ask.planned\'', /left the plan as it was/ ],
+	[ 'body', MEMORY, 'planned( c ) ? \'planned\' : \'kept\'', '\'planned\'', /left the plan as it was/ ],
 	[ 'body', MEMORY, 'recent[ i + 1 ].event.kind !== \'thought\'; i ++', '[ \'said\', \'planned\' ].includes( recent[ i + 1 ].event.kind ); i ++', /words nobody heard before it/ ],
 	[ 'body', MEMORY, '...c.thought === undefined ? [] : [', '...true ? [] : [', /made its plan/ ],
 ];
@@ -1127,9 +1130,26 @@ const parts = {
 			await ask();
 			await answer( [ first, { tool: 'plan', args: { text: '去海边。' } } ] );
 			const at = body();
-			assert.deepEqual( [ has( at, made ), has( at, stands ), has( at, '这之前的' ), at[ 0 ].endsWith( made ) ], [ 1, 0, 0, true ], `a plan is made in a thought with ${ why } (${ at.join( ' / ' ) })` );
+			assert.deepEqual( [ has( at, made ), has( at, stands ), has( at, '这之前的' ), at[ 0 ].endsWith( made ), has( at, first.tool === 'speak' ? '听得见吗' : '写得太长' ) ], [ 1, 0, 0, true, 1 ], `a plan is made in a thought, told with all of it, with ${ why } (${ at.join( ' / ' ) })` );
 
 		}
+		// a plan made in a talk, between two lines of it (sim/talk.ts): the talk is no thought, before
+		// a thought that came after it and with one too
+		const planned = ( text ) => sim.emit( { kind: 'planned', tick: sim.state.systems.clock.tick, who: v.id, text } );
+		await ask();
+		await answer( [] );
+		sim.state.systems.clock.tick ++;
+		happens( '谈话第一句' );
+		planned( '去添柴。' );
+		happens( '谈话第二句' );
+		const talked = body();
+		assert.ok( has( talked, made ) === 1 && talked[ 0 ].endsWith( made ), `a plan made in a talk is told as any (${ talked.join( ' / ' ) })` );
+		assert.ok( talked.length === 2 && talked[ 1 ].includes( '谈话第二句' ), `with what came after it there (${ talked.join( ' / ' ) })` );
+		await ask();
+		await answer( [] );
+		happens( '后来的' );
+		const later = body();
+		assert.deepEqual( [ later.length, later[ 0 ].endsWith( made ), later[ 1 ].includes( '谈话第二句' ), later[ 2 ].endsWith( stands ), later[ 3 ].includes( '后来的' ) ], [ 4, true, true, true, true ], `it stands after a thought that left it (${ later.join( ' / ' ) })` );
 		return `${ since.length } lines since the plan`;
 
 	},

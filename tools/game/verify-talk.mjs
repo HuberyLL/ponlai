@@ -21,26 +21,31 @@
 //   is there, in whatever order they come; one line is said, by whom the last was said to, else by
 //   another, else by who spoke last, and one drawn from the game's seed among several; the others'
 //   are nobody's to remember, and each line said is kept once by each who heard it and once by who
-//   said it; words that can be said to nobody give the next their turn.
+//   said it; words that can be said to nobody give the next their turn. What each writes in its answer
+//   (its plan, how it sees itself, its dream) is kept, whoever speaks, before the line is said.
 // - ending: it ends when nobody says a line, when fewer than two are left, and at LINES_MOST lines;
 //   one who goes may say a line first, those left know who went, and one who was not heard stays;
-//   whoever is out of it, however, thinks by itself, then its body decides; what one who answered in
-//   it says in that thought is not said, and the brain has no tool for it; one who went is not
-//   brought back by what it overhears.
+//   whoever is out of it, however, has its body decide, and no mind is asked to think it over; a body
+//   that chooses to has its mind think with all that was said; what a full memory holds is told again;
+//   one who went is not brought back by what it overhears.
+// - called: a mind the player spoke to answers in the talk and is asked no more for those words; one
+//   that gave no answer, one whose answer was void, and one of a saved game or under another agent is
+//   still asked for them.
 // - body: in a talk no body is asked, an answer it gave before is dropped, no walk goes on and no
 //   next step begins, until it is over; what comes over the body is among what the mind reads next.
 // - waking: a new game's islanders, lying on the beach where they woke, talk as they lie, whether one
-//   of them speaks at once or the player does, before the clock starts too; the talk over, each mind
-//   thinks, and each body is asked and gets up for what it chooses.
+//   of them speaks at once or the player does, before the clock starts too; the talk over, each body
+//   is asked and gets up for what it chooses, no mind having thought in between.
 // - meanwhile: words said while a beat is answered make its answers void, and everyone is asked again
-//   with them; a beat waits for one who thinks by itself; one whose answer failed said nothing, and its
-//   mind waits a while once the talk is over; paused, only a talk the player spoke in goes on; a saved
-//   game has no talk, and everyone who was in one thinks; an agent that takes another's place knows of
-//   none.
+//   with them; a beat waits for one who thinks by itself; one whose answer failed said nothing, and by
+//   itself its mind is asked only after a while; paused, only a talk the player spoke in goes on; a saved
+//   game has no talk, and the bodies of those who were in one decide; an agent that takes another's
+//   place knows of none.
 // - page: in both languages the brain reads the page it reads to think, with the talk from its first
 //   line as what has just happened, its own first words among it; from then on the page only grows,
-//   a line for each thing that happened, a stranger told of as before; it has three tools, whose
-//   words are the catalogue's; which lines it knows a thing from stays its own; for the vendor that
+//   a line for each thing that happened, a stranger told of as before, and what it wrote itself under
+//   the title it always has, before what came after it; it has every tool it thinks with, word for
+//   word, and two more; which lines it knows a thing from stays its own; for the vendor that
 //   has to be told, the page's end is marked to be kept, and where it ended before, with four marks
 //   at most.
 //
@@ -70,7 +75,7 @@ const FAULTS = [
 	[ 'opening', TALK, 'group.every( ( o ) => distance( o.pos, v.pos ) <= EARSHOT )', 'true', /each group/ ],
 	[ 'opening', TALK, 'for ( const v of heard ) if ( ! talk.went.has( v.id ) ) this.join( talk, v, e );', 'for ( const v of heard ) if ( talk.lines === 0 ) this.join( talk, v, e );', /comes into it/ ],
 	[ 'opening', TALK, '( to ? this.of( to.id )! : this.open() )', 'this.open()', /joins the talk/ ],
-	[ 'beat', TALK, '				beat.answers.set( v.id, {', '				if ( line ) act( sim, v.id, [ line ], \'mind\' );\n				beat.answers.set( v.id, {', /before every answer is there/ ],
+	[ 'beat', TALK, '				beat.answers.set( v.id, calls );', '				if ( calls ) act( sim, v.id, calls.filter( ( call ) => call.tool === \'speak\' ), \'mind\' );\n				beat.answers.set( v.id, calls );', /before every answer is there/ ],
 	[ 'beat', TALK, 'others.filter( ( id ) => last.to.includes( id ) )', '[]', /whom the last was said to/ ],
 	[ 'beat', TALK, 'others = wants.filter( ( id ) => id !== last.who )', 'others = wants', /who spoke last goes on only/ ],
 	[ 'beat', TALK, ', ...wants.filter( ( id ) => id === last.who ) ];', ' ];', /who spoke last goes on where/ ],
@@ -83,10 +88,17 @@ const FAULTS = [
 	[ 'ending', TALK, '( id === speaker || unsaid.has( id ) || ! wants.includes( id ) )', 'true', /was not heard stays/ ],
 	[ 'ending', TALK, 'who: id, heard: stay }', 'who: id, heard: [] }', /know who went/ ],
 	[ 'ending', TALK, '			talk.went.add( id );\n', '', /not brought back/ ],
-	[ 'ending', 'sim/Sim.ts', 'isTalkedOut( why ) ?', 'false ?', /says no more once it is over/ ],
-	[ 'ending', TALK, 'if ( talk.members.get( id )!.answered ) this.sim.villager( id )!.wake.mind = [ \'talked\' ];', '', /told that a talk is over/ ],
-	[ 'page', 'brain/Reading.ts', 'if ( talked ) delete request.tools.speak;', '', /no tool to speak/ ],
-	[ 'meanwhile', TALK, 'if ( v.wake.mind.length === 0 ) this.sim.callMind( v, \'think\' );', '', /everyone who was in one thinks/ ],
+	[ 'beat', TALK, 'for ( const { id } of present ) act( sim, id, answer( id ).filter( ( call ) => ! OF_TALK.includes( call?.tool ) ), \'mind\' );', '', /what each writes is kept/ ],
+	[ 'beat', TALK, '! OF_TALK.includes( call?.tool )', 'call?.tool !== \'speak\'', /no call of a talk's own is refused/ ],
+	[ 'ending', TALK, '		v.wake.due = true;\n', '', /its body decides/ ],
+	[ 'ending', TALK, '		this.sim.retell( id );\n', '		this.sim.callMind( this.sim.villager( id )!, \'think\' );\n		this.sim.retell( id );\n', /no mind is asked to think it over/ ],
+	[ 'ending', TALK, '		this.sim.retell( id );\n', '', /told again/ ],
+	[ 'called', 'sim/Sim.ts', '		v.wake.mind = [];\n', '', /asked no more for those words/ ],
+	[ 'called', 'sim/Sim.ts', '		if ( answered ) wake.failures = wake.mindAfter = 0;\n		else wake', '		if ( ! answered ) wake', /waits no more for the failure before it/ ],
+	[ 'called', 'sim/Sim.ts', 'else wake.mind = [ ...new Set( [ ...wake.thinking, ...wake.mind ] ) ];', '', /still asked for them/ ],
+	[ 'called', TALK, 'sim.settle( id, ! beat.void && calls !== null )', 'sim.settle( id, calls !== null )', /void answers no words/ ],
+	[ 'called', TALK, 'sim.settle( id, ! beat.void && calls !== null )', 'sim.settle( id, ! beat.void )', /gave no answer is still asked/ ],
+	[ 'called', 'sim/Sim.ts', '		v.wake.thinking = [ ...new Set( [ ...v.wake.thinking, ...v.wake.mind ] ) ];\n', '', /still asked for them/ ],
 	[ 'body', 'sim/Sim.ts', 'if ( this.thinking( v.id ) || this.talks.has( v.id ) ) continue;', 'if ( this.thinking( v.id ) ) continue;', /no body is asked/ ],
 	[ 'body', 'sim/Sim.ts', 'if ( this.thinking( id ) || this.talks.has( id ) ) return null;', 'if ( this.thinking( id ) ) return null;', /gave before is dropped/ ],
 	[ 'body', 'sim/Sim.ts', 'if ( ! path || this.talks.has( v.id ) ) return;', 'if ( ! path ) return;', /no walk goes on/ ],
@@ -96,14 +108,18 @@ const FAULTS = [
 	[ 'meanwhile', TALK, 'if ( talk.beat ) talk.beat.void = true;', '', /void/ ],
 	[ 'meanwhile', TALK, 'some( ( id ) => sim.thinking( id ) )', 'some( () => false )', /waits for one who thinks/ ],
 	[ 'meanwhile', 'sim/Sim.ts', '			answered( null );\n', '', /said nothing/ ],
-	[ 'meanwhile', 'sim/Sim.ts', '			this.backOff( v.wake );\n', '', /waits a while/ ],
+	[ 'meanwhile', 'sim/Sim.ts', '			this.backOff( v.wake );\n', '', /only after a while/ ],
 	[ 'meanwhile', TALK, '( sim.paused && ! talk.player )', 'false', /paused/ ],
 	[ 'meanwhile', TALK, 'this.talks = this.talks.filter( ( talk ) => talk.agent === sim.agent );', '', /another's place/ ],
 	[ 'page', 'brain/Remembering.ts', '...last.own.filter( ( i ) => i >= from ), ...last.rest', '...last.rest', /its own first words/ ],
 	[ 'page', 'brain/Brain.ts', 'first ? undefined : this.talks.get( who )', 'undefined', /only grows/ ],
 	[ 'page', TALK, 'member.read = v.recent.at( - 1 );', 'member.read ??= v.recent.at( - 1 );', /a line for each/ ],
 	[ 'page', 'brain/Reading.ts', 'new Telling( p, before?.met )', 'new Telling( p )', /told of as before/ ],
-	[ 'page', 'brain/Reading.ts', 'if ( inTalk ) return { speak,', 'if ( inTalk ) return { plan: tool( \'\', {} ), speak,', /three tools/ ],
+	[ 'page', 'brain/Reading.ts', '...inTalk && {', '...! inTalk && {', /two more/ ],
+	[ 'page', 'brain/Reading.ts', 'offered = tools( t, \'\', inTalk )', 'offered = tools( t )', /every tool's call/ ],
+	[ 'page', 'brain/Reading.ts', 'anew = OWN.filter( ( key ) => own[ key ] !== before.own[ key ] )', 'anew: typeof OWN[ number ][] = []', /what it wrote/ ],
+	[ 'page', 'brain/Reading.ts', 'own: more ? own : before.own', 'own: before.own', /written once/ ],
+	[ 'page', 'brain/Reading.ts', 'own: more ? own : before.own', 'own', /with nothing new to read/ ],
 	[ 'page', 'brain/Models.ts', '...i >= parts.length - 2 && KEPT', '...i > parts.length - 2 && KEPT', /marked to be kept/ ],
 	[ 'page', 'brain/Models.ts', '...again ? [] : settled.map( ( blocks ) => blocks - 1 )', '...settled.map( ( blocks ) => blocks - 1 )', /among the four marks/ ],
 ];
@@ -263,36 +279,49 @@ const parts = {
 		// words that cannot be said give the next their turn
 		const { events } = await g.play( { [ x.id ]: [ speak( 'to nobody', 'v99' ) ], [ y.id ]: [ speak( 'y', x.id ) ] } );
 		assert.deepEqual( says( events ), [ 'y' ], 'words to nobody who hears them give the next their turn' );
-		return `three answers, one line; ${ lines.join( '' ) } drawn over eight games`;
+		// what each writes of its own is its own, whoever speaks
+		const w = await game( m ), [ i, j, k ] = w.people, wrote = ( v ) => [ v.mind.plan, v.mind.self.join(), v.mind.dream ];
+		m.sayAsIslander( w.sim, i, 'one', [ j.id ] );
+		w.sim.take();
+		const kept_ = ( await w.play( {
+			[ i.id ]: [ silent, { tool: 'plan', args: { text: 'plan i' } } ],
+			[ j.id ]: [ speak( 'j', i.id ), { tool: 'want', args: { text: 'dream j' } }, { tool: 'plan', args: { text: 'plan j' } } ],
+			[ k.id ]: [ { tool: 'plan', args: { text: 'plan k' } }, speak( 'k', i.id ), { tool: 'self_add', args: { text: 'self k' } } ],
+		} ) ).events;
+		assert.deepEqual( [ says( kept_ ), wrote( i ), wrote( j ), wrote( k ) ], [ [ 'j' ], [ 'plan i', '', '' ], [ 'plan j', '', 'dream j' ], [ 'plan k', 'self k', '' ] ], 'what each writes is kept, whoever speaks' );
+		assert.ok( kept_.findIndex( ( e ) => e.kind === 'said' ) > kept_.findLastIndex( ( e ) => e.kind === 'planned' || e.kind === 'wrote' ), 'before the line is said' );
+		assert.ok( ! kept_.some( ( e ) => e.kind === 'outcome' ), `no call of a talk's own is refused (${ JSON.stringify( kept_.filter( ( e ) => e.kind === 'outcome' ) ) })` );
+		return `three answers, one line; ${ lines.join( '' ) } drawn over eight games; three plans kept`;
 
 	},
 
 	async ending( m ) {
 
-		// nobody speaks: everyone thinks by itself, one at a time, then their bodies decide
+		// nobody speaks: every body decides, and no mind is made to think
 		const g = await game( m ), [ a, b, c ] = g.people;
 		m.sayAsIslander( g.sim, a, 'well', [ b.id ] );
 		g.sim.take();
 		assert.deepEqual( ended( ( await g.play( {} ) ).events ), [ 'quiet' ], 'it ends when nobody says a line' );
-		const order = [];
-		for ( let k = 0; k < 3; k ++ ) {
-
-			g.sim.step( 1 );
-			const [ q, more ] = g.slow.take( 'mind' );
-			assert.ok( q && ! more, 'whoever is out of a talk thinks by itself, in turn' );
-			assert.equal( q.p.recent.filter( ( r ) => r.event.kind === 'said' ).length, 1, 'with what was said' );
-			assert.deepEqual( q.why, [ 'talked' ], 'told that a talk is over' );
-			order.push( q.who );
-			g.slow.take( 'choice' );
-			q.answer( [ speak( 'one more thing', 'all' ), { tool: 'plan', args: { text: 'the shore' } } ] );
-			await settle();
-			const came = g.sim.take();
-			assert.ok( says( came ).length === 0 && came.some( ( e ) => e.kind === 'planned' ) && ! g.sim.talks.has( q.who ), 'who answered in a talk says no more once it is over, and writes its plan' );
-			g.sim.step( 1 );
-			assert.ok( g.slow.asked.some( ( x ) => x.line === 'choice' && x.who === q.who ) || g.sim.asking.has( q.who ), 'and its body decides after' );
-
-		}
-		assert.deepEqual( [ ...order ].sort(), ids( [ a, b, c ] ).sort() );
+		g.sim.step( 1 );
+		const bodies = g.slow.take( 'choice' );
+		assert.deepEqual( g.slow.take( 'mind' ), [], 'no mind is asked to think it over' );
+		assert.deepEqual( ids( [ a, b, c ] ), bodies.map( ( q ) => q.who ), 'whoever is out of a talk, its body decides, one that heard nothing in it too' );
+		for ( const q of bodies ) assert.ok( kept( g.sim.villager( q.who ), 'well' ) === 1 && q.p.can.length > 0, 'with what was said among what happened to it' );
+		// one that chooses to think does, by the words said
+		for ( const q of bodies ) q.answer( q.who === b.id ? { mind: 'think' } : { id: 'repose' } );
+		await settle();
+		g.sim.step( 1 );
+		const minds = g.slow.take( 'mind' );
+		assert.deepEqual( minds.map( ( q ) => [ q.who, q.why, q.p.recent.filter( ( r ) => r.event.kind === 'said' ).length ] ), [ [ b.id, [ 'think' ], 1 ] ], 'a body that chooses to has its mind think, with all that was said' );
+		minds[ 0 ].answer( [ speak( 'another thing', a.id ) ] );
+		await settle();
+		assert.ok( says( g.sim.take() ).join() === 'another thing' && g.sim.talks.has( b.id ), 'and what it says then opens a talk, as any words do' );
+		// what a memory holds past its fill is told again once out of a talk, as after a thought
+		const f = await game( m, 2 ), [ full, other ] = f.people, retold = [];
+		f.slow.retell = ( p, who ) => who === full.id ? { from: 1, to: 1, through: 1, text: ( retold.push( who ), Promise.resolve( 'Once we met.' ) ) } : null;
+		m.sayAsIslander( f.sim, full, 'well', [ other.id ] );
+		await f.play( {} );
+		assert.deepEqual( [ retold, full.mind.earlier?.text ], [ [ full.id ], 'Once we met.' ], 'out of a talk, a memory that is full is told again' );
 		// going: a line first, or none; who was not heard stays
 		const h = await game( m ), [ x, y, z ] = h.people;
 		m.sayAsIslander( h.sim, x, 'one', [ y.id ] );
@@ -301,7 +330,7 @@ const parts = {
 		assert.deepEqual( [ says( first.events ), first.events.filter( ( e ) => e.kind === 'left' ).map( ( e ) => [ e.who, e.heard ] ) ], [ [ 'bye' ], [ [ y.id, [ x.id, z.id ] ] ] ], 'one who goes says a line first; one who was not heard stays, and those left know who went' );
 		assert.ok( x.recent.at( - 1 ).event.kind === 'left' && ! y.recent.some( ( r ) => r.event.kind === 'left' ), 'those left know who went, who went does not' );
 		h.sim.step( 1 );
-		assert.deepEqual( h.slow.take( 'mind' ).map( ( q ) => q.who ), [ y.id ], 'who went thinks by itself while the others talk on' );
+		assert.deepEqual( h.slow.take( 'choice' ).map( ( q ) => q.who ), [ y.id ], 'the body of who went decides while the others talk on' );
 		h.slow.take( 'talk' ).forEach( ( q ) => q.answer( q.who === z.id ? [ speak( 'gone', x.id ) ] : [] ) );
 		await settle();
 		assert.ok( ! h.sim.talks.has( y.id ) && kept( y, 'gone' ) === 1, 'who went is not brought back by what it overhears' );
@@ -327,7 +356,79 @@ const parts = {
 		}
 		assert.deepEqual( [ n, how, w.sim.talks.has( i.id ) ], [ m.LINES_MOST, [ 'most' ], false ], 'a talk without end ends at the most lines it has' );
 		assert.equal( kept( j, `line ${ n }` ), 1 );
-		return `quiet, left, and at ${ n } lines; ${ order.length } think after`;
+		return `quiet, left, and at ${ n } lines; ${ bodies.length } bodies decide after, no mind by itself`;
+
+	},
+
+	async called( m ) {
+
+		// the player's words are answered in the talk, by whatever its answer is
+		for ( const answer of [ [ speak( 'I hear you', 'player' ) ], [ silent ], [] ] ) {
+
+			const g = await game( m, 2 ), { sim, slow, people: [ a ] } = g;
+			g.player( 'come', [ a.id ] );
+			assert.deepEqual( a.wake.mind, [ 'spoken-to' ], 'the player\'s words call its mind' );
+			await g.play( { [ a.id ]: answer } );
+			while ( sim.talks.has( a.id ) ) await g.play( {} );
+			sim.step( 1 );
+			assert.deepEqual( slow.take( 'mind' ), [], 'a mind that answered in the talk is asked no more for those words' );
+			assert.ok( slow.take( 'choice' ).some( ( q ) => q.who === a.id ), 'its body decides' );
+
+		}
+		// a body that had chosen to think, met by words before its turn came
+		const t = await game( m, 2 ), [ x, y ] = t.people;
+		t.sim.callMind( x, 'think' );
+		m.sayAsIslander( t.sim, y, 'hey', [ x.id ] );
+		await t.play( {} );
+		t.sim.step( 1 );
+		assert.deepEqual( t.slow.take( 'mind' ), [], 'nor for what its body wanted to think of before the talk' );
+		// no answer in the talk: asked again by itself, after a while
+		const g = await game( m, 2 ), { sim, slow, people: [ a, b ] } = g;
+		g.player( 'come', 'all' );
+		for ( const q of g.beat() ) q.who === a.id ? q.fail( new Error( 'no connection' ) ) : q.answer( [] );
+		await settle();
+		sim.step( 1 );
+		assert.deepEqual( [ sim.talks.has( a.id ), a.wake.mind, b.wake.mind ], [ false, [ 'spoken-to' ], [] ], 'a mind that gave no answer is still asked for them, and the other not' );
+		slow.asked = [];
+		sim.step( 120 );
+		const [ again, more ] = slow.take( 'mind' );
+		assert.ok( again?.who === a.id && ! more && again.p.recent.some( ( r ) => r.event.words === 'come' ), 'by itself, the player\'s words among what happened' );
+		again.answer( [ speak( 'coming', 'player' ) ] );
+		await settle();
+		assert.deepEqual( says( sim.take() ).at( - 1 ), 'coming', 'and what it says is said' );
+		// an answer after a failure: the failure is over
+		g.player( 'and you?', [ b.id ] );
+		b.wake.failures = 2;
+		await g.play( {} );
+		assert.deepEqual( [ b.wake.failures, b.wake.mindAfter ], [ 0, 0 ], 'one that answered waits no more for the failure before it' );
+		// a void answer answers nothing
+		const o = await game( m, 2 ), [ c ] = o.people;
+		o.player( 'one', [ c.id ] );
+		const asked = o.beat();
+		assert.deepEqual( m.loadGame( o.sim.save(), input ).villager( c.id ).wake.thinking, [ 'spoken-to' ], 'the state holds what a mind is asked for while a beat is answered' );
+		o.sim.talks.talks[ 0 ].beat.void = true;
+		asked[ 0 ].answer( [ speak( 'to one', 'player' ) ] );
+		await settle();
+		assert.deepEqual( c.wake.mind, [ 'spoken-to' ], 'an answer that is void answers no words' );
+		// a saved game, before a beat and while one is answered; another agent, one without talks
+		for ( const cut of [ 'before', 'during' ] ) {
+
+			const s = await game( m, 2 ), [ d ] = s.people;
+			s.player( 'come', [ d.id ] );
+			if ( cut === 'during' ) assert.equal( s.beat().length, 1 );
+			for ( const how of [ 'saved', 'agent' ] ) {
+
+				const next = new Slow();
+				next.talk = undefined;
+				const on = how === 'saved' ? m.loadGame( s.sim.save(), input ) : s.sim;
+				on.agent = next;
+				on.step( 1 );
+				assert.deepEqual( next.take( 'mind' ).map( ( q ) => [ q.who, q.p.recent.some( ( r ) => r.event.words === 'come' ) ] ), [ [ d.id, true ] ], `a mind the player spoke to is still asked for them (${ how }, ${ cut } a beat)` );
+
+			}
+
+		}
+		return 'answered in the talk once; by itself after a failure, a void answer, a saved game, another agent';
 
 	},
 
@@ -419,11 +520,11 @@ const parts = {
 			}
 			assert.deepEqual( people.map( ( v ) => sim.talks.has( v.id ) ), [ false, false, false ], 'nobody says a line, and it is over' );
 			sim.paused = false;
-			const chose = new Set();
+			const chose = new Set(), thought = [];
 			for ( let t = 0; t < 600 && chose.size < 3; t ++ ) {
 
 				sim.step( 1 );
-				for ( const q of slow.take( 'mind' ) ) q.answer( [] );
+				thought.push( ...slow.take( 'mind' ) );
 				for ( const q of slow.take( 'choice' ) ) {
 
 					q.answer( { id: q.who === c.id ? 'repose' : 'approach sea' } );
@@ -436,9 +537,10 @@ const parts = {
 			sim.step( 2 );
 			assert.deepEqual( people.map( ( v ) => [ v.lying, v.activity?.does ] ), [ [ false, 'approach' ], [ false, 'approach' ], [ false, 'repose' ] ], `the talk over, each is asked and gets up for what it chooses (${ first })` );
 			assert.ok( a.path && b.path, 'two walk to the sea' );
+			assert.deepEqual( thought, [], `and no mind was asked to think in between (${ first })` );
 
 		}
-		return 'three lying talk, spoken to by one of them or by the player, and get up once it is over';
+		return 'three lying talk, spoken to by one of them or by the player, and get up by their bodies\' choice once it is over';
 
 	},
 
@@ -450,9 +552,9 @@ const parts = {
 		sim.take();
 		const asked = g.beat();
 		g.player( 'listen', [ a.id ] );
-		for ( const q of asked ) q.answer( [ speak( `from ${ q.who }`, 'player' ) ] );
+		for ( const q of asked ) q.answer( [ speak( `from ${ q.who }`, 'player' ), { tool: 'plan', args: { text: 'dropped' } } ] );
 		await settle();
-		assert.deepEqual( says( sim.take() ), [ 'listen' ], 'words said meanwhile make the answers void' );
+		assert.deepEqual( [ says( sim.take() ), a.mind.plan, b.mind.plan ], [ [ 'listen' ], '', '' ], 'words said meanwhile make the answers void, what is written in them too' );
 		const again = g.beat();
 		assert.deepEqual( again.map( ( q ) => [ q.who, q.p.recent.at( - 1 ).event.words, q.inTalk ] ), [ [ a.id, 'listen', { first: false, since: 1 } ], [ b.id, 'one', { first: false, since: 0 } ] ], 'and everyone is asked again with them' );
 		// a failure
@@ -462,8 +564,8 @@ const parts = {
 		const events = sim.take();
 		assert.deepEqual( events.filter( ( e ) => e.kind === 'unanswered' ).map( ( e ) => [ e.who, e.line ] ), [ [ b.id, 'talk' ] ] );
 		assert.deepEqual( says( events ), [ 'yes' ], 'one whose answer failed said nothing, and the others talk on' );
+		assert.ok( b.wake.mindAfter > sim.state.systems.clock.tick && a.wake.mindAfter <= sim.state.systems.clock.tick, 'and by itself its mind is asked only after a while' );
 		assert.deepEqual( ended( ( await g.play( {} ) ).events ), [ 'quiet' ] );
-		assert.ok( b.wake.mind.length > 0 && b.wake.mindAfter > sim.state.systems.clock.tick && a.wake.mindAfter <= sim.state.systems.clock.tick, 'and out of the talk its mind waits a while' );
 		// a beat waits for one who thinks by itself
 		const t = await game( m, 2 ), [ r, s ] = t.people;
 		t.sim.callMind( r, 'think' );
@@ -487,20 +589,10 @@ const parts = {
 		const saved = m.loadGame( p.sim.save(), input );
 		saved.agent = new Slow();
 		assert.ok( ! saved.talks.has( c.id ), 'a saved game has no talk' );
-		const thinks = [];
-		for ( let n = 0; n < 6; n ++ ) {
-
-			saved.step( 1 );
-			for ( const u of saved.agent.take( 'mind' ) ) {
-
-				thinks.push( [ u.who, u.p.recent.filter( ( e ) => e.event.kind === 'said' ).length ] );
-				u.answer( [] );
-
-			}
-			await settle();
-
-		}
-		assert.deepEqual( thinks.sort(), [ [ c.id, 2 ], [ d.id, 1 ] ], 'and everyone who was in one thinks, with all that was said' );
+		saved.step( 1 );
+		const after = saved.agent.take( 'choice' );
+		assert.deepEqual( after.map( ( u ) => [ u.who, u.p.recent.filter( ( e ) => e.event.kind === 'said' ).length ] ), [ [ d.id, 1 ] ], 'and the bodies of those who were in one decide, with all that was said' );
+		assert.deepEqual( saved.agent.take( 'mind' ).map( ( u ) => u.who ), [ c.id ], 'but one the player spoke to, whose mind is still asked for that' );
 		// another agent
 		p.sim.paused = false;
 		p.session.setAgent( new Slow() );
@@ -521,7 +613,7 @@ const parts = {
 			const brain = new m.Brain( { reading: m.wordsReading, model: () => 'deepseek:deepseek-flash', write: async ( { model: _, ...read } ) => ( { calls: reads.answer, text: '', usage: {} } ), asked: ( who, line, told ) => reads[ who ] = { line, ...told.read } } );
 			const ask = async ( q ) => {
 
-				reads.answer = [ { tool: 'speak', args: { to: [ b.name ], from: 'x', words: 'y' } }, { tool: 'plan', args: { text: 'z' } } ];
+				reads.answer = [ { tool: 'speak', args: { to: [ b.name ], from: 'x', words: 'y' } }, { tool: 'plan', args: { text: 'z' } }, { tool: 'go', args: {} }, { tool: 'fly', args: {} } ];
 				const calls = await brain.talk( q.p, q.who, q.inTalk );
 				return { ...reads[ q.who ], calls };
 
@@ -540,10 +632,12 @@ const parts = {
 			assert.ok( news( pages[ b.id ] ).at( - 1 ).endsWith( theirs ), `and what it heard (${ news( pages[ b.id ] ) })` );
 			assert.deepEqual( pages[ a.id ].kept.slice( 0, ordinary.kept.length - 1 ), ordinary.kept.slice( 0, - 1 ), 'the memory it reads to think' );
 			for ( const key of [ 'self', 'dream', 'plan', 'actions', 'now' ] ) assert.ok( pages[ a.id ].prompt.includes( `# ${ say( `title.${ key }` ) }\n` ), 'and the page it reads to think' );
-			assert.deepEqual( Object.entries( pages[ a.id ].tools ).map( ( [ name, tool ] ) => [ name, tool.description, Object.keys( tool.schema.properties ) ] ), [ [ 'speak', say( 'tool.speak' ), [ 'to', 'from', 'words' ] ], [ 'silent', say( 'tool.silent' ), [] ], [ 'go', say( 'tool.go' ), [] ] ], 'three tools, in the catalogue\'s words' );
-			assert.deepEqual( [ pages[ a.id ].line, pages[ a.id ].calls ], [ 'talk', [ { tool: 'speak', args: { to: [ b.id ], words: 'y' } } ] ], 'a call of another tool is left out, and where it knows it from is its own' );
-			// c answers, then goes: two lines, word for word after what was read before
-			one.forEach( ( q ) => q.answer( q.who === c.id ? [ speak( 'me too', a.id ), go ] : [] ) );
+			const { silent: hush, go: leave, ...others } = pages[ a.id ].tools;
+			assert.deepEqual( [ Object.keys( pages[ a.id ].tools ).slice( - 2 ), [ hush, leave ].map( ( tool ) => [ tool?.description, Object.keys( tool?.schema.properties ?? { none: 0 } ) ] ) ], [ [ 'silent', 'go' ], [ [ say( 'tool.silent' ), [] ], [ say( 'tool.go' ), [] ] ] ], 'two more tools, after the others' );
+			assert.equal( JSON.stringify( others ), JSON.stringify( ordinary.tools ), 'every tool it thinks with, word for word' );
+			assert.deepEqual( [ pages[ a.id ].line, pages[ a.id ].calls ], [ 'talk', [ { tool: 'speak', args: { to: [ b.id ], words: 'y' } }, { tool: 'plan', args: { text: 'z' } }, { tool: 'go', args: {} } ] ], 'every tool\'s call is the game\'s, one of a tool there is none of is left out, and where it knows it from is its own' );
+			// c answers, then goes: two lines, word for word after what was read before; b writes meanwhile
+			one.forEach( ( q ) => q.answer( q.who === c.id ? [ speak( 'me too', a.id ), go ] : q.who === b.id ? [ { tool: 'plan', args: { text: 'the shore' } }, { tool: 'self_add', args: { text: 'I am slow.' } } ] : [] ) );
 			await settle();
 			const two = g.beat(), later = {};
 			for ( const q of two ) later[ q.who ] = await ask( q );
@@ -552,7 +646,10 @@ const parts = {
 				const before = pages[ v.id ], after = later[ v.id ];
 				assert.ok( after.prompt.startsWith( before.prompt ) && JSON.stringify( [ after.kept, after.tools ] ) === JSON.stringify( [ before.kept, before.tools ] ), 'the page only grows' );
 				assert.deepEqual( after.ends, [ before.prompt.length ], 'and says where it ended before' );
-				const added = after.prompt.slice( before.prompt.length ).trim().split( '\n' );
+				const more = after.prompt.slice( before.prompt.length ), added = ( v === b ? more.slice( more.lastIndexOf( '# ' ) ).split( '\n' ).slice( 2 ).join( '\n' ) : more ).trim().split( '\n' );
+				// (under the title it has on any page, before what was said after it: `written` as a page would)
+				const written = m.wordsReading.write( two.find( ( q ) => q.who === v.id ).p ).prompt.split( '\n# ' ), column = ( key ) => `\n# ${ written.find( ( one ) => one.replace( /^# /, '' ).startsWith( `${ say( `title.${ key }` ) }\n` ) ).replace( /^# /, '' ) }`;
+				if ( v === b ) assert.ok( more.startsWith( `${ column( 'self' ) }${ column( 'plan' ) }\n# ${ say( 'title.news' ) }\n\n` ) && more.includes( 'the shore' ) && more.includes( 'I am slow.' ), `what it wrote is under its own title, before what came after it (${ more })` );
 				assert.ok( added.length === 2 && added[ 0 ].includes( 'me too' ) && added[ 1 ].endsWith( zh ? '走开了。' : ' walked off.' ), `a line for each thing that happened since (${ added.join( ' / ' ) })` );
 				// (c was told of in full on the page already: here by what tells them apart)
 				assert.ok( ! /岁|in (his|her|their) (thirties|30s)/.test( added.join() ), `a stranger is told of as before, not anew (${ added.join( ' / ' ) })` );
@@ -562,6 +659,14 @@ const parts = {
 			await settle();
 			const [ third ] = g.beat(), added = ( await ask( third ) ).prompt.slice( later[ a.id ].prompt.length ).trim().split( '\n' );
 			assert.ok( added.length === 1 && added[ 0 ].includes( 'third' ), `a line for each thing that happened since it was last asked (${ added.join( ' / ' ) })` );
+			// (b's plan and what it wrote of itself stand there once)
+			const last = m.wordsReading.talk( m.perceive( sim, b ), 1, undefined, { request: later[ b.id ], met: [], own: new m.Telling( m.perceive( sim, b ) ).own() } ), count = ( { prompt } ) => prompt.split( 'the shore' ).length - 1;
+			const spoken = await ask( { p: m.perceive( sim, b ), who: b.id, inTalk: { first: false, since: 1 } } );
+			assert.deepEqual( [ count( last.request ), count( spoken ) ], [ 1, 1 ], 'what it wrote is written once' );
+			// with nothing new to read, what it wrote waits for the next line
+			b.mind.plan = 'the hill';
+			const quiet = await ask( { p: m.perceive( sim, b ), who: b.id, inTalk: { first: false, since: 0 } } ), then = await ask( { p: m.perceive( sim, b ), who: b.id, inTalk: { first: false, since: 1 } } );
+			assert.deepEqual( [ quiet.prompt === spoken.prompt, then.prompt.split( 'the hill' ).length ], [ true, 2 ], 'with nothing new to read the page stays, and what it wrote comes with the next line' );
 
 		}
 		// what the vendor that has to be told is told to keep
@@ -583,9 +688,7 @@ const parts = {
 		assert.ok( sent.messages[ 0 ].content.at( - 1 ).cache_control, 'the end of the page is among the four marks a request may have, two days settled before it' );
 		await write( { model: 'deepseek:deepseek-flash', ...next.request } ).catch( () => {} );
 		assert.equal( sent.messages.at( - 1 ).content, next.request.prompt, 'one text for the others' );
-		const after = m.wordsReading.write( m.perceive( sim, a ), undefined, true ), before = m.wordsReading.write( m.perceive( sim, a ) );
-		assert.deepEqual( [ Object.keys( after.tools ), after.prompt ], [ Object.keys( before.tools ).filter( ( name ) => name !== 'speak' ), before.prompt ], 'a talk over, the same page and no tool to speak' );
-		return 'two languages: the page to think with, then only what is new; three tools; the end kept';
+		return 'two languages: the page to think with, then only what is new, its own writing among it; its tools and two more; the end kept';
 
 	},
 
