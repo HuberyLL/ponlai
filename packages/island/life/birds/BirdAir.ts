@@ -17,7 +17,7 @@ import type { Breeze } from './Flight.ts';
 // bird on its feet; a standing bird asks instead whether any crown reaches within a given distance
 // of its spot (`open`). Nothing is placed by hand: a goal is a
 // ray's angle and an offset from the coast along it (`around`), so the routes follow the island's
-// own shape and their number follows the coast's length (Birds.ts).
+// own shape and their number follows the coast's length (BirdsMotion.ts).
 //
 // The wind is the weather's mean wind (its level's speed, its heading), set each frame and held
 // through the frame's steps; it changes only when the weather does, as a function of the scene's

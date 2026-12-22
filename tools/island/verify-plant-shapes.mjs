@@ -119,7 +119,8 @@ try {
 	const { lobeVariant } = await server.ssrLoadModule( '/packages/render/vegetation/CanopyMesh.ts' );
 	const { fernRecord, FERN } = await server.ssrLoadModule( '/packages/island/world/Fern.ts' );
 	const { bananaRecord, BANANA } = await server.ssrLoadModule( '/packages/island/world/Banana.ts' );
-	const { palmRecord, PALM } = await server.ssrLoadModule( '/packages/island/world/Palm.ts' );
+	const { palmRecord } = await server.ssrLoadModule( '/packages/island/world/Palm.ts' );
+	const { PALM } = await server.ssrLoadModule( '/packages/island/world/PalmForm.ts' );
 	const { herbRecord, HERBS } = await server.ssrLoadModule( '/packages/island/world/Herbs.ts' );
 	const shrub = await server.ssrLoadModule( '/packages/island/world/Shrub.ts' );
 	const tidewater = await import( pathToFileURL( geometryFile ).href );

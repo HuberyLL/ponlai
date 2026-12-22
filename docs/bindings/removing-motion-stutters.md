@@ -14,10 +14,10 @@ last two steps (`ARCHITECTURE.md` rule 4). The check runs on the CPU, with no GP
   last two steps as `SeaLife.ts` `writeStepped` draws it: its place, its velocity (its heading),
   and its pitch and bend from the functions the page draws them with (`drawnPitch`, `drawnBend`).
   The schools step 20 times a second (`Schools.ts` `STEP`), the large swimmers with them.
-- The birds: `packages/island/life/birds/Birds.ts` `drawn`, a bird's drawn sample (its fields in
-  `Flight.ts` `SAMPLE`, its mode in `MODE`). The birds step 60 times a second (`Birds.ts` `RATE`).
-- The crabs: `packages/island/life/crabs/Crabs.ts` `CrabsMotion.drawn`, a crab's sample between
-  its last two steps (its fields in `ShoreCrabs.ts` `SAMPLE`), and `placeOf`, where the page draws
+- The birds: `packages/island/life/birds/BirdsMotion.ts` `drawn`, a bird's drawn sample (its fields
+  in `Flight.ts` `SAMPLE`, its mode in `MODE`). The birds step 60 times a second (`RATE`).
+- The crabs: `packages/island/life/crabs/CrabsMotion.ts` `drawn`, a crab's sample between its
+  last two steps (its fields in `ShoreCrabs.ts` `SAMPLE`), and `placeOf`, where the page draws
   it (a coconut crab or a lobster backed into its den). The crabs step 60 times a second (`RATE`).
 - `tools/island/verify-sea-life.mjs` reads them every frame of its first run at 60 frames a second:
   `--schools` for the swimmers, `--birds` for the birds, `--crabs` for the crabs (their scare tests
@@ -81,7 +81,7 @@ The fixes made here, by the skill's list:
   (`( dx * nz - dz * nx ) / ( hl0 * hl1 ) / Math.max( s * dt, 1e-4 )`, eased by 0.35 a step), run
   one world with `--schools`: every small schooling kind fails, shivering about 3 to 37 times a
   member a minute against SHIVER_MOST's 2.
-- A crab: set `RATE` in `Crabs.ts` back to 20, run medium 2 (`--sizes medium --seeds 2 --crabs`):
+- A crab: set `RATE` in `CrabsMotion.ts` back to 20, run medium 2 (`--sizes medium --seeds 2 --crabs`):
   the ghost crabs' dashes fail about 255 times with "a step of 0 mm, then 10 mm". The flick as a
   plain sine (drop `** 2`), on medium 1: "a step of 11 mm, then 0 mm". `FLEE_TRIES` 1 with the
   brake removed, on large 2: a fleeing ghost crab's "a step of 25 mm, then 0 mm".

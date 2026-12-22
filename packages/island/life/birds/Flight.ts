@@ -16,8 +16,8 @@ import { flapWings, groundPose, qYawPitchRoll, setHead, setWings, standHeight, t
 // sinking toward a target height, flapping when it needs power (climbing, slow, taking off) and
 // otherwise in its species' rhythm of flapping and gliding bouts. Its owner steers it (`steer`: a
 // target point, a height, a speed and how much it may flap) and advances its wingbeat (`animate`),
-// once a step of the birds' fixed step (Birds.ts), so it is integrated on the scene clock's grid.
-// Its random draws come from the bird's own generator, seeded where the birds start (Birds.ts).
+// once a step of the birds' fixed step (BirdsMotion.ts), so it is integrated on the scene clock's grid.
+// Its random draws come from the bird's own generator, seeded where the birds start (BirdsMotion.ts).
 //
 // What the pose is drawn from is kept as a sample of plain numbers each step (`sample`, SAMPLE's
 // fields): the birds are drawn between their last two steps, each field interpolated linearly (the
@@ -26,7 +26,7 @@ import { flapWings, groundPose, qYawPitchRoll, setHead, setWings, standHeight, t
 // (`MODE`): standing (on its feet at ( x, y, z ), its body pitched by `pitch`, stepping by `gait`
 // and `stride`, its wings folded and now and then stretched), floating (its body at ( x, y, z ) on
 // the water, bobbing by its pitch and roll) or under the water (not drawn); two samples of
-// different modes are never blended (Birds.ts takes the nearer).
+// different modes are never blended (BirdsMotion.ts takes the nearer).
 
 const GRAV = 9.81;
 const TAU = Math.PI * 2;

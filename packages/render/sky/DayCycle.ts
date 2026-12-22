@@ -1,6 +1,7 @@
 import { MathUtils, Matrix3, Quaternion, Vector3 } from 'three/webgpu';
 import { TUNE_ON, tune, tuneObject } from '../debug/Tune.ts';
 import { markSkyRetune } from './SkyRetune.ts';
+import { COS_INCLINATION, SIN_INCLINATION, eveningHour, morningHour } from './SunPath.ts';
 import type { DayWindows, Span } from '../look/DayLook.ts';
 import type { Exposure } from '../look/ExposureLook.ts';
 
@@ -93,8 +94,12 @@ import type { Exposure } from '../look/ExposureLook.ts';
 // The numbers chosen for the look (where the key turns to the moon, the dusk's windows and depths,
 // the ease) are the day's windows the cycle is given (look/DayLook.ts `createDayWindows`), which
 // every share's function here takes as its first argument; the exposure keys and the night sky's
-// exposure are the exposure's it is given (look/ExposureLook.ts). This file keeps the sun's path,
-// the moon's and the stars' places, the shares' forms that read those tables, and the clock.
+// exposure are the exposure's it is given (look/ExposureLook.ts). The sun's elevation by
+// the hour is SunPath.ts's. This file keeps the sun's direction, the moon's and the stars' places,
+// the shares' forms that read those tables, and the clock.
+
+// the sun's path is the day cycle's to its readers
+export { NOON_ELEVATION, eveningHour, morningHour, sunElevationAt } from './SunPath.ts';
 
 export type DayPreset = keyof typeof DAY_PRESETS;
 
@@ -145,11 +150,6 @@ export interface DayCycleSnapshot {
 
 const TAU = 2 * Math.PI;
 const DEG = 180 / Math.PI;
-/** The sun's elevation at noon (degrees): its path is tilted this far from the horizon. */
-export const NOON_ELEVATION = 52;
-const INCLINATION = NOON_ELEVATION / DEG;
-const SIN_INCLINATION = Math.sin( INCLINATION );
-const COS_INCLINATION = Math.cos( INCLINATION );
 // The noon meridian's azimuth in the world (radians, about 66.8 degrees), fixed whatever the
 // path's tilt: the default island view looks 23 degrees east of it.
 const NOON_AZIMUTH = 1.166480189932717;
@@ -166,35 +166,6 @@ const COS_NOON_AZIMUTH = Math.cos( NOON_AZIMUTH );
 // the sun climbs or sinks 11.8 degrees an hour, so the low sun lingers: 3.4 hours a day under 20
 // degrees and 1.7 under 10, about a tenth longer than under a 62 degree noon.
 const WEST = new Vector3( SIN_NOON_AZIMUTH, 0, - COS_NOON_AZIMUTH );
-/** The sun's elevation (degrees) at `hour` on its path. */
-export function sunElevationAt( hour: number ): number {
-
-	return Math.asin( SIN_INCLINATION * Math.cos( ( hour - 12 ) / 24 * TAU ) ) * DEG;
-
-}
-// the hour angle (hours from noon, 0 to 12) at which the sun stands at `elevation` (degrees)
-function hoursFromNoon( elevation: number ): number {
-
-	finite( elevation, 'elevation' );
-	if ( Math.abs( elevation ) > NOON_ELEVATION ) throw new RangeError( `elevation must lie within ${ NOON_ELEVATION } degrees of the horizon` );
-	const c = Math.max( - 1, Math.min( 1, Math.sin( elevation / DEG ) / SIN_INCLINATION ) );
-	return Math.acos( c ) / TAU * 24;
-
-}
-/** The hour (0 to 12) at which the morning sun stands at `elevation` (degrees): the inverse of
- * `sunElevationAt` before noon. */
-export function morningHour( elevation: number ): number {
-
-	return 12 - hoursFromNoon( elevation );
-
-}
-/** The hour (12 to 24) at which the evening sun stands at `elevation` (degrees): the inverse of
- * `sunElevationAt` after noon. */
-export function eveningHour( elevation: number ): number {
-
-	return 12 + hoursFromNoon( elevation );
-
-}
 /** The day's presets (hours): each the hour its sun stands at its elevation, the morning's or the
  * evening's, so a preset keeps its light whatever the path's tilt (dawn and dusk 8.6 degrees under
  * the horizon, sunrise and sunset 2 up, the golden hour 26.2 up in the afternoon); noon and

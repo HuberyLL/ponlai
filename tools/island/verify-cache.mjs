@@ -78,6 +78,43 @@ function resolveFile( from, specifier ) {
 
 }
 
+// The specifiers `file` (absolute) loads, type-only imports left out.
+function specifiersOf( file ) {
+
+	const text = readFileSync( file, 'utf8' ).replace( TYPE_ONLY, '' );
+	return SPECIFIERS.flatMap( ( pattern ) => [ ...text.matchAll( pattern ) ].map( ( m ) => m[ 1 ] ) );
+
+}
+
+/** The files of a graph (`files`, from `sourceGraph`) that themselves import shader code: TSL
+ * (`three/tsl`) or the render pipeline's main entry point, which loads all of it. */
+function shaderImporters( files ) {
+
+	const entry = join( ROOT, 'packages/render/index.ts' );
+	return files.filter( ( file ) => SCRIPT.test( file ) && specifiersOf( join( ROOT, file ) ).some( ( s ) =>
+		s === 'three/tsl' || /^[./]/.test( s ) && resolveFile( join( ROOT, file ), s ) === entry ) );
+
+}
+
+/** Hands `cache` (from `verifyCache`) back, or ends the run (exit 1) when a source it holds imports
+ * shader code (`shaderImporters`), naming the module to split: so that a change to the picture alone
+ * does not run a simulation's verifier again. */
+export function refuseShaders( cache ) {
+
+	const { files } = cache;
+	const found = shaderImporters( files );
+	if ( ! found.length ) return cache;
+	// (the render pipeline's own files last: an importer above it is what brought them in)
+	const own = ( f ) => f.startsWith( 'packages/render/' );
+	found.sort( ( a, b ) => own( a ) - own( b ) );
+	console.error( `FAIL the simulation's sources reach shader code, so every change to the picture would run it again: ${ found.length } of its ${ files.length } files import three/tsl or packages/render/index.ts` );
+	for ( const f of found.slice( 0, 5 ) ) console.error( `     ${ f }` );
+	if ( found.length > 5 ) console.error( `     and ${ found.length - 5 } more` );
+	console.error( `     Move what the simulation needs from the first of them into a module that draws nothing (as life/birds/BirdsMotion.ts is to Birds.ts, world/PineForm.ts to Pine.ts), take plain code from packages/render/data.ts, and use \`import type\` for types.` );
+	process.exit( 1 );
+
+}
+
 // Every repository file the script loads (itself included) and whether it imports a package.
 export function sourceGraph( entry ) {
 
@@ -88,8 +125,7 @@ export function sourceGraph( entry ) {
 		const file = queue.pop();
 		if ( files.has( file ) ) continue;
 		files.add( file );
-		const text = readFileSync( file, 'utf8' ).replace( TYPE_ONLY, '' );
-		for ( const pattern of SPECIFIERS ) for ( const [ , specifier ] of text.matchAll( pattern ) ) {
+		for ( const specifier of specifiersOf( file ) ) {
 
 			if ( specifier.startsWith( '.' ) || specifier.startsWith( '/' ) ) {
 

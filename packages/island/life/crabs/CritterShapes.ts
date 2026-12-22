@@ -189,7 +189,7 @@ const BODIES: readonly Body[] = [ carapace, shell, burrow, coconut, lobster ];
 /** Each species' unit (m) at the size tidewater models it or the species' own largest: a ghost
  * crab's carapace width, a hermit crab's shell, a burrow's, the coconut crab's body length (Birgus
  * latro, to some 40 cm), the lobster's length (Panulirus ornatus, to some 50 cm). The island draws
- * them at its own scale (Crabs.ts). */
+ * them at its own scale (CrabsMotion.ts). */
 export const UNIT: Readonly<Record<CritterKind, number>> = {
 	[ CRITTER.GHOST ]: 0.05, [ CRITTER.HERMIT ]: 0.05, [ CRITTER.BURROW ]: 0.05, [ CRITTER.COCONUT ]: 0.4, [ CRITTER.LOBSTER ]: 0.5,
 };

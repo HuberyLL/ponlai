@@ -153,9 +153,9 @@ one owner of timestamp queries; vegetation found by `userData.vegetation`, not `
 imports only from the layers below; a package imported only through its entry points (add a name
 there); each `userData` key on its layer's list; a plant kind, a kind of local light or an extra
 pass declares its cost setting and test-mode behaviour; sea creatures' fins are closed solids rooted
-in the body (`verify-appendages`); three.js internals used only in `packages/render/three/`; the
-files and names a comment cites exist; nothing binary or over 1 MiB in git; REUSE and SPDX tags in
-`/*!` notices. Run `npm run lint:docs` before a commit that changes Markdown.
+in the body (`verify-appendages`); the animals' simulation loads no shaders; three.js internals used
+only in `packages/render/three/`; the files and names a comment cites exist; nothing binary or over
+1 MiB in git; REUSE and SPDX tags in `/*!` notices. Run `npm run lint:docs` before committing docs.
 
 ## Checks run by hand
 

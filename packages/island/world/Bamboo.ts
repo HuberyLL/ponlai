@@ -1,16 +1,11 @@
 import * as THREE from 'three/webgpu';
 import { type Shared, AIR_DENSITY, REFERENCE_SPEED, logLaw, CROWN_DRAG, PLANT_PART, PlantInstances, levelDraws, type PlantDraw, type PlantInstance, type VegetationKind, BRANCH_ATTRIBUTES, MeshBuilder, UP, branchValues, leafLayout, smooth, sprayValues, streamAt, type LeafAtlas } from '../../render/index.ts';
 import { BAMBOO_PARTS, bambooMaterials } from './BambooMaterials.ts';
-import { GROVES, type CulmSite } from './BambooGroves.ts';
+import { GROVES } from './BambooGroves.ts';
+import { plantSites, type Clearing, type Sites } from './BambooSites.ts';
 import { leafBandAt } from './BambooColours.ts';
 import { mulberry32, type Rng } from '../../render/data.ts';
-import { surfaceHeights } from './ChunkMerge.ts';
 import type { WorldData } from './types.ts';
-import type { PlantBed } from './PlantBed.ts';
-
-/** A disc cleared of the island's culms and the culms planted in it: the plant bed's (PlantBed.ts), or
- * the test hamlet's (HamletPlan.ts, none planted). */
-export type Clearing = Pick<PlantBed, 'holds' | 'culms'>;
 
 // Penglai's bamboo: the culms built where the groves place them, in a few groves on the land.
 //
@@ -455,29 +450,6 @@ function instances( sites: Sites ): PlantInstance[] {
 
 // ------------------------------------------------------------------ the app's bamboo
 
-export type Sites = { culms: CulmSite[] };
-
-/** The sites over `data`'s land (`islandCulms`); with a plant bed (PlantBed.ts), none inside the
- * disc it clears, and its own culms after them. The birds' headless runs read them too, with no bed
- * (tools/island/verify-sea-life.mjs `--birds`). */
-export function plantSites( data: WorldData, bed: Clearing | null = null ): Sites {
-
-	const culms = islandCulms( data );
-	const sites: Sites = { culms: bed ? culms.filter( ( c ) => ! bed.holds( c.x, c.z ) ) : culms };
-	if ( bed ) sites.culms.push( ...bed.culms );
-	return sites;
-
-}
-
-/** The culms over `data`'s land, as the land's placement planted them (LandPlacement.ts: every land
- * chunk in the chunks' order), each foot on the world's height map. */
-export function islandCulms( data: WorldData ): CulmSite[] {
-
-	const top = surfaceHeights( data );
-	return data.placed.culms.map( ( c ) => ( { ...c, y: top( c.x, c.z ) } ) );
-
-}
-
 /** The bamboo over the land's top: its prototypes' draws under `culms` and `leaves`, the plants
  * the sites' instances (PlantInstances.ts), in its surfaces (BambooMaterials.ts: the leaves' atlas,
  * made once). */
@@ -519,7 +491,8 @@ export class Bamboo {
 
 }
 
-/** The bamboo over `data`'s land (`Bamboo`), with the plant bed's where there is one. */
+/** The bamboo over `data`'s land (`Bamboo`), at its sites (BambooSites.ts `islandCulms`), with the
+ * plant bed's where there is one. */
 export function buildBamboo( data: WorldData, surfaces: { shared: Shared; atlas: LeafAtlas }, bed: Clearing | null = null ): Bamboo {
 
 	return new Bamboo( plantSites( data, bed ), surfaces );
