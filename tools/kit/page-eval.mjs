@@ -37,6 +37,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import PROJECT from '../project.mjs';
+import { patient } from './playing.mjs';
 import { ROOT } from './root.mjs';
 
 // the module gives `pipelines`; in a project without one, an eval that uses it fails with that
@@ -71,7 +72,7 @@ export const WAIT_FRAMES = `( n, timeout = 60000 ) => new Promise( ( resolve, re
 /** What a state set before the call looks like on the page's next frames. */
 export function renderedFrames( page, n = 1, { timeout = 60000 } = {} ) {
 
-	return page.evaluate( `( ${ WAIT_FRAMES } )( ${ n }, ${ timeout } )` );
+	return page.evaluate( `( ${ WAIT_FRAMES } )( ${ n }, ${ patient( timeout ) } )` );
 
 }
 
@@ -176,6 +177,6 @@ export function runInPage( page, js, { mode = 'eval', timeout = 60000, slotBindi
 		await until( value );
 		return JSON.stringify( { ms: Math.round( performance.now() - start ), frames: frameNow() - from } );
 
-	}, { js, mode, timeout, trace: TRACE, slotBinding, handle: HANDLE, diagnostics: DIAGNOSTICS } ).then( ( text ) => text === undefined ? undefined : JSON.parse( text ) );
+	}, { js, mode, timeout: patient( timeout ), trace: TRACE, slotBinding, handle: HANDLE, diagnostics: DIAGNOSTICS } ).then( ( text ) => text === undefined ? undefined : JSON.parse( text ) );
 
 }

@@ -31,7 +31,7 @@
 // Exit codes: 0 passed; 1 rewriting in place or reallocating built a pipeline (or reallocating a
 // shader module), a result is wrong, or the page failed.
 import '../kit/help.mjs';
-import { chromium } from 'playwright';
+import { chromium } from '../kit/gentle-pages.mjs';
 import { createServer } from 'vite';
 import { acquireGpuLock } from '../kit/gpu-lock.mjs';
 import { ROOT } from '../kit/root.mjs';

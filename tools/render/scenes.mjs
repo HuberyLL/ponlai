@@ -9,7 +9,7 @@
 // Usage:
 //   node tools/render/scenes.mjs <baseUrl> <outDir> [--scenes ball,sea] [--times a,b] [--views a,b]
 //       [--look neutral|ponlai] [--verify] [--rebuild n] [--write-ref | --check] [--ref <dir>]
-//       [--q "extra&query"] [--size 1920x1080@2] [--timeout 240000]
+//       [--q "extra&query"] [--size 1920x1080@1] [--timeout 240000]
 //   node tools/render/scenes.mjs http://127.0.0.1:5190/ artifacts/scenes/run --check
 //
 // Options:
@@ -27,7 +27,7 @@
 //   --write-ref   writes the run's captures as the reference (with --verify, only when it passed)
 //   --ref dir     the reference folder (default artifacts/scenes/reference/<look>/, git-ignored)
 //   --q query     extra URL options for every page
-//   --size WxH@s  the viewport in CSS pixels and its pixel ratio (default 1920x1080@2)
+//   --size WxH@s  the viewport in CSS pixels and its pixel ratio (default 1920x1080@1)
 //   --timeout ms  each wait's limit (default 240000)
 //
 // For each scene it opens one page, and for each of the scene's times and views jumps to the time
@@ -91,6 +91,7 @@ import path from 'node:path';
 import { leaseGpuLock, releaseGpuLock } from '../kit/gpu-lock.mjs';
 import { launchCapture, waitForScene, waitForSettled, waitForStable, decodePng, compareFrames, samePixels } from '../kit/capture-browser.mjs';
 import { renderedFrames } from '../kit/page-eval.mjs';
+import PROJECT from '../project.mjs';
 import { DEFAULT_QUALITY } from '../../packages/render/QualityTiers.ts';
 
 const argv = process.argv.slice( 2 );
@@ -117,7 +118,7 @@ if ( positional.length !== 2 ) usage( 'a base URL and an output folder are neede
 if ( options[ 'write-ref' ] && options.check ) usage( '--write-ref and --check exclude each other' );
 const look = options.look ?? 'neutral';
 if ( look !== 'neutral' && look !== 'ponlai' ) usage( `bad --look ${ look } (neutral, ponlai)` );
-const size = ( options.size ?? '1920x1080@2' ).match( /^(\d+)x(\d+)(?:@([\d.]+))?$/ );
+const size = ( options.size ?? PROJECT.size ).match( /^(\d+)x(\d+)(?:@([\d.]+))?$/ );
 if ( ! size ) usage( `bad --size ${ options.size }` );
 const [ , W, H, scale = '1' ] = size.map( ( s, i ) => i ? Number( s ) : s );
 const timeout = Number( options.timeout ?? 240000 );

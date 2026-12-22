@@ -35,7 +35,7 @@
 import '../kit/help.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { chromium } from 'playwright';
+import { chromium } from '../kit/gentle-pages.mjs';
 import { acquireGpuLock } from '../kit/gpu-lock.mjs';
 import { DAY_PRESETS } from '../../packages/render/sky/DayCycle.ts';
 import { renderedFrames } from '../kit/page-eval.mjs';

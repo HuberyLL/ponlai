@@ -31,7 +31,7 @@
 //   --carry-from <A>         take the ground truth's entries over from commit A when carry.mjs allows it
 //   --carry-url <url>        a preview of A, for what A's store lacks for the checks
 //   --carry-recheck          run the carry checks' spot checks again
-//   --size <W>x<H>[@<dpr>]   default 1728x1117@2
+//   --size <W>x<H>[@<dpr>]   default 1920x1080@1
 //   --q "<extra&query>"      added to every page's query
 //   --runs <file.csv>, --task <name>  the run log (default the PARITY_RUNS variable)
 //   --verbose                print the captures' output
@@ -223,7 +223,7 @@ const unusable = new Map();
 async function capture( o, list, root ) {
 
 	const label = o.label, aa = o.aa;
-	const size = o.size ?? '1728x1117@2';
+	const size = o.size ?? PROJECT.size;
 	const common = [ ...( o.size ? [ '--size', o.size ] : [] ), ...( o.q ? [ '--q', o.q ] : [] ),
 		...( o.runs ? [ '--runs', o.runs ] : [] ), ...( o.task ? [ '--task', o.task ] : [] ) ];
 	// never a test build's: it is the reference commit's ground truth

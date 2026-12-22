@@ -8,13 +8,13 @@
 //
 // Usage:
 //   node tools/island/verify-plant-amounts.mjs <baseUrl> <outDir> [--seed 1] [--size medium]
-//       [--times noon,dusk] [--quality ultra] [--view-size 1920x1080@2] [--subjects pines,palm,bamboo]
+//       [--times noon,dusk] [--quality ultra] [--view-size 1920x1080@1] [--subjects pines,palm,bamboo]
 //
 // Options:
 //   --seed, --size   the world (1, medium)
 //   --times a,b      the scenes each view is captured at: noon, sunset, dusk (noon,dusk)
 //   --quality q      the tier (ultra)
-//   --view-size s    the viewport, CSS size and pixel ratio (1920x1080@2)
+//   --view-size s    the viewport, CSS size and pixel ratio (1920x1080@1)
 //   --subjects a,b   the views (every one): `pines` (the world's largest pine felled, the pine
 //                    nearest it at half its size, the shrub nearest it felled; from inland), `palm`
 //                    (the tallest palm felled; low from the sea), `bamboo`
@@ -43,6 +43,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../kit/root.mjs';
+import PROJECT from '../project.mjs';
 import { worldLand } from '../../packages/island/world/WorldLand.ts';
 
 const args = process.argv.slice( 2 );
@@ -60,7 +61,7 @@ const times = ( options.times ?? 'noon,dusk' ).split( ',' );
 const subjects = ( options.subjects ?? SUBJECTS.join( ',' ) ).split( ',' );
 if ( positional.length !== 2 || Object.keys( options ).some( ( k ) => ! KNOWN.includes( k ) || options[ k ] === undefined ) || times.some( ( t ) => ! TIMES[ t ] ) || subjects.some( ( s ) => ! SUBJECTS.includes( s ) ) ) {
 
-	console.error( 'usage: node tools/island/verify-plant-amounts.mjs <baseUrl> <outDir> [--seed 1] [--size medium] [--times noon,dusk] [--quality ultra] [--view-size 1920x1080@2] [--subjects pines,palm,bamboo]' );
+	console.error( 'usage: node tools/island/verify-plant-amounts.mjs <baseUrl> <outDir> [--seed 1] [--size medium] [--times noon,dusk] [--quality ultra] [--view-size 1920x1080@1] [--subjects pines,palm,bamboo]' );
 	process.exit( 2 );
 
 }
@@ -152,7 +153,7 @@ for ( const v of views ) for ( const t of times ) {
 const file = path.join( path.resolve( outDir ), 'views.in.json' );
 writeFileSync( file, JSON.stringify( set, null, 1 ) );
 const captured = spawnSync( process.execPath, [ path.join( ROOT, 'tools/kit/parity/capture-set.mjs' ), base, outDir, '--views-file', file, '--jobs', '1',
-	'--quality', options.quality ?? 'ultra', '--size', options[ 'view-size' ] ?? '1920x1080@2' ], { stdio: 'inherit', cwd: ROOT } );
+	'--quality', options.quality ?? 'ultra', '--size', options[ 'view-size' ] ?? PROJECT.size ], { stdio: 'inherit', cwd: ROOT } );
 if ( captured.status !== 0 ) {
 
 	console.error( `verify-plant-amounts: capture-set exited ${ captured.status }` );
@@ -171,7 +172,7 @@ const diff = ( a, b ) => {
 
 };
 let failed = false;
-const [ w, h, dpr ] = ( options[ 'view-size' ] ?? '1920x1080@2' ).split( /[x@]/ ).map( Number );
+const [ w, h, dpr ] = ( options[ 'view-size' ] ?? PROJECT.size ).split( /[x@]/ ).map( Number );
 const box = `subject=${ Math.round( w * dpr * 0.3 ) },${ Math.round( h * dpr * 0.15 ) },${ Math.round( w * dpr * 0.4 ) },${ Math.round( h * dpr * 0.7 ) }`;
 for ( const v of views ) for ( const t of times ) {
 

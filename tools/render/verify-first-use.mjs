@@ -75,7 +75,7 @@
 // Exit codes: 0 done; 1 a page error or console error in any run, or with `--strict` a FAIL against
 // the reference (without `--compare`, any step that created a pipeline); 2 no `--url`.
 import '../kit/help.mjs';
-import { chromium } from 'playwright';
+import { chromium } from '../kit/gentle-pages.mjs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { acquireGpuLock } from '../kit/gpu-lock.mjs';
@@ -109,7 +109,7 @@ const OUT = opt( 'out' );
 const COMPARE = opt( 'compare' );
 const STRICT = args.includes( '--strict' );
 const FRESH = args.includes( '--fresh' );
-const VIEWPORT = { width: 1280, height: 800 };
+const VIEWPORT = { width: 1920, height: 1080 };
 
 // Installed before the page runs, on GPUDevice's prototype; a pipeline's material, object, target
 // and the app's stack are recorded once `__PONLAI__` exists.
@@ -134,13 +134,13 @@ if ( FRESH ) {
 		...( process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chromium' } ),
 		args: ARGS,
 	} );
-	newPage = () => browser.newPage( { viewport: VIEWPORT, deviceScaleFactor: 2 } );
+	newPage = () => browser.newPage( { viewport: VIEWPORT } );
 	close = () => browser.close();
 	profile = 'fresh';
 
 } else {
 
-	const capture = await launchCapture( { viewport: VIEWPORT, deviceScaleFactor: 2, args: ARGS, url: base } );
+	const capture = await launchCapture( { viewport: VIEWPORT, args: ARGS, url: base } );
 	newPage = () => capture.context.newPage();
 	close = capture.close;
 	profile = `slot ${ capture.slot }`;

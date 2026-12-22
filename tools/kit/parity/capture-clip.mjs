@@ -27,7 +27,7 @@
 //   --dt <s>                the clock's step; default 1 / 60
 //   --gt-jitters <n>        with --aa gt: renders averaged per frame; default 32, 64 for one frame
 //   --quality <tier>        default the reference tier, ultra
-//   --size <W>x<H>[@<dpr>]  default 1728x1117@2
+//   --size <W>x<H>[@<dpr>]  default 1920x1080@1
 //   --out <dir>             default artifacts/clips/<name> (the configuration's `output.clips`)
 //   --timeout <ms>          the page's waits; default 240000
 //   --stable-*, --ready-frames <n>, --wait <ms>, --settle <ms>  readiness, as tools/kit/capture.mjs
@@ -145,7 +145,7 @@ if ( options[ 'views-file' ] || viewName.includes( ':' ) ) {
 }
 const view = VIEWS[ viewName ];
 if ( ! view ) { console.error( `unknown view ${ viewName }` ); process.exit( 2 ); }
-const size = ( options.size ?? '1728x1117@2' ).match( /^(\d+)x(\d+)(?:@([\d.]+))?$/ );
+const size = ( options.size ?? PROJECT.size ).match( /^(\d+)x(\d+)(?:@([\d.]+))?$/ );
 if ( ! size ) { console.error( `bad --size ${ options.size }` ); process.exit( 2 ); }
 const W = Number( size[ 1 ] ), H = Number( size[ 2 ] ), DSF = Number( size[ 3 ] ?? 1 );
 const frames = Number( options.frames ?? clip.frames );
@@ -301,7 +301,7 @@ try {
 			// a clip of one frame is a rest image, so the other temporal modes wait for their rest
 			// too
 			...( gtRest || ( s.taa && clip.frames <= 1 ) ? { converge: ( k ) => k >= lead && captured( k - lead ) } : {} ),
-			onFrame: async ( k ) => {
+			pace: window.__frameRoom, onFrame: async ( k ) => {
 
 				const i = k - lead;
 				if ( i < 0 || ! captured( i ) ) return;
@@ -366,7 +366,7 @@ try {
 
 				const s = window[ g.handle ], clip = window[ g.clip ];
 				await s.loop.step( { frames: 1, dt: clip.dt, clock: clip.clock, camera: clip.camera, ...( clip.scale ? { scale: clip.scale } : {} ),
-					onFrame: () => window.__clipAgain( s.renderer.info.frame ) } );
+					pace: window.__frameRoom, onFrame: () => window.__clipAgain( s.renderer.info.frame ) } );
 
 			}, PAGE );
 

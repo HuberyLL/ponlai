@@ -27,7 +27,7 @@
 // Exit codes: 0 every check passes; 1 a check failed, the page logged an error, or the url is not
 // the dev server (a failed assertion is thrown).
 import '../kit/help.mjs';
-import { chromium } from 'playwright';
+import { chromium } from '../kit/gentle-pages.mjs';
 import { acquireGpuLock } from '../kit/gpu-lock.mjs';
 import { requireDevServer } from '../kit/dev-server.mjs';
 import { installWaitFrames } from '../kit/page-eval.mjs';

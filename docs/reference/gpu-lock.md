@@ -19,6 +19,7 @@ Contents:
 - [Long jobs and waiting](#long-jobs-and-waiting)
 - [Process priority](#process-priority)
 - [Headed runs](#headed-runs)
+- [While the user plays](#while-the-user-plays)
 
 ## Modes and slots
 
@@ -147,3 +148,26 @@ the frame pacer's rate, the dynamic resolution under a player's drags, and the d
 tests (`tools/render/profile-frame.mjs --display`). Everything else, GPU cost and tuning included,
 runs headless. A headed run covers at most 3 scenes. A headed run that is not allowed now is
 recorded as pending and run later in one batch.
+
+## While the user plays
+
+The user may play a game on the machine the tools render on. The tools then go on, but leave the
+game the GPU. Whether the user is playing is `tools/kit/playing.mjs`: a game of a Steam library
+runs, or macOS's Game Mode is on, which turns itself on for a full-screen game, or the user's own
+word (`on`, `off`). While they play:
+
+- Every page draws with room between its frames, about nine times what the frame took and at
+  most a second (`tools/kit/gentle-pages.mjs`), pages already open included. The pixels are the same, so captures
+  and stored references stay valid; a capture takes longer. Waits for frames are given more time.
+  A tool that launches a browser of its own takes `chromium` from that module, and one that steps
+  frames itself passes `window.__frameRoom` as `loop.step`'s `pace`.
+- One page renders at a time instead of two. A second one already rendering gives its slot up
+  before its next view.
+- Nothing takes the lock alone: frame times beside a game mean nothing. A request, one that waits
+  and one that holds the lock each say so in one line and exit with 4 (a holder within seconds,
+  its command stopped and no summary written). Report the timing as pending and go on with other
+  work. A capture of a running page takes a shared slot instead, and its JSON says `besideGame`.
+- No headed window opens, whatever the display gate allows, and one that is open closes.
+
+A worktree from before these rules runs the main checkout's lock, so it takes one slot and is
+refused the lock alone; its pages draw at full speed until it merges `main`.

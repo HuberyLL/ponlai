@@ -77,6 +77,9 @@ export default Object.freeze( {
 	query: 'paused&t=12&dpr=1',
 	// without `--quality` or `--tiers`: the reference tier
 	quality: DEFAULT_QUALITY,
+	// without `--size`, of trials and checks: a quarter of the 4K output the look is judged at
+	// (`--size 1920x1080@2`), whose frames cost several times as much
+	size: '1920x1080@1',
 
 	reference: Object.freeze( {
 		// the sources whose change can change a stored reference's pixels, per kind of reference

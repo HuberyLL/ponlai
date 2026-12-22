@@ -34,7 +34,8 @@
 // bypasses the frame pacer and renders at `scale` (a render pixel ratio, as `dpr`; one value, or one
 // per frame with the last repeated; the tier's nominal by default) with the dynamic controller out of
 // the loop. `camera( i )` runs before frame i's tick and `onFrame( i )` is awaited after it (a
-// screenshot then sees that frame: nothing renders until it returns). `clock` pauses or runs the
+// screenshot then sees that frame: nothing renders until it returns). `pace` is awaited before every
+// tick, a converging frame's too (a tool that leaves the GPU to others between them). `clock` pauses or runs the
 // scene clock for the clip; left out, it keeps the app's. The loop stays stopped afterwards:
 // `loop.start()` brings the live one back.
 // What would still follow the wall clock or the page's history is pinned too, so a clip is the
@@ -79,6 +80,7 @@ export interface StepOptions {
 	scale?: number | number[];
 	camera?: ( i: number ) => void;
 	onFrame?: ( i: number ) => Promise<void> | void;
+	pace?: () => Promise<void> | null;
 	clock?: 'paused' | 'running';
 	converge?: ( i: number ) => boolean;
 }
@@ -605,7 +607,7 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 
 	async function step( stepOptions: StepOptions ): Promise<StepResult> {
 
-		const { frames: count, dt = 1 / 60, scale, camera: moveCamera, onFrame, clock: clockMode, converge } = stepOptions;
+		const { frames: count, dt = 1 / 60, scale, camera: moveCamera, onFrame, clock: clockMode, converge, pace } = stepOptions;
 		if ( ! Number.isInteger( count ) || count < 0 ) throw new RangeError( 'frames must be a whole number, 0 or more' );
 		if ( ! Number.isFinite( dt ) || dt <= 0 ) throw new RangeError( 'dt must be finite and positive' );
 		const scales = scale === undefined ? [] : Array.isArray( scale ) ? scale : [ scale ];
@@ -646,6 +648,7 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 			// one tick of the loop at `time`, with the bookkeeping three's animation loop does around it
 			const tickAt = async ( time: number ): Promise<void> => {
 
+				await pace?.();
 				// an explicit bake in flight holds the loop (`bakeExplicitly`), so its tick would draw
 				// nothing: start a retune's (`retuneSky`), wait for the bakes queued, and refuse a scene
 				// jump still on its way to one

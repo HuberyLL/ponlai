@@ -103,7 +103,8 @@
 // GPU lock and browser: a headless browser in a persistent profile slot (with --headed, a
 // window). A paused capture takes the GPU lock shared (its pixels do not depend on what else
 // renders); a running one, or --exclusive, takes it alone, since its frame times are reported too
-// (docs/reference/gpu-lock.md). A load takes its slot only once the page has its world: until then
+// (docs/reference/gpu-lock.md). While the user plays, a running one shares it, and its JSON says
+// `besideGame`: its frame times mean nothing then. A load takes its slot only once the page has its world: until then
 // an init script holds the page's GPU device back, and the tool waits without a slot for
 // `window.__PONLAI_WORLD__.ready`, then takes the slot and opens the gate (a page without the marker
 // takes it when it asks for its device).
@@ -117,6 +118,7 @@ import './help.mjs';
 import { acquireGpuLock, leaseGpuLock, releaseGpuLock } from './gpu-lock.mjs';
 import { LAUNCH_ARGS, launchCapture, waitForScene, waitForSettled, waitForStable, stableOptions, stopLoop, startLoop, pngCapturer, READY_FRAMES } from './capture-browser.mjs';
 import { evalSource, runInPage } from './page-eval.mjs';
+import { patient, playing } from './playing.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import PROJECT from '../project.mjs';
 import { outputDir } from './root.mjs';
@@ -159,7 +161,8 @@ const HEADED = args.includes( '--headed' );
 const paused = ( query ) => new URLSearchParams( query ).has( 'paused' );
 // --ready-frames n, or a running scene, which never stands still
 const readyFramesFor = ( query ) => args.includes( '--ready-frames' ) ? Number( opt( 'ready-frames' ) ) : paused( query ) ? null : READY_FRAMES;
-const sharedFor = ( query ) => paused( query ) && ! args.includes( '--exclusive' );
+// (beside the user's game a running page's pictures count, not its frame times: shared too)
+const sharedFor = ( query ) => ( paused( query ) || playing() ) && ! args.includes( '--exclusive' );
 
 // rejects after `ms` (a page that stopped answering)
 function within( promise, ms, what ) {
@@ -259,7 +262,7 @@ async function captureView( session, { url, query, evals, steps, readySteps = []
 			s.loop.start();
 			return s.renderer.info.frame;
 
-		}, { q: query, handle: PAGE.handle } ), timeout, 'establishScene' );
+		}, { q: query, handle: PAGE.handle } ), patient( timeout ), 'establishScene' );
 		await page.waitForFunction( ( { f, handle } ) => window[ handle ].renderer.info.frame > f, { f: jumped, handle: PAGE.handle }, { timeout, polling: 'raf' } );
 
 	}
@@ -345,6 +348,7 @@ async function captureView( session, { url, query, evals, steps, readySteps = []
 		url, viewport: { width: W, height: H }, browser: capture.version, slot: capture.slot, ready, samples, diag, gpu: session.gpu,
 		...( evalRecords.length ? { evals: evalRecords } : {} ), ...( readyRecords.length ? { readyEvals: readyRecords } : {} ),
 		errors: record.errors, failures: record.failures,
+		...( playing() ? { besideGame: true } : {} ),
 		meanFrameMs: samples.reduce( ( s, d ) => s + d.frameMs, 0 ) / samples.length,
 		...( frameCount > 1 ? { frames } : {} ), ...( crops ? { crops } : {} ), ...( visit ? { page: visit } : {} ),
 	};
@@ -472,7 +476,7 @@ if ( ! worker ) {
 			try {
 
 				const shot = await within( captureView( session, { url, query, evals, steps: argEvals, readySteps: readyEvals, out, mode,
-					pageInfo: async () => ( { visit: index, mode, from: previous, pid: process.pid, ...( mode === 'load' ? { worldMs } : {} ), lockMs, ...( kept ? { lockKept: true } : {} ), ms: Date.now() - started - worldMs - lockMs, memory: await pageMemory( session.page ) } ) } ), viewDeadline, `view ${ key }` );
+					pageInfo: async () => ( { visit: index, mode, from: previous, pid: process.pid, ...( mode === 'load' ? { worldMs } : {} ), lockMs, ...( kept ? { lockKept: true } : {} ), ms: Date.now() - started - worldMs - lockMs, memory: await pageMemory( session.page ) } ) } ), patient( viewDeadline ), `view ${ key }` );
 				result = { ok: ! failed( shot.record ), log: report( shot ) };
 
 			} catch ( error ) {

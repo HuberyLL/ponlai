@@ -33,6 +33,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import PROJECT from '../project.mjs';
 import { gpuClients, sampleGpuUtilisation } from './gpu-usage.mjs';
+import { playing, stopForPlay, watchForPlay } from './playing.mjs';
 
 // The lock's design. The rules it keeps are in docs/reference/gpu-lock.md; here is how.
 //
@@ -131,7 +132,7 @@ function tempRoot() {
 }
 
 /** The entry reads this from the file's text and loads the highest on the machine. */
-export const LOCK_VERSION = 6;
+export const LOCK_VERSION = 7;
 
 const ENV = PROJECT.machine.envPrefix;
 
@@ -151,6 +152,9 @@ const LOG_CAP = 4 << 20; // ~20k events, days of busy use
 const POLL_MS = 500;
 /** each requester reads its own environment */
 export const SLOTS = Math.max( 1, Math.floor( Number( process.env[ `${ ENV }GPU_SLOTS` ] ) ) || 2 );
+// While the user plays (playing.mjs) one page renders at a time, and what asks for the GPU alone, a
+// timing run, does not run: it stops where it asks, waits or holds.
+const slotLimit = () => playing() ? 1 : SLOTS;
 /** highest first; 0-3 name them too */
 export const LEVELS = [ 'urgent', 'high', 'normal', 'low' ];
 /** Null when it is none. */
@@ -180,6 +184,7 @@ let installed = false;
 let pending = null; // this process's request while it waits: { label, mode, ticket, at }
 let holding = null; // this process's own hold while it lasts: { label, mode, ticket, at }
 let leasing = 0; // the budget (ms) of the leaseGpuLock request under way, recorded on its hold for the estimate
+let endWatch = null; // ends an exclusive hold's watch for the user's play
 let bumped = null; // a level `prio bump` gave this process (on its ticket or its hold); kept for its later requests
 
 // never throws
@@ -514,7 +519,7 @@ export function lockState( now = Date.now() ) {
 	let holders = [];
 	if ( owner?.mode === 'shared' ) holders = owner.members.map( ( m ) => ( { ...m, mode: 'shared' } ) );
 	else if ( owner && ! owner.unknown ) holders = [ { ...owner, mode: 'exclusive' } ];
-	return { holders: holders.map( ( h ) => withLevel( h, table, now ) ), queue: queueOrder( queued( now ), now ), untracked: untrackedWaiters().map( ( { file, ...w } ) => w ), slots: SLOTS };
+	return { holders: holders.map( ( h ) => withLevel( h, table, now ) ), queue: queueOrder( queued( now ), now ), untracked: untrackedWaiters().map( ( { file, ...w } ) => w ), slots: slotLimit() };
 
 }
 
@@ -758,7 +763,7 @@ function joinShared( label, ticket ) {
 	}
 	// holders that joined through an older copy of this file have no slot and are not counted
 	const members = readJson( OWNER ) ? sharedMembers().filter( ( m ) => m.slot !== undefined ) : [];
-	const free = SLOTS - members.length;
+	const free = slotLimit() - members.length;
 	if ( ! startableShared( [ ...before, ticket ], free ).includes( ticket ) ) return false;
 	const taken = new Set( members.map( ( m ) => m.slot ) );
 	let slot = 0;
@@ -829,6 +834,7 @@ function release( reason ) {
 	}
 	const hold = holding;
 	holding = null;
+	endWatch?.();
 	if ( heldMode === 'shared' ) {
 
 		heldMode = null;
@@ -870,6 +876,7 @@ function installRelease() {
  * captures, pixel probes). Returns the wait in milliseconds. */
 export async function acquireGpuLock( label = path.basename( process.argv[ 1 ] ?? 'node' ), { timeout = 0, quiet = false, shared = false, place = null, placeStart = null } = {} ) {
 
+	if ( ! shared && playing() ) stopForPlay( label );
 	const ancestor = depth > 0 ? null : holdingAncestor();
 	if ( depth > 0 || ( ancestor && ! ( shared && ancestor.mode === 'shared' ) ) ) {
 
@@ -911,6 +918,7 @@ export async function acquireGpuLock( label = path.basename( process.argv[ 1 ] ?
 				return shared ? joinShared( label, mine ) : takeExclusive( label, mine );
 
 			} ) ) break;
+			if ( ! shared && playing() ) stopForPlay( label );
 			Object.assign( pending, { level: mine.level, source: mine.source } );
 			const waited = Date.now() - started;
 			if ( timeout > 0 && waited > timeout * 1000 ) {
@@ -932,7 +940,7 @@ export async function acquireGpuLock( label = path.basename( process.argv[ 1 ] ?
 				if ( owner?.mode === 'shared' ) {
 
 					const slotted = owner.members.filter( ( m ) => m.slot !== undefined );
-					held = `${ slotted.length } of ${ SLOTS } shared slots (${ slotted.map( ( m ) => `"${ m.label }"` ).join( ', ' ) })`;
+					held = `${ slotted.length } of ${ slotLimit() } shared slots (${ slotted.map( ( m ) => `"${ m.label }"` ).join( ', ' ) })`;
 
 				} else if ( owner ) held = `"${ owner.label }" (pid ${ owner.pid }, exclusive since ${ clock( new Date( owner.start ) ) })`;
 				const higher = before.filter( ( t ) => levelRank( t ) < levelRank( mine ) ).length;
@@ -960,6 +968,7 @@ export async function acquireGpuLock( label = path.basename( process.argv[ 1 ] ?
 	depth = 1;
 	heldMode = mode;
 	pending = null;
+	if ( ! shared ) endWatch = watchForPlay( label );
 	holding = { label, mode, ticket: mine.seq, placeStart: mine.placeStart, at: Date.now(), level: mine.level, source: mine.source };
 	logEvent( { ev: 'grant', pid: process.pid, label, mode, class: mine.level, source: mine.source, ticket: mine.seq, waitMs: Date.now() - started,
 	} );
@@ -1007,7 +1016,7 @@ function gpuLockWaiter( place = null ) {
 	const exclusive = before.find( ( t ) => t.mode === 'exclusive' );
 	if ( exclusive || before.length === 0 ) return exclusive ?? null;
 	const slotted = readJson( OWNER )?.mode === 'shared' ? sharedMembers().filter( ( m ) => m.slot !== undefined ).length : 0;
-	return slotted >= SLOTS ? before[ 0 ] : null;
+	return slotted >= slotLimit() ? before[ 0 ] : null;
 
 }
 
@@ -1027,7 +1036,8 @@ export async function leaseGpuLock( label, { shared = false, budget = 0, keepPla
 
 		const place = keepPlace && ! shared ? holding.ticket ?? null : null;
 		const waiter = gpuLockWaiter( place );
-		const yieldNow = waiter && Date.now() - holding.at >= budget;
+		// (the second of two pages that render when the user starts to play leaves too)
+		const yieldNow = ( waiter && Date.now() - holding.at >= budget ) || ( shared && ownRecord()?.slot >= slotLimit() );
 		if ( ! yieldNow ) {
 
 			holding.uses = ( holding.uses ?? 1 ) + 1;
@@ -1274,7 +1284,7 @@ function seeded( seed ) {
  * runs, the 10th and 90th percentiles, and where the durations of the holds ahead came from (the
  * log, the built-in table, a default per mode). `state`, `logged` and `now` may be given (replays,
  * tests); they default to the lock's own. */
-export function estimateWaits( { state = lockState(), logged = lockDurations(), now = Date.now(), slots = SLOTS, request = null } = {} ) {
+export function estimateWaits( { state = lockState(), logged = lockDurations(), now = Date.now(), slots = slotLimit(), request = null } = {} ) {
 
 	const queue = state.queue.map( ( t ) => ( { ...t } ) );
 	let mine = null;
@@ -1615,10 +1625,10 @@ export async function main( argv, { impl = `${ fileURLToPath( import.meta.url ) 
 			const { members, ...rest } = owner;
 			const levelled = members.map( ( m ) => show( withLevel( m, table, now ) ) );
 			const holders = levelled.filter( ( m ) => m.slot !== undefined ), unslotted = levelled.filter( ( m ) => m.slot === undefined );
-			console.log( JSON.stringify( { ...rest, alive: alive( owner.pid ), dir: LOCK_DIR, impl, slots: { limit: SLOTS, used: holders.length, holders, ...( unslotted.length ? { unslotted } : {} ) }, ...extra } ) );
+			console.log( JSON.stringify( { ...rest, alive: alive( owner.pid ), dir: LOCK_DIR, impl, slots: { limit: slotLimit(), used: holders.length, holders, ...( unslotted.length ? { unslotted } : {} ) }, ...extra } ) );
 
 		} else console.log( owner ? JSON.stringify( { ...( owner.unknown ? owner : show( withLevel( { ...owner, mode: 'exclusive' }, table, now ) ) ), alive: owner.pid ? alive( owner.pid ) : null, dir: LOCK_DIR, impl, ...extra } )
-			: `free (${ LOCK_DIR }, ${ SLOTS } shared slots; this shell's shared requests ${ mine.source === 'default' ? 'normal' : mine.level }, exclusive ones ${ mine.source === 'default' ? `low, normal after ${ AGE_MS / 60e3 } min` : mine.level }, ${ mine.source === 'table' ? `from the table's "${ mine.match }"` : mine.source === 'default' ? 'the defaults' : `from ${ mine.source }` }; runs ${ impl })${ Object.keys( extra ).length ? ` ${ JSON.stringify( extra ) }` : '' }` );
+			: `free (${ LOCK_DIR }, ${ slotLimit() } shared slots; this shell's shared requests ${ mine.source === 'default' ? 'normal' : mine.level }, exclusive ones ${ mine.source === 'default' ? `low, normal after ${ AGE_MS / 60e3 } min` : mine.level }, ${ mine.source === 'table' ? `from the table's "${ mine.match }"` : mine.source === 'default' ? 'the defaults' : `from ${ mine.source }` }; runs ${ impl })${ Object.keys( extra ).length ? ` ${ JSON.stringify( extra ) }` : '' }` );
 		return 0;
 
 	}
@@ -1688,6 +1698,8 @@ export async function main( argv, { impl = `${ fileURLToPath( import.meta.url ) 
 			process.on( signal, () => child.kill( signal ) );
 
 		}
+		// (stopped for the user's play, the command stops too)
+		process.on( 'exit', () => child.kill() );
 		return await new Promise( ( resolve ) => {
 
 			child.on( 'error', ( error ) => { console.error( error.message ); resolve( 127 ); } );

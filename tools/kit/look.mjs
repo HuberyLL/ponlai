@@ -22,7 +22,8 @@
 //   --view, --views-file start: ad-hoc views (tools/kit/parity/adhoc.mjs)
 //   --url u              start: a running dev server of this checkout (default: one of its own)
 //   --aa mode            start: the anti-aliasing mode (off); `taa` for what the player sees
-//   --quality tier, --q "extra&query", --size WxH@dpr   start: the reference tier, none, 1920x1080@2
+//   --quality tier, --q "extra&query"   start: the reference tier, none
+//   --size WxH@dpr       start: 1920x1080@1; 1920x1080@2, 4K, for the last look at a change
 //   --idle min           start: closes the bench after so long without a command (45)
 //   --crop c             start, look: a 1:1 crop, repeatable: `<anchor>` or `all` (the views' named crop
 //                        anchors), `<view>:<anchor>`, or `<view>:x,y[,size]` (the centre as
@@ -226,7 +227,7 @@ async function client( { command, o } ) {
 	let views;
 	try { views = selectViews( o ); } catch ( error ) { throw new Usage( error.message ); }
 	if ( views.length > MAX_VIEWS ) throw new Usage( `${ views.length } views: a sheet shows at most ${ MAX_VIEWS }, three or four well` );
-	if ( ! /^\d+x\d+(@[\d.]+)?$/.test( o.size ??= '1920x1080@2' ) ) throw new Usage( `bad --size ${ o.size }` );
+	if ( ! /^\d+x\d+(@[\d.]+)?$/.test( o.size ??= PROJECT.size ) ) throw new Usage( `bad --size ${ o.size }` );
 	count( o.idle ??= '45', 'idle' );
 	rmSync( STATE, { force: true } );
 	const started = spawnSync( process.execPath, [ JOB, 'start', '--log', LOG, '--', process.execPath, SELF, 'bench', JSON.stringify( o ) ], { cwd: checkout, encoding: 'utf8' } );
