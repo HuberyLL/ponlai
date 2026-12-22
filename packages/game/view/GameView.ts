@@ -163,6 +163,8 @@ export class GameView {
 		options.fires.setScale( FLAME_SCALE );
 		// the fire's bake loads now, not in the frame the first fire is lit in
 		options.fires.preload();
+		// (and the figures, so that their pipelines build beside the world's while the page loads)
+		for ( const v of options.sim.state.villagers ) this.viewOf( v );
 
 	}
 
@@ -237,20 +239,8 @@ export class GameView {
 		let swap = true;
 		for ( const v of state.villagers ) {
 
-			let view = this.byId.get( v.id );
-			const body = this.options.body( v );
-			if ( ! view ) {
-
-				view = new VillagerView( v.id, v.look, body.sex );
-				this.villagers.push( view );
-				this.byId.set( v.id, view );
-				this.islanders.add( view.root );
-				const spare = spares.get( spareKey( v.look, body.sex, bakedFor( body ) ) )?.pop();
-				if ( spare ) view.attach( spare );
-
-			}
+			const body = this.options.body( v ), view = this.viewOf( v );
 			view.stamp = stamp;
-			if ( ! view.drawn && ! view.loading ) this.load( view, body.age );
 			if ( view.update( v, body.age, grid, this.above, sim.alpha, realDt, factor, swap, this.restOf( v ), carryOf( v ), kindOf ) ) swap = false;
 			view.record( state.systems.clock.tick + sim.alpha, this.options.ticksPerSecond() );
 
@@ -259,6 +249,26 @@ export class GameView {
 		this.sweep( stamp );
 		this.sweepSeats( stamp );
 		if ( this.syncPlaces( stamp ) ) this.options.invalidateSunShadow();
+
+	}
+
+	// An islander's view, made at its first call, its figure taken over from the last view or loading.
+	private viewOf( v: Readonly<Villager> ): VillagerView {
+
+		const body = this.options.body( v );
+		let view = this.byId.get( v.id );
+		if ( ! view ) {
+
+			view = new VillagerView( v.id, v.look, body.sex );
+			this.villagers.push( view );
+			this.byId.set( v.id, view );
+			this.islanders.add( view.root );
+			const spare = spares.get( spareKey( v.look, body.sex, bakedFor( body ) ) )?.pop();
+			if ( spare ) view.attach( spare );
+
+		}
+		if ( ! view.drawn && ! view.loading ) this.load( view, body.age );
+		return view;
 
 	}
 

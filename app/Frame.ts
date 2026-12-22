@@ -126,11 +126,10 @@ export function islandLoop( parts: () => RenderParts, page: PageParts ): Pick<Sc
 		},
 		// What the loading screen waits for, at most until `until`. High's first frames find its
 		// render scale: from the nominal it jumps to the scale the GPU's times call for within a
-		// second. The game's islanders arrive after the first frames once their pipelines are
-		// compiled (GameView "First draws"), which on a cold shader cache takes seconds. The sun's
-		// shadow map draws for the first time once its casters' pipelines exist, a few frames in.
-		// The ambient light's volume holds zeros until its first relight, once the sky has been
-		// projected.
+		// second. The game's islanders arrive once their pipelines are compiled (GameView "First
+		// draws"), which can be after the first frames. The sun's shadow map draws for the first time
+		// once its casters' pipelines exist, a few frames in. The ambient light's volume holds zeros
+		// until its first relight, once the sky has been projected.
 		revealWait( { render }, until ) {
 
 			const { profiler, qualityTier, resolution, sunShadow, ambientRelight } = render;

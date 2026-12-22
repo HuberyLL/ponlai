@@ -126,8 +126,7 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 					const dress = island.GAME_LOOKS[ look % island.GAME_LOOKS.length ];
 					const figure = await loadVillager( dress.base, dress.parts, PROPORTIONS[ island.islanderBuild.proportions ], dress.ages ? body : undefined );
 					await render.latents.latent( 'opaque', [ figure.group ] );
-					await render.movingShadows!.compile( render.renderer, render.scene, figure.group );
-					await highlight.compile( highlight.copies( figure.group ) );
+					await Promise.all( [ render.movingShadows!.compile( render.renderer, render.scene, figure.group ), highlight.compile( highlight.copies( figure.group ) ) ] );
 					return figure;
 
 				},
