@@ -5,25 +5,21 @@ import { missing } from './Internals.ts';
 
 // A light's shadow as three draws it: the shadow node, its map and the caster's material.
 //
-// A light's shadow as three r187 draws it (lighting/SunShadow.ts): the shadow node that draws its
-// map, the map it made, and the material a caster is drawn with into it. three draws a caster with
-// the shadow node's material in its own's place (scene.overrideMaterial), taking the caster's
-// colour, depth and position nodes and side into it per draw and restoring them after
-// (Renderer.renderObject); `shadowPassMaterial` makes that material, as the draw leaves it, so the
-// pipeline can be precompiled before the draw. It mirrors three's shadow material (ShadowBaseNode) and its non-VSM
-// side rule (`SHADOW_SIDE`).
+// three r187 draws a caster with the shadow node's material in its own's place
+// (scene.overrideMaterial), taking the caster's colour, depth and position nodes and side into it
+// per draw and restoring them after (Renderer.renderObject); `shadowPassMaterial` makes that
+// material, as the draw leaves it, so the pipeline can be precompiled before the draw. It mirrors
+// three's shadow material (ShadowBaseNode) and its non-VSM side rule (`SHADOW_SIDE`).
 
-/** A light's shadow node as three draws its map with it. */
 export type ShadowRenderer = { updateShadow( frame: { renderer: Renderer; scene: Scene; camera: Camera } ): void; shadowMap: RenderTarget | null };
 
-/** The node drawing `shadow`'s map, once three has made it (with the first receiver's build). */
+/** three makes the node with the first receiver's build. */
 export function shadowRenderer( shadow: LightShadow ): ShadowRenderer | undefined {
 
 	return shadow.shadowNode as unknown as ShadowRenderer | undefined;
 
 }
 
-/** The map `node` draws into, once three has made it. */
 export function builtShadowMap( node: ShadowRenderer ): RenderTarget | null {
 
 	return node.shadowMap;

@@ -16,8 +16,10 @@ type Host = {
 	backend?: { get( group: BindGroup ): { groups?: unknown; versions?: unknown } };
 };
 
-/** Makes `texture`'s sampler again at its next draw, from its filtering as it is now (its
- * `anisotropy` changed on a running page), without uploading or emptying the texture. */
+/**
+ * Makes `texture`'s sampler again at its next draw, from its filtering as it is now (its
+ * `anisotropy` changed on a running page).
+ */
 export function refreshSampler( renderer: unknown, texture: Texture ): void {
 
 	const r = renderer as Host;

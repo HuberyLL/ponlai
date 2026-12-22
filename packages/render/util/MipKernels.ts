@@ -4,11 +4,11 @@ import { ownBinding } from './OwnBinding.ts';
 
 // A mip chain made by compute kernels, for array textures written in compute or drawn into.
 //
-// One kernel per level, for every texture given and a run of their layers: each texel of level l is
-// the mean of its 2 x 2 texels of level l - 1, the sample at their shared corner that three's own
-// render-pass chain takes (which rounds a half-float level differently in its last bit). Dispatched
-// in one `renderer.compute()` call, the chain is one compute pass, where three's chain is a render
-// pass for each level of each layer, whose gaps cost more GPU time than their work.
+// One kernel per level: each texel of level l is the mean of its 2 x 2 texels of level l - 1, the
+// sample at their shared corner that three's own render-pass chain takes (which rounds a half-float
+// level differently in its last bit). Dispatched in one `renderer.compute()` call, the chain is one
+// compute pass, where three's chain is a render pass for each level of each layer, whose gaps cost
+// more GPU time than their work.
 //
 // The textures are storage textures (`isStorageTexture`) with `mipmapsAutoUpdate` off, so that
 // three neither makes a chain of its own nor drops the levels given: `StorageArrayTexture`, or a

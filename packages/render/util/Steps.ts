@@ -2,16 +2,13 @@ import * as THREE from 'three/webgpu';
 
 // Work in steps of a few tenths of a millisecond: a geometry's bounds, sliced; long number lists.
 //
-// Work in steps of a few tenths of a millisecond, for builders that run as generators in idle
-// time (a figure's body at a new age, characters/FigureAge.ts): a geometry's bounds a slice at a
-// time, the same values as three's `computeBoundingBox` and `computeBoundingSphere`. A first build
-// runs the same generators to the end in one go (RunSteps.ts `runSteps`). Beside them, a list of numbers that
-// grows a block at a time (`Growing`), for builders that push hundreds of thousands of values, and
-// its copy into a typed array (`float32Of`).
+// For builders that run as generators in idle time (a figure's body at a new age,
+// characters/FigureAge.ts). A first build runs the same generators to the end in one go
+// (RunSteps.ts `runSteps`).
 
 // values a slice (of a long array, or of a geometry's positions)
 const SLICE = 1 << 14;
-// a Growing's block: 2^16 values
+// a Growing's block, in values
 const SHIFT = 16, BLOCK = 1 << SHIFT, MASK = BLOCK - 1;
 
 /** A list of numbers (doubles, as a plain array holds them) that grows a block at a time: a plain
@@ -57,7 +54,6 @@ export class Growing {
 
 }
 
-/** `new Float32Array( values )`. */
 export function float32Of( values: Growing ): Float32Array {
 
 	const out = new Float32Array( values.length );
@@ -69,9 +65,10 @@ export function float32Of( values: Growing ): Float32Array {
 
 const _v = new THREE.Vector3();
 
-/** `geometry`'s bounding box and sphere from its positions, in steps: what its computeBoundingBox
- * and computeBoundingSphere find (the box's centre, then the farthest point from it), for a
- * geometry without morph targets. */
+/**
+ * `geometry`'s bounding box and sphere from its positions, a slice at a time: what its
+ * computeBoundingBox and computeBoundingSphere find, for a geometry without morph targets.
+ */
 export function* boundsSteps( geometry: THREE.BufferGeometry ): Generator<void, void> {
 
 	const position = geometry.getAttribute( 'position' ) as THREE.BufferAttribute;

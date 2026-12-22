@@ -2,17 +2,14 @@ import { REVISION } from 'three/webgpu';
 
 // The checks of the three.js internals the app depends on beyond three's public interface.
 //
-// The three.js internals the app depends on beyond three's public interface are listed in `three-internals.json`
-// (an entry per member, method or mirrored code: where it lives in three, how it is used, which of
-// our functions needs it), and `tools/repo/verify-three-internals.mjs` checks the list against the three
-// installed. A dependency that no longer holds is an error naming its entry, never a fallback to
-// another path: `missing` makes that error, and `checkRenderer` checks the members of the
-// renderer's instance that the functions of this directory use once the renderer is initialised
-// (the static check cannot see what three assigns at run time). An upgrade of three follows
-// packages/render/three/README.md.
+// They are listed in `three-internals.json` (an entry per member, method or mirrored code: where it
+// lives in three, how it is used, which of our functions needs it), and
+// `tools/repo/verify-three-internals.mjs` checks the list against the three installed. A dependency
+// that no longer holds is an error naming its entry, never a fallback to another path.
+// `checkRenderer` checks the members the static check cannot see, those three assigns at run time.
+// An upgrade of three follows packages/render/three/README.md.
 
-/** The error for a dependency on three.js internals that does not hold: `entry` is the list's id
- * (`three-internals.json`), `user` the function of ours that needs it. */
+/** `entry` is the id in `three-internals.json`, `user` the function of ours that needs it. */
 export function missing( entry: string, user: string ): Error {
 
 	return new Error( `three r${ REVISION } lacks '${ entry }' (packages/render/three/three-internals.json), which ${ user } needs: see packages/render/three/README.md` );
@@ -67,9 +64,7 @@ const MEMBERS: [ string, string, 'object' | 'function' | 'present' ][] = [
 	[ 'Backend.timestampQueryPool', 'backend.timestampQueryPool', 'object' ],
 ];
 
-/** Checks that `renderer` (a WebGPURenderer, initialised, on the WebGPU backend) has every member of
- * its instance the functions of this directory use; throws the error naming the first one missing.
- * Call once, right after `renderer.init()`. */
+/** Throws the error naming the first member missing. Call once, right after `renderer.init()`. */
 export function checkRenderer( renderer: unknown ): void {
 
 	for ( const [ entry, path, kind ] of MEMBERS ) {
