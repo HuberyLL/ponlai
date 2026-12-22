@@ -18,36 +18,21 @@ import { LOCALES, locale, setLocale } from './ui/i18n/i18n.ts';
 
 // The game's developer controls: a Game folder in the scene's lil-gui panel.
 //
-// The game's developer controls: a Game folder in the scene's lil-gui panel (H), not a player
-// interface. It pauses and resumes, saves, loads and starts a new game (the save's slot:
-// save.ts; `saved` says when the game was last saved and whether the app saves it itself), writes
-// the save to a file and reads one in (Game.ts `exportSave`, `importSave`), shows
-// one islander's body as the simulation holds it (where it is, the action under way, whether a
-// thought is in flight for it) and sends that body walking to the next click on the island. Its
-// Islanders folder bumps the population by an islander (how islanders arrive is not designed yet)
-// and shows the population. Its Interface folder puts the player's interface (ui/GameUi.ts) into the states the game
-// does not reach yet: the lists at three times their size, nine placeholder days in the record
-// (entries like any other, so they go into the save: a new game clears them), an agent that hears
-// the player and answers after a thought (HearingAgent), a line said by the islander inspected, and
-// their needs low and critical; and it picks the interface's language on the running page
-// (ui/i18n/i18n.ts `setLocale`), written into the address's `?lang=` for a reload. In a development
-// build its Inspect islander folder also opens the panel of an islander's mind (MindsPanel.ts).
-// Everything goes through the Game's methods, which the console reaches as window.__PONLAI__.game.
+// Its Interface folder puts the player's interface into the states the game does not reach yet. The
+// placeholder days are entries of the record like any other, so they go into the save; a new game
+// clears them.
 
-// placeholder answers of the hearing agent
 const REPLIES = [ '好，这就去。', '知道了。', '箱子放哪儿？', '我先喝口水，马上就来。', '嗯。', '鱼够不够？' ];
 
-// An agent for seeing the interface's talk at work until a language model hears the player: it
-// chooses as the stand-in does, and has a mind that thinks over what it heard for a while (two
-// seconds and 0.3 s a character, at most seven) and answers the player
-// with a placeholder line.
+// An agent for seeing the interface's talk at work without a language model: it chooses as the
+// stand-in does, and answers the player with a placeholder line after thinking for a while (two
+// seconds and 0.3 s a character heard, at most seven).
 class HearingAgent extends StandInAgent {
 
 	private replies = 0;
 
 	think( p: Perception ): Promise<ToolCall[]> {
 
-		// (the player's last words to it, as long as they are)
 		const last = [ ...p.recent ].reverse().find( ( r ) => r.event.kind === 'said' && r.event.who === 'player' )?.event;
 		const heard = last?.kind === 'said' ? Array.from( last.words ?? '' ).length : 0;
 		const words = REPLIES[ this.replies ++ % REPLIES.length ];
@@ -57,7 +42,6 @@ class HearingAgent extends StandInAgent {
 
 }
 
-// ms between refreshes of the read-only fields
 const REFRESH_MS = 250;
 
 export class GameDebug {
@@ -74,7 +58,7 @@ export class GameDebug {
 	private readonly readouts: Controller[] = [];
 	private readonly armButton: Controller;
 	private nextRefresh = 0;
-	// the panel of an islander's mind (development builds alone), made when first opened
+	// development builds alone; made when first opened
 	private minds: MindsPanel | null = null;
 	private nextMinds = 0;
 	// send-to-click: armed by the panel, spent by the next click (not a camera drag) on the island
@@ -107,7 +91,7 @@ export class GameDebug {
 			a.href = URL.createObjectURL( new Blob( [ file.text ], { type: 'application/json' } ) );
 			a.download = file.name;
 			a.click();
-			// (revoked once the download has taken it: at once, some browsers download nothing)
+			// revoked once the download has taken it: at once, some browsers download nothing
 			setTimeout( () => URL.revokeObjectURL( a.href ), 60000 );
 			this.say( `Exported ${ file.name }` );
 
@@ -154,7 +138,6 @@ export class GameDebug {
 		ui.add( { lang: locale }, 'lang', LOCALES ).name( 'language' ).onChange( ( lang: string ) => {
 
 			setLocale( lang );
-			// (the address keeps it, so a reload shows the same language)
 			const url = new URL( location.href );
 			url.searchParams.set( 'lang', lang );
 			history.replaceState( history.state, '', url );
@@ -165,7 +148,7 @@ export class GameDebug {
 		this.islander = who.add( f, 'islander', {} );
 		for ( const key of [ 'position', 'doing', 'thinking' ] as const ) this.readouts.push( who.add( f, key ).disable() );
 		this.armButton = who.add( { arm: () => this.arm( ! this.armed ) }, 'arm' ).name( 'send to next click' );
-		// (a developer's: a player's build has no such panel, nor its code)
+		// a player's build has no such panel, nor its code
 		if ( import.meta.env.DEV ) who.add( { minds: false }, 'minds' ).name( 'mind panel (selected or inspected)' ).onChange( ( on: boolean ) => void this.showMinds( on ) );
 
 		canvas.addEventListener( 'pointerdown', this.onDown );
@@ -174,12 +157,11 @@ export class GameDebug {
 
 	}
 
-	/** A new simulation was installed (start, load): its islanders. */
 	reset(): void {
 
 		const sim = this.game.sim, f = this.fields;
 		const options: Record<string, EntityId> = {};
-		// (names repeat past the simulation's list of them: a repeated one is told by its id)
+		// names repeat past the simulation's list of them: a repeated one is told by its id
 		for ( const v of sim.state.villagers ) options[ Object.hasOwn( options, v.name ) ? `${ v.name } (${ v.id })` : v.name ] = v.id;
 		( this.islander as unknown as { options( o: object ): Controller } ).options( options );
 		if ( ! sim.state.villagers.some( ( v ) => v.id === f.islander ) ) f.islander = sim.state.villagers[ 0 ]?.id ?? '';
@@ -214,8 +196,7 @@ export class GameDebug {
 
 	}
 
-	// Nine placeholder days in the record (ui/data/record.ts): the game's islanders where it has
-	// them, placeholder names for the rest.
+	// The game's islanders where it has them, placeholder names for the rest.
 	private placeholderDays(): void {
 
 		const game = this.game, ids = game.sim.state.villagers.map( ( v ) => v.id ), startHour = game.sim.state.systems.clock.startHour;
@@ -234,7 +215,7 @@ export class GameDebug {
 
 	private async showMinds( on: boolean ): Promise<void> {
 
-		// (inside the build's switch, so a player's build drops the import and the panel's chunk)
+		// inside the build's switch, so a player's build drops the import and the panel's chunk
 		if ( import.meta.env.DEV && ! this.minds && on ) {
 
 			const { MindsPanel } = await import( './MindsPanel.ts' );
@@ -268,7 +249,6 @@ export class GameDebug {
 
 	};
 
-	// a press that moved less than the camera's CLICK_SLOP is a click, not a grab of the ground
 	private readonly onUp = ( e: PointerEvent ): void => {
 
 		if ( ! this.armed || ! this.down || e.button !== 0 || Math.hypot( e.clientX - this.downX, e.clientY - this.downY ) >= CLICK_SLOP ) return;

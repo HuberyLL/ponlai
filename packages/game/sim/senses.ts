@@ -10,31 +10,24 @@ import type { BuildingState, Landmark, Vec2, Villager, Wake } from './types.ts';
 
 // What reaches an islander of what happens: which events, what it keeps of them, and being asked.
 //
-// What reaches an islander of what happens (events.ts). Every kind of event says how it is
-// perceived (PERCEIVED), and Sim.emit hands each one over as it happens (`perceiveEvent`). Two
-// things may follow for each islander it reaches:
+// Every kind of event (events.ts) says how it is perceived (PERCEIVED), and Sim.emit hands each one
+// over as it happens (`perceiveEvent`). Two things may follow for each islander it reaches:
 //
 // - It is kept in what they remember (Villager.recent), oldest first, as it is, data alone. It goes
 //   only when their mind has told it again in its own words (mind.ts `growOld`). An islander whose
 //   agent has no mind to do so (agent.ts `retell`: the stand-in) keeps the last RECENT_STEPS.
 // - Its body decides again (`decides`, Wake `due`; asked by Sim.ts) for everything of the world it
-//   perceives, one rule for all: what it sees (someone landed or died, a building built, one that runs
-//   on a supply started, running low or stopped), what it hears (words said to it, and words it
-//   overheard: chat.ts), what everyone knows (while it is awake), what is handed to it; and of its own,
-//   what it was doing ended (done or not, not broken off for another), its body crossed a line (a state
-//   began or ended, a need fell to its critical line), its mind came back from thinking. The kinds kept
-//   and never asked about are named (KEPT_ONLY): what others do day to day with what is everyone's (put
-//   into or taken from a store, fuel put in, things brought to a site, a hand-over between others), the
-//   sky and the wind turning, someone coming back into sight or leaving a talk, and what its own mind
-//   did, its words included. The player's words go to its mind instead (chat.ts), and so do all words
-//   where the agent takes part in talks (talk.ts): whoever is in one has its body decide once it is out
-//   of it. Nothing polls: beside these, a body with nothing under way is asked, but for one that chose
-//   to think and waits for its mind's turn (Sim.ts `wake`).
+//   perceives, one rule for all, but for the kinds named in KEPT_ONLY. The player's words go to its
+//   mind instead (chat.ts), and so do all words where the agent takes part in talks (talk.ts):
+//   whoever is in one has its body decide once it is out of it. Nothing polls: beside these, a body
+//   with nothing under way is asked, but for one that chose to think and waits for its mind's turn
+//   (Sim.ts `wake`).
 //
 // How an event is perceived:
 //
-// - `self`: it is the islander's own (`who`): their body, what they were doing, what their mind did.
-// - `given`: they are the one something was handed to.
+// - `self`: it is the islander's own (`who`): their body, what they were doing, what their mind
+//   did.
+// - `given`: they are the one something was handed to, or whose sight someone came back into.
 // - `heard`: words said that they heard, someone leaving the talk they are in (the event names who:
 //   chat.ts, talk.ts).
 // - `seen`: within SIGHT of where it happened.
@@ -45,33 +38,11 @@ import type { BuildingState, Landmark, Vec2, Villager, Wake } from './types.ts';
 // nothing, the player's words included, and is not told of them on waking. What everyone knows they
 // know too, but it has them decide nothing. Their own body still reaches them.
 //
-// Whose death an islander perceived they know for good (`knownDead`), past the events they keep.
-//
-// An event keeps where it happened as a person would say it: the built building nearest to it,
-// within SIGHT of it, and whether it was close by (`landmarkOf`, events.ts Named `landmark`), kept
-// as it happens since a sentence of it is told long after, when others may have been built. Where:
-// the building or the resource it tells of, where someone died, else where its doer stood. The
-// building an event tells of is never its own landmark: it has the nearest other. With no built
-// building in sight there is none. An islander knows an event by the buildings they know themselves
-// (known.ts, `asKnown`): one they have never seen is no landmark to them and has no part in how its
-// kind is numbered. Which sentences say it is the reader's (brain/Remembering.ts).
-//
-// Nobody knows another's name to begin with. Whoever hears a person say words with that person's own
-// name in them knows it from then on (`learnName`, Villager.knownNames); no one else's words teach
-// it, the player's neither. An event keeps ids, never names, so what was seen of them before reads
-// by the name too, once it is known (brain/Reading.ts). The player's name everyone knows.
-//
-// Someone who was out of sight for AWAY or more and walks back into it has come back (`returned`), to
-// each who sees them (`seePeople`): it is their own walking that brought them near, more than that of
-// the one who sees them, so one who comes home does not find that the others came back. Whom one lay
-// beside asleep never left one's sight.
-//
-// A store is open only to someone at it, who then remembers what it held and when it last stood at
-// it (`seeStores`, Villager.stores): what they go by until they come back to it, whoever was there
-// meanwhile.
+// An islander knows an event by the buildings they know themselves (known.ts, `asKnown`): one they
+// have never seen is no landmark to them and has no part in how its kind is numbered.
 
 /** someone this far off (m) is near: beside one, as one tells it (brain/Reading.ts), and close
- * enough to see how much more they could carry (people.ts) */
+ * enough to see how much more they could carry (agent.ts `takes`) */
 export const NEAR = 15;
 /** what an islander sees round them (m) */
 export const SIGHT = 20;
@@ -88,13 +59,12 @@ const OVERHEARD = true;
 
 type Sense = 'self' | 'given' | 'heard' | 'seen' | 'sky' | 'known';
 
-/** The kinds kept without the body deciding (see the header): what others do day to day with what
- * is everyone's (`outcome`, a hand-over between others: `gave` seen), the weather, someone back in
+/** The kinds kept without the body deciding: what others do day to day with what is everyone's
+ * (`outcome`; a hand-over between others is `gave` seen, `decides`), the weather, someone back in
  * sight or gone from a talk, and what its own mind did (its own words: `decides`). */
 const KEPT_ONLY: ReadonlySet<SimEventKind> = new Set( [ 'outcome', 'sky', 'wind', 'returned', 'unsaid', 'left', 'planned', 'overran' ] );
 
-/** How each kind of event is perceived (see the header). A kind that reaches no islander is for the
- * player alone. */
+/** A kind that reaches no islander is for the player alone. */
 const PERCEIVED: Readonly<Record<SimEventKind, readonly Sense[]>> = {
 	landed: [ 'seen' ],
 	died: [ 'seen' ],
@@ -124,7 +94,6 @@ const PERCEIVED: Readonly<Record<SimEventKind, readonly Sense[]>> = {
 	// what an action is made of, and what it took from the land: it ends as a whole (`finished`)
 	chose: [],
 	began: [],
-	// (what others did with what is everyone's, seen: kept, nobody is asked for it)
 	outcome: [ 'seen' ],
 	gathered: [],
 	unanswered: [],
@@ -135,7 +104,7 @@ const PERCEIVED: Readonly<Record<SimEventKind, readonly Sense[]>> = {
 	returned: [ 'given' ],
 };
 
-/** Whether an islander hears and sees what goes on round them now (see the header). */
+/** Whether an islander hears and sees what goes on round them now: not asleep. */
 export function isAware( v: Readonly<Villager> ): boolean {
 
 	const call = v.action?.call;
@@ -143,14 +112,13 @@ export function isAware( v: Readonly<Villager> ): boolean {
 
 }
 
-/** A new islander's: nothing to be asked yet. */
 export function newWake(): Wake {
 
 	return { due: false, asked: false, after: 0, mind: [], thinking: [], mindAfter: 0, failures: 0, since: 0, retellAfter: 0 };
 
 }
 
-// where an event happened: where its building stands, else where the one it is about does
+// where its building stands, else where the one it is about does
 function placeOf( sim: Sim, e: SimEvent ): Vec2 | undefined {
 
 	if ( 'building' in e ) return buildingOf( sim.state, e.building );
@@ -158,7 +126,6 @@ function placeOf( sim: Sim, e: SimEvent ): Vec2 | undefined {
 
 }
 
-// how an event reaches an islander, or null
 function senseOf( sim: Sim, v: Villager, e: SimEvent ): Sense | null {
 
 	for ( const sense of PERCEIVED[ e.kind ] ) {
@@ -179,7 +146,11 @@ function senseOf( sim: Sim, v: Villager, e: SimEvent ): Sense | null {
 
 }
 
-/** The landmark of where an event happened (see the header); undefined for none. */
+/** The landmark of where an event happened, as a person would say it: the built building nearest to
+ * it, within SIGHT of it; undefined for none. It is kept as the event happens, since a sentence of
+ * it is told long after, when others may have been built. The building an event tells of is never
+ * its own landmark: it has the nearest other. Which sentences say it is the reader's
+ * (brain/Remembering.ts). */
 export function landmarkOf( sim: Sim, e: SimEvent, known?: ( b: BuildingState ) => boolean ): Landmark | undefined {
 
 	const { state } = sim, at = ( p: Vec2 | undefined, but?: string ) => p && landmarkAt( state, p, SIGHT, but, known );
@@ -203,10 +174,10 @@ export function landmarkOf( sim: Sim, e: SimEvent, known?: ( b: BuildingState ) 
 
 }
 
-/** How the buildings and marked resources an event names are told apart as it happens
- * (events.ts `names`): each by its kind, numbered among those of its kind where there are several
- * (buildings in the order placed, marks by their place), and a building still a site so marked;
- * undefined when it names none. */
+/** How the buildings and marked resources an event names are told apart as it happens (events.ts
+ * `names`): each by its kind, numbered among those of its kind where there are several (buildings
+ * in the order placed, marks by their place), and a building still a site so marked; undefined when
+ * it names none. */
 export function namesOf( sim: Sim, e: SimEvent, known?: ( b: BuildingState ) => boolean ): Record<string, PlaceName> | undefined {
 
 	const ids = new Set<string>(), add = ( id: unknown ) => typeof id === 'string' && ids.add( id );
@@ -219,8 +190,6 @@ export function namesOf( sim: Sim, e: SimEvent, known?: ( b: BuildingState ) => 
 
 }
 
-/** How the buildings and marked resources of these ids are told apart now (`namesOf`); undefined
- * for none of them. */
 function placeNames( sim: Sim, ids: Iterable<string>, known: ( b: BuildingState ) => boolean = () => true ): Record<string, PlaceName> | undefined {
 
 	const out: Record<string, PlaceName> = {}, order = ( id: string ) => Number( /\d+$/.exec( id )?.[ 0 ] );
@@ -240,8 +209,6 @@ function placeNames( sim: Sim, ids: Iterable<string>, known: ( b: BuildingState 
 
 }
 
-// an event as an islander knows it, by the buildings they know (see the header): itself, for whoever
-// knows them all
 function asKnown( sim: Sim, v: Villager, e: SimEvent ): SimEvent {
 
 	const known = ( b: BuildingState ) => knowsBuilding( v, b );
@@ -256,7 +223,6 @@ function asKnown( sim: Sim, v: Villager, e: SimEvent ): SimEvent {
 
 }
 
-/** What happened reaches the islanders it reaches (see the header). */
 export function perceiveEvent( sim: Sim, e: SimEvent ): void {
 
 	if ( PERCEIVED[ e.kind ].length === 0 ) return;
@@ -288,7 +254,10 @@ function holdsName( words: string, name: string, others: readonly string[] ): bo
 
 }
 
-// what an islander heard someone say of themselves by name (see the header)
+// Nobody knows another's name to begin with. Whoever hears a person say words with that person's
+// own name in them knows it from then on; no one else's words teach it, the player's neither. An
+// event keeps ids, never names, so what was seen of them before reads by the name too, once it is
+// known (brain/Reading.ts). The player's name everyone knows.
 function learnName( sim: Sim, v: Villager, { who, words }: Extract<SimEvent, { kind: 'said' }> ): void {
 
 	const name = who === 'player' || who === v.id || v.knownNames.includes( who ) ? undefined : sim.nameOf( who );
@@ -308,8 +277,9 @@ function shared( sim: Sim, v: Villager, e: SimEvent ): boolean {
 
 }
 
-// whether an event has the body decide again (see the header): words it heard from an islander,
-// said to it or overheard (OVERHEARD), but not its own nor the player's, which go to its mind
+// Whether an event has the body decide again: of words, those it heard from an islander, not its
+// own nor the player's, which go to its mind; of its own doings, one that ended, not one broken off
+// for another.
 function decides( v: Villager, e: SimEvent, sense: Sense ): boolean {
 
 	if ( KEPT_ONLY.has( e.kind ) ) return false;
@@ -320,15 +290,16 @@ function decides( v: Villager, e: SimEvent, sense: Sense ): boolean {
 
 }
 
-// the oldest past what one without a mind keeps go
 function forget( v: Villager ): void {
 
 	if ( v.recent.length > RECENT_STEPS ) v.recent.splice( 0, v.recent.length - RECENT_STEPS );
 
 }
 
-/** Each tick, once all have walked: whom an islander has in sight now, and who came back into it
- * (see the header). */
+/** Each tick, once all have walked: whom an islander has in sight now, and who came back into it:
+ * someone out of sight for AWAY or more who walked in themselves, their own walking bringing them
+ * nearer than that of the one who sees them, so one who comes home does not find that the others
+ * came back. Whom one lay beside asleep never left one's sight. */
 export function seePeople( sim: Sim, v: Villager ): void {
 
 	const tick = sim.state.systems.clock.tick;
@@ -346,7 +317,8 @@ export function seePeople( sim: Sim, v: Villager ): void {
 
 }
 
-/** Each tick: what the stores an islander stands at hold now is what it knows of them. */
+/** Each tick: a store is open only to someone at it, who then remembers what it held
+ * (Villager.stores): what they go by until they come back to it, whoever was there meanwhile. */
 export function seeStores( sim: Sim, v: Villager ): void {
 
 	for ( const b of sim.state.buildings ) {

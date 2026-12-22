@@ -8,42 +8,27 @@ import type { EntityId, Mark } from './types.ts';
 
 // The player's marks: what the islanders are asked to take or do, known to everyone.
 //
-// The player's marks (docs/design/game-design.md, Gathering): a resource of the land marked to be
-// taken by one of its ways of taking (registry.ts YieldDef), meaning "take all of it": the pieces of
-// an outcrop, the dry branches of a shrub; or a building marked for one of its options, meaning "do
-// it until it is done": a campfire marked to be fed (content/feed.ts) until it holds all it takes. The list is the rules' state (SimState.systems.marks, in
-// the order marked), saved, and known to every islander wherever they are (agent.ts perception's
-// `work`). A way of taking that is not the islanders' own (`own` false: felling) can be taken only
-// from a resource marked for it (resources.ts).
-//
-// The player marks and clears through the session (../Session.ts `mark`, `unmark`), its arguments
-// checked at the entrance; the rules refuse with a reason (`markRefusal`): no such resource,
-// nothing that can be taken from its kind yet (no way of taking registered for it: a tree today),
-// a way its kind does not have, nothing left to take, no way to walk there, or marked already; no
-// such building, an option it does not offer, one its definition does not let the player mark
-// (registry.ts OptionDef `marked`: feeding a fire may be, sleeping in a bed not), one not open now
-// (nothing to do), or marked already.
-// A mark set or cleared is an event (events.ts `marked`, `unmarked`); a mark ends by itself once its
-// way has nothing left to take there (`endSpent`, after every take), or once its building's option
-// is no longer open (`endDone`, every tick: the fire fed full), its event saying so (`done`), and
-// whose take ended it (`by`). The option decides when it is done; this module names none.
-//
-// What grows in a patch (resources.ts `patchOf`: a bamboo grove) is marked whole, by pointing at
-// any clump of it: the mark keeps the clump pointed at (`place`) and those with something left to
-// take (`left`), and whichever of its clumps is asked about finds it (`markOver`). A tree, a shrub
-// or an outcrop is marked by itself. A save from before patches holds marks of one clump, without
-// `left`, which ask for that clump alone.
+// - A resource of the land marked to be taken by one of its ways of taking (registry.ts YieldDef)
+//   means "take all of it" (docs/design/game-design.md, Gathering). A way that is not the
+//   islanders' own (`own` false: felling) can be taken only from a resource marked for it
+//   (resources.ts).
+// - A building marked for one of its options means "do it until it is done": a campfire marked to
+//   be fed (content/feed.ts) until it holds all it takes. The option decides when it is done; this
+//   module names none.
+// - What grows in a patch (resources.ts `patchOf`: a bamboo grove) is marked whole, by pointing at
+//   any clump of it: the mark keeps the clump pointed at (`place`) and those with something left to
+//   take (`left`). A save from before patches holds marks of one clump, without `left`, which ask
+//   for that clump alone.
 
-/** Whether a resource is marked for a way of taking (or a building for an option), so that it may
- * be taken from: a clump already cut of a patch marked is not any more. */
+/** Whether a resource is marked for a way of taking (or a building for an option). A clump already
+ * cut of a patch marked is not any more. */
 export function isMarked( sim: Sim, place: string, action: string ): boolean {
 
 	return sim.state.systems.marks.list.some( ( m ) => m.action === action && ( m.left ? m.left.includes( place ) : m.place === place ) );
 
 }
 
-/** The mark that covers a place for an action, whichever clump of its patch was pointed at;
- * undefined when it is not marked. */
+/** The mark that covers a place for an action, whichever clump of its patch was pointed at. */
 export function markOver( sim: Sim, place: string, action: string ): Mark | undefined {
 
 	const patch = sim.resources.patchOf( place );
@@ -58,23 +43,22 @@ function growing( sim: Sim, r: Resource, y: YieldDef ): Resource[] {
 
 }
 
-// what a mark on a resource asks to be taken: what has something left and can be walked to, of its
-// patch, else itself
+// what a mark on a resource asks to be taken: of the same, what can be walked to
 function covered( sim: Sim, r: Resource, y: YieldDef ): Resource[] {
 
 	return growing( sim, r, y ).filter( ( one ) => reachable( sim, one ) );
 
 }
 
-/** The way of taking a mark of a resource means: the one named, else its kind's first. */
+/** The one named, else its kind's first. */
 function wayOf( r: Resource, action: string | undefined ) {
 
 	return action === undefined ? yieldsOf( r.kind )[ 0 ] : yieldOf( r.kind, action );
 
 }
 
-/** Why a resource cannot be marked for a way of taking (its kind's first when none is named), or
- * null when it can. */
+/** Why a resource cannot be marked for a way of taking (its kind's first when none is named), or a
+ * building for an option (which must be named); null when it can. */
 export function markRefusal( sim: Sim, place: string, action?: string ): string | null {
 
 	const r = sim.resources.get( place );
@@ -89,7 +73,6 @@ export function markRefusal( sim: Sim, place: string, action?: string ): string 
 
 }
 
-// why a building cannot be marked for an option (one must be named), or null when it can
 function buildingRefusal( sim: Sim, place: string, action: string | undefined ): string | null {
 
 	const b = buildingById( sim, place );
@@ -102,8 +85,7 @@ function buildingRefusal( sim: Sim, place: string, action: string | undefined ):
 
 }
 
-/** Mark a resource for a way of taking (its kind's first when none is named), or a building for one
- * of its options: null when marked, else why not. */
+/** Null when marked, else why not; `action` as in `markRefusal`. */
 export function mark( sim: Sim, place: string, action?: string ): string | null {
 
 	const reason = markRefusal( sim, place, action );
@@ -149,7 +131,7 @@ export function endSpent( sim: Sim, r: Resource, by?: EntityId ): void {
 }
 
 /** Each tick: the marks of a building whose option is no longer open, or whose building is gone,
- * end (see the header). */
+ * end. */
 export function endDone( sim: Sim ): void {
 
 	for ( const m of sim.state.systems.marks.list ) {

@@ -7,22 +7,13 @@ import type { Vec2, Villager } from '../types.ts';
 
 // What one islander can do with another at a person: give and follow.
 //
-// What one islander can do with another, at a person (people.ts: a place that moves, beside whom
-// one stands within PERSON_REACH):
-//
-// - `give` ( { item, count = 1 } ), instant: the giver gives only what it carries, and one who
-//   cannot carry all of it (items.ts, the load limit) refuses the whole gift (nothing moves). The hand-over is an event
-//   (events.ts `gave`), which reaches the one given to (senses.ts) and the record keeps.
-// - `follow`, timed without end, or with a count for that many hours: it runs until a new action
-//   replaces it, or ends interrupted once the one followed is gone (dead: their place is gone, actions.ts `holds`); it holds wherever
-//   the follower stands, beside them or not. A walking follower walks on until its own cell is
-//   beside them, so it comes to rest with them at hand and can give without a `go`; a standing one
-//   stays put while within FOLLOW_GAP of them, and steps beside them again once they stand. It
-//   finds its way again only when it has no way or its way no longer ends beside them, so it
-//   re-plans as the leader moves, not every tick: straight at them where the line is open (a way
-//   through the cells beside them turns corners, and at the same pace each turn would leave it
-//   farther behind), else by a path to those cells. As an activity it is over once the one followed
-//   has come to rest and the follower is beside them.
+// - `give`: one who cannot carry all of it (items.ts, the load limit) refuses the whole gift.
+// - `follow` (`count`: hours) holds wherever the follower stands, beside them or not, until a new
+//   action replaces it or the one followed is dead. A walking follower walks on until its own cell
+//   is beside them, so it comes to rest with them at hand and can give without a `go`. It finds its
+//   way again only when it has no way or its way no longer ends beside them, so it re-plans as the
+//   leader moves, not every tick. As an activity it is over once the one followed has come to rest
+//   and the follower is beside them.
 
 /** a follower stands while within this distance (m) of the one followed: a step or two behind */
 export const FOLLOW_GAP = 1.5;

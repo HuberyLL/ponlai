@@ -6,24 +6,16 @@ import type { BuildingState, Items } from '../types.ts';
 
 // Feeding a building what it runs on: `feed` at every building, of what the bag carries that gives it.
 //
-// The option at every building (buildings.ts), open once a building of a kind that runs on a supply
-// (registry.ts BuildingDef `runs`) is built and has room for a whole piece of the least that any item
-// gives of it (supply.ts `takesMore`), so a mark to feed it ends once it is as full as it gets:
-//
-// - `feed` ( { item, count } ), instant: what the islander carries that gives the building's supply
-//   goes in (supply.ts `feed`): of the item named, at most `count` of it (all it carries without a
-//   count), or without an item, of every item that gives it, in the bag's order; a piece goes in only
-//   while the building has room for all it gives, and the rest stays in the bag. Refused when nothing
-//   goes in, saying why: not built, it runs on nothing, it holds all it takes, the bag holds nothing
-//   that gives it (or less of the item named than the count), or no whole piece of it fits.
-//
-// The player may mark a building for it (registry.ts OptionDef `marked`): fed until it holds all it
-// takes.
+// It is open while the building has room for a whole piece of the least that any item gives
+// (supply.ts `takesMore`), so a mark to feed it (OptionDef `marked`) ends once it is as full as it
+// gets. Of the item named, at most `count` goes in (all the bag holds without a count); without an
+// item, every item that gives the supply, in the bag's order. A piece goes in only while the
+// building has room for all it gives, and the rest stays in the bag.
 //
 // It names no supply and no kind: a fire fed fuel and anything else that runs on a supply are fed
 // alike.
 
-// what was put in, in words: "3 branch, 1 log"
+// "3 branch, 1 log"
 const words = ( items: Items ) => Object.keys( items ).map( ( kind ) => `${ items[ kind ] } ${ kind }` ).join( ', ' );
 
 register( { options: [

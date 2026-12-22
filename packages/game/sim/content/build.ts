@@ -5,21 +5,16 @@ import type { BuildingState, Items } from '../types.ts';
 
 // Building: bringing a site its materials (`put`) and the work on it (`build`), at every building.
 //
-// The options at every building, at every stage (buildings.ts):
-//
-// - `put` ( { item, count = 1 } ), instant, while the site still needs something: what the islander
-//   carries goes into the site, refused whole for an item it does not need or more than it still
-//   needs (buildings.ts `siteNeeds`). Once built, a kind's own `put` (a chest's) takes its place.
-// - `build`, while the site needs nothing more and is not built: works on it until it is built,
-//   each tick a game second shared between its heavy work, done at the islander's strength, and its
-//   fine work, done at their dexterity (abilities.ts; the buildings system's `work`, buildings.ts);
-//   a new action interrupts it and the work done stays. Several islanders may build one site, each
-//   adding their work. A site still short of materials refuses it, saying what it needs. Once
-//   built, `build` stays on it closed (not offered, refused when called), so whoever else was
-//   building it ends in the same tick (Sim.ts `tellResults`), with the building done as their
-//   outcome, instead of standing out the time they had planned.
+// - `put`, while the site still needs something, is refused whole for an item it does not need or
+//   more than it still needs. Once built, a kind's own `put` (a chest's) takes its place.
+// - `build`, once the site needs nothing more, shares each tick's second between its heavy and its
+//   fine work (buildings.ts `work`); a new action interrupts it and the work done stays. Several
+//   islanders may build one site, each adding their work. Once built, `build` stays on it closed
+//   (not offered, refused when called), so whoever else was building it ends in the same tick
+//   (Sim.ts `tellResults`), with the building done as their outcome, instead of standing out the
+//   time they had planned.
 
-// a site's needs in words: "12 branch, 2 stone"
+// "12 branch, 2 stone"
 const needsText = ( needs: Items ) => Object.keys( needs ).map( ( kind ) => `${ needs[ kind ] } ${ kind }` ).join( ', ' );
 
 register( { options: [

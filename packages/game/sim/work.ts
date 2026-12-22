@@ -11,57 +11,45 @@ import type { BuildingState, EntityId, Items, Landmark, Villager } from './types
 
 // The work known to everyone: the sites and the player's marks, and who is on each.
 //
-// What every islander knows wherever they are (agent.ts perception's `work`), not limited by sight,
-// as people on a small island know what was set out and asked for: each unfinished site
-// (buildings.ts, in the order placed) with how far along it is, how much of the work left on it is
-// fine work and what it still needs brought;
-// then each of the player's marks (marks.ts, in the order marked) with its way of taking and what
-// it gives there now (a patch's, all its clumps still asked for), or a building's with its option
-// and, for one that runs on a supply, the room it has for it (supply.ts). Each names who the
-// islander sees at it (`by`: those in sight who stand at it and whose activity is about it or whose
-// action is at it, in the roll's order): where someone is going is not seen, nor who is out of
-// sight. A site and a marked resource tell where they are, by their landmark (buildings.ts
-// `landmarkAt`), of those the islander knows (known.ts). It says what there is to do and who is at it, never who should do what.
-//
-// Heavy and light: a piece of HEAVY kilograms or more (a stone, a log, a culm) is heavy: taking it
-// from the land lays it at the taker's feet, whatever the bag holds (resources.ts), and an ordinary
-// adult carries few. A lighter one (a branch, a coconut) goes into the bag.
+// Every islander knows it wherever they are (agent.ts perception's `work`), not limited by sight,
+// as people on a small island know what was set out and asked for. It says what there is to do and
+// who is at it, never who should do what.
 
-/** the weight of a piece (kg) from which it is heavy (see the header; a first value) */
+/** The weight of a piece (kg) from which it is heavy (first value): taking a heavy one from the
+ * land (a stone, a log, a culm) lays it at the taker's feet, whatever the bag holds (resources.ts),
+ * and an ordinary adult carries few. A lighter one (a branch, a coconut) goes into the bag. */
 export const HEAVY = 8;
 
-/** Whether a kind of item is heavy (see the header). */
 export function isHeavy( kind: string ): boolean {
 
 	return weightOfKind( kind ) >= HEAVY;
 
 }
 
-/** A piece of work (see the header). */
 export interface Work {
-	/** the place's id and kind: a site's, a marked resource's or a marked building's */
 	place: string;
 	kind: string;
-	/** a site's: how far along (whole percent), the share of the work left that is fine work, the rest
-	 * heavy (whole percent), and what it still needs brought (absent: nothing) */
+	/** a site's: how far along (whole percent), the share of the work left that is fine work, the
+	 * rest heavy (whole percent), and what it still needs brought (absent: nothing) */
 	construction?: number;
 	fine?: number;
 	needs?: Items;
-	/** a mark's: its way of taking, and what it gives there now; or a building's option, and what
-	 * room it has for its supply (by supply) where it runs on one */
+	/** a mark's: its way of taking, and what it gives there now (a patch's, all its clumps still
+	 * asked for); or a building's option, and what room it has for its supply (by supply) where it
+	 * runs on one */
 	action?: string;
 	gives?: Items;
 	wants?: Items;
-	/** who is going to it or doing something at it, by id; as an islander sees it, those in sight
-	 * who stand at it (`onPlaces`) */
+	/** who is on it, by id (`onPlaces`) */
 	by: EntityId[];
 	/** where a site or a marked resource is, as people say it: the built building nearest it, in
 	 * sight of it (buildings.ts `landmarkAt`); absent for none */
 	landmark?: Landmark;
 }
 
-/** The islanders on each place, by the place's id: those going to it or doing something at it; as
- * an islander (`viewer`) sees it, only those in sight (within `sight` m) who stand at it. */
+/** The islanders on each place, by the place's id: those going to it or doing something at it. As
+ * an islander (`viewer`) sees it, only those in sight (within `sight` m) who stand at it: where
+ * someone is going is not seen. */
 export function onPlaces( sim: Sim, viewer?: Villager, sight = Infinity ): Map<string, EntityId[]> {
 
 	const on = new Map<string, EntityId[]>();
@@ -86,8 +74,8 @@ export function onPlaces( sim: Sim, viewer?: Villager, sight = Infinity ): Map<s
 
 }
 
-/** The work known to everyone now (see the header), where it is told by the buildings `known` (all,
- * without it). */
+/** The sites in the order placed, then the marks in the order marked; landmarks are of the
+ * buildings `known`. */
 export function workOf( sim: Sim, on = onPlaces( sim ), known?: ( b: BuildingState ) => boolean ): Work[] {
 
 	const work: Work[] = [];

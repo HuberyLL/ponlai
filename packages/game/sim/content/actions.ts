@@ -19,42 +19,24 @@ import { spotAt } from './spot.ts';
 
 // The body's actions: one thing a content offers, done where the islander stands.
 //
-// The actions an islander's body chooses from, one at a time (activities.ts, "The body's actions";
-// the design: the body and the brain). Each is one thing that a content offers (registry.ts
-// ActivityDef `content`): a building, a kind of the land's resources (one entry for every shrub:
-// whichever is nearest), a mark of the player's, the items lying on the ground, a person, an item
-// carried, or the islander itself (`self`). Going to a content is an action of its own (`approach`);
-// every other is there only while the islander stands at what it is about, and is done there in one
-// go, so the body picks each step and knows what it just did.
+// Going to a content is an action of its own (`approach`). Every other is there only while the
+// islander stands at what it is about, and is done there in one go, so the body picks each step and
+// knows what it just did. A content (registry.ts ActivityDef `content`) is a building, a kind of
+// the land's resources (one entry for every shrub: whichever is nearest), a mark of the player's,
+// the items lying on the ground, a person, an item carried, or the islander itself (`self`). The
+// lists read the perception alone, and only what can be done now.
 //
-// - approach (place): to a building, a person in sight, the nearest of a kind of resource with
-//   something to take, the nearest of what a mark covers, the nearest pile of an item, or down to
-//   the sea (sea.ts): of the places the islander has seen (known.ts), but for what the player set out
-//   or marked, which everyone knows.
-// - explore (side): a look round to a side where there is ground to walk to that the islander has
-//   not seen (known.ts `sidesOf`): to the nearest of it, and on from there that way until there is
-//   no more of it, something new to them has come in sight, or A_LOOK is over; the stretch under way
-//   is walked to its end. It is one
-//   of the options like any other: nothing says when to.
-// - harvest (way, place): a way of taking from the resource stood at, of a kind (its own ways) or a
-//   mark (the others), unit after unit until it is spent or the bag is full.
-// - fuel (place, item): what the bag holds of an item put into the building stood at, as much as
-//   it has room for.
-// - deposit, withdraw (place, item): an item put into the store stood at, or taken out of it, as
-//   much as fits.
-// - lift (place, item): what the pile stood at holds of an item taken up, as much as fits.
-// - deliver (place, item), construct (place): an item brought to the site stood at, as much as it
-//   still needs; the work on it once nothing is lacking.
-// - repose: standing a while (A_REST). doze (place): sleep on the ground, or in a bed stood at, once
-//   sleepy enough to fall asleep (sleep.ts SLEEPY), or lately woken short of rested (the body feels
-//   `sleptUntil`: sleep.ts `canSleep`): otherwise resting is all there is. Both are `idle`: the
-//   record does not log them as deeds.
-// - trail (place), hand (place, item): follow the person stood beside until they stop; give them
-//   what one carries of an item, as much as they can carry.
-// - consume (item, use): an item carried put to one of its uses. unload (item): all one carries of
-//   an item put down.
-//
-// Their lists read the perception alone, and only what can be done now.
+// - approach: to a place the islander has seen (known.ts), or one the player set out or marked,
+//   which everyone knows.
+// - explore: a look round to a side with ground the islander has not seen (known.ts `sidesOf`): to
+//   the nearest of it, and on from there that way until there is no more of it, something new to
+//   them has come in sight, or A_LOOK is over; the stretch under way is walked to its end.
+// - harvest: unit after unit until the resource is spent or the bag is full; a kind's own ways, a
+//   mark's others.
+// - fuel, deposit, withdraw, lift, deliver, hand: as much of the item as fits or is still needed.
+// - repose, doze: both are `idle`: the record does not log them as deeds. One can doze only when
+//   sleepy enough, or lately woken short of rested (sleep.ts `canSleep`).
+// - trail: follow the person stood beside until they stop.
 
 const SELF = 'self';
 
@@ -64,7 +46,6 @@ export const A_REST = 60 * 60;
  * minute's walk on screen; first value) */
 export const A_LOOK = 60 * 60;
 
-// the places stood at, as they are seen
 const here = ( p: Perception ): SeenPlace[] => p.atHand.flatMap( ( h ) => p.seen.filter( ( s ) => s.place === h.place ) );
 const isHere = ( p: Perception, place: string ) => p.atHand.some( ( h ) => h.place === place );
 const people = ( p: Perception ) => p.seen.filter( ( s ) => s.kind === 'person' );
@@ -135,7 +116,6 @@ function goal( sim: Sim, body: Villager, { place, item }: Record<string, string>
 
 }
 
-// the pile stood at that holds an item
 const pileHere = ( sim: Sim, body: Villager, item: string ) => {
 
 	const pile = pileAt( sim, sim.grid.indexAt( body.pos.x, body.pos.z ) );

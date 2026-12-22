@@ -1,9 +1,8 @@
 // The simulation's one random generator: mulberry32 with its state kept in SimState.systems.rng.
 //
-// The simulation's one random generator: mulberry32 (as packages/render/util/noise.ts) with its whole state
-// kept in SimState.systems.rng, so a save carries it and a loaded game draws the same numbers next.
+// So a save carries it, and a loaded game draws the same numbers next. The same generator as
+// packages/render/util/noise.ts.
 
-/** the generator's state (SimSystems.rng) */
 export interface RngState { state: number }
 
 /** uniform in [ 0, 1 ) */

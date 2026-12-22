@@ -6,41 +6,30 @@ import { SECONDS_PER_GAME_DAY } from './types.ts';
 
 // The weather as a rule of the game: the sky and the wind, run on the game's clock and saved.
 //
-// The weather runs the auto weather's chain (packages/render/sky/WeatherChain.ts: how long a sky
-// holds, the next sky and wind, how long the front takes, from two seeded streams) on the game's
-// clock, a chain unit to a game minute (TICKS_PER_UNIT), with its state in the save
-// (SimSystems.weather, `WeatherState`). The app shows what it says (Game.ts: the render pipeline's
-// Weather `follow`), the forecast reads it ahead, and the air's temperature follows its sky
-// (warmth.ts). The render pipeline's own pages (the art-review scene, the test scenes) run the same
-// chain on their own clock instead.
+// It runs the auto weather's chain (packages/render/sky/WeatherChain.ts: how long a sky holds, the
+// next sky and wind, how long the front takes, from two seeded streams), its state in the save
+// (SimSystems.weather). The app shows what it says (Game.ts: the render pipeline's Weather
+// `follow`), and the air's temperature follows its sky (warmth.ts). The render pipeline's own pages
+// (the art-review scene, the test scenes) run the same chain on their own clock instead.
 //
-// - The state is a list of fronts (`Front`: from one sky and wind to another between two ticks)
-//   and the tick of the next turn, with the chain's streams. A turn is drawn when the clock reaches
-//   it, and the next turn's tick is drawn with it, at the end of its front (`stepWeather`): the
-//   chain draws a hold, then each turn's sky and front, then the next hold, in the chain's own
-//   order. So the state moves only at a turn's tick, a game run a tick at a time and one run many
-//   ticks at once are the same, and the future is a function of the state: the forecast
-//   (`frontsUntil`) draws from a copy of the streams with the same function a turn draws with.
-// - A game starts on a fair sky at rest with a gentle wind from the prevailing heading, the
-//   render pipeline's start, its streams seeded from the game's seed (WeatherChain.ts
-//   `seededStreams`), so each seed has its own weather.
-// - The list keeps the fronts that reach into the current game day, so today's sky is known at
-//   every tick of it (warmth.ts `dayAir`); older ones are dropped as a turn adds one. The last
-//   front is the one under way, or the last one, at rest on its sky.
-// - The sky shown is the nearer of a front's two (its first half the sky it left), as the record
-//   tallies the skies of each day (../Session.ts `look`), and so is the wind (`shownAt`): what the
-//   islanders perceive, and halfway through a front that it changed (Sim.ts, events.ts `sky`, `wind`).
-//
-// Rules: nothing else draws from the weather's streams, and nothing but `stepWeather` writes its
-// state.
+// - A turn is drawn when the clock reaches it, and the next turn's tick is drawn with it, at the
+//   end of its front (`stepWeather`): a hold, then each turn's sky and front, then the next hold,
+//   in the chain's own order. So the state moves only at a turn's tick, a game run a tick at a time
+//   and one run many ticks at once are the same, and the future is a function of the state: the
+//   forecast (`frontsUntil`) draws from a copy of the streams with the same function a turn draws
+//   with.
+// - Nothing else draws from the weather's streams, and nothing but `stepWeather` writes its state.
+// - The sky shown is the nearer of a front's two, as the record tallies the skies of each day
+//   (../Session.ts `look`), and so is the wind (`shownAt`): what the islanders perceive, and
+//   halfway through a front that it changed (events.ts `sky`, `wind`).
 
 /** game seconds (ticks) to a unit of the chain: a game minute */
 export const TICKS_PER_UNIT = 60;
-/** the sky and wind a game starts with, at rest */
+/** at rest, as the render pipeline starts */
 export const START_SKY: WeatherName = 'fair';
 export const START_WIND: Readonly<SkyWind> = RESTING_WIND;
 
-/** A front: the sky and wind moving from one to the other between two ticks (at rest from `end`). */
+/** The sky and wind moving from one to the other between two ticks (at rest from `end`). */
 export interface Front {
 	start: number;
 	end: number;
@@ -50,10 +39,9 @@ export interface Front {
 	toWind: SkyWind;
 }
 
-/** The weather's state (SimSystems.weather). */
 export interface WeatherState {
-	/** the fronts that reach into the current game day, oldest first; the last is the one under way
-	 * or the last one */
+	/** those that reach into the current game day, so today's sky is known at every tick of it
+	 * (warmth.ts `dayAir`), oldest first; the last is the one under way or the last one */
 	fronts: Front[];
 	/** the tick the next turn starts at */
 	next: number;
@@ -61,20 +49,20 @@ export interface WeatherState {
 	streams: ChainStreams;
 }
 
-/** The weather at a moment: the front it is in and how far along (0 to 1; 1 at rest). */
+/** The front it is in and how far along (0 to 1; 1 at rest). */
 export interface WeatherNow {
 	from: WeatherName;
 	to: WeatherName;
 	fromWind: SkyWind;
 	toWind: SkyWind;
 	progress: number;
-	/** the nearer of the two skies */
 	shown: WeatherName;
 }
 
 const ticks = ( units: number ) => Math.round( units * TICKS_PER_UNIT );
 
-/** A game's weather at its start, at tick `tick`: a fair sky at rest, its first hold drawn. */
+/** A fair sky at rest, its first hold drawn; the game's seed seeds the streams, so each seed has
+ * its own weather. */
 export function startWeather( seed: number, tick: number ): WeatherState {
 
 	const streams = seededStreams( seed );
@@ -93,7 +81,6 @@ function turn( streams: ChainStreams, last: Front, next: number ): { front: Fron
 
 }
 
-// the first tick of the game day `clock` is in
 const dayStart = ( clock: ClockState ) => dayOf( clock ) * SECONDS_PER_GAME_DAY - Math.round( clock.startHour * 3600 );
 
 // keeps the fronts that reach into the current day: the last one that started by its start, and those after
@@ -104,7 +91,7 @@ function trim( w: WeatherState, clock: ClockState ): void {
 
 }
 
-/** The weather at the clock's tick: a turn whose tick has come starts its front. Returns that front, else null. */
+/** Returns the front a turn started at the clock's tick, else null. */
 export function stepWeather( w: WeatherState, clock: ClockState ): Front | null {
 
 	if ( clock.tick < w.next ) return null;
@@ -133,7 +120,8 @@ export function frontsUntil( w: Readonly<WeatherState>, until: number ): Front[]
 
 }
 
-/** The weather at tick `t` (a fraction between ticks too) among `fronts` (`frontsUntil` past `t`). */
+/** The weather at tick `t` (a fraction between ticks too) among `fronts` (`frontsUntil` past
+ * `t`). */
 export function weatherIn( fronts: readonly Front[], t: number ): WeatherNow {
 
 	let i = fronts.length - 1;
@@ -145,14 +133,13 @@ export function weatherIn( fronts: readonly Front[], t: number ): WeatherNow {
 
 }
 
-/** The weather now, at tick `t` (the clock's tick, or between ticks). */
 export function weatherAt( w: Readonly<WeatherState>, t: number ): WeatherNow {
 
 	return weatherIn( w.fronts, t );
 
 }
 
-/** The sky and the wind as they show at tick `t`: of a front under way, the nearer of the two. */
+/** Of a front under way, the nearer of the two. */
 export function shownAt( w: Readonly<WeatherState>, t: number ): { sky: WeatherName; wind: WindLevel } {
 
 	const { shown, progress, fromWind, toWind } = weatherAt( w, t );
@@ -160,8 +147,7 @@ export function shownAt( w: Readonly<WeatherState>, t: number ): { sky: WeatherN
 
 }
 
-/** A turn of the forecast: when its front starts and how long it takes (game hours from now; the
- * front under way first, its start negative), and the skies and winds it moves between. */
+/** `at` and `duration` in game hours, `at` from now (of the front under way, negative). */
 export interface ForecastTurn {
 	at: number;
 	duration: number;
@@ -170,8 +156,7 @@ export interface ForecastTurn {
 	wind: SkyWind;
 }
 
-/** The weather's turns over the next `hours` game hours from tick `now`: the front under way, then
- * each turn the chain will take. */
+/** The front under way, then each turn the chain will take over the next `hours` game hours. */
 export function forecastTurns( w: Readonly<WeatherState>, now: number, hours: number ): ForecastTurn[] {
 
 	const until = now + hours * 3600;

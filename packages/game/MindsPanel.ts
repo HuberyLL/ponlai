@@ -6,21 +6,9 @@ import type { EntityId } from './sim/types.ts';
 
 // The developer's panel of an islander's mind: what their body and brain last read and answered.
 //
-// A developer's panel, not a player interface (no player sees it: the debug panel's Game folder opens
-// it, in a development build alone, GameDebug.ts): for the islander selected in the game (else the one
-// the Game folder inspects), what LiveMinds.ts kept of their last decision and their last thought. The
-// decision: the whole text the decision model read (its state), each question with its options as
-// worded, the option chosen and every option's probability, the likelihoods; the thought: the
-// islander's own beginning (what they remember, each kept block) and what changes, the tools offered,
-// then the calls and the text it wrote. Each with its model, its tokens and what it cost, and the
-// islander's and the page's dollars so far. What they last read and did in a talk, and the last time
-// they told the days grown old again, are shown like a thought. It shows English labels and the
-// islanders' words as they were read; nothing of it is in the catalogues. A new game or a load empties
-// it (LiveMinds.ts `forget`).
-//
-// It writes its text only when what it shows changed (another islander, a newer answer), and
-// reads the kept answers a few times a second (GameDebug.ts `update`), so it costs nothing per
-// frame.
+// No player sees it: the debug panel's Game folder opens it, in a development build alone
+// (GameDebug.ts). What it shows is what LiveMinds.ts kept; its labels are English and nothing of it
+// is in the catalogues.
 
 export class MindsPanel {
 
@@ -28,7 +16,7 @@ export class MindsPanel {
 	private readonly root: HTMLElement;
 	private readonly head: HTMLElement;
 	private readonly body: HTMLElement;
-	// what is written now: whose, and the answers it was written from
+	// whose is written now, and the answers it was written from
 	private shownWho: EntityId | null = null;
 	private shownTold: MindsTold | undefined = undefined;
 	private shownChoice: Told | undefined = undefined;
@@ -41,7 +29,7 @@ export class MindsPanel {
 
 		this.game = game;
 		const root = this.root = document.createElement( 'div' );
-		// (inline: a developer's panel has no place in the interface's style sheets)
+		// inline: a developer's panel has no place in the interface's style sheets
 		root.style.cssText = 'position:fixed;left:12px;top:12px;bottom:12px;width:min(720px,46vw);overflow:auto;z-index:20;padding:10px 12px;background:rgba(8,12,16,0.88);color:#d8e2e6;font:12px/1.45 ui-monospace,Menlo,monospace;border:1px solid rgba(214,236,240,0.2);white-space:pre-wrap;word-break:break-word;';
 		this.head = document.createElement( 'div' );
 		this.head.style.cssText = 'font-weight:bold;margin-bottom:8px;';
@@ -64,7 +52,8 @@ export class MindsPanel {
 
 	}
 
-	/** Shows `inspected`'s mind unless an islander is selected in the game; writes only what changed. */
+	/** Shows `inspected`'s mind unless an islander is selected in the game; writes only what
+	 * changed, so it costs nothing per frame. */
 	update( inspected: EntityId ): void {
 
 		if ( ! this.shown ) return;
@@ -119,7 +108,6 @@ function section( title: string, text: string ): HTMLElement[] {
 
 const usage = ( told: Told ) => `${ told.model }: ${ Object.entries( told.usage ).map( ( [ k, v ] ) => `${ k } ${ v }` ).join( ', ' ) } tokens; ${ told.dollars === undefined ? 'cost unknown' : dollars( told.dollars ) }`;
 
-// the decision model's reading and answer, in full
 function decision( told: Told ): string {
 
 	const read = told.read as DecideRequest, said = told.said as { choices: Record<string, { choice: string; probabilities: Record<string, number> }>; nouls: Record<string, number> };
@@ -130,7 +118,6 @@ function decision( told: Told ): string {
 		const answer = said.choices[ name ], probabilities = answer?.probabilities ?? {};
 		if ( q.type === 'choice' ) {
 
-			// (the options by their probability, the chosen one marked)
 			const options = Object.entries( q.criteria ).sort( ( a, b ) => ( probabilities[ b[ 0 ] ] ?? 0 ) - ( probabilities[ a[ 0 ] ] ?? 0 ) );
 			for ( const [ id, words ] of options ) out.push( `${ id === answer?.choice ? '▶' : ' ' } ${ ( ( probabilities[ id ] ?? 0 ) * 100 ).toFixed( 1 ).padStart( 5 ) }%  ${ id }${ words ? `: ${ words }` : '' }` );
 
@@ -141,7 +128,6 @@ function decision( told: Told ): string {
 
 }
 
-// the language model's reading and what it wrote, in full
 function thought( told: Told ): string {
 
 	const read = told.read as { tools: Record<string, unknown>; kept: string[]; prompt: string }, said = told.said as { calls: { tool: string; args: unknown }[]; text: string };

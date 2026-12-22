@@ -6,34 +6,19 @@ import type { Villager } from './types.ts';
 
 // An islander's four attributes: drawn once as the body appears, and scaled by its age.
 //
-// An islander's four attributes (docs/design/game-design.md, The islanders): strength (heavy work),
-// dexterity (fine work), constitution (how fast health is lost and comes back) and
-// athletics (walking and climbing a palm). Each is the body's peak, drawn once as it appears (a new game's islanders at
-// its start) and never changed; what it is now is the peak scaled by its age (`attributeNow`), read
-// in whole years, so it changes only on a birthday. The peak is stored on the body (a key of the
-// body: body.ts), its current value never.
-//
-// The scale: 0 to 100, where PEAK (50) is an ordinary adult at their peak. A peak is drawn round the
-// mean of its sex (MEANS) with a spread of SPREAD between people, clamped to 0..100 and kept whole.
-// The sexes differ in strength, dexterity and athletics, and their ranges overlap widely; the rules
-// read only the numbers. The draw comes from the game's seed and the islander's id, never the game's
-// seeded generator, so it leaves the game's later draws as they were, and a save written before
-// attributes existed gets for each body what it would have drawn (`fillAttributes`).
-//
-// Ageing (AGEING): rough present-day curves of grip strength, hand dexterity and fitness by age,
-// piecewise linear in whole years; athletics follows the island's own walking pace by age
-// (characters/Ages.ts `paceAt`, which the figures read too). All numbers here are first values, to
-// be tuned together.
+// Strength is for heavy work, dexterity for fine work, constitution for how fast health is lost and
+// comes back, athletics for walking and climbing a palm. The body stores each one's peak, which
+// never changes; what it is now is worked out from the age in whole years (`attributeNow`), so it
+// changes only on a birthday. All numbers here are first values, to be tuned together.
 
 export const ATTRIBUTES = [ 'strength', 'dexterity', 'constitution', 'athletics' ] as const;
 export type Attribute = typeof ATTRIBUTES[ number ];
 export type Attributes = Record<Attribute, number>;
 
-/** the top of an attribute's scale */
 export const ATTRIBUTE_MAX = 100;
-/** an ordinary adult at their peak */
+/** an ordinary adult at their peak, on the scale 0 to ATTRIBUTE_MAX */
 export const PEAK = 50;
-/** the spread of the peaks between people (one standard deviation) */
+/** one standard deviation of the peaks between people */
 const SPREAD = 10;
 /** the mean peak by sex */
 export const MEANS: Readonly<Record<Sex, Attributes>> = {
@@ -42,7 +27,9 @@ export const MEANS: Readonly<Record<Sex, Attributes>> = {
 };
 
 type Keys = readonly ( readonly [ number, number ] )[];
-/** an attribute's share of its peak by age (years); athletics: `paceAt` */
+/** an attribute's share of its peak by age (years), piecewise linear: rough present-day curves of
+ * grip strength, hand dexterity and fitness. Athletics follows the island's own walking pace by age
+ * (characters/Ages.ts `paceAt`), which the figures read too */
 const AGEING: Readonly<Record<Exclude<Attribute, 'athletics'>, Keys>> = {
 	strength: [ [ 5, 0.25 ], [ 10, 0.4 ], [ 15, 0.75 ], [ 20, 0.95 ], [ 25, 1 ], [ 40, 1 ], [ 50, 0.95 ], [ 60, 0.85 ], [ 70, 0.75 ], [ 80, 0.6 ] ],
 	dexterity: [ [ 5, 0.4 ], [ 10, 0.7 ], [ 15, 0.9 ], [ 20, 1 ], [ 50, 1 ], [ 60, 0.95 ], [ 70, 0.85 ], [ 80, 0.75 ] ],
@@ -67,14 +54,12 @@ function at( keys: Keys, x: number ): number {
 
 }
 
-/** An attribute's share of its peak at an age, in whole years. */
 export function ageing( attribute: Attribute, years: number ): number {
 
 	return attribute === 'athletics' ? paceAt( years ) : at( AGEING[ attribute ], years );
 
 }
 
-/** What an attribute of a body is now: its peak scaled by its age in whole years. */
 export function attributeNow( v: Pick<Villager, 'born' | 'attributes'>, attribute: Attribute, tick: number ): number {
 
 	return v.attributes[ attribute ] * ageing( attribute, Math.floor( ageOf( v, tick ) ) );
@@ -82,7 +67,8 @@ export function attributeNow( v: Pick<Villager, 'born' | 'attributes'>, attribut
 }
 
 // a generator state from the game's seed and an islander's id (FNV-1a over the id's code units,
-// from the seed), apart from the game's own generator
+// from the seed), apart from the game's own generator, so a draw leaves the game's later draws as
+// they were
 function streamOf( seed: number, id: string ): { state: number } {
 
 	let h = ( 0x811C9DC5 ^ seed ) >>> 0;
@@ -91,8 +77,8 @@ function streamOf( seed: number, id: string ): { state: number } {
 
 }
 
-/** The peaks an islander of a sex draws, from the game's seed and its id: each round its sex's mean,
- * a normal deviate as the sum of twelve uniforms less six (exact operations only: maths.ts). */
+/** The peaks an islander of a sex draws, from the game's seed and its id: a normal deviate as the
+ * sum of twelve uniforms less six (exact operations only: maths.ts). */
 export function drawAttributes( seed: number, id: string, sex: Sex ): Attributes {
 
 	const stream = streamOf( seed, id ), drawn = {} as Attributes;
@@ -107,7 +93,8 @@ export function drawAttributes( seed: number, id: string, sex: Sex ): Attributes
 
 }
 
-/** A loaded body's attributes made whole: those the save lacks, as the body would have drawn them. */
+/** A loaded body's attributes made whole: those the save lacks, as the body would have drawn
+ * them. */
 export function fillAttributes( saved: unknown, seed: number, v: Pick<Villager, 'id' | 'sex'> ): Attributes {
 
 	const drawn = drawAttributes( seed, v.id, v.sex );

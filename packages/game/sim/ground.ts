@@ -4,10 +4,8 @@ import type { Vec2 } from './types.ts';
 
 // What the game reads off the island's ground: the cells near a point, and clearance.
 //
-// What the game reads off the island's ground for its places (places.ts): the cells within a
-// distance of a point, and whether a patch of ground is clear for something to stand on it.
-// Everything derives from the grid (the world's own island and obstacles), never from coordinates
-// placed by hand, so any island gets the same rules.
+// Everything derives from the grid, never from coordinates placed by hand, so any island gets the
+// same rules.
 
 /** open ground a building needs round the ground it blocks (m), for clearAround */
 export const CLEAR_RING = 1.0;
