@@ -100,6 +100,7 @@
 //      progress outside a scene, or an unhandled error
 //   3  another client kept the GPU busy past `--idle-wait` (without `--contended`): nothing measured
 //      or the run stopped with the finished scenes written
+//   4  the user is playing (tools/kit/playing.mjs): nothing measured, or the run stopped with no summary
 
 import '../kit/help.mjs';
 import { existsSync } from 'node:fs';
@@ -108,6 +109,7 @@ import path from 'node:path';
 import { withGpuLock } from '../kit/gpu-lock.mjs';
 import { announceHeadedRun } from '../kit/display-gate.mjs';
 import { startLoadTimeline } from '../kit/load-timeline.mjs';
+import { playing, stopForPlay } from '../kit/playing.mjs';
 import { ACCEPT, ACCEPT_MAX, BLOCK, BLOCKS, CHROME_ARGS, COMPARE, CONTENDED_OK, DISPLAY, EXIT_CONTENDED, EXTRA_Q, FRESH, H, HANG_SECONDS, HOOKS, IDLE_THRESHOLD, IDLE_WAIT, LABEL, LAG, LOAD_TIMELINE, MIN_SLICES, MODE, MOTION, ORBIT, PLAY, OUT, QUALITY, REPEAT, SCALE, SCALES, SECONDS, SETTLE, SLICE, SLICES, STOP_MARGIN, STOP_WIDTH, STRICT, TARGET, TARGET_SLACK, TIMESTAMP_MODE, TOGGLE, URL_A, VSYNC, W, WARMUP, WORLD_CACHE, executablePath, flags, opt, sceneNames } from './profile-frame/options.mjs';
 import { state } from './profile-frame/state.mjs';
 import { acceptance, r2 } from './profile-frame/stats.mjs';
@@ -121,6 +123,8 @@ import { chromeVersion, close, open, preload } from './profile-frame/browser.mjs
 
 async function main() {
 
+	// (before the preload; the lock stops a run that queues or measures when the user starts to play)
+	if ( playing() ) stopForPlay( `profile-frame ${ LABEL }` );
 	await mkdir( OUT, { recursive: true } );
 	state.scenesFile = path.join( OUT, 'scenes.jsonl' );
 	await writeFile( state.scenesFile, '' );

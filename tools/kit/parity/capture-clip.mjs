@@ -301,7 +301,7 @@ try {
 			// a clip of one frame is a rest image, so the other temporal modes wait for their rest
 			// too
 			...( gtRest || ( s.taa && clip.frames <= 1 ) ? { converge: ( k ) => k >= lead && captured( k - lead ) } : {} ),
-			onFrame: async ( k ) => {
+			pace: window.__frameRoom, onFrame: async ( k ) => {
 
 				const i = k - lead;
 				if ( i < 0 || ! captured( i ) ) return;
@@ -366,7 +366,7 @@ try {
 
 				const s = window[ g.handle ], clip = window[ g.clip ];
 				await s.loop.step( { frames: 1, dt: clip.dt, clock: clip.clock, camera: clip.camera, ...( clip.scale ? { scale: clip.scale } : {} ),
-					onFrame: () => window.__clipAgain( s.renderer.info.frame ) } );
+					pace: window.__frameRoom, onFrame: () => window.__clipAgain( s.renderer.info.frame ) } );
 
 			}, PAGE );
 

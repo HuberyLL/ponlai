@@ -85,7 +85,7 @@
 // retune (with --check: a jump page failed, else diff-set.py's own code); 2 bad usage, or with --check
 // a reference set that failed or is not made of fresh loads.
 import '../kit/help.mjs';
-import { chromium } from 'playwright';
+import { chromium } from '../kit/gentle-pages.mjs';
 import { spawn } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';

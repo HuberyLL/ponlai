@@ -67,12 +67,14 @@ Shared modules, used instead of copies:
 - `tools/kit/capture-browser.mjs` (the browser, warm profiles, readiness), `tools/kit/reference.mjs`
   (stored references), `tools/kit/parity/tables.mjs` (the views' and clips' tables; its header gives
   their contract), `tools/kit/pixels.py` (image metrics), `tools/kit/gpu-lock.mjs`,
-  `tools/kit/job.mjs`, `tools/kit/qos.mjs`.
+  `tools/kit/job.mjs`, `tools/kit/qos.mjs`, and `tools/kit/gentle-pages.mjs` (`chromium` for a tool
+  that launches its own browser).
 - CPU-heavy node tools import `qos.mjs` first. Python tools declare their dependencies inline (PEP
   723) and run with `uv run`.
 
 Output and exit codes: files under `artifacts/` (images, JSON) with a short summary on stdout; exit
-0 passed, 1 failed, 3 contended (the GPU was busy, nothing measured). A long tool prints progress
+0 passed, 1 failed, 3 contended (the GPU was busy, nothing measured), 4 the user is playing
+(`docs/reference/gpu-lock.md`, While the user plays). A long tool prints progress
 lines, so `node tools/kit/job.mjs wait` shows where it is.
 
 The GPU lock (`docs/reference/gpu-lock.md`): a tool that renders takes it, shared for paused

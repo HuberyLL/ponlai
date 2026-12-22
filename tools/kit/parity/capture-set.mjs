@@ -114,6 +114,7 @@ import { viewTable } from './tables.mjs';
 import { selectViews, viewQuery, loadSignature, viewDefs, describeViews, jumpClean } from './adhoc.mjs';
 import { gpuUtilisation } from '../gpu-lock.mjs';
 import { samePixels } from '../capture-browser.mjs';
+import { patient } from '../playing.mjs';
 import { ensureReference, setKey, resolveRefDir, checkServed } from '../reference.mjs';
 import PROJECT from '../../project.mjs';
 import { ROOT } from '../root.mjs';
@@ -275,7 +276,7 @@ async function captureGroup( url, dir, list ) {
 					child.kill( 'SIGTERM' );
 					killer = setTimeout( () => child.kill( 'SIGKILL' ), 15000 );
 
-				}, timeout * 3 + 120000 );
+				}, patient( timeout * 3 + 120000 ) );
 
 			} else if ( m.type === 'page' ) {
 

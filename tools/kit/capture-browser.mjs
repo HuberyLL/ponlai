@@ -88,13 +88,14 @@
 // no queued frames, and the GPU is free for other captures meanwhile. Builds without `loop` are
 // captured with the loop running.
 import './qos.mjs'; // first: the decode and compare below run with the application policy
-import { chromium } from 'playwright';
+import { chromium } from './gentle-pages.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { createHash } from 'node:crypto';
 import PROJECT from '../project.mjs';
+import { patient } from './playing.mjs';
 import { ROOT as REPO, outputDir } from './root.mjs';
 
 // as the project's configuration names them; passed in, since a closure run in the page sees
@@ -509,7 +510,7 @@ export async function waitForSettled( page, { timeout = 60000 } = {} ) {
 		} );
 		return { settled, framesWaited: s.renderer.info.frame - from, wallMs: Math.round( performance.now() - start ), ...( settled ? {} : { settle: diag().settle } ) };
 
-	}, { timeout, n: PAGE } );
+	}, { timeout: patient( timeout ), n: PAGE } );
 
 }
 
@@ -573,7 +574,7 @@ export async function waitForStable( page, { every = STABLE.every, repeats = STA
 		await s.loop.stop();
 		return frameNow();
 
-	}, { every, timeout, handle: PAGE.handle } );
+	}, { every, timeout: patient( timeout ), handle: PAGE.handle } );
 	try {
 
 		const start = performance.now();
@@ -612,7 +613,7 @@ export async function waitForStable( page, { every = STABLE.every, repeats = STA
 			if ( inExact >= repeats ) status = 'exact';
 			else if ( inTolerance >= repeats && waited >= patience ) status = 'tolerance';
 			else if ( waited >= cap ) status = 'capped';
-			else if ( performance.now() - start > timeout ) throw new Error( `waitForStable: not stable within ${ timeout } ms (${ waited } frames)` );
+			else if ( performance.now() - start > patient( timeout ) ) throw new Error( `waitForStable: not stable within ${ timeout } ms (${ waited } frames)` );
 
 		}
 		const n = history.length;
@@ -662,7 +663,7 @@ export async function waitForRest( page, { timeout = 60000 } = {} ) {
 		return { framesWaited: s.renderer.info.frame - from, restEpoch: s.taa.epoch.value, restTarget: diag().restTarget,
 			restCompleted: s.taa.rest.completed, restRestarts: s.taa.rest.restarts };
 
-	}, { timeout, n: PAGE } );
+	}, { timeout: patient( timeout ), n: PAGE } );
 	return { rule: 'rest', status: 'converged', temporal: true, ...record, wallMs: Math.round( performance.now() - start ) };
 
 }

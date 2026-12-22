@@ -36,6 +36,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import PROJECT from '../project.mjs';
+import { playing, stopForPlay } from './playing.mjs';
 
 export const GATE_FILE = path.join( os.homedir(), PROJECT.machine.home, 'display-allowed' );
 
@@ -57,6 +58,7 @@ export function displayAllowedUntil() {
 
 export function requireDisplayAllowed( label = 'a headed run' ) {
 
+	if ( playing() ) stopForPlay( label );
 	if ( displayAllowedUntil() ) return;
 	throw new Error( `${ label } would open a window on the user's screen, and headed runs are not allowed now (${ GATE_FILE }). ` +
 		'Use a headless run instead, or record this run as pending: it can be run once headed runs are ' +
@@ -98,8 +100,8 @@ if ( process.argv[ 1 ] && path.resolve( process.argv[ 1 ] ) === fileURLToPath( i
 
 	} else if ( command === 'status' ) {
 
-		const until = displayAllowedUntil();
-		console.log( until ? `headed runs allowed until ${ until.toLocaleString() }` : 'headed runs not allowed' );
+		const until = playing() ? null : displayAllowedUntil();
+		console.log( until ? `headed runs allowed until ${ until.toLocaleString() }` : `headed runs not allowed${ playing() ? ': the user is playing (tools/kit/playing.mjs)' : '' }` );
 		process.exitCode = until ? 0 : 1;
 
 	} else {

@@ -75,7 +75,7 @@
 // Exit codes: 0 done; 1 a page error or console error in any run, or with `--strict` a FAIL against
 // the reference (without `--compare`, any step that created a pipeline); 2 no `--url`.
 import '../kit/help.mjs';
-import { chromium } from 'playwright';
+import { chromium } from '../kit/gentle-pages.mjs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { acquireGpuLock } from '../kit/gpu-lock.mjs';

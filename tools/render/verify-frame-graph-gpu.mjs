@@ -64,7 +64,7 @@
 // or the url is not the dev server.
 import '../kit/help.mjs';
 
-import { chromium } from 'playwright';
+import { chromium } from '../kit/gentle-pages.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { acquireGpuLock } from '../kit/gpu-lock.mjs';

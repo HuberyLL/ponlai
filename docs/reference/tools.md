@@ -75,6 +75,7 @@ Contents:
 | Run a long command as a job; wait on jobs or a condition; stop jobs | `tools/kit/job.mjs` |
 | Run a command with the application scheduling policy on macOS | `tools/kit/qos.mjs` |
 | Whether a headed browser run may take the screen now | `tools/kit/display-gate.mjs` |
+| Whether the user is playing a game, so that the tools render gently beside it; switching that by hand | `tools/kit/playing.mjs` |
 | What the tools leave on disk, and removing it | `tools/kit/storage.mjs` |
 
 ## Render: the render pipeline's tools (`tools/render/`)

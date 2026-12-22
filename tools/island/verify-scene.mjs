@@ -22,7 +22,7 @@
 //
 // Exit codes: 0 every check passed; 1 a check failed or the run broke.
 import '../kit/help.mjs';
-import { chromium } from 'playwright';
+import { chromium } from '../kit/gentle-pages.mjs';
 import { acquireGpuLock } from '../kit/gpu-lock.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';

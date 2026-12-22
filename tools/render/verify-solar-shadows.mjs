@@ -26,7 +26,7 @@
 // Exit codes: 0 the probes ran and the page logged no error; 1 a probe threw, the page logged an
 // error, or the url is not the dev server (a failed assertion is thrown).
 import '../kit/help.mjs';
-import { chromium } from 'playwright';
+import { chromium } from '../kit/gentle-pages.mjs';
 import { acquireGpuLock } from '../kit/gpu-lock.mjs';
 import { requireDevServer } from '../kit/dev-server.mjs';
 import assert from 'node:assert/strict';

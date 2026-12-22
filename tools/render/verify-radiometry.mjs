@@ -31,7 +31,7 @@
 // Exit codes: 0 every check passes; 1 a check failed or the page logged an error (a failed
 // assertion is thrown, before the JSON is written).
 import '../kit/help.mjs';
-import { chromium } from 'playwright';
+import { chromium } from '../kit/gentle-pages.mjs';
 import { acquireGpuLock } from '../kit/gpu-lock.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
