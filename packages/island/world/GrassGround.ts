@@ -4,7 +4,7 @@ import { VEGETATION_STRIDE as STRIDE, type RimGroundField } from './types.ts';
 import { RIM_INNER_LIMIT, RIM_MAX_DROP, rimTurfCover, sampleRimGround } from './RimGround.ts';
 import { hash3i, noise3, smoothstep as smoothstepNumber } from '../../render/data.ts';
 import { grassOnLitter } from '../things/bamboo/Groves.ts';
-import type { GrassClearing } from './Outcrops.ts';
+import type { GrassClearing } from '../things/outcrop/Clearing.ts';
 import type { HeightFn } from './WorldShapes.ts';
 
 // The meadow's ground map and lip's map, baked on the CPU from the turf anchors.
@@ -14,7 +14,7 @@ import type { HeightFn } from './WorldShapes.ts';
 // left out. The ground map holds the share of the anchors that hold turf (inland `supportsMeadow`,
 // on the rim the rim's turf TerrainMaterial.ts draws, RimGround.ts `rimTurfCover`, thinning into
 // the bamboo groves, things/bamboo/Groves.ts `grassOnLitter`, and worn bare round the stone outcrops,
-// Outcrops.ts `outcropClearing`), their mean height, their mean sky visibility and the
+// things/outcrop/Clearing.ts), their mean height, their mean sky visibility and the
 // grass-height map (HEIGHT_MAP, shorter round the outcrops) with the land's edge's share
 // (GROUND_A). On the lip, where the turf falls away over the bevel, a texel's roots are a line in
 // the rim distance instead, and the lip's map beside it holds that line's slope, the rim distance
@@ -86,8 +86,7 @@ export interface GrassPlan {
  * texels: the mean height of the anchors that hold turf, their share (0 where they are too few),
  * their mean sky visibility (1 where none) and the grass-height map with the land's edge's share
  * (GROUND_A). `bank` is the share of the ground that is a bank's (ChunkMerge.ts `bankShares`),
- * `clearing` the ground worn round the stone outcrops (Outcrops.ts `outcropClearing`; none when not
- * given). */
+ * `clearing` the ground worn round the stone outcrops (none when not given). */
 export function plantGrass( veg: Float32Array, rim: RimGroundField, top: HeightFn, bank: HeightFn, clearing: GrassClearing | null = null ): GrassPlan {
 
 	const size = MEADOW_SIZE, n = veg.length / STRIDE;

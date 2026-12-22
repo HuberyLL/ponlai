@@ -428,7 +428,7 @@ export const FLAT_ROLL = 0.02;
 
 /** The land's middle: the rasters' node on the flat land (`FLAT_ROLL`) nearest the world's origin,
  * from the rasters alone. The tall plants keep clear of it (things/bamboo/Groves.ts `middleOf`) and the
- * first stone outcrop stands near it (Outcrops.ts), so it is open ground to build on; a ring
+ * first stone outcrop stands near it (things/outcrop/Place.ts), so it is open ground to build on; a ring
  * island's or a crescent's middle is its lagoon or bay, and the land nearest it its beach, so the
  * flat land is asked for. */
 export function landMiddle( g: TerrainGrids ): { x: number; z: number } {

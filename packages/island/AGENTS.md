@@ -16,7 +16,8 @@ folder alone; the root `AGENTS.md` holds the rules every change follows.
   folder a thing is not named, but in the arrangements it stands in (`things/arranged/`, several
   things placed mixed): whoever needs something of it asks all of them through `Placed.ts`. Only
   the bamboo's groves are asked for by name (`things/bamboo/Groves.ts`): the soil, the grass, the other
-  plants and the stones follow them. The outcrops are no things.
+  plants and the outcrops follow them. The outcrops have a folder too, but are no thing: each is
+  several stones in one mesh, and whoever needs them asks their folder (`things/outcrop/`).
 - The sea floor's large shapes are heights of the terrain (`packages/island/world/Terrain.ts`): the
   platform of reef rock round the island with the sand in its lows
   (`packages/island/world/Reef.ts`), the fall from its edge and a ring island's lagoon. The reef is

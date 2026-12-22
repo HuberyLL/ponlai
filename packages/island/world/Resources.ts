@@ -1,12 +1,11 @@
 import { PLACED, type ThingSites } from '../things/Placed.ts';
-import type { Outcrop } from './Outcrops.ts';
 
 // The roster of what the land holds that the game's rules may take: one entry per resource.
 //
 // What the land holds that people may take, as plain data the game's rules read (the roster): the
 // same shape for every kind, so the rules count and block them alike. Only the plants that are
 // resources are listed (the land's placement's, LandPlacement.ts), and the stone outcrops
-// (Outcrops.ts); the sea's kinds are kinds the shape leaves open.
+// (things/outcrop/Place.ts); the sea's kinds are kinds the shape leaves open.
 // - A resource (`Resource`): its kind, where it stands (a foot, a clump's middle), how much of it
 //   there is untouched (`full`), how large one of it is (`size`) and the ground it blocks
 //   (`blocks`), each block standing while more than its `over` of the resource is left.
@@ -18,20 +17,12 @@ import type { Outcrop } from './Outcrops.ts';
 //   bamboo's culms). `full` is its plants, `size` their mean size as the thing gives it, `x`, `z` the
 //   mean of their feet, with a block per plant at its foot (`r` 0: its own cell), `over` its place in
 //   the resource's order, so the plants go from the last.
-// - The stones: one resource per outcrop (Outcrops.ts), id `stone:I,J` (its cell of the outcrops'
-//   lattice, OUTCROPS `lattice`), `x`, `z` its middle, `full` the units of its stones (a piece 1, a
-//   block by its volume), `size` its largest block's width (m). Its stones go in a fixed order as
-//   the amount falls, the outcrop's own (Outcrops.ts): the pieces first, in the order they were
-//   laid, then the blocks from the smallest to the largest. Stone k of n in that order stands while
-//   more than the units of the stones after it are left (`over`), so at `left` units the first
-//   `stonesGone( outcrop, left )` stones have gone and the rest stand: a piece goes with each unit
-//   taken, a block when the last of its units is (at 0 left the largest block, the last to go,
-//   has gone). The island draws an outcrop at an amount by that order
-//   (ResourceView.ts) and the rules block and count by it. A block blocks the ground it covers while
-//   it stands (`r` half its width, `over` as above); a piece blocks nothing, people step over it.
-// Every world holds at least a few of each kind where people walk to them: the
-// palms' and the pines' `assured` (their Place.ts), the shrubs' (things/arranged/MeadowIslands.ts), OUTCROPS `least` outcrops
-// with loose pieces, the first near the land's middle (Outcrops.ts), and a grove
+// - The stones: one resource per outcrop, its stones going in their order (things/outcrop/Place.ts
+//   `outcropResource`): `size` its largest block's width (m), the ground of a block blocked while it
+//   stands, a piece blocking none, as people step over it.
+// Every world holds at least a few of each kind where people walk to them: the palms' and the pines'
+// `assured` (their Place.ts), the shrubs' (things/arranged/MeadowIslands.ts), the outcrops' `least`
+// with loose pieces, the first near the land's middle (their Place.ts), and a grove
 // (things/bamboo/Groves.ts GROVES `narrow`); tools/island/verify-world-minimums.mjs counts them over
 // many worlds. The roster's order: the things' in their order (things/Placed.ts `PLACED`), each
 // kind's as the thing gathers them, then the outcrops in the order they were placed.
@@ -83,15 +74,8 @@ export function clumpCell( r: Resource ): { i: number; j: number } | null {
 
 }
 
-/** The id of an outcrop's resource. */
-export function outcropId( outcrop: Outcrop ): string {
-
-	return resourceId( 'stone', outcrop );
-
-}
-
-/** The roster of a land's `plants` and `outcrops` (see the header). */
-export function rosterOf( plants: ThingSites, outcrops: readonly Outcrop[] ): Resource[] {
+/** The roster of a land's `plants` (see the header); the outcrops follow it (LandPlacement.ts). */
+export function rosterOf( plants: ThingSites ): Resource[] {
 
 	const roster: Resource[] = [];
 	for ( const { name, resource } of PLACED ) {
@@ -108,19 +92,6 @@ export function rosterOf( plants: ThingSites, outcrops: readonly Outcrop[] ): Re
 			} );
 
 		}
-
-	}
-	for ( const o of outcrops ) {
-
-		const full = o.stones.reduce( ( n, st ) => n + st.units, 0 ), blocks: ResourceBlock[] = [];
-		let after = full;
-		for ( const st of o.stones ) {
-
-			after -= st.units;
-			if ( st.block ) blocks.push( { x: st.x, z: st.z, r: st.size / 2, over: after } );
-
-		}
-		roster.push( { id: outcropId( o ), kind: 'stone', x: o.x, z: o.z, full, size: Math.max( ...o.stones.filter( ( st ) => st.block ).map( ( st ) => st.size ) ), blocks } );
 
 	}
 	return roster;

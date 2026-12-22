@@ -74,7 +74,7 @@ export function plantLand( ground: PlantGround ): ThingSites {
 /** The island's plants on `data`'s land (see the header): those of its land's own placement
  * (`plantLand`, in the land's record: WorldData `placed`) on the page's height map, then the page's
  * arrangements, which read the rim ground's distance at a cliff's top, kept clear of the others as one
- * placement keeps them and of the outcrops' stones (Outcrops.ts). None on a land without its plants
+ * placement keeps them and of the outcrops' stones. None on a land without its plants
  * (PlantSwitch.ts). */
 export function plantIsland( data: WorldData ): ThingSites {
 
@@ -95,8 +95,7 @@ export function plantIsland( data: WorldData ): ThingSites {
 }
 
 // The steps one placement shares, adding to `plants`, each plant kept clear of those already in
-// them (their rooms, by kind: `keep`) and of `stones` (the outcrops' stones, by their rooms:
-// Outcrops.ts).
+// them (their rooms, by kind: `keep`) and of `stones` (the outcrops' stones, by their rooms).
 function planter( { box, rim, height }: Pick<PlantGround, 'box' | 'rim' | 'height'>, plants: Lists, stones: readonly { x: number; z: number; room: number }[] = [] ) {
 
 	// the land's top, off the cliff's edge (an inset under RimGround.ts RIM_REACH, the farthest in the

@@ -2,7 +2,7 @@ import type { LandLattice } from './LandLattice.ts';
 import { buildFarGrid } from './Bathymetry.ts';
 import { PLACED, rooms } from '../things/Placed.ts';
 import { recordLand, recordedThings, type IslandRecord } from './IslandRecord.ts';
-import { seatStone } from './Outcrops.ts';
+import { seatOutcrops } from '../things/outcrop/Place.ts';
 import { generateIsland } from './Playability.ts';
 import { buildTerrain, landDistance, terrainAt, terrainSample, terrainShapeOf, type TerrainGrids } from './Terrain.ts';
 import type { WorldSize } from './IslandShape.ts';
@@ -26,7 +26,7 @@ import { placeOnLand, type LandPlacement, type PlantOptions } from './LandPlacem
 // record holds, the terrain built from it with the record's shape and draw (the same call on the
 // same inputs, so the same rasters as from the seed), and the placement made on it with the
 // record's resources standing in it: its culms, pines, palms, shrubs and outcrops (their stones
-// seated again on this land, Outcrops.ts `seatStone`) and its roster, never today's generator's.
+// seated again on this land) and its roster, never today's generator's.
 // Every other plant stands as placed here, but one within its room of a recorded resource
 // (things/Placed.ts `room`: half the sum of the two rooms, a stone's its own) is left out, as
 // the placement keeps them apart (IslandPlants.ts `planter`). While the generator places as it did
@@ -90,13 +90,9 @@ function placedLand( land: LandLattice, terrain: TerrainGrids, dist: ( x: number
 function keepRecorded( placed: LandPlacement, record: IslandRecord, options: PlantOptions, height: HeightFn ): LandPlacement {
 
 	if ( options.plants === false ) return placed;
-	const { resources } = record, recorded = recordedThings( record );
-	const outcrops = record.outcrops.map( ( o ) => ( { ...o, stones: o.stones.map( ( s ) => ( { ...s, rock: seatStone( height, s ) } ) ) } ) );
+	const { resources } = record, recorded = recordedThings( record ), outcrops = seatOutcrops( record.outcrops, height );
 	// what the record's resources hold: a disc each
-	const held = [
-		...rooms( recorded ),
-		...outcrops.flatMap( ( o ) => o.stones.map( ( s ) => ( { x: s.x, z: s.z, room: s.room } ) ) ),
-	];
+	const held = [ ...rooms( recorded ), ...outcrops.flatMap( ( o ) => o.stones ) ];
 	const clear = ( room: number ) => ( p: { x: number; z: number } ) => ! held.some( ( h ) => Math.hypot( h.x - p.x, h.z - p.z ) < ( h.room + room ) / 2 );
 	// (in the things' order, as the fresh one holds them)
 	const plants = Object.fromEntries( PLACED.map( ( { name, room } ) => [ name, recorded[ name ] ?? placed.plants[ name ]?.filter( clear( room ) ) ] ) );

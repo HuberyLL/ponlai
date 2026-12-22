@@ -144,8 +144,9 @@ function derive( world: WorldMeshes, data: WorldData ): void {
 
 }
 
-// A mesh's attributes, as the cliff material reads them (`detail` and `detail2`: the island's).
-function meshGeometry( m: MeshData ): THREE.BufferGeometry {
+/** A mesh's geometry with its attributes as the cliff material reads them (`detail` and `detail2`: the
+ * island's). */
+export function meshGeometry( m: MeshData ): THREE.BufferGeometry {
 
 	const geo = new THREE.BufferGeometry();
 	geo.setAttribute( 'position', new THREE.BufferAttribute( m.positions, 3 ) );
