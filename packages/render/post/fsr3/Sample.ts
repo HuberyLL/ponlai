@@ -12,9 +12,7 @@ import type { Fsr3Bindings } from './Bindings.ts';
 
 // FSR 3's resampling kernels: bilinear and Lanczos 2 over a 4 x 4 fetch with deringing.
 //
-// The upscaler's resampling kernels: bilinear, Lanczos 2 (reference, LUT and FSR 1's
-// approximation) over a 4 x 4 fetch with deringing, and the macros that declare a fetch and a
-// sample function for a texture.
+// Lanczos 2 comes as the reference, a LUT and FSR 1's approximation.
 //
 // Differences from upstream:
 // - The FFX_HALF / min16 variants are not ported.
@@ -99,8 +97,10 @@ export function Lanczos2_UseLUT( b: Fsr3Bindings, x: N ): N {
 
 }
 
-/** The four weights of the 1D filter at t (upstream's Lanczos2( fColor0..3, t ) computes them at each
- * call: the 2D filter calls it five times, four of them at the same t). */
+/**
+ * The four weights of the 1D filter at t, which upstream's Lanczos2( fColor0..3, t ) computes at
+ * each call.
+ */
 function weights4( weight: ( x: N ) => N, t: N ): N[] {
 
 	return [
@@ -120,9 +120,11 @@ export const Filter4 = /*@__PURE__*/ Fn( ( [ fColor0, fColor1, fColor2, fColor3,
 
 } ).setLayout( { name: 'Filter4', type: 'vec4', inputs: [ 'fColor0', 'fColor1', 'fColor2', 'fColor3' ].map( ( name ) => ( { name, type: 'vec4' } ) ).concat( [ 'fWeight0', 'fWeight1', 'fWeight2', 'fWeight3' ].map( ( name ) => ( { name, type: 'float' } ) ) ) } );
 
-/** The 2D separable filter and upstream's deringing clamp to the four nearest texels. The weights of
- * x are computed once for the four rows and those of y once (the same values upstream's five 1D
- * calls compute: the reference Lanczos's sines were most of the accumulation's time). */
+/**
+ * The 2D separable filter and upstream's deringing clamp to the four nearest texels. The weights of
+ * x are computed once for the four rows and those of y once, because the reference Lanczos's sines
+ * were most of the accumulation's time.
+ */
 function lanczos2D( weight: ( x: N ) => N, Samples: FetchedBicubicSamples, fPxFrac: N ): N {
 
 	const wx = weights4( weight, fPxFrac.x );

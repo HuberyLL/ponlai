@@ -16,9 +16,9 @@ import type { Fsr3Bindings } from './Bindings.ts';
 
 // FSR 3's reactive-mask generator: how much transparent content changed each pixel.
 //
-// The reactive-mask generator (ffxFsr3UpscalerContextGenerateReactiveMask): the reactive value of a
-// pixel is how much the transparent and composited content changed it, the difference between
-// the colour before (opaque only) and after, optionally tonemapped, scaled and thresholded.
+// ffxFsr3UpscalerContextGenerateReactiveMask: a pixel's value is the difference between the colour
+// before the transparent and composited content (opaque only) and after, optionally tonemapped,
+// scaled and thresholded.
 //
 // Differences from upstream: the pass file's body is this function; the flags are a uniform as
 // upstream's (cbGenerateReactive), tested with bitwise ands, so one kernel serves every flag set.

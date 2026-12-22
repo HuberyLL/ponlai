@@ -11,10 +11,9 @@ import {
 
 // The ffx_core helpers the FSR 3 upscaler calls, in upstream's names and maths.
 //
-// The ffx_core helpers the FSR 3 upscaler's files call, in upstream's names, in the order the
-// upscaler's headers first need them. Only what the port calls is here (ffx_core holds several
-// hundred helpers); each keeps upstream's maths, and the approximations by bitcast are bit-exact
-// (`ffxApproximateReciprocalMedium`'s magic constant, the bitfield remaps).
+// They are in the order the upscaler's headers first need them. Only what the port calls is here
+// (ffx_core holds several hundred helpers); each keeps upstream's maths, and the approximations by
+// bitcast are bit-exact (`ffxApproximateReciprocalMedium`'s magic constant, the bitfield remaps).
 //
 // Differences from upstream:
 // - 32-bit only: the FFX_HALF and wave-operation helpers are not ported (the port runs SPD's

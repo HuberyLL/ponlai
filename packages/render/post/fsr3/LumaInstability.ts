@@ -14,12 +14,11 @@ import type { Fsr3Bindings } from './Bindings.ts';
 
 // FSR 3's luma instability: pixels whose luma flips back toward a recent frame's.
 //
-// Luma instability at render size: a luma that flips back towards one of the last three frames'
-// (an oscillation the accumulation should not chase) marks the pixel unstable, unless it moves,
-// was disoccluded, is reactive or changed its shading. Also shifts the four-frame luma history.
+// At render size: a flip back towards one of the last three frames' luma (an oscillation the
+// accumulation should not chase) marks the pixel unstable, unless it moves, was disoccluded, is
+// reactive or changed its shading. The pass also shifts the four-frame luma history.
 //
-// Differences from upstream: none in the maths. The history loop is unrolled; the farthest-depth
-// sample ComputeLumaInstabilityFactor takes and never reads is left out (and its parameter).
+// Differences from upstream: none in the maths. The history loop is unrolled.
 
 const N_MINUS_1 = 0;
 const N_MINUS_2 = 1;

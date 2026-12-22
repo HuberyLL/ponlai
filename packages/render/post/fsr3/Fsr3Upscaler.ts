@@ -21,23 +21,21 @@ import { FsrRcasF } from './Fsr1Rcas.ts';
 
 // The app's FSR 3.1 upscaler, on the TSL port of AMD's FidelityFX FSR 3.1.5 in this folder.
 //
-// The app's FSR 3.1 upscaler (Antialiasing.ts: aa=taa, the game's TAA), on the TSL port of AMD's
-// FidelityFX FSR 3.1.5 in this folder (Host.ts: the host's maths and frame plan; Bindings.ts: the
-// resources and constants; Passes.ts: the kernels), specialised to this renderer (Specialised.ts).
-// It stands where AMD's integration guide puts it: after the scene and its composite of the haze
+// It is the game's TAA (Antialiasing.ts: aa=taa), specialised to this renderer (Specialised.ts). It
+// stands where AMD's integration guide puts it: after the scene and its composite of the haze
 // (`hdr`, scene radiance at the render's size, FSR's HDR input), before the blooms, the depth of
 // field, the look's glow and the grade, which run on its output at the canvas's size (Pipeline.ts).
 //
 // Inputs, as FSR takes them:
-// - colour: `hdr`, with the HDR flag; exposure: the factor the display chain applies to it,
-//   2^( EV - P ), EV loaded from the exposure state's texel the meter writes (Pipeline's
-//   `exposureState`, declared as a read of the passes; so FSR's luma heuristics see what the grade
-//   sees) over the pre-exposure 2^P hdr carries (PreExposure.ts), which is FSR's pre-exposure: FSR
-//   3.1 multiplies its input by the exposure and its history by the ratio of this frame's
-//   pre-exposure to the last (`deltaPreExposure`), so the history follows a new P exactly. The
-//   reactive generator compares the scene's colour with the opaque image in scene units (both
-//   divided by 2^P), as it did before the pre-exposure. While the rest's sequence runs after a new
-//   P, the held copy (stored at the old P) is not shown: the sequence's own frames are;
+// - colour: `hdr`, with the HDR flag; exposure: the factor the display chain applies to it, 2^( EV
+//   - P ), EV loaded from the exposure state's texel the meter writes (Pipeline's `exposureState`),
+//   so FSR's luma heuristics see what the grade sees, over the pre-exposure 2^P hdr carries
+//   (PreExposure.ts), which is FSR's pre-exposure: FSR 3.1 multiplies its input by the exposure and
+//   its history by the ratio of this frame's pre-exposure to the last (`deltaPreExposure`), so the
+//   history follows a new P exactly. The reactive generator compares the scene's colour with the
+//   opaque image in scene units (both divided by 2^P), as it did before the pre-exposure. While the
+//   rest's sequence runs after a new P, the held copy (stored at the old P) is not shown: the
+//   sequence's own frames are;
 // - depth: the nearest surface's view z (`surfaceDepth`, the sea included) as reversed infinite
 //   device depth `near / -z` (0 for the sky, z <= -9e4), flags DEPTH_INVERTED | DEPTH_INFINITE, the
 //   camera's near and far and its live vertical field of view (from the projection);
@@ -57,7 +55,7 @@ import { FsrRcasF } from './Fsr1Rcas.ts';
 //
 // FSR's internal resources (accumulation, luma history, locks, the SPD mips, the dilated buffers,
 // the reconstructed depth buffer, the frame info) are owned here as upstream's context owns them,
-// not declared on the frame graph: P1's bindings swap the ping-pong sides by FSR's own resource
+// not declared on the frame graph: the bindings swap the ping-pong sides by FSR's own resource
 // frame index, which stops while the rest holds, nothing else reads them, and the attachment ops
 // never touch storage. Render-max = upscale-max = the canvas's size, so a render-scale step changes
 // only the live sizes in the constants (no texture, no pipeline); a canvas resize resizes every
@@ -88,17 +86,14 @@ import { FsrRcasF } from './Fsr1Rcas.ts';
 // frame's jitter, draws the same frame (`jitter.restIndex` = the sequence's length). Leaving the
 // rest continues from FSR's state.
 //
-// The reactive-mask generator (`autoReactive`, `debugFlags.fsrAutoReactive`; a load-time setting: its
-// kernel is built only then) runs before the upscaler on the scene colour (before the composite)
-// against the opaque copy, its mask taken with the reactive input by the larger value. The mip bias
-// (MipBias.ts) follows the live render and canvas widths every frame. The sea's glints' reactive
-// weight follows the settings' `glintReactive` (Motion.ts `setGlintReactive`).
+// The reactive-mask generator (`autoReactive`, `debugFlags.fsrAutoReactive`; a load-time setting,
+// since its kernel is built only then) runs before the upscaler on the scene colour (before the
+// composite) against the opaque copy, its mask taken with the reactive input by the larger value.
 
 const CANVAS: SizeClass = { of: 'canvas' };
 const RENDER: SizeClass = { of: 'render' };
 const HALF: SizeClass = { of: 'render', scale: 0.5, min: 1 };
 
-/** The graph resources FSR reads (Pipeline.ts). */
 export interface Fsr3GraphInputs {
 	hdr: ResourceHandle; surfaceDepth: ResourceHandle; velocity: ResourceHandle; veilReactive: ResourceHandle | null;
 	// the velocity's copy before the water and the opaque depth, the motion and depth of what lies
@@ -106,7 +101,7 @@ export interface Fsr3GraphInputs {
 	opaqueVelocity: ResourceHandle | null; linearDepth: ResourceHandle;
 	// the scene colour before the composite and the opaque copy (the generator's)
 	sceneColor: ResourceHandle; opaqueColor: ResourceHandle;
-	// the exposure state the exposure node loads (Pipeline's, Metering.ts), read by every kernel pass
+	// the exposure state the exposure node loads, read by every kernel pass
 	exposure?: ResourceHandle;
 }
 
@@ -115,13 +110,12 @@ export interface Fsr3Options {
 	// the display chain's exposure of `hdr` (2^EV from Pipeline's exposure state): builds a new
 	// texture read at each call, as every accessor must (Bindings.ts)
 	exposure: () => THREE.Node<'float'>;
-	// FSR's debug view (DRAW_DEBUG_VIEW over its output: `?fsrDebug`, debug builds)
+	// DRAW_DEBUG_VIEW over FSR's output: `?fsrDebug`, debug builds
 	debugView: boolean;
 }
 
 type Size = { width: number; height: number };
 
-// the three type of a port format
 function formatOf( f: R.Fsr3Format ): { format: THREE.AnyPixelFormat; type: THREE.TextureDataType } {
 
 	switch ( f ) {
@@ -158,7 +152,6 @@ function storageTexture( name: string, f: R.Fsr3Format, linear: boolean, mips = 
 }
 
 const groups = ( n: number, d: number ) => Math.trunc( ( n + d - 1 ) / d );
-// the vertical field of view of a projection, in radians
 const fovOf = ( p: THREE.Matrix4 ) => 2 * Math.atan( 1 / p.elements[ 5 ] );
 
 /** FSR 3's sharpness for the player's sharpening (FSR.ts `sharpenScale`): FSR 3 maps its 0 to 1 to
@@ -173,16 +166,13 @@ function scaledSharpness( sharpness: number ): number {
 
 export class Fsr3Upscaler {
 
-	/** The app's upscaler, once built. */
 	static current: Fsr3Upscaler | null = null;
 	readonly settings: TemporalSettings;
-	/** The rest convergence. */
 	readonly rest = new TemporalRest();
 	/** FSR's output (unsharpened, at the canvas's size, scene radiance) and the rest's held copy of
 	 * the last running frame's. */
 	readonly output: THREE.StorageTexture;
 	readonly held: THREE.StorageTexture;
-	/** Whether FSR dispatches this frame (not while the rest holds its image). */
 	dispatching = true;
 	/** Resets FSR asked for since the page loaded (cuts, resizes, rests), and the last one's reason. */
 	resets = 0;
@@ -224,8 +214,8 @@ export class Fsr3Upscaler {
 		this.settings = options.settings;
 		const autoReactive = options.settings.autoReactive || debugFlags.fsrAutoReactive === true;
 		this.context = this.newContext();
-		// the internal resources, at a placeholder size until the canvas's is known (`resize`), in
-		// upstream's narrow formats where the device stores them (Resources.ts `formatFor`)
+		// the internal resources, at a placeholder size until the canvas's is known, in upstream's
+		// narrow formats where the device stores them (Resources.ts `formatFor`)
 		const tier1 = renderer.hasFeature( 'texture-formats-tier1' );
 		for ( const d of R.FSR3_INTERNAL_RESOURCES ) {
 
@@ -242,7 +232,6 @@ export class Fsr3Upscaler {
 		this.frameInfo = new THREE.StorageBufferAttribute( new Float32Array( 4 ), 4 );
 		this.sizeTextures( this.maxSize );
 
-		// the frame's inputs
 		const g = graph;
 		const tHdr = texture( g.texture( inputs.hdr ) ), tDepth = texture( g.texture( inputs.surfaceDepth ) ), tVelocity = texture( g.texture( inputs.velocity ) );
 		const tOpaqueVelocity = inputs.opaqueVelocity ? texture( g.texture( inputs.opaqueVelocity ) ) : null, tOpaqueDepth = texture( g.texture( inputs.linearDepth ) );
@@ -297,9 +286,7 @@ export class Fsr3Upscaler {
 			( this as unknown as { generator: Fsr3Upscaler[ 'generator' ] } ).generator = { bindings, kernel: createPassKernels( bindings, this.maxSize, this.maxSize, sampleColor ).pass( H.FFX_FSR3UPSCALER_PASS_GENERATE_REACTIVE ) };
 
 		}
-		// every clear a frame may schedule: a first execution schedules them all
 		this.clearJobs = this.newContext().dispatch( this.description( { width: 1, height: 1 }, { width: 1, height: 1 } ) ).clears;
-		// the canvas's size: every texture and buffer, and a new context
 		graph.onResize( CANVAS, ( w, h ) => this.resize( w, h ) );
 		onTaaCut( ( reason ) => this.requestReset( reason ) );
 		Fsr3Upscaler.current = this;
@@ -318,9 +305,11 @@ export class Fsr3Upscaler {
 
 	}
 
-	/** FSR's output at the canvas pixel being drawn, sharpened by FSR 3's RCAS (its denoise on, on
+	/**
+	 * FSR's output at the canvas pixel being drawn, sharpened by FSR 3's RCAS (its denoise on, on
 	 * exposed colour, as FSR's own pass runs it), for the post chain's first pass. Its loads follow
-	 * the held copy as `source`'s do. */
+	 * the held copy as `source`'s do.
+	 */
 	sharpened(): N {
 
 		const b = this.bindings;
@@ -342,8 +331,10 @@ export class Fsr3Upscaler {
 
 	}
 
-	/** Declares FSR's passes after the composite; returns the versions of its output and of the
-	 * held copy the post chain reads (optionally: FSR does not dispatch while the rest holds). */
+	/**
+	 * To be called after the composite is declared. The post chain reads the versions returned
+	 * optionally: FSR does not dispatch while the rest holds.
+	 */
 	declare( graph: FrameGraph<unknown>, inputs: Fsr3GraphInputs ): { output: ResourceHandle; held: ResourceHandle } {
 
 		const g = graph;
@@ -357,7 +348,7 @@ export class Fsr3Upscaler {
 			for ( const job of this.plan!.jobs ) if ( job.pass === passId ) r.compute( k.pass( passId ), [ job.dispatchX, job.dispatchY, 1 ] );
 
 		};
-		// (what lies under clear water: read with the velocity wherever the motion or depth is loaded)
+		// (read with the velocity wherever the motion or depth is loaded)
 		const readUnderWater = ( b: PassBuilder ) => {
 
 			if ( inputs.opaqueVelocity ) b.read( inputs.opaqueVelocity );
@@ -401,7 +392,7 @@ export class Fsr3Upscaler {
 					label: 'FSR 3', size, neverCull: true, when, whenLabel: 'fsr3 dispatching', compute: [ k.pass( passId ), ...extra ],
 					run: () => {
 
-						// `flags.fsrSkip<Pass> = true` skips a pass at run time (its cost; DebugFlags.ts)
+						// `flags.fsrSkip<Pass> = true` skips a pass at run time, to find its cost
 						if ( debugFlags[ `fsrSkip${ name.slice( 4 ) }` ] === true ) return;
 						dispatch( passId );
 						after?.();
@@ -455,8 +446,8 @@ export class Fsr3Upscaler {
 
 	}
 
-	// the workgroup counts of a clear job at the context's sizes (the kernels' own fixed counts were
-	// taken at the size they were built with)
+	// at the context's sizes: the kernels' own fixed counts were taken at the size they were built
+	// with
 	private clearDispatch( job: H.Fsr3ClearJob ): [ number, number, number ] {
 
 		const m = this.maxSize;
@@ -498,7 +489,6 @@ export class Fsr3Upscaler {
 
 	}
 
-	// every texture at its class's size for a render-max = upscale-max size
 	private sizeTextures( size: Size ): void {
 
 		for ( const d of R.FSR3_INTERNAL_RESOURCES ) {
@@ -521,8 +511,7 @@ export class Fsr3Upscaler {
 
 	// ---- the frame
 
-	/** Before the frame's jitter is chosen (the camera unjittered): the rest test, which sets the
-	 * jitter's rest index, and whether FSR dispatches. */
+	/** Call before the frame's jitter is chosen, with the camera unjittered. */
 	beginFrame( camera: THREE.Camera, renderWidth: number, renderHeight: number, outputWidth: number, outputHeight: number, time: number, frame: TemporalFrame = {} ): void {
 
 		const S = this.settings;
@@ -538,20 +527,17 @@ export class Fsr3Upscaler {
 		rest.settle = Math.max( 0, Math.round( S.restSettle ) );
 		rest.sequence = Math.max( 0, Math.round( S.restSequence ) );
 		rest.observe( key, frame.stable !== false );
-		// (while converged the jitter stays at the sequence's last index: see the header)
 		jitter.restIndex = rest.index !== null ? rest.index + 1 : rest.converged ? rest.sequence : null;
 		jitter.restLength = rest.sequence;
 		this.dispatching = ! rest.converged || rest.completing;
 		this.showHeld = rest.index !== null && ! rest.completing;
-		// the sea's glints' reactive weight, from the settings as the temporal resolve sets it (Motion.ts)
 		setGlintReactive( S.glintReactive );
 		this.frameStep.step = Math.max( frame.step ?? 0, 0 );
 		this.frameStep.interval = frame.interval ?? 1000 / 60;
 
 	}
 
-	/** After the jitter and the motion's frame (cuts applied): this frame's plan, its constants in the
-	 * bindings, the post chain's source and the mip bias. */
+	/** Call after the jitter and the motion's frame, whose cuts are applied by then. */
 	prepareFrame( camera: THREE.PerspectiveCamera, renderWidth: number, renderHeight: number, outputWidth: number, outputHeight: number ): void {
 
 		// (the held copy is taken at the rest's first frame from the last output, at that output's P)
@@ -560,7 +546,6 @@ export class Fsr3Upscaler {
 		for ( const node of this.sources ) node.value = value;
 		fsr3MipBiasScale.value = debugFlags.fsrMipBias === false ? 1 : renderWidth / Math.max( outputWidth, 1 );
 		if ( ! this.dispatching ) return;
-		// the rest starts from a new context, whatever ran before (see the header)
 		if ( this.rest.index === 0 ) {
 
 			this.context = this.newContext();
@@ -621,7 +606,6 @@ export class Fsr3Upscaler {
 
 	}
 
-	/** Whether the image shown is the rest's. */
 	get converged(): boolean {
 
 		return this.rest.converged;

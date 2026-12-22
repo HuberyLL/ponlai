@@ -16,10 +16,10 @@ import type { Fsr3ShaderOptions } from './Host.ts';
 
 // FSR 3's first pass: dilated depth and motion, reconstructed previous depth and luma.
 //
-// The first pass at render size: the nearest depth of each 3 x 3 neighbourhood (the dilated depth)
-// and the motion vector there (the dilated motion), the nearest depth scattered to where it was
-// last frame (the reconstructed previous depth, an atomic min), the farthest depth in metres and
-// the luma of the input colour.
+// At render size: the nearest depth of each 3 x 3 neighbourhood (the dilated depth) and the motion
+// vector there (the dilated motion), the nearest depth scattered to where it was last frame (the
+// reconstructed previous depth, an atomic min), the farthest depth in metres and the luma of the
+// input colour.
 //
 // Differences from upstream: none in the maths. The nine depth loads and the loop over them are
 // unrolled at build time (FFX_UNROLL); the bilinear scatter's four taps too.

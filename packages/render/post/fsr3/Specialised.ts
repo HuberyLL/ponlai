@@ -29,13 +29,13 @@ import type { Neighbourhood } from './PrepareReactivity.ts';
 //   Fsr3Upscaler.ts `sharpened`), which spares a canvas-size write and read. The bloom and the
 //   rest's held copy see the unsharpened output. At the frame's edge the cross clamps where FSR's
 //   pass reads 0.
-// - Shared neighbourhoods (`tiledReactivity`): the reactivity pass reads two 3 x 3 neighbourhoods per
-//   render pixel, the reactive mask (its dilation) and the exposed luma (the thin-feature test), a
-//   clamped load per tap, and the 8 x 8 pixels of a workgroup share most of them. The workgroup
-//   loads its 10 x 10 tile of each once into workgroup memory (`tiledReactivity`), at the same
-//   clamped positions, and every pixel takes its taps from there: the same values, so the pass's
-//   outputs are bit for bit the same, with 100 loads of each per workgroup instead of 576. The two
-//   taps were most of the pass's time (each turned off alone took a third of it on ultra).
+// - Shared neighbourhoods (`tiledReactivity`): the reactivity pass reads two 3 x 3 neighbourhoods
+//   per render pixel, the reactive mask (its dilation) and the exposed luma (the thin-feature
+//   test), a clamped load per tap, and the 8 x 8 pixels of a workgroup share most of them. The
+//   workgroup loads its 10 x 10 tile of each once into workgroup memory, at the same clamped
+//   positions, and every pixel takes its taps from there: the same values, so the pass's outputs
+//   are bit for bit the same, with 100 loads of each per workgroup instead of 576. The two taps
+//   were most of the pass's time (each turned off alone took a third of it on ultra).
 
 // the tile a workgroup of 8 x 8 pixels loads: its pixels and a pixel around them
 const TILE = 10;

@@ -22,8 +22,8 @@ import { ownBinding } from '../../util/OwnBinding.ts';
 //
 // ffx_fsr3upscaler_callbacks_hlsl.h as one object: the three constant buffers (cbFSR3Upscaler,
 // cbSPD, cbRCAS, and cbGenerateReactive) as uniforms with upstream's getters, and every resource
-// callback (`Load*`, `Store*`, `Sample*`, `Get*ResourceDimensions`) by its upstream name. The
-// shader modules call only these, so a later diff against a new SDK release maps line to line.
+// callback (`Load*`, `Store*`, `Sample*`, `Get*ResourceDimensions`). The shader modules call only
+// these, so a later diff against a new SDK release maps line to line.
 //
 // The interface the integration fills in (`Fsr3BindingsDescription`):
 // - `textures`: the internal resources by their concrete identifier (Resources.ts:
@@ -94,7 +94,6 @@ import { ownBinding } from '../../util/OwnBinding.ts';
 //   `LoadPrevPreAlpha`, ...) belong to the removed TCR pass and are not ported; the reactive-mask
 //   generator stores straight into `rw_output_autoreactive` as its pass file does.
 
-/** The frame's inputs (see the header). */
 export interface Fsr3Inputs {
 	LoadInputColor: ( p: N ) => N;
 	LoadInputDepth: ( p: N ) => N;
@@ -192,7 +191,6 @@ export class Fsr3Bindings {
 
 	}
 
-	/** Copies a frame plan's constants into the uniforms and binds this frame's ping-pong sides. */
 	setFrame( plan: Fsr3FramePlan ): void {
 
 		const c = plan.constants;
@@ -250,7 +248,7 @@ export class Fsr3Bindings {
 
 	}
 
-	/** The reactive-mask generator's constants (ffxFsr3UpscalerContextGenerateReactiveMask). */
+	/** ffxFsr3UpscalerContextGenerateReactiveMask's constants. */
 	setGenerateReactive( c: Fsr3UpscalerGenerateReactiveConstants ): void {
 
 		this.gen_reactive_scale.value = c.scale;
@@ -295,8 +293,7 @@ export class Fsr3Bindings {
 			node = storageTexture( this.texture( this.uavAliases.get( id ) ?? id ) as THREE.StorageTexture ) as N;
 			if ( mip !== 0 ) node.setMipLevel( mip );
 			if ( readWrite ) node.toReadWrite();
-			// Each UAV of a level and access is a binding of its own (OwnBinding.ts): with one shared
-			// binding, SPD's levels 1..5 landed in level 0's corner.
+			// with one shared binding, SPD's levels 1..5 landed in level 0's corner
 			ownBinding( node, `fsr3-uav:${ mip }:${ readWrite ? 'rw' : 'w' }` );
 			this.uavNodes.set( key, node );
 
@@ -616,7 +613,7 @@ export class Fsr3Bindings {
 
 	}
 
-	/** Rounds to 8 bits as upstream's R8_UNORM store would (the texture is r32float, see the header). */
+	/** Rounds to 8 bits: see the header. */
 	StoreNewLocks( iPxPos: N, newLock: N ): void {
 
 		const unorm8 = round( saturate( float( newLock ) ).mul( 255.0 ) ).div( 255.0 );
@@ -802,7 +799,6 @@ export class Fsr3Bindings {
 
 	}
 
-	/** The size of SPD_MIPS level `index`, for the clear kernel. */
 	spdMipSize( index: number ): N {
 
 		return max( ivec2( 1 ), this.resourceSize( 'renderMaxHalf' ).shiftRight( ivec2( index ) ) );

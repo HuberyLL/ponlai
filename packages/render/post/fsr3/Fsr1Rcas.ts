@@ -13,8 +13,7 @@ import {
 
 // FSR 1's robust contrast-adaptive sharpening (RCAS) as the FSR 3 upscaler includes it.
 //
-// FSR 1's robust contrast-adaptive sharpening (RCAS) as the FSR 3 upscaler includes it: the host's
-// `FsrRcasCon` and the 32-bit `FsrRcasF` (FSR_RCAS_F), with FSR_RCAS_DENOISE on as
+// The host's `FsrRcasCon` and the 32-bit `FsrRcasF` (FSR_RCAS_F), with FSR_RCAS_DENOISE on as
 // ffx_fsr3upscaler_rcas.h defines it, and FSR_RCAS_PASSTHROUGH_ALPHA off (the upscaler does not
 // define it). RCAS solves for the most sharpening a 5-tap cross allows before the result clips,
 // limits it on what looks like noise, and resolves with the medium-precision reciprocal "to avoid
@@ -24,7 +23,8 @@ import {
 // - The 16-bit and paired versions (FsrRcasH, FsrRcasHx2) and the EASU part of ffx_fsr1.h are not
 //   ported (32-bit only).
 // - `FsrRcasF`'s out parameters become a returned vec3; its callbacks (`FsrRcasLoadF`,
-//   `FsrRcasInputF`) are passed in, as the including file defines them (Rcas.ts).
+//   `FsrRcasInputF`) are passed in, as the including file defines them upstream (Fsr3Upscaler.ts
+//   `sharpened`).
 // - HLSL's `rcp` in `ffxReciprocal` is an exact 1 / x here (Core.ts).
 
 export const FSR_RCAS_LIMIT = 0.25 - ( 1.0 / 16.0 );

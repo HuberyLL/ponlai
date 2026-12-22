@@ -14,8 +14,8 @@ import type { Fsr3ShaderOptions } from './Host.ts';
 
 // FSR 3's history reprojection: last frame's colour and lock, sampled with Lanczos.
 //
-// The history's reprojection: the previous frame's upscaled colour and lock, sampled with Lanczos
-// at the reprojected position, and the motion vector the accumulation uses.
+// The colour is the previous frame's upscaled one, and `GetMotionVector` gives the motion vector
+// the accumulation uses.
 //
 // Differences from upstream: the FFX_HALF history sampler (FFX_FSR3UPSCALER_OPTION_REPROJECT_
 // SAMPLERS_USE_DATA_HALF) is not ported. FFX_FSR3UPSCALER_OPTION_REPROJECT_USE_LANCZOS_TYPE is the
