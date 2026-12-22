@@ -17,57 +17,42 @@ import { FLOOR_ALBEDO } from '../world/SeabedTile.ts';
 
 // The rock and sea floor's PBR materials, built procedurally and lit through the water.
 
-// The meadow's ground shaded by its crowns toward the light (`meadowGroundLight`); off with
-// `flags=groundCast:false` at load (the canopy's mean depth instead).
+// the meadow's crowns shade its ground toward the light (`meadowGroundLight`); off: the canopy's mean
+// depth
 const GROUND_CAST = debugFlags.groundCast !== false;
-// The blades' own shade on it, marched from its point over the vegetation's depth as the blades'
-// is (post/MeadowShadows.ts `meadowGroundShadow`), so the ground under a sunlit sward carries the
-// blade-shaped shadows a close look shows, within some 20 m of the eye; the fade beyond only
-// changes where the screen-space shade comes from (the ground's own march, then the pixel's), never
-// the layer's shade or the occlusion; off with `flags=groundShadow:false` at load. With the screen-space shade
-// over the whole scene (`SS_SHADOW`) that march runs over the opaque scene's depth too and fades
-// into the pixel's shade beyond it, and the ground and stones elsewhere take the pixel's shade on
-// the key (the culms' and the stones' contact shade, a rock's seams); the sea floor, lit by the
-// refracted sun, does not.
+// The blades' own shade on the meadow's ground, marched from its point over the vegetation's depth as
+// the blades' is (post/MeadowShadows.ts `meadowGroundShadow`), so the ground under a sunlit sward
+// carries the blade-shaped shadows a close look shows, within some 20 m of the eye; the fade beyond
+// only changes where the screen-space shade comes from (the ground's own march, then the pixel's),
+// never the layer's shade or the occlusion. With the screen-space shade over the whole scene
+// (`SS_SHADOW`) that march runs over the opaque scene's depth too, and the ground and stones elsewhere
+// take the pixel's shade on the key; the sea floor, lit by the refracted sun, does not.
 const GROUND_SHADE = MEADOW_SHADOWS && debugFlags.groundShadow !== false;
 
-// PBR materials for the rock and the sea floor: MeshStandardNodeMaterial (lights, shadows, IBL)
-// with the surface built procedurally in world space (triplanar baked detail, moss, wet band,
-// algae, sediment) and the light below the water attenuated on its way down (sun path through
-// the water column, ambient) by a lighting model of its own, so the water shader only
-// has to add the view path. Above the water its ambient diffuse is the ambient volume's
+// The surface is built procedurally in world space, and the light below the water is attenuated on its
+// way down (sun path through the water column, ambient) by a lighting model of its own, so the water
+// shader only has to add the view path. Above the water its ambient diffuse is the ambient volume's
 // (lighting/AmbientSample.ts), whose probes see the groves and the cliffs, with the environment's
 // specular occluded by it.
 //
 // The cliff's stone is a scan, hex-tiled after Mikkelsen (HexTiling.ts) so it never repeats on a
-// lattice, with per-facet shade, paler recent scars, strata, parting seams, runoff streaks from the
-// lip and ledges, dry stone under overhangs, orange lichen near the lip, upper-cliff moss (its
-// upper 1.2 m only) and a black lichen spray zone that climbs with the coast's exposure. The layers
-// over the stone meet it by the scan's relief (moss, turf, soil and runoff fill its low points,
-// lichens take its raised grain first), each keeping its mask's mean cover; stacked layers (cliff
-// moss, root soil and turf) take adjacent ranges of the relief in stacking order, so each one's
-// visible cover matches the plain mix's. Turf stays on the meadow: never on ledges below the lip.
-// The meadow's ground is soil at every distance (GROUND_SCANS, GROUND_OCHRE), grained by a CC0 scan of a forest
-// floor (hex-tiled from above as the stone is), showing between the blades where the
-// sward parts; lit as the blades' roots are (MeadowLayer.ts GRASS_ROOTS) and shaded by the blades' layer
-// (MeadowLayer.ts `meadowLayerLight`; with it off, through their canopy, MeadowCanopy.ts), as deep along
-// the rim as inland, though the blades shorten there (MeadowLayer.ts `meadowGroundRuns`). How deep the
-// sward over a point is, and whether any grows there, comes from its tussocks (the sward's fields,
-// SwardField.ts): the roots' light follows it, deep under the tall sward and opening under the
-// short turf and in the gaps, where one shade everywhere drew the short patches as dark holes. The
-// island top is one sward to the edge on every coast: the ground takes no zones of the soil
-// (Meadow.ts).
-// `?terrainHex=0` builds the plain triplanar variant; `userData.terrainVariant` swaps them.
-// Under taa the triplanar sampling gradients are scaled by FSR's mip bias (post/fsr3/MipBias.ts),
-// built into the shader under that mode only.
+// lattice. The layers over the stone meet it by the scan's relief (`stoneRank`), each keeping its
+// mask's mean cover. Turf stays on the meadow: never on ledges below the lip.
 //
-// kind 'cliff'  : the island's chunks (its rock and the land's part of the ground) and the submerged
-//                 stones (triplanar)
-// kind 'seabed' : the sea floor's part of the ground (planar)
-// The ground's own look, on both kinds, is GroundLook.ts's: the island's kind lays its rock's look
-// (the stone and its layers) and its turf over it, and decides which of its faces are the coast's
-// ground (COAST_GROUND); the sea floor's kind is that look alone. The two kinds stay two
-// materials, as the island's fragment stage has no texture left for the floor's (GroundLook.ts).
+// The meadow's ground is soil at every distance (GROUND_SCANS), lit as the blades' roots are
+// (MeadowLayer.ts GRASS_ROOTS) and shaded by the blades' layer (`meadowLayerLight`), as deep along the
+// rim as inland, though the blades shorten there (`meadowGroundRuns`). How deep the sward over a point
+// is comes from the sward's fields (SwardField.ts): the roots' light follows it, deep under the tall
+// sward and opening under the short turf and in the gaps, where one shade everywhere drew the short
+// patches as dark holes. The island top is one sward to the edge on every coast: the ground takes no
+// zones of the soil (Meadow.ts).
+//
+// `?terrainHex=0` builds the plain triplanar variant; `userData.terrainVariant` swaps them.
+//
+// kind 'cliff': the island's chunks (its rock and the land's part of the ground) and the submerged
+// stones (triplanar). kind 'seabed': the sea floor's part of the ground (planar). The ground's own
+// look, on both kinds, is GroundLook.ts's; the two kinds stay two materials, as the island's fragment
+// stage has no texture left for the floor's.
 
 type V3 = THREE.Node<'vec3'>;
 type V2 = THREE.Node<'vec2'>;
@@ -84,29 +69,28 @@ type F = THREE.Node<'float'>;
 // sea the surface's own, which the water's shading takes (the damp band fades out under the
 // waterline).
 const SUBMERGED_ROCK = 0.94;
-// The stone the rim's turf leaves open on the lip's bevel is darkened by LIP_SKIN (linear
-// multiplier) on its upward faces.
+// The stone the rim's turf leaves open on the lip's bevel is multiplied by LIP_SKIN (linear) on its
+// upward faces.
 export const LIP_SKIN = [ 0.5, 0.52, 0.5 ] as const;
 const LIP_LEDGE = 1.2, RIM_SOIL_TONE = 0.6;
-// The meadow's ground. Between the blades, near and far alike, the meadow scan's soil (below): brown
-// earth seen through the gaps in the sward, at every distance, so the meadow's colour is its
-// blades' over its soil.
-// Under the bamboo groves the floor is the same soil, the grass sparser over it
-// (things/bamboo/Groves.ts `grassOnLitter`), so the island's ground is one ground. The scan: its tile
-// (m), its mean colour (linear), and the brightness range (its 5th to 95th percentiles) that ranks
-// its height, for the hex tiles' seams. The meadow's soil is taken toward ochre (GROUND_OCHRE): its
+// The meadow's ground: brown earth seen through the gaps in the sward, at every distance, so the
+// meadow's colour is its blades' over its soil. Under the bamboo groves the floor is the same soil, the
+// grass sparser over it, so the island's ground is one ground.
+//
+// The scan: its tile (m), its mean colour (linear), and the brightness range (its 5th to 95th
+// percentiles) that ranks its height, for the hex tiles' seams. `gain` sets its mean at the blades'
+// mean albedo. It is taken toward ochre (GROUND_OCHRE), as it read grey violet beside the blades: its
 // colour multiplied by `balance` (its luminance kept), from a red brown (over its soil, its pixels
-// redder than green: hue 72 degrees in Oklab, R/G 1.65, B/G 0.45) to a yellow brown (the brighter
-// half: 88 degrees, R/G 1.54, B/G 0.17, chroma 1.45 times), where it read grey violet beside the
-// blades. Its small leaves, green and yellow (a quarter of its pixels: their green within `green` of
-// their red, in shares of their luminance, where the soil's lies near -0.6), read as clover between
-// the blades: they take the soil's colour (`soil`, through the same balance) at their own value, so
-// only their shapes are left in its grain (at half their value they drew dark stains where the leaves
-// lay thick). `gain` sets its mean at the blades' mean albedo. The scan's normal and roughness show
-// wherever the floor does (`floorShare`). The ground reads the scan, mapped from above, up to the
-// slopes of the lip's bevel, so the bevel's turf is the meadow's own ground; only steeper faces,
-// where the scan would run down the slope in stripes, take its mean (GROUND_FLAT, by the surface's
-// up). Below it the bevel was one flat colour, a smooth band between the blades and the rock.
+// redder than green: hue 72 degrees in Oklab, R/G 1.65, B/G 0.45) to a yellow brown (the brighter half:
+// 88 degrees, R/G 1.54, B/G 0.17, chroma 1.45 times). Its small leaves, green and yellow (a quarter of
+// its pixels: their green within `green` of their red, in shares of their luminance, where the soil's
+// lies near -0.6), read as clover between the blades: they take the soil's colour (`soil`, through the
+// same balance) at their own value, so only their shapes are left in its grain (at half their value
+// they drew dark stains where the leaves lay thick).
+//
+// The ground reads the scan, mapped from above, up to the slopes of the lip's bevel, so the bevel's
+// turf is the meadow's own ground; only steeper faces, where the scan would run down the slope in
+// stripes, take its mean (GROUND_FLAT, by the surface's up).
 const GROUND_SCANS = {
 	meadow: { tile: 1.3, mean: [ 0.1388, 0.0995, 0.0376 ], luma: [ 0.036, 0.238 ], gain: 0.947 },
 } as const;
@@ -120,24 +104,22 @@ const OCHRE_SOIL = ( () => {
 
 } )();
 const GROUND_FLAT = [ 0.45, 0.6 ];
-// The coast's own ground: where the ground is sand or a bank's (Soil.ts `setSoilShore`, the shares
-// WorldShapes.ts `coastGround` gives from the terrain's layers), the ground the turf leaves open is
-// the sand or the bank's earth, wet at its foot (GroundLook.ts `coastGround`, the ground's look), not
-// the cliff's stone, which drew a grey ring round the beaches and a stone band along the banks
-// wherever the profile's slope kept the turf off. Which faces are the coast's ground is decided
-// here. The sand lies on faces whose normal's height is over `sandUp`
-// (steeper than its angle of repose the stone shows through) and below `sandTop` (m: a cliff top
-// beside a beach stays the cliff's), and on every face of the sand's from `under[ 1 ]` to
-// `under[ 0 ]` m under its column's ground and below (the rock's foot where it runs under the
-// ground's height and shows between the drawn ground's facets, which lie under that height). The
-// map says what lies on the ground as seen from above; a face standing `stand` m over its column's
-// ground (the island's detail2 w, WorldShapes.ts `makeIslandSDF`) is a wall's and takes none of it:
-// off a sea cliff the sand lies against the wall's foot, and the map's sand drew the wall white
-// under the water from where the cut began. On
-// the coast's ground the turf covers what its kind lets it whatever the slope (the turf's slope gate
-// is the cliff top's bevel). The bank's ground lies on faces over `bankUp` (Soil.ts `soilBank`, from
-// WorldShapes.ts `coastGround`). Its turf runs down the bank to `turfFrom` (m above the sea, WorldShapes.ts
-// WALK_LEVEL, where the blades stop).
+// The coast's own ground: where the ground is sand or a bank's (Soil.ts `setSoilShore`), the ground the
+// turf leaves open is the sand or the bank's earth, wet at its foot (GroundLook.ts `coastGround`), not
+// the cliff's stone, which drew a grey ring round the beaches and a stone band along the banks wherever
+// the profile's slope kept the turf off. Which faces are the coast's ground is decided here:
+// - The sand lies on faces whose normal's height is over `sandUp` (steeper than its angle of repose the
+//   stone shows through) and below `sandTop` (m: a cliff top beside a beach stays the cliff's), and on
+//   every face of the sand's from `under[ 1 ]` to `under[ 0 ]` m under its column's ground and below
+//   (the rock's foot where it runs under the ground's height and shows between the drawn ground's
+//   facets, which lie under that height).
+// - The map says what lies on the ground as seen from above; a face standing `stand` m over its
+//   column's ground (the island's detail2 w, WorldShapes.ts `makeIslandSDF`) is a wall's and takes none
+//   of it: off a sea cliff the sand lies against the wall's foot, and the map's sand drew the wall
+//   white under the water from where the cut began.
+// - The turf covers what its kind lets it whatever the slope (the turf's slope gate is the cliff top's
+//   bevel). The bank's ground lies on faces over `bankUp`, and its turf runs down the bank to
+//   `turfFrom` (m above the sea, WorldShapes.ts WALK_LEVEL, where the blades stop).
 const COAST_GROUND = {
 	sandUp: [ 0.6, 0.8 ], sandTop: [ 2.5, 2.9 ], under: [ - 0.3, - 0.1 ], stand: [ 0.15, 0.4 ],
 	bankUp: [ 0.2, 0.45 ], turfFrom: [ 0.22, 0.32 ],
@@ -204,8 +186,8 @@ const stoneRank = ( luma: F, level: F ): F => {
 const TRIPLANAR_SCALE = 0.55, STONE_SCALE = ( 1 / 1.8 ) / TRIPLANAR_SCALE, LAYER_WIDTH = 0.25;
 
 const unpack2 = ( v: THREE.Node<'vec4'> | V2 ) => ( v as V2 ).mul( 2 ).sub( 1 );
-// Convert tangent normals to slopes before whiteout blending, retaining the scan's +Y axis. The
-// detail maps hold the normal's x and y (its z follows) and the roughness in blue.
+// Tangent normals become slopes before whiteout blending, retaining the scan's +Y axis. The detail maps
+// hold the normal's x and y (its z follows) and the roughness in blue.
 const stoneSlope = Fn( ( [ v ]: [ THREE.Node<'vec4'> ] ) => {
 
 	const xy = unpack2( v.xy );
@@ -213,9 +195,9 @@ const stoneSlope = Fn( ( [ v ]: [ THREE.Node<'vec4'> ] ) => {
 
 } ).setLayout( { name: 'stoneNormalSlope', type: 'vec2', inputs: [ { name: 'sample', type: 'vec4' } ] } );
 
-// Art-directed reflectance at normal incidence for the sky mirrored by standing water and by
-// the slugs of water running down the runnels (see the specular setup below); the runnels'
-// darkening of the stone and their shade on its ambient light.
+// Art-directed reflectance at normal incidence for the sky mirrored by standing water and by the slugs
+// of water running down the runnels (see the specular setup below); the runnels' darkening of the stone
+// and their shade on its ambient light.
 const PUDDLE_F0 = 0.2, FLOW_F0 = 0.5, RING_GAIN = 5;
 const RUNNEL_DARKENING = 0.6, RUNNEL_DIM = 0.7;
 // The reflectance of stone and sand under the water over theirs in the air: Fresnel's at normal
@@ -232,14 +214,12 @@ interface Ctx {
 	dry?: boolean;
 	skin?: StoneSkin;
 }
-// hex: hex-tiled stone and height-blended layers (the default; the URL option `terrainHex=0`
-// builds the plain tiling with smooth masks, as before)
 // a world field (WorldFields.ts): its texture or base node
 type FieldTexture = THREE.Texture | THREE.TextureNode;
 interface TerrainOptions {
 	topY?: number; vegetation?: boolean; rimGround?: FieldTexture; rimGroundXform?: THREE.Vector4; hex?: boolean; reefMap?: ReefMapNodes;
-	// for ground the water never reaches (world/World.ts): the underwater light leaves its water
-	// out (lighting/Underwater.ts `dry`), and the refracted sun's map neither shades it nor takes it
+	// for ground the water never reaches: the underwater light leaves its water out
+	// (lighting/Underwater.ts `dry`), and the refracted sun's map neither shades it nor takes it
 	dry?: boolean;
 	skin?: StoneSkin;
 }
@@ -251,24 +231,23 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 	return Fn( () => {
 
 		const p = positionWorld;
-		// The meadow's own top here (`topY`): the land's height (Soil.ts's second layer: G and B the
-		// height map in 16 bits). Submerged boulders keep the level.
+		// The meadow's own top here: the land's height (Soil.ts's second layer). Submerged boulders keep the
+		// level.
 		const soilTop = vegetation ? soilGroveLevel( tex.soil, p.xz ) : null;
 		const topY = soilTop ? soilTop.level.toVar() : level;
 		const n0 = normalize( normalWorldGeometry ).toVar();
-		// The coast's own ground (Soil.ts `setSoilShore`, COAST_GROUND): a beach's sand and a grass
-		// bank's earth take the place of the stone on the faces that look up, and the turf keeps off
-		// them; under the water, the floor's sand at that depth on every coast.
+		// The coast's own ground (COAST_GROUND); under the water, the floor's sand at that depth on every
+		// coast.
 		const soilUv = p.xz.div( SOIL_EXTENT ).add( 0.5 );
 		const soil0 = vegetation ? texture( tex.soil, soilUv ).depth( float( 0 ) ).level( float( 0 ) ).toVar() : null;
 		const C = COAST_GROUND;
-		// how far the face stands over its column's ground (m; see detail2 below)
+		// how far the face stands over its column's ground (m)
 		const detail2 = vegetation ? attribute<'vec4'>( 'detail2', 'vec4' ) : vec4( 0, 0.5, 0, 0 );
 		const rise = detail2.w.toVar();
 		const onSand = soilTop ? soilTop.sand.mul( float( 1 ).sub( smoothstep( C.sandTop[ 0 ], C.sandTop[ 1 ], p.y ) ) )
 			.mul( float( 1 ).sub( smoothstep( C.stand[ 0 ], C.stand[ 1 ], rise ) ) ).toVar() : float( 0 );
 		const onBank = ( soil0 ? soilBank( soil0 ) : float( 0 ) ).toVar();
-		// (under the ground, every face of the sand's: the rock's foot between the ground's facets)
+		// under the ground, every face of the sand's
 		const cutSand = soilTop ? float( 1 ).sub( smoothstep( C.under[ 0 ], C.under[ 1 ], rise ) ).mul( soilTop.sand ) : float( 0 );
 		const sandGround = max( onSand.mul( smoothstep( C.sandUp[ 0 ], C.sandUp[ 1 ], n0.y ) ), cutSand ).toVar();
 		const bankGround = onBank.mul( smoothstep( C.bankUp[ 0 ], C.bankUp[ 1 ], n0.y ) ).mul( float( 1 ).sub( sandGround ) ).toVar();
@@ -277,10 +256,10 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		// the turf grows on neither the sand (its dune grass stands on it: Grass.ts) nor the bank's foot
 		const turfAllowed = vegetation ? float( 1 ).sub( soilTop!.sand )
 			.mul( float( 1 ).sub( onBank.mul( float( 1 ).sub( smoothstep( C.turfFrom[ 0 ], C.turfFrom[ 1 ], p.y ) ) ) ) ).toVar() : float( 1 );
-		// The island's cliff detail (makeIslandSDF): the facet's identity, how recently its scar
-		// fell, the bed coordinate and the depth below the column's own top; how much rock
-		// overhangs the point, how exposed the coast is to the waves, whether it lies in a pocket and
-		// how far it stands over its column's ground (above). Submerged boulders have none.
+		// The island's cliff detail (makeIslandSDF): the facet's identity, how recently its scar fell, the
+		// bed coordinate and the depth below the column's own top; how much rock overhangs the point, how
+		// exposed the coast is to the waves, whether it lies in a pocket and `rise`. Submerged boulders have
+		// none.
 		const detail = vegetation ? attribute<'vec4'>( 'detail', 'vec4' ) : vec4( 0.5, 0, 0, 0 );
 		const lipDepth = detail.w.toVar();
 		const fresh = detail.y.toVar(), shelter = detail2.x.toVar(), pocket = detail2.z.toVar();
@@ -303,7 +282,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 			const atRim = smoothstep( - RIM_INNER_LIMIT, - RIM_INNER_LIMIT + T.inner, d )
 				.mul( float( 1 ).sub( smoothstep( T.outer[ 0 ], T.outer[ 1 ], d ) ) );
 			const atRoof = smoothstep( roof.sub( RIM_MAX_DROP ), roof.sub( RIM_MAX_DROP - T.roof ), p.y );
-			// (none on the coast's own ground: the rim's lip and soil are the cliff's)
+			// none on the coast's own ground: the rim's lip and soil are the cliff's
 			rimBlend.assign( atRim.mul( atRoof ).mul( float( 1 ).sub( max( soilTop!.sand, onBank ) ) ) );
 			// A shallow root bed (along most of the coast: the rim field folds the coast's wrap into
 			// it, RimGround.ts LIP_WRAP) lets the turf grow down over the lip's bevel to its edge,
@@ -341,7 +320,6 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		const S = TRIPLANAR_SCALE;
 		const sg = sign( n0 );
 		const uvX = vec2( p.z.mul( sg.x ), p.y ).mul( S ).toVar(), uvY = vec2( p.x.mul( sg.y ), p.z ).mul( S ).toVar(), uvZ = vec2( p.x.negate().mul( sg.z ), p.y ).mul( S ).toVar();
-		// (under taa scaled by FSR's mip bias, render / canvas: fsr3/MipBias.ts)
 		const biased = ( g: THREE.Node<'vec2'> ) => FSR3 ? g.mul( fsr3MipBiasScale ) : g;
 		const gxX = biased( dFdx( uvX ) ).toVar(), gyX = biased( dFdy( uvX ) ).toVar(), gxY = biased( dFdx( uvY ) ).toVar(), gyY = biased( dFdy( uvY ) ).toVar(), gxZ = biased( dFdx( uvZ ) ).toVar(), gyZ = biased( dFdy( uvZ ) ).toVar();
 		// Screen derivatives of the position: the wet layer samples with explicit gradients inside
@@ -355,12 +333,11 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		const fX = vec4( 0.5, 0.5, 0.9, 1 ).toVar(), fY = fX.toVar(), fZ = fX.toVar();
 		const cX = half.toVar(), cY = half.toVar(), cZ = half.toVar();
 		const stoneScale = STONE_SCALE;
-		// Hex-tiled reads of the scan's colour and normal map (HexTiling.ts). The procedural
-		// heights keep their plain tiling: three more reads per projection cost more than their
-		// lattice shows under the hex-tiled stone.
-		// sX..: the scan's slope, turned back into the projection's frame; rX..: its roughness.
-		// The scan is read wherever the stone shows: off the turf, and in the rim's fringe, where the
-		// fringe's own masks may leave stone between its turf and soil.
+		// Hex-tiled reads of the scan's colour and normal map. The procedural heights keep their plain
+		// tiling: three more reads per projection cost more than their lattice shows under the hex-tiled
+		// stone. sX..: the scan's slope, turned back into the projection's frame; rX..: its roughness. The
+		// scan is read wherever the stone shows: off the turf, and in the rim's fringe, where the fringe's
+		// own masks may leave stone between its turf and soil.
 		const scanned = hex ? turf.lessThan( 1 ).or( rimBlend.greaterThan( 0 ) ).and( stone.greaterThan( 0 ) ).toVar() : null;
 		const sX = vec2( 0 ).toVar(), sY = vec2( 0 ).toVar(), sZ = vec2( 0 ).toVar();
 		const rX = float( 0.9 ).toVar(), rY = rX.toVar(), rZ = rX.toVar();
@@ -452,12 +429,11 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		// The island's blocks meet in sharp creases: only the deepest of them count as hollows.
 		const concave = ( vegetation ? smoothstep( - 1.5, - 6.0, vCurv ) : smoothstep( - 0.5, - 3.0, vCurv ) ).toVar();
 		const stoneLuma = dot( stoneColor, vec3( 0.2126, 0.7152, 0.0722 ) ).toVar();
-		// The stone's relief for the layers above it, read from the scan's brightness (its crevices
-		// and pits are its darkest texels): moss, turf, soil and runoff fill the low points first,
-		// lichens take the raised grain first, so their edges bite into the stone while each keeps
-		// its mean cover (heightBlend). Its rank depends on the level of the scan's mips the pixel
-		// reads: the area its footprint covers in texels (the anisotropic filter, up to 8 taps,
-		// averages along the footprint's long axis too).
+		// The stone's relief for the layers above it, read from the scan's brightness (its crevices and pits
+		// are its darkest texels): moss, turf, soil and runoff fill the low points first, lichens take the
+		// raised grain first, so their edges bite into the stone. Its rank depends on the level of the scan's
+		// mips the pixel reads: the area its footprint covers in texels (the anisotropic filter, up to 8
+		// taps, averages along the footprint's long axis too).
 		const stoneLevel = ( () => {
 
 			if ( ! hex ) return float( 0 );
@@ -490,8 +466,8 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		rock.mulAssign( mix( float( 1 ), mix( float( 0.83 ), float( 1.055 ), streak ), vert ) );
 		if ( vegetation ) {
 
-			// Each facet of the cliff has its own faint shade and a slight warm or cool cast, and
-			// each bed its own (the strata); both stay faint, or the facets read as set stones.
+			// each facet's shade and warm or cool cast, and each bed's (the strata), stay faint, or the facets
+			// read as set stones
 			const facet = detail.x;
 			rock.mulAssign( mix( float( 0.95 ), float( 1.06 ), facet ) );
 			rock.mulAssign( mix( vec3( 0.98, 0.995, 1.02 ), vec3( 1.02, 1.0, 0.975 ), fract( facet.mul( 5.37 ) ) ) );
@@ -563,9 +539,8 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		const stoneRough = clamp( ( Fc ? Fc.b : rX.mul( ws.x ).add( rY.mul( ws.y ) ).add( rZ.mul( ws.z ) ) ).mul( 0.34 ).add( 0.62 ), 0.8, 0.98 ).toVar();
 		if ( vegetation ) {
 
-			// The coast's own ground (COAST_GROUND) over the stone, its look the ground's
-			// (GroundLook.ts): everything below that reads the stone (the turf's edge, the layers,
-			// the rain) reads it there.
+			// Everything below that reads the stone (the turf's edge, the layers, the rain) reads the coast's
+			// own ground there.
 			const { sandC, sandN, sandRough, bankC, bankN, bankRough } = coastGround( {
 				tex, shared, p, dpx, dpy, n0, stone, bankGround,
 				mottle: big2, relief: H.r, soil: soil0!, along, nRock, wl,
@@ -586,7 +561,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		const canopy = float( 1 ).toVar();
 		// the meadow floor scan's slope (in the top projection's frame) and roughness where it shows
 		const floorSlope = vec2( 0 ).toVar(), floorRough = float( 0.94 ).toVar(), floorShare = float( 0 ).toVar();
-		// how far the root layer's light holds (the blades' roots' key and sky, GRASS_ROOTS)
+		// how far the root layer's light holds
 		const rootLight = float( 0 ).toVar();
 		const swardCover = float( 0 ).toVar();
 		// 1 where the ground marched the screen-space shade itself (under the sward)
@@ -610,23 +585,19 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 
 				const q1 = p.xz.mul( 0.23 ), q2 = mat2( 0.8, - 0.6, 0.6, 0.8 ).mul( p.xz ).mul( 0.61 ).add( 0.37 );
 				const c1 = texture( tex.heights, q1 ).level( float( 0 ) ).g, c2 = texture( tex.heights, q2 ).level( float( 0 ) ).g;
-				// (the meadow map: RGB the lawn's colour, A the sward's depth, SwardField.ts)
+				// the meadow map: RGB the lawn's colour, A the sward's depth
 				const meadow = texture( swardField, p.xz.div( MEADOW_EXTENT ).add( 0.5 ) ).level( float( 0 ) ).toVar();
-				// The meadow's ground (GROUND_*): the soil, between the blades and under the groves,
-				// darkened by the sward's depth there (the
-				// meadow map's A) as the blades' roots are, and lit as they are (`rootLight`, the roots'
-				// key and sky). Faces steeper than the lip's bevel take the scan's mean (GROUND_FLAT).
+				// The soil is darkened by the sward's depth as the blades' roots are, and lit as they are
+				// (`rootLight`).
 				const R = GRASS_ROOTS;
-				// the sward's depth here (SwardField.ts), its darkening at the root (Grass.ts) and its
-				// shade: full from the tall sward's mean depth up, `open` of it under the shortest turf
+				// the sward's darkening at the root (Grass.ts) and its shade: full from the tall sward's mean depth
+				// up, `open` of it under the shortest turf
 				const sward = meadow.a;
 				const rootDark = float( 1 ).sub( sward.mul( R.darkening ) ).toVar();
 				const shade = mix( float( R.open ), float( 1 ), clamp( sward.div( R.tall ), 0, 1 ) ).toVar();
-				// the floor: one ground, the meadow's and the groves' alike
 				const flat = smoothstep( GROUND_FLAT[ 0 ], GROUND_FLAT[ 1 ], up ).toVar();
 				const lumaW = vec3( 0.2126, 0.7152, 0.0722 );
-				// the soil's scan, read from above through the hex tiles (its normal and roughness beside its
-				// colour)
+				// read from above through the hex tiles
 				const G = GROUND_SCANS.meadow, scanMean = vec3( ...G.mean );
 				const c = vec4( scanMean, 1 ).toVar(), sl = vec2( 0 ).toVar(), r = float( 0.9 ).toVar();
 				If( flat.greaterThan( 0 ), () => {
@@ -640,7 +611,6 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 				} );
 				const open = { rgb: mix( scanMean, c.rgb, flat ), slope: sl, rough: r };
 				const openValue = dot( open.rgb, lumaW ).max( 1e-4 ).toVar();
-				// the meadow scan's soil (GROUND_SCANS.meadow `gain`, GROUND_OCHRE)
 				const O = GROUND_OCHRE, balanced = open.rgb.mul( vec3( ...O.balance ) );
 				const green = smoothstep( O.green[ 0 ], O.green[ 1 ], open.rgb.g.sub( open.rgb.r ).div( openValue ) );
 				const hue = mix( balanced.div( dot( balanced, lumaW ).max( 1e-4 ) ), vec3( ...OCHRE_SOIL ), green );
@@ -648,17 +618,16 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 				floorShare.assign( flat );
 				floorSlope.assign( open.slope );
 				floorRough.assign( mix( float( 0.94 ), clamp( open.rough, 0.75, 1 ), floorShare ) );
-				// (none of the blades' light on the turf with `flags=bareGround`: bare ground's)
+				// none of the blades' light on the turf with `flags=bareGround`
 				if ( ! BARE_GROUND ) rootLight.assign( turfCover.mul( shade ) );
 				swardCover.assign( turfCover );
 				mossC.assign( mix( mossC, ground, turfCover ) );
 				rimGrassC.assign( ground );
-				// The blades above shade the turf: by their layer's shade, the law their own blades
-				// take (MeadowLayer.ts `GRASS_SHADOW`, the material's `sunOcclusion`, and here the rest of the
-				// turf's own run, past what every pixel of the ground takes there); without it, through the crowns over it and
-				// toward the light, so the clumps cast on the ground between them (the meadow map's B,
-				// MeadowCanopy.ts `meadowGroundLight`), or without the crowns' heights
-				// (`flags=groundCast:false`), through the canopy's depth there.
+				// The blades above shade the turf: by their layer's shade, the law their own blades take (the
+				// material's `sunOcclusion`), and here the rest of the turf's own run, past what every pixel of the
+				// ground takes there; without it, through the crowns over it and toward the light, so the clumps
+				// cast on the ground between them (the meadow map's B), or without the crowns' heights, through the
+				// canopy's depth there.
 				if ( meadowRun ) canopy.assign( meadowLayerLight( meadowRun.y.sub( meadowRun.x ).mul( max( turfCover, turf ) ) ) );
 				else if ( BARE_GROUND ) canopy.assign( 1 ); else if ( GROUND_CAST ) canopy.assign( meadowGroundLight( ( xz ) => texture( swardField, xz.div( MEADOW_EXTENT ).add( 0.5 ) ).level( float( 0 ) ).b.mul( CROWN_SCALE ), p, shared.sunDir ) );
 				else canopy.assign( meadowCanopyLight( turfCover.mul( shade ).mul( TURF_CANOPY_DEPTH ), shared.sunDir ).mul( mix( float( 1 ), float( GRASS_ROOTS.key ), rootLight ) ) );
@@ -714,8 +683,8 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 				const grit = smoothstep( 0.58, 0.73, H.r ).mul( smoothstep( 0.35, 1, depth.div( thickness ) ) ).mul( 0.38 );
 				earth.assign( mix( earth, rock, grit ) );
 				const stoneBreak = smoothstep( 0.4, 0.7, H.g ).mul( smoothstep( 0.55, 1.15, depth.div( thickness ) ) );
-				// Inside the shared fringe, the same root bed is shaded by rimSoil below.
-				// Crossfade the old shoulder cut instead of layering two earth bands.
+				// Inside the shared fringe, the same root bed is shaded by rimSoil below: crossfade the old
+				// shoulder cut instead of layering two earth bands.
 				cutMask.assign( upper.mul( lower ).mul( shoulder ).mul( exposure ).mul( soilUniforms.strength )
 					.mul( float( 1 ).sub( rimBlend ) ).mul( float( 1 ).sub( stoneBreak.mul( 0.55 ) ) ) );
 
@@ -757,13 +726,11 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 			} );
 			if ( rimGround && rimGroundXform ) {
 
-				// Preserve the existing meadow and bare mineral surface exactly outside the fringe.
-				// The old detail maps supply subdued grains only; the shared field owns its boundary.
+				// The meadow and the bare mineral surface stay exactly as they are outside the fringe.
 				If( rimBlend.greaterThan( 0 ), () => {
 
-					// Both soil treatments retain one palette and the existing soil toggle/depth.
-					// (the lip's root soil darker than the palette, RIM_SOIL_TONE: damp, shaded by the turf
-					// over it, it read in the noon sun as a pale tan block in the lip)
+					// the lip's root soil is darker than the palette (RIM_SOIL_TONE: damp, shaded by the turf over
+					// it): it read in the noon sun as a pale tan block in the lip
 					const soilC = mix( vec3( ...SOIL_PALETTE.root ), vec3( ...SOIL_PALETTE.cut ), smoothstep( 0.15, 0.85, H.r ) )
 						.mul( H.g.sub( 0.5 ).mul( 0.16 ).add( 1 ) ).mul( RIM_SOIL_TONE );
 					const soilNormal = normalize( mix( n0, nRock, 0.18 ) );
@@ -793,13 +760,12 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 			rough.assign( mix( rough, float( 0.93 ), cliffMoss ) );
 
 		}
-		// the whole scene's screen-space shade at the pixel, where the ground did not march its own
-		// (post/MeadowShadows.ts `SS_SHADOW`)
+		// where the ground did not march its own
 		if ( SS_SHADOW ) canopy.mulAssign( mix( screenShadowAt(), float( 1 ), marched ) );
 
-		// --- rain: wet materials after Lagarde (see Wetness.ts). The mask starts above the highest
-		// tidal modulation, preserving that band and all submerged detail exactly; downward-facing
-		// overhangs receive less rain. Dry weather skips the branch, so it renders as before.
+		// --- rain: wet materials after Lagarde (Wetness.ts). The mask starts above the highest tidal
+		// modulation, preserving that band and all submerged detail exactly. Dry weather skips the branch, so
+		// it renders as before.
 		const water = float( 0 ).toVar(), puddle = float( 0 ).toVar(), flow = float( 0 ).toVar(), runnelDim = float( 1 ).toVar();
 		const exposure = smoothstep( 0.65, 1.0, p.y.sub( shared.waterLevel ) ).mul( smoothstep( - 0.6, 0.1, up ) ).toVar();
 		If( shared.wetness.greaterThan( 0 ).and( exposure.greaterThan( 0 ) ), () => {
@@ -810,13 +776,11 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 			const soak = smoothstep( 0, 0.45, wetness ).mul( exposure ).toVar();
 			const film = smoothstep( 0.35, 0.75, wetness ).mul( exposure ).toVar();
 			const porosity = wetPorosity( rough ).toVar();
-			// Turf and moss darken within small limits; the blades above hide most of the bed.
 			const plant = mix( float( 1 ), float( 0.45 ), turf ).toVar();
 			// Water running down the steep faces in runnels, which stay damp after the rain.
 			const run = vegetation ? runnels( { tex: tex.normalsB, p, n: n0, dpx, dpy, warp: big2, time: shared.time, rain: shared.rain } ).mul( float( 1 ).sub( turf ) ).toVar() : vec2( 0 );
 			// The runnels' water and stain keep to the stone's grooves.
 			if ( vegetation && hex ) run.assign( vec2( hb( run.x, hRock, 0.35 ), run.y ) );
-			// Standing water in level hollows, and the soaked ground it has just left.
 			const pool = vec3( 0 ).toVar();
 			// Standing water collects on the meadow and the stumps' tops, not on narrow ledges.
 			const level = smoothstep( 0.93, 0.985, up ).mul( exposure ).mul( vegetation ? smoothstep( 0.3, 0.18, lipDepth ) : float( 1 ) ).toVar();
@@ -830,8 +794,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 			const face = mix( float( 0.5 ), float( 1 ), smoothstep( 0.1, 0.6, up ) );
 			const soaked = max( max( porosity.mul( soak ).mul( face ), run.x.mul( soak ) ).mul( plant ), max( pool.x, pool.z ).mul( mix( float( 1 ), float( 0.8 ), turf ) ) );
 			albedo.assign( wetAlbedo( albedo, soaked ) );
-			// The runnels darken further, beyond tidewater's stains (40 %): water streaming over the
-			// stone and the dark stain it leaves.
+			// beyond tidewater's stains (40 %): water streaming over the stone and the dark stain it leaves
 			albedo.mulAssign( float( 1 ).sub( run.x.mul( soak ).mul( RUNNEL_DARKENING ) ) );
 			// On a wall in shade or under an overcast the sky's specular reflection from the wet
 			// stone is about as bright as its diffuse light, and the grade's black lift adds a
@@ -840,7 +803,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 			// sky reflection), except where a slug of water running down them catches the sky.
 			runnelDim.assign( float( 1 ).sub( run.x.mul( soak ).mul( RUNNEL_DIM ).mul( float( 1 ).sub( run.y ) ) ) );
 			rough.assign( wetRoughness( rough, porosity, soak ) );
-			// A water film on bare stone that faces the sky and in the runnels; the turf only glistens.
+			// the turf only glistens
 			const filmCover = max( film.mul( smoothstep( 0.25, 0.75, up ) ), max( run.x.mul( film ), run.y.mul( exposure ) ) )
 				.mul( float( 1 ).sub( turf ) ).toVar();
 			flow.assign( run.y.mul( exposure ).mul( float( 1 ).sub( turf ) ) );
@@ -877,25 +840,23 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		// silt and sediment on the submerged ledges
 		const wet = float( 1 ).sub( smoothstep( 0, 0.32, p.y.sub( wl ).sub( 0.06 ).sub( H.r.sub( 0.5 ).mul( 0.25 ) ) ) );
 		const algae = float( 1 ).sub( smoothstep( - 0.05, 0.35, p.y.sub( wl ).add( Hg.sub( 0.5 ).mul( 0.5 ) ) ) );
-		// 0 at the waterline, 1 from 0.3 m under it: a wet stone's darkening in air (the film of water
-		// on it traps light) is under the water the sea surface's own, which the water's shading
-		// already takes, so the damp band's darkening fades out below it (SUBMERGED_ROCK)
+		// 0 at the waterline, 1 from 0.3 m under it: the damp band's darkening fades out below it
+		// (SUBMERGED_ROCK)
 		const submerged = float( 1 ).sub( smoothstep( - 0.3, 0, p.y.sub( wl ) ) );
 		const deep = vegetation ? smoothstep( 0.35, 1.65, wl.sub( p.y ) ) : smoothstep( - 0.6, - 2.5, p.y );
 		const algaeC = mix( vec3( 0.035, 0.05, 0.02 ), vec3( 0.09, 0.085, 0.045 ), deep );
 		const silt = smoothstep( 0.35, 0.8, up ).mul( smoothstep( - 0.4, - 1.2, p.y ) ).mul( stone );
 
-		// Patchy growth leaves mineral faces between damp crevices on the island. Reuse
-		// its broad stains and local grain so the tide does not paint an opaque collar.
-		// Offshore boulders keep their established sediment and algae treatment.
+		// Patchy growth leaves mineral faces between damp crevices on the island, so the tide does not paint
+		// an opaque collar; offshore boulders take more of it.
 		const colony = smoothstep( 0.35, 0.65, big2.mul( 0.65 ).add( Hg.mul( 0.35 ) ).add( concave.mul( 0.06 ) ) );
-		// (on the stone only: the coast's own ground has its wet band, GroundLook.ts)
+		// on the stone only: the coast's own ground has its wet band (GroundLook.ts)
 		const algaeCoverage = algae.mul( vegetation
 			? mix( float( 0.65 ), float( 0.24 ), deep ).mul( mix( float( 0.28 ), float( 1 ), colony ) ).mul( stone )
 			: mix( float( 0.85 ), float( 0.5 ), deep ) );
 		albedo.assign( mix( albedo, algaeC.mul( H.r.mul( 0.6 ).add( 0.7 ) ), algaeCoverage ) );
-		// (the silt on the ledges about 0.05, our reading of the silt and clay measured in Werdell &
-		// Roesler 2003, at the floor's gain)
+		// the silt on the ledges is about 0.05, our reading of the silt and clay measured in Werdell &
+		// Roesler 2003, at the floor's gain
 		albedo.assign( mix( albedo, vec3( 0.273, 0.258, 0.242 ).mul( FLOOR_ALBEDO.gain ), silt.mul( 0.7 ) ) );
 		// Below the tidal band the stone wears an olive-brown film of algae and diatoms on the faces
 		// that catch the light, in patches, so submerged stones and the underwater cliff separate
@@ -974,8 +935,8 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 
 }
 
-// The sea floor's part of the ground: its look is the ground's (GroundLook.ts `floorGround`), with
-// none of the island's rain, puddles or turf.
+// Its look is the ground's (GroundLook.ts `floorGround`), with none of the island's rain, puddles or
+// turf.
 function seabedSurface( { tex, shore, shared, reefMap }: Ctx, shoreXform: THREE.Node<'vec4'> ) {
 
 	return Fn( () => {
@@ -987,13 +948,8 @@ function seabedSurface( { tex, shore, shared, reefMap }: Ctx, shoreXform: THREE.
 
 }
 
-// The light below the surface is the shared underwater model (lighting/Underwater.ts): the sun
-// path through the water column and the dimmer ambient. Above the water the terrain adds its
-// own: the meadow's canopy shade on the key.
-
-/** The land's model: the ambient diffuse takes the sward's tint (materials/SwardTint.ts) by the
- * turf's cover, 1 + ( tint - 1 ) cover, exactly 1 at a white tint. The metering's ambient
- * leaves it out. */
+/** The land's model: the ambient diffuse takes the sward's tint (materials/SwardTint.ts) by the turf's
+ * cover, 1 + ( tint - 1 ) cover. The metering's ambient leaves it out. */
 class TurfLightingModel extends UnderwaterLightingModel {
 
 	tint: V3;
@@ -1048,7 +1004,6 @@ export function makeTerrainMaterial( kind: 'cliff' | 'seabed', tex: GroundTextur
 		return mat;
 
 	};
-	// the island's own URL option, read here: terrainHex=0 builds the plain tiling with smooth masks
 	return variant( hex ?? settings.get( 'terrainHex' ) !== '0' );
 
 }
@@ -1058,9 +1013,7 @@ function buildTerrainMaterial( kind: 'cliff' | 'seabed', ctx: Ctx, waveMaps: Wav
 	const { shared, vegetation } = ctx;
 	const topYU = ctx.topY;
 	const mat = new THREE.MeshStandardNodeMaterial( { roughness: 0.85, metalness: 0 } );
-	// the island's ground's two runs under the meadow's layer (`sunOcclusion` below, and the turf's in
-	// `cliffSurface`), by the surface's normal's height as well (the land's chunks stand untransformed,
-	// so the geometry's normal is the world's)
+	// The land's chunks stand untransformed, so the geometry's normal is the world's.
 	const key = liftKeyWorld( shared.sunDir );
 	const meadowRun = GRASS_SHADOW && kind !== 'seabed' && ctx.vegetation ? varying( meadowGroundRuns( positionWorld, key, normalGeometry.y ), 'vMeadowLayer' ) : null;
 	const call = kind === 'seabed' ? seabedSurface( ctx, shared.shoreXform ) : cliffSurface( { ...ctx, meadowRun } );
@@ -1069,19 +1022,17 @@ function buildTerrainMaterial( kind: 'cliff' | 'seabed', ctx: Ctx, waveMaps: Wav
 	mat.roughnessNode = surf.get( 'rough' );
 	mat.normalNode = normalize( cameraViewMatrix.mul( vec4( surf.get( 'normal' ), 0 ) ).xyz );
 	mat.aoNode = surf.get( 'ao' );
-	// the screen-space ambient occlusion (post/GTAO.ts): the sea floor takes it through its lighting
-	// model, the island's ground in its own occlusion (`cliffSurface`, against the turf's roots)
+	// the island's ground takes the screen-space ambient occlusion in its own occlusion (`cliffSurface`,
+	// against the turf's roots)
 	if ( kind === 'seabed' ) receiveScreenAO( mat );
-	// (the sea floor, lit by the refracted sun, takes no screen-space shadow: the march skips it)
+	// lit by the refracted sun, it takes no screen-space shadow: the march skips it
 	if ( kind === 'seabed' ) readsNoScreenShadow( mat );
-	// the island's ground lies in the meadow's layer's shade on its lifted key, the sun's map's
-	// direction (MeadowLayer.ts `meadowLayerLight`, KeyLift.ts `liftKeyWorld`):
-	// the turf under the blades and the ground beside the meadow where the light comes over it (over
-	// a shadow filter's footprint; a face under the meadow's lip whose light goes out over the sea
-	// takes none, `meadowGroundRuns`) by the one law the blades take, at the run of their own ray under
-	// the layer's top, near the eye and far alike. Its run is worked out per vertex, as the fragment
-	// stage already samples WebGPU's sixteen textures. The turf's run differs only along the rim, and
-	// which pixels are turf is known in the fragment stage alone: every pixel takes the first run here
+	// The island's ground lies in the meadow's layer's shade on its lifted key, the sun's map's direction
+	// (KeyLift.ts `liftKeyWorld`), by the one law the blades take: the turf under the blades and the
+	// ground beside the meadow where the light comes over it (a face under the meadow's lip whose light
+	// goes out over the sea takes none, `meadowGroundRuns`). Its run is worked out per vertex, as the
+	// fragment stage already samples WebGPU's sixteen textures. The turf's run differs only along the rim,
+	// and which pixels are turf is known in the fragment stage alone: every pixel takes the first run here
 	// and the turf the rest of its own in its canopy, so the stone beside it stays as it was.
 	if ( meadowRun ) mat.userData.sunOcclusion = meadowLayerLight( meadowRun.x );
 	// A water film or puddle reflects with water's specular reflectance instead of the stone's.
@@ -1110,15 +1061,13 @@ function buildTerrainMaterial( kind: 'cliff' | 'seabed', ctx: Ctx, waveMaps: Wav
 
 	};
 
-	// (the sea floor's canopy is its seagrass, over it under the water)
+	// the sea floor's canopy is its seagrass, over it under the water
 	const light = underwaterLight( shared, waveMaps, { aboveSun: vec3( surf.get( 'canopy' ) ), underSun: kind === 'seabed' ? surf.get( 'canopy' ) : undefined, specular: STONE_UNDER_WATER, dry: ctx.dry } );
-	// the ambient volume (lighting/AmbientSample.ts): degree 2 on the plateau, the cliffs and the
-	// stones, under the water too (lighting/Underwater.ts). At degree 1
-	// the volume's directionality boost turns the light the lit meadow bounces up against level
-	// ground in its shade, darkening it (AmbientRelight.ts, known limits); degree 2's quadratic band
-	// gives it back. None on the sea floor, which lies under the water, where the environment's
-	// light is read anyway (the volume's texture would take a binding of its fragment stage for the
-	// few points above it)
+	// The ambient volume at degree 2: at degree 1 its directionality boost turns the light the lit meadow
+	// bounces up against level ground in its shade, darkening it (AmbientRelight.ts, known limits); degree
+	// 2's quadratic band gives it back. None on the sea floor, which lies under the water, where the
+	// environment's light is read anyway (the volume's texture would take a binding of its fragment stage
+	// for the few points above it).
 	const ambient = kind === 'seabed' ? null : { bands: 2 as const, kind: ctx.vegetation ? 'terrain' : 'stones' };
 	( mat as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => ( ambient?.kind === 'terrain' ? new TurfLightingModel( light, { ambient }, shared.swardTint, surf.get( 'sward' ) ) : new UnderwaterLightingModel( light, { ambient } ) );
 	writeMeter( mat );
@@ -1128,7 +1077,7 @@ function buildTerrainMaterial( kind: 'cliff' | 'seabed', ctx: Ctx, waveMaps: Wav
 	if ( ctx.dry ) mat.userData.sunSpread = float( 0 );
 	mat.userData.refractedSolarFloor = kind === 'seabed';
 	mat.userData.topY = topYU;
-	// whether the terrain carries the meadow's detail; not `userData.vegetation`, which tags the plants' materials (markVegetation)
+	// not `userData.vegetation`, which tags the plants' materials (markVegetation)
 	mat.userData.meadowDetail = vegetation;
 	return mat;
 

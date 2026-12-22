@@ -10,54 +10,42 @@ import type { Bounds } from '../../render/data.ts';
 
 // `__PONLAI__.windProbe`: the numbers behind the wind view, from the shaders' own wind functions.
 //
-// `__PONLAI__.windProbe( options )`: the numbers behind the wind view (WindView.ts), as JSON for
-// tools/kit/probe.mjs. Every sway comes from the shaders' own TSL functions (Wind.ts `windField`,
-// Grass.ts `bladeWindOffset` for the meadow's blades, each kind's constants for the plants),
-// evaluated in a compute kernel built on the first
-// call (none exists on a page that never calls it, so the app's pipelines are unchanged), for the
-// plants' own inputs: tufts grown as the app grows them (`plantGrass`, sampled). The wind is a copy of the app's (`Wind`, the same
-// speed, heading, gustiness and scene time), stepped on the CPU and handed to the kernel per step through a
-// storage buffer, so the app's own wind is never touched. Two time series: fast (64 x 0.05 s,
-// the swing) and slow (40 x 0.5 s, the gusts' travel). Options: DEFAULTS below; `kinds` takes
-// 'grass', 'bamboo' and 'yunpeng' (the plants' main bend at their tops, Deform.ts `mainBend`, for
-// each kind's tallest plant: the grown culm, the 5 m stalk). The result is large and deep:
-// probe.mjs takes it as `--eval "JSON.stringify( await P.windProbe( { ... } ) )"`.
+// `__PONLAI__.windProbe( options )` returns them as JSON for tools/kit/probe.mjs (`--eval
+// "JSON.stringify( await P.windProbe( { ... } ) )"`: the result is large and deep). Every sway comes
+// from the shaders' own TSL functions, evaluated in a compute kernel built on the first call (none
+// exists on a page that never calls it, so the app's pipelines are unchanged), for the plants' own
+// inputs. The wind is a copy of the app's (the same speed, heading, gustiness and scene time), stepped
+// on the CPU, so the app's own wind is never touched. Two time series: fast (the swing) and slow (the
+// gusts' travel).
 //
-// Per kind of plant, for each series: the sway s (tip offset over height) against
-// the local wind d (`windField`'s direction at the root) and the mean
-// wind D: histograms of its angle in 15 degree bins, the share pointing upwind (s . d < 0) and
-// beyond +-30 degrees; the mean lean along the wind L, the plants' own temporal deviation along and
-// across it (RMS over plants), and their ratios; for a plant the swing alone (s . d less its bend
-// in the gusted wind, the lean with no swing), against L and the across sway; a blade's sway has
-// no such lean to take off, so the grass leaves those three out; between neighbouring plants, by
-// distance bin, the
-// mean correlation of their along-wind series, raw ("total", uncentred cosine: lean and swing) and
-// Pearson ("swing", each series less its mean), over all pairs, pairs separated along the wind
-// (within 30 degrees of it) and across it (within 30 degrees of square); and the Pearson
-// correlation of the swing alone, the same way (`swingCorrelation`). The gust field itself on
-// a grid over the land: its correlation length along and across the wind (lag where the
-// autocorrelation of `field.w` falls under 1/e), its travel velocity (the peak of the
-// cross-correlation between slow steps, against the wind's), and the share of the land in a gust
-// (w > 0.5), over the land's box along and across the wind (`gustSpan`: a square of that side
-// about its centre instead, for lengths the land is too small to show). `gust.sea`: the sea's gusts
-// (SeaDetail.ts `gustOf`, the water's own function, with the island's gust and the air's
-// displacement of each step) on a grid over the land's box grown by `seaMargin` metres (`seaGrid`
-// apart), with the meadow's gust on the same grid: each one's travel and correlation lengths, and
-// their Pearson correlation by distance from the land's box (1 where the sea's gusts are the
-// meadow's, falling to tidewater's own pattern far out). `swayRates`: each plant kind's sway
-// rate (swings a metre of the plants' travel) and its frequency in the app's wind (Hz). `w4`:
-// every vegetation mesh,
-// whether its material has a wind displacement.
+// Per kind of plant, for each series: the sway s (tip offset over height) against the local wind d
+// (`windField`'s direction at the root) and the mean wind D: histograms of its angle in 15 degree bins,
+// the share pointing upwind (s . d < 0) and beyond +-30 degrees; the mean lean along the wind L, the
+// plants' own temporal deviation along and across it (RMS over plants), and their ratios; for a plant
+// the swing alone (s . d less its bend in the gusted wind, the lean with no swing), against L and the
+// across sway; a blade's sway has no such lean to take off, so the grass leaves those three out.
+// Between neighbouring plants, by distance bin, the mean correlation of their along-wind series, raw
+// ("total", uncentred cosine: lean and swing) and Pearson ("swing", each series less its mean), over
+// all pairs, pairs separated along the wind (within 30 degrees of it) and across it (within 30 degrees
+// of square); and the Pearson correlation of the swing alone (`swingCorrelation`).
+//
+// The gust field on a grid over the land's box (`gustSpan`: a square of that side about its centre
+// instead, for lengths the land is too small to show): its correlation length along and across the wind
+// (lag where the autocorrelation of `field.w` falls under 1/e), its travel velocity (the peak of the
+// cross-correlation between slow steps, against the wind's), and the share of the land in a gust (w >
+// 0.5). `gust.sea`: the sea's gusts (SeaDetail.ts `gustOf`) and the meadow's on one grid over the
+// land's box grown by `seaMargin` metres: each one's travel and correlation lengths, and their Pearson
+// correlation by distance from the land's box (1 where the sea's gusts are the meadow's, falling to
+// tidewater's own pattern far out). `swayRates`: each plant kind's sway rate and its frequency in the
+// app's wind. `w4`: every vegetation mesh, whether its material has a wind displacement.
+//
 // `w5` (scene jumps and seeks, so last): for each kept weather and a few presets where every part
-// travels, as angles and speeds: the vegetation's wind, the weather's heading, the sea and its
-// swell (the FFT's headings: the wind sea's turns with the weather, the swell's stays on the
-// prevailing heading plus its offset), the open sea's gusts (SeaDetail.ts: the air's displacement times
-// OPEN_DRIFT; around the island they are the meadow's, `gust.sea`), the air's displacement
-// (`fog`: what drifts with the surface wind), the cumulus (their weather map
-// and shape noise drift together; `evolve` moves the shape vertically, in place) and the
-// cirrus streaks, each by minus the change of its sampling offset (Clouds.ts `layerOffsets`). The drifts are
-// read off the running app across a seek of 1 s (`setTime`), so they are the app's own, and every gap is
-// to the vegetation's wind.
+// travels, as angles and speeds: the vegetation's wind, the weather's heading, the sea and its swell
+// (the FFT's headings: the wind sea's turns with the weather, the swell's stays on the prevailing
+// heading plus its offset), the open sea's gusts, the air's displacement (`fog`: what drifts with the
+// surface wind), the cumulus (their weather map and shape noise drift together; `evolve` moves the
+// shape vertically, in place) and the cirrus streaks. The drifts are read off the running app across a
+// seek of 1 s (`setTime`), so they are the app's own, and every gap is to the vegetation's wind.
 
 type V2 = THREE.Node<'vec2'>;
 type V4 = THREE.Node<'vec4'>;
@@ -75,7 +63,7 @@ interface WindProbeContext {
 	setTime: ( t: number ) => Promise<unknown>; // main.ts's seek of the scene clock
 	data: () => WorldData;
 	seaDetail: SeaDetail;
-	land: () => Bounds; // the land's box (WorldShapes.landBounds)
+	land: () => Bounds;
 
 }
 
@@ -110,8 +98,8 @@ function rng( seed: number ) {
 
 }
 
-// The app's wind at its scene time, stepped `steps` times by `dt` on a copy: per step its state
-// as Wind.ts's packWindState packs it.
+// The app's wind at its scene time, stepped `steps` times by `dt` on a copy; each state as Wind.ts's
+// packWindState packs it.
 function windStates( ctx: WindProbeContext, { steps, dt }: Series ): { states: Float32Array; speed: number; heading: number; direction: THREE.Vector2 } {
 
 	const { speed, heading, gustiness } = ctx.wind;
@@ -180,7 +168,7 @@ function kinds( ctx: WindProbeContext, o: Options ): Kind[] {
 	const points = all.filter( () => random() < keep ).map( ( t ) => [ t.origin.x, t.origin.z, t.top, random() ] );
 	if ( o.kinds.includes( 'grass' ) ) {
 
-		// Grass.ts `bladeWindOffset`: blades on the meadow's turf anchors, each on a seed of its own
+		// each blade on a seed of its own
 		add( 'grass', points, ( wind, p ) => {
 
 			const field = windField( wind, vec2( p.x, p.y ) );
@@ -189,9 +177,8 @@ function kinds( ctx: WindProbeContext, o: Options ): Kind[] {
 		} );
 
 	}
-	// Deform.ts `mainBend`'s top (its sway at eta 1) for the kind's wind and its tallest plant's
-	// load (the grown culm, things/bamboo/Draw.ts `grownCulm`; the tallest stalk), on the same
-	// anchors: the gust field's statistics are the same wherever a plant stands
+	// the kind's tallest plant, on the same anchors: the gust field's statistics are the same wherever a
+	// plant stands
 	const tallest = YUNPENG.height[ 0 ][ 1 ], culm = grownCulm();
 	const plants: [ string, PlantWind, number ][] = [
 		[ 'bamboo', culm.wind, culm.load ],
@@ -213,8 +200,6 @@ function kinds( ctx: WindProbeContext, o: Options ): Kind[] {
 
 }
 
-// ---- statistics on the host
-
 const histogram = ( angles: number[] ) => {
 
 	const bins = new Array( 24 ).fill( 0 );
@@ -229,7 +214,7 @@ function sways( kind: Kind, result: Float32Array, steps: number, D: THREE.Vector
 	const n = kind.inputs.length / 4;
 	const local: number[] = [], mean: number[] = [];
 	let upwind = 0, wide = 0, count = 0, leanSum = 0, varAlong = 0, varAcross = 0, own = 0;
-	const along = new Float32Array( n * steps ); // s against the local wind, per plant and step
+	const along = new Float32Array( n * steps ); // s against the local wind
 	const ownSeries = new Float32Array( n * steps ); // less the field's lean: the plant's own swing
 	for ( let i = 0; i < n; i ++ ) {
 
@@ -239,7 +224,7 @@ function sways( kind: Kind, result: Float32Array, steps: number, D: THREE.Vector
 			const o = ( i * steps + k ) * 4, sx = result[ o ], sz = result[ o + 1 ];
 			const dl = Math.hypot( result[ o + 2 ], result[ o + 3 ] ) || 1, dx = result[ o + 2 ] / dl, dz = result[ o + 3 ] / dl;
 			const a = sx * dx + sz * dz, c = dx * sz - dz * sx;
-			own += ( a - dl ) ** 2; // the plant's own swing along the wind: s less the field's lean
+			own += ( a - dl ) ** 2;
 			ownSeries[ i * steps + k ] = a - dl;
 			along[ i * steps + k ] = a;
 			a1 += a; a2 += a * a; c1 += c; c2 += c * c;
@@ -264,16 +249,14 @@ function sways( kind: Kind, result: Float32Array, steps: number, D: THREE.Vector
 		upwindShare: r3( upwind / count ), beyond30Share: r3( wide / count ),
 		lean: r3( L ), sigmaAlong: r3( sAlong ), sigmaAcross: r3( sAcross ),
 		sigmaAlongOverLean: r3( sAlong / L ), sigmaAcrossOverLean: r3( sAcross / L ), acrossOverAlong: r3( sAcross / sAlong ),
-		// the swing alone (RMS of s . d less the plant's lean), against the lean and the across sway
+		// the swing alone: RMS of s . d less the plant's lean
 		...( kind.name === 'grass' ? {} : { swingAlong: r3( swing ), swingOverLean: r3( swing / L ), acrossOverSwing: r3( sAcross / swing ) } ),
 		correlation: correlations( kind.root, along, steps, D, random, anchors ),
-		// the same pairs' correlation of the swing alone (Pearson)
 		swingCorrelation: correlations( kind.root, ownSeries, steps, D, rng( 99 ), anchors ),
 	};
 
 }
 
-// mean correlation of the along-wind series between plants, by distance bin and direction
 function correlations( root: Float32Array, along: Float32Array, steps: number, D: THREE.Vector2, random: () => number, anchors: number ) {
 
 	const n = root.length / 2, cell = 16, grid = new Map<string, number[]>();
@@ -329,8 +312,6 @@ function correlations( root: Float32Array, along: Float32Array, steps: number, D
 
 }
 
-// The gust field on a grid over the land (axes along and across the mean wind), and the sea's gusts
-// around it (`gust.sea`).
 async function gustField( ctx: WindProbeContext, o: Options, slow: ReturnType<typeof windStates>, roots: Float32Array ) {
 
 	const D = slow.direction, C = new THREE.Vector2( - D.y, D.x );
@@ -341,14 +322,13 @@ async function gustField( ctx: WindProbeContext, o: Options, slow: ReturnType<ty
 		a0 = Math.min( a0, a ); a1 = Math.max( a1, a ); c0 = Math.min( c0, c ); c1 = Math.max( c1, c );
 
 	}
-	if ( o.gustSpan > 0 ) { // a square of that side about the land's centre instead
+	if ( o.gustSpan > 0 ) {
 
 		const am = ( a0 + a1 ) / 2, cm = ( c0 + c1 ) / 2;
 		a0 = am - o.gustSpan / 2; a1 = am + o.gustSpan / 2; c0 = cm - o.gustSpan / 2; c1 = cm + o.gustSpan / 2;
 
 	}
 	const meadow = await gustGrid( ctx, o, slow, { a0, a1, c0, c1 }, o.grid, ( wind, p ) => windField( wind, p ).w );
-	// the sea's gusts and the meadow's over the land's box grown by seaMargin, in the same frame
 	const box = ctx.land(), m = o.seaMargin;
 	const corners = [ [ box.x0, box.z0 ], [ box.x1, box.z0 ], [ box.x0, box.z1 ], [ box.x1, box.z1 ] ];
 	const along = corners.map( ( [ x, z ] ) => x * D.x + z * D.y ), across = corners.map( ( [ x, z ] ) => x * C.x + z * C.y );
@@ -475,7 +455,6 @@ async function gustGrid( ctx: WindProbeContext, o: Options, slow: ReturnType<typ
 
 }
 
-// W4: every vegetation mesh, and what its material does with the wind
 function inventory( ctx: WindProbeContext ) {
 
 	const rows: Record<string, unknown>[] = [];
@@ -497,24 +476,21 @@ function inventory( ctx: WindProbeContext ) {
 
 }
 
-// each plant kind's sway rate, swings a metre of the plants' travel (Deform.ts mainBend's rate;
-// each plant up to the wind's `plantRateSpread` of it quicker in PLANT_RATE_BANDS bands: Wind.ts
-// `plantWave`), and its frequency (Hz) at the plants' speed `speed`
+// `perMetre` is swings a metre of the plants' travel (Deform.ts mainBend's rate), each plant up to
+// `spread` of it quicker in `bands` bands (Wind.ts `plantWave`)
 const swayRates = ( response: WindResponse, speed: number ) => ( {
 	perMetre: { bamboo: grownCulm().wind.rate, yunpeng: YUNPENG_WIND.rate },
 	hz: { bamboo: r3( grownCulm().wind.rate * speed ), yunpeng: r3( YUNPENG_WIND.rate * speed ) },
 	spread: response.plantRateSpread, bands: PLANT_RATE_BANDS,
 } );
 
-// W5: the directions things travel in, degrees in the world's x-z plane ( atan2( z, x ) ), and
-// their speeds (m/s)
+// degrees in the world's x-z plane ( atan2( z, x ) ), and m/s
 async function directions( ctx: WindProbeContext, o: Options ) {
 
 	const deg = ( v: { x: number; y: number } ) => r3( Math.atan2( v.y, v.x ) * 180 / Math.PI );
 	const gap = ( a: number, b: number ) => r3( Math.abs( ( ( a - b ) % 360 + 540 ) % 360 - 180 ) );
 	const frames = async () => { for ( let i = 0; i < 3; i ++ ) await nextFrame(); };
 	const clouds = ctx.sky.clouds;
-	// what moves the clouds and the fog, as the page drew its last frame
 	const read = () => {
 
 		const layers = clouds.layerOffsets?.() ?? { cumulus: new THREE.Vector2(), streaks: new THREE.Vector2() };
@@ -527,7 +503,7 @@ async function directions( ctx: WindProbeContext, o: Options ) {
 		await ctx.establishScene( { weather, preset } as never );
 		await frames();
 		const vegetation = deg( ctx.shared.wind.direction.value );
-		// across a seek of one second (more if the page runs), per second
+		// across a seek of one second (more if the page runs)
 		const a = read();
 		await ctx.setTime( a.time + 1 );
 		await frames();

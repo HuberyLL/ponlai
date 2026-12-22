@@ -4,26 +4,19 @@ import type { Breeze } from './Flight.ts';
 
 // The air the seabirds fly in, from the land.
 //
-// It knows how high the ground and what stands on it reach, where the coast lies round the island,
-// and the wind.
+// Everything a bird's route or goal is chosen from is a function of the land, read once at load: the
+// coast along rays from the island's centre (on each ray the farthest land within three radii, as
+// SwimPath.ts `ring` finds it), and the top of the plants' crowns over a lattice, so a bird keeps clear
+// of the groves and the trees and flies low over the open meadow, the beach and the sea. The lattice
+// errs to the high side, which is safe for a flight but would close too much of a wooded coast to a
+// bird on its feet; a standing bird asks instead whether any crown reaches within a given distance of
+// its spot (`open`). Nothing is placed by hand: a goal is a ray's angle and an offset from the coast
+// along it (`around`), so the routes follow the island's own shape and their number follows the coast's
+// length (BirdsMotion.ts).
 //
-// Everything a bird's route or goal is chosen from is a function of the land, read once at load:
-// the island's centre and the coast's length (SeaHabitat.ts), the coast along rays from the centre
-// (`edge`: on each ray the farthest land within three radii, as SwimPath.ts `ring` finds it), and
-// the top of the plants' crowns over a lattice (`standOver`: the bamboo's culms, the pines, the
-// palms), so a bird keeps clear of the groves and the trees and flies low over the open meadow, the
-// beach and the sea. The lattice errs to the high side (a crown's top fills the cells it reaches and
-// one more round them), which is safe for a flight but would close too much of a wooded coast to a
-// bird on its feet; a standing bird asks instead whether any crown reaches within a given distance
-// of its spot (`open`). Nothing is placed by hand: a goal is a
-// ray's angle and an offset from the coast along it (`around`), so the routes follow the island's
-// own shape and their number follows the coast's length (BirdsMotion.ts).
-//
-// The wind is the weather's mean wind (its level's speed, its heading), set each frame and held
-// through the frame's steps; it changes only when the weather does, as a function of the scene's
-// weather and not of the frames.
+// The wind is the weather's mean wind, set each frame and held through the frame's steps; it changes
+// only when the weather does, as a function of the scene's weather and not of the frames.
 
-// the rays round the island the coast is found along
 const RAYS = 720;
 // the lattice of the crowns' tops (m), and how far round a cell (cells) a crown reaches over it
 const CROWN_CELL = 2, CROWN_REACH = 1;
@@ -41,7 +34,7 @@ export class BirdAir {
 	readonly coastLength: number;
 	/** The farthest the coast lies from the centre (m). */
 	readonly reach: number;
-	/** The wind, the weather's mean wind (`Birds.update`). */
+	/** the weather's mean wind (`Birds.update`) */
 	readonly wind: Breeze = { x: 0, z: 0 };
 	private readonly heightAt: ( x: number, z: number ) => number;
 	private readonly habitat: SeaHabitat;
@@ -50,7 +43,7 @@ export class BirdAir {
 	// the crowns' tops (m; -Infinity where none) over a lattice from ( x0, z0 )
 	private crowns = new Float32Array( 0 );
 	private crownN = { x0: 0, z0: 0, nx: 0, nz: 0 };
-	// the stands by the lattice's cell, and the farthest any crown reaches, for `open`
+	// the stands by the lattice's cell, for `open`
 	private standCells: Stand[][] = [];
 	private farthest = 0;
 
@@ -74,8 +67,7 @@ export class BirdAir {
 
 	}
 
-	/** What stands over the ground (the bamboo's culms, the trees), whose crowns the birds keep clear
-	 * of. */
+	/** What the birds keep clear of (the bamboo's culms, the trees). */
 	standOver( stands: readonly Stand[] ): void {
 
 		if ( stands.length === 0 ) return;
@@ -86,7 +78,7 @@ export class BirdAir {
 			far = Math.max( far, c.reach ?? 0 );
 
 		}
-		// the lattice reaches past every stand by the farthest crown and a cell more
+		// past every stand by the farthest crown and a cell more
 		const pad = CROWN_REACH + 1 + Math.ceil( far / CROWN_CELL );
 		x0 -= CROWN_CELL * pad; z0 -= CROWN_CELL * pad;
 		const nx = Math.ceil( ( x1 - x0 ) / CROWN_CELL ) + pad + 1, nz = Math.ceil( ( z1 - z0 ) / CROWN_CELL ) + pad + 1;
@@ -94,7 +86,6 @@ export class BirdAir {
 		const cells: Stand[][] = Array.from( { length: nx * nz }, () => [] );
 		for ( const c of stands ) {
 
-			// its top over the cells its crown reaches, and one more round them
 			const i = Math.floor( ( c.x - x0 ) / CROWN_CELL ), j = Math.floor( ( c.z - z0 ) / CROWN_CELL ), top = c.y + c.height;
 			const n = CROWN_REACH + Math.ceil( ( c.reach ?? 0 ) / CROWN_CELL );
 			for ( let b = Math.max( 0, j - n ); b <= Math.min( nz - 1, j + n ); b ++ ) for ( let a = Math.max( 0, i - n ); a <= Math.min( nx - 1, i + n ); a ++ ) out[ b * nx + a ] = Math.max( out[ b * nx + a ], top );
@@ -159,7 +150,6 @@ export class BirdAir {
 
 	}
 
-	/** Whether ( x, z ) is land. */
 	land( x: number, z: number ): boolean {
 
 		return this.habitat.coast( x, z ) < 0;
