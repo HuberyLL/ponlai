@@ -3,7 +3,7 @@
 // It answers "does a saved island still hold when the generator changes" (the island's
 // world/IslandRecord.ts; how a saved island is built: world/WorldLand.ts `recordedLand`). Run it
 // after a change to the world's generator (tools/island/verify-world-seed.mjs asks for it), to the
-// record or to how a saved island is built; `npm run check` runs it.
+// record or to how a saved island is built; `npm run check -- --slow` runs it.
 //
 // Usage:
 //   node tools/island/verify-island-record.mjs [--worlds 1:small,2:medium] [--force]

@@ -4,7 +4,7 @@
 // size of world": a kind whose habitat test is too narrow for the terrain finds no route and
 // silently gets no group, which nothing on screen points to until someone looks for the animal.
 // Run it after a change to the sea's life (packages/island/life/) or to the sea floor's generator
-// (packages/island/world/Terrain.ts, Reef.ts); `npm run check -- --full` runs it.
+// (packages/island/world/Terrain.ts, Reef.ts); `npm run check -- --slow` runs it.
 //
 // With `--schools` it also answers "does every stepped run (each fish school, packages/island/life/
 // Schools.ts; each group of large swimmers, Pack.ts) run the same each way and stay in its water;

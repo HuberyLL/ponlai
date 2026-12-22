@@ -28,7 +28,7 @@
 // Each part has planted faults (tools/game/planted-faults.mjs).
 //
 // Usage:
-//   node tools/game/verify-live-minds.mjs [--only part]
+//   node tools/game/verify-live-minds.mjs [--only part] [--faults]
 //
 // Output: a line per part, the planted faults, then `verify-live-minds: all checks passed` with the
 // count of assertions; a failed assertion prints node's assertion error on stderr.

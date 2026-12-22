@@ -4,7 +4,7 @@
 // function of the land": the rules find a resource by its id, block the ground under it and count it
 // down, and the page and the headless game must hold the same one. Run it after a change to the
 // land's placement or the roster (packages/island/world/LandPlacement.ts, Resources.ts,
-// IslandPlants.ts, BambooGroves.ts, Outcrops.ts); `npm run check` runs it.
+// IslandPlants.ts, BambooGroves.ts, Outcrops.ts); `npm run check -- --slow` runs it.
 //
 // Usage:
 //   node tools/island/verify-resources.mjs [--worlds 1:small,2:small] [--force]

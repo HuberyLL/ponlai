@@ -1,7 +1,7 @@
-# The checks every commit passes (tools/check.mjs: types, the code lint, every check that needs no
-# GPU), the docs' lint, the production build and the blank project's build. The world's chunk
-# checks of `check --full` take too long on a hosted runner's few cores and stay local; the checks
-# that render run by hand on a machine with WebGPU (AGENTS.md, Checks run by hand).
+# `check`: what a merge passes (tools/check.mjs --full), from a clean machine.
+# `slow`: what takes minutes (tools/check.mjs --slow: whole worlds built and played, the game checks'
+# planted faults), spread over several machines. Nothing waits for it; a failure is fixed first thing
+# next. The checks that render run by hand on a machine with WebGPU (AGENTS.md, Checks run by hand).
 name: check
 
 # main after every merge, every pull request, and any branch by hand (gh workflow run check --ref <branch>)
@@ -14,14 +14,13 @@ on:
 permissions:
   contents: read
 
-# a newer push to the same branch or pull request cancels the run still going
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   check:
     runs-on: ubuntu-latest
+    # a newer push to the same branch or pull request cancels the run still going
+    concurrency:
+      group: check-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -35,12 +34,34 @@ jobs:
         with:
           tool: lychee
       - run: npm ci
-      - run: npm run check
-      - run: npm run lint:docs
-      # the build pulls the assets from the release assets.lock.json names, through gh
-      - run: npm run build
+      # its build pulls the assets from the release assets.lock.json names, through gh
+      - run: npm run check -- --full
         env:
           GH_TOKEN: ${{ github.token }}
-      # the blank project (templates/blank/) builds as a project of its own, from the assets the
-      # build pulled
-      - run: npm run build:template
+
+  slow:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [ 1, 2, 3, 4, 5, 6 ]
+    # a run in progress ends, then only the newest push waiting runs
+    concurrency:
+      group: slow-${{ matrix.shard }}-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      # a world check whose sources passed before is skipped by its record (tools/island/verify-cache.mjs)
+      - uses: actions/cache@v5
+        with:
+          path: artifacts/verify-cache
+          key: slow-${{ matrix.shard }}-${{ github.sha }}
+          restore-keys: slow-${{ matrix.shard }}-
+      - run: npm ci
+      - run: npm run check -- --slow --shard ${{ matrix.shard }}/6

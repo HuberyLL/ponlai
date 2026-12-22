@@ -7,10 +7,11 @@
 // falling awake, tiredness, exhaustion and the cold's share of rest are tools/game/verify-islanders.mjs.
 //
 // Usage:
-//   node tools/game/verify-sleep.mjs [--only part]
+//   node tools/game/verify-sleep.mjs [--only part] [--faults]
 //
 // Options:
-//   --only PART   only the part named (a name below) and its planted faults
+//   --only PART   only the part named (a name below)
+//   --faults      its planted faults too: they prove the check, slowly (planted-faults.mjs)
 //
 // The parts, each a set of promises:
 // - falling asleep: above SLEEPY nobody can fall asleep: the body's actions list no sleep, only

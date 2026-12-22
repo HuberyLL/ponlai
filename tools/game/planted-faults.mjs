@@ -1,4 +1,4 @@
-// Runs a game check part by part, then again with the rules' lines changed one at a time.
+// Runs a game check part by part and, with `--faults`, again with the rules' lines changed one at a time.
 //
 // What verify-agent.mjs and verify-brain.mjs share: a check made of parts, each a set of promises,
 // and of planted faults, each a line of the game's source changed, which its part must fail for
@@ -15,7 +15,10 @@
 // module of the game it imports with the same mark, so each fault has rules of its own, loaded
 // beside the sound ones.
 //
-// It reads the option `--only part` from the command line, prints a line per part with what it
+// The faults prove the check, not the game, and take most of its time, so they run only with
+// `--faults` (tools/check.mjs `--slow`); run it so after a change to a part or its faults.
+//
+// It reads `--only part` and `--faults` from the command line, prints a line per part with what it
 // measured, one for the faults, and `<tool>: all checks passed` with the count of assertions. A
 // part without a fault (unless it is one of `own`, which show by themselves that they can fail), a
 // fault whose text is not in its file once, and one that its part does not
@@ -27,16 +30,20 @@ import { importCatalogues } from './game-fixture.mjs';
 
 const GAME = new URL( '../../packages/game/', import.meta.url ).href;
 
-/** Plays the parts, or the one named on the command line, then the faults (see the header). */
+/** Whether the planted faults run too. */
+export const FAULTS_TOO = process.argv.includes( '--faults' );
+
+/** Plays the parts, or the one named on the command line, then the faults where asked (see the header). */
 export async function checkParts( { tool, files, faults, parts, own = [] } ) {
 
 	let only = null;
 	for ( let i = 2; i < process.argv.length; i ++ ) {
 
 		if ( process.argv[ i ] === '--only' && Object.hasOwn( parts, process.argv[ i + 1 ] ?? '' ) ) only = process.argv[ ++ i ];
+		else if ( process.argv[ i ] === '--faults' ) continue;
 		else {
 
-			console.error( `${ tool }: bad option ${ process.argv.slice( i ).join( ' ' ) }\nusage: node tools/game/${ tool }.mjs [--only part] (a part: ${ Object.keys( parts ).join( ', ' ) })` );
+			console.error( `${ tool }: bad option ${ process.argv.slice( i ).join( ' ' ) }\nusage: node tools/game/${ tool }.mjs [--only part] [--faults] (a part: ${ Object.keys( parts ).join( ', ' ) })` );
 			process.exit( 2 );
 
 		}
@@ -69,6 +76,13 @@ export async function checkParts( { tool, files, faults, parts, own = [] } ) {
 
 	const sound = await rules(), chosen = Object.keys( parts ).filter( ( part ) => ! only || part === only );
 	for ( const part of chosen ) console.log( `${ part }: ${ await parts[ part ]( sound ) }` );
+
+	if ( ! FAULTS_TOO ) {
+
+		console.log( `${ tool }: all checks passed (${ assertions() } assertions; --faults proves them)` );
+		return;
+
+	}
 
 	let caught = 0;
 	for ( const [ n, [ part, file, text, , message ] ] of faults.entries() ) {
