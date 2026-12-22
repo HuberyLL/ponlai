@@ -154,12 +154,13 @@ const BURY = 0.5;
  * the ground's slope down, and a long stretch of it stands as a low stone kerb. */
 export const wallShare = ( cliff: number ): number => smoothstep( 0.4, 0.6, cliff );
 // The waterline's share that the beach's stretch takes in a bay (drawn per world; less in the lee
-// of an island without a bay, Beach.ts), how often an island has a beach all the way round, and how
-// often an island that has not has no beach at all. Both are drawn for every island, whatever its
-// shape and size, and the land grows to keep the flat land's area (Playability.ts), so no check
-// turns either away: of the islands played, 15% are sand all round and about 10% rock all round.
-// A ring's outer coast is sand all round at `ringAround`, else rock all round.
-const BEACH = { fraction: [ 0.33, 0.52 ], around: 0.15, bare: 0.12, ringAround: 0.5 } as const;
+// of an island without a bay, Beach.ts) and how often an island has a beach all the way round: drawn
+// for every island, whatever its shape and size, and the land grows to keep the flat land's area
+// (Playability.ts), so no check turns it away: of the islands that are no ring, 15% are sand all
+// round. A ring's outer coast is always sand all round. Every other island has its beach in a
+// stretch: every island has a beach on the open sea, where the first islanders wake (`beachStart`)
+// and the palms stand (IslandPlants.ts).
+const BEACH = { fraction: [ 0.33, 0.52 ], around: 0.15 } as const;
 // A lagoon's floor (m): the depth its sand levels off at in the middle, drawn per world, and the
 // rasters' blur (nodes) that takes the lagoon's share from its edge into the shallows.
 const LAGOON = { depth: [ 1.6, 3 ], blur: 2 } as const;
@@ -173,7 +174,7 @@ const slow = ( x: number, z: number, scale: number, ox: number, oz: number ) => 
 /** What a world's draw chose for its terrain. */
 export interface TerrainDraw {
 	around: boolean; // the beach runs all the way round
-	bare: boolean; // no beach at all
+	bare: boolean; // no beach at all: never drawn, and kept for the islands whose record holds it (IslandRecord.ts)
 	fraction: number; // the coast's share that is beach in a bay
 	swell: [ number, number ]; // toward where the swell comes from (IslandShape.ts `swellTurn`)
 	swellHeading: number; // the same as a heading (degrees, the sea's convention)
@@ -231,16 +232,17 @@ export function terrainShape( seed: number, area: number ): Shape {
 export function drawTerrain( seed: number, shape: Shape, around?: boolean ): TerrainDraw {
 
 	const rng = stream( seed, 11 ), R = Math.sqrt( shape.area / Math.PI ), P = SHALLOWS;
-	// a ring's outer coast is sand all round or rock all round (its lagoon's shore is sand,
-	// Beach.ts): a beach in a stretch would cut the loop's one look in two
-	const ring = shape.draw.recipe === 'ring', u = rng(), drawn = ring ? u < BEACH.ringAround : u < BEACH.around;
+	// a ring's outer coast is sand all round, as its lagoon's shore is (Beach.ts): a beach in a
+	// stretch would cut the loop's one look in two, and lies thin where the ring is narrow
+	const ring = shape.draw.recipe === 'ring', u = rng(), drawn = ring || u < BEACH.around;
 	const draw = {
 		around: around ?? drawn, fraction: mid( rng, BEACH.fraction[ 0 ], BEACH.fraction[ 1 ] ), swell: turn( swellTurn( seed ) ), swellHeading: swellTurn( seed ) * 360,
 		wide: R * mid( rng, P.wide[ 0 ], P.wide[ 1 ] ), narrow: R * mid( rng, P.narrow[ 0 ], P.narrow[ 1 ] ),
 		ox: rng() * 256, oz: rng() * 256,
 	};
-	const bare = rng() < BEACH.bare;
-	return { ...draw, bare: ring ? ! draw.around : bare, lagoon: mid( rng, LAGOON.depth[ 0 ], LAGOON.depth[ 1 ] ) };
+	// (a draw the stream keeps, which decides nothing: the lagoon's depth is the draw after it)
+	rng();
+	return { ...draw, bare: false, lagoon: mid( rng, LAGOON.depth[ 0 ], LAGOON.depth[ 1 ] ) };
 
 }
 
@@ -424,11 +426,12 @@ export function beachShare( g: TerrainGrids, x: number, z: number ): number {
  * (Playability.ts reads it so; the coast's band lies lower). */
 export const FLAT_ROLL = 0.02;
 
-/** The game's start: the rasters' node on the flat land (`FLAT_ROLL`) nearest the world's origin,
- * from the rasters alone. The first islanders stand there (game/sim/grid.ts) and the tall plants
- * keep clear of it (BambooGroves.ts `startOf`); a ring island's or a crescent's middle is its
- * lagoon or bay, and the land nearest it its beach, so the flat land is asked for. */
-export function landStart( g: TerrainGrids ): { x: number; z: number } {
+/** The land's middle: the rasters' node on the flat land (`FLAT_ROLL`) nearest the world's origin,
+ * from the rasters alone. The tall plants keep clear of it (BambooGroves.ts `middleOf`) and the
+ * first stone outcrop stands near it (Outcrops.ts), so it is open ground to build on; a ring
+ * island's or a crescent's middle is its lagoon or bay, and the land nearest it its beach, so the
+ * flat land is asked for. */
+export function landMiddle( g: TerrainGrids ): { x: number; z: number } {
 
 	const s = terrainSample();
 	let best = { x: 0, z: 0 }, nearest = Infinity;
@@ -442,6 +445,61 @@ export function landStart( g: TerrainGrids ): { x: number; z: number } {
 		if ( s.height < s.plateau - FLAT_ROLL ) continue;
 		nearest = r;
 		best = { x, z };
+
+	}
+	return best;
+
+}
+
+// Where a new game's islanders wake (`beachStart`): the spacing of the places looked at (m); how
+// far round a place its sand reaches (m: room for three people a few steps apart); the sand's least
+// height there (m: over the swash, as the palms', IslandPlants.ts PLANTS.palms `above`); how near a
+// palm the place lies (m), and how far from its foot at least (m); and how far past the waterline
+// the place's water is read (m): the open sea's or a lagoon's.
+export const WAKE = { cell: 1, room: 2, above: 0.45, palm: 8, foot: 2.5, off: 3 } as const;
+
+/** Where a new game's first islanders wake: a place on the dry sand of a beach on the open sea, with
+ * sand people walk on (`walk`) all round it, within WAKE.palm of one of `palms` (the coconuts they
+ * drink first) and clear of its foot; of those places the one nearest the land's middle
+ * (`landMiddle`), where they build. Where no sand lies that near a palm, the place on the sand
+ * nearest one; without palms, nearest the middle; and on a land whose only sand is a lagoon's, the
+ * same on that. From the rasters, `walk` and `palms` alone, the places in the rasters' row order, so
+ * a land gives the same place wherever it is asked. Null on a land without such sand (one whose
+ * record holds no beach). */
+export function beachStart( g: TerrainGrids, walk: ( x: number, z: number ) => boolean, palms: readonly { x: number; z: number }[] ): { x: number; z: number } | null {
+
+	const W = WAKE, s = terrainSample(), middle = landMiddle( g ), n = Math.round( 2 * TERRAIN_HALF / W.cell );
+	const sandAt = ( x: number, z: number ) => {
+
+		const d = read( g.dist, x, z );
+		return d < 0 && d > - INLAND && walk( x, z ) && terrainAt( g, d, x, z, s ).sandTop > 0.5 && s.height >= W.above;
+
+	};
+	// whether the water a place lies by is a lagoon's: the water `off` m past the waterline, straight
+	// out from the place
+	const byLagoon = ( x: number, z: number ) => {
+
+		const e = TERRAIN_CELL / 2, gx = read( g.dist, x + e, z ) - read( g.dist, x - e, z ), gz = read( g.dist, x, z + e ) - read( g.dist, x, z - e );
+		const out = ( W.off - read( g.dist, x, z ) ) / ( Math.sqrt( gx * gx + gz * gz ) || 1 );
+		return read( g.lagoon, x + gx * out, z + gz * out ) > 0.5;
+
+	};
+	// (eight ways round the place, at half the room and at all of it)
+	const C = Math.SQRT1_2, ways = [ [ 1, 0 ], [ C, C ], [ 0, 1 ], [ - C, C ], [ - 1, 0 ], [ - C, - C ], [ 0, - 1 ], [ C, - C ] ];
+	// the best place so far: on the open sea before a lagoon's, near a palm before far from them,
+	// then by its rank (the least)
+	let best: { x: number; z: number } | null = null, bestOpen = false, bestNear = false, least = Infinity;
+	for ( let j = 0; j <= n; j ++ ) for ( let i = 0; i <= n; i ++ ) {
+
+		const x = - TERRAIN_HALF + i * W.cell, z = - TERRAIN_HALF + j * W.cell;
+		if ( ! sandAt( x, z ) || ! ways.every( ( [ wx, wz ] ) => sandAt( x + wx * W.room / 2, z + wz * W.room / 2 ) && sandAt( x + wx * W.room, z + wz * W.room ) ) ) continue;
+		let palm = Infinity;
+		for ( const p of palms ) palm = Math.min( palm, Math.sqrt( ( p.x - x ) * ( p.x - x ) + ( p.z - z ) * ( p.z - z ) ) );
+		if ( palm < W.foot ) continue;
+		const open = ! byLagoon( x, z ), near = palm <= W.palm, fromMiddle = ( x - middle.x ) * ( x - middle.x ) + ( z - middle.z ) * ( z - middle.z );
+		const rank = near || palm === Infinity ? fromMiddle : palm;
+		if ( best && ( bestOpen && ! open || bestOpen === open && ( bestNear && ! near || bestNear === near && rank >= least ) ) ) continue;
+		best = { x, z }; bestOpen = open; bestNear = near; least = rank;
 
 	}
 	return best;

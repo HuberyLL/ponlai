@@ -285,8 +285,9 @@ export class GameView {
 	// Where an islander's body rests while they do something at a place (the header): asleep on a
 	// built bed, stepping up onto its deck and lying down along it; resting within a lit fire's warmth (waiting, or asleep), sitting
 	// or lying down at a seat of their own by it, facing it; asleep anywhere else, lying down where
-	// they are; at work at a place that stands somewhere (a resource, a building, a pile, another
-	// islander), facing it. None: as the rules turn them.
+	// they are, as is one who still lies where they came to, just woken (Villager.lying); at work at
+	// a place that stands somewhere (a resource, a building, a pile, another islander), facing it.
+	// None: as the rules turn them.
 	private restOf( v: Readonly<Villager> ): Rest | null {
 
 		const call = v.action?.call;
@@ -302,6 +303,7 @@ export class GameView {
 			return asleep ? { posture: 'lie' } : null;
 
 		}
+		if ( ! call && v.lying ) return { posture: 'lie' };
 		if ( call?.tool !== 'do' || typeof args.place !== 'string' ) return null;
 		const b = sim.state.buildings.find( ( x ) => x.id === args.place );
 		const at = b ?? sim.resources.get( args.place ) ?? sim.state.piles.find( ( p ) => p.id === args.place ) ?? sim.villager( args.place )?.pos;

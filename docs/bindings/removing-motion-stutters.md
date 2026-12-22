@@ -58,7 +58,10 @@ The fixes made here, by the skill's list:
   dive or leaving its hover (`birds/Perching.ts`, `birds/Terns.ts`).
 - Velocity, not place: a flight below its clearance pulls up by its climb rate (`birds/Aloft.ts`);
   a large swimmer blocked at its water's edge takes the slide's speed and turns along the edge
-  within its turn rate (`Pack.ts`).
+  within its turn rate, and its climb falls with the level speed its pitch is drawn over
+  (`Pack.ts` PITCH_LEVEL): a turtle that kept its climb as the edge stopped it threw its nose up to
+  its most pitch within a step, and one whose climb fell with its speed alone, under the least
+  speed its pitch is drawn over, dropped its nose and raised it again.
 - A critically damped spring for a motion from rest: a head flick, a sanderling's pivot and its
   peck (`birds/Flight.ts` `spring`).
 - A step no coarser than the frame: the birds and the crabs went from 20 to 60 steps a second, well
@@ -106,6 +109,9 @@ The fixes made here, by the skill's list:
   brake removed, on large 2: a fleeing ghost crab's "a step of 25 mm, then 0 mm".
 - The shared rules on a swimmer: before `drawnPitch`, the turtles on medium 2 failed 14 times with
   "its pitch changed its rate by 0.58 rad in a frame".
+- A swimmer at its water's edge: remove the line `ny *= …` in `Pack.ts`, run small 2
+  (`--sizes small --seeds 2 --schools`): a turtle fails with "its pitch changed its rate by 0.42
+  rad in a frame". With `ny *= got / v` instead, on medium 3, one fails with 0.46.
 - An islander: `verify-gait.mjs` plants its own (the body drawn as it is, a pose cut from clip to
   clip, a posture that slides with its body, a figure facing as its body does, blends all of the
   shortest length, a figure setting off at once as it stands up) and must see each. Releasing a

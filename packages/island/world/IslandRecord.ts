@@ -5,7 +5,7 @@ import type { LandPlacement } from './LandPlacement.ts';
 import type { Outcrop } from './Outcrops.ts';
 import type { BroadleafSite, PalmSite } from './PlantSites.ts';
 import { GROUND_CELL, type Resource } from './Resources.ts';
-import type { TerrainDraw } from './Terrain.ts';
+import { beachStart, landMiddle, type TerrainDraw, type TerrainGrids } from './Terrain.ts';
 
 // What a save keeps of its island: the land, what the terrain is built from, and what the rules read.
 //
@@ -19,7 +19,8 @@ import type { TerrainDraw } from './Terrain.ts';
 // - `candidate`: which of the seed's candidates the island is (Playability.ts), for people;
 // - `walk`: the ground people walk on, a bit per cell of the game's ground grid (GROUND_CELL over
 //   the land lattice's extent: game/sim/grid.ts), as runs;
-// - `start`: the game's start (Terrain.ts `landStart`), where a new game's islanders stand;
+// - `start`: the game's start (`gameStart`), where a new game's islanders wake: on a beach by the
+//   palms, and in a record of an island made without such a beach the land's middle;
 // - `culms`, `pines`, `palms`, `shrubs`, `outcrops`: the placement of the land's resources
 //   (LandPlacement.ts), which the island draws;
 // - `resources`: their roster (Resources.ts), which the rules read.
@@ -69,6 +70,24 @@ export function recordedPlacement( placed: LandPlacement ): RecordedPlacement {
 
 	const plants: IslandPlants = placed.plants;
 	return { culms: placed.culms, pines: plants.pines, palms: plants.palms, shrubs: plants.understory.shrub, outcrops: placed.outcrops, resources: placed.resources };
+
+}
+
+/** The game's start on a land, where a new game's first islanders wake: a place on a beach's sand by
+ * the roster's palms (Terrain.ts `beachStart`: the sand people walk on, `walk` a byte per cell of
+ * the game's ground grid), and on a land without such sand its middle (Terrain.ts `landMiddle`).
+ * A function of the land's rasters, its walkable ground and its roster alone, so a land gives the
+ * same start wherever it is asked. */
+export function gameStart( terrain: TerrainGrids, walk: Uint8Array, resources: readonly Resource[] ): { x: number; z: number } {
+
+	const cell = ( v: number ) => Math.floor( ( v + LAND.half ) / GROUND_CELL );
+	const walks = ( x: number, z: number ) => {
+
+		const i = cell( x ), j = cell( z );
+		return i >= 0 && j >= 0 && i < WALK_SIDE && j < WALK_SIDE && walk[ j * WALK_SIDE + i ] === 1;
+
+	};
+	return beachStart( terrain, walks, resources.filter( ( r ) => r.kind === 'palm' ) ) ?? landMiddle( terrain );
 
 }
 

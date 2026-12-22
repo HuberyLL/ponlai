@@ -6,6 +6,7 @@
 // verify-game.mjs).
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
+import { landMiddle } from '../../packages/island/world/Terrain.ts';
 import { worldLand } from '../../packages/island/world/WorldLand.ts';
 import { islandRecordOf, recordInput } from '../../packages/game/sim/grid.ts';
 export { HOUR, acquaint, cellNear, farthestOpen, placeFirst, run, supply, without, worldInput } from './game-steps.mjs';
@@ -16,6 +17,10 @@ export { HOUR, acquaint, cellNear, farthestOpen, placeFirst, run, supply, withou
 const own = worldLand( 1, 'medium' );
 export const island = islandRecordOf( own );
 export const input = { ...recordInput( island, own.land, own.grids ), world: { seed: '1', size: 'medium' }, island };
+
+/** The same island with the game's start on its open middle: for the checks of sentences, which lay
+ * out buildings close together, near what grows, whatever the ground of the beach it starts on. */
+export const inland = { ...input, start: landMiddle( own.grids.terrain ) };
 
 /** The game's version, which a save records (Session.save): package.json's, as the page passes. */
 export const VERSION = JSON.parse( readFileSync( new URL( '../../package.json', import.meta.url ), 'utf8' ) ).version;

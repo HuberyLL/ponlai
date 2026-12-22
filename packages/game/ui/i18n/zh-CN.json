@@ -70,6 +70,7 @@
 		"think": "思考中",
 		"talk": "交谈中",
 		"idle": "空闲",
+		"woke": "刚醒来",
 		"do": {
 			"build": "建造{{place}}",
 			"put": "向{{place}}存入物品",
@@ -1054,6 +1055,10 @@
 		"others": {
 			"idle": { "one": "{{who}}{{where}}闲着", "many": "{{who}}都{{where}}闲着" },
 			"sit": { "one": "{{who}}{{where}}坐着", "many": "{{who}}都{{where}}坐着" },
+			"woke": {
+				"near": { "one": "{{who}}躺在我旁边的沙滩上，刚醒", "many": "{{who}}都躺在我旁边的沙滩上，刚醒" },
+				"far": { "one": "{{who}}躺在远一点的沙滩上，刚醒", "many": "{{who}}都躺在远一点的沙滩上，刚醒" }
+			},
 			"sleep": { "one": "{{who}}{{where}}睡着了", "many": "{{who}}都{{where}}睡着了" },
 			"bed": { "one": "{{who}}在{{place}}上睡着了", "many": "{{who}}都在{{place}}上睡着了" },
 			"busy": { "one": "{{who}}{{where}}忙着", "many": "{{who}}都{{where}}忙着" },
@@ -1087,6 +1092,7 @@
 			"sit": "我{{where}}坐着。",
 			"sitNowhere": "我坐着。",
 			"sitNear": "我在离{{place}}不远的地方坐着。",
+			"woke": "我躺在沙滩上，刚醒。",
 			"approach": { "person": "我正往{{place}}那儿走。", "ground": "我正往地上放着的{{item}}那儿走。", "spot": "我正往{{place}}走。", "sea": "我正往海边走。", "other": "我正往{{place}}那儿走。" },
 			"harvest": { "shrub": "我{{where}}捡树枝。", "stone": "我{{where}}捡石头。", "palm": "我{{where}}摘椰子。", "pine": "我正在砍树。", "bamboo": "我正在砍竹子。" },
 			"fuel": "我在给{{place}}添柴。",

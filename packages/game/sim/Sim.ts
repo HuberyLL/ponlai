@@ -105,7 +105,7 @@ export const CALLED: Readonly<SimSystems[ 'names' ]> = { player: '岛主', peopl
 const LANGUAGE = 'zh-CN';
 // the ages of the islanders a game starts with, and of those the debug panel adds (years)
 const GROWN = [ 20, 35 ] as const;
-// islanders after the first stand round the island's middle a golden angle apart
+// islanders after the first stand round the game's start a golden angle apart
 // the golden angle's cosine and sine (π ( 3 − √5 ) rad), as literals: each new islander starts a
 // golden turn on from the last, turned with exact operations (maths.ts)
 const GOLDEN_COS = - 0.7373688780783197, GOLDEN_SIN = 0.6754902942615238;
@@ -190,9 +190,9 @@ export class Sim {
 	}
 
 	/** A new islander of a sex and age, standing near the game's start (round the main ground's
-	 * cell nearest the island's flat land nearest the world's origin, grid.ts `start`);
-	 * what is not given is drawn: either sex, grown (20 to 35). Without a body it is the debug
-	 * panel's population bump, as how islanders arrive is not designed yet. A name given (a new
+	 * cell nearest it: grid.ts `start`, on a beach by the palms); what is not given is drawn: either
+	 * sex, grown (20 to 35). Without a body it is the debug panel's population bump, as how
+	 * islanders arrive is not designed yet. A name given (a new
 	 * game's, as the player wrote it: `checkNames`) is theirs; else the first of their sex's names no
 	 * one has held. Returns its id. */
 	addIslander( body: Partial<Body> = {}, called?: string ): EntityId {
@@ -203,7 +203,7 @@ export class Sim {
 		for ( let i = 0; i < n; i ++ ) [ rx, rz ] = [ rx * GOLDEN_COS - rz * GOLDEN_SIN, rx * GOLDEN_SIN + rz * GOLDEN_COS ];
 		const middle = grid.nearestOpen( grid.indexAt( grid.start.x, grid.start.z ), Infinity, grid.main );
 		const k = middle < 0 ? - 1 : grid.nearestOpen( grid.indexAt( grid.centreX( middle ) + rx * 1.5, grid.centreZ( middle ) + rz * 1.5 ), 40, grid.main );
-		if ( k < 0 ) throw new Error( 'No open ground near the island\'s centre' );
+		if ( k < 0 ) throw new Error( 'No open ground near the game\'s start' );
 		const p = grid.centreOf( k );
 		const count = n + state.systems.life.dead.length;
 		const name = called ?? nameFor( state.systems.language.tag, sex, new Set( [ state.systems.names.player, ...[ ...state.villagers, ...state.systems.life.dead ].map( ( v ) => v.name ) ] ) );
@@ -962,8 +962,9 @@ export function checkNames( names: { player: string; island: string; cast: reado
 
 }
 
-/** A new game on an island: its islanders standing near the island's centre, facing it, a man, a
- * woman and one of either, grown (`bodies` gives others: the `bodies` URL option, Game.ts). */
+/** A new game on an island: its islanders lying on the beach at the game's start, just woken
+ * (Villager.lying), a few steps apart, a man, a woman and one of either, grown (`bodies` gives
+ * others: the `bodies` URL option, Game.ts). */
 export function newGame( input: IslandInput, options: NewGame = {} ): Sim {
 
 	const seed = ( options.seed ?? 1 ) >>> 0;
@@ -972,6 +973,7 @@ export function newGame( input: IslandInput, options: NewGame = {} ): Sim {
 		villagers: [], buildings: [], piles: [],
 	}, input );
 	startingBodies( options ).forEach( ( body, i ) => sim.addIslander( body, options.cast?.[ i ] ) );
+	for ( const v of sim.state.villagers ) v.lying = true;
 	return sim;
 
 }

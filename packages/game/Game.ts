@@ -304,7 +304,7 @@ export class Game {
 
 	}
 
-	/** A new islander near the island's middle (the debug panel's population bump); returns its id. */
+	/** A new islander near the game's start (the debug panel's population bump); returns its id. */
 	addIslander(): EntityId {
 
 		const id = this.sim.addIslander();

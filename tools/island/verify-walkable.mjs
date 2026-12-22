@@ -10,8 +10,8 @@
 //
 // Options:
 //   --worlds list   the worlds, seed:size, comma-separated (default 1:small,1:medium,1:large,
-//                   2:medium,2:large,3:medium: a round island of each size with its beach, two ring
-//                   islands with their lagoons and an island with none)
+//                   2:medium,2:large: a round island of each size with its beach, and two ring
+//                   islands with their lagoons and sand all round)
 //   --force         runs even when these inputs passed before
 //
 // On each world it builds the land (WorldLand.ts `worldLand`) and the game's grid on it, and
@@ -27,18 +27,20 @@
 //   reach    every resource of the roster can be walked to with every block of the roster standing
 //            (as a new game has them): an open cell of the main walkable ground within REACH of a
 //            block's edge (of its place, where it has no block)
-//   start    the game's start (grid.ts `start`, Terrain.ts `landStart`) has an open cell of the main
-//            ground within REACH, on the island's top (within TOP of the plateau's level)
+//   start    the game's start (grid.ts `start`, IslandRecord.ts `gameStart`) has an open cell of
+//            the main ground within REACH, on a beach's sand above the swash (Terrain.ts WAKE
+//            `above`)
 //   rule     the rule's limits, its numbers written again here: no walkable cell under LEVEL over
 //            the sea or within MARGIN of a cliff's rim, and no two neighbouring walkable cells more
 //            than CLIMB apart in height (a cliff or a slope past the rule's walked as ground)
 //   spawn    a new game's islanders (Sim.ts `newGame`) stand within SPAWN of the start
 // Before the worlds it plants a fault for each assertion on the first world (a bank of grass along
 // a beach refused, a moat round a patch of ground, a resource in the sea, one walled in, the start
-// at sea, a cell of the swash and one at a cliff's rim walkable, a ledge of a metre, an islander far
-// from the start) and sees it fail, so a check that cannot fail is seen. It also sees the island
-// playability check refuse an island whose walkable ground is in pieces (PIECES: the first island of
-// a seed that is; the worlds are each their seed's island that passed).
+// at sea, a cell of the swash and one at a cliff's rim walkable, a ledge of a metre, an islander
+// far from the start, the start on the grass) and sees it fail, so a check that cannot fail is
+// seen. It also sees the island playability check refuse an island whose walkable ground is in
+// pieces (PIECES: the first island of a seed that is; the worlds are each their seed's island that
+// passed).
 //
 // A pass is recorded (tools/island/verify-cache.mjs, whose header has the key): a later run with the
 // same arguments, node version and source files prints `skipped, these inputs passed at <commit> on
@@ -59,7 +61,7 @@ import { assert, assertions } from '../kit/assert-count.mjs';
 import { verifyCache } from './verify-cache.mjs';
 import { worldLand } from '../../packages/island/world/WorldLand.ts';
 import { cliffAt, landHeight, turfAt, walkRefusal } from '../../packages/island/world/WorldShapes.ts';
-import { terrainAt, terrainDistance, terrainSample } from '../../packages/island/world/Terrain.ts';
+import { landMiddle, terrainAt, terrainDistance, terrainSample, WAKE } from '../../packages/island/world/Terrain.ts';
 import { Grid } from '../../packages/game/sim/grid.ts';
 import { newGame } from '../../packages/game/sim/Sim.ts';
 import { CHECKS, candidate, candidateSeed } from '../../packages/island/world/Playability.ts';
@@ -70,7 +72,7 @@ const argument = ( name, fallback ) => {
 	return i < 0 ? fallback : process.argv[ i + 1 ];
 
 };
-const worlds = argument( '--worlds', '1:small,1:medium,1:large,2:medium,2:large,3:medium' ).split( ',' ).map( ( w ) => w.split( ':' ) );
+const worlds = argument( '--worlds', '1:small,1:medium,1:large,2:medium,2:large' ).split( ',' ).map( ( w ) => w.split( ':' ) );
 if ( worlds.some( ( [ seed, size ] ) => ! Number.isInteger( Number( seed ) ) || ! [ 'small', 'medium', 'large' ].includes( size ) ) || process.argv.slice( 2 ).some( ( a, k, all ) => a.startsWith( '--' ) && ! [ '--worlds', '--force' ].includes( a ) || ! a.startsWith( '--' ) && all[ k - 1 ] !== '--worlds' ) ) {
 
 	console.error( 'usage: node tools/island/verify-walkable.mjs [--worlds seed:size,...] [--force]' );
@@ -165,15 +167,13 @@ function reach( roster, grid ) {
 
 }
 
-// the main ground within REACH of the start, which lies on the island's top: within TOP of the
-// plateau's level (Terrain.ts `landStart` takes the flat land on the rasters' own distance, so its
-// node may lie a hair under FLAT_ROLL on the footprint's finer one; a beach's bank falls a metre)
-const TOP = 0.05;
+// the main ground within REACH of the start, which lies on a beach's sand above the swash (the
+// surface there the sand's, Terrain.ts `sandTop`, at WAKE `above` over the sea or higher)
 function start( at, grid, fp ) {
 
 	const wrong = [], d = fp.dist( at.x, at.z ), s = terrainAt( fp.terrain, terrainDistance( fp.terrain, d, at.x, at.z ), at.x, at.z, terrainSample() );
 	if ( grid.nearestOpen( grid.indexAt( at.x, at.z ), Math.ceil( REACH / grid.size ), grid.main ) < 0 ) wrong.push( `the start at ( ${ at.x }, ${ at.z } ) is not on the main ground` );
-	if ( d >= 0 || s.height < s.plateau - TOP ) wrong.push( `the start at ( ${ at.x }, ${ at.z } ) is not on the island's top (${ s.height.toFixed( 2 ) } m, the plateau ${ s.plateau.toFixed( 2 ) } m)` );
+	if ( d >= 0 || s.sandTop <= 0.5 || s.height < WAKE.above ) wrong.push( `the start at ( ${ at.x }, ${ at.z } ) is not on a beach's sand above the swash (${ s.height.toFixed( 2 ) } m over the sea, ${ ( s.sandTop * 100 ).toFixed( 0 ) } % sand)` );
 	return wrong;
 
 }
@@ -250,8 +250,8 @@ for ( const [ s, size ] of worlds ) {
 	const own = worldLand( seed, size ), fp = own.footprint, roster = own.placed.resources;
 	assert.ok( fp, `${ seed } ${ size }: the land built no footprint` );
 	// the ground as it is, and with every block of the roster standing on it, as a new game has it
-	const ground = new Grid( { land: own.land, grids: own.grids } );
-	const standing = new Grid( { land: own.land, grids: own.grids } );
+	const ground = new Grid( { land: own.land, grids: own.grids, resources: roster } );
+	const standing = new Grid( { land: own.land, grids: own.grids, resources: roster } );
 	standing.obstructAll( roster.flatMap( ( r ) => r.blocks ?? [] ) );
 	const cells = steepCells( ground, fp ), height = ( x, z ) => landHeight( fp, x, z );
 
@@ -265,24 +265,25 @@ for ( const [ s, size ] of worlds ) {
 		// a moat round a patch of the main ground, 3.5 m across
 		const top = ground.top.slice();
 		for ( let j = - 4; j <= 4; j ++ ) for ( let i = - 4; i <= 4; i ++ ) if ( Math.max( Math.abs( i ), Math.abs( j ) ) === 4 ) top[ k0 + i + j * ground.cols ] = 0;
-		fails( piece( new Grid( { land: own.land, grids: own.grids, top } ) ), 'a moat round a patch of ground' );
+		fails( piece( new Grid( { land: own.land, grids: own.grids, resources: roster, top } ) ), 'a moat round a patch of ground' );
 		const copy = () => structuredClone( roster );
 		const c = copy();
 		c[ 0 ].x = - 250;
 		c[ 0 ].blocks = [];
 		fails( reach( c, standing ), 'a resource in the sea' );
-		const walled = new Grid( { land: own.land, grids: own.grids } );
+		const walled = new Grid( { land: own.land, grids: own.grids, resources: roster } );
 		const r = roster.find( ( q ) => q.kind === 'stone' ) ?? roster[ 0 ];
 		walled.obstructAll( [ ...roster.flatMap( ( q ) => q.blocks ?? [] ), { x: r.x, z: r.z, r: r.size / 2 + 4 } ] );
 		fails( reach( roster, walled ), 'a resource walled in' );
 		fails( start( { x: - 250, z: 0 }, ground, fp ), 'the start at sea' );
+		fails( start( landMiddle( own.grids.terrain ), ground, fp ), 'the start on the grass' );
 		// a cell of the swash, and one at a cliff's rim, made walkable; a ledge of a metre across the land
 		const opened = ( test ) => {
 
 			const t = ground.top.slice(), k = t.findIndex( ( v, q ) => ! v && test( ground.centreX( q ), ground.centreZ( q ) ) );
 			assert.ok( k >= 0, 'the first world has the ground a planted fault needs' );
 			t[ k ] = 1;
-			return new Grid( { land: own.land, grids: own.grids, top: t } );
+			return new Grid( { land: own.land, grids: own.grids, resources: roster, top: t } );
 
 		};
 		fails( rule( opened( ( x, z ) => fp.dist( x, z ) < 0 && landHeight( fp, x, z ) > 0.05 && landHeight( fp, x, z ) < LEVEL - 0.05 ), fp, height ).wrong, 'a walkable cell in the swash' );

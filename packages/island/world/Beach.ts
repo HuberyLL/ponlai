@@ -1,7 +1,7 @@
 // The island's one beach: which stretch of the coast is sand, from the island's shape as a whole.
 //
-// An island has at most one beach, a single stretch of its waterline, and the rest of its coast is
-// rock. Sand stays where the waves let it: in a bay, or in the island's lee.
+// An island's outer coast has one beach, a single stretch of its waterline, and the rest of its
+// coast is rock. Sand stays where the waves let it: in a bay, or in the island's lee.
 // - The waterline is traced as one closed line (marching squares over the land's distance) and
 //   walked by its length, so a stretch of it is continuous by construction.
 // - The island's shape is read from that line smoothed to the island's own scale (a fifth of its
@@ -11,9 +11,9 @@
 //   and a shorter one (`lee` of the drawn length). Both are one rule: the beach is the stretch of
 //   its length whose coast best faces the beach's direction, which is the bay's mouth where the
 //   island has a bay and the lee where it has none.
-// - Any island may have a beach all the way round (`around`) or no beach at all (`bare`), both drawn
-//   per world whatever the island's shape and size (Terrain.ts BEACH): its whole coast is sand, or
-//   rock.
+// - Any island may have a beach all the way round (`around`), drawn per world whatever the island's
+//   shape and size (Terrain.ts BEACH): its whole coast is sand. No island is drawn without a beach;
+//   `bare` (the whole outer coast rock) builds the islands whose record holds it (IslandRecord.ts).
 // - An island with a sand tail (IslandShape.ts, the teardrop) has its beach round the tail's end,
 //   whatever the scores say: a tail's end is a headland by its curvature, and it is the sand
 //   (unless the island has no beach: then the tail is rock too).

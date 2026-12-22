@@ -29,6 +29,9 @@
 //   brought back by what it overhears.
 // - body: in a talk no body is asked, an answer it gave before is dropped, no walk goes on and no
 //   next step begins, until it is over; what comes over the body is among what the mind reads next.
+// - waking: a new game's islanders, lying on the beach where they woke, talk as they lie, whether one
+//   of them speaks at once or the player does, before the clock starts too; the talk over, each mind
+//   thinks, and each body is asked and gets up for what it chooses.
 // - meanwhile: words said while a beat is answered make its answers void, and everyone is asked again
 //   with them; a beat waits for one who thinks by itself; one whose answer failed said nothing, and its
 //   mind waits a while once the talk is over; paused, only a talk the player spoke in goes on; a saved
@@ -88,6 +91,8 @@ const FAULTS = [
 	[ 'body', 'sim/Sim.ts', 'if ( this.thinking( id ) || this.talks.has( id ) ) return null;', 'if ( this.thinking( id ) ) return null;', /gave before is dropped/ ],
 	[ 'body', 'sim/Sim.ts', 'if ( ! path || this.talks.has( v.id ) ) return;', 'if ( ! path ) return;', /no walk goes on/ ],
 	[ 'body', 'sim/activities.ts', '	if ( held ) return;\n', '', /no next step begins/ ],
+	[ 'waking', 'sim/actions.ts', 'body.lying = false;', '', /gets up/ ],
+	[ 'waking', 'sim/chat.ts', '	if ( missed.length > 0 ) e.missed = missed;\n', '	if ( missed.length > 0 ) e.missed = missed;\n	for ( const v of sim.state.villagers ) v.lying = false;\n', /talk as they lie/ ],
 	[ 'meanwhile', TALK, 'if ( talk.beat ) talk.beat.void = true;', '', /void/ ],
 	[ 'meanwhile', TALK, 'some( ( id ) => sim.thinking( id ) )', 'some( () => false )', /waits for one who thinks/ ],
 	[ 'meanwhile', 'sim/Sim.ts', '			answered( null );\n', '', /said nothing/ ],
@@ -380,6 +385,63 @@ const parts = {
 
 	},
 
+	async waking( m ) {
+
+		for ( const first of [ 'islander', 'player', 'player, paused' ] ) {
+
+			const slow = new Slow(), session = new m.Session( input, null ), sim = m.newGame( input, { seed: 3 } ), people = sim.state.villagers, [ a, b, c ] = people;
+			session.install( sim );
+			session.setAgent( slow );
+			// (their bodies are asked as the game starts, and those answers come once they talk)
+			sim.paused = first === 'player, paused';
+			const step = () => sim.paused ? sim.wakeMinds() : sim.step( 1 );
+			step();
+			const early = slow.take( 'choice' );
+			slow.asked = [];
+			if ( first === 'islander' ) m.sayAsIslander( sim, a, 'where are we?', 'all' );
+			else {
+
+				assert.equal( session.speak( 'can you hear me?', 'all' ), null );
+				m.stepChat( sim, m.QUIET );
+
+			}
+			for ( const q of early ) q.answer( { id: 'approach sea' } );
+			await settle();
+			assert.deepEqual( people.map( ( v ) => sim.talks.has( v.id ) ), [ true, true, true ], `all three are in the talk (${ first })` );
+			for ( let k = 0; k < 3; k ++ ) {
+
+				step();
+				const asked = slow.take( 'talk' );
+				assert.ok( asked.length === 3 && asked.every( ( q ) => q.p.body.lying ) && people.every( ( v ) => v.lying && ! v.path ), `they talk as they lie (${ first })` );
+				for ( const q of asked ) q.answer( k < 2 && q.who === people[ k + 1 ].id ? [ speak( `line ${ k }`, 'all' ) ] : [ silent ] );
+				await settle();
+
+			}
+			assert.deepEqual( people.map( ( v ) => sim.talks.has( v.id ) ), [ false, false, false ], 'nobody says a line, and it is over' );
+			sim.paused = false;
+			const chose = new Set();
+			for ( let t = 0; t < 600 && chose.size < 3; t ++ ) {
+
+				sim.step( 1 );
+				for ( const q of slow.take( 'mind' ) ) q.answer( [] );
+				for ( const q of slow.take( 'choice' ) ) {
+
+					q.answer( { id: q.who === c.id ? 'repose' : 'approach sea' } );
+					chose.add( q.who );
+
+				}
+				await settle();
+
+			}
+			sim.step( 2 );
+			assert.deepEqual( people.map( ( v ) => [ v.lying, v.activity?.does ] ), [ [ false, 'approach' ], [ false, 'approach' ], [ false, 'repose' ] ], `the talk over, each is asked and gets up for what it chooses (${ first })` );
+			assert.ok( a.path && b.path, 'two walk to the sea' );
+
+		}
+		return 'three lying talk, spoken to by one of them or by the player, and get up once it is over';
+
+	},
+
 	async meanwhile( m ) {
 
 		// words said while a beat is answered
@@ -533,5 +595,5 @@ const parts = {
 
 await checkParts( {
 	tool: 'verify-talk', faults: FAULTS, parts,
-	files: [ 'sim/Sim.ts', 'sim/agent.ts', 'sim/chat.ts', 'sim/talk.ts', 'sim/clock.ts', 'sim/senses.ts', 'Session.ts', 'ui/i18n/catalogue.ts', 'brain/Models.ts', 'brain/Reading.ts', 'brain/Brain.ts' ],
+	files: [ 'sim/Sim.ts', 'sim/actions.ts', 'sim/agent.ts', 'sim/chat.ts', 'sim/talk.ts', 'sim/clock.ts', 'sim/senses.ts', 'Session.ts', 'ui/i18n/catalogue.ts', 'brain/Models.ts', 'brain/Reading.ts', 'brain/Brain.ts' ],
 } );

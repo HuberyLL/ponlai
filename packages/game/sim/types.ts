@@ -85,6 +85,9 @@ export interface Villager {
 	wake: Wake;
 	/** what its mind keeps (mind.ts) */
 	mind: Mind;
+	/** whether it still lies on the beach where it came to, just woken: a new game's first
+	 * islanders (Sim.ts `newGame`), until something takes the body over (actions.ts `stopAction`) */
+	lying: boolean;
 }
 
 /** An action of the body as the state of the one at it (activities.ts): which (registry.ts
@@ -384,7 +387,7 @@ export interface IslandInput {
 	 * the land and its grids */
 	height?: HeightFn;
 	/** the game's start (a save's record of its island: IslandRecord.ts `start`); without it the grid
-	 * finds it from the land's grids (Terrain.ts `landStart`) */
+	 * finds it on the land (IslandRecord.ts `gameStart`) */
 	start?: Vec2;
 }
 

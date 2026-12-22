@@ -66,6 +66,10 @@ weather, a few people on a small island grow into many, who are ever harder to l
   population with accidents left out: the life the body was born with
   (`packages/game/sim/life.ts`). The island's record notes the death and its cause.
 - A game starts with three grown islanders: a man, a woman and one of either, 20 to 35 years old.
+  They wake lying on the island's beach, a few steps apart and within hearing of one another, by
+  the coconut palms ([the island's page](island.md) says where). Each lies there, just woken, and
+  sees the others lying on the sand. They may talk as they lie; each gets up when they first do
+  something else.
 - They live among each other: they speak to those near them and to the player, hand each other
   things and follow one another ([People](#people), [Speaking](#speaking)).
 
