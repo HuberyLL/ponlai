@@ -122,7 +122,7 @@ export default Object.freeze( {
 	storage: Object.freeze( {
 		// the folders under artifacts/ that hold the tasks' and the tools' output: their bulk files
 		// and reference stores age out
-		folders: Object.freeze( [ 'plans', 'archive', 'captures', 'perf', 'verification', 'crops', 'parity' ] ),
+		folders: Object.freeze( [ 'plans', 'archive', 'captures', 'clips', 'perf', 'verification', 'crops', 'parity' ] ),
 		// what the project's tools leave in the system's temp folder: run folders, by the prefix of
 		// their names, removed a day after their last change, and browser profiles, kept but trimmed
 		// as the capture profiles are (both profile-frame's)
