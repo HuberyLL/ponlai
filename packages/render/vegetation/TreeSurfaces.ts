@@ -17,7 +17,7 @@ import { writeMeter } from '../lighting/MeterLight.ts';
 
 // What every tree's surfaces are made from, with no image files: baked bark and its material.
 //
-// What every tree's surfaces are made from (BambooMaterials.ts, BroadleafMaterials.ts), with no
+// What every tree's surfaces are made from (BambooMaterials.ts, CanopyMaterials.ts), with no
 // image files:
 // - Bark: a tree's bake (a TSL function of the tile's uv: R bark height, G deadwood height, B
 //   tone, A fissure depth) rendered once at load into a tileable pair of maps (`bakeBarkMaps`:

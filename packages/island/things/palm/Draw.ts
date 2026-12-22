@@ -352,7 +352,7 @@ function crownOf( b: CanopyBuilder ): { reach: number; half: number; centre: num
 }
 
 /** A palm's wind load, its main bend's load in fair's mean wind (Deform.ts mainBend's lambda_0), as
- * Broadleaf.ts `treeLoad`'s: lambda_0 = F0 H^2 / EI0, the crown's drag over the trunk's stiffness at
+ * broadleaf/Draw.ts `treeLoad`'s: lambda_0 = F0 H^2 / EI0, the crown's drag over the trunk's stiffness at
  * its foot. The trunk: a solid round section of PALM.trunk times `scale` (EI0 = E pi D^4 / 64, E
  * TRUNK_MODULUS). The crown: the ellipse of its reach and half height times `scale`, loaded by F0 =
  * 0.5 rho C_D A U^2 (Deform.ts CROWN_DRAG), U fair's mean wind at its centre by the log law. */

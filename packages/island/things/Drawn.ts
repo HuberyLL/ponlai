@@ -1,7 +1,17 @@
 import type * as THREE from 'three/webgpu';
 import type { PlantInstances, Shared, VegetationKind } from '../../render/index.ts';
+import { herbDrawn } from '../world/Herbs.ts';
 import type { PlacedThing, ThingSite } from './Placed.ts';
+import { bananaDrawn } from './banana/Draw.ts';
+import { broadleafDrawn } from './broadleaf/Draw.ts';
+import { elephantEar } from './elephantEar/Place.ts';
+import { fernDrawn } from './fern/Draw.ts';
+import { heliconia } from './heliconia/Place.ts';
+import { monstera } from './monstera/Place.ts';
 import { palmDrawn } from './palm/Draw.ts';
+import { pineDrawn } from './pine/Draw.ts';
+import { shrubDrawn } from './shrub/Draw.ts';
+import { strelitzia } from './strelitzia/Place.ts';
 
 // The island's things as drawn: what each hands the scene, and the order the scene draws them in.
 //
@@ -34,8 +44,16 @@ export interface DrawnThing<S extends ThingSite = ThingSite> {
 }
 
 /** The things in the order the scene draws them: draws of equal render order and depth keep it, so
- * it is part of the picture. They are drawn after the bananas (IslandStages.ts `createVegetation`,
- * which builds the kinds that are not things yet). */
+ * it is part of the picture. They are drawn after the bamboo. */
 export const DRAWN: readonly DrawnThing[] = [
+	broadleafDrawn,
+	pineDrawn,
+	shrubDrawn,
+	herbDrawn( monstera ),
+	herbDrawn( elephantEar ),
+	herbDrawn( heliconia ),
+	herbDrawn( strelitzia ),
+	fernDrawn,
+	bananaDrawn,
 	palmDrawn,
 ];

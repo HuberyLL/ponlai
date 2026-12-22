@@ -91,18 +91,18 @@ const frame = ( name, at, height, toward, rise = 0.4 ) => {
 const beyond = ( at, from ) => ( { x: at.x * 2 - from.x, z: at.z * 2 - from.z } );
 if ( subjects.includes( 'pines' ) ) {
 
-	const pines = [ ...plants.pines ].sort( ( a, b ) => b.scale - a.scale );
+	const pines = [ ...plants.pine ].sort( ( a, b ) => b.scale - a.scale );
 	const felled = pines[ 0 ], half = pines.slice( 1 ).sort( ( a, b ) => near( a, felled ) - near( b, felled ) )[ 0 ];
 	left[ idOf( 'pine', felled ) ] = 0;
 	if ( half ) grown[ idOf( 'pine', half ) ] = 0.5;
-	const shrub = [ ...plants.understory.shrub ].sort( ( a, b ) => near( a, felled ) - near( b, felled ) )[ 0 ];
+	const shrub = [ ...plants.shrub ].sort( ( a, b ) => near( a, felled ) - near( b, felled ) )[ 0 ];
 	if ( shrub ) left[ idOf( 'shrub', shrub ) ] = 0;
 	frame( 'pines', felled, 14 * felled.scale, centre );
 
 }
 if ( subjects.includes( 'palm' ) ) {
 
-	const palm = [ ...plants.things.palm ].sort( ( a, b ) => b.height - a.height )[ 0 ];
+	const palm = [ ...plants.palm ].sort( ( a, b ) => b.height - a.height )[ 0 ];
 	left[ idOf( 'palm', palm ) ] = 0;
 	frame( 'palm', palm, palm.height, beyond( palm, centre ), 0.12 );
 

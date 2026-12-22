@@ -62,22 +62,17 @@ const planters = ( plants, placed = placeOnLand( land, world.grids, { plants } )
 	setPlants( plants );
 	setGroveLand( world.grids.terrain );
 	const p = plantIsland( { ...world, placed } );
-	return {
-		culms: placed.culms, trees: p.trees, pines: p.pines, ferns: p.ferns, bananas: p.bananas, ...p.things,
-		...p.understory,
-	};
+	return { culms: placed.culms, ...p };
 
 };
 
 // the record's own lists: the page's shade lattice reads the page's switch
-const record = { culms: world.placed.culms, ...world.placed.plants, ...world.placed.plants.things, ...world.placed.plants.understory };
-delete record.understory;
-delete record.things;
+const record = { culms: world.placed.culms, ...world.placed.plants };
 for ( const [ kind, sites ] of Object.entries( record ) ) assert.equal( sites.length, 0, `plants=off: the land's record still holds ${ sites.length } of ${ kind } (its placement does not read the land job's \`plants\`)` );
 const on = planters( true );
 console.log( `${ size } seed ${ seed }, plants on: ${ Object.entries( on ).map( ( [ k, v ] ) => `${ k } ${ v.length }` ).join( ', ' ) }` );
 assert.ok( on.culms.length > 0, 'the land holds no culm with its plants: the run cannot show the switch' );
-assert.ok( on.pines.length > 0, 'the land holds no pine with its plants: the run cannot show the switch' );
+assert.ok( on.pine.length > 0, 'the land holds no pine with its plants: the run cannot show the switch' );
 
 const off = planters( false );
 for ( const [ kind, sites ] of Object.entries( off ) ) assert.equal( sites.length, 0, `plants=off: the land still holds ${ sites.length } of ${ kind } (its planter does not read BambooGroves.ts \`plantsOn\`)` );

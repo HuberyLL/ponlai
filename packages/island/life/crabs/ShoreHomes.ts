@@ -23,10 +23,9 @@ import { coastGround, LAND_REACH } from '../../world/WorldShapes.ts';
 //   foot (tidewater's 55 % of palms), and along the sand's upper edge, at the foot of the bank and
 //   its plants, a candidate in some cells of a lattice.
 // - The coconut crabs' dens lie on the land within the coast's band (LAND_REACH of the sea, as far
-//   as the shore's field reads), above the beach's swash: beside the trunks of the things that have
-//   one (things/Placed.ts `trunk`), the pines, broadleaf trees and banana clumps there, under their
-//   roots, each tree by its own hash, and at the foot of a bank where the land rises steeply behind the sand's last thin patches, a
-//   candidate in some cells of a lattice (few: a coast's banks mostly rise from the plants). A
+//   as the shore's field reads), above the beach's swash: beside the trunks there (things/Placed.ts
+//   `trunk`), under their roots, each tree by its own hash (and in its order), and at the foot of a
+//   bank where the land rises steeply behind the sand's last thin patches, a candidate in some cells of a lattice (few: a coast's banks mostly rise from the plants). A
 //   den opens away from its trunk or down from its bank, and the crab backs into it by day. The
 //   dens keep well apart, as large crabs keep their own ground.
 // - The lobsters' dens lie at the reef's foot, just outside a reef body's outline (life/
@@ -59,23 +58,11 @@ export interface ShoreLand {
  * the beaches' sand. */
 export interface Trunk { x: number; z: number; r: number; beach: boolean }
 
-/** The plants the homes read (world/IslandPlants.ts `plantIsland`). */
-export interface ShorePlants {
-	things: ThingSites;
-	pines: readonly { x: number; z: number }[];
-	trees: readonly { x: number; z: number }[];
-	bananas: readonly { x: number; z: number }[];
-}
-
-// the room round each kind's trunk (m): its radius at the foot with the roots' flare
-const TRUNK = { pine: 0.45, tree: 0.55, banana: 0.5 };
-
-/** The land of `data` as the homes read it: its plants `plants` (world/IslandPlants.ts), its bounds
- * those of its land's chunks. */
-export function shoreLandOf( data: WorldData, plants: ShorePlants ): ShoreLand {
+/** The land of `data` as the homes read it: its `plants` (world/IslandPlants.ts `plantIsland`), its
+ * bounds those of its land's chunks. */
+export function shoreLandOf( data: WorldData, plants: ThingSites ): ShoreLand {
 
 	const g = data.grids.terrain, coast = { sand: 0, bank: 0 };
-	const trunks = ( sites: readonly { x: number; z: number }[], r: number ) => sites.map( ( p ) => ( { x: p.x, z: p.z, r, beach: false } ) );
 	const box = data.islands.reduce( ( b, { ci, cj } ) => ( {
 		x0: Math.min( b.x0, ci * SEABED_TILE ), z0: Math.min( b.z0, cj * SEABED_TILE ),
 		x1: Math.max( b.x1, ( ci + 1 ) * SEABED_TILE ), z1: Math.max( b.z1, ( cj + 1 ) * SEABED_TILE ),
@@ -93,7 +80,7 @@ export function shoreLandOf( data: WorldData, plants: ShorePlants ): ShoreLand {
 		beachAt: ( x, z ) => beachShare( g, x, z ),
 		shoreAt: ( x, z ) => Math.max( - LAND_REACH, Math.min( LAND_REACH, sampleField( data.shore, x, z ) ) ),
 		box,
-		trunks: [ ...standing( plants.things ).flatMap( ( [ thing, p ] ) => thing.trunk ? [ { x: p.x, z: p.z, ...thing.trunk } ] : [] ), ...trunks( plants.pines, TRUNK.pine ), ...trunks( plants.trees, TRUNK.tree ), ...trunks( plants.bananas, TRUNK.banana ) ],
+		trunks: standing( plants ).flatMap( ( [ { trunk }, { x, z } ] ) => trunk ? [ { x, z, ...trunk } ] : [] ),
 	};
 
 }
@@ -275,11 +262,16 @@ export function placeDens( land: ShoreLand, burrows: readonly Burrow[], homes: r
 		out.push( { x, z, yaw, seed, under } );
 
 	};
-	// under the trunks, each by its own hash, opening away from it
-	for ( const t of land.trunks ) {
+	// under the trunks, each by its own hash, opening away from it; the lowest draws first, so that
+	// which of two close trunks has the den is theirs alone, not the order the plants are listed in
+	const chosen = land.trunks.map( ( t ) => {
 
 		const rng = stream( Math.round( t.x * 16 ), Math.round( t.z * 16 ), SALT_TRUNK );
-		if ( rng() > D.trunk ) continue;
+		return { t, rng, draw: rng() };
+
+	} ).filter( ( { draw } ) => draw <= D.trunk ).sort( ( a, b ) => a.draw - b.draw );
+	for ( const { t, rng } of chosen ) {
+
 		for ( let k = 0; k < D.tries; k ++ ) {
 
 			const a = rng() * Math.PI * 2, r = t.r + D.out;

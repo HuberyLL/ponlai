@@ -8,12 +8,16 @@
 
 import * as THREE from 'three/webgpu';
 import { attribute, float, mix, smoothstep, uv, vec2, vec4 } from 'three/tsl';
-import { receiveScreenAO, receiveScreenShadow, screenThickness, type Shared, CROWN_DRAG, branchBend, mainBend, sprayBend, useVegetationMotion, placeVertex, type PlantDraw, type PlantInstances, IDENTITY_COLOUR, LeafPainter, leafMaterial as treeLeaves, barkMaterial, pnoise, type BarkBake, type BarkColours, type BarkMaps, type LeafAtlas, type PlantTint } from '../../render/index.ts';
+import { receiveScreenAO, receiveScreenShadow, screenThickness, type Shared, bakeBarkMaps, branchBend, mainBend, sprayBend, useVegetationMotion, placeVertex, type PlantDraw, type PlantInstances, IDENTITY_COLOUR, LeafPainter, leafMaterial as treeLeaves, barkMaterial, pnoise, type BarkBake, type BarkColours, type BarkMaps, type LeafAtlas, type PlantTint } from '../../render/index.ts';
 import { mulberry32 } from '../../render/data.ts';
+import { linearRgb } from '../world/PlantNodes.ts';
+import type { ThingScene } from './Drawn.ts';
 
-// The broadleaf tree's and the shrub's surfaces (Broadleaf.ts, Shrub.ts): leaf clusters and bark.
+// What the leaved trees' and shrubs' surfaces share: leaf clusters and bark.
 //
-// The shrub's are the tree's in its own palette (`SHRUB_LOOK`).
+// The broadleaf tree and the shrub wear the leaves and the bark below (`canopySurfaces`); the pine
+// has an atlas and a bark of its own in the same materials (`canopyMaterials`). What tells one from
+// another is its `CanopyLook`, in its folder.
 //
 // Leaves: each card a cluster of leaf whorls at the twigs' ends, as tidewater's tree cards are
 // (LeafTextures.js: leaves of 8 to 25 cm in whorls, a sea almond's or a sea hibiscus's): on each of
@@ -22,15 +26,14 @@ import { mulberry32 } from '../../render/data.ts';
 // stalks at irregular angles and lengths, obovate with a short point, curving a little to one side.
 // Drawn on canvases (vegetation/TreeSurfaces.ts LeafPainter: its mips keep the coverage) in greys,
 // each leaf its own lightness, darker at the stalk and lighter toward the tip with a pale midrib;
-// the colour is the card's (its vertex colour, `cardColour`: tidewater's fresh mid green, from its
-// darker to its lighter value by the card's random) over the atlas's mean grey, and each tree's
-// own (`TREE_TINT`, at its place on the tint, its instance's `look` w): tidewater's dark glossy, the
-// fresh mid green and the yellow green as the gradient's keys. tidewater's compensations for its own
-// light (the outer leaves' yellowing, its occlusion multiplied into the colour, its desaturation)
-// are left out; its fourth species (a blue green), its dry and flowering crowns not yet taken.
-// The crown's occlusion: the card's exposure (the `canopy` attribute, Broadleaf.ts) from 0.35
-// inside to 1 outside on the ambient light (`aoNode`, tidewater's range), as the ambient volume
-// sees only the bamboo's groves (AmbientProbes.ts).
+// the colour is the card's (its vertex colour, `cardColour`: a green of the plant's palette, from its
+// darker to its lighter value by the card's random) over the atlas's mean grey, and each plant's
+// own (its look's `tint`, at its place on it, its instance's `look` w). tidewater's compensations for
+// its own light (the outer leaves' yellowing, its occlusion multiplied into the colour, its
+// desaturation) are left out.
+// The crown's occlusion: the card's exposure (the `canopy` attribute) from 0.35 inside to 1 outside
+// on the ambient light (`aoNode`, tidewater's range), as the ambient volume sees only the bamboo's
+// groves (AmbientProbes.ts).
 // Bark: tidewater's grey-brown bark, lighter, its two noises baked into tileable maps once at load
 // (TreeSurfaces.ts bakeBarkMaps, `BROADLEAF_BARK`): a fine one along the grain (30 cells round a
 // limb, about 8 a metre along it) and a broad one (6 round, about 2 a metre), their sum the
@@ -38,51 +41,26 @@ import { mulberry32 } from '../../render/data.ts';
 // paler (its lichen);
 // the trunk under the crown darker on the ambient light by its share of the height (tidewater's
 // range, from 0.4 at the foot). Its moss on the lower trunk not yet taken.
-// The wind (`BROADLEAF_WIND`): a tree's sway is slower than a culm's (a rate of 0.04 swings a metre
-// of the plants' travel, about 0.4 Hz on a fair day), its crown's drag a leaved crown's, its
-// leaves' flutter 2 Hz: starting values, to be set on the plant bed.
-// The shrub (`SHRUB_LOOK`): the same atlas and bark (tidewater draws a shrub's cards from tiles of
-// round and narrow leaves of their own: not yet taken), its cards tidewater's sea grape green from
-// its darker to its lighter value, each shrub's own colour at its place on a tint whose keys are
-// tidewater's three shrubs (sea grape, croton, hibiscus), its sway faster (a rate of 0.12, as the
-// banana's).
 
-/** An sRGB colour ( 0xRRGGBB ) in linear values. */
-const linear = ( hex: number ) => [ hex >> 16, ( hex >> 8 ) & 255, hex & 255 ].map( ( c ) => {
-
-	const v = c / 255;
-	return v <= 0.04045 ? v / 12.92 : ( ( v + 0.055 ) / 1.055 ) ** 2.4;
-
-} );
+/** A linear value as sRGB's (0..255). */
 export const toSrgb = ( v: number ) => Math.round( 255 * ( v <= 0.0031308 ? v * 12.92 : 1.055 * v ** ( 1 / 2.4 ) - 0.055 ) );
-
-// tidewater's tree palette (VegMaterials.js vegCanopyLeafColor), each species from its darker to
-// its lighter value: dark glossy, fresh mid green, yellow green
-const SPECIES = [ [ 0x283a1b, 0x364a23 ], [ 0x34491f, 0x485c27 ], [ 0x4f5a27, 0x646a31 ] ].map( ( pair ) => pair.map( linear ) );
 
 /** The atlas's leaves: their linear grey, each leaf this times its own lightness (about 1), and
  * the mean the atlas holds where it holds leaves (this times the leaves' lightness and their
  * stalk-to-tip shading, about 0.94). */
 export const ATLAS = { grey: 0.45, mean: 0.42 } as const;
 
-// tidewater's shrub palette (vegCanopyLeafColor's s0 to s2): sea grape, croton, hibiscus
-const SHRUBS = [ [ 0x3f5522, 0x52662a ], [ 0x2c421e, 0x44561f ], [ 0x34521c, 0x466624 ] ].map( ( pair ) => pair.map( linear ) );
-
 /** Greens as pairs of their darker and lighter linear values. */
 export type Palette = number[][][];
 
-/** A card's vertex colour at its random `cr` (0..1): the palette's `k`th green (by default the
- * trees' fresh mid green) from its darker to its lighter value, over the atlas's mean, so the
- * leaves take it as their albedo. */
-export function cardColour( cr: number, palette: Palette = SPECIES, k = 1 ): [ number, number, number ] {
+/** A card's vertex colour at its random `cr` (0..1): the palette's `k`th green from its darker to its
+ * lighter value, over the atlas's mean, so the leaves take it as their albedo. */
+export function cardColour( cr: number, palette: Palette, k: number ): [ number, number, number ] {
 
 	const [ lo, hi ] = palette[ k ];
 	return [ 0, 1, 2 ].map( ( c ) => ( lo[ c ] + ( hi[ c ] - lo[ c ] ) * cr ) / ATLAS.mean ) as [ number, number, number ];
 
 }
-
-/** A shrub card's vertex colour at its random `cr`: the sea grape's green. */
-export const shrubCardColour = ( cr: number ) => cardColour( cr, SHRUBS, 0 );
 
 /** Each plant's colour over its cards' (TreeSurfaces.ts plantTint): the palette's middle values over
  * its `base` green's as overlay keys (an overlay on an albedo below a half multiplies it by twice
@@ -93,28 +71,24 @@ export const canopyTint = ( palette: Palette, base: number ): PlantTint => {
 	return { keys: palette.map( ( _, k ) => key( k ) ), keep: 0, matrix: IDENTITY_COLOUR };
 
 };
-export const TREE_TINT: PlantTint = canopyTint( SPECIES, 1 );
-
-/** The broadleaf's wind (Deform.ts mainBend's rate and drag exponent, leafFlutter's rate). */
-export const BROADLEAF_WIND = { rate: 0.04, drag: 2 + CROWN_DRAG.v, flutter: 2 } as const;
 
 /** What tells one canopy's surfaces from another's: the draws' names, each plant's tint, the wind,
- * and the bark's colours and the metres its tile spans along a limb (by default the broadleaf's). */
+ * and the bark's colours and the metres its tile spans along a limb (by default BROADLEAF_BARK's). */
 export interface CanopyLook {
-	name: string; tint: PlantTint; wind: { rate: number; drag: number; flutter: number };
+	name: string; tint: PlantTint;
+	/** Deform.ts mainBend's rate and drag exponent, leafFlutter's rate */
+	wind: { rate: number; drag: number; flutter: number };
 	bark?: { colours: BarkColours; along: number };
 	/** the share of its sky light the wood keeps at its foot under the crown (`woodMaterial`; 0.4
 	 * if not given, a broadleaf's low round crown) */
 	trunkSky?: number;
 }
-export const BROADLEAF_LOOK: CanopyLook = { name: 'broadleaf', tint: TREE_TINT, wind: BROADLEAF_WIND };
-export const SHRUB_LOOK: CanopyLook = { name: 'shrub', tint: canopyTint( SHRUBS, 0 ), wind: { rate: 0.12, drag: 2 + CROWN_DRAG.v, flutter: 2 } };
 
 // ----------------------------------------------------------------------------------------- leaves
 
 /** An atlas's leaves: its stream's seed, a tile's grid of whorls, a whorl's leaves and their width
  * (of their length), and the atlas's name. */
-export interface WhorlLeaves { seed: number; grid: number; leaves: number; width: number; name: string }
+interface WhorlLeaves { seed: number; grid: number; leaves: number; width: number; name: string }
 // tidewater's broad-leaved tree tile (LeafTextures.js LEAF_TILES[ 0 ])
 const BROADLEAF_WHORLS: WhorlLeaves = { seed: 0xb40a, grid: 4, leaves: 6, width: 0.34, name: 'broadleaf leaves' };
 // how far a leaf's facet tilt turns across its width (of the id map's 255)
@@ -152,7 +126,7 @@ function bladePath( length: number, width: number, curve: number ): Path2D {
 }
 
 /** The four tiles of leaf whorls, drawn once (a fixed seed): colour (greys), silhouette and ids. */
-export function broadleafAtlas( size = 512, WHORLS: WhorlLeaves = BROADLEAF_WHORLS ): LeafAtlas {
+function broadleafAtlas( size = 512, WHORLS: WhorlLeaves = BROADLEAF_WHORLS ): LeafAtlas {
 
 	const rng = mulberry32( WHORLS.seed );
 	const grey = toSrgb( ATLAS.grey * 0.94 );
@@ -226,7 +200,7 @@ export function broadleafAtlas( size = 512, WHORLS: WhorlLeaves = BROADLEAF_WHOR
 
 /** The leaves' material: the trees' leaf material on the atlas over a plant draw's prototype
  * (PlantInstances.ts), swaying with the tree, its limbs and its clumps, fluttering, coloured by the
- * tree's place on its tint (`look` w, TREE_TINT), half translucent, the crown's occlusion its
+ * plant's place on its tint (`look` w, CanopyLook `tint`), half translucent, the crown's occlusion its
  * cards' exposure. */
 function leafMaterial( shared: Shared, atlas: LeafAtlas, plants: PlantInstances, look: CanopyLook ): THREE.MeshStandardNodeMaterial {
 
@@ -251,7 +225,7 @@ function leafMaterial( shared: Shared, atlas: LeafAtlas, plants: PlantInstances,
  * along it (tidewater's 10 m stretched the cells into smooth streaks), so the noises' cells repeat
  * whole: R its height (the fine noise 0.6, the broad 0.4), B
  * its tone (the broad noise's highs paler), A its fissures' depth. */
-export const BROADLEAF_BARK: BarkBake = {
+const BROADLEAF_BARK: BarkBake = {
 	name: 'broadleaf bark',
 	tile: { around: 1, along: 3 },
 	relief: { bark: 0.006, dead: 0.004 },
@@ -270,7 +244,7 @@ export const BROADLEAF_BARK: BarkBake = {
  * in a fissure (tidewater's 0.09 and 0.024 read nearly black under a high sun), no deadwood or
  * hollow. */
 const BARK_COLOURS: BarkColours = {
-	plate: linear( 0x847b6a ), fissure: linear( 0x4d4438 ), dead: linear( 0x847b6a ), hollow: linear( 0x4d4438 ),
+	plate: linearRgb( 0x847b6a ), fissure: linearRgb( 0x4d4438 ), dead: linearRgb( 0x847b6a ), hollow: linearRgb( 0x4d4438 ),
 	tone: 0.4, fissureAo: 0.7,
 };
 
@@ -307,12 +281,19 @@ function woodMaterial( shared: Shared, bark: BarkMaps, plants: PlantInstances, l
 
 }
 
-/** The broadleaf's parts (Broadleaf.ts): its wood's draws and its leaves'. */
-export const BROADLEAF_PARTS = [ 'broadleaf wood', 'broadleaf leaves' ];
+/** The leaves and the bark the broadleaf tree and the shrub share, made once a page. */
+export function canopySurfaces( { shared, renderer }: ThingScene ): { shared: Shared; atlas: LeafAtlas; bark: BarkMaps } {
+
+	let surfaces = made.get( renderer );
+	if ( ! surfaces ) made.set( renderer, surfaces = { shared, atlas: broadleafAtlas(), bark: bakeBarkMaps( renderer, BROADLEAF_BARK ) } );
+	return surfaces;
+
+}
+const made = new WeakMap<THREE.WebGPURenderer, ReturnType<typeof canopySurfaces>>();
 
 /** Each plant draw's material (PlantInstances.ts `material`): the wood's whole draws one, its
  * fading draws one with the level stipple, the leaves one with it (all their draws fade). */
-export function broadleafMaterials( surfaces: { shared: Shared; atlas: LeafAtlas; bark: BarkMaps }, look: CanopyLook = BROADLEAF_LOOK ): ( draw: PlantDraw, plants: PlantInstances ) => THREE.Material {
+export function canopyMaterials( surfaces: { shared: Shared; atlas: LeafAtlas; bark: BarkMaps }, look: CanopyLook ): ( draw: PlantDraw, plants: PlantInstances ) => THREE.Material {
 
 	let whole: THREE.Material | null = null, fading: THREE.Material | null = null, leaves: THREE.Material | null = null;
 	const stippled = ( material: THREE.MeshStandardNodeMaterial, plants: PlantInstances ) => {

@@ -6,11 +6,14 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { type Shared, PLANT_PART, PlantInstances, levelDraws, type PlantDraw, type PlantInstance, type VegetationKind, BRANCH_ATTRIBUTES, CanopyBuilder, addBranch, branchValues, emitCards, lobeCards, lobeTable, lobeVariant, sprayValues, type Card, type Lobe, type LeafAtlas, type BarkMaps } from '../../render/index.ts';
-import { mulberry32 } from '../../render/data.ts';
-import { BROADLEAF, thinCards } from './Broadleaf.ts';
-import { SHRUB_LOOK, broadleafMaterials, shrubCardColour } from './BroadleafMaterials.ts';
-import type { BroadleafSite } from './PlantSites.ts';
+import { type Shared, PLANT_PART, PlantInstances, levelDraws, type PlantDraw, type PlantInstance, BRANCH_ATTRIBUTES, CanopyBuilder, addBranch, branchValues, emitCards, lobeCards, lobeTable, lobeVariant, sprayValues, type Card, type Lobe, type LeafAtlas, type BarkMaps } from '../../../render/index.ts';
+import { mulberry32 } from '../../../render/data.ts';
+import { thinCards } from '../Canopy.ts';
+import { canopyMaterials, canopySurfaces } from '../CanopyMaterials.ts';
+import type { DrawnThing } from '../Drawn.ts';
+import type { ThingSite } from '../Placed.ts';
+import { SHRUB_LOOK, shrubCardColour } from './Materials.ts';
+import { shrub } from './Place.ts';
 
 // The shrub, built from tidewater's shrub (its code, adapted).
 //
@@ -26,8 +29,8 @@ import type { BroadleafSite } from './PlantSites.ts';
 // one stream after the trees' three: CanopyMesh.ts `lobeTable`), each lobe scaled about its centre
 // and at most one of the outer three dropped, a dropped lobe's cards left out of the variant's draws.
 // What the shrub carries beyond tidewater's record, per vertex (`vertexValues`), as the broadleaf
-// tree's (Broadleaf.ts): its share of the height (`plantPart`), its sway (`leafSway`), its limbs,
-// the card's colour (`color`, BroadleafMaterials.ts `shrubCardColour`) and its exposure (`canopy`).
+// tree's (broadleaf/Draw.ts): its share of the height (`plantPart`), its sway (`leafSway`), its limbs,
+// the card's colour (`color`, Materials.ts `shrubCardColour`) and its exposure (`canopy`).
 // The wind (Deform.ts): the whole shrub bends from its foot by a load of its own (SHRUB.wind.load,
 // a starting value: no stiffness of a shrub's stems is published that would give it); each stem
 // bends from its foot (`branchBend`); each lobe's cards swing about the lobe's centre from the
@@ -35,10 +38,10 @@ import type { BroadleafSite } from './PlantSites.ts';
 // the plant bed.
 // Each prototype has a far level (SHRUB.far: three-sided stems, a third of the cards left out and
 // the rest enlarged to keep the crown's cover), switched by the crown's width.
-// The surfaces are the broadleaf tree's (BroadleafMaterials.ts: its atlas and bark) in the shrub's
-// palette (`SHRUB_LOOK`). Drawn as instances (vegetation/PlantInstances.ts): two vegetation kinds,
+// The surfaces are the leaves and the bark it shares with the broadleaf tree (CanopyMaterials.ts) in
+// the shrub's palette (Materials.ts). Drawn as instances (vegetation/PlantInstances.ts): two vegetation kinds,
 // the stems (an ordinary shadow, no prepass) and the leaves (the vegetation's shadow filter and
-// prepass), at the island's shrubs (IslandPlants.ts) and the plant bed's (PlantBed.ts). Every
+// prepass), at the island's shrubs and the plant bed's (Place.ts). Every
 // shrub is drawn on every tier, out of the understory's density (Understory.ts): the shrubs are
 // resources the game's rules count and that block the ground (Resources.ts), so none may be left
 // out of the picture.
@@ -78,13 +81,10 @@ interface Level { stems: number; cards: number }
 export const NEAR: Level = { stems: 3, cards: 1 };
 const FAR: Level = { stems: 3, cards: SHRUB.far.cards };
 
-/** The crowns' lobe scales: tidewater's two shrub rows of eight, after its three tree rows in one
- * stream. */
-const TABLE = lobeTable( BROADLEAF.variants.seed, 8, [
-	{ variants: BROADLEAF.variants.count, lobes: BROADLEAF.lobes.length, drops: BROADLEAF.variants.drops },
-	{ variants: SHRUB.variants.count, lobes: SHRUB.lobes.length, drops: SHRUB.variants.drops },
-] );
-export const SHRUB_ROWS = TABLE.slice( BROADLEAF.variants.count * 8 );
+/** The crowns' lobe scales: tidewater's two shrub rows of eight, drawn after its trees' three
+ * (broadleaf/Draw.ts BROADLEAF `variants`) in one stream. */
+const TREES = { seed: 4711, variants: 3, lobes: 8, drops: 3 };
+export const SHRUB_ROWS = lobeTable( TREES.seed, 8, [ TREES, { variants: SHRUB.variants.count, lobes: SHRUB.lobes.length, drops: SHRUB.variants.drops } ] ).slice( TREES.variants * 8 );
 
 type Limbs = ReturnType<typeof branchValues>;
 const NONE = branchValues();
@@ -170,15 +170,15 @@ function prototypeMesh( record: CanopyBuilder, k: number, level: Level ): { wood
 // how far the crown reaches from the foot (m, at scale 1)
 const REACH = Math.max( ...SHRUB.lobes.map( ( L ) => Math.hypot( L[ 0 ], L[ 2 ] ) + L[ 3 ] ) );
 
-/** The shrubs at `sites`: their prototypes' draws under `wood` and `leaves`, in the broadleaf's
+/** The shrubs at `sites`: their prototypes' draws under `wood` and `leaves`, in the shared
  * surfaces in the shrub's palette. */
-export class Shrub {
+class Shrub {
 
 	readonly plants: PlantInstances;
 	readonly wood: THREE.Group;
 	readonly leaves: THREE.Group;
 
-	constructor( sites: readonly BroadleafSite[], surfaces: { shared: Shared; atlas: LeafAtlas; bark: BarkMaps } ) {
+	constructor( sites: readonly ThingSite[], surfaces: { shared: Shared; atlas: LeafAtlas; bark: BarkMaps } ) {
 
 		const near = shrubRecord( NEAR ), far = shrubRecord( FAR );
 		const draws: PlantDraw[] = [];
@@ -198,7 +198,7 @@ export class Shrub {
 		} ) );
 		this.plants = new PlantInstances( {
 			name: 'Shrub', parts: [ 'shrub wood', 'shrub leaves' ], draws, plants,
-			material: broadleafMaterials( surfaces, SHRUB_LOOK ),
+			material: canopyMaterials( surfaces, SHRUB_LOOK ),
 		} );
 		[ this.wood, this.leaves ] = this.plants.roots;
 		// before the terrain, as all the vegetation (the turf it covers then fails the depth test)
@@ -208,13 +208,24 @@ export class Shrub {
 
 }
 
-/** The shrub's two vegetation kinds: the stems (an ordinary shadow) and the leaves. No tier
- * changes their cost (every shrub is drawn: see the header) and they keep no history. */
-export function shrubKinds( shrubs: Shrub ): VegetationKind[] {
+// where the pointer meets a shrub
+const OUTLINE = [ [ 0, 0.5 ], [ 0.5, 0.7 ], [ 1, 0.3 ] ] as const;
 
-	return [
-		{ name: 'shrub', root: shrubs.wood, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, cost: 'none', testMode: 'stateless' },
-		{ name: 'shrub leaves', root: shrubs.leaves, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, cost: 'none', testMode: 'stateless' },
-	];
+/** The shrubs in the scene, as two vegetation kinds: the stems (an ordinary shadow) and the leaves. No
+ * tier changes their cost (every shrub is drawn: see the header) and they keep no history. */
+export const shrubDrawn: DrawnThing = {
+	placed: shrub,
+	build( sites, scene ) {
 
-}
+		const shrubs = new Shrub( sites, canopySurfaces( scene ) );
+		return {
+			plants: shrubs.plants,
+			kinds: [
+				{ name: 'shrub', root: shrubs.wood, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, cost: 'none', testMode: 'stateless' },
+				{ name: 'shrub leaves', root: shrubs.leaves, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, cost: 'none', testMode: 'stateless' },
+			],
+			outline: OUTLINE,
+		};
+
+	},
+};

@@ -6,10 +6,12 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { PLANT_PART, PlantInstances, levelDraws, type PlantDraw, type PlantInstance, type VegetationKind, type Shared, BRANCH_ATTRIBUTES, CanopyBuilder, addFrond, addTube, branchValues, frondRachis, sprayValues } from '../../render/index.ts';
-import { mulberry32 } from '../../render/data.ts';
-import { bananaMaterial } from './BananaMaterials.ts';
-import type { BananaSite } from './PlantSites.ts';
+import { PLANT_PART, PlantInstances, levelDraws, type PlantDraw, type PlantInstance, type Shared, BRANCH_ATTRIBUTES, CanopyBuilder, addFrond, addTube, branchValues, frondRachis, sprayValues } from '../../../render/index.ts';
+import { mulberry32 } from '../../../render/data.ts';
+import type { DrawnThing } from '../Drawn.ts';
+import type { ThingSite } from '../Placed.ts';
+import { bananaMaterial } from './Materials.ts';
+import { banana } from './Place.ts';
 
 // The banana, built from tidewater's banana plant (its code, adapted).
 //
@@ -26,7 +28,7 @@ import type { BananaSite } from './PlantSites.ts';
 // golden angle with a little jitter, 1.9 to 2.7 m long times its stem's height over 2.4 m (1.7 to
 // 2.9 m on the main stem), the later ones lower and arching over further. One stream, seeded by the prototype's
 // seed (BANANA.seeds), draws all of it in tidewater's order. The blade's tears and ragged edge are
-// cut in the shader (BananaMaterials.ts).
+// cut in the shader (Materials.ts).
 // What the banana carries beyond tidewater's record, per vertex (`vertexValues`): where it hangs
 // (`plantPart`: its share of the clump's height, on the tube, as nothing in the clump leans of its
 // own), its sway (`leafSway`), its leaf's limbs (TreeMesh.ts BRANCH_ATTRIBUTES) and the leaf's
@@ -43,7 +45,7 @@ import type { BananaSite } from './PlantSites.ts';
 // size).
 // Drawn as instances (vegetation/PlantInstances.ts), one vegetation kind with the vegetation's
 // shadow filter and prepass, the pseudostems and the leaves in one draw (as tidewater draws them),
-// at the island's banana clumps (IslandPlants.ts) and the plant bed's (PlantBed.ts).
+// at the island's banana clumps and the plant bed's (Place.ts).
 
 /** The banana: its prototypes' seeds (tidewater's two), a leaf's width for its level switch (m, at
  * scale 1), the wind's starting values. */
@@ -196,12 +198,12 @@ function reach( b: CanopyBuilder ): number {
 }
 
 /** The banana clumps at `sites`: their prototypes' draws under `root`, near and far. */
-export class Banana {
+class Banana {
 
 	readonly plants: PlantInstances;
 	readonly root: THREE.Group;
 
-	constructor( sites: readonly BananaSite[], shared: Shared ) {
+	constructor( sites: readonly ThingSite[], shared: Shared ) {
 
 		const near = BANANA.seeds.map( ( seed ) => bananaRecord( seed, NEAR ) );
 		const far = BANANA.seeds.map( ( seed ) => bananaRecord( seed, FAR ) );
@@ -212,7 +214,7 @@ export class Banana {
 			height: near[ site.prototype ].height * site.scale, scale: site.scale, girth: site.scale, limb: site.scale,
 			lean: 0, bow: 0, load: BANANA.wind.load,
 			width: BANANA.leaf * site.scale, reach: reaches[ site.prototype ] * site.scale,
-			// the clump's seed (BananaMaterials.ts: its colour and its leaves' tears)
+			// the clump's seed (Materials.ts: its colour and its leaves' tears)
 			look: [ site.tint, 0, 0, 0 ],
 		} ) );
 		// one material for every draw (all of them fade across the switch)
@@ -226,9 +228,13 @@ export class Banana {
 
 }
 
-/** The banana's vegetation kind. No tier changes its cost and it keeps no history. */
-export function bananaKind( bananas: Banana ): VegetationKind {
+/** The bananas in the scene, as one vegetation kind. No tier changes its cost and it keeps no history. */
+export const bananaDrawn: DrawnThing = {
+	placed: banana,
+	build( sites, { shared } ) {
 
-	return { name: 'banana', root: bananas.root, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, cost: 'detailDistance', testMode: 'stateless' };
+		const { plants, root } = new Banana( sites, shared );
+		return { plants, kinds: [ { name: 'banana', root, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, cost: 'detailDistance', testMode: 'stateless' } ] };
 
-}
+	},
+};

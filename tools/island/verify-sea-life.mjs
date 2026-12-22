@@ -154,7 +154,7 @@ if ( ! isMainThread ) {
 			// the groves follow the land, which must be set before what stands on it is planted
 			if ( job.birds || job.crabs ) life.setGroveLand( world.grids.terrain );
 			const plants = job.birds || job.crabs ? life.plantIsland( world ) : null;
-			const stands = job.birds ? life.plantStands( life.plantSites( world ).culms, plants.pines, plants.things ) : null;
+			const stands = job.birds ? life.plantStands( life.plantSites( world ).culms, plants ) : null;
 			const flight = job.birds ? birdRuns( () => {
 
 				const b = new life.BirdsMotion( surfaceHeights( world ), habitat, ( x, z ) => beachShare( world.grids.terrain, x, z ) );

@@ -1,7 +1,7 @@
 import { hash3i } from '../../../render/data.ts';
-import { range, stream } from '../../world/PlantSites.ts';
 import { beachShare, inlandDepth, swellFacing } from '../../world/Terrain.ts';
 import type { PlacedThing, ThingGround, ThingSite } from '../Placed.ts';
+import { range, stream } from '../Planting.ts';
 
 // Where the coconut palms stand, and what the rest of the island asks of them.
 //
@@ -125,19 +125,20 @@ export const palm: PlacedThing<PalmSite> = {
 
 	},
 	trunk: { r: 0.35, beach: true },
+	grow: ( rng ) => ( { yaw: rng() * Math.PI * 2, ...drawn( rng ) } ),
 	bed: {
-		width: 10, patch: 3, spacing: 6,
+		row: 0, width: 10, spacing: 6,
 		// the single the first prototype at 10 m, leaning toward the coast; the patch a ring of the
 		// prototypes in turn, each leaning out from the ring's middle, as palms in a clump do
 		lay( { one, patch, toward, seat, stream } ) {
 
 			const palms: PalmSite[] = [ { ...seat( one.x, one.z ), yaw: Math.atan2( toward.z, toward.x ), scale: 1, prototype: 0, tint: 0.5, height: 10, lean: 0.2, curve: 0.6 } ];
-			for ( let k = 0, count = 4; k < count; k ++ ) {
+			for ( let k = 0, count = 4, radius = 3; k < count; k ++ ) {
 
 				const rng = stream( k, 5000 );
 				const a = k / count * Math.PI * 2 + rng();
 				palms.push( {
-					...seat( patch.x + Math.cos( a ) * this.patch, patch.z + Math.sin( a ) * this.patch ), yaw: a, prototype: k % PALMS.prototypes, tint: rng(),
+					...seat( patch.x + Math.cos( a ) * radius, patch.z + Math.sin( a ) * radius ), yaw: a, prototype: k % PALMS.prototypes, tint: rng(),
 					height: range( PALMS.height, rng() ), scale: range( PALMS.scale, rng() ), lean: range( PALMS.lean, rng() ), curve: rng(),
 				} );
 
@@ -145,6 +146,5 @@ export const palm: PlacedThing<PalmSite> = {
 			return palms;
 
 		},
-		grow: ( foot, rng ) => ( { ...foot, yaw: rng() * Math.PI * 2, ...drawn( rng ) } ),
 	},
 };

@@ -1,10 +1,8 @@
-import type { ThingSites } from '../things/Placed.ts';
+import type { ThingSite, ThingSites } from '../things/Placed.ts';
 import type { CulmSite } from './BambooGroves.ts';
-import type { IslandPlants } from './IslandPlants.ts';
 import { LAND, LAND_N, LandLattice } from './LandLattice.ts';
 import type { LandPlacement } from './LandPlacement.ts';
 import type { Outcrop } from './Outcrops.ts';
-import type { BroadleafSite } from './PlantSites.ts';
 import { GROUND_CELL, type Resource } from './Resources.ts';
 import { beachStart, landMiddle, type TerrainDraw, type TerrainGrids } from './Terrain.ts';
 
@@ -44,7 +42,7 @@ import { beachStart, landMiddle, type TerrainDraw, type TerrainGrids } from './T
 export const WALK_SIDE = Math.round( 2 * LAND.half / GROUND_CELL );
 
 // A palm as a save keeps it: the saves' own format, whatever the island's palms are (things/palm/).
-type PalmRecord = BroadleafSite & { height: number; lean: number; curve: number };
+type PalmRecord = ThingSite & { height: number; lean: number; curve: number };
 
 /** What a save keeps of its island (see the header). */
 export interface IslandRecord {
@@ -56,9 +54,9 @@ export interface IslandRecord {
 	walk: string;
 	start: { x: number; z: number };
 	culms: CulmSite[];
-	pines: BroadleafSite[];
+	pines: ThingSite[];
 	palms: PalmRecord[];
-	shrubs: BroadleafSite[];
+	shrubs: ThingSite[];
 	outcrops: Outcrop[];
 	resources: Resource[];
 }
@@ -72,14 +70,14 @@ export type RecordedPlacement = Pick<IslandRecord, 'culms' | 'pines' | 'palms' |
 /** The record's part of a placement (LandPlacement.ts), in the record's order. */
 export function recordedPlacement( placed: LandPlacement ): RecordedPlacement {
 
-	const plants: IslandPlants = placed.plants;
-	return { culms: placed.culms, pines: plants.pines, palms: ( plants.things.palm ?? [] ) as PalmRecord[], shrubs: plants.understory.shrub, outcrops: placed.outcrops, resources: placed.resources };
+	const { pine = [], palm = [], shrub = [] } = placed.plants as { pine?: ThingSite[]; palm?: PalmRecord[]; shrub?: ThingSite[] };
+	return { culms: placed.culms, pines: pine, palms: palm, shrubs: shrub, outcrops: placed.outcrops, resources: placed.resources };
 
 }
 
 /** The things' sites a record keeps (things/Placed.ts), by the things' names: the record's keys are
  * the saves' format, so only this file ties the two. */
-export const recordedThings = ( record: RecordedPlacement ): ThingSites => ( { palm: record.palms } );
+export const recordedThings = ( record: RecordedPlacement ): ThingSites => ( { pine: record.pines, palm: record.palms, shrub: record.shrubs } );
 
 /** The game's start on a land, where a new game's first islanders wake: a place on a beach's sand by
  * the roster's palms (Terrain.ts `beachStart`: the sand people walk on, `walk` a byte per cell of

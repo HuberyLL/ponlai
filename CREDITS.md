@@ -27,13 +27,12 @@ the notice.
   (`packages/render/ocean/Surf.ts`), the surf's foam (`packages/render/ocean/SurfFoam.ts`), and the
   beach's sand (`packages/island/materials/GroundLook.ts`) and its grain
   (`packages/render/materials/ProceduralTextures.ts`), the broadleaf tree's shape, leaves and
-  bark (`packages/render/vegetation/CanopyMesh.ts`, `packages/island/world/Broadleaf.ts`,
-  `BroadleafMaterials.ts`), the shrub (`packages/island/world/Shrub.ts`), the pinnate frond, the
+  bark (`packages/render/vegetation/CanopyMesh.ts`, `packages/island/things/CanopyMaterials.ts`,
+  `packages/island/things/broadleaf/`), the shrub (`packages/island/things/shrub/`), the pinnate frond, the
   broad blade and the stalk, the fern, the banana, the coconut palm, and the monstera, elephant ear,
   heliconia and bird of paradise (`packages/render/vegetation/Frond.ts`,
-  `packages/island/world/Fern.ts`, `FernMaterials.ts`, `Banana.ts`, `BananaMaterials.ts`,
-  `PlantNodes.ts`, `Herbs.ts`, `HerbMaterials.ts`, `packages/island/things/palm/Draw.ts` and its
-  `Materials.ts`).
+  `packages/island/world/PlantNodes.ts`, `Herbs.ts`, `HerbMaterials.ts`, and `fern/`, `banana/` and
+  `palm/` in `packages/island/things/`).
 - [three-geospatial](https://github.com/takram-design-engineering/three-geospatial), by Shota
   Matsuda: © 2024 Shota Matsuda. The lunar disk (`packages/render/sky/NightSky.ts`).
 - [a-starry-sky](https://github.com/Dante83/a-starry-sky), by David Evans: © 2018-2026 David Evans.

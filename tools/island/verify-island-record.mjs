@@ -69,6 +69,7 @@ import { fileURLToPath } from 'node:url';
 import { assert, assertions } from '../kit/assert-count.mjs';
 import { verifyCache } from './verify-cache.mjs';
 import { hashBuffers, unlikeRecord } from './world-node.mjs';
+import { standing } from '../../packages/island/things/Placed.ts';
 import { recordedLand, worldLand } from '../../packages/island/world/WorldLand.ts';
 import { buildLand, freshMatches } from '../../packages/island/world/chunkWorker.ts';
 import { WALK_SIDE, readIsland, recordWalk, recordedPlacement, writeBits } from '../../packages/island/world/IslandRecord.ts';
@@ -377,7 +378,7 @@ for ( const { name: file, url } of files ) {
 
 	}
 	passes( stands( record, built, today ), `${ file }: stands` );
-	const plants = ( p ) => p.trees.length + p.ferns.length + p.bananas.length + Object.entries( p.understory ).reduce( ( n, [ k, l ] ) => n + ( k === 'shrub' ? 0 : l.length ), 0 );
+	const plants = ( p ) => standing( p ).filter( ( [ thing ] ) => ! thing.resource ).length;
 	const fresh = recordedLand( { ...record, culms: [], pines: [], palms: [], shrubs: [], outcrops: [], resources: [] } );
 	const settle = Math.max( 0, ...record.outcrops.flatMap( ( o, n ) => o.stones.map( ( s, m ) => Math.abs( built.placed.outcrops[ n ].stones[ m ].rock.floor - s.rock.floor ) ) ) );
 	console.log( `ok   ${ file } (generator ${ kept.land }): stands on today's island; its resources leave out ${ plants( fresh.placed.plants ) - plants( built.placed.plants ) } other plants, its culms within ${ culmOff.toExponential( 1 ) } of the chunks', its stones settle at most ${ settle.toFixed( 3 ) } m, in ${ ( ( performance.now() - t0 ) / 1000 ).toFixed( 1 ) } s` );

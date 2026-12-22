@@ -1,170 +1,69 @@
 import * as THREE from 'three/webgpu';
-import { float, smoothstep, vec2, vec4 } from 'three/tsl';
-import { type Shared, CROWN_DRAG, LeafPainter, PLANT_PART, PlantInstances, levelDraws, type PlantDraw, type PlantInstance, type VegetationKind, BRANCH_ATTRIBUTES, CanopyBuilder, addBranch, addLimb, branchValues, emitCards, pnoise, smooth, sprayValues, type BarkBake, type Card, type LeafAtlas, type BarkMaps } from '../../render/index.ts';
-import { mulberry32 } from '../../render/data.ts';
-import { crownLoad, thinCards } from './Broadleaf.ts';
-import { ATLAS, type CanopyLook, type Palette, broadleafMaterials, canopyTint, cardColour, toSrgb } from './BroadleafMaterials.ts';
-import { PINE, pineForm, type PineForm } from './PineForm.ts';
-import type { BroadleafSite } from './PlantSites.ts';
-import { linearRgb } from './PlantNodes.ts';
+import { type Shared, PLANT_PART, PlantInstances, bakeBarkMaps, levelDraws, type PlantDraw, type PlantInstance, BRANCH_ATTRIBUTES, CanopyBuilder, addBranch, addLimb, branchValues, emitCards, smooth, sprayValues, type Card, type LeafAtlas, type BarkMaps } from '../../../render/index.ts';
+import { mulberry32 } from '../../../render/data.ts';
+import { crownLoad, thinCards } from '../Canopy.ts';
+import { canopyMaterials } from '../CanopyMaterials.ts';
+import type { DrawnThing } from '../Drawn.ts';
+import type { ThingSite } from '../Placed.ts';
+import { PINE_BARK, PINE_LOOK, needleColour, pineAtlas } from './Materials.ts';
+import { PINES, pine } from './Place.ts';
 
 // The pine: the island's timber tree, a straight trunk under a narrow cone of a crown.
 //
 // The form (`pineRecord`), drawn from one stream per prototype (PINE.seeds) at that prototype's
-// height and spread (PineForm.ts PINE, `forms`: tall and slender, short and broad): a straight trunk,
+// height and spread (Place.ts PINES `forms`: tall and slender, short and broad): a straight trunk,
 // flared a little at its foot, tapering to the leader at the top; from PINE.whorls.from up, a whorl
 // of branches every PINE.whorls.step or so, each whorl turned from the last; a branch's length
 // falls with its height (`reach`: the cone, drawn in at its foot), its tip turned up, the lower
 // branches drooping and the upper rising; along each branch's outer four fifths, sprays of needle cards, each pointing out
 // along the branch with its face up, and a spray at its tip and at the leader's.
-// The needles: bottle-brush sprays (`pineAtlas`, on the broadleaf's painter): a shoot with side shoots,
-// needles along every shoot angled forward and a fan at each shoot's tip; each card a
-// dark pine green from its darker to its lighter value, the most exposed sometimes the paler green
-// of a new shoot (PINE.shoots); each tree's colour on a tint of three greens (`PINE_LOOK`).
-// The bark (`PINE_BARK`): reddish grey brown in plates between dark fissures.
-// The wind, as the broadleaf's (Broadleaf.ts): the whole tree by its load (`crownLoad`), each
+// The wind, as the broadleaf's (broadleaf/Draw.ts): the whole tree by its load (`crownLoad`), each
 // branch about its start, each tuft on the branch; the yields are starting values (PINE.wind).
 // Drawn as instances (vegetation/PlantInstances.ts): two vegetation kinds, the wood and the needles,
-// at the island's pines (IslandPlants.ts) and the plant bed's (PlantBed.ts), at two levels
-// (PINE.far).
+// at the island's pines and the plant bed's (Place.ts), at two levels (PINE.far). The views to check it
+// by: views.json, for tools/kit/look.mjs's and capture-set.mjs's `--views-file`.
+
+/** The tree: the trunk, the whorls and branches, the sprays, its prototypes' seeds (their heights and
+ * spreads are Place.ts PINES `forms`), the far level and the wind. */
+const PINE = {
+	// the trunk's radius above its flare (m), for its stiffness and its level switch
+	trunk: 0.3,
+	// the whorls: the lowest's height, the step between them (m), the branches in each
+	whorls: { from: 2.6, step: 0.62, branches: 6 },
+	// a branch: the shortest's length (m; the longest's is Place.ts PINES `reach`, the cone's at the
+	// lowest whorl), and its rise at the bottom and the top (radians up from level: the lowest droop); the lowest whorls' branches shortened,
+	// to `base[ 0 ]` of the cone's at the lowest and the full length `base[ 1 ]` m above it, so the
+	// crown's foot draws in rather than spreading level as a table over the trunk
+	branch: { shortest: 0.35, rise: [ - 0.3, 0.4 ] as const, base: [ 0.7, 1.8 ] as const },
+	// the needle sprays: their spacing along a branch (m), a card's size (m), the cards at each,
+	// their fan to either side of the branch, their lift up from it and their roll about their shoot
+	tufts: { spacing: 0.3, size: 1.25, cards: 3, fan: 1.4, lift: 0.25, roll: 1.2 },
+	seeds: [ 3301, 3407, 3511 ] as const,
+	far: { cards: 2 / 3 },
+	wind: { limb: 0.15, clump: 0.5, flutter: 0.03 },
+};
+
+/** Prototype `k`'s form: its height and its longest branch (m), and its crown's cone as an
+ * ellipsoid (for the cards' shading and the wind's load). */
+function pineForm( k: number ) {
+
+	const [ h, w ] = PINES.forms[ k ];
+	const height = PINES.height * h, length = PINES.reach * w, crown = height - PINE.whorls.from;
+	return { height, length, crown: { centre: [ 0, PINE.whorls.from + crown * 0.4, 0 ], radii: [ length, crown * 0.55, length ] } };
+
+}
+type PineForm = ReturnType<typeof pineForm>;
 
 /** A level's tubes: the trunk's sides, a branch's, and the share of the cards it keeps. */
 interface Level { trunk: number; branch: number; cards: number }
 const NEAR: Level = { trunk: 10, branch: 4, cards: 1 };
 const FAR: Level = { trunk: 6, branch: 3, cards: PINE.far.cards };
 
-// ------------------------------------------------------------------ the surfaces
-
-// the needles' greens (linear): a grown needle's, and a new shoot's
-const NEEDLES: Palette = [ [ 0x2a3f22, 0x3b5230 ], [ 0x55702f, 0x6f8838 ] ].map( ( pair ) => pair.map( linearRgb ) );
-// each tree's green: darker, the cards' own, lighter
-const TREES: Palette = [ [ 0x253a1f, 0x34492a ], [ 0x2a3f22, 0x3b5230 ], [ 0x30472a, 0x435a33 ] ].map( ( pair ) => pair.map( linearRgb ) );
-
-/** A needle spray's tile (each a card): a shoot up its middle from the tile's foot, side shoots
- * off it, and needles along every shoot. Lengths are shares of the tile's side: the shoot's, the
- * side shoots' (shortest, longest) and a needle's (about 12 cm on a card of about 1.2 m); a
- * needle's width (px at 1024), the needles' spacing along a shoot, their angle forward of it (at
- * the shoot's foot and at its tip, radians), and the needles fanned at a shoot's tip. */
-const SPRAY = {
-	seed: 0x9e37, shoot: 0.86, sides: [ 0.22, 0.42 ] as const, side: { from: 0.12, step: 0.11, angle: 0.75 },
-	needle: { length: 0.1, width: 3 }, spacing: 0.011, angle: [ 0.85, 0.35 ] as const, tip: 9,
-};
-
-/** A needle: long, straight and nearly as wide as it is at its foot to its sharp tip. */
-function needlePath( length: number, width: number ): Path2D {
-
-	const path = new Path2D();
-	path.moveTo( 0, - width / 2 );
-	path.lineTo( length * 0.82, - width * 0.4 );
-	path.lineTo( length, 0 );
-	path.lineTo( length * 0.82, width * 0.4 );
-	path.lineTo( 0, width / 2 );
-	path.closePath();
-	return path;
-
-}
-
-/** The pine's atlas of needle sprays, drawn once (a fixed seed): colour (greys), silhouette and
- * ids, on the leaves' painter (render/vegetation/TreeSurfaces.ts LeafPainter) at the broadleaf's
- * atlas grey (BroadleafMaterials.ts ATLAS, which the cards' colours divide by). */
-export function pineAtlas( size = 1024 ): LeafAtlas {
-
-	const rng = mulberry32( SPRAY.seed );
-	const grey = toSrgb( ATLAS.grey * 0.94 );
-	const paint = new LeafPainter( size, rng, 24, `rgb(${ grey },${ grey },${ grey })`, true );
-	const twig = `rgb(${ toSrgb( ATLAS.grey * 0.55 ) },${ toSrgb( ATLAS.grey * 0.45 ) },${ toSrgb( ATLAS.grey * 0.35 ) })`;
-	const scale = size / 1024;
-	// needles along a shoot from ( x0, y0 ) to ( x1, y1 ) (px), both sides, then a fan at its tip
-	const shoot = ( x0: number, y0: number, x1: number, y1: number, tile: number ) => {
-
-		const dx = x1 - x0, dy = y1 - y0, len = Math.hypot( dx, dy ), dir = Math.atan2( dy, dx );
-		const needle = SPRAY.needle.length * tile, width = SPRAY.needle.width * scale;
-		paint.twig( x0, y0, x1, y1, Math.max( 1, 2.2 * scale * len / ( SPRAY.shoot * tile ) + 1 ), twig );
-		const draw = ( t: number, side: number, angle: number, l: number ) => {
-
-			const g = ATLAS.grey * ( 0.86 + 0.24 * rng() );
-			const v = toSrgb( g * 0.95 );
-			paint.leaf( needlePath( l, width ), x0 + dx * t, y0 + dy * t, dir + side * angle, width, [ v, v, v ] );
-
-		};
-		const step = SPRAY.spacing * tile / len;
-		for ( let t = 0.04; t < 0.94; t += step * ( 0.7 + 0.6 * rng() ) ) for ( const side of [ - 1, 1 ] ) {
-
-			const angle = SPRAY.angle[ 0 ] + ( SPRAY.angle[ 1 ] - SPRAY.angle[ 0 ] ) * t + ( rng() - 0.5 ) * 0.3;
-			draw( t, side, angle, needle * ( 0.8 + 0.4 * rng() ) * ( 1 - 0.25 * t ) );
-
-		}
-		for ( let k = 0; k < SPRAY.tip; k ++ ) draw( 0.94 + 0.06 * rng(), 1, ( k / ( SPRAY.tip - 1 ) - 0.5 ) * 0.9, needle * ( 0.9 + 0.3 * rng() ) );
-
-	};
-	for ( let t = 0; t < 4; t ++ ) paint.tile( t, ( ox, oy, tile ) => {
-
-		// the shoot from the tile's foot (the card's base, at the canvas's bottom: the texture's v 0)
-		// up its middle, a little bent
-		const x0 = ox + tile * ( 0.5 + ( rng() - 0.5 ) * 0.08 ), y0 = oy + tile * 0.97;
-		const lean = ( rng() - 0.5 ) * 0.2;
-		const x1 = x0 + Math.sin( lean ) * SPRAY.shoot * tile, y1 = y0 - Math.cos( lean ) * SPRAY.shoot * tile;
-		// side shoots off it, alternately, longest low down
-		let side = rng() < 0.5 ? - 1 : 1;
-		for ( let f = SPRAY.side.from; f < 0.8; f += SPRAY.side.step * ( 0.8 + 0.4 * rng() ) ) {
-
-			const sx = x0 + ( x1 - x0 ) * f, sy = y0 + ( y1 - y0 ) * f;
-			const l = ( SPRAY.sides[ 1 ] - ( SPRAY.sides[ 1 ] - SPRAY.sides[ 0 ] ) * f ) * tile * ( 0.85 + 0.3 * rng() );
-			const a = - Math.PI / 2 + lean + side * ( SPRAY.side.angle + ( rng() - 0.5 ) * 0.3 );
-			shoot( sx, sy, sx + Math.cos( a ) * l, sy + Math.sin( a ) * l, tile );
-			side = - side;
-
-		}
-		shoot( x0, y0, x1, y1, tile );
-
-	} );
-	return paint.finish( 'pine needles' );
-
-}
-
-/** The bark's bake (TreeSurfaces.ts BarkBake): one tile once round a limb and 1.5 m along it;
- * plates between dark fissures, longer along the wood than across, over a fine grain: R the height,
- * B the tone (the plates' tops paler), A the fissures' depth. */
-export const PINE_BARK: BarkBake = {
-	name: 'pine bark',
-	tile: { around: 1, along: 1.5 },
-	relief: { bark: 0.008, dead: 0.004 },
-	bake: ( q ) => {
-
-		const across = float( 1 ).sub( pnoise( q.mul( vec2( 7, 3 ) ), vec2( 7, 3 ) ).abs().mul( 1.8 ) ).clamp( 0, 1 );
-		const along = float( 1 ).sub( pnoise( q.mul( vec2( 3, 5 ) ).add( 0.37 ), vec2( 3, 5 ) ).abs().mul( 1.4 ) ).clamp( 0, 1 );
-		const plate = across.mul( along ).toVar();
-		const fine = pnoise( q.mul( vec2( 32, 24 ) ), vec2( 32, 24 ) ).mul( 0.5 ).add( 0.5 ).clamp( 0, 1 );
-		const height = plate.mul( 0.75 ).add( fine.mul( 0.25 ) ).toVar();
-		return vec4( height, 0, smoothstep( 0.4, 0.8, plate ).mul( 0.4 ).add( 0.6 ), float( 1 ).sub( height ) );
-
-	},
-};
-
-/** The pine's surfaces: its names, tint, wind and bark (BroadleafMaterials.ts CanopyLook). */
-export const PINE_LOOK: CanopyLook = {
-	name: 'pine', tint: canopyTint( TREES, 1 ),
-	wind: { rate: 0.045, drag: 2 + CROWN_DRAG.v, flutter: 2 },
-	bark: { colours: { plate: linearRgb( 0x7b6250 ), fissure: linearRgb( 0x3b2c22 ), dead: linearRgb( 0x7b6250 ), hollow: linearRgb( 0x3b2c22 ), tone: 0.4, fissureAo: 0.75 }, along: PINE_BARK.tile.along },
-	// the crown begins at the lowest whorl and draws in at its foot (PINE.branch `base`), so the trunk
-	// under it sees the sky's band beneath the crown: with a broadleaf's 0.4 it stood near black
-	// against the meadow at its foot, which the pine's crown does not shade
-	trunkSky: 0.65,
-};
-
-/** A card's colour: a grown needle's green at its random `cr`, or a shoot's on some of the most
- * exposed (`card` its other random, `exposure` mat y). */
-function needleColour( cr: number, card: number, exposure: number ): number[] {
-
-	return cardColour( cr, NEEDLES, card < PINE.shoots * smooth( 0.6, 0.95, exposure ) ? 1 : 0 );
-
-}
-
 // ------------------------------------------------------------------ the form
 
 type Limbs = ReturnType<typeof branchValues>;
 
-/** The kind's own attributes at a point of the record (Broadleaf.ts's). */
+/** The kind's own attributes at a point of the record (as the broadleaf's). */
 function vertexValues( p: THREE.Vector3, veg: readonly number[], mat: readonly number[], limbs: Limbs, height: number ): Record<string, readonly number[]> {
 
 	const eta = Math.min( 1, Math.max( 0, p.y / height ) );
@@ -200,7 +99,7 @@ function shootYaw( normal: THREE.Vector3, d: THREE.Vector3 ): number {
 }
 
 /** Prototype `k`'s record at a level. */
-export function pineRecord( k: number, level: Level = NEAR ): CanopyBuilder {
+function pineRecord( k: number, level: Level = NEAR ): CanopyBuilder {
 
 	const rand = mulberry32( PINE.seeds[ k ] );
 	const b = new CanopyBuilder();
@@ -263,7 +162,7 @@ export function pineRecord( k: number, level: Level = NEAR ): CanopyBuilder {
 			const end = start.clone().addScaledVector( out, L * Math.cos( rise ) ).add( new THREE.Vector3( 0, L * Math.sin( rise ) + L * 0.12, 0 ) );
 			const ctrl = start.clone().addScaledVector( out, L * 0.55 ).add( new THREE.Vector3( 0, L * Math.sin( rise ) * 0.5 - L * 0.04, 0 ) );
 			const branch = limbs = branchValues( start, end, W.limb );
-			addLimb( b, start, ctrl, end, 0.025 + 0.05 * L / PINE.branch.length, 0.008, level.branch, 3, [ 0, 0, 0, 0 ], H, flex );
+			addLimb( b, start, ctrl, end, 0.025 + 0.05 * L / PINES.reach, 0.008, level.branch, 3, [ 0, 0, 0, 0 ], H, flex );
 			// its tufts along the outer four fifths, and one at its tip
 			const lobeC = start.clone().lerp( end, 0.6 );
 			const at = ( t: number ) => start.clone().multiplyScalar( ( 1 - t ) ** 2 ).addScaledVector( ctrl, 2 * t * ( 1 - t ) ).addScaledVector( end, t * t );
@@ -298,7 +197,7 @@ export function pineRecord( k: number, level: Level = NEAR ): CanopyBuilder {
 // ------------------------------------------------------------------ the prototypes and instances
 
 const LIMBS = [ ...Object.keys( BRANCH_ATTRIBUTES ), 'canopy' ];
-// as the broadleaf's (Broadleaf.ts): seven of WebGPU's eight vertex buffers each
+// as the broadleaf's (broadleaf/Draw.ts): seven of WebGPU's eight vertex buffers each
 const WOOD_LAYOUT = { tangent: 4, leafSway: 4, [ PLANT_PART ]: 2, ...BRANCH_ATTRIBUTES, canopy: 1 };
 const LEAF_LAYOUT = { color: 3, leafSway: 4, [ PLANT_PART ]: 2, ...BRANCH_ATTRIBUTES, canopy: 1 };
 
@@ -318,13 +217,13 @@ function prototypeMesh( k: number, level: Level ): { wood: THREE.BufferGeometry;
 
 /** The pines at `sites`: their prototypes' draws under `wood` and `needles`, in their surfaces (the
  * pine's atlas and the bark's maps, made once). */
-export class Pine {
+class Pine {
 
 	readonly plants: PlantInstances;
 	readonly wood: THREE.Group;
 	readonly needles: THREE.Group;
 
-	constructor( sites: readonly BroadleafSite[], surfaces: { shared: Shared; atlas: LeafAtlas; bark: BarkMaps } ) {
+	constructor( sites: readonly ThingSite[], surfaces: { shared: Shared; atlas: LeafAtlas; bark: BarkMaps } ) {
 
 		const draws: PlantDraw[] = [];
 		PINE.seeds.forEach( ( _, k ) => {
@@ -348,7 +247,7 @@ export class Pine {
 		} );
 		this.plants = new PlantInstances( {
 			name: 'Pine', parts: [ 'pine wood', 'pine needles' ], draws, plants,
-			material: broadleafMaterials( surfaces, PINE_LOOK ),
+			material: canopyMaterials( surfaces, PINE_LOOK ),
 		} );
 		[ this.wood, this.needles ] = this.plants.roots;
 		// before the terrain, as all the vegetation (the turf it covers then fails the depth test)
@@ -358,13 +257,24 @@ export class Pine {
 
 }
 
-/** The pine's two vegetation kinds: the wood (an ordinary shadow) and the needles. No tier changes
- * their cost and they keep no history. */
-export function pineKinds( trees: Pine ): VegetationKind[] {
+// where the pointer meets a pine: its crown from low on the trunk, a cone
+const OUTLINE = [ [ 0, 0.5 ], [ 0.15, 0.75 ], [ 1, 0 ] ] as const;
 
-	return [
-		{ name: 'pine', root: trees.wood, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, cost: 'detailDistance', testMode: 'stateless' },
-		{ name: 'pine needles', root: trees.needles, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, cost: 'detailDistance', testMode: 'stateless' },
-	];
+/** The pines in the scene, as two vegetation kinds: the wood (an ordinary shadow) and the needles. No
+ * tier changes their cost and they keep no history. */
+export const pineDrawn: DrawnThing = {
+	placed: pine,
+	build( sites, { shared, renderer } ) {
 
-}
+		const pines = new Pine( sites, { shared, atlas: pineAtlas(), bark: bakeBarkMaps( renderer, PINE_BARK ) } );
+		return {
+			plants: pines.plants,
+			kinds: [
+				{ name: 'pine', root: pines.wood, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, cost: 'detailDistance', testMode: 'stateless' },
+				{ name: 'pine needles', root: pines.needles, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, cost: 'detailDistance', testMode: 'stateless' },
+			],
+			outline: OUTLINE,
+		};
+
+	},
+};

@@ -105,13 +105,13 @@ try {
 	const { createShared, installShared } = await server.ssrLoadModule( '/packages/render/shared.ts' );
 	const { ISLAND_LOOK } = await server.ssrLoadModule( '/packages/island/look/IslandLook.ts' );
 	installShared( createShared( ISLAND_LOOK ) );
-	const { treeRecord, NEAR, LOBE_ROWS } = await server.ssrLoadModule( '/packages/island/world/Broadleaf.ts' );
+	const { treeRecord, NEAR, LOBE_ROWS } = await server.ssrLoadModule( '/packages/island/things/broadleaf/Draw.ts' );
 	const { lobeVariant } = await server.ssrLoadModule( '/packages/render/vegetation/CanopyMesh.ts' );
-	const { fernRecord, FERN } = await server.ssrLoadModule( '/packages/island/world/Fern.ts' );
-	const { bananaRecord, BANANA } = await server.ssrLoadModule( '/packages/island/world/Banana.ts' );
+	const { fernRecord, FERN } = await server.ssrLoadModule( '/packages/island/things/fern/Draw.ts' );
+	const { bananaRecord, BANANA } = await server.ssrLoadModule( '/packages/island/things/banana/Draw.ts' );
 	const { palmRecord, PALM } = await server.ssrLoadModule( '/packages/island/things/palm/Draw.ts' );
 	const { herbRecord, HERBS } = await server.ssrLoadModule( '/packages/island/world/Herbs.ts' );
-	const shrub = await server.ssrLoadModule( '/packages/island/world/Shrub.ts' );
+	const shrub = await server.ssrLoadModule( '/packages/island/things/shrub/Draw.ts' );
 	const tidewater = await import( pathToFileURL( geometryFile ).href );
 
 	const compare = ( what, ours, theirs ) => {

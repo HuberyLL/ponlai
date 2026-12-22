@@ -12,7 +12,7 @@ import type { PlantInstances } from '../../render/index.ts';
 // holds every plant whatever the share (`atFullUnderstory`).
 // The trees are never thinned: they make the island's layers. Nor are the shrubs: they are
 // resources the game's rules count and that block the ground (Resources.ts), so every one is drawn
-// on every tier (Shrub.ts). The grass's density is the meadow's own (Grass.ts `setMeadowDensity`).
+// on every tier (things/shrub/Draw.ts). The grass's density is the meadow's own (Grass.ts `setMeadowDensity`).
 
 /** The share of the understory's plants kept, which the kinds read (1: all). */
 export const understoryShare = uniform( 1 );

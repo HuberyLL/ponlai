@@ -6,10 +6,14 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { type Shared, AIR_DENSITY, REFERENCE_SPEED, logLaw, CROWN_DRAG, PLANT_PART, PlantInstances, levelDraws, type PlantDraw, type PlantInstance, type VegetationKind, BRANCH_ATTRIBUTES, CanopyBuilder, addBranch, addLimb, branchValues, clumpCards, emitCards, lobeTable, lobeVariant, smooth, sprayValues, type Card, type Lobe, type LeafAtlas, type BarkMaps } from '../../render/index.ts';
-import { mulberry32 } from '../../render/data.ts';
-import { BROADLEAF_PARTS, broadleafMaterials, cardColour } from './BroadleafMaterials.ts';
-import type { BroadleafSite } from './PlantSites.ts';
+import { type Shared, PLANT_PART, PlantInstances, levelDraws, type PlantDraw, type PlantInstance, BRANCH_ATTRIBUTES, CanopyBuilder, addBranch, addLimb, branchValues, clumpCards, emitCards, lobeTable, lobeVariant, smooth, sprayValues, type Card, type Lobe, type LeafAtlas, type BarkMaps } from '../../../render/index.ts';
+import { mulberry32 } from '../../../render/data.ts';
+import { crownLoad, thinCards } from '../Canopy.ts';
+import { canopyMaterials, canopySurfaces } from '../CanopyMaterials.ts';
+import type { DrawnThing } from '../Drawn.ts';
+import type { ThingSite } from '../Placed.ts';
+import { BROADLEAF_LOOK, treeCardColour } from './Materials.ts';
+import { broadleaf } from './Place.ts';
 
 // The broadleaf tree, built from tidewater's broadleaf tree (its code, adapted).
 //
@@ -32,8 +36,8 @@ import type { BroadleafSite } from './PlantSites.ts';
 // What the tree carries beyond tidewater's record, per vertex (`vertexValues`): where it hangs
 // (`plantPart`: its share of the tree's height, on the tube, as nothing on a tree leans), its
 // sway (`leafSway`), its limbs (TreeMesh.ts BRANCH_ATTRIBUTES), the card's colour (`color`,
-// BroadleafMaterials.ts `cardColour`) and its exposure (`canopy`: the card's, or the share of the
-// height on the wood: BroadleafMaterials.ts reads it as the crown's occlusion).
+// Materials.ts `treeCardColour`) and its exposure (`canopy`: the card's, or the share of the
+// height on the wood: CanopyMaterials.ts reads it as the crown's occlusion).
 // The wind, in four layers (Deform.ts): the whole tree bends from its foot by its load
 // (`treeLoad`: the crown's drag over the trunk's stiffness; a trunk this thick hardly moves); each
 // limb from the fork bends about its start (`branchBend`) and each clump about its twig, or the
@@ -44,8 +48,8 @@ import type { BroadleafSite } from './PlantSites.ts';
 // out and the rest enlarged to keep the crown's cover), switched by the trunk's width
 // (vegetation/Lod.ts LEVEL_SWITCH; a crown of this size switches only past the island's views).
 // Drawn as instances (vegetation/PlantInstances.ts): two vegetation kinds, the wood (an ordinary
-// shadow, no prepass) and the leaves (the vegetation's shadow filter and prepass), from the plant
-// bed's sites (PlantBed.ts). Not yet: trees over the island, a view-independent shadow mesh.
+// shadow, no prepass) and the leaves (the vegetation's shadow filter and prepass), at the
+// island's trees and the plant bed's (Place.ts). Not yet: a view-independent shadow mesh.
 
 /** TREE_LOBES' crown, tidewater's tree: its lobes [ x, y, z, radius ] (m), the fork, the crown's
  * centre and radii, its height (the top of the highest lobe), its seed. */
@@ -88,32 +92,16 @@ const FAR: Level = { trunk: 6, limbs: [ 4, 3 ], twigs: 3, cards: BROADLEAF.far.c
 /** The crowns' lobe scales: tidewater's three tree rows of eight. */
 export const LOBE_ROWS = lobeTable( BROADLEAF.variants.seed, 8, [ { variants: BROADLEAF.variants.count, lobes: BROADLEAF.lobes.length, drops: BROADLEAF.variants.drops } ] );
 
-// The trunk's wood: a round modulus for a green hardwood (Pa), our starting value.
-const TRUNK_MODULUS = 9e9;
-
 /** A tree's wind load, its main bend's load in fair's mean wind (Deform.ts mainBend's lambda_0),
  * as Bamboo.ts `culmLoad`'s: lambda_0 = F0 H^2 / EI0, the crown's drag over the trunk's stiffness
  * at its foot, for the tree scaled by `scale`. The trunk: a solid round section of radius
- * BROADLEAF.trunk, EI0 = E pi D^4 / 64 (E TRUNK_MODULUS). The crown: the ellipse of its radii across
+ * BROADLEAF.trunk, EI0 = E pi D^4 / 64 (E a green hardwood's). The crown: the ellipse of its radii across
  * the wind, loaded by F0 = 0.5 rho C_D A U^2 (Deform.ts CROWN_DRAG), U fair's mean wind at its
  * centre by the log law. A trunk this thick for its height takes a load of the order of 1e-4: it
  * leans by thousandths of a degree, and the crown's motion is its limbs'. */
 export function treeLoad( scale: number ): number {
 
 	return crownLoad( BROADLEAF, scale );
-
-}
-
-/** `treeLoad` for any tree of a height, a trunk's radius and a crown's centre and radii (m). */
-export function crownLoad( tree: { height: number; trunk: number; crown: { centre: readonly number[]; radii: readonly number[] } }, scale: number ): number {
-
-	const H = tree.height * scale, D = 2 * tree.trunk * scale;
-	const stiffness = TRUNK_MODULUS * Math.PI / 64 * D ** 4;
-	const [ rx, ry ] = tree.crown.radii;
-	const area = Math.PI * rx * ry * scale * scale;
-	const u = REFERENCE_SPEED * logLaw( tree.crown.centre[ 1 ] * scale );
-	const drag = 0.5 * AIR_DENSITY * CROWN_DRAG.c * Math.pow( u, 2 + CROWN_DRAG.v ) * area;
-	return drag * H * H / stiffness;
 
 }
 
@@ -131,7 +119,7 @@ function vertexValues( p: THREE.Vector3, veg: readonly number[], mat: readonly n
 		[ PLANT_PART ]: [ eta, 1 ],
 		leafSway: [ eta * eta, card ? BROADLEAF.wind.flutter : 0, card ? veg[ 3 ] : 0, eta ],
 		...limbs,
-		color: card ? cardColour( mat[ 2 ] ) : [ 1, 1, 1 ],
+		color: card ? treeCardColour( mat[ 2 ] ) : [ 1, 1, 1 ],
 		canopy: [ card ? mat[ 1 ] : eta ],
 	};
 
@@ -263,33 +251,6 @@ const LIMBS = [ ...Object.keys( BRANCH_ATTRIBUTES ), 'canopy' ];
 const WOOD_LAYOUT = { tangent: 4, leafSway: 4, [ PLANT_PART ]: 2, ...BRANCH_ATTRIBUTES, canopy: 1 };
 const LEAF_LAYOUT = { color: 3, leafSway: 4, [ PLANT_PART ]: 2, ...BRANCH_ATTRIBUTES, canopy: 1 };
 
-/** The far level's cards (those of `part`): of each three in the record's order the third left
- * out (`drop`), the others enlarged about their centres to keep the crown's cover, in `positions`. */
-export function thinCards( b: CanopyBuilder, positions: Float32Array, keep: number, part = 1 ): ( vertex: number ) => boolean {
-
-	if ( keep >= 1 ) return () => false;
-	const dropped = new Uint8Array( b.count );
-	const step = Math.round( 1 / ( 1 - keep ) ), grow = Math.sqrt( 1 / keep );
-	let card = 0;
-	for ( let i = 0; i < b.count; i ++ ) {
-
-		if ( b.mat[ i * 4 ] !== part ) continue;
-		// a card's four corners in turn
-		if ( card % step === step - 1 ) dropped.fill( 1, i, i + 4 );
-		else for ( let c = 0; c < 3; c ++ ) {
-
-			const centre = ( positions[ i * 3 + c ] + positions[ i * 3 + 3 + c ] + positions[ i * 3 + 6 + c ] + positions[ i * 3 + 9 + c ] ) / 4;
-			for ( let k = 0; k < 4; k ++ ) positions[ ( i + k ) * 3 + c ] = centre + ( positions[ ( i + k ) * 3 + c ] - centre ) * grow;
-
-		}
-		card ++;
-		i += 3;
-
-	}
-	return ( vertex ) => dropped[ vertex ] === 1;
-
-}
-
 /** Prototype `k`'s two meshes at a level: the tree with the lobe table's row k, a dropped lobe's
  * cards left out, and its limb with them unless a kept lobe's limb branches from it. */
 function prototypeMesh( { record, limbs }: TreeRecord, k: number, level: Level ): { wood: THREE.BufferGeometry; leaves: THREE.BufferGeometry } {
@@ -341,7 +302,7 @@ function prototypeMesh( { record, limbs }: TreeRecord, k: number, level: Level )
 const REACH = Math.max( ...BROADLEAF.lobes.map( ( L ) => Math.hypot( L[ 0 ], L[ 2 ] ) + L[ 3 ] ) );
 
 /** The sites' instances, in their order. */
-function instances( sites: readonly BroadleafSite[] ): PlantInstance[] {
+function instances( sites: readonly ThingSite[] ): PlantInstance[] {
 
 	return sites.map( ( site ): PlantInstance => ( {
 		prototype: site.prototype, x: site.x, y: site.y, z: site.z, yaw: site.yaw,
@@ -354,14 +315,14 @@ function instances( sites: readonly BroadleafSite[] ): PlantInstance[] {
 }
 
 /** The broadleaf trees at `sites`: their prototypes' draws under `wood` and `leaves`, in their
- * surfaces (BroadleafMaterials.ts: the leaves' atlas and the bark's maps, made once). */
-export class Broadleaf {
+ * surfaces (CanopyMaterials.ts: the leaves' atlas and the bark's maps). */
+class Broadleaf {
 
 	readonly plants: PlantInstances;
 	readonly wood: THREE.Group;
 	readonly leaves: THREE.Group;
 
-	constructor( sites: readonly BroadleafSite[], surfaces: { shared: Shared; atlas: LeafAtlas; bark: BarkMaps } ) {
+	constructor( sites: readonly ThingSite[], surfaces: { shared: Shared; atlas: LeafAtlas; bark: BarkMaps } ) {
 
 		const near = treeRecord( NEAR ), far = treeRecord( FAR );
 		const draws: PlantDraw[] = [];
@@ -373,8 +334,8 @@ export class Broadleaf {
 
 		}
 		this.plants = new PlantInstances( {
-			name: 'Broadleaf', parts: BROADLEAF_PARTS, draws, plants: instances( sites ),
-			material: broadleafMaterials( surfaces ),
+			name: 'Broadleaf', parts: [ 'broadleaf wood', 'broadleaf leaves' ], draws, plants: instances( sites ),
+			material: canopyMaterials( surfaces, BROADLEAF_LOOK ),
 		} );
 		[ this.wood, this.leaves ] = this.plants.roots;
 		// before the terrain, as all the vegetation (the turf it covers then fails the depth test)
@@ -384,13 +345,20 @@ export class Broadleaf {
 
 }
 
-/** The broadleaf's two vegetation kinds: the wood (an ordinary shadow) and the leaves. No tier
- * changes their cost and they keep no history. */
-export function broadleafKinds( trees: Broadleaf ): VegetationKind[] {
+/** The broadleaf trees in the scene, as two vegetation kinds: the wood (an ordinary shadow) and the
+ * leaves. No tier changes their cost and they keep no history. */
+export const broadleafDrawn: DrawnThing = {
+	placed: broadleaf,
+	build( sites, scene ) {
 
-	return [
-		{ name: 'broadleaf', root: trees.wood, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, cost: 'detailDistance', testMode: 'stateless' },
-		{ name: 'broadleaf leaves', root: trees.leaves, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, cost: 'detailDistance', testMode: 'stateless' },
-	];
+		const trees = new Broadleaf( sites, canopySurfaces( scene ) );
+		return {
+			plants: trees.plants,
+			kinds: [
+				{ name: 'broadleaf', root: trees.wood, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, cost: 'detailDistance', testMode: 'stateless' },
+				{ name: 'broadleaf leaves', root: trees.leaves, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, cost: 'detailDistance', testMode: 'stateless' },
+			],
+		};
 
-}
+	},
+};
