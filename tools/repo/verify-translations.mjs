@@ -2,8 +2,7 @@
 //
 // A translation is a tracked `<name>.zh-CN.md` beside its English `<name>.md` (the root README and
 // the blank project's README). The English page is the source: a change to it is made in the
-// translation in the same commit. The prose differs by language, so the check compares what does
-// not: the sections, the code, the links and the tables. It is part of `npm run check`.
+// translation in the same commit.
 //
 // Usage:
 //   node tools/repo/verify-translations.mjs
@@ -45,7 +44,7 @@ function target( url ) {
 
 }
 
-// a page as sections: the text before the first heading, then one per heading
+// the text before the first heading, then one section per heading
 function parse( text ) {
 
 	const sections = [ { heading: '(top)', code: [], links: [], rows: 0 } ];

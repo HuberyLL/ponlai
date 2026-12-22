@@ -2,10 +2,9 @@
 //
 // An entry point is a file of re-exports through which another package imports a package
 // (tools/repo/layers.json `entryPoints`; tools/repo/verify-layers.mjs checks that every import
-// across packages goes through one). Loading an entry point loads its whole package. A module that
-// did work as it loaded would make the order of the imports part of the program, and a package that
-// read browser globals at load could not be loaded anywhere else. Run it after a change to what an
-// entry point loads; it is part of `npm run check`.
+// across packages goes through one). A module that did work as it loaded would make the order of
+// the imports part of the program, and a package that read browser globals at load could not be
+// loaded anywhere else. Run it after a change to what an entry point loads.
 //
 // Usage:
 //   node tools/repo/verify-entry-points.mjs
@@ -13,23 +12,18 @@
 // Options: none.
 //
 // What it checks, each a failure when broken:
-// - Each headless entry point (packages/render/data.ts, packages/island/land.ts,
-//   packages/game/sim/index.ts), the setup entry point (packages/render/setup.ts, which the
-//   headless game loads for its settings) and the weather entry point (packages/render/weather.ts,
-//   the weather's chain the game's rules run) loads in plain node, with its types stripped and nothing
-//   installed first, without throwing, and every value name it re-exports is defined once it has
-//   loaded. The main entry points do not load in node, and need not: some of their modules read
-//   `import.meta.env`, which the bundler provides.
-// - Every file that a main entry point (packages/render/index.ts, packages/island/index.ts,
-//   packages/game/index.ts) or the setup entry point loads, followed through its static imports and
-//   re-exports with `import type` left out, has no `await` at module scope and names none of the
-//   browser globals in PAGE (the address, the storage, the document, window, the browser's
-//   description, the frame callbacks, workers, IndexedDB, fetch) at module scope. Module scope is
-//   the code that runs as the module loads: its top-level statements, the initialisers of its
-//   classes' static fields and static blocks, and the bodies of functions called where they are
-//   written. A function's body, a method or an instance field's initialiser runs later and is not
-//   read. A name counts unless it is a property's name (`x.document`, `{ window: ... }`) or the
-//   file declares it at its top level; type positions are not code and pass.
+// - Every entry point but the main ones and the game's front-end one loads in plain node, with its
+//   types stripped and nothing installed first, without throwing, and every value name it
+//   re-exports is defined once it has loaded. The main entry points do not load in node, and need
+//   not: some of their modules read `import.meta.env`, which the bundler provides.
+// - Every file that an entry point other than a headless one loads, followed through its static
+//   imports and re-exports with `import type` left out, has no `await` at module scope and names
+//   none of the browser globals in PAGE at module scope. Module scope is the code that runs as the
+//   module loads: its top-level statements, the initialisers of its classes' static fields and
+//   static blocks, and the bodies of functions called where they are written. A function's body, a
+//   method or an instance field's initialiser runs later and is not read. A name counts unless it
+//   is a property's name (`x.document`, `{ window: ... }`) or the file declares it at its top
+//   level; type positions are not code and pass.
 //
 // Output: a line per entry point, then the failures.
 //
@@ -46,8 +40,6 @@ import { ROOT } from '../kit/root.mjs';
 const SRC = ROOT;
 const { entryPoints } = JSON.parse( readFileSync( path.join( ROOT, 'tools', 'repo', 'layers.json' ), 'utf8' ) );
 
-// The browser globals a module must not read as it loads: the address, the storage, the document,
-// window, the browser's description, the frame callbacks, workers, IndexedDB and fetch.
 const PAGE = new Set( [ 'location', 'localStorage', 'sessionStorage', 'document', 'window', 'navigator', 'requestAnimationFrame', 'cancelAnimationFrame', 'Worker', 'indexedDB', 'fetch' ] );
 
 for ( const a of process.argv.slice( 2 ) ) {
@@ -60,7 +52,7 @@ for ( const a of process.argv.slice( 2 ) ) {
 const failures = [];
 const parse = ( file ) => ts.createSourceFile( file, readFileSync( path.join( SRC, file ), 'utf8' ), ts.ScriptTarget.Latest, true );
 
-/** The file a relative specifier names (from the repository's root, with '/'), or null for a package. */
+/** From the repository's root, with '/'; null for a package. */
 function resolve( from, spec ) {
 
 	if ( ! spec.startsWith( '.' ) ) return null;
@@ -69,8 +61,7 @@ function resolve( from, spec ) {
 
 }
 
-/** The files a file loads as it loads, itself included: static imports and re-exports, not
- * `import type` / `export type`, followed through relative specifiers. */
+/** The entry included: static imports and re-exports, not `import type` / `export type`. */
 function loadClosure( entry ) {
 
 	const seen = new Set();
@@ -93,7 +84,7 @@ function loadClosure( entry ) {
 
 }
 
-/** The value names an entry re-exports (`export { a, b as c } from`, not `export type`). */
+/** `export { a, b as c } from`, not `export type` */
 function valueNames( file ) {
 
 	const names = [];
@@ -107,8 +98,6 @@ function valueNames( file ) {
 
 }
 
-/** What a file does at module scope that a module must not do as it loads: `await`, and the
- * browser globals it names. */
 function atLoad( file ) {
 
 	const source = parse( file );
@@ -174,8 +163,7 @@ const lines = [];
 const read = new Set();
 for ( const [ pkg, sides ] of Object.entries( entryPoints ) ) for ( const [ side, entry ] of Object.entries( sides ) ) {
 
-	// a headless or setup entry point, loaded in plain node (the game's front-end one is a browser
-	// page's, read as a main one)
+	// the game's front-end entry point is a browser page's, read as a main one
 	if ( side !== 'main' && side !== 'front' ) try {
 
 		const module = await import( pathToFileURL( path.join( SRC, entry ) ).href );
@@ -189,7 +177,6 @@ for ( const [ pkg, sides ] of Object.entries( entryPoints ) ) for ( const [ side
 
 	}
 
-	// a main or setup entry point, read
 	if ( side === 'headless' ) continue;
 	const files = loadClosure( entry );
 	for ( const file of files ) {

@@ -1,29 +1,25 @@
 // Vite plugin: the islanders' minds for the page, asked by the development and the preview servers.
 //
-// Mounts the minds' routes (packages/game/brain/Server.ts) at MINDS (`/__minds/`) on `vite` (npm run
-// dev, tools/kit/serve.mjs) and `vite preview`, so the page (packages/game/brain/Remote.ts) can have
-// the models asked without holding a key: the keys are read from the main checkout's .env
-// (tools/game/model-keys.mjs) by the server alone, and each question's cost from
-// tools/game/model-prices.mjs. A build carries nothing of this: the plugin only serves.
+// Mounts the minds' routes (packages/game/brain/Server.ts) at MINDS on `vite` and `vite preview`,
+// so the page (packages/game/brain/Remote.ts) can have the models asked without holding a key: the
+// server alone reads the keys, from the main checkout's .env (tools/game/model-keys.mjs). A build
+// carries nothing of this.
 //
 // Server.ts answers only the page's own requests (its header, from the server's own origin); this
-// passes it the headers that say so. The questions may cost PONLAI_MINDS_BUDGET US dollars from the
-// server's start (BUDGET by default), then the page is refused and stops the game. A request may
-// hold LARGEST bytes. A failure of its own answers 500 and never stops the server.
+// passes it the headers that say so. Once the questions have cost PONLAI_MINDS_BUDGET US dollars
+// since the server's start, the page is refused and stops the game.
 import { mindsServer } from '../../packages/game/brain/Server.ts';
 import { HEADER } from '../../packages/game/brain/Remote.ts';
 import { costOf, hasPrice } from '../game/model-prices.mjs';
 import { readKeys } from '../game/model-keys.mjs';
 
-/** the address the page asks the minds at, under the server's root */
 export const MINDS = '/__minds/';
-/** the most a request may hold (bytes): the largest of some 120,000 recorded questions read about
- * 38 KB (a waking on the fourth day), so this leaves about six times that */
+/** bytes: the largest of some 120,000 recorded questions read about 38 KB (a waking on the fourth
+ * day), so this leaves about six times that */
 const LARGEST = 256 * 1024;
-/** the spending limit from the server's start (US dollars) unless PONLAI_MINDS_BUDGET names another */
+/** US dollars, where PONLAI_MINDS_BUDGET names no other */
 const BUDGET = 5;
 
-/** The spending limit: PONLAI_MINDS_BUDGET where it is a number above 0, else BUDGET. */
 export function budgetOf( env = process.env ) {
 
 	const asked = Number( env.PONLAI_MINDS_BUDGET );
@@ -49,8 +45,8 @@ function mount( server ) {
 			response.end( JSON.stringify( json ) );
 
 		};
-		// (whatever goes wrong here answers 500 and leaves the server running: a key file that cannot
-		// be read, a client that leaves mid-request; the message names no key)
+		// whatever goes wrong here (a key file that cannot be read, a client that leaves
+		// mid-request) leaves the server running; the message names no key
 		try {
 
 			let size = 0, body = null;

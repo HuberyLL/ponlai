@@ -1,9 +1,7 @@
 // Prints the code map: each source file with the first line of its header comment.
 //
-// The map answers "which file does this?" one level below ARCHITECTURE.md's map of the folders: every
-// tracked source file under packages/, app/ and tools/ with its header's first line. It is printed
-// from the files rather than kept as a page, so it cannot fall behind the code: each file's header
-// comment states its purpose in its first line, a sentence of its own.
+// It answers "which file does this?" one level below ARCHITECTURE.md's map of the folders, printed
+// from the files rather than kept as a page, so it cannot fall behind the code.
 //
 // Usage:
 //   node tools/repo/code-map.mjs                       every file of the three folders
@@ -35,15 +33,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { ROOT } from '../kit/root.mjs';
 
-/** The folders the map covers, from the repository's root. */
 export const MAP_ROOTS = [ 'packages', 'app', 'tools' ];
-/** The extensions of the files that carry a header. */
 export const CODE = /\.(ts|mts|js|mjs|py|css)$/;
 
-// comments that are not the header: a licence notice, a directive for a tool
+// a licence notice, a directive for a tool
 const NOT_HEADER = /^(\/\*!|\/\/\s*eslint-|\/\*\s*eslint-|\/\/\s*@ts-|\/\/\/\s*<reference)/;
 
-/** The tracked files under the given folders (paths from the repository's root), sorted. */
+/** Paths from the repository's root. */
 export function sourceFiles( roots = MAP_ROOTS ) {
 
 	const out = execFileSync( 'git', [ 'ls-files', '--', ...roots ], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 } );
@@ -51,7 +47,6 @@ export function sourceFiles( roots = MAP_ROOTS ) {
 
 }
 
-/** A comment's lines with their markers stripped (`//`, `/*`, ` * `, `*\/`, `#`). */
 function commentLines( text ) {
 
 	if ( text.startsWith( '/*' ) ) {
@@ -63,7 +58,6 @@ function commentLines( text ) {
 
 }
 
-/** The header of a TypeScript or JavaScript file, as its lines, or null. */
 function scriptHeader( text, file ) {
 
 	const source = ts.createSourceFile( file, text, ts.ScriptTarget.Latest, false );
@@ -97,7 +91,6 @@ function scriptHeader( text, file ) {
 
 }
 
-/** The header of a Python file (its docstring or first run of `#` comments), as its lines, or null. */
 function pythonHeader( text ) {
 
 	const lines = text.split( '\n' );
@@ -144,7 +137,6 @@ function pythonHeader( text ) {
 
 }
 
-/** The header of a CSS file (its first block comment), as its lines, or null. */
 function cssHeader( text ) {
 
 	const m = text.match( /^\s*(\/\*[\s\S]*?\*\/)/ );
@@ -153,8 +145,7 @@ function cssHeader( text ) {
 }
 
 /**
- * A file's header comment as its lines, the markers stripped and the blank lines that open it
- * dropped, or null when it has none.
+ * Null when the file has none.
  * @param {string} file a path from the repository's root
  */
 export function header( file ) {

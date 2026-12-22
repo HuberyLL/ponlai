@@ -16,11 +16,10 @@
 //   --force       runs what a record says passed before
 //
 // What a mistake costs decides which list holds its check. One that a revert takes back is worth
-// seconds of waiting, never minutes: the slow list runs on GitHub after each push to the main
-// branch (.github/workflows/check.yml), and a failure there is fixed first thing next. What only
-// some worlds show waits for a public version. A new check joins the first list when it needs no GPU
-// and takes a few seconds, else the slow one. A check's planted faults are in no list: they prove the
-// check, so whoever writes or changes it runs them (tools/game/planted-faults.mjs).
+// seconds of waiting, never minutes; a failure of the slow list on GitHub
+// (.github/workflows/check.yml) is fixed first thing next. A new check joins the first list when it
+// needs no GPU and takes a few seconds, else the slow one. A check's planted faults are in no list:
+// whoever writes or changes the check runs them (tools/game/planted-faults.mjs).
 //
 // A tree that passed a list skips it: when the working tree holds exactly what is staged, the key
 // is that tree's hash with the node version. The world's verifiers also keep a record each, keyed
@@ -69,8 +68,8 @@ function markdownStaged() {
 
 }
 
-// The tree this run checks, when the working tree holds exactly what is staged (null otherwise:
-// the checks read the working tree, so only then does the staged tree name what they read).
+// Null unless the working tree holds exactly what is staged: the checks read the working tree, so
+// only then does the staged tree name what they read.
 function checkedTree() {
 
 	const git = ( ...args ) => execFileSync( 'git', args, { cwd: ROOT, encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'ignore' ] } ).trim();
@@ -104,7 +103,7 @@ if ( tree && ! force && ! shard ) {
 const checks = ( folder, ...names ) => names.map( ( name ) => [ `verify-${ name }`, node( `${ folder }/verify-${ name }.mjs` ) ] );
 const forced = force ? [ '--force' ] : [];
 
-// each reads the tree and writes nothing another reads, so they run a few at once, the longest first
+// the longest first
 const quick = [
 	...checks( 'game', 'brain', 'felling', 'save', 'gathering', 'supply', 'memory', 'known' ),
 	// (the build type-checks first)
@@ -137,7 +136,6 @@ const apart = list === 'slow' || list === 'release';
 const cheap = apart ? share( slow ) : quick;
 const heavy = apart ? share( worlds ) : [];
 
-// One check run to its end, its output (stdout and stderr as they came) held for the caller.
 function run( name, [ cmd, args ] ) {
 
 	const t = performance.now();
@@ -161,10 +159,8 @@ const show = ( r ) => process.stdout.write( `\n[check] ${ r.name }\n${ r.out }` 
 const results = [];
 const start = performance.now();
 
-// The cheap checks, a few at once: each only reads the tree, and a pass record is written to a
-// file of its own and renamed into place (tools/island/verify-cache.mjs). Each one's output is
-// printed whole once it and every check before it in the list have ended, so the log reads in the
-// list's order.
+// A few at once: each only reads the tree, and a pass record is written to a file of its own and
+// renamed into place (tools/island/verify-cache.mjs). The outputs are printed in the list's order.
 const cores = availableParallelism();
 const slots = Math.max( 1, cores - Math.min( 4, Math.floor( cores / 4 ) ) );
 const done = new Array( cheap.length );
@@ -182,7 +178,6 @@ await Promise.all( Array.from( { length: Math.min( slots, cheap.length ) }, asyn
 } ) );
 results.push( ...done );
 
-// The heavy ones one at a time.
 for ( const check of heavy ) {
 
 	const r = await run( ...check );

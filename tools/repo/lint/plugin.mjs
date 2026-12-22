@@ -1,11 +1,10 @@
 // The project's own ESLint rules, loaded by eslint.config.mjs as the `ponlai` plugin.
 //
-// Each rule turns a mechanical rule of the project into a check, and its message tells whoever wrote
-// the line what is wrong, what to write instead and which file explains why. `npm run lint` runs
-// ESLint over packages/ and app/ with these rules and nothing else: no recommended sets and no style
-// rules (the code style is three.js's and is not linted). It reads the code with type information
-// (typescript-eslint's project service over tsconfig.json), takes a few seconds and is one of the
-// checks every commit passes (tools/check.mjs). The scopes are in eslint.config.mjs.
+// Each rule's message tells whoever wrote the line what is wrong, what to write instead and which
+// file explains why. `npm run lint` runs ESLint over packages/ and app/ with these rules and
+// nothing else: no recommended sets and no style rules (the code style is three.js's and is not
+// linted). It reads the code with type information (typescript-eslint's project service over
+// tsconfig.json).
 //
 // The rules, what each reports and where:
 // - `ponlai/tsl-method-order`: TSL's `.mix`, `.step` and `.smoothstep` method forms, which take
@@ -65,7 +64,6 @@ import path from 'node:path';
 
 const docs = ( description ) => ( { type: 'problem', docs: { description }, schema: [] } );
 
-/** A rule that reports every node one of `selectors` matches, with `message`. */
 function selectorRule( description, selectors, message ) {
 
 	return {
@@ -170,7 +168,6 @@ const historyOnGraph = {
 
 // ---- pass-on-graph
 
-// Where a render into a target is the frame graph's own business: the graph, and three's wrappers.
 const GRAPH_FOLDERS = [ 'packages/render/post/graph/', 'packages/render/three/' ];
 // The files that drew into a target outside a pass's declaration when the rule took in such draws:
 // one-time bakes, and the `callback` passes whose owners draw themselves. Shrink only: a file

@@ -4,8 +4,7 @@
 // GitHub releases (tools/repo/assets.mjs): a repository that kept every version of every binary
 // would only grow, and cutting it back means rewriting its history. .gitignore already refuses the
 // asset types to `git add`; this check also catches a forced add, a type the list lacks and a large
-// file of any kind. It is part of `npm run check` (every file in the index), and the pre-commit
-// hook runs it with `--staged`.
+// file of any kind. The pre-commit hook runs it with `--staged`.
 //
 // Usage:
 //   node tools/verify-no-binaries.mjs [--staged | --history]
@@ -18,9 +17,8 @@
 //
 // A file fails when its extension is an asset type (ASSET, the same list as .gitignore's), when git
 // reads it as binary (a NUL byte in its first 8000 bytes), or when it is larger than MAX_BYTES
-// (1 MiB). A submodule is not a file and is skipped; a symbolic link holds a path, not the bytes of
-// the file it names, so its extension does not count (the blank project's public/,
-// templates/blank/public/, links to files of the git-ignored public/).
+// (1 MiB). A submodule is skipped; a symbolic link holds a path, not the bytes of the file it
+// names, so its extension does not count.
 //
 // Output: on success one line on stdout with the count of files (or, with --history, objects)
 // checked; on failure the list on stderr, each path with why it fails.
@@ -39,10 +37,10 @@ const MAX_BYTES = 1 << 20;
 
 const git = ( args, input ) => execFileSync( 'git', args, { encoding: 'utf8', maxBuffer: 1 << 30, input } );
 const lines = ( text ) => text.split( '\n' ).filter( Boolean );
-// how many files (index entries, or paths over history) were looked at, for the summary
+// index entries, or paths over history
 let checked = 0;
 
-/** Index entries (all, or only `paths`): why each one fails, if it does. */
+/** All, or only `paths`. */
 function checkIndex( paths ) {
 
 	const entries = new Map();
@@ -50,7 +48,7 @@ function checkIndex( paths ) {
 
 		const [ meta, path ] = record.split( '\t' );
 		const [ mode, sha ] = meta.split( ' ' );
-		if ( mode !== '160000' ) entries.set( path, { sha, link: mode === '120000', why: [] } ); // a submodule is no file
+		if ( mode !== '160000' ) entries.set( path, { sha, link: mode === '120000', why: [] } );
 
 	}
 
