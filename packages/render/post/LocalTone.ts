@@ -14,78 +14,63 @@ type U = THREE.Node<'uint'>;
 
 // Local tone mapping: a gain on the frame's large-scale brightness that leaves detail alone.
 //
-// Local tone mapping: a gain on the frame's large-scale brightness that leaves its detail alone,
-// after Patry, "Real-Time Samurai Cinema" (SIGGRAPH 2021), on the bilateral grid of Chen, Paris and
+// After Patry, "Real-Time Samurai Cinema" (SIGGRAPH 2021), on the bilateral grid of Chen, Paris and
 // Durand, "Real-time Edge-Aware Image Processing with the Bilateral Grid" (SIGGRAPH 2007). Large
 // regions are drawn toward each other (the sky and the sunlit sand against the shadows) while every
 // local texture keeps its full contrast. In stops of the base B (log2 of the exposed luminance's
 // large-scale level over mid grey, 0.18, below) over a hinge h (stops over mid grey), b = B - h,
 // the pixel's colour is multiplied by 2^G( b ), a smooth hinge on a hyperbola:
 //   G( b ) = s_lo b + ( s_hi - s_lo ) ( b + sqrt( b^2 + w^2 ) ) / 2
-// a slope s_lo below the hinge, s_hi above it and a smooth knee about w stops wide between
-// ( ( b + sqrt( b^2 + w^2 ) ) / 2 tends to b above the hinge and to 0 below it, and is w / 2 at the
-// hinge itself). The gain is a function of the base
-// alone: a bright pixel inside a dark region keeps its offset from its base, and nothing local
-// loses contrast, as a global curve's would. In every keyframe (LOCAL_TONE, DayKeys.ts) s_hi is a
-// negative slope, small but for the night's (at its bound, -0.6), so everything brighter than the
-// hinge (mid grey itself) is drawn down a little per stop; s_lo is keyed either way: negative under
-// the low and the high sun, where the shadows are lifted toward the hinge (a negative slope times a
-// negative b), positive in the golden hour, under cloud and at night, where they are pressed down.
-// s_hi = s_lo = 0 turns it off, which any keyframe may do, and is where the uniforms start. The
-// shadows' contrast (look/DisplayLook.ts `shadowContrast`) reads its pivot after this gain.
+// a slope s_lo below the hinge, s_hi above it and a smooth knee about w stops wide between. The
+// gain is a function of the base alone: a bright pixel inside a dark region keeps its offset from
+// its base, where a global curve would lose local contrast. In every keyframe (LOCAL_TONE,
+// DayKeys.ts) s_hi is negative, so everything brighter than the hinge is drawn down a little per
+// stop; s_lo is keyed either way: negative under the low and the high sun, where the shadows are
+// lifted toward the hinge (a negative slope times a negative b), positive in the golden hour, under
+// cloud and at night, where they are pressed down. s_hi = s_lo = 0 turns it off. The shadows'
+// contrast (look/DisplayLook.ts `shadowContrast`) reads its pivot after this gain.
+//
 // The base is 40 % the bilateral grid's value at the pixel and 60 % a wide Gaussian blur of the
 // frame (B-spline upsampled), the blend of the talk above: the grid alone rings on smooth gradients
-// (clouds, soft shadows, highlights), the blur alone haloes at edges.
-// The grid holds log2 of the exposed luminance over mid grey (stops), as homogeneous sums
-// ( sum w V, sum w ), each normalised by a cell's full weight so that a full cell's sums are about
-// ( V, 1 ).
-// Four passes, every target of a fixed size, so the dynamic resolution never rebuilds them:
-// - `luma`: the exposed image's log2 luminance (over mid grey) at LUMA (eight by eight samples a grid
-//   cell), a bilinear tap a sample, a 2x2 block of them in a texel (PACK);
+// (clouds, soft shadows, highlights), the blur alone haloes at edges. The grid holds log2 of the
+// exposed luminance over mid grey (stops), as homogeneous sums ( sum w V, sum w ), each normalised
+// by a cell's full weight so that a full cell's sums are about ( V, 1 ) and the half floats hold
+// their precision. Four passes, every target of a fixed size, so the dynamic resolution never
+// rebuilds them:
+// - `luma`: the exposed image's log2 luminance at LUMA;
 // - `grid`: the grid, GRID cells over the frame by GRID.depth slices of log luminance (RANGE, the
 //   ends clamped), in an atlas of the slices stacked in rows, with one slice more, the cells' plain
 //   means (no luminance axis), for the wide blur, and one row more for the frame's mean (the blur
 //   writes it). A compute kernel, a workgroup a cell (`gridKernel`): its 2x2 tiles' samples are
-//   loaded once into the workgroup's memory with their spatial weights and slice coordinates, and
-//   each of its threads sums one slice over them, skipping the samples whose luminance tent leaves
-//   it nothing (two slices and more away), in the order a cell's gather took them. The sums go to
-//   a storage buffer, half floats in pairs, which `gridX` reads; a quad a texel gathered the same
-//   64 texels again for each of the 65 slices. Each
-//   sample splats with trilinear weights: across the frame into the 2x2 cells whose centres lie
-//   within a cell of it, each by its tent in x times its tent in y (so a sample moving across a cell
-//   border hands its weight over smoothly, not at once), and along the luminance axis into the two
-//   slices nearest its value (a Gaussian splat along the axis smeared a bright pixel's value into
-//   slices well below it); a [ 1, 2, 1 ] / 4 blur along the luminance axis follows, the smallest
-//   that removes the slices' aliasing. All of it is linear, so the gather does it at once: a cell
-//   weights each sample of the 2x2 tiles about its centre by the two spatial tents and the
-//   luminance tent convolved with [ 1, 2, 1 ] / 4, with nothing beyond the range's ends (the
-//   samples clamped into it: one at an end keeps three quarters of its weight, the blur's share
-//   past the end dropped) or the frame's edges;
+//   loaded once into the workgroup's memory, and each of its threads sums one slice over them; a
+//   quad a texel would gather the same 64 texels again for each of the 65 slices. The sums go to a
+//   storage buffer, half floats in pairs, which `gridX` reads. Each sample splats with trilinear
+//   weights: across the frame into the 2x2 cells whose centres lie within a cell of it (so a sample
+//   moving across a cell border hands its weight over smoothly), and along the luminance axis into
+//   the two slices nearest its value (a Gaussian splat along the axis smeared a bright pixel's
+//   value into slices well below it); a [ 1, 2, 1 ] / 4 blur along the luminance axis follows, the
+//   smallest that removes the slices' aliasing. All of it is linear, so the gather does it at once:
+//   a cell weights each sample by the two spatial tents and the luminance tent convolved with [ 1,
+//   2, 1 ] / 4, with nothing beyond the range's ends (a sample at an end keeps three quarters of
+//   its weight) or the frame's edges;
 // - `gridX`, `gridY`: the Gaussian blur across the cells, a separable pair within each slice. The
-//   grid's is isotropic in pixels, so a halo about an edge is round on screen: sigma 1.5 cells
-//   across, the same width in pixels down (BLUR.grid times a cell's width over its height, from
-//   the render size: cells are taller than wide at 16:9). The wide slice takes a radius of 13
-//   cells, the talk's (BLUR.wide, in cells on both axes). On the mean's row `gridX` takes each
-//   column's mean of the unblurred wide slice and `gridY` the mean of those: the frame's;
-// - and in the grade (Pipeline.ts), `apply`: the grid read at the pixel and its own luminance,
-//   the eight cells about it (four in each of the two slices on either side, eight loads) each
-//   normalised on its own and the values interpolated, and the wide slice read by a cubic
-//   B-spline (four bilinear taps).
-// The weights are kept near one (a sample's sum to one over the cells and the slices, 0.75 for one
-// in the end slices; the blurs' to one), so the half-float sums hold their precision. Each of the
-// eight cells is normalised before the slicing interpolates (its sum over its weight). An empty
-// one (its weight well under EMPTY) takes the mean of those of the eight that hold values instead,
-// and where none does, the frame's mean, each blended in by the cell's weight against EMPTY, so the
-// base has no step where a cell empties: the pixel's own luminance never enters its base, so an
-// isolated pixel is compressed with the cells about it, not made its own base.
-// It reads nothing from an earlier frame: a function of the frame, so a paused frame is bit-identical.
+//   grid's is isotropic in pixels, so a halo about an edge is round on screen (cells are taller
+//   than wide at 16:9). The wide slice takes a radius of 13 cells, the talk's;
+// - and in the grade (Pipeline.ts), `apply`: the eight cells about the pixel and its own luminance,
+//   and the wide slice.
+// Each of the eight cells is normalised before the slicing interpolates. An empty one (its weight
+// well under EMPTY) takes the mean of those of the eight that hold values instead, and where none
+// does, the frame's mean, each blended in by the cell's weight against EMPTY, so the base has no
+// step where a cell empties: the pixel's own luminance never enters its base, so an isolated pixel
+// is compressed with the cells about it, not made its own base. It reads nothing from an earlier
+// frame, so a paused frame is bit-identical.
 
 const GRID = { width: 64, height: 32, depth: 64 };
 const TILE = 8;
 const LUMA = { width: GRID.width * TILE, height: GRID.height * TILE };
-// the luma target packs a 2x2 block of samples in a texel's channels (x, y, z, w: the block's
-// top left, top right, bottom left, bottom right), so a cell takes its tile's 64 samples in 16
-// loads and the luma pass reads neighbouring pixels together
+// the luma target packs a 2x2 block of samples in a texel's channels (x, y, z, w: top left, top
+// right, bottom left, bottom right), so a cell takes its tile's 64 samples in 16 loads and the luma
+// pass reads neighbouring pixels together
 const PACK = 2;
 // the atlas: the slices, then the wide slice, each GRID.height rows, then the frame's mean's row
 const ATLAS = { width: GRID.width, height: GRID.height * ( GRID.depth + 1 ) + 1 };
@@ -96,30 +81,30 @@ const MID = Math.log2( 0.18 );
 // the slices' range, in stops about mid grey, and their spacing
 const RANGE = { low: - 10, high: 6 };
 const SLICE = ( RANGE.high - RANGE.low ) / ( GRID.depth - 1 );
-// the blurs across the cells (sigma in cells, the grid's across, its sigma down following the cells'
-// aspect; taps out to `radius` either side)
+// the blurs across the cells: sigma in cells (the grid's across; its sigma down follows the cells'
+// aspect), taps out to `radius` either side
 const BLUR = { grid: 1.5, wide: 13 / 3, radius: 13 };
-// the bilateral share of the base
 const BILATERAL = 0.4;
-// a cell whose weights sum to well under this takes its neighbours' mean (see the header)
+// a cell whose weights sum to well under this takes its neighbours' mean
 const EMPTY = 1e-3;
 // the share, in full cells, under which the neighbours' mean gives way to the frame's
 const NONE = 1e-3;
 
-/** The smooth hinge's keys by the sun's elevation and at night (DayKeys.ts): the hinge h (stops
- * over the exposed mid grey, 0.18: 0 is mid grey itself), the slopes above it (`high`, s_hi) and
- * below it (`low`, s_lo), in stops of gain per stop of the base, and the knee's width (`width`,
- * w, stops). The width starts at half a stop in every key. The slopes are set per key, and the
- * golden hour's, the low sun's and the night's widths too (the hinge stays where it started): the
- * golden hour's knee is more than a stop wide, the low sun's at its bound, a sharp turn. The
- * night's `high` and `width` sit at their bounds: a knee two stops wide that presses the moonlit
- * highlights down. The high sun's `high` sets the dry white sand, about 3.3 stops over mid grey at
- * noon: at - 0.3 it leaves the screen near 220 of 255, a warm cream under the foam, the clouds'
- * tops and the glints, where - 0.192 left it near 230, a cold white. */
+/**
+ * The smooth hinge's keys by the sun's elevation and at night (DayKeys.ts): the hinge h (stops over
+ * mid grey), the slopes above it (`high`, s_hi) and below it (`low`, s_lo), in stops of gain per
+ * stop of the base, and the knee's width (`width`, w, stops). The width starts at half a stop in
+ * every key. The slopes are set per key, and the golden hour's, the low sun's and the night's
+ * widths too (the hinge stays where it started): the golden hour's knee is more than a stop wide,
+ * the low sun's at its bound, a sharp turn. The night's `high` and `width` sit at their bounds: a
+ * knee two stops wide that presses the moonlit highlights down. The high sun's `high` sets the dry
+ * white sand, about 3.3 stops over mid grey at noon: at - 0.3 it leaves the screen near 220 of 255,
+ * a warm cream under the foam, the clouds' tops and the glints, where - 0.192 left it near 230, a
+ * cold white.
+ */
 export interface LocalToneKey { [ key: string ]: number; hinge: number; high: number; low: number; width: number }
 export const LOCAL_TONE: { keys: DayKeys<LocalToneKey> } = {
-	// the exposure's keys (look/ExposureLook.ts `keys`); tunable on debug pages
-	// (debug/Tune.ts): `post.localTone.<value>@<key>`
+	// the exposure's keys (look/ExposureLook.ts `keys`)
 	keys: tuneKeys( 'post.localTone', {
 		day: [
 			{ at: 3, name: 'golden', values: { hinge: 0, high: - 0.201, low: 0.183, width: 1.04 } },
@@ -133,11 +118,10 @@ export const LOCAL_TONE: { keys: DayKeys<LocalToneKey> } = {
 
 export class LocalTone {
 
-	// (neutral until the first update: both slopes 0)
 	readonly uniforms = { hinge: uniform( 0 ), high: uniform( 0 ), low: uniform( 0 ), width: uniform( 0.5 ) };
 	private readonly keyedValues: LocalToneKey = { hinge: 0, high: 0, low: 0, width: 0.5 };
 	private luma: ResourceHandle;
-	// the grid's sums (`gridKernel`): an atlas texel a u32, its two half floats, rows up to the mean's
+	// the grid's sums: an atlas texel a u32, its two half floats, rows up to the mean's
 	private readonly gridBuffer = new THREE.StorageBufferAttribute( new Uint32Array( ATLAS.width * MEAN_ROW ), 1 );
 	readonly gridKernel: THREE.ComputeNode;
 	private gridX: ResourceHandle;
@@ -146,8 +130,10 @@ export class LocalTone {
 	private readonly tGrid: THREE.TextureNode;
 	private readonly gridTexture: THREE.Texture;
 
-	/** `source`: the image the grade takes (scene radiance); `exposure` scales it to the exposed
-	 * image; `size` is its size in pixels (the cells' aspect). The targets are declared on `graph`. */
+	/**
+	 * `source`: the image the grade takes (scene radiance); `exposure` scales it to the exposed
+	 * image; `size` is its size in pixels.
+	 */
 	constructor( graph: GraphResources, source: THREE.TextureNode, exposure: F, size: THREE.UniformNode<'vec2', THREE.Vector2> ) {
 
 		const target = ( name: string, width: number, height: number, format: THREE.PixelFormat ) =>
@@ -182,8 +168,8 @@ export class LocalTone {
 			return { label: 'local tone luma', quad: lumaQuad };
 
 		} );
-		// (its sums go to a buffer the next pass reads, outside the graph's resources: it runs in its
-		// declared place, before the blur)
+		// (its sums go to a buffer outside the graph's resources, so nothing the graph sees reads
+		// it)
 		graph.addPass( 'localToneGrid', 'compute', ( b ) => {
 
 			b.read( this.luma );
@@ -210,8 +196,6 @@ export class LocalTone {
 
 	}
 
-	/** Sets the hinge's keys for the sun's `elevation` (degrees), the night's weight and the
-	 * weather's cloud (LOCAL_TONE, DayKeys.ts). */
 	update( elevation: number, night: number, cloud: number ): void {
 
 		const k = keyed( LOCAL_TONE.keys, elevation, night, this.keyedValues, cloud );
@@ -222,14 +206,15 @@ export class LocalTone {
 
 	}
 
-	/** The exposed colour `c` at screen uv `at`, locally tone mapped. Explicit levels only, so it may
-	 * run inside branches. */
+	/**
+	 * The exposed colour `c` at screen uv `at`. Explicit levels only, so it may run inside
+	 * branches.
+	 */
 	apply( c: V3, at: V2 ): V3 {
 
 		const u = this.uniforms;
 		const v = log2( max( luminance( c ), 2 ** - 24 ) ).sub( MID ).toVar();
-		// the grid at the pixel and its own luminance: the eight cells about it (two slices, four
-		// cells in each), each normalised on its own, then interpolated (trilinear in the values)
+		// the eight cells about the pixel and its own luminance (two slices, four cells in each)
 		const zf = clamp( v, RANGE.low, RANGE.high ).sub( RANGE.low ).div( SLICE ).toVar();
 		const z0 = min( floor( zf ), GRID.depth - 2 ).toVar();
 		const st = clamp( at.mul( vec2( GRID.width, GRID.height ) ).sub( 0.5 ), vec2( 0 ), vec2( GRID.width - 1, GRID.height - 1 ) ).toVar();
@@ -247,8 +232,8 @@ export class LocalTone {
 			cells.push( { a: g.x.div( pad ).toVar(), v: g.y.div( pad ).toVar() } );
 
 		}
-		// the full cells' mean, the frame's mean ( MEAN_ROW ) weighing as NONE of a full cell, and each
-		// cell's value: its own, blended into that mean as it empties, so the base has no step there
+		// the full cells' mean, the frame's mean ( MEAN_ROW ) weighing as NONE of a full cell, and
+		// each cell's value: its own, blended into that mean as it empties
 		const mean = ( textureLoad( this.gridTexture, ivec2( 0, MEAN_ROW ) ) as unknown as V4 ).xy.toVar();
 		const fill = cells.reduce<F>( ( sum, c ) => sum.add( c.a ), mean.x.div( max( mean.y, 1e-6 ) ).mul( NONE ) )
 			.div( cells.reduce<F>( ( sum, c ) => sum.add( c.v ), float( NONE ) ) ).toVar();
@@ -257,8 +242,7 @@ export class LocalTone {
 		const bilateral = mix( slice( 0 ), slice( 4 ), zf.sub( z0 ) );
 		const wide = this.wide( at );
 		const base = mix( wide, bilateral, BILATERAL ).toVar();
-		// the base's stops over the hinge, and the knee: the hyperbola ( b + sqrt( b^2 + w^2 ) ) / 2,
-		// whose asymptotes are b above the hinge and 0 below it
+		// the knee: the hyperbola's asymptotes are b above the hinge and 0 below it
 		const b = base.sub( u.hinge ).toVar();
 		const knee = b.add( sqrt( b.mul( b ).add( u.width.mul( u.width ) ) ) ).mul( 0.5 );
 		const gain = u.low.mul( b ).add( u.high.sub( u.low ).mul( knee ) );
@@ -309,8 +293,8 @@ function quad( name: string, fragment: V4 ): THREE.QuadMesh {
 
 }
 
-// the exposed log2 luminance over mid grey, at LUMA, a 2x2 block a texel (PACK): one bilinear tap
-// a sample (a cell's 64 samples are averaged and blurred, so a sparser footprint shows nowhere)
+// one bilinear tap a sample: a cell's 64 samples are averaged and blurred, so a sparser footprint
+// shows nowhere
 function lumaPass( source: THREE.TextureNode, exposure: F ): V4 {
 
 	return Fn( () => {
@@ -329,12 +313,9 @@ function lumaPass( source: THREE.TextureNode, exposure: F ): V4 {
 
 }
 
-// a cell of the atlas from the samples of the 2x2 tiles about its centre (see the header): a
-// workgroup a cell, a thread a slice (the last the wide slice's)
+// a cell of the atlas: a workgroup a cell, a thread a slice (the last the wide slice's)
 function gridKernel( luma: THREE.Texture, buffer: THREE.StorageBufferAttribute ): THREE.ComputeNode {
 
-	// the texels a cell reads across and down (two tiles), the samples, and the luma target's size
-	// in texels
 	const SPAN = 2 * TILE / PACK;
 	const SAMPLES = SPAN * SPAN * PACK * PACK;
 	const TEXELS = [ LUMA.width / PACK, LUMA.height / PACK ];
@@ -342,8 +323,7 @@ function gridKernel( luma: THREE.Texture, buffer: THREE.StorageBufferAttribute )
 	return Fn( () => {
 
 		// each sample's value, its slice coordinate (its distance in slices from the first) and its
-		// weight across the cells, in the order the cell's gather took them: texel by texel, row by
-		// row, each texel's four samples x, y, z, w
+		// weight across the cells
 		const samples = workgroupArray( 'vec4', SAMPLES ) as unknown as { element( i: THREE.Node ): V4 & { assign( v: THREE.Node ): void } };
 		const lane = int( localId.x ).toVar();
 		const cell = ivec2( workgroupId.xy ).toVar();
@@ -378,8 +358,8 @@ function gridKernel( luma: THREE.Texture, buffer: THREE.StorageBufferAttribute )
 		Loop( { start: int( 0 ), end: int( SAMPLES ), type: 'int' }, ( { i } ) => {
 
 			const s = samples.element( i ).toVar();
-			// (the sample's distance from this slice, in slices: its tent along the axis leaves nothing
-			// two slices and more away, where the gather added zeros)
+			// (the sample's distance from this slice, in slices: its tent along the axis leaves
+			// nothing two slices and more away)
 			const d = s.y.sub( float( z ) ).toVar();
 			If( wide.or( abs( d ).lessThan( 2 ) ), () => {
 
@@ -399,8 +379,8 @@ function gridKernel( luma: THREE.Texture, buffer: THREE.StorageBufferAttribute )
 
 }
 
-// the Gaussian across the cells along one axis (0: x, 1: y), within each slice: the taps unrolled,
-// the wide slice's weights constant, the grid's of sigma `sigma` (cells) and normalised by their sum
+// the Gaussian across the cells along one axis (0: x, 1: y), within each slice: the wide slice's
+// weights constant, the grid's of sigma `sigma` (cells) and normalised by their sum
 function blurPass( read: ( at: THREE.Node<'ivec2'> ) => V2, axis: 0 | 1, sigma: F ): V4 {
 
 	const wide = Array.from( { length: 2 * BLUR.radius + 1 }, ( _, i ) => Math.exp( - 0.5 * ( ( i - BLUR.radius ) / BLUR.wide ) ** 2 ) );

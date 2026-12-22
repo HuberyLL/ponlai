@@ -31,10 +31,10 @@ import { skyPassThrough, tiledReactivity } from './Specialised.ts';
 
 // FSR 3's pass entry points: one compute kernel per upstream pass, with its permutation.
 //
-// The pass entry points: one compute kernel per `*_pass.hlsl` with upstream's workgroup size (8 x
-// 8, SPD's 256 x 1) and the permutation upstream builds it with (`getPipelinePermutationFlags`: HDR
-// colour, low-resolution and jittered motion vectors, inverted depth, the reprojection's Lanczos
-// type), the SPD tails as kernels of their own, and kernels for upstream's clear jobs.
+// One kernel per `*_pass.hlsl` with upstream's workgroup size (8 x 8, SPD's 256 x 1) and the
+// permutation upstream builds it with (`getPipelinePermutationFlags`: HDR colour, low-resolution
+// and jittered motion vectors, inverted depth, the reprojection's Lanczos type), the SPD tails as
+// kernels of their own, and kernels for upstream's clear jobs.
 //
 // How the integration dispatches them (three r187): `renderer.compute( kernel, [ x, y, 1 ] )` with
 // the workgroup counts of `getFixedDispatchSize` (from the context's max render and upscale sizes,
@@ -56,21 +56,19 @@ import { skyPassThrough, tiledReactivity } from './Specialised.ts';
 // Differences from upstream: this renderer's own versions of the reactivity pass's neighbourhoods
 // and of the accumulation over the sky, and no ACCUMULATE_SHARPEN nor RCAS kernel, the post chain
 // sharpening instead (Specialised.ts); the early-outs above (upstream sizes its dispatches
-// instead); the SPD tails; the SPD_MIPS clear clears only the levels some pass reads (0..2 and 5);
-// the clears are kernels (a WebGPU clear exists only for render attachments and buffers), one per
-// target, writing the values Host.ts lists; the Xbox variants (paired 16-bit accumulation, wave32,
-// scheduler hints) and the root signatures are not ported.
+// instead); the SPD tails (Spd.ts); the SPD_MIPS clear clears only the levels some pass reads (0..2
+// and 5); the clears are kernels (a WebGPU clear exists only for render attachments and buffers),
+// one per target, writing the values Host.ts lists; the Xbox variants (paired 16-bit accumulation,
+// wave32, scheduler hints) and the root signatures are not ported.
 
 // SPD_MIPS's levels some pass reads: the shading change's ( iShadingChangeMipStart ..
 // s_MipLevelsToUse - 1 ) and the luminance pyramid tail's 5
 const SPD_LEVELS_READ = [ ...Array.from( { length: s_MipLevelsToUse - iShadingChangeMipStart }, ( _, i ) => iShadingChangeMipStart + i ), 5 ];
 
 export interface Fsr3PassKernels {
-	/** the kernel of a pass ( FFX_FSR3UPSCALER_PASS_* ) */
 	pass( passId: number ): THREE.ComputeNode;
 	lumaPyramidTail(): THREE.ComputeNode;
 	shadingChangePyramidTail(): THREE.ComputeNode;
-	/** the kernel of a clear job ( its target and values ) */
 	clear( job: Fsr3ClearJob ): THREE.ComputeNode;
 	/** the workgroup counts to dispatch a kernel with, fixed per context ( see the header ) */
 	getFixedDispatchSize( kernel: THREE.ComputeNode ): [ number, number, number ];
@@ -78,9 +76,10 @@ export interface Fsr3PassKernels {
 
 type Size = { width: number, height: number };
 
-/** Builds the pass and clear kernels of a context on its bindings. `sampleColor` samples the input
- * colour at a render uv (Specialised.ts `skyPassThrough`). `useLut` picks the Lanczos LUT for the
- * history reprojection (upstream's choice on AMD hardware; Host.ts). */
+/**
+ * `sampleColor` samples the input colour at a render uv (Specialised.ts `skyPassThrough`). `useLut`
+ * picks the Lanczos LUT for the history reprojection (upstream's choice on AMD hardware; Host.ts).
+ */
 export function createPassKernels( b: Fsr3Bindings, maxRenderSize: Size, maxUpscaleSize: Size, sampleColor: ( uv: N ) => N, useLut = false ): Fsr3PassKernels {
 
 	const flags = b.flags;
@@ -218,9 +217,8 @@ export function createPassKernels( b: Fsr3Bindings, maxRenderSize: Size, maxUpsc
 				return kernel( 'ClearSpdMips', [ 8, 8 ], size, () => {
 
 					const p = ivec2( globalId.xy );
-					// (the levels anything reads: 0..2, the shading change's, and 5, the luminance tail's;
-					// 3 and 4 are neither stored nor read, ShadingChangePyramid.ts, and a kernel binds at
-					// most four storage textures by default)
+					// (levels 3 and 4 are neither stored nor read, and a kernel binds at most four
+					// storage textures by default)
 					for ( const mip of SPD_LEVELS_READ ) b.storeResource( R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_SPD_MIPS, mip, p, vec4( r, g, bl, a ), b.spdMipSize( mip ) );
 
 				} );

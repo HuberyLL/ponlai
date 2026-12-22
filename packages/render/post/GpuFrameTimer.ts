@@ -7,12 +7,11 @@ import { gpuDevice, pendingTimestamps, resolveTimestamps, takeTimestamps, timest
 // It reads three's timestamp queries (`trackTimestamp`) through a ring of its own buffers: three's
 // pool maps a single buffer and drops the frames it resolves while that one is mapped. It owns the
 // queries while it runs (it takes over the pools' `resolveQueriesAsync`), so it is made only when
-// the frame profiler does not time passes (assemble/SceneFrame.ts; docs/reference/three-behaviour.md,
-// Timestamp queries). It splits each frame's time into the passes that follow the render's pixel
-// count and the rest (`PassScaling`). Per frame it allocates nothing that outlives the frame: the
-// read-back slots keep their arrays, the timestamps are read as two 32-bit halves without BigInt,
-// and the frames' pass lists come from a pool, so the garbage collector's old generation does not
-// fill (a full collection is a stutter).
+// the frame profiler does not time passes (assemble/SceneFrame.ts;
+// docs/reference/three-behaviour.md, Timestamps). It splits each frame's time into the passes that
+// follow the render's pixel count and the rest (`PassScaling`). Per frame it allocates nothing that
+// outlives the frame, so the garbage collector's old generation does not fill (a full collection is
+// a stutter).
 
 // The few WebGPU types used here (the project builds without @webgpu/types).
 type GPUBuffer = { size: number; mapAsync( mode: number, offset: number, size: number ): Promise<void>; getMappedRange( offset: number, size: number ): ArrayBuffer; unmap(): void };
@@ -26,7 +25,7 @@ type ReadBack = { buffer: GPUBuffer; busy: boolean; uids: string[]; bases: numbe
 type FramePasses = { at: number[]; count: number };
 
 // Sorts a frame's (start, end, follows) triples by their start: an insertion sort, as the passes
-// arrive nearly in order (stable, as the sort it replaced).
+// arrive nearly in order (and stable).
 function sortByStart( passes: FramePasses ): void {
 
 	const at = passes.at;
@@ -60,20 +59,22 @@ function frameOf( uid: string ): number {
 const READBACK_USAGE = 0x0001 | 0x0008, MAP_READ = 0x0001;
 const RING = 8;
 
-/** The GPU's busy time per frame from three's timestamp queries (`trackTimestamp`), read back
- * through a small ring of buffers (three's pool maps a single one and drops the frames it
- * resolves while that one is mapped), and the part of it in passes that follow the render's pixel
- * count (`PassScaling`). Call `resolve()` once per frame, after its passes. */
+/**
+ * The GPU's busy time per frame, and the part of it in passes that follow the render's pixel count.
+ * Call `resolve()` once per frame, after its passes.
+ */
 export class GpuFrameTimer {
 
-	/** Called with each frame's id (three's `info.frame`), its GPU busy time in ms and the part of it
-	 * in passes that follow the pixel count. */
+	/**
+	 * Called with each frame's id (three's `info.frame`), its GPU busy time in ms and the
+	 * pixel-following part of it.
+	 */
 	onFrame: ( ( frame: number, ms: number, pixel: number ) => void ) | null = null;
 	private readonly renderer: THREE.WebGPURenderer;
 	private readonly passes: PassScaling;
-	// Each read-back buffer with the passes it reads (their uids, first queries and whether they follow
-	// the pixel count, up to `count`), and each frame's passes as (start, end, follows 1 or 0) triples
-	// up to `count`, from a pool. Kept for reuse, never made per frame: lists that lived from a frame's
+	// Each read-back buffer with the passes it reads (their uids, first queries and whether they
+	// follow the pixel count, up to `count`), and each frame's passes as (start, end, follows 1 or
+	// 0) triples up to `count`, from a pool. Kept for reuse: lists that lived from a frame's
 	// read-back to its report outlived young collections and brought on the old generation's.
 	private readonly buffers: ReadBack[] = [];
 	private readonly frames = new Map<number, FramePasses>();
@@ -151,8 +152,8 @@ export class GpuFrameTimer {
 		device.queue.submit( [ encoder.finish() ] );
 		target.buffer.mapAsync( MAP_READ, 0, bytes ).then( () => {
 
-			// nanoseconds as two 32-bit halves, read as numbers (exact below 2^53 ns, a hundred days),
-			// straight from the mapped range: no copy, no BigInt per pass
+			// nanoseconds as two 32-bit halves, read as numbers (exact below 2^53 ns, a hundred
+			// days)
 			const words = new Uint32Array( target.buffer.getMappedRange( 0, bytes ) );
 			for ( let i = 0; i < target.count; i ++ ) {
 

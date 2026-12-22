@@ -1,12 +1,12 @@
 // The quality tiers: every setting the frame's cost depends on, per tier, in one table.
 //
 // The tiers are the settings menu's presets (低, 中, 高, 极高; GraphicsOptions.ts maps the menu's
-// options onto these fields: each option a preset sets has one choice per tier). `?quality` picks
-// the tier at load; without it the app loads the player's stored choice, else a first visit's GPU
-// timing's (app/QualityDetect.ts), else the reference, ultra. The tiers differ only in runtime
-// settings, so the settings menu changes the tier on a running page (app/GraphicsControl.ts); the
-// load's tier stays what was built (its load-time settings, which every tier shares). The debug
-// GUI's tier control and a first visit's measurement still reload.
+// options onto these fields). `?quality` picks the tier at load; without it the app loads the
+// player's stored choice, else a first visit's GPU timing's (app/QualityDetect.ts), else the
+// reference, ultra. The tiers differ only in runtime settings, so the settings menu changes the
+// tier on a running page (app/GraphicsControl.ts); the load's tier stays what was built (its
+// load-time settings, which every tier shares). The debug GUI's tier control and a first visit's
+// measurement still reload.
 //
 // Ultra is the reference image and the top preset: native resolution and every setting at its most
 // (the lens's tastes, which no preset sets, at their defaults). Every trade-off of image quality
@@ -48,28 +48,13 @@
 //   as `RUNTIME_PARTS` declares and the stage that builds the part registers (QualityParts.ts),
 //   or read by the frame (`RUNTIME_READ`); debug code can override them
 //   (`s.applyQuality( { ... } )`) to time one at a time.
-// Load-time settings reach their modules as `water` (Water.ts; its `fftAnisotropy` goes to OceanFFT's
-// fields; its `mirrorScale` and `mirrorContent` are runtime ones), `post` (`PostOptions` for `new Pipeline`; its
-// `hazeGrid` is a runtime one), `aa` (the anti-aliasing mode, post/Antialiasing.ts, which also
-// chooses the tier, since the vegetation's modules read the mode as they load), `taa` (the temporal
-// modes' settings, fsr3/Fsr3Upscaler.ts) and `render` (RenderScale.ts; its `dynamic` rule's rows, upscale and pin are runtime
-// ones); every tier holds the same values of them (tools/render/verify-graphics-options.mjs). Runtime ones: the cloud view
-// (`Sky.setCloudView`), the clouds' `setDome`, `setMarch` and `setShadowRefresh`,
-// `Sky.setEnvironmentCadence`, the environment's source (`Sky.setEnvironmentSource`), the sky bake
-// interval, the refracted sun's interval and `angleGate`, the rain's drop count and shading
-// (`setRainShading`), the sun's shadow map's size, its filter's disk and the plants' pose in it, the size of the map of what moves, which screen-space shades run (the ambient
-// occlusion, the meadow's shadows and the contact shadows), the surfaces' anisotropic filtering, the
-// haze's grid's width and height, the lens effects (`Pipeline.setEffects`), the frame rate
-// (FramePacer). A module's own defaults are its construction's start (most of them high's): every
-// page applies its tier's values before it draws.
-// `?tier.<setting>=<value>` overrides one setting for an A/B.
+// Every tier holds the same values of the load-time ones
+// (tools/render/verify-graphics-options.mjs), and each field below says who reads or applies it. A
+// module's own defaults are its construction's start (most of them high's): every page applies its
+// tier's values before it draws. `?tier.<setting>=<value>` overrides one setting for an A/B.
 //
-// The table is the render pipeline's part of the quality. A layer above declares its own part
-// beside its code in the same form (a table per tier, its runtime parts, its options:
-// GraphicsOptions.ts `QualityLayer`), as it declares its URL options (Settings.ts), and the app
-// merges the parts (GraphicsOptions.ts `createGraphics`), refusing a name two layers declare. The
-// generic pieces every layer's table uses are here: `QualityTable`, `RuntimeParts` and `profileOf`,
-// which reads a layer's row with the `tier.*` overrides of its own fields.
+// The table is the render pipeline's part of the quality. A layer above declares its own in the
+// same form, and the app merges them (GraphicsOptions.ts `QualityLayer`).
 //
 // This module imports types only, so the CPU-only tools can read the table under plain node.
 import type { WaterQuality } from './ocean/Water.ts';
@@ -81,7 +66,6 @@ import { DEFAULT_QUALITY, isQualityTier, type QualityTier } from './QualityTiers
 export { ACTIVE_QUALITY, DEFAULT_QUALITY, PARKED_QUALITY, QUALITY_TIERS, isParkedQuality, isQualityTier } from './QualityTiers.ts';
 export type { QualityTier } from './QualityTiers.ts';
 
-/** How the scene's render scale (its pixel ratio relative to CSS pixels) is chosen. */
 export type RenderScaleRule =
 	// a fixed budget of rendered pixels (the scale follows the window's size)
 	| { budget: number }
@@ -131,9 +115,9 @@ export interface TemporalSettings {
 	gtJitters: number;
 }
 
-// Each setting names who reads it. A new setting of the render pipeline's is a new field here, and a
-// registered definition (a plant kind, a light source, a pass of the frame) names the field of its
-// layer's table that governs its cost, or that it has none (Extensions.ts `cost`).
+// Each setting names who reads it. A new setting of the render pipeline's is a new field here, and
+// a registered definition names the field of its layer's table that governs its cost (Extensions.ts
+// `cost`).
 export interface QualityProfile {
 
 	// ---- load
@@ -267,17 +251,13 @@ export interface QualityProfile {
 	// the samples along each ray through a campfire's box
 	// applied to: fire/Campfires.ts `setSteps`
 	campfireSteps: number;
-	// the lens's effects: the bloom, the sun's and the moon's flare (which shows only through the
-	// bloom) and the vignette; the depth of field and the motion blur (0 off, 1 on, 2 high), the film
-	// grain (0 off to 3 high) and the chromatic aberration (post/LensEffects.ts `LENS`), off on every
-	// tier (the player's tastes)
-	// applied to: post/Pipeline.ts `setEffects`
+	// the lens's effects (`LensSettings`; the flare shows only through the bloom) applied to:
+	// post/Pipeline.ts `setEffects`
 	effects: LensSettings;
 
 }
 
-/** A layer's quality table: its profile's row per tier (the render pipeline's `QUALITY`; a layer
- * above declares its own beside its code, GraphicsOptions.ts `QualityLayer`). */
+/** A layer's profile per tier. */
 export type QualityTable<P> = Readonly<Record<QualityTier, Readonly<P>>>;
 
 /** A layer's runtime parts: each part of the scene that applies runtime settings, by name, with the
@@ -285,7 +265,7 @@ export type QualityTable<P> = Readonly<Record<QualityTier, Readonly<P>>>;
  * registers its function (QualityParts.ts). */
 export type RuntimeParts = Readonly<Record<string, readonly string[]>>;
 
-/** The render pipeline's runtime parts, in the order they apply. */
+/** In the order they apply. */
 export const RUNTIME_PARTS = {
 	sky: [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows', 'environmentEvery', 'environmentSource' ],
 	rainDrops: [ 'rainDrops' ],
@@ -310,19 +290,20 @@ export const RUNTIME_PARTS = {
 	temporalRest: [ 'taa.restSequence' ],
 } as const satisfies RuntimeParts;
 
-/** The render pipeline's runtime settings no part applies, and who reads them: the frame each frame
- * (`frame`: the sky's bake interval), the frame's sizing (`sizing`: assemble/SceneFrame.ts
- * `setResolution`) and the pacer (`pacer`: its `setRate` and `setDivisor`). */
+/**
+ * The render pipeline's runtime settings no part applies, and who reads them: `sizing` is
+ * assemble/SceneFrame.ts `setResolution`.
+ */
 export const RUNTIME_READ: Readonly<Record<string, 'frame' | 'sizing' | 'pacer'>> = {
 	skyUpdateInterval: 'frame',
 	'render.dynamic.rows': 'sizing', 'render.dynamic.upscale': 'sizing', 'render.dynamic.pinned': 'sizing',
 	frameRate: 'pacer', frameDivisor: 'pacer',
 };
 
-/** The lens's effects (QualityProfile `effects`): the bloom, the flare and the vignette, on or off;
- * the depth of field and the motion blur (0 off, 1 on, 2 high), the film grain (0 off, 1 low, 2
- * medium, 3 high) and the chromatic aberration, whose values per level are post/LensEffects.ts
- * `LENS`. */
+/**
+ * Levels, from 0, off: the depth of field and the motion blur's 1 on, 2 high, the film grain's 1
+ * low, 2 medium, 3 high. Their values are post/LensEffects.ts `LENS`.
+ */
 export interface LensSettings {
 	bloom: boolean; flare: boolean; vignette: boolean;
 	depthOfField: 0 | 1 | 2; motionBlur: 0 | 1 | 2; filmGrain: 0 | 1 | 2 | 3; chromaticAberration: boolean;
@@ -383,7 +364,6 @@ export const QUALITY: QualityTable<QualityProfile> = {
 	high: {
 		aa: 'taa',
 		taa: { ...TAA },
-		// the upscalers' quality ratio: 1440p at 4K output
 		render: { dynamic: { max: 2, floorShare: 0.75, step: 0.05, rows: 0, upscale: 1.5, pinned: false } },
 		water: { mirrorScale: 0.5, mirrorContent: 'scene', stormFoam: 'full', fftAnisotropy: 4 },
 		post: { hazeGrid: { width: 160, height: 90, depth: 64 } },
@@ -514,14 +494,15 @@ export function loadTier(): QualityTier {
 
 }
 
-/** A layer's profile at a tier with `tier.<setting path>=<value>` overrides over it, for A/B
+/**
+ * A layer's profile at a tier with `tier.<setting path>=<value>` overrides over it, for A/B
  * captures of one setting (`tier.post.hazeGrid.width=128`, `tier.water.mirrorScale=0.75`) and for
- * the player's graphics options (GraphicsOptions.ts, which the app installs as these options),
- * applied in order, so a later one wins. An override whose first name is not a field of this table
- * is another layer's and is skipped (the entry checks that each names some layer's field:
- * GraphicsOptions.ts `unknownOverrides`); one that names a field of this table must name an
- * existing setting under it. Numbers, booleans and comma lists are parsed, and a value that opens
- * with `{` or `[` is JSON that replaces the whole setting (`tier.cloudView={"render":0.5}`). */
+ * the player's graphics options, applied in order, so a later one wins. An override whose first
+ * name is not a field of this table is another layer's and is skipped (GraphicsOptions.ts
+ * `unknownOverrides` checks those); one that names a field of this table must name an existing
+ * setting under it. Numbers, booleans and comma lists are parsed, and a value that opens with `{`
+ * or `[` is JSON that replaces the whole setting (`tier.cloudView={"render":0.5}`).
+ */
 export function profileOf<P extends object>( table: QualityTable<P>, tier: QualityTier, overrides: ReadonlyArray<readonly [ string, string ]> ): P {
 
 	// a JSON copy, not structuredClone: that keeps the table's shared objects shared (the tiers'
@@ -544,8 +525,6 @@ export function profileOf<P extends object>( table: QualityTable<P>, tier: Quali
 
 }
 
-/** The render pipeline's profile at a tier, with the installed `tier.*` options over it (or
- * `overrides`): `profileOf` on its table. */
 export function qualityProfile( tier: QualityTier, overrides: ReadonlyArray<readonly [ string, string ]> = settings.prefixed( 'tier.' ) ): QualityProfile {
 
 	return profileOf( QUALITY, tier, overrides );

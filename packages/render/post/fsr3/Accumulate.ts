@@ -19,9 +19,9 @@ import type { Fsr3ShaderOptions } from './Host.ts';
 
 // FSR 3's accumulation: the history reprojected, clipped and blended with this frame's colour.
 //
-// The accumulation: reprojects the history, updates the locks (thin-feature protection), weighs
-// the history against this frame's upsampled colour, clips the history to the rectification box
-// and blends, storing colour and lock for the next frame (and the output when RCAS is off).
+// It reprojects the history, updates the locks (thin-feature protection), weighs the history
+// against this frame's upsampled colour, clips the history to the rectification box and blends,
+// storing colour and lock for the next frame (and the output when RCAS is off).
 //
 // Upstream's HDR branches (FFX_FSR3UPSCALER_OPTION_HDR_COLOR_INPUT) are complete: the upsampled and
 // history colours go YCoCg -> RGB -> Tonemap -> YCoCg before the blend and the result through

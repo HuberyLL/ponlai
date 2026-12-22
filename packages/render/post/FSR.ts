@@ -20,27 +20,25 @@ type V4 = THREE.Node<'vec4'>;
 
 // FSR 1 for the frame graph's upscale: EASU as its own pass and RCAS in the canvas pass.
 //
-// FSR 1 for the frame graph's upscale, split differently from three's FSR1Node: EASU (edge-adaptive
-// upsampling) runs as its own pass (the graph's `easu`) into a canvas-sized texture the graph owns,
-// and RCAS (contrast-adaptive sharpening) is a function the canvas pass calls before it adds the
-// dither, so the canvas no longer takes a second full-size pass and target between the two (the
-// temporal modes' canvas pass calls the same `rcas` on the resolved image). EASU
-// fetches its 12-texel cross as four 2x2 gathers per channel where the input is filterable (AMD's
-// own layout), and with single texel loads otherwise; either way the taps and the maths are
-// three's, and only the alpha channel, which the frame never uses, is dropped.
+// It is split differently from three's FSR1Node: EASU (edge-adaptive upsampling) runs as its own
+// pass (the graph's `easu`) into a canvas-sized texture the graph owns, and RCAS (contrast-adaptive
+// sharpening) is a function the canvas pass calls before it adds the dither, so the canvas takes no
+// second full-size pass and target between the two. EASU fetches its 12-texel cross as four 2x2
+// gathers per channel where the input is filterable (AMD's own layout), and with single texel loads
+// otherwise; either way the taps and the maths are three's, and only the alpha channel, which the
+// frame never uses, is dropped.
 export class FSR {
 
-	/** EASU's full-screen pass: the frame graph draws it into `output`. */
 	readonly quad: THREE.QuadMesh;
-	// the upscaled image, before sharpening (the canvas's size; the frame graph owns and sizes it)
+	// the upscaled image, before sharpening
 	private readonly output: THREE.Texture;
-	// the render's size (the input's) and the canvas's (the frame graph's extents)
 	private readonly inputSize: THREE.UniformNode<'vec2', THREE.Vector2>;
 	private readonly outputSize: THREE.UniformNode<'vec2', THREE.Vector2>;
 
-	/** `input` holds display values at the render's size; `gather` reads it with textureGather
-	 * (it must then be filterable). EASU draws into `output`, a texture of the canvas's size on
-	 * `graph`, which also gives both sizes. */
+	/**
+	 * `input` holds display values at the render's size; `gather` reads it with textureGather (it
+	 * must then be filterable). `output` is a texture of the canvas's size on `graph`.
+	 */
 	constructor( input: THREE.Texture, output: THREE.Texture, gather: boolean, graph: GraphResources ) {
 
 		this.output = output;
@@ -227,8 +225,10 @@ export class FSR {
 
 }
 
-/** The player's sharpening over each mode's own (Quality.ts `sharpening`, RenderStages.ts
- * `createLight`'s `sharpening` part): times RCAS's weight, held to its strongest (1). */
+/**
+ * The player's sharpening (Quality.ts `sharpening`): times RCAS's weight, held to its strongest
+ * (1).
+ */
 export const sharpenScale = /*@__PURE__*/ uniform( 1 );
 
 export function setSharpening( scale: number ): void {
@@ -237,15 +237,15 @@ export function setSharpening( scale: number ): void {
 
 }
 
-/** RCAS (contrast-adaptive sharpening) at the pixel being drawn, from `tap( dx, dy )`: the input
- * (display values, rgb) at that offset in pixels, clamped at the frame's edge by the caller. The
- * upscale's canvas pass runs it on EASU's image, the temporal modes' canvas pass on the resolved
- * one. `sharpness` in stops: 0 the strongest, 2 none. Call it inside a `Fn`.
+/**
+ * RCAS (contrast-adaptive sharpening) at the pixel being drawn, from `tap( dx, dy )`: the input
+ * (display values, rgb) at that offset in pixels, clamped at the frame's edge by the caller.
+ * `sharpness` as `FSR.rcas`'s. Call it inside a `Fn`.
  *
- * RCAS limits the lobe so that nothing passes 0 or 1. An HDR load's values pass 1 (`hdr`, built only
- * there: post/HdrOutput.ts), so its upper limit is the larger of 1 and the cross's largest value,
- * as if the cross were scaled to 1: a highlight past SDR white is sharpened as SDR sharpens white,
- * which is to say not, and never rings. */
+ * RCAS limits the lobe so that nothing passes 0 or 1. An HDR load's values pass 1 (`hdr`, built
+ * only there: post/HdrOutput.ts), so its upper limit is the larger of 1 and the cross's largest
+ * value: a highlight past SDR white is not sharpened, as SDR's white is not, and never rings.
+ */
 export function rcas( tap: ( dx: number, dy: number ) => V4, sharpness: F, hdr = false ): V3 {
 
 	const e = tap( 0, 0 );
@@ -264,7 +264,6 @@ export function rcas( tap: ( dx: number, dy: number ) => V4, sharpness: F, hdr =
 	const hitMax = top ? vec3( top ).sub( max( mx4, e.rgb ) ).div( min( mn4.sub( top ).mul( 4.0 ), vec3( - 1e-4 ) ) ).toConst() : vec3( 1.0 ).sub( max( mx4, e.rgb ) ).div( mn4.mul( 4.0 ).sub( 4.0 ) ).toConst();
 	const lobeRGB = max( hitMin.negate(), hitMax ).toConst();
 	const lobe = max( RCAS_LIMIT.negate(), min( max( lobeRGB.r, max( lobeRGB.g, lobeRGB.b ) ), float( 0.0 ) ) ).mul( con ).toConst();
-	// the cross and the centre, blended
 	return b.rgb.add( d.rgb ).add( f.rgb ).add( h.rgb ).mul( lobe ).add( e.rgb ).div( lobe.mul( 4.0 ).add( 1.0 ) );
 
 }

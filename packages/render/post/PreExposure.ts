@@ -8,31 +8,29 @@ type V3 = THREE.Node<'vec3'>;
 
 // Pre-exposure: one scale on the half-float targets that keeps their values in range.
 //
-// Pre-exposure: every writer of the scene's half-float colour (`sceneColor`, and so `hdr`) and of
-// the metering illuminance (`meterLight`) multiplies its value by 2^P, one uniform for the whole
-// frame, so what the targets hold sits in half float's range whatever the light. Scene units (what
-// the lighting computes, SCENE_RADIANCE_SCALE) span about 2^-19 to 2^12 between a clear night's
-// shade and noon's glints; half float keeps 2^-14 to 65504 at full precision. Unscaled, 62 % of a
-// clear night's non-sky hdr pixels in the island view (45 % in the horizon view) and 2.3 % of its
-// meterLight were subnormal, and stored a little dark: pre-exposed, the night's and the dusk's
-// images come out up to about 0.8 of an 8-bit level brighter (0.3 to 0.6 over the frame), noon's
-// unchanged but for a few pixels.
+// Every writer of the scene's half-float colour (`sceneColor`, and so `hdr`) and of the metering
+// illuminance (`meterLight`) multiplies its value by 2^P, one uniform for the whole frame. Scene
+// units (what the lighting computes, SCENE_RADIANCE_SCALE) span about 2^-19 to 2^12 between a clear
+// night's shade and noon's glints; half float keeps 2^-14 to 65504 at full precision. Unscaled, 62
+// % of a clear night's non-sky hdr pixels in the island view (45 % in the horizon view) and 2.3 %
+// of its meterLight were subnormal, and stored a little dark: up to about 0.8 of an 8-bit level in
+// the night's and the dusk's images (0.3 to 0.6 over the frame).
+//
 // - P = round( EV ) - PRE_EXPOSURE_BIAS, clamped to PRE_EXPOSURE_RANGE, from the exposure EV of the
 //   last frame read back (Exposure.ts: EV is log2 of the factor that brings scene radiance to the
 //   exposed image). Raw = scene x 2^P = exposed x 2^( P - EV ), so the exposed image's mid-grey
 //   (about 0.18) is stored near 2^-5.5 and its brightest glints (noon's sun on the sea, about 2^17
-//   exposed) near 2^14, both well inside the range: at the bias of 3 a clear night's darkest non-sky
-//   value is stored about 3.5 stops above 2^-14 (7 in meterLight) and noon's brightest about 2.5
-//   stops below 65504. With no bias (P = EV, the exposed image itself) those glints overflowed.
+//   exposed) near 2^14: at the bias of 3 a clear night's darkest non-sky value is stored about 3.5
+//   stops above 2^-14 (7 in meterLight) and noon's brightest about 2.5 stops below 65504. With no
+//   bias (P = EV, the exposed image itself) those glints overflowed.
 // - Whole stops, not the exact EV: a power of two scales a half float exactly (only the exponent
-//   changes), so wherever no value under- or overflowed the image is bit for bit what it was
-//   unscaled, and every reader that divides P back out gets the same value it got before. An exact
-//   EV would round every stored value differently each frame and make each frame's image depend on
-//   the exposure's path. No hysteresis either: P is a function of the EV read back, so a paused page
-//   (whose exposure snaps to its target) reaches the same P whatever came before.
-// - The previous frame's: the exposure is computed on the GPU after the scene, so P comes from a
-//   readback (Pipeline.ts, one in flight, a frame or two late). The scale only has to keep values in
-//   range, so a P a few frames old is harmless; P moves when the EV crosses a half stop.
+//   changes), so wherever no value under- or overflowed the image is bit for bit the unscaled one.
+//   An exact EV would round every stored value differently each frame and make each frame's image
+//   depend on the exposure's path. No hysteresis either: P is a function of the EV read back, so a
+//   paused page (whose exposure snaps to its target) reaches the same P whatever came before.
+// - The exposure is computed on the GPU after the scene, so P comes from a readback (Pipeline.ts,
+//   one in flight, a frame or two late). The scale only has to keep values in range, so a P a few
+//   frames old is harmless.
 // - A scene event that cuts (but a loop restart or the page shown again, which keep the scene)
 //   resets P to the fresh load's, 0: a scene jump then takes the path of a fresh load. A new P bumps
 //   the rest's epoch (TemporalRest.ts), not counted as a change of the scene (the haze's rest holds
@@ -42,74 +40,66 @@ type V3 = THREE.Node<'vec3'>;
 //   for, read from a frame of the settled view: one drawn at least the tier's settle frames
 //   (`restSettle`, Settled.ts) into a run of frames that share the view (`viewFrame`: the rest's
 //   key without the pre-exposure's own epoch bumps) while the page waited for nothing but the
-//   pre-exposure (`quiet`: stable, nothing else in assemble/SceneFrame.ts's `pending`, no pipeline compiling). Any
-//   other reading still sets P but never ends `pending`, and a new key or a frame that is not quiet
-//   makes it pending again at once, cut or not (a retune, a camera moved on a paused page): the
-//   readings still in flight are of the earlier frames. A readback can lag many frames (more on a
-//   shared GPU), and readings come one at a time, so the reading that ends `pending` may be of a
-//   frame drawn long before. Two kinds of frame drawn before the view settled ask for a slightly
-//   other EV than the settled view: a frame of an earlier view and a frame of this view drawn
-//   while what settles without changing the key still moved (the haze's shadow while its rest
-//   averages its sequence, which holds the settled signal itself; the clouds' view until its second
-//   still frame). Where the settled view's EV lay near a half stop, such a reading ended `pending`
-//   with the other P; the settled signal then held after its settle frames while no reading of a
-//   settled frame had come back yet, and the reading that came back next changed P under a page
-//   already reported settled: two runs of one view caught different P (the metering a sample apart,
-//   the EV in its last digits), or the frame of the change. A frame of the settled view is the
-//   frame the page draws from then on, so under aa=off every later reading asks for the
-//   P that ended `pending`, and P does not change under a settled page.
+//   pre-exposure (`quiet`: stable, nothing else in assemble/SceneFrame.ts's `pending`, no pipeline
+//   compiling). Any other reading still sets P but never ends `pending`, and a new key or a frame
+//   that is not quiet makes it pending again at once, cut or not (a retune, a camera moved on a
+//   paused page): the readings still in flight are of the earlier frames, and can lag many frames
+//   (more on a shared GPU). Two kinds of frame drawn before the view settled ask for a slightly
+//   other EV than the settled view: a frame of an earlier view and a frame of this view drawn while
+//   what settles without changing the key still moved (the haze's shadow while its rest averages
+//   its sequence; the clouds' view until its second still frame). Where the settled view's EV lies
+//   near a half stop, such a reading would end `pending` with the other P, and the next one would
+//   change P under a page already reported settled: two runs of one view caught different P. A
+//   frame of the settled view is the frame the page draws from then on, so under aa=off every later
+//   reading asks for the P that ended `pending`.
 // - Under the temporal modes the meter reads the jittered image before the resolve, so the EV of a
-//   running rest's frames (its settle frames at the running sequence's jitter, then its sequence's
-//   jitters: TemporalRest.ts) moves a little from frame to frame, a few thousandths of a stop in the
-//   views measured. The frame that completes the rest and the frames that hold it are drawn at the
-//   sequence's last jitter, so their EV is a function of the view, and their readings set P as above.
-//   A reading of a running rest's frame (the ticket's `jittered`) never ends `pending`, and moves P
-//   only where the EV lies more than REST_JITTER_MARGIN past the half stop between the P asked for
-//   and a neighbour: far enough that no jitter put it there, so P still follows a cut or a new view
-//   at once. Nearer, a jitter on the other side of the half stop moved P, the epoch bump restarted
-//   the rest, a jitter on the first side moved it back, and where the view's EV lay on a half stop
-//   (the horizon view at a fair noon, 0.003 stop under it) the rest never completed. Now a view
-//   whose held EV asks for the other P takes one more rest, drawn at that P throughout.
-// - The settled P is then a function of the view as long as the EV a frame meters does not depend
-//   on the P it was drawn at. It does only at half float's edges (a value that is subnormal or
-//   flushed to 0 at one P and not the other, the HALF_MAX clamp; the metering histograms' ends lie
-//   at those edges too, Metering.ts): the bias keeps every non-sky value of the views measured
-//   above off them at the neighbouring P too, and the sun's disc falls in the meter's top bin at
-//   any P. A view with values there would
-//   meter neighbouring P apart by those values alone, and an EV within that distance of a half stop
-//   then has no single P. At the subnormal edge a higher P keeps more of the dark values, meters
-//   brighter and asks for a lower P: the two P ask for each other, P alternates and the page never
+//   running rest's frames (TemporalRest.ts) moves a few thousandths of a stop from frame to frame
+//   in the views measured. The frame that completes the rest and the frames that hold it are drawn
+//   at the sequence's last jitter, so their EV is a function of the view, and their readings set P
+//   as above. A reading of a running rest's frame (the ticket's `jittered`) never ends `pending`,
+//   and moves P only where the EV lies more than REST_JITTER_MARGIN past the half stop between the
+//   P asked for and a neighbour: far enough that no jitter put it there, so P still follows a cut
+//   or a new view at once. Without the margin a jitter on the other side of the half stop moved P,
+//   the epoch bump restarted the rest, a jitter on the first side moved it back, and where the
+//   view's EV lay on a half stop (the horizon view at a fair noon, 0.003 stop under it) the rest
+//   never completed. A view whose held EV asks for the other P takes one more rest, drawn at that P
+//   throughout.
+// - The settled P is a function of the view as long as the EV a frame meters does not depend on the
+//   P it was drawn at. It does only at half float's edges (a value that is subnormal or flushed to
+//   0 at one P and not the other, the HALF_MAX clamp; the metering histograms' ends lie at those
+//   edges too, Metering.ts): the bias keeps every non-sky value of the views measured above off
+//   them at the neighbouring P too, and the sun's disc falls in the meter's top bin at any P. A
+//   view with values there would meter neighbouring P apart by those values alone, and an EV within
+//   that distance of a half stop then has no single P. At the subnormal edge a higher P keeps more
+//   of the dark values, meters brighter and asks for a lower P: P alternates and the page never
 //   settles. At the HALF_MAX clamp a higher P clips more of the bright values, meters darker and
 //   asks for a higher P: each P asks for itself, and the page settles on whichever it reached
 //   first.
 // - Without the settled signal's inputs (production builds) no frame counts as quiet: P follows the
 //   readings as above and `pending` stays true, which nothing reads there.
 // - Readers that work in scene units divide it out (`inverse`): the water's reads of the opaque
-//   image (Water.ts), the composite (Pipeline.ts: the haze and the rods' colour work in
-//   scene units, its output is scaled again), FSR 3's reactive generator (Fsr3Upscaler.ts), the
-//   haze's light volume (VolumetricHaze.ts `fogOver`), and the clouds' view, by the scale it was
-//   written at (Clouds.ts `sampleView`: the clouds update before `beginFrame`, so a frame whose P
-//   changes draws them at the last frame's). The metering histograms instead bin the values as
-//   stored, so their range follows P as the stored values do, and the meter takes P back out of
-//   their means in stops (`log2Scale`, Metering.ts): with a range fixed in scene units, a dark
-//   twilight's values fell under its floor while the targets still held them at full precision. The
-//   display chain's exposure is relative, 2^( EV - P ), so the bloom, the local tone and the grade
-//   see the exposed image they saw before; FSR 3 takes 2^P as its pre-exposure (its history follows
-//   a new P by the ratio).
+//   image (Water.ts), the composite (Pipeline.ts: its output is scaled again), FSR 3's reactive
+//   generator (Fsr3Upscaler.ts), the haze's light volume (VolumetricHaze.ts `fogOver`), and the
+//   clouds' view, by the scale it was written at (Clouds.ts `sampleView`: the clouds update before
+//   `beginFrame`, so a frame whose P changes draws them at the last frame's). The metering
+//   histograms instead bin the values as stored, and the meter takes P back out of their means in
+//   stops (`log2Scale`, Metering.ts): with a range fixed in scene units, a dark twilight's values
+//   fell under its floor while the targets still held them at full precision. The display chain's
+//   exposure is relative, 2^( EV - P ); FSR 3 takes 2^P as its pre-exposure (its history follows a
+//   new P by the ratio).
 // - The writers: the scene passes' MRTs (Motion.ts `sceneMRT`, `overlayMRT`), a fragmentNode's
 //   `outputStruct` and a lit material's `meterOutput` (Motion.ts), the composite and what the post
-//   chain adds in hdr's units (the sun's flare, the rain veil: Pipeline.ts), the clouds' view kernels (Clouds.ts: its traces,
-//   range boxes and history, whose history follows a new P by the ratio), the haze's light kernel
+//   chain adds in hdr's units (the sun's flare, the rain veil: Pipeline.ts), the clouds' view
+//   kernels (Clouds.ts, whose history follows a new P by the ratio), the haze's light kernel
 //   (VolumetricHaze.ts). Each also holds its value at or below half float's largest (`preExposed`),
 //   so the sun's disc stays finite.
 
-/** Stops below the exposure the scene is stored at (see the header). */
+/** Stops below the exposure the scene is stored at. */
 export const PRE_EXPOSURE_BIAS = 3;
 /** The stops P may take, a guard against a broken reading. The darkest scene asks for 18: a clear
  * evening's island view with the sun near -7 degrees, before the night's layers come in. Clamped at
  * 16 there, its darkest values went subnormal and a few thousand pixels came out a level dark. */
 export const PRE_EXPOSURE_RANGE = [ - 8, 22 ] as const;
-/** Half float's largest value: what a pre-exposed writer stores at most. */
 export const HALF_MAX = 65504;
 
 /** What a writer at a power of two of its own stores at most (the sky's bakes and the clouds'
@@ -126,17 +116,19 @@ const STORE_LEVEL = 10;
  * the moon's reaches them, the afterglow by then faded a few stops more. */
 const STORE_STOPS_DARK = 18, STORE_STOPS_MAX = 20;
 
-/** The power of two (stops) a store of the sky's bakes or the clouds' panorama holds its radiance
- * at (sky/SkyTrack.ts trackClouds), for `light`, the luminance of the light the clouds take (the sun's above
- * their tops while it lights them, and their moonlight with its gains), `moonShare`, the moon's
- * share of it, and `night`, where that store's range sits best under the moon (stops over the
- * light: look/SkyLook.ts `storeNight`, from the weather's clouds). By day the light itself is stored near
- * 2^STORE_LEVEL, which keeps the brightest a day holds (a cloudy noon's cumulus) under 2^13; under
- * the moon the store's range is centred in what a night must keep, by the moon's share between the
- * two. Over the kept weathers and every hour a store's brightest then stays under 2^13 and its
- * first percentile over 2^-8, and at night (the fronts between the kept skies' nights too),
- * pressed 12 stops darker, over 2^-13, a stop over half float's 2^-14. A function of the scene's state alone: never of the exposure, or of what a store
- * held before. */
+/**
+ * The power of two (stops) a store of the sky's bakes or the clouds' panorama holds its radiance at
+ * (sky/SkyTrack.ts trackClouds), for `light`, the luminance of the light the clouds take (the sun's
+ * above their tops while it lights them, and their moonlight with its gains), `moonShare`, the
+ * moon's share of it, and `night`, where that store's range sits best under the moon (stops over
+ * the light: look/SkyLook.ts `storeNight`, from the weather's clouds). By day the light itself is
+ * stored near 2^STORE_LEVEL, which keeps the brightest a day holds (a cloudy noon's cumulus) under
+ * 2^13; under the moon the store's range is centred in what a night must keep, by the moon's share
+ * between the two. Over the kept weathers and every hour a store's brightest then stays under 2^13
+ * and its first percentile over 2^-8, and at night (the fronts between the kept skies' nights too),
+ * pressed 12 stops darker, over 2^-13, a stop over half float's 2^-14. It must be a function of the
+ * scene's state alone, never of the exposure, or of what a store held before.
+ */
 export function storeStops( light: number, moonShare: number, night: number ): number {
 
 	if ( ! ( light > 0 ) ) return STORE_STOPS_DARK;
@@ -145,13 +137,15 @@ export function storeStops( light: number, moonShare: number, night: number ): n
 
 }
 
-/** A debug press of the stored skies (debug/Tune.ts `post.store.press`, in stops, 0 by default):
- * the sky's bakes, the clouds' panorama and view and the haze's light volume store their radiance
- * times `store` (2^-press) and their readers multiply by `read` (2^press), so the page draws the
- * image it drew while those buffers hold values as many stops darker: how a darker night would sit
- * in half float. Negative, they hold values that many stops brighter: a frame that comes out the
- * same at -2, 0 and +2 holds nothing at half float's edges. A load-time value (`?tune=`), so
- * every bake and history starts pressed. At 0 both are 1 and change nothing. */
+/**
+ * A debug press of the stored skies (debug/Tune.ts `post.store.press`, in stops, 0 by default): the
+ * sky's bakes, the clouds' panorama and view and the haze's light volume store their radiance times
+ * `store` (2^-press) and their readers multiply by `read` (2^press), so the page draws the image it
+ * drew while those buffers hold values as many stops darker: how a darker night would sit in half
+ * float. Negative, they hold values that many stops brighter: a frame that comes out the same at
+ * -2, 0 and +2 holds nothing at half float's edges. A load-time value (`?tune=`), so every bake and
+ * history starts pressed.
+ */
 export const storePress = { store: uniform( 1 ), read: uniform( 1 ) };
 tuneApply( 'post.store.press', 0, { min: - 8, max: 16, load: true }, ( stops ) => {
 
@@ -160,7 +154,6 @@ tuneApply( 'post.store.press', 0, { min: - 8, max: 16, load: true }, ( stops ) =
 
 } );
 
-/** P for an exposure of `ev` stops. */
 export function preExposureStops( ev: number ): number {
 
 	if ( ! Number.isFinite( ev ) ) return 0;
@@ -168,15 +161,19 @@ export function preExposureStops( ev: number ): number {
 
 }
 
-/** How far (stops) past the half stop between the P now asked for and a neighbour a reading of a
+/**
+ * How far (stops) past the half stop between the P now asked for and a neighbour a reading of a
  * running rest's frame must lie to move P: a metering bin, far over the EV's wobble between the
- * rest's jitters (see the header). */
+ * rest's jitters.
+ */
 export const REST_JITTER_MARGIN = 0.25;
 
 interface PreExposureTicket { stops: number; generation: number; view: number; still: number; jittered: boolean }
 
-/** What main.ts lists in the settled signal's `pending` while the pre-exposure waits (Settled.ts
- * leaves it out of the quiet a reading must be taken in). */
+/**
+ * What the settled signal's `pending` lists while the pre-exposure waits (Settled.ts leaves it out
+ * of the quiet a reading must be taken in).
+ */
 export const PRE_EXPOSURE_PENDING = 'pre-exposure';
 
 class PreExposure {
@@ -186,17 +183,15 @@ class PreExposure {
 	readonly inverse = uniform( 1 );
 	/** P itself, log2 of `scale`, for the frame being rendered: for readers that work in stops. */
 	readonly log2Scale = uniform( 0 );
-	/** P of the frame being rendered. */
 	stops = 0;
 	/** The P the last reading asks for, applied at the next frame's start. */
 	private next = 0;
 	// readings taken before the last reset are dropped
 	private generation = 0;
-	// whether the last reading's frame used the P its own exposure asks for, and was a frame of the
-	// settled view now drawn
+	// whether the last reading was of the settled view now drawn, at the P its own exposure asks
+	// for
 	private fixed = false;
-	// counts the changes of what a frame draws from and the frames that were not quiet (`viewFrame`),
-	// the last frame's key, the quiet frames of the view so far and the frames that settle it
+	// counts the changes of what a frame draws from and the frames that were not quiet
 	private view = 0;
 	private readonly viewKey: number[] = [];
 	private still = 0;
@@ -208,7 +203,7 @@ class PreExposure {
 	/** The EV of the last reading applied (diagnostics). */
 	ev = NaN;
 
-	/** Back to the fresh load's P (a scene event that cuts: PipelineDisplay.ts listens). */
+	/** Back to the fresh load's P (on a scene event that cuts). */
 	reset(): void {
 
 		this.next = 0;
@@ -217,8 +212,10 @@ class PreExposure {
 
 	}
 
-	/** At the frame's start, before anything reads the rest's epoch: applies the P the last reading
-	 * asked for. */
+	/**
+	 * Applies the P the last reading asked for: at the frame's start, before anything reads the
+	 * rest's epoch.
+	 */
 	beginFrame(): void {
 
 		if ( this.next === this.stops ) return;
@@ -231,13 +228,12 @@ class PreExposure {
 
 	}
 
-	/** Every rendered frame, before its ticket: what it draws from (TemporalRest.ts `restKey`, with
+	/**
+	 * Every rendered frame, before its ticket: what it draws from (TemporalRest.ts `restKey`, with
 	 * the app's signature, its epoch without the pre-exposure's own bumps: `changes`), whether the
-	 * page waits for nothing but the pre-exposure (`quiet`: false without the settled signal's
-	 * inputs) and the frames a quiet view takes to settle (`settle`, the tier's `restSettle`). A new
-	 * key, or a frame that is not quiet, makes the pre-exposure pending at once and leaves the
-	 * readings of earlier frames unable to end it; so does a frame drawn before the view's settle
-	 * frames. */
+	 * page waits for nothing but the pre-exposure (`quiet`) and the frames a quiet view takes to
+	 * settle (`settle`, the tier's `restSettle`).
+	 */
 	viewFrame( key: readonly number[], quiet: boolean, settle: number ): void {
 
 		this.settle = Math.max( 1, settle );
@@ -251,17 +247,17 @@ class PreExposure {
 		}
 		this.view ++;
 		this.still = quiet ? 1 : 0;
-		// (a confirmation was the earlier view's: the readings in flight may be of that view still)
+		// (the readings in flight may be of the earlier view still)
 		this.fixed = false;
 		this.viewKey.length = 0;
 		this.viewKey.push( ...key );
 
 	}
 
-	/** What a reading of this frame's exposure needs to be taken into account: its P, generation,
-	 * view and the quiet frames of the view so far, this one included, and whether the frame is one
-	 * of a running temporal rest drawn before its held jitter (`rest`: the resolver's, null under
-	 * aa=off). */
+	/**
+	 * What a reading of this frame's exposure needs to be taken into account (`rest`: the
+	 * resolver's, null under aa=off).
+	 */
 	ticket( rest: TemporalRest | null ): PreExposureTicket {
 
 		const jittered = rest !== null && rest.sequence > 0 && rest.frames > 0 && ! rest.converged;
@@ -278,8 +274,7 @@ class PreExposure {
 		const asked = preExposureStops( ev );
 		if ( ticket.jittered ) {
 
-			// a frame of a running rest: it moves P only by more than its jitter can, and never ends
-			// `pending` (the held frames' readings decide)
+			// the held frames' readings decide
 			if ( Math.abs( ev - ( this.next + PRE_EXPOSURE_BIAS ) ) > 0.5 + REST_JITTER_MARGIN ) this.next = asked;
 			this.fixed = false;
 			return;
@@ -306,7 +301,6 @@ class PreExposure {
 
 }
 
-/** The app's pre-exposure (see the header). */
 export const preExposure = new PreExposure();
 
 /** A scene-unit colour as a pre-exposed writer stores it. */

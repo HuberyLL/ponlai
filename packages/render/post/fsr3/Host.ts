@@ -22,21 +22,15 @@ import {
 
 // FSR 3's host side in plain TypeScript: flags, quality modes, jitter and per-frame constants.
 //
-// The FSR 3 upscaler's host side, in plain TypeScript (no three: `node` runs it by stripping types
-// for the host check against upstream): the context flags, the quality modes, the jitter, the
-// per-frame constants `fsr3upscalerDispatch` computes before its dispatches, the device-depth
-// parameters, the ping-pong parity, the clears and the dispatch grid. Every float is rounded to 32
-// bits after each operation (`Math.fround`), as upstream's floats are, so the constants match
-// upstream's to the last bit (measured against upstream's functions built natively: jitter phase
-// counts and offsets, device-depth factors, RCAS and SPD constants, quality-mode sizes, the half
-// conversion, all bit-identical).
+// It imports no three, so `node` runs it by stripping types for the host check against upstream.
+// Every float is rounded to 32 bits after each operation (`Math.fround`), as upstream's floats are,
+// so the constants match upstream's to the last bit (measured against upstream's functions built
+// natively: jitter phase counts and offsets, device-depth factors, RCAS and SPD constants,
+// quality-mode sizes, the half conversion, all bit-identical).
 //
 // `Fsr3UpscalerContext.dispatch` returns what the C++ schedules instead of scheduling it: the
 // constant buffers' values, the clear jobs in upstream's order and the passes with upstream's
-// workgroup counts. The integration copies the constants into `Bindings.ts`'s uniforms, runs the
-// clear kernels and the pass kernels of `Passes.ts` in that order, and dispatches each kernel
-// over the canvas's fixed grid; the kernels skip the workgroups and threads outside the counts
-// given here, which they read from the same constants.
+// workgroup counts. `Passes.ts` says how the integration runs them.
 //
 // Differences from upstream:
 // - The backend, resource registration, barriers, aliasing, shader-blob permutations,
@@ -153,7 +147,7 @@ export function getShaderOptions( permutationFlags: number ): Fsr3ShaderOptions 
 
 }
 
-/** A pass's options for a context (no FP16, no wave64; `useLut` see the header). */
+/** No FP16, no wave64; for `useLut` see the header. */
 export function getPassOptions( contextFlags: number, passId: number, useLut = false ): Fsr3ShaderOptions {
 
 	return getShaderOptions( getPipelinePermutationFlags( contextFlags, passId, false, false, useLut ) );
@@ -324,7 +318,7 @@ export interface FfxFsr3UpscalerGenerateReactiveDescription {
 	flags: number;
 }
 
-/** A clear job: `target` a resource identifier, the four values its texels take. */
+/** `target` is a resource identifier, `color` the four values its texels take. */
 export interface Fsr3ClearJob {
 	label: string;
 	target: number;

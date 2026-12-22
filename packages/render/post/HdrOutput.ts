@@ -5,9 +5,6 @@ type V3 = THREE.Node<'vec3'>;
 
 // The HDR output: highlights shown past SDR white on a display that can show them.
 //
-// A float canvas the display shows past SDR white, and the display chain's highlights extended
-// into it.
-//
 // `hdr=on` (a load setting: the canvas's format is chosen once, as the renderer is made; the game
 // sets it from the player's display settings on a display that reports a high dynamic range) makes
 // the canvas rgba16float with the browser's extended tone mapping (three's `outputType`, which
@@ -19,15 +16,14 @@ type V3 = THREE.Node<'vec3'>;
 // pipeline reads back the canvas's configuration (Pipeline.ts `hdr`), and such a load takes the
 // shoulder into SDR white with the paper white at 1, and offers no HDR in the menu.
 //
-// The display chain (PipelineDisplay.ts) builds its HDR grade only on such a load. An SDR load builds
-// the chain as it was but for the brightness calibration's branch, which a uniform keeps off, so an
-// SDR frame is the same to the byte. Under HDR:
+// The display chain (PipelineDisplay.ts) builds its HDR grade only on such a load. An SDR load
+// builds the chain as it was but for the brightness calibration's branch, which a uniform keeps
+// off. Under HDR:
 // - The tone curve (ToneCurve.ts) is the same below an exposed input of 1 (its value there is
-//   ToneCurve.ts ONE, two thirds of white): shadows and mid tones as SDR draws them. Over 1 it rises
-//   into the peak instead of the shoulder into white: y = y1 + ( P - y1 )( 1 - e^( -s ( x - 1 ) /
-//   ( P - y1 ) ) ), y1 and s the SDR curve's value and slope at 1, so the join has no kink, and P the
-//   peak in the curve's units (`gradedPeak`). It is the usual HDR display mapping: the SDR curve below
-//   a knee, an exponential shoulder over it.
+//   ToneCurve.ts ONE, two thirds of white): shadows and mid tones as SDR draws them. Over 1 it
+//   rises into the peak instead of the shoulder into white: y = y1 + ( P - y1 )( 1 - e^( -s ( x - 1
+//   ) / ( P - y1 ) ) ), y1 and s the SDR curve's value and slope at 1, so the join has no kink, and
+//   P the peak in the curve's units (`gradedPeak`).
 // - The grade's tables (GradeLut.ts) take values to 1: a colour over 1 is scaled down by its largest
 //   channel, graded and scaled back, so the grade's hue and saturation hold in the highlights. The
 //   peak is reached where the tables keep white at white; a grade that dims or tints white lowers
@@ -37,12 +33,11 @@ type V3 = THREE.Node<'vec3'>;
 //   white. The player's brightness bends the codes under 1 only. No dither: a float canvas has no
 //   8-bit steps. The upscale's sharpening (FSR.ts `rcas`) limits its lobe at the cross's largest
 //   value instead of 1.
-// - The peak and the paper white are the player's (Pipeline.ts `setHdr`), as multiples of SDR white,
-//   and act at once; the paper white is at most the peak.
+// - The peak and the paper white are the player's (Pipeline.ts `setHdr`), as multiples of SDR
+//   white; the paper white is at most the peak.
 // Under the test mode the canvas is SDR: tools' pages do not read the player's settings, so the
 // option is off unless the address names it.
 
-/** Whether this load draws to an HDR canvas (`hdr=on`). */
 export const HDR = settings.get( 'hdr' ) === 'on';
 
 /** The sRGB EOTF, extended over 1 (codes are non-negative here). */

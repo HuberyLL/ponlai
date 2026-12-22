@@ -5,33 +5,25 @@ import { onSceneDispose } from '../SceneDispose.ts';
 
 // The opaque scene's depth prepass, for the screen-space occlusion and the screen-space shadows.
 //
-// The opaque scene's depth prepass, for the screen-space ambient occlusion (post/GTAO.ts) and the
-// screen-space shadows over the whole scene (post/MeadowShadows.ts `SS_SHADOW`): the island's chunks,
-// the submerged stones, the sea floor, the bamboo's culms and the yunpeng drawn before the opaque
-// scene, at the occlusion's half resolution into a target of their own, so that both read the whole
-// scene's depth (theirs beside the vegetation's, VegetationPrepass.ts) before the materials that
-// take them are shaded. It is built with either (GTAO.ts `GTAO`: on every tier unless
-// `flags=gtao:false`; `SS_SHADOW`: unless `flags=ssShadow:false`), and drawn while either runs (the
-// tier's `ao` and `contactShadows`, on a running page too): otherwise nothing here is made.
+// The island's chunks, the submerged stones, the sea floor, the bamboo's culms and the yunpeng are
+// drawn before the opaque scene, at half resolution into a target of their own, so that
+// post/GTAO.ts and the shadows over the whole scene (post/MeadowShadows.ts `SS_SHADOW`) read the
+// whole scene's depth before the materials that take them are shaded. It is built with either and
+// drawn while either runs.
 //
 // - A copy draws with a material that shares its mesh's position node and side and writes the
 //   distance along the view (-z in view space; 0, the clear, where none drew) into a single-sampled
-//   half-resolution target with a depth of its own; meshes whose materials agree on these share
-//   one, so the copies build a few pipelines in all. With screen-space shadows over the whole scene the
-//   target holds a second channel, the depth a surface runs behind its front where a material marks
-//   it thinner than the march assumes (`userData.screenThickness`, post/MeadowShadows.ts
-//   `screenThickness`: the bamboo's culms, the crabs), 0 elsewhere, and -( 1 + t ) for a surface no
-//   receiver of the shadow reads (`userData.screenShadowUnread`, MeadowShadows.ts
-//   `readsNoScreenShadow`: the sea floor), whose pixels the march skips; a thickness is part of the
-//   copy's key.
-//   Drawn into the scene's depth at full resolution instead (so that the opaque scene could test
-//   equal against it) it cost about as much as the occlusion's own passes; at half resolution, single-sampled, a fraction of that. The shaded
-//   meshes keep their programs and draws as they are without the occlusion.
-// - The copies live in a scene of their own (`opaquePrepassScene`), as the vegetation's do. Before
-//   each of its renders the scene walks its roots, makes a copy for a mesh it has not met (one
-//   added after the first frame), drops the copy of one that left, and gives every copy its mesh's
-//   geometry, transform and visibility, ancestors included. A dropped copy is disposed as an object
-//   three renders later, which frees the render objects three keeps for it.
+//   target with a depth of its own; meshes whose materials agree on these share one, so the copies
+//   build a few pipelines in all. With `SS_SHADOW` the target holds a second channel, the depth a
+//   surface runs behind its front where a material marks it thinner than the march assumes
+//   (`userData.screenThickness`), 0 elsewhere, and -( 1 + t ) for a surface no receiver of the
+//   shadow reads (`userData.screenShadowUnread`), whose pixels the march skips. Drawn into the
+//   scene's depth at full resolution instead (so that the opaque scene could test equal against it)
+//   it cost about as much as the occlusion's own passes; at half resolution, a fraction of that.
+// - The copies live in a scene of their own. Before each of its renders the scene walks its roots,
+//   makes a copy for a mesh it has not met (one added after the first frame), drops the copy of one
+//   that left, and gives every copy its mesh's geometry, transform and visibility, ancestors
+//   included.
 // - Left out: what has its own prepass (the vegetation's coverage meshes, `userData.vegetation`),
 //   skinned meshes (the islanders: their skinning would have to repeat bit for bit), instanced
 //   meshes (none outside the vegetation; a copy would have to follow its instances and bounds),
@@ -39,15 +31,12 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // - A plain mesh over an instanced geometry whose vertex stage places each instance (the coral's,
 //   the crabs') is copied as any mesh is: the copy shares the geometry, so it draws the same
 //   instances (`instanceCount`), and takes the material's position nodes, the previous one too.
-// - A plant's draws (the bamboo's culms: vegetation/PlantInstances.ts) are plain meshes whose
-//   instances the GPU cull picks as they draw: a copy runs its mesh's `onBeforeRender` and takes its
-//   draw and count. It draws the culms whole, without their level stipple, so within the switch's
-//   band both levels write their depth here (the nearer wins: the culms differ by their sides).
+// - A plant's copy draws the culms whole, without their level stipple, so within the switch's band
+//   both levels write their depth here (the nearer wins: the culms differ by their sides).
 
-/** The opaque copies' scene: drawn in a pass of its own after the vegetation's depth (Pipeline.ts). */
 export const opaquePrepassScene = new THREE.Scene();
 opaquePrepassScene.name = 'opaque prepass';
-// a disposed scene's copies go with it (its renderer freed what they held)
+// a disposed scene's copies go with it: its renderer freed what they held
 onSceneDispose( 'opaque prepass', () => {
 
 	opaquePrepassScene.clear();
@@ -55,7 +44,6 @@ onSceneDispose( 'opaque prepass', () => {
 
 } );
 
-// whether a mesh takes a copy
 function eligible( object: THREE.Object3D ): object is THREE.Mesh {
 
 	const mesh = object as THREE.Mesh;
@@ -66,8 +54,10 @@ function eligible( object: THREE.Object3D ): object is THREE.Mesh {
 
 }
 
-/** Installs the opaque prepass for the meshes under `roots`, now and as they change. Returns the
- * number of copies made at install. */
+/**
+ * Installs the opaque prepass for the meshes under `roots`, now and as they change; returns the
+ * number of copies made at install.
+ */
 export function installOpaquePrepass( roots: THREE.Object3D[] ): number {
 
 	const depthMaterials = new Map<string, THREE.MeshBasicNodeMaterial>();
@@ -76,7 +66,6 @@ export function installOpaquePrepass( roots: THREE.Object3D[] ): number {
 
 		const position = source.positionNode ?? null;
 		const own = ( source.userData.screenThickness as number | undefined ) ?? 0;
-		// (a surface no receiver reads writes -( 1 + t ): MeadowShadows.ts `readsNoScreenShadow`)
 		const thickness = source.userData.screenShadowUnread === true ? - ( 1 + own ) : own;
 		if ( ! ids.has( position ) ) ids.set( position, ids.size );
 		const key = `${ ids.get( position ) } ${ source.side } ${ thickness }`;

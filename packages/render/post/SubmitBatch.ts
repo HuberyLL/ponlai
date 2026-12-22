@@ -3,10 +3,6 @@ import { settings } from '../Settings.ts';
 
 // Submit batching: three's command buffers submitted a few at a time, in order.
 //
-// Submit batching: the command buffers three hands to `queue.submit` are held for a moment and
-// submitted a few at a time, in the order given, so a frame reaches the GPU in a handful of
-// submits instead of one for each.
-//
 // three's WebGPU backend records every render pass, clear, copy, compute group and mipmap chain
 // on a command encoder of its own and submits it at once: dozens of submits a frame here, many of
 // them mip levels of the ocean's maps. In Chrome on macOS
@@ -29,18 +25,17 @@ import { settings } from '../Settings.ts';
 // Order: command buffers submitted together run in the order given, exactly as one submit at a
 // time. A queue write, though, takes effect before every command buffer submitted after it, so a
 // write must not overtake a held command buffer that uses the buffer it writes (three rewrites
-// shared uniform buffers between passes). Such a write is staged: its data goes to a staging
-// buffer at once, and a copy into place joins the held list at the write's position, behind the
-// command buffers that read the old contents and ahead of those submitted after it. A buffer
-// counts as used when a held command buffer names it (vertex, index or indirect buffer, a copy, a
-// clear, a query resolve), binds it in a bind group or executes a render bundle that does; what
-// the encoders still open will use is submitted after the write anyway. A write to a buffer that
-// no held command buffer uses goes straight to the queue: nothing held can tell it from one made
-// after them. Texture writes, `mapAsync`, `onSubmittedWorkDone`, every `destroy`, error scopes
-// and a canvas reconfiguration submit the held command buffers first, as do the end of the
-// frame's tick and of any task or microtask that left some held (the canvas's image must be
-// submitted before the browser presents it). The GPU runs the same commands in the same order,
-// so the image is unchanged; staged writes add a small copy each.
+// shared uniform buffers between passes). Such a write is staged: its data goes to a staging buffer
+// at once, and a copy into place joins the held list at the write's position, behind the command
+// buffers that read the old contents and ahead of those submitted after it. A buffer counts as used
+// when a held command buffer names it (vertex, index or indirect buffer, a copy, a clear, a query
+// resolve), binds it in a bind group or executes a render bundle that does; what the encoders still
+// open will use is submitted after the write anyway. A write to a buffer that no held command
+// buffer uses goes straight to the queue: nothing held can tell it from one made after them.
+// Texture writes, `mapAsync`, `onSubmittedWorkDone`, every `destroy`, error scopes and a canvas
+// reconfiguration submit the held command buffers first, as do the end of the frame's tick and of
+// any task or microtask that left some held (the canvas's image must be submitted before the
+// browser presents it).
 //
 // Holding a command buffer delays the GPU's start on it, so one submitted after a pause (the
 // tick's first, while the GPU may have run dry) goes at once, and the rest are held a fraction of
@@ -53,8 +48,8 @@ import { settings } from '../Settings.ts';
 // lost that pass alone. Debug builds watch for the device's uncaptured errors and, after the
 // first, submit each command buffer on its own, with one warning.
 //
-// `debugFlags.batchSubmits = false` submits each command buffer as three hands it over (the old
-// path), at runtime, for an A/B in one page; the URL option `submits=each` sets it at load, and
+// `debugFlags.batchSubmits = false` submits each command buffer as three hands it over, at runtime,
+// for an A/B in one page; the URL option `submits=each` sets it at load, and
 // `submitBatch=hold,wait,idle` overrides the policy below (for display A/Bs). Either way the
 // tracking wrappers stay installed, so their JS cost shows only against a build without them.
 //
@@ -95,7 +90,7 @@ type Callable = ( this: unknown, ...args: unknown[] ) => unknown;
 type Method = ( this: unknown, ...args: never[] ) => unknown;
 type Host = Record<PropertyKey, unknown>;
 type Constructor = abstract new ( ...args: never[] ) => object;
-/** The members of the GPU device the batching wraps (three's backend's `device`). */
+/** The members of three's backend's `device` that the batching wraps. */
 export type SubmitDevice = { queue: unknown; addEventListener?: ( type: string, listener: ( event: Event ) => void ) => void };
 
 const globals = globalThis as unknown as Record<string, Constructor | undefined>;
@@ -272,7 +267,6 @@ const native = {
 		} );
 
 	}
-	// operations that must not overtake a held command buffer
 	const flushFirst = ( original: Callable ) => function ( this: unknown ) {
 
 		active?.flush( 'order' );
@@ -288,7 +282,6 @@ const native = {
 
 }
 
-// the byte length of a queue write's data
 function byteSize( data: unknown, dataOffset = 0, size?: number ): number {
 
 	if ( ArrayBuffer.isView( data ) && ! ( data instanceof DataView ) ) {
@@ -301,10 +294,11 @@ function byteSize( data: unknown, dataOffset = 0, size?: number ): number {
 
 }
 
-/** On the queue, under the batching: its own `submit` and `writeBuffer`, which every real submit
- * and write the batching makes goes through (a registered symbol, so a lazily loaded module reads
- * it without importing this one). A tool that times the queue's calls (the frame profiler) wraps
- * these, so it times each native call once and not the batching's own work. */
+/**
+ * On the queue, under the batching: its own `submit` and `writeBuffer`, which every real submit and
+ * write the batching makes goes through (a registered symbol, so a lazily loaded module reads it
+ * without importing this one). See the header.
+ */
 export const QUEUE_NATIVES = Symbol.for( 'ponlai.submitBatch.natives' );
 
 export class SubmitBatch {
@@ -319,7 +313,7 @@ export class SubmitBatch {
 	private lastSubmit = - Infinity;
 	private scheduled = false;
 	private flushing = false;
-	// set after a device error in a debug build: every command buffer goes on its own
+	// set after a device error in a debug build
 	private fallback = false;
 	private copies: Host | null = null;
 	private readonly chunks: Host[] = [];
@@ -341,7 +335,10 @@ export class SubmitBatch {
 
 	};
 
-	/** `debug`: watch the device's uncaptured errors and stop batching after the first (see above). */
+	/**
+	 * `debug`: watch the device's uncaptured errors and stop batching after the first (see the
+	 * header).
+	 */
 	constructor( device: SubmitDevice, { debug = false } = {} ) {
 
 		this.device = device as unknown as Host;
@@ -380,7 +377,6 @@ export class SubmitBatch {
 			const now = performance.now();
 			const idle = pending.length === 0 && now - self.lastSubmit >= Number( debugFlags.submitIdle ?? IDLE_MS );
 			if ( pending.length === 0 ) self.pendingSince = now;
-			// read once: any iterable may be given
 			for ( const cb of buffers as Iterable<Host> ) {
 
 				const refs = cb[ REFS ] as Refs | undefined;
@@ -411,11 +407,10 @@ export class SubmitBatch {
 			if ( buffer[ USED ] === self.serial ) {
 
 				const bytes = byteSize( data, dataOffset, size );
-				// too large to stage: what is held goes first, and the write after it
 				if ( bytes > CHUNK ) self.flush( 'large' );
 				else {
 
-					// a held command buffer uses this buffer: write a staging copy now, copy it in its turn
+					// write a staging copy now, copy it in its turn
 					self.stage( bytes );
 					self.native.writeBuffer.call( queue, self.staged, self.stagedOffset, data, dataOffset ?? 0, size );
 					self.copies ??= self.createEncoder.call( self.device, COPIES ) as Host;
@@ -433,8 +428,7 @@ export class SubmitBatch {
 
 	}
 
-	/** Submits the held command buffers, in order (`why` counts the reason); the end of the tick
-	 * calls it with 'tick'. */
+	/** `why` names the reason in `stats`; the end of the tick calls it with 'tick'. */
 	flush( why = 'tick' ): void {
 
 		if ( this.flushing ) return;
@@ -475,7 +469,7 @@ export class SubmitBatch {
 
 	}
 
-	// staging space for a write of `bytes` bytes (CHUNK at most): sets the buffer and the offset
+	// staging space for a write of `bytes` bytes (CHUNK at most)
 	private stage( bytes: number ): void {
 
 		const aligned = ( bytes + 15 ) & ~ 15;

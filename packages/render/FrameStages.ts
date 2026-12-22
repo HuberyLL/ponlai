@@ -1,23 +1,17 @@
 // The render pipeline's frame stages: its work in a frame, in the order a frame's tick calls it.
 //
-// The frame's stages (`createFrameStages`) are the render pipeline's work in a frame, cut where the
-// scene's own work goes between: whether the frame is held, the scene clock, the day and the
-// weather, the sky and its light, the local lights, the weather's effects with the sky's bake, the
-// sun's maps and the sea, the relight, the draw and the submit. The frame's tick calls them in that
-// order, once each (assemble/SceneFrame.ts), with an app's content between them (the island's:
-// IslandStages.ts `createIslandFrame`).
+// The frame's tick (assemble/SceneFrame.ts) calls each stage once, in the order `FrameStages` lists
+// them, with the scene's own work between them (the island's: IslandStages.ts `createIslandFrame`).
 // - The order of the statements inside a frame stage, and of the stages, is part of the rendered
 //   image and of what a stepped clip reproduces: a statement reads what the ones before it wrote in the same
 //   frame (the sky's state, the wind, the scene clock). New per-frame work goes into the stage
 //   whose statements it follows, or into the scene's own between two stages.
-// - What only the app knows comes through `FrameHost`: its switches, the pacer's interval, its
-//   own reasons a still frame is not final, and whether the canvas shows.
+//
 // - The cadences that count wall-clock seconds (the sky's periodic bake, the refracted sun's map)
 //   and the hold of a still scene are the stages' own state; a tool that steps the frames restarts
 //   or holds them through `restartCadences` and `holdStill`.
 // - The shared uniforms the stages write each frame (shared.ts) come as an argument from the frame
 //   (assemble/SceneFrame.ts), the object the build installed: this file does not import them.
-// - They run on the parts the build stages put on RenderParts (RenderStages.ts), which they read.
 import * as THREE from 'three/webgpu';
 import { duskForce, nightAmbientShare } from './sky/DayCycle.ts';
 import { cloudedShare } from './sky/Weather.ts';
@@ -33,8 +27,7 @@ import type { SettleFrame } from './post/Settled.ts';
 import type { HazeFrame } from './weather/HazeInputs.ts';
 import type { RenderParts } from './RenderStages.ts';
 
-/** What the app gives the frame's stages (`createFrameStages`). Each is read in the frame, at the
- * stage that names it. */
+/** What only the app knows. Each is read in the frame, at the stage named with it. */
 export interface FrameHost {
 	/** the app's switches for the rain and the wet surfaces (`advanceWeatherAndSea`) */
 	weatherEffects: { readonly rain: boolean; readonly wetness: boolean };
@@ -49,19 +42,16 @@ export interface FrameHost {
 	shown(): boolean;
 }
 
-/**
- * A frame's stages, in the order an app calls them, every frame. The scene's own per-frame work
- * goes between them where its order has it (the island's: IslandStages.ts `createIslandFrame`);
- * the order inside a stage is the render pipeline's.
- */
 export interface FrameStages {
 	/** True while the frame must not be drawn and no clock may move: an explicit bake of the sky is
 	 * in flight (`bakeExplicitly`), or a retune just started one (`retuneSky`). */
 	held(): boolean;
 	/** The scene clock by `dt` (s), unless it is paused. */
 	advanceClock( dt: number ): void;
-	/** The day clock by `clockDt` (s) and the weather with it; `hour`, when given, then sets the
-	 * hour the sky shows (a host whose own clock keeps the hour). */
+	/**
+	 * The day clock by `clockDt` (s) and the weather with it; `hour`, when given, then sets the
+	 * hour the sky shows, for a host whose own clock keeps it.
+	 */
 	advanceDay( clockDt: number, hour: ( () => number ) | null ): void;
 	/** The sky at the day's and the weather's state, the lighting it publishes and the ambient
 	 * grade; `environmentDt` (s) is the wall clock's step, which the sky's cross-fades follow.
@@ -72,14 +62,12 @@ export interface FrameStages {
 	/** The haze, the wind, the lightning, the clouds, the rain, the exposure's grade, the sky's
 	 * periodic bake, the sun's maps and the sea. `dt` is the scene clock's step (s) before the pause. */
 	advanceWeatherAndSea( dt: number, environmentDt: number ): void;
-	/** The ambient light's relight. */
 	relight(): void;
 	/** Draws the frame. `rawDt` is the wall clock's step (s), `dt` the scene clock's before the pause. */
 	draw( rawDt: number, dt: number ): void;
 	/** The periodic work in the frame just drawn (PeriodicWork bits), for a dynamic render scale:
 	 * asked once a frame, after `draw`. */
 	periodicWork(): number;
-	/** Hands the frame's command buffers to the GPU. */
 	submit(): void;
 	/** Restarts what counts frames or wall-clock seconds since the load, as after a seek: the
 	 * clouds' trace slot, the sky's periodic bake and the refracted sun's map. */
@@ -89,21 +77,16 @@ export interface FrameStages {
 	holdStill(): () => void;
 }
 
-/**
- * The frame's stages on the built renderer: what advances the scene clock, the day, the weather,
- * the wind and everything that follows them, then draws. An app's tick calls them in the order
- * FrameStages lists them, once each a frame. `shared`: the shared uniforms the build installed
- * (shared.ts), which the stages write.
- */
 export function createFrameStages( render: RenderParts, host: FrameHost, shared: Shared ): FrameStages {
 
 	const { DEBUG, renderer, submitBatch, scene, waterScene, rainScene, camera, sky, dayCycle, weather, wind, lighting, applyEnvironmentFill, sun, sunShadow, shadowDirection, prepareHaze, prepareSkyState, publishLighting, retuneSky, fft, waveMaps, pipeline, shoreWaves, ambientRelight, ambientGrade, refractedSun, stormSea } = render;
 	const S = pipeline.settings;
 	render.shadowElapsed = 0;
-	// The temporal resolve's per-frame inputs (post/TemporalRest.ts): what besides the camera, the clock
-	// and the sizes keys a paused scene's rest (a forced strike: a review sets one while paused, and the
-	// rest starts over for it), whether the frame may rest (not while a sky bake is in flight or a sky
-	// transition runs, unless the frame is held still: see `holding`), and its step.
+	// The temporal resolve's per-frame inputs (post/TemporalRest.ts): `signature`, what besides the
+	// camera, the clock and the sizes keys a paused scene's rest (a forced strike: a review sets
+	// one while paused, and the rest starts over for it); `stable`, whether the frame may rest (not
+	// while a sky bake is in flight or a sky transition runs, unless the frame is held still: see
+	// `holding`).
 	let strikeKey = 'null', strikeVersion = 0;
 	// set while the scene is held still for the rest to converge (nothing advances, a transition included)
 	let holding = false;
@@ -123,20 +106,19 @@ export function createFrameStages( render: RenderParts, host: FrameHost, shared:
 	function temporalFrame( step: number ): TemporalFrame | undefined {
 
 		if ( ! pipeline.resolver ) return undefined;
-		// (FSR 3's frame time: the scene clock's step, the pacer's nominal interval while paused)
-		// The temporal rest starts once the haze's has ended, so it averages frames of the finished haze.
+		// The temporal rest starts once the haze's has ended, so it averages frames of the finished
+		// haze.
 		return { signature: [ strikeSignature() ], stable: restStable() && ! pipeline.air.pending, step, interval: host.interval() };
 
 	}
-	// The haze's rest (weather/VolumetricHaze.ts): the temporal rest's signature and the sun maps' redraw
-	// counts (a redraw changes its shadow without changing the key), and whether the frame may rest.
+	// The haze's rest (weather/VolumetricHaze.ts) also keys on the sun maps' redraw counts: a
+	// redraw changes its shadow without changing the key.
 	function hazeFrame(): HazeFrame {
 
 		return { time: render.simTime, signature: [ strikeSignature(), sunShadow.draws, refractedSun.draws ], stable: restStable() };
 
 	}
-	// The settled signal's inputs (post/Settled.ts; debug builds): the rest's, the sun maps' redraw
-	// counts, and what will still change the frame without changing the key.
+	// The settled signal's inputs (post/Settled.ts; debug builds).
 	function settleFrame( bakeDue: boolean ): SettleFrame | undefined {
 
 		if ( ! DEBUG ) return undefined;
@@ -155,7 +137,7 @@ export function createFrameStages( render: RenderParts, host: FrameHost, shared:
 		return { signature: [ strikeSignature(), sunShadow.draws, refractedSun.draws ], stable: restStable(), pending, shown: host.shown() };
 
 	}
-	// whether a periodic bake of the sky waits for its interval (`advanceWeatherAndSea` to `draw`)
+	// whether a periodic bake of the sky waits for its interval
 	let bakeDue = false;
 	// The periodic work in a frame (PeriodicWork bits): its frames stay out of the dynamic scale's
 	// quantiles. A periodic sky bake runs its slices in the ticks while the sky is busy, from the one
@@ -165,8 +147,7 @@ export function createFrameStages( render: RenderParts, host: FrameHost, shared:
 
 	return {
 
-		// a jump's explicit bake in flight: no frame, and the clock holds (`bakeExplicitly`); a retune
-		// starts one (`retuneSky`)
+		// `retuneSky` starts a bake
 		held: () => render.jumpsInFlight > 0 || retuneSky(),
 
 		advanceClock( dt ) {
@@ -178,7 +159,6 @@ export function createFrameStages( render: RenderParts, host: FrameHost, shared:
 		advanceDay( clockDt, hour ) {
 
 			dayCycle.advance( clockDt );
-			// the sky shows the host's hour, whatever else moved the day clock
 			if ( hour ) dayCycle.setHour( hour() );
 			weather.update( render.paused ? 0 : clockDt );
 
@@ -192,26 +172,21 @@ export function createFrameStages( render: RenderParts, host: FrameHost, shared:
 			sky.track( render.manualSun ? null : dayCycle.snapshot(), weather.state, render.cloudOverride, weather.skyMix );
 			sky.advance( environmentDt );
 			publishLighting();
-			// the ambient grade by the sun and the weather's blend of the four skies (lighting/AmbientGrade.ts)
 			ambientGrade.update( sky.elevation, weather.skyMix, sky.rising, sky.moonElevation, sky.moonKeyShare );
 			shared.clouded.value = cloudedShare( weather.skyMix );
-			// the leaves' night key and the sward's go by the night ambient's share (sky/DayCycle.ts
-			// `nightAmbientShare`), the local lights by a share of the scene's own (`lightNight`); a debug
-			// page may force each reader's (DayCycle.ts `duskForce`)
+			// the leaves' night key and the sward's go by the night ambient's share, the local
+			// lights by a share of the scene's own (`lightNight`)
 			return nightAmbientShare( sky.dayWindows, sky.elevation, sky.rising, shared.clouded.value );
 
 		},
 
 		lightNight( lights, nightAmbient ) {
 
-			// the campfires' moment in their loop, which their light reads, and their flame's brightness by the
-			// base exposure (fire/Campfires.ts)
+			// before the local lights, whose fires read the moment in the loop
 			render.campfires.update( render.simTime, camera, sky.grade.exposure );
-			// (lighting/LocalLights.ts: its pass sorts the sources in view)
 			render.localLights.update( duskForce( 'localLights', lights ) );
-			// (and the bounce of the lamps' light the ambient probes baked: lighting/AmbientVolume.ts)
+			// the bounce of the lamps' light, which the ambient probes baked
 			render.ambient.lampScale.value = render.localLights.scale;
-			// what the crowns' leaves pass on of the key (vegetation/LeafLight.ts)
 			updateLeafLight( sky.elevation, duskForce( 'nightAmbient', nightAmbient ), shared.clouded.value );
 
 		},
@@ -224,17 +199,17 @@ export function createFrameStages( render: RenderParts, host: FrameHost, shared:
 			pipeline.flare.setSun( sky.sunDir, sky.sunColor );
 			pipeline.flare.setMoon( sky.moonDir, sky.keyColor, sky.keyIsMoon );
 			wind.update( render.paused ? 0 : dt, weather.state.windSpeed, weather.state.windDirection, weather.state.gustiness );
-			// the ambient probes' fade after they changed (lighting/AmbientVolume.ts)
 			render.ambient.advance( render.paused ? 0 : dt );
-			// Lightning follows the scene clock, so a paused frame holds its strike; it lights the clouds'
-			// march below, so it goes first.
-			// (the scene's render size: the canvas is larger while the frame is upscaled)
+			// Lightning follows the scene clock, so a paused frame holds its strike; it lights the
+			// clouds' march below, so it goes first. The size is the scene's render size: the
+			// canvas is larger while the frame is upscaled.
 			sky.lightning.update( render.simTime, weather.state.storm, camera, pipeline.height, sky.clouds );
 			sky.updateClouds( camera, pipeline.width, pipeline.height, shared.wind.direction.value, render.simTime );
 			shared.rain.value = host.weatherEffects.rain ? sky.weather.rain : 0;
 			shared.storm.value = weather.state.storm;
-			// A strike lights the island for an instant through the sky's fill: the lit cloud deck adds its
-			// radiance to the sky's, so a flash that barely shows by day floods a dark night.
+			// A strike lights the scene for an instant through the sky's fill: the lit cloud deck
+			// adds its radiance to the sky's, so a flash that barely shows by day floods a dark
+			// night.
 			const skyLuma = sky.skyIrradiance.r * 0.2126 + sky.skyIrradiance.g * 0.7152 + sky.skyIrradiance.b * 0.0722;
 			const strikeFill = lighting.skyFill * Math.min( 1 + sky.lightning.fill / Math.max( skyLuma, 1e-5 ), 60 );
 			applyEnvironmentFill( strikeFill );
@@ -250,13 +225,10 @@ export function createFrameStages( render: RenderParts, host: FrameHost, shared:
 			if ( ! render.manualSun && host.environmentLook.exposure ) {
 
 				S.exposure = sky.grade.exposure;
-				// the display's night weight (its keys: look/DisplayLook.ts)
 				S.night = sky.grade.night;
-				// the exposure's own night weight (its keys: look/ExposureLook.ts)
 				S.exposureNight = sky.grade.exposureNight;
 
 			}
-			// the weather's stops of the exposure and the clouded day's keys (Pipeline `skyMix`)
 			const skyMix = weather.skyMix;
 			for ( let i = 0; i < skyMix.length; i ++ ) S.skyMix[ i ] = skyMix[ i ];
 			render.skyElapsed += environmentDt;
@@ -273,7 +245,7 @@ export function createFrameStages( render: RenderParts, host: FrameHost, shared:
 				void sky.update( skyInterval ).catch( ( error: unknown ) => console.error( error ) );
 
 			}
-			// a periodic bake waits for its interval (the settled signal waits for it too)
+			// the settled signal waits for it too
 			bakeDue = ! sky.busy && ( render.simTime !== render.lastSkyTime || weatherSignature !== render.lastWeatherSignature || ( ! render.manualSun && dayCycle.hour !== render.lastSkyHour ) );
 			// The sun's map steps with the key light and cross-fades between steps, so its shadows move
 			// smoothly without re-rasterising sub-texel casters every frame; it is drawn along the lifted
@@ -284,14 +256,11 @@ export function createFrameStages( render: RenderParts, host: FrameHost, shared:
 			shared.time.value = render.simTime;
 			fft.update( render.paused ? 0 : dt, render.simTime );
 			stormSea.update( render.simTime, weather.state.storm, camera );
-			// (the shore's surface field is baked by its pass on the frame graph: ShoreWaves.ts)
 			shoreWaves.update( fft, render.simTime );
-			// Whitewater is disabled in this scene; leave its history idle.
-			// (the wave maps and the caustics are drawn by their pass on the frame graph: WaveMaps.ts; the
-			// caustics only while the sun is the key and gives light, and when the sea's time or the key moved)
+			// Whitewater is disabled in this scene; leave its history idle. The caustics are drawn
+			// only while the sun is the key and gives light, and when the sea's time or the key
+			// moved.
 			waveMaps.prepare( camera, sky.keyDir, ! sky.keyIsMoon && Math.max( shared.sunColor.value.x, shared.sunColor.value.y, shared.sunColor.value.z ) > 0, render.simTime, fft.spectrumRevision );
-			// (the swimmers' shadows are drawn by their pass on the frame graph, over the water this
-			// view sees: lighting/SwimmerShadows.ts)
 			shared.swimmerShadows.fit( camera, shared.waterLevel.value, shared.sunDir.value );
 
 		},
@@ -304,7 +273,7 @@ export function createFrameStages( render: RenderParts, host: FrameHost, shared:
 
 		draw( _rawDt, dt ) {
 
-			// (the temporal modes draw the storm's spray with the rain, in the overlay pass)
+			// the temporal modes draw the storm's spray with the rain, in the overlay pass
 			const spray = stormSea.spray.mesh.visible;
 			const overlay = render.rain!.mesh.visible || ( TEMPORAL && spray ) || render.campfires.visible;
 			pipeline.render( { scene, prepassScene, opaquePrepassScene, waterScene, rainScene: overlay ? rainScene : undefined, overlay, camera, water: render.water!, sun, keyDirection: shadowDirection, time: render.simTime, temporal: temporalFrame( render.paused ? 0 : dt ), settle: settleFrame( bakeDue ), haze: hazeFrame(), focusTarget: render.focusTarget?.() } );

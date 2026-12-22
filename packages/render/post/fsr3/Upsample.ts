@@ -18,10 +18,10 @@ import type { Fsr3ShaderOptions } from './Host.ts';
 
 // FSR 3's upsampling: this frame's Lanczos contribution and the history's rectification box.
 //
-// The current frame's contribution: a sliced 2-lobe Lanczos over the 3 x 3 render texels nearest
-// the output pixel (the other slices accumulate over the jitter sequence), weighted by how much
-// the history is trusted, and the rectification box (the samples' weighted mean and deviation in
-// YCoCg) the history is clipped against.
+// The contribution is a sliced 2-lobe Lanczos over the 3 x 3 render texels nearest the output pixel
+// (the other slices accumulate over the jitter sequence), weighted by how much the history is
+// trusted, and the rectification box (the samples' weighted mean and deviation in YCoCg) the
+// history is clipped against.
 //
 // Upstream's HDR branches (FFX_FSR3UPSCALER_OPTION_HDR_COLOR_INPUT) are complete: on an initial
 // sample the nine samples go YCoCg -> RGB -> Tonemap -> YCoCg before the box, and the box centre

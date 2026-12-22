@@ -20,30 +20,27 @@ type FloatUniform = ReturnType<typeof tuneUniform>;
 
 // The exposure's meter, and the metering histograms the frame meter reads.
 //
-// The exposure's meter: a one-texel pass that evaluates the exposure target (Exposure.ts) from
-// the white card's light (the incident meter) or from two histograms a frame (the frame meter), as
-// the look chooses (Exposure.ts): H_M of log2 of the metering illuminance
-// (`meterLight`, M = Y( E ) / pi: Pipeline.ts) and H_Y of log2 of the luminance of `hdr`, the
-// composite's output, before the bloom (the bloom reads this frame's exposure, so a histogram
-// after it would close a loop). The histograms are taken in either mode (probes read them).
+// The meter is a one-texel pass that evaluates the exposure target (Exposure.ts) from the white
+// card's light (the incident meter) or from two histograms a frame (the frame meter), as the look
+// chooses: H_M of log2 of the metering illuminance (`meterLight`, M = Y( E ) / pi: Pipeline.ts) and
+// H_Y of log2 of the luminance of `hdr`, the composite's output, before the bloom (the bloom reads
+// this frame's exposure, so a histogram after it would close a loop). The histograms are taken in
+// either mode (probes read them).
 // - Bins: 128 over 32 stops, a quarter stop each, of log2 of the values as the targets store them,
 //   pre-exposed by 2^P (PreExposure.ts), from 2^-16 to 2^16: half float's own range, its largest
 //   value (65504, where the pre-exposed writers hold, the sun's disc among them) in the top bin and
 //   two stops of its subnormals at the bottom (which still keep 8 significant bits there, finer
-//   than a bin). Bin i's centre is 2^( LOW + ( i + 0.5 ) / 4 ) as stored and
-//   2^( LOW - P + ( i + 0.5 ) / 4 ) in scene units (which carry SCENE_RADIANCE_SCALE): P is a whole
-//   number of stops, so in scene units the bins lie on the same quarter-stop grid at every P, and
-//   only the range moves with it. The meter takes P back out of the trimmed means (PreExposure.ts
-//   `log2Scale`), so the exposure works in scene units (Exposure.ts). The range follows the
-//   pre-exposure, and so the exposure: what the targets hold at full precision the histograms
-//   never clip. A range fixed in scene units (it was 2^-20 to 2^12) did: the island view of a
-//   clear evening at -7 degrees, the darkest the twilight's land gets before the night's light
-//   comes in (P 14), had 89 % of hdr's samples and 2.5 % of meterLight's in its lowest bin, M's
-//   10th percentile 0.85 stop over its floor; now none, that percentile 11 stops over the floor,
-//   and every target measured stays as it was (the trimmed means' percentiles lay above that
-//   floor). At noon (P 2) the range spans 2^-18 to 2^14 in scene units, at night (P 8) 2^-24 to
-//   2^8: a clear night's darkest non-sky values (about 2^-18.6 in hdr, 2^-15.8 in M) lie 5.4 and
-//   8.2 stops over its floor.
+//   than a bin). Bin i's centre is 2^( LOW + ( i + 0.5 ) / 4 ) as stored and 2^( LOW - P + ( i +
+//   0.5 ) / 4 ) in scene units: P is a whole number of stops, so in scene units the bins lie on the
+//   same quarter-stop grid at every P, and only the range moves with it. The meter takes P back out
+//   of the trimmed means. What the targets hold at full precision the histograms so never clip. A
+//   range fixed in scene units (2^-20 to 2^12) did: the island view of a clear evening at -7
+//   degrees, the darkest the twilight's land gets before the night's light comes in (P 14), had 89
+//   % of hdr's samples and 2.5 % of meterLight's in its lowest bin, M's 10th percentile 0.85 stop
+//   over its floor; with this range none, that percentile 11 stops over the floor. At noon (P 2)
+//   the range spans 2^-18 to 2^14 in scene units, at night (P 8) 2^-24 to 2^8: a clear night's
+//   darkest non-sky values (about 2^-18.6 in hdr, 2^-15.8 in M) lie 5.4 and 8.2 stops over its
+//   floor.
 // - Splat: each sample adds to the two bins whose centres are nearest its value, weighted
 //   linearly (a tent), in fixed point: weight x 256, the two weights summing to exactly 256, so a
 //   histogram's total is 256 x the samples it took. A value past either end's centre goes whole
@@ -53,48 +50,39 @@ type FloatUniform = ReturnType<typeof tuneUniform>;
 //   sky's own light while the night sky is drawn below the light it sheds (shared.ts `seenNight`,
 //   Weather.ts `seenNight`, under 1): the dome takes that gain g on the moon's share of the sky
 //   only (Sky.ts `domeGapGain`), so a sky pixel is divided by ( S + M g ) / ( S + M ), S and M the
-//   sun's and the moon's shares of the open sky toward the pixel as the dome draws them, each
-//   times its gap gain (Atmosphere.ts `skyShares`, Sky.ts `gapGain`, at the dome's own direction,
-//   held above the horizon). The exposure is so set by the light, as the
-//   land and the sea take it, and the darker drawn sky does not loosen the highlight guard: with it
-//   in, a clear night's lowest camera rose about a stop in EV. Divided by g whole, the twilight sky,
-//   which is the sun's and keeps its light, was raised instead and the clear dusk's EV fell more
-//   than a stop. The clouds, drawn at g whole, are read at the clear sky's ratio: at night that is g,
-//   at dusk under it. The stars and the moon's disc, which keep their light, are a few samples, far
-//   under the guard's 3 %. By day (g = 1) the pixel is read as it is, so the day's histograms and
-//   bytes are as they were.
-// - Sampling, fixed in uv: 32 x 16 tiles of 16 x 16 samples, one sample at the centre of each
-//   cell of a 512 x 256 grid over the frame, at the render texel it falls in (textureLoad: the
-//   value as rendered, no filtering). 131072 samples a frame whatever the render's size, so the
-//   dispatch never changes with the dynamic resolution (a kernel dispatched by a target's size is
-//   rebuilt at every step) and the meter reads the same scene at any scale.
+//   sun's and the moon's shares of the open sky toward the pixel as the dome draws them, each times
+//   its gap gain (Atmosphere.ts `skyShares`, Sky.ts `gapGain`, at the dome's own direction, held
+//   above the horizon). The exposure is so set by the light, as the land and the sea take it, and
+//   the darker drawn sky does not loosen the highlight guard: with it in, a clear night's lowest
+//   camera rose about a stop in EV. Divided by g whole, the twilight sky, which is the sun's and
+//   keeps its light, was raised instead and the clear dusk's EV fell more than a stop. The clouds,
+//   drawn at g whole, are read at the clear sky's ratio: at night that is g, at dusk under it. The
+//   stars and the moon's disc, which keep their light, are a few samples, far under the guard's 3
+//   %. By day (g = 1) the pixel is read as it is.
+// - Sampling, fixed in uv: 32 x 16 tiles of 16 x 16 samples, one sample at the centre of each cell
+//   of a 512 x 256 grid over the frame, at the render texel it falls in (textureLoad: the value as
+//   rendered, no filtering). The dispatch so never changes with the dynamic resolution (a kernel
+//   dispatched by a target's size is rebuilt at every step) and the meter reads the same scene at
+//   any scale.
 // - Accumulation: one workgroup per tile adds its samples into workgroup memory with integer
-//   atomics, then each of its 256 threads adds one bin into the global buffer of 2 x 128 uint
-//   (H_M at 0..127, H_Y at 128..255). Integer sums do not depend on the order the threads and
-//   workgroups ran in, so the histograms are deterministic. A small kernel clears the buffer
-//   earlier in the frame (its own pass, before the composite).
-// - On the graph: the histogram pass reads `hdr` and `meterLight`, which keeps meterLight
-//   stored (the derived attachment ops discard what no pass reads). The
-//   buffer is not a graph resource: the passes are never culled and run in their declared order,
-//   the clear before the composite, the histograms after it and before the bloom; the exposure's
-//   meter reads the buffer after them.
-// - The meter: a one-texel render pass after the histograms (and before FSR 3 and the bloom, which
-//   read its result) that reads the buffer and evaluates the exposure target (Exposure.ts) into
-//   the exposure state, ( EV, v, EV_t, moved ) in one RGBA32F texel (`state`), adapted from
-//   the previous frame's (a persistent copy the graph makes at the frame's end: `previous`;
-//   Exposure.ts `exposureAdapt`). The trimmed
-//   means walk each histogram twice: its total, then the weight between the two percentiles, a bin
-//   that straddles one counted in part, times its centre.
+//   atomics, then each of its 256 threads adds one bin into the global buffer. Integer sums do not
+//   depend on the order the threads and workgroups ran in, so the histograms are deterministic. A
+//   small kernel clears the buffer earlier in the frame (its own pass, before the composite).
+// - On the graph: the histogram pass reads `hdr` and `meterLight`, which keeps meterLight stored
+//   (the derived attachment ops discard what no pass reads). The buffer is not a graph resource:
+//   the passes are never culled and run in their declared order, the clear before the composite,
+//   the histograms after it and before the bloom.
+// - The meter runs after the histograms and before FSR 3 and the bloom, which read its result: the
+//   exposure state, ( EV, v, EV_t, moved ) in one RGBA32F texel (`state`), adapted from the
+//   previous frame's (a persistent copy the graph makes at the frame's end: `previous`). The
+//   trimmed means walk each histogram twice: its total, then the weight between the two
+//   percentiles.
 // - Without the composite pass (`post=inline-composite`) no histogram is taken: the buffer stays
 //   empty and the meter reads none (Exposure.ts, No reading).
-// - `read()` copies the buffer back for probes (a promise of the 256 counts, binned as stored: a
-//   probe takes P, the diagnostics' `preExposure.stops`, back out).
 
-/** Bins per histogram. */
 export const METER_BINS = 128;
 /** log2 of the lowest bin's lower edge, in stored units (scene units times 2^P). */
 export const METER_LOW = - 16;
-/** Bins per stop. */
 export const METER_BINS_PER_STOP = 4;
 /** Fixed-point weight of one sample. */
 export const METER_ONE = 256;
@@ -106,26 +94,29 @@ export class Metering {
 
 	/** H_M then H_Y, METER_BINS counts each. */
 	readonly buffer: THREE.StorageBufferAttribute;
-	/** The exposure's keys (look/ExposureLook.ts `keysAt`, set once a frame), the GUI's offset
-	 * (stops), the adaptation's step (the scene clock's, seconds) and its time constants rising and falling
-	 * (seconds), and the reset (1: the state takes the target). */
+	/**
+	 * The exposure's keys (look/ExposureLook.ts `keysAt`), the GUI's offset (stops), the
+	 * adaptation's step (the scene clock's, seconds) and its time constants rising and falling
+	 * (seconds), and the reset (1: the state takes the target).
+	 */
 	readonly uniforms: { key: FloatUniform; highlight: FloatUniform; skyShare: FloatUniform; offset: FloatUniform; dt: FloatUniform; up: FloatUniform; down: FloatUniform; snap: FloatUniform; incident: FloatUniform };
 	private readonly clearKernel: THREE.ComputeNode;
 	private meterQuad: THREE.QuadMesh | null = null;
 	private readonly histogramKernel: THREE.ComputeNode;
 
-	/** `hdr` and `meterLight` are the graph's textures (resolved), and `surfaceDepth` the
+	/**
+	 * `hdr` and `meterLight` are the graph's textures (resolved), and `surfaceDepth` the
 	 * composite's surface depth (single-sampled, past -9e4 on the sky's pixels), all three at
 	 * `size`'s pixel size, the render size; `view` the camera's inverse projection and world
 	 * matrix, the atmosphere and the open sky's gains the dome draws the sky with (Sky.ts
-	 * `gapGain`), for the sky's direction and shares (see the header). */
+	 * `gapGain`), for the sky's direction and shares.
+	 */
 	constructor( hdr: THREE.Texture, meterLight: THREE.Texture, surfaceDepth: THREE.Texture, size: Uniform2,
 		view: { projInv: THREE.Node<'mat4'>; cameraWorld: THREE.Node<'mat4'>; atmosphere: Atmosphere; gains: { sun: F; moon: F } },
 		meter: 'incident' | 'frame' ) {
 
 		this.uniforms = { key: uniform( 0 ), highlight: uniform( 0 ), skyShare: uniform( 0 ), offset: uniform( 0 ), dt: uniform( 0 ), up: uniform( 0.05 ), down: uniform( 0.05 ), snap: uniform( 1 ),
-			// (1: the incident meter, the white card's light; 0: the frame meter, from the histograms:
-			// Exposure.ts), the look's (ExposureLook.ts `meter`), tunable on debug pages
+			// 1: the incident meter; 0: the frame meter
 			incident: tuneUniform( 'post.exposure.incident', meter === 'incident' ? 1 : 0, { min: 0, max: 1 } ) };
 
 		const count = 2 * METER_BINS;
@@ -149,8 +140,7 @@ export class Metering {
 			const cell = workgroupId.xy.mul( METER_TILE ).add( localId.xy );
 			const at = vec2( cell ).add( 0.5 ).div( grid );
 			const texel = ivec2( clamp( floor( at.mul( size ) ), vec2( 0 ), size.sub( 1 ) ) ).toVar();
-			// (both as stored, pre-exposed: the meter takes P out of the means)
-			// (the sky's at its own light: see the header)
+			// both as stored; the sky's at its own light
 			const sky = ( textureLoad( tSurface, texel ) as unknown as F ).lessThan( - 9e4 ).and( shared.seenNight.lessThan( 1 ) );
 			const seen = luminance( ( textureLoad( tHdr, texel ) as unknown as THREE.Node<'vec4'> ).rgb ).toVar();
 			// (the pixel's direction: NDC y up, uv's down)
@@ -191,8 +181,10 @@ export class Metering {
 
 	}
 
-	/** Builds the meter's one-texel pass: `sky` is log2 of the sky's geometric-mean luminance (scene units: shared.ts `skyMeterLog2`),
-	 * `previous` the texture holding the previous frame's state. */
+	/**
+	 * Builds the meter's one-texel pass: `sky` is log2 of the sky's geometric-mean luminance (scene
+	 * units), `previous` the texture holding the previous frame's state.
+	 */
 	buildMeter( sky: F, previous: THREE.Texture ): void {
 
 		const counts = storage( this.buffer, 'uint', 2 * METER_BINS ).toReadOnly();
@@ -245,7 +237,6 @@ export class Metering {
 
 	}
 
-	/** The clear, declared before the composite. */
 	clearPass<Frame>( g: FrameGraph<Frame> ): void {
 
 		const kernel = this.clearKernel;
@@ -256,8 +247,10 @@ export class Metering {
 
 	}
 
-	/** The histograms, declared after the composite and before the bloom, reading `hdr`,
-	 * `meterLight` and `surfaceDepth` (the versions the composite and the scene passes left). */
+	/**
+	 * The histograms: declare them after the composite and before the bloom, with the versions the
+	 * composite and the scene passes left.
+	 */
 	histogramPass<Frame>( g: FrameGraph<Frame>, hdr: ResourceHandle, meterLight: ResourceHandle, surfaceDepth: ResourceHandle ): void {
 
 		const kernel = this.histogramKernel;
@@ -276,8 +269,10 @@ export class Metering {
 
 	}
 
-	/** The meter, declared after the histograms and before FSR 3 and the bloom: writes `state`;
-	 * returns its new version. */
+	/**
+	 * The meter: declare it after the histograms and before FSR 3 and the bloom. Returns `state`'s
+	 * new version.
+	 */
 	meterPass<Frame>( g: FrameGraph<Frame>, state: ResourceHandle, previous: ResourceHandle ): ResourceHandle {
 
 		const quad = this.meterQuad!;
@@ -292,7 +287,10 @@ export class Metering {
 
 	}
 
-	/** The two histograms as last written: H_M at 0..127, H_Y at 128..255. */
+	/**
+	 * The two histograms as last written, H_M at 0..127, H_Y at 128..255, for probes. They are
+	 * binned as stored: a probe takes P (the diagnostics' `preExposure.stops`) back out.
+	 */
 	async read( renderer: THREE.WebGPURenderer ): Promise<Uint32Array> {
 
 		return new Uint32Array( await renderer.getArrayBufferAsync( this.buffer ) );

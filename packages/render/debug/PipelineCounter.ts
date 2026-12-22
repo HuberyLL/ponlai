@@ -1,8 +1,7 @@
 // A running count of the render and compute pipelines the renderer has created (debug builds).
 //
-// A running count of the render and compute pipelines the renderer has created (debug builds only;
-// `diagnostics.pipelines`). three's WebGPU backend creates every pipeline through one of two
-// methods, whether the device call beneath is synchronous or `create*PipelineAsync` (a
+// The diagnostics show it as `pipelines`. three's WebGPU backend creates every pipeline through one
+// of two methods, whether the device call beneath is synchronous or `create*PipelineAsync` (a
 // `compileAsync` or warm-up), so wrapping those two (three/Backend.ts `wrapPipelineCreation`)
 // counts each pipeline once, at the moment three asks for it.
 //
@@ -14,7 +13,7 @@
 import { wrapPipelineCreation } from '../three/Backend.ts';
 
 export interface PipelineCount {
-	/** Render and compute pipelines created since the counter was installed. */
+	/** Since the counter was installed. */
 	readonly total: number;
 	readonly render: number;
 	readonly compute: number;
@@ -23,7 +22,6 @@ export interface PipelineCount {
 const INSTALLED = Symbol( 'pipelineCounter' );
 const counts = new WeakMap<object, PipelineCount>();
 
-/** Wraps the backend's pipeline creation once and returns the live counts. */
 export function installPipelineCounter( renderer: object ): PipelineCount {
 
 	const existing = counts.get( renderer );

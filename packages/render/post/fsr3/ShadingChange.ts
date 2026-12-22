@@ -12,8 +12,8 @@ import type { Fsr3Bindings } from './Bindings.ts';
 
 // FSR 3's shading change at half the render size, from the shading-change pyramid.
 //
-// The shading change at half the render size: the largest | difference x sign sum | over the
-// shading-change pyramid's levels 0..2 at the jittered position.
+// The largest | difference x sign sum | over the shading-change pyramid's levels 0..2 at the
+// jittered position.
 //
 // Differences from upstream: none in the maths. `1.0f + iShadingChangeMipStart / s_MipLevelsToUse`
 // is HLSL's integer division (0 / 3 = 0), so the scale is 1; the loops are unrolled.

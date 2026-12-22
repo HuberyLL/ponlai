@@ -1,13 +1,13 @@
 // The Purkinje shift: the colour the rods lend low light, turning dark colours blue.
 //
-// The Purkinje shift: the colour the rods lend low light. As the light falls the rods take over
-// from the cones and, sharing their pathways, add to the cones' signals, so a moonlit scene is not a
-// darker day: its dark colours come up and turn blue. Patry presented the model and its shader in
-// "Real-Time Samurai Cinema: Lighting, Atmosphere, and Tonemapping in Ghost of Tsushima" (SIGGRAPH
-// 2021 Advances in Real-Time Rendering, p.160-168), after Cao, Pokorny, Smith and Zele 2008 ("Rod
-// contributions to color perception: linear with rod contrast") and Kirk and O'Brien 2011
-// ("Perceptually based tone mapping for low-light conditions"); the RGB colours' spectra are Smits
-// 2000's method ("An RGB to spectrum conversion for reflectances").
+// As the light falls the rods take over from the cones and, sharing their pathways, add to the
+// cones' signals, so a moonlit scene is not a darker day: its dark colours come up and turn blue.
+// Patry presented the model and its shader in "Real-Time Samurai Cinema: Lighting, Atmosphere, and
+// Tonemapping in Ghost of Tsushima" (SIGGRAPH 2021 Advances in Real-Time Rendering, p.160-168),
+// after Cao, Pokorny, Smith and Zele 2008 ("Rod contributions to color perception: linear with rod
+// contrast") and Kirk and O'Brien 2011 ("Perceptually based tone mapping for low-light
+// conditions"); the RGB colours' spectra are Smits 2000's method ("An RGB to spectrum conversion
+// for reflectances").
 // - A scene colour c (linear Rec.709) gives the cones' and the rods' responses q = M c, M_ij the
 //   integral of receptor i's response curve, the D65 illuminant and primary j's reflectance
 //   spectrum over 380 to 720 nm. The curves: Stockman and Sharpe's 2 degree cone fundamentals and
@@ -29,34 +29,27 @@
 //   against it the more the rods lift it and the bluer it turns. A look sets it (its display
 //   table's `purkinje`). Ours, 250, is far above a real moonlit night's few trolands, tuned to the
 //   shape of the dark tones on screen: before the tone curve the lit meadow gains about a fifth, a
-//   colour four stops below it about 1.35 times as much.
-//   The light on that ground (`purkinjeScale`'s input, Pipeline.ts) is a defined reference, the
-//   luminance of a white Lambertian card in the open, not what the meter reads
-//   (lighting/MeterLight.ts also takes the shadows and the sky's occlusion):
-//   the key's luminance at the lifted cosine level ground takes (lighting/KeyLift.ts
-//   `liftedKeyHeight`; the sun's at dusk, the moon's at night, under the weather's dimming but not
-//   the shadow of the cloud cover) plus the sky's irradiance lent to the land (Sky.ts
-//   `landIrradianceNode`) at its fill. Each pixel still turns as blue as its own light is dark
-//   against that card. Under a cloud cover the card stays brighter than the ground, so a cloudy or
-//   an overcast night turns bluer than a clear one at the same strength, as a darker night should.
-//   The post constants' texel holds the scale (Pipeline.ts), once a frame. Only the darkest tones'
-//   gains approach 1, where the rods' change is several times the colour itself, a strong blue;
-//   `strength` takes it back to the look, and the night's weight fades it in (`night`,
-//   Pipeline's). The rods' light brightens the frame too.
-// - `strength` (`post.purkinje.strength@night`, 0 to 0.4) and `retina`
-//   (`post.purkinje.retina@night`, 1 to 2000) are the look's (look/DisplayLook.ts `purkinje`), read
-//   every frame; at strength 0 the shift adds nothing and the night's colour is the grade's and the
-//   white balance's.
+//   colour four stops below it about 1.35 times as much. The light on that ground
+//   (`purkinjeScale`'s input, Pipeline.ts) is a defined reference, the luminance of a white
+//   Lambertian card in the open, not what the meter reads (lighting/MeterLight.ts also takes the
+//   shadows and the sky's occlusion): the key's luminance at the lifted cosine level ground takes
+//   (lighting/KeyLift.ts `liftedKeyHeight`; the sun's at dusk, the moon's at night, under the
+//   weather's dimming but not the shadow of the cloud cover) plus the sky's irradiance lent to the
+//   land (Sky.ts `landIrradianceNode`) at its fill. Each pixel still turns as blue as its own light
+//   is dark against that card. Under a cloud cover the card stays brighter than the ground, so a
+//   cloudy or an overcast night turns bluer than a clear one at the same strength, as a darker
+//   night should. Only the darkest tones' gains approach 1, where the rods' change is several times
+//   the colour itself, a strong blue; `strength` takes it back to the look, and the night's weight
+//   fades it in (`night`, Pipeline's). The rods' light brightens the frame too.
+// - `strength` (`post.purkinje.strength@night`) and `retina` (`post.purkinje.retina@night`) are the
+//   look's (look/DisplayLook.ts `purkinje`); at strength 0 the shift adds nothing.
 // - The test mode: nothing the shift reads comes from the meter or from the frame's exposure (the
 //   key and the fill are functions of the clock, the weather and the tuning; the sky's irradiance
 //   is the environment's, which on a running page cross-fades between bakes as it does for every
-//   material it lights), so the shift is a function of the frame's light and colour. The meter
-//   reads the shifted frame and settles on it as on any other, a paused frame is bit-identical
-//   at any strength and a scene jump draws a fresh load's; on a running page the shift follows the
-//   light as smoothly as the light changes, never the exposure's adaptation or the pre-exposure's
-//   whole stops. The metered exposure is not the scale: the shift moves the meter's
-//   target, so a scale read from the previous frame's exposure closes a loop through the meter, and
-//   a paused page with the shift on was seen never to reach an EV that repeated.
+//   material it lights), so the shift is a function of the frame's light and colour, and a paused
+//   frame is bit-identical at any strength. The metered exposure is not the scale: the shift moves
+//   the meter's target, so a scale read from the previous frame's exposure closes a loop through
+//   the meter, and a paused page with the shift on was seen never to reach an EV that repeated.
 // - The composite takes it (Pipeline.ts), so everything after reads the shifted light: the bloom
 //   (a moonlit glint glows in the night's colour), the local tone's grid (its base and the pixel
 //   agree) and the grade. Under taa the upscaler resolves the shifted image; the rain drawn after
@@ -67,10 +60,10 @@ import type * as THREE from 'three/webgpu';
 type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
 
-/** The colour's scale to `retina`'s retinal illuminance (`purkinjeShift`'s `scale`), from
- * `retina`, the retinal illuminance of white on open level ground under the night's light (the
- * display's tables, look/DisplayLook.ts `purkinje`), and `light`, the luminance of that white in
- * scene units (see the header). */
+/**
+ * `purkinjeShift`'s `scale`, from `retina`, the retinal illuminance white on open level ground is
+ * taken to, and `light`, the luminance of that white in scene units.
+ */
 export const purkinjeScale = ( retina: F, light: F ) => retina.div( max( light, 1e-12 ) );
 
 // the receptors' responses from linear Rec.709: the cones' gain arguments 0.33 ( q_i + k_i q_R ) / m_i, then q_R
@@ -84,9 +77,10 @@ const FROM_GAIN_R = vec3( 8.42712, - 9.02804, 0.268173 );
 const FROM_GAIN_G = vec3( 1.53333, 6.29916, - 0.288388 );
 const FROM_GAIN_B = vec3( 17.3479, 17.2285, 1.5731 );
 
-/** The colour `c` (linear scene units; `scale` takes it to the retinal illuminance `retina` sets:
- * `purkinjeScale`) with the rods' change added, times `amount` (`c` itself while `amount` is 0,
- * by day). */
+/**
+ * The colour `c` (linear scene units; `scale`: `purkinjeScale`) with the rods' change added, times
+ * `amount` (`c` itself while `amount` is 0, by day).
+ */
 export const purkinjeShift = Fn( ( [ c, scale, amount ]: [ V3, F, F ] ) => {
 
 	const out = c.toVar();

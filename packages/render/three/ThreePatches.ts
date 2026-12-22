@@ -4,15 +4,14 @@ import { missing } from './Internals.ts';
 
 // Patches of three's internals where r187 has no public path, and one build ahead of the frame.
 //
-// A patch of the bindings (`installBindingPatches`): a render object's bind groups are cloned
-// from its build's (NodeBuilderState.createBindings), and a cloned texture binding starts with the
+// A patch of the bindings (`installBindingPatches`): a render object's bind groups are cloned from
+// its build's (NodeBuilderState.createBindings), and a cloned texture binding starts with the
 // texture its node held when the material was built; `_createBindings` makes that texture ready on
-// the GPU before the first update moves the binding to the node's current one. Once the app has
-// put another texture in the node and disposed the first, every new render object of the material
-// (a new mesh's shadow draw) uploads the disposed texture again, and it stays on the GPU for good,
-// since its dispose event has already fired. The patch starts each
-// texture binding at its node's current texture, which is where the first update would move it.
-// There is no public path: the build's bindings are three's internal state.
+// the GPU before the first update moves the binding to the node's current one. Once the app has put
+// another texture in the node and disposed the first, every new render object of the material (a
+// new mesh's shadow draw) uploads the disposed texture again, and it stays on the GPU for good,
+// since its dispose event has already fired. The patch starts each texture binding at its node's
+// current texture, which is where the first update would move it.
 //
 // The same hook patches the uniform groups' range bookkeeping (`patchUniformRanges`). r187 records
 // which of a group's uniforms changed this frame in a Set (`UniformsGroup._addedIndices`) that it
@@ -75,10 +74,10 @@ function checkRevision( user: string, revision: string ): void {
 
 }
 
-/** Patches the renderer's bindings (an instance) so that a new bind group's texture bindings start at
- * their node's current texture, not the one the material was built with (see the header). Call after
- * `renderer.init()`. Throws on a three revision other than 187, or on a renderer without the member
- * it patches. */
+/**
+ * See the header. Call after `renderer.init()`. Throws on a three revision other than 187, or on a
+ * renderer without the member it patches.
+ */
 export function installBindingPatches( renderer: unknown, revision: string = REVISION ): void {
 
 	checkRevision( 'installBindingPatches', revision );
@@ -115,7 +114,7 @@ type UniformsGroup = {
 };
 
 // Replaces the uniform groups' `addUniformUpdateRange` and `clearUpdateRanges` (on the class three
-// does not export, found from a group) with a version that allocates nothing per frame (see the header).
+// does not export, found from a group) with a version that allocates nothing per frame.
 function patchUniformRanges( group: object ): void {
 
 	let proto: Host | null = Object.getPrototypeOf( group );
@@ -162,11 +161,11 @@ function patchUniformRanges( group: object ): void {
 
 }
 
-/** Builds one throwaway receiver of `scene`'s lights and environment through the backend's node
- * builder (no pipeline), so the nodes r187 makes inside the first lit build exist before any material
- * the frame draws is built (see the header). Call once, after the lights, their shadows' filters
- * and the scene's environment are in place and before the first frame. Throws on a three revision
- * other than 187, or on a renderer without the members it builds through. */
+/**
+ * See the header. Call once, after the lights, their shadows' filters and the scene's environment
+ * are in place and before the first frame. Throws on a three revision other than 187, or on a
+ * renderer without the members it builds through.
+ */
 export function primeSharedNodes( renderer: WebGPURenderer, scene: Scene, camera: Camera, revision: string = REVISION ): void {
 
 	checkRevision( 'primeSharedNodes', revision );
@@ -196,11 +195,11 @@ export function primeSharedNodes( renderer: WebGPURenderer, scene: Scene, camera
 
 }
 
-/** Marks `target`'s depth as initialised for three, so r187 never clears it on its own: the frame
- * graph decides every clear and load of the depth it owns (see the header). Call as the graph binds
- * a target with depth, before it renders into it. A renderer without three's texture records (the
- * frame graph's tables run it on stand-in renderers) is left alone: in the app `checkRenderer`
- * (Internals.ts) has checked them at start. */
+/**
+ * See the header. Call as the graph binds a target with depth, before it renders into it. A
+ * renderer without three's texture records (the frame graph's tables run it on stand-in renderers)
+ * is left alone: in the app `checkRenderer` (Internals.ts) has checked them at start.
+ */
 export function ownDepthClears( renderer: unknown, target: RenderTarget ): void {
 
 	// (`get` makes the record when the target has none yet; three's first render then fills it in)
@@ -211,10 +210,10 @@ export function ownDepthClears( renderer: unknown, target: RenderTarget ): void 
 
 type CompareTexture = { isDepthTexture?: boolean; isArrayTexture?: boolean; minFilter?: number; magFilter?: number; mipmaps?: unknown[]; generateMipmaps?: boolean };
 
-/** Writes the fragment stage's comparison samples of a depth texture with one level and one filter
- * at level 0, so they may run in any control flow (see the header). Installed once, before any
- * shader is built (lighting/SolarShadow.ts, at its load). Throws on a three revision other than 187
- * or a builder without the method it wraps. */
+/**
+ * See the header. Installed once, before any shader is built (lighting/SolarShadow.ts, at its
+ * load). Throws on a three revision other than 187 or a builder without the method it wraps.
+ */
 export function installComparisonsAtLevel( revision: string = REVISION ): void {
 
 	checkRevision( 'installComparisonsAtLevel', revision );

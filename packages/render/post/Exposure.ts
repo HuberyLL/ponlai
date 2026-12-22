@@ -7,19 +7,16 @@ type V4 = THREE.Node<'vec4'>;
 
 // The frame's exposure target, in stops, from the light on a white card and the sky.
 //
-// The frame's exposure target, in stops (EV = log2 of the factor that scales scene radiance into
-// the exposed image), from an incident meter and the sky. The meter reads the light falling on the
-// scene, not the light leaving it, so the albedo stays out of it: a dark meadow stays dark against
-// a pale beach. It reads that light where it falls on a white card laid level under the open sky,
-// not where it falls on what the frame holds, so under one sky every view takes one exposure: the
-// island is watched from above as the camera turns about it, and a frame that brightens or darkens
-// as it turns reads as the camera's doing, not the world's. The exposure follows the clock and the
-// weather alone.
+// EV is log2 of the factor that scales scene radiance into the exposed image. The incident meter
+// reads the light falling on the scene, not the light leaving it, so the albedo stays out of it: a
+// dark meadow stays dark against a pale beach. It reads that light where it falls on a white card
+// laid level under the open sky, not where it falls on what the frame holds, so under one sky every
+// view takes one exposure: the island is watched from above as the camera turns about it, and a
+// frame that brightens or darkens as it turns reads as the camera's doing, not the world's. The
+// exposure follows the clock and the weather alone.
 // - m_C: log2 of the white card's metering illuminance (Metering.ts `buildMeter`): the sky's upper
-//   hemisphere (shared.ts `skyIrradianceSource`, without the low sun's lift only the water takes)
-//   and the key by the cosine level ground takes it by (lighting/KeyLift.ts `liftKeyWorld`), as the
-//   sea's metering reads it (ocean/Water.ts), with no shadow and no cloud's shadow at a point. A
-//   cloud's shadow passing over the island darkens it on screen.
+//   hemisphere and the key by the cosine level ground takes it by, with no shadow and no cloud's
+//   shadow at a point. A cloud's shadow passing over the island darkens it on screen.
 // - The look chooses the meter (look/Look.ts `ExposureLook.meter`): the island's look meters the
 //   white card, the neutral look of the test scenes the frame (the frame meter: m_M, m_H and the
 //   highlight key κ_H below are its terms), where a key of 0 puts the frame's typical light at 1.
@@ -27,14 +24,10 @@ type V4 = THREE.Node<'vec4'>;
 //   meter, so under the other its frames land a stop or two off.
 // - m_M: the mean of log2 M (the metering illuminance) over its histogram between the 10th and the
 //   90th percentile of the total weight, bins at their centres, a bin that straddles a percentile
-//   counted in part: a trimmed mean that ignores crevices and glints. The histograms bin the values
-//   as stored, pre-exposed, so their range follows the exposure; the meter takes P back out of both
-//   means, which reach the target in scene units (Metering.ts, PreExposure.ts).
-// - m_H: the mean of log2 Y (hdr's luminance) between its 90th and 97th percentile: the
-//   brightness of the frame's brightest few percent. The sky's pixels enter it at the sky's own
-//   light, before the night sky's seen gain darkens the drawn sky (Metering.ts, shared.ts
-//   `seenNight`), so the exposure follows the light the scene takes, not how dark the night sky is
-//   drawn over it.
+//   counted in part: a trimmed mean that ignores crevices and glints.
+// - m_H: the mean of log2 Y (hdr's luminance) between its 90th and 97th percentile: the brightness
+//   of the frame's brightest few percent. The sky's pixels enter it at the sky's own light
+//   (Metering.ts).
 // - m_S: log2 of the sky's geometric-mean luminance exp( mean ln Y ) over the upper hemisphere
 //   (shared.ts `skyMeterLog2`: Sky.ts reduces it from each environment bake, and the dome writes
 //   the same luminance as its metering illuminance), so a sky-filled view is metered by the sky's
@@ -43,22 +36,20 @@ type V4 = THREE.Node<'vec4'>;
 //   the frame meter's highlight key κ_H (the bright band lands at 2^κ_H at most) and the sky's
 //   share β.
 // - The target, in three steps:
-//   - The scene's exposure: e_C = κ - m_C. Under the frame meter, e_M = κ - m_M held down by
-//     the highlight guard e_H = κ_H - m_H as
-//     their soft minimum, e_G = -k log2( 2^( -e_M / k ) + 2^( -e_H / k ) ) with k = SOFT_MIN (a
-//     quarter of a stop): the lower of the two where they lie apart, eased where they meet, so the
-//     exposure does not turn a corner as a view's highlight guard takes over from its meter (at most
-//     k under the lower, where they are equal; under a tenth of a stop once they lie half a stop
-//     apart).
+//   - The scene's exposure: e_C = κ - m_C. Under the frame meter, e_M = κ - m_M held down by the
+//     highlight guard e_H = κ_H - m_H as their soft minimum, e_G = -k log2( 2^( -e_M / k ) + 2^(
+//     -e_H / k ) ) with k = SOFT_MIN: the lower of the two where they lie apart, eased where they
+//     meet, so the exposure does not turn a corner as a view's highlight guard takes over from its
+//     meter (at most k under the lower, where they are equal; under a tenth of a stop once they lie
+//     half a stop apart).
 //   - The blend: the sky's own exposure e_S = κ - m_S and the scene's blend in stops by the sky's
-//     share, e = ( 1 - β ) e_C + β e_S (e_G in place of e_C under the frame meter): the sky's
-//     own brightness weighs into the exposure beside the land's light, so a view follows the sky's
-//     light through the day.
+//     share, e = ( 1 - β ) e_C + β e_S (e_G in place of e_C under the frame meter), so a view
+//     follows the sky's light through the day.
 //   - The bound: EV_t = clamp( e, e_S - 4, e_S + 5 ) plus the GUI's offset (stops), both bounds
 //     offset too (EXPOSURE_UNDER, EXPOSURE_OVER): a window about the sky's exposure that the
-//     adaptation holds EV in (`exposureAdapt`). It bounds the frame meter, which a frame of glare
-//     or of black could otherwise carry past what the sky allows; the incident meter's e lies inside
-//     it at every hour of the four skies measured.
+//     adaptation holds EV in. It bounds the frame meter, which a frame of glare or of black could
+//     otherwise carry past what the sky allows; the incident meter's e lies inside it at every hour
+//     of the four skies measured.
 // - No reading (the frame meter): where M's histogram holds less than a sample's weight, e_M is the
 //   sky's exposure e_S; where Y's holds none, the guard drops out.
 // - The night's darkness is the night key's job: the meter reads night light as it reads the day's.
@@ -68,42 +59,37 @@ type V4 = THREE.Node<'vec4'>;
 //   second-order filter on EV, EV'' = -2 ω EV' - ω^2 ( EV - EV_t ), ω = 1 / τ (Lowe, "Critically
 //   Damped Ease-In/Ease-Out Smoothing", Game Programming Gems 4, 2004): it starts with no kink;
 //   from rest a held target is reached without overshoot; a target that moves while the EV is
-//   moving can be passed by a little. A target that turns back mid-way bends the motion rather
-//   than restarting it. Each frame takes the filter's exact step over the scene clock's step dt
-//   for the target held over it, with y = EV - EV_t and v = EV':
-//   y' = ( y + ( v + ω y ) dt ) e^( -ω dt ), v' = ( v - ω ( v + ω y ) dt ) e^( -ω dt ), stable at
-//   any dt and the same curve at any frame rate. τ is keyed by the way the exposure moves:
-//   `adaptUp` while it rises (the view grew darker), `adaptDown` while it falls (the view grew
-//   brighter). Both are 0.05 s in every key, the eye's light adaptation: Durand and Dorsey model
-//   the cones' recovery of sensitivity after a rise or a small fall of the light as a first-order
-//   filter of time constant 0.1 s ("Interactive Tone Mapping", Eurographics Workshop on
-//   Rendering, 2000), and the scene's changes of light by day (a pan from the sea to the land, a
-//   cloud's shadow) are of that kind, not the minutes of dark adaptation after a large fall. Two
-//   such filters in a row, as this one is, lag an input that moves at a steady rate (a pan) by
-//   2 τ, a first-order filter by its own time constant, so τ = 0.05 s lags a pan by the eye's
-//   0.1 s. From rest the share of a held step still to go is y( t ) / y( 0 ) = ( 1 + ω t )
-//   e^( -ω t ), so half the step is covered in about 0.084 s and 90 % of it in about 0.19 s.
-//   Held at a bound of the target's range, EV stops there and its
-//   velocity is cleared, so it leaves the bound from rest.
-//   The state, one RGBA32F texel: ( EV, v, EV_t, moved ), stops, stops per second, stops, and 1
-//   where this frame's EV differs from the previous frame's (as floats, exactly), else 0. A reset
-//   (the app's first frame, a scene event that cuts), a paused clock (dt 0) and so the test mode,
-//   a paused page, put EV = EV_t and v = 0: a paused frame equals a fresh load's. `moved` is a
-//   diagnostic (the app's exposure readout): after a snap it is 1 for one frame, until EV stands
-//   still. Nothing in the frame reads the previous frame's exposure before the meter.
+//   moving can be passed by a little. Each frame takes the filter's exact step over the scene
+//   clock's step dt for the target held over it, with y = EV - EV_t and v = EV': y' = ( y + ( v + ω
+//   y ) dt ) e^( -ω dt ), v' = ( v - ω ( v + ω y ) dt ) e^( -ω dt ), stable at any dt and the same
+//   curve at any frame rate. τ is keyed by the way the exposure moves: `adaptUp` while it rises
+//   (the view grew darker), `adaptDown` while it falls. Both are 0.05 s in every key, the eye's
+//   light adaptation: Durand and Dorsey model the cones' recovery of sensitivity after a rise or a
+//   small fall of the light as a first-order filter of time constant 0.1 s ("Interactive Tone
+//   Mapping", Eurographics Workshop on Rendering, 2000), and the scene's changes of light by day (a
+//   pan from the sea to the land, a cloud's shadow) are of that kind, not the minutes of dark
+//   adaptation after a large fall. Two such filters in a row, as this one is, lag an input that
+//   moves at a steady rate (a pan) by 2 τ, a first-order filter by its own time constant, so τ =
+//   0.05 s lags a pan by the eye's 0.1 s. From rest half a held step is covered in about 0.084 s
+//   and 90 % of it in about 0.19 s. Held at a bound of the target's range, EV stops there and its
+//   velocity is cleared, so it leaves the bound from rest. The state, one RGBA32F texel: ( EV, v,
+//   EV_t, moved ), stops, stops per second, stops, and 1 where this frame's EV differs from the
+//   previous frame's (as floats, exactly), else 0. A reset (the app's first frame, a scene event
+//   that cuts) and a paused clock (dt 0) put EV = EV_t and v = 0: a paused frame equals a fresh
+//   load's. `moved` is a diagnostic (the app's exposure readout): after a snap it is 1 for one
+//   frame. Nothing in the frame reads the previous frame's exposure before the meter.
 // - A stepped clip (capture-clip.mjs, `window.__PONLAI_CLIP__` set) snaps the same way on every
 //   frame: a temporal rest converged on a stopped clock jumps to its target while running frames
-//   still lag behind theirs, so a clip compared with its rest or with the ground truth would differ by the lag
-//   alone. Freezing the adaptation on every side compares the images, not the adaptation.
+//   still lag behind theirs, so a clip compared with its rest or with the ground truth would differ
+//   by the lag alone.
 // - EV stays absolute (scene units to the exposed image). `hdr` is stored pre-exposed by 2^P
 //   (PreExposure.ts), so the display chain reads the exposure as 2^( EV - P ) (Pipeline.ts
-//   `exposureRead`), and P follows this EV read back a frame or two late.
+//   `exposureRead`).
 
-/** The window about the sky's exposure e_S the target is held in, stops under and over it (see the
- * header). */
+/** The window about the sky's exposure e_S the target is held in, stops under and over it. */
 export const EXPOSURE_UNDER = 4;
 export const EXPOSURE_OVER = 5;
-/** The soft minimum's width k, in stops (see the header). */
+/** The soft minimum's width k, in stops. */
 export const SOFT_MIN = 0.25;
 
 /** The target: ( EV_t, its lower bound, its upper bound ), stops, from the trimmed means `meter`
@@ -112,17 +98,14 @@ export const SOFT_MIN = 0.25;
  * card's log2 metering illuminance `card` and `incident` (1: the scene's branch reads the card). */
 export const exposureTarget = Fn( ( [ meter, hasMeter, high, hasHigh, sky, key, highlight, skyShare, offset, card, incident ]: F[] ) => {
 
-	// the sky's exposure and the scene's (the sky's where the scene has no reading)
+	// the scene's exposure is the sky's where the scene has no reading
 	const eS = key.sub( sky ).toVar();
 	const eM = select( hasMeter.greaterThan( 0.5 ), key.sub( meter ), eS ).toVar();
-	// the highlight guard on the scene's branch alone: the soft minimum, as the lower one less its
-	// easing (no power of a large value to overflow)
+	// the soft minimum, as the lower one less its easing (no power of a large value to overflow)
 	const eH = highlight.sub( high ).toVar();
 	const guarded = min( eM, eH ).sub( log2( exp2( abs( eM.sub( eH ) ).div( - SOFT_MIN ) ).add( 1 ) ).mul( SOFT_MIN ) ).toVar();
 	const metered = select( hasHigh.greaterThan( 0.5 ), guarded, eM );
-	// the incident meter: the white card's light, the same in every view under one sky
 	const scene = select( incident.greaterThan( 0.5 ), key.sub( card ), metered );
-	// the two blended in stops by the sky's share, held in the window about the sky's exposure
 	const e = mix( scene, eS, skyShare );
 	const lo = eS.sub( EXPOSURE_UNDER ).add( offset ), hi = eS.add( EXPOSURE_OVER ).add( offset );
 	return vec3( clamp( e.add( offset ), lo, hi ), lo, hi );
@@ -133,9 +116,11 @@ export const exposureTarget = Fn( ( [ meter, hasMeter, high, hasHigh, sky, key, 
 	{ name: 'card', type: 'float' }, { name: 'incident', type: 'float' },
 ] } );
 
-/** The exposure state's step: from the target `aim` ( EV_t, its bounds: `exposureTarget` ), the
- * previous state ( EV, v, EV_t, moved ), the scene clock's step `dt` (seconds), the time
- * constants `up` and `down` (seconds) and `snap` (1: reset to the target), the new state. */
+/**
+ * The exposure state's step: from the target `aim` ( EV_t, its bounds: `exposureTarget` ), the
+ * previous state `previous`, the scene clock's step `dt` (seconds), the time constants `up` and
+ * `down` (seconds) and `snap` (1: reset to the target).
+ */
 export const exposureAdapt = Fn( ( [ aim, previous, dt, up, down, snap ]: [ V3, V4, F, F, F, F ] ) => {
 
 	const t = aim.x.toVar(), lo = aim.y.toVar(), hi = aim.z.toVar();

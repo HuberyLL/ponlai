@@ -4,15 +4,11 @@ import { gpuDevice, wrapBeginRender } from '../../three/Backend.ts';
 
 // The frame graph's attachment ops: stores discarded and resolves dropped where unread.
 //
-// The frame graph's attachment ops applied to the render passes three records: a store discarded
-// where nothing later reads the attachment, a multisample resolve dropped where nothing samples it
-// before the next draw into the same samples. The table is derived from the passes that run in the
-// frame (GraphCompiler's enabled mask), so it follows the weather: under rain the water stores its
-// samples for the rain to load and leaves the resolve to it, and the rain discards the samples and
-// the depth once resolved; without rain the water itself discards its multisampled colour once
-// resolved, and stores the depth the surface resolve then reads. Its legacy table is what Pipeline
-// did by hand before the graph ran its passes: the scene's multisampled colour and depth discarded
-// in the rain pass only, the water's stores and resolve kept.
+// The table is derived from the passes that run in the frame (GraphCompiler's enabled mask), so it
+// follows the weather: under rain the water stores its samples for the rain to load and leaves the
+// resolve to it, and the rain discards the samples and the depth once resolved; without rain the
+// water itself discards its multisampled colour once resolved, and stores the depth the surface
+// resolve then reads.
 //
 // A store is discarded only where no pass DECLARES a later read, so every texture a pass binds must
 // be declared (`read`, `readOptional`): an undeclared read of a discarded attachment shows garbage,
@@ -40,27 +36,27 @@ import { gpuDevice, wrapBeginRender } from '../../three/Backend.ts';
 // AFTER it that returns encoders of its own without calling the earlier wrapper bypasses it
 // silently. The frame's submit batching (`SubmitBatch.ts`) patches the encoder prototypes and makes
 // its own staging encoders from the native method, so it composes in either order. A command
-// recorder (tried for the frame pacing as CommandBatch, not shipped: it hands three a recording
-// encoder and replays it later through the device method it saved) is the case that bypasses it,
-// so such a wrapper must be installed before AttachmentOps: AttachmentOps then wraps the recording
-// encoder's `beginRenderPass`, and the recording keeps the rewritten descriptor. A wrapper
-// installed later is flagged (`overwrapped`), and the graph's dev check compares the rewrites that
-// reached the encoder with the table's (frames that differ counted in `opsMismatchFrames`,
-// the diagnostics' `graph`). Re-check all of this on a three upgrade. The copied descriptor leaves three's cached one as it was.
+// recorder, which hands three a recording encoder and replays it later through the device method it
+// saved, bypasses it that way, so such a wrapper must be installed before AttachmentOps:
+// AttachmentOps then wraps the recording encoder's `beginRenderPass`, and the recording keeps the
+// rewritten descriptor. A wrapper installed later is flagged (`overwrapped`), and the graph's dev
+// check compares the rewrites that reached the encoder with the table's (frames that differ counted
+// in `opsMismatchFrames`, the diagnostics' `graph`). The copied descriptor leaves three's cached
+// one as it was.
 //
 // It acts only while the graph executes (`begin` / `end`) and only on the executing pass's own
 // target: a pass that renders other targets inside it (a shadow map, a bloom chain) is untouched.
-// The table comes from the URL option `fgOps`: derived (the default), legacy (the graph's ops before
-// they were derived), store (every store and resolve kept, as three records them) or off (not
-// applied at all). Without `fgOps`, `post=store-scene` (and `post=legacy`, which includes it)
-// keeps every store: the A/B without the discards.
+// The URL option `fgOps` picks the table (docs/reference/url-options.md), or `off`: not applied at
+// all.
 
 export type AttachmentOpsMode = OpsMode | 'off';
 
 const MODES: readonly AttachmentOpsMode[] = [ 'derived', 'legacy', 'store', 'off' ];
 
-/** `fgOps` from the app's options or `params` (derived, legacy, store or off); without it `store`
- * under `post=store-scene` or `post=legacy`, else `derived`. */
+/**
+ * `fgOps` from the app's options or `params`; without it `store` under `post=store-scene` or
+ * `post=legacy`, else `derived`.
+ */
 export function opsModeFromURL( params: SettingsQuery | null = settings ): AttachmentOpsMode {
 
 	if ( params === null ) return 'derived';
@@ -89,14 +85,13 @@ function through( host: object, own: Callable | null, method: string ): Callable
 export class AttachmentOps {
 
 	readonly mode: AttachmentOpsMode;
-	/** Descriptors rewritten since `begin` (the graph's `opsApplied`). */
+	/** Descriptors rewritten since `begin`. */
 	applied = 0;
 	/** Descriptors whose attachment count did not match the pass's ops (dev check). */
 	mismatches = 0;
-	/** Second render passes begun on an encoder already rewritten (passed on unchanged). */
+	/** Second render passes begun on an encoder already rewritten. */
 	rebegins = 0;
-	/** The device's createCommandEncoder was replaced after install (by a wrapper that may not
-	 * call through: see the note at the top). */
+	/** The device's createCommandEncoder was replaced after install: see the note at the top. */
 	overwrapped = false;
 	private readonly renderer: unknown;
 	private readonly dev: boolean;
@@ -121,8 +116,8 @@ export class AttachmentOps {
 		this.renderer = renderer;
 		this.mode = options.mode ?? opsModeFromURL();
 		this.dev = options.dev === true;
-		// (dev: a misspelt fgOps falls back to the default, which would make an A/B compare the
-		// default with itself)
+		// dev: a misspelt fgOps falls back to the default, which would make an A/B compare the
+		// default with itself
 		const asked = this.dev && options.mode === undefined ? settings.get( 'fgOps' ) : null;
 		if ( asked !== null && asked !== this.mode ) console.warn( `fgOps=${ asked } is not one of ${ MODES.join( ', ' ) }: the ops are ${ this.mode }` );
 
@@ -134,9 +129,10 @@ export class AttachmentOps {
 
 	}
 
-	/** Wraps the renderer's backend's `beginRender` and the device's `createCommandEncoder` (instance
-	 * properties; `uninstall` restores what was there). Install after any wrapper of
-	 * createCommandEncoder that does not call through (a command recorder). */
+	/**
+	 * Wraps the renderer's backend's `beginRender` and the device's `createCommandEncoder`, as
+	 * instance properties; see the header for the order against other wrappers.
+	 */
 	install(): void {
 
 		if ( this.restore ) return;
@@ -199,7 +195,6 @@ export class AttachmentOps {
 
 	}
 
-	/** The frame's table (the graph's enabled mask); the ops act until `end`. */
 	begin( table: OpsTable | null ): void {
 
 		this.active = this.mode !== 'off' && table !== null;
@@ -222,7 +217,7 @@ export class AttachmentOps {
 
 	}
 
-	/** The executing pass: its own render target (null: the canvas) and its ops. */
+	/** `target`: the executing pass's own (null: the canvas). */
 	enterPass( target: unknown, ops: PassOps | null ): void {
 
 		this.target = target;
@@ -257,7 +252,7 @@ export class AttachmentOps {
 			if ( ! begun ) out = self.rewrite( descriptor, ops, count );
 			else {
 
-				// a pass re-begun on its encoder (see the note at the top): left as three made it
+				// see the note at the top
 				self.rebegins ++;
 				if ( self.dev ) console.error( `AttachmentOps: '${ ops.pass }' began a second render pass on its encoder; its first pass was already rewritten` );
 
@@ -299,7 +294,6 @@ export class AttachmentOps {
 
 	}
 
-	/** The table in effect (for diagnostics). */
 	get current(): OpsTable | null {
 
 		return this.table;

@@ -1,10 +1,10 @@
 // The frame graph's declarations and their compiler: order checks, culling and attachment ops.
 //
-// The frame graph's declarations and their compiler, after the FrameGraph of O'Donnell (Frostbite,
-// GDC 2017); Unreal's RDG and Unity's RenderGraph are implementations of the same idea. Passes
-// declare what they read and write, each write makes a new version of its resource, and the
-// compiler checks the declared order against those versions, culls passes nothing live reads and
-// derives each attachment's load, store and multisample resolve from the passes that run.
+// After the FrameGraph of O'Donnell (Frostbite, GDC 2017); Unreal's RDG and Unity's RenderGraph are
+// implementations of the same idea. Passes declare what they read and write, each write makes a new
+// version of its resource, and the compiler checks the declared order against those versions, culls
+// passes nothing live reads and derives each attachment's load, store and multisample resolve from
+// the passes that run.
 //
 // Unlike Frostbite's graph this one does not alias memory, insert barriers or rebuild every frame:
 // WebGPU tracks its own hazards, and the passes are declared once, when the pipeline is built. A
@@ -21,10 +21,11 @@
 // Pure TypeScript with no runtime import, so Node runs it directly (tools/render/verify-framegraph.mjs);
 // FrameGraph.ts executes the compiled graph with three's renderer.
 
-/** The size of a resource: a share of the scene's render, of the canvas, or fixed. The rounding is
- * the one the passes had before the graph: `floor( w * scale )` (rtt passes and bloom chains, at
- * least `min` when given), `max( floor( w / divisor ), 1 )` (a reduced pass), and the canvas
- * never smaller than the render. */
+/**
+ * The size of a resource: a share of the scene's render, of the canvas, or fixed. Rounding: `floor(
+ * w * scale )` (rtt passes and bloom chains, at least `min` when given), `max( floor( w / divisor
+ * ), 1 )` (a reduced pass), and the canvas never smaller than the render.
+ */
 export type SizeClass =
 	| { of: 'render'; scale?: number; divisor?: number; min?: number }
 	| { of: 'canvas'; scale?: number }
@@ -37,11 +38,12 @@ export type PassKind = 'scene' | 'quad' | 'chain' | 'compute' | 'callback';
 /** 'sample': through a sampler or a load of the resolved texture; 'samples': the multisampled
  * samples themselves (a load per sample). */
 export type ReadMode = 'sample' | 'samples';
-/** 'derived' (the default) follows the passes that run: a store is discarded where no later pass
+/**
+ * 'derived' (the default) follows the passes that run: a store is discarded where no later pass
  * loads or reads the attachment, a multisample resolve dropped where nothing samples it before the
- * next draw into the same samples. 'legacy' is the graph before derived ops: the multisampled stores
- * discarded in the rain pass only (as Pipeline discarded them by hand before the graph ran its
- * passes). 'store' keeps every store and resolve, as three records them (`post=store-scene`). */
+ * next draw into the same samples. 'legacy' discards the multisampled stores in the rain pass only.
+ * 'store' keeps every store and resolve, as three records them (`post=store-scene`).
+ */
 export type OpsMode = 'legacy' | 'derived' | 'store';
 export type Samples = number | 'scene';
 
@@ -77,9 +79,7 @@ export interface ResourceDecl {
 	readonly persistent: boolean;
 	// the canvas (an import without a texture)
 	readonly canvas: boolean;
-	// two physical textures swapped at the end of each frame (`previous`)
 	pingPong: boolean;
-	// the latest version declared so far
 	latest: number;
 	// versions[ v ] = the index of the pass that wrote version v (-1: before the frame)
 	readonly producers: number[];
@@ -93,7 +93,7 @@ export interface DepthDecl { readonly resource: number; readonly version: number
 export interface PassFlags {
 	label: string;
 	when?: unknown;
-	// a name for the `when` predicate, for tables and introspection
+	// names the `when` predicate in tables
 	whenLabel?: string;
 	jittered?: boolean;
 	neverCull?: boolean;
@@ -108,9 +108,8 @@ export interface PassDecl {
 	readonly kind: PassKind;
 	label: string;
 	readonly reads: ReadDecl[];
-	// colour attachments in attachment order (several: an MRT)
 	readonly writes: WriteDecl[];
-	// versions written through storage (compute and callback passes): no attachment, no render target
+	// written through storage: no attachment, no render target
 	readonly storage: WriteDecl[];
 	depth: DepthDecl | null;
 	conditional: boolean;
@@ -133,11 +132,10 @@ export interface PassBuilder {
 	write( h: ResourceHandle, options?: { clear?: boolean; blend?: string } ): ResourceHandle;
 	/** The depth attachment: tested and written (`write`), or tested only. */
 	depth( h: ResourceHandle, options: { write: boolean; clear?: boolean } ): ResourceHandle;
-	/** Writes a colour or imported texture through storage (compute and callback passes: a kernel's
-	 * store, a copy into it) and returns the new version: no attachment and no render target, so the
-	 * targets and the attachment ops ignore it, but it makes a version like any write (its pass is
-	 * its producer for culling and the version checks). Partial: what the version before held is
-	 * kept alive. */
+	/**
+	 * Writes a colour or imported texture through storage (compute and callback passes) and returns
+	 * the new version: see the header.
+	 */
 	storage( h: ResourceHandle ): ResourceHandle;
 }
 
@@ -173,7 +171,7 @@ const sizeKey = ( s: SizeClass ): string => s.of === 'fixed' ? `fixed:${ s.width
 	: s.of === 'canvas' ? `canvas:${ s.scale ?? 1 }`
 		: `render:${ s.scale ?? 1 }:${ s.divisor ?? 0 }:${ s.min ?? 0 }`;
 
-/** A stable key per size class (structurally equal classes share it). */
+/** Structurally equal classes share a key. */
 export function sizeClassKey( s: SizeClass ): string {
 
 	return sizeKey( s );
@@ -189,7 +187,7 @@ export function targetKey( colors: readonly string[], depth: string | null ): st
 
 }
 
-/** The pixel size of a class at the given extents, with the rounding the passes had before. */
+/** See `SizeClass` for the rounding. */
 export function resolveSize( s: SizeClass, e: Extents ): Size {
 
 	if ( s.of === 'fixed' ) return { width: s.width, height: s.height };
@@ -214,7 +212,7 @@ export function resolveSize( s: SizeClass, e: Extents ): Size {
 
 }
 
-/** The declarations: resources, passes in execution order, frame-end copies, the debug view. */
+/** The passes are in execution order; the copies run at the frame's end. */
 export class GraphDecl {
 
 	readonly resources: ResourceDecl[] = [];
@@ -223,7 +221,7 @@ export class GraphDecl {
 	debugView: number | null = null;
 	private building: PassDecl | null = null;
 	private names = new Set<string>();
-	// each MRT's attachment names, in order, from the first pass that drew with it (checkMrt)
+	// each MRT's attachment names, in order, from the first pass that drew with it
 	private mrtLayouts = new Map<object, string>();
 
 	private resource( name: string, kind: ResourceKind, desc: ResourceDesc, persistent: boolean, canvas: boolean ): ResourceHandle {
@@ -237,7 +235,7 @@ export class GraphDecl {
 
 	}
 
-	/** A colour resource (`persistent`: its content survives the frame). */
+	/** `persistent`: its content survives the frame. */
 	color( name: string, desc: ResourceDesc, persistent = false ): ResourceHandle {
 
 		if ( desc.mips && ( desc.samples ?? 1 ) !== 1 ) fail( `resource '${ name }': mips need a single-sampled target` );
@@ -251,7 +249,7 @@ export class GraphDecl {
 
 	}
 
-	/** A texture made outside the graph (or the canvas: `canvas` true), read or written as is. */
+	/** A texture made outside the graph, or the canvas. */
 	import( name: string, desc: ResourceDesc, canvas = false ): ResourceHandle {
 
 		return this.resource( name, 'import', desc, true, canvas );
@@ -283,7 +281,7 @@ export class GraphDecl {
 
 	}
 
-	/** The resource the debug view shows (kept live and stored). */
+	/** The resource shown is kept live and stored. */
 	setDebugView( h: ResourceHandle | null ): void {
 
 		this.debugView = h ? this.get( h ).id : null;
@@ -296,8 +294,10 @@ export class GraphDecl {
 
 	}
 
-	/** Declares a pass; `setup` declares its reads and writes through the builder and returns its
-	 * flags (and, in FrameGraph, its executor), which are returned as given. */
+	/**
+	 * `setup` declares the pass's reads and writes through the builder; its flags (and, in
+	 * FrameGraph, its executor) are returned as given.
+	 */
 	addPass<T extends PassFlags>( name: string, kind: PassKind, setup: ( b: PassBuilder ) => T ): T {
 
 		if ( this.passes.some( ( p ) => p.name === name ) ) fail( `pass '${ name }' declared twice` );
@@ -423,10 +423,11 @@ export class GraphDecl {
 	// An MRT and its pass's target are a pair (three's contract, which its cache keys rest on): an
 	// MRT picks each output's attachment by the texture's name, and three r187 keys a draw's node
 	// build by the MRT and its pipeline by the first attachment, not by the later attachments'
-	// names. So every output of the MRT names an attachment of the pass (none is computed only to be
-	// dropped; a material's own mrtNode may add the attachments the MRT leaves out), and every pass
-	// that draws with one MRT has the same attachments in the same order: a second layout would get
-	// the first one's shader, its outputs in the wrong attachments.
+	// names (three-behaviour.md, Multiple render targets). So every output of the MRT names an
+	// attachment of the pass (none is computed only to be dropped; a material's own mrtNode may add
+	// the attachments the MRT leaves out), and every pass that draws with one MRT has the same
+	// attachments in the same order: a second layout would get the first one's shader, its outputs
+	// in the wrong attachments.
 	private checkMrt( pass: PassDecl, mrt: unknown ): void {
 
 		if ( mrt === null || typeof mrt !== 'object' ) return;
@@ -441,7 +442,6 @@ export class GraphDecl {
 
 	}
 
-	// Checks that need the whole setup of one pass.
 	private checkPass( pass: PassDecl ): void {
 
 		const name = pass.name;
@@ -460,9 +460,9 @@ export class GraphDecl {
 		// three r187 sets one clear flag for every colour attachment of a pass (renderer.autoClearColor)
 		if ( pass.writes.length > 1 && new Set( pass.writes.map( ( w ) => drawsOver( pass, w ) ) ).size > 1 )
 			fail( `'${ name }' clears some of its attachments and loads others: three clears all or none` );
-		// the graph makes a target of one colour attachment at least (three r187 allows a depth-only
-		// target, `count: 0`, which the graph does not use); the depth-only draws planned (the
-		// vegetation's depth copies) stay inside their colour pass with colorWrite off
+		// the graph makes a target of one colour attachment at least (three r187 allows a
+		// depth-only target, `count: 0`, which the graph does not use); depth-only draws stay
+		// inside their colour pass with colorWrite off
 		if ( pass.depth && pass.writes.length === 0 && pass.kind !== 'compute' )
 			fail( `'${ name }' has a depth attachment but no colour attachment: depth-only passes are not supported (the graph's targets carry a colour texture)` );
 		if ( pass.kind === 'compute' && ( pass.writes.length > 0 || pass.depth ) )
@@ -486,12 +486,9 @@ export class GraphDecl {
 
 }
 
-// ---- compiled graph
-
 export interface CompileOptions {
-	// the scene's sample count (`samples: 'scene'`)
 	sceneSamples: number;
-	// the passes whose multisampled stores the legacy table discards (today's: the rain)
+	// the passes whose multisampled stores the legacy table discards
 	legacyDiscard?: readonly string[];
 }
 
@@ -515,7 +512,7 @@ export interface PassOps {
 	target: string | null;
 	colors: ColorOps[];
 	depth: DepthOps | null;
-	// whether the descriptor three records differs (a store discarded or a resolve dropped)
+	// whether it differs from the descriptor three records
 	rewrite: boolean;
 }
 
@@ -524,11 +521,11 @@ export interface OpsTable {
 	readonly mask: number;
 	readonly running: string[];
 	readonly passes: PassOps[];
-	// descriptors the runtime rewrites in a frame with this mask
+	// descriptors rewritten in a frame with this mask
 	readonly rewrites: number;
 }
 
-/** The compiled graph: live passes in order, their targets, and the ops per enabled mask. */
+/** The live passes in order, their targets, and the ops per enabled mask. */
 export class CompiledGraph {
 
 	readonly decl: GraphDecl;
@@ -536,17 +533,17 @@ export class CompiledGraph {
 	/** Pass indices that execute (not culled), in order. */
 	readonly live: number[];
 	readonly culled: string[];
-	/** The live passes with a `when` predicate, in order. */
 	readonly conditional: number[];
-	/** Each conditional pass's bit of a mask, by pass index: one bit per predicate, so the passes of
-	 * one effect that share a `when` function share its bit. */
+	/**
+	 * By pass index: one bit per predicate, so the passes of one effect that share a `when`
+	 * function share its bit.
+	 */
 	readonly bits: ReadonlyMap<number, number>;
 	private readonly bitCount: number;
 	/** Per pass index: its render target (null: none, or the canvas through `canvasTarget`). */
 	readonly targetOf: ( TargetInfo | null )[];
 	readonly targets: TargetInfo[];
 	readonly jitterSpan: [ number, number ] | null;
-	// the derived tables, per mode and enabled mask: a frame looks its mask up without allocating
 	private tables: Record<OpsMode, Map<number, OpsTable>> = { legacy: new Map(), derived: new Map(), store: new Map() };
 	// resources whose last version in a frame is read by a later frame
 	private crossFrame: Set<number>;
@@ -556,7 +553,6 @@ export class CompiledGraph {
 		this.decl = decl;
 		this.options = { legacyDiscard: [ 'rain' ], ...options };
 		const { passes, resources } = decl;
-		// ---- whole-graph validation
 		const jittered = passes.filter( ( p ) => p.jittered ).map( ( p ) => p.index );
 		if ( jittered.length > 0 && jittered[ jittered.length - 1 ] - jittered[ 0 ] !== jittered.length - 1 ) {
 
@@ -585,7 +581,6 @@ export class CompiledGraph {
 
 		}
 
-		// ---- culling by liveness
 		const live = new Set<number>();
 		const work: number[] = [];
 		const mark = ( i: number ) => {
@@ -635,7 +630,7 @@ export class CompiledGraph {
 			// readers of its version walk back past it (producersOf), so a conditional pass needs no
 			// exception here.
 			for ( const w of p.writes ) if ( ! drawsOver( p, w ) ) producersOf( resources[ w.resource ], w.version - 1 );
-			// (a storage write may leave texels as they were)
+			// a storage write may leave texels as they were
 			for ( const w of p.storage ) producersOf( resources[ w.resource ], w.version - 1 );
 			if ( p.depth && ! ( p.depth.write && p.depth.clear ) ) producersOf( resources[ p.depth.resource ], p.depth.write ? p.depth.version - 1 : p.depth.version );
 
@@ -650,7 +645,6 @@ export class CompiledGraph {
 		const liveJittered = this.live.filter( ( i ) => passes[ i ].jittered );
 		this.jitterSpan = liveJittered.length > 0 ? [ liveJittered[ 0 ], liveJittered[ liveJittered.length - 1 ] ] : null;
 
-		// ---- one render target per distinct attachment tuple
 		this.targets = [];
 		this.targetOf = passes.map( () => null );
 		const byKey = new Map<string, TargetInfo>();
@@ -717,15 +711,13 @@ export class CompiledGraph {
 
 	}
 
-	/** The mask with every conditional pass enabled. */
 	get fullMask(): number {
 
 		return 2 ** this.bitCount - 1;
 
 	}
 
-	/** The attachment ops of every pass that runs under `mask`: derived on the first frame with that
-	 * mask, then cached (the same object every frame; deterministic). */
+	/** Derived on the first frame with `mask`, then cached: the same object every frame. */
 	ops( mode: OpsMode, mask: number ): OpsTable {
 
 		const cache = this.tables[ mode ] ?? fail( `unknown ops mode '${ mode }'` );
@@ -774,7 +766,6 @@ export class CompiledGraph {
 				const msaa = this.samplesOf( r ) > 1;
 				const load: LoadOp = clearsColour( p, w ) ? 'clear' : 'load';
 				const last = lastWriter.get( r.id ) === index;
-				// scan the later passes up to the next write of this resource
 				let loaded = false, samplesRead = false, sampled = false;
 				for ( const q of later ) {
 
@@ -859,7 +850,7 @@ export class CompiledGraph {
 
 	}
 
-	/** A plain description for tables and tests (deterministic). */
+	/** For tables and tests; deterministic. */
 	summary(): object {
 
 		const { passes, resources } = this.decl;

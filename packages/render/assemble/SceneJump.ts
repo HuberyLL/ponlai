@@ -1,13 +1,9 @@
 // A running scene's jump: moves it to another scene as a fresh load of its query holds it.
 //
-// A running scene's jump (StartScene.ts): `establishScene` moves the page to another scene as a
-// fresh load of its query holds it, `setTime` moves the (paused) scene clock, and SCENE_OPTIONS
-// names the query options that make a scene on any page; an app adds its own (`sceneOptions`).
-// A whole scene at once, as a page loads it (the capture tools' one page per set; the profiler's
-// scene switches). `establishScene( query )` (a string or URLSearchParams) leaves the page as a
-// fresh load of `?<query>` would draw it, from any scene before: once the caller has rendered a
-// frame at the jump's camera and then run what it runs after a load (a view's eval), the paused
-// frame equals the fresh load's, to the byte wherever the fresh load is itself reproducible
+// `establishScene( query )` (a string or URLSearchParams) leaves the page as a fresh load of
+// `?<query>` would draw it, from any scene before: once the caller has rendered a frame at the
+// jump's camera and then run what it runs after a load (a view's eval), the paused frame equals the
+// fresh load's, to the byte wherever the fresh load is itself reproducible
 // (tools/island/verify-scene-jump.mjs checks every parity view from several scenes before).
 // - The scene's options come from the query, each one left out at its load default
 //   (RenderStages.ts `sceneOptions`, with the app's defaults): the weather established (wet in
@@ -27,12 +23,11 @@
 // The frame after the jump must render at the jump's camera before a view's eval moves it, as a
 // fresh load's first frames do before a capture's eval runs: the storm's strikes take their
 // bearings ahead of the camera of the frame that first sees them (Lightning.ts), the storm sea
-// places its window there (StormSea.ts).
-// The options form `{ weather?, preset?, hour?, time? }` (tools/render/profile-frame.mjs) sets what it
-// names, keeps the rest and the camera, and clears the leftovers all the same.
-// `__PONLAI__.sceneJump` (1) marks a page that keeps this contract: tools/kit/parity/capture-set.mjs
-// captures a set in one page only where it is set (older builds' establishScene takes only the
-// options form and leaves state behind). Raise it if the contract changes in a way callers see.
+// places its window there (StormSea.ts). The options form `{ weather?, preset?, hour?, time? }`
+// (tools/render/profile-frame.mjs) sets what it names, keeps the rest and the camera, and clears
+// the leftovers all the same. `__PONLAI__.sceneJump` (1) marks a page that keeps this contract:
+// tools/kit/parity/capture-set.mjs captures a set in one page only where it is set. Raise it if the
+// contract changes in a way callers see.
 import { registerLightHistories, registerSceneHistories, sceneOptions, type RenderParts, type SceneDefaults } from '../RenderStages.ts';
 import { parseSettings, settings as params, type SettingName, type SettingsQuery } from '../Settings.ts';
 import { renderEvent } from '../post/SceneEvents.ts';
@@ -40,16 +35,15 @@ import type { DayPreset } from '../sky/DayCycle.ts';
 import { type WeatherName } from '../sky/Weather.ts';
 import { weatherWind } from '../weather/Wind.ts';
 
-/** The query options that make a scene on any page: a jump may change them. */
 export const SCENE_OPTIONS = [ 'weather', 'wind', 'windDir', 'preset', 'hour', 'moon', 't', 'clouds', 'dayLength', 'paused', 'clock' ];
 export const SCENE_JUMP_VERSION = 1;
 
 export type SceneRequest = string | { toString(): string; getAll( name: string ): string[] } | { weather?: WeatherName; preset?: DayPreset; hour?: number; time?: number };
 
 export interface SceneJumpContent {
-	/** every option a jump may change on this page (SCENE_OPTIONS by default) */
+	/** every option a jump may change on this page */
 	sceneOptions?: readonly string[];
-	/** the app's part of a jump to a query (read by the app's own names), after the scene's options are set: its camera, say */
+	/** the app's part of a jump to a query, after the scene's options are set: its camera, say */
 	jump?( query: SettingsQuery<string> ): Promise<void> | void;
 	/** registers the app's histories, between the render pipeline's and its light's */
 	histories?(): void;
@@ -61,13 +55,11 @@ export interface SceneJump {
 	setTime( t: number ): Promise<void>;
 }
 
-/** The scene jump of a running scene. */
 export function createSceneJump( render: RenderParts, defaults: SceneDefaults, content: SceneJumpContent ): SceneJump {
 
 	const { dayCycle, weather, wind, bakeExplicitly, refreshEnvironment, history } = render;
 	const options = content.sceneOptions ?? SCENE_OPTIONS;
-	// What a jump clears of the scenes before, registered layer by layer in the order it is cleared
-	// (post/SceneHistory.ts): the render pipeline's, the page's, the render pipeline's light.
+	// What a jump clears, in the order it is cleared (post/SceneHistory.ts).
 	registerSceneHistories( render );
 	content.histories?.();
 	registerLightHistories( render );
@@ -113,7 +105,8 @@ export function createSceneJump( render: RenderParts, defaults: SceneDefaults, c
 	};
 	return {
 		sceneOptions: options,
-		// (the loop draws no frame from its first change until its bake has published: `bakeExplicitly`)
+		// the loop draws no frame from the jump's first change until its bake has published
+		// (`bakeExplicitly`)
 		async establishScene( scene: SceneRequest ): Promise<void> {
 
 			render.jumpsInFlight ++;
@@ -128,7 +121,7 @@ export function createSceneJump( render: RenderParts, defaults: SceneDefaults, c
 			}
 
 		},
-		// moves the (paused) clock, so captures can step through an animation in one page load
+		// captures step through an animation with it in one page load
 		setTime( t: number ): Promise<void> {
 
 			if ( ! Number.isFinite( t ) || t < 0 ) throw new RangeError( 'Scene time must be finite and non-negative' );

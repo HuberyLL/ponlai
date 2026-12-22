@@ -8,11 +8,9 @@
 
 // FSR 3's resource identifiers and the description of every internal resource.
 //
-// The upscaler's resource identifiers (upstream's numbers, so a binding table maps one to one) and
-// the description of every internal resource: its size class, upstream's format, the WebGPU format
-// the port uses, its mips, its ping-pong partner, and the aliasing and clear rules. The kernels
-// never create textures: the integration creates these from `FSR3_INTERNAL_RESOURCES` and hands
-// them to `Bindings.ts` by identifier.
+// The identifiers are upstream's numbers, so a binding table maps one to one. The kernels never
+// create textures: the integration creates these from `FSR3_INTERNAL_RESOURCES` and hands them to
+// `Bindings.ts` by identifier.
 //
 // Formats. With the device feature `texture-formats-tier1` (`formatFor`), every resource upstream
 // keeps in R8_UNORM, R16_FLOAT or R16G16_FLOAT takes that format (r8unorm, r16float, rg16float:
@@ -116,11 +114,12 @@ export const FFX_FSR3UPSCALER_AUTOREACTIVEFLAGS_APPLY_INVERSETONEMAP = 2;
 export const FFX_FSR3UPSCALER_AUTOREACTIVEFLAGS_APPLY_THRESHOLD = 4;
 export const FFX_FSR3UPSCALER_AUTOREACTIVEFLAGS_USE_COMPONENTS_MAX = 8;
 
-/** The size a resource is allocated at: the render-max size (upstream's maxRenderSize, the canvas's
- * size in the integration), half of it (integer division), the upscale-max size, or fixed. */
+/**
+ * `renderMax` is upstream's maxRenderSize, the canvas's size in the integration; its half is an
+ * integer division.
+ */
 export type Fsr3SizeClass = 'renderMax' | 'renderMaxHalf' | 'upscaleMax' | 'fixed';
 
-/** The WebGPU format of a texture, or a storage buffer's element. */
 export type Fsr3Format = 'r8unorm' | 'r16float' | 'rg16float' | 'rgba8unorm' | 'rgba16float' | 'r32float' | 'r32uint' | 'buffer-u32' | 'buffer-vec4f';
 
 export interface Fsr3ResourceDescription {
@@ -130,11 +129,9 @@ export interface Fsr3ResourceDescription {
 	/** for `fixed` */
 	width?: number;
 	height?: number;
-	/** upstream's surface format */
 	upstreamFormat: string;
 	format: Fsr3Format;
 	mips: number;
-	/** the other side of a ping-pong pair */
 	pingPong?: number;
 	/** upstream marks it aliasable and discards it every frame (contents undefined) */
 	aliasable: boolean;
@@ -146,8 +143,10 @@ export interface Fsr3ResourceDescription {
 	clears: string;
 }
 
-/** The format a resource takes on the device: upstream's own where `texture-formats-tier1` makes it
- * storable (see the header), else `format`. */
+/**
+ * Upstream's own format where `texture-formats-tier1` makes it storable (see the header), else
+ * `format`.
+ */
 export function formatFor( d: Fsr3ResourceDescription, tier1: boolean ): Fsr3Format {
 
 	if ( ! tier1 || d.readWrite ) return d.format;
@@ -182,7 +181,6 @@ export const FSR3_INTERNAL_RESOURCES: readonly Fsr3ResourceDescription[] = [
 	{ id: FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_RECONSTRUCTED_PREVIOUS_NEAREST_DEPTH, name: 'FSR3UPSCALER_ReconstructedPrevNearestDepth', sizeClass: 'renderMax', upstreamFormat: 'R32_UINT', format: 'buffer-u32', mips: 1, aliasable: false, readWrite: true, linear: false, clears: 'every frame to the bits of 1.0 (0 when inverted)' },
 ];
 
-/** A resource's size for the context's max render and upscale sizes. */
 export function getResourceSize( desc: Fsr3ResourceDescription, maxRenderSize: { width: number, height: number }, maxUpscaleSize: { width: number, height: number } ): { width: number, height: number } {
 
 	switch ( desc.sizeClass ) {

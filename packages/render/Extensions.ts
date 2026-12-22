@@ -1,13 +1,12 @@
 // What every registered definition declares: its cost setting and test-mode behaviour.
 //
-// What every registered definition declares. The render pipeline is extended at named points, each
-// a registry its owner reads in the order registered and never by name: a kind of plant
-// (vegetation/Registry.ts), a kind of local light (lighting/LocalLights.ts), a pass of the frame
-// (post/ExtraPass.ts). A definition at any of them states two things. New effects forgot them
-// more than once, and the omission showed only later (a nondeterministic capture, a frame time
-// that crept up): the quality setting that governs its cost and its test-mode behaviour. They are
-// required fields, so leaving one out is a type error, and a registry refuses a definition without them
-// (`checkDeclarations`: a definition from plain JavaScript, or one cast past the types).
+// The render pipeline is extended at named points, each a registry its owner reads in the order
+// registered and never by name: a kind of plant (vegetation/Registry.ts), a kind of local light
+// (lighting/LocalLights.ts), a pass of the frame (post/ExtraPass.ts). A definition at any of them
+// states two things: the quality setting that governs its cost and its test-mode behaviour. New
+// effects forgot them more than once, and the omission showed only later (a nondeterministic
+// capture, a frame time that crept up). So they are required fields, and a registry refuses a
+// definition from plain JavaScript, or one cast past the types, that lacks them.
 //
 // The declarations are statements, not hooks: the registries do not act on them. They say where
 // to look: the setting to change in a cost test and the switch the test mode uses to hold the
@@ -29,7 +28,6 @@ export type CostSetting = string;
  * waits for nothing). */
 export type TestModeBehaviour = 'stateless' | { held: 'frozen' | 'off'; by: string; settled: string };
 
-/** The two declarations of a registered definition. */
 export interface Declarations {
 	cost: CostSetting;
 	testMode: TestModeBehaviour;
@@ -37,8 +35,7 @@ export interface Declarations {
 
 const text = ( value: unknown ): value is string => typeof value === 'string' && value !== '';
 
-/** Refuses a definition that lacks one of the two declarations: throws, naming the registry
- * (`point`), the definition and what is missing. */
+/** Throws when a declaration is missing. `point`: the registry. */
 export function checkDeclarations( point: string, name: string, definition: Partial<Declarations> ): void {
 
 	const missing: string[] = [];

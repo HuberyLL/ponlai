@@ -10,10 +10,10 @@ import type { ResourceHandle } from './graph/GraphCompiler.ts';
 
 // The highlight of what the player points at: the object itself lit up over the finished image.
 //
-// The highlight (docs/design/ui.md) of an object of the scene: its own pixels grow brighter and keep
-// their texture, more so toward its silhouette, and a faint glow lies round it. It is laid over the
-// finished image at the canvas's size, so no exposure, bloom or grade changes it. Its passes run
-// only while something is highlighted: a frame with nothing highlighted runs none of them.
+// The design is in docs/design/ui.md. The object's own pixels grow brighter and keep their texture,
+// more so toward its silhouette, and a faint glow lies round it. It is laid over the finished image
+// at the canvas's size, so no exposure, bloom or grade changes it. Its passes run only while
+// something is highlighted.
 //
 // - Mask: copies of the highlighted meshes (`copies`, sharing their geometry, their vertex stage and
 //   their cut-out) drawn alone with the frame's camera, unjittered. Two slots, so one highlight can
@@ -31,18 +31,17 @@ import type { ResourceHandle } from './graph/GraphCompiler.ts';
 //   (`shade`), in a ring outside the glow; on dark ground that hardly shows.
 //
 // Cost: 2 to 3 % of the GPU's frame on ultra at native 4K while something is highlighted (a figure
-// the least, a single crown the most), about 12 % with a whole bamboo grove that fills the view;
-// nothing otherwise.
+// the least, a single crown the most), about 12 % with a whole bamboo grove that fills the view.
 //
-// Rules: the copies are the pass's own scene, never the world's, so nothing else draws them. Each is
-// made once and given again (`copied`): three keeps a render object, and its uniform buffers, for
-// every object it has drawn, so a copy for each thing the pointer passes would pile them up.
+// The copies are in the pass's own scene, never the world's, so nothing else draws them. Each is
+// made once and given again: three keeps a render object, and its uniform buffers, for every object
+// it has drawn, so a copy for each thing the pointer passes would pile them up.
 
 // (a slot's plants are drawn from the kinds' list of its index)
 const SLOTS = PLANT_LISTS;
 const TAPS = 8;
 
-/** How a slot's highlight is drawn: shares of 0..1 in display values. */
+/** How a slot's highlight is drawn, in display values. */
 export interface HighlightStyle {
 	colour: THREE.Color;
 	/** the blur's standard deviation (device px): the rim's and the glow's reach */
@@ -108,14 +107,16 @@ class Highlight {
 
 	}
 
-	/** Whether anything is highlighted, so the passes run. */
 	get active(): boolean {
 
 		return this.slots.some( ( s ) => s.strength.value > 0.002 && s.group.children.length > 0 );
 
 	}
 
-	/** Highlight `meshes` (copies) in `slot`; `box` holds them in the world. An empty list clears it. */
+	/**
+	 * Highlights `meshes` (copies) in `slot`; `box` holds them in the world. An empty list clears
+	 * it.
+	 */
 	set( slot: number, meshes: readonly THREE.Object3D[], box?: THREE.Box3 ): void {
 
 		const s = this.slots[ slot ];
@@ -130,14 +131,12 @@ class Highlight {
 
 	}
 
-	/** The world box of a slot's object as it moves. */
 	move( slot: number, box: THREE.Box3 ): void {
 
 		this.slots[ slot ].box.copy( box );
 
 	}
 
-	/** A slot's strength (0: gone) and style this frame. */
 	style( slot: number, strength: number, style: HighlightStyle ): void {
 
 		const s = this.slots[ slot ];
@@ -222,7 +221,7 @@ class Highlight {
 
 	}
 
-	// the mask's material of a mesh's: its vertex stage and cut-out, the two channels as its colour
+	// the mask's material of a mesh's
 	private mask( source: THREE.Material ): THREE.Material {
 
 		let m = this.materials.get( source ) as THREE.MeshBasicNodeMaterial | undefined;
@@ -256,7 +255,6 @@ class Highlight {
 
 	}
 
-	// the rectangle of the highlighted boxes on the canvas, with room for the blur
 	private frame( camera: THREE.Camera, width: number, height: number ): void {
 
 		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity;
@@ -452,6 +450,5 @@ class Highlight {
 
 }
 
-/** The page's highlight (one canvas, one frame graph). */
 export const highlight = new Highlight();
 export type { Highlight };

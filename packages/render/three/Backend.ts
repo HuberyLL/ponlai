@@ -1,11 +1,10 @@
 // The three.js WebGPU backend and its device: each use of its internals is a named function.
 //
-// three's WebGPU backend and the device it holds (three r187): `renderer.backend` is public, but
-// what it carries (the device, the GPU objects behind three's textures, the
-// timestamp queries' pools, the features, the methods we wrap) is not typed and changes between
-// versions. Each use of these three.js internals is a function here, named for what it does; the
-// rest of the app calls these and never names the backend. The entries they depend on are in `three-internals.json`;
-// `checkRenderer` (Internals.ts) checks the backend's members once the renderer is initialised.
+// In three r187 `renderer.backend` is public, but what it carries (the device, the GPU objects
+// behind three's textures, the timestamp queries' pools, the features, the methods we wrap) is not
+// typed and changes between versions. The rest of the app calls these functions and never names the
+// backend. The entries they depend on are in `three-internals.json`; `checkRenderer` (Internals.ts)
+// checks the backend's members once the renderer is initialised.
 //
 // The WebGPU types are the few members used (the project builds without @webgpu/types): a caller
 // with its own narrower type of the device names it as the type argument.
@@ -47,7 +46,6 @@ export function isWebGPU( renderer: unknown ): boolean {
 
 }
 
-/** The GPUDevice three renders with. */
 export function gpuDevice<Device = unknown>( renderer: unknown ): Device {
 
 	return backendOf( renderer ).device as Device;
@@ -61,14 +59,13 @@ export function gpuAdapterInfo( renderer: unknown ): AdapterInfo | undefined {
 
 }
 
-/** Whether the device was created with the WebGPU feature `name`. */
 export function hasGpuFeature( renderer: unknown, name: string ): boolean {
 
 	return backendOf( renderer ).hasFeature( name ) === true;
 
 }
 
-/** The canvas's GPUCanvasContext (configured on first use). */
+/** Configured on first use. */
 export function canvasContext<Context = unknown>( renderer: unknown ): Context {
 
 	return backendOf( renderer ).context as Context;
@@ -136,9 +133,7 @@ export function wrapPipelineCreation( renderer: unknown, owner: symbol, around: 
 
 }
 
-// ---- timestamp queries
-
-/** Whether three records the passes' GPU timestamps (`trackTimestamp`, and the device has them). */
+/** False too where the device has none. */
 export function tracksTimestamps( renderer: unknown ): boolean {
 
 	return backendOf( renderer ).trackTimestamp === true;
@@ -170,14 +165,14 @@ export function timestampPools( renderer: unknown, owner: string, overflow: ( po
 
 }
 
-/** How many queries `pool` holds since it was last taken. */
+/** Since `pool` was last taken. */
 export function pendingTimestamps( pool: TimestampPool ): number {
 
 	return ( pool as unknown as Pool ).currentQueryIndex;
 
 }
 
-/** The most queries `pool` holds (each 8 bytes once resolved). */
+/** In queries, each 8 bytes once resolved. */
 export function timestampCapacity( pool: TimestampPool ): number {
 
 	return ( pool as unknown as Pool ).maxQueries;

@@ -1,12 +1,9 @@
 // The render pipeline's neutral inputs: plain worlds for a scene that has no world of its own.
 //
-// The render pipeline's neutral inputs: what a scene hands the render pipeline's stages where it
-// has no world of its own to derive them from, in the formats a world gives them in (the ambient
-// light's probes: lighting/ProbeFormat.ts; the scene's fields and the shore's field: RenderStages.ts `SceneFields`,
-// RenderTypes.ts `ShoreField`). They describe the plainest worlds there are: level ground of one
-// albedo under an open sky, or the open sea far from any shore over a level floor, and fields that
-// hold one value everywhere. The test scenes are built on them (app/scenes/); a world of its own
-// (the island) gives its own and loads none of this.
+// They are in the formats a world gives them in, and describe the plainest worlds there are: level
+// ground of one albedo under an open sky, or the open sea far from any shore over a level floor,
+// and fields that hold one value everywhere. The test scenes are built on them (app/scenes/); a
+// world of its own (the island) gives its own and loads none of this.
 //
 // - The probes (`neutralLattice`): every probe sees the whole sky over the horizon and the level
 //   ground under it, which sees the whole sky itself, so under a uniform white sky it bounces its
@@ -33,7 +30,6 @@ import { META_VEC4, PROBE_STRIDE, SEA_VEC4, type AmbientLattice } from './lighti
 import { bodyReflectance } from './ocean/SeaOptics.ts';
 import type { Bounds, ShoreField } from './RenderTypes.ts';
 
-/** A linear albedo. */
 export type Albedo = readonly [ number, number, number ];
 
 // a hemisphere's indicator about the y axis on the harmonics (ProbeFormat.ts `shBasis`): the
@@ -41,9 +37,11 @@ export type Albedo = readonly [ number, number, number ];
 // lower half)
 const HEMISPHERE_0 = 0.282095 * 2 * Math.PI, HEMISPHERE_Y = 0.488603 * Math.PI;
 
-/** The probes of level ground of `albedo` at the height `ground` (m) under an open sky: a lattice
- * of 2 x 2 columns of `levels` levels, `spacing` (m) apart, its lowest level half a cell over
- * the ground, round the origin. */
+/**
+ * The probes of level ground of `albedo` at the height `ground` (m) under an open sky: a lattice of
+ * 2 x 2 columns of `levels` levels, `spacing` (m) apart, its lowest level half a cell over the
+ * ground.
+ */
 export function neutralLattice( { ground, albedo, spacing = 2, levels = 4 }: { ground: number; albedo: Albedo; spacing?: number; levels?: number } ): AmbientLattice {
 
 	const probe = new Float32Array( PROBE_STRIDE );
@@ -64,8 +62,10 @@ export function neutralLattice( { ground, albedo, spacing = 2, levels = 4 }: { g
  * past the reach of the shore's waves, its lee and its damping of the short waves. */
 export const OPEN_SEA_SHORE = 1000;
 
-/** The probes of the open sea, its mean level at `sea` (m): a lattice of 2 x 2 columns of `levels`
- * levels, `spacing` (m) apart, its lowest level a cell under the sea, round the origin. */
+/**
+ * The probes of the open sea, its mean level at `sea` (m): a lattice of 2 x 2 columns of `levels`
+ * levels, `spacing` (m) apart, its lowest level a cell under the sea.
+ */
 export function neutralSeaLattice( { sea = 0, spacing = 2, levels = 4 }: { sea?: number; spacing?: number; levels?: number } = {} ): AmbientLattice {
 
 	const body = bodyReflectance();
@@ -77,13 +77,11 @@ export function neutralSeaLattice( { sea = 0, spacing = 2, levels = 4 }: { sea?:
 		probe[ 4 ] = HEMISPHERE_Y;
 		if ( y >= sea ) {
 
-			// the sea under the horizon: its visibility
 			probe[ SEA_VEC4 * 4 ] = HEMISPHERE_0;
 			probe[ SEA_VEC4 * 4 + 1 ] = - HEMISPHERE_Y;
 
 		} else {
 
-			// the water's body under the horizon: bounced, at its reflectance
 			for ( let c = 0; c < 3; c ++ ) {
 
 				probe[ 1 + c ] = HEMISPHERE_0 * body[ c ];

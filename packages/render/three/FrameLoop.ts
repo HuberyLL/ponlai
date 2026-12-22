@@ -3,10 +3,10 @@ import { missing } from './Internals.ts';
 
 // The three.js animation loop and the bookkeeping around each frame, for frames stepped by hand.
 //
-// three r187's animation loop (`Renderer._animation`), which the app's frame pacer drives, and the
-// bookkeeping it does around each frame, which a frame stepped by hand repeats
-// (assemble/SceneFrame.ts `loop.step`): the inspector's frame closed and opened, the renderer's info reset, the
-// node frame advanced (its id is three's `info.frame`).
+// The app's frame pacer drives three r187's animation loop (`Renderer._animation`). A frame stepped
+// by hand (assemble/SceneFrame.ts `loop.step`) repeats the bookkeeping the loop does around each
+// frame: the inspector's frame closed and opened, the renderer's info reset, the node frame
+// advanced (its id is three's `info.frame`).
 //
 // Since r187 every `render()` and `compute()` starts the loop when it is not running, and a start
 // runs one frame's bookkeeping at once. A stopped loop must stay stopped while a frame is stepped by
@@ -22,11 +22,13 @@ type Internals = {
 	_inspector: Inspector;
 };
 
-// what `_requestId` holds while the loop is stopped: not null, so three's own starts do nothing
+// what `_requestId` holds while the loop is stopped: not null
 const HELD = -1;
 
-/** three's animation loop: `setContext` gives it what it asks for animation frames, `start` and
- * `stop` run and halt it; a stopped loop stays stopped through renders and computes. */
+/**
+ * `setContext` gives the loop what it asks for animation frames; a stopped loop stays stopped
+ * through renders and computes.
+ */
 export function threeAnimation( renderer: WebGPURenderer ): { start(): void; stop(): void; setContext( context: unknown ): void } {
 
 	const animation = ( renderer as unknown as Internals )._animation;
@@ -49,8 +51,7 @@ export function threeAnimation( renderer: WebGPURenderer ): { start(): void; sto
 
 }
 
-/** What three's animation loop does before and after each frame (Animation.start's update), for a
- * frame run outside it: `begin` before the frame's work, `end` after it. */
+/** As Animation.start's update does it: `begin` before the frame's work, `end` after it. */
 export function frameBookkeeping( renderer: WebGPURenderer ): { begin(): void; end(): void } {
 
 	const r = renderer as unknown as Internals;

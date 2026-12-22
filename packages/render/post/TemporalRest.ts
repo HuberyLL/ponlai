@@ -1,17 +1,16 @@
 // The temporal modes' rest convergence: a scene at rest converges once, from scratch.
 //
-// The temporal modes' rest convergence (Antialiasing.ts: aa=taa, whose upscaler drives it,
-// post/fsr3/Fsr3Upscaler.ts, and the ground truth, GroundTruth.ts). A running temporal resolve is
-// a function of the frames before it, so a paused frame would depend on how the page got there: the
-// history's weights, the jitter's place in its sequence, the camera's last moves. A scene at rest (a
-// paused clock, a still camera, nothing else changing) therefore converges once, from scratch, the
-// way the clouds settle (Clouds.ts): after `settle` frames at rest, for everything that settles on
-// its own (the clouds' view, the refracted sun's map, a bake landing) to be done, a fixed sequence of
-// `sequence` jitters (Jitter.ts `restIndex`; the vegetation's dither takes N mod 16) is resolved from
-// a fresh start (FSR from a reset; the ground truth averages it with exact weights), shown from the
-// sequence's last frame on and held while the rest lasts, the jitter staying at the sequence's last
-// index. What the image shows then depends only on the scene: a paused frame is bit-identical,
-// however it was reached.
+// fsr3/Fsr3Upscaler.ts and GroundTruth.ts drive it. A running temporal resolve is a function of the
+// frames before it, so a paused frame would depend on how the page got there: the history's
+// weights, the jitter's place in its sequence, the camera's last moves. A scene at rest (a paused
+// clock, a still camera, nothing else changing) therefore converges once, from scratch, the way the
+// clouds settle (Clouds.ts): after `settle` frames at rest, for everything that settles on its own
+// (the clouds' view, the refracted sun's map, a bake landing) to be done, a fixed sequence of
+// `sequence` jitters (Jitter.ts `restIndex`; the vegetation's dither takes N mod 16) is resolved
+// from a fresh start (FSR from a reset; the ground truth averages it with exact weights), shown
+// from the sequence's last frame on and held while the rest lasts, the jitter staying at the
+// sequence's last index. What the image shows then depends only on the scene: a paused frame is
+// bit-identical, however it was reached.
 //
 // The rest is the canvas's image: what the page lays over the canvas is not in it. A rest captured while
 // the loading screen still faded out (index.html) carried up to 2 % of that screen's colour over the
@@ -21,23 +20,21 @@
 // later were byte-identical once nothing lay over them (no sun map redraw, bake or pending refresh
 // fell inside either rest).
 //
-// The rest is tested every frame on a key of what the frame draws from: the camera's unjittered view
-// and projection, the scene clock, the render's and the output's sizes, the epoch, the resolve's live
-// settings and the app's own signature of the rest (main.ts: a forced lightning strike, which a
-// review sets while paused). The frame is not at rest while the app says it is unstable (a sky bake
-// in flight, a sky transition still running, the haze's own rest not done: VolumetricHaze.ts).
-// Anything else that changes the image without changing
-// the key (a GUI control, a weather jump, a seek to the same time) bumps the epoch
-// (`restEpoch.bump( reason )`): the scene events (SceneEvents.ts `renderEvent`) call it from every
-// site that changes the scene, `__PONLAI__.taa.restart()` among them.
+// The rest is tested every frame on a key of what the frame draws from: the camera's unjittered
+// view and projection, the scene clock, the render's and the output's sizes, the epoch, the
+// resolve's live settings and the app's own signature of the rest (FrameStages.ts `temporalFrame`:
+// a forced lightning strike, which a review sets while paused). The frame is not at rest while the
+// app says it is unstable (a sky bake in flight, a sky transition still running, the haze's own
+// rest not done: VolumetricHaze.ts). Anything else that changes the image without changing the key
+// (a GUI control, a weather jump, a seek to the same time) bumps the epoch (`restEpoch.bump( reason
+// )`): the scene events (SceneEvents.ts) call it from every site that changes the scene.
 //
-// The key is built by `restKey`, which the page's settled signal (Settled.ts) shares under every
-// anti-aliasing mode, aa=off included.
+// The page's settled signal (Settled.ts) shares the key under every anti-aliasing mode, aa=off
+// included.
 
-/** Per-frame inputs from the app to the resolve: what else keys the rest, and whether the app is
- * stable. */
+/** Per-frame inputs from the app to the resolve. */
 export interface TemporalFrame {
-	// the app's own signature of the rest (a forced strike), as numbers
+	// the app's own signature of the rest, as numbers
 	signature?: readonly number[];
 	// false while something changes the image on its own (a sky bake in flight, a transition)
 	stable?: boolean;
@@ -47,9 +44,10 @@ export interface TemporalFrame {
 	interval?: number;
 }
 
-/** Fills `key` with what a frame draws from: the camera's unjittered view and projection, the
- * scene clock, the render's and the output's sizes, the epoch (`restEpoch.value` unless given:
- * PreExposure.ts leaves its own bumps out), then `extra` (the caller's own signature). */
+/**
+ * Fills `key` with what a frame draws from(the camera unjittered). `epoch`: PreExposure.ts leaves
+ * its own bumps out; `extra`: the caller's own signature.
+ */
 export function restKey( key: number[], camera: { matrixWorld: { elements: readonly number[] }; projectionMatrix: { elements: readonly number[] } },
 	renderWidth: number, renderHeight: number, outputWidth: number, outputHeight: number, time: number, extra: readonly number[], epoch = restEpoch.value ): number[] {
 
@@ -60,14 +58,15 @@ export function restKey( key: number[], camera: { matrixWorld: { elements: reado
 
 }
 
-/** The epoch of the scene's state: a bump restarts the rest (and nothing else). `scene` counts
- * only the bumps that may change what a still frame draws: a restart of the frame loop or the page
- * shown again leaves it (a rest of the scene alone, the haze's, survives the capture tools'
- * stopping and starting the loop for each grab; the temporal resolve's own rest starts over). */
+/**
+ * A bump restarts the rest (and nothing else). `scene` counts only the bumps that may change what a
+ * still frame draws: a restart of the frame loop or the page shown again leaves it (a rest of the
+ * scene alone, the haze's, survives the capture tools' stopping and starting the loop for each
+ * grab; the temporal resolve's own rest starts over).
+ */
 export const restEpoch = {
 	value: 0,
 	scene: 0,
-	// the last bump's reason, for the diagnostics
 	reason: null as string | null,
 	bump( reason: string, scene = true ): void {
 
@@ -90,7 +89,6 @@ export class TemporalRest {
 	index: number | null = null;
 	/** Whether this frame completes the sequence (its image is shown from this frame on). */
 	completing = false;
-	/** The rest's image is complete and shown. */
 	converged = false;
 	/** Rests completed, and restarts (keys that changed while at rest) since the page loaded. */
 	completed = 0;
@@ -98,7 +96,7 @@ export class TemporalRest {
 	private key: number[] = [];
 	private keyed = false;
 
-	/** The frames a rest takes until its image shows (`frames` stays there while it holds). */
+	/** `frames` stays there while the rest holds. */
 	get target(): number {
 
 		return this.sequence > 0 ? this.settle + this.sequence : 0;
@@ -131,7 +129,6 @@ export class TemporalRest {
 
 	}
 
-	/** Starts over (the next frame is the first at rest). */
 	restart(): void {
 
 		this.keyed = false;

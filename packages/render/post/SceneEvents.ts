@@ -5,40 +5,37 @@ import { onSceneDispose } from '../SceneDispose.ts';
 
 // The app's scene events for the temporal modes: what changes the scene says so in one call.
 //
-// The app's scene events for the temporal modes (Antialiasing.ts: aa=taa). A temporal frame
-// is a function of the frames before it, so whatever changes the scene in a way the frames
-// themselves do not show must say so, at the site that does it, with one call: `renderEvent( reason
-// )` for the render pipeline's own reasons, the function of the declaration that names it for the
-// others. Every event bumps the rest's epoch (TemporalRest.ts: a paused scene converges again from
-// scratch); a cut also drops the motion across it and starts the histories over (Motion.ts
-// `taaCut`: the camera's, the objects' and the wind's previous state become the current one), for a
+// A temporal frame is a function of the frames before it, so whatever changes the scene in a way
+// the frames themselves do not show must say so, at the site that does it, with one call. Every
+// event bumps the rest's epoch (TemporalRest.ts: a paused scene converges again from scratch); a
+// cut also drops the motion across it and starts the histories over (Motion.ts `taaCut`), for a
 // change the history must not carry over (a jump of the camera or of the clock, a new scene,
 // another canvas). An event that only retunes what is drawn (a GUI control, a front sweeping in
 // over seconds) keeps the history: the running resolve follows it as it follows a moving scene.
 //
-// The sites call it with their reason. A reason is declared before it is raised, with whether it
-// cuts (`declareSceneEvents`): the render pipeline declares its own below (`renderEvent`), and what
-// is built on it declares its own where it raises them (the game), so this module names none of
-// theirs. A declaration returns the function that raises its reasons and no others, so a misspelt
-// reason, or one of another declaration, does not compile; a reason declared twice is refused. A declaration says only whether a reason cuts, so the reasons only the app
-// raises (the loop's start, a resize, a view jump) are declared among the render pipeline's, where
-// the rest of what they mean is known. Generic sites only (the app's setters and handlers), never
-// the camera controls' internals: a teleport of the camera that no event covers (a direct
-// assignment from the console, a control's own jump) is caught by Motion.ts's camera-delta detector
-// (more than 8 m, 30 degrees or 2 % of field of view in one rendered frame). Under aa=off the epoch
-// bumps, which the page's settled signal (Settled.ts) reads in every mode, and the cuts reach
-// `onSceneCut`'s listeners, which hear them in every mode (the exposure's adaptation: Pipeline.ts);
-// the temporal histories listen through Motion.ts `onTaaCut`.
+// A reason is declared before it is raised, with whether it cuts (`declareSceneEvents`): the render
+// pipeline declares its own below (`renderEvent`), and what is built on it declares its own where
+// it raises them (the game), so this module names none of theirs. A declaration returns the
+// function that raises its reasons, so a misspelt reason does not compile. It says only whether a
+// reason cuts, so the reasons only the app raises (the loop's start, a resize, a view jump) are
+// declared among the render pipeline's, where the rest of what they mean is known. Generic sites
+// only (the app's setters and handlers), never the camera controls' internals: a teleport of the
+// camera that no event covers (a direct assignment from the console, a control's own jump) is
+// caught by Motion.ts's camera-delta detector. Under aa=off the epoch bumps, which the page's
+// settled signal (Settled.ts) reads in every mode, and the cuts reach `onSceneCut`'s listeners,
+// which hear them in every mode (the exposure's adaptation: Pipeline.ts); the temporal histories
+// listen through Motion.ts `onTaaCut`.
 //
 // The diagnostics' `taa.lastEvent` (fsr3/Fsr3Upscaler.ts, GroundTruth.ts) holds the last event: its reason, whether it cut,
 // and the rendered frame it followed (`frame`: the motion's frame count when it was raised; it
 // applies to the next frame rendered).
 
-// every declared reason, and whether it cuts
 const declared = new Map<string, boolean>();
 
-/** Declares reasons of scene events, each with whether it cuts the history, and returns the
- * function that raises them (and only them). A reason already declared throws. */
+/**
+ * Declares reasons of scene events, each with whether it cuts the history, and returns the function
+ * that raises them. A reason already declared throws.
+ */
 export function declareSceneEvents<const T extends Record<string, boolean>>( reasons: T ): ( reason: keyof T & string ) => void {
 
 	for ( const [ reason, cut ] of Object.entries( reasons ) ) {
@@ -51,7 +48,6 @@ export function declareSceneEvents<const T extends Record<string, boolean>>( rea
 
 }
 
-/** The render pipeline's own reasons, and whether each cuts. */
 const RENDER_EVENTS = {
 	// the frame loop starts (the app's first frame) or restarts (`loop.start()` after a stop)
 	'loop start': true,
@@ -81,7 +77,7 @@ const RENDER_EVENTS = {
 	// a look's parameter set from a script (`setGrade`: the grade's table filled anew; `setLawnGain`):
 	// the same, without the GUI
 	'retune': false,
-	// the app's keyboard toggles (Space: pause, H: the GUI)
+	// (Space: pause, H: the GUI)
 	'key toggle': false,
 	// the ambient light's probes changed in place (lighting/AmbientVolume.ts `probesChanged`: baked
 	// again round what people built): what every surface and the haze read of them changes, the
@@ -95,7 +91,7 @@ const RENDER_EVENTS = {
 // shown again, a key toggled the pause or the GUI): they leave the epoch's `scene` count
 const SAME_SCENE: ReadonlySet<string> = new Set<keyof typeof RENDER_EVENTS>( [ 'loop start', 'visible', 'key toggle' ] );
 
-/** The last event raised (the diagnostics' `taa.lastEvent`), and how many. */
+/** The last event raised (the diagnostics' `taa.lastEvent`). */
 export const sceneEvents = {
 	last: null as { reason: string; cut: boolean; frame: number } | null,
 	count: 0,
@@ -112,15 +108,13 @@ onSceneDispose( 'scene events', () => {
 
 } );
 
-/** Called with the reason whenever an event that cuts is raised, in every anti-aliasing mode. */
+/** `listener` hears every event that cuts, in every anti-aliasing mode. */
 export function onSceneCut( listener: ( reason: string ) => void ): void {
 
 	cutListeners.push( listener );
 
 }
 
-// A change of the scene the temporal modes must know of: bumps the rest's epoch, and cuts the
-// history where the reason's declaration says so.
 function raise( reason: string ): void {
 
 	restEpoch.bump( reason, ! SAME_SCENE.has( reason ) );
@@ -133,5 +127,4 @@ function raise( reason: string ): void {
 
 }
 
-/** Raises one of the render pipeline's own reasons. */
 export const renderEvent = declareSceneEvents( RENDER_EVENTS );

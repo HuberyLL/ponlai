@@ -17,7 +17,7 @@ import type { Fsr3Bindings } from './Bindings.ts';
 
 // FSR 3's reactivity pass: disocclusions, shading change, reactiveness and new locks.
 //
-// Prepares what the accumulation weighs by, at render size: disocclusions (this depth against the
+// What the accumulation weighs by, at render size: disocclusions (this depth against the
 // reconstructed previous depth), the shading change (the dilated reactive mask or the
 // shading-change pass), the reactiveness (motion divergence or the transparency mask), the
 // accumulation count (stored for the next frame), and new locks on thin features.
@@ -28,8 +28,10 @@ import type { Fsr3Bindings } from './Bindings.ts';
 // neighbourhoods of the reactive mask and the exposed luma, a clamped load per tap upstream, are read
 // from workgroup memory (Specialised.ts `tiledReactivity`).
 
-/** The two 3 x 3 neighbourhoods the pass reads, at an offset from the pixel: the reactive mask and
- * the exposed current luma, each at the offset clamped to the render size (`ClampLoad`). */
+/**
+ * The reactive mask and the exposed current luma at an offset from the pixel, clamped to the render
+ * size (`ClampLoad`).
+ */
 export interface Neighbourhood {
 	reactive( dx: number, dy: number ): N;
 	luma( dx: number, dy: number ): N;

@@ -1,9 +1,8 @@
 // A live frame-rate readout: fps, p95 and max of the frame interval, in the GUI and an overlay.
 //
-// A live frame-rate readout: the GUI's Performance folder and a small corner overlay (F) show how
-// evenly the loop renders, from the animation-frame timestamps of the frames it renders (the
-// vblank times the browser hands to rAF, which the frame pacer steps by), so they read the cadence
-// the page asks the display for, not the time the tick takes.
+// It shows how evenly the loop renders, from the animation-frame timestamps of the frames it
+// renders (the vblank times the browser hands to rAF, which the frame pacer steps by), so they read
+// the cadence the page asks the display for, not the time the tick takes.
 //
 // - fps: rendered frames over the last second.
 // - p95 and max: the frame interval's 95th percentile and maximum over the last few seconds.
@@ -31,9 +30,8 @@ export interface FrameReadout {
 
 export class FrameStats {
 
-	/** The text lines (GUI controllers bind to these). */
+	/** GUI controllers bind to these. */
 	readonly readout: FrameReadout = { fps: '–', p95: '–', max: '–', late: '0', hitches: '0' };
-	/** Rendered frames, late frames and hitches since the last reset. */
 	frames = 0;
 	late = 0;
 	hitches = 0;
@@ -59,7 +57,6 @@ export class FrameStats {
 	constructor( host: HTMLElement, keys = true ) {
 
 		this.host = host;
-		// a hidden page stops its loop: the interval across the gap is no frame of the display's
 		host.ownerDocument.addEventListener( 'visibilitychange', () => { this.previous = NaN; } );
 		host.ownerDocument.defaultView?.addEventListener( 'keydown', ( e ) => {
 
@@ -72,8 +69,10 @@ export class FrameStats {
 
 	}
 
-	/** One rendered frame at `time` (its rAF timestamp, ms); `interval` is the paced frame interval
-	 * and `period` the display's refresh (ms). */
+	/**
+	 * `time` is the frame's rAF timestamp, `interval` the paced frame interval and `period` the
+	 * display's refresh (ms).
+	 */
 	record( time: number, interval: number, period: number ): void {
 
 		const delta = time - this.previous;

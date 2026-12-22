@@ -5,75 +5,61 @@ import { gpuAdapterInfo } from '../three/Backend.ts';
 
 // Dynamic resolution: the render scale that lets each frame's GPU work complete inside the paced frame.
 //
-// Dynamic resolution (every tier): the scene's render scale moves between the tier's maximum and a
-// floor so that each frame's GPU work completes inside the paced frame (a 60 Hz frame,
-// `FramePacer.ts`), before the next frame starts, changing as seldom as it can: every change softens
-// or sharpens the whole image at once.
+// On every tier the scene's render scale moves between the tier's maximum and a floor so that each
+// frame's GPU work completes before the next frame starts (`FramePacer.ts` sets the interval),
+// changing as seldom as it can: every change softens or sharpens the whole image at once.
 //
-// Its interface to the frame graph is one number per frame: `scale`, the render's pixel ratio,
-// read after `update()` and applied to the next frame (main.ts sizes the frame graph's targets
-// from it and upscales the render to the canvas). In return it takes, per frame, the GPU's busy
+// Its interface to the frame graph is one number per frame: `scale`, the render's pixel ratio, read
+// after `update()` and applied to the next frame. In return it takes, per frame, the GPU's busy
 // time, the part of it in passes whose cost follows the render's pixel count (`PassScaling`: the
-// frame graph's class of each pass, `currentPass.scales`, so an upscaler's canvas-class passes, FSR 1's
-// or the TAA resolve's, count as fixed whatever upscaler it is; by the target's size outside it)
-// and tags for periodic work. Nothing else about the frame graph is assumed.
+// frame graph's class of each pass, `currentPass.scales`, so an upscaler's canvas-class passes
+// count as fixed whatever upscaler it is; by the target's size outside it) and tags for periodic
+// work.
 //
-// - The GPU time comes from timestamp queries (`GpuFrameTimer` in GpuFrameTimer.ts, or the frame profiler's own when it
-//   runs), as the time the GPU was busy with each frame: the union of its passes' intervals since
-//   the last frame's work ended (in the order they start, each charged from the latest end so far,
-//   or its own start, if later, to its end). A tile-based GPU stamps a pass's start when its vertex
-//   stage begins, long before the passes it reads have finished, so the raw intervals overlap;
-//   summed they come to several times the frame. Without timestamp queries the
-//   frame intervals steer it instead (`sampleInterval`).
+// - The GPU time comes from timestamp queries (`GpuFrameTimer` in GpuFrameTimer.ts, or the frame
+//   profiler's own when it runs), as the time the GPU was busy with each frame. Without timestamp
+//   queries (or with `gpuTimer=off`) the frame intervals steer it instead (`sampleInterval`).
 // - Each frame's time is split by pass: passes into targets sized from the render (the scene, its
 //   resolves and copies, the post chain, bloom's mips) and the rest (the canvas-sized upscale and
 //   output, shadow maps, the FFT, every compute pass, the cloud view sized from the display, sky
-//   bakes), which cost the same at any scale. One fixed share for every view was half the
-//   horizon's (whose cloud view and sky take about four fifths of its frame), so every step down
-//   there fell short and a single drop took three or four. The render-sized passes do not all
-//   follow the pixel count either: their vertex work (the meadow's blades, the terrain, the sea's
-//   grid) is the same at any scale. Timed at fixed scales they cost a share of their time at
-//   scale 1 plus the rest in proportion to the pixel count (s^2): the share, `nonScaling`, was
-//   0.4 - 0.5 over the island and the horizon between scales 0.8 and 1.5
-//   (TAA: 0.39 - 0.48 on fair, horizon, storm and close, its fixed part, the resolve among it,
-//   flat across the scales). It starts there and is measured again at every change of scale (the
-//   render-sized passes' median just before and just after), the median of the last SHARE_KEEP
-//   measurements.
+//   bakes), which cost the same at any scale. The split has to be each view's own: of the horizon's
+//   frame the cloud view and sky take about four fifths, so with one fixed share for every view
+//   each step down there fell short. The render-sized passes do not all follow the pixel count
+//   either: their vertex work (the meadow's blades, the terrain, the sea's grid) is the same at any
+//   scale. Timed at fixed scales they cost a share of their time at scale 1 plus the rest in
+//   proportion to the pixel count (s^2): the share, `nonScaling`, was 0.4 - 0.5 over the island and
+//   the horizon between scales 0.8 and 1.5 (TAA: 0.39 - 0.48 on fair, horizon, storm and close, its
+//   fixed part, the resolve among it, flat across the scales). It is measured again at every change
+//   of scale (the render-sized passes' median just before and just after), the median of the last
+//   SHARE_KEEP measurements.
 // - Every sample keeps the scale it was drawn at, so frames at any scale predict the cost at any
 //   other: fixed + render-sized x g(s') / g(s), g(s) = k + (1 - k) s^2. Decisions read a quantile
 //   of those predictions.
 // - Completion: where the page times it (`sample`'s `done`: the scene's frame loop does), a frame's
-//   time is when its GPU work completed, counted from the frame's start (its vblank): the GPU's busy
-//   time plus the rest, the script before the GPU starts, gaps and a wait for the frame before, all
-//   counted as fixed work. Steered by the busy time alone, a frame's work ran into the next frame's:
-//   on a 120 Hz display paced to every third refresh, the script took about half the interval and the
-//   GPU most of it, and about a quarter of the frames were shown a refresh late (the window server
-//   composites the page on the same GPU after the swap, and waited behind the next frame's work).
-//   With the GPU's budget lowered by a third of the interval, under 2 % were; steering the
-//   completion sets that budget from the frame's own script, at any frame rate and tier. The
-//   completion is read when its promise resolves on the main thread, so one that falls in the next
-//   frame's script reads late, on the safe side. A frame whose GPU times arrive before its
-//   completion was read is left out (`unpaired`).
+//   time is when its GPU work completed, counted from the frame's start (its vblank): the GPU's
+//   busy time plus the rest, the script before the GPU starts, gaps and a wait for the frame
+//   before, all counted as fixed work. Steered by the busy time alone, a frame's work ran into the
+//   next frame's: on a 120 Hz display paced to every third refresh, the script took about half the
+//   interval and the GPU most of it, and about a quarter of the frames were shown a refresh late
+//   (the window server composites the page on the same GPU after the swap, and waited behind the
+//   next frame's work). With the GPU's budget lowered by a third of the interval, under 2 % were;
+//   steering the completion sets that budget from the frame's own script, at any frame rate and
+//   tier. The completion is read when its promise resolves on the main thread, so one that falls in
+//   the next frame's script reads late, on the safe side.
 // - It steers a high quantile (the 90th percentile) by what the display shows. With frames paced
 //   to every second refresh, the share of frames presented a refresh late stayed at its floor
 //   (1-2 %) until that quantile passed about seven eighths of the paced interval, then rose steeply
 //   (to about a third of the frames once it ran 5 % over the interval).
 // - Periodic work (sky bake slices, the sun's shadow redraws, the refracted sun's redraws, the fog
-//   bank's re-bakes) is tagged by frame (`sample`'s `heavy`) and left out of the quantiles: it hardly
-//   follows the pixel count, and a quantile sitting on it stepped the scale down while most frames
-//   had room. A kind of work that runs on more than HEAVY_SHARE of the frames is steady cost and
-//   stays in. Tagged frames still count where frames take the whole interval (the emergency), and
-//   in a second quantile: every frame, periodic work included, must also fit at ALL_QUANTILE, so
-//   periodic work alone leaves at most that share of the frames late. (Left out altogether, the
-//   sky's bake slices, on a sixth of the frames at noon, were each shown a refresh late.)
-// - Down: when the quantile of the frames at the scale passes the paced interval less
-//   DOWN_HEADROOM (at most every HOLD seconds; after EMERGENCY_HOLD when the last frames take the
-//   whole interval), straight to the largest scale predicted to land under the interval less
+//   bank's re-bakes) is tagged by frame (`sample`'s `heavy`) and left out of that quantile: it
+//   hardly follows the pixel count, and a quantile sitting on it stepped the scale down while most
+//   frames had room. Tagged frames still count where frames take the whole interval (the
+//   emergency), and in a second quantile (ALL_QUANTILE).
+// - Down: when the quantile of the frames at the scale passes the paced interval less DOWN_HEADROOM
+//   (at most every HOLD seconds; after EMERGENCY_HOLD when the last frames take the whole
+//   interval), straight to the largest scale predicted to land under the interval less
 //   TARGET_HEADROOM, in one change. A step that would save under MIN_SAVING ms is not taken: the
-//   view is bound by its fixed work, and a softer image would not make it faster. A frame whose
-//   pass split finds no render-sized pass (a frame graph that renders into targets of another size,
-//   such as max-size targets drawn through a viewport) is taken as wholly render-sized, with a
-//   warning (`onWarning`): otherwise every scale would predict the same cost.
+//   view is bound by its fixed work, and a softer image would not make it faster.
 // - Up: after UP_HOLD seconds at the scale, in one jump to the largest scale that the last UP_SHORT
 //   seconds predict lands under the target with UP_MARGIN ms to spare, once the last UP_LONG
 //   seconds (every frame moved to the candidate scale) allow at least as much: a view whose cost
@@ -84,76 +70,53 @@ import { gpuAdapterInfo } from '../three/Backend.ts';
 //   BAR_MARGIN ms), added to their predictions; the scales between the one the step left and the
 //   barred one take that error in proportion to their predicted growth (the model's error grows
 //   with the jump: in the meadow a step from 0.8 to 1.3 came out 3 ms over its prediction and one
-//   to 1.25 just under the bar then failed as badly). The same view does not try the same step
-//   again, while a view that has turned lighter since (the camera off the horizon, the rain gone)
-//   steps up as soon as its frames show room for that error too: an outright bar held a light view
-//   at the heavy one's scale for up to BAR seconds. Leaving it, the step goes back to the scale it
+//   to 1.25 just under the bar then failed as badly). An outright bar would hold a view that has
+//   turned lighter since at the heavy one's scale. Leaving it, the step goes back to the scale it
 //   left if it must, below the quality floor too and without the judged steps there: that scale
 //   held. (Stopped at the quality floor, a failed step from 0.65 to 0.95 held 0.8 with twice the
 //   late frames of 0.65.)
-// - Without GPU times (no timestamp queries, `gpuTimer=off`) the frame intervals steer it, one step
-//   at a time: down while more than MISS_SHARE of a window's frames missed their vblank, up after
-//   UP_AFTER seconds without a miss. Every step down bars the scale it left from a step back up
-//   for FRAME_BAR seconds, doubling each time it is left again soon after (up to FRAME_BAR_MAX),
-//   so a load that misses just above a scale settles below it instead of flipping.
+// - By the frame intervals it moves one step at a time: down while more than MISS_SHARE of a
+//   window's frames missed their vblank, up after UP_AFTER seconds without a miss. Every step down
+//   bars the scale it left from a step back up for FRAME_BAR seconds, doubling each time it is left
+//   again soon after (up to FRAME_BAR_MAX), so a load that misses just above a scale settles below
+//   it instead of flipping.
 // - A quality floor (QUALITY_FLOOR x the canvas's pixel ratio: a 40 % render per axis, already
 //   below FSR 1's Performance mode at 50 %; chosen from captures, where 30 % looked soft). A step
-//   down stops there, and it goes below only while late frames persist (the quantile of the last
-//   LATE_SPAN seconds still over its limit after FLOOR_DWELL seconds at the floor), by the regular
-//   rule, never the emergency's, one judged step at a time: to the nearest level predicted to save
-//   PROBE_SAVING (a single level saves too little to tell from the frames' noise, so this is often
-//   two or three), never further, and only once the step before it was judged to have saved.
-//   Each step down is judged once
-//   frames at the new scale are in: if it saved under RESPONSE of the time predicted, the GPU's time
-//   does not follow the pixel count (another page or app drawing: its work lands inside this page's
-//   passes, or a view bound by work that does not scale), and it holds at the quality floor for
-//   CONTENTION_HOLD seconds, twice as long each time a step below fails again, rather than sinking
-//   towards the floor, where the image is soft and the frames are still late; one failed step alone
-//   is not taken for it, a second within CONTENTION_HOLD seconds is (the view moving under a
-//   player's drags failed single steps). Held there with late
-//   frames for SUSTAINED seconds, it tells `onSustainedContention` (a hook, not set).
+//   down stops there, and it goes below only while late frames persist, by the regular rule, never
+//   the emergency's, one judged step at a time: to the nearest level predicted to save
+//   PROBE_SAVING, never further, and only once the step before it was judged to have saved. Each
+//   step down is judged once frames at the new scale are in: if it saved under RESPONSE of the time
+//   predicted, the GPU's time does not follow the pixel count (another page or app drawing: its
+//   work lands inside this page's passes, or a view bound by work that does not scale), and it
+//   holds at the quality floor for CONTENTION_HOLD seconds, twice as long each time a step below
+//   fails again, rather than sinking towards the floor, where the image is soft and the frames are
+//   still late; one failed step alone is not taken for it, a second within CONTENTION_HOLD seconds
+//   is (the view moving under a player's drags failed single steps).
 // - Until its first decision (`settling`) it waits for SETTLE_FRAMES clean frames and then takes
-//   the largest scale their median predicts fits, up or down, with room for the first frames
-//   running lighter than the scene will (SETTLE_LIGHT). It starts from the scale it last held
-//   on this display (`restore`: the store, keyed by tier, AA mode, frame rate, canvas size, GPU
-//   and whether GPU times or frame intervals steer it), so a returning player's first frames are near
-//   it and the page keeps its loading screen up over the first jump only. A scale is remembered
-//   once it has held STORE_AFTER seconds at the current key (main.ts leaves the memory off in an
-//   automated browser, so a measurement does not start where the last one ended; `drsStore=off`
-//   turns it off anywhere, `on` on there). The key holds the AA mode: a TAA frame (the
-//   resolve at the canvas's size) and an `aa=off` one cost differently per render pixel, so the
-//   two settle at different scales.
+//   the largest scale their median predicts fits, up or down. It starts from the scale it last held
+//   on this display (`restore`), so a returning player's first frames are near it. The loading
+//   screen waits for the first decision (at most 3 s), so the first jump happens behind it.
+//   assemble/SceneFrame.ts leaves the memory off in an automated browser, so a measurement does not
+//   start where the last one ended (`drsStore=off` turns it off anywhere, `on` on there). Its key
+//   holds the AA mode: a TAA frame (the resolve at the canvas's size) and an `aa=off` one cost
+//   differently per render pixel, so the two settle at different scales.
 // - TAA (aa=taa, FSR 3) upscales in its resolve, which accumulates jittered renders into a history
-//   at the canvas's size: a change of scale resizes only the render-class targets (no pipeline, no
-//   graph rebuild, the history kept; FSR follows the new render size itself, and the jitter
-//   sequence's length follows the new ratio while its frame count runs on: fsr3/Fsr3Upscaler.ts,
-//   Jitter.ts). Its floor rises so the canvas is at most TEMPORAL_MAX_UPSCALE
-//   times the render per axis (`maxUpscale`): below that a moving image has too few samples per
-//   output pixel. The quality floor is then the floor, and nothing goes below it. `aa=off` (FSR 1)
-//   keeps the tier's floor, the quality floor and the steps below it.
-// A tier's baseline (Quality.ts, RenderScale.ts `dynamicRange`): the output's resolution over the
+//   at the canvas's size: a change of scale resizes only the render-class targets, the history
+//   kept; FSR follows the new render size itself, and the jitter sequence's length follows the new
+//   ratio while its frame count runs on (fsr3/Fsr3Upscaler.ts, Jitter.ts). Its floor rises with
+//   TEMPORAL_MAX_UPSCALE. Where the tier's floor lies above the quality floor, nothing goes below
+//   it.
+// A tier's baseline (Quality.ts, RenderScale.ts `dynamicRange`) is the output's resolution over the
 // tier's upscale per axis (high's 1.5, the upscalers' quality ratio: scale 4/3 on the standard's 4K
-// output, 1920x1080 CSS at 2x; ultra's 1, native). A load starts there; the
-// page renders there whenever the scene is paused, so paused frames and captures render at the
-// baseline whatever scale the running page had reached (pinned, `?dpr` or the GUI's full
-// resolution, at that ratio instead). The baseline is the maximum: the range runs from it down to
-// three quarters of it per axis (`floorShare`: scale 1, 1080p, on high at 4K output), in steps of 0.05. TAA's
-// upscale bound (a third of the canvas's ratio) lies below that floor but under the menu's ultra
-// performance ratio, whose floor rises to it; the quality floor (40 %) lies below both.
-// The loading screen waits for the first decision (at most 3 s), so the first jump from the
-// nominal ratio happens behind it. A change only resizes the frame graph's targets: no pipeline is
-// built and no frame is dropped (the cloud view on high is sized from the display, so its kernels
-// never rebuild). Anything sized by the render must stay a render pass or be sized from something
-// fixed: a compute kernel dispatched by a target's size is rebuilt at every step.
-// `?gpuTimer=off` steers by the frame intervals. With `trackTimestamp` three resolves its queries
-// into one buffer and drops what it resolves while that is mapped; `GpuFrameTimer` and the frame
-// profiler each take over the pools' `resolveQueriesAsync`, so only one may own them: while the
-// profiler times passes it feeds this from its own readings.
-// Its holds, bars and windows run on its own `clock`, performance.now's in every page a player
-// sees. The profiler's A/B (profile-frame --compare) stops one page while the other runs its slice;
-// through a debug hook (assemble/SceneHandles.ts `dynamicClock`) the stopped page's clock stands still meanwhile, so
-// a hold or bar does not run out while the page draws nothing and each page's controller sees its
-// slices as one continuous run.
+// output, 1920x1080 CSS at 2x; ultra's 1, native). A load starts there, and the page renders there
+// whenever the scene is paused, so paused frames and captures render at the baseline whatever scale
+// the running page had reached (pinned, `?dpr` or the GUI's full resolution, at that ratio
+// instead). The baseline is the maximum: the range runs from it down to three quarters of it per
+// axis (`floorShare`: scale 1, 1080p, on high at 4K output), in steps of 0.05. A change only
+// resizes the frame graph's targets: no pipeline is built and no frame is dropped, so anything
+// sized by the render must stay a render pass or be sized from something fixed
+// (docs/reference/three-behaviour.md, Compute kernels; the timestamp queries' one owner:
+// Timestamps).
 
 // The quantile of the frames' times it steers (QUANTILE), and the time (ms) left in the paced
 // interval after a frame's completion (or, without it, the GPU's busy time): past the interval less
@@ -172,7 +135,7 @@ const UP_EVERY = 0.25;
 // frames that take the whole interval: the median of the last EMERGENCY_FRAMES does
 const EMERGENCY_HOLD = 0.5, EMERGENCY_FRAMES = 12;
 // a step down within PROBE seconds of a step up bars the scale it left, and those above, for BAR s,
-// by the step's error and at least BAR_MARGIN ms (the frames' noise: as PROBE_SAVING below)
+// by the step's error and at least BAR_MARGIN ms (the frames' noise)
 const PROBE = 8, BAR = 30, BAR_MARGIN = 1;
 // the quality floor's share of the canvas's pixel ratio
 const QUALITY_FLOOR = 0.4;
@@ -202,14 +165,13 @@ const STORE_AFTER = 4;
 // usual time (at noon on high the sky's bake slices ran on about a sixth of the frames and the
 // refracted sun's redraws on one in fifteen)
 const HEAVY_SHARE = 0.2;
-// Periodic work stays out of the quantile, not out of the late frames: every frame, periodic work
-// included, must also fit at this quantile, so periodic work may leave at most this share of the
-// frames over the limit. (Left out altogether, the sky's bake slices on a sixth of the frames at noon
-// on high were each shown a refresh late: on a 144 Hz display paced to 72 fps the sky view held 0.8
-// with 16 % of its frames late, where the earlier controller, which read every frame, held 0.6 with
-// 8 %.)
+// Every frame, periodic work included, must also fit at this quantile, so periodic work may leave
+// at most this share of the frames over the limit. (Left out altogether, the sky's bake slices on a
+// sixth of the frames at noon on high were each shown a refresh late: on a 144 Hz display paced to
+// 72 fps the sky view held 0.8 with 16 % of its frames late, against 0.6 with 8 % when every frame
+// is read.)
 const ALL_QUANTILE = 0.95;
-// samples kept (s)
+// (s)
 const KEEP = Math.max( UP_LONG, DOWN_SPAN, LATE_SPAN ) + 0.5;
 // frame-interval fallback: a frame over 1.5 refresh periods missed its vblank; steps down when
 // more than MISS_SHARE of a window missed (below the quality floor, more than MISS_LATE of a whole
@@ -219,29 +181,27 @@ const MISS_SHARE = 0.02, MISS_LATE = 0.06, MISS_CUT = 0.6, UP_AFTER = 6, INTERVA
 // frame-interval fallback: seconds a scale it stepped down from is barred from a step back up,
 // doubled each time it is left again within FRAME_BAR_MAX seconds of the last bar's end
 const FRAME_BAR = 8, FRAME_BAR_MAX = 64;
-// the stored scales (in the page's storage, `store`) and how many displays it remembers
+// the stored scales' key and how many displays it remembers
 const STORE_KEY = 'soomi.renderScale', STORE_ENTRIES = 8;
-/** Periodic work in a frame (bits of `sample`'s `heavy`). */
 export const PeriodicWork = { skyBake: 1, sunShadow: 2, refractedSun: 4 } as const;
 const WORK_KINDS = Object.values( PeriodicWork );
 
 export interface DynamicResolutionOptions extends DynamicRange {
 	step: number;
 	// the most the canvas may be upscaled from the render, per axis (Infinity: no bound; TAA's
-	// TEMPORAL_MAX_UPSCALE): raises the floor to the canvas's ratio over it
+	// TEMPORAL_MAX_UPSCALE)
 	maxUpscale?: number;
-	// where the scales are remembered between visits (the page's storage: main.ts); none, nowhere
+	// where the scales are remembered between visits (none: nowhere)
 	store?: ScaleStore | null;
 }
 
-/** The temporal modes' bound on the upscale (canvas over render, per axis): the floor rises to the canvas's ratio
- * over it (720p at 4K output, below the high tier's floor there, 1080p, and the ultra performance
- * upscale's baseline). TAA
- * reconstructs the canvas from jittered renders, about eight samples per output pixel over its
- * sequence (Jitter.ts: L = 8 r^2, up to 64), so far below the canvas a moving image has too few
- * samples per pixel to hold its detail (FSR 2 and DLSS stop at 3x, their Ultra Performance mode,
- * as here). `aa=off`'s FSR 1 path keeps the tier's floor and the quality
- * floor below. */
+/**
+ * The temporal modes' bound on the upscale (canvas over render, per axis): the floor rises to the
+ * canvas's ratio over it (720p at 4K output). TAA reconstructs the canvas from jittered renders,
+ * about eight samples per output pixel over its sequence (Jitter.ts: L = 8 r^2, up to 64), so far
+ * below the canvas a moving image has too few samples per pixel to hold its detail (FSR 2 and DLSS
+ * stop at 3x, their Ultra Performance mode, as here).
+ */
 export const TEMPORAL_MAX_UPSCALE = 3;
 
 /** One frame's GPU time (ms) and how it was drawn. */
@@ -251,9 +211,11 @@ export interface FrameSampleOptions {
 	pixel?: number;
 	/** periodic work in the frame (`PeriodicWork` bits) */
 	heavy?: number;
-	/** when the frame's GPU work completed, in ms from the frame's start (its vblank), as the main
-	 * thread saw it (see the header, Completion); NaN: not yet read, the frame is left out;
-	 * undefined: the page does not time it, and the GPU's busy time steers alone */
+	/**
+	 * when the frame's GPU work completed, in ms from the frame's start (its vblank), as the main
+	 * thread saw it; NaN: not yet read, the frame is left out; undefined: the page does not time
+	 * it, and the GPU's busy time steers alone
+	 */
 	done?: number;
 	/** when it arrived (s of its `clock`) */
 	now?: number;
@@ -285,15 +247,13 @@ export class DynamicResolution {
 
 	max: number;
 	floor: number;
-	/** The scale it goes below only while frames are really late and steps down save time. */
+	/** It goes below this only while frames are really late and steps down save time. */
 	qualityFloor: number;
 	readonly step: number;
-	// the tier's own baseline and floor for the view (RenderScale.ts `dynamicRange`), and the
-	// upscale bound
+	// the tier's own baseline and floor for the view
 	private limitBaseline: number;
 	private limitFloor: number;
 	private readonly maxUpscale: number;
-	/** The scale the scene renders at while the resolution is dynamic. */
 	scale: number;
 	/** Changes so far, newest last. */
 	readonly changes: ScaleChange[] = [];
@@ -301,11 +261,11 @@ export class DynamicResolution {
 	source: 'gpu' | 'frames' = 'frames';
 	/** false holds the scale where it is (debug: with `force`, to time one scale). */
 	enabled = true;
-	/** true until its first decision from the GPU's times (the page keeps its loading screen up). */
+	/** true until its first decision (the page keeps its loading screen up). */
 	settling = true;
 	/** The last frames' GPU busy times (ms), whatever their scale (shown in the GUI). */
 	readonly observed: number[] = [];
-	/** Frames left out because their GPU times arrived before their completion was read. */
+	/** Frames left out: their GPU times arrived before their completion was read. */
 	unpaired = 0;
 	/** The render-sized passes' share of their time at scale 1 that does not follow the pixel count. */
 	nonScaling = NON_SCALING;
@@ -323,22 +283,21 @@ export class DynamicResolution {
 	 * sets it.
 	 */
 	onSustainedContention: ( ( sustained: boolean ) => void ) | null = null;
-	/** Whether the sustained-contention hook was last called with true. */
 	sustained = false;
-	/** Called once with a message when something it reads looks wrong (main.ts sets it in debug
-	 * builds). */
+	/** Called once with a message when something it reads looks wrong (set in debug builds). */
 	onWarning: ( ( message: string ) => void ) | null = null;
-	/** Its clock (s), which every hold, bar and window reads: `performance.now`'s. Only the profiler
-	 * replaces it (assemble/SceneHandles.ts's debug hook `dynamicClock`): a page it keeps stopped during another
-	 * page's slices (profile-frame --compare) holds its clock still, so its timers do not run out
-	 * while it draws nothing. */
+	/**
+	 * Its clock (s), which every hold, bar and window reads. Only the profiler replaces it
+	 * (assemble/SceneHandles.ts's debug hook `dynamicClock`): profile-frame --compare stops one
+	 * page while the other runs its slice, and the stopped page's clock stands still meanwhile, so
+	 * its timers do not run out while it draws nothing.
+	 */
 	// eslint-disable-next-line ponlai/scene-clock -- the controller's clock: it steers the render scale by real frame times (see the header)
 	clock: () => number = () => performance.now() / 1000;
 	private samples: Sample[] = [];
 	private intervals: number[] = [];
 	private lastChange = - Infinity;
 	private lastMiss = - Infinity;
-	// the paced frame interval (ms)
 	private interval = 1000 / 60;
 	// a step up's bar: until `until`, scales at or above `scale` are predicted `error` ms dearer, and
 	// those between `from` (the scale the step left) and `scale` a share of it (`barPenalty`)
@@ -363,7 +322,6 @@ export class DynamicResolution {
 	// the scale last remembered under the store key, and since when the key holds (s)
 	private stored = NaN;
 	private keySince = - Infinity;
-	// the canvas's pixel ratio
 	private canvasRatio = NaN;
 	// the frame-interval fallback's bars: a scale it stepped down from, until when it is barred and
 	// for how long it was
@@ -384,17 +342,20 @@ export class DynamicResolution {
 
 	}
 
-	/** The scale a load starts from and a paused or pinned page renders at: the tier's baseline for
-	 * the view, within the range. Not rounded (4/3 x 1920 is 2560 pixels; 1.333 x 1920 is not), and
-	 * one of the levels (`steps`). */
+	/**
+	 * The scale a load starts from and a paused or pinned page renders at: the tier's baseline,
+	 * within the range. Not rounded (4/3 x 1920 is 2560 pixels; 1.333 x 1920 is not).
+	 */
 	get baseline(): number {
 
 		return Math.min( Math.max( this.limitBaseline, this.floor ), this.max );
 
 	}
 
-	/** The tier's range for the view (RenderScale.ts `dynamicRange`), whenever the window changes
-	 * size or display: the levels run down from its maximum, and the floor never rises above it. */
+	/**
+	 * The tier's range for the view, set whenever the window changes size or display: the levels
+	 * run down from its maximum, and the floor never rises above it.
+	 */
 	setRange( { max, baseline, floor }: DynamicRange ): void {
 
 		DynamicResolution.check( { max, baseline, floor } );
@@ -417,14 +378,15 @@ export class DynamicResolution {
 
 	}
 
-	/** The canvas's pixel ratio (the display's, up to its cap): the quality floor follows it, and so
-	 * does the floor under an upscale bound. */
+	/**
+	 * The canvas's pixel ratio (the display's, up to its cap). The quality floor follows it, and so
+	 * does the floor under an upscale bound.
+	 */
 	setCanvasRatio( ratio: number ): void {
 
 		if ( ! ( ratio > 0 ) ) return;
 		this.canvasRatio = ratio;
 		this.floor = this.boundedFloor();
-		// the lowest level at or above the share
 		let floor = this.max;
 		for ( const s of this.steps ) if ( s >= QUALITY_FLOOR * ratio - 1e-6 ) floor = s;
 		this.qualityFloor = Math.max( floor, this.floor );
@@ -488,7 +450,6 @@ export class DynamicResolution {
 
 	}
 
-	/** Starts from the scale last held under the store key, if any (before the first frame). */
 	restore(): void {
 
 		const entry = this.storeKey === null ? undefined : readStore( this.store )[ this.storeKey ];
@@ -499,8 +460,10 @@ export class DynamicResolution {
 
 	}
 
-	/** One frame's GPU busy time (ms), rendered at `scale` (NaN: a frame that does not steer it, while
-	 * paused or pinned). */
+	/**
+	 * One frame's GPU busy time (ms), rendered at `scale` (NaN: a frame that does not steer itwhile
+	 * paused or pinned).
+	 */
 	sample( ms: number, scale: number, { pixel = NaN, heavy = 0, done, now = this.clock() }: FrameSampleOptions = {} ): void {
 
 		if ( ! Number.isFinite( ms ) || ms <= 0 ) return;
@@ -562,8 +525,10 @@ export class DynamicResolution {
 
 	}
 
-	/** The frame loop starts (or restarts after a stop): its first frames (first-use work, whole
-	 * bakes) do not count, and it settles again from the next clean frames. */
+	/**
+	 * The frame loop starts (or restarts after a stop): its first frames (first-use work, whole
+	 * bakes) do not count, and it settles again.
+	 */
 	begin( now = this.clock() ): void {
 
 		this.lastChange = now;
@@ -582,9 +547,11 @@ export class DynamicResolution {
 
 	}
 
-	/** The lowest scale it may step down to now: the quality floor, and below it only while frames
-	 * are really late, never past it in one step (the step to it is judged first), not while a
-	 * failed step holds it there, and from below it only once the step there saved time. */
+	/**
+	 * The lowest scale it may step down to now: the quality floor, and below it only while frames
+	 * are really late, never past it in one step (the step to it is judged first), and from below
+	 * it only once the step there saved time.
+	 */
 	lowestAllowed( now = this.clock() ): number {
 
 		if ( this.scale > this.qualityFloor + 1e-6 || now < this.contendedUntil ) return this.qualityFloor;
@@ -601,7 +568,6 @@ export class DynamicResolution {
 		const since = now - this.lastChange;
 		const target = this.interval - TARGET_HEADROOM;
 		const clean = ( x: Sample ) => this.clean( x );
-		// the frames drawn at the scale since it was set
 		const current = this.samples.filter( ( x ) => x.scale === this.scale && x.t - this.lastChange >= SETTLE );
 		if ( this.settling ) {
 
@@ -640,7 +606,7 @@ export class DynamicResolution {
 				const least = Number.isFinite( back ) ? Math.min( lowest, back ) : lowest;
 				if ( this.scale <= least ) return false;
 				const s = this.largestFitting( recent, target, QUANTILE, least, this.scale, undefined, window );
-				// a step that saves too little: the view is bound by its fixed work
+				// bound by its fixed work
 				this.fixedBound = high - this.level( recent, window, s ) < MIN_SAVING;
 				return this.fixedBound ? false : this.down( s, now, 'down', recent );
 
@@ -673,7 +639,6 @@ export class DynamicResolution {
 
 	}
 
-	// Not periodic work, or only work that runs on so many frames it is steady cost.
 	private clean( x: Sample ): boolean {
 
 		return ( x.heavy & ~ this.steady ) === 0;
@@ -687,7 +652,6 @@ export class DynamicResolution {
 
 	}
 
-	// The GPU time (ms) the `q` quantile of `frames` is predicted to take at `scale`.
 	private predict( frames: readonly Sample[], scale: number, q: number ): number {
 
 		const g = this.growth( scale );
@@ -695,8 +659,8 @@ export class DynamicResolution {
 
 	}
 
-	// The level the rules steer at `scale`: the QUANTILE of the clean frames, or the ALL_QUANTILE of
-	// every frame (periodic work included), whichever is higher.
+	// The level the rules steer at `scale`: the QUANTILE of the clean frames, or the ALL_QUANTILE
+	// of every frame, whichever is higher.
 	private level( clean: readonly Sample[], all: readonly Sample[], scale: number ): number {
 
 		const high = this.predict( clean, scale, QUANTILE );
@@ -724,7 +688,6 @@ export class DynamicResolution {
 
 		const levels = this.steps.filter( ( s ) => s >= lowest - 1e-6 && s < ceiling - 1e-6 );
 		if ( levels.length === 0 ) return lowest;
-		// levels run from the largest down: find the first that fits
 		let lo = 0, hi = levels.length;
 		while ( lo < hi ) {
 
@@ -740,7 +703,7 @@ export class DynamicResolution {
 	}
 
 	// Steps down to `scale` (`frames`: the clean frames at the scale it leaves that called for it).
-	// Returns false when the step is not taken.
+	// Returns whether the step is taken.
 	private down( scale: number, now: number, why: string, frames: readonly Sample[] ): boolean {
 
 		const from = this.scale;
@@ -767,8 +730,7 @@ export class DynamicResolution {
 			scale = s;
 
 		}
-		// a step up it has to take back at once: bar it, and every scale above, for a while, by the
-		// error the step showed (the quantile its frames reached over the one predicted for them)
+		// a step up it has to take back at once: bar it, and every scale above, for a while
 		if ( this.lastWhy === 'up' && now - this.lastChange < PROBE ) {
 
 			const up = this.changes[ this.changes.length - 1 ];
@@ -796,7 +758,6 @@ export class DynamicResolution {
 
 	}
 
-	// Changes to `scale` by one of the GPU's rules, and arms the measurement of its response.
 	private to( scale: number, now: number, why: string, frames: readonly Sample[], saving = NaN ): boolean {
 
 		const response = this.before( frames, now );
@@ -806,9 +767,6 @@ export class DynamicResolution {
 
 	}
 
-	// Once frames at the scale a change went to are in: the quantile it reached, what the
-	// render-sized passes' time did (the non-scaling share) and, for a step down, whether it saved
-	// what was predicted.
 	private measureResponse( now: number ): void {
 
 		const response = this.response;
@@ -849,16 +807,15 @@ export class DynamicResolution {
 			return;
 
 		}
-		// The GPU's time did not follow the pixel count: something else is drawing. Hold at the
-		// quality floor, twice as long each time a step below it fails again.
+		// Something else is drawing: hold at the quality floor.
 		this.contentionHold = this.contentionHold > 0 ? Math.min( this.contentionHold * 2, CONTENTION_MAX ) : CONTENTION_HOLD;
 		this.contendedUntil = now + this.contentionHold;
 		if ( this.scale < this.qualityFloor ) this.change( this.qualityFloor, now, 'contention' );
 
 	}
 
-	// One measurement of the non-scaling share from the render-sized passes' medians before (at
-	// `from`) and after (at `to`) a change: after / before = g( to ) / g( from ).
+	// One measurement of the non-scaling share from the render-sized passes' medians before and
+	// after a change: after / before = g( to ) / g( from ).
 	private learnShare( from: number, to: number, before: number, after: number ): void {
 
 		const f = from * from, t = to * to;
@@ -885,7 +842,6 @@ export class DynamicResolution {
 
 	}
 
-	// The kinds of periodic work that run on more than HEAVY_SHARE of the recent frames.
 	private steadyWork( now: number ): number {
 
 		const frames = this.samples.filter( ( x ) => now - x.t <= UP_LONG );
@@ -896,7 +852,6 @@ export class DynamicResolution {
 
 	}
 
-	// Late frames held at the quality floor while its steps down did not save time: tells the hook.
 	private watchSustained( now: number ): void {
 
 		const held = this.scale <= this.qualityFloor + 1e-6 && this.lastStepSaved === false && this.overLimit( now );
@@ -913,18 +868,16 @@ export class DynamicResolution {
 
 		const v = this.intervals;
 		if ( v.length < MIN_FRAMES ) return false;
-		// its first decision (its scales are remembered from here on)
 		this.settling = false;
 		const period = quantile( v, 0.1 );
 		const missed = v.filter( ( x ) => x > period * 1.5 ).length / v.length;
 		if ( missed > 0 ) this.lastMiss = Math.max( this.lastMiss, now );
 		const since = now - this.lastChange;
 		const full = v.length >= INTERVALS;
-		// Below the quality floor only while frames keep missing their vblank, one step at a time, each
-		// judged once on a whole window after it: it must have cut the missed frames clearly (to
-		// MISS_CUT of the window that called for it, which was picked for its misses, so the next one
-		// has fewer by chance alone). One that did not reads as contention: it returns to the floor
-		// and holds there, twice as long each time a step fails again.
+		// Below the quality floor only while frames keep missing their vblank, one step at a time,
+		// each judged once on a whole window after it: it must have cut the missed frames clearly
+		// (the window that called for it was picked for its misses, so the next one has fewer by
+		// chance alone). One that did not reads as contention.
 		if ( this.missedBefore !== null ) {
 
 			if ( ! full ) return false;
@@ -943,13 +896,11 @@ export class DynamicResolution {
 		}
 		if ( since >= HOLD && missed > MISS_SHARE ) {
 
-			// a step below the quality floor reads a whole window, after FLOOR_DWELL at the scale
 			const late = missed > MISS_LATE && full && since >= FLOOR_DWELL && now >= this.contendedUntil;
 			const lowest = late && this.scale <= this.qualityFloor + 1e-6 ? this.floor : this.qualityFloor;
 			if ( this.scale > lowest + 1e-6 ) {
 
 				const scale = this.round( Math.max( this.scale - this.step, lowest ) );
-				// the scale it leaves missed: keep away from it for a while, longer each time
 				const bar = this.frameBars.get( this.scale );
 				const seconds = bar && now - bar.until < FRAME_BAR_MAX ? Math.min( bar.seconds * 2, FRAME_BAR_MAX ) : FRAME_BAR;
 				this.frameBars.set( this.scale, { until: now + seconds, seconds } );
@@ -1003,7 +954,6 @@ export class DynamicResolution {
 
 	}
 
-	// Remembers a scale once it has held STORE_AFTER seconds under the current key.
 	private remember( now: number ): void {
 
 		if ( this.storeKey === null || this.settling || this.scale === this.stored || now - Math.max( this.lastChange, this.keySince ) < STORE_AFTER ) return;
@@ -1028,7 +978,7 @@ function quantile( values: readonly number[], q: number ): number {
 
 }
 
-// ------------------------------------------------------------------ the remembered scale
+// ---- the remembered scale
 
 type Store = Record<string, { scale: number; at: number }>;
 export type ScaleStore = Pick<Storage, 'getItem' | 'setItem'>;
@@ -1058,17 +1008,17 @@ function writeStore( storage: ScaleStore | null, key: string, scale: number ): v
 		const store = readStore( storage );
 		// eslint-disable-next-line ponlai/scene-clock -- when a display's scale was stored, to keep the most recent ones
 		store[ key ] = { scale, at: Date.now() };
-		// the displays used most recently (where it fails, the next visit starts at the nominal scale)
+		// the displays used most recently
 		storage?.setItem( STORE_KEY, JSON.stringify( Object.fromEntries( Object.entries( store ).sort( ( a, b ) => b[ 1 ].at - a[ 1 ].at ).slice( 0, STORE_ENTRIES ) ) ) );
 
 	} catch { /* not remembered */ }
 
 }
 
-/** The key a scale is remembered under: the tier, the antialiasing mode (a TAA frame's render costs
- * otherwise than an `aa=off` one's, so the two settle at different scales), its frame rate, the canvas's
- * size, the GPU and what steers it ('gpu' times or frame intervals: the frame-interval fallback's
- * scales are not the GPU rule's). */
+/**
+ * The key a scale is remembered under. `steering` is part of it: the frame-interval fallback's
+ * scales are not the GPU rule's.
+ */
 export function renderScaleKey( renderer: THREE.WebGPURenderer, tier: string, aa: string, frameRate: number, canvasWidth: number, canvasHeight: number, steering: 'gpu' | 'frames' ): string {
 
 	let gpu = '';
@@ -1086,24 +1036,24 @@ export function renderScaleKey( renderer: THREE.WebGPURenderer, tier: string, aa
 
 }
 
-// ------------------------------------------------------------------ which passes follow the pixels
+// ---- which passes follow the pixels
 
 // the passes whose class is kept until their timestamps are read (several seconds of frames)
 const PASSES_KEPT = 1 << 16;
 
-/** Sorts the renderer's passes, as they begin, into those whose cost follows the render's pixel
- * count and the rest. Inside a frame graph pass, a render into a target of the pass's own size class
- * takes the graph's word (`currentPass.scales`: a render-class pass follows it; a canvas-class one,
- * such as the TAA resolve, the upscale and the output, does not, even when the canvas and the render
- * are the same size); any other render (a shadow map redrawn inside the scene pass, a chain's
- * reduced mips, work outside the graph) is sorted by its target's size: at the render's size or a
- * power-of-two fraction of it (the scene, its resolves and copies, the post chain, bloom's mips) it
- * follows, otherwise (the canvas, shadow maps, the FFT's and the sky's fixed targets) it does not.
- * Every compute pass is fixed (the cloud view's dispatch follows the display). Reads three's
- * inspector hooks, wrapping whichever inspector the renderer has. */
+/**
+ * Sorts the renderer's passes, as they begin, into those whose cost follows the render's pixel
+ * count and the rest. Inside a frame graph pass, a render into a target of the pass's own size
+ * class takes the graph's word (`currentPass.scales`: a canvas-class one does not follow it even
+ * when the canvas and the render are the same size); any other render (a shadow map redrawn inside
+ * the scene pass, a chain's reduced mips, work outside the graph) is sorted by its target's size:
+ * at the render's size or a power-of-two fraction of it it follows, otherwise it does not. Every
+ * compute pass is fixed (the cloud view's dispatch follows the display). Reads three's inspector
+ * hooks, wrapping whichever inspector the renderer has.
+ */
 export class PassScaling {
 
-	/** The frame graph whose passes it asks first (main.ts sets it once the pipeline is built). */
+	/** The frame graph whose passes it asks first (set once the pipeline is built). */
 	graph: Pick<FrameGraph<unknown>, 'currentPass' | 'extent'> | null = null;
 	private readonly pixel = new Map<string, boolean>();
 	private width = 0;
@@ -1163,7 +1113,6 @@ export class PassScaling {
 
 	}
 
-	// The graph's class for a render into a target of its pass's size, else the target's size.
 	private classify( w: number, h: number ): boolean {
 
 		const pass = this.graph?.currentPass;
@@ -1177,7 +1126,7 @@ export class PassScaling {
 
 	}
 
-	// at the render's size or a fraction 1 / 2^k of it (floored or rounded), in both axes alike
+	// a fraction 1 / 2^k of the render's size (floored or rounded), in both axes alike
 	private follows( w: number, h: number ): boolean {
 
 		for ( let k = 0, d = 1; k <= 6; k ++, d *= 2 ) {

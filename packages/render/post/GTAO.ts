@@ -16,154 +16,118 @@ type V4 = THREE.Node<'vec4'>;
 
 // Screen-space ambient occlusion by GTAO: the metre-scale occlusion the probes are too coarse for.
 //
-// Screen-space ambient occlusion: a soft, metre-scale loss of the ambient light where the grass,
-// the culms and the ground's relief close the sky over a point, the occlusion within the meadow's
-// blades, a grove's leaves and culms and the rock's relief, which the ambient volume's 2 m probes
-// and the terrain's vertex occlusion are too coarse to hold. Ground-truth ambient occlusion
-// (GTAO: Jimenez, Wu, Pesce and Jarabo, "Practical Realtime Strategies for Accurate Indirect
-// Occlusion", Activision, 2016): per pixel a few slices of the view-aligned hemisphere, in each the
-// highest horizon on either side found over the depth, and the cosine-weighted visible arc between
-// them integrated in closed form against the slice's projected normal. The slices start a little off
-// the surface along its normal (START_OFFSET of the view distance), so the depth's precision does not
-// leave a faint self-occlusion on flat and gently sloping ground. Its practical shape (the low
-// horizons the integration starts from, the projected normal's length as the slice's weight)
-// follows Intel's XeGTAO (MIT) as a technique; the code is
-// ours.
+// It is the occlusion within the meadow's blades, a grove's leaves and culms and the rock's relief,
+// which the ambient volume's 2 m probes and the terrain's vertex occlusion cannot hold. The method
+// is ground-truth ambient occlusion (Jimenez, Wu, Pesce and Jarabo, "Practical Realtime Strategies
+// for Accurate Indirect Occlusion", Activision, 2016): per pixel a few slices of the view-aligned
+// hemisphere, in each the highest horizon on either side found over the depth, and the
+// cosine-weighted visible arc between them integrated in closed form against the slice's projected
+// normal. The low horizons the integration starts from and the projected normal's length as the
+// slice's weight follow Intel's XeGTAO (MIT) as a technique; the code is ours.
 //
-// The occlusion is a broad term, never a contact line: in shadow, the meadow about a sixth
-// darker than without it at eye height and a fourteenth from the management camera's distance,
-// the leaves under a tenth, a culm's sides a few per cent, lit surfaces a few per cent, the grass
-// at a culm's foot no darker than the shaded grass around it, and the darkest tenth of the shadowed
-// pixels about a quarter darker. The ground on the turf takes the stronger of this and its roots' share of
-// the sky, the smaller of the two factors (materials/TerrainMaterial.ts `cliffSurface`), and the
-// roots' share is set by the turf's cover alone, whatever stands on it: the soil among the blades,
-// a grove's litter and a culm's foot take none of this wherever the sky a slice leaves is above
-// about a third, where the roots' is the stronger. The ground off the turf (cliff, rock, beach,
-// stones) takes it whole. A horizon's weight falls off with how much nearer the eye than the point
-// it stands and over a side's last steps (Thin occluders, below). The
-// kernel's size follows the view distance continuously: within `fullDistance` (22 m, the
-// management camera's nearest, scaled by the surface's cosine to the view) a slice reaches
-// `maxTexels` (128 half-resolution texels) with four evenly spaced steps a side, and beyond it the
-// reach on screen and the step count (rounded, at least one) fall as 1 / z, so near views see small
-// crevices, far ones the large forms, and no tier of steps shows
-// between them. The result is linear in the visibility v over a floor, `base` + ( 1 - `base` ) v,
-// with no curve on it, so the deepest crevice keeps a little sky. Its setting: `base` 0.09, the
-// land's mean albedo, as a direction that sees no sky sees an occluder, which under an even sky
-// sends back its albedo times the sky's radiance (one bounce; the albedo as
-// lighting/AmbientSample.ts CONE_OCCLUSION measures it); `cutoff` 0.7 m (The cutoff, below);
-// `recede` 0.1 (Thin occluders, below).
-// Measured against the frame without it (at run time), in the lighting layer under an 18-degree
-// sun, on a 256 x 144 grid's cells whose direct share of the light is under a quarter (in shadow)
-// or over 0.6 (lit), over seven views at eye height 4-40 m off in the frame's lower half: the
-// meadow in shadow 17 % darker at the median, its darkest tenth 26 %, the leaves 8 % (the two views
-// that show shaded leaves), the rock 3 % (four views), the culms 2 % (six), the ground beside the
-// grass 1 % (six), lit cells 3 %. From the management camera's distance (two views 45 m off,
-// 30 degrees down over a grove-filled meadow) under a 50-degree sun: the meadow in shadow 7 %, the
-// ground beside it 2 %, lit cells under 1 %; under the 18-degree one 5 %, 2 % and 1 %. Shaded
-// grass one cell beside a culm is 11 % darker, less than the shaded grass three or more cells off
-// any culm (16 %), over the three views with shaded grass beside culms, and from the management
-// camera's distance under the 50-degree sun 6 % against 9 % (the two views): no halo.
-// Where it and a surface's own occlusion multiply, the product keeps a floor (the look's, which the
-// shared uniforms take where they are made: shared.ts `aoFloor`): the deepest crevice or contact
-// keeps a share of the ambient light and never turns black.
+// It is a broad term, never a contact line. The kernel's size follows the view distance
+// continuously, so near views see small crevices, far ones the large forms, and no tier of steps
+// shows between them. The result is linear in the visibility over the floor `base`, with no curve
+// on it. `base` is 0.09, the land's mean albedo: a direction that sees no sky sees an occluder,
+// which under an even sky sends back its albedo times the sky's radiance (one bounce; the albedo as
+// lighting/AmbientSample.ts CONE_OCCLUSION measures it).
 //
-// Every material that reads the ambient light takes it into its own occlusion: the blades multiply
-// it into their own from root to tip, the other receivers multiply it in whole, and the ground on
-// the turf alone takes the smaller of it and its roots' share of the sky (world/Grass.ts
-// `GRASS_ROOTS`, materials/TerrainMaterial.ts `cliffSurface`; above). The depth it reads holds the
-// blades themselves, so on a blade it counts a second time the occlusion the blade's own term already
-// holds; the cutoff (below) keeps that count small.
+// Measured against the frame without it, in the lighting layer under an 18-degree sun, on a 256 x
+// 144 grid's cells whose direct share of the light is under a quarter (in shadow) or over 0.6
+// (lit), over seven views at eye height 4-40 m off in the frame's lower half: the meadow in shadow
+// 17 % darker at the median, its darkest tenth 26 %, the leaves 8 % (the two views that show shaded
+// leaves), the rock 3 % (four views), the culms 2 % (six), the ground beside the grass 1 % (six),
+// lit cells 3 %. From the management camera's distance (two views 45 m off, 30 degrees down over a
+// grove-filled meadow) under a 50-degree sun: the meadow in shadow 7 %, the ground beside it 2 %,
+// lit cells under 1 %; under the 18-degree one 5 %, 2 % and 1 %. There is no halo: shaded grass one
+// cell beside a culm is 11 % darker, less than the shaded grass three or more cells off any culm
+// (16 %), over the three views with shaded grass beside culms, and from the management camera's
+// distance under the 50-degree sun 6 % against 9 % (the two views).
 //
-// It applies to the ambient light only: the materials that take it multiply it into
-// their lighting model's ambient occlusion (lighting/AmbientGrade.ts `useAmbientGrade`), so it
-// shades the ambient light and, through three's specular occlusion, the sky's
-// reflection, and the ambient grade's `aoStrength` scales it with the rest; the sun's direct light
-// is never touched, and nothing darkens the image after the fact. The receivers mark themselves
-// (`receiveScreenAO`): the sea floor, the bamboo's culms and leaves, the yunpeng and the meadow's
-// blades; the island's ground and the stones take it in their own occlusion (`aoNode`, on the turf
-// the smaller of it and the roots' share), which reaches the same ambient occlusion. The islanders
-// and the game's props do not take it: they are not in the depth it reads (post/OpaquePrepass.ts).
+// It applies to the ambient light only. The materials multiply it into their lighting model's
+// ambient occlusion (lighting/AmbientGrade.ts `useAmbientGrade`), so it also shades the sky's
+// reflection through three's specular occlusion, and the ambient grade's `aoStrength` scales it
+// with the rest. The sea floor, the bamboo's culms and leaves, the yunpeng and the meadow's blades
+// mark themselves as receivers (`receiveScreenAO`); the island's ground and the stones take it in
+// their own occlusion (`aoNode`). The ground on the turf alone takes the smaller factor of it and
+// its roots' share of the sky (world/Grass.ts `GRASS_ROOTS`, materials/TerrainMaterial.ts
+// `cliffSurface`), so the soil among the blades, a grove's litter and a culm's foot take none of
+// this wherever the sky a slice leaves is above about a third. The islanders and the game's props
+// do not take it: they are not in the depth it reads (post/OpaquePrepass.ts). That depth holds the
+// blades themselves, so on a blade it counts a second time the occlusion the blade's own term
+// already holds; the cutoff (below) keeps that count small.
 //
 // The frame (Pipeline.ts), with the meadow's screen-space shadows (whose
 // vegetation depth pass it reads):
 //   opaqueDepth  the opaque scene's copies (post/OpaquePrepass.ts) at half resolution, single
 //                sampled, their distance along the view into a target of their own (drawn before
-//                the meadow's screen-space shadows, which read it too over the whole scene: MeadowShadows.ts)
-//   gtaoDepth    the view z of each half-resolution texel: the nearer of the vegetation's depth
-//                (sample 0 of its full pixel's top left) and the opaque copies' distance
+//                the meadow's screen-space shadows, which read it too: MeadowShadows.ts)
+//   gtaoDepth    the view z of each half-resolution texel
 //   gtao         the slices over that depth, (occlusion, view z) at half resolution
-//   gtaoBlurX    a separable blur of it along x, then along y (gtaoBlurY), five binomial taps
-//   gtaoBlurY    each, every tap weighed by how near its view z lies to the plane of the
-//                centre's surface (its normal from the depth, as the slices take it), so the
-//                occlusion runs on along a slope and does not bleed between a culm and the ground
-//                behind it; (occlusion, view z)
+//   gtaoBlurX    a separable, depth-aware blur of it along x
+//   gtaoBlurY    then along y
 //   opaque       the receivers load it at their pixel: a depth-aware bilinear upsample of the four
 //                half-resolution texels around it (texels whose view z differs from the
 //                fragment's are dropped; with none left, the nearest in depth)
-// Half resolution: the occlusion is a soft, low-frequency term, and the slices' cost is in
-// their depth loads, a quarter as many there; the upsample's depth test keeps a culm's occlusion
-// off the ground behind it and the ground's off the culm. Two slices of four steps a side: against
-// three, the frames in the lighting layer moved by under 1 % on average and a few per cent in the
-// noisiest cells (measured with squared step spacing, a fixed count and a 5x5 depth-only blur), the
-// relations above not at all, and the blur still averaged the pattern's phases (the floor at a
-// grove's edge a touch blotchier when zoomed in).
+// Half resolution: the occlusion is a soft, low-frequency term, and the slices' cost is in their
+// depth loads, a quarter as many there. Two slices of four steps a side: against three, the frames
+// in the lighting layer moved by under 1 % on average and a few per cent in the noisiest cells
+// (measured with squared step spacing, a fixed count and a 5x5 depth-only blur), the relations
+// above not at all.
 //
-// Cost (tools/render/profile-frame.mjs --compare, production builds on the high tier at the baseline, four of the kept
-// scenes, with the earlier 5x5 blur in one pass): the opaque depth and the three AO passes together take about 3 % of the frame's GPU time
-// (3.8 % on the meadow close-up), half what they took with three slices over the copies drawn into
-// the scene's full-resolution depth (5.5-6.5 %); the opaque pass, which had tested against those copies, takes
-// 1-3 % more, so the frame gains 1-3 %.
+// Cost (tools/render/profile-frame.mjs --compare, production builds on the high tier at the
+// baseline, four of the kept scenes, with an earlier 5x5 blur in one pass): the opaque depth and
+// the three AO passes together take about 3 % of the frame's GPU time (3.8 % on the meadow
+// close-up).
 //
-// No temporal filter: the slices' rotation and the steps' offsets follow a fixed 4x4 pattern of
-// the texel's position (a Bayer matrix), and the blur's 5x5 footprint averages it out in space
-// alone (its binomial weights do not weigh the pattern's phases exactly alike). A paused
-// frame is a function of its depth: it is bit-identical, the occlusion keeps no history, a scene
-// jump has nothing to clear, and the `settled` signal (Settled.ts) does not wait on it.
+// No temporal filter: the slices' rotation and the steps' offsets follow a fixed 4x4 pattern of the
+// texel's position (a Bayer matrix), and the blur averages it out in space alone. The occlusion
+// keeps no history, so a scene jump has nothing to clear and the `settled` signal (Settled.ts) does
+// not wait on it.
 //
 // Thin occluders: a depth buffer cannot tell a 10 cm culm from a wall, so the ground behind a culm
 // would take the culm as a horizon and a dark halo would follow its outline. Two things keep a
 // sample from closing the sky alone. Its weight falls with how much nearer the eye than the point
-// it stands, to none at `cutoff` (0.7 m), and over the far half of a side's steps; a sample's
-// horizon is drawn back toward the lowest one by that loss of weight, so a blade or culm before the
-// distant ground leaves it open. And the horizon recedes: a sample below the horizon so far does
-// not leave it standing, but lets it sink `recede` / steps of the way toward it, so one culm that
-// raised it gives way to the open ground behind it, and only a wall that holds it up step after
-// step keeps the sky closed.
+// it stands, to none at `cutoff`, and over the far half of a side's steps; the sample's horizon is
+// drawn back toward the lowest one by that loss of weight. And the horizon recedes: a sample below
+// it lets it sink `recede` / steps of the way toward the sample, so one culm that raised it gives
+// way to the open ground behind, and only a wall that holds it up step after step keeps the sky
+// closed.
 //
-// The cutoff: 0.7 m, so of what stands nearer the eye than a point, only what is nearer by less
-// than a stride closes its sky (a sample no nearer than the point keeps its whole weight): the
-// blades round a blade, a culm beside the grass, the ground's own relief. At 3.3 m the blades
-// several metres in front of a sunlit blade counted as its occluders. Measured on the ambient light
-// at eye height under an 18-degree sun, over seven views of the meadow (cells 4-40 m off in the
-// frame's lower half whose nine texels show one kind), from 3.3 m to 0.7 m: a sunlit blade's loss
-// 0.50 stop to 0.26 (the same under a 14.5- and a 21-degree sun), the leaves' 0.19 to 0.08 (six
-// views), the culms' 0.11 to 0.03, the rock's 0.07 to 0.03 (five views), the bare ground's none at
-// either (the turf's roots, above). The meadow in shadow then reads 0.99 stop over the shaded bare
-// ground among it (0.78 at 3.3 m: six views of a grove's edge, 5.5 m up and 27.5 degrees down,
-// read in the lighting layer, without the albedo); a sunlit blade's direct share of its light
-// under a closed sky falls from 0.82 to 0.79 and in clear from 0.86 to 0.84, as its ambient light
-// rises.
+// The cutoff is 0.7 m, so of what stands nearer the eye than a point, only what is nearer by less
+// than a stride closes its sky. At 3.3 m the blades several metres in front of a sunlit blade
+// counted as its occluders. Measured on the ambient light at eye height under an 18-degree sun,
+// over seven views of the meadow (cells 4-40 m off in the frame's lower half whose nine texels show
+// one kind), from 3.3 m to 0.7 m: a sunlit blade's loss 0.50 stop to 0.26 (the same under a 14.5-
+// and a 21-degree sun), the leaves' 0.19 to 0.08 (six views), the culms' 0.11 to 0.03, the rock's
+// 0.07 to 0.03 (five views), the bare ground's none at either. The meadow in shadow then reads 0.99
+// stop over the shaded bare ground among it (0.78 at 3.3 m: six views of a grove's edge, 5.5 m up
+// and 27.5 degrees down, read in the lighting layer, without the albedo); a sunlit blade's direct
+// share of its light under a closed sky falls from 0.82 to 0.79 and in clear from 0.86 to 0.84, as
+// its ambient light rises.
 //
-// Built on every tier with the meadow's screen-space shadows, and run while the tier's `ao`
-// setting (Quality.ts) and those shadows are on: the setting changes on a running page
-// (MeadowShadows.ts `setScreenShade`), its passes then skipped and the receivers reading exactly
-// what they read without it (`gtaoView.enabled`), so a page switched on the run draws what a fresh
-// load with the setting draws. `flags=gtao:false` builds without it (nothing here is declared,
-// compiled or drawn); at run time `flags.gtao` (true or false) overrides the setting, so
+// The tier's `ao` setting (Quality.ts) changes on a running page (MeadowShadows.ts
+// `setScreenShade`): its passes are then skipped and the receivers read exactly what they read
+// without it, so the page draws what a fresh load with the setting draws. `flags=gtao:false` builds
+// without it; at run time `flags.gtao` (true or false) overrides the setting, so
 // tools/render/profile-frame.mjs --toggle "s.flags.gtao = on" times it. Its parameters are
-// `__PONLAI__.gtao` in debug builds; the AO map is shown with `fgview=gtao.r` (and the undenoised
-// one with `fgview=gtaoRaw.r`; graph/DebugView.ts).
+// `__PONLAI__.gtao` in debug builds; `fgview=gtao.r` shows the AO map and `fgview=gtaoRaw.r` the
+// undenoised one (graph/DebugView.ts).
 
-/** Built at load: with the meadow's screen-space shadows, unless `flags=gtao:false`. */
 export const GTAO = MEADOW_SHADOWS && debugFlags.gtao !== false;
 
-/** Whether it runs this frame: the tier's `ao` setting (or the flag over it), with the meadow's
- * screen-space shadows, whose passes it shares. */
+/**
+ * Whether it runs this frame. It shares the meadow's screen-space shadows' passes, so it runs only
+ * with them.
+ */
 export const gtaoOn = (): boolean => GTAO && meadowShadowsOn() && aoSetting();
 
-/** The slices per pixel, and the most depth steps on each side of each that a tier takes (its own:
- * the uniform `steps`, which the material's unrolled loop stops at). The slices are fixed: a slice
- * count read from a uniform changed the occlusion by a level in places at the same count. */
+/**
+ * The slices per pixel, and the most depth steps on each side of each that a tier takes (its own
+ * number is the uniform `steps`, which the material's unrolled loop stops at). The slices are
+ * fixed: a slice count read from a uniform changed the occlusion by a level in places at the same
+ * count.
+ */
 const SLICES = 2, MOST_STEPS = 6;
 /** View z beyond which nothing is occluded (the sky, -1e5 in the depth's resolve). */
 const FAR = 1e4;
@@ -173,27 +137,28 @@ const HALF_MAX = 6e4;
  * half-resolution view z's precision, so a flat or gently sloping surface does not occlude itself. */
 const START_OFFSET = 1e-3;
 
-/** The occlusion's parameters: `cutoff` (m) how far in front of the point a sample stands when it no
- * longer counts, `recede` the share of the way toward a lower sample the horizon sinks over a
- * slice's side, `base` the occlusion where the slices see no sky (the result is linear in the
- * visibility above it), `edge` the blur's edge sharpness (a tap off the centre's plane by
- * 1 / edge of the view distance counts not at all), `maxTexels` the reach on screen of the full
- * kernel (half-resolution texels), `fullDistance` (m) the view distance within which a surface
- * facing the eye takes the full kernel (the management camera's nearest: 22 m), the reach and the
- * steps falling as 1 / z beyond it. `cutoff`, `recede` and `base` are tunable on debug pages
- * (debug/Tune.ts `post.gtao.<value>`). */
+/**
+ * The occlusion's parameters: `cutoff` (m) how far in front of the point a sample stands when it no
+ * longer counts; `recede` the share of the way toward a lower sample the horizon sinks over a
+ * slice's side; `base` the occlusion where the slices see no sky; `edge` the blur's edge sharpness
+ * (a tap off the centre's plane by 1 / edge of the view distance counts not at all); `maxTexels`
+ * the reach on screen of the full kernel (half-resolution texels); `fullDistance` (m) the view
+ * distance within which a surface facing the eye takes the full kernel (the management camera's
+ * nearest: 22 m), the reach and the steps falling as 1 / z beyond it.
+ */
 export const gtaoUniforms = {
 	cutoff: tuneUniform( 'post.gtao.cutoff', 0.7, { min: 0.25, max: 4, scale: 'log' } ),
 	recede: tuneUniform( 'post.gtao.recede', 0.1, { min: 0, max: 0.5 } ),
 	base: tuneUniform( 'post.gtao.base', 0.09, { min: 0, max: 0.4 } ),
 	edge: uniform( 50 ), maxTexels: uniform( 128 ), fullDistance: uniform( 22 ),
-	// the most depth steps on each side of a slice (the tier's `aoSteps`: `setGtaoSteps`); a slice's
-	// steps fall with the kernel's share of its full reach
+	// the tier's most depth steps on each side of a slice (`setGtaoSteps`)
 	steps: uniform( 4 ),
 };
 
-/** The tier's most steps a side (the `screenShade` part, RenderStages.ts), 1 to MOST_STEPS: a
- * uniform, so a change builds no shader. More steps sample the same reach more finely. */
+/**
+ * The tier's most steps a side (the `screenShade` part, RenderStages.ts): a uniform, so a change
+ * builds no shader. More steps sample the same reach more finely.
+ */
 export function setGtaoSteps( steps: number ): void {
 
 	if ( ! Number.isInteger( steps ) || steps < 1 || steps > MOST_STEPS ) throw new RangeError( `GTAO: ${ steps } steps a side, not 1-${ MOST_STEPS }` );
@@ -201,35 +166,43 @@ export function setGtaoSteps( steps: number ): void {
 
 }
 
-/** A surface's ambient occlusion `ao` (its own times the screen's) held at the floor or above
- * (shared.ts `aoFloor`: the least a surface keeps, the look's), a constant in the shader. */
+/**
+ * A surface's ambient occlusion `ao` (its own times the screen's) held at the floor or above, so
+ * the deepest crevice keeps a share of the ambient light and never turns black (shared.ts
+ * `aoFloor`).
+ */
 export function floorOcclusion( ao: F ): F {
 
 	return max( ao, shared.aoFloor );
 
 }
 
-/** What the passes and the receivers share (Pipeline.ts sets them): the half-resolution size and
- * the render's, the projection's ( P00, P11, P20, P21 ), `on` 1 while the opaque pass draws with the
- * occlusion on (else the receivers read 1), and `enabled` 1 while it runs (`gtaoOn`; else the
- * receivers take their own occlusion alone, `screenAOEnabled`). */
+/**
+ * What the passes and the receivers share (Pipeline.ts sets them): the half-resolution size and the
+ * render's, the projection's ( P00, P11, P20, P21 ), `on` 1 while the opaque pass draws with the
+ * occlusion on (else the receivers read 1), and `enabled` 1 while it runs (else the receivers take
+ * their own occlusion alone).
+ */
 export const gtaoView = {
 	size: uniform( new THREE.Vector2( 1, 1 ) ), render: uniform( new THREE.Vector2( 1, 1 ) ),
 	// (`enabled` starts at the load's setting, so a draw before the first frame takes what the frames do)
 	proj: uniform( new THREE.Vector4( 1, 1, 0, 0 ) ), on: uniform( 0 ), enabled: uniform( gtaoOn() ? 1 : 0 ),
 };
 
-/** Sets the receivers' switch (`enabled`) from the setting at once, so a draw before the next frame
- * takes a new choice (the `screenShade` part, RenderStages.ts `createLight`; the frame sets it again:
- * Pipeline.ts). */
+/**
+ * Sets the receivers' switch from the setting at once, so a draw before the next frame takes a new
+ * choice.
+ */
 export function applyScreenAO(): void {
 
 	gtaoView.enabled.value = gtaoOn() ? 1 : 0;
 
 }
 
-/** True while the occlusion runs: a receiver chooses between its occlusion with the screen's and
- * its own alone, which is what it takes on a page built without it. */
+/**
+ * True while the occlusion runs. Without it a receiver takes its own occlusion alone, as on a page
+ * built without the pass.
+ */
 export function screenAOEnabled(): THREE.Node<'bool'> {
 
 	return gtaoView.enabled.greaterThan( 0.5 );
@@ -249,14 +222,12 @@ function load( map: THREE.TextureNode, q: V2 ): V4 {
 
 }
 
-/** Marks `material` as a receiver (with the flag; else nothing). */
 export function receiveScreenAO( material: THREE.Material ): void {
 
 	if ( GTAO ) material.userData.screenAO = true;
 
 }
 
-/** The projection's ( P00, P11, P20, P21 ) of `camera`, for `gtaoView.proj`. */
 export function gtaoProjection( camera: THREE.Camera, out: THREE.Vector4 ): void {
 
 	const e = camera.projectionMatrix.elements;
@@ -264,12 +235,14 @@ export function gtaoProjection( camera: THREE.Camera, out: THREE.Vector4 ): void
 
 }
 
-/** The occlusion at the fragment's pixel (1 open), for a receiver's lighting model: the
- * depth-aware bilinear upsample. Inlined into each material (loads only: no uniformity rule). Its
- * own inline function, so the loads sit in a branch on uniforms and run only where the receiver
- * takes them (the occlusion running, the opaque pass, the scene camera); elsewhere it is 1. (Built as
- * an operand of a `select`, the loads were emitted before the choice and ran in every pass on every
- * tier: three-behaviour.md, select() of large operands.) */
+/**
+ * The occlusion at the fragment's pixel (1 open), for a receiver's lighting model. It is inlined
+ * into each material (loads only: no uniformity rule) as an inline function of its own, so the
+ * loads sit in a branch on uniforms and run only where the receiver takes them (the occlusion
+ * running, the opaque pass, the scene camera). Built as an operand of a `select`, the loads were
+ * emitted before the choice and ran in every pass on every tier (three-behaviour.md, select() of
+ * large operands).
+ */
 export function screenAOAt(): F {
 
 	return Fn( () => {
@@ -330,7 +303,7 @@ export function gtaoDepthMaterial( depth: THREE.Texture, opaque: THREE.Texture, 
 			z.assign( v.z.div( v.w ) );
 
 		} );
-		// the opaque copies' distance along the view (0 where none drew), the nearer of the two
+		// the nearer of the two
 		const distance = ( ( textureLoad( copies, ivec2( half ), int( 0 ) ) as unknown as Loaded ).setUpdateMatrix( false ) as unknown as V4 ).x.toVar();
 		If( distance.greaterThan( 0 ), () => {
 
@@ -356,14 +329,12 @@ function bayer4( p: V2 ): F {
 
 }
 
-/** Reading the half-resolution view z `zMap`: a texel's view z, its view-space point, and the
- * surface's normal there from the depth. */
 function depthReader( zMap: THREE.TextureNode ) {
 
 	const { size, render, proj } = gtaoView;
 	const last = size.sub( 1 );
 	const zAt = ( q: V2 ): F => load( zMap, clamp( q, vec2( 0 ), last ) ).x;
-	// a texel's view-space point from its view z (the full pixel ( 2i, 2j )'s centre)
+	// the full pixel ( 2i, 2j )'s centre
 	const viewAt = ( q: V2, z: F ): V3 => {
 
 		const uv = q.mul( 2 ).add( 0.5 ).div( render );
@@ -396,7 +367,6 @@ function depthReader( zMap: THREE.TextureNode ) {
 
 }
 
-/** The slices over the half-resolution view z `depth`: ( occlusion, view z ). */
 export function gtaoMaterial( depth: THREE.Texture ): THREE.NodeMaterial {
 
 	const { cutoff, recede, base, maxTexels, fullDistance, steps: mostSteps } = gtaoUniforms;
@@ -412,16 +382,15 @@ export function gtaoMaterial( depth: THREE.Texture ): THREE.NodeMaterial {
 			const P = viewAt( here, z ).toVar();
 			const V = normalize( P.negate() ).toVar();
 			const N = normalAt( here, z, P, V ).toVar();
-			// the slices' origin, lifted off the surface along its normal (START_OFFSET)
 			const O = P.add( N.mul( z.negate().mul( START_OFFSET ) ) ).toVar();
-			// the share of the full kernel: whole within `fullDistance` (scaled by the surface's cosine
-			// to the view), falling as 1 / z beyond; the reach on screen (half-resolution texels) and
-			// the steps a side follow it continuously, and under a texel the point is left open
+			// the share of the full kernel: whole within `fullDistance` (scaled by the surface's
+			// cosine to the view), falling as 1 / z beyond; under a texel of reach the point is
+			// left open
 			const share = min( fullDistance.mul( clamp( dot( N, V ), 0, 1 ) ).div( z.negate() ), 1 ).toVar();
 			const steps = clamp( round( share.mul( mostSteps ) ), 1, mostSteps ).toVar();
 			const texels = maxTexels.mul( share ).toVar();
 			const fade = clamp( texels.sub( 1 ), 0, 1 ).toVar();
-			// the fixed pattern: the slices' rotation and the steps' offset
+			// the fixed pattern
 			const k = bayer4( here ).toVar();
 			const turn = k.add( 0.5 ).div( 16 ).toVar();
 			const offset = mod( k, 4 ).add( 0.5 ).div( 4 ).toVar();
@@ -430,7 +399,7 @@ export function gtaoMaterial( depth: THREE.Texture ): THREE.NodeMaterial {
 
 				const phi = float( s ).add( turn ).mul( Math.PI / SLICES ).toVar();
 				const c = cos( phi ).toVar(), sn = sin( phi ).toVar();
-				// the slice's direction in view space, and on screen (y down)
+				// in view space, and on screen (y down)
 				const dirV = vec3( c, sn, 0 );
 				const dirS = vec2( c, sn.negate() );
 				const ortho = dirV.sub( V.mul( dot( dirV, V ) ) ).toVar();
@@ -439,14 +408,14 @@ export function gtaoMaterial( depth: THREE.Texture ): THREE.NodeMaterial {
 				const projLen = length( projN ).toVar();
 				const cosN = clamp( dot( projN, V ).div( max( projLen, 1e-4 ) ), - 1, 1 ).toVar();
 				const n = sign( dot( ortho, projN ) ).mul( acos( cosN ) ).toVar();
-				// the horizons' cosines, from the lowest the hemisphere about the normal allows
+				// from the lowest the hemisphere about the normal allows
 				const low = [ cos( n.add( Math.PI / 2 ) ).toVar(), cos( n.sub( Math.PI / 2 ) ).toVar() ];
 				const horizon = [ low[ 0 ].toVar(), low[ 1 ].toVar() ];
 				const half = steps.mul( 0.5 ).toVar();
 				const sink = recede.div( steps ).toVar();
 				for ( let i = 0; i < MOST_STEPS; i ++ ) If( float( i ).lessThan( steps ), () => {
 
-					// evenly spaced along the reach, near to far
+					// evenly spaced along the reach
 					const t = float( i ).add( offset ).div( steps );
 					const along = dirS.mul( t.mul( texels ).add( 1 ) ).toVar();
 					for ( let e = 0; e < 2; e ++ ) {
@@ -454,20 +423,17 @@ export function gtaoMaterial( depth: THREE.Texture ): THREE.NodeMaterial {
 						const q = floor( here.add( e === 0 ? along : along.negate() ).add( 0.5 ) ).toVar();
 						const d3 = viewAt( q, zAt( q ) ).sub( O ).toVar();
 						const len = max( length( d3 ), 1e-4 );
-						// the sample's weight falls with how far it stands in front of the point (a
-						// culm before the ground counts not at all from `cutoff` on) and over the
-						// far half of the steps; a falling one is drawn back to the lowest horizon
+						// the loss of weight that draws a sample back to the lowest horizon (Thin
+						// occluders, above)
 						const ahead = clamp( d3.z.div( cutoff ), 0, 1 );
 						const late = clamp( float( i ).sub( half ).div( half ), 0, 1 );
 						const cs = mix( dot( d3, V ).div( len ), low[ e ], max( late, ahead ) ).toVar();
-						// a higher sample raises the horizon; a lower one lets it sink a little toward it
 						horizon[ e ].assign( select( cs.greaterThan( horizon[ e ] ), cs, mix( horizon[ e ], cs, sink ) ) );
 
 					}
 
 				} );
-				// the horizon angles on either side, within the hemisphere about the normal, and the
-				// visible arc between them, cosine-weighted (the paper's closed form)
+				// the visible arc between the horizons, cosine-weighted (the paper's closed form)
 				const h1 = acos( clamp( horizon[ 0 ], - 1, 1 ) );
 				const h0 = acos( clamp( horizon[ 1 ], - 1, 1 ) ).negate();
 				const H0 = n.add( clamp( h0.sub( n ), - Math.PI / 2, Math.PI / 2 ) );
@@ -477,7 +443,6 @@ export function gtaoMaterial( depth: THREE.Texture ): THREE.NodeMaterial {
 				visible.addAssign( projLen.mul( arc( H0 ).add( arc( H1 ) ) ) );
 
 			}
-			// linear in the visibility, over a floor: the deepest crevice keeps `base` of the sky
 			ao.assign( mix( float( 1 ), mix( base, float( 1 ), clamp( visible.div( SLICES ), 0, 1 ) ), fade ) );
 
 		} );
@@ -489,10 +454,13 @@ export function gtaoMaterial( depth: THREE.Texture ): THREE.NodeMaterial {
 
 }
 
-/** One axis of the blur of the slices' ( occlusion, view z ) `raw` over the half-resolution view z
- * `depth` (`dx`, `dy` the axis): five taps with binomial weights ( 1, 4, 6, 4, 1 ) / 16, each
- * weighed by how near its view z lies to the plane of the centre's surface there (`edge`: none from
- * a relative difference of 1 / edge). Writes ( occlusion, view z ). */
+/**
+ * One axis of the blur of the slices' ( occlusion, view z ) `raw` over the half-resolution view z
+ * `depth` (`dx`, `dy` the axis). Each tap is weighed by how near its view z lies to the plane of
+ * the centre's surface there (`edge`: none from a relative difference of 1 / edge), so the
+ * occlusion runs on along a slope and does not bleed between a culm and the ground behind it.
+ * Writes ( occlusion, view z ).
+ */
 export function gtaoBlurMaterial( raw: THREE.Texture, depth: THREE.Texture, dx: number, dy: number ): THREE.NodeMaterial {
 
 	const map = texture( raw );
