@@ -235,7 +235,7 @@ const layCulms = ( b: PropBuilder, n: number, hash: ( k: number ) => number, o: 
 
 // ---------------------------------------------------------------- the coconut
 
-// linear albedo: the coconut's husk green and brown (island/world/PalmMaterials.ts coconutColour's ends)
+// linear albedo: the coconut's husk green and brown (island/things/palm/Materials.ts coconutColour's ends)
 const HUSK_GREEN: RGB = [ 0.141, 0.181, 0.023 ], HUSK_BROWN: RGB = [ 0.107, 0.053, 0.016 ];
 // a coconut in its husk, some 25 cm long and 20 across, a little three-sided (faceted)
 const NUT = new THREE.IcosahedronGeometry( 0.5, 0 );

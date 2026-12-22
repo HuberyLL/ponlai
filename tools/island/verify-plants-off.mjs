@@ -74,15 +74,16 @@ const planters = ( plants, placed = placeOnLand( land, world.grids, { plants } )
 	setGroveLand( world.grids.terrain );
 	const p = plantIsland( { ...world, placed } );
 	return {
-		culms: placed.culms, trees: p.trees, pines: p.pines, ferns: p.ferns, bananas: p.bananas, palms: p.palms,
+		culms: placed.culms, trees: p.trees, pines: p.pines, ferns: p.ferns, bananas: p.bananas, ...p.things,
 		...p.understory,
 	};
 
 };
 
 // (the record's own lists: the page's shade lattice reads the page's switch)
-const record = { culms: world.placed.culms, ...world.placed.plants, ...world.placed.plants.understory };
+const record = { culms: world.placed.culms, ...world.placed.plants, ...world.placed.plants.things, ...world.placed.plants.understory };
 delete record.understory;
+delete record.things;
 for ( const [ kind, sites ] of Object.entries( record ) ) assert.equal( sites.length, 0, `plants=off: the land's record still holds ${ sites.length } of ${ kind } (its placement does not read the land job's \`plants\`)` );
 const on = planters( true );
 console.log( `${ size } seed ${ seed }, plants on: ${ Object.entries( on ).map( ( [ k, v ] ) => `${ k } ${ v.length }` ).join( ', ' ) }` );

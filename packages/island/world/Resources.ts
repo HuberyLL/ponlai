@@ -1,3 +1,4 @@
+import { PLACED } from '../things/Placed.ts';
 import { GROVES, type CulmSite } from './BambooGroves.ts';
 import type { IslandPlants } from './IslandPlants.ts';
 import { LAND } from './LandLattice.ts';
@@ -19,8 +20,8 @@ import type { Outcrop } from './Outcrops.ts';
 //   cell); `full` its culms, `size` their mean height (m), `x`, `z` the mean of their feet, a block
 //   per culm at its foot (`r` 0: its own cell), `over` its place in the clump in the lattice's row
 //   order, so the culms go from the last.
-// - The pines, the palms and the shrubs (the understory's kind `shrub`; the other herbs are not
-//   resources): one each, id by its foot's cell of the game's ground grid (GROUND_CELL, anchored
+// - The pines, the things that are resources (things/Placed.ts `resource`) and the shrubs (the
+//   understory's kind `shrub`; the other herbs are not resources): one each, its kind the thing's name, id by its foot's cell of the game's ground grid (GROUND_CELL, anchored
 //   at -LAND.half: game/sim/grid.ts), `full` 1, `size` its scale, one block at its foot (`r` 0,
 //   `over` 0). Every plant keeps a room clear of the others (IslandPlants.ts PLANTS `room`), wider
 //   than a cell, so a cell holds at most one of a kind.
@@ -36,16 +37,16 @@ import type { Outcrop } from './Outcrops.ts';
 //   (ResourceView.ts) and the rules block and count by it. A block blocks the ground it covers while
 //   it stands (`r` half its width, `over` as above); a piece blocks nothing, people step over it.
 // Every world holds at least a few of each kind where people walk to them: the
-// palms', the pines' and the shrubs' `assured` (IslandPlants.ts PLANTS), OUTCROPS `least` outcrops
+// palms' `assured` (things/palm/Place.ts), the pines' and the shrubs' (IslandPlants.ts PLANTS), OUTCROPS `least` outcrops
 // with loose pieces, the first near the land's middle (Outcrops.ts), and a grove (BambooGroves.ts GROVES
 // `narrow`); tools/island/verify-world-minimums.mjs counts them over many worlds.
-// The roster's order: the clumps in their cells' row order, then the pines, the palms and the
+// The roster's order: the clumps in their cells' row order, then the pines, the things and the
 // shrubs in the placement's order, then the outcrops in the order they were placed.
 //
 // How the island's draw lists map to it: each draw list's sites are the placement's (the culms
-// Bamboo.ts draws, the pines Pine.ts draws, the palms Palm.ts draws, the shrubs Shrub.ts draws,
+// Bamboo.ts draws, the pines Pine.ts draws, each thing's its folder draws, the shrubs Shrub.ts draws,
 // each the land's list first, a plant bed's after it), and a site names its resource by its foot
-// alone: a culm's is `culmClump( x, z )` and its block the one at its foot, a pine's, a palm's or a
+// alone: a culm's is `culmClump( x, z )` and its block the one at its foot, a pine's, a thing's or a
 // shrub's `resourceId( kind, x, z )`. So whatever a page adds to or leaves out of a list, an
 // instance finds its resource, and a resource its instances, from the feet.
 // Plain data and no three.js: the land's job builds it with the land (LandPlacement.ts), and node
@@ -55,7 +56,7 @@ import type { Outcrop } from './Outcrops.ts';
 export interface Resource {
 	/** its kind and its cell (see the header): 'pine:212,87' */
 	id: string;
-	/** 'bamboo' | 'pine' | 'palm' | 'shrub' | 'stone' (the sea's kinds are left open) */
+	/** 'bamboo' | 'pine' | 'shrub' | 'stone', or a thing's name (the sea's kinds are left open) */
 	kind: string;
 	/** where it stands (m): a foot, a clump's middle, an outcrop's middle */
 	x: number; z: number;
@@ -146,7 +147,7 @@ export function rosterOf( culms: readonly CulmSite[], plants: IslandPlants, outc
 
 	};
 	one( 'pine', plants.pines );
-	one( 'palm', plants.palms );
+	for ( const { name, resource } of PLACED ) if ( resource ) one( name, plants.things[ name ] ?? [] );
 	one( 'shrub', plants.understory.shrub );
 	for ( const o of outcrops ) {
 

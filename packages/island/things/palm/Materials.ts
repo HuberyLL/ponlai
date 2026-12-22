@@ -7,10 +7,10 @@
 
 import * as THREE from 'three/webgpu';
 import { Fn, abs, attribute, clamp, float, floor, fract, fwidth, max, min, mix, mod, pow, select, sin, smoothstep, step, uv, vec2, vec3, vec4 } from 'three/tsl';
-import { type Shared, CROWN_DRAG, barkMaterial, branchBend, hash12, leafFlutter, mainBend, placeVertex, receiveScreenAO, receiveScreenShadow, screenThickness, sprayBend, useVegetationMotion, vegetationMaterial, type BarkBake, type BarkColours, type BarkMaps, type PlantDraw, type PlantInstances } from '../../render/index.ts';
-import { facing, linear, linearRgb, valueNoise } from './PlantNodes.ts';
+import { type Shared, CROWN_DRAG, barkMaterial, branchBend, hash12, leafFlutter, mainBend, placeVertex, receiveScreenAO, receiveScreenShadow, screenThickness, sprayBend, useVegetationMotion, vegetationMaterial, type BarkBake, type BarkColours, type BarkMaps, type PlantDraw, type PlantInstances } from '../../../render/index.ts';
+import { facing, linear, linearRgb, valueNoise } from '../../world/PlantNodes.ts';
 
-// The coconut palm's surfaces (Palm.ts): its fronds, cut in the shader, its coconuts and its bark.
+// The coconut palm's surfaces (Draw.ts): its fronds, cut in the shader, its coconuts and its bark.
 //
 // The fronds' cut (`frondCut`), tidewater's palm: 95 narrow leaflets a side along the frond (a real
 // frond has 100 to 125), bunched and spread by a value noise, each off its line by a hash, its own
@@ -43,7 +43,7 @@ import { facing, linear, linearRgb, valueNoise } from './PlantNodes.ts';
 //   slopes are tidewater's finite differences; the roots' and the fibres' fade to flat, and the
 //   fibres' colour to its mean, where their cells near a pixel apart.
 // Its noises close on themselves round the trunk (tidewater's have a seam).
-// The wind (Palm.ts header): the palm's main bend at PALM_WIND's rate, each frond's branch and spray
+// The wind (Draw.ts header): the palm's main bend at PALM_WIND's rate, each frond's branch and spray
 // bends, the leaflets fluttering at PALM_WIND.flutter Hz. The fronds let light through as the fern's
 // do; the coconuts none.
 
@@ -347,7 +347,7 @@ function trunkMaterial( shared: Shared, bark: BarkMaps, plants: PlantInstances )
 
 }
 
-/** The palm's parts (Palm.ts): its trunks' draws and its crowns'. */
+/** The palm's parts (Draw.ts): its trunks' draws and its crowns'. */
 export const PALM_PARTS = [ 'palm trunk', 'palm crown' ];
 
 /** Each plant draw's material (PlantInstances.ts `material`): the trunk's whole draws one, its

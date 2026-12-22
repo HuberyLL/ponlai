@@ -7,7 +7,11 @@
 // the console. Both exist only on the dev server or with `?debug` / `?profile`.
 import { renderEvent, type RenderParts, type SceneHandlesContent } from '../packages/render/index.ts';
 import { soilUniforms, setGroundGain, MEADOW_EXTENT, swardField, type IslandParts } from '../packages/island/index.ts';
+import { recordedPlacement } from '../packages/island/land.ts';
 import type { PageParts } from './Page.ts';
+
+// how many of each kind there are, by its name
+const counted = ( sites: Partial<Record<string, readonly unknown[]>> ) => Object.fromEntries( Object.entries( sites ).map( ( [ name, list ] ) => [ name, list?.length ?? 0 ] ) );
 
 /** The island page's diagnostics and handles. */
 export function islandHandles( render: RenderParts, island: IslandParts, page: PageParts ): SceneHandlesContent {
@@ -40,7 +44,7 @@ export function islandHandles( render: RenderParts, island: IslandParts, page: P
 				placement: () => {
 
 					const { placed, identity } = island.worldCache.land;
-					return { identity, culms: placed.culms, pines: placed.plants.pines, palms: placed.plants.palms, shrubs: placed.plants.understory.shrub, outcrops: placed.outcrops, resources: placed.resources };
+					return { identity, ...recordedPlacement( placed ) };
 
 				},
 				// the meadow map (world/SwardField.ts: RGBA bytes, G the sward's cover) and the extent it spans
@@ -63,15 +67,15 @@ export function islandHandles( render: RenderParts, island: IslandParts, page: P
 				// without it
 				plantBed: island.plantBed && {
 					centre: island.plantBed.centre, toward: island.plantBed.toward, across: island.plantBed.across, radius: island.plantBed.radius,
-					plants: { broadleaf: island.plantBed.trees.length, fern: island.plantBed.ferns.length, banana: island.plantBed.bananas.length, palm: island.plantBed.palms.length },
+					plants: { broadleaf: island.plantBed.trees.length, fern: island.plantBed.ferns.length, banana: island.plantBed.bananas.length, ...counted( island.plantBed.things ) },
 				},
 				// the test hamlet's centre, bearing and fire (`hamlet`, world/HamletPlan.ts), for the views that frame
 				// it; null without it
 				hamlet: island.hamlet && { centre: island.hamlet.centre, toward: island.hamlet.toward, across: island.hamlet.across, fire: island.hamlet.fire },
 				// how many of each kind of plant the island holds beside the bamboo (world/IslandPlants.ts)
 				islandPlants: {
-					broadleaf: island.plants.trees.length, pine: island.plants.pines.length, fern: island.plants.ferns.length, banana: island.plants.bananas.length, palm: island.plants.palms.length,
-					...Object.fromEntries( Object.entries( island.plants.understory ).map( ( [ kind, sites ] ) => [ kind, sites.length ] ) ),
+					broadleaf: island.plants.trees.length, pine: island.plants.pines.length, fern: island.plants.ferns.length, banana: island.plants.bananas.length, ...counted( island.plants.things ),
+					...counted( island.plants.understory ),
 				},
 				// where the yunpeng's clumps stand on the current land ( x, z, size per clump) and their lights
 				yunpengSites: () => ( { clumps: yunpeng.sites().flatMap( ( c ) => [ c.x, c.z, c.size ] ), lights: yunpeng.lights().map( ( l ) => ( { position: l.position.toArray(), intensity: l.intensity.toArray(), range: l.range } ) ) } ),

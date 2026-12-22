@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { CROWN_DRAG, REFERENCE_SPEED, WIND_LEVELS, highlight, meanLean, shared, stemAxis, type PlantInstance, type PlantInstances } from '../../render/index.ts';
 import type { IslandParts } from '../IslandStages.ts';
+import type { Outline } from '../things/Drawn.ts';
 import { culmClump, resourceId, type Resource } from './Resources.ts';
 
 // What the pointer meets of the island's resources, and what the highlight draws for them.
@@ -52,16 +53,17 @@ export function resourcePointing( parts: Parts ): ResourcePointing {
 
 }
 
-type Parts = Pick<IslandParts, 'bamboo' | 'pines' | 'palms' | 'shrubs' | 'resources'>;
+type Parts = Pick<IslandParts, 'bamboo' | 'pines' | 'things' | 'shrubs' | 'resources'>;
 
 // Each kind's crown as the pointer meets it: at shares of the stem's height, how far it reaches out
 // from the axis, a share of the plant's `reach` (PlantInstances.ts). Between two shares the stem is
 // taken as straight, so a stem that bows has one every fifth of its height or so: a palm's bare trunk
-// taken as one piece strays from the drawn one by twice GRACE.
-const CROWN: Readonly<Record<string, readonly ( readonly [ number, number ] )[]>> = {
+// taken as one piece strays from the drawn one by twice GRACE. A thing gives its own (things/Drawn.ts
+// `outline`), or is met by its stem alone.
+const STEM: Outline = [ [ 0, 0 ], [ 1, 0 ] ];
+const CROWN: Readonly<Record<string, Outline>> = {
 	bamboo: [ [ 0, 0 ], [ 0.2, 0 ], [ 0.4, 0 ], [ 0.55, 0 ], [ 0.65, 0.45 ], [ 0.85, 0.5 ], [ 1, 0.2 ] ],
 	pine: [ [ 0, 0.5 ], [ 0.15, 0.75 ], [ 1, 0 ] ],
-	palm: [ [ 0, 0 ], [ 0.2, 0 ], [ 0.4, 0 ], [ 0.6, 0 ], [ 0.8, 0 ], [ 0.9, 0.7 ], [ 1, 0.7 ] ],
 	shrub: [ [ 0, 0.5 ], [ 0.5, 0.7 ], [ 1, 0.3 ] ],
 };
 // the least a stem is met by (m): a culm is a few centimetres across
@@ -73,7 +75,7 @@ const LEAVED = { drag: 2 + CROWN_DRAG.v };
 const STRONGEST = WIND_LEVELS.strong.windSpeed / REFERENCE_SPEED;
 
 const kindOf = ( parts: Parts, kind: string ): PlantInstances | null =>
-	kind === 'bamboo' ? parts.bamboo.plants : kind === 'pine' ? parts.pines.plants : kind === 'palm' ? parts.palms.plants : kind === 'shrub' ? parts.shrubs.plants : null;
+	kind === 'bamboo' ? parts.bamboo.plants : kind === 'pine' ? parts.pines.plants : kind === 'shrub' ? parts.shrubs.plants : parts.things[ kind ]?.plants ?? null;
 
 // each kind's plants by the resource their feet name: their places in the kind's list, found once
 // (the list never changes: what is cut is sized to nothing in place)
@@ -118,7 +120,7 @@ function resourceBox( parts: Parts, resource: Resource ): THREE.Box3 {
 }
 
 // how far along the ray it meets a plant (see the header), or null
-function plantHit( p: PlantInstance, crown: readonly ( readonly [ number, number ] )[], ray: THREE.Ray ): number | null {
+function plantHit( p: PlantInstance, crown: Outline, ray: THREE.Ray ): number | null {
 
 	const c = Math.cos( p.yaw ), n = Math.sin( p.yaw );
 	const { breeze, direction } = shared.wind, lean = meanLean( breeze.value, p.load, LEAVED );
@@ -159,10 +161,11 @@ function resourceHit( parts: Parts, resource: Resource, box: THREE.Box3, ray: TH
 	if ( ! into ) return null;
 	const kind = kindOf( parts, resource.kind );
 	if ( ! kind ) return into.distanceTo( ray.origin );
+	const crown = CROWN[ resource.kind ] ?? parts.things[ resource.kind ]?.outline ?? STEM;
 	let best: number | null = null;
 	for ( const i of placesOf( kind, resource ) ) {
 
-		const p = kind.standing( i ), t = p && plantHit( p, CROWN[ resource.kind ], ray );
+		const p = kind.standing( i ), t = p && plantHit( p, crown, ray );
 		if ( t !== null && ( best === null || t < best ) ) best = t;
 
 	}
@@ -185,9 +188,9 @@ function resourceCopies( parts: Parts, slot: number, resources: readonly Resourc
 
 function resourceSamples( parts: Parts ): THREE.Mesh[] {
 
-	const { bamboo, pines, palms, shrubs, resources } = parts;
+	const { bamboo, pines, things, shrubs, resources } = parts;
 	return [
-		...[ bamboo, pines, palms, shrubs ].flatMap( ( { plants } ) => highlight.plants( 0, plants, plants.plants.map( ( _, i ) => i ) ) ),
+		...[ bamboo, pines, ...Object.values( things ).filter( ( thing ) => thing !== undefined ), shrubs ].flatMap( ( { plants } ) => highlight.plants( 0, plants, plants.plants.map( ( _, i ) => i ) ) ),
 		highlight.copy( resources.outcrops.mesh ),
 	];
 

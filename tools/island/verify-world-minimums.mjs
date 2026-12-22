@@ -3,8 +3,8 @@
 // It answers "can every island be played": a world whose land holds no palm, no pine or no stone
 // leaves its first islanders without drink, timber or tools, whatever its look, and they wake on a
 // beach by the palms. The generator
-// assures each kind (packages/island/world/IslandPlants.ts PLANTS: the palms', the pines' and the
-// shrubs' `assured`; Outcrops.ts OUTCROPS `least` and `near`; BambooGroves.ts GROVES `narrow`: a
+// assures each kind (the palms' `assured`, packages/island/things/palm/Place.ts; the pines' and the
+// shrubs', packages/island/world/IslandPlants.ts PLANTS; Outcrops.ts OUTCROPS `least` and `near`; BambooGroves.ts GROVES `narrow`: a
 // grove on every land) by a wider placement where its first leaves too few; this check counts what
 // it placed, and measures the beach (Terrain.ts BEACH, `beachStart`). Run it after a change to the
 // land's placement (LandPlacement.ts and what it calls), to the island's shapes, to its beach or to
@@ -78,6 +78,7 @@ import { performance } from 'node:perf_hooks';
 import { assert, assertions } from '../kit/assert-count.mjs';
 import { verifyCache } from './verify-cache.mjs';
 import { worldLand } from '../../packages/island/world/WorldLand.ts';
+import { PALMS } from '../../packages/island/things/palm/Place.ts';
 import { PLANTS } from '../../packages/island/world/IslandPlants.ts';
 import { OUTCROPS } from '../../packages/island/world/Outcrops.ts';
 import { CLUMP } from '../../packages/island/world/Resources.ts';
@@ -214,7 +215,7 @@ function beachOf( land ) {
 function short( held ) {
 
 	const wrong = [], stones = held.stones.filter( ( s ) => s.pieces >= PIECES );
-	if ( held.palm < PLANTS.palms.assured ) wrong.push( `palms ${ held.palm }, under ${ PLANTS.palms.assured }` );
+	if ( held.palm < PALMS.assured ) wrong.push( `palms ${ held.palm }, under ${ PALMS.assured }` );
 	if ( held.pine < PLANTS.pines.assured ) wrong.push( `pines ${ held.pine }, under ${ PLANTS.pines.assured }` );
 	if ( held.shrub < PLANTS.islands.assured ) wrong.push( `shrubs ${ held.shrub }, under ${ PLANTS.islands.assured }` );
 	if ( stones.length < OUTCROPS.least ) wrong.push( `outcrops of ${ PIECES } pieces or more ${ stones.length }, under ${ OUTCROPS.least }` );
@@ -257,7 +258,7 @@ function plantFaults( seed ) {
 		return copy;
 
 	};
-	fails( short( held( ( h ) => h.palm = PLANTS.palms.assured - 1 ) ), 'a palm too few' );
+	fails( short( held( ( h ) => h.palm = PALMS.assured - 1 ) ), 'a palm too few' );
 	fails( short( held( ( h ) => h.pine = PLANTS.pines.assured - 1 ) ), 'a pine too few' );
 	fails( short( held( ( h ) => h.shrub = PLANTS.islands.assured - 1 ) ), 'a shrub too few' );
 	fails( short( held( ( h ) => h.stones.forEach( ( s ) => s.pieces = PIECES - 1 ) ) ), 'the outcrops\' pieces taken' );

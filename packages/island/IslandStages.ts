@@ -72,8 +72,8 @@ import { Herb, HERB_SPECIES, herbKind } from './world/Herbs.ts';
 import { Shrub, shrubKinds } from './world/Shrub.ts';
 import { atFullUnderstory, setUnderstoryDensity } from './world/Understory.ts';
 import { Pine, PINE_BARK, pineAtlas, pineKinds } from './world/Pine.ts';
-import { Palm, palmKinds } from './world/Palm.ts';
-import { PALM_BARK } from './world/PalmMaterials.ts';
+import { DRAWN, type BuiltThing } from './things/Drawn.ts';
+import type { ThingSites } from './things/Placed.ts';
 import { loadBambooLook, setGroveLand, setPlants } from './world/BambooGroves.ts';
 import { singleLeaf, leafAtlas as bambooAtlas } from './world/BambooMaterials.ts';
 import { loadVillager, type Villagers } from './characters/Villagers.ts';
@@ -137,7 +137,8 @@ export interface IslandParts {
 	floorLife: FloorLife;
 	bamboo: Bamboo;
 	pines: Pine;
-	palms: Palm;
+	/** the things built (things/Drawn.ts), by their names */
+	things: Partial<Record<string, BuiltThing>>;
 	shrubs: Shrub;
 	/** the plant bed, on a page with `plantBed` (world/PlantBed.ts) */
 	plantBed: PlantBed | null;
@@ -619,14 +620,19 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	} );
 	// the bananas (Banana.ts), cut in the shader too (BananaMaterials.ts)
 	vegetation.add( bananaKind( new Banana( [ ...plants.bananas, ...bed?.bananas ?? [] ], shared ) ) );
-	// the palms (Palm.ts), their fronds cut in the shader, their bark baked once (PalmMaterials.ts)
-	const palmSites = [ ...plants.palms, ...bed?.palms ?? [] ];
-	const palms = new Palm( palmSites, { shared, bark: bakeBarkMaps( renderer, PALM_BARK ) } );
-	for ( const kind of palmKinds( palms ) ) vegetation.add( kind );
-	island.palms = palms;
+	// the things (things/Drawn.ts), in their order
+	const things: IslandParts[ 'things' ] = {}, thingSites: ThingSites = {};
+	for ( const thing of DRAWN ) {
+
+		const { name } = thing.placed, sites = thingSites[ name ] = [ ...plants.things[ name ] ?? [], ...bed?.things[ name ] ?? [] ];
+		const built = things[ name ] = thing.build( sites, { shared, renderer } );
+		for ( const kind of built.kinds ) vegetation.add( kind );
+
+	}
+	island.things = things;
 	// the birds keep clear of the crowns that stand over the land: the bamboo's, the pines' and the
-	// palms' (the broadleaf trees are parked, and the lower kinds stand under a flight's clearance)
-	island.birds?.standOver( plantStands( bamboo.sites().culms, pineSites, palmSites ) );
+	// things' (the broadleaf trees are parked, and the lower kinds stand under a flight's clearance)
+	island.birds?.standOver( plantStands( bamboo.sites().culms, pineSites, thingSites ) );
 	// The island's resources drawn at the amounts the game's rules leave (world/ResourceView.ts): the
 	// outcrops' stones and the plants the rules count, the sun's map, the haze's shadow history and
 	// the rain's collision map (which the haze's cover reads) drawn again after a change (the map
@@ -634,7 +640,7 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	// load: the game shows its own once it has begun)
 	island.resources = resourceView( staged( island ).outcropView, plantView( [
 		{ kind: 'bamboo', plants: bamboo.plants }, { kind: 'pine', plants: pines.plants },
-		{ kind: 'palm', plants: palms.plants }, { kind: 'shrub', plants: shrubs.plants },
+		...DRAWN.filter( ( { placed } ) => placed.resource ).map( ( { placed: { name } } ) => ( { kind: name, plants: things[ name ]!.plants } ) ), { kind: 'shrub', plants: shrubs.plants },
 	] ), () => {
 
 		render.invalidateSunShadow();

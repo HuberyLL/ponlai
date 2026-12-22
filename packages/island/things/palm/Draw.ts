@@ -7,11 +7,11 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { AIR_DENSITY, CROWN_DRAG, PLANT_PART, PlantInstances, REFERENCE_SPEED, levelDraws, logLaw, type BarkMaps, type PlantDraw, type PlantInstance, type VegetationKind, type Shared, BRANCH_ATTRIBUTES, CanopyBuilder, addFrond, branchValues, frondRachis, smooth, sprayValues } from '../../render/index.ts';
-import { mulberry32 } from '../../render/data.ts';
-import { PALM_PARTS, palmMaterials } from './PalmMaterials.ts';
-import { PALM } from './PalmForm.ts';
-import type { PalmSite } from './PlantSites.ts';
+import { AIR_DENSITY, CROWN_DRAG, PLANT_PART, PlantInstances, REFERENCE_SPEED, levelDraws, logLaw, type BarkMaps, type PlantDraw, type PlantInstance, type Shared, BRANCH_ATTRIBUTES, CanopyBuilder, addFrond, bakeBarkMaps, branchValues, frondRachis, smooth, sprayValues } from '../../../render/index.ts';
+import { mulberry32 } from '../../../render/data.ts';
+import type { DrawnThing } from '../Drawn.ts';
+import { PALM_BARK, PALM_PARTS, palmMaterials } from './Materials.ts';
+import { palm, type PalmSite } from './Place.ts';
 
 // The coconut palm, built from tidewater's coconut palm (its code, adapted).
 //
@@ -21,7 +21,7 @@ import type { PalmSite } from './PlantSites.ts';
 // under the crown.
 //
 // The form (`palmRecord`), as tidewater's palm builds it, value for value
-// (tools/island/verify-plant-shapes.mjs compares the two; its numbers: PalmForm.ts): the trunk a tube
+// (tools/island/verify-plant-shapes.mjs compares the two; its numbers: PALM): the trunk a tube
 // of PALM.height (10 m) whose rings carry their share of the height u (`addStem`: ten sides; radius 0.155 + 0.045 ( 1 - u )
 // m, flared to about 0.39 m at the foot, a little wavy, with the boot's swelling at the top and
 // lumps of roots round the foot); the crown in its own frame about the trunk's top, each frond
@@ -29,7 +29,7 @@ import type { PalmSite } from './PlantSites.ts';
 // 0.14 m off the trunk's axis, its leaflets 0.23 of its length at most past its bare stalk; the
 // coconuts (`addIcosphere`) 0.12 to 0.16 m, 0.3 to 0.65 m below the crown's centre. One stream,
 // seeded by the prototype's seed (PALM.seeds), draws all of it in tidewater's order. The leaflets
-// are cut in the shader (PalmMaterials.ts).
+// are cut in the shader (Materials.ts).
 // The far level (`palmRecord( seed, true )`) is tidewater's own far palm: a five-sided trunk of
 // five rings and no cap, no coconuts, 14 of the fronds (the same stream) of 3 rows and one cell
 // across each wing, the leaflets 1.15 times as long; switched by the trunk's width
@@ -53,8 +53,25 @@ import type { PalmSite } from './PlantSites.ts';
 // frond's phase by their share across the wing (tidewater's flutter weight). The yields and the
 // flutter are starting values, to be set on the plant bed.
 // Drawn as instances (vegetation/PlantInstances.ts), two vegetation kinds: the trunks (an ordinary
-// shadow) and the crowns (the vegetation's shadow filter and prepass), at the island's palms on its
-// beaches (IslandPlants.ts) and the plant bed's (PlantBed.ts).
+// shadow) and the crowns (the vegetation's shadow filter and prepass), at the island's palms and the
+// plant bed's (Place.ts). The views to check it by: views.json, for tools/kit/look.mjs's and
+// capture-set.mjs's `--views-file`.
+
+/** The palm: its prototypes' seeds (tidewater's 11 and one more; Place.ts `prototypes` of them), the
+ * record's trunk height (m), the trunk's diameter for its load (m, at scale 1: tidewater's radius
+ * halfway up), the wind's starting values. */
+export const PALM = {
+	seeds: [ 11, 7 ] as const,
+	height: 10,
+	trunk: 0.355,
+	wind: {
+		// the yields ( 1 - stiffness ) of a frond on the crown and of its outer half on the frond
+		// (Deform.ts branchBend, sprayBend)
+		frond: 0.35, outer: 0.5,
+		// the leaflets' flutter in a gust's core at a wing's edge (m: Deform.ts leafFlutter's A_l)
+		flutter: 0.05,
+	},
+};
 
 // The trunk's wood: a round modulus for a coconut palm's stem (Pa), our starting value.
 const TRUNK_MODULUS = 10e9;
@@ -370,8 +387,8 @@ const CROWN_INTERLEAVE = [ ...Object.keys( BRANCH_ATTRIBUTES ), 'frond' ];
 const CROWN_LAYOUT = { leafSway: 4, [ PLANT_PART ]: 2, ...BRANCH_ATTRIBUTES, frond: 4 };
 
 /** The palms at `sites`: their prototypes' draws under `trunks` and `crowns`, near and far, in their
- * surfaces (PalmMaterials.ts: the bark's maps, made once). */
-export class Palm {
+ * surfaces (Materials.ts: the bark's maps, made once). */
+class Palm {
 
 	readonly plants: PlantInstances;
 	readonly trunks: THREE.Group;
@@ -404,7 +421,7 @@ export class Palm {
 				height: bend.length, scale: bend.length / PALM.height, girth: site.scale, limb: site.scale,
 				lean: bend.lean, bow: bend.bow, load: palmLoad( site.height, site.scale, crown ),
 				width: PALM.trunk * site.scale, reach: crown.reach * site.scale,
-				// the palm's seed (PalmMaterials.ts: its colours, its hanging fronds) and its trunk's
+				// the palm's seed (Materials.ts: its colours, its hanging fronds) and its trunk's
 				// length (the bark's metres up it)
 				look: [ site.tint, bend.length, 0, 0 ],
 			};
@@ -419,13 +436,25 @@ export class Palm {
 
 }
 
-/** The palm's two vegetation kinds: the trunks (an ordinary shadow) and the crowns. No tier changes
- * their cost and they keep no history. */
-export function palmKinds( palms: Palm ): VegetationKind[] {
+// where the pointer meets a palm: its bare trunk, in short pieces so that they follow it as it bows,
+// then its crown
+const OUTLINE = [ [ 0, 0 ], [ 0.2, 0 ], [ 0.4, 0 ], [ 0.6, 0 ], [ 0.8, 0 ], [ 0.9, 0.7 ], [ 1, 0.7 ] ] as const;
 
-	return [
-		{ name: 'palm', root: palms.trunks, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, cost: 'detailDistance', testMode: 'stateless' },
-		{ name: 'palm crowns', root: palms.crowns, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, cost: 'detailDistance', testMode: 'stateless' },
-	];
+/** The palms in the scene, as two vegetation kinds: the trunks (an ordinary shadow) and the crowns. No
+ * tier changes their cost and they keep no history. */
+export const palmDrawn: DrawnThing<PalmSite> = {
+	placed: palm,
+	build( sites, { shared, renderer } ) {
 
-}
+		const palms = new Palm( sites, { shared, bark: bakeBarkMaps( renderer, PALM_BARK ) } );
+		return {
+			plants: palms.plants,
+			kinds: [
+				{ name: 'palm', root: palms.trunks, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, cost: 'detailDistance', testMode: 'stateless' },
+				{ name: 'palm crowns', root: palms.crowns, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, cost: 'detailDistance', testMode: 'stateless' },
+			],
+			outline: OUTLINE,
+		};
+
+	},
+};
