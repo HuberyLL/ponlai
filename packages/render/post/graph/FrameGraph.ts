@@ -10,13 +10,12 @@ import { ownDepthClears } from '../../three/ThreePatches.ts';
 import { ExtentUniforms, type Uniform2 } from './ExtentUniforms.ts';
 
 // The frame graph's runtime: its textures and targets, and the compiled passes run in order.
-// It owns the graph's textures and render targets, their sizes and lifetimes, and executes the
-// compiled passes in order with three's own executors (a scene render, a QuadMesh, a RenderPipeline
-// and the rtt / bloom passes it updates on the way, three's nodes that render passes of their own
-// (a bloom chain), a compute dispatch, or a callback). The graph decides which passes run (`when`),
-// binds each pass's target and MRT, clears or loads its attachments, and rewrites the stores and
-// resolves three records (AttachmentOps); at the frame's end it swaps ping-pong histories and
-// makes the persistent copies. See GraphCompiler.ts for the model.
+//
+// The passes run with three's own executors (a scene render, a QuadMesh, a RenderPipeline, three's nodes that
+// render passes of their own (a bloom chain), a compute dispatch, or a callback). The graph decides
+// which passes run (`when`), binds each pass's target and MRT, clears or loads its attachments, and
+// rewrites the stores and resolves three records (AttachmentOps); at the frame's end it swaps ping-pong
+// histories and makes the persistent copies. See GraphCompiler.ts for the model.
 //
 // Textures exist from their declaration (TSL nodes bind them while the passes are built), at 1x1
 // until `setExtents` sizes them. Each distinct tuple of attachments a pass writes is one
@@ -27,20 +26,20 @@ import { ExtentUniforms, type Uniform2 } from './ExtentUniforms.ts';
 // target the graph makes follows its size class through `setExtents` (and `rescale`), and targets the graph does
 // not own (three's display nodes in a chain, which make their own) follow it through `onResize`.
 //
-// A texture may sit in several of those render targets (a resource written alone by one pass and
-// with a velocity attachment by another). In three r187 `RenderTarget.setSize` disposes the target,
-// which destroys every texture in it, and each target's first `updateRenderTarget` after that
-// recreates all its textures (its own record of the size is gone): a second target's first use in
-// a frame would wipe what the first had drawn into the shared texture. So after any resize the
-// targets that share a texture are initialised, in declaration order, before the next frame's
-// first pass draws; the recreations then happen while nothing holds content. So are the targets
-// no pass draws into (a frame-end copy's destination, a texture written by storage), whose first
-// use is not a draw. Any other target initialises itself when a pass first draws into it, as
-// before the graph: a pass that runs only now and then (the rain, the upscale) allocates
-// nothing until it does. A depth texture's size is set by the graph itself, since three resizes it
-// only through the one target that owns it. A recreated target is also new to three's clear of a
-// target's depth on its first render, which would wipe a depth a pass loads (the vegetation's
-// prepass under the opaque scene): the graph owns those clears (three/ThreePatches.ts `ownDepthClears`).
+// A texture may sit in several of those render targets (a resource written alone by one pass and with a
+// velocity attachment by another). In three r187 `RenderTarget.setSize` disposes the target, which
+// destroys every texture in it, and each target's first `updateRenderTarget` after that recreates all
+// its textures (its own record of the size is gone): a second target's first use in a frame would wipe
+// what the first had drawn into the shared texture. So after any resize the targets that share a
+// texture are initialised, in declaration order, before the next frame's first pass draws; the
+// recreations then happen while nothing holds content. So are the targets no pass draws into (a
+// frame-end copy's destination, a texture written by storage), whose first use is not a draw. Any other
+// target initialises itself when a pass first draws into it: a pass that runs only now and then (the
+// rain, the upscale) allocates nothing until it does. A depth texture's size is set by the graph
+// itself, since three resizes it only through the one target that owns it. A recreated target is also
+// new to three's clear of a target's depth on its first render, which would wipe a depth a pass loads
+// (the vegetation's prepass under the opaque scene): the graph owns those clears (three/ThreePatches.ts
+// `ownDepthClears`).
 //
 // A pass that declares no depth clears whatever depth its target holds outside the graph (the
 // canvas's, and the targets three's nodes draw into inside a pass), as three's defaults do; declare
@@ -67,7 +66,6 @@ import { ExtentUniforms, type Uniform2 } from './ExtentUniforms.ts';
 export type { SizeClass, ResourceHandle, ResourceDesc, PassKind } from './GraphCompiler.ts';
 
 
-/** What a pass's setup returns: its flags and its executor. */
 export interface PassDef<F> extends PassFlags {
 	when?: ( f: F ) => boolean;
 	mrt?: THREE.MRTNode | null;
@@ -95,8 +93,7 @@ export interface PassDef<F> extends PassFlags {
 	compute?: THREE.ComputeNode | THREE.ComputeNode[] | ( ( f: F ) => THREE.ComputeNode | THREE.ComputeNode[] | null );
 	// any kind: replaces the default executor (callback: required)
 	run?( f: F, graph: FrameGraph<F> ): void;
-	// callback: it writes its attachments by copying into their textures, not by drawing (its target
-	// is then initialised after each resize, which three does on a target's next draw)
+	// its target is then initialised after each resize, which three does on a target's next draw
 	copy?: boolean;
 }
 
@@ -144,9 +141,8 @@ export interface FrameGraphOptions {
 	prime?: boolean;
 }
 
-/** What the warm-up did: the passes it compiled, the latent draws and kernels, the passes it
- * primed (rendered once, since a pass it renders before itself was out of the compiler's reach)
- * and those it left to their first use, and its wall time. */
+/** `primed`: rendered once, since a pass each renders before itself was out of the compiler's reach;
+ * `skipped`: left to their first use. */
 export interface WarmStats {
 	passes: number; latents: number; kernels: number;
 	primed: string[]; skipped: string[];
@@ -157,14 +153,14 @@ export interface WarmStats {
 	ms: number; primeMs: number;
 }
 
-// objects a scene pass draws only at times, and their owner's compute kernels (see `latent`)
+// (see `latent`)
 interface Latent {
 	index: number; objects: THREE.Object3D[]; kernels: THREE.ComputeNode[];
 	resolve?: () => void;
 }
 
 interface Physical {
-	// the resource's texture, and the second one of a ping-pong resource
+	// (two for a ping-pong resource)
 	textures: THREE.Texture[];
 	// the render target (per ping-pong parity) that owns each texture
 	owners: ( THREE.RenderTarget | null )[];
@@ -178,7 +174,7 @@ interface Physical {
 	newest: 0 | 1;
 	// imported render target or texture (not sized by the graph)
 	imported: boolean;
-	// the size it was last given (null: not yet)
+	// (null: not yet)
 	size?: { width: number; height: number } | null;
 }
 
@@ -220,17 +216,14 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 	private readonly defs: PassDef<F>[] = [];
 	private readonly physical: Physical[] = [];
 	private compiled: CompiledGraph | null = null;
-	// per target key: its render target(s), one per ping-pong parity
+	// by target key: one per ping-pong parity
 	private readonly targets = new Map<string, THREE.RenderTarget[]>();
-	// every render target the graph made, with the size class it follows
 	private readonly targetSizes = new Map<THREE.RenderTarget, SizeClass>();
 	// the targets of resources no live pass draws into (initialised after every resize)
 	private readonly soloTargets = new Set<THREE.RenderTarget>();
-	// passes the graph does not own, sized through onResize (`last`: the size each last had)
 	private extentsSet = false;
 	private extents: Extents = { render: { width: 1, height: 1 }, canvas: { width: 1, height: 1 } };
-	// the shared extent uniforms per size class: its pixel size, or one over it (`texel`)
-	// the size classes' uniforms and the resize hooks (ExtentUniforms.ts)
+	// ExtentUniforms.ts
 	private readonly sizes = new ExtentUniforms();
 	private saved: {
 		target: THREE.RenderTarget | null; mrt: THREE.MRTNode | null; depth: boolean; stencil: boolean;
@@ -254,8 +247,6 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 
 	}
 
-	// ---- resources
-
 	private makeTexture( desc: ResourceDesc ): THREE.Texture {
 
 		// as THREE.RenderTarget makes its textures (the render target is set when one owns it)
@@ -278,7 +269,7 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 
 	}
 
-	/** A colour resource; `persistent` keeps its content across frames. */
+	/** `persistent` keeps its content across frames. */
 	color( name: string, desc: ResourceDesc, persistent = false ): ResourceHandle {
 
 		this.mutable( name );
@@ -289,7 +280,7 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 
 	}
 
-	/** A depth resource (float depth by default), always in a render target of its own size. */
+	/** Float depth by default, always in a render target of its own size. */
 	depth( name: string, desc: { size: SizeClass; samples?: Samples; type?: THREE.TextureDataType } ): ResourceHandle {
 
 		this.mutable( name );
@@ -407,10 +398,10 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 
 	}
 
-	/** The render target that holds these attachments: colour resources in attachment order and
-	 * a depth resource, of one size class and sample count, none ping-pong or imported. It is the
-	 * target the passes drawing into the same attachments use; made now if no pass or earlier call
-	 * made it, for code that binds its targets by hand, probes and warm-ups. */
+	/** The render target that holds these attachments: colour resources in attachment order and a depth
+	 * resource, of one size class and sample count, none ping-pong or imported. The passes drawing into
+	 * the same attachments use it; made now if no pass or earlier call made it, for code that binds its
+	 * targets by hand, probes and warm-ups. */
 	renderTarget( colors: readonly ResourceHandle[], depth: ResourceHandle | null = null ): THREE.RenderTarget {
 
 		const decls = colors.map( ( h ) => this.decl.get( h ) );
@@ -458,10 +449,7 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 
 	}
 
-	// ---- passes
-
-	/** Declares a pass (in execution order); `setup` declares its reads and writes and returns
-	 * its flags and executor. */
+	/** In execution order; `setup` declares the pass's reads and writes and returns its flags and executor. */
 	addPass( name: string, kind: PassKind, setup: ( b: PassBuilder ) => PassDef<F> ): PassDef<F> {
 
 		this.mutable( name );
@@ -480,7 +468,7 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 
 	}
 
-	/** Validates, culls and derives the ops; makes the render targets. Once. */
+	/** Once. */
 	compile(): CompiledGraph {
 
 		if ( this.compiled ) return this.compiled;
@@ -598,7 +586,7 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 
 	}
 
-	// a target to its class's size at the current extents; true when it changed
+	// true when its size changed
 	private sizeTarget( rt: THREE.RenderTarget, size: SizeClass ): boolean {
 
 		const s = resolveSize( size, this.extents );
@@ -641,9 +629,7 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 
 	}
 
-	// After a resize: the targets that share a texture with another, and those no pass draws into,
-	// have their textures (re)created now, in declaration order, before any pass of the frame
-	// draws (see the note at the top). The others initialise themselves on their next draw.
+	// after a resize (see the note at the top)
 	private initTargets(): void {
 
 		if ( ! this.needsInit ) return;
@@ -660,9 +646,8 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 
 	}
 
-	/** Dev check: every render target the graph made (and its depth texture) has its class's size
-	 * at the current extents, so nothing resized one behind the graph's back. Counted in
-	 * `sizeErrors`, with the first few reported. */
+	/** Dev check: nothing resized a target the graph made (or its depth texture) behind its back. Counted
+	 * in `sizeErrors`, with the first few reported. */
 	validateSizes(): number {
 
 		let errors = 0;
@@ -680,7 +665,7 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 
 	}
 
-	/** The render target a pass draws into this frame (null: the canvas, or no attachment). */
+	/** null: the canvas, or no attachment */
 	targetOf( index: number ): THREE.RenderTarget | null {
 
 		const t = this.compiled?.targetOf[ index ];
@@ -692,8 +677,6 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 		return rts[ this.parityOf( { resource: id, version: 0, name: this.decl.resources[ id ].name } ) ];
 
 	}
-
-	// ---- execution
 
 	/** Binds a pass's target, MRT, depth flags and clears; `unbind` restores the renderer. The
 	 * warm-up uses the same binding. */
@@ -760,7 +743,7 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 
 	}
 
-	/** The enabled mask: each condition (`when`), evaluated once at the frame's start. */
+	/** Each condition (`when`) is evaluated once, at the frame's start. */
 	maskFor( f: F ): number {
 
 		const compiled = this.compiled!;
@@ -770,7 +753,6 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 
 	}
 
-	/** Runs the frame: the passes the mask enables, in order, then the frame-end copies and swaps. */
 	execute( f: F ): void {
 
 		const compiled = this.compiled ?? this.compile();
@@ -899,7 +881,6 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 
 	}
 
-	// dev: the target a pass draws into must have its class's size
 	private checkSize( pass: CurrentPass, rt: THREE.RenderTarget | null, size: SizeClass ): void {
 
 		const want = resolveSize( size, this.extents );
@@ -955,7 +936,7 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 
 	}
 
-	/** The ops table of a mask (introspection and the verifier). */
+	/** (introspection and the verifier) */
 	opsTable( mask: number ): OpsTable | null {
 
 		const mode = this.attachmentOps.mode;
@@ -963,9 +944,7 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 
 	}
 
-	// ---- warm-up: every pass's pipelines before its first frame
-
-	/** What the warm-up did (null until it starts; its times once it has finished). */
+	/** null until it starts; its times once it has finished */
 	warmStats: WarmStats | null = null;
 	/** The warm-up's compiles (a pass's, or a latent group's), all started as `warm` is called: `done` of `total`, and who hears each end (a loading screen's count: RenderStages.ts `awaitWarmUp`). */
 	readonly warmCount = { done: 0, total: 0, heard: null as ( () => void ) | null };
@@ -1001,21 +980,16 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 
 	}
 
-	/** Compiles the pipelines of every compiled pass, those that run only at times included (fog,
-	 * rain, the view distance, either output), so that no frame builds one. Each pass compiles
-	 * under its own binding (`bind`: its target, MRT and depth flags), restored before anything
-	 * is awaited: a scene pass compiles its scene for its camera (from `f`, the frame it would
-	 * draw) and its latent objects; a quad its material; a chain its pipeline's material and the
-	 * passes three's nodes render before it (a bloom; see Compile.ts), or its nodes' own
-	 * passes (a bloom's high pass, blurs and composite, each into its target); a compute pass its
-	 * kernels. A chain with a pass out of the compiler's reach is primed instead: rendered once at
-	 * the real extents (once they are set), whatever its `when`. Priming never leaves a persistent
-	 * resource written: a primed pass that writes one has its history reset (`resetHistory`) and
-	 * its owner's `invalidate` called, and is not primed when it has none; nor is one whose
-	 * unreached nodes may keep state of their own (only FSR1Node is known not to). The graph's option
-	 * `prime: false` (`fgPrime=0`) leaves such passes to their first use. A compile that fails is
-	 * reported (`warmStats.failed`, a warning) and left to the pass's first frame. Runs once; later
-	 * calls return the same promise. */
+	/** Compiles the pipelines of every compiled pass, those that run only at times included, so that no
+	 * frame builds one (see the note at the top). Each pass compiles under its own binding, restored
+	 * before anything is awaited; a scene pass's scene and camera are those of `f`, the frame it would
+	 * draw. A chain with a pass out of the compiler's reach is primed instead: rendered once at the real
+	 * extents (once they are set), whatever its `when`. A primed pass that writes a persistent resource
+	 * has its history reset (`resetHistory`) and its owner's `invalidate` called, and is not primed when
+	 * it has none; nor is one whose unreached nodes may keep state of their own (only FSR1Node is known
+	 * not to). The graph's option `prime: false` (`fgPrime=0`) leaves such passes to their first use. A
+	 * compile that fails is reported (`warmStats.failed`, a warning) and left to the pass's first frame.
+	 * Runs once; later calls return the same promise. */
 	warm( f?: F ): Promise<void> { return this.warming ??= this.warmAll( f ); }
 
 	private async warmAll( f: F | undefined ): Promise<void> {
@@ -1048,7 +1022,6 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 			}
 
 		}
-		// the latents registered so far, each under its pass's binding
 		for ( const latent of this.latents.splice( 0 ) ) pending.push( this.compileLatents( latent ).then( latent.resolve ) );
 		this.countCompiles( pending );
 		await Promise.all( pending );
@@ -1063,13 +1036,11 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 
 	}
 
-	/** Compiles the scene passes again, for the frame `f` the loop will open with. The warm-up starts
-	 * before the scene's content exists, so it finds nearly empty scenes; without this, the first
-	 * frame creates every material's pipeline with the blocking call, and the browser compiles those
-	 * one after another where it compiles asynchronous ones side by side. The passes build in the
-	 * frame's order, under their own bindings, so a material's code is what the first frame would
-	 * have built. Call it once everything the first frame draws is in its scene, before the loop, and
-	 * await it: a draw whose pipeline is not there yet draws nothing. */
+	/** Compiles the scene passes again, for the frame `f` the loop will open with: the warm-up finds nearly
+	 * empty scenes (see the note at the top). The passes build in the frame's order, under their own
+	 * bindings, so a material's code is what the first frame would have built. Call it once everything the
+	 * first frame draws is in its scene, before the loop, and await it: a draw whose pipeline is not there
+	 * yet draws nothing. */
 	async warmScenes( f: F ): Promise<void> {
 
 		const compiled = this.compiled ?? this.compile();
@@ -1109,7 +1080,6 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 
 	}
 
-	// counts compiles as they end, for who hears them (`warmCount`)
 	private countCompiles( pending: readonly Promise<unknown>[] ): void {
 
 		const count = this.warmCount;
@@ -1141,8 +1111,8 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 
 	}
 
-	// Compiles one pass under its binding (already bound); returns what of it the compiler could
-	// not reach (a chain to prime).
+	// The pass's binding is already in place; returns what of it the compiler could not reach (a chain to
+	// prime).
 	private warmPass( index: number, pending: Promise<unknown>[] ): string[] {
 
 		const decl = this.decl.passes[ index ];
@@ -1216,7 +1186,6 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 
 	}
 
-	// a registered latent under its pass's binding, with its owner's kernels
 	private compileLatents( latent: Latent ): Promise<void> {
 
 		const name = `${ this.decl.passes[ latent.index ].name } (latent)`;
@@ -1258,8 +1227,8 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 
 	}
 
-	// Renders the passes the compiler could not reach, once each, behind the loading screen at the
-	// real extents, and invalidates what persistent of theirs they wrote.
+	// Once each, behind the loading screen at the real extents; invalidates what persistent of theirs they
+	// wrote.
 	private async primePasses( list: { index: number; why: string[] }[], f: F | undefined, stats: WarmStats ): Promise<void> {
 
 		if ( this.options.prime === false ) {
@@ -1322,8 +1291,6 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 		}
 
 	}
-
-	// ---- introspection
 
 	/** Called by `compile()` before it compiles any graph, with the graph: what a debug build
 	 * appends to every graph (the debug view's pass, packages/render/post/graph/DebugView.ts). */

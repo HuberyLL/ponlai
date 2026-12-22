@@ -17,8 +17,7 @@ import { writeMeter } from '../lighting/MeterLight.ts';
 
 // What every tree's surfaces are made from, with no image files: baked bark and its material.
 //
-// What every tree's surfaces are made from (things/bamboo/Materials.ts, CanopyMaterials.ts), with no
-// image files:
+// How they are made:
 // - Bark: a tree's bake (a TSL function of the tile's uv: R bark height, G deadwood height, B
 //   tone, A fissure depth) rendered once at load into a tileable pair of maps (`bakeBarkMaps`:
 //   heights and the normals from them), on the tubes' uv (around the branch, along it: in the
@@ -43,8 +42,6 @@ type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
 type V3 = THREE.Node<'vec3'>;
 type V4 = THREE.Node<'vec4'>;
-
-// ------------------------------------------------------------------------------------------- bark
 
 /** A periodic fractal sum with a period per axis (integers, so the tile repeats). */
 export const fbm2 = ( q: V2, px: number, py: number, octaves: number ) => {
@@ -101,7 +98,7 @@ export interface BarkBake {
 	relief: { bark: number; dead: number };
 }
 
-/** The bark's maps, baked on the GPU (ProceduralTextures.ts's way): heights and normals. */
+/** baked on the GPU (ProceduralTextures.ts's way): heights and normals */
 export function bakeBarkMaps( renderer: THREE.WebGPURenderer, bark: BarkBake, size = 512 ): BarkMaps {
 
 	const make = ( name: string ) => {
@@ -190,8 +187,6 @@ export function barkMaterial( maps: BarkMaps, colours: BarkColours, name: string
 
 }
 
-// ----------------------------------------------------------------------------------------- leaves
-
 export interface LeafAtlas { map: THREE.Texture; alpha: THREE.Texture; ids: THREE.Texture }
 
 /** The three canvases of a leaf atlas (colour, silhouette, ids) and what draws on them; `finish`
@@ -263,7 +258,7 @@ export class LeafPainter {
 
 	}
 
-	/** A stroke on the colour (in `style`) and the silhouette. */
+	/** on the colour (in `style`) and the silhouette */
 	twig( x0: number, y0: number, x1: number, y1: number, width: number, style: string ): void {
 
 		for ( const g of [ this.colour, this.shape ] ) {
@@ -280,7 +275,7 @@ export class LeafPainter {
 
 	}
 
-	/** Runs `draw` clipped to atlas tile `t` (of four, 2 px in from its edges), with its corner. */
+	/** Runs `draw` clipped to atlas tile `t` (of four, 2 px in from its edges), given its corner. */
 	tile( t: number, draw: ( ox: number, oy: number, tile: number ) => void ): void {
 
 		const tile = this.size / 2, ox = ( t % 2 ) * tile, oy = Math.floor( t / 2 ) * tile;
@@ -365,7 +360,6 @@ function pointMips( image: ImageData, size: number ): THREE.Texture {
  * the material's colour matrix (rows, row-major). */
 export interface PlantTint { keys: readonly ( readonly [ number, number, number ] )[]; keep: number; matrix: readonly number[] }
 
-/** The identity colour matrix. */
 export const IDENTITY_COLOUR = [ 1, 0, 0, 0, 1, 0, 0, 0, 1 ] as const;
 
 /** `albedo` tinted for the plant of hash `xi` (0..1) by `t`: the gradient's colour at xi blended

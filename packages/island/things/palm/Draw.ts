@@ -15,58 +15,36 @@ import { palm, type PalmSite } from './Place.ts';
 
 // The coconut palm, built from tidewater's coconut palm (its code, adapted).
 //
-// A tall ringed trunk, flared and buttressed at its foot, with a boot of old leaf bases under a
-// crown of 18 pinnate fronds a golden angle apart: the young ones standing up, the mature ones arching
-// out and drooping toward the tip, the two oldest hanging down the trunk; a cluster of six coconuts
-// under the crown.
+// The form (`palmRecord`) is built as tidewater's (things/Drawn.ts): a tall ringed trunk, flared and
+// buttressed at its foot, with a boot of old leaf bases at the top; a crown of 18 pinnate fronds
+// (vegetation/Frond.ts `addFrond`) a golden angle apart, the young ones standing up, the mature ones
+// arching out and drooping, the two oldest hanging down the trunk; six coconuts under it. The leaflets
+// are cut in the shader (Materials.ts). The far level (`palmRecord( seed, true )`) is tidewater's own
+// far palm: fewer sides, rings and fronds, no coconuts, the leaflets 1.15 times as long; switched by
+// the trunk's width (vegetation/Lod.ts LEVEL_SWITCH).
 //
-// The form (`palmRecord`), as tidewater's palm builds it, value for value
-// (tools/island/verify-plant-shapes.mjs compares the two; its numbers: PALM): the trunk a tube
-// of PALM.height (10 m) whose rings carry their share of the height u (`addStem`: ten sides; radius 0.155 + 0.045 ( 1 - u )
-// m, flared to about 0.39 m at the foot, a little wavy, with the boot's swelling at the top and
-// lumps of roots round the foot); the crown in its own frame about the trunk's top, each frond
-// (vegetation/Frond.ts `addFrond`, 8 rows along and 2 across each wing) 3.3 to 5.9 m long, from
-// 0.14 m off the trunk's axis, its leaflets 0.23 of its length at most past its bare stalk; the
-// coconuts (`addIcosphere`) 0.12 to 0.16 m, 0.3 to 0.65 m below the crown's centre. One stream,
-// seeded by the prototype's seed (PALM.seeds), draws all of it in tidewater's order. The leaflets
-// are cut in the shader (Materials.ts).
-// The far level (`palmRecord( seed, true )`) is tidewater's own far palm: a five-sided trunk of
-// five rings and no cap, no coconuts, 14 of the fronds (the same stream) of 3 rows and one cell
-// across each wing, the leaflets 1.15 times as long; switched by the trunk's width
-// (vegetation/Lod.ts LEVEL_SWITCH).
-// The prototype stands in the trunk's height: the crown lifted by PALM.height onto the trunk's top
-// (`standing`), the record untouched. A palm is its prototype's instance, leaning by the plant's
-// lean and bow (vegetation/PlantInstances.ts `stemAxis`, the trunk a tube that follows it), the
-// crown riding the top unturned (tidewater tilts it by half the top's slope). tidewater shears a
-// palm's top a share l of its height H out, its trunk straight or curving back upright toward the
-// top by a curve c (VegNodes.js vegPlantDeform); `palmBend` gives the lean, the bow and the trunk's
-// length along its axis that put the top where tidewater's is, H up and l H out, and match its
-// slope there.
-// What the palm carries beyond tidewater's record, per vertex (`vertexValues`): where it hangs
-// (`plantPart`: the trunk its share of the height, on the tube; the crown at the top), its sway
-// (`leafSway`), its frond's limbs (TreeMesh.ts BRANCH_ATTRIBUTES), the trunk its tangent round it (the
-// bark's normal map) and the crown its record's `mat` (`frond`: part, age, the leaflets' length,
-// seed) for its colour and its cut.
-// The wind, in four layers (Deform.ts): the palm bends from its foot as one plant, its load the
-// crown's drag over the trunk's stiffness (`palmLoad`); each frond bends about its foot as a branch
-// (`branchBend`), its outer half again as a spray (`sprayBend`); the leaflets flutter on their
-// frond's phase by their share across the wing (tidewater's flutter weight). The yields and the
-// flutter are starting values, to be set on the plant bed.
-// Drawn as instances (vegetation/PlantInstances.ts), two vegetation kinds: the trunks (an ordinary
-// shadow) and the crowns (the vegetation's shadow filter and prepass), at the island's palms and the
-// plant bed's (Place.ts). The views to check it by: views.json, for tools/kit/look.mjs's and
-// capture-set.mjs's `--views-file`.
+// The record keeps the crown in its own frame about the trunk's top; the prototype lifts it onto the
+// trunk (`standing`). A palm is its prototype's instance, leaning by the plant's lean and bow
+// (vegetation/PlantInstances.ts `stemAxis`, the trunk a tube that follows it), the crown riding the top
+// unturned (tidewater tilts it by half the top's slope). tidewater shears a palm's top a share l of its
+// height H out, its trunk straight or curving back upright toward the top by a curve c (VegNodes.js
+// vegPlantDeform); `palmBend` puts the top where tidewater's is.
+//
+// The wind (Deform.ts): the palm bends from its foot as one plant by its load (`palmLoad`); each frond
+// bends about its foot as a branch, its outer half again as a spray; the leaflets flutter by their
+// share across the wing (tidewater's flutter weight).
+//
+// The views to check it by: views.json, for tools/kit/look.mjs's and capture-set.mjs's `--views-file`.
 
-/** The palm: its prototypes' seeds (tidewater's 11 and one more; Place.ts `prototypes` of them), the
- * record's trunk height (m), the trunk's diameter for its load (m, at scale 1: tidewater's radius
- * halfway up), the wind's starting values. */
+/** `seeds` are tidewater's 11 and one more (Place.ts `prototypes` of them); `height` is the record's
+ * trunk height (m); `trunk` is the trunk's diameter for its load (m, at scale 1: tidewater's radius
+ * halfway up). */
 export const PALM = {
 	seeds: [ 11, 7 ] as const,
 	height: 10,
 	trunk: 0.355,
 	wind: {
-		// the yields ( 1 - stiffness ) of a frond on the crown and of its outer half on the frond
-		// (Deform.ts branchBend, sprayBend)
+		// the yields of a frond on the crown and of its outer half on the frond
 		frond: 0.35, outer: 0.5,
 		// the leaflets' flutter in a gust's core at a wing's edge (m: Deform.ts leafFlutter's A_l)
 		flutter: 0.05,
@@ -168,7 +146,6 @@ const palmRadius = ( u: number ) => {
 
 	const y = u * PALM.height;
 	let r = 0.155 + 0.045 * ( 1 - u ) + 0.19 * Math.exp( - Math.max( y, 0 ) / 0.42 );
-	// a little uneven
 	r *= 1 + 0.05 * Math.sin( y * 1.7 ) * ( 1 - u );
 	// the boot of leaf bases under the crown
 	r += 0.07 * smooth( 0.955, 0.99, u ) - 0.1 * smooth( 0.995, 1.02, u );
@@ -190,8 +167,8 @@ interface Frond {
 	twist: number; roll: number; length: number; attachY: number; seed: number; phase: number;
 }
 
-/** The crown's fronds, youngest first, drawn from `rand` (tidewater's palmFrondParams): both levels
- * draw them alike, so their silhouettes agree. */
+/** The crown's fronds, youngest first, drawn from `rand` (tidewater's palmFrondParams): both levels draw
+ * them alike, so their silhouettes agree. */
 function palmFronds( rand: () => number, count: number ): Frond[] {
 
 	const list: Frond[] = [];
@@ -223,12 +200,10 @@ function palmFronds( rand: () => number, count: number ): Frond[] {
 type Limbs = ReturnType<typeof branchValues>;
 const NONE = branchValues();
 
-/** What the record's next vertices carry beyond tidewater's (see the header): the frond's limbs, as
- * the crown builds it (`addCrown`). */
 interface Carry { frond: Limbs; outer: Limbs; split: number }
 
-/** The crown's fronds into `b` (tidewater's addPalmCrown), each frond's limbs set in `carry` before
- * it is built: in the prototype's frame (the crown lifted onto the trunk, `standing`). */
+/** The crown's fronds into `b` (tidewater's addPalmCrown), each frond's limbs set in `carry` before it
+ * is built, in the prototype's frame. */
 function addCrown( b: CanopyBuilder, fronds: readonly Frond[], o: { segs: number; cross: number; leafScale?: number }, carry: Carry ): void {
 
 	const { segs, cross, leafScale = 1 } = o;
@@ -244,7 +219,7 @@ function addCrown( b: CanopyBuilder, fronds: readonly Frond[], o: { segs: number
 			// the way out (0.77 to 1.37 m on the near level), shortening to the tip
 			leafLen: ( s: number ) => leafScale * 0.23 * Lf * ( smooth( 0.14, 0.3, s ) * ( 1 - 0.68 * smooth( 0.35, 1.0, s ) ) ),
 			leafAngle: ( s: number ) => 1.1 - 0.5 * s,
-			// the two rows hang from the rachis in a V (keeled), steeper toward the tip and on old fronds
+			// the two rows hang from the rachis in a V, steeper toward the tip and on old fronds
 			droop: ( s: number ) => ( f.dead ? 1.3 : 0.88 + 0.35 * f.a ) + 0.45 * s,
 			curl: f.dead ? 0.15 : 0.45,
 			part: PALM_PART.frond,
@@ -253,7 +228,6 @@ function addCrown( b: CanopyBuilder, fronds: readonly Frond[], o: { segs: number
 			flutter: f.dead ? 0.3 : 1,
 			minWidth: 0.045,
 		};
-		// the frond bends from its foot; its outer half from its middle
 		const rachis = frondRachis( frond ).map( ( p ) => p.add( lift ) );
 		carry.frond = branchValues( rachis[ 0 ], rachis[ segs ], PALM.wind.frond );
 		carry.outer = sprayValues( carry.frond, midpoint( rachis ), rachis[ segs ], PALM.wind.outer );
@@ -274,11 +248,9 @@ function midpoint( pts: readonly THREE.Vector3[] ): THREE.Vector3 {
 
 }
 
-/** The palm's own attributes at a point of the record (`CanopyBuilder.values`): see the header. */
 function vertexValues( p: THREE.Vector3, veg: readonly number[], mat: readonly number[], carry: Carry ): Record<string, readonly number[]> {
 
 	const stem = mat[ 0 ] === PALM_PART.stem;
-	// the trunk's share of the height; the crown hangs from the top
 	const eta = stem ? Math.min( 1, Math.max( 0, p.y / PALM.height ) ) : 1;
 	return {
 		[ PLANT_PART ]: stem ? [ Math.max( 0, p.y / PALM.height ), 1 ] : [ 1, 0 ],
@@ -289,8 +261,7 @@ function vertexValues( p: THREE.Vector3, veg: readonly number[], mat: readonly n
 
 }
 
-/** The palm of `seed`'s record: tidewater's buildPalmNear( seed ), value for value, or with `far`
- * its buildPalmFar( seed ); the kind's attributes beside it. */
+/** tidewater's buildPalmNear( seed ), or with `far` its buildPalmFar( seed ). */
 export function palmRecord( seed: number, far = false ): CanopyBuilder {
 
 	const rand = mulberry32( seed );
@@ -308,7 +279,6 @@ export function palmRecord( seed: number, far = false ): CanopyBuilder {
 	}
 	const rows = [ - 0.03, 0, 0.015, 0.04, 0.08, 0.14, 0.22, 0.32, 0.43, 0.54, 0.65, 0.76, 0.86, 0.94, 0.975, 0.992, 1.005 ];
 	addStem( b, { radial: 10, rows, radius: palmRadius, Hgeo: PALM.height, mat: stem, lumps: palmRootLumps } );
-	// the coconuts under the crown (in the crown's frame)
 	const nuts = 6;
 	for ( let i = 0; i < nuts; i ++ ) {
 
@@ -324,8 +294,6 @@ export function palmRecord( seed: number, far = false ): CanopyBuilder {
 
 }
 
-/** The record's positions with the crown lifted by the trunk's height onto its top: the
- * prototype's. */
 function standing( b: CanopyBuilder ): Float32Array {
 
 	const out = Float32Array.from( b.pos );
@@ -351,11 +319,8 @@ function crownOf( b: CanopyBuilder ): { reach: number; half: number; centre: num
 
 }
 
-/** A palm's wind load, its main bend's load in fair's mean wind (Deform.ts mainBend's lambda_0), as
- * broadleaf/Draw.ts `treeLoad`'s: lambda_0 = F0 H^2 / EI0, the crown's drag over the trunk's stiffness at
- * its foot. The trunk: a solid round section of PALM.trunk times `scale` (EI0 = E pi D^4 / 64, E
- * TRUNK_MODULUS). The crown: the ellipse of its reach and half height times `scale`, loaded by F0 =
- * 0.5 rho C_D A U^2 (Deform.ts CROWN_DRAG), U fair's mean wind at its centre by the log law. */
+/** A palm's wind load, its main bend's load in fair's mean wind, by `culmLoad`'s formula
+ * (bamboo/Draw.ts) on a solid round trunk under the ellipse of the crown's reach and half height. */
 function palmLoad( height: number, scale: number, crown: { reach: number; half: number; centre: number } ): number {
 
 	const D = PALM.trunk * scale;
@@ -380,14 +345,10 @@ export function palmBend( height: number, lean: number, curve: number ): { lengt
 
 }
 
-// the trunk's and the crown's layouts beside the record's normal and uv: the crown's limbs and
-// values in one interleaved buffer (WebGPU binds at most eight vertex buffers to a pipeline)
 const TRUNK_LAYOUT = { leafSway: 4, [ PLANT_PART ]: 2, tangent: 4 };
 const CROWN_INTERLEAVE = [ ...Object.keys( BRANCH_ATTRIBUTES ), 'frond' ];
 const CROWN_LAYOUT = { leafSway: 4, [ PLANT_PART ]: 2, ...BRANCH_ATTRIBUTES, frond: 4 };
 
-/** The palms at `sites`: their prototypes' draws under `trunks` and `crowns`, near and far, in their
- * surfaces (Materials.ts: the bark's maps, made once). */
 class Palm {
 
 	readonly plants: PlantInstances;
@@ -429,19 +390,15 @@ class Palm {
 		} );
 		this.plants = new PlantInstances( { name: 'Palm', parts: PALM_PARTS, draws, plants, material: palmMaterials( surfaces ) } );
 		[ this.trunks, this.crowns ] = this.plants.roots;
-		// before the terrain, as all the vegetation (the turf it covers then fails the depth test)
 		for ( const mesh of this.crowns.children ) mesh.renderOrder = - 1;
 
 	}
 
 }
 
-// where the pointer meets a palm: its bare trunk, in short pieces so that they follow it as it bows,
-// then its crown
+// the trunk in short pieces, so that they follow it as it bows
 const OUTLINE = [ [ 0, 0 ], [ 0.2, 0 ], [ 0.4, 0 ], [ 0.6, 0 ], [ 0.8, 0 ], [ 0.9, 0.7 ], [ 1, 0.7 ] ] as const;
 
-/** The palms in the scene, as two vegetation kinds: the trunks (an ordinary shadow) and the crowns. No
- * tier changes their cost and they keep no history. */
 export const palmDrawn: DrawnThing<PalmSite> = {
 	placed: palm,
 	build( sites, { shared, renderer } ) {

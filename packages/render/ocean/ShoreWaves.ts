@@ -24,20 +24,19 @@ type V2 = THREE.Node<'vec2'>;
 // The shore's waves as one field.
 // The white water at the rock, the coast's swell and the small waves that lap on the beaches.
 
-// The white water at the rock (see the note at the class): `omega` the one frequency (rad/s) its
-// phase takes the incident wave at (a 3.1 s wave's: the waves that reach the rock run about 3.3 s
-// in the kept weathers), `crest` the share of a wave's cycle from the
-// start of its surge to its crest; `energy` the incident amplitude (m) from which a wave striking
-// square on pushes from nothing to all it can; `waves` how many waves' foam lies on the water at
-// once (the latest and those before it, a period apart); `life` how long a wave's foam lasts (s),
-// for a small push and a full one; `reach` how far (m) it spreads from the wall as the wave
-// drains, small and full: the sea's everyday waves, a decimetre or two, leave a narrow band hugging
-// the rock, not the wide fields of a surf day; `drift` how fast (m/s) the backwash carries it off
-// after, at most `farthest` (m); `tongues` the scale (per metre) and pace (per second) of the noise
-// that carries it farther out in some stretches than in others, `patches` those of the noise it
-// breaks into as it ages. `lace` the faint lace under it all: its cover at most (the water draws a
-// cover this low as lace alone), how far out it lies (m) where the rock is least and most exposed,
-// the scale and pace of the noise it breathes with.
+// The white water at the rock (see the note at the class): `omega` the frequency (rad/s) its phase
+// takes the incident wave at (a 3.1 s wave's: the waves that reach the rock run about 3.3 s in the kept
+// weathers), `crest` the share of a wave's cycle from the start of its surge to its crest; `energy` the
+// incident amplitude (m) from which a wave striking square on pushes from nothing to all it can;
+// `waves` how many waves' foam lies on the water at once (the latest and those before it, a period
+// apart); `life` how long a wave's foam lasts (s), for a small push and a full one; `reach` how far (m)
+// it spreads from the wall as the wave drains, small and full: the sea's everyday waves, a decimetre or
+// two, leave a narrow band hugging the rock, not the wide fields of a surf day; `drift` how fast (m/s)
+// the backwash carries it off after, at most `farthest` (m); `tongues` the scale (per metre) and pace
+// (per second) of the noise that carries it farther out in some stretches than in others, `patches`
+// those of the noise it breaks into as it ages. `lace` the faint lace under it all: its cover at most
+// (the water draws a cover this low as lace alone), how far out it lies (m) where the rock is least and
+// most exposed, the scale and pace of the noise it breathes with.
 const FOAM = { omega: 2, crest: 0.15, energy: [ 0.006, 0.08 ], waves: 6, life: [ 2.5, 6 ], reach: [ 0.15, 0.5 ], drift: 0.12, farthest: 3,
 	tongues: [ 0.4, 0.03 ], patches: [ 0.8, 0.06 ], lace: { cover: 0.2, reach: [ 0.3, 1.1 ], breathe: [ 0.15, 0.04 ] } };
 const PERIOD = 2 * Math.PI / FOAM.omega;
@@ -54,7 +53,6 @@ const TEXEL = 96 / 512;
  * carries (Water.ts reads the two apart for SurfFoam.ts). */
 export const SHORE_FRESH = 0.6;
 
-// A field's texels as a texture (filtered, no mips).
 function fieldTexture( field: FieldPixels, name: string ): THREE.DataTexture {
 
 	const texture = new THREE.DataTexture( field.pixels, field.nx, field.nz, THREE.RGBAFormat, THREE.FloatType );
@@ -65,8 +63,8 @@ function fieldTexture( field: FieldPixels, name: string ): THREE.DataTexture {
 
 }
 
-// A scalar field over the shore field's bounds, filtered as the world's floor field is: a bed's
-// height (m) under the water (SurfCoast `floor`, or the waves' bed of it).
+// Over the shore field's bounds, filtered as the world's floor field is: a bed's height (m) under the
+// water (SurfCoast `floor`, or the waves' bed of it).
 function bedTexture( field: Pick<ShoreField, 'data' | 'nx' | 'nz'>, name: string ): THREE.DataTexture {
 
 	const texture = new THREE.DataTexture( field.data, field.nx, field.nz, THREE.RedFormat, THREE.FloatType );
@@ -110,36 +108,33 @@ function shelterTexture( field: FieldPixels & { info: Record<string, unknown> } 
 //
 // The white water (A): where a wave runs into the rock it surges up the wall and turns white, then
 // drains back, and the foam it leaves spreads seaward, thins into lace (the water's foam pattern,
-// Water.ts) and fades. The foam follows the waves the water shows and nothing else: the incident
-// wave just off the wall, the long and medium cascades as the water weights them, is taken as one
-// oscillation of height h = a cos( phase ) and rise dh/dt = - a omega sin( phase ), so that its
-// phase says how long ago the last crest struck (FOAM.omega: one frequency for the sea's mix of
-// periods). How hard is the waves' envelope there: each cascade's amplitude at its own waves'
-// frequency, averaged with the same read a quarter of a wave upwave, so it changes with the sets
-// and not within each wave (read once, with the one frequency, it swung by a third within each wave
-// and all the foam swelled and shrank with it). The sea's waves are short-crested and uneven, so where
-// one runs high the rock turns white and where it runs low it does not, as the eye sees them
-// arrive; both change smoothly with the clock (the phase jumps only where a is near nothing, where
-// there is no foam to jump). A wave turns white only as it strikes: a wall in deep water does not
-// break the wave before it. Noises over the coast and a count of the waves picked bursts and sets
-// before, and a site's own threshold where it foamed; the count stepped whenever the phase did,
-// and the foam jumped with it, and the fixed thresholds kept some rocks white and others bare: both
-// read as fake. How hard a wave pushes on the wall is its amplitude, taken into its band, times
-// the share of it that strikes the wall square on (the wall's facing against the swell's heading);
-// the push sets how white the fresh foam is, how far it spreads and how long it stays, which
-// together fall off about as the square of the facing, as a wave's push on a wall does (measured:
-// at 45 degrees half the head's, at 60 a fifth, sliding along the flank almost none), so no white
-// line chases round the island. A wave's foam does not go with it: it lasts several seconds,
-// thinning to lace, so the foam of the waves before still lies on the water when the next strikes,
-// and each new one brightens it and pushes it out rather than starting it again. So the foam is
-// the sum of the latest wave's and of those before it, a period apart, each faded, thinned and
-// drifted out by its age, at the push the latest has (the sea changes it only slowly). The backwash
-// does not carry it out evenly: it runs out in tongues in some stretches and hugs the rock in
-// others, and it breaks into patches as it ages, so it does not lie in a ring at one distance from
-// the rock. Under it all lies a faint lace, as much as the rock's exposure brings (its facing, out
-// of the island's wave shadow), breathing with a slow noise over the coast and the clock. The lee's waves are
-// small (the water's weights, WaveDamping.ts) and its rock is not exposed, so it keeps no foam.
-// A paused frame holds the same foam however it was reached.
+// Water.ts) and fades. The foam follows the waves the water shows and nothing else (set by a count of
+// waves or a threshold per site, it jumped when the count stepped and kept some rocks white and others
+// bare, and read as fake): the incident wave just off the wall, the long and medium cascades as the
+// water weights them, is taken as one oscillation of height h = a cos( phase ) and rise dh/dt = - a
+// omega sin( phase ), so that its phase says how long ago the last crest struck (FOAM.omega: one
+// frequency for the sea's mix of periods). How hard is the waves' envelope there: each cascade's
+// amplitude at its own waves' frequency, averaged with the same read a quarter of a wave upwave, so it
+// changes with the sets and not within each wave (QUARTER). The sea's waves are short-crested and
+// uneven, so where one runs high the rock turns white and where it runs low it does not, as the eye
+// sees them arrive; both change smoothly with the clock (the phase jumps only where a is near nothing,
+// where there is no foam to jump). A wave turns white only as it strikes: a wall in deep water does not
+// break the wave before it. How hard a wave pushes on the wall is its amplitude, taken into its band,
+// times the share of it that strikes the wall square on (the wall's facing against the swell's
+// heading); the push sets how white the fresh foam is, how far it spreads and how long it stays, which
+// together fall off about as the square of the facing, as a wave's push on a wall does (measured: at 45
+// degrees half the head's, at 60 a fifth, sliding along the flank almost none), so no white line chases
+// round the island. A wave's foam does not go with it: it lasts several seconds, thinning to lace, so
+// the foam of the waves before still lies on the water when the next strikes, and each new one
+// brightens it and pushes it out rather than starting it again. So the foam is the sum of the latest
+// wave's and of those before it, a period apart, each faded, thinned and drifted out by its age, at the
+// push the latest has (the sea changes it only slowly). The backwash does not carry it out evenly: it
+// runs out in tongues in some stretches and hugs the rock in others, and it breaks into patches as it
+// ages, so it does not lie in a ring at one distance from the rock. Under it all lies a faint lace, as
+// much as the rock's exposure brings (its facing, out of the island's wave shadow), breathing with a
+// slow noise over the coast and the clock. The lee's waves are small (the water's weights,
+// WaveDamping.ts) and its rock is not exposed, so it keeps no foam. A paused frame holds the same foam
+// however it was reached.
 //
 // The surface field is baked once per change of the scene clock or of the reflection, by its pass
 // on the frame graph (`shoreSurfacePass`), ahead of the wave maps and the water, which read it;
@@ -168,12 +163,11 @@ export class ShoreWaves {
 	readonly surfPeriod = uniform( 9 );
 	// RGBA: local reflected height, its x/z slopes, the white water's cover (0..1).
 	readonly texture: THREE.TextureNode;
-	// The surface field as baked before the current one (temporal modes; otherwise the current one).
+	// as baked before the current one (temporal modes; otherwise the current one)
 	readonly previous: THREE.TextureNode;
 	readonly surfaceAt: ( p: V2, time: F ) => THREE.Node<'vec4'>;
-	/** The surface field at the clock's previous bake (see the note above). */
 	readonly previousSurfaceAt: ( p: V2 ) => THREE.Node<'vec4'>;
-	/** The island's shore distance field and the coast the shore's waves read (none: no surf). */
+	/** `coast`: none, no surf */
 	readonly shoreField: ShoreField;
 	readonly coast: SurfCoast | undefined;
 	/** The waves' clock (Surf.ts), a world xz to the shore fields' uv, the still water's level, the
@@ -186,24 +180,23 @@ export class ShoreWaves {
 	readonly floorAt: ( p: V2 ) => F;
 	readonly depthAt: ( p: V2 ) => F;
 	readonly distanceAt: ( p: V2 ) => F;
-	/** The waves' bed (ShoreWaveField.ts `waveBed`), on the CPU; none without a coast. */
+	/** on the CPU; none without a coast */
 	readonly waveBed: ShoreField | null;
 	private readonly waterLevel: number;
 	private revision = - 1;
 	private renderer: THREE.WebGPURenderer;
-	// the surface field's targets: [ current, previous ] (one under aa=off)
+	// [ current, previous ] (one under aa=off)
 	private surfaces: THREE.RenderTarget[];
 	private quad: THREE.QuadMesh;
 	private lastTime: number | undefined;
 	private lastReflection = - 1;
-	// whether the surface field waits for its bake (`update` sets it, `render` bakes it)
+	// `update` sets it, `render` bakes it
 	private due = false;
 
-	// `shoreField`: the island's shore distance field (the island's world data `shore`), which `shore`
-	// holds as a texture; `floor`: the seabed's height over the shore field's bounds
-	// (WorldFields.floor), for the waves' shallow-water damping (as the water's, OceanFFT.attenuation)
-	// and, with no coast, for `floorAt`; `coast`: the beaches and the bed's heights the surf reads
-	// (`floorAt` with them; none: no surf, as on the test scenes' neutral ground)
+	// `shoreField`: the island's shore distance field, which `shore` holds as a texture; `floor`: the
+	// seabed's height over its bounds (WorldFields.floor), for the waves' shallow-water damping (as the
+	// water's, OceanFFT.attenuation) and, with no coast, for `floorAt`; `coast`: the beaches and the bed's
+	// heights the surf reads (none: no surf, as on the test scenes' neutral ground)
 	constructor( renderer: THREE.WebGPURenderer, shoreField: ShoreField, shared: Shared, shore: THREE.Texture | THREE.TextureNode, fft: OceanFFT,
 		floor: THREE.Texture | THREE.TextureNode, coast?: SurfCoast ) {
 
@@ -242,10 +235,9 @@ export class ShoreWaves {
 
 			// 0 as the water starts to surge up the wall, the crest at FOAM.crest, then the drain
 			const cycle = fract( atan( wave.y.div( FOAM.omega ).negate(), wave.x ).div( 2 * Math.PI ).add( 1 + FOAM.crest ) ).toVar();
-			// this wave's push on the wall: its height, times the share striking it square on
 			const push = smoothstep( FOAM.energy[ 0 ], FOAM.energy[ 1 ], a ).mul( max( facing, 0 ) ).toVar();
-			// the backwash carries the foam farther out in some stretches than in others, and it breaks
-			// into patches as it ages
+			// the scale of the noises: how far the backwash carries the foam, and the patches it breaks into as
+			// it ages
 			const tongue = mx_noise_float( vec3( at.mul( FOAM.tongues[ 0 ] ).add( 7.7 ), time.mul( FOAM.tongues[ 1 ] ) ) ).mul( 1.2 ).add( 1 ).clamp( 0.15, 2.2 ).toVar();
 			const patches = smoothstep( - 0.25, 0.3, mx_noise_float( vec3( here.mul( FOAM.patches[ 0 ] ), time.mul( FOAM.patches[ 1 ] ) ) ) ).toVar();
 			const life = mix( float( FOAM.life[ 0 ] ), float( FOAM.life[ 1 ] ), push ).toVar();
@@ -269,8 +261,6 @@ export class ShoreWaves {
 
 			}
 			const fresh = float( 1 ).sub( exp( foam.mul( - 1.3 ) ) ).mul( pow( push, 0.7 ) ).mul( smoothstep( 0, 0.15, push ) );
-			// the faint lace under it all, as much as the rock's exposure brings, breathing slowly along
-			// the coast
 			const breathe = mx_noise_float( vec3( at.mul( FOAM.lace.breathe[ 0 ] ), time.mul( FOAM.lace.breathe[ 1 ] ) ) ).add( 0.55 ).clamp( 0, 1 );
 			const lace = exposure.mul( breathe ).toVar();
 			const laceReach = mix( float( FOAM.lace.reach[ 0 ] ), float( FOAM.lace.reach[ 1 ] ), lace ).mul( tongue );
@@ -337,9 +327,8 @@ export class ShoreWaves {
 		// (its slopes read 0.12 m to either side), and the white water by FOAM.farthest. Only those strips evaluate
 		// them, so the pass costs by the coast's length rather than the field's area.
 		const e = 0.12;
-		// The coast's swell at p (see the note at the class), whose place along the crest is `at`
-		// (the surf field's, as the surf's), from the surf field's texel there and the swell's:
-		// ( height, its x and z slopes ), at its share `coast` (WaveDamping.ts COAST_SWELL).
+		// The coast's swell at p (see the note at the class), whose place along the crest is `at`: ( height,
+		// its x and z slopes ), at its share `coast` (WaveDamping.ts COAST_SWELL).
 		const swellAt = ( p: V2, at: V2, field: THREE.Node<'vec4'>, swell: THREE.Node<'vec4'>, coast: F ) => Fn( () => {
 
 			const dir = swell.zw.div( max( length( swell.zw ), 1e-4 ) ).toVar();
@@ -360,7 +349,6 @@ export class ShoreWaves {
 			const q = toUV( p ).toVar(), edge = min( q.div( shared.shoreXform.zw ), vec2( 1 ).sub( q ).div( shared.shoreXform.zw ) );
 			const sd = texture( shore, q ).level( float( 0 ) ).r.toVar();
 			const out = vec4( 0 ).toVar();
-			// the coast's swell, wherever it has a share
 			const coast = waveDamping( damping, p ).coast.toVar();
 			const field = this.surf.sample( q ).level( float( 0 ) ).toVar();
 			const swell = vec3( 0 ).toVar();
@@ -379,8 +367,8 @@ export class ShoreWaves {
 					const contactP = p.sub( normal.mul( sd ) ).add( normal.mul( 0.16 ) );
 					// (the wall's normal points into the water; the swell runs along `direction`)
 					const facing = dot( normal, this.direction ).negate().toVar();
-					// the rock's exposure: square on to the swell and out of the island's wave shadow (read
-					// a little off the rock, where the shadow field is not blurred into the land)
+					// square on to the swell and out of the island's wave shadow (read a little off the rock, where
+					// the shadow field is not blurred into the land)
 					const open = this.shelter.sample( toUV( contactP.add( normal.mul( 1.5 ) ) ) ).level( float( 0 ) ).r;
 					const exposure = smoothstep( 0.35, 0.9, open ).mul( max( facing, 0 ) );
 					// The amplitude read at the rock alone rises and falls within each wave wherever the waves'
@@ -429,9 +417,7 @@ export class ShoreWaves {
 
 	}
 
-	/** This frame's state, set in the tick (no rendering): the shelter and the surf when the swell
-	 * turned, and whether the surface field is due for a bake (the scene clock or the reflection
-	 * changed). */
+	/** This frame's state, set in the tick (no rendering). */
 	update( fft: OceanFFT, time?: number ): void {
 
 		if ( this.revision !== fft.spectrumRevision ) {
@@ -460,15 +446,13 @@ export class ShoreWaves {
 
 	}
 
-	/** Compiles the bake ahead of its first frame. */
 	warm(): Promise<void> {
 
 		return compileInto( this.renderer, this.quad, ( this.quad as unknown as { camera: THREE.Camera } ).camera, this.surfaces[ 0 ] );
 
 	}
 
-	/** The bake (the graph's pass, `shoreSurfacePass`): the surface field, when `update` found its
-	 * inputs changed. */
+	/** The bake (the graph's pass, `shoreSurfacePass`), when `update` found its inputs changed. */
 	render(): void {
 
 		if ( ! this.due ) return;
@@ -488,8 +472,7 @@ export class ShoreWaves {
 
 	}
 
-	// The surf field's texture and the coast's swell's for a shelter field (none without a coast: no
-	// floor anywhere).
+	// (none without a coast: no floor anywhere)
 	private surfTextures( shelter: FieldPixels ): [ THREE.DataTexture, THREE.DataTexture ] {
 
 		// (the swell travels at the speed of the depth it feels: over the waves' bed)
@@ -501,8 +484,8 @@ export class ShoreWaves {
 
 	}
 
-	// The waves' amplitude and period at the shore from the swell: its scale, which the wind's sea
-	// state sets, against its scale at the reference wind (SURF.amplitude's), and its peak period.
+	// From the swell: its scale, which the wind's sea state sets, against its scale at the reference wind
+	// (SURF.amplitude's), and its peak period.
 	private setSurf( fft: OceanFFT ): void {
 
 		this.surfAmplitude.value = SURF.amplitude * fft.swell.scale / seaState( REFERENCE_SPEED ).swell;
@@ -519,8 +502,7 @@ export class ShoreWaves {
 
 }
 
-/** The shore's surface field's bake on the frame graph, ahead of the passes that read the field
- * (the wave maps, the water). */
+/** Ahead of the passes that read the field (the wave maps, the water). */
 export function shoreSurfacePass<Frame>( g: FrameGraph<Frame>, shore: () => ShoreWaves | null ): void {
 
 	g.addPass( 'shoreSurface', 'callback', () => ( {
@@ -530,7 +512,7 @@ export function shoreSurfacePass<Frame>( g: FrameGraph<Frame>, shore: () => Shor
 
 }
 
-// The reflected surface's targets for a shore field: TEXEL over its extent.
+// TEXEL over the shore field's extent.
 function surfaceSize( shore: ShoreField ): [ number, number ] {
 
 	return [ Math.ceil( shore.nx * shore.cell / TEXEL ), Math.ceil( shore.nz * shore.cell / TEXEL ) ];

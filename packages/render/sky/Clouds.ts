@@ -57,12 +57,11 @@ type V4 = THREE.Node<'vec4'>;
 
 // Volumetric clouds, one model for every sky, its parameters set by the weather.
 //
-// Volumetric clouds, one model for every sky. A kind of sky is a row of the model's parameters
-// (look/SkyLook.ts `cloudSkies`: the shell, the cloud type and its spread, the far fade; Weather.ts
-// WEATHER_PRESETS: the coverage and the density), and a change of weather moves every parameter
-// from one row to the next, so no sky has code of its own and any two blend. The framework is
-// tidewater's port of the Three.js Sky Pro clouds ("Partly cloudy"): the density's columns, the
-// march, the panorama, the shadow map and the view's accumulation.
+// A kind of sky is a row of the model's parameters (look/SkyLook.ts `cloudSkies`: the shell, the cloud
+// type and its spread, the far fade; Weather.ts WEATHER_PRESETS: the coverage and the density), and a
+// change of weather moves every parameter from one row to the next, so no sky has code of its own and
+// any two blend. The framework is tidewater's port of the Three.js Sky Pro clouds ("Partly cloudy"):
+// the density's columns, the march, the panorama, the shadow map and the view's accumulation.
 //   - density: a cloud shell; a procedural weather map sets where cloud may stand, the weather's
 //     coverage how much of it does (the weather plus the coverage less one, a column's surplus),
 //     and a 64^3 Perlin-Worley shape noise dilates the tops and erodes the margins, more strongly
@@ -186,79 +185,70 @@ type V4 = THREE.Node<'vec4'>;
 //     Ended there, the view's march at the cloudy noon horizon took about 4 % less GPU time (most
 //     rays close inside the deck first) and the frame moved one level at most
 //     (`debugFlags.cloudHazeEnd = false` marches the whole shell). The panorama keeps the whole
-//     shell: its clouds are fogged at one distance from the sea, and below the horizon read unfogged.
-// The view is ray marched in screen space, one pixel of every 4 x 4 block per frame, accumulated
-// with reprojection (camera motion and wind drift), clamped to this frame's neighbourhood and
-// upsampled bicubically. Beside the colour the view accumulates the cumulus's opacity-weighted
-// depth and, third, the cirrus's opacity as seen through the cumulus in front of it
-// (`sampleViewFog`), by the same reprojection and factors but unclamped: the dome fogs a low deck
-// at the depth and the layer's share of the opacity at the layer's distance (Sky.ts
-// `domeColour`). A trace's own depth is a sixteenth of the pixels at a
-// new jitter each frame, which read directly would move the fog over the deck from frame to frame,
-// and at rest would print the last trace's 4 x 4 blocks. A panorama of the upper sky serves
-// reflections, the environment and the sun's visibility; a shadow map holds the layer's transmittance along the key light, at the
-// weather's share of the layer's optical depth (`shadowDensity`, Weather.ts), read with a
-// cubic B-spline built from four bilinear taps (`shadow`), with fades toward lit by the distance
-// from the island's centre and by the view's angle from a chosen direction (inert until set);
-// a low light's map takes rays over the height of its disc (`shadowDisc`), as a sun takes
-// seconds to pass a cloud's edge: a single ray's edge is sharp, a grazing ray's depth along tens
-// of kilometres of shell closing it within a sliver of the deck's fringe, and the shadow slides
-// kilometres per degree; under a light whose whole disc is below the rays' floor
-// (SHADOW_SLOPE_FLOOR) one ray is left, held still; a light on the horizon casts none, the map
-// fading to lit as the light sets (`shadowShare`), or under a closed deck, on overcast's share, to the
-// deck's mean transmittance along the light (`deckShadowShare`): the haze under the deck, lit
-// along the sun the deck still hides, lifted the sky's light as the sun set;
-// the map's red channel is the whole disc, which the ground reads; its green channel is what the
-// air reads, the mean of the two rays nearest the disc's centre, since the whole disc leaves the
-// haze no shaft at 6 degrees, and under about 5 degrees the whole disc again (`shadowAirNarrow`,
-// SkyTrack.ts SHADOW_AIR_NARROW), since the sky's dome meters the air's light and the two rays alone
-// put half a stop per 0.02 degree back into the exposure looking toward the sun; with one ray the
-// channels are equal, so above 11 degrees the map holds what one ray cast; its blue channel is the
-// whole disc's direct beam alone, without the light the cloud scatters on through (`directShadow`),
-// which only the sea's glint reads: that light is diffuse and makes no mirror image of the sun;
-// the haze reads the green channel at each point's ground point along the same flat beam, with
-// its B-spline blur for sharpening (`shadowAlongBeam`).
-// This project keeps its own weather on top: a change of weather moves the whole sky's parameters
-// together, in time alone (Weather.ts), rain hangs in curtains under raining cloud, and a thin
-// layer of fibres lies high behind the clouds, lit from the atmosphere there (`streaksAt`).
-// Both drift downwind with the wind aloft, a multiple of the weather's surface wind veered to its
-// right (setDrift), while the cumulus' structure rises through them in place (`evolve`).
-// Everything returns vec4( in-scattered radiance, transmittance ).
+// shell: its clouds are fogged at one distance from the sea, and below the horizon read unfogged. The
+// view is ray marched in screen space, one pixel of every 4 x 4 block per frame, accumulated with
+// reprojection (camera motion and wind drift), clamped to this frame's neighbourhood and upsampled
+// bicubically. Beside the colour the view accumulates the cumulus's opacity-weighted depth and, third,
+// the cirrus's opacity as seen through the cumulus in front of it (`sampleViewFog`), by the same
+// reprojection and factors but unclamped: the dome fogs a low deck at the depth and the layer's share
+// of the opacity at the layer's distance (Sky.ts `domeColour`). A trace's own depth is a sixteenth of
+// the pixels at a new jitter each frame, which read directly would move the fog over the deck from
+// frame to frame, and at rest would print the last trace's 4 x 4 blocks. A panorama of the upper sky
+// serves reflections, the environment and the sun's visibility; a shadow map holds the layer's
+// transmittance along the key light, at the weather's share of the layer's optical depth
+// (`shadowDensity`, Weather.ts), read with a cubic B-spline built from four bilinear taps (`shadow`),
+// with fades toward lit by the distance from the island's centre and by the view's angle from a chosen
+// direction (inert until set); a low light's map takes rays over the height of its disc (`shadowDisc`),
+// as a sun takes seconds to pass a cloud's edge: a single ray's edge is sharp, a grazing ray's depth
+// along tens of kilometres of shell closing it within a sliver of the deck's fringe, and the shadow
+// slides kilometres per degree; under a light whose whole disc is below the rays' floor
+// (SHADOW_SLOPE_FLOOR) one ray is left, held still; a light on the horizon casts none, the map fading
+// to lit as the light sets (`shadowShare`), or under a closed deck, on overcast's share, to the deck's
+// mean transmittance along the light (`deckShadowShare`): the haze under the deck, lit along the sun
+// the deck still hides, lifted the sky's light as the sun set; the map's red channel is the whole disc,
+// which the ground reads; its green channel is what the air reads, the mean of the two rays nearest the
+// disc's centre, since the whole disc leaves the haze no shaft at 6 degrees, and under about 5 degrees
+// the whole disc again (`shadowAirNarrow`, SkyTrack.ts SHADOW_AIR_NARROW), since the sky's dome meters
+// the air's light and the two rays alone put half a stop per 0.02 degree back into the exposure looking
+// toward the sun; with one ray the channels are equal, so above 11 degrees the map holds what one ray
+// cast; its blue channel is the whole disc's direct beam alone, without the light the cloud scatters on
+// through (`directShadow`), which only the sea's glint reads: that light is diffuse and makes no mirror
+// image of the sun; the haze reads the green channel at each point's ground point along the same flat
+// beam, with its B-spline blur for sharpening (`shadowAlongBeam`). The clouds and the cirrus drift
+// downwind with the wind aloft, a multiple of the weather's surface wind veered to its right
+// (setDrift), while the cumulus' structure rises through them in place (`evolve`). Everything returns
+// vec4( in-scattered radiance, transmittance ).
 //
-// Rules: the view accumulates over frames, and a scene at rest (paused clock, still camera)
-// settles its clouds once and keeps them, so a paused frame is bit-identical. The march
-// assumes a camera below the cloud base: a free camera above the low deck sees it from 50 m
-// under its base, and the dome fogs it from that same height (`camY`). On high the view's resolution is a share of the display
-// (0.45 of its ratio up to 1.5: 1152x648 at 2K output, under half the render's linear size there,
-// and 1296x729 at 4K output), not of the render, so the
-// dynamic render scale does not soften the clouds again. 0.45 is the knee of a sweep against
-// 0.58: it differed from it no more than a finer view did, and 0.40 stepped up; the view's
-// march costs little where the island camera looks, much where the sky fills the frame. A new view size (a resized window; on the tiers below high,
-// whose view follows the render, a new render scale) swaps the view's textures under the same
-// kernels, which index by uniforms: a kernel built per size built its pipelines mid-play.
-// Lightning's light inside the
-// cloud stays out of the view's accumulated history, the bake and the panorama. The panorama and
-// the shadow map refresh in part each frame and whole on a jump and when a paused scene settles.
-// The view's traces, their range boxes and its history hold the radiance pre-exposed, times the
-// scale its kernels were dispatched at (PreExposure.ts `preExposure.scale`, held at half float's
-// largest) and VIEW_HEADROOM, so they keep the scene's range from noon to a moonless night. The
-// clouds update ahead of the frame's `beginFrame`, so a frame whose P changes draws the
-// clouds at the last one's: each history buffer keeps the scale it was written at
-// (`historyScale`), `sampleView` divides by the shown one's, and the next resolve takes the
-// reprojected history to its own scale by their ratio (a power of two: the bits of what lay in
-// range stay). A view kept at rest holds the scale it settled at: a new P settles it again, so a
-// paused frame takes the clouds at its own P, never at the 0 a jump starts P from.
-// Every explicit bake (the load's, a scene jump's, a seek's, a retune's: RenderStages.ts `bakeEnvironment`,
-// through Sky.reset) restarts the clouds as they stand before a fresh load's first frame (`restart`),
-// then sets their drift, evolution and axes to the scene clock, for the bake that follows.
-// Where the parts are: the model's constants and shared helpers in CloudModel.ts; the kernels (the
-// density, the march `makeMarch`, the panorama, the shadow map, the rain `rainAt`, the cirrus
-// `streaksAt`, the deck's mean) in CloudKernels.ts; the view's buffers, kernels and reads
-// (`sampleView`, `sampleViewFog`) in CloudView.ts; the shadow's reads in CloudShadow.ts.
+// Rules: the view accumulates over frames, and a scene at rest (paused clock, still camera) settles its
+// clouds once and keeps them, so a paused frame is bit-identical. The march assumes a camera below the
+// cloud base: a free camera above the low deck sees it from 50 m under its base, and the dome fogs it
+// from that same height (`camY`). On high the view's resolution is a share of the display (0.45 of its
+// ratio up to 1.5: 1152x648 at 2K output, under half the render's linear size there, and 1296x729 at 4K
+// output), not of the render, so the dynamic render scale does not soften the clouds again. 0.45 is the
+// knee of a sweep against 0.58: it differed from it no more than a finer view did, and 0.40 stepped up;
+// the view's march costs little where the island camera looks, much where the sky fills the frame. A
+// new view size (a resized window; on the tiers below high, whose view follows the render, a new render
+// scale) swaps the view's textures under the same kernels, which index by uniforms: a kernel built per
+// size built its pipelines mid-play. Lightning's light inside the cloud stays out of the view's
+// accumulated history, the bake and the panorama. The panorama and the shadow map refresh in part each
+// frame and whole on a jump and when a paused scene settles. The view's traces, their range boxes and
+// its history hold the radiance pre-exposed, times the scale its kernels were dispatched at
+// (PreExposure.ts `preExposure.scale`, held at half float's largest) and VIEW_HEADROOM, so they keep
+// the scene's range from noon to a moonless night. The clouds update ahead of the frame's `beginFrame`,
+// so a frame whose P changes draws the clouds at the last one's: each history buffer keeps the scale it
+// was written at (`historyScale`), `sampleView` divides by the shown one's, and the next resolve takes
+// the reprojected history to its own scale by their ratio (a power of two: the bits of what lay in
+// range stay). A view kept at rest holds the scale it settled at: a new P settles it again, so a paused
+// frame takes the clouds at its own P, never at the 0 a jump starts P from. Every explicit bake (the
+// load's, a scene jump's, a seek's, a retune's: RenderStages.ts `bakeEnvironment`, through Sky.reset)
+// restarts the clouds as they stand before a fresh load's first frame (`restart`), then sets their
+// drift, evolution and axes to the scene clock, for the bake that follows. The model's constants and
+// shared helpers are in CloudModel.ts, the kernels in CloudKernels.ts, the view's buffers, kernels and
+// reads in CloudView.ts, the shadow's reads in CloudShadow.ts.
 
 export class Clouds {
 
-	// Coverage and density over the island; they drive the lighting decisions for the deck.
+	// Over the island; they drive the lighting decisions for the deck.
 	readonly coverage = uniform( 0.28 );
 	readonly density = uniform( 1 );
 	// the share of the layer's optical depth its shadow map is cast with (the weather's)
@@ -271,14 +261,14 @@ export class Clouds {
 	// the share of the two centre rays in the channel the air reads, the rest the whole disc's
 	// (SkyTrack.ts SHADOW_AIR_NARROW)
 	readonly shadowAirNarrow = uniform( 0 );
-	// The weather's cloud type (0 a stratus, 1 a cumulus: STRATUS, CUMULUS) and how far the weather
-	// map's second channel moves it from place to place, either way (`typeAt`).
+	// The cloud type is 0 for a stratus, 1 for a cumulus (STRATUS, CUMULUS); its spread is how far the
+	// weather map's second channel moves it from place to place, either way (`typeAt`).
 	readonly cloudType = uniform( 1 );
 	readonly typeSpread = uniform( 0 );
 	// How far the cloud thins with distance, over FAR_FADE along the ray: 1 leaves none past its
 	// end, so a fair sky's heaps melt into the air before the horizon; 0 keeps a layer whole to it.
 	readonly farFade = uniform( 0 );
-	// The weather's rain (0 to 1), which the curtains under the cloud fall by (`rainAt`).
+	// 0 to 1; the curtains under the cloud fall by it (`rainAt`).
 	readonly rain = uniform( 0 );
 	// The level of the light a column passes down, over the slab's own transmission: 1 leaves the
 	// slab's; under a closed sky whose weather states the level its sky stands at (Weather.ts
@@ -290,7 +280,7 @@ export class Clouds {
 	readonly showers = uniform( 0 );
 	// Horizontal metres a drop drifts downwind per metre it falls.
 	readonly rainSlant = uniform( 0.4 );
-	// Strength of the rainbows in sunlit rain (0 to 1), set by the sky's rules for when they show.
+	// 0 to 1, set by the sky's rules for when the rainbows show in sunlit rain
 	readonly rainbow = uniform( 0 );
 	// How far the heaps of a broken sky may shower (0 to 1): none in fog, whose cover is a layer of
 	// mist and stratus rather than rain cells.
@@ -365,9 +355,8 @@ export class Clouds {
 	// by the atmosphere; favouring it keeps sunset clouds glowing instead of muddy.
 	readonly directGain = uniform( 1 );
 	readonly ambientGain = uniform( 1 );
-	// How far the cirrus's direct light (`streaksAt`) is desaturated toward its luminance: the
-	// haze's clear-day value when it was set (weather/HazeKeys.ts), not linked to it; the haze's has
-	// since been set higher, and the layer's keeps its own until it is set.
+	// How far the cirrus's direct light (`streaksAt`) is desaturated toward its luminance: a value of its
+	// own, not the haze's (weather/HazeKeys.ts).
 	readonly lightDesaturation = uniform( 0.26 );
 	// The cirrus's colours (`streaksAt`): the moon's direct light gain (SkyTrack.ts trackClouds) and
 	// the shaded side's desaturation.
@@ -427,23 +416,23 @@ export class Clouds {
 	// the weight in use, `forwardWeight` moved to `overcastWeight` by that share (SkyTrack.ts trackClouds).
 	readonly broadShare = uniform( 0 );
 	readonly weight = uniform( FORWARD_WEIGHT );
-	// The narrow lobe's mean cosine (`forwardLobe`), what the air under the deck reads.
+	// (`forwardLobe`), what the air under the deck reads
 	readonly lobe = uniform( FORWARD_LOBE );
 	// The lobe's colour over the column key's: the sun's colour above the tops over the colour the
 	// closed deck leaves the key (SkyTrack.ts trackClouds), white without overcast's share or a sun.
 	readonly lobeTint = uniform( new THREE.Color( 1, 1, 1 ) );
-	// The forward light on level ground at the key's height (Clouds.ts forwardLevel), set by Sky.ts
-	// trackClouds: the narrow lobe's (`narrowLevel`) and it and the spread light's (the lobe of mean
-	// cosine `overcastBroad`) by overcast's share (`forwardLevel`, the deck's level).
+	// The forward light on level ground at the key's height (CloudModel.ts `forwardLevel`), set by
+	// SkyTrack.ts trackClouds: the narrow lobe's (`narrowLevel`) and it and the spread light's (the lobe
+	// of mean cosine `overcastBroad`) by overcast's share (`forwardLevel`, the deck's level).
 	readonly forwardLevel = uniform( forwardLevel( 0.5, FORWARD_LOBE ) );
 	readonly narrowLevel = uniform( forwardLevel( 0.5, FORWARD_LOBE ) );
-	// The haze's medium, which the haze writes (VolumetricHaze.ts `prepareMedium`, through
-	// Pipeline.ts): where it closes, the low deck's view march ends (`makeMarch`).
+	// The haze writes it (VolumetricHaze.ts `prepareMedium`, through Pipeline.ts): where it closes, the
+	// low deck's view march ends (`makeMarch`).
 	readonly haze = new HazeMedium();
 	// The shell's mean height (km), where the clouds read the atmosphere's in-scatter table.
 	private readonly cloudHeightKm = uniform( ( SHELL_BOTTOM + SHELL_THICKNESS / 2 ) / 1000 );
 	readonly origin = uniform( new THREE.Vector3( 0, 15, 0 ) );
-	// The panorama; replaced when its size changes (setDome), so readers go through domeNode.
+	// Replaced when its size changes (setDome), so readers go through domeNode.
 	dome: THREE.StorageTexture;
 	// Where a change of the panorama's power of two takes its texels to the new one and back (a
 	// half-float texture cannot be read and written in one dispatch), at the panorama's size.
@@ -470,7 +459,7 @@ export class Clouds {
 	domeSize: { width: number; height: number; strideX: number; strideY: number } = { ...DOME_DEFAULTS };
 	private domeOrder = ditherOrder( DOME_DEFAULTS.strideX, DOME_DEFAULTS.strideY );
 	private readonly domeNode: THREE.TextureNode;
-	// Half a panorama texel in uv: the tent filter's tap offsets.
+	// half a panorama texel in uv: the tent filter's tap offsets
 	private readonly domeTexel = uniform( new THREE.Vector2( 0.5 / DOME_DEFAULTS.width, 0.5 / DOME_DEFAULTS.height ) );
 	march: CloudMarch = { ...MARCH_DEFAULTS };
 	private shadowRowsPerFrame = 1 / SHADOW_PHASES;
@@ -560,7 +549,6 @@ export class Clouds {
 	rainbowTable: THREE.DataTexture | null = null;
 	private frame = 0;
 	needsFull = true;
-	// View accumulation state.
 	private pingPong = 0;
 	private traces = 0;
 	private rebuild = 0;
@@ -589,11 +577,9 @@ export class Clouds {
 
 	}
 
-	/** Whether the weather is baked and the kernels of `update` are built (`init`). */
+	/** whether `init` has run (the weather baked, the kernels of `update` built) */
 	ready = false;
 
-	/** Loads the shape noise, bakes the weather and the cirrus's fibres, and builds the panorama and
-	 * shadow kernels. */
 	init( renderer: THREE.WebGPURenderer ): Promise<void> {
 
 		this.loading ??= loadCloudShape( renderer ).then( ( shape ) => this.build( renderer, shape ) );
@@ -629,7 +615,6 @@ export class Clouds {
 			const q = vec2( c ).div( WEATHER_RES ).toVar();
 			const mass = sat( weatherFbm( q, WEATHER_MASS ).sub( 0.5 ).mul( WEATHER_MASS[ 3 ] ).add( 0.5 ) );
 			const detail = weatherFbm( q, WEATHER_DETAIL ).mul( 2 ).sub( 1 ).mul( WEATHER_DETAIL[ 3 ] );
-			// the second channel: the large-scale field (WEATHER_LARGE)
 			textureStore( weather, c, vec4( sat( mass.add( detail ).add( WEATHER_COVERAGE - 0.5 ) ), sat( weatherFbm( q, WEATHER_LARGE ) ), 0, 1 ) );
 
 		} )().compute( WEATHER_RES * WEATHER_RES, [ 64 ] ).setName( 'Clouds.Weather' );
@@ -773,18 +758,18 @@ export class Clouds {
 	update( renderer: THREE.WebGPURenderer, camera: THREE.PerspectiveCamera | null, width: number, height: number, time: number ): void {
 
 		if ( ! this.ready ) return;
-		// debugFlags.cloudShadowRows = 4 restores the old rate (a quarter of the rows per frame).
+		// debugFlags.cloudShadowRows = n refreshes one row in n a frame instead of the tier's share.
 		const rowsFlag = debugFlags.cloudShadowRows;
 		const shadowRows = typeof rowsFlag === 'number' && Number.isFinite( rowsFlag ) && rowsFlag > 0 ? 1 / rowsFlag : this.shadowRowsPerFrame;
 		// Before the first frame there is no view yet, only the panorama for the first bake.
 		const position = camera ? camera.position : this.origin.value;
 		this.origin.value.copy( position );
-		// The march assumes a camera below the cloud base.
+		// the march assumes a camera below the cloud base (see `camY`)
 		this.camY.value = THREE.MathUtils.clamp( position.y, 1, this.shellBottom.value - 50 );
 		this.camXZ.value.set( position.x, position.z );
 		this.windN.value.copy( this.windAxis.value );
 		this.updateLightTaps();
-		// The light on the layer's tops and round its horizon, ahead of every reader.
+		// ahead of every reader
 		renderer.compute( this.columnKernel! );
 		// The deck's mean transmittance, which the shadow map's rows take while it fades under a deck.
 		if ( this.deckShadowShare.value > 0 && this.shadowShare.value < 1 ) {
@@ -816,7 +801,6 @@ export class Clouds {
 		this.refreshMaps( renderer, full, shadowRows, full || ( restore && ! rescale ) );
 
 		if ( ! camera ) return;
-		// ---- view
 		const [ w, h ] = this.viewDimensions( width, height );
 		if ( ! this.view || this.view.width !== w || this.view.height !== h ) buildView( this, w, h );
 		this.displayHeight.value = Math.max( 4, height );
@@ -856,11 +840,10 @@ export class Clouds {
 		const rescaled = this.settled && this.shownScale !== this.storeScale();
 		if ( resting && ( ! this.settled || full || rescaled ) ) {
 
-			// The scene has come to rest: settle the view once, from scratch, then keep it (or settle it
-			// again at a new P). Depending only on the scene and P, a paused frame is
-			// bit-identical. The panorama and the shadow map (camera-relative, refreshed a share per
-			// frame) are brought up to date with it, so a paused frame does not wait out their refresh
-			// cycles after a camera move.
+			// Settle the view once, from scratch, then keep it (or settle it again at a new P): it depends only
+			// on the scene and P, so a paused frame is bit-identical. The panorama and the shadow map
+			// (camera-relative, refreshed a share per frame) are brought up to date with it, so a paused frame
+			// does not wait out their refresh cycles after a camera move.
 			if ( ! full ) this.refreshMaps( renderer, true, 1 );
 			this.settle( renderer );
 
@@ -897,9 +880,8 @@ export class Clouds {
 
 	}
 
-	// Refresh the panorama and the cloud shadow map: whole, or this frame's share (one phase of the
-	// panorama's pattern, `shadowRows` of the shadow map's rows); `dome` refreshes the whole panorama
-	// alone.
+	// Whole, or this frame's share (one phase of the panorama's pattern, `shadowRows` of the shadow map's
+	// rows); `dome` refreshes the whole panorama alone.
 	private refreshMaps( renderer: THREE.WebGPURenderer, full: boolean, shadowRows: number, dome = full ): void {
 
 		const order = this.domeOrder;
@@ -920,14 +902,13 @@ export class Clouds {
 
 	}
 
-	// The scale the view's kernels write at now (`writeScale`).
 	private storeScale(): number {
 
 		return preExposure.scale.value * VIEW_HEADROOM * storePress.store.value;
 
 	}
 
-	// Trace one slot of every 4 x 4 block and resolve it into the history.
+	// One slot of every 4 x 4 block, resolved into the history.
 	private trace( renderer: THREE.WebGPURenderer, order: number ): void {
 
 		const view = this.view!;
@@ -960,8 +941,8 @@ export class Clouds {
 
 	}
 
-	// Rebuild the view and average SETTLE_CYCLES samples per pixel in one go, with the trace
-	// sequence restarted, so the result depends only on the scene.
+	// Averages SETTLE_CYCLES samples per pixel in one go, with the trace sequence restarted, so the result
+	// depends only on the scene.
 	private settle( renderer: THREE.WebGPURenderer ): void {
 
 		this.resetHistory();
@@ -987,7 +968,7 @@ export class Clouds {
 
 	}
 
-	// No camera motion between the traces of one frame.
+	// (between the traces of one frame)
 	private holdCamera(): void {
 
 		const C = this.cam, P = this.prev;
@@ -1023,7 +1004,7 @@ export class Clouds {
 
 	}
 
-	/** Restart the view accumulation, rebuilding it at full rate over the next frames. */
+	/** Rebuilds it at full rate over the next frames. */
 	resetHistory(): void {
 
 		this.rebuild = 0;
@@ -1033,8 +1014,7 @@ export class Clouds {
 
 	}
 
-	/** The next update recomputes the whole panorama and restarts the view, e.g. after a jump in
-	 * time or weather. */
+	/** For a jump in time or weather: the next update recomputes the whole panorama and restarts the view. */
 	invalidate(): void {
 
 		this.needsFull = true;
@@ -1042,10 +1022,8 @@ export class Clouds {
 
 	}
 
-	/** Back to the state before a fresh load's first frame (every explicit bake, through Sky.reset, which
-	 * then sets the wind's offset, the evolution and the axes to the scene clock): the wind's offset,
-	 * the evolution, the wind's axis and the viewer as constructed, no view history, the
-	 * frame count at zero and a whole refresh due. */
+	/** Back to the state before a fresh load's first frame, for every explicit bake, through Sky.reset
+	 * (which then sets the wind's offset, the evolution and the axes to the scene clock). */
 	restart(): void {
 
 		this.evolve.value = 0;
@@ -1167,7 +1145,6 @@ export class Clouds {
 
 	}
 
-	/** Direct-light visibility under the clouds at a world position. */
 	shadow( worldPosition: V3 ): F {
 
 		return shadow( this, worldPosition );
@@ -1205,8 +1182,8 @@ export class Clouds {
 	 * next update. */
 	setShell( bottom: number, thickness: number, lowShare: number ): void {
 
-		// (a shell is never thinner than SHELL_MIN: the march divides by its depth, and the tunes
-		// can set a base over its top)
+		// never thinner than SHELL_MIN: the march divides by its depth, and the tunes can set a base over its
+		// top
 		thickness = Math.max( thickness, SHELL_MIN );
 		this.shellBottom.value = bottom;
 		this.shellThickness.value = thickness;
@@ -1226,16 +1203,13 @@ export class Clouds {
 
 	}
 
-	/** The shape noise's rise at the scene clock `time` (s). */
+	/** `time`: the scene clock (s). */
 	setEvolution( time: number ): void {
 
 		this.evolve.value = ( time * 2.5 ) % EVOLVE_PERIOD;
 
 	}
 
-	/** Drift the clouds by the surface wind's integrated displacement (metres downwind; Wind.ts
-	 * `displacement`): a function of the wind's state alone, so a paused frame and a seek draw the
-	 * same sky. Set `windAxis` first: the cirrus's shift is kept in its frame. */
 	/** Each layer's sampling offset before wrapping, from the displacement setDrift was last given:
 	 * the layer moves by minus its change (the wind probe's W5 reads the drifts off these). The
 	 * streaks drift with the cumulus. */
@@ -1246,6 +1220,9 @@ export class Clouds {
 
 	}
 
+	/** Drift the clouds by the surface wind's integrated displacement (metres downwind; Wind.ts
+	 * `displacement`): a function of the wind's state alone, so a paused frame and a seek draw the
+	 * same sky. Set `windAxis` first: the cirrus's shift is kept in its frame. */
 	setDrift( displacement: THREE.Vector2 ): void {
 
 		this.displacement.copy( displacement );
@@ -1303,7 +1280,7 @@ export class Clouds {
 
 	}
 
-	// The view's size for a render of width x height pixels (see CloudViewScale).
+	// for a render of width x height pixels (see CloudViewScale)
 	private viewDimensions( width: number, height: number ): [ number, number ] {
 
 		const override = debugFlags.cloudViewScale;
@@ -1328,7 +1305,7 @@ export class Clouds {
 
 	}
 
-	/** The display the view's budget refers to (CSS pixels and the canvas's pixel ratio). */
+	/** The display the view's budget refers to: CSS pixels and the canvas's pixel ratio. */
 	setDisplay( width: number, height: number, ratio: number ): void {
 
 		this.display.width = width;
@@ -1378,7 +1355,7 @@ export class Clouds {
 
 	}
 
-	/** The march's step caps and taps (CloudMarch); a change rebuilds the kernels once. */
+	/** A change rebuilds the kernels once. */
 	setMarch( march: Partial<CloudMarch> ): void {
 
 		const next = { ...this.march, ...march };
@@ -1402,9 +1379,8 @@ export class Clouds {
 
 	}
 
-	/** Compile the panorama, shadow and view kernels ahead of their first use. The view's kernels
-	 * are built here at the drawing buffer's size if no frame has built them yet: they keep across
-	 * sizes (`buildView`). */
+	/** Ahead of the kernels' first use. The view's are built here at the drawing buffer's size if no frame
+	 * has built them yet: they keep across sizes (`buildView`). */
 	async warm( renderer: THREE.WebGPURenderer ): Promise<void> {
 
 		await this.init( renderer );

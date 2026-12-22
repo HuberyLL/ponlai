@@ -25,8 +25,9 @@
 // worker never imports it (the pin would hash itself).
 import { isWorldSize, type WorldSize } from './IslandShape.ts';
 
-/** The generator's version, and the hash of its sources this version was recorded at (see the header). */
-export const WORLD_GENERATOR = { version: 28, sources: '7aee54463416140a3ced09cd33ca7490' } as const;
+/** The generator's version, which a save records, and the hash of its sources this version was
+ * recorded at (see the header). */
+export const WORLD_GENERATOR = { version: 28, sources: 'c314dcdb55ac7d71f9b2ccc39905f1b5' } as const;
 
 /** The longest seed text (UTF-16 code units). */
 export const SEED_LENGTH = 64;

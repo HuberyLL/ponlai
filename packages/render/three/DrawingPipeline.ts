@@ -3,38 +3,35 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 
 // Draws left out of a view before three lists them, by a test of their own for the view's camera.
 //
-// Draws left out of a view before three lists them: a geometry may carry a test (`cullDrawsOf`)
-// that tells, for the camera about to draw, whether a draw over it can show anything; a draw it
-// says cannot is culled as if outside the frustum. The plants' level draws (vegetation/
-// PlantInstances.ts) are culled on the GPU, but each still costs three its listing, its bindings
-// and its indirect draw while its band of distance holds none of its plants, as most of a kind's
-// levels do in a given view: the island's plants are a few hundred draws a frame across the
-// prepass, the opaque pass and the sun's map.
+// A geometry may carry a test (`cullDrawsOf`); a draw it says cannot show anything for the camera about
+// to draw is culled as if outside the frustum. The plants' level draws (vegetation/PlantInstances.ts)
+// are culled on the GPU, but each still costs three its listing, its bindings and its indirect draw
+// while its band of distance holds none of its plants, as most of a kind's levels do in a given view:
+// the island's plants are a few hundred draws a frame across the prepass, the opaque pass and the sun's
+// map.
 //
-// three r187's drawing pipeline (`Renderer.drawingPipeline`, a public but experimental member)
-// decides which objects of a scene are listed and offers `isCulled( object, camera )` as the hook
-// for other strategies; it is called for every mesh of every render, with the render's camera,
-// before the object's `onBeforeRender`. The test is keyed by the geometry, so a copy drawn over the
-// same geometry (a depth copy) is culled with its mesh.
+// three r187's `Renderer.drawingPipeline` (a public but experimental member) decides which objects of a
+// scene are listed and offers `isCulled( object, camera )` as the hook for other strategies; it is
+// called for every mesh of every render, with the render's camera, before the object's
+// `onBeforeRender`. The test is keyed by the geometry, so a copy drawn over the same geometry (a depth
+// copy) is culled with its mesh.
 //
 // Rules:
-// - A test says a draw cannot show anything only where the draw's own culling would draw no
-//   instance for that camera, so the image is the one without it, to the byte.
+// - A test says a draw cannot show anything only where the draw's own culling would draw no instance
+//   for that camera, so the image is the one without it, to the byte.
 // - A draw is built before the frame needs it whatever its test: the frame graph's compiles
-//   (post/graph/Compile.ts) list every draw (`compilingEveryDraw`), and an object is listed the
-//   first time a camera draws its scene, so a draw those compiles do not reach has its pipeline
-//   from its scene's first render on, as without the test, where a level first left out would build
-//   its pipeline mid-play, the moment the camera reached it.
-// - `debugFlags.drawCull = false` lists every draw again, read every render: --toggle
-//   "s.flags.drawCull = on" times it.
+//   (post/graph/Compile.ts) list every draw (`compilingEveryDraw`), and an object is listed the first
+//   time a camera draws its scene, so a draw those compiles do not reach has its pipeline from its
+//   scene's first render on. A level first left out would build its pipeline mid-play, the moment the
+//   camera reached it.
+// - `debugFlags.drawCull = false` lists every draw again, read every render: --toggle "s.flags.drawCull
+//   = on" times it.
 
 /** Whether a draw over the geometry can show anything for `camera`. */
 export type DrawTest = ( camera: THREE.Camera ) => boolean;
 
 const tests = new WeakMap<THREE.BufferGeometry, DrawTest>();
 
-/** Culls the draws over `geometry` (a mesh's and its copies') for each camera `test` says they
- * cannot show anything for. */
 export function cullDrawsOf( geometry: THREE.BufferGeometry, test: DrawTest ): void {
 
 	tests.set( geometry, test );
@@ -43,7 +40,6 @@ export function cullDrawsOf( geometry: THREE.BufferGeometry, test: DrawTest ): v
 
 class TestedDrawingPipeline extends THREE.StandardDrawingPipeline {
 
-	// off while the frame graph compiles every draw
 	compiling = 0;
 	// the cameras each tested object has been listed for
 	private readonly listed = new WeakMap<THREE.Object3D, WeakSet<THREE.Camera>>();
@@ -71,14 +67,12 @@ class TestedDrawingPipeline extends THREE.StandardDrawingPipeline {
 
 }
 
-/** Gives the renderer the drawing pipeline that runs the draws' tests (see the header). */
 export function installDrawTests( renderer: THREE.WebGPURenderer ): void {
 
 	renderer.drawingPipeline = new TestedDrawingPipeline();
 
 }
 
-/** Runs `compile` with every draw listed whatever its test. */
 export function compilingEveryDraw<T>( renderer: THREE.WebGPURenderer, compile: () => T ): T {
 
 	const pipeline = renderer.drawingPipeline as TestedDrawingPipeline;

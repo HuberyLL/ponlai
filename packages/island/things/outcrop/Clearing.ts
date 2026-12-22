@@ -16,14 +16,12 @@ export const CLEARING = { bare: 0.08, worn: [ 0.3, 0.7 ] as const, keep: 0.55, s
 // the rays a stone's foot's outline is measured along
 const OUTLINE = 24;
 
-/** How the meadow grows round the stones: the share of the grass kept at a point and its
- * height's factor, both 1 away from every stone. */
+/** The share of the grass kept at a point and its height's factor, both 1 away from every stone. */
 export interface GrassClearing {
 	keep( x: number, z: number ): number;
 	height( x: number, z: number ): number;
 }
 
-/** The clearing round `outcrops`' stones. */
 export function outcropClearing( outcrops: readonly Outcrop[] ): GrassClearing {
 
 	const C = CLEARING, cell = 4, rays = OUTLINE;

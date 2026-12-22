@@ -17,24 +17,23 @@ import { MAX_ANISOTROPY, SLOPE_ENTRIES, fillSlopeEntries, slopeTable, type Casca
 
 // The multi-cascade FFT ocean on WebGPU compute: four cascades of a local sea and a swell.
 //
-// Multi-cascade FFT ocean (Tessendorf) on WebGPU compute, after tidewater's OceanFFT (4811ba4): four
-// cascades of non-integer size ratios, so the sum never shows a repeat, each holding the waves of
-// its own band of wavenumbers (from 6 fundamentals of the next larger tile to 6 of its own next). Two
-// wave systems are summed into one spectrum, as tidewater's `local` and `swell`: the local wind sea
-// (JONSWAP, the weather's wind and a sea state's fetch) and a distant swell of its own wind and
-// fetch (OceanSpectrum.ts). A kernel sums the spectrum into each cascade's amplitudes whenever the sea
-// state changes (tidewater's init kernel; the random phases are drawn once, in JS); every frame one
-// kernel evolves all cascades in time, then a Stockham radix-2 inverse FFT runs as one row and one
-// column dispatch over all cascades at once, and one more kernel writes every cascade's layer of the
-// array textures the water samples (one texture per field, a layer per cascade: the water's fragment
-// stage binds two textures for the FFT, not one per cascade and field).
+// After Tessendorf and tidewater's OceanFFT (4811ba4). The cascades' sizes stand in non-integer ratios,
+// so the sum never shows a repeat, each holding the waves of its own band of wavenumbers (from 6
+// fundamentals of the next larger tile to 6 of its own next). Two wave systems are summed into one
+// spectrum, as tidewater's `local` and `swell`: the local wind sea (JONSWAP, the weather's wind and a
+// sea state's fetch) and a distant swell of its own wind and fetch (OceanSpectrum.ts). A kernel sums
+// the spectrum into each cascade's amplitudes whenever the sea state changes (tidewater's init kernel;
+// the random phases are drawn once, in JS); every frame one kernel evolves all cascades in time, then a
+// Stockham radix-2 inverse FFT runs as one row and one column dispatch over all cascades at once, and
+// one more kernel writes every cascade's layer of the array textures the water samples (one texture per
+// field, a layer per cascade: the water's fragment stage binds two textures for the FFT, not one per
+// cascade and field).
 //
-// Each FFT dispatch runs one workgroup per row (or column) through its 8 stages in workgroup
-// memory, with the index maths, twiddles and butterfly order of one dispatch per stage, so the
-// fields are bit for bit the same; only the trips through global memory between the stages go.
-// debugFlags.fftShared = false runs the earlier 16 per-stage dispatches into the same buffers, to
-// A/B the two in one page. Unlike most debug flags, an unset fftShared reads as the new path: this
-// optimisation ships on, and only an explicit false selects the old kernels.
+// Each FFT dispatch runs one workgroup per row (or column) through its 8 stages in workgroup memory,
+// with the index maths, twiddles and butterfly order of one dispatch per stage, so the fields are bit
+// for bit the same; only the trips through global memory between the stages go. debugFlags.fftShared =
+// false (and only false, unlike most debug flags) runs 16 per-stage dispatches into the same buffers
+// instead, to A/B the two in one page.
 //
 // Packed complex fields (two real fields per complex IFFT, as in tidewater):
 //   c0 = Dx + i Dz          c1 = Dy + i dDx/dz
@@ -107,9 +106,8 @@ export const CASCADE_OMEGA = [ 1.3, 2, 4, 6.4 ] as const;
 // a cascade's band starts this many fundamentals of its own tile above the next larger one's
 const BAND_FUNDAMENTALS = 6;
 
-/** The cascades' bands as the spectrum fills them, for the slope table (UnresolvedSlopes.ts): the
- * coarser cascades' rings, the finest one's square of modes; `amplitude2` the spectrum's amplitude
- * squared, `fineScale` the finest cascade's. */
+/** For the slope table (UnresolvedSlopes.ts): the coarser cascades' rings, the finest one's square of
+ * modes; `amplitude2` the spectrum's amplitude squared, `fineScale` the finest cascade's. */
 export function cascadeBands( sizes: readonly number[], amplitude2: number, fineScale: number ): CascadeBand[] {
 
 	const C = sizes.length, fundamental = ( c: number ) => 2 * Math.PI / sizes[ c ];
@@ -120,11 +118,9 @@ export function cascadeBands( sizes: readonly number[], amplitude2: number, fine
 	} ) );
 
 }
-/** How Cox and Munk's mean square slope at `windSpeed` is held (see the note at the top): the finest
- * cascade's amplitude scale, the table of what the reads lose, the slope the cascades and the near
- * ripples hold, and the rest, which no read holds (the share held below every pixel and what the
- * spectrum falls short of). `held + residual` is the budget unless the cascades alone hold more. The
- * split is the waves' at height 1; `amplitude2`, the height squared, scales what it splits. */
+/** How Cox and Munk's mean square slope at `windSpeed` is held (see the note at the top). `held +
+ * residual` is the budget unless the cascades alone hold more. The split is the waves' at height 1;
+ * `amplitude2`, the height squared, scales what it splits. */
 export function slopeBudget( systems: WaveSpectrumSettings[], depth: number, sizes: readonly number[], amplitude2: number, windSpeed: number, share: number ) {
 
 	const C = sizes.length, fundamental = ( c: number ) => 2 * Math.PI / sizes[ c ];
@@ -145,7 +141,7 @@ export function slopeBudget( systems: WaveSpectrumSettings[], depth: number, siz
 // times smaller, turned by an angle (radians) and weighted. Their slope counts in the finest
 // cascade's budget (see the note at the top).
 export const NEAR_RIPPLES = [ { scale: 7.3, angle: 0.63, weight: 0.55 }, { scale: 3.1, angle: 2.14, weight: 0.35 } ] as const;
-// The footprints (m) over which the near ripples fade in, from none to all: smoothstep( from, to, F ).
+// the footprints (m) over which they fade in, from none to all: smoothstep( from, to, F )
 export const NEAR_RIPPLE_FADE = { from: 0.04, to: 0.01 } as const;
 
 // A wave system's energy at wavenumber k (OceanSpectrum.ts createWaveSpectrum on the GPU, as
@@ -200,7 +196,7 @@ function gaussianPairs( seed: number, count: number ): Float32Array {
 
 }
 
-// The local wind sea's system and the shared settings (tidewater's `local` WaveSystem).
+// tidewater's `local` WaveSystem and the shared settings
 export interface OceanParams {
 	windSpeed: number; // m/s
 	windDirection: number; // Fourier heading in degrees; the positive IFFT travels oppositely
@@ -226,20 +222,19 @@ export class OceanFFT {
 	readonly swellHeading: number;
 	spectrumRevision = 0;
 	readonly cascades: number;
-	// the fields, one array texture each with a layer per cascade (see the note at the top)
+	// one array texture each, a layer per cascade (see the note at the top)
 	readonly displacement: THREE.Texture;
 	readonly derivatives: THREE.Texture;
 	readonly velocity: THREE.Texture;
 
 	private time = uniform( 0 );
-	/** The horizontal displacement's scale (artistic choppiness), which the velocity leaves out. */
+	/** the horizontal displacement's scale (artistic choppiness), which the velocity leaves out */
 	readonly chop = uniform( 0.85 );
-	/** The whitecaps' threshold on the surface's compression (tidewater's foamBias), the sea state's. */
+	/** the whitecaps' threshold on the surface's compression (tidewater's foamBias), the sea state's */
 	readonly foamBias = uniform( 0.5 );
 	private depthU = uniform( 8 );
 	private amplitudeU = uniform( 1 );
-	/** The finest cascade's amplitude against the spectrum's, so that the surface holds Cox and Munk's
-	 * slope (see the note at the top). */
+	/** against the spectrum's amplitude (see the note at the top) */
 	readonly fineScale = uniform( 1 );
 	/** The slope variance the water's filtered reads of the cascades leave out, by the footprint
 	 * (UnresolvedSlopes.ts `fillSlopeEntries`): [ row ][ delta ][ along, across ], the four cascades
@@ -248,13 +243,12 @@ export class OceanFFT {
 	/** ( the finest cascade's slope variance, the slope of Cox and Munk's no read holds (`slopeBudget`),
 	 * 0, 0 ), both axes. */
 	readonly slopeTotals = uniform( new THREE.Vector4() );
-	/** The share of Cox and Munk's slope held below every pixel (see the note at the top); set through
-	 * `setSubPixelShare`. */
+	/** (see the note at the top); set through `setSubPixelShare` */
 	private subPixelShare: number;
 	/** The derivatives' sampler's most anisotropic reads, whose rule the table models. */
 	readonly anisotropy: typeof MAX_ANISOTROPY;
-	// the two wave systems' terms (OceanSpectrum.ts waveSystemTerms): ( alpha, peak omega, heading,
-	// spread ) and ( concentration, gamma, squared fade, 0 )
+	// the two wave systems' terms (OceanSpectrum.ts waveSystemTerms): ( alpha, peak omega, heading, spread
+	// ) and ( concentration, gamma, squared fade, 0 )
 	private systems = [ 0, 1 ].map( () => ( { a: uniform( new THREE.Vector4() ), b: uniform( new THREE.Vector4() ) } ) );
 	private h0Attr: THREE.StorageBufferAttribute;
 	private gaussAttr: THREE.StorageBufferAttribute;
@@ -267,8 +261,8 @@ export class OceanFFT {
 	// the kernels of a frame, one array each so that three keeps one compute group for each
 	private passes: { shared: THREE.ComputeNode[]; perStage: THREE.ComputeNode[] };
 
-	// Defaults: tidewater's `local` and `swell` wave systems (its Breezy sea state; main.ts passes the
-	// weather's wind and its sea state).
+	// Defaults: tidewater's `local` and `swell` wave systems (its Breezy sea state; RenderStages.ts passes
+	// the weather's wind and its sea state).
 	constructor( renderer: THREE.WebGPURenderer, {
 		sizes = CASCADE_SIZES,
 		windSpeed,
@@ -300,7 +294,6 @@ export class OceanFFT {
 		const N = FFT_N, NN = N * N, C = sizes.length, count = NN * C;
 		this.h0Attr = new THREE.StorageBufferAttribute( new Float32Array( count * 4 ), 4 );
 		const h0 = storage( this.h0Attr, 'vec4', count ).toReadOnly();
-		// the random phases: a Gaussian pair per mode, drawn once
 		this.gaussAttr = new THREE.StorageBufferAttribute( gaussianPairs( seed, count ), 2 );
 		// ping-pong: A holds ( c0, c1 ), B holds ( c2, c3 ), C holds ( c4, c5 )
 		const buf = [ 0, 1 ].map( () => ( {
@@ -351,7 +344,7 @@ export class OceanFFT {
 
 		}
 
-		// 1. h( k, t ) and its displacement, derivative and velocity fields, packed into 6 complex numbers
+		// 1. h( k, t ) and its fields, packed into 6 complex numbers
 		{
 
 			const out = rw( 0 );
@@ -478,8 +471,8 @@ export class OceanFFT {
 				}
 
 			} )().computeKernel( [ N ] );
-			// One workgroup per line of every cascade. A dispatch size rather than a thread count:
-			// a count adds a bounds check that returns early, which the barriers must not follow.
+			// One workgroup per line of every cascade: a dispatch size, not a thread count (see the note at the
+			// top).
 			const passes = [ line( true, rw( 0 ), rw( 1 ) ), line( false, rw( 1 ), rw( 0 ) ) ];
 			for ( const pass of passes ) pass.dispatchSize = [ C * N, 1, 1 ];
 			this.sharedKernels.push( this.kernels[ 0 ], ...passes );
@@ -610,7 +603,6 @@ export class OceanFFT {
 
 	}
 
-	/** Takes `params` and `swell` as they are now; the spectrum is rebuilt in the next update. */
 	rebuildSpectrum(): void {
 
 		const { windSpeed, windDirection, fetch, spread, swell, peakEnhancement, shortWavesFade, depth } = this.params;
@@ -620,8 +612,7 @@ export class OceanFFT {
 			{ scale: S.scale, windSpeed: S.windSpeed, windDirection: this.swellDirection,
 				fetch: S.fetch, spread: S.spread, swell: S.swell, peakEnhancement: S.peakEnhancement, shortWavesFade: S.shortWavesFade },
 		];
-		// The finest cascade's share of Cox and Munk's slope, what the water's reads leave out by the
-		// footprint, and what no read holds (see the note at the top).
+		// (see the note at the top)
 		const sizes = this.sizes, C = sizes.length;
 		const { fineScale, table, residual } = slopeBudget( systems, depth, sizes, this.params.amplitude ** 2, windSpeed, this.subPixelShare );
 		this.fineScale.value = fineScale;
@@ -641,8 +632,7 @@ export class OceanFFT {
 
 	}
 
-	/** Compiles the frame's kernels ahead of the first `update`, which would build each with a call that
-	 * blocks. */
+	/** Ahead of the first `update`, which would build each kernel with a call that blocks. */
 	async warm(): Promise<void> {
 
 		await this.renderer.compileComputeAsync( [ this.spectrumKernel, ...( debugFlags.fftShared === false ? this.passes.perStage : this.passes.shared ) ] );
@@ -660,7 +650,6 @@ export class OceanFFT {
 			this.spectrumDirty = false;
 
 		}
-		// One compute pass a frame: the evolution, the transform, the fields and their mip chains.
 		r.compute( debugFlags.fftShared === false ? this.passes.perStage : this.passes.shared );
 
 	}

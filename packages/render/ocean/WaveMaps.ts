@@ -22,9 +22,8 @@ import type { FrameGraph } from '../post/graph/FrameGraph.ts';
 
 // What the light under the water needs from the sea's surface: the wave maps and the caustics.
 //
-// What the light under the water needs from the sea's surface, baked once a frame into one array
-// target, on the frame graph ahead of the scene passes (`waveMapsPass`), after the sea's cascades
-// (computed in the tick): the wave maps and the caustics.
+// Baked once a frame into one array target, on the frame graph ahead of the scene passes
+// (`waveMapsPass`), after the sea's cascades (computed in the tick).
 //
 // The wave maps (tidewater's UnderwaterLighting bake, 4811ba4): what the light under the water needs
 // at a point depends on its xz alone (the long waves' height and slope, the mean level), so it is
@@ -96,8 +95,7 @@ type V3 = THREE.Node<'vec3'>;
 
 const ETA = 1 / 1.333;
 
-// the shared target's size, and its mip levels: the caustics' lookup blurs through three below the
-// base (the wave maps read level 0 only)
+// the caustics' lookup blurs through three mip levels below the base (the wave maps read level 0 only)
 const RES = WAVE_RES;
 const MIPS = 4;
 
@@ -109,7 +107,7 @@ const CAUSTICS_LAYER = WAVE_EXTENTS.length;
 const SLOPES_LAYER = CAUSTICS_LAYER + 1;
 const SWIMMER_LAYER = SLOPES_LAYER + 1;
 const LAYERS = SWIMMER_LAYER + 1;
-// the far wave map, whose extent the caustics' slopes are baked over
+// its extent is the one the caustics' slopes are baked over
 const FAR = WAVE_EXTENTS.length - 1;
 const FAR_TEXEL = WAVE_EXTENTS[ FAR ] / RES;
 // Above this height over the sea level no water reaches (m): the lookups return a level sea there.
@@ -121,13 +119,11 @@ const WAVE_REACH = 2.5;
 // ground, a pale band under the water with a hard edge.
 const DRY_TROUGH = { depth: 10, rise: 0.4 };
 
-// whether a point (in a map's texels) is at least half a texel inside it
 const inside = ( st: V2 ) => st.x.greaterThan( 0.5 ).and( st.y.greaterThan( 0.5 ) ).and( st.x.lessThan( RES - 0.5 ) ).and( st.y.lessThan( RES - 0.5 ) );
 
 /** What the wave maps' bake reads (WaveMaps.attachWaves). */
 type WaveMapInputs = WaveDampingInputs & { detail: SeaDetail };
 
-/** The cascades the caustics refract the sun through. */
 type CausticCascades = Pick<OceanFFT, 'cascades' | 'sizes' | 'derivatives'>;
 
 interface LayerOptions { grid: number; depths: [ number, number ]; channel: 0 | 2; slopeLevel: number; margin: number }
@@ -253,9 +249,8 @@ class CausticLayer {
 	}
 
 	// The layer's light factor at a depth, from its two planes there ( `fetch` ), for waves of `slope`
-	// times the slopes it was drawn from: between its planes at the depth they focus at, and, read
-	// above the shallow one because of the slope, toward 1 (there the light's gathering goes with the
-	// slope times the depth).
+	// times the slopes it was drawn from. Read above the shallow plane because of the slope, it goes
+	// toward 1 (there the light's gathering goes with the slope times the depth).
 	blend( planes: V2, depth: F, slope: F ): F {
 
 		const [ shallow, deep ] = this.depths;
@@ -285,14 +280,12 @@ export class WaveMaps {
 	readonly target: THREE.RenderTarget;
 	readonly swimmerLayer = SWIMMER_LAYER;
 
-	// the wave maps: each one's world origin (its texel ( 0, 0 )'s corner) and its bake, once attached
+	// each map's world origin (its texel ( 0, 0 )'s corner)
 	private readonly origins = WAVE_EXTENTS.map( () => uniform( new THREE.Vector2() ) );
 	private readonly wavesReady = uniform( 0 );
 	private bakes: { quad: THREE.QuadMesh; layer: number }[] = [];
 	private damping: WaveDampingInputs | null = null;
-	// the caustics: their splats (which refract the key's direction, shared.sunDir) and whether
-	// they are drawn
-	/** The caustics' splats, drawn into their layer through `splatCamera`. */
+	/** drawn through `splatCamera` */
 	readonly splats = new THREE.Scene();
 	readonly splatCamera = new THREE.OrthographicCamera( - 1, 1, 1, - 1, 0, 1 );
 	private readonly fine: CausticLayer;
@@ -303,7 +296,7 @@ export class WaveMaps {
 	// direction ), and what this frame's would be: the same inputs draw the same layer
 	private readonly drawnFrom = [ NaN, NaN, NaN, NaN, NaN ];
 	private readonly drawFrom = [ 0, 0, 0, 0, 0 ];
-	// the mip chains' kernels, by layer
+	// by layer
 	private readonly mips: Map<number, THREE.ComputeNode[]>;
 
 	constructor( renderer: THREE.WebGPURenderer, fft: CausticCascades ) {
@@ -351,7 +344,6 @@ export class WaveMaps {
 		const { fft, shared } = this.damping;
 		const { weights, seaDepth } = waveDamping( this.damping, xz );
 		const h = max( seaDepth, 0.3 ).toVar();
-		// the height over the bed, from the depth under the still surface
 		const a = h.sub( shared.waterLevel.sub( y ) ).clamp( 0, h ).toVar();
 		const w = [ weights.x, weights.y, weights.z, weights.w ];
 		const flow: { excursion: V2; velocity: V2; omega: F }[] = [];
@@ -381,16 +373,14 @@ export class WaveMaps {
 
 	}
 
-	/** Compiles the splats' draws for their layer ahead of their first frame: while the key gives no
-	 * light that frame comes only with the dawn. */
+	/** Ahead of the splats' first frame: while the key gives no light that frame comes only with the dawn. */
 	warm(): Promise<void> {
 
 		return compileInto( this.renderer, this.splats, this.splatCamera, this.target );
 
 	}
 
-	/** Compiles the wave maps' bakes and the layers' mip chains ahead of their first frame, once the
-	 * waves are attached (`attachWaves`). */
+	/** Ahead of the bakes' first frame, once the waves are attached (`attachWaves`). */
 	async warmBakes(): Promise<void> {
 
 		await Promise.all( [
@@ -400,8 +390,7 @@ export class WaveMaps {
 
 	}
 
-	/** Bakes the wave maps from now on (the world's fields and the shore waves exist): until then
-	 * the lookups read a level sea. */
+	/** Once the world's fields and the shore waves exist: until then the lookups read a level sea. */
 	attachWaves( inputs: WaveMapInputs ): void {
 
 		const { fft } = inputs;
@@ -412,9 +401,7 @@ export class WaveMaps {
 			// the world xz at this texel's centre (screen row 0 is texture row 0)
 			const xz = screenCoordinate.xy.mul( texel ).add( origin ).toVar();
 			const { weights, seaDepth } = waveDamping( inputs, xz );
-			// the deepest water within a texel of this one: the lookups interpolate between texels, so a
-			// texel lowered as dry land while a neighbour is water would pull the level under the water
-			// between them, and the shallows there were lit as dry ground (DRY_TROUGH)
+			// the deepest water within a texel of this one (DRY_TROUGH)
 			const fieldUV = ( p: V2 ) => p.sub( inputs.shared.shoreXform.xy ).mul( inputs.shared.shoreXform.zw );
 			let wettest: F = seaDepth;
 			for ( const [ i, j ] of [ [ - 1, - 1 ], [ 0, - 1 ], [ 1, - 1 ], [ - 1, 0 ], [ 1, 0 ], [ - 1, 1 ], [ 0, 1 ], [ 1, 1 ] ] ) {
@@ -443,8 +430,7 @@ export class WaveMaps {
 
 				}
 				const shore = inputs.shoreWaves.surfaceAt( xz, shared.time ).toVar();
-				// waves only over water: none over dry land, and a deep trough where the land round the
-				// texel is dry too, so nothing above it counts as under the water
+				// none over dry land, and the trough where the land round the texel is dry too
 				const height = h.add( shore.x ).mul( smoothstep( 0, 1, seaDepth ) ).sub( smoothstep( 0, - DRY_TROUGH.rise, wettest ).mul( DRY_TROUGH.depth ) );
 				return vec4( height, slope.add( shore.yz ), mean.mul( smoothstep( 0, 3, seaDepth ) ) );
 
@@ -453,7 +439,7 @@ export class WaveMaps {
 
 		} );
 
-		// the slopes the caustics are drawn by, over the far map's extent (see the note at the top)
+		// (see the note at the top)
 		const xz = screenCoordinate.xy.mul( FAR_TEXEL ).add( this.origins[ FAR ] ).toVar();
 		const { weights } = waveDamping( inputs, xz );
 		const slopes = new THREE.NodeMaterial();
@@ -463,9 +449,8 @@ export class WaveMaps {
 
 	}
 
-	/** This frame's state, set in the tick (no rendering): the maps' origins round the camera,
-	 * whether the key lights the caustics (`lit`: the sun, not the moon, and giving light) and what
-	 * they would be drawn from (the splats read the key's direction from shared.sunDir). */
+	/** This frame's state, set in the tick (no rendering). `lit`: the key is the sun, not the moon, and
+	 * gives light. */
 	prepare( camera: THREE.Camera, keyDir: THREE.Vector3, lit: boolean, time: number, spectrumRevision: number ): void {
 
 		// the maps' origins, snapped to whole texels so their texel centres stay put in the world
@@ -481,8 +466,8 @@ export class WaveMaps {
 
 	}
 
-	/** The bake (the graph's pass, `waveMapsPass`): the wave maps, then the caustics while lit and
-	 * when their inputs changed, with the mip chain after them (only the caustics read it). */
+	/** The bake (the graph's pass, `waveMapsPass`): the caustics only while lit and when their inputs
+	 * changed, with the mip chain after them (only the caustics read it). */
 	render(): void {
 
 		const r = this.renderer;
@@ -518,8 +503,7 @@ export class WaveMaps {
 
 	}
 
-	/** Makes the mip chain of one of the layers that have one: the caustics' or the swimmers'
-	 * shadows' (`swimmerLayer`), after its draw. */
+	/** `layer`: the caustics' or the swimmers' shadows' (`swimmerLayer`), after its draw. */
 	makeMips( layer: number ): void {
 
 		const kernels = this.mips.get( layer );
@@ -563,7 +547,6 @@ export class WaveMaps {
 		const caustic = float( 1 ).toVar();
 		If( k.greaterThan( 0 ), () => {
 
-			// the light reaching this point entered the water up-sun along the refracted sun ray
 			const Ls = refract( shared.sunDir.negate(), normalize( vec3( slope.x.negate(), 1, slope.y.negate() ) ), ETA );
 			const path = depth.div( max( Ls.y.negate(), 0.15 ) ).toVar();
 			const entry = P.xz.sub( Ls.xz.mul( path ) ).toVar();
@@ -604,8 +587,7 @@ export class WaveMaps {
 
 }
 
-/** The wave maps' bake on the frame graph, ahead of the scene passes that read them (the
- * terrain, the floor and the fish under the water). */
+/** Ahead of the scene passes that read them (the terrain, the floor and the fish under the water). */
 export function waveMapsPass<Frame>( g: FrameGraph<Frame>, maps: () => WaveMaps | null ): void {
 
 	g.addPass( 'waveMaps', 'callback', () => ( {

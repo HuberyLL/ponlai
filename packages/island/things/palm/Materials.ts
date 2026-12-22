@@ -12,29 +12,20 @@ import { facing, linear, linearRgb, valueNoise } from '../../world/PlantNodes.ts
 
 // The coconut palm's surfaces (Draw.ts): its fronds, cut in the shader, its coconuts and its bark.
 //
-// The fronds' cut (`frondCut`), tidewater's palm: narrow leaflets along the frond (a real frond has 100
-// to 125 a side), bunched and spread by a value noise, each off its line by a hash, its own length and
-// tapering to a point; some split from the tip along the midvein, runs of them torn away (more on an
-// old frond); the rachis whole. The hanging fronds stay on 40 % of the palms (tidewater's hash of the
-// palm's seed): cut away on the rest, so they leave the shadows too. The coconuts are never cut.
-//
-// The fronds' colour (`frondColour`), tidewater's (its sRGB values in linear): a light yellow green on
-// the young fronds to an olive on the old. The leaflets' own values and tips fade to their mean where
-// the leaflets near a pixel apart (tidewater draws them at any distance). The underside duller and a
-// little bluer (tidewater's factors).
+// The fronds (`frondCut`, `frondColour`) are tidewater's (its sRGB values in linear): narrow leaflets,
+// bunched and spread by a value noise, some split, runs of them torn away. The leaflets' own values and
+// tips fade to their mean where the leaflets near a pixel apart (tidewater draws them at any distance).
+// The hanging fronds are cut away on 60 % of the palms, so they leave the shadows too.
 //
 // The bark (`PALM_BARK`, baked once into tileable maps: vegetation/TreeSurfaces.ts bakeBarkMaps):
-// tidewater's leaf-scar rings, its short vertical fissures, plates and mottle, as heights; its
-// weathering, from its dark grey brown to its silver grey, as the tone. What depends on the place on
-// the trunk is tidewater's, in the shader (`trunkMaterial`, by the trunk's length, `look` y, and the
-// palm's own value, a hash of its seed). Its noises close on themselves round the trunk (tidewater's
-// have a seam).
+// tidewater's leaf-scar rings, fissures, plates and mottle, as heights; its weathering, as the tone.
+// What depends on the place on the trunk is tidewater's, in the shader (`trunkMaterial`). Its noises
+// close on themselves round the trunk (tidewater's have a seam).
 //
-// The wind (Draw.ts header): the palm's main bend, each frond's branch and spray bends, the leaflets
-// fluttering. The fronds let light through as the fern's do; the coconuts none.
+// The fronds let light through as the fern's do; the coconuts none.
 
-/** The palm's wind (Deform.ts mainBend's rate and drag exponent, a leaved crown's; leafFlutter's
- * rate in Hz): starting values, a tall palm swaying slower than a broadleaf tree. */
+/** rate and drag exponent: Deform.ts mainBend's, a leaved crown's, a tall palm swaying slower than a
+ * broadleaf tree; flutter: leafFlutter's rate (Hz) */
 export const PALM_WIND = { rate: 0.025, drag: 2 + CROWN_DRAG.v, flutter: 2.5 } as const;
 
 type F = THREE.Node<'float'>;
@@ -43,16 +34,16 @@ type V3 = THREE.Node<'vec3'>;
 
 const TAU = 2 * Math.PI;
 
-// the leaflets a side along a frond
+// the leaflets a side along a frond (a real frond has 100 to 125)
 const LEAFLETS = 95;
 
-/** How far a frond's leaflets are from being a pixel apart: 0 apart, 1 where several share a
- * pixel (their own values fade to their mean). */
+/** How near a frond's leaflets are to a pixel apart: 0 apart, 1 where several share a pixel (their own
+ * values fade to their mean). */
 const crowded = ( s: F ): F => smoothstep( 0.25, 0.5, fwidth( s ).mul( LEAFLETS ) );
 
-/** The frond's cut at uv ( s, t ), its record's `mat` ( part, age, the leaflets' length, seed ) and
- * the palm's seed: 1 on a leaflet, the rachis or a coconut, 0 between. fwidth is taken before any
- * branch (the cut has none). */
+/** The frond's cut at uv ( s, t ), its record's `mat` ( part, age, the leaflets' length, seed ) and the
+ * palm's seed: 1 on a leaflet, the rachis or a coconut, 0 between. fwidth needs uniform control flow:
+ * the cut has no branch before it. */
 function frondCut( s: F, t: F, mat: THREE.Node<'vec4'>, seed: F ): F {
 
 	const age = mat.y, Ll = mat.z, fseed = mat.w;
@@ -70,7 +61,6 @@ function frondCut( s: F, t: F, mat: THREE.Node<'vec4'>, seed: F ): F {
 	const split = r2.greaterThan( 0.9 ).and( tt.greaterThan( mix( 0.35, 0.7, r1 ) ) ).and( fx.lessThan( hw.mul( 0.3 ) ) );
 	const torn = valueNoise( vec2( k.mul( 0.21 ).add( seed.mul( 17 ) ), fseed.mul( 37 ) ) ).greaterThan( float( 0.83 ).sub( age.mul( 0.2 ) ) ).and( s.greaterThan( 0.3 ) );
 	// a leaflet narrower than a pixel widens instead, so a far frond turns solid rather than shimmering
-	// (tidewater's)
 	const hwE = max( hw, min( fwS.mul( LEAFLETS * 0.6 ), 0.5 ).mul( inside ) );
 	const leaf = fx.lessThan( hwE ).and( tt.lessThan( 1 ) ).and( s.greaterThan( 0.06 ) ).and( split.not() ).and( torn.not() );
 	const rachis = t.mul( Ll ).lessThan( 0.026 );
@@ -84,7 +74,6 @@ function frondCut( s: F, t: F, mat: THREE.Node<'vec4'>, seed: F ): F {
 /** 1 on a coconut (its record's part 5), 0 on a frond (1). */
 const isCoconut = ( mat: THREE.Node<'vec4'> ): F => step( 3, mat.x );
 
-/** A frond's albedo at uv ( s, t ), its record's `mat` and the palm's seed. */
 function frondColour( s: F, t: F, mat: THREE.Node<'vec4'>, seed: F, iv: F ): V3 {
 
 	const age = mat.y, Ll = mat.z, fseed = mat.w;
@@ -99,7 +88,7 @@ function frondColour( s: F, t: F, mat: THREE.Node<'vec4'>, seed: F, iv: F ): V3 
 	const kL = floor( s.mul( LEAFLETS ) );
 	const perLeaf = mix( hash12( vec2( kL, fseed.mul( 13.1 ) ) ), 0.5, far );
 	const c0 = g.mul( mix( 1.08, 0.86, smoothstep( 0.2, 1, t ) ) ).mul( perLeaf.mul( 0.22 ).add( 0.9 ) );
-	// dry brown tips on some leaflets (more on an old frond); their share where they crowd
+	// dry brown tips on some leaflets; their share where they crowd
 	const tipped = mix( step( float( 0.55 ).sub( a.mul( 0.35 ) ), hash12( vec2( kL.mul( 1.7 ), fseed.mul( 5.3 ).add( seed ) ) ) ), a.mul( 0.35 ).add( 0.45 ), far );
 	const c1 = mix( c0, mix( linear( 0x8c7a4a ), linear( 0x6e5b39 ), perLeaf ), smoothstep( 0.72, 0.97, t ).mul( tipped ).mul( 0.85 ) );
 	// the hanging fronds: green, yellowing or dead, by the frond and the palm
@@ -117,9 +106,6 @@ function frondColour( s: F, t: F, mat: THREE.Node<'vec4'>, seed: F, iv: F ): V3 
 /** A coconut's albedo by its age (its record's `mat` y): green, yellow, brown. */
 const coconutColour = ( age: F ): V3 => mix( mix( linear( 0x68762a ), linear( 0x9c8a34 ), smoothstep( 0.3, 0.7, age ) ), linear( 0x5c4122 ), smoothstep( 0.82, 0.95, age ) );
 
-/** The crowns' material over their plant draws (PlantInstances.ts): the vegetation's leaf family cut
- * by `frondCut`, coloured by `frondColour` and `coconutColour`, the palm bending as one plant and
- * each frond on it, stippled across the level switch. */
 function crownMaterial( shared: Shared, plants: PlantInstances ): THREE.MeshStandardNodeMaterial {
 
 	const v = plants.vertex(), place = placeVertex( v );
@@ -183,10 +169,8 @@ const n01 = ( q: V2, px: number, py: number ): F => periodicNoise( q.mul( vec2( 
 // the rings a tile
 const RINGS = 19;
 
-/** The bark's bake (TreeSurfaces.ts BarkBake): one tile once round the trunk (its uv's u) and 2 m
- * up it, so the rings and the noises' cells repeat whole: R its height (the rings' ridges and
- * grooves, the fissures, the plates, the mottle), B its tone (the weathering), A the grooves' and
- * fissures' depth. */
+/** R the height (the rings' ridges and grooves, the fissures, the plates, the mottle), B the tone (the
+ * weathering), A the grooves' and fissures' depth. */
 export const PALM_BARK: BarkBake = {
 	name: 'palm bark',
 	// once round a trunk of the mean radius (0.18 m) and 2 m up it
@@ -194,7 +178,6 @@ export const PALM_BARK: BarkBake = {
 	relief: { bark: 0.026, dead: 0.004 },
 	bake: ( q ) => {
 
-		// the rings' line wavers round the trunk
 		const wob = n01( q, 2, 3 ).sub( 0.5 ).mul( 0.7 ).add( sin( q.x.mul( 2 * TAU ).add( q.y.mul( TAU ) ) ).mul( 0.1 ) );
 		const phase = q.y.mul( RINGS ).add( wob ).toVar();
 		// each ring by its number in the tile; its edge ragged round the trunk
@@ -223,9 +206,8 @@ export const PALM_BARK: BarkBake = {
 	},
 };
 
-/** The bark's colours (TreeSurfaces.ts BarkColours): tidewater's palm bark from its dark grey brown
- * (0x5e554a) to its silver grey (0xa49a88), the plates between them, the grooves and fissures its
- * dark darkened as its grooves and fissures darken it; no deadwood or hollow. */
+/** tidewater's palm bark from its dark grey brown (0x5e554a) to its silver grey (0xa49a88); no deadwood
+ * or hollow. */
 const BARK_COLOURS: BarkColours = {
 	plate: linearRgb( 0x8f8676 ), fissure: linearRgb( 0x4a4239 ), dead: linearRgb( 0x8f8676 ), hollow: linearRgb( 0x4a4239 ),
 	tone: 0.6, fissureAo: 0.7,
@@ -235,8 +217,8 @@ const BARK_COLOURS: BarkColours = {
  * itself), and `along` it. */
 const roundNoise = ( a: F, k: number, along: F ): F => periodicNoise( vec2( a.mul( k ), along ), vec2( k, 4096 ) );
 
-/** What of the bark depends on the place on the trunk, at ( a round it, 0..1; y up it, m) on a trunk
- * of length H: tidewater's, its noises seamless round the trunk. */
+/** What of the bark depends on the place on the trunk, at ( a round it, 0..1; y up it, m) on a trunk of
+ * length H. */
 function trunkLayers( a: F, y: F, H: F, seed: F ) {
 
 	const round = ( k: number, along: F ) => roundNoise( a, k, along );
@@ -247,14 +229,11 @@ function trunkLayers( a: F, y: F, H: F, seed: F ) {
 	// the boot of old leaf bases under the crown: a criss-cross mat of fibres
 	const boot = smoothstep( H.sub( 1 ), H.sub( 0.35 ), y.add( blotch.sub( 0.5 ).mul( 0.3 ) ) );
 	const fibres = sin( A.mul( 34 ).add( y.mul( 30 ) ) ).mul( sin( A.mul( 34 ).sub( y.mul( 30 ) ) ) ).mul( 0.5 ).add( 0.5 );
-	// the roots' lumps at the ground
 	const roots = smoothstep( 0.42, 0.05, y ).mul( smoothstep( 0.35, 0.6, rootN ) );
 	return { blotch, plate, rootN, boot, fibres, roots };
 
 }
 
-/** The trunk of a plant draw (PlantInstances.ts): the bark on its maps, what depends on the place on
- * the trunk in the shader, bending with the palm (Deform.ts mainBend). */
 function trunkMaterial( shared: Shared, bark: BarkMaps, plants: PlantInstances ): THREE.MeshStandardNodeMaterial {
 
 	const v = plants.vertex(), place = placeVertex( v );
@@ -266,8 +245,8 @@ function trunkMaterial( shared: Shared, bark: BarkMaps, plants: PlantInstances )
 	const a = st.x, y = st.y.mul( H ).toVar();
 	const yn = clamp( y.div( H ), 0, 1 );
 	const at = trunkLayers( a, y, H, seed );
-	// the rings, by tidewater's phase: closer for some palms and toward the crown, their spacing
-	// wandering up the trunk; the tile holds RINGS of them
+	// tidewater's phase: closer for some palms and toward the crown, their spacing wandering up the trunk;
+	// the tile holds RINGS of them
 	const phase = y.mul( mix( 8.5, 11, iv ) ).add( pow( yn, 2.2 ).mul( H ).mul( 5.5 ) )
 		.add( valueNoise( vec2( y.mul( 0.8 ), seed.mul( 7.3 ) ) ).mul( 3.2 ) ).add( valueNoise( vec2( y.mul( 3.1 ), seed.mul( 2.9 ) ) ).mul( 0.9 ) );
 	// the relief the tile cannot hold: the roots' lumps and the boot's fibres (tidewater's heights,
@@ -329,11 +308,10 @@ function trunkMaterial( shared: Shared, bark: BarkMaps, plants: PlantInstances )
 
 }
 
-/** The palm's parts (Draw.ts): its trunks' draws and its crowns'. */
 export const PALM_PARTS = [ 'palm trunk', 'palm crown' ];
 
-/** Each plant draw's material (PlantInstances.ts `material`): the trunk's whole draws one, its
- * fading draws one with the level stipple, the crowns one with it (all their draws fade). */
+/** Each plant draw's material: the trunk's whole draws one, its fading draws one with the level stipple,
+ * the crowns one with it (all their draws fade). */
 export function palmMaterials( surfaces: { shared: Shared; bark: BarkMaps } ): ( draw: PlantDraw, plants: PlantInstances ) => THREE.Material {
 
 	let whole: THREE.Material | null = null, fading: THREE.Material | null = null, crowns: THREE.Material | null = null;

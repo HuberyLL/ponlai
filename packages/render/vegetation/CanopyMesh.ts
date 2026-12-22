@@ -11,10 +11,8 @@ import { MeshBuilder } from './TreeMesh.ts';
 
 // A broadleaf crown's mesh: tubes for the trunk and limbs, and leaf-cluster cards filling lobes.
 //
-// What a broadleaf tree's mesh is built from (the island's trees: packages/island/things/broadleaf/Draw.ts):
-// tapered tubes for the trunk, the limbs and the twigs, and leaf-cluster cards filling a few lobes of
-// the crown, after tidewater's trees (its code, adapted). The kind composes them: where its lobes
-// stand, how its limbs run to them.
+// After tidewater's trees (its code, adapted). The kind composes the parts: where its lobes stand, how
+// its limbs run to them.
 //
 // - The cards: each lobe holds clumps at its limbs' tips, each clump a few crossing cards biased
 //   outward and up, mostly toward the lobe's shell, so a lobe reads as a lumpy volume with gaps. A
@@ -47,7 +45,6 @@ const ringTangent = ( x: THREE.Vector3, z: THREE.Vector3, a: number ) => {
 
 };
 
-/** The vertex record tidewater builds, and the kind's attributes beside it. */
 export class CanopyBuilder {
 
 	readonly pos: number[] = [];
@@ -59,7 +56,6 @@ export class CanopyBuilder {
 	/** a tube's tangent around it (the uv's u), w the bitangent's sign; ( 1, 0, 0, 1 ) on a card */
 	readonly tan: number[] = [];
 	readonly idx: number[] = [];
-	/** the kind's own attributes per vertex, by name */
 	readonly extra = new Map<string, number[]>();
 	/** what the next vertices carry: the kind's attributes at a point with its record */
 	values: ( p: THREE.Vector3, veg: readonly number[], mat: readonly number[] ) => Record<string, readonly number[]> = () => ( {} );
@@ -234,10 +230,9 @@ export function addLimb( b: CanopyBuilder, p0: THREE.Vector3, ctrl: THREE.Vector
 
 }
 
-/** A lobe of the crown: its centre ( x, y, z ) and radius. */
+/** ( x, y, z ) of its centre, and its radius */
 export type Lobe = readonly [ number, number, number, number ];
 
-/** A leaf-cluster card, as `addCard` builds it. */
 export interface Card {
 	center: THREE.Vector3; size: number; normal: THREE.Vector3; yaw: number;
 	lobeC: THREE.Vector3; lobeR: number; lobeId: number; crownC: THREE.Vector3; crownR: THREE.Vector3;
@@ -245,8 +240,8 @@ export interface Card {
 	clumpC?: THREE.Vector3 | null; clumpR?: number;
 }
 
-/** A leaf-cluster card: a quad facing `normal`, turned by `yaw` about it. Its vertex normals blend
- * the clump's (or lobe's) sphere and the whole crown's; mat y its exposure (0.2 inner to 1 outer). */
+/** A quad facing `normal`, turned by `yaw` about it. Its vertex normals blend the clump's (or lobe's)
+ * sphere and the whole crown's; mat y is its exposure (0.2 inner to 1 outer). */
 export function addCard( b: CanopyBuilder, { center, size, normal, yaw, lobeC, lobeR, lobeId, crownC, crownR, rand, flexFn, hScale, part, clumpC = null, clumpR = 1 }: Card ): void {
 
 	const n = normal.clone().normalize();
@@ -266,10 +261,7 @@ export function addCard( b: CanopyBuilder, { center, size, normal, yaw, lobeC, l
 		const p = center.clone().addScaledVector( Xr, x * size ).addScaledVector( Yr, y * size );
 		const dl = clumpC ? p.clone().sub( clumpC ).divideScalar( clumpR ) : p.clone().sub( lobeC ).divideScalar( lobeR );
 		const dc = p.clone().sub( crownC ).divide( crownR );
-		// normals bent outward from the clump (or lobe) centre and from the crown centre: soft,
-		// volumetric shading of every clump
 		const nn = dl.clone().normalize().multiplyScalar( 0.5 ).addScaledVector( dc.clone().normalize(), 0.4 ).addScaledVector( n, 0.2 ).normalize();
-		// exposure: outer and upper leaves lit, the inside of each clump and of the crown dark
 		const ext = Math.min( 1, 0.5 * Math.min( 1, dl.length() ) + 0.4 * Math.min( 1, dc.length() ) + 0.25 * Math.max( 0, dc.y ) );
 		const hf = Math.max( 0, p.y / hScale );
 		ids.push( b.vertex( p, nn, u, v, [ hf, flexFn( p ), 1, ph ], [ part, 0.2 + 0.8 * ext * ext, cr, card ], [ lobeC.x - p.x, lobeC.y - p.y, lobeC.z - p.z, lobeId ] ) );
@@ -279,9 +271,8 @@ export function addCard( b: CanopyBuilder, { center, size, normal, yaw, lobeC, l
 
 }
 
-/** Clumps of leaf cards at the limb tips of a lobe: each clump a few crossing cards about its
- * centre (facing out of the clump, tilted at random), clumps of several sizes and depths with gaps
- * between them. The cards and the clumps' centres and radii. */
+/** Clumps of leaf cards at the limb tips of a lobe, of several sizes and depths with gaps between them.
+ * Returns the cards and the clumps' centres and radii. */
 export function clumpCards( lobe: Lobe, id: number, { clumps, clumpR, cardsPer, size, crownC, crownR, rand, flexFn, hScale, part, flatten = 0.7 }: {
 	clumps: number; clumpR: number; cardsPer: number; size: number; crownC: THREE.Vector3; crownR: THREE.Vector3;
 	rand: () => number; flexFn: ( p: THREE.Vector3 ) => number; hScale: number; part: number; flatten?: number;

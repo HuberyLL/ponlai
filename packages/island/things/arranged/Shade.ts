@@ -14,9 +14,8 @@ import { drawn, range, stream } from '../Planting.ts';
 // ears where theirs is over `over`, the ferns between them), in two passes. The land's (`shade`): under
 // the canopies (things/Placed.ts `canopy`), and in a ring under each broadleaf tree's crown, ferns
 // alone. The page's (`edgeShade`), one lattice: just inside a grove's edge (`density`: the groves'
-// density, kept by `chance`), and now and then along the top of a cliff, between its edge and the
-// coast's walk (`cliff`: at least `inset` m in from the edge by the rim ground and less than `inland`
-// m in from the coast), ferns alone, smaller there.
+// density, kept by `chance`), and now and then along the top of a cliff (`cliff`: at least `inset` m in
+// from its edge and less than `inland` m in from the coast), ferns alone, smaller there.
 
 const SHADE = {
 	drift: { scale: 11, over: 0 }, // the noise's wavelength (m), and the level over which a kind's holds it
@@ -25,7 +24,6 @@ const SHADE = {
 	cliff: { inset: 1.2, inland: 5, chance: 0.15, scale: [ 0.7, 1 ] as const },
 };
 
-// a shade plant at ( x, z ): a monstera or an elephant ear in its kind's drift, a fern between
 function drifted( { onTop, plant }: Pick<ArrangedGround, 'onTop' | 'plant'>, x: number, z: number, rng: () => number ): void {
 
 	const D = SHADE.drift, f = 1 / D.scale, m = fbm2( x * f + 11.3, z * f - 7.9, 2 ), e = fbm2( x * f - 23.1, z * f + 5.4, 2 );
@@ -34,7 +32,6 @@ function drifted( { onTop, plant }: Pick<ArrangedGround, 'onTop' | 'plant'>, x: 
 
 }
 
-/** The shade under the crowns. */
 export function shade( ground: ArrangedGround ): void {
 
 	const { canopies, sites, onTop, plant } = ground;
@@ -66,8 +63,6 @@ export function shade( ground: ArrangedGround ): void {
 
 }
 
-/** The shade in the groves' edges and the ferns along the cliffs' tops, among the others in one
- * lattice. */
 export function edgeShade( ground: PageGround ): void {
 
 	const { terrain, lattice, onTop, plant } = ground, E = SHADE.edge, C = SHADE.cliff;

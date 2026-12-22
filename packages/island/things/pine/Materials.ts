@@ -5,28 +5,21 @@ import { linearRgb } from '../../world/PlantNodes.ts';
 import { ATLAS, canopyTint, cardColour, toSrgb, type CanopyLook, type Palette } from '../CanopyMaterials.ts';
 
 // The pine's surfaces: its needles and its bark, in the materials the leaved plants share.
-//
-// The needles: bottle-brush sprays (`pineAtlas`); each card a dark pine green from its darker to its
-// lighter value, the most exposed sometimes the paler green of a new shoot (SHOOTS); each tree's
-// colour on a tint of three greens (`PINE_LOOK`). The bark (`PINE_BARK`): reddish grey brown in plates
-// between dark fissures.
 
 // the needles' greens (linear): a grown needle's, and a new shoot's
 const NEEDLES: Palette = [ [ 0x2a3f22, 0x3b5230 ], [ 0x55702f, 0x6f8838 ] ].map( ( pair ) => pair.map( linearRgb ) );
 // each tree's green: darker, the cards' own, lighter
 const TREES: Palette = [ [ 0x253a1f, 0x34492a ], [ 0x2a3f22, 0x3b5230 ], [ 0x30472a, 0x435a33 ] ].map( ( pair ) => pair.map( linearRgb ) );
 
-/** A needle spray's tile (each a card): a shoot up its middle from the tile's foot, side shoots
- * off it, and needles along every shoot. Lengths are shares of the tile's side: the shoot's, the
- * side shoots' (shortest, longest) and a needle's (about 12 cm on a card of about 1.2 m); a
- * needle's width (px at 1024), the needles' spacing along a shoot, their angle forward of it (at
- * the shoot's foot and at its tip, radians), and the needles fanned at a shoot's tip. */
+/** A needle spray's tile (each a card): a shoot up its middle from the tile's foot, side shoots off it,
+ * and needles along every shoot. Lengths are shares of the tile's side: a needle's is about 12 cm on a
+ * card of about 1.2 m. A needle's `width` is in px at 1024; `angle` is the needles' forward of the
+ * shoot, at its foot and at its tip (radians); `tip` the needles fanned at a shoot's tip. */
 const SPRAY = {
 	seed: 0x9e37, shoot: 0.86, sides: [ 0.22, 0.42 ] as const, side: { from: 0.12, step: 0.11, angle: 0.75 },
 	needle: { length: 0.1, width: 3 }, spacing: 0.011, angle: [ 0.85, 0.35 ] as const, tip: 9,
 };
 
-/** A needle: long, straight and nearly as wide as it is at its foot to its sharp tip. */
 function needlePath( length: number, width: number ): Path2D {
 
 	const path = new Path2D();
@@ -40,9 +33,8 @@ function needlePath( length: number, width: number ): Path2D {
 
 }
 
-/** The pine's atlas of needle sprays, drawn once (a fixed seed): colour (greys), silhouette and
- * ids, on the leaves' painter (render/vegetation/TreeSurfaces.ts LeafPainter) at the leaved plants'
- * atlas grey (CanopyMaterials.ts ATLAS, which the cards' colours divide by). */
+/** Drawn once (a fixed seed), at the leaved plants' atlas grey (CanopyMaterials.ts ATLAS, which the
+ * cards' colours divide by). */
 export function pineAtlas( size = 1024 ): LeafAtlas {
 
 	const rng = mulberry32( SPRAY.seed );
@@ -74,8 +66,7 @@ export function pineAtlas( size = 1024 ): LeafAtlas {
 	};
 	for ( let t = 0; t < 4; t ++ ) paint.tile( t, ( ox, oy, tile ) => {
 
-		// the shoot from the tile's foot (the card's base, at the canvas's bottom: the texture's v 0)
-		// up its middle, a little bent
+		// the tile's foot is the card's base, at the canvas's bottom: the texture's v 0
 		const x0 = ox + tile * ( 0.5 + ( rng() - 0.5 ) * 0.08 ), y0 = oy + tile * 0.97;
 		const lean = ( rng() - 0.5 ) * 0.2;
 		const x1 = x0 + Math.sin( lean ) * SPRAY.shoot * tile, y1 = y0 - Math.cos( lean ) * SPRAY.shoot * tile;
@@ -96,9 +87,8 @@ export function pineAtlas( size = 1024 ): LeafAtlas {
 
 }
 
-/** The bark's bake (TreeSurfaces.ts BarkBake): one tile once round a limb and 1.5 m along it;
- * plates between dark fissures, longer along the wood than across, over a fine grain: R the height,
- * B the tone (the plates' tops paler), A the fissures' depth. */
+/** One tile once round a limb and 1.5 m along it: R the height, B the tone (the plates' tops paler), A
+ * the fissures' depth. */
 export const PINE_BARK: BarkBake = {
 	name: 'pine bark',
 	tile: { around: 1, along: 1.5 },
@@ -128,8 +118,7 @@ export const PINE_LOOK: CanopyLook = {
 // the share of the most exposed cards that are a new shoot's
 const SHOOTS = 0.2;
 
-/** A card's colour: a grown needle's green at its random `cr`, or a shoot's on some of the most
- * exposed (`card` its other random, `exposure` mat y). */
+/** A card's colour at its random `cr`: `card` is its other random, `exposure` its mat y. */
 export function needleColour( cr: number, card: number, exposure: number ): number[] {
 
 	return cardColour( cr, NEEDLES, card < SHOOTS * smooth( 0.6, 0.95, exposure ) ? 1 : 0 );

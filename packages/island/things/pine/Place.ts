@@ -7,26 +7,24 @@ import { clearOfGroves, landArea, range, single, stream } from '../Planting.ts';
 // Where the pines stand, and what the rest of the island asks of them.
 //
 // In stands of a few (`trees`) on the open land, one stand per `per` m² of the land (`least` to
-// `most`), each stand's first pine `inland` m in from the coast and `clear` m clear of every grove,
-// the others round it within `spread` m and `apart` m from each other (a pine's room is its trunk's
-// alone, so the shade's plants grow under its crown). The first is the tallest and the others smaller
-// the farther out (`scale`), with a young pine or two just beyond the stand (`young`), so a stand is
-// never a row of equal cones. Each stand takes the place farthest from the woods already there (every
-// grove's edge, the stands taken and the land's middle: bamboo/Groves.ts `middleOf`), at least `gap` m
-// from them, so the woods spread over the land with the meadow open between them. A land that gives
-// fewer than `assured` pines that way (a narrow one, a ring island's, or one whose open land lies
-// about the middle) takes more stands by the same rule from wider candidates (`wide`: nearer the
-// coast, the groves and each other, where people walk) until it holds them.
+// `most`), each stand's first pine `inland` m in from the coast and `clear` m clear of every grove, the
+// others round it within `spread` m and `apart` m from each other (a pine's room is its trunk's alone,
+// so the shade's plants grow under its crown). The others are smaller the farther out, with a young
+// pine or two just beyond the stand (`young`), so a stand is never a row of equal cones. Each stand
+// takes the place farthest from the woods already there (every grove's edge, the stands taken and the
+// land's middle), at least `gap` m from them, so the woods spread over the land with the meadow open
+// between them. A land that gives fewer than `assured` pines that way (a narrow one, a ring island's,
+// or one whose open land lies about the middle) takes more stands by the same rule from wider
+// candidates (`wide`: nearer the coast, the groves and each other, where people walk) until it holds
+// them.
 
-/** The pines' placement (see the header), and their size, which the birds, the woods' skirt and the
- * outcrops read. */
+/** Read too by the birds, the woods' skirt and the outcrops, for the pines' size. */
 export const PINES = {
 	per: 2600, least: 1, most: 5, trees: [ 3, 6 ] as const, inland: 11, clear: 7, gap: 12, spread: 7, apart: 4, tries: 24, lattice: 4,
 	// the pines every world holds at least (a stand's worth: the game's timber), and where more
 	// stands go while it holds fewer: a first pine `inland` m in (the others 2 m less, so none on
 	// the coast's walk), `clear` m clear of every grove, `gap` m from the woods
 	assured: 4, wide: { inland: 7, clear: 4, gap: 4 },
-	// the first pine's scale, and the others', smaller the farther out from the first
 	scale: { first: [ 0.95, 1.15 ] as const, others: [ 0.6, 1.05 ] as const },
 	// the young pines at a stand's edge: `out` m beyond its `spread`, `apart` m from every pine
 	young: { count: [ 1, 2 ] as const, scale: [ 0.3, 0.5 ] as const, out: [ 0.5, 3 ] as const, apart: 3, tries: 12 },
@@ -52,16 +50,13 @@ function place( ground: ThingGround ): ThingSite[] {
 		return stands.sort( ( a, b ) => a.rank - b.rank );
 
 	};
-	// each stand where the woods are farthest: from every grove's edge, the stands taken and the
-	// middle (the first candidate in hash order among equals)
+	// (among equals the first candidate in hash order wins)
 	const woods = grovesOf(), taken: { x: number; z: number }[] = [];
 	const room = ( c: { x: number; z: number } ) => Math.min(
 		Math.hypot( c.x - middle.x, c.z - middle.z ),
 		...woods.map( ( w ) => Math.hypot( c.x - w.x, c.z - w.z ) - w.r ),
 		...taken.map( ( t ) => Math.hypot( c.x - t.x, c.z - t.z ) - P.spread ),
 	);
-	// takes stands among `sites`, each where the woods are farthest and at least `gap` from them,
-	// while `more` holds; each pine of a stand where `fits` lets it
 	const grow = ( sites: ReturnType<typeof candidates>, gap: number, more: () => boolean, fits: ( x: number, z: number ) => boolean ) => {
 
 		while ( more() ) {
@@ -92,7 +87,6 @@ function place( ground: ThingGround ): ThingSite[] {
 			let planted = 0;
 			for ( let t = 0; t < P.tries && planted < n; t ++ ) {
 
-				// the first the tallest, the others smaller the farther out
 				const a = rng() * Math.PI * 2, out = t === 0 ? 0 : Math.sqrt( rng() ), r = P.spread * out;
 				const x = c.x + Math.cos( a ) * r, z = c.z + Math.sin( a ) * r;
 				const yaw = rng() * Math.PI * 2, size = rng(), prototype = Math.floor( rng() * P.forms.length ), tint = rng();
@@ -114,8 +108,7 @@ function place( ground: ThingGround ): ThingSite[] {
 	};
 	const count = Math.min( P.most, Math.max( P.least, Math.round( landArea( ground ) / P.per ) ) );
 	grow( candidates( ( x, z ) => pineAt( x, z, P.inland, P.clear ) ), P.gap, () => taken.length < count, ( x, z ) => pineAt( x, z, P.inland - 3, P.clear * 0.6 ) );
-	// too few pines (a narrow land, a ring island's, or its open land all about the middle): more
-	// stands nearer the coast and the groves, where people walk (`wide`)
+	// too few pines
 	if ( pines.length < P.assured ) {
 
 		const W = P.wide;
@@ -141,8 +134,7 @@ export const pine: PlacedThing = {
 	trunk: { r: 0.45, beach: false },
 	bed: {
 		row: 2, width: 20,
-		// a row across the bearing: the middle one the first prototype, unturned and unscaled, the
-		// others the next prototypes, each turned and scaled by its number's stream
+		// a row across the bearing, the middle one unturned and unscaled
 		lay( { patch, toward, seat, stream } ) {
 
 			return [ 0, - 7, 7 ].map( ( u, k ) => {

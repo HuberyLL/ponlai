@@ -11,19 +11,12 @@ import { type Shared, branchBend, hash12, leafFlutter, placeVertex, sprayBend, v
 
 // The fern's surface (Draw.ts): its pinnae, cut from each wing in the shader, and their colour.
 //
-// The pinnae (`pinnaCut`), tidewater's fern pinnae on the wing's uv ( s along the frond, t across the
-// wing): each rounded (half an ellipse, about two thirds of its spacing wide at the rachis), its own
-// length by a hash of its number and the frond's seed; the rachis a strip 6 mm wide on each wing. A
-// pinna narrower than a pixel widens to 0.6 of its spacing a pixel of s (tidewater's fwidth widening),
-// so a far frond turns solid rather than shimmering; drawn whole or not at all, as tidewater's.
+// The pinnae (`pinnaCut`), tidewater's, on the wing's uv ( s along the frond, t across the wing): each
+// rounded (half an ellipse, about two thirds of its spacing wide at the rachis); the rachis a strip 6
+// mm wide on each wing. A pinna narrower than a pixel widens to 0.6 of its spacing a pixel of s, so a
+// far frond turns solid rather than shimmering.
 //
-// The colour (`fernColour`), tidewater's fern (its sRGB values in linear): from a dark to a fresh green
-// along the frond and by the plant (its place on its tint, `look` w), each pinna its own by its hash;
-// the wing's underside duller and a little bluer than its upper side (tidewater's factors). No
-// compensation for tidewater's own light was there to leave out.
-//
-// The wind (Draw.ts header): each frond's branch and spray bends from the plant's wind field
-// (Deform.ts), its pinnae fluttering.
+// The colour (`fernColour`) is tidewater's too (its sRGB values in linear).
 
 /** An sRGB colour ( 0xRRGGBB ) in linear values. */
 const linear = ( hex: number ) => vec3( ...[ hex >> 16, ( hex >> 8 ) & 255, hex & 255 ].map( ( c ) => {
@@ -36,13 +29,13 @@ const linear = ( hex: number ) => vec3( ...[ hex >> 16, ( hex >> 8 ) & 255, hex 
 /** tidewater's pinnae a wing (VegMaterials.js vegPlantMask, its fern). */
 const PINNAE = 26;
 
-/** The pinnae's flutter rate (Hz: Deform.ts leafFlutter): a starting value. */
+/** The pinnae's flutter rate (Hz: Deform.ts leafFlutter). */
 const FERN_FLUTTER = 3;
 
 type F = THREE.Node<'float'>;
 
 /** The wing's cut at uv ( s, t ), the frond's pinnae length `Ll` (m) and seed: 1 on a pinna or the
- * rachis, 0 between. fwidth( s ) is taken before any branch (the cut has none). */
+ * rachis, 0 between. fwidth needs uniform control flow: the cut has no branch before it. */
 function pinnaCut( s: F, t: F, Ll: F, seed: F ): F {
 
 	const fwS = fwidth( s );
@@ -60,7 +53,7 @@ function pinnaCut( s: F, t: F, Ll: F, seed: F ): F {
 
 }
 
-/** The fern's albedo at the wing's s, the frond's seed and the plant's place on its tint `iv`. */
+/** `iv` is the plant's place on its tint. */
 function fernColour( s: F, seed: F, iv: F ): THREE.Node<'vec3'> {
 
 	const c = mix( linear( 0x345c20 ), linear( 0x55802c ), smoothstep( 0.1, 1, s ).mul( 0.6 ).add( iv.mul( 0.4 ) ) );
@@ -69,9 +62,6 @@ function fernColour( s: F, seed: F, iv: F ): THREE.Node<'vec3'> {
 
 }
 
-/** The fern's material over a plant draw's prototype (PlantInstances.ts): the vegetation's leaf
- * family cut by `pinnaCut`, coloured by `fernColour`, each frond bending and its pinnae
- * fluttering in the wind. */
 export function fernMaterial( shared: Shared, plants: PlantInstances ): THREE.MeshStandardNodeMaterial {
 
 	const v = plants.vertex(), place = placeVertex( v );

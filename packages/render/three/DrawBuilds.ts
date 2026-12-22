@@ -5,17 +5,14 @@ import { missing } from './Internals.ts';
 
 // The three.js steps for building a draw, which the frame graph's ahead-of-time compiles take.
 //
-// three r187's steps for building a draw, which the frame graph's ahead-of-time compiles
-// (post/graph/Compile.ts) take in place of `renderer.compileAsync`'s own: what a draw's node state
-// and pipeline are made from, and the passes a bloom draws. Each is three's own code or state,
-// mirrored or read as r187 has it (`three-internals.json`); post/graph/Compile.ts says why the
-// compiles need them.
+// They stand in for `renderer.compileAsync`'s own; post/graph/Compile.ts says why the compiles need
+// them. Each is three r187's own code or state, mirrored or read (`three-internals.json`).
 //
-// compileAsync collects its draws between its `_beginPreCompile` and `_finishPreCompile`, which set
-// the renderer's precompilation state: while it is set, nodes that render before a draw (a
-// shadow's map) do not render, so the draws built here render nothing either. Its first step,
-// the drawing pipeline's `prepareAsync`, is synchronous for the standard drawing pipeline, so the
-// collection still runs within the call.
+// compileAsync collects its draws between its `_beginPreCompile` and `_finishPreCompile`, which set the
+// renderer's precompilation state: while it is set, nodes that render before a draw (a shadow's map) do
+// not render, so the draws built here render nothing either. Its first step, the drawing pipeline's
+// `prepareAsync`, is synchronous for the standard drawing pipeline, so the collection still runs within
+// the call.
 
 /** A draw's node state: the nodes that render passes of their own before the draw, and its code. */
 export type NodeState = { updateBeforeNodes: Node[]; fragmentShader: string };
@@ -195,10 +192,9 @@ type Bloom = BloomNode & {
 	_renderTargetBright: RenderTarget; _renderTargetsHorizontal: RenderTarget[]; _renderTargetsVertical: RenderTarget[]; _nMips: number;
 };
 
-/** The passes a BloomNode's `updateBefore` draws, in its order: each one's material (null where the
- * node is not set up), its target and the colour input it sets on a blur (null: none). The high
- * pass, each mip's two blur passes, the composite; only the first mips' blur materials are drawn
- * (setup appends a set per build of the material that holds the bloom). */
+/** The passes a BloomNode's `updateBefore` draws, in its order: each one's material (null where the node
+ * is not set up), its target and the colour input it sets on a blur (null: none). Only the first mips'
+ * blur materials are drawn (setup appends a set per build of the material that holds the bloom). */
 export function bloomDraws( bloom: BloomNode ): [ NodeMaterial | null, RenderTarget, Texture | null ][] {
 
 	const b = bloom as Bloom;

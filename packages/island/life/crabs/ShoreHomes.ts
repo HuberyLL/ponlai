@@ -8,58 +8,45 @@ import { coastGround, LAND_REACH } from '../../world/WorldShapes.ts';
 
 // Where the shore's crabs and lobsters live, all from the land.
 //
-// The ghost crabs' burrows lie in the dry sand, the hermit crabs' homes at the back of the beach,
-// the coconut crabs' dens in the coast's woods, the lobsters' at the reef's foot.
-//
-// Everything derives from the land (rule 5): a world lattice, a point hashed in each cell, kept
-// where the ground suits it, so a longer beach has more of them and nothing is placed by hand.
-// - The burrows lie on a beach's dry sand: above the swash (DRY over the still sea; the wet band
-//   reaches 0.3 m, Terrain.ts `surfaceOf`), where the sand covers the ground and the slope is
-//   gentle, at a density that thins out where the sand gives way to the bank behind it, as
-//   tidewater's thinned into its dunes (its density, 0.16 a cell of 1.7 m, and its 2.2 m apart),
-//   never at the foot of a trunk that grows on the beaches (`beach`). Three in four have a resident;
-//   the empty ones take a fleeing neighbour.
-// - The hermit crabs' homes lie under what stands at the back of a beach: round a beach trunk's
-//   foot (tidewater's 55 % of palms), and along the sand's upper edge, at the foot of the bank and
-//   its plants, a candidate in some cells of a lattice.
-// - The coconut crabs' dens lie on the land within the coast's band (LAND_REACH of the sea, as far
-//   as the shore's field reads), above the beach's swash: beside the trunks there (things/Placed.ts
-//   `trunk`), under their roots, each tree by its own hash (and in its order), and at the foot of a
-//   bank where the land rises steeply behind the sand's last thin patches, a candidate in some cells of a lattice (few: a coast's banks mostly rise from the plants). A
-//   den opens away from its trunk or down from its bank, and the crab backs into it by day. The
-//   dens keep well apart, as large crabs keep their own ground.
-// - The lobsters' dens lie at the reef's foot, just outside a reef body's outline (life/
-//   SeaHabitat.ts `reefInside`) where the water is deep enough, a candidate in some cells of the
-//   habitat's lattice, where the reef's wall stands behind it: the reef is the terrain's height,
-//   with no ledge to hide under, so a den opens down the ground from the wall and its lobster
-//   backs into the wall. The band outside an outline is not a wall everywhere (a reef body's edge
-//   may slope gently, or fall to a lagoon behind it), so the ground must rise `rise` within `run`.
-// The lattice's cells are visited in row order and a point is kept only clear of those kept
-// before it, so the homes and their order are the land's alone.
+// Everything derives from the land (rule 5): a world lattice, a point hashed in each cell, kept where
+// the ground suits it, so a longer beach has more of them and nothing is placed by hand. The cells are
+// visited in row order and a point is kept only clear of those kept before it, so the homes and their
+// order are the land's alone.
+// - The ghost crabs' burrows lie on a beach's dry sand, above the swash (the wet band reaches 0.3 m,
+//   Terrain.ts `surfaceOf`), at a density that thins out where the sand gives way to the bank behind
+//   it, as tidewater's thinned into its dunes. Three in four have a resident; the empty ones take a
+//   fleeing neighbour.
+// - The hermit crabs' homes lie under what stands at the back of a beach: round a beach trunk's foot
+//   (tidewater's 55 % of palms), and along the sand's upper edge, at the foot of the bank and its
+//   plants.
+// - The coconut crabs' dens lie on the land within the coast's band, above the beach's swash: beside
+//   the trunks there (things/Placed.ts `trunk`), under their roots, and at the foot of a bank where the
+//   land rises steeply behind the sand's last thin patches (few: a coast's banks mostly rise from the
+//   plants). A den opens away from its trunk or down from its bank, and the crab backs into it by day.
+//   The dens keep well apart, as large crabs keep their own ground.
+// - The lobsters' dens lie at the reef's foot, just outside a reef body's outline (life/SeaHabitat.ts
+//   `reefInside`): the reef is the terrain's height, with no ledge to hide under, so a den opens down
+//   the ground from the wall and its lobster backs into the wall. The band outside an outline is not a
+//   wall everywhere (a reef body's edge may slope gently, or fall to a lagoon behind it), so the ground
+//   must rise `rise` within `run`.
 
-/** What the homes read of the land. */
 export interface ShoreLand {
-	/** The land's top (m). */
 	heightAt( x: number, z: number ): number;
 	/** The sand's share of the ground (0 .. 1: WorldShapes.ts `coastGround`). */
 	sandAt( x: number, z: number ): number;
 	/** The beach's share of the coast nearest the point (0 .. 1: Terrain.ts `beachShare`). */
 	beachAt( x: number, z: number ): number;
-	/** The land's bounds. */
 	box: Bounds;
 	/** The distance to the coast (m, negative inland), as far as LAND_REACH (WorldShapes.ts). */
 	shoreAt( x: number, z: number ): number;
-	/** The trunks on the land: a coconut crab's den may lie under any, the small crabs live round
-	 * those of the beaches. */
+	/** a coconut crab's den may lie under any, the small crabs live round those of the beaches */
 	trunks: readonly Trunk[];
 }
 
-/** A trunk on the land: its foot, its radius with the roots' flare (m) and whether its kind grows on
- * the beaches' sand. */
+/** Its radius with the roots' flare (m), and whether its kind grows on the beaches' sand. */
 export interface Trunk { x: number; z: number; r: number; beach: boolean }
 
-/** The land of `data` as the homes read it: its `plants` (world/IslandPlants.ts `plantIsland`), its
- * bounds those of its land's chunks. */
+/** The land of `data` as the homes read it. */
 export function shoreLandOf( data: WorldData, plants: ThingSites ): ShoreLand {
 
 	const g = data.grids.terrain, coast = { sand: 0, bank: 0 };
@@ -85,10 +72,9 @@ export function shoreLandOf( data: WorldData, plants: ThingSites ): ShoreLand {
 
 }
 
-/** A ghost crab's burrow. */
 export interface Burrow {
 	x: number; y: number; z: number;
-	/** The mound's turn about the up (rad). */
+	/** rad, about the up */
 	yaw: number;
 	seed: number;
 	/** Its size over the species' (0.9 .. 1.1). */
@@ -97,22 +83,20 @@ export interface Burrow {
 	resident: boolean;
 }
 
-/** A hermit crab's home. */
 export interface HermitHome { x: number; z: number; seed: number }
 
-/** A coconut crab's den: where the crab sits in it, the way it opens (rad, from +z toward +x) and
- * what it lies under. */
+/** A coconut crab's or a lobster's den: where it sits in it, the way it opens (rad, from +z toward +x)
+ * and what it lies under. */
 export interface Den { x: number; z: number; yaw: number; seed: number; under: 'trunk' | 'bank' | 'reef' }
 
-/** What a lobster's den reads of the sea floor (life/SeaHabitat.ts). */
 export interface ReefFloor {
 	reefInside( x: number, z: number ): number;
 	candidates( cell: number, salt: number, fits: ( x: number, z: number ) => boolean ): { x: number; z: number; seed: number }[];
 }
 
-/** The height over the still sea under which no burrow is dug and no crab goes (m). */
+/** The height over the still sea under which no burrow is dug and no hermit or coconut crab goes (m). */
 export const DRY = 0.45;
-/** The lowest a ghost crab walks: down to the wet sand's top and a little under. */
+/** The lowest a ghost crab walks (m): down to the wet sand's top and a little under. */
 export const WET = 0.2;
 // the burrows' lattice (m), the most kept a cell, the least apart (m), the share of the sand and
 // of the beach a burrow needs, the steepest slope, the room kept from a beach trunk's foot, and the
@@ -123,23 +107,21 @@ const BURROW = { cell: 1.7, density: 0.16, apart: 2.2, sand: 0.75, beach: 0.5, s
 // sand's upper edge: the lattice (m), the share of its cells, the tries a cell, the sand's share of the edge (a
 // metre or two at the bank's foot); the least apart (m), the steepest slope (the bank's foot)
 const HOME = { foot: 0.55, ring: [ 0.8, 3 ] as const, ringTries: 6, edge: 8, chance: 0.5, tries: 24, sand: [ 0.05, 0.9 ] as const, apart: 2, slope: 0.6 };
-// the coconut crabs' dens: the share of trunks, how far out from the trunk's room a den sits (m),
-// the tries round a trunk; at a bank's foot: the lattice (m), the share of its cells, the tries a
-// cell, the sand's share there, the least the land must rise over `run` m behind (m); the least
-// over DRY a den lies (m), the steepest slope at it, the least apart (m), and from a burrow or a
-// hermit crab's home
-// the lobsters' dens: the habitat's lattice (m), how far outside a reef body's outline (m: from,
-// to), the shallowest and deepest (m, the land's height), the least the ground rises within `run`
-// metres up from the den (m), the least apart (m)
+// the lobsters' dens: the habitat's lattice (m), how far outside a reef body's outline (m: from, to),
+// the shallowest and deepest (m, the land's height), the least the ground rises within `run` metres up
+// from the den (m), the least apart (m)
 const REEF_DEN = { cell: 6, inside: [ - 1, 0.3 ] as const, depth: [ - 1.2, - 14 ] as const, rise: 0.4, run: 1, apart: 6 };
 const SALT_REEF = 0x6b59;
+// the coconut crabs' dens: the share of trunks, how far out from the trunk's room a den sits (m), the
+// tries round a trunk; at a bank's foot: the lattice (m), the share of its cells, the tries a cell, the
+// sand's share there, the least the land must rise over `run` m behind (m); the least over DRY a den
+// lies (m), the steepest slope at it, the least apart (m), and from a burrow or a hermit crab's home
 const DEN = { trunk: 0.3, out: 0.3, tries: 6, cell: 10, chance: 0.5, cellTries: 12, sand: [ 0.02, 0.6 ] as const, rise: 0.35, run: 1.5, above: 0.1, slope: 0.6, apart: 7, small: 1.5 };
-// the hashes' salts
 const SALT_BURROW = 0x6b11, SALT_FOOT = 0x6b23, SALT_EDGE = 0x6b37, SALT_TRUNK = 0x6b41, SALT_BANK = 0x6b53;
 
 const stream = ( i: number, j: number, salt: number ) => mulberry32( ( hash3i( i, j, salt ) * 4294967296 ) >>> 0 );
 
-/** The slope of the land at ( x, z ) (rise over run, over `e` metres each side). */
+/** Rise over run, over `e` metres each side. */
 export function slopeAt( land: ShoreLand, x: number, z: number, e = 0.8 ): number {
 
 	const h = land.heightAt;
@@ -175,7 +157,6 @@ class Kept {
 
 }
 
-/** The ghost crabs' burrows on `land` (the header). */
 export function placeBurrows( land: ShoreLand ): Burrow[] {
 
 	const B = BURROW, out: Burrow[] = [], kept = new Kept( B.apart ), { box } = land, feet = land.trunks.filter( ( t ) => t.beach );
@@ -186,7 +167,7 @@ export function placeBurrows( land: ShoreLand ): Burrow[] {
 		if ( h < DRY || land.beachAt( x, z ) < B.beach ) continue;
 		const sand = land.sandAt( x, z );
 		if ( sand < B.sand ) continue;
-		// (fewer up where the sand gives way to the bank, and just over the swash)
+		// fewer up where the sand gives way to the bank, and just over the swash
 		const density = B.density * smoothstep( DRY, DRY + B.rise, h ) * ( 1 - 0.6 * ( 1 - smoothstep( B.sand, 0.95, sand ) ) );
 		if ( rng() > density ) continue;
 		if ( slopeAt( land, x, z ) > B.slope || ! kept.clear( x, z ) ) continue;
@@ -199,7 +180,7 @@ export function placeBurrows( land: ShoreLand ): Burrow[] {
 
 }
 
-/** The hermit crabs' homes on `land` (the header), clear of the burrows. */
+/** Clear of the burrows. */
 export function placeHermitHomes( land: ShoreLand, burrows: readonly Burrow[] ): HermitHome[] {
 
 	const H = HOME, out: HermitHome[] = [], kept = new Kept( H.apart );
@@ -211,7 +192,6 @@ export function placeHermitHomes( land: ShoreLand, burrows: readonly Burrow[] ):
 		out.push( { x, z, seed } );
 
 	};
-	// round the beach trunks' feet, each by its own hash
 	for ( const p of land.trunks ) {
 
 		if ( ! p.beach ) continue;
@@ -226,7 +206,6 @@ export function placeHermitHomes( land: ShoreLand, burrows: readonly Burrow[] ):
 		}
 
 	}
-	// along the sand's upper edge on a beach
 	const { box } = land;
 	for ( let j = Math.floor( box.z0 / H.edge ); j * H.edge < box.z1; j ++ ) for ( let i = Math.floor( box.x0 / H.edge ); i * H.edge < box.x1; i ++ ) {
 
@@ -248,7 +227,7 @@ export function placeHermitHomes( land: ShoreLand, burrows: readonly Burrow[] ):
 
 }
 
-/** The coconut crabs' dens on `land` (the header), clear of the small crabs' homes. */
+/** Clear of the small crabs' homes. */
 export function placeDens( land: ShoreLand, burrows: readonly Burrow[], homes: readonly HermitHome[] ): Den[] {
 
 	const D = DEN, out: Den[] = [], kept = new Kept( D.apart ), small = new Kept( D.small );
@@ -306,7 +285,7 @@ export function placeDens( land: ShoreLand, burrows: readonly Burrow[], homes: r
 
 }
 
-/** The lobsters' dens at the reef's foot (the header), in the lattice's hashed order. */
+/** In the lattice's hashed order. */
 export function placeReefDens( land: ShoreLand, reef: ReefFloor ): Den[] {
 
 	const D = REEF_DEN, out: Den[] = [], kept = new Kept( D.apart );
