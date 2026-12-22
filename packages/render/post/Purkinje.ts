@@ -32,7 +32,7 @@
 //   colour four stops below it about 1.35 times as much.
 //   The light on that ground (`purkinjeScale`'s input, Pipeline.ts) is a defined reference, the
 //   luminance of a white Lambertian card in the open, not what the meter reads
-//   (lighting/MeterLight.ts also takes the shadows, the sky's occlusion and the ground's bounce):
+//   (lighting/MeterLight.ts also takes the shadows and the sky's occlusion):
 //   the key's luminance at the lifted cosine level ground takes (lighting/KeyLift.ts
 //   `liftedKeyHeight`; the sun's at dusk, the moon's at night, under the weather's dimming but not
 //   the shadow of the cloud cover) plus the sky's irradiance lent to the land (Sky.ts

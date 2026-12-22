@@ -167,9 +167,6 @@ export interface SkyEndpoint {
 	deckIrradianceMap: THREE.RenderTarget;
 	version: number;
 	irradiance: THREE.Color;
-	// the distant sea's body as its bake lit it (`look.seaKnee`): what the bake took and, read back with its
-	// deck irradiance, the radiance (`landSea`)
-	sea: { body: THREE.Color; night: THREE.Color; sun: number; knee: number; radiance: THREE.Color };
 	// the power of two its panorama is stored at (the bake's `panoramaStops`)
 	stops: number;
 }
@@ -199,7 +196,6 @@ function makeEndpoint(): SkyEndpoint {
 		deckIrradianceMap: new THREE.RenderTarget( 1, 1, { type: THREE.FloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } ),
 		version: 0,
 		irradiance: new THREE.Color( 0, 0, 0 ),
-		sea: { body: new THREE.Color(), night: new THREE.Color(), sun: 0, knee: 1, radiance: new THREE.Color() },
 		stops: 0,
 	};
 
@@ -438,13 +434,11 @@ export class Sky {
 	upperQuad: THREE.QuadMesh;
 	// the distant sea's body as the bake takes it (`look.seaKnee`, SkyDome.ts `seaNode`): the colour times the sun's
 	// illuminance, the night's share, the sun's direct light on the level water (E / pi, luminance) and
-	// the knee; and the latest bake's radiance, read back (`seaRadiance`), with that bake's version
+	// the knee
 	seaBody = uniform( new THREE.Color() );
 	seaNight = uniform( new THREE.Color() );
 	seaSun = uniform( 0 );
 	seaKnee = uniform( 1 );
-	private seaLight = new THREE.Color();
-	private seaVersion = 0;
 	ambientGain = uniform( 1 );
 	irradiancePass = uniform( 0 );
 	// the bake's store toward its target (its power of two, under the debug press PreExposure.ts
@@ -791,9 +785,6 @@ export class Sky {
 	/** The sea's floor of the key's visibility (`seaKeyVisibility`), a node: the land's
 	 * (`keyCloudFloor`), the cumulus' floor and the deck's, so the sea takes the land's key. */
 	get seaKeyFloor(): F { return this.keyCloudFloor; }
-	/** The distant sea's body radiance, the environment's lower half, as the latest bake lit it (read
-	 * back with its deck irradiance: `landSea`). */
-	get seaRadiance(): THREE.Color { return this.seaLight; }
 
 	/** What the displayed environment's texels take to scene units, for the environment's
 	 * intensity (its store's power of two and the debug press divided out; `onEnvironmentStore`). */
@@ -1157,27 +1148,6 @@ export class Sky {
 			if ( state === a || state === b ) this.skyIrradiance.copy( a.irradiance ).lerp( b.irradiance, this.blend.value );
 
 		} ).catch( ( error: unknown ) => console.error( error ) ).finally( () => { this.irradiancePending --; } );
-		// and its distant sea's body, from its deck irradiance (`landSea`)
-		this.irradiancePending ++;
-		void this.renderer.readRenderTargetPixelsAsync( state.deckIrradianceMap, 0, 0, 1, 1 )
-			.then( ( pixels ) => this.landSea( state, version, pixels as Float32Array ) )
-			.catch( ( error: unknown ) => console.error( error ) ).finally( () => { this.irradiancePending --; } );
-
-	}
-
-	// A bake's distant sea on the CPU (SkyDome.ts `seaNode`'s twin, `look.seaKnee`), from its deck irradiance read back:
-	// the ground bounce takes it as the environment's lower half (`seaRadiance`). Only a newer bake's
-	// overwrites it, and an answer for an endpoint a newer bake has taken lands nowhere. At the knee and
-	// above it is the body the bake took, bit for bit.
-	landSea( state: SkyEndpoint, version: number, deck: Float32Array ): void {
-
-		if ( state.version !== version ) return;
-		const { body, night, sun, knee, radiance } = state.sea;
-		const share = Math.min( ( 0.2126 * deck[ 0 ] + 0.7152 * deck[ 1 ] + 0.0722 * deck[ 2 ] + sun ) / knee, 1 );
-		radiance.copy( body ).multiplyScalar( share ).add( night );
-		if ( version < this.seaVersion ) return;
-		this.seaVersion = version;
-		this.seaLight.copy( radiance );
 
 	}
 
@@ -1241,7 +1211,7 @@ export class Sky {
 	 * what a cumulus' shadow keeps of the key reach the sea's surface as they reach the land. The
 	 * storm sea calls it; the water body and its foam build the same value from `seaKeyFloor` and
 	 * keep `cloudVisibility` for their metering illuminance (ocean/Water.ts); the light under the
-	 * water and the sea the ground's bounce and the probes see take the land's own, which it is.
+	 * water and the sea the probes see take the land's own, which it is.
 	 * Where the land has no floor (a clear or a fair sky, a cloudy one by day) it is
 	 * `cloudVisibility`. */
 	seaKeyVisibility( worldPosition: V3 ): F {
@@ -1261,7 +1231,7 @@ export class Sky {
 	}
 
 	/** The clouds' shadow on the island's key, three's sun and the light the land bounces of it (the
-	 * ground's bounce, the ambient light's bounce lobe): the clouds' own over the land's floor
+	 * ambient light's bounce lobe): the clouds' own over the land's floor
 	 * (`look.keyThroughCloud`: a share of what the cloud layer passes down, on whichever light keys the
 	 * scene, the moon's by night: `track`), so the land keeps a
 	 * directional light through the sun's map under the thickest deck, and in a gap, where the

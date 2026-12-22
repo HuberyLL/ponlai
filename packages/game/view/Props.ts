@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, mix, mx_noise_float, positionGeometry, vertexColor } from 'three/tsl';
-import { GroundBounceLightingModel, receiveScreenAO, writeMeter } from '../../render/index.ts';
+import { SurfaceLightingModel, receiveScreenAO, writeMeter } from '../../render/index.ts';
 
 // What the game's stand-in props are built from: faceted pieces merged into one geometry.
 //
@@ -162,7 +162,7 @@ export function propMaterial( name: string ): THREE.MeshStandardNodeMaterial {
 	// the ambient's occlusion: the vertices' sky visibility among the prop's pieces (PropBuilder),
 	// times the screen's (post/GTAO.ts), as the island's own solids take both
 	material.aoNode = attribute<'float'>( 'ao', 'float' );
-	( material as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new GroundBounceLightingModel();
+	( material as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new SurfaceLightingModel();
 	receiveScreenAO( material );
 	writeMeter( material );
 	return material;

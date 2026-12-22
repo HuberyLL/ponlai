@@ -9,7 +9,7 @@ import {
 	Fn, If, float, uint, vec3, vec4, mat3, mat4, select, mix, smoothstep, step, length, cross, cos, sin, asin, max, min, abs, floor, fract,
 	clamp, attribute, instanceIndex, vertexIndex, varying, positionPrevious, normalLocal, mx_noise_float,
 } from 'three/tsl';
-import { TEMPORAL, GroundBounceLightingModel, receiveScreenAO, receiveScreenShadow, screenThickness, writeMeter, type Shared, type WaveMaps, underwaterLight, UnderwaterLightingModel } from '../../../render/index.ts';
+import { TEMPORAL, SurfaceLightingModel, receiveScreenAO, receiveScreenShadow, screenThickness, writeMeter, type Shared, type WaveMaps, underwaterLight, UnderwaterLightingModel } from '../../../render/index.ts';
 import { TISSUE_UNDER_WATER } from '../FloorMaterial.ts';
 import { BODY_VERTS, CRITTER, LIMBS, LIMB_VEC4, ROLE } from './CritterShapes.ts';
 
@@ -58,7 +58,7 @@ type Element = ( i: THREE.Node<'uint'> | THREE.Node<'int'> | number ) => V4;
 // lobster's blue-green carapace spotted orange in dark rings, its abdomen's dark bands and pale
 // spots, its black and cream ringed legs and pink antenna whips from blue spiny bases.
 //
-// The land's species are lit as the birds are (the physical model with the ground's bounce, the
+// The land's species are lit as the birds are (lighting/SurfaceLighting.ts, the
 // ambient volume at degree 2 under the receiver name `crabs`), take the whole scene's screen-space
 // shadows and ambient occlusion (they are drawn into the opaque copies: post/OpaquePrepass.ts) and
 // cast into the shadow map of what moves with their own depth material. The lobsters are lit as the
@@ -425,7 +425,7 @@ export function makeCritterMaterial( records: Element, bodies: Element, limbs: E
 
 	} else {
 
-		( mat as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new GroundBounceLightingModel( { bands: 2, kind: 'crabs' } );
+		( mat as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new SurfaceLightingModel( { bands: 2, kind: 'crabs' } );
 		receiveScreenAO( mat );
 		receiveScreenShadow( mat );
 		screenThickness( mat, thickness );

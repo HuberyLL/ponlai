@@ -82,8 +82,7 @@ import type { FrameGraph } from '../post/graph/FrameGraph.ts';
 // the moon or gives no light the splats are not drawn, no mips are made and every lookup returns 1
 // (`lit`), with no fetch.
 //
-// The target's layers: the two wave maps, the caustics, their slopes, the ground bounce's map (drawn by
-// lighting/GroundBounce.ts outside the graph, at level 0 only), then the swimmers' shadows (drawn by
+// The target's layers: the two wave maps, the caustics, their slopes, then the swimmers' shadows (drawn by
 // their pass, lighting/SwimmerShadows.ts), so the materials lit under the water, at WebGPU's 16
 // sampled textures, take one texture for all of them. It keeps a short mip chain (MIPS levels; the
 // full chain of nine levels below the base a layer cost up to about a quarter of a millisecond of GPU
@@ -98,18 +97,17 @@ type V3 = THREE.Node<'vec3'>;
 const ETA = 1 / 1.333;
 
 // the shared target's size, and its mip levels: the caustics' lookup blurs through three below the
-// base (the wave maps and the ground bounce read level 0 only)
+// base (the wave maps read level 0 only)
 const RES = WAVE_RES;
 const MIPS = 4;
 
 // the target's layers: a layer per wave map ( height - sea level, slope x, slope z, mean level - sea
 // level ), the caustics ( fine shallow, fine deep, broad shallow, broad deep ), the slopes the caustics
-// are drawn by there ( the fine layer's, the broad layer's ), then the ground bounce's map
+// are drawn by there ( the fine layer's, the broad layer's ), then the swimmers' shadows
 // (WAVE_EXTENTS: WaveReach.ts)
 const CAUSTICS_LAYER = WAVE_EXTENTS.length;
 const SLOPES_LAYER = CAUSTICS_LAYER + 1;
-const BOUNCE_LAYER = SLOPES_LAYER + 1;
-const SWIMMER_LAYER = BOUNCE_LAYER + 1;
+const SWIMMER_LAYER = SLOPES_LAYER + 1;
 const LAYERS = SWIMMER_LAYER + 1;
 // the far wave map, whose extent the caustics' slopes are baked over
 const FAR = WAVE_EXTENTS.length - 1;
@@ -285,8 +283,6 @@ export class WaveMaps {
 
 	renderer: THREE.WebGPURenderer;
 	readonly target: THREE.RenderTarget;
-	/** The target's layer that holds the ground bounce's map (lighting/GroundBounce.ts draws it). */
-	readonly bounceLayer = BOUNCE_LAYER;
 	readonly swimmerLayer = SWIMMER_LAYER;
 
 	// the wave maps: each one's world origin (its texel ( 0, 0 )'s corner) and its bake, once attached

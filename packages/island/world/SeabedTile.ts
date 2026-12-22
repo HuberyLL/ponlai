@@ -117,12 +117,11 @@ export function cutNormal( normals: Float32Array, c: GroundCut, v: number ): voi
 }
 
 export const SEABED_TILE = 16;
-// The sea floor's albedo, so that what the ambient probes (AmbientProbes.ts) and the ground bounce
-// (BounceGround.ts) see of it is the floor the eye sees:
+// The sea floor's albedo, so that what the ambient probes (AmbientProbes.ts) see of it is the
+// floor the eye sees:
 // - `sand`, the clean sand's mean as it lies under the water: a clean coral sand, a reef's
 //   carbonate sand (GroundLook.ts `floorSand`; the beaches' sand is the same sand, its `beachSand`);
-// - `gain`, the gain the seagrass (BounceGround.ts) and the silt on the submerged stones
-//   (TerrainMaterial.ts) take.
+// - `gain`, the gain the silt on the submerged stones (TerrainMaterial.ts) takes.
 // It lives here because GroundLook.ts imports three and the probes are built in the chunk workers.
 export const FLOOR_ALBEDO = { sand: [ 0.566, 0.447, 0.327 ], gain: 0.194 } as const;
 // vertices along a tile's side

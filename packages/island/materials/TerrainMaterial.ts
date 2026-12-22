@@ -990,8 +990,7 @@ function seabedSurface( { tex, shore, shared, reefMap }: Ctx, shoreXform: THREE.
 
 // The light below the surface is the shared underwater model (lighting/Underwater.ts): the sun
 // path through the water column and the dimmer ambient. Above the water the terrain adds its
-// own: the meadow's canopy shade on the key. The light the sea sends onto the rock above it is the
-// ground bounce's (lighting/GroundBounce.ts).
+// own: the meadow's canopy shade on the key.
 
 /** The land's model: the ambient diffuse takes the sward's tint (materials/SwardTint.ts) by the
  * turf's cover, 1 + ( tint - 1 ) cover, exactly 1 at a white tint. The metering's ambient

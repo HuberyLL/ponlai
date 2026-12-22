@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, mix, smoothstep, uniform, vec3 } from 'three/tsl';
-import { GroundBounceLightingModel, receiveScreenAO, receiveScreenShadow, type Shared, debugFlags, leafFlutter, mainBend, useVegetationMotion, PLANT_PART, PlantInstances, levelDraws, placeVertex, plantPoint, type PlantDraw, type PlantInstance, IDENTITY_COLOUR, plantTint, type PlantTint, rootHash, type VegetationKind, type LocalLightKind, type LocalSource, writeMeter } from '../../render/index.ts';
+import { SurfaceLightingModel, receiveScreenAO, receiveScreenShadow, type Shared, debugFlags, leafFlutter, mainBend, useVegetationMotion, PLANT_PART, PlantInstances, levelDraws, placeVertex, plantPoint, type PlantDraw, type PlantInstance, IDENTITY_COLOUR, plantTint, type PlantTint, rootHash, type VegetationKind, type LocalLightKind, type LocalSource, writeMeter } from '../../render/index.ts';
 import { mulberry32, type Rng } from '../../render/data.ts';
 import { SEABED_TILE } from './SeabedTile.ts';
 import type { WorldData } from './types.ts';
@@ -544,7 +544,7 @@ function material( shared: Shared, plants: PlantInstances, lift: number ): THREE
 	const glow = glowLevel( lift );
 	if ( glow > 0 ) m.emissiveNode = white.mul( yunpengNight.mul( glow ) );
 	m.name = 'yunpeng';
-	( m as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new GroundBounceLightingModel();
+	( m as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new SurfaceLightingModel();
 	writeMeter( m );
 	receiveScreenAO( m );
 	// the whole scene's screen-space shade on the key (post/MeadowShadows.ts)

@@ -217,7 +217,7 @@ import { LensEffects } from './LensEffects.ts';
 //   target's attachment after the colour and, under the temporal modes, the velocity) holds per
 //   pixel M = Y( E ) / pi in scene units of luminance, unexposed: the luminance a white Lambertian
 //   surface would show there under the pixel's incident light E (the key with its shadow and
-//   cosine, the sky's and the ambient volume's diffuse light with its occlusion, the ground bounce;
+//   cosine, the sky's and the ambient volume's diffuse light with its occlusion;
 //   no albedo, specular, emission or air in front). Who writes it: every lit material its own M,
 //   gathered from its lighting model's terms (lighting/MeterLight.ts, marked by `writeMeter`, its
 //   MRT node merged through Motion.ts `meterOutput`), and the water the M of its surface (its

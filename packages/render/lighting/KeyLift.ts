@@ -23,7 +23,7 @@ type V3 = THREE.Node<'vec3'>;
 // The shading elevation is a function of the key's elevation alone, so a time of day and a weather
 // give one direction whichever way the clock ran, mornings as evenings.
 // What moves to the lifted direction is everything about how a surface receives the key: the whole
-// direct term (GroundBounceLightingModel `direct`: the diffuse, the specular with its Fresnel and
+// direct term (SurfaceLightingModel `direct`: the diffuse, the specular with its Fresnel and
 // the disk's representative point, lighting/SurfaceBRDF.ts), the vegetation's wrap and light
 // through to the far side (VegetationLighting), the feathers' (characters/FigureSurfaces.ts), the
 // terrain's terminator
@@ -38,7 +38,7 @@ type V3 = THREE.Node<'vec3'>;
 // dimmed under 6 degrees), the drawn sun, the sky and its harmonics, the aerial
 // perspective, the clouds' shadows, the haze's scattering, the water's own glint (it must meet the
 // drawn sun or moon), the refracted sun under the water and its map (UnderwaterLightingModel), and
-// the bounces' directions (the ambient volume's lobes, GroundBounce.ts's map); the ambient volume
+// the bounce's direction (the ambient volume's lobes); the ambient volume
 // weighs its bounce by the lifted cosine, the light level ground takes (AmbientRelight.ts). The
 // haze's shadow is the sun's map, so its shafts follow the lifted shadows. Nothing else brightens
 // the dusk: the rest is the exposure's. The metering illuminance a lit material writes

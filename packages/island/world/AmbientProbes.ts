@@ -54,8 +54,8 @@
 //   the sky above the horizon only. (Baked as bounced light, the sea's Fresnel reflection, which
 //   nears 1 at the grazing angles a probe on the plateau sees it at beyond the cliff, was the
 //   brightest thing in the lower hemisphere, a thin band under the horizon that the harmonics
-//   spread over the upper half; the diffuse bounce stays dim.) The bright shallows' bounce of the
-//   key is GroundBounce.ts's sea.
+//   spread over the upper half; the diffuse bounce stays dim.) The bright shallows send up more of
+//   the key than that: it does not show on the cliffs above them, so nothing carries it.
 //   Under the water a ray down finds the floor or, beyond its reach, the water's body.
 // - The solids: the island (the window's SDF; away from the coast its side from the footprint,
 //   `solidSide`), the stones round the chunk (Chunks.ts CONTACT_STONES: with the under-water
@@ -136,8 +136,7 @@ const ROCK = [ ( 0.124 + 0.188 ) / 2, ( 0.13 + 0.19 ) / 2, ( 0.126 + 0.176 ) / 2
 // the floor: pale sand, its own mean (SeabedTile.ts FLOOR_ALBEDO)
 const SAND = FLOOR_ALBEDO.sand;
 // the water's body seen from under its surface: the deep water's irradiance reflectance just under
-// it, R( 0- ) = 0.33 bb / ( a + bb ), of the sea's own water (ocean/SeaOptics.ts; GroundBounce.ts takes
-// the same through the surface)
+// it, R( 0- ) = 0.33 bb / ( a + bb ), of the sea's own water (ocean/SeaOptics.ts)
 const WATER_BODY = bodyReflectance();
 // the culms: BambooColours.ts CULM, green to the old colour by the groves' mean age (BambooGroves.ts
 // plantCulms: a fifth new, a fifth and more between, the rest old), then the brown mottle over the
@@ -690,7 +689,7 @@ class Tracer {
 		if ( kind === ISLAND && y > landHeight( fp, x, z ) - 0.75 ) {
 
 			// the plateau's ground: the meadow or a grove's floor, the cliff's stone over its last
-			// metre and a half (BounceGround.ts)
+			// metre and a half
 			const grove = groveAt( x, z ), stone = smoothstep( - 1.5, 0, fp.dist( x, z ) );
 			rock( y, albedo );
 			for ( let c = 0; c < 3; c ++ ) {

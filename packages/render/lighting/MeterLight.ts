@@ -17,8 +17,8 @@ type F = THREE.Node<'float'>;
 //   through it, a leaf's thin layer in its Lambert's place, a feather's light through it, as each
 //   model takes it: `meterKey`);
 // - the local lights' illuminance (lighting/LocalLights.ts `shadeLocalLights`), beside the key;
-// - the ambient: the irradiance the model's ambient diffuse reads (the ambient lights and the
-//   ground's bounce, lighting/GroundBounce.ts, the environment's or the ambient volume's diffuse,
+// - the ambient: the irradiance the model's ambient diffuse reads (the ambient lights,
+//   lighting/SurfaceLighting.ts, the environment's or the ambient volume's diffuse,
 //   a leaf's thin layer under it), with the model's own scales, then times the occlusion the
 //   ambient diffuse takes (lighting/AmbientGrade.ts: the material's and the screen's) and, under
 //   the water, the column's attenuation (`meterAmbient`).

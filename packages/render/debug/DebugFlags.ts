@@ -89,7 +89,7 @@
 // takes beside the sward, at the same pixels as a frame with the blades.
 // The lighting layer's debug views, read at load (debug/LightLayer.ts): `lightOnly` (1 or true:
 // every lit surface's diffuse albedo 0.5 grey, or `grey:<albedo>`'s; 2: the specular off too) and `ambientOnly = true`
-// (the key light out of the lit materials: only the sky's light and the ground's bounce), which
+// (the key light out of the lit materials: only the ambient light), which
 // combine, and `albedoOnly = true` (every lit surface unlit in its diffuse albedo, over the other
 // two), `opaqueVegetation = true` (the vegetation lit as opaque surfaces, no light through it,
 // combining with the others), `normalOnly = true` (every lit surface unlit in its shading normal, ( n + 1 ) / 2), `occlusionOnly = true` (every lit surface unlit in the occlusion its ambient diffuse takes,
@@ -99,12 +99,11 @@
 // read every frame, so --toggle "s.flags.ambientRelight = on" times its kernel (the output keeps the
 // last frame's; the first relight runs whatever the flag, so off at load keeps the first relight's).
 // Read at load (lighting/AmbientSample.ts): `ambientVolume = false` (or 0) builds the lit materials
-// on the environment's irradiance as before the ambient volume, the ground bounce whole;
-// `groundBounceLand = true` (or 1) keeps the ground bounce's land beside the volume;
+// on the environment's irradiance as before the ambient volume;
 // `canopyShadow = true` (or 1) keeps the bamboo canopy's baked shadowing beside it (the chunks' sky
 // visibility and the culms'), which the volume carries; `ambientVolumeOff = 'terrain/meadow'`
 // sends the receivers named back to the environment's irradiance (the A/B of each one's cost; for
-// timing only: the bakes and the ground bounce's land stay the volume's, and `ambientVolume = false`
+// timing only: the bakes stay the volume's, and `ambientVolume = false`
 // gives the old path).
 // `gtao = false` (at load) builds without the screen-space ambient occlusion (post/GTAO.ts); at run
 // time `gtao` (true or false) overrides the tier's `ao` setting, which chooses whether it runs, so

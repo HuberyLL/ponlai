@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { Fn, positionViewDirection, normalView, normalViewGeometry, negateOnBackSide, diffuseColor, diffuseContribution, specularColor, specularF90, F_Schlick, abs, clamp, dot, exp, float, luminance, max, mix, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
-import { GroundBounceLightingModel, diffuseFresnel } from '../lighting/GroundBounce.ts';
+import { SurfaceLightingModel, diffuseFresnel } from '../lighting/SurfaceLighting.ts';
 import { translucentWrap, type AmbientReceiver } from '../lighting/AmbientSample.ts';
 import { meterAmbient } from '../lighting/MeterLight.ts';
 import { tuneApply } from '../debug/Tune.ts';
@@ -17,7 +17,7 @@ type F = THREE.Node<'float'>;
 // scales an unshadowed-by-orientation diffuse term added on top of the usual one (a vec3 tints it,
 // as light through a blade turns yellower than the light off it), and `scale` is the occlusion
 // from root to tip (deep inside a bush, down at the roots of a tuft): it dims the ambient terms
-// alone (the ambient lights and the ground's bounce in the irradiance, the environment's diffuse
+// alone (the ambient lights in the irradiance, the environment's diffuse
 // and specular), not the key, whose darkening down there is its shadows', nor the local lights.
 // `translucency` t (0..1, a number or a node per pixel: the meadow's blades from 0.6 at the root
 // to 0.9 at the tip, world/Grass.ts; the bamboo's leaves 0.5) is how much the surface lets light
@@ -25,7 +25,7 @@ type F = THREE.Node<'float'>;
 // term, the clamped cosine, moves by smoothstep( 0, 0.55, t ) (lighting/AmbientSample.ts
 // `translucentWrap`, which the ambient's band weights share) toward the squared half-Lambert
 // ( ( N.L + 1 ) / 2 )^2 scaled by 3/4, under the same Fresnel weight the Lambert takes
-// (1 - lum( F ): lighting/GroundBounce.ts), so every blade, down to its least translucent root,
+// (1 - lum( F ): lighting/SurfaceLighting.ts), so every blade, down to its least translucent root,
 // wraps whole, and a less translucent kind would ease into the wrap rather than turn at one t.
 // A leaf does not wrap: its t goes only into the light through it. Over the sphere of normals the
 // clamped cosine gathers pi,
@@ -33,7 +33,7 @@ type F = THREE.Node<'float'>;
 // gathers on average: a lit tuft reads as one soft surface with little contrast between its
 // blades, and gains no light for it (a horizontal blade under a low sun even takes a little less).
 // The wrap and the light through to the far side (`extra`) take the key's shading
-// direction (GroundBounceLightingModel `shadeDirection`: lifted under a low key, lighting/KeyLift.ts),
+// direction (SurfaceLightingModel `shadeDirection`: lifted under a low key, lighting/KeyLift.ts),
 // as the physical direct term does, so a plant's lit side, back light and shadows face one way.
 // Light through to the far side, and for the most translucent forward into a view toward the
 // sun, is the kind's `extra` (vegetation/Material.ts `transmission`). The whole diffuse of one
@@ -60,8 +60,7 @@ type F = THREE.Node<'float'>;
 // Source Engine*, SIGGRAPH 2006, slide 25. A translucency kept energy-conserving beside the
 // Lambertian diffuse: Jasmin Patry, *Samurai Shading in Ghost of Tsushima*, SIGGRAPH 2020 Physically
 // Based Shading course, p. 9.)
-// The ground's bounce joins the sky's light, and the lighting layer's debug views apply, as for
-// every model built on GroundBounceLightingModel (lighting/GroundBounce.ts); the ambient diffuse
+// The lighting layer's debug views apply, as for every model built on SurfaceLightingModel (lighting/SurfaceLighting.ts); the ambient diffuse
 // is the ambient volume's, at degree 2 by default (`ambient`, lighting/AmbientSample.ts, as the
 // island's other receivers). A blade reads it weighted by the same t (`translucency` there),
 // unless its receiver names a t of its own: its ambient flattens and brightens as it lets light
@@ -83,7 +82,7 @@ const WRAP_NORMALISATION = 3 / 4;
 const THIN_SHARE = 0.5;
 
 /** A blade's diffuse cosine and its Fresnel weight, ( mix( saturate( N.L ), 3/4 ( ( N.L + 1 ) / 2 )^2,
- * s( t ) ), 1 - lum( F( V.H ) ) ), s the wrap share (`translucentWrap`) (view space; lighting/GroundBounce.ts `diffuseFresnel`
+ * s( t ) ), 1 - lum( F( V.H ) ) ), s the wrap share (`translucentWrap`) (view space; lighting/SurfaceLighting.ts `diffuseFresnel`
  * with the wrap): one shader function for the key and every local light. */
 const wrappedDiffuseFresnel = /*@__PURE__*/ Fn( ( [ N, V, L, t, f0, f90 ]: [ V3, V3, V3, F, V3, F ] ) => {
 
@@ -244,7 +243,7 @@ const thinLayerSky = ( VN: F ): F => {
 /** The geometric normal of the face toward the viewer (view space). */
 const facingGeometry = (): V3 => negateOnBackSide( normalViewGeometry ) as unknown as V3;
 
-export class VegetationLighting extends GroundBounceLightingModel {
+export class VegetationLighting extends SurfaceLightingModel {
 
 	scale: F;
 	translucency: F | number;
@@ -318,15 +317,15 @@ export class VegetationLighting extends GroundBounceLightingModel {
 
 	}
 
-	/** The ambient lights and the ground's bounce in the irradiance by `scale`, before the local
-	 * lights join it (lighting/GroundBounce.ts). */
+	/** The ambient lights in the irradiance by `scale`, before the local
+	 * lights join it (lighting/SurfaceLighting.ts). */
 	ambientScale(): F {
 
 		return this.scale;
 
 	}
 
-	/** One light's diffuse (lighting/GroundBounce.ts): a blade's wrapped Lambert (or an opaque
+	/** One light's diffuse (lighting/SurfaceLighting.ts): a blade's wrapped Lambert (or an opaque
 	 * leaf's plain one) under the Fresnel weight plus the light through (`extra`), or a translucent
 	 * leaf's plain Lambert blended toward its thin layer by smoothstep( 0, THIN_SHARE, t ), lit on the face toward
 	 * the viewer, plus the light on its far face by `leafBack` on that same share, on the albedo as the Lambert term (1 / pi),

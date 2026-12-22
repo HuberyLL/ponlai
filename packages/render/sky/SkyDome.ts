@@ -122,8 +122,8 @@ const deckPattern = Fn( ( [ d, local, deck, flat ]: [ V3, V3, V3, F ] ) => {
 
 /** The distant sea's body as the bake lights it (`look.seaKnee`): the light that reaches the sea, the
  * deck irradiance of this bake (drawn before its panoramas) and the sun's on the level water, over
- * the knee and at most 1, times the colour; `landSea` is its CPU twin. At the knee and above it is
- * `seaBody` itself, bit for bit. */
+ * the knee and at most 1, times the colour. At the knee and above it is `seaBody` itself, bit for
+ * bit. */
 export function seaNode( sky: Sky ): V3 {
 
 	const light = dot( sky.bakeDeckIrradianceNode, vec3( 0.2126, 0.7152, 0.0722 ) ).add( sky.seaSun );

@@ -700,12 +700,9 @@ left and right arrows step a frame. While the page is paused, the motion stays a
 - The materials' ambient diffuse from the volume (`packages/render/lighting/AmbientSample.ts`, on
   unless set off, read at load):
   - `flags=ambientVolume:0` (or `false`) builds every lit material on the environment's irradiance
-    and the whole ground bounce, with the shaders as they were before the volume. It is the A/B of
+    with the shaders as they were before the volume. It is the A/B of
     the volume, and the byte check against those shaders. The flag cannot switch at run time,
     because the materials' pipelines differ.
-  - `flags=groundBounceLand` keeps the ground bounce's land term alongside the volume
-    (`packages/render/lighting/GroundBounce.ts`). By default, the volume carries the land's bounce,
-    and the ground bounce carries only the sea's.
   - `flags=canopyShadow` keeps the bamboo canopy's own shadowing of the sky light alongside the
     volume: the island's and the meadow's baked sky visibility, and the culms'. By default the
     volume carries it, since its probes see the groves. The chunks bake it, so with the flag they
@@ -714,7 +711,7 @@ left and right arrows step a frame. While the page is paused, the motion stays a
     irradiance and leaves the rest unchanged. Separate the names with `/`; `all` names every one.
     The kinds are `terrain`, `stones`, `meadow`, `culms`, `leaves`, `figures`, or else a material's
     name such as `yunpeng` or `fish`. It is only for timing each receiver's read of the volume: the
-    chunks' bakes and the ground bounce's land term stay those of the volume path, so a receiver
+    chunks' bakes stay those of the volume path, so a receiver
     sent back looks like neither path. `flags=ambientVolume:0` gives the old path.
 
 ## Wind and haze

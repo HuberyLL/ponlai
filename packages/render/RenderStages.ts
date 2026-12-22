@@ -5,7 +5,7 @@
 // one RenderParts object, which the later stages, the island's stages (IslandStages.ts) and the
 // app read. The stages come in three groups: those that need no land (the render pipeline, the
 // scenes, the sky, the sun's light, the environment, the sea's waves and the frame's passes), those
-// the island's data builds (the ground's bounce and the shore's waves, the ambient light's probes,
+// the island's data builds (the shore's waves, the ambient light's probes,
 // the water) and those that close the build (the haze's bake, the warm-up, the shared builds).
 // - The order of the statements inside a stage and of the stages is part of the rendered image: the order
 //   materials first build in decides their shader code (docs/reference/three-behaviour.md, Build order). A new
@@ -63,7 +63,6 @@ import { createLocalLights, type LocalLights, type LocalLightsTables } from './l
 import { SunShadow } from './lighting/SunShadow.ts';
 import { MovingShadows } from './lighting/MovingShadows.ts';
 import { RefractedSun } from './lighting/RefractedSun.ts';
-import { installGroundBounce, GroundBounce, type BounceGround } from './lighting/GroundBounce.ts';
 import { updateKeyLift, liftedKeyDirection, liftedKeyHeight } from './lighting/KeyLift.ts';
 import { keyGlint } from './lighting/SurfaceBRDF.ts';
 import { AmbientVolume, type AmbientView } from './lighting/AmbientVolume.ts';
@@ -252,7 +251,6 @@ export interface RenderParts extends RenderHost {
 	fgview: string | null;
 	pipeline: Pipeline;
 	latents: SceneLatents;
-	groundBounce: GroundBounce;
 	shoreWaves: ShoreWaves;
 	ambient: AmbientVolume;
 	ambientRelight: AmbientRelight;
@@ -266,8 +264,7 @@ export interface RenderParts extends RenderHost {
 	motionPasses: () => { pass: string; scene: THREE.Scene; keeps: boolean }[];
 }
 
-/** The scene's fields the sea and the ground's bounce read, over the bounds of shared.shoreXform:
- * the shore's sea-level distance (m, negative over the land) and the sea floor's height (m). */
+/** The scene's fields the sea reads, over the bounds of shared.shoreXform: the shore's sea-level distance (m, negative over the land) and the sea floor's height (m). */
 export interface SceneFields { shore: THREE.TextureNode; floor: THREE.TextureNode }
 
 /** What lies under the sea for the refracted sun: the group it draws, the triangles of each mesh
@@ -955,18 +952,15 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 
 }
 
-/** What the island's fields build first: the ground's bounce and the shore's waves. */
+/** What the island's fields build first: the shore's waves. */
 // `coast`: the beaches and the floor's heights the shore's surf reads (ocean/ShoreWaves.ts); none, no surf
 // `swellHeading`: the heading (degrees) of the swell that shaped the scene's coast, which the sea's
 // swell takes (ocean/OceanFFT.ts `setSwellDirection`); none, the look's
-export function createBounceAndShore( render: RenderParts, { fields, bounceGround, shoreData, coast, swellHeading }: { fields: SceneFields; bounceGround: BounceGround; shoreData: ShoreField; coast?: SurfCoast; swellHeading?: number } ) {
+export function createShore( render: RenderParts, { fields, shoreData, coast, swellHeading }: { fields: SceneFields; shoreData: ShoreField; coast?: SurfCoast; swellHeading?: number } ) {
 
-	const { renderer, sky, sunShadow, fft, waveMaps } = render;
+	const { renderer, fft } = render;
 	// (ahead of the shore's waves, which read the swell's heading as they are built)
 	if ( swellHeading !== undefined ) fft.setSwellDirection( swellHeading );
-	// the sunlight the ground bounces up (lighting/GroundBounce.ts), which every lit material adds: so
-	// installed before any of them builds; its map shares the wave maps' target
-	render.groundBounce = installGroundBounce( new GroundBounce( { renderer, shared, sunShadow, fields, ground: bounceGround, target: waveMaps.target, layer: waveMaps.bounceLayer, cloud: ( position ) => sky.keyDirectVisibility( position ) } ) );
 	render.shoreWaves = new ShoreWaves( renderer, shoreData, shared, fields.shore, fft, fields.floor, coast );
 	// its surface field is baked by its pass on the frame graph (post/PipelinePasses.ts)
 	render.pipeline.shoreWaves = render.shoreWaves;
@@ -1207,15 +1201,14 @@ export function registerSceneHistories( render: RenderParts ) {
 }
 
 /** Registers what a scene jump clears of the render pipeline's, after the island's: the fog's bank, the
- * ground's bounce, the underwater map's cadence, and after the jump's bake the underwater map, at its constructed size and
+ * underwater map's cadence, and after the jump's bake the underwater map, at its constructed size and
  * drawn at once for the jump's light (published by the bake), as the load's `prepare` draws it
  * before the first frame: left to the loop's cadence (wall time), a capture ready within a few
  * frames captured the cleared map, the sea without its refracted sun. */
 export function registerLightHistories( render: RenderParts ) {
 
-	const { history, pipeline, groundBounce, refractedSun } = render;
+	const { history, pipeline, refractedSun } = render;
 	history.onJump( 'haze', () => pipeline.air.invalidate() );
-	history.onJump( 'ground bounce', () => groundBounce.invalidate() );
 	history.onJump( 'refracted sun', () => {
 
 		refractedSun.reset();

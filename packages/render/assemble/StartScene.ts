@@ -27,7 +27,7 @@
 //   assembles: on debug pages the handles and the diagnostics globals with `settled`, the loading
 //   screen lifted once the scene shows, `establishScene` and `loop.step`.
 import * as THREE from 'three/webgpu';
-import { awaitWarmUp, bakeWithHaze, checkMotion, createAmbient, createBounceAndShore, createEnvironment, createKey, createLight, createRenderer, createScenes, createSeaAndPipeline, createSky, createWater, primeSharedBuilds, publishSkyLight, sceneOptions, setUpRenderer, startWaveMaps, type RenderParts, type SceneDefaults, type SceneOptions } from '../RenderStages.ts';
+import { awaitWarmUp, bakeWithHaze, checkMotion, createAmbient, createShore, createEnvironment, createKey, createLight, createRenderer, createScenes, createSeaAndPipeline, createSky, createWater, primeSharedBuilds, publishSkyLight, sceneOptions, setUpRenderer, startWaveMaps, type RenderParts, type SceneDefaults, type SceneOptions } from '../RenderStages.ts';
 import { settings as params, type SettingsQuery } from '../Settings.ts';
 import { loadTier, qualityProfile } from '../Quality.ts';
 import type { Look } from '../look/Look.ts';
@@ -74,8 +74,8 @@ export interface SceneContext {
 	readonly pipelineCount: PipelineCount | null;
 }
 
-/** The ground the scene stands on, for the ground's bounce and the shore (RenderStages.ts `createBounceAndShore`). */
-export type SceneGround = Parameters<typeof createBounceAndShore>[ 1 ];
+/** The scene's fields and its shore (RenderStages.ts `createShore`). */
+export type SceneGround = Parameters<typeof createShore>[ 1 ];
 /** The ambient light's input (RenderStages.ts `createAmbient`). */
 export type SceneAmbient = Parameters<typeof createAmbient>[ 1 ];
 /** The water's input (RenderStages.ts `createWater`). */
@@ -97,8 +97,8 @@ export interface SceneContent {
 	passes( scene: SceneContext ): { rainCeiling: number; extraPasses: readonly ExtraPass[] };
 	/** the ground, once the sea and the frame graph exist */
 	ground( scene: SceneContext ): Promise<SceneGround> | SceneGround;
-	/** after the ground's bounce and the shore: the world's objects */
-	afterBounce?( scene: SceneContext ): Step;
+	/** after the shore: the world's objects */
+	afterGround?( scene: SceneContext ): Step;
 	/** the ambient light's input, once the wave maps run */
 	ambient( scene: SceneContext ): Promise<SceneAmbient> | SceneAmbient;
 	/** after the ambient light: the plants, the figures */
@@ -214,8 +214,8 @@ export async function startScene( host: SceneHost, options: StartOptions, conten
 	render.pipeline.clipping = () => host.hasGlobal( globals.clip );
 	const ground = await content.ground( scene );
 	host.progress?.( 'ground' );
-	createBounceAndShore( render, ground );
-	await content.afterBounce?.( scene );
+	createShore( render, ground );
+	await content.afterGround?.( scene );
 	startWaveMaps( render );
 	await createAmbient( render, await content.ambient( scene ) );
 	host.progress?.( 'world' );

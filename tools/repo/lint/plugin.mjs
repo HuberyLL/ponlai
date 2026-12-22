@@ -176,7 +176,6 @@ const GRAPH_FOLDERS = [ 'packages/render/post/graph/', 'packages/render/three/' 
 // one-time bakes, and the `callback` passes whose owners draw themselves. Shrink only: a file
 // leaves the list when it no longer has such a call (the rule then reports it), and none joins it.
 const OFF_GRAPH_DRAWS = new Set( [
-	'packages/render/lighting/GroundBounce.ts',
 	'packages/render/lighting/MovingShadows.ts',
 	'packages/render/lighting/OpticalInterface.ts',
 	'packages/render/lighting/RefractedSun.ts',
