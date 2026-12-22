@@ -60,7 +60,6 @@ Contents:
 | Play the page as a player does, with the browser's own mouse and keyboard (a click on a thing or a button, a key) | `tools/kit/probe.mjs --click`, `--press` |
 | Where a function's time in a recorded CPU profile goes, and who calls it | `tools/kit/read-cpuprofile.mjs` |
 | Diff, crop, lay out, average or measure captures, or check two captures for flicker; how much structure a cloud deck shows (`stats --deck`) | `tools/kit/img.py` |
-| Measure two overview captures region by region | `tools/kit/compare-captures.py` |
 | Capture a set of paused views and check it against a commit's references | `tools/kit/parity/capture-set.mjs` |
 | Compare a capture set with a reference set, exactly or within a tolerance | `tools/kit/diff-set.py` |
 | Keep a commit's reference captures once, for every process that checks against them | `tools/kit/reference.mjs` |
@@ -86,7 +85,6 @@ Contents:
 | The frame time of named scenes, per pass; A/B comparisons; what each kind of content costs; whether a chosen frame rate holds | `tools/render/profile-frame.mjs` |
 | Which frames stutter while a player plays (camera, weather, preset, a building), and why | `tools/render/profile-frame.mjs --play` |
 | An Xcode Instruments trace of a scene, its GPU work named by our passes | `tools/render/profile-frame.mjs --instruments` |
-| Time two builds of a paused page against each other in one browser page | `tools/render/benchmark-lighting.mjs` |
 | What WGSL a TSL kernel, pass or material compiles to, its bindings, and whether it exceeds WebGPU's default limits, without a GPU | `tools/render/wgsl-build.mjs` |
 | Which pipelines a loaded page still creates in each step a player may take | `tools/render/verify-first-use.mjs` |
 | The frame graph's compiler and runtime, on the CPU | `tools/render/verify-framegraph.mjs` |

@@ -5,7 +5,7 @@ languages read one file: node prints it as JSON, once per process, on the first 
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parent))   # the kit's folder, if elsewhere
     from project import project
-    out = Path(project()["output"]["root"]) / project()["output"]["comparison"]
+    out = Path(project()["output"]["root"]) / project()["output"]["captures"]
 
 Standard library only; it needs `node` on the PATH, as every kit tool does.
 """

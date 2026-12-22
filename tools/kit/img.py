@@ -7,8 +7,8 @@
 It does the image work around captures (tools/kit/capture.mjs, capture-set, capture-clip): how two
 captures or sets differ, a region's colour and light, a crop or a labelled sheet for the eye, a
 clip's flicker. Use it instead of a Pillow or NumPy script of one's own. Its numbers are
-diff-set.py's and compare-captures.py's (the shared helpers in tools/kit/pixels.py). How to check a
-visual change with it: skills/verifying-rendering-changes/SKILL.md.
+diff-set.py's (the shared helpers in tools/kit/pixels.py). How to check a visual change with it:
+skills/verifying-rendering-changes/SKILL.md.
 
 Usage:
   uv run tools/kit/img.py diff  A B            [region] [--thr 1,2,8,32] [--bbox-thr 0] [--heat P] [--json]
@@ -68,7 +68,7 @@ mean is taken in linear light (sRGB decoded) and encoded back, as light adds; --
 code values instead, which keeps a share exact when each capture marks a pixel either fully in one
 colour or in another (a debug view's hit and miss).
 
-stats: per image and region, compare-captures.py's metrics (mean RGB, luma mean and standard
+stats: per image and region, the metrics of tools/kit/pixels.py (mean RGB, luma mean and standard
 deviation, the mean luma difference of adjacent pixels, the share of pixels with luma over 245) and
 the luma percentiles of --pct. --oklab adds the median Oklab L, C and hue (degrees) of the
 region's pixels (sRGB decoded), the screen colour a look is judged by. --linear adds the mean
