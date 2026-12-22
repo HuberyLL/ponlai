@@ -456,7 +456,7 @@ function storyE( land, { early, stood } = {} ) {
 
 	};
 
-	// a shrub picked bare: a branch a day, whole in three
+	// a shrub picked bare: a branch a day, whole after BRANCHES_PER_SHRUB
 	const shrub = sim.resources.list.find( ( r ) => yieldOf( r.kind, 'gather' )?.item === 'branch' && reachable( sim, r ) );
 	const branch = yieldOf( shrub.kind, 'gather' );
 	assert.equal( run( sim, { tool: 'go', args: { place: shrub.id } } ).ok, true );
