@@ -3,20 +3,24 @@
 // Usage:
 //   npm run check                 before a commit: types, lint, the layers' borders, the rules' tests
 //   npm run check -- --full       before a merge: the same, the docs' lint and both builds
-//   npm run check -- --slow       after a push, on GitHub: what takes minutes
+//   npm run check -- --slow       after a push, on GitHub: a few whole worlds, in minutes
+//   npm run check -- --release    before a public version, on GitHub: every world, in most of an hour
 //
 // Options:
 //   --full        adds `npm run build`, `npm run build:template` (templates/blank/, the render
 //                 pipeline in a project of its own) and the docs' lint
-//   --slow        the slow list alone: whole worlds built and played, and the game checks' planted
-//                 faults (tools/game/planted-faults.mjs)
-//   --shard I/N   with --slow: every Nth check from the Ith, to spread the list over machines
+//   --slow        the slow list alone: whole worlds built and played, one or two where a check
+//                 knows several
+//   --release     the slow list on every world its checks know
+//   --shard I/N   with either: every Nth check from the Ith, to spread the list over machines
 //   --force       runs what a record says passed before
 //
 // What a mistake costs decides which list holds its check. One that a revert takes back is worth
 // seconds of waiting, never minutes: the slow list runs on GitHub after each push to the main
-// branch (.github/workflows/check.yml), and a failure there is fixed first thing next. A new check
-// joins the first list when it needs no GPU and takes a few seconds, else the slow one.
+// branch (.github/workflows/check.yml), and a failure there is fixed first thing next. What only
+// some worlds show waits for a public version. A new check joins the first list when it needs no GPU
+// and takes a few seconds, else the slow one. A check's planted faults are in no list: they prove the
+// check, so whoever writes or changes it runs them (tools/game/planted-faults.mjs).
 //
 // A tree that passed a list skips it: when the working tree holds exactly what is staged, the key
 // is that tree's hash with the node version. The world's verifiers also keep a record each, keyed
@@ -43,12 +47,12 @@ let list = 'commit', force = false, shard = null;
 for ( let i = 2; i < process.argv.length; i ++ ) {
 
 	const a = process.argv[ i ];
-	if ( a === '--full' || a === '--slow' ) list = a.slice( 2 );
+	if ( a === '--full' || a === '--slow' || a === '--release' ) list = a.slice( 2 );
 	else if ( a === '--force' ) force = true;
 	else if ( a === '--shard' && /^[1-9]\d*\/[1-9]\d*$/.test( process.argv[ i + 1 ] ?? '' ) ) shard = process.argv[ ++ i ].split( '/' ).map( Number );
 	else {
 
-		console.error( `check: bad option '${ a }' (--full, --slow, --shard I/N, --force)` );
+		console.error( `check: bad option '${ a }' (--full, --slow, --release, --shard I/N, --force)` );
 		process.exit( 1 );
 
 	}
@@ -114,20 +118,24 @@ const quick = [
 	...checks( 'render', 'slope-variance', 'framegraph', 'day-cycle', 'graphics-options', 'frame-pacer', 'weather-state', 'wind', 'local-lights', 'extensions', 'look-params' ),
 	...( list === 'full' || markdownStaged() ? [ [ 'lint:docs', npm( 'lint:docs' ) ] ] : [] ),
 ];
-// each spreads its own work over the cores, so they run one at a time
+// each spreads its own work over the cores, so they run one at a time; the arguments name the
+// worlds of the slow list, and a release takes the checks' own defaults
+const world = ( name, always, few ) => [ `verify-${ name }`, node( `island/verify-${ name }.mjs`, ...always, ...( list === 'release' ? [] : few ), ...forced ) ];
 const worlds = [
-	[ 'verify-sea-life', node( 'island/verify-sea-life.mjs', '--schools', '--birds', '--crabs', ...forced ) ],
-	...[ 'world-chunks', 'world-minimums', 'plants-off', 'chunk-derived', 'built-probes' ].map( ( name ) => [ `verify-${ name }`, node( `island/verify-${ name }.mjs`, ...forced ) ] ),
+	world( 'sea-life', [ '--schools', '--birds', '--crabs' ], [ '--sizes', 'small,medium', '--seeds', '1' ] ),
+	world( 'world-chunks', [], [ '--lands', '1:small' ] ),
+	world( 'world-minimums', [], [ '--seeds', '1..4' ] ),
+	...[ 'plants-off', 'chunk-derived', 'built-probes' ].map( ( name ) => world( name, [], [] ) ),
 ];
 const slow = [
-	...[ 'brain', 'memory', 'known', 'agent', 'chat', 'talk', 'live-minds', 'sleep', 'building', 'explanations', 'gathering', 'felling', 'supply' ].map( ( name ) => [ `verify-${ name } --faults`, node( `game/verify-${ name }.mjs`, '--faults' ) ] ),
 	...[ 'gathering', 'felling' ].map( ( name ) => [ `verify-${ name } --world 2:small`, node( `game/verify-${ name }.mjs`, '--world', '2:small' ) ] ),
 	...[ 'island-record', 'walkable', 'resources' ].map( ( name ) => [ `verify-${ name }`, node( `island/verify-${ name }.mjs`, ...forced ) ] ),
 	...checks( 'repo', 'lint' ),
 ];
 const share = ( of ) => shard ? of.filter( ( _, i ) => i % shard[ 1 ] === shard[ 0 ] - 1 ) : of;
-const cheap = list === 'slow' ? share( slow ) : quick;
-const heavy = list === 'slow' ? share( worlds ) : [];
+const apart = list === 'slow' || list === 'release';
+const cheap = apart ? share( slow ) : quick;
+const heavy = apart ? share( worlds ) : [];
 
 // One check run to its end, its output (stdout and stderr as they came) held for the caller.
 function run( name, [ cmd, args ] ) {
