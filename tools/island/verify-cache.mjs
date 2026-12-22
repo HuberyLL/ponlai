@@ -1,4 +1,4 @@
-// A record of passed runs for the CPU world verifiers (verify-world-chunks, verify-world-stats,
+// A record of passed runs for the CPU world verifiers (verify-world-chunks,
 // verify-chunk-derived, verify-built-probes, verify-sea-life), so a merge that does not touch the
 // world's generator does not spend a quarter of an hour proving it again.
 //
