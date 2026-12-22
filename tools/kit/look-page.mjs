@@ -37,6 +37,9 @@ const PAGE = PROJECT.page;
 // how long the server gets to notice an edit (ms): file events arrive within a fraction of it
 const NOTICE = 4000;
 
+// the frames drawn after new numbers before the page is asked whether it is settled
+const RETUNE_FRAMES = 6;
+
 export class StaleError extends Error {}
 
 const INLINE_MAP = 'sourceMappingURL=data:application/json;base64,';
@@ -313,14 +316,17 @@ export class LookPage {
 	 * cannot use. */
 	async tune( values ) {
 
-		const invalid = await this.page.evaluate( ( { values, handle } ) => {
+		const { invalid, from } = await this.page.evaluate( ( { values, handle } ) => {
 
-			const { tune } = window[ handle ], all = {};
+			const { tune, renderer } = window[ handle ], all = {};
 			for ( const t of tune.list() ) all[ t.name ] = values[ t.name ] ?? t.default;
-			return tune.set( all ).invalid;
+			return { invalid: tune.set( all ).invalid, from: renderer.info.frame };
 
 		}, { values, handle: PAGE.handle } );
 		await startLoop( this.page );
+		// The page's settled signal still holds the last numbers' answer until frames have run with the
+		// new ones: read at once, a second variant's picture was the first one's again.
+		await this.page.waitForFunction( ( { f, handle } ) => window[ handle ].renderer.info.frame > f, { f: from + RETUNE_FRAMES, handle: PAGE.handle }, { polling: 'raf' } );
 		return invalid;
 
 	}
