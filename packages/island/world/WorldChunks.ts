@@ -5,8 +5,9 @@
 // (WorldCache.ts), and merged into one WorldData (ChunkMerge.ts) that the app draws (World.ts:
 // the island a mesh per land chunk, every other kind merged).
 //
-// - The pool: min( 6, max( 1, hardwareConcurrency - 2 ) ) workers, leaving the main thread and the
-//   compositor a core each (the single world worker's split also used up to six).
+// - The pool: hardwareConcurrency - 2 workers, leaving the main thread and the compositor a core
+//   each, at most MOST_WORKERS: generation is nearly all of a new world's wait, and shortens with
+//   every core up to about there.
 // - Order of work: the land first (one job: the land, the chunks it has, the far floor), then
 //   every chunk, nearest the camera's pivot first. A chunk job looks the
 //   chunk up in the cache; the first one that misses asks for the land field (a few tenths of a
@@ -55,6 +56,8 @@ import { CANOPY_SHADE } from '../../render/index.ts';
 const CACHE_FORMAT = 9;
 // the chunk's side (m): Chunks.ts S
 const CHUNK = 16;
+// the most workers a load runs: past them each gains little and holds its own copy of the land's field
+const MOST_WORKERS = 12;
 
 export interface LoadedWorld {
 	data: WorldData;
@@ -88,7 +91,7 @@ export interface LoadOptions {
 	// (the loading screen's map: WorldMap.ts)
 	land?: ( land: LandData ) => void;
 	chunk?: ( chunk: ChunkData ) => void;
-	// workers (default: min( 6, max( 1, hardwareConcurrency - 2 ) ))
+	// workers (default: hardwareConcurrency - 2, at least 1 and at most MOST_WORKERS)
 	threads?: number;
 }
 
@@ -119,7 +122,7 @@ export function loadWorld( options: WorldOptions = {}, { cache = true, pivot, pr
 	// a chunk's, by its land's name (the land's job gives it), which a saved island and the fresh
 	// one it was saved from share
 	const key = ( ci: number, cj: number ) => named( 'chunk', { land: land!.identity, contactOcclusion, canopyShadow, plants }, ci, cj );
-	const threads = wanted ?? Math.min( 6, Math.max( 1, ( navigator.hardwareConcurrency || 4 ) - 2 ) );
+	const threads = wanted ?? Math.min( MOST_WORKERS, Math.max( 1, ( navigator.hardwareConcurrency || 4 ) - 2 ) );
 	let land: LandData | null = null;
 
 	return new Promise( ( resolve, reject ) => {
