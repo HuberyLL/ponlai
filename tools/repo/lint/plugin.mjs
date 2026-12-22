@@ -36,9 +36,7 @@
 // reader can check:
 //   // eslint-disable-next-line ponlai/scene-clock -- the build's timings, a readout
 //   const start = performance.now();
-// A file at its line limit (tools/repo/verify-file-size.mjs) takes the same comment at the end of
-// the line, as `// eslint-disable-line ponlai/<rule> -- <reason>`, so the exception adds no line. A
-// real violation that cannot be fixed yet is excepted the same way, its reason starting with
+// A real violation that cannot be fixed yet is excepted the same way, its reason starting with
 // `known violation:`. A disable comment that no longer suppresses anything is an error, so the
 // exceptions stay true. For `ponlai/scene-clock`, a reading that only measures how long something
 // took, budgets a slice of work, times out a wait or paces the game's interface in the player's
@@ -144,7 +142,7 @@ const tslOnly = selectorRule(
 		'MemberExpression[computed=false][object.name="TSL"][property.name=/^(wgsl|glsl|js|code)$/]',
 		'MemberExpression[computed=false][object.property.name="TSL"][property.name=/^(wgsl|glsl|js|code)$/]',
 	],
-	'Shaders are written in TSL only: no WGSL or GLSL in strings (wgslFn, glslFn, nativeFn, wgsl, glsl, js, code, CodeNode, FunctionNode). Write the code as TSL nodes; a helper called from several places is `Fn( ... ).setLayout( ... )`, so it compiles to one shader function. `node tools/render/wgsl-build.mjs` shows the WGSL a TSL material or kernel compiles to. The rule: AGENTS.md, What the checks hold.',
+	'Shaders are written in TSL only: no WGSL or GLSL in strings (wgslFn, glslFn, nativeFn, wgsl, glsl, js, code, CodeNode, FunctionNode). Write the code as TSL nodes; a helper called from several places is `Fn( ... ).setLayout( ... )`, so it compiles to one shader function. `node tools/render/wgsl-build.mjs` shows the WGSL a TSL material or kernel compiles to. The rule: AGENTS.md, Shaders and GPU work.',
 );
 
 // ---- history-on-graph

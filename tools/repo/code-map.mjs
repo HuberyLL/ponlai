@@ -3,8 +3,7 @@
 // The map answers "which file does this?" one level below ARCHITECTURE.md's map of the folders: every
 // tracked source file under packages/, app/ and tools/ with its header's first line. It is printed
 // from the files rather than kept as a page, so it cannot fall behind the code: each file's header
-// comment states its purpose in its first line, a sentence of its own (tools/repo/verify-headers.mjs
-// checks that line for every file under packages/ and app/).
+// comment states its purpose in its first line, a sentence of its own.
 //
 // Usage:
 //   node tools/repo/code-map.mjs                       every file of the three folders
@@ -20,8 +19,7 @@
 // In TypeScript and JavaScript the header may follow the imports, the re-exports and the type
 // aliases, which three.js's style puts first; any other statement ends the search, so a comment
 // inside the code is never taken for a header. In Python it is the module's docstring or the first
-// run of `#` comments; in CSS the first block comment. tools/repo/verify-headers.mjs imports
-// `header` and `sourceFiles` from here, so both find a header the same way.
+// run of `#` comments; in CSS the first block comment.
 //
 // Output: a line per file on stdout, grouped under its folder, `  <name>  <first line>`, and
 // `(no header)` where none was found.

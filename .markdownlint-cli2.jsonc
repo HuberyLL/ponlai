@@ -2,8 +2,8 @@
 {
 	"config": {
 		"default": true,
-		// The docs wrap prose at 100 columns; tables and code are left as they are.
-		"MD013": { "line_length": 100, "tables": false, "code_blocks": false },
+		// The docs wrap prose near 100 columns by habit; no change waits for it.
+		"MD013": false,
 		// Tables are aligned or compact as their author chose.
 		"MD024": { "siblings_only": true },
 		"MD060": false

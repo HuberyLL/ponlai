@@ -20,8 +20,7 @@
 // comes first. A section starts at a line that is not indented and opens with one to four words
 // and a colon (`Usage:`, `Options:`, `Exit codes:`), and ends before the next blank line or the
 // next section, so Usage and Options hold no blank line. The Python tools' helper,
-// tools/kit/help.py, reads a module docstring by the same rules. tools/repo/verify-tool-manuals.mjs
-// checks every entry tool against them.
+// tools/kit/help.py, reads a module docstring by the same rules.
 import { readFileSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './root.mjs';
