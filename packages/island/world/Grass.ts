@@ -9,7 +9,7 @@ import { LAWN_GAIN, MEADOW_EXTENT, MEADOW_SIZE, groundGains } from '../materials
 import { GUST_MEAN, plantGust, gustJitter, wave, windStrength, type WindState, type WindUniforms, RESPONSE, displacementAt, CANOPY_SHADE, transmission, vegetationMaterial, unjitteredPadded, TEMPORAL, debugFlags, MEADOW_SHADOWS, meadowShadowAt, meadowShadowFloor, receiveScreenAO, detailDistance, type VegetationKind, type Shared, selectVec3, tune, tuneApply, tuneUniform, liftKeyWorld } from '../../render/index.ts';
 import { islandQuality } from '../IslandQuality.ts';
 import { HEIGHT_MAP, LIP, SWARD_DEPTH, type GrassPlan } from './GrassGround.ts';
-import { GROVES } from './BambooGroves.ts';
+import { GROVES } from '../things/bamboo/Groves.ts';
 import { soilGroveAt } from '../materials/Soil.ts';
 export { plantGrass, type GrassPlan } from './GrassGround.ts';
 import { canopyTopMap, setCanopyTop, setSwardField, swardMap, tuftCrowns } from './SwardField.ts';
@@ -72,19 +72,18 @@ import { BARE_GROUND, FULL_LENGTH, GRASS_SHADOW, groundHeights, groundMap, groun
 // turf anchors splatted bilinearly (those on the cliff's face under the lip left out): the share of
 // the anchors that hold turf (inland `supportsMeadow`, on the rim the rim's turf that
 // TerrainMaterial.ts draws, RimGround.ts `rimTurfCover`, and thinning into the bamboo groves:
-// BambooGroves.ts `grassOnLitter`), their mean height (on the lip a line in the rim distance, LIP)
-// and mean sky
-// visibility, and the grass-height map (HEIGHT_MAP), which shortens toward the land's edge only:
-// the grass round a clearing in the litter keeps its height up to it. Its A holds that height map
-// free of the land's edge as well as what the edge takes off it (GROUND_A): the blades read the
-// shortened one (their lengths, their layer's shadow, and the shadow on what is not turf), and only
-// the turf's run under the layer reads the free one (`meadowGroundRuns`), so the turf along the rim,
-// under blades that shorten and thin, lies as deep in the layer as the turf inland and does not take
-// the key the layer's edge would let in. Generation
-// reads it with texel loads, and beside it the lip's map of the same size (MeadowLayer.ts `lipMap`: per texel the
-// rim distance, the roots' slope in it and the turf's reach, LIP), by which each blade on the lip
-// takes its own roots' height and grows no further out than the turf. Both are baked once, at load,
-// with the sward and crown fields the ground under the meadow reads (SwardField.ts).
+// things/bamboo/Groves.ts `grassOnLitter`), their mean height (on the lip a line in the rim distance,
+// LIP) and mean sky visibility, and the grass-height map (HEIGHT_MAP), which shortens toward the
+// land's edge only: the grass round a clearing in the litter keeps its height up to it. Its A holds
+// that height map free of the land's edge as well as what the edge takes off it (GROUND_A): the
+// blades read the shortened one (their lengths, their layer's shadow, and the shadow on what is not
+// turf), and only the turf's run under the layer reads the free one (`meadowGroundRuns`), so the turf
+// along the rim, under blades that shorten and thin, lies as deep in the layer as the turf inland and
+// does not take the key the layer's edge would let in. Generation reads it with texel loads, and
+// beside it the lip's map of the same size (MeadowLayer.ts `lipMap`: per texel the rim distance, the
+// roots' slope in it and the turf's reach, LIP), by which each blade on the lip takes its own roots'
+// height and grows no further out than the turf. Both are baked once, at load, with the sward and
+// crown fields the ground under the meadow reads (SwardField.ts).
 
 type F = THREE.Node<'float'>;
 type U = THREE.Node<'uint'>;

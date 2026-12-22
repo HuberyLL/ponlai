@@ -1,6 +1,6 @@
 // tools/render/wgsl-build.mjs's entry for the plants that bend from their root in the one wind
 // (packages/render/vegetation/Deform.ts): the bamboo's culms and leaves
-// (packages/island/world/BambooMaterials.ts) and the yunpeng (packages/island/world/Yunpeng.ts),
+// (packages/island/things/bamboo/Materials.ts) and the yunpeng (packages/island/world/Yunpeng.ts),
 // built as the page builds them, their prototypes drawn as instances
 // (packages/render/vegetation/PlantInstances.ts), over one culm and one clump (the shaders do not
 // depend on the sites). The leaves are on a stand-in atlas (the painter draws on canvases, which
@@ -8,7 +8,7 @@
 // the yunpeng's whole and fading draws.
 
 import * as THREE from 'three/webgpu';
-import { Bamboo } from '../../../packages/island/world/Bamboo.ts';
+import { Bamboo } from '../../../packages/island/things/bamboo/Draw.ts';
 import { Yunpeng } from '../../../packages/island/world/Yunpeng.ts';
 import { shared } from '../../../packages/render/shared.ts';
 import { ISLAND_LOOK } from '../../../packages/island/look/IslandLook.ts';
@@ -21,11 +21,11 @@ const texture = () => {
 
 };
 
-/** A bamboo over one culm (Bamboo.ts), for the entries that build its materials. */
+/** A bamboo over one culm (things/bamboo/Draw.ts), for the entries that build its materials. */
 export function standInBamboo( atlas = { map: texture(), alpha: texture(), ids: texture() } ) {
 
 	const culm = { x: 0, y: 0, z: 0, grove: 0.5, height: 7, radius: 0.035, age: 0.5, outX: 1, outZ: 0, lean: 0.05, bow: 0.3, seed: 1 };
-	return new Bamboo( { culms: [ culm ] }, { shared, atlas } );
+	return new Bamboo( [ culm ], { shared, atlas } );
 
 }
 

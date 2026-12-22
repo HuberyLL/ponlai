@@ -71,7 +71,7 @@ const seed = Number( options.seed ?? 1 ), size = options.size ?? 'medium';
 // ------------------------------------------------------------------ the subjects
 
 const land = worldLand( seed, size );
-const { plants, culms, resources } = land.placed;
+const { plants, resources } = land.placed;
 const roster = new Map( resources.map( ( r ) => [ r.id, r ] ) );
 const centre = { x: resources.reduce( ( a, r ) => a + r.x, 0 ) / resources.length, z: resources.reduce( ( a, r ) => a + r.z, 0 ) / resources.length };
 const near = ( a, b ) => Math.hypot( a.x - b.x, a.z - b.z );
@@ -111,14 +111,14 @@ if ( subjects.includes( 'palm' ) ) {
 if ( subjects.includes( 'bamboo' ) ) {
 
 	const groves = new Map();
-	for ( const c of culms ) {
+	for ( const c of plants.bamboo ) {
 
 		const g = groves.get( c.grove ) ?? { x: 0, z: 0, n: 0 };
 		g.x += c.x; g.z += c.z; g.n ++;
 		groves.set( c.grove, g );
 
 	}
-	const footOf = ( r ) => culms.reduce( ( best, c ) => near( c, r ) < near( best, r ) ? c : best );
+	const footOf = ( r ) => plants.bamboo.reduce( ( best, c ) => near( c, r ) < near( best, r ) ? c : best );
 	const middleOf = ( r ) => {
 
 		const g = groves.get( footOf( r ).grove );

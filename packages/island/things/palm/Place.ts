@@ -1,7 +1,7 @@
 import { hash3i } from '../../../render/data.ts';
 import { beachShare, inlandDepth, swellFacing } from '../../world/Terrain.ts';
 import type { PlacedThing, ThingGround, ThingSite } from '../Placed.ts';
-import { range, stream } from '../Planting.ts';
+import { range, single, stream } from '../Planting.ts';
 
 // Where the coconut palms stand, and what the rest of the island asks of them.
 //
@@ -115,7 +115,7 @@ export const palm: PlacedThing<PalmSite> = {
 	name: 'palm',
 	room: 5,
 	place,
-	resource: true,
+	resource: single,
 	// the trunk's top `lean` of its height out along its turn and its height over the foot (Draw.ts
 	// `palmBend`'s curve ends there), and the fronds' reach round it
 	crown( site ) {

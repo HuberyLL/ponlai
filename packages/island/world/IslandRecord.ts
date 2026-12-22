@@ -1,9 +1,9 @@
 import type { ThingSite, ThingSites } from '../things/Placed.ts';
-import type { CulmSite } from './BambooGroves.ts';
-import { LAND, LAND_N, LandLattice } from './LandLattice.ts';
+import type { CulmSite } from '../things/bamboo/Place.ts';
+import { GROUND_CELL, LAND, LAND_N, LandLattice } from './LandLattice.ts';
 import type { LandPlacement } from './LandPlacement.ts';
 import type { Outcrop } from './Outcrops.ts';
-import { GROUND_CELL, type Resource } from './Resources.ts';
+import type { Resource } from './Resources.ts';
 import { beachStart, landMiddle, type TerrainDraw, type TerrainGrids } from './Terrain.ts';
 
 // What a save keeps of its island: the land, what the terrain is built from, and what the rules read.
@@ -70,14 +70,14 @@ export type RecordedPlacement = Pick<IslandRecord, 'culms' | 'pines' | 'palms' |
 /** The record's part of a placement (LandPlacement.ts), in the record's order. */
 export function recordedPlacement( placed: LandPlacement ): RecordedPlacement {
 
-	const { pine = [], palm = [], shrub = [] } = placed.plants as { pine?: ThingSite[]; palm?: PalmRecord[]; shrub?: ThingSite[] };
-	return { culms: placed.culms, pines: pine, palms: palm, shrubs: shrub, outcrops: placed.outcrops, resources: placed.resources };
+	const { bamboo = [], pine = [], palm = [], shrub = [] } = placed.plants as { bamboo?: CulmSite[]; pine?: ThingSite[]; palm?: PalmRecord[]; shrub?: ThingSite[] };
+	return { culms: bamboo, pines: pine, palms: palm, shrubs: shrub, outcrops: placed.outcrops, resources: placed.resources };
 
 }
 
 /** The things' sites a record keeps (things/Placed.ts), by the things' names: the record's keys are
  * the saves' format, so only this file ties the two. */
-export const recordedThings = ( record: RecordedPlacement ): ThingSites => ( { pine: record.pines, palm: record.palms, shrub: record.shrubs } );
+export const recordedThings = ( record: RecordedPlacement ): ThingSites => ( { bamboo: record.culms, pine: record.pines, palm: record.palms, shrub: record.shrubs } );
 
 /** The game's start on a land, where a new game's first islanders wake: a place on a beach's sand by
  * the roster's palms (Terrain.ts `beachStart`: the sand people walk on, `walk` a byte per cell of

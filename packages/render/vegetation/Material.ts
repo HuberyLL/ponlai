@@ -27,7 +27,7 @@ import { tuneApply, tuneUniform } from '../debug/Tune.ts';
 //      blade's diffuse wrapped round by its translucency and `transmission`; a translucent leaf's
 //      thin layer in its Lambert's place, without `transmission`)
 //   -> a leaf's specular (`LEAF_F0`, `useSpecular`).
-// Families: 'leaf' (alpha-tested leaves: the bamboo's sprays, BambooMaterials.ts, on a map and
+// Families: 'leaf' (alpha-tested leaves: the bamboo's sprays, bamboo/Materials.ts, on a map and
 // alpha map of their own; the folded leaf, vegetation/LeafTexture.ts, by default; or with no map, cut
 // by a mask in the shader, `cutout`: a frond's leaflets), 'blade' (the meadow's blades: tagged as vegetation, no leaf map, drawn
 // whole or not at all by `coverageDither`'s threshold) and 'sod' (not

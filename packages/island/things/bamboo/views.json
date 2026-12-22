@@ -1,0 +1,17 @@
+[
+	{
+		"name": "bamboo-grove",
+		"q": "weather=fair&hour=9&dist=70&az=135",
+		"eval": "const p = s.placement().resources.filter( ( r ) => r.kind === 'bamboo' ).reduce( ( m, r ) => r.full > m.full ? r : m ), t = s.controls.target, d = s.camera.position.clone().sub( t ); t.x = p.x; t.z = p.z; s.camera.position.copy( t ).add( d ); s.controls.update();"
+	},
+	{
+		"name": "bamboo-crown",
+		"q": "weather=clear&hour=10&dist=26&az=200",
+		"eval": "const p = s.placement().resources.filter( ( r ) => r.kind === 'bamboo' ).reduce( ( m, r ) => r.full > m.full ? r : m ), t = s.controls.target, d = s.camera.position.clone().sub( t ); t.set( p.x, t.y + 0.7 * p.size, p.z ); s.camera.position.copy( t ).add( d ); s.controls.update();"
+	},
+	{
+		"name": "bamboo-dusk",
+		"q": "weather=clear&preset=golden-hour&dist=45&az=135",
+		"eval": "const p = s.placement().resources.filter( ( r ) => r.kind === 'bamboo' ).reduce( ( m, r ) => r.full > m.full ? r : m ), t = s.controls.target, d = s.camera.position.clone().sub( t ); t.x = p.x; t.z = p.z; s.camera.position.copy( t ).add( d ); s.controls.update();"
+	}
+]

@@ -125,7 +125,7 @@ import { reefAt, reefSample } from '../../packages/island/world/Reef.ts';
 import { buildFarGrid } from '../../packages/island/world/Bathymetry.ts';
 import { floorCells } from '../../packages/island/world/SeabedTile.ts';
 import { worldLand } from '../../packages/island/world/WorldLand.ts';
-import { middleOf, setGroveLand } from '../../packages/island/world/BambooGroves.ts';
+import { middleOf, setGroveLand } from '../../packages/island/things/bamboo/Groves.ts';
 import { islandRecordOf } from '../../packages/game/sim/grid.ts';
 
 const FRAME = { small: 90, medium: 105, large: 120 };

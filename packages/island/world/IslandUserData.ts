@@ -25,7 +25,7 @@ export const ISLAND_USER_DATA = {
 		means: 'builds the terrain\'s other tiling variant, so a running page can swap them; marks a terrain material',
 	},
 	culms: {
-		on: 'object', sets: 'world/Bamboo.ts', reads: 'world/IslandClasses.ts',
+		on: 'object', sets: 'things/bamboo/Draw.ts', reads: 'world/IslandClasses.ts',
 		means: 'a mesh of the bamboo\'s culms, wood in the radiance grid\'s kinds',
 	},
 	blades: {

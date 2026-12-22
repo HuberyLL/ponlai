@@ -27,7 +27,7 @@ export function islandHandles( render: RenderParts, island: IslandParts, page: P
 		},
 		handles( jump ) {
 
-			const { controls, freeControls, landInfo, grass, yunpeng, bamboo } = island;
+			const { controls, freeControls, landInfo, grass, yunpeng, things } = island;
 			const { establishScene, setTime } = jump;
 			return {
 				land: landInfo, controls, freeControls, cameraSettings: page.cameraSettings, setCameraMode: page.setCameraMode, setCameraView: page.setCameraView,
@@ -56,7 +56,7 @@ export function islandHandles( render: RenderParts, island: IslandParts, page: P
 				// where the bamboo's culms stand (x, z, ... flat)
 				bambooSites: () => {
 
-					return bamboo.sites().culms.flatMap( ( c ) => [ c.x, c.z ] );
+					return things.bamboo!.plants.plants.flatMap( ( c ) => [ c.x, c.z ] );
 
 				},
 				// null without a plant bed; with `plantStand`, the counts are the stand's too

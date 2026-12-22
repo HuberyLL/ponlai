@@ -93,7 +93,7 @@ const FAR: Level = { trunk: 6, limbs: [ 4, 3 ], twigs: 3, cards: BROADLEAF.far.c
 export const LOBE_ROWS = lobeTable( BROADLEAF.variants.seed, 8, [ { variants: BROADLEAF.variants.count, lobes: BROADLEAF.lobes.length, drops: BROADLEAF.variants.drops } ] );
 
 /** A tree's wind load, its main bend's load in fair's mean wind (Deform.ts mainBend's lambda_0),
- * as Bamboo.ts `culmLoad`'s: lambda_0 = F0 H^2 / EI0, the crown's drag over the trunk's stiffness
+ * as bamboo/Draw.ts `culmLoad`'s: lambda_0 = F0 H^2 / EI0, the crown's drag over the trunk's stiffness
  * at its foot, for the tree scaled by `scale`. The trunk: a solid round section of radius
  * BROADLEAF.trunk, EI0 = E pi D^4 / 64 (E a green hardwood's). The crown: the ellipse of its radii across
  * the wind, loaded by F0 = 0.5 rho C_D A U^2 (Deform.ts CROWN_DRAG), U fair's mean wind at its

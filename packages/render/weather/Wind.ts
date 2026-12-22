@@ -76,7 +76,7 @@ import { selectFloat } from '../materials/Select.ts';
 // root, every vertex keeping its distance from it (vegetation/Deform.ts `mainBend`). The main bend
 // follows the drag on the plant: the gusted wind 10 m up over fair's (`plantWind`), raised to its
 // kind's drag exponent and scaled by the plant's own load in fair's mean wind, set by its height,
-// its crown's area and its stiffness (Deform.ts, Bamboo.ts, Yunpeng.ts). A limb on a plant
+// its crown's area and its stiffness (Deform.ts, bamboo/Draw.ts, Yunpeng.ts). A limb on a plant
 // (Deform.ts `branchBend`, `sprayBend`) takes a load linear in the wind's strength at the root,
 // u_p = sat( w / plantSpeed ) (`plantLoad`, `windField`'s z). A plant's swing about its bend
 // runs on the plants' travel (`plantClock`) at the kind's rate in swings a metre, so its frequency

@@ -1,4 +1,4 @@
-import { GROVES, groveAt } from '../../world/BambooGroves.ts';
+import { GROVES, groveAt } from '../bamboo/Groves.ts';
 import { inlandDepth } from '../../world/Terrain.ts';
 import type { PlacedThing, ThingGround, ThingSite } from '../Placed.ts';
 import { alongGroves, drawn, plainPlant } from '../Planting.ts';

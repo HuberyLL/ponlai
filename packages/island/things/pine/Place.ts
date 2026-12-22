@@ -1,8 +1,8 @@
 import { hash3i, mulberry32 } from '../../../render/data.ts';
-import { GROVES, grovesOf, middleOf } from '../../world/BambooGroves.ts';
 import { inlandDepth } from '../../world/Terrain.ts';
 import type { PlacedThing, ThingGround, ThingSite } from '../Placed.ts';
-import { clearOfGroves, landArea, range, stream } from '../Planting.ts';
+import { GROVES, grovesOf, middleOf } from '../bamboo/Groves.ts';
+import { clearOfGroves, landArea, range, single, stream } from '../Planting.ts';
 
 // Where the pines stand, and what the rest of the island asks of them.
 //
@@ -12,7 +12,7 @@ import { clearOfGroves, landArea, range, stream } from '../Planting.ts';
 // alone, so the shade's plants grow under its crown). The first is the tallest and the others smaller
 // the farther out (`scale`), with a young pine or two just beyond the stand (`young`), so a stand is
 // never a row of equal cones. Each stand takes the place farthest from the woods already there (every
-// grove's edge, the stands taken and the land's middle: BambooGroves.ts `middleOf`), at least `gap` m
+// grove's edge, the stands taken and the land's middle: bamboo/Groves.ts `middleOf`), at least `gap` m
 // from them, so the woods spread over the land with the meadow open between them. A land that gives
 // fewer than `assured` pines that way (a narrow one, a ring island's, or one whose open land lies
 // about the middle) takes more stands by the same rule from wider candidates (`wide`: nearer the
@@ -130,7 +130,7 @@ export const pine: PlacedThing = {
 	name: 'pine',
 	room: 1.6,
 	place,
-	resource: true,
+	resource: single,
 	canopy: { reach: PINES.reach, under: { count: [ 3, 6 ], ring: [ 1.4, 3.6 ] } },
 	crown( site ) {
 

@@ -90,22 +90,22 @@ const LIP_SKIN = [ 0.5, 0.52, 0.5 ], LIP_LEDGE = 1.2, RIM_SOIL_TONE = 0.6;
 // The meadow's ground. Between the blades, near and far alike, the meadow scan's soil (below): brown
 // earth seen through the gaps in the sward, at every distance, so the meadow's colour is its
 // blades' over its soil.
-// Under the bamboo groves the floor is the same soil, the grass sparser over it (BambooGroves.ts
-// `grassOnLitter`), so the island's ground is one ground. The scan: its tile (m), its mean colour (linear), and the
-// brightness range (its 5th to 95th percentiles) that ranks its height, for the hex tiles' seams.
-// The meadow's soil is taken toward ochre (GROUND_OCHRE): its colour multiplied by `balance` (its
-// luminance kept), from a red brown (over its soil, its pixels redder than green: hue 72 degrees in
-// Oklab, R/G 1.65, B/G 0.45) to a yellow brown (the brighter half: 88 degrees, R/G 1.54, B/G 0.17,
-// chroma 1.45 times), where it read grey violet beside the blades. Its small leaves, green and
-// yellow (a quarter of its pixels: their green within `green` of their red, in shares of their
-// luminance, where the soil's lies near -0.6), read as clover between the blades: they take the
-// soil's colour (`soil`, through the same balance) at their own value, so only their shapes are
-// left in its grain (at half their value they drew dark stains where the leaves lay thick). `gain` sets its mean at the blades' mean albedo.
-// The scan's normal and roughness show wherever the floor does (`floorShare`).
-// The ground reads the scan, mapped from above, up to the slopes of the lip's bevel, so the bevel's
-// turf is the meadow's own ground; only steeper faces, where the scan would run down the slope in
-// stripes, take its mean (GROUND_FLAT, by the surface's up). Below it the bevel was one flat colour,
-// a smooth band between the blades and the rock.
+// Under the bamboo groves the floor is the same soil, the grass sparser over it
+// (things/bamboo/Groves.ts `grassOnLitter`), so the island's ground is one ground. The scan: its tile
+// (m), its mean colour (linear), and the brightness range (its 5th to 95th percentiles) that ranks
+// its height, for the hex tiles' seams. The meadow's soil is taken toward ochre (GROUND_OCHRE): its
+// colour multiplied by `balance` (its luminance kept), from a red brown (over its soil, its pixels
+// redder than green: hue 72 degrees in Oklab, R/G 1.65, B/G 0.45) to a yellow brown (the brighter
+// half: 88 degrees, R/G 1.54, B/G 0.17, chroma 1.45 times), where it read grey violet beside the
+// blades. Its small leaves, green and yellow (a quarter of its pixels: their green within `green` of
+// their red, in shares of their luminance, where the soil's lies near -0.6), read as clover between
+// the blades: they take the soil's colour (`soil`, through the same balance) at their own value, so
+// only their shapes are left in its grain (at half their value they drew dark stains where the leaves
+// lay thick). `gain` sets its mean at the blades' mean albedo. The scan's normal and roughness show
+// wherever the floor does (`floorShare`). The ground reads the scan, mapped from above, up to the
+// slopes of the lip's bevel, so the bevel's turf is the meadow's own ground; only steeper faces,
+// where the scan would run down the slope in stripes, take its mean (GROUND_FLAT, by the surface's
+// up). Below it the bevel was one flat colour, a smooth band between the blades and the rock.
 const GROUND_SCANS = {
 	meadow: { tile: 1.3, mean: [ 0.1388, 0.0995, 0.0376 ], luma: [ 0.036, 0.238 ], gain: 0.947 },
 } as const;

@@ -1,7 +1,8 @@
 import type * as THREE from 'three/webgpu';
 import type { PlantInstances, Shared, VegetationKind } from '../../render/index.ts';
 import { herbDrawn } from '../world/Herbs.ts';
-import type { PlacedThing, ThingSite } from './Placed.ts';
+import type { PlacedThing, ThingFoot, ThingSite } from './Placed.ts';
+import { bambooDrawn } from './bamboo/Draw.ts';
 import { bananaDrawn } from './banana/Draw.ts';
 import { broadleafDrawn } from './broadleaf/Draw.ts';
 import { elephantEar } from './elephantEar/Place.ts';
@@ -38,14 +39,15 @@ export interface BuiltThing {
 }
 export type Outline = readonly ( readonly [ share: number, reach: number ] )[];
 
-export interface DrawnThing<S extends ThingSite = ThingSite> {
+export interface DrawnThing<S extends ThingFoot = ThingSite> {
 	placed: PlacedThing<S>;
 	build( sites: readonly S[], scene: ThingScene ): BuiltThing;
 }
 
 /** The things in the order the scene draws them: draws of equal render order and depth keep it, so
- * it is part of the picture. They are drawn after the bamboo. */
-export const DRAWN: readonly DrawnThing[] = [
+ * it is part of the picture. */
+export const DRAWN: readonly DrawnThing<ThingFoot>[] = [
+	bambooDrawn,
 	broadleafDrawn,
 	pineDrawn,
 	shrubDrawn,

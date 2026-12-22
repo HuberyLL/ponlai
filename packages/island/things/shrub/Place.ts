@@ -1,5 +1,5 @@
 import type { PlacedThing, ThingSite } from '../Placed.ts';
-import { plainPlant } from '../Planting.ts';
+import { plainPlant, single } from '../Planting.ts';
 
 // What the rest of the island asks of the shrubs.
 //
@@ -9,7 +9,7 @@ import { plainPlant } from '../Planting.ts';
 export const shrub = {
 	name: 'shrub',
 	room: 2.4,
-	resource: true,
+	resource: single,
 	sink: ( site: ThingSite ) => 0.08 * site.scale,
 	...plainPlant( { scale: [ 0.75, 1.3 ], prototypes: 2 }, { row: 1, width: 7, patch: 2.5, step: 2, jitter: 0.6, salt: [ 6400, 6000 ] } ),
 } satisfies PlacedThing;

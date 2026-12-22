@@ -26,7 +26,7 @@ export interface FloorPalette {
 }
 
 /** How much of the light the seagrass's and the Sargassum's leaves let through (Underwater.ts
- * `translucency`): thin leaves, as the bamboo's on the land (world/BambooMaterials.ts
+ * `translucency`): thin leaves, as the bamboo's on the land (things/bamboo/Materials.ts
  * LEAF_TRANSLUCENCY); a coral lets none. */
 export const LEAF_TRANSLUCENCY = 0.5;
 

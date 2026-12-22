@@ -1,11 +1,11 @@
 import { hash3i, mulberry32 } from '../../render/data.ts';
 import type { PlantSite } from '../../render/index.ts';
-import { GROVES, groveAt, growCulm, type CulmSite } from './BambooGroves.ts';
+import { groveAt } from '../things/bamboo/Groves.ts';
 import { surfaceHeights } from './ChunkMerge.ts';
 import { sampleRimGround } from './RimGround.ts';
 import { SEABED_TILE } from './SeabedTile.ts';
 import type { WorldData } from './types.ts';
-import { PLACED, sunk, type PlacedThing, type ThingBed, type ThingSite, type ThingSites } from '../things/Placed.ts';
+import { PLACED, sunk, type AnyThing, type ThingBed, type ThingFoot, type ThingSites } from '../things/Placed.ts';
 
 // The plant bed: one plant of each kind and a patch of each on an open stretch of the land.
 //
@@ -21,11 +21,9 @@ import { PLACED, sunk, type PlacedThing, type ThingBed, type ThingSite, type Thi
 // - What: rows across the bearing from the land's centroid to the bed, in pairs about the bed's
 //   middle (BED.rows): the singles' on the coast's side of the centre and the patches' behind it, a
 //   slot per kind in each, each as wide as its kind needs. Each thing (things/Placed.ts `bed`) says
-//   its row and its width, and lays its own single and patch; the first row holds the default plant
-//   and the bamboo too. The island's own culms inside BED.clear are cleared (Bamboo.ts), so the bed
-//   holds only its own plants in a ring of open meadow; the meadow and the yunpeng stay.
-// - The bamboo grows as the groves grow it (BambooGroves.ts `growCulm`): the single as a grove's
-//   culm, the patch a grove's lattice of cells in a disc, each leaning out from the patch's middle.
+//   its row and its width, and lays its own single and patch; the first row starts with the default
+//   plant. The island's own bamboo inside BED.clear is cleared (CLEARED), so the bed holds only its
+//   own plants in a ring of open meadow; the meadow and the yunpeng stay.
 // - The default plant (render/vegetation/DefaultPlant.ts) stands at its slots as a kind registered
 //   without art.
 // - The views: tools/island/parity/views.mjs `bed-*` frame the bed from the coast's side, by the
@@ -46,17 +44,20 @@ export const BED = {
 	inset: 1, // the disc's least distance in from the cliff's edge (m)
 	lattice: 2, // the candidates' spacing (m)
 	rows: [ 6, 14, 21 ], // the rows' distances either side of the centre along the bearing (m)
-	// the default plant and the bamboo, at the start of the first row: each slot's width along the row
-	// and its patch's radius (m), and the default plant's spacing in its patch (m)
+	// the default plant, at the start of the first row: its slot's width along the row, its patch's
+	// radius and its spacing there (m)
 	default: { width: 5, patch: 2, spacing: 1.2 },
-	bamboo: { width: 7, patch: 3 },
 	// the things that come first in a row, so the views show the kinds where they always stood; the
 	// others follow in the things' order
-	first: [ 'fern', 'banana', 'broadleaf' ],
+	first: [ 'bamboo', 'fern', 'banana', 'broadleaf' ],
 };
 
+/** The things too tall and dense to stand in what is laid on the bed's stretch (the bed, the test
+ * hamlet): the island's own of them are cleared there. */
+export const CLEARED: readonly string[] = [ 'bamboo' ];
+
 // the things the bed holds, in their order along the rows
-const LAID = PLACED.filter( ( thing ): thing is PlacedThing & { bed: ThingBed<ThingSite> } => thing.bed !== undefined );
+const LAID = PLACED.filter( ( thing ): thing is AnyThing & { bed: ThingBed<ThingFoot> } => thing.bed !== undefined );
 const BED_THINGS = [ ...BED.first.flatMap( ( name ) => LAID.filter( ( thing ) => thing.name === name ) ), ...LAID.filter( ( { name } ) => ! BED.first.includes( name ) ) ];
 
 /** The stand's things and the room each keeps (m, a crown's width), the widest first: see the
@@ -73,11 +74,9 @@ export interface PlantBed {
 	radius: number;
 	/** the default plant's sites: the single first, then the patch */
 	defaults: PlantSite[];
-	/** the bamboo's culms: the single first, then the patch */
-	culms: CulmSite[];
 	/** the things' (things/Placed.ts), by their names: the single first, then the patch */
 	things: ThingSites;
-	/** whether ( x, z ) lies inside the disc cleared of the island's culms (BED.clear) */
+	/** whether ( x, z ) lies inside the disc cleared of the island's bamboo (BED.clear) */
 	holds: ( x: number, z: number ) => boolean;
 }
 
@@ -97,11 +96,11 @@ const discPoints = ( x: number, z: number, r: number ) => {
 };
 
 /** The bed on `data`'s land, its bearing from the land's `centroid` (see the header). */
-export function pickBed( data: WorldData, centroid: { x: number; z: number }, stand: { culms: readonly CulmSite[]; kinds: readonly string[] } | null = null ): PlantBed {
+export function pickBed( data: WorldData, centroid: { x: number; z: number }, stand: { places: readonly ThingFoot[]; kinds: readonly string[] } | null = null ): PlantBed {
 
 	const top = surfaceHeights( data ), { centre } = bedSite( data, centroid );
 	const bed = layBed( centre.x, centre.z, centroid, top );
-	return stand ? standOver( bed, stand.culms, stand.kinds, top ) : bed;
+	return stand ? standOver( bed, stand.places, stand.kinds, top ) : bed;
 
 }
 
@@ -150,9 +149,9 @@ function bedFrame( x: number, z: number, centroid: { x: number; z: number } ): {
 
 }
 
-/** The bed with the stand of `kinds` over the island's `culms` (see the header): the kinds' sites
- * after the bed's own, and every culm of the island cleared. */
-function standOver( bed: PlantBed, culms: readonly CulmSite[], kinds: readonly string[], top: ( x: number, z: number ) => number ): PlantBed {
+/** The bed with the stand of `kinds` at `places`, those of the island's culms (see the header): the
+ * kinds' sites after the bed's own, and every culm of the island cleared. */
+function standOver( bed: PlantBed, places: readonly ThingFoot[], kinds: readonly string[], top: ( x: number, z: number ) => number ): PlantBed {
 
 	// (`kinds` in STAND's order: the widest first)
 	const most = STAND[ 0 ].room;
@@ -170,8 +169,8 @@ function standOver( bed: PlantBed, culms: readonly CulmSite[], kinds: readonly s
 		return true;
 
 	};
-	const things = new Map( BED_THINGS.map( ( { name } ): [ string, ThingSite[] ] => [ name, [ ...bed.things[ name ] ?? [] ] ] ) );
-	for ( const { thing, grow, room } of STAND ) if ( kinds.includes( thing.name ) ) for ( const c of culms ) {
+	const things = new Map( BED_THINGS.map( ( { name } ): [ string, ThingFoot[] ] => [ name, [ ...bed.things[ name ] ?? [] ] ] ) );
+	for ( const { thing, grow, room } of STAND ) if ( kinds.includes( thing.name ) ) for ( const c of places ) {
 
 		const h = hash3i( Math.round( c.x * 100 ), Math.round( c.z * 100 ), 6113 );
 		if ( kinds[ Math.min( kinds.length - 1, Math.floor( h * kinds.length ) ) ] !== thing.name ) continue;
@@ -195,7 +194,7 @@ function layBed( x: number, z: number, centroid: { x: number; z: number }, top: 
 	const { toward, across } = bedFrame( x, z, centroid );
 	// the kind's slot in its row on the coast's side (+1) or behind (-1): the slots side by side along
 	// the row, each as wide as its kind's, the row centred on the bed's centre
-	const slots = [ { kind: 'default', row: 0, width: BED.default.width }, { kind: 'bamboo', row: 0, width: BED.bamboo.width }, ...BED_THINGS.map( ( { name, bed } ) => ( { kind: name, row: bed.row, width: bed.width } ) ) ];
+	const slots = [ { kind: 'default', row: 0, width: BED.default.width }, ...BED_THINGS.map( ( { name, bed } ) => ( { kind: name, row: bed.row, width: bed.width } ) ) ];
 	const slot = ( kind: string, side: number ) => {
 
 		const own = slots.find( ( k ) => k.kind === kind )!, row = slots.filter( ( k ) => k.row === own.row );
@@ -217,21 +216,7 @@ function layBed( x: number, z: number, centroid: { x: number; z: number }, top: 
 
 	}
 
-	// the bamboo: one grove's culm, upright, then a grove's cells in the patch's disc, leaning out
 	const stream = ( i: number, j: number ) => mulberry32( ( hash3i( i, j, 9203 ) * 4294967296 ) >>> 0 );
-	const single = slot( 'bamboo', 1 ), grove = slot( 'bamboo', - 1 );
-	const culms: CulmSite[] = [ growCulm( stream( 0, 0 ), single.x, single.z, 1, 0, top ) ];
-	const cell = GROVES.cell, m = Math.ceil( BED.bamboo.patch / cell );
-	for ( let j = - m; j < m; j ++ ) for ( let i = - m; i < m; i ++ ) {
-
-		const rng = stream( i + 1000, j + 1000 );
-		const px = grove.x + ( i + 0.167 + 0.667 * rng() ) * cell, pz = grove.z + ( j + 0.167 + 0.667 * rng() ) * cell;
-		const ox = px - grove.x, oz = pz - grove.z;
-		if ( Math.hypot( ox, oz ) > BED.bamboo.patch || rng() >= GROVES.dense ) continue;
-		culms.push( growCulm( rng, px, pz, 1, Math.atan2( oz, ox ), top ) );
-
-	}
-
 	// the things, each in its slot
 	const things = Object.fromEntries( BED_THINGS.map( ( thing ) => {
 
@@ -242,7 +227,7 @@ function layBed( x: number, z: number, centroid: { x: number; z: number }, top: 
 
 	const r2 = BED.clear * BED.clear;
 	return {
-		centre: site( x, z ), toward, across, radius: BED.radius, defaults, culms, things,
+		centre: site( x, z ), toward, across, radius: BED.radius, defaults, things,
 		holds: ( px, pz ) => ( px - x ) ** 2 + ( pz - z ) ** 2 <= r2,
 	};
 

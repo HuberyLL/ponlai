@@ -101,7 +101,8 @@ import { floorAt, seabedFloor, FLOOR_BOTTOM, FLOOR_STEP } from './Bathymetry.ts'
 import { buildFloorTile, floorCells, landGround, SEABED_TILE, TILE_REACH, TILE_SIDE } from './SeabedTile.ts';
 import { casterColumns, groundGrid, submergedIndex, wholeDry, SEA_LEVEL, type GroundGrid } from './ChunkDerived.ts';
 import { scatterTop } from './Anchors.ts';
-import { groveSky, setGroveLand, setPlants } from './BambooGroves.ts';
+import { groveSky, setGroveLand } from '../things/bamboo/Groves.ts';
+import { setPlants } from './PlantSwitch.ts';
 import { buildRimLip, ownTexels, rimGroundTile, RimLattice, RIM_PAD } from './RimGround.ts';
 import { boundedSceneField, contactVisibilitySampler, type SolidBounds } from './SkyOcclusion.ts';
 import { bakeProbes, COLUMNS, LAMP_FLOATS, LEVELS, PROBE_NEAR } from './AmbientProbes.ts';
@@ -311,7 +312,7 @@ export interface ChunkOptions {
 	// anchors' `groveSky`); off where the ambient volume carries it (lighting/AmbientSample.ts
 	// CANOPY_SHADE), and off by default as the app builds it, so the node builds check that path
 	canopyShadow?: boolean;
-	// whether the land holds its plants (BambooGroves.ts `setPlants`: `plants=off` leaves the probes
+	// whether the land holds its plants (PlantSwitch.ts: `plants=off` leaves the probes
 	// and the canopy without the groves); on by default
 	plants?: boolean;
 }
@@ -417,11 +418,11 @@ function islandSurface( ctx: Setup, ci: number, cj: number, span: number, column
 
 }
 
-// The bamboo's canopy over the island's top (BambooGroves.ts `groveSky`): its sky visibility (`ao`)
-// times the share of the sky the groves leave the ground there, fading out down the cliff's top 2 m.
-// A function of each vertex's point, so every chunk and block agrees on it. Not where the ambient
-// volume lights the ground (`canopyShadow` off): its probes see the groves, and the canopy would
-// darken the floor twice.
+// The bamboo's canopy over the island's top (things/bamboo/Groves.ts `groveSky`): its sky visibility
+// (`ao`) times the share of the sky the groves leave the ground there, fading out down the cliff's
+// top 2 m. A function of each vertex's point, so every chunk and block agrees on it. Not where the
+// ambient volume lights the ground (`canopyShadow` off): its probes see the groves, and the canopy
+// would darken the floor twice.
 function underCanopy( mesh: MeshData, fp: Footprint ): void {
 
 	const { positions, ao } = mesh;
@@ -674,7 +675,7 @@ function scatterAnchors( ctx: Setup, area: Bounds ): Float32Array {
 		const k = kept[ a ], dst = a * VEGETATION_STRIDE;
 		for ( let j = 0; j < 8; j ++ ) reach[ dst + j ] = raw[ k + j ];
 		const x = raw[ k ], z = raw[ k + 2 ];
-		// (under the bamboo's canopy too, BambooGroves.ts `groveSky`, unless the ambient volume
+		// (under the bamboo's canopy too, things/bamboo/Groves.ts `groveSky`, unless the ambient volume
 		// carries it: `canopyShadow`)
 		reach[ dst + 8 ] = ( visibility?.( x, raw[ k + 1 ], z, raw[ k + 3 ], raw[ k + 4 ], raw[ k + 5 ] ) ?? 1 ) * ( ctx.canopyShadow ? groveSky( x, z ) : 1 );
 

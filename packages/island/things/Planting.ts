@@ -1,7 +1,8 @@
 import { hash3i, mulberry32 } from '../../render/data.ts';
-import { GROVES, groveAt } from '../world/BambooGroves.ts';
+import { GROUND_CELL, LAND } from '../world/LandLattice.ts';
 import { inlandDepth } from '../world/Terrain.ts';
-import type { PlacedThing, ThingBed, ThingGround, ThingSite } from './Placed.ts';
+import type { PlacedThing, ThingBed, ThingFoot, ThingGround, ThingResource, ThingSite } from './Placed.ts';
+import { GROVES, groveAt } from './bamboo/Groves.ts';
 
 // What the things' placements share: the draws, the way round the groves, a plain plant's numbers.
 //
@@ -18,7 +19,7 @@ export const range = ( r: Range, t: number ) => r[ 0 ] + ( r[ 1 ] - r[ 0 ] ) * t
 export const stream = ( i: number, j: number, salt: number ) => mulberry32( ( hash3i( i, j, salt ) * 4294967296 ) >>> 0 );
 
 /** A site's numbers but its foot. */
-export type Grown<S extends ThingSite = ThingSite> = Omit<S, 'x' | 'y' | 'z'>;
+export type Grown<S extends ThingFoot = ThingSite> = Omit<S, 'x' | 'y' | 'z'>;
 
 /** A plant's turn, scale, prototype and seed, drawn in this order: its scale at `size` (0..1) of the
  * range, drawn if not given. */
@@ -51,6 +52,15 @@ export function plainPlant( numbers: { scale: Range; prototypes: number }, { pat
 	} satisfies Pick<PlacedThing, 'grow' | 'bed'>;
 
 }
+
+const groundCell = ( v: number ) => Math.floor( ( v + LAND.half ) / GROUND_CELL );
+/** What people take one by one: each plant a resource of its own, named by its foot's cell of the
+ * game's ground (every plant's room is wider than a cell, so a cell holds at most one of a kind). */
+export const single: ThingResource<ThingSite> = {
+	clumped: false,
+	size: ( { scale } ) => scale,
+	gather: ( feet ) => feet.map( ( { x, z }, n ) => ( { i: groundCell( x ), j: groundCell( z ), members: [ n ] } ) ),
+};
 
 const AROUND = [ 0, 1, 2, 3, 4, 5, 6, 7 ].map( ( k ) => [ Math.cos( k * Math.PI / 4 ), Math.sin( k * Math.PI / 4 ) ] );
 /** Whether no grove stands at ( x, z ), nor `r` m from it. */

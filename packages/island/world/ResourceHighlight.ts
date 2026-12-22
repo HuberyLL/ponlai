@@ -3,7 +3,7 @@ import { CROWN_DRAG, REFERENCE_SPEED, WIND_LEVELS, highlight, meanLean, shared, 
 import type { IslandParts } from '../IslandStages.ts';
 import type { Outline } from '../things/Drawn.ts';
 import { PLACED } from '../things/Placed.ts';
-import { culmClump, resourceId, type Resource } from './Resources.ts';
+import { resourceId, type Resource } from './Resources.ts';
 
 // What the pointer meets of the island's resources, and what the highlight draws for them.
 //
@@ -54,7 +54,7 @@ export function resourcePointing( parts: Parts ): ResourcePointing {
 
 }
 
-type Parts = Pick<IslandParts, 'bamboo' | 'things' | 'resources'>;
+type Parts = Pick<IslandParts, 'things' | 'resources'>;
 
 // Each kind's crown as the pointer meets it: at shares of the stem's height, how far it reaches out
 // from the axis, a share of the plant's `reach` (PlantInstances.ts). Between two shares the stem is
@@ -62,7 +62,6 @@ type Parts = Pick<IslandParts, 'bamboo' | 'things' | 'resources'>;
 // taken as one piece strays from the drawn one by twice GRACE. A thing gives its own (things/Drawn.ts
 // `outline`), or is met by its stem alone.
 const STEM: Outline = [ [ 0, 0 ], [ 1, 0 ] ];
-const CULM: Outline = [ [ 0, 0 ], [ 0.2, 0 ], [ 0.4, 0 ], [ 0.55, 0 ], [ 0.65, 0.45 ], [ 0.85, 0.5 ], [ 1, 0.2 ] ];
 // the least a stem is met by (m): a culm is a few centimetres across
 const GRACE = 0.25;
 
@@ -71,8 +70,7 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _on = new THREE.Vector
 const LEAVED = { drag: 2 + CROWN_DRAG.v };
 const STRONGEST = WIND_LEVELS.strong.windSpeed / REFERENCE_SPEED;
 
-const kindOf = ( parts: Parts, kind: string ): PlantInstances | null =>
-	kind === 'bamboo' ? parts.bamboo.plants : parts.things[ kind ]?.plants ?? null;
+const kindOf = ( parts: Parts, kind: string ): PlantInstances | null => parts.things[ kind ]?.plants ?? null;
 
 // each kind's plants by the resource their feet name: their places in the kind's list, found once
 // (the list never changes: what is cut is sized to nothing in place)
@@ -84,13 +82,13 @@ function placesOf( plants: PlantInstances, { id, kind }: Resource ): readonly nu
 	if ( ! byId ) {
 
 		rooted.set( plants, byId = new Map() );
-		plants.plants.forEach( ( p, i ) => {
+		for ( const gathered of PLACED.find( ( { name } ) => name === kind )?.resource?.gather( plants.plants ) ?? [] ) {
 
-			const at = kind === 'bamboo' ? culmClump( p.x, p.z ) : resourceId( kind, p.x, p.z ), places = byId!.get( at );
-			if ( places ) places.push( i );
-			else byId!.set( at, [ i ] );
+			const at = resourceId( kind, gathered ), places = byId.get( at );
+			if ( places ) places.push( ...gathered.members );
+			else byId.set( at, gathered.members );
 
-		} );
+		}
 
 	}
 	return byId.get( id ) ?? [];
@@ -158,7 +156,7 @@ function resourceHit( parts: Parts, resource: Resource, box: THREE.Box3, ray: TH
 	if ( ! into ) return null;
 	const kind = kindOf( parts, resource.kind );
 	if ( ! kind ) return into.distanceTo( ray.origin );
-	const crown = resource.kind === 'bamboo' ? CULM : parts.things[ resource.kind ]?.outline ?? STEM;
+	const crown = parts.things[ resource.kind ]?.outline ?? STEM;
 	let best: number | null = null;
 	for ( const i of placesOf( kind, resource ) ) {
 
@@ -185,9 +183,9 @@ function resourceCopies( parts: Parts, slot: number, resources: readonly Resourc
 
 function resourceSamples( parts: Parts ): THREE.Mesh[] {
 
-	const { bamboo, things, resources } = parts;
+	const { things, resources } = parts;
 	return [
-		...[ bamboo, ...PLACED.flatMap( ( { name, resource } ) => resource && things[ name ] || [] ) ].flatMap( ( { plants } ) => highlight.plants( 0, plants, plants.plants.map( ( _, i ) => i ) ) ),
+		...PLACED.flatMap( ( { name, resource } ) => resource && things[ name ] || [] ).flatMap( ( { plants } ) => highlight.plants( 0, plants, plants.plants.map( ( _, i ) => i ) ) ),
 		highlight.copy( resources.outcrops.mesh ),
 	];
 

@@ -1,6 +1,8 @@
-import { GROVES, culmAt, groveAt, litterAt, plantsOn } from './BambooGroves.ts';
+import { groveAt, litterAt } from '../things/bamboo/Groves.ts';
+import { culmWithin } from '../things/bamboo/Place.ts';
 import { supportsMeadow } from './MeadowSurface.ts';
 import { hash3i, mulberry32, type Rng, type Bounds, type ShoreField } from '../../render/data.ts';
+import { plantsOn } from './PlantSwitch.ts';
 import { RIM_REACH, sampleRimGround } from './RimGround.ts';
 import { shoreDistance } from './ShoreSample.ts';
 import type { RimGroundField } from './types.ts';
@@ -20,8 +22,8 @@ import type { RimGroundField } from './types.ts';
 //   `rim` in from the cliff's top edge (the rim ground's), so never on the lip or the face; where
 //   the meadow grows (`supportsMeadow`, on the
 //   top's slope), out of the bamboo's groves (`groveAt` below `grove`) and their litter
-//   (`litterAt`), and with no culm's foot within `clear` (BambooGroves.ts `culmAt`, the culms as
-//   their planting stands them).
+//   (`litterAt`), and with no culm's foot within `clear` (things/bamboo/Place.ts
+//   `culmWithin`).
 // - The spacing: a grounded candidate gives way to any other grounded one within `apart` of it of
 //   a higher priority (equal ones by the lattice's row order), whether or not that one stays
 //   itself, so the clumps are at least `apart` apart, decided in one pass, in any order, from the
@@ -38,7 +40,7 @@ export const MEADOW_CLUMPS = {
 	apart: 13, // the least distance between two clumps (m)
 	inset: 2, // a clump's least distance in from the coast (m, the shore field's)
 	rim: 1, // and from the cliff's top edge (m, the rim ground's, within its reach)
-	grove: 0.1, // the groves' density at or above which no clump stands (BambooGroves.ts groveAt): out past a grove's edge
+	grove: 0.1, // the groves' density at or above which no clump stands (things/bamboo/Groves.ts groveAt): out past a grove's edge
 	clear: 1.2, // the least distance from a clump's middle to a culm's foot (m): its stalks keep clear of the culms
 	tall: 1 / 3, // the share of tall clumps (Yunpeng.ts YUNPENG.stalks and height: their first sizes)
 };
@@ -72,20 +74,7 @@ export function grounded( land: ClumpLand, groundAt: ( x: number, z: number ) =>
 	if ( shoreDistance( land.shore, x, z ) > - P.inset || sampleRimGround( rim, x, z ).distance > - Math.min( P.rim, RIM_REACH ) ) return false;
 	if ( ! supportsMeadow( groundAt( x, z ), groundAt( x, z ), upAt( groundAt, x, z ) ) ) return false;
 	if ( groveAt( x, z ) >= P.grove || litterAt( x, z ) > 0 ) return false;
-	// the culms as plantCulms stands them (on the top, in from the cliff's edge)
-	const stands = ( cx: number, cz: number ) => ! ( sampleRimGround( rim, cx, cz ).distance > - GROVES.inset );
-	const c = GROVES.cell;
-	for ( let j = Math.floor( ( z - P.clear ) / c ); j <= Math.floor( ( z + P.clear ) / c ); j ++ ) {
-
-		for ( let i = Math.floor( ( x - P.clear ) / c ); i <= Math.floor( ( x + P.clear ) / c ); i ++ ) {
-
-			const culm = culmAt( i, j, stands, groundAt );
-			if ( culm !== null && Math.hypot( culm.x - x, culm.z - z ) < P.clear ) return false;
-
-		}
-
-	}
-	return true;
+	return ! culmWithin( x, z, P.clear, ( cx, cz ) => sampleRimGround( rim, cx, cz ).distance );
 
 }
 
@@ -99,7 +88,7 @@ function upAt( groundAt: ( x: number, z: number ) => number, x: number, z: numbe
 }
 
 /** The clumps over `land` whose middles lie in `box` (half-open), on the ground `groundAt` gives,
- * in the lattice's row order. None on a land without its plants (BambooGroves.ts `setPlants`). */
+ * in the lattice's row order. None on a land without its plants (PlantSwitch.ts). */
 export function plantClumps( land: ClumpLand, groundAt: ( x: number, z: number ) => number, box: Bounds ): ClumpSite[] {
 
 	if ( ! plantsOn() ) return [];

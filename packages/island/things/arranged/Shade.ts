@@ -1,5 +1,5 @@
 import { fbm2, smoothstep } from '../../../render/data.ts';
-import { groveAt } from '../../world/BambooGroves.ts';
+import { groveAt } from '../bamboo/Groves.ts';
 import { beachShare, inlandDepth } from '../../world/Terrain.ts';
 import { broadleaf } from '../broadleaf/Place.ts';
 import { elephantEar } from '../elephantEar/Place.ts';

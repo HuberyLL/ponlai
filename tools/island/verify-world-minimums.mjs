@@ -71,7 +71,6 @@ import { PALMS } from '../../packages/island/things/palm/Place.ts';
 import { MEADOW } from '../../packages/island/things/arranged/MeadowIslands.ts';
 import { PINES } from '../../packages/island/things/pine/Place.ts';
 import { OUTCROPS } from '../../packages/island/world/Outcrops.ts';
-import { CLUMP } from '../../packages/island/world/Resources.ts';
 import { textHash } from '../../packages/island/world/IslandRecord.ts';
 import { landMiddle, TERRAIN_CELL, TERRAIN_HALF, terrainAt, terrainSample, WAKE } from '../../packages/island/world/Terrain.ts';
 import { Grid, islandRecordOf, recordInput } from '../../packages/game/sim/grid.ts';

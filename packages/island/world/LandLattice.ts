@@ -13,6 +13,8 @@ export const LAND = {
 	// of the centre, and the generator reads the lattice to 40 m beyond that
 	half: 256,
 } as const;
+/** The game's ground cell (m), anchored at -LAND.half (game/sim/grid.ts). */
+export const GROUND_CELL = 0.5;
 
 const CELL = LAND.cell;
 /** The lattice's cells along a side. */

@@ -1,5 +1,5 @@
 import { fbm2 } from '../../../render/data.ts';
-import { GROVES, groveAt, outsideGroves } from '../../world/BambooGroves.ts';
+import { GROVES, groveAt, outsideGroves } from '../bamboo/Groves.ts';
 import { inlandDepth } from '../../world/Terrain.ts';
 import { heliconia } from '../heliconia/Place.ts';
 import type { ArrangedGround, PlacedThing } from '../Placed.ts';

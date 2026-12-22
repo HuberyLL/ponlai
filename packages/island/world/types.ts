@@ -122,9 +122,9 @@ export interface WorldOptions {
 	// the bamboo's canopy in the sky visibility the chunks bake (Chunks.ts ChunkOptions); by default
 	// the app's (lighting/AmbientSample.ts CANOPY_SHADE)
 	canopyShadow?: boolean;
-	// whether the land holds its plants (BambooGroves.ts `setPlants`); on by default
+	// whether the land holds its plants (PlantSwitch.ts); on by default
 	plants?: boolean;
-	// the groves' look (`bamboo=cover,height`, BambooGroves.ts `loadBambooLook`), which the land's
-	// placement reads (LandPlacement.ts); null, the default
+	// the groves' look (`bamboo=cover,height`, things/bamboo/Groves.ts `loadBambooLook`), which the
+	// land's placement reads (LandPlacement.ts); null, the default
 	bamboo?: string | null;
 }

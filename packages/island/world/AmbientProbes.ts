@@ -20,12 +20,12 @@
 // - The lattice: SPACING (2 m) apart on all three axes, columns at ( ( I + 0.5 ) 2, ( K + 0.5 ) 2 ),
 //   LEVELS levels from Y0 (2 m under the sea's mean level) to the bamboo's crowns over the land's
 //   highest top (ISLAND_PEAK + the default groves' height + two cells: 13 levels, up to 22 m).
-//   The tallest culm a site can take, 1.33 GROVES.height (BambooGroves.ts `size`), tops out on the
-//   highest top at about 21.6 m, 0.4 m under the top level: this holds at the default height only;
-//   with `bamboo=,height` above about 13.3 m the tallest culms pass the top level.
-//   A chunk owns the 8 x 8 columns its square holds. Only the chunks with land within PROBE_NEAR of
-//   their square bake theirs (Chunks.ts); everywhere else the probe is the open sea's
-//   (`openSeaProbe`), which depends on the level alone.
+//   The tallest culm a site can take, 1.33 GROVES.height (things/bamboo/Groves.ts `size`), tops out
+//   on the highest top at about 21.6 m, 0.4 m under the top level: this holds at the default height
+//   only; with `bamboo=,height` above about 13.3 m the tallest culms pass the top level. A chunk owns
+//   the 8 x 8 columns its square holds. Only the chunks with land within PROBE_NEAR of their square
+//   bake theirs (Chunks.ts); everywhere else the probe is the open sea's (`openSeaProbe`), which
+//   depends on the level alone.
 // - A probe's data (PROBE_STRIDE floats, twenty vec4, in the render pipeline's format:
 //   lighting/ProbeFormat.ts): for each of the nine coefficients i, ( sky visibility c_i, bounced r
 //   c_i, g c_i, b c_i ); then the groves' in-scatter alone, the part of the bounced light the
@@ -71,15 +71,8 @@
 //   the water ends at its surface): every read of the land lies within 34 m of the chunk. The
 //   march starts from a fixed CEILING, so where its samples fall is the same whatever the groves
 //   round the chunk.
-// - The groves are a participating medium over the land (Beer-Lambert), on a world-anchored 1 m grid:
-//   from the ground to the culms' mean height, culms as vertical cylinders (their density and
-//   diameter from GROVES and `groveAt` at the cell: extinction n D sin theta), and from where the
-//   branches start (Bamboo.ts BAMBOO.branches) up, a crown where the culms' crowns stand. Each culm
-//   the lattice draws (BambooGroves.ts `culmAt`, its foot where the medium is) spreads its crown
-//   along its axis, leaning and bowing out as Bamboo.ts bends it, and its branches' reach round it;
-//   a cell's crown is that density over a grove's deep inside (at most 1), its vertical
-//   transmittance the canopy's `groveSky` at that density. A grove's crowns lean out over its edge
-//   by a few metres (the culms lean out to the light), so the edge's ground sees them overhead.
+// - The groves are a participating medium over the land (things/bamboo/Medium.ts): the culms, and the
+//   crown over them, each by its extinction.
 //   It scatters (single scattering, isotropic) the culms' or the leaves' albedo times the sky light
 //   reaching that point: half the sphere times its crown's vertical transmittance above it. That
 //   in-scatter is kept apart as well (the probe's data): lit by the sky alone, it does not know
@@ -99,8 +92,8 @@
 //   Underwater.ts's, and the probes there carry only the geometry (the water's surface lets the sky
 //   through, no attenuation).
 
-import { CULM, LEAF_MEAN, MOTTLE } from './BambooColours.ts';
-import { GROVES, culmAt, groveAt, plantsOn } from './BambooGroves.ts';
+import { GROVES, groveAt } from '../things/bamboo/Groves.ts';
+import { MEDIUM_ALBEDO, MEDIUM_CELL, MEDIUM_TOP, groveMedium, type GroveMedium } from '../things/bamboo/Medium.ts';
 import { landHeight, solidSide, ISLAND_BOTTOM, ISLAND_PEAK, type Footprint, type HeightFn } from './WorldShapes.ts';
 import { type Bounds, smoothstep, bodyReflectance, LAMP_INDEX, LAMP_VEC4S, META_VEC4, PROBE_STRIDE, SCATTER_VEC4, SEA_VEC4, shBasis, type AmbientLattice } from '../../render/data.ts';
 import { FLOOR_ALBEDO, SEABED_TILE } from './SeabedTile.ts';
@@ -138,20 +131,6 @@ const SAND = FLOOR_ALBEDO.sand;
 // the water's body seen from under its surface: the deep water's irradiance reflectance just under
 // it, R( 0- ) = 0.33 bb / ( a + bb ), of the sea's own water (ocean/SeaOptics.ts)
 const WATER_BODY = bodyReflectance();
-// the culms: BambooColours.ts CULM, green to the old colour by the groves' mean age (BambooGroves.ts
-// plantCulms: a fifth new, a fifth and more between, the rest old), then the brown mottle over the
-// cover that mean age gives (MOTTLE: its cover at the foot, thinning to `top` of it between 0.15
-// and 0.85 of the culm's height, averaged here as a straight ramp)
-const AGED_SHARE = 0.22 * 0.55 + 0.58;
-const MOTTLE_SHARE = AGED_SHARE * MOTTLE.cover * ( 0.15 + 0.7 * ( 1 + MOTTLE.top ) / 2 + 0.15 * MOTTLE.top );
-const CULM_MEAN = [ 0, 1, 2 ].map( ( c ) => ( CULM.green[ c ] * ( 1 - AGED_SHARE ) + CULM.old[ c ] * AGED_SHARE ) * ( 1 - MOTTLE_SHARE ) + CULM.mottle[ c ] * MOTTLE_SHARE );
-// the leaves: BambooColours.ts LEAF_MEAN, the atlas's mean times each plant's factor on the leaf
-// band, averaged over the plants; a bamboo leaf lets through about a third of what it reflects in
-// the visible, so its scattering albedo is its reflectance times 1.3
-const LEAF = LEAF_MEAN.map( ( v ) => 1.3 * v );
-// where a culm's branches start, of its height (Bamboo.ts BAMBOO.branches), and its longest
-// branch (BAMBOO.branch): a crown's leaves stand about 0.6 of that round its axis
-const BRANCHES = 0.55, BRANCH = 0.12;
 
 // ------------------------------------------------------------------ the rays
 
@@ -175,10 +154,8 @@ export const PROBE_WINDOW = REACH + 2 * VOXEL;
 // the voxels' vertical range (m): below the deepest floor the rays reach, above the plateau's peak
 const VOX_LOW = - 12, VOX_HIGH = ISLAND_PEAK + 1;
 // above this nothing stops or scatters a ray (m): the voxels' top, or the tallest grove's crowns on
-// the plateau's peak (a culm's mean height is at most 0.95 GROVES.height, below)
-const CEILING = Math.max( VOX_HIGH, ISLAND_PEAK + 0.95 * GROVES.height );
-// the medium's grid (m), and the points along a crown's axis it spreads a crown over
-const MEDIUM_CELL = 1, CROWN_STEPS = 10;
+// the plateau's peak
+const CEILING = Math.max( VOX_HIGH, ISLAND_PEAK + MEDIUM_TOP );
 // the relocation's search: 0.25 m steps within half a cell
 const RELOCATE_STEP = 0.25, RELOCATE_REACH = SPACING / 2;
 // a lamp's softening (m^2), the local lights' SOFT (lighting/LocalLights.ts)
@@ -337,16 +314,11 @@ class Tracer {
 	// the lamps, and a hit voxel's radiance under them (with `hits`, where there are lamps)
 	private readonly lamps: readonly BuiltLamp[];
 	private hitLamps = new Float32Array( 0 );
-	// the medium: per 1 m cell the ground, the culms' top, the crown's foot, the culms' and the
-	// leaves' extinction (per m)
+	// the groves' medium over a square of its grid, from its first cell
 	private readonly mi0: number;
 	private readonly mk0: number;
 	private readonly mn: number;
-	private readonly ground: Float32Array;
-	private readonly mediumTop: Float32Array;
-	private readonly crown: Float32Array;
-	private readonly culms: Float32Array;
-	private readonly leaves: Float32Array;
+	private readonly medium: GroveMedium;
 	private readonly albedo = [ 0, 0, 0 ];
 
 	constructor( scene: AmbientScene, box: Bounds ) {
@@ -376,66 +348,8 @@ class Tracer {
 		// the medium over the land
 		const mpad = REACH + HIT_REACH + 2;
 		this.mi0 = Math.floor( ( box.x0 - mpad ) / MEDIUM_CELL ); this.mk0 = Math.floor( ( box.z0 - mpad ) / MEDIUM_CELL );
-		const mn = this.mn = Math.ceil( ( box.x1 - box.x0 + 2 * mpad ) / MEDIUM_CELL ) + 1;
-		this.ground = new Float32Array( mn * mn ); this.mediumTop = new Float32Array( mn * mn ).fill( - Infinity );
-		this.crown = new Float32Array( mn * mn ); this.culms = new Float32Array( mn * mn ); this.leaves = new Float32Array( mn * mn );
-		// (none on a land without its plants: BambooGroves.ts `setPlants`)
-		const P = GROVES, outside = ( x: number, z: number ) => ! plantsOn() || scene.fp.dist( x, z ) > - P.inset;
-		const crowns = this.plantCrowns( outside );
-		for ( let k = 0; k < mn; k ++ ) for ( let i = 0; i < mn; i ++ ) {
-
-			const x = ( this.mi0 + i + 0.5 ) * MEDIUM_CELL, z = ( this.mk0 + k + 0.5 ) * MEDIUM_CELL, c = k * mn + i;
-			if ( outside( x, z ) ) continue;
-			const d = groveAt( x, z ), g = landHeight( scene.fp, x, z ), crowned = Math.min( crowns[ c ], 1 );
-			// a culm's mean height and diameter at this density (BambooGroves.ts culmAt: the heights'
-			// cut normal keeps their mean at 0.95 GROVES.height, the girth's lognormal its height
-			// over diameter near GROVES.slender), and the crowns' mean height at theirs
-			const H = P.height * ( 0.85 + 0.15 * d ) * 0.95, D = H / P.slender;
-			const crownH = P.height * ( 0.85 + 0.15 * crowned ) * 0.95;
-			this.ground[ c ] = g;
-			this.mediumTop[ c ] = g + Math.max( H, crownH );
-			this.crown[ c ] = g + BRANCHES * crownH;
-			// culms per m^2 times their diameter: a level ray's extinction (per m)
-			this.culms[ c ] = ( P.stray + ( P.dense - P.stray ) * d ) / ( P.cell * P.cell ) * D;
-			// the crown's: its depth's optical thickness leaves the canopy's groveSky straight up
-			this.leaves[ c ] = - Math.log( 1 - P.shade * crowned ) / ( ( 1 - BRANCHES ) * crownH );
-
-		}
-
-	}
-
-	// The crowns' density on the medium's cells, over a grove's deep inside: every culm the lattice
-	// draws with its foot in the medium's square (and not `outside` the land), its crown from
-	// BRANCHES of its height to its top in CROWN_STEPS points along its axis (the
-	// instances' lean and bow, vegetation/PlantInstances.ts `stemAxis`, level offset only), each spread over its centre and 8 points round it at the leaves' reach.
-	private plantCrowns( outside: ( x: number, z: number ) => boolean ): Float32Array {
-
-		const P = GROVES, mn = this.mn, x0 = this.mi0 * MEDIUM_CELL, z0 = this.mk0 * MEDIUM_CELL, side = mn * MEDIUM_CELL;
-		const crowns = new Float32Array( mn * mn ), share = 1 / ( CROWN_STEPS * 9 ) / ( P.dense / ( P.cell * P.cell ) ) / ( MEDIUM_CELL * MEDIUM_CELL );
-		const stands = ( x: number, z: number ) => ! outside( x, z ), level = () => 0;
-		const i0 = Math.floor( x0 / P.cell ), i1 = Math.ceil( ( x0 + side ) / P.cell );
-		const j0 = Math.floor( z0 / P.cell ), j1 = Math.ceil( ( z0 + side ) / P.cell );
-		for ( let j = j0; j < j1; j ++ ) for ( let i = i0; i < i1; i ++ ) {
-
-			const culm = culmAt( i, j, stands, level );
-			if ( culm === null || culm.x < x0 || culm.x >= x0 + side || culm.z < z0 || culm.z >= z0 + side ) continue;
-			const h = culm.height, reach = 0.6 * BRANCH * h, sin = Math.sin( culm.lean );
-			for ( let a = 0; a < CROWN_STEPS; a ++ ) {
-
-				const s = BRANCHES + ( 1 - BRANCHES ) * ( a + 0.5 ) / CROWN_STEPS, off = s * h * sin + culm.bow * Math.pow( s, 2.5 );
-				const cx = culm.x + culm.outX * off, cz = culm.z + culm.outZ * off;
-				for ( let b = 0; b < 9; b ++ ) {
-
-					const r = b === 0 ? 0 : reach, t = b * Math.PI / 4;
-					const mi = Math.floor( ( cx + r * Math.cos( t ) ) / MEDIUM_CELL ) - this.mi0, mk = Math.floor( ( cz + r * Math.sin( t ) ) / MEDIUM_CELL ) - this.mk0;
-					if ( mi >= 0 && mk >= 0 && mi < mn && mk < mn ) crowns[ mk * mn + mi ] += share;
-
-				}
-
-			}
-
-		}
-		return crowns;
+		this.mn = Math.ceil( ( box.x1 - box.x0 + 2 * mpad ) / MEDIUM_CELL ) + 1;
+		this.medium = groveMedium( { i0: this.mi0, k0: this.mk0, n: this.mn }, ( x, z ) => scene.fp.dist( x, z ), ( x, z ) => landHeight( scene.fp, x, z ) );
 
 	}
 
@@ -582,7 +496,7 @@ class Tracer {
 
 		}
 		const start = this.voxelOf( ox, oy, oz );
-		const { mi0, mk0, mn, ground, mediumTop, crown, culms, leaves } = this;
+		const { mi0, mk0, mn } = this, { ground, top, crown, culms, leaves } = this.medium;
 		// what people built, met exactly: the march stops where the ray enters a piece
 		const piece = this.solids.length > 0 ? this.pieceHit( ox, oy, oz, dx, dy, dz, end ) : Infinity;
 		const solid = this.hitSolid, plane = this.hitPlane;
@@ -602,7 +516,7 @@ class Tracer {
 			const mi = Math.floor( x / MEDIUM_CELL ) - mi0, mk = Math.floor( z / MEDIUM_CELL ) - mk0;
 			if ( mi < 0 || mk < 0 || mi >= mn || mk >= mn ) continue;
 			const c = mk * mn + mi;
-			if ( y >= mediumTop[ c ] || y <= ground[ c ] ) continue;
+			if ( y >= top[ c ] || y <= ground[ c ] ) continue;
 			const sc = culms[ c ] * level, sl = y > crown[ c ] ? leaves[ c ] : 0, st = sc + sl;
 			if ( st <= 0 ) continue;
 			const a = 1 - Math.exp( - st * STEP );
@@ -610,11 +524,11 @@ class Tracer {
 
 				// isotropic single scattering of the sky light reaching the point: half the sphere,
 				// through the crown above it
-				const sky = 0.5 * Math.exp( - leaves[ c ] * ( mediumTop[ c ] - Math.max( y, crown[ c ] ) ) );
+				const sky = 0.5 * Math.exp( - leaves[ c ] * ( top[ c ] - Math.max( y, crown[ c ] ) ) );
 				const w = T * a * sky / st;
-				sr += w * ( sc * CULM_MEAN[ 0 ] + sl * LEAF[ 0 ] );
-				sg += w * ( sc * CULM_MEAN[ 1 ] + sl * LEAF[ 1 ] );
-				sb += w * ( sc * CULM_MEAN[ 2 ] + sl * LEAF[ 2 ] );
+				sr += w * ( sc * MEDIUM_ALBEDO.culms[ 0 ] + sl * MEDIUM_ALBEDO.leaves[ 0 ] );
+				sg += w * ( sc * MEDIUM_ALBEDO.culms[ 1 ] + sl * MEDIUM_ALBEDO.leaves[ 1 ] );
+				sb += w * ( sc * MEDIUM_ALBEDO.culms[ 2 ] + sl * MEDIUM_ALBEDO.leaves[ 2 ] );
 
 			}
 			T *= 1 - a;

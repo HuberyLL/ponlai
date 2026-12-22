@@ -75,8 +75,7 @@ import { buildLand, freshMatches } from '../../packages/island/world/chunkWorker
 import { WALK_SIDE, readIsland, recordWalk, recordedPlacement, writeBits } from '../../packages/island/world/IslandRecord.ts';
 import { placeOnLand } from '../../packages/island/world/LandPlacement.ts';
 import { walkRefusal } from '../../packages/island/world/WorldShapes.ts';
-import { GROUND_CELL } from '../../packages/island/world/Resources.ts';
-import { LAND } from '../../packages/island/world/LandLattice.ts';
+import { GROUND_CELL, LAND } from '../../packages/island/world/LandLattice.ts';
 import { WORLD_GENERATOR } from '../../packages/island/world/WorldSeed.ts';
 import { Grid, islandRecordOf, recordInput } from '../../packages/game/sim/grid.ts';
 import { newGame } from '../../packages/game/sim/Sim.ts';
@@ -247,7 +246,7 @@ function stands( record, built, today ) {
 
 }
 
-const culmsToday = ( built ) => placeOnLand( built.land, built.grids, {}, built.footprint ).culms;
+const culmsToday = ( built ) => placeOnLand( built.land, built.grids, {}, built.footprint ).plants.bamboo;
 
 // ------------------------------------------------------------------ the record's shape
 
