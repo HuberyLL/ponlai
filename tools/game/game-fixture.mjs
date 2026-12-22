@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { worldLand } from '../../packages/island/world/WorldLand.ts';
 import { islandRecordOf, recordInput } from '../../packages/game/sim/grid.ts';
-export { HOUR, acquaint, farthestOpen, placeFirst, run, supply, without, worldInput } from './game-steps.mjs';
+export { HOUR, acquaint, cellNear, farthestOpen, placeFirst, run, supply, without, worldInput } from './game-steps.mjs';
 
 /** The page's default island (seed 1, medium), standing on its record as a page's game does
  * (packages/game/sim/grid.ts `islandRecordOf`, `recordInput`): the walkable ground, the start and the

@@ -8,7 +8,7 @@ import type { BuildingDef } from './registry.ts';
 import type { Sim } from './Sim.ts';
 import { planar } from './maths.ts';
 import { supplyShows } from './supply.ts';
-import type { BuildingState, Items, SimState, Vec2, Workload } from './types.ts';
+import type { BuildingState, EntityId, Items, Landmark, SimState, Vec2, Workload } from './types.ts';
 
 // The buildings system: placing, building and storing for every registered kind of building.
 //
@@ -35,7 +35,7 @@ import type { BuildingState, Items, SimState, Vec2, Workload } from './types.ts'
 // event (`used`), and the store of a built building starts empty.
 //
 // The work is this system's (`work`, a game second of one builder's, BuildingState.worked), and its
-// end is an event (events.ts `built`). It has two parts, heavy and fine (BuildingDef `work`), each
+// end is an event (events.ts `built`), which keeps who built it to its end. It has two parts, heavy and fine (BuildingDef `work`), each
 // with its own progress, and the building is built once both are done. A builder works at both at
 // once: each second is shared between them as the kind's work is, the heavy part going at their
 // strength and the fine part at their dexterity. Once one part is done the whole second goes to the
@@ -53,6 +53,9 @@ import type { BuildingState, Items, SimState, Vec2, Workload } from './types.ts'
 // whose contents and the room left in it show only to someone standing at it; a kind without one
 // shows nothing of it. A kind that runs on a supply holds that apart from its store, and shows it
 // from afar (supply.ts).
+//
+// A built building is a landmark: where a thing out in the open is, is told by the built building
+// nearest it within a range, close by it (CLOSE) or not (`landmarkAt`). A site is none.
 
 /** standing within this distance (m) of a building's footprint is standing at it */
 const REACH = 0.9;
@@ -161,6 +164,26 @@ export function isBuilt( b: BuildingState ): boolean {
 
 }
 
+/** within this distance (m) of a building's centre a thing is beside it; farther, only near it */
+export const CLOSE = 5;
+
+/** The landmark of a point: the built building nearest it within `range` m, never `but` (the
+ * building a sentence is itself about), and whether the point is close by it; undefined for none.
+ * A site is no landmark: nobody knows a place by what is not there yet. */
+export function landmarkAt( state: SimState, p: Vec2, range: number, but?: string ): Landmark | undefined {
+
+	let best: BuildingState | undefined, least = Infinity;
+	for ( const b of state.buildings ) {
+
+		if ( b.id === but || ! buildingKind( b.kind ) || ! isBuilt( b ) ) continue;
+		const d = planar( b.x - p.x, b.z - p.z );
+		if ( d <= range && d < least ) [ best, least ] = [ b, d ];
+
+	}
+	return best && ( least <= CLOSE ? { place: best.id, close: true } : { place: best.id } );
+
+}
+
 /** What an unbuilt site still needs brought, by kind: its kind's materials less what it holds (none
  * once built). */
 export function siteNeeds( b: BuildingState ): Items {
@@ -187,9 +210,9 @@ export function siteStore( b: BuildingState ): Holder {
 
 /** A game second of one builder's work on an unbuilt building (see the header), `able` what they do
  * of each kind of work in a second, as a share of an ordinary adult's (abilities.ts); never past its
- * kind's work. Whether that finished it (its end an event, events.ts `built`, its materials then
- * part of it). */
-export function work( sim: Sim, b: BuildingState, able: Readonly<Workload> ): boolean {
+ * kind's work. Whether that finished it (its end an event, events.ts `built`, which names the
+ * builder `by` whose second it was; its materials then part of it). */
+export function work( sim: Sim, b: BuildingState, able: Readonly<Workload>, by: EntityId ): boolean {
 
 	const { heavy, fine } = kindOf( b ).work, left = workLeft( b );
 	// the share of the second that goes to the heavy part
@@ -198,7 +221,7 @@ export function work( sim: Sim, b: BuildingState, able: Readonly<Workload> ): bo
 	if ( ! isBuilt( b ) ) return false;
 	const used = { ...b.items }, site = siteStore( b );
 	for ( const kind of Object.keys( used ) ) spend( sim, site, kind, used[ kind ] );
-	sim.emitResult( Object.keys( used ).length > 0 ? { kind: 'built', tick: sim.state.systems.clock.tick, building: b.id, of: b.kind, used } : { kind: 'built', tick: sim.state.systems.clock.tick, building: b.id, of: b.kind } );
+	sim.emitResult( Object.keys( used ).length > 0 ? { kind: 'built', tick: sim.state.systems.clock.tick, building: b.id, of: b.kind, by: [ by ], used } : { kind: 'built', tick: sim.state.systems.clock.tick, building: b.id, of: b.kind, by: [ by ] } );
 	return true;
 
 }

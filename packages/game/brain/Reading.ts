@@ -9,7 +9,7 @@ import type { Named, SimEvent } from '../sim/events.ts';
 import { countedBy } from '../sim/length.ts';
 import { RETOLD_MOST } from '../sim/mind.ts';
 import { NEED_GRADES, buildingKind, itemKinds, needs, yieldsOf } from '../sim/registry.ts';
-import type { Items } from '../sim/types.ts';
+import type { Items, Landmark } from '../sim/types.ts';
 import { activitySentence } from '../ui/data/activities.ts';
 import type { Naming } from '../ui/data/activities.ts';
 import { wordsIn } from '../ui/i18n/catalogue.ts';
@@ -44,11 +44,18 @@ import type { ToolText } from './Waking.ts';
 //   beginning. The rest is new each time (`prompt`), and what he perceives stands next to what has
 //   just happened: a model speaks most of what it read last, and what it gets wrong is mostly what
 //   it perceives. A thing with nothing in it says so.
+// - A line of today or yesterday begins with that word, an older one with its day's number
+//   (Remembering.ts), so a new day rewrites the lines of the two days before it and no other. What
+//   he remembers of the days before yesterday stands first and reads the same from then on
+//   (`settled`): a vendor that kept it finds it again the day after.
 // - The memory goes up to what he had read when he last thought, and `news` is what came since
 //   (events.ts `thought`, `unread`), so a thought reads what the last one did not. What makes a line
 //   of either, and what is told together: Remembering.ts.
 // - Once what he remembers is full, the oldest of it is put to the brain by itself (`retell`): those
 //   lines after what it retold before, how he sees himself in his own words alone, and one tool.
+// - To speak he first writes which lines he knows it from, between whom he speaks to and his
+//   words (`from`). That is for him alone: it is taken off the call here (`calls`), before the game
+//   has it, so nobody hears it and nothing remembers, records or shows it.
 // - Every model reads the same words. Where one vendor's models go wrong for want of a word in a
 //   tool, the catalogue has that word for them alone (`islander.toolOf.<vendor>`, by the names of
 //   `islander.tool`), read in place of everyone's; no line here knows a model.
@@ -77,6 +84,13 @@ import type { ToolText } from './Waking.ts';
 // - What happened names its places as they were told apart when it happened (events.ts `names`,
 //   `frozen` here), so what he read before reads the same once a site is built or another of its
 //   kind is placed.
+// - A sentence says where, so nobody who reads it has to guess: what is out in the open (what
+//   grows, what lies on the ground, a site, where he sits or lies down) is told by the built
+//   building nearest it and in sight of it, beside it or near it (`at`: sim/buildings.ts
+//   `landmarkAt`). A building tells where by itself. With no building in sight the sentence says
+//   no place. One sentence names a landmark once.
+// - What a site takes is told in full: how many it takes, how many are there and how many it
+//   still needs (`takes`), so the three numbers are read and none is worked out.
 // - A call of a tool there is none of, and what the brain writes beside its tools, are as if they
 //   had never been: neither reaches the game, and nobody is told.
 
@@ -110,7 +124,7 @@ const MARK = [ '\uE000', '\uE001' ] as const, MARKED = new RegExp( `${ MARK[ 0 ]
 export const GO_ON = 'go on', THINK = 'think';
 type Values = Record<string, unknown>;
 /** how names or things are told together (`join.*`) */
-type Join = 'and' | 'unseen' | 'hear' | 'items' | 'or' | 'did';
+type Join = 'and' | 'unseen' | 'hear' | 'items' | 'or' | 'did' | 'parts' | 'with';
 
 /** The six things on an islander's mind, in his words, as he reads them. */
 export interface MindPages { memory: string[]; now: string; actions: string; self: string; dream: string; plan: string }
@@ -362,6 +376,38 @@ export class Telling {
 
 	}
 
+	/** how many of an item, without its name: "3根", "3" */
+	number( item: string, n: number ): string {
+
+		return this.say( 'number', { n, unit: this.unit( item ) } );
+
+	}
+
+	/** where a landmark puts a thing, as people say it (`at`: "火堆旁边", "near the campfire"), and
+	 * the landmark by its own name (`mark`); undefined for none */
+	at( landmark: Landmark | undefined ): { at: string; mark: string } | undefined {
+
+		if ( ! landmark ) return undefined;
+		const mark = this.thing( landmark.place );
+		return { at: this.say( `at.${ landmark.close ? 'close' : 'near' }`, { place: mark } ), mark };
+
+	}
+
+	/** the end of a sentence that says where it happened; empty for no landmark */
+	there( landmark: Landmark | undefined ): string {
+
+		const where = this.at( landmark );
+		return where ? this.say( 'at.there', where ) : '';
+
+	}
+
+	/** one of what grows, by where it stands: "火堆旁边那棵做了记号的松树" */
+	grows( kind: string, where: { at: string }, marked: boolean ): string {
+
+		return this.say( `${ marked ? 'markedAt' : 'thingAt' }.${ kind }`, where );
+
+	}
+
 	// ------------------------------------------------------------------ time
 
 	timeAt( tick: number ): GameTime {
@@ -370,10 +416,17 @@ export class Telling {
 
 	}
 
-	/** the part of the day an hour is in; `within`: as a sentence has it inside */
+	/** the part of the day an hour is in, by the name the catalogue has it under */
+	partOf( hour: number ): string {
+
+		return HOURS.find( ( [ from ] ) => hour >= from )![ 1 ];
+
+	}
+
+	/** the same in words; `within`: as a sentence has it inside */
 	part( hour: number, within = false ): string {
 
-		return this.say( `${ within ? 'within' : 'part' }.${ HOURS.find( ( [ from ] ) => hour >= from )![ 1 ] }` );
+		return this.say( `${ within ? 'within' : 'part' }.${ this.partOf( hour ) }` );
 
 	}
 
@@ -432,9 +485,11 @@ export class Telling {
 	// where he is and what he is doing, as one sentence
 	private doing(): string {
 
-		const { activity } = this.p, beside = this.besideMe(), where = beside === undefined ? '' : this.by( beside );
-		if ( ! activity || activity.does === 'repose' ) return this.say( `mine.${ activity ? 'sit' : 'idle' }${ where ? '' : 'Nowhere' }`, { where } );
-		return this.act( 'mine', activity.does, activity.args, where );
+		const { activity, landmark } = this.p, beside = this.besideMe(), where = beside === undefined ? '' : this.by( beside );
+		if ( activity && activity.does !== 'repose' ) return this.act( 'mine', activity.does, activity.args, where );
+		// (standing at nothing: not far from the building in sight, where there is one)
+		const row = `mine.${ activity ? 'sit' : 'idle' }`;
+		return ! where && landmark ? this.say( `${ row }Near`, { place: this.thing( landmark.place ) } ) : this.say( `${ row }${ where ? '' : 'Nowhere' }`, { where } );
 
 	}
 
@@ -552,7 +607,9 @@ export class Telling {
 		const items = this.some( held );
 		if ( remembered ) {
 
-			const { day, hour } = this.timeAt( seenAt! );
+			// (today and yesterday by those words, as the memory's lines have them: Remembering.ts)
+			const { day, hour } = this.timeAt( seenAt! ), ago = this.p.time.day - day;
+			if ( ago === 0 || ago === 1 ) return begun( this.say( items ? 'now.storeSeenLately' : 'now.storeSeenLatelyEmpty', { place, items, when: this.say( `when.${ ago === 0 ? 'today' : 'yesterday' }.${ this.partOf( hour ) }` ) } ) );
 			return begun( this.say( items ? 'now.storeSeen' : 'now.storeSeenEmpty', { place, items, day, part: this.part( hour, true ) } ) );
 
 		}
@@ -574,17 +631,36 @@ export class Telling {
 			else if ( kind.capacity ) stores.push( this.store( s ) );
 
 		}
-		// (what lies in sight by number; what lies further off only by what it is)
-		const lying: Items = {}, far = new Set<string>();
-		for ( const { kind, shows, far: away } of seen ) if ( kind === 'pile' ) {
+		// (what lies in sight by number, what lies further off only by what it is; each by the
+		// building it lies at, the nearest first)
+		const lying = new Map<string, { landmark?: Landmark; items: Items }>(), far = new Map<string, { landmark?: Landmark; items: Set<string> }>(), near = new Set<string>();
+		for ( const { kind, shows, far: away, landmark } of seen ) if ( kind === 'pile' ) {
 
-			if ( away ) for ( const item of shows?.lies as string[] ) far.add( item );
-			else for ( const [ item, n ] of Object.entries( shows?.items as Items ) ) lying[ item ] = ( lying[ item ] ?? 0 ) + n;
+			const key = landmark ? `${ landmark.place } ${ landmark.close }` : '';
+			if ( away ) {
+
+				if ( ! far.has( key ) ) far.set( key, { landmark, items: new Set() } );
+				for ( const item of shows?.lies as string[] ) far.get( key )!.items.add( item );
+				continue;
+
+			}
+			if ( ! lying.has( key ) ) lying.set( key, { landmark, items: {} } );
+			const { items } = lying.get( key )!;
+			for ( const [ item, n ] of Object.entries( shows?.items as Items ) ) {
+
+				items[ item ] = ( items[ item ] ?? 0 ) + n;
+				near.add( item );
+
+			}
 
 		}
-		const ground = this.some( lying ), further = [ ...far ].filter( ( item ) => ! ( item in lying ) ).sort();
-		if ( ground ) stores.push( this.say( 'now.ground', { items: ground, count: Object.values( lying )[ 0 ] } ) );
-		if ( further.length > 0 ) stores.push( this.say( ground ? 'now.groundFarToo' : 'now.groundFar', { items: this.join( 'items', further.map( ( item ) => this.counted( item, 2 ) ) ) } ) );
+		for ( const { landmark, items } of lying.values() ) stores.push( this.say( landmark ? 'now.groundAt' : 'now.ground', { ...this.at( landmark ), items: this.some( items ), count: Object.values( items )[ 0 ] } ) );
+		for ( const { landmark, items } of far.values() ) {
+
+			const further = this.join( 'items', [ ...items ].filter( ( item ) => ! near.has( item ) ).sort().map( ( item ) => this.counted( item, 2 ) ) );
+			if ( further ) stores.push( landmark ? this.say( `now.groundFarAt.${ landmark.close ? 'close' : 'near' }`, { ...this.at( landmark ), items: further } ) : this.say( near.size > 0 ? 'now.groundFarToo' : 'now.groundFar', { items: further } ) );
+
+		}
 		// why going to or taking from a kind is not among the options: the one stood at is picked
 		// bare, or every one on the island is (the perception holds the nearest with something to
 		// take, wherever they are)
@@ -600,37 +676,75 @@ export class Telling {
 
 	}
 
-	// what the player wants built, with which kind of work it is, and what the player marked, a line
-	// each; sites that would read the same are one line with how many they are
+	// one of several materials a site takes: how many of it are there and how many it still needs
+	private material( item: string, takes: number, short: number ): string {
+
+		const there = takes - short;
+		if ( short === 0 ) return this.say( 'now.part.all', { items: this.some( { [ item ]: takes } ) } );
+		if ( there === 0 ) return this.say( 'now.part.none', { item: this.counted( item, takes ), unit: this.unit( item ), short: this.number( item, short ) } );
+		return this.say( 'now.part.some', { count: there, item: this.counted( item, there ), there: this.number( item, there ), short: this.number( item, short ) } );
+
+	}
+
+	// what a site takes, what of it is there and what it still needs (`short`), all three said (see
+	// the header); `each`: of several sites that read the same
+	private takes( materials: Items, short: Items, each: string, make: Record<string, string> ): string {
+
+		const row = each ? 'now.takesEach' : 'now.takes', kinds = Object.keys( materials ), whole = kinds.reduce( ( sum, item ) => sum + materials[ item ], 0 ), missing = kinds.reduce( ( sum, item ) => sum + ( short[ item ] ?? 0 ), 0 );
+		const values = { ...make, each, items: this.some( materials ) }, [ item ] = kinds, there = materials[ item ] - ( short[ item ] ?? 0 );
+		if ( missing === 0 ) return begun( this.say( `${ row }.all`, values ) );
+		if ( missing === whole ) return begun( this.say( `${ row }.${ kinds.length > 1 ? 'noneOf' : 'none' }`, { ...values, unit: this.unit( item ) } ) );
+		if ( kinds.length === 1 ) return begun( this.say( `${ row }.partly`, { ...values, count: there, there: this.number( item, there ), short: this.number( item, short[ item ] ) } ) );
+		return begun( this.say( `${ row }.several`, { ...values, parts: this.join( 'parts', kinds.map( ( kind ) => this.material( kind, materials[ kind ], short[ kind ] ?? 0 ) ) ) } ) );
+
+	}
+
+	// what the player wants built, where, what it takes and which kind of work it is, and what the
+	// player marked and where, a line each; sites that would read the same are one line with how
+	// many they are, and so are marks of a kind at one landmark
 	private wants(): string[] {
 
-		const { work, called: { player } } = this.p, out: string[] = [], marks = new Map<string, number>();
-		const sites = new Map<string, { at: number; place: string; n: number; kind: string; how: string; items: string; along: string; of: string }>();
+		const { work, called: { player } } = this.p, out: string[] = [], marks = new Map<string, { kind: string; landmark?: Landmark; n: number }>();
+		const sites = new Map<string, { at: number; place: string; n: number; kind: string; how: string; short: Items; landmark?: Landmark; along: string; of: string }>();
 		for ( const w of work ) {
 
 			if ( w.construction !== undefined ) {
 
-				const { kind, place } = w, how = w.needs ? 'needs' : w.construction > 0 ? 'begun' : 'ready';
-				const told = { kind, how, items: this.some( w.needs ?? {} ), along: how === 'begun' ? under( ALONG, w.construction ) : '', of: upTo( WORK, w.fine! ) };
+				const { kind, place, landmark } = w, how = w.needs ? 'needs' : w.construction > 0 ? 'begun' : 'ready';
+				const told = { kind, how, short: w.needs ?? {}, landmark, along: how === 'begun' ? under( ALONG, w.construction ) : '', of: upTo( WORK, w.fine! ) };
 				const key = JSON.stringify( told ), same = sites.get( key );
 				if ( same ) same.n ++;
 				else sites.set( key, { at: out.push( '' ) - 1, place, n: 1, ...told } );
 
-			} else if ( this.isResource( w.place ) ) marks.set( w.kind, ( marks.get( w.kind ) ?? 0 ) + 1 );
-			else out.push( this.say( `asks.${ w.action }`, { player, place: this.thing( w.place ) } ) );
+			} else if ( this.isResource( w.place ) ) {
+
+				const key = JSON.stringify( [ w.kind, w.landmark ] ), same = marks.get( key );
+				if ( same ) same.n ++;
+				else marks.set( key, { kind: w.kind, landmark: w.landmark, n: 1 } );
+
+			} else out.push( this.say( `asks.${ w.action }`, { player, place: this.thing( w.place ) } ) );
 
 		}
-		for ( const { at, place, n, kind, how, items, along, of } of sites.values() ) {
+		for ( const { at, place, n, kind, how, short, landmark, along, of } of sites.values() ) {
 
-			const row = this.makeRow( kind ), make = this.make( kind ), many = n > 1, each = this.say( `${ row }.each` );
+			const row = this.makeRow( kind ), make = this.make( kind ), many = n > 1, each = this.say( `${ row }.each` ), sort = `now.${ many ? 'sites' : 'site' }`, where = this.at( landmark );
+			const values = { player, ...make, many: this.say( `${ row }.many`, { n } ), each, ...where }, materials = buildingKind( kind )?.materials ?? {};
+			// (a site begun has all it takes, and one that takes nothing has nothing to count)
+			const counted = how !== 'begun' && Object.keys( materials ).length > 0;
 			out[ at ] = this.sentences( [
-				this.say( `now.${ many ? 'sites' : 'site' }.${ how }`, { player, ...make, many: this.say( `${ row }.many`, { n } ), each, items } ),
+				this.say( `${ sort }.${ counted ? 'spot' : how }${ where && ( counted || how === 'begun' ) ? 'At' : '' }`, values ),
+				counted ? this.takes( materials, short, many ? each : '', make ) : '',
 				begun( along ? this.say( `now.along.${ many ? 'many' : 'one' }`, { place: many ? each : this.say( 'the', { name: this.oneOf( place ) } ), along: this.say( `along.${ along }`, make ), left: this.say( `left.${ of }` ) } )
 					: this.say( `now.work.${ of }`, make ) ),
 			] );
 
 		}
-		for ( const [ kind, n ] of marks ) out.push( this.say( `asks.${ n > 1 ? 'many.' : '' }${ kind }`, { player, n } ) );
+		for ( const { kind, landmark, n } of marks.values() ) {
+
+			const where = this.at( landmark );
+			out.push( this.say( `${ where ? 'asksAt' : 'asks' }.${ n > 1 ? 'many.' : '' }${ kind }`, { player, n, ...where } ) );
+
+		}
 		return out;
 
 	}
@@ -697,6 +811,10 @@ export class Telling {
 		const lies = () => p.seen.filter( ( s ) => s.kind === 'pile' && ( does === 'approach' || p.atHand.some( ( h ) => h.place === s.place ) ) ).reduce( ( n, s ) => n + ( ( s.shows?.items as Items | undefined )?.[ item ] ?? ( s.far ? 2 : 0 ) ), 0 );
 		const n = does === 'consume' ? 1 : does === 'withdraw' || this.frozen ? 2 : place === GROUND ? lies() : carried( p, item );
 		const values = { ...this.makes( place ), place: place === '' || place === GROUND ? '' : yieldsOf( place ).length > 0 ? this.say( `thing.${ place }` ) : this.thing( place ), item: item && this.counted( item, n ), where };
+		// (what he is doing out in the open: by which building, where one is in sight)
+		const spot = as !== 'mine' ? undefined : this.at( does === 'harvest' ? p.seen.find( ( s ) => s.place === place )?.landmark : does === 'deliver' ? p.work.find( ( w ) => w.place === place )?.landmark : does === 'lift' || does === 'unload' || ( does === 'doze' && place === GROUND ) ? p.landmark : undefined );
+		const there = spot && this.say( `mineAt.${ does }${ how ? `.${ how }` : '' }`, { ...values, ...spot } );
+		if ( there ) return there;
 		// (a fire fed with more than one kind he carries: which, so the two read apart)
 		const several = as === 'can' && ! this.frozen && does === 'fuel' && p.can.filter( ( c ) => c.does === 'fuel' && c.args.place === place ).length > 1 ? 'fuelWith' : does;
 		return this.say( `${ as }.${ several }${ how ? `.${ how }` : '' }`, values ) || this.say( `${ as }.${ does }.other`, values ) || this.activity( does, args );
@@ -763,14 +881,14 @@ export class Telling {
 
 	}
 
-	/** the six things on his mind (see the header) */
-	pages(): MindPages & { news: string[]; earlier: string } {
+	/** the six things on his mind (see the header), and the day each line of his memory tells of */
+	pages(): MindPages & { news: string[]; earlier: string; days: number[] } {
 
 		const { mind } = this.p, empty = this.say( 'empty' );
 		// (told in the order they are read in, but for what he can do, read before what he perceives,
 		// which names a stranger by the short words whatever was told before)
-		const { earlier, memory, news } = new Remembering( this ).remembered(), now = this.now();
-		return { earlier, memory, now, news: news(), actions: this.actions(), self: this.self(), dream: mind.dream || empty, plan: mind.plan || empty };
+		const { earlier, memory, days, news } = new Remembering( this ).remembered(), now = this.now();
+		return { earlier, memory, days, now, news: news(), actions: this.actions(), self: this.self(), dream: mind.dream || empty, plan: mind.plan || empty };
 
 	}
 
@@ -778,6 +896,8 @@ export class Telling {
 
 /** the one tool that retells the days grown old */
 const EARLIER = 'earlier';
+/** where, speaking, he writes which lines he knows it from: his alone, never the game's (see the header) */
+const FROM = 'from';
 
 const columnOf = ( t: Telling, key: string, text: string ) => `${ t.say( 'column', { title: t.say( `title.${ key }` ), text } ) }\n`;
 const text = ( description?: string ) => ( { type: 'string', ...description && { description } } );
@@ -789,7 +909,7 @@ function tools( t: Telling, model = '' ): Record<string, ToolText> {
 
 	const vendor = parseModel( model )?.vendor, say = ( key: string ) => vendor && t.say( `toolOf.${ vendor }.${ key }` ) || t.say( `tool.${ key }` );
 	return {
-		speak: tool( say( 'speak' ), { to: { type: 'array', items: { type: 'string' }, minItems: 1, description: say( 'speakTo' ) }, words: text( say( 'speakWords' ) ) } ),
+		speak: tool( say( 'speak' ), { to: { type: 'array', items: { type: 'string' }, minItems: 1, description: say( 'speakTo' ) }, [ FROM ]: text( say( 'speakFrom' ) ), words: text( say( 'speakWords' ) ) } ),
 		plan: tool( say( 'plan' ), { text: text( say( 'planText' ) ) } ),
 		self_add: tool( say( 'selfAdd' ), { text: text() } ),
 		self_change: tool( say( 'selfChange' ), { old: text( say( 'selfOld' ) ), text: text( say( 'selfText' ) ) } ),
@@ -802,8 +922,8 @@ function tools( t: Telling, model = '' ): Record<string, ToolText> {
  * first of his memory, and what has just happened the last. */
 export function mindPages( p: Perception ): MindPages {
 
-	const { earlier, memory, news, ...rest } = new Telling( p ).pages();
-	return { ...rest, memory: [ earlier, ...memory, ...news ].filter( Boolean ) };
+	const { earlier, memory, news, now, actions, self, dream, plan } = new Telling( p ).pages();
+	return { now, actions, self, dream, plan, memory: [ earlier, ...memory, ...news ].filter( Boolean ) };
 
 }
 
@@ -829,14 +949,18 @@ export const wordsReading: Reading = {
 
 	write( p, model ) {
 
-		const t = new Telling( p ), { earlier, memory, news, ...page } = t.pages(), column = ( key: string, text: string ) => columnOf( t, key, text );
+		const t = new Telling( p ), { earlier, memory, days, news, ...page } = t.pages(), column = ( key: string, text: string ) => columnOf( t, key, text );
 		// (the days grown old a block, then a line each: a blank line stands between them; with nothing
 		// remembered, one block that says so)
 		const kept = [ ...earlier ? [ memory.length > 0 ? `${ earlier }\n` : earlier ] : [], ...memory ];
 		if ( kept.length === 0 ) kept.push( t.say( 'empty' ) );
+		// (how many of those blocks stand before the first line of a day or of a later one)
+		const before = ( day: number ) => ( earlier ? 1 : 0 ) + ( days.some( ( d ) => d >= day ) ? days.findIndex( ( d ) => d >= day ) : days.length );
 		return {
 			tools: tools( t, model ),
 			kept: kept.map( ( line, i ) => i === 0 ? column( 'memory', line ) : `${ line }\n` ),
+			// (the days before yesterday; and, first, those of them that were so yesterday already)
+			settled: [ before( p.time.day - 2 ), before( p.time.day - 1 ) ],
 			prompt: [
 				...( [ 'self', 'dream', 'plan', 'actions', 'now' ] as const ).map( ( key ) => column( key, page[ key ] ) ),
 				...news.length > 0 ? [ column( 'news', news.join( '\n' ) ) ] : [],
@@ -854,7 +978,7 @@ export const wordsReading: Reading = {
 			...grown,
 			request: {
 				tools: { [ EARLIER ]: tool( t.say( 'earlier.tool', { n: RETOLD_MOST[ countedBy( p.language ) ] } ), { text: text() } ) },
-				kept: [],
+				kept: [], settled: [],
 				prompt: [ columnOf( t, 'memory', memory ), columnOf( t, 'self', t.self( true ) ), columnOf( t, 'news', t.say( 'earlier.ask', { day: old.to } ) ) ].join( '\n' ),
 			},
 			told: ( calls ) => ( calls.find( ( call ) => call.tool === EARLIER )?.args as { text?: unknown } | undefined )?.text,
@@ -880,6 +1004,8 @@ export const wordsReading: Reading = {
 			if ( tool === 'self_change' ) given.text ??= '';
 			if ( tool === 'speak' ) {
 
+				// (which lines he knows it from is his alone: the game never has it)
+				delete given[ FROM ];
 				// (whom he speaks to: everyone, or people by name, the player's among them)
 				const to = typeof given.to === 'string' ? [ given.to ] : given.to;
 				if ( Array.isArray( to ) ) {

@@ -45,6 +45,22 @@ export function farthestOpen( grid, p ) {
 
 }
 
+/** the centre of the open cell of the main ground nearest `d` metres from p */
+export function cellNear( sim, p, d ) {
+
+	const { grid } = sim;
+	let best = - 1, err = Infinity;
+	for ( let k = 0; k < grid.open.length; k ++ ) {
+
+		if ( grid.region[ k ] !== grid.main ) continue;
+		const e = Math.abs( Math.hypot( grid.centreX( k ) - p.x, grid.centreZ( k ) - p.z ) - d );
+		if ( e < err ) [ best, err ] = [ k, e ];
+
+	}
+	return grid.centreOf( best );
+
+}
+
 /** run one action on the islander and step until it ends; returns its outcome */
 export function run( sim, call, limit = 86400 ) {
 

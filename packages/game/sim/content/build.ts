@@ -51,7 +51,7 @@ register( { options: [
 		during: ( sim, body ) => {
 
 			if ( isBuilt( b ) ) return { ok: true, value: `${ b.id } is built` };
-			return work( sim, b, { heavy: sim.ability( body, 'strength' ), fine: sim.ability( body, 'dexterity' ) } ) ? { ok: true, value: `built ${ b.id }` } : null;
+			return work( sim, b, { heavy: sim.ability( body, 'strength' ), fine: sim.ability( body, 'dexterity' ) }, body.id ) ? { ok: true, value: `built ${ b.id }` } : null;
 
 		},
 	} ) },

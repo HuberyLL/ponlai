@@ -13,7 +13,7 @@ import { SLEEP_PER_DAY, sleepOption } from './sleep.ts';
 //
 // Built, it offers `sleep` of its own (sleep.ts `sleepOption`, its `count` of hours as on the
 // ground), for one sleeper at a time: while someone sleeps in it, it is not open and refuses
-// another. Off the ground on a deck of culms the sleep is deeper: it gives back energy BED_SLEEP
+// another, with a reason that names the sleeper by id, so who is refused can be told who it is. Off the ground on a deck of culms the sleep is deeper: it gives back energy BED_SLEEP
 // times as fast as the bare ground (a first value), with the same first cycle of light sleep and
 // the same need to be sleepy first (sleep.ts), so what fourteen hours awake took is made up in
 // about seven hours instead of ten. It does not change the warmth: the rules read
@@ -33,7 +33,7 @@ register( {
 	options: [ { id: 'sleep', at: 'bed', unaware: true, restores: 'energy', make: ( bed: BuildingState ) => sleepOption( BED_SLEEP * SLEEP_PER_DAY, ( sim, body ) => {
 
 		const sleeper = sim.state.villagers.find( ( v ) => v !== body && v.action?.call.tool === 'do' && ( v.action.call.args as { action?: unknown; place?: unknown } ).place === bed.id && ( v.action.call.args as { action?: unknown } ).action === 'sleep' );
-		return sleeper ? `${ sleeper.name } sleeps in ${ bed.id }` : null;
+		return sleeper ? `${ sleeper.id } sleeps in ${ bed.id }` : null;
 
 	} ) } ],
 } );

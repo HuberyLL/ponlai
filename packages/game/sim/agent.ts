@@ -7,6 +7,7 @@ import type { Attributes } from './attributes.ts';
 import { timeOf } from './clock.ts';
 import type { GameTime } from './clock.ts';
 import type { SimEvent } from './events.ts';
+import { landmarkAt } from './buildings.ts';
 import { weightOf } from './items.ts';
 import { ageOf } from './life.ts';
 import { featuresOf } from '../../island/land.ts';
@@ -26,7 +27,7 @@ import type { Work } from './work.ts';
 import { checkArgs } from './schema.ts';
 import type { WeatherName, WindLevel } from '../../render/weather.ts';
 import type { Sim } from './Sim.ts';
-import type { ActionCall, ActionResult, Departed, Earlier, EntityId, Items, Mind, MindReason, SimSystems, Villager } from './types.ts';
+import type { ActionCall, ActionResult, Departed, Earlier, EntityId, Items, Landmark, Mind, MindReason, SimSystems, Villager } from './types.ts';
 
 // What stands between the rules and what decides for the islanders: perception, questions, entrance.
 //
@@ -68,6 +69,9 @@ import type { ActionCall, ActionResult, Departed, Earlier, EntityId, Items, Mind
 // island), and the nearest piles of every item, wherever they lie (piles.ts `nearestPiles`), each
 // by its id and kind: one in sight shows how many of each item lie on it, one further off only
 // which items (`lies`, marked `far`), with no positions or distances (never the islander itself);
+// where a pile, a resource, a site, a marked resource and the islander itself are is told as
+// people say it, by the built building nearest it and in sight of it, close by or not (`landmark`:
+// buildings.ts `landmarkAt`), absent where there is none;
 // of the land's resources, the nearest few of each kind with something to take that it can walk
 // to, wherever they are (resources.ts `nearestResources`: an islander knows their island; never all
 // of them), and those it stands at, each with what it gives and who is at it; the work known to
@@ -99,7 +103,7 @@ export type ToolCall = ActionCall;
  * shows: people.ts); what a resource gives, by each
  * way of taking, and who is at it; who is at a building, of those in sight). A person within NEAR
  * is `near`. A building also tells the `do` options it offers (`offers`), and one out of sight is
- * `far`. */
+ * `far`. A pile and a resource tell their landmark (see the header). */
 export interface SeenPlace {
 	place: string;
 	kind: string;
@@ -107,6 +111,7 @@ export interface SeenPlace {
 	offers?: string[];
 	far?: true;
 	near?: true;
+	landmark?: Landmark;
 }
 
 /** The game's time of a tick: the day counted from 1, and the time of day to the minute. */
@@ -132,6 +137,8 @@ export interface Perception {
 	self: { id: EntityId; name: string; sex: Villager[ 'sex' ]; age: number; attributes: Attributes };
 	/** what is in sight and what it knows of, the nearest first */
 	seen: SeenPlace[];
+	/** the built building nearest it and in sight, and whether it is close by; absent for none */
+	landmark?: Landmark;
 	/** the work known to everyone: the unfinished sites, then the player's marks (work.ts) */
 	work: Work[];
 	/** what answers each need: by need, the items whose use raises it and by how much, in the order
@@ -252,6 +259,9 @@ export function sense( sim: Sim, body: Villager ): Perception {
 				as.shows = { ...as.shows, takes: itemKinds().filter( ( i ) => i.weight <= room ).map( ( i ) => i.id ) };
 
 			}
+			// (what lies there: by which building)
+			const lying = sim.state.piles.find( ( pile ) => pile.id === place.id ), landmark = lying && landmarkAt( sim.state, lying, SIGHT );
+			if ( landmark ) as.landmark = landmark;
 			found.push( { at: place, as } );
 			continue;
 
@@ -274,7 +284,9 @@ export function sense( sim: Sim, body: Villager ): Perception {
 		if ( known.has( place.id ) ) continue;
 		known.add( place.id );
 		const by = on.get( place.id );
-		found.push( { at: place, as: { place: place.id, kind: place.kind, shows: by ? { ...place.shows( false ), by } : place.shows( false )! } } );
+		const as: SeenPlace = { place: place.id, kind: place.kind, shows: by ? { ...place.shows( false ), by } : place.shows( false )! }, landmark = landmarkAt( sim.state, sim.resources.get( place.id )!, SIGHT );
+		if ( landmark ) as.landmark = landmark;
+		found.push( { at: place, as } );
 
 	}
 	// the piles nearest it of every item, wherever they lie: what one in sight holds, and of one out
@@ -285,12 +297,15 @@ export function sense( sim: Sim, body: Villager ): Perception {
 		if ( seenIds.has( pile.id ) ) continue;
 		seenIds.add( pile.id );
 		const place = pileById( sim, pile.id )!;
-		found.push( { at: place, as: place.distance( body.pos ) > SIGHT ? { place: place.id, kind: place.kind, shows: { lies: Object.keys( pile.items ).sort() }, far: true } : { place: place.id, kind: place.kind, shows: place.shows( here.some( ( h ) => h.id === pile.id ) )! } } );
+		const as: SeenPlace = place.distance( body.pos ) > SIGHT ? { place: place.id, kind: place.kind, shows: { lies: Object.keys( pile.items ).sort() }, far: true } : { place: place.id, kind: place.kind, shows: place.shows( here.some( ( h ) => h.id === pile.id ) )! }, landmark = landmarkAt( sim.state, pile, SIGHT );
+		if ( landmark ) as.landmark = landmark;
+		found.push( { at: place, as } );
 
 	}
 	const seen = found.map( ( { at, as } ) => ( { d: at.distance( body.pos ), as } ) ).sort( ( a, b ) => a.d - b.d ).map( ( { as } ) => as );
-	const clock = sim.state.systems.clock, met = peopleOf( sim, body, seen );
+	const clock = sim.state.systems.clock, met = peopleOf( sim, body, seen ), landmark = landmarkAt( sim.state, body.pos, SIGHT );
 	const p: Perception = structuredClone( {
+		...landmark && { landmark },
 		time: timeOf( clock.tick, clock.startHour ),
 		clock: { tick: clock.tick, startHour: clock.startHour },
 		self: { id: body.id, name: body.name, sex: body.sex, age: Math.floor( ageOf( body, clock.tick ) ), attributes: Object.fromEntries( ATTRIBUTES.map( ( id ) => [ id, Math.round( attributeNow( body, id, clock.tick ) ) ] ) ) as Attributes },

@@ -36,15 +36,21 @@
 //   is never among those near him nor among those who hear him, and is never he or she; who does
 //   the same in the same place is told together; his body is five rows, each time all of them, and
 //   what he carries tells room for one more exactly where he could take one more; a fire, a store,
-//   a site and a mark each have their sentence for how they stand, a site with which kind of work it
-//   is, or how far along it is and which kind is left; sites that stand the same are told once, with
-//   how many they are.
+//   a site and a mark each have their sentence for how they stand, a store seen earlier with when
+//   (today, yesterday, or its day), a site with where it is, all it takes, what of that is there
+//   and what it still needs (the rules' own numbers, which add up, whatever was brought) and which
+//   kind of work it is, or how far along it is and which kind is left; sites that stand the same at
+//   one landmark are told once, with how many they are; what is marked, what lies on the ground,
+//   where he stands with nothing at hand and what he is doing out in the open are told by the
+//   building in sight, beside it or near it, in both languages.
 // - back: every option the body may answer with is told apart from the others and comes back as the
 //   game's own id; whom the brain speaks to, everyone among them, comes back as the game's own,
 //   however everyone is written; a name that is nobody's is left out, and alone it goes through and
 //   is refused; one far off is named all the same; a call of a tool
 //   there is none of is as if it had never been, those beside it done as ever, and so is what the
-//   brain writes beside its tools; a sentence changed for nothing is struck out.
+//   brain writes beside its tools; a sentence changed for nothing is struck out; which lines he
+//   knows his words from, written to speak, never reaches the game: nobody hears it, nothing
+//   remembers or records it.
 // - strangers: someone whose name he does not know is told of by their age and their hair or beard,
 //   word for word in each language, in full the first time a page does and short after, two alike
 //   told apart by the skin, else the age, else as which of them; an option names them by the short
@@ -70,7 +76,9 @@
 //   to every vendor's model as the system's words and the rest as the user's, word for word, and a
 //   question with no memory of its own as the user's alone. What a waking reads begins
 //   the same from one moment to another, its beginnings marked for the vendor that has to be told,
-//   which alone reads them a block a line, and no word of ours stands before it.
+//   which alone reads them a block a line, and no word of ours stands before it. The last block
+//   that no new day rewrites is marked too, and the one that was so the day before, four marks at
+//   most, and up to that one the page reads as it did the day before.
 // - server: the development server's side (brain/Server.ts) refuses a request without the page's
 //   header or from another origin (another port of this machine too), refuses every question once
 //   what was asked costs its spending limit (and the page's client is told the limit), tells what there are keys for by name alone, answers with what each question cost, never
@@ -98,13 +106,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROOT } from '../kit/root.mjs';
 import { assert } from '../kit/assert-count.mjs';
-import { HOUR, acquaint, farthestOpen, input, placeFirst, supply } from './game-fixture.mjs';
+import { HOUR, acquaint, cellNear, farthestOpen, input, placeFirst, supply } from './game-fixture.mjs';
 import { checkParts } from './planted-faults.mjs';
 
 /** The faults: the part each must fail, the file (under packages/game/), the text changed, what
  * stands in its place and the message it fails with. */
 const FAULTS = [
-	[ 'reading', 'brain/Reading.ts', 'if ( ground ) stores.push( this.say( \'now.ground\', {', 'if ( ground ) stores.push( JSON.stringify( lying ), this.say( \'now.ground\', {', /names an id|another language/ ],
+	[ 'reading', 'brain/Reading.ts', 'for ( const { landmark, items } of lying.values() ) stores.push( this.say(', 'for ( const { landmark, items } of lying.values() ) stores.push( JSON.stringify( [ ...lying.keys() ] ), this.say(', /names an id|another language/ ],
 	[ 'reading', 'brain/Reading.ts', 'if ( this.isPerson( id ) ) return this.person( id );', '', /names an id|another language|a word missing/ ],
 	[ 'reading', 'brain/Reading.ts', 'matchLocale( p.language ) ?? SOURCE_LOCALE', 'SOURCE_LOCALE', /in another language/ ],
 	[ 'reading', 'brain/Reading.ts', 'return this.say( `${ this.makeRow( kind ) }.nth`, { n, name: this.buildingName( kind ) } );', 'return this.words.t( \'build.copy\', { name: this.buildingName( kind ), n } );', /by a number after the name/ ],
@@ -117,6 +125,8 @@ const FAULTS = [
 	[ 'page', 'brain/Reading.ts', 'dream: mind.dream || empty', 'dream: mind.dream', /told as empty/ ],
 	[ 'page', 'brain/Reading.ts', '[ ...this.options().named.keys() ].join( \'\\n\' )', '[ ...this.options().named.keys() ].join( \'、\' )', /a line each/ ],
 	[ 'page', 'brain/Reading.ts', '		want: tool( say( \'want\' ), { text: text() } ),', '		want: tool( say( \'want\' ), { text: text() } ), choose: tool( \'\', {} ),', /five tools/ ],
+	[ 'page', 'brain/Reading.ts', '[ FROM ]: text( say( \'speakFrom\' ) ), words: text( say( \'speakWords\' ) )', 'words: text( say( \'speakWords\' ) )', /five tools/ ],
+	[ 'page', 'brain/Reading.ts', '[ FROM ]: text( say( \'speakFrom\' ) ), words: text( say( \'speakWords\' ) )', 'words: text( say( \'speakWords\' ) ), [ FROM ]: text( say( \'speakFrom\' ) )', /five tools/ ],
 	[ 'page', 'brain/Reading.ts', 'sees = [ own ? \'\' : this.build(), ...mind.self ]', 'sees = [ ...mind.self, this.build() ]', /first of how he sees himself/ ],
 	[ 'page', 'brain/Reading.ts', 'strong.length > weak.length ?', 'strong.length < weak.length ?', /good and bad at/ ],
 	[ 'page', 'brain/Reading.ts', '`build.${ i > 0 ? \'also.\' : \'\' }${ id }.${ grade }`', '`build.${ id }.${ grade }`', /good and bad at/ ],
@@ -136,19 +146,35 @@ const FAULTS = [
 	[ 'now', 'sim/content/carrying.ts', 'Math.floor( ( p.body.loadLimit - p.body.load - MARGIN ) / weightOfKind( item ) )', 'Math.floor( p.body.loadLimit / weightOfKind( item ) )', /room for one more/ ],
 	[ 'now', 'brain/Reading.ts', 'hours < 1 ? this.say( \'now.fireShort\', { place } ) :', '', /not an hour/ ],
 	[ 'now', 'brain/Reading.ts', 'under( FULL, 1 - room / buildingKind( s.kind )!.capacity! )', '\'plenty\'', /more than half full/ ],
-	[ 'now', 'brain/Reading.ts', 'if ( same ) same.n ++;\n				else ', '', /sites that stand the same/ ],
+	[ 'now', 'brain/Reading.ts', 'if ( same ) same.n ++;\n				else sites.set', 'sites.set', /sites that stand the same/ ],
 	[ 'now', 'brain/Reading.ts', 'w.construction > 0 ? \'begun\' : \'ready\'', '\'ready\'', /a site begun/ ],
-	[ 'now', 'brain/Reading.ts', 'of: upTo( WORK, w.fine! )', 'of: \'mostlyFine\'', /which kind of work/ ],
+	[ 'now', 'brain/Reading.ts', 'of: upTo( WORK, w.fine! )', 'of: \'mostlyFine\'', /a site: where it is, what it takes/ ],
 	[ 'now', 'sim/buildings.ts', 'Math.max( 1, Math.floor( progress * 100 ) )', 'Math.floor( progress * 100 )', /how far along/ ],
 	[ 'now', 'brain/Reading.ts', '[ 50, \'less\' ]', '[ 44, \'less\' ]', /how far along/ ],
 	[ 'now', 'brain/Reading.ts', 'under( ALONG, w.construction )', '\'more\'', /how far along/ ],
 	[ 'now', 'brain/Reading.ts', 'place: many ? each : this.say(', 'place: this.say(', /sites that stand the same/ ],
 	[ 'now', 'brain/Reading.ts', 'n > 1 ? \'many.\' : \'\'', '\'\'', /marks on several/ ],
+	[ 'now', 'brain/Reading.ts', 'if ( ago === 0 || ago === 1 ) return', 'if ( ago === 0 ) return', /he saw yesterday/ ],
+	[ 'now', 'brain/Reading.ts', '`when.${ ago === 0 ? \'today\' : \'yesterday\' }.', '`when.${ \'today\' }.', /he saw yesterday/ ],
+	[ 'now', 'brain/Reading.ts', 'const there = takes - short;', 'const there = takes;', /counts what is there/ ],
+	[ 'now', 'brain/Reading.ts', 'there = materials[ item ] - ( short[ item ] ?? 0 );', 'there = materials[ item ];', /what is there and what it still needs/ ],
+	[ 'now', 'brain/Reading.ts', 'if ( missing === 0 ) return begun(', 'if ( missing <= 1 ) return begun(', /what is there and what it still needs/ ],
+	[ 'now', 'sim/buildings.ts', 'const lack = materials[ kind ] - count( b.items, kind );', 'const lack = count( b.items, kind ) > 0 ? 0 : materials[ kind ];', /what it still needs|add up to what it takes/ ],
+	[ 'now', 'sim/agent.ts', 'landmark = lying && landmarkAt( sim.state, lying, SIGHT );', 'landmark = undefined;', /where what lies in sight lies/ ],
+	[ 'now', 'sim/agent.ts', 'landmark = landmarkAt( sim.state, sim.resources.get( place.id )!, SIGHT );', 'landmark = undefined;', /what grows is perceived with the building/ ],
+	[ 'now', 'sim/agent.ts', ', landmark = landmarkAt( sim.state, pile, SIGHT );', ', landmark = undefined;', /where what lies out of sight lies/ ],
+	[ 'now', 'sim/agent.ts', 'landmark = landmarkAt( sim.state, body.pos, SIGHT );', 'landmark = undefined;', /not far from the building in sight/ ],
+	[ 'now', 'brain/Reading.ts', '`now.groundFarAt.${ landmark.close ? \'close\' : \'near\' }`', '`now.groundFarAt.near`', /where what lies out of sight lies/ ],
+	[ 'now', 'sim/work.ts', 'landmarkAt( sim.state, b, SIGHT, b.id )', 'undefined', /where it is/ ],
+	[ 'now', 'sim/work.ts', 'landmarkAt( sim.state, r, SIGHT )', 'undefined', /where what is marked stands/ ],
+	[ 'now', 'brain/Reading.ts', 'if ( there ) return there;', '', /what he is doing out in the open/ ],
+	[ 'now', 'brain/Reading.ts', 'const key = JSON.stringify( [ w.kind, w.landmark ] ), same = marks.get( key );', 'const key = w.kind, same = marks.get( key );', /where what is marked stands/ ],
 	[ 'back', 'brain/Reading.ts', 'for ( let n = 2; named.has( name ); n ++ ) name = this.say( \'another\', { name: own, n } );', '', /told apart/ ],
 	[ 'back', 'brain/Reading.ts', 'names.length > 0 ? [ ...new Set( names.map( named ) ) ] : to', 'to', /speaks to/ ],
 	[ 'back', 'sim/chat.ts', 'ids.size > 0 ? [ ...ids ] : nobody', '[ ...ids, ...nobody ]', /left out, and the words go/ ],
 	[ 'back', 'brain/Reading.ts', 'name.trim().toLowerCase() === everyone', 'name.trim() === everyone', /is everyone/ ],
 	[ 'back', 'brain/Reading.ts', '.filter( ( [ , value ] ) => value !== null )', '', /left empty/ ],
+	[ 'back', 'brain/Reading.ts', '				delete given[ FROM ];\n', '', /his alone/ ],
 	[ 'back', 'brain/Reading.ts', 'calls.filter( ( { tool } ) => tool in offered )', 'calls', /as if it had never been/ ],
 	[ 'back', 'brain/Reading.ts', '			if ( tool === \'self_change\' ) given.text ??= \'\';\n', '', /struck out/ ],
 	[ 'back', 'brain/Reading.ts', 'called = Object.keys( names ).filter( may )', 'called = this.p.seen.map( ( s ) => s.place ).filter( ( id ) => may( id ) && names[ id ] !== undefined )', /far off/ ],
@@ -188,6 +214,8 @@ const FAULTS = [
 	[ 'asking', 'brain/Brain.ts', 'this.failures.delete( model );', '', /forgiven/ ],
 	[ 'keys', 'brain/Reading.ts', 'speak: tool( say( \'speak\' ), {', 'speak: tool( t.now(), {', /begins the same/ ],
 	[ 'keys', 'brain/Models.ts', 'kept.length - 1 - LOOK_BACK, ', '', /marked to be kept/ ],
+	[ 'keys', 'brain/Models.ts', '...settled.map( ( blocks ) => blocks - 1 ), ', '', /no day rewrites is marked/ ],
+	[ 'keys', 'brain/Reading.ts', 'settled: [ before( p.time.day - 2 ), before( p.time.day - 1 ) ]', 'settled: [ before( p.time.day - 1 ), before( p.time.day ) ]', /reads as it did then/ ],
 	[ 'keys', 'brain/Models.ts', 'content, ...marked.has( i ) && KEPT', 'content', /marked to be kept/ ],
 	[ 'keys', 'brain/Models.ts', 'IN_BLOCKS: readonly Vendor[] = [ \'anthropic\' ]', 'IN_BLOCKS: readonly Vendor[] = []', /the vendor that has to be told/ ],
 	[ 'keys', 'brain/Models.ts', 'IN_BLOCKS: readonly Vendor[] = [ \'anthropic\' ]', 'IN_BLOCKS: readonly Vendor[] = [ \'anthropic\', \'deepseek\' ]', /the system\'s words/ ],
@@ -410,12 +438,13 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		// the tools
 		const { tools } = full;
 		assert.deepEqual( Object.fromEntries( Object.entries( tools ).map( ( [ id, t ] ) => [ id, [ t.description, ...Object.entries( t.schema.properties ).map( ( [ arg, x ] ) => `${ arg }: ${ x.description ?? '' }` ) ] ] ) ), {
-			speak: [ say( 'tool.speak' ), `to: ${ say( 'tool.speakTo' ) }`, `words: ${ say( 'tool.speakWords' ) }` ],
+			speak: [ say( 'tool.speak' ), `to: ${ say( 'tool.speakTo' ) }`, `from: ${ say( 'tool.speakFrom' ) }`, `words: ${ say( 'tool.speakWords' ) }` ],
 			plan: [ say( 'tool.plan' ), 'text: ' ],
 			self_add: [ say( 'tool.selfAdd' ), 'text: ' ],
 			self_change: [ say( 'tool.selfChange' ), `old: ${ say( 'tool.selfOld' ) }`, `text: ${ say( 'tool.selfText' ) }` ],
 			want: [ say( 'tool.want' ), 'text: ' ],
 		}, 'the five tools and no other, by their own words' );
+		assert.deepEqual( tools.speak.schema.required, [ 'to', 'from', 'words' ], 'to speak he writes whom to, which lines he knows it from, then his words, each of them' );
 		// the words one vendor's models have of their own, as the brain asks each model
 		for ( const [ language, paragraph ] of [ [ 'zh-CN', '写成一段话' ], [ 'en', 'written as one paragraph' ] ] ) {
 
@@ -500,7 +529,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		const stand = ( v, x, z ) => Object.assign( v, { pos: { x, z }, prev: { x, z }, path: null, action: null, activity: null } );
 		const chest = sim.state.buildings.find( ( x ) => x.kind === 'chest' ), fire = sim.state.buildings.find( ( x ) => x.kind === 'campfire' ), bed = sim.state.buildings.find( ( x ) => x.kind === 'bed' );
 		for ( const x of [ chest, fire ] ) x.worked = { ...r.buildingKind( x.kind ).work };
-		const far = farthestOpen( sim.grid, a.pos ), open = ( k ) => sim.grid.centreOf( k );
+		const far = farthestOpen( sim.grid, a.pos );
 		const has = ( lines, sentence, why ) => assert.ok( lines.some( ( line ) => line.includes( sentence ) ), `${ why }: ${ sentence } (${ lines.join( ' / ' ) })` );
 		// the two sentences on every page, one after the other; the player nowhere else among those near
 		const crossed = '我是从现实世界穿越到这个虚拟世界里来的，以前的事都想不起来了。', where = `${ player }没有过来，还在现实世界，隔着屏幕看得见这整座岛，这里的东西碰不到。${ player }说话我们都听得见，我说话${ player }也听得见。`;
@@ -584,16 +613,76 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		has( now(), '我在箱子那儿闲着。', 'where he is and what he does are one sentence' );
 		const seen = stored( 2 );
 		assert.ok( seen.includes( '箱子里有2块石头' ), 'what is in it' );
-		stand( a, open( far ).x, open( far ).z );
+		stand( a, far.x, far.z );
 		sim.step( 1 );
-		has( now(), '我看的时候，箱子里有2块石头。', 'from afar, as he last saw it' );
-		// a site: what it lacks, with all of it there, begun
-		has( now(), `${ player }想搭一张床，地方划好了，还缺`, 'a site that lacks something' );
+		// (when he saw it: today and yesterday by those words, earlier by its day)
+		const read = ( days, language = 'zh-CN' ) => {
+
+			const p = r.perceive( sim, a );
+			return section( r, r.wordsReading.write( { ...p, language, time: { ...p.time, day: p.time.day + days } } ), 'now', language );
+
+		};
+		has( now(), '今天上午我看的时候，箱子里有2块石头。', 'from afar, as he last saw it, and when today that was' );
+		has( read( 1 ), '昨天上午我看的时候，箱子里有2块石头。', 'what he saw the day before, he saw yesterday' );
+		has( read( 2 ), '第1天上午我看的时候，箱子里有2块石头。', 'what he saw before that is told by its day' );
+		has( read( 0, 'en' ), 'When I last looked, this morning, the chest had 2 rocks in it.', 'when today he saw it, in English' );
+		has( read( 1, 'en' ), 'When I last looked, yesterday morning, the chest had 2 rocks in it.', 'what he saw yesterday, in English' );
+		// where he is, with nothing at hand: not far from the building in sight
+		stand( a, ...Object.values( cellNear( sim, fire, 9 ) ) );
+		sim.step( 1 );
+		has( now(), '我在离第一个火堆不远的地方闲着。', 'with nothing at hand he is not far from the building in sight' );
+		has( read( 0, 'en' ), 'I am not far from the first campfire, not doing anything.', 'not far from the building in sight, in English' );
+		stand( a, far.x, far.z );
+		sim.step( 1 );
+		// a site: where it is, all it takes, what of that is there and what it still needs, which add up
+		// to what the rules hold, whatever was brought
+		const site = ( of, language = 'zh-CN' ) => read( 0, language ).find( ( x ) => x.startsWith( `${ player }${ language === 'en' ? ` wants a ${ of === 'bed' ? 'bed' : 'campfire' }` : of === 'bed' ? '想搭一张床' : '想搭一个火堆' }` ) );
+		const second = sim.state.buildings.filter( ( x ) => x.kind === 'campfire' )[ 1 ];
+		// whatever was brought, what is there and what it still needs are the rules' own numbers, and
+		// add up to what it takes
+		const takes = r.buildingKind( 'bed' ).materials, NAME = { log: '木头', culm: '竹竿' };
+		let brought = 0;
+		for ( let log = 0; log <= takes.log; log ++ ) for ( let culm = 0; culm <= takes.culm; culm ++ ) {
+
+			bed.items = { ...log && { log }, ...culm && { culm } };
+			const needs = r.perceive( sim, a ).work.find( ( w ) => w.place === bed.id ).needs ?? {}, told = site( 'bed' );
+			for ( const [ item, there ] of [ [ 'log', log ], [ 'culm', culm ] ] ) {
+
+				const short = needs[ item ] ?? 0, name = NAME[ item ];
+				assert.equal( there + short, takes[ item ], `what is at a site and what it still needs add up to what it takes (${ item }: ${ there } + ${ short })` );
+				if ( log + culm === 0 || log + culm === takes.log + takes.culm ) continue;
+				const part = short === 0 ? `${ takes[ item ] }根${ name }都到了` : there === 0 ? `${ name }一根还没到，还缺${ short }根` : `${ name }到了${ there }根，还缺${ short }根`;
+				assert.ok( new RegExp( `[：；]${ part }[；。]` ).test( told ), `a site's sentence counts what is there and what it still needs as the rules do (${ part }: ${ told })` );
+
+			}
+			brought ++;
+
+		}
+		assert.equal( brought, 20 );
+		// word for word
+		const P = player, bedAt = `${ P }想搭一张床，地方划在第一个火堆旁边。`, fireAt = `${ P }想搭一个火堆，地方划在第一个火堆旁边。`, bedWork = '搭床多半是细活。', fireWork = '搭火堆多半是力气活。';
+		const aBed = `${ P } wants a bed built, at the spot by the first campfire. `, aFire = `${ P } wants a campfire built, at the spot by the first campfire. `, bedIs = ' Building a bed is mostly fine work.', fireIs = ' Building a campfire is mostly heavy work.';
+		for ( const [ b, items, zh, en ] of [
+			[ bed, {}, `${ bedAt }要4根木头、3根竹竿，都还没到。${ bedWork }`, `${ aBed }It takes 4 logs and 3 bamboo poles, and none are there yet.${ bedIs }` ],
+			[ bed, { log: 1 }, `${ bedAt }要4根木头、3根竹竿：木头到了1根，还缺3根；竹竿一根还没到，还缺3根。${ bedWork }`, `${ aBed }It takes 4 logs and 3 bamboo poles: 1 log is there, and it still needs 3 more; no bamboo poles are there yet, and it still needs all 3.${ bedIs }` ],
+			[ bed, { culm: 1 }, `${ bedAt }要4根木头、3根竹竿：木头一根还没到，还缺4根；竹竿到了1根，还缺2根。${ bedWork }`, `${ aBed }It takes 4 logs and 3 bamboo poles: no logs are there yet, and it still needs all 4; 1 bamboo pole is there, and it still needs 2 more.${ bedIs }` ],
+			[ bed, { log: 4, culm: 2 }, `${ bedAt }要4根木头、3根竹竿：4根木头都到了；竹竿到了2根，还缺1根。${ bedWork }`, `${ aBed }It takes 4 logs and 3 bamboo poles: all 4 logs are there; 2 bamboo poles are there, and it still needs 1 more.${ bedIs }` ],
+			[ bed, { log: 4, culm: 3 }, `${ bedAt }要的4根木头、3根竹竿都到了，还没人动手。${ bedWork }`, `${ aBed }All 4 logs and 3 bamboo poles it takes are there, but nobody has started building it.${ bedIs }` ],
+			[ second, {}, `${ fireAt }要3块石头，一块还没到。${ fireWork }`, `${ aFire }It takes 3 rocks, and none are there yet.${ fireIs }` ],
+			[ second, { stone: 1 }, `${ fireAt }要3块石头：到了1块，还缺2块。${ fireWork }`, `${ aFire }It takes 3 rocks: 1 is there, and it still needs 2 more.${ fireIs }` ],
+			[ second, { stone: 2 }, `${ fireAt }要3块石头：到了2块，还缺1块。${ fireWork }`, `${ aFire }It takes 3 rocks: 2 are there, and it still needs 1 more.${ fireIs }` ],
+			[ second, { stone: 3 }, `${ fireAt }要的3块石头都到了，还没人动手。${ fireWork }`, `${ aFire }All 3 rocks it takes are there, but nobody has started building it.${ fireIs }` ],
+		] ) {
+
+			b.items = items;
+			assert.deepEqual( [ site( b.kind ), site( b.kind, 'en' ) ], [ zh, en ], `a site: where it is, what it takes, what is there and what it still needs (${ JSON.stringify( items ) })` );
+
+		}
+		supply( sim, second.id );
 		supply( sim, bed.id );
-		has( now(), `${ player }想搭一张床，材料齐了，还没人动手。搭床多半是细活。`, 'a site with all of it there, and which kind of work it is' );
 		const { work } = r.buildingKind( 'bed' ), done = ( heavy, fine ) => bed.worked = { heavy: work.heavy * heavy, fine: work.fine * fine };
 		done( 0.5, 0.5 );
-		has( now(), `${ player }想搭一张床，材料齐了，还没搭好。床搭了一半多，剩下的多半是细活。`, 'a site begun' );
+		has( now(), `${ player }想搭一张床，地方划在第一个火堆旁边，材料齐了，还没搭好。床搭了一半多，剩下的多半是细活。`, 'a site begun, and where it is' );
 		// how far along it is told, and which kind of work is left, by whole sentences in both languages
 		const line = ( language ) => section( r, r.wordsReading.write( { ...r.perceive( sim, a ), language } ), 'now', language ).find( ( x ) => x.startsWith( `${ player }${ language === 'en' ? ' wants a bed' : '想搭一张床' }` ) );
 		for ( const [ heavy, fine, zh, en ] of [
@@ -623,27 +712,77 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 
 		}
 		// several that stand the same are one sentence with how many, those that do not each their own
-		const { id: other } = placeFirst( sim, 'bed' ), twin = sim.state.buildings.find( ( x ) => x.id === other ), beds = () => now().filter( ( line ) => line.startsWith( `${ player }想` ) && line.includes( '床' ) );
+		// (the second beside the fire too, on its side away from the chest: sites at one landmark)
+		const away = Math.hypot( fire.x - chest.x, fire.z - chest.z ), beside = { x: fire.x + ( fire.x - chest.x ) / away * 3, z: fire.z + ( fire.z - chest.z ) / away * 3 };
+		const { id: other } = placeFirst( sim, 'bed', ( x, z ) => Math.hypot( x - beside.x, z - beside.z ) ), twin = sim.state.buildings.find( ( x ) => x.id === other ), beds = () => now().filter( ( line ) => line.startsWith( `${ player }想` ) && line.includes( '床' ) );
 		assert.equal( beds().length, 2, 'sites that stand otherwise are told each on its own' );
 		supply( sim, twin.id );
 		twin.worked = bed.worked;
-		assert.deepEqual( beds(), [ `${ player }想搭2张床，材料都齐了，都还没搭好。每张都搭了一半多，剩下的多半是细活。` ], 'sites that stand the same are told together' );
+		assert.deepEqual( beds(), [ `${ player }想搭2张床，地方都划在第一个火堆旁边，材料都齐了，都还没搭好。每张都搭了一半多，剩下的多半是细活。` ], 'sites that stand the same are told together' );
 		// (one further on is told on its own, as which it is)
 		done( 0.9, 0.9 );
 		assert.deepEqual( beds().map( ( x ) => x.replace( /^.*还没搭好。/, '' ) ), [ '第一张床快搭好了，剩下的多半是细活。', '第二张床搭了一半多，剩下的多半是细活。' ], 'sites that stand otherwise are told each on its own' );
 		bed.worked = twin.worked = { heavy: 0, fine: 0 };
-		assert.deepEqual( beds(), [ `${ player }想搭2张床，材料都齐了，还没人动手。搭床多半是细活。` ], 'sites that stand the same are told together' );
+		assert.deepEqual( beds(), [ `${ player }想搭2张床，地方都划在第一个火堆旁边。每张要的4根木头、3根竹竿都到了，都还没人动手。搭床多半是细活。` ], 'sites that stand the same are told together' );
 		bed.items = {};
 		twin.items = {};
-		const [ lacking, ...more ] = beds();
-		assert.ok( more.length === 0 && /想搭2张床，地方都划好了，每张还缺.+。搭床多半是细活。$/.test( lacking ), `sites that stand the same are told together (${ [ lacking, ...more ].join( ' / ' ) })` );
+		assert.deepEqual( beds(), [ `${ player }想搭2张床，地方都划在第一个火堆旁边。每张要4根木头、3根竹竿，都还没到。搭床多半是细活。` ], 'sites that stand the same are told together' );
+		bed.items = { log: 1 };
+		twin.items = { log: 1 };
+		assert.deepEqual( [ ...beds(), ...read( 0, 'en' ).filter( ( x ) => x.includes( 'beds' ) ) ], [
+			`${ player }想搭2张床，地方都划在第一个火堆旁边。每张要4根木头、3根竹竿：木头到了1根，还缺3根；竹竿一根还没到，还缺3根。搭床多半是细活。`,
+			`${ player } wants 2 beds built, at spots by the first campfire. Each of them takes 4 logs and 3 bamboo poles: 1 log is there, and it still needs 3 more; no bamboo poles are there yet, and it still needs all 3. Building a bed is mostly fine work.`,
+		], 'sites that stand the same are told together, with what each takes and still needs' );
+		// (what was brought to one and not the other tells them apart)
+		twin.items = { log: 2 };
+		assert.equal( beds().length, 2, 'sites that need otherwise are told each on its own' );
 		// marks
 		const pines = sim.resources.list.filter( ( x ) => x.kind === 'pine' );
 		r.mark( sim, pines[ 0 ].id );
 		has( now(), `${ player }在一棵松树上做了记号，想把它砍了。`, 'a mark on one' );
 		r.mark( sim, pines[ 1 ].id );
 		assert.ok( ! now().some( ( line ) => line.includes( '一棵松树' ) ) && now().some( ( line ) => line.startsWith( player ) && line.includes( '2棵松树' ) ), `marks on several are told together (${ now().filter( ( line ) => line.includes( '松树' ) ) })` );
-		return `the two sentences alone and in company, ${ told } loads of one thing, a fire, a store, a site with its work, and marks as they stand`;
+		// where what is marked stands, and where what lies on the ground lies: by a building in sight of it
+		const { id: beside0 } = placeFirst( sim, 'chest', ( x, z ) => Math.abs( Math.hypot( x - pines[ 0 ].x, z - pines[ 0 ].z ) - 3 ) ), store = sim.state.buildings.find( ( x ) => x.id === beside0 );
+		store.worked = { ...r.buildingKind( 'chest' ).work };
+		const about = ( word, language ) => read( 0, language ).filter( ( line ) => line.includes( word ) ).map( ( line ) => line.replace( /^.*(yet\. |看过。)/, '' ) );
+		assert.deepEqual( [ ...about( '松树' ), ...about( 'pine', 'en' ) ], [
+			`${ player }在第二个箱子旁边的一棵松树上做了记号，想把它砍了。`, `${ player }在第二个箱子附近的一棵松树上做了记号，想把它砍了。`,
+			`${ player } has marked a pine tree by the second chest to be cut down.`, `${ player } has marked a pine tree near the second chest to be cut down.`,
+		], 'where what is marked stands: beside the building in sight of it, or near it' );
+		assert.deepEqual( r.perceive( sim, a ).seen.find( ( x ) => x.place === pines[ 0 ].id )?.landmark, { place: store.id, close: true }, 'what grows is perceived with the building it stands by' );
+		const pile = { id: 'pile9', ...cellNear( sim, fire, 3 ), items: { stone: 2 } };
+		sim.state.piles.push( pile );
+		assert.deepEqual( [ ...about( '地上' ), ...about( 'ground', 'en' ) ], [ '第一个火堆那边的地上有石头，离我远，不知道有多少。', 'There are rocks lying on the ground over by the first campfire, too far off for me to tell how many.' ], 'where what lies out of sight lies' );
+		stand( a, ...Object.values( cellNear( sim, fire, 9 ) ) );
+		sim.step( 1 );
+		assert.deepEqual( [ ...about( '地上' ), ...about( 'ground', 'en' ) ], [ '第一个火堆旁边的地上放着2块石头。', 'There are 2 rocks lying on the ground by the first campfire.' ], 'where what lies in sight lies' );
+		pile.items = { stone: 1 };
+		Object.assign( pile, cellNear( sim, fire, 12 ) );
+		assert.deepEqual( [ ...about( '地上' ), ...about( 'ground', 'en' ) ], [ '第一个火堆附近的地上放着1块石头。', 'There is a rock lying on the ground near the first campfire.' ], 'what lies farther from the building is near it' );
+		// what he is doing out in the open: by which building
+		const by = { place: fire.id, close: true }, shrub = sim.resources.list.find( ( x ) => x.kind === 'shrub' ), palm = sim.resources.list.find( ( x ) => x.kind === 'palm' ), grove = sim.resources.list.find( ( x ) => x.kind === 'bamboo' ), rocks = sim.resources.list.find( ( x ) => x.kind === 'stone' );
+		const does = ( activity, language = 'zh-CN', inSight = true ) => {
+
+			const landmark = inSight ? by : undefined, p = r.perceive( sim, a ), seen = [ shrub, palm, grove, rocks, pines[ 0 ] ].map( ( x ) => ( { place: x.id, kind: x.kind, landmark } ) );
+			return section( r, r.wordsReading.write( { ...p, language, activity, landmark, seen: [ ...p.seen.filter( ( x ) => ! seen.some( ( y ) => y.place === x.place ) ), ...seen ], work: p.work.map( ( w ) => w.place === bed.id ? { ...w, landmark } : w ) } ), 'now', language )[ 1 ];
+
+		};
+		bed.items = {};
+		a.bag = { stone: 2, log: 2 };
+		for ( const [ activity, zh, en ] of [
+			[ { does: 'harvest', args: { place: shrub.id, way: 'gather' } }, '我在第一个火堆旁边的灌木丛那儿捡树枝。', 'I am picking up branches from the bushes by the first campfire.' ],
+			[ { does: 'harvest', args: { place: rocks.id, way: 'gather' } }, '我在第一个火堆旁边的石堆那儿捡石头。', 'I am picking up rocks from the rock pile by the first campfire.' ],
+			[ { does: 'harvest', args: { place: palm.id, way: 'gather' } }, '我在第一个火堆旁边的椰子树上摘椰子。', 'I am picking coconuts from the coconut tree by the first campfire.' ],
+			[ { does: 'harvest', args: { place: pines[ 0 ].id, way: 'fell' } }, '我正在砍第一个火堆旁边那棵做了记号的松树。', 'I am cutting down the marked pine tree by the first campfire.' ],
+			[ { does: 'harvest', args: { place: grove.id, way: 'fell' } }, '我正在第一个火堆旁边那片做了记号的竹林砍竹子。', 'I am cutting bamboo from the marked bamboo by the first campfire.' ],
+			[ { does: 'lift', args: { place: 'ground', item: 'stone' } }, '我正在第一个火堆旁边捡地上放着的石头。', 'I am picking up the rocks lying on the ground by the first campfire.' ],
+			[ { does: 'unload', args: { item: 'stone' } }, '我正在把石头放在第一个火堆旁边的地上。', 'I am putting the rocks down on the ground by the first campfire.' ],
+			[ { does: 'deliver', args: { place: bed.id, item: 'log' } }, '我正在把木头搬到第一个火堆旁边要搭第一张床的地方。', 'I am carrying the logs to the spot marked for the first bed, by the first campfire.' ],
+			[ { does: 'doze', args: { place: 'ground' } }, '我在第一个火堆旁边的地上睡着。', 'I am sleeping on the ground by the first campfire.' ],
+		] ) assert.deepEqual( [ does( activity ), does( activity, 'en' ) ], [ zh, en ], `what he is doing out in the open says by which building (${ activity.does })` );
+		assert.equal( does( { does: 'doze', args: { place: 'ground' } }, 'zh-CN', false ), '我在地上睡着。', 'with no building in sight what he is doing says no place' );
+		return `the two sentences alone and in company, ${ told } loads of one thing, a fire, a store, a site with what it takes and its work, marks and what lies on the ground where they are`;
 
 	},
 
@@ -674,6 +813,12 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		c.pos = spot;
 		assert.ok( lookup( 'islander.tool.speakTo' ).includes( lookup( 'islander.everyone' ) ), 'the tool tells everyone by that name' );
 		assert.deepEqual( calls( 'speak', { words: 'x', to: [ b.name ], note: null } ), { tool: 'speak', args: { words: 'x', to: [ b.id ] } }, 'an argument left empty is left out' );
+		// which lines he knows it from: written to speak, and never the game's
+		const source = '从刚才那一句知道的';
+		assert.deepEqual( calls( 'speak', { to: [ b.name ], from: source, words: 'x' } ), { tool: 'speak', args: { to: [ b.id ], words: 'x' } }, 'which lines he knows it from is his alone: the game never has it' );
+		sim.take();
+		assert.ok( put( 'speak', { to: [ b.name ], from: source, words: '听我说' } ).ok && a.recent.at( - 1 ).event.words === '听我说', 'and his words are said as ever' );
+		assert.ok( ! JSON.stringify( [ sim.take(), sim.state ] ).includes( source ), 'nobody hears it, and nothing remembers or records it' );
 		// a sentence of itself: added, changed, struck out, one that is none of them
 		for ( const text of [ '我怕黑。', '我喜欢海。' ] ) assert.ok( put( 'self_add', { text } ).ok );
 		assert.ok( put( 'self_change', { old: '我怕黑。', text: '我不怕黑了。' } ).ok );
@@ -685,7 +830,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		// made up, refused
 		for ( const [ tool, args ] of [ [ 'self_change', { old: '我怕', text: 'x' } ], [ 'speak', { words: 'x', to: [ 'nonsense' ] } ], [ 'speak', { words: 'x' } ], [ 'speak', 'x' ], [ 'speak', null ] ] ) assert.equal( put( tool, args ).ok, false, `${ tool } ${ JSON.stringify( args ) } is refused` );
 		// a tool there is none of, and words beside the tools: as if they had never been
-		const answer = { calls: [ { tool: 'take_branches', args: {} }, { tool: 'choose', args: { id: 'repose' } }, { tool: 'speak', args: { to: [ b.name ], words: '好' } }, { tool: 'go', args: {} } ], text: '我先去捡树枝。', usage: { input: 1, cached: 0, stored: 0, output: 1 } };
+		const answer = { calls: [ { tool: 'take_branches', args: {} }, { tool: 'choose', args: { id: 'repose' } }, { tool: 'speak', args: { to: [ b.name ], from: '上面那一句', words: '好' } }, { tool: 'go', args: {} } ], text: '我先去捡树枝。', usage: { input: 1, cached: 0, stored: 0, output: 1 } };
 		const brain = new r.Brain( { decide: null, write: async () => answer, reading: r.wordsReading } );
 		const came = await brain.think( p, a.id );
 		assert.deepEqual( came, [ { tool: 'speak', args: { to: [ b.id ], words: '好' } } ], 'a call of a tool there is none of is as if it had never been, and so are words beside the tools' );
@@ -1037,7 +1182,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		const { request, ids } = r.wordsReading.decide( p ), next = Object.keys( request.questions.next.criteria )[ 0 ];
 		reply = { status: 200, body: { model: r.JEV, answers: { next: { choice: next, probabilities: {} } }, usage: { input_tokens: 5, output_tokens: 1 } } };
 		assert.deepEqual( await brain.choose( p, a.id ), ids.get( next ) === r.THINK ? { mind: 'think' } : { id: ids.get( next ) } );
-		reply = { status: 200, body: { id: 'm', type: 'message', role: 'assistant', model: 'm', content: [ { type: 'tool_use', id: 't', name: 'speak', input: { to: [ p.called.player ], words: 'x' } } ], stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 5, output_tokens: 1 } } };
+		reply = { status: 200, body: { id: 'm', type: 'message', role: 'assistant', model: 'm', content: [ { type: 'tool_use', id: 't', name: 'speak', input: { to: [ p.called.player ], from: 'y', words: 'x' } } ], stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 5, output_tokens: 1 } } };
 		assert.deepEqual( await brain.think( { ...p, mind: { ...p.mind, model: 'anthropic:claude-haiku-5-5' } }, a.id ), [ { tool: 'speak', args: { to: [ 'player' ], words: 'x' } } ] );
 		assert.equal( told.length, 2 );
 		// how much each vendor's models are asked to think, and an answer of one that thought
@@ -1052,7 +1197,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		}
 		reply = answer;
 		await brain.think( { ...p, mind: { ...p.mind, model: SONNET } }, a.id );
-		reply = { status: 200, body: { id: 'm', object: 'chat.completion', created: 1, model: 'deepseek-flash', choices: [ { index: 0, finish_reason: 'tool_calls', message: { role: 'assistant', content: 'aside', reasoning_content: 'THOUGHT', tool_calls: [ { id: 't', type: 'function', function: { name: 'speak', arguments: JSON.stringify( { to: [ p.called.player ], words: 'x' } ) } }, { id: 'u', type: 'function', function: { name: 'look', arguments: '{}' } } ] } } ], usage: { prompt_tokens: 100, completion_tokens: 30, total_tokens: 130, prompt_cache_hit_tokens: 60, prompt_cache_miss_tokens: 40, completion_tokens_details: { reasoning_tokens: 20 } } } };
+		reply = { status: 200, body: { id: 'm', object: 'chat.completion', created: 1, model: 'deepseek-flash', choices: [ { index: 0, finish_reason: 'tool_calls', message: { role: 'assistant', content: 'aside', reasoning_content: 'THOUGHT', tool_calls: [ { id: 't', type: 'function', function: { name: 'speak', arguments: JSON.stringify( { to: [ p.called.player ], from: 'y', words: 'x' } ) } }, { id: 'u', type: 'function', function: { name: 'look', arguments: '{}' } } ] } } ], usage: { prompt_tokens: 100, completion_tokens: 30, total_tokens: 130, prompt_cache_hit_tokens: 60, prompt_cache_miss_tokens: 40, completion_tokens_details: { reasoning_tokens: 20 } } } };
 		assert.deepEqual( await brain.think( { ...p, mind: { ...p.mind, model: DEEPSEEK } }, a.id ), [ { tool: 'speak', args: { to: [ 'player' ], words: 'x' } } ], 'a call of a tool there is none of is as if it had never been' );
 		const body = JSON.parse( sent ), [ , , last ] = told.at( - 1 );
 		assert.deepEqual( body.thinking, { type: 'enabled' }, 'DeepSeek\'s model is asked to think' );
@@ -1097,7 +1242,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		};
 		assert.ok( r.wordsReading.write( r.perceive( sim, a ) ).kept.length > 20, 'a memory of many lines' );
 		// every vendor alike; and a question with no memory of its own (the retelling) is the user's alone
-		const grown = r.wordsReading.write( r.perceive( sim, a ) ), alone = { tools: {}, kept: [], prompt: 'x' };
+		const grown = r.wordsReading.write( r.perceive( sim, a ) ), alone = { tools: {}, kept: [], settled: [], prompt: 'x' };
 		const put = async ( model, request ) => {
 
 			await write( { model, ...request } ).catch( () => null );
@@ -1123,6 +1268,34 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		const after = await beginning( r.perceive( sim, a ) );
 		assert.equal( after.text, before.text, 'what a waking reads begins the same from one moment to another' );
 		assert.deepEqual( after.marks, [ after.last - 15, after.last ], 'what stays the same is marked to be kept: its last block and one far enough before it' );
+		// a new day rewrites the lines of the two days before it: the last block no day rewrites is
+		// marked too, and the one that was so the day before, where the vendor kept a beginning then
+		const hears = () => {
+
+			sim.state.systems.clock.tick += 86400;
+			for ( let n = 0; n < 22; n ++ ) {
+
+				r.writeAsPlayer( sim, [ a.id ], `d${ n }` );
+				r.stepChat( sim, r.QUIET );
+
+			}
+			sim.emit( { kind: 'thought', tick: sim.state.systems.clock.tick, who: a.id, unread: 0 } );
+			return sent = '';
+
+		};
+		const days = [];
+		for ( let n = 0; n < 3; n ++ ) {
+
+			hears();
+			const seen = r.perceive( sim, a ), { settled, kept } = r.wordsReading.write( seen ), { marks, last } = await beginning( seen );
+			days.push( { settled, kept, marks } );
+			assert.deepEqual( marks, [ ...new Set( [ ...settled.map( ( blocks ) => blocks - 1 ).filter( ( i ) => i >= 0 ), last - 15, last ] ) ], `the last block that no day rewrites is marked, and the one that was so the day before (day ${ n + 2 }: ${ marks })` );
+
+		}
+		const [ , third, fourth ] = days;
+		assert.ok( fourth.marks.length === 4 && fourth.settled[ 1 ] - fourth.settled[ 0 ] > 20, `four marks, the most the vendor takes, with a day of more lines than it looks back over between the first two (${ fourth.marks })` );
+		assert.deepEqual( fourth.kept.slice( 0, fourth.marks[ 0 ] + 1 ), third.kept.slice( 0, third.marks[ 0 ] + 1 ), 'up to the mark of the day before, the page reads as it did then' );
+		assert.notDeepEqual( fourth.kept.slice( 0, third.marks[ 1 ] + 1 ), third.kept.slice( 0, third.marks[ 1 ] + 1 ), 'and after it no longer: a day\'s lines are told by its number now' );
 		assert.ok( ! JSON.stringify( told ).includes( KEY ), 'a recording holds the key' );
 		return 'the decision model and four vendors, each refused twice and cut off once, quoting the key';
 

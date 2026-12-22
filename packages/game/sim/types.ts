@@ -16,6 +16,10 @@ import type { WeatherState } from './weather.ts';
 
 export interface Vec2 { x: number; z: number }
 
+/** A finished building that tells where something is (buildings.ts `landmarkAt`): its id, and
+ * whether the thing is close by it (within CLOSE) or only within sight of it. */
+export interface Landmark { place: string; close?: true }
+
 /** A cell of the simulation's ground grid: column i along +x, row j along +z. */
 export interface Cell { i: number; j: number }
 

@@ -153,7 +153,7 @@ export function mindsServer( { readKeys, costOf, hasPrice, budget, fetch = globa
 			if ( route === 'write' ) return { status: 200, json: await write( keys, body as WriteRequest ) };
 			// (the cheapest questions: one likelihood, one word)
 			await decide( keys, { state: 'A check.', questions: { ok: { type: 'noul', instructions: 'Is this a check?' } } } );
-			await write( keys, { model, tools: {}, kept: [], prompt: 'Answer with one word. Ready?' } );
+			await write( keys, { model, tools: {}, kept: [], settled: [], prompt: 'Answer with one word. Ready?' } );
 			return { status: 200, json: { ok: true } };
 
 		} catch ( error ) {

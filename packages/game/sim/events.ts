@@ -1,5 +1,5 @@
 import type { WeatherName, WindLevel } from '../../render/weather.ts';
-import type { ActionCall, ActionResult, EntityId, Items, Member, Outcome, Vec2 } from './types.ts';
+import type { ActionCall, ActionResult, EntityId, Items, Landmark, Member, Outcome, Vec2 } from './types.ts';
 
 // What happened: the simulation's events, each emitted once at its tick and handed to listeners.
 //
@@ -70,8 +70,9 @@ export type SimEvent = Named & (
 	 * Sim.placeBlueprint) */
 	| { kind: 'placed'; tick: number; building: string; of: string }
 	/** a building's work is done (buildings.ts `work`); the materials brought to its site became
-	 * part of it (`used`, when its kind takes any) */
-	| { kind: 'built'; tick: number; building: string; of: string; used?: Items }
+	 * part of it (`used`, when its kind takes any); who built it to its end, the one whose work it
+	 * was first, then whoever else was at work on it then (`by`: Sim.ts) */
+	| { kind: 'built'; tick: number; building: string; of: string; used?: Items; by?: EntityId[] }
 	/** what a way of taking took from a resource of the land (resources.ts): its units, and all the
 	 * items they gave (`count`: those the bag took and those laid on the ground there) */
 	| { kind: 'gathered'; tick: number; who: EntityId; place: string; action: string; item: string; count: number; units: number }
@@ -85,8 +86,9 @@ export type SimEvent = Named & (
 	| { kind: 'low'; tick: number; building: string; of: string; supply: string; hours: number }
 	/** the player marked a resource to be taken by a way of taking (marks.ts) */
 	| { kind: 'marked'; tick: number; place: string; action: string }
-	/** a mark was cleared: by the player, or by itself once nothing was left to take (`done`) */
-	| { kind: 'unmarked'; tick: number; place: string; action: string; done: boolean }
+	/** a mark was cleared: by the player, or by itself once nothing was left to take (`done`), then
+	 * with whose take that was (`by`: marks.ts `endSpent`; none for a building's mark) */
+	| { kind: 'unmarked'; tick: number; place: string; action: string; done: boolean; by?: EntityId }
 	/** a need fell to CRITICAL_NEED (needs.ts) */
 	| { kind: 'need'; tick: number; who: EntityId; need: string }
 	/** an islander set out to do something (activities.ts) */
@@ -135,8 +137,10 @@ export interface PlaceName { kind: string; n?: number; site?: true }
 
 /** The buildings and marked resources an event names, by id, as they were told apart when it
  * happened (Sim.emit, senses.ts `namesOf`), so a sentence of it reads the same once a second of a
- * kind is placed or a site is built. */
-export interface Named { names?: Record<string, PlaceName> }
+ * kind is placed or a site is built; and the built building that stood nearest to where it
+ * happened, within sight of it (senses.ts `landmarkOf`), named among them, so a sentence of it can
+ * say where. An event from before landmarks were kept has none, and reads without one. */
+export interface Named { names?: Record<string, PlaceName>; landmark?: Landmark }
 
 /** An event's kind. */
 export type SimEventKind = SimEvent[ 'kind' ];

@@ -1,4 +1,4 @@
-import { isBuilt, percentOf, siteNeeds, workLeft } from './buildings.ts';
+import { isBuilt, landmarkAt, percentOf, siteNeeds, workLeft } from './buildings.ts';
 import { weightOfKind } from './items.ts';
 import { distance } from './maths.ts';
 import { placeById } from './places.ts';
@@ -6,7 +6,8 @@ import { buildingKind, yieldOf } from './registry.ts';
 import { eachOf } from './resources.ts';
 import { supplyRoom } from './supply.ts';
 import type { Sim } from './Sim.ts';
-import type { EntityId, Items, Villager } from './types.ts';
+import { SIGHT } from './senses.ts';
+import type { EntityId, Items, Landmark, Villager } from './types.ts';
 
 // The work known to everyone: the sites and the player's marks, and who is on each.
 //
@@ -19,7 +20,8 @@ import type { EntityId, Items, Villager } from './types.ts';
 // and, for one that runs on a supply, the room it has for it (supply.ts). Each names who the
 // islander sees at it (`by`: those in sight who stand at it and whose activity is about it or whose
 // action is at it, in the roll's order): where someone is going is not seen, nor who is out of
-// sight. It says what there is to do and who is at it, never who should do what.
+// sight. A site and a marked resource tell where they are, by their landmark (buildings.ts
+// `landmarkAt`). It says what there is to do and who is at it, never who should do what.
 //
 // Heavy and light: a piece of HEAVY kilograms or more (a stone, a log, a culm) is heavy: taking it
 // from the land lays it at the taker's feet, whatever the bag holds (resources.ts), and an ordinary
@@ -53,6 +55,9 @@ export interface Work {
 	/** who is going to it or doing something at it, by id; as an islander sees it, those in sight
 	 * who stand at it (`onPlaces`) */
 	by: EntityId[];
+	/** where a site or a marked resource is, as people say it: the built building nearest it, in
+	 * sight of it (buildings.ts `landmarkAt`); absent for none */
+	landmark?: Landmark;
 }
 
 /** The islanders on each place, by the place's id: those going to it or doing something at it; as
@@ -91,6 +96,8 @@ export function workOf( sim: Sim, on = onPlaces( sim ) ): Work[] {
 		const needs = siteNeeds( b ), by = on.get( b.id ) ?? [], { heavy, fine } = workLeft( b );
 		const site: Work = { place: b.id, kind: b.kind, construction: percentOf( b ), fine: Math.round( fine / ( heavy + fine ) * 100 ), by };
 		if ( Object.keys( needs ).length > 0 ) site.needs = needs;
+		const landmark = landmarkAt( sim.state, b, SIGHT, b.id );
+		if ( landmark ) site.landmark = landmark;
 		work.push( site );
 
 	}
@@ -114,7 +121,9 @@ export function workOf( sim: Sim, on = onPlaces( sim ) ): Work[] {
 			gives += sim.resources.available( one, y ) * eachOf( y, one );
 
 		}
-		work.push( { place: r.id, kind: r.kind, action: y.id, gives: { [ y.item ]: gives }, by: on.get( r.id ) ?? [] } );
+		const asked: Work = { place: r.id, kind: r.kind, action: y.id, gives: { [ y.item ]: gives }, by: on.get( r.id ) ?? [] }, landmark = landmarkAt( sim.state, r, SIGHT );
+		if ( landmark ) asked.landmark = landmark;
+		work.push( asked );
 
 	}
 	return work;

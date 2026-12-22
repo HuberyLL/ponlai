@@ -64,7 +64,7 @@
 import '../kit/help.mjs';
 import '../kit/qos.mjs';
 import { assert } from '../kit/assert-count.mjs';
-import { acquaint, input } from './game-fixture.mjs';
+import { acquaint, cellNear, input } from './game-fixture.mjs';
 import { checkParts } from './planted-faults.mjs';
 
 /** The faults: the part each must fail, the file (under packages/game/), the text changed, what
@@ -164,22 +164,6 @@ class Slow {
 }
 
 const ADULTS = [ { sex: 'male', age: 30 }, { sex: 'female', age: 30 }, { sex: 'male', age: 30 }, { sex: 'female', age: 30 }, { sex: 'male', age: 30 } ];
-
-/** the centre of the open cell of the main ground nearest `d` metres from p */
-function cellNear( sim, p, d ) {
-
-	const { grid } = sim;
-	let best = - 1, err = Infinity;
-	for ( let k = 0; k < grid.open.length; k ++ ) {
-
-		if ( grid.region[ k ] !== grid.main ) continue;
-		const e = Math.abs( Math.hypot( grid.centreX( k ) - p.x, grid.centreZ( k ) - p.z ) - d );
-		if ( e < err ) [ best, err ] = [ k, e ];
-
-	}
-	return grid.centreOf( best );
-
-}
 
 /** stands a body on the open cell nearest `d` metres from p */
 const standAt = ( sim, v, p, d ) => Object.assign( v, { pos: { ...cellNear( sim, p, d ) }, prev: { ...cellNear( sim, p, d ) }, path: null } );

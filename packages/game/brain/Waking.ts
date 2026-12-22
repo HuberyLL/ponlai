@@ -60,8 +60,10 @@ export interface ToolText { description: string; schema: Record<string, unknown>
  * islander's alike), his own beginning that only grows (`kept`, in blocks: what he remembers, put
  * to the model as the system's words), and what changes (`prompt`, put as the user's). With
  * nothing in `kept`, the question is `prompt` alone. All of it is his page: there is no word of
- * ours before it. */
-export interface WriteRequest { model: string; tools: Record<string, ToolText>; kept: string[]; prompt: string }
+ * ours before it. The last of `kept` tells of today and yesterday by those words, which a new day
+ * rewrites: `settled` says how many of its first blocks no day rewrites any more, and before that
+ * how many of them were so the day before, from the fewest (none for a `kept` of nothing). */
+export interface WriteRequest { model: string; tools: Record<string, ToolText>; kept: string[]; settled: number[]; prompt: string }
 
 /** What came of a waking: the tools he used in order, what he wrote beside them, what it took. */
 export interface Written {

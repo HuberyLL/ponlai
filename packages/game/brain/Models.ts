@@ -43,6 +43,12 @@ import type { Vendor, Write } from './Waking.ts';
 //   after many lines heard still finds the last one kept; the others read it as one text. The
 //   tools come before both, too few words to be kept by themselves. It keeps a beginning for five
 //   minutes from when it was last read.
+// - A new day rewrites the end of `kept`: the lines of the two days before it, told as today's and
+//   yesterday's until then (Reading.ts). What stands before them no day rewrites (`settled`), so
+//   its last block is marked too, and so is the last block of what was settled the day before:
+//   that mark is the one the vendor wrote then, and a day of more than twenty lines lies between
+//   the two. With the two at the end that is the four marks Anthropic allows. The vendors that
+//   keep beginnings unasked find the same beginning by themselves.
 //
 // It runs where the keys are: in node (a tool, or the development server that asks for the page:
 // Server.ts), never in the page, so the libraries it loads are among the
@@ -78,13 +84,13 @@ export function models( { keys, fetch }: { keys: Partial<Record<Vendor, string>>
 	const vendors = new Map<Vendor, ( model: string ) => LanguageModel>();
 	for ( const vendor of VENDORS ) if ( keys[ vendor ] ) vendors.set( vendor, make[ vendor ]( keys[ vendor ] ) );
 
-	return async ( { model, kept, prompt, tools } ) => {
+	return async ( { model, kept, settled, prompt, tools } ) => {
 
 		const named = parseModel( model ), of = named && vendors.get( named.vendor );
 		if ( ! named || ! of ) throw new ModelError( model, 401, named ? `there is no key for ${ named.vendor }` : 'a model is named vendor:name' );
 		const offered: ToolSet = {};
 		for ( const name in tools ) offered[ name ] = tool( { description: tools[ name ].description, inputSchema: jsonSchema( tools[ name ].schema ) } );
-		const marked = new Set( [ kept.length - 1 - LOOK_BACK, kept.length - 1 ] );
+		const marked = new Set( [ ...settled.map( ( blocks ) => blocks - 1 ), kept.length - 1 - LOOK_BACK, kept.length - 1 ] );
 		// (his beginning: a block a message for the vendors told where to keep, one text for the others)
 		const first = IN_BLOCKS.includes( named.vendor ) ? kept.map( ( content, i ) => ( { role: 'system' as const, content, ...marked.has( i ) && KEPT } ) )
 			: kept.length > 0 ? [ { role: 'system' as const, content: kept.join( '' ) } ] : [];

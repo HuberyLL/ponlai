@@ -61,15 +61,18 @@ const OWN = 'islander.';
 // values they leave out, the values they name that the source does not, and the keys
 const DIFFER = {
 	en: [
-		{ why: 'English has no measure words', without: [ 'unit' ], keys: [ 'some', 'someMore', 'room.couple', 'room.few', 'room.several', 'room.ten' ] },
+		{ why: 'English has no measure words', without: [ 'unit' ], keys: [ 'some', 'someMore', 'room.couple', 'room.few', 'room.several', 'room.ten', 'number', 'now.takes.none', 'now.takesEach.none', 'now.part.none' ] },
 		{ why: 'and says "a coconut", "one more coconut" for one', without: [ 'n', 'unit' ], keys: [ 'some_one', 'someMore_one' ] },
-		{ why: 'Chinese wants to build it, English wants it built', without: [ 'do' ], with: [ 'done' ], keys: [ 'now.site.needs', 'now.site.ready', 'now.sites.needs', 'now.sites.ready' ] },
-		{ why: 'the same, and a site begun is "not finished", whatever is built', without: [ 'do' ], keys: [ 'now.site.begun', 'now.sites.begun' ] },
+		{ why: 'Chinese wants to build it, English wants it built', without: [ 'do' ], with: [ 'done' ], keys: [ 'ready', 'spot', 'spotAt' ].flatMap( ( how ) => [ `now.site.${ how }`, `now.sites.${ how }` ] ) },
+		{ why: 'the same, and a site begun is "not finished", whatever is built', without: [ 'do' ], keys: [ 'now.site.begun', 'now.sites.begun', 'now.site.begunAt', 'now.sites.begunAt' ] },
+		{ why: 'nobody has "started building it" where in Chinese nobody has set a hand to it', with: [ 'doing' ], keys: [ 'now.takes.all', 'now.takesEach.all' ] },
 		{ why: 'work is called by the doing of it: "搭床", "building a bed"', without: [ 'do' ], with: [ 'doing', 'a' ], keys: [ 'heavy', 'mostlyHeavy', 'half', 'mostlyFine', 'fine' ].map( ( of ) => `now.work.${ of }` ) },
 		{ why: 'a thing is "less than half built" where Chinese has built less than half of it', without: [ 'do' ], with: [ 'done' ], keys: [ 'along.less', 'along.more' ] },
 		{ why: 'and barely started, whatever is built', without: [ 'do' ], keys: [ 'along.little' ] },
-		{ why: 'a site is a spot marked for the thing, whatever is done to have it stand', without: [ 'do' ], keys: [ 'spot', 'happened.placed' ] },
+		{ why: 'a site is a spot marked for the thing, whatever is done to have it stand', without: [ 'do' ], keys: [ 'spot', 'happened.placed', 'happened.placedAt', 'happened.placedNeeds', 'happened.placedAtNeeds' ] },
 		{ why: 'one works on it in English, whatever is done to have it stand', without: [ 'doing' ], keys: [ 'did.construct' ] },
+		{ why: 'and finishes building it, where Chinese has it built to its end', without: [ 'done' ], with: [ 'doing' ], keys: [ 'happened.builtBy', 'happened.builtMine', 'happened.builtWith' ] },
+		{ why: 'the one left over is "the other one"', without: [ 'left' ], keys: [ 'did.leftOver_one' ] },
 		{ why: 'an English sentence needs its subject; the Chinese one follows the fire it is about', with: [ 'place' ], keys: [ 'now.fireFull' ] },
 		{ why: 'the Chinese sentence has its one place already, what is built needing no article', with: [ 'where', 'a' ], keys: [ 'others.build.one', 'others.build.many' ] },
 		{ why: 'the Chinese sentence has its one place already', with: [ 'where' ], keys: [ 'put', 'take', 'feed' ].flatMap( ( does ) => [ `others.${ does }.one`, `others.${ does }.many` ] ) },

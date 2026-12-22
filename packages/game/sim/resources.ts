@@ -395,7 +395,7 @@ function yieldOption( r: Resource, y: YieldDef, reaches: ( k: number ) => boolea
 			// what the bag does not take lies where it was taken
 			if ( made > carried ) dropAt( sim, { items: { [ y.item ]: made - carried }, capacity: Infinity }, body.pos, y.item, made - carried );
 			sim.emit( { kind: 'gathered', tick: sim.state.systems.clock.tick, who: body.id, place: r.id, action: y.id, item: y.item, count: made, units } );
-			endSpent( sim, r );
+			endSpent( sim, r, body.id );
 			return { ok: true, value: made > carried ? `took ${ made } ${ y.item } from ${ r.id }, ${ made - carried } left lying` : `took ${ made } ${ y.item } from ${ r.id }` };
 
 		},
