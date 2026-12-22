@@ -451,9 +451,8 @@ turns, one thing at a time (`packages/game/ui/People.ts`).
   words said before them have those hold only 2.5 s, so the lines of a talk follow one another in
   the order they were said. Words said waiting for a thought make the thought melt at once. What is
   out keeps its place, and the selected islander's line goes first. Two lines out whose islanders
-  walk together melt the thought, else the later line, at once. (`UiShared.looks.crowd`: `wait`, or
-  `drop`, which sends such a line to 近事 at once.) Rows of alerts may overlap, the nearer over the
-  farther; none moves.
+  walk together melt the thought, else the later line, at once. Rows of alerts may overlap, the
+  nearer over the farther; none moves.
 - **Clear of the screen's parts**: words that would lie over the top row, a card or the screen's
   top edge move aside by at most a character; with no room they do not show while in the way.
 - **Far off, nothing**: an islander whose figure stands under about 18 px on screen (zoomed out past
@@ -473,13 +472,10 @@ turns, one thing at a time (`packages/game/ui/People.ts`).
 - **A new line while one shows**: the old one melts quickly, all at once, and does not fly; its
   characters already in the air fly on.
 - **A thought**: when an islander's mind writes a new plan (not the same words again), its first
-  words are typed out over the head a character at a time, in a form apart from words said, and an
-  ellipsis where it is cut; the whole is on the card, in 近事 and in the record. What it writes of
-  itself or of its dream goes only to the record. By default it is smaller and dimmer than words, in
-  a cooler white, up to 16 characters, held 4 s. The form, the number of characters and how long it
-  holds are still being compared (`UiShared.looks`, the console's `__PONLAI__.game.ui.looks`):
-  beside the default, in brackets in 苍, or smaller and dimmer with two small rings trailing to the
-  head.
+  words are typed out over the head a character at a time, and an ellipsis where it is cut; the
+  whole is on the card, in 近事 and in the record. What it writes of itself or of its dream goes only
+  to the record. It is smaller and dimmer than words, in a cooler white, up to 16 characters, held 4
+  s.
 - Nothing shows while a mind thinks; the player's words land on the islander and are gone.
 
 ### 说话, the speak bar

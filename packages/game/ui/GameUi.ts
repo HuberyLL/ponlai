@@ -323,13 +323,6 @@ export class GameUi {
 
 	};
 
-	/** The forms the watching interface is tried in (UiShared `looks`), for the console. */
-	get looks(): UiShared[ 'looks' ] {
-
-		return this.shared.looks;
-
-	}
-
 	/** The debug panel's lists: the data's rows, or "many" (the roster three times over), to see
 	 * the bar scroll. */
 	setMany( many: boolean ): void {

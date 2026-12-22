@@ -118,8 +118,7 @@
 		"log": "Recent",
 		"you": "You",
 		"to": "to {{names}}",
-		"more": "…",
-		"thought": "({{words}})"
+		"more": "…"
 	},
 	"build": {
 		"title": "Build",

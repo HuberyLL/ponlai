@@ -32,10 +32,10 @@ import { along, ease, swing, type FlightPoint } from './WordFlight.ts';
 //   while one still shows: the old melts quickly (its characters already in the air fly on), and
 //   the new comes out as it goes; a line said before the new one came out takes its place.
 // - A thought (its mind wrote a new plan: the `planned` event, a change of its words): the
-//   plan's first words come out a character at a time, in a form apart from words said (the
-//   looks being compared: UiShared `looks`), and an ellipsis where it is cut; the whole is on the
-//   card, in 近事 and in the record. It waits for words said to have gone: one thing over a head at a
-//   time, words said first, a thought after.
+//   plan's first words come out a character at a time, smaller, dimmer and cooler than words
+//   said, and an ellipsis where it is cut; the whole is on the card, in 近事 and in the record. It
+//   waits for words said to have gone: one thing over a head at a time, words said first, a thought
+//   after.
 // - Far from the camera (its figure under FAR on screen), no words over a head at all, unless it is
 //   the islander selected; the alerts still show.
 //
@@ -69,8 +69,9 @@ const POP_EVERY = 70, POP = 280, HOLD = 2500, HOLD_PER_CHAR = 300, MELT = 700, M
 const YIELD = 220, AHEAD = 120;
 // a thought's characters come out a little slower and only fade in, as typed
 const TYPE_EVERY = 85, TYPE = 220;
-// a thought's size and opacity against words said, by its look
-const IDEA: Record<'small' | 'paren' | 'trail', { size: number; alpha: number }> = { small: { size: 0.8, alpha: 0.62 }, paren: { size: 0.9, alpha: 0.85 }, trail: { size: 0.8, alpha: 0.62 } };
+// a thought's size and opacity against words said, the most characters of a plan it shows before the
+// ellipsis, and how long it holds (ms)
+const THOUGHT = { size: 0.8, alpha: 0.62, chars: 16, hold: 4000 };
 // the least height of a figure on screen (interface px) that has words over its head
 const FAR = 18;
 // shares of the figure's size on screen, and their least and most (interface px): the air between
@@ -135,9 +136,8 @@ interface Talk { chars: HTMLSpanElement[]; start: number; until: number; out: bo
 	leftAll: number;
 	flights: Flight[];
 	cut: number;
-	/** a thought's trail of small rings, in its look */
-	trail: HTMLSpanElement[];
-	idea: 'small' | 'paren' | 'trail' | null }
+	/** a thought, not words said */
+	idea: boolean }
 
 interface Mark {
 	id: EntityId;
@@ -401,13 +401,13 @@ export class People {
 	// Words over heads, each in its own slot. Words never climb over each other (a word far over a head
 	// reads as no one's), so one spot holds one thing at a time. A line is placed once, when it would
 	// come out: those out already, and the selected islander's, keep their places; one whose place is
-	// taken waits, its coming out put off, until the place is clear, and after WAIT goes only to 近事
-	// (UiShared looks `crowd`: 'wait'; 'drop' gives it up at once). Words said waiting for thoughts
-	// make the thoughts melt at once: words said first; waiting for words said before them, they have
-	// those hold only HOLD, so the lines of a talk come out in the order they were said. Two lines out
-	// that come to lie over each other as their islanders walk together: the thought, else the later
-	// line, melts at once (it is in 近事). A line in the way of the top row, a card or the screen's top
-	// stands aside by at most a character, else it does not show while it is in the way.
+	// taken waits, its coming out put off, until the place is clear, and after WAIT goes only to 近事.
+	// Words said waiting for thoughts make the thoughts melt at once: words said first; waiting for
+	// words said before them, they have those hold only HOLD, so the lines of a talk come out in the
+	// order they were said. Two lines out that come to lie over each other as their islanders walk
+	// together: the thought, else the later line, melts at once (it is in 近事). A line in the way of the
+	// top row, a card or the screen's top stands aside by at most a character, else it does not show
+	// while it is in the way.
 	private arrange(): void {
 
 		const now = this.shared.now, dt = Math.min( Math.max( now - this.arranged, 0 ), 100 );
@@ -487,7 +487,7 @@ export class People {
 					}
 					const passing = blocking.every( ( p ) => p.talk.out );
 					if ( ! passing ) talk.waited += dt;
-					const giveUp = ! passing && ( this.shared.looks.crowd === 'drop' || talk.waited > WAIT );
+					const giveUp = ! passing && talk.waited > WAIT;
 					if ( giveUp ) {
 
 						clear( talk );
@@ -534,11 +534,11 @@ export class People {
 
 	}
 
-	// the size of a line's characters (interface px): the words' size, a thought's smaller in its look
+	// the size of a line's characters (interface px): the words' size, a thought's smaller
 	private lineSize( m: Mark, talk: Talk ): number {
 
 		const size = this.wordSize( m );
-		return talk.idea ? Math.max( size * IDEA[ talk.idea ].size, THOUGHT_LEAST ) : size;
+		return talk.idea ? Math.max( size * THOUGHT.size, THOUGHT_LEAST ) : size;
 
 	}
 
@@ -575,11 +575,11 @@ export class People {
 		if ( line && line.n !== m.said ) {
 
 			m.said = line.n;
-			this.begin( m, line.words, line.to, null );
+			this.begin( m, line.words, line.to, false );
 
 		} else if ( m.idea && ( ! m.talk || m.talk.idea ) && m.flying.every( ( f ) => now >= f.leftAll ) ) {
 
-			this.begin( m, this.cut( m.idea.words ), [], this.shared.looks.thought );
+			this.begin( m, this.cut( m.idea.words ), [], true );
 			m.idea = null;
 
 		}
@@ -618,7 +618,7 @@ export class People {
 
 	// A new line, or thought, over the head: the one showing melts quickly first, and the characters
 	// of a line still waiting to fly melt where they stand.
-	private begin( m: Mark, words: string, to: Member[], idea: Talk[ 'idea' ] ): void {
+	private begin( m: Mark, words: string, to: Member[], idea: boolean ): void {
 
 		const now = this.shared.now, old = m.talk;
 		for ( const f of m.flying ) if ( f.cut === 0 ) f.cut = now;
@@ -640,21 +640,20 @@ export class People {
 			m.leaving = old;
 
 		}
-		const chars = Array.from( idea === 'paren' ? t( 'talk.thought', { words } ) : words );
-		const span = ( c: string ) => el( 'span', `pl-glyph${ idea ? ` thought ${ idea }` : '' }`, m.talkBox, c );
+		const chars = Array.from( words );
+		const span = ( c: string ) => el( 'span', idea ? 'pl-glyph thought' : 'pl-glyph', m.talkBox, c );
 		// (small words from afar take longer to read: up to a third longer)
-		const hold = ( idea ? this.shared.looks.hold : HOLD + HOLD_PER_CHAR * chars.length ) * ( 1 + FAR_HOLD * this.farness( m ) );
-		const trail = idea === 'trail' ? [ '○', '○' ].map( ( c ) => el( 'span', `pl-glyph thought ${ idea }`, m.talkBox, c ) ) : [];
-		m.talk = { chars: chars.map( span ), trail, idea, to: idea ? [] : to, flew: 0, leftAll: 0, flights: [], cut: 0,
+		const hold = ( idea ? THOUGHT.hold : HOLD + HOLD_PER_CHAR * chars.length ) * ( 1 + FAR_HOLD * this.farness( m ) );
+		m.talk = { chars: chars.map( span ), idea, to: idea ? [] : to, flew: 0, leftAll: 0, flights: [], cut: 0,
 			start, until: start + ( chars.length - 1 ) * ( idea ? TYPE_EVERY : POP_EVERY ) + hold, out: false, melted: 0, gone: 0, quick: false, clear: false, waited: 0 };
 
 	}
 
-	// A plan's first words: up to the looks' count of characters, cut after a pause in it where
+	// A plan's first words: up to THOUGHT.chars characters, cut after a pause in it where
 	// one comes late enough, else at the count, with an ellipsis where it was cut.
 	private cut( words: string ): string {
 
-		const chars = Array.from( words.trim() ), most = this.shared.looks.chars;
+		const chars = Array.from( words.trim() ), most = THOUGHT.chars;
 		if ( chars.length <= most ) return chars.join( '' );
 		let end = most;
 		for ( let i = most; i >= Math.ceil( most * 0.6 ); i -- ) if ( BREAK.test( chars[ i ] ) ) {
@@ -678,13 +677,13 @@ export class People {
 	}
 
 	// A line's characters over the head, as far as it has come out (or melted) now; a thought typed
-	// out in its look.
+	// out.
 	private say( m: Mark, talk: Talk ): void {
 
 		const now = this.shared.now;
 		if ( talk.chars.length === 0 || ! m.shown || ! m.near ) return;
 		// (a thought from afar is less dim: up to half way to words said)
-		const look = talk.idea ? IDEA[ talk.idea ] : { size: 1, alpha: 1 }, alpha = look.alpha + ( 1 - look.alpha ) * 0.5 * this.farness( m );
+		const look = talk.idea ? THOUGHT : { size: 1, alpha: 1 }, alpha = look.alpha + ( 1 - look.alpha ) * 0.5 * this.farness( m );
 		const space = this.space, size = this.lineSize( m, talk ) / m.across;
 		// where each character comes from: the mouth
 		_q.copy( m.head ).addScaledVector( space.up, - MOUTH );
@@ -732,18 +731,6 @@ export class People {
 			this.glyph( s, _p, _gx, _gy, size * scale );
 			css( s, 'opacity', opacity.toFixed( 3 ) );
 			css( s, 'filter', blur > 0.01 ? `blur(${ ( blur * GLYPH / Math.max( this.wordSize( m ) * look.size * scale, 1 ) ).toFixed( 1 ) }px)` : 'none' );
-
-		} );
-		// a thought's trail: two small rings under the words, smaller toward the head
-		if ( talk.trail.length === 0 ) return;
-		const g = melting( 0 ), shown = Math.min( Math.max( ( now - talk.start ) / POP, 0 ), 1 );
-		_c.copy( m.head ).addScaledVector( space.up, this.wordsAt( m ) / m.across ).addScaledVector( space.right, m.aside / m.across );
-		space.facing( 0, 0, 0, _gx, _gy );
-		talk.trail.forEach( ( s, q ) => {
-
-			_p.copy( _c ).addScaledVector( space.up, - ( 0.3 + 0.5 * q ) * size ).addScaledVector( space.right, - ( 0.4 + 0.3 * q ) * size );
-			this.glyph( s, _p, _gx, _gy, size * ( 0.6 - 0.2 * q ) );
-			css( s, 'opacity', ( look.alpha * shown * ( 1 - g ) ).toFixed( 3 ) );
 
 		} );
 
@@ -914,6 +901,5 @@ function backOut( t: number ): number {
 function clear( talk: Talk ): void {
 
 	talk.chars.forEach( ( s ) => s.remove() );
-	talk.trail.forEach( ( s ) => s.remove() );
 
 }
