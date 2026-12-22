@@ -1,17 +1,17 @@
 [
 	{
 		"name": "outcrop-near",
-		"q": "weather=clear&hour=10&dist=22&az=135",
-		"eval": "const o = s.placement().outcrops.reduce( ( m, q ) => q.stones.length > m.stones.length ? q : m ), t = s.controls.target, d = s.camera.position.clone().sub( t ); t.set( o.x, o.stones[ 0 ].rock.floor, o.z ); s.camera.position.copy( t ).add( d ); s.controls.update();"
+		"q": "weather=clear&hour=10&dist=22",
+		"eval": "const p = s.placement(), tall = p.resources.filter( ( r ) => r.kind !== 'stone' && r.kind !== 'shrub' ), off = ( o, r ) => Math.hypot( o.x - r.x, o.z - r.z ), next = ( o ) => tall.reduce( ( m, r ) => off( o, r ) < off( o, m ) ? r : m ); const o = p.outcrops.reduce( ( m, q ) => off( q, next( q ) ) > off( m, next( m ) ) ? q : m ), n = next( o ), t = s.controls.target, d = s.camera.position.clone().sub( t ), h = Math.hypot( d.x, d.z ) / off( o, n ); d.x = ( o.x - n.x ) * h; d.z = ( o.z - n.z ) * h; t.set( o.x, o.stones[ 0 ].rock.floor, o.z ); s.camera.position.copy( t ).add( d ); s.controls.update();"
 	},
 	{
 		"name": "outcrop-meadow",
-		"q": "weather=fair&hour=9&dist=45&az=135",
-		"eval": "const o = s.placement().outcrops.reduce( ( m, q ) => q.stones.length > m.stones.length ? q : m ), t = s.controls.target, d = s.camera.position.clone().sub( t ); t.set( o.x, o.stones[ 0 ].rock.floor, o.z ); s.camera.position.copy( t ).add( d ); s.controls.update();"
+		"q": "weather=fair&hour=9&dist=45",
+		"eval": "const p = s.placement(), tall = p.resources.filter( ( r ) => r.kind !== 'stone' && r.kind !== 'shrub' ), off = ( o, r ) => Math.hypot( o.x - r.x, o.z - r.z ), next = ( o ) => tall.reduce( ( m, r ) => off( o, r ) < off( o, m ) ? r : m ); const o = p.outcrops.reduce( ( m, q ) => off( q, next( q ) ) > off( m, next( m ) ) ? q : m ), n = next( o ), t = s.controls.target, d = s.camera.position.clone().sub( t ), h = Math.hypot( d.x, d.z ) / off( o, n ); d.x = ( o.x - n.x ) * h; d.z = ( o.z - n.z ) * h; t.set( o.x, o.stones[ 0 ].rock.floor, o.z ); s.camera.position.copy( t ).add( d ); s.controls.update();"
 	},
 	{
 		"name": "outcrop-dusk",
-		"q": "weather=clear&preset=golden-hour&dist=26&az=200",
-		"eval": "const o = s.placement().outcrops.reduce( ( m, q ) => q.stones.length > m.stones.length ? q : m ), t = s.controls.target, d = s.camera.position.clone().sub( t ); t.set( o.x, o.stones[ 0 ].rock.floor, o.z ); s.camera.position.copy( t ).add( d ); s.controls.update();"
+		"q": "weather=clear&preset=golden-hour&dist=26",
+		"eval": "const p = s.placement(), tall = p.resources.filter( ( r ) => r.kind !== 'stone' && r.kind !== 'shrub' ), off = ( o, r ) => Math.hypot( o.x - r.x, o.z - r.z ), next = ( o ) => tall.reduce( ( m, r ) => off( o, r ) < off( o, m ) ? r : m ); const o = p.outcrops.reduce( ( m, q ) => off( q, next( q ) ) > off( m, next( m ) ) ? q : m ), n = next( o ), t = s.controls.target, d = s.camera.position.clone().sub( t ), h = Math.hypot( d.x, d.z ) / off( o, n ); d.x = ( o.x - n.x ) * h; d.z = ( o.z - n.z ) * h; t.set( o.x, o.stones[ 0 ].rock.floor, o.z ); s.camera.position.copy( t ).add( d ); s.controls.update();"
 	}
 ]
