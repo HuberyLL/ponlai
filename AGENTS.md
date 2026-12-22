@@ -54,12 +54,11 @@ the game, `?review` the tools' art-review scene.
 ## Skills
 
 Each is `skills/<name>/SKILL.md`, the project's facts in `docs/bindings/<name>.md`:
-building-cinematic-stylised-realism (the look, lighting, materials),
-diagnosing-nondeterministic-frames (frames differing by run), diagnosing-visual-defects (faults on
-screen), fitting-a-look-to-reference-images (given images), making-motion-clips (clips),
-measuring-performance-changes (frame time), removing-motion-stutters (stutters),
-verifying-rendering-changes (renders), writing-docs-and-skills (docs, rules),
-writing-tools-and-checks (checks), writing-tsl-and-passes (GPU work).
+building-cinematic-stylised-realism (the look), diagnosing-nondeterministic-frames (frames differing
+by run), diagnosing-visual-defects (faults on screen), fitting-a-look-to-reference-images
+(references), making-motion-clips (clips), measuring-performance-changes (frame time),
+removing-motion-stutters (stutters), verifying-rendering-changes (renders), writing-docs-and-skills
+(docs, rules), writing-tools-and-checks (checks), writing-tsl-and-passes (GPU work).
 
 ## Rules for every change
 
