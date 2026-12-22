@@ -148,12 +148,12 @@ function layBranches( b: PropBuilder, n: number, hash: ( k: number ) => number, 
 
 // the pine's bark (island/things/pine/Materials.ts) with its plates and fissures about half and half,
 // a little less blue: in its own colour a cut log read lilac under the open sky, where the trunk's own
-// maps keep it brown; the bamboo's culm, new green and older (island/world/BambooColours.ts CULM)
+// maps keep it brown; the bamboo's culm, new green and older (island/things/bamboo/Colours.ts CULM)
 export const PINE_BARK: RGB = [ 0.11, 0.066, 0.032 ], PINE_CUT: RGB = [ 0.36, 0.25, 0.13 ];
 export const CULM_GREEN: RGB = [ 0.068, 0.092, 0.024 ], CULM_OLD: RGB = [ 0.08, 0.088, 0.028 ];
 const CULM_NODE: RGB = [ 0.1, 0.115, 0.06 ], CULM_CUT: RGB = [ 0.3, 0.27, 0.15 ];
 // m: a log as felled (sim/content/fell.ts); a culm's nodes stand about three times its girth apart
-// (island/world/Bamboo.ts)
+// (island/things/bamboo/Draw.ts)
 export const LOG_PIECE = { length: 2, r: 0.06 }, CULM_PIECE = { length: 4, r: 0.05, node: 0.4 };
 const ROD = new THREE.CylinderGeometry( 1, 1, 1, 7, 1 ).rotateZ( - Math.PI / 2 );
 const _u = new THREE.Vector3( 1, 0, 0 ), _y = new THREE.Vector3( 0, 1, 0 );

@@ -66,9 +66,8 @@ The registry:
   the order the scene draws them. `placeVegetation` (`packages/render/RenderStages.ts`) places the
   kinds and closes the registry; a kind added after it throws.
 - On the island the kinds are added in `createVegetation` (`packages/island/IslandStages.ts`):
-  the bamboo's there, every other plant's through its thing (`packages/island/things/Drawn.ts`). On
-  the test scenes' page, a scene returns its kinds from `build()` as `plants`, and
-  `app/scenes/ScenePage.ts` adds them.
+  each plant's through its thing (`packages/island/things/Drawn.ts`). On the test scenes' page, a
+  scene returns its kinds from `build()` as `plants`, and `app/scenes/ScenePage.ts` adds them.
 - A kind drawn with the default plant (`packages/render/vegetation/DefaultPlant.ts`) is a merged
   mesh of leaf cards: it does not move in the wind, read the displacement field or thin with
   distance. A kind with those has a `root` of its own.

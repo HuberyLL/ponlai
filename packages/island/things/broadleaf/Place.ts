@@ -1,5 +1,5 @@
 import { hash3i, mulberry32 } from '../../../render/data.ts';
-import { groveAt } from '../../world/BambooGroves.ts';
+import { groveAt } from '../bamboo/Groves.ts';
 import { inlandDepth } from '../../world/Terrain.ts';
 import type { PlacedThing, ThingGround, ThingSite } from '../Placed.ts';
 import { clearOfGroves, drawn, landArea, range } from '../Planting.ts';

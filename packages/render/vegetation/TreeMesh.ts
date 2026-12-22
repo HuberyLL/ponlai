@@ -5,7 +5,7 @@ import { runSteps } from '../util/RunSteps.ts';
 
 // What every tree's mesh is built from: tubes for the wood and clumps of leaf cards.
 //
-// Bamboo.ts builds from it; the tubes and clumps are for the trees to come.
+// bamboo/Draw.ts builds from it; the tubes and clumps are for the trees to come.
 //
 // - The wood: a tube along a curve carries uv around the branch and along it (in the bark tile's
 //   metres), tangents around it and a `wood` attribute (deadwood, hollow: the bark materials mix

@@ -1,11 +1,10 @@
 import * as THREE from 'three/webgpu';
-import { type Shared, AIR_DENSITY, REFERENCE_SPEED, logLaw, CROWN_DRAG, PLANT_PART, PlantInstances, levelDraws, type PlantDraw, type PlantInstance, type VegetationKind, BRANCH_ATTRIBUTES, MeshBuilder, UP, branchValues, leafLayout, smooth, sprayValues, streamAt, type LeafAtlas } from '../../render/index.ts';
-import { BAMBOO_PARTS, bambooMaterials } from './BambooMaterials.ts';
-import { GROVES } from './BambooGroves.ts';
-import { plantSites, type Clearing, type Sites } from './BambooSites.ts';
-import { leafBandAt } from './BambooColours.ts';
-import { mulberry32, type Rng } from '../../render/data.ts';
-import type { WorldData } from './types.ts';
+import { type Shared, AIR_DENSITY, REFERENCE_SPEED, logLaw, CROWN_DRAG, PLANT_PART, PlantInstances, levelDraws, type PlantDraw, type PlantInstance, BRANCH_ATTRIBUTES, MeshBuilder, UP, branchValues, leafLayout, smooth, sprayValues, streamAt, type LeafAtlas } from '../../../render/index.ts';
+import { mulberry32, type Rng } from '../../../render/data.ts';
+import type { DrawnThing } from '../Drawn.ts';
+import { GROVES } from './Groves.ts';
+import { BAMBOO_PARTS, BAMBOO_WIND, bambooMaterials, leafAtlas, leafBandAt } from './Materials.ts';
+import { CROWN, bamboo, type CulmSite } from './Place.ts';
 
 // Penglai's bamboo: the culms built where the groves place them, in a few groves on the land.
 //
@@ -15,12 +14,12 @@ import type { WorldData } from './types.ts';
 // green running bamboo of the genus Phyllostachys: culms that come up a fresh green and age to a
 // yellower, duller olive, mottled brown low down, a pale ring at each node and a bloom of wax under
 // it, the narrow leaves in fans at the twigs' ends. It grows in a few groves round the island's open
-// middle and single culms (BambooGroves.ts: where each culm stands, its height, girth, age, lean and bow); this
-// module builds the culms there, the material colours them (BambooMaterials.ts).
+// middle and single culms (Place.ts: where each culm stands, its height, girth, age, lean and bow);
+// this module builds the culms there, the material colours them (Materials.ts).
 //
 // A culm's form, after groves of Phyllostachys:
 // - Straight internodes, short at the foot and longer up the culm (about three times its girth), a
-//   smooth tube from node to node, the node read from the material's ring (BambooMaterials.ts); leaning
+//   smooth tube from node to node, the node read from the material's ring (Materials.ts); leaning
 //   and bowing over at the top in an arc as its site says. No swell at the node: a tube wider at a
 //   node's foot than the internode below it ends would leave an open ring there.
 // - The branches: from a little over halfway up, at every node, alternately to one side and the other
@@ -28,7 +27,7 @@ import type { WorldData } from './types.ts';
 //   eighth of the culm), rising and then drooping; a small tuft at the culm's top. Below them the
 //   culm stands bare.
 // - The leaves: a few sprays of narrow leaves on cards along each branch's outer part, hanging down
-//   from it steeply and turned every way about the line they hang along (BambooMaterials.ts's
+//   from it steeply and turned every way about the line they hang along (Materials.ts's
 //   atlas), so a culm's leaves hang in loose drooping layers with the sky and the culms showing
 //   between them, not a ball of foliage, and some of them face the eye from the side as from above
 //   (cards laid flat show only their edges from the side); their normals bent out from the crown's
@@ -37,9 +36,9 @@ import type { WorldData } from './types.ts';
 //   axis every leaf faced that way, and a culm leaning away from the sun had all its leaves turned
 //   from it (`Crown`).
 // - A culm's lower part sees the sky only through its grove's canopy (by its grove's density and
-//   the point's share of its height, as BambooGroves.ts `groveSky`), so a grove is dark inside; the
+//   the point's share of its height, as Groves.ts `groveSky`), so a grove is dark inside; the
 //   material takes it only without the ambient volume, which sees the canopy itself
-//   (BambooMaterials.ts).
+//   (Materials.ts).
 // Each culm bends in the one wind from its own foot (its instance's), most at its top (`leafSway` x,
 // its yield ( 1 - stiffness ) eta^2, and w, eta, the share of its height) and by its wind load, its
 // crown's drag over its stiffness (`culmLoad`: its height over its radius to the fourth), each at
@@ -58,26 +57,23 @@ import type { WorldData } from './types.ts';
 // girths, each from a fixed seed, so the same on every page); every site
 // an instance of the nearest, scaled to its height and girth, turned to the way it leans, leaning
 // and bowing by its site (`stemAxis`, the curve this module built each culm along). Its `look`
-// carries the culm's age, the groves' density at its foot, 1 (the leaves' shade, BambooMaterials.ts
-// leafMaterial) and its place on the leaf band (BambooColours.ts leafBandAt). The instance's wind
+// carries the culm's age, the groves' density at its foot, 1 (the leaves' shade, Materials.ts
+// leafMaterial) and its place on the leaf band (Materials.ts leafBandAt). The instance's wind
 // is read at its own foot, so each culm meets a passing gust in its own time. Each prototype has a
 // far level (BAMBOO.far: a culm of four sides, a ring every few nodes, no branches' wood, half its leaf
-// cards, the outer ones kept and enlarged to keep its cover) that takes over where its culm is a few pixels wide
-// (vegetation/Lod.ts LEVEL_SWITCH).
+// cards, the outer ones kept and enlarged to keep its cover) that takes over where its culm is a few
+// pixels wide (vegetation/Lod.ts LEVEL_SWITCH).
 //
 // Two vegetation kinds: the culms and branches (an ordinary shadow, no depth prepass) and the
 // leaves (the vegetation's shadow filter and depth prepass, drawn before the terrain), each a group
-// of the prototypes' draws, from one GPU cull. The instances are a function of the sites, and the
-// sites those the land's placement planted (LandPlacement.ts, from the land alone: BambooGroves.ts),
-// per land chunk in the chunks' order ( cj, ci ), each on the world's height map; on a page with
-// the plant bed (PlantBed.ts), less those inside the disc it clears and with its own culms after
-// them. A culm's resource (a clump: Resources.ts) is found from its foot; a cut culm is hidden in
-// place (ResourceView.ts). Not yet: the game's planting.
+// of the prototypes' draws, from one GPU cull. A culm's resource (a clump: Resources.ts) is found
+// from its foot; a cut culm is hidden in place (ResourceView.ts). The views to check it by: views.json,
+// for tools/kit/look.mjs's and capture-set.mjs's `--views-file`. Not yet: the game's planting.
 
-export const BAMBOO = {
+const BAMBOO = {
 	internode: [ 0.1, 0.24 ] as const, // internode length at the foot and up the culm (m, of a 7.2 m culm)
-	branches: 0.55, // branches from this share of a culm's height up
-	branch: 0.12, // the longest branch (of the height)
+	branches: CROWN.from, // branches from this share of a culm's height up
+	branch: CROWN.branch, // the longest branch (of the height)
 	card: 0.5, // a leaf card's side (m)
 	crownReach: 0.8, // a leaf is in the open (its shade's radial share 1) from this share of the crown's farthest corner out (`spray`; the leaves' mean shade 0.66)
 	flutter: 0.035, // a card's flutter at its tip in a gust's core (m: Deform.ts leafFlutter, A_l; the weight from its twig to its tip squared)
@@ -85,7 +81,7 @@ export const BAMBOO = {
 	branchStiffness: 0.3, // a branch's stiffness k_b at its foot radius `branchRadius` (m), growing with it (Deform.ts branchBend)
 	branchRadius: 0.004,
 	// the culms' prototypes: bands of a culm's height over GROVES.height (the sites' 1st to 99th
-	// percentile, BambooGroves.ts culmAt) by bands of its girth over its height's
+	// percentile, Place.ts culmAt) by bands of its girth over its height's
 	// ( height / GROVES.slender / 2 ), each band an equal ratio, so for all but about one culm in
 	// fifty a culm's leaves are scaled from its prototype's by at most about a tenth
 	prototypes: { heights: 4, height: [ 0.6, 1.28 ] as const, girths: 2, girth: [ 0.74, 1.3 ] as const },
@@ -116,7 +112,7 @@ const CULM_WALL = 12.0 / 137, CULM_MODULUS = 10.56e9;
  * area grows as H^2 and its arm as H while the stiffness grows as r^4 at a fixed wall share, so the
  * load goes as ( H / r )^4 (and the log law's slow rise with height): the grown culm (13 m, 5 cm)
  * takes 0.40 and leans 7 degrees on a fair day; one a fifth more slender takes about twice that. */
-export function culmLoad( height: number, radius: number ): number {
+function culmLoad( height: number, radius: number ): number {
 
 	const D = 2 * radius, d = D * ( 1 - 2 * CULM_WALL );
 	const stiffness = CULM_MODULUS * Math.PI / 64 * ( D ** 4 - d ** 4 );
@@ -229,7 +225,8 @@ function tube( mesh: MeshBuilder, c: Culm, rings: readonly { at: THREE.Vector3; 
 
 }
 
-/** One culm: its tube through its nodes (a straight piece from node to node), then its branches and leaves. */
+/** One culm: its tube through its nodes (a straight piece from node to node), then its branches and
+ * leaves. */
 function culm( b: Build, c: Culm ): void {
 
 	const { rng, level } = b;
@@ -427,10 +424,10 @@ function prototypeMesh( k: number, level: Level ): { culms: THREE.BufferGeometry
 }
 
 /** The sites' instances, in their order: each culm of the prototype nearest its height and girth. */
-function instances( sites: Sites ): PlantInstance[] {
+function instances( sites: readonly CulmSite[] ): PlantInstance[] {
 
 	const P = BAMBOO.prototypes;
-	return sites.culms.map( ( site ): PlantInstance => {
+	return sites.map( ( site ): PlantInstance => {
 
 		const q = site.height / GROVES.height, g = site.radius / ( site.height / GROVES.slender / 2 );
 		const k = bandOf( P.height, P.heights, q ) * P.girths + bandOf( P.girth, P.girths, g );
@@ -448,19 +445,17 @@ function instances( sites: Sites ): PlantInstance[] {
 
 }
 
-// ------------------------------------------------------------------ the app's bamboo
+// ------------------------------------------------------------------ the bamboo in the scene
 
-/** The bamboo over the land's top: its prototypes' draws under `culms` and `leaves`, the plants
- * the sites' instances (PlantInstances.ts), in its surfaces (BambooMaterials.ts: the leaves' atlas,
- * made once). */
+/** The bamboo at `sites`: its prototypes' draws under `culms` and `leaves`, in its surfaces
+ * (Materials.ts: the leaves' atlas, made once). */
 export class Bamboo {
 
 	readonly plants: PlantInstances;
 	readonly culms: THREE.Group;
 	readonly leaves: THREE.Group;
-	private readonly shown: Sites;
 
-	constructor( sites: Sites, surfaces: { shared: Shared; atlas: LeafAtlas } ) {
+	constructor( sites: readonly CulmSite[], surfaces: { shared: Shared; atlas: LeafAtlas } ) {
 
 		const draws: PlantDraw[] = [];
 		for ( let k = 0; k < CULM_PROTOTYPES; k ++ ) {
@@ -470,9 +465,8 @@ export class Bamboo {
 			draws.push( ...levelDraws( 1, k, near.leaves, far.leaves, false ) );
 
 		}
-		this.shown = sites;
 		this.plants = new PlantInstances( {
-			name: 'Bamboo', parts: BAMBOO_PARTS, draws, plants: instances( this.shown ),
+			name: 'Bamboo', parts: BAMBOO_PARTS, draws, plants: instances( sites ),
 			material: bambooMaterials( surfaces ),
 		} );
 		[ this.culms, this.leaves ] = this.plants.roots;
@@ -482,30 +476,29 @@ export class Bamboo {
 
 	}
 
-	/** The culms' sites (for the diagnostics). */
-	sites(): Sites {
-
-		return this.shown;
-
-	}
-
 }
 
-/** The bamboo over `data`'s land (`Bamboo`), at its sites (BambooSites.ts `islandCulms`), with the
- * plant bed's where there is one. */
-export function buildBamboo( data: WorldData, surfaces: { shared: Shared; atlas: LeafAtlas }, bed: Clearing | null = null ): Bamboo {
+/** The grown culm's bend, for the wind's probe (debug/WindProbe.ts): its kind's wind and its load. */
+export const grownCulm = () => ( { wind: BAMBOO_WIND, load: culmLoad( GROVES.height, GROVES.height / GROVES.slender / 2 ) } );
 
-	return new Bamboo( plantSites( data, bed ), surfaces );
+// where the pointer meets a culm: its bare foot, then its leafy crown
+const OUTLINE = [ [ 0, 0 ], [ 0.2, 0 ], [ 0.4, 0 ], [ 0.55, 0 ], [ 0.65, 0.45 ], [ 0.85, 0.5 ], [ 1, 0.2 ] ] as const;
 
-}
+/** The bamboo in the scene, as two vegetation kinds: the culms (an ordinary shadow) and the leaves. No
+ * tier changes their cost and they keep no history. */
+export const bambooDrawn: DrawnThing<CulmSite> = {
+	placed: bamboo,
+	build( sites, { shared } ) {
 
-/** The bamboo's two vegetation kinds: the culms (an ordinary shadow) and the leaves. No tier
- * changes their cost and they keep no history. */
-export function bambooKinds( bamboo: Bamboo ): VegetationKind[] {
+		const { plants, culms, leaves } = new Bamboo( sites, { shared, atlas: leafAtlas() } );
+		return {
+			plants,
+			kinds: [
+				{ name: 'bamboo', root: culms, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, cost: 'detailDistance', testMode: 'stateless' },
+				{ name: 'bamboo leaves', root: leaves, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, cost: 'detailDistance', testMode: 'stateless' },
+			],
+			outline: OUTLINE,
+		};
 
-	return [
-		{ name: 'bamboo', root: bamboo.culms, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, cost: 'detailDistance', testMode: 'stateless' },
-		{ name: 'bamboo leaves', root: bamboo.leaves, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, cost: 'detailDistance', testMode: 'stateless' },
-	];
-
-}
+	},
+};

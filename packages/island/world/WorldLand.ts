@@ -1,6 +1,6 @@
 import type { LandLattice } from './LandLattice.ts';
 import { buildFarGrid } from './Bathymetry.ts';
-import { PLACED, standing } from '../things/Placed.ts';
+import { PLACED, rooms } from '../things/Placed.ts';
 import { recordLand, recordedThings, type IslandRecord } from './IslandRecord.ts';
 import { seatStone } from './Outcrops.ts';
 import { generateIsland } from './Playability.ts';
@@ -16,7 +16,7 @@ import { placeOnLand, type LandPlacement, type PlantOptions } from './LandPlacem
 // terrain's rasters (Terrain.ts: the land lattice's own distance, beyond the lattice growing with
 // the distance from its edge, its blurs and the coast's shares) and the far floor's grid, the
 // terrain's ground on the far floor's lattice from that distance; and what stands on the land,
-// placed from the land and its grids alone (LandPlacement.ts: the culms, the island's plants, the
+// placed from the land and its grids alone (LandPlacement.ts: the island's plants, the
 // stone outcrops and the roster of the resources among them, by the page's plant options). The
 // chunks' worker builds the world's land from it (chunkWorker.ts `buildLand`), and the headless
 // game its ground (the game's sim/grid.ts), so both stand on the same heights and hold the same
@@ -29,11 +29,10 @@ import { placeOnLand, type LandPlacement, type PlantOptions } from './LandPlacem
 // seated again on this land, Outcrops.ts `seatStone`) and its roster, never today's generator's.
 // Every other plant stands as placed here, but one within its room of a recorded resource
 // (things/Placed.ts `room`: half the sum of the two rooms, a stone's its own) is left out, as
-// the placement keeps them apart (IslandPlants.ts `planter`; a culm holds no room there: the other
-// plants keep off the groves by the groves' field). While the generator places as it did when the
-// record was written, none is, and the saved island is the fresh one bit for bit
-// (tools/island/verify-island-record.mjs); after a change, the island the rules read is the
-// record's and the rest of what grows on it today's generator's.
+// the placement keeps them apart (IslandPlants.ts `planter`). While the generator places as it did
+// when the record was written, none is, and the saved island is the fresh one bit for bit
+// (tools/island/verify-island-record.mjs); after a change, the island the rules read is the record's
+// and the rest of what grows on it today's generator's.
 
 export interface WorldLand {
 	land: LandLattice;
@@ -91,16 +90,16 @@ function placedLand( land: LandLattice, terrain: TerrainGrids, dist: ( x: number
 function keepRecorded( placed: LandPlacement, record: IslandRecord, options: PlantOptions, height: HeightFn ): LandPlacement {
 
 	if ( options.plants === false ) return placed;
-	const { culms, resources } = record, recorded = recordedThings( record );
+	const { resources } = record, recorded = recordedThings( record );
 	const outcrops = record.outcrops.map( ( o ) => ( { ...o, stones: o.stones.map( ( s ) => ( { ...s, rock: seatStone( height, s ) } ) ) } ) );
 	// what the record's resources hold: a disc each
 	const held = [
-		...standing( recorded ).map( ( [ { room }, { x, z } ] ) => ( { x, z, room } ) ),
+		...rooms( recorded ),
 		...outcrops.flatMap( ( o ) => o.stones.map( ( s ) => ( { x: s.x, z: s.z, room: s.room } ) ) ),
 	];
 	const clear = ( room: number ) => ( p: { x: number; z: number } ) => ! held.some( ( h ) => Math.hypot( h.x - p.x, h.z - p.z ) < ( h.room + room ) / 2 );
 	// (in the things' order, as the fresh one holds them)
 	const plants = Object.fromEntries( PLACED.map( ( { name, room } ) => [ name, recorded[ name ] ?? placed.plants[ name ]?.filter( clear( room ) ) ] ) );
-	return { culms, plants, outcrops, resources };
+	return { plants, outcrops, resources };
 
 }

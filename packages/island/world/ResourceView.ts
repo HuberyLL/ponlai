@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { declareSceneEvents, type PlantInstances } from '../../render/index.ts';
-import { GROVES } from './BambooGroves.ts';
-import { culmClump, outcropId, resourceId } from './Resources.ts';
+import type { AnyThing } from '../things/Placed.ts';
+import { outcropId, resourceId } from './Resources.ts';
 import { stonesGone, type Outcrop } from './Outcrops.ts';
 import type { OutcropMeshes } from './OutcropMesh.ts';
 
@@ -29,15 +29,14 @@ import type { OutcropMeshes } from './OutcropMesh.ts';
 // into nothing (no ground shade under it, out of the rain's collision bake). An outcrop at `left`
 // units has lost its first `stonesGone` stones (Resources.ts on the order).
 //
-// The plants (`plantView`): the pines, the things people may take (things/Placed.ts `resource`), the
-// shrubs and the bamboo's culms, each kind's
+// The plants (`plantView`): the things people may take (things/Placed.ts `resource`), each kind's
 // instances (render's vegetation/PlantInstances.ts) sized in place (`resize`: 0 hides a plant), so
 // their draws, the culls and the levels, the sun's map and the highlight's copies
-// (ResourceHighlight.ts) follow. A plant finds its resource by its foot (Resources.ts): a tree or a
-// shrub stands at `size` while its `left` is above 0 and is hidden at 0; a clump at `left` culms
-// keeps its first `left` in the roster's order (its culms' cells row by row) and hides the rest, so
-// the culms go from the last. A cut plant leaves nothing behind. What was baked from the plants as
-// they were placed stays: the bamboo's ambient light and grove floor, the meadow's thinning under
+// (ResourceHighlight.ts) follow. The plants find their resources by their feet, as the thing gathers
+// them: a resource at `left` keeps its first `left` plants in the roster's order, at `size`, and hides
+// the rest, so a clump's go from the last and a tree's one stands while its `left` is above 0. A cut
+// plant leaves nothing behind. What was baked from the plants as
+// they were placed stays: the groves' ambient light and floor, the meadow's thinning under
 // the groves, the seabirds' crowns
 // (life/birds/BirdAir.ts: no bird perches on a crown, and every perch keeps clear of every crown
 // placed, so none lies under a tree that grows back).
@@ -184,63 +183,27 @@ export function outcropView( outcrops: readonly Outcrop[], meshes: OutcropMeshes
 
 }
 
-/** A kind of plant the rules count: the roster's kind and its instances. */
-export interface PlantResources { kind: string; plants: PlantInstances }
+/** A thing people may take and its instances. */
+export interface PlantResources { thing: AnyThing; plants: PlantInstances }
 
 /** The plants of `kinds` shown at the amounts (see the header). */
 export function plantView( kinds: readonly PlantResources[] ): ResourcePart {
 
-	// each kind's resources: an id and its plants' places in the kind's list, a clump's culms in the
-	// roster's order (its culms' cells row by row: Resources.ts)
-	const groups = kinds.map( ( { kind, plants } ) => {
-
-		const byId = new Map<string, number[]>();
-		plants.plants.forEach( ( p, i ) => {
-
-			const id = kind === 'bamboo' ? culmClump( p.x, p.z ) : resourceId( kind, p.x, p.z );
-			let members = byId.get( id );
-			if ( ! members ) byId.set( id, members = [] );
-			members.push( i );
-
-		} );
-		if ( kind === 'bamboo' ) {
-
-			// (the culms' lattice cell of a coordinate: Resources.ts's own)
-			const culmCell = ( v: number ) => Math.floor( v / GROVES.cell );
-			for ( const members of byId.values() ) members.sort( ( a, b ) => {
-
-				const p = plants.plants[ a ], q = plants.plants[ b ];
-				return culmCell( p.z ) - culmCell( q.z ) || culmCell( p.x ) - culmCell( q.x );
-
-			} );
-
-		}
-		return { kind, plants, ids: [ ...byId ] };
-
-	} );
+	const groups = kinds.map( ( { thing: { name, resource }, plants } ) => ( {
+		plants, resources: resource!.gather( plants.plants ).map( ( gathered ) => ( { id: resourceId( name, gathered ), members: gathered.members } ) ),
+	} ) );
 	const sizes: [ number, number ][] = [];
 	return {
 		show( left, size ) {
 
 			let changed = false;
-			for ( const { kind, plants, ids } of groups ) {
+			for ( const { plants, resources } of groups ) {
 
 				sizes.length = 0;
-				for ( const [ id, members ] of ids ) {
+				for ( const { id, members } of resources ) {
 
-					const units = left[ id ];
-					if ( kind === 'bamboo' ) {
-
-						// the first `left` culms stand, the rest are cut
-						const standing = units === undefined ? members.length : Math.max( 0, Math.floor( units ) );
-						members.forEach( ( i, k ) => sizes.push( [ i, k < standing ? 1 : 0 ] ) );
-
-					} else {
-
-						const grown = size[ id ] ?? 1;
-						for ( const i of members ) sizes.push( [ i, units !== undefined && units <= 0 ? 0 : grown ] );
-
-					}
+					const units = left[ id ] ?? members.length, grown = size[ id ] ?? 1;
+					members.forEach( ( i, k ) => sizes.push( [ i, k < units ? grown : 0 ] ) );
 
 				}
 				if ( plants.resize( sizes ) ) changed = true;

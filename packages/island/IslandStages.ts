@@ -57,18 +57,17 @@ import { bankShares, sampleField, surfaceHeights } from './world/ChunkMerge.ts';
 import { beachShare, BEACH_FACE } from './world/Terrain.ts';
 import { LAND, LandLattice } from './world/LandLattice.ts';
 import { walkPoints } from './world/WalkPath.ts';
-import { buildBamboo, bambooKinds } from './world/Bamboo.ts';
-import { islandCulms } from './world/BambooSites.ts';
 import { plantIsland } from './world/IslandPlants.ts';
-import { bedSite, pickBed, STAND_KINDS, type PlantBed } from './world/PlantBed.ts';
+import { bedSite, CLEARED, pickBed, STAND_KINDS, type PlantBed } from './world/PlantBed.ts';
 import { layHamlet, type HamletPlan } from './world/HamletPlan.ts';
 import { hamletFireLight, hamletLamp, hamletMesh } from './world/Hamlet.ts';
 import { BuiltProbes } from './world/BuiltProbes.ts';
 import { atFullUnderstory, setUnderstoryDensity } from './world/Understory.ts';
 import { DRAWN, type BuiltThing, type DrawnThing } from './things/Drawn.ts';
-import type { ThingSites } from './things/Placed.ts';
-import { loadBambooLook, setGroveLand, setPlants } from './world/BambooGroves.ts';
-import { singleLeaf, leafAtlas as bambooAtlas } from './world/BambooMaterials.ts';
+import type { ThingFoot, ThingSites } from './things/Placed.ts';
+import { loadBambooLook, setGroveLand } from './things/bamboo/Groves.ts';
+import { looseLeaf } from './things/bamboo/Materials.ts';
+import { setPlants } from './world/PlantSwitch.ts';
 import { loadVillager, type Villagers } from './characters/Villagers.ts';
 import { Trample } from './world/Trample.ts';
 import { PROPORTION_NAMES, type ProportionName, PROPORTIONS } from './characters/Proportions.ts';
@@ -80,7 +79,6 @@ import type { LoadedWorld } from './world/WorldChunks.ts';
 import type { Bounds } from '../render/data.ts';
 import type { WorldMeshes } from './world/World.ts';
 import type { Yunpeng } from './world/Yunpeng.ts';
-import type { Bamboo } from './world/Bamboo.ts';
 import type { Look } from './characters/looks.ts';
 import type { Villager } from './characters/Villagers.ts';
 import { updateSwardTint } from './materials/SwardTint.ts';
@@ -128,21 +126,20 @@ export interface IslandParts {
 	crabs: Crabs | null;
 	/** the sea floor's meadows and reef (life/FloorLife.ts) */
 	floorLife: FloorLife;
-	bamboo: Bamboo;
 	/** the things built (things/Drawn.ts), by their names */
 	things: Partial<Record<string, BuiltThing>>;
 	/** Builds a thing again from its module as edited, in the place of the one that stands (for
 	 * tuning on an open page: tools/kit/look.mjs). For an edit of its materials: what was read from
 	 * its shape as it was placed (the sun's caster box, the rain's bake) stays, and so do the old
 	 * one's buffers, until the page is loaded again. */
-	rebuildThing: ( thing: DrawnThing ) => void;
+	rebuildThing: ( thing: DrawnThing<ThingFoot> ) => void;
 	/** the plant bed, on a page with `plantBed` (world/PlantBed.ts) */
 	plantBed: PlantBed | null;
 	/** the test hamlet, on a page with `hamlet` (world/HamletPlan.ts) */
 	hamlet: HamletPlan | null;
 	/** the ambient probes round what people built, baked again after the load (world/BuiltProbes.ts) */
 	builtProbes: BuiltProbes;
-	/** the island's plants beside the bamboo (world/IslandPlants.ts) */
+	/** the island's plants (world/IslandPlants.ts) */
 	plants: ThingSites;
 	/** the island's resources drawn at the amounts the game's rules leave (world/ResourceView.ts) */
 	resources: ResourceView;
@@ -448,7 +445,7 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	// near plane, its tallest the Sargassum, BEDS.clear under it in FloorLife.ts; its instanced draws
 	// would otherwise run their vertices in the mirror for no pixel)
 	render.pipeline.seaMirror.leaveOut( ...island.seaLife.underSea(), island.floorLife.group );
-	island.fallingLeaves = TEST_MODE ? null : new FallingLeaves( { shared, fields, soil: textures.soil, wind, atlas: singleLeaf() } );
+	island.fallingLeaves = TEST_MODE ? null : new FallingLeaves( { shared, fields, soil: textures.soil, wind, atlas: looseLeaf.atlas() } );
 	// whether they fall: the tier's `fallingLeaves`, at load and on the running page (none in the
 	// test mode)
 	if ( island.fallingLeaves ) island.fallingLeaves.enabled = island.quality.loaded.fallingLeaves;
@@ -508,7 +505,8 @@ export function createWorldViews( render: RenderParts, island: IslandParts ) {
 }
 
 /**
- * The meadow, the yunpeng and its lights, the bamboo, the sun's casters and the islanders' looks.
+ * The meadow, the yunpeng and its lights, the island's things, the sun's casters and the islanders'
+ * looks.
  */
 export function createVegetation( render: RenderParts, island: IslandParts, { framing }: { framing: IslandFraming } ) {
 
@@ -539,14 +537,14 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	// scene time (life/SeaLife.ts)
 	render.localLights.add( seaLifeLights( island.seaLife, () => render.simTime ) );
 	render.localLights.add( { name: 'light test', cost: 'none', testMode: 'stateless', sources: () => testLights } );
-	// the bamboo's groves on the land, instances of a few prototypes at two levels (Bamboo.ts,
-	// vegetation/PlantInstances.ts), its leaves drawn once here (BambooMaterials.ts)
+	// The island's plants (world/IslandPlants.ts), each kind its thing's to draw (things/Drawn.ts).
 	// (on a page with the plant bed, `plantBed`: the kinds' testbed on the land's most open stretch,
-	// world/PlantBed.ts, the bamboo cleared from it and its own planted there)
-	// (`plantStand`: the bed, and one of its kinds or all four over the island's groves in place of
-	// their bamboo)
+	// world/PlantBed.ts, the bamboo cleared from it and its own planted there; `plantStand`: the bed,
+	// and one of its kinds or all of them over the island's groves in place of their bamboo)
+	const plants = plantIsland( data );
+	island.plants = plants;
 	const standKind = params.has( 'plantStand' ) ? params.get( 'plantStand' ) ?? '' : null;
-	const stand = standKind === null ? null : { culms: islandCulms( data ), kinds: STAND_KINDS.filter( ( k ) => standKind === '' || k === standKind ) };
+	const stand = standKind === null ? null : { places: plants.bamboo ?? [], kinds: STAND_KINDS.filter( ( k ) => standKind === '' || k === standKind ) };
 	const bed = params.has( 'plantBed' ) || stand ? pickBed( data, island.landInfo.centroid, stand ) : null;
 	island.plantBed = bed;
 	// (`hamlet`: the test hamlet's houses on the bed's stretch, world/HamletPlan.ts, the bamboo
@@ -575,20 +573,16 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 
 	}
 	const r2 = hamlet ? hamlet.clear ** 2 : 0;
-	const clearing = bed ?? ( hamlet && { culms: [], holds: ( x: number, z: number ) => ( x - hamlet.centre.x ) ** 2 + ( z - hamlet.centre.z ) ** 2 <= r2 } );
-	const bamboo = buildBamboo( data, { shared, atlas: bambooAtlas() }, clearing );
-	island.bamboo = bamboo;
-	for ( const kind of bambooKinds( bamboo ) ) vegetation.add( kind );
+	const clearing = bed ?? ( hamlet && { holds: ( x: number, z: number ) => ( x - hamlet.centre.x ) ** 2 + ( z - hamlet.centre.z ) ** 2 <= r2 } );
 	// the bed's default plant: a kind without art of its own (vegetation/DefaultPlant.ts)
 	if ( bed ) vegetation.add( { name: 'bed default plant', sites: bed.defaults, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, cost: 'none', testMode: 'stateless' } );
-	// the island's other plants (world/IslandPlants.ts), and the bed's after each kind's, drawn in the
-	// things' order (things/Drawn.ts)
-	const plants = plantIsland( data );
-	island.plants = plants;
 	const things: IslandParts[ 'things' ] = {}, thingSites: ThingSites = {};
 	for ( const thing of DRAWN ) {
 
-		const { name } = thing.placed, sites = thingSites[ name ] = [ ...plants[ name ] ?? [], ...bed?.things[ name ] ?? [] ];
+		// (the island's own, then the bed's)
+		const { name } = thing.placed, own = plants[ name ] ?? [];
+		const kept = clearing && CLEARED.includes( name ) ? own.filter( ( p ) => ! clearing.holds( p.x, p.z ) ) : own;
+		const sites = thingSites[ name ] = [ ...kept, ...bed?.things[ name ] ?? [] ];
 		const built = things[ name ] = thing.build( sites, { shared, renderer } );
 		for ( const kind of built.kinds ) vegetation.add( kind );
 
@@ -612,18 +606,17 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 		render.invalidateSunShadow();
 
 	};
-	// the birds keep clear of the crowns that stand over the land: the bamboo's and the things' (the
-	// lower kinds stand under a flight's clearance)
-	island.birds?.standOver( plantStands( bamboo.sites().culms, thingSites ) );
+	// the birds keep clear of the crowns that stand over the land (the lower kinds stand under a
+	// flight's clearance)
+	island.birds?.standOver( plantStands( thingSites ) );
 	// The island's resources drawn at the amounts the game's rules leave (world/ResourceView.ts): the
 	// outcrops' stones and the plants the rules count, the sun's map, the haze's shadow history and
 	// the rain's collision map (which the haze's cover reads) drawn again after a change (the map
 	// once the load has baked it, below); the load's amounts are the `amounts` option's (a debug
 	// load: the game shows its own once it has begun)
-	island.resources = resourceView( staged( island ).outcropView, plantView( [
-		{ kind: 'bamboo', plants: bamboo.plants },
-		...DRAWN.filter( ( { placed } ) => placed.resource ).map( ( { placed: { name } } ) => ( { kind: name, plants: things[ name ]!.plants } ) ),
-	] ), () => {
+	island.resources = resourceView( staged( island ).outcropView, plantView(
+		DRAWN.filter( ( { placed } ) => placed.resource ).map( ( { placed } ) => ( { thing: placed, plants: things[ placed.name ]!.plants } ) ),
+	), () => {
 
 		render.invalidateSunShadow();
 		render.pipeline.air.invalidate();
@@ -661,9 +654,10 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	// the boxes the game's props hold (holdOpaque)
 	const heldOpaque: THREE.Box3[] = [];
 	island.heldOpaque = heldOpaque;
-	// the bamboo's crown and the yunpeng's stalks rise above the island too
-	const bambooBox = new THREE.Box3().setFromObject( bamboo.culms ).union( new THREE.Box3().setFromObject( bamboo.leaves ) ).expandByScalar( 0.6 );
-	heldOpaque.push( bambooBox, new THREE.Box3().setFromObject( yunpeng.root ) );
+	// the bamboo's crowns, with room to sway, and the yunpeng's stalks rise above the island too
+	const bambooBox = new THREE.Box3();
+	for ( const { root } of things.bamboo!.kinds ) bambooBox.expandByObject( root );
+	heldOpaque.push( bambooBox.expandByScalar( 0.6 ), new THREE.Box3().setFromObject( yunpeng.root ) );
 	vegetationCasters( vegetation, { ground: [ world.group, outcrops ], box: sunCasters } );
 	for ( const box of heldOpaque ) sunCasters.union( box );
 	// (the island parts' caster columns come with the chunks, World.ts)

@@ -100,14 +100,11 @@ export const SPLASHES = 16;
 // sanderling's flock
 interface Member { flight: BirdFlight; kind: BirdKind; slot: number; of: number; flock?: number }
 
-/** What stands over the land for the birds (`standOver`): the bamboo's culms as they are, and
- * each of `things` that has a crown by it (things/Placed.ts `crown`). */
-export function plantStands( culms: readonly Stand[], things: ThingSites ): Stand[] {
+/** What stands over the land for the birds (`standOver`): each of `things` that has a crown, by it
+ * (things/Placed.ts `crown`). */
+export function plantStands( things: ThingSites ): Stand[] {
 
-	return [
-		...culms,
-		...standing( things ).flatMap( ( [ thing, p ] ) => thing.crown ? [ { y: p.y, ...thing.crown( p ) } ] : [] ),
-	];
+	return standing( things ).flatMap( ( [ thing, p ] ) => thing.crown ? [ { y: p.y, ...thing.crown( p ) } ] : [] );
 
 }
 

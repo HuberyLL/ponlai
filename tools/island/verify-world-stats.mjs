@@ -19,7 +19,7 @@
 // sky visibility, which no statistic counts.
 //   meadow  the turf anchors of every chunk, per m^2 of the land's turf ground (`turfAt`), against
 //           the counts taken on the medium lands of seeds 1 - 2 (M2_PER_M2): the sum over the
-//           islands run within 5 %. The open meadow's anchors (out of the groves: BambooGroves.ts
+//           islands run within 5 %. The open meadow's anchors (out of the groves: bamboo/Groves.ts
 //           `groveAt` below OPEN) and the groves' floor's print beside them. (The blades are generated
 //           on the GPU as they draw, Grass.ts: nothing to count here.)
 //   stones  on each seed run: no two stones overlap, and
@@ -396,7 +396,7 @@ async function loadPlanting() {
 		root: `${ ROOT }/`, configFile: false, logLevel: 'error', appType: 'custom',
 		server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] },
 	} );
-	const { groveAt } = await server.ssrLoadModule( '/packages/island/world/BambooGroves.ts' );
+	const { groveAt } = await server.ssrLoadModule( '/packages/island/things/bamboo/Groves.ts' );
 	await server.close();
 	return { groveAt };
 

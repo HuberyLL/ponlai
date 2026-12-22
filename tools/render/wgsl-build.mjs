@@ -33,7 +33,7 @@
 //   meadow             the displacement field's sprites and the blades that read it, from an empty plan
 //                      (packages/render/vegetation/Displacement.ts, packages/island/world/Grass.ts)
 //   plants             the bamboo's culms and leaves and the yunpeng's whole and fading draws
-//                      (packages/island/world/BambooMaterials.ts, packages/island/world/Yunpeng.ts)
+//                      (packages/island/things/bamboo/Materials.ts, packages/island/world/Yunpeng.ts)
 //   falling-leaves     the falling leaves' step and prewarm kernels and draw (packages/island/world/FallingLeaves.ts)
 //   local-lights       the clusters kernel and the lit materials that bind the most with their lookup
 //                      (the terrain's cliff and seabed, the islanders' figure; packages/render/lighting/LocalLights.ts)

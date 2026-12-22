@@ -1,7 +1,7 @@
 import { hash3i, mulberry32, noise3, type Bounds } from '../../render/data.ts';
-import { groveAt, middleOf, outsideGroves } from './BambooGroves.ts';
+import { groveAt, middleOf, outsideGroves } from '../things/bamboo/Groves.ts';
 import { JOINTS } from './Cliff.ts';
-import { canopies, standing, type ThingSites } from '../things/Placed.ts';
+import { canopies, rooms, type ThingSites } from '../things/Placed.ts';
 import type { LandLattice } from './LandLattice.ts';
 import { beachShare, inlandDepth, terrainSample, type TerrainGrids } from './Terrain.ts';
 import { makeRockSDF } from './Stones.ts';
@@ -25,8 +25,9 @@ import { groundAt, landArea, walkableAt, type Footprint, type HeightFn } from '.
 //   cell's hash), on the turf's top at least `inland` m in from the coast and `inset` m in from the
 //   top's edge (the rim ground's distance), where people walk, off a beach and its bank (where the
 //   coast is a beach, `inland` + `bank` m in), at least `groves` m out of every grove, `crowns` m
-//   clear of every crown of the woods (things/Placed.ts `canopy`), `middle` m from the land's middle (BambooGroves.ts `middleOf`) and
-//   clear of every plant by its room and its own first block's (its width and `clear` of it).
+//   clear of every crown of the woods (things/Placed.ts `canopy`), `middle` m from the land's middle
+//   (things/bamboo/Groves.ts `middleOf`) and clear of every plant by its room and its own first
+//   block's (its width and `clear` of it).
 // - The first outcrop is the candidate nearest the land's middle, so a stone lies by the open
 //   ground people build on; each next one the candidate farthest from those taken, never nearer
 //   than `gap` m (fewer outcrops where the meadow is narrow: a ring island's).
@@ -127,9 +128,9 @@ export function placeOutcrops( ground: OutcropGround ): Outcrop[] {
 
 	const O = OUTCROPS, g = ground.terrain, middle = middleOf(), cell = O.lattice, b = ground.box;
 	// every plant with its room, and the crowns the woods are made of
-	const rooms = standing( ground.plants ).map( ( [ { room }, { x, z } ] ) => ( { x, z, room } ) ), crowns = canopies( ground.plants );
+	const held = rooms( ground.plants ), crowns = canopies( ground.plants );
 	// clear of every plant by both rooms, as one plant keeps clear of another
-	const clearOfPlants = ( x: number, z: number, room: number ) => rooms.every( ( p ) => Math.hypot( p.x - x, p.z - z ) >= ( p.room + room ) / 2 );
+	const clearOfPlants = ( x: number, z: number, room: number ) => held.every( ( p ) => Math.hypot( p.x - x, p.z - z ) >= ( p.room + room ) / 2 );
 	const crownEdge = ( x: number, z: number ) => crowns.reduce( ( m, c ) => Math.min( m, Math.hypot( c.x - x, c.z - z ) - c.reach ), Infinity );
 	const onTop = ( x: number, z: number, inset: number ) => ground.rim( x, z ) < - inset;
 

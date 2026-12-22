@@ -6,10 +6,9 @@ import { performance } from 'node:perf_hooks';
 import { buildLand } from '../../packages/island/world/chunkWorker.ts';
 import { mergeChunks } from '../../packages/island/world/ChunkMerge.ts';
 import { buildChunk, landField, landWindow } from '../../packages/island/world/Chunks.ts';
-import { LAND, LandLattice } from '../../packages/island/world/LandLattice.ts';
+import { GROUND_CELL, LAND, LandLattice } from '../../packages/island/world/LandLattice.ts';
 import { simplifierReady } from '../../packages/island/world/IslandSimplify.ts';
 import { WALK_SIDE, recordWalk, writeBits } from '../../packages/island/world/IslandRecord.ts';
-import { GROUND_CELL } from '../../packages/island/world/Resources.ts';
 
 await simplifierReady;
 

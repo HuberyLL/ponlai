@@ -3,7 +3,7 @@ import { MEADOW_EXTENT, MEADOW_SIZE, supportsMeadow } from '../materials/Meadow.
 import { VEGETATION_STRIDE as STRIDE, type RimGroundField } from './types.ts';
 import { RIM_INNER_LIMIT, RIM_MAX_DROP, rimTurfCover, sampleRimGround } from './RimGround.ts';
 import { hash3i, noise3, smoothstep as smoothstepNumber } from '../../render/data.ts';
-import { grassOnLitter } from './BambooGroves.ts';
+import { grassOnLitter } from '../things/bamboo/Groves.ts';
 import type { GrassClearing } from './Outcrops.ts';
 import type { HeightFn } from './WorldShapes.ts';
 
@@ -13,7 +13,7 @@ import type { HeightFn } from './WorldShapes.ts';
 // MEADOW_SIZE texels) the turf anchors splatted bilinearly, those on the cliff's face under the lip
 // left out. The ground map holds the share of the anchors that hold turf (inland `supportsMeadow`,
 // on the rim the rim's turf TerrainMaterial.ts draws, RimGround.ts `rimTurfCover`, thinning into
-// the bamboo groves, BambooGroves.ts `grassOnLitter`, and worn bare round the stone outcrops,
+// the bamboo groves, things/bamboo/Groves.ts `grassOnLitter`, and worn bare round the stone outcrops,
 // Outcrops.ts `outcropClearing`), their mean height, their mean sky visibility and the
 // grass-height map (HEIGHT_MAP, shorter round the outcrops) with the land's edge's share
 // (GROUND_A). On the lip, where the turf falls away over the bevel, a texel's roots are a line in

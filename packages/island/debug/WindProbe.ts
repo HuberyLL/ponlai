@@ -2,9 +2,7 @@ import * as THREE from 'three/webgpu';
 import { Fn, If, float, instanceIndex, instancedArray, tan, uint, vec2, vec3, vec4 } from 'three/tsl';
 import { GUST_TRAVEL, PLANT_RATE_BANDS, WIND_STATE_VEC4S, Wind, createWindUniforms, gustAt, packWindState, plantSpeedOf, plantWind, windField, windStateOf, type WindState, type WindResponse, type PlantWind, mainBend, plantLean, windDisplacement, debugFlags, setDebugFlag, type Shared, OPEN_DRIFT, type SeaDetail, nextFrame } from '../../render/index.ts';
 import { bladeWindOffset, plantGrass } from '../world/Grass.ts';
-import { BAMBOO_WIND } from '../world/BambooMaterials.ts';
-import { culmLoad } from '../world/Bamboo.ts';
-import { GROVES } from '../world/BambooGroves.ts';
+import { grownCulm } from '../things/bamboo/Draw.ts';
 import { YUNPENG, YUNPENG_WIND, stalkLoad } from '../world/Yunpeng.ts';
 import type { WorldData } from '../world/types.ts';
 import { bankShares, surfaceHeights } from '../world/ChunkMerge.ts';
@@ -192,11 +190,11 @@ function kinds( ctx: WindProbeContext, o: Options ): Kind[] {
 
 	}
 	// Deform.ts `mainBend`'s top (its sway at eta 1) for the kind's wind and its tallest plant's
-	// load (the grown culm, BambooGroves.ts GROVES; the tallest stalk), on the same anchors: the
-	// gust field's statistics are the same wherever a plant stands
-	const tallest = YUNPENG.height[ 0 ][ 1 ];
+	// load (the grown culm, things/bamboo/Draw.ts `grownCulm`; the tallest stalk), on the same
+	// anchors: the gust field's statistics are the same wherever a plant stands
+	const tallest = YUNPENG.height[ 0 ][ 1 ], culm = grownCulm();
 	const plants: [ string, PlantWind, number ][] = [
-		[ 'bamboo', BAMBOO_WIND, culmLoad( GROVES.height, GROVES.height / GROVES.slender / 2 ) ],
+		[ 'bamboo', culm.wind, culm.load ],
 		[ 'yunpeng', YUNPENG_WIND, stalkLoad( tallest ) ],
 	];
 	for ( const [ name, kind, load ] of plants ) {
@@ -503,8 +501,8 @@ function inventory( ctx: WindProbeContext ) {
 // each plant up to the wind's `plantRateSpread` of it quicker in PLANT_RATE_BANDS bands: Wind.ts
 // `plantWave`), and its frequency (Hz) at the plants' speed `speed`
 const swayRates = ( response: WindResponse, speed: number ) => ( {
-	perMetre: { bamboo: BAMBOO_WIND.rate, yunpeng: YUNPENG_WIND.rate },
-	hz: { bamboo: r3( BAMBOO_WIND.rate * speed ), yunpeng: r3( YUNPENG_WIND.rate * speed ) },
+	perMetre: { bamboo: grownCulm().wind.rate, yunpeng: YUNPENG_WIND.rate },
+	hz: { bamboo: r3( grownCulm().wind.rate * speed ), yunpeng: r3( YUNPENG_WIND.rate * speed ) },
 	spread: response.plantRateSpread, bands: PLANT_RATE_BANDS,
 } );
 

@@ -60,7 +60,7 @@ Contents:
   frame their views by: `seed`, `size`, `candidate` (the retry that passed the playability checks),
   `bounds`, `centroid`, the views' `scale` relative to the island they were placed for, and the
   default pivot `target`.
-- `bamboo=cover,height` loads a different bamboo setup (packages/island/world/BambooGroves.ts): the
+- `bamboo=cover,height` loads a different bamboo setup (packages/island/things/bamboo/Groves.ts): the
   share of the land its groves cover (0 to 1) and a grown culm's height (m). If either value is
   left out, it keeps its default. It is a load-time option for comparing looks. The culms (placed
   in the land's job, whose cached record it keys: packages/island/world/LandPlacement.ts), and the
@@ -70,7 +70,7 @@ Contents:
 - `plants=off` (debug pages) loads the land without its plants, for the tools that measure the
   land's own light (`tools/island/meadow-light.mjs`, key:ambient): no bamboo groves (no culm, no
   canopy, no grove floor, so the meadow grows whole), no yunpeng and none of the island's other
-  plants (packages/island/things/; packages/island/world/BambooGroves.ts `setPlants`;
+  plants (packages/island/things/; packages/island/world/PlantSwitch.ts;
   checked by `tools/island/verify-plants-off.mjs`). The grass and the sea floor's plants stay.
   Unlike `bamboo=`, it also reaches what the world's chunks bake: the ambient light's probes see no
   groves, and neither does the canopy's shadowing under `flags=canopyShadow`. The meadow's blades

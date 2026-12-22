@@ -3,7 +3,7 @@
 // The rules find a resource by its id, block the ground under it and count it down, and the page
 // and the headless game must hold the same roster. Run it after a change to the land's placement or
 // the roster (packages/island/world/LandPlacement.ts, Resources.ts, IslandPlants.ts,
-// BambooGroves.ts, Outcrops.ts); `npm run check -- --slow` runs it.
+// things/bamboo/Place.ts, Outcrops.ts); `npm run check -- --slow` runs it.
 //
 // Usage:
 //   node tools/island/verify-resources.mjs [--worlds 1:small,2:small] [--force]
@@ -50,11 +50,11 @@ import '../kit/help.mjs';
 import '../kit/qos.mjs';
 import { assert, assertions } from '../kit/assert-count.mjs';
 import { verifyCache } from './verify-cache.mjs';
-import { standing } from '../../packages/island/things/Placed.ts';
+import { PLACED, standing } from '../../packages/island/things/Placed.ts';
 import { buildLand } from '../../packages/island/world/chunkWorker.ts';
 import { worldLand } from '../../packages/island/world/WorldLand.ts';
 import { placeOnLand } from '../../packages/island/world/LandPlacement.ts';
-import { culmClump, outcropId, resourceId } from '../../packages/island/world/Resources.ts';
+import { outcropId, resourceId } from '../../packages/island/world/Resources.ts';
 import { OUTCROPS } from '../../packages/island/world/Outcrops.ts';
 import { Grid } from '../../packages/game/sim/grid.ts';
 
@@ -80,6 +80,8 @@ cache.check();
 
 // m: the game's sim/grid.ts
 const GRID_CELL = 0.5;
+// the id of the resource a plant of `kind` whose foot is at ( x, z ) belongs to
+const plantId = ( kind, x, z ) => resourceId( kind, PLACED.find( ( { name } ) => name === kind ).resource.gather( [ { x, z } ] )[ 0 ] );
 
 function ids( roster ) {
 
@@ -88,8 +90,7 @@ function ids( roster ) {
 
 		if ( seen.has( r.id ) ) wrong.push( `the id ${ r.id } is held twice` );
 		seen.add( r.id );
-		const own = r.kind === 'bamboo' ? culmClump( r.blocks[ 0 ].x, r.blocks[ 0 ].z )
-			: r.kind === 'stone' ? `stone:${ Math.floor( r.x / OUTCROPS.lattice ) },${ Math.floor( r.z / OUTCROPS.lattice ) }` : resourceId( r.kind, r.x, r.z );
+		const own = r.kind === 'stone' ? `stone:${ Math.floor( r.x / OUTCROPS.lattice ) },${ Math.floor( r.z / OUTCROPS.lattice ) }` : plantId( r.kind, r.blocks[ 0 ].x, r.blocks[ 0 ].z );
 		if ( r.id !== own ) wrong.push( `${ r.id } is not its kind and its cell (${ own })` );
 
 	}
@@ -135,7 +136,7 @@ function clumps( roster ) {
 		r.blocks.forEach( ( b, k ) => {
 
 			if ( b.over !== k ) wrong.push( `${ r.id }'s block ${ k } stands while more than ${ b.over } are left` );
-			if ( culmClump( b.x, b.z ) !== r.id ) wrong.push( `${ r.id }'s block ${ k } is a culm of ${ culmClump( b.x, b.z ) }` );
+			if ( plantId( 'bamboo', b.x, b.z ) !== r.id ) wrong.push( `${ r.id }'s block ${ k } is a culm of ${ plantId( 'bamboo', b.x, b.z ) }` );
 
 		} );
 
@@ -151,11 +152,10 @@ function plants( roster, placed ) {
 	const list = ( k ) => listed.set( k, ( listed.get( k ) ?? 0 ) + 1 );
 	for ( const r of roster ) {
 
-		if ( r.kind === 'bamboo' ) r.blocks.forEach( ( b ) => list( key( 'bamboo', b ) ) );
-		else if ( r.kind !== 'stone' ) list( key( r.kind, r ) );
+		if ( r.kind !== 'stone' ) r.blocks.forEach( ( b ) => list( key( r.kind, b ) ) );
 
 	}
-	const sites = [ ...placed.culms.map( ( p ) => key( 'bamboo', p ) ), ...standing( placed.plants ).filter( ( [ thing ] ) => thing.resource ).map( ( [ thing, p ] ) => key( thing.name, p ) ) ];
+	const sites = standing( placed.plants ).filter( ( [ thing ] ) => thing.resource ).map( ( [ thing, p ] ) => key( thing.name, p ) );
 	for ( const s of sites ) {
 
 		if ( ! listed.get( s ) ) wrong.push( `the placement's ${ s } is not in the roster` );
@@ -264,7 +264,7 @@ for ( const [ s, size ] of worlds ) {
 		c.push( c[ tree ] );
 		fails( ids( c ), 'an id twice' );
 		c = copy();
-		c[ tree ].id = resourceId( c[ tree ].kind, c[ tree ].x + 1, c[ tree ].z );
+		c[ tree ].id = plantId( c[ tree ].kind, c[ tree ].x + 1, c[ tree ].z );
 		fails( ids( c ), 'an id of another cell' );
 		c = copy();
 		c[ clump ].x += 1e-9;

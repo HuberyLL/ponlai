@@ -3,7 +3,7 @@ import { float, texture, uniform } from 'three/tsl';
 import { coastGround, ISLAND_TOP, LAND_REACH, type HeightFn } from '../world/WorldShapes.ts';
 import { pack, SOIL_EXTENT, SOIL_SIZE, soilTexels } from './GroundFields.ts';
 export { SOIL_EXTENT } from './GroundFields.ts';
-import { groveAt } from '../world/BambooGroves.ts';
+import { groveAt } from '../things/bamboo/Groves.ts';
 import type { TerrainGrids } from '../world/Terrain.ts';
 import { sampleField } from '../world/ChunkMerge.ts';
 import type { ShoreField } from '../../render/data.ts';
@@ -14,16 +14,16 @@ import type { ShoreField } from '../../render/data.ts';
 // Its first layer's R and second layer's A hold the coast's ground (WorldShapes.ts `coastGround`):
 // a bank's (`soilBank`) and the share that is sand, written with the land's heights
 // (`setSoilShore`) and zero away from the coast.
-// Its second layer holds the bamboo groves' density there (R: BambooGroves.ts `groveAt`, drawn at
-// GROVE_CELL and filled in between), and the land's height (the height map, over
-// ISLAND_TOP +- SOIL_LEVEL_RANGE, in 16 bits: G the high byte, B the low, which linear filtering
-// recombines: about 0.14 mm a step) for the meadow's top (both TerrainMaterial.ts). The map is made
-// before the world, with the land's height level at ISLAND_TOP and no groves; the world's heights
-// and the groves, which follow the land, are written in once it has loaded (`setSoilLevels`,
+// Its second layer holds the bamboo groves' density there (R: things/bamboo/Groves.ts `groveAt`,
+// drawn at GROVE_CELL and filled in between), and the land's height (the height map, over ISLAND_TOP
+// +- SOIL_LEVEL_RANGE, in 16 bits: G the high byte, B the low, which linear filtering recombines:
+// about 0.14 mm a step) for the meadow's top (both TerrainMaterial.ts). The map is made before the
+// world, with the land's height level at ISLAND_TOP and no groves; the world's heights and the
+// groves, which follow the land, are written in once it has loaded (`setSoilLevels`,
 // `setSoilGroves`). The rest are functions of the world position alone. One array of the two keeps
 // the terrain's fragment stage within WebGPU's 16 sampled textures. The meadow's blades read the
-// groves' density too, at their roots (world/Grass.ts `aoCanopy`, `grass.ao.canopy`), through a
-// base node the map is set on when it is made (`soilGroveAt`).
+// groves' density too, at their roots (world/Grass.ts `aoCanopy`, `grass.ao.canopy`), through a base
+// node the map is set on when it is made (`soilGroveAt`).
 const GROVE_CELL = 0.5;
 // the land's heights the map holds (m about ISLAND_TOP): the shallows' solid to the highest top
 const SOIL_LEVEL_RANGE = 4.5;
@@ -77,7 +77,7 @@ export function setSoilShore( map: THREE.DataArrayTexture, shore: ShoreField, te
 
 }
 
-/** Writes the bamboo's groves (BambooGroves.ts `groveAt`, which follow the land: `setGroveLand`
+/** Writes the bamboo's groves (things/bamboo/Groves.ts `groveAt`, which follow the land: `setGroveLand`
  * first) into the map's second layer's R, drawn at GROVE_CELL and read bilinearly at the texels. */
 export function setSoilGroves( map: THREE.DataArrayTexture ): void {
 

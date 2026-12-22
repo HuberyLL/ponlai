@@ -117,11 +117,11 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // - The bamboo's canopy: its probes see the groves (world/AmbientProbes.ts), so the volume darkens
 //   a grove's floor and its culms' feet itself, and the canopy's own shadowing of their sky light (the
 //   island's and the meadow's baked sky visibility, world/Chunks.ts `underCanopy` and the
-//   anchors'; the culms' by their height, world/BambooMaterials.ts) is left out where materials
+//   anchors'; the culms' by their height, things/bamboo/Materials.ts) is left out where materials
 //   read the volume (`CANOPY_SHADE`), or the floor would darken twice: on a fair noon, in the
 //   shadow, a grove's floor took 0.45 of an open meadow's light before the volume, 0.51 from the
 //   volume alone and 0.22 with both. The culms keep only a soft darkening at their feet
-//   (BambooMaterials.ts CULM_SHADE). The contact terms (a stone's foot, a culm's) stay. The
+//   (things/bamboo/Materials.ts CULM_SHADE). The contact terms (a stone's foot, a culm's) stay. The
 //   meadow's blades are the one receiver that keeps the canopy beside the volume, taken relative
 //   to their tips, which stand about where the probe they read sees it: a root under a full grove
 //   takes about 0.56 of what a root on the open meadow takes against its tip, 0.8 stop

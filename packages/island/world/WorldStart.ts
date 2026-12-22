@@ -59,7 +59,7 @@ export const worldProgress = { text: '', cached: false, show: null as ( ( text: 
 /** Whether the world's chunks come from and go to the cache (`worldCache=off`: never). */
 export const worldCacheOn = ! params.getAll( 'worldCache' ).some( ( v ) => v === 'off' || v === '0' );
 
-/** Whether the land holds its plants (`plants=off`, debug pages: none; BambooGroves.ts `setPlants`). */
+/** Whether the land holds its plants (`plants=off`, debug pages: none; PlantSwitch.ts). */
 export const plantsOn = ! ( ( import.meta.env.DEV || params.has( 'debug' ) || params.has( 'profile' ) ) && params.get( 'plants' ) === 'off' );
 
 /** The world the address names (`seed`, `size`; the other one's default where it names one), or

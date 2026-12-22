@@ -1,13 +1,15 @@
-import { fbm2, hash3i, mulberry32, noise3, smoothstep, type Bounds } from '../../render/data.ts';
-import { inlandDepth, landMiddle, TERRAIN_CELL, TERRAIN_HALF, type TerrainGrids } from './Terrain.ts';
+import { fbm2, hash3i, mulberry32, noise3, smoothstep } from '../../../render/data.ts';
+import { plantsOn } from '../../world/PlantSwitch.ts';
+import { inlandDepth, landMiddle, TERRAIN_CELL, TERRAIN_HALF, type TerrainGrids } from '../../world/Terrain.ts';
 
-// Where the bamboo stands: a few groves anywhere on the land in from the coast's walk.
+// The bamboo's groves as a field of the land: what the rest of the island asks of them.
 //
-// Where the bamboo stands (Bamboo.ts builds the culms): a few groves on the land in from the coast's
-// walk, among the island's other plants (IslandPlants.ts) and the open meadow. Each grove grows as
-// a running bamboo's does: its rhizomes carry it out dense inside, its culms of varied height, its
-// edges running out in lobes and tongues where the rhizomes advanced, a few culms standing alone
-// ahead of it on the open ground.
+// The soil, the grass, the other plants, the stones and the ambient light follow the groves, and ask
+// this module: how dense they are at a point (`groveAt`), how far it lies out of them
+// (`outsideGroves`), what sky they leave it (`groveSky`), whether grass grows there
+// (`grassOnLitter`). The culms that stand in them are Place.ts's. A few groves stand on the land in
+// from the coast's walk, each grown as a running bamboo's is: dense inside, its edges running out in
+// lobes and tongues where the rhizomes advanced.
 //
 // - The ring is by how far inland a point lies (Terrain.ts `inlandDepth`, from the land's rasters,
 //   which the world's workers and the main thread read alike): in from the coast's walk (WalkLoop.ts,
@@ -22,35 +24,17 @@ import { inlandDepth, landMiddle, TERRAIN_CELL, TERRAIN_HALF, type TerrainGrids 
 //   with no candidate well inside the ring (a narrow one, a ring island's) still holds one grove,
 //   at the candidate where the ring is fullest (`narrow`), so every world holds bamboo to cut.
 // - The groves are a field of the point (`groveAt`): each grove a disc about its middle whose edge a
-//   low noise pushes out and in (`lobe` of its radius; the noise's domain warped, so the edge runs
-//   out in lobes and tongues), dense to sparse within a metre or so (`edge`). Out of the ring the
-//   field falls by `rise`, so no grove reaches the coast's walk; a grove's edge there
-//   follows the lobes and the ring's fall together, never a contour.
-// - Each cell of a world lattice (`cell`) draws once from a stream of its own whether a culm stands
-//   in it (likely in a grove, now and then on the open meadow), where, and the culm's height, girth,
-//   age, lean and the seed of its form and of its leaves' colour (BambooColours.ts leafBandAt).
-// - The heights in a grove vary as a stand of moso bamboo's do: a coefficient of variation of 0.16
-//   to 0.18 (Yang and Tang 2021, Journal of Zhejiang A&F University 38(6); Zhou et al. 2023,
-//   Frontiers in Plant Science 14: 1095126). The taller culms are the thicker: those sources give a
-//   correlation, and the form is our choice, the diameter at the foot growing as the height to the
-//   1.25 (the height as the diameter to the 0.8) with a lognormal spread about it (`size`). Each
-//   draw is a quantile of its one uniform: a normal cut at 0.6 and 1.4 of the mean for the height.
-//   No other rule: the culms stand wherever the land's top is (`inset` in from the cliff's edge, so
-//   a foot stands on the ground).
+//   low noise pushes out and in (`lobe` of its radius), dense to sparse within a metre or so
+//   (`edge`). Out of the ring the field falls by `rise`, so no grove reaches the coast's walk; a
+//   grove's edge there follows the lobes and the ring's fall together, never a contour.
 // - The grove's floor is the meadow's soil and grass, the grass sparser inside (`grassOnLitter`,
 //   GROVES `litter`): it thins over a few metres about the culm line to a share of the meadow's
 //   (each point kept by a hash against the share left there), along an edge frayed by a second
 //   warped noise, never a contour of the groves' field. The grove's inner floor (`litterAt`) begins
-//   on the same frayed edge, where the yunpeng do not stand (YunpengSites.ts). Functions of the
-//   point and the land, as the groves are; the meadow tests them per anchor.
-// - Inside a grove a culm stands nearly upright; toward its open edge it leans out down the
-//   density's slope, to the open ground and the light, and bows over at the top in an arc, and it
-//   is a little shorter (the youngest culms are at the front).
-// A culm belongs to the box its foot lies in (`plantCulms`: the land's placement plants a land chunk
-// at a time, LandPlacement.ts), and each cell draws the same wherever a box starts, so the chunks'
-// sites together are the whole land's. The land's job plants them with the page's options: the
-// switch and the look are module state here, set for its placement alone (`withPlanting`).
-// Plain numbers and no three.js, so the world's workers and node can plant it.
+//   on the same frayed edge, where the yunpeng do not stand (YunpengSites.ts).
+// The land and the look are module state, set before anything reads the groves; the land's job sets
+// them for its placement alone (`withGroves`). Plain numbers and no three.js, and part of the
+// world's generator (WorldSeed.ts).
 
 export const GROVES = {
 	cell: 0.9, // the lattice a culm may stand in (m): one draw per cell
@@ -61,7 +45,8 @@ export const GROVES = {
 	// walk between `ring`'s two depths (m); `rise` lowers the field out of the ring, past a grove's
 	// middle
 	ring: [ 6.5, 9 ] as const,
-	// the clearing about the land's middle (`middleOf`): the ring falls to nothing over its last half (m)
+	// the clearing about the land's middle (`middleOf`): the ring falls to nothing over its last half
+	// (m)
 	middle: 14,
 	rise: 1,
 	// the groves' middles: a lattice of `site` m, a grove's radius drawn between `radius`'s (m), the
@@ -101,7 +86,7 @@ const LOOK = { cover: GROVES.cover, height: GROVES.height };
 /** Another look for the app to load (`bamboo=cover,height`, for comparing): the groves' share of
  * the land and a grown culm's height (m), each left out (or the option null) the default. A
  * load-time setting: set before the meadow and the bamboo are planted (both read the groves): on
- * the app's main thread once at load, and in the land's job (`withPlanting`), which the page names
+ * the app's main thread once at load, and in the land's job (`withGroves`), which the page names
  * it to (WorldChunks.ts). */
 export function loadBambooLook( option: string | null ): void {
 
@@ -111,8 +96,6 @@ export function loadBambooLook( option: string | null ): void {
 
 }
 
-// Whether the land holds its plants (`setPlants`).
-let plants = true;
 // The land's rasters the ring reads, the land's middle and the groves' middles and radii
 // (`setGroveLand`).
 let land: TerrainGrids | null = null, middle = { x: 0, z: 0 };
@@ -172,36 +155,13 @@ export function setGroveLand( terrain: TerrainGrids ): void {
 
 }
 
-/** Whether the land holds its plants: `plants=off` (a debug option, for the tools that measure the
- * land's own light: tools/island/meadow-light.mjs) leaves it without its groves (no culm, no
- * canopy, no grove floor, so the meadow is whole; the ambient light's probes, AmbientProbes.ts, see
- * no medium), without the yunpeng (YunpengSites.ts) and without the island's other plants
- * (IslandPlants.ts; tools/island/verify-plants-off.mjs). Set before anything plants or bakes from
- * the groves: on the app's main thread once at load, and by each chunk's job in the world's workers
- * (Chunks.ts `buildChunk`), which names it. */
-export function setPlants( on: boolean ): void {
+/** Runs `place` with the groves on the land of `terrain`, in the look `look` (`loadBambooLook`), and
+ * returns what it gives. The look is put back as it was afterwards, so the chunks' jobs a worker runs
+ * after it see their own (they plant by the default look: the look does not reach them). */
+export function withGroves<T>( terrain: TerrainGrids, look: string | null, place: () => T ): T {
 
-	plants = on;
-
-}
-
-/** Whether the land holds its plants (`setPlants`). */
-export function plantsOn(): boolean {
-
-	return plants;
-
-}
-
-/** Runs `place` on the land of `terrain` with its plants switched by `options.plants` (`setPlants`)
- * and the groves' look `options.bamboo` (`loadBambooLook`), and returns what it gives: the land's
- * job in the world's workers plants with the page's options this way (LandPlacement.ts). The switch
- * and the look are put back as they were afterwards, so the chunks' jobs a worker runs after it see
- * their own (they plant by the default look: the look does not reach them). */
-export function withPlanting<T>( terrain: TerrainGrids, options: { plants: boolean; bamboo: string | null }, place: () => T ): T {
-
-	const was = { plants, cover: GROVES.cover, height: GROVES.height };
-	setPlants( options.plants );
-	loadBambooLook( options.bamboo );
+	const { cover, height } = GROVES;
+	loadBambooLook( look );
 	setGroveLand( terrain );
 	try {
 
@@ -209,22 +169,11 @@ export function withPlanting<T>( terrain: TerrainGrids, options: { plants: boole
 
 	} finally {
 
-		plants = was.plants;
-		GROVES.cover = was.cover;
-		GROVES.height = was.height;
+		GROVES.cover = cover;
+		GROVES.height = height;
 
 	}
 
-}
-
-/** A culm's place and build: its foot, height (m), foot radius (m), age (0 new to 1 old), the
- * level way it leans ( outX, outZ ), its lean (rad) and bow (m), the groves' density at its foot
- * and the seed of its form and its leaves' colour. */
-export interface CulmSite {
-	x: number; y: number; z: number; grove: number;
-	height: number; radius: number; age: number;
-	outX: number; outZ: number; lean: number; bow: number;
-	seed: number;
 }
 
 // The grove field's noise: a low fractal sum, its domain warped twice (broadly, then finer, so the
@@ -244,7 +193,7 @@ function groveNoise( x: number, z: number ): number {
  * edge's noise. */
 export function grovesOf(): readonly { x: number; z: number; r: number }[] {
 
-	if ( ! land ) throw new Error( 'BambooGroves: the groves are read before their land is set (setGroveLand)' );
+	if ( ! land ) throw new Error( 'bamboo/Groves.ts: the groves are read before their land is set (setGroveLand)' );
 	return groves;
 
 }
@@ -253,7 +202,7 @@ export function grovesOf(): readonly { x: number; z: number; r: number }[] {
  * world's origin); the tall plants keep clear of it (GROVES `middle`). */
 export function middleOf(): { x: number; z: number } {
 
-	if ( ! land ) throw new Error( 'BambooGroves: the middle is read before the land is set (setGroveLand)' );
+	if ( ! land ) throw new Error( 'bamboo/Groves.ts: the middle is read before the land is set (setGroveLand)' );
 	return middle;
 
 }
@@ -261,17 +210,18 @@ export function middleOf(): { x: number; z: number } {
 // The ring's share at ( x, z ): 1 in it, 0 on the coast's walk and about the land's middle.
 function ringAt( x: number, z: number ): number {
 
-	if ( ! land ) throw new Error( 'BambooGroves: the groves are read before their land is set (setGroveLand)' );
+	if ( ! land ) throw new Error( 'bamboo/Groves.ts: the groves are read before their land is set (setGroveLand)' );
 	const depth = inlandDepth( land, x, z ), S = GROVES.middle;
 	return smoothstep( GROVES.ring[ 0 ], GROVES.ring[ 1 ], depth ) * smoothstep( S / 2, S, Math.hypot( x - middle.x, z - middle.z ) );
 
 }
 
-// How far inside the nearest grove ( x, z ) lies, in its radius (positive in a grove, 1 at its
-// middle less its edge's push), lowered out of the ring; far below zero far from every grove. The
-// radius of the grove it is read in goes to `nearestGrove` (0 far from every grove).
+// the radius of the grove `groveLevel` last read its point in (0 far from every grove)
 const nearestGrove = { r: 0 };
-function groveLevel( x: number, z: number ): number {
+/** How far inside the nearest grove ( x, z ) lies, in its radius (positive in a grove, 1 at its
+ * middle less its edge's push), lowered out of the ring; far below zero far from every grove. Whether
+ * the land holds its plants or not. */
+export function groveLevel( x: number, z: number ): number {
 
 	const P = GROVES;
 	let level = - 2;
@@ -295,7 +245,7 @@ function groveLevel( x: number, z: number ): number {
 /** The groves' density at ( x, z ): 1 inside a grove, 0 on the open meadow, the edge between. */
 export function groveAt( x: number, z: number ): number {
 
-	if ( ! plants ) return 0;
+	if ( ! plantsOn() ) return 0;
 	return smoothstep( - GROVES.edge, GROVES.edge, groveLevel( x, z ) );
 
 }
@@ -305,7 +255,7 @@ export function groveAt( x: number, z: number ): number {
  * metre; Infinity far from every grove (more than about 3 m beyond the farthest lobe). */
 export function outsideGroves( x: number, z: number ): number {
 
-	if ( ! plants ) return Infinity;
+	if ( ! plantsOn() ) return Infinity;
 	const level = groveLevel( x, z );
 	return nearestGrove.r > 0 ? - level * nearestGrove.r : Infinity;
 
@@ -314,7 +264,7 @@ export function outsideGroves( x: number, z: number ): number {
 /** The share of the sky a point of the ground at ( x, z ) sees past the groves' canopy: a grove's
  * floor lies in its shade, lit by the sky through the gaps between the culms' leaves (GROVES
  * `shade`), the open meadow under the whole sky. The world's sky visibility takes it (the
- * island's ground and the meadow's tufts, Chunks.ts), and the culms by their height (Bamboo.ts),
+ * island's ground and the meadow's tufts, Chunks.ts), and the culms by their height (Materials.ts),
  * where the materials do not read the ambient volume, whose probes see the canopy themselves
  * (lighting/AmbientSample.ts CANOPY_SHADE). Beside the volume only the meadow's blades keep the
  * canopy, relative to their tips (Grass.ts `aoCanopy`, `grass.ao.canopy`, by GROVES `shade`
@@ -339,7 +289,7 @@ function frayNoise( x: number, z: number ): number {
  * is. */
 export function litterAt( x: number, z: number ): number {
 
-	if ( ! plants ) return 0;
+	if ( ! plantsOn() ) return 0;
 	const L = GROVES.litter, v = groveLevel( x, z );
 	if ( v < L.gate[ 0 ] - L.fray ) return 0;
 	return smoothstep( L.gate[ 0 ], L.gate[ 1 ], v + L.fray * frayNoise( x, z ) );
@@ -351,112 +301,10 @@ export function litterAt( x: number, z: number ): number {
  * over into the sparser grass under the culms gradually). */
 export function grassOnLitter( x: number, z: number ): boolean {
 
-	if ( ! plants ) return true;
+	if ( ! plantsOn() ) return true;
 	const L = GROVES.litter, v = groveLevel( x, z );
 	if ( v < L.thin[ 0 ] - L.fray ) return true;
 	const bare = ( 1 - L.inside ) * smoothstep( L.thin[ 0 ], L.thin[ 1 ], v + L.fray * frayNoise( x, z ) );
 	return hash3i( Math.round( x * 64 ), Math.round( z * 64 ), 7177 ) >= bare;
-
-}
-
-/** The culms over the land's top (`rim`: the distance from the edge of the turf's top, negative
- * inland: RimGround.ts `landRimDistance`) whose feet lie in `box` (half-open, as the chunks tile
- * the plane), on the ground `groundAt` gives, in the lattice's row order. */
-export function plantCulms( rim: ( x: number, z: number ) => number, groundAt: ( x: number, z: number ) => number, box: Bounds ): CulmSite[] {
-
-	const P = GROVES, cell = P.cell;
-	const stands = ( x: number, z: number ) => inBox( box, x, z ) && ! ( rim( x, z ) > - P.inset );
-	const sites: CulmSite[] = [];
-	for ( let j = Math.floor( box.z0 / cell ); j * cell < box.z1; j ++ ) {
-
-		for ( let i = Math.floor( box.x0 / cell ); i * cell < box.x1; i ++ ) {
-
-			const site = culmAt( i, j, stands, groundAt );
-			if ( site !== null ) sites.push( site );
-
-		}
-
-	}
-	return sites;
-
-}
-
-const inBox = ( b: Bounds, x: number, z: number ) => x >= b.x0 && x < b.x1 && z >= b.z0 && z < b.z1;
-
-/** The culm the lattice's cell ( i, j ) draws, or null: none drawn, or its foot where `stands`
- * says no culm stands (plantCulms: `inset` in from the cliff's edge). On the ground `groundAt`
- * gives. */
-export function culmAt( i: number, j: number, stands: ( x: number, z: number ) => boolean, groundAt: ( x: number, z: number ) => number ): CulmSite | null {
-
-	if ( ! plants ) return null;
-	const P = GROVES, cell = P.cell;
-	const rng = mulberry32( ( hash3i( i, j, 4517 ) * 4294967296 ) >>> 0 );
-	// the foot within the cell's middle, so two culms stand at least a third of a cell apart
-	const x = ( i + 0.167 + 0.667 * rng() ) * cell, z = ( j + 0.167 + 0.667 * rng() ) * cell;
-	const level = groveLevel( x, z ), d = smoothstep( - P.edge, P.edge, level );
-	// (the strays ahead of a grove, out to about half its radius past its edge)
-	if ( rng() >= P.stray * smoothstep( - 0.6, - P.edge, level ) + ( P.dense - P.stray ) * d ) return null;
-	if ( ! stands( x, z ) ) return null;
-	// out from the grove: down its density's slope, turned a little (anywhere where it is flat)
-	const e = 0.5;
-	const gx = groveAt( x + e, z ) - groveAt( x - e, z ), gz = groveAt( x, z + e ) - groveAt( x, z - e );
-	const g = Math.hypot( gx, gz );
-	const away = g > 1e-3 ? Math.atan2( - gz, - gx ) : rng() * Math.PI * 2;
-	return growCulm( rng, x, z, d, away, groundAt );
-
-}
-
-/** The culm at ( x, z ), on the ground `groundAt` gives, where the groves' density is `d`, leaning
- * out toward `away` (rad, turned a little): its height, girth, age, lean, bow and seed drawn from
- * `rng` in that order (`culmAt`; the plant bed grows its own, PlantBed.ts). */
-export function growCulm( rng: () => number, x: number, z: number, d: number, away: number, groundAt: ( x: number, z: number ) => number ): CulmSite {
-
-	const P = GROVES;
-	const turn = away + ( rng() - 0.5 ) * 1.2;
-	const open = 1 - d;
-	const S = P.size;
-	const height = P.height * ( 0.85 + 0.15 * d ) * 0.95 * ( 1 + S.cv * cutNormal( rng(), S.cut / S.cv ) );
-	const radius = height / P.slender / 2 * ( height / ( 0.95 * P.height ) ) ** ( S.power - 1 ) * Math.exp( S.spread * cutNormal( rng(), 3 ) - S.spread * S.spread / 2 );
-	const k = rng();
-	const age = k < 0.2 ? 0 : k < 0.42 ? 0.35 + 0.4 * rng() : 1;
-	const lean = P.lean[ 0 ] + ( P.lean[ 1 ] - P.lean[ 0 ] ) * open * open + ( rng() - 0.5 ) * 0.06;
-	const bow = height * ( P.bow[ 0 ] + ( P.bow[ 1 ] - P.bow[ 0 ] ) * open ) * ( 0.6 + 0.8 * rng() );
-	const seed = ( rng() * 4294967296 ) >>> 0;
-	return { x, y: groundAt( x, z ), z, grove: d, height, radius, age, outX: Math.cos( turn ), outZ: Math.sin( turn ), lean, bow, seed };
-
-}
-
-/** The quantile at `u` (0..1) of a standard normal cut at -a and a: the normal's quantile of u
- * spread over the cut's share of its distribution. */
-function cutNormal( u: number, a: number ): number {
-
-	const lo = normalCdf( - a );
-	return normalQuantile( lo + u * ( 1 - 2 * lo ) );
-
-}
-
-/** The standard normal's distribution function (erfc by Abramowitz and Stegun's 7.1.26, an error
- * under 1.5e-7). */
-function normalCdf( x: number ): number {
-
-	const t = 1 / ( 1 + 0.3275911 * Math.abs( x ) / Math.SQRT2 );
-	const erfc = t * ( 0.254829592 + t * ( - 0.284496736 + t * ( 1.421413741 + t * ( - 1.453152027 + t * 1.061405429 ) ) ) ) * Math.exp( - x * x / 2 );
-	return x >= 0 ? 1 - erfc / 2 : erfc / 2;
-
-}
-
-/** The standard normal's quantile function (P. J. Acklam's rational approximation, a relative
- * error under 1.2e-9). */
-function normalQuantile( p: number ): number {
-
-	const a = [ - 39.69683028665376, 220.9460984245205, - 275.9285104469687, 138.357751867269, - 30.66479806614716, 2.506628277459239 ];
-	const b = [ - 54.47609879822406, 161.5858368580409, - 155.6989798598866, 66.80131188771972, - 13.28068155288572 ];
-	const c = [ - 0.007784894002430293, - 0.3223964580411365, - 2.400758277161838, - 2.549732539343734, 4.374664141464968, 2.938163982698783 ];
-	const d = [ 0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416 ];
-	const tail = ( q: number ) => ( ( ( ( ( c[ 0 ] * q + c[ 1 ] ) * q + c[ 2 ] ) * q + c[ 3 ] ) * q + c[ 4 ] ) * q + c[ 5 ] ) / ( ( ( ( d[ 0 ] * q + d[ 1 ] ) * q + d[ 2 ] ) * q + d[ 3 ] ) * q + 1 );
-	if ( p < 0.02425 ) return tail( Math.sqrt( - 2 * Math.log( p ) ) );
-	if ( p > 1 - 0.02425 ) return - tail( Math.sqrt( - 2 * Math.log( 1 - p ) ) );
-	const q = p - 0.5, r = q * q;
-	return ( ( ( ( ( a[ 0 ] * r + a[ 1 ] ) * r + a[ 2 ] ) * r + a[ 3 ] ) * r + a[ 4 ] ) * r + a[ 5 ] ) * q / ( ( ( ( ( b[ 0 ] * r + b[ 1 ] ) * r + b[ 2 ] ) * r + b[ 3 ] ) * r + b[ 4 ] ) * r + 1 );
 
 }

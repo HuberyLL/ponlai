@@ -17,7 +17,7 @@
 //   radius (necks and spits too narrow to use);
 // - it fits: every land cell within LAND_RADIUS of the world's centre;
 // - deep: some land lies `deep` m in from the coast (Terrain.ts `inlandDepth`), where a grove and a
-//   stand of pines can stand off the coast's walk (BambooGroves.ts GROVES `narrow`,
+//   stand of pines can stand off the coast's walk (things/bamboo/Groves.ts GROVES `narrow`,
 //   things/pine/Place.ts PINES `wide`), so the island holds the timber and bamboo the game needs; a ring of land
 //   round a lagoon can be narrower;
 // - one walk: the ground people walk on (WorldShapes.ts `walkableAt`) is one piece, but for pieces

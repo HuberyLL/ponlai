@@ -30,7 +30,7 @@ const CROWN_CELL = 2, CROWN_REACH = 1;
 
 /** What stands over the ground: its crown's centre over ( x, z ), its foot's height `y` and its top
  * `height` over it (m), and how far its crown reaches round ( x, z ) (m; none given, a bamboo culm's
- * as world/BambooGroves.ts `CulmSite` places it, whose crown the lattice's one cell round covers). */
+ * as things/bamboo/Place.ts `CulmSite` places it, whose crown the lattice's one cell round covers). */
 export interface Stand { x: number; y: number; z: number; height: number; reach?: number }
 
 export class BirdAir {

@@ -111,10 +111,9 @@ if ( ! isMainThread ) {
 		const { ISLAND_TOP } = await server.ssrLoadModule( '/packages/island/world/WorldShapes.ts' );
 		const { BirdsMotion, plantStands } = await server.ssrLoadModule( '/packages/island/life/birds/BirdsMotion.ts' );
 		const { plantIsland } = await server.ssrLoadModule( '/packages/island/world/IslandPlants.ts' );
-		const { setGroveLand } = await server.ssrLoadModule( '/packages/island/world/BambooGroves.ts' );
+		const { setGroveLand } = await server.ssrLoadModule( '/packages/island/things/bamboo/Groves.ts' );
 		const { CANOPY: canopy } = await server.ssrLoadModule( '/packages/island/life/birds/BirdPerches.ts' );
 		const { SAMPLE: sample, MODE: mode } = await server.ssrLoadModule( '/packages/island/life/birds/Flight.ts' );
-		const { plantSites } = await server.ssrLoadModule( '/packages/island/world/BambooSites.ts' );
 		const { CrabsMotion } = await server.ssrLoadModule( '/packages/island/life/crabs/CrabsMotion.ts' );
 		const { shoreLandOf, DRY, WET } = await server.ssrLoadModule( '/packages/island/life/crabs/ShoreHomes.ts' );
 		const { LOBSTER_DEEP, SAMPLE: crabSample } = await server.ssrLoadModule( '/packages/island/life/crabs/ShoreCrabs.ts' );
@@ -122,7 +121,7 @@ if ( ! isMainThread ) {
 		CANOPY = canopy;
 		SAMPLE = sample;
 		UNDER = mode.UNDER;
-		return { SeaHabitat, seaLifeCensus, SeaLifeMotion, DRAWN, BirdsMotion, plantSites, plantIsland, plantStands, setGroveLand, CrabsMotion, shoreLandOf, shoreLevels: { DRY, WET, DEEP: LOBSTER_DEEP, YAW: crabSample.YAW }, elevation: sunElevationAt, eco: { elevation: sunElevationAt, nightShare, pivotY: ISLAND_TOP, reefPatches, coastStations, perceive: PERCEIVE } };
+		return { SeaHabitat, seaLifeCensus, SeaLifeMotion, DRAWN, BirdsMotion, plantIsland, plantStands, setGroveLand, CrabsMotion, shoreLandOf, shoreLevels: { DRY, WET, DEEP: LOBSTER_DEEP, YAW: crabSample.YAW }, elevation: sunElevationAt, eco: { elevation: sunElevationAt, nightShare, pivotY: ISLAND_TOP, reefPatches, coastStations, perceive: PERCEIVE } };
 
 	};
 	const run = async ( job ) => {
@@ -154,7 +153,7 @@ if ( ! isMainThread ) {
 			// the groves follow the land, which must be set before what stands on it is planted
 			if ( job.birds || job.crabs ) life.setGroveLand( world.grids.terrain );
 			const plants = job.birds || job.crabs ? life.plantIsland( world ) : null;
-			const stands = job.birds ? life.plantStands( life.plantSites( world ).culms, plants ) : null;
+			const stands = job.birds ? life.plantStands( plants ) : null;
 			const flight = job.birds ? birdRuns( () => {
 
 				const b = new life.BirdsMotion( surfaceHeights( world ), habitat, ( x, z ) => beachShare( world.grids.terrain, x, z ) );

@@ -6,7 +6,7 @@ import {
 import { type Shared, type ExtraPass, gustAt, windBefore, type Wind, vegetationMaterial, type LeafAtlas, receiveScreenAO, receiveScreenShadow, debugFlags } from '../../render/index.ts';
 import type { WorldFields } from './WorldFields.ts';
 import { soilGroveLevel } from '../materials/Soil.ts';
-import { LEAF_TINTS, LEAF_TRANSLUCENCY } from './BambooMaterials.ts';
+import { looseLeaf } from '../things/bamboo/Materials.ts';
 
 // Bamboo leaves the wind takes off the island, simulated in a fixed pool on the GPU.
 //
@@ -59,7 +59,7 @@ import { LEAF_TINTS, LEAF_TRANSLUCENCY } from './BambooMaterials.ts';
 //
 // Drawn with the bamboo crowns' leaf light (vegetation/Material.ts's 'leaf' family: the dithered
 // coverage band, the vegetation tag, translucency, the screen-space AO and shade), from
-// one leaf of the bamboo's own atlas (BambooMaterials.ts `singleLeaf`) tinted per leaf in the
+// one leaf of the bamboo's own atlas (things/bamboo/Materials.ts `looseLeaf`) tinted per leaf in the
 // crowns' colours along their band, a YELLOW share of them in its yellow (a leaf that falls has
 // often turned, and the crowns' greens hardly show against the meadow). It casts no shadow and
 // stays out of the sea's mirror (IslandStages.ts createWorldViews; render/ocean/SeaMirror.ts
@@ -435,17 +435,19 @@ export class FallingLeaves {
 		const looks = look.toAttribute() as unknown as V4;
 		const position = leafCorner( now.xyz, now.w, looks.y, looks.x );
 		const previous = leafCorner( was.xyz, was.w, looks.w, looks.z );
-		// the crowns' colours along their band (BambooMaterials.ts LEAF_TINTS), picked by share
+		// the crowns' colours along their band (things/bamboo/Materials.ts `looseLeaf`), picked by
+		// share
 		const pick = ( state.toAttribute() as unknown as V4 ).z;
-		let colour: V3 = vec3( ...LEAF_TINTS[ LEAF_TINTS.length - 1 ].tint );
+		const { tints, translucency } = looseLeaf, yellow = tints[ tints.length - 1 ].tint;
+		let colour: V3 = vec3( ...yellow );
 		let end = 1;
-		for ( let k = LEAF_TINTS.length - 2; k >= 0; k -- ) {
+		for ( let k = tints.length - 2; k >= 0; k -- ) {
 
-			end -= LEAF_TINTS[ k + 1 ].share;
-			colour = select( pick.lessThan( end ), vec3( ...LEAF_TINTS[ k ].tint ), colour );
+			end -= tints[ k + 1 ].share;
+			colour = select( pick.lessThan( end ), vec3( ...tints[ k ].tint ), colour );
 
 		}
-		colour = select( fract( pick.mul( 97 ) ).lessThan( YELLOW ), vec3( ...LEAF_TINTS[ LEAF_TINTS.length - 1 ].tint ), colour );
+		colour = select( fract( pick.mul( 97 ) ).lessThan( YELLOW ), vec3( ...yellow ), colour );
 		const leafTint = varying( colour, 'vFallingLeafTint' );
 		const material = vegetationMaterial( shared, {
 			family: 'leaf', name: 'falling leaves', roughness: 0.75,
@@ -461,7 +463,7 @@ export class FallingLeaves {
 				normalLocal.assign( vec3( sin( tilt ).mul( sin( angle ) ), cos( tilt ), sin( tilt ).mul( cos( angle ) ) ) );
 
 			},
-			light: { scale: float( 1 ), translucency: LEAF_TRANSLUCENCY },
+			light: { scale: float( 1 ), translucency },
 		} );
 		receiveScreenAO( material );
 		receiveScreenShadow( material );

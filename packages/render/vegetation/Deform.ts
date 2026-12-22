@@ -40,12 +40,12 @@ export const CROWN_DRAG = { c: 1.57, v: - 0.816 } as const;
  * lambda ) under the load lambda, the drag on the crown over the culm's stiffness, lambda =
  * F0 H^2 / EI0 (F0 the drag before the crown tilts, H the height, EI0 the flexural rigidity at the
  * foot). The bamboo's culm bent as an elastica (a hollow tube tapering as its mesh does,
- * Bamboo.ts `radiusAt`, loaded at 0.775 of its height by a crown whose area falls as the cosine of
- * its tilt there) leans its tip, seen from its foot, by a function of lambda alone; `most` and
+ * bamboo/Draw.ts `radiusAt`, loaded at 0.775 of its height by a crown whose area falls as the cosine
+ * of its tilt there) leans its tip, seen from its foot, by a function of lambda alone; `most` and
  * `half` are its least-squares fit for lambda up to 5 (a lean of 38 degrees), within 0.45 degrees
  * of it there and 3 degrees at lambda 50 (the fitted `most`, 60 degrees, is the curve's, not a
  * lean the culm reaches: the elastica creeps on toward 90 degrees). The crown's tilt saturates the
- * lean, so the load needs no clamp: the grown culm (Bamboo.ts `culmLoad`) leans 2.7, 7.4, 13.4 and
+ * lean, so the load needs no clamp: the grown culm (bamboo/Draw.ts `culmLoad`) leans 2.7, 7.4, 13.4 and
  * 19.8 degrees in the four levels' mean winds, the elastica 2.4, 6.9, 13.3 and 20.0. `swing`, the
  * swing's amplitude in the wind a plant feels, A sqrt( U ) with U the level's mean wind (both over
  * fair's mean wind: Wind.ts `plantWind`), on a phase of each plant's own; `lag` (f_h), how far the
@@ -89,8 +89,8 @@ export function meanLean( u: number, load: number, kind: Pick<PlantWind, 'drag'>
 /** A plant's main bend: the whole plant turns from its root about the level axis square to the
  * wind, by alpha = give theta( lambda ), theta( lambda ) = theta_max lambda / ( lambda + L_h )
  * (PLANT_BEND `most`, `half`), the load lambda = lambda_0 u^n: lambda_0 the plant's load in fair's
- * mean wind (`load`: its height, crown and stiffness, Bamboo.ts, Yunpeng.ts), n its kind's `drag`,
- * u = u_w + A sqrt( U ) s the wind it feels over fair's: u_w the gusted wind at its root (Wind.ts
+ * mean wind (`load`: its height, crown and stiffness, bamboo/Draw.ts, Yunpeng.ts), n its kind's
+ * `drag`, u = u_w + A sqrt( U ) s the wind it feels over fair's: u_w the gusted wind at its root (Wind.ts
  * `plantWind`), U the mean's (`breeze`), A `swing`. The swing rides on the wind, so it narrows as
  * the bend saturates, as a stiffening stalk's does. `give` is the vertex's ( 1 - stiffness ) eta^2,
  * eta its share of the plant's height ( 0 at the root, 1 at the top), so the plant arcs over from
