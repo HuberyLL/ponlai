@@ -37,10 +37,8 @@ import { keyed, type DayKeys } from '../post/DayKeys.ts';
 // read as cyan as its sky-lit side. It takes the key and the local lights, not the ambient, and the
 // metering leaves it out, so it moves no exposure.
 //
-// Read once a frame into uniforms (main.ts), so it is a function of the clock and the weather alone
-// and a paused frame repeats. Tunable on debug pages (debug/Tune.ts):
-// `lighting.vegetation.leaf.through@golden`, `@low`, `@high`, `@cloudy`, `@night`, and `back` alike;
-// `lighting.vegetation.leaf.tint.r`, `g`, `b`; `lighting.vegetation.leaf.warm.r`, `g`, `b`.
+// Read once a frame into uniforms (FrameStages.ts), so it is a function of the clock and the
+// weather alone and a paused frame repeats.
 const LEAF_LIGHT: DayKeys<{ through: number; back: number }> = tuneKeys( 'lighting.vegetation.leaf', {
 	day: [
 		{ at: 3, name: 'golden', values: { through: 0, back: 0.8 } },
@@ -59,15 +57,11 @@ const WARM = tuneObject( { r: 1.25, g: 1, b: 0.7 }, { r: 'lighting.vegetation.le
 	r: { min: 0.5, max: 1.5 }, g: { min: 0.5, max: 1.5 }, b: { min: 0.2, max: 1.5 },
 } );
 
-/** What a translucent leaf's key light is multiplied by (`WARM`). */
 export const leafWarm = uniform( new THREE.Vector3( 1, 1, 1 ) );
 
-/** The share of the key a shaded leaf takes through the leaves over it (`LEAF_LIGHT`). */
 export const leafThrough = uniform( 0 );
-/** The share of the key on a leaf's far face that comes through it (`LEAF_LIGHT`). */
 export const leafBack = uniform( 0 );
 
-/** What a leaf's ambient diffuse is multiplied by (`TINT`); white under a clear or fair sky. */
 export const leafTint = uniform( new THREE.Vector3( 1, 1, 1 ) );
 
 const keys = { through: 0, back: 0 };

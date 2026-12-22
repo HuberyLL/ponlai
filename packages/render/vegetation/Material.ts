@@ -14,9 +14,7 @@ import { tuneApply, tuneUniform } from '../debug/Tune.ts';
 
 // The vegetation's material factory: every plant kind's surface built by one sequence.
 //
-// The vegetation's material factory: every plant kind's surface is built here by one sequence of
-// calls, the one each kind used to write by hand, in the same order, so the node graphs (and the
-// shaders, the pipelines and the image) are the ones the kinds built before:
+// Every plant kind's surface is built here by one sequence of calls:
 //   the surface (a leaf's map, alpha map and cut-out, or a plain double-sided surface)
 //   -> the vegetation tag (`markVegetation`: leaves and blades, the depth prepass and the shadow
 //      filter read it) -> the mapped leaf's coverage band (`useLeafCoverage`; a cut-out leaf takes
@@ -48,11 +46,10 @@ type V3 = THREE.Node<'vec3'>;
 /** A leaf's specular reflectance, the sky's reflection and the key's glint alike: a waxy cuticle's,
  * as the meadow's blades take (Grass.ts SURFACE.f0). Under three's default 0.04 the rough leaf's
  * broad lobe outweighed its diffuse in blue, 2.1 times on a crown's lit half at noon and 2.9 on its
- * dark half, where the albedo holds almost no blue: a pale mint sheen. At 0.02 the sheen still
- * gave a sunlit leaf 12 to 20 % of its light, whitish and bluer than the diffuse, so a sunlit crown
- * read pale cyan; 0.008, near the blades', leaves a faint sheen and the leaf's own colour. On the family, so
- * the crowns and the falling leaves take it alike, and any tree to come. Tunable on debug pages
- * (debug/Tune.ts: `vegetation.leaf.f0`). */
+ * dark half, where the albedo holds almost no blue: a pale mint sheen. At 0.02 the sheen still gave
+ * a sunlit leaf 12 to 20 % of its light, whitish and bluer than the diffuse, so a sunlit crown read
+ * pale cyan; 0.008, near the blades', leaves a faint sheen and the leaf's own colour. On the
+ * family, so the crowns and the falling leaves take it alike, and any tree to come. */
 const LEAF_F0 = /*@__PURE__*/ tuneUniform( 'vegetation.leaf.f0', 0.008, { min: 0.004, max: 0.04 } );
 
 /** A surface's specular reflectance F0, for the sky's reflection and the key's glint alike. F0
@@ -69,29 +66,25 @@ export function useSpecular( material: THREE.MeshStandardNodeMaterial, f0: F ): 
 
 }
 
-/** Light through a thin surface, beside the usual diffuse term (view space; VegetationLighting). */
 export type Transmission = ( L: V3, V: V3, N: V3 ) => F | V3;
 
-/** The light through a thin surface (`vegetationTransmission`): the strength of the key's back
- * light rises over `edge` either side of the terminator (a smoothstep, Hermite, in -N.L) to the
- * clamped cosine on the far face, so a curved blade, its normal turning ten degrees or so across
- * it, lights whole as the key comes behind it rather than in strips along its folds; and past half
+/** The light through a thin surface (`vegetationTransmission`): the strength of the key's back light
+ * rises over `edge` either side of the terminator (a smoothstep, Hermite, in -N.L) to the clamped
+ * cosine on the far face, so a curved blade, its normal turning ten degrees or so across it, lights
+ * whole as the key comes behind it rather than in strips along its folds; and past half
  * translucency the light goes forward, into a view toward the key, by Schlick's phase function
  * (Blasi, Le Saëc and Schlick 1993) ( 1 - kappa^2 ) / ( 4 pi ( 1 - kappa cos )^2 ), which
- * integrates to 1 over the sphere, times 4 pi so it is 1 where it scatters evenly. Both tunable
- * (`lighting.vegetation.edge`, `.kappa`): the shader reads uniforms of the terms worked out here,
- * the numbers it read as constants at the defaults. */
+ * integrates to 1 over the sphere, times 4 pi so it is 1 where it scatters evenly. */
 export const TRANSMISSION = { edge: 0.2, kappa: 0.971 };
 
-// (passed to the shader function as arguments: a laid-out function that read them itself would be
-// emitted once, with the first material's uniform names, for every material that calls it)
+// (passed to the shader function as arguments: three-behaviour.md, Shader functions)
 const transmissionTerms = { edgeLow: uniform( 0 ), edgeHigh: uniform( 0 ), negKappa: uniform( 0 ), phaseScale: uniform( 0 ) };
 tuneApply( 'lighting.vegetation.edge', TRANSMISSION.edge, { min: 0.05, max: 0.5 }, ( e ) => { transmissionTerms.edgeLow.value = - e; transmissionTerms.edgeHigh.value = e; } );
 tuneApply( 'lighting.vegetation.kappa', TRANSMISSION.kappa, { min: 0.5, max: 0.99 }, ( k ) => { transmissionTerms.negKappa.value = - k; transmissionTerms.phaseScale.value = 1 - k * k; } );
 
-/** The light through a thin surface of translucency t, by the cosines N.L and dot( L, -V ):
- * t of the diffuse, from behind the face (the smooth back light), times
- * mix( 1, the phase, saturate( 2 t - 1 ) ). One shader function for every kind. */
+/** The light through a thin surface of translucency t, by the cosines N.L and dot( L, -V ): t of the
+ * diffuse, from behind the face (the smooth back light), times mix( 1, the phase,
+ * saturate( 2 t - 1 ) ). */
 const vegetationTransmission = /*@__PURE__*/ Fn( ( [ t, NL, forward, edgeLow, edgeHigh, negKappa, phaseScale ]: [ F, F, F, F, F, F, F ] ) => {
 
 	const x = NL.negate();
@@ -105,8 +98,6 @@ const vegetationTransmission = /*@__PURE__*/ Fn( ( [ t, NL, forward, edgeLow, ed
 	{ name: 'edgeLow', type: 'float' }, { name: 'edgeHigh', type: 'float' }, { name: 'negKappa', type: 'float' }, { name: 'phaseScale', type: 'float' },
 ] } );
 
-/** Light through a thin surface of translucency `t` (VegetationLighting's): see
- * `vegetationTransmission`. */
 export function transmission( t: F | number ): ( L: V3, V: V3, N: V3 ) => F {
 
 	return ( L, V, N ) => vegetationTransmission( typeof t === 'number' ? float( t ) : t, dot( N, L ), dot( L, V.negate() ), transmissionTerms.edgeLow, transmissionTerms.edgeHigh, transmissionTerms.negKappa, transmissionTerms.phaseScale );
@@ -143,9 +134,8 @@ export function useVegetationMotion( material: THREE.NodeMaterial, wind: WindUni
 }
 
 export interface VegetationMotion {
-	/** The rest pose, in the space of the material's position (world space here). */
+	/** World space. */
 	rest: V3;
-	/** The swayed pose as a function of the wind's state. */
 	displacement: WindDisplacement;
 	/** Per vertex, 0 keeps the vertex out of the sun's map (VegetationShadow.ts). */
 	castMask?: F;
@@ -178,7 +168,6 @@ export interface VegetationLight {
 export interface VegetationOptions extends VegetationMotion {
 	family: 'leaf' | 'blade' | 'sod';
 	name?: string;
-	/** The dry surface's roughness. */
 	roughness: number;
 	/** A plain or cut-out surface's vertex colours (a leaf with a map always takes them). */
 	vertexColors?: boolean;
@@ -202,7 +191,6 @@ export interface VegetationOptions extends VegetationMotion {
 	light: VegetationLight | ( ( rest: V3 ) => VegetationLight );
 }
 
-/** A plant kind's material, built by the factory's one sequence of calls (see the header). */
 export function vegetationMaterial( shared: Shared, options: VegetationOptions ): THREE.MeshStandardNodeMaterial {
 
 	const { leaf } = options;

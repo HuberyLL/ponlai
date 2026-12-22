@@ -20,18 +20,17 @@ type V3 = THREE.Node<'vec3'>;
 // decimetres anyway. A masked vertex collapses to the origin, so its triangles have no area;
 // keep the mask the same on all three corners (one flag per part), or the triangle stretches.
 //
-// Motion vectors (the temporal modes, packages/render/post/Motion.ts): `previousPosition` is where the
-// animated vertex was in the previous rendered frame, in the same space (the wind's sway evaluated
-// with `shared.wind.previous`, `previousSway`). The shaded draw assigns it to three's
+// Motion vectors (the temporal modes, packages/render/post/Motion.ts): `previousPosition` is where
+// the animated vertex was in the previous rendered frame, in the same space (the wind's sway
+// evaluated with `shared.wind.previous`, `previousSway`). The shaded draw assigns it to three's
 // `positionPrevious` in its position stage, after the rest inputs are read and before three moves
 // `positionLocal` to the swayed pose, and writes its velocity as class vegetation. Only the
-// material itself does: the vegetation prepass's depth copies share this position node but write
-// no motion (VegetationPrepass.ts), the shadow passes write no velocity, and a draw without a
-// velocity target needs no previous data, so none of them evaluates the sway twice. Without the
-// temporal modes nothing is built for it (aa=off's shaders are unchanged).
-// `flags.mv.wind = false` (WindMotion.ts sets `userData.windMotion = false`) builds the material
-// with the current pose as the previous one: no wind motion and no second sway, the A/B of its
-// cost and the MV-UNIT check's "source off".
+// material itself does: the vegetation prepass's depth copies share this position node but write no
+// motion (VegetationPrepass.ts), the shadow passes write no velocity, and a draw without a velocity
+// target needs no previous data, so none of them evaluates the sway twice. Without the temporal
+// modes nothing is built for it. `flags.mv.wind = false` (WindMotion.ts sets `userData.windMotion =
+// false`) builds the material with the current pose as the previous one: no wind motion and no
+// second sway, the A/B of its cost and the MV-UNIT check's "source off".
 //
 // The pose is a switch: each caster's shadow position, and the position each receiver looks its
 // shadow up at, take the swayed pose while `shadowWindOn` is 1, which SunShadow.ts sets every frame
@@ -99,7 +98,7 @@ export function useRestPoseShadows( material: THREE.NodeMaterial, restPosition: 
 
 /** Under the temporal modes, the material's registered wind displacement (`setWindDisplacement`)
  * evaluated with the previous rendered frame's wind: the `previousPosition` of
- * `useRestPoseShadows`. Undefined otherwise, or for a material without one (the old sway). */
+ * `useRestPoseShadows`. Undefined otherwise, or for a material without one. */
 export function previousSway( material: THREE.Material, wind: WindUniforms ): V3 | undefined {
 
 	const displacement = windDisplacement( material );

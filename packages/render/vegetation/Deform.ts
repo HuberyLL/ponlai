@@ -4,21 +4,20 @@ import { flutterWave, plantWave, plantWind, rootHash, windField, type WindState 
 
 // How the vegetation moves: the main bend, branch and spray bends, and the leaves' flutter.
 //
-// How the vegetation moves: the plants' main bend (`mainBend`: the yunpeng's stalks, the bamboo's
-// culms and leaves), a branch's own bend after it (`branchBend`: the bamboo's branches and the
-// cards on them), a sub-branch's after that (`sprayBend`: the bamboo's sprays) and their leaves'
-// flutter (`leafFlutter`), in layers: a main bend of the whole plant with detail bends added on
-// top of it (the layering Sousa describes in "Vegetation Procedural Animation and Shading in
-// Crysis", GPU Gems 3, ch. 16). Each kind's wind numbers are constants beside its material; the
-// bends' and the flutter's shared ones are here (PLANT_BEND, BRANCH_BEND, SPRAY_BEND,
-// LEAF_FLUTTER, CROWN_DRAG). A plant's main bend follows the drag of the wind on it, as a
-// cantilever's under its crown's load (PLANT_BEND), saturating as the crown tilts out of the wind,
-// and swings at its kind's rate on the plants' travel, each plant on a phase and a band of the rate
-// of its own (Wind.ts `plantWave`): a stronger wind bends a plant further, widens its swing and
-// quickens it, as it quickens the grass's. A limb feels the part of the wind square to it, on the
-// wind's strength at the root (Wind.ts `plantLoad`), and its bend saturates with that load. The
-// meadow's blades move in Grass.ts (`bladeVertex`), on the same wind field and clock. Each function
-// returns nodes.
+// The plants' main bend (`mainBend`: the yunpeng's stalks, the bamboo's culms and leaves), a
+// branch's own bend after it (`branchBend`: the bamboo's branches and the cards on them), a
+// sub-branch's after that (`sprayBend`: the bamboo's sprays) and their leaves' flutter
+// (`leafFlutter`), in layers: a main bend of the whole plant with detail bends added on top of it
+// (the layering Sousa describes in "Vegetation Procedural Animation and Shading in Crysis", GPU
+// Gems 3, ch. 16). Each kind's wind numbers are constants beside its material; the bends' and the
+// flutter's shared ones are here (PLANT_BEND, BRANCH_BEND, SPRAY_BEND, LEAF_FLUTTER, CROWN_DRAG). A
+// plant's main bend follows the drag of the wind on it, as a cantilever's under its crown's load
+// (PLANT_BEND), saturating as the crown tilts out of the wind, and swings at its kind's rate on the
+// plants' travel, each plant on a phase and a band of the rate of its own (Wind.ts `plantWave`): a
+// stronger wind bends a plant further, widens its swing and quickens it, as it quickens the
+// grass's. A limb feels the part of the wind square to it, on the wind's strength at the root
+// (Wind.ts `plantLoad`), and its bend saturates with that load. The meadow's blades move in
+// Grass.ts (`bladeVertex`), on the same wind field and clock.
 
 const TAU = Math.PI * 2;
 

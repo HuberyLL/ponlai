@@ -8,18 +8,18 @@ import { hasGpuFeature } from '../three/Backend.ts';
 
 // GPU-driven culling for an instanced vegetation kind, in a compute pass before it draws.
 //
-// GPU-driven culling for an instanced vegetation kind (today the plants drawn as instances of a few
-// prototypes, PlantInstances.ts: the bamboo; the meadow generates its blades per view instead and
-// takes only `unjitteredPadded` from here). Every record of every batch lives in one set of storage
-// buffers: the kind's payload (`CullPayload`: its buffers and what it writes into a slot; a plant's
-// place, form and level band) and the cull's own (a bounding sphere the kind gives, the visible
-// list, the bands). Before the view camera draws the kind, a compute pass tests each record's sphere against
+// It serves an instanced vegetation kind (today the plants drawn as instances of a few prototypes,
+// PlantInstances.ts: the bamboo; the meadow generates its blades per view instead and takes only
+// `unjitteredPadded` from here). Every record of every batch lives in one set of storage buffers:
+// the kind's payload (`CullPayload`: its buffers and what it writes into a slot; a plant's place,
+// form and level band) and the cull's own (a bounding sphere the kind gives, the visible list, the
+// bands). Before the view camera draws the kind, a compute pass tests each record's sphere against
 // the view frustum (and, where the kind folds records away by distance, `CullPayload.fold`, drops
 // those the vertex stage would collapse to a point anyway), and writes the indices of the records
-// that pass, in their original order, plus each batch's indirect draw arguments. The draw then
-// runs the vertex stage only for those records. The compaction is a scan, not an atomic append:
-// the surviving records keep the order every record drew in before, so depth ties and the
-// coverage result are those of the full draw, and a paused frame is bit-identical.
+// that pass, in their original order, plus each batch's indirect draw arguments. The draw then runs
+// the vertex stage only for those records. The compaction is a scan, not an atomic append: the
+// surviving records keep the order every record drew in before, so depth ties and the coverage
+// result are those of the full draw, and a paused frame is bit-identical.
 //
 // A caller that culls several kinds before one view draws takes their kernels (`pending`) and
 // dispatches them together, one compute pass for all (PlantInstances.ts `cullListed`).
@@ -72,12 +72,12 @@ import { hasGpuFeature } from '../three/Backend.ts';
 //   batch stays one render object and its depth copy draws the same bands.
 // - A band's cap never cuts a part its records keep any of: a record goes into the band of the
 //   least cap at or above its count (less 0.001, a hair against the vertex stage's rounding), and
-//   the first band, which also takes any record over its cap (the meadow without its LOD, the default), draws the
-//   batch's index count of the view (`CullRange.indexCount`, its nearest record's parts). The image
-//   is the one-draw image but for the split (docs/reference/three-behaviour.md, Split draws).
-//   `flags.grassCull = false` draws every tuft through the same storage path, and
-//   `flags.grassBands = false` puts every visible tuft in its batch's first band (the one draw of
-//   before), for A/Bs.
+//   the first band, which also takes any record over its cap (the meadow without its LOD, the
+//   default), draws the batch's index count of the view (`CullRange.indexCount`, its nearest
+//   record's parts). The image is the one-draw image but for the split
+//   (docs/reference/three-behaviour.md, Split draws). `flags.grassCull = false` draws every tuft
+//   through the same storage path, and `flags.grassBands = false` puts every visible tuft in its
+//   batch's first band, for A/Bs.
 // - A batch's padding to whole workgroups repeats its first record's transform in the payload's
 //   `matrices` buffer, where it has one: never drawn (its sphere is never visible), but three's InstancedMesh box
 //   reads the matrices from slot 0 up to a batch's count, and a zero matrix there divides by a zero
@@ -177,7 +177,6 @@ export interface CullPool {
  * index), `bands` (each slot's band) and `counts` (a workgroup's band counts). */
 export type CullBuffers = Record<string, THREE.StorageBufferAttribute>;
 
-/** The pool's arrays for `batches`. */
 function poolArrays<R>( payload: CullPayload<R>, batches: CullBatchInput<R>[] ): CullPool {
 
 	const ranges: CullPool[ 'ranges' ] = [];
@@ -207,7 +206,6 @@ function poolArrays<R>( payload: CullPayload<R>, batches: CullBatchInput<R>[] ):
 		}
 
 	}
-	// (the rules, above: a batch's padding repeats its first record's transform)
 	const matrices = payload.matrices ? arrays[ payload.matrices ] : null;
 	if ( matrices ) for ( const range of ranges ) for ( let i = range.start + range.count; i < range.groupEnd * GROUP && range.count > 0; i ++ ) matrices.copyWithin( i * 16, range.start * 16, range.start * 16 + 16 );
 	return { slots: n, groups, ranges, arrays, spheres };
@@ -290,7 +288,6 @@ export class VegetationCull<R> {
 	private readonly lastKey: Float64Array;
 	// whether the device's draws honour a first instance has been read (the first update)
 	private featuresRead = false;
-	// every storage node over the pool's buffers, by buffer, type and access
 	private readonly nodes = new Map<string, AnyStorage>();
 	// the batches' bounds, as the kernels read them
 	private readonly bounds: { start: THREE.UniformNode<'uint', number>; groupStart: THREE.UniformNode<'uint', number>; groupEnd: THREE.UniformNode<'uint', number> }[];
@@ -339,9 +336,8 @@ export class VegetationCull<R> {
 
 	}
 
-	/** Writes list `list` of batch `batch` (see the header, Views): its instances in order, each the
-	 * place in the batch of the record it draws. Only these slots are uploaded: the rest of the
-	 * buffer is the GPU's. */
+	/** Writes list `list` of batch `batch`: its instances in order, each the place in the batch of
+	 * the record it draws. Only these slots are uploaded: the rest of the buffer is the GPU's. */
 	writeList( list: number, batch: number, places: readonly number[] ): void {
 
 		const visible = this.buffer( 'visible' ), array = visible.array as Uint32Array, { start } = this.ranges[ batch ];
@@ -367,14 +363,12 @@ export class VegetationCull<R> {
 
 	}
 
-	/** The pool's buffer `name` (the kind's, or the cull's own). */
 	buffer( name: string ): THREE.StorageBufferAttribute {
 
 		return this.buffers[ name ];
 
 	}
 
-	/** A storage node over one of the pool's buffers (one per buffer, type and access). */
 	node<T extends StorageType>( buffer: string, type: T, readOnly = false ): Storage<T> {
 
 		const key = `${ buffer } ${ type } ${ readOnly }`;
@@ -421,7 +415,6 @@ export class VegetationCull<R> {
 		const counts = this.node( 'counts', 'uint' );
 		const args = storage( this.indirect, 'uint', this.indirect.count );
 		const { planes, cameraPosition, far, bounds } = this, fold = this.payload.fold;
-		// the bands drawn: every batch's, or its first alone (`update`)
 		const caps = this.bands;
 		const K = Math.max( ...caps.map( ( c ) => c.length ) );
 		type Bound = typeof bounds[ number ];

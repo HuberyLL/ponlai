@@ -3,17 +3,15 @@ import { filterSurface } from '../materials/TextureFiltering.ts';
 
 // The folded leaf: a colour map and an alpha map drawn from one silhouette.
 //
-// The folded leaf every leafy plant shares: a colour map and an alpha map drawn from one silhouette, the alpha map's
-// mips built on the CPU to keep the leaf's coverage at the cutoff (`LEAF_ALPHA_TEST`). Shadow passes
-// keep `alphaTest` and `alphaMap` but not `map`, so alpha-tested foliage sets both: the leaf `map` is
-// opaque and the silhouette lives in `alphaMap` alone (box-filtered mips would fill the card). Alpha
-// to coverage turns alpha short of cutoff + `fwidth` into partial coverage, so leaf interiors stay at
-// 1 rather than scaled down.
-// The folded leaf is kept for the plant kinds to come; no kind uses it today (the leafy plants it
-// was drawn for, the rim bushes, the rim's hanging trails and the plateau's shrubs and small trees,
-// are removed; the material factory's 'leaf' family, vegetation/Material.ts, takes its alpha map by
-// default). Its coverage-preserving mips (`coverageAlphaTexture`) serve any silhouette: the old
-// trees' leaf sprays take them (vegetation/TreeSurfaces.ts LeafPainter).
+// The alpha map's mips are built on the CPU to keep the leaf's coverage at the cutoff
+// (`LEAF_ALPHA_TEST`). Shadow passes keep `alphaTest` and `alphaMap` but not `map`, so alpha-tested
+// foliage sets both: the leaf `map` is opaque and the silhouette lives in `alphaMap` alone
+// (box-filtered mips would fill the card). Alpha to coverage turns alpha short of cutoff + `fwidth`
+// into partial coverage, so leaf interiors stay at 1 rather than scaled down. The folded leaf is
+// kept for the plant kinds to come; no kind uses it today (the material factory's 'leaf' family,
+// vegetation/Material.ts, takes its alpha map by default). Its coverage-preserving mips
+// (`coverageAlphaTexture`) serve any silhouette: the old trees' leaf sprays take them
+// (vegetation/TreeSurfaces.ts LeafPainter).
 
 /** A square canvas of `size` texels to draw a texture on: the vegetation's one use of the
  * page's document (tools/repo/verify-layers.mjs, the browser-globals check), which every texture drawn on a canvas
@@ -26,8 +24,7 @@ export function textureCanvas( size: number ): HTMLCanvasElement {
 
 }
 
-// The leaf as a transparent silhouette; the colour map and the coverage map are both made
-// from it, so they always agree.
+// The colour map and the coverage map are both made from this silhouette, so they always agree.
 function drawLeaf( size: number ): HTMLCanvasElement {
 
 	const c = textureCanvas( size );
@@ -73,11 +70,9 @@ function drawLeaf( size: number ): HTMLCanvasElement {
 
 }
 
-// The leaf's colour, opaque. Its silhouette lives only in leafAlphaTexture, whose mips keep
-// the leaf's coverage: an alpha here would be box-filtered by the GPU and, multiplied into the
-// alpha map, thin distant leaves again. Shadow passes read the alpha map alone, so both passes
-// now cut the same silhouette. The card around the leaf stays black, as the transparent texels
-// were, so the colour mips match the previous ones.
+// The leaf's colour, opaque. Its silhouette lives only in leafAlphaTexture, whose mips keep the
+// leaf's coverage: an alpha here would be box-filtered by the GPU and, multiplied into the alpha
+// map, thin distant leaves.
 export function leafTexture( size = 128 ): THREE.CanvasTexture {
 
 	const c = textureCanvas( size );

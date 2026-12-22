@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 
 // The instance store of an instanced vegetation kind: its per-instance buffers and capacity.
 //
-// The instance store of an instanced vegetation kind: one `InstancePool` per kind, which names the kind's per-instance buffers beside the matrices and
+// One `InstancePool` per kind, which names the kind's per-instance buffers beside the matrices and
 // keeps its capacity, and every write into those buffers goes through it. The kind keeps its
 // geometry, material and placement; the pool keeps the buffers.
 // - Capacity: an instanced mesh's buffers hold a capacity, not the count, so a new set of
@@ -19,8 +19,7 @@ import * as THREE from 'three/webgpu';
 // - Layout: the attributes go on the geometry in the order the pool names them (`instanceColor` is
 //   the mesh's own, set after the mesh is made, as three's setColorAt would), and the writes go in
 //   that order after the matrices.
-// Kept for the plant kinds to come; no kind uses it today (the rim bushes it was written for are
-// removed; the meadow instances itself from the cull's storage buffers, VegetationCull.ts).
+// Kept for the plant kinds to come; no kind uses it today.
 
 /** One per-instance buffer beside the matrices: `key` names its values in the instances, `name` the
  * geometry's attribute (or `instanceColor`, the mesh's colour), `itemSize` its floats per instance. */
@@ -54,7 +53,6 @@ export class InstancePool<K extends string> {
 
 	}
 
-	/** Empty instances of `count`, to fill. */
 	empty( count: number ): Instances<K> {
 
 		const out = { count, matrices: new Float32Array( count * 16 ) } as Instances<K>;
@@ -63,7 +61,6 @@ export class InstancePool<K extends string> {
 
 	}
 
-	/** Puts the pool's per-instance attributes of `capacity` instances on `geometry`. */
 	addAttributes( geometry: THREE.BufferGeometry, capacity: number ): THREE.BufferGeometry {
 
 		for ( const a of this.attributes ) {
@@ -87,7 +84,6 @@ export class InstancePool<K extends string> {
 
 	}
 
-	/** The mesh's buffers `instances` are written into, each with its values. */
 	writes( mesh: THREE.InstancedMesh, instances: Instances<K> ): Write[] {
 
 		const out: Write[] = [ [ mesh.instanceMatrix, instances.matrices ] ];

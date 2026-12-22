@@ -13,67 +13,62 @@ type F = THREE.Node<'float'>;
 
 // The vegetation's lighting: physical lighting plus light through thin leaves and blades.
 //
-// Physical lighting plus light through thin leaves and blades: `extra( L, V, N )` (view space)
-// scales an unshadowed-by-orientation diffuse term added on top of the usual one (a vec3 tints it,
-// as light through a blade turns yellower than the light off it), and `scale` is the occlusion
-// from root to tip (deep inside a bush, down at the roots of a tuft): it dims the ambient terms
-// alone (the ambient lights in the irradiance, the environment's diffuse
+// `extra( L, V, N )` (view space) scales an unshadowed-by-orientation diffuse term added on top of
+// the usual one (a vec3 tints it, as light through a blade turns yellower than the light off it),
+// and `scale` is the occlusion from root to tip (deep inside a bush, down at the roots of a tuft):
+// it dims the ambient terms alone (the ambient lights in the irradiance, the environment's diffuse
 // and specular), not the key, whose darkening down there is its shadows', nor the local lights.
-// `translucency` t (0..1, a number or a node per pixel: the meadow's blades from 0.6 at the root
-// to 0.9 at the tip, world/Grass.ts; the bamboo's leaves 0.5) is how much the surface lets light
+// `translucency` t (0..1, a number or a node per pixel: the meadow's blades from 0.6 at the root to
+// 0.9 at the tip, world/Grass.ts; the bamboo's leaves 0.5) is how much the surface lets light
 // through. A blade (`wrap`) also wraps the key's diffuse round to its far side: three's Lambert
 // term, the clamped cosine, moves by smoothstep( 0, 0.55, t ) (lighting/AmbientSample.ts
 // `translucentWrap`, which the ambient's band weights share) toward the squared half-Lambert
-// ( ( N.L + 1 ) / 2 )^2 scaled by 3/4, under the same Fresnel weight the Lambert takes
-// (1 - lum( F ): lighting/SurfaceLighting.ts), so every blade, down to its least translucent root,
-// wraps whole, and a less translucent kind would ease into the wrap rather than turn at one t.
-// A leaf does not wrap: its t goes only into the light through it. Over the sphere of normals the
-// clamped cosine gathers pi,
-// the squared half-Lambert 4 pi / 3, so the 3/4 keeps the light a surface of every orientation
-// gathers on average: a lit tuft reads as one soft surface with little contrast between its
-// blades, and gains no light for it (a horizontal blade under a low sun even takes a little less).
-// The wrap and the light through to the far side (`extra`) take the key's shading
-// direction (SurfaceLightingModel `shadeDirection`: lifted under a low key, lighting/KeyLift.ts),
-// as the physical direct term does, so a plant's lit side, back light and shadows face one way.
-// Light through to the far side, and for the most translucent forward into a view toward the
-// sun, is the kind's `extra` (vegetation/Material.ts `transmission`). The whole diffuse of one
-// light (the wrapped or plain Lambert under its Fresnel weight, the light through, the thin layer)
-// is `diffuseResponse`, laid-out shader functions the key's direct term and every local light
+// ( ( N.L + 1 ) / 2 )^2 scaled by 3/4, under the same Fresnel weight the Lambert takes (1 - lum( F ):
+// lighting/SurfaceLighting.ts), so every blade, down to its least translucent root, wraps whole,
+// and a less translucent kind would ease into the wrap rather than turn at one t. A leaf does not
+// wrap: its t goes only into the light through it. Over the sphere of normals the clamped cosine
+// gathers pi, the squared half-Lambert 4 pi / 3, so the 3/4 keeps the light a surface of every
+// orientation gathers on average: a lit tuft reads as one soft surface with little contrast between
+// its blades, and gains no light for it (a horizontal blade under a low sun even takes a little
+// less). The wrap and the light through to the far side (`extra`) take the key's shading direction
+// (SurfaceLightingModel `shadeDirection`: lifted under a low key, lighting/KeyLift.ts), as the
+// physical direct term does, so a plant's lit side, back light and shadows face one way. Light
+// through to the far side, and for the most translucent forward into a view toward the sun, is the
+// kind's `extra` (vegetation/Material.ts `transmission`). The whole diffuse of one light (the
+// wrapped or plain Lambert under its Fresnel weight, the light through, the thin layer) is
+// `diffuseResponse`, laid-out shader functions the key's direct term and every local light
 // (lighting/LocalLights.ts, along its own direction, without a shadow) call alike, so a clump's
-// light wraps round the blades and glows through the leaves on its far side as the key does.
-// A leaf (the leaf family, translucent) is also a thin layer (`THIN_LAYER`): single scattering in
-// a layer (Hanrahan and Krueger, *Reflection from Layered Surfaces due to Subsurface Scattering*,
-// SIGGRAPH 1993), on the face toward the viewer, by the light's wrapped cosine and the view's
-// against the geometric normal, round the half vector in a lobe (flat by default), times a gain:
-// it takes the Lambert's place by smoothstep( 0, 0.5, t ) (`THIN_SHARE`), not added to it (a leaf
-// of t 0.5, the bamboo's, or more is all layer), so a sunlit leaf sends back about two thirds of what a
-// Lambertian surface of its albedo would (`THIN_LAYER`, its gain). `extra` is a blade's: a
-// leaf's light through it is one term on the same share, the light on its far face by its cosine
-// times a share keyed by the sun and the weather (vegetation/LeafLight.ts `back`, 0 by night and
-// under a closed sky), so a leaf lit from behind glows on the same albedo and a crown has no black
-// side toward the sun; and under the ambient light its ambient diffuse is
-// mix( E( n ), E_HK, t ): the plain irradiance at its normal, unweighted, blended toward the
-// layer's, E_HK = E01( 3/4 n ) G k_sky F( mu_v ) (lighting/AmbientSample.ts `thin`: the constant
-// and the linear band at three quarters of the geometric normal; F the layer's response under a
-// uniform sky), so the more a leaf lets through, the less its ambient follows its facing; under
-// the occlusion and `scale` as before. (The half-Lambert's shape: Mitchell, *Shading in Valve's
-// Source Engine*, SIGGRAPH 2006, slide 25. A translucency kept energy-conserving beside the
-// Lambertian diffuse: Jasmin Patry, *Samurai Shading in Ghost of Tsushima*, SIGGRAPH 2020 Physically
-// Based Shading course, p. 9.)
-// The lighting layer's debug views apply, as for every model built on SurfaceLightingModel (lighting/SurfaceLighting.ts); the ambient diffuse
-// is the ambient volume's, at degree 2 by default (`ambient`, lighting/AmbientSample.ts, as the
-// island's other receivers). A blade reads it weighted by the same t (`translucency` there),
-// unless its receiver names a t of its own: its ambient flattens and brightens as it lets light
-// through. A leaf's ambient is not weighted: its translucency goes into the thin layer's blend
-// alone. The metering illuminance (lighting/MeterLight.ts) takes each light by the cosine the
-// diffuse takes (the wrapped Lambert and the light through, or a leaf's blend of the Lambert and
-// its thin layer) and the ambient by the
-// thin layer's blend and `scale`, as the colour does. A blade's ambient diffuse takes the sward's
-// tint under a closed sky (materials/SwardTint.ts) and a leaf's the leaves' (vegetation/LeafLight.ts
-// `leafTint`), both of which the metering leaves out.
+// light wraps round the blades and glows through the leaves on its far side as the key does. A leaf
+// (the leaf family, translucent) is also a thin layer (`THIN_LAYER`): single scattering in a layer
+// (Hanrahan and Krueger, *Reflection from Layered Surfaces due to Subsurface Scattering*, SIGGRAPH
+// 1993), on the face toward the viewer, by the light's wrapped cosine and the view's against the
+// geometric normal, round the half vector in a lobe (flat by default), times a gain: it takes the
+// Lambert's place by smoothstep( 0, 0.5, t ) (`THIN_SHARE`), not added to it (a leaf of t 0.5, the
+// bamboo's, or more is all layer), so a sunlit leaf sends back about two thirds of what a
+// Lambertian surface of its albedo would (`THIN_LAYER`, its gain). `extra` is a blade's: a leaf's
+// light through it is one term on the same share, the light on its far face by its cosine times a
+// share keyed by the sun and the weather (vegetation/LeafLight.ts `back`, 0 by night and under a
+// closed sky), so a leaf lit from behind glows on the same albedo and a crown has no black side
+// toward the sun; and under the ambient light its ambient diffuse is mix( E( n ), E_HK, t ): the
+// plain irradiance at its normal, unweighted, blended toward the layer's, E_HK = E01( 3/4 n ) G
+// k_sky F( mu_v ) (lighting/AmbientSample.ts `thin`: the constant and the linear band at three
+// quarters of the geometric normal; F the layer's response under a uniform sky), so the more a leaf
+// lets through, the less its ambient follows its facing; under the occlusion and `scale` as before.
+// (The half-Lambert's shape: Mitchell, *Shading in Valve's Source Engine*, SIGGRAPH 2006, slide 25.
+// A translucency kept energy-conserving beside the Lambertian diffuse: Jasmin Patry, *Samurai
+// Shading in Ghost of Tsushima*, SIGGRAPH 2020 Physically Based Shading course, p. 9.) The lighting
+// layer's debug views apply, as for every model built on SurfaceLightingModel
+// (lighting/SurfaceLighting.ts); the ambient diffuse is the ambient volume's, at degree 2 by
+// default (`ambient`, lighting/AmbientSample.ts, as the island's other receivers). A blade reads it
+// weighted by the same t (`translucency` there), unless its receiver names a t of its own: its
+// ambient flattens and brightens as it lets light through. A leaf's ambient is not weighted: its
+// translucency goes into the thin layer's blend alone. The metering illuminance
+// (lighting/MeterLight.ts) takes each light by the cosine the diffuse takes (the wrapped Lambert
+// and the light through, or a leaf's blend of the Lambert and its thin layer) and the ambient by
+// the thin layer's blend and `scale`, as the colour does. A blade's ambient diffuse takes the
+// sward's tint under a closed sky (materials/SwardTint.ts) and a leaf's the leaves'
+// (vegetation/LeafLight.ts `leafTint`), both of which the metering leaves out.
 
-/** The squared half-Lambert's scale that gives it the clamped cosine's integral over the sphere
- * (pi against 4 pi / 3). */
 const WRAP_NORMALISATION = 3 / 4;
 
 /** The translucency at which a leaf is all thin layer (`diffuseResponse`): the least a leaf kind
@@ -102,21 +97,20 @@ const wrappedDiffuseFresnel = /*@__PURE__*/ Fn( ( [ N, V, L, t, f0, f90 ]: [ V3,
  * not cut off at zero), its lobe's roughness (`lobe`, a below), the ambient's own gain (`sky`), the
  * floor of the view's cosine (`floor`: no blow-up at grazing views). The lobe round the half vector
  * is a very rough microfacet distribution, ( 1 - a ( 1 - c^2 ) )^-2 with c = |H.n|: 1 along the
- * normal, 1 / ( 1 - a )^2 with the half vector in the leaf's plane. All tunable
- * (`lighting.thinLayer.*`).
- * Leaf BRDF models fitted to measured leaves take what is left once the specular sheen off the
- * cuticle is removed as Lambertian: independent of the light's and the view's directions (Bousquet,
- * Lacherade, Jacquemoud and Moya, *Leaf BRDF measurements and model for specular and diffuse
- * components differentiation*, Remote Sensing of Environment, 2005; Wang, Wang, Dorsey, Yang, Guo
- * and Shum, *Real-time rendering of plant leaves*, SIGGRAPH 2005), measured on seven species,
- * fescue grass and corn among them, at incidences of 5, 25, 45 and 65 degrees (Bousquet, Jacquemoud
- * and Moya, *Leaf BRDF and BTDF measurements and model*, ISPMSRS 2005). So `tau`, `gain` and `lobe`
- * are the least-squares fit of gain S lobe to the cosine of incidence, on the relative error, over
- * that geometry (those incidences, views to 75 degrees every 7.5, every 30 degrees round: 484
- * directions). The fit runs to an optically thick layer (its error falls from 0.231 at
- * tau 2 to 0.229 in the thick limit, the gain stays 1.52 to 1.53, rounded here to 1.5, and the lobe
- * goes to 0, its bound, at every tau); tau 2.3 is where the layer is thick, its direct light through it exp( -2 tau ) at
- * most 1 % along the shortest path. The fit's rms relative error is 0.23, and a sunlit leaf's
+ * normal, 1 / ( 1 - a )^2 with the half vector in the leaf's plane. Leaf BRDF models fitted to
+ * measured leaves take what is left once the specular sheen off the cuticle is removed as
+ * Lambertian: independent of the light's and the view's directions (Bousquet, Lacherade, Jacquemoud
+ * and Moya, *Leaf BRDF measurements and model for specular and diffuse components differentiation*,
+ * Remote Sensing of Environment, 2005; Wang, Wang, Dorsey, Yang, Guo and Shum, *Real-time rendering
+ * of plant leaves*, SIGGRAPH 2005), measured on seven species, fescue grass and corn among them, at
+ * incidences of 5, 25, 45 and 65 degrees (Bousquet, Jacquemoud and Moya, *Leaf BRDF and BTDF
+ * measurements and model*, ISPMSRS 2005). So `tau`, `gain` and `lobe` are the least-squares fit of
+ * gain S lobe to the cosine of incidence, on the relative error, over that geometry (those
+ * incidences, views to 75 degrees every 7.5, every 30 degrees round: 484 directions). The fit runs
+ * to an optically thick layer (its error falls from 0.231 at tau 2 to 0.229 in the thick limit, the
+ * gain stays 1.52 to 1.53, rounded here to 1.5, and the lobe goes to 0, its bound, at every tau);
+ * tau 2.3 is where the layer is thick, its direct light through it exp( -2 tau ) at most 1 % along
+ * the shortest path. The fit's rms relative error is 0.23, and a sunlit leaf's
  * directional-hemispherical reflectance is 0.92 to 0.99 of a Lambertian surface's at incidences of
  * 0 to 65 degrees (0.88 at 80). The gain stands at 1, not the fit's 1.5: a sunlit crown at 1.5
  * stood about a third brighter than the meadow beside it and read white on screen, its leaves in a
@@ -190,9 +184,8 @@ function thinLayerFit( tau: number, a: number, wrap: number ): number[] {
 
 }
 
-// (passed to the shader functions as arguments: a laid-out function that read them itself would be
-// emitted once, with the first material's uniform names, for every material that calls it; the
-// wrap's scale held as its reciprocal)
+// (passed to the shader functions as arguments: three-behaviour.md, Shader functions; the wrap's
+// scale held as its reciprocal)
 const thin = {
 	negTau: uniform( - THIN_LAYER.tau ), gain: uniform( THIN_LAYER.gain ), wrap: uniform( THIN_LAYER.wrap ), perWrapScale: uniform( 1 / ( 1 + THIN_LAYER.wrap ) ),
 	lobe: uniform( THIN_LAYER.lobe ), sky: uniform( THIN_LAYER.sky ),
@@ -310,7 +303,6 @@ export class VegetationLighting extends SurfaceLightingModel {
 
 	}
 
-	/** The translucency as a node. */
 	t(): F {
 
 		return typeof this.translucency === 'number' ? float( this.translucency ) : this.translucency;
@@ -338,8 +330,6 @@ export class VegetationLighting extends SurfaceLightingModel {
 		const r = ( this.wrap ? wrappedDiffuseFresnel( N, V, L, this.t(), f0, f90 ) : diffuseFresnel( N, V, L, f0, f90 ) ).toVar();
 		if ( this.thin ) {
 
-			// a leaf: the thin layer in the Lambert's place by smoothstep( 0, THIN_SHARE, t ), and
-			// the light on its far face through it on the same share
 			const n = facingGeometry();
 			const H = L.add( V ).normalize();
 			const NL = dot( N, L ).toVar();

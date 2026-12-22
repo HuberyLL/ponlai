@@ -7,18 +7,16 @@ import type { Shared } from '../shared.ts';
 
 // The default plant: two crossed leaf cards for a plant kind without art of its own.
 //
-// The default plant: what a plant kind without art of its own is drawn with (Registry.ts), so a
-// new kind can be placed, lit, shadowed and measured on the day it is registered. One mesh for
-// all its sites: at each site two upright cards crossed at a right angle, SIZE wide and tall,
-// their foot on the site, with the folded leaf's texture (LeafTexture.ts) on the default
-// vegetation material (Material.ts: the 'leaf' family, so it takes the vegetation's shadow filter,
-// the depth prepass's tag and the leaf's light through). It does not sway: its swayed pose is its
-// rest pose. Every card's normal is up, as a leaf card's shading wants (lit by the sky and the key
-// from above, whichever way the card faces).
+// It lets a new kind be placed, lit, shadowed and measured on the day it is registered
+// (Registry.ts). One mesh for all its sites: at each site two upright cards crossed at a right
+// angle, SIZE wide and tall, their foot on the site, with the folded leaf's texture
+// (LeafTexture.ts) on the default vegetation material (Material.ts: the 'leaf' family, so it takes
+// the vegetation's shadow filter, the depth prepass's tag and the leaf's light through). It does
+// not sway: its swayed pose is its rest pose. Every card's normal is up, as a leaf card's shading
+// wants (lit by the sky and the key from above, whichever way the card faces).
 //
 // Nothing is made as the module loads: a page with no such kind builds no material here.
 
-/** A card's width and height (m). */
 const SIZE = 1;
 
 /** The default plants at `sites` as one mesh, named `name`; `leaf` is the cards' colour and
@@ -30,7 +28,6 @@ export function defaultPlant( shared: Shared, sites: readonly PlantSite[], name 
 	const h = SIZE / 2;
 	for ( const site of sites ) {
 
-		// two cards: along x, along z
 		for ( const [ ax, az ] of [ [ 1, 0 ], [ 0, 1 ] ] ) {
 
 			const base = positions.length / 3;

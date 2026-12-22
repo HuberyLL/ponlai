@@ -26,7 +26,7 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // The pixels each blade and leaf covers stay exactly as without the prepass.
 //
 // debugFlags (A/B in one page with tools/render/profile-frame.mjs --toggle):
-// - vegPrepass = false: the old single alpha-tested pass.
+// - vegPrepass = false: a single alpha-tested pass.
 // - vegPrepassOpaque = false: the shaded draw keeps its alpha test after the prepass. The image is
 //   then the same, but it saves far less.
 // URL options, read at load: vegPrepass=0, vegPrepass=coverage (vegPrepassOpaque = false).
@@ -47,11 +47,11 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // - Keep `material.alphaTest` itself at its value (the shadow passes copy it) and leave it out of
 //   the shaded draw's shader build only.
 // - A new alpha-tested vegetation kind registers with `prepass: true` (vegetation/Registry.ts:
-//   main.ts hands the registered roots to `installVegetationPrepass`). The pairs follow the meshes
-//   under the roots, walked before each render, a new mesh on a
-//   patched material paired with the depth copy's material its neighbours drew with, the copy of a
-//   mesh that left dropped and disposed a few walks later. Anything that finds
-//   vegetation after the first frame reads `userData.vegetation` (this drops the alpha test).
+//   RenderStages.ts hands the registered roots to `installVegetationPrepass`). The pairs follow the
+//   meshes under the roots, walked before each render, a new mesh on a patched material paired with
+//   the depth copy's material its neighbours drew with, the copy of a mesh that left dropped and
+//   disposed a few walks later. Anything that finds vegetation after the first frame reads
+//   `userData.vegetation` (this drops the alpha test).
 // - A depth copy's material is made once per shaded material (the grass's three batches share one),
 //   so its node graph and pipelines are built once.
 
@@ -126,7 +126,6 @@ onSceneDispose( 'vegetation prepass', () => {
 
 } );
 
-// the shaded mesh, its material and its depth copy
 type Pair = { mesh: THREE.Mesh; material: THREE.MeshStandardNodeMaterial; depth: THREE.Mesh };
 
 /** What `installVegetationPrepass` installed (kept on `scene.userData.vegetationPrepass` for the
@@ -134,7 +133,6 @@ type Pair = { mesh: THREE.Mesh; material: THREE.MeshStandardNodeMaterial; depth:
  * depth copies' materials. */
 export interface VegetationPrepassInfo { pairs: number; materials: number; depthMaterials: number }
 
-/** Give every vegetation mesh under `roots` (`markVegetation`) its depth prepass. */
 export function installVegetationPrepass( scene: THREE.Scene, roots: THREE.Object3D[] ): VegetationPrepassInfo {
 
 	const option = settings.get( 'vegPrepass' );

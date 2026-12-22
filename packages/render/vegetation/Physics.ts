@@ -1,12 +1,11 @@
 // The vegetation's shapes under load: a thin elastic strand bent by its own weight.
 //
-// The vegetation's shapes under load: a blade or a stem is a thin elastic strand clamped at its
-// root, bent by its own weight (and, to come, by the wind's pressure) against its stiffness, and
-// held off whatever it lies on. A kind that takes a physical shape would read its numbers and
-// curves here. No module imports this today: the meadow's blades (Grass.ts) are a quadratic
-// Bezier with a random arch (its `BEND`), not a physical shape. The family of free shapes
-// (`drapeTable`) and a shape solved against a wall (`strandShape`, `drape` with a wall) are kept
-// for the hanging kinds to come.
+// A blade or a stem is a thin elastic strand clamped at its root, bent by its own weight (and, to
+// come, by the wind's pressure) against its stiffness, and held off whatever it lies on. A kind
+// that takes a physical shape would read its numbers and curves here. No module imports this today:
+// the meadow's blades (Grass.ts) are a quadratic Bezier with a random arch (its `BEND`), not a
+// physical shape. The family of free shapes (`drapeTable`) and a shape solved against a wall
+// (`strandShape`, `drape` with a wall) are kept for the hanging kinds to come.
 //
 // Model (planar elastica of a cantilever, the large-deflection beam; Jahrmann & Wimmer, "Responsive
 // Real-Time Grass Rendering for General 3D Scenes", 2017, take the same forces for grass):
@@ -31,7 +30,6 @@
 // - Units: SI (m, kg, N, Pa). Shapes come out in units of the strand's length, x along its root's
 //   horizontal direction and y up, from the root.
 
-/** Standard gravity (m/s^2). */
 export const GRAVITY = 9.81;
 
 /** A strand's material and section: Young's modulus E (Pa), density rho (kg/m^3), thickness h0 at

@@ -47,13 +47,11 @@ export interface VegetationKind extends Declarations {
 	rainBake: boolean;
 }
 
-/** A kind as the registry holds it: its root made, its own or the default. */
 export type RegisteredKind = VegetationKind & { root: THREE.Object3D };
 
 export class Vegetation {
 
 	readonly kinds: RegisteredKind[] = [];
-	/** why the registry takes no more kinds, once it is closed */
 	private closed: string | null = null;
 
 	/** `defaultRoot` draws a kind without art of its own (DefaultPlant.ts `defaultPlant`, with the
@@ -97,7 +95,6 @@ export class Vegetation {
 
 	}
 
-	/** The kinds' roots in registry order, those `filter` keeps. */
 	roots( filter: ( kind: RegisteredKind ) => boolean = () => true ): THREE.Object3D[] {
 
 		return this.kinds.filter( filter ).map( ( kind ) => kind.root );

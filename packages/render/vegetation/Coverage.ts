@@ -73,12 +73,11 @@ export function coverageAlphaTest( alpha: F, cutoff: F ): F {
 
 }
 
-/** The leaf material's alpha test is the coverage band (`coverageAlphaTest`), as its
- * `alphaTestNode`: the depth prepass's copy takes it (VegetationPrepass.ts) and the shaded draw
- * leaves it out of its shader there, while the shadow passes copy only the numeric `alphaTest` and
- * keep their plain cut-out. Set explicitly on every leaf material: a leaf without a numeric
- * `alphaTest` (`alphaTest: 'alphaOnly'` in Material.ts) would otherwise have no cut-out at all in
- * its depth copy. */
+/** The coverage band as the material's `alphaTestNode`: the depth prepass's copy takes it
+ * (VegetationPrepass.ts) and the shaded draw leaves it out of its shader there, while the shadow
+ * passes copy only the numeric `alphaTest` and keep their plain cut-out. Set explicitly on every
+ * leaf material: a leaf without a numeric `alphaTest` (`alphaTest: 'alphaOnly'` in Material.ts)
+ * would otherwise have no cut-out at all in its depth copy. */
 export function useLeafCoverage( material: THREE.NodeMaterial, cutoff = LEAF_ALPHA_TEST ): void {
 
 	material.alphaTestNode = coverageAlphaTest( diffuseColor.a, float( cutoff ) );
