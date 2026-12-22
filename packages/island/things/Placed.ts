@@ -15,18 +15,17 @@ import type { Grown, Range } from './Planting.ts';
 import { shrub } from './shrub/Place.ts';
 import { strelitzia } from './strelitzia/Place.ts';
 
-// The island's things as data: what each says of where it stands, and the order they take the ground in.
+// The island's things as data: what each says of where it stands, and the order they take the ground
+// in.
 //
-// A thing is one folder here (`things/palm/`) and its line in two lists: `PLACED` below, for where
-// it stands, and `DRAWN` (things/Drawn.ts), for how it is drawn. Nobody else names it. Whoever needs
-// something of the plants asks every thing for it through `standing`: the outcrops the ground each
-// keeps clear (`room`), the birds what stands over the land (`crown`), the crabs what they live
-// under (`trunk`), the roster what people may take (`resource`), the plant bed its plants (`bed`).
-// So a thing is added or removed without a change to any of them.
+// A thing is one folder here (`things/palm/`) and its line in two lists: `PLACED` below, for where it
+// stands, and `DRAWN` (things/Drawn.ts), for how it is drawn. Nobody else names it: whoever needs
+// something of the plants asks every thing for it through `standing`, so a thing is added or removed
+// without a change to any of them.
 //
-// A thing has to give a name and a room; the rest only where it holds for it. One that stands by
-// itself gives `place`. Several that stand mixed, each keeping clear of the others as they come, are
-// placed by an arrangement (things/arranged/), which names the things it is made of: `ARRANGED`.
+// A thing has to give a name and a room; the rest only where it holds for it. One that stands by itself
+// gives `place`. Several that stand mixed, each keeping clear of the others as they come, are placed by
+// an arrangement (things/arranged/), which names the things it is made of: `ARRANGED`.
 //
 // This half runs in the world's workers and in node, so it holds plain data and imports no three.js,
 // and it is part of the generator: a change here or in a thing's Place.ts generates the island again
@@ -35,14 +34,12 @@ import { strelitzia } from './strelitzia/Place.ts';
 /** Where one of a thing stands: its foot (m), and its scale over its prototype's (1 if not given). A
  * thing adds the numbers it is drawn with. */
 export interface ThingFoot { x: number; y: number; z: number; scale?: number }
-/** The numbers of most things: a foot, its turn, its scale, its prototype and its seed (0..1). */
+/** The numbers of most things; `tint` is its seed (0..1). */
 export interface ThingSite extends ThingFoot { yaw: number; scale: number; prototype: number; tint: number }
 
-/** Every thing's sites, by its name. A land without its plants holds none. */
+/** Every thing's sites, by its name; none on a land without its plants. */
 export type ThingSites = Partial<Record<string, readonly ThingFoot[]>>;
 
-/** What everything is placed on: the land (IslandPlants.ts `PlantGround`) and the steps of one
- * placement. */
 interface Ground extends PlantGround {
 	/** whether ( x, z ) lies on the land's top, `inset` m in from the cliff's edge */
 	onTop( x: number, z: number, inset: number ): boolean;
@@ -50,18 +47,16 @@ interface Ground extends PlantGround {
 	lattice( cell: number, visit: ( i: number, j: number ) => void ): void;
 }
 
-/** What a thing is placed on. */
 export interface ThingGround extends Ground {
 	/** takes the ground at ( x, z ) for one of the thing, by its room; false where something placed
 	 * before it holds it */
 	keep( x: number, z: number ): boolean;
 }
 
-/** What an arrangement is placed on, with everything placed before it. */
+/** What an arrangement is placed on, after every thing. */
 export interface ArrangedGround extends Ground {
-	/** the sites so far, each kind's list growing as it is planted */
+	/** the sites so far, growing as things are planted */
 	sites: ThingSites;
-	/** the crowns the woods are made of (`PlacedThing.canopy`), in the things' order */
 	canopies: readonly Canopy[];
 	/** stands one of `thing` at ( x, z ) with its `own` numbers; false where something holds the ground */
 	plant( thing: AnyThing, x: number, z: number, own: Grown ): boolean;
@@ -71,21 +66,20 @@ export interface ArrangedGround extends Ground {
 /** A crown over the ground: its trunk's place, how far it reaches (m) and the shade's plants under it. */
 export interface Canopy { x: number; z: number; reach: number; under: { count: Range; ring: Range } }
 
-/** Several things placed mixed, in one pass. */
 export type Arrangement<G = ArrangedGround> = ( ground: G ) => void;
 /** What the page's own arrangements are placed on (IslandPlants.ts `plantIsland`). */
 export type PageGround = Omit<ArrangedGround, 'sand' | 'walk'>;
 
 /** A thing's plants on the plant bed (world/PlantBed.ts) and in its stand. */
 export interface ThingBed<S extends ThingFoot> {
-	/** the row it stands in, counted out from the bed's middle, and the width of its slot there (m) */
+	/** `row` counts out from the bed's middle; `width` is that of its slot there (m) */
 	row: 0 | 1 | 2;
 	width: number;
 	/** the room each keeps in the stand (m, a crown's width), planted by the thing's `grow`; none if not
 	 * given */
 	spacing?: number;
-	/** the single at `one`, then the patch about `patch`; `seat` gives a point's foot, `toward` the
-	 * way to the coast, `stream( i, j )` a generator of its own for each pair */
+	/** the single at `one`, then the patch about `patch`; `toward` is the way to the coast, `stream( i, j
+	 * )` a generator of its own for each pair */
 	lay( at: { one: Point; patch: Point; toward: Point; seat: ( x: number, z: number ) => Foot; stream: ( i: number, j: number ) => () => number } ): S[];
 }
 interface Point { x: number; z: number }
@@ -135,12 +129,11 @@ export interface PlacedThing<S extends ThingFoot = ThingSite> {
 	bed?: ThingBed<S>;
 }
 
-/** A thing, whatever its sites hold beside a foot. */
 export type AnyThing = PlacedThing<ThingFoot>;
 
-/** The things in the order they take the ground: each keeps clear of those before it, so the order
- * is part of the world. Those without a `place` of their own stand in the arrangements, and their
- * order here is the roster's alone (world/Resources.ts). */
+/** The things in the order they take the ground, each keeping clear of those before it: the order is
+ * part of the world. Those without a `place` of their own stand in the arrangements, and their order
+ * here is the roster's alone (world/Resources.ts). */
 export const PLACED: readonly AnyThing[] = [
 	bamboo,
 	broadleaf,
@@ -168,28 +161,25 @@ export const ARRANGED_ON_PAGE: readonly Arrangement<PageGround>[] = [
 	edgeShade,
 ];
 
-/** Every site of `sites` with its thing, in the things' order. */
 export function standing( sites: ThingSites ): [ AnyThing, ThingFoot ][] {
 
 	return PLACED.flatMap( ( thing ) => ( sites[ thing.name ] ?? [] ).map( ( site ): [ AnyThing, ThingFoot ] => [ thing, site ] ) );
 
 }
 
-/** The ground the plants of `sites` hold, each its room, in the things' order. */
+/** The ground the plants of `sites` hold. */
 export function rooms( sites: ThingSites ): { x: number; z: number; room: number }[] {
 
 	return standing( sites ).flatMap( ( [ { room }, { x, z } ] ) => room > 0 ? [ { x, z, room } ] : [] );
 
 }
 
-/** The crowns the woods of `sites` are made of, in the things' order. */
 export function canopies( sites: ThingSites ): Canopy[] {
 
 	return standing( sites ).flatMap( ( [ { canopy }, { x, z, scale = 1 } ] ) => canopy ? [ { x, z, reach: canopy.reach * scale, under: canopy.under } ] : [] );
 
 }
 
-/** `site` of `thing`, whose foot is on the ground's height, sunk as the thing asks. */
 export function sunk( thing: AnyThing, site: ThingFoot ): ThingFoot {
 
 	return thing.sink ? { ...site, y: site.y - thing.sink( site ) } : site;

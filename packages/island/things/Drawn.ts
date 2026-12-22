@@ -17,17 +17,25 @@ import { strelitzia } from './strelitzia/Place.ts';
 // The island's things as drawn: what each hands the scene, and the order the scene draws them in.
 //
 // The other half of a thing (things/Placed.ts has the first, and what a thing is). The vegetation's
-// stage (IslandStages.ts `createVegetation`) builds every thing of `DRAWN` at its sites, registers
-// its kinds with the render pipeline (render/vegetation/Registry.ts) and keeps what was built by the
-// thing's name, where the resources' amounts (world/ResourceView.ts) and the pointer
-// (world/ResourceHighlight.ts) find it. A thing's materials are its folder's Materials.ts: an edit
-// of that file alone is taken by an open page, which builds the thing again (`rebuildThing`,
+// stage (IslandStages.ts `createVegetation`) builds every thing of `DRAWN` at its sites and keeps what
+// was built by the thing's name, where the resources' amounts (world/ResourceView.ts) and the pointer
+// (world/ResourceHighlight.ts) find it. A thing's materials are its folder's Materials.ts: an edit of
+// that file alone is taken by an open page, which builds the thing again (`rebuildThing`,
 // IslandStages.ts), so the look bench shows it without a reload (tools/kit/look.mjs).
+//
+// What holds for every plant here, and is not said again in its folder:
+// - Its leaves draw before the terrain (`renderOrder` -1): the turf they cover then fails the depth
+//   test.
+// - Its limbs' attributes are interleaved in one buffer: WebGPU binds at most eight vertex buffers to a
+//   pipeline.
+// - A form built "as tidewater's" is its record value for value, drawn from one stream in tidewater's
+//   order (tools/island/verify-plant-shapes.mjs compares the two), with the attributes the wind and the
+//   colours need beside it (`vertexValues`).
+// - Its wind's yields ( 1 - stiffness ), flutter and rates (render/vegetation/Deform.ts) are starting
+//   values, to be set on the plant bed, unless their source is named.
 
-/** What a thing is built with. */
 export interface ThingScene { shared: Shared; renderer: THREE.WebGPURenderer }
 
-/** A thing in the scene. */
 export interface BuiltThing {
 	/** its instances, in its sites' order */
 	plants: PlantInstances;

@@ -6,26 +6,23 @@ import { range, single, stream } from '../Planting.ts';
 // Where the coconut palms stand, and what the rest of the island asks of them.
 //
 // On a beach, above its swash, alone or in groups of a few, leaning out to the sea. Each cell of a
-// world lattice (`cell`) looks for a point on a beach's sand (`sand`, at least `above` m over the
-// sea, where the coast is beach: Terrain.ts `beachShare`) and, by its own draw (`chance`), starts a
-// group there, so their count follows the beach's length, up to `most` (the groups first by a hash
-// of their cell) where a beach runs all the way round; `above` keeps them over the swash, on the
-// beach's upper half. A land that holds fewer than `assured` palms that way (a short beach) takes
-// the groups of the beach's cells that lost their draw, and where that is still too few (a very
-// short beach, or none) groups on the top of its coast in the lee (`coast`: between the cliff's edge
-// and the coast's walk, where people walk, leaning out over the sea), until it holds them.
+// world lattice (`cell`) looks for a point on a beach's sand (`sand`, at least `above` m over the sea,
+// where the coast is beach: Terrain.ts `beachShare`) and, by its own draw (`chance`), starts a group
+// there, so their count follows the beach's length, up to `most` where a beach runs all the way round.
+// A land that holds fewer than `assured` palms that way takes the groups of the beach's cells that lost
+// their draw, and where that is still too few (a very short beach, or none) groups on the top of its
+// coast in the lee (`coast`: between the cliff's edge and the coast's walk, where people walk, leaning
+// out over the sea), until it holds them.
 
-/** The palms' placement (see the header). */
 export const PALMS = {
 	cell: 8, tries: 12, sand: 0.6, above: 0.45, beach: 0.5, chance: 0.5, group: [ 1, 4 ] as const, spread: 2.6, most: 12,
-	// the palms every world holds at least (the first islanders drink their coconuts), and where
-	// more stand while it holds fewer: the top of the coast `inset` m in from the cliff's edge and
-	// under `inland` m in from the coast, where it faces the swell less than `lee` (Terrain.ts
-	// `swellFacing`: the lee, where a beach would be)
+	// the palms every world holds at least (the first islanders drink their coconuts), and where more
+	// stand while it holds fewer: `inset` m in from the cliff's edge and under `inland` m in from the
+	// coast, where it faces the swell less than `lee` (Terrain.ts `swellFacing`: the lee, where a beach
+	// would be)
 	assured: 4, coast: { salt: 5507, inset: 1.2, inland: 5, lee: 0 },
-	// what each is drawn from: its trunk's height (m), its crown's and girth's scale, the share of its
-	// height its top leans out and its prototype (Draw.ts PALM.seeds): tidewater's beach palms halfway
-	// up the beach
+	// its trunk's height (m), its crown's and girth's scale, and the share of its height its top leans
+	// out: tidewater's beach palms halfway up the beach
 	height: [ 7, 13.5 ] as const, scale: [ 0.85, 1.17 ] as const, lean: [ 0.14, 0.34 ] as const, prototypes: 2,
 	// how far the crown's fronds reach from its axis (m, at scale 1): its longest arching out, about
 	reach: 5,
@@ -48,7 +45,7 @@ function place( ground: ThingGround ): PalmSite[] {
 
 	const P = PALMS, g = ground.terrain, top = ground.height, palms: PalmSite[] = [];
 	const onBeach = ( x: number, z: number ) => beachShare( g, x, z ) >= P.beach && ground.sand( x, z ) >= P.sand && top( x, z ) >= P.above;
-	// a group's first palm: the first of a cell's `tries` points where `fits` lets it, from its stream
+	// a group's first palm: the first of a cell's `tries` points where `fits` lets it
 	const found = ( i: number, j: number, rng: () => number, fits: ( x: number, z: number ) => boolean ): Group | null => {
 
 		for ( let t = 0; t < P.tries; t ++ ) {
@@ -93,11 +90,10 @@ function place( ground: ThingGround ): PalmSite[] {
 
 	};
 	plantGroups( groups, onBeach, () => true );
-	// too few palms (a short beach): the groups of the beach's cells that lost their draw
+	// a short beach
 	const few = () => palms.length < P.assured;
 	if ( few() ) plantGroups( lost.map( ( c ) => found( c.i, c.j, c.rng, onBeach ) ), onBeach, few );
-	// still too few (no beach, or a very short one): the top of the coast in its lee, between the
-	// cliff's edge and the coast's walk, where people walk
+	// no beach, or a very short one
 	if ( few() ) {
 
 		const C = P.coast;
@@ -116,8 +112,7 @@ export const palm: PlacedThing<PalmSite> = {
 	room: 5,
 	place,
 	resource: single,
-	// the trunk's top `lean` of its height out along its turn and its height over the foot (Draw.ts
-	// `palmBend`'s curve ends there), and the fronds' reach round it
+	// its top where Draw.ts `palmBend`'s curve ends
 	crown( site ) {
 
 		const out = site.lean * site.height;
@@ -128,8 +123,8 @@ export const palm: PlacedThing<PalmSite> = {
 	grow: ( rng ) => ( { yaw: rng() * Math.PI * 2, ...drawn( rng ) } ),
 	bed: {
 		row: 0, width: 10, spacing: 6,
-		// the single the first prototype at 10 m, leaning toward the coast; the patch a ring of the
-		// prototypes in turn, each leaning out from the ring's middle, as palms in a clump do
+		// the single leaning toward the coast; the patch a ring, each leaning out from its middle, as palms
+		// in a clump do
 		lay( { one, patch, toward, seat, stream } ) {
 
 			const palms: PalmSite[] = [ { ...seat( one.x, one.z ), yaw: Math.atan2( toward.z, toward.x ), scale: 1, prototype: 0, tint: 0.5, height: 10, lean: 0.2, curve: 0.6 } ];

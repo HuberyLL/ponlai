@@ -8,20 +8,17 @@ import { GROVES, groveAt, groveLevel } from './Groves.ts';
 //
 // The groves are a field of the land (Groves.ts); the culms are drawn in them:
 // - Each cell of a world lattice (GROVES `cell`) draws once from a stream of its own whether a culm
-//   stands in it (likely in a grove, now and then on the open meadow ahead of its edge), where, and
-//   the culm's height, girth, age, lean and the seed of its form and of its leaves' colour
-//   (Materials.ts `leafBandAt`).
-// - The heights in a grove vary as a stand of moso bamboo's do: a coefficient of variation of 0.16
-//   to 0.18 (Yang and Tang 2021, Journal of Zhejiang A&F University 38(6); Zhou et al. 2023,
-//   Frontiers in Plant Science 14: 1095126). The taller culms are the thicker: those sources give a
-//   correlation, and the form is our choice, the diameter at the foot growing as the height to the
-//   1.25 (the height as the diameter to the 0.8) with a lognormal spread about it (`size`). Each
-//   draw is a quantile of its one uniform: a normal cut at 0.6 and 1.4 of the mean for the height.
-//   No other rule: the culms stand wherever the land's top is (`inset` in from the cliff's edge, so
-//   a foot stands on the ground).
-// - Inside a grove a culm stands nearly upright; toward its open edge it leans out down the
-//   density's slope, to the open ground and the light, and bows over at the top in an arc, and it
-//   is a little shorter (the youngest culms are at the front).
+//   stands in it (likely in a grove, now and then on the open meadow ahead of its edge), where, and its
+//   numbers.
+// - The heights in a grove vary as a stand of moso bamboo's do: a coefficient of variation of 0.16 to
+//   0.18 (Yang and Tang 2021, Journal of Zhejiang A&F University 38(6); Zhou et al. 2023, Frontiers in
+//   Plant Science 14: 1095126). The taller culms are the thicker: those sources give a correlation, and
+//   the form is our choice, the diameter at the foot growing as the height to the 1.25 with a lognormal
+//   spread about it (GROVES `size`). Each draw is a quantile of its one uniform.
+// - Inside a grove a culm stands nearly upright; toward its open edge it leans out down the density's
+//   slope, to the open ground and the light, and bows over at the top, and it is a little shorter (the
+//   youngest culms are at the front).
+//
 // Each cell draws the same wherever a lattice starts, so the ambient light's probes (Medium.ts) find
 // the placement's culms again from a chunk's window. The culms are placed a land chunk at a time, in
 // the chunks' order, then in the lattice's rows: a save's record and the draws keep that order.
@@ -39,8 +36,7 @@ export interface CulmSite {
 /** A culm's crown as shares of its height: where its branches start and its longest branch. */
 export const CROWN = { from: 0.55, branch: 0.12 } as const;
 
-// a clump's side, in cells of the culms' lattice (GROVES `cell`): the resource the game's rules count
-// culms in
+// in cells of the culms' lattice: a clump is the resource the game's rules count culms in
 const CLUMP = 3;
 // how far from its middle the plant bed's patch of culms reaches (m)
 const PATCH = 3;
@@ -57,8 +53,8 @@ function place( { box, rim, height }: ThingGround ): CulmSite[] {
 
 }
 
-/** The clumps the culms at `feet` make, in the clumps' rows, each one's culms in the lattice's, so
- * that they go from the last. */
+/** The clumps the culms at `feet` make; each one's culms stay in the lattice's order, so that they go
+ * from the last. */
 function gather( feet: readonly { x: number; z: number }[] ): Gathered[] {
 
 	const cell = ( v: number ) => Math.floor( v / GROVES.cell ), clumps = new Map<string, Gathered>();
@@ -85,8 +81,7 @@ export const bamboo: PlacedThing<CulmSite> = {
 	crown: ( { x, z, height } ) => ( { x, z, height, reach: 0 } ),
 	bed: {
 		row: 0, width: 7,
-		// one grove's culm, upright, then a grove's cells in the patch's disc, leaning out from its
-		// middle
+		// one grove's culm, upright, then a grove's cells in the patch's disc, leaning out from its middle
 		lay( { one, patch, seat, stream } ) {
 
 			const top = ( x: number, z: number ) => seat( x, z ).y;
@@ -122,9 +117,9 @@ export function culmWithin( x: number, z: number, r: number, rim: ( x: number, z
 
 }
 
-/** The culms over the land's top (`rim`: the distance from the edge of the turf's top, negative
- * inland: RimGround.ts `landRimDistance`) whose feet lie in `box` (half-open, as the chunks tile
- * the plane), on the ground `groundAt` gives, in the lattice's row order. */
+/** The culms over the land's top whose feet lie in `box` (half-open, as the chunks tile the plane), in
+ * the lattice's row order. `rim` is the distance from the edge of the turf's top, negative inland
+ * (RimGround.ts `landRimDistance`). */
 function plantCulms( rim: ( x: number, z: number ) => number, groundAt: ( x: number, z: number ) => number, box: Bounds ): CulmSite[] {
 
 	const P = GROVES, cell = P.cell;
@@ -146,9 +141,8 @@ function plantCulms( rim: ( x: number, z: number ) => number, groundAt: ( x: num
 
 const inBox = ( b: Bounds, x: number, z: number ) => x >= b.x0 && x < b.x1 && z >= b.z0 && z < b.z1;
 
-/** The culm the lattice's cell ( i, j ) draws, or null: none drawn, or its foot where `stands`
- * says no culm stands (plantCulms: `inset` in from the cliff's edge). On the ground `groundAt`
- * gives. */
+/** The culm the lattice's cell ( i, j ) draws, or null: none drawn, or its foot where `stands` says no
+ * culm stands. */
 export function culmAt( i: number, j: number, stands: ( x: number, z: number ) => boolean, groundAt: ( x: number, z: number ) => number ): CulmSite | null {
 
 	if ( ! plantsOn() ) return null;
@@ -157,7 +151,7 @@ export function culmAt( i: number, j: number, stands: ( x: number, z: number ) =
 	// the foot within the cell's middle, so two culms stand at least a third of a cell apart
 	const x = ( i + 0.167 + 0.667 * rng() ) * cell, z = ( j + 0.167 + 0.667 * rng() ) * cell;
 	const level = groveLevel( x, z ), d = smoothstep( - P.edge, P.edge, level );
-	// (the strays ahead of a grove, out to about half its radius past its edge)
+	// the strays ahead of a grove reach out to about half its radius past its edge
 	if ( rng() >= P.stray * smoothstep( - 0.6, - P.edge, level ) + ( P.dense - P.stray ) * d ) return null;
 	if ( ! stands( x, z ) ) return null;
 	// out from the grove: down its density's slope, turned a little (anywhere where it is flat)
@@ -169,9 +163,8 @@ export function culmAt( i: number, j: number, stands: ( x: number, z: number ) =
 
 }
 
-/** The culm at ( x, z ), on the ground `groundAt` gives, where the groves' density is `d`, leaning
- * out toward `away` (rad, turned a little): its height, girth, age, lean, bow and seed drawn from
- * `rng` in that order. */
+/** The culm at ( x, z ), where the groves' density is `d`, leaning out toward `away` (rad, turned a
+ * little). Its numbers are drawn from `rng` in a fixed order. */
 function growCulm( rng: () => number, x: number, z: number, d: number, away: number, groundAt: ( x: number, z: number ) => number ): CulmSite {
 
 	const P = GROVES;
@@ -189,8 +182,7 @@ function growCulm( rng: () => number, x: number, z: number, d: number, away: num
 
 }
 
-/** The quantile at `u` (0..1) of a standard normal cut at -a and a: the normal's quantile of u
- * spread over the cut's share of its distribution. */
+/** The quantile at `u` (0..1) of a standard normal cut at -a and a. */
 function cutNormal( u: number, a: number ): number {
 
 	const lo = normalCdf( - a );

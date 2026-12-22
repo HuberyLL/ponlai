@@ -6,19 +6,16 @@ import { CROWN, culmAt } from './Place.ts';
 // The groves as the ambient light's probes see them: a participating medium over the land.
 //
 // The probes' rays (world/AmbientProbes.ts) march through it (Beer-Lambert). Per cell of a
-// world-anchored grid, from the ground to the culms' mean height: the culms as vertical cylinders,
-// their density and diameter from GROVES and `groveAt` at the cell, and from where the branches start
-// (CROWN `from`) up, a crown where the culms' crowns stand. Each culm the lattice draws (Place.ts
-// `culmAt`) spreads its crown along its axis, leaning and bowing out as Draw.ts bends it, and its
-// branches' reach round it; a cell's crown is that density over a grove's deep inside (at most 1), its
-// vertical transmittance the canopy's `groveSky` at that density. A grove's crowns lean out over its
-// edge by a few metres (the culms lean out to the light), so the edge's ground sees them overhead.
-// Plain numbers and no three.js, and part of the world's generator (WorldSeed.ts).
+// world-anchored grid, from the ground to the culms' mean height: the culms as vertical cylinders, and
+// from where the branches start (CROWN `from`) up, a crown where the culms' crowns stand
+// (`crownsOver`), its vertical transmittance the canopy's `groveSky` at that density. A grove's crowns
+// lean out over its edge by a few metres (the culms lean out to the light), so the edge's ground sees
+// them overhead. Plain numbers and no three.js, and part of the world's generator (WorldSeed.ts).
 
 /** The grid's cell (m). */
 export const MEDIUM_CELL = 1;
-// a culm's mean height where its height's middle is `height`: the cut normal (Place.ts `growCulm`)
-// keeps it at this share
+// the cut normal a culm's height is drawn from (Place.ts `growCulm`) keeps its mean at this share of
+// its middle
 const mean = ( height: number ) => 0.95 * height;
 /** The default groves' top over their ground (m). */
 export const MEDIUM_TOP = mean( GROVES.height );
@@ -71,7 +68,7 @@ export function groveMedium( square: Square, coast: ( x: number, z: number ) => 
 		medium.crown[ c ] = g + CROWN.from * crownH;
 		// culms per m^2 times their diameter: a level ray's extinction (per m)
 		medium.culms[ c ] = ( P.stray + ( P.dense - P.stray ) * d ) / ( P.cell * P.cell ) * D;
-		// the crown's: its depth's optical thickness leaves the canopy's groveSky straight up
+		// the canopy's `groveSky` is what its whole depth leaves straight up
 		medium.leaves[ c ] = - Math.log( 1 - P.shade * crowned ) / ( ( 1 - CROWN.from ) * crownH );
 
 	}

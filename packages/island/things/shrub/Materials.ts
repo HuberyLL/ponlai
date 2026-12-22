@@ -10,10 +10,8 @@ import { linearRgb } from '../../world/PlantNodes.ts';
 import { canopyTint, cardColour, type CanopyLook } from '../CanopyMaterials.ts';
 
 // The shrub's look, on the leaves and the bark the leaved plants share (CanopyMaterials.ts; tidewater
-// draws a shrub's cards from tiles of round and narrow leaves of their own: not yet taken).
-//
-// Each shrub's own colour lies at its place on a tint whose keys are tidewater's three shrubs, and its
-// sway is faster than a tree's (the banana's rate).
+// draws a shrub's cards from tiles of round and narrow leaves of their own: not yet taken). Its sway is
+// faster than a tree's (the banana's rate).
 
 // tidewater's shrub palette (vegCanopyLeafColor's s0 to s2): sea grape, croton, hibiscus
 const SHRUBS = [ [ 0x3f5522, 0x52662a ], [ 0x2c421e, 0x44561f ], [ 0x34521c, 0x466624 ] ].map( ( pair ) => pair.map( linearRgb ) );

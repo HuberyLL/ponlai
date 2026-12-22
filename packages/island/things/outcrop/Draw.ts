@@ -13,7 +13,6 @@ import { outcropId, stonesGone, type Outcrop } from './Place.ts';
 // out of step with a fresh load's. The mesh stands out of the world's group and of the rain's bake, so
 // a stone leaves nothing behind.
 
-/** The outcrops' mesh, and its stones by the resources' ids. */
 export interface OutcropView extends ResourcePart {
 	mesh: THREE.Mesh;
 	/** The stones an outcrop still has, as a geometry of their own over the mesh's vertices, and
@@ -32,7 +31,6 @@ function build( outcrops: readonly Outcrop[], { mesh: m, ranges }: OutcropMeshes
 	mesh.castShadow = true;
 	mesh.receiveShadow = true;
 	const ids = new Map( outcrops.map( ( o, n ) => [ outcropId( o ), n ] ) );
-	// each outcrop's stones' indices, a run a stone
 	let stone = 0;
 	const runs = outcrops.map( ( o ) => o.stones.map( () => {
 
@@ -43,7 +41,7 @@ function build( outcrops: readonly Outcrop[], { mesh: m, ranges }: OutcropMeshes
 	} ) );
 	// the stones gone of each outcrop as last shown
 	let shown = outcrops.map( () => 0 );
-	// each outcrop's parts by the stones gone (a few: kept, as the highlight keeps what it drew of them)
+	// each outcrop's parts by the stones gone, kept, as the highlight keeps what it drew of them
 	const parts = outcrops.map( () => new Map<number, { geometry: THREE.BufferGeometry; box: THREE.Box3 }>() );
 	return {
 		mesh,
@@ -84,6 +82,6 @@ function build( outcrops: readonly Outcrop[], { mesh: m, ranges }: OutcropMeshes
 
 }
 
-/** What the scene draws the outcrops by: their view, built once, and their material, made anew on an
- * open page once Materials.ts is edited (IslandStages.ts `rebuildThing`). */
+/** The view is built once; the material is made anew on an open page once Materials.ts is edited
+ * (IslandStages.ts `rebuildThing`). */
 export const outcropDrawn = { build, material: outcropMaterial };
