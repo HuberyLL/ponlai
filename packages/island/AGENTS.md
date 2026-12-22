@@ -32,7 +32,7 @@ folder alone; the root `AGENTS.md` holds the rules every change follows.
   island built from it (`verify-island-record`, run by `npm run check -- --slow`; its folder's
   README says what to do when it fails). After a change to how the page hands a saved record to the
   world and the game (`app/WorldBoot.ts`, `app/main.ts`, `packages/game/Game.ts`), run
-  `tools/game/verify-saved-island.mjs` by hand.
+  `tools/game/verify-saved-island.mjs`.
 - The resources drawn at their amounts (`packages/island/world/ResourceView.ts`, `show`) draw what
   a fresh load given those amounts draws (the `amounts` URL option). After a change to it, to the
   instances' sizes (`packages/render/vegetation/PlantInstances.ts` `resize`) or to what draws the

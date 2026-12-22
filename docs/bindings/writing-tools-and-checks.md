@@ -163,8 +163,8 @@ the commit.
 ## Checks
 
 - The order of remedies: make the mistake impossible in the architecture, then in the types, then a
-  lint rule, then a check, and a written rule last. A check run by hand is named in `AGENTS.md`,
-  Checks run by hand (or a folder's `AGENTS.md`); one that `npm run check` runs says in its failure
+  lint rule, then a check, and a written rule last. A check that renders has its entry in
+  `finish.checks` (`tools/project.mjs`), with the files or lines that ask for it; one that `npm run check` runs says in its failure
   what to write instead. The mistake a rule came from goes in the commit message that adds it. The
   rules' full text: `docs/reference/architecture-rules.md`.
 - Lint rules: `tools/repo/lint/plugin.mjs` (its header lists them, how to add one and how an
@@ -175,8 +175,8 @@ the commit.
   slower one goes under `--slow`, which GitHub runs after each push to `main` on a few worlds, and
   before a public version on all of them (`--release`). A check's planted faults run by hand
   (`--faults`), when the check is written or changed.
-- Checks that render are run by hand under the GPU lock, named beside the kind of change that needs
-  them: `AGENTS.md`, Checks run by hand, a folder's `AGENTS.md`, and the bindings of
+- Checks that render are run by `tools/kit/finish.mjs`, chosen by the kind of change from the table
+  `finish.checks` in `tools/project.mjs`; when to run one while working is in the bindings of
   `verifying-rendering-changes` (Kinds) and `writing-tsl-and-passes`.
 - Lists of known exceptions only shrink, and an entry that is no longer needed fails the check:
   `KNOWN` and `STATE` in `tools/repo/verify-layers.mjs`, `TOOLS_KNOWN` in
@@ -185,6 +185,5 @@ the commit.
 ## Register
 
 - A new entry tool gets a line in `docs/reference/tools.md` under its group, by its question.
-- A new check run by hand is named where its rule is (`AGENTS.md`, Checks run by hand, or a
-  folder's `AGENTS.md`); the mistake behind the rule goes in the commit message. A check that
+- A new check that renders gets its entry in `finish.checks` (`tools/project.mjs`); the mistake behind the rule goes in the commit message. A check that
   needs no GPU is added to `tools/check.mjs`'s list and its header.

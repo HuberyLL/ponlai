@@ -7,6 +7,7 @@
 // the project has none. `sceneOptions` null makes the captures load a page per distinct query
 // (tools/kit/parity/adhoc.mjs).
 import { DEFAULT_QUALITY } from '../packages/render/QualityTiers.ts';
+import { worldGeneratorDigest } from './repo/vite-world-generator.mjs';
 
 export default Object.freeze( {
 
@@ -44,6 +45,8 @@ export default Object.freeze( {
 		captures: 'captures',
 		// tools/kit/parity/capture-clip.mjs, by clip
 		clips: 'clips',
+		// tools/kit/finish.mjs, by branch
+		finish: 'finish',
 		// the logs of tools/kit/job.mjs and tools/kit/serve.mjs
 		jobs: 'jobs',
 		// tools/kit/look.mjs's pictures and sheets, a folder per bench
@@ -122,7 +125,7 @@ export default Object.freeze( {
 	storage: Object.freeze( {
 		// the folders under artifacts/ that hold the tools' output: their bulk files and reference
 		// stores age out. A checkout adds its own in the clean's settings (storage.mjs's header).
-		folders: Object.freeze( [ 'captures', 'clips', 'look', 'perf', 'verification', 'crops', 'parity' ] ),
+		folders: Object.freeze( [ 'captures', 'clips', 'finish', 'look', 'perf', 'verification', 'crops', 'parity' ] ),
 		// what the project's tools leave in the system's temp folder: run folders, by the prefix of
 		// their names, removed a day after their last change, and browser profiles, kept but trimmed
 		// as the capture profiles are (both profile-frame's)
@@ -132,12 +135,72 @@ export default Object.freeze( {
 		} ),
 	} ),
 
+	// what tools/kit/finish.mjs proves a branch with
+	finish: Object.freeze( {
+		main: 'main',
+		// a merge's checks
+		check: Object.freeze( [ 'npm', 'run', '--silent', 'check', '--', '--full' ] ),
+		// the ports of the build before, the build after and the dev server
+		ports: Object.freeze( [ 6497, 6498, 6499 ] ),
+		// the page of the views, and the parts it loads only as the game or the title (Vite's manifest
+		// keys): a build that differs in nothing else gives the same views and scenes
+		page: 'index.html',
+		apart: Object.freeze( [ 'packages/game/index.ts', 'app/TitlePage.ts' ] ),
+		// what a comment changes in a build of the checkout `dir`: the world generator's hash, the
+		// key of its cache. And the files that nothing of the page reads
+		marks: ( dir ) => [ worldGeneratorDigest( dir ) ],
+		ignore: /^licenses\//,
+		// the views (every kept one, compared at `size`), the size of the few that differ on the sheet
+		// (the 4K the look is judged at), and where a thing keeps its own
+		views: 'all',
+		shownSize: '1920x1080@2',
+		ownViews: /^packages\/island\/things\/[^/]+\//,
+		// drawn by the game alone, which no view and no scene shows
+		unseen: /^packages\/game\/(view|ui|front)\//,
+		// the profiler (at 4K), its scenes, and the change of a frame's time (%) a run must be able to see
+		profiler: Object.freeze( [ 'tools/render/profile-frame.mjs', '--w', '1920', '--h', '1080', '--scale', '2' ] ),
+		scenes: Object.freeze( [ 'island-fair-noon', 'island-night-clear', 'meadow-close' ] ),
+		tell: 3,
+		// The checks that render, by the kind of change (`after`). One runs when, among the changed
+		// files of `code`, one's path matches `files`, one's text matches `text`, or a changed line
+		// matches `lines`. `dev`: it needs the dev server; `apart`: it checks the game's page, so it
+		// runs though the views' page is the same.
+		code: /^(packages|app)\/.*\.ts$/,
+		checks: Object.freeze( [
+			{ name: 'verify-scene-jump', after: 'the scene jump, a history or the build order',
+				files: /^packages\/render\/(assemble\/|post\/Scene\w+\.ts)|Stages\.ts$|^packages\/island\/things\/\w+\.ts$|^app\/(main|Scene)\.ts$/, lines: /\bon(Jump|Cut)\(|history/i,
+				run: ( { url, out, head } ) => [ 'tools/island/verify-scene-jump.mjs', url, out, '--check', `${ out }/store/${ head }/fresh`, '--views', 'parity' ] },
+			{ name: 'verify-first-use', after: 'a draw, a material or a pass',
+				text: /from 'three\/(tsl|webgpu)'/,
+				run: ( { url } ) => [ 'tools/render/verify-first-use.mjs', '--url', url, '--strict' ] },
+			{ name: 'verify-frame-graph-gpu', after: 'a pass', dev: true,
+				files: /^packages\/render\/(post\/(graph\/|Pipeline|Motion)|three\/)/, lines: /pass\(|ExtraPass|\bmrt\(/i,
+				run: ( { url } ) => [ 'tools/render/verify-frame-graph-gpu.mjs', url ] },
+			{ name: 'verify-storage-realloc', after: 'a storage buffer that grows',
+				files: /^packages\/render\/vegetation\/(VegetationCull|PlantInstances)\.ts$/, lines: /Storage(Instanced)?Buffer|instancedArray/,
+				run: () => [ 'tools/render/verify-storage-realloc.mjs' ] },
+			{ name: 'verify-live-options', after: 'a graphics option or what it reaches',
+				files: /Quality\w*\.ts$|Graphics\w*\.ts$|PostOptions\.ts$/, lines: /quality/i,
+				run: ( { url, out } ) => [ 'tools/render/verify-live-options.mjs', url, out ] },
+			{ name: 'verify-solar-shadows', after: 'the sun\'s shadow', dev: true,
+				files: /^packages\/render\/lighting\/(SunShadow|SolarShadow|SunDisc|CasterFormat)\.ts$/,
+				run: ( { url } ) => [ 'tools/render/verify-solar-shadows.mjs', url ] },
+			{ name: 'verify-plant-amounts', after: 'the plants\' instances or what draws them at their amounts',
+				files: /^packages\/island\/(world\/(ResourceView|Bamboo)|things\/\w+\/Draw)\.ts$|\/PlantInstances\.ts$/,
+				run: ( { url, out } ) => [ 'tools/island/verify-plant-amounts.mjs', url, out ] },
+			{ name: 'verify-saved-island', after: 'how the page hands a saved island over', apart: true,
+				files: /^app\/(WorldBoot|main)\.ts$|^packages\/game\/Game\.ts$/,
+				run: ( { url } ) => [ 'tools/game/verify-saved-island.mjs', url ] },
+		] ),
+	} ),
+
 	// the servers tools/kit/serve.mjs starts
 	serve: Object.freeze( {
 		// the command that builds what a preview serves: the build with the render pipeline's test
 		// scenes (vite.config.ts; the arguments reach `vite build`, the build script's last
-		// command, and an older commit's config, which builds them anyway, ignores the mode)
-		build: Object.freeze( [ 'npm', 'run', 'build', '--', '--mode', 'scenes' ] ),
+		// command, and an older commit's config, which builds them anyway, ignores the mode), and
+		// with the manifest of its chunks, by which tools/kit/finish.mjs compares two builds
+		build: Object.freeze( [ 'npm', 'run', 'build', '--', '--mode', 'scenes', '--manifest' ] ),
 		// serve.mjs adds the host, the port and --strictPort, and waits for vite's `Local:` line
 		vite: Object.freeze( { dev: 'npx vite', preview: 'npx vite preview' } ),
 		// the first free one from the first to the last

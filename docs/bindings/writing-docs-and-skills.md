@@ -53,8 +53,7 @@ each kind lives in this repository:
   lychee is a separate binary (`brew install lychee`, or a release from its GitHub page).
 - `npm run lint:links`: the web links too, run by hand.
 - A rule turned into a check: a lint rule in `tools/repo/lint/` (named `ponlai/…`) or a `verify-*`
-  tool, named, when it is run by hand, in `AGENTS.md`, Checks run by hand (or a folder's
-  `AGENTS.md`); the mistake it came from goes in the commit message.
+  tool, with its entry, when it renders, in `finish.checks` (`tools/project.mjs`); the mistake it came from goes in the commit message.
 - A rule that needs judgement: one line in the rules file naming the page or header that owns its
   detail, with nothing written for what enforces it; the mistake goes in the commit message.
 

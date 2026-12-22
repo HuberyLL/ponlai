@@ -55,9 +55,9 @@ Install lychee as its page says for your system.
    The pull request's CI runs `npm run check -- --full`, which adds the docs lint
    (`npm run lint:docs`, which needs [lychee](https://lychee.cli.rs/)) and the production build. The
    checks that take minutes (`npm run check -- --slow`) run on GitHub after the merge.
-5. If your change affects rendering, run the checks for it by hand on a machine with WebGPU
-   ([AGENTS.md](../AGENTS.md#checks-run-by-hand)), and compare captures from before and after
-   your change ([Verifying rendering changes](../skills/verifying-rendering-changes/SKILL.md)). If
+5. If your change affects rendering, run `node tools/kit/finish.mjs` on a machine with WebGPU: it runs the
+   checks for it ([AGENTS.md](../AGENTS.md#checks-that-render)) and compares captures from before
+   and after your change ([Verifying rendering changes](../skills/verifying-rendering-changes/SKILL.md)). If
    you cannot run them, say so in the pull request.
 
 If you work with an AI coding agent, have it read `AGENTS.md` first. You remain responsible for
