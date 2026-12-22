@@ -10,9 +10,6 @@ import { Fn, float, floor, fract, frontFacing, mix, select, vec2, vec3 } from 't
 import { hash12 } from '../../render/index.ts';
 
 // The shader helpers shared by the plants adapted from tidewater.
-//
-// tidewater's value noise, its colours (written as sRGB, used as linear values) and a leaf's
-// underside, for the herbs (HerbMaterials.ts) and the things (things/<name>/Materials.ts).
 
 type V2 = THREE.Node<'vec2'>;
 type V3 = THREE.Node<'vec3'>;
@@ -35,7 +32,6 @@ export const linearRgb = ( hex: number ): [ number, number, number ] => [ hex >>
 
 } ) as [ number, number, number ];
 
-/** An sRGB colour ( 0xRRGGBB ) as a node of its linear values. */
 export const linear = ( hex: number ) => vec3( ...linearRgb( hex ) );
 
 /** `colour` on a front face, times `under` on a back face (a leaf's underside). Weighted, not

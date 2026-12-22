@@ -9,34 +9,27 @@ import { PLACED, sunk, type AnyThing, type ThingBed, type ThingFoot, type ThingS
 
 // The plant bed: one plant of each kind and a patch of each on an open stretch of the land.
 //
-// The plant bed (`plantBed`, a URL option of the island page): a testbed where the plant kinds are
-// built, compared and measured side by side, near and far, in the island's own light, wind and
-// camera. Nothing of it exists without the option.
-// - Where: the land's most open stretch, found from the land and the groves alone (`pickBed`):
-//   every point of a lattice over the land's chunks whose disc of BED.radius lies on the land's top
-//   (BED.inset in from the cliff's edge all round), scored by the groves' density over the wider
-//   disc it clears (BED.clear: the fewer culms it clears, the better), then by the bed's fall in
-//   height (the flatter, the better), the first of equal scores in the chunks' order. So it follows
-//   any land and is the same on every load of one world.
-// - What: rows across the bearing from the land's centroid to the bed, in pairs about the bed's
-//   middle (BED.rows): the singles' on the coast's side of the centre and the patches' behind it, a
-//   slot per kind in each, each as wide as its kind needs. Each thing (things/Placed.ts `bed`) says
-//   its row and its width, and lays its own single and patch; the first row starts with the default
-//   plant. The island's own bamboo inside BED.clear is cleared (CLEARED), so the bed holds only its
-//   own plants in a ring of open meadow; the meadow and the yunpeng stay.
+// A testbed (`plantBed`, a URL option of the island page) where the plant kinds are built, compared and
+// measured side by side, near and far, in the island's own light, wind and camera.
+// - Where: the land's most open stretch, found from the land and the groves alone (`bedSite`): every
+//   point of a lattice over the land's chunks whose disc of BED.radius lies on the land's top, scored by
+//   the groves' density over the wider disc it clears (the fewer culms it clears, the better), then by the
+//   bed's fall in height, the first of equal scores in the chunks' order. So it follows any land and is
+//   the same on every load of one world.
+// - What: rows across the bearing from the land's centroid to the bed, in pairs about the bed's middle:
+//   the singles' on the coast's side of the centre and the patches' behind it, a slot per kind in each.
+//   Each thing (things/Placed.ts `bed`) says its row and its width, and lays its own single and patch.
+//   The island's own bamboo inside BED.clear is cleared (CLEARED); the meadow and the yunpeng stay.
 // - The default plant (render/vegetation/DefaultPlant.ts) stands at its slots as a kind registered
 //   without art.
-// - The views: tools/island/parity/views.mjs `bed-*` frame the bed from the coast's side, by the
-//   bed's centre and bearing on the debug handle (`plantBed`).
-// - The stand (`plantStand`, with the bed): the bed's kinds over the island's groves in place of
-//   their bamboo, to measure the kinds at the island's scale rather than a patch's (`standOver`).
-//   Its kinds are the things that give a `spacing`. `plantStand=<kind>` plants that kind alone at
-//   every culm's place; named bare, all of them:
-//   each culm's place takes a kind by a hash of the place, and the kinds plant in turn, the widest
-//   first, each at its own places in the groves' order, a plant kept where it stands its `spacing`
-//   clear of every plant kept before it (its own half and the other's), so the stand is as dense as
-//   the kinds' crowns allow, follows the groves and holds some of each. Not a placement of the
-//   island's plants: a load to measure by.
+// - The views: tools/island/parity/views.mjs `bed-*` frame the bed from the coast's side, by the bed's
+//   centre and bearing on the debug handle (`plantBed`).
+// - The stand (`plantStand`, with the bed): the bed's kinds that give a `spacing`, over the island's
+//   groves in place of their bamboo, to measure the kinds at the island's scale rather than a patch's; a
+//   load to measure by. `plantStand=<kind>` plants that kind alone at every culm's place. Named bare, all
+//   of them: each culm's place takes a kind by a hash of the place, and the kinds plant in turn, the
+//   widest first, a plant kept where it stands its `spacing` clear of every plant kept before it (its own
+//   half and the other's), so the stand is as dense as the kinds' crowns allow and holds some of each.
 
 export const BED = {
 	radius: 24, // the bed's disc (m): every plant of it stands inside
@@ -60,13 +53,11 @@ export const CLEARED: readonly string[] = [ 'bamboo' ];
 const LAID = PLACED.filter( ( thing ): thing is AnyThing & { bed: ThingBed<ThingFoot> } => thing.bed !== undefined );
 const BED_THINGS = [ ...BED.first.flatMap( ( name ) => LAID.filter( ( thing ) => thing.name === name ) ), ...LAID.filter( ( { name } ) => ! BED.first.includes( name ) ) ];
 
-/** The stand's things and the room each keeps (m, a crown's width), the widest first: see the
- * header. */
+/** The stand's things and the room each keeps (m, a crown's width), the widest first. */
 const STAND = BED_THINGS.flatMap( ( thing ) => thing.bed.spacing && thing.grow ? [ { thing, grow: thing.grow, room: thing.bed.spacing } ] : [] ).sort( ( a, b ) => b.room - a.room );
 export const STAND_KINDS = STAND.map( ( { thing } ) => thing.name );
 
-/** The bed: its centre on the ground, the bearing from the land's centroid ( toward ) and across
- * it, its radius, and each kind's plants. */
+/** The bed: its centre on the ground, its frame (`bedSite`) and each kind's plants. */
 export interface PlantBed {
 	centre: { x: number; y: number; z: number };
 	toward: { x: number; z: number };
@@ -95,7 +86,7 @@ const discPoints = ( x: number, z: number, r: number ) => {
 
 };
 
-/** The bed on `data`'s land, its bearing from the land's `centroid` (see the header). */
+/** The bed on `data`'s land, its bearing from the land's `centroid`. */
 export function pickBed( data: WorldData, centroid: { x: number; z: number }, stand: { places: readonly ThingFoot[]; kinds: readonly string[] } | null = null ): PlantBed {
 
 	const top = surfaceHeights( data ), { centre } = bedSite( data, centroid );
@@ -118,7 +109,6 @@ export function bedSite( data: WorldData, centroid: { x: number; z: number } ): 
 		for ( let z = z0 + BED.lattice / 2; z < z0 + SEABED_TILE; z += BED.lattice ) for ( let x = x0 + BED.lattice / 2; x < x0 + SEABED_TILE; x += BED.lattice ) {
 
 			const points = discPoints( x, z, BED.radius );
-			// the whole disc on the land's top
 			if ( points.some( ( [ px, pz ] ) => sampleRimGround( data.rimGround, px, pz ).distance > - BED.inset ) ) continue;
 			let grove = 0, lo = Infinity, hi = - Infinity;
 			for ( const [ px, pz ] of discPoints( x, z, BED.clear ) ) grove += groveAt( px, pz );
@@ -140,7 +130,6 @@ export function bedSite( data: WorldData, centroid: { x: number; z: number } ): 
 
 }
 
-// The bed's frame at ( x, z ): toward the coast from the land's centroid, and across it.
 function bedFrame( x: number, z: number, centroid: { x: number; z: number } ): { toward: { x: number; z: number }; across: { x: number; z: number } } {
 
 	const dx = x - centroid.x, dz = z - centroid.z, l = Math.hypot( dx, dz );
@@ -149,8 +138,8 @@ function bedFrame( x: number, z: number, centroid: { x: number; z: number } ): {
 
 }
 
-/** The bed with the stand of `kinds` at `places`, those of the island's culms (see the header): the
- * kinds' sites after the bed's own, and every culm of the island cleared. */
+/** The bed with the stand of `kinds` at `places`, those of the island's culms: the kinds' sites after
+ * the bed's own, and every culm of the island cleared. */
 function standOver( bed: PlantBed, places: readonly ThingFoot[], kinds: readonly string[], top: ( x: number, z: number ) => number ): PlantBed {
 
 	// (`kinds` in STAND's order: the widest first)
@@ -205,7 +194,6 @@ function layBed( x: number, z: number, centroid: { x: number; z: number }, top: 
 	};
 	const site = ( px: number, pz: number ): PlantSite => ( { x: px, y: top( px, pz ), z: pz } );
 
-	// the default plant: one, then a lattice in the patch's disc
 	const one = slot( 'default', 1 ), field = slot( 'default', - 1 );
 	const defaults: PlantSite[] = [ site( one.x, one.z ) ];
 	const n = Math.floor( BED.default.patch / BED.default.spacing );
@@ -217,7 +205,6 @@ function layBed( x: number, z: number, centroid: { x: number; z: number }, top: 
 	}
 
 	const stream = ( i: number, j: number ) => mulberry32( ( hash3i( i, j, 9203 ) * 4294967296 ) >>> 0 );
-	// the things, each in its slot
 	const things = Object.fromEntries( BED_THINGS.map( ( thing ) => {
 
 		const { name, bed } = thing;

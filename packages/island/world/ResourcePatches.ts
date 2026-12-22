@@ -3,15 +3,12 @@ import type { Resource } from './Resources.ts';
 
 // The patches of the land's resources: what grows as one stand, though the roster counts it in clumps.
 //
-// What the generator gathers into clumps (things/Placed.ts `clumped`: a stand too dense to list
-// plant by plant, today the bamboo) is many resources for the rules to take from, yet people see one
-// grove. A patch is that grove: the clumps of a kind that stand next to each other, side or corner,
-// on the clumps' lattice, joined as far as they go. The generator's groves (things/bamboo/Groves.ts
-// `groveAt`) lie metres of meadow apart, so each comes out as one patch, the few culms that run ahead
-// of it included, and a culm standing far off alone is a patch of its own. It is read from the roster
-// a record keeps, so a saved island's patches are the ones it was played with, and whatever else is
-// ever listed in clumps grows in patches by the same rule. What stands singly (a tree, a shrub, an
-// outcrop) is in none.
+// What the generator gathers into clumps (things/Placed.ts `clumped`: a stand too dense to list plant by
+// plant, today the bamboo) is many resources for the rules to take from, yet people see one grove. A
+// patch is that grove: the clumps of a kind that stand next to each other, side or corner, on the
+// clumps' lattice, joined as far as they go. The generator's groves (things/bamboo/Groves.ts `groveAt`)
+// lie metres of meadow apart, so each comes out as one patch. It is read from the roster a record keeps,
+// so a saved island's patches are the ones it was played with. What stands singly is in none.
 
 /** The patches of a roster: the ids of each one's clumps, in the roster's order, the patches in the
  * order of their first. */

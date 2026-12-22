@@ -7,20 +7,16 @@ import { resourceId, type Resource } from './Resources.ts';
 
 // What the pointer meets of the island's resources, and what the highlight draws for them.
 //
-// The plants and the stones as the game's pointer and highlight (render's post/Highlight.ts) take
-// them, by the resources of the roster (Resources.ts): a plant's resource is the one its foot names
-// (a bamboo clump's culms together), an outcrop's the stones it still has, each as it stands at its
-// size now (ResourceView.ts).
-// - `copies`: the highlight's copies of one resource or of several at once (a patch:
-//   ResourcePatches.ts). The plants of one kind are a few instanced draws whatever their number
-//   (PlantInstances.ts `list`), so a grove of hundreds of culms costs the draws of one clump.
-//   `samples` gives one copy of every draw a highlight may need, to compile ahead.
-// - `hit`: how far along a ray the first of a resource's plants lies, by the plant's shape: round
-//   its stem's axis as it leans and bows (`stemAxis`) and as the mean wind bends it (Deform.ts
-//   `meanLean`: a grown culm's top stands a metre and more downwind on a fair day), as far as its
-//   kind's CROWN says at each share of its height, at least GRACE. A box or an ellipsoid round a
-//   whole clump would not do: its culms lean metres out, so most of what it holds is air, and the
-//   pointer would light a clump well away from it. An outcrop is hit by its box, which it fills.
+// A plant's resource is the one its foot names (a bamboo clump's culms together), an outcrop's the
+// stones it still has, each as it stands at its size now (ResourceView.ts).
+// - `copies`: of one resource or of several at once (a patch: ResourcePatches.ts). The plants of one kind
+//   are a few instanced draws whatever their number (PlantInstances.ts `list`), so a grove of hundreds of
+//   culms costs the draws of one clump.
+// - `hit`: by the plant's shape, round its stem's axis as it leans and bows (`stemAxis`) and as the mean
+//   wind bends it (Deform.ts `meanLean`: a grown culm's top stands a metre and more downwind on a fair
+//   day). A box or an ellipsoid round a whole clump would not do: its culms lean metres out, so most of
+//   what it holds is air, and the pointer would light a clump well away from it. An outcrop is hit by its
+//   box, which it fills.
 // - `box`: the world box it stands in, whatever the wind: room on every side for the bend of the
 //   strongest wind, so it holds as the wind changes.
 
@@ -29,7 +25,7 @@ export interface Copies {
 	box: THREE.Box3;
 }
 
-/** What the game points at the resources through (see the header), by `resourcePointing`. */
+/** What the game points at the resources through. */
 export interface ResourcePointing {
 	/** the world box a resource stands in now; empty when nothing of it does */
 	box( resource: Resource ): THREE.Box3;
@@ -42,7 +38,6 @@ export interface ResourcePointing {
 	samples(): THREE.Mesh[];
 }
 
-/** The pointing at the island's resources. */
 export function resourcePointing( parts: Parts ): ResourcePointing {
 
 	return {
@@ -114,7 +109,6 @@ function resourceBox( parts: Parts, resource: Resource ): THREE.Box3 {
 
 }
 
-// how far along the ray it meets a plant (see the header), or null
 function plantHit( p: PlantInstance, crown: Outline, ray: THREE.Ray ): number | null {
 
 	const c = Math.cos( p.yaw ), n = Math.sin( p.yaw );

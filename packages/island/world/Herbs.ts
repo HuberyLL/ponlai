@@ -16,40 +16,27 @@ import { understoryShare } from './Understory.ts';
 
 // The broad-leaved herbs: the monstera, the elephant ear, the heliconia and the bird of paradise.
 //
-// They are built from tidewater's understory plants (its code, adapted).
+// They are built from tidewater's understory plants (its code, adapted). Each is a clump of whole
+// leaves, a petiole (vegetation/Frond.ts `petiolePoints`, `addTube`) carrying a blade (`addBlade`) whose
+// outline the material cuts inside its envelope (HerbMaterials.ts). The forms (`herbRecord`) are
+// tidewater's, value for value (tools/island/verify-plant-shapes.mjs compares them), each drawn from one
+// stream seeded by the prototype's seed in tidewater's order. The elephant ear's hearts are peltate,
+// hanging tip down; the heliconia's paddles stand on alternate sides of one plane (distichous), as do
+// most of the bird of paradise's.
 //
-// Each is a clump of whole leaves, a petiole (vegetation/Frond.ts `petiolePoints`, `addTube`)
-// carrying a blade (Frond.ts `addBlade`) whose outline the material cuts inside its envelope
-// (HerbMaterials.ts). The forms (`herbRecord`), as tidewater's builds them, value for value
-// (tools/island/verify-plant-shapes.mjs compares them), each drawn from one stream seeded by the
-// prototype's seed (HERBS[ species ].seeds, tidewater's first) in tidewater's order:
-// - The monstera: eight leaves round the clump by the golden angle, two of them juvenile (small,
-//   whole, pale) and one old (yellowing, drooping), the rest mature: a petiole 0.65 to 1.1 m
-//   (juvenile 0.35 to 0.55 m) arching out of the ground, a heart-shaped blade 0.55 to 0.9 m long
-//   (juvenile 0.28 to 0.38 m), 0.47 of it wide, 0.16 of it behind the petiole (the basal lobes).
-// - The elephant ear: eight leaves, one old and one young, on tall upright petioles 0.8 to 1.4 m,
-//   each a peltate heart 0.75 to 1.25 m long hanging tip down, 0.42 of it wide, 0.3 behind the
-//   petiole.
-// - The heliconia: five pseudostems 1.1 to 2.1 m tall leaning out from the clump, each with three
-//   or four paddle leaves 0.8 to 1.3 m long on alternate sides of one plane (distichous), and on
-//   most of them an upright zig-zag of six to eight scarlet boat-shaped bracts above the leaves.
-// - The bird of paradise: a fan of eleven stiff grey-green paddle leaves 0.45 to 0.65 m on
-//   petioles 0.55 to 1 m, mostly in one plane, and two or three flowers on stalks 0.85 to 1.15 m
-//   among them: a level beak with three orange sepals and a blue tongue standing out of it.
 // What a herb carries beyond tidewater's record, per vertex (`vertexValues`): where it hangs
 // (`plantPart`: its share of the clump's height), its sway (`leafSway`), its leaf's limbs
 // (TreeMesh.ts BRANCH_ATTRIBUTES) and the leaf's own values for its colour and its cut (`leaf`:
 // tidewater's part, age, half-width and seed).
-// The wind (Deform.ts), as the banana's (things/banana/Draw.ts): the clump bends from its foot as one plant,
-// its load a starting value; each leaf bends from its petiole's foot as a branch, its blade from
-// where it joins the petiole as a spray; the blade flutters by tidewater's weight, most at its
-// margin. Starting values, to be set on the plant bed.
-// Each prototype has a far level (`FAR`: every tube three-sided, every blade three rows long and one
-// cell across each half), switched by a leaf's width (vegetation/Lod.ts LEVEL_SWITCH).
-// Drawn as instances (vegetation/PlantInstances.ts), one vegetation kind a species with the
-// vegetation's shadow filter and prepass, its petioles and blades in one draw, at the island's herbs
-// and the plant bed's (each species' things/<species>/Place.ts; its form and its surface are still
-// here, all four together).
+//
+// The wind (Deform.ts), as the banana's (things/banana/Draw.ts): the clump bends from its foot as one
+// plant; each leaf bends from its petiole's foot as a branch, its blade from where it joins the petiole
+// as a spray; the blade flutters by tidewater's weight, most at its margin. Starting values, to be set
+// on the plant bed.
+//
+// Each prototype has a far level (`FAR`), switched by a leaf's width (vegetation/Lod.ts LEVEL_SWITCH).
+// Drawn as instances, one vegetation kind a species, its petioles and blades in one draw, at the island's
+// herbs and the plant bed's (each species' things/<species>/Place.ts).
 
 export type HerbSpecies = 'monstera' | 'elephantEar' | 'heliconia' | 'strelitzia';
 
@@ -122,9 +109,8 @@ class HerbBuilder {
 
 	}
 
-	/** A leaf's limbs: it bends from `foot` to the blade's tip, its blade from `joint` (where it
-	 * meets the petiole) to the tip; the tip reckoned along the blade's pitch, length `L` in front
-	 * of the joint. */
+	/** A leaf's limbs: it bends from `foot` to the blade's tip, its blade from `joint` to the tip; the tip
+	 * reckoned along the blade's pitch, length `L` in front of the joint. */
 	leaf( foot: THREE.Vector3, joint: THREE.Vector3, dirH: THREE.Vector3, pitch: number, L: number, give: { leaf: number; blade: number } ): void {
 
 		const tip = joint.clone().addScaledVector( dirH, Math.cos( pitch ) * L ).add( new THREE.Vector3( 0, Math.sin( pitch ) * L, 0 ) );
@@ -232,7 +218,6 @@ function heliconia( h: HerbBuilder, seed: number ): void {
 		for ( let k = 0; k <= 4; k ++ ) pts.push( base.clone().lerp( top, k / 4 ) );
 		h.still();
 		h.tube( pts, { radius: ( f ) => 0.028 - 0.012 * f, radial: 5, part: HERB_PART.HELICONIA, age: 0.3, seed: sd, phase: ph, s0: 0, s1: 0.55 } );
-		// distichous leaves: alternate sides of one plane per stem
 		const plane = rand() * Math.PI;
 		const nl = 3 + Math.floor( rand() * 2 );
 		for ( let k = 0; k < nl; k ++ ) {
@@ -258,7 +243,7 @@ function heliconia( h: HerbBuilder, seed: number ): void {
 
 		}
 
-		// inflorescence on some stems: an upright zig-zag of boat-shaped bracts above the leaves
+		// an upright zig-zag of boat-shaped bracts above the leaves, on some stems
 		if ( rand() < 0.6 ) {
 
 			h.still();
@@ -297,7 +282,6 @@ function strelitzia( h: HerbBuilder, seed: number ): void {
 	const n = 11;
 	for ( let i = 0; i < n; i ++ ) {
 
-		// fan: mostly in one plane (distichous), spread a little
 		const side = i % 2 ? 1 : - 1;
 		const az = 0.3 + ( side > 0 ? 0 : Math.PI ) + ( rand() - 0.5 ) * 0.9;
 		dirH.set( Math.cos( az ), 0, Math.sin( az ) );
@@ -360,9 +344,8 @@ function strelitzia( h: HerbBuilder, seed: number ): void {
 
 const BUILD: Record<HerbSpecies, ( h: HerbBuilder, seed: number ) => void> = { monstera, elephantEar, heliconia, strelitzia };
 
-/** The herb of `species` and `seed`'s record at `level`: at NEAR tidewater's build of the species
- * for `seed`, value for value, with the kind's attributes beside it; and its height (m: the near
- * level's). */
+/** The herb of `species` and `seed`'s record at `level` (at NEAR tidewater's build, value for value)
+ * with the kind's attributes beside it, and its height (m: the near level's). */
 export function herbRecord( species: HerbSpecies, seed: number, level: Level = NEAR ): { record: CanopyBuilder; height: number } {
 
 	const h = new HerbBuilder( level );
@@ -395,7 +378,6 @@ function reach( b: CanopyBuilder ): number {
 
 }
 
-/** The herbs of one species at `sites`: their prototypes' draws under `root`, near and far. */
 class Herb {
 
 	readonly plants: PlantInstances;
@@ -427,8 +409,7 @@ class Herb {
 
 }
 
-/** The herbs of a species in the scene, as one vegetation kind. No tier changes its cost and it keeps
- * no history. */
+/** The herbs of a species in the scene, as one vegetation kind. */
 export const herbDrawn = ( placed: PlacedThing & { name: HerbSpecies } ): DrawnThing => ( {
 	placed,
 	build( sites, { shared } ) {
