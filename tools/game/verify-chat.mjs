@@ -35,9 +35,10 @@
 //   it while it thinks drop what it thought, which is told, and it thinks again; words it only
 //   overheard drop nothing.
 // - queue: those the player spoke to first, then the others in the order they began to wait, so
-//   none waits for ever; a body whose mind waits decides as ever, its answers acted on; one whose
-//   turn came to nothing (dropped, failed) keeps its place; one who falls asleep waiting leaves the
-//   queue; a body asked asleep that chooses to think wakes up to.
+//   none waits for ever; a body whose mind waits decides as ever, its answers acted on; one with
+//   nothing in hand that chose to think is asked nothing more until its mind had its turn, but when
+//   something happens to it; one whose turn came to nothing (dropped, failed) keeps its place; one
+//   who falls asleep waiting leaves the queue; a body asked asleep that chooses to think wakes up to.
 // - reading: the brain reads each line heard with whom it was said to, and who hears it now, of the
 //   islanders alone; the body reads the same lines, word for word; its own beginning only grows;
 //   the brain's names for whom it speaks to come back as ids, everyone near as everyone; someone
@@ -99,6 +100,11 @@ const FAULTS = [
 	[ 'queue', 'sim/Sim.ts', 'later( a ) - later( b ) || ', '', /the player's first/ ],
 	[ 'queue', 'sim/Sim.ts', 'later( a ) - later( b ) || a.wake.since - b.wake.since', 'later( a ) - later( b ) || b.wake.since - a.wake.since', /order they began/ ],
 	[ 'queue', 'sim/Sim.ts', '			if ( this.thinking( v.id ) || this.talks.has( v.id ) ) continue;\n', '			if ( this.minds( v ) ) continue;\n', /decides as ever/ ],
+	[ 'queue', 'sim/Sim.ts', ' && ! waits', '', /is asked nothing more/ ],
+	[ 'queue', 'sim/Sim.ts', '( due || asked || ( idle && ! v.activity && ! waits ) )', '! waits && ( due || asked || ( idle && ! v.activity ) )', /decides as ever/ ],
+	[ 'queue', 'sim/Sim.ts', 'const waits = this.minds( v ) && [ ...v.wake.mind, ...v.wake.thinking ].includes( \'think\' )', 'const waits = this.minds( v )', /spoken to/ ],
+	[ 'queue', 'sim/Sim.ts', 'const waits = this.minds( v ) && [ ...v.wake.mind, ...v.wake.thinking ]', 'const waits = this.minds( v ) && [ ...v.wake.mind ]', /loaded/ ],
+	[ 'queue', 'sim/Sim.ts', 'const waits = this.minds( v ) && [', 'const waits = [', /an agent without a mind/ ],
 	[ 'queue', 'sim/Sim.ts', '				wake.thinking = [];\n				wake.since = since;\n', '				wake.thinking = [];\n', /keeps its place/ ],
 	[ 'queue', 'sim/Sim.ts', '			wake.thinking = [];\n			wake.since = since;\n			if ( this.backOff', '			wake.thinking = [];\n			if ( this.backOff', /failed keeps its place/ ],
 	[ 'queue', 'sim/Sim.ts', '		for ( const v of this.state.villagers ) if ( v.wake.mind.length > 0 && ! isAware( v ) ) v.wake.mind = [];\n', '', /leaves the queue/ ],
@@ -489,6 +495,76 @@ const parts = {
 
 		}
 		assert.deepEqual( turns, [ z.id, x.id, y.id ], 'each has its turn in the order they began to wait: none waits for ever' );
+		// a body with nothing in hand that chose to think, beside one whose mind is slow
+		for ( const how of [ 'answered', 'failed', 'spoken to', 'loaded', 'without a mind' ] ) {
+
+			const h = game( m, 2 ), [ busy, idle ] = h.people;
+			h.sim.step( 1 );
+			await h.slow.rest();
+			h.sim.callMind( busy, 'think' );
+			h.sim.step( 1 );
+			await h.slow.rest();
+			const [ slow ] = h.slow.take( 'mind' ), handsFree = () => Object.assign( idle, { activity: null, action: null, path: null } );
+			assert.equal( slow?.who, busy.id );
+			/** how often the body is asked in so many ticks, each time answering that it thinks */
+			const asks = async ( sim, agent, ticks ) => {
+
+				let n = 0;
+				for ( let k = 0; k < ticks; k ++ ) {
+
+					sim.step( 1 );
+					for ( const q of agent.take( 'choice' ) ) ( n += q.who === idle.id, q.answer( q.who === idle.id ? { mind: 'think' } : {} ) );
+					await settle();
+
+				}
+				return n;
+
+			};
+			handsFree();
+			if ( how === 'spoken to' ) {
+
+				h.sim.callMind( idle, 'spoken-to' );
+				h.sim.step( 1 );
+				assert.equal( h.slow.take( 'choice', idle.id ).length, 1, 'one whose mind waits because it was spoken to is asked, with nothing in hand' );
+				continue;
+
+			}
+			assert.equal( await asks( h.sim, h.slow, 40 ), 1, 'a body that chose to think is asked nothing more while its mind waits for its turn' );
+			if ( how === 'without a mind' ) {
+
+				const bodies = new Slow();
+				bodies.think = undefined;
+				h.sim.agent = bodies;
+				h.sim.step( 1 );
+				assert.equal( bodies.take( 'choice', idle.id ).length, 1, 'under an agent without a mind there is no turn to wait for' );
+				continue;
+
+			}
+			if ( how === 'loaded' ) {
+
+				// (saved while both were asked: neither question is in flight in the loaded game)
+				const save = h.sim.save(), on = m.loadGame( save, input ), next = new Slow(), one = on.villager( idle.id );
+				Object.assign( one.wake, { mind: [], thinking: [ 'think' ], since: busy.wake.since + 1 } );
+				on.agent = next;
+				assert.equal( await asks( on, next, 20 ), 0, 'nor in a loaded game' );
+				continue;
+
+			}
+			h.sim.setNeed( idle.id, 'hydration', 15 );
+			assert.equal( await asks( h.sim, h.slow, 120 ), 1, 'something that happens to it has it asked, once' );
+			slow.answer( [] );
+			await settle();
+			h.sim.step( 1 );
+			await h.slow.rest( [ idle.id ] );
+			const [ turn ] = h.slow.take( 'mind', idle.id );
+			assert.ok( turn, 'its mind has its turn' );
+			if ( how === 'answered' ) turn.answer( [] );
+			else turn.fail( new Error( 'no connection' ) );
+			await settle();
+			h.sim.step( 1 );
+			assert.equal( h.slow.take( 'choice', idle.id ).length, 1, 'then the body is asked again' );
+
+		}
 		// one whose turn was dropped, or failed, keeps its place
 		const b = game( m, 3 ), [ p, q, r ] = b.people;
 		b.sim.step( 1 );
@@ -543,7 +619,7 @@ const parts = {
 		await choose( e, dozing, { mind: 'think' } );
 		const woke = e.sim.take();
 		assert.ok( m.isAware( dozing ) && woke.some( ( x ) => x.kind === 'finished' && x.who === dozing.id && x.outcome === 'interrupted' ) && dozing.wake.mind.includes( 'think' ), 'a body asked asleep that chooses to think wakes up to think' );
-		return `the player's first, then first come first served (${ turns.join( ', ' ) }); a place kept; asleep out of the queue`;
+		return `the player's first, then first come first served (${ turns.join( ', ' ) }); a place kept; asleep out of the queue; one that chose to think asked no more meanwhile`;
 
 	},
 

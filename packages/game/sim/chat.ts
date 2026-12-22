@@ -33,9 +33,10 @@ import type { EntityId, Member, SimSystems, Villager } from './types.ts';
 //   each one's own: an islander spoken to has its body decide (senses.ts), one who only overheard
 //   too, and the body may choose to think. One the player spoke to has its mind called at once (Wake
 //   `mind`, `spoken-to`), those one line of the player's speaks to together in an order drawn (one
-//   without a mind has its body decide), and thinks by itself, after the talk where there is one, or
-//   where the player's was a nudge. Who thinks when, one at a time among those who hear each other,
-//   is Sim.ts `wakeMinds`; words said to a mind while it thinks void the thought (Sim.ts `think`).
+//   without a mind has its body decide): it answers in the talk they open, and where there is none (a
+//   nudge, an agent without talks, a talk it gave no answer in) it thinks by itself. Who thinks when,
+//   one at a time among those who hear each other, is Sim.ts `wakeMinds`; words said to a mind while
+//   it thinks void the thought (Sim.ts `think`).
 //
 // Every line said is numbered (`count`) and said the moment the mind's answer is acted on; it takes
 // no time of its own. The words themselves are kept by those who heard them and in

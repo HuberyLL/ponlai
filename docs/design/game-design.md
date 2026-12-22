@@ -389,8 +389,10 @@ When an islander knows that someone spoke, and when its mind thinks:
   before said; minds out of each other's earshot think at the same time. Those waiting take turns:
   those the player spoke to first, then the others in the order they began to wait. One whose turn
   came to nothing keeps its place; one who falls asleep waiting leaves the queue. Those in a talk
-  answer together instead, and wait for their turn once out of it. A body whose mind
-  waits decides as ever; only while its mind thinks does it make no new choice.
+  answer together instead, and what their minds waited for is answered there. A body whose mind
+  waits because the player spoke decides as ever. One that chose to think has decided, and is asked
+  again before its mind's turn only when something happens. While its mind thinks, a body makes no
+  new choice.
 - Words said to a mind while it thinks drop what it thought, and it thinks again for the same
   reasons; words it only overheard drop nothing.
 - For each line the game keeps who said it, to whom, when, where and who heard it; the record keeps
@@ -406,26 +408,29 @@ What an islander says is answered there and then, mind to mind, with no step of 
   only overhear. The player's words open a talk with the islanders they are for; those of them who
   do not hear each other each talk with the player alone. Whoever hears a later line and is in no
   talk comes into it, and whoever speaks beside a talk joins it.
-- **A beat**: everyone in it is asked at once, from the same moment, to say one line, to say nothing
-  for now, or to stop talking and go do something, which may come with a last line. One of the lines
-  is said: that of someone the last line was said to, else of any of the others, else of whoever
-  spoke last. Where several could, the game's seed draws one. What the others would have said was
-  never said. The player says what they like when they like, and is in no beat.
+- **A beat**: everyone in it is asked at once, from the same moment. To talk is to think: a mind can
+  do all it can when it thinks by itself (say a line, write its plan, how it sees itself, its dream),
+  and it can say nothing for now, or stop talking and go do something, which may come with a last
+  line. One of the lines is said: that of someone the last line was said to, else of any of the
+  others, else of whoever spoke last. Where several could, the game's seed draws one. What the
+  others would have said was never said; what each wrote of its own stands. The player says what
+  they like when they like, and is in no beat.
 - **Its end**: a talk ends when nobody has anything to say, or when fewer than two are left, the
   player counted among them once they spoke in it. After fourteen lines it ends by itself, as a
   safeguard. Those left read who walked off.
-- **Afterwards**: each of them thinks by itself, with all that was said, and may write its plan.
-  Then its body decides. One who answered in the talk says nothing in that thought: words said then
-  would open the next talk before anybody did what they said they would.
+- **Afterwards**: nobody is made to think it over. What was said is in the memory of those who heard
+  it, the plan is as its islander left it, and the body decides what comes next, from both: thinking
+  is one of its options, as ever.
 - **The body meanwhile**: it stands where it is, finishes what is in its hands and chooses nothing.
   A walk goes on afterwards. A line takes as long as its answer takes to come, and hunger, thirst,
   warmth and health run on. What comes over the body in the talk (it is thirsty, it is cold) the
   mind reads at the next beat, and it is for the mind to go or to stay.
-- Words the player says while a beat is being answered void it: everyone is asked again with them.
-  An islander whose mind gave no answer said nothing. One who walked off is not brought back by
-  what they still overhear.
+- Words the player says while a beat is being answered void it, what was written in it too: everyone
+  is asked again with them. An islander whose mind gave no answer said nothing. One who walked off
+  is not brought back by what they still overhear.
 - In a pause only the talks the player spoke in go on. A saved game keeps what was said, and not the
-  talk: loaded, whoever was in one thinks by itself.
+  talk: loaded, the bodies of those in one decide. A mind that had not yet answered the player's
+  words thinks by itself, however the talk was cut off.
 
 ### Building
 
@@ -679,15 +684,14 @@ rules' to say.
   line or above and burnt below it again.
 - Its action ended, done or failed (not when it broke it off itself for another).
 - Its mind came back from thinking.
-- It has nothing under way.
+- It has nothing under way, unless it chose to think and waits for its mind's turn.
 
 What reaches it and is kept only, never asked about: what others do in sight with what is
 everyone's (storing, taking out, adding fuel, delivering, handing to another), the sky and the wind
 turning, someone coming back into sight, what its mind did (its own words included), who walked off
 from a talk, and the player's words to it, which go to its mind.
 
-It is never asked while its mind thinks. Then it goes on with what it has in hand. While its mind
-waits for its turn, it is asked as ever. An answer that
+It is never asked while its mind thinks. Then it goes on with what it has in hand. An answer that
 lands while its mind thinks, begun since it was asked, is dropped, and the body is asked again once
 the mind is back. After an action over in an instant, the next is asked a game minute after it
 began, so one that picks such things without end is not asked without end. An answer that could
@@ -695,10 +699,10 @@ not be done is asked again a game minute later. A mind that gives no answer is a
 minute later, then twice as long each time, at most a game hour apart, and the islander remembers
 once for the run that its mind went blank; meanwhile the body decides as usual.
 
-In a talk the body is never asked ([Talks](#talks)).
+In a talk the body is never asked, and it decides once it is out of it ([Talks](#talks)).
 
-Its mind thinks by itself for three reasons only: the player nudged it, the body chose to think, or
-a talk it was in is over.
+Its mind thinks by itself for two reasons only: the player spoke to it or nudged it, and no talk has
+answered that, or the body chose to think.
 
 ### The brain
 
@@ -721,9 +725,9 @@ remembers, records or shows it. A call of any other tool, and what it writes out
 they had never been.
 
 In a talk the mind reads the same page, its own first words and what it heard among what has just
-happened, and after it only the lines that came since, so that the vendor can keep the whole of it.
-Its tools there are three: speak, the same as ever; say nothing for now; stop talking and go do
-something.
+happened, and after it only what is new: what it wrote there, under its title, and the lines that
+came since, so that the vendor can keep the whole of it. Its tools there are the same five and two
+more: say nothing for now; stop talking and go do something.
 
 Each islander may have a language model of their own; the others think with the one the player chose
 for the island in the settings: by default Claude Sonnet, or DeepSeek Flash where there is no key

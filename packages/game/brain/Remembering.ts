@@ -48,7 +48,9 @@ import type { Telling } from './Reading.ts';
 //   one: a line once read tells the same ever after, whatever word its day goes by, so what a
 //   vendor keeps stays good (Models.ts).
 //   What came while he thought, which that thought did not read, follows it. That he thought is no
-//   line, nor that he made a plan: what he said is.
+//   line, nor that he made a plan: what he said is. A talk (sim/talk.ts) is no such thought: all of
+//   it is among what came since the last one, and a plan he made in it is made at its place there
+//   (`sincePlan`).
 // - The days grown old stand first, as he retold them (sim/mind.ts). When all of it holds MEMORY_MOST,
 //   the oldest lines up to MEMORY_OLD grow old together (`grownOld`), never half a line, never one
 //   whose events are mixed with those of a line that stays, nor within one stretch of taking and
@@ -156,16 +158,24 @@ export class Remembering {
 
 	}
 
-	/** what happened since today's plan was made, a line each, his thoughts among it: the body's */
+	/** what happened since today's plan was made, a line each, his thoughts among it: the body's. A plan
+	 * made in a thought is told with all he did in that thought; one made in a talk with what came
+	 * after it there. */
 	sincePlan(): string[] {
 
-		const chapters = this.chapters(), planned = ( c: Chapter ) => c.own.some( ( i ) => this.recent[ i ].event.kind === 'planned' );
+		const chapters = this.chapters(), isPlan = ( i: number ) => this.recent[ i ].event.kind === 'planned', planned = ( c: Chapter ) => c.own.some( isPlan );
+		const says = ( i: number, row: 'planned' | 'kept' ) => this.line( this.recent[ i ].event.tick, this.t.say( `ask.${ row }` ) );
 		let from = chapters.length - 1;
-		while ( from > 0 && ! planned( chapters[ from ] ) ) from --;
-		return chapters.slice( from ).flatMap( ( c ) => [
-			...c.thought === undefined ? [] : [ this.line( this.recent[ c.thought ].event.tick, this.t.say( planned( c ) ? 'ask.planned' : 'ask.kept' ) ) ],
-			...this.linesOf( c ).map( ( line ) => this.read( line ) ),
-		] );
+		while ( from > 0 && ! planned( chapters[ from ] ) && ! chapters[ from ].rest.some( isPlan ) ) from --;
+		const { rest } = chapters[ from ], inTalk = rest.filter( isPlan ).at( - 1 );
+		if ( inTalk !== undefined ) chapters[ from ] = { own: [], rest: rest.slice( rest.indexOf( inTalk ) + 1 ) };
+		return [
+			...inTalk === undefined ? [] : [ says( inTalk, 'planned' ) ],
+			...chapters.slice( from ).flatMap( ( c ) => [
+				...c.thought === undefined ? [] : [ says( c.thought, planned( c ) ? 'planned' : 'kept' ) ],
+				...this.linesOf( c ).map( ( line ) => this.read( line ) ),
+			] ),
+		];
 
 	}
 

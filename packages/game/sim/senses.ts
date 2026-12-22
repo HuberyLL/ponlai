@@ -27,7 +27,8 @@ import type { Landmark, Vec2, Villager, Wake } from './types.ts';
 //   sky and the wind turning, someone coming back into sight or leaving a talk, and what its own mind
 //   did, its words included. The player's words go to its mind instead (chat.ts), and so do all words
 //   where the agent takes part in talks (talk.ts): whoever is in one has its body decide once it is out
-//   of it. Nothing polls: beside these, a body with nothing under way is asked (Sim.ts `wake`).
+//   of it. Nothing polls: beside these, a body with nothing under way is asked, but for one that chose
+//   to think and waits for its mind's turn (Sim.ts `wake`).
 //
 // How an event is perceived:
 //

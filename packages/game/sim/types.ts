@@ -120,9 +120,8 @@ export interface StoreSeen { items: Items; room: number; at?: number }
 /** Something that happened, as one who perceived it keeps it. */
 export interface Recent { event: SimEvent }
 
-/** Why a mind is asked: the player spoke to it (words, or a nudge), its body chose to think, or a talk
- * it answered in is over (talk.ts). */
-export type MindReason = 'spoken-to' | 'think' | 'talked';
+/** Why a mind is asked: the player spoke to it (words, or a nudge), or its body chose to think. */
+export type MindReason = 'spoken-to' | 'think';
 
 /** What an islander's agent is still to be asked, on two lines that never wait for each other:
  * what to do next, and what to think. A question in flight stays written here (`asked`,

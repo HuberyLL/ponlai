@@ -54,8 +54,10 @@ import type { ToolText, WriteRequest } from './Waking.ts';
 // - In a talk (sim/talk.ts) he reads that same page, as it was when the talk came to him, with the
 //   talk from its first line as what has just happened (`talk`), his own first words among it. From
 //   then on nothing on the page changes: what is said, and what else happens to him, is written
-//   after it, a line each, as his memory has it. He has three tools there: `speak`, the same as when
-//   he thinks, `silent` and `go`. The page says nothing of how one talks.
+//   after it, a line each, as his memory has it. What he wrote there (his plan, how he sees himself,
+//   his dream) stands before the lines that came after it, under its own title as on any page, and
+//   they under theirs. He has every tool there that he thinks with, and two more, `silent` and `go`.
+//   The page says nothing of how one talks.
 // - Once what he remembers is full, the oldest of it is put to the brain by itself (`retell`): those
 //   lines after what it retold before, how he sees himself in his own words alone, and one tool.
 // - To speak he first writes which lines he knows it from, between whom he speaks to and his
@@ -131,8 +133,14 @@ type Values = Record<string, unknown>;
 /** how names or things are told together (`join.*`) */
 type Join = 'and' | 'unseen' | 'hear' | 'items' | 'or' | 'did' | 'parts' | 'with';
 
+/** What he writes himself, in the order he reads it in. */
+const OWN = [ 'self', 'dream', 'plan' ] as const;
+
+/** What he writes himself, as he reads it. */
+export type OwnPages = Record<typeof OWN[ number ], string>;
+
 /** The six things on an islander's mind, in his words, as he reads them. */
-export interface MindPages { memory: string[]; now: string; actions: string; self: string; dream: string; plan: string }
+export interface MindPages extends OwnPages { memory: string[]; now: string; actions: string }
 
 // the word for a number by a table of grades: the first whose bound it is under (or at, `upTo`)
 const under = <T extends string>( table: readonly ( readonly [ number, T ] )[], x: number ): T => table.find( ( [ most ] ) => x < most )![ 1 ];
@@ -897,15 +905,22 @@ export class Telling {
 
 	}
 
+	/** what he writes himself: how he sees himself, his dream, today's plan */
+	own(): OwnPages {
+
+		const { mind } = this.p, empty = this.say( 'empty' );
+		return { self: this.self(), dream: mind.dream || empty, plan: mind.plan || empty };
+
+	}
+
 	/** the six things on his mind (see the header), and the day each line of his memory tells of;
 	 * `inTalk`: how many of the last things that happened are a talk's (Remembering.ts `remembered`) */
 	pages( inTalk = 0 ): MindPages & { news: string[]; earlier: string; days: number[] } {
 
-		const { mind } = this.p, empty = this.say( 'empty' );
 		// (told in the order they are read in, but for what he can do, read before what he perceives,
 		// which names a stranger by the short words whatever was told before)
 		const { earlier, memory, days, news } = new Remembering( this ).remembered( inTalk ), now = this.now();
-		return { earlier, memory, days, now, news: news(), actions: this.actions(), self: this.self(), dream: mind.dream || empty, plan: mind.plan || empty };
+		return { earlier, memory, days, now, news: news(), actions: this.actions(), ...this.own() };
 
 	}
 
@@ -921,18 +936,17 @@ const text = ( description?: string ) => ( { type: 'string', ...description && {
 const tool = ( description: string, properties: Record<string, unknown> ): ToolText => ( { description, schema: { type: 'object', properties, required: Object.keys( properties ), additionalProperties: false } } );
 
 /** The tools the brain is told of: the same words for every islander of a game who thinks with the
- * same model (its vendor's own few words, see the header); `inTalk`: the three of a talk. */
+ * same model (its vendor's own few words, see the header); `inTalk`: a talk's two after them. */
 function tools( t: Telling, model = '', inTalk = false ): Record<string, ToolText> {
 
 	const vendor = parseModel( model )?.vendor, say = ( key: string ) => vendor && t.say( `toolOf.${ vendor }.${ key }` ) || t.say( `tool.${ key }` );
-	const speak = tool( say( 'speak' ), { to: { type: 'array', items: { type: 'string' }, minItems: 1, description: say( 'speakTo' ) }, [ FROM ]: text( say( 'speakFrom' ) ), words: text( say( 'speakWords' ) ) } );
-	if ( inTalk ) return { speak, silent: tool( say( 'silent' ), {} ), go: tool( say( 'go' ), {} ) };
 	return {
-		speak,
+		speak: tool( say( 'speak' ), { to: { type: 'array', items: { type: 'string' }, minItems: 1, description: say( 'speakTo' ) }, [ FROM ]: text( say( 'speakFrom' ) ), words: text( say( 'speakWords' ) ) } ),
 		plan: tool( say( 'plan' ), { text: text( say( 'planText' ) ) } ),
 		self_add: tool( say( 'selfAdd' ), { text: text() } ),
 		self_change: tool( say( 'selfChange' ), { old: text( say( 'selfOld' ) ), text: text( say( 'selfText' ) ) } ),
 		want: tool( say( 'want' ), { text: text() } ),
+		...inTalk && { silent: tool( say( 'silent' ), {} ), go: tool( say( 'go' ), {} ) },
 	};
 
 }
@@ -962,7 +976,7 @@ function written( t: Telling, model?: string, inTalk = 0 ): Omit<WriteRequest, '
 		// (the days before yesterday; and, first, those of them that were so yesterday already)
 		settled: [ before( p.time.day - 2 ), before( p.time.day - 1 ) ],
 		prompt: [
-			...( [ 'self', 'dream', 'plan', 'actions', 'now' ] as const ).map( ( key ) => column( key, page[ key ] ) ),
+			...( [ ...OWN, 'actions', 'now' ] as const ).map( ( key ) => column( key, page[ key ] ) ),
 			...news.length > 0 ? [ column( 'news', news.join( '\n' ) ) ] : [],
 		].join( '\n' ),
 	};
@@ -989,25 +1003,26 @@ export const wordsReading: Reading = {
 
 	},
 
-	write( p, model, talked ) {
+	write( p, model ) {
 
-		const request = written( new Telling( p ), model );
-		if ( talked ) delete request.tools.speak;
-		return request;
+		return written( new Telling( p ), model );
 
 	},
 
 	talk( p, since, model, before ) {
 
-		const t = new Telling( p, before?.met );
+		const t = new Telling( p, before?.met ), own = t.own();
 		if ( ! before ) {
 
 			const request = written( t, model, since );
-			return { request: { ...request, ends: [] }, met: t.known() };
+			return { request: { ...request, ends: [] }, met: t.known(), own };
 
 		}
-		const { request } = before, lines = new Remembering( t ).latest( since ).map( ( line ) => `${ line }\n` );
-		return { request: { ...request, prompt: request.prompt + lines.join( '' ), ends: [ ...request.ends!, request.prompt.length ] }, met: t.known() };
+		const { request } = before, lines = new Remembering( t ).latest( since ).map( ( line ) => `${ line }\n` ), anew = OWN.filter( ( key ) => own[ key ] !== before.own[ key ] );
+		// (what he wrote anew under its title, and what came after it under its own; with nothing after
+		// it yet, it is written once something is)
+		const more = lines.length === 0 ? '' : anew.length === 0 ? lines.join( '' ) : [ '', ...anew.map( ( key ) => columnOf( t, key, own[ key ] ) ), columnOf( t, 'news', lines.join( '' ).trimEnd() ) ].join( '\n' );
+		return { request: { ...request, prompt: request.prompt + more, ends: [ ...request.ends!, request.prompt.length ] }, met: t.known(), own: more ? own : before.own };
 
 	},
 

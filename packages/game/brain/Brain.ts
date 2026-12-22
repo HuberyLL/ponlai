@@ -1,13 +1,13 @@
 import type { Agent, Choosing, Perception, Retelling, ToolCall } from '../sim/agent.ts';
-import { isTalkedOut } from '../sim/talk.ts';
 import type { InTalk } from '../sim/talk.ts';
-import type { EntityId, MindReason } from '../sim/types.ts';
+import type { EntityId } from '../sim/types.ts';
 import { JEV } from './Jev.ts';
 import type { Decide, Decided, DecideRequest } from './Jev.ts';
 import { ModelError } from './ModelError.ts';
 import { MODELS, defaultChoice } from './Waking.ts';
 import type { Write, WriteRequest, Written } from './Waking.ts';
 import { GO_ON, THINK } from './Reading.ts';
+import type { OwnPages } from './Reading.ts';
 
 // An islander's body and brain: a decision model that picks each action, a language model that thinks.
 //
@@ -22,16 +22,16 @@ import { GO_ON, THINK } from './Reading.ts';
 //   weigh no option above another.
 // - The brain is the language model (Models.ts; each islander's own: types.ts Mind `model`, else
 //   the one the player chose for the island (BrainOptions `model`), else the game's own (Waking.ts `defaultChoice`)).
-//   It thinks when the body chooses to, when the player speaks to the islander (sim/chat.ts), or
-//   when a talk is over (below; it then has every tool but the one to speak with),
+//   It thinks when the body chooses to, or when the player speaks to the islander (sim/chat.ts),
 //   and answers with calls of its tools: speak, write today's plan, add or change a sentence of how
 //   it sees itself, write its dream; several, or none. It never moves the body: what it means the
 //   body to do it writes in the plan, which the body reads at every decision.
-// - In a talk (sim/talk.ts) the language model is asked at each beat, with three tools: to say a line,
-//   to say nothing for now, to stop talking and go. It reads all it reads to think, as things were
-//   when the talk came to it, and after that the talk so far and what else happened meanwhile, a line
-//   each: at each beat what it read at the one before (kept here, `talks`), word for word, with the
-//   new lines after it, so a vendor finds all but those kept.
+// - In a talk (sim/talk.ts) the language model is asked at each beat, with all the tools it thinks
+//   with, the same in every word, and two more: to say nothing for now, to stop talking and go. It
+//   reads all it reads to think, as things were when the talk came to it, and after that what it has
+//   written since, the talk so far and what else happened meanwhile: at each beat what it read at the
+//   one before (kept here, `talks`), word for word, with what is new after it, so a vendor finds all
+//   but that kept.
 // - Once the islander remembers all it can, the same language model is asked, by itself, to tell the
 //   oldest of it again (sim/mind.ts, Reading.ts `retell`): it reads that, who it is and how it sees
 //   itself, nothing of the moment, and has one tool. What it writes takes the place of what it read.
@@ -48,23 +48,24 @@ import { GO_ON, THINK } from './Reading.ts';
 /** the longest a failure is held back (ms) */
 const LONGEST_WAIT = 30_000;
 
-/** What the brain read at a beat of a talk, and the strangers told of there so far. */
-export interface TalkPage { request: Omit<WriteRequest, 'model'>; met: string[] }
+/** What the brain read at a beat of a talk, the strangers told of there so far, and what its own
+ * writing was as it was last read there. */
+export interface TalkPage { request: Omit<WriteRequest, 'model'>; met: string[]; own: OwnPages }
 
 /** What the models are given to read, and what their answers mean (Reading.ts). */
 export interface Reading {
 	/** the body's question, and its options' names with their ids (an action's, GO_ON or THINK) */
 	decide( p: Perception ): { request: DecideRequest; ids: ReadonlyMap<string, string> };
 	/** everything the brain reads, and its tools, in the words of the model asked (a few of a tool's
-	 * may be its vendor's own; without a model, the words of all); `talked`: a talk is over, and
-	 * there is no tool to speak with (sim/talk.ts) */
-	write( p: Perception, model?: string, talked?: boolean ): Omit<WriteRequest, 'model'>;
+	 * may be its vendor's own; without a model, the words of all) */
+	write( p: Perception, model?: string ): Omit<WriteRequest, 'model'>;
 	/** the oldest of what it remembers, to be told again (sim/agent.ts Retelling), what the brain reads
 	 * for it, and the text among the calls it made; null while its memory is not full */
 	retell( p: Perception ): Omit<Retelling, 'text'> & { request: Omit<WriteRequest, 'model'>; told( calls: Written[ 'calls' ] ): unknown } | null;
 	/** what the brain reads at a beat of a talk (sim/talk.ts) and its tools there: at the first (no
 	 * `before`) all it reads to think, the last `since` things that happened being the talk's; at each
-	 * later one what it read `before`, word for word, and after it the `since` things that came since */
+	 * later one what it read `before`, word for word, and after it what it wrote anew and the `since`
+	 * things that came since */
 	talk( p: Perception, since: number, model?: string, before?: TalkPage ): TalkPage;
 	/** the calls the brain made, as the game's (sim/agent.ts TOOLS), or a talk's (sim/agent.ts Agent
 	 * `talk`); a call of a tool it was not offered is left out */
@@ -110,10 +111,10 @@ export class Brain implements Agent {
 
 	}
 
-	async think( p: Perception, who: EntityId, why: readonly MindReason[] = [ 'think' ] ): Promise<ToolCall[]> {
+	async think( p: Perception, who: EntityId ): Promise<ToolCall[]> {
 
 		const model = this.modelOf( p );
-		return this.options.reading.calls( p, await this.write( model, who, 'mind', this.options.reading.write( p, model, isTalkedOut( why ) ) ) );
+		return this.options.reading.calls( p, await this.write( model, who, 'mind', this.options.reading.write( p, model ) ) );
 
 	}
 

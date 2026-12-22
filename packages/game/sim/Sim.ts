@@ -13,7 +13,7 @@ import { direction, distance, planar } from './maths.ts';
 import { growOld, retoldRefusal } from './mind.ts';
 import { isAware, landmarkOf, namesOf, perceiveEvent, seePeople, seeStores } from './senses.ts';
 import { EARSHOT, newChats, stepChat } from './chat.ts';
-import { Talks, isTalkedOut } from './talk.ts';
+import { Talks } from './talk.ts';
 import type { InTalk } from './talk.ts';
 import { obstructPlaces } from './places.ts';
 import { dropAll } from './piles.ts';
@@ -569,10 +569,11 @@ export class Sim {
 	/** Every question that is to be put now, put: to the minds first (`wakeMinds`); then to each
 	 * islander's agent, what to do next when something happened to it or round it that has it decide
 	 * (senses.ts) or it has nothing under way, never while its mind thinks or it is in a talk
-	 * (talk.ts). A body whose mind waits for its turn, or to be asked again after it failed, decides as
-	 * ever, by the plan it has. A question written as put but not in flight is one a loaded game takes
-	 * up again. An islander moved from outside (an action or a walk that belongs to no activity) is
-	 * asked once that is over. */
+	 * (talk.ts). A body that chose to think and waits for its mind's turn has decided: it is asked only
+	 * when something happens that has it decide. One whose mind waits for the player's words alone, or
+	 * to be asked again after it failed, decides as ever, by the plan it has. A question written as put
+	 * but not in flight is one a loaded game takes up again. An islander moved from outside (an action
+	 * or a walk that belongs to no activity) is asked once that is over. */
 	wake(): void {
 
 		this.wakeMinds();
@@ -582,7 +583,9 @@ export class Sim {
 			const { due, asked, after } = v.wake, idle = ! v.action && ! v.path;
 			// (a body whose mind thinks decides nothing new: it goes on, or waits where it is)
 			if ( this.thinking( v.id ) || this.talks.has( v.id ) ) continue;
-			if ( ( due || asked || ( idle && ! v.activity ) ) && ( idle || v.activity ) && tick >= after ) this.ask( v.id );
+			// (the reasons of a thought that was in flight when the game was saved are still in `thinking`)
+			const waits = this.minds( v ) && [ ...v.wake.mind, ...v.wake.thinking ].includes( 'think' );
+			if ( ( due || asked || ( idle && ! v.activity && ! waits ) ) && ( idle || v.activity ) && tick >= after ) this.ask( v.id );
 
 		}
 
@@ -703,8 +706,7 @@ export class Sim {
 	/** Ask an islander's mind (agent.ts Agent `think`), told why (Wake `mind`). Words said to it
 	 * while it thinks (by an islander, or the player; words it only overheard do not count) drop the
 	 * answer (`voided`), and the mind is asked again with them, for the same reasons, where it stood
-	 * in the queue. What it says when all it was asked for is that a talk is over is not said (talk.ts).
-	 * A question that failed is put again after ASK_AGAIN game seconds, twice as long
+	 * in the queue. A question that failed is put again after ASK_AGAIN game seconds, twice as long
 	 * after each failure in a row up to ASK_AGAIN_MOST; only the first failure of a run is an event,
 	 * so a mind that keeps failing does not fill what the islander remembers. Resolves to its calls'
 	 * results; null when there is no mind to ask, or it is in flight. */
@@ -737,15 +739,15 @@ export class Sim {
 			wake.failures = 0;
 			// (that it thought is something it remembers, whatever came of it: else it would want to again)
 			if ( this.villager( id ) ) this.emit( { kind: 'thought', tick, who: id, unread: unread() } );
-			const results = act( this, id, isTalkedOut( why ) ? calls.filter( ( call ) => call?.tool !== 'speak' ) : calls, 'mind' );
+			const results = act( this, id, calls, 'mind' );
 			this.retell( id );
 			return results;
 
 		}, () => {
 
 			// (what the body asked for is dropped, and that the mind came back empty is told: the body goes
-			// on as it meant to; the player's words, and those of a talk, wait to be thought over again)
-			wake.mind = [ ...new Set( [ ...why.filter( ( w ) => w !== 'think' ), ...wake.mind ] ) ];
+			// on as it meant to; the player's words wait to be thought over again)
+			wake.mind = [ ...new Set( [ ...why.filter( ( w ) => w === 'spoken-to' ), ...wake.mind ] ) ];
 			wake.thinking = [];
 			wake.since = since;
 			if ( this.backOff( wake ) === 0 && this.villager( id ) ) this.emit( { kind: 'thought', tick: this.state.systems.clock.tick, who: id, unread: unread(), failed: true } );
@@ -756,16 +758,32 @@ export class Sim {
 	}
 
 	/** Ask an islander's mind what it does in a talk (talk.ts), whose rules act on the answer: a list
-	 * of calls (agent.ts Agent `talk`), or null: one that gave no answer said nothing, and thinks by
-	 * itself only after a while, as after a thought that failed. */
+	 * of calls (agent.ts Agent `talk`), or null: one that gave no answer said nothing. What the mind was
+	 * called for is being asked, as in a thought, until the talk settles it (`settle`); where it gave
+	 * no answer it is asked for that by itself, only after a while, as after a thought that failed. */
 	askInTalk( v: Villager, agent: Agent, talk: InTalk, answered: ( calls: ToolCall[] | null ) => void ): void {
 
+		v.wake.thinking = [ ...new Set( [ ...v.wake.thinking, ...v.wake.mind ] ) ];
+		v.wake.mind = [];
 		this.question<ToolCall[], void>( agent, this.talking, v.id, 'talk', () => agent.talk!( perceive( this, v ), v.id, talk ), answered, () => {
 
 			this.backOff( v.wake );
 			answered( null );
 
 		}, notCalls );
+
+	}
+
+	/** What a mind was called for when it was last asked in a talk: answered with what it did there, so
+	 * it is not asked by itself for the same; or, where it gave no answer or the answer is void, still
+	 * to be answered. */
+	settle( id: EntityId, answered: boolean ): void {
+
+		const wake = this.villager( id )?.wake;
+		if ( ! wake ) return;
+		if ( answered ) wake.failures = wake.mindAfter = 0;
+		else wake.mind = [ ...new Set( [ ...wake.thinking, ...wake.mind ] ) ];
+		wake.thinking = [];
 
 	}
 
@@ -778,12 +796,12 @@ export class Sim {
 
 	}
 
-	/** Once an islander has thought: the oldest of what it remembers is told again where that is full
-	 * (agent.ts Agent `retell`, mind.ts), a question of its own that takes nothing from a thought and
-	 * that neither its body nor its mind waits for. What happens meanwhile is remembered after what
-	 * grew old, which goes when the answer comes. One that cannot be used changes nothing, and it is
-	 * asked again at the first thought after ASK_AGAIN_MOST. Resolves to whether it was told; null
-	 * when nothing is to be told, or it is in flight. */
+	/** Once an islander has thought, or is out of a talk: the oldest of what it remembers is told again
+	 * where that is full (agent.ts Agent `retell`, mind.ts), a question of its own that takes nothing
+	 * from a thought and that neither its body nor its mind waits for. What happens meanwhile is
+	 * remembered after what grew old, which goes when the answer comes. One that cannot be used changes
+	 * nothing, and it is asked again at the first thought or talk after ASK_AGAIN_MOST. Resolves to
+	 * whether it was told; null when nothing is to be told, or it is in flight. */
 	retell( id: EntityId ): Promise<boolean | null> | null {
 
 		const v = this.villager( id ), agent = this.agent;
