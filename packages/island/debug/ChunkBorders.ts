@@ -6,19 +6,16 @@ import type { WorldData } from '../world/types.ts';
 
 // A debug view of the world's chunks: each chunk's square drawn on the ground, posts at corners.
 //
-// A debug view of the world's chunks (packages/island/world/Chunks.ts): every chunk's square drawn on the ground
-// (the meadow's top, and the sea floor seen through the water) with a post at each corner, so a
-// seam in the rendered image can be told from a chunk border (GUI Ground folder, `chunkBorders` URL option).
-// The cliff between the two is left out. main.ts builds it on first show, so its material's
-// pipeline exists only then.
+// With it a seam in the rendered image can be told from a chunk border (GUI Ground folder,
+// `chunkBorders` URL option). IslandStages.ts builds it on first show, so its material's pipeline
+// exists only then.
 
 // samples along a border (m), and the lines' lift above the ground (m)
 const STEP = 0.25, LIFT = 0.04;
 
-/** A shore field bilinear over its cell centres, the edge continued (ChunkMerge.ts `sampleField`). */
 export const sampleShore = sampleField;
 
-/** Lines along the borders of the world's chunks ( `data.chunks` ), `side` metres each. */
+/** Lines along the borders, `side` metres each. */
 export function buildChunkBorders( data: WorldData, side = S ): THREE.LineSegments {
 
 	// the ground under a point: the meadow's top inside the coast, the floor outside, none on the cliff
