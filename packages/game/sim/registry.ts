@@ -92,8 +92,11 @@ export interface SupplyDef {
 export interface PlaceKindDef {
 	id: string;
 	all( sim: Sim ): Place[];
-	/** the place of the kind with an id, or null: builds only that one */
-	byId( sim: Sim, id: string ): Place | null;
+	/** the place of the kind with an id, or null: builds only that one; for a body, what of it that
+	 * one knows to walk to */
+	byId( sim: Sim, id: string, body?: Villager ): Place | null;
+	/** whether an islander knows where to walk to it; none: it is no place to walk to */
+	knownTo?( sim: Sim, body: Villager ): boolean;
 }
 
 /** How a body moves as it works, by class: a few movements stand for every job, each job naming
@@ -156,6 +159,8 @@ export interface ActivityDef {
 	/** rest that fills much of a day and says nothing of it: the record does not log it as a deed
 	 * (Chronicle.ts) */
 	idle?: true;
+	/** done to look round: its end tells of every place it found, not of the new kinds alone (known.ts) */
+	looks?: true;
 	/** The content an entry is about, by its key (a building's or a person's id, a kind of the land's
 	 * resources, an item, `self`): steps of one content done one after another are told as one
 	 * (brain/Reading.ts). */
@@ -264,7 +269,7 @@ export interface Content {
 const BODY_KEYS = [ 'health', 'feels', 'states', 'bag', 'load', 'loadLimit', 'doing', 'lying' ];
 // the body's core fields and the core's own keys (types.ts Villager, body.ts), which a key content
 // declares on the body may not take
-const CORE_FIELDS = [ 'id', 'name', 'look', 'sex', 'born', 'lifespan', 'pos', 'prev', 'facing', 'path', 'bag', 'action', 'last', 'needs', 'attributes', 'health', 'temperature', 'activity', 'stores', 'recent', 'knownDead', 'knownNames', 'sighted', 'wake', 'mind', 'lying' ];
+const CORE_FIELDS = [ 'id', 'name', 'look', 'sex', 'born', 'lifespan', 'pos', 'prev', 'facing', 'path', 'bag', 'action', 'last', 'needs', 'attributes', 'health', 'temperature', 'activity', 'stores', 'recent', 'knownDead', 'knownNames', 'sighted', 'known', 'wake', 'mind', 'lying' ];
 
 const NEEDS: NeedDef[] = [];
 const ITEMS: ItemDef[] = [];

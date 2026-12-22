@@ -34,6 +34,8 @@ const NOTED = { zh: '：', other: ': ' };
 const STOP = { zh: '。', other: '.' };
 // what the island is called in a game from before the chats (38 to 39)
 const FIRST_ISLAND = '蓬莱';
+// the numbers an islander's seen ground is kept in, 32 patches to each (45 to 46)
+const GROUND_WORDS = 2048;
 // the heavy and the fine work of the kinds there were as building's work became two (43 to 44)
 const FIRST_WORK: Readonly<Record<string, { heavy: number; fine: number }>> = {
 	bed: { heavy: 3600, fine: 7200 }, campfire: { heavy: 720, fine: 180 }, chest: { heavy: 1800, fine: 1800 },
@@ -458,6 +460,17 @@ export const MIGRATIONS: Migrations = {
 		for ( const one of gone ) if ( one ) one.look = Math.max( 0, ( Number( String( one.id ).slice( 1 ) ) || 1 ) - 1 );
 		const all = [ ...people, ...gone ].map( ( one ) => one?.id ).filter( ( id ) => typeof id === 'string' );
 		for ( const { id, state } of people ) if ( state ) state.knownNames = all.filter( ( other ) => other !== id );
+		return save;
+
+	},
+	// 45 to 46: an islander knows of the island what it has seen (sim/known.ts `known`). In a game from
+	// before it everyone knew all of it, and still does: all the ground, and every building and pile
+	// there is.
+	45: ( save ) => {
+
+		const things = ( Array.isArray( save.things ) ? save.things : [] ) as { id?: unknown; kind?: unknown; state?: Record<string, unknown> | null }[];
+		const put = things.filter( ( t ) => t?.kind !== 'person' && typeof t?.id === 'string' ).map( ( t ) => [ t.id, true ] );
+		for ( const thing of things ) if ( thing?.kind === 'person' && thing.state ) thing.state.known = { land: new Array( GROUND_WORDS ).fill( - 1 ), things: Object.fromEntries( put ) };
 		return save;
 
 	},

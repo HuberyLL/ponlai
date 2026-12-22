@@ -1,5 +1,6 @@
 import { count, transfer, weightOf, weightOfKind } from './items.ts';
 import type { Holder } from './items.ts';
+import { forget } from './known.ts';
 import type { Place } from './places.ts';
 import { optionsAt } from './registry.ts';
 import type { Sim } from './Sim.ts';
@@ -19,9 +20,9 @@ import type { PileState, Vec2 } from './types.ts';
 // its own cell and the eight round it; it offers the options registered at `pile` (taking:
 // content/carry.ts) and shows what it holds to whoever sees it, as an open heap does (a chest shows
 // its contents only to someone at it). A pile that is taken empty is gone. A blueprint is never
-// placed over a pile (buildings.ts `blueprintRefusal`). Beyond sight, an islander knows the NEAREST
-// piles on the main ground holding what a site needs, wherever they lie (`nearestPiles`, for
-// agent.ts perception: people know where things were left on their island; never every pile).
+// placed over a pile (buildings.ts `blueprintRefusal`). Beyond sight, an islander knows of the piles
+// it has seen (known.ts), and perceives of each item the NEAREST of them on the main ground
+// (`nearestPiles`, for agent.ts perception; never every pile).
 
 /** the most a pile on one cell holds (kg): a heap on half a metre square (first value) */
 export const PILE_CAPACITY = 50;
@@ -29,6 +30,12 @@ export const PILE_CAPACITY = 50;
 export const NEAREST_PILES = 3;
 // standing on a pile's cell or on one of the eight round it is standing at it (cells)
 const PILE_REACH = 1;
+
+const HEAP = 'pile:';
+/** What lies on the ground of an item, as a kind of thing found (events.ts `finished` `saw`). */
+export const heapOf = ( item: string ): string => HEAP + item;
+/** The item of such a kind; none of another kind. */
+export const heapItem = ( kind: string ): string | undefined => kind.startsWith( HEAP ) ? kind.slice( HEAP.length ) : undefined;
 
 /** The pile on cell k, or undefined. */
 export function pileAt( sim: Sim, k: number ): PileState | undefined {
@@ -51,13 +58,13 @@ export function pileKind( pile: PileState ): string {
 
 }
 
-/** The NEAREST_PILES piles on the main ground that hold an item, nearest a point first (then by the
- * order made). */
-export function nearestPiles( sim: Sim, item: string, p: Vec2 ): PileState[] {
+/** The NEAREST_PILES piles on the main ground that hold an item, of those `known` (all, without it),
+ * nearest a point first (then by the order made). */
+export function nearestPiles( sim: Sim, item: string, p: Vec2, known: ( pile: PileState ) => boolean = () => true ): PileState[] {
 
 	const grid = sim.grid;
 	return sim.state.piles
-		.filter( ( pile ) => count( pile.items, item ) > 0 && grid.region[ grid.indexAt( pile.x, pile.z ) ] === grid.main )
+		.filter( ( pile ) => count( pile.items, item ) > 0 && known( pile ) && grid.region[ grid.indexAt( pile.x, pile.z ) ] === grid.main )
 		.map( ( pile ) => ( { pile, d: planar( pile.x - p.x, pile.z - p.z ) } ) )
 		.sort( ( a, b ) => a.d - b.d )
 		.slice( 0, NEAREST_PILES )
@@ -70,6 +77,7 @@ export function clearPile( sim: Sim, pile: PileState ): void {
 
 	if ( weightOf( pile.items ) > 0 ) return;
 	sim.state.piles = sim.state.piles.filter( ( p ) => p !== pile );
+	forget( sim, pile.id );
 
 }
 

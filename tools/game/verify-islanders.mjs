@@ -521,7 +521,7 @@ const dry = { ...input, resources: input.resources.filter( ( r ) => r.kind !== '
 		a.bag = { coconut: 1 };
 
 	};
-	const noFood = [ 'consume', 'harvest', 'approach' ];
+	const noFood = [ 'consume', 'harvest', 'approach', 'explore' ];
 	assert.equal( chooses( [], hungry ), 'consume', 'hungry with a coconut: it eats' );
 	assert.equal( chooses( noFood, hungry ), 'unload', 'without eating or going for food: it puts down what no work needs' );
 	assert.equal( chooses( noFood, ( a ) => ( hungry( a ), a.needs.energy = 10 ) ), 'doze', 'without eating, tired: it sleeps' );

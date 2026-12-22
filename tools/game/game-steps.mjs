@@ -1,12 +1,13 @@
 // The steps the CPU-only game checks play a game with, without building a world: a world's island
 // built as the page builds it (`worldInput`), the game hour (`HOUR`), the open ground farthest from
 // a point (`farthestOpen`), one action played to its end (`run`), a building placed (`placeFirst`),
-// a site given its materials (`supply`), islanders who know each other by name (`acquaint`), an agent some things are kept from (`without`), and the
+// a site given its materials (`supply`), islanders who know each other by name (`acquaint`) or have
+// seen the whole island (`showAround`, and in a save `seenAll`), an agent some things are kept from (`without`), and the
 // needs fallen to their critical line that were left there (`unanswered`).
 // game-fixture.mjs passes them on beside the page's world; a check that plays another world imports
 // them from here, so a process builds one world.
 import { assert } from '../kit/assert-count.mjs';
-import { act } from '../../packages/game/sim/agent.ts';
+import { act, perceive } from '../../packages/game/sim/agent.ts';
 import { siteNeeds, siteStore } from '../../packages/game/sim/buildings.ts';
 import { bring } from '../../packages/game/sim/items.ts';
 import { StandInAgent } from '../../packages/game/sim/standin.ts';
@@ -117,6 +118,35 @@ export function acquaint( sim ) {
 
 }
 
+/** Every islander shown the whole island as it stands, as if they had walked all of it (sim/known.ts):
+ * for a check that is not about what they have seen. */
+export function showAround( sim ) {
+
+	const { villagers, buildings, piles } = sim.state;
+	for ( const v of villagers ) {
+
+		v.known.land.fill( - 1 );
+		for ( const { id } of [ ...buildings, ...piles ] ) v.known.things[ id ] = true;
+
+	}
+
+}
+
+/** A save (its JSON read) whose islanders have seen the whole island, as the step from 45 leaves one
+ * from before they knew only what they had seen (packages/game/migrations.ts): returned. */
+export function seenAll( save ) {
+
+	const put = save.things.filter( ( t ) => t.kind !== 'person' ).map( ( t ) => [ t.id, true ] );
+	for ( const { kind, state } of save.things ) if ( kind === 'person' ) {
+
+		delete state.known;
+		state.known = { land: new Array( 2048 ).fill( - 1 ), things: Object.fromEntries( put ) };
+
+	}
+	return save;
+
+}
+
 /** An agent as `agent` (the stand-in unless named), from whose list the things a test names are
  * left out, as if they could not be done. */
 export function without( test, agent = new StandInAgent() ) {
@@ -129,8 +159,26 @@ export function without( test, agent = new StandInAgent() ) {
  * line to wake (game seconds). */
 export const ANSWER = HOUR, WAKE = 60;
 
+/** The events since the last taking (Sim.take), a need's marked `nowhere` where its islander carries
+ * nothing that answers it and knows of nowhere to get it. */
+export function eventsOf( sim ) {
+
+	const events = sim.take();
+	for ( const e of events ) if ( e.kind === 'need' ) {
+
+		const v = sim.villager( e.who );
+		if ( ! v ) continue;
+		const p = perceive( sim, v ), gets = [ v.bag, ...p.seen.flatMap( ( { shows } ) => [ shows?.items, ...Object.values( shows?.ways ?? {} ).map( ( way ) => way.gives ), Object.fromEntries( ( shows?.lies ?? [] ).map( ( item ) => [ item, 1 ] ) ) ] ) ];
+		e.nowhere = ! Object.keys( p.answers[ e.need ] ?? {} ).some( ( item ) => gets.some( ( of ) => of?.[ item ] > 0 ) );
+
+	}
+	return events;
+
+}
+
 /** The needs that fell to their critical line and were left there, from a game's events: a sleeper
- * still asleep WAKE seconds later, or no meal or drink (a `consume` done) within ANSWER. A need at
+ * still asleep WAKE seconds later, or no meal or drink (a `consume` done) within ANSWER; nor a look
+ * round (an `explore`), for one who knew of nothing to take then (`eventsOf`). A need at
  * its line is no fault in itself: the body is asked then, asleep or awake (agent.ts), and a night
  * without a fire is long and chilly, so one may wake thirsty or be woken by thirst; the fault is a
  * body that does not answer. A line met within ANSWER of the last event is not judged. */
@@ -142,9 +190,9 @@ export function unanswered( events ) {
 		if ( e.kind === 'chose' ) doing.set( e.who, e.does );
 		else if ( e.kind === 'finished' && doing.get( e.who ) === e.does ) doing.delete( e.who );
 		if ( e.kind !== 'need' || e.tick + ANSWER > end ) return;
-		const later = events.slice( i + 1 ).filter( ( x ) => x.kind === 'finished' && x.who === e.who && x.tick <= e.tick + ANSWER );
+		const looks = e.nowhere === true, later = events.slice( i + 1 ).filter( ( x ) => x.kind === 'finished' && x.who === e.who && x.tick <= e.tick + ANSWER );
 		if ( doing.get( e.who ) === 'doze' && ! later.some( ( x ) => x.does === 'doze' && x.tick <= e.tick + WAKE ) ) found.push( { who: e.who, need: e.need, tick: e.tick, text: 'slept on' } );
-		else if ( ! later.some( ( x ) => x.does === 'consume' && x.outcome === 'done' ) ) found.push( { who: e.who, need: e.need, tick: e.tick, text: `ate or drank nothing within ${ ANSWER / HOUR } h` } );
+		else if ( ! later.some( ( x ) => ( x.does === 'consume' && x.outcome === 'done' ) || ( looks && x.does === 'explore' ) ) && ! ( looks && doing.get( e.who ) === 'explore' ) ) found.push( { who: e.who, need: e.need, tick: e.tick, text: `ate or drank nothing within ${ ANSWER / HOUR } h` } );
 
 	} );
 	return found;

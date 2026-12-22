@@ -2,6 +2,8 @@ import type { Perception, SeenPlace } from '../agent.ts';
 import { buildingOf, siteNeeds, storeOf } from '../buildings.ts';
 import { count, room, weightOfKind } from '../items.ts';
 import { isMarked, markOver } from '../marks.ts';
+import { knowsGround, knowsPlaced, sidesOf } from '../known.ts';
+import type { Side } from '../known.ts';
 import { nearestPiles, pileAt } from '../piles.ts';
 import { buildingKind, itemKinds, register, yieldOf, yieldsOf } from '../registry.ts';
 import type { ActivityChoice } from '../registry.ts';
@@ -13,6 +15,7 @@ import { isHeavy } from '../work.ts';
 import { DONE, GROUND, at, carried, doAt, failed, fits, go, spare, spareOf } from './carrying.ts';
 import { SEA } from './sea.ts';
 import { SLEEPY } from './sleep.ts';
+import { spotAt } from './spot.ts';
 
 // The body's actions: one thing a content offers, done where the islander stands.
 //
@@ -26,7 +29,13 @@ import { SLEEPY } from './sleep.ts';
 //
 // - approach (place): to a building, a person in sight, the nearest of a kind of resource with
 //   something to take, the nearest of what a mark covers, the nearest pile of an item, or down to
-//   the sea (sea.ts).
+//   the sea (sea.ts): of the places the islander has seen (known.ts), but for what the player set out
+//   or marked, which everyone knows.
+// - explore (side): a look round to a side where there is ground to walk to that the islander has
+//   not seen (known.ts `sidesOf`): to the nearest of it, and on from there that way until there is
+//   no more of it, something new to them has come in sight, or A_LOOK is over; the stretch under way
+//   is walked to its end. It is one
+//   of the options like any other: nothing says when to.
 // - harvest (way, place): a way of taking from the resource stood at, of a kind (its own ways) or a
 //   mark (the others), unit after unit until it is spent or the bag is full.
 // - fuel (place, item): what the bag holds of an item put into the building stood at, as much as
@@ -51,6 +60,9 @@ const SELF = 'self';
 
 /** how long resting lasts (game seconds: a minute on screen; first value) */
 export const A_REST = 60 * 60;
+/** how long after it began a look round still goes on to another stretch of ground (game seconds: a
+ * minute's walk on screen; first value) */
+export const A_LOOK = 60 * 60;
 
 // the places stood at, as they are seen
 const here = ( p: Perception ): SeenPlace[] => p.atHand.flatMap( ( h ) => p.seen.filter( ( s ) => s.place === h.place ) );
@@ -65,8 +77,8 @@ const ways = ( s: SeenPlace ) => ( s.shows?.ways ?? {} ) as Record<string, { giv
 const lying = ( p: Perception ) => [ ...new Set( p.seen.filter( ( s ) => s.kind === 'pile' ).flatMap( ( s ) => s.far ? s.shows?.lies as string[] : Object.keys( s.shows?.items as Record<string, number> ) ) ) ];
 const takes = ( p: Perception, item: string ) => isHeavy( item ) || fits( p, item );
 
-// the kinds of the land's resources with a way of their own that gives something now, as everyone
-// knows them, with that way
+// the kinds of the land's resources with a way of their own that gives something now, of those the
+// islander has seen, with that way
 function kinds( p: Perception ): { kind: string; way: string }[] {
 
 	const out = new Map<string, string>();
@@ -104,21 +116,21 @@ const wiped = ( sim: Sim, place: string ) => {
 
 };
 
-// what an approach to a content goes to now: the place itself, the nearest resource of a kind or of
-// a mark, or the nearest pile of an item
+// what an approach to a content goes to now: the place itself, the nearest resource of a kind the
+// islander knows or of a mark, or the nearest pile of an item it knows
 function goal( sim: Sim, body: Villager, { place, item }: Record<string, string> ): string | null {
 
-	if ( place === GROUND ) return nearestPiles( sim, item, body.pos )[ 0 ]?.id ?? null;
+	if ( place === GROUND ) return nearestPiles( sim, item, body.pos, ( pile ) => knowsPlaced( body, pile ) )[ 0 ]?.id ?? null;
 	const r = sim.resources.get( place );
 	if ( r ) {
 
 		const way = sim.state.systems.marks.list.find( ( m ) => markOver( sim, place, m.action ) === m );
 		const y = way && yieldOf( r.kind, way.action );
-		return y ? nearestTaking( sim, body.pos, y, way.left ?? [ way.place ] )?.id ?? null : null;
+		return y ? nearestTaking( sim, body.pos, y, ( one ) => ( way.left ?? [ way.place ] ).includes( one.id ) )?.id ?? null : null;
 
 	}
 	const own = yieldsOf( place ).find( ( y ) => y.own );
-	if ( own ) return nearestTaking( sim, body.pos, own )?.id ?? null;
+	if ( own ) return nearestTaking( sim, body.pos, own, ( one ) => knowsGround( sim, body, one ) )?.id ?? null;
 	return place;
 
 }
@@ -147,7 +159,7 @@ register( { activities: [
 				...marks( p ).filter( ( w ) => ! standing.some( ( s ) => markOf( p, s, w.action! )?.place === w.place && ways( s )[ w.action! ] !== undefined ) ).map( ( w ) => one( { place: w.place }, { asked: true } ) ),
 				...lying( p ).filter( ( item ) => ! standing.some( ( s ) => s.kind === 'pile' && count( s.shows?.items as Record<string, number>, item ) > 0 ) ).map( ( item ) => one( { place: GROUND, item } ) ),
 				...people( p ).filter( ( s ) => ! isHere( p, s.place ) ).map( ( s ) => one( { place: s.place } ) ),
-				...isHere( p, SEA ) ? [] : [ one( { place: SEA } ) ],
+				...isHere( p, SEA ) || ! p.known[ SEA ] ? [] : [ one( { place: SEA } ) ],
 			];
 
 		},
@@ -156,6 +168,21 @@ register( { activities: [
 			doing.target ??= goal( sim, body, doing.args ) ?? undefined;
 			if ( doing.target === undefined ) return failed( wiped( sim, doing.args.place ) ? `${ doing.args.place } is no longer marked` : `nothing to go to for ${ doing.args.place }` );
 			return at( sim, body, doing.target ) ? DONE : go( doing.target );
+
+		},
+	},
+	{
+		id: 'explore', args: [ 'side' ], looks: true,
+		content: ( { side } ) => side,
+		list: ( p ) => p.around.map( ( side ) => one( { side } ) ),
+		step: ( sim, body, doing ) => {
+
+			const { side } = doing.args, been = doing.target !== undefined;
+			if ( been && ! at( sim, body, doing.target! ) ) return go( doing.target! );
+			const cell = doing.struck || sim.state.systems.clock.tick - doing.since >= A_LOOK ? undefined : sidesOf( sim, body ).get( side as Side );
+			if ( cell === undefined ) return been ? DONE : failed( `no way on to the ${ side }` );
+			doing.target = spotAt( cell );
+			return go( doing.target );
 
 		},
 	},

@@ -168,14 +168,14 @@ export function isBuilt( b: BuildingState ): boolean {
 export const CLOSE = 5;
 
 /** The landmark of a point: the built building nearest it within `range` m, never `but` (the
- * building a sentence is itself about), and whether the point is close by it; undefined for none.
+ * building a sentence is itself about), of those `known` (all, without it), and whether the point is close by it; undefined for none.
  * A site is no landmark: nobody knows a place by what is not there yet. */
-export function landmarkAt( state: SimState, p: Vec2, range: number, but?: string ): Landmark | undefined {
+export function landmarkAt( state: SimState, p: Vec2, range: number, but?: string, known: ( b: BuildingState ) => boolean = () => true ): Landmark | undefined {
 
 	let best: BuildingState | undefined, least = Infinity;
 	for ( const b of state.buildings ) {
 
-		if ( b.id === but || ! buildingKind( b.kind ) || ! isBuilt( b ) ) continue;
+		if ( b.id === but || ! buildingKind( b.kind ) || ! isBuilt( b ) || ! known( b ) ) continue;
 		const d = planar( b.x - p.x, b.z - p.z );
 		if ( d <= range && d < least ) [ best, least ] = [ b, d ];
 

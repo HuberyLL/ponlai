@@ -82,7 +82,7 @@
 import '../kit/help.mjs';
 import '../kit/qos.mjs';
 import { assert } from '../kit/assert-count.mjs';
-import { HOUR, acquaint, cellNear, inland, input, placeFirst, supply } from './game-fixture.mjs';
+import { HOUR, acquaint, cellNear, inland, input, placeFirst, showAround, supply } from './game-fixture.mjs';
 import { checkParts } from './planted-faults.mjs';
 
 /** The faults: the part each must fail, the file (under packages/game/), the text changed, what
@@ -140,13 +140,13 @@ const FAULTS = [
 	[ 'counts', MEMORY, 'if ( isDone( d.e ) && d.e.does === \'consume\' ) things.move', 'if ( false ) things.move', /not what he hands back/ ],
 	[ 'counts', MEMORY, 'from: into ? e.who : place, to: into ? place : e.who', 'from: e.who, to: e.who', /has taken the first/ ],
 	[ 'counts', MEMORY, 'lot.n - ( from === undefined ? left : 0 )', 'lot.n', /what stayed lying/ ],
-	[ 'counts', 'sim/activities.ts', '...doing.pile && { pile: doing.pile }', '', /another\'s pile, by the rules/ ],
+	[ 'counts', 'sim/activities.ts', '...doing.pile && { pile: doing.pile }, ', '', /another\'s pile, by the rules/ ],
 	[ 'where', 'sim/Sim.ts', 'if ( landmark ) event.landmark = landmark;', '', /says where/ ],
 	[ 'where', 'sim/senses.ts', 'add( e.landmark?.place );', '', /told apart when it happened/ ],
 	[ 'where', 'sim/buildings.ts', 'if ( d <= range && d < least )', 'if ( d < least )', /out of sight of every building there is no landmark/ ],
 	[ 'where', 'sim/buildings.ts', 'if ( d <= range && d < least )', 'if ( d <= range )', /the nearest one is the landmark/ ],
-	[ 'where', 'sim/buildings.ts', 'if ( b.id === but || ! buildingKind( b.kind ) || ! isBuilt( b ) ) continue;', 'if ( ! buildingKind( b.kind ) || ! isBuilt( b ) ) continue;', /never its own landmark/ ],
-	[ 'where', 'sim/buildings.ts', 'if ( b.id === but || ! buildingKind( b.kind ) || ! isBuilt( b ) ) continue;', 'if ( b.id === but || ! buildingKind( b.kind ) ) continue;', /a site is no landmark/ ],
+	[ 'where', 'sim/buildings.ts', 'if ( b.id === but || ! buildingKind( b.kind ) || ! isBuilt( b ) || ! known( b ) ) continue;', 'if ( ! buildingKind( b.kind ) || ! isBuilt( b ) || ! known( b ) ) continue;', /never its own landmark/ ],
+	[ 'where', 'sim/buildings.ts', 'if ( b.id === but || ! buildingKind( b.kind ) || ! isBuilt( b ) || ! known( b ) ) continue;', 'if ( b.id === but || ! buildingKind( b.kind ) || ! known( b ) ) continue;', /a site is no landmark/ ],
 	[ 'where', 'sim/buildings.ts', 'least <= CLOSE ? { place: best.id, close: true }', 'least <= 0 ? { place: best.id, close: true }', /is beside it/ ],
 	[ 'where', 'sim/buildings.ts', 'least <= CLOSE ? { place: best.id, close: true }', 'least <= range ? { place: best.id, close: true }', /is near it/ ],
 	[ 'where', 'sim/senses.ts', 'return at( b ?? sim.resources.get( id ) ?? sim.villager( who )?.pos, b?.id );', 'return at( sim.villager( who )?.pos, b?.id );', /where the thing stands is what counts/ ],
@@ -415,6 +415,7 @@ const parts = {
 			acquaint( sim );
 			const fire = placeFirst( sim, 'campfire' ).id, chest = placeFirst( sim, 'chest' ).id, bed = placeFirst( sim, 'bed' ).id, built = ( id ) => sim.state.buildings.find( ( b ) => b.id === id ).worked = m.buildingKind( id.replace( /\d+$/, '' ) ).work;
 			const pines = sim.resources.list.filter( ( r ) => r.kind === 'pine' ).map( ( r ) => r.id ), day = ( d, hour ) => m.tickAt( d, hour * 60, sim.state.systems.clock.startHour );
+			showAround( sim );
 			// (he is out of sight of every building, so nothing he does is told by one: `where` has those)
 			standAt( sim, v, sim.state.buildings[ 0 ], 40 );
 			// (the game says when it is; what happens is told to all who are to know of it)
@@ -633,6 +634,7 @@ const parts = {
 			acquaint( sim );
 			const chest = placeFirst( sim, 'chest' ).id;
 			supply( sim, chest );
+			showAround( sim );
 			const at = m.tickAt( 5, 8 * 60, sim.state.systems.clock.startHour ), tell = ( e ) => v.recent.push( { event: { tick: at, ...e } } );
 			const did = ( does, args, item, n, more = {} ) => tell( { kind: 'finished', who: v.id, does, args: { ...args, item }, outcome: 'done', since: at - 60, changed: { [ item ]: n }, ...more } );
 			const put = ( n, pile ) => did( 'unload', {}, 'branch', - n, { pile } ), lift = ( n, pile ) => did( 'lift', { place: 'ground' }, 'branch', n, { pile } );
@@ -706,7 +708,7 @@ const parts = {
 				return sim.state.buildings.find( ( b ) => b.id === id );
 
 			};
-			const build = ( b ) => ( b.worked = m.buildingKind( b.kind ).work, b );
+			const build = ( b ) => ( b.worked = m.buildingKind( b.kind ).work, showAround( sim ), b );
 			const shrub = of( 'shrub' ), pine = of( 'pine' ), fire = build( put( 'campfire', shrub, 3 ) ), mark = ( p, but ) => m.landmarkAt( sim.state, p, m.SIGHT, but );
 			// the rule
 			assert.ok( gap( fire, shrub ) <= m.CLOSE && gap( fire, pine ) > 2 * m.SIGHT, `the check's fire stands beside the bushes and far from the tree (${ gap( fire, shrub ) } m, ${ gap( fire, pine ) } m)` );

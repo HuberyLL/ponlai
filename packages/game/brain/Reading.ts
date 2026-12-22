@@ -8,6 +8,7 @@ import { SEA } from '../sim/content/sea.ts';
 import type { Named, SimEvent } from '../sim/events.ts';
 import { countedBy } from '../sim/length.ts';
 import { RETOLD_MOST } from '../sim/mind.ts';
+import { heapItem } from '../sim/piles.ts';
 import { NEED_GRADES, buildingKind, itemKinds, needs, yieldsOf } from '../sim/registry.ts';
 import type { Items, Landmark } from '../sim/types.ts';
 import { activitySentence } from '../ui/data/activities.ts';
@@ -112,6 +113,8 @@ const TOLD: readonly ( typeof ATTRIBUTES[ number ] )[] = [ 'strength', 'constitu
 const HEAVY = [ [ 0.25, 'light' ], [ 0.5, 'easy' ], [ 0.75, 'heavy' ], [ Infinity, 'most' ] ] as const;
 /** how many more of what he carries he could, in the words he has for it, by the most each covers */
 const ROOM = [ [ 0, 'none' ], [ 2, 'couple' ], [ 5, 'few' ], [ 9, 'several' ], [ 19, 'ten' ], [ Infinity, 'lots' ] ] as const;
+/** how many of a kind he came upon, by the most each covers */
+const FOUND = [ [ 1, 'one' ], [ 9, 'few' ], [ Infinity, 'many' ] ] as const;
 /** how full a store is, by the share of it used (first values) */
 const FULL = [ [ 0.5, 'plenty' ], [ 0.75, 'half' ], [ Infinity, 'nearly' ] ] as const;
 /** how far along a site begun is, by the percent of its work done below which each is said (first
@@ -395,6 +398,26 @@ export class Telling {
 	some( items: Items ): string {
 
 		return this.join( 'items', Object.entries( items ).filter( ( [ , n ] ) => n > 0 ).map( ( [ item, n ] ) => this.say( 'some', { n, count: n, unit: this.unit( item ), item: this.counted( item, n ) } ) ) );
+
+	}
+
+	/** a side of the island, as a map has it: "北边", "north" */
+	side( side: string | undefined ): string {
+
+		return side === undefined ? '' : this.words.lookup( `side.${ side }`, side );
+
+	}
+
+	/** places he came upon, by kind and roughly how many, then what lay on the ground: "几棵松树和一片竹林" */
+	found( saw: Readonly<Record<string, number>> ): string {
+
+		const lies = Object.keys( saw ).flatMap( ( kind ) => heapItem( kind ) ?? [] ), places = Object.entries( saw ).filter( ( [ kind ] ) => heapItem( kind ) === undefined ).map( ( [ kind, n ] ) => {
+
+			if ( ! buildingKind( kind ) ) return this.say( `found.${ upTo( FOUND, n ) }.${ kind }` );
+			return n > 1 ? this.say( `${ this.makeRow( kind ) }.many`, { n } ) : this.say( 'found.building', this.make( kind ) );
+
+		} );
+		return this.join( 'and', lies.length > 0 ? [ ...places, this.say( 'found.lying', { items: this.join( 'items', lies.map( ( item ) => this.counted( item, 2 ) ) ) } ) ] : places );
 
 	}
 
@@ -686,13 +709,18 @@ export class Telling {
 
 		}
 		// why going to or taking from a kind is not among the options: the one stood at is picked
-		// bare, or every one on the island is (the perception holds the nearest with something to
-		// take, wherever they are)
+		// bare, or every one he knows of is (the perception holds the nearest of those with something
+		// to take); of a kind he has seen none of, nothing is said
 		const has = ( s: SeenPlace, way: string ) => ( s.shows?.ways as Record<string, unknown> | undefined )?.[ way ] !== undefined;
 		for ( const y of yieldsOf().filter( ( one ) => one.own ) ) {
 
 			const of = seen.filter( ( s ) => s.kind === y.of );
-			if ( ! of.some( ( s ) => has( s, y.id ) ) ) bare.push( this.say( `spent.${ y.of }` ) );
+			if ( ! of.some( ( s ) => has( s, y.id ) ) ) {
+
+				const n = this.p.known[ y.of ] ?? 0;
+				if ( n > 0 ) bare.push( this.say( `spent.${ n > 1 ? 'many' : 'one' }.${ y.of }` ) );
+
+			}
 			else if ( this.p.atHand.some( ( h ) => of.some( ( s ) => s.place === h.place && ! has( s, y.id ) ) ) ) bare.push( this.say( `bare.${ y.of }` ) );
 
 		}
@@ -834,7 +862,7 @@ export class Telling {
 		// as he can; of what happened, how many there were is not known)
 		const lies = () => p.seen.filter( ( s ) => s.kind === 'pile' && ( does === 'approach' || p.atHand.some( ( h ) => h.place === s.place ) ) ).reduce( ( n, s ) => n + ( ( s.shows?.items as Items | undefined )?.[ item ] ?? ( s.far ? 2 : 0 ) ), 0 );
 		const n = does === 'consume' ? 1 : does === 'withdraw' || this.frozen ? 2 : place === GROUND ? lies() : carried( p, item );
-		const values = { ...this.makes( place ), place: place === '' || place === GROUND ? '' : yieldsOf( place ).length > 0 ? this.say( `thing.${ place }` ) : this.thing( place ), item: item && this.counted( item, n ), where };
+		const values = { ...this.makes( place ), place: place === '' || place === GROUND ? '' : yieldsOf( place ).length > 0 ? this.say( `thing.${ place }` ) : this.thing( place ), item: item && this.counted( item, n ), where, side: this.side( args.side ) };
 		// (what he is doing out in the open: by which building, where one is in sight)
 		const spot = as !== 'mine' ? undefined : this.at( does === 'harvest' ? p.seen.find( ( s ) => s.place === place )?.landmark : does === 'deliver' ? p.work.find( ( w ) => w.place === place )?.landmark : does === 'lift' || does === 'unload' || ( does === 'doze' && place === GROUND ) ? p.landmark : undefined );
 		const there = spot && this.say( `mineAt.${ does }${ how ? `.${ how }` : '' }`, { ...values, ...spot } );

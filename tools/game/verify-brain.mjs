@@ -108,7 +108,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROOT } from '../kit/root.mjs';
 import { assert } from '../kit/assert-count.mjs';
-import { HOUR, acquaint, cellNear, farthestOpen, inland, input, placeFirst, supply } from './game-fixture.mjs';
+import { HOUR, acquaint, cellNear, farthestOpen, inland, input, placeFirst, showAround, supply } from './game-fixture.mjs';
 import { checkParts } from './planted-faults.mjs';
 
 /** The faults: the part each must fail, the file (under packages/game/), the text changed, what
@@ -164,13 +164,13 @@ const FAULTS = [
 	[ 'now', 'brain/Reading.ts', 'there = materials[ item ] - ( short[ item ] ?? 0 );', 'there = materials[ item ];', /what is there and what it still needs/ ],
 	[ 'now', 'brain/Reading.ts', 'if ( missing === 0 ) return begun(', 'if ( missing <= 1 ) return begun(', /what is there and what it still needs/ ],
 	[ 'now', 'sim/buildings.ts', 'const lack = materials[ kind ] - count( b.items, kind );', 'const lack = count( b.items, kind ) > 0 ? 0 : materials[ kind ];', /what it still needs|add up to what it takes/ ],
-	[ 'now', 'sim/agent.ts', 'landmark = lying && landmarkAt( sim.state, lying, SIGHT );', 'landmark = undefined;', /where what lies in sight lies/ ],
-	[ 'now', 'sim/agent.ts', 'landmark = landmarkAt( sim.state, sim.resources.get( place.id )!, SIGHT );', 'landmark = undefined;', /what grows is perceived with the building/ ],
-	[ 'now', 'sim/agent.ts', ', landmark = landmarkAt( sim.state, pile, SIGHT );', ', landmark = undefined;', /where what lies out of sight lies/ ],
-	[ 'now', 'sim/agent.ts', 'landmark = landmarkAt( sim.state, body.pos, SIGHT );', 'landmark = undefined;', /not far from the building in sight/ ],
+	[ 'now', 'sim/agent.ts', 'landmark = lying && landmarkAt( sim.state, lying, SIGHT, undefined, knows );', 'landmark = undefined;', /where what lies in sight lies/ ],
+	[ 'now', 'sim/agent.ts', 'landmark = landmarkAt( sim.state, sim.resources.get( place.id )!, SIGHT, undefined, knows );', 'landmark = undefined;', /what grows is perceived with the building/ ],
+	[ 'now', 'sim/agent.ts', ', landmark = landmarkAt( sim.state, pile, SIGHT, undefined, knows );', ', landmark = undefined;', /where what lies out of sight lies/ ],
+	[ 'now', 'sim/agent.ts', 'landmark = landmarkAt( sim.state, body.pos, SIGHT, undefined, knows );', 'landmark = undefined;', /not far from the building in sight/ ],
 	[ 'now', 'brain/Reading.ts', '`now.groundFarAt.${ landmark.close ? \'close\' : \'near\' }`', '`now.groundFarAt.near`', /where what lies out of sight lies/ ],
-	[ 'now', 'sim/work.ts', 'landmarkAt( sim.state, b, SIGHT, b.id )', 'undefined', /where it is/ ],
-	[ 'now', 'sim/work.ts', 'landmarkAt( sim.state, r, SIGHT )', 'undefined', /where what is marked stands/ ],
+	[ 'now', 'sim/work.ts', 'landmarkAt( sim.state, b, SIGHT, b.id, known )', 'undefined', /where it is/ ],
+	[ 'now', 'sim/work.ts', 'landmarkAt( sim.state, r, SIGHT, undefined, known )', 'undefined', /where what is marked stands/ ],
 	[ 'now', 'brain/Reading.ts', 'if ( there ) return there;', '', /what he is doing out in the open/ ],
 	[ 'now', 'brain/Reading.ts', 'const key = JSON.stringify( [ w.kind, w.landmark ] ), same = marks.get( key );', 'const key = w.kind, same = marks.get( key );', /where what is marked stands/ ],
 	[ 'back', 'brain/Reading.ts', 'for ( let n = 2; named.has( name ); n ++ ) name = this.say( \'another\', { name: own, n } );', '', /told apart/ ],
@@ -264,6 +264,7 @@ function story( r, language ) {
 	session.install( sim );
 	for ( const kind of [ 'campfire', 'chest', 'campfire' ] ) supply( sim, placeFirst( sim, kind ).id );
 	placeFirst( sim, 'bed' );
+	showAround( sim );
 	return { session, sim, names };
 
 }
@@ -399,7 +400,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 
 			}
 			assert.ok( uses.length > 0, 'something answers a need' );
-			for ( const { of, own } of r.yieldsOf() ) for ( const key of [ `thing.${ of }`, `marked.${ of }`, `markedNth.${ of }`, `others.${ of }.one`, `others.${ of }.many`, `asks.${ of }`, `asks.many.${ of }`, ...own ? [ `bare.${ of }`, `spent.${ of }` ] : [] ] ) has( key );
+			for ( const { of, own } of r.yieldsOf() ) for ( const key of [ `thing.${ of }`, `marked.${ of }`, `markedNth.${ of }`, `others.${ of }.one`, `others.${ of }.many`, `asks.${ of }`, `asks.many.${ of }`, ...own ? [ `bare.${ of }`, `spent.one.${ of }`, `spent.many.${ of }` ] : [] ] ) has( key );
 			for ( const { id } of r.buildingKinds() ) for ( const key of [ 'do', 'doing', 'done', 'a', 'nth', 'many', 'each' ] ) has( `make.${ id }.${ key }` );
 			for ( const id of r.ATTRIBUTES ) for ( const grade of [ 'most', 'more', 'less', 'least' ] ) {
 
@@ -770,6 +771,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		// where what is marked stands, and where what lies on the ground lies: by a building in sight of it
 		const { id: beside0 } = placeFirst( sim, 'chest', ( x, z ) => Math.abs( Math.hypot( x - pines[ 0 ].x, z - pines[ 0 ].z ) - 3 ) ), store = sim.state.buildings.find( ( x ) => x.id === beside0 );
 		store.worked = { ...r.buildingKind( 'chest' ).work };
+		showAround( sim );
 		const about = ( word, language ) => read( 0, language ).filter( ( line ) => line.includes( word ) ).map( ( line ) => line.replace( /^.*(yet\. |看过。)/, '' ) );
 		assert.deepEqual( [ ...about( '松树' ), ...about( 'pine', 'en' ) ], [
 			`${ player }在第二个箱子旁边的一棵松树上做了记号，想把它砍了。`, `${ player }在第二个箱子附近的一棵松树上做了记号，想把它砍了。`,
@@ -778,6 +780,7 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 		assert.deepEqual( r.perceive( sim, a ).seen.find( ( x ) => x.place === pines[ 0 ].id )?.landmark, { place: store.id, close: true }, 'what grows is perceived with the building it stands by' );
 		const pile = { id: 'pile9', ...cellNear( sim, fire, 3 ), items: { stone: 2 } };
 		sim.state.piles.push( pile );
+		showAround( sim );
 		assert.deepEqual( [ ...about( '地上' ), ...about( 'ground', 'en' ) ], [ '第一个火堆那边的地上有石头，离我远，不知道有多少。', 'There are rocks lying on the ground over by the first campfire, too far off for me to tell how many.' ], 'where what lies out of sight lies' );
 		stand( a, ...Object.values( cellNear( sim, fire, 9 ) ) );
 		sim.step( 1 );

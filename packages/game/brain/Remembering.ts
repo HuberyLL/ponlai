@@ -31,6 +31,9 @@ import type { Telling } from './Reading.ts';
 //   place, at the first of it, so somebody's ten trips are one line whatever else goes on.
 // - Walking is not told, but for going down to the sea and for going over to someone, and that only
 //   where nothing he then did with them follows. A walk that could not be done is told as what could not be.
+// - What he came upon that he had not seen before is told as he comes to it (events.ts `finished`
+//   `saw`), all of one walk in one sentence, whatever he walked for. A look round that found nothing
+//   says so, so he does not take it for one he never took.
 // - A sleep is told at the time he fell asleep, before what happened during it.
 // - A line says where, by the landmark kept with what happened (events.ts `landmark`): what he
 //   took from the land, picked up, laid down or brought to a site, where he sat, lay down or
@@ -367,11 +370,15 @@ export class Remembering {
 			const { day, hour } = this.t.timeAt( tick ), now = `${ day } ${ this.t.part( hour ) }`;
 			if ( e.kind === 'finished' && e.who === me ) {
 
-				if ( ! this.isTold( e ) ) continue;
+				const told = this.isTold( e ), { saw } = e;
+				if ( ! told && ! saw ) continue;
 				if ( now !== stretch ) close();
 				stretch = now;
 				met = null;
-				this.done( run, this.deed( e, tick, i ), things );
+				if ( told ) this.done( run, this.deed( e, tick, i ), things );
+				if ( ! saw ) continue;
+				close();
+				drafts.push( { tick, of: [ i ], words: () => this.t.say( 'found.here', { things: this.t.found( saw ) } ) } );
 				continue;
 
 			}
@@ -456,6 +463,8 @@ export class Remembering {
 
 		// (the work that built a building to its end is told as that: `built`)
 		if ( e.does === 'construct' && isDone( e ) && this.recent.some( ( { event: b } ) => b.kind === 'built' && b.building === e.args.place && b.tick === e.tick && ( b.by?.includes( e.who ) ?? false ) ) ) return false;
+		// (a look round that found something is told by what it found, and one left off is no more than a walk)
+		if ( e.does === 'explore' ) return e.outcome === 'failed' || ( isDone( e ) && ! e.saw );
 		return e.does !== 'approach' || e.outcome === 'failed' || ( isDone( e ) && ( this.t.isPerson( e.args.place ) || e.args.place === SEA ) );
 
 	}
@@ -482,7 +491,7 @@ export class Remembering {
 		// (a thing eaten is one with the same eaten before it; what was not done, with the same not
 		// done; what is told with a landmark, with the same done at that one)
 		const landmark = asDone( e ) ? this.where( e ) : undefined;
-		const key = [ e.does, asDone( e ) ? 'done' : e.outcome, place, args.use ?? '', landmark ? `${ landmark.place } ${ landmark.close }` : '', ...asDone( e ) ? [] : [ args.item ?? '', this.why( e ) ?? '' ] ].join( '|' );
+		const key = [ e.does, asDone( e ) ? 'done' : e.outcome, place, args.use ?? args.side ?? '', landmark ? `${ landmark.place } ${ landmark.close }` : '', ...asDone( e ) ? [] : [ args.item ?? '', this.why( e ) ?? '' ] ].join( '|' );
 		return { e, key, items, left, seconds: e.tick - e.since, times: 1, same: false, tick, of: [ i ] };
 
 	}
@@ -602,7 +611,7 @@ export class Remembering {
 			if ( landmark ) named.add( landmark.place );
 			// (what is taken only where the player marked it is that marked one)
 			const asked = does === 'harvest' && yieldOf( kind, args.way )?.own === false;
-			const values = { ...t.makes( place ), place: ! asked ? t.thing( place ) : where ? t.grows( kind, where, true ) : t.marked( kind ), items: t.some( items ), count: this.isFelling( d.e ) ? d.times : n, hours: t.say( 'hours', { count: hours } ), ...where };
+			const values = { ...t.makes( place ), place: ! asked ? t.thing( place ) : where ? t.grows( kind, where, true ) : t.marked( kind ), items: t.some( items ), count: this.isFelling( d.e ) ? d.times : n, hours: t.say( 'hours', { count: hours } ), side: t.side( args.side ), ...where };
 			// (whom he went over to is there, he or she; whom he followed, as far as there)
 			// (what stayed lying there he did not pick up, though he got it out)
 			const out = does === 'harvest' && d.left > 0 && t.say( `${ row }${ where ? 'At' : '' }.out.${ kind }`, values );

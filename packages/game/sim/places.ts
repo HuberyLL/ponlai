@@ -115,7 +115,7 @@ export function placeById( sim: Sim, body: Villager, id: unknown ): Place | null
 	}
 	for ( const kind of placeKinds() ) {
 
-		const place = kind.byId( sim, id );
+		const place = kind.byId( sim, id, body );
 		if ( place ) return place;
 
 	}

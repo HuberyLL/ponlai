@@ -75,7 +75,7 @@ import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
 import { OLD_AGE } from '../../packages/game/sim/health.ts';
 import { CRITICAL_NEED } from '../../packages/game/sim/needs.ts';
 import { RESLEEP_WITHIN } from '../../packages/game/sim/content/sleep.ts';
-import { HOUR, placeFirst, run, supply, unanswered, without, worldInput } from './game-steps.mjs';
+import { HOUR, eventsOf, placeFirst, run, supply, unanswered, without, worldInput } from './game-steps.mjs';
 
 const DAY = SECONDS_PER_GAME_DAY;
 const USAGE = 'usage: node tools/game/verify-felling.mjs [--world 2:small] (see the header)';
@@ -122,7 +122,7 @@ function play( sim, seconds, { fault = null, events = [] } = {} ) {
 	for ( let t = 1; t <= seconds; t ++ ) {
 
 		sim.step( 1 );
-		events.push( ...sim.take() );
+		events.push( ...eventsOf( sim ) );
 		if ( fault ) fault( sim, t );
 
 	}
@@ -157,7 +157,8 @@ function always( events ) {
 		const call = JSON.stringify( e.call ), was = last.get( e.who ) ?? { call: '', refused: 0, took: null, walks: 0 };
 		const refused = e.outcome === 'refused' ? ( was.call === call ? was.refused + 1 : 1 ) : 0;
 		if ( refused === LOOP ) found.push( { check: 'loop', text: `${ e.who } refused ${ LOOP } times: ${ call }` } );
-		const walks = e.call.tool === 'go' ? was.walks + 1 : 0;
+		// (a walk of a look round goes to ground not seen before, so none comes twice)
+		const walks = e.call.tool === 'go' ? was.walks + ( String( e.call.args?.place ).startsWith( 'spot:' ) ? 0 : 1 ) : 0;
 		if ( walks === WANDER ) found.push( { check: 'loop', text: `${ e.who } walked ${ WANDER } times in a row with nothing done, the last to ${ e.call.args?.place } at ${ ( e.tick / HOUR ).toFixed( 1 ) } h` } );
 		const a = e.call.args ?? {};
 		if ( e.outcome === 'done' && e.call.tool === 'do' && a.action === 'put' && was.took && was.took.place === a.place && was.took.item === a.item ) found.push( { check: 'loop', text: `${ e.who } put back the ${ a.item } it took at ${ a.place }` } );

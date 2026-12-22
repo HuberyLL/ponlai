@@ -7,7 +7,7 @@ import { eachOf } from './resources.ts';
 import { supplyRoom } from './supply.ts';
 import type { Sim } from './Sim.ts';
 import { SIGHT } from './senses.ts';
-import type { EntityId, Items, Landmark, Villager } from './types.ts';
+import type { BuildingState, EntityId, Items, Landmark, Villager } from './types.ts';
 
 // The work known to everyone: the sites and the player's marks, and who is on each.
 //
@@ -21,7 +21,7 @@ import type { EntityId, Items, Landmark, Villager } from './types.ts';
 // islander sees at it (`by`: those in sight who stand at it and whose activity is about it or whose
 // action is at it, in the roll's order): where someone is going is not seen, nor who is out of
 // sight. A site and a marked resource tell where they are, by their landmark (buildings.ts
-// `landmarkAt`). It says what there is to do and who is at it, never who should do what.
+// `landmarkAt`), of those the islander knows (known.ts). It says what there is to do and who is at it, never who should do what.
 //
 // Heavy and light: a piece of HEAVY kilograms or more (a stone, a log, a culm) is heavy: taking it
 // from the land lays it at the taker's feet, whatever the bag holds (resources.ts), and an ordinary
@@ -86,8 +86,9 @@ export function onPlaces( sim: Sim, viewer?: Villager, sight = Infinity ): Map<s
 
 }
 
-/** The work known to everyone now (see the header). */
-export function workOf( sim: Sim, on = onPlaces( sim ) ): Work[] {
+/** The work known to everyone now (see the header), where it is told by the buildings `known` (all,
+ * without it). */
+export function workOf( sim: Sim, on = onPlaces( sim ), known?: ( b: BuildingState ) => boolean ): Work[] {
 
 	const work: Work[] = [];
 	for ( const b of sim.state.buildings ) {
@@ -96,7 +97,7 @@ export function workOf( sim: Sim, on = onPlaces( sim ) ): Work[] {
 		const needs = siteNeeds( b ), by = on.get( b.id ) ?? [], { heavy, fine } = workLeft( b );
 		const site: Work = { place: b.id, kind: b.kind, construction: percentOf( b ), fine: Math.round( fine / ( heavy + fine ) * 100 ), by };
 		if ( Object.keys( needs ).length > 0 ) site.needs = needs;
-		const landmark = landmarkAt( sim.state, b, SIGHT, b.id );
+		const landmark = landmarkAt( sim.state, b, SIGHT, b.id, known );
 		if ( landmark ) site.landmark = landmark;
 		work.push( site );
 
@@ -121,7 +122,7 @@ export function workOf( sim: Sim, on = onPlaces( sim ) ): Work[] {
 			gives += sim.resources.available( one, y ) * eachOf( y, one );
 
 		}
-		const asked: Work = { place: r.id, kind: r.kind, action: y.id, gives: { [ y.item ]: gives }, by: on.get( r.id ) ?? [] }, landmark = landmarkAt( sim.state, r, SIGHT );
+		const asked: Work = { place: r.id, kind: r.kind, action: y.id, gives: { [ y.item ]: gives }, by: on.get( r.id ) ?? [] }, landmark = landmarkAt( sim.state, r, SIGHT, undefined, known );
 		if ( landmark ) asked.landmark = landmark;
 		work.push( asked );
 

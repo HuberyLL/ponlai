@@ -81,6 +81,8 @@ export interface Villager {
 	knownNames: EntityId[];
 	/** the tick each other islander was last in sight, by id (senses.ts `seePeople`) */
 	sighted: Record<EntityId, number>;
+	/** what it has seen of the island (known.ts) */
+	known: Known;
 	/** what its agent is still to be asked (senses.ts, Sim.ts) */
 	wake: Wake;
 	/** what its mind keeps (mind.ts) */
@@ -108,6 +110,11 @@ export interface ActivityState {
 	target?: EntityId;
 	/** the pile it took up things from or laid them on (piles.ts), told with its end */
 	pile?: EntityId;
+	/** what its walks came upon that the islander had not seen before, how many of each kind (known.ts
+	 * `look`), told with its end */
+	saw?: Record<string, number>;
+	/** something of it was new to them: a building, or of a kind they had known none of */
+	struck?: true;
 	/** the pieces it has handled so far, where its kind counts them (registry.ts ActivityDef `handles`) */
 	got?: number;
 	/** what the bag held as it began, so its end tells what came and went (events.ts `finished`
@@ -118,6 +125,10 @@ export interface ActivityState {
 /** A store as someone last saw it: what it held, the room in it (kg), and the tick they last stood
  * at it (`at`). */
 export interface StoreSeen { items: Items; room: number; at?: number }
+
+/** What an islander has seen of the island (known.ts): the ground, a bit for each patch of it (32 to a
+ * whole number of either sign, row by row), and the buildings and piles, by id. */
+export interface Known { land: number[]; things: Record<EntityId, true> }
 
 /** Something that happened, as one who perceived it keeps it. */
 export interface Recent { event: SimEvent }

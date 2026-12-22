@@ -66,6 +66,7 @@ import { PERSON_REACH } from '../../packages/game/sim/people.ts';
 import { bagOf, bring, count, fits, transfer } from '../../packages/game/sim/items.ts';
 import { CRITICAL_NEED, raiseNeed } from '../../packages/game/sim/needs.ts';
 import { placesAt, placesFor } from '../../packages/game/sim/places.ts';
+import { knowsGround } from '../../packages/game/sim/known.ts';
 import { NEAREST, nearestResources, resourceGround } from '../../packages/game/sim/resources.ts';
 import { progressOf, stageOf, storeOf } from '../../packages/game/sim/buildings.ts';
 import { itemKinds, optionsAt, register } from '../../packages/game/sim/registry.ts';
@@ -537,7 +538,7 @@ function buildChest( sim, far ) {
 	assert.ok( numbers.every( ( n ) => Number.isInteger( n ) ), 'every number in it is a count, a need or the time' );
 	assert.ok( p.seen.every( ( s ) => s.shows?.room === undefined || s.kind !== 'person' ), 'how much more someone could carry is no number, only what they could take one more of' );
 	assert.ok( [ load, loadLimit ].every( ( kg ) => Number.isInteger( Math.round( kg * 10 ) ) && Math.abs( kg * 10 - Math.round( kg * 10 ) ) < 1e-9 ), 'but the weights, in tenths of a kilogram' );
-	assert.deepEqual( Object.keys( p ).sort(), [ 'activity', 'answers', 'atHand', 'body', 'called', 'can', 'clock', 'dead', 'earshot', 'language', 'mind', 'names', 'people', 'recent', 'seen', 'self', 'supplies', 'time', 'weather', 'work' ] );
+	assert.deepEqual( Object.keys( p ).sort(), [ 'activity', 'answers', 'around', 'atHand', 'body', 'called', 'can', 'clock', 'dead', 'earshot', 'known', 'language', 'mind', 'names', 'people', 'recent', 'seen', 'self', 'supplies', 'time', 'weather', 'work' ] );
 	assert.deepEqual( p.weather, { sky: weatherIn( sim.state.systems.weather.fronts, sim.state.systems.clock.tick ).shown, wind: p.weather.wind }, 'the sky as it shows' );
 	assert.deepEqual( p.seen.filter( ( s ) => s.kind === 'person' ).map( ( s ) => [ s.place, s.shows.sex ] ), p.seen.filter( ( s ) => s.kind === 'person' ).map( ( s ) => [ s.place, sim.villager( s.place ).sex ] ), 'who in sight is a man and who a woman' );
 	assert.deepEqual( [ p.names, Object.keys( p.people ) ], [ { [ v.id ]: v.name }, sim.state.villagers.map( ( u ) => u.id ) ], 'its own name alone, and what shows of itself and of those it has met' );
@@ -546,8 +547,8 @@ function buildChest( sim, far ) {
 	const inSight = placesFor( sim, v ).filter( ( place ) => place.distance( v.pos ) <= SIGHT ).map( ( place ) => `${ place.id } ${ place.kind }` ).sort();
 	assert.ok( [ 'chest1 chest', 'v2 person', 'v3 person' ].every( ( s ) => inSight.includes( s ) ), 'the chest and the others stand in sight' );
 	assert.deepEqual( p.seen.filter( ( s ) => ! sim.resources.get( s.place ) ).map( ( s ) => `${ s.place } ${ s.kind }` ).sort(), inSight, 'each place in sight is seen, and the others by id and kind' );
-	const nearest = nearestResources( sim, v.pos );
-	assert.deepEqual( p.seen.filter( ( s ) => sim.resources.get( s.place ) ).map( ( s ) => s.place ).sort(), nearest.map( ( r ) => r.id ).sort(), 'and of the land\'s resources the nearest with something to take' );
+	const nearest = nearestResources( sim, v.pos, ( r ) => knowsGround( sim, v, r ) );
+	assert.deepEqual( p.seen.filter( ( s ) => sim.resources.get( s.place ) ).map( ( s ) => s.place ).sort(), nearest.map( ( r ) => r.id ).sort(), 'and of the land\'s resources the nearest it knows with something to take' );
 	assert.ok( nearest.length > 0 && nearest.length <= NEAREST * new Set( nearest.map( ( r ) => r.kind ) ).size, `a few of each kind (${ nearest.length } of ${ sim.resources.list.length })` );
 	assert.deepEqual( p.work, [ { place: 'chest1', kind: 'chest', construction: 0, fine: 50, needs: { branch: CHEST_BRANCHES }, by: [] } ], 'the work known to everyone: the site, which kind of work it is and what it needs' );
 	assert.equal( p.time.day, 1 );

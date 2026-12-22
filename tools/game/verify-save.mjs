@@ -136,7 +136,7 @@ import { islandRecordOf, recordInput } from '../../packages/game/sim/grid.ts';
 import { seedOf } from '../../packages/island/world/WorldSeed.ts';
 import { WORLD_GENERATOR } from '../../packages/island/land.ts';
 import { Session } from '../../packages/game/Session.ts';
-import { HOUR, VERSION, farthestOpen, input, placeFirst, run, supply } from './game-fixture.mjs';
+import { HOUR, VERSION, farthestOpen, input, placeFirst, run, seenAll, supply } from './game-fixture.mjs';
 import { reachable } from '../../packages/game/sim/resources.ts';
 import { CHEST_BRANCHES, CHEST_WORK } from '../../packages/game/sim/content/chest.ts';
 import { CAMPFIRE_WORK } from '../../packages/game/sim/content/campfire.ts';
@@ -752,16 +752,16 @@ function as34( save ) {
 	return from44( save );
 
 }
-// A save of today's as one of 44 would hold its people: not whose names each knows, nor the dead's look.
+// A save of today's as one of 44 would hold its people: not whose names nor what places each knows, nor the dead's look.
 function as44( save ) {
 
-	for ( const { state } of people( save ) ) delete state.knownNames;
+	for ( const { state } of people( save ) ) for ( const key of [ 'knownNames', 'known' ] ) delete state[ key ];
 	for ( const one of save.systems.life.dead ) delete one.look;
 	return save;
 
 }
 // A save of today's as the step from 44 leaves it: each knows everyone else's name, the living's in
-// the order of the roll and then the dead's.
+// the order of the roll and then the dead's; and the step from 45, the whole island.
 function from44( save ) {
 
 	const all = [ ...people( save ), ...save.systems.life.dead ].map( ( one ) => one.id );
@@ -771,7 +771,7 @@ function from44( save ) {
 		state.knownNames = all.filter( ( other ) => other !== id );
 
 	}
-	return save;
+	return seenAll( save );
 
 }
 // A save of today's as one of 43 would hold it: a building's work one number, and as `as44`.
@@ -1143,7 +1143,7 @@ function carried32( chain ) {
 	assert.ok( ! ( 'speech' in a ) && ! ( 'speech' in b ), 'the lines being said and waiting gone' );
 	assert.deepEqual( a.recent.slice( kept ), [ { event: { kind: 'planned', tick, who: who.id, text: '' } } ], 'the words heard and meant gone, an intent planned without its words' );
 	assert.deepEqual( [ 'sure' in a.wake, a.wake.since ], [ false, 0 ], 'the minds waiting in the order of the roll' );
-	assert.deepEqual( lost( today, carried.save ).filter( ( path ) => ! /^\/systems\/chat\//.test( path ) ), [], 'the rest as it was' );
+	assert.deepEqual( lost( seenAll( today ), carried.save ).filter( ( path ) => ! /^\/systems\/chat\//.test( path ) ), [], 'the rest as it was' );
 	const back = new Session( input, new StandInAgent() ), read = back.read( JSON.stringify( old ) );
 	assert.ok( read.sim, 'it loads' );
 	back.install( read.sim, read.record );
@@ -1185,7 +1185,7 @@ function carried32( chain ) {
 	assert.deepEqual( b.mind, { model: 'm', self: [], earlier: null, dream: '', plan: '' }, 'a mind that wrote nothing keeps nothing' );
 	assert.deepEqual( a.recent.slice( kept ), [ event( 'thought', { unread: 0 } ), event( 'overran' ), event( 'unsaid', { words: '喂', to: [ other.id ] } ), event( 'planned', { text: '先去捡树枝。' } ) ], 'what the tools that are gone left goes from what it remembers' );
 	assert.deepEqual( carried.save.record.entries.slice( entries ).map( ( e ) => e.kind ), [ 'planned' ], 'and from the record' );
-	assert.deepEqual( lost( today, carried.save ).filter( ( path ) => ! /\/mind\//.test( path ) ), [], 'the rest as it was' );
+	assert.deepEqual( lost( seenAll( today ), carried.save ).filter( ( path ) => ! /\/mind\//.test( path ) ), [], 'the rest as it was' );
 	assert.deepEqual( a.recent.slice( 0, kept ), who.state.recent.slice( 0, kept ), 'what it remembers else' );
 	const back = new Session( input, new StandInAgent() ), read = back.read( JSON.stringify( old ) );
 	assert.ok( read.sim, 'it loads' );
@@ -1260,7 +1260,7 @@ function carried32( chain ) {
 	const [ a, b ] = people( carried.save ).map( ( x ) => x.state );
 	assert.ok( ! ( 'chat' in a ) && ! ( 'chat' in b ), 'how far each read gone' );
 	assert.deepEqual( a.recent.slice( kept ), [ { event: { kind: 'said', tick, who: 'player', n: 2, words: 'hi', to: [ who.id ], heard: [ who.id ] } }, { event: { kind: 'said', tick, who: who.id, n: 3, words: 'yes', to: [ 'player' ], heard: [] } } ], 'its chat with the player words between the two, the reaction gone' );
-	assert.deepEqual( lost( today, carried.save ).filter( ( path ) => ! /^\/systems\/chat\//.test( path ) ), [], 'the rest as it was' );
+	assert.deepEqual( lost( seenAll( today ), carried.save ).filter( ( path ) => ! /^\/systems\/chat\//.test( path ) ), [], 'the rest as it was' );
 	const back = new Session( input, new StandInAgent() ), read = back.read( JSON.stringify( old ) );
 	assert.ok( read.sim, 'it loads' );
 	back.install( read.sim, read.record );

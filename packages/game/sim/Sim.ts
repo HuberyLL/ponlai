@@ -11,6 +11,7 @@ import { findPath, goalAt } from './path.ts';
 import { placeBuilding } from './buildings.ts';
 import { direction, distance, planar } from './maths.ts';
 import { growOld, retoldRefusal } from './mind.ts';
+import { look } from './known.ts';
 import { isAware, landmarkOf, namesOf, perceiveEvent, seePeople, seeStores } from './senses.ts';
 import { EARSHOT, newChats, stepChat } from './chat.ts';
 import { Talks } from './talk.ts';
@@ -66,7 +67,8 @@ import './content/index.ts';
 // an event), what was taken from the land grows back where its time has come (resources.ts), the needs
 // fall (those something on the world answers: needs.ts `answeredNeeds`) and the body temperature moves
 // in the air where each body stands (warmth.ts), its health is harmed by the states its body is in or
-// recovers (health.ts), it walks a step (at its walking speed: abilities.ts) and its action advances
+// recovers (health.ts), it walks a step (at its walking speed: abilities.ts), what comes into its
+// sight is known to it from then on (known.ts) and its action advances
 // (once its condition held: actions.ts), then the next step of what it set out to do begins
 // (activities.ts). The player's words held are delivered once the player is quiet (chat.ts). Those
 // whose health ran out and those who reached their lifespan die (life.ts; what they were doing ends
@@ -343,6 +345,7 @@ export class Sim {
 			if ( health.cause ) this.fatal.set( v.id, health.cause );
 			holdAction( this, v );
 			this.walk( v );
+			look( this, v );
 			advanceAction( this, v );
 			stepActivity( this, v );
 			seeStores( this, v );
