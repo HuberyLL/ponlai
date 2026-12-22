@@ -48,7 +48,7 @@
 // views and minds against the design's standards.
 // The birds' runs (`--birds`) run the seabirds as the schools are run and sample their clearance,
 // perches, beaches, scares and drawn motion. The crabs' runs (`--crabs`) run the shore's crabs and
-// lobsters (packages/island/life/crabs/Crabs.ts) as the birds are run, at noon and at midnight,
+// lobsters (packages/island/life/crabs/CrabsMotion.ts) as the birds are run, at noon and at midnight,
 // and sample where they stand, what they do, how they take a scare and their drawn motion. What
 // each holds, constant by constant:
 // docs/reference/sea-life-check.md.
@@ -136,13 +136,13 @@ if ( ! isMainThread ) {
 		const { SeaLifeMotion, nightShare, DRAWN } = await server.ssrLoadModule( '/packages/island/life/SeaMotion.ts' );
 		const { sunElevationAt } = await server.ssrLoadModule( '/packages/render/sky/SunPath.ts' );
 		const { ISLAND_TOP } = await server.ssrLoadModule( '/packages/island/world/WorldShapes.ts' );
-		const { BirdsMotion, plantStands } = await server.ssrLoadModule( '/packages/island/life/birds/Birds.ts' );
+		const { BirdsMotion, plantStands } = await server.ssrLoadModule( '/packages/island/life/birds/BirdsMotion.ts' );
 		const { plantIsland } = await server.ssrLoadModule( '/packages/island/world/IslandPlants.ts' );
 		const { setGroveLand } = await server.ssrLoadModule( '/packages/island/world/BambooGroves.ts' );
 		const { CANOPY: canopy } = await server.ssrLoadModule( '/packages/island/life/birds/BirdPerches.ts' );
 		const { SAMPLE: sample, MODE: mode } = await server.ssrLoadModule( '/packages/island/life/birds/Flight.ts' );
-		const { plantSites } = await server.ssrLoadModule( '/packages/island/world/Bamboo.ts' );
-		const { CrabsMotion } = await server.ssrLoadModule( '/packages/island/life/crabs/Crabs.ts' );
+		const { plantSites } = await server.ssrLoadModule( '/packages/island/world/BambooSites.ts' );
+		const { CrabsMotion } = await server.ssrLoadModule( '/packages/island/life/crabs/CrabsMotion.ts' );
 		const { shoreLandOf, DRY, WET } = await server.ssrLoadModule( '/packages/island/life/crabs/ShoreHomes.ts' );
 		const { LOBSTER_DEEP, SAMPLE: crabSample } = await server.ssrLoadModule( '/packages/island/life/crabs/ShoreCrabs.ts' );
 		await server.close();
@@ -1075,9 +1075,9 @@ const CLEAR = 0.5, STRAY = 200, AT_SEA = [ 'tern', 'line' ], FOOT = 0.05;
 // the states of a flight held near the ground or the water, which the clearance leaves out
 const DOWN = [ 'land', 'takeoff', 'dive', 'under', 'rise', 'float', 'waterTakeoff', 'perched' ];
 // (a takeoff's and a landing's way is checked where the perch is found: BirdPerches.ts)
-// the places every world's roster has (Birds.ts `ROSTER`; the sanderlings' flocks, Sanderlings.ts)
+// the places every world's roster has (BirdsMotion.ts `ROSTER`; the sanderlings' flocks, Sanderlings.ts)
 const BIRD_FLIGHTS = [ 'gull', 'perch', 'sand', 'tern', 'line', 'forage', 'rest', 'frigate', 'sanderling' ];
-// what every world's birds do in a run (species: state), Birds.ts and its flights
+// what every world's birds do in a run (species: state), BirdsMotion.ts and its flights
 const BIRD_DOINGS = [ 'gull:perched', 'gull:land', 'gull:takeoff', 'gull:circle', 'tern:hover', 'tern:dive', 'tern:under', 'pelican:dive', 'pelican:float', 'pelican:waterTakeoff', 'pelican:perched', 'sanderling:feed' ];
 // how far off a perched bird the scare test's walker stands (m): it must be off its perch in a second
 const SCARE = 2;
@@ -1763,7 +1763,7 @@ async function main() {
 
 			}
 			for ( const f of birdFaults ) console.log( `FAIL ${ f }` );
-			if ( birdFaults.length ) console.log( '     the birds\' simulation: packages/island/life/birds/Birds.ts and its flights (Gulls.ts, Terns.ts, Pelicans.ts, Frigates.ts); their air: BirdAir.ts' );
+			if ( birdFaults.length ) console.log( '     the birds\' simulation: packages/island/life/birds/BirdsMotion.ts and its flights (Gulls.ts, Terns.ts, Pelicans.ts, Frigates.ts); their air: BirdAir.ts' );
 			else console.log( 'ok   every flight flew on every world, the same each way, clear of the land, the sea and the plants\' crowns, drawn without a stutter; every world had perches, every behaviour, a perched bird that flushed and, with a beach, a sanderlings\' flock that flushed and landed' );
 
 		}
@@ -1777,7 +1777,7 @@ async function main() {
 
 			}
 			for ( const f of crabFaults ) console.log( `FAIL ${ f }` );
-			if ( crabFaults.length ) console.log( '     the crabs\' homes: packages/island/life/crabs/ShoreHomes.ts; what they do: ShoreCrabs.ts; their steps: Crabs.ts' );
+			if ( crabFaults.length ) console.log( '     the crabs\' homes: packages/island/life/crabs/ShoreHomes.ts; what they do: ShoreCrabs.ts; their steps: CrabsMotion.ts' );
 			else console.log( 'ok   the crabs lived on every world with a beach or a wooded coast, the same each way, out of the water; they hid or stood guard from a walker, came out more by night and the coconut crabs were home by day' );
 
 		}

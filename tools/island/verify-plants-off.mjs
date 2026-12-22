@@ -19,7 +19,7 @@
 // which no planter reads), and its land's record must hold no plant. Then each planter of the land
 // runs over it twice, the switch on and off:
 //   culms    the bamboo's culms over every land chunk (LandPlacement.ts `placeOnLand`, the land's
-//            job's placement, which Bamboo.ts `islandCulms` draws)
+//            job's placement, which BambooSites.ts `islandCulms` seats)
 //   plants   the island's other plants, kind by kind: the land's placement's and the page's shade
 //            lattice after it (IslandPlants.ts `plantIsland`, the switch set on the main thread)
 // Off, each plants nothing. On, the culms and the pines are not empty (a land of every size holds

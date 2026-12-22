@@ -10,6 +10,7 @@ import * as THREE from 'three/webgpu';
 import { AIR_DENSITY, CROWN_DRAG, PLANT_PART, PlantInstances, REFERENCE_SPEED, levelDraws, logLaw, type BarkMaps, type PlantDraw, type PlantInstance, type VegetationKind, type Shared, BRANCH_ATTRIBUTES, CanopyBuilder, addFrond, branchValues, frondRachis, smooth, sprayValues } from '../../render/index.ts';
 import { mulberry32 } from '../../render/data.ts';
 import { PALM_PARTS, palmMaterials } from './PalmMaterials.ts';
+import { PALM } from './PalmForm.ts';
 import type { PalmSite } from './PlantSites.ts';
 
 // The coconut palm, built from tidewater's coconut palm (its code, adapted).
@@ -20,8 +21,8 @@ import type { PalmSite } from './PlantSites.ts';
 // under the crown.
 //
 // The form (`palmRecord`), as tidewater's palm builds it, value for value
-// (tools/island/verify-plant-shapes.mjs compares the two): the trunk a tube of PALM.height (10 m)
-// whose rings carry their share of the height u (`addStem`: ten sides; radius 0.155 + 0.045 ( 1 - u )
+// (tools/island/verify-plant-shapes.mjs compares the two; its numbers: PalmForm.ts): the trunk a tube
+// of PALM.height (10 m) whose rings carry their share of the height u (`addStem`: ten sides; radius 0.155 + 0.045 ( 1 - u )
 // m, flared to about 0.39 m at the foot, a little wavy, with the boot's swelling at the top and
 // lumps of roots round the foot); the crown in its own frame about the trunk's top, each frond
 // (vegetation/Frond.ts `addFrond`, 8 rows along and 2 across each wing) 3.3 to 5.9 m long, from
@@ -54,25 +55,6 @@ import type { PalmSite } from './PlantSites.ts';
 // Drawn as instances (vegetation/PlantInstances.ts), two vegetation kinds: the trunks (an ordinary
 // shadow) and the crowns (the vegetation's shadow filter and prepass), at the island's palms on its
 // beaches (IslandPlants.ts) and the plant bed's (PlantBed.ts).
-
-/** The palm: its prototypes' seeds (tidewater's 11 and one more), the record's trunk height (m),
- * the trunk's diameter for its load (m, at scale 1: tidewater's radius halfway up), the wind's
- * starting values. */
-export const PALM = {
-	seeds: [ 11, 7 ] as const,
-	height: 10,
-	trunk: 0.355,
-	// how far the crown's fronds reach from its axis (m, at scale 1): its longest arching out, about
-	// (`palmCrown`)
-	reach: 5,
-	wind: {
-		// the yields ( 1 - stiffness ) of a frond on the crown and of its outer half on the frond
-		// (Deform.ts branchBend, sprayBend)
-		frond: 0.35, outer: 0.5,
-		// the leaflets' flutter in a gust's core at a wing's edge (m: Deform.ts leafFlutter's A_l)
-		flutter: 0.05,
-	},
-};
 
 // The trunk's wood: a round modulus for a coconut palm's stem (Pa), our starting value.
 const TRUNK_MODULUS = 10e9;
@@ -434,16 +416,6 @@ export class Palm {
 		for ( const mesh of this.crowns.children ) mesh.renderOrder = - 1;
 
 	}
-
-}
-
-/** A palm's crown as `Palm` draws it, from its site: the trunk's top `lean` of its height out
- * along its turn and its height over the foot (`palmBend`'s curve ends there), and the fronds'
- * reach round it (m). What a bird flies over and keeps from under (life/birds/BirdAir.ts). */
-export function palmCrown( site: PalmSite ): { x: number; z: number; height: number; reach: number } {
-
-	const out = site.lean * site.height;
-	return { x: site.x + Math.cos( site.yaw ) * out, z: site.z + Math.sin( site.yaw ) * out, height: site.height, reach: PALM.reach * site.scale };
 
 }
 

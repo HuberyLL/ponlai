@@ -13,7 +13,7 @@ import { SEA_LEVEL } from '../../world/ChunkDerived.ts';
 // The splashes of the seabirds' plunges, drawn as the storm's spray is drawn.
 //
 // A tern's plunge, its burst out of the water, a pelican's dive and the beats of its feet running
-// off the water each make a splash (Birds.ts keeps them: scene time, place, size k from 0 to 1), as
+// off the water each make a splash (BirdsMotion.ts keeps them: scene time, place, size k from 0 to 1), as
 // tidewater's birds make theirs: a burst of clear drops, a white cloud of spray, and for a big one
 // a little mist, each more for a bigger splash. Its particles are the storm spray's sprites
 // (render/ocean/Spray.ts `sprayMesh`: their look and light), but nothing integrates them: each
@@ -59,7 +59,7 @@ export class BirdSplash {
 
 	}
 
-	/** Writes the particles of `splashes` (Birds.ts: scene time, x, z, size each) at scene time `time`. */
+	/** Writes the particles of `splashes` (BirdsMotion.ts: scene time, x, z, size each) at scene time `time`. */
 	update( splashes: Float64Array, time: number ): void {
 
 		const P = this.array( this.pos ), V = this.array( this.vel ), I = this.array( this.info );
