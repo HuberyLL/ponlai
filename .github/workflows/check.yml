@@ -1,7 +1,8 @@
 # `check`: what a merge passes (tools/check.mjs --full), from a clean machine.
-# `slow`: what takes minutes (tools/check.mjs --slow: whole worlds built and played, the game checks'
-# planted faults), spread over several machines. Nothing waits for it; a failure is fixed first thing
-# next. The checks that render run by hand on a machine with WebGPU (AGENTS.md, Checks run by hand).
+# `slow`: what takes minutes (tools/check.mjs --slow: a few whole worlds built and played), spread over
+# several machines. Nothing waits for it; a failure is fixed first thing next. Before a public version
+# it runs by hand on every world (--release): gh workflow run check -f worlds=all
+# The checks that render run by hand on a machine with WebGPU (AGENTS.md, Checks run by hand).
 name: check
 
 # main after every merge, every pull request, and any branch by hand (gh workflow run check --ref <branch>)
@@ -10,6 +11,12 @@ on:
     branches: [ main ]
   pull_request:
   workflow_dispatch:
+    inputs:
+      worlds:
+        description: The worlds the slow checks build
+        type: choice
+        options: [ few, all ]
+        default: few
 
 permissions:
   contents: read
@@ -46,10 +53,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [ 1, 2, 3, 4, 5, 6 ]
+        shard: [ 1, 2, 3 ]
     # a run in progress ends, then only the newest push waiting runs
     concurrency:
-      group: slow-${{ matrix.shard }}-${{ github.ref }}
+      group: slow-${{ inputs.worlds || 'few' }}-${{ matrix.shard }}-${{ github.ref }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
@@ -61,7 +68,7 @@ jobs:
       - uses: actions/cache@v5
         with:
           path: artifacts/verify-cache
-          key: slow-${{ matrix.shard }}-${{ github.sha }}
-          restore-keys: slow-${{ matrix.shard }}-
+          key: slow-${{ inputs.worlds || 'few' }}-${{ matrix.shard }}-${{ github.sha }}
+          restore-keys: slow-${{ inputs.worlds || 'few' }}-${{ matrix.shard }}-
       - run: npm ci
-      - run: npm run check -- --slow --shard ${{ matrix.shard }}/6
+      - run: npm run check -- --${{ inputs.worlds == 'all' && 'release' || 'slow' }} --shard ${{ matrix.shard }}/3

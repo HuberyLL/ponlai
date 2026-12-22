@@ -170,7 +170,9 @@ the commit.
   suppresses anything is an error), scoped in `eslint.config.mjs`, each with a fixture.
 - Every commit: `npm run check` (`tools/check.mjs`; its header lists the checks). A check joins
   that list if it needs no GPU, takes a few seconds and the whole list stays under a minute. A
-  slower one goes under `--slow`, which GitHub runs after each push to `main`.
+  slower one goes under `--slow`, which GitHub runs after each push to `main` on a few worlds, and
+  before a public version on all of them (`--release`). A check's planted faults run by hand
+  (`--faults`), when the check is written or changed.
 - Checks that render are run by hand under the GPU lock, named beside the kind of change that needs
   them: `AGENTS.md`, Checks run by hand, a folder's `AGENTS.md`, and the bindings of
   `verifying-rendering-changes` (Kinds) and `writing-tsl-and-passes`.

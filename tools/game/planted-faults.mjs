@@ -16,7 +16,7 @@
 // beside the sound ones.
 //
 // The faults prove the check, not the game, and take most of its time, so they run only with
-// `--faults` (tools/check.mjs `--slow`); run it so after a change to a part or its faults.
+// `--faults`, by hand, after a change to a part or its faults; no list of tools/check.mjs has them.
 //
 // It reads `--only part` and `--faults` from the command line, prints a line per part with what it
 // measured, one for the faults, and `<tool>: all checks passed` with the count of assertions. A
