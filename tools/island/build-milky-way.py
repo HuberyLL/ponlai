@@ -1,7 +1,5 @@
 """Reduces NASA SVS's Deep Star Maps 2020 Milky Way to the mask the night sky shapes its band with.
 
-It answers "how was public/sky/milkyway.png made": run it again only to rebuild it from the map.
-
 Usage:
   uv run --with numpy --with pillow --with openexr --with scipy python tools/island/build-milky-way.py milkyway_2020_4k.exr [public/sky/milkyway.png]
 
@@ -16,14 +14,11 @@ at the centre, increasing to the left, and declination +90 along the top row; th
 
 Output: a 1024 x 512 8-bit greyscale PNG (about a third of a degree per texel) holding the square
 root of the luminance divided by the brightest star clouds (the 99.95th percentile), so 8 bits keep
-the faint outer band and the dark lanes. The night sky draws its own stars and grain; the mask
-only carries the band's broad light and dust, so the few point sources left in the background
-are removed with a median filter first. Rows toward the poles are blurred along right ascension
-to the equator's angular resolution. stdout: the size and the median against the percentile.
+the faint outer band and the dark lanes. The night sky draws its own stars and grain, so the few
+point sources left in the background are removed. stdout: the size and the median against the
+percentile.
 
 GPU lock and browser: neither (docs/reference/gpu-lock.md).
-
-Cost: one decode of the 4k map and a few filters over it.
 
 Exit codes: 0 written; 1 no source given or an unreadable one (an uncaught error).
 """
@@ -52,7 +47,7 @@ def main():
     # Halve first (area mean); a 5 x 5 median at that scale (about 0.4 degrees) then removes
     # residual point sources without moving the edges of the dust lanes.
     half = (rgb @ LUMINANCE).reshape(h // 2, 2, w // 2, 2).mean(axis=(1, 3))
-    # (Padded by hand: wrap in right ascension, clamp at the poles.)
+    # Padded by hand: wrap in right ascension, clamp at the poles.
     padded = np.pad(np.pad(half, ((2, 2), (0, 0)), mode="edge"), ((0, 0), (2, 2)), mode="wrap")
     half = median_filter(padded, size=5)[2:-2, 2:-2]
     fy, fx = half.shape[0] // HEIGHT, half.shape[1] // WIDTH

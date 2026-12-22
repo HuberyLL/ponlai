@@ -1,9 +1,8 @@
 // Checks the ground people walk on: the grass and the dry sand walkable, the rule's limits held, the walkable ground one piece, every resource, the game's start and its first islanders on it.
 //
-// It answers "can the islanders walk the island as it is drawn" on the game's ground grid
-// (packages/game/sim/grid.ts, from WorldShapes.ts `walkableAt`): the land's surface against the
-// rule, the rule's ground as a whole, and what the game sends people to. Run it after a change to
-// the rule, the terrain (Terrain.ts), the placement or the game's start; `npm run check -- --slow` runs it.
+// It holds the game's ground grid (packages/game/sim/grid.ts, from WorldShapes.ts `walkableAt`)
+// against the rule and against what the game sends people to. Run it after a change to the rule,
+// the terrain, the placement or the game's start; `npm run check -- --slow` runs it.
 //
 // Usage:
 //   node tools/island/verify-walkable.mjs [--worlds 1:small,2:medium] [--force]
@@ -14,42 +13,34 @@
 //                   islands with their lagoons and sand all round)
 //   --force         runs even when these inputs passed before
 //
-// On each world it builds the land (WorldLand.ts `worldLand`) and the game's grid on it, and
-// asserts:
+// On each world it asserts:
 //   surface  the grass and the dry sand (above the swash) are walkable but within a cliff's margin
-//            and on steep banks (WorldShapes.ts `walkRefusal`: too steep), and each
-//            stretch of such banks (8-connected) covers at most STEEP_PATCH: the few metres where a
-//            beach's bank runs into a cliff, never a bank along a beach (the fault this check was
-//            written for: a bank too steep along every beach cut the beach off the island's top)
-//   piece    the walkable ground is one piece: every other piece covers under SCRAP (the
-//            playability check's `scrap`, Playability.ts CHECKS: a few cells of sand at the swash's
-//            edge, which navigation meshes drop as Recast's minimum region area does)
+//            and on steep banks, and each stretch of such banks (8-connected) covers at most
+//            STEEP_PATCH: the few metres where a beach's bank runs into a cliff, never a bank along a
+//            beach, which would cut the beach off the island's top
+//   piece    the walkable ground is one piece: every other piece covers under SCRAP (a few cells of
+//            sand at the swash's edge, which navigation meshes drop as Recast's minimum region area
+//            does)
 //   reach    every resource of the roster can be walked to with every block of the roster standing
 //            (as a new game has them): an open cell of the main walkable ground within REACH of a
 //            block's edge (of its place, where it has no block)
-//   start    the game's start (grid.ts `start`, IslandRecord.ts `gameStart`) has an open cell of
-//            the main ground within REACH, on a beach's sand above the swash (Terrain.ts WAKE
-//            `above`)
+//   start    the game's start has an open cell of the main ground within REACH, on a beach's sand
+//            above the swash
 //   rule     the rule's limits, its numbers written again here: no walkable cell under LEVEL over
 //            the sea or within MARGIN of a cliff's rim, and no two neighbouring walkable cells more
 //            than CLIMB apart in height (a cliff or a slope past the rule's walked as ground)
-//   spawn    a new game's islanders (Sim.ts `newGame`) stand within SPAWN of the start
-// Before the worlds it plants a fault for each assertion on the first world (a bank of grass along
-// a beach refused, a moat round a patch of ground, a resource in the sea, one walled in, the start
-// at sea, a cell of the swash and one at a cliff's rim walkable, a ledge of a metre, an islander
-// far from the start, the start on the grass) and sees it fail, so a check that cannot fail is
-// seen. It also sees the island playability check refuse an island whose walkable ground is in
-// pieces (PIECES: the first island of a seed that is; the worlds are each their seed's island that
-// passed).
+//   spawn    a new game's islanders stand within SPAWN of the start
+// Before the worlds it plants a fault for each assertion on the first world and sees it fail, so a
+// check that cannot fail is seen. It also sees the island playability check refuse an island whose
+// walkable ground is in pieces (PIECES).
 //
-// A pass is recorded (tools/island/verify-cache.mjs, whose header has the key): a later run with the
-// same arguments, node version and source files prints `skipped, these inputs passed at <commit> on
-// <time>` and exits 0. Failures and interrupted runs record nothing.
+// A pass is recorded (tools/island/verify-cache.mjs): a later run with the same arguments, node
+// version and source files prints `skipped` and exits 0.
 //
 // Output: stdout, a line per world (its walkable ground, its banks, the most height between
 // neighbours, its resources and the time) and a summary line with the assertions' count; a failure's message on stderr.
 //
-// GPU lock and browser: neither; plain node, CPU only, node strips the imported TypeScript itself.
+// GPU lock and browser: neither; plain node, CPU only.
 //
 // Cost: a few seconds a world (the land built once); a recorded pass only hashes the sources.
 //
@@ -90,7 +81,6 @@ const STEEP_PATCH = 25, SCRAP = CHECKS.scrap, REACH = 1;
 // ------------------------------------------------------------------ the assertions
 // Each returns what is wrong (an empty list when nothing is), so a planted fault can be seen to fail.
 
-// The grass and dry sand cells the rule refuses as steep, by cell (a Map of cell to its centre).
 function steepCells( grid, fp ) {
 
 	const cells = new Map(), b = fp.bounds;
@@ -101,7 +91,8 @@ function steepCells( grid, fp ) {
 			const k = j * grid.cols + i;
 			if ( grid.top[ k ] ) continue;
 			const x = grid.centreX( k ), z = grid.centreZ( k );
-			// (the swash's sand and the cliffs' rims are refused by design; what is left is grass or dry sand)
+			// the swash's sand and the cliffs' rims are refused by design; what is left is grass or
+			// dry sand
 			if ( walkRefusal( fp, x, z ) === 'steep' ) cells.set( k, { x, z, turf: turfAt( fp, x, z ) } );
 
 		}
@@ -111,7 +102,6 @@ function steepCells( grid, fp ) {
 
 }
 
-// each 8-connected stretch of steep cells covers at most STEEP_PATCH
 function surface( cells, grid ) {
 
 	const wrong = [], seen = new Set(), area = grid.size * grid.size;
@@ -138,7 +128,6 @@ function surface( cells, grid ) {
 
 }
 
-// every walkable piece but the main one covers under SCRAP
 function piece( grid ) {
 
 	const sizes = new Map();
@@ -153,7 +142,6 @@ function piece( grid ) {
 
 }
 
-// the main ground within REACH of a resource's blocks' edges (its place, where it has none)
 function reach( roster, grid ) {
 
 	const wrong = [];
@@ -167,8 +155,6 @@ function reach( roster, grid ) {
 
 }
 
-// the main ground within REACH of the start, which lies on a beach's sand above the swash (the
-// surface there the sand's, Terrain.ts `sandTop`, at WAKE `above` over the sea or higher)
 function start( at, grid, fp ) {
 
 	const wrong = [], d = fp.dist( at.x, at.z ), s = terrainAt( fp.terrain, terrainDistance( fp.terrain, d, at.x, at.z ), at.x, at.z, terrainSample() );
@@ -178,14 +164,11 @@ function start( at, grid, fp ) {
 
 }
 
-// The rule's outcome on the grid, with the rule's numbers written again here, so a change to its
-// constants shows: no walkable cell under LEVEL over the sea (the swash), none within MARGIN of a
-// cliff's rim (on the land's distance, where the terrain is a cliff: WorldShapes.ts `cliffAt`), and
-// no two neighbouring walkable cells (diagonals included, which the paths take) more than CLIMB
-// apart in height (`height`: the land's at a cell's centre). Returns what is wrong and the most
-// height between neighbours.
-// (CLIMB: the slope's cap across a diagonal, 0.5 over 0.71 m, and a little for the ground's curve
-// between the two centres; a metre's ledge, or a slope twice the cap, is well over it)
+// The rule's numbers are written again here, so a change to its constants shows. Neighbours include
+// the diagonals, which the paths take. CLIMB is the slope's cap across a diagonal, 0.5 over 0.71 m,
+// and a little for the ground's curve between the two centres; a metre's ledge, or a slope twice
+// the cap, is well over it. `height` is the land's at a cell's centre. Returns what is wrong and
+// the most height between neighbours.
 const LEVEL = 0.3, MARGIN = 0.9, CLIMB = 0.4;
 function rule( grid, fp, height ) {
 
@@ -226,8 +209,7 @@ function rule( grid, fp, height ) {
 
 }
 
-// the first islanders of a new game stand within SPAWN of the start (Sim.ts `addIslander`: round the
-// main ground's cell nearest it, a step and a half out)
+// m (Sim.ts `addIslander`: round the main ground's cell nearest it, a step and a half out)
 const SPAWN = 4;
 function spawn( people, at ) {
 
@@ -236,7 +218,7 @@ function spawn( people, at ) {
 }
 
 // a seed and size whose first island's walkable ground is in pieces, which the playability check
-// must refuse (Playability.ts `judge`, its one walk)
+// must refuse
 const PIECES = [ 94, 'small' ];
 
 const passes = ( wrong, what ) => assert.deepEqual( wrong, [], `${ what }:\n  ${ wrong.slice( 0, 8 ).join( '\n  ' ) }` );
@@ -249,7 +231,6 @@ for ( const [ s, size ] of worlds ) {
 	const seed = Number( s ), t0 = performance.now();
 	const own = worldLand( seed, size ), fp = own.footprint, roster = own.placed.resources;
 	assert.ok( fp, `${ seed } ${ size }: the land built no footprint` );
-	// the ground as it is, and with every block of the roster standing on it, as a new game has it
 	const ground = new Grid( { land: own.land, grids: own.grids, resources: roster } );
 	const standing = new Grid( { land: own.land, grids: own.grids, resources: roster } );
 	standing.obstructAll( roster.flatMap( ( r ) => r.blocks ?? [] ) );
@@ -290,8 +271,7 @@ for ( const [ s, size ] of worlds ) {
 		fails( rule( opened( ( x, z ) => fp.dist( x, z ) < 0 && fp.dist( x, z ) > - MARGIN / 2 && cliffAt( fp, x, z ) > 0 ), fp, height ).wrong, 'a walkable cell at a cliff\'s rim' );
 		fails( rule( ground, fp, ( x, z ) => height( x, z ) + ( x > ground.start.x ? 1 : 0 ) ).wrong, 'a ledge of a metre across the ground' );
 		fails( spawn( [ { x: ground.start.x + 20, z: ground.start.z } ], ground.start ), 'an islander 20 m from the start' );
-		// the playability check refuses an island whose walkable ground is in pieces, on a seed whose
-		// first island is (the worlds above are each their seed's first island, so they never show it)
+		// the worlds above are each their seed's island that passed, so they never show it
 		const [ seed0, size0 ] = PIECES, first = candidate( candidateSeed( seed0, 0 ), size0 ).checks;
 		assert.ok( first.walks > 1, `the first island of ${ seed0 } ${ size0 } walks in one piece now: give PIECES a seed whose first island is in pieces (tools/island/top-view.mjs --stats, its first-candidate failures)` );
 		assert.ok( ! first.pass, `the playability check passed the first island of ${ seed0 } ${ size0 }, whose walkable ground is in ${ first.walks } pieces` );

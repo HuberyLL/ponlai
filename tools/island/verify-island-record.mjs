@@ -1,9 +1,8 @@
 // Checks the record a save keeps of its island: built back bit for bit today, and older records still standing on the island drawn.
 //
-// It answers "does a saved island still hold when the generator changes" (the island's
-// world/IslandRecord.ts; how a saved island is built: world/WorldLand.ts `recordedLand`). Run it
-// after a change to the world's generator (tools/island/verify-world-seed.mjs asks for it), to the
-// record or to how a saved island is built; `npm run check -- --slow` runs it.
+// Run it after a change to the world's generator (tools/island/verify-world-seed.mjs asks for it),
+// to the record (packages/island/world/IslandRecord.ts) or to how a saved island is built
+// (WorldLand.ts `recordedLand`); `npm run check -- --slow` runs it.
 //
 // Usage:
 //   node tools/island/verify-island-record.mjs [--worlds 1:small,2:medium] [--force]
@@ -11,50 +10,37 @@
 //
 // Options:
 //   --worlds list    the worlds of the round trip, seed:size, comma-separated (default 1:small,
-//                    1:medium,1:large,2:medium,2:large,3:medium, as verify-walkable's)
+//                    1:medium,1:large,2:medium,2:large,3:medium)
 //   --force          runs even when these inputs passed before
 //   --add seed:size  writes the record today's generator makes of that world into
 //                    tools/island/records/ (its README says when) and checks nothing
 //
 // What it asserts:
-//   trip     on each world, the record of the land as generated (game/sim/grid.ts `islandRecordOf`:
-//            the walkable ground and the start as the grid finds them) read back through JSON
-//            (`readIsland`) builds the same land, grids and placement, bit for bit, as the seed
-//            does (the placement leaving out none of the other plants), and the same walkable
-//            ground and start; on the first world, the land job's data (world/chunkWorker.ts
-//            `buildLand`: the identity that names its chunks included) the same from the record
-//            as from the seed, and the seed's taken for the record from the cache (`freshMatches`);
-//            the record's text is at most SIZE characters (a save in localStorage: game/save.ts)
+//   trip     on each world, the record of the land as generated, read back through JSON, builds the
+//            same land, grids and placement, bit for bit, as the seed does, and the same walkable
+//            ground and start; on the first world, the land job's data the same from the record as
+//            from the seed (the identity that names its chunks included), and the seed's taken for the
+//            record from the cache; the record's text is at most SIZE characters (a save in
+//            localStorage)
 //   shape    `readIsland` refuses a record of another shape: a key missing or out of order, a run
 //            past a row's end, a number that is not finite, an id twice; and one with no land or
 //            its start off its walkable ground
-//   unlike   on the first world, a record that today's generator would not make (world-node.mjs
-//            `unlikeRecord`: pines and their resources moved, the start moved, walkable cells
-//            cleared): the island built from it stands its plants and resources, a game on it
-//            (game/sim/grid.ts `recordInput`) walks its ground, starts at its start and holds its
-//            resources, the land job's data (`buildLand`) stands its placement, and the cache does
-//            not take the seed's land data for it (`freshMatches`). The page's hand-over of a
-//            saved record to the world and the game is tools/game/verify-saved-island.mjs's
-//   stands   each record in tools/island/records/ (made by an older generator, or today's) and the
-//            island of each sample save in tools/game/saves/ (its README) still
-//            stands on the island built from it today (WorldShapes.ts `walkRefusal` on its land):
-//            no walkable cell of it at sea or in the swash, and at most SOFT of them where the rule
-//            now refuses them as steep or at a cliff's rim; the start on its walkable ground and on
-//            the land; no resource's foot or block at sea or in the swash; and the culms today's
-//            placement makes on its land the record's own (BambooGroves.ts `culmAt`, which the
-//            chunks' ambient probes and the groves' fields derive them by, so where they differ
-//            the island would be lit and grassed for culms it does not draw): the same culms,
-//            their feet and seeds exactly, their other numbers to CULM_TOLERANCE, since the
-//            transcendental functions they are drawn through may differ in a last bit between
-//            machines. It prints how many other plants the record's resources leave out and how
-//            far its stones settle (WorldLand.ts `recordedLand`).
-// It plants a fault for each assertion and sees it fail, so a check that cannot fail is seen: for
-// `trip` on the first world (the draw a hair off, a resource moved, the land job's data of that), for `stands` on the first
-// record (a cell at sea made walkable, the start and a resource at sea, a culm moved, a culm a
-// millionth taller), for
-// `unlike` each part made as today's generator would (the island built from today's record, a game
-// on the generator's ground, start or walkable cells, the land job without the record, the cache's
-// test on the seed's own record), and for `shape` each refusal.
+//   unlike   on the first world, a record that today's generator would not make (pines and their
+//            resources moved, the start moved, walkable cells cleared): the island built from it
+//            stands its plants and resources, a game on it walks its ground, starts at its start and
+//            holds its resources, the land job's data stands its placement, and the cache does not
+//            take the seed's land data for it. The page's hand-over of a saved record to the world
+//            and the game is tools/game/verify-saved-island.mjs's
+//   stands   each record in tools/island/records/ and the island of each sample save in
+//            tools/game/saves/ still stands on the island built from it today: no walkable cell of it
+//            at sea or in the swash, and at most SOFT of them where the rule now refuses them as steep
+//            or at a cliff's rim; the start on its walkable ground and on the land; no resource's foot
+//            or block at sea or in the swash; and the culms today's placement makes on its land the
+//            record's own, since the chunks' ambient probes and the groves' fields derive them by it:
+//            where they differ the island would be lit and grassed for culms it does not draw. It
+//            prints how many other plants the record's resources leave out and how far its stones
+//            settle.
+// It plants a fault for each assertion and sees it fail, so a check that cannot fail is seen.
 //
 // When `stands` fails after a change to the generator: the change moves what an older save's rules
 // stand on away from the island drawn. Before the game's first public release, a change that raises
@@ -63,14 +49,13 @@
 // where the record's `land` version calls for it), or keep it from what the rules read
 // (tools/island/records/README.md).
 //
-// A pass is recorded (tools/island/verify-cache.mjs, whose header has the key): a later run with the
-// same arguments, node version and source files (the records included) prints `skipped, these
-// inputs passed at <commit> on <time>` and exits 0. Failures and interrupted runs record nothing.
+// A pass is recorded (tools/island/verify-cache.mjs): a later run with the same arguments, node
+// version and source files (the records included) prints `skipped` and exits 0.
 //
 // Output: stdout, a line per world and per record and a summary line with the assertions' count; a
 // failure's message on stderr.
 //
-// GPU lock and browser: neither; plain node, CPU only, node strips the imported TypeScript itself.
+// GPU lock and browser: neither; plain node, CPU only.
 //
 // Cost: about ten seconds a world (the land built twice); a recorded pass only hashes the sources.
 //
@@ -117,7 +102,6 @@ if ( args.some( ( a, k ) => a.startsWith( '--' ) ? ! [ '--worlds', '--force', '-
 
 }
 
-// the record today's generator makes of a world (the land, its grids, the record)
 function made( seed, size ) {
 
 	const own = worldLand( seed, size );
@@ -148,8 +132,7 @@ if ( worlds.some( ( w ) => w === null ) ) {
 	process.exit( 2 );
 
 }
-// the kept records, then the sample saves of the public versions (tools/game/saves/), whose islands
-// are kept as theirs: each as `{ name, url }`, read as `{ land, island }`
+// the sample saves' islands are kept as theirs: each `{ name, url }`, read as `{ land, island }`
 const SAVES = new URL( '../game/saves/', import.meta.url );
 const json = ( folder ) => readdirSync( folder ).filter( ( f ) => f.endsWith( '.json' ) ).sort().map( ( f ) => ( { name: f, url: new URL( f, folder ) } ) );
 const files = [ ...json( RECORDS ), ...json( SAVES ) ];
@@ -162,8 +145,6 @@ const keptOf = ( file ) => {
 const cache = verifyCache( import.meta.url, files.map( ( f ) => fileURLToPath( f.url ) ) );
 cache.check();
 
-// the most characters a record's text may take, and the share of its walkable cells the rule may
-// now refuse as steep or at a rim
 const SIZE = 1_000_000, SOFT = 0.005;
 
 // ------------------------------------------------------------------ the assertions
@@ -173,7 +154,6 @@ const passes = ( wrong, what ) => assert.deepEqual( wrong, [], `${ what }:\n  ${
 const fails = ( wrong, what ) => assert.ok( wrong.length > 0, `a planted fault passed: ${ what }` );
 const at = ( x, z ) => `( ${ x.toFixed( 2 ) }, ${ z.toFixed( 2 ) } )`;
 
-// the record read back through JSON builds the island of its seed, bit for bit
 function trip( own, record, worker = null ) {
 
 	const wrong = [], text = JSON.stringify( record ), back = readIsland( JSON.parse( text ) );
@@ -188,8 +168,6 @@ function trip( own, record, worker = null ) {
 	const grid = new Grid( { land: built.land, grids: built.grids, resources: built.placed.resources } ), walk = recordWalk( back );
 	if ( hashBuffers( grid.top ) !== hashBuffers( walk ) ) wrong.push( 'the walkable ground found on the built land is not the record\'s' );
 	if ( grid.start.x !== back.start.x || grid.start.z !== back.start.z ) wrong.push( `the start found on the built land ${ at( grid.start.x, grid.start.z ) } is not the record's ${ at( back.start.x, back.start.z ) }` );
-	// the land job's: the record's land data (its identity, which names its chunks, included) the
-	// seed's, and the seed's taken for it from the cache (chunkWorker.ts `freshMatches`)
 	if ( worker ) {
 
 		const [ seed, size ] = worker, fresh = buildLand( seed, size ), saved = buildLand( seed, size, {}, back );
@@ -201,19 +179,16 @@ function trip( own, record, worker = null ) {
 
 }
 
-// a culm's numbers drawn through the transcendental functions, and how far (relative, or absolute
-// below 1) they may differ from the record's: some thousands of a double's last bits, far below
-// anything drawn (a culm a millimetre taller is a ten-thousandth off)
-// (the largest seen by the last `stands`, printed)
+// How far a culm's numbers may differ from the record's (relative, or absolute below 1): some
+// thousands of a double's last bits, far below anything drawn (a culm a millimetre taller is a
+// ten-thousandth off). `culmOff` is the largest seen by the last `stands`, printed.
 let culmOff = 0;
 const CULM_FIELDS = [ 'grove', 'height', 'radius', 'age', 'outX', 'outZ', 'lean', 'bow' ], CULM_TOLERANCE = 1e-12;
 
-// what a refusal of the walk rule means for a cell the record walks: at sea or in the swash, never
 const HARD = [ 'sea', 'swash' ];
 const centre = ( k ) => ( { x: - LAND.half + ( k % WALK_SIDE + 0.5 ) * GROUND_CELL, z: - LAND.half + ( Math.floor( k / WALK_SIDE ) + 0.5 ) * GROUND_CELL } );
 
-// the record still stands on the island built from it; `built` is recordedLand( record ) and
-// `today` the culms today's placement makes on its land
+// `built` is recordedLand( record ) and `today` the culms today's placement makes on its land
 function stands( record, built, today ) {
 
 	const wrong = [], fp = built.footprint, walk = recordWalk( record );
@@ -240,12 +215,10 @@ function stands( record, built, today ) {
 		}
 
 	}
-	// the culms today's placement makes on this land (the chunks' and the probes' `culmAt`), in the
-	// record's order: the same culms, their feet and seeds exactly (integer hashing and plain
-	// arithmetic), the rest to CULM_TOLERANCE (drawn through Math.exp, cos, sin, atan2 and `**`,
-	// whose last bit V8's builds do not promise alike on every platform: a record made on one
-	// machine and checked on another differs there), but their feet's heights, which the page sets
-	// on its own ground
+	// in the record's order: feet and seeds exactly (integer hashing and plain arithmetic), the
+	// rest to CULM_TOLERANCE, being drawn through Math.exp, cos, sin, atan2 and `**`, whose last
+	// bit V8's builds do not promise alike on every platform. The feet's heights are left out: the
+	// page sets them on its own ground
 	const culm = ( c ) => `${ c.x },${ c.z },${ c.seed }`;
 	const kept = new Set( record.culms.map( culm ) ), now = new Set( today.map( culm ) );
 	const lost = record.culms.filter( ( c ) => ! now.has( culm( c ) ) ), extra = today.filter( ( c ) => ! kept.has( culm( c ) ) );
@@ -273,8 +246,6 @@ function stands( record, built, today ) {
 
 }
 
-// the culms today's placement makes on the built land (LandPlacement.ts: BambooGroves.ts
-// `plantCulms`, by the cells' `culmAt` as the chunks and the probes derive them)
 const culmsToday = ( built ) => placeOnLand( built.land, built.grids, {}, built.footprint ).culms;
 
 // ------------------------------------------------------------------ the record's shape
@@ -319,7 +290,7 @@ for ( const [ seed, size ] of worlds ) {
 		fails( trip( own, pine, [ seed, size ] ).filter( ( w ) => w.includes( 'land job' ) || w.includes( 'cache' ) ), 'the land job\'s data of a record whose roster differs' );
 
 	}
-	// (the land job's data on the first world alone: two more builds)
+	// the land job's data on the first world alone: two more builds
 	passes( trip( own, record, seed === worlds[ 0 ][ 0 ] && size === worlds[ 0 ][ 1 ] ? [ seed, size ] : null ), `${ seed } ${ size }: trip` );
 	console.log( `ok   ${ seed } ${ size }: the record (${ JSON.stringify( record ).length } characters) builds the seed's island bit for bit, its walkable ground and start in ${ ( ( performance.now() - t0 ) / 1000 ).toFixed( 1 ) } s` );
 
@@ -328,10 +299,8 @@ for ( const [ seed, size ] of worlds ) {
 // ------------------------------------------------------------------ a record unlike today's
 
 // What reads a record builds and plays the record, not what today's generator makes of its land:
-// `built` the island built from it (WorldLand.ts `recordedLand`), `sim` a game on it as the page
-// starts one (game/sim/grid.ts `recordInput`), `job` the land job's data for it
-// (chunkWorker.ts `buildLand`) and `fresh` the seed's land data, which the cache must not take for
-// it (`freshMatches`).
+// `built` is the island built from it, `sim` a game on it as the page starts one, `job` the land
+// job's data for it and `fresh` the seed's land data, which the cache must not take for it.
 function follows( record, { built, sim, job, fresh } ) {
 
 	const wrong = [], own = ( placed ) => JSON.stringify( recordedPlacement( placed ) );
@@ -378,8 +347,8 @@ let planted = false;
 for ( const { name: file, url } of files ) {
 
 	const t0 = performance.now(), kept = keptOf( { url } );
-	// (a sample save from before the island was saved holds none: tools/game/verify-save.mjs
-	// plays it on the island its name makes)
+	// a sample save from before the island was saved holds none: tools/game/verify-save.mjs plays
+	// it on the island its name makes
 	if ( kept.island === undefined && url.href.startsWith( SAVES.href ) ) continue;
 	const record = readIsland( kept.island );
 	assert.ok( record !== null, `${ file }: readIsland refuses it (a kept record is never changed: the record's reading must keep reading it)` );
@@ -388,7 +357,7 @@ for ( const { name: file, url } of files ) {
 
 		planted = true;
 		const copy = () => structuredClone( record );
-		// a cell at sea made walkable: near the land lattice's edge, on its middle row
+		// near the land lattice's edge, on its middle row, a cell is at sea
 		const sea = copy(), walk = recordWalk( sea ), k = Math.floor( LAND.half / GROUND_CELL ) * WALK_SIDE + 4;
 		walk[ k ] = 1;
 		sea.walk = writeBits( WALK_SIDE, ( i, j ) => walk[ j * WALK_SIDE + i ] === 1 );
@@ -408,7 +377,6 @@ for ( const { name: file, url } of files ) {
 
 	}
 	passes( stands( record, built, today ), `${ file }: stands` );
-	// what the record's resources leave out of the other plants today, and how far its stones settle
 	const plants = ( p ) => p.trees.length + p.ferns.length + p.bananas.length + Object.entries( p.understory ).reduce( ( n, [ k, l ] ) => n + ( k === 'shrub' ? 0 : l.length ), 0 );
 	const fresh = recordedLand( { ...record, culms: [], pines: [], palms: [], shrubs: [], outcrops: [], resources: [] } );
 	const settle = Math.max( 0, ...record.outcrops.flatMap( ( o, n ) => o.stones.map( ( s, m ) => Math.abs( built.placed.outcrops[ n ].stones[ m ].rock.floor - s.rock.floor ) ) ) );

@@ -1,25 +1,23 @@
 // Checks how a world is named: the seed's text, its generator's seed, and the generator's pinned version.
 //
-// It loads packages/island/world/WorldSeed.ts and asserts what its header promises: the seed's
-// text read as the player sees it (white space at both ends trimmed, full-width forms the same as
-// ASCII, case and inner spaces kept, a long seed cut to SEED_LENGTH units and never inside a
-// surrogate pair), a whole number of up to nine digits being itself (`007` is 7) and any other
-// text its FNV-1a hash (two of FNV's published test vectors, and pinned values, so a change to the
-// mapping, which would give every saved seed another world, fails), a random seed being a text
-// that reads back as itself, `worldName` refusing what is not a name and `sameWorld` comparing
-// generator's seeds, and the default world being the URL options' defaults.
+// It asserts that packages/island/world/WorldSeed.ts reads a seed's text as the player sees it
+// (white space at both ends trimmed, full-width forms the same as ASCII, case and inner spaces
+// kept, a long seed cut to SEED_LENGTH units and never inside a surrogate pair), that a whole
+// number of up to nine digits is itself (`007` is 7) and any other text its FNV-1a hash, that a
+// random seed is a text that reads back as itself, that `worldName` refuses what is not a name and
+// `sameWorld` compares generator's seeds, and that the default world is the URL options' defaults.
 //
-// Then the pin: it hashes the chunk worker's sources as the chunk cache does
-// (tools/repo/vite-world-generator.mjs `worldGeneratorDigest`) and compares the hash with
-// `WORLD_GENERATOR.sources`. A change to any of them fails here, so that whoever changed the
-// generator decides whether it still makes the same world of every name: if it does (a comment, a
-// refactor that the world chunk checks show byte-identical), record the new hash; if not, raise
-// `WORLD_GENERATOR.version` too, which a save records, so that a save that holds only its world's
-// name (from before saves kept their island) is told apart rather than loaded on another island,
-// and run tools/island/verify-island-record.mjs, which holds the saved islands to the change. The failure prints the hash to record. WorldSeed.ts
-// itself must not be among the sources (the pin would hash itself), nor the weather's chain
-// (packages/render/sky/WeatherChain.ts: the game's rules take it from its own entry point, so a
-// change to the weather leaves every saved world and cached chunk alone).
+// Then the pin: it hashes the chunk worker's sources (their bytes, comments included) as the chunk
+// cache does and compares the hash with `WORLD_GENERATOR.sources`. A change to any of them fails
+// here, so that whoever changed the generator decides whether it still makes the same world of
+// every name: if it does (a comment, a refactor that the world chunk checks show byte-identical),
+// record the new hash; if not, raise `WORLD_GENERATOR.version` too, so that a save that holds only
+// its world's name (from before saves kept their island) is told apart rather than loaded on
+// another island, and run tools/island/verify-island-record.mjs, which holds the saved islands to
+// the change. The failure prints the hash to record. WorldSeed.ts itself must not be among the
+// sources (the pin would hash itself), nor the weather's chain
+// (packages/render/sky/WeatherChain.ts), so a change to the weather leaves every saved world and
+// cached chunk alone.
 //
 // Usage:
 //   node tools/island/verify-world-seed.mjs
@@ -29,7 +27,7 @@
 // Output: one line on stdout with the count of assertions and of the generator's source files; a
 // failed assertion's message on stderr.
 //
-// GPU lock and browser: neither; node strips the imported TypeScript itself.
+// GPU lock and browser: neither.
 //
 // Cost: well under a second, CPU only. It is part of `npm run check`.
 //
@@ -74,13 +72,12 @@ assert.equal( seedOf( '999999999' ), 999999999 );
 assert.equal( seedOf( '0' ), 0 );
 differ( '+5', '5', 'a plus is text' );
 differ( '5.0', '5', 'a decimal is text' );
-// FNV-1a 32 over the UTF-16 code units, which are the bytes for ASCII: FNV's published test vectors
+// over the UTF-16 code units, which are the bytes for ASCII: FNV's published test vectors
 assert.equal( seedOf( 'a' ), 0xe40c292c | 0, 'FNV-1a of "a"' );
 assert.equal( seedOf( 'foobar' ), 0xbf9cf968 | 0, 'FNV-1a of "foobar"' );
 // pinned: a change here gives every saved seed of these kinds another world
 for ( const [ text, seed ] of [ [ 'Ponlai', 1450952928 ], [ '蓬莱', 1325867854 ], [ 'a b', 279181810 ], [ '1234567890', 1627973700 ] ] ) assert.equal( seedOf( text ), seed, `pinned: ${ text }` );
 
-// a random seed: nine digits at most, which reads back as itself and is its own number
 assert.equal( randomSeed( () => 0 ), '1' );
 assert.equal( randomSeed( () => 1 - Number.EPSILON ), '999999999' );
 for ( let i = 0; i < 64; i ++ ) {

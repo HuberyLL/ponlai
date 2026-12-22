@@ -1,17 +1,14 @@
 // Measures the sea's life's update on the page's main thread: its CPU time a frame.
 //
-// It answers "how much of a frame's CPU time does the sea's life take": the stepped runs (the
-// schools, the large swimmers' groups and what steers them) and the writing of every creature's
-// pose, every group drawn (no view culls any). On a page of the island it starts the sea's life
-// afresh (a scene jump) at scene time FROM, then times FRAMES frames at 60 a second, ROUNDS rounds,
-// each started afresh; by day (the sun 30 degrees up) or, with `--night`, by night (10 degrees
-// under). The page's own frames keep running, so a round's mean includes nothing of theirs: the
-// update is called and timed directly (packages/island/life/SeaLife.ts `update`).
+// It times the stepped runs (the schools, the large swimmers' groups and what steers them) and the
+// writing of every creature's pose, every group drawn (no view culls any): from a scene jump to
+// scene time FROM, FRAMES frames at 60 a second, ROUNDS rounds, each started afresh. By day the sun
+// stands 30 degrees up, by night 10 degrees under. The update is called and timed directly, so the
+// page's own frames are not in the figures.
 //
-// With `--views` it answers "what does it take at the game's views, and where does it go" too: the
-// same rounds through the island camera's view at its nearest zoom (ISLAND_NEAREST), at the
-// distance the game is played at (PLAY_DISTANCE) and at its farthest zoom, each culling as a frame
-// does (a school out of the view carried, a group out of it not drawn), its mean split into the
+// With `--views` it runs the same rounds through the island camera's view at its nearest zoom, at
+// the distance the game is played at and at its farthest zoom, each culling as a frame does (a
+// school out of the view carried, a group out of it not drawn), and splits the mean into the
 // schools' steps, their carries, the large swimmers' steps, the minds' thoughts and the drawing
 // (the update less its advance), with the share of the schools' steps simulated.
 //
@@ -59,8 +56,7 @@ for ( let i = 0; i < args.length; i ++ ) {
 
 }
 
-// (the island view's nearest zoom and the distance the game is played at: IslandFraming.ts
-// ISLAND_NEAREST, PLAY_DISTANCE; the farthest, the island controls' `maxDistance`)
+// IslandFraming.ts ISLAND_NEAREST, PLAY_DISTANCE
 const NEAR = 35, PLAY = 70;
 const probe = `( () => {
 	const S = P.seaLife, N = ${ FRAMES }, C = P.controls;
@@ -122,7 +118,6 @@ if ( r.status !== 0 ) {
 	process.exit( 1 );
 
 }
-// (the probe's record: the eval step's value)
 const step = JSON.parse( r.stdout ).queries?.[ 0 ]?.steps?.find( ( s ) => 'value' in s );
 if ( ! step ) {
 

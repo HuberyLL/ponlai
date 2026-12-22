@@ -1,12 +1,8 @@
 // Checks that every part grown on a sea creature's body is a closed solid rooted inside the body.
 //
-// It answers "does every fin, flipper, oral arm, tail and head of every kind, at every level of
-// detail, stay attached and solid": its root lies inside the body, it has a thickness everywhere
-// (no two faces at one place), it is closed, and its root never moves; and is every body closed. A
-// part that breaks one of these shows a seam or a paper-thin edge at its root, or pulls out of the
-// body as it moves; an open body shows a slit at its margin (packages/island/life/Appendage.ts,
-// whose header holds the three rules; CreatureGeometry.ts `rootedTube` for a tail or a head). Run
-// by `npm run check`.
+// A part that breaks one of these shows a seam or a paper-thin edge at its root, or pulls out of
+// the body as it moves; an open body shows a slit at its margin (the rules:
+// packages/island/life/Appendage.ts). Run by `npm run check`.
 //
 // Usage:
 //   node tools/island/verify-appendages.mjs [--counts]
@@ -14,10 +10,8 @@
 // Options:
 //   --counts   also prints each mesh's vertex and triangle count (the body's and its parts')
 //
-// What it builds: every anatomy SeaSpecies.ts exports (the lofted fish: FishGeometry.ts
-// `fishMesh`) at each of its three levels, the green turtle and the eagle ray at their two
-// (CreatureGeometry.ts `turtleMesh`, `rayMesh`) and the moon jelly (`jellyMesh`), as the page builds
-// them, without drawing.
+// What it builds: every anatomy SeaSpecies.ts exports at each of its three levels, the green turtle
+// and the eagle ray at their two and the moon jelly, as the page builds them, without drawing.
 //
 // What it asserts, for each mesh:
 //  - the body is closed: once vertices at one place are welded, every edge of its triangles is
@@ -26,18 +20,14 @@
 //    same three places (a sheet doubled back on itself: the two faces of a zero-thickness fin),
 //    and encloses a volume: its mean thickness (twice its volume over its surface's area) is at
 //    least MIN_THICKNESS of the model's length;
-//  - every vertex of a part's root lies inside the body's own triangles (their winding number
-//    round it is one turn: the far levels' facets cut well inside the smooth surface, so the
-//    smooth surface would not do), and has a bending weight (aRoot's w) of 0, so the vertex stage
-//    never moves it (SwimmerMaterial.ts).
+//  - every vertex of a part's root lies inside the body's own triangles (their winding number round
+//    it is one turn), not only the smooth surface, which the far levels' facets cut well inside,
+//    and has a bending weight (aRoot's w) of 0, so the vertex stage never moves it.
 //
 // Output: stdout, a line per mesh (its parts and the least root depth's winding number) and a
 // line per failure naming the mesh, the part and the vertex; with --counts, the counts.
 //
-// GPU lock and browser: neither; plain node, CPU only (three's WebGPU build is imported for its
-// BufferGeometry, never run on a GPU).
-//
-// Cost: under a second.
+// GPU lock and browser: neither.
 //
 // Exit codes: 0 every part of every mesh holds; 1 a part fails; 2 bad usage.
 import '../kit/help.mjs';
@@ -58,9 +48,9 @@ const { turtleMesh, jellyMesh, rayMesh } = await import( `${ life }/CreatureGeom
 const species = await import( `${ life }/SeaSpecies.ts` );
 
 // a part's least mean thickness, a share of the model's length (1): a hundredth of a millimetre on
-// a fish a metre long; a sheet of two faces at one place has none
+// a fish a metre long
 const MIN_THICKNESS = 1e-5;
-// welding: places closer than this (the model's units) are one
+// places closer than this (the model's units) are welded into one
 const WELD = 1e-7;
 // a triangle's least area (the model's units squared)
 const MIN_AREA = 1e-12;
@@ -76,7 +66,6 @@ for ( const detail of [ 0, 1 ] ) meshes.push( [ `turtle ${ detail }`, turtleMesh
 for ( const detail of [ 0, 1 ] ) meshes.push( [ `eagle ray ${ detail }`, rayMesh( detail ) ] );
 meshes.push( [ 'jelly', jellyMesh() ] );
 
-// the winding number of the triangles [ first, first + count ) of M round p, in turns
 function winding( M, first, count, p ) {
 
 	let w = 0;
@@ -95,7 +84,6 @@ function winding( M, first, count, p ) {
 
 }
 
-// the triangles [ first, first + count ) of M with their vertices welded by place
 function welded( M, first, count ) {
 
 	const ids = new Map(), at = [];
@@ -117,8 +105,6 @@ function welded( M, first, count ) {
 
 }
 
-// what is wrong with the closed surface of these triangles, if anything: open or doubled edges,
-// triangles of no area, two triangles on the same places; with its area and its volume
 function surface( M, first, count ) {
 
 	const { tris, at } = welded( M, first, count );

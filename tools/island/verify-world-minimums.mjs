@@ -1,14 +1,10 @@
 // Checks that every world holds the least of each resource the game needs where people walk to it, and a beach on the open sea its first islanders wake on.
 //
-// It answers "can every island be played": a world whose land holds no palm, no pine or no stone
-// leaves its first islanders without drink, timber or tools, whatever its look, and they wake on a
-// beach by the palms. The generator
-// assures each kind (the palms' `assured`, packages/island/things/palm/Place.ts; the pines' and the
-// shrubs', packages/island/world/IslandPlants.ts PLANTS; Outcrops.ts OUTCROPS `least` and `near`; BambooGroves.ts GROVES `narrow`: a
-// grove on every land) by a wider placement where its first leaves too few; this check counts what
-// it placed, and measures the beach (Terrain.ts BEACH, `beachStart`). Run it after a change to the
-// land's placement (LandPlacement.ts and what it calls), to the island's shapes, to its beach or to
-// the game's start; `npm run check -- --slow` runs it.
+// A world whose land holds no palm, no pine or no stone leaves its first islanders without drink,
+// timber or tools, whatever its look. The generator assures each kind by a wider placement where
+// its first leaves too few; this check counts what it placed, and measures the beach. Run it after
+// a change to the land's placement (LandPlacement.ts and what it calls), to the island's shapes, to
+// its beach or to the game's start; `npm run check -- --slow` runs it.
 //
 // Usage:
 //   node tools/island/verify-world-minimums.mjs [--seeds 1..40] [--threads n] [--force] [--beaches]
@@ -20,29 +16,23 @@
 //   --force        runs even when these inputs passed before
 //   --beaches      also prints the beaches' table (below); such a run is never skipped or recorded
 //
-// On each world it builds the land (WorldLand.ts `worldLand`) and the game's grid on it with every
-// block of the roster standing (as a new game has them: the game's sim/grid.ts), counts the
-// resources people can walk to (an open cell of the main walkable ground within REACH of a block's
-// edge, as verify-walkable's `reach`) and asserts:
+// On each world it counts the resources people can walk to with every block of the roster standing
+// (an open cell of the main walkable ground within REACH of a block's edge) and asserts:
 //   palms    at least the palms' `assured`
 //   pines    at least the pines' `assured`
 //   shrubs   at least the shrubs' `assured` (PLANTS.islands)
 //   stones   at least OUTCROPS `least` outcrops with PIECES loose pieces or more each, and the
-//            nearest of them within OUTCROPS `near` of the land's middle (Terrain.ts `landMiddle`:
-//            a stone by the open ground people build on)
-//   grove    a grove of GROVE culms or more: the bamboo's clumps (Resources.ts CLUMP) joined where
-//            they touch, a real grove to cut, not a few strays
+//            nearest of them within OUTCROPS `near` of the land's middle, by the open ground people
+//            build on
+//   grove    a grove of GROVE culms or more: the bamboo's clumps joined where they touch, a real
+//            grove to cut, not a few strays
 //   reach    every resource of the roster can be walked to
 //   beach    the coast on the open sea has sand people walk on with room to lie on it (sand all
 //            round within ROOM), a palm within Terrain.ts WAKE `palm` of such a place; and a new
-//            game's first islanders (the game's sim/Sim.ts `newGame`, on the island's record) are
-//            all on a beach's sand, within hearing of one another (the game's sim/senses.ts NEAR),
-//            their start within WAKE `palm` of a palm and on the open sea's sand, not a lagoon's
-// Before the worlds it plants a fault for each assertion in a copy of the first world's roster (its
-// palms, pines or shrubs cut to one under the least, its outcrops' pieces taken, its outcrops moved
-// out to sea, the middle moved far from them, its clumps cut to strays; its beach without room, the
-// palms far from it, an islander off the sand, the islanders out of hearing, the start far from the
-// palms, the start on a lagoon's beach) and sees it fail, so a check that cannot fail is seen.
+//            game's first islanders are all on a beach's sand, within hearing of one another, their
+//            start within WAKE `palm` of a palm and on the open sea's sand, not a lagoon's
+// Before the worlds it plants a fault for each assertion in a copy of the first world's roster and
+// sees it fail, so a check that cannot fail is seen.
 //
 // The beaches' table (--beaches), a row per world: a hash of the island but its start (`island`:
 // its land, its terrain's draw, its walkable ground and what stands on it, so two generators'
@@ -53,15 +43,14 @@
 // nearest palm (m); how many of the first islanders are on the sand; and how far apart the farthest
 // two are (m). Then the counts and the least, median and most over the worlds.
 //
-// A pass is recorded (tools/island/verify-cache.mjs, whose header has the key): a later run with the
-// same arguments, node version and source files prints `skipped, these inputs passed at <commit> on
-// <time>` and exits 0. Failures and interrupted runs record nothing.
+// A pass is recorded (tools/island/verify-cache.mjs): a later run with the same arguments, node
+// version and source files prints `skipped` and exits 0.
 //
 // Output: stdout, the beaches' table when asked for, a line per world that falls short (what it
 // lacks) and a summary line with the worlds' least of each count and the assertions' count; a
 // failure's message on stderr.
 //
-// GPU lock and browser: neither; plain node, CPU only, node strips the imported TypeScript itself.
+// GPU lock and browser: neither; plain node, CPU only.
 //
 // Cost: a few seconds a world, spread over the worker threads (the 120 worlds of the default seeds
 // take one and a half to two minutes on eight threads, at a peak of about 4.5 GB resident); a
@@ -95,9 +84,6 @@ const SIZES = [ 'small', 'medium', 'large' ];
 
 // ------------------------------------------------------------------ what a world holds
 
-// What of `roster` people can walk to on `grid`: the count of each kind, the outcrops with their
-// loose pieces and distances from the land's `middle`, the largest grove's culms and the resources
-// out of reach.
 function holdings( roster, outcrops, grid, middle ) {
 
 	const reach = ( r ) => ( r.blocks?.length ? r.blocks : [ { x: r.x, z: r.z, r: 0 } ] ).some( ( b ) => grid.nearestOpen( grid.indexAt( b.x, b.z ), Math.ceil( ( b.r + REACH ) / grid.size ), grid.main ) >= 0 );
@@ -117,7 +103,6 @@ function holdings( roster, outcrops, grid, middle ) {
 		else if ( r.kind in held ) held[ r.kind ] ++;
 
 	}
-	// the groves: clumps joined where they touch (a clump's eight neighbours)
 	const seen = new Set();
 	for ( const id of clumps.keys() ) {
 
@@ -151,18 +136,16 @@ function holdings( roster, outcrops, grid, middle ) {
 
 // ------------------------------------------------------------------ the beach
 
-// how far round a place on the sand the sand reaches for three people to lie there, and how far
-// past the waterline a beach's water is read, the open sea's or a lagoon's (m: the start's own,
-// Terrain.ts WAKE)
+// m: ROOM for three people to lie; OFF, how far past the waterline a beach's water is read, the
+// open sea's or a lagoon's
 const ROOM = WAKE.room, OFF = WAKE.off;
 // how near the middle of a cell of the open sea's sand the start lies when it lies on that sand (m:
 // a ground cell is half a metre)
 const ON = 1;
 
-// The beaches of a land as people walk them, and a new game's first islanders on it. A beach cell
-// is a cell of the game's main ground with sand on top (Terrain.ts `sandTop`); it is the outer
-// coast's or a lagoon's by the water it faces. Areas in m^2, distances in m (null where there is
-// nothing to measure to).
+// A beach cell is a cell of the game's main ground with sand on top; it is the outer coast's or a
+// lagoon's by the water it faces. Areas in m^2, distances in m (null where there is nothing to
+// measure to).
 function beachOf( land ) {
 
 	const fp = land.footprint, g = land.grids.terrain, s = terrainSample(), n = Math.round( 2 * TERRAIN_HALF / TERRAIN_CELL ) + 1;
@@ -180,7 +163,6 @@ function beachOf( land ) {
 		cells[ sand[ k ] ].push( k );
 
 	}
-	// the cells with the sand of their own beach all round them
 	const r = Math.ceil( ROOM / size ), room = [ [], [], [] ];
 	for ( const side of [ 1, 2 ] ) for ( const k of cells[ side ] ) {
 
@@ -196,14 +178,10 @@ function beachOf( land ) {
 	for ( const a of people ) for ( const b of people ) apart = Math.max( apart, Math.hypot( a.x - b.x, a.z - b.z ) );
 	const { draw } = g;
 	return {
-		// the island but its start: its land, its terrain's draw, its walkable ground and what stands on it
 		island: textHash( JSON.stringify( { ...record, start: null } ) ),
 		coast: draw.around ? 'around' : draw.bare ? 'bare' : 'stretch', lagoon: g.lagoon.some( ( v ) => v > 0.5 ),
 		outer: cells[ 1 ].length * size * size, inner: cells[ 2 ].length * size * size, outerRoom: room[ 1 ].length * size * size, innerRoom: room[ 2 ].length * size * size,
-		// the palm nearest a place to lie on the outer beach, and on any
 		palmOuter: metres( Math.min( ...palms.map( ( p ) => from( p, room[ 1 ] ) ) ) ), palmAny: metres( Math.min( ...palms.map( ( p ) => from( p, [ ...room[ 1 ], ...room[ 2 ] ] ) ) ) ),
-		// the first islanders: how far the start lies from the sand, how many of them are on it, how
-		// far apart the farthest two are, and how far the start is from the nearest palm
 		startSand: metres( from( grid.start, [ ...cells[ 1 ], ...cells[ 2 ] ] ) ), startOuter: metres( from( grid.start, cells[ 1 ] ) ),
 		onSand: people.filter( ( p ) => sand[ grid.indexAt( p.x, p.z ) ] > 0 ).length, people: people.length, apart: metres( apart ),
 		startPalm: metres( Math.min( ...palms.map( ( p ) => Math.hypot( p.x - grid.start.x, p.z - grid.start.z ) ) ) ),
@@ -211,7 +189,6 @@ function beachOf( land ) {
 
 }
 
-// What a world's holdings lack (an empty list when nothing).
 function short( held ) {
 
 	const wrong = [], stones = held.stones.filter( ( s ) => s.pieces >= PIECES );
@@ -234,7 +211,6 @@ function short( held ) {
 
 }
 
-// The land of a world, its grid with the roster's blocks standing, and its holdings.
 function world( seed, size ) {
 
 	const land = worldLand( seed, size ), roster = land.placed.resources;
@@ -244,8 +220,7 @@ function world( seed, size ) {
 
 }
 
-// The planted faults, each in a copy of the holdings of `seed`'s medium world (built here and let
-// go before the worlds are built).
+// Built here and let go before the worlds are built.
 function plantFaults( seed ) {
 
 	const first = world( seed, 'medium' ), roster = first.land.placed.resources;
@@ -292,8 +267,6 @@ if ( ! isMainThread ) {
 
 // ------------------------------------------------------------------ the run
 
-// the worker threads by default: min( 8, cores - 4 ), and no more than one per MEMORY of the
-// machine's memory, at least 1
 const MEMORY = 4 * 2 ** 30;
 const defaultThreads = () => Math.max( 1, Math.min( 8, availableParallelism() - 4, Math.floor( totalmem() / MEMORY ) ) );
 
@@ -311,7 +284,6 @@ function seedList( text ) {
 
 }
 
-// The beaches' table (`--beaches`): a row per world and the counts over them.
 function beachTable( jobs, results ) {
 
 	const columns = [ 'island', 'coast', 'lagoon', 'outer', 'outerRoom', 'inner', 'innerRoom', 'palmOuter', 'palmAny', 'startSand', 'startOuter', 'startPalm', 'onSand', 'apart' ];
@@ -354,12 +326,11 @@ async function main() {
 
 	}
 	const cache = verifyCache( import.meta.url );
-	// (the beaches' table is what a run with it is for: never skipped)
+	// the beaches' table is what a run with it is for: never skipped
 	if ( ! beaches ) cache.check();
 
 	plantFaults( seeds[ 0 ] );
 
-	// the worlds, on the pool
 	const workers = Array.from( { length: threads }, () => new Worker( fileURLToPath( import.meta.url ) ) );
 	const jobs = seeds.flatMap( ( seed ) => SIZES.map( ( size ) => ( { seed, size } ) ) ), results = new Array( jobs.length );
 	const t0 = performance.now();

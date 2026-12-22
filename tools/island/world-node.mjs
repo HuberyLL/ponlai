@@ -1,8 +1,6 @@
 // Helpers for running the world generators in plain node (CPU only, with TypeScript stripping):
-// the page's world built serially, hashes of generated buffers, the weld that tells whether
-// meshes close up (tools/island/verify-world-chunks.mjs), and a saved island's record made unlike
-// what today's generator makes (`unlikeRecord`: tools/island/verify-island-record.mjs,
-// tools/game/verify-saved-island.mjs).
+// the page's world built serially, hashes of generated buffers, the weld that tells whether meshes
+// close up, and a saved island's record made unlike what today's generator makes.
 import { createHash } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { buildLand } from '../../packages/island/world/chunkWorker.ts';
@@ -13,15 +11,11 @@ import { simplifierReady } from '../../packages/island/world/IslandSimplify.ts';
 import { WALK_SIDE, recordWalk, writeBits } from '../../packages/island/world/IslandRecord.ts';
 import { GROUND_CELL } from '../../packages/island/world/Resources.ts';
 
-// the island's simplifier (wasm) is ready before any chunk is built, in every thread
 await simplifierReady;
 
-// The page's world (packages/island/world/WorldChunks.ts) without its workers and cache: the land, its field
-// and every chunk built here one after another, then merged as the page merges them. The result
-// is the page's WorldData bit for bit (each chunk is a function of its window, the merge of the
-// chunks' order), with the stages' times summed over the chunks. `plants: false` builds it as
-// `plants=off` does (BambooGroves.ts `setPlants`): the land's placement (LandPlacement.ts) and every
-// chunk without the plants.
+// The page's world without its workers and cache, chunk after chunk: the page's WorldData bit for
+// bit, with the stages' times summed over the chunks. `plants: false` builds it as `plants=off`
+// does.
 export function generateWorld( { worldSeed = 1, worldSize = 'medium', island = null, contactOcclusion = true, plants = true } = {} ) {
 
 	const t0 = performance.now();
@@ -43,8 +37,8 @@ export function generateWorld( { worldSeed = 1, worldSize = 'medium', island = n
 
 }
 
-// SHA-256 over a generated object: typed arrays by their raw bytes, everything else by value, keys in
-// sorted order so the hash does not depend on construction order; `timings` are left out.
+// Keys are taken in sorted order, so the hash does not depend on construction order; `timings` are
+// left out.
 export function hashBuffers( obj ) {
 
 	const hash = createHash( 'sha256' );

@@ -1,16 +1,12 @@
 // Counts what the sea's life draws at a view: each kind's colonies and triangles, by level.
 //
-// It answers "what do the sea floor's colonies and the swimmers cost at this view, and which kind
-// costs most", from the meshes the frame submits rather than from a timing: for every mesh of the
-// floor's fixed life (`P.floorLife.group`, packages/island/life/FloorLife.ts) and of the swimmers
-// (`P.seaLife.group`), the instances the frame submits, the triangles of one instance and their
-// product, the triangles submitted, which each pass that draws the sea floor (the opaque prepass
-// and the opaque scene) submits again. A kind with two levels has two meshes: the far
-// level's submits every colony in view and collapses those at the near level in its vertex stage
-// (FloorMaterial.ts), so its colonies drawn at the far level are its instances less the near
-// level's (within the near list's margin, `FloorLife.update`). The seagrass and the Sargassum are
-// drawn as plants (FloorLife.ts `floorPlants`), their counts in the GPU's cull, not here. It prints
-// a table, largest first, and the totals, and writes them as JSON with `--json`. It judges nothing.
+// Counted from the meshes the frame submits, not timed: for every mesh of the floor's fixed life
+// and of the swimmers, the instances submitted, the triangles of one instance and their product,
+// which each pass that draws the sea floor submits again. A kind with two levels has two meshes:
+// the far level's submits every colony in view and collapses those at the near level in its vertex
+// stage, so its colonies drawn at the far level are its instances less the near level's. The
+// seagrass and the Sargassum are drawn as plants, their counts in the GPU's cull, not here. It
+// prints a table, largest first, and the totals.
 //
 // Usage:
 //   node tools/island/sea-draws.mjs [url] [--q query] [--eval js|@file]... [--frames 30] [--json file]
@@ -61,7 +57,6 @@ if ( ! ( opt.q !== undefined && opt.frames >= 1 && opt.evals.every( ( e ) => typ
 }
 const dpr = Number( new URLSearchParams( opt.q ).get( 'dpr' ) ?? 1 );
 
-// The count, in the page: a row per mesh drawn.
 const count = `(() => {
 	const rows = [];
 	const add = ( root, group ) => root.traverse( ( o ) => {
@@ -101,7 +96,6 @@ if ( ! Array.isArray( rows ) ) {
 	process.exit( 1 );
 
 }
-// the far level's colonies drawn at it: its instances less the near level's
 const near = new Map( rows.filter( ( r ) => r.level === 'near' ).map( ( r ) => [ r.name, r.instances ] ) );
 for ( const r of rows ) r.drawn = r.level === 'far' ? Math.max( r.instances - ( near.get( r.name ) ?? 0 ), 0 ) : r.instances;
 rows.sort( ( a, b ) => b.total - a.total );

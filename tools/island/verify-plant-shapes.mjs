@@ -1,11 +1,11 @@
 // Checks that the island's plants built from tidewater's code have tidewater's shapes, value for value.
 //
-// The broadleaf tree (packages/island/world/Broadleaf.ts), the fern (Fern.ts), the banana
-// (Banana.ts), the palm (things/palm/Draw.ts), the broad-leaved herbs (Herbs.ts) and the shrub (Shrub.ts) are tidewater's adapted: their form must stay tidewater's while the kind adds its own
-// attributes beside it. This tool builds both sides in Node.js from the same seeds and compares
-// them. Run it after a change to packages/render/vegetation/CanopyMesh.ts, Frond.ts or to a plant
-// adapted from tidewater; it needs a clone of tidewater (https://github.com/dgreenheck/tidewater),
-// so it is not part of `npm run check`.
+// The broadleaf tree, the fern, the banana, the palm, the broad-leaved herbs and the shrub are
+// tidewater's adapted: their form must stay tidewater's while the kind adds its own attributes
+// beside it. This tool builds both sides from the same seeds and compares them. Run it after a
+// change to packages/render/vegetation/CanopyMesh.ts, Frond.ts or to a plant adapted from
+// tidewater; it needs a clone of tidewater (https://github.com/dgreenheck/tidewater), so it is not
+// part of `npm run check`.
 //
 // Usage:
 //   node tools/island/verify-plant-shapes.mjs --upstream <tidewater clone>
@@ -14,36 +14,28 @@
 //   --upstream <dir>   the root of a tidewater clone (the folder holding src/world/vegetation/)
 //
 // Guarantees, each a failure (exit 1) when broken:
-// - The broadleaf tree's near record (`treeRecord( NEAR )`) is tidewater's `buildTreeNear( 21 )`:
-//   the same vertex count, and every vertex's position, normal, uv, `aVeg`, `aMat` and `aLobe`
-//   equal to tidewater's stored value as single precision (Math.fround of ours === theirs), and the
-//   same index list.
-// - Each of the fern's prototypes (`fernRecord( seed )`, FERN.seeds) is tidewater's
-//   `buildFern( seed )` in the same terms, each of the banana's (`bananaRecord( seed )`,
-//   BANANA.seeds) its `buildBanana( seed )`, and each of the palm's (PALM.seeds) its
-//   `buildPalmNear( seed )` (`palmRecord( seed )`) and its `buildPalmFar( seed )`
-//   (`palmRecord( seed, true )`).
-// - Each herb species' first prototype (`herbRecord( species, HERBS[ species ].seeds[ 0 ] )`) is
-//   tidewater's build of it from that seed: `buildMonstera`, `buildElephantEar`, `buildHeliconia`,
-//   `buildStrelitzia` (the second prototypes are ours, from seeds of our own).
-// - The shrub's near record (`shrubRecord( NEAR )`) is tidewater's `buildShrubNear( 31 )`, and its
-//   lobe rows (`SHRUB_ROWS`) the shrub rows of tidewater's LOBE_TABLE, bit for bit.
-// - The crowns' lobe table (`LOBE_ROWS`) is the first three rows of tidewater's LOBE_TABLE, bit for
-//   bit.
-// - Each row's variant (CanopyMesh.ts `lobeVariant`) moves the cards as tidewater's
-//   `lobeVariantGeometry` does: every position equal in single precision.
+// - The broadleaf tree's near record is tidewater's `buildTreeNear( 21 )`: the same vertex count,
+//   every vertex's position, normal, uv, `aVeg`, `aMat` and `aLobe` equal to tidewater's stored
+//   value as single precision (Math.fround of ours === theirs), and the same index list.
+// - In the same terms, each of the fern's prototypes is tidewater's `buildFern( seed )`, each of
+//   the banana's its `buildBanana( seed )`, and each of the palm's its `buildPalmNear( seed )` and
+//   `buildPalmFar( seed )`.
+// - Each herb species' first prototype is tidewater's build of it from that seed (the second
+//   prototypes are ours, from seeds of our own).
+// - The shrub's near record is tidewater's `buildShrubNear( 31 )`, and its lobe rows the shrub rows
+//   of tidewater's LOBE_TABLE, bit for bit.
+// - The crowns' lobe table is the first three rows of tidewater's LOBE_TABLE, bit for bit.
+// - Each row's variant moves the cards as tidewater's `lobeVariantGeometry` does: every position
+//   equal in single precision.
 //
 // What it does not check: the kind's own attributes (wind, colour, exposure), the far levels but
-// the palm's (the others are ours), the materials, or anything on screen (the plant bed's captures: tools/island/parity/views.mjs `bed`).
+// the palm's (the others are ours), the materials, or anything on screen (the plant bed's captures:
+// tools/island/parity/views.mjs `bed`).
 //
 // Output: on stdout, `ok` or `FAIL` per check (a failure names the first differing vertex), a count
 // of checks and failures, then PASS or FAIL with each failure.
 //
-// GPU lock and browser: neither. It loads our modules through Vite's SSR loader (a Vite server in
-// middleware mode, listening on no port), as tools/render/verify-extensions.mjs does, and
-// tidewater's as plain modules.
-//
-// Cost: a few seconds, CPU only.
+// GPU lock and browser: neither. Cost: a few seconds, CPU only.
 //
 // Exit codes: 0 everything passes; 1 a check failed, a module did not load, or a missing or unknown
 // option.
@@ -85,7 +77,6 @@ const check = ( what, ok, detail = '' ) => {
 
 };
 
-/** The first index where ours (rounded to single precision) and theirs differ, or -1. */
 const firstDifference = ( ours, theirs, count ) => {
 
 	for ( let i = 0; i < count; i ++ ) if ( Math.fround( ours[ i ] ) !== theirs[ i ] ) return i;
@@ -93,7 +84,6 @@ const firstDifference = ( ours, theirs, count ) => {
 
 };
 
-/** An interleaved attribute's values in vertex order. */
 const valuesOf = ( attribute ) => {
 
 	const { array, stride } = attribute.data, out = new Float32Array( attribute.count * attribute.itemSize );
@@ -124,7 +114,6 @@ try {
 	const shrub = await server.ssrLoadModule( '/packages/island/world/Shrub.ts' );
 	const tidewater = await import( pathToFileURL( geometryFile ).href );
 
-	// a record (vegetation/CanopyMesh.ts CanopyBuilder) against tidewater's geometry, value for value
 	const compare = ( what, ours, theirs ) => {
 
 		const count = theirs.attributes.position.count;
@@ -142,18 +131,14 @@ try {
 
 	};
 
-	// the broadleaf tree
 	const ours = treeRecord( NEAR ).record;
 	const theirs = tidewater.buildTreeNear( 21 ).geometry;
 	compare( 'the broadleaf tree', ours, theirs );
 
-	// the fern's prototypes
 	for ( const seed of FERN.seeds ) compare( `the fern of seed ${ seed }`, fernRecord( seed ), tidewater.buildFern( seed ).geometry );
 
-	// the banana's prototypes
 	for ( const seed of BANANA.seeds ) compare( `the banana of seed ${ seed }`, bananaRecord( seed ).record, tidewater.buildBanana( seed ).geometry );
 
-	// the palm's prototypes, near and far
 	for ( const seed of PALM.seeds ) {
 
 		compare( `the palm of seed ${ seed }`, palmRecord( seed ), tidewater.buildPalmNear( seed ).geometry );
@@ -161,7 +146,6 @@ try {
 
 	}
 
-	// the herbs' first prototypes
 	const HERB_BUILDS = { monstera: 'buildMonstera', elephantEar: 'buildElephantEar', heliconia: 'buildHeliconia', strelitzia: 'buildStrelitzia' };
 	for ( const [ species, build ] of Object.entries( HERB_BUILDS ) ) {
 
@@ -170,12 +154,10 @@ try {
 
 	}
 
-	// the shrub and its lobe rows
 	compare( 'the shrub', shrub.shrubRecord( shrub.NEAR ), tidewater.buildShrubNear( 31 ).geometry );
 	const shrubRows = tidewater.LOBE_TABLE.slice( 24 );
 	check( 'the shrubs\' lobe rows are tidewater\'s', shrub.SHRUB_ROWS.length === shrubRows.length && shrub.SHRUB_ROWS.every( ( v, i ) => Object.is( v, shrubRows[ i ] ) ), Array.from( shrub.SHRUB_ROWS ).join( ',' ) );
 
-	// the lobe table and its variants
 	const table = tidewater.LOBE_TABLE;
 	check( 'the crowns\' lobe table is tidewater\'s tree rows', LOBE_ROWS.length === 24 && LOBE_ROWS.every( ( v, i ) => Object.is( v, table[ i ] ) ), Array.from( LOBE_ROWS ).join( ',' ) );
 	for ( let k = 0; k < 3; k ++ ) {

@@ -1,42 +1,32 @@
 // Checks that a land without its plants (`plants=off`) holds none: no culm and no plant of the island's other kinds.
 //
-// It answers "does `plants=off` still leave the land bare": the tools that measure the land's own
-// light (tools/island/meadow-light.mjs, key:ambient, the merge guard) load it so that no plant moves
-// their reading, and a planter that forgets the switch (BambooGroves.ts `setPlants`) puts its
-// plants back without a sign on screen. Run it after a change to a planter of the land; `npm run
-// check` runs it.
+// tools/island/meadow-light.mjs measures the land's own light on a page loaded so, and a planter
+// that forgets the switch puts its plants back without a sign on screen. Run it after a change to a
+// planter of the land; `npm run check` runs it.
 //
 // Usage:
 //   node tools/island/verify-plants-off.mjs [--seed 1] [--size small] [--force]
 //
 // Options:
-//   --seed n       the seed whose land is built (1; WorldLand.ts `worldLand`)
+//   --seed n       the seed whose land is built (1)
 //   --size s       its size: small, medium or large (small)
 //   --force        runs even when these inputs passed before
 //
-// The world is built as the page builds it with `plants=off` (tools/island/world-node.mjs
-// `generateWorld`: the land's record and every chunk with `plants: false`; the contact shade off,
-// which no planter reads), and its land's record must hold no plant. Then each planter of the land
-// runs over it twice, the switch on and off:
-//   culms    the bamboo's culms over every land chunk (LandPlacement.ts `placeOnLand`, the land's
-//            job's placement, which BambooSites.ts `islandCulms` seats)
+// The world built as the page builds it with `plants=off` must hold no plant in its land's record.
+// Then each planter of the land runs over it twice, the switch on and off:
+//   culms    the bamboo's culms over every land chunk
 //   plants   the island's other plants, kind by kind: the land's placement's and the page's shade
-//            lattice after it (IslandPlants.ts `plantIsland`, the switch set on the main thread)
-// Off, each plants nothing. On, the culms and the pines are not empty (a land of every size holds
-// at least one stand of pines and a grove), so the run shows the planters plant on this land and
-// the empty lists come from the switch. The grass and the sea floor's plants are not the land's
-// plants: `plants=off` keeps them (docs/reference/url-options.md).
+//            lattice after it
+// Off, each plants nothing. On, the culms and the pines are not empty, so the run shows the
+// planters plant on this land and the empty lists come from the switch. The grass and the sea
+// floor's plants are not the land's plants: `plants=off` keeps them.
 //
-// A pass is recorded (tools/island/verify-cache.mjs, whose header has the key): a later run with the
-// same arguments, node version and source files prints `skipped, these inputs passed at <commit> on
-// <time>` and exits 0. Failures and interrupted runs record nothing.
+// A pass is recorded (tools/island/verify-cache.mjs): a later run with the same arguments, node
+// version and source files prints `skipped` and exits 0.
 //
 // Output: stdout, each kind's count with the switch on, and a summary line with the assertions' count.
 //
-// GPU lock and browser: neither; plain node, CPU only, node strips the imported TypeScript itself.
-//
-// Cost: the land's chunks built one after another in this thread (seconds for the small size); a
-// recorded pass only hashes the sources.
+// GPU lock and browser: neither; plain node, CPU only. Cost: seconds for the small size.
 //
 // Exit codes: 0 every check passed, or the run was skipped; 1 a check failed.
 import '../kit/help.mjs';
@@ -67,7 +57,6 @@ cache.check();
 
 const world = generateWorld( { worldSeed: seed, worldSize: size, contactOcclusion: false, plants: false } );
 const land = LandLattice.fromBytes( world.land );
-// every planter of the land, by name, each a list of what it plants, with the switch `plants`
 const planters = ( plants, placed = placeOnLand( land, world.grids, { plants } ) ) => {
 
 	setPlants( plants );
@@ -80,7 +69,7 @@ const planters = ( plants, placed = placeOnLand( land, world.grids, { plants } )
 
 };
 
-// (the record's own lists: the page's shade lattice reads the page's switch)
+// the record's own lists: the page's shade lattice reads the page's switch
 const record = { culms: world.placed.culms, ...world.placed.plants, ...world.placed.plants.things, ...world.placed.plants.understory };
 delete record.understory;
 delete record.things;

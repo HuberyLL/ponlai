@@ -1,7 +1,5 @@
 """Builds the moon's web textures (colour and heights) from NASA's CGI Moon Kit (public domain).
 
-It answers "how were public/sky/moon/ made": run it again only to rebuild them from the kit.
-
 Usage:
   uv run --with pillow --with numpy tools/island/build-moon-textures.py [source-dir]
 
@@ -29,8 +27,6 @@ The moon is about a degree wide on screen, a few dozen pixels in the usual views
 stay sharp in a narrow-lens close-up while keeping the download small.
 
 GPU lock and browser: neither (docs/reference/gpu-lock.md).
-
-Cost: a few image decodes and encodes.
 
 Exit codes: 0 written; 1 a missing file or one of another size (an uncaught error).
 """
@@ -75,7 +71,7 @@ packed[..., 1] = value & 0xFF
 Image.fromarray(packed, "RGB").save(out / "moon_height.png", optimize=True)
 
 # Mean linear luminance of the near side, weighted by its projected area on the disk: the
-# shader divides the colour by this so the textured full moon keeps the old disk's brightness.
+# shader divides the colour by this, so the texture leaves the full moon's brightness as set.
 lat = (0.5 - (np.arange(512) + 0.5) / 512) * np.pi
 lon = ((np.arange(1024) + 0.5) / 1024 - 0.5) * 2 * np.pi
 weight = np.cos(lat)[:, None] ** 2 * np.clip(np.cos(lon), 0, None)[None, :]

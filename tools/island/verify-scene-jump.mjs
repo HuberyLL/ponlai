@@ -1,11 +1,10 @@
 // Checks the exact scene jump: a view reached by a jump within one page must be the frame a fresh load of it draws.
 //
-// It answers "does `__PONLAI__.establishScene( query )` (packages/render/assemble/SceneJump.ts, where its contract is
-// written) leave nothing behind": after the jump, one rendered frame at the jump's camera and the
-// view's eval, the paused frame must show no visible difference (tools/kit/tolerance.py) from the one
-// a fresh load of the view's query draws. It is the regression probe for anything that adds state a jump
-// must clear (ARCHITECTURE.md, rule 4). It captures the parity views both ways, in the layout of
-// tools/kit/parity/capture-set.mjs, so tools/kit/diff-set.py judges them.
+// After `__PONLAI__.establishScene( query )` (packages/render/assemble/SceneJump.ts, where its
+// contract is written) and one rendered frame, the paused frame must show no visible difference
+// (tools/kit/tolerance.py) from the one a fresh load of the view's query draws. It is the
+// regression probe for anything that adds state a jump must clear (ARCHITECTURE.md, rule 4). It
+// captures the parity views both ways, in the layout of tools/kit/parity/capture-set.mjs.
 //
 // Usage:
 //   node tools/island/verify-scene-jump.mjs <baseUrl> <outDir> --check <root>/<sha>/<set> [options]
@@ -37,60 +36,47 @@
 //   --timeout ms         each wait in the page (240000)
 //
 // The jump side. One page for the whole list: it loads the first scene (the first --from, else the
-// first view), visits each --from scene in turn without capturing it (a view's name, or a query of its
-// own such as "weather=storm&preset=noon&t=5"), then each view in --order, each after the --between
-// scenes if any: `await __PONLAI__.establishScene( query )` with the view's full query (the common
-// part `debug&paused&t=12&quality=<q>`, then the view's own), a frame rendered at the jump's camera,
-// the view's eval, readiness, the capture. Only load-time options need a new page (quality, aa, size and
-// dpr), so the views must share theirs (adhoc.mjs loadSignature; establishScene refuses the others).
-// --fresh loads a new page in the same browser per view instead, as capture-set loads it.
+// first view), visits each --from scene in turn without capturing it (a view's name, or a query of
+// its own such as "weather=storm&preset=noon&t=5"), then jumps to each view in --order, each after
+// the --between scenes if any. A view's query is the common part `debug&paused&t=12&quality=<q>`,
+// then its own. Only load-time options need a new page (quality, aa, size and dpr), so the views
+// must share theirs (establishScene refuses the others). --fresh loads a new page in the same
+// browser per view instead.
 //
 // Ad-hoc views follow --views's in the list, so a new scene option is checked as `--views
 // island-fair-noon --view approach-half:approach=0.5`, not pieced together from --q and --from
-// (adhoc.mjs's header has the rules: `like=<view>` starts from a views.mjs view, the view's own
-// options win over the set's).
+// (tools/kit/parity/adhoc.mjs's header has the rules).
 //
-// --check: the fresh side is the reference store's set of the commit (tools/kit/reference.mjs,
-// through capture-set.mjs --reference --repeat --page-per-view with the same views and options, keyed
-// like every capture-set set): a fresh page per view, so the jump is compared with fresh loads, never
-// with itself; a stored set whose key is not `pages: 'view'` is refused. A stored set of the commit
-// is reused, else capture-set captures it in parallel; the URL must serve that commit. Under --check
-// the fresh side stores each ad-hoc view with its definition's hash: a changed query or eval
-// captures it again. The two jump orders (the list, and the reverse with `--suffix .repeat`) then
-// run at once as two child processes, each with its own browser profile (<profile> and
-// <profile>-reverse) and leased slot, and diff-set.py judges them (--temporal). By hand: --fresh, --fresh --suffix .repeat (the reference's A/A),
-// the list, the reverse with --suffix .repeat, then `uv run --with numpy --with pillow
-// tools/kit/diff-set.py <ref> <test> --temporal`.
+// --check: the fresh side is the reference store's set of the commit, a fresh page per view, so the
+// jump is compared with fresh loads, never with itself; a stored set whose key is not `pages:
+// 'view'` is refused. A stored set is reused, else capture-set captures it in parallel; the URL
+// must serve that commit. The two jump orders (the list, and the reverse with `--suffix .repeat`)
+// then run at once as two child processes, each with its own browser profile (<profile> and
+// <profile>-reverse) and leased slot, and diff-set.py judges them (--temporal). By hand: --fresh,
+// --fresh --suffix .repeat (the reference's A/A), the list, the reverse with --suffix .repeat, then
+// `uv run --with numpy --with pillow tools/kit/diff-set.py <ref> <test> --temporal`.
 //
 // --legacy jumps with establishScene's options only (weather, preset or hour, time) and resets the
-// camera to the island view. --retune rebakes the sky on every scene visited, after the view's eval
-// and before readiness, through each path a retune takes: `refreshEnvironment()` (a new hour's or a
-// seek's bake), a tunable the bake reads set and set back through `tune.set` (`sky.atmosphere.mieG`,
-// the aerosol lobe the sky and the haze share), and the haze over the sky switched off and on as the
-// GUI switches it (a plain write of `pipeline.air.settings.sky`, which RenderStages.ts `retuneSky`
-// finds), each bake awaited. The page must still draw the fresh load's frame (every explicit bake
-// starts from the state before a page's first: Sky.ts `reset`); after each round trip the sky's
-// irradiance must be the page's own bit for bit, and the switch must change it, else the view fails
-// (the readings in the capture's JSON as `ready.retune`).
+// camera to the island view. --retune rebakes the sky on every scene visited, before readiness,
+// through each path a retune takes: `refreshEnvironment()`, a tunable the bake reads set and set
+// back through `tune.set`, and the haze over the sky switched off and on as the GUI switches it.
+// The page must still draw the fresh load's frame; after each round trip the sky's irradiance must
+// be the page's own bit for bit, and the switch must change it, else the view fails (the readings
+// in the capture's JSON as `ready.retune`).
 //
-// Readiness is capture.mjs's (tools/kit/capture-browser.mjs, "Readiness by stability"): after the
-// evals, the floor's frames and the loading screen gone, a temporal page's rest restarted and
-// converged, then the rendered output grabbed with the loop stopped until two grabs agree. A page
-// still changing at the cap is captured anyway and printed as unstable. The loop stays stopped for
-// the capture;
-// the next jump starts it again. A fixed wait settled pages off their settled image under GPU load,
-// so --frames keeps that rule only by request. A persistent profile keeps the world and shader caches
-// across runs (one browser per profile at a time).
+// Readiness is capture.mjs's (tools/kit/capture-browser.mjs, "Readiness by stability"). A page
+// still changing at the cap is captured anyway and printed as unstable. A fixed wait settles pages
+// off their settled image under GPU load, so --frames keeps that rule only by request. One browser
+// per profile at a time.
 //
 // Output: <outDir>/<view><suffix>.png and .json (the page's diagnostics, the crop anchors, the
 // scene it was reached from, `ready`: the readiness record, as capture.mjs's); with
 // --check also <outDir>/diff.txt and diff/. stdout: a line per view and a closing line with the run's time and how
 // much of it went to waiting for the GPU lock (with --check: PASS or FAIL).
 //
-// GPU lock and browser: it takes the GPU lock itself, shared (docs/reference/gpu-lock.md), leased per
-// view (20 s, as capture.mjs's worker): kept from one view to the next while nobody waits, given up at
-// a view boundary for a waiter ranked before it. The page stays open across a yield with its loop
-// stopped. Headless browser pages of its own; no server (it needs one serving the commit).
+// GPU lock and browser: it takes the GPU lock itself, shared (docs/reference/gpu-lock.md), leased
+// per view: given up at a view boundary for a waiter ranked before it. Headless browser pages of
+// its own; no server (it needs one serving the commit).
 //
 // Cost: a jump is a fraction of a fresh load's time (about a third, on an unshared GPU); --check adds
 // the fresh side when the store lacks it, and runs both jump orders at once.
@@ -112,7 +98,6 @@ import { ROOT } from '../kit/root.mjs';
 import { reviewUrl } from '../kit/page-query.mjs';
 import { DEFAULT_QUALITY } from '../../packages/render/QualityTiers.ts';
 
-// the views table capture-set's selection registers ad-hoc views into (adhoc.mjs)
 const { VIEWS, viewEval } = viewTable;
 
 const argv = process.argv.slice( 2 );
@@ -141,8 +126,6 @@ if ( positional.length !== 2 || unknown.length ) {
 let [ base, outDir ] = positional;
 if ( ! base.endsWith( '/' ) && ! base.includes( '?' ) ) base += '/';
 outDir = path.resolve( outDir );
-// capture-set's selection (adhoc.mjs), ad-hoc views registered into VIEWS; this tool's default
-// stays every view when neither --views nor --view is given
 let views;
 try { views = selectViews( { views: options.views ?? ( adhoc.length ? undefined : 'all' ), view: adhoc } ); } catch ( error ) { console.error( error.message ); process.exit( 2 ); }
 const listed = [ ...views ];
@@ -158,12 +141,12 @@ const frames = options.frames === undefined ? null : Number( options.frames );
 const stable = stableOptions( ( k ) => options[ k ] );
 const timeout = Number( options.timeout ?? 240000 );
 const profile = path.resolve( options.profile ?? 'artifacts/.capture-profiles/scene-jump' );
-// a view's scene: its full query and eval; a raw query (a `--from` scene) has no eval
-// (whose options replace the common ones: the page reads the first of a repeated option)
+// a raw query (a `--from` scene) has no eval; a view's options replace the common ones, since the
+// page reads the first of a repeated option
 const merged = ( q ) => { const p = new URLSearchParams( common ); for ( const [ k, value ] of new URLSearchParams( q ) ) p.set( k, value ); return p.toString(); };
 const scene = ( v ) => VIEWS[ v ] ? { name: v, q: viewQuery( v, common ), eval: viewEval( v ) } : { name: v, q: merged( v ), eval: null };
 
-// the slot lease from view to view, in ms (capture.mjs's --lease: see the header)
+// the slot lease from view to view, in ms (capture.mjs's --lease)
 const LEASE = 20000;
 
 if ( options.check ) process.exit( await check() );
@@ -180,8 +163,8 @@ const browser = context.browser()?.version() ?? null;
 let failed = 0, lockWaited = 0;
 const started = Date.now();
 
-// the GPU slot before a view's work: kept from the view before while the lease allows, else
-// queued for (the loop is stopped meanwhile: every view ends with its capture's stopped loop)
+// kept from the view before while the lease allows, else queued for (the loop is stopped meanwhile:
+// every view ends with its capture's stopped loop)
 async function slot( v ) {
 
 	const { waitMs } = await leaseGpuLock( `verify-scene-jump ${ v }${ suffix }`, { shared: true, budget: LEASE } );
@@ -202,12 +185,9 @@ async function open( q ) {
 
 }
 
-// the view's evals run, then readiness as capture.mjs's by default (tools/kit/capture-browser.mjs): the
-// floor's frames and the loading screen gone, a temporal page's rest restarted and converged, the
-// page's settled signal (the fresh side's capture.mjs waits for it too: stability alone can capture a
-// jump before the page's last change, such as a pre-exposure read back late), then the rendered
-// output stable (or the rest held) with the loop stopped; `--frames n` waits that fixed count
-// instead. Returns the record the capture's JSON keeps as `ready`.
+// Waits for the page's settled signal too, as the fresh side's capture.mjs does: stability alone
+// can capture a jump before the page's last change, such as a pre-exposure read back late. Returns
+// the record the capture's JSON keeps as `ready`.
 async function settle( page, js ) {
 
 	if ( js ) await page.evaluate( js );
@@ -234,10 +214,8 @@ async function settle( page, js ) {
 
 }
 
-// --retune (see the header): every path that rebakes the sky, the last one through the frame loop.
-// The sky's irradiance (read back by every explicit bake) must come back to the page's own after each
-// round trip, bit for bit, and the switch of the haze over the sky must change it (a bake ran);
-// returns the readings and the failures, which fail the run.
+// Every path that rebakes the sky, the last one through the frame loop; returns the readings and
+// the failures, which fail the run.
 async function retune( page ) {
 
 	const record = await page.evaluate( async () => {
@@ -349,8 +327,8 @@ try {
 					return p.renderer.info.frame;
 
 				}, { q: s.q, legacy: options.legacy === true } );
-				// a frame at the jump's camera before the eval moves it, as a fresh load renders its
-				// first frames before a capture's eval runs (packages/render/assemble/SceneJump.ts `establishScene`)
+				// a frame at the jump's camera before the eval moves it, as a fresh load renders
+				// its first frames before a capture's eval runs
 				await page.waitForFunction( ( f ) => window.__PONLAI__.renderer.info.frame > f, jumped, { timeout, polling: 'raf' } );
 
 			}
@@ -374,10 +352,7 @@ try {
 console.log( `${ views.length } views in ${ ( ( Date.now() - started ) / 1000 ).toFixed( 1 ) } s (${ ( lockWaited / 1000 ).toFixed( 1 ) } s of it waiting for the GPU lock)${ failed ? `, ${ failed } with page errors${ options.retune ? ' or a failed retune' : '' }` : '' }` );
 if ( failed ) process.exitCode = 1;
 
-// --check: the whole check in one command (see the header). The fresh side is the commit's stored
-// set (capture-set.mjs --reference --repeat --page-per-view: reused, or captured in parallel), the two
-// jump orders run at once as two child processes of this tool (one page and one leased slot each,
-// their own browser profiles), then diff-set.py. Resolves to the exit code.
+// Resolves to the exit code.
 async function check() {
 
 	const here = fileURLToPath( import.meta.url );
@@ -385,8 +360,7 @@ async function check() {
 	const t0 = Date.now();
 	const minutes = () => ( ( Date.now() - t0 ) / 60000 ).toFixed( 1 );
 	const stableArgs = Object.keys( options ).filter( ( k ) => k.startsWith( 'stable-' ) ).flatMap( ( k ) => [ `--${ k }`, options[ k ] ] );
-	// views.mjs's views by name, the ad-hoc ones as given (capture-set and the children register them
-	// again; the fresh side's store keys them by their definitions' hashes)
+	// capture-set and the children register the ad-hoc views again
 	const named = listed.filter( ( v ) => ! VIEWS[ v ].adhoc );
 	const common = [ ...( named.length ? [ '--views', named.join( ',' ) ] : [] ), ...adhoc.flatMap( ( v ) => [ '--view', v ] ), ...[ 'quality', 'aa', 'q', 'size', 'timeout' ].flatMap( ( k ) => options[ k ] === undefined ? [] : [ `--${ k }`, options[ k ] ] ) ];
 	const run = ( label, argList, log ) => new Promise( ( resolve ) => {
@@ -415,7 +389,6 @@ async function check() {
 
 	} );
 
-	// the fresh side: the stored set of this commit, a fresh page per view, captured when there is none
 	const ref = await run( 'ref', [ path.join( repo, 'tools/kit/parity/capture-set.mjs' ), base, '--reference', path.resolve( options.check ), '--repeat',
 		'--page-per-view', '--procedure', 'verify-scene-jump ref', ...common, ...( stableArgs.length ? [ '--', ...stableArgs ] : [] ) ] );
 	if ( ref.code !== 0 ) { console.error( `reference ${ options.check } failed (exit ${ ref.code })` ); return 2; }
@@ -434,7 +407,6 @@ async function check() {
 	}
 	console.log( `fresh side: ${ refDir } (${ minutes() } min)` );
 
-	// the jump side: both orders at once
 	await mkdir( outDir, { recursive: true } );
 	const own = [ ...[ 'legacy', 'retune' ].filter( ( k ) => options[ k ] ).map( ( k ) => `--${ k }` ), ...from.flatMap( ( v ) => [ '--from', v ] ),
 		...between.flatMap( ( v ) => [ '--between', v ] ), ...( frames !== null ? [ '--frames', String( frames ) ] : [] ), ...stableArgs ];
@@ -444,7 +416,7 @@ async function check() {
 	] );
 	console.log( `jump side: ${ outDir } (${ minutes() } min)` );
 
-	// diff-set.py, its table also in <outDir>/diff.txt (not `python -I`: it imports tolerance.py beside it)
+	// not `python -I`: diff-set.py imports tolerance.py beside it
 	const diffArgs = [ '--temporal' ];
 	const diff = await new Promise( ( resolve ) => {
 
