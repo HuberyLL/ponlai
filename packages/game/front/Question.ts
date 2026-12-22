@@ -1,14 +1,8 @@
 import { el, flag, under, type Words } from '../ui/dom.ts';
 
 // A question over a screen of the front end, and the front end's text button.
-//
-// A question (docs/design/ui.md, Settings): its words over a deeper mist, the screen behind it
-// inert and faded, and its answers in a row beneath. The last answer is the one that changes
-// nothing, which Esc takes; ←/→ move between the answers. The focus starts on the first answer,
-// or on the last where the first cannot be undone, so that a second Enter never takes it. The settings menu (SettingsPage.ts) and
-// the create page (CreatePage.ts) ask through it.
 
-/** A text button: the words with the faint stroke beneath (hover; 金 when chosen). */
+/** The faint stroke beneath shows on hover, 金 when chosen. */
 export function textButton( label: Words, parent: Element, onClick: () => void ): HTMLButtonElement {
 
 	const b = el( 'button', 'pl-btn text', parent );
@@ -26,7 +20,7 @@ export class Question {
 	private readonly behind: HTMLElement;
 	private cancel: ( () => void ) | null = null;
 
-	/** A question in `parent`, over `behind` (made inert while it is asked). */
+	/** `behind` is made inert while the question is asked. */
 	constructor( parent: Element, behind: HTMLElement ) {
 
 		this.element = el( 'div', 'pl-confirm', parent );
@@ -35,16 +29,16 @@ export class Question {
 
 	}
 
-	/** Whether a question is asked. */
 	get open(): boolean {
 
 		return this.cancel !== null;
 
 	}
 
-	/** Asks `words` with its answers (null: none, which closes it); its last answer is the one that
-	 * changes nothing, and the focus starts on it when `safe`. An answer closes the question, gives
-	 * the focus back, then acts. */
+	/** Null `words` close it. The last answer is the one that changes nothing, which Esc takes;
+	 * the focus starts on it when `safe` (the first cannot be undone, so a second Enter must not
+	 * take it), else on the first. An answer closes the question, gives the focus back, then
+	 * acts. */
 	ask( words: string | null, answers: ReadonlyArray<readonly [ string, () => void ]> = [], safe = false ): void {
 
 		const held = document.activeElement as HTMLElement | null;
@@ -71,7 +65,7 @@ export class Question {
 
 	}
 
-	/** A key while the question is asked; true when it took it. */
+	/** True when it took the key. */
 	key( e: KeyboardEvent ): boolean {
 
 		if ( e.key === 'Escape' ) this.cancel?.();

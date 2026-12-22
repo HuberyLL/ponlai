@@ -5,23 +5,16 @@ import { keyName } from './keyNames.ts';
 
 // The settings menu's rows: a stepper, a slider, an action and a pair of key cells.
 //
-// The rows of the settings menu (SettingsPage.ts; docs/design/ui.md, Settings). A row is one line,
-// its name at the left and its control at the right, and is itself what takes the focus: the pointer
-// over it focuses it as ↑/↓ do, and its keys act on its control. Its parts are only drawn (hidden
-// from a screen reader, which reads the row's role, name and value).
-//
-// - A stepper shows one choice between two arrows, with a short stroke beneath for each choice, the
-//   current one lit: ←/→ and the arrows step, without wrapping; a click on the words or Enter takes
-//   the next, wrapping (so a switch is one click).
-// - A slider is a track with a knob and its number: it drags, ←/→ step to the next multiple of
-//   five, and a faint tick marks the standard value.
-// - An action does something at Enter or a click.
-// - A key row holds an action's two keys: ←/→ choose the cell, Enter or a click listens for the
-//   key, Backspace or Delete clears it.
-//
-// A row reads its value and its words when refreshed and holds none (its name follows the language
-// by itself: ui/dom.ts `words`); a row another setting makes pointless is `inactive`: dimmed, still
-// readable, taking nothing.
+// A row is itself what takes the focus, and its keys act on its control; the control is only drawn
+// (hidden from a screen reader, which reads the row's role, name and value). A row reads its value
+// and its words when refreshed and holds none. An inactive row is dimmed, still readable, and takes
+// nothing.
+// - A stepper: ←/→ and the arrows step, without wrapping; a click on the words or Enter takes the
+//   next, wrapping (so a switch is one click).
+// - A slider: it drags, ←/→ step to the next multiple of KEY_STEP, and a faint tick marks the
+//   standard value.
+// - A key row: ←/→ choose the cell, Enter or a click listens for the key, Backspace or Delete
+//   clears it.
 
 export interface RowSpec {
 	readonly id: string;
@@ -71,7 +64,7 @@ export abstract class Row {
 
 	}
 
-	/** A key on the focused row; true when the row took it. */
+	/** True when the row took the key. */
 	abstract key( e: KeyboardEvent ): boolean;
 
 }
@@ -85,7 +78,7 @@ export interface StepperSpec extends RowSpec {
 }
 
 const LEFT = along( [ { x: 12, y: 3 }, { x: 8.4, y: 6.4 }, { x: 5, y: 10 }, { x: 8.2, y: 13.8 }, { x: 11.6, y: 17 } ], 2.5, { entry: 0.3, exit: 0.4, start: 0.2 } );
-// the pips' strip, in the interface's units
+// in the interface's units
 const PIPS = 236, PIP = 30, GAP = 7;
 
 export class StepperRow extends Row {
@@ -175,7 +168,7 @@ export interface SliderSpec extends RowSpec {
 	words( value: number ): string;
 }
 
-// the track's ends in its drawing, and the keys' step
+// the track's ends in its drawing
 const TRACK = 264, X0 = 4, X1 = 260, KEY_STEP = 5;
 
 export class SliderRow extends Row {
@@ -229,7 +222,6 @@ export class SliderRow extends Row {
 
 	}
 
-	// the nearest of the slider's values
 	private choose( value: number ): void {
 
 		const { min, max, step } = this.spec;
@@ -338,7 +330,6 @@ export class KeysRow extends Row {
 
 	}
 
-	/** Whether the row waits for a key. */
 	get listening(): boolean {
 
 		return this.waits;
@@ -396,7 +387,7 @@ export class KeysRow extends Row {
 
 }
 
-/** The list's scroll stroke, at the list's right: where the shown part of the list is. */
+/** Returns what places the stroke anew. */
 export function scrollStroke( parent: Element, list: HTMLElement ): () => void {
 
 	const svg = svgEl( 'svg', { class: 'pl-set-scroll', viewBox: '0 0 8 200', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, parent );
@@ -412,7 +403,6 @@ export function scrollStroke( parent: Element, list: HTMLElement ): () => void {
 			css( svg, 'top', `${ list.offsetTop + Math.round( clientHeight * scrollTop / scrollHeight ) }px` );
 
 		}
-		// the list fades where it goes on
 		flag( list, 'above', over && scrollTop > 2 );
 		flag( list, 'below', over && scrollTop + clientHeight < scrollHeight - 2 );
 

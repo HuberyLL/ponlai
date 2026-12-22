@@ -11,46 +11,19 @@ import { PALETTE, channels } from '../ui/Palette.ts';
 
 // The loading screen: plain dark before the title, or the world's map filling in chunk by chunk over one real progress bar.
 //
-// The loading screen (docs/design/ui.md, Loading). It is the page's loading element (index.html
-// `#loading`), which the render pipeline's host lifts once the scene shows (render/browser.ts
-// `browserHost`: the first `span` takes a status line, the class `done` fades it out). It has two
-// faces:
-// - Before the title alone (the page opens on the title before any world: app/Opening.ts), it is
-//   the page's plain dark and nothing else: no name, no bar, since nothing there is a world's load.
-//   It lifts in a short fade once the backdrop's first frame is drawn, so the whole title (backdrop,
-//   name, choices) comes in together.
-// - Loading a world (`showLoading( ..., { world: true } )`, or `cover` as the title reloads into
-//   one), the title's own mark (its calligraphy and gradient, smaller) stands upright beside the
-//   map's top left; in the middle the island's map, seen from above, fills
-//   in as the world's chunks arrive (island/world/WorldMap.ts: the land's outline first, faint, then
-//   each chunk's tile in the colours of its ground, nearest the camera's pivot first; a cached world
-//   draws whole at once); beneath it the world's seed and size, one brush stroke that fills with the
-//   load, and one line: the step under way in plain words, with its count where it has one
-//   (生成地形 128 / 331, 编译着色器 42 / 97), and the exact percentage. A world read from the cache
-//   says 载入地形 instead, and before the land answers (whether it is cached is not known yet) the
-//   line says 准备. The same face covers the reload a setting asks for, where the world comes from
-//   the cache.
+// It is index.html's `#loading`, which the render pipeline's host lifts once the scene shows
+// (render/browser.ts `browserHost`: the first `span` takes a status line, the class `done` fades it
+// out). Before the title alone it is the page's plain dark, since nothing there is a world's load.
 //
 // The progress is real: the bar moves only when a piece of the load's work completes, and never
-// between: a chunk arrives, the render pipeline passes a stage (`progress`, its `LOAD_STAGES`), the
-// warm-up finishes a compile (`progress( 'warm-up', { done, total } )`), the screen lifts. Each piece
-// counts by its share of the load's time, measured on a production build (WEIGHTS): a new world's
-// shares, where generating the chunks is most of the wait, until the land answers that it comes
-// from the cache, and from then a cached world's, where the chunks are read in a second or two and
-// the island's build and the first frame are the wait. The world's generation runs beside the
-// renderer's set-up, so the bar is the weighted sum of what is done, whatever order it finishes in;
-// it never moves back (a partly cached world's chunks turn it to a new world's shares). A slow step
-// reads as slow, and the line names it.
+// between. Each piece counts by its share of the load's time (WEIGHTS): a new world's shares, until
+// the land answers that it comes from the cache, and from then a cached world's. The world's
+// generation runs beside the renderer's set-up, so the bar is the weighted sum of what is done,
+// whatever order it finishes in.
 //
-// On a debug page the screen keeps its events (`record`): the timeline of a load for the tools
-// (`timeline`), and `replay( share )`, which shows the screen again over the running page as it
-// stood at that share of the bar (app/LoadingScreen.ts `loadingView`), for a capture of the screen
-// mid-load.
-//
-// It shows before the game's code loads: the app's entry (app/Boot.ts) loads it through the
-// game's front-end entry point (game/front.ts), with the fonts and the interface's styles, so the
-// world's face is in its fonts from the first painted frame the fonts allow. The map is drawn on a 2D canvas
-// of its own, once per chunk, with no script per frame: the load's own work has the main thread.
+// It shows before the game's code loads (app/Boot.ts, through game/front.ts), with the fonts and
+// the interface's styles. The map is drawn once per chunk, with no script per frame: the load's own
+// work has the main thread.
 
 // The share of the load each piece of work takes, the bar's weights: the chunks' span from the
 // world's start, each stage's own time once what it waits for is in (the previous stage, and the
@@ -83,9 +56,8 @@ const W = 520, H = 18, MAP_BOX = 430;
 const DEPTH = 6, RELIEF = 0.16;
 const RGB = Object.fromEntries( Object.entries( PALETTE ).map( ( [ name, hex ] ) => [ name, channels( hex ) ] ) ) as Record<keyof typeof PALETTE, [ number, number, number ]>;
 
-/** One event of a load, as the screen heard it (`at`: the page's clock, ms; `share`: the bar's after it). */
+/** `at`: the page's clock (ms); `share`: the bar's after the event. */
 export type LoadEvent = { at: number; share: number } & Heard;
-// what the screen hears
 type Heard =
 	| { kind: 'world'; name: WorldName }
 	| { kind: 'frame'; frame: MapFrame }
@@ -95,30 +67,26 @@ type Heard =
 	| { kind: 'shown' };
 
 export interface LoadingScreen {
-	/** the element the render pipeline's host lifts */
 	readonly element: HTMLElement;
-	/** the world loaded, by name */
 	world( name: WorldName ): void;
-	/** the land is made: the map's frame and the land's outline */
 	frame( frame: MapFrame ): void;
-	/** a chunk arrived: its tile of the map */
 	tile( tile: MapTile ): void;
-	/** the world's chunks: `done` of `total` have arrived, `cached` while all so far came from the cache */
+	/** `cached` while all so far came from the cache */
 	chunks( done: number, total: number, cached: boolean ): void;
 	/** the load passed `stage`, or with `part` is that far through it */
 	progress( stage: LoadStage, part?: LoadPart ): void;
 	/** shows the world's face over the page at once, before a reload into the world named */
 	cover( name: WorldName ): void;
-	/** the load failed: the screen says so, with the error's words */
 	fail( message: string ): void;
-	/** the load's events with their times and shares, without the map's data (debug pages; null elsewhere) */
+	/** without the map's data; null where the events are not kept */
 	timeline(): { kind: string; at: number; share: number; what?: string }[] | null;
-	/** a copy of the screen over the page as it stood at `share` of the bar (debug pages) */
+	/** a copy of the screen over the page as it stood at `share` of the bar, for a capture of it
+	 * mid-load; null where the events are not kept */
 	replay( share: number ): HTMLElement | null;
 }
 
-/** Turns the page's loading element into the loading screen and returns it: the world's face where
- * the page loads a world, else the plain dark; `record` keeps the load's events (debug pages). */
+/** `world`: whether the page loads one (else the plain dark); `record` keeps the load's events
+ * (debug pages). */
 export function showLoading( element: HTMLElement, { world, record = false }: { world: boolean; record?: boolean } ): LoadingScreen {
 
 	for ( const [ name, colour ] of Object.entries( PALETTE ) ) element.style.setProperty( `--${ name }`, colour );
@@ -138,7 +106,7 @@ export function showLoading( element: HTMLElement, { world, record = false }: { 
 	const log: LoadEvent[] | null = record ? [] : null;
 	let face: WorldFace | null = null;
 	const ensureFace = () => face ??= new WorldFace( element, box );
-	// every event: to the face, then into the log with the bar's share after it
+	// the log takes the bar's share after the event
 	const hear = ( event: Heard ) => {
 
 		const f = ensureFace();
@@ -212,7 +180,6 @@ export function showLoading( element: HTMLElement, { world, record = false }: { 
 
 }
 
-/** The world's face of the screen: the map, the world's name, the bar and the step's line. */
 class WorldFace {
 
 	shown = false;
@@ -233,7 +200,7 @@ class WorldFace {
 	private compiles: LoadPart | null = null;
 	private shownPercent = - 1;
 	private shownStep = '';
-	// the bar's share at the last event: it never moves back
+	// it never moves back
 	private reached = 0;
 
 	constructor( element: HTMLElement, box: HTMLElement ) {
@@ -243,9 +210,8 @@ class WorldFace {
 		element.setAttribute( 'role', 'progressbar' );
 		element.setAttribute( 'aria-valuemin', '0' );
 		element.setAttribute( 'aria-valuemax', '100' );
-		// the title's own mark, smaller, upright beside the map
 		const head = el( 'div', 'pl-load-head', box );
-		// (its words follow a change of language made before a new world's load covers the page)
+		// (a change of language can come before a new world's load covers the page)
 		words( el( 'div', 'pl-load-name pl-title pl-xb', head, () => t( 'front.name' ) ), () => locale, 'lang' );
 		this.map = el( 'canvas', 'pl-load-map', head );
 		this.map.width = this.map.height = 0;
@@ -268,8 +234,7 @@ class WorldFace {
 		this.step = el( 'span', 'pl-load-step', line );
 		this.percent = el( 'span', 'pl-load-percent pl-num', line );
 		this.render();
-		// a change of language (before a new world's load covers the page with it): the words written
-		// as the load went are written again
+		// the words written as the load went are written again
 		onLanguage( () => {
 
 			if ( this.sizeName ) text( this.size, t( `front.world.${ this.sizeName }` ) );
@@ -320,8 +285,8 @@ class WorldFace {
 
 	}
 
-	/** The bar's share: the weighted sum of what is done, by a cached world's shares once its land
-	 * came from the cache, else a new world's; never less than it was. */
+	/** A cached world's shares once its land came from the cache, else a new world's. A partly
+	 * cached world's chunks turn it back to a new world's, so it is held at what it reached. */
 	share(): number {
 
 		if ( this.shown ) return 1;
@@ -333,8 +298,8 @@ class WorldFace {
 
 	}
 
-	// the step under way, in plain words: the last stages first, the world's chunks before the rest,
-	// then the first stage not yet passed
+	// the last stages first, the world's chunks before the rest, then the first stage not yet
+	// passed
 	private stepWords(): string {
 
 		if ( this.failed ) return t( 'front.load.failed' );
@@ -374,7 +339,7 @@ class WorldFace {
 
 	}
 
-	// the map's canvas at the tiles' cells, fitted into the map's box, with the land's outline faint on it
+	// with the land's outline faint on it
 	private drawFrame( frame: MapFrame ): void {
 
 		this.mapFrame = frame;
@@ -396,8 +361,8 @@ class WorldFace {
 
 	}
 
-	// a chunk's tile in the colours of its ground: the sea from 天水碧 into the screen's own dark with
-	// depth, the land by its kind, lit by its relief
+	// the sea goes from 天水碧 into the screen's own dark with depth, the land takes its kind's
+	// colour, lit by its relief
 	private drawTile( tile: MapTile ): void {
 
 		const frame = this.mapFrame, context = this.context;

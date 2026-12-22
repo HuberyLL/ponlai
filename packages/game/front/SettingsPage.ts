@@ -12,31 +12,13 @@ import { Calibration } from './Calibration.ts';
 
 // The settings menu: five pages of rows over the live scene, the foot's actions and its questions.
 //
-// The settings menu (docs/design/ui.md, Settings): the heading 设置 with the pages beside it (显示,
-// 画质, 操控, 键位, 游戏), one long stroke beneath them, the page's rows (SettingsRows.ts) in a column
-// at the left under a mist that clears to the right, where the island shows what a change does, and
-// at the foot 恢复默认 and 返回.
-//
-// The rows are data: the graphics options of the render pipeline's table (GraphicsOptions.ts)
-// through the app's control, by group; the player's settings (PlayerSettings.ts) by page and
-// section; the keys' actions. Their words are in the catalogue by id (`front.option.<id>.name`; a
-// choice's, `front.option.<id>.<choice>`, else the shared `front.choice.<choice>`), so a new row
-// needs its data and its words. What is the menu's own: the display mode, the preset, the detection
-// and the language.
-//
-// - A setting acts at once, the graphics' presets and the language included: a change of language
-//   (ui/i18n/i18n.ts `setLocale`) rewrites every word on the screen, the menu's own with the page
-//   and the row in hand kept.
-// - The resolution's choices are named by their size in pixels as the output stands (its height,
-//   the width the view's aspect), and only those below the output's own height are offered besides
-//   the output's size itself (native); a stored height the output no longer exceeds shows as
-//   native, which is what it renders.
+// The rows are data. Their words are in the catalogue by id (`front.option.<id>.name`; a choice's,
+// `front.option.<id>.<choice>`, else the shared `front.choice.<choice>`), so a new row needs its
+// data and its words. What is the menu's own: the display mode, the preset, the detection and the
+// language.
 // - 自定义 is shown, never chosen: it stands past the presets while the options differ from each.
-// - A question is asked over a mist with the page behind it inert (Question.ts); Esc takes its last
-//   answer.
-// - HDR's rows show on a display that reports a high dynamic range, or on a load drawn in HDR. HDR is a load setting: a change
-//   asks to reload (稍后 keeps it for the next load); the peak and the paper white take no choice on
-//   an SDR load. 亮度校准 opens the calibration over the screen, the menu hidden (Calibration.ts).
+// - HDR's rows show on a display that reports a high dynamic range, or on a load drawn in HDR; the
+//   peak and the paper white take no choice on an SDR load.
 //
 // Keys: ↑/↓ between rows and on to the foot, ←/→ the row's control, Enter takes, Q/E turn the
 // pages, Esc goes back (first out of a cell that listens or a question).
@@ -48,20 +30,17 @@ export interface SettingsContext {
 	graphics: GraphicsControl;
 	language: LanguageControl;
 	player: PlayerSettings;
-	/** the islanders' models the player may choose now (the `model` setting's ids that the
-	 * development server has a key for: Game.ts `minds`); null where the islanders do not think with
-	 * them (the stand-in, a page before any world) or the server has not said */
+	/** the models the player may choose now (the `model` setting's ids that the development
+	 * server has a key for); null where the islanders do not think with them (the stand-in, a
+	 * page before any world) or the server has not said */
 	models(): readonly string[] | null;
 	/** the model they think with now, one the player chose or, without a key for that, the game's own;
 	 * null where they think with none */
 	model(): string | null;
-	/** back to the screen the menu was opened from */
 	close(): void;
-	/** where a reload opens: the screen's own place */
 	into(): 'play' | 'title';
 }
 
-// (the keys of rows that are data are built from their ids)
 const say = ( key: string, values?: Record<string, unknown> ) => ( t as unknown as ( key: string, values?: Record<string, unknown> ) => string )( key, values );
 const nameOf = ( id: string ) => say( `front.option.${ id }.name` );
 const choiceOf = ( id: string, choice: string ) => lookup( `front.option.${ id }.${ choice }`, lookup( `front.choice.${ choice }`, choice ) );
@@ -79,10 +58,8 @@ export class SettingsPage {
 	private readonly calibration: Calibration;
 	private readonly placeScroll: () => void;
 	private page: Page = 'display';
-	// the pages whose rows have been drawn
 	private readonly drawn = new Set<Page>();
 	private isShown = false;
-	// what the resolution's names and the display mode were read from
 	private output = '';
 
 	constructor( parent: Element, context: SettingsContext ) {
@@ -129,8 +106,7 @@ export class SettingsPage {
 			this.refresh();
 
 		} );
-		// a change of language: the rows' values (on every page drawn so far) are written
-		// again (the names, headings and buttons follow by themselves: ui/dom.ts `words`)
+		// only the rows' values need writing again: the rest follows by itself (ui/dom.ts `words`)
 		onLanguage( () => {
 
 			for ( const page of this.drawn ) if ( page !== this.page ) for ( const row of this.rows[ page ] ) row.refresh();
@@ -150,16 +126,15 @@ export class SettingsPage {
 
 	}
 
-	/** Opened on its first page: every row shows its value as it stands. */
 	open(): void {
 
 		this.turnTo( 'display' );
 
 	}
 
-	/** Per frame: the window may have changed, the display mode (the browser's own key, Esc), or the
-	 * display's refresh (measured over the first frames, or another display's once the window moves:
-	 * the frame rate's choices follow it). */
+	/** Per frame: the window, the display mode (the browser's own key, Esc) or the display's
+	 * refresh may have changed (measured over the first frames, or another display's once the
+	 * window moves). */
 	update(): void {
 
 		if ( ! this.isShown ) return;
@@ -172,7 +147,7 @@ export class SettingsPage {
 
 	}
 
-	/** A key while the menu is up; true when it took it. */
+	/** True when it took the key. */
 	key( e: KeyboardEvent ): boolean {
 
 		// (a held Enter takes once)
@@ -221,8 +196,6 @@ export class SettingsPage {
 		return textButton( label, parent, onClick );
 
 	}
-
-	// ------------------------------------------------------------------ the pages' rows
 
 	private heading( page: Page, id: string ): void {
 
@@ -354,7 +327,7 @@ export class SettingsPage {
 
 	}
 
-	// HDR chosen otherwise than this load draws: the reload asked for (稍后: the next load)
+	// 稍后 leaves the choice to the next load
 	private askHdrReload(): void {
 
 		const { graphics, player } = this.context;
@@ -369,12 +342,11 @@ export class SettingsPage {
 	private addLanguage(): void {
 
 		const { language } = this.context;
-		// (a language is named in its own words, the same in every catalogue)
 		this.addStepper( 'game', 'lang', () => language.choices.map( ( c ) => ( { id: c, words: choiceOf( 'lang', c ) } ) ), () => language.choice, ( c ) => this.setLanguage( c ) );
 
 	}
 
-	// a language chosen: stored, and the interface's language at once (auto: the browser's)
+	// auto: the browser's language
 	private setLanguage( choice: string ): void {
 
 		const { language } = this.context;
@@ -407,8 +379,6 @@ export class SettingsPage {
 
 	}
 
-	// ------------------------------------------------------------------ the frame rate's choices
-
 	// auto, then each share of the display's refresh it holds at 30 fps or above, named by its rate
 	// (120, 60, 40, 30 at 120 Hz; 144, 72, 48, 36 at 144 Hz)
 	private rates(): Choice[] {
@@ -421,16 +391,14 @@ export class SettingsPage {
 
 	}
 
-	// the frame rate's choice as it shows: a stored share this display does not offer (every fourth
-	// refresh, 15 fps at 60 Hz) runs at the slowest it offers (FramePacer `setDivisor`)
+	// a stored share this display does not offer (every fourth refresh, 15 fps at 60 Hz) runs at
+	// the slowest it offers (FramePacer `setDivisor`)
 	private shownRate(): string {
 
 		const stored = this.context.graphics.record.options.frameRate, offered = this.rates();
 		return offered.some( ( c ) => c.id === stored ) ? stored : offered[ offered.length - 1 ].id;
 
 	}
-
-	// ------------------------------------------------------------------ the resolution's sizes
 
 	private sizes(): Choice[] {
 
@@ -445,7 +413,7 @@ export class SettingsPage {
 
 	}
 
-	// the resolution's height of a choice (0 for native)
+	// 0 for native
 	private rowsOf( choice: string ): number {
 
 		const option = this.context.graphics.options.find( ( o ) => o.id === 'resolution' );
@@ -453,15 +421,13 @@ export class SettingsPage {
 
 	}
 
-	// the resolution's choice as it shows: a stored height the output no longer exceeds renders natively
+	// a stored height the output no longer exceeds renders natively
 	private shownHeight(): string {
 
 		const choice = this.context.graphics.record.options.resolution, rows = this.rowsOf( choice );
 		return rows > 0 && rows >= this.context.graphics.output().height ? 'native' : choice;
 
 	}
-
-	// ------------------------------------------------------------------ what is shown
 
 	private turnTo( page: Page ): void {
 
@@ -494,8 +460,6 @@ export class SettingsPage {
 
 	}
 
-	// ------------------------------------------------------------------ the questions
-
 	private askReset(): void {
 
 		const { graphics, language, player } = this.context, { page } = this;
@@ -521,7 +485,7 @@ export class SettingsPage {
 
 	}
 
-	// a question over the page (null: none); its last answer is the one that changes nothing
+	// its last answer is the one that changes nothing
 	private ask( words: string | null, answers: ReadonlyArray<readonly [ string, () => void ]> = [] ): void {
 
 		this.question.ask( words, answers );
