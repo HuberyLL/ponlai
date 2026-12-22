@@ -181,23 +181,20 @@ page are in `packages/render/debug/DebugFlags.ts`.
 
 - `aa` selects the anti-aliasing mode (`packages/render/post/Antialiasing.ts`), over the tier's
   `aa` setting. Every tier's default is `taa`; a paused page loads `off` (the test mode). The GUI's
-  Antialiasing control reloads the page with any of TAA, FSR and Off; the game's settings menu has
+  Antialiasing control reloads the page with TAA or Off; the game's settings menu has
   no anti-aliasing option.
   - `off`: one sample, no history (the test mode).
   - `taa`: the game's TAA, AMD's FSR 3.1 upscaler specialised for this renderer (below).
-  - `fsr3`: FSR 3.1 as AMD ships it, kept for comparison with `taa`.
 
   The capture and parity tools apply the temporal tolerances through their own `--aa` option, so a
   set of captures under a temporal mode passes `--aa taa`.
-- `aa=taa` and `aa=fsr3` run AMD's FSR 3.1 upscaler (the TSL port in `packages/render/post/fsr3/`,
+- `aa=taa` runs AMD's FSR 3.1 upscaler (the TSL port in `packages/render/post/fsr3/`,
   integrated by `Fsr3Upscaler.ts`) at the position in the frame that AMD specifies: one sample,
   jittered with FSR's own sequence, with motion vectors. FSR takes the composite's HDR image at the
   render resolution, and the bloom and the colour grade run on its output at the canvas resolution.
-  - Under `aa=taa` FSR skips or shares work the stock upscaler does: the sky passed through, RCAS
+  - It skips or shares work the stock upscaler does: the sky passed through, RCAS
     moved into the post chain's first pass, and the reactivity pass's neighbourhoods shared per
-    workgroup (`fsr3/Specialised.ts`). Under `aa=fsr3` it runs as AMD ships it.
-    `flags=fsrSpecSky:false`, `fsrSpecRcas:false` and `fsrSpecTile:false` turn one specialisation
-    off (read at load).
+    workgroup (`fsr3/Specialised.ts`).
   - Once it has converged, a paused page shows FSR's rest image (`tier.taa.restSequence` frames
     from a reset, then held: `TemporalRest.ts`). Anything that changes the scene raises a scene
     event (`SceneEvents.ts`), which restarts the rest image and may cut the history. See the
@@ -210,7 +207,7 @@ page are in `packages/render/debug/DebugFlags.ts`.
     `flags=fsrJitterSign:-1` and `fsrMotionScale:<k>` scale the jitter and the motion vectors that
     FSR is given (live). In the checks of these conventions, FSR's image against the ground truth
     is best at 1.
-- `fsrDebug` (debug builds, under `aa=taa` and `aa=fsr3`) draws FSR's debug view over its output, a
+- `fsrDebug` (debug builds, under `aa=taa`) draws FSR's debug view over its output, a
   3x3 grid: dilated motion, protected areas, dilated depth; disocclusion, shading change, detail
   protection takedown. It is drawn through the post-processing chain, so it is colour graded.
 - `aa=gt` (debug builds only; refused with a warning otherwise) renders the ground truth that the
@@ -640,15 +637,12 @@ left and right arrows step a frame. While the page is paused, the motion stays a
   light:
   - `tier.water.mirrorScale=<k>` sets its images' linear size against the render's (0.5 by
     default; it also changes on a running page, through the graphics menu's reflections).
-  - `tier.water.mirrorContent=all|land|sky` sets what it draws: the whole scene above the sea
-    (ultra and high), all but the plants (medium), or nothing, the water reflecting the sky's
-    panorama alone (low). It also changes on a running page, through the same option.
+  - `tier.water.mirrorContent=scene|sky` sets what it draws: the scene above the sea but its
+    plants, or nothing, the water reflecting the sky's panorama alone (low). It also changes on a
+    running page, through the same option.
   - `flags=seaMirror:false` skips its passes, at load or at run time, and the water then reflects
     the sky's panorama alone, as under `sky`. So `--toggle "s.flags.seaMirror = on"` times its
     passes.
-  - `flags=mirrorPrepass:false` draws its plants without their depth prepass, each alpha-tested
-    and shaded where it is not yet hidden, at load or at run time, so
-    `--toggle "s.flags.mirrorPrepass = on"` times the prepass.
 - The screen-space ambient occlusion (`packages/render/post/GTAO.ts`) is built on every tier, with
   the opaque scene's depth prepass (`packages/render/post/OpaquePrepass.ts`); the tier's `ao`
   setting chooses whether it runs, on a running page too (off in the low tier only).
@@ -700,12 +694,9 @@ left and right arrows step a frame. While the page is paused, the motion stays a
 - The materials' ambient diffuse from the volume (`packages/render/lighting/AmbientSample.ts`, on
   unless set off, read at load):
   - `flags=ambientVolume:0` (or `false`) builds every lit material on the environment's irradiance
-    and the whole ground bounce, with the shaders as they were before the volume. It is the A/B of
+    with the shaders as they were before the volume. It is the A/B of
     the volume, and the byte check against those shaders. The flag cannot switch at run time,
     because the materials' pipelines differ.
-  - `flags=groundBounceLand` keeps the ground bounce's land term alongside the volume
-    (`packages/render/lighting/GroundBounce.ts`). By default, the volume carries the land's bounce,
-    and the ground bounce carries only the sea's.
   - `flags=canopyShadow` keeps the bamboo canopy's own shadowing of the sky light alongside the
     volume: the island's and the meadow's baked sky visibility, and the culms'. By default the
     volume carries it, since its probes see the groves. The chunks bake it, so with the flag they
@@ -714,7 +705,7 @@ left and right arrows step a frame. While the page is paused, the motion stays a
     irradiance and leaves the rest unchanged. Separate the names with `/`; `all` names every one.
     The kinds are `terrain`, `stones`, `meadow`, `culms`, `leaves`, `figures`, or else a material's
     name such as `yunpeng` or `fish`. It is only for timing each receiver's read of the volume: the
-    chunks' bakes and the ground bounce's land term stay those of the volume path, so a receiver
+    chunks' bakes stay those of the volume path, so a receiver
     sent back looks like neither path. `flags=ambientVolume:0` gives the old path.
 
 ## Wind and haze
@@ -742,7 +733,7 @@ left and right arrows step a frame. While the page is paused, the motion stays a
   folder and in `__PONLAI__.pipeline.air.settings`, read every frame. A change of the slices, the
   jitter or the rest's length also restarts the shadow's rest accumulation.
   - Its `debug: 1` shows the key light's visibility in the froxel at each pixel's depth (a grey card
-    in that light: mid grey where lit, black where shadowed). That is the shadow the light shafts
+    in that light: mid grey where lit, black where shadowed). That is the shadow the haze's shafts
     are cut from.
   - Its `readings( height, from?, to? )` gives the medium's numbers without a capture: green's
     extinction at a height, each band's sigma, a horizontal view's RGB transmittance over 1 and
@@ -926,9 +917,9 @@ the two equal).
 | `dayFog` | named (its value unread) | off | render | the day's fog layer under a clear or fair sky |
 | `seaFog` | named (its value unread) | off | render | the deep sea fog |
 | `quality` | `low`, `medium`, `high`, `ultra` | ultra | render | the quality tier, the settings menu's preset |
-| `aa` | `taa`, `fsr3`, `off`, `gt` | the tier's (taa); off in the test mode | render | the anti-aliasing mode (`gt` on debug pages only) |
+| `aa` | `taa`, `off`, `gt` | the tier's (taa); off in the test mode | render | the anti-aliasing mode (`gt` on debug pages only) |
 | `hdr` | `on`, `off` | off; the player's display setting on an HDR display | render | `on`: an HDR canvas, the highlights past SDR white (post/HdrOutput.ts) |
-| `fsrDebug` | named (its value unread) | off | render | FSR 3's debug view over its output, under `aa=taa` and `aa=fsr3` (debug pages only) |
+| `fsrDebug` | named (its value unread) | off | render | FSR 3's debug view over its output, under `aa=taa` (debug pages only) |
 | `post` | a comma list of `legacy`, `inline-composite`, `three-fsr`, `store-scene` | none | render | the frame graph without the first performance round's changes |
 | `gpuTimer` | `off` | on | render | `off`: the dynamic resolution without its timestamp queries |
 | `drsStore` | `on`, `off` | on, off in an automated browser | render | whether the dynamic resolution starts from the scale it last held |

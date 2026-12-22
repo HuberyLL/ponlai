@@ -16,18 +16,17 @@ import * as H from './Host.ts';
 import * as R from './Resources.ts';
 import { fsr3MipBiasScale } from './MipBias.ts';
 import { preExposure } from '../PreExposure.ts';
-import { skyPassThrough, tiledReactivity, type Fsr3Specialisation } from './Specialised.ts';
 import type { N } from './Core.ts';
 import { FsrRcasF } from './Fsr1Rcas.ts';
 
 // The app's FSR 3.1 upscaler, on the TSL port of AMD's FidelityFX FSR 3.1.5 in this folder.
 //
-// The app's FSR 3.1 upscaler (Antialiasing.ts: aa=taa, the game's TAA, specialised to this
-// renderer; aa=fsr3, as AMD ships it), on the TSL port of AMD's FidelityFX FSR 3.1.5 in this folder (Host.ts: the host's maths and frame plan; Bindings.ts: the resources and
-// constants; Passes.ts: the kernels). It stands where AMD's integration guide puts it: after the
-// scene and its composite of haze and shafts (`hdr`, scene radiance at the render's size, FSR's
-// HDR input), before the blooms, the depth of field, the look's glow and the grade, which run on its
-// output at the canvas's size (Pipeline.ts).
+// The app's FSR 3.1 upscaler (Antialiasing.ts: aa=taa, the game's TAA), on the TSL port of AMD's
+// FidelityFX FSR 3.1.5 in this folder (Host.ts: the host's maths and frame plan; Bindings.ts: the
+// resources and constants; Passes.ts: the kernels), specialised to this renderer (Specialised.ts).
+// It stands where AMD's integration guide puts it: after the scene and its composite of the haze
+// (`hdr`, scene radiance at the render's size, FSR's HDR input), before the blooms, the depth of
+// field, the look's glow and the grade, which run on its output at the canvas's size (Pipeline.ts).
 //
 // Inputs, as FSR takes them:
 // - colour: `hdr`, with the HDR flag; exposure: the factor the display chain applies to it,
@@ -53,7 +52,8 @@ import { FsrRcasF } from './Fsr1Rcas.ts';
 // - jitter: Jitter.ts runs FSR's sequence, FSR's `jitterOffset` = -px;
 // - frameTimeDelta (ms): the scene clock's step while it runs, the pacer's nominal interval while
 //   paused (it only drives the luma adaptation of the frame info), never the wall clock;
-// - viewSpaceToMetersFactor 1; sharpening on (RCAS, `sharpness` of the tier's `taa` settings).
+// - viewSpaceToMetersFactor 1; the sharpening (RCAS, `sharpness` of the tier's `taa` settings)
+//   runs in the post chain (`sharpened`), so FSR is told it is off.
 //
 // FSR's internal resources (accumulation, luma history, locks, the SPD mips, the dilated buffers,
 // the reconstructed depth buffer, the frame info) are owned here as upstream's context owns them,
@@ -65,13 +65,13 @@ import { FsrRcasF } from './Fsr1Rcas.ts';
 //
 // The graph sees the boundary: one compute pass per kernel in upstream's order (the clears, prepare
 // inputs, the luma pyramid and its tail, the shading-change pyramid, shading change, prepare
-// reactivity, luma instability, accumulate with sharpening, RCAS, and with `?fsrDebug` the debug
-// view), each declaring the graph resources its kernel binds as reads, `neverCull` where it writes
-// nothing the graph knows; RCAS writes FSR's output (an imported canvas-size rgba16float texture)
-// through `storage`. Each pass dispatches the plan's job for its kernel with upstream's live
-// workgroup counts (`renderer.compute( kernel, [ x, y, 1 ] )`) and lists every kernel it may
-// dispatch for the warm-up. The shading-change pyramid's tail is not dispatched: it stores only
-// levels above 5, which nothing reads (Passes.ts). Every pass runs only while `dispatching`.
+// reactivity, luma instability, accumulate, and with `?fsrDebug` the debug view), each declaring
+// the graph resources its kernel binds as reads, `neverCull` where it writes nothing the graph
+// knows; accumulate writes FSR's output (an imported canvas-size rgba16float texture) through
+// `storage`. Each pass dispatches the plan's job for its kernel with upstream's live workgroup
+// counts (`renderer.compute( kernel, [ x, y, 1 ] )`) and lists every kernel it may dispatch for the
+// warm-up. The shading-change pyramid's tail is not dispatched: it stores only levels above 5,
+// which nothing reads (Passes.ts). Every pass runs only while `dispatching`.
 //
 // Reset (FSR's `reset`): a cut (`onTaaCut`: every scene event that cuts, the camera's jumps), a
 // canvas resize, and the rest's start; never a render-scale step, which FSR follows itself from
@@ -93,11 +93,6 @@ import { FsrRcasF } from './Fsr1Rcas.ts';
 // against the opaque copy, its mask taken with the reactive input by the larger value. The mip bias
 // (MipBias.ts) follows the live render and canvas widths every frame. The sea's glints' reactive
 // weight follows the settings' `glintReactive` (Motion.ts `setGlintReactive`).
-//
-// The specialised build (aa=taa; Specialised.ts lists each part and its debug flag) swaps in the
-// kernels' specialisations and, with the sharpening moved (`postSharpening`), the ACCUMULATE
-// permutation, which writes FSR's output itself, in place of ACCUMULATE_SHARPEN and the RCAS pass:
-// the post chain's sharp pass then calls `sharpened`.
 
 const CANVAS: SizeClass = { of: 'canvas' };
 const RENDER: SizeClass = { of: 'render' };
@@ -117,9 +112,6 @@ export interface Fsr3GraphInputs {
 
 export interface Fsr3Options {
 	settings: TemporalSettings;
-	// whether FSR runs specialised to this renderer (Specialised.ts: aa=taa, the game's TAA), or as
-	// AMD ships it (aa=fsr3)
-	specialised: boolean;
 	// the display chain's exposure of `hdr` (2^EV from Pipeline's exposure state): builds a new
 	// texture read at each call, as every accessor must (Bindings.ts)
 	exposure: () => THREE.Node<'float'>;
@@ -186,8 +178,8 @@ export class Fsr3Upscaler {
 	readonly settings: TemporalSettings;
 	/** The rest convergence. */
 	readonly rest = new TemporalRest();
-	/** FSR's output (RCAS, at the canvas's size, scene radiance) and the rest's held copy of the last
-	 * running frame's. */
+	/** FSR's output (unsharpened, at the canvas's size, scene radiance) and the rest's held copy of
+	 * the last running frame's. */
 	readonly output: THREE.StorageTexture;
 	readonly held: THREE.StorageTexture;
 	/** Whether FSR dispatches this frame (not while the rest holds its image). */
@@ -224,9 +216,6 @@ export class Fsr3Upscaler {
 	// the clear kernels any frame may schedule (the first execution's list holds every one)
 	private readonly clearJobs: H.Fsr3ClearJob[];
 	private readonly frameStep = { step: 0, interval: 1000 / 60 };
-	/** Whether RCAS runs in the post chain's first pass on FSR's output (`sharpened`) rather than as
-	 * FSR's own pass (Specialised.ts, Sharpening). */
-	readonly postSharpening: boolean;
 
 	constructor( renderer: THREE.WebGPURenderer, graph: FrameGraph<unknown>, inputs: Fsr3GraphInputs, options: Fsr3Options ) {
 
@@ -297,21 +286,15 @@ export class Fsr3Upscaler {
 			flags: this.flags, textures: this.textures,
 			buffers: { reconstructedPrevNearestDepth: this.reconstructedDepth, frameInfo: this.frameInfo },
 		} );
-		// this renderer's specialisations (Specialised.ts), each off by its debug flag
-		const spec = options.specialised;
-		const on = ( name: string ) => spec && debugFlags[ `fsrSpec${ name }` ] !== false;
-		const specialisation: Fsr3Specialisation = {};
-		if ( on( 'Sky' ) ) specialisation.accumulate = skyPassThrough( ( uv ) => texture( g.texture( inputs.hdr ), uv ).level( float( 0 ) ) );
-		if ( on( 'Tile' ) ) specialisation.reactivityNeighbourhood = tiledReactivity;
-		this.postSharpening = on( 'Rcas' );
+		const sampleColor = ( at: N ) => texture( g.texture( inputs.hdr ), at ).level( float( 0 ) );
 		this.bindings = new Fsr3Bindings( { ...description(), inputs: fsrInputs } );
-		this.kernels = createPassKernels( this.bindings, this.maxSize, this.maxSize, false, specialisation );
+		this.kernels = createPassKernels( this.bindings, this.maxSize, this.maxSize, sampleColor );
 		if ( autoReactive ) {
 
 			const tScene = texture( g.texture( inputs.sceneColor ) ), tOpaque = texture( g.texture( inputs.opaqueColor ) );
 			// (in scene units: its threshold and tone map are absolute, PreExposure.ts)
 			const bindings = new Fsr3Bindings( { ...description(), inputs: { ...fsrInputs, LoadInputColor: ( p ) => load( tScene, p ).rgb.mul( preExposure.inverse ), LoadOpaqueOnly: ( p ) => load( tOpaque, p ).rgb.mul( preExposure.inverse ) } } );
-			( this as unknown as { generator: Fsr3Upscaler[ 'generator' ] } ).generator = { bindings, kernel: createPassKernels( bindings, this.maxSize, this.maxSize ).pass( H.FFX_FSR3UPSCALER_PASS_GENERATE_REACTIVE ) };
+			( this as unknown as { generator: Fsr3Upscaler[ 'generator' ] } ).generator = { bindings, kernel: createPassKernels( bindings, this.maxSize, this.maxSize, sampleColor ).pass( H.FFX_FSR3UPSCALER_PASS_GENERATE_REACTIVE ) };
 
 		}
 		// every clear a frame may schedule: a first execution schedules them all
@@ -336,8 +319,8 @@ export class Fsr3Upscaler {
 	}
 
 	/** FSR's output at the canvas pixel being drawn, sharpened by FSR 3's RCAS (its denoise on, on
-	 * exposed colour, as FSR's own pass runs it), for the post chain's first pass under
-	 * `postSharpening`. Its loads follow the held copy as `source`'s do. */
+	 * exposed colour, as FSR's own pass runs it), for the post chain's first pass. Its loads follow
+	 * the held copy as `source`'s do. */
 	sharpened(): N {
 
 		const b = this.bindings;
@@ -453,21 +436,13 @@ export class Fsr3Upscaler {
 
 		} );
 		pass( 'fsr3LumaInstability', H.FFX_FSR3UPSCALER_PASS_LUMA_INSTABILITY, RENDER, () => {} );
-		// (with the sharpening in the post chain the accumulation writes FSR's output itself, and FSR's
-		// RCAS pass goes)
-		const post = this.postSharpening;
-		pass( 'fsr3Accumulate', post ? H.FFX_FSR3UPSCALER_PASS_ACCUMULATE : H.FFX_FSR3UPSCALER_PASS_ACCUMULATE_SHARPEN, CANVAS, ( b ) => {
+		// (the sharpening is the post chain's: the accumulation writes FSR's output itself)
+		pass( 'fsr3Accumulate', H.FFX_FSR3UPSCALER_PASS_ACCUMULATE, CANVAS, ( b ) => {
 
 			b.read( inputs.hdr );
 			b.readOptional( inputs.velocity );
 			readUnderWater( b );
-			if ( post ) output = b.storage( output );
-
-		} );
-		if ( ! post ) g.addPass( 'fsr3Rcas', 'compute', ( b ) => {
-
 			output = b.storage( output );
-			return { label: 'FSR 3', size: CANVAS, when, whenLabel: 'fsr3 dispatching', compute: [ k.pass( H.FFX_FSR3UPSCALER_PASS_RCAS ) ], run: () => dispatch( H.FFX_FSR3UPSCALER_PASS_RCAS ) };
 
 		} );
 		if ( this.options.debugView ) g.addPass( 'fsr3DebugView', 'compute', ( b ) => {
@@ -637,7 +612,7 @@ export class Fsr3Upscaler {
 			jitterOffset: { x: - js * jitter.px.x, y: - js * jitter.px.y },
 			motionVectorScale: { x: - 0.5 * ms * render.width, y: 0.5 * ms * render.height },
 			renderSize: { ...render }, upscaleSize: { ...upscale },
-			enableSharpening: ! this.postSharpening, sharpness: scaledSharpness( this.settings.sharpness ),
+			enableSharpening: false, sharpness: scaledSharpness( this.settings.sharpness ),
 			frameTimeDelta: step.step > 0 ? step.step * 1000 : step.interval,
 			preExposure: preExposure.scale.value, reset: false, cameraNear: 1, cameraFar: 60000, cameraFovAngleVertical: Math.PI / 4,
 			viewSpaceToMetersFactor: 1,
@@ -672,7 +647,7 @@ export class Fsr3Upscaler {
 
 		const c = this.plan?.constants;
 		return {
-			mode: this.options.specialised ? 'taa' : 'fsr3',
+			mode: 'taa',
 			converged: this.rest.converged,
 			restFrames: this.rest.frames,
 			restTarget: this.rest.target,

@@ -80,12 +80,10 @@ export function setDetailDistance( share: number ): void {
 
 }
 
-/** `switchScale` for `camera` at the detail distance: its `userData.switchScale` where it sets one
- * (the sea's mirror camera, ocean/SeaMirror.ts: its images' pixels per radian, so its plants switch
- * where their stems are LEVEL_SWITCH.pixels of its own pixels wide), else its projection's. */
+/** `switchScale` for `camera` at the detail distance. */
 export function viewSwitchScale( camera: THREE.Camera ): number {
 
-	return ( ( camera.userData.switchScale as number | undefined ) ?? switchScale( camera.projectionMatrix.elements[ 5 ] ) ) * detail;
+	return switchScale( camera.projectionMatrix.elements[ 5 ] ) * detail;
 
 }
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { startScene, neutralFields, neutralBounceGround, neutralSeaLattice, OPEN_SEA_SHORE } from './render/index.ts';
+import { startScene, neutralFields, neutralSeaLattice, OPEN_SEA_SHORE } from './render/index.ts';
 import { browserHost } from './render/browser.ts';
 import { NEUTRAL_LOOK } from './render/setup.ts';
 import { ISLAND_LOOK as PONLAI_LOOK } from './looks/ponlai/IslandLook.ts';
@@ -29,10 +29,10 @@ export async function startProject() {
 
       const floor = shared.waterLevel.value - 3;
       fields = neutralFields( { half: 64, shore: OPEN_SEA_SHORE, floor, xform: shared.shoreXform.value } );
-      return { fields: fields.fields, shoreData: fields.shoreData, bounceGround: neutralBounceGround( { ground: floor, albedo: [ 0.3, 0.3, 0.3 ] } ) };
+      return { fields: fields.fields, shoreData: fields.shoreData };
 
     },
-    afterBounce( { render, shared } ) {
+    afterGround( { render, shared } ) {
 
       rock.position.y = shared.waterLevel.value - 1;
       render.scene.add( world );

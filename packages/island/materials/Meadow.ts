@@ -35,8 +35,7 @@ export const SWARD_HEIGHT = 0.45;
 
 // Linear albedo of the lawn as a whole, a deep green (red about 0.57 of green): the blades' mean (Grass.ts BLADE_COLOUR)
 // over LAWN_GAIN. The tone's parameter (`groundGains.lawnGain`) lightens or darkens the blades (Grass.ts)
-// and the turf together. The land's bounce reads it (BounceGround.ts), and the ambient light's
-// bake holds a copy (AmbientProbes.ts LAWN_TOP).
+// and the turf together. The ambient light's bake holds a copy (AmbientProbes.ts LAWN_TOP).
 const LAWN = new THREE.Color( 0.0560, 0.0978, 0.0109 );
 /** The lawn's colour (linear albedo), before its tone. */
 export const LAWN_COLOUR = LAWN.toArray() as [ number, number, number ];
@@ -47,9 +46,8 @@ export const LAWN_GAIN = 0.926;
 /** The parameters on the island's ground albedos, one uniform each, read by every material that uses
  * it. */
 export const groundGains = {
-	// the meadow's albedo against its lawn colour (LAWN): the blades', the turf's under them and the
-	// ground bounce's over the plateau (BounceGround.ts); 1 the lawn as LAWN gives it. LAWN_GAIN: the
-	// blades' albedo on load (Grass.ts)
+	// the meadow's albedo against its lawn colour (LAWN): the blades' and the turf's under
+	// them; 1 the lawn as LAWN gives it. LAWN_GAIN: the blades' albedo on load (Grass.ts)
 	lawnGain: uniform( LAWN_GAIN ),
 	// the cliff's albedo above the water against its stone (TerrainMaterial.ts `rock`); 1 the stone as
 	// it is. 1.6: the stone at about twice the meadow's albedo (about 0.18); under the water it keeps

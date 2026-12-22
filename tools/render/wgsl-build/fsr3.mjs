@@ -2,10 +2,8 @@
 // from the page's own Fsr3Upscaler (its resources, inputs, flags and clear jobs), in the order a
 // frame dispatches them: the reactive-mask generator, the clears, the passes with the SPD tails
 // after their pyramids. Beside what a frame dispatches it builds the generator (on as if
-// `autoReactive` were), ACCUMULATE without sharpening, the shading-change pyramid's tail
-// and the debug view (and under aa=taa RCAS: Specialised.ts). The Lanczos LUT permutation is left
-// out: the page never builds it. The
-// settings are the page's tier's, `tier.` options included (`--q`).
+// `autoReactive` were), the shading-change pyramid's tail and the debug view. The Lanczos LUT
+// permutation is left out: the page never builds it. The settings are the page's tier's, `tier.` options included (`--q`).
 //
 // The frame graph is a stand-in that hands each input its texture in Pipeline.ts's format, with
 // the graph's linear filter. The exposure is the page's builder (Pipeline.ts `exposureRead`): a new
@@ -21,7 +19,6 @@ import * as R from '../../../packages/render/post/fsr3/Resources.ts';
 import { preExposure } from '../../../packages/render/post/PreExposure.ts';
 import { loadTier } from '../../../packages/render/Quality.ts';
 import { GRAPHICS } from '../../../app/Graphics.ts';
-import { FSR3_SPECIALISED } from '../../../packages/render/post/Antialiasing.ts';
 
 // a graph resource as Pipeline.ts declares it
 function input( name, format, type ) {
@@ -49,10 +46,9 @@ export default function ( { renderer } ) {
 	};
 	const exposureState = input( 'exposureState', THREE.RGBAFormat, THREE.FloatType );
 	const exposure = () => exp2( textureLoad( texture( graph.texture( exposureState ) ), ivec2( 0 ) ).x ).mul( preExposure.inverse );
-	// (the page's tier with its `tier.` options; `--q aa=taa` builds the specialised kernels, the
-	// game's TAA, Specialised.ts, and `--q aa=fsr3` the stock ones)
+	// (the page's tier with its `tier.` options)
 	const settings = { ...GRAPHICS.profile( loadTier() ).taa, autoReactive: true };
-	const fsr = new Fsr3Upscaler( renderer, graph, inputs, { settings, specialised: FSR3_SPECIALISED, exposure, debugView: true } );
+	const fsr = new Fsr3Upscaler( renderer, graph, inputs, { settings, exposure, debugView: true } );
 
 	// (the upscaler's private kernels, generator and clear jobs)
 	const k = fsr.kernels;
@@ -71,7 +67,7 @@ export default function ( { renderer } ) {
 	for ( const id of [ H.FFX_FSR3UPSCALER_PASS_PREPARE_INPUTS, H.FFX_FSR3UPSCALER_PASS_LUMA_PYRAMID, 'luma-pyramid-tail',
 		H.FFX_FSR3UPSCALER_PASS_SHADING_CHANGE_PYRAMID, 'shading-change-pyramid-tail', H.FFX_FSR3UPSCALER_PASS_SHADING_CHANGE,
 		H.FFX_FSR3UPSCALER_PASS_PREPARE_REACTIVITY, H.FFX_FSR3UPSCALER_PASS_LUMA_INSTABILITY, H.FFX_FSR3UPSCALER_PASS_ACCUMULATE,
-		H.FFX_FSR3UPSCALER_PASS_ACCUMULATE_SHARPEN, H.FFX_FSR3UPSCALER_PASS_RCAS, H.FFX_FSR3UPSCALER_PASS_DEBUG_VIEW ] ) {
+		H.FFX_FSR3UPSCALER_PASS_DEBUG_VIEW ] ) {
 
 		if ( id === 'luma-pyramid-tail' ) shaders.push( [ id, k.lumaPyramidTail() ] );
 		else if ( id === 'shading-change-pyramid-tail' ) shaders.push( [ id, k.shadingChangePyramidTail() ] );

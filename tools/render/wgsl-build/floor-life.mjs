@@ -9,7 +9,7 @@
 // environment); the waves attached over the island's spectrum with 1x1 fields, shelter and the
 // sea's detail (the water's motion under the waves reads them); the clock's uniforms at rest and
 // one instance of zeros. The counts are each material's own plus the volume's, not the page's
-// shadow maps, environment or ground bounce.
+// shadow maps or environment.
 
 import * as THREE from 'three/webgpu';
 import { float, texture, uniform } from 'three/tsl';

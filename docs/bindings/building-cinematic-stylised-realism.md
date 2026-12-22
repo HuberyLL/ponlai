@@ -49,27 +49,26 @@ Contents:
 - Light the material as every other surface is lit. The modules named here are in
   `packages/render/lighting/`, `packages/render/ocean/` and `packages/render/post/`; each header
   comment says more.
-  1. Build the material on `GroundBounceLightingModel`, or read its uniforms (`AmbientGrade.ts`).
+  1. Build the material on `SurfaceLightingModel`, or read its uniforms (`AmbientGrade.ts`).
   2. Take the ambient diffuse light through the lighting model's `ambient` (`AmbientSample.ts`),
      never from the environment's irradiance alone. `flags=ambientVolume:0` builds the lit
      materials without it.
-  3. Add the sunlight that the ground bounces up inside the lighting model, with `addGroundBounce`
-     or `groundBounceLight` (`GroundBounce.ts`), never with a bounce of the material's own.
-  4. A material with its own lit shading model adds `shadeLocalLights` (`LocalLights.ts`) and takes
-     its key light's cosine from `GroundBounceLightingModel`'s `shadeDirection` (`KeyLift.ts`). A
+     It carries the light that the ground bounces up (`AmbientRelight.ts`): never add a bounce of
+     the material's own.
+  3. A material with its own lit shading model adds `shadeLocalLights` (`LocalLights.ts`) and takes
+     its key light's cosine from `SurfaceLightingModel`'s `shadeDirection` (`KeyLift.ts`). A
      new light source is a kind of local light registered on the render pipeline's `localLights`
      (`add`), never a three.js light.
-  5. Write the metering illuminance beside the colour with `writeMeter` (`MeterLight.ts`), and draw
+  4. Write the metering illuminance beside the colour with `writeMeter` (`MeterLight.ts`), and draw
      only in passes with multiple render targets (MRT).
-  6. A material under water is lit with `Underwater.ts`, as the terrain is.
-  7. In the temporal modes (temporal anti-aliasing and upsampling), write the velocity beside the
+  5. A material under water is lit with `Underwater.ts`, as the terrain is.
+  6. In the temporal modes (temporal anti-aliasing and upsampling), write the velocity beside the
      colour (`Motion.ts`). A material with a fragmentNode writes both outputs. A material whose
      positionNode animates supplies `positionPrevious` and sets `userData.previousPosition`.
 - A mesh under the sea needs no registration: it is drawn in the opaque pass, and the water shows
   everything under it by one rule (`Water.ts`, refraction).
 - A mesh above the sea needs no registration either: the sea's mirror draws every opaque mesh of
-  the scene whose box reaches above the sea (`packages/render/ocean/SeaMirror.ts`). A plant kind
-  says whether it is mirrored (`mirrored` in its registration); the grass is not.
+  the scene whose box reaches above the sea, but the plants (`packages/render/ocean/SeaMirror.ts`).
 - Neutral, known lighting: the test scenes' page renders with the render pipeline's neutral look.
   The scene `ball` holds an 18 % grey card, a white card, a row of albedos from 0.03 to 0.8 and a
   row of roughness values; `empty` is level grey ground under the sky

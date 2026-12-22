@@ -25,26 +25,14 @@ import type { Fsr3Bindings } from './Bindings.ts';
 // Differences from upstream: none in the maths. The disocclusion loop's early exit
 // (`&& bPotentialDisocclusion`) wraps each unrolled step in that condition; the thin-feature
 // test's bit masks are build-time constants and its pattern a uint variable. The 3 x 3
-// neighbourhoods of the reactive mask and the exposed luma are read through a `Neighbourhood`,
-// by default the clamped loads upstream makes (a specialised build reads them from workgroup
-// memory: Specialised.ts).
+// neighbourhoods of the reactive mask and the exposed luma, a clamped load per tap upstream, are read
+// from workgroup memory (Specialised.ts `tiledReactivity`).
 
 /** The two 3 x 3 neighbourhoods the pass reads, at an offset from the pixel: the reactive mask and
  * the exposed current luma, each at the offset clamped to the render size (`ClampLoad`). */
 export interface Neighbourhood {
 	reactive( dx: number, dy: number ): N;
 	luma( dx: number, dy: number ): N;
-}
-
-/** Upstream's neighbourhood: a clamped load per tap. */
-export function loadedNeighbourhood( b: Fsr3Bindings, iPxPos: N ): Neighbourhood {
-
-	const at = ( dx: number, dy: number ) => ClampLoad( iPxPos, ivec2( dx, dy ), ivec2( b.RenderSize() ) );
-	return {
-		reactive: ( dx, dy ) => b.LoadReactiveMask( at( dx, dy ) ),
-		luma: ( dx, dy ) => b.LoadCurrentLuma( at( dx, dy ) ).mul( b.Exposure() ),
-	};
-
 }
 
 export function ComputeDisocclusions( b: Fsr3Bindings, fUv: N, fMotionVectorIn: N, fCurrentDepthViewSpace: N ): N {
@@ -297,7 +285,7 @@ export function ComputeShadingChange( b: Fsr3Bindings, fUv: N ): N {
 
 }
 
-export function PrepareReactivity( b: Fsr3Bindings, iPxPos: N, around: Neighbourhood = loadedNeighbourhood( b, iPxPos ) ): void {
+export function PrepareReactivity( b: Fsr3Bindings, iPxPos: N, around: Neighbourhood ): void {
 
 	const fUv = vec2( iPxPos ).add( 0.5 ).div( vec2( b.RenderSize() ) ).toVar( 'fUv' );
 	const fMotionVector = b.LoadDilatedMotionVector( iPxPos ).toVar( 'fMotionVector' );

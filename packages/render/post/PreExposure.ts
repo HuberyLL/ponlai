@@ -85,7 +85,7 @@ type V3 = THREE.Node<'vec3'>;
 // - Without the settled signal's inputs (production builds) no frame counts as quiet: P follows the
 //   readings as above and `pending` stays true, which nothing reads there.
 // - Readers that work in scene units divide it out (`inverse`): the water's reads of the opaque
-//   image (Water.ts), the composite (Pipeline.ts: the haze, the shafts and the rods' colour work in
+//   image (Water.ts), the composite (Pipeline.ts: the haze and the rods' colour work in
 //   scene units, its output is scaled again), FSR 3's reactive generator (Fsr3Upscaler.ts), the
 //   haze's light volume (VolumetricHaze.ts `fogOver`), and the clouds' view, by the scale it was
 //   written at (Clouds.ts `sampleView`: the clouds update before `beginFrame`, so a frame whose P

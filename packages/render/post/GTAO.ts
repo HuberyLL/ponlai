@@ -76,7 +76,7 @@ type V4 = THREE.Node<'vec4'>;
 //
 // It applies to the ambient light only: the materials that take it multiply it into
 // their lighting model's ambient occlusion (lighting/AmbientGrade.ts `useAmbientGrade`), so it
-// shades the sky's light, the ground's bounce and, through three's specular occlusion, the sky's
+// shades the ambient light and, through three's specular occlusion, the sky's
 // reflection, and the ambient grade's `aoStrength` scales it with the rest; the sun's direct light
 // is never touched, and nothing darkens the image after the fact. The receivers mark themselves
 // (`receiveScreenAO`): the sea floor, the bamboo's culms and leaves, the yunpeng and the meadow's

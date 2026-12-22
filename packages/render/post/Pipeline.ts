@@ -10,7 +10,7 @@ import {
 } from 'three/tsl';
 import { VolumetricHaze } from '../weather/VolumetricHaze.ts';
 import type { HazeFrame } from '../weather/HazeInputs.ts';
-import { LightShafts } from './LightShafts.ts';
+import { Flare } from './Flare.ts';
 import { FSR } from './FSR.ts';
 import type { PhysicalBloom } from './PhysicalBloom.ts';
 import type { Metering } from './Metering.ts';
@@ -77,7 +77,7 @@ import { LensEffects } from './LensEffects.ts';
 //   haze (weather/VolumetricHaze.ts): its froxel grid's shadow kernel (skipped while a rest holds it)
 //   and its light kernel, which integrates each column into the light volume
 //   sky constants: the clouds' mean transmittance over the sun's and the moon's discs, which the
-//   flare's visibility reads (Sky.ts discCloudTransmittance, LightShafts.ts `occlusion`), evaluated
+//   flare's visibility reads (Sky.ts discCloudTransmittance, Flare.ts `occlusion`), evaluated
 //   once into a texel ahead of the scene
 //   the scene's extra passes (`ExtraPass`, the constructor's list): passes the pipeline does not
 //   know, declared here in the list's order, ahead of the scene passes that draw what they
@@ -92,13 +92,11 @@ import { LensEffects } from './LensEffects.ts';
 //   swimmer shadows (lighting/SwimmerShadows.ts): the swimmers that cast, drawn along the refracted
 //   sun over the water the camera sees into a target of its own outside the graph's resources,
 //   resolved with its mip chain, which the same materials read (none drawn while nothing casts)
-//   light shafts: the open sky near the sun, the rays marched toward it (half resolution, while the
-//   sun faces the view): the crepuscular rays through the clouds' gaps until the haze reaches them
 //   constants: what the post passes take that is the same for every pixel (the flare's visibility,
 //   the sun's or the moon's while it is the key: depth taps over its disk times the sky constants'
 //   cloud transmittance over it; the rods' colour's retinal scale, Purkinje.ts `purkinjeScale`),
 //   evaluated once into a texel
-//   composite (haze, rain veil, shafts, the rods' colour by night: Purkinje.ts)
+//   composite (haze, rain veil, the rods' colour by night: Purkinje.ts)
 //   ── hdr, once
 //   metering: the histograms of hdr's luminance and of meterLight (Metering.ts: one compute pass at
 //   a fixed 32 x 16 tiles, its buffer cleared by a small pass before the composite), before the
@@ -112,7 +110,7 @@ import { LensEffects } from './LensEffects.ts';
 //   bloom: the bloom from hdr over its threshold (PhysicalBloom.ts: eight 13-tap downsamples from
 //   half the render to 1/256 of it, the first through the threshold, then seven tent upsamples
 //   adding each level back at its weight), the flare (the sun's, or the moon's while it is the
-//   key) joining its first level (LightShafts.ts flare)
+//   key) joining its first level (Flare.ts)
 //   sharp (hdr + the bloom at its strength)
 //   depth of field, motion blur (LensEffects.ts, while the player's options turn them on; the motion
 //   blur under the temporal modes only): the sharp image blurred into lensFocus, then the last of
@@ -126,9 +124,8 @@ import { LensEffects } from './LensEffects.ts';
 //   (LensEffects.ts), dither ── displayRT
 //   ── copied to the screen
 // Under the temporal modes (Antialiasing.ts: aa=taa, the game's TAA, which is FSR 3 specialised for
-// this renderer; aa=fsr3, FSR 3 as AMD ships it; aa=gt, the ground truth) the scene half is
-// jittered (the sky dome too, with its motion: Sky.ts), and writes the motion
-// vectors beside the colour:
+// this renderer; aa=gt, the ground truth) the scene half is jittered (the sky dome too, with its
+// motion: Sky.ts), and writes the motion vectors beside the colour:
 //   opaque scene ── sceneColor, velocity and meterLight (an MRT: Motion.ts's sceneMRT), sceneDepth
 //   depth resolve ── depthRT
 //   (under FSR 3) velocity copy ── opaqueVelocity, the motion under the water (Motion.ts, Clear water)
@@ -138,9 +135,9 @@ import { LensEffects } from './LensEffects.ts';
 //     Motion.ts's overlayMRT: the velocity under them kept
 // The composite writes veilReactive beside hdr (under FSR 3), and the resolve runs after the
 // composite, before the rest of the post chain:
-//   FSR 3 (taa and fsr3: fsr3/Fsr3Upscaler.ts) ── its compute passes (the clears, prepare inputs,
+//   FSR 3 (taa: fsr3/Fsr3Upscaler.ts) ── its compute passes (the clears, prepare inputs,
 //     the luma and shading-change pyramids, shading change, prepare reactivity, luma instability,
-//     accumulate, RCAS) on hdr, the nearest surface's depth, the velocity and veilReactive, into its
+//     accumulate) on hdr, the nearest surface's depth, the velocity and veilReactive, into its
 //     output: scene radiance at the canvas's size (an import written through storage); the rest's
 //     held copy of the last running output (fsr3Held) is read instead while the rest's sequence runs
 //   or the ground truth (gt: GroundTruth.ts) ── gtImage: the running mean of hdr over the rest's
@@ -165,17 +162,16 @@ import { LensEffects } from './LensEffects.ts';
 // The graph runs the whole frame as passes that declare what they read and write: the scene half
 // (with the meadow's screen-space shadows first the vegetation's depth, its resolve and the
 // shadows, MeadowShadows.ts; then opaque over that depth, the depth and copy resolves, water, the
-// surface resolve, rain), the haze's two kernels, the light shafts' two passes, the composite's
-// constants, the
-// composite, the metering histograms (and their clear before the composite), the meter, the bloom (PhysicalBloom.ts: a pass per level), the sharp image, the display pass,
-// and the canvas pass, or EASU and the sharpening canvas pass while upscaling. Every pass but the
-// scene passes and the canvas passes is a full-screen quad of its own, and no pass renders another
-// inside it (but three's FSR1Node, `post=three-fsr`, in its canvas pass). Each pass that runs only
-// now and then (rain, the haze's shadow, the light shafts, either output) says when by a predicate
-// the graph evaluates at the frame's start. A pass whose output weighs nothing in what reads it (the
-// shafts without the sun toward the view) is skipped rather than drawn and multiplied by 0; its
-// reader reads it optionally and gets what it last held, finite, times 0. The
-// `post=` legacy switches are variants of the graph, chosen as it is built.
+// surface resolve, rain), the haze's two kernels, the composite's constants, the composite, the
+// metering histograms (and their clear before the composite), the meter, the bloom
+// (PhysicalBloom.ts: a pass per level), the sharp image, the display pass, and the canvas pass, or
+// EASU and the sharpening canvas pass while upscaling. Every pass but the scene passes and the
+// canvas passes is a full-screen quad of its own, and no pass renders another inside it (but
+// three's FSR1Node, `post=three-fsr`, in its canvas pass). Each pass that runs only now and then
+// (rain, the haze's shadow, either output) says when by a predicate the graph evaluates at the
+// frame's start. A pass whose output weighs nothing in what reads it is skipped rather than drawn
+// and multiplied by 0; its reader reads it optionally and gets what it last held, finite, times 0.
+// The `post=` legacy switches are variants of the graph, chosen as it is built.
 // At startup the graph's warm-up (`graph.warm`, from RenderStages.ts `createSeaAndPipeline`) compiles every pass, so one that
 // first runs later (the rain, the upscale) builds nothing then.
 // Where the parts are: the graph's structural choices (`PostOptions`, `?post=`) in PostOptions.ts;
@@ -188,7 +184,7 @@ import { LensEffects } from './LensEffects.ts';
 //
 // Rules (the look itself is in docs/design/art-direction.md):
 // - Sizes are owned by the graph (graph/FrameGraph.ts): it sizes every target by its size class
-//   from `setSize` (the render; a share of it: the shafts' halves, the bloom's levels; the canvas: FSR's EASU target; fixed: the haze's volumes), and every pass reads
+//   from `setSize` (the render; a share of it: the bloom's levels; the canvas: FSR's EASU target; fixed: the haze's volumes), and every pass reads
 //   its sizes from the graph's shared extent uniforms (`graph.extent( cls )`, `graph.texel( cls )`
 //   for one over it), never from a copy of its own. Declare a new target on the graph with its
 //   class, and new post work as a pass of its own drawing into it, not as an rtt() inside another
@@ -217,7 +213,7 @@ import { LensEffects } from './LensEffects.ts';
 //   target's attachment after the colour and, under the temporal modes, the velocity) holds per
 //   pixel M = Y( E ) / pi in scene units of luminance, unexposed: the luminance a white Lambertian
 //   surface would show there under the pixel's incident light E (the key with its shadow and
-//   cosine, the sky's and the ambient volume's diffuse light with its occlusion, the ground bounce;
+//   cosine, the sky's and the ambient volume's diffuse light with its occlusion;
 //   no albedo, specular, emission or air in front). Who writes it: every lit material its own M,
 //   gathered from its lighting model's terms (lighting/MeterLight.ts, marked by `writeMeter`, its
 //   MRT node merged through Motion.ts `meterOutput`), and the water the M of its surface (its
@@ -362,9 +358,10 @@ export class Pipeline {
 		easu: ResourceHandle | null; canvas: ResourceHandle;
 	};
 	readonly air: VolumetricHaze;
-	readonly shafts = new LightShafts();
+	/** The sun's flare, or the moon's, which joins the bloom. */
+	readonly flare = new Flare();
 	readonly options: Readonly<PostOptions>;
-	/** FSR 3 under taa and fsr3 (Fsr3Upscaler.ts), else null. */
+	/** FSR 3 under taa (Fsr3Upscaler.ts), else null. */
 	readonly fsr3: Fsr3Upscaler | null = null;
 	/** The ground truth under gt (GroundTruth.ts), else null. */
 	readonly groundTruth: GroundTruth | null = null;
@@ -386,7 +383,7 @@ export class Pipeline {
 	upscaledOutput: THREE.RenderPipeline | null = null;
 	upscaledOutputThree: THREE.RenderPipeline | null = null;
 	fsr: FSR | null = null;
-	// the composite of the haze, the rain veil and the shafts over the scene, into hdr (the
+	// the composite of the haze and the rain veil over the scene, into hdr (the
 	// compositeOnce option)
 	compositeQuad: THREE.QuadMesh | null = null;
 	// the post passes' per-frame constants, into a texel (`postConstants`)
@@ -490,7 +487,7 @@ export class Pipeline {
 
 		this.effects = { ...effects };
 		this.bloom.on = effects.bloom;
-		this.shafts.flareOn = effects.flare;
+		this.flare.on = effects.flare;
 		this.lens.set( effects );
 
 	}
@@ -747,9 +744,8 @@ export class Pipeline {
 
 			// The jitter shifts the camera's projection through the scene half (the graph's jittered
 			// span) and is undone after it; the post passes reconstruct positions with the inverse
-			// the frame was drawn with, set once the jitter is on (Jitter.ts): the composite's own, the
-			// haze's rays (its composite: the froxel grid itself stays unjittered) and the shafts' (only
-			// the sun's position on screen stays unjittered, from `update`).
+			// the frame was drawn with, set once the jitter is on (Jitter.ts): the composite's own and
+			// the haze's rays (its composite: the froxel grid itself stays unjittered).
 			jitter.mode = FSR3 ? 'fsr3' : 'gt';
 			g.hooks.jitterBegin = ( f ) => {
 
@@ -759,7 +755,6 @@ export class Pipeline {
 				this.u.proj.value.copy( f.camera.projectionMatrix );
 				if ( GTAO ) gtaoProjection( f.camera, gtaoView.proj.value );
 				this.air.setProjectionInverse( inverse );
-				this.shafts.setProjectionInverse( inverse );
 
 			};
 			g.hooks.jitterEnd = ( f ) => jitter.end( f.camera );
@@ -894,7 +889,7 @@ export class Pipeline {
 		const projection = TEMPORAL ? jitter.uniforms.unjitteredProjection.value : camera.projectionMatrix;
 		const haze = frame.haze ?? { time: frame.time, signature: [], stable: false };
 		this.air.update( camera, projection, this.width, this.height, this.outputWidth, this.outputHeight, haze );
-		this.shafts.update( camera as THREE.PerspectiveCamera, this.air.seaLevelExtinction, this.air.transmittance( camera.position.y, this.shafts.flareDirection ), projection );
+		this.flare.update( camera as THREE.PerspectiveCamera, this.air.transmittance( camera.position.y, this.flare.direction ), projection );
 		this.updateDisplay( frame );
 		this.lens.beginFrame( frame, camera as THREE.PerspectiveCamera, this.outputHeight );
 		this.graph.execute( frame );

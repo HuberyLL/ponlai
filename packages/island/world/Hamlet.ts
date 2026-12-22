@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { float, mix, mx_noise_float, positionGeometry, vertexColor } from 'three/tsl';
-import { GroundBounceLightingModel, writeMeter, type LocalLightKind } from '../../render/index.ts';
+import { SurfaceLightingModel, writeMeter, type LocalLightKind } from '../../render/index.ts';
 import type { BuiltLamp, BuiltPiece, Vec3 } from './BuiltSolids.ts';
 import type { HamletPlan } from './HamletPlan.ts';
 
@@ -81,7 +81,7 @@ export function hamletMesh( plan: HamletPlan ): THREE.Mesh {
 	const grain = mx_noise_float( positionGeometry.mul( 7 ) ).mul( 0.5 ).add( 0.5 );
 	material.colorNode = vertexColor().rgb.mul( mix( float( 0.9 ), float( 1.08 ), grain ) );
 	material.name = 'hamlet';
-	( material as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new GroundBounceLightingModel( { bands: 2, sided: true } );
+	( material as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new SurfaceLightingModel( { bands: 2, sided: true } );
 	writeMeter( material );
 	const mesh = new THREE.Mesh( hamletGeometry( plan ), material );
 	mesh.name = 'hamlet';

@@ -27,7 +27,7 @@ import { QUALITY_CHOICE, PAGE_LOOK } from './PageSettings.ts';
 import { TEST_MODE, highlight, startScene, type ExtraPass, type RenderParts } from '../packages/render/index.ts';
 import { browserHost } from '../packages/render/browser.ts';
 import { settings as params } from './AppSettings.ts';
-import { FallingLeaves, leavesPass, setSoilStrength, islandBounceGround, Villagers, loadVillager, PROPORTIONS, createIslandCamera, createTrample, createIslandShadows, type IslandParts, bakeIslandGround, awaitWorld, createLand, createWorld, createWorldViews, createVegetation, holdOpaque, surfaceHeights, surfCoast, createBirdSplash, resourcePointing } from '../packages/island/index.ts';
+import { FallingLeaves, leavesPass, setSoilStrength, Villagers, loadVillager, PROPORTIONS, createIslandCamera, createTrample, createIslandShadows, type IslandParts, bakeIslandGround, awaitWorld, createLand, createWorld, createWorldViews, createVegetation, holdOpaque, surfaceHeights, surfCoast, createBirdSplash, resourcePointing } from '../packages/island/index.ts';
 import { islandRecordOf, topFromTiles } from '../packages/game/sim/index.ts';
 // the game's version, which its saves record
 import { version } from '../package.json';
@@ -107,10 +107,10 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 
 		island.worldCache = await awaitWorld( render, island, { worldJob } );
 		createLand( render, island, { landOptions } );
-		return { fields: island.fields, bounceGround: islandBounceGround( island.fields.beds, island.textures.soil ), shoreData: island.data.shore, coast: surfCoast( island ), swellHeading: island.data.grids.terrain.draw.swellHeading };
+		return { fields: island.fields, shoreData: island.data.shore, coast: surfCoast( island ), swellHeading: island.data.grids.terrain.draw.swellHeading };
 
 	},
-	afterBounce: () => createWorld( render, island ),
+	afterGround: () => createWorld( render, island ),
 	ambient() {
 
 		createWorldViews( render, island );
@@ -198,7 +198,7 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 
 		if ( ! render.profiler ) return;
 		const { labelPasses } = await import( '../packages/render/debug/FrameProfiler.ts' );
-		labelPasses( render.profiler, { scene: render.scene, waterScene: render.waterScene, rainScene: render.rainScene, pipeline: render.pipeline, sky: render.sky, rain: render.rain, sunShadow: render.sunShadow, refractedSun: render.refractedSun, fft: render.fft, stormSea: render.stormSea, groundBounce: render.groundBounce } );
+		labelPasses( render.profiler, { scene: render.scene, waterScene: render.waterScene, rainScene: render.rainScene, pipeline: render.pipeline, sky: render.sky, rain: render.rain, sunShadow: render.sunShadow, refractedSun: render.refractedSun, fft: render.fft, stormSea: render.stormSea } );
 
 	},
 	async afterShared() {

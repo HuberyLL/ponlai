@@ -8,8 +8,8 @@
 // for the baked maps' layers, two for the scans), the shore and rim fields empty textures, the
 // wave maps the page's own, never baked, one directional light, no environment, a small ambient
 // lattice and its relight over an empty sky. The counts are each
-// material's own plus the volume's and the local lights', not the page's shadow maps, environment,
-// ground bounce or screen-space terms.
+// material's own plus the volume's and the local lights', not the page's shadow maps, environment
+// or screen-space terms.
 
 import * as THREE from 'three/webgpu';
 import { texture, int, float } from 'three/tsl';

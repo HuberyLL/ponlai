@@ -20,7 +20,7 @@
 //   once the first frame is drawn, the front end already standing under it, so the whole title
 //   comes in together (LoadingScreen.ts).
 import * as THREE from 'three/webgpu';
-import { startScene, bakeRainCollision, defaultPlant, placeVegetation, neutralBounceGround, neutralFields, neutralSeaLattice, OPEN_SEA_SHORE, Vegetation, underwaterLight, UnderwaterLightingModel, writeMeter, type RenderParts, type Shared } from '../packages/render/index.ts';
+import { startScene, bakeRainCollision, defaultPlant, placeVegetation, neutralFields, neutralSeaLattice, OPEN_SEA_SHORE, Vegetation, underwaterLight, UnderwaterLightingModel, writeMeter, type RenderParts, type Shared } from '../packages/render/index.ts';
 import { browserHost } from '../packages/render/browser.ts';
 import type { PlayerSettings } from '../packages/game/index.ts';
 import { GRAPHICS_STORE, PAGE_LOOK, QUALITY_CHOICE, STORED_GRAPHICS } from './PageSettings.ts';
@@ -104,10 +104,10 @@ export async function startSeaBackdrop( ready: ( backdrop: TitleBackdrop ) => Pr
 		ground( { shared } ) {
 
 			neutral = neutralFields( { half: FIELD_HALF, shore: OPEN_SEA_SHORE, floor: sea - DEPTH, xform: shared.shoreXform.value } );
-			return { fields: neutral.fields, bounceGround: neutralBounceGround( { ground: sea - DEPTH, albedo: [ FLOOR, FLOOR, FLOOR ] } ), shoreData: neutral.shoreData };
+			return { fields: neutral.fields, shoreData: neutral.shoreData };
 
 		},
-		afterBounce( { render, shared } ) {
+		afterGround( { render, shared } ) {
 
 			floor = seaFloor( render, shared, sea - DEPTH );
 			world.add( floor );

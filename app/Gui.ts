@@ -19,7 +19,7 @@ import type { PageParts } from './Page.ts';
 /** The panel and its scene folders. */
 export function createGui( render: RenderParts, island: IslandParts, page: PageParts ) {
 
-	const { DEBUG, qualityTier, resolution, scene, camera, sky, dayCycle, weather, seaFogView, dayFogView, skyQuality, lighting, invalidateSunShadow, refreshEnvironment, applySun, setPreset, setWeather, setWind, applySkyFill, fft, pipeline, groundBounce, ambient, ambientView } = render;
+	const { DEBUG, qualityTier, resolution, scene, camera, sky, dayCycle, weather, seaFogView, dayFogView, skyQuality, lighting, invalidateSunShadow, refreshEnvironment, applySun, setPreset, setWeather, setWind, applySkyFill, fft, pipeline, ambient, ambientView } = render;
 	const { controls, freeControls, chunkView, showChunkBorders, SCENE_LOOK, islanderBuild, sceneBody, buildIslander } = island;
 	const { ground, qualityChoice, cameraSettings, reviewView, setCameraMode, setCameraView, resize } = page;
 	page.reloadWithQuality = reloadWithQuality;
@@ -98,7 +98,7 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 	// change reloads the page with `aa=`. It shows the running mode, the tier's default or the
 	// URL's, and the ground truth (URL only) is listed while it runs.
 	const antialiasingF = gui.addFolder( 'Antialiasing' );
-	const aaChoices: Record<string, AAMode> = { 'TAA': 'taa', 'FSR': 'fsr3', 'Off': 'off' };
+	const aaChoices: Record<string, AAMode> = { 'TAA': 'taa', 'Off': 'off' };
 	if ( AA_MODE === 'gt' ) aaChoices[ 'Ground truth' ] = 'gt';
 	antialiasingF.add( { mode: AA_MODE }, 'mode', aaChoices ).name( 'mode (reloads)' ).onFinishChange( ( mode: AAMode ) => {
 
@@ -167,7 +167,6 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 	sunF.add( sky, 'sunIlluminance', 2, 20, 0.1 ).name( 'illuminance' ).onFinishChange( applySun );
 	sunF.add( sky.atmosphere.mieScale, 'value', 0.1, 5, 0.01 ).name( 'aerosol scattering' ).onFinishChange( applySun );
 	sunF.add( lighting, 'skyFill', 0, 3, 0.01 ).name( 'sky fill' ).onChange( applySkyFill );
-	sunF.add( groundBounce.strength, 'value', 0, 2, 0.01 ).name( 'ground bounce' );
 	// the ambient grade (lighting/AmbientGrade.ts): the values the table gives now, and an override
 	// whose sliders replace them while it is on, for live tuning
 	const ambientF = gui.addFolder( 'Ambient' );
@@ -232,7 +231,7 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 /** The folders of the frame's passes: post, tone, anti-aliasing, the debug views. */
 export function addLookFolders( render: RenderParts, page: PageParts ) {
 
-	const { pipeline, groundBounce } = render;
+	const { pipeline } = render;
 	const { gui, S } = page;
 	// the display chain (Pipeline.ts): tidewater's grade (its display tables' `strengths`), its exposure from the clock
 	// and the weather, the white balance, the local tone mapping and the grade's tables
@@ -273,7 +272,7 @@ export function addLookFolders( render: RenderParts, page: PageParts ) {
 	}
 	postF.add( S, 'lut', 0, 1, 0.01 ).name( 'grade table blend' );
 	// the meadow's albedo against its lawn colour (groundGains.lawnGain), tuned with the exposure
-	postF.add( groundGains.lawnGain, 'value', 0.5, 3, 0.01 ).name( 'meadow albedo (x)' ).onChange( () => groundBounce.invalidate() );
+	postF.add( groundGains.lawnGain, 'value', 0.5, 3, 0.01 ).name( 'meadow albedo (x)' );
 	postF.add( groundGains.rockGain, 'value', 0.5, 3, 0.01 ).name( 'cliff albedo (x)' );
 	postF.add( shared.leafGain, 'value', 0.5, 3, 0.01 ).name( 'tree leaves albedo (x)' );
 	{
@@ -385,9 +384,7 @@ export function addHazeFolders( render: RenderParts, page: PageParts ) {
 	hazeF.add( H, 'densityAA' ).name( 'density AA' );
 	hazeF.add( H, 'sky' ).name( 'haze over the sky' );
 	hazeF.add( H, 'debug', { off: 0, 'key light visibility': 1 } ).name( 'debug view' );
-	// the screen-space rays (off by default: the haze shows the shafts) and the sun's flare, for A/Bs
-	hazeF.add( pipeline.shafts.strength, 'value', 0, 2, 0.01 ).name( 'screen-space rays' ).onChange( () => renderEvent( 'retune' ) );
-	hazeF.add( pipeline.shafts.glare, 'value', 0, 4, 0.01 ).name( 'sun flare' ).onChange( () => renderEvent( 'retune' ) );
+	hazeF.add( pipeline.flare.glare, 'value', 0, 4, 0.01 ).name( 'sun flare' ).onChange( () => renderEvent( 'retune' ) );
 	hazeF.close();
 	if ( DEBUG ) {
 

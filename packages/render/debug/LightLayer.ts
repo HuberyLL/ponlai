@@ -19,7 +19,7 @@ import { diffuseOcclusion } from '../lighting/AmbientGrade.ts';
 //                  exposure and curve are set against (Pipeline.ts, Exposure.ts).
 //   ambientOnly    the key light (the sun or the moon) taken out of the lit materials, with the
 //                  vegetation's transmitted light and the feathers' (all of them its
-//                  direct terms), so only the sky's light and the ground's bounce remain (and the
+//                  direct terms), so only the ambient light remains (and the
 //                  local lights, lighting/LocalLights.ts, which are not the key); combines with
 //                  lightOnly.
 //   opaqueVegetation  the vegetation lit as opaque surfaces: no light through it (`extra`, a leaf's
@@ -51,7 +51,7 @@ import { diffuseOcclusion } from '../lighting/AmbientGrade.ts';
 // apart; the sea's colour is left as it is.
 //
 // One hook, `useLightLayer`, run by the constructor of the lighting model root every lit material
-// builds on (GroundBounceLightingModel, which the terrain's, the vegetation's and the figures'
+// builds on (SurfaceLightingModel, which the terrain's, the vegetation's and the figures'
 // models extend). It sets instance overrides of the
 // model's methods, so a subclass's own `direct` is replaced as well, without a check in each. With
 // no flag set it does nothing: the shaders, pipelines and frames are those without the module.

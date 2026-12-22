@@ -36,13 +36,13 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // direction L (view space; a low key's lift is the sun's and the moon's alone) and its light
 // without the cosine, I W / ( d^2 + SOFT ), and the model returns what the surface reflects (on its
 // albedo) and its metering illuminance. The physical models take Lambert under 1 - lum( F( V.H ) )
-// (lighting/GroundBounce.ts `diffuseFresnel`), a plant its wrap, its light through and its thin
+// (lighting/SurfaceLighting.ts `diffuseFresnel`), a plant its wrap, its light through and its thin
 // layer (vegetation/VegetationLighting.ts), an islander its plain Lambert. The sum takes the occlusion
 // the model's ambient diffuse takes (lighting/AmbientGrade.ts `diffuseOcclusion`: the material's,
 // times the screen's where it receives it; an islander's own), so a pool shows the contact shadow in
 // cracks, at blade roots and culm feet; the vegetation's occlusion from root to tip
 // (VegetationLighting `scale`) dims only the ambient terms, not these lights. Each source's light
-// is first taken by what reaches the point along its path, the model's `LocalPath` (GroundBounce.ts
+// is first taken by what reaches the point along its path, the model's `LocalPath` (SurfaceLighting.ts
 // `localPath`), from its distance and whether the source lies under the water (`LocalSource.water`):
 // in the air a source in the air's whole light and none of one under the water; under the water a
 // source in the air's carried down the column, as the ambient is, and one under the water's taken
@@ -86,8 +86,8 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // and the count uniform is 0, so the lit materials skip the lookup: a day frame without a fire costs
 // what it did before the lights.
 //
-// Receivers: every lit material through its lighting model root (lighting/GroundBounce.ts
-// GroundBounceLightingModel: the terrain and the cliffs above and under the water, the stones, every
+// Receivers: every lit material through its lighting model root (lighting/SurfaceLighting.ts
+// SurfaceLightingModel: the terrain and the cliffs above and under the water, the stones, every
 // vegetation kind with the meadow, the bamboo and the yunpeng, the game's props and the islanders'
 // figures; under the water lighting/Underwater.ts UnderwaterLightingModel: the sea floor, its
 // meadows and reef, and the swimmers). A yunpeng clump (and a jelly) takes its own light too: the stalks of a glowing clump do light

@@ -2,8 +2,7 @@
 //
 // The render pipeline's neutral inputs: what a scene hands the render pipeline's stages where it
 // has no world of its own to derive them from, in the formats a world gives them in (the ambient
-// light's probes: lighting/ProbeFormat.ts; the ground the bounce reads: lighting/GroundBounce.ts
-// `BounceGround`; the scene's fields and the shore's field: RenderStages.ts `SceneFields`,
+// light's probes: lighting/ProbeFormat.ts; the scene's fields and the shore's field: RenderStages.ts `SceneFields`,
 // RenderTypes.ts `ShoreField`). They describe the plainest worlds there are: level ground of one
 // albedo under an open sky, or the open sea far from any shore over a level floor, and fields that
 // hold one value everywhere. The test scenes are built on them (app/scenes/); a world of its own
@@ -17,8 +16,6 @@
 //   about the y axis). No probe sees the sea, none is moved and all are valid. A probe does not
 //   depend on where it stands, so the lattice is as small as the format allows and the probes of
 //   the points outside it are the same: the ground has no end.
-// - The ground (`neutralBounceGround`): its albedo, on the land and under the sea alike, and its
-//   height (the open sea's: its floor's).
 // - The fields (`neutralFields`): the shore's sea-level distance and the floor's height, one value
 //   each over a square round the origin (far inland: a large negative distance; open water: a
 //   large positive one), as textures of the formats a world's are, with the transform that maps
@@ -31,9 +28,8 @@
 //   surface and the deep water's body below (its irradiance reflectance, ocean/SeaOptics.ts
 //   `bodyReflectance`, as bounced light).
 import * as THREE from 'three/webgpu';
-import { float, texture, vec3 } from 'three/tsl';
+import { texture } from 'three/tsl';
 import { META_VEC4, PROBE_STRIDE, SEA_VEC4, type AmbientLattice } from './lighting/ProbeFormat.ts';
-import type { BounceGround } from './lighting/GroundBounce.ts';
 import { bodyReflectance } from './ocean/SeaOptics.ts';
 import type { Bounds, ShoreField } from './RenderTypes.ts';
 
@@ -106,17 +102,6 @@ export function neutralSeaLattice( { sea = 0, spacing = 2, levels = 4 }: { sea?:
 	for ( let k = 0; k < nz; k ++ ) for ( let j = 0; j < ny; j ++ ) for ( let i = 0; i < nx; i ++ ) probes.set( level( y0 + j * spacing ), ( ( k * ny + j ) * nx + i ) * PROBE_STRIDE );
 	for ( let j = 0; j < ny; j ++ ) probes.set( level( y0 + j * spacing ), ( nx * ny * nz + j ) * PROBE_STRIDE );
 	return { x0: - spacing / 2, y0, z0: - spacing / 2, spacing, nx, ny, nz, probes };
-
-}
-
-/** Level ground of `albedo` at the height `ground` (m), as the ground bounce's bake reads it. */
-export function neutralBounceGround( { ground, albedo }: { ground: number; albedo: Albedo } ): BounceGround {
-
-	return {
-		land: () => vec3( ...albedo ),
-		floor: () => vec3( ...albedo ),
-		height: () => float( ground ),
-	};
 
 }
 

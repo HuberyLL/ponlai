@@ -16,7 +16,7 @@
 //   metering light, docs/bindings/building-cinematic-stylised-realism.md, Materials).
 // - Everything it places is a function of constants: no random stream, no clock, so every load is bit-identical.
 import * as THREE from 'three/webgpu';
-import { GroundBounceLightingModel, writeMeter, type RenderParts, type VegetationKind } from '../../packages/render/index.ts';
+import { SurfaceLightingModel, writeMeter, type RenderParts, type VegetationKind } from '../../packages/render/index.ts';
 
 /** A point or a linear colour. */
 export type Triple = readonly [ number, number, number ];
@@ -97,7 +97,7 @@ export function surface( name: string, albedo: Triple, { roughness = 0.9, metaln
 	const material = new THREE.MeshStandardNodeMaterial( { roughness, metalness } );
 	material.color.setRGB( albedo[ 0 ], albedo[ 1 ], albedo[ 2 ], THREE.LinearSRGBColorSpace );
 	material.name = name;
-	( material as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new GroundBounceLightingModel();
+	( material as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new SurfaceLightingModel();
 	writeMeter( material );
 	return material;
 

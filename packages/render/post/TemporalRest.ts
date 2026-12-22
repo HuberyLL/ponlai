@@ -1,6 +1,6 @@
 // The temporal modes' rest convergence: a scene at rest converges once, from scratch.
 //
-// The temporal modes' rest convergence (Antialiasing.ts: aa=taa and fsr3, whose upscaler drives it,
+// The temporal modes' rest convergence (Antialiasing.ts: aa=taa, whose upscaler drives it,
 // post/fsr3/Fsr3Upscaler.ts, and the ground truth, GroundTruth.ts). A running temporal resolve is
 // a function of the frames before it, so a paused frame would depend on how the page got there: the
 // history's weights, the jitter's place in its sequence, the camera's last moves. A scene at rest (a

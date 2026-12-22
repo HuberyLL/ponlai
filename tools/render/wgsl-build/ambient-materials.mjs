@@ -10,13 +10,13 @@
 //
 // Stand-ins: a small lattice (the sizes reach the shaders through uniforms only), one directional
 // light and no environment (the materials' environment terms build as zero): the counts are each
-// material's own plus the volume's, not the page's shadow maps, environment or ground bounce.
+// material's own plus the volume's, not the page's shadow maps or environment.
 
 import * as THREE from 'three/webgpu';
 import { float, uniform, vec3 } from 'three/tsl';
 import { AmbientVolume } from '../../../packages/render/lighting/AmbientVolume.ts';
 import { PROBE_STRIDE } from '../../../packages/render/lighting/ProbeFormat.ts';
-import { GroundBounceLightingModel } from '../../../packages/render/lighting/GroundBounce.ts';
+import { SurfaceLightingModel } from '../../../packages/render/lighting/SurfaceLighting.ts';
 import { propMaterial } from '../../../packages/game/view/Props.ts';
 import { makeLitFigureMaterial } from '../../../packages/island/characters/FigureSurfaces.ts';
 import { plantDraws, standInBamboo } from './plants.mjs';
@@ -91,7 +91,7 @@ export default async function ( { renderer } ) {
 		[ 'figure', draw( makeLitFigureMaterial() ) ],
 		...plantDraws( standInBamboo( atlas ) ).map( ( [ name, mesh ] ) => [ name, { material: mesh.material, object: mesh, scene, camera } ] ),
 		[ 'meadow-reading', draw( meadow ) ],
-		[ 'terrain-reading', draw( surface( 'terrain reading', () => new GroundBounceLightingModel( { bands: 1, weight: depth } ) ) ) ],
+		[ 'terrain-reading', draw( surface( 'terrain reading', () => new SurfaceLightingModel( { bands: 1, weight: depth } ) ) ) ],
 	];
 
 }

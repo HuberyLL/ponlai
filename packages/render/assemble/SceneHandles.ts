@@ -199,14 +199,14 @@ export function createSceneDiagnostics( render: RenderParts, shared: Shared, hos
 /** The scene's handles on the handles global (debug pages). */
 export function exposeSceneHandles( render: RenderParts, shared: Shared, host: SceneHost, globals: SceneGlobals, frame: SceneFrame, jump: SceneJump, pipelineCount: PipelineCount | null, content: SceneHandlesContent ): void {
 
-	const { DEBUG, quality, renderer, submitBatch, scene, camera, sky, dayCycle, weather, wind, qualityParts, sun, sunShadow, invalidateSunShadow, retuneSky, refreshEnvironment, applySun, setHour, setPreset, setWeather, setWind, fft, waveMaps, seaDetail, pipeline, groundBounce, shoreWaves, ambient, ambientRelight, refractedSun, stormSea, hazeKey, motionPasses } = render;
+	const { DEBUG, quality, renderer, submitBatch, scene, camera, sky, dayCycle, weather, wind, qualityParts, sun, sunShadow, invalidateSunShadow, retuneSky, refreshEnvironment, applySun, setHour, setPreset, setWeather, setWind, fft, waveMaps, seaDetail, pipeline, shoreWaves, ambient, ambientRelight, refractedSun, stormSea, hazeKey, motionPasses } = render;
 	const { dynamicResolution, pacer, loop, step } = frame;
 	if ( ! DEBUG ) return;
 	// the render's resolution `applyQuality` last applied (the loaded one at first)
 	// (a copy: the frame's sizing writes the loaded rule as it applies one)
 	const sizing = { dynamic: 'dynamic' in quality.render ? { ...quality.render.dynamic } : null };
 	host.publish( globals.handles, {
-		renderer, scene, camera, sky, sun, fft, shoreWaves, stormSea, waveMaps, seaDetail, water: render.water, pipeline, shared, refractedSun, groundBounce,
+		renderer, scene, camera, sky, sun, fft, shoreWaves, stormSea, waveMaps, seaDetail, water: render.water, pipeline, shared, refractedSun,
 		// the scene's content by kind (ContentList.ts), which the profiler hides one kind at a time
 		content: render.content,
 		// the campfires (fire/Campfires.ts), which the profiler places to measure their cost
@@ -283,7 +283,7 @@ export function exposeSceneHandles( render: RenderParts, shared: Shared, host: S
 			get converged() { return pipeline.resolver!.converged; },
 			restart: () => renderEvent( 'restart' ),
 		} : null,
-		// FSR 3 (post/fsr3/Fsr3Upscaler.ts, aa=taa and fsr3): its rest, live settings and diagnostics()
+		// FSR 3 (post/fsr3/Fsr3Upscaler.ts, aa=taa): its rest, live settings and diagnostics()
 		fsr3: pipeline.fsr3,
 		// the profiler's A/B (profile-frame --compare): while it keeps this page stopped for the other
 		// page's slices, the dynamic scale's clock stands still (DynamicResolution.ts `clock`), so its

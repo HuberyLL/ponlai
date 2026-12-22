@@ -23,7 +23,7 @@ import { canvasContext, gpuDevice, pendingTimestamps, resolveTimestamps, takeTim
 //   one hid the longer one's time before it started: in rain under TAA the grade table's bake ran
 //   inside the opaque scene and the frames' sum fell 1.5 ms short of their GPU time;
 // - in the order they start, each from the latest end so far, a render pass whose vertex stage
-//   started early took the time of the passes it waited on: under fsr3 the bloom's high pass was
+//   started early took the time of the passes it waited on: under taa the bloom's high pass was
 //   stamped 4 ms before the FSR kernels it reads and took their 7 ms (the compute passes' stamps,
 //   which start when their dispatches do, came out at 0).
 // The previous frame's end is the floor only while it lies before this frame's last end: the
@@ -922,7 +922,7 @@ export function labelPasses( profiler: FrameProfiler, handles: Record<string, un
 
 	const h = handles as Record<string, Record<string, unknown>>;
 	// the frame graph labels its passes itself (`graphPass`), the bloom's levels with them
-	// FSR 3's kernels (aa=fsr3), each its own group: FSR3.<kernel> -> 'FSR 3 <kernel>'
+	// FSR 3's kernels (aa=taa), each its own group: FSR3.<kernel> -> 'FSR 3 <kernel>'
 	profiler.pattern( /^FSR3\./, ( name ) => `FSR 3 ${ name.slice( 5 ) }` );
 	profiler.pattern( /^FSR/, 'output & FSR' ); // three's FSR1 passes inside its chain (post=three-fsr)
 	// the sky's per-frame compute and its bakes
@@ -944,6 +944,5 @@ export function labelPasses( profiler: FrameProfiler, handles: Record<string, un
 	profiler.scope( h.refractedSun, 'update', 'refracted sun map' );
 	profiler.scope( h.fft, 'update', 'ocean FFT' );
 	profiler.scope( h.stormSea, 'update', 'storm sea' );
-	profiler.scope( h.groundBounce, 'update', 'ground bounce map' );
 
 }

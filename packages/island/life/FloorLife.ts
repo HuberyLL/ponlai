@@ -443,7 +443,7 @@ export function floorPlants( K: FloorKind, near: THREE.BufferGeometry, extent: n
 		},
 	} );
 	const kind: VegetationKind = {
-		name: K.name, root: instances.roots[ 0 ], prepass: false, shadowFilter: 'ordinary', sunCaster: false, rainBake: false, mirrored: false,
+		name: K.name, root: instances.roots[ 0 ], prepass: false, shadowFilter: 'ordinary', sunCaster: false, rainBake: false,
 		cost: K.whole ? 'none' : 'seaFloor', testMode: 'stateless',
 	};
 	return { plants: instances, kind, share };

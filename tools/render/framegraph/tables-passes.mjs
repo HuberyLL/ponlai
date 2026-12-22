@@ -12,8 +12,6 @@ const CANVAS = { of: 'canvas' };
 // the haze's froxel grid (packages/render/weather/VolumetricHaze.ts DEFAULT_HAZE_GRID: 160x90 cells, its
 // volumes imported as fixed-size storage textures, the kernels sized by them)
 export const HAZE = { of: 'fixed', width: 160, height: 90 };
-// half the render, at least a texel: the light shafts
-export const HALF = { of: 'render', scale: 0.5, min: 1 };
 
 
 // ---- tidewater's physical bloom (packages/render/post/PhysicalBloom.ts): the sky's mask at half the render
@@ -93,8 +91,8 @@ export function bloomTable( inputReads, skyReads = [] ) {
 
 }
 
-/** The graph with a pass for every draw (Pipeline, VolumetricHaze.passes, LightShafts.passes,
- * PhysicalBloom, FSR), as the expected table: the graph Pipeline declares (declarePipeline below)
+/** The graph with a pass for every draw (Pipeline, VolumetricHaze.passes, PhysicalBloom, FSR), as the
+ * expected table: the graph Pipeline declares (declarePipeline below)
  * compiles to it. Its scene targets take the compile's sample count: 1 is the app's scene, 4 the
  * graph's multisampled case (resolves and discarded samples), which the graph still supports. For
  * the `post=` switches of a variant: `fsrPort` (false: three-fsr), `compositeOnce` (false:
@@ -114,8 +112,6 @@ export function declareToday( options = {} ) {
 	// the haze's volumes, made outside the graph and written by its kernels through storage
 	h.hazeVisibility = g.import( 'haze.visibility', { size: HAZE, format: 'RGBA', type: 'HalfFloat', samples: 1 } );
 	h.hazeLight = g.import( 'haze.light', { size: HAZE, format: 'RGBA', type: 'HalfFloat', samples: 1 } );
-	h.shaftsSource = g.color( 'shafts.source', { size: HALF, format: 'RGBA', type: 'HalfFloat' } );
-	h.shaftsRays = g.color( 'shafts.rays', { size: HALF, format: 'RGBA', type: 'HalfFloat' } );
 	h.constants = g.color( 'postConstants', { size: { of: 'fixed', width: 1, height: 1 }, format: 'RGBA', type: 'Float' } );
 	if ( o.compositeOnce ) h.hdr = g.color( 'hdr', { size: RENDER, format: 'RGBA', type: 'HalfFloat' } );
 	h.bloom = declareBloomTargets( g );
@@ -221,44 +217,26 @@ export function declareToday( options = {} ) {
 		return { label: 'volumetric haze', size: HAZE };
 
 	} );
-	// the light shafts: the open sky near the sun, the rays marched over it (while the sun faces
-	// the view)
-	g.addPass( 'shaftsSource', 'quad', ( b ) => {
-
-		b.read( h.surfaceDepth );
-		h.shaftsSource = b.write( h.shaftsSource );
-		return { label: 'light shafts', when: () => true, whenLabel: 'facing > 0' };
-
-	} );
-	g.addPass( 'shaftsRays', 'quad', ( b ) => {
-
-		b.readOptional( h.shaftsSource );
-		h.shaftsRays = b.write( h.shaftsRays );
-		return { label: 'light shafts', when: () => true, whenLabel: 'facing > 0' };
-
-	} );
-	// the composite's per-frame constants, into a texel (the sun disk's visibility, from the shafts'
-	// source)
+	// the composite's per-frame constants, into a texel (the flare's visibility, from the surface's
+	// depth)
 	g.addPass( 'postConstants', 'quad', ( b ) => {
 
-		b.readOptional( h.shaftsSource );
+		b.read( h.surfaceDepth );
 		h.constants = b.write( h.constants );
 		return { label: 'composite (air, fog, veil)' };
 
 	} );
-	// what the composite reads: the scene after the rain, the surface depth, the haze's light, the
-	// shafts and the constants
+	// what the composite reads: the scene after the rain, the surface depth, the haze's light
+	// and the constants
 	const compositeReads = ( b ) => {
 
 		b.readOptional( h.sceneColor );
 		b.read( h.surfaceDepth );
 		b.read( h.hazeLight );
-		b.readOptional( h.shaftsSource );
-		b.readOptional( h.shaftsRays );
 		b.read( h.constants );
 
 	};
-	// the composite of the haze, the veil and the shafts, rendered once into hdr
+	// the composite of the haze and the veil, rendered once into hdr
 	if ( h.hdr ) g.addPass( 'composite', 'quad', ( b ) => {
 
 		compositeReads( b );
@@ -336,7 +314,7 @@ export const compileToday = ( options = {}, samples = 4, legacyDiscard ) =>
 	compileGraph( declareToday( { meadowShadows: true, ...options } ).g, { sceneSamples: samples, ...( legacyDiscard ? { legacyDiscard } : {} ) } );
 
 /** The graph Pipeline declares (Pipeline's constructor, declarePasses,
- * VolumetricHaze.apply and passes, LightShafts.build and passes, PhysicalBloom), in its order of
+ * VolumetricHaze.apply and passes, PhysicalBloom), in its order of
  * declaration, for the post options of a variant as in declareToday: every draw of the frame is a
  * pass of its own. Compiled, it is today's graph (declareToday). */
 export function declarePipeline( options = {} ) {
@@ -368,9 +346,6 @@ export function declarePipeline( options = {} ) {
 	// one sample)
 	h.hazeVisibility = g.import( 'haze.visibility', { size: HAZE, format: 'RGBA', type: 'HalfFloat', samples: 1 } );
 	h.hazeLight = g.import( 'haze.light', { size: HAZE, format: 'RGBA', type: 'HalfFloat', samples: 1 } );
-	// LightShafts.build
-	h.shaftsSource = g.color( 'shafts.source', { size: HALF, format: 'RGBA', type: 'HalfFloat' } );
-	h.shaftsRays = g.color( 'shafts.rays', { size: HALF, format: 'RGBA', type: 'HalfFloat' } );
 	// Pipeline's constructor, after the composite: PhysicalBloom
 	h.bloom = declareBloomTargets( g );
 
@@ -419,16 +394,14 @@ export function declarePipeline( options = {} ) {
 	} );
 	// VolumetricHaze.passes
 	const hazeReads = declareHazePasses( g, h );
-	// declarePasses: the post passes (LightShafts.passes first)
+	// declarePasses: the post passes
 	const FOG = 'composite (air, fog, veil)';
-	const shaftReads = declareShaftPasses( g, h );
-	g.addPass( 'postConstants', 'quad', ( b ) => ( b.readOptional( shaftReads[ 0 ] ), h.constants = b.write( h.constants ), { label: FOG } ) );
+	g.addPass( 'postConstants', 'quad', ( b ) => ( b.read( h.surfaceDepth ), h.constants = b.write( h.constants ), { label: FOG } ) );
 	const compositeReads = ( b ) => {
 
 		b.readOptional( h.sceneColor );
 		b.read( h.surfaceDepth );
 		for ( const x of hazeReads ) b.read( x );
-		for ( const x of shaftReads ) b.readOptional( x );
 		b.read( h.constants );
 
 	};
@@ -476,24 +449,12 @@ export function declareHazePasses( g, h ) {
 
 }
 
-/** LightShafts.passes over `h` (`surfaceDepth`, `shaftsSource`, `shaftsRays`): the open sky near the
- * sun, then the rays marched over it, both while the sun faces the view; returns what the
- * composite reads (the source and the rays). */
-export function declareShaftPasses( g, h ) {
-
-	const shaftReads = [];
-	g.addPass( 'shaftsSource', 'quad', ( b ) => ( b.read( h.surfaceDepth ), shaftReads[ 0 ] = b.write( h.shaftsSource ), { label: 'light shafts', when: () => true, whenLabel: 'facing > 0' } ) );
-	g.addPass( 'shaftsRays', 'quad', ( b ) => ( b.readOptional( shaftReads[ 0 ] ), shaftReads[ 1 ] = b.write( h.shaftsRays ), { label: 'light shafts', when: () => true, whenLabel: 'facing > 0' } ) );
-	return shaftReads;
-
-}
-
 export const compilePipeline = ( options = {}, samples = 4, legacyDiscard ) =>
 	compileGraph( declarePipeline( { meadowShadows: true, ...options } ).g, { sceneSamples: samples, ...( legacyDiscard ? { legacyDiscard } : {} ) } );
 
 // ---- the expected table of the pipeline's graph at 4 samples
 
-const R = 'render:1:0:0', C = 'canvas:1', H = 'render:0.5:0:1', HZ = 'fixed:160x90';
+const R = 'render:1:0:0', C = 'canvas:1', HZ = 'fixed:160x90';
 const w = ( name, size, format, type, samples = 1 ) => ( { name, size, format, type, samples } );
 const BLOOM = bloomTable( [ 'hdr@1:sample' ], [ 'surfaceDepth@1:sample' ] );
 export const TODAY = [
@@ -512,8 +473,6 @@ export const TODAY = [
 	// pass sized by its grid
 	{ name: 'hazeShadow', kind: 'compute', label: 'volumetric haze', when: 'not held by a rest', size: HZ, writes: [], storage: [ w( 'haze.visibility', HZ, 'RGBA', 'HalfFloat' ) ], depth: null, target: null },
 	{ name: 'hazeLight', kind: 'compute', label: 'volumetric haze', when: null, size: HZ, writes: [], storage: [ w( 'haze.light', HZ, 'RGBA', 'HalfFloat' ) ], depth: null, target: null },
-	{ name: 'shaftsSource', kind: 'quad', label: 'light shafts', when: 'facing > 0', size: H, writes: [ w( 'shafts.source', H, 'RGBA', 'HalfFloat' ) ], depth: null, target: 'shafts.source|-' },
-	{ name: 'shaftsRays', kind: 'quad', label: 'light shafts', when: 'facing > 0', size: H, writes: [ w( 'shafts.rays', H, 'RGBA', 'HalfFloat' ) ], depth: null, target: 'shafts.rays|-' },
 	{ name: 'postConstants', kind: 'quad', label: 'composite (air, fog, veil)', when: null, size: 'fixed:1x1', writes: [ w( 'postConstants', 'fixed:1x1', 'RGBA', 'Float' ) ], depth: null, target: 'postConstants|-' },
 	{ name: 'composite', kind: 'quad', label: 'composite (air, fog, veil)', when: null, size: R, writes: [ w( 'hdr', R, 'RGBA', 'HalfFloat' ) ], depth: null, target: 'hdr|-' },
 	...BLOOM.rows,
@@ -532,8 +491,8 @@ export const TODAY_READS = {
 	depthResolve: [ 'sceneDepth@2:samples' ], opaqueCopy: [ 'sceneColor@1:sample' ],
 	water: [ 'opaqueColor@1:sample', 'linearDepth@1:sample' ], surfaceResolve: [ 'sceneDepth@3:samples' ],
 	rain: [ 'linearDepth@1:sample', 'surfaceDepth@1:sample' ], hazeShadow: [], hazeLight: [ 'haze.visibility@1:sample?' ],
-	shaftsSource: [ 'surfaceDepth@1:sample' ], shaftsRays: [ 'shafts.source@1:sample?' ], postConstants: [ 'shafts.source@1:sample?' ],
-	composite: [ 'sceneColor@3:sample?', 'surfaceDepth@1:sample', 'haze.light@1:sample', 'shafts.source@1:sample?', 'shafts.rays@1:sample?', 'postConstants@1:sample' ],
+	postConstants: [ 'surfaceDepth@1:sample' ],
+	composite: [ 'sceneColor@3:sample?', 'surfaceDepth@1:sample', 'haze.light@1:sample', 'postConstants@1:sample' ],
 	...BLOOM.reads,
 	sharp: [ 'hdr@1:sample', BLOOM.result ], display: [ 'sharp@1:sample' ],
 	output: [ 'display@1:sample' ], easu: [ 'display@1:sample' ], upscaledOutput: [ 'FSR.easu@1:sample?' ],
@@ -584,7 +543,7 @@ export const checks = [
 
 		const c = compilePipeline();
 		const rows = ( t ) => t.passes.map( ( p ) => [ p.pass, p.colors.map( ( x ) => `${ x.resource }:${ x.load }/${ x.store }${ x.resolve === null ? '' : x.resolve ? '/resolve' : '/no-resolve' }` ), p.depth && `${ p.depth.resource }:${ p.depth.load }/${ p.depth.store }`, p.rewrite ] );
-		const rainOn = c.ops( 'legacy', c.maskOf( [ 'rain', 'hazeShadow', 'shaftsSource', 'shaftsRays', 'output' ] ) );
+		const rainOn = c.ops( 'legacy', c.maskOf( [ 'rain', 'hazeShadow', 'output' ] ) );
 		assert.deepEqual( rows( rainOn ), [
 			[ 'meadowDepth', [ 'meadowCoverage:clear/store/resolve' ], 'sceneDepth:clear/store', false ],
 			[ 'meadowDepthResolve', [ 'meadowDepth:clear/store' ], null, false ],
@@ -599,8 +558,6 @@ export const checks = [
 			// (the haze's kernels have no attachments)
 			[ 'hazeShadow', [], null, false ],
 			[ 'hazeLight', [], null, false ],
-			[ 'shaftsSource', [ 'shafts.source:clear/store' ], null, false ],
-			[ 'shaftsRays', [ 'shafts.rays:clear/store' ], null, false ],
 			[ 'postConstants', [ 'postConstants:clear/store' ], null, false ],
 			[ 'composite', [ 'hdr:clear/store' ], null, false ],
 			...BLOOM.rows.map( ( r ) => [ r.name, r.writes.map( ( x ) => `${ x.name }:clear/store` ), null, false ] ),
@@ -609,8 +566,8 @@ export const checks = [
 			[ 'output', [ 'canvas:clear/store' ], null, false ],
 		] );
 		assert.equal( rainOn.rewrites, 1 );
-		const upscaled = c.ops( 'legacy', c.maskOf( [ 'rain', 'hazeShadow', 'shaftsSource', 'shaftsRays', 'easu', 'upscaledOutput' ] ) );
-		assert.deepEqual( upscaled.running.slice( - 7 - TAIL.length ), [ 'rain', 'hazeShadow', 'hazeLight', 'shaftsSource', 'shaftsRays', ...TAIL, 'easu', 'upscaledOutput' ] );
+		const upscaled = c.ops( 'legacy', c.maskOf( [ 'rain', 'hazeShadow', 'easu', 'upscaledOutput' ] ) );
+		assert.deepEqual( upscaled.running.slice( - 5 - TAIL.length ), [ 'rain', 'hazeShadow', 'hazeLight', ...TAIL, 'easu', 'upscaledOutput' ] );
 		assert.equal( upscaled.rewrites, 1, 'the upscale rewrites nothing' );
 		assert.equal( c.ops( 'legacy', c.maskOf( [ 'output' ] ) ).rewrites, 0, 'without the rain nothing is discarded (the water\'s stores stay)' );
 		const single = compilePipeline( {}, 1 );
@@ -625,11 +582,11 @@ export const checks = [
 		const c = compileToday();
 		compareTable( c.summary(), TODAY );
 		assert.deepEqual( c.passNames, ALL );
-		assert.deepEqual( c.conditional.map( ( i ) => c.decl.passes[ i ].name ), [ 'rain', 'hazeShadow', 'shaftsSource', 'shaftsRays', 'output', 'easu', 'upscaledOutput' ] );
+		assert.deepEqual( c.conditional.map( ( i ) => c.decl.passes[ i ].name ), [ 'rain', 'hazeShadow', 'output', 'easu', 'upscaledOutput' ] );
 		assert.deepEqual( c.summary().targets.map( ( t ) => [ t.key, t.size, t.samples ] ), [
 			[ 'meadowCoverage|sceneDepth', R, 4 ], [ 'meadowDepth|-', R, 1 ], [ 'meadowShadows|-', R, 1 ], [ 'sceneColor|sceneDepth', R, 4 ], [ 'linearDepth|-', R, 1 ], [ 'opaqueColor|-', R, 1 ], [ 'surfaceDepth|-', R, 1 ],
 			// (the haze's kernels draw into no target)
-			[ 'shafts.source|-', H, 1 ], [ 'shafts.rays|-', H, 1 ], [ 'postConstants|-', 'fixed:1x1', 1 ], [ 'hdr|-', R, 1 ], ...BLOOM.rows.map( ( r ) => [ r.target, r.size, 1 ] ), [ 'sharp|-', R, 1 ],
+			[ 'postConstants|-', 'fixed:1x1', 1 ], [ 'hdr|-', R, 1 ], ...BLOOM.rows.map( ( r ) => [ r.target, r.size, 1 ] ), [ 'sharp|-', R, 1 ],
 			[ 'display|-', R, 1 ], [ 'canvas|-', C, 1 ], [ 'FSR.easu|-', C, 1 ],
 		] );
 		assert.equal( c.jitterSpan, null );
@@ -688,18 +645,16 @@ export const checks = [
 
 	} ],
 
-	[ 'variants: rain, the haze\'s shadow, the shafts and upscaling select the passes that run', () => {
+	[ 'variants: rain, the haze\'s shadow and upscaling select the passes that run', () => {
 
 		const c = compileToday();
 		const run = ( ...enabled ) => c.running( c.maskOf( enabled ) ).map( ( i ) => c.decl.passes[ i ].name );
 		const scene = [ ...MEADOW, 'opaque', 'depthResolve', 'opaqueCopy', 'water', 'surfaceResolve' ];
-		const shafts = [ 'shaftsSource', 'shaftsRays' ];
-		assert.deepEqual( run( 'rain', 'hazeShadow', ...shafts, 'output' ), [ ...scene, 'rain', 'hazeShadow', 'hazeLight', ...shafts, ...TAIL, 'output' ] );
-		assert.deepEqual( run( 'hazeShadow', 'output' ), [ ...scene, 'hazeShadow', 'hazeLight', ...TAIL, 'output' ], 'rain off, the sun away' );
-		assert.deepEqual( run( 'rain', ...shafts, 'output' ), [ ...scene, 'rain', 'hazeLight', ...shafts, ...TAIL, 'output' ], 'the haze\'s shadow held by a rest: its light still runs' );
-		assert.deepEqual( run( 'rain', 'output' ), [ ...scene, 'rain', 'hazeLight', ...TAIL, 'output' ], 'the shadow held, the sun away' );
+		assert.deepEqual( run( 'rain', 'hazeShadow', 'output' ), [ ...scene, 'rain', 'hazeShadow', 'hazeLight', ...TAIL, 'output' ] );
+		assert.deepEqual( run( 'hazeShadow', 'output' ), [ ...scene, 'hazeShadow', 'hazeLight', ...TAIL, 'output' ], 'rain off' );
+		assert.deepEqual( run( 'rain', 'output' ), [ ...scene, 'rain', 'hazeLight', ...TAIL, 'output' ], 'the haze\'s shadow held by a rest: its light still runs' );
 		assert.deepEqual( run( 'easu', 'upscaledOutput' ), [ ...scene, 'hazeLight', ...TAIL, 'easu', 'upscaledOutput' ], 'upscaling' );
-		assert.equal( c.fullMask, 127 );
+		assert.equal( c.fullMask, 31 );
 
 	} ],
 

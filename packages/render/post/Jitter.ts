@@ -5,7 +5,7 @@ import { ffxFsr3UpscalerGetJitterPhaseCount } from './fsr3/Host.ts';
 
 // The temporal modes' sub-pixel jitter: a Halton (2, 3) shift of the camera's projection.
 //
-// The temporal modes' sub-pixel jitter (Antialiasing.ts: aa=taa, fsr3, gt): each frame the scene
+// The temporal modes' sub-pixel jitter (Antialiasing.ts: aa=taa, gt): each frame the scene
 // half of the frame graph (its jittered span, from the opaque scene to the overlay) renders with the
 // camera's projection shifted by a fraction of a render pixel, so successive frames sample each
 // pixel at different points and the resolve can accumulate them. After Karis, "High Quality
@@ -25,11 +25,11 @@ import { ffxFsr3UpscalerGetJitterPhaseCount } from './fsr3/Host.ts';
 // the scene at its centre plus `px`. The projection is shifted the other way in NDC (by `ndc`),
 // applied to the camera by `begin` and undone exactly by `end` (the graph's jitter hooks, around
 // the jittered passes that run). Everything outside the span sees the camera unjittered: the sky
-// and grass cull keys, the haze's froxel grid, the light shafts' sun position, the motion vectors (which are the motion
+// and grass cull keys, the haze's froxel grid, the flare's place on screen, the motion vectors (which are the motion
 // of the unjittered views: the jitter is no motion). `debugFlags.jitter = false` renders without
 // it (the motion vectors' unit checks).
 //
-// Under FSR 3 (aa=taa and fsr3) the sequence is FSR 3's own (post/fsr3/Host.ts): its length is
+// Under FSR 3 (aa=taa) the sequence is FSR 3's own (post/fsr3/Host.ts): its length is
 // `ffxFsr3UpscalerGetJitterPhaseCount( render width, canvas width )`, int( 8 r^2 ) without a clamp
 // (8 at native resolution, the ultra tier's; 18 at 4K output rendered at 1440p, the high tier's
 // baseline there), and frame k takes Halton index

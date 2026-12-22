@@ -17,7 +17,7 @@
 //   --root <dir>             the store's root; default artifacts/parity (`output.parity`)
 //   --label <name>           the side under test (not `gt`); without it the run only makes the
 //                            ground truth
-//   --aa <mode>              the label's mode (off, taa, fsr3); default the label
+//   --aa <mode>              the label's mode (off, taa); default the label
 //   --tiers <a,b>            default the reference tier, ultra
 //   --only rest|clips        one kind of entry
 //   --views <a,b>            views or groups of the views table
@@ -121,7 +121,7 @@ const KNOWN = [ 'url', 'ref-url', 'sha', 'root', 'label', 'aa', 'tiers', 'only',
 
 // the ground truth's folder under <root>/<sha>/, and the modes a label can measure against it
 const GT = 'gt';
-const MODES = [ 'off', 'taa', 'fsr3' ];
+const MODES = [ 'off', 'taa' ];
 
 function parse( argv ) {
 

@@ -1,19 +1,14 @@
 import * as THREE from 'three/webgpu';
-import { Fn, atan, float, floor, fract, length, max, mix, mrt, normalize, output, positionView, screenCoordinate, screenUV, sqrt, texture, uniform, vec2, vec3, vec4, cos, sin } from 'three/tsl';
+import { Fn, atan, float, floor, fract, length, max, mrt, normalize, output, positionView, screenCoordinate, screenUV, sqrt, texture, uniform, vec2, vec3, vec4, cos, sin } from 'three/tsl';
 import type { FrameGraph } from '../post/graph/FrameGraph.ts';
 import type { PassBuilder, ResourceHandle, SizeClass } from '../post/graph/GraphCompiler.ts';
 import { preExposed, sceneUnits } from '../post/PreExposure.ts';
-import { followPlantDraw } from '../vegetation/PlantInstances.ts';
-import { depthMaterial, invariantPosition } from '../vegetation/VegetationPrepass.ts';
-import type { CullTest } from '../vegetation/VegetationCull.ts';
-import { switchScale } from '../vegetation/Lod.ts';
 import { mirrorHazeReach, mirrorSkyColour } from '../sky/SkyDome.ts';
 import type { Sky, SkyHaze } from '../sky/Sky.ts';
 import { shared } from '../shared.ts';
 import { debugFlags } from '../debug/DebugFlags.ts';
-import { tune } from '../debug/Tune.ts';
 
-// The sea's mirror: the sky and everything above the sea, seen from the camera mirrored in the sea.
+// The sea's mirror: the sky and the land above the sea, seen from the camera mirrored in the sea.
 //
 // A planar reflection, drawn on the frame graph ahead of the scene (post/PipelinePasses.ts) into
 // images of their own, which the water reads as its one source of reflected light (Water.ts, its
@@ -62,57 +57,25 @@ import { tune } from '../debug/Tune.ts';
 // (`due`): the water then reads the panorama alone.
 //
 // What it draws by tier (`setContent`, the water quality's `mirrorContent`, Quality.ts, applied on a
-// running page too): `all`, the whole scene above the sea; `land`, all but the plants (the kinds
-// `install` is given: the land, the stones and what moves stay); `sky`, no mirror, the water
-// reflecting the sky's panorama alone, as `flags.seaMirror = false` does. Under `land` the plants'
-// copies stay made and only hide. So that a running page switched to a tier that draws more builds
-// no pipeline then, the first frame that may draw the mirror draws it whole whatever the content
-// (`primed`), the water reading the panorama alone in that frame unless the content is `all`: the
-// copies' pipelines are built there, in a fresh `all` load's order, as its first frame builds them.
-// The order matters: compiled ahead in another order (as latent draws of the pass), the plants'
-// mirror materials came out a few levels apart in the water once switched up (three r187 emits
-// shaders from shared node state; docs/reference/three-behaviour.md). What appears later on a page
-// that does not draw it (a game's prop) builds when first drawn, as on any tier.
+// running page too): `scene`, the scene above the sea; `sky`, no mirror, the water reflecting the
+// sky's panorama alone, as `flags.seaMirror = false` does. So that a running page switched to a tier
+// that draws it builds no pipeline then, the first frame that may draw the mirror draws it whatever
+// the content (`primed`), the water reading the panorama alone in that frame under `sky`: the
+// copies' pipelines are built there, in the order a fresh load that draws it builds them (three
+// r187 emits shaders from shared node state, so another order gives other shaders:
+// docs/reference/three-behaviour.md). What appears later on a page that does not draw it (a game's
+// prop) builds when first drawn, as on any tier.
 //
 // What it draws (`install`): every mesh of the scene that draws opaque into the scene's colour and
-// depth, on the view's layer, whose box reaches above the plane, except under the roots left out
-// (the sky's dome, the lightning, the grass: Registry.ts `mirrored`; `leaveOut`: what never rises
-// above the sea and whose instanced draws the box cannot tell, the island's deeper swimmers and its
-// sea floor's life, and the falling leaves, which read as nothing there). A
-// plant's draw (vegetation/PlantInstances.ts) runs its mesh's `onBeforeRender` for the mirror
-// camera, which culls
-// a view of its own (`userData.cullView`) at a coarser level of detail (`userData.switchScale`: its
-// stems switch where they are PLANT_SWITCH times LEVEL_SWITCH.pixels of the mirror's own pixels wide),
-// and leaves out the plants the land hides (`userData.cullTest`, `setLand`: below). A vegetation
-// material (the depth prepass's equal test: VegetationPrepass.ts) takes a clone in the mirror,
-// without the dither. A kind whose crowns' cards lie deep over each other in the reflection
-// (Registry.ts `mirrorPrepass`: the bamboo's leaves, the pines' needles) draws behind a depth
-// prepass of the mirror's own (`prepassOn`), as the scene draws its vegetation: on the horizon's
-// view the two kinds' clones cost the mirror more than every other plant kind's together, the others'
-// cards hardly overlap there, and each depth copy costs the main thread a draw. A depth-only copy of each
-// such vegetation copy draws first (`-mirror-depth`, two steps earlier,
-// VegetationPrepass.ts `depthMaterial`) and tests its alpha, and the clone, without an alpha test
-// in its shader, tests depth for equality, so the leaves hidden behind the front ones are rejected
-// before they are shaded. The image is that of the clone testing its alpha and writing its depth
-// itself, the leaves' overdraw shaded once (`flags.mirrorPrepass = false` draws it that way, on a
-// running page too). An islander's skinned mesh is copied bound to its skeleton. The copies are
-// made as their meshes appear, follow their transforms, geometry and visibility, and are disposed a
-// few renders after their meshes leave, as the opaque prepass's are (post/OpaquePrepass.ts).
-//
-// The land's cull (`setLand`, `reflectionTest`): the mirror camera sees a point above the sea along
-// the line that crosses the sea's level at P. Where P lies on the land, the land stands between, and
-// the sea's reflection never shows the point; from the island's views most plants stand where only
-// the land shows their reflection, yet the mirror would draw them all. A reflection view is culled
-// against its occluders as the main view is; here the occluder is the land's sea-level outline, the
-// shore field (its distance, negative over the land), tested per plant in the cull
-// (vegetation/VegetationCull.ts `CullTest`). A plant's bounding sphere is left out when, for
-// REFLECTION.points heights from its lowest point above the sea to its top, every P lies further
-// inland than the sphere's radius (the spread of P over the sphere) and the field's texel
-// (REFLECTION.margin). The water reads the mirror along its waves' reflected directions (Water.ts),
-// and where such a direction's line crosses the level on the land the mirror sees through the land
-// (its inner faces are not drawn) to what stands behind it: the cull leaves those plants out, so
-// that water by the shore no longer shows a plant the land hides, the only change it makes to the
-// image (specks in the water along the coast, mostly in the farthest view).
+// depth, on the view's layer, whose box reaches above the plane, except under the roots left out:
+// the sky's dome, the lightning, the plants, and what never rises above the sea and whose instanced
+// draws the box cannot tell (`leaveOut`: the island's deeper swimmers and its sea floor's life). The
+// plants are left out because the waves break their reflection up: from the island's views a mirror
+// with them differs in about one pixel in a thousand, in specks along the coast, and it cost a
+// twentieth of the frame's GPU time. An islander's skinned mesh is copied bound to its skeleton. The
+// copies are made as their meshes appear, follow their transforms, geometry and visibility, and are
+// disposed a few renders after their meshes leave, as the opaque prepass's are
+// (post/OpaquePrepass.ts).
 //
 // Lighting: the sun's light in the mirror's scene is a copy of the scene's (its direction, colour
 // and intensity each frame) that shares the scene's shadow map (`shadow`), which the sun's map
@@ -136,44 +99,6 @@ export const MIRROR_SCALE = 0.5;
 export const MIRROR_GUARD = 1.1;
 // The near plane's depth under the sea's level (m).
 const NEAR_MARGIN = 0.05;
-// How many times as wide as the scene's switch the mirror's plants' stems are where they change to
-// their far level (`userData.switchScale`): a planar reflection draws a coarser level of detail, as
-// engines' reflection captures do, since the waves break up what the near level adds and the
-// mirror redraws every plant it sees. At 8 a bamboo culm switches some 6 m from the camera at the
-// island view, so the mirror draws the far level of all but the closest plants.
-const PLANT_SWITCH = 8;
-const plantSwitch = tune( 'sea.mirror.plantSwitch', PLANT_SWITCH, { min: 1, max: 32, scale: 'log' } );
-// The land's cull (see the header): the heights tested along a plant's sphere and the margin for
-// the shore field's texels (m).
-const REFLECTION = { points: 5, margin: 2 } as const;
-
-/** The plants' cull test in the mirror over the land's `shore` field (see the header): whether a
- * bounding sphere seen from the mirror camera at `eye` (under the sea) may show on the water. */
-function reflectionTest( shore: THREE.TextureNode ): CullTest {
-
-	return ( sphere, eye ) => {
-
-		const level = shared.waterLevel;
-		// a sphere wholly under the sea is kept (the mirror's near plane clips it)
-		let shows = sphere.y.add( sphere.w ).lessThanEqual( level );
-		const lo = max( sphere.y.sub( sphere.w ), level.add( 0.01 ) ).toVar();
-		const hi = max( sphere.y.add( sphere.w ), lo ).toVar();
-		const drop = max( level.sub( eye.y ), 1e-3 ).toVar();
-		const reach = sphere.w.add( REFLECTION.margin ).toVar();
-		for ( let k = 0; k < REFLECTION.points; k ++ ) {
-
-			// P for a height y on the sphere's axis, and how far inland it lies
-			const y = mix( lo, hi, k / ( REFLECTION.points - 1 ) );
-			const p = eye.xz.add( sphere.xz.sub( eye.xz ).mul( drop.div( y.sub( eye.y ) ) ) );
-			const inland = texture( shore, p.sub( shared.shoreXform.xy ).mul( shared.shoreXform.zw ) ).level( float( 0 ) ).r.negate();
-			shows = shows.or( inland.lessThan( reach ) );
-
-		}
-		return shows;
-
-	};
-
-}
 // How far under the plane (m) a mesh's box may reach and still be left out of the mirror.
 const BOX_MARGIN = 0.1;
 // The haze's table: its directions round (columns) and up (rows) per group of numbers.
@@ -218,14 +143,15 @@ const _point = new THREE.Vector3();
 const _clip = new THREE.Vector4();
 const _q = new THREE.Vector4();
 
-// whether a mesh draws opaque into the scene's colour and depth on the view's layer (a vegetation
-// material writes its depth in its own prepass and tests it equal here: its clone writes it)
+// whether a mesh draws opaque into the scene's colour and depth on the view's layer. Never a plant's
+// draw (vegetation/PlantInstances.ts), left out or not: its cull serves the scene camera's one view,
+// which a draw by the mirror's camera would undo.
 function drawsOpaque( object: THREE.Object3D ): object is THREE.Mesh {
 
 	const mesh = object as THREE.Mesh;
-	if ( ! mesh.isMesh || mesh.userData.prepassCopy || Array.isArray( mesh.material ) || ! mesh.layers.isEnabled( 0 ) ) return false;
+	if ( ! mesh.isMesh || mesh.userData.prepassCopy || mesh.userData.plantDraw !== undefined || Array.isArray( mesh.material ) || ! mesh.layers.isEnabled( 0 ) ) return false;
 	const m = mesh.material as THREE.NodeMaterial;
-	return m.isNodeMaterial === true && ( m.depthWrite !== false || m.userData.vegetation === true ) && ! m.transparent && m.colorWrite;
+	return m.isNodeMaterial === true && m.depthWrite !== false && ! m.transparent && m.colorWrite;
 
 }
 
@@ -237,68 +163,14 @@ function topOf( box: THREE.Box3, matrix: THREE.Matrix4 ): number {
 
 }
 
-// A vegetation material as the mirror draws it: a clone (its nodes shared, its overrides of three's
-// methods copied, its node-holding user data left out of the copy, which three makes through JSON)
-// that tests its alpha and writes its depth, single-sampled, without the dither of the temporal
-// modes (`alphaTestNode`) and without the depth prepass's equal test.
-function mirrorMaterial( source: THREE.NodeMaterial ): THREE.NodeMaterial {
+// A mesh's copy. `met`: the render the mesh was last met above the sea in (a stamp on the copy rather
+// than a map emptied and filled each render, which takes a new table and grows it again, garbage
+// that outlived young collections and brought on the old generation's).
+type Copy = { mesh: THREE.Mesh; copy: THREE.Mesh; met: number };
 
-	const data = source.userData;
-	const plain: Record<string, unknown> = {};
-	for ( const [ key, value ] of Object.entries( data ) ) if ( value === null || [ 'number', 'string', 'boolean' ].includes( typeof value ) ) plain[ key ] = value;
-	source.userData = plain;
-	let m: THREE.NodeMaterial;
-	try {
-
-		m = source.clone() as THREE.NodeMaterial;
-
-	} finally {
-
-		source.userData = data;
-
-	}
-	const own = source as unknown as Record<string, unknown>, copy = m as unknown as Record<string, unknown>;
-	for ( const key of Object.getOwnPropertyNames( source ) ) if ( typeof own[ key ] === 'function' ) copy[ key ] = own[ key ];
-	m.userData.prepassOpaque = false;
-	m.userData.prepassOn = false;
-	m.alphaTestNode = null;
-	if ( ! ( m.alphaTest > 0 ) ) m.alphaTest = 0.5;
-	m.depthWrite = true;
-	m.depthFunc = THREE.LessEqualDepth;
-	m.name = ( source.name || 'vegetation' ) + '-mirror';
-	// Behind the mirror's own prepass (see the header) the clone draws without its alpha test,
-	// testing depth for equality: the shader leaves the test out (`setupDiffuseColor`), and the
-	// shader with it and the one without need keys of their own (three's key leaves out userData).
-	// Both programs place every vertex alike (`invariantPosition`).
-	invariantPosition( m );
-	const setup = m.setupDiffuseColor;
-	( m as unknown as { setupDiffuseColor: ( b: THREE.NodeBuilder ) => void } ).setupDiffuseColor = function ( this: THREE.NodeMaterial, builder: THREE.NodeBuilder ) {
-
-		const test = this.alphaTest;
-		if ( this.userData.mirrorOpaque ) this.alphaTest = 0;
-		setup.call( this, builder );
-		this.alphaTest = test;
-
-	};
-	const key = m.customProgramCacheKey;
-	m.customProgramCacheKey = function ( this: THREE.NodeMaterial ) {
-
-		return key.call( this ) + ( this.userData.mirrorOpaque ? '|mirrorOpaque' : '' );
-
-	};
-	return m;
-
-}
-
-// `depth`: a vegetation copy's depth copy, drawn first (see the header). `met`: the render the
-// mesh was last met above the sea in, `hidden`: whether the content hides it then (a stamp on the
-// copy rather than a map emptied and filled each render, which takes a new table and grows it
-// again, garbage that outlived young collections and brought on the old generation's)
-type Copy = { mesh: THREE.Mesh; copy: THREE.Mesh; depth: THREE.Mesh | null; met: number; hidden: boolean };
-
-/** What the sea's mirror draws (see the header): the whole scene above the sea, all but the plants,
- * or nothing (the water reflects the sky's panorama alone). */
-export type MirrorContent = 'all' | 'land' | 'sky';
+/** What the sea's mirror draws (see the header): the scene above the sea, or nothing (the water
+ * reflects the sky's panorama alone). */
+export type MirrorContent = 'scene' | 'sky';
 
 export class SeaMirror {
 
@@ -326,23 +198,13 @@ export class SeaMirror {
 		world: uniform( new THREE.Matrix4() ), position: uniform( new THREE.Vector3() ), on: uniform( 0 ),
 	};
 	/** What the mirror draws (`setContent`). */
-	content: MirrorContent = 'all';
-	// what the copies follow: the scene, the roots left out, the plants' roots, the copies and the clones
+	content: MirrorContent = 'scene';
+	// what the copies follow: the scene, the roots left out, the copies
 	private source: THREE.Scene | null = null;
 	private readonly leftOut = new Set<THREE.Object3D>();
-	private readonly plants = new Set<THREE.Object3D>();
-	// the roots whose vegetation draws behind the mirror's prepass (Registry.ts `mirrorPrepass`)
-	private readonly prepassed = new Set<THREE.Object3D>();
-	// whether a frame has drawn the mirror whole (see the header), and whether this frame does so
+	// whether a frame has drawn the mirror (see the header)
 	private primed = false;
-	private priming = false;
 	private readonly copies = new Map<THREE.Mesh, Copy>();
-	private readonly clones = new Map<THREE.Material, THREE.NodeMaterial>();
-	// the clones drawn behind the prepass, and their depth copies
-	private readonly prepassClones = new Map<THREE.Material, THREE.NodeMaterial>();
-	private readonly depthClones = new Map<THREE.Material, THREE.NodeMaterial>();
-	// whether the clones draw behind the depth copies, as last applied (null: apply again)
-	private prepassOn: boolean | null = null;
 	private readonly retired: { copy: THREE.Mesh; at: number }[] = [];
 	private renders = 0;
 	// the frame `due` last decided for, and its answer
@@ -366,7 +228,6 @@ export class SeaMirror {
 
 		const c = this.camera;
 		c.matrixAutoUpdate = false;
-		c.userData.cullView = 1;
 		c.userData.offScreen = true;
 		this.scene.name = 'sea mirror';
 		this.sun.name = 'sea mirror sun';
@@ -430,18 +291,6 @@ export class SeaMirror {
 
 	}
 
-	/** Sets the images' linear size against the render's (the quality's `water.mirrorScale`, applied
-	 * on a running page): the graph resizes them as at a resize of the render, so the next frame
-	 * draws what a load at that scale draws. */
-	/** The land's shore field (its sea-level distance, negative over the land), which the plants'
-	 * cull in the mirror tests their reflections against (see the header): set before the mirror's
-	 * first draw of the plants. */
-	setLand( shore: THREE.TextureNode ): void {
-
-		this.camera.userData.cullTest = reflectionTest( shore );
-
-	}
-
 	/** Sets what the mirror draws (the quality's `water.mirrorContent`, applied on a running page): the
 	 * next frame draws what a load with it draws. */
 	setContent( content: MirrorContent ): void {
@@ -450,6 +299,9 @@ export class SeaMirror {
 
 	}
 
+	/** Sets the images' linear size against the render's (the quality's `water.mirrorScale`, applied
+	 * on a running page): the graph resizes them as at a resize of the render, so the next frame
+	 * draws what a load at that scale draws. */
 	setScale( scale: number ): void {
 
 		this.scale = scale;
@@ -469,14 +321,11 @@ export class SeaMirror {
 
 	}
 
-	/** Mirrors the meshes of `scene` (`drawsOpaque`), now and as they change, except under `leaveOut`;
-	 * those under `plants` only while the content is `all`. */
-	install( scene: THREE.Scene, leaveOut: THREE.Object3D[], plants: THREE.Object3D[] = [], prepassed: THREE.Object3D[] = [] ): void {
+	/** Mirrors the meshes of `scene` (`drawsOpaque`), now and as they change, except under `leaveOut`. */
+	install( scene: THREE.Scene, leaveOut: THREE.Object3D[] ): void {
 
 		this.source = scene;
 		for ( const o of leaveOut ) this.leftOut.add( o );
-		for ( const o of plants ) this.plants.add( o );
-		for ( const o of prepassed ) this.prepassed.add( o );
 		this.scene.environment = scene.environment;
 		this.scene.onBeforeRender = () => this.follow();
 		// (the copies made now, for the pipelines' warm-up)
@@ -503,11 +352,11 @@ export class SeaMirror {
 		camera.updateMatrixWorld();
 		const may = water && this.source !== null && debugFlags.seaMirror !== false && camera.matrixWorld.elements[ 13 ] > shared.waterLevel.value + NEAR_MARGIN;
 		const shown = may && this.content !== 'sky';
-		this.priming = may && ! this.primed && this.content !== 'all';
+		this.drawn = shown || ( may && ! this.primed );
 		this.primed ||= may;
-		this.drawn = shown || this.priming;
-		// (the water reads the mirror only where it holds the content: not in a priming frame)
-		this.uniforms.on.value = shown && ! this.priming ? 1 : 0;
+		// (the water reads the mirror only where the content is the scene: not in a frame that only
+		// builds its pipelines)
+		this.uniforms.on.value = shown ? 1 : 0;
 		// (the frame's `when` runs before any pass, outside the jittered span: the camera unjittered)
 		if ( this.drawn ) this.update( camera as THREE.PerspectiveCamera );
 		return this.drawn;
@@ -581,10 +430,6 @@ export class SeaMirror {
 		const p = c.projectionMatrix;
 		p.copy( camera.projectionMatrix );
 		const e = p.elements;
-		// the plants switch where their stems are PLANT_SWITCH times as many of the mirror's pixels
-		// wide as of the scene's at the scene camera's switch (vegetation/Lod.ts): the images' pixels
-		// per radian are the render's times the scale, the guard band left out
-		c.userData.switchScale = switchScale( e[ 5 ] ) * this.scale / plantSwitch();
 		// the guard band: the clip x and y rows narrowed, the frustum widened
 		for ( const i of [ 0, 4, 8, 12, 1, 5, 9, 13 ] ) e[ i ] /= MIRROR_GUARD;
 		this.lens.value.set( e[ 0 ], e[ 5 ], e[ 8 ], e[ 9 ] );
@@ -621,83 +466,40 @@ export class SeaMirror {
 		// skeleton once per frame, at its first draw, which is the mirror's)
 		source.updateMatrixWorld();
 		const level = shared.waterLevel.value;
-		// the meshes above the sea, each with whether the content hides it (a plant's, under `land`)
-		const plants = this.content === 'all' || this.priming ? null : this.plants;
 		const renders = this.renders;
-		const visit = ( o: THREE.Object3D, hidden: boolean ) => {
+		const visit = ( o: THREE.Object3D ) => {
 
 			if ( this.leftOut.has( o ) ) return;
-			const hides = hidden || plants?.has( o ) === true;
-			if ( drawsOpaque( o ) && this.above( o, level ) ) {
-
-				const entry = this.copies.get( o ) ?? this.make( o );
-				entry.met = renders;
-				entry.hidden = hides;
-
-			}
-			for ( const child of o.children ) visit( child, hides );
+			if ( drawsOpaque( o ) && this.above( o, level ) ) ( this.copies.get( o ) ?? this.make( o ) ).met = renders;
+			for ( const child of o.children ) visit( child );
 
 		};
-		visit( source, false );
-		// the vegetation's prepass (`flags.mirrorPrepass`, on unless false, switched on a running page)
-		const prepass = debugFlags.mirrorPrepass !== false;
-		if ( prepass !== this.prepassOn ) {
-
-			this.prepassOn = prepass;
-			for ( const m of this.prepassClones.values() ) {
-
-				m.depthWrite = ! prepass;
-				m.depthFunc = prepass ? THREE.EqualDepth : THREE.LessEqualDepth;
-				m.userData.mirrorOpaque = prepass;
-				m.needsUpdate = true;
-
-			}
-
-		}
+		visit( source );
 		for ( const [ mesh, entry ] of this.copies ) if ( entry.met !== renders ) {
 
 			this.scene.remove( entry.copy );
-			if ( entry.depth ) {
-
-				this.scene.remove( entry.depth );
-				this.retired.push( { copy: entry.depth, at: renders + RETIRE_AFTER } );
-
-			}
 			this.copies.delete( mesh );
 			this.retired.push( { copy: entry.copy, at: renders + RETIRE_AFTER } );
 
 		}
-		for ( const { mesh, copy, depth, hidden } of this.copies.values() ) {
+		for ( const { mesh, copy } of this.copies.values() ) {
 
 			copy.matrixWorld.copy( mesh.matrixWorld );
 			copy.geometry = mesh.geometry;
 			copy.renderOrder = mesh.renderOrder;
 			copy.frustumCulled = mesh.frustumCulled;
 			copy.receiveShadow = mesh.receiveShadow;
-			let shown = ! hidden;
+			let shown = true;
 			for ( let o: THREE.Object3D | null = mesh; o && shown; o = o.parent ) shown = o.visible;
 			copy.visible = shown;
-			if ( depth ) {
-
-				depth.matrixWorld.copy( mesh.matrixWorld );
-				depth.geometry = mesh.geometry;
-				depth.renderOrder = mesh.renderOrder - 2;
-				depth.frustumCulled = mesh.frustumCulled;
-				depth.visible = shown && prepass;
-
-			}
 			if ( ( mesh as THREE.InstancedMesh ).isInstancedMesh ) {
 
-				const from = mesh as THREE.InstancedMesh;
-				for ( const to of depth ? [ copy, depth ] as THREE.InstancedMesh[] : [ copy as THREE.InstancedMesh ] ) {
-
-					to.instanceMatrix = from.instanceMatrix;
-					to.instanceColor = from.instanceColor;
-					to.count = from.count;
-					to.boundingSphere = from.boundingSphere;
-					to.boundingBox = from.boundingBox;
-
-				}
+				const from = mesh as THREE.InstancedMesh, to = copy as THREE.InstancedMesh;
+				to.instanceMatrix = from.instanceMatrix;
+				to.instanceColor = from.instanceColor;
+				to.count = from.count;
+				to.boundingSphere = from.boundingSphere;
+				to.boundingBox = from.boundingBox;
 
 			}
 			if ( ( mesh as THREE.SkinnedMesh ).isSkinnedMesh ) {
@@ -735,11 +537,11 @@ export class SeaMirror {
 	/** The scene's sun, whose light and shadow map the mirror's takes. */
 	key: THREE.DirectionalLight | null = null;
 
-	// whether a mesh's box reaches above the plane (a plant's draw, an instanced or a skinned mesh
-	// draws wherever its instances or its bones put it: always)
+	// whether a mesh's box reaches above the plane (an instanced or a skinned mesh draws wherever its
+	// instances or its bones put it: always)
 	private above( mesh: THREE.Mesh, level: number ): boolean {
 
-		if ( mesh.userData.plantDraw !== undefined || ( mesh as THREE.InstancedMesh ).isInstancedMesh || ( mesh as THREE.SkinnedMesh ).isSkinnedMesh ) return true;
+		if ( ( mesh as THREE.InstancedMesh ).isInstancedMesh || ( mesh as THREE.SkinnedMesh ).isSkinnedMesh ) return true;
 		const geometry = mesh.geometry;
 		if ( ! geometry.boundingBox ) geometry.computeBoundingBox();
 		return topOf( geometry.boundingBox!, mesh.matrixWorld ) > level - BOX_MARGIN;
@@ -749,30 +551,7 @@ export class SeaMirror {
 	// a mesh's copy in the mirror's scene
 	private make( mesh: THREE.Mesh ): Copy {
 
-		let material = mesh.material as THREE.NodeMaterial;
-		let depthCopy: THREE.NodeMaterial | null = null;
-		if ( material.userData.vegetation === true ) {
-
-			let prepassed = false;
-			for ( let o: THREE.Object3D | null = mesh; o && ! prepassed; o = o.parent ) prepassed = this.prepassed.has( o );
-			const clones = prepassed ? this.prepassClones : this.clones;
-			let clone = clones.get( material );
-			if ( ! clone ) {
-
-				clones.set( material, clone = mirrorMaterial( material ) );
-				if ( prepassed ) {
-
-					this.depthClones.set( material, depthMaterial( clone as THREE.MeshStandardNodeMaterial, true ) );
-					// (the new clone takes the prepass's state)
-					this.prepassOn = null;
-
-				}
-
-			}
-			if ( prepassed ) depthCopy = this.depthClones.get( material )!;
-			material = clone;
-
-		}
+		const material = mesh.material as THREE.NodeMaterial;
 		let copy: THREE.Mesh;
 		if ( ( mesh as THREE.SkinnedMesh ).isSkinnedMesh ) {
 
@@ -793,49 +572,10 @@ export class SeaMirror {
 		copy.matrixAutoUpdate = false;
 		copy.matrixWorldAutoUpdate = false;
 		copy.castShadow = false;
-		// a plant's draw culls a view of its own for the mirror camera (vegetation/PlantInstances.ts)
-		if ( mesh.userData.plantDraw !== undefined ) copy.onBeforeRender = ( renderer, scene, camera, geometry, m, group ) => {
-
-			mesh.onBeforeRender( renderer, scene, camera, geometry, m, group );
-			followPlantDraw( copy, mesh );
-
-		};
-		// a vegetation copy's depth copy (see the header): the same draw, its plant draw's cull
-		// made for the same camera, so its instances are the shaded copy's
-		let depth: THREE.Mesh | null = null;
-		if ( depthCopy ) {
-
-			const skinned = ( mesh as THREE.SkinnedMesh ).isSkinnedMesh;
-			if ( skinned ) throw new Error( `SeaMirror: a skinned vegetation mesh (${ mesh.name }) has no depth copy` );
-			const d = ( mesh as THREE.InstancedMesh ).isInstancedMesh ? new THREE.InstancedMesh( mesh.geometry, depthCopy, ( mesh as THREE.InstancedMesh ).instanceMatrix.count ) : new THREE.Mesh( mesh.geometry, depthCopy );
-			d.name = mesh.name + '-mirror-depth';
-			d.userData.prepassCopy = true;
-			d.matrixAutoUpdate = false;
-			d.matrixWorldAutoUpdate = false;
-			d.castShadow = false;
-			d.receiveShadow = false;
-			if ( mesh.userData.plantDraw !== undefined ) d.onBeforeRender = ( renderer, scene, camera, geometry, m, group ) => {
-
-				mesh.onBeforeRender( renderer, scene, camera, geometry, m, group );
-				followPlantDraw( d, mesh );
-
-			};
-			depth = d;
-			this.scene.add( d );
-
-		}
-		const entry: Copy = { mesh, copy, depth, met: this.renders, hidden: false };
+		const entry: Copy = { mesh, copy, met: this.renders };
 		this.copies.set( mesh, entry );
 		this.scene.add( copy );
 		return entry;
-
-	}
-
-	/** The quads' materials and the vegetation's clones and their depth copies, for the pipelines'
-	 * warm-up. */
-	get materials(): THREE.Material[] {
-
-		return [ this.hazeQuad.material as THREE.Material, this.skyQuad.material as THREE.Material, ...this.clones.values(), ...this.prepassClones.values(), ...this.depthClones.values() ];
 
 	}
 

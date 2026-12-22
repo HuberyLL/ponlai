@@ -48,10 +48,6 @@ export const USER_DATA = {
 		on: 'material', sets: 'VegetationPrepass.ts', reads: 'VegetationPrepass.ts',
 		means: 'the material draws over its depth prepass without its cut-out test (part of its cache key)',
 	},
-	mirrorOpaque: {
-		on: 'material', sets: 'SeaMirror.ts', reads: 'SeaMirror.ts',
-		means: 'a vegetation clone in the sea\'s mirror draws over the mirror\'s depth prepass without its cut-out test (part of its cache key)',
-	},
 	prepassOn: {
 		on: 'material', sets: 'VegetationPrepass.ts', reads: 'VegetationPrepass.ts',
 		means: 'whether the depth prepass is on for the material, as last applied',
@@ -156,21 +152,9 @@ export const USER_DATA = {
 		on: 'material', sets: 'WindMotion.ts, VegetationShadow.ts', reads: 'WindMotion.ts, VegetationShadow.ts',
 		means: 'false when the material builds without the wind\'s motion in its velocity (a debug flag; part of its cache key)',
 	},
-	cullView: {
-		on: 'object', sets: 'ocean/SeaMirror.ts (its camera)', reads: 'vegetation/PlantInstances.ts',
-		means: 'on a camera: which of the plants\' cull views its draws take (0, the scene camera\'s, when unset)',
-	},
 	offScreen: {
 		on: 'object', sets: 'ocean/SeaMirror.ts (its camera)', reads: 'post/ScreenView.ts onScreen',
 		means: 'on a camera: true where it is not the scene camera, so its draws read no screen-space result of the scene\'s frame',
-	},
-	cullTest: {
-		on: 'object', sets: 'ocean/SeaMirror.ts (its camera)', reads: 'vegetation/VegetationCull.ts',
-		means: 'on a camera: a further test of a record\'s bounding sphere its view\'s cull applies (the mirror\'s: whether the land hides the record\'s reflection)',
-	},
-	switchScale: {
-		on: 'object', sets: 'ocean/SeaMirror.ts (its camera)', reads: 'vegetation/Lod.ts viewSwitchScale',
-		means: 'on a camera: the plants\' level switch scale its draws take, in place of its own projection\'s',
 	},
 } as const satisfies Record<string, UserDataKey>;
 

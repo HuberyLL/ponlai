@@ -306,10 +306,10 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 
 	// (the ground truth renders at the canvas's resolution: no dynamic scale)
 	const dynamicRule = options.dynamicScale && 'dynamic' in quality.render && AA_MODE !== 'gt' ? quality.render : null;
-	// Under TAA and FSR 3 the floor rises so the canvas is at most TEMPORAL_MAX_UPSCALE times the render per axis
+	// Under TAA the floor rises so the canvas is at most TEMPORAL_MAX_UPSCALE times the render per axis
 	// (DynamicResolution.ts).
 	const start = host.size();
-	const dynamicResolution = dynamicRule ? new DynamicResolution( { ...dynamicRange( start.height, host.pixelRatio(), dynamicRule, DPR_CAP ), step: dynamicRule.dynamic.step, maxUpscale: AA_MODE === 'taa' || AA_MODE === 'fsr3' ? TEMPORAL_MAX_UPSCALE : Infinity, store: host.store } ) : null;
+	const dynamicResolution = dynamicRule ? new DynamicResolution( { ...dynamicRange( start.height, host.pixelRatio(), dynamicRule, DPR_CAP ), step: dynamicRule.dynamic.step, maxUpscale: AA_MODE === 'taa' ? TEMPORAL_MAX_UPSCALE : Infinity, store: host.store } ) : null;
 	const frameRateParam = params.get( 'frameRate' );
 	// (the queue whose completed work bounds a paused page's frames in flight)
 	const gpuQueue = gpuDevice<{ queue: { onSubmittedWorkDone(): Promise<void> } }>( renderer ).queue;

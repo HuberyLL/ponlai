@@ -27,7 +27,7 @@
 import * as THREE from 'three/webgpu';
 import { abs, float, fract, fwidth, max, min, mix, positionWorld, smoothstep, vec3 } from 'three/tsl';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { startScene, bakeRainCollision, createMovingShadows, declareSceneEvents, defaultPlant, neutralBounceGround, neutralFields, neutralLattice, placeVegetation, renderEvent, Vegetation, type SceneContent } from '../../packages/render/index.ts';
+import { startScene, bakeRainCollision, createMovingShadows, declareSceneEvents, defaultPlant, neutralFields, neutralLattice, placeVegetation, renderEvent, Vegetation, type SceneContent } from '../../packages/render/index.ts';
 import { browserHost } from '../../packages/render/browser.ts';
 import type { Look } from '../../packages/render/setup.ts';
 import { bareLook, loadVillager, PROPORTIONS } from '../../packages/island/index.ts';
@@ -277,10 +277,10 @@ export async function startMotionPage( look: Look ): Promise<void> {
 		ground( { shared } ) {
 
 			neutral = neutralFields( { half: FIELD_HALF, shore: - 1000, floor: GROUND, xform: shared.shoreXform.value } );
-			return { fields: neutral.fields, bounceGround: neutralBounceGround( { ground: GROUND, albedo: [ GREY, GREY, GREY ] } ), shoreData: neutral.shoreData };
+			return { fields: neutral.fields, shoreData: neutral.shoreData };
 
 		},
-		afterBounce( { render } ) {
+		afterGround( { render } ) {
 
 			ground = groundDisc( GROUND, gridGround() );
 			render.scene.add( ground, stage );

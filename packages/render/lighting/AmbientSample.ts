@@ -61,7 +61,7 @@ import { onSceneDispose } from '../SceneDispose.ts';
 //   volumetric haze reads it (weather/VolumetricHaze.ts, its cover's `skyVisibility`, given by
 //   Pipeline.ts) as the sky its froxels see; no material reads it.
 // - The receivers (`AmbientReceiver`), through the one place each lighting model takes its ambient
-//   diffuse: GroundBounceLightingModel and every model built on it hand theirs to the ambient grade
+//   diffuse: SurfaceLightingModel and every model built on it hand theirs to the ambient grade
 //   (AmbientGrade.ts `useAmbientGrade`), which replaces three's environment irradiance with
 //   `ambientEnvironment`'s. The cliffs and the stones keep the volume under the water, carried down
 //   the column (lighting/Underwater.ts); the sea floor takes the environment's light. The
@@ -135,17 +135,14 @@ import { onSceneDispose } from '../SceneDispose.ts';
 //   (world/Grass.ts `aoCanopy`, `grass.ao.canopy`).
 //
 // Load flags (debug builds, `flags=`): `ambientVolume:0` (or false) builds every material on the
-// environment's irradiance as before the volume, the ground bounce whole (the shaders those
-// materials built before this module); `groundBounceLand` keeps the ground bounce's land
-// (GroundBounce.ts) beside the volume, which carries the key's bounce off the land itself;
+// environment's irradiance as before the volume;
 // `canopyShadow` keeps the canopy's shadowing beside it (the A/B of the double darkening; the world's
 // chunks are baked with it, so the flag is part of their cache key: world/WorldChunks.ts);
 // `ambientVolumeOff:<kinds>` sends the receivers named (`/` between them; `all` every one) back to
 // the environment's irradiance, the rest unchanged, to time each one's read of the volume
 // (`AmbientReceiver.kind`: terrain, stones, meadow, culms, leaves, figures (both looks), else the
-// material's name, such as yunpeng or fish). It is for timing only: the chunks' bakes and the
-// ground bounce's land stay the volume path's (`CANOPY_SHADE`, `GROUND_BOUNCE_LAND`), so a
-// receiver sent back is lit as neither path lights it; `ambientVolume:0` gives the old path.
+// material's name, such as yunpeng or fish). It is for timing only: the chunks' bakes stay
+// the volume path's (`CANOPY_SHADE`), so a receiver sent back is lit as neither path lights it; `ambientVolume:0` gives the old path.
 
 type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
@@ -153,8 +150,6 @@ type V4 = THREE.Node<'vec4'>;
 
 /** Materials read the ambient volume (off with `flags=ambientVolume:0`, at load). */
 export const AMBIENT_VOLUME = debugFlags.ambientVolume !== false && debugFlags.ambientVolume !== 0;
-/** The ground bounce keeps its land: without the volume, or with `flags=groundBounceLand`. */
-export const GROUND_BOUNCE_LAND = ! AMBIENT_VOLUME || debugFlags.groundBounceLand === true || debugFlags.groundBounceLand === 1;
 /** The bamboo's canopy darkens the sky light of what stands under it on its own (the island's and
  * the meadow's baked sky visibility, world/Chunks.ts; the culms' by their height,
  * world/BambooMaterials.ts): without the volume, or with `flags=canopyShadow`. */
