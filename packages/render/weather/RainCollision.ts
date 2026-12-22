@@ -58,8 +58,8 @@ export class RainCollision {
 	/** Height of the first surface a drop meets falling onto world (x, z): the island's top
 	 * wherever it was drawn, else the sea. */
 	readonly groundAt: ( xz: V2 ) => F;
-	/** `groundAt` built inline, for a kernel of its own (a layout helper reading uniforms can be
-	 * emitted with another compute kernel's uniform names: docs/reference/three-behaviour.md, Shader functions) */
+	/** `groundAt` built inline, for a kernel of its own (docs/reference/three-behaviour.md, Shader
+	 * functions) */
 	readonly topAt: ( xz: V2 ) => F;
 	/** 1 once the bake has finished, 0 before (the haze's rest starts over on it) */
 	version = 0;
@@ -100,7 +100,6 @@ export class RainCollision {
 
 	}
 
-	/** The map the readers sample (the bake's, once finished). */
 	get target(): THREE.RenderTarget { return this.front; }
 
 	/** Covers the land's box `bounds` (WorldShapes.landBounds) and PAD round it, for the bake (the
@@ -154,7 +153,6 @@ export class RainCollision {
 		} );
 		scene.updateMatrixWorld( true );
 		const list = [ ...this.proxies.values() ];
-		// every geometry drawn whole (the grass sets its blades' range per view draw)
 		const ranges = list.map( ( p ) => [ p.geometry.drawRange.start, p.geometry.drawRange.count ] as const );
 		for ( const p of list ) p.geometry.setDrawRange( 0, Infinity );
 		const target = renderer.getRenderTarget(), autoClear = renderer.autoClear;
@@ -163,7 +161,6 @@ export class RainCollision {
 		renderer.setClearColor( 0x000000, 0 );
 		renderer.clear();
 		renderer.autoClear = false;
-		// the ground dry (see above), the weather's wetness back for the frame's own draws
 		const wetness = shared.wetness.value;
 		shared.wetness.value = 0;
 		// the leaves' alpha test at the base filtering (8x) whatever the setting: the map is drawn once
@@ -173,7 +170,6 @@ export class RainCollision {
 		renderer.setRenderTarget( target );
 		renderer.setClearColor( clear, alpha );
 		list.forEach( ( p, k ) => p.geometry.setDrawRange( ranges[ k ][ 0 ], ranges[ k ][ 1 ] ) );
-		// the finished map swapped in whole, with its placement; the empty one released
 		[ this.front, this.back ] = [ this.back, this.front ];
 		this.map.value = this.front.texture;
 		this.xform.value.copy( this.area.xform );
@@ -192,7 +188,6 @@ export class RainCollision {
 
 	}
 
-	// The mesh's proxy, made on first need: its height material, its instances.
 	private proxyOf( mesh: THREE.Mesh ): THREE.Mesh {
 
 		let proxy = this.proxies.get( mesh );
@@ -229,7 +224,6 @@ export class RainCollision {
 	}
 
 	private readonly scene = new THREE.Scene();
-	// the last bake's roots (`rebake`)
 	private roots: THREE.Object3D[] | null = null;
 	private readonly proxies = new Map<THREE.Mesh, THREE.Mesh>();
 	private readonly materials = new Map<THREE.Material, THREE.MeshBasicNodeMaterial>();

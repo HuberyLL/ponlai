@@ -2,8 +2,8 @@
 //
 // The haze's fog layer (VolumetricHaze.ts, whose header describes it, The fog layer) lights its
 // droplets through `dropletPhase`, two Henyey-Greenstein lobes summed over Wrenninge's octaves of
-// multiple scattering (Wrenninge, "Oz: The Great and Volumetric", SIGGRAPH 2013 talk). `DROPLET` holds the lobes and Wrenninge's b and c, the same in every key and
-// tunable on debug pages (`haze.fog.*`; a change rebakes the sky).
+// multiple scattering (Wrenninge, "Oz: The Great and Volumetric", SIGGRAPH 2013 talk). `DROPLET`
+// holds the lobes and Wrenninge's b and c, the same in every key.
 
 import * as THREE from 'three/webgpu';
 import { Fn, exp, float, max, mix } from 'three/tsl';
@@ -13,10 +13,10 @@ import { markSkyRetune } from '../sky/SkyRetune.ts';
 type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
 
-// The fog layer's droplets' phase toward the sun with their multiple scattering (see the header,
-// The fog layer): `nu` the cosine of the scattering angle, `tau` the fog layer's optical depth
-// toward the sun, `lobes` the two Henyey-Greenstein lobes ( forward g, backward g, backward
-// share ), `octaves` Wrenninge's ( a, b, c ). DROPLET_OCTAVES terms, the first the single scatter.
+// The fog layer's droplets' phase toward the sun with their multiple scattering: `nu` the cosine of
+// the scattering angle, `tau` the fog layer's optical depth toward the sun, `lobes` the two
+// Henyey-Greenstein lobes ( forward g, backward g, backward share ), `octaves` Wrenninge's ( a, b,
+// c ). DROPLET_OCTAVES terms, the first the single scatter.
 const DROPLET_OCTAVES = 4;
 export const dropletPhase = Fn( ( [ nu, tau, lobes, octaves ]: [ F, F, V3, V3 ] ) => {
 
@@ -42,8 +42,6 @@ export const dropletPhase = Fn( ( [ nu, tau, lobes, octaves ]: [ F, F, V3, V3 ] 
 	{ name: 'nu', type: 'float' }, { name: 'tau', type: 'float' }, { name: 'lobes', type: 'vec3' }, { name: 'octaves', type: 'vec3' },
 ] } );
 
-// The fog layer's parameters shared by every keyframe (see the header, The fog layer): the droplets' lobes and
-// Wrenninge's b and c.
 export const DROPLET = {
 	forward: tune( 'haze.fog.forward', 0.8, { min: 0.6, max: 0.9, onChange: markSkyRetune } ),
 	backward: tune( 'haze.fog.backward', - 0.3, { min: - 0.5, max: - 0.2, onChange: markSkyRetune } ),

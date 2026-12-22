@@ -18,13 +18,12 @@ import { reactiveUniforms, velocityOutput } from '../post/Motion.ts';
 
 // Thunderstorm lightning over the sea: each strike's profile, light and flash.
 //
-// Thunderstorm lightning, kilometres out over the sea. Most strikes stay inside the cloud and
-// light it from within (sheet lightning); the rest come down to the sea as a branching channel
-// (LightningStrike.ts). Following VolumetricCloudsCS1, every strike has its own profile: how
-// long it lasts, its return strokes, how nervously it flickers, its power, how far its light
-// carries through the cloud and its tint. One intensity per strike drives the light inside the
-// clouds (Clouds.flash), the channel and the flash on the island and the sea, so all three
-// pulse as one.
+// Most strikes stay inside the cloud and light it from within (sheet lightning); the rest come down
+// to the sea as a branching channel (LightningStrike.ts). Following VolumetricCloudsCS1, every
+// strike has its own profile: how long it lasts, its return strokes, how nervously it flickers, its
+// power, how far its light carries through the cloud and its tint. One intensity per strike drives
+// the light inside the clouds (Clouds.flash), the channel and the flash on the island and the sea,
+// so all three pulse as one.
 //
 // The storm is a function of the scene clock: time is cut into short slots, and a seeded hash
 // decides whether a strike begins in each and everything about it. A paused frame therefore
@@ -98,7 +97,6 @@ export interface ForcedStrike {
 	seed?: number;
 }
 
-// Hash of an integer pair to [0, 1).
 function hash( a: number, b: number ): number {
 
 	let t = Math.imul( a | 0, 0x9E3779B1 ) ^ Math.imul( ( b | 0 ) + 0x7F4A7C15, 0x85EBCA6B );
@@ -319,7 +317,6 @@ export class Lightning {
 
 	}
 
-	// The light inside the clouds and on the island.
 	private light( active: { strike: Strike; age: number }[], clouds: Clouds, viewer: THREE.Vector3 ): void {
 
 		const lit = new Map<string, { position: THREE.Vector3; reach: number; color: THREE.Color }>();
@@ -378,7 +375,6 @@ export class Lightning {
 
 	}
 
-	// The channels of the strikes that come down.
 	private draw( active: { strike: Strike; age: number }[] ): void {
 
 		const bolts = active.filter( ( { strike } ) => strike.kind === 'bolt' ).slice( 0, BOLTS );

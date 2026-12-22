@@ -6,18 +6,17 @@ type V2 = THREE.Node<'vec2'>;
 
 // Puddles: standing water that fills level hollows as the ground soaks and shrinks as it dries.
 //
-// Standing water fills fixed hollows on level ground as the ground soaks, drowning the meadow
-// blades but for a few tips, and shrinks inside its own damp stain as it dries. Puddles mirror the
-// sky through an art-directed reflectance (stronger than water's 2 %, still following Fresnel), so
-// they read as water from above.
+// The water drowns the meadow blades but for a few tips. Puddles mirror the sky through an
+// art-directed reflectance (stronger than water's 2 %, still following Fresnel), so they read as
+// water from above.
 
 /** Standing water on level ground: x = cover (0 to 1), y = depth (0 at the waterline, 1 where the
  * hollow is deep enough to hide the ground's relief), z = the soaked ground around each puddle.
- * Puddles fill the hollows of a fixed field as the ground soaks, grow while rain keeps it wet and
- * shrink as it dries, so they always reappear in the same places. The soaked margin is ground the
- * water has only just left: it stays dark a little longer than the puddle itself, so a drying
- * puddle leaves a dark rim and then a dark stain. `wetness` is the weather's persistent surface moisture;
- * `relief` (0 to 1, 0.5 neutral) lets the waterline creep into the ground's cracks first. */
+ * Puddles fill the hollows of a fixed field, so they always reappear in the same places. The soaked
+ * margin is ground the water has only just left: it stays dark a little longer than the puddle
+ * itself, so a drying puddle leaves a dark rim and then a dark stain. `wetness` is the weather's
+ * persistent surface moisture; `relief` (0 to 1, 0.5 neutral) lets the waterline creep into the
+ * ground's cracks first. */
 export const puddleField = Fn( ( [ xz, wetness, relief ]: [ V2, F, F ] ) => {
 
 	const hollows = mx_noise_float( vec3( xz.div( 3.2 ), 0.37 ) ).mul( 0.7 )

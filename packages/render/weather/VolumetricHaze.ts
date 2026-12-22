@@ -50,10 +50,10 @@ const SEA_DIFFUSE = 0.066;
 const DECK_AIR_GREY = 0.93;
 // Overcast's deck (see the header): the deck's diffuse law ( 3 / 7 )( 1 + 2 mu ) seen through the
 // air's Cornette-Shanks phase, over an even deck's of the same irradiance, as a quartic in the
-// view's sine of elevation whose coefficients are quadratics in the phase's anisotropy g (rows
-// from mu^0 up, each from g^0 up): a least-squares fit to the quadrature over the anisotropy's
-// tunable range, 0.5 to 0.9, within 0.004 at MIE_G and 0.037 at 0.9 (at MIE_G 0.71 looking
-// level, 1.12 straight up). A single cubic fitted at MIE_G alone was 0.07 off at 0.76.
+// view's sine of elevation whose coefficients are quadratics in the phase's anisotropy g (rows from
+// mu^0 up, each from g^0 up): a least-squares fit to the quadrature over the anisotropy's tunable
+// range, 0.5 to 0.9, within 0.004 at MIE_G and 0.037 at 0.9 (at MIE_G 0.71 looking level, 1.12
+// straight up).
 const DECK_DIFFUSE = [
 	[ 0.8457, - 0.0508, - 0.2595 ],
 	[ - 0.0331, 0.3896, - 0.2483 ],
@@ -79,7 +79,7 @@ const DRIFT_REACH = 8;
 // the light the sky sheds to the light the dome draws it at (shared.ts `seenNight`): the near air,
 // which veils the land the camera looks at, keeps the sky's own light, and the far air, which meets
 // the sky at the horizon, takes the seen sky's (as the far sea's reflection does, Water.ts
-// SEEN_SKY). See the header.
+// SEEN_SKY).
 const SEEN_AIR = { near: 200, far: 2000 } as const;
 
 // The atmospheric haze and the sea's fog as one participating medium in a froxel volume, after Patry,
@@ -111,14 +111,13 @@ const SEEN_AIR = { near: 200, far: 2000 } as const;
 //     HazeDepth.ts, which the clouds' march shares: `prepareMedium` writes the medium into the
 //     clouds' copy too (`cloudMedium`), and the low deck's view march ends where it closes.
 //   - the extinction is spectral: each band's is the density times the band's weight sigma, keyed
-//     by the hour and the weather (HazeKeys.ts: by day red : green : blue = 0.38 : 0.53 : 0.655, at
-//     the golden hour 0.45 : 0.53 : 1.19). The air loses its blue before its red (far land and sea
-//     turn blue-grey and the low sun's light reddens), while cloud and fog droplets scatter grey
-//     (the overcast's keys are still to be set toward it). The scattered light and the opacity are
-//     integrated per channel, so the light volume holds three channels of L / alpha and, in its
-//     fourth, the fog layer's drift (below), and the composite recomputes each channel's opacity. Every opacity the eye sees goes
-//     through the band-to-display matrix (sky/BandMatrix.ts, the identity by default): the light
-//     kernel's slice weights, the composite's opacity and the CPU `transmittance`.
+//     by the hour and the weather (HazeKeys.ts). The air loses its blue before its red (far land
+//     and sea turn blue-grey and the low sun's light reddens), while cloud and fog droplets scatter
+//     grey. The scattered light and the opacity are integrated per channel, so the light volume
+//     holds three channels of L / alpha and, in its fourth, the fog layer's drift (below), and the
+//     composite recomputes each channel's opacity. Every opacity the eye sees goes through the
+//     band-to-display matrix (sky/BandMatrix.ts, the identity by default): the light kernel's slice
+//     weights, the composite's opacity and the CPU `transmittance`.
 //   - a froxel grid over the view in slices each deeper than the one before by a fixed share (the
 //     talk's PS4 grid is 128 x 64 x 64; the high tier's 160 x 90 makes a froxel about 16 render pixels
 //     across at 1440p). Its size does not follow the render's scale. The quality's `post.hazeGrid`
@@ -166,77 +165,65 @@ const SEEN_AIR = { near: 200, far: 2000 } as const;
 //     times the weather's diffuse gain and the sun's times its direct share, the sun's before the
 //     weather's day sky (Sky.ts `sunBeamIlluminance`: the day sky lowers the sky's own light the
 //     sun gives, not the beam through the air below it, which the land's key keeps too; under
-//     overcast's closed deck it sets with the land's key, by the disk's visible share); the sun's Rayleigh
-//     colour is the aerosol's times the key's `sunRayleigh`. Each share has one weight, keyed
-//     (HazeKeys.ts), the weather's gain over both (2 under cloud) and `gain` (1, an A/B parameter) over
-//     the sum; the rows, the phases and the colours being the sky's own, a weight is about the
-//     share's light per unit of opacity over the sky's (at noon and an evening sun of 12 the
-//     Rayleigh share's, at a weight of 1, about 1.0 - 1.3 of the sky's 60 - 90 degrees from the
-//     sun). A gain over the keys' gains and weights (1.87 times 1.73 times 2.03 by day) had
-//     stacked to 6.6 on it. The moon lights the haze
-//     the same way, its two shares added to the sun's:
-//     the moon's fog table (its shares under the moon's gains, Atmosphere.ts `moonRayleigh`,
-//     `moonMie`, as the sky's are), its direction (the night key's: Sky.ts `track`), phases and
-//     earth shadow, and its colours the sun's form on the moon's light (Atmosphere `moonIlluminance`,
-//     the moon's sky, for its sky share; Sky.ts `moonBeamIlluminance`, the moon's beam before the
-//     weather's day sky, for its direct share), except for its aerosol share, whose light and lobe are its own
-//     (MOON_AEROSOL): a pale blue-green of the same luminance as the moon's sky light, times a gain,
-//     through a Cornette-Shanks lobe of its own anisotropy, so the glow of the air around the moon is
-//     tuned apart from the sun's while the day keeps the sky's lobe. Both bodies take the key light's
-//     visibility below, which follows the moon at night, when the sun's shares are dark under the
-//     earth's shadow and the horizon. The moon's table is read along the moon's direction at the
-//     froxel's altitude, the sun's along the view. A row along the view is the in-scatter over that
-//     ray's whole path and grows toward the horizon, so read along the view the haze's moonlight was
-//     the phase's angle from the moon times the view's elevation: on the moon's side the far sky
-//     brightened low down from the table (the moon's aerosol share alone about two thirds of the
-//     sky 5 - 15 degrees up and more than 25 degrees from the moon), and the glow round the moon
-//     came out flat in angle, its outer rings taking in the bright low rows. A haze lit by the moon
-//     scatters it once, its angular shape set by the phase alone (Wronski, "Volumetric Fog",
-//     SIGGRAPH 2014; Hillaire, "Physically Based and Unified Volumetric Rendering in Frostbite",
-//     SIGGRAPH 2015): read along the moon, the moonlight a unit of haze scatters depends on the view
-//     only through the phases, the view's elevation enters only through the haze's density and depth
-//     along it, and toward the moon, where the view's elevation is the moon's, the level is the
-//     one the view's row gave. Measured on the composite's sky at a moonlit tune (the moon 24
-//     degrees up, the view centred on it): within 2 degrees of the moon unchanged (under 0.5 %); the ratio of
-//     the sky 2 degrees from the moon to 17 degrees from it from 3.0 to 3.8; more than 25 degrees
-//     from the moon, the sky 0 - 5 degrees up about 0.39 of what it was, 5 - 15 degrees up 0.73,
-//     15 - 30 degrees 0.98, and 30 - 60 degrees up 7 % brighter (the rows along the moon are longer
-//     than the high views'); facing away from the moon 0.77, 0.86, 0.99 and 1.01. The far sea
-//     still meets the horizon sky without a step (both are the haze's there). By day the moon's
-//     light is 0: a clear noon's and a golden hour's paused frames are unchanged byte for byte. The
-//     earth's shadow stays the view's (held at 17 degrees): with the moon 10 to 40 degrees up
-//     (KeyLift.ts) it is about 1. The level follows the moon's elevation through its row's
-//     length (a lower moon's row is longer, so its haze brighter, where a real haze would dim as the
-//     moonlight crosses more air); the moon keeps one direction all night (KeyLift.ts), so the haze
-//     keeps one level from dusk to dawn, and the elevation is a tuning the haze's gain answers.
-//     Under a clouded day's deck (HazeKeys.ts `deck`) the sun's rows are read at one elevation,
-//     30 degrees (DECK_ROW), instead of along the view, by the deck's share: the air under a deck
-//     is lit by the deck over it alike in every direction, not by a clear sky, so it no longer
-//     brightens toward the horizon as a clear sky's long low rows do. Under cloud the sky the dome
-//     shows is nearly all this air laid over the clouds (sky/SkyDome.ts `domeColour`: the clouds' own
+//     overcast's closed deck it sets with the land's key, by the disk's visible share); the sun's
+//     Rayleigh colour is the aerosol's times the key's `sunRayleigh`. Each share has one weight,
+//     keyed (HazeKeys.ts), the weather's gain over both (2 under cloud) and `gain` (1, an A/B
+//     parameter) over the sum; the rows, the phases and the colours being the sky's own, a weight
+//     is about the share's light per unit of opacity over the sky's (at noon and an evening sun of
+//     12 the Rayleigh share's, at a weight of 1, about 1.0 - 1.3 of the sky's 60 - 90 degrees from
+//     the sun). The moon lights the haze the same way, its two shares added to the sun's: the
+//     moon's fog table (its shares under the moon's gains, Atmosphere.ts `moonRayleigh`, `moonMie`,
+//     as the sky's are), its direction (the night key's: Sky.ts `track`), phases and earth shadow,
+//     and its colours the sun's form on the moon's light (Atmosphere `moonIlluminance`, the moon's
+//     sky, for its sky share; Sky.ts `moonBeamIlluminance`, the moon's beam before the weather's
+//     day sky, for its direct share), except for its aerosol share, whose light and lobe are its
+//     own (MOON_AEROSOL): a pale blue-green of the same luminance as the moon's sky light, times a
+//     gain, through a Cornette-Shanks lobe of its own anisotropy, so the glow of the air around the
+//     moon is tuned apart from the sun's while the day keeps the sky's lobe. Both bodies take the
+//     key light's visibility below, which follows the moon at night, when the sun's shares are dark
+//     under the earth's shadow and the horizon. The moon's table is read along the moon's direction
+//     at the froxel's altitude, the sun's along the view. A row along the view is the in-scatter
+//     over that ray's whole path and grows toward the horizon, so read along the view the haze's
+//     moonlight was the phase's angle from the moon times the view's elevation: on the moon's side
+//     the far sky brightened low down from the table (the moon's aerosol share alone about two
+//     thirds of the sky 5 - 15 degrees up and more than 25 degrees from the moon), and the glow
+//     round the moon came out flat in angle, its outer rings taking in the bright low rows. A haze
+//     lit by the moon scatters it once, its angular shape set by the phase alone (Wronski,
+//     "Volumetric Fog", SIGGRAPH 2014; Hillaire, "Physically Based and Unified Volumetric Rendering
+//     in Frostbite", SIGGRAPH 2015): read along the moon, the moonlight a unit of haze scatters
+//     depends on the view only through the phases, the view's elevation enters only through the
+//     haze's density and depth along it, and toward the moon, where the view's elevation is the
+//     moon's, the level is the one the view's row gave. The far sea meets the horizon sky without a
+//     step (both are the haze's there). By day the moon's light is 0. The earth's shadow stays the
+//     view's (held at 17 degrees): with the moon 10 to 40 degrees up (KeyLift.ts) it is about 1.
+//     The level follows the moon's elevation through its row's length (a lower moon's row is
+//     longer, so its haze brighter, where a real haze would dim as the moonlight crosses more air);
+//     the moon keeps one direction all night (KeyLift.ts), so the haze keeps one level from dusk to
+//     dawn, and the elevation is a tuning the haze's gain answers.
+//     Under a clouded day's deck (HazeKeys.ts `deck`) the sun's rows are read at one elevation, 30
+//     degrees (DECK_ROW), instead of along the view, by the deck's share: the air under a deck is
+//     lit by the deck over it alike in every direction, not by a clear sky, so it does not brighten
+//     toward the horizon as a clear sky's long low rows do. Under cloud the sky the dome shows is
+//     nearly all this air laid over the clouds (sky/SkyDome.ts `domeColour`: the clouds' own
 //     undersides stand 4 - 8 stops under it), so along the view the deck's low band stood .7 - 1.6
 //     stops over the sky's irradiance over pi, and read level .3 - .7. The bake, the reflection and
 //     the froxels read the same rows, so the sky, its light on the land and the far haze move
-//     together; with a level band and the irradiance about unchanged the deck shows half a stop
-//     darker against the land.
+//     together.
 //     Under the deck's share the open sky's light in the sun's rows, and in the moon's, gives way
 //     to the deck's own (`scatterToward`): the air under a deck sees the deck over it and the sea
-//     under it, nothing else of the sky. Its light is the sky's irradiance over pi without the haze over it (Sky.ts
-//     `deckIrradianceNode`: the clear sky in the gaps times their transmittance plus the clouds'
-//     own light, at the weather's ambient gain, baked and cross-faded with the sky), scattered
-//     by the air (the deck's half in the deck's form through the air's phase, below): half of it from the deck, half from the sea's reflection of it under
-//     (SEA_DIFFUSE), times the albedo and the open sky's visibility, with no gain, no grey and no
-//     row: the deck and the air are one scale by construction. The sun's own light (its rows
-//     through the clouds' shadow) stays as it was; the deck's share is cloudy's from a sun of 3
-//     degrees and overcast's until the twilight (Weather.ts `deckLight`), so a low sun's air and a
-//     fair or clear sky keep the open sky's light, and by night, once the moon's key has come in,
-//     the whole clouded share (HazeKeys.ts `deck`): the deck is then lit by the island's moonlight
-//     through its column (Clouds.ts `columnKey`), and the air under it by the deck, as by day.
-//     Measured on the overcast night's horizon view (paused): the sky .38 / .35 to .41 / .40
-//     (the boxes' L), its low band .38 / .34 to .41 / .40, the meadow .18 / .19 to .19 / .20. Measured on the horizon views (paused, fresh
-//     loads): overcast's sky about as bright as with the rows (box median L .30 to .32, its spread
-//     .08 to .07), cloudy's unchanged (.75), its chroma .022 to .010: the deck's light is mostly the
-//     clouds' own, a warm grey, the gaps' blue a small share of it.
+//     under it, nothing else of the sky. Its light is the sky's irradiance over pi without the haze
+//     over it (Sky.ts `deckIrradianceNode`: the clear sky in the gaps times their transmittance
+//     plus the clouds' own light, at the weather's ambient gain, baked and cross-faded with the
+//     sky), scattered by the air (the deck's half in the deck's form through the air's phase,
+//     below): half of it from the deck, half from the sea's reflection of it under (SEA_DIFFUSE),
+//     times the albedo and the open sky's visibility, with no gain, no grey and no row: the deck
+//     and the air are one scale by construction. The sun's own light (its rows through the clouds'
+//     shadow) stays; the deck's share is cloudy's from a sun of 3 degrees and overcast's until the
+//     twilight (Weather.ts `deckLight`), so a low sun's air and a fair or clear sky keep the open
+//     sky's light, and by night, once the moon's key has come in, the whole clouded share
+//     (HazeKeys.ts `deck`): the deck is then lit by the island's moonlight through its column
+//     (Clouds.ts `columnKey`), and the air under it by the deck, as by day. The deck's light is
+//     mostly the clouds' own, a warm grey, the gaps' blue a small share of it.
 //     Overcast's deck is thick (HazeKeys.ts `overcastDeck`, its share), and its light leaves the
 //     base in the column's angular form (Clouds.ts, the column light): a diffuse part
 //     ( 3 / 7 )( 1 + 2 mu ), the standard overcast sky's luminance law ( 1 + 2 sin h ) / 3 (the CIE
@@ -335,35 +322,37 @@ const SEEN_AIR = { near: 200, far: 2000 } as const;
 //     wind's integrated travel and the gusts' time, so a paused frame holds them. The clouded
 //     share (HazeKeys.ts) turns the layer back into the hour's thin haze, except overcast's own sea
 //     fog, and the night has none.
-//   - the ambient visibility (the open sky's share that reaches a froxel) is the visibility volume's
-//     second channel, sampled, filtered and held at rest with the key light's: 0 under the island's
-//     cover and 1 above it, rising over 1.5 m either side of the cover's top (the rain's collision
-//     map, RainCollision.ts: the highest surface seen from straight above, the bamboo's crowns, a
-//     cliff's overhang; the sea off the island), times the ambient probes' sky visibility, never
-//     below 0.024. Where the top is the sea's it is 1, under the surface and in the air just over
-//     it alike: water hides nothing of the sky, and the slices under the surface show only through
-//     the composite's tricubic filter, whose footprint reaches a slice or more past the sea's
-//     depth, so their dark pulled the sea's pixels about 5 % under the air's own light. The
-//     land's rise is unchanged (the slices inside the hills stay dark). That floor is fixed: the sky barely changes across its
-//     range, so it waits for measures of the haze under cover. The probes' read is HazeCover `skyVisibility`,
-//     which the pipeline fills with
-//     lighting/AmbientSample.ts `ambientSkyVisibility` (1 on the open sea; the volume is installed
-//     with the world, so the shadow kernels compile then, not in the warm-up: HazeCover `late`):
-//     under the bamboo, the overhangs and in the island's hollows the haze darkens, the open haze
-//     is unchanged. The cover's bake restarts the rest.
+//   - the ambient visibility (the open sky's share that reaches a froxel) is the visibility
+//     volume's second channel, sampled, filtered and held at rest with the key light's: 0 under the
+//     island's cover and 1 above it, rising over 1.5 m either side of the cover's top (the rain's
+//     collision map, RainCollision.ts: the highest surface seen from straight above, the bamboo's
+//     crowns, a cliff's overhang; the sea off the island), times the ambient probes' sky
+//     visibility, never below 0.024. Where the top is the sea's it is 1, under the surface and in
+//     the air just over it alike: water hides nothing of the sky, and the slices under the surface
+//     show only through the composite's tricubic filter, whose footprint reaches a slice or more
+//     past the sea's depth, so their dark pulled the sea's pixels about 5 % under the air's own
+//     light. The slices inside the hills stay dark. That floor is fixed: the sky barely changes
+//     across its range, so it waits for measures of the haze under cover. The probes' read is
+//     HazeCover `skyVisibility`, which the pipeline fills with lighting/AmbientSample.ts
+//     `ambientSkyVisibility` (1 on the open sea; the volume is installed with the world, so the
+//     shadow kernels compile then, not in the warm-up: HazeCover `late`): under the bamboo, the
+//     overhangs and in the island's hollows the haze darkens, the open haze is unchanged. The
+//     cover's bake restarts the rest.
 //   - the shadow is the sun's stepped shadow maps (SunShadow.volumeVisibility) and the clouds'
-//     shadow along the key light (`cloudShaft`: the clouds' map, its air's channel, read at the point's ground point
-//     along the clouds' own light, the flat beam the map was built along, sharpened against its blur
-//     so the gaps show as shafts, lifted above the shell's base and floored; the gain 10, no floor and no cut
-//     toward the light until set), never below the floor a closed deck keeps (`keyFloor`, Sky.ts
-//     `deckKeyFloor`: the light the deck passes down in place of the key it hides, so the air under
-//     the deck's glow lights toward the sun by day and the moon by night through its own phase;
-//     0 under every other sky), sampled at four points of each froxel whenever it is recomputed
-//     (the frame's jittered point and three more the R3 sequence's steps from it, averaged, so the
-//     history converges to the cell's mean) and filtered over frames, the history weighing 0.95
-//     (the ambient visibility with it): what any caster or cloud cuts out of the lit air shows as shafts, whether or not the
-//     sun is in view. The filter keeps the shadow's share (and the occlusion's) only, never the
-//     light, so a change of the light shows at once and leaves no trail.
+//     shadow along the key light (`cloudShaft`: the clouds' map, its air's channel, read at the
+//     point's ground point along the clouds' own light, the flat beam the map was built along,
+//     sharpened against its blur so the gaps show as shafts, lifted above the shell's base and
+//     floored; the gain 10, no floor and no cut toward the light until set), never below the floor
+//     a closed deck keeps (`keyFloor`, Sky.ts `deckKeyFloor`: the light the deck passes down in
+//     place of the key it hides, so the air under the deck's glow lights toward the sun by day and
+//     the moon by night through its own phase; 0 under every other sky), sampled at the tier's
+//     number of points of each froxel (`hazeShadowSamples`) whenever it is recomputed (the frame's
+//     jittered point and the others the R3 sequence's steps from it, averaged, so the history
+//     converges to the cell's mean) and filtered over frames, the history weighing 0.95 (the
+//     ambient visibility with it): what any caster or cloud cuts out of the lit air shows as
+//     shafts, whether or not the sun is in view. The filter keeps the shadow's share (and the
+//     occlusion's) only, never the light, so a change of the light shows at once and leaves no
+//     trail.
 //   - a second kernel integrates each column of froxels front to back, every slice's optical depth
 //     exact, and stores the in-scattered light divided by its opacity (L / alpha; the alpha channel
 //     holds the fog layer's drift, above): a smooth
@@ -376,18 +365,17 @@ const SEEN_AIR = { near: 200, far: 2000 } as const;
 //   - the haze covers the sky (`sky`), and the sky lays it on itself: the dome (Sky.ts `fogDome`,
 //     `skyHaze` here) takes the atmosphere's colour through the haze along the whole way to the
 //     atmosphere's top (or to the sea for a ray below the horizon), its optical depth taken along a
-//     straight ray whose height climbs with the direction alone, never lifted by the planet's curve,
-//     so the haze closes over the sky near the horizon (two parts, the far one from the height the
-//     curve lifts the ray to, took too little air at 1 degree), plus the haze's light read at
-//     that distance or the grid's far end, whichever is nearer; the clouds in front of it take the
-//     same out to their shell's middle height, over their opacity; the composite leaves the sky's
+//     straight ray whose height climbs with the direction alone, never lifted by the planet's
+//     curve, so the haze closes over the sky near the horizon, plus the haze's light read at that
+//     distance or the grid's far end, whichever is nearer; the clouds in front of it take the same
+//     out to their shell's middle height, over their opacity; the composite leaves the sky's
 //     pixels. So the haze's kernels run ahead of the scene passes, which declare the light volume
 //     as a read (Pipeline.ts); they read the sun's maps, the clouds' shadow and the camera, never
-//     the scene's depth, and keep the unjittered projection under the temporal modes. Both layers are laid over the atmosphere whole: its own aerosols
-//     (Atmosphere.ts `mieScale`) are not taken out of them, the sky's fog being the volume's on top
-//     of the atmosphere. The ground layer closes over the horizon, so the far sea and the horizon's
-//     sky end in the same haze. The light the sky lends (Sky.ts's bakes, the probes) is the
-//     atmosphere's alone: the haze is laid over the rendered image only.
+//     the scene's depth, and keep the unjittered projection under the temporal modes. Both layers
+//     are laid over the atmosphere whole: its own aerosols (Atmosphere.ts `mieScale`) are not taken
+//     out of them, the sky's fog being the volume's on top of the atmosphere. The ground layer
+//     closes over the horizon, so the far sea and the horizon's sky end in the same haze. The light
+//     the sky lends holds the haze too: the bakes lay it over their panoramas (`openSky`).
 //     By night the moon's open sky light and the deck's that the light volume's air scatters come to
 //     the night sky as the dome draws it (`moonColourSeen`, `deckShareSeen`: shared.ts `seenNight`,
 //     Weather.ts `seenNight`) by the froxel's distance: the near air keeps the sky's own light, the
@@ -461,12 +449,11 @@ const _transmittance = new THREE.Color();
 const LUMINANCE = vec3( 0.2126, 0.7152, 0.0722 );
 const luminance = ( c: THREE.Color ): number => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
-// The moon's aerosol light in the haze: its colour as red and blue over green, scaled to the
-// Rec. 709 luminance of the moon's beam there (Sky.ts `moonBeamIlluminance` times the weather's
-// direct share), so a new colour moves the hue and not the level, times a gain; and the anisotropy of
-// its Cornette-Shanks lobe. A pale blue-green under a lobe a little tighter than the sky's: the air
+// The moon's aerosol light in the haze: its colour as red and blue over green, scaled to the Rec.
+// 709 luminance of the moon's beam there (Sky.ts `moonBeamIlluminance` times the weather's direct
+// share), so a new colour moves the hue and not the level, times a gain; and the anisotropy of its
+// Cornette-Shanks lobe. A pale blue-green under a lobe a little tighter than the sky's: the air
 // around the moon glows cool rather than in the moon key's own blue, over a few degrees.
-// Tunable on debug pages (debug/Tune.ts `haze.moon.*`).
 const MOON_AEROSOL = {
 	red: tune( 'haze.moon.red', 0.333, { min: 0.2, max: 1, onChange: markSkyRetune } ),
 	blue: tune( 'haze.moon.blue', 0.669, { min: 0.5, max: 1.2, onChange: markSkyRetune } ),
@@ -519,11 +506,7 @@ export type HazeSettings = typeof HAZE_DEFAULTS;
 // sky): the environment's bake holds them as they stood when it ran.
 const BAKE_SETTINGS = [ 'near', 'far', 'growth', 'fogExtinction', 'albedo', 'anisotropy', 'gain', 'sky' ] as const;
 
-// expShare on each band
 const expShare3 = ( x: V3 ): V3 => vec3( expShare( x.x ), expShare( x.y ), expShare( x.z ) );
-
-// The medium's closed form (`meanExtinction`) is HazeDepth.ts's, which the clouds' march shares to
-// end where the haze closes.
 
 // Interleaved gradient noise (Jimenez, "Next Generation Post Processing in Call of Duty: Advanced
 // Warfare", SIGGRAPH 2014): a fixed offset per froxel, so the frames' common jitter sequence lands
@@ -531,8 +514,6 @@ const expShare3 = ( x: V3 ): V3 => vec3( expShare( x.x ), expShare( x.y ), expSh
 const gradientNoise = Fn( ( [ p ]: [ V2 ] ) => fract( fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ).mul( 52.9829189 ) ) )
 	.setLayout( { name: 'hazeGradientNoise', type: 'float', inputs: [ { name: 'p', type: 'vec2' } ] } );
 
-/** The atmospheric haze and the sea's fog: a froxel volume lit by the atmosphere and shadowed by the sun's
- * maps and the clouds, composited over the scene and the sky (see the header). */
 export class VolumetricHaze {
 
 	// the weather's haze (the ground layer's deep extinction in the band of sigma 1, 2 rho_f, 1/m:
@@ -540,13 +521,13 @@ export class VolumetricHaze {
 	readonly haze = uniform( 0 );
 	readonly fog = uniform( 0 );
 	// the hour's and the weather's key (HazeKeys.ts, `setLook`): each band's sigma, the light's
-	// desaturation, the weather's gain over `gain`, the sun's share in the Rayleigh light and the two shares'
-	// weights, the medium's shape (the ground layer's top over the sea and its width,
-	// the aerosol layer's share, scale height and top, the dome's own depth per kilometre), the share
-	// of its light the composite lays over the land (`apply`)
-	// and the fog layer's (HazeKeys.ts, see the header, The fog layer): its share of the ground
-	// layer, the droplets' share of its light, the extinction's neutral share, Wrenninge's a, the
-	// visibility at the sea (km) and the banks' threshold at its top (FogNoise.ts)
+	// desaturation, the weather's gain over `gain`, the sun's share in the Rayleigh light and the
+	// two shares' weights, the medium's shape (the ground layer's top over the sea and its width,
+	// the aerosol layer's share, scale height and top, the dome's own depth per kilometre), the
+	// share of its light the composite lays over the land (`apply`) and the fog layer's (see the
+	// header, The fog layer): its share of the ground layer, the droplets' share of its light, the
+	// extinction's neutral share, Wrenninge's a, the visibility at the sea (km) and the banks'
+	// threshold at its top (FogNoise.ts)
 	readonly look = { sigma: new THREE.Vector3( 1, 1, 1 ), desaturate: 0.26, gain: 1, sunRayleigh: 0, rayleighWeight: 1, mieWeight: 1,
 		top: 10, width: 50, aerosolShare: 0.035, aerosolHeight: 1400, aerosolTop: Infinity, skyDepth: 0, groundLight: 1,
 		fogLayer: 0, droplet: 0, neutral: 0, scatter: 0, visibility: 2, coverHigh: FOG_NOISE.high() };
@@ -565,7 +546,6 @@ export class VolumetricHaze {
 	// own phase toward the key, so the air under the deck's glow brightens with it. The dome's air and the seen panorama's take it, the lighting's sources
 	// never (`openSky`, Sky.ts `bakeKeyFloor`).
 	readonly keyFloor = uniform( 0 );
-	// the moon's aerosol lobe (MOON_AEROSOL)
 	private readonly moonAnisotropy = tuneUniform( 'haze.moon.mieG', MOON_AEROSOL.anisotropy, { min: 0.7, max: 0.82, onChange: markSkyRetune } );
 	// the medium's and the light's tunable parameters (debug/Tune.ts; the sun's aerosol share takes
 	// the sky's lobe, the moon's its own: `moonAnisotropy`, MOON_AEROSOL)
@@ -578,7 +558,6 @@ export class VolumetricHaze {
 	// `passes`; `setGrid` changes it in place), and as the readers take it (`sampleLight`)
 	private readonly extent: { of: 'fixed'; width: number; height: number };
 	private readonly gridSize = uniform( new THREE.Vector3() );
-	// the scene's sky, which the kernels are built with (`apply`, `setGrid`)
 	private sky: Sky | null = null;
 	/** The shadow's rest (see the header); `pending` while it has not converged. */
 	readonly rest = new TemporalRest();
@@ -595,7 +574,6 @@ export class VolumetricHaze {
 	// the dome's own thin haze (the key's `skyDepth`), in the medium's depth per metre before each
 	// band's sigma: green's optical depth per metre over green's sigma (`skyHaze` with `dome`)
 	private readonly skyDepth = uniform( 0 );
-	// the share of the air's light laid over the land (the key's `groundLight`, `apply`)
 	private readonly groundLight = uniform( 1 );
 	/** A copy of the medium a reader built before the haze holds (the clouds' `haze`, which ends
 	 * the low deck's march where this medium closes: sky/CloudKernels.ts `makeMarch`), written with it. */
@@ -1156,9 +1134,9 @@ export class VolumetricHaze {
 	// `forward` its view depth per metre: the light volume sampled at reach (at most the grid's far
 	// end), the opacity exact from the medium's optical depth `depth` (before each band's sigma; or
 	// the grid's own with the density anti-aliasing off), each channel through its sigma and the
-	// band-to-display matrix. `ground`, given, is the share of the light laid over `colour` (1 keeps
-	// it whole), built only inside a branch the key's `groundLight` under 1 takes, a uniform branch
-	// (see `apply`): at 1 the result is the plain mix's.
+	// band-to-display matrix. `ground`, given, is the share of the light laid over `colour` (1
+	// keeps it whole), built only inside a branch the key's `groundLight` under 1 takes, a uniform
+	// branch: at 1 the result is the plain mix's.
 	private fogOver( colour: V3, q: V2, forward: F, reach: F, depth: F, drifted: boolean, ground?: () => F ): { result: V3; opacity: V3 } {
 
 		const { depth: D } = this.grid;
@@ -1306,7 +1284,6 @@ export class VolumetricHaze {
 
 		} );
 		const mean = select( shown.y.greaterThan( 1e-20 ), sum.div( max( shown, vec3( 1e-20 ) ) ), first );
-		// the opacity along the whole distance, as `skyHaze` takes it
 		const depth = whole.mul( meanExtinction( y, y.add( d.y.mul( whole ) ), this.layer, ground ) );
 		const tau = this.sigma.mul( depth ).toVar();
 		const opacity = bandToDisplay( tau.mul( expShare3( tau ) ), bandPush ).toVar();
@@ -1580,7 +1557,6 @@ export class VolumetricHaze {
 		this.ground.value.set( ground, look.top, look.width );
 		this.groundClear.value.set( rho, look.top, look.width );
 		this.layer.value.set( rho * look.aerosolShare, look.aerosolHeight, Math.min( look.aerosolTop, AEROSOL_OPEN ) );
-		// the fog layer's light and its drift
 		this.dropletShare.value = look.droplet;
 		this.dropletLobes.value.set( DROPLET.forward(), DROPLET.backward(), DROPLET.backShare() );
 		this.dropletOctaves.value.set( look.scatter, DROPLET.octaveExtinction(), DROPLET.octaveAnisotropy() );
@@ -1627,7 +1603,6 @@ export class VolumetricHaze {
 		this.ambientSettings.value.set( S.ambientFloor, S.ambientSoftness );
 		this.deckShareSeen.value = this.deckShare.value * shared.seenNight.value;
 		this.switches.value.set( S.sky ? 1 : 0, S.tricubic ? 1 : 0, S.densityAA ? 1 : 0, S.debug );
-		// the slices
 		const { depth } = this.grid;
 		const g = S.growth, first = ( S.far - S.near ) * ( g - 1 ) / ( Math.pow( g, depth ) - 1 );
 		this.slices.value.set( S.near, first, g, Math.log2( g ) );
@@ -1650,7 +1625,6 @@ export class VolumetricHaze {
 		this.origin.value.setFromMatrixPosition( camera.matrixWorld );
 		this.prepareMedium();
 
-		// the shadow's filter
 		this.viewProjection.multiplyMatrices( projection, camera.matrixWorldInverse );
 		// (the temporal rest's key, restKey, with the epoch's scene count: see restEpoch)
 		const key = this.key;
@@ -1686,7 +1660,6 @@ export class VolumetricHaze {
 		}
 		this.blend.value = this.historyValid ? S.blend : 1;
 		this.previousViewProjection.value.copy( last.viewProjection );
-		// what the next frame reprojects through
 		last.valid = true;
 		last.keyDir.copy( this.keyDir.value );
 		last.slices.copy( this.slices.value );
@@ -1706,7 +1679,7 @@ export class VolumetricHaze {
 
 	}
 
-	/** The shadow's rest has not converged (main.ts holds the settled signal for it). */
+	/** The shadow's rest has not converged (FrameStages.ts holds the settled signal for it). */
 	get pending(): boolean {
 
 		return ! this.rest.converged;

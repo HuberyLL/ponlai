@@ -1,7 +1,7 @@
 // The haze's medium in closed form, shared by the haze and the clouds' march.
 //
-// The haze's medium in closed form, shared by the haze (VolumetricHaze.ts, whose header describes
-// the medium) and the clouds' march (sky/Clouds.ts, which ends where the haze closes):
+// The haze (VolumetricHaze.ts, whose header describes the medium) and the clouds' march
+// (sky/Clouds.ts, which ends where the haze closes) share:
 //   - `meanExtinction`: the medium's mean density over a span of heights, so an optical depth is a
 //     ray's length times it;
 //   - `hazeReach`: the distance along a ray at which the haze lets less than 1/500 through
@@ -67,8 +67,8 @@ export const meanExtinction = Fn( ( [ a0, b0, layer, ground ]: [ F, F, V3, V3 ] 
 ] } );
 
 // The share of the light a column of the air's optical depth `depth` sends the eye that still keeps
-// its form, the air's anisotropy `g` (see the header: a deck's light along a long ray):
-// ( 1 - e^-( 2 - g ) T ) / ( ( 2 - g ) ( 1 - e^-T ) ), 1 on a short column.
+// its form, the air's anisotropy `g` (see VolumetricHaze.ts's header: a deck's light along a long
+// ray): ( 1 - e^-( 2 - g ) T ) / ( ( 2 - g ) ( 1 - e^-T ) ), 1 on a short column.
 export const hazeFormKeep = Fn( ( [ depth, g ]: [ F, F ] ) => {
 
 	const a = float( 2 ).sub( g );
@@ -137,8 +137,6 @@ export class HazeMedium {
 
 }
 
-// ---------------------------------------------------------------------------- on the CPU
-
 const ATMOSPHERE_BOTTOM = PLANET_RADIUS * 1e3, ATMOSPHERE_TOP = ATMOSPHERE_RADIUS * 1e3;
 const _reading = new THREE.Color();
 const luminance = ( c: readonly number[] ) => 0.2126 * c[ 0 ] + 0.7152 * c[ 1 ] + 0.0722 * c[ 2 ];
@@ -169,7 +167,6 @@ export function skyTransmittance( height: number, direction: THREE.Vector3, laye
 
 }
 
-/** Readings of a medium (VolumetricHaze.ts `readings`). */
 export interface MediumReadings {
 	extinction: number; sigma: number[]; km1: number[]; km3: number[]; half: number; between?: { rgb: number[]; Y: number; distance: number };
 }

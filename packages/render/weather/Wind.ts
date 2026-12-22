@@ -9,8 +9,7 @@ import { selectFloat } from '../materials/Select.ts';
 
 // The weather's one wind, integrated on the CPU, and the wind field all vegetation moves in.
 //
-// The weather's one wind, integrated on the CPU, what every part of the scene takes from it, and
-// the one wind field all vegetation moves in.
+//
 //
 // The weather's state gives three numbers (sky/Weather.ts, its wind a dimension of its own beside
 // the sky: four levels and a heading that turns about the prevailing one with the weather):
@@ -97,14 +96,16 @@ import { selectFloat } from '../materials/Select.ts';
 // leaves no motion); the grass's widening keeps the current camera's.
 //
 // `previous` is kept for motion vectors: `update` copies the current state into it before it
-// integrates, once per rendered frame (main.ts calls it once per tick, and every tick renders),
-// `reset` (a seek) and `cut` (Motion.ts's `taaCut`, through `onTaaCut`) make it the current state.
-// The wrapped clocks may differ by a wrap between the two: every shader reads them only through
-// functions periodic in their wrap (`wave` at whole cycles per CLOCK_PERIOD, of `clock` and `plantClock` alike, `flutterWave` of `clock`, `plantWave`
-// of `plantClock` at rates rounded to whole cycles per CLOCK_PERIOD, the gust noise's period over GUST_TILE and GUST_TIME_PERIOD), so the difference of the two poses is the frame's motion alone
-// (tools/render/verify-wind.mjs checks the sources).
-// The URL option `windView` shows this field and every plant's answer to it, and
-// `__PONLAI__.windProbe` measures them (packages/render/debug/WindView.ts, WindProbe.ts; docs/reference/url-options.md).
+// integrates, once per rendered frame (FrameStages.ts calls it once per tick, and every tick
+// renders), `reset` (a seek) and `cut` (Motion.ts's `taaCut`, through `onTaaCut`) make it the
+// current state. The wrapped clocks may differ by a wrap between the two: every shader reads them
+// only through functions periodic in their wrap (`wave` at whole cycles per CLOCK_PERIOD, of
+// `clock` and `plantClock` alike, `flutterWave` of `clock`, `plantWave` of `plantClock` at rates
+// rounded to whole cycles per CLOCK_PERIOD, the gust noise's period over GUST_TILE and
+// GUST_TIME_PERIOD), so the difference of the two poses is the frame's motion alone
+// (tools/render/verify-wind.mjs checks the sources). The URL option `windView` shows this field and
+// every plant's answer to it, and `__PONLAI__.windProbe` measures them
+// (packages/render/debug/WindView.ts, WindProbe.ts; docs/reference/url-options.md).
 // `debugFlags.windFreeze = true` holds the vegetation's wind (its clocks and gust scroll, previous
 // equal to current) while the scene clock runs, for clips that want only the shadows or the jitter
 // to move; the clouds and the sea keep their wind.
@@ -127,16 +128,15 @@ export const CLOCK_PERIOD = 1000;
 // wrap shows. A gust reshapes within about 1 / GUST_EVOLUTION seconds. GUST_SCALE sets the gusts'
 // correlation length (the lag at which the field's autocorrelation falls under 1/e, the wind
 // probe's `correlationLength`), 0.51 GUST_SCALE along and across the wind alike, as the length
-// scale of the wind's turbulence near the ground. EN 1991-1-4 Annex B gives the along-wind
-// integral length L( z ) = 300 m ( z / 200 m )^( 0.67 + 0.05 ln z0 ) (as given in C. Katz,
-// "Computational Mechanics: Enhanced Civil Engineering Applications (Wind)", TU Munich lecture
-// slides), 40 m for terrain category 0 (open sea and the coast exposed to it, z0 = 0.003 m) at its
-// z_min of 1 m, about the meadow's height (Z. Markovic, J. Dobric and N. Gluhovic, "Comparison of
-// wind actions according to Eurocode and previous regulations", Scientific Journal of Civil
-// Engineering 9 (1), 2020, Table 1), the island's wind coming off the sea; the across-wind length
-// of the along-wind gusts is about 0.3 of it (0.30 and 0.33 in the two forms Katz gives). One
-// length for both axes is their geometric mean, 40 m x sqrt( 0.3 ) = 22 m, which GUST_SCALE 43
-// gives (measured 22 m). Tunable at load (`wind.gust.scale`).
+// scale of the wind's turbulence near the ground. EN 1991-1-4 Annex B gives the along-wind integral
+// length L( z ) = 300 m ( z / 200 m )^( 0.67 + 0.05 ln z0 ) (as given in C. Katz, "Computational
+// Mechanics: Enhanced Civil Engineering Applications (Wind)", TU Munich lecture slides), 40 m for
+// terrain category 0 (open sea and the coast exposed to it, z0 = 0.003 m) at its z_min of 1 m,
+// about the meadow's height (Z. Markovic, J. Dobric and N. Gluhovic, "Comparison of wind actions
+// according to Eurocode and previous regulations", Scientific Journal of Civil Engineering 9 (1),
+// 2020, Table 1), the island's wind coming off the sea; the across-wind length of the along-wind
+// gusts is about 0.3 of it (0.30 and 0.33 in the two forms Katz gives). One length for both axes is
+// their geometric mean, 40 m x sqrt( 0.3 ) = 22 m, which GUST_SCALE 43 gives (measured 22 m).
 export const GUST_SCALE = tune( 'wind.gust.scale', 43, { min: 8, max: 80, scale: 'log', load: true } )();
 const GUST_CELLS = 32;
 export const GUST_TILE = GUST_SCALE * GUST_CELLS;
@@ -509,7 +509,7 @@ export function wave( time: Node<'float'>, rate: number, phase: Node<'float'> | 
  * it gives where the vertex was in the previous frame, for motion vectors. */
 export type WindDisplacement = ( wind: WindState ) => Node<'vec3'>;
 
-/** Record `displacement` on a material (and return its pose for the current frame). */
+/** Returns the pose for the current frame. */
 export function setWindDisplacement( material: { userData: Record<string, unknown> }, displacement: WindDisplacement, wind: WindState ): Node<'vec3'> {
 
 	material.userData.windDisplacement = displacement;
@@ -517,7 +517,6 @@ export function setWindDisplacement( material: { userData: Record<string, unknow
 
 }
 
-/** The wind displacement a vegetation material was built with, if any. */
 export function windDisplacement( material: { userData: Record<string, unknown> } ): WindDisplacement | undefined {
 
 	return material.userData.windDisplacement as WindDisplacement | undefined;
@@ -531,7 +530,6 @@ export function rootHash( root: Node<'vec2'> ): Node<'float'> {
 
 }
 
-/** A hash of a plant's root (world x, z) to a phase, 0..2 pi. */
 export function rootPhase( root: Node<'vec2'> ): Node<'float'> {
 
 	return rootHash( root ).mul( Math.PI * 2 );
@@ -599,8 +597,8 @@ export class Wind {
 
 	}
 
-	/** A cut of the temporal modes' history (Motion.ts `taaCut`): the previous frame's wind becomes
-	 * the current one, so nothing sways across the cut. */
+	/** A cut of the temporal modes' history (Motion.ts `taaCut`): previous becomes current, so
+	 * nothing sways across the cut. */
 	cut(): void {
 
 		this.keepPrevious();
