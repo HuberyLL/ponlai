@@ -35,7 +35,7 @@ export function activitySentence( { lookup, t }: Words, { does, args }: { does: 
 	const row = ( kind: string ) => `${ form }.${ does }.${ kind }`;
 	const kind = args.place === undefined ? undefined : naming.resource( args.place ), y = args.way === undefined ? undefined : yieldOf( kind ?? args.place, args.way );
 	const item = args.item ?? y?.item ?? '';
-	const values = { place: kind !== undefined && args.way !== undefined ? t( 'activity.marked', { place: naming.marked( args.place, args.way ) } ) : naming.place( args.place ), item: lookup( `item.${ item }`, item, args.use !== undefined ? { count: 1 } : undefined ) };
+	const values = { place: kind !== undefined && args.way !== undefined ? t( 'activity.marked', { place: naming.marked( args.place, args.way ) } ) : naming.place( args.place ), item: lookup( `item.${ item }`, item, args.use !== undefined ? { count: 1 } : undefined ), side: args.side === undefined ? '' : lookup( `side.${ args.side }`, args.side ) };
 	return lookup( row( how ?? ( args.place === GROUND ? GROUND : 'other' ) ), lookup( row( 'other' ), id, values ), values );
 
 }

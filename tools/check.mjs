@@ -102,7 +102,7 @@ const forced = force ? [ '--force' ] : [];
 
 // each reads the tree and writes nothing another reads, so they run a few at once, the longest first
 const quick = [
-	...checks( 'game', 'brain', 'felling', 'save', 'gathering', 'supply', 'memory' ),
+	...checks( 'game', 'brain', 'felling', 'save', 'gathering', 'supply', 'memory', 'known' ),
 	// (the build type-checks first)
 	list === 'full' ? [ 'builds', [ 'sh', [ '-c', 'npm run --silent build && npm run --silent build:template' ] ] ] : [ 'typecheck', npm( 'typecheck' ) ],
 	[ 'lint', npm( 'lint' ) ],
@@ -120,7 +120,7 @@ const worlds = [
 	...[ 'world-chunks', 'world-minimums', 'plants-off', 'chunk-derived', 'built-probes' ].map( ( name ) => [ `verify-${ name }`, node( `island/verify-${ name }.mjs`, ...forced ) ] ),
 ];
 const slow = [
-	...[ 'brain', 'memory', 'agent', 'chat', 'talk', 'live-minds', 'sleep', 'building', 'explanations', 'gathering', 'felling', 'supply' ].map( ( name ) => [ `verify-${ name } --faults`, node( `game/verify-${ name }.mjs`, '--faults' ) ] ),
+	...[ 'brain', 'memory', 'known', 'agent', 'chat', 'talk', 'live-minds', 'sleep', 'building', 'explanations', 'gathering', 'felling', 'supply' ].map( ( name ) => [ `verify-${ name } --faults`, node( `game/verify-${ name }.mjs`, '--faults' ) ] ),
 	...[ 'gathering', 'felling' ].map( ( name ) => [ `verify-${ name } --world 2:small`, node( `game/verify-${ name }.mjs`, '--world', '2:small' ) ] ),
 	...[ 'island-record', 'walkable', 'resources' ].map( ( name ) => [ `verify-${ name }`, node( `island/verify-${ name }.mjs`, ...forced ) ] ),
 	...checks( 'repo', 'lint' ),

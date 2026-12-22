@@ -1,8 +1,10 @@
 import type { Grid } from '../grid.ts';
+import { knowsCell } from '../known.ts';
 import { planar } from '../maths.ts';
 import type { Place } from '../places.ts';
 import { optionsAt, register } from '../registry.ts';
 import type { Sim } from '../Sim.ts';
+import type { Villager } from '../types.ts';
 
 // The sea, as a place to walk down to: the beaches along the water, all of them one place.
 //
@@ -14,7 +16,8 @@ import type { Sim } from '../Sim.ts';
 // low (WorldShapes.ts `walkableAt`) and on a cliff or a bank high up; the edge is the band of ground
 // within a walk of BAND from a low end, so the top of a steep bank above a beach is no part of it,
 // however near. A lagoon's beach is one like any other. An island with no beach has no low end, and
-// there it is the band along the high one.
+// there it is the band along the high one. An islander goes down to what it has seen of it
+// (known.ts), and has it for a place to go to once it has seen any.
 
 export const SEA = 'sea';
 /** walkable ground that ends below this height (m) ends at a beach's water */
@@ -58,14 +61,14 @@ function edgeOf( grid: Grid ): Edge {
 
 }
 
-function sea( sim: Sim ): Place {
+function sea( sim: Sim, body?: Villager ): Place {
 
 	const { grid } = sim, edge = edgeOf( grid );
 	return {
 		id: SEA,
 		kind: SEA,
 		reaches: ( k ) => k >= 0 && edge.at[ k ] === 1,
-		near: () => edge.cells,
+		near: () => body ? edge.cells.filter( ( k ) => knowsCell( sim, body, k ) ) : edge.cells,
 		distance: ( p ) => edge.ends.reduce( ( d, k ) => Math.min( d, planar( grid.centreX( k ) - p.x, grid.centreZ( k ) - p.z ) ), Infinity ),
 		shows: () => null,
 		options: optionsAt( SEA, null ),
@@ -73,4 +76,4 @@ function sea( sim: Sim ): Place {
 
 }
 
-register( { places: [ { id: SEA, all: ( sim ) => [ sea( sim ) ], byId: ( sim, id ) => id === SEA ? sea( sim ) : null } ] } );
+register( { places: [ { id: SEA, all: ( sim ) => [ sea( sim ) ], byId: ( sim, id, body ) => id === SEA ? sea( sim, body ) : null, knownTo: ( sim, body ) => edgeOf( sim.grid ).cells.some( ( k ) => knowsCell( sim, body, k ) ) } ] } );

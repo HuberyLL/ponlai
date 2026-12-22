@@ -147,7 +147,7 @@ function settle( body: Villager, doing: ActivityState ): string | null {
 function finish( sim: Sim, body: Villager, doing: ActivityState, outcome: 'done' | 'failed' | 'interrupted', reason?: string ): void {
 
 	const tick = sim.state.systems.clock.tick, moved = changed( body, doing );
-	const event = { kind: 'finished' as const, tick, who: body.id, does: doing.does, args: doing.args, outcome, since: doing.since, ...moved && { changed: moved }, ...doing.got && { got: doing.got } };
+	const event = { kind: 'finished' as const, tick, who: body.id, does: doing.does, args: doing.args, outcome, since: doing.since, ...moved && { changed: moved }, ...doing.got && { got: doing.got }, ...doing.pile && { pile: doing.pile }, ...doing.saw && { saw: doing.saw } };
 	body.activity = null;
 	if ( outcome !== 'interrupted' ) body.wake.after = Math.max( body.wake.after, doing.since + PACE );
 	sim.emit( reason === undefined ? event : { ...event, reason } );

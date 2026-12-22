@@ -91,7 +91,7 @@ import '../kit/help.mjs';
 import '../kit/qos.mjs';
 import { readFileSync } from 'node:fs';
 import { assert } from '../kit/assert-count.mjs';
-import { HOUR, cellNear, farthestOpen, input, placeFirst, supply } from './game-fixture.mjs';
+import { HOUR, cellNear, farthestOpen, input, placeFirst, showAround, supply } from './game-fixture.mjs';
 import { checkParts } from './planted-faults.mjs';
 import { landMiddle } from '../../packages/island/world/Terrain.ts';
 
@@ -124,8 +124,8 @@ const FAULTS = [
 	[ 'reach', 'sim/senses.ts', 'if ( v.recent.length > RECENT_STEPS ) v.recent.splice', 'if ( false ) v.recent.splice', /the oldest goes/ ],
 	[ 'reach', 'sim/senses.ts', '( sense === \'sky\' && isAware( v ) )', 'sense === \'sky\'', /sky: someone asleep/ ],
 	[ 'reach', 'sim/senses.ts', '\'outcome\', \'sky\', \'wind\', ', '\'outcome\', ', /sky has the right ones decide/ ],
-	[ 'sea', 'sim/content/actions.ts', '...isHere( p, SEA ) ? [] : [ one( { place: SEA } ) ],', 'one( { place: SEA } ),', /not where it is already/ ],
-	[ 'sea', 'sim/content/actions.ts', '...isHere( p, SEA ) ? [] : [ one( { place: SEA } ) ],', '', /from anywhere/ ],
+	[ 'sea', 'sim/content/actions.ts', '...isHere( p, SEA ) || ! p.known[ SEA ] ? [] : [ one( { place: SEA } ) ],', 'one( { place: SEA } ),', /not where it is already/ ],
+	[ 'sea', 'sim/content/actions.ts', '...isHere( p, SEA ) || ! p.known[ SEA ] ? [] : [ one( { place: SEA } ) ],', '', /from anywhere/ ],
 	[ 'sea', 'sim/content/sea.ts', 'ends = low.length > 0 ? low : rim', 'ends = rim', /on the beach/ ],
 	[ 'sea', 'sim/content/sea.ts', 'ends = low.length > 0 ? low : rim', 'ends = low', /no beach/ ],
 	[ 'sea', 'sim/content/sea.ts', 'const BAND = 2;', 'const BAND = 20;', /on the beach|by the water/ ],
@@ -534,6 +534,7 @@ const parts = {
 		// a pile in sight shows how much it holds; one out of sight only what lies there
 		const near = { id: 'pile8', ...cellNear( sim, v.pos, 8 ), items: { stone: 3 } }, far = { id: 'pile9', ...cellNear( sim, v.pos, m.SIGHT + 20 ), items: { coconut: 5 } };
 		sim.state.piles.push( near, far );
+		showAround( sim );
 		const seen = m.perceive( sim, v ).seen, pile = ( id ) => seen.find( ( s ) => s.place === id );
 		assert.deepEqual( pile( near.id )?.shows?.items, { stone: 3 }, 'a pile in sight shows how much it holds' );
 		assert.deepEqual( [ pile( far.id )?.far, pile( far.id )?.shows ], [ true, { lies: [ 'coconut' ] } ], 'one out of sight only what lies there' );

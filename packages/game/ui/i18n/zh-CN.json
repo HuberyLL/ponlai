@@ -82,6 +82,7 @@
 			"feed": "给{{place}}添柴"
 		}
 	},
+	"side": { "north": "北边", "northeast": "东北边", "east": "东边", "southeast": "东南边", "south": "南边", "southwest": "西南边", "west": "西边", "northwest": "西北边" },
 	"activity": {
 		"marked": "标记的{{place}}",
 		"approach": { "ground": "前往地上的{{item}}", "other": "前往{{place}}" },
@@ -94,6 +95,7 @@
 		"construct": { "other": "建造{{place}}" },
 		"repose": { "other": "坐着" },
 		"doze": { "ground": "在地上睡觉", "other": "在{{place}}上睡觉" },
+		"explore": { "other": "往{{side}}探索" },
 		"trail": { "other": "跟随{{place}}" },
 		"hand": { "other": "把{{item}}交给{{place}}" },
 		"consume": { "drink": "饮用{{item}}", "eat": "食用{{item}}", "other": "使用{{item}}" },
@@ -225,6 +227,7 @@
 			"construct": { "other": "建造{{place}}" },
 			"repose": { "other": "坐下" },
 			"doze": { "ground": "在地上睡了一觉", "other": "在{{place}}上睡了一觉" },
+			"explore": { "other": "往{{side}}探索了一趟" },
 			"trail": { "other": "跟随{{place}}" },
 			"hand": { "other": "把{{item}}交给了{{place}}" },
 			"consume": { "drink": "饮用了{{item}}", "eat": "食用了{{item}}", "other": "使用了{{item}}" },
@@ -241,6 +244,7 @@
 			"construct": { "other": "建造{{place}}" },
 			"repose": { "other": "坐下" },
 			"doze": { "ground": "在地上睡觉", "other": "在{{place}}上睡觉" },
+			"explore": { "other": "往{{side}}探索" },
 			"trail": { "other": "跟随{{place}}" },
 			"hand": { "other": "把{{item}}交给{{place}}" },
 			"consume": { "drink": "饮用{{item}}", "eat": "食用{{item}}", "other": "使用{{item}}" },
@@ -915,7 +919,10 @@
 			"along": { "one": "{{place}}{{along}}，剩下的{{left}}。", "many": "{{place}}都{{along}}，剩下的{{left}}。" }
 		},
 		"bare": { "shrub": "旁边这片灌木丛的树枝捡光了。", "palm": "旁边这棵椰子树的椰子摘光了。", "stone": "旁边这堆石头捡光了。" },
-		"spent": { "shrub": "我知道的几处灌木丛，树枝都捡光了，要过一阵才会再有。", "palm": "我知道的几棵椰子树，椰子都摘光了，要过一阵才会再有。", "stone": "我知道的几处石堆，石头都捡光了，要过一阵才会再有。" },
+		"spent": {
+			"one": { "shrub": "我知道的那片灌木丛，树枝都捡光了，要过一阵才会再有。", "palm": "我知道的那棵椰子树，椰子都摘光了，要过一阵才会再有。", "stone": "我知道的那堆石头都捡光了，要过一阵才会再有。" },
+			"many": { "shrub": "我知道的几处灌木丛，树枝都捡光了，要过一阵才会再有。", "palm": "我知道的几棵椰子树，椰子都摘光了，要过一阵才会再有。", "stone": "我知道的几处石堆，石头都捡光了，要过一阵才会再有。" }
+		},
 		"asks": {
 			"pine": "{{player}}在一棵松树上做了记号，想把它砍了。",
 			"bamboo": "{{player}}在一片竹林上做了记号，想把竹子都砍了。",
@@ -1101,6 +1108,7 @@
 			"deliver": "我正在把{{item}}搬到{{place}}。",
 			"construct": "我在{{doing}}{{name}}。",
 			"doze": { "ground": "我在地上睡着。", "other": "我在{{place}}上睡着。" },
+			"explore": "我正往{{side}}走走看。",
 			"trail": "我正跟着{{place}}走。",
 			"hand": "我正在把{{item}}给{{place}}。",
 			"consume": { "drink": "我正在喝{{item}}。", "eat": "我正在吃{{item}}。", "other": "我正在用{{item}}。" },
@@ -1119,6 +1127,7 @@
 			"construct": "{{do}}{{name}}",
 			"repose": "坐下",
 			"doze": { "ground": "在地上睡", "other": "在{{place}}上睡" },
+			"explore": "往{{side}}走走看",
 			"trail": "跟着{{place}}走",
 			"hand": "把{{item}}给{{place}}",
 			"consume": { "drink": "喝{{item}}", "eat": "吃{{item}}", "other": "用{{item}}" },
@@ -1135,6 +1144,7 @@
 			"construct": "接着{{doing}}{{name}}",
 			"repose": "接着坐着",
 			"doze": { "ground": "接着睡", "other": "接着睡" },
+			"explore": "接着往{{side}}走走看",
 			"trail": "接着跟{{place}}走",
 			"hand": "接着把{{item}}给{{place}}",
 			"consume": { "drink": "接着喝{{item}}", "eat": "接着吃{{item}}", "other": "接着用{{item}}" },
@@ -1212,6 +1222,17 @@
 			"goneHer": "找不到她了",
 			"unmarked": "记号已经抹掉了"
 		},
+		"found": {
+			"here": "我头一回走到这儿，看见了{{things}}。",
+			"one": { "shrub": "一片灌木丛", "stone": "一堆石头", "palm": "一棵椰子树", "pine": "一棵松树", "bamboo": "一片竹林" },
+			"few": { "shrub": "几片灌木丛", "stone": "几堆石头", "palm": "几棵椰子树", "pine": "几棵松树", "bamboo": "几片竹林" },
+			"many": { "shrub": "好多灌木丛", "stone": "好多石堆", "palm": "好多椰子树", "pine": "好多松树", "bamboo": "好多竹林" },
+			"building": "{{a}}{{name}}", "lying": "地上放着的{{items}}"
+		},
+		"again": {
+			"twice": "同样的东西，来回两次。",
+			"times": "同样的东西，来回{{times}}次。"
+		},
 		"saw": {
 			"fuel": "{{who}}给{{place}}添了{{items}}。",
 			"deliver": "{{who}}把{{items}}搬到了{{place}}。",
@@ -1266,6 +1287,7 @@
 			"construct": "在{{doing}}{{name}}",
 			"repose": { "while": "坐了一会儿", "hours": "坐了{{hours}}" },
 			"doze": { "ground": { "while": "在地上睡了一会儿", "hours": "在地上睡了{{hours}}" }, "other": { "while": "在{{place}}上睡了一会儿", "hours": "在{{place}}上睡了{{hours}}" } },
+			"explore": "往{{side}}走了走，没看见什么新的",
 			"trail": "跟着{{place}}走了一段",
 			"consume": { "drink": "喝了{{items}}", "eat": "吃了{{items}}", "other": "用了{{items}}" }
 		},

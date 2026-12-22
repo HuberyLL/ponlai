@@ -65,10 +65,10 @@ import type { Items, ResourceAmount, SimSystems, Vec2 } from './types.ts';
 // What a finish took is an event (events.ts `gathered`, with all it made: the bag's share and the
 // ground's), and a mark with nothing left to take ends (marks.ts `endSpent`).
 //
-// Perception: the resources are too many to list (some 1,500 on a large world). An islander perceives
-// the NEAREST of each kind that have something it may take and that it can walk to, wherever they
-// are (the island is theirs), nearest first (`nearestResources`), never the rest; and each it stands
-// at (`resourcesAt`, by a cell index built once a game). Every resource shows what it gives now, in
+// Perception: the resources are too many to list (some 1,500 on a large world). An islander perceives,
+// of those whose ground it has seen (known.ts), the NEAREST of each kind that have something it may
+// take and that it can walk to, however far off, nearest first (`nearestResources`), never the rest;
+// and each it stands at (`resourcesAt`, by a cell index built once a game). Every resource shows what it gives now, in
 // all and by each way of taking (`ways`: what it gives, and for a way that is not the islanders'
 // own whether it is marked).
 
@@ -97,7 +97,7 @@ export function workOf( y: YieldDef, r: Resource ): number {
 /** standing within this distance (m) of a resource's blocks (its middle, for one without) is
  * standing at it: within arm's reach of a trunk, round an outcrop's blocks where its pieces lie */
 export const REACH = 1;
-/** the resources of each kind an islander perceives: the nearest that have something to take */
+/** the resources of each kind an islander perceives: the nearest it knows that have something to take */
 export const NEAREST = 3;
 
 /** The amounts of the land's resources. */
@@ -506,13 +506,13 @@ export function offers( sim: Sim, r: Resource ): boolean {
 }
 
 /** The resource nearest a point that a way of taking can take something from now and that can be
- * walked to: of those named (`ids`), else of the whole kind. Null when there is none. */
-export function nearestTaking( sim: Sim, p: Vec2, y: YieldDef, ids?: readonly string[] ): Resource | null {
+ * walked to: of those `among` takes. Null when there is none. */
+export function nearestTaking( sim: Sim, p: Vec2, y: YieldDef, among: ( r: Resource ) => boolean ): Resource | null {
 
 	let best: Resource | null = null, least = Infinity;
-	for ( const r of ids ? ids.map( ( id ) => sim.resources.get( id )! ) : sim.resources.list ) {
+	for ( const r of sim.resources.list ) {
 
-		if ( r.kind !== y.of || sim.resources.available( r, y ) === 0 ) continue;
+		if ( r.kind !== y.of || ! among( r ) || sim.resources.available( r, y ) === 0 ) continue;
 		const d = planar( r.x - p.x, r.z - p.z );
 		if ( d >= least || ! reachable( sim, r ) ) continue;
 		[ best, least ] = [ r, d ];
@@ -523,9 +523,10 @@ export function nearestTaking( sim: Sim, p: Vec2, y: YieldDef, ids?: readonly st
 
 }
 
-/** The NEAREST resources of each kind to a point that have something to take and can be walked to,
- * nearest first (then by the roster's order), the kinds in the order their first comes. */
-export function nearestResources( sim: Sim, p: Vec2 ): Resource[] {
+/** The NEAREST resources of each kind to a point that have something to take and can be walked to, of
+ * those `known` (all, without it), nearest first (then by the roster's order), the kinds in the order
+ * their first comes. */
+export function nearestResources( sim: Sim, p: Vec2, known: ( r: Resource ) => boolean = () => true ): Resource[] {
 
 	const found = new Map<string, { r: Resource; d: number }[]>();
 	const kinds = new Map<string, boolean>();
@@ -533,7 +534,7 @@ export function nearestResources( sim: Sim, p: Vec2 ): Resource[] {
 
 		let has = kinds.get( r.kind );
 		if ( has === undefined ) kinds.set( r.kind, has = yieldsOf( r.kind ).length > 0 );
-		if ( ! has || ! offers( sim, r ) ) continue;
+		if ( ! has || ! known( r ) || ! offers( sim, r ) ) continue;
 		const d = planar( r.x - p.x, r.z - p.z );
 		let near = found.get( r.kind );
 		if ( ! near ) found.set( r.kind, near = [] );
