@@ -1,9 +1,8 @@
 // The island's main entry point: the names the game and the app take from the island.
 //
-// The island's main entry point: the names the game and the app take from the island, and no
-// others. Another package imports the island through this file (or through island/land.ts, for the
-// land and the look's numbers), never one of its modules by its path (tools/repo/verify-layers.mjs).
-// It holds re-exports only; no module it loads awaits or reads a browser global at load
+// Another package imports the island through this file (or through island/land.ts, for the land and the
+// look's numbers), never one of its modules by its path (tools/repo/verify-layers.mjs). It holds
+// re-exports only; no module it loads awaits or reads a browser global at load
 // (tools/repo/verify-entry-points.mjs). The wind probe (debug/WindProbe.ts), which the app loads on
 // demand, is a lazy entry point (tools/repo/layers.json).
 export { awaitWorld, bakeIslandGround, createBirdSplash, createIslandCamera, createIslandFrame, createIslandShadows, createLand, createTrample, createVegetation, createWorld, createWorldViews, holdOpaque, registerIslandHistories, surfCoast } from './IslandStages.ts';

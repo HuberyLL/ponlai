@@ -8,40 +8,24 @@ import type { ShoreField } from '../../render/data.ts';
 
 // The island view's framing: the camera pose that holds the whole island and its shallows.
 //
-// The island view's framing: the camera pose that just holds the whole island and the ring of
-// shallows round it, centred in the frame, at the view's heading and tilt, whatever size the land
-// has. It is the island camera's pose when the hand does not move it (app/CameraViews.ts
-// `placeOrbit`), so the view a tuning session looks at is the same on every load of the same land
-// and query.
+// It is the island camera's pose when the hand does not move it (app/CameraViews.ts `placeOrbit`), so
+// the view a tuning session looks at is the same on every load of the same land and query.
 //
-// - What is framed derives from the land alone: the convex hull of its lattice cells (`landOutline`)
-//   at the meadow's height, and that hull grown by the shelf's reach (Bathymetry.ts SHELF_REACH, the
-//   ring where the floor is the shelf's) at sea level. Only the hull's vertices matter to a frame,
-//   and the grown hull's support in any direction is the hull's plus the reach, so the fit is exact
-//   and needs no samples of the ring.
-// - The fit (`frameIsland`) is closed-form for a heading: the camera looks at the land's centre (its
-//   hull's box centre at the meadow's height), which is its pivot, and stands back along the view's
-//   direction just far enough that every side of the frustum clears the framed set. It stands at
-//   the farthest of these distances over all headings (sampled every 2 degrees), so a turn keeps
-//   the distance and the island fits from every side (a heading's own fit, if farther between two
-//   samples, wins). Fitting the frustum's sides to the set alone left the island above the frame's
-//   centre: in perspective the near ring of shallows takes more of the frame than the far one.
-// - A margin of FRAME_MARGIN of the half frame stays free on every side.
-// - The hand's farthest zoom frames the land alone, without its shallows, with what stands on it
-//   (CANOPY), from every heading (`farthestDistance`): the whole island at whatever turn, with a
-//   narrow margin of sea. The canopy is framed as a raised hull, not as a wider margin, so it
-//   costs distance only on the frame's sides it reaches.
-// - The view starts at PLAY_DISTANCE, the distance the game is played at, or at the farthest zoom
-//   where that is nearer (`startDistance`): it is set by how large an islander stands in the frame,
-//   not by the land's size.
-// - The only input is a turn about the pivot and a zoom (`IslandTurn`): Q / E held, or a right or
-//   middle drag across the canvas, turn at a constant distance; the wheel (or a pinch) zooms in from
-//   that distance, the farthest, to the one that frames the land alone without its shallows from
-//   every side, the nearest, so the whole island always stays in view. The zoom is kept as a share
-//   of that range (on the log of the distance), so it holds through a turn and a resize; the key R
-//   returns to the query's heading and the farthest zoom. The app sets `wheelZoom` to 0: the held
-//   island view keeps its framing's distance, and only the hand's controls zoom it
-//   (IslandStages.ts).
+// - What is framed derives from the land alone: the convex hull of its lattice cells (`landOutline`) at
+//   the meadow's height, and that hull grown by the shelf's reach (Bathymetry.ts SHELF_REACH) at sea
+//   level. Only the hull's vertices matter to a frame, and the grown hull's support in any direction is
+//   the hull's plus the reach, so the fit is exact and needs no samples of the ring.
+// - The fit (`frameIsland`) is closed-form for a heading: the camera looks at the land's centre, its
+//   pivot, and stands back along the view's direction just far enough that every side of the frustum
+//   clears the framed set. It stands at the farthest of these distances over all headings, so a turn
+//   keeps the distance and the island fits from every side. Fitting the frustum's sides to the set
+//   alone left the island above the frame's centre: in perspective the near ring of shallows takes more
+//   of the frame than the far one.
+// - The canopy (`farthestDistance`) is framed as a raised hull, not as a wider margin, so it costs
+//   distance only on the frame's sides it reaches.
+// - `IslandTurn` keeps its zoom as a share of the range between the two framings, on the log of the
+//   distance, so it holds through a turn and a resize. The app sets `wheelZoom` to 0: the held island
+//   view keeps its framing's distance, and only the hand's controls zoom it (IslandStages.ts).
 
 /** The share of the half frame kept free round the framed island. */
 export const FRAME_MARGIN = 0.04;
@@ -78,10 +62,10 @@ export function landOutline( land: LandLattice ): number[] {
 
 }
 
-/** The convex hull of the land (`land`: landOutline) and the shallows round it, as x, z pairs
- * counter-clockwise seen from above (m): every cell of the floor's height field (`floor`, the world
- * fields' seabed) whose floor lies less than VISIBLE_DEPTH down, the sea floor a player sees from
- * the island view (the reef's platform out to its fall: Terrain.ts SHALLOWS). */
+/** The convex hull of the land and the shallows round it, as x, z pairs counter-clockwise seen from
+ * above (m): every cell of the floor's height field (`floor`, the world fields' seabed) whose floor
+ * lies less than VISIBLE_DEPTH down, the sea floor a player sees from the island view (the reef's
+ * platform out to its fall: Terrain.ts SHALLOWS). */
 export function shallowsOutline( floor: ShoreField, land: readonly number[] ): number[] {
 
 	const { data, nx, nz, x0, z0, cell } = floor, points: [ number, number ][] = [];
@@ -208,9 +192,9 @@ function fitAllHeadings( outline: readonly number[], pivot: THREE.Vector3, view:
 
 }
 
-/** The camera position and pivot that frame `outline` (landOutline) from `view`'s heading and tilt:
- * at `zoom` 0 the land and its ring of shallows, at 1 the land alone, from every heading (the
- * distance between eased on its log). */
+/** The camera position and pivot that frame `outline` from `view`'s heading and tilt: at `zoom` 0
+ * the land and its ring of shallows, at 1 the land alone, from every heading (the distance between
+ * eased on its log). */
 export function frameIsland( outline: readonly number[], view: FramingView, position: THREE.Vector3, pivot: THREE.Vector3, zoom = 0 ): void {
 
 	landCentre( outline, pivot );
@@ -222,17 +206,17 @@ export function frameIsland( outline: readonly number[], view: FramingView, posi
 
 }
 
-/** How far back from the land's centre the island view starts (app/CameraViews.ts `placeOrbit`):
- * PLAY_DISTANCE, or the farthest zoom where a small land has that nearer. */
+/** How far back from the land's centre the island view starts: PLAY_DISTANCE, or the farthest zoom
+ * where a small land has that nearer. */
 export function startDistance( outline: readonly number[], view: FramingView ): number {
 
 	return Math.min( PLAY_DISTANCE, farthestDistance( outline, view ) );
 
 }
 
-/** How far back from the land's centre the island view's farthest zoom stands (app/CameraViews.ts
- * `placeOrbit`): where it frames the land alone with what stands on it (CANOPY), from every
- * heading, so a turn never takes part of the island out of the frame. */
+/** How far back from the land's centre the island view's farthest zoom stands: where it frames the
+ * land alone with what stands on it (CANOPY), from every heading, so a turn never takes part of the
+ * island out of the frame. */
 export function farthestDistance( outline: readonly number[], view: FramingView ): number {
 
 	return fitAllHeadings( outline, landCentre( outline, new THREE.Vector3() ), view, 0, CANOPY );
@@ -262,7 +246,7 @@ export class IslandTurn {
 
 	constructor( private readonly element: HTMLElement ) {
 
-		const view = element.ownerDocument.defaultView as Window; // the page the element is in
+		const view = element.ownerDocument.defaultView as Window;
 		element.addEventListener( 'wheel', this.onWheel, { passive: false } );
 		element.addEventListener( 'pointerdown', this.onPointerDown );
 		element.addEventListener( 'pointermove', this.onPointerMove );
@@ -284,7 +268,7 @@ export class IslandTurn {
 
 	}
 
-	/** The turn to add to the view's azimuth this frame of `dt` seconds (rad). */
+	/** The turn to add to the view's azimuth this frame (rad). */
 	advance( dt: number ): number {
 
 		const target = ( Number( this.keys.has( 'KeyE' ) ) - Number( this.keys.has( 'KeyQ' ) ) ) * this.keySpeed;
@@ -296,7 +280,7 @@ export class IslandTurn {
 
 	}
 
-	/** The zoom to add this frame of `dt` seconds (share of the range, + nearer). */
+	/** The zoom to add this frame (share of the range, + nearer). */
 	zoom( dt: number ): number {
 
 		let step = this.zoomLeft * ( 1 - Math.exp( - dt / this.zoomTime ) );
