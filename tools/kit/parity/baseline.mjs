@@ -56,8 +56,7 @@
 // each entry with its own manifest): reused when they match, waited for while another process
 // captures them, else captured, saying why. They are captured from the commit's own preview only:
 // --url without --label, --ref-url with it; a label's run without --ref-url reports the missing
-// ones and skips their entries. --capture-only without a URL only reuses or waits for them, as
-// capture-set.mjs --quick does.
+// ones and skips their entries. --capture-only without a URL only reuses or waits for them.
 //
 // High's ground truth of each entry picks its own crop anchors; the other tiers' ground truth and
 // every label take them (capture-clip `--anchors-from`), so every side frames the same subjects.
@@ -485,7 +484,7 @@ async function logRun( o, started, captures, failed, out, what, contended ) {
 async function main() {
 
 	const o = parse( process.argv.slice( 2 ) );
-	// (--capture-only without --url only reuses or waits for the ground truth: capture-set --quick)
+	// (--capture-only without --url only reuses or waits for the ground truth)
 	if ( ! o.sha || ( o.label && ! o.url && ! o[ 'metrics-only' ] ) || ( ! o.label && ! o.url && ! o[ 'capture-only' ] ) ) {
 
 		console.error( 'usage: baseline.mjs --url U --sha SHA [--label L] [options] (see the file header)' );

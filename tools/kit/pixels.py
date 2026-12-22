@@ -1,5 +1,5 @@
-"""Pixel helpers shared by the image tools: tools/kit/img.py, tools/kit/diff-set.py and
-tools/kit/compare-captures.py import them, so a number means the same in each.
+"""Pixel helpers shared by the image tools: tools/kit/img.py and tools/kit/diff-set.py
+import them, so a number means the same in both.
 
 All images are uint8 H x W x 3 RGB arrays (decoded once, never converted to float for a
 difference). Every mean of a difference is an exact integer sum divided once, so it does not depend
@@ -95,7 +95,7 @@ def sheet(A, B, D, box, title):
 
 
 def metrics(im):
-    """compare-captures.py's region metrics: mean RGB, luma mean and spread, local contrast (the
+    """A region's metrics (img.py stats): mean RGB, luma mean and spread, local contrast (the
     mean luma difference of adjacent pixels) and the share of bright pixels (luma > 245)."""
     a = np.asarray(im, dtype=np.float64)
     y = a @ LUMA

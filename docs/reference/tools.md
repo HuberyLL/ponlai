@@ -59,8 +59,7 @@ Contents:
 | What a page's load spends its main thread on, function by function (a stage of the start, the first frame) | `tools/kit/probe.mjs --cpu-profile` |
 | Play the page as a player does, with the browser's own mouse and keyboard (a click on a thing or a button, a key) | `tools/kit/probe.mjs --click`, `--press` |
 | Where a function's time in a recorded CPU profile goes, and who calls it | `tools/kit/read-cpuprofile.mjs` |
-| Diff, crop, lay out, average or measure captures, or check two captures for flicker; how much structure a cloud deck shows (`stats --deck`) | `tools/kit/img.py` |
-| Measure two overview captures region by region | `tools/kit/compare-captures.py` |
+| Diff, crop, lay out, average or measure captures, or check two captures for flicker | `tools/kit/img.py` |
 | Capture a set of paused views and check it against a commit's references | `tools/kit/parity/capture-set.mjs` |
 | Compare a capture set with a reference set, exactly or within a tolerance | `tools/kit/diff-set.py` |
 | Keep a commit's reference captures once, for every process that checks against them | `tools/kit/reference.mjs` |
@@ -86,7 +85,6 @@ Contents:
 | The frame time of named scenes, per pass; A/B comparisons; what each kind of content costs; whether a chosen frame rate holds | `tools/render/profile-frame.mjs` |
 | Which frames stutter while a player plays (camera, weather, preset, a building), and why | `tools/render/profile-frame.mjs --play` |
 | An Xcode Instruments trace of a scene, its GPU work named by our passes | `tools/render/profile-frame.mjs --instruments` |
-| Time two builds of a paused page against each other in one browser page | `tools/render/benchmark-lighting.mjs` |
 | What WGSL a TSL kernel, pass or material compiles to, its bindings, and whether it exceeds WebGPU's default limits, without a GPU | `tools/render/wgsl-build.mjs` |
 | Which pipelines a loaded page still creates in each step a player may take | `tools/render/verify-first-use.mjs` |
 | The frame graph's compiler and runtime, on the CPU | `tools/render/verify-framegraph.mjs` |
@@ -101,9 +99,7 @@ Contents:
 | The local lights' clusters against a replica of the kernel, on the CPU | `tools/render/verify-local-lights.mjs` |
 | The sea's unresolved slopes: the table of what the cascades' reads lose, and the water's means over that distribution, on the CPU | `tools/render/verify-slope-variance.mjs` |
 | Whether the weathers drive the sky, the lighting, the atmosphere and the scene coherently on a page | `tools/render/verify-weather.mjs` |
-| The rain's wet surfaces, rings and streaks (a parked weather's check) | `tools/render/verify-weather-effects.mjs` |
 | Whether the rendered sun disk gives the sun's direct light | `tools/render/verify-radiometry.mjs` |
-| How light crosses the water-to-air interface | `tools/render/verify-optical-interface.mjs` |
 | The sunlight refracted into the water and its shadows | `tools/render/verify-refracted-sun.mjs` |
 | Whether the sun's shadow keeps one penumbra width at a low sun | `tools/render/verify-solar-shadows.mjs` |
 | Whether replacing a storage buffer with a larger one builds no new pipeline | `tools/render/verify-storage-realloc.mjs` |
@@ -131,8 +127,6 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | Question | Tool |
 | --- | --- |
 | What colour a surface shows on screen, by surface kind and by lighting, before and after a change | `tools/island/region-colours.mjs` |
-| How the island's lighting, colour and exposure change through the day under each kept weather, and whether anything jumps at one hour | `tools/island/day-sweep.mjs` |
-| The day sweep's curves as plots | `tools/island/day-sweep-plot.py` |
 | Whether anything brightens as the sun goes down or comes up, and which of the dusk's shares (the weights of the night lighting layers, `DayCycle.ts`) causes it | `tools/island/dusk-grid.mjs` |
 | Where the slope of each night share may start and end, from a dusk grid | `tools/island/dusk-fit.mjs` |
 | How bright the meadow's sunlit blades are against bare ground, how many are lit and what colour the lawn shows; the land's ratio of key light to ambient light | `tools/island/meadow-light.mjs` |
@@ -163,7 +157,6 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | Whether a save's record of its island builds the island bit for bit, a record unlike today's generator's is what is built, played and placed, and the kept records of older generators still stand on the island built from them (walkable ground, start, resources, culms) | `tools/island/verify-island-record.mjs` |
 | Whether the chunked world keeps the statistics the island's look was tuned on | `tools/island/verify-world-stats.mjs` |
 | What the generated islands look like from above (the terrain's surfaces, relief and coast, with cross-sections), for many seeds and sizes, with the terrain's, the sea floor's and the reef's measures, and how often they pass the playability check, with how many retries and how long each takes; with the land's resources (plants, stone outcrops, the start) drawn over them | `tools/island/top-view.mjs` |
-| Whether zooms, pinches and drags keep the ground under the cursor | `tools/island/verify-zoom-anchor.mjs` |
 | Real-browser regression checks of the built app on a production preview | `tools/island/verify-scene.mjs` |
 | Build the ground's, the moon's and the Milky Way's textures and the star list | `tools/island/build-ground-textures.py`, `tools/island/build-moon-textures.py`, `tools/island/build-milky-way.py`, `tools/island/build-star-catalog.mjs` |
 
@@ -240,8 +233,7 @@ name, and a tool uses them only when asked to:
   `PARKED_WEATHER`) are out of every default set: views.mjs's `parity`, `taa` and `all` groups,
   clips.mjs's `all`, baseline.mjs's plan, verify-scene-jump's views, profile-frame's scene matrix
   and `--accept`, and verify-first-use's steps. The `special` group, or a name, selects a parked
-  view, clip or scene. `tools/render/verify-weather-effects.mjs` and the rain parts of
-  `tools/render/verify-weather.mjs` are parked with them.
+  view, clip or scene. The rain parts of `tools/render/verify-weather.mjs` are parked with them.
 - Every tool's default quality tier is ultra, the reference; `?quality=high|medium|low`, `--quality
   high` or `--tiers ultra,high,medium,low` select the other presets. A tool's page loads what its
   address names: the player's stored graphics settings are not read in an automated browser.

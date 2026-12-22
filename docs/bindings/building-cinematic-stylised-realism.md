@@ -106,8 +106,7 @@ Contents:
 - One view: `tools/kit/capture.mjs`. Views on one warm page: `tools/kit/parity/capture-set.mjs`.
   Diffs, crops, comparison sheets and region statistics: `uv run tools/kit/img.py`.
 - The colour each kind of surface shows under each kind of light, before and after:
-  `tools/island/region-colours.mjs`. The whole day under each kept weather:
-  `tools/island/day-sweep.mjs` with `--compare`.
+  `tools/island/region-colours.mjs`, with a view per hour to cover the day.
 
 ## Record
 

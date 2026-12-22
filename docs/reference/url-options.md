@@ -619,7 +619,7 @@ left and right arrows step a frame. While the page is paused, the motion stays a
   (`packages/render/post/GradeLut.ts`, `s.pipeline.grade`). Set them in the GUI's Grade table folder
   (in Post), or with
   `__PONLAI__.setGrade( { saturation: 1.1, shadows: { tint: [ 0.95, 1, 1.05 ] } } )` from a
-  capture's `::js` or a quick variant. The changes are nested as in the grade's own parameters and
+  capture's `::js`. The changes are nested as in the grade's own parameters and
   set over them.
 - Albedo gains:
   - The meadow's albedo relative to its lawn colour: the GUI's `meadow albedo (x)` or

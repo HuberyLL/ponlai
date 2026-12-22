@@ -5,7 +5,7 @@
 // miss a step in between. Each point is read off the running page in scene units, reached by the
 // exact scene jump and baked explicitly, and the rule that a lower sun never makes a judged quantity
 // brighter is checked (packages/render/sky/DayCycle.ts: the dusk's shares). For the meadow's light
-// use tools/island/meadow-light.mjs; for the frame's colours over the whole day, tools/island/day-sweep.mjs.
+// use tools/island/meadow-light.mjs; for the frame's colours, tools/island/region-colours.mjs.
 //
 // Usage:
 //   node tools/island/dusk-grid.mjs [base] [--weathers clear,fair] [--sides evening,morning]

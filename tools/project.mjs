@@ -51,8 +51,6 @@ export default Object.freeze( {
 		captures: 'captures',
 		// tools/kit/parity/capture-clip.mjs, by clip
 		clips: 'clips',
-		// tools/kit/compare-captures.py's crops and metrics
-		comparison: 'comparison',
 		// the logs of tools/kit/job.mjs and tools/kit/serve.mjs
 		jobs: 'jobs',
 		// tools/kit/look.mjs's pictures and sheets, a folder per bench

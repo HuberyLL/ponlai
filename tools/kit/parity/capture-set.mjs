@@ -5,7 +5,7 @@
 // the one its own fresh load draws, but most views are reached in place by the exact scene jump,
 // so a set costs a fraction of a page load per view. Use it instead of a script that loops
 // tools/kit/capture.mjs over views, which loads a cold page per view. For one view, use
-// tools/kit/capture.mjs; for frames in motion, tools/kit/parity/capture-clip.mjs. How to judge a
+// tools/kit/capture.mjs; to try values on a page kept open, tools/kit/look.mjs; for frames in motion, tools/kit/parity/capture-clip.mjs. How to judge a
 // set (byte-exact or within a tolerance) and when to recapture a reference is method:
 // tools/kit/parity/README.md.
 //
@@ -13,7 +13,6 @@
 //   node tools/kit/parity/capture-set.mjs <baseUrl> <outDir> [options] [-- capture.mjs options]
 //   node tools/kit/parity/capture-set.mjs <refUrl> --reference <root>/<sha>/<set> [options]
 //   node tools/kit/parity/capture-set.mjs <testUrl> <testDir> --check <root>/<sha>/<set> [--ref-url <u>] [options]
-//   node tools/kit/parity/capture-set.mjs <url> <outDir> --quick --views a,b [quick options]
 //   node tools/kit/parity/capture-set.mjs <url> out --views island-fair-noon --sweep weather=fair,rain --sweep hour=7,17
 //
 // Options:
@@ -37,7 +36,6 @@
 //   --recapture-reference    capture the reference afresh (one suspected bad)
 //   --runs <file.csv>        append a line to a run log; default the PARITY_RUNS variable, else none
 //   --task, --procedure, --sha  the run log's fields
-//   --quick                  the tuning mode (tools/kit/parity/quick.mjs, whose header lists its options)
 //   -- <options>             passed to every capture.mjs page (tools/kit/capture.mjs)
 //
 // Every view is the frame of `<baseUrl>?debug&paused&t=12&quality=<tier>[&aa=<mode>][&<extra>]&<the
@@ -107,7 +105,6 @@
 // row, or --reference could not make the reference; with --check, diff-set.py's code, or 1 when a
 // test capture failed; 2 usage, an unknown option, a bad --size or view, or with --check a
 // reference that could not be made or needs --ref-url, or a server of another commit.
-// --quick returns quick.mjs's code, 2 on its usage errors.
 import '../help.mjs';
 // The set and its capture.mjs workers run with the application scheduling policy on macOS; a worker
 // is started with it, since re-executing would close its IPC channel.
@@ -126,13 +123,6 @@ import { ROOT } from '../root.mjs';
 
 const REPO = ROOT;
 const { viewEval } = viewTable;
-// --quick: setting variants on a few views, against the stored references (quick.mjs)
-if ( process.argv.includes( '--quick' ) ) {
-
-	const { main } = await import( './quick.mjs' );
-	process.exit( await main( process.argv.slice( 2 ) ).catch( ( error ) => { console.error( error.message ?? error ); return 2; } ) );
-
-}
 const argv = process.argv.slice( 2 );
 const dash = argv.indexOf( '--' );
 const passThrough = dash >= 0 ? argv.slice( dash + 1 ) : [];

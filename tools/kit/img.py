@@ -2,13 +2,13 @@
 # requires-python = ">=3.10"
 # dependencies = ["numpy", "pillow"]
 # ///
-"""Measures and arranges captures: differences, crops, sheets, thumbnails, means, statistics, flicker, ring profiles.
+"""Measures and arranges captures: differences, crops, sheets, thumbnails, means, statistics, flicker.
 
 It does the image work around captures (tools/kit/capture.mjs, capture-set, capture-clip): how two
 captures or sets differ, a region's colour and light, a crop or a labelled sheet for the eye, a
 clip's flicker. Use it instead of a Pillow or NumPy script of one's own. Its numbers are
-diff-set.py's and compare-captures.py's (the shared helpers in tools/kit/pixels.py). How to check a
-visual change with it: skills/verifying-rendering-changes/SKILL.md.
+diff-set.py's (the shared helpers in tools/kit/pixels.py). How to check a visual change with it:
+skills/verifying-rendering-changes/SKILL.md.
 
 Usage:
   uv run tools/kit/img.py diff  A B            [region] [--thr 1,2,8,32] [--bbox-thr 0] [--heat P] [--json]
@@ -17,16 +17,14 @@ Usage:
   uv run tools/kit/img.py thumb IMG|DIR...     [--short 360] [--quality 88] --out DIR
   uv run tools/kit/img.py mean  IMG|DIR...     [--codes] --out FILE
   uv run tools/kit/img.py stats IMG|DIR...     [region] [--pct 1,5,50,95,99] [--oklab] [--linear] [--split] [--cover] [--mask M [--against B]] [--json]
-  uv run tools/kit/img.py stats IMG|DIR... --deck [--deck-boxes auto|h|sun|none] [region] [--deck-rows [--horizon x0,x1,y]] [--trend 15] [--px-per-deg 24] [--json]
   uv run tools/kit/img.py flicker CLIP|DIR...  [region] [--frames a-b] [--spike 20,40] [--odd 2.5] [--drop-odd] [--map P] [--json] [--save]
-  uv run tools/kit/img.py radial IMG|DIR...    --centre x,y | --centre-key KEY  [--rings 0,2,4,8,15,30,50] [--fov F] [--half up] [--json]
 
 Options:
   region        --box [name=]x,y,w,h (repeatable) and/or --anchor name[,name]|all [--anchors FILE.json]
   --match glob  the files a directory stands for (default *.png, sorted by name)
   --gain g      the scale of diff's heat map, sheet's --diff column and flicker's map (default 8)
   --jobs n      diff and flicker: worker threads (default half the CPUs, 1 to 4)
-  --json        prints JSON instead of a table (diff, stats, flicker, radial)
+  --json        prints JSON instead of a table (diff, stats, flicker)
   diff          --thr levels counted (1,2,8,32); --bbox-thr the box's level (0); --heat a heat map
   crop          --zoom nearest-neighbour factor (1); --out the directory (required)
   sheet         --labels; --cols; --diff; --zoom (1), --scale or --width; --text the labels' height
@@ -34,9 +32,7 @@ Options:
   thumb         --short the short side in pixels (360); --quality JPEG quality (88); --out (required)
   mean          --codes averages the code values as stored; --out the file (required)
   stats         --pct percentiles (1,5,50,95,99); --oklab; --linear; --split; --cover; --mask; --against
-  stats --deck  --deck-boxes (auto); --deck-rows; --horizon; --trend degrees (15); --px-per-deg (24)
   flicker       --frames a-b; --spike levels (20,40); --odd factor (2.5, 0 none); --drop-odd; --map; --save
-  radial        --centre or --centre-key; --rings edges (0,2,4,8,15,30,50); --fov degrees; --half side
 
 `uv run` reads the dependencies from the script's own block (PEP 723), so no system Pillow or
 NumPy is needed. A directory stands for its PNGs; `diff` and `sheet` pair directories by file name.
@@ -68,7 +64,7 @@ mean is taken in linear light (sRGB decoded) and encoded back, as light adds; --
 code values instead, which keeps a share exact when each capture marks a pixel either fully in one
 colour or in another (a debug view's hit and miss).
 
-stats: per image and region, compare-captures.py's metrics (mean RGB, luma mean and standard
+stats: per image and region, the metrics of tools/kit/pixels.py (mean RGB, luma mean and standard
 deviation, the mean luma difference of adjacent pixels, the share of pixels with luma over 245) and
 the luma percentiles of --pct. --oklab adds the median Oklab L, C and hue (degrees) of the
 region's pixels (sRGB decoded), the screen colour a look is judged by. --linear adds the mean
@@ -83,15 +79,6 @@ into those it marks and the rest: the marked share, both parts' median Oklab L, 
 compares them with the same pixels of the view without what the mask marks. `flags=streakMask`
 (packages/render/sky/Sky.ts) marks the thin cloud layer's streaks; `flags=streaks:0` takes it away.
 
-stats --deck: the cloud deck's structure on a sky instead of the metrics above: per region the
-spread of its blocks of a degree, its structure about a broad trend, the std per band of size, the
-edges' gradient, the masses' size and the dark and light blocks (deck_stats). The regions are named
-presets on a 2560 x 1440 frame, scaled with the image's width (DECK_BOXES: `h`, the horizon views'
-sky; `sun`, round the sun above the frame; `auto` picks by a file name ending in -h or -sun, or none
-when --box or --anchor is given), plus every --box or --anchor. --deck-rows adds the horizon's rows
-(--horizon x0,x1,horizonY, default 0,800,528 at 2560 wide): the low sky against the sky over it and
-the far sea's fall a degree (deck_rows).
-
 flicker: frame-to-frame flicker of consecutive frames per region: a capture-clip clip directory
 (its whole frames, <clip>/full/<i>.png) or a directory of PNGs named by frame number. A gap is
 refused, and at least 5 frames are needed. It gives F, the temporal high-pass Fhp (clip-metrics.py's),
@@ -99,13 +86,6 @@ one-frame flashes over the --spike levels, the per-pixel std and the mean, and l
 (flicker_clip). A clip of 120 frames at 60 fps is the usual run; the sea's own motion is a useful
 control region (Fhp about 0.35, no spikes, on island-fair-noon). Only the regions are kept in memory,
 so give regions rather than the whole frame for long 4K runs.
-
-radial: the profile around a point (the sun), ring by ring: the median R, G, B (code values), luma
-(Rec. 709 on code values), linear luma (sRGB decoded, 0-1) and the count of the ring's pixels in the
-frame. --rings are edges in percent of the image's height, or degrees with --fov. --centre is in
-pixels, or fractions when both are at most 1; --centre-key reads it, in fractions, from the capture
-JSON's --eval-ready values (the first that holds KEY, as [x, y]). --half keeps the half of each ring
-on that side of the point (up: the sky over a low sun, without the sea under it).
 
 Output: tables on stdout (JSON with --json); notes on stderr. Files: diff --heat and flicker --map
 write a .png for one pair, clip or region, else a directory of <name>[.<region>].diff.png or
@@ -116,7 +96,7 @@ GPU lock and browser: neither; it reads image files. Cost: under a second to sec
 long 4K clip takes longer. It runs with the application policy on macOS (tools/kit/qos.mjs).
 
 Exit codes: 0 done; 1 a usage error the tool reports (no region for crop, mismatched inputs, a gap
-in a clip, no centre) or a file it cannot read; 2 a bad option (argparse).
+in a clip) or a file it cannot read; 2 a bad option (argparse).
 """
 import sys
 from pathlib import Path
@@ -417,19 +397,6 @@ def cmd_sheet(a):
 # --------------------------------------------------------------------------------------------- stats
 
 def cmd_stats(a):
-    if a.deck:
-        res = []
-        for f in expand(a.images, a.match):
-            d = deck_stats(f, a, decode(f))
-            if d is not None:
-                res.append({"name": f.name} | d)
-        if a.json:
-            print(json.dumps(res, indent=2))
-            return
-        for r in res:
-            print(f"{r['name']}  ({r['pxPerDeg']:g} px a degree)")
-            print_deck(r["name"], r)
-        return
     pct = [float(p) for p in a.pct.split(",")] if a.pct else []
     res = []
     for f in expand(a.images, a.match):
@@ -604,282 +571,6 @@ def oklab_split(R):
 
     return {"medianL": round(float(median), 4),
             "parts": {"under": mean_of(L <= median), "over": mean_of(L >= median), "p5": mean_of(L <= low), "p90": mean_of(L >= high)}}
-
-
-# ---------------------------------------------------------------------------------------------- deck
-
-# The sky's regions on a 2560 x 1440 frame, [x, y, w, h] each, scaled with the image's width. A region
-# of several boxes is read as one. The horizon views (`h`) keep the low band to the columns of skyL
-# and skyR, clear of the island; the view toward the sun (`sun`) has the sun above the frame.
-DECK_WIDTH = 2560
-DECK_BOXES = {
-    "h": {"skyL": [(0, 0, 820, 500)], "skyR": [(1780, 0, 780, 500)], "sky": [(0, 0, 820, 500), (1780, 0, 780, 500)],
-          "skyHigh": [(0, 0, 2560, 140)], "skyLowBand": [(0, 400, 820, 110), (1780, 400, 780, 110)]},
-    "sun": {"sunSide": [(1500, 0, 1060, 560)], "offSide": [(0, 0, 640, 560)]},
-}
-DECK_PRESET_OF = (("-h", "h"), ("-sun", "sun"))  # a file name's ending -> its preset under --deck auto
-DECK_ROWS = (0, 800, 528)  # x0, x1, the horizon's row on 2560 x 1440: --deck-rows' default
-DECK_BANDS = (1, 3, 10, 30)  # the scale bands' edges, degrees
-
-
-def deck_regions(f, a, shape):
-    """[(label, [boxes])] the deck's measures read on an image: the preset's regions (--deck-boxes h|sun, or
-    auto by the file name) and every --box / --anchor, each its own region."""
-    w = shape[1]
-    preset = a.deck_boxes
-    if preset == "auto":
-        preset = "none" if a.box or a.anchor else next((p for end, p in DECK_PRESET_OF if Path(f).stem.endswith(end)), None)
-        if preset is None:
-            print(f"note: {Path(f).name} skipped (no preset for its name: give --deck-boxes h|sun or --box)", file=sys.stderr)
-            return []
-    k = w / DECK_WIDTH
-    out = [(n, [tuple(round(v * k) for v in b) for b in boxes]) for n, boxes in DECK_BOXES.get(preset, {}).items()]
-    if a.box or a.anchor:
-        out += [(label, [box]) for label, box in regions([f], a, shape)]
-    return out
-
-
-def gauss_blur(X, sigma):
-    """X blurred by a Gaussian of sigma pixels, zero outside the frame (separable, by FFT)."""
-    if sigma <= 0:
-        return X
-    r = int(max(1, round(3 * sigma)))
-    k = np.exp(-0.5 * (np.arange(-r, r + 1) / sigma) ** 2)
-    k /= k.sum()
-    for axis in (1, 0):
-        n = X.shape[axis]
-        m = 1 << int(np.ceil(np.log2(n + 2 * r + len(k))))
-        F = np.fft.rfft(X, n=m, axis=axis) * np.fft.rfft(k, n=m).reshape([-1, 1] if axis == 0 else [1, -1])
-        X = np.fft.irfft(F, n=m, axis=axis)
-        X = X[r:r + n] if axis == 0 else X[:, r:r + n]
-    return X
-
-
-def masked_blur(X, M, sigma):
-    """The Gaussian of X over the mask's pixels only, normalised by the mask's own blur, so the land
-    and the frame's edge pull nothing in."""
-    return gauss_blur(X * M, sigma) / np.maximum(gauss_blur(M, sigma), 1e-6)
-
-
-def deck_stats(f, a, X):
-    """The deck's measures on each of the image's sky regions; --deck-rows adds the horizon's rows.
-    Oklab L and C and linear luminance Y (Rec. 709) come from the sRGB code values. The sky mask is
-    the union of every box read; each blur is masked_blur, so neither the land nor the frame's edge
-    pulls anything in. Degrees: --px-per-deg, by default 24 at 2560 wide (the horizon view's vfov of
-    55 on 1440 rows), scaled with the width. Per region:
-      spread     the region's blocks of a degree (24 px square, each the median of its sky pixels, a
-                 block kept when nine tenths of it is sky): p90 - p10 of their L; `stops` log2 of
-                 their Y's p90 over p10
-      structure  L minus its broad trend (a sigma of --trend / 2 degrees, 15 by default): p10 and p90
-      scale std  the std of L - G1, G1 - G3, G3 - G10 and G10 - G30, G_d a sigma of d / 2 degrees:
-                 the bands under 1, 1-3, 3-10 and 10-30 degrees
-      gradient   |grad L| a degree on a sigma of .125 degree (normalised over the whole frame): p95
-                 and p99, how hard the edges are
-      mass       the half length (to .5) of the structure's autocorrelation along x and y, in degrees,
-                 averaged over the region's boxes: about a third to a half of a mass's width
-      dark/light the median L and C of the blocks in the lowest and the highest quarter of the
-                 p10..p90 range
-    Read every view at the same scale: 8-bit quantisation floors the std under 1 degree at about
-    .0014 on a flat sky, and a frame read at half size gives the same numbers within a few per cent
-    above 1 degree and lower ones under it."""
-    H, W = X.shape[:2]
-    regs = deck_regions(f, a, X.shape)
-    if not regs:
-        return None
-    ppd = a.px_per_deg or 24.0 * W / DECK_WIDTH
-    lin, L, A, B = oklab_pixels(X)
-    L, C, Y = L.reshape(H, W), np.hypot(A, B).reshape(H, W), (lin @ np.array([0.2126, 0.7152, 0.0722])).reshape(H, W)
-    mask = np.zeros((H, W))
-    for _, boxes in regs:
-        for x, y, w, h in boxes:
-            mask[y:y + h, x:x + w] = 1
-    # the structure: L minus its broad trend (a sigma of half --trend degrees, over the sky alone)
-    S = L - masked_blur(L, mask, a.trend * ppd / 2)
-    G = [L] + [masked_blur(L, mask, d * ppd / 2) for d in DECK_BANDS]
-    bands = {"<1": G[0] - G[1], "1-3": G[1] - G[2], "3-10": G[2] - G[3], "10-30": G[3] - G[4]}
-    # the edges' hardness: |grad L| a degree on a sigma of .125 degree, over the whole frame
-    gy, gx = np.gradient(masked_blur(L, np.ones_like(L), 0.125 * ppd))
-    grad = np.hypot(gx, gy) * ppd
-    bs = max(1, round(ppd))
-    out = {"pxPerDeg": round(ppd, 3), "regions": {}}
-    for label, boxes in regs:
-        bl, by, bc, hx, hy, sel = [], [], [], [], [], []
-        for x, y, w, h in boxes:
-            m = mask[y:y + h, x:x + w] > 0.5
-            sel.append((np.s_[y:y + h, x:x + w], m))
-            # blocks of a degree, each its median
-            for j in range(y, y + h - bs + 1, bs):
-                for i in range(x, x + w - bs + 1, bs):
-                    mm = mask[j:j + bs, i:i + bs] > 0.5
-                    if mm.mean() < 0.9:
-                        continue
-                    bl.append(np.median(L[j:j + bs, i:i + bs][mm]))
-                    by.append(np.median(Y[j:j + bs, i:i + bs][mm]))
-                    bc.append(np.median(C[j:j + bs, i:i + bs][mm]))
-            # the masses: the half length of the structure's autocorrelation along x and y
-            Z = S[y:y + h, x:x + w] - S[y:y + h, x:x + w].mean()
-            R = np.fft.irfft2(np.abs(np.fft.rfft2(Z, s=(2 * h, 2 * w))) ** 2, s=(2 * h, 2 * w))
-            R = R / max(R[0, 0], 1e-20)
-            rx, ry = R[0, :w], R[:h, 0]
-            hx.append((np.argmax(rx < 0.5) if (rx < 0.5).any() else w) / ppd)
-            hy.append((np.argmax(ry < 0.5) if (ry < 0.5).any() else h) / ppd)
-
-        def cat(V):
-            return np.concatenate([V[s][m] for s, m in sel])
-
-        if not bl:
-            out["regions"][label] = {"boxes": [list(b) for b in boxes], "note": "no block of a degree inside it"}
-            continue
-        bl, by, bc = np.array(bl), np.array(by), np.array(bc)
-        p10, p90 = np.percentile(bl, [10, 90])
-        y10, y90 = np.percentile(by, [10, 90])
-        dark, light = bl <= p10 + (p90 - p10) / 4, bl >= p90 - (p90 - p10) / 4
-        sv, g = cat(S), cat(grad)
-        out["regions"][label] = {
-            "boxes": [list(b) for b in boxes],
-            "median": round(float(np.median(cat(L))), 4),
-            "spread": round(float(p90 - p10), 4),
-            "stops": round(float(np.log2(max(y90, 1e-9) / max(y10, 1e-9))), 3),
-            "structure": [round(float(v), 4) for v in np.percentile(sv, [10, 90])],
-            "scaleStd": {k: round(float(np.std(cat(v))), 4) for k, v in bands.items()},
-            "gradient": [round(float(v), 4) for v in np.percentile(g, [95, 99])],
-            "mass": [round(float(np.mean(hx)), 2), round(float(np.mean(hy)), 2)],
-            "dark": [round(float(np.median(bl[dark])), 4), round(float(np.median(bc[dark])), 4)],
-            "light": [round(float(np.median(bl[light])), 4), round(float(np.median(bc[light])), 4)],
-            "blocks": int(len(bl)),
-        }
-    if a.deck_rows:
-        out["rows"] = deck_rows(L, a, ppd, W)
-    return out
-
-
-def deck_rows(L, a, ppd, W):
-    """The horizon's profile: row medians of L over x0..x1 every 6 px from 15 degrees up to 6 down,
-    and what section 4 reads from it: the sky 0-6 degrees up against 6-15 up (their medians, their
-    difference and their blocks' spreads), the far sea's fall a degree over 0-5 down (a line's
-    slope, positive when the sea darkens downward) and its largest step between rows within one
-    degree, and `line`, the pixel row within a degree of the horizon that stands furthest from the
-    rows 3 px above and below it (a thin dark or bright line)."""
-    k = W / DECK_WIDTH
-    x0, x1, hz = ints(a.horizon) if a.horizon else (round(v * k) for v in DECK_ROWS)
-    H = L.shape[0]
-    prof = []
-    for yy in range(max(0, round(hz - 15 * ppd)), min(H - 6, round(hz + 6 * ppd)) + 1, 6):
-        prof.append(((hz - (yy + 3)) / ppd, float(np.median(L[yy:yy + 6, x0:x1]))))
-    deg = np.array([d for d, _ in prof])
-    val = np.array([v for _, v in prof])
-
-    def strip(lo, hi):
-        # the strip lo..hi degrees up: its median L and the spread of its blocks of a degree
-        y0, y1 = round(hz - hi * ppd), round(hz - lo * ppd)
-        bs = max(1, round(ppd))
-        blocks = [np.median(L[j:j + bs, i:i + bs]) for j in range(y0, y1 - bs + 1, bs) for i in range(x0, x1 - bs + 1, bs)]
-        p10, p90 = np.percentile(blocks, [10, 90]) if blocks else (np.nan, np.nan)
-        return float(np.median(L[y0:y1, x0:x1])), float(p90 - p10)
-
-    low, lowSpread = strip(0, 6)
-    above, aboveSpread = strip(6, 15)
-    sea = (deg <= 0) & (deg >= -5)
-    fall = float(np.polyfit(deg[sea], val[sea], 1)[0]) if sea.sum() > 2 else None  # L lost a degree going down
-    ds, vs = deg[sea], val[sea]
-    step = max((abs(vs[i] - vs[j]) for i in range(len(ds)) for j in range(i + 1, len(ds)) if abs(ds[i] - ds[j]) <= 1), default=None)
-    # a thin line at the horizon: the row (each pixel row's median) furthest from its neighbours 3 px off
-    r = np.array([np.median(L[y, x0:x1]) for y in range(round(hz - ppd), round(hz + ppd) + 1)])
-    dev = r[3:-3] - (r[:-6] + r[6:]) / 2
-    i = int(np.argmax(np.abs(dev)))
-    return {"x0": x0, "x1": x1, "horizon": hz,
-            "skyLow": round(low, 4), "skyAbove": round(above, 4), "skyLowOver": round(low - above, 4),
-            "skyLowSpread": round(lowSpread, 4), "skyAboveSpread": round(aboveSpread, 4),
-            "seaFall": None if fall is None else round(fall, 4), "seaStep": None if step is None else round(float(step), 4),
-            "line": round(float(dev[i]), 4), "lineY": round(hz - ppd) + 3 + i,
-            "profile": [[round(d, 2), round(v, 4)] for d, v in prof]}
-
-
-def print_deck(name, d):
-    for label, r in d["regions"].items():
-        if "note" in r:
-            print(f"  {label:10} {r['note']}")
-            continue
-        s = r["scaleStd"]
-        print(f"  {label:10} median {r['median']:.3f}  spread {r['spread']:.3f} ({r['stops']:.2f} stops)"
-              f"  structure {r['structure'][0]:+.3f}/{r['structure'][1]:+.3f}"
-              f"  std <1 {s['<1']:.4f} 1-3 {s['1-3']:.4f} 3-10 {s['3-10']:.4f} 10-30 {s['10-30']:.4f}"
-              f"  grad {r['gradient'][0]:.3f}/{r['gradient'][1]:.3f}  mass {r['mass'][0]:.1f}/{r['mass'][1]:.1f} deg"
-              f"  dark {r['dark'][0]:.3f} C {r['dark'][1]:.3f}  light {r['light'][0]:.3f} C {r['light'][1]:.3f}")
-    if "rows" in d:
-        w = d["rows"]
-        # (the sea's fall and step are None where too few rows lie 0-5 degrees down)
-        na = lambda v, form: "n/a" if v is None else format(v, form)
-        print(f"  rows x {w['x0']}-{w['x1']}, horizon y {w['horizon']}: sky 0-6 up {w['skyLow']:.3f} over 6-15 up {w['skyAbove']:.3f}"
-              f" ({w['skyLowOver']:+.3f}; spreads {w['skyLowSpread']:.3f} / {w['skyAboveSpread']:.3f})"
-              f"  sea 0-5 down falls {na(w['seaFall'], '.3f')}/deg, largest step within 1 deg {na(w['seaStep'], '.3f')}"
-              f"  line {w['line']:+.3f} at y {w['lineY']}")
-        print("  profile (deg, L): " + " ".join(f"{p[0]:g}:{p[1]:.3f}" for p in w["profile"]))
-
-
-# --------------------------------------------------------------------------------------------- radial
-
-def centre_of(f, a, shape):
-    """The radial profile's centre in pixels: --centre, else the capture JSON's --eval-ready value."""
-    h, w = shape[:2]
-    if a.centre:
-        x, y = (float(v) for v in a.centre.split(","))
-    else:
-        j = Path(f).with_suffix(".json")
-        vals = [e.get("value") for e in json.loads(j.read_text()).get("readyEvals", [])] if j.exists() else []
-        hit = next((v[a.centre_key] for v in vals if isinstance(v, dict) and a.centre_key in v), None)
-        if hit is None:
-            sys.exit(f"radial: {f}: no --eval-ready value holds {a.centre_key}")
-        x, y = hit
-    return (x * w, y * h) if x <= 1 and y <= 1 else (x, y)
-
-
-def cmd_radial(a):
-    """With --fov (the capture's vertical field of view) a ring's radius r in degrees maps to
-    tan(r) / tan(fov / 2) half heights, exact at the frame's centre."""
-    if not a.centre and not a.centre_key:
-        sys.exit("radial: give --centre x,y or --centre-key KEY")
-    edges = [float(v) for v in a.rings.split(",")]
-    res = []
-    for f in expand(a.images, a.match):
-        X = decode(f)
-        h, w = X.shape[:2]
-        cx, cy = centre_of(f, a, X.shape)
-        if a.fov:
-            half = np.tan(np.radians(a.fov) / 2)
-            px = [np.tan(np.radians(e)) / half * h / 2 for e in edges]
-        else:
-            px = [e / 100 * h for e in edges]
-        yy, xx = np.mgrid[0:h, 0:w]
-        dx, dy = xx + 0.5 - cx, yy + 0.5 - cy
-        r = np.hypot(dx, dy)
-        side = {"up": dy < 0, "down": dy > 0, "left": dx < 0, "right": dx > 0}.get(a.half, np.ones_like(r, bool))
-        rgb = X[..., :3].astype(np.float64)
-        lin = rgb / 255
-        lin = np.where(lin <= 0.04045, lin / 12.92, ((lin + 0.055) / 1.055) ** 2.4) @ LUMA
-        rings = []
-        for k in range(len(edges) - 1):
-            m = (r >= px[k]) & (r < px[k + 1]) & side
-            n = int(m.sum())
-            ring = {"from": edges[k], "to": edges[k + 1], "pixels": n}
-            if n:
-                med = np.median(rgb[m], axis=0)
-                ring |= {"rgb": [round(float(v), 1) for v in med], "luma": round(float(np.median(rgb[m] @ LUMA)), 1),
-                         "linear": round(float(np.median(lin[m])), 5)}
-            rings.append(ring)
-        res.append({"name": f.name, "centre": [round(cx, 1), round(cy, 1)], "unit": "deg" if a.fov else "%h", "half": a.half, "rings": rings})
-    if a.json:
-        print(json.dumps(res, indent=2))
-        return
-    for r in res:
-        half = f", {r['half']} half" if r["half"] else ""
-        print(f"{r['name']}  centre {r['centre'][0]:.0f},{r['centre'][1]:.0f}  ({r['unit']}{half})")
-        for g in r["rings"]:
-            span = f"{g['from']:g}-{g['to']:g}"
-            if "rgb" not in g:
-                print(f"  {span:>9}  (outside the frame)")
-                continue
-            print(f"  {span:>9}  rgb {','.join(f'{v:.0f}' for v in g['rgb']):>11}  luma {g['luma']:6.1f}  linear {g['linear']:.4f}  n {g['pixels']}")
 
 
 # -------------------------------------------------------------------------------------------- flicker
@@ -1069,12 +760,6 @@ def main():
     p.add_argument("--cover", action="store_true", help="the share of red pixels (a grassMask capture's blades)")
     p.add_argument("--mask", help="a mask capture of the same view (a file, or a directory of the same names): Oklab medians of its marked pixels and the rest")
     p.add_argument("--against", help="with --mask, the same view without what the mask marks (a file or a directory): the marked pixels' own dL and dC")
-    p.add_argument("--deck",action="store_true", help="the cloud deck's measures on named sky regions and any --box")
-    p.add_argument("--deck-boxes", default="auto", choices=["auto", "h", "sun", "none"], help="with --deck, the named regions (auto: by the file name, -h or -sun)")
-    p.add_argument("--deck-rows", action="store_true", help="with --deck, the horizon's rows (section 4 of the deck's rows)")
-    p.add_argument("--horizon", help="with --deck-rows, x0,x1,horizonY in image pixels (default 0,800,528 at 2560 wide, scaled)")
-    p.add_argument("--trend", type=float, default=15, help="with --deck, the broad trend's width in degrees")
-    p.add_argument("--px-per-deg", type=float, help="with --deck, pixels a degree (default 24 at 2560 wide, scaled with the width)")
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_stats)
 
@@ -1091,17 +776,6 @@ def main():
     p.add_argument("--drop-odd", action="store_true", help="leave out the terms that read an odd frame")
     p.add_argument("--jobs", type=int, default=min(4, max(1, (os.cpu_count() or 2) // 2)))
     p.set_defaults(fn=cmd_flicker)
-
-    p = sub.add_parser("radial", help="the median ring by ring around a point (the sun)")
-    p.add_argument("images", nargs="+")
-    p.add_argument("--match", default="*.png", help="the files a directory stands for")
-    p.add_argument("--centre", help="x,y in pixels, or fractions when both are at most 1")
-    p.add_argument("--centre-key", help="the centre, in fractions, from this key of the capture JSON's --eval-ready values")
-    p.add_argument("--rings", default="0,2,4,8,15,30,50", help="ring edges: percent of the height, or degrees with --fov")
-    p.add_argument("--fov", type=float, help="the capture's vertical fov (degrees): --rings in degrees")
-    p.add_argument("--half", choices=["up", "down", "left", "right"], help="keep the half of each ring on this side of the point")
-    p.add_argument("--json", action="store_true")
-    p.set_defaults(fn=cmd_radial)
 
     a = ap.parse_args()
     a.fn(a)

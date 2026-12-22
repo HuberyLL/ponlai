@@ -28,7 +28,6 @@ export default Object.freeze( {
 		root: 'artifacts',
 		captures: 'captures',
 		clips: 'clips',
-		comparison: 'comparison',
 		jobs: 'jobs',
 		look: 'look',
 		parity: 'parity',
@@ -76,7 +75,7 @@ export default Object.freeze( {
 
 	// what the disk clean ages out
 	storage: Object.freeze( {
-		folders: Object.freeze( [ 'captures', 'comparison', 'look', 'parity' ] ),
+		folders: Object.freeze( [ 'captures', 'look', 'parity' ] ),
 		temp: Object.freeze( { runs: Object.freeze( [] ), profiles: Object.freeze( [] ) } ),
 	} ),
 

@@ -18,7 +18,7 @@ import { dynamicRange, OUTPUT_PIXEL_RATIO_CAP } from '../../../packages/render/p
 const argv = process.argv.slice( 2 );
 export const flags = new Set( argv.filter( ( a ) => a.startsWith( '--' ) ) );
 const VALUE_FLAGS = new Set( [ 'report', 'scenes', 'scene', 'w', 'h', 'scale', 'quality', 'warmup', 'seconds', 'orbit', 'eval', 'eval-a', 'eval-b', 'repeat', 'out', 'label', 'q', 'compare', 'idle-wait', 'idle-threshold', 'timestamps', 'hooks',
-	'mode', 'toggle', 'world-cache', 'slices', 'min-slices', 'stop-margin', 'stop-width', 'slice', 'settle', 'block', 'blocks', 'lag', 'profile-dir', 'target', 'scales', 'scale-settle', 'motion', 'preload-wait', 'hang', 'load-timeline', 'window', 'kinds', 'instruments' ] );
+	'mode', 'toggle', 'world-cache', 'slices', 'min-slices', 'stop-margin', 'stop-width', 'slice', 'settle', 'block', 'blocks', 'lag', 'profile-dir', 'target', 'scales', 'scale-settle', 'motion', 'preload-wait', 'hang', 'load-timeline', 'window', 'instruments' ] );
 export const opt = ( name, fallback ) => {
 
 	const i = argv.indexOf( '--' + name );
@@ -98,11 +98,6 @@ if ( ! [ 'user', 'orbit', 'none' ].includes( MOTION ) ) throw new Error( '--moti
 export const MODE = opt( 'mode', 'page' );
 if ( ! [ 'page', 'reload' ].includes( MODE ) ) throw new Error( '--mode page | reload' );
 export const TOGGLE = opt( 'toggle', '' );
-// --content: the toggle's A/B once per kind of the page's content list, hidden in B (content.mjs);
-// --kinds a,b measures those kinds only
-export const CONTENT = flags.has( '--content' );
-export const KINDS = opt( 'kinds', '' ).split( ',' ).map( ( s ) => s.trim() ).filter( Boolean );
-if ( KINDS.length && ! CONTENT ) throw new Error( '--kinds goes with --content' );
 export const W = Number( opt( 'w', 1920 ) ), H = Number( opt( 'h', 1080 ) ), SCALE = Number( opt( 'scale', 2 ) );
 export const QUALITY = opt( 'quality', DEFAULT_QUALITY );
 // warm-up after a load (reload mode) or a scene switch (page modes, which also wait for compiles)
@@ -195,17 +190,14 @@ export const URL_A = COMPARE ? COMPARE[ 0 ] : positional[ 0 ] ?? 'http://127.0.0
 export const sceneNames = ( opt( 'scenes', opt( 'scene', '' ) ) || Object.keys( SCENES ).filter( ( name ) => ! SCENES[ name ].parked && ! SCENES[ name ].byName ).join( ',' ) ).split( ',' ).map( ( s ) => s.trim() ).filter( Boolean );
 for ( const name of sceneNames ) if ( ! SCENES[ name ] ) throw new Error( `unknown scene ${ name } (--list)` );
 const stamp = new Date().toISOString().replace( /[:.]/g, '-' ).slice( 0, 19 );
-export const LABEL = opt( 'label', COMPARE ? `compare-${ stamp }` : TOGGLE ? `toggle-${ stamp }` : CONTENT ? `content-${ stamp }` : `profile-${ stamp }` );
+export const LABEL = opt( 'label', COMPARE ? `compare-${ stamp }` : TOGGLE ? `toggle-${ stamp }` : `profile-${ stamp }` );
 if ( COMPARE && TOGGLE ) throw new Error( '--toggle A/Bs inside one page: give one url, not --compare' );
 if ( TOGGLE && MODE === 'reload' ) throw new Error( '--toggle needs --mode page' );
 // the camera is dragged through page mode's windows and an A/B's slices; a reload or a toggle has
 // no window to drag it through
-if ( MOTION === 'user' && ( MODE === 'reload' || TOGGLE || CONTENT ) ) throw new Error( '--motion user and --play drive the page mode\'s window: no --mode reload, --toggle or --content' );
-if ( INSTRUMENTS && ( COMPARE || TOGGLE || CONTENT || ACCEPT || SCALES.length || MODE === 'reload' || TIMESTAMP_MODE !== 'on' ) ) throw new Error( '--instruments records one page\'s windows in page mode with timestamps on: no --compare, --toggle, --content, --accept, --scales, --mode reload or --timestamps' );
+if ( MOTION === 'user' && ( MODE === 'reload' || TOGGLE ) ) throw new Error( '--motion user and --play drive the page mode\'s window: no --mode reload or --toggle' );
+if ( INSTRUMENTS && ( COMPARE || TOGGLE || ACCEPT || SCALES.length || MODE === 'reload' || TIMESTAMP_MODE !== 'on' ) ) throw new Error( '--instruments records one page\'s windows in page mode with timestamps on: no --compare, --toggle, --accept, --scales, --mode reload or --timestamps' );
 if ( PLAY && ( COMPARE || ACCEPT || SCALES.length ) ) throw new Error( '--play measures one page: no --compare, --accept or --scales' );
-// a scene whose weather changes during its window would measure each kind in another sky
-if ( CONTENT && sceneNames.some( ( name ) => SCENES[ name ].change ) ) throw new Error( '--content measures scenes in a fixed weather: leave out the scenes that change it (--list)' );
-if ( CONTENT && ( COMPARE || TOGGLE || MODE === 'reload' || DISPLAY || ACCEPT || SCALES.length || TIMESTAMP_MODE !== 'on' ) ) throw new Error( '--content is a toggle of its own with GPU timestamps, in page mode: no --compare, --toggle, --mode reload, --display, --accept, --scales or --timestamps' );
 if ( DISPLAY && ( TOGGLE || ACCEPT || SCALES.length || MODE === 'reload' ) ) throw new Error( '--display is for profile runs and --compare in page mode (no --toggle, --accept, --scales or --mode reload)' );
 // a headed window takes over the user's screen: only while they allow it (tools/kit/display-gate.mjs)
 if ( DISPLAY ) requireDisplayAllowed( 'profile-frame --display' );
