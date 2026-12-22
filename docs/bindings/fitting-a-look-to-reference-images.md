@@ -6,8 +6,8 @@ Each section is named after the step of the skill that reads it. For a project o
 section names and fill in your own facts.
 
 Every command that renders in a browser runs under the GPU lock, and every wait goes through
-`tools/kit/job.mjs` (`AGENTS.md`). Reference images stay out of the repository (`AGENTS.md`, Rules
-for every change): keep them and the run's notes in the task's artifacts folder.
+`tools/kit/job.mjs` (`AGENTS.md`). Reference images stay out of the repository (`AGENTS.md`,
+Rules): keep them and the run's notes in the task's artifacts folder.
 
 ## Views
 

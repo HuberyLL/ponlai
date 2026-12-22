@@ -7,7 +7,9 @@ fills in its own facts.
 
 ## Kinds
 
-Where each kind is written, and when to update it: `AGENTS.md`, Where things are written. Where
+Each text has one home: a module's rules in its header comment, the structure in `ARCHITECTURE.md`
+(update it when a change adds a layer or moves what one owns), decisions in `docs/design/`, facts in
+`docs/reference/`, one task's steps in the README of the folder it changes. Where
 each kind lives in this repository:
 
 | Kind | Here |
@@ -34,37 +36,31 @@ each kind lives in this repository:
 
 ## Budget
 
-- The root `AGENTS.md`: at most `ROOT_LINES` lines and `ROOT_CHARS` characters, the constants of
-  `tools/repo/verify-doc-shape.mjs`, which `npm run lint:docs` runs. When the file is at its
+- The root `AGENTS.md`: at most 80 lines, since every session loads it. When the file is at its
   limit, take a line out before you add one.
 - A folder's `AGENTS.md` holds the rules of that folder alone; it and the other pages have no hard
-  limit. A page over 100 lines opens with its contents (`verify-doc-shape` checks it).
+  limit. A page over 100 lines opens with its contents.
 
 ## Checks
 
 - `npm run check`, before every commit (`tools/check.mjs`, its header lists every check). Among
-  them, for docs: `tools/repo/verify-headers.mjs` (each module's header opens with one sentence),
-  `tools/repo/verify-settings.mjs` (the URL options page against the layers' settings tables;
-  `--write` rewrites its table of every option), `tools/repo/verify-skill-links.mjs` (the skills'
-  links under `.claude/`, their frontmatter, size, reference files and bindings, and the root's
-  index of them), and the docs lint when a Markdown file is staged. `npm run check -- --full` runs
-  the docs lint whatever is staged; run it before a merge.
+  them, for docs: `tools/repo/verify-settings.mjs` (the URL options page against the layers'
+  settings tables; `--write` rewrites its table of every option) and the docs lint when a Markdown
+  file is staged. `npm run check -- --full` runs the docs lint whatever is staged; run it before a
+  merge.
 - `npm run lint:docs`, before a commit that changes Markdown: markdownlint-cli2
-  (`.markdownlint-cli2.jsonc`: prose wrapped at 100 columns), `tools/repo/verify-doc-paths.mjs`
-  (every path into `docs/`, `skills/` or `tools/` in a tracked text file exists; every file the
-  rules files and `ARCHITECTURE.md` name in backticks is tracked), `tools/repo/verify-doc-shape.mjs`
-  (Budget) and lychee's offline link check. lychee is a separate binary
-  (`tools/repo/verify-doc-paths.mjs`'s header).
+  (`.markdownlint-cli2.jsonc`) and lychee's offline link check.
+  lychee is a separate binary (`brew install lychee`, or a release from its GitHub page).
 - `npm run lint:links`: the web links too, run by hand.
 - A rule turned into a check: a lint rule in `tools/repo/lint/` (named `ponlai/…`) or a `verify-*`
-  tool, named in `AGENTS.md`, What the checks hold or Checks run by hand (or a folder's
-  `AGENTS.md`); the mistake it came from goes in the commit message (`AGENTS.md`, Adding a rule).
+  tool, named, when it is run by hand, in `AGENTS.md`, Checks run by hand (or a folder's
+  `AGENTS.md`); the mistake it came from goes in the commit message.
 - A rule that needs judgement: one line in the rules file naming the page or header that owns its
   detail, with nothing written for what enforces it; the mistake goes in the commit message.
 
 ## Commit
 
-- Conventional Commits (`AGENTS.md`, Rules for every change). Docs take `docs` with the section
+- Conventional Commits (`AGENTS.md`, Rules). Docs take `docs` with the section
   as scope (`docs(architecture): ...`, `docs(tools): ...`); a change to the docs lint takes
   `build(docs)`; a new skill takes `feat(skills)`.
 - The body says why; what was tried and dropped goes there, never into the docs.
@@ -85,10 +81,9 @@ each kind lives in this repository:
   states); a reference file only when the body would pass about 200 lines. The existing skills are
   the model for the layout.
 - Loading: a tracked link `.claude/skills/<name>` pointing to `../../skills/<name>`, and a line
-  `!.claude/skills/<name>` in `.gitignore`; a skill without that line stays private.
-  `tools/repo/verify-skill-links.mjs` checks the links. The same `skills/` ships as a Claude Code
-  plugin: `.claude-plugin/marketplace.json` lists `plugins/ponlai/`, whose `skills` is a link to
-  `skills/`, so an install copies the skills and nothing else (a plugin at the root would also get
-  the root's npm packages installed).
+  `!.claude/skills/<name>` in `.gitignore`; a skill without that line stays private. The same
+  `skills/` ships as a Claude Code plugin: `.claude-plugin/marketplace.json` lists
+  `plugins/ponlai/`, whose `skills` is a link to `skills/`, so an install copies the skills and
+  nothing else (a plugin at the root would also get the root's npm packages installed).
 - Binding: `docs/bindings/<name>.md`, opening with the paragraph above, a section per step that
   needs one, named after it.
