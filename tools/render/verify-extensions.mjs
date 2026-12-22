@@ -1,11 +1,8 @@
 // Checks that a definition of one's own registers at each of the render pipeline's extension points alone.
 //
-// It registers a plant kind, a kind of local light, an extra pass, scene events and histories of its
-// own, and fails when one needs a change to another file, when a definition without its two
-// declarations (packages/render/Extensions.ts) is accepted, when a definition in the code declares
-// a cost no quality table holds, or when a file that owns a registry names one of the scene's
-// definitions. Run it after a change to a registry or a new definition; it
-// is part of `npm run check`.
+// It registers a plant kind, a kind of local light, an extra pass, scene events and histories of
+// its own, and fails when one needs a change to another file. Run it after a change to a registry
+// or a new definition; it is part of `npm run check`.
 //
 // Usage:
 //   node tools/render/verify-extensions.mjs
@@ -30,9 +27,8 @@
 //   closed (the stage that places the kinds closes it: packages/render/RenderStages.ts
 //   `placeVegetation`), a kind registered afterwards is refused with the kind's name and the reason
 //   given at the close.
-// - A kind of local light (packages/render/lighting/LocalLights.ts): a kind of this tool's registers, a
-//   source given by its position alone takes the default's intensity and range. A second light
-//   table on one page is refused.
+// - A kind of local light (packages/render/lighting/LocalLights.ts): a source given by its position
+//   alone takes the default's intensity and range. A second light table on one page is refused.
 // - An extra pass (packages/render/post/ExtraPass.ts): a pass of this tool's is declared on a graph in the
 //   list's order. Every name in SCENE_PASSES is a scene pass packages/render/post/PipelinePasses.ts declares
 //   (`addPass( '<name>', 'scene'`), so the typed names are real ones.
@@ -42,8 +38,7 @@
 // - The scene's histories (packages/render/post/SceneHistory.ts): entries of this tool's are cleared by a jump
 //   in the order registered, the ones after the bake apart.
 // - No name of the scene's in the owners: the code of each registry's owner file (comments left
-//   out) holds none of the words in OWNERS for it: the island's plants, lights, passes, events and
-//   kinds are known only where they are defined. A word is matched whole, whatever its case. The
+//   out) holds none of the words in OWNERS for it. A word is matched whole, whatever its case. The
 //   plants' words are FIXED_PLANTS and the words of every literal name of the island's definitions,
 //   less GENERIC, so a new kind with a literal name needs no change here.
 //
@@ -80,11 +75,9 @@ const FIXED_PLANTS = [ 'grass', 'yunpeng', 'bamboo', 'meadow', 'culms' ];
 // (`pine needles`, `falling leaves`), a word any registry may use for itself (`bed default plant`,
 // `light test`), or the render pipeline's own (the sky's moon, in `moon jellies`).
 const GENERIC = [ 'leaves', 'crowns', 'needles', 'falling', 'default', 'plant', 'bed', 'light', 'test', 'moon' ];
-// Where the definitions are written, scanned for their declarations.
 const SOURCES = [ 'packages', 'app' ];
-// The tier readers: a field read off one of these (`islandQuality().seaFloor`,
-// `render.quality.frameRate`, `runtimeQuality.rainDrops`, a name bound to a reader's call) is a read
-// of a quality setting; so is a parameter typed `Pick<...Profile, ...>` (a runtime part's function).
+// A field read off one of these, or off a name bound to its call, is a read of a quality setting
+// (the header's declared costs).
 const READER_CALLS = new Set( [ 'qualityProfile', 'islandQuality' ] );
 const READER_NAMES = new Set( [ 'quality', 'runtimeQuality' ] );
 
@@ -104,7 +97,6 @@ const check = ( what, ok, detail = '' ) => {
 	if ( ! ok ) failures.push( `${ what }${ detail ? `: ${ detail }` : '' }` );
 
 };
-/** The error `fn` throws, or null. */
 const thrown = ( fn ) => {
 
 	try {
@@ -141,7 +133,6 @@ const isText = ( node ) => ts.isStringLiteral( node ) || ts.isNoSubstitutionTemp
 const isReaderCall = ( node ) => ts.isCallExpression( node ) && ts.isIdentifier( node.expression ) && READER_CALLS.has( node.expression.text );
 const lineOf = ( source, node ) => source.getLineAndCharacterOfPosition( node.getStart( source ) ).line + 1;
 
-// Each layer's table (a constant typed `QualityTable<...>`): its rows' fields are the settings.
 const tables = [];
 // Each registered definition (an object literal with both declarations), and each file's reads of
 // a quality field by a tier reader (`read` holds the field's name; it is matched against the
@@ -151,7 +142,6 @@ const reads = new Map();
 for ( const file of SOURCES.flatMap( sourceFiles ) ) {
 
 	const source = ts.createSourceFile( file, readFileSync( path.join( ROOT, file ), 'utf8' ), ts.ScriptTarget.Latest, true );
-	// the names a tier reader's profile is bound to (`const quality = qualityProfile( tier )`)
 	const bound = new Set();
 	const fileReads = [];
 	const visit = ( node ) => {
@@ -231,11 +221,9 @@ const undeclared = definitions.filter( ( d ) => d.bareNone && reads.get( d.file 
 } );
 check( 'no definition in a file that reads a quality setting declares cost \'none\'', undeclared.length === 0, undeclared.join( '; ' ) );
 
-// The plants' words: the fixed ones and the words of the island's literal definition names.
 const named = definitions.filter( ( d ) => d.file.startsWith( 'packages/island/' ) && d.name !== null ).flatMap( ( d ) => d.name.toLowerCase().split( /[^a-z]+/ ) );
 const PLANTS = [ ...new Set( [ ...FIXED_PLANTS, ...named.filter( ( w ) => w !== '' && ! GENERIC.includes( w ) ) ] ) ];
 
-// The registries' owner files (under packages/render/) and the scene's words none of their code may hold.
 const OWNERS = {
 	'Extensions.ts': [ ...PLANTS, 'leaves', 'sealife', 'islander', 'game' ],
 	'vegetation/Registry.ts': [ ...PLANTS, 'leaves' ],
@@ -244,7 +232,7 @@ const OWNERS = {
 	'post/ExtraPass.ts': [ ...PLANTS, 'leaves', 'fallingLeaves', 'leavesPass' ],
 	'post/SceneEvents.ts': [ 'game', 'world', 'island' ],
 	'post/SceneHistory.ts': [ ...PLANTS, 'leaves', 'sealife', 'islander', 'islanders', 'characters', 'lightning', 'storm', 'wind', 'haze', 'bounce', 'pacer' ],
-	// (the kinds' own names, FIT_CLASSES, are the view's: grass, leaves, wood, figure)
+	// the kinds' own names, FIT_CLASSES, are the view's: grass, leaves, wood, figure
 	'debug/Classes.ts': [ 'yunpeng', 'bamboo', 'culms', 'rocks', 'seabed', 'feathers', 'weave', 'hanming', 'topY', 'terrainVariant' ],
 };
 
@@ -287,7 +275,6 @@ try {
 	installShared( shared );
 	const THREE = await server.ssrLoadModule( 'three/webgpu' );
 
-	// the two declarations
 	const { checkDeclarations } = await load( 'Extensions.ts' );
 	check( 'a declared definition is accepted', thrown( () => checkDeclarations( 'verify', 'whole', DECLARED ) ) === null );
 	check( 'a held definition is accepted', thrown( () => checkDeclarations( 'verify', 'held', { cost: 'ao', testMode: { held: 'off', by: 'the tool', settled: 'nothing' } } ) ) === null );
@@ -298,7 +285,6 @@ try {
 
 	}
 
-	// a plant kind
 	const { Vegetation } = await load( 'vegetation/Registry.ts' );
 	const { defaultPlant } = await load( 'vegetation/DefaultPlant.ts' );
 	const standIn = new THREE.DataTexture( new Uint8Array( 4 ), 1, 1 );
@@ -321,7 +307,6 @@ try {
 	const placing = /export function placeVegetation\b[\s\S]*?\n}\n/.exec( readFileSync( path.join( ROOT, 'packages/render/RenderStages.ts' ), 'utf8' ) );
 	check( 'the stage that places the kinds closes the registry', placing !== null && placing[ 0 ].includes( 'vegetation.close(' ) );
 
-	// a kind of local light
 	const { createLocalLights, DEFAULT_SOURCE } = await load( 'lighting/LocalLights.ts' );
 	const lights = createLocalLights( ISLAND_LOOK );
 	const lamps = [ { position: new THREE.Vector3( 1, 6, 2 ) } ];
@@ -332,7 +317,6 @@ try {
 	check( 'a kind of light without its declarations is refused', thrown( () => lights.add( { name: 'undeclared light', sources: () => [] } ) ) !== null && lights.kinds.length === 1 );
 	check( 'a second light table on the page is refused', thrown( () => createLocalLights( ISLAND_LOOK ) ) !== null );
 
-	// an extra pass
 	const { declareExtraPasses, SCENE_PASSES } = await load( 'post/ExtraPass.ts' );
 	const declaredPasses = [];
 	const graph = { addPass: ( name, kind ) => declaredPasses.push( `${ name }:${ kind }` ) };
@@ -344,7 +328,6 @@ try {
 	const missing = SCENE_PASSES.filter( ( name ) => ! pipeline.includes( `addPass( '${ name }', 'scene'` ) );
 	check( `the ${ SCENE_PASSES.length } typed scene pass names are passes the pipeline declares`, missing.length === 0, `not declared: ${ missing.join( ', ' ) }` );
 
-	// scene events
 	const { declareSceneEvents, onSceneCut } = await load( 'post/SceneEvents.ts' );
 	const { restEpoch } = await load( 'post/TemporalRest.ts' );
 	const heard = [];
@@ -357,7 +340,6 @@ try {
 	check( 'a cutting reason reaches the cut\'s listeners', heard.join() === 'verify cut' );
 	check( 'a reason declared twice is refused', thrown( () => declareSceneEvents( { 'verify cut': false } ) ) !== null && thrown( () => declareSceneEvents( { 'seek': true } ) ) !== null );
 
-	// the scene's histories
 	const { SceneHistory } = await load( 'post/SceneHistory.ts' );
 	const history = new SceneHistory();
 	const cleared = [];

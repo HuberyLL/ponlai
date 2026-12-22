@@ -17,18 +17,18 @@
 // (`readSlopeEntries`). The table's total must equal the field's.
 //
 // The budget (OceanFFT.ts `slopeBudget`): at each wind level, with the island's distant swell, and
-// with the share of the slope held below every pixel at 0, 0.2, 0.35, 0.5 and 0.8, what the cascades
-// and the near ripples hold plus what no read holds must be Cox and Munk's mean square slope, what no
-// read holds at least the share while the finest cascade holds any slope (within a thousandth of
-// the budget: the scale is solved from the spectrum's integral, the table sums its own grid), and the
-// finest cascade's scale must not grow with the share. What is held and what is not must scale with
-// the waves' squared height, to nothing at 0.
+// with the share of the slope held below every pixel from 0 to 0.8, what the cascades and the near
+// ripples hold plus what no read holds must be Cox and Munk's mean square slope, what no read holds
+// at least the share while the finest cascade holds any slope (within a thousandth of the budget:
+// the scale is solved from the spectrum's integral, the table sums its own grid), and the finest
+// cascade's scale must not grow with the share. What is held and what is not must scale with the
+// waves' squared height, to nothing at 0.
 //
 // What it does not cover: the shader's own indexing of the uniform array and its footprint's axes
 // (UnresolvedSlopes.ts `slopeReader` and Water.ts `surface`, TSL that this check does not run;
-// `readSlopeEntries` restates the indexing); the ratios between the columns (the shader interpolates them, the reads here are whole); and
-// the hardware's anisotropic rule, which is the implementation's own and may differ from the model
-// (the model is checked against itself, built two ways, not against a GPU's reads).
+// `readSlopeEntries` restates the indexing); the ratios between the columns (the shader
+// interpolates them, the reads here are whole); and the hardware's anisotropic rule, which is the
+// implementation's own and may differ from the model.
 //
 // The means (packages/render/ocean/SlopeLobe.ts `reflectionLobe`, the formulas restated here) against a
 // numerical integration over the same Gaussian slopes, the facets weighted by their projected area
@@ -38,10 +38,10 @@
 // 0.13 (the strong wind's farthest sea) and the view from grazing (cosine 0.02) to 0.8.
 //
 // Tolerances, set from the method's own errors: a cascade's conservation within 2 % of its variance
-// per axis (the reads' positions sampled, the response's grid of wavenumbers, levels and directions,
-// the table read between its rows, and the anisotropic reads taken as one filter); the totals within 3 % (the field's modes against
-// the spectrum's integral); the means within 5 %, the share over the horizon and the shadowing within
-// 5 % and 4 % absolute.
+// per axis (the reads' positions sampled, the response's grid of wavenumbers, levels and
+// directions, the table read between its rows, and the anisotropic reads taken as one filter); the
+// totals within 3 % (the field's modes against the spectrum's integral); the means within 5 %, the
+// share over the horizon and the shadowing within 5 % and 4 % absolute.
 //
 // Usage:
 //   node tools/render/verify-slope-variance.mjs
@@ -134,8 +134,8 @@ function ifft2( re, im ) {
 
 }
 
-// A cascade's field of slopes ( x, z ) from its band: each mode of the half plane in the band a wave
-// of random phase whose slope variance is the spectrum's over the mode's cell, the directions even.
+// Each mode of the half plane in the band is a wave of random phase whose slope variance is the
+// spectrum's over the mode's cell, the directions even.
 function slopeField( band, seed ) {
 
 	const random = rng( seed ), dk = 2 * Math.PI / band.size;
@@ -158,7 +158,6 @@ function slopeField( band, seed ) {
 	}
 	ifft2( xr, xi );
 	ifft2( zr, zi );
-	// the box mips of both components
 	const mips = [ { x: Float64Array.from( xr ), z: Float64Array.from( zr ), n: N } ];
 	while ( mips[ mips.length - 1 ].n > 1 ) {
 
@@ -195,8 +194,8 @@ function bilinear( mip, u, v, out ) {
 
 }
 
-// The sampler's read at level `level` (below 0: level 0) with 2^delta reads spread along the heading
-// over 2^( level + delta ) texels, the mean of trilinear reads.
+// The mean of 2^delta trilinear reads at level `level` (below 0: level 0), spread along the heading
+// over 2^( level + delta ) texels.
 function read( field, u, v, level, delta, cos, sin, out ) {
 
 	const n = 2 ** delta, length = 2 ** ( level + delta ), l = Math.max( level, 0 );
@@ -217,19 +216,17 @@ function read( field, u, v, level, delta, cos, sin, out ) {
 }
 
 const SAMPLES = 64000;
-// the water's cascades as the spectrum fills them (their amplitudes do not matter here: each is
-// checked against its own variance)
+// filled at amplitude 1: each cascade is checked against its own variance
 const BANDS = cascadeBands( CASCADE_SIZES, 1, 1 );
 const table = slopeTable( [ SYSTEM ], DEPTH, BANDS, N );
-// the table packed as the water's uniform array holds it, read as the water's shader reads it
 const entries = Array.from( { length: SLOPE_ENTRIES }, () => ( { x: 0, y: 0, z: 0, w: 0, set( x, y, z, w ) {
 
 	Object.assign( this, { x, y, z, w } );
 
 } } ) );
 fillSlopeEntries( table, entries );
-// levels between the table's rows (the cascades' texels are not powers of two, so the rows fall at
-// a different fraction of a level in each), from under a texel to near the whole tile
+// Between the table's rows: the cascades' texels are not powers of two, so the rows fall at a
+// different fraction of a level in each.
 const LEVELS = [ - 1.7, - 0.6, 0.15, 0.4, 0.85, 1.3, 2.1, 3.65, 5.2, 6.9 ];
 let worstKept = 0, worstTotal = 0;
 const worstBy = BANDS.map( () => 0 );
@@ -299,7 +296,6 @@ for ( const [ level, { windSpeed } ] of Object.entries( WIND_LEVELS ) ) {
 		assert.ok( b.fineScale <= scale, `the finest cascade's scale ${ b.fineScale } grows with the share ${ at }` );
 		scale = b.fineScale;
 		if ( b.held <= b.budget ) assert.ok( Math.abs( b.held + b.residual - b.budget ) < 1e-9 * b.budget, `held ${ b.held } and lost ${ b.residual } make ${ b.held + b.residual }, not Cox and Munk's ${ b.budget }, ${ at }` );
-		// the waves' height scales what is held and what is not alike, down to nothing
 		for ( const amplitude2 of [ 0, 0.25, 4 ] ) {
 
 			const a = slopeBudget( systems, DEPTH, CASCADE_SIZES, amplitude2, windSpeed, share );
@@ -373,7 +369,6 @@ for ( const s of [ 0.03, 0.06, 0.1, 0.13 ] ) for ( const c of [ 0.02, 0.05, 0.1,
 		}
 
 	}
-	// the shader's
 	const m = c / s, e1 = c * cdf( m ) + s * pdf( m ), e2 = ( c * c + s * s ) * cdf( m ) + c * s * pdf( m );
 	const e3 = ( c * c + 3 * s * s ) * c * cdf( m ) + ( c * c + 2 * s * s ) * s * pdf( m );
 	const cosVisible = Math.min( e2 / e1, 1 ), spread = Math.sqrt( Math.max( e3 / e1 - ( e2 / e1 ) ** 2, 0 ) );

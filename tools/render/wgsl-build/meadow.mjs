@@ -1,9 +1,9 @@
 // tools/render/wgsl-build.mjs's entry for the meadow's blades and the displacement field they read
-// (packages/island/world/Grass.ts, packages/render/vegetation/Displacement.ts), in the order a frame draws them: the
-// field's sprites (the frame graph's first pass), then the near blades and the far ones and the
-// kernel that poses them each frame (`MeadowBlades` `poseKernel`), built
-// from an empty plan (no anchors: the blades' shaders do not depend on the land). Under a
-// temporal mode (`--q aa=taa`) the blades also read the previous frame's field.
+// (packages/island/world/Grass.ts, packages/render/vegetation/Displacement.ts), in the order a
+// frame draws them: the field's sprites (the frame graph's first pass), then the near blades and
+// the far ones and the kernel that poses them each frame (`MeadowBlades` `poseKernel`), built from
+// an empty plan (no anchors: the blades' shaders do not depend on the land). Under a temporal mode
+// (`--q aa=taa`) the blades also read the previous frame's field.
 
 import { createDisplacementField } from '../../../packages/render/vegetation/Displacement.ts';
 import { trailCurve } from '../../../packages/island/world/Trample.ts';

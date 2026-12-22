@@ -7,32 +7,29 @@ import { sleep } from './machine.mjs';
 
 // ------------------------------------------------------------------ display mode
 
-// The real display (--display): the frames the compositor presented, from a trace of Chrome's
-// frame pipeline (each PipelineReporter frame a page's renderer presented, at its presentation
-// time), and an in-page sampler of every animation frame (its vblank time, whether the scene
-// rendered in it, the camera's heading), started for one measuring window.
+// The frames the compositor presented, from a trace of Chrome's frame pipeline (each
+// PipelineReporter frame a page's renderer presented, at its presentation time), and an in-page
+// sampler of every animation frame (its vblank time, whether the scene rendered in it, the camera's
+// heading), started for one measuring window.
 //
-// Chrome runs one trace at a time, and a trace started from one page holds every page's
-// renderer: one trace spans a scene's slices of both pages of a compare (ended early only where
-// an adaptive stop needs the figures so far), and each slice's sampler places a performance mark
-// of its own in it. The mark maps the page's clock to the trace's and names the slice's renderer
-// (its pid), so the trace is split by the slices' windows (t0, t1) afterwards. A trace started and
-// ended in every slice nearly doubled the time a slice took beyond its settle and window.
+// Chrome runs one trace at a time, and it holds every page's renderer: one trace spans a scene's
+// slices of both pages of a compare, and each slice's sampler places a performance mark of its own
+// in it. The mark maps the page's clock to the trace's and names the slice's renderer (its pid), so
+// the trace is split by the slices' windows (t0, t1) afterwards.
 export async function startTrace( page, { stages = false } = {} ) {
 
 	const cdp = await page.context().newCDPSession( page );
 	const events = [];
-	// (--gpu-done: the stages each PipelineReporter frame is split into too, nested events of its id,
-	// and the renderers' garbage collections of a millisecond or more, V8's and Blink's)
+	// --gpu-done: the nested stage events of each PipelineReporter frame too, and the renderers'
+	// garbage collections
 	const keep = stages ? ( x ) => x.name === 'PipelineReporter' || x.name.startsWith( 'ponlai-display-sync' ) || ( ( x.ph === 'b' || x.ph === 'e' ) && x.id2?.local !== undefined && /(^|,)(cc|benchmark)(,|$)/.test( x.cat ) ) || isCollection( x )
 		: ( x ) => x.name === 'PipelineReporter' || x.name.startsWith( 'ponlai-display-sync' );
 	cdp.on( 'Tracing.dataCollected', ( e ) => { for ( const x of e.value ) if ( keep( x ) ) events.push( x ); } );
 	const done = new Promise( ( resolve ) => cdp.once( 'Tracing.tracingComplete', resolve ) );
-	// (V8's own category carries its collections; `devtools.timeline`, which has them too, filled the
-	// trace's buffer within a minute and lost presented frames)
+	// V8's own category carries its collections; `devtools.timeline`, which has them too, fills the
+	// trace's buffer within a minute and loses presented frames
 	await cdp.send( 'Tracing.start', { traceConfig: { recordMode: 'recordAsMuchAsPossible', includedCategories: [ 'cc', 'benchmark', 'disabled-by-default-devtools.timeline.frame', 'blink.user_timing', ...stages ? [ 'v8' ] : [] ] } } );
 	return {
-		// the trace's events, once it has ended
 		async end() {
 
 			await cdp.send( 'Tracing.end' );
@@ -46,14 +43,12 @@ export async function startTrace( page, { stages = false } = {} ) {
 
 }
 
-// A garbage collection in the trace: V8's major and minor collections and Blink's (complete events of
-// a millisecond or more).
+// V8's major and minor collections and Blink's (complete events of a millisecond or more).
 const isCollection = ( x ) => x.ph === 'X' && x.dur >= 1000 && /^(MajorGC|MinorGC|V8\.GC_|BlinkGC\.AtomicPhase)/.test( x.name );
 
 let displaySlice = 0;
 
-// One slice's sampler on `page` (inside a running trace); its stop returns what displayStats needs
-// besides the trace
+// Inside a running trace; its stop returns what displayStats needs besides the trace.
 export async function startSamples( page, { gpuDone = false } = {} ) {
 
 	const mark = `ponlai-display-sync-${ displaySlice ++ }`;
@@ -98,15 +93,13 @@ export async function startSamples( page, { gpuDone = false } = {} ) {
 
 }
 
-// The camera dragged as a player drags it: through Chrome's input (CDP mouse events, dispatched
-// once per display refresh as real ones are), turning drags of 30 to 200 degrees a second with
-// pauses, a wheel zoom in and out and a flick it glides on from, repeated, for `seconds` from
-// `from` seconds into the sequence (an A/B plays each page's slices on from where its last one
-// stopped, so the k-th slice of A and of B see the same drags from the same view). A drag cut at
-// the end rests before its release, so it leaves no glide to turn the camera after the window.
-// The macOS cursor's own events reach a headed page too: one (with the cursor resting, no hand
-// on it) cancelled a drag mid-slice, and the camera stood still for the rest of it. A drag whose
-// pointer capture is lost without its release is pressed again where it was; returns how many
+// Through Chrome's input (CDP mouse events, dispatched once per display refresh as real ones are):
+// turning drags of 30 to 200 degrees a second with pauses, a wheel zoom in and out and a flick it
+// glides on from, repeated, for `seconds` from `from` seconds into the sequence. A drag cut at the
+// end rests before its release, so it leaves no glide to turn the camera after the window. The
+// macOS cursor's own events reach a headed page too: one can cancel a drag mid-slice, and the
+// camera would stand still for the rest of it. A drag whose pointer capture is lost without its
+// release is pressed again where it was; returns how many times that happened.
 // times that happened.
 export async function driveUser( page, seconds, from = 0 ) {
 
@@ -116,7 +109,6 @@ export async function driveUser( page, seconds, from = 0 ) {
 	const view = await page.evaluate( () => {
 
 		const c = window.__PONLAI__.controls, island = c.isIslandCamera === true;
-		// a pointer capture lost while the button is held: the drag ended without the tool's release
 		window.__pfInput ??= ( () => {
 
 			const state = { down: false, lost: 0 };
@@ -192,7 +184,7 @@ export async function driveUser( page, seconds, from = 0 ) {
 		}
 
 	};
-	// the step `from` falls in, and how far into it (the rest of a step an earlier slice began)
+	// the step `from` falls in, and how far into it
 	let k = 0, skip = from % cycle;
 	while ( skip >= steps[ k ][ 1 ] ) skip -= steps[ k ++ ][ 1 ];
 	while ( left() > 0 ) {
@@ -212,8 +204,8 @@ export async function driveUser( page, seconds, from = 0 ) {
 
 export const r3 = ( x ) => Number.isFinite( x ) ? Math.round( x * 1000 ) / 1000 : null;
 
-// Intervals by display refreshes (1, 2, 3, 4 or more), as shares; and the share of intervals that
-// differ from the one before by half a refresh or more (the cadence changing: judder)
+// By display refreshes (1, 2, 3, 4 or more), as shares; and the share of intervals that differ from
+// the one before by half a refresh or more (the cadence changing: judder).
 function cadence( intervals, refresh ) {
 
 	const counts = { 1: 0, 2: 0, 3: 0, '4+': 0 };
@@ -232,7 +224,7 @@ function cadence( intervals, refresh ) {
 
 }
 
-// How long after its animation frame a rendered frame may reach the display (the compositor's
+// ms: how long after its animation frame a rendered frame may reach the display (the compositor's
 // frames in flight): a presented stutter this soon after a late rendered frame is that frame's.
 const PRESENT_LAG = 100;
 
@@ -242,7 +234,6 @@ export function displayStats( events, { mark: name, sync, samples, pacing }, t0,
 	const vblanks = samples.slice( 1 ).map( ( k, i ) => k[ 0 ] - samples[ i ][ 0 ] ).filter( ( x ) => x > 2 && x < 50 );
 	const low = quantile( vblanks, 0.05 );
 	const refresh = pacing?.refreshMs ?? quantile( vblanks.filter( ( x ) => x < low * 1.5 ), 0.5 );
-	// rendered frames: the animation frames in which the scene drew
 	const rendered = samples.filter( ( k, i ) => i > 0 && k[ 1 ] !== samples[ i - 1 ][ 1 ] && k[ 0 ] >= t0 && k[ 0 ] < t1 );
 	const renderedIntervals = rendered.slice( 1 ).map( ( k, i ) => k[ 0 ] - rendered[ i ][ 0 ] );
 	// the camera's turning speed from one rendered frame to the next (frames turning at 20 deg/s or
@@ -264,13 +255,11 @@ export function displayStats( events, { mark: name, sync, samples, pacing }, t0,
 		changes.push( Math.abs( b - a ) / ( ( Math.abs( a ) + Math.abs( b ) ) / 2 ) );
 
 	}
-	// presented frames: the slice's renderer's (the process of its mark) presented ones, at their
-	// presentation, within the window (by the mark)
 	const mark = events.find( ( e ) => e.name === name );
 	const offset = mark ? mark.ts / 1000 - sync : NaN;
 	const begins = new Map(), frames = [];
-	// (--gpu-done: each reporter's stages, name -> ms: the stage events nested in it, by its id while
-	// it is open; Chrome reuses an id for a later frame, so in time order)
+	// --gpu-done: the stage events nested in each reporter, by its id while it is open; Chrome
+	// reuses an id for a later frame, so in time order
 	const stageBegins = new Map(), open = new Map();
 	for ( const e of events.slice().sort( ( a, b ) => a.ts - b.ts ) ) {
 
@@ -305,9 +294,8 @@ export function displayStats( events, { mark: name, sync, samples, pacing }, t0,
 
 	}
 	const pid = mark?.pid;
-	// (--gpu-done: the slice's renderer's garbage collections, as [ start, end, name ] in the page's clock)
+	// --gpu-done: [ start, end, name ] in the page's clock
 	const collections = events.filter( ( e ) => e.pid === pid && isCollection( e ) ).map( ( e ) => [ e.ts / 1000 - offset, ( e.ts + e.dur ) / 1000 - offset, e.name ] );
-	// a collection under a presented frame's interval names it (`, after MajorGC`)
 	const collected = ( f ) => {
 
 		const c = collections.find( ( [ a, b ] ) => b > f.t - f.interval - PRESENT_LAG && a < f.t );
@@ -320,11 +308,10 @@ export function displayStats( events, { mark: name, sync, samples, pacing }, t0,
 	const shown = [ ...new Set( frames.filter( ( f ) => f.pid === pid && f.fr.has_main_animation && /PRESENTED/.test( f.fr.state ?? '' ) && f.end >= t0 && f.end < t1 )
 		.map( ( f ) => Math.round( f.end * 10 ) / 10 ) ) ].sort( ( a, b ) => a - b );
 	const presentedIntervals = shown.slice( 1 ).map( ( t, i ) => t - shown[ i ] ).filter( ( x ) => x > 1 );
-	// Late frames against each frame's own pace (the pacer's divisor when it was rendered: a fixed rate
-	// follows the refresh's estimate): the presented intervals, else the rendered ones, by refreshes. The
-	// pace of a presented frame is the divisor read before the last animation frame at or before it
-	// (each sample reads the divisor after its own tick, which may have changed it for the frames
-	// after).
+	// Late frames against each frame's own pace, the presented intervals, else the rendered ones,
+	// by refreshes. The pace of a presented frame is the pacer's divisor read before the last
+	// animation frame at or before it (each sample reads the divisor after its own tick, which may
+	// have changed it for the frames after).
 	const paceAt = ( t ) => {
 
 		let lo = 0, hi = samples.length - 1;
@@ -342,23 +329,18 @@ export function displayStats( events, { mark: name, sync, samples, pacing }, t0,
 	const presentedOk = Number.isFinite( offset ) && shown.length > 1;
 	const judged = presentedOk ? shown.slice( 1 ).map( ( t, i ) => [ t - shown[ i ], paceAt( t ) ] ).filter( ( [ x ] ) => x > 1 ) : rendered.slice( 1 ).map( ( k, i ) => [ k[ 0 ] - rendered[ i ][ 0 ], rendered[ i ][ 5 ] ?? 1 ] );
 	const late = judged.length ? judged.filter( ( [ x, pace ] ) => Math.max( 1, Math.round( x / refresh ) ) > pace ).length / judged.length : NaN;
-	// Stutters as the display showed them: the presented frames judged as the rendered ones are
-	// (stats.mjs stutterEvents). Rendered frames fall on vblanks however late the GPU finishes them,
-	// so a frame rendered on pace and presented a refresh late is seen only here: with a 40 fps cap at
-	// 120 Hz, ultra's frames (about 33 ms of GPU time each) were rendered every 4 refreshes while a
-	// fifth of them were shown after 3 and others after 5. A presented stutter is `rendered late`
-	// when a rendered frame missed its pace in the PRESENT_LAG before it (the run's stutters give
-	// that frame's cause), else `shown late`.
+	// Stutters as the display showed them. Rendered frames fall on vblanks however late the GPU
+	// finishes them, so a frame rendered on pace and presented a refresh late is seen only here. A
+	// presented stutter is `rendered late` when a rendered frame missed its pace in the PRESENT_LAG
+	// before it (the run's stutters give that frame's cause), else `shown late`.
 	const renderedLate = rendered.slice( 1 ).filter( ( k, i ) => Math.round( ( k[ 0 ] - rendered[ i ][ 0 ] ) / refresh ) > ( rendered[ i ][ 5 ] ?? 1 ) ).map( ( k ) => k[ 0 ] );
 	const stutters = presentedOk ? stutterEvents( shown.slice( 1 ).map( ( t, i ) => ( { t, interval: t - shown[ i ] } ) ).filter( ( f ) => f.interval > 1 ), refresh,
 		( f ) => ( renderedLate.some( ( t ) => t <= f.t && t > f.t - PRESENT_LAG ) ? 'rendered late' : 'shown late' ) + collected( f ) ) : null;
-	// the effective rate: rendered frames per second over the window
 	const span = rendered.length > 1 ? ( rendered[ rendered.length - 1 ][ 0 ] - rendered[ 0 ][ 0 ] ) / 1000 : NaN;
 	const rate = span > 0 ? ( rendered.length - 1 ) / span : NaN;
 	// --gpu-done: each rendered frame matched to the first presentation at or after its GPU
 	// completion (in order, one each), and the frames grouped by the refreshes from their animation
-	// frame to their presentation, with each group's time from the animation frame to the GPU's
-	// completion and from that to the presentation (ms: 10th, 50th and 90th percentiles)
+	// frame to their presentation (ms: 10th, 50th and 90th percentiles)
 	let gpuDone = null;
 	if ( presentedOk && rendered.some( ( k ) => k[ 6 ] !== undefined ) ) {
 
@@ -395,8 +377,7 @@ export function displayStats( events, { mark: name, sync, samples, pacing }, t0,
 
 }
 
-// One page's display figures over its slices of a scene (--display --compare): the shares weighted
-// by each slice's intervals, the longest interval of any
+// The shares are weighted by each slice's intervals; the longest interval is of any.
 export function poolDisplay( list ) {
 
 	const pool = ( key ) => {
@@ -414,7 +395,6 @@ export function poolDisplay( list ) {
 	const cams = list.map( ( d ) => d.camera ).filter( ( c ) => c.frames > 0 );
 	const camN = cams.reduce( ( a, c ) => a + c.frames, 0 ) || 1;
 	const cam = ( k ) => r3( cams.reduce( ( a, c ) => a + ( c[ k ] ?? 0 ) * c.frames, 0 ) / camN );
-	// late frames and the rate weighted by each slice's frames
 	const weigh = ( key ) => {
 
 		const parts = list.filter( ( d ) => Number.isFinite( d[ key ] ) );
@@ -431,12 +411,11 @@ export function poolDisplay( list ) {
 
 }
 
-// The share of a display slice's intervals longer than the pace (the compositor's presented
-// frames, else the rendered ones): the late frames. The pace is the frame pacer's divisor of the
-// refresh (2 for 60 fps on a 120 Hz display), one refresh without a pacer.
+// The share of a slice's intervals (the compositor's presented frames, else the rendered ones)
+// longer than the pace, the frame pacer's divisor of the refresh; one refresh without a pacer.
 export const lateShare = ( d ) => {
 
-	// judged per frame against its own pace (a build whose pacer reports its divisor per frame)
+	// a build whose pacer reports its divisor per frame
 	if ( Number.isFinite( d?.late ) ) return d.late;
 	const c = d?.presented ?? d?.rendered;
 	if ( ! c ) return NaN;
@@ -445,7 +424,7 @@ export const lateShare = ( d ) => {
 
 };
 
-// the effective rate (rendered frames per second)
+// rendered frames per second
 export const fpsText = ( d ) => Number.isFinite( d?.rate ) ? `${ d.rate } fps` : '–';
 export const pct = ( x ) => Number.isFinite( x ) ? `${ Math.round( x * 1000 ) / 10 } %` : '–';
 const refreshText = ( c ) => c ? Object.entries( c.refreshes ).map( ( [ k, v ] ) => `${ k }: ${ pct( v ) }` ).join( ', ' ) : '–';

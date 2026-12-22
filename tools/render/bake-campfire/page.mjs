@@ -1,24 +1,15 @@
 // The campfire bake's browser page: fire-pro's editor stepped by hand, its flame and smoke read back into a dense box.
 //
 // tools/render/bake-campfire.mjs serves this module from its own Vite server, with `@fire-pro`
-// aliased to a clone of threejs-fire-pro (its editor's TypeScript and its shaders compiled by Vite,
-// three deduplicated to the repository's), and drives it through `window.bake`. Nothing under
-// packages/ or app/ imports it: fire-pro's simulation, its WGSL and its own WebGPU passes run in
-// this page alone, and only the dense fields it reads back leave it.
+// aliased to a clone of threejs-fire-pro, and drives it through `window.bake`.
 //
-// The page builds fire-pro's own editor runtime (its `SimulationRuntime`) on the
-// campfire preset, so the scene, the emitter's disk, the forces and the colliders are the editor's.
-// The runtime's animation loop is paused: `step` advances the simulation one fixed step (1/60 s) at
-// a time and waits for the GPU, so the bake is the same however fast the machine draws. `read`
-// copies the simulation's sparse pools to the CPU: the field pool (rgba16float: smoke or this step's
-// smoke production, heat, flame lifetime, fuel), the smoke pool (r16float, at a coarser lattice
-// when the preset's smokeDivisor is 2), each brick id's page and each tile slot's coordinates
-// (fire-pro's pool.wgsl and volume-common.wgsl give the layout: a brick's slot `(page & 255,
-// page >> 8 & 255, page >> 16)` holds its cells plus one apron texel a side, a tile slot holds 4^3
-// bricks, brick id = slot x 64 + x + 4 y + 16 z). It writes the heat and the flame lifetime of every
-// fine cell in the box, and the smoke of every coarse cell, as raw half floats, and posts them to the
-// tool's server. `view` sets the editor's camera and its scene's lights for a screenshot of
-// fire-pro's own rendering of the same simulation.
+// The runtime's animation loop is paused: `step` waits for the GPU, so the bake is the same however
+// fast the machine draws. `read` copies the simulation's sparse pools to the CPU: the field pool
+// (rgba16float: smoke or this step's smoke production, heat, flame lifetime, fuel), the smoke pool
+// (r16float, at a coarser lattice when the preset's smokeDivisor is 2), each brick id's page and
+// each tile slot's coordinates. Fire-pro's pool.wgsl and volume-common.wgsl give the layout: a
+// brick's slot `(page & 255, page >> 8 & 255, page >> 16)` holds its cells plus one apron texel a
+// side, a tile slot holds 4^3 bricks, brick id = slot x 64 + x + 4 y + 16 z.
 import { SimulationRuntime } from '@fire-pro/editor/runtime.ts';
 import preset from '@fire-pro/editor/presets/campfire.json';
 
@@ -32,8 +23,7 @@ const frames = ( n ) => new Promise( ( resolve ) => {
 
 } );
 
-/** Builds the editor's runtime on the campfire preset. `wind`: keep the preset's wind force (off,
- * the flame stands upright). `box`: the fine cells kept, { origin: [ x, y, z ], size: [ x, y, z ] }
+/** `wind`: keep the preset's wind force (off, the flame stands upright). `box`: the fine cells kept,
  * in fire-pro's voxels (a whole number of coarse cells). Returns the lattice's facts. */
 async function start( { wind = false, box: cells, width = 640, height = 360 } ) {
 
@@ -48,7 +38,7 @@ async function start( { wind = false, box: cells, width = 640, height = 360 } ) 
 	runtime.paused = true;
 	await runtime.initialize();
 	const simulation = runtime.live.simulation;
-	// (private in TypeScript only: the engine the library drives)
+	// private in TypeScript only
 	fluid = simulation.fluid;
 	device = fluid.device;
 	box = cells;
@@ -59,7 +49,7 @@ async function start( { wind = false, box: cells, width = 640, height = 360 } ) 
 
 }
 
-/** Advances the simulation `n` fixed steps, each finished on the GPU before the next. */
+/** Each step is finished on the GPU before the next. */
 async function step( n ) {
 
 	for ( let i = 0; i < n; i ++ ) {
@@ -73,7 +63,7 @@ async function step( n ) {
 
 }
 
-// a 3D texture's copy into a mappable buffer: its rows padded to 256 bytes
+// rows padded to 256 bytes
 function copyTexture( encoder, texture, texel ) {
 
 	const bytesPerRow = Math.ceil( texture.width * texel / 256 ) * 256;
@@ -92,9 +82,9 @@ for ( let h = 0; h < 65536; h ++ ) {
 
 }
 
-/** Reads the simulation's state as it stands into the box and posts it as frame `index` to the
- * tool's server. Returns the bounds (fine cells) of the flame and the smoke over the whole grid,
- * not only the box, so the tool sees what the box cuts off. */
+/** Posts the state as frame `index` to the tool's server. Returns the bounds (fine cells) of the
+ * flame and the smoke over the whole grid, not only the box, so the tool sees what the box cuts
+ * off. */
 async function read( index ) {
 
 	const field = fluid.field, smoke = fluid.smoke, bricks = fluid.renderBricks;
@@ -175,8 +165,8 @@ async function read( index ) {
 
 }
 
-/** Shows fire-pro's own rendering from `eye` toward `target` (m), with its scene's sky, sun and fill
- * lights on (`sky`) or off, at `width` x `height` CSS px; resolves once a few frames have drawn. */
+/** fire-pro's own rendering, with its scene's sky, sun and fill lights on (`sky`) or off, at `width`
+ * x `height` CSS px; `eye` and `target` in m. */
 async function view( { eye, target, sky, width, height, fov = 44 } ) {
 
 	Object.assign( container.style, { width: `${ width }px`, height: `${ height }px` } );
@@ -191,6 +181,5 @@ async function view( { eye, target, sky, width, height, fov = 44 } ) {
 
 }
 
-/** What the tool drives, also as `window.bake`. */
 export const bake = { start, step, read, view };
 window.bake = bake;

@@ -1,25 +1,21 @@
 // The campfire bake's second step: the recorded frames packed into the looping asset the playback reads.
 //
-// tools/render/bake-campfire.mjs `pack` runs it on the frames `record` wrote (<out>/raw/: each frame
-// the heat and the flame lifetime of fire-pro's fine cells and the smoke of its coarse ones, as half
-// floats, over a fixed box; meta.json the lattice, the box and the preset's options). The asset's
-// layout is packages/render/fire/FireFormat.ts's header. In order:
+// It packs the frames `record` wrote (<out>/raw/, whose meta.json holds the lattice, the box and
+// the preset's options); the asset's layout is packages/render/fire/FireFormat.ts's header. In
+// order:
 // - each fine cell's glow, clamp( 5 life, 0, 1 ), and temperature share, h / ( h + 2 ) (fire-pro's
-//   fire-emission.wgsl); the smoke smoothed by [ 1, 2, 1 ] / 4 along each axis, as fire-pro's
-//   renderer smooths it before it draws (lighting.wgsl `smoothSmoke`);
-// - the flame kept on the fine lattice (5 cm), in its own box: every cell a frame of the loop glows
-//   in, a cell more each way; for the light alone, also averaged onto the smoke's lattice (2 x 2 x 2
-//   fine cells a voxel: the glow's mean, the temperature's mean weighted by the glow);
+//   fire-emission.wgsl); the smoke smoothed as fire-pro's renderer smooths it before it draws
+//   (lighting.wgsl `smoothSmoke`);
+// - the flame kept on the fine lattice (5 cm), in its own box; for the light alone, also averaged
+//   onto the smoke's lattice (2 x 2 x 2 fine cells a voxel: the glow's mean, the temperature's mean
+//   weighted by the glow);
 // - the box cut to `width` x `height` x `width` metres round the fire, the smoke faded to nothing
-//   over `edgeFade` metres inside its sides and top (the flame lies well inside it);
+//   inside its sides and top (the flame lies well inside it);
 // - the loop: `loop` frames, the first `fade` of them crossfaded from the frames that follow the
 //   loop's end into the loop's start, so the last frame runs into the first;
 // - quantised to a byte a channel (the smoke as the square root of its share of the largest);
 // - each frame's light, summed over the quantised voxels as the playback decodes them, and the box
-//   of what it holds (the flame where it glows, the smoke from a coded 8), which the playback
-//   marches through;
-// - the smoke's lattice keeps the temperature share beside the density (the coarse share above),
-//   which the hot soot over the flame glows at;
+//   of what it holds, which the playback marches through;
 // - the smoke's box cut to what the loop holds;
 // - the whole file gzipped.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -35,7 +31,7 @@ for ( let h = 0; h < 65536; h ++ ) {
 
 }
 
-// sRGB hex to linear rgb, as three's Color takes a CSS colour
+// as three's Color takes a CSS colour
 function linearColour( hex ) {
 
 	const v = parseInt( hex.slice( 1 ), 16 );
@@ -48,7 +44,7 @@ function linearColour( hex ) {
 
 }
 
-// [ 1, 2, 1 ] / 4 along each axis of a dense box, zero outside it
+// [ 1, 2, 1 ] / 4 along each axis, zero outside the box
 function smooth( a, [ nx, ny, nz ] ) {
 
 	let src = a;
@@ -69,7 +65,6 @@ function smooth( a, [ nx, ny, nz ] ) {
 
 }
 
-/** Packs `raw`'s frames into `asset`; writes `out`/pack.json. */
 export async function pack( { raw, out, asset, loop, fade, width, height, edgeFade } ) {
 
 	const meta = JSON.parse( readFileSync( path.join( raw, 'meta.json' ), 'utf8' ) );
@@ -84,10 +79,9 @@ export async function pack( { raw, out, asset, loop, fade, width, height, edgeFa
 		temperature: options.flame.temperature, brightness: options.flame.brightness, opacity: options.flame.opacity,
 		sootGlow: options.flame.sootGlow, smokeDensity: options.smoke.density, smokeAlbedo: linearColour( options.smoke.color ),
 		anisotropy: options.smoke.scattering,
-		// fire-pro's scene light: its emission's sum times twice its lighting intensity (SceneLights)
+		// fire-pro's SceneLights: its emission's sum times twice its lighting intensity
 		light: 2 * options.lighting.intensity,
 	};
-	// every frame onto the smoke's lattice: glow, temperature share, smoke
 	const frames = [];
 	for ( let f = 0; f < meta.count; f ++ ) {
 
@@ -95,7 +89,7 @@ export async function pack( { raw, out, asset, loop, fade, width, height, edgeFa
 		const bits = new Uint16Array( bytes.buffer, bytes.byteOffset, bytes.byteLength / 2 );
 		const fine = sx * sy * sz;
 		const glow = new Float32Array( cells ), share = new Float32Array( cells ), plain = new Float32Array( cells );
-		// (the fine fields as bytes, the asset's own precision: a frame's float fields took 4 MiB)
+		// bytes, the asset's own precision: a frame's float fields take 4 MiB
 		const fineGlow = new Uint8Array( fine ), fineShare = new Uint8Array( fine );
 		for ( let z = 0; z < sz; z ++ ) for ( let y = 0; y < sy; y ++ ) for ( let x = 0; x < sx; x ++ ) {
 
@@ -119,8 +113,7 @@ export async function pack( { raw, out, asset, loop, fade, width, height, edgeFa
 		frames.push( { glow, share, smoke: smooth( smoke, coarse ), fineGlow, fineShare } );
 
 	}
-	// the box: `width` across (x and z, centred on the fire's foot), `height` up; the smoke faded to
-	// nothing over `fade` metres inside its sides and top, so the cut never shows as an edge
+	// the smoke faded over `fade` metres, so the cut never shows as an edge
 	const keep = [ width, height, width ].map( ( m ) => Math.round( m / cell ) );
 	const lo = [ 0, 1, 2 ].map( ( a ) => a === 1 ? - meta.box.origin[ 1 ] / ratio : Math.round( - meta.box.origin[ a ] / ratio - width / cell / 2 ) );
 	const size = keep;
@@ -140,11 +133,10 @@ export async function pack( { raw, out, asset, loop, fade, width, height, edgeFa
 
 	}
 	console.log( `box: ${ size.join( ' x ' ) } voxels of ${ cell } m (${ width } x ${ height } x ${ width } m); it keeps ${ ( 100 * glowKept / glowTotal ).toFixed( 2 ) }% of the flame, ${ ( 100 * kept / total ).toFixed( 1 ) }% of the smoke after the fade` );
-	// the loop, its start crossfaded from what follows its end
 	const length = loop ? Number( loop ) : frames.length - fade;
 	if ( length + fade > frames.length ) throw new Error( `a loop of ${ length } and a fade of ${ fade } need ${ length + fade } frames; ${ frames.length } recorded` );
-	// the flame's own box on the fine lattice: every cell any frame of the loop (or the frames its
-	// start fades from) glows in, a cell more each way
+	// every cell any frame of the loop (or the frames its start fades from) glows in, a cell more
+	// each way
 	const flameLo = [ sx, sy, sz ], flameHi = [ - 1, - 1, - 1 ];
 	for ( let f = 0; f < length + fade; f ++ ) {
 
@@ -176,14 +168,13 @@ export async function pack( { raw, out, asset, loop, fade, width, height, edgeFa
 	for ( let f = 0; f < length; f ++ ) {
 
 		const a = frames[ f ], b = f < fade ? frames[ length + f ] : null, w = b ? ( f + 0.5 ) / fade : 1;
-		// what the frame holds (m from the foot): where the flame glows or the smoke shows
+		// m from the foot: where the flame glows or the smoke shows
 		const holdLo = [ Infinity, Infinity, Infinity ], holdHi = [ - Infinity, - Infinity, - Infinity ];
 		const hold = ( p0, p1 ) => {
 
 			for ( let c = 0; c < 3; c ++ ) { holdLo[ c ] = Math.min( holdLo[ c ], p0[ c ] ); holdHi[ c ] = Math.max( holdHi[ c ], p1[ c ] ); }
 
 		};
-		// the flame at its own resolution: glow and temperature share, the start's fade as the coarse's
 		for ( let z = 0; z < flameSize[ 2 ]; z ++ ) for ( let y = 0; y < flameSize[ 1 ]; y ++ ) for ( let x = 0; x < flameSize[ 0 ]; x ++ ) {
 
 			const k = ( ( z + flameLo[ 2 ] ) * sy + y + flameLo[ 1 ] ) * sx + x + flameLo[ 0 ];
@@ -207,8 +198,7 @@ export async function pack( { raw, out, asset, loop, fade, width, height, edgeFa
 			}
 
 		}
-		// the smoke, and the light from the coarse lattice (the flame averaged onto it) as the
-		// playback's emission gives it
+		// the light is taken from the coarse lattice, as the playback's emission gives it
 		const sum = [ 0, 0, 0 ], at = [ 0, 0, 0 ];
 		let weight = 0;
 		for ( let z = 0; z < size[ 2 ]; z ++ ) for ( let y = 0; y < size[ 1 ]; y ++ ) for ( let x = 0; x < size[ 0 ]; x ++ ) {
@@ -227,7 +217,7 @@ export async function pack( { raw, out, asset, loop, fade, width, height, edgeFa
 			smokeBytes[ o ] = Math.round( Math.sqrt( Math.min( smoke / smokeMax, 1 ) ) * 255 );
 			// the gas's temperature share here, the hot soot's over the flame (where the flame's glow ends)
 			smokeBytes[ o + 1 ] = Math.round( Math.min( share, 1 ) * 255 );
-			// (the smoke counts as held from a coded 8: a density under a thousandth of the largest)
+			// the smoke counts as held from a coded 8: a density of a thousandth of the largest
 			if ( smokeBytes[ o ] >= 8 ) {
 
 				const p = [ x, y, z ].map( ( v, c ) => smokeOrigin[ c ] + v * cell );
@@ -248,7 +238,7 @@ export async function pack( { raw, out, asset, loop, fade, width, height, edgeFa
 		bounds.push( ...holdLo.map( ( v ) => + v.toFixed( 3 ) ), ...holdHi.map( ( v ) => + v.toFixed( 3 ) ) );
 
 	}
-	// the smoke's box cut to what the loop holds (a coded byte over 0), a voxel more each way
+	// a coded byte over 0, a voxel more each way
 	const cropLo = [ size[ 0 ], size[ 1 ], size[ 2 ] ], cropHi = [ - 1, - 1, - 1 ];
 	for ( let f = 0; f < length; f ++ ) for ( let z = 0; z < size[ 2 ]; z ++ ) for ( let y = 0; y < size[ 1 ]; y ++ ) for ( let x = 0; x < size[ 0 ]; x ++ ) {
 

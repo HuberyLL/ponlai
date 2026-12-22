@@ -9,8 +9,8 @@
 //
 // The table holds how much of the sun falling rain sends back at each angle from the antisolar
 // point, per linear sRGB channel, as a phase function relative to isotropic scattering (so 1 means
-// "as bright as an isotropic scatterer"). Run it after a change to the bake below; the bake is
-// deterministic, so the committed table can be regenerated and compared byte for byte.
+// "as bright as an isotropic scatterer"). The bake is deterministic, so the committed table can be
+// regenerated and compared byte for byte.
 //
 // Usage:
 //   node tools/render/bake-rainbow-table.mjs
@@ -26,13 +26,11 @@
 // degrees and red at 42.5, a brighter sky inside the primary, Alexander's dark band and the
 // fainter secondary at 50 - 53.5 degrees with its colours reversed.
 //
-// Output: a sanity line on stdout (where each colour peaks in the primary and the secondary, the
-// dark band's depth, the sky's brightness inside the bow), then the file written and its size. It
-// overwrites packages/render/sky/RainbowTable.data.ts.
+// Output: packages/render/sky/RainbowTable.data.ts, overwritten; on stdout a sanity line (where
+// each colour peaks in the primary and the secondary, the dark band's depth, the sky's brightness
+// inside the bow) and the file's size.
 //
 // GPU lock and browser: neither.
-//
-// Cost: seconds, CPU only.
 //
 // Exit codes: 0 the table is written; 1 an error (thrown).
 import '../kit/help.mjs';
@@ -203,7 +201,7 @@ function build( radii, weights ) {
 
 	}
 
-	// The sun's disc (a chord-length kernel).
+	// The sun's disc, a chord-length kernel.
 	const cell = MAX_ANGLE / FINE;
 	const radius = Math.ceil( SUN_RADIUS / cell );
 	const kernel = [];
@@ -249,7 +247,6 @@ function build( radii, weights ) {
 
 	}
 
-	// Box-averaged down to the table's size.
 	const table = new Float64Array( 3 * SIZE );
 	const per = FINE / SIZE;
 	for ( let e = 0; e < SIZE; e ++ ) for ( let c = 0; c < 3; c ++ ) {
@@ -286,8 +283,7 @@ function stat( table, c, from, to, reduce ) {
 
 const { radii, weights } = rainDrops( RAIN_RATE, DROP_SIZES );
 const table = build( radii, weights );
-// A sanity line: where each colour peaks in the primary and the secondary, how dark Alexander's
-// band gets and how bright the sky inside the bow is (all relative to isotropic scattering).
+// All relative to isotropic scattering.
 console.log( 'primary R G B', [ 0, 1, 2 ].map( ( c ) => peak( table, c, 30, 47 ) ).join( ' ' ),
 	'| secondary R G B', [ 0, 1, 2 ].map( ( c ) => peak( table, c, 48, 60 ) ).join( ' ' ),
 	'| dark band G', stat( table, 1, 44, 50, ( v ) => Math.min( ...v ) ).toFixed( 4 ),

@@ -1,10 +1,5 @@
 // The frame graph's warm-up (FrameGraph.warm, packages/render/post/graph/Compile.ts) on a CPU mock of three's
-// renderer and the internals the bound compile builds through: every compiled pass compiled once
-// under its own binding (a conditional one too), the renderer's binding restored, latent objects
-// compiled shown whatever their visibility (registered before the warm-up, or after it at once), a
-// bloom nested in a pass one call depth down, a chain of three's nodes (a bloom run as a pass of its
-// own) at the top level, and priming: only what the walker cannot reach, at the
-// real extents, persistent writes invalidated, and off with `prime: false`. Run by
+// renderer and the internals the bound compile builds through. Run by
 // tools/render/verify-framegraph.mjs.
 
 import assert from 'node:assert/strict';
@@ -47,7 +42,6 @@ function mockRenderer() {
 		render( scene ) { renders.push( { object: scene, target } ); },
 		compute() {},
 		compileComputeAsync( nodes ) { computes.push( ...( Array.isArray( nodes ) ? nodes : [ nodes ] ) ); return Promise.resolve(); },
-		// ---- the internals Compile.ts builds through
 		_compilationPromises: null,
 		_currentRenderContext: null,
 		_precompilationState: null,

@@ -19,13 +19,8 @@
 //                ocean's amplitude without a rebuild of its spectrum, the draws' visibility and the
 //                materials' moisture, and that the wind advances apart from the day's clock
 //
-// Its rain preset and the rain parts are parked with the rain (packages/render/sky/Weather.ts
-// PARKED_WEATHER): out of the default checks until the parked weathers come back; it still runs.
-// Its steps wait for the page's rendered frames (tools/kit/page-eval.mjs, Rendered frames).
-// Overcast's direct light is checked on the key's floor under its closed deck
-// (packages/render/sky/Sky.ts `deckKeyFloor`), only for holding back a share of the clear day's
-// key: the floor's level is a tune (packages/render/look/SkyLook.ts `keyThroughCloud`), so the
-// bound stays clear of it.
+// The rain preset and the rain parts are parked with the rain (packages/render/sky/Weather.ts
+// PARKED_WEATHER): out of the default checks until the parked weathers come back.
 //
 // Output: the count of checks passed on stdout, or the error on stderr; the report (readings, checks,
 // errors, failed requests) in artifacts/verification/weather/report.json
@@ -55,8 +50,6 @@ const near = ( a, b, tolerance, label ) => assert.ok( Math.abs( a - b ) <= toler
 const luma = ( rgb ) => rgb[ 0 ] * 0.2126 + rgb[ 1 ] * 0.7152 + rgb[ 2 ] * 0.0722;
 const same = ( a, b, label ) => a.forEach( ( value, i ) => near( value, b[ i ], 1e-6, `${ label }[${ i }]` ) );
 await mkdir( out, { recursive: true } );
-// shared with other probes (their pixels do not depend on the GPU load), never during a timing
-// run (tools/kit/gpu-lock.mjs; released when the process exits)
 await acquireGpuLock( 'verify-weather', { shared: true } );
 const browser = await chromium.launch( {
 	headless: true,
@@ -88,7 +81,6 @@ try {
 		s.controls.enableDamping = false;
 		await s.setPreset( 'golden-hour' );
 	} );
-	// two of the page's rendered frames (tools/kit/page-eval.mjs, "Rendered frames")
 	const frames = () => renderedFrames( page, 2 );
 	const camera = async ( view ) => {
 		await page.evaluate( ( view ) => {
@@ -102,7 +94,6 @@ try {
 			} else {
 				const horizon = view === 'horizon';
 				s.controls.maxPolarAngle = 82 * Math.PI / 180;
-				// the page's island and horizon views on its land
 				s.controls.target.fromArray( s.land.target );
 				s.camera.position.setFromSphericalCoords( ( horizon ? 110 : 58 ) * s.land.scale,
 					( horizon ? 82 : 50 ) * Math.PI / 180, ( horizon ? 125 : 318 ) * Math.PI / 180 ).add( s.controls.target );
@@ -129,8 +120,8 @@ try {
 	const cropDifferences = async ( before, after, regions ) => {
 		const pngs = await Promise.all( [ before, after ].map( async ( path ) => ( await readFile( path ) ).toString( 'base64' ) ) );
 		return page.evaluate( async ( { pngs, regions } ) => {
-			// Decode the captured files at their original size. Detached 2D canvases only read
-			// pixels for measurement; the PNG evidence is never resized, recoloured or rewritten.
+			// The page's 2D canvases only read pixels for measurement; the PNG evidence is never
+			// resized, recoloured or rewritten.
 			const images = await Promise.all( pngs.map( async ( png ) => {
 				const image = new Image();
 				image.src = `data:image/png;base64,${ png }`;
@@ -239,11 +230,12 @@ try {
 	}
 	const clear = report.presets[ 0 ], overcast = report.presets[ 3 ], rain = report.presets[ 4 ];
 	assert.ok( luma( clear.keyColor ) > 1e-5, 'Clear afternoon must have usable direct light' );
-	// (overcast's sun reaches the land through the deck alone: its key stays whole, `directVisibility`
-	// 1, and this frame's floor under the deck sets the land's direct light, packages/render/sky/Sky.ts
-	// `deckKeyFloor`: a share of what the cloud layer passes down, clamped at 1, where the deck would
-	// hold back nothing, so 0.95 checks that the deck does hold back a share of it without pinning
-	// the tune)
+	// Overcast's sun reaches the land through the deck alone: its key stays whole
+	// (`directVisibility` 1) and this frame's floor under the deck sets the land's direct light
+	// (packages/render/sky/Sky.ts `deckKeyFloor`: a share of what the cloud layer passes down,
+	// clamped at 1, where the deck would hold back nothing). The floor's level is a tune
+	// (packages/render/look/SkyLook.ts `keyThroughCloud`), so 0.95 checks that the deck holds back
+	// a share without pinning the tune.
 	assert.ok( Number.isFinite( overcast.deckKeyFloor ), 'overcast: the key\'s floor under the deck' );
 	assert.ok( luma( overcast.keyColor ) * overcast.deckKeyFloor < luma( clear.keyColor ) * 0.95, 'Overcast must hold back part of the land\'s direct light under its deck' );
 	assert.ok( luma( rain.keyColor ) < luma( clear.keyColor ) * 0.4, 'Rain must materially suppress direct light' );
@@ -272,9 +264,9 @@ try {
 			island: [ 0.38, 0.40, 0.66, 0.58 ], 'distant-sea': [ 0.05, 0.34, 0.95, 0.395 ],
 			'foreground-sea': [ 0.05, 0.64, 0.95, 0.94 ], horizon: [ 0.02, 0.23, 0.98, 0.33 ],
 		} );
-		// The haze varies with height alone, so the near island and water take their share of it and
-		// their crops are recorded, not asserted (the rain's own checks return with the rain). The far
-		// sea's rays run longer through the low air than the foreground sea's, so its change is larger.
+		// The haze varies with height alone, so the near island and water take their share of it
+		// and their crops are recorded, not asserted. The far sea's rays run longer through the low
+		// air than the foreground sea's, so its change is larger.
 		const fogSea = report.fog.horizon;
 		assert.ok( fogSea[ 'distant-sea' ].meanAbsolutePixelDifference > 0.05, 'Haze must affect actual distant-sea pixels' );
 		assert.ok( fogSea[ 'distant-sea' ].meanAbsolutePixelDifference > fogSea[ 'foreground-sea' ].meanAbsolutePixelDifference,
@@ -311,8 +303,7 @@ try {
 		report.checks.push( 'Weather reaches plant/rain wind, FFT amplitude, draw visibility and persistent material moisture' );
 	}
 
-	// Resume scene animation, then separately freeze the celestial clock. Weather must keep
-	// evolving while the requested afternoon lighting time stays fixed.
+	// The clock's sun stays at the afternoon while the weather keeps evolving.
 	await camera( 'overview' );
 	await page.keyboard.press( 'Space' );
 	await page.evaluate( async () => { const s = window.__PONLAI__; s.dayCycle.paused = true; await s.setPreset( 'golden-hour' ); await s.setWeather( 'clear', 0 ); } );

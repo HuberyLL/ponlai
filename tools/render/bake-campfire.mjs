@@ -1,10 +1,8 @@
 // Bakes the campfire's flame and smoke into a looping volume sequence the render pipeline plays back.
 //
-// The campfire (packages/render/fire/Campfires.ts) plays back a fluid simulation baked once:
-// threejs-fire-pro's campfire preset (Dan Greenheck, MIT), run here in its own editor, read back as
-// dense fields and packed into public/effects/campfire.bin.
-// fire-pro and its WGSL stay outside the shipped code: this tool loads it from a clone given on the
-// command line, in a page of its own.
+// The simulation is threejs-fire-pro's campfire preset (Dan Greenheck, MIT), run in its own editor,
+// read back as dense fields and packed into public/effects/campfire.bin. fire-pro and its WGSL stay
+// outside the shipped code: this tool loads it from a clone, in a page of its own.
 //
 // Usage:
 //   node tools/render/bake-campfire.mjs record [--fire-pro <dir>] [--out <dir>] [--warm <steps>]
@@ -30,12 +28,11 @@
 //   --height <m>       the kept box's height from the ground (default 4.8)
 //   --edge <m>         the smoke's fade inside the box's sides and top (default 0.6)
 //
-// What it does. record builds fire-pro's editor runtime on the campfire preset in headless Chrome
-// (tools/render/bake-campfire/page.mjs, whose header gives the read-back), steps it `--warm` steps
-// to a steady fire, then reads its fields every `--every` steps: the heat and the flame lifetime of
-// fire-pro's fine cells (5 cm) and its smoke on the coarse lattice (10 cm), as half floats over a
-// fixed box (3.2 x 6.4 x 3.2 m, the fire's foot at its bottom centre). pack turns them into the
-// asset; the format is Campfires.ts's header (The asset).
+// What it does. record steps the preset `--warm` steps to a steady fire, then reads its fields
+// every `--every` steps: the heat and the flame lifetime of fire-pro's fine cells (5 cm) and its
+// smoke on the coarse lattice (10 cm), as half floats over a fixed box (3.2 x 6.4 x 3.2 m, the
+// fire's foot at its bottom centre). pack turns them into the asset (its format:
+// packages/render/fire/FireFormat.ts).
 //
 // Output: record prints its progress and each tenth frame's flame and smoke bounds, and writes
 // <out>/raw/frame-NNNN.bin, <out>/raw/meta.json and, with --shots, <out>/fire-pro/*.png. pack
@@ -63,7 +60,6 @@ const option = ( name, fallback ) => {
 
 };
 const flag = ( name ) => args.includes( name );
-// the main checkout's root (a worktree's git common directory's parent), where artifacts/ext lives
 function mainRoot() {
 
 	const git = path.join( ROOT, '.git' );
@@ -81,8 +77,8 @@ const RAW = path.join( OUT, 'raw' );
 
 // fire-pro's fine voxels kept (5 cm): x and z centred on the fire, y from the ground up
 const BOX = { origin: [ - 32, 0, - 32 ], size: [ 64, 128, 64 ] };
-// fire-pro's views for the comparison shots: near (the preset's own camera's distance) and far (a
-// game camera's), the fire's foot at the origin
+// near (the preset's own camera's distance) and far (a game camera's), the fire's foot at the
+// origin
 const SHOTS = [
 	{ name: 'near', eye: [ - 3.4, 1.7, 4.4 ], target: [ 0, 0.9, 0 ], fov: 44 },
 	{ name: 'far', eye: [ - 22, 24, 28 ], target: [ 0, 0.6, 0 ], fov: 27 },

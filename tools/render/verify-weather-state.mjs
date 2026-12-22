@@ -86,7 +86,6 @@ for ( const invalid of [ 'hail', '__proto__', '', null ] ) {
 	assert.throws( () => new Weather( invalid ), RangeError );
 	assert.throws( () => weather.setWeather( invalid ), RangeError );
 }
-// Headings blend along the shorter arc.
 {
 	const turning = new Weather( 'clear', { heading: 350 } );
 	turning.setWind( { heading: 10 }, 20 );
@@ -95,9 +94,8 @@ for ( const invalid of [ 'hail', '__proto__', '', null ] ) {
 	turning.update( 10 );
 	assert.equal( turning.state.windDirection, 10 );
 }
-// The wind is a dimension of its own: every sky loads with the gentle wind from the prevailing
-// heading (fair's wind as it always was) or a parked sky's own, takes any level and heading, keeps
-// its wind across a change of sky, and changes its wind alone with setWind.
+// The wind is a dimension of its own: a sky keeps its wind across a change of sky, and setWind
+// changes the wind alone.
 {
 	const fair = new Weather( 'fair' ).state;
 	assert.deepEqual( [ fair.windSpeed, fair.windDirection, fair.gustiness ], [ 3.8, PREVAILING_HEADING, 1.4 ], 'fair\'s wind is unchanged' );
@@ -156,11 +154,8 @@ for ( const invalid of [ 'hail', '__proto__', '', null ] ) {
 	const { seen: first, winds } = run(), second = run();
 	assert.deepEqual( first, second.seen, 'auto weather must be deterministic' );
 	assert.deepEqual( winds, second.winds, 'auto weather\'s wind must be deterministic' );
-	// The sky's sequence is the one it was before the wind had levels (the wind draws from a stream
-	// of its own).
+	// The wind draws from a stream of its own, so the skies' sequence does not depend on it.
 	assert.deepEqual( first.slice( 0, 6 ), [ 'fair', 'clear', 'fair', 'clear', 'fair', 'clear' ] );
-	// A weather jump to the load leaves the chain as a fresh load's: the same sky and wind after the
-	// same steps.
 	{
 		const jumped = new Weather( 'overcast', { level: 'strong' } );
 		jumped.auto = true;
@@ -169,10 +164,10 @@ for ( const invalid of [ 'hail', '__proto__', '', null ] ) {
 		for ( let t = 0; t < 3600; t += 0.5 ) jumped.update( 0.5 );
 		assert.deepEqual( jumped.snapshot(), second.state, 'establish restarts both of the chain\'s streams' );
 	}
-	// The wind moves one level at most per change of sky. Over many hours the gentle wind holds
-	// about two thirds of the time, the fresh one about a sixth, light winds are rare and strong ones
-	// rarer (about one hour in twenty); the heading's offset from the prevailing wind lies within
-	// +-40 degrees about nine times in ten and in the opposite quadrant otherwise.
+	// Over many hours the gentle wind holds about two thirds of the time, the fresh one about a
+	// sixth, light winds are rare and strong ones rarer (about one hour in twenty); the heading's
+	// offset from the prevailing wind lies within +-40 degrees about nine times in ten and in the
+	// opposite quadrant otherwise.
 	{
 		const order = Object.keys( WIND_LEVELS );
 		for ( let i = 1; i < winds.length; i ++ ) assert.ok( Math.abs( order.indexOf( winds[ i ].level ) - order.indexOf( winds[ i - 1 ].level ) ) <= 1, 'the wind skips a level' );
@@ -238,7 +233,7 @@ for ( const invalid of [ 'hail', '__proto__', '', null ] ) {
 		assert.deepEqual( chain.forecast( span ), turns, 'reading ahead must not move the chain' );
 		let k = turns.length > 0 && turns[ 0 ].at < 0 ? 1 : 0, sky = chain.target;
 		assert.ok( turns.length - k > 30, `four hours of weather should hold many turns, saw ${ turns.length }` );
-		// (run past the span by the slack the last turns may need)
+		// run past the span by the slack the last turns may need
 		for ( let t = 0; t < span + ( turns.length + 1 ) * step && k < turns.length; t += step ) {
 			chain.update( step );
 			if ( chain.target === sky ) continue;
@@ -255,11 +250,9 @@ for ( const invalid of [ 'hail', '__proto__', '', null ] ) {
 	front.update( 10 );
 	assert.deepEqual( front.forecast( 3600 ), [ { at: - 10, duration: 40, from: 'clear', to: 'cloudy' } ], 'without auto weather only the front under way is forecast' );
 }
-// A weather led by a host (`follow`, the game's rules) draws what the weather running its own
-// chain draws: at each step of the auto chain, a second weather given the front under way (the sky
-// and wind it left, the sky and wind it goes to) and its progress holds the same state, wind and
-// sky mix, the ground's moisture apart (integrated by `update`, which a led weather is not given
-// here).
+// A weather led by a host (`follow`, the game's rules) draws what the weather running its own chain
+// draws, the ground's moisture apart: `update` integrates it, which a led weather is not given
+// here.
 {
 	const self = new Weather( 'fair' ), led = new Weather( 'fair' ), step = 0.25;
 	self.auto = true;
@@ -268,7 +261,6 @@ for ( const invalid of [ 'hail', '__proto__', '', null ] ) {
 		const resting = { sky: self.target, wind: self.windTarget };
 		self.update( step );
 		if ( self.target !== sky ) {
-			// a turn: the front sets out from the sky and the wind at rest before it
 			from = resting.sky;
 			fromWind = resting.wind;
 			sky = self.target;
@@ -300,7 +292,7 @@ for ( let elevation = - 6; elevation >= - 90; elevation -= 0.25 ) {
 	assert.equal( overcastDeckLight( elevation ), 0, `overcast's deck light at ${ elevation }` );
 	assert.equal( deckRamp( elevation ), 0, `cloudy's deck light at ${ elevation }` );
 }
-// A fixed stream of numbers in [ 0, 1 ) for the checks below (mulberry32), so a failure is reproducible.
+// mulberry32
 let seed = 0x5eed;
 const random = () => {
 	seed = ( seed + 0x6d2b79f5 ) | 0;
@@ -309,11 +301,8 @@ const random = () => {
 	return ( ( t ^ ( t >>> 14 ) ) >>> 0 ) / 4294967296;
 };
 // The moon's light takes the gains the sun's light takes, at the moon's own height (Weather.ts
-// `withMoon`: the probes' sky gain and the deck's gains on the land's and the sea's sky light,
-// lighting/AmbientRelight.ts; the key's bounce, lighting/AmbientGrade.ts; the day sky on the
-// moonlit sky and the clouds' moonlight, sky/Sky.ts): with the moon's share whole, as it is all
-// night, a gain is exactly its day value at the moon's height, and with none, as by day, exactly
-// the sun's alone.
+// `withMoon`): with the moon's share whole, as it is all night, a gain is exactly its day value at
+// the moon's height, and with none, as by day, exactly the sun's alone.
 const dayWindows = createDayWindows( ISLAND_LOOK.day );
 for ( let elevation = - 4.5; elevation >= - 90; elevation -= 0.5 ) assert.equal( moonKeyShare( dayWindows, elevation ), 1, `the moon's key share at ${ elevation }` );
 for ( const [ clouded, overcast ] of [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ], [ 0.7, 0.3 ] ] ) {

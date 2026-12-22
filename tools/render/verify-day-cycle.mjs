@@ -2,11 +2,11 @@
 //
 // It loads packages/render/sky/DayCycle.ts with the island's exposure and day windows
 // (packages/island/look/IslandLook.ts), as the page's sky stage hands them over, and checks the
-// clock's wrapping, presets, speed, pause and rollover, the hour of each elevation on either side of
-// noon, continuous directions and grade, the dusk shares and the exposure only growing as the sun
-// sinks, the moon fixed in the sky at every hour and phase with a finite key through both
-// handoffs, the fixed stars, and the validation of bad input. Run it after a change to the day
-// cycle or the look's day windows or exposure; it is part of `npm run check`.
+// clock's wrapping, presets, speed, pause and rollover, the hour of each elevation, continuous
+// directions and grade, the dusk shares and the exposure only growing as the sun sinks, the moon
+// and its key at every hour and phase, the fixed stars, and the validation of bad input. Run it
+// after a change to the day cycle or the look's day windows or exposure; it is part of `npm run
+// check`.
 //
 // Usage:
 //   node tools/render/verify-day-cycle.mjs
@@ -28,12 +28,9 @@ import { createDayWindows } from '../../packages/render/look/DayLook.ts';
 import { createExposure } from '../../packages/render/look/ExposureLook.ts';
 import { ISLAND_LOOK } from '../../packages/island/look/IslandLook.ts';
 
-// the island's exposure, which the day cycle takes as the page's sky stage hands it over
 const exposure = createExposure( ISLAND_LOOK );
 const { day: DAY_EXPOSURE, night: NIGHT_EXPOSURE, nightGain: NIGHT_EXPOSURE_GAIN, nightSky: NIGHT_SKY_EXPOSURE } = exposure;
 const exposureAt = ( elevation ) => exposure.at( elevation );
-// the island's day windows, which the day cycle and the night's shares take as the sky stage hands
-// them over
 const windows = createDayWindows( ISLAND_LOOK.day );
 const { handoffTop: HANDOFF_TOP, moonKeyTop: MOON_KEY_TOP, dusk: DUSK_WINDOWS } = windows;
 
@@ -42,7 +39,7 @@ const cycle = new DayCycle( exposure, windows );
 // The clock starts at the golden hour, its sun 26.2 degrees up in the afternoon.
 near( cycle.hour, DAY_PRESETS[ 'golden-hour' ] );
 near( cycle.snapshot().elevation, 26.2, 1e-9 );
-// (its azimuth follows from the noon meridian's: a change there or to the west's sign shows here)
+// its azimuth follows from the noon meridian's: a change there or to the west's sign shows here
 near( cycle.snapshot().azimuth, - 0.5566173487906707, 1e-9 );
 assert.ok( cycle.hour > 12 );
 for ( const [ input, expected ] of [ [ 24, 0 ], [ 49, 1 ], [ - 1, 23 ], [ - 48, 0 ] ] ) {
@@ -90,7 +87,6 @@ for ( let hour = 0; hour < 24; hour ++ ) {
 	near( cycle.snapshot().elevation, elevation, 1e-9 );
 
 }
-// Each preset is the hour its sun stands at its elevation, on its side of noon.
 for ( const [ preset, elevation, morning ] of [ [ 'dawn', - 8.6, true ], [ 'sunrise', 2, true ], [ 'golden-hour', 26.2, false ], [ 'sunset', 2, false ], [ 'dusk', - 8.6, false ] ] ) {
 
 	near( sunElevationAt( DAY_PRESETS[ preset ] ), elevation, 1e-9 );
@@ -126,19 +122,17 @@ for ( let minute = 0; minute <= 1440; minute ++ ) {
 	if ( s.elevation >= DUSK_WINDOWS.ambient.clouded[ 1 ] ) assert.equal( nightAmbient, 0 );
 	// The deep night holds one exposure, so moonlight does not dim as the evening goes on.
 	if ( s.elevation <= - 12 ) assert.equal( s.exposure, NIGHT_EXPOSURE );
-	// A closed deck's night takes no adaptation of its own; above -1 degree its adaptation is unchanged.
 	if ( s.elevation <= - 6 ) assert.equal( s.overcastAdaptation, 0 );
 	if ( s.elevation >= - 1 ) near( s.overcastAdaptation, 5 * ( 1 - s.daylight ), 1e-12 );
-	// The night sky's own light keeps its tuned brightness (times the night's gain): it scales back
-	// as the exposure rises.
+	// The night sky's own light scales back as the exposure rises, to keep its tuned brightness
+	// (times the night's gain).
 	assert.ok( s.nightSkyLevel > 0 && s.nightSkyLevel <= 1 );
 	if ( s.elevation >= 8 ) assert.equal( s.nightSkyLevel, 1 );
 	if ( s.elevation <= - 14 ) near( s.exposure * s.nightSkyLevel, NIGHT_SKY_EXPOSURE * NIGHT_EXPOSURE_GAIN, 1e-9 );
 
 }
 // Every dusk share only grows as the sun sinks, on both sides of the day and under a clear and a
-// clouded sky, from +2 to -14 degrees in steps of 0.05, and is exactly 0 from +2.5 degrees up (the
-// shares' own shape, the day windows' `dusk`; no GPU).
+// clouded sky, and is exactly 0 from +2.5 degrees up.
 {
 
 	const daylightAt = ( elevation, rising ) => {
@@ -193,15 +187,14 @@ for ( const hour of [ 0, 6, 12, 18, 24 ] ) {
 	assert.ok( before.keyDir.distanceTo( after.keyDir ) < 1e-6 );
 	for ( const key of [ 'daylight', 'nightVisibility' ] ) near( before[ key ], after[ key ], 1e-5 );
 	near( nightAmbientAt( windows, before.elevation ), nightAmbientAt( windows, after.elevation ), 1e-5 );
-	// (the exposure and the deck's adaptation are several units and steep at the horizon: the
-	// same relative step)
+	// the exposure and the deck's adaptation are several units and steep at the horizon: the same
+	// relative step
 	near( before.exposure, after.exposure, 1e-4 );
 	near( before.overcastAdaptation, after.overcastAdaptation, 1e-4 );
 
 }
-// The moon stands fixed in the sky at every hour and phase. By default its direction is, to within
-// rounding, the night's shading direction before the moon was fixed (lighting/KeyLift.ts
-// MOON_SHADING_DIRECTION then, printed with String()).
+// Printed with String() from the night's shading direction before the moon was fixed: by default
+// the moon keeps it to within rounding.
 const FIXED_MOON = [ 0.3696658004048259, 0.3420201433256687, 0.8639267431736032 ];
 cycle.setHour( 0 );
 cycle.moonPhase = 0.5;
@@ -246,13 +239,13 @@ for ( let minute = 0; minute < 1440; minute += 7 ) {
 		cycle.moonPhase = phase;
 		const s = cycle.snapshot();
 		assert.ok( s.moonDir.equals( moon ), `the moon moved at minute ${ minute }` );
-		// The phase lights only the disk: the key and its gain are the same at every phase.
 		assert.ok( s.keyDir.distanceTo( full.keyDir ) < 1e-12, `the key follows the phase at minute ${ minute }` );
 		near( s.moonKeyGain, full.moonKeyGain );
 		near( s.moonElevation, 20 );
 		near( s.moonSunDir.dot( s.moonDir ), Math.cos( 2 * Math.PI * phase ) );
 		near( s.moonIllumination, ( 1 - Math.cos( 2 * Math.PI * phase ) ) / 2 );
-		// (a new moon is lit from behind, the first quarter from the west, the full moon from the front)
+		// a new moon is lit from behind, the first quarter from the west, the full moon from the
+		// front
 		if ( phase === 0 ) assert.ok( s.moonSunDir.distanceTo( moon ) < 1e-12 );
 		if ( phase === 0.25 ) assert.ok( s.moonSunDir.distanceTo( moonWest ) < 1e-12 );
 		if ( phase === 0.5 ) assert.ok( s.moonSunDir.distanceTo( moon.clone().negate() ) < 1e-12 );
@@ -274,7 +267,7 @@ for ( const phase of [ 0, 0.125, 0.25, 0.499999, 0.5, 0.500001, 0.75, 0.875, 0.9
 			const state = cycle.snapshot();
 			near( state.keyDir.length(), 1 );
 			assert.ok( state.keyDir.toArray().every( Number.isFinite ) );
-			// (the moon's key rises from the end of the handoff, MOON_KEY_TOP)
+			// the moon's key rises from the end of the handoff, MOON_KEY_TOP
 			if ( elevation >= MOON_KEY_TOP ) near( state.moonKeyGain, 0 );
 			if ( elevation >= 0 ) assert.equal( state.moonVisibility, 0 );
 			if ( elevation >= HANDOFF_TOP ) assert.ok( state.keyDir.distanceTo( state.sunDir ) < 1e-10 );
@@ -286,7 +279,7 @@ for ( const phase of [ 0, 0.125, 0.25, 0.499999, 0.5, 0.500001, 0.75, 0.875, 0.9
 			cycle.setHour( hour + 1e-7 );
 			const after = cycle.snapshot();
 			assert.ok( before.keyDir.distanceTo( after.keyDir ) < 2e-5 );
-			// (2e-6: the moon's key rises over two degrees, so its slope is steep)
+			// 2e-6: the moon's key rises over two degrees, so its slope is steep
 			near( before.moonKeyGain, after.moonKeyGain, 2e-6 );
 			// Sampling different phases must never move the atmosphere's real sun.
 			cycle.moonPhase = ( phase + 0.3 ) % 1;

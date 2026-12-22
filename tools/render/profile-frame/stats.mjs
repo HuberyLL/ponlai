@@ -18,8 +18,8 @@ export const mean = ( values ) => values.length ? values.reduce( ( a, b ) => a +
 export const r2 = ( x ) => Number.isFinite( x ) ? Math.round( x * 100 ) / 100 : null;
 
 // `refresh`: the display's refresh period (ms) when the frames were paced by vsync, so stutters can
-// be counted (see stutters below); null when uncapped. `marks`: what the run did during the window
-// ({ at: page ms, name }), each stutter in the 1.5 s after one named beside it.
+// be counted; null when uncapped. `marks`: what the run did during the window ({ at: page ms, name
+// }).
 export function summarise( frames, { refresh = null, marks = [] } = {} ) {
 
 	const intervals = frames.map( ( f ) => f.interval );
@@ -56,10 +56,9 @@ export function summarise( frames, { refresh = null, marks = [] } = {} ) {
 	// so a scene that is slow throughout reports its slowness, not every frame as a hitch.
 	const HITCH = Math.max( 25, intervalMedian * 1.5 ), GPU_HITCH = Math.max( 25, gpuIntervalMedian * 1.5 );
 	// GPU hitches, on the GPU's own timeline: a frame whose work finished long after the previous
-	// frame's, by the passes that rose most above their medians in that frame. Exact whatever the
-	// queue depth (headless Chrome queues about two dozen frames, so a GPU spike reaches the frame
-	// interval that much later).
-	// A new pipeline compiles in Chrome's GPU process when first used, not in the JS call that
+	// frame's, by the passes that rose most above their medians in that frame. Headless Chrome
+	// queues about two dozen frames, so a GPU spike reaches the frame interval that much later. A
+	// new pipeline compiles in Chrome's GPU process when first used, not in the JS call that
 	// creates it: the GPU then idles until the compile is done.
 	const gpuHitches = [];
 	frames.forEach( ( f, i ) => {
@@ -72,12 +71,12 @@ export function summarise( frames, { refresh = null, marks = [] } = {} ) {
 		gpuHitches.push( { t: r2( ( f.t - frames[ 0 ].t ) / 1000 ), at: f.t, gpuInterval: r2( f.gpuInterval ), gpu: r2( f.gpu ), cause, pipelines: compiled, rises: rises.slice( 0, 3 ).map( ( [ g, d ] ) => `${ g } +${ r2( d ) }` ) } );
 
 	} );
-	// Frame hitches: long rAF intervals. The tick's own work shows in its own frame (new pipelines,
-	// a long JS tick), work issued after the previous tick (async bakes) in the next interval; a GPU
-	// hitch reaches the interval through the queue up to a few seconds later (the largest one in
-	// the 2.5 s before is taken as the cause). A tick held up in one of the queue calls or in an
-	// encoding call that blocked (their time is not JS: a large upload's copy counts there too)
-	// names the call; the rest is the browser's pacing.
+	// Frame hitches: long rAF intervals. The tick's own work shows in its own frame, work issued
+	// after the previous tick (async bakes) in the next interval; a GPU hitch reaches the interval
+	// through the queue up to a few seconds later (the largest one in the 2.5 s before is taken as
+	// the cause). A tick held up in one of the queue calls or in an encoding call that blocked
+	// (their time is not JS: a large upload's copy counts there too) names the call; the rest is
+	// the browser's pacing.
 	const outsideMedian = quantile( of( 'outsideJs' ), 0.5 );
 	const CALLS = { submit: 'queue.submit', write: 'queue writes', texture: 'getCurrentTexture', encode: 'an encoding call' };
 	const waitMedians = Object.fromEntries( Object.keys( CALLS ).map( ( k ) => [ k, quantile( frames.map( ( f ) => f.waits?.[ k ] ).filter( Number.isFinite ), 0.5 ) || 0 ] ) );
@@ -102,10 +101,9 @@ export function summarise( frames, { refresh = null, marks = [] } = {} ) {
 	} );
 	// Stutters: frames shown later than the pace around them, in display refreshes. Under vsync a
 	// frame lasts a whole number of refreshes; the pace is the median of that number over the 2 s
-	// around the frame (1 at a steady 60 Hz, 2 at 30, the pacer's divisor under a frame cap), so a
-	// scene slow throughout is not a stutter, and one refresh missed is, whatever the pace. The
-	// hitch rule above (an interval over 1.5 times the median) misses a refresh missed at a pace of
-	// 2 (33.3 -> 50 ms) and anything under 25 ms. Late frames at most two frames apart are one stutter.
+	// around the frame, so a scene slow throughout is not a stutter, and one refresh missed is,
+	// whatever the pace. The hitch rule above misses a refresh missed at a pace of 2 (33.3 -> 50
+	// ms) and anything under 25 ms.
 	const stutters = refresh ? stutterEvents( frames, refresh, causeOf, marks ) : null;
 	const tally = ( list ) => {
 
@@ -114,8 +112,6 @@ export function summarise( frames, { refresh = null, marks = [] } = {} ) {
 		return causes;
 
 	};
-	// the render scale the frames were drawn at (a dynamic resolution moves it): its median, range
-	// and the changes within the window
 	const scales = frames.map( ( f ) => f.scale ).filter( Number.isFinite );
 	const renderScale = scales.length ? { median: r2( quantile( scales, 0.5 ) ), min: r2( Math.min( ...scales ) ), max: r2( Math.max( ...scales ) ),
 		changes: scales.filter( ( x, i ) => i > 0 && x !== scales[ i - 1 ] ).length } : null;
@@ -127,13 +123,13 @@ export function summarise( frames, { refresh = null, marks = [] } = {} ) {
 		over16: r2( intervals.filter( ( x ) => x > 16.7 ).length / intervals.length ),
 		over25: r2( intervals.filter( ( x ) => x > 25 ).length / intervals.length ),
 		over25Count: intervals.filter( ( x ) => x > 25 ).length,
-		// GPU busy time per frame (the passes' charges) and the GPU's own frame-to-frame interval
+		// the GPU's busy time (the passes' charges) and its own frame-to-frame interval
 		gpu: stats( timed.map( ( f ) => f.gpu ) ),
 		// the part of it in passes that follow the render's pixel count (the dynamic resolution's
 		// split: `PassScaling`)
 		...( timed.some( ( f ) => Number.isFinite( f.pixel ) ) ? { gpuPixel: stats( timed.map( ( f ) => f.pixel ).filter( Number.isFinite ) ) } : {} ),
 		gpuInterval: stats( gpuIntervals ),
-		// the GPU's share of the frame: near 1 the frame is GPU-bound
+		// near 1 the frame is GPU-bound
 		gpuShare: r2( mean( timed.map( ( f ) => f.gpu ) ) / mean( intervals ) ),
 		span: stats( timed.map( ( f ) => f.span ) ),
 		// the tick's own JS work, its wall time and the part of it spent blocked in the queue calls
@@ -166,11 +162,11 @@ export function summarise( frames, { refresh = null, marks = [] } = {} ) {
 
 }
 
-// The stutters of frames paced at `refresh` ms (see summarise): the late frames merged into events
-// (late frames up to 2 frames apart), each with its time (s from the first frame), its frames, the
-// refreshes it missed, its longest interval, the cause of that frame (`causeOf`) and the marks in
-// the 1.5 s before it (what an action costs can reach the display that much later: a pipeline
-// compiled in the GPU process, a queue of frames, work resumed after a read-back).
+// The stutters of frames paced at `refresh` ms: late frames up to 2 frames apart are one event,
+// with its time (s from the first frame), its frames, the refreshes it missed, its longest
+// interval, the cause of that frame (`causeOf`) and the marks in the 1.5 s before it (what an
+// action costs can reach the display that much later: a pipeline compiled in the GPU process, a
+// queue of frames, work resumed after a read-back).
 const STUTTER_WINDOW = 1000, MARK_AFTER = 1500, LIST_MAX = 60;
 export function stutterEvents( frames, refresh, causeOf, marks = [] ) {
 
@@ -206,8 +202,8 @@ export function stutterEvents( frames, refresh, causeOf, marks = [] ) {
 	const seconds = frames.length > 1 ? ( frames[ frames.length - 1 ].t - frames[ 0 ].t ) / 1000 : NaN;
 	const causes = {};
 	for ( const e of events ) causes[ e.cause ] = ( causes[ e.cause ] ?? 0 ) + 1;
-	// a play run's window split at its marks: each stretch named by the action that began it, so a
-	// stretch at another preset or weather reads apart from the rest (the list keeps only LIST_MAX)
+	// each stretch named by the action that began it, so a stretch at another preset or weather
+	// reads apart from the rest
 	const phases = [];
 	if ( marks.length && frames.length > 1 ) {
 
@@ -233,8 +229,7 @@ export function stutterEvents( frames, refresh, causeOf, marks = [] ) {
 
 }
 
-// One slice of a page-mode compare, or one toggle block: GPU figures from `gpuFrames`, frame
-// intervals from `intervalFrames` (a toggle drops more of a block's first frames from those).
+// A toggle drops more of a block's first frames from `intervalFrames`.
 export function sliceStats( gpuFrames, intervalFrames = gpuFrames ) {
 
 	const timed = gpuFrames.filter( ( f ) => f.missing === 0 && f.passes > 0 && Object.keys( f.groups ).length );
@@ -258,12 +253,11 @@ function t95( df ) {
 
 }
 
-// B / A, to three places (null when A is zero)
+// to three places; null when A is zero
 export const ratio = ( a, b ) => Number.isFinite( a ) && Number.isFinite( b ) && a !== 0 ? Math.round( b / a * 1000 ) / 1000 : null;
 
-// Whether --target holds for one scene's results (frame intervals from the run without timestamps
-// when there was one): median and p95 within TARGET_SLACK of TARGET, no frame over ACCEPT_MAX.
-// (`target`: a run's own, when --report rebuilds an unfinished run's verdicts)
+// Median and p95 within TARGET_SLACK of TARGET, no frame over ACCEPT_MAX. `target`: a run's own,
+// when --report rebuilds an unfinished run's verdicts.
 export function acceptance( r, target = TARGET ) {
 
 	const limit = target + TARGET_SLACK;
@@ -279,15 +273,14 @@ export function acceptance( r, target = TARGET ) {
 	return {
 		pass, verdict: pass ? contended ? 'PASS (contended)' : 'PASS' : contended && ! overBudget ? 'INCONCLUSIVE (contended)' : 'FAIL', reasons, target, limit: r2( limit ),
 		median: r.interval.median, p95: r.interval.p95, p99: r.interval.p99, max: r.interval.max, framesOver25: r.over25Count, frames: r.frames,
-		// the GPU's busy time per frame, from the run with timestamps (null without one)
+		// null without a run with timestamps
 		gpuBusy: r.gpu?.median ?? null, gpuBusyP95: r.gpu?.p95 ?? null, contended,
-		// the render scale of the measured frames (and of the run with timestamps), where it moves
 		scale: r.renderScale ?? null, scaleWithTimestamps: r.withTimestamps?.renderScale ?? null,
 	};
 
 }
 
-// B - A over slices (or blocks): the mean difference and its 95 % interval (Welch), unrounded
+// B - A over slices (or blocks): the mean difference and its 95 % interval, unrounded
 export function welch( a, b ) {
 
 	const variance = ( v ) => v.length > 1 ? v.reduce( ( s, x ) => s + ( x - mean( v ) ) ** 2, 0 ) / ( v.length - 1 ) : NaN;
@@ -299,8 +292,7 @@ export function welch( a, b ) {
 
 }
 
-// B - A over slices (or blocks): the mean difference, its 95 % interval and the larger range of
-// either side (the old mode's noise)
+// The rounded difference, and the larger range of either side (the old mode's noise).
 export function delta( a, b ) {
 
 	a = a.filter( ( x ) => Number.isFinite( x ) );

@@ -4,21 +4,10 @@
 // pipeline's neutral look (packages/render/look/NeutralLook.ts) and a changed copy of the island's,
 // in one process, and fails when one does not read its own table, when making one moves another's
 // numbers, or when the changed copy does not differ where its table does. In plain node: the
-// exposure (packages/render/look/ExposureLook.ts `createExposure`, and the day cycle that reads
-// it), the day's windows (packages/render/look/DayLook.ts `createDayWindows`), the wind on the
-// plants (packages/render/weather/Wind.ts `windResponse`), the ambient grade's tables and the low
-// key's lift (packages/render/look/AmbientLook.ts `createAmbientTables`, `createKeyLift`), the
-// haze's tables (packages/render/look/HazeLook.ts `createHazeTables`, which the haze's key,
-// packages/render/weather/HazeKeys.ts `hazeKeyAt`, reads), the display's tables
-// (packages/render/look/DisplayLook.ts `createDisplayTables`) and the sky's tables
-// (packages/render/look/SkyLook.ts `createSkyTables`). Through Vite's SSR loader: the shared
-// uniforms (packages/render/shared.ts `createShared`: the ambient occlusion's floor and the meadow
-// canopy's media), the local lights (packages/render/lighting/LocalLights.ts), the sea's detail
-// (packages/render/ocean/SeaDetail.ts), the FFT ocean's distant swell
-// (packages/render/ocean/OceanFFT.ts), the ambient grade's controller
-// (packages/render/lighting/AmbientGrade.ts `createAmbientGrade`) and the bloom
-// (packages/render/post/PhysicalBloom.ts). Each part's guarantees, and what it leaves to a
-// renderer, are written above its code.
+// exposure, the day's windows, the wind on the plants, the ambient light's tables, the haze's, the
+// display's and the sky's. Through Vite's SSR loader: the shared uniforms, the local lights, the
+// sea's detail, the FFT ocean's distant swell, the ambient grade's controller and the bloom. Each
+// part's guarantees, and what it leaves to a renderer, are written above its code.
 //
 // Run it after a change to how one of these systems is created, and extend it when another system
 // takes its look at creation. It is part of `npm run check`.
@@ -29,10 +18,7 @@
 // Options: none.
 //
 // Under node the tune table is off (packages/render/debug/Tune.ts `TUNE_ON`), so each system's
-// tunables are its own; on a debug page they share one table by name (ExposureLook.ts's,
-// DayLook.ts's, Wind.ts's, AmbientLook.ts's, HazeLook.ts's, DisplayLook.ts's and SkyLook.ts's
-// headers). The haze's, the display's and the sky's tables load in plain node, so all of their
-// numbers, tunables included, are checked here per table.
+// tunables are its own; on a debug page they share one table by name.
 //
 // Output: on stdout, a line per part naming what passed with its counts, then the total of
 // assertions; a failed assertion's message and stack on stderr.
@@ -73,10 +59,9 @@ const near = ( actual, expected, what, tolerance = 1e-12 ) => assert.ok( Math.ab
 
 // ---- the exposure
 //
-// The exposure (packages/render/look/ExposureLook.ts `createExposure`), in plain node. It makes
-// three exposures: from the island's look (packages/island/look/IslandLook.ts), from the
-// renderer's neutral one (packages/render/look/NeutralLook.ts) and from a copy of the island's whose
-// base exposure is doubled at every elevation, every key's `key` raised by a stop and the night's
+// The exposure (packages/render/look/ExposureLook.ts `createExposure`), in plain node. The changed
+// copy's base exposure is doubled at every elevation, every key's `key` raised by a stop and the
+// night's numbers changed. Guarantees, each a failure (exit 1) when broken:
 // numbers changed. Guarantees, each a failure (exit 1) when broken:
 // - Each exposure reads its own table: its day, night, night sky, night gain and night lift, its
 //   base exposure at every row's elevation and held beyond the ends, and its keys' elevations and
@@ -89,15 +74,13 @@ const near = ( actual, expected, what, tolerance = 1e-12 ) => assert.ok( Math.ab
 //   keys unchanged.
 // - The day cycle (packages/render/sky/DayCycle.ts) reads the exposure it is given.
 
-// the exposure's part of a look, as createExposure takes it
 const tables = ( look ) => ( { exposure: look.exposure, day: { exposure: look.day.exposure, nightMeterLift: look.day.nightMeterLift, nightExposureGain: look.day.nightExposureGain, nightSkyExposure: look.day.nightSkyExposure } } );
 
-// the island's tables changed: the base exposure doubled, every key a stop up, the night's numbers moved
 function changed( look ) {
 
 	const t = tables( look );
 	const exposure = structuredClone( t.exposure );
-	// (the table's sides share keys, and the copy keeps them shared: each raised once)
+	// the table's sides share keys, and the copy keeps them shared: each raised once
 	const raised = new Set();
 	for ( const list of [ exposure.keys.day, exposure.keys.rising, exposure.keys.cloudy ] ) for ( const key of list ) if ( ! raised.has( key.values ) ) {
 
@@ -124,7 +107,6 @@ const NIGHTS = [ 0, 0.3, 1 ];
 const SKIES = [ [ 1, 0, 0, 0 ], [ 0, 1, 0, 0 ], [ 0, 0, 1, 0 ], [ 0, 0, 0, 1 ], [ 0.4, 0.1, 0.3, 0.2 ] ];
 const keyNames = [ 'key', 'highlight', 'sky', 'adaptUp', 'adaptDown' ];
 
-// every number the exposure gives over the grid, in order
 function readings( x ) {
 
 	const out = [];
@@ -143,7 +125,6 @@ function readings( x ) {
 
 }
 
-// each exposure reads its own table
 function ownTable( x, t, name ) {
 
 	const rows = t.day.exposure;
@@ -190,14 +171,11 @@ ownTable( island, islandTables, 'island' );
 ownTable( neutral, neutralTables, 'neutral' );
 ownTable( shifted, changedTables, 'changed' );
 
-// making the others left the island's as it was, bit for bit
 assert.equal( after.length, before.length );
 for ( let i = 0; i < before.length; i ++ ) assert.ok( Object.is( after[ i ], before[ i ] ), `island reading ${ i } moved: ${ before[ i ] } -> ${ after[ i ] }` );
 
-// the neutral look's exposure is not the island's
 assert.ok( readings( neutral ).some( ( v, i ) => v !== before[ i ] ), 'the neutral exposure reads as the island\'s' );
 
-// the changed copy differs by its changes alone
 const per = 1 + NIGHTS.length * SKIES.length * 2 * keyNames.length;
 const moved = readings( shifted );
 for ( let i = 0; i < before.length; i ++ ) {
@@ -209,7 +187,6 @@ for ( let i = 0; i < before.length; i ++ ) {
 
 }
 
-// the day cycle reads the exposure it is given
 const islandWindows = createDayWindows( ISLAND_LOOK.day );
 for ( const hour of [ 3, 7, 12, 18.5 ] ) {
 
@@ -224,10 +201,10 @@ console.log( `Exposure: three exposures from three tables, each its own (${ befo
 
 // ---- the day's windows
 //
-// The day's windows (packages/render/look/DayLook.ts `createDayWindows`), in plain node, made from
-// the island's day table, the neutral one and a copy of the island's with every window moved a
-// degree, the handoff and the moon's key lowered, the clouded daylight's window raised, every depth
-// a stop deeper and the ease half a degree longer. Guarantees, each a failure:
+// The day's windows (packages/render/look/DayLook.ts `createDayWindows`), in plain node. The
+// changed copy has every window moved a degree, the handoff and the moon's key lowered, the clouded
+// daylight's window raised, every depth a stop deeper and the ease half a degree longer.
+// Guarantees, each a failure:
 // - Each set holds its own table's numbers: the handoff's top, the moon key's top, every dusk
 //   window (the moon key's and the handoff's made from the two tops), the clouded daylight's window,
 //   the depths and the ease.
@@ -240,8 +217,6 @@ console.log( `Exposure: three exposures from three tables, each its own (${ befo
 // - The day cycle reads the windows it is given: its handoff and the moon's key gain are its own
 //   set's, and differ under the changed copy.
 
-// the island's day table changed: every window a degree lower, the tops lowered, the clouded
-// daylight's window raised, every depth a stop deeper and the ease half a degree longer
 function changedDay( look ) {
 
 	const day = structuredClone( look.day );
@@ -255,7 +230,6 @@ function changedDay( look ) {
 
 }
 
-// every number a set of windows holds, by name
 const windowNumbers = ( w ) => ( {
 	handoffTop: w.handoffTop, moonKeyTop: w.moonKeyTop,
 	...Object.fromEntries( Object.entries( w.dusk ).flatMap( ( [ share, sides ] ) => Array.isArray( sides ) ? [ [ `dusk.${ share }`, [ ...sides ] ] ] : Object.entries( sides ).map( ( [ side, span ] ) => [ `dusk.${ share }.${ side }`, [ ...span ] ] ) ) ),
@@ -263,15 +237,12 @@ const windowNumbers = ( w ) => ( {
 	...Object.fromEntries( Object.entries( w.depth ).map( ( [ k, v ] ) => [ `depth.${ k }`, v ] ) ),
 	ease: w.ease.degrees,
 } );
-// the same names, read from a day table
 const dayNumbers = ( day ) => windowNumbers( {
 	handoffTop: day.handoffTop, moonKeyTop: day.moonKeyTop,
 	dusk: { ...day.duskWindows, moonKey: [ day.moonKeyTop - 2, day.moonKeyTop ], handoff: [ day.moonKeyTop, day.handoffTop ] },
 	cloudedDaylight: day.cloudedDaylight, depth: day.duskDepth, ease: { degrees: day.duskEase },
 } );
 
-// every night share a set of windows makes, by share, over a grid of elevations, sides, clouded
-// shares and daylights
 const DUSK_ELEVATIONS = [];
 for ( let e = - 16; e <= 4; e += 0.125 ) DUSK_ELEVATIONS.push( e );
 function shareReadings( w ) {
@@ -317,7 +288,6 @@ for ( const [ share, values ] of Object.entries( islandDayBefore ) ) {
 }
 assert.ok( Object.keys( islandDayBefore ).some( ( share ) => dayRead.neutral[ share ].some( ( v, i ) => v !== islandDayBefore[ share ][ i ] ) ), 'the neutral windows read as the island\'s' );
 
-// the day cycle reads the windows it is given
 let cycleMoved = false;
 for ( const elevation of [ 1, - 0.5, - 1, - 1.5, - 2.5, - 3, - 4, - 6 ] ) for ( const hour of [ eveningHour( elevation ), morningHour( elevation ) ] ) {
 
@@ -337,16 +307,14 @@ console.log( `Day windows: three sets from three tables, each its own (${ Object
 
 // ---- the wind's look
 //
-// The wind's look (packages/render/weather/Wind.ts `windResponse`), in plain node, made from the
-// island's wind table, the neutral one and a copy of the island's with every number changed.
-// Guarantees, each a failure:
+// The wind's look (packages/render/weather/Wind.ts `windResponse`), in plain node; the changed copy
+// has every number changed. Guarantees, each a failure:
 // - Each response holds its own table's numbers, and the plants' speed by the wind (`plantSpeedOf`)
 //   follows its own table.
 // - Making the others leaves the island's as it was.
 // - A wind made on a response (`Wind`, `createWindUniforms`) sets the plants' speed from that
 //   response at every wind, and the previous frame's uniforms hold the same response.
 
-// the island's wind table changed: every number moved
 function changedWind( look ) {
 
 	const wind = structuredClone( look.wind );
@@ -361,14 +329,13 @@ function changedWind( look ) {
 
 const WIND_SPEEDS = [];
 for ( let u = 0; u <= 16; u += 0.25 ) WIND_SPEEDS.push( u );
-// a response's numbers by name, with the plants' speed it gives at every wind
 const responseReadings = ( r ) => ( {
 	gustGain: r.gustGain, gustJitter: r.gustJitter, plantSpeed: r.plantSpeed, plantRateSpread: r.plantRateSpread,
 	plantWind: r.plantWind.map( ( p ) => [ ...p ] ),
 	speeds: WIND_SPEEDS.map( ( u ) => plantSpeedOf( r, u ) ),
 } );
-// the plants' speed a table gives at wind `u`: a line through its points, past the last one on
-// along its last piece's slope (weather/Wind.ts `plantSpeedOf`, worked out here from the table)
+// a line through the table's points, past the last one on along its last piece's slope:
+// weather/Wind.ts `plantSpeedOf` worked out here from the table
 function tableSpeed( table, u ) {
 
 	const k = table.plantWind;
@@ -387,8 +354,6 @@ for ( const [ name, r ] of Object.entries( responses ) ) {
 	for ( const k of [ 'gustGain', 'gustJitter', 'plantSpeed', 'plantRateSpread' ] ) assert.equal( read[ k ], table[ k ], `${ name } wind: ${ k }` );
 	assert.deepEqual( read.plantWind, table.plantWind, `${ name } wind: plantWind` );
 	read.speeds.forEach( ( v, i ) => near( v, tableSpeed( table, WIND_SPEEDS[ i ] ), `${ name } wind: plants' speed at ${ WIND_SPEEDS[ i ] } m/s` ) );
-	// a wind made on the response takes the plants' speed from it, at rest and at every wind, and
-	// its previous frame holds the same response
 	const uniforms = createWindUniforms( r );
 	assert.equal( uniforms.response, r, `${ name } wind: the uniforms' response` );
 	assert.equal( uniforms.previous.response, r, `${ name } wind: the previous frame's response` );
@@ -403,9 +368,9 @@ console.log( `Wind: three responses from three tables, each its own (${ WIND_SPE
 // ---- the ambient light's look
 //
 // The ambient light's look (packages/render/look/AmbientLook.ts `createAmbientTables`,
-// `createKeyLift`), in plain node, made from the island's ambient table, the neutral one and a copy
-// of the island's with every parameter of every row moved, both gains under overcast's deck and the gain
-// on the sun's bounce raised, and the lift's rows and corner moved. Guarantees, each a failure:
+// `createKeyLift`), in plain node. The changed copy has every parameter of every row moved, both
+// gains under overcast's deck and the gain on the sun's bounce raised, and the lift's rows and
+// corner moved. Guarantees, each a failure:
 // - Each set holds its own table's numbers: the gain on the sun's bounce, the sun's and the moon's
 //   parts of the land gain under overcast's deck, the grade (setting and rising) at every row's
 //   elevation in every sky alone (the parameters at no grade under a row's changes), held beyond the
@@ -421,8 +386,7 @@ console.log( `Wind: three responses from three tables, each its own (${ WIND_SPE
 //   and its direction's elevation for a sun key are the lift's shading elevation, the key's own
 //   under the neutral set.
 
-// the island's ambient table changed: every parameter of every row moved (by its column), the gains raised,
-// the lift's rows and corner moved
+// each parameter is moved by its column
 function changedAmbient( look ) {
 
 	const a = look.ambient;
@@ -442,7 +406,6 @@ const ONE_SKY = AMBIENT_COLUMNS.map( ( _, c ) => AMBIENT_COLUMNS.map( ( __, d ) 
 const AMBIENT_SKIES = [ ...ONE_SKY, [ 0.4, 0.1, 0.3, 0.2 ] ];
 const LIFT_ELEVATIONS = [];
 for ( let e = - 30; e <= 60; e += 0.125 ) LIFT_ELEVATIONS.push( e );
-// every number a set gives over the grid, in order: its gains, the grade, the lift
 function ambientReadings( tables, lift ) {
 
 	const out = [ tables.sunBounceGain(), tables.overcastLand(), tables.overcastMoonLand ];
@@ -458,7 +421,6 @@ function ambientReadings( tables, lift ) {
 
 }
 
-// each set reads its own table
 function ownAmbient( tables, lift, table, name ) {
 
 	assert.equal( tables.sunBounceGain(), table.sunBounceGain, `${ name } ambient: sunBounceGain` );
@@ -494,9 +456,7 @@ const islandAmbientBefore = ambientReadings( islandAmbient.tables, islandAmbient
 const ambients = { island: islandAmbient, neutral: makeAmbient( ambientLooks.neutral ), changed: makeAmbient( ambientLooks.changed ) };
 for ( const [ name, { tables, lift } ] of Object.entries( ambients ) ) ownAmbient( tables, lift, ambientLooks[ name ], name );
 ambientReadings( islandAmbient.tables, islandAmbient.lift ).forEach( ( v, i ) => assert.ok( Object.is( v, islandAmbientBefore[ i ] ), `the island's ambient reading ${ i } moved: ${ islandAmbientBefore[ i ] } -> ${ v }` ) );
-// the neutral set lifts nothing: every elevation shades as itself
 for ( const e of LIFT_ELEVATIONS ) assert.equal( ambients.neutral.lift( e ), e, `neutral lift: at ${ e }` );
-// the changed copy differs from the island's in every parameter, every gain and the lift
 {
 
 	const params = { ...DEFAULT_AMBIENT_SETTINGS }, island = { ...DEFAULT_AMBIENT_SETTINGS };
@@ -517,7 +477,6 @@ for ( const e of LIFT_ELEVATIONS ) assert.equal( ambients.neutral.lift( e ), e, 
 	assert.ok( LIFT_ELEVATIONS.some( ( e ) => ambients.changed.lift( e ) !== islandAmbient.lift( e ) ), 'changed lift reads as the island\'s' );
 
 }
-// the lifted key follows the lift it is given: a sun key's height and direction take its shading
 let liftedKeys = 0;
 for ( const [ name, { lift } ] of Object.entries( ambients ) ) for ( const e of [ 0.5, 3, 5.5, 6.5, 10, 14, 20, 45 ] ) {
 
@@ -534,18 +493,16 @@ assert.ok( [ 0.5, 3, 5.5 ].every( ( e ) => islandAmbient.lift( e ) !== e ), 'the
 
 console.log( `Ambient light: three sets from three tables, each its own (${ islandAmbientBefore.length } readings), the island's unmoved by the others, the changed copy off the island's in every parameter, gain and the lift, the neutral set lifting nothing, the lifted key on its own lift (${ liftedKeys } keys): passed.` );
 
-// the island's sky tables (the sky's look, below), made here for the haze's key, which reads their
-// clouds' base
+// the island's sky tables, made here for the haze's key, which reads their clouds' base
 const islandSkyWritten = structuredClone( ISLAND_LOOK.sky );
 const islandSkyTables = createSkyTables( ISLAND_LOOK.sky );
 
 // ---- the haze's look
 //
-// The haze's look (packages/render/look/HazeLook.ts `createHazeTables`), in plain node, made from
-// the island's haze table, the neutral one and a copy of the island's with every field of every key
-// moved, every row a degree later, the fog layer's fields where a key holds none, the sea fog, and
-// per sky the kept colour, the gain, the scales, the deck's end of the aerosol layer and the sun's
-// Rayleigh share changed. Guarantees, each a failure:
+// The haze's look (packages/render/look/HazeLook.ts `createHazeTables`), in plain node. The changed
+// copy has every field of every key moved, every row a degree later, the fog layer's fields where a
+// key holds none, the sea fog, and per sky the kept colour, the gain, the scales, the deck's end of
+// the aerosol layer and the sun's Rayleigh share changed. Guarantees, each a failure:
 // - Each set holds its own table's numbers: every key's fields (its own copy, the table left as it
 //   was written), the rows' elevations and keys, the keys with a shape of their own and the fog
 //   layer each key takes, the fog layer where a key holds none, the sea fog, and per sky the kept
@@ -562,8 +519,6 @@ const islandSkyTables = createSkyTables( ISLAND_LOOK.sky );
 // - The changed copy differs from the island's somewhere in every field of the key the look gives
 //   (all but the deck's two shares, which are the weather's), and the neutral set somewhere.
 
-// the island's haze table changed: every field of every key moved, every row a degree later, the
-// fog layer where a key holds none, the sea fog and every per-sky number changed
 function changedHaze( look ) {
 
 	const h = structuredClone( look.haze );
@@ -580,7 +535,6 @@ function changedHaze( look ) {
 
 }
 
-// each set holds its own table's numbers
 function ownHaze( tables, table, name ) {
 
 	for ( const k of HAZE_KEY_NAMES ) {
@@ -621,8 +575,6 @@ const keyAt = ( tables, elevation, rising, sky = CLEAR, wind = 0, rain = 0, dayF
 	hazeKeyAt( tables, HAZE_WINDOWS, skyTables, elevation, rising, sky, wind, rain, dayFog, seaFog, fogWeather, {} );
 const nearHaze = ( actual, expected, what ) => near( actual, expected, what, 1e-12 * Math.max( 1, Math.abs( expected ) ) );
 
-// the haze's key reads the tables it is given: a row's key under a clear sky alone, the fog layer
-// where a key holds none with the day's fog off, the sea fog with its switch on
 function hazeKeyReadsOwn( tables, name ) {
 
 	const [ scale ] = tables.skyScale;
@@ -630,8 +582,8 @@ function hazeKeyReadsOwn( tables, name ) {
 	let rows = 0;
 	for ( const [ side, rising ] of [ [ 'rising', true ], [ 'setting', false ] ] ) tables[ side ].forEach( ( [ at, k ], i ) => {
 
-		// (the setting night's segment comes in by stops, DayCycle.ts `duskIn`, and the last row closes
-		// a segment eased to it: neither is the row's key alone)
+		// the setting night's segment comes in by stops, DayCycle.ts `duskIn`, and the last row
+		// closes a segment eased to it: neither is the row's key alone
 		if ( i === tables[ side ].length - 1 || ( ! rising && k === night ) ) return;
 		const shape = tables.shaped.has( k ) ? k : tables.keys.day, fog = tables.fogOf( k );
 		const key = keyAt( tables, at, rising );
@@ -650,19 +602,15 @@ function hazeKeyReadsOwn( tables, name ) {
 		};
 		for ( const [ f, v ] of Object.entries( want ) ) if ( v === Infinity ) assert.equal( key[ f ], v, `${ what }: ${ f }` );
 		else nearHaze( key[ f ], v, `${ what }: ${ f }` );
-		// the day's fog off: the table's fog layer where a key holds none
 		const off = keyAt( tables, at, rising, CLEAR, 0, 0, 0 );
 		for ( const f of [ 'neutral', 'scatter', 'fogTop', 'fogWidth', 'visibility' ] ) nearHaze( off[ f ], tables.noFog[ f ], `${ what }, the day's fog off: ${ f }` );
 		nearHaze( off.fogLayer, tables.noFog.fogLayer, `${ what }, the day's fog off: fogLayer` );
-		// the sea fog on: the table's sea fog
 		const sea = keyAt( tables, at, rising, CLEAR, 0, 0, 1, 1 );
 		for ( const f of [ 'neutral', 'scatter', 'fogTop', 'fogWidth', 'visibility' ] ) nearHaze( sea[ f ], tables.seaFog[ f ], `${ what }, the sea fog on: ${ f }` );
 		nearHaze( sea.fogCoverHigh, tables.seaFog.coverHigh, `${ what }, the sea fog on: fogCoverHigh` );
 		rows ++;
 
 	} );
-	// a clouded evening: under a cloudy sky alone, at each of the clouded setting rows' elevations,
-	// the clouded row's key with the cloudy sky's scales
 	const [ , , cloudy ] = tables.skyScale;
 	tables.settingClouded.forEach( ( [ at, k ], i ) => {
 
@@ -683,9 +631,7 @@ function hazeKeyReadsOwn( tables, name ) {
 const HAZE_ELEVATIONS = [];
 for ( let e = - 20; e <= 70; e += 0.5 ) HAZE_ELEVATIONS.push( e );
 const HAZE_SKIES = [ ...ONE_SKY, [ 0.4, 0.1, 0.3, 0.2 ], [ 0.5, 0.5, 0, 0 ] ];
-// the key's fields the look gives (the deck's two shares are the weather's)
 const HAZE_FIELDS = Object.keys( ISLAND_LOOK.haze.keys.day ).filter( ( f ) => f !== 'deck' && f !== 'overcastDeck' );
-// every field of the haze's key over the grid, by field
 function hazeReadings( tables ) {
 
 	const out = Object.fromEntries( HAZE_FIELDS.map( ( f ) => [ f, [] ] ) );
@@ -733,10 +679,9 @@ console.log( `Haze: three sets from three tables, each its own, the haze's key o
 
 // ---- the display's look
 //
-// The display's look (packages/render/look/DisplayLook.ts `createDisplayTables`), in plain node,
-// made from the island's display table, the neutral one and a copy of the island's with every
-// number moved (every key a degree later, every other number by an eighth). Guarantees, each a
-// failure:
+// The display's look (packages/render/look/DisplayLook.ts `createDisplayTables`), in plain node.
+// The changed copy has every key a degree later and every other number moved by an eighth.
+// Guarantees, each a failure:
 // - Each set holds its own table's numbers: every field as the table wrote it (the base grade the
 //   table's changes over no grade, each change read back), and each table keyed by the sun and the
 //   weather (the shadow contrast, the desaturation, the white balance, the bloom: DayKeys.ts
@@ -746,12 +691,10 @@ console.log( `Haze: three sets from three tables, each its own, the haze's key o
 //   elevations, nights, clouds and both sides and every other field, the same numbers bit for bit.
 // - The changed copy differs from the island's in every field, and the neutral set somewhere.
 
-// the display's tables keyed by the sun and the weather (DayKeys.ts), and the plain ones
 const DISPLAY_KEYED = [ 'shadowContrast', 'desaturation', 'whiteBalance', 'bloom' ];
 const DISPLAY_PLAIN = [ 'coolShare', 'highlightGrey', 'strengths', 'vignette', 'whiteOvercast', 'toneCurve', 'bloomStart', 'purkinje' ];
 const DISPLAY_FIELDS = [ ...DISPLAY_KEYED, ...DISPLAY_PLAIN, 'baseGrade' ];
-// a copy of `look`'s display table with every number moved: a key a degree later, any other number
-// by an eighth (a set two keys or two fields share moved once)
+// a set two keys or two fields share is moved once
 function changedDisplay( look ) {
 
 	const out = structuredClone( look.display ), seen = new Set();
@@ -772,7 +715,6 @@ function changedDisplay( look ) {
 
 }
 
-// every number of a nested object, in order, with its path
 function leaves( o, path = '' ) {
 
 	return Object.entries( o ).flatMap( ( [ k, v ] ) => ( typeof v === 'number' ? [ [ `${ path }${ k }`, v ] ] : leaves( v, `${ path }${ k }.` ) ) );
@@ -783,8 +725,6 @@ const at = ( o, path ) => path.split( '.' ).reduce( ( x, k ) => x[ k ], o );
 const DISPLAY_ELEVATIONS = [];
 for ( let e = - 20; e <= 70; e += 0.25 ) DISPLAY_ELEVATIONS.push( e );
 const DISPLAY_CLOUDS = [ 0, 0.4, 1 ];
-// every number a set of tables gives, by field: the keyed ones over a grid of elevations, nights,
-// clouds and both sides, the others as they are held
 function displayReadings( t ) {
 
 	const out = Object.fromEntries( DISPLAY_FIELDS.map( ( f ) => [ f, [] ] ) );
@@ -801,9 +741,6 @@ const nearKey = ( actual, expected, what ) => {
 	for ( const k of Object.keys( expected ) ) near( actual[ k ], expected[ k ], `${ what } ${ k }`, 1e-12 * Math.max( 1, Math.abs( expected[ k ] ) ) );
 
 };
-// `t`, made from `table`, holds the table's numbers: each field as written (the base grade the
-// table's changes over no grade), and each keyed one read at every key's elevation, under a full
-// cloud and at full night is that key's, the clouded day's and the night's values
 function ownDisplay( t, table, name ) {
 
 	let reads = 0;
@@ -877,10 +814,9 @@ console.log( `Display: three sets from three tables, each its own (${ displayRea
 
 // ---- the sky's look
 //
-// The sky's look (packages/render/look/SkyLook.ts `createSkyTables`), in plain node, made from the
-// island's sky table, the neutral one and a copy of the island's with every number moved (every row
-// and key a degree later, every other number by an eighth, the clouds' shell written out where a
-// row stands in the cloud model's own). Guarantees, each a failure:
+// The sky's look (packages/render/look/SkyLook.ts `createSkyTables`), in plain node. The changed
+// copy has every row and key a degree later, every other number moved by an eighth, and the clouds'
+// shell written out where a row stands in the cloud model's own. Guarantees, each a failure:
 // - Each set holds its own table's numbers: every field as the table wrote it (a tint at unit
 //   luminance), and each function that reads them at every row of the table that row's numbers: the
 //   light lent to the island (`landSky`) at every setting row, every clouded row under a full
@@ -901,9 +837,7 @@ console.log( `Display: three sets from three tables, each its own (${ displayRea
 // read the tables the sky holds (sky/Sky.ts `look`), are not run: they need a renderer and the
 // sky's nodes; the sky stage hands the sky its tables (RenderStages.ts `createSky`).
 
-// the island's sky table changed: every number moved (a row's or a key's elevation a degree later,
-// any other number by an eighth: a set two rows or two keys share moved once), and the clouds' shell
-// written out where a row stands in the cloud model's own
+// a set two rows or two keys share is moved once
 function changedSky( look ) {
 
 	const out = structuredClone( look.sky ), seen = new Set();
@@ -948,8 +882,6 @@ const SKY_PLAIN = [ 'cloudLightTint', 'keyDeckWhite', 'moonKey', 'moonKeyLuminan
 const SKY_READ = [ 'landSky', 'storeRange', 'lowKey', 'cloudSkies', 'shadowDensity', 'seaKnee', 'keyHue', 'moonHue', 'keyThroughCloud' ];
 const SKY_FIELDS = [ ...SKY_KEYED, ...SKY_PLAIN, ...SKY_READ ];
 
-// every number a set of tables gives, by field: what its functions read over a grid of elevations,
-// sides, clouds, nights and skies, and the plain fields as they are held
 function skyReadings( t ) {
 
 	const out = Object.fromEntries( SKY_FIELDS.map( ( f ) => [ f, [] ] ) );
@@ -979,9 +911,7 @@ function skyReadings( t ) {
 
 }
 
-// `keys`, a set's keyed table made from the table's `table`, read at every key's elevation on both
-// sides, under a full cloud at every clouded key and at full night, is that key's, the clouded
-// day's and the night's values; returns the readings
+// `keys` is a set's keyed table, made from `table`; returns the readings
 function keysReadOwn( keys, table, what ) {
 
 	let reads = 0;
@@ -1007,8 +937,6 @@ function keysReadOwn( keys, table, what ) {
 
 }
 
-// `t`, made from `table`, holds the table's numbers: each field as written (a tint at unit
-// luminance), and each function that reads it at every row of the table that row's numbers
 function ownSky( t, table, name ) {
 
 	let reads = 0;
@@ -1034,8 +962,8 @@ function ownSky( t, table, name ) {
 
 	}
 	assert.deepEqual( t.landSky, table.landSky, `${ name } sky: landSky` );
-	// the light lent to the island at each row: the setting rows', the clouded ones' under a full
-	// cloud, the rising ones' (under a full cloud with the clouded setting side's gain)
+	// the light lent to the island; a rising row under a full cloud has the clouded setting side's
+	// gain
 	const tint = new THREE.Vector4(), clouded = new THREE.Vector4();
 	for ( const [ side, rising, cloud ] of [ [ 'setting', false, 0 ], [ 'clouded', false, 1 ], [ 'rising', true, 0 ], [ 'rising', true, 1 ] ] ) table.landSky[ side ].forEach( ( row, i ) => {
 
@@ -1068,12 +996,11 @@ function ownSky( t, table, name ) {
 		read( cloudBase( t, s ), want.base, `cloudBase of ${ MIX_SKIES[ s ] }` );
 
 	} );
-	// each store's night range: a sky alone takes its own row, no blend the clear sky's
 	for ( const group of [ 'dome', 'layer', 'panorama' ] ) for ( const [ s, mix ] of [ [ 0, null ], ...ONE_SKY.map( ( m, i ) => [ i, m ] ) ] ) {
 
 		const [ top, floor ] = table.storeRange[ group ][ s ];
-		// (centred between the floor and the top a night's store must keep, SkyLook.ts NIGHT_FLOOR
-		// and NIGHT_TOP: 2^-1 and 2^13)
+		// centred between the floor and the top a night's store must keep, SkyLook.ts NIGHT_FLOOR
+		// and NIGHT_TOP: 2^-1 and 2^13
 		read( storeNight( t, group, mix ), ( 13 + ( - 13 + 12 ) - top - floor ) / 2, `storeNight ${ group } ${ mix ? MIX_SKIES[ s ] : 'without a blend' }` );
 
 	}
@@ -1084,7 +1011,6 @@ function ownSky( t, table, name ) {
 	read( t.keyHue.reddens(), table.keyHue.reddens, 'keyHue.reddens' );
 	read( t.keyHue.yellows(), table.keyHue.yellows, 'keyHue.yellows' );
 	assert.deepEqual( t.keyHue.white, table.keyHue.white, `${ name } sky: keyHue.white` );
-	// the key's hue from the table's numbers
 	for ( const [ r, g, b ] of SKY_TRANSMITTANCES ) for ( const sunTint of SKY_TINTS ) for ( const rising of [ false, true ] ) {
 
 		const what = `keyHue of ${ [ r, g, b ] }${ rising ? ' rising' : '' }`;
@@ -1105,7 +1031,6 @@ function ownSky( t, table, name ) {
 		hue.forEach( ( v, c ) => read( got[ c ], v * level, `${ what } ${ c }` ) );
 
 	}
-	// the moon's key and its hue from the table's numbers
 	const [ mr, mg, mb ] = table.moonKey.colour;
 	const moonLuminance = mr * 0.2126 + mg * 0.7152 + mb * 0.0722;
 	read( t.moonKeyLuminance, moonLuminance, 'moonKeyLuminance' );
@@ -1138,14 +1063,12 @@ for ( const f of SKY_FIELDS ) islandSkyAfter[ f ].forEach( ( v, i ) => {
 } );
 {
 
-	// (the clouds' shadow's share is the weather's, the same in every set)
+	// the clouds' shadow's share is the weather's, the same in every set
 	const changed = skyReadings( skies.changed ), neutral = skyReadings( skies.neutral );
 	for ( const f of SKY_FIELDS ) if ( f !== 'shadowDensity' ) assert.ok( changed[ f ].some( ( v, i ) => ! Object.is( v, islandSkyBefore[ f ][ i ] ) ), `changed sky: ${ f } reads as the island's` );
 	assert.ok( SKY_FIELDS.some( ( f ) => neutral[ f ].length !== islandSkyBefore[ f ].length || neutral[ f ].some( ( v, i ) => ! Object.is( v, islandSkyBefore[ f ][ i ] ) ) ), 'neutral sky: reads as the island\'s' );
 
 }
-// the haze's key reads the clouds' base of the sky's tables it is given: under each decked sky alone
-// the aerosol ends at that sky's base, the changed set's off the island's
 let skyHaze = 0;
 islandHaze.decked.forEach( ( decked, s ) => {
 
@@ -1153,7 +1076,7 @@ islandHaze.decked.forEach( ( decked, s ) => {
 	const mix = ONE_SKY[ s ];
 	for ( const [ name, t ] of Object.entries( skies ) ) {
 
-		// (one over its inverse: equal to the last bits)
+		// one over its inverse: equal to the last bits
 		near( keyAt( islandHaze, 30, false, mix, 0, 0, 1, 0, 0, t ).aerosolTop, cloudBase( t, s ), `${ name } sky: the haze's aerosol top under ${ MIX_SKIES[ s ] }`, 1e-12 * cloudBase( t, s ) );
 		skyHaze ++;
 
@@ -1167,38 +1090,30 @@ console.log( `Sky: three sets from three tables, each its own (${ skyReads } rea
 
 // ---- the systems that load through Vite's SSR loader
 //
-// The other systems that take their tables at creation, through Vite's SSR loader: the shared
-// uniforms (packages/render/shared.ts `createShared`: the ambient occlusion's floor and the meadow
-// canopy's two media), the local lights (packages/render/lighting/
-// LocalLights.ts `LocalLights`: the gain), the sea's detail (packages/render/ocean/SeaDetail.ts:
-// its three strengths), the FFT ocean's distant swell (packages/render/ocean/OceanFFT.ts: every
-// field of it), the wind's look the shared uniforms' wind carries (every field but the limbs'
-// reference speed, a tunable, which the plain node part checks) and the ambient grade's controller
-// (packages/render/lighting/AmbientGrade.ts `createAmbientGrade`, which loads only there: the
-// tables it holds and the grade it writes into the lighting models' uniforms, worked out here from
-// its own tables; its two gains are tunables, so they are read through those tables, which the
-// plain node part checks per table). The ambient light's relight (lighting/AmbientRelight.ts) is
-// not made: it needs a renderer and the probes' volume, and builds its kernel as it is made; it
-// reads the controller's tables, which the stage hands it (RenderStages.ts `createAmbient`). Each
-// is made from the island's
-// look, the neutral one and a copy of the island's with every one of these numbers changed, in
-// that order. Guarantees, each a failure:
+// The systems plain node cannot load: the shared uniforms (packages/render/shared.ts
+// `createShared`: the ambient occlusion's floor and the meadow canopy's two media), the local
+// lights (packages/render/lighting/LocalLights.ts: the gain), the sea's detail
+// (packages/render/ocean/SeaDetail.ts: its three strengths), the FFT ocean's distant swell
+// (packages/render/ocean/OceanFFT.ts: every field of it), the wind's look the shared uniforms' wind
+// carries and the ambient grade's controller (packages/render/lighting/AmbientGrade.ts
+// `createAmbientGrade`: the tables it holds and the grade it writes into the lighting models'
+// uniforms). The ambient light's relight (lighting/AmbientRelight.ts) is not made: it needs a
+// renderer and the probes' volume; it reads the controller's tables. Each system is made from the
+// island's look, the neutral one and a copy of the island's with every one of these numbers
+// changed, in that order. Guarantees, each a failure:
 // - Each reads its own table's numbers, equal to the table's and none from another.
 // - Making the others leaves the island's as it was.
 // - The three differ wherever their tables do (the changed copy everywhere).
 //
-// The bloom (packages/render/post/PhysicalBloom.ts, which plain node cannot load), made on the
-// display's tables of the same three looks over a stand-in graph: its uniforms start at its own
-// table's `bloomStart`, not a tunable, so read against the look's table itself; `update` writes its
-// own tables' keys over a few frames (tunables, shared by name here: read against the tables it
-// holds, and for the island's, made first, against the look's table at its last key); the island's
-// readings are unmoved by the others, and the others' starts differ from the island's. The frame's
-// passes (packages/render/post/Pipeline.ts), which read the rest of the display's tables each frame
-// and build the display chain from them (post/PipelineDisplay.ts), are not made: they need a
-// renderer and build their graph as they are made; the stage hands them the tables
-// (RenderStages.ts `createSeaAndPipeline`), whose numbers the plain node part checks.
+// The bloom (packages/render/post/PhysicalBloom.ts), made on the display's tables of the same three
+// looks over a stand-in graph: its uniforms start at its own table's `bloomStart`, not a tunable,
+// so read against the look's table itself; `update` writes its own tables' keys over a few frames
+// (tunables, shared by name here: read against the tables it holds, and for the island's, made
+// first, against the look's table at its last key); the island's readings are unmoved by the
+// others, and the others' starts differ from the island's. The frame's passes
+// (packages/render/post/Pipeline.ts), which read the rest of the display's tables, are not made:
+// they need a renderer.
 
-// every number a system made from `look` holds, by name, in order
 function systemReadings( made ) {
 
 	const { shared, lights, detail, fft } = made;
@@ -1218,16 +1133,14 @@ function systemReadings( made ) {
 
 }
 
-// the wind's numbers by name (a response's or a table's). Not the limbs' reference speed: Vite's
-// loader runs in its dev mode, where the tune table is on (debug/Tune.ts `TUNE_ON`) and shared by
-// name, so every response after the first reads the first one's `wind.plants.speed`, as on a debug
-// page (weather/Wind.ts `windResponse`); the plain node part checks it per table.
+// Not the limbs' reference speed: Vite's loader runs in its dev mode, where the tune table is on
+// (debug/Tune.ts `TUNE_ON`) and shared by name, so every response after the first reads the first
+// one's `wind.plants.speed`; the plain node part checks it per table.
 const windNumbers = ( w ) => ( {
 	'shared.wind.gustGain': w.gustGain, 'shared.wind.gustJitter': w.gustJitter,
 	'shared.wind.plantRateSpread': w.plantRateSpread, 'shared.wind.plantWind': w.plantWind.flat().join( ' ' ),
 } );
 
-// the same names, read from a look's tables
 function tableReadings( look ) {
 
 	return {
@@ -1246,7 +1159,6 @@ function tableReadings( look ) {
 
 }
 
-// the island's look with every number these systems take changed
 function changedSystems( look ) {
 
 	const out = structuredClone( { occlusion: look.occlusion, meadowCanopy: look.meadowCanopy, localLights: look.localLights, sea: look.sea, wind: look.wind } );
@@ -1292,7 +1204,8 @@ try {
 			shared,
 			lights: new LocalLights( look ),
 			detail: new SeaDetail( shared, look.sea.detail ),
-			// (the stage passes the swell with the sea state's scale over the look's: RenderStages.ts)
+			// the page's stage passes the swell with the sea state's scale over the look's:
+			// RenderStages.ts
 			fft: new OceanFFT( null, { windSpeed: 5, windDirection: 0, distantSwell: look.sea.swell } ),
 		};
 
@@ -1319,10 +1232,9 @@ try {
 	}
 	systems = Object.keys( islandBefore ).length;
 
-	// The ambient grade's controller: made on each look's tables, it holds them, its table is theirs
-	// (the moon's part of the key's bounce from the rows at the moon's height) and the uniforms it
-	// writes are its own table's, with its own gains (the gains read through its tables: tunables,
-	// shared by name here).
+	// The ambient grade's controller holds the look's tables (the moon's part of the key's bounce
+	// from the rows at the moon's height). Its two gains are tunables, shared by name here, so they
+	// are read through its tables.
 	const GRADE_INPUTS = [ [ 45, [ 1, 0, 0, 0 ], false, 20, 0 ], [ 4, [ 0, 0.5, 0, 0.5 ], false, 18, 0.2 ], [ - 1, [ 0, 0, 0.3, 0.7 ], true, 25, 0.6 ], [ - 12, [ 0, 0, 0, 1 ], false, 30, 1 ], [ 12, [ 0.2, 0.2, 0.3, 0.3 ], true, 16, 0 ] ];
 	const gradeReadings = ( grade ) => GRADE_INPUTS.map( ( input ) => {
 
@@ -1330,7 +1242,7 @@ try {
 		return { table: { ...grade.table }, uniforms: Object.fromEntries( AMBIENT_SETTINGS.map( ( k ) => [ k, ambient[ k ].value ] ) ) };
 
 	} );
-	// what a controller on `tables` writes, worked out from them (lighting/AmbientGrade.ts `update`)
+	// lighting/AmbientGrade.ts `update`, worked out from the tables
 	const gradeWanted = ( tables ) => GRADE_INPUTS.map( ( [ elevation, weights, rising, moonElevation, moonShare ] ) => {
 
 		const table = tables.evaluate( elevation, weights, { ...DEFAULT_AMBIENT_SETTINGS }, rising );
@@ -1361,10 +1273,6 @@ try {
 	assert.notDeepEqual( gradeRead.neutral.map( ( r ) => r.table ), islandGradeBefore.map( ( r ) => r.table ), 'neutral grade: reads as the island\'s' );
 	grades = GRADE_INPUTS.length;
 
-	// The bloom (post/PhysicalBloom.ts), made on each look's display tables over a stand-in graph:
-	// its uniforms start at its own tables' `bloomStart` (not a tunable: checked against the look's
-	// table itself) and `update` writes its own tables' keys (tunables, shared by name here: checked
-	// against the tables it holds, and against the look's table for the island's, made first).
 	const { createDisplayTables: ssrDisplayTables } = await load( 'packages/render/look/DisplayLook.ts' );
 	const { PhysicalBloom } = await load( 'packages/render/post/PhysicalBloom.ts' );
 	const texel = uniform( new THREE.Vector2( 1, 1 ) );

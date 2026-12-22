@@ -5,8 +5,7 @@
 // materials an entry module returns, writes each shader to a file, lists each one's bindings and
 // uniforms, and flags any stage that exceeds WebGPU's default limits. Use it to see which bindings
 // and uniforms a shader declares (several writes sharing one binding, a storage texture's level
-// dropped, a uv matrix per texture read) and whether one exceeds a limit, with an entry in
-// tools/render/wgsl-build/ for the module, instead of a stub-renderer script of one's own.
+// dropped, a uv matrix per texture read) and whether one exceeds a limit.
 //
 // Usage:
 //   node tools/render/wgsl-build.mjs <entry> [--out <dir>] [--features <a,b>] [--q "<query>"]
@@ -114,11 +113,8 @@ import { ROOT } from '../kit/root.mjs';
 
 const ENTRIES = join( ROOT, 'tools', 'render', 'wgsl-build' );
 
-// WebGPU's default limits (a device that requests none), which the page's device has: it requests
-// none above them (`requiredLimits`). Per stage: sampled textures 16, samplers 16, storage textures
-// 4, storage buffers 8 and uniform buffers 12; a uniform buffer's 64 KiB, 4 bind groups, a
-// workgroup's 256 invocations (256 x 256 x 64) and 16 KiB of workgroup storage, 16 inter-stage
-// variables and 8 colour attachments.
+// The page's device requests none above WebGPU's defaults (`requiredLimits`). An entry is [ the
+// most, the limit's name ].
 const LIMITS = {
 	sampledTextures: [ 16, 'maxSampledTexturesPerShaderStage' ],
 	samplers: [ 16, 'maxSamplersPerShaderStage' ],
@@ -176,8 +172,8 @@ function resolveEntry( entry ) {
 
 }
 
-// A WebGPURenderer three's node builder can work with: never initialised (no adapter), the
-// device a stand-in that answers the feature questions the builder and the page's modules ask.
+// Never initialised (no adapter), the device a stand-in that answers the feature questions three's
+// node builder and the page's modules ask.
 function stubRenderer( features ) {
 
 	const canvas = { width: 1, height: 1, style: {}, addEventListener() {}, removeEventListener() {}, getContext: () => null };
@@ -231,7 +227,6 @@ function buildDraw( renderer, { material, object = null, scene = null, camera = 
 		return { builder, stages: { vertex: builder.vertexShader, fragment: builder.fragmentShader } };
 
 	}
-	// into a target of one rgba16float texture per output, named as the MRT's outputs
 	const target = renderer.getRenderTarget();
 	const names = Object.keys( mrt.outputNodes );
 	const outputs = new THREE.RenderTarget( 1, 1, { type: THREE.HalfFloatType, depthBuffer: false, count: names.length } );
@@ -261,9 +256,6 @@ function build( renderer, shader ) {
 
 }
 
-// ---- reading the WGSL
-
-// the parameter list and return type of the entry point `main`
 function mainSignature( code ) {
 
 	const start = code.search( /\bfn\s+main\s*\(/ );
@@ -479,8 +471,6 @@ function analyseStage( stage, code, builder ) {
 
 }
 
-// ---- the listing
-
 function summaryOf( stage, s ) {
 
 	const c = s.counts;
@@ -527,8 +517,6 @@ function listing( shaders ) {
 
 }
 
-// ---- main
-
 const opts = parseArgs( process.argv.slice( 2 ) );
 const entry = resolveEntry( opts.entry );
 const outDir = resolve( opts.out ?? join( ROOT, 'artifacts', 'wgsl', entry.name ) );
@@ -548,8 +536,6 @@ try {
 
 	const { installSettings, parseSettings } = await server.ssrLoadModule( '/packages/render/Settings.ts' );
 	installSettings( parseSettings( opts.q ?? '' ) );
-	// the scene's uniforms, as the page's entry creates and installs them from the island's look
-	// (packages/render/shared.ts)
 	const { createShared, installShared } = await server.ssrLoadModule( '/packages/render/shared.ts' );
 	const { ISLAND_LOOK } = await server.ssrLoadModule( '/packages/island/look/IslandLook.ts' );
 	installShared( createShared( ISLAND_LOOK ) );

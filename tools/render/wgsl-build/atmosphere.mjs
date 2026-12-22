@@ -13,7 +13,7 @@ const BAKES = [ 'transmittance', 'multiscat', 'table', 'table-mie', 'sky-row', '
 export default function ( { renderer } ) {
 
 	const atmosphere = new Atmosphere( renderer );
-	// (the bakes' quads are private to the module: the entry reads them as the page draws them)
+	// private to the module: the entry reads them as the page draws them
 	const shaders = atmosphere.quads.map( ( quad, i ) => [ `atmosphere-${ BAKES[ i ] }`, quad.material ] );
 	const sky = new THREE.NodeMaterial();
 	sky.name = 'atmosphere-sky';

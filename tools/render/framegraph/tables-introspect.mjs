@@ -1,6 +1,6 @@
 // The frame graph's introspection (packages/render/post/graph/FrameGraph.ts describe(), dot(), currentPass,
-// the counters the diagnostics report) and the debug view's parsing (DebugView.ts), on a CPU mock
-// of three's renderer. Run by tools/render/verify-framegraph.mjs.
+// the counters the diagnostics report) and the debug view's parsing, on a CPU mock of three's
+// renderer. Run by tools/render/verify-framegraph.mjs.
 
 import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
@@ -124,8 +124,8 @@ export const checks = [
 		assert.deepEqual( d.passes.map( ( p ) => p.runs ), [ true, true, false, true, true ] );
 		assert.deepEqual( d.passes[ 1 ].reads, [ { resource: 'sceneDepth', version: 1, mode: 'samples', optional: false } ] );
 		assert.deepEqual( d.passes[ 0 ].actual, { width: 100, height: 50 } );
-		// the cost class the dynamic resolution reads: render-sized draws follow the pixel count
-		// (a compute pass that declares a render-class size follows the render's pixels, as FSR 3's kernels do)
+		// a compute pass that declares a render-class size follows the render's pixels, as FSR 3's
+		// kernels do
 		assert.deepEqual( state.scales, [ [ 'opaque', 'pixel' ], [ 'depthResolve', 'pixel' ], [ 'cull', 'pixel' ], [ 'output', 'fixed' ] ] );
 		assert.equal( g.currentPass, null, 'no pass outside execute()' );
 		const r = Object.fromEntries( d.resources.map( ( x ) => [ x.name, x ] ) );
@@ -262,7 +262,6 @@ export const checks = [
 
 ];
 
-// the ops of a fresh small graph's first frame, for the determinism check
 function smallDescribed() {
 
 	const { g } = smallGraph();

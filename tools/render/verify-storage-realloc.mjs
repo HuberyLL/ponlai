@@ -43,7 +43,7 @@ const argument = ( name, fallback ) => {
 
 };
 
-// The page: Vite resolves its imports as the app's (the same three build).
+// Vite resolves the page's imports as the app's (the same three build).
 const PAGE = `<!doctype html><html><head><link rel="icon" href="data:,"></head><body><script type="module">
 import * as THREE from 'three/webgpu';
 import { Fn, storage, workgroupId, localId, instanceIndex, vec4, vec3, float, uint, positionLocal } from 'three/tsl';

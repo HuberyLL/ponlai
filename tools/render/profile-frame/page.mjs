@@ -11,10 +11,10 @@ import { sleep } from './machine.mjs';
 
 // ------------------------------------------------------------------ the scale log (--scale-log)
 
-// The page's dynamic scale now: the controller's clock (s; it stands still while profile-frame
-// keeps the page stopped, on builds with the `dynamicClock` hook), the scale, the seconds since its
-// last change and what its timers have left (null when none runs): the failed step's bar and the
-// contention hold. Null without a dynamic scale.
+// The controller's clock (s; it stands still while profile-frame keeps the page stopped, on builds
+// with the `dynamicClock` hook), the scale, the seconds since its last change and what its timers
+// have left (null when none runs): the failed step's bar and the contention hold. Null without a
+// dynamic scale.
 export function scaleState( page ) {
 
 	return page.evaluate( () => {
@@ -29,8 +29,8 @@ export function scaleState( page ) {
 	} );
 
 }
-// the controller's holds that count from its last change, in seconds (DynamicResolution.ts: HOLD
-// between steps down, UP_HOLD before a step up, PROBE for a step up's failure to bar it)
+// s from the controller's last change (DynamicResolution.ts: HOLD between steps down, UP_HOLD
+// before a step up, PROBE for a step up's failure to bar it)
 const SCALE_HOLDS = { hold: 1.5, 'up hold': 3, probe: 8 };
 // The timers that ran out between two states of one page (its stop and its next start): what the
 // other page's slice cost this page's controller while it drew nothing.
@@ -42,7 +42,7 @@ export function expired( a, b ) {
 	return out;
 
 }
-// the scale changes since the last read of this page (seconds of the controller's clock)
+// in seconds of the controller's clock
 const scaleRead = new WeakMap();
 export async function scaleChanges( page ) {
 
@@ -66,8 +66,8 @@ export function pageUrl( base, q, timestamps ) {
 
 	const url = new URL( base );
 	// the url's own options first (the page reads the first of a repeated option), then the
-	// scene's; `debug` too, so a build without the profiler still exposes its handles
-	// uncapped, the frame pacer would read the work's own intervals as a display's refresh
+	// scene's; `debug` too, so a build without the profiler still exposes its handles. Uncapped,
+	// the frame pacer would read the work's own intervals as a display's refresh
 	url.search = [ url.search.slice( 1 ), HOOKS ? timestamps ? INSTRUMENTS ? 'profile=labels' : 'profile' : 'profile=frames' : '', 'debug', MOTION === 'user' ? 'cameraInput' : '', WORLD_CACHE ? 'worldCache' : 'worldCache=off', `quality=${ QUALITY }`, q, EXTRA_Q, DRS_STORE, state.renderScale ? `dpr=${ state.renderScale }` : BASELINE_DPR ? `dpr=${ BASELINE_DPR }` : '', VSYNC ? '' : 'frameRate=0' ].filter( Boolean ).join( '&' );
 	return url.href;
 
@@ -84,9 +84,8 @@ export async function load( page, base, q, timestamps ) {
 
 		if ( ! window.__PONLAI_PROFILE__ ) {
 
-			// A build without the profiler: frame intervals only, from a rAF callback of our own (it
-			// runs in the same frames as the page's, so it sees the same intervals; it stops with the
-			// page's loop).
+			// A build without the profiler: frame intervals only, from a rAF callback of our own,
+			// which runs in the same frames as the page's.
 			let done = [], last = 0;
 			const step = ( time ) => {
 
@@ -121,9 +120,8 @@ export async function load( page, base, q, timestamps ) {
 
 }
 
-// Installed in each page as window.__profileTools: the loop's stop and start, the runtime scene
-// switch, the camera views and their motion. Builds without the runtime hooks (establishScene,
-// loop) are driven through the handles they do have.
+// Installed in each page as window.__profileTools. Builds without the runtime hooks
+// (establishScene, loop) are driven through the handles they do have.
 function pageHelpers() {
 
 	const s = window.__PONLAI__;
@@ -152,8 +150,7 @@ function pageHelpers() {
 	let motion = null;
 	const tools = {
 		loop,
-		// the scene's URL options at runtime: the weather established at once (as weather= loads
-		// it: no front, the ground wet in rain), the time preset or hour, the clock from 0
+		// the weather established at once, as weather= loads it: no front, the ground wet in rain
 		async establish( q ) {
 
 			const p = new URLSearchParams( q );
@@ -166,7 +163,7 @@ function pageHelpers() {
 
 			} else {
 
-				// older builds: the same through their handles, also with one bake
+				// older builds, also with one bake
 				const w = s.weather;
 				if ( name ) {
 
@@ -193,12 +190,10 @@ function pageHelpers() {
 
 			if ( def.view === 'meadow' ) {
 
-				// a point on the meadow 5.5 m inside the rim, out from the land's centroid (so any land
-				// works), the eye 1.6 m up, looking out over the lip and down a little. The heights are
-				// the camera's ground (IslandGround.heightAt: the highest point of the island's chunks per
-				// 0.5 m cell of the world's lattice, the sea elsewhere), made in the workers from the
-				// chunks' meshes: the page's meshes are not read, so a build that draws them simplified
-				// takes the same view.
+				// a point on the meadow 5.5 m inside the rim, out from the land's centroid (so any
+				// land works), the eye 1.6 m up, looking out over the lip and down a little. The
+				// heights are the camera's ground, not the page's meshes, so a build that draws
+				// them simplified takes the same view
 				s.setCameraView( 'island' );
 				s.setCameraMode( 'free' );
 				const ground = s.controls.ground;
@@ -235,8 +230,7 @@ function pageHelpers() {
 			}
 
 		},
-		// the slow orbit of play: about the target, or in place for the sky and meadow views; it
-		// waits while the loop is stopped, so two pages see the same views in their slices
+		// it waits while the loop is stopped, so two pages see the same views in their slices
 		startMotion( def, orbit ) {
 
 			tools.stopMotion();
@@ -294,12 +288,10 @@ export async function gpuInfo( page ) {
 }
 
 // Sets a scene up: (page modes) its weather, time and clock at runtime, then the camera, the
-// ablation and the motion. Returns the switch's time and the page time it was done.
-// The page draws no frame meanwhile: a running loop stops for the switch (and its dynamic scale's
-// clock with it) and starts again after it, a stopped one stays stopped (--compare starts it).
-// Drawn while the switch ran, the frames between the jump's start and the camera's placing showed
-// the scene before (its view, under the new light while the sky baked): on the display, the
-// screen went back to the previous scene for a moment after the next one began.
+// ablation and the motion. Returns the switch's time and the page time it was done. A running loop
+// stops for the switch (and its dynamic scale's clock with it) and starts again after it, a stopped
+// one stays stopped (--compare starts it): the frames drawn meanwhile would show the previous
+// scene's view under the new light.
 export async function prepare( page, scene, evalJs, establish ) {
 
 	return page.evaluate( async ( { def, orbit, evalJs, establish } ) => {
@@ -328,8 +320,8 @@ export async function prepare( page, scene, evalJs, establish ) {
 
 	}, { def: { ...SCENES[ scene ], name: scene }, orbit: MOTION === 'orbit' ? ORBIT : 0, evalJs, establish } ).catch( ( error ) => {
 
-		// a scene that cannot be set up or placed is lost alone (see guarded); a closed browser
-		// stays a closed browser
+		// a scene that cannot be set up or placed is lost alone; a closed browser stays a closed
+		// browser
 		if ( error instanceof Abandoned || browserGone( error ) ) throw error;
 		throw new SceneFailed( `the scene's setup or placement threw: ${ String( error?.message ?? error ).split( '\n' )[ 0 ] }` );
 
@@ -337,16 +329,14 @@ export async function prepare( page, scene, evalJs, establish ) {
 
 }
 
-// How long a window's last frames may take to get their GPU timestamps (ms). Uncapped, the page
-// runs as far ahead of the GPU as Chrome lets it (about 120 frames: 3.5 s on the island at noon,
-// more for slower frames), and a frame is pending until its own read-back returns
-// (packages/render/debug/FrameProfiler.ts `settle`), so this only guards against a page that stopped
-// answering. A 6 s wait, with the profiler's own 4 s cutoff, left A/B runs without timed frames.
+// Uncapped, the page runs as far ahead of the GPU as Chrome lets it (about 120 frames: 3.5 s on the
+// island at noon, more for slower frames), and a frame is pending until its own read-back returns,
+// so this only guards against a page that stopped answering.
 const READBACK_WAIT_MS = 30000;
 
-// Every finished frame of a page, pulled as it arrives (the GPU timestamps read back as many
-// frames late as the GPU runs behind) and sorted into measuring windows afterwards by the page's
-// own clock.
+// Every finished frame of a page, pulled as it arrives (the GPU timestamps read back as many frames
+// late as the GPU runs behind) and sorted into measuring windows afterwards by the page's own
+// clock.
 export class Frames {
 
 	constructor( page ) {
@@ -364,7 +354,6 @@ export class Frames {
 
 	}
 
-	// waits until every frame started before `t1` has its timestamps, then pulls them
 	async settle( t1 ) {
 
 		await this.page.waitForFunction( ( t1 ) => window.__PONLAI_PROFILE__.pending( t1 ) === 0, t1, { timeout: READBACK_WAIT_MS, polling: 50 } ).catch( () => {} );
@@ -384,8 +373,7 @@ export class Frames {
 
 	}
 
-	// the page's clock origin (ms since the epoch): a window in page time plus it is on the load
-	// timeline's clock
+	// ms since the epoch: a window in page time plus it is on the load timeline's clock
 	async origin() {
 
 		this.timeOrigin ??= await this.page.evaluate( () => performance.timeOrigin );
@@ -395,9 +383,9 @@ export class Frames {
 
 }
 
-// Warm-up after a switch: at least `seconds`, then until a second of frames passed without a new
-// pipeline (at most 20 s). Reports what compiled: pipelines, their JS time, when the last one was
-// created and the longest frame meanwhile.
+// At least `seconds`, then until a second of frames passed without a new pipeline (at most 20 s).
+// Reports what compiled: pipelines, their JS time, when the last one was created and the longest
+// frame meanwhile.
 export async function warm( frames, since, seconds ) {
 
 	const list = Array.isArray( frames ) ? frames : [ frames ];
@@ -432,11 +420,10 @@ export async function warm( frames, since, seconds ) {
 
 }
 
-// Waits until the page's dynamic render scale has held for SCALE_SETTLE seconds; returns the
-// seconds waited and the scale it holds (null without a dynamic scale).
+// Returns the seconds waited and the scale it holds (null without a dynamic scale).
 export async function settleScale( page ) {
 
-	// (the quiet time counts from the switch at the earliest: the scale may not have moved yet)
+	// the quiet time counts from the switch at the earliest: the scale may not have moved yet
 	const started = Date.now();
 	for ( ;; ) {
 
@@ -444,7 +431,7 @@ export async function settleScale( page ) {
 
 			const d = window.__PONLAI__?.dynamicResolution;
 			if ( ! d ) return null;
-			// (on the controller's clock, which stands still while --compare keeps the page stopped)
+			// on the controller's clock, which stands still while --compare keeps the page stopped
 			const last = d.changes.length ? d.changes[ d.changes.length - 1 ].at : - Infinity;
 			return { scale: d.scale, quiet: ( d.clock ? d.clock() : performance.now() / 1000 ) - last };
 
@@ -469,10 +456,9 @@ export async function measure( page, scene ) {
 		return performance.now();
 
 	}, { change: def.change ?? null } );
-	// the GPU's utilisation while measuring: near 100 % the scene keeps it saturated
+	// near 100 % the scene keeps it saturated
 	const [ utilisation ] = await Promise.all( [ sampleGpuUtilisation( Math.max( SECONDS - 0.5, 0.5 ) ), page.waitForTimeout( SECONDS * 1000 ) ] );
 	const t1 = await page.evaluate( () => performance.now() );
-	// the last frames' timestamps arrive a few frames later
 	await page.waitForFunction( ( t1 ) => window.__PONLAI_PROFILE__.pending( t1 ) === 0, t1, { timeout: READBACK_WAIT_MS, polling: 50 } ).catch( () => {} );
 	const frames = ( await page.evaluate( () => window.__PONLAI_PROFILE__.take() ) ).filter( ( f ) => f.t >= t0 && f.t < t1 );
 	const info = await page.evaluate( () => {

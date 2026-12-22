@@ -13,7 +13,7 @@ import { scaleText } from './runs.mjs';
 
 // ------------------------------------------------------------------ reports
 
-// B / A in a cell: x0.912 (a report re-rendered from an older profile.json has no ratio)
+// a report re-rendered from an older profile.json has no ratio
 const ratioText = ( x ) => x === null || x === undefined ? 'x –' : `x${ x.toFixed( 3 ) }`;
 export const fmt = ( x ) => x === null || x === undefined ? '–' : typeof x === 'number' ? x.toFixed( 2 ).replace( /\.?0+$/, '' ) || '0' : x;
 
@@ -23,8 +23,6 @@ export function topGroups( r, n = 5 ) {
 
 }
 
-// The stutters' section (stats.mjs stutterEvents): per scene, then each scene's events with what the
-// play run did near them.
 function stutterLines( scenes ) {
 
 	const lines = [ '### Stutters', '',
@@ -70,8 +68,6 @@ function stutterLines( scenes ) {
 
 }
 
-// The CPU profile's section (tools/kit/cpuprofile.mjs): per scene, its file and the functions with the most
-// self and total time per frame.
 function cpuProfileLines( scenes ) {
 
 	const lines = [ '### CPU profile', '',
@@ -89,8 +85,6 @@ function cpuProfileLines( scenes ) {
 
 }
 
-// The Instruments section (instruments.mjs): per scene, its trace and the GPU's time by pass and
-// channel, as the trace measured it.
 function instrumentsLines( scenes ) {
 
 	const lines = [ '### Instruments', '',
@@ -173,7 +167,6 @@ export function markdownProfile( meta, runs ) {
 		if ( warm.length ) lines.push( `Startup (later loads, median of ${ warm.length }): ${ startupLine( medianStartup( warm ) ) }`, '' );
 
 	} );
-	// repeated runs at one render scale: their spread
 	for ( const scale of [ ...new Set( runs.map( ( r ) => r.scale ) ) ] ) {
 
 		const same = runs.filter( ( r ) => r.scale === scale );
@@ -214,7 +207,6 @@ export function markdownProfile( meta, runs ) {
 	}
 	if ( ( meta.scales?.length ?? 0 ) > 1 ) {
 
-		// every scene at every scale (the first run at each): where it holds the frame rate
 		const first = meta.scales.map( ( scale ) => runs.find( ( r ) => r.scale === scale ) );
 		lines.push( '## Scenes by render scale', '', 'Each cell: frame interval median / p95 (ms), frames over 25 ms, GPU busy median' + ( meta.accept ? ', and the verdict' : '' ) + '.', '',
 			`| scene | ${ meta.scales.join( ' | ' ) } |`, `|---|${ meta.scales.map( () => '---|' ).join( '' ) }` );
@@ -236,7 +228,6 @@ export function markdownProfile( meta, runs ) {
 
 }
 
-// the median of several loads' startups, field by field
 function medianStartup( list ) {
 
 	const pick = ( f ) => quantile( list.map( f ).filter( Number.isFinite ), 0.5 );
@@ -269,8 +260,7 @@ function startupLine( s ) {
 
 }
 
-// The opening idle check, for a summary's header: the GPU's other clients' share (see idleCheck;
-// runs from before it read the GPU's utilisation), and what kept it busy when contended
+// An older run's file holds the GPU's utilisation instead of the other clients' share.
 function idleLine( gpuIdle ) {
 
 	const what = gpuIdle?.by === 'clients' ? 'The GPU\'s other clients before the run (this run\'s Chrome and WindowServer left out)' : 'GPU utilisation before the run';
@@ -278,16 +268,14 @@ function idleLine( gpuIdle ) {
 	return `${ what } ${ gpuIdle?.idle?.mean ?? '?' } %${ gpuIdle?.contended ? ` (CONTENDED: something else was rendering${ clients })` : '' }`;
 
 }
-// a scene's name in a compare's table, marked as a single profile's table marks it when either
-// page or load of it was measured contended
+// marked contended when either page or load of it was
 const sceneCell = ( scene, r ) => `${ scene }${ r.contended ? ' (contended)' : '' }`;
 const contendedNote = ( rows ) => rows.some( ( r ) => r.contended ) ? ' A scene marked (contended) was measured while something else kept the GPU busy (with --contended, or found when the lock came back between scenes): its figures carry that load.' : '';
 
-// page-mode compare and toggle: deltas over the slices or blocks
 export function sliceReport( A, B ) {
 
 	const report = {};
-	// (a scene lost to a hang between its two pages' results has A's only: it is in the hung list)
+	// a scene lost to a hang between its two pages' results has A's only: it is in the hung list
 	for ( const scene of Object.keys( A.scenes ).filter( ( s ) => B.scenes[ s ] ) ) {
 
 		const a = A.scenes[ scene ].slices, b = B.scenes[ scene ].slices;
@@ -296,16 +284,14 @@ export function sliceReport( A, B ) {
 		report[ scene ] = {
 			slices: [ a.length, b.length ], frames: [ A.scenes[ scene ].frames, B.scenes[ scene ].frames ],
 			contended: Boolean( A.scenes[ scene ].contended || B.scenes[ scene ].contended ),
-			// adaptive slices: the slices the scene took and why it stopped
 			...( A.scenes[ scene ].stop ? { stop: A.scenes[ scene ].stop } : {} ),
 			gpu: metric( ( s ) => s.gpu ), gpuInterval: metric( ( s ) => s.gpuInterval ),
 			median: metric( ( s ) => s.interval ), p95: metric( ( s ) => s.p95 ), js: metric( ( s ) => s.js ),
-			// on the display: the share of late frames (intervals longer than the pace) per slice
+			// on the display, per slice
 			...( a.some( ( s ) => s.display ) ? { late: metric( ( s ) => lateShare( s.display ) ), fps: metric( ( s ) => s.display?.rate ) } : {} ),
-			// each page's render scale over its slices (a dynamic scale settles where its GPU time puts it)
+			// a dynamic scale settles where its GPU time puts it, so the pages may differ
 			scale: [ A.scenes[ scene ].renderScale ?? null, B.scenes[ scene ].renderScale ?? null ],
 			over25: [ A.scenes[ scene ].over25Count, B.scenes[ scene ].over25Count ],
-			// pooled over every slice, for the scene's level
 			pooled: { a: { median: A.scenes[ scene ].interval.median, p95: A.scenes[ scene ].interval.p95, gpu: A.scenes[ scene ].gpu.mean }, b: { median: B.scenes[ scene ].interval.median, p95: B.scenes[ scene ].interval.p95, gpu: B.scenes[ scene ].gpu.mean } },
 			groups: Object.fromEntries( [ ...groups ].map( ( g ) => [ g, metric( ( s ) => s.groups[ g ] ?? 0 ) ] ).sort( ( x, y ) => Math.abs( y[ 1 ].delta ) - Math.abs( x[ 1 ].delta ) ) ),
 			switch: [ A.scenes[ scene ].switch, B.scenes[ scene ].switch ],
@@ -334,7 +320,6 @@ export function sliceMarkdown( meta, reports ) {
 
 		lines.push( `## ${ timestamps ? 'With GPU timestamps (GPU time per pass)' : 'Without timestamps (the frame rate a player sees)' }`, '' );
 		const late = Object.values( report ).some( ( r ) => r.late );
-		// each page's render scale over the scene's slices: median (range, changes)
 		const scales = ( r ) => r.scale ? `${ scaleText( r.scale[ 0 ] ) } / ${ scaleText( r.scale[ 1 ] ) }` : '–';
 		if ( timestamps ) lines.push( '| scene | scale A / B | GPU busy | GPU frame interval | frame interval median | p95 | JS tick | largest pass deltas |', '|---|---|---|---|---|---|---|---|' );
 		else lines.push( `| scene | scale A / B | frame interval median | p95 | JS tick |${ late ? ' late frames (share over the pace) | frames over 25 ms A / B | effective fps |' : '' }`, `|---|---|---|---|---|${ late ? '---|---|---|' : '' }` );
@@ -390,7 +375,7 @@ export function mergeModes( off, on ) {
 export function compareReport( runs ) {
 
 	const report = {};
-	// (a scene that hung in one variant's load has no A/B)
+	// a scene that hung in one variant's load has no A/B
 	for ( const scene of Object.keys( runs.A[ 0 ]?.scenes ?? {} ).filter( ( s ) => [ ...runs.A, ...runs.B ].every( ( r ) => r.scenes[ s ] ) ) ) {
 
 		const metric = ( f ) => {
@@ -407,7 +392,6 @@ export function compareReport( runs ) {
 			median: metric( ( r ) => r.interval.median ), p95: metric( ( r ) => r.interval.p95 ), p99: metric( ( r ) => r.interval.p99 ),
 			gpu: metric( ( r ) => r.gpu.median ), js: metric( ( r ) => r.js.median ),
 			groups: Object.fromEntries( [ ...groups ].map( ( g ) => [ g, metric( ( r ) => r.groups[ g ]?.mean ?? 0 ) ] ).sort( ( x, y ) => Math.abs( y[ 1 ].delta ) - Math.abs( x[ 1 ].delta ) ) ),
-			// each load's render scale (a dynamic scale settles where its GPU time puts it)
 			scale: [ runs.A.map( ( r ) => r.scenes[ scene ].renderScale ?? null ), runs.B.map( ( r ) => r.scenes[ scene ].renderScale ?? null ) ],
 		};
 
@@ -434,8 +418,6 @@ export function compareMarkdown( meta, report ) {
 
 }
 
-// after the summary: the lock's releases, a contended stop, a page found paused or pinned (see
-// checkState) and the scenes that hung (see guarded)
 export function hungMarkdown( meta ) {
 
 	const stopped = meta.spoiled ? `\n## Stopped\n\n${ meta.spoiled.message }. Scenes after it were not measured.\n` : '';
@@ -443,7 +425,6 @@ export function hungMarkdown( meta ) {
 
 }
 
-// a run stopped at a scene's idle check (see holdScene), and the lock's releases between scenes
 function stopMarkdown( meta ) {
 
 	const h = meta.holds;
@@ -464,17 +445,16 @@ function hungList( meta ) {
 
 }
 
-// --report on a run that did not finish (crashed, stopped, or handed back at a budget): its
-// scenes.jsonl holds each scene as it finished, meta.json the meta known at its start. The summary
-// is rebuilt with the reports a finished run uses; a scene without both variants (or, with
-// --timestamps both or auto, without the pass it still needed) is listed and left out. Writes
-// summary.md only: no profile.json, so nothing takes it for a finished run.
+// From its scenes.jsonl, which holds each scene as it finished, and meta.json, with the reports a
+// finished run uses; a scene without both variants (or, with --timestamps both or auto, without the
+// pass it still needed) is listed and left out. Writes summary.md only: no profile.json, so nothing
+// takes it for a finished run.
 export async function unfinishedReport( dir ) {
 
 	const read = async ( name ) => existsSync( path.join( dir, name ) ) ? ( await readFile( path.join( dir, name ), 'utf8' ) ).split( '\n' ).filter( Boolean ).map( ( l ) => JSON.parse( l ) ) : null;
 	const lines = await read( 'scenes.jsonl' ) ?? [];
 	const mode = lines[ 0 ]?.mode;
-	// without meta.json (a run from before it, or one that died before the lock): what the lines tell
+	// without meta.json (a run that died before the lock): what the lines tell
 	const meta = existsSync( path.join( dir, 'meta.json' ) ) ? JSON.parse( await readFile( path.join( dir, 'meta.json' ), 'utf8' ) ) : {
 		label: path.basename( path.resolve( dir ) ), url: '?', viewport: { width: '?', height: '?', scale: '?' }, quality: '?', warmup: '?', seconds: '?', orbit: '?',
 		mode: mode === 'toggle' ? 'toggle' : mode === 'compare' ? 'page' : mode === 'reload compare' ? 'reload' : mode,
@@ -482,7 +462,6 @@ export async function unfinishedReport( dir ) {
 		...( mode === 'compare' || mode === 'toggle' || mode === 'reload compare' ? { compare: { A: '?', B: '?', slices: '?', minSlices: '?', slice: '?', settle: '?', toggle: '?', block: '?', blocks: '?', lag: '?' } } : {} ),
 		...( new Set( lines.map( ( l ) => l.scale ?? null ) ).size > 1 || lines[ 0 ]?.scale != null ? { scales: [ ...new Set( lines.map( ( l ) => l.scale ) ) ] } : {} ),
 	};
-	// the load outside the run, as a finished run marks it after each run of scenes
 	const samples = await read( 'load.jsonl' );
 	const rows = [];
 	const mark = ( runs, label ) => { if ( samples ) rows.push( ...markLoads( runs, label, samples, meta.load?.threshold ?? IDLE_THRESHOLD ) ); };
@@ -521,7 +500,6 @@ export async function unfinishedReport( dir ) {
 
 	} else if ( mode === 'reload compare' ) {
 
-		// one entry per repetition, holding every scene (as the run fills them)
 		const runs = { A: [], B: [] };
 		for ( const l of lines ) {
 
@@ -532,14 +510,12 @@ export async function unfinishedReport( dir ) {
 			mark( [ { scenes: { [ l.scene ]: l.result } } ], `variant ${ l.variant }` );
 
 		}
-		// compareReport takes a scene that every load of both variants holds
 		const report = compareReport( runs.A.length && runs.B.length ? runs : { A: [], B: [] } );
 		for ( const scene of new Set( lines.map( ( l ) => l.scene ) ) ) if ( ! report[ scene ] ) missing.push( `${ scene }: not in every load of A and B` );
 		body = compareMarkdown( meta, report );
 
 	} else {
 
-		// a profile: one run per render scale and repetition, each from its timestamps passes
 		const runs = [];
 		const both = meta.timestampMode === 'both' || meta.timestampMode === 'auto';
 		for ( const list of group( lines, ( l ) => `${ l.scale ?? '' } ${ l.run ?? '' }` ).values() ) {

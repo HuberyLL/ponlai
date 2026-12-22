@@ -33,7 +33,6 @@ import { Weather, WIND_LEVELS, PREVAILING_HEADING } from '../../packages/render/
 import { debugFlags } from '../../packages/render/debug/DebugFlags.ts';
 import { ROOT } from '../kit/root.mjs';
 
-// the island's wind look, as the page's shared uniforms take it (shared.ts `createShared`)
 const response = windResponse( ISLAND_LOOK.wind );
 const createWindUniforms = () => windUniforms( response );
 const plantSpeedOf = ( u10 ) => speedOf( response, u10 );
@@ -63,26 +62,20 @@ const run = ( step ) => {
 };
 const coarse = run( 0.05 ), fine = run( 0.01 );
 assert.ok( coarse.uniforms.displacement.value.distanceTo( fine.uniforms.displacement.value ) < 1e-6 );
-// the sea stays within its calm design in the light and gentle winds; the fresh and strong ones
-// build it beyond (Wind.ts `publish`)
 for ( const level of [ 'light', 'gentle' ] ) assert.equal( new Wind( createWindUniforms(), { speed: WIND_LEVELS[ level ].windSpeed } ).uniforms.gale.value, 0, level );
 wind.reset( { time: 12 } );
 assert.ok( wind.uniforms.displacement.value.equals( start ), 'Explicit fixed-time reset must reproduce startup' );
 for ( const invalid of [ NaN, Infinity, - 1 ] ) assert.throws( () => wind.update( invalid ), RangeError );
 for ( const invalid of [ NaN, 0.9 ] ) assert.throws( () => wind.update( 0, 3.8, 40, invalid ), RangeError );
-// Every wind level gives the wind its speed and gust factor, and the parts read them from Wind alone.
 for ( const [ name, level ] of Object.entries( WIND_LEVELS ) ) {
 
 	for ( const key of [ 'windSpeed', 'gustiness' ] ) assert.ok( Number.isFinite( level[ key ] ), `${ name }: ${ key }` );
 	assert.ok( level.gustiness >= 1, `${ name }: a gust factor below 1` );
 
 }
-// fair's load is the wind the plants and the sea were tuned at
 assert.deepEqual( weatherWind( new Weather( 'fair' ).state ), { speed: REFERENCE_SPEED, heading: PREVAILING_HEADING, gustiness: REFERENCE_GUSTINESS } );
-// A plant's own sway rate (Wind.ts `plantRate`, `plantWave`'s): its kind's and up to
-// the look's plantRateSpread of it quicker, in PLANT_RATE_BANDS bands from the kind's own to the spread's
-// top, always whole cycles per CLOCK_PERIOD (the bamboo's culms, the yunpeng and the branches, the
-// sprays: Deform.ts).
+// Up to the look's plantRateSpread quicker than its kind's own rate, in PLANT_RATE_BANDS bands,
+// always whole cycles per CLOCK_PERIOD.
 for ( const rate of [ 0.095, 0.16, 0.21 ] ) {
 
 	const bands = new Set();
@@ -98,9 +91,8 @@ for ( const rate of [ 0.095, 0.16, 0.21 ] ) {
 	assert.ok( bands.has( rate ) && Math.max( ...bands ) >= rate * ( 1 + PLANT_RATE_SPREAD ) - 0.0005, `${ rate }: ${ [ ...bands ] }` );
 
 }
-// The sea's spectrum starts from the reference speed and the prevailing heading, whatever the
-// weather's wind (OceanFFT.setWind then takes the weather's speed and heading for the wind sea),
-// and its swell keeps the prevailing heading.
+// whatever the weather's wind: OceanFFT.setWind takes the weather's speed and heading for the wind
+// sea, and the swell keeps the prevailing heading
 assert.deepEqual( new Wind( createWindUniforms(), { speed: 11, heading: 25 } ).spectrumWind, { windSpeed: REFERENCE_SPEED, windDirection: PREVAILING_HEADING, swellHeading: PREVAILING_HEADING } );
 // The leaves' flutter keeps its rate in any wind: their clock is the same at any speed, while the
 // gusts travel GUST_TRAVEL times the plants' speed and the grass and the plants sway on the plants'
@@ -112,16 +104,13 @@ for ( const t of [ 0, 12, 37.25, 86400 * 3 + 0.5 ] ) {
 	assert.equal( calm.uniforms.gustTime.value, gale.uniforms.gustTime.value );
 	near( gale.uniforms.gustTime.value, t * GUST_EVOLUTION % GUST_TIME_PERIOD, 1e-9 );
 	near( gale.uniforms.gustScroll.value, GUST_TRAVEL * t * plantSpeedOf( 11 ) % GUST_TILE, 1e-6 );
-	// the plants' phase clock is their travel (their speed, U10 mapped): the grass's and the
-	// plants' swing quickens with the wind
 	near( gale.uniforms.plantClock.value, t * plantSpeedOf( 11 ) % CLOCK_PERIOD, 1e-6 );
 	near( calm.uniforms.plantClock.value, t * plantSpeedOf( 1 ) % CLOCK_PERIOD, 1e-6 );
 
 }
-// the gusts' time wraps where the clock does: GUST_EVOLUTION cells a second over CLOCK_PERIOD
 near( GUST_TIME_PERIOD, GUST_EVOLUTION * CLOCK_PERIOD, 1e-12 );
-// The vegetation's clocks and the gusts' scroll and time: frozen while paused, the same after a seek as after
-// running there at a constant speed, wrapped within their periods and tiles.
+// Frozen while paused, the same after a seek as after running there at a constant speed, wrapped
+// within their periods and tiles.
 const veg = ( w ) => [ w.uniforms.clock.value, w.uniforms.gustScroll.value, w.uniforms.gustTime.value, w.uniforms.plantClock.value ];
 const ran = new Wind( createWindUniforms(), { speed: 11, time: 30 } );
 const frozen = veg( ran );
@@ -131,7 +120,6 @@ for ( let i = 0; i < 600; i ++ ) ran.update( 1 / 60, 11 );
 const sought = new Wind( createWindUniforms(), { speed: 11, time: 40 } );
 veg( ran ).forEach( ( v, i ) => near( v, veg( sought )[ i ], 1e-6 ) );
 assert.equal( sought.uniforms.breeze.value, 11 / 3.8 );
-// the plants' speed: the levels' points, a line between them and past the last one
 for ( const [ u, p ] of [ [ 0, 0 ], [ 1.5, 4 ], [ 3.8, 9.5 ], [ 7, 13 ], [ 11, 17 ], [ 5.4, 11.25 ], [ 15, 21 ] ] ) near( plantSpeedOf( u ), p, 1e-9 );
 assert.equal( sought.uniforms.plantSpeed.value, plantSpeedOf( 11 ) );
 const long = new Wind( createWindUniforms(), { speed: 11, time: 86400 * 3 + 0.5 } );
@@ -139,8 +127,6 @@ const [ clock, gustTravel, gustTime, plantClock ] = veg( long );
 assert.ok( plantClock >= 0 && plantClock < CLOCK_PERIOD );
 assert.ok( clock >= 0 && clock < CLOCK_PERIOD );
 assert.ok( gustTravel >= 0 && gustTravel < GUST_TILE && gustTime >= 0 && gustTime < GUST_TIME_PERIOD );
-// The previous frame's wind (for motion vectors) is what the last update published, and equals
-// the current one after a reset and on a paused frame.
 const prev = ( w ) => { const p = w.uniforms.previous; return [ p.clock.value, p.gustScroll.value, p.gustTime.value, p.plantClock.value, p.breeze.value, p.plantSpeed.value ]; };
 const cur = ( w ) => [ ...veg( w ), w.uniforms.breeze.value, w.uniforms.plantSpeed.value ];
 const step = new Wind( createWindUniforms(), { speed: 6, time: 12 } );
@@ -153,9 +139,8 @@ step.update( 0, 7 );
 assert.deepEqual( prev( step ), cur( step ), 'A paused frame has no motion' );
 // Motion vectors read the previous frame's wind (`previous`): every value the sway reads, as the
 // last RENDERED frame drew it. main.ts updates the wind once per tick and every tick renders, so
-// before each update the current state is the frame just drawn. Steps of dt and then 2 dt, a
-// change of speed and heading, and paused frames.
-// (`response` is no uniform: the look's numbers, one object both states share)
+// before each update the current state is the frame just drawn. `response` is no uniform: the
+// look's numbers, one object both states share.
 const state = ( w ) => Object.fromEntries( Object.entries( w ).filter( ( [ k ] ) => k !== 'response' ).map( ( [ k, u ] ) => [ k, typeof u.value === 'number' ? u.value : u.value.toArray() ] ) );
 const vegetationKeys = Object.keys( createWindUniforms().previous );
 assert.equal( wind.uniforms.previous.response, wind.uniforms.response, 'both states carry the wind\'s one response' );
@@ -193,12 +178,12 @@ assert.ok( frames.time > 40.4, 'the scene clock runs under windFreeze' );
 delete debugFlags.windFreeze;
 frames.update( 1 / 60, 8, 25 );
 assert.notDeepEqual( current( frames ), held );
-// The wrapped clocks may differ by a wrap between previous and current: every shader reads them
-// only through functions periodic in their wraps. Sources: every read of a wind state's `clock`
-// or `plantClock` (the plants' phase clock, which wraps there too) is the time of `wave` (sin of fract( time x rate ), which refuses any rate without whole cycles
-// per CLOCK_PERIOD when the shader is built, so a rate passed by name is checked too) or, in Wind.ts, of `plantWave` (the plants'
-// sway on `plantClock`, at rates rounded to whole cycles per CLOCK_PERIOD) and `flutterWave` (the leaves', on `clock`, whole cycles per CLOCK_PERIOD), and the gusts' scroll and time are read only in Wind.ts, by
-// gustAt (windField and the sea's gusts), windBefore (the falling leaves' back-dated steps) and evolutionTime (the fog's banks, whose field repeats where it wraps): the noise repeats over GUST_TILE and GUST_TIME_PERIOD, where they wrap.
+// The wrapped clocks may differ by a wrap between previous and current: every shader must read them
+// only through functions periodic in their wraps. A wind state's `clock` or `plantClock` may only
+// be the time of `wave` (which refuses any rate without whole cycles per CLOCK_PERIOD when the
+// shader is built, so a rate passed by name is checked too) or, in Wind.ts, of `plantWave` and
+// `flutterWave`, at such rates; the gusts' scroll and time are read only in Wind.ts, whose noise
+// repeats over GUST_TILE and GUST_TIME_PERIOD, where they wrap.
 const root = ROOT;
 const sources = [];
 const walk = ( dir ) => { for ( const e of readdirSync( dir, { withFileTypes: true } ) ) { const f = path.join( dir, e.name ); if ( e.isDirectory() ) walk( f ); else if ( f.endsWith( '.ts' ) ) sources.push( [ path.relative( root, f ), readFileSync( f, 'utf8' ) ] ); } };
@@ -219,7 +204,7 @@ for ( const [ file, text ] of sources ) {
 	assert.ok( ! /gustScroll|gustTime/.test( text ), `${ file }: a wind scroll read outside Wind.ts` );
 
 }
-// (the grass's blades read them today: the scan must find them)
+// the grass's blades read them, so the scan must find some
 assert.ok( reads >= 1, `found ${ reads } wind clock reads` );
 assert.throws( () => plantWave( createWindUniforms(), 0.0951, null, null ), RangeError, 'plantWave takes whole cycles per clock period' );
 assert.throws( () => flutterWave( createWindUniforms(), 2.6001, null ), RangeError, 'flutterWave takes whole cycles per clock period' );

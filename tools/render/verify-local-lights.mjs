@@ -5,8 +5,8 @@
 // index, deterministic), every slice's range in it, and a replica of the kernel's boxes and the
 // fragments' lookup in doubles. Every fragment on screen must find in its cluster every source
 // whose range holds it, and a crowded cluster lists every source that touches it, in the sorted
-// order (no cap of its own: the shared list's use is read on the page, `info()`). Run it after
-// a change to the clusters, the kernel or the lookup; it is part of `npm run check`.
+// order. The shared list's use is read on the page (`info()`), not here. Run it after a change to
+// the clusters, the kernel or the lookup; it is part of `npm run check`.
 //
 // Usage:
 //   node tools/render/verify-local-lights.mjs [seed]
@@ -31,7 +31,7 @@ import { GRID, slicesFor, sliceStart, sliceAt, sortInView } from '../../packages
 
 const seed = Number( process.argv[ 2 ] ?? 1 );
 
-// a seeded stream (mulberry32)
+// mulberry32
 function stream( s ) {
 
 	return () => {
@@ -46,7 +46,7 @@ function stream( s ) {
 }
 
 // the main camera's projection (27 degrees, 16:9), its elements as the pass reads them; an
-// off-centre one too (a sub-pixel jitter's P20, P21), which the maths must take whatever it is
+// off-centre one too (a sub-pixel jitter's P20, P21)
 function lens( dx = 0, dy = 0 ) {
 
 	const f = 1 / Math.tan( 27 / 2 * Math.PI / 180 );
@@ -60,8 +60,7 @@ const NEAR = 1;
 // a view-space point through NDC ( nx, ny ) at depth d
 const at = ( e, nx, ny, d ) => [ d * ( nx + e[ 8 ] ) / e[ 0 ], d * ( ny + e[ 9 ] ) / e[ 5 ], - d ];
 
-// the kernel: cluster c's box in view space and its list (every source of its slice's range that
-// touches it, in the range's order)
+// every source of the slice's range that touches the box, in the range's order
 function cluster( c, view, e, { order, ranges, slices } ) {
 
 	const cx = c % GRID.x, cy = Math.floor( c / GRID.x ) % GRID.y, cz = Math.floor( c / ( GRID.x * GRID.y ) );
@@ -97,7 +96,7 @@ function cluster( c, view, e, { order, ranges, slices } ) {
 
 }
 
-// the fragment's lookup: its cluster, or -1 past the last slice
+// the fragment's cluster, or -1 past the last slice
 function lookup( p, e, slices ) {
 
 	const depth = - p[ 2 ];
@@ -158,7 +157,6 @@ check( 'sort: depth, then index, deterministic', () => {
 	const random = stream( seed );
 	const e = lens();
 	const view = scatter( random, e, 300, 120 );
-	// ties: every fifth source at the depth of the one before
 	for ( let i = 5; i < 300; i += 5 ) view[ i * 4 + 2 ] = view[ ( i - 1 ) * 4 + 2 ];
 	const a = sortInView( view, 300, e, NEAR ), b = sortInView( view, 300, e, NEAR );
 	assert( a.order.join() === b.order.join() && a.ranges.join() === b.ranges.join(), 'two sorts differ' );
@@ -182,8 +180,8 @@ check( 'cull: the spheres that meet the widened view, past the near plane', () =
 		const kept = new Set( order );
 		for ( let i = 0; i < 2000; i ++ ) {
 
-			// sample the sphere: a point of it inside the widened view past near keeps it; a kept one
-			// with no such point is only a sphere that grazes a plane's outside near an edge (allowed)
+			// sample the sphere: a point of it inside the widened view past near keeps it; a kept
+			// one with no such point only grazes a plane's outside near an edge (allowed)
 			const r = view[ i * 4 + 3 ];
 			let inside = false;
 			for ( let t = 0; t < 400 && ! inside; t ++ ) {
@@ -241,7 +239,7 @@ check( 'lookup: a fragment finds every source whose range holds it on screen', (
 		let fragments = 0, lit = 0;
 		for ( let t = 0; t < 60000; t ++ ) {
 
-			// a fragment near a random source (most fragments far from any are lit by none)
+			// most fragments far from any source are lit by none
 			const j = Math.floor( random() * n );
 			const p = [ 0, 1, 2 ].map( ( a ) => view[ j * 4 + a ] + ( random() * 2 - 1 ) * view[ j * 4 + 3 ] );
 			const d = - p[ 2 ];
@@ -255,7 +253,7 @@ check( 'lookup: a fragment finds every source whose range holds it on screen', (
 			const listed = new Set( own.list );
 			for ( let i = 0; i < n; i ++ ) {
 
-				// strictly within the range (the window is 0 at its edge)
+				// the window is 0 at the range's edge
 				const r = view[ i * 4 + 3 ];
 				const d2 = ( p[ 0 ] - view[ i * 4 ] ) ** 2 + ( p[ 1 ] - view[ i * 4 + 1 ] ) ** 2 + ( p[ 2 ] - view[ i * 4 + 2 ] ) ** 2;
 				if ( d2 >= ( r * 0.999 ) ** 2 ) continue;
@@ -276,8 +274,7 @@ check( 'lookup: a fragment finds every source whose range holds it on screen', (
 check( 'crowd: a crowded cluster lists every source that touches it, in order', () => {
 
 	const e = lens();
-	// 80 sources stacked along the axis at 20-27.9 m, all reaching the centre's clusters there (more
-	// than the 32 a cluster once held, past which the farthest were dropped)
+	// 80 sources stacked along the axis at 20-27.9 m, all reaching the centre's clusters there
 	const n = 80;
 	const view = new Float64Array( n * 4 );
 	for ( let i = 0; i < n; i ++ ) view.set( [ 0, 0, - ( 20 + ( ( i * 7 ) % n ) * 0.1 ), 10 ], i * 4 );

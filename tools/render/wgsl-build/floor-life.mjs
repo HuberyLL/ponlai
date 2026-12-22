@@ -76,7 +76,6 @@ export default async function ( { renderer } ) {
 
 		}
 		const material = floorMaterial( K, near, extent, shared, waveMaps, swell );
-		// the page's instanced draw (FloorLife.ts `meshOf`), over one instance of zeros
 		const geometry = new THREE.InstancedBufferGeometry();
 		geometry.index = near.index;
 		for ( const a of [ 'position', 'normal', 'aData', 'aSide', 'aLight' ] ) if ( near.hasAttribute( a ) ) geometry.setAttribute( a, near.getAttribute( a ) );

@@ -1,10 +1,11 @@
 // tools/render/wgsl-build.mjs's entry for the plants that bend from their root in the one wind
-// (packages/render/vegetation/Deform.ts): the bamboo's culms and leaves (packages/island/world/BambooMaterials.ts) and
-// the yunpeng (packages/island/world/Yunpeng.ts). The bamboo is built as the page builds it, its prototypes
-// drawn as instances (packages/render/vegetation/PlantInstances.ts), over one culm (the
-// shaders do not depend on the sites), its leaves on a stand-in atlas (the painter draws on
-// canvases, which node lacks): one draw per material, the culms' whole draws, their fading draws
-// and the leaves; the yunpeng is built the same way over one clump, its whole and fading draws.
+// (packages/render/vegetation/Deform.ts): the bamboo's culms and leaves
+// (packages/island/world/BambooMaterials.ts) and the yunpeng (packages/island/world/Yunpeng.ts),
+// built as the page builds them, their prototypes drawn as instances
+// (packages/render/vegetation/PlantInstances.ts), over one culm and one clump (the shaders do not
+// depend on the sites). The leaves are on a stand-in atlas (the painter draws on canvases, which
+// node lacks). One draw per material: the culms' whole draws, their fading draws and the leaves;
+// the yunpeng's whole and fading draws.
 
 import * as THREE from 'three/webgpu';
 import { Bamboo } from '../../../packages/island/world/Bamboo.ts';
