@@ -68,7 +68,7 @@ anti-aliasing mode reads `post/Antialiasing.ts`'s exports, never the quality tie
   outside the graph and a history copied outside it (`docs/reference/three-behaviour.md`, Frame
   work on the graph).
 - Code adapted from another project opens with a `/*! ... */` notice carrying its SPDX tags
-  (`AGENTS.md`, Rules for every change).
+  (`AGENTS.md`, Rules).
 
 ## WGSL build
 
@@ -126,9 +126,8 @@ node tools/render/wgsl-build.mjs <entry> [--out <dir>] [--q "<query>"] [--featur
 ## Record
 
 - A new behaviour of three.js or WebGPU: add an entry in `docs/reference/three-behaviour.md`
-  (behaviour, what the code does, where, its check, **r187** when it is three.js's own). Add a line
-  naming its section in `AGENTS.md`, Shaders and GPU work, or in `packages/render/AGENTS.md` when it
-  applies to the render pipeline alone. The mistake it came from goes in the commit message. A
-  finding that adds to an existing entry goes into that entry, under its existing line.
+  (behaviour, what the code does, where, its check, **r187** when it is three.js's own). The mistake
+  it came from goes in the commit message. A finding that adds to an existing entry goes into that
+  entry, under its existing line.
 - A rule that can be checked: a lint rule in `tools/repo/lint/` or a `verify-*` tool, in the same
-  change (`AGENTS.md`, Adding a rule).
+  change (`docs/bindings/writing-tools-and-checks.md`, Checks).

@@ -23,7 +23,8 @@ Contents:
   the look is made; Lighting; Shadows and fill light; The exposure; Post-processing), and one page
   per subject beside it: `island.md`, `sea-and-sky.md`, `night.md`, `life-and-islanders.md`.
 - Kept weathers: clear and fair. The others are parked (`packages/render/sky/Weather.ts`
-  `PARKED_WEATHER`) and need no support (`AGENTS.md`, Rules for every change).
+  `PARKED_WEATHER`) and need no support (`docs/reference/tools.md`, Parked weathers and quality
+  tiers).
 - Main view and conditions: the island view on the clear day at noon, on the ultra quality tier at
   native 4K output. The test scenes (`scenes.html`) render with the render pipeline's neutral look
   instead, which holds no style: every gain is 1 and every offset 0

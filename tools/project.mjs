@@ -7,8 +7,7 @@
 // options are listed, the module that adds the pipeline tracer to a page's eval, what the disk
 // clean ages out and the servers serve.mjs starts. A kit tool imports this file and nothing else
 // outside tools/kit/; the kit's Python tools read it through tools/kit/project.py
-// (tools/repo/verify-kit.mjs checks that, and that no page global, output folder or the project's
-// name is written in the kit). Paths are written from the repository's root. Another project may
+// and no page global, output folder or the project's name is written in the kit. Paths are written from the repository's root. Another project may
 // set `tables` (or one of its two) and `pipelines` to null: a tool that needs one then fails saying
 // the project has none. `sceneOptions` null makes the captures load a page per distinct query
 // (tools/kit/parity/adhoc.mjs).

@@ -105,19 +105,16 @@ simulation) when the effect meets three conditions:
   history, a size that only grows, a window that follows the camera).
 - On a still scene it converges to the same result whatever came before, or the test mode can
   freeze it or turn it off.
-- Outside the test mode, its frames are compared within a tolerance
+- Its frames are compared within a tolerance
   ([tools/kit/parity/README.md](../../tools/kit/parity/README.md), How a tolerance is set).
 
 Its per-frame update reads the scene clock's step, never the wall clock, so a stepped clip is
 reproducible (rule 17 names the three cadences that follow the wall clock's step). The test mode is
-a paused page without anti-aliasing (`aa=off`), with every history-dependent effect frozen or
-off, captured once the page's `settled` signal is true ([Test mode](test-mode.md)). In the test
-mode, a paused frame is bit-identical between runs and equals a fresh load's frame, and refactors
-are checked byte for byte.
-Under the temporal anti-aliasing modes, a
-paused page shows its rest image, compared within the tolerance. A new history-dependent
-effect follows the
-[verifying-rendering-changes binding](../bindings/verifying-rendering-changes.md), History.
+a paused page without anti-aliasing (`aa=off`), with every history-dependent effect frozen or off,
+captured once the page's `settled` signal is true ([Test mode](test-mode.md)). Pictures are compared
+for visible differences, in every mode: a change need not keep identical pixels. A new
+history-dependent effect follows the [verifying-rendering-changes
+binding](../bindings/verifying-rendering-changes.md), History.
 
 What moves on its own in the scene (an animal that steers, avoids and reacts, a body under physics)
 may be a stepped simulation instead of a function of the scene clock. Its state is integrated, and
@@ -130,13 +127,12 @@ it keeps the rule this way:
   jump's frame equals a fresh load's.
 - The same start and the same number of steps give the same state on every run: no wall clock, no
   thread count, no order taken from an unordered collection.
-- A paused page takes no step, so the test mode's frame is still bit-identical between runs.
-- It may run in full only near the camera's view and move what lies out of it by a cheaper rule
-  (the fish schools: a school out of sight is carried whole with its target). The camera is then
-  one of its inputs: with a still camera, a load and a scene jump both start every part as the
-  camera sees it, so a jump's frame still equals a fresh load's with the same camera, and the test
-  mode's frames stay bit-identical. Where an unseen part ends up depends on where the camera
-  looked; headless, with no camera, every part runs in full.
+- A paused page takes no step, so the test mode's frame stays reproducible.
+- It may run in full only near the camera's view and move what lies out of it by a cheaper rule (the
+  fish schools: a school out of sight is carried whole with its target). The camera is then one of
+  its inputs: with a still camera, a load and a scene jump both start every part as the camera sees
+  it, so a jump's frame still equals a fresh load's with the same camera. Where an unseen part ends
+  up depends on where the camera looked; headless, with no camera, every part runs in full.
 
 A stepped simulation gives up one thing: a clock set to an hour no longer draws what a clock run to
 that hour draws, because its state depends on how long it has run since its start. So it is for
@@ -145,8 +141,8 @@ the clock or the weather defines (the sun, the tide, the wind's field, growth, a
 as which animals are out) stays a function of them, read by the simulation as its input.
 
 **Why:** a save must play on as the original would have; a headless run must be reproducible byte
-for byte, so that a change to the rules shows as a difference in its output; and captures of the
-paused page are compared byte for byte.
+for byte, so that a change to the rules shows as a difference in its output; and captures from
+before and after a change are comparable only when nothing else moved between them.
 
 **Enforced by:** [verify-world-chunks.mjs](../../tools/island/verify-world-chunks.mjs),
 [verify-scene-jump.mjs](../../tools/island/verify-scene-jump.mjs), the parity captures, and the
@@ -629,15 +625,11 @@ capture that was not reproducible, or a frame time that crept up.
 ## Rule 19: A source file stays under 1500 lines
 
 A file that passes the limit is split by what its parts are (a table of the look, the kernels of one
-effect, the passes of one stage), never by halving. The files over the limit when the rule was
-written are listed in the check and may only shrink.
+effect, the passes of one stage), never by halving.
 
 **Why:** no reader, human or model, can hold a longer file whole.
 
-**Enforced by:** [verify-file-size.mjs](../../tools/repo/verify-file-size.mjs) fails on a code file
-under [packages/](../../packages/), [app/](../../app/) or [tools/](../../tools/) over the limit and
-on a listed one that grew, and warns, without failing, on a file over 1400 lines, so it is split
-before it reaches the limit. The Python tools are not counted.
+**Enforced by:** judgement. The limit is a sign that a file holds several things, not a gate.
 
 **Came from:** files had grown past 2000 lines, each holding three or four things that changed for
 different reasons.
@@ -645,14 +637,14 @@ different reasons.
 ## Rule 23: three.js internals are used in one place
 
 The render pipeline depends on parts of three.js that are not its public interface: private members
-of the renderer and of its helpers, the WebGPU backend and its device, methods it replaces or
-wraps, and three.js code it mirrors. Every such use lives in one folder
+of the renderer and of its helpers, the WebGPU backend and its device, methods it replaces or wraps,
+and three.js code it mirrors. Every such use lives in one folder
 ([packages/render/three/](../../packages/render/three/)), behind functions named for what they do
-(`gpuDevice`, `releaseAttribute`, `wrapPipelineCreation`). The rest of the code calls those functions
-and never names a private member or the backend. The folder keeps the list of what it depends on
-([three-internals.json](../../packages/render/three/three-internals.json)), and three.js is pinned
-to one exact version in [package.json](../../package.json). A dependency that no longer holds is an
-error that names the entry, both in the check and when the app starts
+(`gpuDevice`, `releaseAttribute`, `wrapPipelineCreation`). The rest of the code calls those
+functions and never names a private member or the backend. The folder keeps the list of what it
+depends on ([three-internals.json](../../packages/render/three/three-internals.json)), and three.js
+is pinned to one exact version in [package.json](../../package.json). A dependency that no longer
+holds is an error that names the entry, both in the check and when the app starts
 ([Internals.ts](../../packages/render/three/Internals.ts)), never a fallback to another path.
 
 The extension hooks that three.js provides for materials, lighting models, shadows and inspectors

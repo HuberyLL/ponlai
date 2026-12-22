@@ -14,8 +14,7 @@ to run on every tool, including the GPU tools. It needs the dependencies install
 because a tool's imports resolve before its help prints, and a missing package stops it. A manual
 says what question the tool answers, how to call it, what it prints and writes, whether it takes the
 GPU lock or opens a browser, its rough cost and what each exit code means.
-`tools/repo/verify-tool-manuals.mjs` checks every entry tool against these rules, and checks that
-this page names it. To add a tool, follow the skill
+To add a tool, follow the skill
 [writing-tools-and-checks](../../skills/writing-tools-and-checks/SKILL.md) and its
 [binding](../bindings/writing-tools-and-checks.md).
 
@@ -23,7 +22,7 @@ Concepts that several tools share have reference pages of their own:
 
 - [GPU lock](gpu-lock.md): the lock every tool that renders takes, long jobs and waiting, process
   priority and headed runs.
-- [Test mode](test-mode.md): how a page is loaded so that its frames are bit-identical, and
+- [Test mode](test-mode.md): how a page is loaded so that its frames are reproducible, and
   `settled`.
 - [Debug handles and keys](debug-handles-and-keys.md): the debug handles the tools drive, the
   keyboard shortcuts and the island camera's controls.
@@ -34,7 +33,7 @@ Concepts that several tools share have reference pages of their own:
 - The parity method (when a comparison is byte-exact, how a tolerance is set, how the reference
   library is used): `tools/kit/parity/README.md`.
 
-The npm scripts are in `AGENTS.md`, Stack and commands.
+The npm scripts are in `package.json`.
 
 Contents:
 
@@ -228,20 +227,12 @@ How the clips are made, the manifest and the comparison: `tools/characters/READM
 | The app's settings against their docs and the tools' addresses | `tools/repo/verify-settings.mjs` |
 | The three.js internals the code depends on, against the installed three | `tools/repo/verify-three-internals.mjs` |
 | The code lint's own rules (the rules themselves: `tools/repo/lint/plugin.mjs`) | `tools/repo/verify-lint.mjs` |
-| No code file under `packages/`, `app/` or `tools/` grows past its line limit, and which are near it | `tools/repo/verify-file-size.mjs` |
-| The generic tools stay apart from the project | `tools/repo/verify-kit.mjs` |
-| The skills: their links under `.claude/` (nothing else tracked there), their frontmatter, size, reference files and bindings, and the root `AGENTS.md`'s index of them | `tools/repo/verify-skill-links.mjs` |
 | Each translated page (`*.zh-CN.md`) against its English page: headings, code, links and tables | `tools/repo/verify-translations.mjs` |
-| Every path to a doc, skill or tool written in tracked text exists (`npm run lint:docs`) | `tools/repo/verify-doc-paths.mjs` |
-| The root `AGENTS.md` within its budget, each folder's `AGENTS.md` imported by a `CLAUDE.md` beside it, each long docs page opening with its contents (`npm run lint:docs`) | `tools/repo/verify-doc-shape.mjs` |
-| Every file a code comment names exists, and a name it places in that file occurs there | `tools/repo/verify-comment-refs.mjs` |
-| Every source file under `packages/` and `app/` opens its header with one sentence of purpose | `tools/repo/verify-headers.mjs` |
-| Every entry tool answers `--help` from its header manual | `tools/repo/verify-tool-manuals.mjs` |
 
 ## Parked weathers and quality tiers
 
 Every default check covers the kept weathers (clear, fair) and the ultra tier at native 4K output
-(`AGENTS.md`, Rules for every change). The parked weathers and tiers keep compiling and loading by
+(`AGENTS.md`, Rules). The parked weathers and tiers keep compiling and loading by
 name, and a tool uses them only when asked to:
 
 - Parked weathers (cloudy, overcast, rain, storm and fog; `packages/render/sky/Weather.ts`

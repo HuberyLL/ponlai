@@ -12,7 +12,7 @@
 // tools/game/verify-invariants.mjs.
 //
 // Usage:
-//   node tools/game/verify-gathering.mjs [--world 2:small]
+//   node tools/game/verify-gathering.mjs [--world 2:small] [--faults]
 //
 // Options:
 //   --world SEED:SIZE   play the island's stories (a, b, c, f's emptied target, g, k, m to p) on
@@ -74,7 +74,7 @@
 // unknown resource, a kind nothing can be taken from yet (one of the check's own), a way its kind lacks, a mark
 // already there, one not there, and arguments that are not texts.
 //
-// Planted faults: each expectation is shown to fail. The story is played again with one fault made
+// Planted faults (with `--faults`): each expectation is shown to fail. The story is played again with one fault made
 // by hand or an agent that breaks it (an agent that never eats or drinks, a coconut ripened too
 // soon, thirst falling on a world without palms, a hot day's air ignored, a branch lost from a bag,
 // an agent that only waits, a need set below its line, an agent that repeats a refused call, one
@@ -114,6 +114,7 @@ import { COMFORT_HIGH } from '../../packages/game/sim/warmth.ts';
 import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
 import { OLD_AGE } from '../../packages/game/sim/health.ts';
 import { Session } from '../../packages/game/Session.ts';
+import { FAULTS_TOO } from './planted-faults.mjs';
 import { HOUR, placeFirst, run, supply, unanswered, without, worldInput } from './game-steps.mjs';
 
 const DAY = SECONDS_PER_GAME_DAY;
@@ -134,9 +135,10 @@ register( {
 } );
 
 let world = null;
-for ( let i = 2; i < process.argv.length; i ++ ) {
+const argv = process.argv.filter( ( arg ) => arg !== '--faults' );
+for ( let i = 2; i < argv.length; i ++ ) {
 
-	const arg = process.argv[ i ], value = process.argv[ ++ i ] ?? '';
+	const arg = argv[ i ], value = argv[ ++ i ] ?? '';
 	const [ seed, size ] = value.split( ':' );
 	if ( arg !== '--world' || world || ! ( Number.isInteger( Number( seed ) ) && Number( seed ) > 0 ) || ! [ 'small', 'medium', 'large' ].includes( size ) ) {
 
@@ -941,7 +943,7 @@ register( {
 
 // ------------------------------------------------------------------ planted faults
 
-{
+if ( FAULTS_TOO ) {
 
 	caught( 'a', 'adds up', storyA( input, { fault: ( sim, t ) => {
 

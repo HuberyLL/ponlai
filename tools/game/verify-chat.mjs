@@ -9,10 +9,11 @@
 // is part of `npm run check`.
 //
 // Usage:
-//   node tools/game/verify-chat.mjs [--only part]
+//   node tools/game/verify-chat.mjs [--only part] [--faults]
 //
 // Options:
-//   --only PART   only the part named (a name below) and its planted faults
+//   --only PART   only the part named (a name below)
+//   --faults      its planted faults too: they prove the check, slowly (planted-faults.mjs)
 //
 // The parts, each a set of promises:
 // - speaking: an islander's words are heard by the others awake within EARSHOT, none while it is

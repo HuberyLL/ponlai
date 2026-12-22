@@ -31,7 +31,8 @@ What to run after each kind of change, beyond the skill's comparison:
 | Change | Run |
 | --- | --- |
 | Every commit | `npm run check`: types, the code lint and every check that needs no GPU (the list is in `tools/check.mjs`'s header). It renders nothing, so it can run while another session holds the GPU. |
-| Before a merge, or after a change to the world's generator | `npm run check -- --full`: adds the production build, `tools/island/verify-world-chunks.mjs`, `tools/island/verify-chunk-derived.mjs`, `tools/island/verify-plants-off.mjs` and `tools/island/verify-sea-life.mjs` (minutes). After a generator change, run the world checks before any capture. |
+| Before a merge | `npm run check -- --full`: adds the docs' lint and the builds. |
+| The world's generator, before any capture | `tools/island/verify-world-chunks.mjs` (GitHub runs it with the other slow checks after the push). |
 | The render pipeline's own code: the lighting, the sky, the day cycle, the exposure and display chain, the frame's passes, the shadows, the ambient light, the vegetation's registry, material and shadows | The test scenes first (Views), then the island's views. This does not cover the island's generator, materials or plant kinds, or the game, which the test scenes do not show. |
 | A shader, a pass or a material's node graph | `node tools/render/wgsl-build.mjs <entry> --out <dir>` in each side's checkout, and a diff of the two folders. It needs no GPU (its header lists the entries). The rules for writing them: `writing-tsl-and-passes` and its binding. |
 | A new scene state, a scene event, a history | `tools/island/verify-scene-jump.mjs` (History). |
@@ -53,9 +54,9 @@ Split draws) and changing the order in which materials are first built (Build or
   option (`docs/reference/url-options.md`, Every option; for example `vegPrepass=0`), and check that
   the view changes.
 - The test scenes (`scenes.html`) are `ball` (an 18 % grey card, with rows of balls that vary albedo
-  and roughness), `empty` (level ground under the sky), `plants` (a patch of the default plant kind),
-  `instances` (plants drawn as instances and culled on the GPU, each at a size a handle sets) and
-  `sea` (two balls in the open sea). They load in seconds and draw with the render pipeline's
+  and roughness), `empty` (level ground under the sky), `plants` (a patch of the default plant
+  kind), `instances` (plants drawn as instances and culled on the GPU, each at a size a handle sets)
+  and `sea` (two balls in the open sea). They load in seconds and draw with the render pipeline's
   neutral look. They show no shore, terrain, island plants or game, so go on to the island's views
   whatever they show.
 - The sea scene's reflected objects stand within a few tens of metres, so a change to the water's
@@ -92,10 +93,9 @@ Split draws) and changing the order in which materials are first built (Build or
 
 ## Compare
 
-- The island's views: `capture-set.mjs --check` runs `uv run tools/kit/diff-set.py`. Under `aa=off`
-  (the test mode) it passes `--max-px1 0`. On sets captured with `--repeat` it passes
-  `--aa-floor` (each view against its own A/A pair), and for `taa`, `fsr3` and `gt` it passes
-  `--temporal`. Its table, crops and PASS or FAIL land in the test folder.
+- The island's views: `capture-set.mjs --check` runs `uv run tools/kit/diff-set.py --temporal`,
+  which passes when no difference is visible; `--diff "--max-px1 0"` asks for identical pixels. Its
+  table, crops and PASS or FAIL land in the test folder.
 - The temporal tolerance, its thresholds and their calibration are in
   `tools/kit/tolerance.py`. Which frames in this render pipeline are deterministic and which are
   not: `tools/kit/parity/README.md`.
@@ -124,7 +124,7 @@ Split draws) and changing the order in which materials are first built (Build or
 
 A history-dependent effect is, for example, a temporal resolve, exposure adaptation, lighting or fog
 accumulated over frames, vegetation that responds to what passes through it, or a physics
-simulation stepped per frame. Such an effect keeps the test mode's byte comparisons valid this way:
+simulation stepped per frame. Such an effect keeps the test mode's captures comparable this way:
 
 1. Register how to clear its history with `packages/render/post/SceneHistory.ts`, next to the code
    that creates the effect: `onJump` for a scene jump, `onCut` for a cut of the temporal modes'
@@ -148,6 +148,6 @@ registry (`testMode` in `packages/render/Extensions.ts`).
 ## Checks
 
 - Run `npm run check` before every commit, and `npm run lint:docs` when Markdown changed.
-- The rule for every visual change is in `AGENTS.md`, Rules for every change: compare against
+- The rule for every visual change is in `AGENTS.md`, How a change is made: compare against
   captures from before the change, crops included, and report the measured differences in the
   commit body as relative numbers.

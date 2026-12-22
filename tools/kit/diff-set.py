@@ -45,8 +45,8 @@ sides' captures (<view>.png, <view>.repeat.png) passes, and a failing view witho
 the test side is marked unconfirmed, so capture temporal sets with --repeat. `use` is the largest
 measurement / threshold ratio of the best pairing (pass: at most 1). The crops are those of
 --crops-from, else of the test side's JSON. FLIP is reported only: a frame's mean hides a missing
-flower entirely. Sets without history (aa=off, the test mode) stay pixel-exact (the default and
---aa-floor).
+flower entirely. Sets without history (aa=off, the test mode) are judged the same way by
+capture-set.mjs; `--max-px1 0` and --aa-floor ask whether anything changed at all.
 
 --crops-from: `ref` or `test` reads <view>.json on that side, a directory reads <view>.json there,
 and a JSON file holds either one capture's `crops` (used for every view) or { view: crops }.

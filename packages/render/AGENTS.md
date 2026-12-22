@@ -3,7 +3,7 @@
 `packages/render/` is the render pipeline, built without the island: lighting, sky, sea, weather,
 the parts every plant kind shares, the frame's passes and frame graph, the look's readers, and the
 uses of three.js internals. These rules apply to this folder alone. The root `AGENTS.md` holds the
-rules every change follows; its section Shaders and GPU work holds the GPU rules this folder shares
+rules every change follows, `docs/reference/three-behaviour.md` the GPU behaviour this folder shares
 with the island.
 
 ## Shaders and passes

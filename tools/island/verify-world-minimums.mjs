@@ -8,7 +8,7 @@
 // grove on every land) by a wider placement where its first leaves too few; this check counts what
 // it placed, and measures the beach (Terrain.ts BEACH, `beachStart`). Run it after a change to the
 // land's placement (LandPlacement.ts and what it calls), to the island's shapes, to its beach or to
-// the game's start; `npm run check -- --full` runs it.
+// the game's start; `npm run check -- --slow` runs it.
 //
 // Usage:
 //   node tools/island/verify-world-minimums.mjs [--seeds 1..40] [--threads n] [--force] [--beaches]

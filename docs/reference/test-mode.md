@@ -1,9 +1,11 @@
 # Test mode
 
-The test mode is a way of loading a page so that its frames are reproducible. The same query gives
-the same bytes on every load and after every scene jump. The
-byte-for-byte checks of the capture, parity and verify tools rely on the test mode. The rule behind
-it is `ARCHITECTURE.md`, rule 4 ([its full text](architecture-rules.md#rule-4-determinism-and-path-independence)).
+The test mode is a way of loading a page so that its frames are reproducible: the same query draws
+the same picture on every load and after every scene jump, normally to the byte. The capture, parity
+and verify tools rely on it, and judge a change by visible differences ([How two sets are
+compared](../../tools/kit/parity/README.md#how-two-sets-are-compared)). The rule behind it is
+`ARCHITECTURE.md`, rule 4 ([its full
+text](architecture-rules.md#rule-4-determinism-and-path-independence)).
 
 ## What the test mode is
 

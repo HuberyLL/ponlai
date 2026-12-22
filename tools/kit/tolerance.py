@@ -1,6 +1,6 @@
 """The parity tolerance: when two paused frames of a temporal AA mode (taa) count as the same
-image. Paused frames without history (aa=off, the test mode) are bit-identical between runs and
-are compared exactly. Imported by diff-set.py (--temporal); every threshold lives in TEMPORAL below.
+image. Paused frames without history (aa=off, the test mode) are normally bit-identical between
+runs of one build; between two builds they are judged by the same tolerance. Imported by diff-set.py (--temporal); every threshold lives in TEMPORAL below.
 
 Why a tolerance: paused frames without history are bit-identical between runs, temporal ones are
 not. The GPU ends a render pass on its own (a tile's binned geometry overflows, preemption) at

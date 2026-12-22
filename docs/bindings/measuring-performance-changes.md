@@ -14,7 +14,7 @@ means. Read them there; never start the tool to see its options. Every wait goes
 ## What decides it
 
 - Every change is judged at the ultra quality tier at native 4K output. There is no frame-rate
-  target (`packages/render/Quality.ts`'s header; `AGENTS.md`, Rules for every change): one machine
+  target (`packages/render/Quality.ts`'s header; `AGENTS.md`, Rules): one machine
   is the yardstick, and a change reports its frame time per pass and its stutters. The kept
   weathers are clear and fair; the scenes of the parked weathers run only when you name them.
 - To see the profiler's scenes, run `node tools/render/profile-frame.mjs --list`. It prints them and
@@ -86,7 +86,7 @@ node tools/kit/job.mjs start --wait -- \
 
 ## Record
 
-- Results go in the commit body as relative numbers (`AGENTS.md`, Rules for every change: a
+- Results go in the commit body as relative numbers (`AGENTS.md`, Rules: a
   performance change is measured before and after, and contended runs are reported as such).
 - A new quality setting that governs a cost is a field of the quality table of the layer that
   reads it (`packages/render/Quality.ts`, `packages/island/IslandQuality.ts`). Its comment gives

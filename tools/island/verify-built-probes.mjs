@@ -4,7 +4,7 @@
 // pieces and lamps, and does taking them away give the load's lattice back" (the island's
 // packages/island/world/BuiltProbes.ts, whose header promises both; the bake's functions are
 // packages/island/world/AmbientProbes.ts's and Chunks.ts `bakeChunkProbes`). Run it after a change
-// to either, or to the probes' bake; `npm run check -- --full` runs it.
+// to either, or to the probes' bake; `npm run check -- --slow` runs it.
 //
 // Usage:
 //   node tools/island/verify-built-probes.mjs [--seed 1] [--size small] [--force]

@@ -2,7 +2,7 @@
 //
 // It answers "do the products the page takes from the chunks equal what the main-thread builders
 // make from the merged meshes" (packages/island/world/ChunkDerived.ts). Run it after a change to
-// ChunkDerived.ts or to the builders it stands in for; `npm run check -- --full` runs it.
+// ChunkDerived.ts or to the builders it stands in for; `npm run check -- --slow` runs it.
 //
 // Usage:
 //   node tools/island/verify-chunk-derived.mjs [--seed 1] [--size medium] [--threads n] [--force]
