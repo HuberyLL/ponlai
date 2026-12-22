@@ -25,15 +25,18 @@ import { isHeavy } from './work.ts';
 // critical, one it fetches; with no room to carry one, it puts down something else it carries
 // first.
 // 2. A heavy thing it carries goes into the site it stands at that lacks it; one that no site lacks
-// goes on the ground.
+// and no building marked to be fed has room for goes on the ground.
 // 3. Sleep with energy below TIRED, or while it can still fall asleep again after a sleep that
 // ended short (content/sleep.ts `sleptUntil`): in a free bed, going to it first; else, feeling
 // cold, it goes to a lit building that warms first; else where it stands.
-// 4. Feeling cold, it goes to a lit building that warms, and rests there.
+// 4. Feeling cold, it goes to a lit building that warms, and rests there, unless that one is marked
+// to be fed and what it has room for lies ready: then it is fed first (rule 5), or it would go out
+// with all of them resting by it.
 // 5. The work the player set: what a site lacks, carried, goes to it; a site that lacks nothing is
 // built; what it lacks is fetched, the first site's first; a building marked to be fed is fed
-// with what it carries, else with what it fetches, never with what a site lacks; then the other
-// marks, in the order marked, what each gives taken where it stands.
+// with what it carries, else with what it fetches (what lies or is stored somewhere before what has
+// to be gathered, what gives most of the supply first), never with what a site lacks; then the
+// other marks, in the order marked, what each gives taken where it stands.
 // 6. What it still carries goes into a store, else on the ground.
 // 7. It rests.
 
@@ -109,10 +112,11 @@ export class StandInAgent implements Agent {
 
 	}
 
-	// 2: a heavy thing carried, to the site stood at, or that no site lacks
+	// 2: a heavy thing carried, to the site stood at, or that nothing is waiting for (a log fetched for
+	// a fire stays in hand until rule 5 puts it in)
 	private heavy( p: Perception ): Choice | undefined {
 
-		return this.find( p, 'deliver', ( c ) => isHeavy( c.args.item ) ) ?? this.find( p, 'unload', ( c ) => isHeavy( c.args.item ) && ! p.work.some( ( w ) => ( w.needs?.[ c.args.item ] ?? 0 ) > 0 ) );
+		return this.find( p, 'deliver', ( c ) => isHeavy( c.args.item ) ) ?? this.find( p, 'unload', ( c ) => isHeavy( c.args.item ) && ! p.work.some( ( w ) => ( w.needs?.[ c.args.item ] ?? 0 ) > 0 || this.wanted( p, w ).some( ( { item } ) => item === c.args.item ) ) );
 
 	}
 
@@ -134,11 +138,26 @@ export class StandInAgent implements Agent {
 
 	}
 
+	// whether some of an item lies on the ground or in a store it knows
+	private ready( p: Perception, item: string ): boolean {
+
+		return p.seen.some( ( s ) => ( ( s.shows?.items as Record<string, number> | undefined )?.[ item ] ?? 0 ) > 0 || ( s.shows?.lies as string[] | undefined )?.includes( item ) );
+
+	}
+
+	// the items a marked building has room for
+	private wanted( p: Perception, w: Perception[ 'work' ][ number ] ): { place: string; item: string; gives: number }[] {
+
+		return Object.entries( w.wants ?? {} ).flatMap( ( [ supply, room ] ) => Object.entries( p.supplies[ supply ] ?? {} ).filter( ( [ , gives ] ) => gives <= room ).map( ( [ item, gives ] ) => ( { place: w.place, item, gives } ) ) );
+
+	}
+
 	// 4
 	private warm( p: Perception ): Choice | undefined {
 
 		const fire = this.fire( p );
 		if ( fire === undefined ) return undefined;
+		if ( p.work.some( ( w ) => w.place === fire && this.wanted( p, w ).some( ( { item } ) => ( p.body.bag[ item ] ?? 0 ) > 0 || this.ready( p, item ) ) ) ) return undefined;
 		return p.atHand.some( ( h ) => h.place === fire ) ? this.find( p, 'repose' ) : this.toward( p, fire, undefined );
 
 	}
@@ -147,18 +166,8 @@ export class StandInAgent implements Agent {
 	private work( p: Perception ): Choice | undefined {
 
 		// what is still lacked, by item, and what a marked building has room for
-		const lacking: { place: string; item: string }[] = [], feeding: { place: string; item: string }[] = [];
-		for ( const w of p.work ) {
-
-			for ( const item in w.needs ?? {} ) lacking.push( { place: w.place, item } );
-			for ( const supply in w.wants ?? {} ) {
-
-				const gives = p.supplies[ supply ] ?? {};
-				for ( const item in gives ) if ( gives[ item ] <= w.wants![ supply ] ) feeding.push( { place: w.place, item } );
-
-			}
-
-		}
+		const lacking: { place: string; item: string }[] = [], feeding = p.work.flatMap( ( w ) => this.wanted( p, w ) );
+		for ( const w of p.work ) for ( const item in w.needs ?? {} ) lacking.push( { place: w.place, item } );
 		const lacks = ( item: string ) => lacking.some( ( l ) => l.item === item );
 		for ( const { place, item } of lacking ) if ( ( p.body.bag[ item ] ?? 0 ) > 0 ) {
 
@@ -185,7 +194,7 @@ export class StandInAgent implements Agent {
 			if ( there ) return there;
 
 		}
-		for ( const { item } of feeding ) if ( ! lacks( item ) ) {
+		for ( const { item } of [ ...feeding.filter( ( f ) => this.ready( p, f.item ) ).sort( ( a, b ) => b.gives - a.gives ), ...feeding ] ) if ( ! lacks( item ) ) {
 
 			const found = this.fetch( p, item );
 			if ( found ) return found;
