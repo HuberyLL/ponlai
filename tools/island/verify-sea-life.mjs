@@ -134,7 +134,7 @@ if ( ! isMainThread ) {
 		const { SeaHabitat } = await server.ssrLoadModule( '/packages/island/life/SeaHabitat.ts' );
 		const { seaLifeCensus, reefPatches, coastStations, PERCEIVE } = await server.ssrLoadModule( '/packages/island/life/SeaLayout.ts' );
 		const { SeaLifeMotion, nightShare, DRAWN } = await server.ssrLoadModule( '/packages/island/life/SeaMotion.ts' );
-		const { sunElevationAt } = await server.ssrLoadModule( '/packages/render/sky/DayCycle.ts' );
+		const { sunElevationAt } = await server.ssrLoadModule( '/packages/render/sky/SunPath.ts' );
 		const { ISLAND_TOP } = await server.ssrLoadModule( '/packages/island/world/WorldShapes.ts' );
 		const { BirdsMotion, plantStands } = await server.ssrLoadModule( '/packages/island/life/birds/Birds.ts' );
 		const { plantIsland } = await server.ssrLoadModule( '/packages/island/world/IslandPlants.ts' );

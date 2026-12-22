@@ -109,7 +109,7 @@ Contents:
   that slopes keep a lit and a shadowed side in the island view. Near the horizon the sun moves
   slowly (11.8 degrees an hour), so the low-sun lighting lasts. Avoid a higher noon sun: the slopes
   lose their lit and shadowed sides in the island view, and the low sun passes sooner
-  (`packages/render/sky/DayCycle.ts` `NOON_ELEVATION`).
+  (`packages/render/sky/SunPath.ts` `NOON_ELEVATION`).
 - The day cycle is authored, not astronomical.
 - By day the sun is near white. Its light warms from about 20 degrees up, turns orange by 10
   degrees and orange red near the horizon.
