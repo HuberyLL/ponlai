@@ -72,15 +72,15 @@
 // imported, never run on a GPU).
 //
 // A pass is recorded (tools/island/verify-cache.mjs, whose header has the key): a later run with the
-// same arguments, node version and source files (the generator's and the sea's life's, a comment
-// included) prints one line and exits 0 without building a world.
+// same arguments, node version and source files prints one line and exits 0 without building a world.
+// It fails before anything else when a source it loads imports shader code (`refuseShaders` there).
 //
 // Cost: each world's chunks spread over the pool, then its layout, runs and census on one worker
 // (the chunks on the pool took the nine worlds' run to about two thirds of one thread's a world).
 //
 // Exit codes: 0 every kind got its groups on every world (and with `--schools`, every stepped run
-// and route passed, and with `--ecology` every group's needs); 1 a kind is short, or a run, a route
-// or a need failed; 2 bad usage.
+// and route passed, and with `--ecology` every group's needs); 1 a kind is short, a run, a route or
+// a need failed, or a source it loads imports shader code; 2 bad usage.
 import '../kit/help.mjs';
 import '../kit/qos.mjs'; // first: the worlds are built here, CPU-heavy
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
@@ -96,7 +96,7 @@ import { SEA_LEVEL } from '../../packages/island/world/ChunkDerived.ts';
 import { LandLattice } from '../../packages/island/world/LandLattice.ts';
 import { beachShare } from '../../packages/island/world/Terrain.ts';
 import { simplifierReady } from '../../packages/island/world/IslandSimplify.ts';
-import { verifyCache } from './verify-cache.mjs';
+import { refuseShaders, verifyCache } from './verify-cache.mjs';
 
 const SIZES = [ 'small', 'medium', 'large' ];
 
@@ -1648,7 +1648,7 @@ async function main() {
 
 	const start = performance.now();
 	const o = parseArgs( process.argv.slice( 2 ) );
-	const cache = verifyCache( import.meta.url );
+	const cache = refuseShaders( verifyCache( import.meta.url ) );
 	if ( ! o.json && ! o.ecology ) cache.check();
 	const worlds = o.sizes.flatMap( ( size ) => o.seeds.map( ( seed ) => ( { size, seed, schools: o.schools, birds: o.birds, crabs: o.crabs, span: o.span, ecology: o.ecology, day: o.day, days: o.days } ) ) );
 	const cores = availableParallelism();
