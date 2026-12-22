@@ -87,8 +87,8 @@ import { MOON_GLINT_RADIUS, SCENE_RADIANCE_SCALE } from './lighting/Radiometry.t
 import { SUN_GLINT_DISC } from './lighting/SunDisc.ts';
 import { debugViewFromURL, installDebugView } from './post/graph/DebugView.ts';
 import { createAmbientGrade, type AmbientGrade } from './lighting/AmbientGrade.ts';
-import { installVegetationPrepass } from './vegetation/VegetationPrepass.ts';
-import { installOpaquePrepass } from './post/OpaquePrepass.ts';
+import { installVegetationPrepass, prepassScene } from './vegetation/VegetationPrepass.ts';
+import { installOpaquePrepass, opaquePrepassScene } from './post/OpaquePrepass.ts';
 import { installWindMotionFlag } from './vegetation/WindMotion.ts';
 import { GTAO, applyScreenAO, setGtaoSteps } from './post/GTAO.ts';
 import { setDetailDistance } from './vegetation/Lod.ts';
@@ -1160,6 +1160,19 @@ export function awaitWarmUp( render: RenderParts, count?: ( done: number, total:
 		pipeline.graph.warmCount.heard = null;
 
 	} );
+
+}
+
+/** Compiles what the loop's first frame draws, once the scene holds it: the scene passes, whose
+ * warm-up ran before there was a world (post/graph/FrameGraph.ts `warmScenes`). The assembly starts it
+ * after the shared builds and awaits it before the loop. `count` hears its compiles after the warm-up's. */
+export function compileScenes( render: RenderParts, count?: ( done: number, total: number ) => void ): Promise<void> {
+
+	const { pipeline, scene, waterScene, rainScene, camera, water, sun } = render;
+	const { warmCount } = pipeline.graph;
+	warmCount.heard = count ? () => count( warmCount.done, warmCount.total ) : null;
+	return pipeline.graph.warmScenes( { scene, prepassScene, opaquePrepassScene, waterScene, rainScene, overlay: true, camera, water: water!, sun, time: render.simTime } )
+		.finally( () => { warmCount.heard = null; } );
 
 }
 

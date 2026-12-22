@@ -251,6 +251,42 @@ export function compileByRendering( renderer: THREE.WebGPURenderer, render: () =
 
 }
 
+/** Runs `compile` (compiles of draws) with the kernels those draws dispatch before themselves (an
+ * `onBeforeRender` that culls plants for the camera) held back: dispatched there, each would create
+ * its pipeline with the blocking call. Returns what compiles them asynchronously, all at once, and
+ * then dispatches them as they were asked for: their owners count on it, as a culled view is not
+ * culled again until it changes. */
+export function holdKernels( renderer: THREE.WebGPURenderer, compile: () => void ): () => Promise<void> {
+
+	const held: Parameters<THREE.WebGPURenderer[ 'compute' ]>[] = [];
+	const own = Object.prototype.hasOwnProperty.call( renderer, 'compute' ) ? renderer.compute : null;
+	renderer.compute = ( ...dispatch ) => {
+
+		held.push( dispatch );
+		return undefined;
+
+	};
+	try {
+
+		compile();
+
+	} finally {
+
+		if ( own ) renderer.compute = own;
+		else delete ( renderer as Partial<THREE.WebGPURenderer> ).compute;
+
+	}
+	return async () => {
+
+		const kernels = [ ...new Set( held.flatMap( ( [ nodes ] ) => nodes ) ) ] as THREE.ComputeNode[];
+		if ( kernels.length === 0 ) return;
+		await renderer.compileComputeAsync( kernels );
+		for ( const dispatch of held ) renderer.compute( ...dispatch );
+
+	};
+
+}
+
 // ---- chains: the passes a full-screen material renders before itself
 
 /** What compiling a chain found: the pipelines' promise, and the passes it could not reach (nodes

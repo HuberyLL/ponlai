@@ -27,7 +27,7 @@
 //   assembles: on debug pages the handles and the diagnostics globals with `settled`, the loading
 //   screen lifted once the scene shows, `establishScene` and `loop.step`.
 import * as THREE from 'three/webgpu';
-import { awaitWarmUp, bakeWithHaze, checkMotion, createAmbient, createShore, createEnvironment, createKey, createLight, createRenderer, createScenes, createSeaAndPipeline, createSky, createWater, primeSharedBuilds, publishSkyLight, sceneOptions, setUpRenderer, startWaveMaps, type RenderParts, type SceneDefaults, type SceneOptions } from '../RenderStages.ts';
+import { awaitWarmUp, bakeWithHaze, checkMotion, compileScenes, createAmbient, createShore, createEnvironment, createKey, createLight, createRenderer, createScenes, createSeaAndPipeline, createSky, createWater, primeSharedBuilds, publishSkyLight, sceneOptions, setUpRenderer, startWaveMaps, type RenderParts, type SceneDefaults, type SceneOptions } from '../RenderStages.ts';
 import { settings as params, type SettingsQuery } from '../Settings.ts';
 import { loadTier, qualityProfile } from '../Quality.ts';
 import type { Look } from '../look/Look.ts';
@@ -243,11 +243,12 @@ export async function startScene( host: SceneHost, options: StartOptions, conten
 	}, ( made ) => { frame = made; } );
 	const running = frame as unknown as SceneFrame;
 	await awaitWarmUp( render, host.progress ? ( done, total ) => host.progress?.( 'warm-up', { done, total } ) : undefined );
-	host.progress?.( 'warm-up' );
 	checkMotion( render );
 	await content.afterWarmUp?.( scene );
 	primeSharedBuilds( render );
 	await content.afterShared?.( scene );
+	await compileScenes( render, host.progress ? ( done, total ) => host.progress?.( 'warm-up', { done, total } ) : undefined );
+	host.progress?.( 'warm-up' );
 
 	// every runtime part every registered layer declares is registered by now (QualityParts.ts `seal`)
 	render.qualityParts.seal();
