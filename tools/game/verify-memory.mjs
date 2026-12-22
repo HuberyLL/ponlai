@@ -77,7 +77,7 @@
 import '../kit/help.mjs';
 import '../kit/qos.mjs';
 import { assert } from '../kit/assert-count.mjs';
-import { HOUR, acquaint, cellNear, input, placeFirst, supply } from './game-fixture.mjs';
+import { HOUR, acquaint, cellNear, inland, input, placeFirst, supply } from './game-fixture.mjs';
 import { checkParts } from './planted-faults.mjs';
 
 /** The faults: the part each must fail, the file (under packages/game/), the text changed, what
@@ -395,7 +395,7 @@ const parts = {
 		let cases = 0;
 		for ( const language of [ 'zh-CN', 'en' ] ) {
 
-			const zh = language === 'zh-CN', sim = m.newGame( input, { seed: 3, bodies: ADULTS, language, names: zh ? { player: '岛主', people: '岛民', island: '蓬莱' } : { player: 'Chief', people: 'islanders', island: 'Penglai' } } ), [ v, w, x ] = sim.state.villagers;
+			const zh = language === 'zh-CN', sim = m.newGame( inland, { seed: 3, bodies: ADULTS, language, names: zh ? { player: '岛主', people: '岛民', island: '蓬莱' } : { player: 'Chief', people: 'islanders', island: 'Penglai' } } ), [ v, w, x ] = sim.state.villagers;
 			[ v, w, x ].forEach( ( one, i ) => one.name = ( zh ? [ '石头', '小禾', '阿凯' ] : [ 'Rock', 'Ruth', 'Tom' ] )[ i ] );
 			acquaint( sim );
 			const fire = placeFirst( sim, 'campfire' ).id, chest = placeFirst( sim, 'chest' ).id, bed = placeFirst( sim, 'bed' ).id, built = ( id ) => sim.state.buildings.find( ( b ) => b.id === id ).worked = m.buildingKind( id.replace( /\d+$/, '' ) ).work;
@@ -613,7 +613,7 @@ const parts = {
 		let cases = 0;
 		for ( const language of [ 'zh-CN', 'en' ] ) {
 
-			const zh = language === 'zh-CN', sim = m.newGame( input, { seed: 3, bodies: ADULTS, language, names: zh ? { player: '岛主', people: '岛民', island: '蓬莱' } : { player: 'Chief', people: 'islanders', island: 'Penglai' } } ), [ v, w, x ] = sim.state.villagers;
+			const zh = language === 'zh-CN', sim = m.newGame( inland, { seed: 3, bodies: ADULTS, language, names: zh ? { player: '岛主', people: '岛民', island: '蓬莱' } : { player: 'Chief', people: 'islanders', island: 'Penglai' } } ), [ v, w, x ] = sim.state.villagers;
 			[ v, w, x ].forEach( ( one, i ) => one.name = ( zh ? [ '石头', '小禾', '阿凯' ] : [ 'Rock', 'Ruth', 'Tom' ] )[ i ] );
 			acquaint( sim );
 			const { clock } = sim.state.systems, gap = ( a, b ) => Math.hypot( a.x - b.x, a.z - b.z ), of = ( kind ) => sim.resources.list.find( ( r ) => r.kind === kind );

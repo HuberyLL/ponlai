@@ -27,8 +27,9 @@
 //    (forty minutes), a log ten hours and more (a night), a full fire FUEL_MOST / FUEL_PER_HOUR hours
 //    (burns); beside it (where an islander stands at it) the air is five degrees warmer and more
 //    (beside), and the air there (warmth.ts `airAt`) is warmer by as much than away from it.
-// c. The cold: a night of 16 °C, three islanders by a lit campfire left to themselves: at the
-//    night's end each stands where the air (warmth.ts `airAt`, the fire's warmth in it) is within
+// c. The cold: a night of 16 °C, three islanders in sight of a lit campfire and out of its warmth,
+//    left to themselves: an hour into the night and at its end each stands where the air (warmth.ts
+//    `airAt`, the fire's warmth in it) is within
 //    what a body with nothing on bears (to the fire), and each body, cold at the start, warms out of
 //    the chilled state in the night (warmed); without the fire, all are chilled (chilled).
 // d. Fed by the stand-in: a campfire built empty and marked to be fed, nothing else to do: the
@@ -259,26 +260,46 @@ function storyC( { agent = new StandInAgent(), lit = true, air = NIGHT_AIR, warm
 	if ( lit ) b.stored = FUEL_MOST;
 	for ( const v of sim.state.villagers ) for ( const need of Object.keys( v.needs ) ) sim.setNeed( v.id, need, 100 );
 	for ( const v of sim.state.villagers ) v.temperature = COLD_START;
+	// (each starts out of the fire's warmth and in sight of it, 10 m and more away: it stands where
+	// the first of them woke, with the others beside)
+	const { grid } = sim;
+	for ( const [ n, v ] of sim.state.villagers.entries() ) {
+
+		let best = - 1, err = Infinity;
+		for ( let k = 0; k < grid.open.length; k ++ ) {
+
+			if ( ! grid.open[ k ] || grid.region[ k ] !== grid.main ) continue;
+			const e = Math.abs( Math.hypot( grid.centreX( k ) - b.x, grid.centreZ( k ) - b.z ) - ( 10 + n ) );
+			if ( e < err ) [ best, err ] = [ k, e ];
+
+		}
+		const at = grid.centreOf( best );
+		Object.assign( v, { pos: { ...at }, prev: { ...at }, path: null, action: null } );
+
+	}
 	sim.agent = agent;
 	sim.airOverride = air;
-	// the warmest each body got in the night
-	const warmest = new Map();
+	// the warmest each body got in the night, and who stood in the cold an hour into it (one who
+	// does not know the fire warms may come by it later for something else)
+	const warmest = new Map(), cold = () => sim.state.villagers.filter( ( v ) => airAt( sim, v.pos ) < BEARABLE.low );
+	let early = [];
 	for ( let t = 0; t < 10 * HOUR; t ++ ) {
 
 		sim.step( 1 );
 		sim.take();
+		if ( t === HOUR ) early = cold();
 		for ( const v of sim.state.villagers ) warmest.set( v.id, Math.max( warmest.get( v.id ) ?? - Infinity, v.temperature ) );
 
 	}
 	if ( warmless ) kind.warms = warms;
 	const chilled = sim.state.villagers.filter( ( v ) => statesOf( v ).some( ( s ) => s.id === 'chilled' || s.id === 'cold' ) );
 	// by the fire: where the air it adds brings the night within what a body with nothing on bears
-	const out = sim.state.villagers.filter( ( v ) => airAt( sim, v.pos ) < BEARABLE.low );
-	if ( lit && out.length ) list.push( { check: 'to the fire', text: out.map( ( v ) => `${ v.id } ${ Math.hypot( v.pos.x - b.x, v.pos.z - b.z ).toFixed( 1 ) } m from it` ).join( ', ' ) } );
+	const late = cold(), out = [ ...early.map( ( v ) => `${ v.id } away from it an hour into the night` ), ...late.map( ( v ) => `${ v.id } ${ Math.hypot( v.pos.x - b.x, v.pos.z - b.z ).toFixed( 1 ) } m from it at the end` ) ];
+	if ( lit && out.length ) list.push( { check: 'to the fire', text: out.join( ', ' ) } );
 	const cool = [ ...warmest ].filter( ( [ , t ] ) => t < CHILLED_BELOW );
 	if ( lit && cool.length ) list.push( { check: 'warmed', text: `${ cool.map( ( [ id, t ] ) => `${ id } at ${ t.toFixed( 2 ) } °C at most` ).join( ', ' ) } by the fire` } );
 	if ( ! lit && chilled.length !== sim.state.villagers.length ) list.push( { check: 'chilled', text: `without a fire at ${ air } °C only ${ chilled.length } chilled` } );
-	return { list, text: lit ? `ten hours at ${ NIGHT_AIR } °C: all three by the fire at the end, where the air is ${ Math.min( ...sim.state.villagers.map( ( v ) => airAt( sim, v.pos ) ) ).toFixed( 1 ) } °C and more; each body warmed from ${ COLD_START } to ${ Math.min( ...warmest.values() ).toFixed( 2 ) } °C and more (${ chilled.length } chilled at the end)` : `ten hours at ${ NIGHT_AIR } °C without a fire: all three chilled` };
+	return { list, text: lit ? `ten hours at ${ NIGHT_AIR } °C: all three by the fire within the hour and at the end, where the air is ${ Math.min( ...sim.state.villagers.map( ( v ) => airAt( sim, v.pos ) ) ).toFixed( 1 ) } °C and more; each body warmed from ${ COLD_START } to ${ Math.min( ...warmest.values() ).toFixed( 2 ) } °C and more (${ chilled.length } chilled at the end)` : `ten hours at ${ NIGHT_AIR } °C without a fire: all three chilled` };
 
 }
 

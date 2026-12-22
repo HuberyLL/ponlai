@@ -106,7 +106,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROOT } from '../kit/root.mjs';
 import { assert } from '../kit/assert-count.mjs';
-import { HOUR, acquaint, cellNear, farthestOpen, input, placeFirst, supply } from './game-fixture.mjs';
+import { HOUR, acquaint, cellNear, farthestOpen, inland, input, placeFirst, supply } from './game-fixture.mjs';
 import { checkParts } from './planted-faults.mjs';
 
 /** The faults: the part each must fail, the file (under packages/game/), the text changed, what
@@ -251,7 +251,7 @@ const CJK = /[㐀-鿿]/;
 /** a game with two fires, a chest and a bed to build, in a language */
 function story( r, language ) {
 
-	const session = new r.Session( input, null ), sim = r.newGame( input, { seed: 7, language, names: language === 'en' ? { player: 'Chief', people: 'islanders', island: 'Penglai' } : undefined } );
+	const session = new r.Session( inland, null ), sim = r.newGame( inland, { seed: 7, language, names: language === 'en' ? { player: 'Chief', people: 'islanders', island: 'Penglai' } : undefined } );
 	if ( language === 'en' ) sim.state.villagers.forEach( ( v, i ) => v.name = [ 'Ash', 'Bo', 'Cleo' ][ i ] );
 	acquaint( sim );
 	const names = sim.state.villagers.map( ( v ) => v.name );

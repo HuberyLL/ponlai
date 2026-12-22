@@ -45,8 +45,8 @@
 //   along the foot: the surfaces' swatches, numbered in `SURFACES`' order, then the reef's, and a
 //   scale bar of 50 m (--land 20 m). --resources adds the roster (Resources.ts): culms dark green
 //   dots, pines dark, palms teal, shrubs green, each stone a grey disc of its width (a block rimmed
-//   white), the start (BambooGroves.ts `startOf`) a red cross; and per island a line (stdout,
-//   index.json `outcrops`): outcrops, blocks, pieces, units, the nearest's distance from the start.
+//   white), the land's middle a red cross, the game's start a red ring; and prints per island its
+//   counts of stones and how far from the middle the nearest outcrop and the start lie (index.json).
 // - relief.png, the ground's shape alone: a grey hillshade of the height (light from the upper
 //   left, vertical exaggeration 3 on land and under the sea), the sea tinted blue, the waterline
 //   dark, no contours; it shows creases.
@@ -132,7 +132,8 @@ import { reefAt, reefSample } from '../../packages/island/world/Reef.ts';
 import { buildFarGrid } from '../../packages/island/world/Bathymetry.ts';
 import { floorCells } from '../../packages/island/world/SeabedTile.ts';
 import { worldLand } from '../../packages/island/world/WorldLand.ts';
-import { setGroveLand, startOf } from '../../packages/island/world/BambooGroves.ts';
+import { middleOf, setGroveLand } from '../../packages/island/world/BambooGroves.ts';
+import { islandRecordOf } from '../../packages/game/sim/grid.ts';
 
 const FRAME = { small: 90, medium: 105, large: 120 };
 
@@ -931,7 +932,7 @@ function run() {
 	for ( const size of opts.sizes ) for ( const seed of opts.seeds ) {
 
 		const t = island( seed, size ), r = terrainMeasures( t );
-		// (--resources: the world's placement on this island, and the start it keeps clear of)
+		// (--resources: the world's placement on this island, the middle it keeps clear of and the game's start)
 		const placed = opts.resources ? placeResources( seed, size ) : null;
 		// the first candidate's failures (one more run of it when it was not kept)
 		const firstFailed = failedChecks( t.candidate === 0 ? t.checks : candidate( candidateSeed( seed, 0 ), size ).checks );
@@ -961,7 +962,7 @@ function run() {
 
 			entry.outcrops = placed.measures;
 			const o = placed.measures;
-			console.log( `${ size } ${ seed } outcrops: ${ o.outcrops }, ${ o.blocks } blocks, ${ o.pieces } pieces, ${ o.units } units, the nearest ${ o.nearest.toFixed( 1 ) } m from the start` );
+			console.log( `${ size } ${ seed } outcrops: ${ o.outcrops }, ${ o.blocks } blocks, ${ o.pieces } pieces, ${ o.units } units, the nearest ${ o.nearest.toFixed( 1 ) } m from the middle, the start ${ o.start.toFixed( 1 ) } m from it` );
 
 		}
 		index.push( entry );
@@ -1025,18 +1026,18 @@ function run() {
 
 }
 
-// The world's placement on the island of `seed` and `size` (WorldLand.ts `worldLand`), the game's
-// start on it and the outcrops' measures (--resources).
+// The world's placement on the island of `seed` and `size` (WorldLand.ts `worldLand`), the land's
+// middle, the game's start on it and the outcrops' measures (--resources).
 function placeResources( seed, size ) {
 
 	const w = worldLand( seed, size );
 	setGroveLand( w.grids.terrain );
-	const start = startOf(), outcrops = w.placed.outcrops, stones = outcrops.flatMap( ( o ) => o.stones );
+	const middle = middleOf(), start = islandRecordOf( w ).start, outcrops = w.placed.outcrops, stones = outcrops.flatMap( ( o ) => o.stones );
 	return {
-		roster: w.placed.resources, outcrops, start,
+		roster: w.placed.resources, outcrops, middle, start,
 		measures: {
 			outcrops: outcrops.length, blocks: stones.filter( ( q ) => q.block ).length, pieces: stones.filter( ( q ) => ! q.block ).length,
-			units: stones.reduce( ( n, q ) => n + q.units, 0 ), nearest: Math.min( ...outcrops.map( ( o ) => Math.hypot( o.x - start.x, o.z - start.z ) ) ),
+			units: stones.reduce( ( n, q ) => n + q.units, 0 ), nearest: Math.min( ...outcrops.map( ( o ) => Math.hypot( o.x - middle.x, o.z - middle.z ) ) ), start: Math.hypot( start.x - middle.x, start.z - middle.z ),
 		},
 	};
 
@@ -1067,8 +1068,11 @@ function drawResources( tile, f, placed ) {
 
 	}
 	for ( const o of placed.outcrops ) for ( const q of o.stones ) disc( q.x, q.z, q.size / 2, [ 150, 150, 145 ], q.block ? [ 255, 255, 255 ] : null );
-	const sx = Math.round( ( placed.start.x - x0 ) / m - 0.5 ), sy = Math.round( ( placed.start.z - z0 ) / m - 0.5 );
+	const sx = Math.round( ( placed.middle.x - x0 ) / m - 0.5 ), sy = Math.round( ( placed.middle.z - z0 ) / m - 0.5 );
 	for ( let k = - 4; k <= 4; k ++ ) { put( sx + k, sy, [ 220, 0, 0 ] ); put( sx, sy + k, [ 220, 0, 0 ] ); }
+	// (the start: a ring of 5 pixels' radius)
+	const wx = ( placed.start.x - x0 ) / m - 0.5, wy = ( placed.start.z - z0 ) / m - 0.5;
+	for ( let a = 0; a < 64; a ++ ) put( Math.round( wx + 5 * Math.cos( a * Math.PI / 32 ) ), Math.round( wy + 5 * Math.sin( a * Math.PI / 32 ) ), [ 220, 0, 0 ] );
 
 }
 

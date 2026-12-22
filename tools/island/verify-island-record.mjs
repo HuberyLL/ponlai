@@ -185,7 +185,7 @@ function trip( own, record, worker = null ) {
 		if ( hashBuffers( built[ part ] ) !== hashBuffers( own[ part ] ) ) wrong.push( `the ${ part } built from the record is not the seed's` );
 
 	}
-	const grid = new Grid( { land: built.land, grids: built.grids, resources: [] } ), walk = recordWalk( back );
+	const grid = new Grid( { land: built.land, grids: built.grids, resources: built.placed.resources } ), walk = recordWalk( back );
 	if ( hashBuffers( grid.top ) !== hashBuffers( walk ) ) wrong.push( 'the walkable ground found on the built land is not the record\'s' );
 	if ( grid.start.x !== back.start.x || grid.start.z !== back.start.z ) wrong.push( `the start found on the built land ${ at( grid.start.x, grid.start.z ) } is not the record's ${ at( back.start.x, back.start.z ) }` );
 	// the land job's: the record's land data (its identity, which names its chunks, included) the

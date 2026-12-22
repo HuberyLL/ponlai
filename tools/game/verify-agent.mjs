@@ -89,6 +89,7 @@ import { readFileSync } from 'node:fs';
 import { assert } from '../kit/assert-count.mjs';
 import { HOUR, cellNear, farthestOpen, input, placeFirst, supply } from './game-fixture.mjs';
 import { checkParts } from './planted-faults.mjs';
+import { landMiddle } from '../../packages/island/world/Terrain.ts';
 
 const GAME = new URL( '../../packages/game/', import.meta.url ).href;
 
@@ -544,7 +545,8 @@ const parts = {
 
 	sea( m ) {
 
-		const sim = game( m ), [ v ] = sim.state.villagers, { grid } = sim, far = farthestOpen( grid, v.pos ), home = { ...v.pos };
+		// (from the land's middle, in from every edge: the game's start lies on the beach)
+		const sim = game( m ), [ v ] = sim.state.villagers, { grid } = sim, home = landMiddle( input.grids.terrain ), far = farthestOpen( grid, home );
 		// where the ground ends nearest to where it stands: how far that is, and how high up
 		const end = ( g, p ) => {
 
@@ -586,6 +588,7 @@ const parts = {
 		assert.deepEqual( took, [], 'nobody goes there without choosing it' );
 		// an island with no beach: all its ground high above the water
 		const cliffs = m.newGame( { ...input, top: grid.top.slice(), height: () => 10 }, { seed: 3, bodies: [ { sex: 'male', age: 30 } ] } ), [ u ] = cliffs.state.villagers;
+		standAt( cliffs, u, home, 0 );
 		u.recent = [];
 		cliffs.take();
 		assert.ok( m.placeById( cliffs, u, 'sea' ).near().length > 0, 'an island with no beach has its edge all the same' );

@@ -1,5 +1,5 @@
 import { fbm2, hash3i, mulberry32, smoothstep, type Bounds } from '../../render/data.ts';
-import { GROVES, groveAt, grovesOf, outsideGroves, plantsOn, startOf } from './BambooGroves.ts';
+import { GROVES, groveAt, grovesOf, outsideGroves, middleOf, plantsOn } from './BambooGroves.ts';
 import { sampleField, surfaceHeights } from './ChunkMerge.ts';
 import { BED, type BananaSite, type BroadleafSite, type FernSite, type PalmSite, type UnderstoryKind } from './PlantSites.ts';
 import { sampleRimGround } from './RimGround.ts';
@@ -25,10 +25,10 @@ import { coastGround, LAND_REACH, type HeightFn } from './WorldShapes.ts';
 //   pine's `room` is its trunk's alone, so the shade's plants grow under its crown). The first is
 //   the tallest and the others smaller the farther out (`scale`), with a young pine or two just
 //   beyond the stand (`young`), so a stand is never a row of equal cones. Each stand takes the place farthest
-//   from the woods already there (every grove's edge, the stands taken and the game's start:
-//   BambooGroves.ts `startOf`), at least `gap` m from them, so the woods spread over the land with
+//   from the woods already there (every grove's edge, the stands taken and the land's middle:
+//   BambooGroves.ts `middleOf`), at least `gap` m from them, so the woods spread over the land with
 //   the meadow open between them. A land that gives fewer than `assured` pines that way (a narrow
-//   one, a ring island's, or one whose open land lies about the start) takes more stands by the same
+//   one, a ring island's, or one whose open land lies about the middle) takes more stands by the same
 //   rule from wider candidates (`wide`: nearer the coast, the groves and each other, where people
 //   walk) until it holds them.
 // - The banana clumps (Banana.ts): in small groups on the open side of a grove's edge, where the
@@ -223,10 +223,10 @@ export function plantLand( ground: PlantGround ): IslandPlants {
 
 	}
 
-	// --- the pines: a few stands on the open land, clear of the groves and of the game's start
-	const Pn = PLANTS.pines, pines = plants.pines, start = startOf();
+	// --- the pines: a few stands on the open land, clear of the groves and of the land's middle
+	const Pn = PLANTS.pines, pines = plants.pines, middle = middleOf();
 	const clearOfGroves = ( x: number, z: number, r: number ) => groveAt( x, z ) === 0 && ring.every( ( [ cx, cz ] ) => groveAt( x + cx * r, z + cz * r ) === 0 );
-	const pineAt = ( x: number, z: number, inland: number, clear: number ) => inlandDepth( g, x, z ) >= inland && onTop( x, z, 1 ) && clearOfGroves( x, z, clear ) && Math.hypot( x - start.x, z - start.z ) >= GROVES.start;
+	const pineAt = ( x: number, z: number, inland: number, clear: number ) => inlandDepth( g, x, z ) >= inland && onTop( x, z, 1 ) && clearOfGroves( x, z, clear ) && Math.hypot( x - middle.x, z - middle.z ) >= GROVES.middle;
 	const stands: { x: number; z: number; rank: number }[] = [];
 	lattice( T.lattice * 2, ( i, j ) => {
 
@@ -237,10 +237,10 @@ export function plantLand( ground: PlantGround ): IslandPlants {
 	stands.sort( ( a, b ) => a.rank - b.rank );
 	const standCount = Math.min( Pn.most, Math.max( Pn.least, Math.round( land * T.lattice * T.lattice / Pn.per ) ) );
 	// each stand where the woods are farthest: from every grove's edge, the stands taken and the
-	// start (the first candidate in hash order among equals)
+	// middle (the first candidate in hash order among equals)
 	const woods = grovesOf(), taken: { x: number; z: number }[] = [];
 	const room = ( c: { x: number; z: number } ) => Math.min(
-		Math.hypot( c.x - start.x, c.z - start.z ),
+		Math.hypot( c.x - middle.x, c.z - middle.z ),
 		...woods.map( ( w ) => Math.hypot( c.x - w.x, c.z - w.z ) - w.r ),
 		...taken.map( ( t ) => Math.hypot( c.x - t.x, c.z - t.z ) - Pn.spread ),
 	);
@@ -297,7 +297,7 @@ export function plantLand( ground: PlantGround ): IslandPlants {
 
 	};
 	grow( stands, Pn.gap, () => taken.length < standCount, ( x, z ) => pineAt( x, z, Pn.inland - 3, Pn.clear * 0.6 ) );
-	// too few pines (a narrow land, a ring island's, or its open land all about the start): more
+	// too few pines (a narrow land, a ring island's, or its open land all about the middle): more
 	// stands nearer the coast and the groves, where people walk (`wide`)
 	if ( pines.length < Pn.assured ) {
 

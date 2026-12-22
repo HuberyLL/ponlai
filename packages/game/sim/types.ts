@@ -384,7 +384,7 @@ export interface IslandInput {
 	 * the land and its grids */
 	height?: HeightFn;
 	/** the game's start (a save's record of its island: IslandRecord.ts `start`); without it the grid
-	 * finds it from the land's grids (Terrain.ts `landStart`) */
+	 * finds it on the land (IslandRecord.ts `gameStart`) */
 	start?: Vec2;
 }
 

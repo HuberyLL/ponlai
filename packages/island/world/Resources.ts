@@ -35,9 +35,9 @@ import type { Outcrop } from './Outcrops.ts';
 //   has gone). The island draws an outcrop at an amount by that order
 //   (ResourceView.ts) and the rules block and count by it. A block blocks the ground it covers while
 //   it stands (`r` half its width, `over` as above); a piece blocks nothing, people step over it.
-// Every world holds at least a few of each kind where people walk to them from the start: the
+// Every world holds at least a few of each kind where people walk to them: the
 // palms', the pines' and the shrubs' `assured` (IslandPlants.ts PLANTS), OUTCROPS `least` outcrops
-// with loose pieces, the first near the start (Outcrops.ts), and a grove (BambooGroves.ts GROVES
+// with loose pieces, the first near the land's middle (Outcrops.ts), and a grove (BambooGroves.ts GROVES
 // `narrow`); tools/island/verify-world-minimums.mjs counts them over many worlds.
 // The roster's order: the clumps in their cells' row order, then the pines, the palms and the
 // shrubs in the placement's order, then the outcrops in the order they were placed.

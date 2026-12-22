@@ -259,7 +259,7 @@ for ( const [ s, size ] of worlds ) {
 	const roster = own.placed.resources;
 	assert.ok( roster.length > 0, `${ seed } ${ size }: the land holds no resource` );
 	// the game's ground with every block of the roster standing on it, as a new game has it
-	const land = own.land, grid = new Grid( { land, grids: own.grids } );
+	const land = own.land, grid = new Grid( { land, grids: own.grids, resources: roster } );
 	grid.obstructAll( roster.flatMap( ( r ) => r.blocks ?? [] ) );
 
 	// the planted faults, once, on the first world's roster
@@ -319,7 +319,7 @@ for ( const [ s, size ] of worlds ) {
 		c = copy();
 		c[ outcrop ].x = - 250;
 		fails( reach( c, grid ), 'an outcrop in the sea' );
-		const walled = new Grid( { land, grids: own.grids } );
+		const walled = new Grid( { land, grids: own.grids, resources: roster } );
 		walled.obstructAll( [ ...roster.flatMap( ( r ) => r.blocks ?? [] ), { x: roster[ outcrop ].x, z: roster[ outcrop ].z, r: roster[ outcrop ].size / 2 + 4 } ] );
 		fails( reach( roster, walled ), 'an outcrop walled in' );
 		c = copy();

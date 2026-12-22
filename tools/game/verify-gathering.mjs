@@ -507,7 +507,8 @@ function storyE( land, { early, stood } = {} ) {
 	const block = ( r.blocks ?? [] ).find( ( b ) => b.over === 0 );
 	const quarry = yieldOf( r.kind, 'quarry' );
 	v.pos = { ...sim.grid.centreOf( sim.grid.indexAt( block.x, block.z ) ) };
-	const reach = sim.grid.centreOf( [ ...Array( 9 ).keys() ].map( ( k ) => sim.grid.indexAt( block.x + ( k % 3 - 1 ) * ( block.r + 0.6 ), block.z + ( Math.floor( k / 3 ) - 1 ) * ( block.r + 0.6 ) ) ).find( ( k ) => sim.grid.open[ k ] === 1 && sim.grid.region[ k ] === sim.grid.main ) );
+	// (beside the block before cornerwise from it: a large block's corner lies out of its reach)
+	const reach = sim.grid.centreOf( [ 1, 3, 5, 7, 0, 2, 6, 8 ].map( ( k ) => sim.grid.indexAt( block.x + ( k % 3 - 1 ) * ( block.r + 0.6 ), block.z + ( Math.floor( k / 3 ) - 1 ) * ( block.r + 0.6 ) ) ).find( ( k ) => sim.grid.open[ k ] === 1 && sim.grid.region[ k ] === sim.grid.main ) );
 	v.pos = { ...reach };
 	v.prev = { ...reach };
 	// (fed and rested, the bag empty: the days of waiting left the islander weak)

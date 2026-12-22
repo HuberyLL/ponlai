@@ -74,8 +74,9 @@ export function run( sim, call, limit = 86400 ) {
 }
 
 /** a building of a kind (a chest unless named) placed at the first open ground that takes it,
- * outward from the island's middle (or in the order of `far`): its point and id */
-export function placeFirst( sim, kind = 'chest', far = ( x, z ) => Math.hypot( x, z ) ) {
+ * outward from the game's start, where its first islanders wake (or in the order of `far`): its
+ * point and id */
+export function placeFirst( sim, kind = 'chest', far = ( x, z ) => Math.hypot( x - sim.grid.start.x, z - sim.grid.start.z ) ) {
 
 	const grid = sim.grid;
 	const cells = [];
