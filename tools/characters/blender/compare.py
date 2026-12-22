@@ -1,9 +1,8 @@
 """Compares each finished clip with the stretch of the take it was cut from, frame by frame, and names what explains each difference.
 
-A module of the clips' build (tools/characters/README.md), run inside Blender by build.py after
-the last step that changes a clip. The take is the person's own motion, so it is the reference:
-what a clip does that the take does not is either a step of the manifest that changes the motion
-there on purpose, or a fault.
+A module of the clips' build (tools/characters/README.md), run inside Blender by build.py after the
+last step that changes a clip. What a clip does that the take does not is either a step of the
+manifest that changes the motion there on purpose, or a fault.
 
 The take's stretch is cut again by cut.py over the clip's frames a to b, without the loop's blend
 (a cycle held where it starts, not on the spot), and sampled at the clip's frames: clip frame j
@@ -30,7 +29,7 @@ loop and cycle, the arms laid alongside or turned back, the way home; and the st
 lift, the feet raised out of the ground, the legs and the arms turned out of the body) that can change that
 measure (`explains`). It is explained when one is active, else listed as unexplained, with the
 part of the retarget that changes it when there is one (the legs' IK). The tolerances sit above
-what each clip shows where no step can change the measure (printed per clip; measured over the
+what each clip shows where no step can change the measure (printed per clip; measured over
 ten clips: the arms and trunk within 7.1 deg/s, the legs within 70 deg/s outside their IK faults,
 the body's speed and the hands exactly) and below the faults the clips are known for.
 """
@@ -42,19 +41,19 @@ from mathutils import Quaternion, Vector
 
 from retarget import MAP, assign, import_source, rot_of
 
-# a rate flagged where the clip turns faster than the take by more than this (degrees a second;
-# the legs, solved by IK, by more than RATE_ABS_LEGS)...
+# degrees a second a clip may turn faster than the take (for the legs, solved by IK,
+# RATE_ABS_LEGS)...
 RATE_ABS = 30.0
 RATE_ABS_LEGS = 90.0
 # ... and by more than this share of the take's own rate
 RATE_REL = 0.5
 # a take turning slower than this (degrees a second) is still
 STILL = 10.0
-# the body's speed (m/s) flagged where clip and take differ by more than this
+# m/s clip and take may differ by
 SPEED = 0.1
-# the clip's turns named in the summary, with the take's at the same moment (degrees a second)
+# degrees a second from which the summary names a clip's turn
 PEAK = 500.0
-# a hand's place (arm lengths) flagged where clip and take differ by more than this
+# arm lengths clip and take may differ by
 HAND = 0.1
 
 ARM = ('UpperArm', 'LowerArm', 'Wrist')
@@ -78,7 +77,7 @@ def explains(measure, bone=None):
 
 
 def touches(measure, bone=None):
-	"""The part of the retarget that changes a measure everywhere, named for an unexplained one."""
+	"""Named for an unexplained difference."""
 	if measure == 'rate' and bone.split('.')[0] in LEG: return 'legs solved by IK (retarget)'
 	return None
 
@@ -100,7 +99,6 @@ def angle(q0, q1):
 
 
 def stretches(flags):
-	# runs of consecutive flagged indices
 	runs, cur = [], []
 	for i in flags:
 		if cur and i != cur[-1] + 1: runs.append(cur); cur = []
@@ -110,7 +108,7 @@ def stretches(flags):
 
 
 def run(plan, acted):
-	"""Compares each clip of `plan` (build.py's) with its take; returns the report."""
+	"""`plan`: build.py's; returns the report."""
 	T = bpy.data.objects['CharacterArmature']
 	sc = bpy.context.scene
 	anc = ancestors(T)
@@ -122,7 +120,7 @@ def run(plan, acted):
 	report = {'tolerances': {'rate_abs': RATE_ABS, 'rate_abs_legs': RATE_ABS_LEGS, 'rate_rel': RATE_REL, 'still': STILL, 'speed': SPEED, 'hand': HAND}, 'clips': {}}
 	for clip in plan['compare']:
 		name = clip['name']
-		# the take's stretch, its T pose its rest
+		# the take's stretch, whose rest is its T pose
 		S, s_objs, s_acts = import_source(clip['reference'])
 		if S.animation_data:
 			for tr in list(S.animation_data.nla_tracks): S.animation_data.nla_tracks.remove(tr)
@@ -147,7 +145,6 @@ def run(plan, acted):
 		for o in s_objs: bpy.data.objects.remove(o)
 		for a in s_acts: bpy.data.actions.remove(a)
 
-		# the finished clip
 		act = bpy.data.actions[name]
 		assign(T, act)
 		ours = []
@@ -170,10 +167,8 @@ def run(plan, acted):
 			return q if anc[b] is None else rot_of(take[k][MAP[anc[b]][0]]).inverted() @ q
 
 		def hand(k, s, which):
-			# a hand's place relative to its shoulder, in the body's frame, in arm lengths (the upper
-			# arm's and the forearm's): the clip's; the take's on our arm's proportions (its two
-			# segments' directions, our lengths), which the retarget gives where no step acts; the
-			# take's own
+			# the clip's; the take's on our arm's proportions (its two segments' directions, our
+			# lengths), which the retarget gives where no step acts; the take's own
 			if which == 'clip':
 				m = ours[k]; turn = rot_of(m['Body']) @ body_rest.inverted(); L1, L2 = arm_ours[s]
 				v = m[f'Wrist.{s}'].translation - m[f'UpperArm.{s}'].translation
@@ -187,7 +182,7 @@ def run(plan, acted):
 			return (-v.y, v.x if s == 'L' else -v.x, v.z)
 
 		steps = [set(s) for s in clip['steps']]
-		# the retarget's own steps (the floor's lift, the feet raised, the arms and the legs cleared): active where what they did changes
+		# the retarget's own steps are active where what they did changes
 		for step, done in acted.get(name, {}).items():
 			for j in range(min(n, len(done)) - 1):
 				if abs(done[j + 1] - done[j]) > 1e-6: steps[j].add(step)
@@ -211,7 +206,6 @@ def run(plan, acted):
 			for j in range(n - 1):
 				if not between[j] & acting: quiet[key] = max(quiet.get(key, 0.0), d[j])
 
-		# turning rates
 		for b in MAP:
 			c = [math.degrees(angle(rel_ours(j, b), rel_ours(j + 1, b))) * 30 for j in range(n - 1)]
 			t = [math.degrees(angle(rel_take(j, b), rel_take(j + 1, b))) * 30 for j in range(n - 1)]
@@ -220,10 +214,8 @@ def run(plan, acted):
 			judge('rate', b, c, t, flagged, 'deg/s')
 			group = 'legs' if legs else 'arms' if b.split('.')[0] in ARM else 'trunk'
 			track_quiet(f'rate {group}', [abs(x - y) for x, y in zip(c, t)], explains('rate', b))
-			# the clip's fastest turn of the bone, and the take's there
 			p = max(range(n - 1), key=lambda j: c[j])
 			peaks[b] = {'at': round((p + 1) / 30, 3), 'clip': round(c[p], 1), 'take': round(t[p], 1)}
-		# the body's speed along the ground and up
 		bo = [ours[j]['Body'].translation for j in range(n)]
 		bt = [take[j]['pelvis'].translation * K for j in range(n)]
 		for measure, pick in (('ground', lambda v: Vector((v.x, v.y, 0))), ('up', lambda v: Vector((0, 0, v.z)))):
@@ -232,7 +224,6 @@ def run(plan, acted):
 			d = [abs(x - y) for x, y in zip(c, t)]
 			judge(measure, 'Body', c, t, [j for j in range(n - 1) if d[j] > SPEED], 'm/s')
 			track_quiet(f'speed {measure}', d, explains(measure))
-		# the hands' places
 		hands = {}
 		for s in 'LR':
 			c = [hand(j, s, 'clip') for j in range(n)]
@@ -260,7 +251,7 @@ def run(plan, acted):
 
 
 def summary(report):
-	"""The report as text: per clip, the unexplained findings first, then the explained."""
+	"""Per clip, the unexplained findings first, then the explained."""
 	tol = report['tolerances']
 	out = [f"Clips against their takes. Flagged: a turn faster than the take's by more than {tol['rate_abs']:g} deg/s "
 		f"({tol['rate_abs_legs']:g} for the legs) and {tol['rate_rel']:g} of its rate; the body's speed off by {tol['speed']:g} m/s; "
