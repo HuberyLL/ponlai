@@ -106,8 +106,8 @@ const forced = force ? [ '--force' ] : [];
 // the longest first
 const quick = [
 	...checks( 'game', 'brain', 'felling', 'save', 'gathering', 'supply', 'memory', 'known' ),
-	// (the build type-checks first)
-	list === 'full' ? [ 'builds', [ 'sh', [ '-c', 'npm run --silent build && npm run --silent build:template' ] ] ] : [ 'typecheck', npm( 'typecheck' ) ],
+	// (the build type-checks first; into a folder of its own, since a server may be serving dist/)
+	list === 'full' ? [ 'builds', [ 'sh', [ '-c', 'npm run --silent build -- --outDir artifacts/check-build && rm -rf artifacts/check-build && npm run --silent build:template' ] ] ] : [ 'typecheck', npm( 'typecheck' ) ],
 	[ 'lint', npm( 'lint' ) ],
 	...checks( 'repo', 'layers', 'entry-points', 'settings', 'three-internals', 'licences', 'translations' ),
 	[ 'verify-no-binaries', node( 'verify-no-binaries.mjs' ) ],

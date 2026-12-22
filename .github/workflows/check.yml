@@ -2,7 +2,7 @@
 # `slow`: what takes minutes (tools/check.mjs --slow: a few whole worlds built and played), spread over
 # several machines. Nothing waits for it; a failure is fixed first thing next. Before a public version
 # it runs by hand on every world (--release): gh workflow run check -f worlds=all
-# The checks that render run by hand on a machine with WebGPU (AGENTS.md, Checks run by hand).
+# The checks that render run on a machine with WebGPU (AGENTS.md, Checks that render).
 name: check
 
 # main after every merge, every pull request, and any branch by hand (gh workflow run check --ref <branch>)

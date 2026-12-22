@@ -26,7 +26,8 @@ Contents:
 
 ## Kinds
 
-What to run after each kind of change, beyond the skill's comparison:
+`tools/kit/finish.mjs` runs the comparison of the island's views, the merge's checks and the checks
+that render, once the change is done and committed. What to run before that, or beyond it:
 
 | Change | Run |
 | --- | --- |

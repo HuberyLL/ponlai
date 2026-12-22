@@ -8,11 +8,12 @@ the game, `?review` the scene for judging the look.
 
 1. **Try.** Change one thing and look at it from the game's camera with `tools/kit/look.mjs`, before
    beside after. No checks and no timing while trying.
-2. **Finish, once.** `npm run check` (types, lint, the rules' tests, under a minute). For a visual
-   change, captures from before and after show what was meant and no other visible difference. For a
-   change of speed, `tools/render/profile-frame.mjs` before and after.
-3. **Merge.** `npm run check -- --full` adds the builds. What takes minutes (`-- --slow`) runs on
-   GitHub after the push; a failure there is fixed first thing next, and nothing waits for it.
+2. **Finish, once.** Commit, then `node tools/kit/finish.mjs` in the branch's worktree: it runs the
+   checks, compares the views with `main`, and leaves one sheet and one page. A visual change shows
+   what was meant and no other visible difference.
+3. **Merge** from that page. What takes minutes goes on by itself and nothing waits for it: the checks
+   that render and the frame's time in the same run, `npm run check -- --slow` on GitHub after the
+   push. A failure there is fixed first thing next.
 
 A mistake that a revert takes back is worth seconds of checking. Only what cannot be undone is worth
 more: a save that no longer loads, an unlicensed asset, a secret or a binary in git.
@@ -46,17 +47,12 @@ Shaders are TSL. Before you write one, a pass, a GPU buffer or instancing, read 
 `docs/reference/three-behaviour.md` that your change touches: most of what it lists fails without an
 error. New work in a frame is a pass on the frame graph, never a render call around it.
 
-## Checks run by hand
+## Checks that render
 
-They render, so they need a machine with WebGPU, and take the GPU lock themselves.
-
-| After changing | Run |
-| --- | --- |
-| The scene jump, a history, the build order | `tools/island/verify-scene-jump.mjs` |
-| A draw, a material, a pass | `tools/render/verify-first-use.mjs`; a pass, `tools/render/verify-frame-graph-gpu.mjs` too |
-| A storage buffer that grows | `tools/render/verify-storage-realloc.mjs` |
-| A graphics option or what it reaches | `tools/render/verify-live-options.mjs` |
-| The sun's shadow | `tools/render/verify-solar-shadows.mjs` |
+They need a machine with WebGPU, and take the GPU lock themselves. `tools/kit/finish.mjs` runs those
+that the branch's changes ask for; which goes with which change (a scene jump, a history, a draw, a
+material, a pass, a storage buffer, a graphics option, a shadow) is the table `finish.checks` in
+`tools/project.mjs`. A new one gets its entry there.
 
 ## Where to look
 
