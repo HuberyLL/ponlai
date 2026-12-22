@@ -34,8 +34,7 @@ Rules): keep them and the run's notes in the task's artifacts folder.
   `__PONLAI__.radiance` (`docs/reference/url-options.md`, The lighting layer and Radiance). From a
   probe, use `tools/kit/probe.mjs` with `P.radiance( ... )`.
 - To see how a quantity varies with the sun's elevation (for the form check), use
-  `tools/island/dusk-grid.mjs` through dusk and dawn, and `tools/island/region-colours.mjs` with a
-  view per hour over the day.
+  `tools/island/region-colours.mjs` with a view per hour over the day.
 
 ## Parameters
 

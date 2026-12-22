@@ -317,7 +317,7 @@ export const floorSandAt = ( broad: F, detail: V3, depth: F ): V3 => floorSand( 
 //   foraminifera and calcareous algae), pale cream: its mean (FLOOR_ALBEDO.sand) is the "sand"
 //   bottom reflectance measured under the water in a coral reef's lagoon by Maritorena, Morel and
 //   Gentili 1994 (Limnol. Oceanogr. 39:1689, their Figure 6), integrated against the CIE 1931
-//   2-degree observer under D65 over 380 to 780 nm (tools/render/spectrum-rgb.py): ( 0.566, 0.447,
+//   2-degree observer under D65 over 380 to 780 nm: ( 0.566, 0.447,
 //   0.327 ), red over green 1.27, blue over green 0.73. It varies by SAND_SPREAD about that mean.
 //   The basin's floor is silted sand, a sand with silt in it, 0.63 of the clean sand; it is not the
 //   measured silt and clay (about 5 %), which films the submerged stones (TerrainMaterial.ts);

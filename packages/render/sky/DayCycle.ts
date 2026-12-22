@@ -32,14 +32,13 @@ import type { Exposure } from '../look/ExposureLook.ts';
 // once the handoff has turned it (the windows' `moonKeyTop`). Each night share comes in over a window placed
 // so that what it adds in half a degree is no more than what the twilight loses in it. The aim:
 // every light the dusk is judged by (the land's, the sea's, the sky's, the haze's) falls as the
-// sun sinks, rising by no more than 2 % of itself in any half degree (tools/island/dusk-grid.mjs, its
-// step-wise check, from +2 down to -8 degrees) and never climbing more than 2 % over the level it
-// held at any higher sun down to midnight (its overall check); and the exposure, in stops of
-// gain, never falls as the sun sinks to -8 degrees (its exposure check). Known exceptions to the
-// overall check, as the moon's light takes over toward midnight: the sea's radiance under a clear
+// sun sinks, rising by no more than 2 % of itself in any half degree
+// (measured in half-degree steps from +2 down to -8 degrees) and never climbing more than 2 % over the level it
+// held at any higher sun down to midnight; and the exposure, in stops of
+// gain, never falls as the sun sinks to -8 degrees. Known exceptions to the
+// second aim, as the moon's light takes over toward midnight: the sea's radiance under a clear
 // or fair evening climbs back about twofold, the far meadow's under cloudy and overcast skies
-// about 10 to 27 %, and the land's light and its illuminance 2 to 4 %; and the step-wise check
-// stops at -8 degrees.
+// about 10 to 27 %, and the land's light and its illuminance 2 to 4 %.
 // So the night is the twilight's end, not a lift after a dip; the night sky's own light (stars, the moon's disk and its in-scatter in the
 // sky, clouds) scales back to keep its tuned look in deep night (Sky.track). The night is
 // art-directed, not a simulation of the eye's night vision (docs/design/night.md).
@@ -353,8 +352,7 @@ export function cloudMoonShare( windows: DayWindows, elevation: number, rising: 
 }
 
 /** The dusk's shares a script can force on a debug page, to take the light of the twilight and of
- * the night apart (tools/island/dusk-grid.mjs `--split`, `--night-split`), in the order that tool puts them
- * back one at a time. The night's: `moonKey`, the moon's share of the key (SkyTrack.ts `moonGain`);
+ * the night apart (`sky.dusk.force.<name>`). The night's: `moonKey`, the moon's share of the key (SkyTrack.ts `moonGain`);
  * `moonSky`, of the moonlit sky (Sky.ts `moonSkyShare`, which the probes' sky gain mixes its moon's
  * part by: lighting/AmbientRelight.ts); `skyNight`, the sky's twilight night key (`skyNight`);
  * `nightAmbient`, the night's ambient in the sky, the clouds and the sea, the leaves'
@@ -384,26 +382,10 @@ export function duskForced( name: DuskForce ): number | null {
 
 }
 
-/** The values each share took as the code made it, forced or not, since a script last cleared the
- * map: [ least, greatest ] over every call (a share some frames or readers take at other values
- * shows the range). Kept on debug pages only (`TUNE_ON`, where `__PONLAI__` exists to read it):
- * elsewhere it stays empty and a call costs nothing. tools/island/dusk-grid.mjs reads it to report the
- * shares and to skip forcing a share to the value it already has. `hazeNight` has no value of its
- * own here (`duskForced`). */
-export const duskShares = new Map<DuskForce, [ number, number ]>();
-
 /** The share `name` (DUSK_FORCES): `value` itself unless it is forced. */
 export function duskForce( name: DuskForce, value: number ): number {
 
 	if ( ! TUNE_ON ) return value;
-	const range = duskShares.get( name );
-	if ( range === undefined ) duskShares.set( name, [ value, value ] );
-	else {
-
-		range[ 0 ] = Math.min( range[ 0 ], value );
-		range[ 1 ] = Math.max( range[ 1 ], value );
-
-	}
 	return duskForced( name ) ?? value;
 
 }

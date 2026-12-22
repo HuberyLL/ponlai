@@ -86,8 +86,6 @@ Contents:
   at run time, or `tune=<base64 JSON>` in the URL.
 - The clear day's key-to-ambient ratio on the land's open lawn, without its plants:
   `tools/island/meadow-light.mjs`, with the window its `--expect` option takes (see its header).
-- Whether the land, sky, sea or haze brightens anywhere through the dusk:
-  `tools/island/dusk-grid.mjs`.
 
 ## Post-processing
 
