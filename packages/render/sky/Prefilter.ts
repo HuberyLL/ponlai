@@ -15,15 +15,14 @@ import { Fn, If, Loop, abs, cos, cross, cubeTexture, dot, equirectUV, float, int
 //
 // The result is a PMREM as three's `pmremTexture` samples it: a half-float cube render target whose
 // mip levels hold GGX-filtered radiance, level `lod` filtered for the roughness
-// `PMREMGenerator.lodToRoughness( lod, maxLod )` (three's public mapping, whose inverse the
-// sampler applies), down to an 8 px face. Marking its texture `isPMREMTexture` tells the sampler to
-// take it as it is. The filters are three's own (Heitz 2018, "Sampling the GGX Distribution of
-// Visible Normals", JCGT 7(4), for the sharp levels; a weighted sum over every texel of a 16 px
-// source level for the three roughest), copied here with the order of their draws, so a PMREM
-// comes out as three's generator makes it. Owning them lets a bake run as steps, one face (one
-// render pass) at a time (sky/SkyBake.ts `environmentSlices`, which draws the face as three's
-// CubeCamera draws it, the source cube's mip chain made with its last face, as there), with no
-// private member of three.
+// `PMREMGenerator.lodToRoughness( lod, maxLod )` (three's public mapping, whose inverse the sampler
+// applies), down to an 8 px face. Marking its texture `isPMREMTexture` tells the sampler to take it
+// as it is. The filters (Heitz 2018, "Sampling the GGX Distribution of Visible Normals", JCGT 7(4),
+// for the sharp levels; a weighted sum over every texel of a 16 px source level for the three
+// roughest) and the order of their draws are three's own, so a PMREM comes out as three's generator
+// makes it. Owning them lets a bake run as steps, one face (one render pass) at a time
+// (sky/SkyBake.ts `environmentSlices`, which draws the face as three's CubeCamera draws it, the
+// source cube's mip chain made with its last face, as there), with no private member of three.
 //
 // The levels read the source cube alone, so they do not depend on each other; the source cube is
 // this prefilter's own between the steps, so a bake spread over frames finishes before another
@@ -33,7 +32,6 @@ import { Fn, If, Loop, abs, cos, cross, cubeTexture, dot, equirectUV, float, int
 const MIN_SIZE = 256;
 // log2 of the roughest level's face: a smaller face cannot hold the diffuse lobe it stores
 const LOD_MIN = 3;
-// the sharp levels' GGX samples
 const GGX_SAMPLES = 256;
 // the source level the rough levels sum over, and how many of the roughest levels do
 const INTEGRATION_SIZE = 16;
@@ -168,7 +166,6 @@ function filterMaterial( name: string, fragmentNode: THREE.Node ): THREE.NodeMat
 
 }
 
-/** Prefilters an equirect environment into PMREMs, whole or one cube at a time. */
 export class EnvironmentPrefilter {
 
 	private readonly renderer: THREE.WebGPURenderer;
@@ -254,7 +251,7 @@ export class EnvironmentPrefilter {
 
 	}
 
-	/** Level `level` of `target` filtered from the source cube (six render passes). */
+	/** Six render passes. */
 	filter( target: THREE.CubeRenderTarget, level: number ): void {
 
 		this.draw( this.prepareFilter( target, level ) );
@@ -300,7 +297,6 @@ export class EnvironmentPrefilter {
 
 	}
 
-	/** The whole prefilter: `source` into `target` (allocated if null), every level. */
 	run( source: THREE.Texture, target: THREE.CubeRenderTarget | null ): THREE.CubeRenderTarget {
 
 		const pmrem = target ?? this.allocate( source );
@@ -320,7 +316,6 @@ export class EnvironmentPrefilter {
 
 	}
 
-	// the source cube for `source`'s size, made again when the size changes
 	private sourceCube( source: THREE.Texture ): THREE.CubeRenderTarget {
 
 		this.size = this.faceSize( source );

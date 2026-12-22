@@ -30,14 +30,14 @@ type V3 = THREE.Node<'vec3'>;
 
 // The night sky: a real sky's stars and Milky Way, fixed, and the moon.
 //
-// The night sky: stars, Milky Way and moon. The stars and Milky Way are a real sky, the one seen
-// from 38 degrees south at a local sidereal time of 14h (DayCycle.ts STARS), fixed: they neither
-// turn through the night nor drift over the year; procedural grain and faint stars only add detail
-// below the catalogue and the map. Stars are points with a natural spread of brightness, kept below
-// white except the brightest few; only those near the horizon scintillate. The night is
-// art-directed (docs/design/night.md, The night sky): the sky's colours are drawn as authored, and
-// any night-vision shift is the post chain's (Purkinje.ts, at the look's strength: on at night in
-// the island's look, off in the render pipeline's neutral look), over the whole frame.
+// The stars and Milky Way are a real sky, the one seen from 38 degrees south at a local sidereal
+// time of 14h (DayCycle.ts STARS), fixed: they neither turn through the night nor drift over the
+// year; procedural grain and faint stars only add detail below the catalogue and the map. Stars are
+// points with a natural spread of brightness, kept below white except the brightest few; only those
+// near the horizon scintillate. The night is art-directed (docs/design/night.md, The night sky):
+// the sky's colours are drawn as authored, and any night-vision shift is the post chain's
+// (Purkinje.ts, at the look's strength: on at night in the island's look, off in the render
+// pipeline's neutral look), over the whole frame.
 
 // The drawn disk's angular radius: five times the true moon's (Radiometry.ts MOON_GLINT_RADIUS,
 // 0.0045 rad), about 2.6 degrees across, a look choice so the disk reads as the night's light
@@ -72,7 +72,6 @@ const hash3 = Fn( ( [ p ]: [ V3 ] ) => {
 
 } ).setLayout( { name: 'ponlaiNightHash3', type: 'float', inputs: [ { name: 'p', type: 'vec3' } ] } );
 
-// Value noise on the celestial sphere, for the Milky Way's clouds and dust lanes.
 const noise3 = Fn( ( [ p ]: [ V3 ] ) => {
 
 	const i = floor( p ).toVar();
@@ -99,7 +98,6 @@ const milkyWay = Fn( ( [ c, mask, fine ]: [ V3, F, F ] ) => {
 	const light = max( mask.mul( mask ).sub( MILKY_WAY_FLOOR ), 0 ).div( 1 - MILKY_WAY_FLOOR );
 	// A gentle lift keeps the faint outer band visible beside the bright core.
 	const result = pow( light, 0.75 ).mul( 2.2 ).toVar();
-	// The grain costs four noise lookups; most of the sky lies outside the band.
 	If( result.greaterThan( 0.01 ).and( fine.greaterThan( 0.5 ) ), () => {
 
 		const clouds = noise3( c.mul( 61 ).add( 7.7 ) ).sub( 0.5 ).mul( 0.2 ).add( 1 );
@@ -168,8 +166,8 @@ const cubeCell = ( c: V3, cells: number ) => {
 
 };
 
-// A star image: a Gaussian a little under a pixel wide around its direction. Bakes widen it to
-// their own footprint and keep its energy.
+// A star image: a Gaussian around its direction. Bakes widen it to their own footprint and keep its
+// energy.
 const starProfile = ( c: V3, starDir: V3, footprint: F, conserve: boolean ) => {
 
 	const variance = footprint.mul( footprint ).mul( STAR_WIDTH * STAR_WIDTH ).toVar();
@@ -180,8 +178,8 @@ const starProfile = ( c: V3, starDir: V3, footprint: F, conserve: boolean ) => {
 
 };
 
-// Only low stars scintillate, seen through the thick air near the horizon: an irregular flicker,
-// not a steady pulse; high stars burn steadily. seed and phase are two per-star constants.
+// Only low stars scintillate, seen through the thick air near the horizon, with an irregular
+// flicker, not a steady pulse. seed and phase are two per-star constants.
 const scintillation = ( time: F, elevation: F, seed: F, phase: F ) => {
 
 	const flicker = nightNoise( vec2( time.mul( 2.3 ).add( seed.mul( 57 ) ), phase.mul( 91 ) ) ).sub( 0.5 );
@@ -256,11 +254,7 @@ const starLayer = ( c: V3, footprint: F, conserve: boolean, cells: number, occup
 
 };
 
-// The lunar disk follows takram's MoonNode (three-geospatial): the view ray meets a sphere for
-// the surface normal, which looks up NASA's colour map and is bent by the LOLA heights through
-// a screen-space cotangent frame, and an Oren-Nayar surface of roughness 1 is lit by the sun.
-
-// The kit's mean lunar radius in metres: heights over it give slopes on the unit sphere.
+// The CGI Moon Kit's mean lunar radius in metres: heights over it give slopes on the unit sphere.
 const LUNAR_RADIUS = 1737400;
 // Mean linear luminance of the colour map's near side, weighted by projected area on the disk
 // (printed by tools/island/build-moon-textures.py). Dividing by it keeps the disk's brightness in
@@ -269,8 +263,8 @@ const NEAR_SIDE_LUMINANCE = 0.397;
 // Oren-Nayar (roughness 1) radiance at normal incidence and view: the full moon's centre.
 const OREN_NAYAR_A = ( 1 / Math.PI ) * ( 1 - 0.5 * ( 1 / 1.33 ) + 0.17 * ( 1 / 1.13 ) );
 const OREN_NAYAR_B = ( 1 / Math.PI ) * ( 0.45 * ( 1 / 1.09 ) );
-// Scales the textured disk so a full moon sends as much light as the painted disk it replaced
-// (within 1 % over the disk): the moon's brightness and the night grade were tuned against it.
+// Scales the textured disk so a full moon sends the light the moon's brightness and the night grade
+// were tuned against.
 const MOON_BRIGHTNESS = 0.72;
 // Past first quarter the sunlit side turns away and the brightest point of the disk dims, so a
 // physically shaded crescent reads as a grey sliver. The eye, adapted to the little crescent,
@@ -414,7 +408,7 @@ export class NightSky {
 	get ready(): boolean { return this.loaded; }
 	private loaded = false;
 
-	/** Load the star catalogue and the Milky Way mask; the sky waits for them before its first bake. */
+	/** The sky waits for them before its first bake. */
 	async init(): Promise<void> {
 
 		await loadNightSkyData();
@@ -471,7 +465,6 @@ export class NightSky {
 
 	}
 
-	/** Resolves once the moon's colour and height maps have loaded. */
 	load(): Promise<void> {
 
 		return this.loading;
@@ -486,9 +479,8 @@ export class NightSky {
 	}
 
 	// After takram's MoonNode: the disk's normal from a ray/sphere intersection, NASA's colour,
-	// LOLA relief through a screen-space cotangent frame, Oren-Nayar shading and a limb
-	// antialiased by the chord's screen derivative. The phase still comes only from the sun and
-	// moon directions, and lunar north stays up as before.
+	// LOLA relief through a screen-space cotangent frame, Oren-Nayar shading and a limb antialiased
+	// by the chord's screen derivative. Lunar north stays up.
 	private lunarDisk( direction: V3 ): V3 {
 
 		return Fn( () => {
@@ -554,8 +546,8 @@ export class NightSky {
 					sqrt( max( float( 1 ).sub( cosPhase.mul( cosPhase ) ), 0 ) ).mul( cosPhase.mul( OREN_NAYAR_B / OREN_NAYAR_A ).add( 1 ) ) );
 				const lift = float( 1 ).div( mix( float( 1 ), max( peak, 0.05 ), CRESCENT_LIFT ) );
 				const sunlit = orenNayar( sunDir, direction.negate(), surface ).mul( lift.mul( 1 / OREN_NAYAR_A ) );
-				// Earthshine on the night side (a-starry-sky): strongest under a full Earth at new
-				// moon, gone on the sunlit side and in the sun's glare close to conjunction.
+				// Earthshine on the night side: strongest under a full Earth at new moon, gone on
+				// the sunlit side and in the sun's glare close to conjunction.
 				const elongation = acos( clamp( cosPhase.negate(), - 1, 1 ) ).toVar();
 				const night = float( 1 ).sub( smoothstep( 0, 0.1, dot( surface, sunDir ) ) );
 				const earthshine = vec3( EARTHSHINE_COLOR.x, EARTHSHINE_COLOR.y, EARTHSHINE_COLOR.z )

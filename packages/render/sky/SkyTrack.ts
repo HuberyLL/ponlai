@@ -15,11 +15,9 @@ import type { DayWindows } from '../look/DayLook.ts';
 
 // The sky's state for a frame: the sun, the moon, the key, the stars, the grade and the clouds.
 //
-// The sky's state for a frame (Sky.ts `track`, whose header says what it holds and why): the sun,
-// the moon, the key, the stars, the grade and the displayed weather, and the clouds' light and shell
-// (`trackClouds`), each a function of the sky. Everything that moves with the clock is continuous
-// here; the bakes (SkyBake.ts) only capture this state. A name in backticks with no file is this
-// file's or Sky.ts's; the sky's tables are the sky's (Sky.ts `look`, look/SkyLook.ts).
+// Sky.ts's header says what the state holds and why. Everything that moves with the clock is
+// continuous here; the bakes (SkyBake.ts) only capture this state. A name in backticks with no file
+// is this file's or Sky.ts's.
 
 const _skyLight = { r: 0, g: 0, b: 0 };
 const _clearSky = { gain: 1 };
@@ -216,7 +214,7 @@ export function trackSky( sky: Sky, celestial: DayCycleSnapshot | null, weather:
 		sky.keyColor.add( sky.moonKeyAbove );
 		sky.night.moonDir.value.copy( celestial.moonDir );
 		sky.night.frame.value.copy( celestial.starFrame );
-		// (the moon's light does not follow its phase: DayCycle's header)
+		// (The moon's light does not follow its phase: DayCycle's header.)
 		sky.night.moonWash.value = celestial.moonVisibility;
 		// The disk sits in the upper tones at night exposure so its maria stay visible, as to the
 		// eye; the moonlight on the island is the key light above, not this disk.
@@ -308,7 +306,6 @@ export function trackSky( sky: Sky, celestial: DayCycleSnapshot | null, weather:
 	const keyFloor = Math.min( look.keyThroughCloud() * sky.clouds.layerTransmission(), 1 ) * floorSun;
 	sky.keyCloudFloor.value = keyFloor;
 	sky.keyFloorUnderDeck = keyFloor * overcastShare;
-	// (`flags=streaks:<n>` scales the cirrus's amount, 0 turns it off)
 	sky.clouds.streaks.value = ( weather?.streaks ?? 0 ) * ( typeof debugFlags.streaks === 'number' ? debugFlags.streaks : 1 );
 	// A rainbow needs falling rain and direct sun at once, the sun lower than 42 degrees behind
 	// the viewer: most often as a shower clears, while it is still raining a few kilometres off.
@@ -372,7 +369,6 @@ function trackClouds( sky: Sky, celestial: DayCycleSnapshot | null, weather: Rea
 	// sun's reddening would come back whole and the glow about a low sun read orange, a sunset's
 	// under the deck.
 	const overcastShare = skyMix ? skyMix[ 3 ] ?? 0 : 0;
-	// the closed layer's share (Clouds.ts `overcastShare`)
 	clouds.overcastShare.value = overcastShare;
 	// the closed layer passes the weather's day sky whole: its own mean transmission is divided
 	// out, so `daySky` alone sets the light under it (Clouds.ts `columnLevel`, `layerTransmission`)

@@ -17,8 +17,8 @@ import { fetchAsset } from '../FetchAsset.ts';
 // image can reach (MARGIN radians), so no pixel needs to look at its neighbours.
 export const STAR_CELLS = 64;
 const MARGIN = 0.006;
-// Each cell's word holds start * CELL_SLOTS + count; stars in a cell beyond CELL_SLOTS - 1 (the
-// faintest, as the list is sorted by brightness) are dropped.
+// Stars in a cell beyond CELL_SLOTS - 1 (the faintest, as the list is sorted by brightness) are
+// dropped.
 export const CELL_SLOTS = 64;
 // A listed star takes two vec4: direction and peak radiance, then colour and a flicker seed.
 // Each star is listed about 2.2 times.
@@ -35,7 +35,6 @@ const SATURATION = 1;
 
 function cubeCell( x: number, y: number, z: number ): number {
 
-	// The same face and cell selection as the shader (NightSky.ts cubeCell).
 	const ax = Math.abs( x ), ay = Math.abs( y ), az = Math.abs( z );
 	let face: number, u: number, v: number, major: number;
 	if ( ax >= ay && ax >= az ) { face = x > 0 ? 0 : 1; u = z; v = y; major = ax; }
@@ -49,7 +48,6 @@ function cubeCell( x: number, y: number, z: number ): number {
 
 export interface StarGrid { cells: Uint32Array; records: Float32Array; stars: number; entries: number; dropped: number; }
 
-/** Bucket the packed catalogue into the cell and record buffers' data. */
 export function buildStarGrid( buffer: ArrayBuffer ): StarGrid {
 
 	const view = new DataView( buffer );
@@ -154,7 +152,7 @@ async function loadMilkyWay(): Promise<void> {
 
 let loading: Promise<void> | null = null;
 
-/** Fill the star and Milky Way buffers; later calls share the first load. */
+/** Later calls share the first load. */
 export function loadNightSkyData(): Promise<void> {
 
 	loading ??= Promise.all( [ loadStars(), loadMilkyWay() ] ).then( () => undefined );

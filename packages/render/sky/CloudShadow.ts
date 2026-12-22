@@ -25,12 +25,9 @@ type V3 = THREE.Node<'vec3'>;
 
 // The clouds' shadow as the lit surfaces and the air read it.
 //
-// The clouds' shadow as the lit surfaces and the air read it (Clouds.ts, whose header says how the
-// map is cast and refreshed): the map's cubic lookups, the beam's sample and the fades toward lit,
-// each a function of the clouds. A name in backticks with no file is this file's, Clouds.ts's or
-// CloudModel.ts's.
+// Clouds.ts's header says how the map is cast and refreshed. A name in backticks with no file is
+// this file's, Clouds.ts's or CloudModel.ts's.
 
-/** Direct-light visibility under the clouds at a world position. */
 export function shadow( clouds: Clouds, worldPosition: V3 ): F {
 
 	return readShadow( clouds, worldPosition, 'r' );
@@ -69,20 +66,17 @@ export function readShadow( clouds: Clouds, worldPosition: V3, channel: 'r' | 'b
 		g1.y,
 	);
 	// The direct beam takes the full transmittance: the sky light already fills a cloud's shadow.
-	// The map holds no data beyond its edge, so the shadow fades out toward it (shadowFadeAt).
 	return mix( s, float( 1 ), shadowFadeAt( clouds, q, worldPosition ) );
 
 }
-/** The shadow map read for the point `p` of the air (the haze's shafts, VolumetricHaze.ts): the
- * map holds each ground point's flat beam toward `lightDir` (under a low light the beams about
- * that one, the air's channel narrower than the ground's from about 5 degrees up), its slope
- * clamped at SHADOW_SLOPE_FLOOR, so p is taken down that same beam to its ground point,
- * p.xz - L.xz p.y / max( L.y, floor ). Returns ( the green channel's bilinear sample, its
- * bicubic B-spline blur ), both faded toward lit as `shadow()`
- * fades them for p (the edge of the map, the distance and direction fades). The blur takes four
- * bilinear taps (Sigg and Hadwiger, "Fast Third-Order Texture Filtering", GPU Gems 2, 2005); the
- * B-spline smooths rather than interpolates (it does not pass through the texels' values), as a
- * blur for the unsharp mask should. */
+/** The shadow map read for the point `p` of the air (the haze's shafts, VolumetricHaze.ts): the map
+ * holds each ground point's flat beam toward `lightDir` (under a low light the beams about that
+ * one, the air's channel narrower than the ground's from about 5 degrees up), its slope clamped at
+ * SHADOW_SLOPE_FLOOR, so p is taken down that same beam to its ground point,
+ * p.xz - L.xz p.y / max( L.y, floor ). Returns ( the green channel's bilinear sample, its bicubic B-spline blur ), both
+ * faded toward lit as `shadow()` fades them for p (the edge of the map, the distance and direction
+ * fades). The B-spline smooths rather than interpolates (it does not pass through the texels'
+ * values), as a blur for the unsharp mask should. */
 export function shadowAlongBeam( clouds: Clouds, p: V3 ): V2 {
 
 	const L = clouds.lightDir, shadowed = p;
