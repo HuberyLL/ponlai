@@ -1,8 +1,5 @@
 // The island's sea cliff, derived from the footprint alone as a face shed scar by scar.
 //
-// The island's sea cliff, derived from the footprint alone, so the land gets the same kind of coast
-// whatever its shape, with no hand-placed features.
-//
 // A natural cliff face is not a stack of blocks: it is what is left after the rock mass has shed
 // pieces of every size along its discontinuities. In bedded sedimentary rock these are a few sets
 // of steep joints, each with its own regional strike, and gently dipping bedding partings. The sea
@@ -11,66 +8,46 @@
 // large), their floors and roofs often lie on a bed parting (the depth of a fall is a multiple of
 // bed thickness) and their sides on a cross joint. Where the coast runs oblique to the joints the
 // face breaks into long faces and short returns. The sea undercuts the foot in a notch that is
-// deepest where the coast is most exposed and gives way to a rounded ramp where it is sheltered,
-// and rounds every edge in the wave zone; above it the weather opens the softer beds into
-// recesses that pinch out within a few metres, and the edges stay as sharp as they broke. At the
-// top, soil creep and the weather wear the crest back into a convex shoulder that rolls the free
-// face over into the plateau and blunts every break through it (the convexity of a creeping crest
-// after Gilbert, *The convexity of hilltops*, Journal of Geology 17, 1909).
-// (Scar inventory and the geometry of fracture-bounded blocks after Prémaillon et al., *Conceptual
-// model of fracture-limited sea cliff erosion*, Earth Surface Processes and Landforms 46, 2021;
-// tidal notches after Antonioli et al., *Tidal notches in Mediterranean Sea*, Quaternary Science
-// Reviews 119, 2015. No erosion is simulated: the forms are art-directed from those descriptions.)
+// deepest where the coast is most exposed; soil creep and the weather wear the crest back into a
+// convex shoulder (Gilbert, *The convexity of hilltops*, Journal of Geology 17, 1909). (Scar inventory
+// and the geometry of fracture-bounded blocks after Prémaillon et al., *Conceptual model of
+// fracture-limited sea cliff erosion*, Earth Surface Processes and Landforms 46, 2021; tidal notches
+// after Antonioli et al., *Tidal notches in Mediterranean Sea*, Quaternary Science Reviews 119, 2015.
+// No erosion is simulated: the forms are art-directed from those descriptions.)
 //
-// So the wall is a slightly battered face around the footprint from which convex blocks, each
-// bounded by those planes, are subtracted in three generations of size: the remaining surface is
-// the envelope of their inner faces, multi-facet scars meeting at sharp salient and re-entrant
-// edges at every angle the joint sets allow. The small breaks are flakes, a flat facet ending in
-// a step, rather than small pockets: those, and pairs of pockets side by side, read as dark holes
-// (eyes) in the shade, and many small rounded ones as the lumps of dissolved limestone. The field stays a true distance inside each block
-// (gradient 1), so the dual-contouring surface nets keep facets flat and their edges crisp (all but
-// the shoulder's, meshed by plain surface nets: WorldShapes.ts `cliffSharpCells`).
-// `cliffEvents` is the coast's field of large falls (discs hashed per world cell, more of them on
-// active stretches of a fixed-seed noise): the stretches that shed blocks, where the sea's blocks
-// heap (Stones.ts) and whatever else must agree on them reads it. The wall's own scars do not read
-// it: the face keeps one density of scars everywhere.
-// Every scar is seeded from a coast point hashed from its position in a world-anchored cell, and
-// placed in two tiers: the joint faces and gullies on the plain face, the smaller generations on
-// the face with those cut out. Each scar reaches a bounded distance from its anchor and they are
-// cut in a canonical order, so what the wall is at a point depends only on the coast within about
-// 25 m of it: given the same land distance there, an unchanged stretch of coast keeps its scars,
-// to the bit, whatever the land is elsewhere, and a part of the coast can be built from its own
-// surroundings alone.
+// So the wall is a slightly battered face around the footprint from which convex blocks, each bounded
+// by those planes, are subtracted in three generations of size: multi-facet scars meeting at sharp
+// salient and re-entrant edges at every angle the joint sets allow. The small breaks are flakes, a flat
+// facet ending in a step, rather than small pockets: those, and pairs of pockets side by side, read as
+// dark holes (eyes) in the shade, and many small rounded ones as the lumps of dissolved limestone. The
+// field stays a true distance inside each block (gradient 1), so the dual-contouring surface nets keep
+// facets flat and their edges crisp (all but the shoulder's, meshed by plain surface nets:
+// WorldShapes.ts `cliffSharpCells`).
 //
 // Rules (the look is in docs/design/island.md, The cliffs):
-// - Every property of a scar (rockfall scars, joint faces, pockets, steps in the lip, gullies, the
-//   notch) comes from its own position hash, never from a running count.
-// - Every choice reads only seeds near it (a gully at the seed that ranks first within 3.7 m, a
-//   pocket giving way to a higher-ranked pocket proposal crowding it); a scar ends within 4.5 m
-//   (first tier) or 3 m (second tier) of its anchor, breaking off along vertical planes in its own
-//   frame where it would reach further; the scars are cut in order of level and seed key. So the
-//   wall at a point depends only on the land's distance field within 25 m of it, bit for bit
-//   (`CliffWall`'s `area` is the box it is evaluated in, grown by 25 m), which the chunk checks
-//   rely on (tools/island/verify-world-chunks.mjs: S2's block, D1).
+// - Every property of a scar comes from its own position hash, never from a running count, and every
+//   choice reads only seeds near it (a gully at the seed that ranks first within 3.7 m, a pocket giving
+//   way to a higher-ranked proposal crowding it). A scar ends within REACH_A or REACH_B of its anchor,
+//   and the scars are cut in order of level and seed key. So the wall at a point depends only on the
+//   land's distance field within 25 m of it, bit for bit: an unchanged stretch of coast keeps its scars
+//   whatever the land is elsewhere, which the chunk checks rely on
+//   (tools/island/verify-world-chunks.mjs: S2's block, D1).
 // - Natural rock, never masonry: the two joint sets run oblique to the world's axes, no level
 //   courses or evenly spaced joints. Scar floors and roofs lie on a parting only some of the time;
 //   partings and soft beds open over a few metres and pinch out; under the meadow the wall weathers
 //   back to an upper slope rather than jutting as a slab, and its lip rolls over into the meadow in
 //   a convex shoulder (a quarter ellipse about 0.6 - 1.9 m in from the face and 0.3 - 0.9 m down,
 //   broad on some stretches and tighter on others), never a sharp corner.
-// - Pockets are much shallower than they are wide and tall, their roofs open outward, two never
-//   crowd each other at one height, and their occlusion is lifted a little, so none reads as a
-//   black hole or a pair of eyes in the shade.
-// - Above the waves breaks stay sharp (rims rounded by a few centimetres at most); only the wave
-//   zone and the crest round them (the crest by up to 0.6 m, a fresh break less), so no crisp
-//   notch cuts the shoulder. The notch comes and goes with the coast's exposure, the sand fills it
-//   where a beach lies high at the wall's foot, and its roof stays above the calm sea's crests;
-//   joint faces run on below the sea, so no ledge follows the waterline.
+// - Two pockets never crowd each other at one height, and their occlusion is lifted a little, so none
+//   reads as a black hole or a pair of eyes in the shade.
+// - Above the waves breaks stay sharp; only the wave zone and the crest round them. The notch's roof
+//   stays above the calm sea's crests; joint faces run on below the sea, so no ledge follows the
+//   waterline.
 // - The weathering relief fades out at the meadow, whose height stays the land's top (the height
 //   map) from about 1.75 m inland of the coast (nearer, the shoulder and the crest's rounding of
-//   breaks lower it). Steps where a block fell from the lip stop below the meadow's planting height (0.3 m under
-//   its own top) and carry no turf (TerrainMaterial keeps it off them). No waterfalls; moss and
-//   greenery on the wall stay in its upper 1.2 m (TerrainMaterial).
+//   breaks lower it). Steps where a block fell from the lip stop below the meadow's planting height and
+//   carry no turf (TerrainMaterial keeps it off them). No waterfalls; moss and greenery on the wall stay
+//   in its upper 1.2 m (TerrainMaterial).
 
 import { hash3i, noise3, smax, smoothstep } from '../../render/data.ts';
 
@@ -85,8 +62,8 @@ const SET_A = 0.47, SET_B = SET_A + 1.48;
  * where it broke keeps the rock's joints (Stones.ts). */
 export const JOINTS = { azimuth: SET_A, between: SET_B - SET_A } as const;
 
-// Bedding partings at irregular heights: thicknesses 0.18 - 1.6 m, mostly thin, drawn once
-// (beds are regional), well below and above any wall.
+// Bedding partings at irregular heights, mostly thin, drawn once (beds are regional), well below and
+// above any wall.
 const BED_Y0 = - 12, BED_N = 64;
 const PARTING = new Float64Array( BED_N + 1 );
 {
@@ -167,9 +144,8 @@ function exposureAt( dist: Field, x: number, z: number ): number {
 
 }
 
-// How active the coast is here (0 a quiet stretch .. 1 an active one), for cliffEvents only: a
-// world-anchored noise of fixed seeds, so a stretch keeps its character whatever the rest of the land; about
-// half the coast is quiet, a quarter ordinary and a quarter active.
+// How active the coast is here (0 a quiet stretch .. 1 an active one), for cliffEvents only: about half
+// the coast is quiet, a quarter ordinary and a quarter active.
 function activity( x: number, z: number ): number {
 
 	return smoothstep( - 0.05, 0.38, noise3( x * 0.04 + 3.3, 7.7, z * 0.04 - 1.9 ) * 0.8 + noise3( x * 0.11 - 5.2, 3.1, z * 0.11 + 2.4 ) * 0.35 );
@@ -177,12 +153,10 @@ function activity( x: number, z: number ): number {
 }
 
 /**
- * The coast's large falls (0 none .. 1 inside one): now and then, more often on an active stretch,
- * one fall a few metres wide, their sizes a long tail. Each world-anchored FALL_CELL cell may hold
- * one fall, a disc round a point hashed in the cell, its radius 1.8 - 3.4 m (most near the small
- * end). The fallen blocks gather below it (Stones.ts), and whatever else must agree on where the
- * coast sheds blocks reads it too; the wall's scars do not. A function of the point alone, of
- * fixed seeds.
+ * The coast's large falls (0 none .. 1 inside one), more often on an active stretch, their sizes a long
+ * tail. Each world-anchored FALL_CELL cell may hold one fall, a disc round a point hashed in the cell.
+ * The fallen blocks gather below it (Stones.ts); the wall's own scars do not read it: the face keeps
+ * one density of scars everywhere.
  */
 export function cliffEvents( x: number, z: number ): number {
 
@@ -194,7 +168,6 @@ export function cliffEvents( x: number, z: number ): number {
 		const rr = hash3i( i, j, 5123 ), R = 1.8 + 1.6 * rr * rr;
 		const d = Math.hypot( x - px, z - pz );
 		if ( d >= R ) continue;
-		// (a fall in every cell where the coast is active, in a fifth where it is quiet)
 		if ( hash3i( i, j, 5101 ) >= Math.min( 1, 0.2 + 2 * activity( px, pz ) ) ) continue;
 		e = Math.max( e, 1 - smoothstep( 0.7, 1, d / R ) );
 
@@ -244,10 +217,8 @@ interface Level {
 	flake: number; // share of the rest that spall off as flakes rather than fall out as pockets
 }
 
-// Three generations: joint faces that set the plan of a stretch of coast, pockets where blocks
-// fell out of them and flakes spalled off them, and smaller flakes on them. Above the
-// waves the rims stay sharp, a few centimetres at most: fractured rock breaks crisply, and only
-// the sea and the weathered crest round its edges (see rimRound).
+// Three generations: joint faces that set the plan of a stretch of coast, pockets where blocks fell out
+// of them and flakes spalled off them, and smaller flakes on them.
 const LEVELS: Level[] = [
 	{ cell: 3.6, off: 1.3, per: 1, keep: 0.95, width: [ 1.1, 2.5 ], depth: [ 0.3, 0.85 ], height: [ 1.3, 2.6 ], floor: [ - 1.6, - 0.3 ], face: 1, lip: 0.5, fresh: 0.25, round: [ 0.012, 0.035 ], irregular: 0.2, flake: 0 },
 	{ cell: 2.0, off: 0.6, per: 3, keep: 0.65, width: [ 0.35, 1.0 ], depth: [ 0.14, 0.4 ], height: [ 0.5, 1.6 ], floor: [ 0.35, 2.3 ], face: 0.35, lip: 0.12, fresh: 0.3, round: [ 0.01, 0.03 ], irregular: 0.3, flake: 0.5 },
@@ -257,8 +228,7 @@ const LEVELS: Level[] = [
 // of eyes in the shade: only the higher-ranked one falls.
 const POCKET_GAP = 1.0, POCKET_RISE = 0.6;
 // Gullies: narrow slots opened along a joint from the sea to the lip, at the seeds that rank first
-// among the seeds within `spacing` of them: one candidate per 2 x 3.7 m of coast, about as many as
-// the 9 m cells a coast crosses (one every 7 m or so) gave before, so one gully per 13 m or so.
+// among the seeds within `spacing` of them: one gully per 13 m of coast or so.
 const GULLY = { spacing: 3.7, keep: 0.55, level: LEVELS.length };
 // How far a scar reaches from its anchor (m, either way in x and z): the joint faces and gullies,
 // and the smaller generations. A bounded reach is what makes the wall at a point depend only on
@@ -323,11 +293,10 @@ function vertices( p: Float64Array, n: number ): number[] {
 
 }
 
-// Keeps the scar within its reach of its anchor and sets its bounds. Where the block would pass
-// an octagon round the anchor (in the frame of `angle`, the coast's outward normal there; its
-// corners inside the reach less the rims' rounding), it breaks off along vertical planes of that
-// octagon; the bounds are then clamped to the reach as well, which makes the reach a guarantee
-// without cutting anything.
+// Keeps the scar within its reach of its anchor and sets its bounds. Where the block would pass an
+// octagon round the anchor (in the frame of `angle`, the coast's outward normal there; its corners
+// inside the reach less the rims' rounding), it breaks off along vertical planes of that octagon;
+// clamping the bounds to the reach as well makes the reach a guarantee without cutting anything.
 function bounds( s: Scar, angle: number ): boolean {
 
 	const reach = s.level === 0 || s.kind === 'gully' ? REACH_A : REACH_B;
@@ -376,11 +345,10 @@ function bounds( s: Scar, angle: number ): boolean {
 
 }
 
-// a candidate seed where the footprint's edge crosses a world-anchored grid
 interface Seed { x: number; z: number; key: number }
 
-// Coast points where the footprint edge crosses a fine grid anchored to the world, not to the
-// land's bounds, so the same stretch of coast yields the same points whatever the land's bounds.
+// Coast points where the footprint's edge crosses a fine grid anchored to the world, so the same
+// stretch of coast yields the same points whatever the land's bounds.
 function coastSeeds( dist: Field, area: { x0: number; z0: number; x1: number; z1: number } ): Seed[] {
 
 	const step = 0.2, seeds: Seed[] = [];
@@ -431,8 +399,8 @@ const COLUMN_CELL = 1;
 
 // The cliff wall: a signed distance near the coast that includes the meadow's top. `dist` is the
 // footprint's signed distance, `coast` the macro wobble the wall adds to it (the wall's top edge
-// sits at dist = coast) and `top` the meadow's height. Per-(x, z) work is cached across the
-// vertical sample column the mesher runs through (y is innermost there).
+// sits at dist = coast) and `top` the meadow's height. Per-(x, z) work is cached: the mesher
+// iterates y innermost.
 export class CliffWall {
 
 	scars: Scar[] = [];
@@ -459,17 +427,15 @@ export class CliffWall {
 		this.dist = dist; this.coast = coast; this.top = top; this.foot = foot;
 		const wall = ( x: number, z: number ) => dist( x, z ) - coast( x, z );
 		const seeds = coastSeeds( dist, area );
-		// Tier A, the joint faces that set the plan of the coast and the gullies, is placed on the
-		// plain face; tier B, the pockets and flakes, on the face with tier A cut out. (A chain of
-		// two placements rather than one per generation keeps the wall's reach short.)
+		// Tier A is placed on the plain face; tier B on the face with tier A cut out. (A chain of two
+		// placements rather than one per generation keeps the wall's reach short.)
 		this.place( [ ...this.generation( 0, seeds, wall ), ...this.gullies( seeds, wall ) ] );
 		this.place( [ ...this.generation( 1, seeds, wall ), ...this.generation( 2, seeds, wall ) ] );
 
 	}
 
-	// Adds a tier's scars in a canonical order, by level and seed key, whatever order they were
-	// found in: the smooth maximum that cuts them is order-dependent in its last bits, and every
-	// box that builds the wall must cut a point's scars in the same order.
+	// Adds a tier's scars in a canonical order: the smooth maximum that cuts them is order-dependent in its
+	// last bits, and every box that builds the wall must cut a point's scars in the same order.
 	private place( made: Scar[] ): void {
 
 		made.sort( ( a, b ) => a.level - b.level || a.key - b.key || a.cx - b.cx || a.cz - b.cz );
@@ -536,8 +502,6 @@ export class CliffWall {
 
 	}
 
-	// The gullies: at the seeds that rank first among the seeds within GULLY.spacing of them, a
-	// choice that reads only the coast near each seed.
 	private gullies( seeds: Seed[], wall: Field ): Scar[] {
 
 		const salt = 6007 + GULLY.level * 131, R = GULLY.spacing;
@@ -630,9 +594,7 @@ export class CliffWall {
 
 	}
 
-	// A scar's heights at its seed, from its hashes alone: its floor and roof (or the meadow), what
-	// it is (a joint face, a step fallen from the lip or a pocket) and what bounds it above and
-	// below; null where too little height is left for it.
+	// A scar's heights at its seed, from its hashes alone; null where too little height is left for it.
 	private heights( x: number, z: number, r: ( k: number ) => number, L: Level ) {
 
 		const top = this.top( x, z );
@@ -644,7 +606,6 @@ export class CliffWall {
 
 		};
 
-		// heights at the seed: the floor, and the roof (or the meadow)
 		const face = r( 38 ) < L.face, lip = ! face && r( 5 ) < L.lip;
 		let yF: number, yR: number;
 		if ( face ) {
@@ -655,7 +616,6 @@ export class CliffWall {
 
 		} else if ( lip ) {
 
-			// a block fell from the lip, leaving a bare step below the meadow's planting height
 			yF = BARE_STEP - r( 6 ) * 0.9;
 			yR = top + 1;
 
@@ -668,10 +628,10 @@ export class CliffWall {
 		// Floors and roofs on a bed parting a third of the time: a fall's depth is often a multiple of
 		// bed thickness.
 		const floorKind = face ? 3 : r( 9 ) < 0.35 ? 0 : r( 9 ) < 0.65 ? 1 : 2; // bed, inclined across, seaward, below the sea
-		// (a joint face under a cap: the weathered upper slope over the steep wall the sea keeps
-		// cut, as on most cliffs, rather than a slab of cap rock jutting over the face)
-		// (A pocket's roof opens outward, so its back sees some sky: under a level roof it was a
-		// dark slot. Arches only crown the wider ones.)
+		// (a joint face under a cap: the weathered upper slope over the steep wall the sea keeps cut, rather
+		// than a slab of cap rock jutting over the face)
+		// (A pocket's roof opens outward, so its back sees some sky: under a level roof it is a dark slot.
+		// Arches only crown the wider ones.)
 		const roofKind = lip ? 3 : face ? 4 : r( 10 ) < 0.3 ? 0 : r( 10 ) < 0.7 || L.width[ 1 ] < 0.8 ? 1 : 2; // bed, inclined, arch, above the meadow, upper slope
 		if ( floorKind === 0 ) {
 
@@ -776,7 +736,6 @@ export class CliffWall {
 			return [ sx * sgn, sgn, sz * sgn ];
 
 		};
-		// the floor
 		const floor = planes.length / 4;
 		const along = ( r( 19 ) < 0.5 ? - 1 : 1 ) * ( 0.15 + r( 20 ) * 0.55 ); // inclination across the face
 		if ( floorKind === 0 ) {
@@ -801,7 +760,6 @@ export class CliffWall {
 			plane( - fx * s, - 1, - fz * s, px, yF, pz );
 
 		}
-		// the roof
 		if ( roofKind === 3 ) plane( 0, 1, 0, px, top + 1.2, pz );
 		else if ( roofKind === 4 ) {
 
@@ -885,7 +843,6 @@ export class CliffWall {
 		mx /= ml; my /= ml; mz /= ml;
 		// on a ledge or under a roof it would read as a pit
 		if ( Math.abs( my ) > 0.55 || mx * n[ 0 ] + mz * n[ 1 ] < 0.2 ) return null;
-		// a frame in the face: u along it, v up it
 		let ux = - mz, uz = mx;
 		const ul = Math.hypot( ux, uz ) || 1;
 		ux /= ul; uz /= ul;
@@ -895,7 +852,6 @@ export class CliffWall {
 		let psi = r( 7 ) * Math.PI * 2;
 		if ( Math.sin( psi ) < - 0.4 ) psi = Math.PI - psi;
 		const ex = ux * Math.cos( psi ) + vx * Math.sin( psi ), ey = vy * Math.sin( psi ), ez = uz * Math.cos( psi ) + vz * Math.sin( psi );
-		// the across direction
 		const qx = my * ez - mz * ey, qy = mz * ex - mx * ez, qz = mx * ey - my * ex;
 		const D = lerp( L.depth[ 0 ], L.depth[ 1 ], r( 11 ) ); // depth at the step
 		const Lr = lerp( L.width[ 0 ], L.width[ 1 ], r( 12 ) ) * ( 1.2 + r( 13 ) * 0.8 ); // the run to the shallow end
@@ -1018,7 +974,6 @@ export class CliffWall {
 		this.coef.length = 0;
 		this.colTop = this.topY;
 		if ( this.s < - 3 || this.s > 3 ) return;
-		// The wall leans back a little, by a slowly varying batter.
 		this.batter = 0.03 + 0.11 * smoothstep( - 0.5, 0.6, noise3( x * 0.13 + 2.2, 5.5, z * 0.13 - 1.4 ) );
 		// The lip rolls over in a convex shoulder, as a weathered crest does over the free face below
 		// it: broad on some stretches, tighter on others, and uneven within a metre or so.
@@ -1026,9 +981,8 @@ export class CliffWall {
 		this.shoulderH = 0.75 + 0.95 * broad + 0.2 * noise3( x * 0.95 + 1.7, 8.3, z * 0.95 - 2.9 );
 		this.shoulderV = 0.42 + 0.4 * broad + 0.1 * noise3( x * 1.1 - 6.2, 3.9, z * 1.1 + 0.4 );
 		this.expo = exposureAt( this.dist, x, z );
-		// The notch is cut deepest where the waves strike hardest; where it is shallow, a rounded
-		// ramp of rock stands at the foot instead.
-		// (it comes and goes over a few metres, as the rock's hardness and the swell's reach vary)
+		// The notch is cut deepest where the waves strike hardest; where it is shallow, a rounded ramp of
+		// rock stands at the foot instead. (It comes and goes over a few metres.)
 		const cut = 0.5 * smoothstep( 0.15, 0.6, this.expo * 0.5 + noise3( x * 0.21 + 1.1, 1.7, z * 0.21 - 0.6 ) * 0.8 );
 		this.notchY = 0.32 + noise3( x * 0.31 - 2.4, 0.6, z * 0.31 + 0.8 ) * 0.16;
 		this.ramp = ( 1 - cut / 0.5 ) * 0.18;
@@ -1060,14 +1014,12 @@ export class CliffWall {
 
 	}
 
-	// The plain base face: battered, notched at the sea, its lip rolled over in the shoulder.
 	private base( y: number ): number {
 
 		const drop = this.topY - y;
 		// (the lean eases off below the water, where it would carry the toe far out)
 		const h = drop <= 2.8 ? drop : 2.8 + ( 1 - Math.exp( - ( drop - 2.8 ) / 1.2 ) ) * 1.2;
 		let d = this.s - this.batter * h;
-		// the ramp at the foot of sheltered stretches
 		d -= this.ramp * smoothstep( 0.25, - 0.7, y );
 		return shoulder( d, y - this.topY, this.shoulderH, this.shoulderV );
 
@@ -1149,8 +1101,7 @@ export class CliffWall {
 		const below = smoothstep( 0.04, 0.5, this.topY - y );
 		if ( below <= 0 ) return d;
 		let relief = 0;
-		// Weathered partings and soft beds: a groove where a parting has opened, and the softer
-		// beds set back between them, each over a few metres before it pinches out.
+		// The softer beds are set back between the opened partings.
 		if ( y > - 0.6 ) {
 
 			const k = Math.round( beta );
@@ -1173,8 +1124,8 @@ export class CliffWall {
 
 		}
 		// Low relief on every face, ridged, so faces break into shallow facets meeting at crests as
-		// fractured stone does. It stays small: broad swells of it melted the facets into the
-		// rounded lumps of dissolved limestone.
+		// fractured stone does. It stays small: broad swells of it melt the facets into the rounded lumps of
+		// dissolved limestone.
 		relief += ( Math.abs( noise3( x * 0.9 + 3.8, y * 1.1, z * 0.9 ) ) - 0.22 ) * 0.022
 			+ noise3( x * 2.1 - 2.3, y * 1.7 + 4.7, z * 2.1 + 6.1 ) * 0.008;
 		d += relief * near * below;
@@ -1182,9 +1133,8 @@ export class CliffWall {
 
 	}
 
-	// How much rock the wall has recently shed above a point at its foot (0 .. 1): the recent
-	// joint faces (tier A, so it reads only the coast near the point), each over its own width and
-	// a little beyond.
+	// How much rock the wall has recently shed above a point at its foot (0 .. 1). Tier A only, so it reads
+	// only the coast near the point.
 	shed( x: number, z: number ): number {
 
 		let w = 0;
@@ -1201,9 +1151,9 @@ export class CliffWall {
 
 	}
 
-	// The wave exposure of the column last evaluated (0 .. 1): the column's own wherever it lies, so
-	// a function of the point alone, as chunks need (their neighbours evaluate the same points in
-	// another order). Within 3 m of the coast `column` already holds it.
+	// The wave exposure of the column last evaluated (0 .. 1). It must be the column's own wherever it
+	// lies: neighbouring chunks evaluate the same points in another order. Within 3 m of the coast `column`
+	// already holds it.
 	get exposure(): number {
 
 		return this.s < - 3 || this.s > 3 ? exposureAt( this.dist, this.cx, this.cz ) : this.expo;

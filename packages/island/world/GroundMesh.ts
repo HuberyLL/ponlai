@@ -1,24 +1,20 @@
 // The land's part of the ground's heightfield, and the cliff's rock set into the ground.
 //
 // The island's surface splits by what it is, not by height. The ground is one heightfield from the
-// land to the sea floor (the floor's near tiles, SeabedTile.ts, on the world's FLOOR_STEP lattice);
-// `groundMesh` gives its triangles that take the land's material (SeabedTile.ts `landGround`), with
-// the island mesh's attributes from the island's SDF and the same probes (SurfaceNets.ts), so the
-// island's material draws them as it draws the rock. The tile's `sea` index draws the rest in the
-// sea floor's material; both cut the lattice along the land's edge alike (SeabedTile.ts
-// `cutGround`), on the same points, so the two meet without a seam.
-// The cliff's wall is the surface-nets mesh of the island's solid, kept only where its surface is
-// the wall's rock (`SDF.rock`) rising over the ground (`wallOverGround`). The ground runs on under the
-// wall's rock, lowered there (WorldShapes.ts `groundUnderWall`), so the two meet where the rock
-// enters the ground, as rock meshes set into terrain do; the ground's triangles wholly inside the
-// rock are left out.
-// The ground's normals are its heights' central differences, as the tiles take them, but at a
-// vertex out of the rock beside a height inside it, which takes the one-sided difference toward its
-// open side: the ground lowered under the wall is hidden, and its rise back to the meadow (3.4 to
-// 4.4 m in from the coast) would tip the normal of the meadow's vertex at its crest to about 0.55
-// up, which the material reads as a slope too steep for turf, drawing bare stone in a row along
-// every cliff. The cut points keep the tiles' normals, so the ground and the tiles still meet
-// without a seam.
+// land to the sea floor (the floor's near tiles, SeabedTile.ts); `groundMesh` gives its triangles that
+// take the land's material, with the island mesh's attributes, so the island's material draws them as it
+// draws the rock. The tile's `sea` index draws the rest in the sea floor's material; both cut the
+// lattice along the land's edge alike (SeabedTile.ts `cutGround`), on the same points, so the two meet
+// without a seam. The cliff's wall is the surface-nets mesh of the island's solid, kept only where its
+// surface is the wall's rock rising over the ground (`wallOverGround`). The ground runs on under the
+// wall's rock, lowered there (WorldShapes.ts `groundUnderWall`), so the two meet where the rock enters
+// the ground, as rock meshes set into terrain do.
+//
+// The ground's normals are its heights' central differences, as the tiles take them, but at a vertex
+// out of the rock beside a height inside it, which takes the one-sided difference toward its open side:
+// the ground lowered under the wall is hidden, and its rise back to the meadow (3.4 to 4.4 m in from the
+// coast) would tip the normal of the meadow's vertex at its crest to about 0.55 up, which the material
+// reads as a slope too steep for turf, drawing bare stone in a row along every cliff.
 
 import { meanCurvature } from './SurfaceNets.ts';
 import { compactMesh } from './IslandSimplify.ts';
@@ -44,16 +40,15 @@ export interface GroundOptions {
 	contactVisibility?: ( x: number, y: number, z: number, nx: number, ny: number, nz: number ) => number;
 }
 
-/** The owned triangles of the ground that take the land's material, with the island mesh's
- * attributes: the lattice cut along the land's edge as the tiles cut it (SeabedTile.ts
- * `cutGround`), less the triangles wholly inside the cliff's rock. */
+/** The owned triangles of the ground that take the land's material, with the island mesh's attributes,
+ * less the triangles wholly inside the cliff's rock. */
 export function groundMesh( sdf: SDF, { own, height, land, aoSdf, contactVisibility }: GroundOptions ): MeshData {
 
 	const step = FLOOR_STEP;
 	const i0 = own[ 0 ] - APRON, k0 = own[ 1 ] - APRON;
 	const nx = own[ 2 ] - own[ 0 ] + 2 * APRON + 1, nz = own[ 3 ] - own[ 1 ] + 2 * APRON + 1;
 	const n = nx * nz;
-	// the heights with a point of apron, for central differences everywhere, as the tiles take them
+	// the heights with a point of apron, for central differences everywhere
 	const mx = nx + 2, h = new Float64Array( mx * ( nz + 2 ) );
 	for ( let k = 0; k < nz + 2; k ++ ) for ( let i = 0; i < mx; i ++ ) h[ k * mx + i ] = height( ( i0 + i - 1 ) * step, ( k0 + k - 1 ) * step );
 	const lattice = new Float32Array( n * 3 ), over = new Float64Array( n );
@@ -94,7 +89,6 @@ export function groundMesh( sdf: SDF, { own, height, land, aoSdf, contactVisibil
 		normalOf( normals, ( k * nx + i ) * 3, open( c - 1, c + 1 ), open( c + 1, c - 1 ), open( c - mx, c + mx ), open( c + mx, c - mx ) );
 
 	}
-	// the owned cells' triangles but those wholly inside the cliff's rock
 	const buried = new Uint8Array( total );
 	for ( let k = 0; k < nz; k ++ ) for ( let i = 0; i < nx; i ++ ) buried[ k * nx + i ] = hidden[ ( k + 1 ) * mx + i + 1 ];
 	for ( let v = n; v < total; v ++ ) {
@@ -143,9 +137,8 @@ export function groundMesh( sdf: SDF, { own, height, land, aoSdf, contactVisibil
 /** Which vertices of the solid's surface-nets mesh are the wall's rock the ground does not draw (a
  * triangle with one is the rock's: SurfaceNets.ts `keep`): those that rise STAND over the ground as
  * drawn (`ground`, Bathymetry.ts `floorAt`: on the steep ramp where the ground enters the rock the
- * lattice's triangles lie well under the height function) and lie on the wall (its rock's field is
- * the solid's there, or within `voxel` of it: the mesh rounds the corner where the wall meets the
- * ground over a cell). */
+ * lattice's triangles lie well under the height function) and lie on the wall (within `voxel` of its
+ * rock's field: the mesh rounds the corner where the wall meets the ground over a cell). */
 export function wallOverGround( sdf: SDF, ground: HeightFn, voxel: number ): ( x: number, y: number, z: number ) => boolean {
 
 	const rock = sdf.rock!;
