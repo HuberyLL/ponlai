@@ -4,15 +4,12 @@ import type { GridApi, Vec2 } from '../sim/types.ts';
 
 // The placement ring: where a building would stand under the pointer, green or red.
 //
-// Where a building would stand under the pointer while the player places it: a ring the size
-// of the ground its kind blocks (its footprint radius, sim/registry.ts BuildingDef), laid on the
-// turf, light green where it can go and red where it cannot. It is drawn over the meadow (no depth
-// test), so tall grass never hides it, and casts nothing. It shows only while placing. `show` says whether the ring changed (the app's temporal
-// anti-aliasing converges a paused frame again only when told: Placement.ts).
+// The ring is the size of the ground its kind blocks (sim/registry.ts BuildingDef). It has no depth
+// test, so tall grass never hides it.
 
 const SEGMENTS = 48;
 const WIDTH = 0.07;
-// above the ground, so the ring follows the turf rather than cutting into it
+// m above the ground, so the ring follows the turf rather than cutting into it
 const LIFT = 0.05;
 const OK = new THREE.Color( 0.45, 1.0, 0.5 ).multiplyScalar( 0.6 );
 const REFUSED = new THREE.Color( 1.0, 0.3, 0.2 ).multiplyScalar( 0.6 );
@@ -23,7 +20,7 @@ export class PlacementPreview {
 	private readonly colour = uniform( new THREE.Color() );
 	private readonly positions: Float32Array;
 	private readonly attribute: THREE.BufferAttribute;
-	// what the ring shows now: a point, its radius and whether it is allowed there, or null (hidden)
+	// null: hidden
 	private shown: { x: number; z: number; radius: number; ok: boolean } | null = null;
 
 	constructor() {
@@ -48,14 +45,13 @@ export class PlacementPreview {
 		this.mesh = new THREE.Mesh( geometry, material );
 		this.mesh.name = 'chestPreview';
 		this.mesh.frustumCulled = false;
-		// after the opaque scene it lies on
 		this.mesh.renderOrder = 10;
 		this.mesh.visible = false;
 
 	}
 
-	/** Show the ring of a footprint radius at a point (null: hide it), green when the building can
-	 * go there; true when that changed what it shows. */
+	/** `p` null hides it. True when that changed what it shows: the app's temporal anti-aliasing
+	 * converges a paused frame again only when told (Placement.ts). */
 	show( p: Vec2 | null, radius: number, ok: boolean, grid: GridApi ): boolean {
 
 		const was = this.shown;

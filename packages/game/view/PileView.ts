@@ -7,30 +7,24 @@ import type { RGB } from './Props.ts';
 
 // Items lying on the ground: a heap of their kind, in a shallow basket where the turf would hide it.
 //
-// Items lying on the ground (sim/piles.ts) as a heap of their kind (Pieces.ts: a piece for each of
-// the pile's items up to the most its kind shows), on the turf, or for a kind the turf would hide
-// (one art has not drawn yet, as tied bundles) in a shallow woven basket as wide as the pile's half-metre cell, which holds it clear of
-// the grass. A pile holds what its cell holds (sim/piles.ts `PILE_CAPACITY`), so what was dropped
-// at once lies in piles side by side: piles of one kind on the turf that touch are drawn as one
-// heap (`groupPiles`), laid at their middle for their count together, each pile drawing the pieces
-// nearest its own cell, so the heap reads as one and each pile still lights alone when pointed at.
-// A heap of long things (logs, culms: Pieces.ts `lengthOf`) lies along a line of the ground grid
-// (`gridTurn`): it reaches past its own cells, and slanting it would cross more of the cells round.
+// A pile holds what its cell holds (sim/piles.ts `PILE_CAPACITY`), so what was dropped at once lies
+// in piles side by side: piles of one kind on the turf that touch are drawn as one heap
+// (`groupPiles`), laid at their middle for their count together, each pile drawing the pieces
+// nearest its own cell. The heap reads as one, and each pile still lights alone when pointed at.
+//
 // The pieces vary by a hash of where the group's first pile lies, so a loaded game draws it the
-// same; the geometry is built again only when its group or a count in it changes. It shares one
-// material with every building and site (Props.ts buildingMaterial), with a sample among those the
-// game compiles at start (GameView "First draws").
+// same. The geometry is built again only when its group or a count in it changes.
 
 // the basket: a floor, and a wall of staves leaning out between two hoops
 const WEAVE: RGB = [ 0.21, 0.15, 0.08 ], FLOOR = 0.13, RIM = 0.22, RADIUS = 0.25, STAVES = 14;
 const tint = ( c: RGB, f: number ): RGB => [ c[ 0 ] * f, c[ 1 ] * f, c[ 2 ] * f ];
 
-// piles whose cells touch (centres a cell apart, diagonals too)
+// centres a cell (half a metre) apart, diagonals too
 const TOUCH = 0.5 * 1.01;
 const countOf = ( p: PileState ): number => Object.values( p.items )[ 0 ] ?? 0;
 
-/** The piles drawn as one heap with each pile: those of its kind on the turf whose cells touch it,
- * or touch one that does; by id, each with the group it is in (a basket's kind: itself alone). */
+/** By id, each with the group it is in: the piles of its kind on the turf whose cells touch it,
+ * or touch one that does. A kind that lies in a basket is itself alone. */
 export function groupPiles( piles: readonly PileState[] ): Map<string, PileState[]> {
 
 	const groups = new Map<string, PileState[]>();
@@ -47,7 +41,7 @@ export function groupPiles( piles: readonly PileState[] ): Map<string, PileState
 			groups.set( q.id, group );
 
 		}
-		// (in an order of where they lie, so a loaded game's group lays the same)
+		// in an order of where they lie, so a loaded game's group lays the same
 		group.sort( ( a, b ) => a.x - b.x || a.z - b.z );
 
 	}
@@ -55,7 +49,6 @@ export function groupPiles( piles: readonly PileState[] ): Map<string, PileState
 
 }
 
-// what a pile's drawing depends on: its group, by place and count
 const keyOf = ( group: readonly PileState[] ): string => group.map( ( q ) => `${ q.x },${ q.z }:${ countOf( q ) }` ).join( ';' );
 
 // A builder that keeps only the pieces nearest a pile's own cell among its group's.
@@ -97,10 +90,9 @@ class ShareBuilder extends PropBuilder {
 
 }
 
-// A long thing's heap lies along a line of the ground grid, the way its piles spread further (either
-// way where they spread alike, by the hash), so it runs over its own cells and as few others as it
-// can instead of slanting across the cells round it, and a turn of a few degrees keeps it from
-// reading as ruled.
+// Along the way its piles spread further, by the hash where they spread alike: the heap reaches
+// past its own cells, and slanting it would cross more of the cells round. A turn of a few degrees
+// keeps it from reading as ruled.
 function gridTurn( group: readonly PileState[], hash: ( k: number ) => number ): number {
 
 	const spread = ( f: ( q: PileState ) => number ) => Math.max( ...group.map( f ) ) - Math.min( ...group.map( f ) );
@@ -110,7 +102,7 @@ function gridTurn( group: readonly PileState[], hash: ( k: number ) => number ):
 
 }
 
-// its share of its group's heap, in a basket where its kind lies in one
+// its share of its group's heap
 function pileGeometry( p: PileState, group: readonly PileState[] ): THREE.BufferGeometry {
 
 	const first = group[ 0 ], kind = pileKind( p ), hash = ( k: number ) => hashAt( first.x, first.z, k ), basket = inBasket( kind );
@@ -164,14 +156,14 @@ export class PileView {
 
 	}
 
-	/** Whether this is the pile drawn (a loaded game may have another under the same id). */
+	/** False for another pile under the same id (a loaded game's). */
 	draws( p: PileState ): boolean {
 
 		return p.x === this.x && p.z === this.z && pileKind( p ) === this.kind;
 
 	}
 
-	/** The pile as it is now, in its group as it is now (groupPiles); true when its shape changed. */
+	/** True when its shape changed. */
 	update( p: PileState, group: readonly PileState[] ): boolean {
 
 		const key = keyOf( group );
