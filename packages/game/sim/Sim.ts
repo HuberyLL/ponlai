@@ -569,10 +569,11 @@ export class Sim {
 	/** Every question that is to be put now, put: to the minds first (`wakeMinds`); then to each
 	 * islander's agent, what to do next when something happened to it or round it that has it decide
 	 * (senses.ts) or it has nothing under way, never while its mind thinks or it is in a talk
-	 * (talk.ts). A body whose mind waits for its turn, or to be asked again after it failed, decides as
-	 * ever, by the plan it has. A question written as put but not in flight is one a loaded game takes
-	 * up again. An islander moved from outside (an action or a walk that belongs to no activity) is
-	 * asked once that is over. */
+	 * (talk.ts). A body that chose to think and waits for its mind's turn has decided: it is asked only
+	 * when something happens that has it decide. One whose mind waits for the player's words alone, or
+	 * to be asked again after it failed, decides as ever, by the plan it has. A question written as put
+	 * but not in flight is one a loaded game takes up again. An islander moved from outside (an action
+	 * or a walk that belongs to no activity) is asked once that is over. */
 	wake(): void {
 
 		this.wakeMinds();
@@ -582,7 +583,9 @@ export class Sim {
 			const { due, asked, after } = v.wake, idle = ! v.action && ! v.path;
 			// (a body whose mind thinks decides nothing new: it goes on, or waits where it is)
 			if ( this.thinking( v.id ) || this.talks.has( v.id ) ) continue;
-			if ( ( due || asked || ( idle && ! v.activity ) ) && ( idle || v.activity ) && tick >= after ) this.ask( v.id );
+			// (the reasons of a thought that was in flight when the game was saved are still in `thinking`)
+			const waits = this.minds( v ) && [ ...v.wake.mind, ...v.wake.thinking ].includes( 'think' );
+			if ( ( due || asked || ( idle && ! v.activity && ! waits ) ) && ( idle || v.activity ) && tick >= after ) this.ask( v.id );
 
 		}
 

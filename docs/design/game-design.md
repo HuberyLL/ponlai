@@ -390,7 +390,9 @@ When an islander knows that someone spoke, and when its mind thinks:
   those the player spoke to first, then the others in the order they began to wait. One whose turn
   came to nothing keeps its place; one who falls asleep waiting leaves the queue. Those in a talk
   answer together instead, and what their minds waited for is answered there. A body whose mind
-  waits decides as ever; only while its mind thinks does it make no new choice.
+  waits because the player spoke decides as ever. One that chose to think has decided, and is asked
+  again before its mind's turn only when something happens. While its mind thinks, a body makes no
+  new choice.
 - Words said to a mind while it thinks drop what it thought, and it thinks again for the same
   reasons; words it only overheard drop nothing.
 - For each line the game keeps who said it, to whom, when, where and who heard it; the record keeps
@@ -682,15 +684,14 @@ rules' to say.
   line or above and burnt below it again.
 - Its action ended, done or failed (not when it broke it off itself for another).
 - Its mind came back from thinking.
-- It has nothing under way.
+- It has nothing under way, unless it chose to think and waits for its mind's turn.
 
 What reaches it and is kept only, never asked about: what others do in sight with what is
 everyone's (storing, taking out, adding fuel, delivering, handing to another), the sky and the wind
 turning, someone coming back into sight, what its mind did (its own words included), who walked off
 from a talk, and the player's words to it, which go to its mind.
 
-It is never asked while its mind thinks. Then it goes on with what it has in hand. While its mind
-waits for its turn, it is asked as ever. An answer that
+It is never asked while its mind thinks. Then it goes on with what it has in hand. An answer that
 lands while its mind thinks, begun since it was asked, is dropped, and the body is asked again once
 the mind is back. After an action over in an instant, the next is asked a game minute after it
 began, so one that picks such things without end is not asked without end. An answer that could
