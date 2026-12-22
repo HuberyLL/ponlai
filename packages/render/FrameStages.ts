@@ -246,7 +246,7 @@ export function createFrameStages( render: RenderParts, host: FrameHost, shared:
 			if ( ! render.manualSun && host.environmentLook.exposure ) {
 
 				S.exposure = sky.grade.exposure;
-				// the night's grade (Pipeline NIGHT)
+				// the display's night weight (its keys: look/DisplayLook.ts)
 				S.night = sky.grade.night;
 				// the exposure's own night weight (its keys: look/ExposureLook.ts)
 				S.exposureNight = sky.grade.exposureNight;

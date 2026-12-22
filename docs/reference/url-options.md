@@ -556,7 +556,6 @@ the island's or the game's.
     radiance, so each pixel's coverage is exact in the opaque colour. `grassMask:albedo` draws them
     unlit in their own diffuse colour. Both are for `tools/island/meadow-light.mjs`.
 - The colour grading and display switches:
-  - Look adjustments that were taken out come back with `tone:0.5` and `filmNight:true`.
   - `localTone:false` builds the display chain without its local tone mapping.
   - `streaks:<n>` scales the amount of cirrus (0 turns it off), and `streakMask:true` paints its
     pixels for `img.py stats --mask` (`packages/render/sky/SkyTrack.ts`, `SkyDome.ts`).

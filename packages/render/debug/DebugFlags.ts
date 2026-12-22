@@ -67,9 +67,8 @@
 // `look.clearSky`), read whenever the sky tracks the clock (an environment bake later).
 // `keyLift = false` keeps the direct light and the sun's shadows on the low key's own direction
 // (lighting/KeyLift.ts), read at each publish of the lighting.
-// Read at load: `tone` (a number, 0 unless set) and `filmNight = true` bring back the grade's tone
-// and the film's night (post/Pipeline.ts TONE, post/PipelineDisplay.ts NIGHT); `localTone = false`
-// builds the display chain without its local tone mapping (post/LocalTone.ts).
+// Read at load: `localTone = false` builds the display chain without its local tone mapping
+// (post/LocalTone.ts).
 // The meadow's light, each on unless false: `meadowShadows` (its screen-space shadows and the
 // vegetation's depth pass, post/MeadowShadows.ts), `groundCast` (the crowns' shadow on the turf,
 // materials/TerrainMaterial.ts), `groundShadow` (the blades' screen-space shadow on the turf, the

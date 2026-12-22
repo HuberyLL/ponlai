@@ -309,7 +309,6 @@ export function addLookFolders( render: RenderParts, page: PageParts ) {
 		gradeF.close();
 
 	}
-	postF.add( S, 'tone', 0, 1, 0.01 );
 	postF.add( S, 'vignette', 0, 1, 0.01 );
 	// the haze (weather/VolumetricHaze.ts): its slices, its medium (the weather and the hour's key set the
 	// haze's amount, colour and shape, the fog's and the mist's amount: weather/HazeKeys.ts), its light, the
