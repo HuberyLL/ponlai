@@ -11,27 +11,19 @@ import type { HeightFn } from './WorldShapes.ts';
 // The island's plants: the things placed on the land, one after another.
 //
 // The island holds plants in layers round its woods, with open meadow between them, never filled
-// (docs/design/island.md, The other plants): the tallest layer is the bamboo's groves
-// and a few stands of pines; a middle layer stands at the woods' open edges and in small islands on
-// the meadow; a low layer grows in the woods' shade. Where each kind stands is its folder's
-// (things/<name>/Place.ts) or an arrangement's of several (things/arranged/); this module runs them
-// in their order (things/Placed.ts) and holds what they share.
-// Every plant keeps a room clear of those placed before it (`room`, by kind), so none stands in
-// another's crown; a kind with no room (the bamboo) holds no ground. Each kind's places are drawn
-// from a hash of their world lattice cell and the land's fields alone, the same on every load of one
-// world and for any land; a plant's `tint` is its seed, which names it. A land without its plants
-// (`plants=off`, PlantSwitch.ts) holds none of them.
+// (docs/design/island.md, The other plants). Where each kind stands is its folder's
+// (things/<name>/Place.ts) or an arrangement's of several (things/arranged/); this module runs them in
+// their order (things/Placed.ts) and holds what they share. Every plant keeps a room clear of those
+// placed before it (`room`, by kind), so none stands in another's crown; a kind with no room (the
+// bamboo) holds no ground. Each kind's places are drawn from a hash of their world lattice cell and the
+// land's fields alone; a plant's `tint` is its seed, which names it.
 //
-// Two passes, one placement: the land's own (`plantLand`) places everything but the shade's last
-// lattice from the land and its grids alone (the land's height for the gates, the footprint's
-// distance for the beach's sand, the edge of the turf's top from the footprint: RimGround.ts
-// `landRimDistance`), in the world's workers with the land (LandPlacement.ts), so it is cached
-// with the land's record and the headless game holds the same plants (the resources among them:
-// Resources.ts). The page's (`plantIsland`) seats those on its height map and places the shade's
-// lattice after them, from the rim ground: the shade in a grove's edge and the ferns on a cliff's
-// top, which need the cliff's real edge, interleaved in one lattice and kept clear of the plants
-// placed before them as one pass keeps them. So every list and its order is that of one pass.
-// Plain numbers and no three.js.
+// Two passes, one placement: the land's own (`plantLand`) places everything but the shade's last lattice
+// from the land and its grids alone, in the world's workers with the land (LandPlacement.ts), so it is
+// cached with the land's record and the headless game holds the same plants (the resources among them:
+// Resources.ts). The page's (`plantIsland`) seats those on its height map and places the shade's lattice
+// after them, from the rim ground: the shade in a grove's edge and the ferns on a cliff's top, which
+// need the cliff's real edge. Every list and its order is that of one pass. No three.js.
 
 /** What the island's plants are placed on: the land's terrain rasters (`terrain`), the box of its
  * chunks the lattices run over (`box`), the distance from the edge of the turf's top (`rim`, m,
@@ -47,15 +39,12 @@ export interface PlantGround {
 	walk: ( x: number, z: number ) => boolean;
 }
 
-// every thing's list, in the things' order
 type Lists = Record<string, ThingFoot[]>;
 const noPlants = (): Lists => Object.fromEntries( PLACED.map( ( { name } ) => [ name, [] ] ) );
 
-/** The island's plants on the land of `ground` (see the header) but what the page places
- * (`plantIsland`). None on a land without its plants (PlantSwitch.ts). The
- * world's workers place them from the land alone (LandPlacement.ts); every plant they place stands
- * farther than the coast's band from the coast, where that ground's rim distance is the rim
- * ground's. */
+/** The island's plants on the land of `ground` but what the page places (`plantIsland`); none on a land
+ * without its plants (PlantSwitch.ts). Every plant placed here stands farther than the coast's band
+ * from the coast, where that ground's rim distance is the rim ground's. */
 export function plantLand( ground: PlantGround ): ThingSites {
 
 	const plants = noPlants();
@@ -71,11 +60,9 @@ export function plantLand( ground: PlantGround ): ThingSites {
 
 }
 
-/** The island's plants on `data`'s land (see the header): those of its land's own placement
- * (`plantLand`, in the land's record: WorldData `placed`) on the page's height map, then the page's
- * arrangements, which read the rim ground's distance at a cliff's top, kept clear of the others as one
- * placement keeps them and of the outcrops' stones. None on a land without its plants
- * (PlantSwitch.ts). */
+/** The island's plants on `data`'s land: those of its land's own placement (`plantLand`, WorldData
+ * `placed`) on the page's height map, then the page's arrangements, kept clear of the others and of the
+ * outcrops' stones. None on a land without its plants (PlantSwitch.ts). */
 export function plantIsland( data: WorldData ): ThingSites {
 
 	const plants = noPlants();
@@ -94,8 +81,8 @@ export function plantIsland( data: WorldData ): ThingSites {
 
 }
 
-// The steps one placement shares, adding to `plants`, each plant kept clear of those already in
-// them (their rooms, by kind: `keep`) and of `stones` (the outcrops' stones, by their rooms).
+// The steps one placement shares, adding to `plants`, each plant kept clear of those already in them
+// (`keep`) and of `stones`.
 function planter( { box, rim, height }: Pick<PlantGround, 'box' | 'rim' | 'height'>, plants: Lists, stones: readonly { x: number; z: number; room: number }[] = [] ) {
 
 	// the land's top, off the cliff's edge (an inset under RimGround.ts RIM_REACH, the farthest in the
@@ -133,7 +120,6 @@ function planter( { box, rim, height }: Pick<PlantGround, 'box' | 'rim' | 'heigh
 	for ( const p of rooms( plants ) ) hold( p.x, p.z, p.room );
 	// (a stone's room is under the widest plant's, the lattice's cell)
 	for ( const s of stones ) hold( s.x, s.z, s.room );
-	// every cell of a world lattice of `cell` m over the land's chunks, in row order
 	const lattice = ( cell: number, visit: ( i: number, j: number ) => void ) => {
 
 		for ( let j = Math.floor( box.z0 / cell ); j * cell < box.z1; j ++ ) for ( let i = Math.floor( box.x0 / cell ); i * cell < box.x1; i ++ ) visit( i, j );

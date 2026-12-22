@@ -10,63 +10,46 @@ import { looseLeaf } from '../things/bamboo/Materials.ts';
 
 // Bamboo leaves the wind takes off the island, simulated in a fixed pool on the GPU.
 //
-// Bamboo leaves the wind takes off the island: a pool of leaves simulated on the GPU, one
-// compute pass on the frame graph (`leavesPass`), drawn as one instanced mesh in the opaque
-// scene.
+// A pool of leaves simulated on the GPU, one compute pass on the frame graph (`leavesPass`), drawn as
+// one instanced mesh in the opaque scene.
 //
 // The pool is a ring of CAPACITY slots, fixed at load, so a change of weather swaps no buffer and
-// builds no pipeline. Births. Each frame the main thread turns the scene clock's step
-// times the attempt rate, k pi R^2 U (U the mean wind's speed, no gusts), into a whole count,
-// carrying the fraction to the next frame, and the slots after a write pointer (which wraps at
-// the capacity) take that many new leaves: no atomics, free list or compaction. A leaf lives
-// under LIFE[ 1 ] seconds, and the capacity covers the births over that of the strongest wind
-// level (Weather.ts WIND_LEVELS), those off the land included, since each takes a slot: so the
-// ring never overwrites a living leaf there. A new leaf's point is drawn uniformly by area over
-// a disc of RADIUS around the camera's target (where the view looks, not the camera, which
-// stands tens of metres off in the air), and dropped within CLEAR of the camera itself (no leaf
-// born against the lens) or off the land (the shore field): so the leaves appear wherever the
-// view is and never over the sea, and the births that stand are k times the land inside the disc
-// times U. A leaf that stands starts 9 to 14 m over the ground there, at the crowns' tops, where
-// the island camera sees it. Its point, life, fall speed, size, spin, tilt and tint are hashes
-// of the scene clock's whole-step count and its place in the frame's births, so a stepped clip
-// replays; the sky's leaves depend on the camera's path, which rendering history may
-// (ARCHITECTURE.md, rule 4).
+// builds no pipeline. Births. Each frame the main thread turns the scene clock's step times the attempt
+// rate, k pi R^2 U (U the mean wind's speed, no gusts), into a whole count, carrying the fraction to the
+// next frame, and the slots after a write pointer take that many new leaves: no atomics, free list or
+// compaction. The capacity covers the births over the longest life in the strongest wind level
+// (Weather.ts WIND_LEVELS), those off the land included, since each takes a slot: so the ring never
+// overwrites a living leaf. A new leaf's point is drawn uniformly by area over a disc around the
+// camera's target (where the view looks, not the camera, which stands tens of metres off in the air),
+// and dropped near the camera itself or off the land (the shore field). Its values are hashes of the
+// scene clock's whole-step count and its place in the frame's births, so a stepped clip replays; the
+// sky's leaves depend on the camera's path, which rendering history may (ARCHITECTURE.md, rule 4).
 //
-// Motion, at fixed steps of STEP seconds on a grid of the scene clock: a frame takes the steps
-// it crosses and draws between the last two by the fraction past the last; each step reads the
-// frame's wind moved back to the step's time (Wind.ts `windBefore`, so the gusts' scroll and
-// time are still read in Wind.ts alone). A leaf's velocity relaxes at RELAX toward the air's,
-// the mean wind times a gust factor (`gustAt` where the leaf is: 1 up to the weather's
-// gustiness) times a gain by height over the ground (HEIGHT_GAIN: still air at the ground, a
-// fast thin layer just above it; ALOFT: the free wind above, which carries the leaves out over
-// the meadow and the sea), plus a divergence-free turbulence (`leafCurl`, the curl of a noise
-// potential whose vertical component is the strongest, so it swirls mostly level), and falls at
-// its own terminal speed in still air; symplectic Euler. It spins about the vertical at its own
-// rate and keeps its birth tilt. Within LAND_GAP of the ground with the force downward it lands:
-// velocity zero, and from then it reads only the ground's height at its point (the plateau from
-// the soil map, Soil.ts, or the sea level off the land), and lies down within FLATTEN seconds to
-// REST_TILT. It fades in and out by its size over the ends of its life. A frame born leaves take
-// their first step at the next frame.
+// Motion, at fixed steps on a grid of the scene clock: a frame takes the steps it crosses and draws
+// between the last two by the fraction past the last; each step reads the frame's wind moved back to the
+// step's time (Wind.ts `windBefore`, so the gusts' scroll and time are still read in Wind.ts alone). A
+// leaf's velocity relaxes toward the air's, the mean wind times a gust factor (1 up to the weather's
+// gustiness) times a gain by height over the ground (HEIGHT_GAIN: still air at the ground, a fast thin
+// layer just above it; ALOFT: the free wind above, which carries the leaves out over the meadow and the
+// sea), plus a divergence-free turbulence (`leafCurl`), and falls at its own terminal speed in still
+// air; symplectic Euler. Landed, it reads only the ground's height at its point (the plateau from the
+// soil map, Soil.ts, or the sea level off the land). Leaves take their first step in the frame after
+// their birth.
 //
-// History. A scene jump or a load (`reset`) clears the pool and prewarms it in one dispatch of a
-// second kernel (`prewarm`, only then): the births of the last LIFE[ 1 ] seconds at the present
-// rate, in the present disc, each integrated from its birth to now with the same step (the steps
-// a prewarm replays take the present wind moved back to their time, Wind.ts `windBefore`, as the
-// live steps of a frame do between its wind's updates), so the sky holds its steady count at
-// once. The test mode turns the leaves off whole (IslandStages.ts `createWorld` does not
-// make them: TestMode.ts), so `settled` never waits for them; outside it their frames are compared within a
-// tolerance.
+// History. A scene jump or a load (`reset`) clears the pool and prewarms it in one dispatch of a second
+// kernel (`prewarm`, only then): the births of the last LIFE[ 1 ] seconds at the present rate, in the
+// present disc, each integrated from its birth to now in the present wind moved back, so the sky holds
+// its steady count at once. The test mode does not make the leaves (IslandStages.ts `createWorld`), so
+// `settled` never waits for them; outside it their frames are compared within a tolerance.
 //
-// Drawn with the bamboo crowns' leaf light (vegetation/Material.ts's 'leaf' family: the dithered
-// coverage band, the vegetation tag, translucency, the screen-space AO and shade), from
-// one leaf of the bamboo's own atlas (things/bamboo/Materials.ts `looseLeaf`) tinted per leaf in the
-// crowns' colours along their band, a YELLOW share of them in its yellow (a leaf that falls has
-// often turned, and the crowns' greens hardly show against the meadow). It casts no shadow and
-// stays out of the sea's mirror (IslandStages.ts createWorldViews; render/ocean/SeaMirror.ts
-// `leaveOut`): a leaf of this size reads as nothing there. Under the temporal modes it writes
-// its motion from the previous rendered frame's position, angle and tilt, which the kernels keep
-// once per frame. `debugFlags.fallingLeaves = false`, or the player's option off (`enabled`),
-// skips the pass and hides the leaves (both read every frame); turned back on, the pool goes on from where it stopped.
+// Drawn with the bamboo crowns' leaf light (vegetation/Material.ts's 'leaf' family), from one leaf of
+// the bamboo's own atlas tinted per leaf in the crowns' colours, a YELLOW share of them in its yellow (a
+// leaf that falls has often turned, and the crowns' greens hardly show against the meadow). It casts no
+// shadow and stays out of the sea's mirror (render/ocean/SeaMirror.ts `leaveOut`): a leaf of this size
+// reads as nothing there. Under the temporal modes it writes its motion from the previous rendered
+// frame's position, angle and tilt, which the kernels keep once per frame.
+// `debugFlags.fallingLeaves = false`, or the player's option off (`enabled`), skips the pass and hides
+// the leaves; turned back on, the pool goes on from where it stopped.
 
 type F = THREE.Node<'float'>;
 type I = THREE.Node<'int'>;
@@ -80,7 +63,6 @@ const STEP = 1 / 60;
 /** The steps' epoch, s: steps are counted from its start (a whole number of turbulence shapes). */
 const EPOCH = 24;
 const EPOCH_STEPS = Math.round( EPOCH / STEP );
-/** The ring's slots. */
 export const CAPACITY = 49152;
 /** Births per second per m² of land per m/s of mean wind. */
 const RATE = 5e-3;
@@ -142,11 +124,8 @@ function pcg( n: U ): U {
 
 }
 
-/** A hash of two words and a salt, as a word. */
 const hashWord = ( a: U, b: U, salt: number ): U => pcg( pcg( b.add( uint( salt * 0x9e3779b9 >>> 0 ) ) ).bitXor( a ) );
-/** The same in 0..1. */
 const hashUnit = ( a: U, b: U, salt: number ): F => float( hashWord( a, b, salt ).shiftRight( uint( 8 ) ) ).mul( 1 / 16777216 );
-/** A leaf's value of a salt, from its seed. */
 const leafUnit = ( seed: U, salt: number ): F => hashUnit( seed, uint( 0 ), salt );
 
 /** A piecewise-linear function through `keys` ( x, y ), constant past the ends. */
@@ -164,10 +143,9 @@ function piecewise( x: F, keys: readonly ( readonly [ number, number ] )[] ): F 
 
 }
 
-// The turbulence's velocity at p (noise cells): the curl of a potential psi = ( TURB_LEVEL n.x,
-// n.y, TURB_LEVEL n.z ), n a vector noise, by central differences; divergence-free, its level
-// components ( d psi_z / dy - d psi_y / dz, d psi_y / dx - d psi_x / dy ) carried by the strong
-// vertical potential. (Curl noise: Bridson, Hourihan and Nordenstam, SIGGRAPH 2007.)
+// The turbulence's velocity at p (noise cells): the curl of a potential psi = ( TURB_LEVEL n.x, n.y,
+// TURB_LEVEL n.z ), n a vector noise, by central differences; its vertical component is the strongest,
+// so it swirls mostly level. (Curl noise: Bridson, Hourihan and Nordenstam, SIGGRAPH 2007.)
 const leafCurl = /*@__PURE__*/ Fn( ( [ p ]: [ V3 ] ) => {
 
 	const e = 0.1;
@@ -207,9 +185,7 @@ export interface FallingLeavesOptions {
 export class FallingLeaves {
 
 	readonly mesh: THREE.Mesh;
-	/** The live step, every frame but a reset's. */
 	readonly kernel: THREE.ComputeNode;
-	/** The reset: clears the pool and prewarms it, in a reset's frame only. */
 	readonly prewarm: THREE.ComputeNode;
 	private readonly wind: Wind;
 	private readonly u = {
@@ -229,9 +205,8 @@ export class FallingLeaves {
 	private lastStep = 0;
 	private resetPending = true;
 	private head = 0;
-	// the births' fraction carried to the next frame
 	private carry = 0;
-	/** This frame resets the pool: the pass dispatches `prewarm` instead of `kernel`. */
+	/** The pass dispatches `prewarm` instead of `kernel` this frame. */
 	resetting = false;
 	private readonly buffers: Record<'pos' | 'vel' | 'state', THREE.StorageBufferNode<'vec4'>>;
 
@@ -273,8 +248,7 @@ export class FallingLeaves {
 			const lookNow = look.element( i ).toVar();
 			const lifeOf = ( n: U ) => mix( float( LIFE[ 0 ] ), float( LIFE[ 1 ] ), leafUnit( n, 2 ) );
 
-			// a leaf born from a hash of the frame and its place in the frame's births: it stands if
-			// its point in the disc is on land and clear of the camera
+			// it stands if its point in the disc is on land and clear of the camera
 			const spawn = ( place: U, salt: number ) => {
 
 				seed.assign( hashWord( u.frame, place, salt ).shiftRight( uint( 8 ) ) );
@@ -294,7 +268,6 @@ export class FallingLeaves {
 
 			};
 
-			// one fixed step, s
 			const step = ( s: I ) => {
 
 				If( st.x.notEqual( NONE ), () => {
@@ -307,7 +280,6 @@ export class FallingLeaves {
 
 					} ).ElseIf( st.x.equal( FLYING ), () => {
 
-						// the wind's state at this step: the frame's moved back to it (Wind.ts)
 						const back = float( u.last.sub( s ) ).add( u.alpha ).mul( STEP ).toVar();
 						const air = windBefore( w, back );
 						const drift = air.displacement;
@@ -346,7 +318,6 @@ export class FallingLeaves {
 
 					} ).Else( () => {
 
-						// landed: on the ground where it lies
 						p.y.assign( groundOf( p.xz ).height );
 						st.y.addAssign( STEP );
 
@@ -435,8 +406,7 @@ export class FallingLeaves {
 		const looks = look.toAttribute() as unknown as V4;
 		const position = leafCorner( now.xyz, now.w, looks.y, looks.x );
 		const previous = leafCorner( was.xyz, was.w, looks.w, looks.z );
-		// the crowns' colours along their band (things/bamboo/Materials.ts `looseLeaf`), picked by
-		// share
+		// the crowns' colours along their band, picked by share
 		const pick = ( state.toAttribute() as unknown as V4 ).z;
 		const { tints, translucency } = looseLeaf, yellow = tints[ tints.length - 1 ].tint;
 		let colour: V3 = vec3( ...yellow );
@@ -494,7 +464,7 @@ export class FallingLeaves {
 
 		const u = this.u;
 		this.mesh.visible = this.active;
-		// (off, the pool waits: back on, it takes at most MAX_STEPS and goes on)
+		// (back on, the pool takes at most MAX_STEPS and goes on)
 		if ( ! this.active ) return;
 		const step = Math.floor( time / STEP );
 		const epoch = Math.floor( step / EPOCH_STEPS );
@@ -517,7 +487,6 @@ export class FallingLeaves {
 		u.turbulence.value = TURB * speed;
 		if ( reset ) {
 
-			// the last LIFE[ 1 ] seconds' births
 			const count = Math.min( Math.floor( rate * LIFE[ 1 ] ), CAPACITY );
 			u.count.value = count;
 			this.head = count % CAPACITY;
@@ -534,7 +503,6 @@ export class FallingLeaves {
 
 	}
 
-	/** A scene jump: the next frame clears and prewarms the pool. */
 	reset(): void {
 
 		this.resetPending = true;
@@ -571,13 +539,9 @@ export class FallingLeaves {
 
 }
 
-/** The leaves' compute pass as an extra pass of the pipeline (post/ExtraPass.ts), declared before
- * the scene passes: fixed in size (the ring's slots), reading and writing only its own buffers; a
- * reset's frame dispatches the prewarm instead of the live step. `leaves` gives the pool once the
- * world exists (the warm-up runs before, and `main.ts` registers both kernels as latents then), or
- * null when the test mode leaves it out. Its declarations: the player's option turns it off; it keeps the
- * leaves' flight from frame to frame, which the test mode turns off whole (the pool is not made,
- * so nothing waits for it). */
+/** The leaves' compute pass as an extra pass of the pipeline (post/ExtraPass.ts), declared before the
+ * scene passes. `leaves` gives the pool once the world exists (the warm-up runs before, and `main.ts`
+ * registers both kernels as latents then), or null when the test mode leaves it out. */
 export function leavesPass( leaves: () => FallingLeaves | null ): ExtraPass {
 
 	return {

@@ -21,69 +21,41 @@ import { BARE_GROUND, FULL_LENGTH, GRASS_SHADOW, groundHeights, groundMap, groun
 // ("Procedural Grass in 'Ghost of Tsushima'", GDC 2021; cited below by minute), which took its
 // start from Outerra ("Procedural grass rendering", 2012-05-27).
 //
-// - Generation: the meadow is covered by world-aligned tiles of TILE_CELLS x TILE_CELLS cells
-//   (CELL m). For the tiles near enough and inside the view, a compute pass runs one thread per
-//   cell and decides whether its blade grows: the ground map says whether grass grows there (the
-//   blade picks one of the four nearest texels with the bilinear weights as probabilities, so
-//   the edge of the meadow is dithered rather than stepped) and where the ground lies. A cell's
-//   random values are hashes of its world cell, so a blade stays itself as the view moves. The
-//   tiles are taken near to far. Grown blades are compacted into one list (count, scan, scatter:
-//   deterministic, no atomics, so a paused frame is bit-identical) in two segments, the near blades and
-//   from LOW.from m on the far ones, drawn by two indirect draws, BLADES blades an instance, of
-//   VERTS and LOW.verts vertices a blade. A blade's make (`scatter`): its height from the grass-height map, its
-//   clump (a Voronoi cell) and its own hash; its facing's static sum (its own, out of its clump,
-//   the clump's way and down the slope of the ground map), to which the vertex stage adds the
-//   wind's heading (`bladeFacing`); its lean, bend and tip offset; its width, from its clump too,
-//   which the thinning widens as it drops blades far off (THIN_BLADES).
-// - The blade (`bladeVertex`): a quadratic Bezier from the root, of one width along it and closed
-//   at its tip, generated from the vertex and instance index alone; a short blade folds its strip
-//   into two leaves of its length, splayed apart about its facing (in the far draw the shorter
-//   leaf's tip left open: `bladeGeometry`). The wind
-//   (Wind.ts) sets the meadow's heading and each blade's sway, both in the vertex stage, so
-//   the blades are a function of the scene clock and the weather; the displacement field
-//   (vegetation/Displacement.ts), where the islanders walk, turns them and lays them over (PARTING).
-//   A blade's pose is a continuous function of the push: the push adds to the lean as a level
-//   vector, and turns the facing only by its part across it; never is a sum of directions that can
-//   cancel (the push, the wind's heading, the blade's own facing) normalised into a direction,
-//   which flips the blades half a turn in one frame where the sum passes through 0 (a walker
-//   heading into the wind pushes its way's middle against the blades' facing).
-// - The surface (`grassMaterial`): a few key colours along the blade, in one of two columns by
-//   its clump (BLADE_COLOUR), the root's darkness an occlusion (times the screen-space one,
-//   post/GTAO.ts), normals leaned out toward the edges, a translucency that rises from root to tip,
-//   by which the key's diffuse wraps round to the far side and light comes through the blade
-//   (`TRANSLUCENCY`); the gloss lowered with the distance (`SURFACE.farGloss`). Its ambient diffuse is the
-//   ambient volume's (lighting/AmbientSample.ts), degree 2, read per pixel half a metre above the
-//   blade's point, weighted by its translucency (`TRANSLUCENCY`). Not per tuft at generation: the blades and their cull are made when the view
-//   moves, while the volume is relit every frame the clock runs, so values stored then would lag
-//   the light; and per pixel, behind the vegetation's depth prepass, reads fewer texels than the
-//   blades' vertices would.
-// - Shadow: the blades stay out of the sun's map; the meadow shades its own layer, a top at
-//   0.628 of the blades' mean length over their roots, where it is read (MeadowLayer.ts
-//   `meadowLayerLight`, `GRASS_SHADOW`): whatever lies under the top (the lower blades, the turf under them, the
-//   ground beside it where the light comes over it) takes exp( -l / s ) of the key, l its ray's
-//   length under the top (`LAYER`), the ray running along the lifted key (lighting/KeyLift.ts,
-//   the direction the sun's map is cast along). The finer shadowing of blade on blade is the
-//   meadow's screen-space shadows (post/MeadowShadows.ts, `sunOcclusion`), held above the shadows' floor by translucency
-//   (`meadowShadowFloor`); the floor does not raise the layer's.
-// - The ground under the blades (TerrainMaterial.ts, MeadowLayer.ts `GRASS_ROOTS`): brown soil at every distance,
-//   seen through the gaps between the blades; darker on screen by the shadows alone.
+// - Generation: the meadow is covered by world-aligned tiles of TILE_CELLS x TILE_CELLS cells. For the
+//   tiles near enough and inside the view, a compute pass runs one thread per cell and decides whether
+//   its blade grows, from the ground map (the blade picks one of the four nearest texels with the
+//   bilinear weights as probabilities, so the edge of the meadow is dithered rather than stepped). A
+//   cell's random values are hashes of its world cell, so a blade stays itself as the view moves. Grown
+//   blades are compacted into one list (count, scan, scatter: deterministic, no atomics, so a paused
+//   frame is bit-identical) in two segments, the near blades and from LOW.from m on the far ones, drawn
+//   by two indirect draws.
+// - The blade (`bladeVertex`): a quadratic Bezier from the root, of one width along it and closed at its
+//   tip, generated from the vertex and instance index alone; a short blade folds its strip into two
+//   leaves of its length, splayed apart about its facing. The wind (Wind.ts) and the displacement field
+//   (vegetation/Displacement.ts), where the islanders walk, act in the vertex stage. A blade's pose must
+//   be a continuous function of the push: the push adds to the lean as a level vector, and turns the
+//   facing only by its part across it. Never normalise into a direction a sum of directions that can
+//   cancel (the push, the wind's heading, the blade's own facing): it flips the blades half a turn in
+//   one frame where the sum passes through 0 (a walker heading into the wind pushes its way's middle
+//   against the blades' facing).
+// - The ambient diffuse (`grassMaterial`) is the ambient volume's (lighting/AmbientSample.ts), read per
+//   pixel half a metre above the blade's point. Not per tuft at generation: the blades and their cull
+//   are made when the view moves, while the volume is relit every frame the clock runs, so values stored
+//   then would lag the light; and per pixel, behind the vegetation's depth prepass, reads fewer texels
+//   than the blades' vertices would.
+// - Shadow: the blades stay out of the sun's map; the meadow shades its own layer, a top at 0.628 of the
+//   blades' mean length over their roots, where it is read (MeadowLayer.ts `meadowLayerLight`). The
+//   finer shadowing of blade on blade is the meadow's screen-space shadows (post/MeadowShadows.ts), held
+//   above the shadows' floor by translucency (`meadowShadowFloor`); the floor does not raise the
+//   layer's.
+// - The ground under the blades (TerrainMaterial.ts, MeadowLayer.ts `GRASS_ROOTS`): brown soil at every
+//   distance, seen through the gaps between the blades; darker on screen by the shadows alone.
 //
-// The ground map (GrassGround.ts `plantGrass`): over the meadow's square (MEADOW_EXTENT, MEADOW_SIZE texels), the
-// turf anchors splatted bilinearly (those on the cliff's face under the lip left out): the share of
-// the anchors that hold turf (inland `supportsMeadow`, on the rim the rim's turf that
-// TerrainMaterial.ts draws, RimGround.ts `rimTurfCover`, and thinning into the bamboo groves:
-// things/bamboo/Groves.ts `grassOnLitter`), their mean height (on the lip a line in the rim distance,
-// LIP) and mean sky visibility, and the grass-height map (HEIGHT_MAP), which shortens toward the
-// land's edge only: the grass round a clearing in the litter keeps its height up to it. Its A holds
-// that height map free of the land's edge as well as what the edge takes off it (GROUND_A): the
-// blades read the shortened one (their lengths, their layer's shadow, and the shadow on what is not
-// turf), and only the turf's run under the layer reads the free one (`meadowGroundRuns`), so the turf
-// along the rim, under blades that shorten and thin, lies as deep in the layer as the turf inland and
-// does not take the key the layer's edge would let in. Generation reads it with texel loads, and
-// beside it the lip's map of the same size (MeadowLayer.ts `lipMap`: per texel the rim distance, the
-// roots' slope in it and the turf's reach, LIP), by which each blade on the lip takes its own roots'
-// height and grows no further out than the turf. Both are baked once, at load, with the sward and
-// crown fields the ground under the meadow reads (SwardField.ts).
+// The ground map and the lip's map beside it are GrassGround.ts's (`plantGrass`), baked once at load.
+// The blades read the grass-height map shortened toward the land's edge, and only the turf's run under
+// the layer reads the one free of it (`meadowGroundRuns`), so the turf along the rim, under blades that
+// shorten and thin, lies as deep in the layer as the turf inland and does not take the key the layer's
+// edge would let in.
 
 type F = THREE.Node<'float'>;
 type U = THREE.Node<'uint'>;
@@ -95,14 +67,11 @@ type Lanes = { element: ( i: U ) => U };
 
 // --- generation
 
-/** The cells per m^2 over the base of 100: 1.25, times the tier's `grassDensity` (IslandQuality.ts) or the flag's. With the
- * blades 2 cm wide, edge-on ones widened (THICKEN) and those under 0.6 m folded
- * (LENGTH), the blades covered 0.44 of the lawn in the island camera's view at 1, 0.5 at 1.2 and
- * 0.53 at 1.35, where the lawn's cover is 0.5 to 0.7 (tools/island/meadow-light.mjs); at 1.25, 0.51 there,
- * 0.61 from 24 m at 50 degrees (the mean of three headings) and 0.64 from 45 m. The centimetre
- * blades (WIDTH) keep their widths' mean of 1.2 cm by fewer cells: 1.04, as many blades' area as
- * 1.25 of 1 cm. (Measured without the far blades' thinning, which holds the cover: THIN_BLADES.) The
- * setting changes on a running page (`setMeadowDensity`); the flag holds the density whatever it. */
+/** The cells per m^2 over the base of 100, times the tier's `grassDensity` (IslandQuality.ts) or the
+ * flag's (which holds it whatever the setting). The lawn's cover should be 0.5 to 0.7
+ * (tools/island/meadow-light.mjs): with as many blades' area as here, and without the far blades'
+ * thinning, which holds the cover (THIN_BLADES), it was 0.51 in the island camera's view, 0.61 from
+ * 24 m at 50 degrees and 0.64 from 45 m. */
 const densityOf = ( setting: number ) => 1.04 * Number( debugFlags.grassDensity ?? setting );
 const TILE_CELLS = 256;
 /** The grid at the setting `setting`: a cell's side (m), a tile's, and the most tiles and blades
@@ -123,12 +92,11 @@ const GROUPS_PER_TILE = ( TILE_CELLS / BLOCK ) ** 2;
 /** Blades an instance of the draws and the vertices of one blade (a strip, or two leaves of a
  * folded blade: `bladeGeometry`), near and in the far draw (LOW). */
 const BLADES = 64, VERTS = 15, INDICES = ( VERTS - 2 ) * 3;
-/** The far draw: blades from `from` m off in space (at generation) take `verts` vertices,
- * three rows and the tip, half the near draw's; a near blade's rows move to the far draw's over
- * `start` to `start` + `width` m, a random `spread` m earlier per blade, so the far blades take
- * over with no change of shape (`bladeVertex`; the near shorter leaf's tip row opens over the
- * same band, as the far one's is open). A 0.3 m blade at 30 m is some twenty pixels tall
- * in the baseline's render under the island camera's view, where three segments draw its curve. */
+/** The far draw: blades from `from` m off in space (at generation) take `verts` vertices, three rows
+ * and the tip; a near blade's rows move to the far draw's over `start` to `start` + `width` m, a random
+ * `spread` m earlier per blade, so the far blades take over with no change of shape. A 0.3 m blade at
+ * 30 m is some twenty pixels tall under the island camera's view, where three segments draw its
+ * curve. */
 const LOW = { from: 30, verts: 7, start: 25, width: 5, spread: 3 };
 const LOW_INDICES = ( LOW.verts - 2 ) * 3;
 /** A blade of `verts` vertices: its rows (two vertices each, the tip one), its segments as a
@@ -149,15 +117,13 @@ const TALLEST = 1;
 
 const DEG = Math.PI / 180, TAU = Math.PI * 2;
 /** The blades' heights (m): h = `full` ( `vary` ( c xi_clump - 1/4 ) + m ) ( 1 - `mix` + `mix` xi ),
- * m the grass-height map (0..1), `full` the height where it stands at 1 (the map's calibration:
- * 0.4 m at its mean), c the blade's nearness to its clump's centre and xi_clump the mean of three of
- * the clump's randoms (`CLUMP`), so the clump term is positive about the centre and negative toward
- * the edge; at least `least`, at most TALLEST; where the map is below `bare` no blade grows. Blades
- * shorter than `fold` fold into two leaves of their length (`bladeGeometry`, FOLD). */
+ * m the grass-height map (0..1), c the blade's nearness to its clump's centre and xi_clump the clump's
+ * own random (CLUMP), so the clump term is positive about the centre and negative toward the edge; at
+ * least `least`, at most TALLEST; where the map is below `bare` no blade grows. Blades shorter than
+ * `fold` fold into two leaves of their length (FOLD). */
 const LENGTH = { full: FULL_LENGTH, vary: 0.6, mix: 0.3, least: 0.04, bare: 0.05, fold: 0.6 };
-/** A blade's width (m): `least` + `vary` xi, times 1 + `clump` ( c xi_clump - 1/4 ) (wider toward
- * its clump's centre) and the thinning's widening (THIN_BLADES); the same along the whole blade, which closes
- * at its tip's one vertex. `grassWidth` (load-time flag) scales it. */
+/** A blade's width (m): `least` + `vary` xi, times 1 + `clump` ( c xi_clump - 1/4 ) (wider toward its
+ * clump's centre) and the thinning's widening (THIN_BLADES). `grassWidth` (load-time flag) scales it. */
 const WIDTH = { least: 0.007, vary: 0.01, clump: 0.5, scale: Number( debugFlags.grassWidth ?? 1 ) };
 /** The rows along a blade: a single blade's rows stand evenly over t in [ `from`, `to` ] of its
  * curve (the tip at 1); a folded blade's leaves at t = 1 - ( 1 - u )^2, u even along the leaf, their
@@ -178,13 +144,12 @@ const BEND = { arch: 0.3, offset: 0, middle: 0.5 };
  * four and three segments of their rows hold the curve without a visible kink. */
 const FOLD = { split: 0.6, bend: 0.6 };
 /** The blades' facing in the vertex stage, before the displacement field turns it (PARTING): their
- * static sum (`scatter`, FACING) plus `wind` times the wind's heading, normalised. A strong wind
- * shows in the blades' sway and its gusts (SWING), not in their facing. The island camera looks
- * down into the sward from every heading, and a blade leaning toward the eye is foreshortened, so
- * the shared lean moves the blades' cover from one side of the turn to the other without changing
- * its mean: over eight headings at the island view's start, 46 to 67 % of the meadow at 1.05,
- * 55 to 63 % at `wind` 0.35 (59.5 % on average at both; 58 to 60 % with none). 0.35 keeps a
- * combed lean the eye reads from every side; tunable at load (`grass.pose.wind`). */
+ * static sum (FACING) plus `wind` times the wind's heading, normalised. A strong wind shows in the
+ * blades' sway and its gusts (SWING), not in their facing. The island camera looks down into the sward
+ * from every heading, and a blade leaning toward the eye is foreshortened, so a strong shared lean makes
+ * the meadow's cover swing with the camera's heading: over eight headings at the island view's start it
+ * is 55 to 63 % at 0.35, and 58 to 60 % with none. 0.35 keeps a combed lean the eye reads from every
+ * side. */
 const POSE = { wind: tune( 'grass.pose.wind', 0.35, { min: 0, max: 4, load: true } )() };
 /** The facing's static sum (`scatter`, not normalised; the vertex stage adds the wind's heading:
  * POSE): two uniform randoms in [ -1, 1 ], plus `out` xi_clump times the unit way out from the
@@ -199,115 +164,84 @@ const FACING = { out: 0.5, clump: 1, slope: 5 };
  * the clumps whose own random falls below `column` take the second colour column (BLADE_COLOUR
  * `b`), the rest the first. Off with `flags=grassClumps:false` (at load). */
 const CLUMP = { size: 1, pull: 0.3, column: 0.2, on: debugFlags.grassClumps !== false };
-/** The blades' sway s, which pushes the curve's control points (`bladeVertex`). The blade's local
- * wind is u = S ( 1 + `flutter` w ): S the plants' gusted speed (m/s, below) and w =
- * sin( 2 pi xi + 2 pi `rate` phi - `lag` t ) a wave that runs up the blade, xi the blade's phase (its
- * hash), phi the grass's clock (Wind.ts `plantClock`: `rate` swings a metre of the plants' travel,
- * 0.8 Hz at the gentle level's plants' speed of 9.5 m/s and faster as the wind rises) and t the
- * place along the blade. So u flutters about the gusted speed, `flutter` of it either way: 0.1, small
- * beside the gusts (Wind.ts `plantGust`), which carry most of the wind's spread so that neighbouring
- * blades move together as a gust runs through them. `lag` pi / 2 sets the tip a quarter
- * of a swing behind the root. S is the plants' speed U_p (Wind.ts `plantSpeed`) gusted as the
- * plants' main bend gusts its wind (Wind.ts `plantWind`): the wind's strength at the gust q_g at
- * the blade's root (`windStrength`, U_p ( 1 + gustGain q_g ), q_g 0 between gusts and 1 at a full
- * gust's core) over its mean ( 1 + gustGain GUST_MEAN ), so its mean is U_p and a full gust
- * takes it to 4/3 of that, a gust factor within the levels' 1.3 to 1.5 (sky/Weather.ts
- * WIND_LEVELS). The blade's load is
- * q = ( u / `half` )^2, the wind's pressure on it in units of a `half` m/s wind's. The sway is the
- * load's saturating share, s = q / ( 1 + q ), as the plants' main bend saturates in the shared
- * deform (vegetation/Deform.ts, L / ( |L| + L_h )): smooth, 0 in still air, 1/2 where u = `half`
- * and below 1 under any load, with no clamp. `half` is the blades' stiffness: the plants' speed at
- * which the load's share reaches 1/2, where the drag's turning reaches half its bound (below). Its
- * value, 14.7, is set in our scenes: the mean blade's tip at the gentle level stands 0.73 of the
- * blade's length high. Tunable without a reload (`grass.swing.half`, a uniform).
- * The mean blade's s is 0.07, 0.29, 0.44 and 0.57 from the light level to the strong, and the
- * flutter swings it from 0.25 to 0.33 at the gentle level and from 0.52 to 0.62 at the strong. A
- * full gust takes the mean blade's s to 0.12, 0.43, 0.58 and 0.70 from the light level to the
- * strong, past its flutter's crest at every level, and the lull between gusts down to 0.03, 0.16,
- * 0.26 and 0.37.
- * The sway bends the blade from its root: by the Euler-Bernoulli relation the curvature a load adds
- * at a point is in proportion to its bending moment there (M = EI kappa), and the moment of a drag
- * spread along a cantilevered blade of unit length is in proportion to ( 1 - x )^2 at x along it
- * (0 root, 1 tip): largest at the root, nothing at the tip. The blade at rest is straight, leaning
- * theta0 (`rest`) from upright along its facing: 0.52 rad, the blades' mean chord angle (TILT: the
- * mean of atan( lean ( 0.3 + 1.4 xi ) ( 1 + 0.25 m ) ) at the height map's mean). Under the sway
- * its tangent stands at theta( x ) = theta0 + Delta ( 1 - ( 1 - x )^3 ) from upright, the integral
- * of that curvature, with Delta = s ( pi / 2 - theta0 ): the drag turns the root most and the tip
- * follows, so the blade lies down from its base. A blade under the wind's drag alone bends toward
- * the flow, its frontal area shrinking as it does (the area-reduction regime of Gosselin, de Langre
- * and Machado-Almeida, "Drag reduction of flexible plates by reconfiguration", J. Fluid Mech. 650,
- * 2010; for blades, Luhar and Nepf, "Flow-induced reconfiguration of buoyant and flexible aquatic
- * vegetation", Limnol. Oceanogr. 56, 2011), and the drag on a part of it fades as that part comes
- * to lie along the wind, so no point's tangent passes the wind's direction: theta( 1 ) stays below
- * pi / 2, as s stays below 1. The point a along the blade is P( a ), the integral of ( sin theta,
- * cos theta ) from the root to a (along the facing, up), taken by three-point Gauss-Legendre
- * (`bladePoint`: exact for a polynomial of degree 5, within 7e-4 of the integral for s up to 0.95);
- * the tip is P( 1 ), the middle P( 1/2 ). The tip's push is the tip's move from the rest blade's
- * ( sin theta0, cos theta0 ), so the mean blade keeps its length as it bends and the tip sinks as it
- * goes over, and its reach along the facing grows with s throughout, so a stronger load always
- * moves the tip further. The middle control point takes the push that moves the curve's middle
- * ( p1 / 2 + p2 / 4 at t = 1/2 ) with the blade's own middle: 2 m - p / 2 for the middle's move m (from half the
- * rest tip) and the tip's p. The tip lies ( 0.50, 0.87 ) of the height along the facing and up at
- * rest, ( 0.68, 0.73 ) for the mean blade at the gentle level and ( 0.81, 0.56 ) at the strong. At
- * the strong level the flutter takes s from 0.52 to 0.62 (theta( 1 ) 1.06 to 1.17 rad), a full gust
- * there up to 0.70 (1.26 rad) and a full gust at the flutter's crest up to 0.74 (1.30 rad): the
- * tip then lies 0.87 of the height along the facing and 0.44 up. The tip's sway along the wind
- * (the wind probe's sigmaAlong over 40 s) is 0.013, 0.044, 0.043 and 0.042 from the light level to
- * the strong, most of it the gusts': the load's share saturates and the tip's reach grows more
- * slowly as the blade lies down, so the sway stays about the same past the light level while its
- * speed (the sway times the swing's rate, which follows the plants' speed) rises with every level.
- * Blades 4 m apart move with a correlation of about 0.75 to 0.83 from the gentle level up. */
+/** The blades' sway s, which pushes the curve's control points (`swingPush`). The blade's local wind is
+ * u = S ( 1 + `flutter` w ): S the plants' speed U_p (Wind.ts `plantSpeed`) gusted as the plants' main
+ * bend gusts its wind (Wind.ts `plantWind`), its mean U_p, and w = sin( 2 pi xi + 2 pi `rate` phi -
+ * `lag` t ) a wave that runs up the blade, xi the blade's phase, phi the grass's clock (Wind.ts
+ * `plantClock`: `rate` swings a metre of the plants' travel, 0.8 Hz at the gentle level's 9.5 m/s) and t
+ * the place along the blade. The flutter is small beside the gusts, which carry most of the wind's
+ * spread so that neighbouring blades move together as a gust runs through them.
+ *
+ * The blade's load is q = ( u / `half` )^2, the wind's pressure on it in units of a `half` m/s wind's.
+ * The sway is the load's saturating share, s = q / ( 1 + q ), as the plants' main bend saturates in the
+ * shared deform (vegetation/Deform.ts): smooth, 0 in still air, 1/2 where u = `half` and below 1 under
+ * any load, with no clamp. `half` is the blades' stiffness, set in our scenes: the mean blade's tip at
+ * the gentle level stands 0.73 of the blade's length high.
+ *
+ * The sway bends the blade from its root: by the Euler-Bernoulli relation the curvature a load adds at
+ * a point is in proportion to its bending moment there, and the moment of a drag spread along a
+ * cantilevered blade of unit length is in proportion to ( 1 - x )^2 at x along it (0 root, 1 tip). The
+ * blade at rest is straight, leaning theta0 (`rest`, rad) from upright along its facing: the blades' mean
+ * chord angle (the mean of atan( lean ( 0.3 + 1.4 xi ) ( 1 + 0.25 m ) ), TILT, at the height map's mean).
+ * Under the sway its tangent stands at theta( x ) = theta0 + Delta ( 1 - ( 1 - x )^3 ) from upright, the
+ * integral of that curvature, with Delta = s ( pi / 2 - theta0 ). A blade under the wind's drag alone
+ * bends toward the flow, its frontal area shrinking as it does (the area-reduction regime of Gosselin,
+ * de Langre and Machado-Almeida, "Drag reduction of flexible plates by reconfiguration", J. Fluid Mech.
+ * 650, 2010; for blades, Luhar and Nepf, "Flow-induced reconfiguration of buoyant and flexible aquatic
+ * vegetation", Limnol. Oceanogr. 56, 2011), so no point's tangent passes the wind's direction:
+ * theta( 1 ) stays below pi / 2, as s stays below 1.
+ *
+ * The point a along the blade is the integral of ( sin theta, cos theta ) from the root to a, taken by
+ * three-point Gauss-Legendre (`bladePoint`: within 7e-4 of the integral for s up to 0.95). The mean blade
+ * so keeps its length as it bends, and its reach along the facing grows with s throughout. The middle
+ * control point takes the push that moves the curve's middle ( p1 / 2 + p2 / 4 at t = 1/2 ) with the
+ * blade's own middle: 2 m - p / 2 for the middle's move m (from half the rest tip) and the tip's p.
+ *
+ * Measured from the light level to the strong: the mean blade's s 0.07, 0.29, 0.44 and 0.57, in a full
+ * gust 0.12, 0.43, 0.58 and 0.70, in the lull between gusts 0.03, 0.16, 0.26 and 0.37. Its tip lies
+ * ( 0.50, 0.87 ) of the height along the facing and up at rest, ( 0.68, 0.73 ) at the gentle level and
+ * ( 0.81, 0.56 ) at the strong. The tip's sway along the wind (the wind probe's sigmaAlong over 40 s) is
+ * 0.013, 0.044, 0.043 and 0.042: it stays about the same past the light level, as the load's share
+ * saturates, while its speed rises with every level. Blades 4 m apart move with a correlation of about
+ * 0.75 to 0.83 from the gentle level up. */
 const SWING_FLUTTER = 0.1;
 const SWING = { rate: 0.084, lag: Math.PI / 2, flutter: SWING_FLUTTER, half: /*@__PURE__*/ tuneUniform( 'grass.swing.half', 14.7, { min: 5, max: 40, scale: 'log' } ), rest: 0.52 };
-/** The displacement field's parting (vegetation/Displacement.ts `displacementAt`), read at two
- * points along the blade's facing f before the field turns it: d_hi `high` of its height h out from
- * the root and d_lo `low` of it. The facing turns about the vertical by theta = `face` atan( h
- * cross( f, d_hi ) ), at most `turn` (rad) either way: by the push's part across it alone, so a
- * push straight along or against it does not turn it. The lean is a level vector, in tangent: the
- * blade's own lean along its turned facing plus `lean` h d_lo (RESPONSE.lean, per m, the response
- * the field's sprites are given for), at most `most` long (where trails cross, their pushes add
- * up), the chord toward ( lean, 1 ), so a push against the blade's own lean stands it up and lays
- * it over the other way through upright, never flipping it. Where something walks the blades turn
- * along the push and lie over. The two points are where the field pushes the resting blade: `high`
- * at its tip, which lies sin( atan( tan ) ) of its length out along the facing for its chord's
- * tangent tan (TILT), 0.49 on average over the blades at the height map's mean, where a push across
- * the blade has the longest lever to turn it; `low` at its middle, the curve's point at t = 1/2,
- * half that reach (0.25: the middle control point's bend falls either way at random), where a push
- * spread along the blade acts in sum, so it sets the lean. `high` and `low` are tunable at load
- * (`grass.parting.high`, `low`). */
+/** The displacement field's parting (vegetation/Displacement.ts `displacementAt`), read at two points
+ * along the blade's facing f before the field turns it: d_hi `high` of its height h out from the root
+ * and d_lo `low` of it. The facing turns about the vertical by theta = `face` atan( h cross( f, d_hi ) ),
+ * at most `turn` (rad) either way: a push straight along or against it does not turn it. The lean is a
+ * level vector, in tangent: the blade's own lean along its turned facing plus `lean` h d_lo
+ * (RESPONSE.lean, per m, the response the field's sprites are given for), at most `most` long (where
+ * trails cross, their pushes add up), so a push against the blade's own lean stands it up and lays it
+ * over the other way through upright, never flipping it. The two points are where the field pushes the
+ * resting blade: `high` at its tip, whose mean reach along the facing is 0.49 of its length at the height
+ * map's mean, where a push across the blade has the longest lever to turn it; `low` at its middle, half
+ * that reach, where a push spread along the blade acts in sum. */
 const PARTING = {
 	high: tune( 'grass.parting.high', 0.49, { min: 0.3, max: 1, load: true } )(),
 	low: tune( 'grass.parting.low', 0.25, { min: 0, max: 0.4, load: true } )(),
 	face: 1, turn: Math.PI / 2, lean: RESPONSE.lean, most: 15,
 };
-/** The blades whose middle lies within `reach` m of the eye (in space) lean away from it, their tips
- * pushed `push` of their length out along the ground, so a camera low in the meadow looks through
- * it. A camera above the sward sees them stand as they grow: with the distance along the ground
- * (and a reach of 3 m), every blade under a close look down from 1.3 m lay over away from the
- * camera's foot, its lean on screen a median of 43 degrees where the blades' own is 22
- * (tools/island/meadow-light.mjs `lean`). (The camera's position among what shapes a blade: Wohllaib
- * 05:09.) */
+/** The blades whose middle lies within `reach` m of the eye lean away from it, their tips pushed `push`
+ * of their length out along the ground, so a camera low in the meadow looks through it. The distance is
+ * in space, not along the ground, or the blades under a camera above the sward all lie over away from
+ * its foot. (The camera's position among what shapes a blade: Wohllaib 05:09.) */
 const NEAR = { reach: 1, push: 0.6 };
-/** The far blades' thinning: past `reference` m in space (times the detail distance,
- * vegetation/Lod.ts `detailDistance`: 1 on high) the meadow keeps the share
- * p = clamp( reference / d, least, 1 ) of its blades, and each kept blade widens by the inverse of
- * the share of the blades' width the kept ones hold, so the blades' count times their width, their
- * cover, holds and the meadow keeps its colour far off (after tidewater's GrassField tier fade, MIT:
+/** The far blades' thinning: past `reference` m in space (times the detail distance, vegetation/Lod.ts
+ * `detailDistance`) the meadow keeps the share p = clamp( reference / d, least, 1 ) of its blades, and
+ * each kept blade widens by the inverse of the share of the blades' width the kept ones hold, so their
+ * cover holds and the meadow keeps its colour far off (after tidewater's GrassField tier fade, MIT:
  * fewer blades, the rest wider, never a lower cover). The share falls as 1 / d, not as the plants'
- * 1 / d^2 (vegetation/Lod.ts): a blade is a strip, so at 1 / d a kept blade keeps its width on
- * screen, about two render pixels, where at 1 / d^2 the kept blades would grow wider on screen the
- * further they stand. At `reference`, 18 m, a blade of the mean width (1.2 cm) is about two render
- * pixels wide in the island camera's view (27 degrees) at a design height of 1440 rows; `least` stops
- * the widening at 16 times, past 288 m. A cell's rank is its place in its 2x2 block of cells, the
- * order ( 0, 0 ), ( 1, 1 ), ( 1, 0 ), ( 0, 1 ) turned by the block's random, plus a random quarter:
- * the blades kept at a quarter are one per block and those at a half a diagonal pair, so the kept
- * blades are as evenly spread as the cells. A blade goes out by narrowing over the last `fade` of
- * share (its rank from p to ( 1 + fade ) p), never by popping. Nearer than `reference` the blades
- * are untouched. d is the distance in space, which sets the width on screen: taken along the
- * ground, it left the blades under the island camera, high above the meadow, as dense as at
- * 18 m. The thinning took 58 % of the meadow's GPU time off at the island view's start
- * (70 m) and 78 % at its farthest (194 m), and left the open meadow's colour within 0.3 % in luma;
- * off with `flags=grassLod:false` (at load). */
+ * 1 / d^2 (vegetation/Lod.ts): a blade is a strip, so at 1 / d a kept blade keeps its width on screen,
+ * about two render pixels at a design height of 1440 rows in the island camera's view, where at 1 / d^2
+ * the kept blades would grow wider on screen the further they stand. A cell's rank is its place in its
+ * 2x2 block of cells, the order ( 0, 0 ), ( 1, 1 ), ( 1, 0 ), ( 0, 1 ) turned by the block's random, plus
+ * a random quarter, so the kept blades are as evenly spread as the cells. A blade goes out by narrowing
+ * over the last `fade` of share (its rank from p to ( 1 + fade ) p), never by popping. d is the distance
+ * in space, which sets the width on screen: taken along the ground, it leaves the blades under the island
+ * camera, high above the meadow, as dense as at `reference`. The thinning took 58 % of the meadow's GPU
+ * time off at the island view's start (70 m) and 78 % at its farthest (194 m), and left the open
+ * meadow's colour within 0.3 % in luma. */
 const THIN_BLADES = { reference: 18, least: 1 / 16, fade: 0.25, on: debugFlags.grassLod !== false };
 /** Seen side on, a blade's edges are pushed apart across the view (along view x tangent) by
  * Delta = ( w / 2 ) e ( 1 + ramp( d ) ), e = 1 - | n . v | (1 edge on, 0 face on), ramp rising
@@ -383,9 +317,7 @@ class MeadowBlades {
 	private setting = islandQuality().grassDensity;
 	private grid = gridOf( this.setting );
 	private readonly box = new THREE.Box3();
-	/** The ground map's node (`groundMap`). */
 	readonly ground = groundMap;
-	/** The lip's map's node (`lipMap`). */
 	readonly lip = lipMap;
 	readonly stats = { dispatches: 0, skipped: 0, tiles: 0 };
 
@@ -399,7 +331,6 @@ class MeadowBlades {
 
 	}
 
-	/** Read-only views of the blades for the vertex stage. */
 	reads() {
 
 		const read = <T extends 'vec4' | 'uint'>( attribute: THREE.StorageBufferAttribute, type: T, count: number ) => {
@@ -473,7 +404,6 @@ class MeadowBlades {
 
 	}
 
-	// Poses the blades once a frame (`pose`), after any generation for the frame's view.
 	private posePerFrame( renderer: THREE.Renderer ): void {
 
 		const frame = ( renderer as unknown as { info: { frame: number } } ).info.frame;
@@ -494,7 +424,6 @@ class MeadowBlades {
 	}
 
 	private buildPose(): THREE.ComputeNode {
-
 		const read = <T extends 'vec4' | 'uint'>( attribute: THREE.StorageBufferAttribute, type: T, count: number ) => {
 
 			const node = storage( attribute, type, count );
@@ -652,9 +581,9 @@ class MeadowBlades {
 
 		};
 
-		// The blade of this thread's cell: where it stands, whether it grows and its share of its
-		// width (a blade per cell of a tile's grid, offset at random within its cell, culled by
-		// distance and by the view: Wohllaib 02:58-03:30; thinned far off: THIN_BLADES).
+		// The blade of this thread's cell: where it stands, whether it grows and its share of its width. (A
+		// blade per cell of a tile's grid, offset at random within its cell, culled by distance and by the
+		// view: Wohllaib 02:58-03:30.)
 		const cell = () => {
 
 			const g = workgroupId.y.mul( uint( GROUPS_PER_TILE ) ).add( workgroupId.x ), i = localId.x;
@@ -680,7 +609,6 @@ class MeadowBlades {
 			// keeps well above the former under it)
 			const ground = length( p.xz.sub( eye.xz ) ).toVar();
 			const distance = length( p.sub( eye ) ).toVar();
-			// the reach's fade: the share of its blade the cell keeps
 			const keep = clamp( float( REACH ).sub( ground ).div( REACH_FADE ).sub( r[ 3 ].mul( 0.5 ) ), 0, 1 ).toVar();
 			// the thinning (THIN_BLADES): the cell's rank, the share p kept at its distance, the blade's
 			// share of its width (narrowing out over r in ( a - f, a ), a = ( 1 + fade ) p, f = fade p)
@@ -792,11 +720,9 @@ class MeadowBlades {
 
 		} )().computeKernel( [ GROUP ] );
 
-		// The clump at ( x, z ): the nearest of the jittered points around it, one per CLUMP.size cell
-		// of a world-anchored grid (the nine cells around), its centre, how near the blade stands to
-		// it (1 at the centre, 0 at about the clump's edge) and its own random stream. (Clumps as a
-		// Voronoi of the nearest nine jittered points, setting the blades' height and direction and
-		// drawing them toward the centre: Wohllaib 05:43-06:51.)
+		// The clump at ( x, z ): its centre, how near the blade stands to it (1 at the centre, 0 at about the
+		// clump's edge) and its own random stream. (Clumps as a Voronoi of the nearest nine jittered points,
+		// setting the blades' height and direction and drawing them toward the centre: Wohllaib 05:43-06:51.)
 		const clumpAt = ( x: F, z: F ) => {
 
 			const cx = floor( x.div( CLUMP.size ) ).toVar(), cz = floor( z.div( CLUMP.size ) ).toVar();
@@ -842,13 +768,10 @@ class MeadowBlades {
 		//                                        lowering with distance (SURFACE.farGloss rides
 		//                                        THICKEN's ramp) and how much earlier the blade morphs
 		//                                        into the far draw's shape (LOW.spread)
-		// The bend's middle share is a constant of the blade's curve (BEND.middle), and a blade folds
-		// by its height (LENGTH.fold).
 		const scatter = Fn( () => {
 
 			const blade = cell();
 			const { g, i, grow, word } = blade;
-			// the blade's place: among the near blades, or in the far segment after them all
 			const sums = scan( word ).element( i ).toVar();
 			const isNear = word.equal( uint( 1 ) );
 			const nearPlace = offsets.element( g ).add( sums.bitAnd( uint( 0xffff ) ) ).sub( uint( 1 ) );
@@ -860,10 +783,7 @@ class MeadowBlades {
 				const { random, at, share, wide } = blade;
 				const u = ( k: number ) => random( 4 + k );
 				const clump = clumpAt( blade.x, blade.z );
-				// the clump's term in the height and the width: positive about its centre, negative
-				// toward its edge
 				const centred = clump.near.mul( clump.mean ).sub( 0.25 ).toVar();
-				// the root, drawn toward the clump's centre
 				const pull = CLUMP.on ? clamp( clump.near.mul( CLUMP.pull ).mul( u( 6 ) ).mul( clump.mean ), 0, 1 ) : float( 0 );
 				const pulled = mix( vec2( blade.x, blade.z ), clump.centre, pull ).toVar();
 				// (drawn no further out than the lip's turf: off it, the root stays at its cell's point)
@@ -873,9 +793,8 @@ class MeadowBlades {
 				const lean = u( 2 ).mul( 1.4 ).add( 0.3 ).mul( TILT.lean ).mul( at.map.mul( 0.25 ).add( 1 ) );
 				const bend = u( 3 ).add( 0.5 ).mul( BEND.arch ).mul( select( u( 4 ).lessThan( 0.5 ), float( - 1 ), float( 1 ) ) );
 				const offset = u( 5 ).mul( 2 ).sub( 1 ).mul( BEND.offset );
-				// the facing's static sum: the blade's own, out from its clump's centre, the clump's own
-				// way and down the slope (the ground's normal's level part, from the ground map's heights
-				// a texel to either side; a side without turf takes the root's)
+				// the slope: the ground's normal's level part, from the ground map's heights a texel to either
+				// side; a side without turf takes the root's
 				const side = ( dx: number, dz: number ) => {
 
 					const g = groundAt( root.x.add( dx ), root.y.add( dz ) );
@@ -889,8 +808,6 @@ class MeadowBlades {
 				const outward = out.div( max( length( out ), 1e-4 ) ).mul( CLUMP.on ? clump.mean.mul( FACING.out ) : float( 0 ) );
 				const clumpWay = vec2( clump.random( 6 ), clump.random( 7 ) ).mul( 2 ).sub( 1 ).mul( CLUMP.on ? clump.near.mul( FACING.clump ) : float( 0 ) );
 				const facing = vec2( u( 7 ), u( 8 ) ).mul( 2 ).sub( 1 ).add( outward ).add( clumpWay ).add( slope.mul( FACING.slope ) );
-				// the width: the blade's own, the clump's, the thinning's widening and the blade's share
-				// (the reach's fade, and a thinned blade's narrowing)
 				const width = u( 1 ).mul( WIDTH.vary ).add( WIDTH.least ).mul( centred.mul( WIDTH.clump ).add( 1 ) ).mul( WIDTH.scale ).mul( wide ).mul( share );
 				const column = CLUMP.on ? select( clump.random( 5 ).lessThan( CLUMP.column ), float( 1 ), float( 0 ) ) : float( 0 );
 				a.element( place ).assign( vec4( root.x, y, root.y, height ) );
@@ -936,10 +853,8 @@ function bladeWind( wind: WindState, root: V3, length: F, sum: V2, previous: boo
 
 interface BladeVertex { position: V3; normal: V3; along: F; ao: F; column: F; winding: F; lean?: V2 }
 
-/** A blade's facing (world x, z, unit) under the wind state `wind`: its facing's static sum `sum`
- * (`scatter`) plus POSE.wind times the wind's heading, normalised (POSE). The heading is the
- * weather's, the same over the whole meadow, so the blades turn with it. (The blades' facing taken
- * from the wind: Wohllaib 12:54.) */
+/** A blade's facing (world x, z, unit) under the wind state `wind` (POSE), `sum` its static sum
+ * (`scatter`). (The blades' facing taken from the wind: Wohllaib 12:54.) */
 function bladeFacing( wind: WindState, sum: V2 ): V2 {
 
 	const toward = sum.add( wind.direction.mul( POSE.wind ) );
@@ -947,9 +862,9 @@ function bladeFacing( wind: WindState, sum: V2 ): V2 {
 
 }
 
-/** A blade's sway s at `t` along it (0 root, 1 tip) on its `phase` (0..1), under the gust `gust`
- * at its root (Wind.ts `plantGust`; SWING). (A sine's bob, its phase from each blade's hash and the
- * place along the blade: Wohllaib 12:54-13:27.) */
+/** A blade's sway s at `t` along it (0 root, 1 tip) on its `phase` (0..1), under the gust `gust` at its
+ * root (Wind.ts `plantGust`; SWING). (A sine's bob, its phase from each blade's hash and the place along
+ * the blade: Wohllaib 12:54-13:27.) */
 function swingAt( wind: WindState, phase: F, t: F, gust: F ): F {
 
 	const flutter = wave( wind.plantClock, SWING.rate, phase.mul( TAU ).sub( t.mul( SWING.lag ) ) );
@@ -962,9 +877,7 @@ function swingAt( wind: WindState, phase: F, t: F, gust: F ): F {
 /** The three-point Gauss-Legendre rule on [ 0, 1 ]: its nodes and weights. */
 const GAUSS = [ [ 0.5 - 0.5 * Math.sqrt( 0.6 ), 5 / 18 ], [ 0.5, 4 / 9 ], [ 0.5 + 0.5 * Math.sqrt( 0.6 ), 5 / 18 ] ];
 
-/** The point `a` along the blade bent by the turning `delta` (SWING): the integral of ( sin theta,
- * cos theta ) from the root to `a`, ( along the facing, up ), as plain nodes; each node's share of
- * the turning, 1 - ( 1 - x )^3, is a constant. */
+/** The point `a` along the blade bent by the turning `delta` (SWING): ( along the facing, up ). */
 const bladePoint = ( delta: F, a: number ): V2 => {
 
 	let sum: V2 | undefined;
@@ -1024,7 +937,6 @@ function bladeVertex( reads: ReturnType<MeadowBlades[ 'reads' ]>, wind: WindStat
 	const R = shape.root, n = shape.segments;
 	const first = folded.and( row.lessThan( R ) );
 	const second = folded.and( row.greaterThan( R ) );
-	// the longer leaf and the shorter: near the first and the second, far the other way round
 	const longer = lowLod ? second : first, shorter = lowLod ? first : second;
 	const j = select( first, float( R ).sub( row ), select( second, row.sub( R ), select( folded, float( 0 ), row ) ) );
 	const segments = select( first, float( R ), select( second, float( n - R ), float( n ) ) );
@@ -1033,10 +945,6 @@ function bladeVertex( reads: ReturnType<MeadowBlades[ 'reads' ]>, wind: WindStat
 	// over the morph into it, so the hand-over keeps the leaf's shape
 	let tipOpen: F = select( first, float( 1 ), float( 0 ) );
 	if ( ! lowLod ) {
-
-		// near the far draw, each row moves to the far draw's row it rounds to, so the near blade
-		// takes the far one's shape before the far draw takes it over (LOW)
-		// (the near draw's first leaf is the longer, the far draw's second)
 		const lowSegments = select( first, float( lowShape.segments - lowShape.root ), select( second, float( lowShape.root ), float( lowShape.segments ) ) );
 		const lowU = floor( u.mul( lowSegments ).add( 0.5 ) ).div( lowSegments );
 		const away = length( A.xyz.sub( cameraPosition ) );
@@ -1100,8 +1008,7 @@ function bladeVertex( reads: ReturnType<MeadowBlades[ 'reads' ]>, wind: WindStat
 	// its width round the bend) and the normal, the axis crossed with the tangent (the upper face)
 	const wide = normalize( across.sub( T.mul( dot( T, across ) ) ) ).toVar();
 	const face = normalize( cross( wide, T ) );
-	// the push away from a near eye
-	// (the eye's distance from the leaf's middle, in space: NEAR)
+	// the push away from a near eye (NEAR)
 	const away = root.xz.sub( cameraPosition.xz ).toVar();
 	const near = length( root.add( chord.mul( L.mul( 0.5 ) ) ).sub( cameraPosition ) );
 	const shove = vec3( away.x, 0, away.y ).div( max( length( away ), 1e-3 ) ).mul( smoothstep( NEAR.reach, 0, near ).mul( NEAR.push ).mul( L ) ).toVar();
@@ -1123,8 +1030,7 @@ function bladeVertex( reads: ReturnType<MeadowBlades[ 'reads' ]>, wind: WindStat
 	const ramp = clamp( distance.sub( start ).div( THICKEN.far - THICKEN.near ), 0, 1 );
 	const thicken = view.mul( outward ).mul( edge.mul( ramp.add( 1 ) ) );
 	const position = centre.add( wide.add( thicken ).mul( half.mul( side ) ) );
-	// the occlusion along the leaf (AO): deeper at a tall blade's root, none on its top third; times
-	// the sky the anchors see, raised toward the tip
+	// the occlusion along the leaf (AO)
 	const deep = mix( float( AO.short ), float( AO.tall ), smoothstep( AO.lengths[ 0 ], AO.lengths[ 1 ], A.w ) );
 	const rise = min( t.add( aoRise ), 1 );
 	const height = deep.add( deep.oneMinus().mul( rise.mul( rise ) ) );
@@ -1160,26 +1066,21 @@ function bladeVertex( reads: ReturnType<MeadowBlades[ 'reads' ]>, wind: WindStat
 
 // --- the material
 
-/** The blades' albedo (linear) in two columns, `a` and `b`, a clump taking one (CLUMP.column):
- * each a set of key colours along the blade's length at the root, the middle and the tip, nearly
- * flat (the middle a shade darker; the root's darkness is the occlusion's, AO, not the colour's,
- * so its hue holds in every light), at the lawn's gain over LAWN_GAIN. Column `a` a deep green
- * of value about 0.08, its red 0.52 of its green at the root to 0.64 at the tip (about 0.57 over
- * the blade, as a real sunlit grass's) and its blue about an eighth, so the sunlit meadow stays
- * green and never goes grey or blue in the distance. The green is the albedo's own: the display's
- * white balance does not cool a yellower albedo back to green (look/Display.ts `whiteBalance`);
- * column `b` the same a little warmer (red 6 % up, blue 10 % down), so the clumps differ only
- * slightly. No shade across the blade: a blade about a centimetre wide is under a render pixel
- * in the game's views. (The colour along the blade's length, chosen per clump between two
- * columns, the clumps' colours kept close: Wohllaib 15:06-15:40.) */
+/** The blades' albedo (linear) in two columns, `a` and `b`, a clump taking one (CLUMP.column): key
+ * colours along the blade's length, nearly flat (the root's darkness is the occlusion's, AO, not the
+ * colour's, so its hue holds in every light), at the lawn's gain over LAWN_GAIN. Column `a`'s red is 0.52
+ * of its green at the root to 0.64 at the tip (as a real sunlit grass's) and its blue about an eighth, so
+ * the sunlit meadow stays green and never goes grey or blue in the distance. The green must be the
+ * albedo's own: the display's white balance does not cool a yellower albedo back to green
+ * (look/Display.ts `whiteBalance`). Column `b` is a little warmer. No shade across the blade: a blade
+ * about a centimetre wide is under a render pixel in the game's views. (The colour along the blade's
+ * length, chosen per clump between two columns, the clumps' colours kept close: Wohllaib 15:06-15:40.) */
 const COLUMN_A = { root: [ 0.04952, 0.0952, 0.0114 ], middle: [ 0.04576, 0.0842, 0.0101 ], tip: [ 0.06032, 0.0943, 0.0094 ] };
 const COLUMN_B = { red: 1.06, blue: 0.9 };
 const warmer = ( c: number[] ) => [ c[ 0 ] * COLUMN_B.red, c[ 1 ], c[ 2 ] * COLUMN_B.blue ];
 const PARTS = [ 'root', 'middle', 'tip' ] as const;
 const BLADE_COLOUR = { a: COLUMN_A, b: { root: warmer( COLUMN_A.root ), middle: warmer( COLUMN_A.middle ), tip: warmer( COLUMN_A.tip ) } };
-// Column b's red and blue factors are tunable (`grass.columnB.red`, `.blue`): the blades read
-// column b's colours from uniforms worked out here, the numbers they read as constants at the
-// defaults.
+// Column b's red and blue factors are tunable, so the blades read its colours from uniforms.
 const columnBColour = Object.fromEntries( PARTS.map( ( part ) => [ part, uniform( new THREE.Vector3() ) ] ) ) as Record<typeof PARTS[ number ], THREE.UniformNode<'vec3', THREE.Vector3>>;
 const recolourColumnB = () => {
 
@@ -1201,56 +1102,42 @@ tuneApply( 'grass.columnB.blue', COLUMN_B.blue, { min: 0.7, max: 1.1 }, ( b ) =>
  * where other blades hide the light: Wohllaib 16:13.) Under a grove, times the canopy's share
  * (`aoCanopy`, `grass.ao.canopy`). */
 const AO = { short: 0.6, tall: 0.35, lengths: [ 0.2, 0.8 ] };
-/** The occlusion's rise along the blade and the tip's lift, the two 0.3 of AO's law, tunable
- * (`grass.ao.rise`, `grass.ao.tipLift`), uniforms. */
+/** The two 0.3 of AO's law, tunable. */
 const aoRise = /*@__PURE__*/ tuneUniform( 'grass.ao.rise', 0.3, { min: 0, max: 0.7 } );
 const aoTipLift = /*@__PURE__*/ tuneUniform( 'grass.ao.tipLift', 0.3, { min: 0, max: 1 } );
-/** Under a grove the sward is shaded from root to tip by the canopy as well. Where the
- * materials read the ambient volume (lighting/AmbientSample.ts CANOPY_SHADE false) the anchors' sky
- * s leaves the canopy out, since the probe a blade reads already sees it, at about the tips'
- * height: so the canopy's share g = 1 - u d (d the groves' density at the root, the soil map's
- * second layer: materials/Soil.ts; u `grass.ao.canopy`, the share a full grove hides, GROVES
- * `shade` by default, as `groveSky` gives) is a factor of its own, raised toward the tip as s is,
- * and divided by its value at the tip, [ g + ( 1 - g ) 0.3 t^2 ] / [ g + ( 1 - g ) 0.3 ]: the
- * factor is 1 at the tip, which keeps the volume's light alone, and about 0.56 at a root under a
- * full grove (0.8 stop below a root on the open meadow against its tip), the canopy not counted
- * twice. On the open meadow (d 0), or at u 0, g is exactly 1 and the occlusion the same number
- * as without it. Under CANOPY_SHADE s holds the canopy already and this is left out. */
+/** Under a grove the sward is shaded from root to tip by the canopy as well. Where the materials read
+ * the ambient volume (lighting/AmbientSample.ts CANOPY_SHADE false) the anchors' sky s leaves the canopy
+ * out, since the probe a blade reads already sees it, at about the tips' height: so the canopy's share
+ * g = 1 - u d (d the groves' density at the root, u `grass.ao.canopy`, the share a full grove hides) is
+ * a factor of its own, raised toward the tip as s is and divided by its value at the tip,
+ * [ g + ( 1 - g ) 0.3 t^2 ] / [ g + ( 1 - g ) 0.3 ]: the tip keeps the volume's light alone, the canopy
+ * not counted twice, and a root under a full grove takes about 0.56. On the open meadow the factor is
+ * exactly 1. Under CANOPY_SHADE s holds the canopy already and this is left out. */
 const aoCanopy = /*@__PURE__*/ tuneUniform( 'grass.ao.canopy', GROVES.shade, { min: 0, max: 0.95 } );
 /** The light through a blade: its translucency t (VegetationLighting's) is `mask` ( `root` +
- * ( `tip` - `root` ) h ), a straight line in the position along the blade h (0 root, 1 tip), so the tip lets through 1.5 times
- * what the root does; `mask` is the grass's own share of the light it lets through, 0.92, set in
- * our scenes. The blade's diffuse wraps round to its far side by smoothstep( 0, 0.55, t ),
- * whole along the whole blade (t is at least 0.55, the ramp's end: lighting/AmbientSample.ts WRAP_WHOLE), so a lit sward reads as one soft surface
- * from root to tip; through it (`light.extra`, Material.ts `transmission`: from behind the blade's
- * face, its forward lobe weighted by saturate( 2 t - 1 ), 0.11 at the root and 0.66 at the tip) t of
- * the diffuse, tinted `tint` (light through a leaf comes out yellower). The same t floors the
- * blades' screen-space shade (post/MeadowShadows.ts `meadowShadowFloor`) and weights the ambient
- * volume's light (lighting/AmbientSample.ts): toward the tip it flattens, brightens and turns a
- * little toward the light from behind. */
+ * ( `tip` - `root` ) h ), h the position along the blade (0 root, 1 tip); `mask` is the grass's own share
+ * of the light it lets through, set in our scenes. The blade's diffuse wraps round to its far side whole
+ * along the whole blade (t is at least 0.55, the wrap's ramp's end: lighting/AmbientSample.ts WRAP_WHOLE),
+ * so a lit sward reads as one soft surface from root to tip; through it (Material.ts `transmission`:
+ * from behind the blade's face, its forward lobe weighted by saturate( 2 t - 1 )) t of the diffuse,
+ * tinted `tint` (light through a leaf comes out yellower). The same t floors the blades' screen-space
+ * shade (post/MeadowShadows.ts `meadowShadowFloor`) and weights the ambient volume's light. */
 const TRANSLUCENCY = { mask: 0.922, root: 0.6, tip: 0.9, tint: [ 1.15, 1, 0.55 ] };
-/** TRANSLUCENCY.mask, tunable (`grass.translucency.mask`), a uniform. */
 const translucencyMask = /*@__PURE__*/ tuneUniform( 'grass.translucency.mask', TRANSLUCENCY.mask, { min: 0.5, max: 1 } );
-/** The surface: its normals leaned out toward its edges (`round`: the edge's lean, against the
- * face's 1), so the light falls across a blade in a soft ramp, not a hard fold; its roughness
- * close up, the gloss ( 1 - roughness ) lowered by `farGloss` of itself with the distance (the
- * ramp of THICKEN: from 0 at a start random per blade to 1 twenty metres on), so the blades'
- * sub-pixel normals do not glint far off (`farGloss` 0.75 takes 0.4 to 0.85). `round` 0.3 leans the edges
- * about 17 degrees: under the wrapped key (VegetationLighting.ts) a blade's half toward the light
- * takes 1.28 times the other's light at 45 degrees of incidence and 1.41 at 60, a soft ramp, 1.3
- * to 1.45 on screen, where 0.45 (24 degrees) took 1.43 and 1.65. It shows close
- * up: from the game's views a blade is narrower than a pixel, and the change moved the sunlit
- * sward's light and lit share there by under 1 % (tools/island/meadow-light.mjs). Its specular reflectance
- * (`f0`, the sky's reflection and the key's glint alike) is a leaf's waxy cuticle's, well under the
- * 0.04 of three's default: at 0.04 the sky's reflection gave the sunlit blades close up a linear
- * B/G of 0.27, a blue sheen, where a B/G of 0.16 to 0.26 reads as a leaf; 0.016 took it to 0.2, and 0.01 to
- * 0.2 to 0.24 with a narrower lobe, where the reflection at grazing angles (whole, whatever `f0`)
- * keeps half the sunlit blades' blue. A `roughness` of 0.4 draws the key's highlight as a streak
- * along the blades that lie toward it, about 1 % of the sunlit blades' pixels brighter by it than
- * by their diffuse light (none at 0.65), while the rest stay saturated green; these figures, the
- * `f0` ones with them, were measured before GGX's alpha became the roughness squared
- * (lighting/SurfaceBRDF.ts) and are to be measured again on the GPU. (Normals tilted outward
- * for a rounded blade: Wohllaib 13:27; far off, the gloss lowered: 14:33.) */
+/** The surface: its normals leaned out toward its edges (`round`: the edge's lean, against the face's
+ * 1), so the light falls across a blade in a soft ramp, not a hard fold; its roughness close up, the
+ * gloss ( 1 - roughness ) lowered by `farGloss` of itself with the distance (the ramp of THICKEN), so
+ * the blades' sub-pixel normals do not glint far off. `round` 0.3 leans the edges about 17 degrees: a
+ * blade's half toward the light takes 1.28 times the other's light at 45 degrees of incidence and 1.41
+ * at 60. It shows close up only: from the game's views a blade is narrower than a pixel. Its specular
+ * reflectance (`f0`, the sky's reflection and the key's glint alike) is a leaf's waxy cuticle's, well
+ * under three's default of 0.04, whose sky reflection gives the sunlit blades close up a blue sheen: a
+ * linear B/G of 0.27, where 0.16 to 0.26 reads as a leaf; 0.01 gives 0.2 to 0.24. A `roughness` of 0.4
+ * draws the key's highlight as a streak along the blades that lie toward it, about 1 % of the sunlit
+ * blades' pixels, while the rest stay saturated green. These figures and the `f0` ones were measured
+ * before GGX's alpha became the roughness squared (lighting/SurfaceBRDF.ts) and are to be measured again
+ * on the GPU. (Normals tilted outward for a rounded blade: Wohllaib 13:27; far off, the gloss lowered:
+ * 14:33.) */
 const SURFACE = { round: 0.3, roughness: 0.4, farGloss: 0.75, f0: 0.01 };
 /** `flags=grassMask` (at load) paints the blades red, with no light through them, over the green
  * ground, so a capture's red pixels are the blades' cover (tools/kit/img.py `stats --cover`).
@@ -1279,9 +1166,7 @@ function grassMaterial( shared: Shared, blades: MeadowBlades, low = false ): THR
 	const columnB = step( 1.5, vB.y ), glossRamp = clamp( vB.y.sub( columnB.mul( 2 ) ), 0, 1 );
 	// the normal, turned to the eye on either face (the triangle's face times its leaf's winding)
 	const normal = normalize( cameraViewMatrix.mul( vec4( vN.xyz, 0 ) ).xyz ).mul( faceDirection ).mul( select( vB.z.lessThan( 0 ), float( - 1 ), float( 1 ) ) );
-	// the key colours along the blade
 	const key = ( c: number[] ) => vec3( c[ 0 ], c[ 1 ], c[ 2 ] );
-	// (the clump's column: BLADE_COLOUR)
 	const column = ( part: 'root' | 'middle' | 'tip' ) => mix( key( BLADE_COLOUR.a[ part ] ), columnBColour[ part ], columnB );
 	const root = column( 'root' ), middle = column( 'middle' ), tip = column( 'tip' );
 	const lower = mix( root, middle, smoothstep( 0, 0.5, along ) );
@@ -1296,8 +1181,6 @@ function grassMaterial( shared: Shared, blades: MeadowBlades, low = false ): THR
 		displacement: ( state ) => state === shared.wind ? current.position : bladeVertex( reads, state, state === shared.wind.previous, low ).position,
 		normal, ao: vN.w,
 		light: {
-			// the ambient volume read straight above the blade's point (lighting/AmbientSample.ts):
-			// per pixel, as every material reads it (see the meadow's light in the header)
 			ambient: { bands: 2, offset: 'up', kind: 'meadow' },
 			scale: float( 1 ),
 			translucency,
@@ -1305,7 +1188,6 @@ function grassMaterial( shared: Shared, blades: MeadowBlades, low = false ): THR
 		},
 	} );
 	mat.roughnessNode = float( 1 ).sub( float( 1 ).sub( mat.roughnessNode as F ).mul( glossRamp.mul( - SURFACE.farGloss ).add( 1 ) ) );
-	// the blade's specular reflectance (SURFACE.f0), the sky's reflection and the key's glint alike
 	( mat as unknown as { setupSpecular: () => void } ).setupSpecular = () => {
 
 		specularColor.assign( vec3( SURFACE.f0 ) );
@@ -1314,9 +1196,7 @@ function grassMaterial( shared: Shared, blades: MeadowBlades, low = false ): THR
 
 	};
 	mat.userData.wind = shared.wind.direction;
-	// the screen-space ambient occlusion, times the blades' own (post/GTAO.ts)
 	receiveScreenAO( mat );
-	// on the sun's map, the blades' screen-space shade (floored) and their layer's (`meadowLayerLight`)
 	const shades: F[] = [];
 	if ( MEADOW_SHADOWS ) shades.push( max( meadowShadowAt(), meadowShadowFloor( translucency ) ) );
 	if ( GRASS_SHADOW ) shades.push( meadowLayerLight( meadowLayerDepth( positionWorld, liftKeyWorld( shared.sunDir ) ) ) );
@@ -1346,19 +1226,15 @@ export function bladeWindOffset( wind: WindState, field: V4, seed: F ): THREE.No
 
 }
 
-/** A draw's geometry: BLADES blades of `verts` vertices (VERTS near, LOW.verts far; no attributes
- * the shader reads), one strip each, as a list. A single blade is the whole strip: seven rows of
- * two and its tip near, three far. The far draw lays a folded blade's shorter leaf first, from
- * its open tip row (vertices 0 - 1) to the root's (2 - 3), one segment, then the longer leaf's row
- * and its closed tip (4 - 6), two segments: the shorter leaf keeps its tip open, so the far
- * blade's two leaves cover about what the near blade's do. Near, a
- * folded blade lays its two leaves on the same strip through their shared root (`bladeVertex`):
- * the first leaf from its tip, whose row of two meets at the point (vertices 0 - 1, so the strip's
- * first triangle has no area), down its three rows to the root's (2 - 9), then the second leaf's
- * two rows and its tip (10 - 14): four segments and three over the same length, twelve triangles
- * of the thirteen. (Two
- * leaves on one strip of 15 vertices, one of them a vertex short and its tip our own: Wohllaib
- * 07:56-09:36; sharing the root row is ours.) */
+/** A draw's geometry: BLADES blades of `verts` vertices (no attributes the shader reads), one strip
+ * each, as a list. A single blade is the whole strip: rows of two and its tip. A folded blade lays its
+ * two leaves on the same strip through their shared root (`bladeVertex`). Near, the first leaf runs from
+ * its tip, whose row of two meets at the point (vertices 0 - 1, so the strip's first triangle has no
+ * area), down its three rows to the root's (2 - 9), then the second leaf's two rows and its tip
+ * (10 - 14). Far, the shorter leaf comes first, from its open tip row (0 - 1) to the root's (2 - 3), then
+ * the longer leaf's row and its closed tip (4 - 6): with the shorter tip open, the far blade's two leaves
+ * cover about what the near blade's do. (Two leaves on one strip of 15 vertices, one of them a vertex
+ * short and its tip our own: Wohllaib 07:56-09:36; sharing the root row is ours.) */
 function bladeGeometry( verts = VERTS ): THREE.BufferGeometry {
 
 	const geometry = new THREE.BufferGeometry();
@@ -1392,7 +1268,6 @@ export function buildGrass( plan: GrassPlan, shared: Shared ): THREE.Group {
 
 	setSwardField( swardMap( plan.sward, SWARD_FALLBACK, tuftCrowns( [ plan.crowns ] ) ) );
 	const blades = new MeadowBlades( groundTexture( plan.ground ), groundTexture( plan.lip, MEADOW_SIZE, 'grassLip' ), plan.box, shared.wind );
-	// the near draw and the far one (LOW), each from its own arguments in the one indirect buffer;
 	// the first to draw for a camera generates the blades (`update` does nothing again for it)
 	const draw = ( low: boolean ) => {
 
@@ -1424,7 +1299,6 @@ export function buildGrass( plan: GrassPlan, shared: Shared ): THREE.Group {
 	group.add( draw( false ), draw( true ) );
 	group.userData.blades = blades;
 	group.userData.plan = plan;
-	// (the blades are generated as they draw: nothing to do ahead)
 	group.userData.update = () => {};
 	group.userData.edgeRoots = () => ( group.userData.plan as GrassPlan ).roots;
 	// (no flowers: the parity views that look for them find none)
