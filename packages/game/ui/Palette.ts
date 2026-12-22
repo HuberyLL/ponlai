@@ -1,25 +1,15 @@
 // The interface's colours, Chinese traditional colours, the one place they are written.
 //
-// The interface's colours, Chinese traditional colours (docs/design/ui.md, Palette), the one place they are
-// written: GameUi and the front end set each as a CSS variable on their roots (`--gao`, ...,
-// `paint`), and code that blends them (a need's bar running low) reads them here.
-//
-// What happens is graded by what it asks of the player, each grade its colour (docs/design/ui.md,
-// Principles): 朱 someone in danger now (the alerts over a head, a bar run down to its danger line,
-// the record's entries of it), 墨 what cannot be undone (a death in the record: an ink ground under
-// 缟), 金 what the islanders achieved (a building finished, in the record), 缟 the rest. Nothing is
+// What happens is graded by what it asks of the player (docs/design/ui.md, Principles): 朱 someone
+// in danger now, 墨 what cannot be undone, 金 what the islanders achieved, 缟 the rest. Nothing is
 // coloured for running low.
 //
-// The colour-vision modes (the settings' 色盲模式, docs/design/ui.md, Colour vision) replace the
-// state colours that a dichromat would confuse: 朱 and the need bars' 杏黄, 霁青 and 丁香, which are
-// equally light. Red-green vision (protan, deutan) takes 雪青 for 朱, 琥珀 for satiety, 碧色 for
-// hydration and 蕈紫 for energy, and 琥珀 again for the temperature scale's hot end; blue-yellow
-// vision (tritan) takes 缃色 for satiety and 雪青 for energy. Each pair of state colours stays at
-// least MIN_STATE_DIFFERENCE apart (CIEDE2000) under the simulation of that vision and under normal
-// vision (tools/game/verify-palette.mjs). 墨, 金 and 缟 are told apart by lightness and by form, not
-// hue: each pair of them stays MIN_LIGHTNESS_DIFFERENCE apart in lightness under every vision
-// (`LIGHTNESS_PAIRS`). 金 has two uses that never meet: the stroke under what is chosen, and a feat.
-// The other colours (the whites, 黛, 苍) are told apart by lightness and place and stay.
+// The colour-vision modes replace the state colours that a dichromat would confuse: 朱 and the need
+// bars' 杏黄, 霁青 and 丁香, which are equally light. Each pair of state colours stays at least
+// MIN_STATE_DIFFERENCE apart under the simulation of that vision and under normal vision
+// (tools/game/verify-palette.mjs). 墨, 金 and 缟 are told apart by lightness and by form, not hue. 金
+// has two uses that never meet: the stroke under what is chosen, and a feat. The other colours are
+// told apart by lightness and place and stay.
 
 export const PALETTE = {
 	/** 缟: the main white, text and icons */
@@ -43,7 +33,7 @@ export const PALETTE = {
 	/** 晴蓝 and 丹: a body gone cold and gone hot, the ends of the temperature's scale */
 	qinglan: '#5698C3',
 	dan: '#FF4E20',
-	/** 朱: someone in danger now (the alerts over a head, a bar at its danger line, the record's entries of it), shortages */
+	/** 朱: someone in danger now, shortages */
 	zhu: '#ED5736',
 	/** 墨 (漆黑): what cannot be undone, a death: the ink ground under 缟 */
 	mo: '#161823',
@@ -58,11 +48,11 @@ export const PALETTE = {
 export type PaletteColour = keyof typeof PALETTE;
 export type Palette = Readonly<Record<PaletteColour, string>>;
 
-/** The colour-vision modes, in the menu's order. */
+/** In the menu's order. */
 export const COLOUR_VISION = [ 'off', 'protan', 'deutan', 'tritan' ] as const;
 export type ColourVision = typeof COLOUR_VISION[ number ];
 
-// (red-green: 雪青 #B0A4E3 for 朱, 琥珀 #CA6924 for satiety, 碧色 #1BD1A5 for hydration, 蕈紫 #815C94 for energy, 琥珀 again for the hot end; blue-yellow: 缃色 #F0C239 for satiety, 雪青 for energy)
+// (red-green: 雪青, 琥珀, 碧色, 蕈紫, 琥珀 again; blue-yellow: 缃色, 雪青)
 const RED_GREEN = { zhu: '#B0A4E3', xinghuang: '#CA6924', jiqing: '#1BD1A5', dingxiang: '#815C94', dan: '#CA6924' };
 const VISION: Readonly<Record<ColourVision, Palette>> = {
 	off: PALETTE,
@@ -79,29 +69,29 @@ export const STATE_PAIRS: readonly ( readonly [ PaletteColour, PaletteColour ] )
 	[ 'xinghuang', 'jiqing' ], [ 'xinghuang', 'dingxiang' ], [ 'jiqing', 'dingxiang' ],
 	[ 'qinglan', 'dan' ], [ 'qinglan', 'xinghuang' ], [ 'qinglan', 'gao' ],
 ];
-/** The grades' colours told apart by lightness (and form), not hue: a death's ink, a feat's gold and
- * the rest's white. */
+/** Told apart by lightness (and form), not hue: a death's ink, a feat's gold and the rest's
+ * white. */
 export const LIGHTNESS_PAIRS: readonly ( readonly [ PaletteColour, PaletteColour ] )[] = [ [ 'mo', 'jin' ], [ 'mo', 'gao' ], [ 'jin', 'gao' ] ];
-/** The least CIELAB lightness difference (L*) between a pair of `LIGHTNESS_PAIRS` under any vision. */
+/** CIELAB L*, under any vision. */
 export const MIN_LIGHTNESS_DIFFERENCE = 8;
-/** The least CIEDE2000 difference between a pair of state colours in a colour-vision mode. */
+/** CIEDE2000, in a colour-vision mode. */
 export const MIN_STATE_DIFFERENCE = 20;
 
-/** The palette of a colour-vision mode (the settings' `colourVision`; anything else: normal vision). */
+/** Anything that is no mode: normal vision. */
 export function palette( vision: string ): Palette {
 
 	return Object.hasOwn( VISION, vision ) ? VISION[ vision as ColourVision ] : PALETTE;
 
 }
 
-/** Sets a palette's colours as CSS variables on an element (`--gao`, ...). */
+/** As CSS variables (`--gao`, ...). */
 export function paint( element: HTMLElement, colours: Palette ): void {
 
 	for ( const [ name, colour ] of Object.entries( colours ) ) element.style.setProperty( `--${ name }`, colour );
 
 }
 
-/** A colour's channels (0..255). */
+/** 0..255. */
 export function channels( hex: string ): [ number, number, number ] {
 
 	const n = parseInt( hex.slice( 1 ), 16 );
@@ -109,7 +99,7 @@ export function channels( hex: string ): [ number, number, number ] {
 
 }
 
-/** The blend of two colours (t 0: a, 1: b), as a CSS colour. */
+/** t 0: a, 1: b. */
 export function mix( a: string, b: string, t: number ): string {
 
 	const ca = channels( a ), cb = channels( b ), k = Math.min( Math.max( t, 0 ), 1 );

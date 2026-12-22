@@ -3,18 +3,15 @@ import { css } from './dom.ts';
 
 // A small stage of the interface standing in the world: flat pieces placed in one 3D frame.
 //
-// A small stage of the interface standing in the world (docs/design/ui.md, Screen and world): the
-// information card's pieces (words, bars, icons) lie on one upright sheet
-// anchored to a point of the island. The frame is upright, faces a heading of the world and is seen
-// from above as the camera sees the land, so it turns as the camera goes round it. Its units are the
-// interface's pixels at the size it is read at, and its perspective is its own, stronger than the
-// camera's: through the game's long lens (27 degrees, from 35 m and more) a sheet a few metres wide
-// shows none, and would read as a label stuck on the screen.
+// The frame is upright, faces a heading of the world and is seen from above as the camera sees the
+// land. Its units are the interface's pixels at the size it is read at, and its perspective is its
+// own, stronger than the camera's: through the game's long lens (27 degrees, from 35 m and more) a
+// sheet a few metres wide shows none, and would read as a label stuck on the screen.
 //
 // Each piece is an element with its own matrix3d, never a child of a transformed parent: the type
-// is drawn at the screen's resolution, and a piece fades alone. Strokes are not laid in as images (a
-// thin stroke resampled in perspective breaks into dashes): their points are mapped by `point` and
-// the outline is drawn on the screen.
+// is drawn at the screen's resolution, and a piece fades alone. Strokes are not laid in as images
+// (a thin stroke resampled in perspective breaks into dashes): their points are mapped by `point`
+// and the outline is drawn on the screen.
 
 const FOCAL = 520;
 /** an element's own pixels to a unit of the frame: drawn larger and laid down, so its type stays sharp */
@@ -22,15 +19,15 @@ export const DRAWN = 2;
 const _m = new THREE.Matrix4(), _f = new THREE.Matrix4();
 
 export interface Local { x: number; y: number; z: number }
-/** A point on the screen (interface px) and how much larger than life it is seen there. */
+/** On screen (interface px); `scale`: how much larger than life it is seen there. */
 export interface Seen { x: number; y: number; scale: number }
 
 export class Stand {
 
 	private readonly matrix = new THREE.Matrix4();
 
-	/** The frame at ( x, y ) on screen, `scale` its size, turned `yaw` (its right side away from the
-	 * viewer for a positive one) and seen from `pitch` above (radians). */
+	/** At (x, y) on screen, turned `yaw` (its right side away from the viewer for a positive one)
+	 * and seen from `pitch` above (radians). */
 	set( x: number, y: number, scale: number, yaw: number, pitch: number ): void {
 
 		const cy = Math.cos( yaw ), sy = Math.sin( yaw ), cp = Math.cos( pitch ), sp = Math.sin( pitch );
@@ -50,7 +47,6 @@ export class Stand {
 
 	}
 
-	/** Where a point of the frame is seen. */
 	point( p: Local, out: Seen ): Seen {
 
 		const e = this.matrix.elements;
@@ -62,7 +58,7 @@ export class Stand {
 
 	}
 
-	/** Lay an element in the frame, upright and across it: its top left corner at `at`. */
+	/** Upright and across the frame, its top left corner at `at`. */
 	lay( e: HTMLElement | SVGElement, at: Local ): void {
 
 		const c = 1 / DRAWN;

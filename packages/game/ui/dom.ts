@@ -4,18 +4,15 @@ import { onLanguage } from './i18n/i18n.ts';
 
 // The interface's DOM helpers, which write a field only when its value changed.
 //
-// The interface's DOM helpers. Each frame writes only what changed (docs/design/ui.md, Rules for the code),
-// so the setters below compare first: a steady interface costs a comparison per field and frame.
-// Words given as a function (`Words`) are the catalogue's and follow the language: an element built
-// with them is written again when the language changes (i18n/i18n.ts `setLocale`).
+// The setters compare first, so a steady interface costs a comparison per field and frame.
 
 const SVG = 'http://www.w3.org/2000/svg';
 
-/** Words an element shows: fixed text, or the catalogue's words, taken again at each change of
- * language (i18n.ts `onLanguage`). */
+/** A function gives the catalogue's words: it is called again at each change of language (i18n.ts
+ * `onLanguage`). */
 export type Words = string | ( () => string );
 
-// the elements whose words follow the language, held weakly: a part that drops an element drops its words
+// held weakly: a part that drops an element drops its words
 const bound: Array<{ element: WeakRef<Element>; say: () => string; name: string | null }> = [];
 onLanguage( () => {
 
@@ -30,8 +27,7 @@ onLanguage( () => {
 
 } );
 
-/** Writes `say` as an element's text, or as its attribute `name`; words that are the catalogue's
- * (a function) are written again at each change of language. */
+/** As its text, or as its attribute `name`. */
 export function words( e: Element, say: Words, name: string | null = null ): void {
 
 	if ( typeof say === 'string' ) {
@@ -57,7 +53,6 @@ export function el<K extends keyof HTMLElementTagNameMap>( tag: K, className: st
 
 }
 
-/** An SVG element with attributes. */
 export function svgEl<K extends keyof SVGElementTagNameMap>( tag: K, attrs: Record<string, string | number>, parent?: Element | null ): SVGElementTagNameMap[ K ] {
 
 	const e = document.createElementNS( SVG, tag );
@@ -67,14 +62,12 @@ export function svgEl<K extends keyof SVGElementTagNameMap>( tag: K, attrs: Reco
 
 }
 
-/** Set a node's text only when it changed. */
 export function text( e: Element, value: string ): void {
 
 	if ( e.textContent !== value ) e.textContent = value;
 
 }
 
-/** Set an attribute only when it changed. */
 export function attr( e: Element, name: string, value: string ): void {
 
 	if ( e.getAttribute( name ) !== value ) e.setAttribute( name, value );
@@ -86,7 +79,7 @@ export function attr( e: Element, name: string, value: string ): void {
 // value is written once and a still interface writes nothing
 const written = new WeakMap<Element, Map<string, string>>();
 
-/** Set an inline style property only when it changed (set it through here only). */
+/** Set a property through here only. */
 export function css( e: HTMLElement | SVGElement, name: string, value: string ): void {
 
 	let values = written.get( e );
@@ -97,17 +90,14 @@ export function css( e: HTMLElement | SVGElement, name: string, value: string ):
 
 }
 
-/** Toggle a class only when it changed. */
 export function flag( e: Element, name: string, on: boolean ): void {
 
 	if ( e.classList.contains( name ) !== on ) e.classList.toggle( name, on );
 
 }
 
-// the stroke that rises beneath a hovered button, and lies 金 under a chosen one
 const UNDER = level( 2, 38, 3.4, 2.6, 0.6, { entry: 0.15, exit: 0.5 } );
 
-/** The faint stroke beneath a button (hover; 金 when chosen). */
 export function under( parent: Element ): SVGSVGElement {
 
 	const svg = svgEl( 'svg', { class: 'pl-under', viewBox: '0 0 40 6', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, parent );
@@ -117,9 +107,8 @@ export function under( parent: Element ): SVGSVGElement {
 }
 
 /**
- * An icon button: the icon is the button, its name only for screen readers (docs/design/ui.md, Button
- * states). A click from the pointer gives the focus back to the page, so Space stays the game's
- * pause; from the keyboard the focus stays.
+ * The name is only for screen readers. A click from the pointer gives the focus back to the page,
+ * so Space stays the game's pause; from the keyboard the focus stays.
  */
 export function iconButton( label: Words, icon: string | null, size: number, parent: Element | null, onClick: ( e: MouseEvent ) => void, className = '' ): HTMLButtonElement {
 

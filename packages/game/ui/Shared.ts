@@ -10,38 +10,34 @@ import type { ResourceRow } from './data/resources.ts';
 
 // What the interface's parts share: the game, the selection, the chosen building, the stock.
 //
-// What the interface's parts share: the game, the islander selected, whom the player's words go
-// to, the building chosen in the build bar, the lists in use, the island's stock by resource, the
-// palette of the player's colour-vision mode and the forms the watching interface is tried in. GameUi owns it and refreshes the stock and the palette once a frame; the parts
-// read it and change the selection through it.
+// GameUi owns it and refreshes the stock and the palette once a frame; the parts read it and change
+// the selection through it.
 
 export class UiShared {
 
 	readonly game: Game;
-	/** the islander selected (the speak bar speaks to them), or null */
+	/** null: none */
 	selected: EntityId | null = null;
-	/** the building the build bar shows (chosen, or under the pointer) while it is open: the top
-	 * row's counts it lacks turn 朱 */
+	/** the one the build bar shows (chosen, or under the pointer) while it is open */
 	shown: BuildingRow | null = null;
-	/** the lists in use: the data's rows (the debug panel's "many" rows add placeholders) */
+	/** the data's rows (the debug panel's "many" rows add placeholders) */
 	resources: ResourceRow[] = withItems( RESOURCES );
 	roster: BuildingRow[] = [ ...BUILDINGS ];
 	/** bumped when a list changes, so the parts that draw it rebuild */
 	lists = 0;
-	/** the island's stock by resource id (data/resources.ts resourceStock) */
+	/** by resource id */
 	stock: Items = {};
-	/** the colours as the player's colour-vision mode has them (Palette.ts `palette`): a new
-	 * object when the mode changes, so the parts that paint in code compare it with the one they used */
+	/** a new object when the colour-vision mode changes, so the parts that paint in code compare
+	 * it with the one they used */
 	palette: Palette = PALETTE;
-	/** the interface's scale: screen pixels per pixel of the design (GameUi `--k`) */
+	/** screen pixels per pixel of the design (GameUi `--k`) */
 	k = 1;
-	/** real time now (ms), for the interface's own motion */
+	/** real time (ms), for the interface's own motion */
 	now = 0;
-	/** whom the player's words go to: the islanders named (a click, Shift and a click, an @ in the
-	 * speak bar), in the order named; none: everyone */
+	/** whom the player's words go to, in the order named; none: everyone */
 	listeners: EntityId[] = [];
-	/** the boxes words over heads keep clear of (the top row, the cards: interface px), as they
-	 * stood at the frame's start, while words show (GameUi) */
+	/** the boxes words over heads keep clear of (interface px), as they stood at the frame's
+	 * start, while words show */
 	keepClear: { x0: number; x1: number; y0: number; y1: number }[] = [];
 
 	constructor( game: Game ) {
@@ -50,7 +46,6 @@ export class UiShared {
 
 	}
 
-	/** Once a frame, before the parts update. */
 	refresh( now: number ): void {
 
 		this.now = now;
@@ -58,17 +53,17 @@ export class UiShared {
 
 	}
 
-	/** What a building's cost lacks against the stock (sim/stock.ts shortfall); empty when met. */
+	/** Empty when the cost is met. */
 	short( row: BuildingRow ): Items {
 
 		return shortfall( row.cost, this.stock );
 
 	}
 
-	// the largest of each kind of resource on the island, found once for a land
+	// found once for a land
 	private sizes: { of: readonly Resource[]; most: Map<string, number> } | null = null;
 
-	/** The size of the largest resource of a kind on the island (Resource `size`). */
+	/** Of the resources of a kind (Resource `size`). */
 	largest( kind: string ): number {
 
 		const { list } = this.game.sim.resources;
@@ -83,13 +78,13 @@ export class UiShared {
 
 	}
 
-	/** A building's name by the simulation's kind (the roster's row that places it). */
+	/** By the simulation's kind. */
 	readonly buildingName = ( kind: string ): string => this.roster.find( ( r ) => r.kind === kind )?.name ?? kind;
 
-	/** What a building is for, in a few words, by the simulation's kind (its roster row's `use`). */
+	/** By the simulation's kind. */
 	readonly buildingUse = ( kind: string ): string => this.roster.find( ( r ) => r.kind === kind )?.use ?? '';
 
-	/** An islander's name by id, the dead's included. */
+	/** The dead's included. */
 	readonly personName = ( id: string ): string => this.game.sim.nameOf( id ) ?? id;
 
 }

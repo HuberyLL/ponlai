@@ -8,11 +8,10 @@ import { Veil } from './Veil.ts';
 
 // The words beside what the pointer is on: its name, and what it is doing.
 //
-// The words beside what the pointer is on (docs/design/ui.md, Pointing): the name and one line come
-// with its light (Focus.ts), with no wait. They stand beside an islander's head and follow them;
-// for anything else they go with the pointer. From one thing straight to the next they stay up and
-// only say the other's, so a pointer crossing a wood carries one quiet name along instead of a name
-// coming and going at every tree. What is selected has its card and needs no words here.
+// They stand beside an islander's head and follow them; for anything else they go with the pointer.
+// From one thing straight to the next they stay up and only say the other's, so a pointer crossing
+// a wood carries one quiet name along instead of a name coming and going at every tree. What is
+// selected has its card and needs no words here.
 
 const IN = 70, OUT = 90;
 const _p = new THREE.Vector3(), _q = new THREE.Vector3();

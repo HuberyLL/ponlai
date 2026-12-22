@@ -9,26 +9,19 @@ import { activitySentence, type ActivityForm } from './activities.ts';
 
 // What the interface says in words for the simulation's states, places, items and refusals.
 //
-// What the interface says in words for the simulation's states: what an islander is doing (the
-// card's line), the names of places (an islander, as a place, by their name) and items, and the
-// reasons a placement is refused. The simulation speaks English to the agent (its tools, reasons
-// and ids); the player reads the catalogue's words for them (i18n/zh-CN.json `doing`, `place`,
-// `item`, `build.refusal`), and anything without a row there shows as the simulation says it. What
-// it can set out to do has a sentence too (`activityWords`: activities.ts), so whoever decides for
-// the islanders reads the words the player does. A place is
-// named by what it is: a building by its kind's name, an islander by their name, a resource of the
-// land by its kind (`place_kind`), a pile by what lies there.
+// The simulation's own ids and reasons are English; the player reads the catalogue's words for them
+// (i18n/zh-CN.json `doing`, `place`, `item`, `build.refusal`), and anything without a row there
+// shows as the simulation says it. An activity's sentence is the one the islanders read too
+// (activities.ts).
 
 /** the simulation's refusals of a placement (sim/buildings.ts blueprintRefusal), by the catalogue's key */
 const REFUSALS: Readonly<Record<string, string>> = { 'Not enough open ground there': 'noGround', 'Someone stands there': 'occupied' };
 
-/** An item's name; with a count, the form for that many (en: `item.log_one`). */
+/** With a count, the form for that many (en: `item.log_one`). */
 export const itemName = ( kind: string, count?: number ) => lookup( `item.${ kind }`, kind, count === undefined ? undefined : { count } );
 export const refusalWords = ( reason: string ) => REFUSALS[ reason ] ? lookup( `build.refusal.${ REFUSALS[ reason ] }`, reason ) : reason;
 
-/** The name of a place by its id: a building by its kind's name (`building`), an islander by
- * their name, a resource of the land by its kind, a pile by what lies there, the sea by its
- * own name, else the id. */
+/** `building` names a building's kind; an id that is nothing the simulation knows shows as it is. */
 export function placeName( sim: Sim, id: unknown, building: ( kind: string ) => string ): string {
 
 	if ( typeof id !== 'string' ) return '';
@@ -44,9 +37,8 @@ export function placeName( sim: Sim, id: unknown, building: ( kind: string ) => 
 
 }
 
-/** An activity (sim/activities.ts) in a sentence, the same words wherever one is told: what an
- * islander is doing, what it can do (activities.ts `activitySentence`); in the log's form (`form`),
- * what it did or failed to, empty where the catalogue has no such row. */
+/** The same words wherever an activity is told; in the log's form (`form`), empty where the
+ * catalogue has no such row. */
 export function activityWords( sim: Sim, { does, args }: { does: string; args: Readonly<Record<string, string>> }, building: ( kind: string ) => string, form?: ActivityForm ): string {
 
 	return activitySentence( wordsIn( locale ), { does, args }, {
@@ -80,14 +72,12 @@ function oneOf( sim: Sim, id: string | undefined, building: ( kind: string ) => 
 
 }
 
-/** What an islander is doing, in a few words: talking, where it stands in a talk with nothing in
- * hand (sim/talk.ts), else what it set out to do, else the action under way, walking, thinking,
- * lying just woken or resting. */
+/** Talking counts only while nothing else is in hand (sim/talk.ts). */
 export function doingWords( sim: Sim, v: Villager, building: ( kind: string ) => string ): string {
 
 	if ( sim.talks.has( v.id ) && v.action?.call.tool !== 'do' ) return t( 'doing.talk' );
 	if ( v.activity ) return activityWords( sim, v.activity, building );
-	// an action from outside any activity (the debug panel's, the console's)
+	// from outside any activity (the debug panel's, the console's)
 	const call = v.action?.call, args = ( call?.args ?? {} ) as Record<string, unknown>, place = placeName( sim, args.place, building );
 	if ( call?.tool === 'go' ) return t( sim.nameOf( String( args.place ) ) !== undefined ? 'doing.goTo' : 'doing.go', { place } );
 	if ( call?.tool === 'do' ) {
@@ -104,8 +94,8 @@ export function doingWords( sim: Sim, v: Villager, building: ( kind: string ) =>
 
 }
 
-/** Who is building at a place, else who puts something into it (an action about it and an item),
- * else who is on their way to it, in a few words; empty when nobody is. */
+/** Who is building at a place, else who puts something into it, else who is on their way to it;
+ * empty when nobody is. */
 export function comingWords( shared: UiShared, place: string ): string {
 
 	const building: string[] = [], bringing: string[] = [], coming: string[] = [];

@@ -1,19 +1,15 @@
 // Brush strokes drawn in code, each returned as an SVG outline to fill.
 //
-// Brush strokes drawn in code (docs/design/ui.md, Principles: every line is a brush stroke): each has a
-// sharp entry, a full middle and a tapering exit, along a slightly curved path, its width varying
-// along it; within one figure a solid axis keeps its weight against a faint paper edge (the
-// caller's widths and opacities). Every function returns the stroke's outline as an SVG path to
-// fill, in the caller's units; its `...Stroke` twin returns the same outline with the stroke's
-// frame (its centreline and half-width, entry to exit), which the ink follows to dry a long stroke
-// out (Ink.ts, InkPath.ts).
+// Each has a sharp entry, a full middle and a tapering exit, along a slightly curved path. Every
+// function returns the outline as an SVG path to fill, in the caller's units; its `...Stroke` twin
+// returns the stroke's frame too, which the ink follows to dry a long stroke out (Ink.ts,
+// InkPath.ts).
 
 export interface Point { x: number; y: number }
 
-/** A stroke's frame: its centreline from entry to exit and its half-width at each point. */
+/** The centreline from entry to exit and the half-width at each point. */
 export interface Frame { points: Point[]; half: number[] }
 
-/** A stroke: its outline to fill (an SVG path) and its frame. */
 export interface Stroke { d: string; frame: Frame }
 
 export interface BrushShape {
@@ -21,9 +17,9 @@ export interface BrushShape {
 	entry?: number;
 	/** share over which it tapers out */
 	exit?: number;
-	/** its width at the start, as a share of the full width (a sharp entry starts thin) */
+	/** its width at the start, as a share of the full width */
 	start?: number;
-	/** its width at the end */
+	/** the same at its end */
 	end?: number;
 	/** how much the middle swells over the full width */
 	swell?: number;
@@ -32,7 +28,7 @@ export interface BrushShape {
 const smooth = ( t: number ) => t * t * ( 3 - 2 * t );
 const n1 = ( v: number ) => String( Math.round( v * 10 ) / 10 );
 
-/** A stroke's width along it (t 0 at the entry, 1 at the exit), as a share of its full width. */
+/** The width at t (0 at the entry, 1 at the exit), as a share of the full width. */
 export function profile( t: number, shape: BrushShape = {} ): number {
 
 	const entry = shape.entry ?? 0.12, exit = shape.exit ?? 0.4, start = shape.start ?? 0.22, end = shape.end ?? 0.04;
@@ -43,7 +39,7 @@ export function profile( t: number, shape: BrushShape = {} ): number {
 
 }
 
-/** Points along a cubic Bézier, `n` segments. */
+/** `n` segments. */
 export function cubic( p0: Point, p1: Point, p2: Point, p3: Point, n = 24 ): Point[] {
 
 	const out: Point[] = [];
@@ -60,14 +56,13 @@ export function cubic( p0: Point, p1: Point, p2: Point, p3: Point, n = 24 ): Poi
 
 }
 
-/** A stroke along points, `width` at its fullest (or a width for each point): its closed outline. */
+/** `width` at its fullest, or a width for each point. */
 export function along( points: readonly Point[], width: number | readonly number[], shape: BrushShape = {} ): string {
 
 	return stroke( points, width, shape ).d;
 
 }
 
-/** `along`'s outline, and the stroke's frame. */
 export function stroke( points: readonly Point[], width: number | readonly number[], shape: BrushShape = {} ): Stroke {
 
 	const n = points.length, frame: Frame = { points: [ ...points ], half: [] };
@@ -91,14 +86,13 @@ export function stroke( points: readonly Point[], width: number | readonly numbe
 
 }
 
-/** A level stroke from x0 to x1 at height y, bowed by `bend` (up for a positive bend). */
+/** Bowed by `bend` (up for a positive one). */
 export function level( x0: number, x1: number, y: number, width: number, bend = 0, shape?: BrushShape ): string {
 
 	return levelStroke( x0, x1, y, width, bend, shape ).d;
 
 }
 
-/** `level`'s outline, and the stroke's frame. */
 export function levelStroke( x0: number, x1: number, y: number, width: number, bend = 0, shape?: BrushShape ): Stroke {
 
 	const dx = ( x1 - x0 ) / 3;
@@ -106,14 +100,13 @@ export function levelStroke( x0: number, x1: number, y: number, width: number, b
 
 }
 
-/** An upright stroke (a divider, the caret, a tick) from y0 down to y1 at x, leaning by `lean`. */
+/** From y0 down to y1 at x, leaning by `lean`. */
 export function upright( x: number, y0: number, y1: number, width: number, lean = 0, shape?: BrushShape ): string {
 
 	return uprightStroke( x, y0, y1, width, lean, shape ).d;
 
 }
 
-/** `upright`'s outline, and the stroke's frame. */
 export function uprightStroke( x: number, y0: number, y1: number, width: number, lean = 0, shape?: BrushShape ): Stroke {
 
 	const dy = ( y1 - y0 ) / 3;
@@ -121,16 +114,16 @@ export function uprightStroke( x: number, y0: number, y1: number, width: number,
 
 }
 
-/** A closed ring through points (a loop, first point not repeated), its width at each point: the
- * outline of its outer and inner edges, to fill with the even-odd rule. */
+/** Closed through the points (the first not repeated): the outline of its outer and inner edges,
+ * to fill with the even-odd rule. */
 export function ring( points: readonly Point[], widths: readonly number[] ): string {
 
 	return ringStroke( points, widths ).d;
 
 }
 
-/** `ring`'s outline, and its frame as a stroke that starts at the point `from` and runs round, the
- * way `step` goes through the points, back to it (an ensō: where it closes, its exit meets its entry). */
+/** The frame is a stroke that starts at the point `from` and runs round, the way `step` goes
+ * through the points, back to it (an ensō: where it closes, its exit meets its entry). */
 export function ringStroke( points: readonly Point[], widths: readonly number[], from = 0, step: 1 | - 1 = 1 ): Stroke {
 
 	const n = points.length, frame: Frame = { points: [], half: [] };
@@ -165,8 +158,8 @@ export function ringStroke( points: readonly Point[], widths: readonly number[],
 
 }
 
-/** The frame of an outline drawn as a lens: its one side `a` from entry to exit and its other side
- * `b` back from exit to entry, both sampled at the same count (the record's river, a wash). */
+/** An outline drawn as a lens: one side `a` from entry to exit, the other `b` back from exit to
+ * entry, both sampled at the same count. */
 export function lensFrame( a: readonly Point[], b: readonly Point[] ): Frame {
 
 	const n = a.length, frame: Frame = { points: [], half: [] };

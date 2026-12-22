@@ -12,42 +12,24 @@ import type { UiShared } from './Shared.ts';
 
 // The build bar: the mallet's two tiers of brush strokes, the groups and their buildings.
 //
-// The build bar (docs/design/ui.md, Build bar): opened by the mallet at the bottom right,
-// which toggles it; the speak bar steps aside while it is open. Two
-// tiers of brush strokes run leftward from the mallet:
-// - the groups (tier 1), a fixed handful in data/buildings.ts BUILD_GROUPS' order, the recently
-//   placed group (近用) nearest the mallet, the magnifier at the far left;
-// - the buildings of the chosen group (tier 2), in small groups split by space with their names
-//   small and 苍 beneath, the group's name in calligraphy at the head; about eight in view (VIEW
-//   px), the rest reached by the wheel, the brush arrows at the ends or ←/→, faded at an edge only
-//   where more lies that way.
-// Search (the magnifier or its key, / unless the player bound another, never any key: a Chinese input method would lose the first letter)
-// matches name, use, group, small group and search words across all groups. 1-9 pick from what is
-// in view; Esc clears the search, then the choice, then closes; Enter closes and returns to talking.
-// The chosen building lifts with one 金 stroke beneath, and its name, use, cost and hours float
-// above it; a material the island lacks (its stores and its piles: sim/stock.ts islandStock) shows
-// 朱, with a line saying the islanders will gather it: it informs, and never stops the placing. A
-// row not yet buildable is faint and cannot be chosen, but still shows its detail on hover
-// (还不能建). The recent group lists what the island has had placed, one of each kind, the latest
-// first.
+// Two tiers run leftward from the mallet: the groups, the recently placed one (近用) nearest it, and
+// the buildings of the chosen group, about eight in view.
 //
-// Choosing a building the simulation knows (its row's `kind`) hands it to the placement in the
-// scene (Placement.ts: the ring under the pointer, a click to place); the detail then says how, or
-// why the spot is refused. Placing it clears the choice; the record notes it (Chronicle.ts).
+// Search opens by the magnifier or its key, never by any key: a Chinese input method would lose the
+// first letter. A material the island lacks shows 朱: it informs, and never stops the placing. A row
+// not yet buildable cannot be chosen, but still shows its detail on hover.
 //
-// Rules: everything it lists comes from the rows (UiShared.roster, data/buildings.ts) and the stock
-// (UiShared.stock); the shortfall is the simulation's (sim/stock.ts shortfall), never the bar's own
-// sum. Its keys come before the speak bar's (GameUi routes them).
+// The shortfall is the simulation's (sim/stock.ts), never the bar's own sum. The bar's keys come
+// before the speak bar's (GameUi routes them).
 
 const SLOT = 64, GAP = 30, VIEW = 600, RIGHT = 1500, TIER1 = 130, TIER2 = 54, RECENT_X = 1456, GROUP_STEP = 54;
 
-/** What the build bar hands to the placement in the scene (Placement.ts). */
 export interface PlacementHandle {
-	/** arm placing a building of the simulation's kind (null: disarm) */
+	/** a kind of the simulation's (null: disarm) */
 	arm( kind: string | null ): void;
 	readonly armed: string | null;
-	/** while placing: why the spot under the pointer is refused (the simulation's reason, data/words.ts
-	 * puts it in words), or null where it would place (the bar then says how) */
+	/** why the spot under the pointer is refused (the simulation's reason, which data/words.ts
+	 * puts in words), or a null `refusal` where it would place; null while not placing */
 	readonly hint: { refusal: string | null } | null;
 }
 
@@ -100,7 +82,7 @@ export class BuildBar {
 		this.mallet = iconButton( () => t( 'build.title' ), 'build', 32, parent, () => this.setOpen( ! this.open ), 'pl-mallet' );
 		this.mallet.setAttribute( 'aria-expanded', 'false' );
 
-		// tier 1: the groups, leftward from the mallet: the recent group, a tick, the others, a tick, the magnifier
+		// leftward from the mallet: the recent group, a tick, the others, a tick, the magnifier
 		const regular = BUILD_GROUPS.filter( ( g ) => ! g.recent ), recent = BUILD_GROUPS.filter( ( g ) => g.recent );
 		const firstX = RECENT_X - 58 - GROUP_STEP * ( regular.length - 1 );
 		const searchX = firstX - 62;
@@ -113,7 +95,6 @@ export class BuildBar {
 		css( magnifier, 'left', `${ searchX }px` );
 		css( magnifier, 'top', `${ TIER1 }px` );
 
-		// tier 2: the buildings in view, scrolled
 		const tier2 = this.tier2 = el( 'div', 'tier2', root );
 		css( tier2, 'top', `${ TIER2 }px` );
 		tier2.addEventListener( 'wheel', this.onWheel, { passive: true } );
@@ -164,7 +145,6 @@ export class BuildBar {
 
 		} );
 
-		// the chosen building's detail, floating over it
 		const detail = this.detail = el( 'div', 'detail', root );
 		css( detail, 'top', '-108px' );
 		const body = el( 'div', 'body', detail );
@@ -184,7 +164,6 @@ export class BuildBar {
 
 	}
 
-	/** Open or close the bar (the mallet, Esc, Enter). */
 	setOpen( open: boolean ): void {
 
 		if ( this.open === open ) return;
@@ -203,7 +182,6 @@ export class BuildBar {
 
 	}
 
-	/** Enter: the bar closes (if open) and the player talks. */
 	talk(): void {
 
 		this.setOpen( false );
@@ -211,7 +189,7 @@ export class BuildBar {
 
 	}
 
-	/** A new simulation: the bar closes, nothing chosen, no search. */
+	/** For a new simulation. */
 	reset(): void {
 
 		this.setOpen( false );
@@ -238,7 +216,7 @@ export class BuildBar {
 
 	}
 
-	// Choose a building (null: none); one the simulation knows goes to the placement in the scene.
+	// Null: none. A building the simulation does not know yet has no `kind`, and arms nothing.
 	private choose( id: string | null ): void {
 
 		const row = id !== null ? this.shared.roster.find( ( r ) => r.id === id ) : undefined;
@@ -248,7 +226,7 @@ export class BuildBar {
 
 	}
 
-	/** The bar's keys while it is open; true when it took the key. */
+	/** True when it took the key. */
 	key( e: KeyboardEvent ): boolean {
 
 		if ( ! this.open || e.target === this.search || e.metaKey || e.ctrlKey || e.altKey ) return false;
@@ -283,7 +261,6 @@ export class BuildBar {
 
 	}
 
-	/** The building placed: the choice is spent. */
 	placed(): void {
 
 		this.chosen = null;
@@ -309,7 +286,6 @@ export class BuildBar {
 
 	};
 
-	// What tier 2 lists: the chosen group in small groups, the recent ones, or what the search finds.
 	private list(): { rows: BuildingRow[]; grouped: boolean } {
 
 		const roster = this.shared.roster, q = this.query.trim().toLocaleLowerCase();
@@ -332,7 +308,6 @@ export class BuildBar {
 
 	}
 
-	// Lay tier 2 out afresh when what it lists changed: slots, small groups' names and the gaps.
 	private build( rows: BuildingRow[], grouped: boolean ): void {
 
 		this.shift.querySelectorAll( '.item, .sub, .gap' ).forEach( ( e ) => e.remove() );
@@ -395,7 +370,6 @@ export class BuildBar {
 	update(): void {
 
 		const shared = this.shared;
-		// closed, it shows nothing and costs nothing
 		if ( ! this.open ) {
 
 			shared.shown = null;
@@ -444,11 +418,10 @@ export class BuildBar {
 			attr( it.button, 'aria-disabled', String( locked ) );
 			attr( it.button, 'aria-pressed', String( chosen ) );
 			attr( it.button, 'tabindex', it.inView ? '0' : '-1' );
-			// (a row not yet buildable still tells what it is on hover; choosing refuses it)
 			css( it.button, 'pointer-events', it.inView ? 'auto' : 'none' );
 
 		}
-		// the detail floats over the building it tells of, kept on screen
+		// kept on screen
 		const id = this.hover ?? this.chosen;
 		const it = id !== null ? this.items.find( ( i ) => i.row.id === id ) : undefined;
 		shared.shown = this.open && it ? it.row : null;
@@ -461,7 +434,6 @@ export class BuildBar {
 
 	}
 
-	// The detail of a building: name, use, its cost (what it lacks in 朱) and hours, or why not yet.
 	private describe( row: BuildingRow ): void {
 
 		const shared = this.shared;
@@ -494,7 +466,6 @@ export class BuildBar {
 
 		}
 		css( this.detailCost, 'display', row.buildable ? '' : 'none' );
-		// a building the simulation places says how, or why the spot under the pointer is refused
 		const hint = row.id === this.chosen && row.kind && this.placement.armed === row.kind ? this.placement.hint : null;
 		text( this.detailNote, ! row.buildable ? t( 'build.locked' ) : hint ? ( hint.refusal !== null ? refusalWords( hint.refusal ) : t( 'build.place' ) ) : '' );
 		flag( this.detailNote, 'refused', hint !== null && hint.refusal !== null );

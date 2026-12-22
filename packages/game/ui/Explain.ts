@@ -6,14 +6,10 @@ import { Veil } from './Veil.ts';
 
 // The explanation of what is under the pointer: one flat box for the whole interface.
 //
-// The explanation of what is under the pointer (docs/design/ui.md, Explanations): a name, a
-// bar's exact value, and a short sentence or two where there is something to tell, flat on the screen beside the thing explained,
-// whatever part of the interface it is in. A term with a fine stroke under it has an explanation of its own, which opens over the first
-// when the pointer rests on it, so depth is reached by pointing and nothing is listed.
-//
-// `on` gives an element its explanation. It opens after DELAY, at once when another was open just
-// before (moving along a row of bars reads them one after another), and stays GRACE after the
-// pointer leaves, so the pointer can cross to the box and its terms.
+// It opens after DELAY, at once when another was open just before (moving along a row of bars reads
+// them one after another), and stays GRACE after the pointer leaves, so the pointer can cross to
+// the box and its terms. A term with a fine stroke under it has an explanation of its own, which
+// opens over the first.
 
 const DELAY = 140, GRACE = 220, WIDTH = 270, GAP = 38, EDGE = 46;
 
@@ -37,15 +33,14 @@ export class Explain {
 
 	}
 
-	/** Whether the pointer reads an explanation opened from inside `part`. */
+	/** Whether an explanation opened from inside `part` is open. */
 	holds( part: Element ): boolean {
 
 		return this.boxes.length > 0 && part.contains( this.boxes[ 0 ].from );
 
 	}
 
-	/** Gives an element its explanation, taken as it opens; it stands beside the element, or beside
-	 * the part it belongs to. */
+	/** `say` is called as the explanation opens; it stands beside the element, or beside `part`. */
 	on( e: HTMLElement, say: () => Explanation | null, part?: Element ): void {
 
 		if ( part ) this.parts.set( e, part );
@@ -56,7 +51,7 @@ export class Explain {
 
 	}
 
-	/** Close everything at once (the part it explains is gone). */
+	/** At once, for when the part it explains is gone. */
 	close(): void {
 
 		clearTimeout( this.timer );
@@ -144,7 +139,7 @@ export class Explain {
 
 	}
 
-	// a sentence of the catalogue, its [words](term) as terms
+	// the catalogue writes a term as [words](term)
 	private write( p: HTMLElement, line: string, depth: number ): void {
 
 		let at = 0;

@@ -12,27 +12,23 @@ import type { Space } from './Space.ts';
 
 // A building out of what it runs on: a quiet 缟 icon over it, in the alerts' place and size.
 //
-// A built building that runs on a supply (sim/supply.ts; a campfire on fuel) and holds none of it
-// stands with an icon of the supply run out over it (data/supplies.ts `out`), in 缟 (docs/design/ui.md,
-// Alerts): a fire out is the island's news, not someone in danger, so it takes the alerts' place and
-// size (People.ts) but none of their colour, at all times while it is so, selected or not, until
-// someone gives it some. A campfire just built is empty, so it shows at once.
+// It is in 缟, none of the alerts' colour: a fire out is the island's news, not someone in danger. A
+// campfire just built is empty, so it shows at once.
 //
-// Rules: it reads the rules' state each frame and changes nothing; it is DOM over the canvas, placed
-// on the screen at the point the camera sees (Space.ts `project`), so a paused frame's pixels never
-// change for it.
+// It is DOM over the canvas, placed at the point the camera sees (Space.ts `project`), so a paused
+// frame's pixels never change for it.
 
 // the icon's size on screen (interface px): a metre's worth of it, within the alerts' own sizes
 // (People.ts ALERT); and how far over the building's top it stands (m)
 const SIZE = { metre: 0.7, least: 12, most: 16 }, ABOVE = 0.35;
-/** how long it takes to come and go (ms) */
+/** ms */
 const FADE = 280;
 
 interface Shown { e: HTMLElement; alert: HTMLElement; top: THREE.Vector3 | null; seen: number; gone: number }
 
 const _box = new THREE.Box3(), _p = new THREE.Vector3();
 
-/** Whether a building is built, runs on a supply and holds none of it now: the supply, else null. */
+/** The supply a built building has run out of, or null. */
 export function outOf( b: BuildingState ): string | null {
 
 	const runs = buildingKind( b.kind )?.runs;
@@ -59,7 +55,7 @@ export class Outages {
 
 	}
 
-	/** A new simulation: none shown. */
+	/** For a new simulation. */
 	reset(): void {
 
 		for ( const m of this.shown.values() ) m.e.remove();
@@ -67,7 +63,7 @@ export class Outages {
 
 	}
 
-	/** Per frame, after the space was updated for the camera (People.update). */
+	/** After the space was updated for the camera (People.update). */
 	update( w: number, h: number ): void {
 
 		const frame = ++ this.frame, now = this.shared.now;
@@ -101,7 +97,6 @@ export class Outages {
 		for ( const [ id, m ] of this.shown ) {
 
 			if ( m.seen === frame ) continue;
-			// given some: it fades where it stood, then leaves
 			if ( m.gone === 0 ) {
 
 				m.gone = now;
@@ -118,7 +113,7 @@ export class Outages {
 
 	}
 
-	// a little over the top of the building as drawn (it does not move: found once it is drawn)
+	// (a building does not move: found once, when it is drawn)
 	private topOf( b: BuildingState ): THREE.Vector3 | null {
 
 		const box = this.focus.box( this.focus.subject( 'building', b.id ), _box );

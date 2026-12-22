@@ -10,44 +10,25 @@ import type { UiShared } from './Shared.ts';
 
 // What the player points at and has selected, and its highlight.
 //
-// What the player points at and has selected (docs/design/ui.md): an islander, a building with
-// something in it, a pile on the ground, a tree, a shrub or an outcrop, or a whole patch: what grows
-// as one stand though the rules count it in clumps (sim/resources.ts `patchOf`: a bamboo grove) is
-// pointed at, lit and selected as one thing, by any of its clumps. Which kinds grow so is the
-// rules'; nothing here names one. Under the pointer a thing lights up faintly in the same frame; a
-// click selects it, and its light grows to the full one. What cannot be used (the meadow's plants, a
-// wall) answers nothing.
-//
-// A selected islander is also the one the player's words go to (UiShared `listeners`): a click on an
-// islander makes them the only listener, a click on anything else or on nothing leaves none (the
-// words go to everyone). Shift and a click on an islander adds them to the listeners, or takes them
-// out; the card is the last one clicked's (out: the last listener left's).
-//
-// There is no wait before a thing answers: a pointer crossing a wood lights each tree it passes. With
-// whole patches, and picking by the plants' shapes, what lights up is what lies under the pointer, so a
+// A patch (sim/resources.ts `patchOf`: a bamboo grove) is pointed at, lit and selected as one
+// thing, by any of its clumps. What cannot be used (the meadow's plants, a wall) answers nothing.
+// There is no wait before a thing answers: what lights up is what lies under the pointer, so a
 // crossing reads as the pointer's trail, where a wait would read as lag on every other move.
 //
-// The light is the render pipeline's (post/Highlight.ts): two slots, one for the selection and one for
-// what is pointed at. A slot's light fades out once the pointer has left, but never holds up the next
-// thing: with both slots taken, what is fading goes at once. An object keeps its slot when it goes
-// from pointed at to selected, so nothing jumps. It runs on real time, as the rest of the
-// interface's motion does, and draws nothing while nothing is pointed at or selected.
+// The light has two slots (post/Highlight.ts), one for the selection and one for what is pointed
+// at. A fading light never holds up the next thing: with both slots taken, what is fading goes at
+// once. An object keeps its slot when it goes from pointed at to selected, so nothing jumps.
 //
-// Picking is by shape, not by pixels: an islander by the figure's box on screen, a building or a pile
-// by the pointer's ray against its box, a resource by the ray against its plants' own shapes (the
-// island's world/ResourceHighlight.ts), the nearest along the ray, and none behind the ground. A
-// resource of which nothing stands (a felled tree, a clump cut to the ground) is not there to point
-// at; its box is found again whenever the rules change its amount.
+// Picking is by shape, not by pixels: an islander by the figure's box on screen, a building or a
+// pile by the pointer's ray against its box, a resource by the ray against its plants' own shapes,
+// the nearest along the ray, and none behind the ground.
 
-/** Something on the island the player can point at. */
 export interface Subject {
-	/** unique among subjects: its kind and its id */
 	key: string;
 	kind: 'person' | 'building' | 'pile' | 'resource';
 	/** its id; a patch's, the clump pointed at */
 	id: string;
-	/** a resource's: the one of that id, and all that is pointed at with it (its patch's clumps, else
-	 * itself alone) */
+	/** a resource's: the one of that id, and its patch's clumps (else itself alone) */
 	resource?: Resource;
 	whole?: readonly Resource[];
 }
@@ -60,31 +41,28 @@ interface Context {
 
 interface Slot { subject: Subject | null; meshes: THREE.Object3D[]; stamp: string; strength: number; chosen: number; box: THREE.Box3 }
 
-// a resource as it stands: the box it stands in (the last it stood in, once nothing of it does), at
-// the amount and the size it was found for
+// a resource as it stands: its box (the last it stood in, once nothing of it does), and the amount
+// and the size that was found for
 interface Standing { subject: Subject; box: THREE.Box3; stands: boolean; left: number; size: number | undefined }
 
 // how fast a highlight comes and goes, and grows to the selected one (ms)
 const IN = 60, OUT = 85, CHOOSE = 160;
-// the share of the full highlight under the pointer
 const FAINT = 0.5;
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _box = new THREE.Box3(), _ray = new THREE.Ray();
 
 export class Focus {
 
-	/** what is under the pointer */
 	hover: Subject | null = null;
 	selected: Subject | null = null;
-	/** whether the pointer may point and select (not while placing a building or reading the record) */
+	/** false while placing a building or reading the record */
 	able = (): boolean => true;
-	/** called when the selection changes */
 	onSelect: ( s: Subject | null ) => void = () => {};
 	private readonly shared: UiShared;
 	private readonly context: Context;
 	private readonly slots: Slot[] = [ 0, 1 ].map( () => ( { subject: null, meshes: [], stamp: '', strength: 0, chosen: 0, box: new THREE.Box3() } ) );
 	private readonly style: HighlightStyle = { colour: new THREE.Color().setStyle( PALETTE.gao, THREE.LinearSRGBColorSpace ), sigma: 4, gain: 0, lift: 0, rim: 0, glow: 0, shade: 0, behind: 0, bias: 0.3 };
-	// the roster's resources as they stand, by id, and the amounts' version they were found at
+	// by id, and the amounts' version they were found at
 	private land = new Map<string, Standing>();
 	private roster: readonly Resource[] | null = null;
 	private version = - 1;
@@ -126,9 +104,8 @@ export class Focus {
 
 	}
 
-	/** Builds the highlight's pipelines of the props and of the resources off the frame, so the first
-	 * thing pointed at does not stall it (an islander's are built as their figure loads: app/main.ts
-	 * `loadLook`). */
+	/** Builds the highlight's pipelines off the frame, so the first thing pointed at does not
+	 * stall it (an islander's are built as their figure loads: app/main.ts `loadLook`). */
 	async compile( props: readonly THREE.Object3D[] ): Promise<void> {
 
 		const samples = this.context.pointing.samples();
@@ -138,14 +115,14 @@ export class Focus {
 
 	}
 
-	/** Where the pointer is over the scene (client px), or null. */
+	/** Client px; null when it is not over the scene. */
 	get pointerAt(): { x: number; y: number } | null {
 
 		return this.pointer;
 
 	}
 
-	/** A new simulation: nothing pointed at or selected. */
+	/** For a new simulation. */
 	reset(): void {
 
 		this.roster = null;
@@ -154,8 +131,9 @@ export class Focus {
 
 	}
 
-	/** Selects what is given (null: nothing), its islander the only listener; with `adding`, an
-	 * islander is added to the listeners, or taken out (the card then the last listener left's). */
+	/** Null selects nothing. An islander selected becomes the only one the player's words go to
+	 * (UiShared `listeners`); anything else, or nothing, leaves none. With `adding`, an islander
+	 * is added to the listeners, or taken out (the card is then the last listener left's). */
 	select( subject: Subject | null, adding = false ): void {
 
 		const listeners = this.shared.listeners;
@@ -179,7 +157,7 @@ export class Focus {
 
 	}
 
-	/** A subject by its kind and id: a resource's is the patch it grows in, keyed by the patch. */
+	/** A resource's subject is the patch it grows in, keyed by the patch. */
 	subject( kind: Subject[ 'kind' ], id: string ): Subject {
 
 		const { resources } = this.game.sim, resource = kind === 'resource' ? resources.get( id ) : undefined;
@@ -189,7 +167,7 @@ export class Focus {
 
 	}
 
-	/** The world box a subject stands in, as drawn; null when it is gone. */
+	/** As drawn, in the world; null when it is gone. */
 	box( s: Subject, out: THREE.Box3 ): THREE.Box3 | null {
 
 		if ( s.kind === 'resource' ) {
@@ -214,7 +192,7 @@ export class Focus {
 
 	}
 
-	/** The world box one resource stands in by itself, a clump of a patch too; null when nothing of it
+	/** The box one resource stands in by itself, a clump of a patch too; null when nothing of it
 	 * stands. */
 	standing( id: string ): THREE.Box3 | null {
 
@@ -236,8 +214,8 @@ export class Focus {
 
 	}
 
-	// the resources as they stand now: those whose amount or size the rules changed found again (the
-	// island shows the amounts before the interface's frame: Game.ts `showResources`)
+	// those whose amount or size the rules changed are found again (the island shows the amounts
+	// before the interface's frame: Game.ts `showResources`)
 	private resources(): ReadonlyMap<string, Standing> {
 
 		const { resources } = this.game.sim;
@@ -268,7 +246,7 @@ export class Focus {
 
 	}
 
-	/** What stands at a point of the window (client px), or null. */
+	/** Client px. */
 	pick( clientX: number, clientY: number ): Subject | null {
 
 		const person = this.personAt( clientX, clientY );
@@ -303,7 +281,7 @@ export class Focus {
 
 	}
 
-	// the islander whose figure on screen holds the point: head to foot, a third of it either side
+	// by the figure's box on screen: head to foot, a third of it either side
 	private personAt( clientX: number, clientY: number ): EntityId | null {
 
 		const { camera } = this.context, rect = this.context.canvas.getBoundingClientRect();
@@ -336,7 +314,6 @@ export class Focus {
 
 	}
 
-	/** Per frame: what is pointed at, and the highlights. */
 	update(): void {
 
 		const now = this.shared.now, dt = Math.min( now - this.last, 100 );
@@ -429,9 +406,9 @@ export class Focus {
 
 	}
 
-	// A slot's highlight this frame: half of it under the pointer, the whole when selected. A crown
-	// takes less: its many lit leaves add up. A patch takes less again: it covers much of the screen,
-	// and at a lone tree's strength its stems all turn pale.
+	// Half the light under the pointer, the whole when selected. A crown takes less: its many lit
+	// leaves add up. A patch takes less again: it covers much of the screen, and at a lone tree's
+	// strength its stems all turn pale.
 	private draw( k: number, slot: Slot, s: Subject ): void {
 
 		const style = this.style, camera = this.context.camera, ease = ( t: number ) => t * t * ( 3 - 2 * t );

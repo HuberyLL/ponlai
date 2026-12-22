@@ -13,31 +13,16 @@ import { Veil } from './Veil.ts';
 
 // The information card: what is selected, read off a sheet that stands on the island beside it.
 //
-// The information card (docs/design/ui.md, The information card). Its pieces lie on one upright sheet
-// of the world at the foot of what is selected (Stand.ts). It opens facing the viewer and is turned
-// no further for show: its depth is the place's own. It follows what it speaks of, grows and shrinks
-// with the camera's distance (never past reading) and keeps its heading as the camera goes round, so
-// the view moves past it as past anything that stands there, and is seen at that angle when the
-// camera rests; past a limit it turns along, to be read. It has no frame: words, strokes and icons over a soft
-// dimming of the scene (Veil.ts).
+// Its pieces lie on one upright sheet of the world at the foot of what is selected (Stand.ts). It
+// keeps its heading as the camera goes round, so the view moves past it as past anything that
+// stands there; past a limit it turns along, to be read. Everything on it shares two lines: the
+// icons stand on one, what each says starts on the other.
 //
-// Everything on it shares two lines: the icons stand on one, what each says starts on the other.
-// From the top: the name, with what is wrong now beside it (in danger's 朱 where it puts someone in
-// danger); what they are doing; what they mean to do today (their plan: a small 苍 今天的规划 on the
-// icons' line and the words beside it, two lines at most, the rest shown while the pointer is on
-// them); the gauges, health first and thicker, the body's temperature last, a short stroke on a
-// scale of colours from cold to hot; what they carry, each kind an item's cell (ItemCell.ts: its
-// picture and its count, 朱 when short), in rows that wrap; last, what the player can do with it:
-// its actions, each a button of an icon and a word on the icons' line, set apart from the counts
-// above by air and a short faint stroke beneath it at rest (the pointer and the keyboard's focus
-// light it as they light any button: 精白, the stroke longer and brighter), or, where the rules
-// refuse, the reason in 苍.
+// While the pointer is on the card, the card stays where it is, and catches up when the pointer
+// leaves.
 //
-// Pointing at a piece explains it (Explain.ts); while the pointer is on the card, the card stays
-// where it is, and catches up when the pointer leaves. The name opens the record's page.
-//
-// Rules: elements are placed each by its own matrix and never faded through a parent (the veil would
-// lose the scene: Veil.ts). It writes the DOM only where something changed.
+// Elements are placed each by its own matrix and never faded through a parent (the veil would lose
+// the scene: Veil.ts). The DOM is written only where something changed.
 
 const OPEN = 300, CLOSE = 170;
 const deg = Math.PI / 180;
@@ -49,13 +34,12 @@ const TRACK: BrushShape = { entry: 0.03, exit: 0.4, start: 0.4, end: 0.1, swell:
 // a bar that is a scale: as thick at both ends
 const SCALE: BrushShape = { entry: 0.06, exit: 0.06, start: 0.25, end: 0.25, swell: 0 }, MARK: BrushShape = { entry: 0.1, exit: 0.1, start: 0.7, end: 0.7, swell: 0 };
 let shades = 0;
-// its measures (units of its frame): the icons, where what they say starts, a bar's length, a row
+// its measures (units of its frame)
 const ICON = 19, TEXT = 31, BAR = { person: 148, thing: 92 }, ROW = 23;
-// an item's cell: its picture, its count in the corner
 const CELL = 44, GAP = 4;
 
-/** Where the card stands: the foot of what it speaks of, the room to leave beside it (m), and the
- * least of it on screen (interface px: the icons over a head). */
+/** `beside`: the room to leave beside the foot (m); `clear`: the least of it on screen (interface
+ * px: the icons over a head). */
 export interface Foot { at: THREE.Vector3; beside: number; clear?: number }
 
 interface Part { e: HTMLElement; u: number; v: number; w: number; h: number; order: number }
@@ -68,7 +52,7 @@ const wrap = ( a: number ) => ( ( a + Math.PI ) % ( 2 * Math.PI ) + 2 * Math.PI 
 
 export class CardView {
 
-	/** the selection it shows, by key; null when closed */
+	/** null when closed */
 	key: string | null = null;
 	private closing = false;
 	private readonly space: Space;
@@ -76,7 +60,6 @@ export class CardView {
 	private readonly openPage: ( id: string ) => void;
 	private readonly root: HTMLElement;
 	private readonly veil: Veil;
-	// what the pointer is on between the pieces
 	private readonly hit: HTMLElement;
 	private readonly svg: SVGSVGElement;
 	private readonly stand = new Stand();
@@ -150,13 +133,13 @@ export class CardView {
 
 	}
 
-	/** Per frame: what it says (null: as before, while it closes) and where it stands. */
+	/** `content` null: as before, while it closes. */
 	update( content: CardContent | null, foot: Foot | null, dt: number, w: number, h: number ): void {
 
 		if ( this.key === null ) return;
 		if ( content ) this.content = content;
 		const said = this.content!;
-		// its pieces, built when what it holds (not how much) changed
+		// built again when what it holds (not how much) changed
 		const ids = ( list: readonly { id: string }[] ) => list.map( ( x ) => x.id ).join();
 		const shape = `${ said.key }|${ said.line ? 1 : 0 }|${ said.plan ? 1 : 0 }|${ ids( said.states ) }|${ ids( said.gauges ) }|${ said.held.map( ( k ) => k.id + ( k.aside !== undefined ? '+' : '' ) ).join() }|${ ids( said.actions ) }|${ said.note ? 1 : 0 }`;
 		if ( shape !== this.shape ) {
@@ -170,7 +153,7 @@ export class CardView {
 
 		}
 		this.say( said, dt );
-		// opening and closing; a change of side closes and opens
+		// a change of side closes and opens
 		const shut = this.closing || this.flipping;
 		this.open = Math.min( Math.max( this.open + ( shut ? - dt / CLOSE : dt / OPEN ), 0 ), 1 );
 		if ( this.open === 0 && shut ) {
@@ -215,7 +198,6 @@ export class CardView {
 		} else if ( ! held ) {
 
 			this.heading = azimuth - Math.min( Math.max( wrap( azimuth - this.heading ), - SWAY ), SWAY );
-			// room on the other side only: it changes sides
 			if ( ! this.flipping && ! this.closing && ( this.side === 1 ? bx + span > w + 30 && bx - span > 30 : bx - span < - 30 && bx + span < w - 30 ) ) this.flipping = true;
 
 		}
@@ -278,8 +260,6 @@ export class CardView {
 		this.veil.set( 0, 0, 0, 0, 0 );
 
 	}
-
-	// ---------------------------------------------------------------- what it holds
 
 	private build( c: CardContent ): void {
 
@@ -392,7 +372,7 @@ export class CardView {
 
 	}
 
-	// a blend of colours along a bar, its ends set as the bar is placed
+	// its ends are set as the bar is placed
 	private shade( colours: readonly string[] ): SVGLinearGradientElement {
 
 		const g = svgEl( 'linearGradient', { id: `pl-scale${ shades ++ }`, gradientUnits: 'userSpaceOnUse' }, this.svg );
@@ -402,7 +382,6 @@ export class CardView {
 
 	}
 
-	// the words, colours and levels it shows now
 	private say( c: CardContent, dt: number ): void {
 
 		const name = this.parts.get( 'name' )!, line = this.parts.get( 'line' );
@@ -482,9 +461,8 @@ export class CardView {
 
 	}
 
-	// ---------------------------------------------------------------- how it stands
-
-	// Where each piece lies on the sheet: u along it, v down (0 the ground), and when it comes.
+	// Lays the pieces out on the sheet: u along it, v down (0 the ground), and `order`, when each
+	// comes.
 	private arrange( c: CardContent ): void {
 
 		const small = c.page === null, name = this.parts.get( 'name' )!, line = this.parts.get( 'line' );
@@ -551,7 +529,6 @@ export class CardView {
 			v += high;
 
 		}
-		// the actions in a row on the icons' line, or the reason there are none
 		const note = this.parts.get( 'note' );
 		if ( c.actions.length > 0 || note ) {
 
@@ -578,14 +555,13 @@ export class CardView {
 			v += high;
 
 		}
-		// from the ground up
+		// measured from the ground up
 		this.high = v;
 		for ( const p of this.parts.values() ) p.v -= v;
 		for ( const b of this.bars.values() ) b.v -= v;
 
 	}
 
-	// every piece laid where it stands this frame, the bars drawn through their points, and the veil
 	private place( w: number, h: number ): void {
 
 		const local: Local = { x: 0, y: 0, z: 0 }, seen: Seen = { x: 0, y: 0, scale: 1 }, from = this.side < 0 ? - this.width : 0;
@@ -637,7 +613,6 @@ export class CardView {
 			attr( bar.fill, 'opacity', o.toFixed( 3 ) );
 			if ( bar.mark ) {
 
-				// the whole scale in its colours, and a short stroke across it where it stands
 				attr( bar.track, 'd', '' );
 				attr( bar.fill, 'd', curve( bar.length, bar.v, width, SCALE ) );
 				const at = ( u: number, v: number ): Point => {
@@ -667,7 +642,7 @@ export class CardView {
 
 }
 
-/** The cards: the selection's, and the last one while it closes. */
+/** Views enough for the selection's card and the last ones while they close. */
 export class Cards {
 
 	private readonly views: CardView[];
@@ -689,7 +664,7 @@ export class Cards {
 
 	}
 
-	/** Whether a card shows this selection, closing too. */
+	/** True while the card closes too. */
 	shows( key: string ): boolean {
 
 		return this.views.some( ( v ) => v.key === key );

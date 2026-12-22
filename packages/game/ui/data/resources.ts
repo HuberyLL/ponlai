@@ -7,31 +7,24 @@ import { itemName } from './words.ts';
 
 // The resources the build bar's costs name: one row per kind, with its name, icon and count.
 //
-// The resources the build bar's costs name (data/buildings.ts), one row per kind, in groups
-// (materials, food, water), each with its icon and its count. A kind the simulation has as an item
-// (sim/items.ts) counts what lies on the island of it, in its stores and its piles (sim/stock.ts
-// islandStock); a kind it does not have yet shows its placeholder count, so the build bar's costs
-// can be seen at work before the materials exist. No row of them is drawn: items
-// are where they lie (docs/design/ui.md, Top row). The rows are placeholders too: the game's
-// resources are not settled, and a new kind is a new row here with its name in the catalogue
-// (i18n/zh-CN.json `resource`, by id), following the interface's language. An item the simulation
-// has (sim/registry.ts) that no row counts gets the default row (`withItems`): its item's name, the
-// 未绘 glyph, among the materials, until it is given a row of its own.
+// A kind the simulation has as an item counts what lies on the island of it, in its stores and its
+// piles (sim/stock.ts islandStock); a kind it does not have yet shows its placeholder count, so the
+// build bar's costs can be seen at work before the materials exist. The rows are placeholders too:
+// the game's resources are not settled. A new kind is a new row here, with its name in the
+// catalogue (i18n/zh-CN.json `resource`, by id).
 
 export type ResourceGroup = 'material' | 'food' | 'water';
 type ResourceId = keyof Catalogue[ 'resource' ];
 
 export interface ResourceRow {
-	/** the key costs name it by (data/buildings.ts) */
 	id: string;
-	/** its name (for screen readers and the record) */
+	/** for screen readers and the record */
 	name: string;
 	group: ResourceGroup;
-	/** its icon (IconArt.ts); null: not drawn yet */
+	/** null: not drawn yet */
 	icon: string | null;
-	/** the simulation's item kind it counts in the stores; none: the placeholder count shows */
+	/** the simulation's item kind it counts; none: the placeholder count shows */
 	item?: string;
-	/** the count read while the simulation has no such item */
 	placeholder: number;
 }
 
@@ -51,7 +44,7 @@ export const RESOURCES: readonly ResourceRow[] = [
 	row( 'water', 'water', 'drop', 8 ),
 ];
 
-/** The rows with a default one after them for each item the simulation has that none counts. */
+/** With a default row after them for each item the simulation has that none counts. */
 export function withItems( rows: readonly ResourceRow[] ): ResourceRow[] {
 
 	const counted = new Set( rows.map( ( r ) => r.item ) );
@@ -66,14 +59,13 @@ export function withItems( rows: readonly ResourceRow[] ): ResourceRow[] {
 
 }
 
-/** A resource's count: what the stores hold of its item, or its placeholder. */
 export function resourceCount( row: ResourceRow, stock: Items ): number {
 
 	return row.item !== undefined ? count( stock, row.item ) : row.placeholder;
 
 }
 
-/** Every resource's count, by id: the stock the build bar's costs are read against. */
+/** By id. */
 export function resourceStock( rows: readonly ResourceRow[], stock: Items ): Items {
 
 	const out: Items = {};
@@ -82,9 +74,9 @@ export function resourceStock( rows: readonly ResourceRow[], stock: Items ): Ite
 
 }
 
-/** What a thing's card shows of a kind of the land's resources beside what it gives (CardContent.ts),
- * by the land's kind: a tree's or a shrub's size among its kind, a grove's culms, or nothing (an
- * outcrop: what it is shows in what it gives). A kind without a row shows nothing. */
+/** What a thing's card shows of a kind of the land's resources beside what it gives, by the
+ * land's kind: a tree's or a shrub's size among its kind, a grove's culms. A kind without a row
+ * shows nothing more. */
 const LAND_READINGS: Readonly<Record<string, 'size' | 'culms'>> = { pine: 'size', palm: 'size', shrub: 'size', bamboo: 'culms' };
 
 export const landReading = ( kind: string ): 'size' | 'culms' | null => LAND_READINGS[ kind ] ?? null;
