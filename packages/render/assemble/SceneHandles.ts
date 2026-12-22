@@ -196,8 +196,6 @@ export function exposeSceneHandles( render: RenderParts, shared: Shared, host: S
 	const sizing = { dynamic: 'dynamic' in quality.render ? { ...quality.render.dynamic } : null };
 	host.publish( globals.handles, {
 		renderer, scene, camera, sky, sun, fft, shoreWaves, stormSea, waveMaps, seaDetail, water: render.water, pipeline, shared, refractedSun,
-		// the scene's content by kind (ContentList.ts), which the profiler hides one kind at a time
-		content: render.content,
 		// the campfires (fire/Campfires.ts), which the profiler places to measure their cost
 		campfires: render.campfires,
 		// the shadow map of what moves where the page has one (lighting/MovingShadows.ts): its `camera`
