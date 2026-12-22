@@ -101,7 +101,6 @@ Contents:
 | Whether the weathers drive the sky, the lighting, the atmosphere and the scene coherently on a page | `tools/render/verify-weather.mjs` |
 | The rain's wet surfaces, rings and streaks (a parked weather's check) | `tools/render/verify-weather-effects.mjs` |
 | Whether the rendered sun disk gives the sun's direct light | `tools/render/verify-radiometry.mjs` |
-| How light crosses the water-to-air interface | `tools/render/verify-optical-interface.mjs` |
 | The sunlight refracted into the water and its shadows | `tools/render/verify-refracted-sun.mjs` |
 | Whether the sun's shadow keeps one penumbra width at a low sun | `tools/render/verify-solar-shadows.mjs` |
 | Whether replacing a storage buffer with a larger one builds no new pipeline | `tools/render/verify-storage-realloc.mjs` |
@@ -161,7 +160,6 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | Whether a save's record of its island builds the island bit for bit, a record unlike today's generator's is what is built, played and placed, and the kept records of older generators still stand on the island built from them (walkable ground, start, resources, culms) | `tools/island/verify-island-record.mjs` |
 | Whether the chunked world keeps the statistics the island's look was tuned on | `tools/island/verify-world-stats.mjs` |
 | What the generated islands look like from above (the terrain's surfaces, relief and coast, with cross-sections), for many seeds and sizes, with the terrain's, the sea floor's and the reef's measures, and how often they pass the playability check, with how many retries and how long each takes; with the land's resources (plants, stone outcrops, the start) drawn over them | `tools/island/top-view.mjs` |
-| Whether zooms, pinches and drags keep the ground under the cursor | `tools/island/verify-zoom-anchor.mjs` |
 | Real-browser regression checks of the built app on a production preview | `tools/island/verify-scene.mjs` |
 | Build the ground's, the moon's and the Milky Way's textures and the star list | `tools/island/build-ground-textures.py`, `tools/island/build-moon-textures.py`, `tools/island/build-milky-way.py`, `tools/island/build-star-catalog.mjs` |
 
