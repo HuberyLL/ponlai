@@ -25,7 +25,7 @@ import { coastGround, LAND_REACH } from '../../world/WorldShapes.ts';
 // - The coconut crabs' dens lie on the land within the coast's band (LAND_REACH of the sea, as far
 //   as the shore's field reads), above the beach's swash: beside the trunks of the things that have
 //   one (things/Placed.ts `trunk`), the pines, broadleaf trees and banana clumps there, under their
-//   roots, each tree by its own hash, and at the foot of a bank where the land rises steeply behind the sand's last thin patches, a
+//   roots, each tree by its own hash (and in its order), and at the foot of a bank where the land rises steeply behind the sand's last thin patches, a
 //   candidate in some cells of a lattice (few: a coast's banks mostly rise from the plants). A
 //   den opens away from its trunk or down from its bank, and the crab backs into it by day. The
 //   dens keep well apart, as large crabs keep their own ground.
@@ -275,11 +275,16 @@ export function placeDens( land: ShoreLand, burrows: readonly Burrow[], homes: r
 		out.push( { x, z, yaw, seed, under } );
 
 	};
-	// under the trunks, each by its own hash, opening away from it
-	for ( const t of land.trunks ) {
+	// under the trunks, each by its own hash, opening away from it; the lowest draws first, so that
+	// which of two close trunks has the den is theirs alone, not the order the plants are listed in
+	const chosen = land.trunks.map( ( t ) => {
 
 		const rng = stream( Math.round( t.x * 16 ), Math.round( t.z * 16 ), SALT_TRUNK );
-		if ( rng() > D.trunk ) continue;
+		return { t, rng, draw: rng() };
+
+	} ).filter( ( { draw } ) => draw <= D.trunk ).sort( ( a, b ) => a.draw - b.draw );
+	for ( const { t, rng } of chosen ) {
+
 		for ( let k = 0; k < D.tries; k ++ ) {
 
 			const a = rng() * Math.PI * 2, r = t.r + D.out;
