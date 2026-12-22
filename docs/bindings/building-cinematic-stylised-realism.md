@@ -101,6 +101,8 @@ Contents:
 - Steps: the skill `verifying-rendering-changes` and its binding
   ([verifying-rendering-changes](verifying-rendering-changes.md): Kinds, for the small scenes after
   a change to the render pipeline's lighting, sky, exposure or post-processing chain).
+- While tuning, after every edit: `tools/kit/look.mjs`, a page kept open that gives a before and
+  after sheet of a few views in seconds.
 - One view: `tools/kit/capture.mjs`. Views on one warm page: `tools/kit/parity/capture-set.mjs`.
   Diffs, crops, comparison sheets and region statistics: `uv run tools/kit/img.py`.
 - The colour each kind of surface shows under each kind of light, before and after:

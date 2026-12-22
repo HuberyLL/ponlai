@@ -63,6 +63,8 @@ Split draws) and changing the order in which materials are first built (Build or
 
 ## Capture
 
+- While a look is still being tried, `tools/kit/look.mjs` shows each trial before beside after. The
+  rest of this section is for the proof of the look that was chosen.
 - The test mode (`docs/reference/test-mode.md`): `paused` in the query loads `aa=off`, and a capture
   waits for `__THREE_GAME_DIAGNOSTICS__.settled`. Every capture, parity and verify tool loads the
   page this way.

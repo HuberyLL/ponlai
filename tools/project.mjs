@@ -23,8 +23,13 @@ export default Object.freeze( {
 		diagnostics: '__THREE_GAME_DIAGNOSTICS__',
 		// the element of the loading screen: the scene is shown once it is gone or faded out
 		loading: 'loading',
+		// what the page holds once its start failed, as a selector (the loading screen's `fail`); null:
+		// it shows no such thing, and a tool waits its time out
+		failed: '#loading.failed',
 		// the world's start (`ready`, `ms`), app/WorldBoot.ts
 		world: '__PONLAI_WORLD__',
+		// the loading screen's log (`timeline()`), app/LoadingScreen.ts; null: the page keeps none
+		load: '__PONLAI_LOAD__',
 		// the named crop anchors a view's eval defines (tools/island/parity/views.mjs)
 		crops: '__PONLAI_CROPS__',
 		// the capture's hold on the page's GPU device until the world is generated (tools/kit/capture.mjs)
@@ -51,6 +56,8 @@ export default Object.freeze( {
 		comparison: 'comparison',
 		// the logs of tools/kit/job.mjs and tools/kit/serve.mjs
 		jobs: 'jobs',
+		// tools/kit/look.mjs's pictures and sheets, a folder per bench
+		look: 'look',
 		// the reference store of tools/kit/parity/baseline.mjs and carry.mjs
 		parity: 'parity',
 		// the capture browsers' profiles (tools/kit/capture-browser.mjs), in the main checkout
@@ -122,7 +129,7 @@ export default Object.freeze( {
 	storage: Object.freeze( {
 		// the folders under artifacts/ that hold the tools' output: their bulk files and reference
 		// stores age out. A checkout adds its own in the clean's settings (storage.mjs's header).
-		folders: Object.freeze( [ 'captures', 'clips', 'perf', 'verification', 'crops', 'parity' ] ),
+		folders: Object.freeze( [ 'captures', 'clips', 'look', 'perf', 'verification', 'crops', 'parity' ] ),
 		// what the project's tools leave in the system's temp folder: run folders, by the prefix of
 		// their names, removed a day after their last change, and browser profiles, kept but trimmed
 		// as the capture profiles are (both profile-frame's)

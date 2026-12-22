@@ -37,12 +37,12 @@ the game, `?review` the tools' art-review scene.
 - Each tool's manual is its header (a README beside a tool documents its folder), indexed by
   question in `docs/reference/tools.md`. Look for a tool before you write a script; if one almost
   fits, add an option to it; never a Pillow, NumPy or Playwright script of your own. Most changes
-  use `tools/kit/serve.mjs` (a worktree's server), `kit/capture.mjs`, `kit/parity/capture-set.mjs`
-  (views on one loaded page, not a loop), `kit/img.py` (`uv run`), `kit/probe.mjs`,
-  `render/wgsl-build.mjs`, `render/profile-frame.mjs`, `repo/assets.mjs` and
+  use `tools/kit/serve.mjs` (a worktree's server), `kit/look.mjs`, `kit/capture.mjs`,
+  `kit/parity/capture-set.mjs` (views on one loaded page, not a loop), `kit/img.py` (`uv run`),
+  `kit/probe.mjs`, `render/wgsl-build.mjs`, `render/profile-frame.mjs`, `repo/assets.mjs` and
   `tools/**/verify-*.mjs`.
-- Never start a GPU tool to see its options: it queues for the lock and renders. `--help` prints its
-  manual and starts nothing.
+- Never start a GPU tool to see its options (it queues for the lock and renders): `--help` prints
+  its manual.
 - A script needed a second time, or by another task, becomes a tool. A one-off script stays in
   the task's artifacts folder and runs through `node tools/kit/qos.mjs <command>`.
 - Everything that renders the scene in a browser takes the GPU lock
@@ -71,8 +71,8 @@ writing-tools-and-checks (checks), writing-tsl-and-passes (GPU work).
   (`ARCHITECTURE.md`, rule 4). What moves on its own (animals, bodies) may instead be a stepped
   simulation: a fixed step from a seeded start that a load and a jump both make, run in full only
   near the view if a still camera draws what a fresh load draws (rule 4).
-- Code that changes the scene reads the scene clock or its step, never the wall clock; the
-  exceptions are in rule 17 (partly: `ponlai/scene-clock`).
+- Code that changes the scene reads the scene clock or its step, never the wall clock
+  (exceptions: rule 17; partly: `ponlai/scene-clock`).
 - A scene jump clears a history-dependent effect; the effect converges on a still scene or the test
   mode freezes it or turns it off, and it is compared within a tolerance (rule 4).
 - The test mode is a paused page without anti-aliasing (`aa=off`), captured once `settled` is true.
@@ -83,13 +83,13 @@ writing-tools-and-checks (checks), writing-tsl-and-passes (GPU work).
   island's SDF and fixed-seed fields, never from hand-placed coordinates. Counts scale with the
   coast or the area (rule 5).
 - Changes hold in the kept weathers (clear, fair) on every preset, judged on ultra at native 4K
-  (1920x1080 CSS px, DPR 2); default checks name ultra. Parked weathers (`sky/Weather.ts`
-  `PARKED_WEATHER`) need no support but keep compiling and loading by name.
+  (1920x1080 CSS px, DPR 2). Parked weathers (`sky/Weather.ts` `PARKED_WEATHER`) need no support but
+  keep compiling and loading by name.
 - No frame-rate target: one machine is a yardstick, each tier's frame time and stutters are
   reported (`docs/reference/profile-frame.md`), frame time gates no merge, and a stutter (a missed
   refresh) is a defect. A lower tier (`app/Graphics.ts`) may draw with a cheaper method, from
   shared code: content never has a version per tier (`Quality.ts`). Ultra is the reference and
-  every tool's default. Load-time settings are read at load: changing one reloads the page.
+  every tool's default. Changing a load-time setting reloads the page.
 - A URL option is declared in the settings table of the lowest layer that reads it, and read only
   through `Settings.ts`'s reader (rule 14; partly: `verify-settings`, `verify-layers`). The render
   pipeline, the island and the game's rules never touch browser globals; the app layer passes in
@@ -106,13 +106,13 @@ writing-tools-and-checks (checks), writing-tsl-and-passes (GPU work).
   relative. Comments and docs state what was measured and found and never cite the `artifacts/`
   notes, plans or reports, or internal task and milestone names (a tool's output folder may be
   named).
-- Player-facing text is in `packages/game/ui/i18n/`, never in code (partly: `verify-i18n`, Chinese
-  literals only).
-- Code style follows three.js (mrdoob): tabs, spaces inside parentheses and brackets, English
-  comments that explain why.
-- Compare a visual change against captures from before it, crops included, and report the measured
-  differences (the verifying skill). Measure a performance change with `profile-frame` on a
-  production build under the GPU lock, before and after, with contended runs reported as such.
+- Player-facing text is in `packages/game/ui/i18n/`, never in code (partly: `verify-i18n`, Chinese).
+- Code style is three.js's: tabs, spaces inside parentheses and brackets, English comments on why.
+- While trying a look, change one thing and look, with `tools/kit/look.mjs`: no checks, timing runs
+  or stored comparisons. Prove a finished visual change once: compare it with captures from before
+  it, crops included, and report the measured differences (the verifying skill). Measure a
+  performance change with `profile-frame` on a production build, before and after; report contended
+  runs as such.
 - Commits follow Conventional Commits: `type(scope): summary` (lower case, imperative, no full stop,
   header at most 100 characters), a body saying why. Types: `feat`, `fix`, `perf`, `refactor`,
   `style`, `test`, `docs`, `build`, `ci`, `chore`, `revert`; the optional scope names the section

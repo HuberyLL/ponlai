@@ -1,6 +1,6 @@
 ---
 name: verifying-rendering-changes
-description: Proves that a change to a renderer did what was meant and nothing else, when a refactor or a speed-up must not change a pixel, a change is meant to change the rendered image, a history-dependent or temporal effect is added, a screenshot or golden-image test fails, or "did this change anything on screen?" is asked. Names the kind of change, captures the same views before it, compares decoded pixels byte for byte where frames are deterministic and elsewhere within a tolerance set from the build's own run-to-run variation, keys stored references by everything their pixels depend on, captures only paused, settled frames, and reports measured differences with crops. Use with three.js WebGPU renderers, or any renderer with screenshot tests, whenever rendering code, a shader, a pass, a material, lighting or a capture tool changes. It hands a build that disagrees with itself to diagnosing-nondeterministic-frames, a defect of unknown cause to diagnosing-visual-defects and frame time to measuring-performance-changes.
+description: Proves that a change to a renderer did what was meant and nothing else, when a refactor or speed-up must not change a pixel, a change is meant to alter the image, a history-dependent effect is added, a screenshot or golden-image test fails, or "did this change anything on screen?" is asked. Names the kind of change, captures its views before it, compares decoded pixels byte for byte where frames are deterministic and elsewhere within a tolerance set from the build's run-to-run variation, keys stored references by everything their pixels depend on, captures only paused, settled frames, and reports the differences with crops. Use with any renderer that has screenshot tests (three.js WebGPU), when a change to rendering code, a shader, a pass, a material, lighting or a capture tool is about to be finished, not at each trial. Hands a build that disagrees with itself to diagnosing-nondeterministic-frames, a defect of unknown cause to diagnosing-visual-defects and frame time to measuring-performance-changes.
 ---
 
 # Verifying rendering changes
@@ -9,7 +9,8 @@ The rendered image can change for many reasons besides the change under test: a 
 settled, another browser build, a tool that changed together with the code, or noise that the GPU
 adds. A comparison that cannot tell these apart either passes a regression or fails a correct
 change, and both end up waved through. This skill fixes what the comparison means before you make
-the change, so you can trust its answer.
+the change, so you can trust its answer. It applies to a change that is about to be finished: while
+you still try one look after another, look at each trial and prove only the one you choose.
 
 ## Rules most often broken without notice
 
