@@ -47,6 +47,10 @@ const CORE_KEYS: readonly BodyKeyDef[] = [
 	{ id: 'wake', make: () => newWake(), fill: ( saved ) => ( { ...newWake(), ...saved as object } ) },
 	// what its mind keeps (mind.ts)
 	{ id: 'mind', make: () => newMind(), fill: ( saved ) => saved ?? newMind() },
+	// whether it still lies where it came to, just woken: a new game's first islanders do (Sim.ts
+	// `newGame` lays them down), until something takes the body over (actions.ts `stopAction`);
+	// one loaded from a save without it is up
+	{ id: 'lying', make: () => false, fill: ( saved ) => saved ?? false },
 ];
 
 /** Every key a body holds beyond its core fields: the core's, then content's, in their order. */

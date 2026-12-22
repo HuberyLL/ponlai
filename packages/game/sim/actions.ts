@@ -96,11 +96,12 @@ export function refuse( sim: Sim, body: Villager | null, who: EntityId, call: Ac
 }
 
 /** The action under way ends: something else takes the body over (a new action; the debug
- * panel's walk). */
+ * panel's walk). A body still lying where it came to (Villager.lying) gets up for it. */
 export function stopAction( sim: Sim, body: Villager ): void {
 
 	if ( body.action ) end( sim, body, body.action.call, 'replaced', { ok: false, reason: 'replaced' } );
 	body.path = null;
+	body.lying = false;
 
 }
 

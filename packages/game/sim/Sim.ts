@@ -962,8 +962,9 @@ export function checkNames( names: { player: string; island: string; cast: reado
 
 }
 
-/** A new game on an island: its islanders standing a few steps apart at the game's start, a man, a
- * woman and one of either, grown (`bodies` gives others: the `bodies` URL option, Game.ts). */
+/** A new game on an island: its islanders lying on the beach at the game's start, just woken
+ * (Villager.lying), a few steps apart, a man, a woman and one of either, grown (`bodies` gives
+ * others: the `bodies` URL option, Game.ts). */
 export function newGame( input: IslandInput, options: NewGame = {} ): Sim {
 
 	const seed = ( options.seed ?? 1 ) >>> 0;
@@ -972,6 +973,7 @@ export function newGame( input: IslandInput, options: NewGame = {} ): Sim {
 		villagers: [], buildings: [], piles: [],
 	}, input );
 	startingBodies( options ).forEach( ( body, i ) => sim.addIslander( body, options.cast?.[ i ] ) );
+	for ( const v of sim.state.villagers ) v.lying = true;
 	return sim;
 
 }

@@ -175,8 +175,8 @@ export interface Perception {
 	/** the needs by id, 0..100 in whole numbers, in the order registered (registry.ts), then the
 	 * what it feels of the body's keys that are felt (registry.ts BodyKeyDef `felt`), the
 	 * health (0..100, whole), how warm it feels, the states it is in by id, the bag, what it weighs
-	 * and what it can carry (kg, to a tenth), and the action under way (null: none); no need takes
-	 * one of those names */
+	 * and what it can carry (kg, to a tenth), the action under way (null: none) and whether it still
+	 * lies where it came to, just woken (Villager.lying); no need takes one of those names */
 	body: {
 		[ need: string ]: unknown;
 		health: number;
@@ -186,6 +186,7 @@ export interface Perception {
 		load: number;
 		loadLimit: number;
 		doing: ActionCall | null;
+		lying: boolean;
 	};
 	/** what it can do now (activities.ts), what is under way marked `doing` */
 	can: Choice[];
@@ -339,7 +340,7 @@ export function sense( sim: Sim, body: Villager ): Perception {
 		called: sim.state.systems.names,
 		mind: body.mind,
 		language: sim.state.systems.language.tag,
-		body: { ...perceivedNeeds( body ), ...Object.fromEntries( bodyKeyDefs().flatMap( ( k ) => k.felt ? [ [ k.id, k.felt( sim, body ) ] ] : [] ) ), health: Math.round( body.health ), feels: feeling( body.temperature ), states: sim.statesOf( body ).map( ( s ) => s.id ), bag: body.bag, load: tenth( weightOf( body.bag ) ), loadLimit: tenth( sim.loadLimit( body ) ), doing: body.action?.call ?? null },
+		body: { ...perceivedNeeds( body ), ...Object.fromEntries( bodyKeyDefs().flatMap( ( k ) => k.felt ? [ [ k.id, k.felt( sim, body ) ] ] : [] ) ), health: Math.round( body.health ), feels: feeling( body.temperature ), states: sim.statesOf( body ).map( ( s ) => s.id ), bag: body.bag, load: tenth( weightOf( body.bag ) ), loadLimit: tenth( sim.loadLimit( body ) ), doing: body.action?.call ?? null, lying: body.lying },
 		can: [],
 	} );
 	return p;

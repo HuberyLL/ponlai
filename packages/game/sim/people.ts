@@ -19,25 +19,26 @@ import type { Vec2, Villager } from './types.ts';
 //
 // What a person shows to anyone who sees them is their sex, their age in whole years (their hair,
 // beard and skin: agent.ts `people`; never their name, which whoever sees them may not know:
-// senses.ts), what they are doing (a `do` by its option, `go`, `wait`, or `walk` for a walk without an action),
-// the place they do it to (`at`: a `do`'s) and what they stand at (`beside`: agent.ts), and to
-// someone near (senses.ts NEAR) what they could take one more of, as one sees full hands (agent.ts
-// `takes`: so handing them something is an option only where they can take one, and the reading
-// says only whether their hands are full); never their needs or their bag. A body never stands at
-// or sees itself (places.ts `placesFor`).
+// senses.ts), what they are doing (a `do` by its option, `go`, `wait`, `walk` for a walk without
+// an action, or `woke` while they still lie where they came to), the place they do it to (`at`: a
+// `do`'s) and what they stand at (`beside`: agent.ts), and to someone near (senses.ts NEAR) what they
+// could take one more of, as one sees full hands (agent.ts `takes`: so handing them something is an
+// option only where they can take one, and the reading says only whether their hands are full); never
+// their needs or their bag. A body never stands at or sees itself (places.ts `placesFor`).
 
 /** standing within this distance (m: a cell's centre from the person) is standing beside them */
 export const PERSON_REACH = 1.2;
 const distance = ( a: Vec2, b: Vec2 ) => planar( a.x - b.x, a.z - b.z );
 
 /** What a person is seen doing: an option under way by its name, `go` or `wait`, `walk` for a
- * walk without an action (the debug panel's), else nothing. */
+ * walk without an action (the debug panel's), `woke` while it still lies where it came to
+ * (Villager.lying), else nothing. */
 function doingOf( v: Villager ): string | null {
 
 	const call = v.action?.call;
 	if ( call?.tool === 'do' ) return String( ( call.args as DoArgs ).action );
 	if ( call ) return call.tool;
-	return v.path ? 'walk' : null;
+	return v.path ? 'walk' : v.lying ? 'woke' : null;
 
 }
 

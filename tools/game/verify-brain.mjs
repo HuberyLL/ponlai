@@ -32,8 +32,10 @@
 //   after it; no option has a note; thinking it over is always one, going on with what is in hand
 //   only where there is something in hand, said as that thing; what it perceives is word for word
 //   what the brain does.
-// - now: that he crossed over and where the player is stand on every page, alone or not; the player
-//   is never among those near him nor among those who hear him, and is never he or she; who does
+// - now: a new game's islander reads that he is lying on the beach, just woken, and the others lying
+//   there, until each is up; that he crossed over and where the player is stand on every page, alone
+//   or not; the player is never among those near him nor among those who hear him, and is never he
+//   or she; who does
 //   the same in the same place is told together; his body is five rows, each time all of them, and
 //   what he carries tells room for one more exactly where he could take one more; a fire, a store,
 //   a site and a mark each have their sentence for how they stand, a store seen earlier with when
@@ -142,6 +144,8 @@ const FAULTS = [
 	[ 'now', 'brain/Reading.ts', '			this.say( \'now.crossed\' ),\n', '', /that he crossed over/ ],
 	[ 'now', 'brain/Reading.ts', '			this.say( \'now.player\', { player } ),\n', '			this.p.earshot.length > 0 ? this.say( \'now.player\', { player } ) : \'\',\n', /where the player is/ ],
 	[ 'now', 'brain/Reading.ts', 'names: this.join( \'hear\', earshot.map( ( id ) => this.person( id ) ) )', 'names: this.join( \'hear\', [ ...earshot, \'player\' ].map( ( id ) => this.person( id ) ) )', /never among those who hear/ ],
+	[ 'now', 'brain/Reading.ts', 'if ( ! activity && this.p.body.lying ) return this.say( \'mine.woke\' );\n', '', /lying on the beach himself/ ],
+	[ 'now', 'brain/Reading.ts', 'case \'woke\': return { row: `woke.${ side }`, values: {} };\n', '', /the others lying there/ ],
 	[ 'now', 'brain/Reading.ts', 'if ( group ) group.of.push( s );', 'if ( false ) group;', /told together/ ],
 	[ 'now', 'sim/content/carrying.ts', 'Math.floor( ( p.body.loadLimit - p.body.load - MARGIN ) / weightOfKind( item ) )', 'Math.floor( p.body.loadLimit / weightOfKind( item ) )', /room for one more/ ],
 	[ 'now', 'brain/Reading.ts', 'hours < 1 ? this.say( \'now.fireShort\', { place } ) :', '', /not an hour/ ],
@@ -254,6 +258,8 @@ function story( r, language ) {
 	const session = new r.Session( inland, null ), sim = r.newGame( inland, { seed: 7, language, names: language === 'en' ? { player: 'Chief', people: 'islanders', island: 'Penglai' } : undefined } );
 	if ( language === 'en' ) sim.state.villagers.forEach( ( v, i ) => v.name = [ 'Ash', 'Bo', 'Cleo' ][ i ] );
 	acquaint( sim );
+	// (up: these are pages of a game under way; how they wake on the beach is the part `now`'s)
+	for ( const v of sim.state.villagers ) v.lying = false;
 	const names = sim.state.villagers.map( ( v ) => v.name );
 	session.install( sim );
 	for ( const kind of [ 'campfire', 'chest', 'campfire' ] ) supply( sim, placeFirst( sim, kind ).id );
@@ -541,6 +547,25 @@ return [ { tool: 'speak', args: { to: [ 'player' ], words: spoken[ 1 ] } }, { to
 			assert.ok( ! lines.slice( 0, at ).some( ( line ) => line.includes( player ) ), 'the player is never among those who hear him, nor those near him' );
 
 		};
+		// just woken on the beach: his own sentence, the others lying there told together, and each
+		// apart once one is up
+		for ( const [ language, mine, both, one, sat ] of [
+			[ 'zh-CN', '我躺在沙滩上，刚醒。', ( p, q ) => `${ p }和${ q }都躺在我旁边的沙滩上，刚醒。`, ( p ) => `${ p }躺在我旁边的沙滩上，刚醒。`, '我坐着。' ],
+			[ 'en', 'I am lying on the beach and have just woken up.', ( p, q ) => `${ p } and ${ q } are lying on the beach next to me and have just woken up.`, ( p ) => `${ p } is lying on the beach next to me and has just woken up.`, 'I am sitting.' ],
+		] ) {
+
+			const woke = r.newGame( input, { seed: 7, language } ), [ x, y, z ] = woke.state.villagers;
+			acquaint( woke );
+			const page = ( v = x ) => section( r, r.wordsReading.write( r.perceive( woke, v ) ), 'now', language );
+			has( page(), mine, 'a new game\'s islander reads that he is lying on the beach himself' );
+			assert.ok( [ both( y.name, z.name ), both( z.name, y.name ) ].some( ( line ) => page().includes( line ) ), `and the others lying there, told together (${ page().join( ' / ' ) })` );
+			assert.equal( r.act( woke, x.id, [ { tool: 'choose', args: { id: 'repose' } } ] )[ 0 ].ok, true );
+			woke.step( 5 );
+			assert.ok( page().includes( sat ) && ! page().includes( mine ), `up, he no longer reads that he is lying on the beach himself (${ page().join( ' / ' ) })` );
+			has( page( y ), one( z.name ), 'the others lying still, each as they are' );
+			assert.ok( ! page( y ).some( ( line ) => line.includes( one( x.name ) ) || line.includes( both( x.name, z.name ) ) || line.includes( both( z.name, x.name ) ) ), 'and not the one who is up' );
+
+		}
 		for ( const [ v, d ] of [ [ b, 1 ], [ c, 2 ] ] ) stand( v, a.pos.x + d, a.pos.z );
 		let lines = now();
 		always( lines );

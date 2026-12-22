@@ -45,6 +45,9 @@
 // - sea: the way down to the sea is an option from anywhere on the island and none where one stands at
 //   it already; it ends on the beach, by the water, and is told as any action is; the stand-in
 //   never takes it by itself; on an island with no beach it ends where the walkable ground does.
+// - lying: a new game's islanders lie where they came to, just woken, on the game's start: each knows it
+//   lies there and sees the others lying; what its mind does (speaking) leaves it lying, and the
+//   body's first action gets it up, which the others see; a save keeps who still lies.
 // - holding: a body whose mind thinks decides nothing, and decides once it is back, knowing what came
 //   meanwhile; an answer of the body that lands while its mind thinks is dropped; only the player's
 //   words to it and the body's own choice have the mind think.
@@ -125,6 +128,12 @@ const FAULTS = [
 	[ 'sea', 'sim/content/sea.ts', 'ends = low.length > 0 ? low : rim', 'ends = rim', /on the beach/ ],
 	[ 'sea', 'sim/content/sea.ts', 'ends = low.length > 0 ? low : rim', 'ends = low', /no beach/ ],
 	[ 'sea', 'sim/content/sea.ts', 'const BAND = 2;', 'const BAND = 20;', /on the beach|by the water/ ],
+	[ 'lying', 'sim/Sim.ts', ' v.lying = true;', ';', /lie where they came to/ ],
+	[ 'lying', 'sim/Sim.ts', '		makeBody( this, v );\n', '		makeBody( this, v );\n		v.lying = true;\n', /comes later stands/ ],
+	[ 'lying', 'sim/agent.ts', 'lying: body.lying }', 'lying: false }', /knows it lies there/ ],
+	[ 'lying', 'sim/people.ts', 'v.lying ? \'woke\' : null', 'null', /sees the others lying/ ],
+	[ 'lying', 'sim/actions.ts', 'body.lying = false;', '', /gets it up/ ],
+	[ 'lying', 'sim/body.ts', '{ id: \'lying\', make: () => false, fill: ( saved ) => saved ?? false }', '{ id: \'lying\', make: () => false, fill: () => false }', /a save keeps/ ],
 	[ 'holding', 'sim/Sim.ts', 'if ( this.thinking( v.id ) || this.talks.has( v.id ) ) continue;', 'if ( this.talks.has( v.id ) ) continue;', /decides nothing while its mind thinks/ ],
 	[ 'holding', 'sim/Sim.ts', 'if ( this.thinking( id ) || this.talks.has( id ) ) return null;', '', /lands while the mind thinks/ ],
 	[ 'failing', 'sim/Sim.ts', '			if ( this.thinking( v.id ) || this.talks.has( v.id ) ) continue;\n', '			if ( this.minds( v ) || v.wake.mind.length > 0 ) continue;\n', /decides while its mind waits/ ],
@@ -595,6 +604,32 @@ const parts = {
 		assert.deepEqual( ended( come( m, cliffs, u, 'sea' ), u.id ), [ [ 'approach', 'done' ] ], 'on an island with no beach it goes to the edge' );
 		assert.ok( end( cliffs.grid, u.pos ).d <= 3, 'on an island with no beach it ends where the ground does' );
 		return `from two places down to ${ d.toFixed( 1 ) } m from the water, and to the edge of an island with no beach`;
+
+	},
+
+	lying( m ) {
+
+		const sim = m.newGame( input, { seed: 3 } ), [ a, b, c ] = sim.state.villagers;
+		sim.take();
+		assert.ok( sim.state.villagers.every( ( v ) => v.lying && Math.hypot( v.pos.x - sim.grid.start.x, v.pos.z - sim.grid.start.z ) <= 2 ), 'a new game\'s islanders lie where they came to, at the game\'s start' );
+		const doing = ( v, w ) => m.perceive( sim, v ).seen.find( ( s ) => s.place === w.id )?.shows?.doing;
+		assert.ok( m.perceive( sim, a ).body.lying, 'it knows it lies there' );
+		assert.deepEqual( [ doing( a, b ), doing( a, c ) ], [ 'woke', 'woke' ], 'it sees the others lying, just woken' );
+		// what the mind does leaves the body lying
+		assert.equal( m.act( sim, a.id, [ { tool: 'speak', args: { to: 'all', words: 'Where are we?' } } ], 'mind' )[ 0 ].ok, true, 'it speaks' );
+		sim.step( 60 );
+		assert.ok( a.lying && doing( b, a ) === 'woke', 'speaking leaves it lying' );
+		// the body's first action gets it up
+		assert.equal( choose( m, sim, b, 'approach sea' ).ok, true, 'it sets out for the sea' );
+		sim.step( 1 );
+		assert.ok( ! b.lying && ! m.perceive( sim, b ).body.lying, 'the body\'s first action gets it up' );
+		assert.deepEqual( [ doing( a, b ), doing( a, c ) ], [ 'go', 'woke' ], 'which the others see, of it alone' );
+		finish( sim, b );
+		assert.ok( ! b.lying && doing( a, b ) !== 'woke', 'and it does not lie down again' );
+		const loaded = m.loadGame( sim.save(), input );
+		assert.deepEqual( loaded.state.villagers.map( ( v ) => v.lying ), [ true, false, true ], 'a save keeps who still lies' );
+		assert.equal( loaded.villager( loaded.addIslander() ).lying, false, 'one who comes later stands' );
+		return 'three wake lying at the start; speaking leaves one lying, its first action gets it up, a save keeps it';
 
 	},
 

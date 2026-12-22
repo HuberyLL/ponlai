@@ -75,6 +75,7 @@
 		"think": "Thinking",
 		"talk": "Talking",
 		"idle": "Idle",
+		"woke": "Just woke up",
 		"do": {
 			"build": "Building the {{place}}",
 			"put": "Storing items in the {{place}}",
@@ -1120,6 +1121,10 @@
 		"others": {
 			"idle": { "one": "{{who}} is {{where}} and isn't doing anything", "many": "{{who}} are {{where}} and aren't doing anything" },
 			"sit": { "one": "{{who}} is sitting {{where}}", "many": "{{who}} are sitting {{where}}" },
+			"woke": {
+				"near": { "one": "{{who}} is lying on the beach next to me and has just woken up", "many": "{{who}} are lying on the beach next to me and have just woken up" },
+				"far": { "one": "{{who}} is lying on the beach a little way off and has just woken up", "many": "{{who}} are lying on the beach a little way off and have just woken up" }
+			},
 			"sleep": { "one": "{{who}} is asleep {{where}}", "many": "{{who}} are asleep {{where}}" },
 			"bed": { "one": "{{who}} is asleep in {{place}}", "many": "{{who}} are asleep in {{place}}" },
 			"busy": { "one": "{{who}} is busy {{where}}", "many": "{{who}} are busy {{where}}" },
@@ -1153,6 +1158,7 @@
 			"sit": "I am sitting {{where}}.",
 			"sitNowhere": "I am sitting.",
 			"sitNear": "I am sitting not far from {{place}}.",
+			"woke": "I am lying on the beach and have just woken up.",
 			"approach": {
 				"person": "I am walking over to {{place}}.",
 				"ground": "I am walking to the {{item}} lying on the ground.",

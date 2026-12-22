@@ -501,6 +501,7 @@ export class Telling {
 
 		const { activity, landmark } = this.p, beside = this.besideMe(), where = beside === undefined ? '' : this.by( beside );
 		if ( activity && activity.does !== 'repose' ) return this.act( 'mine', activity.does, activity.args, where );
+		if ( ! activity && this.p.body.lying ) return this.say( 'mine.woke' );
 		// (standing at nothing: not far from the building in sight, where there is one)
 		const row = `mine.${ activity ? 'sit' : 'idle' }`;
 		return ! where && landmark ? this.say( `${ row }Near`, { place: this.thing( landmark.place ) } ) : this.say( `${ row }${ where ? '' : 'Nowhere' }`, { where } );
@@ -536,6 +537,7 @@ export class Telling {
 		switch ( doing ?? 'idle' ) {
 
 			case 'idle': return { row: 'idle', values: { where } };
+			case 'woke': return { row: `woke.${ side }`, values: {} };
 			case 'wait': return { row: 'sit', values: { where } };
 			case 'go': case 'walk': return { row: `walk.${ side }`, values: {} };
 			case 'follow': return at === this.p.self.id ? { row: 'followMe', values: {} } : { row: `follow.${ side }`, values: { whom: this.person( at ?? '' ) } };

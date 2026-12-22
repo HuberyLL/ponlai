@@ -81,8 +81,8 @@ function oneOf( sim: Sim, id: string | undefined, building: ( kind: string ) => 
 }
 
 /** What an islander is doing, in a few words: talking, where it stands in a talk with nothing in
- * hand (sim/talk.ts), else what it set out to do, else the action under way, walking, thinking or
- * resting. */
+ * hand (sim/talk.ts), else what it set out to do, else the action under way, walking, thinking,
+ * lying just woken or resting. */
 export function doingWords( sim: Sim, v: Villager, building: ( kind: string ) => string ): string {
 
 	if ( sim.talks.has( v.id ) && v.action?.call.tool !== 'do' ) return t( 'doing.talk' );
@@ -100,7 +100,7 @@ export function doingWords( sim: Sim, v: Villager, building: ( kind: string ) =>
 	if ( call?.tool === 'wait' ) return t( 'doing.wait' );
 	if ( v.path ) return t( 'doing.walk' );
 	if ( sim.thinking( v.id ) ) return t( 'doing.think' );
-	return t( 'doing.idle' );
+	return t( v.lying ? 'doing.woke' : 'doing.idle' );
 
 }
 

@@ -85,6 +85,9 @@ export interface Villager {
 	wake: Wake;
 	/** what its mind keeps (mind.ts) */
 	mind: Mind;
+	/** whether it still lies on the beach where it came to, just woken: a new game's first
+	 * islanders (Sim.ts `newGame`), until something takes the body over (actions.ts `stopAction`) */
+	lying: boolean;
 }
 
 /** An action of the body as the state of the one at it (activities.ts): which (registry.ts
