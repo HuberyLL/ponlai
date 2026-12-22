@@ -53,9 +53,6 @@
 // when set at load (`flags=trample:false`: no displacement field, no sprites, the blades read
 // none), and empties its walkers when set at run time (--toggle "s.flags.trample = !on" times the
 // sprites' draw).
-// `clearSkyFill` (a number, or `true` for 1; off unless set) scales the sky light the island takes
-// for its clear-sky fill light (look/SkyLook.ts `clearSkyFill`), read whenever the sky tracks the clock (an
-// environment bake later, `refreshEnvironment()` while paused).
 // `skyGain = false` leaves the sun's in-scattered sky light as the atmosphere gives it (sky/Sky.ts
 // `look.skyLight`), read whenever the sky tracks the clock (an environment bake later,
 // `refreshEnvironment()` while paused).
@@ -68,13 +65,10 @@
 // whenever the sky tracks the clock.
 // `clearSky = false` leaves the clear day's sky light without its gain against the key (sky/Sky.ts
 // `look.clearSky`), read whenever the sky tracks the clock (an environment bake later).
-// `lowSun` (a number, or `true` for 1; off unless set) scales the low sun's warm light and
-// blue-violet shadows (sky/SkyTrack.ts lowSun), read every frame (the shadows' tint at the next environment bake).
 // `keyLift = false` keeps the direct light and the sun's shadows on the low key's own direction
 // (lighting/KeyLift.ts), read at each publish of the lighting.
-// Read at load: `tone` (a number, 0 unless set) and `filmNight = true` bring back the grade's tone
-// and the film's night (post/Pipeline.ts TONE, post/PipelineDisplay.ts NIGHT); `localTone = false`
-// builds the display chain without its local tone mapping (post/LocalTone.ts).
+// Read at load: `localTone = false` builds the display chain without its local tone mapping
+// (post/LocalTone.ts).
 // The meadow's light, each on unless false: `meadowShadows` (its screen-space shadows and the
 // vegetation's depth pass, post/MeadowShadows.ts), `groundCast` (the crowns' shadow on the turf,
 // materials/TerrainMaterial.ts), `groundShadow` (the blades' screen-space shadow on the turf, the

@@ -7,8 +7,8 @@
 import * as THREE from 'three/webgpu';
 import {
 	Fn, If, texture, textureLoad, uv, screenCoordinate, ivec2, vec2, vec3, vec4, float, mix,
-	smoothstep, clamp, max, min, length, sin, log2, exp2, floor, luminance, sqrt,
-	pow, outputStruct, atan, cos, abs, select, mod, step, uniform, screenSize,
+	smoothstep, clamp, max, min, length, log2, exp2, floor, luminance, sqrt,
+	pow, outputStruct, abs, select, step, uniform, screenSize,
 } from 'three/tsl';
 import { fsr1 } from 'three/addons/tsl/display/FSR1Node.js';
 import { FSR } from './FSR.ts';
@@ -149,44 +149,6 @@ const coolShare = Fn( ( [ c, coolFrom, coolTo ]: [ V3, F, F ] ) => {
 	return smoothstep( coolFrom, coolTo, c.b.sub( c.r ).div( max( spread, 1e-6 ) ) );
 
 } ).setLayout( { name: 'coolShare', type: 'float', inputs: [ { name: 'c', type: 'vec3' }, { name: 'coolFrom', type: 'float' }, { name: 'coolTo', type: 'float' } ] } );
-
-// The night's grade (art direction: a film's night, day for night): the meadow's greens turned
-// toward blue-green, the frame a touch silver-blue, the bloom stronger so the moon, its clouds and
-// its path on the sea carry a small cool halo. The turn is a rotation in the opponent plane at the
-// centre of the green band (105 degrees, shading off over 55 degrees either side), weighted by
-// saturation, so grey stone, sand, skin and the navy sea and sky keep their colours; it keeps the
-// channels' mean, so the meadow keeps its brightness. Moonlight and the night sky are blue, but the
-// meadow's yellow-green albedo kept it a dark olive under them, and a light blue enough to turn it
-// turned the stone, sand and skin blue too. 0.4 radians takes the meadow to about 143 degrees, a
-// cool green toward blue-green (0.65 read as teal). The tint is drawn toward at `tint` and keeps
-// the luminance. The shadows' readability comes from the sky light (look/SkyLook.ts `clearSkyFill`),
-// not a lift. Off by default with the clear-sky fill light (`clearSkyFill`), as the night keeps the moon's own light (`flags=filmNight:true`
-// at load for A/Bs).
-export const NIGHT = debugFlags.filmNight === true ? { greenTurn: 0.4, tint: [ 0.84, 0.96, 1.16 ] as const, amount: 0.3, bloom: 1.5 } : { greenTurn: 0, tint: [ 0.84, 0.96, 1.16 ] as const, amount: 0, bloom: 0 };
-const nightGreenTurn = Fn( ( [ c0, turn ]: [ V3, F ] ) => {
-
-	const c = c0.toVar();
-	const ca = c.r.sub( c.g.add( c.b ).mul( 0.5 ) ).toVar();
-	const cb = c.g.sub( c.b ).mul( Math.sqrt( 3 ) / 2 ).toVar();
-	// (atan2 ( 0, 0 ) is undefined on some backends; a grey's hue is keyed out below anyway)
-	const hue = atan( cb, select( abs( ca ).add( abs( cb ) ).greaterThan( 1e-7 ), ca, float( 1 ) ) );
-	const peak = max( c.r, max( c.g, c.b ) );
-	const sat = peak.sub( min( c.r, min( c.g, c.b ) ) ).div( max( peak, 1e-5 ) );
-	const band = float( 1 ).sub( smoothstep( 0, 55 * Math.PI / 180, abs( mod( hue.sub( 105 * Math.PI / 180 ).add( Math.PI ), 2 * Math.PI ).sub( Math.PI ) ) ) );
-	const t = band.mul( smoothstep( 0.04, 0.3, sat ) ).mul( turn ).toVar();
-	const ra = ca.mul( cos( t ) ).sub( cb.mul( sin( t ) ) ).toVar();
-	const rb = ca.mul( sin( t ) ).add( cb.mul( cos( t ) ) ).toVar();
-	const m = c.r.add( c.g ).add( c.b ).div( 3 ).toVar();
-	const k = 1 / Math.sqrt( 3 );
-	return max( vec3( m.add( ra.mul( 2 / 3 ) ), m.sub( ra.div( 3 ) ).add( rb.mul( k ) ), m.sub( ra.div( 3 ) ).sub( rb.mul( k ) ) ), vec3( 0 ) );
-
-} ).setLayout( { name: 'nightGreenTurn', type: 'vec3', inputs: [ { name: 'c', type: 'vec3' }, { name: 'turn', type: 'float' } ] } );
-const NIGHT_TINT = ( () => {
-
-	const [ r, g, b ] = NIGHT.tint, l = r * 0.2126 + g * 0.7152 + b * 0.0722;
-	return new THREE.Vector3( r / l, g / l, b / l );
-
-} )();
 
 /** The vignette's factor at screen uv `at` for its `strength`, of the shape `shape`
  * (look/DisplayLook.ts `vignette`). */
@@ -342,18 +304,8 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 		if ( localTone ) c.assign( localTone.apply( c, at ) );
 		// the shadows' contrast (`shadowContrast`)
 		c.mulAssign( exp2( min( log2( max( luminance( c ), 1e-6 ) ).sub( log2( u.shadePivot ) ), 0 ).mul( u.shadeSlope ) ) );
-		// the night's grade (NIGHT): the greens turned toward blue-green, a silver-blue tint
-		If( u.night.greaterThan( 0.001 ), () => {
-
-			c.assign( nightGreenTurn( c, u.night.mul( NIGHT.greenTurn ) ) );
-			c.mulAssign( mix( vec3( 1 ), vec3( NIGHT_TINT ), u.night.mul( NIGHT.amount ) ) );
-
-		} );
-		// the tone (TONE): highlights a touch golden and shadows a touch teal, the contrast round mid
-		// grey softer
-		const lights = smoothstep( 0.04, 0.9, luminance( c ) );
-		c.mulAssign( mix( vec3( 0.95, 1.0, 1.04 ), vec3( 1.06, 1.0, 0.9 ), lights ).sub( 1 ).mul( u.tone ).add( 1 ) );
-		c.assign( pow( max( c, vec3( 0 ) ).div( 0.18 ), vec3( float( 1 ).sub( u.tone.mul( 0.2 ) ) ) ).mul( 0.18 ) );
+		// (a desaturation under 0 saturates, which can take a channel under 0)
+		c.assign( max( c, vec3( 0 ) ) );
 		// (the vignette round in the frame's own uv, the same into an image of any size)
 		c.mulAssign( vignetteFactor( look.vignette, uv(), u.vignette ) );
 		const t = ( HDR ? toneCurveHdr( c, u.toneIn, u.toneOut, u.toneNum, u.toneDen, u.hdrKnee ) : toneCurve( c, u.toneIn, u.toneOut, u.toneNum, u.toneDen ) ) as V3;
