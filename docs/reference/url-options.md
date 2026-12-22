@@ -300,7 +300,7 @@ The lighting layer on its own (`packages/render/debug/LightLayer.ts`, read at lo
 - These flags leave the water, sky, clouds, haze and emission as they are. With them off, the
   shaders and frames are unchanged.
 - `bareGround` hides the meadow's blades and lights its turf as bare ground
-  (`packages/island/world/Grass.ts` `BARE_GROUND`). Compared with a frame that has the blades, it
+  (`packages/island/world/MeadowLayer.ts` `BARE_GROUND`). Compared with a frame that has the blades, it
   gives the light bare ground takes at the same pixels.
 - `classes` draws every lit surface unlit in a colour code for its kind (ground, rock, grass,
   leaves, wood, figure, other: `packages/render/debug/Classes.ts`). `radiance`'s `aov: 'class'`

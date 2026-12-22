@@ -186,7 +186,7 @@ export default Object.freeze( {
 				files: /^packages\/render\/lighting\/(SunShadow|SolarShadow|SunDisc|CasterFormat)\.ts$/,
 				run: ( { url } ) => [ 'tools/render/verify-solar-shadows.mjs', url ] },
 			{ name: 'verify-plant-amounts', after: 'the plants\' instances or what draws them at their amounts',
-				files: /^packages\/island\/(world\/(ResourceView|Bamboo)|things\/\w+\/Draw)\.ts$|\/PlantInstances\.ts$/,
+				files: /^packages\/island\/(world\/ResourceView|things\/\w+\/Draw)\.ts$|\/PlantInstances\.ts$/,
 				run: ( { url, out } ) => [ 'tools/island/verify-plant-amounts.mjs', url, out ] },
 			{ name: 'verify-saved-island', after: 'how the page hands a saved island over', apart: true,
 				files: /^app\/(WorldBoot|main)\.ts$|^packages\/game\/Game\.ts$/,
