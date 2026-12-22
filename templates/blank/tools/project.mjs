@@ -11,7 +11,9 @@ export default Object.freeze( {
 		handle: '__PONLAI__',
 		diagnostics: '__THREE_GAME_DIAGNOSTICS__',
 		loading: 'loading',
+		failed: null,
 		world: '__PONLAI_WORLD__',
+		load: '__PONLAI_LOAD__',
 		crops: '__PONLAI_CROPS__',
 		gpuGate: '__PONLAI_GPU_GATE__',
 		clip: '__PONLAI_CLIP__',
@@ -28,6 +30,7 @@ export default Object.freeze( {
 		clips: 'clips',
 		comparison: 'comparison',
 		jobs: 'jobs',
+		look: 'look',
 		parity: 'parity',
 		profiles: '.capture-profiles',
 		storage: '.storage',
@@ -73,7 +76,7 @@ export default Object.freeze( {
 
 	// what the disk clean ages out
 	storage: Object.freeze( {
-		folders: Object.freeze( [ 'captures', 'comparison', 'parity' ] ),
+		folders: Object.freeze( [ 'captures', 'comparison', 'look', 'parity' ] ),
 		temp: Object.freeze( { runs: Object.freeze( [] ), profiles: Object.freeze( [] ) } ),
 	} ),
 
