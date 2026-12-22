@@ -1,31 +1,23 @@
 // The render pipeline's assembly: builds a scene from its stages and the caller's content, and runs it.
 //
-// The render pipeline's assembly: `startScene( host, options, content )` builds a scene and starts
-// its frame loop. It calls the render pipeline's stages (RenderStages.ts) in the one order they run
-// in, and the caller's content (`SceneContent`) in the slots between them; it makes the frame
-// (SceneFrame.ts), the scene jump (SceneJump.ts) and, on debug pages, the diagnostics and handles
-// the tools read (SceneHandles.ts). The island's page (app/main.ts) and the render pipeline's test
-// scenes (app/scenes/ScenePage.ts) are both assembled by it.
-// - The order is part of the image: the frame graph's build order and the order materials first
-//   compile in decide a few bytes of the frame (docs/reference/three-behaviour.md, Build order). The
-//   stages run in this order and no other, and a slot runs where the caller's statements stood
-//   among them; new content goes in the slot its statements belong to.
-// - It reads the installed settings (Settings.ts; the page installs them before the render pipeline
-//   loads) and their tier, the look the caller picked, and the scene's defaults (the hour and day
-//   length where the address names none).
+// `startScene( host, options, content )` calls the render pipeline's stages (RenderStages.ts) in the
+// one order they run in, and the caller's content (`SceneContent`) in the slots between them. The
+// island's page (app/main.ts) and the render pipeline's test scenes (app/scenes/ScenePage.ts) are both
+// assembled by it.
+// - The order is part of the image: the frame graph's build order and the order materials first compile
+//   in decide a few bytes of the frame (docs/reference/three-behaviour.md, Build order). New content
+//   goes in the slot its statements belong to.
+// - The page installs the settings (Settings.ts) before the render pipeline loads.
 // - It tells the host each load stage it passes (`progress`, SceneHost.ts `LOAD_STAGES`), and the
-//   warm-up's compiles as they finish, for a loading screen's real progress; the calls build
-//   nothing and change no order.
+//   warm-up's compiles as they finish, for a loading screen's real progress; the calls build nothing
+//   and change no order.
 // - It reads no browser global (ARCHITECTURE.md, rule 13): the window, the loading screen and the
-//   page's globals come through the host (SceneHost.ts; in a browser, render/browser.ts's
-//   `browserHost`).
-// - One page holds one render pipeline at a time (the modules' state: `shared`, the settings, the
-//   local lights' table): a second `startScene` follows the first's `dispose()`, which puts the
-//   modules back as the page loaded them (SceneDispose.ts), so the second draws as a fresh load
-//   does.
-// - The tools' contract (docs/bindings/writing-tools-and-checks.md, Build) is kept by every page it
-//   assembles: on debug pages the handles and the diagnostics globals with `settled`, the loading
-//   screen lifted once the scene shows, `establishScene` and `loop.step`.
+//   page's globals come through the host.
+// - One page holds one render pipeline at a time (the modules' state: `shared`, the settings, the local
+//   lights' table): a second `startScene` follows the first's `dispose()`, which puts the modules back
+//   as the page loaded them (SceneDispose.ts), so the second draws as a fresh load does.
+// - Every page it assembles keeps the tools' contract (docs/bindings/writing-tools-and-checks.md,
+//   Build).
 import * as THREE from 'three/webgpu';
 import { awaitWarmUp, bakeWithHaze, checkMotion, compileScenes, createAmbient, createShore, createEnvironment, createKey, createLight, createRenderer, createScenes, createSeaAndPipeline, createSky, createWater, primeSharedBuilds, publishSkyLight, sceneOptions, setUpRenderer, startWaveMaps, type RenderParts, type SceneDefaults, type SceneOptions } from '../RenderStages.ts';
 import { settings as params, type SettingsQuery } from '../Settings.ts';
@@ -43,7 +35,7 @@ import { DEFAULT_GLOBALS, createSceneDiagnostics, exposeSceneHandles, type Scene
 import type { SceneHost } from './SceneHost.ts';
 
 export interface StartOptions {
-	/** the look's tables the scene is drawn with (look/Look.ts: the render pipeline's NEUTRAL_LOOK, or an app's own) */
+	/** the render pipeline's NEUTRAL_LOOK (look/Look.ts), or an app's own */
 	look: Look;
 	/** the scene a query names where it names no hour, day length or weather (none: the weather
 	 * evolves on its own); `parkedWeather` defaults to the debug page's */
@@ -52,11 +44,9 @@ export interface StartOptions {
 	assetBase?: string;
 	/** whether the render scale follows the GPU's frame time (SceneFrame.ts; true by default) */
 	dynamicScale?: boolean;
-	/** the globals' names on debug pages (SceneHandles.ts `DEFAULT_GLOBALS`) */
 	globals?: Partial<SceneGlobals>;
 }
 
-/** What the caller's hooks are given: the scene as far as it is built. */
 export interface SceneContext {
 	readonly render: RenderParts;
 	readonly shared: Shared;
@@ -74,24 +64,18 @@ export interface SceneContext {
 	readonly pipelineCount: PipelineCount | null;
 }
 
-/** The scene's fields and its shore (RenderStages.ts `createShore`). */
 export type SceneGround = Parameters<typeof createShore>[ 1 ];
-/** The ambient light's input (RenderStages.ts `createAmbient`). */
 export type SceneAmbient = Parameters<typeof createAmbient>[ 1 ];
-/** The water's input (RenderStages.ts `createWater`). */
 export type SceneWater = Parameters<typeof createWater>[ 1 ];
 
 type Step = Promise<void> | void;
 
-/** The caller's content, by slot; every slot runs once, in this order, between the render pipeline's stages. */
+/** Every slot runs once, in this order, between the render pipeline's stages. */
 export interface SceneContent {
-	/** after the scenes and the camera exist */
 	afterScenes?( scene: SceneContext ): Step;
 	/** after the sky: the camera's first pose */
 	afterSky?( scene: SceneContext ): Step;
-	/** after the light */
 	afterLight?( scene: SceneContext ): Step;
-	/** after the environment's first bake */
 	afterEnvironment?( scene: SceneContext ): Step;
 	/** the rain's ceiling (m) and the passes the caller adds to the frame graph */
 	passes( scene: SceneContext ): { rainCeiling: number; extraPasses: readonly ExtraPass[] };
@@ -107,7 +91,6 @@ export interface SceneContent {
 	water( scene: SceneContext ): SceneWater;
 	/** after the water: what reads the canvas's size (`scene.sizing`), the GUI */
 	afterWater?( scene: SceneContext ): Step;
-	/** after the haze's bake */
 	afterHaze?( scene: SceneContext ): Step;
 	/** the frame, asked for after the haze's bake: its switches, its setup, the resize, the caller's
 	 * part of each frame */
@@ -129,7 +112,6 @@ export interface SceneContent {
 	handles?( scene: SceneContext ): SceneHandlesContent;
 }
 
-/** The caller's frame (SceneFrame.ts): what the frame's stages read and the caller's part of it. */
 export interface SceneFrameSpec {
 	/** the switches for the rain and the wet surfaces (both on by default) */
 	weatherEffects?: { rain: boolean; wetness: boolean };
@@ -139,25 +121,21 @@ export interface SceneFrameSpec {
 	setup?( frame: SceneFrame ): SceneFrameSetup | void;
 	/** wraps the canvas's resize (`apply`) on a change of the window's size */
 	resize?( apply: () => void ): void;
-	/** the caller's part of each frame, made once the frame's stages exist */
 	content?( frame: SceneFrame ): SceneFrameContent;
 }
 
 export interface RunningScene extends SceneContext {
 	readonly jump: SceneJump;
-	/** stops the loop and the scene's listeners and releases the render pipeline */
 	dispose(): Promise<void>;
 }
 
-/** Builds the scene and starts its frame loop. */
 export async function startScene( host: SceneHost, options: StartOptions, content: SceneContent ): Promise<RunningScene> {
 
 	const globals: SceneGlobals = { ...DEFAULT_GLOBALS, ...options.globals };
 	if ( options.assetBase !== undefined ) setAssetBase( options.assetBase );
 	const { look } = options;
 	startingScene();
-	// the scene's uniforms, which every material reads: made from the caller's look and installed
-	// before anything builds
+	// every material reads its uniforms, so it is installed before anything builds
 	const shared = createShared( look );
 	installShared( shared );
 	const render = {} as RenderParts;
@@ -167,21 +145,17 @@ export async function startScene( host: SceneHost, options: StartOptions, conten
 	// renderer, its pipelines and the image are unchanged.
 	const profiler = params.has( 'profile' ) ? ( await import( '../debug/FrameProfiler.ts' ) ).createFrameProfiler( THREE.InspectorBase, { timestamps: params.get( 'profile' ) !== 'frames', labels: params.get( 'profile' ) === 'labels' } ) : null;
 	if ( profiler ) host.publish( globals.profile, profiler.api );
-	// scene handles and frame diagnostics on the page, for the capture tool and the console: dev
-	// server, ?debug or ?profile only
+	// the scene handles and frame diagnostics on the page, for the capture tool and the console
 	const DEBUG = !! import.meta.env?.DEV || params.has( 'debug' ) || profiler !== null;
-	// The quality tier (Quality.ts): its load-time settings are read as the parts they shape are
-	// built, its runtime ones applied by the parts registered for them (QualityParts.ts). The app
-	// chose it with the settings, since the anti-aliasing mode and other load-time settings are read
-	// as the modules load; an app that installed none builds the `quality` option's, else high
+	// The app chose the tier with the settings, since the anti-aliasing mode and other load-time settings
+	// are read as the modules load; an app that installed none builds the `quality` option's, else high
 	// (`loadTier`, as those modules read it).
 	const qualityTier = loadTier();
 	const quality = qualityProfile( qualityTier );
 	await createRenderer( render, { profiler, mark: ( name ) => profiler?.mark( name ), DEBUG, qualityTier, quality, setStatus: ( s ) => host.status( s ) } );
 	setUpRenderer( render );
 	host.progress?.( 'renderer' );
-	// every render and compute pipeline the render pipeline creates, counted for the diagnostics
-	// (debug only)
+	// (for the diagnostics)
 	const pipelineCount = DEBUG ? ( await import( '../debug/PipelineCounter.ts' ) ).installPipelineCounter( render.renderer ) : null;
 
 	let sizing: SceneSizing | null = null;
@@ -194,8 +168,7 @@ export async function startScene( host: SceneHost, options: StartOptions, conten
 		get frame() { if ( ! frame ) throw new Error( 'startScene: the frame exists from its content on' ); return frame; },
 	};
 
-	// where the canvas goes and the size it starts at; `dpr`: the app's pixel ratio, pinned
-	// (captures), over the display's and the tier's
+	// `dpr`: the app's pixel ratio, pinned (captures), over the display's and the tier's
 	const size = host.size();
 	createScenes( render, { viewport: { host: host.canvasHost, width: size.width, height: size.height }, dpr: params.has( 'dpr' ) ? Number( params.get( 'dpr' ) ) : null } );
 	await content.afterScenes?.( scene );

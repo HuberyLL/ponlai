@@ -1,56 +1,50 @@
 // A running scene's frame: the canvas's size, the render scale, the tick, the loop and its controls.
 //
-// A running scene's frame (StartScene.ts): the canvas's size and the render scale (fixed, dynamic
-// or stepped), the frame pacer, the tick, the loop that paces it, the loading screen's lift, and
-// the controls a tool holds, resumes and steps it by (`loop`, `step`). The tick is the order of a
-// frame. It calls the render pipeline's frame stages (FrameStages.ts `createFrameStages`) in their
-// order and the caller's content (`SceneFrameContent`) in the slots between them: the timer and the
-// frame's deltas, the dynamic render scale, the pacer's queue and the diagnostics are its own. The
-// order is part of the image: a stage reads what the ones before it wrote in the same frame, so
-// content goes in the slot its statements belong to. The frame writes no uniform and no cadence of
-// the render pipeline's here; it reads `render.paused` (the scene's pause) and the rest.
+// The tick calls the render pipeline's frame stages (FrameStages.ts `createFrameStages`) and, in the
+// slots between them, the caller's content (`SceneFrameContent`). The order is part of the image: a
+// stage reads what the ones before it wrote in the same frame, so content goes in the slot its
+// statements belong to.
 // - The render scale: every tier's is dynamic (post/DynamicResolution.ts) on a page that asks for it
 //   (`dynamicScale`): it starts at its baseline (the nominal: the output over the tier's upscale per
-//   axis, 1440p on high at 4K output), moves between the baseline and a floor (three quarters of it
-//   per axis) by the GPU's frame time, and renders at the baseline while the scene is paused, so paused
+//   axis, 1440p on high at 4K output), moves between the baseline and a floor (three quarters of it per
+//   axis) by the GPU's frame time, and renders at the baseline while the scene is paused, so paused
 //   frames and captures render at the scale its trade-offs are judged at (pinned, `dpr` or full
 //   resolution, at that ratio). Without it the render is at the tier's nominal scale.
-// - The pacer (post/FramePacer.ts) holds the tier's frame rate on a faster display. `frameRate=auto`
-//   is that default; `frameRate=<fps>` holds a fixed rate (0 renders on every refresh: the
-//   profiler's uncapped runs, where the animation frames' intervals measure the work, not a display).
-//   'auto' holds the tier's rate and never steps on its own. The player's choice, a share of
-//   the refresh (the tier's `frameDivisor`, 0 for auto), holds every n-th refresh where the URL sets no
-//   rate. A settings menu sets the rate through the pacer (`choices()`, `setDivisor()`, `setRate()`,
-//   `mode`, `fps`).
-// - A hidden page draws nothing: browsers stop a hidden tab's animation frames, but an app's
-//   embedded browser can keep running them (a page left in a hidden pane rendered at 60 fps and took
-//   half the GPU from the page on screen). The loop stops while the page is hidden and starts again
-//   when it shows, unless it was stopped or started otherwise meanwhile (the profiler's two pages).
+// - The pacer (post/FramePacer.ts) holds the tier's frame rate on a faster display. `frameRate=auto` is
+//   that default, which never steps on its own; `frameRate=<fps>` holds a fixed rate (0 renders on
+//   every refresh: the profiler's uncapped runs, where the animation frames' intervals measure the
+//   work, not a display). The player's choice, a share of the refresh (the tier's `frameDivisor`, 0 for
+//   auto), holds every n-th refresh where the URL sets no rate.
+// - A hidden page draws nothing: browsers stop a hidden tab's animation frames, but an app's embedded
+//   browser can keep running them (a page left in a hidden pane rendered at 60 fps and took half the
+//   GPU from the page on screen). The loop stops while the page is hidden and starts again when it
+//   shows, unless it was stopped or started otherwise meanwhile (the profiler's two pages).
+//
 // Deterministic stepping for the clip tools (tools/kit/parity/capture-clip.mjs; debug builds only,
 // `step`): stops the live loop and drives the tick itself, `frames` times, `dt` seconds apart, with
 // nothing taken from the wall clock. Each frame gets the timestamp t0 + i * dt * 1000 and a delta of
 // exactly `dt` (three's Timer would take it from the timestamps less its own start time, which rounds
-// differently from load to load), does the node-frame bookkeeping three's animation loop does,
-// bypasses the frame pacer and renders at `scale` (a render pixel ratio, as `dpr`; one value, or one
-// per frame with the last repeated; the tier's nominal by default) with the dynamic controller out of
-// the loop. `camera( i )` runs before frame i's tick and `onFrame( i )` is awaited after it (a
-// screenshot then sees that frame: nothing renders until it returns). `pace` is awaited before every
-// tick, a converging frame's too (a tool that leaves the GPU to others between them). `clock` pauses or runs the
-// scene clock for the clip; left out, it keeps the app's. The loop stays stopped afterwards:
-// `loop.start()` brings the live one back.
-// What would still follow the wall clock or the page's history is pinned too, so a clip is the
-// same however long its frames, its `onFrame` or the wait before it took:
+// differently from load to load), does the node-frame bookkeeping three's animation loop does, bypasses
+// the frame pacer and renders at `scale` (a render pixel ratio, as `dpr`; one value, or one per frame
+// with the last repeated; the tier's nominal by default) with the dynamic controller out of the loop.
+// `camera( i )` runs before frame i's tick and `onFrame( i )` is awaited after it (a screenshot then
+// sees that frame: nothing renders until it returns). `pace` is awaited before every tick, a converging
+// frame's too (a tool that leaves the GPU to others between them). `clock` pauses or runs the scene
+// clock for the clip; left out, it keeps the app's. The loop stays stopped afterwards: `loop.start()`
+// brings the live one back.
+//
+// What would still follow the wall clock or the page's history is pinned too, so a clip is the same
+// however long its frames, its `onFrame` or the wait before it took:
 // - a whole sky bake (a seek, a preset, a weather jump) publishes after a GPU readback, so the next
 //   frame waits for it (the live loop shows the old sky for a few frames first);
-// - the timer that completes a periodic bake spread over frames once the loop stalls is cancelled
-//   after each frame, so the bake takes its share of every frame as in a running loop;
+// - the timer that completes a periodic bake spread over frames once the loop stalls is cancelled after
+//   each frame, so the bake takes its share of every frame as in a running loop;
 // - the clouds pick their trace slot and map refresh phase from the frames rendered since the load
-//   (Clouds.ts), and the periodic sky bake and the refracted sun's map count wall-clock seconds
-//   that grow while a paused page waits: all three restart with each call, as after a seek;
-// - a periodic bake reads its sky irradiance back from the GPU (`Sky.skyIrradiance`, which sets
-//   a lightning strike's fill light), landing whenever the GPU answers:
-//   stepped, the next frame waits for the value, so it lands on the frame after the bake however
-//   long the frames took.
+//   (Clouds.ts), and the periodic sky bake and the refracted sun's map count wall-clock seconds that
+//   grow while a paused page waits: all three restart with each call, as after a seek;
+// - a periodic bake reads its sky irradiance back from the GPU (`Sky.skyIrradiance`, which sets a
+//   lightning strike's fill light), landing whenever the GPU answers: stepped, the next frame waits for
+//   the value.
 // - `converge( i )` (the temporal modes' ground truth, capture-clip.mjs --aa gt): after frame i's tick
 //   the scene is held still (the clock paused, nothing advancing with time: a delta of 0, the sky's
 //   transitions and wall-clock cadences included) and rendered again until the temporal rest has
@@ -91,7 +85,6 @@ export interface StepResult { frames: number; t0: number; simTime: number; frame
 export interface SceneFrameContent {
 	/** first, once the frame is known to draw: before the deltas are taken */
 	start?( time: number ): void;
-	/** before the scene clock advances */
 	beforeClock?(): void;
 	/** the day clock's step for the raw delta (the raw delta by default) */
 	dayStep?( rawDt: number ): number;
@@ -103,7 +96,6 @@ export interface SceneFrameContent {
 	localLights?(): number;
 	/** after the night's light, with the night's ambient */
 	afterNight?( nightAmbient: number ): void;
-	/** after the weather and the sea */
 	afterWeather?( dt: number ): void;
 	/** after the relight, before the draw */
 	afterRelight?( dt: number, rawDt: number ): void;
@@ -111,7 +103,6 @@ export interface SceneFrameContent {
 	pending?( reasons: string[] ): void;
 }
 
-/** What the frame's setup asks of the caller before the first resize. */
 export interface SceneFrameSetup {
 	/** called with each GPU frame time as it is read back (a load that measures its GPU) */
 	gpuSample?: ( frame: number, ms: number ) => void;
@@ -127,9 +118,7 @@ export interface SceneFrameOptions {
 	environmentLook: { exposure: boolean };
 	/** after the pacer and the timers are made, before the first resize */
 	setup?( frame: SceneFrame ): SceneFrameSetup | void;
-	/** wraps the canvas's resize (`apply`) on a change of the window's size */
 	resize?( apply: () => void ): void;
-	/** the caller's part of each frame, made once the frame's stages exist */
 	content?( frame: SceneFrame ): SceneFrameContent;
 	/** the diagnostics, refreshed after each frame (`now`: a whole refresh) */
 	diagnostics( now?: boolean ): void;
@@ -138,11 +127,9 @@ export interface SceneFrameOptions {
 /** The parts of the dynamic rule that change on a running page (`setResolution`). */
 export type ResolutionChoice = Pick<Extract<RenderScaleRule, { dynamic: unknown }>[ 'dynamic' ], 'rows' | 'upscale' | 'pinned'>;
 
-/** The canvas's size and the render scale: made before the frame, as an app's GUI may resize. */
+/** Made before the frame, as an app's GUI may resize. */
 export interface SceneSizing {
-	/** sizes the canvas and the render to the window */
 	resize(): void;
-	/** whether the canvas has been sized yet */
 	readonly sized: boolean;
 	applyRenderScale( force?: boolean ): void;
 	describeRenderScale(): void;
@@ -172,7 +159,6 @@ export interface SceneFrame {
 	readonly gpuQueue: { onSubmittedWorkDone(): Promise<void> };
 	readonly clock: THREE.Timer;
 	readonly stages: FrameStages;
-	/** the frames drawn since the load */
 	readonly frame: number;
 	/** the last 120 frames' intervals (ms) */
 	readonly frameTimes: number[];
@@ -181,11 +167,9 @@ export interface SceneFrame {
 	readonly loopBody: ( time: number ) => void;
 	loop: { running: boolean; stop(): Promise<void>; start(): void };
 	step( options: StepOptions ): Promise<StepResult>;
-	/** stops the loop and the frame's listeners */
 	dispose(): void;
 }
 
-/** The canvas's size and the render scale's operations. */
 export function createSceneSizing( render: RenderParts, host: SceneHost, frame: () => SceneFrame | null ): SceneSizing {
 
 	const { profiler, qualityTier, quality, renderer, DPR_CAP, resolution, camera, pipeline } = render;
@@ -285,7 +269,6 @@ export function createSceneSizing( render: RenderParts, host: SceneHost, frame: 
 
 	}
 
-	// The GUI's lines: the scale and how it is set, and (dynamic) the GPU's recent frame time.
 	function describeRenderScale(): void {
 
 		const d = frame()?.dynamicResolution ?? null;
@@ -339,7 +322,7 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 			if ( drawn !== undefined ) dynamicResolution.sample( ms, drawn.scale, { pixel, heavy: drawn.heavy, done: drawn.done } );
 
 		};
-		// the frame profiler owns the timestamp queries while it times passes
+		// the profiler owns the timestamp queries while it times passes
 		if ( profiler?.timestamps ) {
 
 			if ( passScaling ) profiler.pixelPass = ( uid ) => passScaling.take( uid );
@@ -439,9 +422,8 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 	// (a caller that sized the canvas before the haze's bake keeps that size)
 	if ( ! sizing.sized ) sizing.resize();
 	else sizing.refreshStoreKey();
-	// High starts from the scale it last held on this display, tier and frame rate (remembered in the
-	// browser, unless `scaleMemory` is off), and settles from there once its first frames are in; a
-	// load that measures the GPU for its tier measures at the nominal scale.
+	// Starts from the scale it last held on this display, tier and frame rate (unless `scaleMemory` is
+	// off); a load that measures the GPU for its tier measures at the nominal scale.
 	if ( dynamicResolution && setup.restore !== false ) {
 
 		dynamicResolution.restore();
@@ -450,10 +432,7 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 	}
 
 	if ( host.timerDocument ) clock.connect( host.timerDocument );
-	// The frame's stages (FrameStages.ts `createFrameStages`), which the tick calls in turn. The frame
-	// gives them what only it knows: the caller's switches, the pacer's interval, the caller's pending
-	// reasons and whether the loading screen still covers the canvas; and the shared uniforms they
-	// write (shared.ts), the object the build installed.
+	// What only the frame knows, for its stages.
 	let revealed = false;
 	stages = createFrameStages( render, {
 		weatherEffects: options.weatherEffects,
@@ -572,7 +551,6 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 
 	}
 
-	/** Starts the loop, through `wrap` (a load that measures its GPU) when given. */
 	( frame as unknown as { startLoop( wrap?: ( body: ( time: number ) => void ) => ( time: number ) => void ): void } ).startLoop = ( wrap ) => {
 
 		const animationLoop = wrap ? wrap( frame.loopBody ) : frame.loopBody;
@@ -645,7 +623,6 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 		const t0 = Math.round( performance.now() );
 		try {
 
-			// one tick of the loop at `time`, with the bookkeeping three's animation loop does around it
 			const tickAt = async ( time: number ): Promise<void> => {
 
 				await pace?.();
@@ -655,7 +632,6 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 				render.retuneSky();
 				await render.sunUpdates.catch( () => {} );
 				if ( render.jumpsInFlight > 0 ) throw new Error( 'loop.step: a scene jump is in flight; await establishScene before stepping' );
-				// three's Animation does this before each frame of its loop
 				bookkeeping.begin();
 				// (the frame's size follows `steppedScale` from this tick's start: applyRenderScale)
 				sizing.applyRenderScale();
@@ -682,7 +658,6 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 				const temporal = pipeline.resolver;
 				if ( temporal && converge?.( i ) ) {
 
-					// hold the frame's scene still until the rest has converged on it
 					const release = frames.holdStill();
 					timer.getDelta = () => 0;
 					try {
@@ -724,7 +699,7 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 
 }
 
-/** Starts the frame's loop, through `wrap` when given (a load that measures its GPU). */
+/** `wrap`: a load that measures its GPU. */
 export function startSceneLoop( frame: SceneFrame, wrap?: ( body: ( time: number ) => void ) => ( time: number ) => void ): void {
 
 	( frame as unknown as { startLoop( wrap?: ( body: ( time: number ) => void ) => ( time: number ) => void ): void } ).startLoop( wrap );
