@@ -4,27 +4,14 @@ import type { DayLook, Span } from './Look.ts';
 
 // The day's windows built from a look's table: the key's handoff, dusk and the night's layers.
 //
-// The day's windows built from a look's table (look/Look.ts `DayLook`): where the key turns from
-// the sun to the moon, the dusk's windows, how deep under all of it each night layer comes in and
-// the ease at the window's night end. Like the exposure (look/ExposureLook.ts), they are taken as
-// an argument where the render pipeline's sky stage creates them (RenderStages.ts `createSky`), so
-// two made from two tables hold their own numbers (tools/render/verify-look-params.mjs) and this
-// module holds none at module level. sky/DayCycle.ts reads them for the night's shares, each
-// share's function taking them as its first argument; its header says how the day runs. The day
-// cycle (`DayCycle.windows`) and the sky (`Sky.dayWindows`) carry them to the sky's track, the
-// ambient light's relight, the haze's keys and the island's lamps. The day's table also holds the
-// exposure by the sun's elevation with the night sky's own exposure: those the exposure takes where
-// it is created (look/ExposureLook.ts), not this module.
-// - They register their tunables (debug/Tune.ts) as they are created, under the names they always
-//   had (`sky.twilight.depth.<layer>`, `sky.twilight.ease`). The tune table is one per process: on
-//   a debug page a second set made from another table reads the first one's tunables.
+// sky/DayCycle.ts reads them for the night's shares; its header says how the day runs. The day's
+// table also holds the exposure by the sun's elevation and the night sky's own exposure:
+// look/ExposureLook.ts takes those.
 
 export type { Span };
 
-/** The day's table the windows are made from (`createDayWindows`). */
 export type DayWindowTable = Pick<DayLook, 'handoffTop' | 'moonKeyTop' | 'duskWindows' | 'cloudedDaylight' | 'duskDepth' | 'duskEase'>;
 
-/** The day's windows a look's table makes (`createDayWindows`). */
 export interface DayWindows {
 	/** Highest elevation (degrees) at which the key may turn from the sun toward the moon. */
 	readonly handoffTop: number;
@@ -45,21 +32,20 @@ export interface DayWindows {
 	 * display and stars follow the daylight instead (`fromDaylight`); its exposure takes its own
 	 * window by elevation (`exposure.clouded`). */
 	readonly dusk: DayLook[ 'duskWindows' ] & { readonly moonKey: Span; readonly handoff: Span };
-	/** The daylight's window in which a clouded sky's display and stars take the night (the
-	 * snapshot's `daylight`): all of it under the first, none over the second. */
+	/** The window of the snapshot's `daylight` in which a clouded sky's display and stars take the
+	 * night: all of it under the first, none over the second. */
 	readonly cloudedDaylight: Span;
 	/** How deep under all of it (stops) each night layer comes in at the evening's window's day end,
 	 * rising by even stops a degree toward all of it at the window's night end (`duskIn`, which
-	 * eases the last `ease` degrees): the night key in the sky's light (`sky`), the night ambient and
-	 * the night glow and its light (`ambient`), the stars, the haze's night key and the clouds' own
-	 * moonlight. Tunable on debug pages (debug/Tune.ts): `sky.twilight.depth.<layer>`. */
+	 * eases the last `ease` degrees): the night key in the sky's light (`sky`), the night ambient
+	 * and the night glow and its light (`ambient`), the stars, the haze's night key and the clouds'
+	 * own moonlight. */
 	readonly depth: { sky: number; ambient: number; stars: number; haze: number; cloudMoon: number };
 	/** Over how many degrees at the night's end of the evening's window (`dusk`'s evening windows)
-	 * its night layers ease into all of their light (`duskIn`). Tunable: `sky.twilight.ease`. */
+	 * its night layers ease into all of their light (`duskIn`). */
 	readonly ease: { degrees: number };
 }
 
-/** The day's windows made from a look's table: registers their tunables (see the header). */
 export function createDayWindows( day: DayWindowTable ): DayWindows {
 
 	const options = { min: 1, max: 24, onChange: markSkyRetune };

@@ -8,45 +8,23 @@ import type { LandSkyRow, Rgb, SkyLook, Span, StreakKeys } from './Look.ts';
 
 // The sky's tables built from a look's table, with the CPU code that reads only them.
 //
-// The sky's tables built from a look's table (look/Look.ts `SkyLook`), with the CPU code that reads
-// only them (`createSkyTables`): the light the sky lends the land after sunset and under cloud
-// (`landSky`, `cloudLightTint`), the sky's gains on the sun's light (`skyLight`, `clearSky`), the
-// clouds' rows per sky of the blend (`cloudSkies`, `shadowDensity`), the stores' night ranges
-// (`storeNight`), the low key (`lowKey`), the distant sea's knee (`seaKnee`), the key's hue
-// (`keyHue`), the cirrus colours (`streakDirect`, `streakAmbient`), the moon's key
-// (`moonKey`, `moonHue`) and the key under cloud (`keyThroughCloud`). Like the exposure
-// (look/ExposureLook.ts), they are taken as an argument where the render pipeline's sky stage
-// creates them (RenderStages.ts `createSky`, which hands them to the sky: sky/Sky.ts `look`), not
-// as a module loads, so two made from two tables hold their own numbers
-// (tools/render/verify-look-params.mjs) and this module holds none at module level: only the
-// functions that read no look (`luma`, `luminance709`, `byElevation`). sky/SkyTrack.ts reads them
-// each frame, sky/SkyBake.ts the sea's knee at each bake and weather/HazeKeys.ts the clouds' base
-// each frame; every function here that reads them takes them as its first argument. A name in
-// backticks with no file is a field of the tables or sky/Sky.ts's. The A/B switches that turn a
-// table off (`flags=clearSky`, `skyGain`, `lowKey`) stay with their readers in sky/SkyTrack.ts.
-// - The tables register their tunables (debug/Tune.ts) as they are created, under the names they
-//   always had (`sky.light.*`, `sky.clear.*`, `sky.weather.shadowDensity@*`, `sky.clouds.*`,
-//   `sky.sea.knee`, `sky.key.*`, `sky.streaks.*`, `lighting.moon.red|blue`,
-//   `lighting.keyThroughCloud`). The tune table is one per process: on a debug page a second set made
-//   from another table reads the first one's tunables.
+// A name in backticks with no file is a field of the tables or sky/Sky.ts's. The A/B switches that
+// turn a table off (`flags=clearSky`, `skyGain`, `lowKey`) stay with their readers in
+// sky/SkyTrack.ts.
 
 type Triple = readonly [ number, number, number ];
 type Tint = readonly [ number, number, number, number ];
 
-// a colour at unit luminance (Rec. 709)
 const unit = ( r: number, g: number, b: number ) => {
 
 	const l = r * 0.2126 + g * 0.7152 + b * 0.0722;
 	return [ r / l, g / l, b / l ] as const;
 
 };
-// a colour at unit luminance with its amount
 const unitTint = ( [ r, g, b, amount ]: Tint ): Tint => [ ...unit( r, g, b ), amount ] as const;
 
-/** A row of the clouds' parameters per sky of the blend (`cloudSkies`). */
 export type CloudSky = { base: number; top: number; type: number; spread: number; farFade: number };
 
-/** The sky's tables, made from a look's (`createSkyTables`). */
 export interface SkyTables {
 	// By day a clouded sky lends the land its own light: from 12 to 40 degrees, as the sky's high
 	// key climbs, the light lent to the land is drawn toward this tint (unit luminance) by its
@@ -65,28 +43,25 @@ export interface SkyTables {
 	/** How far a deck draws the key toward white at the same luminance (sky/SkyTrack.ts `trackSky`). */
 	readonly keyDeckWhite: number;
 	// The sky's light against the sun's: one gain (an illuminance colour per channel, keyed by the
-	// sun's elevation: DayKeys.ts) on the light the sun lends the sky, the atmosphere's in-scattered
-	// light (Atmosphere.ts `skyRadiance`). Everything that reads the sky takes it: the seen sky, the
-	// environment's bakes and the irradiance probe that light the island, the sea's reflection and the
-	// clouds' and the haze's sky light, so the sky the eye sees stays the sky that lights. The clouds'
-	// sunlight takes none. Under cloud the gain moves to the night key from 2 degrees to -6 under the
-	// horizon; a clear sky's holds the day's keys through the twilight (DayCycle.ts `skyNight`). The
-	// rising sun reads the `rising` keys, a clouded sky the `cloudy` ones by its clouded share
-	// (Weather.ts `cloudedShare`).
-	// Tunable on debug pages (debug/Tune.ts): `sky.light.<r|g|b>@<key name>`.
+	// sun's elevation: DayKeys.ts) on the light the sun lends the sky, the atmosphere's
+	// in-scattered light (Atmosphere.ts `skyRadiance`). Everything that reads the sky takes it: the
+	// seen sky, the environment's bakes and the irradiance probe that light the island, the sea's
+	// reflection and the clouds' and the haze's sky light, so the sky the eye sees stays the sky
+	// that lights. The clouds' sunlight takes none. Under cloud the gain moves to the night key
+	// from 2 degrees to -6 under the horizon; a clear sky's holds the day's keys through the
+	// twilight (DayCycle.ts `skyNight`). The rising sun reads the `rising` keys, a clouded sky the
+	// `cloudy` ones by its clouded share (Weather.ts `cloudedShare`).
 	readonly skyLight: DayKeys<Rgb>;
 	// The clear day's sky against the key: under a clear or fair day's sun the sky's light takes a
-	// gain of its own over `skyLight`, keyed by the sun's elevation, on every path `skyLight` reaches
-	// (`skyGain`): the sky the eye sees, the sea's reflection and its body, the clouds' and the haze's
-	// sky light, the land's and the exposure's sky meter. The gain leaves by the weather's clouded
-	// share (Weather.ts `cloudedShare`); the open sky seen through a deck's gaps takes it back
-	// (`gapSky`).
-	// Tunable on debug pages: `sky.clear.gain@<key name>`.
+	// gain of its own over `skyLight`, keyed by the sun's elevation, on every path `skyLight`
+	// reaches (`skyGain`): the sky the eye sees, the sea's reflection and its body, the clouds' and
+	// the haze's sky light, the land's and the exposure's sky meter. The gain leaves by the
+	// weather's clouded share (Weather.ts `cloudedShare`); the open sky seen through a deck's gaps
+	// takes it back (`gapSky`).
 	readonly clearSky: DayKeys<{ gain: number }>;
-	// per sky of the blend, the share of the deck's optical depth its shadow is cast with (Weather.ts
-	// `shadowDensity`, its preset's until tuned: the weather's, not the look's, made here beside the
-	// clouds' rows), blended by the weather's shares of the four skies;
-	// tunable on debug pages: `sky.weather.shadowDensity@<cloudy|overcast>`
+	// per sky of the blend, the share of the deck's optical depth its shadow is cast with
+	// (Weather.ts `shadowDensity`, its preset's until tuned: the weather's, not the look's, made
+	// here beside the clouds' rows), blended by the weather's shares of the four skies
 	readonly shadowDensity: readonly { shadowDensity: number }[];
 	// The clouds are one model, and a kind of sky is a row of its parameters: one row per sky of the
 	// blend (in MIX_SKIES' order), blended each frame by the weather's shares of the four skies
@@ -95,11 +70,10 @@ export interface SkyTables {
 	// density are the weather state's (Weather.ts WEATHER_PRESETS), interpolated with it.
 	//
 	// `base`, `top` (m): the shell the clouds stand in (Clouds.ts `setShell`); a look's row without
-	// them stands in the cloud model's own shell (sky/CloudModel.ts).
-	// `type`, `spread`: the cloud type (0 a stratus, 1 a cumulus: sky/CloudModel.ts STRATUS, CUMULUS) and how
-	// far it varies from place to place, either way.
-	// `farFade`: how far the clouds thin with distance (Clouds.ts `farFade`).
-	// Tunable on debug pages: `sky.clouds.base|top|type|spread|farFade@<clear|fair|cloudy|overcast>`.
+	// them stands in the cloud model's own shell (sky/CloudModel.ts). `type`, `spread`: the cloud
+	// type (0 a stratus, 1 a cumulus: sky/CloudModel.ts STRATUS, CUMULUS) and how far it varies
+	// from place to place, either way. `farFade`: how far the clouds thin with distance (Clouds.ts
+	// `farFade`).
 	readonly cloudSkies: readonly CloudSky[];
 	// The range each store holds under the moon, per sky of the blend (MIX_SKIES' order), in stops over the
 	// luminance of the moonlight on the clouds (`storeLight`): the brightest value and the first
@@ -112,21 +86,19 @@ export interface SkyTables {
 	// elevation (degrees, descending; linear between rows, the last row held down to the horizon). The
 	// shadows, lit by the sky, do not move; the disk and the sky's own sun are untouched.
 	readonly lowKey: readonly { at: number; gain: number }[];
-	// The distant sea's body (the environment's lower half under its reflection, `seaPanorama`): its
-	// colour's share of the light that reaches the sea, the sky's irradiance with its clouds (the bake's
-	// deck irradiance) and the sun's direct light on the level water, in luminance, up to a knee at
-	// this share of the sun's illuminance (scene units, both at the weather's ambient gain), where it
-	// is the colour times that illuminance. Tunable: `sky.sea.knee`.
+	// The distant sea's body (the environment's lower half under its reflection, `seaPanorama`):
+	// its colour's share of the light that reaches the sea, the sky's irradiance with its clouds
+	// (the bake's deck irradiance) and the sun's direct light on the level water, in luminance, up
+	// to a knee at this share of the sun's illuminance (scene units, both at the weather's ambient
+	// gain), where it is the colour times that illuminance.
 	readonly seaKnee: () => number;
-	// The key's hue (`keyHue`): the caps of the optical depth that sets it (`sky.key.hueDepth`, the
-	// rising sun's `sky.key.dawnHueDepth`), the key's white (linear red/green and blue/green while the
-	// sun is high) and the onsets of the air's change in each ratio (`sky.key.reddens`,
-	// `sky.key.yellows`).
+	// The key's hue (`keyHue`): the caps of the optical depth that sets it (the rising sun's
+	// `dawnDepth`), the key's white (linear red/green and blue/green while the sun is high) and the
+	// onsets of the air's change in each ratio.
 	readonly keyHue: { readonly depth: () => number; readonly dawnDepth: () => number; readonly white: readonly [ number, number ]; readonly reddens: () => number; readonly yellows: () => number };
 	// The overall colour on each of the cirrus's two shares (Clouds.ts `keyDirect`, `keyAmbient`),
 	// by the sun's elevation, the morning's apart (DayKeys.ts `rising`), the night's coming in with
-	// the clouds' moonlight (`moonShare`). Tunable on debug pages (debug/Tune.ts):
-	// `sky.streaks.<keyDirect|keyAmbient>.<r|g|b>@<afterglow|golden|low|predawn|sunrise|morning|high|night>`.
+	// the clouds' moonlight (`moonShare`).
 	readonly streakDirect: DayKeys<Rgb>;
 	readonly streakAmbient: DayKeys<Rgb>;
 	// The moon's key's colour as the look writes it (the island's moonlight takes the tuned hue over
@@ -150,26 +122,25 @@ export interface SkyTables {
 	// uniform sky giving level ground this share of the moon's key on it (its light through the air at
 	// normal incidence).
 	readonly nightAmbientShare: number;
-	// The island's moonlight's red and blue over green. They move the moonlit ground's colour without
-	// its level (the hue keeps `moonKey`'s luminance) and without the moonlit sky's, clouds' and haze's,
-	// which keep theirs. At `moonKey`'s own (its `red`, `blue`) the hue is exactly white.
-	// The clouds take the same moonlight (`trackClouds`). Tunable: `lighting.moon.red|blue`.
+	// The island's moonlight's red and blue over green. They move the moonlit ground's colour
+	// without its level (the hue keeps `moonKey`'s luminance) and without the moonlit sky's,
+	// clouds' and haze's, which keep theirs. At `moonKey`'s own (its `red`, `blue`) the hue is
+	// exactly white. The clouds take the same moonlight (`trackClouds`).
 	readonly moonHue: { readonly red: () => number; readonly blue: () => number };
-	// The key under cloud, one rule for every sky. Where cloud stands along the key the land does not
-	// lose the key whole: the land's key keeps mix( floor, 1, T ), T the clouds' transmittance along
-	// the key (`keyDirectVisibility`), and the floor is the diffuse transmission of a layer of the
-	// sky's shell and density (Clouds.ts `layerTransmission`) times this share, at most 1: how much of
-	// what the layer passes down the land keeps as a light along the key, the one parameter for how deep
-	// the clouds shade the land. The sea keeps the same floor (`seaKeyVisibility`; its glint only the
-	// direct beam, `cloudDirectVisibility`), and under a closed sky the air does (`deckKeyFloor`, by
-	// overcast's share). The floor rides on whichever light keys the scene, the
-	// moon's by night as the sun's by day; under a closed sky the sun's part of it leaves over the
-	// last 2.5 degrees before the horizon (Weather.ts `overcastFloorSun`).
-	// Tunable: `lighting.keyThroughCloud`.
+	// The key under cloud, one rule for every sky. Where cloud stands along the key the land does
+	// not lose the key whole: the land's key keeps mix( floor, 1, T ), T the clouds' transmittance
+	// along the key (`keyDirectVisibility`), and the floor is the diffuse transmission of a layer
+	// of the sky's shell and density (Clouds.ts `layerTransmission`) times this share, at most 1:
+	// how much of what the layer passes down the land keeps as a light along the key, the one
+	// parameter for how deep the clouds shade the land. The sea keeps the same floor
+	// (`seaKeyVisibility`; its glint only the direct beam, `cloudDirectVisibility`), and under a
+	// closed sky the air does (`deckKeyFloor`, by overcast's share). The floor rides on whichever
+	// light keys the scene, the moon's by night as the sun's by day; under a closed sky the sun's
+	// part of it leaves over the last 2.5 degrees before the horizon (Weather.ts
+	// `overcastFloorSun`).
 	readonly keyThroughCloud: () => number;
 }
 
-/** The sky's tables made from a look's table: registers their tunables (see the header). */
 export function createSkyTables( look: SkyLook ): SkyTables {
 
 	const skyLight = tuneKeys( 'sky.light', look.skyLight,
@@ -312,8 +283,7 @@ export function storeNight( tables: SkyTables, group: keyof SkyLook[ 'storeRange
 
 }
 
-// a gain by the sun's elevation from rows of descending elevation: linear between rows, the end
-// rows held beyond
+// rows of descending elevation: linear between rows, the end rows held beyond
 export function byElevation<K extends string>( rows: readonly ( { at: number } & Record<K, number> )[], elevation: number, key: K ): number {
 
 	if ( elevation >= rows[ 0 ].at ) return rows[ 0 ][ key ];
@@ -330,15 +300,13 @@ export function byElevation<K extends string>( rows: readonly ( { at: number } &
 export const luma = ( c: THREE.Color ) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
 
 // The key's hue. The optical depth that sets it is capped softly (the tables' `keyHue.depth`, the
-// rising sun's `dawnDepth`), while its luminance keeps the full extinction, so a low sun still
-// dims as it sets. Above the cap the hue is chosen rather than the air's own course: a white
-// while the sun is high (`keyHue.white`: red/green, blue/green), each of the two ratios taking the
-// air's change of it in part, by the air's depth in green (`reddens` for red/green, `yellows` for
+// rising sun's `dawnDepth`), while its luminance keeps the full extinction, so a low sun still dims
+// as it sets. Above the cap the hue is chosen rather than the air's own course: a white while the
+// sun is high (`keyHue.white`: red/green, blue/green), each of the two ratios taking the air's
+// change of it in part, by the air's depth in green (`reddens` for red/green, `yellows` for
 // blue/green: about none far under the onset, two thirds at it, all of it past twice it). The sky
-// and clouds keep their own colours, and the key's luminance is the sun tint's.
-// The key's colour per unit of the sun's illuminance, into `transmittance`: its hue the white with
-// the share of the air's change in each ratio its depth gives (the depth capped), its luminance
-// the air's full extinction of `tint`.
+// and clouds keep their own colours. Writes the key's colour per unit of the sun's illuminance into
+// `transmittance`, at the luminance of `tint`.
 export function keyHue( tables: SkyTables, transmittance: THREE.Color, tint: THREE.Color, rising: boolean ): THREE.Color {
 
 	const { depth: sunHueDepth, dawnDepth: dawnHueDepth, white, reddens, yellows } = tables.keyHue;

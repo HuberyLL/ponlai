@@ -5,26 +5,15 @@ import { HAZE_KEY_NAMES, type FogFields, type FullKey, type HazeKey, type HazeKe
 
 // The haze's tables built from a look's table: its keys by the hour and by the weather.
 //
-// The haze's tables built from a look's table (look/Look.ts `HazeLook`): its keys by the hour, its
-// rows of them by the sun's elevation and what the weather adds per sky of its blend
-// (`createHazeTables`). weather/HazeKeys.ts `hazeKeyAt` eases them by the hour and the weather,
-// taking them as its first argument; the haze (weather/VolumetricHaze.ts) takes the result. Like
-// the exposure (look/ExposureLook.ts), they are taken as an argument where the render pipeline's
-// sky stage creates them (RenderStages.ts `createSky`, for its `prepareHaze`), so two made from two
-// tables hold their own numbers (tools/render/verify-look-params.mjs) and this module holds none at
-// module level: only the blank key, which no look changes. The aerosol layer's top under a deck is
-// the sky's (look/SkyLook.ts `cloudBase`).
-// - The tables register their tunables (debug/Tune.ts) as they are created, under the names they
-//   always had (`haze.key.*`, `haze.fog.*`, `sky.weather.*@<cloudy|overcast>`). The tune table is
-//   one per process: on a debug page a second set made from another table reads the first one's
-//   tunables.
+// weather/HazeKeys.ts `hazeKeyAt` eases these tables by the hour and the weather; the haze
+// (weather/VolumetricHaze.ts) takes the result. The aerosol layer's top under a deck is the sky's
+// (look/SkyLook.ts `cloudBase`).
 //
-// The haze's keys: what the air does by the hour and the weather, set as a few quantities one sees
-// (how far the light carries, the colour it loses, how bright and how coloured the air shows) at
-// a few heights of the sun, the morning's and the evening's apart, and eased between them. A key
-// is a function of the sun's elevation, whether it is rising, the weather's blend of the four skies
-// (Weather.ts `skyMix`), its wind and its rain, never of the path to them: a paused frame and a
-// scene jump hold one value, and a change of hour or weather writes the haze's uniforms only.
+// The keys are set as a few quantities one sees (how far the light carries, the colour it loses,
+// how bright and how coloured the air shows) at a few heights of the sun, the morning's and the
+// evening's apart. A key is a function of the sun's elevation, whether it is rising, the weather's
+// blend of the four skies (Weather.ts `skyMix`), its wind and its rain, never of the path to them:
+// a paused frame and a scene jump hold one value.
 //
 // Each key holds (look/Look.ts `HazeKey`):
 //   - amount: the weather's haze over its preset's;
@@ -43,17 +32,15 @@ import { HAZE_KEY_NAMES, type FogFields, type FullKey, type HazeKey, type HazeKe
 //   - sunRayleigh: the sun's share in the haze's Rayleigh light, beside the open sky's;
 //   - rayleighWeight, mieWeight: the two shares' weights;
 //   - groundLight: the share of the air's light laid over the land (VolumetricHaze.ts `apply`).
-// A look gives a key for each of ten hours (look/Look.ts HAZE_KEY_NAMES) and rows of them by the
-// sun's elevation; a look whose rising rows hold the night key holds it in its setting rows too,
-// with a row after it (weather/HazeKeys.ts takes the dawn's `groundLight` from them). Four keys hold a medium's shape of their own (the day's, the golden hour's, the
-// night's and the mist's: `shaped`); the others take the day's. Three hold a fog layer of their own
-// (the day's, the golden hour's and the mist's); the morning takes the mist's, the others none
-// (`fogOf`). The weather adds its own per sky of its blend (`keep`, `gain`, `skyScale`, `decked`,
-// `sunRayleigh`).
+// A look whose rising rows hold the night key holds it in its setting rows too, with a row after it
+// (weather/HazeKeys.ts takes the dawn's `groundLight` from them). Four keys hold a medium's shape
+// of their own (the day's, the golden hour's, the night's and the mist's: `shaped`); the others
+// take the day's. Three hold a fog layer of their own (the day's, the golden hour's and the
+// mist's); the morning takes the mist's, the others none (`fogOf`). The weather adds its own per
+// sky of its blend (`keep`, `gain`, `skyScale`, `decked`, `sunRayleigh`).
 
 export type { FullKey, HazeKey };
 
-/** A key with every field 0, for a reader that fills all of them (weather/HazeKeys.ts). */
 export const blankKey = (): FullKey => ( {
 	deck: 0, overcastDeck: 0, amount: 0, sigmaRed: 0, sigmaGreen: 0, sigmaBlue: 0, desaturate: 0, gain: 0, mist: 0, sunRayleigh: 0, rayleighWeight: 0, mieWeight: 0,
 	top: 0, width: 0, aerosolShare: 0, aerosolHeight: 0, aerosolTop: 0, skyDepth: 0, groundLight: 0,
@@ -64,9 +51,7 @@ export const blankKey = (): FullKey => ( {
  * neighbours, the end rows held. */
 export type HazeKeyRows = ReadonlyArray<readonly [ number, FullKey ]>;
 
-/** The haze's tables a look's table makes (`createHazeTables`). */
 export interface HazeTables {
-	/** The look's keys, each a copy these tables own (its tunables are registered on it). */
 	readonly keys: Readonly<Record<HazeKeyName, FullKey>>;
 	/** The rising sun's rows, the setting sun's, and the setting sun's under cloud, which a clouded
 	 * share draws the key to. */
@@ -81,7 +66,6 @@ export interface HazeTables {
 	/** The fog layer's fields where a key holds none: the hours without a fog of their own (the
 	 * night and the twilights) hold this. */
 	readonly noFog: FogFields;
-	/** The sea fog: a deep layer with a soft top, held at every hour while its switch is on. */
 	readonly seaFog: HazeLook[ 'seaFog' ];
 	/** Per sky of the blend (Weather.ts MIX_SKIES: clear, fair, cloudy, overcast): the share of the
 	 * light's colour kept over a clear day's and the gain over a clear day's. */
@@ -98,13 +82,8 @@ export interface HazeTables {
 	readonly sunRayleigh: readonly number[];
 }
 
-// the keys with a shape are tunable on debug pages (debug/Tune.ts):
-// `haze.key.<amount|sigmaRed|sigmaBlue|desaturate|rayleighWeight|mieWeight|top|width|
-// aerosolShare|aerosolHeight|skyDepth>@<day|golden|night|mist>` (green is sigma's unit), the
-// morning's, the twilight's before dawn (deep and late) and after sunset (the afterglow and the
-// deep twilight) their six up to `mieWeight` (`@morning`, `@earlyDawn`, `@beforeDawn`,
-// `@afterSunset`, `@afterSunsetDeep`, under cloud `@afterSunsetClouded`); every key's
-// `haze.key.groundLight@<key>`
+// tunable as `haze.key.<field>@<key>` on debug pages (debug/Tune.ts): the shaped keys take every
+// field here, the others the first six (green is sigma's unit); every key takes `groundLight`
 const SHAPED_NAMES: readonly HazeKeyName[] = [ 'day', 'golden', 'night', 'mist' ];
 const TUNED = [ 'amount', 'sigmaRed', 'sigmaBlue', 'desaturate', 'rayleighWeight', 'mieWeight', 'top', 'width', 'aerosolShare', 'aerosolHeight', 'skyDepth' ] as const;
 const TUNE_RANGE: Record<typeof TUNED[ number ] | 'groundLight', TuneOptions> = {
@@ -118,10 +97,8 @@ const TUNE_RANGE: Record<typeof TUNED[ number ] | 'groundLight', TuneOptions> = 
 	groundLight: { min: 0, max: 1 },
 };
 
-/** The haze's tables made from a look's table: registers their tunables (see the header). */
 export function createHazeTables( look: HazeLook ): HazeTables {
 
-	// the look's keys, each a copy these tables own (its tunables are registered on it)
 	const keys = Object.fromEntries( HAZE_KEY_NAMES.map( ( name ) => [ name, { ...look.keys[ name ] } ] ) ) as Record<HazeKeyName, FullKey>;
 	const { day, night, mist, morning } = keys;
 	for ( const name of HAZE_KEY_NAMES ) {
@@ -132,8 +109,7 @@ export function createHazeTables( look: HazeLook ): HazeTables {
 
 	}
 	tuneObject( mist, { mist: 'haze.key.mist@mist' }, { mist: { min: 0, max: 2, onChange: markSkyRetune } } );
-	// the fog layer's parameters on the keyframes that hold one:
-	// `haze.fog.<top|width|visibility|neutral|scatter>@<day|golden|mist>`, the visibility's range the key's
+	// the fog layer's parameters on the keyframes that hold one, each with its visibility's range
 	for ( const [ name, low, high ] of [ [ 'day', 0.2, 1.5 ], [ 'golden', 0.3, 2.5 ], [ 'mist', 0.2, 2 ] ] as const ) {
 
 		const range: Record<'fogTop' | 'fogWidth' | 'visibility' | 'neutral' | 'scatter', TuneOptions> = {
@@ -148,7 +124,6 @@ export function createHazeTables( look: HazeLook ): HazeTables {
 
 	const rows = ( r: HazeRows ): HazeKeyRows => r.map( ( [ at, name ] ) => [ at, keys[ name ] ] as const );
 	const fogged: ReadonlySet<FullKey> = new Set( [ day, keys.golden, mist ] );
-	// the sea fog, tunable as `haze.fog.<field>@sea`
 	const seaFog = { ...look.seaFog };
 	tuneObject( seaFog, { fogTop: 'haze.fog.top@sea', fogWidth: 'haze.fog.width@sea', visibility: 'haze.fog.visibility@sea',
 		neutral: 'haze.fog.neutral@sea', scatter: 'haze.fog.scatter@sea', coverHigh: 'haze.fog.coverHigh@sea' }, {
@@ -157,7 +132,6 @@ export function createHazeTables( look: HazeLook ): HazeTables {
 		visibility: { min: 0.08, max: 2, scale: 'log', onChange: markSkyRetune },
 		neutral: { min: 0, max: 1, onChange: markSkyRetune }, scatter: { min: 0, max: 0.6, onChange: markSkyRetune },
 	} );
-	// the weather's haze per sky of the blend is its preset's until tuned
 	const skyScale = MIX_SKIES.map( ( name, s ) => {
 
 		const { haze } = WEATHER_PRESETS[ name ];

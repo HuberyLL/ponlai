@@ -5,32 +5,16 @@ import type { SwellParams } from '../ocean/OceanSpectrum.ts';
 
 // The look the render pipeline draws with: the types of the numbers chosen for a rendered image.
 //
-// The look the render pipeline draws with: the numbers chosen for a rendered image, one set per
-// system, handed in by whoever owns the image. The render pipeline holds the types (here), the code that
-// reads the numbers and registers their tunables (the modules beside this one: AmbientLook.ts,
-// ExposureLook.ts, DisplayLook.ts, HazeLook.ts, SkyLook.ts) and a neutral set (NeutralLook.ts). The
-// island's numbers are the island's (packages/island/look/). An app picks one set (the island's
-// in PageSettings.ts, the test scenes' in ScenesBoot.ts) and hands it to the render pipeline's
-// stages; a tool hands the set it wants to what it creates.
+// The render pipeline holds the types (here), the code that reads the numbers and registers their
+// tunables (the modules beside this one: AmbientLook.ts, ExposureLook.ts, DisplayLook.ts,
+// HazeLook.ts, SkyLook.ts) and a neutral set (NeutralLook.ts). The island's numbers are the
+// island's (packages/island/look/). An app picks one set (the island's in PageSettings.ts, the test
+// scenes' in ScenesBoot.ts) and hands it to the render pipeline's stages; a tool hands the set it
+// wants to what it creates.
 //
 // No module holds a look: every system takes its tables as an argument where it is created, so two
-// made from two sets in one process hold their own numbers (tools/render/verify-look-params.mjs):
-// the exposure, the day's windows, the low key's lift and the sky's tables, where the render
-// pipeline's sky stage creates them (ExposureLook.ts `createExposure`, DayLook.ts
-// `createDayWindows`, AmbientLook.ts `createKeyLift`, SkyLook.ts `createSkyTables`, which the sky's
-// state for a frame, its bakes and the haze's key read); the ambient grade's table and its gains
-// under overcast's deck, where the light stage creates the grade's controller (AmbientLook.ts
-// `createAmbientTables`, lighting/AmbientGrade.ts `createAmbientGrade`), which the ambient light's
-// relight reads too; the haze's keys, rows and per-sky scales, where the sky stage creates them
-// (HazeLook.ts `createHazeTables`), which weather/HazeKeys.ts `hazeKeyAt` reads by the hour and the
-// weather; the ambient occlusion's floor and the meadow canopy's media, which every material's
-// shader reads, in the shared uniforms (shared.ts `createShared`); the local lights' gain
-// (lighting/LocalLights.ts `createLocalLights`, from the stage `createLight`); the sea's detail and
-// distant swell (ocean/SeaDetail.ts, ocean/OceanFFT.ts, from the stage `createSeaAndPipeline`); the
-// display's tables, which the frame's passes read each frame and build the display chain and the
-// bloom from (DisplayLook.ts `createDisplayTables`, from the same stage); and the wind on the
-// plants, in the shared uniforms' wind (weather/Wind.ts `windResponse`, from `createShared`). On a
-// debug page two of a kind still share their tunables by name (debug/Tune.ts), and the shared
+// made from two sets in one process hold their own numbers (tools/render/verify-look-params.mjs).
+// On a debug page two of a kind still share their tunables by name (debug/Tune.ts), and the shared
 // uniforms, the grade's uniforms and the light table stay one per page.
 //
 // Not everything chosen rather than measured passes through the look yet. Three sets stay the
@@ -41,8 +25,6 @@ import type { SwellParams } from '../ocean/OceanSpectrum.ts';
 // occlusion kernel's reach (post/GTAO.ts), the meadow canopy's depths (lighting/MeadowCanopy.ts),
 // the march of the meadow's screen-space shadows (post/MeadowShadows.ts), the gust field's scale and evolution
 // (weather/Wind.ts) and each plant part's answer to the wind (vegetation/Deform.ts).
-//
-// Headless: types and one list of names, no three.js and nothing of the app.
 
 /** A span of the sun's elevation (degrees): [ whole, none ] or [ from, to ], as its reader says. */
 export type Span = readonly [ number, number ];
@@ -64,7 +46,6 @@ export interface SeaLook {
 // ---- the day (DayLook.ts `createDayWindows` and ExposureLook.ts `createExposure`, from the stage
 // `createSky`)
 
-/** A dusk share's windows: the clear evening's, the clear morning's and the clouded sky's. */
 export interface DuskWindow { evening: Span; morning: Span; clouded: Span }
 export interface DayLook {
 	/** The highest elevation at which the key may turn from the sun toward the moon. */
@@ -176,7 +157,6 @@ export interface DisplayLook {
 	desaturation: DayKeys<DesaturationKey>;
 	coolShare: { from: number; to: number };
 	highlightGrey: { amount: number; from: number; to: number };
-	/** The bloom's and the vignette's strengths. */
 	strengths: { bloom: number; vignette: number };
 	vignette: { inner: number; outer: number; depth: number };
 	whiteBalance: DayKeys<Rgb> & { readonly night: Rgb };
@@ -296,7 +276,6 @@ export interface SkyLook {
 	/** The key's hue: the caps of the depth that sets it (the setting sun's, the rising sun's), its
 	 * white (red over green, blue over green) and the onsets of the air's change in each ratio. */
 	keyHue: { depth: number; dawnDepth: number; white: readonly [ number, number ]; reddens: number; yellows: number };
-	/** The thin cloud layer's colours on its two shares. */
 	streakDirect: StreakKeys;
 	streakAmbient: StreakKeys;
 	/** The moon's key's colour (any level: its readers take it at unit luminance), and its red and
@@ -356,8 +335,6 @@ export interface WindLook {
 	/** How much quicker than its kind's rate a plant may sway (a share of the rate). */
 	plantRateSpread: number;
 }
-
-// ---- the current look
 
 export interface Look {
 	sea: SeaLook;
