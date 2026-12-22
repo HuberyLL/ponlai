@@ -1,27 +1,12 @@
 // The graphics menu's control: the player's choice stored and applied on the running page.
 //
-// The app's side of the game's graphics menu (game/front/Front.ts `GraphicsControl`): it holds the
-// player's choice (GraphicsSettings.ts: the stored record, or this load's tier's preset), stores
-// every change and applies it at once: the runtime settings the change moves between the profiles
-// the two records build (Graphics.ts, the merged model's `graphicsProfile` and `changedSettings`),
-// over every layer's profile as this load built it, through the render pipeline's own setters (the
-// render's pixel counts, the upscaling and the dynamic resolution through the frame's sizing,
-// `setResolution`; the frame rate through the pacer, `setDivisor` or `setRate`; the rest through the parts each
-// layer registered, `applyQuality`, with the profile's other runtime settings as they stand; a
-// layer the page does not build, the island's under the title, is skipped there). A
-// preset of another tier than this load's applies the same way, its tier's own settings with it:
-// the tiers differ in runtime settings only. Detecting the settings again forgets the stored record
-// and the remembered measurement and reloads, and the next load measures the GPU as a first visit
-// does (QualityDetect.ts): the reload saves the game first and says where the next load opens
-// (Opening.ts `reloadInto`: where the menu was opened, or the title alone on a page without a
-// world). The display mode is the
-// Fullscreen API's; in full screen Esc stays the game's where the browser can hold it (the Keyboard
-// Lock API), and held down it leaves. HDR is a load setting of the player's display settings
-// (PlayerControl.ts, PageSettings.ts): a change of it reloads as the detection does. The brightness
-// calibration's pattern is the render pipeline's (post/Pipeline.ts `setCalibration`).
+// A change applies the runtime settings that differ between the profiles of the two records. A
+// preset of another tier than this load's applies the same way: the tiers differ in runtime
+// settings only. In full screen Esc stays the game's where the browser can hold it (the Keyboard
+// Lock API), and held down it leaves.
 //
 // Under a page that does not keep the player's settings (an automated browser, `graphicsStore=off`)
-// the choices still apply on the page but are not stored.
+// the choices apply on the page but are not stored.
 import { DEFAULT_QUALITY, profileAt, type GraphicsRecord, type QualityTier } from '../packages/render/setup.ts';
 import { GRAPHICS } from './Graphics.ts';
 import type { RenderParts, SceneFrame } from '../packages/render/index.ts';

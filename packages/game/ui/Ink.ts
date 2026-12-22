@@ -2,36 +2,21 @@ import type { Frame } from './Brush.ts';
 
 // The ink of the interface's long strokes: the tail runs dry as a brush's does.
 //
-// The ink of the interface's long strokes (docs/design/ui.md, Ink): a stroke keeps its outline
-// exactly (Brush.ts) and the ink only leaves it, as a brush's does.
-//
-// - Its tail runs dry (飞白): from halfway on, streaks of bare paper open along the stroke, the outer
-//   bristles first and more toward the exit, three quarters dry at the exit, until the tip parts
-//   into a few threads. A gauge (a need's bar) does not dry: its ends say the value and the whole,
-//   so they must stay exact (`InkStroke.dry` 0). How dry comes
-//   with the stroke's length in widths: a short stroke never runs out of ink, so an icon's strokes
-//   stay as drawn. A thin stroke on screen dries half as much (its streaks would be crumbs).
-// - Through the stroke, past the first press, a few thin gaps of bare paper run along it.
-// - Its edge is drunk in by the paper: slow round scallops, at most a third of the half-width,
-//   fading out over about a pixel through fibres along the stroke, so it frays and never steps.
-//   Where strokes join, the edge of the whole drawn shape decides, not each stroke's own outline.
-// - The ink is fullest where the brush first presses and a little thinner after, changing slowly
-//   along the stroke across its whole width.
-// The gaps, the edge and the tone show only on a stroke wide enough on screen to hold them (from
-// about 4 device pixels, fully from 12): a thin one keeps its clean outline and dries only at its
-// tail.
+// A stroke keeps its outline exactly (Brush.ts) and the ink only leaves it. Its tail runs dry (飞白)
+// in streaks along the stroke, a few thin gaps of bare paper run through it, its edge is drunk in
+// by the paper, and the ink is fullest where the brush first presses. The gaps, the edge and the
+// tone show only on a stroke wide enough on screen to hold them (from about 4 device pixels, fully
+// from 12).
 //
 // Rules: a stroke is ink or paper, never a lighter grey of ink in lines or patches (on the dark
 // scene a thinner ink reads as a stain); only the gentle tone is in between. Every mark is placed
-// in the stroke's own frame (t along it, u across it), never on the screen's grid, so it moves with
-// the stroke and does not shimmer as the stroke moves; a pixel belongs to the stroke it lies
-// deepest in, blending into the next deepest over a couple of pixels where strokes join. Sizes are
-// in the interface's units (`unit` device pixels each), so a stroke keeps its look at any scale;
-// noise comes from hashes of positions and the stroke's seed, so a stroke inks the same every time.
-// Pure TypeScript (no DOM), checked by tools/game/verify-ink.mjs; InkPath.ts draws it into the page.
+// in the stroke's own frame (t along it, u across it), never on the screen's grid, so it does not
+// shimmer as the stroke moves. Noise comes from hashes of positions and the stroke's seed, so a
+// stroke inks the same every time. Pure TypeScript (no DOM), checked by tools/game/verify-ink.mjs;
+// InkPath.ts draws it into the page.
 
-/** A stroke to ink: its frame in device pixels, the seed its marks come from, and how dry its tail
- * runs as a share of the style's (1 by default; 0 for a gauge, whose ends must stay exact). */
+/** `frame` is in device pixels; `dry` is how dry the tail runs as a share of the style's (1 by
+ * default; 0 for a gauge, whose ends say the value and the whole and must stay exact). */
 export interface InkStroke {
 	frame: Frame;
 	seed: number;
@@ -57,7 +42,7 @@ function hash( a: number, b: number, seed: number ): number {
 const fade = ( t: number ) => t * t * ( 3 - 2 * t );
 const smoothstep = ( a: number, b: number, x: number ) => fade( Math.min( Math.max( ( x - a ) / ( b - a ), 0 ), 1 ) );
 
-// value noise, 0..1
+// 0..1
 function noise2( x: number, y: number, seed: number ): number {
 
 	const i = Math.floor( x ), j = Math.floor( y ), u = fade( x - i ), v = fade( y - j );
@@ -74,8 +59,8 @@ function noise2( x: number, y: number, seed: number ): number {
 export function inkShares( image: { data: ArrayLike<number>; width: number; height: number }, strokes: readonly InkStroke[], unit: number ): Float32Array {
 
 	const W = image.width, H = image.height, alpha = image.data, shares = new Float32Array( W * H ).fill( 1 );
-	// each pixel's stroke, its place in it (t along, u across), its distance in from that stroke's
-	// edge and the stroke's half-width there (pixels); and the next deepest stroke's, where two meet
+	// each pixel's stroke, its place in it (t, u), its distance in from that stroke's edge and the
+	// stroke's half-width there (pixels); and the next deepest stroke's, where two meet
 	const OWN = new Int16Array( W * H ).fill( - 1 ), T = new Float32Array( W * H ), U = new Float32Array( W * H );
 	const E = new Float32Array( W * H ), HW = new Float32Array( W * H );
 	const OWN2 = new Int16Array( W * H ).fill( - 1 ), T2 = new Float32Array( W * H ), U2 = new Float32Array( W * H ), E2 = new Float32Array( W * H );
@@ -111,7 +96,7 @@ export function inkShares( image: { data: ArrayLike<number>; width: number; heig
 				const k2 = py * W + px, e = h - Math.hypot( off, past ), u = Math.max( - 1, Math.min( 1, off / Math.max( h, 0.5 ) ) );
 				if ( OWN[ k2 ] >= 0 && e <= E[ k2 ] ) {
 
-					// another stroke lies deeper here: this one may be the next deepest
+					// this stroke may be the next deepest
 					if ( OWN[ k2 ] !== j && ( OWN2[ k2 ] < 0 || e > E2[ k2 ] ) ) {
 
 						OWN2[ k2 ] = j;
@@ -140,7 +125,6 @@ export function inkShares( image: { data: ArrayLike<number>; width: number; heig
 			}
 
 		}
-		// the marks within the stroke show on a stroke wide enough on screen to hold them
 		const shows = smoothstep( 4, 12, widest );
 		return {
 			length, widest, seed, gaps: GAPS * shows, ragged: RAGGED * shows, tone: TONE * shows,
@@ -157,7 +141,6 @@ export function inkShares( image: { data: ArrayLike<number>; width: number; heig
 	// shape's where another stroke goes on past it)
 	const inside = each.some( ( e ) => e && e.ragged > 0 ) ? distanceInside( alpha, W, H ) : null;
 
-	// the share of its ink a stroke leaves at a place in it: the tone, the gaps through it, its dry tail
 	const share = ( stroke: NonNullable<typeof each[ number ]>, t: number, u: number, hw: number ): number => {
 
 		const { length, widest, seed, gaps, tone, dry, lanes } = stroke;
@@ -210,9 +193,9 @@ export function inkShares( image: { data: ArrayLike<number>; width: number; heig
 			if ( w > 0 ) ink += ( share( next, T2[ k ], U2[ k ], HW[ k ] ) - ink ) * w;
 
 		}
-		// the edge, where the stroke's edge is the shape's (the shape's distance in, measured on the
-		// pixel grid, agrees with the stroke's own): slow round scallops, each side its own, then a
-		// fade over about a pixel through fibres that run along the stroke
+		// the edge, only where the stroke's edge is the shape's (the two distances agree): slow
+		// round scallops, each side its own, then a fade over about a pixel through fibres that run
+		// along the stroke, so it frays and never steps
 		const { length, seed, ragged } = stroke;
 		if ( ragged > 0 && Math.abs( inside![ k ] - E[ k ] ) < 1.5 ) {
 
@@ -230,8 +213,7 @@ export function inkShares( image: { data: ArrayLike<number>; width: number; heig
 
 }
 
-// Each pixel's distance (pixels) in from the edge of what is drawn (alpha over half), by a 3-4
-// chamfer in two passes; outside, 0.
+// In pixels, by a 3-4 chamfer in two passes; outside what is drawn (alpha over half), 0.
 function distanceInside( alpha: ArrayLike<number>, W: number, H: number ): Float32Array {
 
 	const D = new Float32Array( W * H );

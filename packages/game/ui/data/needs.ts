@@ -3,16 +3,13 @@ import type { PaletteColour } from '../Palette.ts';
 
 // How the interface shows the body's needs: each need's icon and colour by its id.
 //
-// How the interface shows the body's needs (docs/design/ui.md, The information card): each
-// need's icon and colour, by the simulation's need id (sim/registry.ts NeedDef), for the card's
-// bars, the alerts over the head and the record's mark. A need without a look of its own here
-// shows with the default, the 未绘 glyph (Icons.ts) in 缟, until art gives it one; its name is the
-// catalogue's (i18n/zh-CN.json `need`, by id), else its id.
+// A need without a look here shows with the default, the 未绘 glyph in 缟; its name is the catalogue's
+// (`need`, by id), else its id.
 
 export interface NeedLook {
-	/** its icon (IconArt.ts); null: not drawn yet */
+	/** null: not drawn yet */
 	icon: string | null;
-	/** its bar's colour, by name (Palette.ts: a colour-vision mode may replace it) */
+	/** its bar's colour */
 	colour: PaletteColour;
 }
 

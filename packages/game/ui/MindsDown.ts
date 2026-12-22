@@ -5,13 +5,8 @@ import { t } from './i18n/i18n.ts';
 
 // The line that says the islanders' minds cannot be asked, why, and that the game waits for them.
 //
-// While the islanders' minds cannot be asked (Game.ts `mindsDown`: LiveMinds.ts), the game holds
-// its pause and two short lines stand under the top row's middle, the first in 朱 as what is wrong
-// is (docs/design/ui.md, Alerts): that the islanders cannot think and why (the models cannot be
-// reached, or what they cost reached the server's limit, named), and that the game goes on by
-// itself once they can. It goes as soon as they can again.
-//
-// Rules: DOM over the canvas, written only when it changes; it reads the game and changes nothing.
+// The game holds its pause meanwhile (Game.ts `mindsDown`) and goes on by itself once the minds can
+// be asked.
 
 export class MindsDown {
 
@@ -19,7 +14,7 @@ export class MindsDown {
 	private readonly root: HTMLElement;
 	private readonly what: HTMLElement;
 	private readonly then: HTMLElement;
-	// why the lines say they cannot think, as last written (kept while they fade out)
+	// as last written, kept while the lines fade out
 	private why: Down = { why: 'unreachable' };
 
 	constructor( parent: Element, game: Game ) {

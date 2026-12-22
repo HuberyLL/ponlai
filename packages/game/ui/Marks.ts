@@ -9,28 +9,21 @@ import { wayIcon } from './data/ways.ts';
 
 // The player's marks in the world: a small icon of the way of taking standing over each marked thing.
 //
-// The player's marks (sim/marks.ts: the resources the islanders are asked to take) stand in the
-// world (docs/design/ui.md, Marks): over each marked resource, a small icon of its way of taking
-// (data/ways.ts), in 缟 with the mist shadow, its foot on what is marked, so it reads from the game
-// camera as that thing's. A patch is marked whole and carries one icon, over the clump that was
-// pointed at and, once that is cut, over the nearest of it still to be taken. Its foot stands three
-// quarters of the way up what is marked (the box it stands in, Focus.standing, from the ground), at
-// most ANCHOR m: on a shrub's leaves and a stone's top, which the box's top rises clear of, and on a
-// tree or a clump low on its trunk, which from the game camera lies within the crown on screen while
-// the crown's top may be out of the frame. It is sized from its place on screen within limits, as
-// what stands in the world is, and it is quiet: no motion but a fade as a mark comes and goes, so
-// many marks at once stay calm. Over what is selected or pointed at it is lit (精白), as the thing
-// is (a patch, by any of its clumps). A thing marked for two ways shows both, side by side.
+// A patch is marked whole and carries one icon, over the clump that was pointed at and, once that
+// is cut, over the nearest of it still to be taken. The icon's foot stands on a shrub's leaves or a
+// stone's top, which the box's top rises clear of, and on a tree or a clump low on its trunk, which
+// from the game camera lies within the crown on screen while the crown's top may be out of the
+// frame. It has no motion but a fade as a mark comes and goes, so many marks at once stay calm.
 //
-// Rules: it reads the rules' list of marks each frame and changes nothing; it is DOM over the canvas,
-// placed on the screen at the point the camera sees (Space.ts `project`), so a paused frame's pixels
-// never change for it.
+// It is DOM over the canvas, placed at the point the camera sees (Space.ts `project`), so a paused
+// frame's pixels never change for it.
 
 // the icon's size on screen (interface px): a metre's worth of it, within these
 const SIZE = { metre: 0.7, least: 15, most: 22 };
-// the highest its foot stands over the ground (m), and the share of the thing's height below that
+// the highest its foot stands over the ground (m), and the share of the thing's height it stands at
+// below that
 const ANCHOR = 1.5, SHARE = 0.75;
-/** how long a mark takes to come and go (ms) */
+/** ms */
 const FADE = 260;
 
 interface Shown { e: HTMLElement; subject: string; at: string; ways: string[]; seen: number; gone: number; foot: THREE.Vector3 | null }
@@ -56,7 +49,7 @@ export class Marks {
 
 	}
 
-	/** A new simulation: no marks shown. */
+	/** For a new simulation. */
 	reset(): void {
 
 		for ( const m of this.shown.values() ) m.e.remove();
@@ -64,11 +57,11 @@ export class Marks {
 
 	}
 
-	/** Per frame, after the space was updated for the camera (People.update). */
+	/** After the space was updated for the camera (People.update). */
 	update( w: number, h: number ): void {
 
 		const shared = this.shared, sim = shared.game.sim, frame = ++ this.frame, now = shared.now;
-		// the ways each place is marked for, in the order marked
+		// in the order marked
 		const ways = new Map<string, { list: string[]; at: string }>();
 		for ( const m of sim.state.systems.marks.list ) {
 
@@ -104,7 +97,6 @@ export class Marks {
 		for ( const [ place, m ] of this.shown ) {
 
 			if ( m.seen === frame ) continue;
-			// gone: it fades where it stood, then leaves
 			if ( m.gone === 0 ) {
 
 				m.gone = now;
@@ -121,7 +113,7 @@ export class Marks {
 
 	}
 
-	// the resource of what is marked that its icon stands on (the header)
+	// the clump pointed at, or the nearest still to be taken
 	private standsAt( { place, left }: Mark ): string {
 
 		if ( ! left || left.length === 0 || left.includes( place ) ) return place;
@@ -131,7 +123,7 @@ export class Marks {
 
 	}
 
-	// where its foot stands on that (the header; the land's resources do not move: found once)
+	// (the land's resources do not move: found once)
 	private footOf( at: string ): THREE.Vector3 | null {
 
 		const r = this.shared.game.sim.resources.get( at ), box = r ? this.focus.standing( r.id ) : null;
@@ -139,7 +131,6 @@ export class Marks {
 
 	}
 
-	// over the top of what is marked, at its size on screen
 	private place( m: Shown, w: number, h: number ): void {
 
 		const focus = this.focus;

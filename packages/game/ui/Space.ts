@@ -3,21 +3,16 @@ import { css } from './dom.ts';
 
 // The interface's elements that stand in the world, laid into the scene by a matrix3d.
 //
-// The interface's elements that stand in the world (docs/design/ui.md, Screen and world): the ring at the
-// feet, the words over a head and the words in flight (an islander's to a listener, the player's). Each is a DOM
-// element laid into the scene through the game's camera: a matrix3d carries its own pixels (x to the
-// right, y down, from its top left corner) through its frame in the world (the point that corner
-// stands at, and the world's step for a pixel of it along x and along y), the camera's view and
-// projection and the interface's viewport, and the browser divides by w, so it is drawn in the
-// camera's perspective. It stays DOM: its type is drawn at the screen's own resolution in the
-// palette's exact colours, and the canvas's pixels never change for it (a paused frame stays
-// exact). It is flat and never sorted or hidden by the scene: it lies over the canvas as the rest of
-// the interface does.
+// A matrix3d carries an element's own pixels through its frame in the world, the camera's view and
+// projection and the interface's viewport, so it is drawn in the camera's perspective. It stays
+// DOM: its type is drawn at the screen's own resolution in the palette's exact colours, and the
+// canvas's pixels never change for it (a paused frame stays exact). It is never sorted or hidden by
+// the scene.
 //
-// Rules: `update` once a frame before anything is placed (the camera's matrices and the
-// interface's size are read there); an element placed here has `transform-origin: 0 0` at the top
-// left of its parent, which spans the interface (`.pl-space`), and is hidden while it stands at or
-// behind the camera's near plane, where a perspective division would turn it inside out.
+// `update` comes once a frame before anything is placed. An element placed here has
+// `transform-origin: 0 0` at the top left of its parent, which spans the interface (`.pl-space`),
+// and is hidden while it stands at or behind the camera's near plane, where a perspective division
+// would turn it inside out.
 
 const _p = new THREE.Vector4(), _o = new THREE.Vector3(), _m = new THREE.Matrix4(), _w = new THREE.Matrix4();
 const _q = new THREE.Quaternion(), _e = new THREE.Euler();
@@ -29,8 +24,7 @@ export class Space {
 	private readonly screen = new THREE.Matrix4();
 	private w = 1;
 	private h = 1;
-	/** the camera's place and its axes in the world this frame: right, up (on screen), and toward
-	 * the viewer (out of the screen) */
+	/** in the world this frame; `up` is up on screen, `back` points toward the viewer */
 	readonly eye = new THREE.Vector3();
 	readonly right = new THREE.Vector3();
 	readonly up = new THREE.Vector3();
@@ -43,7 +37,7 @@ export class Space {
 
 	}
 
-	/** Once a frame: the camera as it draws, over an interface of w x h pixels. */
+	/** `w` x `h`: the interface's pixels. */
 	update( w: number, h: number ): void {
 
 		const camera = this.camera;
@@ -62,22 +56,22 @@ export class Space {
 
 	}
 
-	/** A point's distance in front of the camera, along its view (negative: behind it). */
+	/** Metres along the view (negative: behind the camera). */
 	depth( p: THREE.Vector3 ): number {
 
 		return _o.subVectors( p, this.eye ).dot( this.back ) * - 1;
 
 	}
 
-	/** Interface pixels per metre across the view at a depth. */
+	/** Across the view at a depth. */
 	pixelsPerMetre( depth: number ): number {
 
 		return this.camera.projectionMatrix.elements[ 5 ] * this.h / 2 / Math.max( depth, 1e-6 );
 
 	}
 
-	/** A point on screen (interface pixels), into `out` (x, y; z its depth); false when at or behind
-	 * the near plane. */
+	/** On screen (interface pixels), into `out` (x, y; z its depth); false when at or behind the
+	 * near plane. */
 	project( p: THREE.Vector3, out: THREE.Vector3 ): boolean {
 
 		_p.set( p.x, p.y, p.z, 1 ).applyMatrix4( this.screen );
@@ -87,7 +81,7 @@ export class Space {
 
 	}
 
-	/** The world point at a depth in front of the camera seen at ( x, y ) on screen (interface pixels). */
+	/** `x`, `y` on screen (interface pixels), `depth` in front of the camera. */
 	unproject( x: number, y: number, depth: number, out: THREE.Vector3 ): THREE.Vector3 {
 
 		out.set( x / this.w * 2 - 1, 1 - y / this.h * 2, 0.5 ).unproject( this.camera ).sub( this.eye );
@@ -106,15 +100,14 @@ export class Space {
 
 	}
 
-	/** Lay an element `width` x `height` pixels of its own with its middle at `centre`, its x and y
-	 * running along `ax` and `ay` (world metres per pixel of it). False, and hidden, when its middle
-	 * is not in front of the near plane. */
+	/** Lays an element of `width` x `height` pixels of its own with its middle at `centre`; `ax`
+	 * and `ay` are world metres per pixel of it. False, and hidden, when its middle is not in
+	 * front of the near plane. */
 	place( e: HTMLElement | SVGElement, centre: THREE.Vector3, ax: THREE.Vector3, ay: THREE.Vector3, width: number, height: number ): boolean {
 
 		const near = this.depth( centre ) > this.camera.near * 1.5;
 		css( e, 'visibility', near ? '' : 'hidden' );
 		if ( ! near ) return false;
-		// its frame: its top left corner, its pixel steps (its own z is always 0)
 		_o.copy( centre ).addScaledVector( ax, - width / 2 ).addScaledVector( ay, - height / 2 );
 		_w.set(
 			ax.x, ay.x, 0, _o.x,

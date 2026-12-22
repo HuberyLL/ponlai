@@ -23,65 +23,40 @@ import type { UiShared } from './Shared.ts';
 
 // What the information card says of what is selected: one shape for a person and for a thing.
 //
-// What the information card says of what is selected (docs/design/ui.md, The information card): a
-// name with what is wrong now and has no bar beside it, a line, a person's plan (what their mind
-// last wrote it means to do: sim/mind.ts, whole; empty until it first writes one), gauges (an icon and a bar each; the
-// body's temperature, a mark on a scale from cold to hot), what it holds (items, each with its count:
-// the card draws an item as its picture; a count short of what is needed, 朱), and
-// what the player can do with it: its actions, or the reason there is none. A person and a thing
-// take the same shape, so Card.ts draws one card. Bars carry
-// no numbers and icons no words: each has its explanation instead (data/explain.ts), which gives a
-// bar's exact value.
-//
 // Everything is the simulation's, read each frame: a thing the rules do not do yet is not said.
+// Bars carry no numbers and icons no words: each has its explanation instead (data/explain.ts),
+// which gives a bar's exact value.
 //
-// A resource of the land shows what each of its ways of taking gives now (sim/registry.ts YieldDef:
-// the item and its count) and, per way, one action: marking it to be taken (the way's name), or,
-// once marked, clearing the mark (取消); where the rules refuse a mark (sim/marks.ts markRefusal), no
-// action shows, and the reason does where it is one the player can read in a few words: nothing
-// left to take, no way there. What grows in a patch (sim/resources.ts `patchOf`: a bamboo grove) is
-// one thing to the player, pointed at and selected whole (Focus.ts): its card has the patch's name,
-// what all its clumps give and hold together, and whoever works at any of them. The ways come from
-// the rules and their words and icons from data/ways.ts, so a way the rules add (felling a tree)
-// shows with no change here. A site waiting for its materials shows what it still needs, each kind
-// with its count (needed less brought); once it needs nothing, how far its work has come, a bar for
-// the heavy and one for the fine (sim/buildings.ts `partsOf`). A tree growing back after it was felled (sim/resources.ts
-// ResourceAmount `size`) says so in place of a reason, and its size bar reads the size it has now,
-// not its grown one. A built place one sleeps in (a bed) says who is asleep in it, else what it is
-// for. A built building that runs on a supply (sim/supply.ts; a campfire on fuel) is drawn by the
-// supply (data/supplies.ts: its icons and words): what it holds of it on a bar, whether it runs
-// (while out, the supply's out icon beside the name), the items that give it with what the island
-// has of each, and one action: marking it to be fed (the option `feed`, sim/content/feed.ts; 添加燃料 for
-// fuel), or, once marked, clearing the mark; the mark ends by itself once it holds all it takes. An
-// item's explanation is what it is good for and its weight (data/explain.ts explainItem).
+// The ways of taking come from the rules and their words and icons from data/ways.ts, and a
+// building that runs on a supply is drawn by data/supplies.ts, so what the rules add shows with no
+// change here. What grows in a patch (sim/resources.ts `patchOf`) is one thing to the player: its
+// card has what all its clumps give and hold together, and whoever works at any of them.
 
-/** A bar: `value` fills it with its colour (0..1) or, where it has a `scale` of colours, marks a place
- * on it, from its middle toward one end or the other (-1..1). */
+/** `value` fills the bar with its colour (0..1) or, where it has a `scale` of colours, marks a
+ * place on it, from its middle toward one end or the other (-1..1). */
 export interface Gauge { id: string; icon: string | null; label: string; value: number; colour: string; scale?: readonly string[]; thick?: boolean; explain(): Explanation }
 export interface Token { id: string; icon: string | null; label: string; count: string; explain(): Explanation; aside?: string;
 	/** an item's kind: drawn as its picture in a cell (ItemThumbs.ts), not as a line icon */
 	item?: string;
-	/** short of it: the count in 朱 */
+	/** the count in 朱 */
 	short?: boolean;
-	/** someone in danger by it: in danger's 朱 (a state beside the name) */
+	/** in danger's 朱 (a state beside the name) */
 	danger?: boolean }
-/** Something the player can do with what the card speaks of: a button with an icon and a word. */
 export interface CardAction { id: string; icon: string | null; label: string; aria: string; run(): void }
 export interface CardContent {
 	key: string;
 	name: string;
 	line: string;
-	/** a person's plan, whole (empty: none, or a thing) */
+	/** whole; empty: none, or a thing */
 	plan: string;
 	/** what is wrong now that no gauge shows */
 	states: Token[];
 	gauges: Gauge[];
 	held: Token[];
-	/** the icon that leads what it holds: a person's load */
 	lead: string | null;
 	/** the islander whose page in the record its name opens */
 	page: string | null;
-	/** what the player can do with it, and why not where the rules refuse (empty: nothing to say) */
+	/** empty actions and a note: the rules refuse, and why; both empty: nothing to say */
 	actions: CardAction[];
 	note: string;
 }
@@ -108,7 +83,7 @@ export function cardContent( shared: UiShared, s: Subject ): CardContent | null 
 
 }
 
-/** What something under the pointer is called and one line on it, before it is selected. */
+/** Said of what is under the pointer, before it is selected. */
 export function brief( shared: UiShared, s: Subject ): { name: string; line: string } | null {
 
 	const c = cardContent( shared, s );
@@ -135,7 +110,9 @@ function person( shared: UiShared, v: Villager ): CardContent {
 // (an item's explanation: what holding it does, where that is something, then its own lines)
 const tokens = ( shared: UiShared, items: Items, about?: () => string[] ): Token[] => Object.keys( items ).sort().map( ( item ) => ( { id: item, icon: item, item, label: itemName( item ), count: String( items[ item ] ), explain: () => explainItem( shared, item, items[ item ], about?.() ) } ) );
 
-// A resource: what its ways give and the actions on them (the header), and a reading of its kind.
+// Each way shows what it gives now and one action: marking it to be taken, or, once marked,
+// clearing the mark. Where the rules refuse a mark, no action shows, and the reason does where the
+// player can read it in a few words: nothing left to take, no way there.
 function resource( shared: UiShared, s: Subject ): CardContent | null {
 
 	const r = s.resource, whole = s.whole, game = shared.game, { sim } = game, { resources } = sim;
@@ -173,7 +150,7 @@ function resource( shared: UiShared, s: Subject ): CardContent | null {
 
 	}
 	if ( reading === 'culms' ) held.unshift( { id: 'culms', icon: 'bamboo', label: lookup( 'explain.culms.name', '' ), count: String( whole.reduce( ( sum, one ) => sum + resources.left( one.id ), 0 ) ), explain: () => ( { name: lookup( 'explain.culms.name', '' ), lines: [] } ) } );
-	// (a share of grown while it grows back)
+	// (a share of grown while it grows back, after it was felled)
 	const growing = resources.amounts[ r.id ]?.size;
 	if ( reading === 'size' ) gauges.push( { id: 'size', icon: 'sprout', label: lookup( 'explain.size.name', '' ), value: r.size * ( growing ?? 1 ) / shared.largest( r.kind ), colour: zhuqing, explain: () => ( { name: lookup( 'explain.size.name', '' ), lines: [] } ) } );
 	if ( growing !== undefined ) note = t( 'card.growing' );
@@ -181,7 +158,6 @@ function resource( shared: UiShared, s: Subject ): CardContent | null {
 
 }
 
-// names joined as a list: 李婷、陈宇
 const names = ( shared: UiShared, ids: readonly string[] ) => ids.map( shared.personName ).join( t( 'list.and' ) );
 
 function pile( shared: UiShared, key: string, p: PileState ): CardContent {
@@ -190,9 +166,8 @@ function pile( shared: UiShared, key: string, p: PileState ): CardContent {
 
 }
 
-// A site by what it still needs brought (the header), then by how far its heavy and
-// its fine work have come; one that stores by the
-// room taken in it.
+// A site shows what it still needs brought, then how far its heavy and its fine work have come; a
+// building that stores, the room taken in it.
 function building( shared: UiShared, key: string, b: BuildingState ): CardContent {
 
 	const stage = stageOf( b ), { gao } = shared.palette, name = shared.buildingName( b.kind ), sim = shared.game.sim;
@@ -202,7 +177,6 @@ function building( shared: UiShared, key: string, b: BuildingState ): CardConten
 		const needs = siteNeeds( b );
 		if ( Object.keys( needs ).length > 0 ) {
 
-			// (against what lies on the island: sim/stock.ts shortfall)
 			const lacks = shortfall( needs, shared.game.stock() );
 			return {
 				...base, line: base.line || t( 'card.stage.supplies' ),
@@ -234,7 +208,8 @@ function building( shared: UiShared, key: string, b: BuildingState ): CardConten
 
 }
 
-// A built building that runs on a supply (the header).
+// It shows what it holds of the supply, the items that give it, and one action, marking it to be
+// fed (or clearing the mark, which ends by itself once it holds all it takes).
 function supplied( shared: UiShared, base: CardContent, b: BuildingState, supply: string, most: number ): CardContent {
 
 	const game = shared.game, { sim } = game, on = onPlaces( sim ).get( b.id ) ?? [], actions: CardAction[] = [], look = supplyLook( supply );
@@ -247,7 +222,7 @@ function supplied( shared: UiShared, base: CardContent, b: BuildingState, supply
 		line = at.length > 0 ? words( 'by', { name: names( shared, at ) } ) : on.length > 0 ? t( 'card.coming', { name: names( shared, on ) } ) : words( 'marked' );
 
 	} else if ( markRefusal( sim, b.id, 'feed' ) === null ) actions.push( { id: 'feed', icon: look.feed, label: words( 'feed' ), aria: words( 'feed' ), run: () => game.mark( b.id, 'feed' ) } );
-	// what gives the supply, each kind with what the island has of it for anyone to fetch
+	// each kind that gives the supply, with what the island has of it for anyone to fetch
 	const stock = game.stock();
 	const held = Object.keys( suppliesKnown()[ supply ] ?? {} ).map( ( item ): Token => ( { id: item, icon: item, item, label: itemName( item ), count: String( stock[ item ] ?? 0 ), explain: () => explainItem( shared, item, 1 ) } ) );
 	return {

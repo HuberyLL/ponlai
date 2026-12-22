@@ -4,23 +4,13 @@ import { buildingKind } from '../../sim/registry.ts';
 
 // The build bar's roster: one placeholder row per building, in groups and small groups.
 //
-// The build bar's roster (docs/design/ui.md, Build bar: "The roster is data"): one row per building, in
-// groups and small groups. Every row is a placeholder: the game's buildings are not settled, and
-// the names, costs and hours are an example of scale. They cover every state the bar draws:
-// buildable, not yet buildable (faint, unclickable), short of a material against the stock (朱),
-// and without an icon (the 未绘 glyph). A row whose `kind` names one of the simulation's building kinds
-// (sim/registry.ts BuildingDef; today the chest, the bed and the campfire, sim/content/) hands over to the placement
-// in the scene when chosen, and its cost is the kind's materials, read from the rules; the others
-// show what they would cost until the simulation knows them.
-// A kind the player can place is a row here: where it stands in the bar and what it costs are the
-// design's, so a kind without one has no default row.
+// The game's buildings are not settled: the names, costs and hours are an example of scale. A row
+// whose `kind` names one of the simulation's building kinds can be placed, and its cost is the
+// kind's materials, read from the rules; the others show what they would cost until the simulation
+// knows them. A kind the player can place needs a row here: there is no default one.
 //
-// A new building is one more row here and its words in the catalogue (i18n/zh-CN.json `building`:
-// name, use and search words, by the row's id; the type check fails on a row without them); a new
-// group or small group is named by its rows (and a group here, for its icon and order), its name
-// in the catalogue (`build.group`, `build.sub`). Costs name resources by id (data/resources.ts);
-// hours are person-hours (one islander 3 h; two together about 1.5 h). The words follow the
-// interface's language (i18n/i18n.ts `localized`).
+// A new building is one more row and its words in the catalogue (i18n/zh-CN.json `building`); a new
+// group or small group has its name there too (`build.group`, `build.sub`).
 
 type BuildingId = keyof Catalogue[ 'building' ];
 type GroupId = keyof Catalogue[ 'build' ][ 'group' ];
@@ -37,24 +27,22 @@ export interface BuildGroup {
 export interface BuildingRow {
 	id: string;
 	name: string;
-	/** its group's id (BUILD_GROUPS) */
 	group: GroupId;
-	/** its small group within the group ('' for none) and that small group's name */
+	/** its small group within the group ('' for none) */
 	sub: SubId | '';
 	subName: string;
-	/** its icon (IconArt.ts); null: not drawn yet */
+	/** null: not drawn yet */
 	icon: string | null;
 	/** resource id to count */
 	cost: Readonly<Record<string, number>>;
-	/** person-hours of work */
+	/** person-hours (one islander 3 h; two together about 1.5 h) */
 	hours: number;
-	/** what it is for */
 	use: string;
 	/** more words a search finds it by */
 	words: readonly string[];
-	/** false: not yet buildable (shown faint, not chosen) */
+	/** false: shown faint, not chosen */
 	buildable: boolean;
-	/** the simulation's building kind it places (sim/registry.ts), when there is one */
+	/** the simulation's building kind it places, when there is one */
 	kind?: string;
 }
 
@@ -65,7 +53,7 @@ const group = ( id: GroupId, icon: string, recent?: true ): BuildGroup => {
 
 };
 
-/** the groups, in order from the magnifier to the mallet: the recent group stands nearest the mallet */
+/** in order from the magnifier to the mallet */
 export const BUILD_GROUPS: readonly BuildGroup[] = [
 	group( 'live', 'b_hut' ),
 	group( 'food', 'satiety' ),
@@ -114,8 +102,8 @@ export const BUILDINGS: readonly BuildingRow[] = [
 	row( 'lighthouse', 'guard', 'watch', 'b_lighthouse', { stone: 16, log: 6 }, 12, { buildable: false } ),
 ];
 
-/** The roster with each row repeated `times` times in its small group (the debug panel's "many"
- * rows: the bar at a few times today's size), the copies numbered from 2 (`build.copy`). */
+/** Each row repeated in its small group, for the debug panel's "many" rows, the copies numbered
+ * from 2. */
 export function rosterTimes( times: number ): BuildingRow[] {
 
 	if ( times <= 1 ) return [ ...BUILDINGS ];

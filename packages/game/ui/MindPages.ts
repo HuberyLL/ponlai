@@ -6,16 +6,9 @@ import type { UiShared } from './Shared.ts';
 
 // The six things on an islander's mind, folded on their page of the record.
 //
-// What is on an islander's mind, on their page of the record (docs/design/ui.md, 日志): a row of six
-// words under who they are, each folding open one part in the place of the attributes, and folding
-// it again on a second click: 记忆 (what they remember, a line each, the newest first), 感知 (how
-// things are for them now), 行动 (what they can do now), 自我 (who they are and how they see
-// themselves), 理想 and 今天的规划. One part is open at a time; a new page opens none.
-//
-// Rules: a part is word for word what the islander's own mind reads (brain/Reading.ts `mindPages`),
-// in the islander's language, put together from what they perceive as the part opens and as the
-// record redraws the page (Record.ts: when the record changed). It is read-only: the mind writes
-// it, the player reads it.
+// A part is word for word what the islander's own mind reads (brain/Reading.ts `mindPages`), in the
+// islander's language, put together from what they perceive as the part opens and as the record
+// redraws the page. It is read-only: the mind writes it, the player reads it.
 
 const PARTS = [ 'memory', 'now', 'actions', 'self', 'dream', 'plan' ] as const;
 type Part = typeof PARTS[ number ];
@@ -53,7 +46,7 @@ export class MindPages {
 
 	}
 
-	/** A page shown: a new islander's opens folded; the same one's redraws what is open. */
+	/** A new islander's page opens folded; the same one's redraws what is open. */
 	show( who: string ): void {
 
 		if ( who !== this.who ) this.open = null;

@@ -2,19 +2,16 @@ import * as THREE from 'three/webgpu';
 
 // The camera's flight to something the player asked to see: it keeps its heading, pitch and distance.
 //
-// The camera's flight to something the player asked to see (a row of 近事, docs/design/ui.md): the
-// pivot glides there with the camera beside it, so the heading, the pitch and the distance stay the
-// player's own (another distance when asked for). It eases in and out on real time, longer for a
-// longer way, and any press, wheel or key of the player's ends it where it is.
+// It runs on real time, longer for a longer way, and any press, wheel or key of the player's ends
+// it where it is.
 
-/** The camera's controls as the flight moves them: their pivot. */
 export interface FlightControls { target: THREE.Vector3; minDistance: number; maxDistance: number }
 
 const _v = new THREE.Vector3(), _offset = new THREE.Vector3();
 
 export class Flight {
 
-	/** the camera's controls, given by the app (FrontStart.ts) */
+	/** given by the app (FrontStart.ts) */
 	controls: FlightControls | null = null;
 	private readonly camera: THREE.PerspectiveCamera;
 	private readonly from = new THREE.Vector3();
@@ -38,7 +35,7 @@ export class Flight {
 
 	}
 
-	/** Fly to a point of the world, `distance` metres from it (default: as far as now). */
+	/** `distance`: metres from the point (default: as far as now). */
 	go( point: THREE.Vector3, distance?: number ): void {
 
 		if ( ! this.controls ) return;

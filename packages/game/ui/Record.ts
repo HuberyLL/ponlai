@@ -20,40 +20,22 @@ import type { UiShared } from './Shared.ts';
 
 // 日志, the record: the island's and each islander's log, day by day, over a paused world.
 //
-// 日志, the record (docs/design/ui.md, 日志, the record): opened by the scroll at the top
-// right over the dimmed, stopped world (the game paused while it is open, and running again on
-// closing if it ran before); the rest of the interface hides. Esc or × closes it; ←/→ step the days.
-// - Left: 蓬莱 (the whole island) pinned on top, then every islander who has landed, scrolling past
-//   about seven names (no scrollbar; a fade at an edge only where more names lie beyond).
-// - A page: 蓬莱's logs everything; an islander's is their life from landing on, beside
-//   their name, age and attributes (PersonBody.ts). Each row: the game
-//   time, then words (the speaker, and the line: the player's 精白, an islander's 缟) or a deed.
-// - The river of days: one ink drop a day, seven in view, the rest reached by the wheel, the brush
-//   arrows (shown only where more lie) or ←/→; days slide in and out; the chosen day is ringed; an
-//   islander's river starts at their landing. Over a drop the day's notable happening by its kind's
-//   rank (a death first, in 缟 on ink; a landing as a boat; a building as the mallet in the feats'
-//   金; a critical need in danger's 朱; 蓬莱 groups landings as N人登岛), with +N for more; the day's
-//   rows of those kinds take the same colours. Under it the day's weather, the kind that held
-//   longest. The river runs to today, or to the last day the record names (the debug panel's
-//   placeholder days, which are entries like any other and so are saved too).
+// The world is stopped while it is open. No key but its own reaches the app meanwhile (GameUi
+// routes them).
 //
-// Focus: the dialog itself takes the keyboard's focus on opening (not its ×, which Space or Enter
-// would press) and gives it back on closing, only to where the keyboard had it; while it is open no
-// key but its own reaches the app (GameUi routes them).
-//
-// Rules: it reads the game's record (Chronicle.ts) and turns each entry into words by its kind's
-// row (data/record.ts), so a new kind never changes this file. It rebuilds only when the record or
-// the view changed. The days it knows are the record's, which the save keeps, so a resumed game's
-// record goes on from where it was saved.
+// It turns each entry of the game's record (Chronicle.ts) into words by its kind's row
+// (data/record.ts), so a new kind never changes this file. It rebuilds only when the record or the
+// view changed. The river runs to today, or to the last day the record names (the debug panel's
+// placeholder days, which are entries like any other and so are saved too).
 
 const VIS = 7, DAY_STEP = 146;
 const RIVER = 'M380 742 C560 728 760 756 960 742 C1160 728 1360 756 1540 742 C1360 760 1160 736 960 750 C760 764 560 736 380 742 Z';
-// its frame for the ink: a lens, its upper side out and its lower side back
+// the river's frame for the ink: a lens, its upper side out and its lower side back
 const chain = ( ...curves: [ Point, Point, Point, Point ][] ) => curves.flatMap( ( c, i ) => cubic( ...c, 64 ).slice( i ? 1 : 0 ) );
 const RIVER_FRAME = lensFrame(
 	chain( [ { x: 380, y: 742 }, { x: 560, y: 728 }, { x: 760, y: 756 }, { x: 960, y: 742 } ], [ { x: 960, y: 742 }, { x: 1160, y: 728 }, { x: 1360, y: 756 }, { x: 1540, y: 742 } ] ),
 	chain( [ { x: 1540, y: 742 }, { x: 1360, y: 760 }, { x: 1160, y: 736 }, { x: 960, y: 750 } ], [ { x: 960, y: 750 }, { x: 760, y: 764 }, { x: 560, y: 736 }, { x: 380, y: 742 } ] ) );
-// the wash behind the chosen entry of the list, a lens, and its frame
+// the wash behind the chosen entry of the list
 const WASH = 'M2 26 C40 12 140 10 218 22 C140 40 40 42 2 26 Z';
 const WASH_FRAME = lensFrame( cubic( { x: 2, y: 26 }, { x: 40, y: 12 }, { x: 140, y: 10 }, { x: 218, y: 22 }, 48 ), cubic( { x: 218, y: 22 }, { x: 140, y: 40 }, { x: 40, y: 42 }, { x: 2, y: 26 }, 48 ) );
 const DROP = 'M0 -9 a9 9 0 1 0 0.01 0 Z';
@@ -142,7 +124,7 @@ export class Record {
 
 	}
 
-	// An entry of the list: 蓬莱, or an islander.
+	// `who`: an islander, or 'all' for 蓬莱.
 	private entry( parent: Element, name: Words, icon: string, who: EntityId | 'all' ): HTMLButtonElement {
 
 		const b = el( 'button', 'pl-btn', parent );
@@ -161,7 +143,6 @@ export class Record {
 
 	}
 
-	/** Open or close the record: the world stops while it is open. */
 	setOpen( open: boolean, who: EntityId | 'all' = 'all' ): void {
 
 		if ( this.open === open ) return;
@@ -194,7 +175,7 @@ export class Record {
 
 	}
 
-	/** A new simulation: the record closes. */
+	/** For a new simulation. */
 	reset(): void {
 
 		this.setOpen( false );
@@ -202,7 +183,7 @@ export class Record {
 
 	}
 
-	/** The record's own keys while it is open (Esc, ←/→); true when it took the key. */
+	/** True when it took the key. */
 	key( e: KeyboardEvent ): boolean {
 
 		if ( ! this.open ) return false;
@@ -219,15 +200,14 @@ export class Record {
 
 	}
 
-	// the day (from 1) an entry or a landing's tick falls on (Chronicle.timeOf)
+	// from 1
 	private dayOf( tick: number ): number {
 
 		return this.shared.game.record.timeOf( tick ).day;
 
 	}
 
-	// the days a page's river runs over: from the island's first, or the islander's landing, to today
-	// (or the last day the record names: the debug panel's placeholder days may run past it)
+	// from the island's first day, or the islander's landing, to the last
 	private range( who: EntityId | 'all' ): [ number, number ] {
 
 		const record = this.shared.game.record;
@@ -238,7 +218,7 @@ export class Record {
 
 	}
 
-	// Show a page and a day, the river keeping that day in view.
+	// The river keeps the day in view.
 	private show( who: EntityId | 'all', day: number, start: number ): void {
 
 		const [ lo, hi ] = this.range( who );
@@ -305,7 +285,7 @@ export class Record {
 
 	}
 
-	// everyone who has landed: the game's islanders, then those only the record names
+	// the game's islanders, then those only the record names
 	private people(): string[] {
 
 		const ids = this.shared.game.sim.state.villagers.map( ( v ) => v.id );
@@ -394,7 +374,7 @@ export class Record {
 
 	}
 
-	// The day's notable happening on this page: the most notable kind's mark, and how many more.
+	// The most notable kind's mark (by its rank), and how many more.
 	private notable( day: number ): { icon: string | null; text: string; grade: string } | null {
 
 		const marks = this.shared.game.record.entries.filter( ( e ) => this.dayOf( e.tick ) === day && this.mine( e ) && recordKind( e.kind ).mark && ( e.kind !== 'landed' || this.who === 'all' || e.who === this.who ) )
@@ -411,8 +391,8 @@ export class Record {
 
 	}
 
-	// The day's weather: the kind that held longest while the record watched (today, before any
-	// time has passed, the sky now).
+	// The kind that held longest while the record watched (today, before any time has passed, the
+	// sky now).
 	private dayWeather( day: number ): WeatherKind | null {
 
 		const game = this.shared.game, skies = game.record.skies.get( day );
@@ -438,7 +418,7 @@ export class Record {
 	private drawRiver(): void {
 
 		const [ lo, hi ] = this.range( this.who ), today = this.today();
-		// a drop for every day so far, built as the days come
+		// built as the days come
 		while ( this.dayViews.length < hi ) this.dayViews.push( this.dayView( this.dayViews.length + 1 ) );
 		for ( const v of this.dayViews ) {
 

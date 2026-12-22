@@ -1,9 +1,7 @@
 // The page's control panel (lil-gui): the scene's folders, the look's and the haze's.
 //
-// The page's control panel (lil-gui): the scene's folders (time, weather, wind, camera, ground,
-// islander, quality) and, once the frame's passes and the haze exist, the look's and the haze's.
-// Its handlers call the render pipeline's and the island's operations; the game adds its own folder
-// between them (main.ts).
+// The look's and the haze's folders need the frame's passes and the haze, so they are added later;
+// the game adds its own folder between them (main.ts).
 import { DEBUG_PAGE, reloadWith } from './PageSettings.ts';
 import { OPENING, reloadInto } from './Opening.ts';
 import { DAY_PRESETS, type DayPreset, WEATHER_PRESETS, isParkedWeather, WIND_LEVELS, LOCAL_TONE, FrameStats, shared, AMBIENT_SETTINGS, type AmbientView, markSkyRetune, tuneApi, type AAMode, AA_MODE, renderEvent, debugViewChoices, type RenderParts } from '../packages/render/index.ts';
@@ -16,23 +14,20 @@ import { soilUniforms, setSoilStrength, groundGains, PROPORTION_NAMES, type Prop
 import type { Sex } from '../packages/island/land.ts';
 import type { PageParts } from './Page.ts';
 
-/** The panel and its scene folders. */
 export function createGui( render: RenderParts, island: IslandParts, page: PageParts ) {
 
 	const { DEBUG, qualityTier, resolution, scene, camera, sky, dayCycle, weather, seaFogView, dayFogView, skyQuality, lighting, invalidateSunShadow, refreshEnvironment, applySun, setPreset, setWeather, setWind, applySkyFill, fft, pipeline, ambient, ambientView } = render;
 	const { controls, freeControls, chunkView, showChunkBorders, SCENE_LOOK, islanderBuild, sceneBody, buildIslander } = island;
 	const { ground, qualityChoice, cameraSettings, reviewView, setCameraMode, setCameraView, resize } = page;
 	page.reloadWithQuality = reloadWithQuality;
-	// A tier change rebuilds materials and the frame graph: reload with the tier and the page's URL
-	// options, into where this load opened (the detector's reload comes before the page shows: a world
-	// entered from the title alone reloads into that world, not back to the title: Opening.ts).
+	// A tier change rebuilds materials and the frame graph, so it reloads the page, into where this
+	// load opened: the detector's reload comes before the page shows, and a world entered from the
+	// title alone reloads into that world, not back to the title.
 	function reloadWithQuality( tier: QualityTier | null ): void {
 
 		reloadInto( OPENING, { quality: tier, ...( params.get( 'autoQuality' ) === 'detect' ? { autoQuality: null } : {} ), gui: gui._hidden ? null : '' } );
 
 	}
-
-	// ------------------------------------------------------------------ GUI
 
 	const gui = new GUI( { title: 'Ponlai · lighting & water' } );
 	page.gui = gui;
@@ -60,23 +55,17 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 	const environmentLook = { exposure: true };
 	page.environmentLook = environmentLook;
 	const W = render.water!.uniforms;
-	// The quality tier sets every setting that governs the frame's cost (Quality.ts), and changing it
-	// reloads the page. The list holds the active tiers (all three, the menu's presets), and the
-	// loaded tier when `?quality` loaded a parked one.
+	// The active tiers, and the loaded tier when `?quality` loaded a parked one.
 	const performanceF = gui.addFolder( 'Performance' );
 	const qualityChoices = ACTIVE_QUALITY.includes( qualityTier ) ? [ ...ACTIVE_QUALITY ] : [ ...ACTIVE_QUALITY, qualityTier ];
 	performanceF.add( skyQuality, 'value', qualityChoices ).name( 'quality (reloads)' ).onFinishChange( ( tier: QualityTier ) => { if ( tier !== qualityTier ) reloadWithQuality( tier ); } );
-	// How the tier was chosen (QualityDetect.ts: `?quality` or high; the GPU is not measured while the
-	// lower tiers are parked).
 	const autoQuality = qualityLines( qualityTier, qualityChoice.why, qualityChoice.record );
 	page.autoQuality = autoQuality;
 	performanceF.add( autoQuality, 'chosen' ).name( 'quality chosen' ).listen().disable();
 	performanceF.add( resolution, 'full' ).name( 'full resolution' ).onChange( resize );
 	performanceF.add( pipeline.sharpness, 'value', 0, 2, 0.05 ).name( 'upscale softness' );
-	// The live readout (FrameStats.ts): the rendered frames' cadence by their rAF timestamps, the render
-	// scale and the GPU's frame time, refreshed a few times a second while the folder shows (F toggles a
-	// corner overlay with the same numbers).
-	// (the overlay's key is a debug page's: on the game's page F is the player's to bind)
+	// F toggles a corner overlay with the same numbers, on a debug page only: on the game's page F
+	// is the player's to bind.
 	const frameStats = new FrameStats( document.body, ! page.game || DEBUG_PAGE );
 	page.frameStats = frameStats;
 	const statsF = [
@@ -94,9 +83,8 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 	frameStats.visible = () => ! gui._hidden && ! gui._closed && ! performanceF._closed;
 	frameStats.onReadout = () => { for ( const c of statsF ) c.updateDisplay(); };
 	frameStats.extra = () => `scale ${ resolution.scale }   GPU ${ resolution.gpu }`;
-	// The anti-aliasing mode (post/Antialiasing.ts) is built into materials and the frame graph, so a
-	// change reloads the page with `aa=`. It shows the running mode, the tier's default or the
-	// URL's, and the ground truth (URL only) is listed while it runs.
+	// The mode is built into materials and the frame graph, so a change reloads the page with
+	// `aa=`. The ground truth (URL only) is listed while it runs.
 	const antialiasingF = gui.addFolder( 'Antialiasing' );
 	const aaChoices: Record<string, AAMode> = { 'TAA': 'taa', 'Off': 'off' };
 	if ( AA_MODE === 'gt' ) aaChoices[ 'Ground truth' ] = 'gt';
@@ -106,8 +94,8 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 		reloadWith( { aa: mode, gui: gui._hidden ? null : '' } );
 
 	} );
-	// The temporal resolve's settings (Quality.ts `taa`), live: a change restarts the rest of a paused
-	// scene (the rest's key holds them). FSR's sharpness (RCAS: 0 the least, 1 the most).
+	// A change restarts the rest of a paused scene (the rest's key holds these settings). RCAS
+	// sharpness: 0 the least, 1 the most.
 	if ( pipeline.fsr3 ) {
 
 		const T = pipeline.fsr3.settings;
@@ -132,18 +120,16 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 	const weatherF = gui.addFolder( 'Weather' );
 	const weatherView = { preset: weather.target, seconds: 20 };
 	page.weatherView = weatherView;
-	// parked weathers are listed in debug builds only (Weather.ts)
 	weatherF.add( weatherView, 'preset', Object.keys( WEATHER_PRESETS ).filter( ( name ) => DEBUG || ! isParkedWeather( name ) ) ).name( 'weather' ).listen().onChange( ( name: WeatherName ) => { void setWeather( name, weatherView.seconds ); } );
 	weatherF.add( weatherView, 'seconds', 0, 120, 1 ).name( 'transition seconds' );
-	// the wind's level and heading (Weather.ts), shown as the weather's target: written only when the
-	// target changes, so a drag of the heading is not overwritten while it lasts
+	// the weather's target is mirrored here only when it changes, so a drag of the heading is not
+	// overwritten while it lasts
 	const windView = { ...weather.windTarget };
 	page.windView = windView;
 	page.shownWind = `${ windView.level },${ windView.heading }`;
 	weatherF.add( windView, 'level', Object.keys( WIND_LEVELS ) ).name( 'wind' ).listen().onChange( ( level: WindLevel ) => { void setWind( { level }, weatherView.seconds ); } );
 	weatherF.add( windView, 'heading', 0, 360, 1 ).name( 'wind heading' ).listen().onFinishChange( ( heading: number ) => { void setWind( { heading }, weatherView.seconds ); } );
 	weatherF.add( weather, 'auto' ).name( 'auto weather' ).listen();
-	// the rain's drops and ripples and the wet surfaces, each switched off here (the frame reads them)
 	const weatherEffects = { rain: true, wetness: true };
 	page.weatherEffects = weatherEffects;
 	weatherF.add( weatherEffects, 'rain' ).name( 'rain & ripples' );
@@ -160,15 +146,14 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 	timeF.add( dayCycle, 'moonPhase', 0, 1, 0.01 ).name( 'moon phase' ).onFinishChange( refreshEnvironment );
 	timeF.add( dayCycle, 'advanceMoonPhase' ).name( 'lunar cycle' );
 	timeF.add( environmentLook, 'exposure' ).name( 'adapt exposure' );
-	// in the game the simulation owns the time of day (see tick)
+	// in the game the simulation owns the time of day
 	if ( page.game ) for ( const c of timeF.controllers ) if ( c.object === timeView || ( c.object === dayCycle && ( c.property === 'hour' || c.property === 'paused' ) ) ) c.disable();
 	sunF.add( sky, 'elevation', - 6, 70, 0.5 ).onFinishChange( applySun );
 	sunF.add( sky, 'azimuth', - 180, 180, 1 ).onFinishChange( applySun );
 	sunF.add( sky, 'sunIlluminance', 2, 20, 0.1 ).name( 'illuminance' ).onFinishChange( applySun );
 	sunF.add( sky.atmosphere.mieScale, 'value', 0.1, 5, 0.01 ).name( 'aerosol scattering' ).onFinishChange( applySun );
 	sunF.add( lighting, 'skyFill', 0, 3, 0.01 ).name( 'sky fill' ).onChange( applySkyFill );
-	// the ambient grade (lighting/AmbientGrade.ts): the values the table gives now, and an override
-	// whose sliders replace them while it is on, for live tuning
+	// the values the table gives now, and an override whose sliders replace them while it is on
 	const ambientF = gui.addFolder( 'Ambient' );
 	const ambientGrade = render.ambientGrade;
 	for ( const key of AMBIENT_SETTINGS ) ambientF.add( ambientGrade.current, key ).name( key ).listen().disable();
@@ -176,7 +161,7 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 	ambientF.add( ambientGrade, 'override' ).name( 'override' ).onChange( retuneAmbient );
 	for ( const key of AMBIENT_SETTINGS ) ambientF.add( ambientGrade.manual, key, 0, key === 'directionality' || key === 'aoStrength' ? 1 : 3, 0.01 ).name( `${ key } (override)` ).onChange( retuneAmbient );
 	ambientF.close();
-	// the local lights (lighting/LocalLights.ts): on or off, and the art gain over the sources' light
+	// the gain is an artistic one over the sources' own light
 	const localLights = render.localLights;
 	const localLightsF = gui.addFolder( 'Local lights' );
 	localLightsF.add( localLights, 'enabled' ).name( 'on' ).onChange( retuneAmbient );
@@ -196,7 +181,7 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 	waterF.add( optics, 'turbidity', 0.1, 4, 0.01 ).onChange( setOptics );
 	waterF.add( W.roughness, 'value', 0.005, 0.2, 0.001 ).name( 'roughness' );
 	waterF.add( W.foamIntensity, 'value', 0, 2, 0.01 ).name( 'foam' );
-	// the surf's water (Water.ts SURF_WATER) as a factor of its sediment and bubbles
+	// a factor of the surf's sediment and bubbles (Water.ts SURF_WATER)
 	const surf = { water: 1 };
 	const baseSedimentA = W.surfSediment.absorption.value.clone(), baseSedimentB = W.surfSediment.backscatter.value.clone(), baseBubbles = W.surfBubbles.value;
 	waterF.add( surf, 'water', 0, 4, 0.01 ).name( 'surf water' ).onChange( () => {
@@ -214,8 +199,8 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 	waveF.add( fft.params, 'choppiness', 0, 1.5, 0.01 ).onFinishChange( rebuild );
 	const islanderF = gui.addFolder( 'Islander' );
 	const proportionsControl = islanderF.add( islanderBuild, 'proportions', PROPORTION_NAMES ).onChange( async ( name: ProportionName ) => island.characters?.setWalker( await buildIslander( name ) ) );
-	// the scene walker's body: a new sex dresses it again, a new age builds it again in place
-	// (FigureAge.ts); the game's islanders take their build and bodies as they load
+	// a new sex dresses the walker again, a new age builds it again in place (FigureAge.ts); the
+	// game's islanders take their build and bodies as they load
 	const sexControl = islanderF.add( sceneBody, 'sex', [ 'male', 'female' ] satisfies Sex[] ).onChange( async () => island.characters?.setWalker( await buildIslander( islanderBuild.proportions ) ) );
 	const ageControl = islanderF.add( sceneBody, 'age', 2, 100, 0.25 ).onChange( ( age: number ) => island.characters?.walker.age?.set( age ) );
 	if ( page.game || ! SCENE_LOOK.ages ) {
@@ -228,19 +213,15 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 
 }
 
-/** The folders of the frame's passes: post, tone, anti-aliasing, the debug views. */
 export function addLookFolders( render: RenderParts, page: PageParts ) {
 
 	const { pipeline } = render;
 	const { gui, S } = page;
-	// the display chain (Pipeline.ts): tidewater's grade (its display tables' `strengths`), its exposure from the clock
-	// and the weather, the white balance, the local tone mapping and the grade's tables
 	const postF = gui.addFolder( 'Post' );
 	postF.add( S, 'exposureOffset', - 3, 3, 0.05 ).name( 'exposure offset (stops)' );
 	postF.add( S, 'bloom', 0, 3, 0.05 ).name( 'bloom strength' );
 	{
 
-		// the high sun's white balance (look/DisplayLook.ts `whiteBalance`)
 		const white = pipeline.look.whiteBalance;
 		const day = white.day[ white.day.length - 1 ].values;
 		postF.add( day, 'r', 0.4, 1.5, 0.005 ).name( 'white balance red (high sun)' );
@@ -249,9 +230,8 @@ export function addLookFolders( render: RenderParts, page: PageParts ) {
 	}
 	{
 
-		// the tone curve (ToneCurve.ts): its slope at black, what mid grey shows (linear) and the input
-		// that shows white; a set the solve cannot meet warns and keeps the last good curve (only the
-		// default set failing throws, on the dev server)
+		// a set the solve cannot meet warns and keeps the last good curve (only the default set
+		// failing throws, on the dev server)
 		const curveF = postF.addFolder( 'Tone curve' );
 		curveF.add( S.curve, 'toe', 1.5, 3, 0.01 ).name( 'slope at black' );
 		curveF.add( S.curve, 'mid', 0.12, 0.22, 0.0005 ).name( 'mid grey shown (linear)' );
@@ -261,8 +241,8 @@ export function addLookFolders( render: RenderParts, page: PageParts ) {
 	}
 	if ( pipeline.localTone ) {
 
-		// the local tone mapping's smooth hinge (LocalTone.ts): the high sun's key, the last of the
-		// day's (the frame's values are keyed by the sun every frame)
+		// the high sun's key, the last of the day's: the frame's values are keyed by the sun every
+		// frame
 		const high = LOCAL_TONE.keys.day[ LOCAL_TONE.keys.day.length - 1 ].values;
 		postF.add( high, 'hinge', - 3, 2, 0.01 ).name( 'local hinge (stops over mid grey, high sun)' );
 		postF.add( high, 'high', - 0.6, 0.2, 0.01 ).name( 'local slope over the hinge (high sun)' );
@@ -271,13 +251,12 @@ export function addLookFolders( render: RenderParts, page: PageParts ) {
 
 	}
 	postF.add( S, 'lut', 0, 1, 0.01 ).name( 'grade table blend' );
-	// the meadow's albedo against its lawn colour (groundGains.lawnGain), tuned with the exposure
+	// gains over the materials' own colours, tuned with the exposure
 	postF.add( groundGains.lawnGain, 'value', 0.5, 3, 0.01 ).name( 'meadow albedo (x)' );
 	postF.add( groundGains.rockGain, 'value', 0.5, 3, 0.01 ).name( 'cliff albedo (x)' );
 	postF.add( shared.leafGain, 'value', 0.5, 3, 0.01 ).name( 'tree leaves albedo (x)' );
 	{
 
-		// the first table's grade (GradeLut.ts), its table filled anew on every change
 		const grade = pipeline.grade, fill = () => pipeline.setGrade();
 		const gradeF = postF.addFolder( 'Grade table' );
 		gradeF.add( grade, 'contrast', 0.8, 1.3, 0.005 ).onChange( fill );
@@ -309,18 +288,15 @@ export function addLookFolders( render: RenderParts, page: PageParts ) {
 
 	}
 	postF.add( S, 'vignette', 0, 1, 0.01 );
-	// the haze (weather/VolumetricHaze.ts): its slices, its medium (the weather and the hour's key set the
-	// haze's amount, colour and shape, the fog's and the mist's amount: weather/HazeKeys.ts), its light, the
-	// shadow's filter and the A/B switches
 	page.hazeF = gui.addFolder( 'Haze' );
 	page.H = pipeline.air.settings;
 
 }
 
-/** The tunable numbers' folder (render/debug/Tune.ts): a slider for each registered number, in a
- * folder by its name's first two parts, built when the folder first opens (the scene's parts
- * register theirs as they build). A number a shader reads applies as the slider moves; a load-time
- * number (`load`) reloads the page with every changed value in `tune=` once the slider is let go. */
+/** A slider for each registered number (render/debug/Tune.ts), in a folder by its name's first
+ * two parts, built when the folder first opens, since the scene's parts register theirs as they
+ * build. A load-time number (`load`) reloads the page with every changed value in `tune=` once
+ * the slider is let go. */
 export function addTuneFolder( page: PageParts ) {
 
 	const tunes = tuneApi( () => renderEvent( 'retune' ) );
@@ -363,7 +339,6 @@ export function addTuneFolder( page: PageParts ) {
 
 }
 
-/** The haze's folder, once the haze has its key. */
 export function addHazeFolders( render: RenderParts, page: PageParts ) {
 
 	const { DEBUG, fgview, pipeline } = render;
@@ -388,8 +363,7 @@ export function addHazeFolders( render: RenderParts, page: PageParts ) {
 	hazeF.close();
 	if ( DEBUG ) {
 
-		// The frame graph's debug view (fgview): its choices from the graph's description. The graph
-		// compiles once, so a choice reloads the page with it.
+		// The graph compiles once, so a choice reloads the page with it.
 		const debugF = gui.addFolder( 'Debug' );
 		const view = { fgview: fgview ?? 'off' };
 		const choices = [ 'off', ...debugViewChoices( pipeline.graph.describe() ) ];

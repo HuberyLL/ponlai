@@ -7,25 +7,15 @@ import type { GraphicsControl } from './Front.ts';
 
 // The brightness calibration: a pattern in place of the image, one slider and one line of words.
 //
-// The render pipeline draws the pattern; the slider and the line stand beneath it.
-//
-// The calibration (docs/design/ui.md, Settings) opens from the display page's row 亮度校准. The
-// screen is the pattern alone (render/post/Pipeline.ts `setCalibration`), the menu hidden, and at its
-// foot the line saying what to do, the setting's slider and the answers. Its steps:
-// - the brightness: a mark just above black, which the brightness bends; the player sets it until
-//   the mark is barely seen;
-// - on an HDR load, the peak: the mark at the peak set over a patch past any display's peak; the
-//   player raises the peak until the mark is lost in the patch, where the display clips.
-// A change applies and is stored at once, as on the page. 下一步 or 完成 goes on, 返回 (Esc) puts
-// back what the calibration found and closes it.
-//
-// Keys: ←/→ the slider, Enter the next step, Esc back.
+// The menu is hidden meanwhile. The brightness has a mark just above black, set until it is barely
+// seen; an HDR load then has a mark at the peak set, over a patch past any display's peak, raised
+// until the mark is lost in the patch, where the display clips. A change applies and is stored at
+// once; 返回 (Esc) puts back what the calibration found.
 
 // (a key built from a setting's id is not one the type check can know)
 const say = ( key: string ) => ( t as unknown as ( key: string ) => string )( key );
 
 interface Step {
-	/** the player's setting the step sets */
 	readonly id: 'brightness' | 'hdrPeak';
 	readonly pattern: 'dark' | 'peak';
 }
@@ -42,10 +32,8 @@ export class Calibration {
 	private steps: readonly Step[] = [];
 	private at = - 1;
 	private row: SliderRow | null = null;
-	// the settings' values as the calibration opened, which 返回 puts back
 	private before: Record<string, number> = {};
 
-	/** The calibration in `parent`; `onClose` when it closes. */
 	constructor( parent: Element, graphics: GraphicsControl, player: PlayerSettings, onClose: () => void ) {
 
 		this.graphics = graphics;
@@ -62,14 +50,12 @@ export class Calibration {
 
 	}
 
-	/** Whether the calibration shows. */
 	get open(): boolean {
 
 		return this.at >= 0;
 
 	}
 
-	/** Opens on its first step. */
 	start(): void {
 
 		this.steps = [ { id: 'brightness', pattern: 'dark' }, ...( this.graphics.hdr.on ? [ { id: 'hdrPeak', pattern: 'peak' } as const ] : [] ) ];
@@ -78,14 +64,14 @@ export class Calibration {
 
 	}
 
-	/** Closed where it shows, what it found kept (the menu closed under it). */
+	/** What it changed is kept (the menu closed under it). */
 	close(): void {
 
 		if ( this.open ) this.go( this.steps.length );
 
 	}
 
-	/** A key while it shows; true when it took it. */
+	/** True when it took the key. */
 	key( e: KeyboardEvent ): boolean {
 
 		if ( e.repeat && ( e.key === 'Enter' || e.key === 'Escape' ) ) return true;
@@ -96,7 +82,7 @@ export class Calibration {
 
 	}
 
-	// a step (past the last: closed)
+	// past the last step: closed
 	private go( at: number ): void {
 
 		this.at = at < this.steps.length ? at : - 1;
@@ -139,7 +125,6 @@ export class Calibration {
 
 	}
 
-	// back: the values as the calibration opened, and closed
 	private back(): void {
 
 		for ( const [ id, value ] of Object.entries( this.before ) ) this.player.set( id, value );

@@ -1,10 +1,9 @@
 /*
  * 蜃光's styles: the interface laid over the canvas in its frame's scaled units.
  *
- * 蜃光, the game's interface (docs/design/ui.md). Everything sits over the scene's canvas and never in
- * it. The layout is in the units of a 1600 x 900 frame, scaled to the window by
- * `--k` (GameUi.ts), anchored to the edges it is drawn against. Colours are the palette's variables
- * (Palette.ts sets them on the root). No frames: a mist shadow holds text and icons off the scene.
+ * Everything sits over the scene's canvas and never in it. Lengths are in the units of a 1600 x 900
+ * frame, scaled to the window by `--k` (GameUi.ts). The colours are the palette's variables, which
+ * Palette.ts sets on the root.
  */
 
 @font-face {
@@ -48,10 +47,9 @@
 
 .pl-ui * { font-synthesis: none; box-sizing: border-box; }
 
-/* what the parts stand on: a veil of their own each (Veil.ts), off the screen's edge, which comes and
-   goes with the part; the rest of the picture is left as it is. The build bar's is a pool near black
-   and thin, dimming as a multiply would. (The stops: the smoothstep's values at each tenth of the way
-   out.) */
+/* A veil each (Veil.ts), standing off the screen's edge; the rest of the picture is left as it
+   is. The build bar's is a pool near black and thin, dimming as a multiply would. The mask's
+   stops are the smoothstep's values at each tenth of the way out. */
 .pl-edges { position: absolute; inset: 0; }
 .pl-veil.edge {
 	width: calc( 2 * var( --rx ) );
@@ -67,10 +65,8 @@
 .pl-veil.edge.record { --rx: 150px; --ry: 140px; left: calc( 100% - 58px ); top: 44px; }
 .pl-veil.edge.speak { --rx: 420px; --ry: 140px; left: 50%; top: calc( 100% - 48px ); }
 .pl-veil.edge.mallet { --rx: 150px; --ry: 140px; left: calc( 100% - 58px ); top: calc( 100% - 52px ); }
-/* 近事's: smaller and fainter than the other edges' (its rows carry a tighter shadow of their own,
-   ui.md 近事), so it reads as no grey patch on white sand: a quarter ellipse from the screen's corner
-   at four fifths of its strength out to a third of its radii, falling off over the rest, through the
-   faint curve. Its own edges stand off the screen. */
+/* 近事's: smaller and fainter than the other edges' (its rows carry a tighter shadow of their
+   own), so it reads as no grey patch on white sand. */
 .pl-veil.edge.talk {
 	left: -4px;
 	top: auto;
@@ -102,7 +98,6 @@
 	pointer-events: none;
 }
 
-/* type */
 .pl-title { font-family: var( --title ); font-weight: 400; line-height: 1; }
 .pl-xb {
 	background-image: linear-gradient( 180deg, var( --jingbai ) 0%, var( --gao ) 40%, #e4e3d8 66%, var( --yuebai ) 100% );
@@ -118,8 +113,6 @@
 .pl-num.big { font-family: 'Ponlai Brush Display', 'LXGW WenKai GB', serif; }
 .pl-zhu { color: var( --zhu ); }
 
-/* buttons: the icon is the button (no frame, no label); hover 精白 with a faint stroke rising beneath,
-   pressed sinks, disabled faint, selected one 金 stroke beneath, the others of a set 苍 */
 .pl-btn {
 	position: relative;
 	display: flex;
@@ -154,7 +147,7 @@
 .pl-btn:active:not( :disabled ):not( .locked ) { transform: translateY( 1px ); opacity: 0.75; }
 .pl-btn.on > .pl-under { opacity: 1; color: var( --jin ); transform: translate( -50%, 0 ); }
 .pl-btn:disabled, .pl-btn.locked { opacity: 0.28; cursor: default; }
-/* the keyboard's focus is no frame: the button turns 精白 and its stroke rises, as under the pointer */
+/* the keyboard's focus is no frame: the button lights as under the pointer */
 .pl-btn:focus { outline: none; }
 .pl-btn:focus-visible { color: var( --jingbai ); }
 .pl-btn:focus-visible > .pl-under { opacity: 0.6; transform: translate( -50%, 0 ); }
@@ -186,7 +179,7 @@
 
 .pl-record-btn { position: absolute; right: 34px; top: 26px; width: 48px; height: 48px; }
 
-/* the islanders' minds out of reach: two lines under the top row's middle (MindsDown.ts) */
+/* MindsDown.ts */
 .pl-minds-down { position: absolute; left: 50%; top: 104px; translate: -50% 0; text-align: center; white-space: nowrap; opacity: 0; transition: opacity 0.4s ease; pointer-events: none; }
 .pl-minds-down.shown { opacity: 1; }
 .pl-minds-down > .what { font-size: 22px; line-height: 32px; }
@@ -198,15 +191,15 @@
 .pl-person { position: absolute; left: 0; top: 0; will-change: transform; }
 .pl-person.hidden { display: none; }
 .pl-alerts { position: absolute; left: 0; bottom: 0; display: flex; transform: translateX( -50% ); color: var( --zhu ); }
-/* a building out of what it runs on (Outages.ts): news, in 缟 */
+/* Outages.ts */
 .pl-alerts.news { color: var( --gao ); }
-/* each icon its own thin dark edge, as the words have, so it reads on sand and on grass without a
-   pool behind the row (no colour: many lie over each other on a crowd, and at dusk a tint would show) */
+/* each icon has its own thin dark edge, so it reads on sand and on grass without a pool behind
+   the row (no colour: many lie over each other on a crowd, and at dusk a tint would show) */
 .pl-alerts .alert > svg.pl-sh { filter: drop-shadow( 0 0 0.6px rgba( 0, 0, 0, 0.85 ) ) drop-shadow( 0 0.5px 1.2px rgba( 0, 0, 0, 0.55 ) ); }
 .pl-alerts .alert { display: block; width: 0; margin: 0; height: var( --icon ); opacity: 0; transition: width 0.28s var( --ease ), margin 0.28s var( --ease ), opacity 0.28s ease; }
 .pl-alerts .alert.on { width: var( --icon ); margin: 0 calc( var( --gap ) / 2 ); opacity: 1; }
 .pl-alerts .alert > svg { display: block; width: var( --icon ); height: var( --icon ); }
-/* the player's marks over what they marked (Marks.ts): quiet, faded in and out */
+/* Marks.ts */
 .pl-marks { position: absolute; inset: 0; pointer-events: none; }
 .pl-outages { position: absolute; inset: 0; pointer-events: none; }
 .pl-outage { position: absolute; left: 0; top: 0; width: 0; height: 0; }
@@ -214,12 +207,12 @@
 .pl-marks .mark.on { opacity: 0.9; }
 .pl-marks .mark.lit { color: var( --jingbai ); opacity: 1; }
 .pl-marks .mark > svg { display: block; width: var( --icon ); height: var( --icon ); }
-/* what stands in the world (Space.ts): each placed by its own matrix3d from the interface's top left */
+/* Space.ts: each is placed by its own matrix3d from the interface's top left */
 .pl-space { position: absolute; inset: 0; pointer-events: none; }
 .pl-space .hidden { display: none; }
 .pl-talk { position: absolute; left: 0; top: 0; }
-/* a character in the world: drawn at 64 px (People.ts GLYPH) and laid down to its size on screen, its
-   mist in em so it keeps to the character's size */
+/* drawn at 64 px (People.ts GLYPH) and laid down to its size on screen; its mist is in em, so it
+   keeps to the character's size */
 .pl-glyph {
 	position: absolute;
 	left: 0;
@@ -232,16 +225,14 @@
 	white-space: pre;
 	transform-origin: 0 0;
 	color: var( --gao );
-	/* (from afar, `--far` toward 1, a wider dark under the small words: People.ts) */
+	/* from afar (`--far` toward 1), a wider dark under the small words */
 	text-shadow: 0 0.07em 0.2em rgba( 15, 30, 33, 0.9 ), 0 0 0.6em rgba( 15, 30, 33, calc( 0.45 + 0.25 * var( --far, 0 ) ) ), 0 0 1.2em rgba( 15, 30, 33, calc( 0.5 * var( --far, 0 ) ) );
 }
-/* a thought over a head (People.ts): a cooler white than words said */
 .pl-glyph.thought { color: var( --yuebai ); }
 
 /* ------------------------------------------------------------------ what is pointed at and selected */
 
-/* the soft dimming under words over the scene (Veil.ts): the scene blurred, its highlights held
-   down, cut by a smoothstep on every side. Nothing above it may have an opacity, a filter or a mask. */
+/* Nothing above a veil may have an opacity, a filter or a mask (Veil.ts). */
 .pl-veil {
 	--soft: transparent, rgba( 0, 0, 0, 0.104 ) calc( var( --edge ) * 0.2 ), rgba( 0, 0, 0, 0.352 ) calc( var( --edge ) * 0.4 ), rgba( 0, 0, 0, 0.648 ) calc( var( --edge ) * 0.6 ), rgba( 0, 0, 0, 0.896 ) calc( var( --edge ) * 0.8 ), #000 var( --edge ), #000 calc( 100% - var( --edge ) ), rgba( 0, 0, 0, 0.896 ) calc( 100% - var( --edge ) * 0.8 ), rgba( 0, 0, 0, 0.648 ) calc( 100% - var( --edge ) * 0.6 ), rgba( 0, 0, 0, 0.352 ) calc( 100% - var( --edge ) * 0.4 ), rgba( 0, 0, 0, 0.104 ) calc( 100% - var( --edge ) * 0.2 ), transparent;
 	position: absolute;
@@ -250,13 +241,13 @@
 	backdrop-filter: blur( 3px ) url( #pl-tone );
 	mask-image: linear-gradient( 90deg, var( --soft ) ), linear-gradient( 180deg, var( --soft ) );
 	mask-composite: intersect;
-	/* (a filtered backdrop's own edge pixels ignore the mask and show as a line on sand) */
+	/* a filtered backdrop's own edge pixels ignore the mask and show as a line on sand */
 	clip-path: inset( 2px );
 }
 .pl-veil.light { -webkit-backdrop-filter: blur( 3px ) url( #pl-tone ); backdrop-filter: blur( 3px ) url( #pl-tone ); }
 .pl-veil.deep { -webkit-backdrop-filter: blur( 7px ) url( #pl-tone-deep ) saturate( 0.6 ); backdrop-filter: blur( 7px ) url( #pl-tone-deep ) saturate( 0.6 ); }
 
-/* the card (Card.ts): every piece is placed by its own matrix and drawn at twice its size (Stand.ts) */
+/* Card.ts: every piece is placed by its own matrix and drawn at twice its size (Stand.ts) */
 .pl-cards, .pl-hint { position: absolute; inset: 0; }
 .pl-card { position: absolute; left: 0; top: 0; pointer-events: none; }
 .pl-card > .hit { position: absolute; left: 0; top: 0; height: 0; pointer-events: auto; }
@@ -281,7 +272,7 @@
 .pl-card > .name.small { font-size: 48px; line-height: 52px; }
 .pl-card > button.name { cursor: pointer; transition: color 0.2s ease; }
 .pl-card > button.name:hover, .pl-card > button.name:focus-visible { color: var( --jingbai ); text-shadow: 0 2px 6px rgba( 15, 30, 33, 0.75 ), 0 0 22px rgba( 214, 236, 240, 0.5 ); }
-/* (its words start on the text line: Card.ts TEXT, drawn at twice its size) */
+/* its words start on the text line (Card.ts TEXT, drawn at twice its size) */
 .pl-card > .plan { position: absolute; left: 0; top: 0; margin: 0; display: flex; gap: 12px; transform-origin: 0 0; pointer-events: auto; cursor: default; color: var( --gao ); font-size: 25px; line-height: 34px; letter-spacing: 0.04em; text-shadow: 0 2px 5px rgba( 15, 30, 33, 0.8 ); }
 .pl-card > .plan > .k { flex: none; font-size: 20px; letter-spacing: 0; color: var( --cang ); }
 .pl-card > .plan > .w { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; opacity: 0.86; }
@@ -291,7 +282,7 @@
 .pl-card > .token { display: flex; align-items: center; gap: 8px; }
 .pl-card > .token .count { font-size: 28px; text-shadow: 0 2px 5px rgba( 15, 30, 33, 0.8 ); }
 .pl-card svg { transition: color 0.3s ease; }
-/* an item: its picture over the mist, no frame; its count in the corner (ItemCell.ts) */
+/* ItemCell.ts */
 .pl-item > .thumb { pointer-events: none; filter: drop-shadow( 0 2px 3px rgba( 15, 30, 33, 0.8 ) ) drop-shadow( 0 0 6px rgba( 15, 30, 33, 0.45 ) ); transition: filter 0.2s ease, opacity 0.2s ease; }
 .pl-item > .count { text-shadow: 0 0 4px rgba( 15, 30, 33, 0.95 ), 0 1px 2px rgba( 15, 30, 33, 0.9 ); transition: color 0.2s ease; }
 .pl-item.short > .count { color: var( --zhu ); }
@@ -307,8 +298,8 @@
 .pl-card > .explained, .pl-card > .gauge:hover, .pl-card > .token:hover { color: var( --jingbai ); }
 .pl-card > .danger, .pl-card > .danger:hover { color: var( --zhu ); }
 .pl-card > .token .aside { margin-left: 6px; font-size: 24px; letter-spacing: 0.04em; color: var( --cang ); text-shadow: 0 2px 5px rgba( 15, 30, 33, 0.8 ); }
-/* an action: an icon and a word on the icons' line, apart from the counts above by air and a short
-   faint stroke beneath, which the pointer and the focus lengthen and light (ui.md, The information card) */
+/* apart from the counts above by air and a short faint stroke beneath, which the pointer and the
+   focus lengthen and light */
 .pl-card > .act, .pl-card > .note { position: absolute; left: 0; top: 0; margin: 0; border: 0; background: none; white-space: nowrap; transform-origin: 0 0; outline: none; }
 .pl-card > .act { display: flex; align-items: center; gap: 8px; padding: 4px 4px 10px; color: var( --gao ); font: inherit; font-size: 30px; line-height: 40px; letter-spacing: 0.08em; text-shadow: 0 2px 5px rgba( 15, 30, 33, 0.8 ); cursor: pointer; pointer-events: auto; transition: color 0.2s ease, opacity 0.2s ease; }
 .pl-card > .act > .pl-under { position: absolute; left: 50%; bottom: 0; width: 34%; height: 10px; opacity: 0.26; transform: translate( -50%, 0 ); transition: opacity 0.2s ease, width 0.25s var( --ease ); pointer-events: none; }
@@ -318,13 +309,13 @@
 .pl-card > .act:active { opacity: 0.75; }
 .pl-card > .note { padding: 4px 0 10px; font-size: 26px; line-height: 40px; letter-spacing: 0.06em; color: var( --cang ); text-shadow: 0 2px 5px rgba( 15, 30, 33, 0.8 ); pointer-events: none; }
 
-/* the words beside the pointer (Hint.ts) */
+/* Hint.ts */
 .pl-hint > .body { position: absolute; left: 0; top: 0; white-space: nowrap; }
 .pl-hint .name { font-size: 23px; line-height: 26px; text-shadow: var( --mist ); }
 .pl-hint .line { font-size: 13.5px; line-height: 19px; letter-spacing: 0.06em; text-shadow: var( --mist ); }
 .pl-hint .line:empty { display: none; }
 
-/* an explanation (Explain.ts) */
+/* Explain.ts */
 .pl-explains { position: absolute; left: 0; top: 0; z-index: 3; }
 .pl-explain > .body { position: absolute; width: max-content; padding: 0; pointer-events: auto; opacity: 0; translate: 0 5px; transition: opacity 0.16s ease, translate 0.2s var( --ease ); }
 .pl-explain > .pl-veil { translate: 0 0; transition: opacity 0.16s ease; }
@@ -338,8 +329,7 @@
 .pl-explain .term > svg { position: absolute; left: 0; bottom: -2px; width: 100%; height: 4px; opacity: 0.65; }
 .pl-explain .term.explained, .pl-explain .term:hover { color: var( --jingbai ); }
 
-/* 近事 (TalkLog.ts): today's words and plans in the bottom left corner, dense, opening upward under
-   the pointer into a list the wheel scrolls; each row's own tight shadow holds it on bright ground */
+/* 近事 (TalkLog.ts): each row's own tight shadow holds it on bright ground */
 .pl-talk-log { position: absolute; left: 34px; bottom: 26px; width: 440px; pointer-events: auto; }
 .pl-talk-log .title { display: none; align-items: baseline; gap: 0.6em; font-size: 13px; letter-spacing: 0.3em; color: var( --cang ); text-shadow: var( --mist ); }
 .pl-talk-log.folded .title { display: flex; }
@@ -373,11 +363,10 @@
 	translate: 0 4px;
 	transition: opacity 0.5s ease, translate 0.3s var( --ease ), color 0.2s ease;
 }
-/* (at rest, each row back a little dimmer) */
+/* at rest, each row back a little dimmer */
 .pl-talk-log .row.in { opacity: calc( 1 - var( --step ) * 0.12 ); translate: 0 0; }
 .pl-talk-log .row.gone { display: none; }
 .pl-talk-log .row > span { flex: none; }
-/* a speaker's later rows stand under the first's name, set in a little */
 .pl-talk-log .row.cont:not( .lead ) > .who { display: none; }
 .pl-talk-log .row.cont:not( .lead ) > .who + * { margin-left: 1.3em; }
 .pl-talk-log .row .t { display: none; font-size: 11px; color: var( --cang ); opacity: 0.7; }
@@ -388,7 +377,7 @@
 .pl-talk-log .row.player .w { color: var( --jingbai ); }
 .pl-talk-log .row:hover .who, .pl-talk-log .row:hover .w, .pl-talk-log .row:focus-visible .who, .pl-talk-log .row:focus-visible .w { color: var( --jingbai ); opacity: 1; }
 .pl-talk-log.open .row .t { display: inline; }
-/* (open, the pointer on a row shows its words whole) */
+/* the pointer on a row shows its words whole */
 .pl-talk-log.open .row:hover, .pl-talk-log.open .row:focus-visible { white-space: normal; }
 
 /* ------------------------------------------------------------------ the speak bar */
@@ -413,7 +402,7 @@
 .pl-speak .who { display: flex; justify-content: center; gap: 1.2em; }
 .pl-speak .who .asleep { color: var( --cang ); }
 .pl-speak .who .state { margin-left: 0.4em; font-size: 12px; letter-spacing: 0.1em; }
-/* the @ list (SpeakBar.ts): a few names over the field, the lit one bright; no frame */
+/* the @ list (SpeakBar.ts) */
 .pl-at { position: absolute; bottom: 72px; display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 2px; opacity: 0; pointer-events: none; transition: opacity 0.18s ease; }
 .pl-at.open { opacity: 1; pointer-events: auto; }
 .pl-at .name { margin: 0; padding: 0 2px; border: 0; background: none; color: var( --cang ); font: inherit; font-size: 16px; line-height: 24px; letter-spacing: 0.08em; text-shadow: var( --mist ); cursor: pointer; transition: color 0.15s ease; }
@@ -476,7 +465,7 @@
 .pl-caret.blink { animation: pl-blink 1.05s steps( 1, end ) infinite; }
 @keyframes pl-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0; } }
 
-/* characters in flight to a listener */
+/* WordFlight.ts */
 .pl-flights { position: absolute; inset: 0; pointer-events: none; }
 .pl-glyph.pl-fly {
 	color: var( --jingbai );
@@ -606,12 +595,12 @@
 .pl-record .entry .say.player { color: var( --jingbai ); }
 .pl-record .entry .deed { font-size: 15px; letter-spacing: 0.15em; opacity: 0.85; }
 .pl-record .entry.thought .say { color: var( --yuebai ); opacity: 0.8; font-size: 15px; }
-/* a row of a graded kind in its grade's colour (data/record.ts): a death in 缟 on ink */
+/* in its grade's colour (data/record.ts); a death in 缟 on ink */
 .pl-record .entry.danger .deed { color: var( --zhu ); opacity: 1; }
 .pl-record .entry.feat .deed { color: var( --jin ); opacity: 1; }
 .pl-record .entry.loss .deed { justify-self: start; padding: 0 0.6em; border-radius: 3px; color: var( --gao ); background: var( --mo ); box-shadow: 0 0 6px 2px var( --mo ); opacity: 1; }
 .pl-record .entry .times { margin-left: 0.6em; font-size: 13px; letter-spacing: 0; color: var( --cang ); }
-/* what the mind keeps (MindPages.ts): four words under the attributes, one part open in their place */
+/* MindPages.ts */
 .pl-record .person .mind { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 2px 0 0 74px; }
 .pl-record .person .mind .pl-btn { padding: 2px 0; font-size: 15px; letter-spacing: 0.12em; color: var( --cang ); transition: color 0.2s ease; }
 .pl-record .person .mind .pl-btn:hover, .pl-record .person .mind .pl-btn:focus-visible { color: var( --gao ); }
@@ -637,7 +626,7 @@
 .pl-record .rday .mark > span { font-size: 13px; letter-spacing: 0.1em; white-space: nowrap; text-shadow: var( --mist ); }
 .pl-record .rday .mark.danger { color: var( --zhu ); opacity: 1; }
 .pl-record .rday .mark.feat { color: var( --jin ); opacity: 1; }
-/* a death on the river: the mark on ink */
+/* a death's mark stands on ink */
 .pl-record .rday .mark.loss { left: 50%; right: auto; translate: -50% 0; padding: 0 10px; border-radius: 11px; color: var( --gao ); background: var( --mo ); box-shadow: 0 0 5px 1px var( --mo ), 0 0 0 1px rgba( 242, 236, 222, 0.16 ); opacity: 1; }
 .pl-record .rday .wx { position: absolute; left: 0; right: 0; top: 64px; height: 20px; display: flex; align-items: center; justify-content: center; gap: 5px; color: var( --cang ); font-size: 12px; }
 .pl-record .rday .drop { position: absolute; left: 50px; top: 122px; overflow: visible; }
@@ -649,9 +638,8 @@
 .pl-record .river .arrow.off { opacity: 0; pointer-events: none; }
 .pl-ui.recording .pl-hud, .pl-ui.recording .pl-people, .pl-ui.recording .pl-marks, .pl-ui.recording .pl-outages, .pl-ui.recording .pl-speak, .pl-ui.recording .pl-build, .pl-ui.recording .pl-flights, .pl-ui.recording .pl-cards, .pl-ui.recording .pl-hint, .pl-ui.recording .pl-lab { visibility: hidden; }
 
-/* the title screen and the menus over it (front/Front.ts): the interface sinks into the mist and
-   surfaces again (ui.md, Motion) */
+/* away while the title screen or a menu over it shows (front/Front.ts) */
 .pl-ui > * { transition: opacity 0.6s var( --ease ), filter 0.6s var( --ease ); }
 .pl-ui.away > * { opacity: 0; filter: blur( 6px ); pointer-events: none !important; }
-/* (its veils fade alone) */
+/* the edges' veils fade alone, never with their parent */
 .pl-ui > .pl-edges { opacity: 1; filter: none; }

@@ -1,10 +1,8 @@
 /* The front end's styles: the loading screen, the title, the create page, the pause menu and the settings.
-   In the 蜃光 style (docs/design/ui.md): no frames, brush strokes, 缟 text over a 黛 mist, one 金
-   stroke under the chosen choice. Laid out on the interface's 1600 x 900 frame, scaled by --k. */
 
-/* the loading screen: plain dark before the title, or a world's face (.world): the island's map in
-   the middle with the title's mark upright beside it, the world's seed and size, the stroke and the
-   step's line */
+   Laid out on the interface's 1600 x 900 frame, scaled by --k; the style is docs/design/ui.md's. */
+
+/* the loading screen */
 .pl-loading { display: grid; place-items: center; }
 .pl-loading .pl-load-status { position: absolute; left: 0; right: 0; bottom: 18%; text-align: center; color: var( --gao ); font: 18px/1.4 'LXGW WenKai GB', serif; }
 .pl-loading .pl-load-status { display: none; }
@@ -14,8 +12,7 @@
 /* the map's box, the map's largest size (Loading.ts MAP_BOX) whatever the map's own, so nothing
    moves while the map is unknown or fills in */
 .pl-load-head { position: relative; display: grid; place-items: center; width: calc( 430px * var( --k, 1 ) ); height: calc( 430px * var( --k, 1 ) ); margin: calc( 8px * var( --k, 1 ) ) 0 calc( 26px * var( --k, 1 ) ); }
-/* the title's mark (.pl-title .pl-xb, front/Front.ts), smaller: its gradient with the hairline 黛
-   shadow only, upright at the map box's top left */
+/* the title's mark, smaller: the hairline 黛 shadow only */
 .pl-loading .pl-load-name { position: absolute; right: calc( 100% + 4px * var( --k, 1 ) ); top: calc( 8px * var( --k, 1 ) ); writing-mode: vertical-rl; white-space: nowrap; font-size: calc( 72px * var( --k, 1 ) ); letter-spacing: 0.18em; filter: drop-shadow( 0 1px 1px rgba( 15, 30, 33, 0.9 ) ); }
 /* the map: no frame, its edge dissolving into the screen's sea; its texels blended, as a wash */
 .pl-load-map { width: calc( var( --w, 0px ) * var( --k, 1 ) ); height: calc( var( --h, 0px ) * var( --k, 1 ) ); image-rendering: auto; -webkit-mask-image: radial-gradient( closest-side, #000 82%, transparent 100% ); mask-image: radial-gradient( closest-side, #000 82%, transparent 100% ); filter: drop-shadow( 0 0 calc( 14px * var( --k, 1 ) ) rgba( 90, 164, 174, 0.12 ) ); }
@@ -31,7 +28,7 @@
 .pl-load-step { font-variant-numeric: tabular-nums; }
 .pl-load-percent { min-width: 3.2em; text-align: right; color: var( --gao ); letter-spacing: 0.02em; }
 .pl-loading.failed .pl-load-step { color: var( --zhu ); }
-/* a debug page's copy of the screen over the running page (Loading.ts `replay`) */
+/* a debug page's copy of the screen (Loading.ts `replay`) */
 .pl-load-replay { position: fixed; inset: 0; z-index: 10; background: radial-gradient( ellipse at center, #17343b 0%, #0b1a1f 70% ); color: #cfe3e6; }
 
 /* the front end's root: above the game's interface, which hides under it; the interface's type and
@@ -50,27 +47,24 @@
 .pl-front .pl-btn.text > .pl-face { text-shadow: var( --mist ); }
 .pl-front .pl-btn.text > .pl-under { width: calc( 100% + 0.4em ); max-width: 120px; bottom: 0; height: 7px; }
 
-/* the title: the name in calligraphy, upright, at the left third, its choices beside it */
+/* the title */
 .pl-title-screen::before, .pl-pause::before { content: ''; position: absolute; inset: 0; background: radial-gradient( ellipse 46% 70% at 26% 50%, rgba( 15, 30, 33, 0.55 ), rgba( 15, 30, 33, 0 ) 72% ); pointer-events: none; }
 .pl-title-name { position: absolute; left: 300px; top: 150px; writing-mode: vertical-rl; font-size: 168px; letter-spacing: 0.18em; }
 .pl-title-menu { position: absolute; left: 520px; top: 420px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; font-size: 30px; }
 
-/* a save the title cannot read: one line under its choices */
 .pl-title-note { position: absolute; left: 524px; top: 612px; max-width: 620px; text-wrap: balance; color: var( --zhu ); font-size: 18px; line-height: 1.5; letter-spacing: 0.12em; text-shadow: var( --mist ); }
 
-/* the pause menu: the world dimmed behind */
+/* the pause menu */
 .pl-pause { background: rgba( 15, 30, 33, 0.42 ); }
 .pl-pause-name { position: absolute; left: 160px; top: 260px; font-size: 64px; letter-spacing: 0.2em; }
 .pl-pause-menu { position: absolute; left: 164px; top: 380px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; font-size: 28px; }
-/* the world under the pause menu: its seed, to copy, and its size */
 .pl-pause-world { position: absolute; left: 166px; top: 600px; max-width: calc( 100% - 230px ); display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 18px; font-size: 20px; text-shadow: var( --mist ); }
 .pl-pause-world .pl-label { font-size: 16px; }
 .pl-pause-seed { min-width: 0; color: var( --gao ); white-space: normal; user-select: text; overflow-wrap: anywhere; }
 .pl-pause-size { color: var( --cang ); }
 .pl-pause-world .pl-btn.text { font-size: 17px; letter-spacing: 0.16em; margin-left: 8px; }
 
-/* the settings: a mist over the left, clear toward the right, where the island shows what a change
-   does; the rows in one column (docs/design/ui.md, Settings) */
+/* the settings: the mist clears toward the right, where the island shows what a change does */
 .pl-settings { background: linear-gradient( 90deg, rgba( 5, 15, 18, 0.88 ) 0, rgba( 5, 15, 18, 0.85 ) 720px, rgba( 5, 15, 18, 0.72 ) 980px, rgba( 5, 15, 18, 0.4 ) 1220px, rgba( 5, 15, 18, 0.14 ) 1460px, rgba( 5, 15, 18, 0 ) 1700px ); }
 .pl-settings-main { position: absolute; inset: 0; }
 .pl-settings [hidden] { display: none; }
@@ -140,7 +134,7 @@
 .pl-settings-foot { position: absolute; left: 110px; bottom: 36px; width: 1000px; display: flex; justify-content: flex-end; align-items: center; gap: 44px; font-size: 22px; }
 .pl-settings-foot .pl-btn.text { letter-spacing: 0.12em; white-space: nowrap; }
 
-/* the create page: the settings' form, with two rows under its heading and the foot beneath them */
+/* the create page: the settings' form; --rows is the number of its rows (CreatePage.ts) */
 .pl-create .pl-create-head { top: 150px; width: min( 760px, calc( 100% - 150px ) ); }
 .pl-create .pl-create-rule { width: 100%; }
 .pl-create-list { position: absolute; left: 88px; top: 262px; width: min( 782px, calc( 100% - 128px ) ); display: flex; flex-direction: column; gap: 8px; }
@@ -158,15 +152,14 @@
 .pl-create-field:focus-within .pl-set-name { color: var( --jingbai ); }
 .pl-create-field:focus-within .pl-seed-line { color: var( --jin ); opacity: 1; }
 
-/* a question over the settings: words on a pool of mist */
+/* a question */
 .pl-confirm { position: absolute; inset: 0; display: none; place-items: center; background: radial-gradient( ellipse 62% 56% at 50% 50%, rgba( 5, 15, 18, 0.94 ), rgba( 5, 15, 18, 0.86 ) 46%, rgba( 5, 15, 18, 0.5 ) 100% ); pointer-events: auto; }
 .pl-confirm.shown { display: grid; }
 .pl-confirm-box { display: flex; flex-direction: column; align-items: center; gap: 40px; max-width: 860px; }
 .pl-confirm-words { font-size: 27px; line-height: 1.7; letter-spacing: 0.08em; text-align: center; white-space: pre-line; text-shadow: var( --mist ); }
 .pl-confirm-row { display: flex; gap: 72px; font-size: 24px; }
 
-/* the brightness calibration: the render pipeline's pattern over the whole screen, the menu hidden,
-   the line, the slider and the answers at its foot */
+/* the brightness calibration, over the render pipeline's pattern */
 .pl-settings.calibrating { background: none; }
 .pl-settings.calibrating .pl-settings-main { visibility: hidden; }
 .pl-calibrate { position: absolute; inset: 0; display: none; pointer-events: auto; }
@@ -175,7 +168,7 @@
 .pl-calibrate-words { font-size: 25px; line-height: 1.6; letter-spacing: 0.08em; text-align: center; text-shadow: var( --mist ); }
 .pl-calibrate-row { width: 660px; }
 
-/* the performance readout: bottom left in play, bottom right on the screens, whose words are at the left */
+/* the performance readout: at the right on the screens, whose words are at the left */
 .pl-stats { position: fixed; left: calc( 18px * var( --k, 1 ) ); bottom: calc( 14px * var( --k, 1 ) ); z-index: 9; color: var( --gao ); font: calc( 16px * var( --k, 1 ) )/1.35 'Ponlai Brush', 'LXGW WenKai GB', serif; text-shadow: 0 1px 2px rgba( 15, 30, 33, 0.95 ), 0 0 6px rgba( 15, 30, 33, 0.6 ); pointer-events: none; }
 .pl-stats.right { left: auto; right: calc( 18px * var( --k, 1 ) ); text-align: right; }
 .pl-stats[hidden] { display: none; }

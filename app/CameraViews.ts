@@ -1,10 +1,7 @@
 // The app's camera views: the island view, the review views, the free flight and the orbit.
 //
-// The app's camera views: the island view the land is framed in (placed from the query's dist /
-// polar / az, or the land's own framing), the review views (horizon, sky), the free flight, the
-// widening of the field of view near the ground and the orbit's limits. The island's stages call
-// the island view's framing (`IslandFraming`, on the app's parts as `framing`), which the entry
-// hands them, since the view is framed on the land they load.
+// The entry hands the island view's framing to the island's stages, since the view is framed on the
+// land they load.
 import { renderEvent, type RenderParts } from '../packages/render/index.ts';
 import { settings as params, type PageSettingsQuery } from './AppSettings.ts';
 import * as THREE from 'three/webgpu';
@@ -13,14 +10,12 @@ import type { PageParts } from './Page.ts';
 
 export type CameraView = 'island' | 'horizon' | 'sky';
 
-/** The camera mode a query names: `camera=free` flies free, anything else orbits the island. */
 export function cameraMode( options: PageSettingsQuery ): 'free' | 'orbit' {
 
 	return options.get( 'camera' ) === 'free' ? 'free' : 'orbit';
 
 }
 
-/** The camera's views and modes, and the framing the island's stages frame the land by. */
 export function createCameraViews( render: RenderParts, island: IslandParts, page: PageParts ) {
 
 	const { renderer, camera, sky } = render;
@@ -40,15 +35,11 @@ export function createCameraViews( render: RenderParts, island: IslandParts, pag
 	controls.onHome = () => setCameraView( 'island' );
 	const viewDirection = new THREE.Vector3();
 
-	// The island view on this land at the `polar` and `az` options (degrees): the camera that just
-	// frames the land and its ring of shallows from every heading (IslandFraming.ts), at the
-	// camera's aspect, brought in to the view's start (`startDistance`); the hand's farthest zoom
-	// frames the land alone from every heading (`farthestDistance`). With a `dist` option (m), the camera on its sphere about the default pivot at that distance instead
-	// (the farthest zoom then at least as far). Then a settle within the orbit's limits. The limits
-	// come from the land's own framing each time, so they never only grow. At rest the pose depends
-	// only on the pivot, the position and the limits, so a scene jump (`establishScene`) reproduces
-	// it on a camera and controls of its own with the app's limits, and its pose is bit-identical to
-	// the load's.
+	// The island view on this land at the `polar` and `az` options (degrees), or with a `dist`
+	// option (m) on its sphere about the default pivot at that distance. The limits come from the
+	// land's own framing each time, so they never only grow. At rest the pose depends only on the
+	// pivot, the position and the limits, so a scene jump (`establishScene`) reproduces it on a
+	// camera and controls of its own, bit-identical to the load's.
 	function placeOrbit( on: THREE.PerspectiveCamera, orbit: IslandCameraControls, options: PageSettingsQuery, turn = 0, zoom = 0 ): void {
 
 		const polar = THREE.MathUtils.degToRad( Number( options.get( 'polar' ) ?? 45 ) ), azimuth = THREE.MathUtils.degToRad( Number( options.get( 'az' ) ?? 180 ) ) + turn;
@@ -75,8 +66,8 @@ export function createCameraViews( render: RenderParts, island: IslandParts, pag
 
 	}
 
-	// The island view's nearest zoom: ISLAND_NEAREST, or its pose's own distance where a `dist`
-	// option placed it nearer (the tools' close views).
+	// ISLAND_NEAREST, or the pose's own distance where a `dist` option placed it nearer (the tools'
+	// close views).
 	function islandNearest(): number {
 
 		return Math.min( ISLAND_NEAREST, initialCameraPosition.distanceTo( initialCameraTarget ) );
@@ -93,11 +84,9 @@ export function createCameraViews( render: RenderParts, island: IslandParts, pag
 
 	}
 
-	// The island view's pose (the R key, `setCameraView( 'island' )`) at the dist / polar / az of
-	// `options`, the heading turned by `turn` (rad) at `zoom`, placed as the load places it on a camera and
-	// controls of its own with the app's limits, the camera left where it is: a scene jump's
-	// (`establishScene`), and again for the same options and turn when the window's shape changes, so
-	// the view frames the land shown, and at every step of a turn.
+	// The island view's pose at the options of `options`, the heading turned by `turn` (rad) at
+	// `zoom`, placed on a camera and controls of its own as the load places it; the camera is left
+	// where it is.
 	function poseIslandView( options: PageSettingsQuery, turn = 0, zoom = 0 ): void {
 
 		viewOptions = options;
@@ -126,7 +115,6 @@ export function createCameraViews( render: RenderParts, island: IslandParts, pag
 
 	}
 
-	// Takes the camera to the island view's pose, at once.
 	function followFraming(): void {
 
 		camera.position.copy( initialCameraPosition );
@@ -138,7 +126,7 @@ export function createCameraViews( render: RenderParts, island: IslandParts, pag
 
 	function settleOrbit(): void {
 
-		// Drain residual orbit damping before changing ownership or jumping to a preset.
+		// Residual orbit damping is drained before changing ownership or jumping to a preset.
 		controls.settle();
 
 	}
@@ -152,9 +140,7 @@ export function createCameraViews( render: RenderParts, island: IslandParts, pag
 		controls.maxPolarAngle = sky ? Math.PI : orbitMaxPolar;
 		controls.minDistance = sky ? 0.01 : reviewView.camera === 'island' ? islandNearest() : orbitMinDistance;
 		controls.enableZoom = controls.enablePan = ! sky;
-		// the island view keeps its pose's pitch (IslandCameraControls.ts `enableTilt`)
 		controls.enableTilt = reviewView.camera !== 'island';
-		// the island view's zoom out goes back to its pivot (IslandCameraControls.ts `home`)
 		controls.home = reviewView.camera === 'island' ? initialCameraTarget : null;
 
 	}
@@ -203,7 +189,6 @@ export function createCameraViews( render: RenderParts, island: IslandParts, pag
 
 		} else {
 
-			// (back to the query's heading, at the farthest zoom)
 			if ( island.islandTurned !== 0 || island.islandZoom !== 0 ) poseIslandView( viewOptions );
 			controls.target.copy( initialCameraTarget );
 			camera.position.copy( initialCameraPosition );

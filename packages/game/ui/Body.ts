@@ -8,16 +8,9 @@ import { mix, type Palette, type PaletteColour } from './Palette.ts';
 
 // What the interface reads of an islander's body: its bars' colours, and what is wrong with it now.
 //
-// What the interface reads of an islander's body (docs/design/ui.md, Alerts): the card's bars and
-// the icons over the head both take it from here, so one danger line decides what shows in
-// danger's 朱 everywhere, and the line is the rules' own (a need's critical line, the
-// cold, hot and ill states of sim/content/condition.ts). `troubles` are in a fixed order, the same
-// for everyone, so an icon keeps its place over every head.
-//
-// The body's temperature is no need that runs low but a quantity with two ends: `lean` says how far
-// it leans to the cold or the hot side of normal.
+// The card's bars and the icons over the head both take it from here, so one danger line decides
+// what shows in danger's 朱 everywhere, and the line is the rules' own.
 
-/** a health at or below this is near death */
 const DYING = 20;
 
 /** a need's id, or cold, hot, ill, dying */
@@ -28,7 +21,8 @@ export const troubleIcon = ( trouble: Trouble ): string | null => ICONS[ trouble
 
 export const isIll = ( v: Readonly<Villager> ): boolean => v.health < ILL_BELOW;
 
-/** What is wrong with a body now, in the fixed order. One near death is told so instead of ill. */
+/** In a fixed order, the same for everyone, so an icon keeps its place over every head. One near
+ * death is told so instead of ill. */
 export function troubles( v: Readonly<Villager> ): Trouble[] {
 
 	const out: Trouble[] = [];
@@ -41,12 +35,11 @@ export function troubles( v: Readonly<Villager> ): Trouble[] {
 
 }
 
-// how far above its danger line a bar begins to turn
 const TURNING = LOW_NEED - CRITICAL_NEED;
-/** A bar's colour: its own, turning to danger's over the last stretch above its danger line. */
+/** The bar turns to danger's colour over the last stretch above its danger line. */
 const turning = ( palette: Palette, own: PaletteColour, value: number, line: number ): string => mix( palette[ own ], palette.zhu, ( line + TURNING - value ) / TURNING );
 
-/** How far a body's temperature leans to the cold (below 0) or the hot side of normal, -1..1: half way at the danger lines. */
+/** -1 (cold) to 1 (hot), 0 at normal, half way at the danger lines. */
 export function lean( temperature: number ): number {
 
 	const off = temperature - NORMAL_BODY;
@@ -54,7 +47,7 @@ export function lean( temperature: number ): number {
 
 }
 
-/** The colours of the bar the body's temperature is read on, from cold to hot. */
+/** From cold to hot. */
 export const temperatureScale = ( palette: Palette ): readonly string[] => [ palette.qinglan, palette.gao, palette.xinghuang, palette.dan ];
 
 export const needColour = ( palette: Palette, need: string, value: number ): string => turning( palette, needLook( need ).colour, value, CRITICAL_NEED );

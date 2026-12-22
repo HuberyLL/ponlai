@@ -1,29 +1,14 @@
 // The motion preview: one islander playing its clips on plain lit ground, for reading them up close.
 //
-// The motion preview, which motions.html loads behind its entry (MotionsBoot.ts): one of the game's
-// islanders (a man of 30 in the first of the game's looks, characters/looks.ts `bareLook`, in the
-// look's own build) on level grey ground under an open sky, playing one of its clips or a sequence
-// the game joins (MotionPlayer.ts), with an orbiting camera, a panel to play, pause and step it, and
-// marks on its timeline where a motion check flagged it (MotionPanel.ts). It is assembled as the test
-// scenes are (app/scenes/ScenePage.ts: the render pipeline's assembly on its neutral inputs) with
-// the island's figure and the game's view in it, so it lives in the app layer, the one place that
-// builds across the packages (ARCHITECTURE.md, rule 12).
-// - The address chooses what it shows (docs/reference/url-options.md, The motion preview): `motion`
-//   (a clip or a sequence), `motionView` (the side the camera stands on), `joints` and
-//   `motionReport`; the time is the scene's (`t`), so `?paused&motion=Sit&t=4.2` is a still of
-//   Sit at 4.2 s in the test mode, and a scene jump to another `t` or motion draws what a fresh
-//   load of it draws (the tools capture any frame: tools/island/motion-sheet.mjs).
-// - While the scene clock runs, the motion plays on by the scene's step times the panel's speed,
-//   in a loop; a pause, a step or a seek sets its time. A change of pose that playing does not make
-//   is a scene event (`motion seek`), so a paused page settles again on the new frame.
-// - The ground is drawn with a grid (lines every 10 cm, stronger every metre, the axes through the
-//   islander's start tinted), so a foot that slides or a body that drifts shows against it. The
-//   camera frames the box of every joint over the whole motion (`frame`), so the whole figure
-//   stays in view as large as it can be; in the sequences in which the islander walks off it
-//   follows the islander, the box taken about its root.
-// - It keeps the island page's contract with the tools: `window.__PONLAI__` (with `motionPage`,
-//   its own handles) and `window.__THREE_GAME_DIAGNOSTICS__` with its `settled` signal, on the dev
-//   server or with `?debug`.
+// It lives in the app layer because only the app builds across the packages (ARCHITECTURE.md, rule
+// 12). The address chooses what it shows (docs/reference/url-options.md, The motion preview); `t`
+// is the motion's time, so `?paused&motion=Sit&t=4.2` is a still of Sit at 4.2 s, and a scene jump
+// draws what a fresh load of it draws (tools/island/motion-sheet.mjs captures any frame).
+//
+// A change of pose that playing does not make is a scene event (`motion seek`), so a paused page
+// settles again on the new frame. The page keeps the island page's contract with the tools:
+// `window.__PONLAI__` (with `motionPage`) and `window.__THREE_GAME_DIAGNOSTICS__`, on the dev
+// server or with `?debug`.
 import * as THREE from 'three/webgpu';
 import { abs, float, fract, fwidth, max, min, mix, positionWorld, smoothstep, vec3 } from 'three/tsl';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -38,7 +23,6 @@ import { MotionPanel, VIEWS, type MotionState, type MotionView } from './MotionP
 
 /** the ground's height over the sea (m) and its albedo (linear) */
 const GROUND = 2, GREY = 0.2;
-/** the camera's vertical field of view (degrees) */
 const FOV = 30;
 /** how far the camera's frame reaches beyond the joints (m): the top of the head, the feet's soles */
 const MARGIN = 0.16;
@@ -55,15 +39,14 @@ const SIDES: Record<MotionView, THREE.Vector3> = {
 };
 
 const motionEvent = declareSceneEvents( {
-	// the pose set to another time or motion, not by playing: a jump of the scene
 	'motion seek': true,
 } );
 
 const motionOf = ( name: string | null ): Motion => ( MOTIONS as readonly string[] ).includes( name ?? '' ) ? name as Motion : 'Idle';
 const viewOf = ( name: string | null ): MotionView => ( VIEWS as readonly string[] ).includes( name ?? '' ) ? name as MotionView : 'three-quarter';
 
-/** The ground's grid on a lit grey surface: thin lines every 10 cm (faded out where they would
- * crowd), strong ones every metre, the x axis reddish and the z axis bluish. */
+/** Thin lines every 10 cm (faded out where they would crowd), strong ones every metre, the x axis
+ * reddish and the z axis bluish, so a foot that slides or a body that drifts shows against it. */
 function gridGround(): THREE.MeshStandardNodeMaterial {
 
 	const material = surface( 'motion ground', [ GREY, GREY, GREY ] );
@@ -89,7 +72,6 @@ function gridGround(): THREE.MeshStandardNodeMaterial {
 
 }
 
-/** The joints of a figure's skeleton as dots, and its bones as sticks, drawn over the figure. */
 class Joints {
 
 	readonly group = new THREE.Group();
@@ -139,7 +121,6 @@ class Joints {
 
 	}
 
-	/** Put the dots and sticks where the bones are now (world). */
 	update(): void {
 
 		const a = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3( 0, 1, 0 );
@@ -161,11 +142,10 @@ class Joints {
 
 }
 
-/** Builds the preview and starts its frame loop, drawn with `look`. */
 export async function startMotionPage( look: Look ): Promise<void> {
 
 	const host = browserHost( { canvasHost: document.getElementById( 'app' )!, loading: document.getElementById( 'loading' ) } );
-	// the game's view, loaded with the game's code (its lazy entry point)
+	// the game's code is a lazy entry point
 	const game = await import( '../../packages/game/index.ts' );
 
 	const state: MotionState = {
@@ -193,17 +173,17 @@ export async function startMotionPage( look: Look ): Promise<void> {
 	const followed = new THREE.Vector3();
 	let reportPending = false;
 	let camera!: THREE.PerspectiveCamera;
-	// the scene clock (s), and where it stood at the last frame
+	// the scene clock (s) at the last frame
 	let sceneTime = () => 0;
 	let clockAt = 0;
 	let scene!: THREE.Scene;
 
-	// The camera at the motion's side, the orbit's target at the middle of the motion's box.
+	// The orbit's target: the middle of the motion's box.
 	const target = new THREE.Vector3();
 	function frame(): void {
 
-		// the box of every joint over the whole motion (relative to the islander's root where the
-		// camera follows it), a head's height and a hand's breadth beyond them
+		// the box of every joint over the whole motion, relative to the islander's root where the
+		// camera follows it
 		state.follow = player.moves;
 		const box = new THREE.Box3(), at = new THREE.Vector3(), root = new THREE.Vector3();
 		const bones: THREE.Object3D[] = [];
@@ -290,7 +270,7 @@ export async function startMotionPage( look: Look ): Promise<void> {
 		ambient: () => ( { ambientData: neutralLattice( { ground: GROUND, albedo: [ GREY, GREY, GREY ] } ), world: { group: stage } } ),
 		async afterAmbient( { render, shared } ) {
 
-			// the first of the game's looks, a man of 30, in the look's build (as the game's islanders load: app/main.ts)
+			// (as the game's islanders load: app/main.ts)
 			const dress = bareLook( 0 );
 			const figure = await loadVillager( dress.base, dress.parts, PROPORTIONS[ dress.build ?? 'real' ], { sex: 'male', age: 30 } );
 			const root = new THREE.Group();
@@ -304,7 +284,6 @@ export async function startMotionPage( look: Look ): Promise<void> {
 			clockAt = render.simTime;
 			player.show( state.time );
 			if ( state.joints ) showJoints( true );
-			// no plant kinds; the registry closes on none
 			const vegetation = new Vegetation( ( sites, kindName ) => defaultPlant( shared, sites, kindName ) );
 			placeVegetation( render, vegetation, { ground: [ ground ] } );
 			// (the islander casts into the map of what moves only; the sun's map is given a box to fit)
@@ -372,7 +351,6 @@ export async function startMotionPage( look: Look ): Promise<void> {
 						shown = key;
 						if ( state.follow ) {
 
-							// the camera keeps its offset from the walker
 							const now = followPoint( new THREE.Vector3() ), by = now.clone().sub( followed );
 							camera.position.add( by );
 							controls.target.add( by );
@@ -419,7 +397,6 @@ export async function startMotionPage( look: Look ): Promise<void> {
 				motionPage: {
 					get motions() { return player.motions; },
 					get state() { return { ...state, length: player.length, frame: frameOf( state.time ), shares: player.shares() }; },
-					/** shows a motion at a time (s), paused there */
 					show( motion: Motion, time: number ) {
 
 						state.playing = false;

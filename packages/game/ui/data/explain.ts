@@ -16,23 +16,18 @@ import { itemName } from './words.ts';
 
 // What the interface explains of a reading: what the card does not show of it.
 //
-// What the interface explains of a reading under the pointer (docs/design/ui.md, Explanations): a
-// name, then only what the player cannot see on the card or take for granted: how long it will last
-// (never a rate), what it does to an islander, a number the card does not show; where there is
-// nothing of the kind to say, the name alone. A bar's explanation has its exact value beside the
-// name; what shows its number already does not repeat it. The words are the catalogue's
-// (i18n `explain`); a term written there as [words](key) has an explanation of its own
-// (`explain.term`), which Explain.ts opens from it.
+// It says how long a thing will last (never a rate), what it does to an islander, a number the card
+// does not show; where there is nothing of the kind to say, the name alone. A term written in the
+// catalogue as [words](key) has an explanation of its own (`explain.term`).
 //
-// Rules: what it says is the rules' own, read from them (the lines from their constants, what harms
-// from the states that do), and it says nothing of what the rules do not do yet.
+// What it says is the rules' own, read from them, and it says nothing of what the rules do not do
+// yet.
 
 export interface Explanation { name: string; value?: string; lines: string[] }
 
 const say = ( key: string, values?: globalThis.Record<string, unknown> ) => lookup( `explain.${ key }`, '', values );
 const lines = ( ...all: string[] ) => all.filter( Boolean );
 
-/** A length of time in words: under 10 minutes, about 40 minutes, about 5 hours, about 2 days. */
 export function span( hours: number ): string {
 
 	if ( hours < 1 / 6 ) return t( 'card.span.moments' );
@@ -58,7 +53,6 @@ export function explainNeed( shared: UiShared, v: Villager, need: string ): Expl
 
 }
 
-/** Health: what harms it now, or that it recovers. */
 export function explainHealth( v: Villager ): Explanation {
 
 	const harms = statesOf( v ).filter( ( s ) => s.harm?.while( v ) ).map( ( s ) => say( `cause.${ s.harm!.cause }` ) );
@@ -82,7 +76,7 @@ export function explainTemperature( v: Villager ): Explanation {
 
 }
 
-/** What the load an islander carries does to them: nothing while it is light. */
+/** Nothing while the load is light. */
 export function loadLines( shared: UiShared, v: Villager ): string[] {
 
 	const share = weightOf( v.bag ) / Math.max( shared.game.sim.loadLimit( v ), 1 );
@@ -106,7 +100,6 @@ export function explainAge(): Explanation {
 
 }
 
-/** A store's room left. */
 export function explainRoom( store: Holder ): Explanation {
 
 	const left = Math.max( Math.floor( store.capacity - weightOf( store.items ) ), 0 );
@@ -114,8 +107,7 @@ export function explainRoom( store: Holder ): Explanation {
 
 }
 
-/** What a building holds of the supply it runs on: how long it lasts (the words by
- * supply: i18n `supply.<id>`). */
+/** The words are by supply (i18n `supply.<id>`). */
 export function explainSupply( b: BuildingState ): Explanation {
 
 	const runs = buildingKind( b.kind )?.runs, stored = storedOf( b );
@@ -125,7 +117,6 @@ export function explainSupply( b: BuildingState ): Explanation {
 
 }
 
-/** One kind of the work on a building under way: how far it has come and how much of it is left. */
 export function explainWork( b: BuildingState, of: keyof Workload ): Explanation {
 
 	const left = workLeft( b )[ of ], done = partsOf( b ).find( ( part ) => part.of === of )?.done ?? 1;
@@ -139,9 +130,8 @@ export function explainTerm( term: string ): Explanation {
 
 }
 
-/** An item, after what holds it says of it (`about`: docs/design/ui.md, Items): what it is good
- * for (the needs eating it answers; how long a piece keeps a building that runs on what it gives
- * going) and what it weighs, `n` of them. The count shows on its cell, so it is not said again. */
+/** What it is good for and what it weighs, `n` of them, after what holds it says of it (`about`).
+ * The count shows on its cell, so it is not said again. */
 export function explainItem( shared: UiShared, item: string, n: number, about: readonly string[] = [] ): Explanation {
 
 	const def = itemKind( item ), uses: string[] = [];

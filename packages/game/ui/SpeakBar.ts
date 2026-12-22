@@ -12,43 +12,19 @@ import { along, ease, swing as swingAt, type FlightPoint } from './WordFlight.ts
 
 // 说话, the speak bar: the player talks to the islanders in words, across the island.
 //
-// 说话, the speak bar (docs/design/ui.md, 说话): the player talks to the islanders in words, heard
-// wherever they are. At rest it is 说话 between two brush strokes fading outwards at the bottom
-// centre; it unfolds from the middle as characters are typed, holds about 27 characters (MAX_W) and
-// then scrolls left, fading out at its left edge. The caret is one brush stroke. The listeners'
-// names stand above it side by side (UiShared `listeners`: a click on an islander, Shift and a
-// click for more: Focus.ts), one asleep dim with a word saying so; to everyone, nothing does. An @
-// typed in the field opens a short list of names over it, narrowed by what follows it; picking one
-// (a click, or the arrows and Enter) adds them to the listeners and takes the @ and its letters out.
-//
-// Enter sends (Game.speak: the words go into the record and to their listeners) and the bar stays
-// open; the line flies off a character at a time and each that leaves makes room for the next:
-// - to one islander, from the first character on, one leaves about every 0.08 s (a little longer
-//   after punctuation and between words, each gap and curve a little different, from a fixed hash
-//   of the line and the character) and travels about 1.3 s along an arc on the listener's left into
-//   their head, shrinking and fading; the end follows the head every frame, so the words turn when
-//   the islander walks; a character sinks into the head and is gone (the words reach the mind
-//   through Game.speak, not through the flight);
-// - the words leave the screen for the world (docs/design/ui.md, Screen and world): a character lifts off
-//   the glass toward the player, its top tipping out, then dives into the scene to the head
-//   (Space.ts: from a few metres before the camera to the head's depth), turning in the air as a
-//   leaf does; the arc and the sizes on screen are the flight's, its depth and its turns the world's;
-// - to several, or to everyone, the line is cut into runs, left to right across the listeners in
-//   view, and the runs fly at once; with fewer characters than listeners, the outer listeners take
-//   them.
-// A line sent while one is still leaving queues behind it; with nobody on screen to hear, the
-// characters rise a little and fade where they stand.
+// A sent line flies off a character at a time to its listeners' heads: the words leave the screen
+// for the world, lifting off the glass toward the player and then diving into the scene (Space.ts).
+// The end follows the head every frame, so the words turn when the islander walks. The words reach
+// the mind through Game.speak, not through the flight. A line sent while one is still leaving
+// queues behind it.
 //
 // While the player writes, the bar tells the game (Game.typing), so words sent just before wait for
-// the rest: every change of the field's text while it holds some says the player is writing, and
-// an empty field, a line sent, the field left and the page hidden say they stopped (the rules take
-// them to have stopped a while after the last word of it in any case: sim/chat.ts TYPING_HOLD).
+// the rest; the rules take the player to have stopped a while after the last word in any case
+// (sim/chat.ts TYPING_HOLD).
 //
-// Rules: Enter while an input method is composing belongs to the input method. The bar's keys come
-// after the build bar's (GameUi routes them); while the build bar is open the bar steps aside and
-// keeps an unsent line in its field. The flights run on real time.
+// Enter while an input method is composing belongs to the input method. The bar's keys come after
+// the build bar's (GameUi routes them). The flights run on real time.
 
-// the most names the @ list shows
 const AT_MOST = 6;
 const MAX_W = 560, REST_MID = 68, SLOT_LEAVE = 100, SLOT_CLOSE = 350, WAIT = 450, FLY = 1600, ARC = 0.82;
 const PUNCTUATION = /[，。！？、；：,.!?;:]/;
@@ -63,7 +39,7 @@ const _f: FlightPoint = { x: 0, y: 0, tx: 0, ty: 0 };
 interface Flight {
 	el: HTMLElement;
 	c: string;
-	/** where it stands on the bar while it waits (centre x), and its height */
+	/** its centre on the bar while it waits */
 	cx: number;
 	y: number;
 	/** its slot on the bar (to the next character) and its own width */
@@ -167,14 +143,13 @@ export class SpeakBar {
 
 	}
 
-	/** Whether the player is typing into the bar. */
 	get typing(): boolean {
 
 		return document.activeElement === this.field;
 
 	}
 
-	/** The build bar is open: the bar steps aside (its unsent line kept), or comes back. */
+	/** Set while the build bar is open; an unsent line is kept. */
 	set away( on: boolean ) {
 
 		flag( this.root, 'away', on );
@@ -188,7 +163,6 @@ export class SpeakBar {
 
 	}
 
-	/** Empty the field and leave it. */
 	close(): void {
 
 		this.field.value = '';
@@ -197,7 +171,7 @@ export class SpeakBar {
 
 	}
 
-	/** A new simulation: words in flight are dropped. */
+	/** For a new simulation. */
 	reset(): void {
 
 		for ( const g of this.flights ) g.el.remove();
@@ -259,8 +233,7 @@ export class SpeakBar {
 
 	}
 
-	// The listeners' names over the bar, side by side, one asleep dim with a word saying so; written
-	// only when they changed. One who is gone (died) is no listener.
+	// Written only when they changed. One who is gone (died) is no listener.
 	private writeNames(): void {
 
 		const shared = this.shared, { game } = shared;
@@ -279,7 +252,7 @@ export class SpeakBar {
 
 	}
 
-	// What was typed: an @ before the caret opens the list of names narrowed by the letters after it.
+	// An @ before the caret opens the list of names narrowed by the letters after it.
 	private readonly onInput = (): void => {
 
 		const field = this.field, before = field.value.slice( 0, field.selectionStart ?? field.value.length );
@@ -300,7 +273,6 @@ export class SpeakBar {
 
 	};
 
-	// the @ list's names, the lit one bright
 	private writeAt(): void {
 
 		const at = this.at;
@@ -331,7 +303,7 @@ export class SpeakBar {
 
 	}
 
-	// a name picked from the @ list: a listener, the @ and its letters out of the field
+	// the @ and its letters go out of the field
 	private pick( id: EntityId ): void {
 
 		const field = this.field, end = field.selectionStart ?? field.value.length;
@@ -343,7 +315,7 @@ export class SpeakBar {
 
 	}
 
-	// The caret: a brush stroke after the character before the selection.
+	// It stands after the character before the selection.
 	private placeCaret( fl: number ): void {
 
 		const show = this.typing && this.field.selectionStart === this.field.selectionEnd;
@@ -356,7 +328,7 @@ export class SpeakBar {
 
 	}
 
-	// Restart the caret's blink, so it shows at once after a key or a click.
+	// It shows at once after a key or a click.
 	private readonly blink = (): void => {
 
 		this.caret.classList.remove( 'blink' );
@@ -365,7 +337,7 @@ export class SpeakBar {
 
 	};
 
-	// The field's text width, measured on its mirror, a span per character (pinyin included while composing).
+	// Measured on the field's mirror, a span per character (pinyin included while composing).
 	private readonly measure = (): void => {
 
 		const chars = Array.from( this.field.value );
@@ -411,7 +383,7 @@ export class SpeakBar {
 
 	};
 
-	// Enter: the line goes to its listeners and flies; the field stays open for the next.
+	// The field stays open for the next line.
 	private send(): void {
 
 		const words = this.field.value;
@@ -489,7 +461,6 @@ export class SpeakBar {
 
 	}
 
-	// Every character in the air follows the head it is going to, wherever it is now.
 	private fly( now: number, wl: number ): void {
 
 		for ( let j = this.flights.length - 1; j >= 0; j -- ) {
@@ -552,8 +523,8 @@ export class SpeakBar {
 
 	}
 
-	// A character in the world, seen at ( x, y ) on screen (interface px) `depth` metres before the
-	// camera, `scale` times its size on the bar, turned by `yaw`, `pitch` and `roll` (Space.facing).
+	// Seen at (x, y) on screen (interface px), `depth` metres before the camera, `scale` times its
+	// size on the bar, turned as Space.facing turns.
 	private put( e: HTMLElement, x: number, y: number, depth: number, scale: number, yaw: number, pitch: number, roll: number ): void {
 
 		const space = this.people.space, size = BAR_PX * scale / space.pixelsPerMetre( depth ) / GLYPH;

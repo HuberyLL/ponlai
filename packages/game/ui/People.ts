@@ -10,67 +10,29 @@ import { along, ease, swing, type FlightPoint } from './WordFlight.ts';
 
 // The islanders' marks: what is wrong with them, the words they say and their thoughts, over their heads.
 //
-// The islanders' marks (docs/design/ui.md, Alerts; Words and thoughts over heads; Screen and world).
-// Only three things show over a head: alerts, words said and thoughts.
+// Alerts, words said and thoughts are all that shows over a head (docs/design/ui.md, Alerts; Words
+// and thoughts over heads). Alerts show always, selected or not; words and thoughts only near
+// enough (FAR), or over the islander selected.
 //
-// - What puts an islander in danger, always, selected or not: an icon in 朱 over the head for each
-//   thing that is in danger's colour on their card (Body.ts `troubles`: a critical need, cold, hot,
-//   ill or near death), several side by side in one fixed order, small and close, each with its own
-//   thin dark edge (no pool behind the row). An icon comes and goes with its width, so the others
-//   slide and none jumps. Rows of islanders standing together may overlap, the nearer over the
-//   farther; none moves out of its place.
-// - Speaking (an islander's `said` event, sim/events.ts, heard through Game.listen: the latest
-//   line each islander said, never the state polled): the characters pop out of the mouth one at a
-//   time, each swinging open to face the viewer; the line holds 2.5 s and 0.3 s a character, or 2.5 s
-//   where the next line said waits for its place. The full stop it ends with is not shown (近事 and
-//   the record keep it). Then
-//   words said to everyone near melt away one by one, each turning aside as it rises; words said to
-//   some fly to them, a character about every 55 ms, each along an arc into its listener's head
-//   (shared with the speak bar's flight: WordFlight.ts), the line cut into runs across the
-//   listeners left to right as they stand on screen; to the player, into the speak bar; toward a
-//   listener off screen, a short way and fading; a near listener's flight is shorter. A new line
-//   while one still shows: the old melts quickly (its characters already in the air fly on), and
-//   the new comes out as it goes; a line said before the new one came out takes its place.
-// - A thought (its mind wrote a new plan: the `planned` event, a change of its words): the
-//   plan's first words come out a character at a time, smaller, dimmer and cooler than words
-//   said, and an ellipsis where it is cut; the whole is on the card, in 近事 and in the record. It
-//   waits for words said to have gone: one thing over a head at a time, words said first, a thought
-//   after.
-// - Far from the camera (its figure under FAR on screen), no words over a head at all, unless it is
-//   the islander selected; the alerts still show.
+// Words and new plans are heard through Game.listen (the `said` and `planned` events,
+// sim/events.ts), never read from a polled state.
 //
-// Where they stand: a stack over the crown as drawn (Game.crown, wherever the pose puts the head:
-// standing, sitting, lying), offset along the screen's up so a camera's pitch never squeezes the
-// gaps. Bottom up: the alerts' row, only while there are alerts, then the line (words said, or else a
-// thought: one at a time); what is not there takes no room, so with no alerts the line sits on the
-// head, and with them the row sits on the head and the line on the row. Every size comes from the
-// figure's size on screen (its standing height in the interface px a metre spans at its depth,
-// `size`): the air between the layers is GAP of it, the icons ALERT of it and the words WORD of it,
-// each within its least and most, so the stack keeps its proportions at every distance. When the row
-// comes or goes, the line above eases to its new place in SETTLE ms (`stack`), never jumping. A line
-// that would lie on a neighbour's alerts rises over them, by at most a row (`raise`). Words
-// never lie over words: one spot holds one line at a time, the rest waiting for it or going only to
-// 近事 (`arrange`). A line in the way of the top row, a card or the screen's top moves aside by at most
-// a character, else does not show while it is in the way.
+// What stands over a head is a stack on the crown as drawn (Game.crown), offset along the screen's
+// up so a camera's pitch never squeezes the gaps: the alerts' row, then one line. What is not there
+// takes no room. Every size is a share of the figure's size on screen, so the stack keeps its
+// proportions at every distance.
 //
-// The words stand in the world facing the viewer (DOM laid into the scene through the camera:
-// Space.ts), placed each frame from the islanders as drawn. Who is selected, and what their card
-// says: Focus.ts and Card.ts.
-//
-// Rules: it reads the simulation and the drawn figures, and changes nothing. It is DOM over the
-// canvas: a paused frame's pixels never change for it. Its own motion (words, flights) runs on real
-// time, as a mind's does; of it only the alerts show on a page loaded paused.
+// It is DOM over the canvas, so a paused frame's pixels never change for it. Its own motion runs on
+// real time, as a mind's does; of it only the alerts show on a page loaded paused.
 
-// the full stop a line ends with, not shown over a head (one of an ellipsis is)
+// the full stop a line ends with, not shown over a head
 const LAST_STOP = /(?<![.。])[.。]$/;
 const POP_EVERY = 70, POP = 280, HOLD = 2500, HOLD_PER_CHAR = 300, MELT = 700, MELT_EVERY = 40;
 // how quickly a line giving way to another melts, all at once (ms); how far ahead a line waiting for
 // its place keeps its coming out, longer than a frame, so not a character of it shows (ms)
 const YIELD = 220, AHEAD = 120;
-// a thought's characters come out a little slower and only fade in, as typed
 const TYPE_EVERY = 85, TYPE = 220;
-// a thought's size and opacity against words said, the most characters of a plan it shows before the
-// ellipsis, and how long it holds (ms)
+// against words said; `chars`: of a plan before the ellipsis; `hold` in ms
 const THOUGHT = { size: 0.8, alpha: 0.62, chars: 16, hold: 4000 };
 // the least height of a figure on screen (interface px) that has words over its head
 const FAR = 18;
@@ -79,19 +41,17 @@ const FAR = 18;
 // (a share of an icon)
 const GAP = { share: 0.06, least: 2, most: 5 }, ALERT = { share: 0.24, least: 11, most: 16 }, WORD = { share: 0.4, least: 16, most: 24 };
 const ICON_GAP = 0.08;
-// how quickly the line settles to its new place when the alerts' row comes or goes (ms: the time
-// constant of an ease out)
+// the time constant (ms) of the line settling when the alerts' row comes or goes
 const SETTLE = 70;
 // how much longer a line holds from afar; how long a line waits for its place (ms)
 const FAR_HOLD = 0.3, WAIT = 6000;
-// the least size of a thought over a head (interface px): smaller than words said, but read from afar
+// interface px: smaller than words said, but read from afar
 const THOUGHT_LEAST = 14;
-// where a plan may be cut short of its length: after a pause in it
+// where a plan may be cut short of its length
 const BREAK = /[，。；！？、,.;!?]/;
 // the speech's lines: characters to a line, a character's advance, a line's height, and the last
 // line's middle over the bottom of the words' slot (em: half a character and a hair)
 const TALK_LINE = 14, TALK_ADVANCE = 1.04, TALK_LEADING = 1.45, TALK_BASE = 0.56;
-// characters a line holds: a thought, already cut short, stays on one line
 const perLine = ( talk: Talk ) => talk.idea ? Math.max( talk.chars.length, 1 ) : TALK_LINE;
 // words flying to whom they were said to: a character leaves this often (ms); a flight's length
 // from its distance on screen (ms, from a least to a most); the share at its end that sinks into the
@@ -108,11 +68,9 @@ const _p = new THREE.Vector3(), _q = new THREE.Vector3(), _c = new THREE.Vector3
 const _gx = new THREE.Vector3(), _gy = new THREE.Vector3(), _w = new THREE.Vector3();
 const _f: FlightPoint = { x: 0, y: 0, tx: 0, ty: 0 };
 
-/** A character's flight to whom its line was said to. */
 interface Flight {
-	/** whom to: an islander, the player (the speak bar) */
 	to: Member;
-	/** when it leaves after the flight began, and its length (ms) */
+	/** ms, `delay` from the flight's start */
 	delay: number;
 	dur: number;
 	/** its arc's bow (interface px, up), its sway's size, turns and phase */
@@ -123,25 +81,22 @@ interface Flight {
 }
 
 interface Talk { chars: HTMLSpanElement[]; start: number; until: number; out: boolean; melted: number; gone: number;
-	/** it melts quickly, all at once, giving way to another line */
 	quick: boolean;
-	/** it has found its place clear (arrange); how long it has waited for one (ms) */
+	/** its place was found clear (arrange); how long it has waited for one (ms) */
 	clear: boolean;
 	waited: number;
-	/** whom it was said to (none: everyone near, or a thought) */
+	/** none: everyone near, or a thought */
 	to: Member[];
-	/** flying to them: since when, when its last character leaves its slot, each character's
-	 * flight, and when a newer line cut the rest short */
+	/** since when it flies, when its last character leaves its slot, and when a newer line cut
+	 * the rest short */
 	flew: number;
 	leftAll: number;
 	flights: Flight[];
 	cut: number;
-	/** a thought, not words said */
 	idea: boolean }
 
 interface Mark {
 	id: EntityId;
-	/** on screen, at the head: the alerts */
 	root: HTMLElement;
 	alerts: HTMLElement;
 	alertIcons: Map<Trouble, HTMLElement>;
@@ -150,7 +105,6 @@ interface Mark {
 	wrong: number;
 	stack: number;
 	raise: number;
-	/** in the world (Space.ts): the speech */
 	talkBox: HTMLElement;
 	talk: Talk | null;
 	/** the line before it, melting until the new one comes out; lines whose characters are flying */
@@ -159,7 +113,7 @@ interface Mark {
 	/** the line last shown, by its number (`lines`; 0: none), and the thought last taken, by its own */
 	said: number;
 	thought: number;
-	/** a thought waiting for the words over the head to go */
+	/** waiting for the words over the head to go */
 	idea: { words: string; n: number } | null;
 	/** this frame: near enough to have words over its head */
 	near: boolean;
@@ -167,7 +121,6 @@ interface Mark {
 	 * whether they are in the way with no room to stand aside */
 	aside: number;
 	blocked: boolean;
-	/** this frame: on screen, the crown (interface px) and the figure's size there */
 	shown: boolean;
 	x: number;
 	y: number;
@@ -180,14 +133,14 @@ interface Mark {
 	seen: number;
 }
 
-/** Where an islander's head is this frame, for the words flying to it: on screen (interface px),
- * the figure's height there, and its depth from the camera (m). */
+/** On screen in interface px, `size` the figure's height there; `depth` from the camera in
+ * metres. */
 export interface HeadPoint { x: number; y: number; size: number; depth: number }
 
 export class People {
 
 	readonly root: HTMLElement;
-	/** the world the marks stand in (the speak bar's words in flight too), updated first each frame */
+	/** the speak bar's words in flight stand in it too; updated first each frame */
 	readonly space: Space;
 	private readonly shared: UiShared;
 	private readonly world: HTMLElement;
@@ -201,12 +154,10 @@ export class People {
 	private heardLines = 0;
 	private frame = 0;
 	private arranged = 0;
-	// when the alerts last settled (`stack`), the clock of the line's ease
 	private stacked = 0;
-	// the interface's size this frame (interface px)
 	private w = 0;
 	private h = 0;
-	/** Whether words show over a head (last frame): the interface reads what they keep clear of. */
+	/** As of the last frame. */
 	speaking = false;
 	constructor( parent: Element, shared: UiShared, camera: THREE.PerspectiveCamera ) {
 
@@ -217,7 +168,6 @@ export class People {
 		shared.game.listen( ( e ) => {
 
 			if ( e.kind === 'said' && e.who !== 'player' && e.words !== undefined ) this.lines.set( e.who, { words: e.words.replace( LAST_STOP, '' ), n: ++ this.heardLines, to: e.all ? [] : e.to.filter( ( id ) => id !== e.who ) } );
-			// (a thought is a plan that changed)
 			if ( e.kind === 'planned' ) {
 
 				if ( this.plans.get( e.who ) !== e.text ) this.thoughts.set( e.who, { words: e.text, n: ++ this.heardLines } );
@@ -229,7 +179,7 @@ export class People {
 
 	}
 
-	/** A new simulation (start, load): every mark starts over. */
+	/** For a new simulation. */
 	reset(): void {
 
 		for ( const m of this.marks.values() ) this.drop( m );
@@ -240,7 +190,7 @@ export class People {
 
 	}
 
-	/** Where an islander's head is this frame, or null when off screen. */
+	/** Null when off screen. */
 	head( id: EntityId ): HeadPoint | null {
 
 		const m = this.marks.get( id );
@@ -248,7 +198,7 @@ export class People {
 
 	}
 
-	/** How far the icons over an islander's head reach to either side of it (interface px). */
+	/** To either side of it (interface px). */
 	reach( id: EntityId ): number {
 
 		const m = this.marks.get( id );
@@ -256,8 +206,7 @@ export class People {
 
 	}
 
-	/** The islanders on screen now, left to right (the listeners of words to everyone), or only those
-	 * of `among` (the listeners named). */
+	/** Left to right; only those of `among`, when given. */
 	inView( among?: readonly EntityId[] ): EntityId[] {
 
 		return [ ...this.marks.values() ].filter( ( m ) => m.shown && ( ! among || among.includes( m.id ) ) ).sort( ( a, b ) => a.x - b.x ).map( ( m ) => m.id );
@@ -267,7 +216,6 @@ export class People {
 	update(): void {
 
 		const shared = this.shared, sim = shared.game.sim, frame = ++ this.frame;
-		// the interface's size in its own pixels (the window's, over its scale)
 		const w = this.w = innerWidth / shared.k, h = this.h = innerHeight / shared.k;
 		this.space.update( w, h );
 		for ( const v of sim.state.villagers ) {
@@ -318,8 +266,6 @@ export class People {
 
 	}
 
-	// The islander's crown on screen (interface px), the figure's size there and the crown in the
-	// world, as drawn.
 	private place( m: Mark, w: number, h: number ): void {
 
 		m.shown = false;
@@ -367,7 +313,6 @@ export class People {
 
 	}
 
-	// What is wrong with an islander, over their head: an icon each, in the fixed order, in their slot.
 	private alerts( m: Mark, v: Villager ): void {
 
 		const now = troubles( v );
@@ -378,7 +323,6 @@ export class People {
 			e.appendChild( iconSvg( troubleIcon( trouble ), 24, 'pl-sh' ) );
 			e.dataset.trouble = trouble;
 			m.alertIcons.set( trouble, e );
-			// in its place among those there
 			const after = now.slice( now.indexOf( trouble ) + 1 ).map( ( x ) => m.alertIcons.get( x ) ).find( ( x ) => x?.parentElement === m.alerts );
 			m.alerts.insertBefore( e, after ?? null );
 			void e.offsetWidth;
@@ -435,7 +379,7 @@ export class People {
 			m.raise += ( target - m.raise ) * settle;
 
 		}
-		// what is out first (by when it came out), then what waits (the selected islander's first)
+		// what is out first, by when it came out, then what waits, the selected islander's first
 		const rank = ( m: Mark ) => {
 
 			const t = m.talk;
@@ -534,7 +478,6 @@ export class People {
 
 	}
 
-	// the size of a line's characters (interface px): the words' size, a thought's smaller
 	private lineSize( m: Mark, talk: Talk ): number {
 
 		const size = this.wordSize( m );
@@ -542,27 +485,24 @@ export class People {
 
 	}
 
-	// how far off an islander stands, 0 at the game's distance and nearer to 1 at the farthest that
-	// has words (its figure's size on screen)
+	// 0 at the game's distance, nearer to 1 at the farthest that has words
 	private farness( m: Mark ): number {
 
 		return Math.min( Math.max( ( 44 - m.size ) / 24, 0 ), 1 );
 
 	}
 
-	// the size of the words over the head, from the figure's size on screen, within WORD's least and
-	// most: at the game's distance words at its share are too small to read
+	// at the game's distance words at their share alone are too small to read, hence WORD's least
 	private wordSize( m: Mark ): number {
 
 		return within( WORD.share * m.size, WORD );
 
 	}
 
-	// Speech over the head: a new line pops out a character at a time, holds, then melts or flies to
-	// whom it was said to. A line still showing melts quickly, drawn as it goes until the new one
-	// comes out (`leaving`); a new line that has not come out yet gives way to a newer one, which
-	// comes out when it would have. A thought waits for the words to go, and gives way to words said
-	// and to a newer thought.
+	// A line still showing melts quickly and is drawn as it goes until the new one comes out
+	// (`leaving`); a new line that has not come out yet gives way to a newer one, which comes out
+	// when it would have. A thought waits for the words to go, and gives way to words said and to a
+	// newer thought.
 	private talking( m: Mark, v: Villager ): void {
 
 		const now = this.shared.now, line = this.lines.get( v.id ), idea = this.thoughts.get( v.id );
@@ -594,7 +534,6 @@ export class People {
 		if ( ! talk ) return;
 		if ( ! talk.out && now >= talk.until ) {
 
-			// words to some fly to them, from where they can be seen; the rest melt
 			if ( talk.to.length > 0 && m.shown && m.near && ! m.blocked && this.launch( m, talk ) ) {
 
 				m.flying.push( talk );
@@ -616,8 +555,7 @@ export class People {
 
 	}
 
-	// A new line, or thought, over the head: the one showing melts quickly first, and the characters
-	// of a line still waiting to fly melt where they stand.
+	// The characters of a line still waiting to fly melt where they stand.
 	private begin( m: Mark, words: string, to: Member[], idea: boolean ): void {
 
 		const now = this.shared.now, old = m.talk;
@@ -649,8 +587,7 @@ export class People {
 
 	}
 
-	// A plan's first words: up to THOUGHT.chars characters, cut after a pause in it where
-	// one comes late enough, else at the count, with an ellipsis where it was cut.
+	// At most THOUGHT.chars characters, cut after a pause where one comes late enough.
 	private cut( words: string ): string {
 
 		const chars = Array.from( words.trim() ), most = THOUGHT.chars;
@@ -666,7 +603,7 @@ export class People {
 
 	}
 
-	// The centre of a line's character q in its slot, in the world, into `out`.
+	// In the world, into `out`.
 	private slot( m: Mark, talk: Talk, q: number, out: THREE.Vector3 ): THREE.Vector3 {
 
 		const space = this.space, size = this.lineSize( m, talk ) / m.across, n = talk.chars.length, per = perLine( talk ), lines = Math.ceil( n / per );
@@ -676,8 +613,6 @@ export class People {
 
 	}
 
-	// A line's characters over the head, as far as it has come out (or melted) now; a thought typed
-	// out.
 	private say( m: Mark, talk: Talk ): void {
 
 		const now = this.shared.now;
@@ -685,7 +620,6 @@ export class People {
 		// (a thought from afar is less dim: up to half way to words said)
 		const look = talk.idea ? THOUGHT : { size: 1, alpha: 1 }, alpha = look.alpha + ( 1 - look.alpha ) * 0.5 * this.farness( m );
 		const space = this.space, size = this.lineSize( m, talk ) / m.across;
-		// where each character comes from: the mouth
 		_q.copy( m.head ).addScaledVector( space.up, - MOUTH );
 		const every = talk.idea ? TYPE_EVERY : POP_EVERY;
 		const melting = ( q: number ) => talk.out ? smooth( Math.min( Math.max( talk.quick ? ( now - talk.melted ) / YIELD : ( now - talk.melted - q * MELT_EVERY ) / MELT, 0 ), 1 ) ) : 0;
@@ -793,10 +727,9 @@ export class People {
 
 	}
 
-	// The characters of lines flying to whom they were said to: each waits in its slot until its
-	// turn, then flies an arc bowing upward to its listener's head (following it as it walks), and
-	// sinks in, shrinking and fading; toward one off screen it fades on the way. A newer line cuts
-	// short those still waiting: they melt where they stand.
+	// Each waits in its slot until its turn, then follows its listener's head as it walks; toward
+	// one off screen it fades on the way. Those still waiting when a newer line comes melt where
+	// they stand.
 	private fly( m: Mark ): void {
 
 		const now = this.shared.now, space = this.space;
@@ -868,7 +801,6 @@ export class People {
 
 }
 
-// a value at a share within its least and most
 function within( v: number, r: { least: number; most: number } ): number {
 
 	return Math.min( Math.max( v, r.least ), r.most );
@@ -889,7 +821,6 @@ function hashed( seed: number ): ( i: number, j: number ) => number {
 
 const smooth = ( t: number ) => t * t * ( 3 - 2 * t );
 
-// rising past 1 and settling back (an ease out with an overshoot)
 function backOut( t: number ): number {
 
 	const c = 1.4, u = t - 1;
@@ -897,7 +828,6 @@ function backOut( t: number ): number {
 
 }
 
-// a line's characters off the page
 function clear( talk: Talk ): void {
 
 	talk.chars.forEach( ( s ) => s.remove() );

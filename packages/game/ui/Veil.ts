@@ -2,19 +2,14 @@ import { css, el, svgEl } from './dom.ts';
 
 // The soft dimming under words that stand over the scene, which follows how bright the scene is.
 //
-// The soft dimming under words that stand over the scene (docs/design/ui.md, Veils): the scene behind
-// them, its brightness put through a tone curve that holds the highlights down and leaves the
-// darks as they are. The colour is scaled by the same share, never curved channel by channel, which
-// turns sunlit sand green and moonlit sand brown. White sand comes down to a middle grey the words read on; a dark grove hardly
-// changes, so no black patch shows in it. Over a card
-// and an explanation it is blurred a little as well; at the screen's edges it is not (a blurred strip
-// of meadow reads as fog). Its strength falls off to nothing over EDGE on every side
-// (a smoothstep), wide enough that no shape is seen.
+// It is the scene behind them, its brightness put through a tone curve that holds the highlights
+// down and leaves the darks as they are. The colour is scaled by the same share, never curved
+// channel by channel, which turns sunlit sand green and moonlit sand brown. At the screen's edges
+// it is not blurred: a blurred strip of meadow reads as fog.
 //
-// Rules: an ancestor with an opacity, a filter or a mask would cut it off from the scene
-// (backdrop-filter sees only what is inside such an ancestor), so whatever holds a veil fades the
-// veil and its words each alone, never their parent. `tones` is called once, on the interface's root,
-// before a veil shows: ui.css names its curves.
+// An ancestor with an opacity, a filter or a mask would cut it off from the scene (backdrop-filter
+// sees only what is inside such an ancestor), so whatever holds a veil fades the veil and its words
+// each alone, never their parent.
 
 const LUMA = '0.2126 0.7152 0.0722';
 
@@ -26,7 +21,7 @@ const TONES: Readonly<Record<string, readonly number[]>> = {
 	'pl-tone-faint': [ 0, 0.095, 0.185, 0.27, 0.35, 0.42, 0.485, 0.54, 0.585, 0.62, 0.645 ],
 };
 
-/** The veils' tone curves, as filters of the page. */
+/** Called once, on the interface's root, before a veil shows: ui.css names the curves. */
 export function tones( root: Element ): void {
 
 	const svg = svgEl( 'svg', { width: 0, height: 0, 'aria-hidden': 'true', style: 'position:absolute' }, root );
@@ -45,7 +40,7 @@ export function tones( root: Element ): void {
 
 }
 
-/** how far the veil fades out beyond the words (interface px) */
+/** how far the veil fades out beyond the words (interface px), wide enough that no shape is seen */
 export const EDGE = 76;
 
 export class Veil {
@@ -62,7 +57,7 @@ export class Veil {
 
 	}
 
-	/** Under the rectangle ( x0, y0 )..( x1, y1 ) of the interface, at a strength. */
+	/** In the interface's px. */
 	set( x0: number, y0: number, x1: number, y1: number, strength: number ): void {
 
 		const on = strength > 0.004;

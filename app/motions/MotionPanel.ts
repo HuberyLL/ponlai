@@ -1,24 +1,15 @@
 // The motion preview's controls and readout: the panel, the time and frame shown, the timeline and a check's flags.
 //
-// The motion preview's controls (MotionPage.ts): a lil-gui panel, as the island page's (Gui.ts), to
-// choose the motion, play it in a loop or pause it, step a frame back or forward, set the speed
-// (0.1 to 1), the camera's side, the joints and the sequences' walk; keys for the same (space:
-// play or pause, the left and right arrows: a frame back or forward). Over the canvas, always: the
-// motion's name, its time (s) and frame (MotionPlayer.ts FRAME_RATE), the clips a sequence shows
-// with their shares, and a timeline of the motion, which a click seeks along. A motion check's
-// report (`motionReport`: JSON, its `flags` each a clip, a time, a bone, a rule, the value measured
-// and its limit) marks its flags' times on the timeline of their clip and lists the current
-// clip's under it, the ones within a frame of the time shown first; a page without one shows none.
-// The panel is hidden in the test mode, so a capture holds the islander, the readout and the
-// timeline. It is a developer's tool: its words are English and not the player's interface.
+// A motion check's report (`motionReport`) is JSON whose `flags` each name a clip, a time, a bone,
+// a rule, the value measured and its limit. The panel is hidden in the test mode, so a capture
+// holds the islander, the readout and the timeline. It is a developer's tool: its words are English
+// and not the player's interface.
 import GUI from 'lil-gui';
 import { FRAME_RATE, frameOf, type Motion, type MotionPlayer } from './MotionPlayer.ts';
 
-/** The sides the camera looks from. */
 export const VIEWS = [ 'front', 'side', 'top', 'three-quarter' ] as const;
 export type MotionView = typeof VIEWS[ number ];
 
-/** What the preview shows, which the panel and the page both change. */
 export interface MotionState {
 	motion: Motion;
 	/** the motion's time (s) */
@@ -34,7 +25,6 @@ export interface MotionState {
 	follow: boolean;
 }
 
-/** A flag of a motion check's report: a clip, a time in it (s), a bone, the rule broken, the value measured and its limit. */
 export interface MotionFlag { clip: string; time: number; bone: string; rule: string; value: number; limit: number }
 
 export interface MotionPanelHooks {
@@ -44,7 +34,7 @@ export interface MotionPanelHooks {
 	setView( view: MotionView ): void;
 	setJoints( on: boolean ): void;
 	setWalkSpeed( speed: number ): void;
-	/** whether to show the panel (not in the test mode) */
+	/** false in the test mode */
 	gui: boolean;
 }
 
@@ -129,7 +119,6 @@ export class MotionPanel {
 
 	}
 
-	/** Pause at a time of the motion (s). */
 	seek( time: number ): void {
 
 		this.state.playing = false;
@@ -137,14 +126,13 @@ export class MotionPanel {
 
 	}
 
-	/** Pause and move by whole frames from the frame shown. */
 	stepFrames( n: number ): void {
 
 		this.seek( ( frameOf( this.state.time ) + n ) / FRAME_RATE );
 
 	}
 
-	/** Fetch a motion check's report and keep its flags (none where it cannot be read). */
+	/** Keeps no flags where the report cannot be read. */
 	async loadReport( url: string ): Promise<void> {
 
 		try {
@@ -164,13 +152,12 @@ export class MotionPanel {
 
 	}
 
-	/** The motion changed (or its length, or the flags): the timeline again. */
+	/** Rebuilds the timeline: the motion, its length or the flags changed. */
 	motionChanged(): void {
 
 		const length = this.player.length;
 		this.timeControl.max( length );
 		this.bar.replaceChildren();
-		// a tick each second
 		for ( let s = 1; s < length; s ++ ) {
 
 			const tick = Object.assign( document.createElement( 'div' ), { className: 'tick' } );
@@ -190,7 +177,6 @@ export class MotionPanel {
 
 	}
 
-	/** The readout, the cursor and the list for the frame shown. */
 	update(): void {
 
 		const { state, player } = this;
@@ -204,21 +190,21 @@ export class MotionPanel {
 		if ( player.sequence ) text += '\n' + player.shares().map( ( s ) => `${ s.clip } ${ s.share.toFixed( 2 ) } at ${ s.time.toFixed( 3 ) } s (frame ${ frameOf( s.time ) })` ).join( '\n' );
 		this.readout.replaceChildren( Object.assign( document.createElement( 'b' ), { textContent: state.motion } ), text );
 		this.cursor.style.left = `${ state.time / length * 100 }%`;
-		// the clip's flags, those within a frame of the time shown first
+		// those within a frame of the time shown first
 		const near = ( f: MotionFlag ) => Math.abs( f.time - state.time ) <= 1 / FRAME_RATE + 1e-6;
 		const flags = [ ...this.flagsListed() ].sort( ( a, b ) => Number( near( b ) ) - Number( near( a ) ) || a.time - b.time );
 		this.list.replaceChildren( ...flags.map( ( f ) => Object.assign( document.createElement( 'div' ), { className: near( f ) ? 'near' : '', textContent: describe( f ) } ) ) );
 
 	}
 
-	// the flags marked on the timeline: the clip's own (a sequence's time is not its clips')
+	// a sequence marks none: its time is not its clips'
 	private flagsShown(): MotionFlag[] {
 
 		return this.player.sequence ? [] : this.flags.filter( ( f ) => f.clip === this.state.motion );
 
 	}
 
-	// the flags listed: the clip's, or in a sequence those of the clips it shows now
+	// in a sequence, the flags of the clips it shows now
 	private flagsListed(): MotionFlag[] {
 
 		if ( ! this.player.sequence ) return this.flagsShown();

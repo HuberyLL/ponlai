@@ -13,107 +13,79 @@ import { SettingsPage } from './SettingsPage.ts';
 
 // The game's front end: the title screen, the create page, the pause menu and the settings.
 //
-// The front end (docs/design/ui.md, The front end). The title: the name 蓬莱 upright in calligraphy
-// and its choices beside it: 继续 (shown only when there is a game to go on with), 新游戏 and 设置,
-// and under them, where the slot holds a save this build cannot read, a line that says so. It
-// stands over one of two backdrops, which the app provides:
-// - before any world (`game` null: the page opened on the title alone, app/TitlePage.ts), the
-//   app's title backdrop (the live open sea now). 继续 is the saved game, where the page can resume
-//   it, and the app reloads into its world (`resume`); a new world is always a reload (`newWorld`).
-//   There is no play and no pause menu here.
-// - over a loaded world (`game`: the title in play's 返回标题, or a load that opens on it), the live
-//   island, the camera turning slowly round it (`titleView`). 继续 is the game the page holds (the
-//   saved game it resumed as it loaded, or the one played since). Choosing to play sinks the title
-//   into the mist, brings the camera to the island view and surfaces the game's interface (GameUi
-//   `hidden`). A new world that is the world the page loaded is played at once (a new game on it).
-// 新游戏 opens the create page (CreatePage.ts); a world the page has not loaded is a reload into it
-// (`newWorld`), the loading screen drawing its chunks as they are generated. In play, Esc (when no part of the
-// interface takes it) opens the pause menu over the dimmed world, the simulation paused: 继续, 设置,
-// 返回标题 (which saves first), and beneath them the world's seed and size, with 复制, which puts the
-// seed on the clipboard. The settings (SettingsPage.ts) open from the title or the pause menu.
+// The title stands over one of two backdrops, which the app provides:
+// - before any world (`game` null), the app's own (app/TitleBackdrop.ts). 继续 reloads into the saved
+//   game's world (`resume`), and a new world is always a reload (`newWorld`). There is no play and
+//   no pause menu here.
+// - over a loaded world, the live island. 继续 is the game the page holds. A new world that is the
+//   one the page loaded is played at once; any other is a reload into it.
 //
-// It reads the game through the Game's methods and the graphics through the app's `GraphicsControl`
-// (app/GraphicsControl.ts), which stores the player's choice and applies an option or a preset at
-// once, the player's other settings through the app's `PlayerSettings` (the
-// game's, or before a world the app's own), and the language through the app's `LanguageControl`
-// (app/LanguageSettings.ts): the front end never reaches into the render pipeline or the browser's
-// storage beyond the save slot's state (save.ts). It shows the performance readout (性能显示) in the bottom left corner over every screen,
-// and opens the pause menu when the window loses the focus in play, where the player chose so. Its
-// colours are those of the player's colour-vision mode (ui/Palette.ts `palette`), as the game's are.
-// Its keys: one listener ahead of the game's (capture, on the window) while a screen is up, which
-// takes every key but the browser's shortcuts; in play only Esc, after the game's own listener has
-// let it pass.
+// The front end never reaches into the render pipeline or the browser's storage beyond the save
+// slot's state: it goes through the app's controls below. Its keys: one listener ahead of the
+// game's (capture, on the window) while a screen is up, which takes every key but the browser's
+// shortcuts; in play only Esc, after the game's own listener has let it pass.
 
-/** What the app gives the menu for the graphics (app/GraphicsControl.ts). */
 export interface GraphicsControl {
 	readonly options: readonly GraphicsOption[];
-	/** the player's choice as it stands (the menu's) */
 	readonly record: GraphicsRecord;
-	/** a choice of one option: stored and applied at once */
+	/** stored and applied at once */
 	set( id: string, choice: string ): void;
-	/** a whole preset: stored and applied at once */
+	/** stored and applied at once */
 	setPreset( tier: QualityTier ): void;
 	/** a page's options back to the standard preset's */
 	reset( page: 'display' | 'graphics' ): void;
-	/** forgets the stored choice and the measured tier, saves the game, then reloads into play
-	 * (`into`) or to the title, and the load measures again */
+	/** forgets the stored choice and the measured tier, saves the game, then reloads, and the
+	 * load measures again */
 	detect( into: 'play' | 'title' ): void;
-	/** the output's size in device pixels (the canvas's), which the resolution's choices are offered below */
+	/** in device pixels; the resolution's choices are offered below it */
 	output(): { width: number; height: number };
-	/** the shares of the display's refresh the frame rate's choices are offered at, each with its rate
+	/** the shares of the display's refresh the frame rate's choices are offered at
 	 * (render/post/FramePacer.ts `choices()`: 30 fps or above) */
 	frameRates(): ReadonlyArray<{ divisor: number; fps: number }>;
-	/** the display mode (the Fullscreen API) */
 	fullscreen(): boolean;
 	setFullscreen( on: boolean ): void;
-	/** what the performance readout shows */
 	stats(): FrameReadout;
-	/** HDR: whether the display and the browser can show it (the menu offers HDR only there) and
-	 * whether this load shows it */
+	/** `display`: whether the display and the browser can show it (the menu offers HDR only
+	 * there); `on`: whether this load shows it */
 	readonly hdr: { readonly display: boolean; readonly on: boolean };
-	/** saves the game and reloads into play (`into`) or to the title with HDR as the player chose it
-	 * (`hdr`), a load setting */
+	/** saves the game and reloads with HDR as the player chose it, a load setting */
 	reload( into: 'play' | 'title', hdr: boolean ): void;
-	/** the brightness calibration's pattern in place of the image (render/post/Pipeline.ts
-	 * `setCalibration`): the dark mark, the HDR peak's mark at `level` times SDR white, or the image */
+	/** the pattern in place of the image: the dark mark, the HDR peak's mark at `level` times SDR
+	 * white, or (null) the image */
 	calibrate( mode: 'dark' | 'peak' | null, level?: number ): void;
 }
 
-/** The frames shown in the last seconds: their rate and mean time, the rate of the slowest one in a
- * hundred, the GPU's time (null where the browser does not measure it), and the size they render at. */
+/** Over the last seconds: `low` is the rate of the slowest frame in a hundred, `gpuMs` null where
+ * the browser does not measure it, the size the one frames render at. */
 export interface FrameReadout { fps: number; low: number; ms: number; gpuMs: number | null; width: number; height: number }
 
-/** What the app gives the menu for the language (app/LanguageSettings.ts). */
 export interface LanguageControl {
-	/** auto (the browser's language), then each language there is a catalogue for */
+	/** `auto` (the browser's language), then each language there is a catalogue for */
 	readonly choices: readonly string[];
-	/** the player's choice as it stands */
 	readonly choice: string;
-	/** a choice: stored (the menu changes the interface's language at once: ui/i18n/i18n.ts `setLocale`) */
+	/** only stores it: the menu changes the interface's language itself (ui/i18n/i18n.ts
+	 * `setLocale`) */
 	set( choice: string ): void;
-	/** the language a choice shows on this browser */
 	resolve( choice: string ): string;
 }
 
-/** What the app gives the front end. */
 export interface FrontContext {
-	/** the game on the world this page loaded, or null before any world (the title alone) */
+	/** null before any world (the title alone) */
 	game: Game | null;
 	/** the player's settings besides the graphics: the game's, or before a world the app's own */
 	player: PlayerSettings;
 	graphics: GraphicsControl;
 	language: LanguageControl;
-	/** the title's slow turn round the island (on), or the island view for play (off) */
+	/** on: the title's slow turn round the island; off: the island view for play */
 	titleView( on: boolean ): void;
-	/** where this load opens: the title, or straight into play (a reload for a setting from play) */
+	/** play: a reload for a setting from play, or into a world */
 	opening: 'title' | 'play';
 	/** a paused page (the test mode): play leaves the simulation's pause as the page set it */
 	holdsPause: boolean;
-	/** reloads the page into a new game on the world named (generated as the page loads), with the
-	 * names the player gave it */
+	/** reloads the page, which generates the world as it loads */
 	newWorld( world: WorldName, names: GameNames ): void;
-	/** before any world: reloads the page into the saved game's world, in play; null where the page
-	 * cannot resume a save (it does not keep one: game/save.ts `resumesSave`) */
+	/** before any world: reloads the page into the saved game's world, in play; null where the
+	 * page cannot resume a save (game/save.ts `resumesSave`) */
 	resume: ( () => void ) | null;
 }
 
@@ -122,7 +94,7 @@ type Screen = 'title' | 'create' | 'play' | 'pause' | 'settings';
 // the interface's frame, which the window scales (GameUi's)
 const BOARD_W = 1600, BOARD_H = 900;
 
-// a menu's button, which lets go of the focus a click gave it
+// it lets go of the focus a click gave it
 function textButton( label: Words, parent: Element, onClick: () => void ): HTMLButtonElement {
 
 	const b = button( label, parent, () => undefined );
@@ -144,7 +116,7 @@ export class Front {
 	private readonly resume: HTMLButtonElement;
 	private readonly unread: HTMLElement;
 	private readonly create: CreatePage;
-	// the pause menu, its world's seed and the seed's 复制 (on a loaded world only)
+	// on a loaded world only
 	private readonly pause: HTMLElement | null = null;
 	private readonly seed: HTMLElement | null = null;
 	private readonly copy: HTMLElement | null = null;
@@ -153,7 +125,6 @@ export class Front {
 	private readonly stats: HTMLElement;
 	private readonly statLines: HTMLElement[];
 	private screen: Screen = 'title';
-	// where the settings return to
 	private from: 'title' | 'pause' = 'title';
 	private readonly openers: Partial<Record<'title' | 'pause', HTMLButtonElement>>;
 	private readonly newGame: HTMLButtonElement;
@@ -169,8 +140,7 @@ export class Front {
 		this.context = context;
 		const root = this.root = el( 'div', 'pl-front', document.body );
 		root.lang = locale;
-		// a change of language (the settings' 语言 row): the page's language, and the words written
-		// for a screen as it shows (the title's note) and every half second (the readout)
+		// the words written as a screen shows or every half second are not rewritten by `words`
 		onLanguage( () => {
 
 			document.documentElement.lang = root.lang = locale;
@@ -217,7 +187,6 @@ export class Front {
 			textButton( () => t( 'front.pause.continue' ), pauseMenu, () => this.play() );
 			this.openers.pause = textButton( () => t( 'front.pause.settings' ), pauseMenu, () => this.openSettings( 'pause' ) );
 			textButton( () => t( 'front.pause.toTitle' ), pauseMenu, () => this.toTitle() );
-			// the world: its seed, which the player can copy, and its size
 			const world = el( 'div', 'pl-pause-world', pause );
 			el( 'span', 'pl-label', world, () => t( 'front.pause.seed' ) );
 			const { seed, size } = game.world;
@@ -244,16 +213,15 @@ export class Front {
 			if ( this.screen === 'play' && context.player.on( 'pauseOnBlur' ) ) this.show( 'pause' );
 
 		} );
-		// (the first screen: `screen` starts as the title, which it shows; play only on a world). A
-		// page sent into play to resume a save it then could not load (the title before a world
-		// offers 继续 for a save of the right format and world, not knowing the game's kinds of thing:
-		// ../save.ts) opens on the title instead, which says why
+		// (`screen` starts as the title; play only on a world.) A page sent into play to resume a
+		// save it then could not load opens on the title instead, which says why: the title before
+		// a world offers 继续 for a save of the right format and world, not knowing the game's kinds
+		// of thing (../save.ts)
 		if ( context.opening === 'play' && game && ( game.resumed || game.slot().kind !== 'unreadable' ) ) this.play();
 		else this.show( 'title' );
 
 	}
 
-	/** Per frame: the scale, the settings' own reading of the window, and the performance readout. */
 	update(): void {
 
 		// eslint-disable-next-line ponlai/scene-clock -- the readout's refresh: when it is written, not what is drawn
@@ -279,7 +247,7 @@ export class Front {
 
 	}
 
-	/** The screen shown ('play': none). */
+	/** 'play': no screen. */
 	get current(): Screen {
 
 		return this.screen;
@@ -298,7 +266,6 @@ export class Front {
 		flag( this.stats, 'right', screen !== 'play' );
 		if ( ! game ) {
 
-			// before any world: the title and its pages over the app's backdrop, nothing to play
 			if ( screen === 'title' ) this.titleNote( resume !== null );
 			this.focusFirst();
 			return;
@@ -306,10 +273,9 @@ export class Front {
 		}
 		if ( game.ui ) game.ui.hidden = screen !== 'play';
 		if ( screen === 'title' ) this.titleNote( game.resumed );
-		// the camera turns round the island behind the title (and the settings opened from it) and
-		// comes to the island view for play; the simulation stands still behind every screen, and play takes up the pause it had before the
-		// pause menu (the player's own, Space: Game `wantsPaused`, never the hold of minds that are down),
-		// and a paused test page keeps its pause
+		// the simulation stands still behind every screen, and play takes up the pause it had
+		// before the pause menu (the player's own, Space: Game `wantsPaused`, never the hold of
+		// minds that are down); a paused test page keeps its pause
 		if ( screen !== 'play' ) {
 
 			if ( screen === 'pause' && was === 'play' ) this.heldPause = game.wantsPaused;
@@ -318,7 +284,6 @@ export class Front {
 		} else {
 
 			game.setPaused( this.context.holdsPause || ( was === 'pause' && this.heldPause ) );
-			// the game is on: the title offers to go back to it
 			game.resumed = true;
 
 		}
@@ -333,8 +298,8 @@ export class Front {
 
 	}
 
-	// 继续 where there is a game to go on with (`playable`: the page's own, or before any world a save
-	// the page can resume), and the line under the choices where the slot holds a save it cannot read
+	// `playable`: there is a game to go on with, the page's own or, before any world, a save the
+	// page can resume
 	private titleNote( playable: boolean ): void {
 
 		const held = this.slot();
@@ -343,8 +308,7 @@ export class Front {
 
 	}
 
-	// what the save slot holds now: the title and the create page say so (the game's, which knows a
-	// save it failed to load, over a world: Game.slot)
+	// (over a world the game's, which knows a save it failed to load)
 	private slot(): SlotState {
 
 		return this.context.game?.slot() ?? inspectSave( readSlot() );
@@ -363,7 +327,6 @@ export class Front {
 
 	}
 
-	// the title's 继续: play the page's game, or before any world reload into the saved one's
 	private goOn(): void {
 
 		if ( this.context.game ) this.play();
@@ -378,7 +341,7 @@ export class Front {
 
 	}
 
-	// a new game on the world named: at once on the world this page loaded, else on a reload into it
+	// at once on the world this page loaded, else on a reload into it
 	private async createWorld( world: WorldName, names: GameNames ): Promise<void> {
 
 		const { game } = this.context;
@@ -388,7 +351,7 @@ export class Front {
 
 	}
 
-	// the seed onto the clipboard; where the browser refuses, the seed is selected for the player's own copy
+	// where the browser refuses the clipboard, the seed is selected for the player's own copy
 	private async copySeed(): Promise<void> {
 
 		const { game } = this.context, { seed, copy } = this;
@@ -440,7 +403,6 @@ export class Front {
 
 	}
 
-	/** The colours of the player's colour-vision mode, painted where it changed. */
 	private recolour(): void {
 
 		const colours = palette( this.context.player.choice( 'colourVision' ) );
@@ -460,7 +422,7 @@ export class Front {
 
 	}
 
-	// While a screen is up it takes every key (the browser's shortcuts and Tab aside).
+	// While a screen is up it takes every key, the browser's shortcuts and Tab aside.
 	private readonly onKey = ( e: KeyboardEvent ): void => {
 
 		if ( this.screen === 'play' || e.ctrlKey || e.metaKey || e.altKey ) return;
@@ -494,7 +456,7 @@ export class Front {
 
 	};
 
-	// In play: Esc that the game's interface let pass opens the pause menu.
+	// Esc that the game's interface let pass opens the pause menu.
 	private readonly onPlayKey = ( e: KeyboardEvent ): void => {
 
 		if ( this.screen !== 'play' || ! this.pause || e.key !== 'Escape' || e.ctrlKey || e.metaKey || e.altKey ) return;

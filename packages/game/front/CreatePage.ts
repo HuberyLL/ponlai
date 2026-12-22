@@ -12,29 +12,18 @@ import { StepperRow } from './SettingsRows.ts';
 
 // The create page: a new world's size and seed, before the world is generated.
 //
-// The create page (docs/design/ui.md, New world), opened by the title's 新游戏: the heading 新世界,
-// one long stroke beneath it, two rows in the settings' form (a name at the left, its control at
-// the right): 大小 (小, 中, 大, each with its flat land's area: island/world/IslandShape.ts
-// WORLD_SIZES) as a stepper, and 种子 as a field of SEED_LENGTH characters at most, whose
-// placeholder says that an empty one is random; at the foot 创建 and 返回.
-//
-// 创建 names the world (the field's text read as the world reads it, island/world/WorldSeed.ts
-// `seedText`; an empty one a random seed of nine digits) and hands it to the front end, which
-// generates it (Front.ts). Where the slot holds a save, readable or not, it asks first, since the
-// new world's game replaces it: there is one slot. The question's focus starts on 取消, since
-// overwriting the save cannot be undone and a second Enter must not do it.
+// Where the slot holds a save, readable or not, 创建 asks first, since the new world's game replaces
+// it: there is one slot. The question's focus starts on 取消, since overwriting the save cannot be
+// undone and a second Enter must not do it.
 //
 // Keys: ↑/↓ between the rows and on to the foot, ←/→ the size (in the field they move the caret),
-// Enter on the field creates, Esc goes back (first out of a question).
+// Enter on a field creates, Esc goes back (first out of a question).
 
 export interface CreateContext {
-	/** what the save slot holds now */
 	slot(): SlotState;
 	/** the names a new game has unless the player writes others */
 	names(): GameNames;
-	/** the world named: generate it and play its new game, with the names given */
 	create( world: WorldName, names: GameNames ): void;
-	/** back to the title */
 	close(): void;
 }
 
@@ -50,7 +39,7 @@ export class CreatePage {
 	private readonly main: HTMLElement;
 	private readonly note: HTMLElement;
 	private readonly foot: HTMLButtonElement[];
-	// the names' fields: the player's, the island's, then each islander's
+	// `cast`: one field for each islander
 	private player: HTMLInputElement | null = null;
 	private island: HTMLInputElement | null = null;
 	private cast: HTMLInputElement[] = [];
@@ -86,7 +75,6 @@ export class CreatePage {
 			},
 		} );
 
-		// the seed: a field in the row's place of a control, a stroke beneath it
 		const field = this.field = this.fieldRow( 'seed', () => t( 'front.create.seed' ), SEED_LENGTH );
 		words( field, () => t( 'front.create.seedEmpty' ), 'placeholder' );
 		this.note = el( 'div', 'pl-create-note', main );
@@ -95,7 +83,7 @@ export class CreatePage {
 
 		const foot = el( 'div', 'pl-settings-foot pl-create-foot', main );
 		this.foot = [ textButton( () => t( 'front.create.create' ), foot, () => this.create() ), textButton( () => t( 'front.create.back' ), foot, () => context.close() ) ];
-		// (the size's words are written as the row refreshes: open, and a change of language while open)
+		// (the size's words are written only as the row refreshes)
 		onLanguage( () => {
 
 			if ( this.isShown ) this.sizeRow.refresh();
@@ -113,8 +101,6 @@ export class CreatePage {
 
 	}
 
-	/** Opened with an empty seed, the size as last chosen, the game's own names, the focus on the
-	 * size. */
 	open(): void {
 
 		this.field.value = '';
@@ -124,7 +110,7 @@ export class CreatePage {
 
 	}
 
-	/** A key while the page is up; true when it took it. */
+	/** True when it took the key. */
 	key( e: KeyboardEvent ): boolean {
 
 		if ( e.isComposing ) return false;
@@ -165,7 +151,6 @@ export class CreatePage {
 
 	}
 
-	// a row with a field in the place of a control, a stroke beneath it
 	private fieldRow( id: string, label: () => string, most: number ): HTMLInputElement {
 
 		const row = el( 'div', 'pl-set-row pl-create-field', this.list );
@@ -199,7 +184,7 @@ export class CreatePage {
 
 	}
 
-	// the names' rows, made once for as many islanders as a new game has, and filled
+	// the rows are made once for as many islanders as a new game has
 	private fillNames( names: GameNames ): void {
 
 		if ( ! this.player || this.cast.length !== names.cast.length ) {
@@ -219,14 +204,14 @@ export class CreatePage {
 
 	}
 
-	// the fields in their order on the page: the seed, then the names'
+	// in their order on the page
 	private fields(): HTMLInputElement[] {
 
 		return [ this.field, ...( this.player && this.island ? [ this.player, this.island ] : [] ), ...this.cast ];
 
 	}
 
-	// the line beneath the rows: why the names cannot be taken, or (null) that they are kept
+	// null: the line says that the names are kept
 	private say( trouble: ReturnType<typeof checkNames> ): void {
 
 		this.trouble = trouble;

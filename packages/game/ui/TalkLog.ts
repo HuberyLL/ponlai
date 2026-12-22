@@ -9,26 +9,13 @@ import type { UiShared } from './Shared.ts';
 
 // 近事: what was said today and what each islander came to mean to do, in the bottom left corner.
 //
-// 近事 (docs/design/ui.md, 近事): the day's words, the islanders' and the player's, and each
-// islander's plans as they change (not the same words again), a row each, to read back what was
-// said. Nothing else comes here: the record (Record.ts) keeps what happened and every earlier day. A row is who (the player: 你), whom it was said to (small and
-// dim: 对王芳, 对岛主; none when said to everyone near) and the words, cut with an ellipsis; an
-// plan's words are smaller, cooler and dimmer, as a thought over a head is, and its row has no
-// whom. Rows of one speaker in a row stand under one name, and the same words said again to the
-// same listeners are one row with ×N.
+// It reads the record's entries (game.record), so a game loaded mid-day shows that day's rows. What
+// ages reads the game's clock, so a paused game holds the corner still and a page loaded paused
+// shows nothing. It writes the DOM only where a row came or changed, and reads the layout only when
+// a row comes while it is open.
 //
-// At rest the last REST rows show, the older dimmer, over a light veil (ui.css); once the island has
-// been quiet for QUIET they fold away, leaving only the title and today's count. The pointer on it
-// opens it upward to the whole day with each row's time, light; the wheel scrolls it (the camera
-// keeps still), and a new row keeps the place of a player reading higher up. The pointer on a row
-// shows its words whole. A click on a row takes the camera to the islander who said it and selects
-// them. A new day starts empty.
-//
-// Rules: it reads the record's entries (game.record: the words and plans as the simulation's
-// events left them, in order), so a game loaded mid-day shows that day's rows; it changes nothing.
-// What ages reads the game's clock, so a paused game holds the corner still and a page loaded paused
-// (the test mode, a new game) shows nothing. It writes the DOM only where a row came or changed, and
-// reads the layout only when a row comes while it is open.
+// The same words said again to the same listeners are one row with ×N. A new row keeps the place of
+// a player reading higher up.
 
 /** rows at rest, and the most a day keeps */
 const REST = 6, KEPT = 400;
@@ -37,7 +24,7 @@ const QUIET = 3600;
 
 interface Row {
 	tick: number;
-	/** who said it (an islander, or the player), and whom to (`all`: everyone) */
+	/** `to`: `all` is everyone */
 	who: string;
 	to: string;
 	words: string;
@@ -57,7 +44,6 @@ export class TalkLog {
 	private readonly scroll: HTMLElement;
 	private readonly list: HTMLElement;
 	private rows: Row[] = [];
-	// the record's entries read so far, the day shown, and each islander's last plan
 	private seen = 0;
 	private day = 0;
 	private readonly plans = new Map<string, string>();
@@ -89,7 +75,7 @@ export class TalkLog {
 
 	}
 
-	/** A new simulation: the record is read again from its start. */
+	/** For a new simulation: the record is read again from its start. */
 	reset(): void {
 
 		this.clear();
@@ -113,12 +99,10 @@ export class TalkLog {
 		this.open = open;
 		flag( this.root, 'open', open );
 		this.shape();
-		// (open, at the newest)
 		if ( open ) this.scroll.scrollTop = this.scroll.scrollHeight;
 
 	}
 
-	/** Per frame: the record's new rows, and the rest's fold, by the game's clock. */
 	update(): void {
 
 		const { record, sim } = this.shared.game, entries = record.entries, tick = sim.state.systems.clock.tick;
@@ -156,7 +140,6 @@ export class TalkLog {
 
 	}
 
-	// A row for words said or a plan; or one more of the same words to the same listeners.
 	private add( e: RecordEntry ): void {
 
 		const shared = this.shared, plan = e.kind === 'planned', words = e.text ?? '';
@@ -199,7 +182,6 @@ export class TalkLog {
 
 	}
 
-	// take the camera to the islander who said it, and select them
 	private look( row: Row ): void {
 
 		const { game } = this.shared, at = new THREE.Vector3();
@@ -211,8 +193,7 @@ export class TalkLog {
 
 	}
 
-	// which rows show: open, the whole day; at rest the last REST, the older dimmer, or none once
-	// folded; the first row shown names its speaker even inside a run
+	// the first row shown names its speaker even inside a run
 	private shape(): void {
 
 		const n = this.rows.length, rest = ! this.open;

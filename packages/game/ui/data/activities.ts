@@ -5,24 +5,20 @@ import type { Words } from '../i18n/catalogue.ts';
 
 // What an islander can do, as a sentence of the catalogue, in any of its languages.
 //
-// An action of the body (sim/activities.ts) in the catalogue's words (`activity`), the same for whoever reads
-// it: the player on an islander's card (words.ts `activityWords`, in the interface's language), and
-// the islander himself, who decides by it (brain/, in his game's). How a place is named depends on
-// who tells it (the game's own state, or what one islander perceives), so the naming is passed in.
-// The log tells a deed done or failed in a form of its own (`record.did`, `record.failed`: the same
-// rows, as a sentence's predicate), since a card's line says what is under way.
+// The words are the same for whoever reads them: the player on an islander's card, and the islander
+// himself, who decides by them (brain/). How a place is named depends on who tells it, so the
+// naming is passed in.
 
-/** How places are named for a sentence. */
 export interface Naming {
-	/** a resource of the land's kind by its id; undefined when the id is not one's (a kind itself) */
+	/** undefined when the id is not one's (a kind itself) */
 	resource( place: string ): string | undefined;
 	/** what a mark on a resource covers, for a way of taking it */
 	marked( place: string, way: string ): string;
-	/** any other place by its id, or a kind of resource by its own; empty without one */
+	/** any other place by its id, or a kind of resource; empty without one */
 	place( place: string | undefined ): string;
 }
 
-/** The catalogue's parts that tell an action: under way (a card's line), done and failed (the log's). */
+/** Under way (a card's line), done and failed (the log's). */
 export type ActivityForm = 'activity' | 'record.did' | 'record.failed';
 
 /** An action in a sentence. Its kind's row of the catalogue (`activity`): one for each use and way,

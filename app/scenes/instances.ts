@@ -1,20 +1,14 @@
 // A stand of instanced plants (vegetation/PlantInstances.ts), each at a size a handle sets.
 //
-// A stand of plants drawn as instances of two prototypes at two levels, culled on the GPU
-// (vegetation/PlantInstances.ts), on level grey ground: the path every authored plant takes, with
-// none of the island's art. Each plant stands at a size of its own (PlantInstances.ts `resize`):
-// `__PONLAI__.scenePage.resize( { <plant>: <size> } )` sets sizes on the running page (0 hides a
-// plant, 1 is as built; a plant not listed keeps its size), and `__PONLAI__.rebuild()` builds the
-// stand again from scratch at the sizes last set, as a load at those sizes builds it. So a resize on
-// the run and a rebuild can be compared byte for byte: the plants, their shadows on the ground, the
-// culled draws and the rain's collision map (the haze's cover) follow the sizes in place.
+// This is the path every authored plant takes, with none of the island's art.
+// `__PONLAI__.scenePage.resize({ <plant>: <size> })` sets sizes on the running page (0 hides a
+// plant, 1 is as built), and `__PONLAI__.rebuild()` builds the stand again from scratch at the
+// sizes last set. So a resize on the run and a rebuild can be compared byte for byte: the plants,
+// their shadows on the ground, the culled draws and the rain's collision map (the haze's cover)
+// follow the sizes in place.
 //
-// The layout (m): a grid of COLUMNS x ROWS plants round the origin, SPACING apart, the prototypes
-// alternating, each turned by a fixed angle of its own; the views look from the north-west, down
-// over the stand, toward the noon sun, so each plant's shadow falls toward them by day.
-// The prototype: CARDS upright cards crossed about the stem's axis, each a disc cut from its uv
-// (no texture), hanging from the foot (`plantPart` 0, off the tube), so a plant scales about its
-// foot; still in the wind.
+// The view looks from the north-west toward the noon sun, so each plant's shadow falls toward it by
+// day.
 import * as THREE from 'three/webgpu';
 import { float, length, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { PLANT_PART, PlantInstances, levelDraws, placeVertex, vegetationMaterial, type PlantInstance, type RenderParts, type Shared, shared } from '../../packages/render/index.ts';
@@ -23,7 +17,7 @@ import { groundDisc, surface } from './TestScene.ts';
 
 const GROUND = 2, GREY = 0.18;
 const COLUMNS = 4, ROWS = 3, SPACING = 3;
-// each prototype's height and width (m), and the cards crossed about its axis
+// metres
 const PROTOTYPES = [ { height: 2.4, width: 1.6 }, { height: 1.6, width: 2 } ] as const;
 const CARDS = 3;
 // a plant's stem width for its level switch (m)
@@ -32,8 +26,7 @@ const STEM = 0.12;
 // the sizes last set (`resize`), which a rebuild builds the stand at
 const sizes = new Map<number, number>();
 
-// a prototype's cards: upright quads crossed about the axis, the near level CARDS of them, the far
-// one half as many, wider
+// the far level has half as many cards, wider
 function prototypeGeometry( k: number, cards: number ): THREE.BufferGeometry {
 
 	const { height, width } = PROTOTYPES[ k ];
@@ -66,7 +59,6 @@ function prototypeGeometry( k: number, cards: number ): THREE.BufferGeometry {
 
 }
 
-// the stand's plants, row by row
 function plants(): PlantInstance[] {
 
 	const out: PlantInstance[] = [];
@@ -84,8 +76,8 @@ function plants(): PlantInstance[] {
 
 }
 
-// the stand at the sizes last set, its material the vegetation's leaf, cut to a disc, stippled across
-// the level switch
+// the material is the vegetation's leaf, cut to a disc from its uv, stippled across the level
+// switch
 function stand( uniforms: Shared ): PlantInstances {
 
 	const draws = PROTOTYPES.flatMap( ( _, k ) => levelDraws( 0, k, prototypeGeometry( k, CARDS ), prototypeGeometry( k, Math.ceil( CARDS / 2 ) ), false ) );
@@ -136,8 +128,8 @@ export const instances: TestScene = {
 				cost: 'none', testMode: 'stateless',
 			} ],
 			handles: {
-				// sets the sizes of the plants listed (their places in the stand, row by row), the rest as
-				// they were; true when any changed
+				// `given`: sizes by a plant's place in the stand, row by row; those not listed keep
+				// theirs. True when any changed.
 				resize: ( given: Record<string, number> ) => {
 
 					const list = Object.entries( given ).map( ( [ i, size ] ) => [ Number( i ), size ] as const );
@@ -155,7 +147,6 @@ export const instances: TestScene = {
 
 	},
 	views: [
-		// the stand from the north-west, above it
 		{ name: 'front', eye: [ - 4, GROUND + 7, - 18 ], target: [ 0, GROUND + 0.6, 0 ], fov: 40 },
 	],
 	times: [

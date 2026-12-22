@@ -5,27 +5,20 @@ import type { RGB } from './Props.ts';
 
 // The chest once set down: a stand-in wooden chest built in code in the props' faceted style.
 //
-// The chest (sim/content/chest.ts) once the player has set it down: a stand-in wooden chest built in code, in
-// the props' faceted style (Props.ts), as the art direction's things people make are, handmade and
-// a little chunky: a body of horizontal planks on two skids, darker corner posts, a lid of planks
-// with a rim, two dark bands over body and lid and a clasp at the front. About 0.9 x 0.55 m and
-// 0.6 m tall, so the disc it blocks (its kind's radius) is its lid's half diagonal: what is drawn is
-// what the islanders walk round. Its front faces the island's middle (the world origin), so a
-// loaded game draws it the same; its planks vary by a hash of where it stands. It shares one
-// material with every building and site (Props.ts buildingMaterial), the sample the game compiles
-// at start among them (GameView "First draws"): a chest drawn later finds its shaders built, not
-// only its pipelines.
+// Its lid's half diagonal is about the radius its kind blocks, so what is drawn is what the
+// islanders walk round. Its front faces the island's middle (the world origin) and its planks vary
+// by a hash of where it stands, so a loaded game draws it the same.
 
-// linear albedo: weathered planks, darker posts and skids, dark bands
+// linear albedo
 const WOOD: RGB = [ 0.16, 0.09, 0.045 ];
 const WOOD_PALE: RGB = [ 0.2, 0.125, 0.07 ];
 const POST: RGB = [ 0.1, 0.06, 0.035 ];
 const BAND: RGB = [ 0.045, 0.04, 0.035 ];
 
 const HALF_X = 0.45, HALF_Z = 0.275;
-const SKID = 0.05; // the skids' height: the body stands on them
-const BODY = 0.4; // the body's height above the skids
-const LID = 0.15; // the lid's height
+const SKID = 0.05; // the body stands on them
+const BODY = 0.4;
+const LID = 0.15;
 
 function chestGeometry( chest: BuildingState ): THREE.BufferGeometry {
 
@@ -38,10 +31,10 @@ function chestGeometry( chest: BuildingState ): THREE.BufferGeometry {
 
 	};
 
-	// two skids across the short side, sunk a little into uneven ground
+	// the skids, sunk a little into uneven ground
 	for ( const sx of [ - 1, 1 ] ) b.add( BOX, POST, at( sx * ( HALF_X - 0.1 ), SKID / 2 - 0.03, 0, 0.08, SKID + 0.06, 2 * HALF_Z + 0.02 ) );
 
-	// the body: three rows of planks on each side, a little inset from the corner posts
+	// the body: rows of planks on each side, a little inset from the corner posts
 	const rows = 3, rowH = BODY / rows, base = SKID;
 	for ( let r = 0; r < rows; r ++ ) {
 
@@ -52,7 +45,6 @@ function chestGeometry( chest: BuildingState ): THREE.BufferGeometry {
 	}
 	// the floor inside, seen only past the planks' joints
 	b.add( BOX, POST, at( 0, base + 0.02, 0, 2 * HALF_X - 0.06, 0.04, 2 * HALF_Z - 0.06 ) );
-	// corner posts
 	for ( const sx of [ - 1, 1 ] ) for ( const sz of [ - 1, 1 ] ) b.add( BOX, POST, at( sx * ( HALF_X - 0.03 ), base + BODY / 2, sz * ( HALF_Z - 0.03 ), 0.065, BODY, 0.065 ) );
 
 	// the lid: planks along its length, closed by a rim, a hair wider than the body
@@ -67,7 +59,7 @@ function chestGeometry( chest: BuildingState ): THREE.BufferGeometry {
 	for ( const sz of [ - 1, 1 ] ) b.add( BOX, jitter( WOOD, 50 + sz ), at( 0, lidY + ( LID - 0.05 ) / 2, sz * ( HALF_Z + 0.0 ), 2 * HALF_X + 0.02, LID - 0.05, 0.04 ) );
 	for ( const sx of [ - 1, 1 ] ) b.add( BOX, jitter( WOOD, 55 + sx ), at( sx * ( HALF_X + 0.0 ), lidY + ( LID - 0.05 ) / 2, 0, 0.04, LID - 0.05, 2 * HALF_Z + 0.02 ) );
 
-	// two bands over the lid and down the front and back, and a clasp
+	// the bands over the lid and down the front and back, and the clasp
 	const top = lidY + LID;
 	for ( const sx of [ - 1, 1 ] ) {
 
@@ -84,7 +76,7 @@ function chestGeometry( chest: BuildingState ): THREE.BufferGeometry {
 export class ChestView {
 
 	readonly mesh: THREE.Mesh;
-	/** where it was drawn for, so a different chest (a loaded game's) is drawn anew */
+	/** so a different chest (a loaded game's) is drawn anew */
 	readonly x: number;
 	readonly z: number;
 
@@ -95,7 +87,6 @@ export class ChestView {
 		this.mesh = new THREE.Mesh( chestGeometry( chest ), buildingMaterial() );
 		this.mesh.name = 'chest';
 		this.mesh.position.set( chest.x, ground, chest.z );
-		// the front (+z) faces the island's middle
 		this.mesh.rotation.y = Math.atan2( - chest.x, - chest.z );
 		this.mesh.castShadow = true;
 		this.mesh.receiveShadow = true;

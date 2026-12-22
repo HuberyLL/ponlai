@@ -4,45 +4,32 @@ import { svgEl } from './dom.ts';
 
 // A long brush stroke drawn with its ink: a canvas inside the SVG in place of a filled path.
 //
-// A long brush stroke of the interface drawn with its ink (Ink.ts): in place of a filled SVG path,
-// a canvas inside the same SVG (a foreignObject over the stroke's bounds), so the stroke keeps its
-// place, its SVG's filter (the mist shadow) and any stretch or mirror of that SVG. The outline is
-// filled as the path would be (its colour, opacity or gradient of opacities along x, fill rule),
-// then each pixel keeps the share of its ink the ink leaves (Ink.ts `inkShares`). The strokes drawn
-// so: the record's river, rule, day line and list wash (Record.ts), the build bar's two strokes
-// (BuildBar.ts), the speak bar's (SpeakBar.ts), the need bars, the ring at the feet, its 金 stroke
-// and the leader (People.ts), the forecast's stroke (Forecast.ts) and the top row's dividers
-// (TopRow.ts).
+// The canvas sits in a foreignObject over the stroke's bounds, so the stroke keeps its place, its
+// SVG's filter (the mist shadow) and any stretch or mirror of that SVG.
 //
-// Rules: it draws only when its stroke, its paint or the interface's scale changed; a stroke that
-// only moves (given in its own coordinates and placed `at` a point: the leader to the tag, the ring
-// at the feet) moves its canvas and does not draw again. Strokes the same in everything share one
-// drawing (the list's washes). A draw is synchronous, so nothing flickers, and costs a few
-// milliseconds for a long stroke. The canvas holds device pixels: the interface's scale
-// (`setInkUnit`, GameUi: its scale times the device pixel ratio) sets them, and a change of it
-// draws every ink path again. Strokes too short for the ink to show (icons, ticks) stay SVG paths.
+// It draws only when its stroke, its paint or the interface's scale changed; a stroke that only
+// moves (placed `at` a point) moves its canvas and does not draw again. A draw is synchronous, so
+// nothing flickers, and costs a few milliseconds for a long stroke. Strokes too short for the ink
+// to show (icons, ticks) stay SVG paths.
 
 export interface InkPaint {
 	/** a CSS colour, or 'currentColor' (the SVG's colour when it draws) */
 	colour: string;
-	/** the fill's opacity */
 	opacity?: number;
 	/** opacities along x (the SVG's units) between x1 and x2, as [ offset 0..1, opacity ] stops */
 	gradient?: { x1: number; x2: number; stops: readonly ( readonly [ number, number ] )[] };
-	/** the even-odd fill rule (a ring) */
+	/** for a ring */
 	evenOdd?: boolean;
 }
 
-// device pixels per unit of the interface, and the ink paths there are
 let unit = 1;
 const live = new Set<InkPath>();
-// the drawings made last, by what they show (strokes the same in everything draw once), and how
-// many are kept
+// the drawings made last, by what they show: strokes the same in everything draw once
 const drawings = new Map<string, { canvas: HTMLCanvasElement; x0: number; y0: number }>();
 const KEPT = 24;
 
-/** The interface's device pixels per unit changed: every ink path draws again (one no longer in the
- * page is dropped). */
+/** `pixels`: device pixels per unit of the interface. Every ink path draws again; one no longer
+ * in the page is dropped. */
 export function setInkUnit( pixels: number ): void {
 
 	if ( pixels === unit ) return;
@@ -68,14 +55,13 @@ export class InkPath {
 	private paint: InkPaint;
 	private stroke: Stroke | null = null;
 	private at = { x: 0, y: 0 };
-	// what the canvas shows: the outline, the paint, the seed and the scale it was drawn with; and
-	// where its bounds lie in the stroke's coordinates
+	// the outline, the paint, the seed and the scale the canvas was drawn with; and where its
+	// bounds lie in the stroke's coordinates
 	private drawn = '';
 	private x0 = 0;
 	private y0 = 0;
 
-	/** A stroke in `parent` (an SVG), its marks from `seed`, filled with `paint`; `dry`: how dry its
-	 * tail runs, as a share of the ink's (Ink.ts InkStroke). */
+	/** `parent` is an SVG; `dry`: Ink.ts InkStroke. */
 	constructor( parent: SVGElement, paint: InkPaint, seed: number, dry = 1 ) {
 
 		this.element = svgEl( 'foreignObject', { width: 0, height: 0, 'pointer-events': 'none' }, parent );
@@ -89,7 +75,7 @@ export class InkPath {
 
 	}
 
-	/** Show a stroke (null: none), its own coordinates placed at `at` in the SVG's. */
+	/** Null shows none; the stroke's own coordinates are placed at `at` in the SVG's. */
 	set( stroke: Stroke | null, at = { x: 0, y: 0 } ): void {
 
 		this.stroke = stroke && stroke.d ? stroke : null;
@@ -103,7 +89,6 @@ export class InkPath {
 
 	}
 
-	/** Fill with another paint (a need's colour as it runs low). */
 	setPaint( paint: InkPaint ): void {
 
 		this.paint = paint;
@@ -111,7 +96,6 @@ export class InkPath {
 
 	}
 
-	/** Draw the stroke, if anything it shows changed. */
 	draw(): void {
 
 		const stroke = this.stroke, paint = this.paint;
@@ -175,7 +159,7 @@ export class InkPath {
 		for ( let k = 0; k < W * H; k ++ ) if ( shares[ k ] < 1 ) data[ k * 4 + 3 ] = Math.round( data[ k * 4 + 3 ] * shares[ k ] );
 		ctx.putImageData( image, 0, 0 );
 		this.place();
-		// kept for a stroke the same in everything (a copy: this one's canvas may draw again)
+		// a copy: this one's canvas may draw again
 		const copy = document.createElement( 'canvas' );
 		copy.width = W;
 		copy.height = H;
@@ -185,7 +169,6 @@ export class InkPath {
 
 	}
 
-	// The canvas over the stroke's bounds, where the stroke is placed.
 	private place(): void {
 
 		const e = this.element, canvas = this.canvas;
@@ -197,7 +180,6 @@ export class InkPath {
 
 	}
 
-	/** Leave the page: it no longer draws. */
 	dispose(): void {
 
 		live.delete( this );
@@ -207,7 +189,7 @@ export class InkPath {
 
 }
 
-// A CSS colour (#rrggbb, or rgb() as a computed style gives it) at an opacity.
+// From #rrggbb, or rgb() as a computed style gives it.
 function rgba( colour: string, opacity: number ): string {
 
 	const c = colour.startsWith( '#' )

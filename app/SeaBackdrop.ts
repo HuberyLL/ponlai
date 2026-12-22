@@ -1,24 +1,17 @@
 // The title's live backdrop: the open sea and the sky alone, the camera drifting low over the water.
 //
-// The live title backdrop (TitleBackdrop.ts): the render pipeline's open sea and sky, with no island
-// and no world, assembled through the render pipeline's assembly (render/index.ts `startScene`) on
-// its neutral open-sea inputs (NeutralInputs.ts), as the sea test scene stands (app/scenes/
-// ScenePage.ts), and drawn with the island's look (PageSettings.ts `PAGE_LOOK`), so the title's sea
-// is the game's sea.
-// - The scene: a clear afternoon (TITLE_HOUR) on the island's 48-minute day, the weather held clear
-//   (the address's `hour`, `weather` and the other scene options still apply, as on any page); the
-//   sun, the clouds and the waves move as they do in the game.
-// - The camera floats low over the water (EYE), drifting slowly round a wide circle, and looks out
-//   past the title toward the sun's side of the sky: the sun stands to the right of the middle
-//   (SUN_ASIDE), so the glitter lies away from the title on the left, and the heading sways a little.
-//   The drift follows the scene clock's step, so a paused page holds still.
-// - The open sea's floor lies DEPTH under the sea, deep enough that the water's own colour shows; it
-//   is the only thing in the scene, and nothing casts into the sun's map.
-// - No GPU timing chooses the tier here: the page builds the stored choice, or the tier's default,
-//   and a first visit's measurement waits for the first world's load (QualityDetect.ts).
-// - Its load reports no stages: the loading screen before it is plain dark, and lifts in a short fade
-//   once the first frame is drawn, the front end already standing under it, so the whole title
-//   comes in together (LoadingScreen.ts).
+// The scene is the render pipeline's open sea on its neutral inputs, as the sea test scene stands,
+// drawn with the island's look, so the title's sea is the game's sea. The address's `hour`,
+// `weather` and the other scene options still apply, as on any page.
+//
+// - The sun stands to the right of the middle (SUN_ASIDE), so the glitter lies away from the title
+//   on the left.
+// - The floor lies deep enough (DEPTH) that the water's own colour shows.
+// - No GPU timing happens here: a first visit's measurement waits for the first world's load
+//   (QualityDetect.ts).
+// - Its load reports no stages: the loading screen before it is plain dark, and lifts once the
+//   first frame is drawn with the front end already standing under it, so the whole title comes in
+//   together.
 import * as THREE from 'three/webgpu';
 import { startScene, bakeRainCollision, defaultPlant, placeVegetation, neutralFields, neutralSeaLattice, OPEN_SEA_SHORE, Vegetation, underwaterLight, UnderwaterLightingModel, writeMeter, type RenderParts, type Shared } from '../packages/render/index.ts';
 import { browserHost } from '../packages/render/browser.ts';
@@ -41,7 +34,7 @@ const EYE = 2.4, DRIFT_RADIUS = 30, DRIFT_PERIOD = 600, SWAY = 4, SWAY_PERIOD = 
 
 const UP = new THREE.Vector3( 0, 1, 0 );
 
-/** The open sea's floor, lit as everything that reaches under the water is (lighting/Underwater.ts). */
+/** Lit as everything that reaches under the water is (lighting/Underwater.ts). */
 function seaFloor( render: RenderParts, shared: Shared, height: number ): THREE.Mesh {
 
 	const material = new THREE.MeshStandardNodeMaterial( { roughness: 0.9, metalness: 0 } );
@@ -59,7 +52,7 @@ function seaFloor( render: RenderParts, shared: Shared, height: number ): THREE.
 
 }
 
-/** Starts the live sea behind the title; `ready` runs once its parts exist, before it first shows. */
+/** `ready` runs once its parts exist, before it first shows. */
 export async function startSeaBackdrop( ready: ( backdrop: TitleBackdrop ) => Promise<void> | void ): Promise<TitleBackdrop> {
 
 	const host = browserHost( { canvasHost: document.getElementById( 'app' )!, loading: LOADING.element } );
@@ -78,7 +71,6 @@ export async function startSeaBackdrop( ready: ( backdrop: TitleBackdrop ) => Pr
 		const { camera, sky } = render;
 		const a = drift / DRIFT_PERIOD * 2 * Math.PI;
 		camera.position.set( DRIFT_RADIUS * Math.cos( a ), sea + EYE, DRIFT_RADIUS * Math.sin( a ) );
-		// the heading: the sun's, turned so the sun stands SUN_ASIDE right of the middle, swaying
 		const key = sky.keyDir;
 		const sunHeading = Math.atan2( key.x, key.z );
 		const heading = sunHeading + THREE.MathUtils.degToRad( SUN_ASIDE + SWAY * Math.sin( drift / SWAY_PERIOD * 2 * Math.PI ) );
