@@ -18,8 +18,6 @@ export class UiShared {
 	readonly game: Game;
 	/** null: none */
 	selected: EntityId | null = null;
-	/** the one the build bar shows (chosen, or under the pointer) while it is open */
-	shown: BuildingRow | null = null;
 	/** the data's rows (the debug panel's "many" rows add placeholders) */
 	resources: ResourceRow[] = withItems( RESOURCES );
 	roster: BuildingRow[] = [ ...BUILDINGS ];

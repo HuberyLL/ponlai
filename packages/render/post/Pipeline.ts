@@ -107,7 +107,7 @@ import { LensEffects } from './LensEffects.ts';
 //   local tone: the sharp image's log luminance, its bilateral grid and the grid blurred across
 //     (LocalTone.ts), at fixed sizes
 //   display (PipelineDisplay.ts): the chromatic aberration, the exposure and the grade, the film
-//     grain, dither ── displayRT
+//     grain, dither ── the display target
 //   ── copied to the screen
 //
 // Under the temporal modes (Antialiasing.ts) the scene half is jittered (the sky dome too, with its
@@ -135,7 +135,7 @@ import { LensEffects } from './LensEffects.ts';
 // The rain veil's per-pixel reactive weight (veilReactive) is a resource of its own FSR reads, so
 // FSR trusts its history less only where the veil is dense, and the meadow beside it keeps its
 // history. Outside the temporal modes every pass runs at the scene's render size or a share of it.
-// When the canvas is larger (a quality preset below the display's resolution), displayRT goes
+// When the canvas is larger (a quality preset below the display's resolution), it goes
 // through FSR 1 to the screen instead, and the dither is added there, at display pixels.
 //
 // Every pass but the scene passes and the canvas passes is a full-screen quad of its own, and no
@@ -713,13 +713,6 @@ export class Pipeline {
 	get surfaceRT(): THREE.RenderTarget {
 
 		return this.graph.target( this.resources.surfaceDepth );
-
-	}
-
-	/** The profiler labels the display pass by it. */
-	get displayRT(): THREE.RenderTarget {
-
-		return this.graph.target( this.resources.display );
 
 	}
 

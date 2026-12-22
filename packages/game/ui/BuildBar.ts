@@ -370,12 +370,7 @@ export class BuildBar {
 	update(): void {
 
 		const shared = this.shared;
-		if ( ! this.open ) {
-
-			shared.shown = null;
-			return;
-
-		}
+		if ( ! this.open ) return;
 		const { rows, grouped } = this.list();
 		const key = `${ shared.lists }|${ this.query.trim() }|${ this.group }|${ rows.map( ( r ) => r.id ).join() }`;
 		if ( key !== this.built ) {
@@ -424,7 +419,6 @@ export class BuildBar {
 		// kept on screen
 		const id = this.hover ?? this.chosen;
 		const it = id !== null ? this.items.find( ( i ) => i.row.id === id ) : undefined;
-		shared.shown = this.open && it ? it.row : null;
 		const visible = this.open && it !== undefined && it.inView;
 		css( this.detail, 'opacity', visible ? '1' : '0' );
 		if ( ! it ) return;

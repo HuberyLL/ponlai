@@ -29,8 +29,6 @@ const PRICES = {
 
 export const hasPrice = ( model ) => Object.hasOwn( PRICES, model );
 
-export const priceOf = ( model ) => PRICES[ model ];
-
 /** US dollars. */
 export function costOf( model, { input = 0, cached = 0, stored = 0, output = 0 } ) {
 

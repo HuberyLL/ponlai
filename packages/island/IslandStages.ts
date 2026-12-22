@@ -393,10 +393,6 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	const world = buildWorldMeshes( data, textures, shared, waveMaps, fields, reefMap );
 	island.world = world;
 	scene.add( world.group );
-	// the content by kind, for the profiler (render/ContentList.ts): the land, its stones, the sea floor
-	render.content.add( 'terrain', [ world.island ] );
-	render.content.add( 'rocks', [ world.rocks ] );
-	render.content.add( 'seabed', [ world.seabed ] );
 	// The stone outcrops (world/ResourceView.ts): the cliff's rock, dry, out of the world's group (its
 	// one-time bakes: a gathered stone leaves nothing behind), each stone hidden as the game's rules
 	// take it (the island's resources, with the plants: `createVegetation`)
@@ -404,7 +400,6 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	staged( island ).outcropView = outcrops;
 	staged( island ).outcrops = outcrops.mesh;
 	scene.add( outcrops.mesh );
-	render.content.add( 'outcrops', [ outcrops.mesh ] );
 	// The sea's life is laid out from one reading of its habitat (life/SeaHabitat.ts): the land's
 	// fields, the floor's zones and the reef's bodies.
 	const habitat = new SeaHabitat( data, island.landInfo.size );
@@ -412,7 +407,6 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	// same on every tier.
 	island.seaLife = new SeaLife( habitat, shared, waveMaps, render.simTime, render.sky.exposure.nightMeterLift );
 	scene.add( island.seaLife.group );
-	render.content.add( 'sea life', [ island.seaLife.group ] );
 	// The coast's seabirds (life/birds/Birds.ts), unless `birds=off`; the sea mirrors them (their
 	// mesh's box is the whole air: BirdBatch.ts). The sanderlings find their beaches by the terrain's
 	// beach share.
@@ -422,7 +416,6 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 
 		scene.add( island.birds.mesh );
 		render.movingShadows!.addCaster( island.birds.batch.shadowMesh );
-		render.content.add( 'birds', [ island.birds.mesh, island.birds.batch.shadowMesh ] );
 
 	}
 	// The sea floor's meadows and reef (life/FloorLife.ts), in the world's group: the refracted sun's
@@ -439,7 +432,6 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 
 	} );
 	world.group.add( island.floorLife.group );
-	render.content.add( 'floor life', [ island.floorLife.group ] );
 	// (out of the sea's mirror, render/ocean/SeaMirror.ts: the swimmers that never reach the surface,
 	// and the floor's life, every kind of which stays deeper under the sea's level than the mirror's
 	// near plane, its tallest the Sargassum, BEDS.clear under it in FloorLife.ts; its instanced draws
@@ -472,19 +464,6 @@ export function createWorldViews( render: RenderParts, island: IslandParts ) {
 		// (out of the sea's mirror: world/FallingLeaves.ts)
 		render.pipeline.seaMirror.leaveOut( island.fallingLeaves.mesh );
 		scene.add( island.fallingLeaves.mesh );
-		// the leaves set their mesh's `visible` from their option every frame: hidden by the option
-		const leaves = island.fallingLeaves;
-		let shown: boolean | null = null;
-		render.content.add( 'falling leaves', [ leaves.mesh ], { hide: ( hidden ) => {
-
-			if ( hidden ) {
-
-				shown ??= leaves.enabled;
-				leaves.enabled = false;
-
-			} else if ( shown !== null ) leaves.enabled = shown;
-
-		} } );
 
 	}
 	// The chunks' borders (GUI Ground folder, ?chunkBorders), built on first show.
@@ -564,7 +543,6 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 
 		const mesh = hamletMesh( hamlet );
 		island.world.group.add( mesh );
-		render.content.add( 'hamlet', [ mesh ] );
 		const lamp = hamletLamp( hamlet, render.sky.exposure.nightMeterLift );
 		render.localLights.add( hamletFireLight( lamp ) );
 		// (`flags=builtProbes:false`: the probes as the load baked them, to compare;
@@ -637,7 +615,6 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	if ( island.crabs ) {
 
 		render.scene.add( island.crabs.group, island.crabs.sea );
-		render.content.add( 'crabs', [ island.crabs.group, island.crabs.sea, ...island.crabs.casters ] );
 		render.refractedSun?.bindTerrain( island.crabs.sea, render.waveMaps );
 		for ( const mesh of island.crabs.casters ) render.movingShadows!.addCaster( mesh );
 

@@ -118,10 +118,6 @@ export function openSeaBeds( x: number, z: number, floor: number ): [ number, nu
 
 }
 
-// The open sea's mean seagrass cover (openSeaBeds over a large area of floor within its depths),
-// for the water's estimate of the floor beyond the beds it is given.
-export const OPEN_SEAGRASS_MEAN = 0.186;
-
 // ------------------------------------------------------------------ the floor
 
 export { SHELF_CEILING };

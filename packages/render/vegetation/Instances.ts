@@ -61,18 +61,7 @@ export class InstancePool<K extends string> {
 
 	}
 
-	addAttributes( geometry: THREE.BufferGeometry, capacity: number ): THREE.BufferGeometry {
-
-		for ( const a of this.attributes ) {
-
-			if ( a.name !== 'instanceColor' ) geometry.setAttribute( a.name, new THREE.InstancedBufferAttribute( new Float32Array( capacity * a.itemSize ), a.itemSize ) );
-
-		}
-		return geometry;
-
-	}
-
-	/** An instanced mesh of `capacity` instances on `geometry` (its attributes added: addAttributes),
+	/** An instanced mesh of `capacity` instances on `geometry` (its attributes on it already),
 	 * empty: `set` fills it. */
 	mesh( geometry: THREE.BufferGeometry, material: THREE.Material, capacity: number ): THREE.InstancedMesh {
 

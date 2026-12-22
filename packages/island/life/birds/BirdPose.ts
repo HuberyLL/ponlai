@@ -63,17 +63,6 @@ export function qYawPitchRoll( out: Quat, yaw: number, pitch: number, roll: numb
 
 }
 
-export function qRotate( out: Vec3, q: Quat, x: number, y: number, z: number ): Vec3 {
-
-	const qx = q[ 0 ], qy = q[ 1 ], qz = q[ 2 ], qw = q[ 3 ];
-	const tx = 2 * ( qy * z - qz * y ), ty = 2 * ( qz * x - qx * z ), tz = 2 * ( qx * y - qy * x );
-	out[ 0 ] = x + qw * tx + qy * tz - qz * ty;
-	out[ 1 ] = y + qw * ty + qz * tx - qx * tz;
-	out[ 2 ] = z + qw * tz + qx * ty - qy * tx;
-	return out;
-
-}
-
 const v3 = (): Vec3 => [ 0, 0, 0 ];
 const q1 = (): Quat => [ 0, 0, 0, 1 ];
 const copy = ( out: number[], a: readonly number[] ) => {

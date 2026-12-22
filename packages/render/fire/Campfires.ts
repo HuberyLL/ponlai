@@ -12,7 +12,6 @@ import {
 	screenCoordinate, select, sin, smoothstep, sqrt, texture, texture3D, textureLoad, textureSize, uniform, uv, varying, vec2,
 	vec3, vec4,
 } from 'three/tsl';
-import type { Declarations } from '../Extensions.ts';
 import { fetchAsset } from '../FetchAsset.ts';
 import { tuneApply } from '../debug/Tune.ts';
 import type { LocalLightKind, LocalSourceSpec } from '../lighting/LocalLights.ts';
@@ -132,8 +131,6 @@ const SOFT = 0.25;
  * a level on average. */
 const FINE = 0.05;
 const COARSE = 0.15;
-
-export const CAMPFIRE_DECLARATIONS: Declarations = { cost: 'campfireSteps', testMode: 'stateless' };
 
 type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;

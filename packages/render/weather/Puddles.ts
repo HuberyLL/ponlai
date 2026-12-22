@@ -38,9 +38,6 @@ export const puddleField = Fn( ( [ xz, wetness, relief ]: [ V2, F, F ] ) => {
 /** The wetness up to which no water stands (`puddleField`'s cover is exactly 0 there). */
 export const PUDDLE_WET = 0.3;
 
-/** Standing water, 0 to 1 (the cover of `puddleField` on neutral relief). */
-export const puddleCover = ( xz: V2, wetness: F ) => puddleField( xz, wetness, float( 0.5 ) ).x;
-
 const rippleHash = Fn( ( [ p ]: [ V2 ] ) => {
 
 	return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ).mul( 43758.5453 ) );

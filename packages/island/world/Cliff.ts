@@ -51,8 +51,7 @@
 //   frame where it would reach further; the scars are cut in order of level and seed key. So the
 //   wall at a point depends only on the land's distance field within 25 m of it, bit for bit
 //   (`CliffWall`'s `area` is the box it is evaluated in, grown by 25 m), which the chunk checks
-//   rely on (tools/island/verify-world-chunks.mjs: S2's block, D1); tools/island/verify-world-stats.mjs
-//   checks that the reach clamp trims nothing and what the octagon breaks off.
+//   rely on (tools/island/verify-world-chunks.mjs: S2's block, D1).
 // - Natural rock, never masonry: the two joint sets run oblique to the world's axes, no level
 //   courses or evenly spaced joints. Scar floors and roofs lie on a parting only some of the time;
 //   partings and soft beds open over a few metres and pinch out; under the meadow the wall weathers
@@ -267,7 +266,7 @@ const GULLY = { spacing: 3.7, keep: 0.55, level: LEVELS.length };
 // joint face whose leaning sides splay out at the toe, or that runs straight on across a bay) end
 // there in vertical breaks across the scar, in its own frame, rather than in a cut along the
 // world's axes.
-export const REACH_A = 4.5, REACH_B = 3.0;
+const REACH_A = 4.5, REACH_B = 3.0;
 // No scar reaches further behind the face than this (m), so the meadow keeps its plateau.
 const MAX_REACH = 1.3;
 // The meadow's planting height: a floor cut into the lip stays clear below it.

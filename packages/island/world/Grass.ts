@@ -12,7 +12,7 @@ import { HEIGHT_MAP, LIP, SWARD_DEPTH, type GrassPlan } from './GrassGround.ts';
 import { GROVES } from '../things/bamboo/Groves.ts';
 import { soilGroveAt } from '../materials/Soil.ts';
 export { plantGrass, type GrassPlan } from './GrassGround.ts';
-import { canopyTopMap, setCanopyTop, setSwardField, swardMap, tuftCrowns } from './SwardField.ts';
+import { setSwardField, swardMap, tuftCrowns } from './SwardField.ts';
 import { BARE_GROUND, FULL_LENGTH, GRASS_SHADOW, groundHeights, groundMap, groundTexture, lipMap, meadowLayerDepth, meadowLayerLight } from './MeadowLayer.ts';
 
 // The meadow: one grass blade per cell of a world grid, generated on the GPU as the view changes.
@@ -1390,9 +1390,7 @@ function bladeGeometry( verts = VERTS ): THREE.BufferGeometry {
 /** The meadow's group: its one mesh of blades, generated for each view as it draws. */
 export function buildGrass( plan: GrassPlan, shared: Shared ): THREE.Group {
 
-	const crowns = tuftCrowns( [ plan.crowns ] );
-	setSwardField( swardMap( plan.sward, SWARD_FALLBACK, crowns ) );
-	setCanopyTop( canopyTopMap( crowns ) );
+	setSwardField( swardMap( plan.sward, SWARD_FALLBACK, tuftCrowns( [ plan.crowns ] ) ) );
 	const blades = new MeadowBlades( groundTexture( plan.ground ), groundTexture( plan.lip, MEADOW_SIZE, 'grassLip' ), plan.box, shared.wind );
 	// the near draw and the far one (LOW), each from its own arguments in the one indirect buffer;
 	// the first to draw for a camera generates the blades (`update` does nothing again for it)

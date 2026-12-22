@@ -530,12 +530,6 @@ export function rootHash( root: Node<'vec2'> ): Node<'float'> {
 
 }
 
-export function rootPhase( root: Node<'vec2'> ): Node<'float'> {
-
-	return rootHash( root ).mul( Math.PI * 2 );
-
-}
-
 /** CPU integration of weather wind, independent of accelerated celestial time. Weather
  * already eases its speed/heading; this class integrates that changing velocity rather than
  * multiplying it by the elapsed scene time, which would teleport clouds and plant phases. */

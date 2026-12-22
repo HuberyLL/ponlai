@@ -77,13 +77,6 @@ export function solveToneCurve( { toe, mid, white }: ToneCurve ): number[] {
 
 }
 
-export function toneAt( k: readonly number[], x: number ): number {
-
-	const [ a, b, c, d, e, f ] = k;
-	return Math.min( Math.max( ( ( a * x + b ) * x + c ) * x / ( ( ( d * x + e ) * x + f ) * x + 1 ), 0 ), 1 );
-
-}
-
 /** What fails the checks (see the header), or null. */
 export function checkToneCurve( k: readonly number[], white: number ): string | null {
 

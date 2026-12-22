@@ -976,13 +976,6 @@ export class Atmosphere {
 
 	}
 
-	transmittanceToSpace( dir: V3 ): V3 {
-
-		const q = transmittanceUV( this.viewHeight, dir.y );
-		return texture( this.transmittanceLUT.texture, q ).level( float( 0 ) ).rgb;
-
-	}
-
 	/** The transmittance from `heightKm` above the sea toward a direction of elevation sine `mu`,
 	 * read from the LUT, the ray held just above the ground's horizon as the CPU twin traces it
 	 * (`sunTransmittance`): the cirrus's sunlight at each of its points (Clouds.ts

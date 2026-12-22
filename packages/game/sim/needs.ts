@@ -42,13 +42,6 @@ export function fillNeeds( n: Needs ): Needs {
 
 }
 
-/** Whether any need is critical. */
-export function isPressed( n: Readonly<Needs> ): boolean {
-
-	return needs().some( ( { id } ) => n[ id ] <= CRITICAL_NEED );
-
-}
-
 export function fellCritical( was: number, now: number ): boolean {
 
 	return was > CRITICAL_NEED && now <= CRITICAL_NEED;

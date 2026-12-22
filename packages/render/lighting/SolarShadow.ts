@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import {
 	Fn, If, Loop, array, uniform, texture, textureLoad, reference, float, int, vec2, vec3, vec4, ivec2, uv,
 	min, max, abs, clamp, cos, sin, dot, select, dFdx, dFdy, floor, fract, mix, smoothstep, step, positionWorld,
-	interleavedGradientNoise, vogelDiskSample, screenCoordinate,
+	interleavedGradientNoise, screenCoordinate,
 } from 'three/tsl';
 import { TEMPORAL } from '../post/Antialiasing.ts';
 import { jitter } from '../post/Jitter.ts';
@@ -272,30 +272,6 @@ export function solarVolumeVisibility( depth: THREE.Texture | THREE.TextureNode,
 
 		} );
 		return visibility;
-
-	} )();
-
-}
-
-// three's PCFShadowFilter: five bilinear comparisons on a Vogel disk of one texel's radius, the disk
-// turned per pixel by interleaved gradient noise (fixed per pixel, so a paused frame is bit-identical). Each
-// comparison gathers its footprint's comparisons (solarVolumeVisibility), so it runs in any control
-// flow.
-export function solarPCFVisibility( depth: THREE.Texture | THREE.TextureNode, coordinate: V3, mapSize: V2, active?: B, layer?: number ): F {
-
-	return Fn( () => {
-
-		const sc = coordinate.toVar();
-		const phi = interleavedGradientNoise( screenCoordinate.xy ).mul( 2 * Math.PI ).toVar();
-		const texel = vec2( 1 ).div( max( mapSize, vec2( 1 ) ) ).toVar();
-		let sum: F = float( 0 );
-		for ( let i = 0; i < 5; i ++ ) {
-
-			const at = vec3( sc.xy.add( ( vogelDiskSample( int( i ), int( 5 ), phi ) as unknown as V2 ).mul( texel ) ), sc.z );
-			sum = sum.add( solarVolumeVisibility( depth, at, mapSize, active, layer ) );
-
-		}
-		return sum.div( 5 );
 
 	} )();
 

@@ -9,9 +9,8 @@ import { checkDeclarations, type Declarations } from '../Extensions.ts';
 //   (`close`), and an `add` after it throws, naming the kind and what had already read the kinds: a
 //   kind registered late would be in no scene, prepass, shadow box or rain bake, and nothing else
 //   would say so. Every kind is registered before that call.
-// - Order: the kinds are registered in the order the scene draws them (today the grass, then the
-//   yunpeng, then the bamboo's culms and leaves), and
-//   every list keeps it: draws of equal render order and depth keep their order.
+// - Order: the kinds are registered in the order the scene draws them, and every list keeps it:
+//   draws of equal render order and depth keep their order.
 // - The depth prepass (`prepass`, VegetationPrepass.ts) and the shadow filter (`shadowFilter`,
 //   SunShadow.ts) are separate choices. The shadow filter is still read from the materials'
 //   vegetation tag (`userData.vegetation`, vegetation/Coverage.ts markVegetation), which the depth

@@ -4,7 +4,7 @@ import {
 	max, sqrt, normalize, select, clamp, refract,
 } from 'three/tsl';
 import type { Shared } from '../shared.ts';
-import { solarShadowVisibility, solarVolumeVisibility } from './SolarShadow.ts';
+import { solarShadowVisibility } from './SolarShadow.ts';
 import { NORMAL_OFFSET } from './SunShadow.ts';
 import { debugFlags } from '../debug/DebugFlags.ts';
 import { LEVEL_MARGIN, type SubmergedSubset } from './CasterFormat.ts';
@@ -387,28 +387,6 @@ export class RefractedSun {
 		// texels
 		const soft = { spread: this.shared.forwardAngle.mul( 2 ), texel, depthRange: this.depthRange, search: SOFT_SEARCH };
 		return solarShadowVisibility( this.target.depthTexture!, coordinate, { mapSize: this.mapSize, active, soft } );
-
-	}
-
-	submergedVolumeCoordinateNode( point: V3 ): V3 {
-
-		return shadowCoordinate( point, this.matrix, this.contactBias.div( this.depthRange ) );
-
-	}
-
-	submergedVolumeVisibilityAtCoordinateNode( coordinate: V3 ): F {
-
-		return solarVolumeVisibility( this.target.depthTexture!, coordinate, this.mapSize );
-
-	}
-
-	submergedVolumeVisibilityNode( point: V3 ): F {
-
-		// A point in water has no surface normal to offset. Retain only the small ray
-		// clearance used by terrain; points above the interface have no submerged ray leg.
-		const coordinate = this.submergedVolumeCoordinateNode( point );
-		const visibility = this.submergedVolumeVisibilityAtCoordinateNode( coordinate );
-		return select( point.y.lessThan( this.shared.waterLevel ), visibility, float( 1 ) );
 
 	}
 

@@ -105,8 +105,8 @@ export const aoSetting = (): boolean => flagOr( debugFlags.gtao, screenShade.ao 
 // start keeps a blade from shading itself. O0 and DELTA centre a band of 1.6 steps on a mean
 // occlusion of 0.14; the steps weigh alike (no data for another profile). A march twice as long and
 // a wall three times as thick shaded the game's view by about a quarter more, still in specks: the
-// clumps' broad shadow is the crowns' (MeadowCanopy.ts `meadowCastLight`) and the clumps' dome
-// (Grass.ts).
+// clumps' broad shadow is the crowns' on the ground (MeadowCanopy.ts `meadowGroundLight`) and the
+// clumps' dome (Grass.ts).
 const STEPS = 16, REACH = 0.8, THICK = 0.3, K = 500, O0 = 0.1, DELTA = 0.1;
 type MarchTerms = { readonly steps: number; readonly reach: number; readonly thick: number };
 const MARCH: MarchTerms = { steps: STEPS, reach: REACH, thick: THICK };

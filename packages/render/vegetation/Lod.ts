@@ -28,13 +28,6 @@ type F = THREE.Node<'float'>;
 
 /** The share of its parts a record keeps at `distance` (m) from the view camera, beyond
  * `reference` where it keeps them all (1 within it). */
-export function screenShare( distance: number, reference: number ): number {
-
-	const r = reference / Math.max( distance, 1e-3 );
-	return Math.min( r * r, 1 );
-
-}
-
 export const screenShareNode = Fn( ( [ distance, reference ]: [ F, F ] ) => {
 
 	const r = reference.div( max( distance, float( 1e-3 ) ) );
@@ -99,7 +92,7 @@ export const THIN = { fade: 0.25, least: 0.25 } as const;
 export const thinShareNode = ( distance: F, reference: F ): F => max( screenShareNode( distance, reference ), float( THIN.least ) );
 
 /** The far level's share in the switch's band, 0 at `start` (m) and 1 at ( 1 + band ) start, as
- * v = saturate( a d^2 + b ): the band's ends in the screen share's square measure (`screenShare`),
+ * v = saturate( a d^2 + b ): the band's ends in the screen share's square measure (`screenShareNode`),
  * so it eases in as the plant's area on screen shrinks. */
 export const levelFade = Fn( ( [ distance, start ]: [ F, F ] ) => {
 
