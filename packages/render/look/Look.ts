@@ -280,12 +280,6 @@ export interface SkyLook {
 	/** The light the sky lends the land by the sun's elevation (degrees, descending): the setting
 	 * side, the setting side under cloud and the rising side. */
 	landSky: { setting: readonly LandSkyRow[]; clouded: readonly LandSkyRow[]; rising: readonly LandSkyRow[] };
-	/** The clear-sky fill light (an A/B, off by default): the gain's extra share by elevation, its tint and amount. */
-	clearSkyFill: readonly { at: number; share: number }[];
-	clearSkyFillTint: readonly [ number, number, number, number ];
-	/** The low sun's shadow tint (an A/B, off by default) and its colour. */
-	lowSun: { full: number; top: number; amount: number };
-	lowSunTint: Triple;
 	/** How far a deck draws the key toward white at the same luminance. */
 	keyDeckWhite: number;
 	/** The sky's light against the sun's, and the clear day's gain over it. */

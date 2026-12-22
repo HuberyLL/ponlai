@@ -158,11 +158,6 @@ export const NEUTRAL_LOOK: Look = {
 	sky: {
 		cloudLightTint: [ 1, 1, 1, 0 ],
 		landSky: { setting: [ { at: 0 } ], clouded: [ { at: 0 } ], rising: [ { at: 0 } ] },
-		clearSkyFill: [ { at: 0, share: 0 } ],
-		clearSkyFillTint: [ 1, 1, 1, 0 ],
-		// (the elevations only have to differ: the amount is 0)
-		lowSun: { full: 0, top: 1, amount: 0 },
-		lowSunTint: [ 1, 1, 1 ],
 		keyDeckWhite: 0,
 		// the atmosphere's own light, at every hour
 		skyLight: { day: [ { at: 0, name: 'day', values: WHITE() } ], night: WHITE() },
