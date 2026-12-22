@@ -23,12 +23,11 @@ type V3 = THREE.Node<'vec3'>;
 
 // Tileable noise fields for the clouds: the shape noise and the cirrus patches.
 //
-// Tileable fields for the clouds:
 //   shape    64^3 RGB  Perlin-Worley shape noise at three frequencies, with its mip chain
 //            (`public/clouds/baseShape64.bin`, from tidewater's Sky Pro clouds)
 //   synoptic 512^2     R the thin cloud layer's patches, over a few to twenty kilometres (Clouds.ts
 //                      `streaksAt`)
-// Every field repeats over [0, 1), so a wrapped wind offset never shows a seam.
+// Each repeats over [0, 1), so a wrapped wind offset never shows a seam.
 
 export const SYNOPTIC_RES = 512;
 
@@ -87,10 +86,10 @@ const gradientFbm = ( p: V2, cx: number, cy: number, seed: number ) =>
 		.add( gradientNoise2( p.add( seed * 2.3 ), cx * 4, cy * 4 ).mul( 0.15 ) ).mul( 1.6 ).add( 0.5 );
 
 
-/** Bake the synoptic field (the cirrus patches): two fractal noises of 20 x 28 and 56 x 80
- * cells over the field (sky/CloudModel.ts SYNOPTIC_SIZE), weighted 0.7 and 0.3. At half those counts a
+/** Bake the synoptic field (the cirrus patches): two fractal noises of 20 x 28 and 56 x 80 cells
+ * over the field (sky/CloudModel.ts SYNOPTIC_SIZE), weighted 0.7 and 0.3. At half those counts a
  * low sun's view toward it held one patch across most of its sky, read as a single sheet; at these
- * its patches stand apart with sky between them. Needs an initialised renderer. */
+ * its patches stand apart with sky between them. */
 export function bakeSynoptic( renderer: THREE.WebGPURenderer ): THREE.StorageTexture {
 
 	const synoptic = new THREE.StorageTexture( SYNOPTIC_RES, SYNOPTIC_RES );
@@ -112,8 +111,8 @@ export function bakeSynoptic( renderer: THREE.WebGPURenderer ): THREE.StorageTex
 
 }
 
-/** Load the 64^3 shape noise and its mip chain. The file is gzip-compressed: a 16 byte header
- * ('NZZ1', version, channel count, three u16 dimensions, a u8 mip count) and RGBA8 mips. */
+/** The file is gzip-compressed: a 16 byte header ('NZZ1', version, channel count, three u16
+ * dimensions, a u8 mip count) and RGBA8 mips. */
 export async function loadCloudShape( renderer: THREE.WebGPURenderer ): Promise<THREE.Data3DTexture> {
 
 	const response = await fetchAsset( 'clouds/baseShape64.bin' );

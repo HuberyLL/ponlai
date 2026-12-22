@@ -13,13 +13,12 @@ import { MATERIAL_FULL, materialQuality } from './MaterialQuality.ts';
 
 // Hex-tiling: a texture read without a regular repeat, its grain sharp inside each tile.
 //
-// Hex-tiling (Mikkelsen 2022, after Heitz and Neyret's histogram-preserving tiling, HPG 2018):
-// the plane is cut into a triangle grid whose vertices are the centres of hexagonal tiles. Each
-// tile reads the texture with its own random offset and a small random rotation, and a point
-// blends the three tiles of its triangle, weighted by its barycentric coordinates raised to a
-// high power (so most of a tile reads one sample) and by each sample's height, so the higher
-// relief wins at the seams instead of the two cross-fading into a blur. The texture never repeats
-// on a regular lattice, while its own grain stays sharp inside each tile.
+// After Heitz and Neyret's histogram-preserving tiling, HPG 2018: the plane is cut into a triangle
+// grid whose vertices are the centres of hexagonal tiles. Each tile reads the texture with its own
+// random offset and a small random rotation, and a point blends the three tiles of its triangle,
+// weighted by its barycentric coordinates raised to a high power (so most of a tile reads one
+// sample) and by each sample's height, so the higher relief wins at the seams instead of the two
+// cross-fading into a blur.
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -31,9 +30,8 @@ type V4 = THREE.Node<'vec4'>;
 const GRID = 2 * Math.sqrt( 3 );
 
 // One tile's read: the sample position (rotated about the tile's centre and shifted by a hash of
-// its vertex) and the rotation's cosine and sine, for the gradients and for turning a sampled
-// slope back into the surface's frame. The hash is Hoskins's, as for the procedural textures, in
-// place of the demo's sine hash and integer angle formula.
+// its vertex) and the rotation's cosine and sine, for the gradients and for turning a sampled slope
+// back into the surface's frame.
 export const hexTap = Fn( ( [ st, vertex, rate, maxAngle ]: [ V2, V2, F, F ] ) => {
 
 	const cen = vec2( vertex.x.add( vertex.y.mul( 0.5 ) ), vertex.y.mul( 1 / 1.15470054 ) ).div( rate.mul( GRID ) );
@@ -87,7 +85,6 @@ const SKIP_FROM = 0.03, SKIP_TO = 0.06;
 // narrow. At the full quality the factor is exactly 1.
 const LEAN_FROM = 0.25, LEAN_TO = 0.5;
 
-// The three tiles' base weights, those negligible set to zero.
 export function hexBaseWeights( w: V3 ): V3 {
 
 	const b = pow( w, vec3( HEX_EXPONENT ) ).toVar();
@@ -98,7 +95,7 @@ export function hexBaseWeights( w: V3 ): V3 {
 
 }
 
-// The final weights from the base weights and each tile's height in [0, 1].
+// `height`: each tile's, in [0, 1].
 export function hexWeights( base: V3, height: V3 ): V3 {
 
 	const W = base.mul( mix( vec3( 1 ), height, HEX_CONTRAST ) );
@@ -118,7 +115,6 @@ export const rotateBack = ( d: V2, tap: V4 ): V2 => vec2( d.x.mul( tap.z ).sub( 
 // holds the normal's x and y only) are summed with one set of weights, from the colour's height. Call it inside the branch that
 // needs the scan; the reads are explicit-gradient, so they may sit in non-uniform control flow.
 export interface HexScan {
-	// texture arrays and the scan's layer in them
 	colour: THREE.Texture; normal: THREE.Texture; layer: number;
 	// the texture's scale over st, the grid's rate and the tiles' largest turn in radians
 	scale: number; rate: number; maxAngle: number;

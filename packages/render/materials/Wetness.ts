@@ -20,13 +20,12 @@ type V3 = THREE.Node<'vec3'>;
 
 // Wet materials: pores darken, a water film glosses, standing water fills the hollows.
 //
-// Wet materials after Sébastien Lagarde, "Water drop 3a / 3b - Physically based wet surfaces"
-// (2013): water first fills the pores of a rough, porous surface (it darkens and loses a little
-// roughness), then a film of water covers it (water's own smooth specular and a flatter normal),
-// and finally standing water fills the hollows (see ../weather/Puddles.ts).
-// Rules: wetness darkens exposed rock and plants within small limits, glosses bare stone,
-// persists after rain and leaves the tidal band alone; dry weather renders exactly as without it.
-// Water runs down the cliffs in sparse darker runnels while they are wet.
+// After Sébastien Lagarde, "Water drop 3a / 3b - Physically based wet surfaces" (2013): water first
+// fills the pores of a rough, porous surface (it darkens and loses a little roughness), then a film
+// of water covers it (water's own smooth specular and a flatter normal), and finally standing water
+// fills the hollows (see ../weather/Puddles.ts). Rules: wetness darkens exposed rock and plants
+// within small limits, glosses bare stone, persists after rain and leaves the tidal band alone; dry
+// weather renders exactly as without it.
 
 // Water's hemispherical reflectance for diffuse light (n = 1.33), and the internal reflectance of
 // the same interface seen from below: everything beyond the critical angle returns to the ground.
@@ -38,7 +37,6 @@ const R_INTERNAL = 1 - ( 1 - R_EXTERNAL ) / ( 1.33 * 1.33 );
 const DARKENING = 0.62;
 /** Roughness of a water film over stone; standing water is smoother still. */
 export const FILM_ROUGHNESS = 0.1;
-/** Specular reflectance at normal incidence of a water surface (n = 1.33) and of the dry materials. */
 export const WATER_F0 = 0.02, DRY_F0 = 0.04;
 
 /** Porosity from roughness, as Lagarde 3b suggests without a porosity map: smooth surfaces hold
