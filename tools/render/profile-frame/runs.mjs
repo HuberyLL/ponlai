@@ -541,10 +541,9 @@ export async function runPair( context, bases, evals, log, names = sceneNames, t
 }
 
 // toggle: one page, an expression flipped every BLOCK frames. `toggles` lists the expressions, each
-// `{ name, js }` (--toggle's one, named 'toggle'), or is a function of the loaded page that gives
-// them (--content: one per kind of the page's content list); each scene runs them one after
-// another, each warmed in both states and measured in its own blocks. `runs` holds each toggle's
-// pair of results ([ A, B ], by name), made as the toggles are known.
+// `{ name, js }` (--toggle's one, named 'toggle'); each scene runs them one after another, each
+// warmed in both states and measured in its own blocks. `runs` holds each toggle's pair of results
+// ([ A, B ], by name).
 export async function runToggle( page, base, evalJs, toggles, log, names = sceneNames, timestamps = TIMESTAMP_MODE !== 'off', runs = {} ) {
 
 	beginScene( names[ 0 ] );
@@ -555,8 +554,7 @@ export async function runToggle( page, base, evalJs, toggles, log, names = scene
 	const gpuIdle = await loadIdle( log );
 	const loaded = await load( page, base, SCENES[ names[ 0 ] ].q, timestamps );
 	log( `loaded ${ loaded.url } in ${ ( loaded.loadMs / 1000 ).toFixed( 1 ) } s (world cache ${ JSON.stringify( loaded.startup.diagnostics.worldCache ) })` );
-	const list = typeof toggles === 'function' ? await toggles( page ) : toggles;
-	for ( const t of list ) {
+	for ( const t of toggles ) {
 
 		runs[ t.name ] ??= [ newRun(), newRun() ];
 		for ( const run of runs[ t.name ] ) run.loads.push( { scenes: names, loadMs: loaded.loadMs, url: loaded.url, gpuIdle, startup: loaded.startup, hooks: loaded.hooks } );
@@ -584,9 +582,9 @@ export async function runToggle( page, base, evalJs, toggles, log, names = scene
 		}
 		const def = SCENES[ scene ];
 		const { switchMs } = await prepare( page, scene, evalJs, true );
-		for ( const t of list ) {
+		for ( const t of toggles ) {
 
-			step( list.length > 1 ? `the toggle '${ t.name }'` : 'the toggle' );
+			step( toggles.length > 1 ? `the toggle '${ t.name }'` : 'the toggle' );
 			// both states warmed (B, then A, which the blocks start with)
 			const warmed = [];
 			for ( const on of [ true, false ] ) warmed.push( ( await warm( frames, [ await apply( t.js, on ) ], on ? WARMUP : 1 ) )[ 0 ] );
@@ -628,7 +626,7 @@ export async function runToggle( page, base, evalJs, toggles, log, names = scene
 				requestAnimationFrame( step );
 
 			} ), { js: t.js, block: BLOCK, blocks: BLOCKS, order: ORDER } );
-			if ( k === 0 ) log( `${ scene.padEnd( 20 ) } ${ list.length > 1 ? `${ t.name }: ` : '' }switched in ${ Math.round( switchMs ) } ms; warmed B ${ warmed[ 0 ].seconds } s (${ warmed[ 0 ].pipelines } pipelines), A ${ warmed[ 1 ].seconds } s (${ warmed[ 1 ].pipelines }); ${ BLOCKS } blocks of ${ BLOCK } frames in ${ ( ( marks[ marks.length - 1 ].t - marks[ 0 ].t ) / 1000 ).toFixed( 1 ) } s` );
+			if ( k === 0 ) log( `${ scene.padEnd( 20 ) } ${ toggles.length > 1 ? `${ t.name }: ` : '' }switched in ${ Math.round( switchMs ) } ms; warmed B ${ warmed[ 0 ].seconds } s (${ warmed[ 0 ].pipelines } pipelines), A ${ warmed[ 1 ].seconds } s (${ warmed[ 1 ].pipelines }); ${ BLOCKS } blocks of ${ BLOCK } frames in ${ ( ( marks[ marks.length - 1 ].t - marks[ 0 ].t ) / 1000 ).toFixed( 1 ) } s` );
 			await checkState( page, scene );
 			scenes.push( { scene, toggle: t.name, marks, switch: { ms: r2( switchMs ), warmB: warmed[ 0 ], warmA: warmed[ 1 ] } } );
 			progress();
@@ -641,7 +639,7 @@ export async function runToggle( page, base, evalJs, toggles, log, names = scene
 		const origin = await frames.origin();
 		const scaleLog = SCALE_LOG ? await scaleChanges( page ) : undefined;
 		if ( SCALE_LOG ) log( `${ scene.padEnd( 20 ) } scale changes: ${ scaleLogText( scaleLog ) }` );
-		for ( const t of list ) {
+		for ( const t of toggles ) {
 
 			const mine = scenes.filter( ( x ) => x.scene === scene && x.toggle === t.name );
 			const pooled = [ [], [] ], slices = [ [], [] ];
@@ -663,7 +661,7 @@ export async function runToggle( page, base, evalJs, toggles, log, names = scene
 			for ( const v of [ 0, 1 ] ) {
 
 				runs[ t.name ][ v ].scenes[ scene ] = { ...summarise( pooled[ v ] ), switch: mine[ 0 ].switch, gpuIdle: sceneIdle.idle?.mean ?? null, contended: sceneIdle.contended, slices: slices[ v ], ...( SCALE_LOG ? { scaleLog } : {} ) };
-				await sceneDone( { ...( typeof toggles === 'function' ? { mode: 'content', kind: t.name } : { mode: 'toggle' } ), variant: 'AB'[ v ], timestamps, scene, result: runs[ t.name ][ v ].scenes[ scene ] } );
+				await sceneDone( { mode: 'toggle', variant: 'AB'[ v ], timestamps, scene, result: runs[ t.name ][ v ].scenes[ scene ] } );
 
 			}
 
