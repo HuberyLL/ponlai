@@ -4,9 +4,10 @@
 // own. A command that may run longer than a few minutes (a capture set, a profile, a build of the
 // references) runs as a job; whoever waits for it, or for anything else, waits here. Every job
 // writes the same start and end lines, and `wait` knows a job has ended even when it was killed
-// before it could say so, so no wait hangs on a line that never comes. Every command also starts
-// the disk clean in the background when one is due (tools/kit/storage.mjs, every 6 h): every
-// session waits through here, so the clean needs no schedule of its own.
+// before it could say so, so no wait hangs on a line that never comes. In a checkout whose own
+// settings turn the automatic disk clean on (tools/kit/storage.mjs; off without them), every command
+// also starts it in the background when one is due, every 6 h: every session waits through here, so
+// the clean needs no schedule of its own.
 //
 // Usage:
 //   node tools/kit/job.mjs run [--log <file>] -- <command ...>
@@ -824,7 +825,8 @@ function splitAmpersand( line ) {
 
 async function main( argv ) {
 
-	// every session's waits come through here: the disk clean rides on them (tools/kit/storage.mjs)
+	// every session's waits come through here: the disk clean rides on them where it is on
+	// (tools/kit/storage.mjs)
 	autoClean();
 	const [ command, ...rest ] = argv;
 	const split = rest.indexOf( '--' );

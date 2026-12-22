@@ -4,8 +4,16 @@
 // week the captures, clip frames and references of the anti-aliasing and island work reached
 // hundreds of GB, almost all PNG frames read once by the task that made them. The reports keep the
 // numbers, and the reference store recaptures a commit on demand; two days covers a task and the
-// one that builds on it. Nobody runs the clean by hand: tools/kit/job.mjs starts `clean --auto` in
-// the background on every command, and it runs when the last clean is 6 h old.
+// one that builds on it.
+//
+// Nothing is removed unless someone asks for it: by running `clean`, or by turning the automatic
+// clean on for their own checkout in artifacts/.storage/settings.json (git-ignored, in the main
+// checkout, read by every worktree; without the file it is off):
+//   { "auto": true, "folders": [ "notes" ] }
+//   auto      tools/kit/job.mjs starts `clean --auto` in the background on every command, and it
+//             runs when the last clean is 6 h old
+//   folders   more folders of artifacts/ to read for bulk files, beside the configuration's (the
+//             ones only this checkout has)
 //
 // Usage:
 //   node tools/kit/storage.mjs [report] [--days 2] [--cap 50] [--floor 12]
@@ -23,12 +31,13 @@
 // their artifacts) and the temp folders. artifacts/ below is the configuration's output folder
 // (tools/project.mjs `output`: `root`, and `captures`, `profiles` and `storage` in it):
 // - bulk: images and videos of 256 KB or more (captures, clip frames, crops: .png .jpg .jpeg .webm
-//   .mp4 .mov .exr .raw .rgba .bin) and browser profiles left in a task folder, under the folders of
-//   artifacts/ the configuration lists (tools/project.mjs `storage.folders`), once older than
-//   --days. Reports, JSON and small images stay, and so does every image a report or page links to
-//   (a path in a .md or .html file under those folders, read relative to that file, the checkout
-//   or artifacts/). Other artifacts folders are never read. artifacts/captures, where one-off
-//   screenshots land, keeps its images 7 days and stays outside the cap.
+//   .mp4 .mov .exr .raw .rgba .bin) and browser profiles left in a task folder, once older than
+//   --days, under the folders of artifacts/ that the configuration (tools/project.mjs
+//   `storage.folders`) and the settings list. Reports, JSON and small images stay, and so does
+//   every image a report or page links to (a path in a .md or .html file under those folders, read
+//   relative to that file, the checkout or artifacts/). Other artifacts folders are never read.
+//   artifacts/captures, where one-off screenshots land, keeps its images 7 days and stays outside
+//   the cap.
 // - references: a commit's folder in a reference store (a folder named by a full sha under those
 //   folders, such as artifacts/parity; tools/kit/reference.mjs). Kept while its commit is live: the
 //   HEAD of a worktree, the tip of a local branch committed to in the last 7 days, or the commit
@@ -49,15 +58,17 @@
 // while they hold more than --cap GB, never one younger than --floor hours. A folder under
 // artifacts with a `.keep` file is never touched: put one in a set a later task needs.
 //
-// Output: the rules in force, a table per kind (held, to remove, kept), the total, the count of
-// images kept because a report links them and the last clean. `clean` then prints what it freed
-// and writes artifacts/.storage/last-clean.json; the background clean appends its output to
-// artifacts/.storage/clean.log (both in the main checkout). One clean runs at a time
-// (artifacts/.storage/clean.lock); a second prints `another clean is running`.
+// Output: the rules in force, the folders read and whether the automatic clean is on, a table per
+// kind (held, to remove, kept), the total, the count of images kept because a report links them and
+// the last clean. `clean` then prints what it freed and writes artifacts/.storage/last-clean.json;
+// the background clean appends its output to artifacts/.storage/clean.log (both in the main
+// checkout). One clean runs at a time (artifacts/.storage/clean.lock); a second prints `another
+// clean is running`.
 //
 // GPU lock and browser: neither. Cost: seconds (it walks artifacts/ and the temp folders).
 //
-// Exit codes: 0 done; 1 a clean that failed to remove some files; 2 an unknown command or option.
+// Exit codes: 0 done; 1 a clean that failed to remove some files; 2 an unknown command or option, or
+// settings that cannot be read (nothing is removed then, by the automatic clean either).
 import './help.mjs';
 import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
@@ -71,9 +82,7 @@ const HOUR = 3600e3;
 const DAY = 24 * HOUR;
 const GB = 1024 ** 3;
 const DEFAULTS = { days: 2, cap: 50, floor: 12 };
-// the folders under artifacts/ read for bulk files and reference stores, and the project's own
-// leftovers in the temp folder (the configuration's `storage`)
-const GENERATED = PROJECT.storage.folders;
+// the project's own leftovers in the temp folder (the configuration's `storage`)
 const TEMP_RUNS = PROJECT.storage.temp.runs, TEMP_PROFILES = PROJECT.storage.temp.profiles;
 const BULK = new Set( [ '.png', '.jpg', '.jpeg', '.webm', '.mp4', '.mov', '.exr', '.raw', '.rgba', '.bin' ] );
 const BULK_MIN = 256 * 1024;
@@ -100,6 +109,22 @@ function mainCheckout() {
 
 	} catch { /* not a git checkout: this one */ }
 	return ROOT;
+
+}
+
+const stateDir = ( main ) => outputDir( main, 'storage' );
+
+/** This checkout's own settings (see the header) and every folder of artifacts/ to read. Throws on
+ * a file it cannot use, so that a typing error never widens or starts a clean. */
+function readSettings( main ) {
+
+	const file = path.join( stateDir( main ), 'settings.json' );
+	let own = {};
+	if ( existsSync( file ) ) try { own = JSON.parse( readFileSync( file, 'utf8' ) ); } catch ( error ) { throw new Error( `storage: ${ file }: ${ error.message }` ); }
+	const { auto = false, folders = [] } = own ?? {};
+	if ( typeof auto !== 'boolean' ) throw new Error( `storage: ${ file }: auto is true or false` );
+	if ( ! Array.isArray( folders ) || ! folders.every( ( f ) => typeof f === 'string' && /^\w[\w.-]*$/.test( f ) ) ) throw new Error( `storage: ${ file }: folders lists names of folders in the output folder` );
+	return { auto, folders: [ ...new Set( [ ...PROJECT.storage.folders, ...folders ] ) ] };
 
 }
 
@@ -221,12 +246,12 @@ function linksOf( file, main, linked ) {
 
 }
 
-function scanArtifacts( main, live, now, o, items ) {
+function scanArtifacts( main, folders, live, now, o, items ) {
 
 	const artifacts = outputDir( main );
 	const linked = new Set();
 	const bulk = [];
-	for ( const root of GENERATED ) {
+	for ( const root of folders ) {
 
 		const captures = root === 'captures';
 		const stack = [ path.join( artifacts, root ) ];
@@ -409,9 +434,10 @@ function scanSessions( main, now, items ) {
 export function plan( o = DEFAULTS, now = Date.now() ) {
 
 	const main = mainCheckout();
+	const { auto, folders } = readSettings( main );
 	const live = liveCommits( main, now );
 	const items = [];
-	const linked = scanArtifacts( main, live, now, o, items );
+	const linked = scanArtifacts( main, folders, live, now, o, items );
 	for ( const item of items ) if ( item.aged && now - item.newest > o.days * DAY ) item.action = 'delete';
 	scanProfiles( main, now, o, items );
 	scanTemp( now, items );
@@ -428,15 +454,16 @@ export function plan( o = DEFAULTS, now = Date.now() ) {
 		held -= item.bytes;
 
 	}
-	return { main, items, linked };
+	return { main, auto, folders, items, linked };
 
 }
 
 const size = ( bytes ) => bytes >= GB ? `${ ( bytes / GB ).toFixed( 1 ) } GB` : `${ ( bytes / 1024 ** 2 ).toFixed( 0 ) } MB`;
 
-function report( { main, items, linked }, o ) {
+function report( { main, auto, folders, items, linked }, o ) {
 
 	console.log( `rules: --days ${ o.days }, --cap ${ o.cap } GB, --floor ${ o.floor } h (tools/kit/storage.mjs header)` );
+	console.log( `folders: ${ folders.join( ', ' ) }; automatic clean ${ auto ? 'on' : 'off' }` );
 	console.log( 'kind         held       remove                     keep' );
 	let held = 0, removed = 0;
 	for ( const kind of [ 'bulk', 'references', 'profiles', 'temp', 'sessions' ] ) {
@@ -507,8 +534,6 @@ function apply( { items } ) {
 
 }
 
-const stateDir = ( main ) => outputDir( main, 'storage' );
-
 function lastClean( main ) {
 
 	try { return JSON.parse( readFileSync( path.join( stateDir( main ), 'last-clean.json' ), 'utf8' ) ); } catch { return null; }
@@ -535,14 +560,15 @@ function takeLock( main ) {
 
 const due = ( main ) => ! ( Date.parse( lastClean( main )?.at ?? '' ) > Date.now() - AUTO_EVERY );
 
-/** Starts `clean --auto` in the background when the last clean is 6 h old (job.mjs calls this on
- * every command; it costs one git call and one file read otherwise). Never throws. */
+/** Starts `clean --auto` in the background when this checkout's settings turn it on and the last
+ * clean is 6 h old (job.mjs calls this on every command; it costs one git call and two file reads
+ * otherwise). Never throws. */
 export function autoClean() {
 
 	try {
 
 		const main = mainCheckout();
-		if ( ! due( main ) || ! takeLock( main ) ) return false;
+		if ( ! readSettings( main ).auto || ! due( main ) || ! takeLock( main ) ) return false;
 		const log = openSync( path.join( stateDir( main ), 'clean.log' ), 'a' );
 		spawn( process.execPath, [ fileURLToPath( import.meta.url ), 'clean', '--auto', '--locked' ], { detached: true, stdio: [ 'ignore', log, log ] } ).unref();
 		closeSync( log );
