@@ -99,7 +99,6 @@ Contents:
 | The local lights' clusters against a replica of the kernel, on the CPU | `tools/render/verify-local-lights.mjs` |
 | The sea's unresolved slopes: the table of what the cascades' reads lose, and the water's means over that distribution, on the CPU | `tools/render/verify-slope-variance.mjs` |
 | Whether the weathers drive the sky, the lighting, the atmosphere and the scene coherently on a page | `tools/render/verify-weather.mjs` |
-| The rain's wet surfaces, rings and streaks (a parked weather's check) | `tools/render/verify-weather-effects.mjs` |
 | Whether the rendered sun disk gives the sun's direct light | `tools/render/verify-radiometry.mjs` |
 | The sunlight refracted into the water and its shadows | `tools/render/verify-refracted-sun.mjs` |
 | Whether the sun's shadow keeps one penumbra width at a low sun | `tools/render/verify-solar-shadows.mjs` |
@@ -234,8 +233,7 @@ name, and a tool uses them only when asked to:
   `PARKED_WEATHER`) are out of every default set: views.mjs's `parity`, `taa` and `all` groups,
   clips.mjs's `all`, baseline.mjs's plan, verify-scene-jump's views, profile-frame's scene matrix
   and `--accept`, and verify-first-use's steps. The `special` group, or a name, selects a parked
-  view, clip or scene. `tools/render/verify-weather-effects.mjs` and the rain parts of
-  `tools/render/verify-weather.mjs` are parked with them.
+  view, clip or scene. The rain parts of `tools/render/verify-weather.mjs` are parked with them.
 - Every tool's default quality tier is ultra, the reference; `?quality=high|medium|low`, `--quality
   high` or `--tiers ultra,high,medium,low` select the other presets. A tool's page loads what its
   address names: the player's stored graphics settings are not read in an automated browser.
