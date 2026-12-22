@@ -1,9 +1,8 @@
 // Loads the scene in a browser, runs JavaScript in it and prints the values as JSON.
 //
 // It answers a question about the running page (a diagnostic, a load timing, a uniform, the
-// pipelines an action builds, a frame time) without a screenshot and without a Playwright script
-// of one's own. Several queries can be probed in one call, each reached in the same page by the
-// scene jump.
+// pipelines an action builds, a frame time) without a screenshot. Several queries can be probed in
+// one call.
 //
 // Usage:
 //   node tools/kit/probe.mjs [url] [--q query] [--query q]... [--init js|@file]...
@@ -58,8 +57,9 @@
 // built, tools/render/pipeline-trace.mjs). The value is serialised in the page (cycles, functions,
 // typed arrays, three's vectors). The forms, the scope and the serialiser are
 // tools/kit/page-eval.mjs's, shared with tools/kit/capture.mjs's `--eval`. `--until` is checked
-// every rendered frame (every 100 ms while the loop is stopped). Useful conditions: `D.settled` (the
-// paused page will draw the same frame from now on), `D.taa?.converged`, `D.frame > 300`.
+// every rendered frame (every 100 ms while the loop is stopped). Useful conditions: `D.settled`
+// (the paused page will draw the same frame from now on; never true on a running page),
+// `D.taa?.converged`, `D.frame > 300`.
 //
 // Before the steps, every query waits until the page is up: `__PONLAI__` and the diagnostics exist,
 // one frame is rendered and the loading screen's fade has finished (tools/kit/capture-browser.mjs
@@ -83,8 +83,8 @@
 //                                     --eval "await P.radiance( { boxes: { a: [ 0.4, 0.6, 0.1, 0.1 ] } } )"
 // `pipelines.since` lists each pipeline's kind, label, material, object, target, frame and the
 // first 6 app frames of its stack; it sees only pipelines built after the first `mark()`.
-// `D.settled` never turns true on a running page. For an A/B frame time use
-// tools/render/profile-frame.mjs. Debug handles and keys: docs/reference/debug-handles-and-keys.md.
+// For an A/B frame time use tools/render/profile-frame.mjs. Debug handles and keys:
+// docs/reference/debug-handles-and-keys.md.
 //
 // Output (stdout, JSON): the url, the browser, the profile slot, the lock and its wait, and per
 // query its `mode` (load or jump), `readyMs` (until up), `ms` (the whole query), `steps` (`{ eval,
@@ -123,8 +123,7 @@ import PROJECT from '../project.mjs';
 import { reviewUrl } from './page-query.mjs';
 import { startCpuProfile } from './cpuprofile.mjs';
 
-// the app's globals and its loading screen, as the project's configuration names them, for the
-// page code below (passed in: a closure run in the page sees nothing of node's scope)
+// passed in: a closure run in the page sees nothing of node's scope
 const PAGE = PROJECT.page;
 
 const usage = 'usage: node tools/kit/probe.mjs [url] [--q query] [--query q]... [--init js|@file]... [--eval js|@file] [--until js] [--click js] [--press keys] [--frames n] [--sleep ms] [--alloc ms] [--alloc-old ms] ... [--w --h --scale] [--timeout ms] [--exclusive] [--fresh] [--load] [--console [prefix]] [--cpu-profile file] (see the file header)';
@@ -154,16 +153,16 @@ for ( let i = 0; i < argv.length; i ++ ) {
 
 }
 if ( queries.length === 0 ) queries.push( PROJECT.query );
-// a server's root gets its slash; a page of it (scenes.html) is loaded as named
+// a page of the server (scenes.html) is loaded as named
 if ( ! url.endsWith( '/' ) && ! url.includes( '?' ) && ! /\.html$/.test( url ) ) url += '/';
 const timeout = Number( options.timeout );
 
-// the page's own frame counter (rendered frames)
+// rendered frames
 const renderedFrame = ( page ) => page.evaluate( ( n ) => window[ n.handle ]?.renderer.info.frame ?? window[ n.diagnostics ]?.frame ?? 0, PAGE );
 
 async function load( page, query ) {
 
-	// the navigation takes --timeout too: Playwright's own 30 s runs out on a contended GPU
+	// Playwright's own 30 s runs out on a contended GPU
 	await page.goto( reviewUrl( `${ url }?${ query }` ), { timeout } );
 	await page.waitForFunction( ( n ) => window[ n.handle ] && window[ n.diagnostics ], PAGE, { timeout } ).catch( async ( error ) => {
 
@@ -175,7 +174,7 @@ async function load( page, query ) {
 
 }
 
-// the exact scene jump (as capture.mjs's worker makes it); false when the page refuses the query
+// as capture.mjs's worker makes it; false when the page refuses the query
 async function jump( page, query ) {
 
 	const jumped = await page.evaluate( async ( { q, handle } ) => {
@@ -206,8 +205,8 @@ const lockMs = await acquireGpuLock( label, { shared: ! options.exclusive } );
 const capture = await launchCapture( { viewport: { width: Number( options.w ), height: Number( options.h ) }, deviceScaleFactor: Number( options.scale ), url } );
 const { page } = capture;
 
-// The slot the page's waiting helpers offer back while its loop stands (see the header): only a
-// shared slot this process holds itself (not an exclusive hold, nor one an ancestor holds alone).
+// Offered back by the page's waiting helpers while its loop stands (see the header): only a shared
+// slot this process holds itself (not an exclusive hold, nor one an ancestor holds alone).
 const SLOT_BINDING = '__probeGiveUpSlot';
 let gaveUpMs = 0;
 const slotBinding = ! options.exclusive && lockOwner()?.members?.some( ( m ) => m.pid === process.pid ) ? SLOT_BINDING : null;
@@ -248,11 +247,11 @@ try {
 		record = { query, mode: null, readyMs: 0, ms: 0, steps: [], errors: [], failures: [], ...( consoleFilter !== null ? { console: [] } : {} ) };
 		out.queries.push( record );
 		const t0 = Date.now();
-		// (started on the blank page, before the navigation: the load's first script is sampled too)
+		// started on the blank page, before the navigation: the load's first script is sampled too
 		const cpu = index === 0 && cpuFile ? await startCpuProfile( page ) : null;
 		try {
 
-			// (a page whose last query failed is not trusted: a fresh load)
+			// a page whose last query failed is not trusted: a fresh load
 			record.mode = index > 0 && ! options.load && ! out.queries[ index - 1 ].broken && await jump( page, query ) ? 'jump' : 'load';
 			if ( record.mode === 'load' ) await load( page, query );
 			await waitForScene( page, { frames: 1, timeout } );
@@ -353,9 +352,9 @@ out.ms = Date.now() - started;
 console.log( JSON.stringify( out, null, 2 ) );
 if ( failed ) process.exitCode = 1;
 
-// The page's JavaScript allocations over `ms`, garbage included (V8's sampling heap profiler: a sample
-// every 16 KiB allocated on average, each weighted by that interval), per rendered frame: in all and by
-// function (name, file and line), the 25 largest. `old`: without what minor collections freed.
+// V8's sampling heap profiler, garbage included: a sample every 16 KiB allocated on average, each
+// weighted by that interval. Per rendered frame, in all and by function (name, file and line), the
+// 25 largest. `old`: without what minor collections freed.
 async function sampleAllocations( page, ms, old = false ) {
 
 	const cdp = await page.context().newCDPSession( page );
@@ -368,7 +367,7 @@ async function sampleAllocations( page, ms, old = false ) {
 	await cdp.detach();
 	const byFunction = new Map();
 	let total = 0;
-	// (a built-in, which has no file, is named with the function that called it)
+	// a built-in, which has no file, is named with the function that called it
 	const walk = ( node, caller ) => {
 
 		const f = node.callFrame;

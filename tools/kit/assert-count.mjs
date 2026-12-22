@@ -34,5 +34,4 @@ export const assert = new Proxy( strict, {
 
 } );
 
-/** How many assertions have been made so far. */
 export const assertions = () => count;

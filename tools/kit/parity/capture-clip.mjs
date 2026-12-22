@@ -1,12 +1,12 @@
 // Captures a named clip frame by frame with the page's stepper, as crops that follow their subjects.
 //
 // It answers how the anti-aliasing modes hold up in motion: a view of the views table set in motion
-// by a named clip of the clips table (both through tools/kit/parity/tables.mjs; the clips are in
-// tools/island/parity/clips.mjs), rendered with the page's deterministic stepper (the handle's
+// by a named clip of the clips table (tools/island/parity/clips.mjs, read through
+// tools/kit/parity/tables.mjs), rendered with the page's deterministic stepper (the handle's
 // `loop.step`, debug builds only: fixed dt, no wall clock, the frame pacer and the dynamic scale
-// bypassed), with crops of named subjects captured as they move. tools/kit/clip-metrics.py
-// measures the result; tools/kit/parity/baseline.mjs runs it for a whole plan. For paused views,
-// use tools/kit/parity/capture-set.mjs.
+// bypassed), with crops of named subjects captured as they move. tools/kit/clip-metrics.py measures
+// the result; tools/kit/parity/baseline.mjs runs it for a whole plan. For paused views, use
+// tools/kit/parity/capture-set.mjs.
 //
 // Usage:
 //   node tools/kit/parity/capture-clip.mjs <name> --url <preview> --clip <clip> [options]
@@ -38,18 +38,16 @@
 //
 // The page loads `<url>?debug&paused&testMode=0&t=12&quality=<tier>&aa=<mode>[&<extra>]&<view's
 // query>[&<clip's query>]`; a build that does not read `aa` ignores it. `testMode=0` leaves the
-// test mode's switch out, so what it turns off moves in the clips
-// (docs/reference/test-mode.md). In a persistent profile slot the page runs the view's eval (the
-// crop anchors' setup included), waits for the scene as capture.mjs does
-// (tools/kit/capture-browser.mjs: the image stopped changing, or under a temporal mode the rest
-// converged, or --ready-frames' fixed count), runs the clip's eval and --setup, reads the crop
-// anchors once at the base pose and steps the clip. A clip's lead frames (clips.mjs) are stepped
-// once before frame 0 and never captured. After
-// each captured frame each anchor's world point is projected with that frame's camera into a box
-// of 192 CSS px (384 device px at a ratio of 2, clamped into the frame); an anchor behind the camera
-// is skipped. Give the other sides of a comparison one run's clip.json with --anchors-from
-// (baseline.mjs gives the ground truth's), so every side frames the same subjects: the anchors
-// pick their points by device pixels, so a run at another ratio could pick others.
+// test mode's switch out, so what it turns off moves in the clips (docs/reference/test-mode.md).
+// The page runs the view's eval, waits for the scene as capture.mjs does (or for --ready-frames'
+// fixed count), runs the clip's eval and --setup, reads the crop anchors once at the base pose and
+// steps the clip. A clip's lead frames (clips.mjs) are stepped once before frame 0 and never
+// captured. After each captured frame each anchor's world point is projected with that frame's
+// camera into a box of 192 CSS px (384 device px at a ratio of 2, clamped into the frame); an
+// anchor behind the camera is skipped. Give the other sides of a comparison one run's clip.json
+// with --anchors-from (baseline.mjs gives the ground truth's), so every side frames the same
+// subjects: the anchors pick their points by device pixels, so a run at another ratio could pick
+// others.
 //
 // --setup takes a change the clip should watch unfold, such as `s.setWind( { heading: 220 }, 20 )`.
 // --dt steps the scene's own motion further per frame (not the camera path's): a motion-vector test
@@ -69,14 +67,12 @@
 //
 // A clip of one frame (`--clip rest`) is the image at rest. Under a temporal mode it is held still
 // until the rest has converged on it. Under off it is stepped again with the same state and
-// captured whole until two captures agree within the readiness tolerance
-// (--stable-tolerance), at most 6 captures, else the clip fails and nothing is written: a single
-// stepped frame can be a discrete alternative image that the readiness check before it cannot see
-// (the measurements are beside RECHECK_SHOTS below). clip.json records the captures (`recheck`).
+// captured whole until two captures agree within the readiness tolerance (--stable-tolerance), at
+// most 6 captures, else the clip fails and nothing is written: a single stepped frame can be a
+// discrete alternative image (RECHECK_SHOTS below). clip.json records the captures (`recheck`).
 // `--test-fault` draws frame 0 half a stop brighter, so the first capture must be rejected and the
-// crops taken from a later one. Motion clips and temporal rests are not captured twice: a moving
-// frame cannot be rendered again without replaying its state, and one odd render is a small share
-// of a temporal rest.
+// crops taken from a later one. Motion clips are not captured twice: a moving frame cannot be
+// rendered again without replaying its state.
 //
 // Output: under --out, `<crop>/<i>.png` per crop and frame, `full/<i>.png`, and clip.json (the url,
 // the clip, the boxes, camera and render size per frame, the readiness record `ready`, the page's
@@ -85,7 +81,7 @@
 // speed: compare them decoded. Stdout: a summary line, the clip's notes, console errors.
 //
 // GPU lock and browser: one headless page in a profile slot holds a shared slot of the GPU lock for
-// the whole clip; stepped clips are deterministic (docs/reference/gpu-lock.md).
+// the whole clip (docs/reference/gpu-lock.md).
 //
 // Cost: a page load and readiness, then a stepped frame and its crops per captured frame. The
 // rest's second capture adds one stepped frame and a whole-frame grab, under a second.
@@ -133,11 +129,11 @@ if ( positional.length !== 1 || unknown.length || ! options.url || ! clip ) {
 }
 const name = positional[ 0 ];
 const aa = options.aa ?? 'taa';
-// the temporal modes' ground truth: its jitters per frame (a clip of one frame is a rest GT)
+// the ground truth's jitters per frame: a clip of one frame is a rest image
 const gtRest = aa === 'gt';
 const quality = options.quality ?? PROJECT.quality;
-// an ad-hoc base view (a query and an eval of the caller's, such as a footage shot's camera) is
-// registered into VIEWS; its own query options win over the clip's common ones (adhoc.mjs)
+// an ad-hoc base view (a query and an eval of the caller's, such as a footage shot's camera); its
+// own query options win over the clip's common ones (adhoc.mjs)
 let viewName = options.view ?? clip.view;
 if ( options[ 'views-file' ] || viewName.includes( ':' ) ) {
 
@@ -159,32 +155,24 @@ const every = Math.max( 1, Number( options.every ?? 1 ) );
 const fullAll = options.full === 'all';
 const full = new Set( fullAll ? [] : ( options.full ?? '' ).split( ',' ).filter( Boolean ).map( Number ) );
 const wholeFrame = ( i ) => fullAll || full.has( i );
-// runs of frames captured whole-clip dense under --every (the ground truth's gtDense, clips.mjs)
 const dense = ( options.dense ?? '' ).split( ',' ).filter( Boolean ).map( ( r ) => r.split( '-' ).map( Number ) );
 if ( dense.some( ( r ) => r.length !== 2 || r.some( ( x ) => ! Number.isInteger( x ) ) ) ) { console.error( `bad --dense ${ options.dense }` ); process.exit( 2 ); }
-// the clip's own crops (clips.mjs `crops`) over the view's
 const crops = options.crops !== undefined ? options.crops.split( ',' ).filter( Boolean ) : clip.crops ?? view.crops ?? [];
 const timeout = Number( options.timeout ?? 240000 );
 const outDir = path.resolve( options.out ?? path.join( outputDir( REPO, 'clips' ), name ) );
-// the crop box in CSS px (384 device px at a ratio of 2, as the parity crops)
+// the crop box, in CSS px
 const BOX = 192;
-// A paused one-frame clip's captures before it fails for want of two that agree (see the header).
 // The readiness check vouches for the frames it compared, not for the frame the clip then steps:
 // the clip's evals come after it, so the stepped frame is a new render, and a single frame can come
-// out as a discrete alternative image (measured: 0.3-1 M px of scattered vegetation pixels off by up
-// to 190 levels, mean about 0, the same image each time; about 1.5 % of the frames stepped in the
-// first seconds after the readiness, and 2 of 24 rest clips stored it while other browsers
-// rendered; a stored rest reference once was such a frame). A fifth to two fifths of a settled
-// page's stepped frames differ from its settled frame by a few to about 2000 pixels of speckle,
-// which the tolerance (by default at most 5000 pixels differ at all; `exact` asks for equal pixels)
-// accepts; the alternative image (0.87 M px on island-fair-noon) is far outside it. The crops are
-// those of an agreeing capture (the first one's, or cropped again on the later frame when the
-// first was the odd one). Each further capture steps one frame at frame 0's pose and scale,
-// without the lead frames (the clock is paused, so the scene is frame 0's). Cost: one more stepped
-// frame and one whole-frame grab when the first two agree, about 0.3 s alone and 0.9 s on a shared
-// GPU (plus the whole-frame screenshot itself when --full does not ask for it). A temporal rest
-// averages 32-64 renders, so one odd render is a 1/32 share there, inside the temporal
-// comparisons' tolerance.
+// out as a discrete alternative image (measured: 0.3-1 M px of scattered vegetation pixels off by
+// up to 190 levels, mean about 0, the same image each time; about 1.5 % of the frames stepped in
+// the first seconds after the readiness). A fifth to two fifths of a settled page's stepped frames
+// differ from its settled frame by a few to about 2000 pixels of speckle, which the tolerance (by
+// default at most 5000 pixels differ at all; `exact` asks for equal pixels) accepts; the
+// alternative image is far outside it. Each further capture steps one frame at frame 0's pose and
+// scale, without the lead frames (the clock is paused, so the scene is frame 0's). A temporal rest
+// averages 32-64 renders, so one odd render is a 1/32 share there, inside the temporal comparisons'
+// tolerance.
 const RECHECK_SHOTS = 6;
 
 // ------------------------------------------------------------------ the page
@@ -204,7 +192,6 @@ await mkdir( outDir, { recursive: true } );
 const busy = await gpuUtilisation();
 const started = Date.now();
 await acquireGpuLock( `capture-clip ${ name }`, { shared: true } );
-// the browser in its profile slot (one page)
 let session = null, ready = null;
 const errors = [];
 let exitCode = 0;
@@ -222,8 +209,6 @@ try {
 		await p.waitForFunction( ( g ) => window[ g.handle ] && window[ g.diagnostics ], PAGE, { timeout } );
 		if ( ! ( await p.evaluate( ( n ) => typeof window[ n ].loop.step === 'function', PAGE.handle ) ) ) throw new Error( `this build has no ${ PAGE.handle }.loop.step` );
 		await p.evaluate( viewEval( viewName, crops ) );
-		// ready as capture.mjs is: the image stopped changing (a temporal page: its rest converged)
-		// after the floor's frames and the loading screen gone (or --ready-frames' fixed count)
 		const fixed = options[ 'ready-frames' ] !== undefined ? Number( options[ 'ready-frames' ] ) : null;
 		await waitForScene( p, { frames: fixed ?? stable.min, wait: Number( options.wait ?? 0 ), settle: Number( options.settle ?? 0 ), timeout } );
 		ready = fixed === null ? await waitForStable( p, { ...stable, timeout } ) : { rule: 'frames', frames: fixed };
@@ -233,12 +218,12 @@ try {
 	}
 
 	await page.evaluate( clipEval( options.clip, { frames, ...( options.dt ? { dt: Number( options.dt ) } : {} ), ...( options.setup ? { setup: options.setup } : {} ) } ) );
-	// the GT keeps its own fixed ratio (no scale schedule)
+	// the GT keeps its own fixed ratio
 	await page.evaluate( ( { gt, g } ) => {
 
 		const s = window[ g.handle ];
 		if ( gt && window[ g.clip ].scale ) window[ g.clip ].scale = null;
-		// (a temporal page's rest starts over: what the evals changed need not be in its key)
+		// a temporal page's rest starts over: what the evals changed need not be in its key
 		s.taa?.epoch.bump( 'clip' );
 
 	}, { gt: gtRest, g: PAGE } );
@@ -257,10 +242,9 @@ try {
 	if ( full.size || fullAll ) await mkdir( path.join( outDir, 'full' ), { recursive: true } );
 
 	const boxes = [];
-	// the compositor's image, PNG encoded for speed (tools/kit/capture-browser.mjs, "The screenshot");
-	// the device metrics come back once the clip is stepped (nothing reads the ratio while stepping)
-	// The screenshots drop the page's device metrics until the clip has been stepped: the page reads its
-	// ratio only on a resize, and none fires, so the frames are the same.
+	// The compositor's image, PNG encoded for speed (tools/kit/capture-browser.mjs, "The
+	// screenshot"). The screenshots drop the page's device metrics until the clip has been stepped:
+	// the page reads its ratio only on a resize, and none fires, so the frames are the same.
 	const capturer = await pngCapturer( page, { timeout } );
 	const captureRect = ( clipRect ) => capturer.capture( clipRect );
 	const captureCrops = async ( frameBoxes ) => {
@@ -270,8 +254,8 @@ try {
 		return out;
 
 	};
-	// a paused frame without a temporal rest is captured whole until two captures agree (see the
-	// header): its captures stay in memory until then, each { raw (the whole frame as grabbed), crops, frame }
+	// captured whole until two captures agree: they stay in memory until then, each { raw (the
+	// whole frame as grabbed), crops, frame }
 	const recheck = frames === 1 && clip.clock === 'paused' && ! gtRest && ! ( await page.evaluate( ( n ) => !! window[ n ].taa, PAGE.handle ) );
 	const fault = options[ 'test-fault' ] === true;
 	if ( fault && ! recheck ) throw new Error( '--test-fault tests the rest\'s second capture: a paused one-frame clip under off' );
@@ -306,18 +290,16 @@ try {
 		const t0 = performance.now();
 		const before = s.pipelines?.total ?? null;
 		const captured = ( i ) => i % every === 0 || fullFrames.includes( i ) || dense.some( ( [ a, b ] ) => i >= a && i <= b );
-		// the clip's lead frames step before its frame 0, at frame 0's pose and scale, uncaptured
-		// (clips.mjs); the frames are numbered from the clip's frame 0
+		// stepped before frame 0, at its pose and scale, uncaptured
 		const lead = clip.lead ?? 0;
-		// --test-fault: frame 0 (and any lead frames before it, never captured) drawn half a stop
-		// brighter, the offset restored after frame 0's captures
+		// the offset is restored after frame 0's captures
 		const offset = s.pipeline.settings.exposureOffset;
 		if ( fault ) s.pipeline.settings.exposureOffset = offset + 0.5;
 		const result = await s.loop.step( {
 			frames: lead + clip.frames, dt: clip.dt, clock: clip.clock, camera: ( k ) => clip.camera( Math.max( k - lead, 0 ) ),
 			...( clip.scale ? { scale: [ ...Array( lead ).fill( clip.scale[ 0 ] ), ...clip.scale ] } : {} ),
-			// the ground truth: each captured frame held still until the rest has converged on it; a
-			// clip of one frame is a rest image, so the other temporal modes wait for their rest too
+			// a clip of one frame is a rest image, so the other temporal modes wait for their rest
+			// too
 			...( gtRest || ( s.taa && clip.frames <= 1 ) ? { converge: ( k ) => k >= lead && captured( k - lead ) } : {} ),
 			onFrame: async ( k ) => {
 
@@ -346,8 +328,7 @@ try {
 		return { ...result, pipelines: before === null ? null : s.pipelines.total - before, wallMs: performance.now() - t0, notes: window[ g.clipNotes ] ?? [] };
 
 	}, { tracked, every, dense, box: BOX, fullFrames: [ ...full ], gtRest, fault, g: PAGE } );
-	// the rest's second capture: the frame stepped again with the same state and captured whole
-	// until a capture agrees with an earlier one; then that pair's crops (and whole frame) are written
+	// the agreeing pair's crops (and whole frame) are written
 	let recheckRecord = null;
 	if ( recheck ) {
 

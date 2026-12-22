@@ -1,10 +1,8 @@
 // Reports and removes what the tools and agents leave on disk, by age and under a size cap.
 //
-// Captures, clip frames and references would otherwise fill the disk with frames read once: in a
-// week the captures, clip frames and references of the anti-aliasing and island work reached
-// hundreds of GB, almost all PNG frames read once by the task that made them. The reports keep the
-// numbers, and the reference store recaptures a commit on demand; two days covers a task and the
-// one that builds on it.
+// Captures, clip frames and references would otherwise fill the disk with frames read once by the
+// task that made them. The reports keep the numbers, and the reference store recaptures a commit on
+// demand; two days covers a task and the one that builds on it.
 //
 // Nothing is removed unless someone asks for it: by running `clean`, or by turning the automatic
 // clean on for their own checkout in artifacts/.storage/settings.json (git-ignored, in the main
@@ -114,8 +112,7 @@ function mainCheckout() {
 
 const stateDir = ( main ) => outputDir( main, 'storage' );
 
-/** This checkout's own settings (see the header) and every folder of artifacts/ to read. Throws on
- * a file it cannot use, so that a typing error never widens or starts a clean. */
+/** Throws on a file it cannot use, so that a typing error never widens or starts a clean. */
 function readSettings( main ) {
 
 	const file = path.join( stateDir( main ), 'settings.json' );
@@ -140,7 +137,7 @@ const mtime = ( p ) => {
 
 };
 
-/** A tree's disk use and its newest modification (the folder's own included). */
+/** its disk use and its newest modification (the folder's own included) */
 function tree( dir ) {
 
 	let bytes = 0, newest = mtime( dir ), files = 0;
@@ -170,8 +167,8 @@ function tree( dir ) {
 
 }
 
-/** The newest modification within `depth` levels: a cheap idle test for a browser profile, which
- * rewrites its `Local State` and `Default/Preferences` on every launch. */
+/** Within `depth` levels: a cheap idle test for a browser profile, which rewrites its `Local State`
+ * and `Default/Preferences` on every launch. */
 function recent( dir, depth ) {
 
 	let newest = mtime( dir );
@@ -188,7 +185,7 @@ const alive = ( pid ) => {
 
 const git = ( main, args ) => execFileSync( 'git', args, { cwd: main, encoding: 'utf8', timeout: 20000 } ).trim();
 
-/** The commits a check may still compare against (see the header). */
+/** the commits a check may still compare against */
 function liveCommits( main, now ) {
 
 	const live = new Set();
@@ -225,8 +222,8 @@ function liveCommits( main, now ) {
 
 }
 
-/** Every path a report or page names that ends in an image or video extension, resolved against
- * the file's folder, the checkout and artifacts/ (any of them may be meant). */
+/** Every path it names that ends in an image or video extension, resolved against the file's folder,
+ * the checkout and artifacts/ (any of them may be meant). */
 function linksOf( file, main, linked ) {
 
 	let text;
@@ -328,8 +325,8 @@ function scanStore( dir, live, now, items ) {
 
 }
 
-/** Takes a capture slot's lock the way capture-browser.mjs does (mkdir, then owner.json): false
- * when the slot is in use or its lock is stale (capture-browser recycles those). */
+/** As capture-browser.mjs does (mkdir, then owner.json): false when the slot is in use or its lock
+ * is stale (capture-browser recycles those). */
 function takeSlot( slot ) {
 
 	const lock = `${ slot }.lock`;
@@ -430,7 +427,7 @@ function scanSessions( main, now, items ) {
 
 }
 
-/** Everything the rules would remove, and what they keep of the kinds they judge. */
+/** What the rules would remove, and what they keep of the kinds they judge. */
 export function plan( o = DEFAULTS, now = Date.now() ) {
 
 	const main = mainCheckout();
@@ -540,7 +537,7 @@ function lastClean( main ) {
 
 }
 
-/** Takes the clean's lock (a file created exclusively; one older than 2 h was abandoned). */
+/** a file created exclusively; one older than 2 h was abandoned */
 function takeLock( main ) {
 
 	const dir = stateDir( main );
@@ -560,9 +557,8 @@ function takeLock( main ) {
 
 const due = ( main ) => ! ( Date.parse( lastClean( main )?.at ?? '' ) > Date.now() - AUTO_EVERY );
 
-/** Starts `clean --auto` in the background when this checkout's settings turn it on and the last
- * clean is 6 h old (job.mjs calls this on every command; it costs one git call and two file reads
- * otherwise). Never throws. */
+/** job.mjs calls this on every command; when no clean is due it costs one git call and two file
+ * reads. Never throws. */
 export function autoClean() {
 
 	try {

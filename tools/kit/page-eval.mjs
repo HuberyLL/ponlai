@@ -1,7 +1,5 @@
 // The page-side evaluation that tools/kit/probe.mjs and tools/kit/capture.mjs share, so an `--eval` means
-// the same in both: the same forms, the same scope, the same value in the JSON. capture's `--eval`
-// used to be Playwright's own string evaluation: inline js only (agents passed `$(cat file)`), no
-// `until`, so eval scripts carried polling loops of their own, and its value was dropped.
+// the same in both: the same forms, the same scope, the same value in the JSON.
 //
 // Forms. `js` is an expression (`D.timings`), a function (`async () => { ... }`, called), or
 // statements with a `return`; `await` works in all three. `@file` reads it from a file
@@ -12,10 +10,11 @@
 // read live counters from `P`, such as `P.renderer.info.frame`), `frames( n )` (resolves after n
 // rendered frames), `sleep( ms )`, `until( fn, timeoutMs )` (resolves with fn's first truthy value,
 // checked every rendered frame, or every 100 ms while the loop is stopped; rejects after timeoutMs,
-// the tool's --timeout by default, the time spent giving the GPU slot up not counted), `pipelines` (which pipelines an action built, tools/
-// pipeline-trace.mjs: `const m = pipelines.mark()` installs the tracer on first use, and
-// `pipelines.since( m )` lists every pipeline created after the mark with its kind, label, material,
-// object, target, frame and the app's stack; pipelines created before the first mark are not listed).
+// the tool's --timeout by default, the time spent giving the GPU slot up not counted), `pipelines`
+// (which pipelines an action built, tools/render/pipeline-trace.mjs: `const m = pipelines.mark()`
+// installs the tracer on first use, and `pipelines.since( m )` lists every pipeline created after
+// the mark with its kind, label, material, object, target, frame and the app's stack; pipelines
+// created before the first mark are not listed).
 // Value. Serialised in the page: cycles become "[cycle]", functions "[function]", bigints strings,
 // typed arrays plain arrays (the first 64 entries), three's vectors, colours and matrices their
 // `toArray()`, undefined null.
@@ -31,37 +30,32 @@
 // (`renderer.info.frame`, which three's loop bumps on the animation frames the page renders). An
 // animation frame is not one: the frame pacer skips the refreshes between its frames, and a paused
 // page in the test mode holds a due frame while two rendered frames are still queued on the GPU
-// (packages/render/post/FramePacer.ts, "A paused page's queue"). A step that sets a state and waited a count of
-// animation frames read the previous frame whenever the page did not tick after the state was set:
-// the handoff check, beside another page, read the key and the exposure a frame late on 6 of its
-// 324 samples, each a sample with no rendered frame after its clock was set. Rendered frames wait for
-// the state the next tick applies; a still, converged image is waited for by `settled` (capture-
-// browser's `waitForSettled`), never by a count of frames of either kind.
+// (packages/render/post/FramePacer.ts, "A paused page's queue"), so a step that waits a count of
+// animation frames may read the frame before the state it set. A still, converged image is waited
+// for by `settled` (capture-browser's `waitForSettled`), never by a count of frames of either kind.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import PROJECT from '../project.mjs';
 import { ROOT } from './root.mjs';
 
-// the app's globals (the project's configuration names them) and the module that gives `pipelines`
-// (a project without one: an eval that uses `pipelines` fails with that message)
+// the module gives `pipelines`; in a project without one, an eval that uses it fails with that
+// message
 const { handle: HANDLE, diagnostics: DIAGNOSTICS } = PROJECT.page;
 const NO_TRACER = 'this project has no pipeline tracer (tools/project.mjs: pipelines is null)';
 const installScript = PROJECT.pipelines ? ( await import( pathToFileURL( path.join( ROOT, PROJECT.pipelines ) ).href ) ).installScript
 	: () => `( () => { throw new Error( ${ JSON.stringify( NO_TRACER ) } ); } )()`;
 
-// (installed in the page on first use only: a probe that never asks pays nothing)
+// installed in the page on first use only: a probe that never asks pays nothing
 const TRACE = installScript();
 
-/** An `--eval` argument's js: `@file` reads the file, anything else is the js itself. */
+/** `@file` reads the file, anything else is the js itself */
 export const evalSource = ( text ) => text.startsWith( '@' ) ? readFileSync( text.slice( 1 ), 'utf8' ) : text;
 
-/** The page's wait for `n` more rendered frames, as the source of a function `( n, timeout ) =>
- * Promise` (see the header, "Rendered frames"): it resolves once `renderer.info.frame` has risen by
- * `n`, rejects at once while the page's loop is stopped (`__PONLAI__.loop.running` false: no frame
- * will come) and after `timeout` ms. Every tool that waits for frames in the page runs this one:
- * `renderedFrames` from node, `installWaitFrames` as `window.__waitFrames` inside a page's own
- * evaluate, and a tool whose page code is a string splices it in (`( ${ WAIT_FRAMES } )( n, ms )`). */
+/** As the source of a function `( n, timeout ) => Promise`: it resolves once `renderer.info.frame`
+ * has risen by `n`, rejects at once while the page's loop is stopped (`__PONLAI__.loop.running`
+ * false: no frame will come) and after `timeout` ms. A tool whose page code is a string splices it
+ * in (`( ${ WAIT_FRAMES } )( n, ms )`). */
 export const WAIT_FRAMES = `( n, timeout = 60000 ) => new Promise( ( resolve, reject ) => {
 	const s = window.${ HANDLE }, count = () => s.renderer.info.frame;
 	const end = count() + n, deadline = performance.now() + timeout;
@@ -74,16 +68,15 @@ export const WAIT_FRAMES = `( n, timeout = 60000 ) => new Promise( ( resolve, re
 	tick();
 } )`;
 
-/** Resolves once the page has rendered `n` more frames (WAIT_FRAMES): what a state set before the
- * call looks like on the page's next frames. */
+/** What a state set before the call looks like on the page's next frames. */
 export function renderedFrames( page, n = 1, { timeout = 60000 } = {} ) {
 
 	return page.evaluate( `( ${ WAIT_FRAMES } )( ${ n }, ${ timeout } )` );
 
 }
 
-/** Gives the page `window.__waitFrames( n, timeout )` (WAIT_FRAMES), now and on every load after,
- * for waits inside a tool's own `page.evaluate` closures. */
+/** `window.__waitFrames( n, timeout )`, now and on every load after, for waits inside a tool's own
+ * `page.evaluate` closures. */
 export async function installWaitFrames( page ) {
 
 	const js = `window.__waitFrames = ${ WAIT_FRAMES };`;
@@ -92,20 +85,19 @@ export async function installWaitFrames( page ) {
 
 }
 
-/** Runs `js` in the page with the shared scope (see the header) and returns its value, serialised
- * in the page. `mode` 'until' polls it until truthy and returns `{ ms, frames }` instead. Rejects
- * when the js throws or an `until` times out (`timeout` ms). */
+/** With the shared scope (see the header); returns the value, serialised in the page. `mode` 'until'
+ * polls it until truthy and returns `{ ms, frames }` instead. Rejects when the js throws or an
+ * `until` times out (`timeout` ms). */
 export function runInPage( page, js, { mode = 'eval', timeout = 60000, slotBinding = null } = {} ) {
 
 	return page.evaluate( async ( { js, mode, timeout, trace, slotBinding, handle, diagnostics } ) => {
 
 		const frameNow = () => window[ handle ]?.renderer.info.frame ?? window[ diagnostics ]?.frame ?? 0;
 		const pause = ( ms ) => new Promise( ( resolve ) => setTimeout( resolve, ms ) );
-		// a frame, or 100 ms when the loop stands (rAF still fires, but no frame is rendered)
+		// when the loop stands, rAF still fires but no frame is rendered
 		const tick = () => new Promise( ( resolve ) => { const t = setTimeout( resolve, 100 ); requestAnimationFrame( () => { clearTimeout( t ); resolve(); } ); } );
-		// Offers the GPU slot to node while the loop stands (see the header): resolves once node holds
-		// it again, with the time it was given up (0: kept). Once a second, since each offer reads the
-		// lock's queue.
+		// Resolves once node holds the slot again, with the time it was given up (0: kept). Once a
+		// second, since each offer reads the lock's queue.
 		const giveUp = slotBinding ? window[ slotBinding ] : null;
 		let offered = - Infinity;
 		const offer = async () => {
@@ -146,8 +138,8 @@ export function runInPage( page, js, { mode = 'eval', timeout = 60000, slotBindi
 		const tracer = () => window.__pipelineTrace ?? ( 0, eval )( trace );
 		const pipelines = { mark: () => tracer().mark(), since: ( mark ) => tracer().since( mark ) };
 		const frames = ( n ) => { const target = frameNow() + n; return until( () => frameNow() >= target ); };
-		// an expression, else statements; a function value is called (the test parses as an async
-		// function, so an expression with `await` is still an expression)
+		// a function value is called (the test parses as an async function, so an expression with
+		// `await` is still an expression)
 		const AsyncFunction = ( async () => {} ).constructor;
 		let body;
 		try { new AsyncFunction( `return (${ js }\n)` ); body = `return (${ js }\n);`; } catch { body = js; }

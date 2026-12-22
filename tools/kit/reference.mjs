@@ -1,11 +1,11 @@
 // Keeps the reference captures of a commit once, shared by every process that checks against it.
 //
-// A reference (a capture set, or a clip entry of baseline.mjs) is kept under `<root>/<sha>/` and
-// captured once per commit, capture-tool version and browser build, never once per task. A process
-// that runs the usual command gets reuse and waiting by itself: tools/kit/parity/capture-set.mjs
-// (`--reference`, `--check`) keeps capture sets here, tools/kit/parity/baseline.mjs its
-// ground-truth entries, and tools/kit/parity/carry.mjs fills an entry from an earlier commit
-// through the same claim. When to recapture a reference is method: tools/kit/parity/README.md.
+// A reference (a capture set, or a clip entry of baseline.mjs) is captured once per commit,
+// capture-tool version and browser build, never once per task. A process that runs the usual
+// command gets reuse and waiting by itself: tools/kit/parity/capture-set.mjs (`--reference`,
+// `--check`) keeps capture sets here, tools/kit/parity/baseline.mjs its ground-truth entries, and
+// tools/kit/parity/carry.mjs fills an entry from an earlier commit through the same claim. When to
+// recapture a reference is method: tools/kit/parity/README.md.
 //
 // Usage:
 //   node tools/kit/reference.mjs status <dir>
@@ -65,10 +65,9 @@
 //    captures discarded, or kept when a manifest already vouched for them and the claim only
 //    extended it. Without a URL the tool stops and says what it would need.
 //
-// The claim is taken under the short mutex, so of several processes that find a reference missing
-// exactly one captures it. A claim names a pid on this host; when `ps` cannot answer in time the
-// process counts as alive, since taking over a live capture would put two writers in one directory.
-// A process releases and records only a claim that is still its own.
+// Of several processes that find a reference missing exactly one captures it (the claim is taken
+// under a short mutex). A claim names a pid on this host, and a process releases and records only a
+// claim that is still its own.
 //
 // Before capturing, the store checks which worktree serves the URL's port (`lsof`). It refuses a
 // server whose commit differs from the reference's in what the build reads (the configuration's
@@ -76,18 +75,16 @@
 // has uncommitted changes there, and warns when `dist/` is older than the last commit of those
 // inputs.
 //
-// Browser updates: a minor browser build rarely changes frames, and recapturing every set for one
-// costs a full reference round. So a set whose stored key differs from the request's only by
-// `browser` is verified under the claim, the stored set untouched meanwhile. Up to three stored
-// views (sampleViews: one each of the island by day, vegetation and water, preferring views the
-// request needs, and leaving out aa=off views whose stored A/A differed) are captured with the new
-// build into `.verify/` and compared with the stored frames: aa=off by decoded pixels, the
-// temporal modes (taa, gt) with tools/kit/diff-set.py --temporal. All match: the build
-// joins `verifiedBrowsers` and the set is reused, and extended with the new build when a request
-// needs more. Any differ: the set is captured afresh, the samples kept as its first captures.
-// `--recapture-reference` skips this. A sibling set (S1 serving FAST3) is not verified on another
-// set's request, and clip entries are recaptured under a new build: an entry is one capture, so
-// checking it costs as much as capturing it. carry.mjs accepts a verified build.
+// Browser updates. A set whose stored key differs from the request's only by `browser` is verified
+// rather than recaptured, since a minor browser build rarely changes frames. Under the claim, up to
+// three stored views (sampleViews) are captured with the new build into `.verify/` and compared
+// with the stored frames: aa=off by decoded pixels, the temporal modes (taa, gt) with
+// tools/kit/diff-set.py --temporal. All match: the build joins `verifiedBrowsers` and the set is
+// reused, and extended with the new build when a request needs more. Any differ: the set is
+// captured afresh, the samples kept as its first captures. `--recapture-reference` skips this. A
+// sibling set (S1 serving FAST3) is not verified on another set's request, and clip entries are
+// recaptured under a new build: an entry is one capture, so checking it costs as much as capturing
+// it. carry.mjs accepts a verified build.
 //
 // Output: `status` prints a line per manifest or claim: the path, the kind, `tools current` or
 // `tools CHANGED`, the browser build (and the builds it is verified for), a set's views, repeats,
@@ -117,16 +114,13 @@ import PROJECT from '../project.mjs';
 
 const HERE = path.dirname( fileURLToPath( import.meta.url ) );
 
-// the sources whose change can change a reference's pixels, per kind of reference, from the
-// repository's root: every file of the capture's own code path (capture-browser.mjs holds the
-// launch, the profile slots, the readiness and the grab for both). A set never runs the clip tools
-// nor a clip the set tools, so a change to one kind's files leaves the other kind's references
-// valid. The project's configuration lists them (`reference.toolFiles`): add a file there when a
-// capture starts reading it; the lock (gpu-lock.mjs) and this store decide no pixels.
+// Per kind of reference, from the repository's root: every file of the capture's own code path. Add
+// a file to the configuration when a capture starts reading it; the lock (gpu-lock.mjs) and this
+// store decide no pixels.
 export const TOOL_FILES = PROJECT.reference.toolFiles;
 
-// what a build reads: a server whose worktree differs from the reference's commit only elsewhere
-// serves the reference's build (the configuration's `reference.buildInputs`)
+// What a build reads: a server whose worktree differs from the reference's commit only elsewhere
+// serves the reference's build.
 export const BUILD_INPUTS = PROJECT.reference.buildInputs;
 const POLL_MS = 5000, ANNOUNCE_MS = 60000, MUTEX_STALE_MS = 30000;
 const FORMAT = 1;
@@ -135,7 +129,7 @@ const FORMAT = 1;
 
 const hash = ( text, n = 16 ) => createHash( 'sha256' ).update( text ).digest( 'hex' ).slice( 0, n );
 
-/** JSON with sorted keys, so two equal objects compare equal as text. */
+/** With sorted keys, so two equal objects compare equal as text. */
 export function stable( value ) {
 
 	if ( Array.isArray( value ) ) return `[${ value.map( stable ).join( ',' ) }]`;
@@ -162,9 +156,9 @@ function writeJson( file, value ) {
 const sleep = ( ms ) => new Promise( ( r ) => setTimeout( r, ms ) );
 const sleepSync = ( ms ) => Atomics.wait( new Int32Array( new SharedArrayBuffer( 4 ) ), 0, 0, ms );
 
-/** A process that still runs (a zombie waiting for its parent to reap it does not). When in doubt
- * (ps too slow on a loaded machine) it counts as running: taking over a live capture would put two
- * writers in one directory, while waiting a little longer costs nothing. */
+/** A zombie waiting for its parent to reap it does not run. When in doubt (ps too slow on a loaded
+ * machine) a process counts as running: taking over a live capture would put two writers in one
+ * directory, while waiting a little longer costs nothing. */
 export function alive( pid ) {
 
 	if ( ! ( pid > 0 ) ) return false;
@@ -187,7 +181,7 @@ const git = ( args, cwd = REPO ) => execFileSync( 'git', args, { cwd, encoding: 
 
 // ------------------------------------------------------------------ key parts
 
-/** Each tool file's hash for a kind of reference, and their combined hash (the tool version). */
+/** Each tool file's hash, and their combined hash (the tool version). */
 export function toolVersion( kind ) {
 
 	const files = Object.fromEntries( TOOL_FILES[ kind ].map( ( f ) => [ f, hash( readFileSync( path.join( REPO, f ) ), 12 ) ] ) );
@@ -196,8 +190,8 @@ export function toolVersion( kind ) {
 }
 
 let browserCache = null;
-/** The browser build the capture tools launch: CHROME_PATH's or Playwright's Chromium, and its
- * version (a launch without a page: nothing renders). */
+/** CHROME_PATH's or Playwright's Chromium, and its version (a launch without a page: nothing
+ * renders). */
 export async function browserBuild() {
 
 	if ( browserCache ) return browserCache;
@@ -210,10 +204,9 @@ export async function browserBuild() {
 
 }
 
-/** The key of a capture set (capture-set.mjs): what its pixels depend on besides the views, and how
- * its views were reached (`pages`: 'jump', one page per worker reaching most views by the scene
- * jump; 'view', a fresh page per view). A check of the jump (verify-scene-jump.mjs) must compare
- * against fresh loads, so the two never stand in for each other. */
+/** What a set's pixels depend on besides the views, and how its views were reached (`pages`: see the
+ * header). A check of the jump (verify-scene-jump.mjs) must compare against fresh loads, so the two
+ * never stand in for each other. */
 export async function setKey( { quality, aa, q, size, capture, pages = 'jump' } ) {
 
 	const { tool, files } = toolVersion( 'set' );
@@ -221,11 +214,11 @@ export async function setKey( { quality, aa, q, size, capture, pages = 'jump' } 
 
 }
 
-/** A key as it compares: a set stored before `pages` was recorded was reached by jumps. */
+/** As it compares: a set stored before `pages` was recorded was reached by jumps. */
 const keyOf = ( key ) => key?.kind === 'set' && key.pages === undefined ? { ...key, pages: 'jump' } : key;
 
-/** The key of one clip entry (capture-clip.mjs through baseline.mjs). `anchors`: the hash of the
- * anchors it takes from another entry (anchorsHash), or null for its own. */
+/** `anchors`: the hash of the anchors it takes from another entry (anchorsHash), or null for its
+ * own. */
 export async function clipKey( options ) {
 
 	const { tool, files } = toolVersion( 'clip' );
@@ -233,7 +226,7 @@ export async function clipKey( options ) {
 
 }
 
-/** The hash of the anchors in a clip.json (what `--anchors-from` reads), or null. */
+/** Of the anchors in a clip.json (what `--anchors-from` reads), or null. */
 export function anchorsHash( file ) {
 
 	const clip = readJson( file );
@@ -241,20 +234,17 @@ export function anchorsHash( file ) {
 
 }
 
-// The temporal modes, whose paused frames are reproducible only within a tolerance (diff-set.py --temporal).
+// Their paused frames are reproducible only within a tolerance (diff-set.py --temporal).
 const TEMPORAL = [ 'taa', 'gt' ];
 
-/** Two keys that differ at most by the browser build. */
 export const sameButBrowser = ( a, b ) => stable( { ...keyOf( a ), browser: null } ) === stable( { ...keyOf( b ), browser: null } );
 
-/** Whether a stored manifest serves a key: the same key, or one that differs only by a browser build
- * the manifest records as verified (`verifiedBrowsers`: sample views captured with that build
- * matched the stored frames). */
+/** The same key, or one that differs only by a browser build the manifest records as verified. */
 export function keyMatches( manifest, key ) {
 
 	if ( ! manifest?.key ) return false;
-	// a build without the exact jump (`jumpless`: capture-set gave it a page per view) serves either
-	// way of reaching the views: a request for jumps on it is captured a page per view too
+	// a build without the exact jump (`jumpless`) serves either way of reaching the views: a
+	// request for jumps on it is captured a page per view too
 	const pages = ( k ) => manifest.jumpless ? { ...keyOf( k ), pages: 'view' } : keyOf( k );
 	const stored = pages( manifest.key ), asked = pages( key );
 	if ( stable( stored ) === stable( asked ) ) return true;
@@ -264,8 +254,8 @@ export function keyMatches( manifest, key ) {
 
 // ------------------------------------------------------------------ where a reference lives
 
-/** A reference directory's commit: the path segment that names it (a full or short sha, which is
- * rewritten to the full one so every task meets in one directory). */
+/** The commit is the path segment that names it; a short sha is rewritten to the full one so every
+ * task meets in one directory. */
 export function resolveRefDir( dir ) {
 
 	const parts = path.resolve( dir ).split( path.sep );
@@ -285,8 +275,8 @@ export function resolveRefDir( dir ) {
 
 }
 
-/** Which worktree serves a preview URL on this machine (the process listening on its port), and
- * whether that worktree is at `sha` with no change to what the build reads. */
+/** The process listening on the URL's port, and whether its worktree is at `sha` with no change to
+ * what the build reads. */
 export function servedBy( url, sha ) {
 
 	let port;
@@ -316,8 +306,7 @@ export function servedBy( url, sha ) {
 
 }
 
-/** Refuses a URL that serves another commit than the reference's (or uncommitted changes): a
- * wrong reference would be reused by every later task. Unknown servers pass with a warning. */
+/** A wrong reference would be reused by every later task. Unknown servers pass with a warning. */
 export function checkServed( url, sha, log = console.log ) {
 
 	const s = servedBy( url, sha );
@@ -352,7 +341,7 @@ function withMutex( dir, fn ) {
 		try { mkdirSync( mutex ); break; } catch ( error ) {
 
 			if ( error.code !== 'EEXIST' ) throw error;
-			// its holder died inside the section (it holds it for milliseconds)
+			// its holder died inside the section, which lasts milliseconds
 			try { if ( Date.now() - statSync( mutex ).mtimeMs > MUTEX_STALE_MS ) rmSync( mutex, { recursive: true, force: true } ); } catch { /* gone already */ }
 			sleepSync( 50 );
 
@@ -369,7 +358,7 @@ const ownClaim = ( dir ) => readJson( path.join( claimDir( dir ), 'owner.json' )
 function releaseClaim( dir ) {
 
 	if ( ! held.delete( dir ) ) return;
-	// (only our own: a claim another process took over is theirs)
+	// only our own: a claim another process took over is theirs
 	if ( ownClaim( dir ) ) rmSync( claimDir( dir ), { recursive: true, force: true } );
 
 }
@@ -384,7 +373,7 @@ function hookExit() {
 
 // ------------------------------------------------------------------ reasons
 
-/** Why a stored key is not the key asked for, in words (each tool file that changed by name). */
+/** in words, each tool file that changed by name */
 export function describeKeyChange( stored, storedFiles, key, files ) {
 
 	stored = keyOf( stored );
@@ -409,11 +398,11 @@ export function describeKeyChange( stored, storedFiles, key, files ) {
 
 // ------------------------------------------------------------------ coverage per kind
 
-/** A set's coverage: { views: { <view>: { repeat, identical, def } } }; what a request wants:
- * { views: [...], repeat, defs: { <view>: def } }. `def` is an ad-hoc view's definition hash
+/** A set's coverage: { views: { <view>: { repeat, identical, def } } }; what a request wants: {
+ * views: [...], repeat, defs: { <view>: def } }. `def` is an ad-hoc view's definition hash
  * (adhoc.mjs; views.mjs's views have none, their definitions are in the tool hash): the store keys
- * views by name, so a stored view whose def differs from the request's is not covered, and its
- * recapture replaces the entry rather than merging into it. */
+ * views by name, so a stored view whose def differs is not covered, and its recapture replaces the
+ * entry rather than merging into it. */
 const sameDef = ( a, b ) => ( a ?? null ) === ( b ?? null );
 export const SET = {
 
@@ -445,7 +434,7 @@ export const SET = {
 		return SET.merge( coverage, add );
 
 	},
-	// what a directory written before the store holds (accepted only when asked to)
+	// a directory written before the store (accepted only when asked to)
 	infer( dir ) {
 
 		const views = {};
@@ -469,7 +458,6 @@ export const SET = {
 
 };
 
-/** A clip entry is one capture: complete or not. */
 export const CLIP = {
 
 	missing: ( coverage ) => coverage?.captured ? [] : [ 'clip' ],
@@ -482,10 +470,9 @@ export const CLIP = {
 
 // ------------------------------------------------------------------ a new browser build
 
-// The sample views that vouch for a set under a new browser build, one per kind of content a
-// browser update could render differently: the island by day, vegetation (the dithered
-// cut-outs, derivatives), water (the ocean's compute and the view through it). Each list in order of
-// preference.
+// One list per kind of content a browser update could render differently: the island by day,
+// vegetation (the dithered cut-outs, derivatives), water (the ocean's compute and the view through
+// it). Each in order of preference.
 const SAMPLES = [
 	[ 'island-fair-noon', 'horizon-fair-noon', 'low-36', 'island-clear-golden' ],
 	[ 'meadow-close', 'flowers-close', 'meadow-24' ],
@@ -493,10 +480,9 @@ const SAMPLES = [
 ];
 const SAMPLE_COUNT = 3;
 
-/** Up to three stored views of a set to capture again with a new build: a view of each SAMPLES
- * list, the views the request needs first (on a mismatch they become the new set's first
- * captures), then any stored view. An aa=off view whose stored A/A differed is left out: it is
- * compared by identity. */
+/** Up to three: a view of each SAMPLES list, the views the request needs first (on a mismatch they
+ * become the new set's first captures), then any stored view. An aa=off view whose stored A/A
+ * differed is left out: it is compared by identity. */
 export function sampleViews( coverage, want, temporal ) {
 
 	const all = Object.entries( coverage?.views ?? {} ).filter( ( [ , c ] ) => c.captured );
@@ -519,7 +505,7 @@ function runDiff( args, out ) {
 
 	return new Promise( ( resolve ) => {
 
-		// (not `python -I`: diff-set.py imports tolerance.py from its own directory)
+		// not `python -I`: diff-set.py imports tolerance.py from its own directory
 		const child = spawn( 'uv', [ 'run', '--with', 'numpy', '--with', 'pillow', 'python', path.join( HERE, 'diff-set.py' ), ...args ], { cwd: REPO, stdio: [ 'ignore', 'pipe', 'pipe' ] } );
 		const chunks = [];
 		child.stdout.on( 'data', ( d ) => chunks.push( d ) );
@@ -533,9 +519,8 @@ function runDiff( args, out ) {
 
 /**
  * Captures a set's sample views with the browser build of `key` into `scratch` (through the
- * request's own capture, so with the set's options) and compares them with the stored frames: an
- * aa=off view by decoded pixels, a temporal one with diff-set.py --temporal (against the
- * stored capture and its repeat, when stored). Resolves to { ok, views, captured, rule, why }.
+ * request's own capture, so with the set's options) and compares them with the stored capture and
+ * its repeat, when stored. Resolves to { ok, views, captured, rule, why }.
  */
 async function verifySamples( spec, m, dir, scratch ) {
 
@@ -551,7 +536,7 @@ async function verifySamples( spec, m, dir, scratch ) {
 	if ( temporal ) {
 
 		const code = await runDiff( [ dir, scratch, '--views', views.join( ',' ), '--out', path.join( scratch, 'diff' ), '--temporal' ], path.join( scratch, 'diff.txt' ) );
-		// (the scratch directory goes once the samples decide: the reasons are kept in the log line)
+		// the scratch directory goes once the samples decide: the reasons are kept in the log line
 		const report = readJson( path.join( scratch, 'diff', 'report.json' ) );
 		for ( const v of views ) {
 
@@ -648,7 +633,7 @@ export async function ensureReference( spec ) {
 	const result = ( status, extra ) => ( { status, dir, sha, rel, waitedMinutes: waitedSince ? ( Date.now() - waitedSince ) / 60000 : 0, ...( verified ? { browserVerified: verified } : {} ), ...extra } );
 	const stamp = () => new Date().toISOString().replace( /[:.]/g, '-' );
 	const flat = rel.split( path.sep ).join( '~' );
-	// (under the mutex, and only by the claim's holder or a process about to take it)
+	// under the mutex, and only by the claim's holder or a process about to take it
 	const moveAside = () => {
 
 		const aside = path.join( shaDir, '.replaced', `${ flat }@${ stamp() }` );
@@ -667,7 +652,7 @@ export async function ensureReference( spec ) {
 
 	};
 
-	// a usable stored reference: this directory's, else (a set) a sibling's of the same key
+	// this directory's, else (a set) a sibling's of the same key
 	const usable = ( state ) => {
 
 		if ( spec.force ) return null;
@@ -682,10 +667,9 @@ export async function ensureReference( spec ) {
 		return null;
 
 	};
-	// a live process that is capturing what we need
 	const liveCapture = ( state ) => {
 
-		// (this directory's claim whatever its key: two processes never write one directory)
+		// this directory's claim whatever its key: two processes never write one directory
 		if ( state.claim?.live ) return { dir, claim: state.claim };
 		if ( spec.siblings && ! spec.force ) for ( const sub of siblingSets( shaDir, dir ) ) {
 
@@ -736,8 +720,7 @@ export async function ensureReference( spec ) {
 		const m = state.manifest;
 		let action, reason;
 		if ( spec.force ) { action = 'replace'; reason = 'forced (--recapture-reference)'; }
-		// a set whose key differs only by the browser build: a few of its views captured with this
-		// build decide whether it still holds (a browser update rarely changes the frames)
+		// a few of its views captured with this build decide whether it still holds
 		else if ( m && ! keyMatches( m, key ) && spec.kind === 'set' && sameButBrowser( m.key, key ) ) { action = 'verify'; reason = describeKeyChange( m.key, m.toolFiles, key, spec.files ); }
 		else if ( m && ! keyMatches( m, key ) ) { action = 'replace'; reason = describeKeyChange( m.key, m.toolFiles, key, spec.files ); }
 		else if ( m ) { action = 'extend'; reason = `not captured yet: ${ kind.describe( kind.missing( m.coverage, spec.want ) ) }`; }
@@ -771,7 +754,7 @@ export async function ensureReference( spec ) {
 			if ( now.claim ) rmSync( claimDir( dir ), { recursive: true, force: true } );
 			if ( action === 'replace' && existsSync( dir ) ) moveAside();
 			if ( action === 'wipe' ) rmSync( dir, { recursive: true, force: true } );
-			// (a set being verified will cover what it covers now)
+			// a set being verified will cover what it covers now
 			writeClaim( action === 'verify' ? m.coverage : kind.planned( coverageBefore, todo, spec.want ) );
 			held.add( dir );
 			hookExit();
@@ -783,8 +766,7 @@ export async function ensureReference( spec ) {
 		let samples = null;
 		if ( action === 'verify' ) {
 
-			// the samples go to a scratch directory under the commit: the stored set stays untouched
-			// until they decide
+			// the stored set stays untouched until the samples decide
 			const t0 = Date.now(), scratch = path.join( shaDir, '.verify', `${ flat }@${ stamp() }` );
 			const dropScratch = () => {
 
@@ -815,7 +797,7 @@ export async function ensureReference( spec ) {
 				continue;
 
 			}
-			// a mismatch: captured afresh as before, starting from the samples (this build's frames)
+			// captured afresh, starting from the samples (this build's frames)
 			log( `reference ${ name }: ${ v.why }: capturing it afresh` );
 			withMutex( dir, () => {
 
@@ -845,7 +827,7 @@ export async function ensureReference( spec ) {
 		let captured;
 		try {
 
-			// (nothing left when the samples were all the request wanted)
+			// nothing left when the samples were all the request wanted
 			captured = todo.length ? await spec.capture( todo, dir ) : { coverage: coverageBefore, failed: 0 };
 
 		} catch ( error ) {
@@ -853,8 +835,8 @@ export async function ensureReference( spec ) {
 			captured = { coverage: null, failed: 1, error };
 
 		}
-		// a claim taken over meanwhile (it should not happen: a live claim is never taken over) makes
-		// this capture worthless: the other process owns the directory now
+		// it should not happen (a live claim is never taken over), and it makes this capture
+		// worthless: the other process owns the directory now
 		if ( ! ownClaim( dir ) ) {
 
 			held.delete( dir );
@@ -863,7 +845,7 @@ export async function ensureReference( spec ) {
 
 		}
 		const add = captured.coverage;
-		// (the samples of a failed verification count even when the rest failed to capture)
+		// the samples of a failed verification count even when the rest failed to capture
 		const got = ( add && ( spec.kind === 'set' ? Object.keys( add.views ?? {} ).length : add.captured ) ) || ( samples && Object.keys( samples.views ).length );
 		if ( got ) {
 
@@ -895,7 +877,7 @@ export async function ensureReference( spec ) {
 
 function status( dir ) {
 
-	// (a short sha in the path names the full one's directory)
+	// a short sha in the path names the full one's directory
 	try { dir = resolveRefDir( path.join( dir, 'x' ) ).dir.slice( 0, - 2 ); } catch { dir = path.resolve( dir ); }
 	const rows = [];
 	const walk = ( d, depth ) => {

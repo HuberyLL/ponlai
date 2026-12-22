@@ -112,9 +112,9 @@ import os  # noqa: E402
 from concurrent.futures import ThreadPoolExecutor  # noqa: E402
 from project import project  # noqa: E402
 
-# The application scheduling policy on macOS (tools/kit/qos.mjs says why), as in diff-set.py: the
-# process re-executes itself in place under taskpolicy -a, and its pool threads ask for the
-# user-initiated QoS.
+# The application scheduling policy on macOS (tools/kit/qos.mjs), as in diff-set.py: the process
+# re-executes itself in place under taskpolicy -a, and its pool threads ask for the user-initiated
+# QoS.
 QOS_ENV = project()["machine"]["envPrefix"] + "QOS"
 QOS = sys.platform == "darwin" and os.environ.get(QOS_ENV) != "off"
 if QOS and os.environ.get(QOS_ENV) != str(os.getpid()):
@@ -141,7 +141,7 @@ def ints(s):
 
 
 def expand(paths, match):
-    """Files as given; a directory stands for its PNGs matching the pattern, sorted by name."""
+    """A directory stands for its PNGs matching the pattern, sorted by name."""
     out = []
     for p in map(Path, paths):
         out += sorted(p.glob(match)) if p.is_dir() else [p]
@@ -149,7 +149,7 @@ def expand(paths, match):
 
 
 def anchors_of(img, a):
-    """The capture's crop anchors: --anchors FILE, else <img>.json's `crops`."""
+    """--anchors FILE, else <img>.json's `crops`"""
     f = Path(a.anchors) if a.anchors else Path(img).with_suffix(".json")
     if not f.exists():
         return {}
@@ -158,7 +158,7 @@ def anchors_of(img, a):
 
 
 def box_arg(s):
-    """(label, (x, y, w, h)) of a --box value, `x,y,w,h` or `name=x,y,w,h`."""
+    """`x,y,w,h` or `name=x,y,w,h`, as (label, (x, y, w, h))"""
     name, _, v = s.rpartition("=")
     x, y, w, h = ints(v)
     return (name or f"{x}_{y}_{w}_{h}", (x, y, w, h))
@@ -461,18 +461,14 @@ def mask_of(f, mask):
 
 
 def mask_stats(R, M, bare=None):
-    """The Oklab medians and 10-90 percentiles of a region's pixels split by a mask capture of the same
-    view: `marked` where the mask differs from the image by more than 16 levels in a channel and its
-    red is its largest, `edge` where it differs so and its green is, `rest` the others (the edge left
-    out of both). With `bare`, the same view without what the mask marks: the marked pixels' own
-    differences in L and C from it.
-    Why the largest channel and not a ratio: a bright paint leaves the display chain desaturated;
-    about the sun a marked red came out salmon, its red under twice its green, and a test by that
-    ratio found a sixth of the marked sky there. The hue's percentiles are taken about its circular
-    mean. Each marked pixel's dL and dC are against the rest round it (their Gaussian mean over the
-    rest's pixels only, a sigma of 1 % of the region's width: median and 10-90 percentiles), since
-    the rest of a sky is lighter or darker by its elevation. Against `bare`, the differences leave out
-    a change the marked pixels made to the whole frame (an exposure that meters the frame)."""
+    """The region's pixels in three parts: `marked` where the mask differs from the image by more than
+    16 levels in a channel and its red is its largest, `edge` where it differs so and its green is,
+    `rest` the others. The test is the largest channel and not a ratio, since a bright paint leaves
+    the display chain desaturated: about the sun a marked red comes out salmon, its red under twice
+    its green. Each marked pixel's dL and dC are against the rest round it, since the rest of a sky
+    is lighter or darker by its elevation. Against `bare`, the same view without what the mask
+    marks, the differences leave out a change the marked pixels made to the whole frame (an exposure
+    that meters the frame)."""
     if M.shape != R.shape or (bare is not None and bare.shape != R.shape):
         return {"error": f"mask shape {list(M.shape)} against {list(R.shape)}"}
     c = M[..., :3].reshape(-1, 3).astype(np.int32)
@@ -487,7 +483,7 @@ def mask_stats(R, M, bare=None):
         if not keep.any():
             return None
         h = H[keep]
-        # the hue's percentiles about its circular mean, so a spread across 0 / 360 reads as one
+        # so a spread across 0 / 360 reads as one
         centre = np.degrees(np.arctan2(np.sin(np.radians(h)).mean(), np.cos(np.radians(h)).mean())) % 360
         h = centre + (h - centre + 180) % 360 - 180
         q = lambda v: [round(float(x), 4) for x in np.percentile(v, [10, 50, 90])]
@@ -501,8 +497,8 @@ def mask_stats(R, M, bare=None):
         out["dL"] = round(out["marked"]["L"] - out["rest"]["L"], 4)
         out["dC"] = round(out["marked"]["C"] - out["rest"]["C"], 4)
     if marked.any() and rest.any():
-        # each marked pixel against the rest round it: their Gaussian mean (a sigma of 1 % of the
-        # region's width) over the rest's pixels only, so neither the marked nor the edge pull in
+        # the Gaussian mean (a sigma of 1 % of the region's width) over the rest's pixels only, so
+        # neither the marked nor the edge pull in
         h, w = R.shape[:2]
         sigma = max(4.0, 0.01 * w)
         keep = rest.reshape(h, w).astype(np.float64)
@@ -531,7 +527,7 @@ def oklab_of_linear(lin):
 
 
 def oklab_pixels(R):
-    """The linear RGB (n, 3) and the Oklab L, a and b (each n) of 8-bit sRGB pixels."""
+    """linear RGB (n, 3), then L, a and b (each n)"""
     c = R[..., :3].reshape(-1, 3).astype(np.float64) / 255
     lin = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
     L, A, B = oklab_of_linear(lin)
@@ -539,7 +535,6 @@ def oklab_pixels(R):
 
 
 def linear_stats(R, pct):
-    """The mean linear luminance Y (sRGB decoded, Rec. 709 weights), its percentiles, and the Oklab L, a, b of the mean linear colour."""
     lin, _, _, _ = oklab_pixels(R)
     y = lin @ np.array([0.2126, 0.7152, 0.0722])
     L, A, B = oklab_of_linear(lin.mean(axis=0))
@@ -556,11 +551,9 @@ def oklab_median(R):
 
 
 def oklab_split(R):
-    """The pixels' means under and over their median Oklab L, and over the darkest 5 % and the brightest 10 %.
-    Four parts, each the mean Oklab L, C and hue (the mean of the pixels' L, a and b, C and h taken
-    from the mean a and b) and the mean linear RGB of its pixels: `under` and `over` the region's own
-    median L (a crown's dark and lit halves), `p5` the darkest 5 % and `p90` the brightest 10 %
-    (`medianL` and `parts` in --json)."""
+    """Four parts, each the mean Oklab L, C and hue (C and h taken from the mean a and b) and the mean
+    linear RGB of its pixels: `under` and `over` the region's own median L (a crown's dark and lit
+    halves), `p5` the darkest 5 % and `p90` the brightest 10 %."""
     lin, L, A, B = oklab_pixels(R)
     median, low, high = np.percentile(L, [50, 5, 90])
 
@@ -582,8 +575,7 @@ LUMA32 = np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
 
 
 def clip_frames(d, span):
-    """[(frame, path)] of a clip directory's whole frames (or a directory of numbered PNGs), in
-    frame order, within span (a, b) when given."""
+    """[(frame, path)] in frame order, within span (a, b) when given"""
     d = Path(d)
     src = d / "full" if (d / "full").is_dir() else d
     files = sorted((int(p.stem), p) for p in src.glob("*.png") if p.stem.isdigit())
@@ -627,7 +619,6 @@ def flicker_clip(d, a):
         per = list(pool.map(lumas, [p for _, p in files]))
     n = len(files)
     stacks = [np.stack([f[k] for f in per]) for k in range(len(regs))]
-    # odd frames: a frame's flash share over all the regions' pixels against the clip's median
     share = sum((np.abs(s[1:-1] - (s[:-2] + s[2:]) / 2) > levels[0]).sum(axis=(1, 2)) for s in stacks) / sum(s[0].size for s in stacks)
     med = float(np.median(share))
     odd = [int(i) + 1 for i in np.nonzero((share > a.odd * med) & (share > med + ODD_FLOOR))[0]] if a.odd > 0 else []
@@ -635,7 +626,7 @@ def flicker_clip(d, a):
     bad = np.zeros(n, bool)
     if a.drop_odd:
         bad[odd] = True
-    # the terms kept: none that reads an odd frame
+    # none of the terms kept reads an odd frame
     k1 = ~(bad[:-1] | bad[1:])
     k2 = ~(bad[:-4] | bad[2:-2] | bad[4:])
     ks = ~(bad[:-2] | bad[1:-1] | bad[2:])

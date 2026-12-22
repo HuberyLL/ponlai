@@ -6,15 +6,11 @@
 
 It answers which gates a label passes. <metrics.json> is a label's `<root>/<sha>/<label>/metrics.json`
 measured with --thresholds (tools/kit/parity/baseline.mjs): every crop of every entry carries
-tools/kit/clip-metrics.py's verdicts against the ground truth, one per judged metric. clip-metrics
-judges each crop by the rule that the thresholds file gives it; a task's later decisions (leave
-that gate informational) are not in those verdicts. This tool applies them and says, per gate id of
-the thresholds file, how many verdicts pass and fail and which items fail. To compare labels'
-values side by side, use tools/kit/table.py.
-
-What it guarantees: every verdict comes from the metrics file as clip-metrics gave it; nothing is
-measured again. The tool holds no decision itself: every one is a rule of the policy file, so the
-decisions stay with the task that made them and can be read, diffed and copied.
+tools/kit/clip-metrics.py's verdicts against the ground truth, one per judged metric. A task's later
+decisions (leave that gate informational) are not in those verdicts: they are rules of the policy
+file, which this tool applies. Nothing is measured again. It says, per gate id of the thresholds
+file, how many verdicts pass and fail and which items fail. To compare labels' values side by side,
+use tools/kit/table.py.
 
 Usage:
     uv run tools/kit/gates.py <metrics.json> --thresholds <thresholds.json> [options]
@@ -79,7 +75,6 @@ from threshold_rules import find_rule  # noqa: E402
 
 HERE = os.path.dirname( os.path.abspath( __file__ ) )
 ROOT = os.path.dirname( os.path.dirname( HERE ) )
-# where the project's configuration says the views' and clips' tables are (its `tables`)
 TABLE_OF = "const p = ( await import( process.argv[ 1 ] ) ).default; console.log( p.tables[ process.argv[ 2 ] ] )"
 
 
@@ -94,7 +89,6 @@ def node_list( table, group ):
 
 def gate_of( rules, clip, view, crop, metric ):
 
-	# the rule clip-metrics judged by, found the same way
 	rule = find_rule( rules, clip, view, crop, metric )
 	return ( rule.get( 'id' ), rule ) if rule is not None else ( None, None )
 

@@ -1,10 +1,10 @@
 // The GPU lock's implementation: the machine-wide queue every tool that renders the scene in a browser waits in.
 //
-// Tools import the entry, tools/kit/gpu-lock.mjs, which loads this file (its own worktree's copy or
-// the main checkout's, whichever declares the higher LOCK_VERSION) and runs its CLI; the commands and
-// their options are in that entry's header, and the rules a caller meets (modes, slots, levels, the
-// queue, ageing, the scheduling table) in docs/reference/gpu-lock.md. The lock's design (its files,
-// the rules between copies of this file, the log and the estimate) is the comment below the imports.
+// Tools import the entry, tools/kit/gpu-lock.mjs, which loads this file and runs its CLI; the
+// commands and their options are in that entry's header, and the rules a caller meets (modes,
+// slots, levels, the queue, ageing, the scheduling table) in docs/reference/gpu-lock.md. The lock's
+// design (its files, the rules between copies of this file, the log and the estimate) is the
+// comment below the imports.
 //
 // Usage:
 //   node tools/kit/gpu-lock-impl.mjs <command> ...     (the same commands as tools/kit/gpu-lock.mjs, this copy only)
@@ -24,10 +24,6 @@
 //
 // Output, cost and exit codes: as tools/kit/gpu-lock.mjs's. GPU lock and browser: it is the lock;
 // it opens no browser.
-//
-// A change to the lock goes here, bumps LOCK_VERSION here and in the stand-in
-// (tools/gpu-lock-impl.mjs), and keeps the exports and the CLI additive, since another worktree's
-// entry may load this file.
 import './help.mjs';
 import { appPolicy } from './qos.mjs'; // first: every tool that takes the lock runs with the application policy
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, unlinkSync, writeFileSync, statSync } from 'node:fs';
@@ -38,78 +34,7 @@ import { fileURLToPath } from 'node:url';
 import PROJECT from '../project.mjs';
 import { gpuClients, sampleGpuUtilisation } from './gpu-usage.mjs';
 
-// The lock's design.
-//
-// A machine-wide lock for everything that renders the scene in a browser (captures, profiles,
-// GPU probes). Frame times are only meaningful one browser at a time: two pages sharing the GPU
-// each measure the other's work, and parallel sessions or agents cannot see each other's browsers.
-// Pixels are not: a paused capture or a probe renders the same image however busy the GPU is.
-// So the lock has two modes:
-//   - exclusive (the default, every timing run): one holder, nothing else rendering;
-//   - shared (deterministic captures and probes): up to <prefix>GPU_SLOTS holders together (default
-//     2), none while an exclusive holder runs. Captures are GPU-bound: two pages at once give about
-//     1.75 times one page's throughput, a third about 2 times with the slowest views taking twice
-//     as long as at two, a fourth hardly more (measured on 21 paused views, the frames identical
-//     at every count); probes that sweep many points gain about 1.35 times at two and 1.4 at
-//     three, where a probe's readings now and then differed from one alone's in the last digit (a
-//     paused page bounds its GPU queue: packages/render/post/FramePacer.ts). Two slots take most of that gain
-//     with the readings exact, so the rest queue (below). A slot is held per capture (capture-clip.mjs around its clip),
-//     not per set or page, so a long set and a one-view probe interleave; capture.mjs's worker leases
-//     its slot over the views of a set (leaseGpuLock): it keeps it from view to view and gives it up
-//     for a waiter ranked before it that it blocks once it has held it for its lease (20 s), so a waiter's extra delay is bounded by
-//     the lease (and the view in flight), not by the set.
-//     An exclusive lease may keep its place (`keepPlace`: profile-frame holds the lock one scene at
-//     a time): it yields only to a waiter ranked before its first request, and queues again under
-//     that request's ticket number, so it keeps its rank within its level. A later exclusive request
-//     of the same level still goes after the whole series, as after one long hold, while a request
-//     ranked before it (a capture at normal ahead of a default timing run, or a session raised by
-//     `prio set`) gets in between its pieces. (Asked for again under a new number, profile-frame's
-//     first per-scene run gave its place up to a timing run queued after it, and waited behind four.)
-// Both modes wait in one queue (tickets), under one rule: requests rank by level, then by ticket
-// number (first in, first out), shared and exclusive alike, and a request starts when nothing ranked
-// before it still waits: an exclusive one at the head once every holder has left, a shared one when
-// a slot is free. A shared request may also start beside a shared head while that leaves the head a
-// slot (startableShared); nothing ranked after the head ever holds it up.
-// Levels, highest first: urgent (the user's own runs), high, normal, low (0-3 name them too).
-// A request's level is, first match wins: a bump on its ticket or its shared hold (`prio bump`, by
-// pid or `#ticket`; the process keeps it for its later requests: a lease's next one; an exclusive
-// hold is not bumped, its owner.json goes without the mutex); the scheduling table;
-// <prefix>GPU_PRIORITY; the default of its mode, normal for shared requests and low for exclusive
-// ones. So by default timing runs get no special treatment and simply rank below captures and
-// probes. One exception bounds that wait: an exclusive request at its default level ranks normal
-// (source `aged`) once AGE_AFTER_MS (30 min) has passed since its run's first request, keeping its
-// ticket number, so it goes before the normal requests queued after it. Replayed against a logged day (a simulation),
-// it left the day's total agent wait unchanged and ended its one timing run that waited over 30 min;
-// with captures half as frequent again (an overloaded queue) it cut the timing runs' p90 wall clock
-// by over a quarter for 30 % more agent wait. Shorter thresholds or aging per piece rather than per
-// run cost the captures far more (two to three times the agent wait under overload). A run's first request
-// (`placeStart` on its ticket) is kept across the pieces of a keepPlace lease, so a run ages once,
-// not per piece. Only the default ages: a request at an explicit level (the table, an env level, a
-// bump) keeps it, so a session set to low stays low, and high and urgent still rank above an aged
-// request; shared requests never age. The level is decided at every look from the clock (levelOf),
-// and waiters re-rank on every poll, so a promotion needs no event. <prefix>GPU_LOCK_AGE_S
-// shortens the threshold for the lock's own tests only; sessions leave it unset. The scheduling table
-// (`ponlai-gpu.lock.priorities.json` beside the lock) ranks sessions, never set by a run for itself:
-// entries { match, level, until?, note? }, `match` a substring of one of a request's
-// session names or of its label; the longest match wins, an entry past `until` is ignored (and
-// dropped at the next write), and `prio set` lists what an entry applies to now (and warns when
-// nothing). A request's session names are the names of the checkouts (a worktree, or the main
-// checkout) holding the script it runs and its working directory, and that directory's own name: a
-// tool started by its absolute path from another directory is still found by its worktree's name,
-// and the main checkout's name matches only requests from the main checkout (a substring of the
-// whole path would match every worktree below it). A level set for a session applies to all its
-// requests, shared and exclusive alike. Sessions leave <prefix>GPU_PRIORITY unset (inherited by
-// every child, it would raise or lower everything below the command it is set on). Tickets, holders
-// and the owner record the inputs (`session`, `env`, `bump`), never the level: every requester
-// computes the effective level when it ranks, from those inputs and the table file read then, so a
-// table change reranks tickets already queued and all requesters agree. The table is written under
-// the mutex. Apart from the aging above nothing ages: an earlier rule let shared requests pass a
-// waiting exclusive one until a cap (30 min) and promoted low requests after 10 min; the levels and
-// the one aging rule replace both.
-// Before the levels, under the earlier rule, a single long shared hold (20+ min) with an exclusive
-// request queued behind it stopped 22 captures while two slots stood free, and back-to-back timing
-// runs that raced for the lock (a mkdir every 500 ms) let one session win every time: tickets
-// ended both.
+// The lock's design. The rules it keeps are in docs/reference/gpu-lock.md; here is how.
 //
 // The lock is a directory (mkdir is atomic) under the user's temporary folder holding owner.json
 // (pid, label, start time, mode); a lock whose process is gone is stale and taken over. Shared
@@ -119,26 +44,28 @@ import { gpuClients, sampleGpuUtilisation } from './gpu-usage.mjs';
 // `ponlai-gpu.lock.queue/` (tickets numbered from `ponlai-gpu.lock.seq`; an exclusive one carries
 // `mode: 'exclusive'`); the exclusive request first in turn also announces itself in
 // `ponlai-gpu.lock.waiting/`, which holds back the shared requests of copies that do not rank
-// exclusive tickets. Taking a ticket, joining, leaving, taking the lock alone and changing the table
-// are serialised by the `ponlai-gpu.lock.mutex` directory. A holder, ticket or waiter whose process
-// is gone (killed) is dropped at the next look, so its slot frees itself and the queue moves on.
-// Older copies of this file run on the same lock (worktrees branched before the entry below), and
-// levels hold only among copies that know them. The rules between copies, by kind of older copy:
+// exclusive tickets. The scheduling table is `ponlai-gpu.lock.priorities.json`. Taking a ticket,
+// joining, leaving, taking the lock alone and changing the table are serialised by the
+// `ponlai-gpu.lock.mutex` directory. A holder, ticket or waiter whose process is gone (killed) is
+// dropped at the next look, so its slot frees itself and the queue moves on.
+//
+// Tickets, holders and the owner record the inputs of a level (`session`, `env`, `bump`), never the
+// level: every requester works the level out when it ranks, from those inputs, the table file read
+// then and the clock. So a table change or a request's ageing reranks tickets already queued without
+// an event, and all requesters agree.
+//
+// Older copies of this file run on the same lock (worktrees branched before the entry), and levels
+// hold only among copies that know them. The rules between copies, by kind of older copy:
 // - Every older copy with tickets ranks them by class (`priority`): normal ones first in, first out,
 //   then low ones until their `promoteAt` (<prefix>GPU_PRIORITY=low there). Main's copy before the
 //   levels (shared first) also lets a shared ticket (`sharedFirst`) pass an exclusive one until that
 //   one's cap (`capAt`, 30 min) and holds shared tickets back behind a capped one; a copy from
 //   before shared first lets nothing pass an exclusive ticket ranked before it.
-// - This copy ranks an older copy's ticket or holder at its mode's default, whatever its class:
-//   shared normal, exclusive low (source `older copy`). Neither the table nor a bump moves it (`prio
-//   bump` refuses): raised here only, an older exclusive request would wait for nothing, while the
-//   older copy kept it waiting for this copy's shared requests ranked after it, and this copy's
-//   leased holders would yield to it. (It once matched the table by its label; that deadlocked.)
-// - This copy's tickets tell older copies the class nearest their level (forOlderCopies): below
-//   normal `low`, never promoted, so they rank it after their own normal requests as this copy
-//   does; normal or higher `normal`, an exclusive ticket capped from its start, a shared one going
-//   first. (Said `normal`, a default exclusive ticket and a later shared request of a copy from
-//   before shared first each waited for the other, for ever.)
+// - This copy ranks an older copy's ticket or holder at its mode's default, whatever its class
+//   (source `older copy`). Neither the table nor a bump moves it: raised here only, an older
+//   exclusive request would wait for nothing, while the older copy kept it waiting for this copy's
+//   shared requests ranked after it, and this copy's leased holders would yield to it: a deadlock.
+// - This copy's tickets tell older copies the class nearest their level (forOlderCopies).
 // - Where the two orders still differ, neither waits for a request that waits for it, so the
 //   cost is a delay: a raised request (high, urgent) of this copy ranks before an older copy's
 //   earlier normal ticket here but after it there, and both start when they can (an exclusive one
@@ -148,83 +75,42 @@ import { gpuClients, sampleGpuUtilisation } from './gpu-usage.mjs';
 //   copy's low requests and that exclusive request race for the lock.
 // - One stall remains: an older copy's shared request at class low (<prefix>GPU_PRIORITY=low) ranks
 //   normal here but after this copy's normal shared ones there, so with one slot free each may wait
-//   for the other until another slot frees or its promoteAt (10 min) passes. Sessions leave the
-//   variable unset, so it ends with those copies.
+//   for the other until another slot frees or its promoteAt (10 min) passes.
 // - An older copy's exclusive request that takes no ticket (a copy from before the tickets) is known
-//   only by a waiter file without a ticket number; it blocks every shared join while it waits (as it
-//   always did), and an exclusive request that asked after it lets it go first (one that asked
-//   before it races it for the lock). A copy that predates the slots joins without a ticket, a slot
-//   or the limit, and is not counted: its `run --shared` wrappers are members for a whole set, so
-//   counting them would starve the queue. A ticket from before the classes (no `priority`) is a
-//   barrier (queueOrder).
+//   only by a waiter file without a ticket number; it blocks every shared join while it waits, and an
+//   exclusive request that asked after it lets it go first (one that asked before it races it for the
+//   lock). A copy that predates the slots joins without a ticket, a slot or the limit, and is not
+//   counted: its `run --shared` wrappers are members for a whole set, so counting them would starve
+//   the queue.
 //
-// This file is the implementation; tools import the entry, tools/kit/gpu-lock.mjs, which loads whichever
-// copy declares the higher LOCK_VERSION: its own worktree's or the main checkout's (the main
-// checkout's on a tie). So a worktree runs the newest lock on the machine once main has it, without
-// merging, and the older-copy rules above matter only for copies from before the entry. Bump
-// LOCK_VERSION with every change to the lock's rules or files (a change other copies must follow);
-// keep the exports and main()'s CLI additive, since another worktree's entry may load this file.
-// This file was tools/gpu-lock-impl.mjs before the tools were grouped, and the entries of checkouts
-// from before then still look there in the main checkout: tools/gpu-lock-impl.mjs stays as a stand-in
-// that re-exports this file and declares the same LOCK_VERSION (version 5 is the move), so those
-// copies run this lock too. Bump the stand-in's LOCK_VERSION with this one.
+// Bump LOCK_VERSION with every change to the lock's rules or files (a change other copies must
+// follow), here and in tools/gpu-lock-impl.mjs, the stand-in that re-exports this file for the
+// entries of checkouts from before the tools were grouped, which look there. Keep the exports and
+// main()'s CLI additive: another worktree's entry may load this file and re-exports every name it
+// knows.
 //
-// The lock keeps a history, so how long anyone waited is measured rather than guessed: every request,
-// grant, release, timeout and abandoned request is one JSON line appended to `ponlai-gpu.lock.log.jsonl`
-// next to the lock (t, ev, pid, label, mode, class, ticket, waitMs / holdMs, reason). A line is
-// written whole by one append (O_APPEND), so concurrent writers never interleave, and logging never
-// fails a run. Past LOG_CAP the file is renamed to `.log.1.jsonl` (one older file is kept; two writers
-// rotating at the same instant may drop that older file, which only shortens the history). A release
-// says why a hold ended when its holder did not end it itself: `handed` (a child took the slot over:
-// the child's grant carries `from`), `yielded` (yieldAncestorSlot) or `stale` (the holder was killed
-// and whoever looked next reclaimed the slot; the log line is written by the one whose unlink
-// succeeded, so it is written once); `lease` marks a leased hold given up for a waiter, and a leased
-// hold's release counts the pieces of work it served (`uses`). Every event carries the request's
-// effective level as `class` (urgent, high, normal, low; older copies log normal or low there) and
-// where it came from as `source` (bump, table, env, default, aged; `older copy` for an older copy's
-// request seen by this copy). A request also logs its parent pid (`ppid`) and working directory
-// (`cwd`), so waits can be grouped by agent.
-// Inherited holds (re-entry, a child under an exclusive holder) take nothing and log nothing.
-// A waiting request prints a timestamped line every 30 s: its level and where it comes from, its
-// place in the queue, the next in turn, who holds the GPU and why it waits (an exclusive request
-// ahead, requests of a higher level), and its estimated start when it first waits and whenever
-// the estimate moves by more than a minute or a quarter.
+// The history, so how long anyone waited is measured rather than guessed: every request, grant,
+// release, timeout and abandoned request is one JSON line appended to `ponlai-gpu.lock.log.jsonl`
+// next to the lock (its fields: the entry's header). A line is written whole by one append
+// (O_APPEND), so concurrent writers never interleave. Past LOG_CAP the file is renamed to
+// `.log.1.jsonl` (one older file is kept; two writers rotating at the same instant may drop that
+// older file, which only shortens the history). A release says why a hold ended when its holder did
+// not end it itself: `handed` (a child took the slot over: the child's grant carries `from`),
+// `yielded` (yieldAncestorSlot) or `stale` (the holder was killed and whoever looked next reclaimed
+// the slot; the one whose unlink succeeded writes the line, so it is written once); `lease` marks a
+// leased hold given up for a waiter, and a leased hold's release counts the pieces of work it served
+// (`uses`). Inherited holds (re-entry, a child under an exclusive holder) take nothing and log
+// nothing.
 //
-// The estimated start (estimateWaits; `status` gives every queued request an `eta`, `eta` one made
-// now or an existing ticket's) lets a waiting agent choose between waiting and handing its work back.
-// It is an estimate, a range rather than a time. It runs the queue forward under the grant rules
-// above (the levels in effect now, the head and the shared tickets behind it starting while slots
-// are free, an exclusive ticket at the head once nothing holds the lock, leased holders giving up
-// past their budget), 200 times, each hold lasting a duration
-// drawn from what holds of its kind took: the label's kind (labelKind: `capture`, `capture-clip`,
-// `profile-frame compare`, ...) and mode, from the log's recent releases, or from a built-in table
-// (FALLBACK, p25 / median / p90 per kind) while the log has few of a kind. A current holder runs on
-// for a draw longer than it has run; one older than anything drawn, for a share of its age. The
-// median start over the runs is the estimate, the 10th and 90th percentiles the range. Drawn rather
-// than a run with medians and one with p90s: hold times are skewed, so a queue of medians ends
-// early (a sum of many holds tends to their mean, not their median) and a queue of p90s far too
-// late (every hold long at once), and both errors grow with the queue. Requests made later are
-// not foreseen: one of a higher level (a capture ahead of a default exclusive request) still goes
-// first, so a request can start after its range.
+// A waiting request's estimated start (estimateWaits) runs the queue forward under the grant rules
+// RUNS times, each hold drawn from what holds of its kind took. Drawn rather than a run with medians
+// and one with p90s: hold times are skewed, so a queue of medians ends early (a sum of many holds
+// tends to their mean, not their median) and a queue of p90s far too late (every hold long at once),
+// and both errors grow with the queue.
 //
-// `log` summarises the window: waits (grants that queued, not take-overs) and holds per class or
-// label, median, p95 and total, and the longest waits with who held the GPU meanwhile.
-// A command started through `run` inherits the lock (<prefix>GPU_LOCK_HELD, <prefix>GPU_LOCK_MODE), and
-// so does any process below a holder in the process tree, through any wrappers, so a wrapped tool
-// that takes the lock itself does not wait for its own ancestor (a timing tool under a shared parent
-// says so: its numbers may share the GPU). Below an exclusive holder everything is re-entrant. Below
-// a shared holder, the first descendant that asks for a shared slot takes its ancestor's slot over:
-// the ancestor (a `run --shared` around capture-set or baseline.mjs, an inner `run` per capture) is an
-// orchestrator from then on and holds nothing, and its other children queue like anyone else. So
-// an orchestrator never holds a slot its children wait for (with 2 slots, two wrapped sets would
-// otherwise hold both while their captures wait), and an exclusive waiter gets in between the
-// captures of a set rather than after the whole set. A descendant about to wait for something else
-// (yieldAncestorSlot: a reference another process is capturing) frees that slot the same way.
+// Below a shared holder, the first descendant that asks for a shared slot takes its ancestor's slot
+// over: with 2 slots, two wrapped sets would otherwise hold both while their captures wait.
 // <prefix>GPU_LOCK_DIR moves the lock.
-//
-// Importing this module raises the process to the application scheduling policy on macOS
-// (tools/kit/qos.mjs: agent-started processes otherwise starve on a busy machine), so every tool that
-// takes the lock does; `run` starts its command with that policy too.
 
 // The user's temporary folder. On macOS it is asked of the system rather than read from TMPDIR,
 // which a sandboxed session may point elsewhere, and its runs would then not see each other's lock.
@@ -244,13 +130,12 @@ function tempRoot() {
 
 }
 
-/** This implementation's version: the entry (gpu-lock.mjs) loads the highest on the machine. */
+/** The entry reads this from the file's text and loads the highest on the machine. */
 export const LOCK_VERSION = 6;
 
-// the environment variables' prefix (`machine.envPrefix`), as every copy of the project names them
 const ENV = PROJECT.machine.envPrefix;
 
-// the lock's name is the configuration's (`machine.gpuLock`), the same in every copy of the project
+// the configuration's name, the same in every copy of the project
 export const LOCK_DIR = path.join( process.env[ `${ ENV }GPU_LOCK_DIR` ] || tempRoot(), PROJECT.machine.gpuLock );
 const OWNER = path.join( LOCK_DIR, 'owner.json' );
 const MEMBERS = path.join( LOCK_DIR, 'shared' );
@@ -260,15 +145,15 @@ const SEQ = `${ LOCK_DIR }.seq`;
 const MUTEX = `${ LOCK_DIR }.mutex`;
 const LOG = `${ LOCK_DIR }.log.jsonl`;
 const LOG_OLD = `${ LOCK_DIR }.log.1.jsonl`;
-/** The scheduling table (see the design comment above): { entries: [ { match, level, until?, note? } ] }. */
+/** { entries: [ { match, level, until?, note? } ] } */
 export const TABLE = `${ LOCK_DIR }.priorities.json`;
 const LOG_CAP = 4 << 20; // ~20k events, days of busy use
 const POLL_MS = 500;
-/** How many shared holders may render at once (each requester reads its own environment). */
+/** each requester reads its own environment */
 export const SLOTS = Math.max( 1, Math.floor( Number( process.env[ `${ ENV }GPU_SLOTS` ] ) ) || 2 );
-/** The levels, highest first (see the design comment above); 0-3 name them too. */
+/** highest first; 0-3 name them too */
 export const LEVELS = [ 'urgent', 'high', 'normal', 'low' ];
-/** A level from its name or number, or null. */
+/** Null when it is none. */
 export function parseLevel( value ) {
 
 	const text = String( value ?? '' ).trim().toLowerCase();
@@ -276,19 +161,17 @@ export function parseLevel( value ) {
 	return LEVELS.includes( text ) ? text : null;
 
 }
-// <prefix>GPU_PRIORITY's level (null when unset or not a level); children inherit it. Sessions leave
-// it unset: the scheduling table is how levels are set (see the design comment above).
+// Null when unset or not a level.
 const ENV_LEVEL = parseLevel( process.env[ `${ ENV }GPU_PRIORITY` ] );
-/** The level a request has unless a bump, the table or its environment says otherwise: shared
- * requests normal, exclusive ones low (see the design comment above). */
 export const defaultLevel = ( t ) => t.mode === 'exclusive' ? 'low' : 'normal';
-// How long an exclusive request at its default level waits, from its run's first request, before it
-// ranks normal (see the design comment above). <prefix>GPU_LOCK_AGE_S overrides it for the lock's own tests only.
+// Replayed against a logged day, this left the agents' total wait unchanged and ended the timing
+// runs' waits past it. A shorter threshold, or ageing per piece of a run rather than per run, cost
+// the captures two to three times the wait under an overloaded queue. <prefix>GPU_LOCK_AGE_S
+// overrides it for the lock's own tests only.
 const AGE_AFTER_MS = 30 * 60e3;
 export const AGE_MS = Number( process.env[ `${ ENV }GPU_LOCK_AGE_S` ] ) > 0 ? Number( process.env[ `${ ENV }GPU_LOCK_AGE_S` ] ) * 1000 : AGE_AFTER_MS;
-/** When a request would age (ms since the epoch), or Infinity: an exclusive ticket or holder of a copy
- * that records its run's first request (`placeStart`), AGE_MS after it. Whether it does depends on its
- * level's source: only one at its default level ages (levelOf). */
+/** Ms since the epoch, or Infinity: for an exclusive ticket or holder of a copy that records its
+ * run's first request (`placeStart`). Only one at its default level then ages (levelOf). */
 export const agesAt = ( t ) => t.mode === 'exclusive' && t.placeStart ? Date.parse( t.placeStart ) + AGE_MS : Infinity;
 
 let depth = 0; // re-entrant within this process
@@ -299,7 +182,7 @@ let holding = null; // this process's own hold while it lasts: { label, mode, ti
 let leasing = 0; // the budget (ms) of the leaseGpuLock request under way, recorded on its hold for the estimate
 let bumped = null; // a level `prio bump` gave this process (on its ticket or its hold); kept for its later requests
 
-// One event on the log (see the design comment above). Never throws.
+// never throws
 function logEvent( event ) {
 
 	try {
@@ -359,7 +242,7 @@ function writeJson( file, value ) {
 
 // ------------------------------------------------------------------ levels
 
-/** The scheduling table's entries (none when it has no file). */
+/** none when it has no file */
 export function readTable() {
 
 	const table = readJson( TABLE );
@@ -367,7 +250,7 @@ export function readTable() {
 
 }
 
-// The checkout (the main one or a worktree) holding a directory: the nearest one with a `.git`.
+// the main one or a worktree: the nearest directory up with a `.git`
 function checkoutOf( dir ) {
 
 	for ( let d = path.resolve( dir ), up; ; d = up ) {
@@ -379,10 +262,8 @@ function checkoutOf( dir ) {
 	}
 
 }
-// This process's session names, which the table's entries match (see the design comment above): the names of the
-// checkouts holding the script it runs and its working directory, and that directory's own name. A
-// tool run by its absolute path from another directory is still found by its worktree's name, and
-// the main checkout's name names only requests from the main checkout.
+// What the table's entries match. The names, not the whole path: the main checkout's path is a part
+// of every worktree's below it.
 const SESSION = ( () => {
 
 	const script = process.argv[ 1 ] ? checkoutOf( path.dirname( path.resolve( process.argv[ 1 ] ) ) ) : null;
@@ -390,9 +271,9 @@ const SESSION = ( () => {
 
 } )();
 
-// The table's entry for a request, or null: the longest `match` found in one of its session names
-// (`session`; a copy from before them recorded only its working directory, `cwd`, matched whole) or
-// in its label, among the entries not past their `until`.
+// The entry with the longest `match` found in one of its session names (`session`; a copy from
+// before them recorded only its working directory, `cwd`, matched whole) or in its label, among
+// those not past their `until`; else null.
 function tableEntry( t, table, now ) {
 
 	const names = Array.isArray( t.session ) ? t.session.map( String ) : [ String( t.cwd ?? '' ) ];
@@ -409,12 +290,8 @@ function tableEntry( t, table, now ) {
 
 }
 
-/** A request's (ticket's, holder's) effective level from the inputs it records, { level, source,
- * match? }: a bump, else the table's entry, else its environment's level, else its mode's default
- * (defaultLevel), or normal (source `aged`) for an exclusive one AGE_MS after its run's first
- * request (agesAt), so the level depends on `now`. A ticket or holder of an older copy (no `levels`) always takes its mode's default
- * (source `older copy`): neither the table nor a bump moves it, since that copy ranks it by its own
- * rules and a level only this copy knows would make the two wait for each other (see the design comment above). */
+/** The effective level of a ticket or holder from the inputs it records: { level, source, match? }.
+ * One of an older copy (no `levels`) always takes its mode's default (the design comment says why). */
 export function levelOf( t, table = readTable(), now = Date.now() ) {
 
 	if ( ! t.levels ) return { level: defaultLevel( t ), source: 'older copy' };
@@ -424,7 +301,6 @@ export function levelOf( t, table = readTable(), now = Date.now() ) {
 	if ( entry ) return { level: parseLevel( entry.level ), source: 'table', match: entry.match };
 	const env = parseLevel( t.env );
 	if ( env ) return { level: env, source: 'env' };
-	// a default exclusive request that has waited long enough ranks normal, decided at every look
 	if ( now >= agesAt( t ) ) return { level: 'normal', source: 'aged' };
 	return { level: defaultLevel( t ), source: 'default' };
 
@@ -437,10 +313,9 @@ const withLevel = ( t, table, now ) => {
 
 };
 
-/** A request's place among the levels, 0 (urgent) .. 3 (low). */
+/** 0 (urgent) .. 3 (low) */
 export const levelRank = ( t ) => LEVELS.indexOf( t.level ?? levelOf( t, [] ).level );
 
-// What a request of this process records so that every requester can rank it (see the design comment above).
 function requestInputs() {
 
 	return { levels: true, cwd: process.cwd(), session: SESSION, ...( ENV_LEVEL ? { env: ENV_LEVEL } : {} ), ...( bumped ? { bump: bumped } : {} ) };
@@ -486,7 +361,7 @@ function listJson( dir ) {
 
 }
 
-/** The shared holders that are still running (files of dead ones are removed). */
+/** files of dead ones are removed */
 function sharedMembers() {
 
 	return listJson( MEMBERS ).filter( ( m ) => {
@@ -499,8 +374,7 @@ function sharedMembers() {
 
 }
 
-/** Exclusive holders-to-be announcing that they wait for the shared holders to drain (files of
- * dead ones are removed). */
+/** announcing that they wait for the shared holders to drain; files of dead ones are removed */
 function exclusiveWaiters() {
 
 	return listJson( WAITING ).filter( ( w ) => {
@@ -512,12 +386,12 @@ function exclusiveWaiters() {
 	} );
 
 }
-// Exclusive requests of an older copy of this file: they take no ticket, so they are known only by
-// their waiter file, which carries no `seq` (this copy's waiter files name their ticket).
+// They take no ticket, so they are known only by their waiter file, which carries no `seq` (this
+// copy's waiter files name their ticket).
 const untrackedWaiters = () => exclusiveWaiters().filter( ( w ) => w.seq === undefined );
 
-/** The waiting requests (tickets), first in first (tickets of dead processes are removed), each
- * with its effective level from the table read now (levelOf). */
+/** first in first, each with its effective level from the table read now (tickets of dead processes
+ * are removed) */
 function queued( now = Date.now() ) {
 
 	const table = readTable();
@@ -531,10 +405,8 @@ function queued( now = Date.now() ) {
 
 }
 
-// What a ticket tells the copies from before the levels (see the design comment above) so that they order it as
-// this copy does, as far as they can. They know two classes (`priority`): normal tickets first in,
-// first out, then low ones until their `promoteAt`. Those from shared first also let a shared request
-// (`sharedFirst`) pass an exclusive one before its cap (`capAt`) and hold shared ones back after it.
+// What a ticket tells the copies from before the levels, so that they order it as this copy does,
+// as far as they can (their rules: the design comment).
 // - A ticket below normal says `low`, never promoted: they then rank it after their own (normal)
 //   requests, as this copy ranks their requests (at their mode's default) before it. Said `normal`,
 //   a default exclusive ticket and a shared request of a copy from before shared first that queued
@@ -556,12 +428,11 @@ const forOlderCopies = ( t ) => {
 
 };
 
-// A place in the queue (the ticket); call inside the mutex. It records the inputs of its level
-// (requestInputs), not the level, so that a table change reranks it. `place`: the number of an
-// earlier ticket of this process to queue under again (leaseGpuLock's keepPlace); the seq file is
-// left alone then, and the ticket's file is named by the pid, so the number is never taken twice.
-// `placeStart`: when that earlier run first asked (kept with the place, so a run ages from its first
-// request, not from each piece's); a first request's own start otherwise.
+// Call inside the mutex. `place`: the number of an earlier ticket of this process to queue under
+// again (leaseGpuLock's keepPlace); the seq file is left alone then, and the ticket's file is named
+// by the pid, so the number is never taken twice. `placeStart`: when that earlier run first asked
+// (kept with the place, so a run ages from its first request, not from each piece's); a first
+// request's own start otherwise.
 function enqueue( label, exclusive = false, place = null, placeStart = null ) {
 
 	const seq = place ?? ( Number( readJson( SEQ ) ) || 0 ) + 1;
@@ -576,9 +447,8 @@ function enqueue( label, exclusive = false, place = null, placeStart = null ) {
 
 }
 
-// This process's ticket as it stands now, with its effective level (a table change or a bump
-// another process wrote on it applies while it waits; the bump is kept for this process's later
-// requests); what older copies read of it follows the level (forOlderCopies). Call inside the mutex.
+// With its effective level: a table change or a bump another process wrote on it applies while it
+// waits, and the bump is kept for this process's later requests. Call inside the mutex.
 function refreshTicket( ticket ) {
 
 	const file = path.join( QUEUE, `${ process.pid }.json` );
@@ -592,11 +462,10 @@ function refreshTicket( ticket ) {
 
 }
 
-// The waiting tickets in the order they are served: by effective level, then first in, first out,
-// shared and exclusive alike. A ticket from before the classes (no priority) waits for every
-// earlier ticket, so it is a barrier: everything taken before it ranks before it, everything after
-// it ranks after it, and the levels order each stretch between barriers. Ranking a later ticket
-// before an earlier one across a barrier would make the two wait for each other.
+// By effective level, then first in, first out. A ticket from before the classes (no priority)
+// waits for every earlier ticket, so it is a barrier: everything taken before it ranks before it,
+// everything after it ranks after it, and the levels order each stretch between barriers. Ranking a
+// later ticket before an earlier one across a barrier would make the two wait for each other.
 export function queueOrder( tickets ) {
 
 	const barriers = tickets.filter( ( t ) => t.priority === undefined ).map( ( t ) => t.seq );
@@ -618,10 +487,9 @@ function ticketsBefore( ticket ) {
 }
 const ticketsAhead = ( ticket ) => ticketsBefore( ticket ).length;
 
-// The shared tickets that may start now in `order` (the queue in turn), given `free` slots: the
-// head and the shared tickets right behind it, up to the first exclusive one and no more than the
-// free slots. A shared ticket behind a shared head starts beside it only while that leaves the head
-// a slot; nothing passes an exclusive ticket, which waits for every holder to leave.
+// `order` is the queue in turn, `free` the slots: the head and the shared tickets right behind it,
+// up to the first exclusive one (which waits for every holder to leave) and no more than the free
+// slots, so one that starts beside a shared head leaves the head a slot.
 export function startableShared( order, free ) {
 
 	const out = [];
@@ -635,11 +503,10 @@ export function startableShared( order, free ) {
 
 }
 
-/** The lock as other tools see it (job.mjs reports where a job stands; the estimate runs the queue
- * forward from it): the holders, each { pid, label, start, mode, slot?, lease?, level, source } (a
- * shared member without a slot runs inside an ancestor's), the waiting tickets in the order they are
- * served (each with its level and source), older copies' exclusive waiters (`untracked`) and the
- * slot count. */
+/** For other tools (job.mjs reports where a job stands): the holders, each { pid, label, start,
+ * mode, slot?, lease?, level, source } (a shared member without a slot runs inside an ancestor's),
+ * the waiting tickets in the order they are served, older copies' exclusive waiters (`untracked`)
+ * and the slot count. */
 export function lockState( now = Date.now() ) {
 
 	const owner = lockOwner();
@@ -651,7 +518,7 @@ export function lockState( now = Date.now() ) {
 
 }
 
-// this process's parent's parent and so on (0 when it cannot be read)
+// 0 when it cannot be read
 function parentOf( pid ) {
 
 	try {
@@ -666,7 +533,7 @@ function parentOf( pid ) {
 
 }
 
-// The holder above this process in the process tree, { pid, mode }, or null.
+// { pid, mode }, or null
 function holdingAncestor() {
 
 	const owner = lockOwner();
@@ -689,8 +556,7 @@ function holdingAncestor() {
 
 }
 
-// Takes the slot of a shared holder above this process over (see the design comment above); false when that
-// holder has left or handed its slot on meanwhile. Call inside the mutex.
+// False when that holder has left or handed its slot on meanwhile. Call inside the mutex.
 function takeOverSlot( ancestor, label, reason = 'handed' ) {
 
 	const file = path.join( MEMBERS, `${ ancestor.pid }.json` );
@@ -705,12 +571,11 @@ function takeOverSlot( ancestor, label, reason = 'handed' ) {
 
 }
 
-// The mutex serialises joining and leaving the shared lock (and repairing it). Held for a few
-// file operations only; one whose holder is gone, or older than 10 s, is broken. Its holder
-// removes it only while it is still its own (owner.json names it): a holder stalled past 10 s
-// whose mutex another process broke and took must not remove that one's.
+// Held for a few file operations only; a mutex whose holder is gone, or older than 10 s, is broken.
+// Its holder removes it only while it is still its own (owner.json names it): a holder stalled past
+// 10 s whose mutex another process broke and took must not remove that one's.
 const MUTEX_OWNER = path.join( MUTEX, 'owner.json' );
-// true when this process now holds the mutex; a stale one is broken on the way
+// a stale one is broken on the way
 function tryMutex() {
 
 	try {
@@ -787,9 +652,8 @@ function removeStale( owner ) {
 
 }
 
-// A shared lock whose named owner is gone but whose other members still run: name one of them.
-// (A tool knowing only the exclusive protocol would take such a lock for stale, so the owner is
-// handed on whenever a member leaves.) Call inside the mutex.
+// A shared lock whose named owner is gone but whose other members still run: name one of them. Call
+// inside the mutex.
 function repairShared() {
 
 	const owner = readJson( OWNER );
@@ -828,12 +692,11 @@ function tryAcquireExclusive( label, seq, placeStart ) {
 
 }
 
-// Takes the lock alone when this ticket is first in turn (queueOrder) and no older copy's exclusive
-// request that asked earlier waits; the holders drain first, and nothing ranked after it starts
-// meanwhile. While first, its waiter file (which names the ticket) holds back the shared requests of
-// older copies that do not rank exclusive tickets; it is withdrawn while anything ranks before this
-// ticket (a bump or a table change), or an older copy's request ranked before it would wait for it
-// while it waits for that request. Call inside the mutex.
+// Takes the lock when no older copy's exclusive request that asked earlier waits either. While this
+// ticket is first in turn, its waiter file (which names the ticket) holds back the shared requests
+// of older copies that do not rank exclusive tickets; it is withdrawn while anything ranks before
+// this ticket (a bump or a table change), or an older copy's request ranked before it would wait
+// for it while it waits for that request. Call inside the mutex.
 function takeExclusive( label, ticket ) {
 
 	const waitFile = path.join( WAITING, `${ process.pid }.json` );
@@ -847,7 +710,6 @@ function takeExclusive( label, ticket ) {
 	let got = untrackedWaiters().some( ( w ) => Date.parse( w.start ) < mine ) ? false : tryAcquireExclusive( label, ticket.seq, ticket.placeStart );
 	if ( got === 'shared' ) {
 
-		// a shared lock whose named owner died while others hold it: hand it on
 		repairShared();
 		got = false;
 
@@ -863,13 +725,11 @@ function takeExclusive( label, ticket ) {
 
 }
 
-// Joins the shared lock when a slot is free, no exclusive ticket ranks before this one and fewer
-// shared tickets rank before it than there are free slots (startableShared: it starts beside a
-// shared head only while that leaves the head a slot). Call inside the mutex (an older copy's
-// exclusive request does not take it, so the lock may change under us: mkdir decides).
+// Call inside the mutex. An older copy's exclusive request does not take it, so the lock may change
+// under us: mkdir decides.
 function joinShared( label, ticket ) {
 
-	// an exclusive request through an older copy goes first (as it always did: it has no place)
+	// it has no place in the queue
 	if ( untrackedWaiters().length ) return false;
 	const before = ticketsBefore( ticket );
 	if ( before.some( ( t ) => t.mode === 'exclusive' ) ) return false;
@@ -923,7 +783,7 @@ function joinShared( label, ticket ) {
 
 }
 
-// false when this process held no slot any more (a child took it over)
+// false when a child had taken the slot over
 function leaveShared() {
 
 	return withMutexSync( () => {
@@ -938,8 +798,7 @@ function leaveShared() {
 const logRelease = ( hold, reason ) => logEvent( { ev: 'release', ...( reason ? { reason } : {} ), pid: process.pid, label: hold.label, mode: hold.mode, class: hold.level, source: hold.source, ticket: hold.ticket, holdMs: Date.now() - hold.at,
 	...( hold.uses > 1 ? { uses: hold.uses } : {} ) } );
 
-// This process's own hold record (its shared member file, or owner.json when it holds the lock
-// alone), or null.
+// its shared member file, or owner.json when it holds the lock alone; or null
 function ownRecord() {
 
 	const record = heldMode === 'shared' ? readJson( path.join( MEMBERS, `${ process.pid }.json` ) ) : heldMode === 'exclusive' ? readJson( OWNER ) : null;
@@ -947,18 +806,17 @@ function ownRecord() {
 
 }
 
-/** Releases the lock if this process holds it. */
 export function releaseGpuLock() {
 
 	release();
 
 }
 
-// (`reason` only for the log: 'lease' when leaseGpuLock gives the hold up for a waiter)
+// `reason` is for the log: 'lease' when leaseGpuLock gives the hold up for a waiter
 function release( reason ) {
 
 	depth = 0;
-	// a bump given to the hold stays with this process's later requests (a lease's next one)
+	// kept for this process's later requests (a lease's next one)
 	const bump = parseLevel( ownRecord()?.bump );
 	if ( bump ) bumped = bump;
 	rmSync( path.join( WAITING, `${ process.pid }.json` ), { force: true } );
@@ -1007,9 +865,9 @@ function installRelease() {
 
 }
 
-/** Waits for the lock and takes it. It is held until releaseGpuLock() or this process exits.
- * `timeout` in seconds (0: wait for ever); `shared: true` for work whose result does not depend
- * on what else runs on the GPU (paused captures, pixel probes). Returns the wait in milliseconds. */
+/** Held until releaseGpuLock() or until this process exits. `timeout` in seconds (0: wait for ever);
+ * `shared: true` for work whose result does not depend on what else runs on the GPU (paused
+ * captures, pixel probes). Returns the wait in milliseconds. */
 export async function acquireGpuLock( label = path.basename( process.argv[ 1 ] ?? 'node' ), { timeout = 0, quiet = false, shared = false, place = null, placeStart = null } = {} ) {
 
 	const ancestor = depth > 0 ? null : holdingAncestor();
@@ -1023,7 +881,6 @@ export async function acquireGpuLock( label = path.basename( process.argv[ 1 ] ?
 	}
 	installRelease();
 	const started = Date.now();
-	// a shared request below a shared holder takes that holder's slot over (see the design comment above)
 	if ( ancestor && await withMutex( () => takeOverSlot( ancestor, label ) ) ) {
 
 		depth = 1;
@@ -1041,13 +898,13 @@ export async function acquireGpuLock( label = path.basename( process.argv[ 1 ] ?
 	let mine = await withMutex( () => enqueue( label, ! shared, place, place !== null ? placeStart : null ) );
 	const mode = shared ? 'shared' : 'exclusive';
 	pending = { label, mode, ticket: mine.seq, at: started, level: mine.level, source: mine.source };
-	// the parent pid and the working directory group requests by agent in the log (an earlier reading of the log had to guess)
+	// the parent pid and the working directory tell the log's requests apart by agent
 	logEvent( { ev: 'request', pid: process.pid, ppid: process.ppid, cwd: process.cwd(), label, mode, class: mine.level, source: mine.source, ticket: mine.seq, ...( place !== null ? { place: true } : {} ) } );
 	try {
 
 		for ( ;; ) {
 
-			// the level is taken anew at every look: a bump or a table change applies while it waits
+			// a bump or a table change applies while it waits
 			if ( await withMutex( () => {
 
 				mine = refreshTicket( mine );
@@ -1066,7 +923,6 @@ export async function acquireGpuLock( label = path.basename( process.argv[ 1 ] ?
 			}
 			if ( ! quiet && waited - told >= ( told === 0 ? 0 : 30000 ) ) {
 
-				// one line: the time, the place in the queue, who holds the GPU and why this waits
 				const owner = lockOwner();
 				const before = ticketsBefore( mine );
 				const total = queued().length;
@@ -1082,7 +938,7 @@ export async function acquireGpuLock( label = path.basename( process.argv[ 1 ] ?
 				const higher = before.filter( ( t ) => levelRank( t ) < levelRank( mine ) ).length;
 				const why = first ? `; "${ first.label }" (pid ${ first.pid }${ first.level ? `, ${ first.level }` : '' }) wants the GPU to itself first`
 					: higher ? `; ${ higher } request${ higher > 1 ? 's' : '' } of a higher level first` : '';
-				// the estimated start, when it is new or has moved by more than a minute or a quarter
+				// when it is new or has moved by more than a minute or a quarter
 				const eta = estimateWaits( { logged: recentDurations() } ).queue.find( ( t ) => t.pid === process.pid )?.eta;
 				const moved = eta && eta.startIn !== null && ( toldEta === null || Math.abs( eta.startIn - ( toldEta.startIn - ( waited - toldEta.at ) / 1000 ) ) > Math.max( 60, 0.25 * toldEta.startIn ) );
 				if ( moved ) toldEta = { ...eta, at: waited };
@@ -1111,7 +967,7 @@ export async function acquireGpuLock( label = path.basename( process.argv[ 1 ] ?
 
 }
 
-/** Runs `fn` while holding the lock (`options` as for acquireGpuLock). */
+/** `options` as for acquireGpuLock */
 export async function withGpuLock( label, fn, options = {} ) {
 
 	const outer = depth === 0;
@@ -1131,20 +987,19 @@ export async function withGpuLock( label, fn, options = {} ) {
 
 }
 
-/** The waiting request that this process's own hold keeps waiting, the first in turn, or null: one
- * that ranks before the request this process would make if it gave the hold up now and asked again
- * at once (at its level now: a bump or a table change counts; under ticket number `place` when it
- * would keep its place, else last), and that this hold blocks. For an
- * exclusive holder that is any such request; for a shared holder an exclusive one (it waits for
- * every slot to drain) or, when every slot is taken, a shared one; an older copy's exclusive request
- * blocks either. Null while this process holds nothing itself (an inherited hold included). */
+/** The first request in turn that this process's own hold keeps waiting, or null: one that ranks
+ * before the request this process would make if it gave the hold up now and asked again at once
+ * (under ticket number `place` when it would keep its place, else last), and that this hold blocks.
+ * For an exclusive holder that is any such request; for a shared holder an exclusive one (it waits
+ * for every slot to drain) or, when every slot is taken, a shared one; an older copy's exclusive
+ * request blocks either. Null while this process holds nothing itself (an inherited hold included). */
 function gpuLockWaiter( place = null ) {
 
 	if ( ! holding ) return null;
 	const untracked = untrackedWaiters()[ 0 ];
 	if ( untracked ) return { ...untracked, mode: 'exclusive' };
 	const bump = parseLevel( ownRecord()?.bump );
-	// kept in its place, the request ages from its run's first request (an aged run keeps its hold)
+	// a kept place ages from its run's first request (an aged run keeps its hold)
 	const again = withLevel( { pid: process.pid, label: holding.label, seq: place ?? Infinity, ...( place !== null && holding.placeStart ? { placeStart: holding.placeStart } : {} ), priority: 'normal', ...( holding.mode === 'exclusive' ? { mode: 'exclusive' } : {} ), ...requestInputs(), ...( bump ? { bump } : {} ) }, readTable(), Date.now() );
 	const order = queueOrder( [ ...queued().filter( ( t ) => t.pid !== process.pid ), again ] );
 	const before = order.slice( 0, order.indexOf( again ) );
@@ -1156,20 +1011,15 @@ function gpuLockWaiter( place = null ) {
 
 }
 
-/** A hold kept from one piece of work to the next (capture.mjs's views): call it before each piece
- * instead of acquireGpuLock, and releaseGpuLock() after the last. This process keeps the hold it
- * already has (same mode) while nobody waits for it (gpuLockWaiter), or while it has held it for less
- * than `budget` ms; otherwise it gives the hold up (logged as `reason: 'lease'`) and queues again
- * like any request. A waiter's extra delay is therefore at most the budget plus the piece in flight
- * when it runs out, however long the series of pieces, and a long series never stalls the head of
- * the queue. Without a hold of its own (or in another mode) it simply acquires. The release that ends
- * a hold logs how many pieces it served (`uses`).
+/** Call it before each piece of work (capture.mjs's views) instead of acquireGpuLock, and
+ * releaseGpuLock() after the last. This process keeps the hold it already has (same mode) while
+ * nobody waits for it (gpuLockWaiter), or while it has held it for less than `budget` ms; otherwise
+ * it gives the hold up and queues again. A waiter's extra delay is therefore at most the budget plus
+ * the piece in flight when it runs out, however long the series of pieces. Without a hold of its own
+ * (or in another mode) it simply acquires.
  * `keepPlace` (exclusive holds: profile-frame's scenes): the hold is ranked, and asked for again,
- * under the ticket number of the request that first took it, so it yields only to a waiter ranked
- * before that request (a higher level, or an earlier ticket of its own level) and keeps its rank
- * within its level: an exclusive request of the same level queued meanwhile goes after the whole
- * series, as it would after one long hold. Asked for again under a new number, it went behind every
- * request of its level queued since.
+ * under the ticket number of the request that first took it, so the series keeps its rank within its
+ * level. Under a new number it would go behind every request of its level queued since.
  * Returns { waitMs, kept }: the wait for the lock, and whether the hold was kept. */
 export async function leaseGpuLock( label, { shared = false, budget = 0, keepPlace = false, ...options } = {} ) {
 
@@ -1202,11 +1052,10 @@ export async function leaseGpuLock( label, { shared = false, budget = 0, keepPla
 
 }
 
-/** Frees the shared slot that a `run --shared` above this process still holds, when this process
- * is about to wait for something other than the GPU (a reference another process is capturing:
- * tools/kit/reference.mjs). The slot is taken over and left at once, so the orchestrators above
- * hold nothing; the captures this process starts later queue like anyone else's. Returns whether
- * a slot was freed (false: no shared holder above, or its slot already taken over). */
+/** Frees the shared slot that a `run --shared` above this process still holds, when this process is
+ * about to wait for something other than the GPU (a reference another process is capturing:
+ * tools/kit/reference.mjs). Returns whether a slot was freed (false: no shared holder above, or its
+ * slot already taken over). */
 export async function yieldAncestorSlot( label = path.basename( process.argv[ 1 ] ?? 'node' ) ) {
 
 	if ( depth > 0 ) return false;
@@ -1227,12 +1076,9 @@ export { gpuUtilisation, gpuClients, otherGpuShare, sampleGpuUtilisation, waitFo
 
 // ------------------------------------------------------------------ estimated wait
 
-// How long holds of a kind of work take, in ms (p25, median, p90), for kinds the log has too few of
-// (fewer than MIN_LOGGED releases). From 2026-10-11..13, before the log existed: the grant times and
-// the next sightings of holders in the `gpu-lock status` outputs that sessions printed, and the run
-// reports of the aa and island sessions (a view 5-7 s alone, 20 s leases, clips about a minute, a
-// profile with --accept 7-8 min, a compare 11-17 min). A capture hold is one view, or several under
-// capture.mjs's lease (its 20 s budget plus the view in flight); a capture-clip is one clip;
+// In ms (p25, median, p90), for kinds the log has too few of. From holds sighted before the log
+// existed (2026-10). A capture hold is one view, or several under capture.mjs's lease (its 20 s
+// budget plus the view in flight); a capture-clip is one clip;
 // profile-frame's exclusive holds are whole runs (--accept is labelled `profile` too and sits at its
 // long end), its shared holds the preload before them; `node` is a script under `run`.
 const FALLBACK = {
@@ -1255,12 +1101,12 @@ const MIN_LOGGED = 5; // releases of a kind before the log's own holds replace t
 const LOG_RECENT = 100; // the most recent releases per kind that count
 const PIECE = [ 3e3, 6e3, 20e3 ]; // one piece of leased work (a capture view), until the log has leased holds of the kind
 
-/** A label's kind: the label without its run-specific tail, so that holds of the same work group
- * together. The first word names the tool (`capture island-fair-noon` -> `capture`, `capture-clip
- * baseline-...` -> `capture-clip`, `verify-scene-jump fresh` -> `verify-scene-jump`); a script run
- * through node or a shell is named by its file (`node tools/kit/parity/capture-set.mjs ...` -> `node
- * capture-set`); profile-frame keeps its mode (`profile-frame compare-2026-...` -> `profile-frame
- * compare`, a custom --label -> `profile-frame`). Timestamps, hashes and numbers are dropped. */
+/** The label without its run-specific tail. The first word names the tool (`capture
+ * island-fair-noon` -> `capture`, `capture-clip baseline-...` -> `capture-clip`, `verify-scene-jump
+ * fresh` -> `verify-scene-jump`); a script run through node or a shell is named by its file (`node
+ * tools/kit/parity/capture-set.mjs ...` -> `node capture-set`); profile-frame keeps its mode
+ * (`profile-frame compare-2026-...` -> `profile-frame compare`, a custom --label ->
+ * `profile-frame`). Timestamps, hashes and numbers are dropped. */
 export function labelKind( label = '' ) {
 
 	const clean = String( label ).replace( /^shared: /, '' ).replace( /\d{4}-\d\d-\d\dT[\d:.-]+Z?/g, '' ).trim();
@@ -1281,11 +1127,10 @@ export function labelKind( label = '' ) {
 
 }
 
-/** Hold durations per kind and mode from the log's releases: Map( 'kind mode' -> { n, holds, pieces? } ),
- * the LOG_RECENT most recent holds of each (ms); `pieces` the pieces of leased work (holdMs / uses
- * over leased holds that served several), when there are enough. Holds a child took over or that
- * were yielded (an orchestrator's share before it handed on) say nothing about the work and are left
- * out. */
+/** From the log's releases: Map( 'kind mode' -> { n, holds, pieces? } ), the LOG_RECENT most recent
+ * holds of each (ms); `pieces` the pieces of leased work (holdMs / uses over leased holds that
+ * served several), when there are enough. Holds a child took over or that were yielded (an
+ * orchestrator's share before it handed on) say nothing about the work and are left out. */
 export function lockDurations( events = readLockLog() ) {
 
 	const groups = new Map();
@@ -1309,8 +1154,8 @@ export function lockDurations( events = readLockLog() ) {
 
 }
 
-// A duration drawn from p25 / median / p90: a log-normal through the median, its spread below the
-// median from p25 and above it from p90 (hold times are skewed: most short, a few long).
+// A log-normal through the median, its spread below the median from p25 and above it from p90 (hold
+// times are skewed: most short, a few long).
 function drawQuantiles( [ p25, p50, p90 ], rand ) {
 
 	const u = Math.min( Math.max( rand(), 1e-6 ), 1 - 1e-6 );
@@ -1320,9 +1165,9 @@ function drawQuantiles( [ p25, p50, p90 ], rand ) {
 
 }
 
-// How long a hold of `label` in `mode` lasts, as something to draw from: the log's recent holds of
-// the kind when it has MIN_LOGGED of them (drawn as they came), else the table's quantiles (the
-// kind's, its tool's, or its mode's). { basis: 'log' | 'table' | 'default', hold( rand ), piece( rand ) }.
+// Something to draw from: the log's recent holds of the kind when it has MIN_LOGGED of them (drawn
+// as they came), else the table's quantiles (the kind's, its tool's, or its mode's). { basis: 'log'
+// | 'table' | 'default', hold( rand ), piece( rand ) }.
 function durationOf( label, mode, logged ) {
 
 	const kind = labelKind( label );
@@ -1336,18 +1181,16 @@ function durationOf( label, mode, logged ) {
 
 }
 
-// One run of the queue forward in time under the lock's grant rules, every hold lasting a duration
-// drawn for it (durationOf): Map( pid -> start time ). A current holder runs on for a duration drawn
-// longer than it has already run; one older than anything drawn (work the table does not know, an
-// own script, a hung page) is expected to run on for a share of its age, so a hold of a quarter of an
-// hour is not taken to end within seconds at every look. At each moment the tickets in queueOrder
-// start from the head: shared ones while slots are free (startableShared), an exclusive one at the
-// head once nothing holds the lock; a leased holder gives its hold up at the first piece boundary
-// past its budget once a waiter ranked before its next request is blocked by it (gpuLockWaiter's
-// rule). Nothing that asks later is foreseen.
+// One run of the queue forward under the grant rules: Map( pid -> start time ). A current holder
+// runs on for a duration drawn longer than it has already run; one older than anything drawn (work
+// the table does not know, an own script, a hung page) is expected to run on for a share of its
+// age, so a hold of a quarter of an hour is not taken to end within seconds at every look. At each
+// moment the tickets in queueOrder start from the head; a leased holder gives its hold up at the
+// first piece boundary past its budget once a waiter ranked before its next request is blocked by
+// it (gpuLockWaiter's rule).
 function simulateQueue( state, logged, rand, now, slots ) {
 
-	// a shared member without a slot runs inside an ancestor's and frees nothing of its own
+	// one without a slot runs inside an ancestor's and frees nothing of its own
 	const holders = state.holders.filter( ( h ) => h.mode !== 'shared' || h.slot !== undefined ).map( ( h ) => {
 
 		const d = durationOf( h.label, h.mode, logged );
@@ -1359,8 +1202,8 @@ function simulateQueue( state, logged, rand, now, slots ) {
 		return { pid: h.pid, mode: h.mode, level: h.level ?? levelOf( h, [] ).level, start, lease: h.lease, piece: d.piece, end: now + left };
 
 	} );
-	// an older copy's exclusive request goes before every ticket (it blocks every shared join)
-	// copies: a request's level changes as it ages within a run, and every run starts from now
+	// an older copy's exclusive request goes before every ticket (it blocks every shared join);
+	// copies, since a request's level changes as it ages within a run and every run starts from now
 	const waiting = queueOrder( [ ...state.untracked.map( ( w, i ) => ( { ...w, mode: 'exclusive', priority: 'normal', level: LEVELS[ 0 ], seq: - 1 - i } ) ), ...state.queue.map( ( t ) => ( { ...t } ) ) ] );
 	const starts = new Map();
 	const grant = ( ticket, mode, t ) => {
@@ -1374,7 +1217,7 @@ function simulateQueue( state, logged, rand, now, slots ) {
 	for ( let step = 0; waiting.length && step < 100000; step ++ ) {
 
 		for ( let i = holders.length - 1; i >= 0; i -- ) if ( holders[ i ].end <= t ) holders.splice( i, 1 );
-		// a default exclusive request ages while the queue runs forward (levelOf's rule, at time t)
+		// levelOf's rule, at time t
 		let aged = false;
 		for ( const w of waiting ) if ( w.source === 'default' && t >= agesAt( w ) ) {
 
@@ -1387,7 +1230,6 @@ function simulateQueue( state, logged, rand, now, slots ) {
 		for ( const ticket of startableShared( [ ...waiting ], exclusiveHeld ? 0 : slots - holders.length ) ) grant( ticket, 'shared', t );
 		if ( waiting[ 0 ]?.mode === 'exclusive' && holders.length === 0 ) grant( waiting[ 0 ], 'exclusive', t );
 		if ( ! waiting.length ) break;
-		// leased holders yield to a blocked waiter ranked before their next request
 		const full = ! exclusiveHeld && holders.length >= slots;
 		for ( const h of holders ) {
 
@@ -1401,7 +1243,6 @@ function simulateQueue( state, logged, rand, now, slots ) {
 			h.yields = true;
 
 		}
-		// the next moment anything changes: a hold ends
 		const at = Math.min( ...holders.map( ( h ) => h.end ) );
 		if ( ! Number.isFinite( at ) ) break; // nothing held and nothing granted: an older copy's own rules decide
 		t = Math.max( at, t + 1 );
@@ -1412,7 +1253,7 @@ function simulateQueue( state, logged, rand, now, slots ) {
 }
 
 const RUNS = 200; // simulated futures per estimate
-// a small seeded generator (mulberry32), so the same queue gives the same estimate at every look
+// mulberry32: the same queue gives the same estimate at every look
 function seeded( seed ) {
 
 	return () => {
@@ -1426,15 +1267,13 @@ function seeded( seed ) {
 
 }
 
-/** Estimated waits, in seconds from now, for every queued request (and, given `request` { mode:
- * 'shared' | 'exclusive', level, label }, for one made now; without a level it takes this process's
- * own, from the table and its environment): the queue simulated RUNS times, each hold's duration
- * drawn anew (simulateQueue), under the levels in effect now. Returns { now, queue: [ { pid, seq,
- * label, mode, level, source, eta } ], request?: eta }, eta = { startIn, range: [ lo, hi ], basis }:
- * the median start over the runs, the 10th and 90th percentiles, and where the durations of the holds
- * ahead came from (the log, the built-in table, a default per mode). Every number is an estimate:
- * holds vary, and requests made later (a higher-level one ahead of a lower one) are not foreseen.
- * `state`, `logged` and `now` may be given (replays, tests); they default to the lock's own. */
+/** In seconds from now, for every queued request (and, given `request` { mode: 'shared' |
+ * 'exclusive', level, label }, for one made now; without a level it takes this process's own),
+ * under the levels in effect now. Returns { now, queue: [ { pid, seq, label, mode, level, source,
+ * eta } ], request?: eta }, eta = { startIn, range: [ lo, hi ], basis }: the median start over the
+ * runs, the 10th and 90th percentiles, and where the durations of the holds ahead came from (the
+ * log, the built-in table, a default per mode). `state`, `logged` and `now` may be given (replays,
+ * tests); they default to the lock's own. */
 export function estimateWaits( { state = lockState(), logged = lockDurations(), now = Date.now(), slots = SLOTS, request = null } = {} ) {
 
 	const queue = state.queue.map( ( t ) => ( { ...t } ) );
@@ -1454,7 +1293,7 @@ export function estimateWaits( { state = lockState(), logged = lockDurations(), 
 	const rand = seeded( 0x9e3779b9 );
 	const starts = new Map( queue.map( ( t ) => [ t.pid, [] ] ) );
 	for ( let run = 0; run < RUNS; run ++ ) for ( const [ pid, at ] of simulateQueue( full, logged, rand, now, slots ) ) starts.get( pid )?.push( at ); // an older copy's untracked request has no entry
-	// where the durations came from: the holders' and every ticket's ahead
+	// the holders' and every ticket's ahead
 	const sources = state.holders.filter( ( h ) => h.mode !== 'shared' || h.slot !== undefined ).map( ( h ) => durationOf( h.label, h.mode, logged ).basis );
 	const ahead = queueOrder( queue );
 	const eta = ( ticket, index ) => {
@@ -1474,7 +1313,7 @@ export function estimateWaits( { state = lockState(), logged = lockDurations(), 
 
 }
 
-// the log's durations, read again every few minutes by a waiting process (the log may hold 20k events)
+// read again every few minutes by a waiting process: the log may hold 20k events
 let durationsCache = null;
 function recentDurations() {
 
@@ -1495,7 +1334,7 @@ export function etaText( eta ) {
 
 // ------------------------------------------------------------------ CLI
 
-/** The log's events, oldest first (the rotated file, then the current one). */
+/** oldest first: the rotated file, then the current one */
 export function readLockLog() {
 
 	const events = [];
@@ -1523,8 +1362,8 @@ const stats = ( values ) => {
 
 };
 
-/** Waits and holds per group ('class': mode and class, or 'label') and the `top` longest waits,
- * each with the holds that overlapped it (who held the GPU meanwhile, longest overlap first). */
+/** Per group ('class': mode and class, or 'label'), and the `top` longest waits, each with the holds
+ * that overlapped it (longest overlap first). */
 export function summariseLockLog( events, { by = 'class', top = 5, now = Date.now() } = {} ) {
 
 	const key = ( e ) => by === 'label' ? e.label ?? '?' : `${ e.mode ?? '?' } ${ e.class ?? '?' }`;
@@ -1601,8 +1440,7 @@ function printLockLog( summary, { by, sinceText } ) {
 
 }
 
-// `prio`: the scheduling table and the levels in effect; `prio set|clear|bump` change them (see the
-// header). Writes go under the mutex, like every change to the queue.
+// Writes go under the mutex, like every change to the queue.
 async function prioCommand( rest, opt, show ) {
 
 	// the subcommand, if any, comes first (`prio --json` has none)
@@ -1616,7 +1454,7 @@ async function prioCommand( rest, opt, show ) {
 		return l;
 
 	};
-	// every write drops the entries past their `until` (an entry is replaced only by one of the same match)
+	// an entry is replaced only by one of the same match
 	const writeTable = ( entries ) => {
 
 		const now = Date.now();
@@ -1625,8 +1463,8 @@ async function prioCommand( rest, opt, show ) {
 		else rmSync( TABLE, { force: true } );
 
 	};
-	// the holders and tickets whose level comes from the table's entry `match` now, and those of older
-	// copies whose label it names (the table does not move them)
+	// whose level comes from the table's entry `match` now, and those of older copies whose label
+	// it names (the table does not move them)
 	const matched = ( match ) => {
 
 		const state = lockState();
@@ -1653,7 +1491,7 @@ async function prioCommand( rest, opt, show ) {
 		entry.set = new Date().toISOString();
 		await withMutex( () => writeTable( [ ...readTable().filter( ( e ) => e.match !== match ), entry ] ) );
 		console.log( `set: "${ match }" -> ${ entry.level }${ entry.until ? ` until ${ entry.until }` : '' }` );
-		// what it applies to now; a match nothing has may be a typo, or a session that has not asked yet
+		// a match nothing has may be a typo, or a session that has not asked yet
 		const { now, older } = matched( match );
 		for ( const t of now ) console.log( `  applies to ${ name( t ) }` );
 		for ( const t of older ) console.log( `  not to ${ name( t ) }: an older copy of the lock, whose requests keep their mode's default` );
@@ -1699,14 +1537,13 @@ async function prioCommand( rest, opt, show ) {
 			const { file, ...record } = found;
 			const what = file === OWNER ? 'the exclusive hold' : file.startsWith( QUEUE ) ? `ticket #${ record.seq }` : 'the shared hold';
 			const who = `${ what } of pid ${ record.pid } ("${ record.label }")`;
-			// an older copy ranks its requests by its own rules: a level only this copy knows would make
-			// the two wait for each other (see the design comment above)
+			// the design comment above says why
 			if ( ! record.levels ) return { error: `${ who } comes from an older copy of the lock, which does not read levels; it keeps its mode's default here too, since raising it in this copy only would leave the two copies waiting for each other` };
 			// an exclusive holder has the GPU to itself, and its owner.json is removed without the mutex
 			// when it ends, so a write could race that; the bump would only matter for its next request
 			if ( file === OWNER ) return { error: `${ who } already has the GPU to itself; to raise its next request, bump that request's ticket or set the table` };
 			const bumpedRecord = { ...record, bump: to };
-			// what older copies read of a ticket follows its new level (forOlderCopies)
+			// its class for older copies follows its new level
 			writeJson( file, file.startsWith( QUEUE ) ? { ...bumpedRecord, ...forOlderCopies( withLevel( bumpedRecord, readTable(), Date.now() ) ) } : bumpedRecord );
 			return { who };
 
@@ -1717,7 +1554,6 @@ async function prioCommand( rest, opt, show ) {
 
 	}
 	if ( sub !== undefined ) throw new Error( 'usage: prio | prio set <match> <level> [--for 90m] [--note text] | prio clear <match> | prio bump <pid|#ticket> <level>' );
-	// the table, then every holder and ticket with its effective level and its source
 	const now = Date.now();
 	const state = lockState( now );
 	const entries = readTable();
@@ -1743,7 +1579,7 @@ async function prioCommand( rest, opt, show ) {
 
 }
 
-/** The CLI. `impl` describes the file that runs and why it was chosen (the entry's choice), for `status`. */
+/** `impl` describes the file that runs and why the entry chose it, for `status`. */
 export async function main( argv, { impl = `${ fileURLToPath( import.meta.url ) } v${ LOCK_VERSION }` } = {} ) {
 
 	const [ command, ...rest ] = argv;
@@ -1754,15 +1590,13 @@ export async function main( argv, { impl = `${ fileURLToPath( import.meta.url ) 
 		return i >= 0 && ( end < 0 || i < end ) ? rest[ i + 1 ] : fallback;
 
 	};
-	// a request or holder as the CLI shows it: its level and where it comes from, without the
-	// fields kept for older copies
+	// without the fields kept for older copies
 	const show = ( { levels, sharedFirst, capAt, priority, promoteAt, match, file, ...t } ) => ( { ...t, ...( match ? { match } : {} ) } );
 	if ( command === 'status' ) {
 
 		const owner = lockOwner();
 		const now = Date.now();
 		const table = readTable();
-		// the queue in turn, each with its level and its estimated start (estimateWaits)
 		const etas = new Map( estimateWaits( { now } ).queue.map( ( t ) => [ t.pid, t.eta ] ) );
 		const queue = queueOrder( queued( now ) ).map( ( t ) => etas.has( t.pid ) ? { ...show( t ), eta: etas.get( t.pid ) } : show( t ) );
 		// the exclusive requests in turn: the queue's, with an older copy's (no ticket) placed before
@@ -1790,7 +1624,6 @@ export async function main( argv, { impl = `${ fileURLToPath( import.meta.url ) 
 	}
 	if ( command === 'eta' ) {
 
-		// a request made now (--shared / --exclusive, --level), or an existing ticket (--pid)
 		const pid = Number( opt( 'pid', 0 ) );
 		const flags = new Set( rest );
 		const given = opt( 'level', opt( 'class', undefined ) );

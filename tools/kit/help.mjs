@@ -1,9 +1,8 @@
 // Answers `--help` for the tool being run from that tool's own header comment.
 //
-// A tool's manual is its header comment, written once beside its code; this module prints it, so
-// `--help` never drifts from the header. An entry tool imports it first, before any other import:
-// ES modules run in the order they are imported, so the answer comes before anything the tool
-// imports after it can take the GPU lock, re-execute the process, open a browser or start a server.
+// The manual is written once, so `--help` never drifts from it. An entry tool imports this module before any other: ES
+// modules run in the order they are imported, so the answer comes before anything the tool imports
+// after it can take the GPU lock, re-execute the process, open a browser or start a server.
 //   import './kit/help.mjs';      (the path from the tool's folder)
 // A tool whose arguments are another command's (tools/kit/qos.mjs) imports it only when its first
 // argument is `--help`.
@@ -27,7 +26,7 @@ import { ROOT } from './root.mjs';
 
 const HEADING = /^[A-Z][A-Za-z0-9]*(?: [A-Za-z0-9]+){0,3}:(?: |$)/;
 
-/** The header comment of a JavaScript file's text, as lines without their `//` marker. */
+/** The header as lines without their `//` marker. */
 export function headerOf( text ) {
 
 	const lines = text.replace( /^\/\*![\s\S]*?\*\/\s*/, '' ).split( '\n' );
@@ -42,8 +41,7 @@ export function headerOf( text ) {
 
 }
 
-/** The section that opens with `name:` in a header's lines: from its heading to the next blank line
- * or heading, or [] when the header has none. */
+/** From its heading to the next blank line or heading, or [] when the header has none. */
 export function sectionOf( header, name ) {
 
 	const start = header.findIndex( ( line ) => line.startsWith( `${ name }:` ) && HEADING.test( line ) );
@@ -54,7 +52,6 @@ export function sectionOf( header, name ) {
 
 }
 
-/** What `--help` prints for a header (`--help --full`: the whole header), for the tool at `file`. */
 export function manualOf( header, file, full = false ) {
 
 	if ( full ) return header.join( '\n' ) + '\n';

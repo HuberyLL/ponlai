@@ -114,7 +114,7 @@ def main():
 	if len( set( names ) ) != len( names ):
 		sys.exit( 'table.py: column names repeat (name the inputs with --names)' )
 
-	# Entry groups: one row group per entry name, each input's crops for it (or None).
+	# one row group per entry name, each input's crops for it (or None)
 	if all( len( e ) == 1 for _, e in loaded ):
 		groups = [ ( next( iter( loaded[ 0 ][ 1 ] ) ), [ next( iter( e.values() ) ) for _, e in loaded ] ) ]
 	else:

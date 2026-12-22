@@ -1,15 +1,13 @@
 // Where the repository and its tools are, found from this file's place (tools/kit/), so every tool
-// reaches them the same way, whichever group's folder it is in; and where the tools write, from the
-// project's configuration (tools/project.mjs `output`).
-//   import { ROOT, TOOLS, outputDir } from './root.mjs';
+// reaches them the same way, whichever group's folder it is in; and where the tools write
+// (tools/project.mjs `output`).
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import PROJECT from '../project.mjs';
 
-/** The tools' folder, `<repository>/tools`. */
 export const TOOLS = path.resolve( path.dirname( fileURLToPath( import.meta.url ) ), '..' );
 
-/** The repository's root: the checkout these tools are in. */
+/** the checkout these tools are in */
 export const ROOT = path.resolve( TOOLS, '..' );
 
 /** The tools' output folder under a checkout's top (`output.root`), or a kind's folder in it

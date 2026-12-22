@@ -38,14 +38,13 @@
 //                          baseline.mjs's entries per quality tier (rest images, those also taken whole,
 //                          clips on their own view or another).
 //   CARRY_SPOT             { clips: [ clip ], gtViews: [ view ] }: carry.mjs's spot checks.
-// Run as `node <table> list [group]`, it prints a group's names, one per line.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import PROJECT from '../../project.mjs';
 import { ROOT } from '../root.mjs';
 
-// a table the configuration names, or, for a project without it, a stand-in whose every read fails
-// with that message (so a tool that needs only the other table still runs)
+// For a project without the table, a stand-in whose every read fails with that message, so a tool
+// that needs only the other table still runs.
 const load = async ( kind ) => {
 
 	const file = PROJECT.tables?.[ kind ];
