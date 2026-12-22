@@ -19,7 +19,6 @@ import { floorGround, groundDistance, LAND_REACH, type Footprint, type HeightFn 
 // below it the sea floor's (SeabedTile.ts `cutGround`), on the same vertices, so the two meet without a
 // seam. Everything here is a function of world position, the land within LAND_REACH of it and the
 // world's grids, so a stretch of floor does not depend on which chunk builds it.
-// world's grids, so a stretch of floor does not depend on which chunk builds it.
 
 // ------------------------------------------------------------------ the far grid
 

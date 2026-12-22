@@ -1,13 +1,9 @@
 // Naive surface nets: a mesh from an SDF, with SDF normals, baked occlusion and curvature.
 //
-// Naive surface nets: one vertex per sign-changing voxel (mean of its edge crossings), one quad
-// per sign-changing grid edge. Normals come from the SDF gradient (not the faceted mesh), a cheap
-// SDF ambient occlusion is baked per vertex, plus an optional per-vertex value from `sdf.tint`,
-// four from `sdf.detail` and four from `sdf.detail2`, and the mesh's mean curvature (convex
-// arrises > 0, hollows < 0).
-//
-// surfaceNets( sdf, { min: [x,y,z], max: [x,y,z], voxel, ao, ... } )
-//   -> { positions, normals, ao, tint, curv, detail?, detail2?: Float32Array, indices: Uint32Array }
+// One vertex per sign-changing voxel (mean of its edge crossings), one quad per sign-changing grid
+// edge. Normals come from the SDF gradient (not the faceted mesh), and per vertex it bakes a cheap SDF
+// ambient occlusion, the SDF's own values (`tint`, `detail`, `detail2`) and the mesh's mean curvature
+// (convex arrises > 0, hollows < 0).
 //
 // Chunk mode (`own`): the island is meshed per 16 m chunk, and two neighbouring chunks must meet
 // with no crack and no shading seam.
@@ -46,11 +42,11 @@
 // below lo to just above hi and fills the rest with a constant of the right sign: inside below,
 // outside above. The caller promises that the field has no sign change outside that range, in this
 // column or within a voxel of it, so the mesh is the same (tools/island/verify-world-chunks.mjs compares
-// every chunk with and without). It saves about a tenth of an inland chunk's time, not the nine
-// tenths the design estimated: far from the coast the wall's SDF already costs little per sample
-// (CliffWall's column cache), and the vertices' normals and AO dominate.
+// every chunk with and without). It saves about a tenth of an inland chunk's time: far from the coast
+// the wall's SDF already costs little per sample (CliffWall's column cache), and the vertices' normals
+// and AO dominate.
 //
-// The call without `own` (each stone's own mesh) is unchanged: its lattice starts at min.
+// Without `own` (each stone's own mesh) the lattice starts at min.
 
 import type { SDF, MeshData } from './types.ts';
 
@@ -79,7 +75,7 @@ export interface NetsOptions {
 	// lattice columns sampled around the owned ones in chunk mode (3 at least)
 	apron?: number;
 	// Chunk mode: receives each owned triangle's owning column, i and k (two numbers per triangle,
-	// in the result's order), so a call over several chunks can be split by chunk.
+	// in the result's order).
 	owners?: number[];
 	// A column ( x, z ) for which this returns [ lo, hi ] samples only that y range (see the
 	// header). The returned array is read at once, so it may be reused between calls.
@@ -443,7 +439,6 @@ export function meanCurvature( positions: Float32Array, normals: Float32Array, i
 
 	const k0 = new Float32Array( n );
 	for ( let i = 0; i < n; i ++ ) k0[ i ] = cnt[ i ] ? sum[ i ] / cnt[ i ] : 0;
-	// one smoothing pass over the 1-ring
 	sum.fill( 0 ); cnt.fill( 0 );
 	for ( let t = 0; t < indices.length; t += 3 ) {
 

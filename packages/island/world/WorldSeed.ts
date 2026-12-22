@@ -1,8 +1,7 @@
 // A world's name: its seed's text and its size, how the text becomes the generator's seed, and the generator's version.
 //
-// A world is named by its seed's text and its size (`WorldName`): the player's create page, a
-// save and the `seed` and `size` URL options all name one this way, and the same name always
-// makes the same world (docs/design/game-design.md, The island).
+// The player's create page, a save and the `seed` and `size` URL options all name a world this way, and
+// the same name always makes the same world (docs/design/game-design.md, The island).
 //
 // - The text is read as the player sees it (`seedText`): compatibility-normalised (NFKC, so a
 //   full-width ０-９ or Ａ typed through a Chinese input method is the same seed as 0-9 or A),
@@ -26,8 +25,7 @@
 // worker never imports it (the pin would hash itself).
 import { isWorldSize, type WorldSize } from './IslandShape.ts';
 
-/** The generator's version, which a save records, and the hash of its sources this version was
- * recorded at (see the header). */
+/** The generator's version, and the hash of its sources this version was recorded at (see the header). */
 export const WORLD_GENERATOR = { version: 28, sources: '547c9335bd8ee54b91f75bda32f368d3' } as const;
 
 /** The longest seed text (UTF-16 code units). */
@@ -39,7 +37,7 @@ export interface WorldName { seed: string; size: WorldSize }
 /** The world a page shows when nothing names another: the URL options' defaults. */
 export const DEFAULT_WORLD: WorldName = { seed: '1', size: 'medium' };
 
-/** The seed's text as the world reads it: NFKC, trimmed, at most SEED_LENGTH code units. */
+/** The seed's text as the world reads it (see the header). */
 export function seedText( raw: string ): string {
 
 	const t = raw.normalize( 'NFKC' ).trim();

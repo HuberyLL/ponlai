@@ -73,11 +73,11 @@ export function boundedSceneField( solids: readonly SolidBounds[], radius = 1.8,
 
 }
 
-// Cosine-weighted hemisphere integration estimates the fraction of a uniform local sky that
-// remains visible. Sphere tracing follows Hart's distance-bound method; the shortened steps
-// reduce overshoot on procedural distance proxies. They do not establish an exact distance
-// bound for every noise perturbation. A finite radius
-// and distance falloff make this contact visibility, not a global-illumination solution.
+// Cosine-weighted hemisphere integration estimates the fraction of a uniform local sky that remains
+// visible. Sphere tracing follows Hart's distance-bound method; the shortened steps reduce overshoot on
+// procedural distance proxies, but do not establish an exact distance bound for every noise
+// perturbation. A finite radius and distance falloff make this contact visibility, not a
+// global-illumination solution.
 // Techniques, not copied code: https://doi.org/10.1007/s003710050084 and PBRT 4e,
 // https://pbr-book.org/4ed/Sampling_Algorithms/Sampling_Multidimensional_Functions
 export function localSkyVisibility( field: SDF, x: number, y: number, z: number,
@@ -93,8 +93,8 @@ export function localSkyVisibility( field: SDF, x: number, y: number, z: number,
 	tx /= tl; ty /= tl; tz /= tl;
 	const bx = ny * tz - nz * ty, by = nz * tx - nx * tz, bz = nx * ty - ny * tx;
 	const ox = x + nx * bias, oy = y + ny * bias, oz = z + nz * bias;
-	// Buried faces lie inside a different solid (usually the sea floor). All directions share
-	// that immediate obstruction, so a single probe replaces eight identical trace starts.
+	// Buried faces lie inside a different solid (usually the sea floor). All directions share that
+	// immediate obstruction, so a single probe answers for them all.
 	if ( field( ox, oy, oz ) < 0.008 ) return 0;
 	let visibility = 0;
 	for ( let i = 0; i < samples; i ++ ) {
@@ -123,9 +123,9 @@ export function localSkyVisibility( field: SDF, x: number, y: number, z: number,
 
 }
 
-// Most vertices have no neighbour within the contact radius. Avoid tracing their hemisphere;
-// the original per-shape AO still supplies their crevice detail. Excluding the receiver avoids
-// counting that self-occlusion twice when this local result is combined with its existing AO.
+// Most vertices have no neighbour within the contact radius, so their hemisphere is not traced; the
+// per-shape AO still supplies their crevice detail. Excluding the receiver avoids counting that
+// self-occlusion twice when this local result is combined with the per-shape AO.
 export function contactVisibilitySampler( solids: readonly SolidBounds[], receiver?: SDF,
 	options: LocalVisibilityOptions = {} ): ( x: number, y: number, z: number, nx: number, ny: number, nz: number ) => number {
 

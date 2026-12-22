@@ -1,13 +1,10 @@
 // The sea floor's zones, for what lives on it.
 //
-// They name the terrain under the sea (Terrain.ts) by what a point of the floor is.
-// The floor is the island's platform of reef rock with the sand in its lows (Reef.ts) and the fall
-// from its edge to the deep floor, the shallows being what lies above the depth at which the floor
-// fades from the island view. The island's own rock goes down into the sand at a rocky coast's
-// foot. The zones say which of these a
-// point lies in, as shares that are smooth over metres, so a lattice of a couple of metres carries
-// them (life/SeaHabitat.ts).
-// Nothing here has a shape of its own: every zone is read from the terrain's sample and the reef's.
+// They name the terrain under the sea (Terrain.ts) by what a point of the floor is: the island's
+// platform of reef rock with the sand in its lows (Reef.ts), the fall from its edge to the deep floor,
+// and the island's own rock where it goes down into the sand at a rocky coast's foot. The zones are
+// shares, smooth over metres, so a lattice of a couple of metres carries them (life/SeaHabitat.ts).
+// None has a shape of its own: each is read from the terrain's sample and the reef's.
 
 import { smoothstep } from '../../render/data.ts';
 import { TERRAIN_HALF, terrainAt, terrainSample, type TerrainGrids } from './Terrain.ts';
@@ -45,7 +42,6 @@ export interface SeaZones {
 	upper: number; lower: number; deep: number;
 }
 
-/** A zones record to fill (`seaZones`). */
 export function seaZonesRecord(): SeaZones {
 
 	return { depth: 0, distance: 0, exposure: 0, hard: 0, rock: 0, foot: 0, reef: 0, meadow: 0, upper: 0, lower: 0, deep: 0 };
@@ -54,8 +50,7 @@ export function seaZonesRecord(): SeaZones {
 
 const sample = terrainSample(), reef = reefSample();
 
-/** The floor's zones at ( x, z ) into `out` (see SeaZones), `d` m from the coast (the terrain's own
- * distance, Terrain.ts `terrainDistance`). */
+/** The floor's zones at ( x, z ) into `out`, `d` m from the coast (Terrain.ts `terrainDistance`). */
 export function seaZones( terrain: TerrainGrids, d: number, x: number, z: number, out: SeaZones ): SeaZones {
 
 	const t = terrainAt( terrain, d, x, z, sample );

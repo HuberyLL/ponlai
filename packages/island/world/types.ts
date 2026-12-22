@@ -45,16 +45,13 @@ export interface RimGroundField extends ShoreField {}
 // RG: the sea floor's seagrass cover and pale-sand share (Bathymetry's seabedBeds).
 export interface SeabedBedField extends ShoreField {}
 
-// The rim's lip, built for tufts draped over the edge (the app reads none of it today): LIP_POINTS root points ( x, y, z ) per coast
-// sample, per sample its place on the coast ( x, z ), the outward direction ( x, z ), presence,
-// the roof's height and the wall below it (LIP_INFO), and ( first sample, count ) per piece: a
-// stretch of the coast inside one box, between the points where it crosses the box's border (or a
-// whole loop).
+// The rim's lip (the app reads none of it today): LIP_POINTS root points ( x, y, z ) per coast sample,
+// what LIP_INFO lists per sample (RimGround.ts), and ( first sample, count ) per piece: a stretch of the
+// coast inside one box, between the points where it crosses the box's border (or a whole loop).
 export interface RimLipData { points: Float32Array; info: Float32Array; pieces: Int32Array }
 
 // A land chunk's part of the island's surface (Chunks.ts: its owned quads, in world space) and what
-// its job derived from it for the app (ChunkDerived.ts): the sun's caster columns, the camera's
-// ground grid, the triangles the refracted sun's map draws and whether no water reaches it.
+// its job derived from it for the app (ChunkDerived.ts).
 export interface IslandChunk {
 	ci: number; cj: number;
 	mesh: MeshData;
@@ -93,8 +90,8 @@ export interface WorldData {
 	// The sea-level section's signed distance (m, clamped to +-LAND_REACH) over the chunks' box and
 	// a margin round it, out to the world's 32 m grid (ChunkMerge.ts fieldBounds).
 	shore: ShoreField;
-	// The height map (WorldShapes.ts `landHeight`) over the same bounds at 0.25 m: the land's top the main thread reads
-	// (ChunkMerge.ts `surfaceHeights`).
+	// The height map (WorldShapes.ts `landHeight`) over the same bounds at 0.25 m: the land's top the
+	// main thread reads (ChunkMerge.ts `surfaceHeights`).
 	surface: ShoreField;
 	// the world's grids (WorldShapes.ts `WorldGrids`: the terrain's rasters, the far floor's grid)
 	grids: WorldGrids;
@@ -104,8 +101,7 @@ export interface WorldData {
 	seabedBeds: SeabedBedField;
 	// The islander's walking loop (WalkLoop.ts): x, z per waypoint.
 	walk: Float64Array;
-	// What stands on the land, placed from it alone (LandPlacement.ts): the culms and the island's
-	// plants but the shade's last lattice, their feet on the land's height (the land's record's).
+	// What stands on the land, placed from it alone, its feet on the land's height (LandPlacement.ts).
 	placed: LandPlacement;
 	ambient: AmbientLattice;
 	timings: Record<string, number>;

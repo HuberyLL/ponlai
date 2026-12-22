@@ -1,11 +1,9 @@
 // A cache of the world's chunks in IndexedDB, read and written by the chunk workers.
 //
-// A cache of the world's chunks in IndexedDB, so a repeat visit skips generating them. The chunk workers read and write it
-// (chunkWorker.ts), never the main thread. One record per chunk in the object store `chunks`,
-// under the key WorldChunks.ts makes: a format version, the generator's hash, the options, the
-// browser (its Math functions could differ between engines) and the chunk. The land of a seed has
-// a record of its own there too. A chunk is stored as the worker posts it (structured clone keeps every typed array
-// bit for bit), before the main thread merges anything.
+// It lets a repeat visit skip generating them; the main thread never reads or writes it. One record per
+// chunk in the object store `chunks`, under the key WorldChunks.ts makes, and one for the land of a
+// seed. A chunk is stored as the worker posts it (structured clone keeps every typed array bit for
+// bit), before the main thread merges anything.
 //
 // One generator is kept: the `meta` store holds the identity of the generator that wrote the
 // chunks (its hash and the browser, both of which the keys name), and opening the cache with
@@ -14,26 +12,24 @@
 // to open clears and the others find the new identity. Any failure (a private window, a full quota,
 // blocked site data) falls back to generating: the reader sees a miss, a failed write is dropped.
 //
-// Reads: the same transaction lists the store's keys, and a read of a key not in that list misses
-// at once, without a request. A request would wait: IndexedDB starts a transaction only after every
+// Reads: the same transaction lists the store's keys, and a read of a key not in that list misses at
+// once, without a request. A request would wait: IndexedDB starts a transaction only after every
 // overlapping read-write transaction created before it, from any connection, has finished, and a
-// chunk's write (0.5-2.5 MB) takes up to seconds to land. On a cold load the chunks are looked up
-// while the land field is built and again once it has come (WorldChunks.ts), and those second
-// lookups queued behind the other workers' writes: the pool all but serialised on the store, and the
-// load took three to four times as long as one without the cache. A key written after the listing
-// (another tab) reads as a miss and is built again; one deleted since (eviction) reads undefined, a
-// miss too. Writes keep the default durability: 'relaxed' measured no faster here.
+// chunk's write (0.5-2.5 MB) takes up to seconds to land. On a cold load the chunks are looked up while
+// the land field is built and again once it has come (WorldChunks.ts); queued behind the other workers'
+// writes, those second lookups make the load three to four times as long as one without the cache. A key
+// written after the listing (another tab) reads as a miss and is built again; one deleted since
+// (eviction) reads undefined, a miss too. Writes keep the default durability: 'relaxed' measured no
+// faster here.
 //
-// Eviction: every land a page loads adds its land and chunk records (a medium world's about 200
-// records, about 80 MB),
-// and new games on other seeds would pile them up to gigabytes. After a load the main thread
-// sends one `keep` job with the keys of the land it loaded (WorldChunks.ts), and the store keeps
-// the records of the two most recently loaded lands only: the `meta` store's `recent` lists their
-// keys, newest first; `keep` puts this load's keys first, keeps the most recent other land (a
-// land is named by its first key, the land record's) and deletes every record in neither, in one
-// transaction. Only keys are listed (a few hundred at most), never the records. The two lands are
-// the one shown and the one before it, so a reload, or a return to the game before, still hits. Another tab that loads at the same time
-// can have its records deleted: that costs it a miss on its next load, never a wrong world.
+// Eviction: every land a page loads adds its land and chunk records (a medium world's about 200, about
+// 80 MB), and new games on other seeds would pile them up to gigabytes. So after a load the main thread
+// sends one `keep` job with the keys of the land it loaded, and the store keeps the records of the
+// VERSIONS most recently loaded lands: the `meta` store's `recent` lists their keys, newest first, and
+// `keep` deletes every record in neither, in one transaction (a land is named by its first key, the land
+// record's). The two are the land shown and the one before it, so a reload, or a return to the game
+// before, still hits. Another tab that loads at the same time can have its records deleted: that costs
+// it a miss on its next load, never a wrong world.
 
 const DB = 'ponlai-world-cache';
 // version 2: the chunk stores replace version 1's one-world store `worlds`
@@ -41,9 +37,9 @@ const VERSION = 2;
 const CHUNKS = 'chunks';
 const META = 'meta';
 const GENERATOR = 'generator';
-// the keys of the most recently loaded land versions, newest first
+// the keys of the most recently loaded lands, newest first
 const RECENT = 'recent';
-// how many land versions the cache keeps
+// how many lands the cache keeps
 const VERSIONS = 2;
 
 function request<T>( r: IDBRequest<T> ): Promise<T> {
@@ -79,8 +75,7 @@ function open(): Promise<IDBDatabase> {
 		db.createObjectStore( META );
 
 	};
-	// a tab still holding the older version open would keep this one waiting (its workers too):
-	// generate instead
+	// a tab still holding the older version open would keep this one waiting: generate instead
 	const opened = request( r );
 	return new Promise( ( resolve, reject ) => {
 
@@ -99,8 +94,8 @@ export interface ChunkStore {
 	// transferred right after. The promise settles once the store has written it (the worker must
 	// live until then), and never rejects.
 	write( key: string, value: unknown ): Promise<void>;
-	// records that a land version with the records `keys` (its land's first) was loaded, and deletes
-	// the records of every version but the VERSIONS most recently loaded. Never rejects.
+	// records that a land with the records `keys` (its land's first) was loaded, and deletes the records
+	// of every land but the VERSIONS most recently loaded. Never rejects.
 	keep( keys: string[] ): Promise<void>;
 	close(): void;
 }
@@ -115,7 +110,6 @@ export async function openChunkStore( generator: string ): Promise<ChunkStore | 
 
 	if ( typeof indexedDB === 'undefined' ) return null;
 	let db: IDBDatabase;
-	// the keys the store held on opening: a read of any other key misses without a request
 	let present: Set<IDBValidKey>;
 	try {
 
@@ -146,7 +140,6 @@ export async function openChunkStore( generator: string ): Promise<ChunkStore | 
 	return {
 		async read<T>( key: string ) {
 
-			// a request would wait for every write queued before it, of any worker
 			if ( ! present.has( key ) ) return undefined;
 			try {
 

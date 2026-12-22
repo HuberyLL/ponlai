@@ -1,27 +1,20 @@
 // The world's generation started as the app's modules load, chunk by chunk, nearest first.
 //
-// The world's generation needs nothing from the app, so its workers start as the app's modules
-// load: the app's entry calls `startWorld` (WorldBoot.ts, which main.ts imports early, after the
-// app's settings), so they run while the adapter, renderer, sky, textures and frame graph are set
-// up; main.ts awaits the result. It comes in chunks (WorldChunks.ts), nearest the camera's pivot
-// first, each from the browser's IndexedDB cache while the generator, its options and the land in
-// the chunk's reach are unchanged (WorldCache.ts); ?worldCache=off generates every chunk
-// regardless, as on a first visit. A browser without WebGPU stops at the render pipeline, so it
-// starts no workers (its job never settles).
+// The generation needs nothing from the app, so its workers start as the app's modules load
+// (`startWorld`, which the app's entry calls from WorldBoot.ts) and run while the adapter, renderer, sky,
+// textures and frame graph are set up; main.ts awaits the result. A browser without WebGPU stops at the
+// render pipeline, so it starts no workers (its job never settles).
 //
-// The land's options and the framing it sets live here too, since the job asks for the camera's
-// pivot as soon as the land is made, which may be before main.ts runs.
+// The land's options and the framing it sets live here too, since the job asks for the camera's pivot as
+// soon as the land is made, which may be before main.ts runs.
 //
-// Which world it generates is the app's choice (app/WorldBoot.ts: the one the address names, else
-// the saved game's, else the default), handed in by its name (WorldSeed.ts), and for a saved game
-// with the record of its island (IslandRecord.ts), which the world is built from instead of the
-// name (WorldLand.ts `recordedLand`); `namedWorld` reads the name the address gives (`seed`, `size`). Its other options (`worldCache`, `plants`, `bamboo`)
-// are the island's settings (IslandSettings.ts).
+// Which world it generates is the app's choice (app/WorldBoot.ts: the one the address names, else the
+// saved game's, else the default), handed in by its name (WorldSeed.ts), and for a saved game with the
+// record of its island (IslandRecord.ts), which the world is built from instead of the name. The other
+// options (`worldCache`, `plants`, `bamboo`) are the island's settings (IslandSettings.ts).
 //
-// It touches nothing of the app: the entry says whether the browser has WebGPU (`webgpu`), which
-// world, and who hears the chunks' progress and draws their map (the loading screen: WorldMap.ts
-// makes the land's outline and each chunk's tile from what the workers return), and mounts the
-// world's readiness for the capture tool (WorldBoot.ts).
+// It touches nothing of the app: the entry hands in whether the browser has WebGPU, the world, and who
+// hears the chunks' progress and draws their map.
 import * as THREE from 'three/webgpu';
 import { loadWorld, type LoadedWorld } from './WorldChunks.ts';
 import type { LandLattice } from './LandLattice.ts';
@@ -35,8 +28,7 @@ import { groundBase } from '../materials/GroundBake.ts';
 
 const params = settings;
 
-/** The island: the island a world seed and size make (Playability.ts `generateIsland`), the
- * generator's seed from the world's name (WorldSeed.ts `seedOf`). */
+/** The island: the generator's seed from the world's name (WorldSeed.ts `seedOf`), and its size. */
 export interface LandOptions { worldSeed: number; worldSize: WorldSize }
 
 // The framing a land sets: the first island's (the tile layout's 384 m^2 round ( 1/3, -1 ), which
@@ -80,9 +72,9 @@ export interface WorldMapView {
 	tile( tile: MapTile ): void;
 }
 
-/** Starts the world's generation, once, as the app's modules load: `webgpu` is whether the browser
- * has it, `world` the world, `progress` hears the chunks as they arrive (`cached` while all so far
- * came from the cache) and `map` draws them. Returns the land's options and the job main.ts awaits. */
+/** Starts the world's generation, once: `webgpu` is whether the browser has it, `progress` hears the
+ * chunks as they arrive (`cached` while all so far came from the cache) and `map` draws them. Returns the
+ * land's options and the job main.ts awaits. */
 export function startWorld( start: { webgpu: boolean; world: WorldName; island?: IslandRecord | null; progress?: ( done: number, total: number, cached: boolean ) => void; map?: WorldMapView } ): { landOptions: LandOptions; worldJob: Promise<LoadedWorld> } {
 
 	const landOptions: LandOptions = { worldSeed: seedOf( start.world.seed ), worldSize: start.world.size };

@@ -47,6 +47,7 @@
 // - For the checks (tools/island/verify-world-chunks.mjs): `chunkIsland` and `chunkBlock` make a block of
 //   chunks in one pass from the block's own window, with the same stage functions as `buildChunk`,
 //   and share it out by chunk (S2, S5). A new kind of content gets its stage function, used by both.
+//   The ambient light's probes (AmbientProbes.ts) are the exception: their rays read the window
 //   to 30 m from the chunk, where a block's larger window holds cliff scars a chunk's lacks, so a
 //   block's probes would differ from the chunk's near its edge; D1 and D2 cover them by the hash.
 //

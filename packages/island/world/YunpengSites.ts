@@ -9,8 +9,8 @@ import type { RimGroundField } from './types.ts';
 
 // Where the yunpeng stands: single clumps in the meadow, sparse, from a world lattice.
 //
-// Where the yunpeng stands (Yunpeng.ts builds its clumps): single clumps in the meadow, sparse, an
-// accent and never a stand (tall and glowing, a drift of them would hide the islanders by night).
+// Yunpeng.ts builds the clumps. They are an accent and never a stand: tall and glowing, a drift of them
+// would hide the islanders by night.
 // Parked: no cell draws a candidate (`chance` 0), so the island holds none; the kind, its lights and
 // its rules stay, to stand again by `chance` alone (docs/design/island.md, The yunpeng).
 //
@@ -18,20 +18,17 @@ import type { RimGroundField } from './types.ts';
 //   (`candidateAt`): where in the cell, whether one is there at all (`chance`), and its clump's
 //   size and every stalk's draw; its priority is a hash of its own.
 // - The ground (`grounded`), each a function of the point: on the island's top, `inset` in from the
-//   coast (the shore field's distance: the rim ground's is clamped to RIM_REACH) and at least
-//   `rim` in from the cliff's top edge (the rim ground's), so never on the lip or the face; where
-//   the meadow grows (`supportsMeadow`, on the
-//   top's slope), out of the bamboo's groves (`groveAt` below `grove`) and their litter
-//   (`litterAt`), and with no culm's foot within `clear` (things/bamboo/Place.ts
-//   `culmWithin`).
+//   coast (the shore field's distance: the rim ground's is clamped to RIM_REACH) and at least `rim` in
+//   from the cliff's top edge (the rim ground's), so never on the lip or the face; where the meadow
+//   grows (`supportsMeadow`, on the top's slope), out of the bamboo's groves (`groveAt` below `grove`)
+//   and their litter (`litterAt`), and with no culm's foot within `clear` (`culmWithin`).
 // - The spacing: a grounded candidate gives way to any other grounded one within `apart` of it of
 //   a higher priority (equal ones by the lattice's row order), whether or not that one stays
 //   itself, so the clumps are at least `apart` apart, decided in one pass, in any order, from the
 //   cells round a clump alone.
-// So the count follows the open meadow's area, the clumps at least about 13 m apart: on a small
-// meadow maybe none. A clump belongs
-// to the box its centre lies in (half-open, as the chunks tile the plane: `plantClumps`), and every
-// cell draws the same wherever a box starts, so the chunks' clumps together are the whole land's.
+// So the count follows the open meadow's area: on a small meadow maybe none. A clump belongs to the box
+// its centre lies in (half-open, as the chunks tile the plane: `plantClumps`), and every cell draws the
+// same wherever a box starts, so the chunks' clumps together are the whole land's.
 // Plain numbers and no three.js, so node can plant it.
 
 export const MEADOW_CLUMPS = {
@@ -48,10 +45,8 @@ export const MEADOW_CLUMPS = {
 /** A clump of yunpeng: its middle, its size (0 tall, 1 lower: YUNPENG's) and its stalks' seed. */
 export interface ClumpSite { x: number; z: number; size: 0 | 1; seed: number }
 
-/** A cell's candidate: its place, its priority and its clump's draws. */
 interface Candidate { i: number; j: number; x: number; z: number; priority: number; size: 0 | 1; seed: number }
 
-/** The candidate the lattice's cell ( i, j ) draws, or null. */
 function candidateAt( i: number, j: number ): Candidate | null {
 
 	const P = MEADOW_CLUMPS;
@@ -63,8 +58,7 @@ function candidateAt( i: number, j: number ): Candidate | null {
 
 }
 
-/** The fields of the land a clump's ground reads: the rim ground (RimGround.ts) and the shore's
- * distance (WorldData `rimGround`, `shore`). */
+/** The fields of the land a clump's ground reads (WorldData `rimGround`, `shore`). */
 export interface ClumpLand { rim: RimGroundField; shore: ShoreField }
 
 /** Whether a clump may stand at ( x, z ) on `land`, the top's ground `groundAt` (see the header). */
@@ -87,8 +81,8 @@ function upAt( groundAt: ( x: number, z: number ) => number, x: number, z: numbe
 
 }
 
-/** The clumps over `land` whose middles lie in `box` (half-open), on the ground `groundAt` gives,
- * in the lattice's row order. None on a land without its plants (PlantSwitch.ts). */
+/** The clumps over `land` whose middles lie in `box` (half-open), on the ground `groundAt` gives, in the
+ * lattice's row order. */
 export function plantClumps( land: ClumpLand, groundAt: ( x: number, z: number ) => number, box: Bounds ): ClumpSite[] {
 
 	if ( ! plantsOn() ) return [];
