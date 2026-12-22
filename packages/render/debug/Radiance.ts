@@ -5,51 +5,31 @@ import { type Aov, type AovResult, type RingsOptions, type RingsResult, forCellT
 
 // The scene's linear radiance over screen boxes, as numbers, measured before the exposure.
 //
-// The scene's linear radiance over screen boxes, as numbers (debug builds:
-// `__PONLAI__.radiance( { boxes, source, image } )`, e.g. from tools/kit/probe.mjs or a capture's
-// `--eval`): the lighting layer measured before the exposure, the tone curve, the grade and the
-// bloom, which a capture's PNG has all been through. Under lightOnly (debug/LightLayer.ts) the
-// radiance of a grey card of albedo 0.5 is the light at that point times 0.5 / pi.
+// `__PONLAI__.radiance( options )` on debug builds, e.g. from tools/kit/probe.mjs or a capture's
+// `--eval`; docs/reference/url-options.md, Radiance, says what the options and the result hold. It
+// reads the lighting layer before the exposure, the tone curve, the grade and the bloom, which a
+// capture's PNG has all been through. Under lightOnly (debug/LightLayer.ts) the radiance of a grey
+// card of albedo 0.5 is the light at that point times 0.5 / pi.
 //
-// The source is the frame graph's (Pipeline.ts `radianceSource`): `opaque` (the default) is the
-// opaque colour, the lit surfaces and the sky
-// before the sea, the haze and the post chain; `hdr` is the composite's output, with the sea and
-// the air over them. Both are at the render's size, which a box's fractions follow whatever the
-// render scale. The texture is read back once per call (the frame drawn last; on a paused page,
-// wait for `settled` first) and every box is reduced on the CPU.
-//
-// boxes: { name: [ x, y, w, h ] } in fractions of the frame from its top-left corner, or in pixels of
-// an image of `image: [ width, height ]` (a capture's PNG, for the boxes `img.py stats` takes);
-// without boxes, the whole frame. Per box: `px` (texels averaged), `rgb` (mean linear Rec. 709),
-// `Y` (the mean's luminance), `Yp` (the luminance's 10th, 50th and 90th percentiles over the box),
-// and `oklab` of the mean ( L, a, b, C and the hue h in degrees). `exposure` is the exposure state
-// the last frame left (Pipeline.readExposure: EV, its target, and `exposure`, the factor the display
-// chain applies), so radiance times its `exposure` is the exposed value.
-// source `meterLight` reads the metering illuminance M instead (Pipeline.ts: one channel, scene units
-// of luminance; its `rgb` is ( M, 0, 0 ) and its `Y` and `Yp` are M's), kept by its
-// reader, the metering histograms (Metering.ts). `nonSky: true` leaves out the sky's
-// texels (the nearest surface's view z below -9e4, Pipeline.ts `surfaceDepth`), the sea's kept. Every
-// box also reports `range`, the half float's limits over its texels' luminance as stored: the share
-// below its smallest normal value 2^-14 (`below`, zeros included: `zero` counts them alone) and at
-// or above 65504 (`above`), with the least and greatest stored value (the meter's half-float
-// check, Pipeline.ts). The targets hold radiance pre-exposed, times 2^P (post/PreExposure.ts):
-// `range` is in the stored values, everything else in scene units (divided by 2^P, P the last
-// frame's, `preExposure` in stops).
-// grid: [ nx, ny ] also returns the frame's mean linear colour over an nx by ny grid of cells (row
-// by row from the top-left, `grid.rgb` flat, three per cell): a map of the light to compare two
-// views of one frame cell by cell (lightOnly against lightOnly with ambientOnly gives each cell's
-// share of direct light, so a box can be chosen by what light falls in it). `cell: n` averages only
-// the n by n texels at each cell's centre (debug/RadianceAov.ts `forCellTexels`), and `boxes: {}`
-// skips the boxes (the whole frame's percentiles sort every texel). `texels: true` with `cell` also
-// returns `grid.texels`, each of those texels' own colour (three per texel, cell by cell, n by n per
-// cell in rows; NaN for the sky's under `nonSky` and for a texel not finite), for measures
-// that take a pixel's light with its own normal.
-// aov: 'depth' | 'normal' | 'ao' | 'class' returns, instead of the radiance, what each cell of the
-// grid shows (debug/RadianceAov.ts: view depth and the sky's and sea's shares, the world normal, the
-// screen-space occlusion, the kind under `flags=classes`). `rings: { sun, step, count, sky }` returns
-// the luminance around the sun in rings of angle, before and after the bloom, in a sector about it
-// or a range of elevation with `sector`, `elevation`, and per elevation band with `elevationStep`
-// (RadianceAov.ts `readRings`). `source: 'sharp'` reads the composite with the bloom added.
+// The source is the frame graph's (Pipeline.ts `radianceSource`), at the render's size, which a
+// box's fractions follow whatever the render scale. The texture is read back once per call (the
+// frame drawn last; on a paused page, wait for `settled` first) and every box is reduced on the
+// CPU. Beyond the docs:
+// - `exposure.exposure` is the factor the display chain applies, so radiance times it is the
+//   exposed value.
+// - `source: 'meterLight'` has one channel: its `rgb` is ( M, 0, 0 ) and its `Y` and `Yp` are M's.
+//   Its reader, the metering histograms (Metering.ts), keeps it.
+// - `nonSky: true` leaves out the texels whose nearest surface's view z is below -9e4 (Pipeline.ts
+//   `surfaceDepth`), the sea's kept.
+// - `range` counts exact zeros in `below`, and alone in `zero`.
+// - `grid` lets two views of one frame be compared cell by cell: lightOnly against lightOnly with
+//   ambientOnly gives each cell's share of direct light, so a box can be chosen by what light falls
+//   in it.
+// - `boxes: {}` saves the whole frame's percentiles, which sort every texel.
+// - `texels: true` with `cell` also returns `grid.texels`, each of those texels' own colour (three
+//   per texel, cell by cell, n by n per cell in rows; NaN for the sky's under `nonSky` and for a
+//   texel not finite), for measures that take a pixel's light with its own normal.
+// - `aov` and `rings` are debug/RadianceAov.ts's.
 
 type Box = [ number, number, number, number ];
 export interface RadianceOptions { boxes?: Record<string, Box>; source?: 'opaque' | 'hdr' | 'sharp' | 'meterLight'; image?: [ number, number ]; grid?: [ number, number ]; nonSky?: boolean; cell?: number; texels?: boolean; aov?: Aov; rings?: RingsOptions }
@@ -78,7 +58,7 @@ function oklab( r: number, g: number, b: number ): { L: number; a: number; b: nu
 
 }
 
-/** The mean linear radiance over each box (see the header). */
+/** See the header. */
 export async function readRadiance( renderer: THREE.WebGPURenderer, pipeline: Pipeline, options: RadianceOptions = {}, camera?: THREE.Camera ): Promise<AovResult | RingsResult | {
 	source: string; size: [ number, number ]; preExposure: number; exposure: Awaited<ReturnType<Pipeline[ 'readExposure' ]>>; boxes: Record<string, BoxRadiance | { error: string }>;
 	grid?: { nx: number; ny: number; rgb: number[]; texels?: number[] };
@@ -91,15 +71,14 @@ export async function readRadiance( renderer: THREE.WebGPURenderer, pipeline: Pi
 	if ( ! at ) throw new Error( `radiance: no '${ source }' in this graph` );
 	const { target, index } = at;
 	const channels = target.textures[ index ].format === THREE.RedFormat ? 1 : 4;
-	// (the P the frame drawn last stored at: read before the await, which a new frame may follow)
+	// read before the await, which a new frame may follow
 	const stops = preExposure.stops, unscale = 2 ** - stops;
-	// (stored values; `rgbAt` below gives scene units)
+	// stored values; `rgbAt` below gives scene units
 	const stored = await readTexture( renderer, target, index );
 	const { width, height } = stored;
-	// a texel's ( r, g, b ) in scene units (one channel: green and blue 0)
+	// in scene units
 	const rgbAt = ( x: number, y: number ): [ number, number, number ] =>
 		channels === 1 ? [ stored.at( x, y ) * unscale, 0, 0 ] : [ stored.at( x, y, 0 ) * unscale, stored.at( x, y, 1 ) * unscale, stored.at( x, y, 2 ) * unscale ];
-	// the sky's texels, left out under `nonSky`
 	let sky: ( x: number, y: number ) => boolean = () => false;
 	if ( options.nonSky ) {
 
@@ -131,7 +110,7 @@ export async function readRadiance( renderer: THREE.WebGPURenderer, pipeline: Pi
 			r += R; g += G; b += B; n ++;
 			const Y = channels === 1 ? R : 0.2126 * R + 0.7152 * G + 0.0722 * B;
 			lum.push( Y );
-			// (the half float's limits on the stored value)
+			// the half float's limits hold for the stored value
 			const stored = Y / unscale;
 			if ( stored < HALF_NORMAL ) below ++;
 			if ( Y === 0 ) zero ++;

@@ -6,27 +6,25 @@ import { releaseAttribute } from '../three/Attributes.ts';
 
 // `__PONLAI__.ambientProbe`: the ambient light's irradiance on open level ground, from the probes.
 //
-// `__PONLAI__.ambientProbe( options )`: the ambient light's irradiance on open level ground, read
-// from the probes' volume itself rather than from screen cells (E_up for a script that reads cells: the island's level
-// ground is mostly meadow, so a frame holds few bare open cells and their mean was noise). Points on
-// a world-anchored lattice over the land's box, on terrain within `slope` degrees of level, `lift` m
-// along the terrain's normal (0.5, the normal offset the island's materials read the volume at:
-// AmbientSample.ts `ambientPoint`, whose quarter metre toward the eye follows the view and is left
-// out), so the white card takes the light our ground takes; at each, the volume's irradiance facing
-// up (AmbientSample.ts `ambientField`, the front face's, in the scene's units as three's
-// `iblIrradiance`) and its sky visibility. The open ones are
-// those whose visibility reaches the `open` quantile of the points'; `eUp` is their mean
-// irradiance's luminance. Evaluated in a compute kernel built on the call (none exists in an app that
-// never calls it, so the app's pipelines are unchanged). The volume is relit every frame, so on a
-// paused page the read is the frame's.
+// It is read from the probes' volume itself rather than from screen cells (E_up for a script that
+// reads cells: the island's level ground is mostly meadow, so a frame holds few bare open cells and
+// their mean was noise). Points on a world-anchored lattice over the land's box, on terrain within
+// `slope` degrees of level, `lift` m along the terrain's normal (0.5, the normal offset the
+// island's materials read the volume at: AmbientSample.ts `ambientPoint`, whose quarter metre
+// toward the eye follows the view and is left out), so the white card takes the light our ground
+// takes; at each, the volume's irradiance facing up (AmbientSample.ts `ambientField`, the front
+// face's, in the scene's units as three's `iblIrradiance`) and its sky visibility. The open ones
+// are those whose visibility reaches the `open` quantile of the points'; `eUp` is their mean
+// irradiance's luminance. Evaluated in a compute kernel built on the call (none exists in an app
+// that never calls it, so the app's pipelines are unchanged). The volume is relit every frame, so
+// on a paused page the read is the frame's.
 
 const DEFAULTS = { step: 2, lift: 0.5, slope: 15, open: 0.9 };
 
 interface AmbientProbeResult {
-	/** the open points' mean irradiance facing up, its luminance and channels */
 	eUp: number;
 	rgb: [ number, number, number ];
-	/** the sky visibility the open points reach at least, and the points' counts */
+	/** the sky visibility the open points reach at least */
 	visibility: number;
 	open: number;
 	points: number;
@@ -63,8 +61,7 @@ export async function ambientProbe( context: { renderer: THREE.WebGPURenderer; h
 	await renderer.computeAsync( kernel );
 	const read = new Float32Array( ( await renderer.getArrayBufferAsync( out.value as THREE.StorageBufferAttribute ) ).slice( 0 ) );
 	kernel.dispose();
-	// the two storage buffers' GPU memory, deleted from the renderer's attribute records, which
-	// destroys the buffers (three/Attributes.ts; since r187 an attribute's dispose() does the same)
+	// destroys the two storage buffers (since r187 an attribute's dispose() does the same)
 	for ( const a of [ input.value, out.value ] as THREE.BufferAttribute[] ) releaseAttribute( renderer, a );
 	const vis = Array.from( { length: count }, ( _, i ) => read[ i * 4 + 3 ] ).sort( ( a, b ) => a - b );
 	const threshold = vis[ Math.min( count - 1, Math.floor( open * ( count - 1 ) ) ) ];

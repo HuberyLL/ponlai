@@ -5,9 +5,8 @@ import { onSceneDispose, onSceneStart } from '../SceneDispose.ts';
 
 // Tunable parameters: named numbers a script or the console can set on a running debug page.
 //
-// Tunable parameters: named numbers a script or the console can set on a running page. Debug pages
-// only (the dev server, ?debug, ?profile); elsewhere every function here returns the default as given and registers nothing, so
-// a production page pays nothing.
+// Debug pages only (the dev server, ?debug, ?profile); elsewhere every function here returns the
+// default as given and registers nothing, so a production page pays nothing.
 //
 //   const gain = tune( 'lighting.thin.gain', 0.8, { min: 0, max: 2 } );          // CPU: gain()
 //   const g = tuneUniform( 'lighting.thin.gain', 0.8, { min: 0, max: 2 } );      // a float uniform
@@ -79,10 +78,10 @@ export const TUNE_ON = !! ( import.meta.env?.DEV || query.has( 'debug' ) || quer
 
 const entries = new Map<string, Entry>();
 const checks: { names: string[]; check: () => string | null }[] = [];
-// values set before their name registered (`?tune=`, or `set` early)
+// values set before their name registered
 const pending = new Map<string, number>();
 
-/** The `tune=` URL parameter's JSON from its base64 text (standard or URL-safe). */
+/** Standard or URL-safe base64. */
 export function decodeTuneParam( text: string ): Record<string, number> {
 
 	const b64 = text.replace( /-/g, '+' ).replace( /_/g, '/' );
@@ -134,7 +133,7 @@ function assign( entry: Entry, value: number ): void {
 
 }
 
-/** A tunable number read on the CPU: returns its getter (see the header). */
+/** A tunable number read on the CPU: returns its getter. */
 export function tune( name: string, value: number, options: TuneOptions = {} ): () => number {
 
 	if ( ! TUNE_ON ) return () => value;
@@ -152,7 +151,7 @@ export function tuneApply( name: string, value: number, options: TuneOptions, ap
 
 }
 
-/** A tunable number a shader reads: returns a float uniform holding it (see the header). */
+/** A tunable number a shader reads: returns a float uniform holding it. */
 export function tuneUniform( name: string, value: number, options: TuneOptions = {} ): FloatUniform {
 
 	if ( ! TUNE_ON ) return makeUniform( value );
@@ -177,13 +176,14 @@ export function tuneUniformOf( node: FloatUniform, name: string, value: number, 
 
 }
 
-/** A DayKeys table whose values are tunables `<prefix>.<value>@<key>` (see the header; reads return
- * the tunable's value, writes set it), with per-value options; the table itself where nothing
- * registers. */
+/**
+ * A DayKeys table whose values are tunables `<prefix>.<value>@<key>` (see the header), with
+ * per-value options; the table itself where nothing registers.
+ */
 export function tuneKeys<T extends KeyValues>( prefix: string, keys: DayKeys<T>, options: Partial<Record<keyof T, TuneOptions>> = {} ): DayKeys<T> {
 
 	if ( ! TUNE_ON ) return keys;
-	// (a key the table's sides share is one key object, so one tunable: its values wrap once)
+	// a key the table's sides share is one key object, so one tunable: its values wrap once
 	const wrapped = new Map<T, T>();
 	const wrap = ( values: T, key: string ): T => {
 
@@ -219,8 +219,10 @@ export function tuneKeys<T extends KeyValues>( prefix: string, keys: DayKeys<T>,
 
 }
 
-/** Turns `target`'s properties named in `names` into accessors of the tunables so named (reads
- * return the tunable's value, writes set it); returns `target`. */
+/**
+ * Turns `target`'s properties named in `names` into accessors of the tunables so named; returns
+ * `target`.
+ */
 export function tuneObject<T extends object>( target: T, names: { [ K in keyof T ]?: T[ K ] extends number ? string : never }, options: { [ K in keyof T ]?: TuneOptions } = {} ): T {
 
 	if ( ! TUNE_ON ) return target;
@@ -277,8 +279,10 @@ export function tuneCheck( names: string[], check: () => string | null ): void {
 
 }
 
-/** The runtime handle (`__PONLAI__.tune`); `changed` runs after any value was set (main.ts raises
- * the `retune` scene event there). */
+/**
+ * The runtime handle (`__PONLAI__.tune`); `changed` runs after any value was set
+ * (assemble/SceneHandles.ts rebakes the sky or raises the `retune` scene event there).
+ */
 export function tuneApi( changed: () => void ) {
 
 	return {

@@ -6,11 +6,10 @@ import { SEA_STEP } from '../weather/VolumetricHaze.ts';
 
 // What each cell of a radiance grid shows besides its radiance: depth and the other channels.
 //
-// What each cell of a grid shows besides its radiance (debug builds, through debug/Radiance.ts:
-// `__PONLAI__.radiance( { grid: [ nx, ny ], cell: n, aov } )`), for a script that reads cells,
-// which reads every page it compares on one grid of cells. A cell is the n by n texels at its centre (the
-// render's texels; n = 0 the whole cell), the same texels Radiance.ts's grid averages with `cell`.
-// Per cell, `values` holds `k` numbers, row by row from the top-left:
+// Called through debug/Radiance.ts: `__PONLAI__.radiance( { grid: [ nx, ny ], cell: n, aov } )`. A
+// cell is the n by n texels at its centre (the render's texels; n = 0 the whole cell), the same
+// texels Radiance.ts's grid averages with `cell`. Per cell, `values` holds `k` numbers, row by row
+// from the top-left:
 //   depth   ( view depth in metres of the nearest surface, the sea's included, averaged over the
 //           cell's texels that are not sky (0 if all are), the share of its texels that are sky,
 //           the share that are sea ): the sky is the nearest surface's view z beyond -9e4
@@ -28,20 +27,18 @@ import { SEA_STEP } from '../weather/VolumetricHaze.ts';
 //           more than half of them; the sky and the sea by depth (as `depth` above), the rest from
 //           the opaque colour's codes. `texels: true` (cell n > 0) also returns `texels`, each of
 //           the cells' texels' own kind, cell by cell, n by n per cell in rows.
-// `rings: { sun, step, count, sky }` (readRings below) returns instead the luminance around the sun
-// in rings of angle, for the bloom's and the glare's profile; `sector` and `elevation` keep only
-// the texels in a sector about the light or a range of elevation, and `elevationStep` adds the
-// sky's sums per ring and elevation band, from which a script takes the excess over a background
-// that varies with elevation (a closed deck's, brighter overhead) texel by texel. Any light's
-// direction serves as `sun` (the moon's by night).
+// `rings` (`readRings`) returns instead the luminance around the sun in rings of angle, for the
+// bloom's and the glare's profile.
 
 export type Aov = 'depth' | 'normal' | 'ao' | 'class';
 export interface AovResult { aov: Aov; nx: number; ny: number; k: number; size: [ number, number ]; values: number[]; texels?: number[] }
 
 const round = ( x: number, digits = 6 ): number => Number( x.toPrecision( digits ) );
 
-/** The texels of each cell's centre: calls `visit( cell, x, y )` for the n by n texels at the
- * centre of each of the nx by ny cells of a width by height image (n = 0: every texel). */
+/**
+ * Calls `visit( cell, x, y )` for the n by n texels at the centre of each of the nx by ny cells of
+ * a width by height image (n = 0: every texel).
+ */
 export function forCellTexels( nx: number, ny: number, width: number, height: number, n: number, visit: ( cell: number, x: number, y: number ) => void ): void {
 
 	if ( n <= 0 ) {
@@ -65,7 +62,7 @@ export function forCellTexels( nx: number, ny: number, width: number, height: nu
 
 }
 
-/** A render target's texture read back whole: ( x, y, channel ) to its stored value. */
+/** `at` returns the stored value. */
 export async function readTexture( renderer: THREE.WebGPURenderer, target: THREE.RenderTarget, index: number ): Promise<{ width: number; height: number; at: ( x: number, y: number, c?: number ) => number }> {
 
 	const texture = target.textures[ index ];
@@ -86,7 +83,7 @@ export async function readTexture( renderer: THREE.WebGPURenderer, target: THREE
 
 const SKY_Z = - 9e4;
 
-/** Reads one of the auxiliary values over a grid of cells (see the header). */
+/** See the header. */
 export async function readAov( renderer: THREE.WebGPURenderer, pipeline: Pipeline, camera: THREE.Camera | undefined, options: { aov: Aov; grid?: [ number, number ]; cell?: number; texels?: boolean } ): Promise<AovResult> {
 
 	const { aov } = options;
@@ -193,7 +190,6 @@ export async function readAov( renderer: THREE.WebGPURenderer, pipeline: Pipelin
 		return result( 1, values );
 
 	}
-	// normal
 	if ( ! camera ) throw new Error( 'radiance: the normal needs the camera' );
 	camera.updateMatrixWorld();
 	const projInv = ( camera as THREE.PerspectiveCamera ).projectionMatrixInverse;
@@ -244,7 +240,7 @@ export async function readAov( renderer: THREE.WebGPURenderer, pipeline: Pipelin
 }
 
 export interface RingsOptions {
-	/** the direction toward the sun (world) */
+	/** the direction toward the sun, or any light (world) */
 	sun: [ number, number, number ];
 	/** the rings' width in degrees from the sun (default 0.5) and their count (default 120) */
 	step?: number; count?: number;
@@ -279,23 +275,24 @@ export interface RingsResult {
 	halo: { median: number | null; n: number }[] | null;
 	/** each ring's count of sky texels (every second texel on each axis) */
 	skyCounts: number[];
-	/** with `elevationStep`: the composite's (hdr) luminance summed over the sky's texels of each
+	/**
+	 * with `elevationStep`: the composite's (hdr) luminance summed over the sky's texels of each
 	 * ring and elevation band, as [ ring, band, sum, count ] for every pair that holds any (band b
 	 * spans b * step - 90 to ( b + 1 ) * step - 90 degrees), so a script can take each texel's
-	 * excess over a background that varies with elevation (the sum less the count times the
-	 * band's background) without the texels */
+	 * excess over a background that varies with elevation (a closed deck's, brighter overhead)
+	 * without the texels: the sum less the count times the band's background
+	 */
 	table: { elevationStep: number; cells: [ number, number, number, number ][] } | null;
 }
 
-/** The luminance around the sun in rings of angle (degrees between a texel's ray and the sun),
- * over every texel and over the sky's texels alone, of the sharp image (the composite with the bloom, before the local tone and the
- * tone curve: Pipeline.ts) and of the composite before the bloom (`hdr`), and both over the sky's
- * texels in a band of angle from the sun (the sky by `surfaceDepth`, as `depth` above), and with
- * `band` the median over every texel in another band (the sun's disk, whose mean the bright limb
- * and the edge's blur would sway), and with `halo` the median over each band's sky texels of what
- * the bloom adds. Every second
+/**
+ * A ring's angle is between a texel's ray and the sun. `sharp` is the sharp image (the composite
+ * with the bloom, before the local tone and the tone curve: Pipeline.ts), `hdr` the composite
+ * before the bloom; the sky is told by `surfaceDepth`, as `depth` above. `band` takes the median
+ * because the bright limb and the edge's blur would sway the mean of the sun's disk. Every second
  * texel on each axis; scene units (the pre-exposure taken out). The camera's matrices are read when
- * called (a paused page). */
+ * called (a paused page).
+ */
 export async function readRings( renderer: THREE.WebGPURenderer, pipeline: Pipeline, camera: THREE.Camera | undefined, options: RingsOptions ): Promise<RingsResult> {
 
 	if ( ! camera ) throw new Error( 'radiance: the rings need the camera' );

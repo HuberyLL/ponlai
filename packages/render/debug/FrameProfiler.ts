@@ -5,11 +5,11 @@
 import type * as THREE from 'three/webgpu';
 import { canvasContext, gpuDevice, pendingTimestamps, resolveTimestamps, takeTimestamps, timestampPools, tracksTimestamps, wrapPipelineCreation, type TimestampPool } from '../three/Backend.ts';
 
-// Frame profiler for `?profile` (loaded only then; without it the app builds the same renderer,
-// pipelines and image). Three's inspector hooks see every render and compute pass with the uid of
-// its timestamp query; the renderer's `trackTimestamp` writes each pass's GPU start and end, which
-// are resolved here every frame into a ring of read-back buffers (three's own pool resolves into
-// one buffer and drops a frame's queries while that buffer is mapped).
+// Loaded only with `?profile`; without it the app builds the same renderer, pipelines and image.
+// Three's inspector hooks see every render and compute pass with the uid of its timestamp query;
+// the renderer's `trackTimestamp` writes each pass's GPU start and end, which are resolved here
+// every frame into a ring of read-back buffers (three's own pool resolves into one buffer and drops
+// a frame's queries while that buffer is mapped).
 //
 // A pass's GPU time is the time it adds to the GPU's timeline, not its end minus its start: a
 // tile-based GPU stamps a render pass's start when its vertex stage begins, and the tiler runs a
@@ -78,14 +78,12 @@ import { canvasContext, gpuDevice, pendingTimestamps, resolveTimestamps, takeTim
 //   6. a wrapped async method still running (`scope( ..., { async: true } )`: the sky's bakes run
 //      in microtasks after the frame's tick), else 'other'.
 // So the graph labels its own passes and what three's nodes render as part of them (the bloom
-// chains' passes); what runs outside the graph (the sky, the shadow maps, the ocean) is labelled
-// by hand.
-// The app (app/main.ts, app/scenes/ScenePage.ts) exposes `api` as `window.__PONLAI_PROFILE__`, read by tools/render/profile-frame.mjs.
-// `?profile=labels` also gives each pass its label as its GPU label, for Xcode Instruments' traces.
-// `?profile=frames` keeps the frame and tick timing but skips the GPU timestamps. Measure frame
-// rates that way: with timestamp queries on, Chrome ran the same frames up to a quarter faster
-// (light scenes most; a scene that keeps the GPU saturated hardly at all), so the per-pass split
-// shows where the time goes, not the frame rate a player sees.
+// chains' passes); what runs outside the graph (the sky, the shadow maps, the ocean) is labelled by
+// hand. assemble/StartScene.ts exposes `api` as `window.__PONLAI_PROFILE__`, read by
+// tools/render/profile-frame.mjs. `?profile=frames` keeps the frame and tick timing but skips the
+// GPU timestamps. Measure frame rates that way: with timestamp queries on, Chrome ran the same
+// frames up to a quarter faster (light scenes most; a scene that keeps the GPU saturated hardly at
+// all), so the per-pass split shows where the time goes, not the frame rate a player sees.
 
 interface Pass {
 	uid: string;
@@ -122,7 +120,7 @@ interface Frame {
 	scale: number;
 }
 
-/** A finished frame, as read by the profiling tool. Times in milliseconds. */
+/** As read by the profiling tool. Times in milliseconds. */
 interface FrameRecord {
 	id: number;
 	t: number; // since navigation start
@@ -131,11 +129,11 @@ interface FrameRecord {
 	js: number; // the synchronous tick's own work (its wall time less the waits)
 	jsWall: number; // the tick's wall time
 	submitWait: number; // time the tick spent in queue.submit, the queue writes, getCurrentTexture and the encoding calls' blocks (GPU backpressure)
-	waits: { submit: number; write: number; texture: number; encode: number }; // submitWait by call
+	waits: { submit: number; write: number; texture: number; encode: number }; // submitWait, by call
 	outsideJs: number; // JS time of render and compute calls issued after the tick (async bakes), less their waits
 	outsideWait: number; // time those calls spent in the queue calls and the encoding calls' blocks
 	gap: number; // from the end of the previous tick to the start of this one
-	gpu: number; // GPU busy time: the passes' charges (see above)
+	gpu: number; // GPU busy time: the passes' charges (see the header)
 	pixel: number; // the part of gpu in passes that follow the render's pixel count (`pixelPass`; NaN without it)
 	gpuInterval: number; // the GPU's completion of this frame since the previous frame's
 	span: number; // first pass start to last pass end on the GPU (may overlap the previous frame)
@@ -158,7 +156,7 @@ type GPUDevice = {
 	createCommandEncoder( descriptor: { label: string } ): { finish(): object };
 	queue: { submit( buffers: object[] ): void };
 };
-// the calls whose time is counted as waiting (see above), by key in `Frame.waits`
+// keys of `Frame.waits`
 type WaitCall = 'submit' | 'write' | 'texture' | 'encode';
 // GPUBufferUsage.MAP_READ | COPY_DST, GPUMapMode.READ
 const READBACK_USAGE = 0x0001 | 0x0008;
@@ -178,17 +176,14 @@ const readbackBytes = ( queries: number ) => Math.max( 4096, 2 ** Math.ceil( Mat
 // microsecond; the coarsened timer reads it as 0 or 0.1 ms) stays JS, a block takes milliseconds
 const ENCODE_BLOCK_MS = 0.25;
 
-/** The profiler, built on the renderer's inspector base (`THREE.InspectorBase`). */
 export function createFrameProfiler( Base: typeof THREE.InspectorBase, options: { timestamps?: boolean; labels?: boolean } = {} ) {
 
 	class FrameProfiler extends Base {
 
 		readonly timestamps: boolean;
-		/** Whether each pass's GPU label is set to its label (`?profile=labels`, for Instruments). */
 		readonly labels: boolean;
-		/** The app's render scale, recorded with each frame as it starts. */
 		renderScale = NaN;
-		/** Called with each frame as it finishes (the app's dynamic resolution reads its GPU time). */
+		/** Called with each frame as it finishes. */
 		onRecord: ( ( record: FrameRecord ) => void ) | null = null;
 		/** Whether the pass with a timestamp uid follows the render's pixel count (the dynamic
 		 * resolution's split, `PassScaling`), asked once per timed pass. */
@@ -241,8 +236,6 @@ export function createFrameProfiler( Base: typeof THREE.InspectorBase, options: 
 
 		}
 
-		// ------------------------------------------------------------------ labels
-
 		/** Every pass into `target` belongs to `label`. */
 		target( target: object | null | undefined, label: string ): void {
 
@@ -250,7 +243,7 @@ export function createFrameProfiler( Base: typeof THREE.InspectorBase, options: 
 
 		}
 
-		/** Passes drawing `object` (a scene, quad or compute node), optionally only into `target`. */
+		/** `object`: a scene, quad or compute node. */
 		object( object: object | null | undefined, label: string, target?: object ): void {
 
 			if ( ! object ) return;
@@ -268,8 +261,10 @@ export function createFrameProfiler( Base: typeof THREE.InspectorBase, options: 
 
 		}
 
-		/** Passes issued until the next call belong to `label` (the frame graph's pass running; null
-		 * when it ends), unless a target, object, pattern or parent pass labels them. */
+		/**
+		 * Passes issued until the next call belong to `label` (the frame graph's running one; null
+		 * when it ends), unless something before it in the header's list labels them.
+		 */
 		graphPass( label: string | null ): void {
 
 			this.graphLabel = label;
@@ -362,8 +357,6 @@ export function createFrameProfiler( Base: typeof THREE.InspectorBase, options: 
 
 		}
 
-		// ------------------------------------------------------------------ inspector hooks
-
 		override setRenderer( renderer: THREE.Renderer ): this {
 
 			super.setRenderer( renderer );
@@ -387,14 +380,15 @@ export function createFrameProfiler( Base: typeof THREE.InspectorBase, options: 
 
 		}
 
-		/** Times the waits in `queue.submit`, the queue writes and the canvas's `getCurrentTexture`
-		 * (Chrome's backpressure once the GPU falls behind): in the tick, and outside it while a
-		 * render or compute call issued after the tick runs. Under the submit batching it times the
-		 * queue's own submit and writeBuffer beneath it (`QUEUE_NATIVES`), so each real call counts
-		 * once and the batching's bookkeeping counts as JS. A timed call made inside another (a
-		 * texture write that first submits what is held) counts under its own key, and the outer
-		 * one only for the rest of its time, so no time counts twice. The encoding calls count only
-		 * from `ENCODE_BLOCK_MS` (`encode` in the tick, the outside wait after it). */
+		/**
+		 * Times the waits in `queue.submit`, the queue writes and the canvas's `getCurrentTexture`:
+		 * in the tick, and outside it while a render or compute call issued after the tick runs.
+		 * Under the submit batching it times the queue's own submit and writeBuffer beneath it
+		 * (`QUEUE_NATIVES`), so the batching's bookkeeping counts as JS. A timed call made inside
+		 * another (a texture write that first submits what is held) counts under its own key, and
+		 * the outer one only for the rest of its time, so no time counts twice. The encoding calls
+		 * count only from `ENCODE_BLOCK_MS` (`encode` in the tick, the outside wait after it).
+		 */
 		private wrapQueue(): void {
 
 			type Callable = ( ...args: unknown[] ) => unknown;
@@ -402,7 +396,6 @@ export function createFrameProfiler( Base: typeof THREE.InspectorBase, options: 
 			const queue = renderer ? gpuDevice<{ queue: Record<string, Callable> } | null>( renderer )?.queue : undefined;
 			if ( ! renderer || ! queue ) return;
 			this.queueWrapped = true;
-			// time of the timed calls made inside the one running
 			let inner = 0;
 			// `target`: the object the method is called on (the queue, for its natives)
 			const wrap = ( host: Record<string, Callable> | null | undefined, method: string, key: WaitCall, target: object | null | undefined = host ) => {
@@ -442,12 +435,11 @@ export function createFrameProfiler( Base: typeof THREE.InspectorBase, options: 
 			wrap( queue, 'copyExternalImageToTexture', 'write' );
 			// the canvas context (it hands out the swap chain's image, the render's final target)
 			wrap( canvasContext<Record<string, Callable> | null>( renderer ), 'getCurrentTexture', 'texture' );
-			// The encoding calls, on their prototypes: Chrome's backpressure lands on whichever call finds
-			// its command buffer full, and on the chunked island that was a render pass's setPipeline,
-			// 8-10 ms a frame counted as JS. AttachmentOps' instance wrappers call through to the
-			// prototype at call time, so this one runs beneath them; SubmitBatch's prototype wrappers are
-			// installed first (its module loads before this one), so this one runs above them, and their
-			// tracking is inside the timed call, below the threshold.
+			// The encoding calls, on their prototypes. AttachmentOps' instance wrappers call
+			// through to the prototype at call time, so this one runs beneath them; SubmitBatch's
+			// prototype wrappers are installed first (its module loads before this one), so this
+			// one runs above them, and their tracking is inside the timed call, below the
+			// threshold.
 			const prototypes: [ string, string[] ][] = [
 				[ 'GPUDevice', [ 'createCommandEncoder' ] ],
 				[ 'GPUCommandEncoder', [ 'beginRenderPass', 'beginComputePass', 'copyBufferToBuffer', 'copyBufferToTexture', 'copyTextureToBuffer', 'copyTextureToTexture', 'clearBuffer', 'resolveQuerySet', 'finish' ] ],
@@ -565,7 +557,7 @@ export function createFrameProfiler( Base: typeof THREE.InspectorBase, options: 
 
 		override beginCompute( uid: string, computeNodes: THREE.ComputeNode ): void {
 
-			// (a list of kernels dispatched in one pass arrives as an array)
+			// a list of kernels dispatched in one pass arrives as an array
 			this.beginPass( uid, computeNodes as THREE.ComputeNode | THREE.ComputeNode[], null );
 
 		}
@@ -582,7 +574,7 @@ export function createFrameProfiler( Base: typeof THREE.InspectorBase, options: 
 			if ( this.inTick || this.outsideDepth === 0 ) return;
 			if ( -- this.outsideDepth === 0 ) {
 
-				// the call's wall time less what it spent blocked in the queue calls
+				// less what it spent blocked in the queue calls
 				if ( this.frame ) {
 
 					this.frame.outside += Math.max( performance.now() - this.outsideStart - this.outsideWait, 0 );
@@ -618,8 +610,6 @@ export function createFrameProfiler( Base: typeof THREE.InspectorBase, options: 
 
 		}
 
-		// ------------------------------------------------------------------ timestamps
-
 		private resolve(): void {
 
 			const renderer = this.getRenderer();
@@ -644,7 +634,7 @@ export function createFrameProfiler( Base: typeof THREE.InspectorBase, options: 
 			}
 			if ( ! slot ) {
 
-				// every read-back buffer is still in flight: these passes go unmeasured
+				// every read-back buffer is still in flight
 				this.lost += offsets.size;
 				for ( const uid of offsets.keys() ) this.deliver( uid, null, null );
 				return;
@@ -704,10 +694,11 @@ export function createFrameProfiler( Base: typeof THREE.InspectorBase, options: 
 
 		}
 
-		/** Moves frames to `done`, in order, once their passes all reported or every read-back
-		 * submitted up to their end has returned (a pass still without timestamps then never had a
-		 * query written). No wall-clock cutoff: a read-back returns when the GPU reaches it, which in
-		 * an uncapped run is as many seconds as the GPU runs behind. */
+		/**
+		 * Moves frames to `done`, in order, once their passes all reported or every read-back
+		 * submitted up to their end has returned (`Frame.readbacks`). No wall-clock cutoff: see the
+		 * header.
+		 */
 		private settle(): void {
 
 			let oldest = Infinity;
@@ -731,7 +722,7 @@ export function createFrameProfiler( Base: typeof THREE.InspectorBase, options: 
 
 		private record( frame: Frame ): FrameRecord {
 
-			// (passes that never reported are not done, and counted here once)
+			// passes that never reported are not done, and counted here once
 			let missing = 0;
 			const groups: Record<string, number> = {};
 			const detail: Record<string, number> = {};
@@ -806,10 +797,7 @@ export function createFrameProfiler( Base: typeof THREE.InspectorBase, options: 
 
 		}
 
-		// ------------------------------------------------------------------ loop and startup
-
-		/** Times the synchronous tick (its pipeline creation included, its submit waits apart) and
-		 * stamps the frame. */
+		/** The tick's time includes its pipeline creation; its submit waits are apart. */
 		wrapLoop( tick: ( time: number ) => void ): ( time: number ) => void {
 
 			return ( time: number ) => {
@@ -878,8 +866,6 @@ export function createFrameProfiler( Base: typeof THREE.InspectorBase, options: 
 
 		}
 
-		// ------------------------------------------------------------------ tool API
-
 		readonly api = {
 			/** Drops the frames measured so far (a warm-up's). */
 			reset: () => {
@@ -888,7 +874,6 @@ export function createFrameProfiler( Base: typeof THREE.InspectorBase, options: 
 				this.done.length = 0;
 
 			},
-			/** The frames finished since the last take, oldest first. */
 			take: (): FrameRecord[] => {
 
 				this.settle();
@@ -915,14 +900,15 @@ export function createFrameProfiler( Base: typeof THREE.InspectorBase, options: 
 
 export type FrameProfiler = ReturnType<typeof createFrameProfiler>;
 
-/** The renderer's passes by subsystem. `handles` are the renderer's parts, named as in
- * RenderStages.ts `RenderParts`, as the app hands them in (app/main.ts); an app labels its own
- * parts with `profiler.scope` beside this call. */
+/**
+ * `handles` are the renderer's parts, named as in RenderStages.ts `RenderParts`; an app labels its
+ * own parts with `profiler.scope` beside this call.
+ */
 export function labelPasses( profiler: FrameProfiler, handles: Record<string, unknown> ): void {
 
 	const h = handles as Record<string, Record<string, unknown>>;
-	// the frame graph labels its passes itself (`graphPass`), the bloom's levels with them
-	// FSR 3's kernels (aa=taa), each its own group: FSR3.<kernel> -> 'FSR 3 <kernel>'
+	// the frame graph labels its passes itself (`graphPass`), the bloom's levels with them; FSR 3's
+	// kernels (aa=taa) are each a group of their own
 	profiler.pattern( /^FSR3\./, ( name ) => `FSR 3 ${ name.slice( 5 ) }` );
 	profiler.pattern( /^FSR/, 'output & FSR' ); // three's FSR1 passes inside its chain (post=three-fsr)
 	// the sky's per-frame compute and its bakes

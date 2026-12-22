@@ -1,12 +1,11 @@
 // A running scene's diagnostics and debug handles for the tools and the console, on debug pages only.
 //
-// A running scene's diagnostics and debug handles (StartScene.ts), the app's contract with the
-// capture, probe and profiling tools (docs/bindings/writing-tools-and-checks.md, Build): the
-// diagnostics global (`__THREE_GAME_DIAGNOSTICS__` by default), wholly refreshed every 30 frames
-// and, every frame, in the fields the capture tools wait on (`settled`, `taa`, `preExposure`), and
-// the handles global (`__PONLAI__` by default): the scene's parts, the scene jump, the loop and its
-// step, the tunables, the radiance reader. Both exist only on debug pages (the dev server, `?debug`,
-// `?profile`). An app adds its own fields to both (`SceneHandlesContent`).
+// They are the app's contract with the capture, probe and profiling tools
+// (docs/bindings/writing-tools-and-checks.md, Build): the diagnostics global
+// (`__THREE_GAME_DIAGNOSTICS__` by default), wholly refreshed every 30 frames and, every frame, in
+// the fields the capture tools wait on (`settled`, `taa`, `preExposure`), and the handles global
+// (`__PONLAI__` by default). Both exist only on debug pages (the dev server, `?debug`, `?profile`).
+// An app adds its own fields to both (`SceneHandlesContent`).
 import * as THREE from 'three/webgpu';
 import type { RenderParts } from '../RenderStages.ts';
 import type { QualityProfile } from '../Quality.ts';
@@ -32,9 +31,7 @@ import { SCENE_JUMP_VERSION } from './SceneJump.ts';
 
 /** The names of the globals a debug page puts its handles and diagnostics on. */
 export interface SceneGlobals {
-	/** the scene's handles */
 	handles: string;
-	/** the diagnostics snapshot the tools wait on */
 	diagnostics: string;
 	/** the frame profiler's API (`?profile`) */
 	profile: string;
@@ -58,8 +55,8 @@ export interface SceneHandlesContent {
 	handles?( jump: SceneJump ): Record<string, unknown>;
 }
 
-// The dynamic scale's clock as a debug hook (`dynamicClock`): `suspend()` holds the controller's
-// clock where it is, `resume()` lets it run on from there (the time between is skipped).
+// The dynamic scale's clock as a debug hook: `suspend()` holds the controller's clock where it is,
+// `resume()` lets it run on from there.
 export function dynamicClock( d: DynamicResolution ): { suspend(): void; resume(): void; readonly suspended: boolean } {
 
 	let skipped = 0, since = NaN;
@@ -94,9 +91,7 @@ export function createSceneDiagnostics( render: RenderParts, shared: Shared, hos
 	const { DEBUG, qualityTier, renderer, submitBatch, resolution, sky, dayCycle, weather, wind, pipeline } = render;
 	let current: Record<string, unknown> | null = null;
 
-	// The frame graph's state for the diagnostics: whether it is compiled and sized, its variant, its
-	// passes (declared, culled, and run or skipped in the last frame), its graph-owned textures and
-	// their memory, and its dev counters.
+	// Passes `run` or skipped are the last frame's.
 	function graphDiagnostics(): Record<string, unknown> {
 
 		const g = pipeline.graph;
@@ -126,8 +121,7 @@ export function createSceneDiagnostics( render: RenderParts, shared: Shared, hos
 		const f = frame();
 		if ( ! now && f.frame % 30 !== 1 ) {
 
-			// the temporal resolve's state, the settled signal and the pre-exposure on every frame: the
-			// capture tools wait for them
+			// on every frame: the capture tools wait for them
 			if ( current && pipeline.resolver ) current.taa = pipeline.resolver.diagnostics();
 			if ( current ) Object.assign( current, { settled: pipeline.settled.value, settle: pipeline.settled.diagnostics(), preExposure: preExposure.diagnostics() }, content.everyFrame?.() );
 			return;
@@ -171,22 +165,18 @@ export function createSceneDiagnostics( render: RenderParts, shared: Shared, hos
 			windHeading: + wind.heading.toFixed( 2 ),
 			windTarget: weather.windTarget,
 			...content.diagnostics?.(),
-			// the scene's anti-aliasing, the pipelines created so far and the frame graph's state and
-			// dev counters, for the clip and first-use tools
+			// for the clip and first-use tools
 			aa: AA_MODE,
 			// where the mode came from: the URL's `aa`, the test mode or the quality tier's `aa` setting
 			aaSource: AA_SOURCE,
 			pipelines: pipelineCount?.total ?? 0,
 			graph: graphDiagnostics(),
-			// the temporal resolve: its mode, the rest (converged, frames, target), the jitter, the history's
-			// resets, the input and output sizes (post/fsr3/Fsr3Upscaler.ts, post/GroundTruth.ts)
+			// post/fsr3/Fsr3Upscaler.ts or post/GroundTruth.ts
 			taa: pipeline.resolver?.diagnostics() ?? null,
-			// whether the paused page will draw the same frame from now on, and why not (post/Settled.ts)
+			// post/Settled.ts
 			settled: pipeline.settled.value,
 			settle: pipeline.settled.diagnostics(),
-			// the pre-exposure's stops, the P the last reading asks for, whether it is pending, the
-			// exposure EV last read back, its changes and its readings, the view and its quiet frames
-			// (post/PreExposure.ts)
+			// post/PreExposure.ts
 			preExposure: preExposure.diagnostics(),
 			...content.everyFrame?.(),
 		};
@@ -196,14 +186,13 @@ export function createSceneDiagnostics( render: RenderParts, shared: Shared, hos
 
 }
 
-/** The scene's handles on the handles global (debug pages). */
 export function exposeSceneHandles( render: RenderParts, shared: Shared, host: SceneHost, globals: SceneGlobals, frame: SceneFrame, jump: SceneJump, pipelineCount: PipelineCount | null, content: SceneHandlesContent ): void {
 
 	const { DEBUG, quality, renderer, submitBatch, scene, camera, sky, dayCycle, weather, wind, qualityParts, sun, sunShadow, invalidateSunShadow, retuneSky, refreshEnvironment, applySun, setHour, setPreset, setWeather, setWind, fft, waveMaps, seaDetail, pipeline, shoreWaves, ambient, ambientRelight, refractedSun, stormSea, hazeKey, motionPasses } = render;
 	const { dynamicResolution, pacer, loop, step } = frame;
 	if ( ! DEBUG ) return;
-	// the render's resolution `applyQuality` last applied (the loaded one at first)
-	// (a copy: the frame's sizing writes the loaded rule as it applies one)
+	// the render's resolution `applyQuality` last applied, a copy: the frame's sizing writes the
+	// loaded rule as it applies one
 	const sizing = { dynamic: 'dynamic' in quality.render ? { ...quality.render.dynamic } : null };
 	host.publish( globals.handles, {
 		renderer, scene, camera, sky, sun, fft, shoreWaves, stormSea, waveMaps, seaDetail, water: render.water, pipeline, shared, refractedSun,
@@ -237,11 +226,10 @@ export function exposeSceneHandles( render: RenderParts, shared: Shared, host: S
 		establishScene: jump.establishScene, sceneJump: SCENE_JUMP_VERSION, sceneOptions: jump.sceneOptions, setTime: jump.setTime,
 		applySun, refreshEnvironment, setHour, setPreset, sunShadow, invalidateSunShadow,
 		clockTime: () => render.simTime, nominalScale: () => frame.sizing.nominalScale,
-		// the loop's hold, resume and step (SceneFrame.ts)
+		// SceneFrame.ts
 		loop: Object.assign( loop, { step } ), pipelines: pipelineCount, flags: debugFlags,
-		// the tunable parameters (debug/Tune.ts): set( { name: value } ), get, list, reset, query; a value
-		// the environment's bakes depend on rebakes them at once (`retuneSky`, sky/SkyRetune.ts), as the
-		// load bakes
+		// debug/Tune.ts; a value the environment's bakes depend on rebakes them at once
+		// (`retuneSky`, sky/SkyRetune.ts), as the load bakes
 		tune: tuneApi( () => {
 
 			if ( ! retuneSky() ) renderEvent( 'retune' );
@@ -267,7 +255,7 @@ export function exposeSceneHandles( render: RenderParts, shared: Shared, host: S
 			const q = { ...quality, ...overrides } as QualityProfile;
 			if ( 'dynamic' in q.render && sizing.dynamic ) {
 
-				// (against the last applied, so a call back to the loaded values applies them again)
+				// against the last applied, so a call back to the loaded values applies them again
 				const next = q.render.dynamic, now = sizing.dynamic;
 				if ( next.rows !== now.rows || next.upscale !== now.upscale || next.pinned !== now.pinned ) frame.sizing.setResolution( next );
 				sizing.dynamic = next;

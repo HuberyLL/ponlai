@@ -8,29 +8,17 @@ type V3 = THREE.Node<'vec3'>;
 
 // A debug view of the vegetation's wind: arrows over the meadow and the plants' colours.
 //
-// A debug view of the vegetation's wind (packages/render/weather/Wind.ts `windField`), the URL option
-// `windView` on debug pages (the dev server, `?debug`, `?profile`), read once as the modules load,
-// since it changes how the vegetation's materials are built: without it no shader or pipeline
-// differs. `windView=arrows` shows only the arrows, `windView=plants` only the plants' colours,
-// `windView` (any other value) both.
+// The URL option `windView` on debug pages (docs/reference/url-options.md says what it shows), read
+// once as the modules load, since it changes how the vegetation's materials are built.
 //
-// - Arrows: one flat arrow every 2 m over the meadow shown (inside the coast), lying just
-//   above the meadow's canopy, pointing where the local wind blows (`windField`'s direction, the
-//   wind's own), longer in a gust (`field.w`) and brighter with the plants' load there (`field.z`, Wind.ts `plantLoad`),
-//   unlit. Their vertex stage calls `windField( shared.wind, cell )` itself, so they move with
-//   the wind, and record their displacement as the vegetation does (`setWindDisplacement`,
-//   `previousSway`), so the temporal modes see their motion. Built by WindArrows.ts.
-// - Plants: every plant material that bends from its root (vegetation/Deform.ts `mainBend`: the
-//   yunpeng, the bamboo) draws, unlit, a colour for its plant's current sway s, its horizontal tip
-//   offset over its height (lean plus swing); the meadow's blades are not coloured (their sway's
-//   numbers: the probe's `grass`, Grass.ts `bladeWindOffset`). The hue is the angle of s from
-//   the mean wind (`shared.wind.direction`), on a cyclic map: downwind blue, upwind orange, s
-//   turned left of the wind (counter-clockwise seen from above) magenta, right of it green; the
-//   brightness is |s| / 0.15, saturating. Each material passes the sway `mainBend` computes
-//   through `showSway` (vegetation/Material.ts); the colour is taken in the vertex stage and
-//   passes as a varying. A right wind shows a stand in one hue, brightening and darkening as
-//   gusts cross it, the hue shifting only slowly at a gust's edge.
-// The numbers behind the view come from `__PONLAI__.windProbe` (packages/island/debug/WindProbe.ts).
+// - Arrows (WindArrows.ts): longer by `field.w`, brighter by `field.z`. Their vertex stage calls
+//   `windField( shared.wind, cell )` itself, so they move with the wind, and record their
+//   displacement as the vegetation does (`setWindDisplacement`, `previousSway`), so the temporal
+//   modes see their motion.
+// - Plants: each material that bends from its root passes the sway `mainBend` computes through
+//   `showSway` (vegetation/Material.ts); the colour is taken in the vertex stage and passes as a
+//   varying. A right wind shows a stand in one hue, brightening and darkening as gusts cross it,
+//   the hue shifting only slowly at a gust's edge.
 
 const params = settings;
 const debugPage = import.meta.env.DEV || params.has( 'debug' ) || params.has( 'profile' );
@@ -46,7 +34,7 @@ export const GAIN = 0.15;
 // |s| at full brightness
 const FULL = 0.15;
 
-/** The cyclic colour of a sway `s` against the mean wind `direction` (see the header). */
+/** The cyclic colour of a sway `s` against the mean wind `direction`. */
 export const swayColour = ( s: V2, direction: V2 ): V3 => {
 
 	const along = dot( s, direction ), across = dot( s, vec2( direction.y.negate(), direction.x ) );
