@@ -9,11 +9,8 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 
 // Plants drawn as instances of a few prototypes, at two levels of detail, culled on the GPU.
 //
-// Plants drawn as instances of a few prototypes, at two levels of detail, culled on the GPU: the
-// path any authored plant (a mesh of stem, branches and leaf cards, made once) takes. Today the
-// bamboo (things/bamboo/Draw.ts), the yunpeng (Yunpeng.ts), the plant bed's broadleaf trees, ferns and
-// bananas (packages/island/things/), and the sea floor's seagrass and Sargassum
-// (island/life/FloorLife.ts); the meadow keeps its own blades generated per view (Grass.ts).
+// Any authored plant (a mesh of stem, branches and leaf cards, made once) is drawn this way; the meadow
+// keeps its own blades generated per view (Grass.ts).
 //
 // - Prototypes: a kind builds a few meshes of one upright plant at the origin (the bamboo: four
 //   heights by two girths), each at a near level (the full mesh) and a far one (fewer sides, rings
@@ -81,14 +78,13 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 //   caster (`restCaster`: one level's every plant at rest, placed as the vertex stage places them,
 //   from arguments of its own).
 // - Cameras: the scene camera draws through the cull, and is the one perspective camera that may:
-//   another's draw would undo its cull (the sea's mirror leaves the plants out:
-//   ocean/SeaMirror.ts `drawsOpaque`). Any other (the sun's map, the rain's collision bake:
-//   orthographic) draws every plant at its near level, whole, from arguments
-//   of its own the CPU writes once (`whole`): the draws whose band starts at 0 take all their
-//   instances, the rest cast no shadow and leave the bake. So the shadows and the rain's map stay
-//   functions of the plants alone, not of the view (the stepped shadow redraws repeat a fresh
-//   load's). Every draw is indirect with an instance count of 1 on the mesh, so the mesh keeps one
-//   render object and program whatever the camera.
+//   another's draw would undo its cull (the sea's mirror leaves the plants out: ocean/SeaMirror.ts
+//   `drawsOpaque`). Any other (the sun's map, the rain's collision bake: orthographic) draws every
+//   plant at its near level, whole, from arguments of its own the CPU writes once (`whole`): the draws
+//   whose band starts at 0 take all their instances, the rest cast no shadow and leave the bake. So the
+//   shadows and the rain's map stay functions of the plants alone, not of the view (the stepped shadow
+//   redraws repeat a fresh load's). Every draw is indirect with an instance count of 1 on the mesh, so
+//   the mesh keeps one render object and program whatever the camera.
 // - Chosen plants (`list`): a caller may draw plants it chooses, at their near level, whole and as
 //   they stand in the wind (the highlight's copies, post/Highlight.ts). The kind keeps PLANT_LISTS
 //   lists after the camera's in the cull's visible list (VegetationCull.ts `writeList`), and a mesh
@@ -117,16 +113,16 @@ type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
 type V4 = THREE.Node<'vec4'>;
 
-/** One plant: an instance of a prototype. */
 export interface PlantInstance {
 	prototype: number;
-	/** its foot (m, world) */
+	/** (m, world) */
 	x: number; y: number; z: number;
 	/** its turn about the vertical (rad): the prototype's +x to the way it leans */
 	yaw: number;
-	/** its stem's height (m), the prototype's times `scale` */
+	/** the stem's (m), the prototype's times `scale` */
 	height: number;
-	/** the prototype's height scale, the tube's scale across (`girth`) and everything else's (`limb`) */
+	/** the prototype's height scale, the stem's tube's scale across it (`girth`) and everything else's
+	 * (`limb`) */
 	scale: number; girth: number; limb: number;
 	/** its lean (rad) and the bow at its top (m): `stemAxis` */
 	lean: number; bow: number;
@@ -136,7 +132,6 @@ export interface PlantInstance {
 	width: number;
 	/** how far its parts reach out from its stem's axis (m), for its bounding sphere */
 	reach: number;
-	/** four values of the kind's own */
 	look: readonly [ number, number, number, number ];
 }
 
@@ -153,9 +148,9 @@ export interface PlantDraw {
 	fade: - 1 | 0 | 1;
 }
 
-/** The draws of one part of a prototype: its near and far geometry over the switch (see the
- * header). With `split` (an opaque part) whole draws outside the band and fading ones inside it;
- * without, one draw a level, fading across the band. */
+/** One part of a prototype: its near and far geometry over the switch (see the header). With `split` (an
+ * opaque part) whole draws outside the band and fading ones inside it; without, one draw a level,
+ * fading across the band. */
 export function levelDraws( part: number, prototype: number, near: THREE.BufferGeometry, far: THREE.BufferGeometry, split: boolean ): PlantDraw[] {
 
 	const end = 1 + LEVEL_SWITCH.band;
@@ -192,29 +187,27 @@ export function plantPoint( plant: PlantInstance, x: number, y: number, z: numbe
 
 }
 
-/** The per-vertex nodes a plant material builds on (`PlantInstances.vertex`): every node of the
- * vertex stage unless named a varying. */
+/** (`PlantInstances.vertex`) Every node is of the vertex stage unless named a varying. */
 export interface PlantVertex {
 	/** a prototype point placed at rest in the world: by the vertex's own `plantPart` */
 	place( point: V3 ): V3;
 	/** a prototype direction turned with the plant */
 	turn( direction: V3 ): V3;
-	/** a prototype vertex's normal for the plant: on the stem's tube, sheared with the axis's lean
-	 * and bow at the vertex's share of the height (`plantNormal`), then turned */
+	/** a prototype vertex's normal for the plant (`plantNormal`), turned with it */
 	normal( normal: V3 ): V3;
-	/** the plant's foot, in the vertex stage and as a varying */
+	/** in the vertex stage and as a varying */
 	foot: V3; footVarying: V3;
 	/** its wind's load (Deform.ts mainBend's lambda_0) */
 	load: F;
-	/** the kind's own values, in the vertex stage and as a varying */
+	/** the kind's own values */
 	look: V4; lookVarying: V4;
-	/** the plant's scale (`PlantInstance.scale`) */
+	/** `PlantInstance.scale` */
 	scale: F;
 }
 
-/** A prototype's vertex placed for a plant material's vertex stage (`placeVertex`). */
+/** made by `placeVertex` */
 export interface PlacedVertex {
-	/** its rest position (world) */
+	/** at rest (world) */
 	position: V3;
 	/** its normal, turned with the plant */
 	normal: V3;
@@ -231,8 +224,7 @@ export interface PlacedVertex {
 	before(): void;
 }
 
-/** The vertex of a prototype mesh, its `leafSway` (x the prototype's eta^2) and the plant's wind
- * load, placed by `v`. */
+/** The mesh's `leafSway` holds the prototype's eta^2 in x. */
 export function placeVertex( v: PlantVertex ): PlacedVertex {
 
 	const sway = attribute<'vec4'>( 'leafSway', 'vec4' );
@@ -308,12 +300,12 @@ const plantNormal = /*@__PURE__*/ Fn( ( [ n, s, tube, form, bend ]: [ V3, F, F, 
 // a slot's record: the plant's place in the kind's list, and the draw
 type PlantRecord = { plant: number; draw: PlantDraw };
 
-/** A hidden plant (see the header): its scales and height, a power of two whose quotients the
- * vertex stage takes stay finite and whose products round away on its foot, and how far under its
- * foot its one point lies (m), past every orthographic camera's depth range. */
+/** A hidden plant (see the header): its scales and height are a power of two whose quotients the vertex
+ * stage takes stay finite and whose products round away on its foot; `depth` is how far under its foot
+ * its one point lies (m), past every orthographic camera's depth range. */
 export const HIDDEN = { scale: 2 ** - 100, depth: 1e4 } as const;
 
-/** `plant` at `size` of itself (0 < size <= 1; see the header): itself at 1. */
+/** 0 < size <= 1 (see the header); itself at 1. */
 export function sizedPlant( plant: PlantInstance, size: number ): PlantInstance {
 
 	if ( size === 1 ) return plant;
@@ -325,7 +317,7 @@ export function sizedPlant( plant: PlantInstance, size: number ): PlantInstance 
  * whatever their order. */
 const thinRank = ( plant: PlantInstance ) => hash3i( Math.round( plant.x * 100 ), Math.round( plant.z * 100 ), 7741 );
 
-/** The lists of chosen plants a kind keeps (`PlantInstances.list`): one a slot of the highlight. */
+/** the lists of chosen plants a kind keeps (`list`): one a slot of the highlight */
 export const PLANT_LISTS = 2;
 
 // The kinds a render lists (`holds`), culled together in one compute pass at the render's first
@@ -370,7 +362,6 @@ const PAYLOAD = [ 'place', 'form', 'bend', 'look', 'level' ];
 // a queue write a buffer: a world's amounts set at once would make thousands)
 const SPAN_RUNS = 256;
 
-// a size as a plant takes it: 0 to 1
 function checkedSize( size: number ): number {
 
 	if ( ! ( size >= 0 && size <= 1 ) ) throw new RangeError( `PlantInstances: a size of ${ size } (0 to 1)` );
@@ -384,21 +375,21 @@ function badSizes( given: number, plants: number ): never {
 
 }
 
-/** A kind's plants (see the header): its draws' meshes under `roots` (one root a part), drawn from
- * one cull. `material` makes each draw's material once the instances' nodes exist (`vertex`). */
+/** A kind's plants (see the header): its draws' meshes under `roots` (one root a part). `material` makes
+ * each draw's material once the instances' nodes exist (`vertex`). */
 export class PlantInstances {
 
 	readonly roots: THREE.Group[];
 	readonly meshes: THREE.Mesh[] = [];
 	readonly cull: VegetationCull<PlantRecord>;
 	private readonly draws: PlantDraw[];
-	/** the plants, in the order given */
+	/** in the order given */
 	readonly plants: readonly PlantInstance[];
 	private nodes: PlantVertex | null = null;
-	// whether the kind thins, and from what share of the switch's start (see the header)
+	// from what share of the switch's start the kind thins (see the header)
 	private readonly thin: boolean;
 	private readonly thinFrom: number;
-	// the share of the plants kept (see the header), and whether the plants carry their rank
+	// the share of the plants kept (see the header)
 	private readonly share: THREE.UniformNode<'float', number> | null;
 	private readonly ranked: boolean;
 	// each plant's size (see the header), and its place among its prototype's plants: its slot in
@@ -424,7 +415,6 @@ export class PlantInstances {
 		this.ranked = thin || share !== null;
 		this.sizes = new Float64Array( options.plants.length ).fill( 1 );
 		if ( options.sizes ) options.sizes.length === this.sizes.length ? this.sizes.set( Array.from( options.sizes, checkedSize ) ) : badSizes( options.sizes.length, this.sizes.length );
-		// each plant's place among its prototype's plants: its slot in each of its prototype's draws
 		const seen = new Map<number, number>();
 		this.placeOf = Int32Array.from( options.plants, ( p ) => {
 
@@ -509,7 +499,7 @@ export class PlantInstances {
 
 	}
 
-	/** The nodes every material of the kind places its vertices by (built once, shared). */
+	/** Built once, shared by every material of the kind. */
 	vertex(): PlantVertex {
 
 		if ( this.nodes ) return this.nodes;
@@ -583,14 +573,14 @@ export class PlantInstances {
 
 	}
 
-	/** Plant `i`'s size (see the header): 1 as given, 0 hidden. */
+	/** 1 as given, 0 hidden (see the header) */
 	size( i: number ): number {
 
 		return this.sizes[ i ];
 
 	}
 
-	/** Plant `i` as it stands, at its size; null where it is hidden. */
+	/** At its size; null where it is hidden. */
 	standing( i: number ): PlantInstance | null {
 
 		const size = this.sizes[ i ];
@@ -598,11 +588,9 @@ export class PlantInstances {
 
 	}
 
-	/** Sets the sizes of the plants listed, each [ its place in the kind's list, its size from 0
-	 * (hidden) to 1 (as given) ], on a running page too (see the header): writes the slots of each
-	 * plant whose size changed and uploads them, and culls again. True when any size
-	 * changed: the caller then redraws what the plants cast into (the sun's map, the haze's shadow
-	 * history). */
+	/** `sizes` lists [ a plant's place in the kind's list, its size from 0 (hidden) to 1 (as given) ], on a
+	 * running page too (see the header). True when any size changed: the caller then redraws what the
+	 * plants cast into (the sun's map, the haze's shadow history). */
 	resize( sizes: Iterable<readonly [ number, number ]> ): boolean {
 
 		const changed: number[] = [];
@@ -616,7 +604,6 @@ export class PlantInstances {
 
 		}
 		if ( changed.length === 0 ) return false;
-		// each changed plant's slot in each draw of its prototype, written as a load writes it
 		const arrays: Record<string, Float32Array> = {};
 		for ( const name of PAYLOAD ) arrays[ name ] = this.cull.buffer( name ).array as Float32Array;
 		const spheres = this.cull.buffer( 'spheres' ).array as Float32Array;
@@ -662,10 +649,10 @@ export class PlantInstances {
 
 	}
 
-	/** Sets list `list` (0 to PLANT_LISTS - 1; see the header) to the plants at these places of the
-	 * kind's list, and returns what draws them: for each near draw that holds any, its geometry with
-	 * their count as its instances, its material and the draw, which a mesh takes as its
-	 * `plantDraw`, with `plantList` the list. A plant sized or hidden later follows. */
+	/** Sets list `list` (0 to PLANT_LISTS - 1; see the header) to the plants at these places of the kind's
+	 * list, and returns what draws them: for each near draw that holds any, its geometry with their count
+	 * as its instances, its material and the draw, which a mesh takes as its `plantDraw`, with `plantList`
+	 * the list. A plant sized or hidden later follows. */
 	list( list: number, which: readonly number[] ): { geometry: THREE.BufferGeometry; material: THREE.Material; draw: number }[] {
 
 		const byPrototype = new Map<number, number[]>();
@@ -701,11 +688,11 @@ export class PlantInstances {
 
 	private readonly listed = new Map<number, THREE.InstancedBufferGeometry>();
 
-	/** The plants of `level` at rest, for a map of the kind's own (see the header): a geometry that
-	 * draws every one of them from arguments of its own, the world position of its vertex at rest
-	 * (the plants past the share kept, `share`, collapsed). The level's one draw
-	 * that runs on without end. `shape`: what the kind's material does to a prototype point by the
-	 * plant's `look` before placing it, done here too so a plant's shadow falls where it stands. */
+	/** The plants of `level` at rest, for a map of the kind's own (see the header): a geometry that draws
+	 * every one of them (from the level's one draw whose band has no end), with arguments of its own, and
+	 * the world position of its vertex at rest (the plants past the share kept, `share`, collapsed).
+	 * `shape`: what the kind's material does to a prototype point by the plant's `look` before placing it,
+	 * done here too so a plant's shadow falls where it stands. */
 	restCaster( level: 0 | 1, shape?: ( point: V3, look: V4 ) => V3 ): { geometry: THREE.BufferGeometry; position: V3 } {
 
 		const k = this.draws.findIndex( ( d ) => d.level === level && d.band[ 1 ] === Infinity );
@@ -746,7 +733,7 @@ export class PlantInstances {
 
 	}
 
-	// each draw's records: every plant of its prototype, in the plants' order
+	// every plant of a draw's prototype, in the plants' order
 	private batches( plants: PlantInstance[] ): CullBatchInput<PlantRecord>[] {
 
 		return this.draws.map( ( draw ) => ( {
@@ -848,7 +835,7 @@ export class PlantInstances {
 
 	}
 
-	// the plants' box: the bounds of every plant's sphere (the cull's, `sphere` above)
+	// the bounds of every plant's sphere (`writeSphere`)
 	private box( plants: PlantInstance[] ): THREE.Box3 {
 
 		const box = new THREE.Box3(), sphere = new THREE.Sphere();
@@ -872,7 +859,6 @@ export class PlantInstances {
 
 	}
 
-	// the draws' counts and boxes from the pool
 	private follow( box: THREE.Box3 ): void {
 
 		const args = this.whole.array as Uint32Array;
@@ -892,8 +878,8 @@ export class PlantInstances {
 
 }
 
-/** A copy of a plant draw (a depth copy, a bake proxy) over its mesh's geometry draws as the mesh
- * does: call it from the copy's `onBeforeRender`, which runs the mesh's first. */
+/** Call it from the `onBeforeRender` of a copy of a plant draw (a depth copy, a bake proxy) over its
+ * mesh's geometry: it runs the mesh's first, so the copy draws as the mesh does. */
 export function followPlantDraw( copy: THREE.Object3D, mesh: THREE.Object3D ): void {
 
 	if ( mesh.userData.plantDraw !== undefined ) copy.userData.plantDraw = mesh.userData.plantDraw;
