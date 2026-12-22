@@ -11,31 +11,21 @@ import { PlacementPreview } from './view/PlacementPreview.ts';
 
 // Placing a building in the scene: arming, the preview ring, the hint and the click.
 //
-// Placing a building in the scene: the build bar arms it with a kind the simulation knows (its
-// roster row's `kind`: the chest) and disarms it when the choice is cleared or the bar closes.
-// While armed, a ring on the turf under the pointer shows where it would stand (PlacementPreview:
-// green where it can go, red where the simulation would refuse it), the bar says how or why not
-// (`hint`), and a click on the island places it through Game.placeBlueprint. A refused click leaves
-// it armed; a placed building disarms it and tells the bar (`onPlaced`). The placement of every
-// other building, and the scene's own look of it, wait (docs/design/ui.md, Scope now).
-//
-// Rules: a press that moves CLICK_SLOP or more is the camera's drag, not a click, as for the debug
-// panel's send-to-click; the preview reads the same refusal the simulation applies
-// (buildings.ts blueprintRefusal), so green always means the click will place it. A change of the
-// ring (moved, recoloured, shown or hidden) is a scene event ('game input'): on a paused page the
-// temporal anti-aliasing shows a converged image until told the scene changed.
+// The build bar arms it with a kind of building the simulation knows. A refused click leaves it
+// armed; a placed building disarms it. The preview reads the same refusal the simulation applies
+// (buildings.ts `blueprintRefusal`), so green always means the click will place it. A change of the
+// ring is a scene event ('game input'): on a paused page the temporal anti-aliasing shows a
+// converged image until told the scene changed.
 
 export class BlueprintPlacement implements PlacementHandle {
 
 	private readonly game: Game;
 	private readonly context: UiContext;
 	private readonly preview = new PlacementPreview();
-	/** the kind armed, or null */
 	armed: string | null = null;
 	/** while placing: the simulation's refusal of the spot, or null where it would place (the bar
 	 * puts either in words: ui/data/words.ts, the catalogue's `build.place`) */
 	hint: { refusal: string | null } | null = null;
-	/** a building was placed */
 	onPlaced: () => void = () => {};
 	private down = false;
 	private downX = 0;
@@ -55,21 +45,20 @@ export class BlueprintPlacement implements PlacementHandle {
 
 	}
 
-	/** What it draws, for the game to compile at start (GameView "First draws"). */
+	/** For the game to compile at start (GameView "First draws"). */
 	get samples(): THREE.Object3D[] {
 
 		return [ this.preview.mesh ];
 
 	}
 
-	/** A new simulation was installed (start, load): nothing armed. */
 	reset(): void {
 
 		this.arm( null );
 
 	}
 
-	/** Per frame: the preview follows the pointer (the camera may move under it). */
+	/** Per frame: the camera may move under the pointer. */
 	update(): void {
 
 		if ( this.armed ) this.showPreview();
@@ -91,7 +80,6 @@ export class BlueprintPlacement implements PlacementHandle {
 
 	}
 
-	/** The ground under the pointer, or null. */
 	private target(): Vec2 | null {
 
 		if ( ! this.pointer ) return null;

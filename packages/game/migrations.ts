@@ -1,29 +1,21 @@
 // The save's upgrade chain: for each format number n, the step that makes a save of n one of n + 1.
 //
-// The save's upgrade chain: a table from a format number n to the step that makes a parsed save of
-// format n one of format n + 1 (save.ts SAVE_FORMAT). Reading a save of an older format runs every
-// step from its number up to the current one, in order (`migrate`, which save.ts `inspectSave`
-// runs before it checks the save's shape); the rest of the game only ever sees the current format.
-// A save whose chain lacks a step, or whose step throws, cannot be read.
+// The rest of the game only ever sees the current format (save.ts SAVE_FORMAT).
 //
 // A step reads nothing but the save: no clock, no random number, no registry, no world. The
-// registry changes from build to build, and the step from n to n + 1 must do the same thing in
-// every build after it, so every id it names is a literal in it. That is also why this file sits
-// beside save.ts and not in sim/: a step names content's old and new ids, which the simulation's
-// core never does. A step may change the object it is given and return it. The chain stamps each
-// step's result with its number; a step does not write `format`. Content the game removes goes in
-// a step too: the step decides where what was there goes, and may say so in the record (its
-// entries are in the same save).
+// registry changes from build to build, and a step must do the same thing in every build after it,
+// so every id it names is a literal in it. That is also why this file sits beside save.ts and not
+// in sim/, whose core never names content's ids. A step may change the object it is given and
+// return it; the chain stamps the result's `format`. Content the game removes goes in a step too:
+// the step decides where what was there goes, and may say so in the record.
 //
-// Rules: until the game's first public version a change of the save's shape may raise SAVE_FORMAT
-// with no step, and older saves are then not read. From that version on, every raise comes with its
-// step, and a sample save of each public version (tools/game/saves/) proves the chain reaches
-// today's format: tools/game/verify-save.mjs fails on a sample the chain cannot carry.
+// Until the game's first public version a change of the save's shape may raise SAVE_FORMAT with no
+// step, and older saves are then not read. From that version on, every raise comes with its step,
+// and a sample save of each public version (tools/game/saves/) proves the chain reaches today's
+// format (tools/game/verify-save.mjs).
 
-/** A parsed save of format n made one of format n + 1. It reads nothing but the save. */
 export type Migration = ( save: Record<string, unknown> ) => Record<string, unknown>;
 
-/** format n to its step to n + 1 */
 export type Migrations = Readonly<Record<number, Migration>>;
 
 // what the player and the islanders are called in a game from before names were saved (34 to 35)
@@ -41,7 +33,6 @@ const FIRST_WORK: Readonly<Record<string, { heavy: number; fine: number }>> = {
 	bed: { heavy: 3600, fine: 7200 }, campfire: { heavy: 720, fine: 180 }, chest: { heavy: 1800, fine: 1800 },
 };
 
-/** The game's chain. */
 export const MIGRATIONS: Migrations = {
 	// 28 to 29: the weather became the rules' (sim/weather.ts), saved under `systems.weather`. A game
 	// from before it takes the weather a new game starts with, from its tick: a fair sky at rest
@@ -62,17 +53,16 @@ export const MIGRATIONS: Migrations = {
 		return save;
 
 	},
-	// 29 to 30: the save keeps its island (`world.island`, island/world/IslandRecord.ts). A step
-	// cannot make it (it reads no world): a save from before it holds none, and is read where its
-	// `land` is the generator's version, its island then filled as the game loads (save.ts).
+	// 29 to 30: the save keeps its island (`world.island`). A step cannot make it (it reads no
+	// world): a save from before it holds none, and its island is filled as the game loads
+	// (save.ts).
 	29: ( save ) => save,
-	// 30 to 31: the land's resources are taken from and the player marks them (sim/resources.ts,
-	// sim/marks.ts): the systems `resources` (nothing taken yet: every resource whole) and `marks`
-	// (none). Building takes materials from this format on, a chest 20 branches brought to its site
-	// (its items) before work on it begins. A chest a save holds already begun (work done, under the
-	// chest's 3600 s) keeps going as it was: its site holds its 20 branches, which become part of it
-	// as it is finished, so nothing is made that stays. One only placed (no work yet) needs its
-	// branches brought, as a new one does; one built is built, its store as it was.
+	// 30 to 31: the land's resources are taken from and the player marks them. Building takes
+	// materials from this format on, a chest 20 branches brought to its site (its items) before
+	// work on it begins. A chest a save holds already begun (work done, under the chest's 3600 s)
+	// keeps going as it was: its site holds its 20 branches, which become part of it as it is
+	// finished, so nothing is made that stays. One only placed needs its branches brought, as a new
+	// one does.
 	30: ( save ) => {
 
 		const systems = save.systems as Record<string, unknown> | undefined;
@@ -88,15 +78,13 @@ export const MIGRATIONS: Migrations = {
 		return save;
 
 	},
-	// 31 to 32: a felled tree grows back through sizes (sim/resources.ts), its amount keeping its
-	// `size` while it grows. Nothing to carry: no tree could be felled in a save of 31, so none of its
-	// amounts grows.
+	// 31 to 32: a felled tree grows back through sizes (sim/resources.ts). Nothing to carry: no
+	// tree could be felled in a save of 31.
 	31: ( save ) => save,
-	// 32 to 33: fishing, the axe and making things by hand are gone, and a building may hold a supply
-	// (sim/supply.ts; none did before, so no building gains one). The fish and axes there were are
-	// taken away wherever they lay (bags, stores, sites, piles, what was handed over and not yet
-	// noticed); a pile left empty goes. An islander fishing, making something or walking to the
-	// shore stops and stands, and the record's entries naming a fish or an axe go.
+	// 32 to 33: fishing, the axe and making things by hand are gone, and a building may hold a
+	// supply (none did before, so no building gains one). The fish and axes there were are taken
+	// away wherever they lay; a pile left empty goes. An islander fishing, making something or
+	// walking to the shore stops and stands.
 	32: ( save ) => {
 
 		const gone = [ 'fish', 'axe' ], drop = ( items: unknown ) => {
@@ -127,8 +115,8 @@ export const MIGRATIONS: Migrations = {
 	// 33 to 34: what an islander notices is one list of recent events (sim/senses.ts `recent`): the
 	// words it heard and what it was handed since its last thought (`noticed`) become the events
 	// they were, a thing handed over an event for each kind of item. The language the islanders
-	// think in is the game's (`systems.language`): Chinese, the language their names are in. The other
-	// new keys of a body start as a new one's.
+	// think in is the game's: Chinese, the language their names are in. The other new keys of a
+	// body start as a new one's.
 	33: ( save ) => {
 
 		const systems = save.systems as { language?: unknown } | undefined;
@@ -146,9 +134,9 @@ export const MIGRATIONS: Migrations = {
 		return save;
 
 	},
-	// 34 to 35: what the islanders call the player and themselves is the game's (`systems.names`), and
-	// no name is given twice: of those alike, the dead's and the living's together, the first keeps it
-	// and the next get a number.
+	// 34 to 35: what the islanders call the player and themselves is the game's, and no name is
+	// given twice: of those alike, the dead's and the living's together, the first keeps it and the
+	// next get a number.
 	34: ( save ) => {
 
 		const systems = save.systems as { names?: unknown } | undefined;
@@ -166,9 +154,9 @@ export const MIGRATIONS: Migrations = {
 		return save;
 
 	},
-	// 35 to 36: a plan is the things it sets out to do, in order, with how far each has come
-	// (sim/types.ts Task): what it put first becomes those, and what it set aside goes, since what a
-	// plan does not name is not done.
+	// 35 to 36: a plan is the things it sets out to do, in order, with how far each has come: what
+	// it put first becomes those, and what it set aside goes, since what a plan does not name is
+	// not done.
 	35: ( save ) => {
 
 		for ( const thing of ( Array.isArray( save.things ) ? save.things : [] ) as { kind?: unknown; state?: { mind?: { plan?: { text?: unknown; first?: unknown } } } | null }[] ) {
@@ -182,9 +170,9 @@ export const MIGRATIONS: Migrations = {
 		return save;
 
 	},
-	// 36 to 37: a thing of a plan that went until so many were in its place keeps so many there, for
-	// good (sim/types.ts Task `keep`): it is never over, so one that was is back in the plan, and it is
-	// counted in its place alone, any number of pieces or times it had beside dropped.
+	// 36 to 37: a thing of a plan that went until so many were in its place keeps so many there,
+	// for good (`keep`): it is never over, so one that was is back in the plan, and it is counted
+	// in its place alone, any number of pieces or times it had beside dropped.
 	36: ( save ) => {
 
 		for ( const thing of ( Array.isArray( save.things ) ? save.things : [] ) as { kind?: unknown; state?: { mind?: { plan?: { tasks?: unknown } } } | null }[] ) {
@@ -203,15 +191,13 @@ export const MIGRATIONS: Migrations = {
 		return save;
 
 	},
-	// 37 to 38: an islander's body picks each step from what a content offers (sim/activities.ts), and
-	// its mind writes what it means to do (`intent`) and keeps the rows of its action pool it has
-	// disabled (`disabled`), in place of a plan. The plan goes; what the mind means to do starts
-	// blank, nothing disabled. What it was doing goes on only where it is one of the body's actions
-	// (an id below), with what it carried as the start of it; else it stops and the body is asked
-	// again. What it could not do is no longer kept: nothing is left out for having failed. The
-	// reasons its mind was to be asked are the player's words and its own wish to think, with no
-	// failure of it counted yet (Sim.ts asks a failing mind again later each time); and what it
-	// said is what it meant to say, as it kept it then.
+	// 37 to 38: an islander's body picks each step from what a content offers (sim/activities.ts),
+	// and its mind writes what it means to do (`intent`) and keeps the rows of its action pool it
+	// has disabled, in place of a plan. What it was doing goes on only where it is one of the
+	// body's actions (an id below), with what it carried as the start of it; else it stops and the
+	// body is asked again. What it could not do is no longer kept: nothing is left out for having
+	// failed. The reasons its mind was to be asked are the player's words and its own wish to
+	// think; and what it said is what it meant to say, as it kept it then.
 	37: ( save ) => {
 
 		const actions = [ 'approach', 'harvest', 'fuel', 'deposit', 'withdraw', 'lift', 'deliver', 'construct', 'repose', 'doze', 'trail', 'hand', 'consume', 'unload' ];
@@ -269,11 +255,10 @@ export const MIGRATIONS: Migrations = {
 		return save;
 
 	},
-	// 38 to 39: words are written in chats, not said aloud (sim/chat.ts). The chat of everyone starts
-	// empty, named after the island (蓬莱, the name a new game gives it), and every islander has read
-	// all of it (a load fills that in: sim/body.ts); what was said before stays in what each remembers no longer: the lines heard and
-	// meant leave their recent events, and the lines still to be said go. The minds waiting to be
-	// asked wait in the order of the roll.
+	// 38 to 39: words are written in chats, not said aloud. The chat of everyone starts empty,
+	// named after the island, and every islander has read all of it. The lines heard and meant
+	// leave what each remembers, and the lines still to be said go. The minds waiting to be asked
+	// wait in the order of the roll.
 	38: ( save ) => {
 
 		const systems = save.systems as Record<string, unknown> | undefined;
@@ -304,7 +289,7 @@ export const MIGRATIONS: Migrations = {
 		return save;
 
 	},
-	// 39 to 40: an islander's mind keeps a diary and notes (sim/mind.ts), and starts with neither.
+	// 39 to 40: an islander's mind keeps a diary and notes, and starts with neither.
 	39: ( save ) => {
 
 		for ( const thing of ( Array.isArray( save.things ) ? save.things : [] ) as { kind?: unknown; state?: Record<string, unknown> | null }[] ) {
@@ -318,13 +303,12 @@ export const MIGRATIONS: Migrations = {
 		return save;
 
 	},
-	// 40 to 41: words are said out loud and heard by those near, not written in chats (sim/chat.ts).
-	// The chats and how far each islander read them go; the lines said are counted on from the
-	// messages written; the player's words not yet delivered are kept, to the islanders they were
-	// for (in the player's own chat with one, to that one; in the chat of everyone, to those it
-	// named, else everyone), without what they carried. Of what an islander remembers, a message of
-	// its chat with the player becomes words said between the two (the islander heard the player's,
-	// and the player its own), and a reaction there goes.
+	// 40 to 41: words are said out loud and heard by those near, not written in chats
+	// (sim/chat.ts). The lines said are counted on from the messages written; the player's words
+	// not yet delivered are kept, to the islanders they were for (in the player's own chat with
+	// one, to that one; in the chat of everyone, to those it named, else everyone), without what
+	// they carried. Of what an islander remembers, a message of its chat with the player becomes
+	// words said between the two, and a reaction there goes.
 	40: ( save ) => {
 
 		const systems = save.systems as Record<string, unknown> | undefined;
@@ -357,13 +341,13 @@ export const MIGRATIONS: Migrations = {
 		return save;
 
 	},
-	// 41 to 42: a mind keeps how the islander sees itself, sentence by sentence, its dream and today's
-	// plan (sim/mind.ts), not three documents, an intent and a pool of actions some of which are off.
-	// What it wrote of who it is and where it comes from is how it sees itself, a line a sentence;
-	// where it is going is its dream; its intent is the plan. A diary and notes with
-	// something in them stay as they were written, unread. What it remembers of the tools that are gone goes, from its memory and
-	// from the record; a thought says how much of what it remembers came while it thought, which an
-	// older save does not know: nothing.
+	// 41 to 42: a mind keeps how the islander sees itself, sentence by sentence, its dream and
+	// today's plan (sim/mind.ts), not three documents, an intent and a pool of actions some of
+	// which are off. What it wrote of who it is and where it comes from is how it sees itself;
+	// where it is going is its dream; its intent is the plan. A diary and notes with something in
+	// them stay as they were written, unread. What it remembers of the tools that are gone goes; a
+	// thought says how much of what it remembers came while it thought, which an older save does
+	// not know: nothing.
 	41: ( save ) => {
 
 		const gone = ( kind: unknown ) => [ 'reacted', 'pooled', 'misnamed', 'jotted', 'merged', 'noted', 'unnoted', 'wrote' ].includes( kind as string );
@@ -386,7 +370,7 @@ export const MIGRATIONS: Migrations = {
 			state.recent = ( state.recent as ( { event?: Record<string, unknown> } | null )[] ).filter( ( r ) => {
 
 				const e = r?.event;
-				// (words to everyone with nobody near: now they are said, to the player)
+				// words to everyone with nobody near: now they are said, to the player
 				if ( e?.kind === 'unsaid' && ( ! Array.isArray( e.to ) || e.to.length === 0 ) ) return false;
 				return ! gone( e?.kind ) && ! ( e?.kind === 'overran' && ( e.memory !== undefined || e.document !== undefined ) );
 
@@ -403,10 +387,10 @@ export const MIGRATIONS: Migrations = {
 		return save;
 
 	},
-	// 42 to 43: what an islander remembers is one thing, what happened, whose oldest days it retells in
-	// one text (sim/mind.ts `earlier`). A diary and notes on the others that still have something in
-	// them, unread since the last step, become that text: what the diary had summed up, its entries,
-	// then what it noted of each, by name; from the first day there is something of to the last.
+	// 42 to 43: what an islander remembers is one thing, what happened, whose oldest days it
+	// retells in one text (sim/mind.ts `earlier`). A diary and notes that still have something in
+	// them become that text: what the diary had summed up, its entries, then what it noted of each,
+	// by name; from the first day there is something of to the last.
 	42: ( save ) => {
 
 		const systems = save.systems as { clock?: { startHour?: unknown }; names?: { player?: unknown }; language?: { tag?: unknown }; life?: { dead?: unknown } }, words = ( text: unknown ) => typeof text === 'string' ? text.trim() : '';
@@ -422,7 +406,7 @@ export const MIGRATIONS: Migrations = {
 			const { diary, notes } = mind as { diary?: { earlier?: unknown; merged?: unknown; entries?: ( { tick?: unknown; text?: unknown } | null )[] } | null; notes?: Record<string, { text?: unknown; tick?: unknown } | null> | null };
 			const entries = ( Array.isArray( diary?.entries ) ? diary.entries : [] ).filter( ( e ) => words( e?.text ) ), noted = Object.entries( notes ?? {} ).filter( ( [ who, note ] ) => names.has( who ) && words( note?.text ) );
 			const told = [ words( diary?.earlier ), ...entries.map( ( e ) => words( e!.text ) ), ...noted.map( ( [ who, note ] ) => `${ names.get( who ) }${ chinese ? NOTED.zh : NOTED.other }${ words( note!.text ) }` ) ].filter( Boolean );
-			// (the days a diary had summed up go to the one it was last summed up on)
+			// the days a diary had summed up go to the one it was last summed up on
 			const summed = words( diary?.earlier ) ? [ day( diary!.merged ) ] : [], days = [ ...summed, ...entries.map( ( e ) => day( e!.tick ) ), ...noted.map( ( [ , note ] ) => day( note!.tick ) ) ];
 			mind.earlier = told.length > 0 ? { text: told.map( ( piece ) => /[\p{Po}\p{Pf}"]$/u.test( piece ) ? piece : piece + ( chinese ? STOP.zh : STOP.other ) ).join( chinese ? '' : ' ' ), from: summed.length > 0 ? 1 : Math.min( ...days ), to: Math.max( 1, ...days ) } : null;
 			delete mind.diary;
@@ -432,16 +416,16 @@ export const MIGRATIONS: Migrations = {
 		return save;
 
 	},
-	// 43 to 44: a building's work is in two parts, heavy and fine (sim/buildings.ts), whose sum is
-	// what it was. The work done on one is shared between them as its kind's work is, so one half
-	// built is half built in both, and one built is built.
+	// 43 to 44: a building's work is in two parts, heavy and fine, whose sum is what it was. The
+	// work done on one is shared between them as its kind's work is, so one half built is half
+	// built in both, and one built is built.
 	43: ( save ) => {
 
 		for ( const thing of ( Array.isArray( save.things ) ? save.things : [] ) as { kind?: unknown; state?: { worked?: unknown } | null }[] ) {
 
 			const work = FIRST_WORK[ thing?.kind as string ], worked = thing?.state?.worked;
 			if ( ! work || ! thing.state ) continue;
-			// (what is no number, in a damaged save, is no work done)
+			// what is no number, in a damaged save, is no work done
 			const share = typeof worked === 'number' ? worked / ( work.heavy + work.fine ) : 0;
 			thing.state.worked = { heavy: share * work.heavy, fine: share * work.fine };
 
@@ -449,23 +433,22 @@ export const MIGRATIONS: Migrations = {
 		return save;
 
 	},
-	// 44 to 45: an islander knows another's name once they have heard it from them (sim/senses.ts
-	// `knownNames`). In a game from before it everyone knew everyone's, the dead's too, and still
-	// does. The dead keep their look, which was their number in the order they came, from 0.
+	// 44 to 45: an islander knows another's name once they have heard it from them. In a game from
+	// before it everyone knew everyone's, the dead's too, and still does. The dead keep their look,
+	// which was their number in the order they came, from 0.
 	44: ( save ) => {
 
 		const dead = ( save.systems as { life?: { dead?: unknown } } | undefined )?.life?.dead, gone = ( Array.isArray( dead ) ? dead : [] ) as Record<string, unknown>[];
 		const people = ( Array.isArray( save.things ) ? save.things as { id?: unknown; kind?: unknown; state?: Record<string, unknown> | null }[] : [] ).filter( ( t ) => t?.kind === 'person' );
-		// (0 for one without an id, in a damaged save)
+		// 0 for one without an id, in a damaged save
 		for ( const one of gone ) if ( one ) one.look = Math.max( 0, ( Number( String( one.id ).slice( 1 ) ) || 1 ) - 1 );
 		const all = [ ...people, ...gone ].map( ( one ) => one?.id ).filter( ( id ) => typeof id === 'string' );
 		for ( const { id, state } of people ) if ( state ) state.knownNames = all.filter( ( other ) => other !== id );
 		return save;
 
 	},
-	// 45 to 46: an islander knows of the island what it has seen (sim/known.ts `known`). In a game from
-	// before it everyone knew all of it, and still does: all the ground, and every building and pile
-	// there is.
+	// 45 to 46: an islander knows of the island what it has seen (sim/known.ts). In a game from
+	// before it everyone knew all of it, and still does.
 	45: ( save ) => {
 
 		const things = ( Array.isArray( save.things ) ? save.things : [] ) as { id?: unknown; kind?: unknown; state?: Record<string, unknown> | null }[];
@@ -476,8 +459,8 @@ export const MIGRATIONS: Migrations = {
 	},
 };
 
-/** A parsed save of format `from` brought to format `to` through `chain`; null when a step is
- * missing, throws or returns no object (the error is reported on the console). */
+/** Null when a step is missing, throws or returns no object (the error is reported on the
+ * console). */
 export function migrate( save: Record<string, unknown>, from: number, to: number, chain: Migrations = MIGRATIONS ): Record<string, unknown> | null {
 
 	let at = save;

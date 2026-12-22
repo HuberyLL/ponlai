@@ -18,66 +18,33 @@ import { WORLD_GENERATOR, type IslandRecord, type WorldName } from '../island/la
 
 // The game around its simulation, without the browser: the record, agent, commands and save.
 //
-// The game around its simulation, without the browser: the simulation installed (sim/Sim.ts) and
-// its record (Chronicle.ts), the agent in the islanders' slot, the stream of what happened handed
-// to its listeners, the player's commands checked at the entrance, and the save of the simulation
-// with its record (save.ts). The app's game (Game.ts) hosts it beside the view, the interface, the
-// scene events and the autosave; tools/game/play-game.mjs hosts it headless, so a run in node plays
-// the game the app plays, with nothing copied. No three.js or DOM: node runs it by stripping types,
-// as it runs sim/.
+// The app's game (Game.ts) hosts it beside the view and the interface; tools/game/play-game.mjs
+// hosts it headless, so a run in node plays the game the app plays, with nothing copied. No
+// three.js or DOM: node runs it by stripping types, as it runs sim/.
 //
-// What happened is one stream (sim/events.ts): the rules emit events at the tick they happen, and
-// the session takes them from the simulation and hands each, in order, to its listeners (`listen`):
-// the record first (Chronicle.note), then the app's interface and the play tool. It hands them on
-// after every call that can make them (`install`, `advance`, `look`, `speak`, `act`, `place`,
-// `mark`, `unmark`, `save`), so a listener hears what a call did before the call returns; a late
-// agent's answer (Sim.think) comes between calls, and its events go with the next one, as do those
-// of a host's own calls on the simulation (the debug panel's: an islander added, a walk, a need
-// set). Events carry their own tick, so when they are handed on changes nothing they say.
+// What happened is one stream (sim/events.ts), handed in order to the listeners after every call
+// that can make events, so a listener hears what a call did before the call returns. A late agent's
+// answer comes between calls, and its events go with the next one, as do those of a host's own
+// calls on the simulation (the debug panel's). Events carry their own tick, so when they are handed
+// on changes nothing they say.
 //
-// A frame: `advance` runs the simulation's ticks (Sim.advance); the host shows the frame (in the
-// app the day clock steps by the seconds `advance` returns and the sky shows the rules' weather),
-// and then `look` notes in the record the sky the weather shows (sim/weather.ts `shown`) over the
-// frame's ticks. What the host does between frames comes in through the session's calls: the
-// leader's words (`speak`), a blueprint placed (`place`), a resource marked to be taken or the mark
-// cleared (`mark`, `unmark`).
+// A frame: `advance` runs the simulation's ticks, the host shows the frame, and then `look` notes
+// the sky shown in the record.
 //
-// The player's commands are outside input, checked once at the entrance as an agent's calls are
-// (sim/schema.ts; sim/agent.ts `act`): `speak`, `place`, `mark` and `unmark` refuse what does not
-// match, with the reason, before any rule runs.
+// The player's commands are outside input, checked once at the entrance (sim/schema.ts) before any
+// rule runs.
 //
-// Installing a simulation (`install`: a new game, a load) hands it the agent; the record starts
-// over (or takes a saved one back), and what the simulation emitted before it was installed is
-// handed on: a new game's islanders landing at its start (a loaded one has emitted nothing). So a
-// host adds the islanders a game starts with before installing it.
-//
-// The player speaks to the islanders (`speak`, the speak bar's; `nudge`: sim/chat.ts): the words
-// are held while the page says the player is writing (`typing`, which runs out by itself a while
-// after the page last said so) and until the player has been
-// quiet a while, game time, which a paused frame counts at the day clock's rate too, then said
-// together to those they are for, wherever they are, unless asleep; a mind the player spoke to is
-// asked at once (Sim.wakeMinds), while the game is paused too. What the interface shows of who
-// thinks and waits beside the words said (the `said` events) is `talkStatus`.
-//
-// A session stands on one world, named by its seed and size (`SessionIsland.world`), and on its
-// island's record (`island`: the island's world/IslandRecord.ts, which the simulation's ground and
-// roster are read from: sim/grid.ts `recordInput`): its saves keep both, and it reads back only a
-// save of the same world and island (save.ts `playsOn`), so a game is never loaded on another
-// island than the one it was played on.
-//
-// Rules: nothing here reads the browser or the wall clock: all of it is a function of the host's
-// calls, so a headless run with an agent that answers at once is reproducible byte for byte, its
-// saves included.
+// Nothing here reads the browser or the wall clock: all of it is a function of the host's calls, so
+// a headless run with an agent that answers at once is reproducible byte for byte, its saves
+// included.
 
-// the player's commands' arguments (sim/schema.ts)
 const SPEAK = { words: { type: 'text' }, to: { type: 'audience' } } as const;
 const NUDGE = { to: { type: 'audience' } } as const;
 const PLACE = { kind: { type: 'text' }, x: { type: 'number' }, z: { type: 'number' } } as const;
 const MARK = { place: { type: 'text' }, action: { type: 'text', optional: true } } as const;
 
-/** The island a session stands on: what the simulation reads of it, the world's name, the record
- * its saves keep of the island and the version of the generator that made it (`version`: by
- * default this build's; a saved island's, the save's `world.land`). */
+/** The island a session stands on: `version` is that of the generator that made it (by default this
+ * build's; a saved island's, the save's `world.land`). */
 export interface SessionIsland extends IslandInput {
 	world: WorldName;
 	island: IslandRecord;
@@ -86,20 +53,19 @@ export interface SessionIsland extends IslandInput {
 
 export class Session {
 
-	/** the simulation installed (set by the first `install`) */
+	/** set by the first `install` */
 	sim!: Sim;
-	/** the island's record (日志): what happened since the simulation was installed (Chronicle.ts) */
 	readonly record = new Chronicle();
-	// who hears the simulation's events, in order: the record first
+	// the record first
 	private readonly listeners: ( ( event: SimEvent ) => void )[] = [];
-	// the agent in the islanders' slot, kept across an install (setAgent)
+	// kept across an install; null: none
 	private agent: Agent | null;
-	// the island, which every simulation installed stands on
+	// every simulation installed stands on it
 	private readonly input: SessionIsland;
 	// the ticks run since the record's last look, which it notes the sky shown over
 	private ticks = 0;
 
-	/** A session on an island (the world generator's land), with an agent (null: none). */
+	/** On the world generator's land, or a save's. */
 	constructor( input: SessionIsland, agent: Agent | null ) {
 
 		this.input = input;
@@ -108,8 +74,8 @@ export class Session {
 
 	}
 
-	/** Hear the simulation's events (sim/events.ts), in order, after the record, for as long as the
-	 * session lives, across installs; returns the call that stops it. */
+	/** For as long as the session lives, across installs, after the record; returns the call that
+	 * stops it. */
 	listen( listener: ( event: SimEvent ) => void ): () => void {
 
 		this.listeners.push( listener );
@@ -122,23 +88,21 @@ export class Session {
 
 	}
 
-	// what the simulation emitted since, to the listeners
 	private dispatch(): void {
 
 		for ( const event of this.sim.take() ) for ( const listener of this.listeners ) listener( event );
 
 	}
 
-	/** The island: a new game or a load stands on it. */
 	get island(): SessionIsland {
 
 		return this.input;
 
 	}
 
-	/** Install a simulation (a new game, a load), and its record for a saved game: its agent, the
-	 * record started over or taken back, and what it emitted before (a new game's landings) handed
-	 * on. */
+	/** Install a simulation (a new game, a load), and its record for a saved game. What it emitted
+	 * before is handed on (a new game's islanders landing), so a host adds the islanders a game
+	 * starts with before installing it. */
 	install( sim: Sim, record?: RecordSave ): void {
 
 		sim.agent = this.agent;
@@ -150,11 +114,10 @@ export class Session {
 
 	}
 
-	/** A frame: the simulation runs forward by real seconds at the day clock's rate (Sim.advance:
-	 * nothing while paused). Returns the ticks run, whose events the listeners have heard; the
-	 * record notes the sky over them once the host has shown them (`look`). A paused frame still
-	 * counts the player's quiet at the day clock's rate (sim/chat.ts `stepChat`) and puts the minds'
-	 * questions that are due: words written in a pause, while a mind was at the ones before them. */
+	/** A frame: the simulation runs forward by real seconds at the day clock's rate (nothing while
+	 * paused). Returns the ticks run. A paused frame still counts the player's quiet at the day
+	 * clock's rate (sim/chat.ts `stepChat`) and puts the minds' questions that are due: words
+	 * written in a pause, while a mind was at the ones before them. */
 	advance( realSeconds: number, secondsPerDay: number ): number {
 
 		const ticks = this.sim.advance( realSeconds, secondsPerDay );
@@ -170,9 +133,7 @@ export class Session {
 
 	}
 
-	/** Once a frame, after the host has shown the frame's ticks: what happened since is handed on,
-	 * and the record notes the sky the weather shows now (sim/weather.ts) over the ticks since the
-	 * last look. */
+	/** Once a frame, after the host has shown the frame's ticks. */
 	look(): void {
 
 		this.dispatch();
@@ -181,9 +142,9 @@ export class Session {
 
 	}
 
-	// the record notes the skies shown from tick `start` to `end`, split at the days' starts and where
-	// a front's shown sky changes (its middle); before the first front the weather holds, its sky
-	// is the one that front left
+	// the record notes the skies shown from tick `start` to `end`, split at the days' starts and
+	// where a front's shown sky changes (its middle); before the first front the weather holds, its
+	// sky is the one that front left
 	private noteSkies( start: number, end: number ): void {
 
 		const { weather, clock } = this.sim.state.systems, fronts = weather.fronts;
@@ -203,9 +164,8 @@ export class Session {
 
 	}
 
-	/** Whether the player's words would have an islander's mind think now: its agent has one
-	 * (sim/agent.ts Agent.think), and it is awake (sim/senses.ts `isAware`); one asleep does not
-	 * hear them, then or on waking. */
+	/** Whether the player's words would have an islander's mind think now: one asleep does not hear
+	 * them, then or on waking. */
 	hears( id: EntityId ): boolean {
 
 		const v = this.sim.villager( id );
@@ -213,9 +173,8 @@ export class Session {
 
 	}
 
-	/** What the interface shows of the talk beside the words said (the `said` events, which name who
-	 * said them, to whom, where and who heard them; each islander's action under way is its own): who
-	 * is thinking now, who waits for a turn to think, in the order they will have it, who is asleep
+	/** What the interface shows of the talk beside the words said (the `said` events): who is
+	 * thinking now, who waits for a turn to think, in the order they will have it, who is asleep
 	 * and hears nothing, and the player's words not said yet. */
 	talkStatus(): { thinking: EntityId[]; waiting: EntityId[]; asleep: EntityId[]; held: readonly HeldWords[] } {
 
@@ -224,8 +183,8 @@ export class Session {
 
 	}
 
-	/** The agent that decides for the islanders (sim/agent.ts Agent; null: none), kept across an
-	 * install; what the one before it was asked is asked of this one. */
+	/** Kept across an install; null: none. What the agent before it was asked is asked of this
+	 * one. */
 	setAgent( agent: Agent | null ): void {
 
 		this.agent = agent;
@@ -233,8 +192,8 @@ export class Session {
 
 	}
 
-	/** The player nudges islanders (their ids; none named, or `all`, is everyone): words without
-	 * words, held as words are (`speak`). Null when held, else why not. */
+	/** The player nudges islanders (none named, or `all`, is everyone): words without words, held
+	 * as words are. Null when held, else why not. */
 	nudge( to: unknown = 'all' ): string | null {
 
 		const checked = checkArgs( 'nudge', NUDGE, { to: Array.isArray( to ) && to.length === 0 ? 'all' : to } );
@@ -246,17 +205,15 @@ export class Session {
 	}
 
 	/** The page says the player is writing words (each time they write), or that they stopped:
-	 * words held wait while they write, and for TYPING_HOLD game seconds after the page last said
-	 * so unless it says they stopped (sim/chat.ts). */
+	 * words held wait while they write (sim/chat.ts). */
 	typing( on: boolean ): void {
 
 		this.sim.typing = on ? TYPING_HOLD : 0;
 
 	}
 
-	/** The player speaks: words to one or more islanders (their ids; none named, or `all`, is
-	 * everyone), heard by them wherever they are (sim/chat.ts `writeAsPlayer`), held until the player
-	 * is quiet. Null when held, else why not. */
+	/** The player speaks to one or more islanders (none named, or `all`, is everyone), held until
+	 * the player is quiet (sim/chat.ts). Null when held, else why not. */
 	speak( words: unknown, to: unknown = 'all' ): string | null {
 
 		const checked = checkArgs( 'speak', SPEAK, { words, to: Array.isArray( to ) && to.length === 0 ? 'all' : to } );
@@ -267,8 +224,8 @@ export class Session {
 
 	}
 
-	/** Tool calls for an islander, from outside a thought (the debug panel's, the console's), through
-	 * the entrance an agent's answer takes (sim/agent.ts `act`); what they did is handed on. */
+	/** From outside a thought (the debug panel's, the console's), through the entrance an agent's
+	 * answer takes. */
 	act( who: EntityId, calls: unknown ): ToolResult[] {
 
 		const results = act( this.sim, who, calls );
@@ -277,8 +234,7 @@ export class Session {
 
 	}
 
-	/** The player places a building of a kind (sim/buildings.ts) at a point of the ground (world
-	 * metres): null when it stands there, else why not (Sim.placeBlueprint). */
+	/** At a point of the ground (world metres): null when it stands there, else why not. */
 	place( kind: unknown, x: unknown, z: unknown ): string | null {
 
 		const checked = checkArgs( 'place', PLACE, { kind, x, z } );
@@ -289,8 +245,7 @@ export class Session {
 
 	}
 
-	/** The player marks a resource of the land (by its id) to be taken by a way of taking (its kind's
-	 * first when none is named: sim/marks.ts): null when marked, else why not. */
+	/** The way of taking is its kind's first when none is named; null when marked, else why not. */
 	mark( place: unknown, action?: unknown ): string | null {
 
 		const checked = checkArgs( 'mark', MARK, action === undefined ? { place } : { place, action } );
@@ -301,8 +256,7 @@ export class Session {
 
 	}
 
-	/** The player clears a mark (every way the resource is marked for when none is named): null when
-	 * cleared, else why not. */
+	/** Every way the resource is marked for when none is named; null when cleared, else why not. */
 	unmark( place: unknown, action?: unknown ): string | null {
 
 		const checked = checkArgs( 'unmark', MARK, action === undefined ? { place } : { place, action } );
@@ -313,9 +267,8 @@ export class Session {
 
 	}
 
-	/** The game as a save's JSON (save.ts), written by the game's version `game` (the host's:
-	 * package.json): the simulation's state and the record, once the record has heard what happened
-	 * since the last call and noted the sky shown (a save comes between frames). */
+	/** `game`: the version of the game writing it. A save comes between frames, so the record first
+	 * hears what happened since the last call and notes the sky shown. */
 	save( game: string ): string {
 
 		this.look();
@@ -323,10 +276,8 @@ export class Session {
 
 	}
 
-	/** A saved game in a save's JSON, on the island shown, to install: null when there is none, it
-	 * is not one this build reads (save.ts inspectSave, given the kinds of thing it knows) or it was
-	 * played on another world or island; throws when its simulation cannot be loaded. The text is parsed here,
-	 * so the game shares no object with any other reading of it. */
+	/** To install: null when there is none, it is not one this build reads or it was played on
+	 * another world or island; throws when its simulation cannot be loaded. */
 	read( json: string | null ): { sim: Sim; record: RecordSave } | null {
 
 		const save = readSave( json, { knows: knowsThing } );

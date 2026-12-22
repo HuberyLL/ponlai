@@ -5,22 +5,11 @@ import type { EntityId, Member } from './sim/types.ts';
 
 // Minds that speak and think from a script, for developing the interface: no model, no cost.
 //
-// A development agent (the `scriptedMinds` URL option on a development or debug page: Game.ts), so
-// the interface that watches the islanders talk and think (ui/People.ts, ui/TalkLog.ts, the record)
-// can be built and judged without a language model. The body is the stand-in's (sim/standin.ts); on
-// top of it the body chooses to think at its first decision, then now and then; in a talk
-// (sim/talk.ts) it answers a line said to it more often than not, and now and then goes, or writes a
-// new plan; its mind answers after a wait as a model's would: a line to someone in earshot, to
-// everyone near or to the player who nudged it, a new plan, now and then a sentence of how it sees
-// itself. Its words are placeholders, content like the debug panel's (what people say, not the
-// interface's words), drawn from what it perceives so two runs of one game say the same. It never
-// reaches a player's page: only the dev server's build reads the option and imports this module
-// (Game.ts, inside `import.meta.env.DEV`), so a player's build drops it (verify-live-minds, build).
-//
-// A capture that needs a given moment (words beside a thought, a crowd talking) cues what an
-// islander's next thought writes (`cue`, from the console: `__PONLAI__.game.sim.agent`) and has it
-// think (Game.think); a cued thought answers at once, and so does a beat of a talk, which takes the
-// cue where it comes first.
+// So the interface that watches the islanders talk and think can be built and judged without a
+// language model. The body is the stand-in's (sim/standin.ts); the words are placeholders, drawn
+// from what an islander perceives, so two runs of one game say the same. Only the dev server's
+// build reads the `scriptedMinds` URL option and imports this module (Game.ts, inside
+// `import.meta.env.DEV`), so a player's build drops it.
 
 const LINES = [
 	'我去灌木丛那边采些树枝，火堆快没柴了。', '箱子里还有椰子，渴了就去拿。', '你那边忙完了吗？过来搭把手。', '天快黑了，今晚我守着火。',
@@ -41,7 +30,7 @@ const SELF = [ '大家一起把火堆点起来了，我心里踏实。', '我肯
 
 // the game seconds a body waits after a thought before it may choose to think again of itself
 const QUIET = 1800;
-// the share of its decisions on which a body chooses to think of itself, once quiet long enough
+// the share of its decisions on which it does, once quiet long enough
 const WHIM = 0.1;
 
 // a number in [0, 1) drawn from what an islander perceives now, another for each `salt`
@@ -59,7 +48,9 @@ export class ScriptedMinds extends StandInAgent {
 
 	private readonly cues = new Map<EntityId, ToolCall[]>();
 
-	/** What an islander's next thought writes, in place of the script's (the console's, for captures). */
+	/** What an islander's next thought writes, in place of the script's, for a capture that needs a
+	 * given moment (the console's, `__PONLAI__.game.sim.agent`, then Game.think). A cued thought
+	 * answers at once, and so does a beat of a talk, which takes the cue where it comes first. */
 	cue( who: EntityId, calls: ToolCall[] ): void {
 
 		this.cues.set( who, calls );
@@ -69,7 +60,7 @@ export class ScriptedMinds extends StandInAgent {
 	choose( p: Perception, who: EntityId ): Choosing {
 
 		const last = this.lastThought( p );
-		// (a mind that never thought thinks first: a new game has something to watch at once)
+		// a new game has something to watch at once
 		if ( last === - Infinity || ( p.clock.tick - last > QUIET && drawn( p, 'whim' ) < WHIM ) ) return { mind: 'think' };
 		return super.choose( p, who );
 
@@ -85,7 +76,7 @@ export class ScriptedMinds extends StandInAgent {
 
 		}
 		const calls: ToolCall[] = [], last = p.recent.map( ( r ) => r.event ).filter( ( e ) => e.kind === 'thought' || e.kind === 'said' ).at( - 1 );
-		// (the player's nudge answered; words are, in a talk)
+		// the player's nudge answered; words are, in a talk
 		if ( last?.kind === 'said' && last.who === 'player' ) calls.push( { tool: 'speak', args: { to: [ 'player' ], words: pick( TO_PLAYER, drawn( p, 'words' ) ) } } );
 		else if ( p.earshot.length > 0 && drawn( p, 'speak' ) < 0.75 ) {
 
@@ -96,7 +87,7 @@ export class ScriptedMinds extends StandInAgent {
 		calls.push( ...this.planned( p, 0.7 ) );
 		const saw = pick( SELF, drawn( p, 'saw' ) );
 		if ( ! p.mind.self.includes( saw ) && drawn( p, 'self' ) < 0.12 ) calls.push( { tool: 'self_add', args: { text: saw } } );
-		// (as long as a model takes: two to four seconds)
+		// as long as a model takes
 		return new Promise( ( resolve ) => setTimeout( () => resolve( calls ), 2000 + 2000 * drawn( p, 'late' ) ) );
 
 	}
@@ -123,7 +114,7 @@ export class ScriptedMinds extends StandInAgent {
 
 	}
 
-	// a new plan, this share of the times
+	// this share of the times
 	private planned( p: Perception, share: number ): ToolCall[] {
 
 		const plan = pick( PLANS, drawn( p, 'plan' ) );
@@ -131,7 +122,7 @@ export class ScriptedMinds extends StandInAgent {
 
 	}
 
-	// the tick it last thought at (long ago: never)
+	// long ago: never
 	private lastThought( p: Perception ): number {
 
 		for ( let i = p.recent.length - 1; i >= 0; i -- ) {

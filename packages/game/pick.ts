@@ -3,15 +3,12 @@ import { ISLAND_PEAK } from '../island/land.ts';
 import type { GridApi, Vec2 } from './sim/types.ts';
 
 // The point of the island's ground under the pointer, for the controls and the debug panel.
-//
-// The point of the island's ground under the pointer, shared by the player's controls and the
-// debug panel's send-to-click.
 
 const raycaster = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const STEP = 0.25;
 
-/** The ray through a pointer position (client pixels) on the canvas. */
+/** Of a pointer position in client pixels. */
 export function pointerRay( canvas: HTMLCanvasElement, camera: THREE.Camera, clientX: number, clientY: number ): THREE.Ray {
 
 	const r = canvas.getBoundingClientRect();
