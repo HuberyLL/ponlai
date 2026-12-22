@@ -4,35 +4,31 @@ import { MEADOW_EXTENT, MEADOW_SIZE, meadowTexels } from '../materials/Meadow.ts
 
 // The sward's cover and depth over the ground, baked from the meadow's anchors.
 //
-// The sward's cover and depth over the ground: whether and how deep in the meadow each point of its
-// turf lies, for the ground under the blades (TerrainMaterial.ts's meadow ground). Every anchor that
-// holds turf gives its tussock's depth (Grass.ts `plantGrass`: the share of a tussock's roots its
-// height and blades darken, the measure that darkens its own blades toward the root; about 0 for a
-// short tussock) or, for a gap where no tussock grows, -1 (no cover, no depth), and the fields are
-// their means about each point over about a tussock's reach: each anchor's weight, cover and depth
-// spread over the four texels round it, then all blurred by a binomial of one texel's sigma, and
-// divided. A short tussock covers its ground as a tall one does (a short turf is a closed mat);
-// only a gap leaves it bare. Under the tall sward the ground lies deep in its shade; in the
-// short turf (the low patches) and the gaps between tall tussocks the
-// light reaches it, as in a real meadow, where the ground under short turf is lit and the deep
-// shade lies only under the tall sward. One root layer for the whole meadow drew the short
-// patches' ground as dark as the tall sward's, and they read as dark holes in the meadow.
-// The fields are the meadow map's G (cover) and A (depth) channels (Meadow.ts: its R the turf's
-// tone, over the land lattice's extent at 0.25 m, about the planting anchors' spacing): the
-// terrain's fragment stage samples all the textures WebGPU allows it, and a map of its own was one
-// too many. This module
-// holds the map: the materials sample it through one base node (`swardField`), set when the meadow
-// is planted (Grass.ts `buildGrass`).
+// Whether and how deep in the meadow each point of its turf lies, for the ground under the blades
+// (TerrainMaterial.ts's meadow ground). Every anchor that holds turf gives its tussock's depth
+// (Grass.ts `plantGrass`: the share of a tussock's roots its height and blades darken, the measure that
+// darkens its own blades toward the root; about 0 for a short tussock) or, for a gap where no tussock
+// grows, -1 (no cover, no depth), and the fields are their means about each point over about a
+// tussock's reach: each anchor's weight, cover and depth spread over the four texels round it, then all
+// blurred by a binomial of one texel's sigma, and divided.
 //
-// The sward's crowns (`tuftCrowns`) over the same lattice: each tuft's crown is a dome over
-// CROWN_REACH round its origin, its top over the root at the centre (the tuft's `top`, Grass.ts),
-// and a texel holds the highest crown over it. Its height over the ground goes into the meadow
-// map's B (over CROWN_SCALE), for the turf's shade toward the light (TerrainMaterial.ts,
-// MeadowCanopy.ts `meadowGroundLight`); its world height (or BARE where none reaches, below any
-// turf, so a gap or the sea shades nothing) into the sward's top (`canopyTop`, `canopyTopMap`),
-// for the shadows the taller tussocks cast onto their neighbours (MeadowCanopy.ts `meadowCastLight`):
-// a half-float map of its own, baked and set as the meadow map is. No kernel samples it now:
-// MeadowCanopy.ts `meadowCastLight`, which would, has no caller.
+// A short tussock covers its ground as a tall one does (a short turf is a closed mat); only a gap
+// leaves it bare. Under the tall sward the ground lies deep in its shade; in the short turf (the low
+// patches) and the gaps between tall tussocks the light reaches it, as in a real meadow. One root layer
+// for the whole meadow drew the short patches' ground as dark as the tall sward's, and they read as
+// dark holes in the meadow.
+//
+// The fields are the meadow map's G (cover) and A (depth) channels (Meadow.ts: its R the turf's tone,
+// over the land lattice's extent at 0.25 m, about the planting anchors' spacing): the terrain's
+// fragment stage samples all the textures WebGPU allows it, and a map of its own was one too many.
+//
+// The sward's crowns (`tuftCrowns`) over the same lattice: each tuft's crown is a dome over CROWN_REACH
+// round its origin, its top over the root at the centre (the tuft's `top`, Grass.ts), and a texel holds
+// the highest crown over it. Its height over the ground goes into the meadow map's B, for the turf's
+// shade toward the light (MeadowCanopy.ts `meadowGroundLight`); its world height into the sward's top
+// (`canopyTop`), a half-float map of its own, for the shadows the taller tussocks cast onto their
+// neighbours. No kernel samples that map now: MeadowCanopy.ts `meadowCastLight`, which would, has no
+// caller.
 
 const SIZE = MEADOW_SIZE;
 const BLUR = [ 1, 4, 6, 4, 1 ].map( ( w ) => w / 16 );
@@ -113,7 +109,6 @@ export function swardMap( sward: ArrayLike<number>, fallback: number, crowns?: C
 
 }
 
-/** Sets the meadow map `field` (`swardMap`) on the base node. */
 export function setSwardField( field: THREE.DataTexture ): void {
 
 	swardField.value = field;
@@ -125,7 +120,8 @@ export function setSwardField( field: THREE.DataTexture ): void {
 const CROWN_REACH = 0.35;
 /** The meadow map's B: the crowns' height over the ground, over this (m). */
 export const CROWN_SCALE = 1;
-// under every ground turf grows on (above the swash: WorldShapes.ts `turfAt`)
+// where no crown reaches: under every ground turf grows on (above the swash: WorldShapes.ts `turfAt`),
+// so a gap or the sea shades nothing
 const BARE = - 2;
 
 function canopyMap( data: Uint16Array, size: number ): THREE.DataTexture {
@@ -177,7 +173,6 @@ export function tuftCrowns( lists: readonly ( readonly { origin: THREE.Vector3; 
 
 }
 
-/** The sward's top map of `crowns` (`tuftCrowns`). */
 export function canopyTopMap( crowns: Crowns ): THREE.DataTexture {
 
 	const out = new Uint16Array( SIZE * SIZE );
@@ -186,7 +181,6 @@ export function canopyTopMap( crowns: Crowns ): THREE.DataTexture {
 
 }
 
-/** Sets the sward's top `map` (`canopyTopMap`) on its base node. */
 export function setCanopyTop( map: THREE.DataTexture ): void {
 
 	canopyTop.value = map;

@@ -10,57 +10,48 @@ import { plantClumps, type ClumpLand, type ClumpSite } from './YunpengSites.ts';
 
 // The yunpeng: single glowing white grass clumps far apart in the meadow.
 //
-// The yunpeng (芸蓬) of Yuanjiao: "a grass named yunpeng, white as snow, a stem two zhang long; seen
-// at night it gives a white light; it makes a staff" (Wang Jia, Shiyi ji, book 10). Yuanjiao and
-// Daiyu drifted to the north pole and sank (Liezi, Tangwen); here its grass lives on. It grows in
-// the meadow, single clumps far apart, an accent among the grass and never a stand: at least about
-// 13 m apart, their count following the open meadow's area (YunpengSites.ts: where they stand,
-// their size and their stalks' seed).
+// The yunpeng (芸蓬) of Yuanjiao: "a grass named yunpeng, white as snow, a stem two zhang long; seen at
+// night it gives a white light; it makes a staff" (Wang Jia, Shiyi ji, book 10). Yuanjiao and Daiyu
+// drifted to the north pole and sank (Liezi, Tangwen); here its grass lives on. It grows in the meadow,
+// single clumps far apart, an accent among the grass and never a stand (YunpengSites.ts: where they
+// stand, their size and their stalks' seed).
 //
-// Its form, after the tall herbaceous stalks of giant reed and giant fennel (a grass two zhang high
-// is a tall herb's stem, not a tree's trunk):
-// - A clump of straight, slender stalks, snow white, from a foot's disc (YUNPENG.foot), each leaning
-//   a little out from the clump and bowing over at its top; a tall clump's tallest about 5 m (two
-//   zhang), a lower one's younger (YUNPENG.height; YunpengSites.ts MEADOW_CLUMPS.tall their
-//   share). A stalk is round, thinning upward, a faint node every YUNPENG.internode (its colour),
-//   and stiff and straight enough to cut a staff from.
-// - Long, narrow leaves up its lower part (YUNPENG.leaves, YUNPENG.leafy), arching out and
-//   drooping, white and greyer near the ground.
-// - At the top a slim spindle of pale seed (YUNPENG.head) and round it a plume of fine tassels
-//   arching out and hanging (YUNPENG.plume), the tangle of a 蓬.
+// Its form, after the tall herbaceous stalks of giant reed and giant fennel (a grass two zhang high is
+// a tall herb's stem, not a tree's trunk):
+//
+// - A clump of straight, slender stalks, snow white, from a foot's disc, each leaning a little out from
+//   the clump and bowing over at its top; a tall clump's tallest about 5 m (two zhang), a lower one's
+//   younger. A stalk is round, thinning upward, a faint node every YUNPENG.internode, and stiff and
+//   straight enough to cut a staff from.
+// - Long, narrow leaves up its lower part, arching out and drooping, white and greyer near the ground.
+// - At the top a slim spindle of pale seed and round it a plume of fine tassels arching out and
+//   hanging, the tangle of a 蓬.
 // - White as snow: a high, slightly cool albedo, a waxy sheen; by night a white light of its own
-//   (YUNPENG.glow, as emission, times the night's share, `yunpengNight`: none by day;
-//   `flags=yunpengGlow:<strength>` at load sets it for A/Bs), which lights the ground and the plants
-//   round the clump: a local light per clump (lighting/LocalLights.ts, `Yunpeng.lights`) at the
-//   centroid of its glowing surface, of the intensity that surface gives, its glow's radiance times
-//   its area seen from outside (a thin round stalk shows a quarter of its surface on average from
-//   all directions, a two-sided leaf or tassel half of one face's), so the light and the glow are
-//   one quantity. Its range: YUNPENG.reach.
+//   (YUNPENG.glow, as emission, times the night's share, `yunpengNight`; `flags=yunpengGlow:<strength>`
+//   at load sets it for A/Bs), which lights the ground and the plants round the clump: a local light
+//   per clump (lighting/LocalLights.ts, `Yunpeng.lights`) at the centroid of its glowing surface, of
+//   the intensity that surface gives, its glow's radiance times its area seen from outside, so the
+//   light and the glow are one quantity.
 // - The glow and its light are scaled by one constant, 2 to minus the exposure's nightMeterLift
-//   (look/ExposureLook.ts; the app hands it in, IslandStages.ts `createVegetation`), the stops
-//   the metered exposure rises by from the twilight to a clear night: a
-//   lamp does not know the hour or the weather, so a clear night shows it as the glow's value was
-//   set for, it shows later in the dusk (the exposure has not yet risen), and brighter on a darker
-//   night, as a lamp does.
-// - It bends in the one wind from each stalk's foot, its top the most, with the drag on it, each
-//   stalk by its own stiffness and drag (`stalkLoad`) and swinging at its own rate and phase
-//   (Deform.ts mainBend), the leaves and the plume's tassels fluttering from their foot as the
-//   gusts pass (Deform.ts leafFlutter).
+//   (look/ExposureLook.ts; the app hands it in, IslandStages.ts `createVegetation`), the stops the
+//   metered exposure rises by from the twilight to a clear night: a lamp does not know the hour or the
+//   weather, so a clear night shows it as the glow's value was set for, it shows later in the dusk (the
+//   exposure has not yet risen), and brighter on a darker night, as a lamp does.
+// - It bends in the one wind from each stalk's foot, its top the most, with the drag on it, each stalk
+//   by its own stiffness and drag (`stalkLoad`) and swinging at its own rate and phase (Deform.ts
+//   mainBend), the leaves and the plume's tassels fluttering from their foot as the gusts pass
+//   (Deform.ts leafFlutter).
 //
-// Drawn as instances (vegetation/PlantInstances.ts): a few prototypes, each one upright stalk with
-// its leaves and plume built at the origin (YUNPENG.prototypes: bands of a stalk's height, each from
-// a fixed seed, so the same on every page); every stalk of a clump an instance of the band its
-// height falls in, scaled to its height (its tube thickened as the height to the 0.6, its leaves and
-// tassels kept at their size), turned to the way it leans, leaning and bowing (`stemAxis`). A
-// clump's stalks draw from one stream seeded by its site. Each prototype has a far level
-// (YUNPENG.far: a stalk of four sides, rings far apart below the head, half its leaves, widened to
-// keep their cover, every tassel) that takes over where its stalk is a few pixels wide
-// (vegetation/Lod.ts LEVEL_SWITCH). A clump's light is summed from its stalks' prototypes' glow
-// (`prototypeGlow`), so it needs no mesh of its own.
+// Drawn as instances (vegetation/PlantInstances.ts): a few prototypes, each one upright stalk with its
+// leaves and plume built at the origin (YUNPENG.prototypes, each from a fixed seed, so the same on
+// every page); every stalk of a clump an instance of the band its height falls in, scaled to its height
+// (its tube thickened as the height to the 0.6, its leaves and tassels kept at their size), turned to
+// the way it leans, leaning and bowing (`stemAxis`). Each prototype has a far level (YUNPENG.far: its
+// leaves widened to keep their cover, every tassel kept) that takes over where its stalk is a few
+// pixels wide (vegetation/Lod.ts LEVEL_SWITCH).
 //
-// One vegetation kind (an ordinary shadow, no depth prepass), present with no clump too (a pool of
-// no plant). The clumps are a function of the land's fields (YunpengSites.ts), planted per land
-// chunk in the chunks' order ( cj, ci ), once, at load.
+// One vegetation kind, present with no clump too (a pool of no plant). The clumps are a function of the
+// land's fields, planted per land chunk in the chunks' order ( cj, ci ), once, at load.
 
 export const YUNPENG = {
 	stalks: [ 14, 9 ] as const, // stalks in a tall clump and in a lower one
@@ -88,7 +79,7 @@ export const YUNPENG = {
 /** The night's share of the glow and the light (0 by day: DayCycle.ts `nightGlowShare`), each
  * frame. */
 export const yunpengNight = uniform( 0 );
-/** Sets the night's share for the frame and returns it: the app's tick does, from the sky. */
+/** Sets the night's share for the frame and returns it. */
 export function setYunpengNight( share: number ): number {
 
 	yunpengNight.value = share;
@@ -192,7 +183,6 @@ function stalk( b: Builder, height: number, level: Level ): void {
 			const a = j / sides * Math.PI * 2;
 			d.set( Math.cos( a ), 0, Math.sin( a ) );
 			p.set( 0, s * height, 0 ).addScaledVector( d, r );
-			// the foot a little into the ground
 			if ( s === 0 ) p.y -= 0.08;
 			b.vertex( p, d, [ s * s, 0, 0, s ], [ s, 1 ], s < headFrom ? 0 : 2 );
 
@@ -272,7 +262,6 @@ function prototypeMesh( k: number, level: Level ): THREE.BufferGeometry {
 		leaf( b, height, along, new THREE.Vector3( Math.cos( turn ), 0, Math.sin( turn ) ), length, rng, 1, level, l % every === 0, Math.sqrt( every ) );
 
 	}
-	// the plume: fine tassels from the head's foot, arching out and hanging
 	const [ tassels, t0, t1 ] = P.plume;
 	for ( let l = 0; l < tassels; l ++ ) {
 
@@ -426,8 +415,7 @@ const order = ( a: { ci: number; cj: number }, b: { ci: number; cj: number } ) =
 // the chunk's square (Chunks.ts chunkBox)
 const chunkBox = ( ci: number, cj: number ) => ( { x0: ci * SEABED_TILE, z0: cj * SEABED_TILE, x1: ci * SEABED_TILE + SEABED_TILE, z1: cj * SEABED_TILE + SEABED_TILE } );
 
-/** The clumps over `data`'s land, whose top is `top`: every land chunk planted in the chunks' order
- * (YunpengSites.ts). */
+/** The clumps over `data`'s land, whose top is `top`. */
 function plantSites( data: WorldData, top: HeightFn ): ClumpSite[] {
 
 	const land: ClumpLand = { rim: data.rimGround, shore: data.shore };
@@ -438,8 +426,7 @@ function plantSites( data: WorldData, top: HeightFn ): ClumpSite[] {
 }
 
 /** The yunpeng over the land's top: its prototypes' draws under `root`, the plants its clumps'
- * stalks (PlantInstances.ts); its glow scaled by the night's metered lift `nightMeterLift` (the
- * header). */
+ * stalks (PlantInstances.ts); its glow scaled by the night's metered lift `nightMeterLift`. */
 export class Yunpeng {
 
 	readonly plants: PlantInstances;
@@ -471,7 +458,6 @@ export class Yunpeng {
 
 	}
 
-	/** The clumps (for the diagnostics). */
 	sites(): ClumpSite[] {
 
 		return this.shown;
@@ -494,7 +480,6 @@ export class Yunpeng {
 
 	}
 
-	// every clump's stalks, in the clumps' order, and a light per clump
 	private instances( sites: ClumpSite[] ): { plants: PlantInstance[]; lights: LocalSource[] } {
 
 		const plants: PlantInstance[] = [], lights: LocalSource[] = [];
@@ -553,8 +538,6 @@ function material( shared: Shared, plants: PlantInstances, lift: number ): THREE
 
 }
 
-/** Each plant draw's material (PlantInstances.ts `material`): the whole draws one, the fading
- * draws one with the level stipple. */
 function yunpengMaterials( shared: Shared, lift: number ): ( draw: PlantDraw, plants: PlantInstances ) => THREE.Material {
 
 	let whole: THREE.Material | null = null, fading: THREE.Material | null = null;
@@ -574,7 +557,6 @@ function yunpengMaterials( shared: Shared, lift: number ): ( draw: PlantDraw, pl
 
 }
 
-/** The yunpeng over `data`'s land (`Yunpeng`), its glow scaled by the night's metered lift. */
 export function buildYunpeng( data: WorldData, shared: Shared, nightMeterLift: number ): Yunpeng {
 
 	const top = surfaceHeights( data );
@@ -582,7 +564,6 @@ export function buildYunpeng( data: WorldData, shared: Shared, nightMeterLift: n
 
 }
 
-/** The yunpeng as a vegetation kind (vegetation/Registry.ts). */
 export function yunpengKind( yunpeng: Yunpeng ): VegetationKind {
 
 	return {

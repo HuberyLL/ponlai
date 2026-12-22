@@ -56,7 +56,6 @@ const PI = Math.PI;
 const one = float( 1 ), zero = float( 0 );
 const f01 = ( b: B ): F => select( b, one, zero );
 
-/** 1 on a stalk (u below 0: Frond.ts), 0 on a blade. */
 const onStalk = ( s: F ): F => step( s, float( - 0.25 ) );
 
 /** The leaf's values a blade's cut and colour read. */
@@ -81,7 +80,6 @@ function monsteraShape( l: Leaf ): { w: F; cut: F } {
 	const behind = l.y.lessThan( yb );
 	const w = select( behind, back, front ).mul( rag( l ) );
 	const sinus = behind.and( l.ax.lessThan( one.sub( l.y.div( yb ) ).mul( 0.3 ) ) );
-	// the slits and holes of a mature leaf between its primary veins
 	const matK = smoothstep( 0.28, 0.45, l.age );
 	const L = l.W.div( 0.47 );
 	const p = l.y.sub( yb ).mul( L ).sub( l.ax.mul( l.W ).mul( 0.55 ) ).div( L.mul( 0.8 / 5.5 ) ).add( l.fseed.mul( 0.37 ) );
@@ -148,7 +146,6 @@ function shape( species: HerbSpecies, part: F, l: Leaf ): { w: F; cut: F } {
 
 }
 
-/** The blade's colour of `species` (see the header). */
 // How far an old leaf yellows and a dead one browns, of tidewater's (1): toned down, since under
 // this island's light tidewater's full share made every clump's oldest leaf read pale khaki.
 const OLD = 0.4;
@@ -196,11 +193,9 @@ function bladeColour( species: HerbSpecies, part: F, l: Leaf, hGround: F ): V3 {
 	const spot = valueNoise( vec2( l.y.mul( 14 ).add( l.fseed.mul( 9 ) ), l.x.mul( 6 ).add( l.seed.mul( 3 ) ) ) );
 	c = mix( c, linear( 0x5e5433 ), smoothstep( 0.86, 0.93, spot ).mul( 0.5 ).mul( l.age.add( 0.4 ) ) );
 	c = mix( c, linear( 0x6c5c45 ), smoothstep( 0.55, 0, hGround ).mul( smoothstep( 0.5, 0.75, n2 ) ).mul( 0.5 ) );
-	// dead leaves: brown and papery
 	c = mix( c, mix( linear( 0x6e5634 ), linear( 0x8f7a4e ), n1 ), smoothstep( 0.93, 0.99, l.age ).mul( OLD ) );
 	if ( species === 'heliconia' ) {
 
-		// the bracts: scarlet, a yellow lip, a green tip on the youngest (top) bracts
 		let bract = mix( linear( 0x8e1a12 ), linear( 0xbd2a1a ), n1.mul( 0.6 ).add( fr.mul( 0.4 ) ) );
 		bract = mix( bract, linear( 0xe3bd38 ), smoothstep( 0.62, 0.9, l.ax ) );
 		bract = mix( bract, linear( 0x6c8a2e ), smoothstep( 0.8, 1, l.y ).mul( smoothstep( 0.6, 1, l.age ) ).mul( 0.7 ) );
@@ -208,7 +203,6 @@ function bladeColour( species: HerbSpecies, part: F, l: Leaf, hGround: F ): V3 {
 
 	} else if ( species === 'strelitzia' ) {
 
-		// the flower: the beak grey-green with a purple-red keel, the sepals orange, the tongue blue
 		const beak = mix( mix( linear( 0x5b6b4a ), linear( 0x6b2f3a ), smoothstep( 0.3, 0.9, l.ax ).mul( 0.7 ) ), linear( 0xc0703a ), smoothstep( 0.8, 1, l.y ).mul( 0.4 ) );
 		const sepal = mix( linear( 0xe0741c ), linear( 0xf09a2a ), n1 );
 		const tongue = mix( linear( 0x2c3f9a ), linear( 0x4058b8 ), n1 );
@@ -229,7 +223,6 @@ function stalkColour( species: HerbSpecies, part: F, a: F, f: F, seed: F, age: F
 	if ( species === 'heliconia' ) {
 
 		const stem = mix( mix( linear( 0x4a6b2e ), linear( 0x61773a ), n ), linear( 0x5a4a30 ), smoothstep( 0.6, 0.8, valueNoise( vec2( a.mul( 3 ), f.mul( 8 ).add( seed.mul( 5 ) ) ) ) ).mul( 0.6 ) );
-		// the bracts' axis scarlet
 		return select( part.greaterThan( 8.5 ), linear( 0x8e1a12 ), stem );
 
 	}
@@ -273,7 +266,7 @@ export function herbMaterial( shared: Shared, plants: PlantInstances, species: H
 		},
 		sway: () => bend,
 		beforePosition: place.before,
-		// the stalks let no light through; the blades tidewater's broadleaf share
+		// the blades tidewater's broadleaf share
 		light: { scale: float( 1 ), translucency: one.sub( stalk ).mul( 0.2 ) },
 	} );
 	plants.useStipple( material );

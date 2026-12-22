@@ -19,29 +19,28 @@ import { understoryShare } from '../../world/Understory.ts';
 // A ground fern: a fountain of arching pinnate fronds from one crown at the ground.
 //
 // The form (`fernRecord`), as tidewater's fern builds it, value for value
-// (tools/island/verify-plant-shapes.mjs compares the two): nine fronds (vegetation/Frond.ts
-// `addFrond`), each turned on from the last by the golden angle with a little jitter, the later
-// ones longer (0.75 to 1.25 m, each 0.85 to 1.15 of that), lower (from 1.3 rad up to 0.75) and
-// arching over further; each frond four rows long and one cell across each wing, its leaflets
-// (pinnae) longest a fifth of the way out and a fifth as long as the frond, angled 1.35 rad from the
-// rachis and drooping more toward the tip. One stream, seeded by the prototype's seed
+// (tools/island/verify-plant-shapes.mjs compares the two): fronds (vegetation/Frond.ts `addFrond`),
+// each turned on from the last by the golden angle with a little jitter, the later ones longer, lower
+// and arching over further, each one cell across each wing. One stream, seeded by the prototype's seed
 // (FERN.seeds), draws all of it in tidewater's order. The pinnae are cut out in the shader
 // (Materials.ts).
+//
 // What the fern carries beyond tidewater's record, per vertex (`vertexValues`): where it hangs
 // (`plantPart`: the crown at the foot, off any stem), its flutter (`leafSway`), its frond's limbs
-// (TreeMesh.ts BRANCH_ATTRIBUTES) and the frond's own values for the cut (`frond`: its pinnae's
-// length and its seed).
+// (TreeMesh.ts BRANCH_ATTRIBUTES) and the frond's own values for the cut (`frond`: its pinnae's length
+// and its seed).
+//
 // The wind, in three layers (Deform.ts): no main bend (a fern has no stem to sway); each frond bends
-// about its crown as a branch (`branchBend`, from its foot to its tip), its outer half again as a
-// spray (`sprayBend`, from its middle to its tip), so a frond curls as it bends; each pinna flutters
-// on its frond's phase, by its share across the wing (tidewater's flutter weight). The yields and
-// the flutter are starting values (FERN.wind), to be set on the plant bed.
-// One level at every distance: past the point where a pinna is a few render pixels wide (its
-// `width`, vegetation/Lod.ts LEVEL_SWITCH) the ferns thin and the rest widen (PlantInstances.ts
-// `thin`, Lod.ts THIN), as a fern is small and set close; the pinnae turn solid in the distance in
-// the cut (Materials.ts).
-// Drawn as instances (vegetation/PlantInstances.ts), one vegetation kind with the vegetation's
-// shadow filter and prepass, at the island's ferns and the plant bed's (Place.ts).
+// about its crown as a branch (`branchBend`), its outer half again as a spray (`sprayBend`), so a frond
+// curls as it bends; each pinna flutters on its frond's phase, by its share across the wing
+// (tidewater's flutter weight). The yields and the flutter are starting values (FERN.wind), to be set
+// on the plant bed.
+//
+// One level at every distance: past the point where a pinna is a few render pixels wide (its `width`,
+// vegetation/Lod.ts LEVEL_SWITCH) the ferns thin and the rest widen (PlantInstances.ts `thin`, Lod.ts
+// THIN), as a fern is small and set close; the pinnae turn solid in the distance in the cut
+// (Materials.ts). Drawn as instances (vegetation/PlantInstances.ts), one vegetation kind with the
+// vegetation's shadow filter and prepass, at the island's ferns and the plant bed's (Place.ts).
 
 /** The fern: its prototypes' seeds (tidewater's fern is the first), a pinna's width at scale 1 (m:
  * a frond of about a metre holds 26 pinnae a side), the wind's starting values. */
@@ -67,7 +66,7 @@ const LAYOUT = { leafSway: 4, [ PLANT_PART ]: 2, ...BRANCH_ATTRIBUTES, frond: 2 
 
 type Limbs = ReturnType<typeof branchValues>;
 
-/** The fern's own attributes at a point of the record (`CanopyBuilder.values`): see the header. */
+/** The fern's own attributes at a point of the record (`CanopyBuilder.values`). */
 function vertexValues( veg: readonly number[], mat: readonly number[], frond: Limbs, outer: Limbs ): Record<string, readonly number[]> {
 
 	return {
@@ -102,7 +101,6 @@ export function fernRecord( seed: number ): CanopyBuilder {
 			droop: ( s ) => 0.12 + 0.2 * s,
 			curl: 0.08, part: FERN_PART, age: 0, seed: rand(), phase: rand(), minWidth: 0.012, flutter: 0.6,
 		};
-		// the frond bends from its foot; its outer half from its middle
 		const rachis = frondRachis( o ), segs = rachis.length - 1;
 		frond = branchValues( rachis[ 0 ], rachis[ segs ], FERN.wind.frond );
 		outer = sprayValues( frond, rachis[ segs / 2 ], rachis[ segs ], FERN.wind.outer );
@@ -127,7 +125,7 @@ function extent( b: CanopyBuilder ): { reach: number; height: number } {
 
 }
 
-/** The ferns at `sites`: their prototypes' draws under `root`, one level each (see the header). */
+/** The ferns at `sites`: their prototypes' draws under `root`, one level each. */
 class Fern {
 
 	readonly plants: PlantInstances;
@@ -148,7 +146,6 @@ class Fern {
 			width: FERN.pinna * site.scale, reach: extents[ site.prototype ].reach * site.scale,
 			look: [ 0, 0, 0, site.tint ],
 		} ) );
-		// one material for every draw
 		let material: THREE.Material | null = null;
 		this.plants = new PlantInstances( { name: 'Fern', parts: [ 'fern' ], draws, plants, thin: true, share: understoryShare, material: ( _draw, instances ) => material ??= fernMaterial( shared, instances ) } );
 		[ this.root ] = this.plants.roots;

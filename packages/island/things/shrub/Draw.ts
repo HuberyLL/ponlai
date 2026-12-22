@@ -17,34 +17,35 @@ import { shrub } from './Place.ts';
 
 // The shrub, built from tidewater's shrub (its code, adapted).
 //
-// A low rounded bush about 1.6 m tall: a few bare stems at its foot and five leafy lobes.
+// A low rounded bush: a few bare stems at its foot and five leafy lobes.
 //
 // The form (`shrubRecord`), as tidewater's shrub builds it, value for value
 // (tools/island/verify-plant-shapes.mjs compares the two): three stems from just under the ground
-// toward the second to fourth lobes, 0.6 of the way out and 0.7 of the way up; each lobe filled
-// with leaf-cluster cards spread through it (vegetation/CanopyMesh.ts `lobeCards`, 15 a metre of
-// the lobe's radius, 0.85 m across). One stream, seeded SHRUB.seed, draws all of it in
-// tidewater's order.
-// The crowns (`SHRUB_ROWS`): two variants, tidewater's shrub rows of its lobe table (drawn from the
-// one stream after the trees' three: CanopyMesh.ts `lobeTable`), each lobe scaled about its centre
-// and at most one of the outer three dropped, a dropped lobe's cards left out of the variant's draws.
+// toward the second to fourth lobes, and each lobe filled with leaf-cluster cards spread through it
+// (vegetation/CanopyMesh.ts `lobeCards`). One stream, seeded SHRUB.seed, draws all of it in tidewater's
+// order.
+//
+// The crowns (`SHRUB_ROWS`): two variants, tidewater's shrub rows of its lobe table (CanopyMesh.ts
+// `lobeTable`), each lobe scaled about its centre and at most one of the outer three dropped, a dropped
+// lobe's cards left out of the variant's draws.
+//
 // What the shrub carries beyond tidewater's record, per vertex (`vertexValues`), as the broadleaf
 // tree's (broadleaf/Draw.ts): its share of the height (`plantPart`), its sway (`leafSway`), its limbs,
 // the card's colour (`color`, Materials.ts `shrubCardColour`) and its exposure (`canopy`).
-// The wind (Deform.ts): the whole shrub bends from its foot by a load of its own (SHRUB.wind.load,
-// a starting value: no stiffness of a shrub's stems is published that would give it); each stem
-// bends from its foot (`branchBend`); each lobe's cards swing about the lobe's centre from the
-// foot (`sprayBend` on the lobe's bend), each card fluttering whole. Starting values, to be set on
-// the plant bed.
-// Each prototype has a far level (SHRUB.far: three-sided stems, a third of the cards left out and
-// the rest enlarged to keep the crown's cover), switched by the crown's width.
-// The surfaces are the leaves and the bark it shares with the broadleaf tree (CanopyMaterials.ts) in
-// the shrub's palette (Materials.ts). Drawn as instances (vegetation/PlantInstances.ts): two vegetation kinds,
-// the stems (an ordinary shadow, no prepass) and the leaves (the vegetation's shadow filter and
-// prepass), at the island's shrubs and the plant bed's (Place.ts). Every
-// shrub is drawn on every tier, out of the understory's density (Understory.ts): the shrubs are
-// resources the game's rules count and that block the ground (Resources.ts), so none may be left
-// out of the picture.
+//
+// The wind (Deform.ts): the whole shrub bends from its foot by a load of its own (no stiffness of a
+// shrub's stems is published that would give it); each stem bends from its foot (`branchBend`); each
+// lobe's cards swing about the lobe's centre from the foot (`sprayBend` on the lobe's bend), each card
+// fluttering whole. SHRUB.wind holds starting values, to be set on the plant bed.
+//
+// Each prototype has a far level (SHRUB.far: a third of the cards left out and the rest enlarged to
+// keep the crown's cover), switched by the crown's width. The surfaces are the leaves and the bark it
+// shares with the broadleaf tree (CanopyMaterials.ts) in the shrub's palette (Materials.ts).
+//
+// Drawn as instances (vegetation/PlantInstances.ts), at the island's shrubs and the plant bed's
+// (Place.ts). Every shrub is drawn on every tier, out of the understory's density (Understory.ts): the
+// shrubs are resources the game's rules count and that block the ground (Resources.ts), so none may be
+// left out of the picture.
 
 /** SHRUB_LOBES' crown, tidewater's shrub: its lobes [ x, y, z, radius ] (m), its centre and radii,
  * its height, its seed. */
@@ -89,7 +90,7 @@ export const SHRUB_ROWS = lobeTable( TREES.seed, 8, [ TREES, { variants: SHRUB.v
 type Limbs = ReturnType<typeof branchValues>;
 const NONE = branchValues();
 
-/** The kind's own attributes at a point of the record (`CanopyBuilder.values`): see the header. */
+/** The kind's own attributes at a point of the record (`CanopyBuilder.values`). */
 function vertexValues( p: THREE.Vector3, veg: readonly number[], mat: readonly number[], limbs: Limbs ): Record<string, readonly number[]> {
 
 	const eta = Math.min( 1, Math.max( 0, p.y / SHRUB.height ) );
@@ -116,7 +117,6 @@ export function shrubRecord( level: Level = NEAR ): CanopyBuilder {
 	const foot = new THREE.Vector3( 0, - 0.1, 0 );
 	let limbs = NONE;
 	b.values = ( p, veg, mat ) => vertexValues( p, veg, mat, limbs );
-	// a few bare stems at the foot
 	for ( let i = 0; i < 3; i ++ ) {
 
 		const L = SHRUB.lobes[ i + 1 ];
@@ -130,7 +130,6 @@ export function shrubRecord( level: Level = NEAR ): CanopyBuilder {
 	SHRUB.lobes.forEach( ( L, i ) => cards.push( ...lobeCards( L, i, {
 		count: Math.round( 15 * L[ 3 ] ), size: 0.85, crownC, crownR, rand, flexFn: flex, hScale: SHRUB.height, part: SHRUB_PART.leaves, flatten: 0.8,
 	} ) ) );
-	// a card swings about its lobe's centre, the lobe from the foot
 	emitCards( b, cards, crownC, ( card ) => {
 
 		const lobe = branchValues( foot, card.lobeC, SHRUB.wind.stem );
@@ -212,7 +211,7 @@ class Shrub {
 const OUTLINE = [ [ 0, 0.5 ], [ 0.5, 0.7 ], [ 1, 0.3 ] ] as const;
 
 /** The shrubs in the scene, as two vegetation kinds: the stems (an ordinary shadow) and the leaves. No
- * tier changes their cost (every shrub is drawn: see the header) and they keep no history. */
+ * tier changes their cost (every shrub is drawn) and they keep no history. */
 export const shrubDrawn: DrawnThing = {
 	placed: shrub,
 	build( sites, scene ) {

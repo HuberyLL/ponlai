@@ -68,9 +68,9 @@ export function buildWorldMeshes( data: WorldData, tex: GroundTextures, shared: 
 	for ( const part of data.islands ) island.add( islandMesh( part, cliffMat, dryMat ) );
 	group.add( island );
 
-	// The sea floor's stones lie well under the surface, so they cannot shade anything lit
-	// through the air; submerged receivers take their shadows from the refracted map.
-	// Keeping them out of the sun's map lets it fit the island alone.
+	// The sea floor's stones lie well under the surface, so they cannot shade anything lit through the
+	// air; submerged receivers take their shadows from the refracted map. Keeping them out of the sun's
+	// map lets it fit the island alone.
 	const rocks = new THREE.Mesh( stonesGeometry( data ), rockMat );
 	rocks.name = 'rocks';
 	rocks.receiveShadow = true;
@@ -89,8 +89,7 @@ export function buildWorldMeshes( data: WorldData, tex: GroundTextures, shared: 
 
 }
 
-/** A land chunk's mesh (World.ts's rules above: world space, its box from its ground grid), with
- * what its job derived from it in `userData.part`, the dry material when no water reaches it. */
+/** A land chunk's mesh, with what its job derived from it in `userData.part`. */
 function islandMesh( part: IslandChunk, material: THREE.Material, dryMaterial: THREE.Material ): THREE.Mesh {
 
 	const mesh = new THREE.Mesh( islandGeometry( part ), part.dry ? dryMaterial : material );
@@ -102,7 +101,6 @@ function islandMesh( part: IslandChunk, material: THREE.Material, dryMaterial: T
 
 }
 
-/** The stones' merged mesh. */
 function stonesGeometry( data: WorldData ): THREE.BufferGeometry {
 
 	const geo = meshGeometry( data.stones );
@@ -112,7 +110,6 @@ function stonesGeometry( data: WorldData ): THREE.BufferGeometry {
 
 }
 
-/** The sea floor's mesh: the chunks' near tiles and the far floor. */
 function seabedGeometry( data: WorldData ): THREE.BufferGeometry {
 
 	const { positions, normals, ao, bed, ground, indices } = data.seabed;
@@ -128,7 +125,6 @@ function seabedGeometry( data: WorldData ): THREE.BufferGeometry {
 
 }
 
-/** The world's derived products (`columns`, `subsets`, `grounds`, `triangles`) for its meshes. */
 function derive( world: WorldMeshes, data: WorldData ): void {
 
 	let triangles = 0;

@@ -15,32 +15,26 @@ import type { ThingScene } from './Drawn.ts';
 
 // What the leaved trees' and shrubs' surfaces share: leaf clusters and bark.
 //
-// The broadleaf tree and the shrub wear the leaves and the bark below (`canopySurfaces`); the pine
-// has an atlas and a bark of its own in the same materials (`canopyMaterials`). What tells one from
+// The broadleaf tree and the shrub wear the leaves and the bark below (`canopySurfaces`); the pine has
+// an atlas and a bark of its own in the same materials (`canopyMaterials`). What tells one from
 // another is its `CanopyLook`, in its folder.
 //
 // Leaves: each card a cluster of leaf whorls at the twigs' ends, as tidewater's tree cards are
 // (LeafTextures.js: leaves of 8 to 25 cm in whorls, a sea almond's or a sea hibiscus's): on each of
-// the atlas's four tiles, two layers of a 4 x 4 grid of whorls (the second offset by half a cell and
-// turned), a fifth of the cells empty so the sky shows through, each whorl of six leaves on short
-// stalks at irregular angles and lengths, obovate with a short point, curving a little to one side.
-// Drawn on canvases (vegetation/TreeSurfaces.ts LeafPainter: its mips keep the coverage) in greys,
-// each leaf its own lightness, darker at the stalk and lighter toward the tip with a pale midrib;
-// the colour is the card's (its vertex colour, `cardColour`: a green of the plant's palette, from its
-// darker to its lighter value by the card's random) over the atlas's mean grey, and each plant's
-// own (its look's `tint`, at its place on it, its instance's `look` w). tidewater's compensations for
-// its own light (the outer leaves' yellowing, its occlusion multiplied into the colour, its
-// desaturation) are left out.
-// The crown's occlusion: the card's exposure (the `canopy` attribute) from 0.35 inside to 1 outside
-// on the ambient light (`aoNode`, tidewater's range), as the ambient volume sees only the bamboo's
-// groves (AmbientProbes.ts).
+// the atlas's four tiles, two layers of a grid of whorls, a fifth of the cells empty so the sky shows
+// through. Drawn on canvases (vegetation/TreeSurfaces.ts LeafPainter: its mips keep the coverage) in
+// greys, each leaf its own lightness; the colour is the card's (its vertex colour, `cardColour`) over
+// the atlas's mean grey, and each plant's own (its look's `tint`, at its place on it, its instance's
+// `look` w). tidewater's compensations for its own light (the outer leaves' yellowing, its occlusion
+// multiplied into the colour, its desaturation) are left out. The crown's occlusion: the card's
+// exposure (the `canopy` attribute) from 0.35 inside to 1 outside on the ambient light (`aoNode`,
+// tidewater's range), as the ambient volume sees only the bamboo's groves (AmbientProbes.ts).
+//
 // Bark: tidewater's grey-brown bark, lighter, its two noises baked into tileable maps once at load
-// (TreeSurfaces.ts bakeBarkMaps, `BROADLEAF_BARK`): a fine one along the grain (30 cells round a
-// limb, about 8 a metre along it) and a broad one (6 round, about 2 a metre), their sum the
-// bark's height between its fissures' dark and its plates' grey-brown, the broad one's highs
-// paler (its lichen);
-// the trunk under the crown darker on the ambient light by its share of the height (tidewater's
-// range, from 0.4 at the foot). Its moss on the lower trunk not yet taken.
+// (TreeSurfaces.ts bakeBarkMaps, `BROADLEAF_BARK`): a fine one along the grain (30 cells round a limb,
+// about 8 a metre along it) and a broad one (6 round, about 2 a metre), their sum the bark's height
+// between its fissures' dark and its plates' grey-brown, the broad one's highs paler (its lichen). Its
+// moss on the lower trunk not yet taken.
 
 /** A linear value as sRGB's (0..255). */
 export const toSrgb = ( v: number ) => Math.round( 255 * ( v <= 0.0031308 ? v * 12.92 : 1.055 * v ** ( 1 / 2.4 ) - 0.055 ) );
@@ -83,8 +77,6 @@ export interface CanopyLook {
 	 * if not given, a broadleaf's low round crown) */
 	trunkSky?: number;
 }
-
-// ----------------------------------------------------------------------------------------- leaves
 
 /** An atlas's leaves: its stream's seed, a tile's grid of whorls, a whorl's leaves and their width
  * (of their length), and the atlas's name. */
@@ -210,7 +202,6 @@ function leafMaterial( shared: Shared, atlas: LeafAtlas, plants: PlantInstances,
 		place: placeVertex( v ), tintAt: v.lookVarying.w,
 	} );
 	material.aoNode = mix( float( 0.35 ), float( 1 ), attribute<'float'>( 'canopy', 'float' ) );
-	// the screen-space ambient occlusion (post/GTAO.ts) and shade on the key (post/MeadowShadows.ts)
 	receiveScreenAO( material );
 	receiveScreenShadow( material );
 	// what the leaves over a shaded leaf pass on of the key (vegetation/LeafLight.ts)
@@ -218,8 +209,6 @@ function leafMaterial( shared: Shared, atlas: LeafAtlas, plants: PlantInstances,
 	return material;
 
 }
-
-// ------------------------------------------------------------------------------------------- bark
 
 /** The bark's bake (TreeSurfaces.ts BarkBake): one tile once round a limb (its uv's u) and 3 m
  * along it (tidewater's 10 m stretched the cells into smooth streaks), so the noises' cells repeat
