@@ -335,7 +335,10 @@ async function compareTime( before, after ) {
 		const figures = [ [ 'GPU', r.gpu ], [ 'main thread', r.js ] ].map( ( [ name, m ] ) => {
 
 			const change = 100 * m.delta / m.a, noise = 100 * m.ci / m.a;
-			const say = r.contended || ! Number.isFinite( noise ) ? 'cannot tell' : Math.abs( change ) > noise && Math.abs( change ) >= FINISH.tell / 3 ? change > 0 ? 'SLOWER' : 'faster' : noise > FINISH.tell ? 'cannot tell' : 'the same';
+			// (a run holds six figures, so one of them passes its own noise by a hair now and then: a
+			// difference counts once the least it can be is worth naming)
+			const least = Math.abs( change ) - noise;
+			const say = r.contended || ! Number.isFinite( noise ) ? 'cannot tell' : least >= FINISH.tell / 3 ? change > 0 ? 'SLOWER' : 'faster' : noise > FINISH.tell ? 'cannot tell' : 'the same';
 			// (the main thread's time is noisy where other work runs: its doubt stays on its line)
 			if ( say !== 'cannot tell' || name === 'GPU' ) seen.add( say );
 			return `${ name } ${ m.a } -> ${ m.b } ms (${ change > 0 ? '+' : '' }${ change.toFixed( 1 ) } % ± ${ noise.toFixed( 1 ) }): ${ say }`;

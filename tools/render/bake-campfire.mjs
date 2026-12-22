@@ -97,6 +97,8 @@ async function record() {
 		+ '<script type="module">import \'/tools/render/bake-campfire/page.mjs\';</script></body></html>';
 	const server = await createServer( {
 		root: ROOT, configFile: false, logLevel: 'error',
+		// (its own cache, as tools/render/verify-storage-realloc.mjs)
+		cacheDir: 'node_modules/.vite-bake-campfire',
 		resolve: { alias: { '@fire-pro': clone }, dedupe: [ 'three' ] },
 		optimizeDeps: { noDiscovery: true, include: [ 'three', 'three/webgpu', 'three/tsl' ] },
 		server: { host: '127.0.0.1', port: Number( option( '--port', 5631 ) ), strictPort: true, fs: { allow: [ ROOT, clone ] } },
