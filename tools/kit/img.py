@@ -13,7 +13,7 @@ visual change with it: skills/verifying-rendering-changes/SKILL.md.
 Usage:
   uv run tools/kit/img.py diff  A B            [region] [--thr 1,2,8,32] [--bbox-thr 0] [--heat P] [--json]
   uv run tools/kit/img.py crop  IMG|DIR...     region [--zoom N] --out DIR
-  uv run tools/kit/img.py sheet IMG|DIR...     [region] [--labels a,b] [--cols N] [--diff] [--zoom N | --scale F | --width W] --out FILE
+  uv run tools/kit/img.py sheet IMG|DIR...     [region] [--labels a,b] [--cols N] [--diff] [--zoom N | --scale F | --width W] [--text PX] --out FILE
   uv run tools/kit/img.py thumb IMG|DIR...     [--short 360] [--quality 88] --out DIR
   uv run tools/kit/img.py mean  IMG|DIR...     [--codes] --out FILE
   uv run tools/kit/img.py stats IMG|DIR...     [region] [--pct 1,5,50,95,99] [--oklab] [--linear] [--split] [--cover] [--mask M [--against B]] [--json]
@@ -29,7 +29,8 @@ Options:
   --json        prints JSON instead of a table (diff, stats, flicker, radial)
   diff          --thr levels counted (1,2,8,32); --bbox-thr the box's level (0); --heat a heat map
   crop          --zoom nearest-neighbour factor (1); --out the directory (required)
-  sheet         --labels; --cols; --diff; --zoom (1), --scale or --width; --out the file (required)
+  sheet         --labels; --cols; --diff; --zoom (1), --scale or --width; --text the labels' height
+                in pixels (10); --out the file (required)
   thumb         --short the short side in pixels (360); --quality JPEG quality (88); --out (required)
   mean          --codes averages the code values as stored; --out the file (required)
   stats         --pct percentiles (1,5,50,95,99); --oklab; --linear; --split; --cover; --mask; --against
@@ -148,7 +149,7 @@ def raise_thread():
 
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 from pixels import LEVELS, LUMA, Files, bbox, bias, decode, metrics, stats  # noqa: E402
 
@@ -392,7 +393,8 @@ def cmd_sheet(a):
                 row.append((f"diff x{a.gain:g} (max {st['max']})", to_tile(lut[M], a, label, nearest=True)))
             title = " / ".join(s for s in (gname, label) if s)
             rows.append((title, row))
-    gap, bar = 4, 18
+    gap, bar = 4, a.text + 8
+    font = ImageFont.load_default(a.text)
     cols = max(len(r) for _, r in rows)
     cw = [max((r[j][1].width for _, r in rows if j < len(r)), default=0) for j in range(cols)]
     rh = [max(t.height for _, t in r) + bar for _, r in rows]
@@ -403,7 +405,7 @@ def cmd_sheet(a):
         x = 0
         for j, (label, t) in enumerate(row):
             im.paste(t, (x, y + bar))
-            dr.text((x + 4, y + 3), (f"{title}: {label}" if title and j == 0 else label), fill="white")
+            dr.text((x + 4, y + 3), (f"{title}: {label}" if title and j == 0 else label), fill="white", font=font)
             x += cw[j] + gap
         y += h + gap
     out = Path(a.out)
@@ -1038,6 +1040,7 @@ def main():
     p.add_argument("--zoom", type=int, default=1)
     p.add_argument("--scale", type=float)
     p.add_argument("--width", type=int)
+    p.add_argument("--text", type=int, default=10, help="the labels' height in pixels")
     p.add_argument("--out", required=True)
     p.set_defaults(fn=cmd_sheet)
 
