@@ -98,8 +98,9 @@
 // Its window on the default view at `--elev 22 --weather clear` is 11.9 to 14.5 (the base 13.2 on
 // the island before it was generated, within 10 %; the generated islands read 13.1 to 13.2 on
 // medium seed 1, small seed 2 and large seed 3): run it so (`--pages land,landAmbient` reads it
-// alone) before merging a change to the sky's light, the haze or the ambient light; a change that
-// moves it on purpose restates the window here. A view with no reading counts as outside.
+// alone) before merging a change that should leave the lighting as it is, to catch a shift nobody
+// meant. The window records the present balance and is no target: a change to the lighting restates
+// it here. A view with no reading counts as outside.
 //
 // Output: in --out, meadow-light.json (every view's measures, the sun's actual elevation and its
 // azimuth from the view), per view <view>.png (the normal page's canvas) and <view>.sort.png (the

@@ -43,7 +43,7 @@ the game, `?review` the tools' art-review scene.
   `tools/**/verify-*.mjs`.
 - Never start a GPU tool to see its options: it queues for the lock and renders. `--help` prints its
   manual and starts nothing.
-- A script needed a second time, or by another task, becomes a tool. A truly one-off script stays in
+- A script needed a second time, or by another task, becomes a tool. A one-off script stays in
   the task's artifacts folder and runs through `node tools/kit/qos.mjs <command>`.
 - Everything that renders the scene in a browser takes the GPU lock
   (`node tools/kit/gpu-lock.mjs run [--shared] -- <command>`): timing runs hold it alone, paused
@@ -53,18 +53,18 @@ the game, `?review` the tools' art-review scene.
 
 ## Skills
 
-Each is `skills/<name>/SKILL.md`, with this project's facts in `docs/bindings/<name>.md`:
-building-cinematic-stylised-realism (the look, materials), diagnosing-nondeterministic-frames
-(frames that differ by run), diagnosing-visual-defects (faults on screen),
-fitting-a-look-to-reference-images (lighting, atmosphere, post-processing),
-measuring-performance-changes (frame time), removing-motion-stutters (stutters),
-verifying-rendering-changes (renders), writing-docs-and-skills (docs, rules),
-writing-tools-and-checks (checks), writing-tsl-and-passes (TSL, passes, GPU buffers).
+Each is `skills/<name>/SKILL.md`, the project's facts in `docs/bindings/<name>.md`:
+building-cinematic-stylised-realism (the look, lighting, materials),
+diagnosing-nondeterministic-frames (frames differing by run), diagnosing-visual-defects (faults on
+screen), fitting-a-look-to-reference-images (given images), measuring-performance-changes (frame
+time), removing-motion-stutters (stutters), verifying-rendering-changes (renders),
+writing-docs-and-skills (docs, rules), writing-tools-and-checks (checks), writing-tsl-and-passes
+(GPU work).
 
 ## Rules for every change
 
-- Lookdev and lighting are kept strictly apart (`docs/design/art-direction.md`, How the look is
-  made). A new material follows the building skill and its binding's Materials section.
+- The look's pages and values record what stands, not a limit (`docs/design/art-direction.md`). No
+  material makes up for the lighting; a new one follows the building skill's binding, Materials.
 - Simulation and generation are deterministic and path-independent: the world, the weather, the
   wind and every integrated state are functions of the land, seeds, scene clock and weather, never
   of the path or the thread count. After a scene jump, the page holds what a fresh load holds
@@ -195,6 +195,6 @@ The folders in full: `ARCHITECTURE.md`, Code map; file by file: `node tools/repo
 the render pipeline's test scenes. `packages/render/`: the render pipeline, built without the
 island. `packages/island/`: the island, its world generated once in chunks. `packages/game/`: the
 game at `/`, its headless rules in `sim/`. `tools/`: checks, captures, probes, profiling, the GPU
-lock, the code lint. `packages/render/`, `packages/island/` and `tools/` have their own rules in an
-`AGENTS.md`. `skills/`: linked from `.claude/skills/`. `docs/`: the documentation by kind
+lock, the code lint. `packages/render/`, `packages/island/` and `tools/` have their own
+`AGENTS.md`. `skills/`: linked from `.claude/skills/`. `docs/`: the docs by kind
 (`docs/README.md`). `public/` (git-ignored): the assets.

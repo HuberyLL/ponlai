@@ -7,6 +7,11 @@ update them when an art decision changes. The measured values of the look are in
 [Look values](../reference/look-values.md). Each module's header comment describes how the code
 produces them.
 
+These pages describe the look as it stands. They are where a change starts, not a limit on it: any
+method or value here gives way to one that makes the island look better, shown by captures from
+before and after. The change then updates the page. What the island is (its kinds of plant and
+creature, its weathers, its flat land, its people) changes by the owner's decision.
+
 - [The island](island.md): the land, the cliffs, the sea floor, the meadow, the bamboo, the
   yunpeng, the wind.
 - [Sea and sky](sea-and-sky.md): the sea, its foam and its water, the sun, the atmosphere and fog,
@@ -27,9 +32,9 @@ Contents of this page:
 
 ## The look
 
-- The scene is a small island in an open sea, a visual sample for a game, with an eastern
-  aesthetic inspired by Ghost of Tsushima. It is realistic with a touch of fantasy, with calm,
-  painterly lighting, restrained colour, and wide fields of grass that move together in the wind.
+- The scene is a small island in an open sea, the world of a game, with an eastern aesthetic. It is
+  realistic with a touch of fantasy, with calm, painterly lighting, restrained colour, and grass
+  that moves together in the wind.
 - The fantasy lives in the world: the island, its bamboo, its yunpeng, its creatures from the old
   texts, and later the sea's glow at night. Post-processing adds only a light touch, so the whole
   scene keeps the airy feel of an immortals' island (Penglai). What the fantasy never includes is
@@ -55,11 +60,11 @@ makes these decisions:
   [building-cinematic-stylised-realism](../../skills/building-cinematic-stylised-realism/SKILL.md).
 - A material is never tuned to make up for the lighting. Tuning it that way bakes the lighting's
   error into its albedo, and the material breaks again whenever the lighting changes.
-- The style sits in three places: the content chosen, global departures in the lighting, and
-  post-processing. The lighting departs from physical correctness only globally, by weather and
-  time of day: the ambient balance, the sky's brightness and the haze. Post-processing is the
-  exposure, the tone mapping and the colour grading. A change in any of these places changes every
-  material together.
+- The style sits in three places: the content (what stands on the island and how it is shaped),
+  global departures in the lighting, and post-processing. The lighting departs from physical
+  correctness only globally, by weather and time of day: the ambient balance, the sky's brightness
+  and the haze. Post-processing is the exposure, the tone mapping and the colour grading. A change
+  in the lighting or in post-processing changes every material together.
 - The content is chosen: few kinds of plant in one place, quiet textures with little noise, and
   leaves that let light through. Which real things stand on the island is the art decision. Colour
   may be pushed, but only for the whole world at once and only within what the real things could
@@ -92,10 +97,9 @@ Tsushima", SIGGRAPH 2020; "Real-Time Samurai Cinema", SIGGRAPH 2021).
   land shows where the light comes from. A stone or a figure has a lit side and a shadowed side,
   and it casts its shadow on what lies beside it. The meadow shows the light in its slopes, in the
   light that passes through its blades, and in the sheen that a gust sweeps over it.
-- Nothing brightens the shadows toward the lit areas except the graded bounce light described
-  below. In particular, the island gets no extra share of sky light (a "clear shade"), no grade
-  tone that softens the contrast and recolours the lit and shadowed areas, no extra recolouring of
-  a low sun, and no film-style day for night.
+- Avoid lifting the shadows over the whole frame, by a gain on the sky's light or by a softer grade:
+  the shaded clumps come so near the lit ones that the meadow no longer shows where the light comes
+  from.
 - On a clear day, the higher the sun, the harder the contrast between the sunlit ground and the
   shadows.
 - Sunlit ground lights what stands over it from below, with one bounce for every lit surface. The
@@ -105,8 +109,6 @@ Tsushima", SIGGRAPH 2020; "Real-Time Samurai Cinema", SIGGRAPH 2021).
   light is raised above the physically correct value at every sun height the day reaches. It is
   raised most with the sun 9 to 20 degrees up, in the morning and the evening alike, and it returns
   to the physically correct value as the sun nears the horizon.
-- Real phenomena are not exaggerated: there is no glow around every highlight, and no hue is turned
-  by more than a few degrees (the colour grade turns no hue by more than 7 degrees).
 
 ## Shadows and fill light
 
@@ -199,9 +201,6 @@ Post-processing develops the frame in stages, in this order:
 The local tone mapping, the tone curve's working colour space, the white balance and the colour
 grading lookup tables are techniques that Patry presented (SIGGRAPH 2021). The tone curve's toe,
 the shadow contrast, the vignette, the bloom and the blend of two tables are this project's own.
-
-There are no lens effects that a photograph of a real place would not have: no tilt-shift miniature
-blur, and no lens flares forced into the frame. The optional effects above follow the same rule.
 
 ## How the look is judged
 

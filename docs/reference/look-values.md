@@ -1,8 +1,9 @@
 # Look values
 
 This page lists the measured values of the island's look: lighting and shadows, exposure, water
-and albedo. Design quantities (a size, a height or an angle chosen for the look) stay on the design
-page, beside the decision they belong to. What each value means for the look, and why, is in
+and albedo. They record the look as it stands and change with it; none is a target to keep. Design
+quantities (a size, a height or an angle chosen for the look) stay on the design page, beside the
+decision they belong to. What each value means for the look, and why, is in
 [Art direction](../design/art-direction.md) and the subject pages it lists.
 
 ## Lighting and shadows
