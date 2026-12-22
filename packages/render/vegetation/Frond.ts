@@ -13,8 +13,7 @@ import { smooth } from './TreeMesh.ts';
 //
 // A pinnate frond is a curved rachis with a strip of leaflets off each side.
 //
-// What a pinnate leaf is built from (a fern's fronds, packages/island/things/fern/Draw.ts; a banana's,
-// banana/Draw.ts; a palm's to come), after tidewater's fronds (its code, adapted):
+// After tidewater's fronds (its code, adapted):
 // - The rachis (`frondRachis`): `segs` steps of length / segs from the origin, each at the azimuth
 //   turned by `twist` along it and at the elevation lowered by bend s^bendPow toward the tip, so it
 //   rises and arches over.
@@ -56,7 +55,7 @@ const _v1 = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const _v3 = new THREE.Vector3();
 
-/** A frond: see the header. Angles in radians, lengths in metres. */
+/** See the header. Angles in radians, lengths in metres. */
 export interface FrondOptions {
 	origin: THREE.Vector3;
 	azimuth: number;
@@ -82,7 +81,7 @@ export interface FrondOptions {
 	sBase?: number;
 }
 
-/** The frond's rachis: its segs + 1 points from the origin to the tip. */
+/** segs + 1 points from the origin to the tip */
 export function frondRachis( o: FrondOptions ): THREE.Vector3[] {
 
 	const { origin, azimuth, elevation, bend, twist = 0, length, segs = 8, bendPow = 1.4 } = o;
@@ -102,7 +101,7 @@ export function frondRachis( o: FrondOptions ): THREE.Vector3[] {
 
 }
 
-/** The frond's two wings into `b` (see the header). */
+/** into `b` (see the header) */
 export function addFrond( b: CanopyBuilder, o: FrondOptions ): void {
 
 	const {
@@ -128,7 +127,6 @@ export function addFrond( b: CanopyBuilder, o: FrondOptions ): void {
 			Nup.crossVectors( S, T ).normalize();
 			const Ll = Math.max( leafLen( s ), minWidth );
 			const al = leafAngle( s );
-			// the frond rolls about its rachis toward the tip: one wing hangs lower than the other
 			const be = droop( s ) + sigma * roll * s * s;
 			side.copy( S ).multiplyScalar( sigma * Math.cos( be ) ).addScaledVector( Nup, - Math.sin( be ) );
 			ld.copy( T ).multiplyScalar( Math.cos( al ) ).addScaledVector( side, Math.sin( al ) ).normalize();
@@ -144,7 +142,6 @@ export function addFrond( b: CanopyBuilder, o: FrondOptions ): void {
 
 		}
 
-		// normals from the grid, turned to the frond's upper side
 		const idx: number[][] = [];
 		for ( let k = 0; k <= segs; k ++ ) {
 
@@ -184,8 +181,7 @@ export function addFrond( b: CanopyBuilder, o: FrondOptions ): void {
 
 }
 
-/** A petiole's points from `origin` (see the header): segs + 1 of them. Angles in radians, lengths
- * in metres. */
+/** segs + 1 points from `origin` (see the header). Angles in radians, lengths in metres. */
 export function petiolePoints( origin: THREE.Vector3, dirH: THREE.Vector3, length: number, el0: number, el1: number, segs = 6 ): THREE.Vector3[] {
 
 	const pts = [ origin.clone() ];
@@ -203,7 +199,7 @@ export function petiolePoints( origin: THREE.Vector3, dirH: THREE.Vector3, lengt
 
 }
 
-/** A whole blade: see the header. Angles in radians, lengths in metres. */
+/** See the header. Angles in radians, lengths in metres. */
 export interface BladeOptions {
 	attach: THREE.Vector3;
 	dirH: THREE.Vector3;
@@ -226,14 +222,13 @@ export interface BladeOptions {
 	flutter?: number;
 }
 
-/** A whole blade into `b` (see the header). */
+/** into `b` (see the header) */
 export function addBlade( b: CanopyBuilder, o: BladeOptions ): void {
 
 	const {
 		attach, dirH, pitch, bend, L, W, yBack = 0, env, cup = 0, roll = 0, wave = 0,
 		segsY = 8, segsX = 2, part, age = 0, seed = 0, phase = 0, s0 = 0.5, flutter = 0.6,
 	} = o;
-	// the side axis, level
 	const S = new THREE.Vector3( - dirH.z, 0, dirH.x ).normalize();
 	const rollQ = new THREE.Quaternion();
 	const T = new THREE.Vector3(), N = new THREE.Vector3(), Sr = new THREE.Vector3();
@@ -307,7 +302,7 @@ export function addBlade( b: CanopyBuilder, o: BladeOptions ): void {
 
 }
 
-/** A stalk: see the header. Lengths in metres. */
+/** See the header. Lengths in metres. */
 export interface StalkOptions {
 	radius: ( f: number ) => number;
 	radial?: number;
@@ -320,7 +315,7 @@ export interface StalkOptions {
 	W?: number;
 }
 
-/** A tube along the polyline `pts` into `b` (see the header). */
+/** along the polyline `pts` into `b` (see the header) */
 export function addTube( b: CanopyBuilder, pts: readonly THREE.Vector3[], o: StalkOptions ): void {
 
 	const { radius, radial = 4, part, age = 0, seed = 0, phase = 0, s0 = 0, s1 = 0.5, W = 0.1 } = o;

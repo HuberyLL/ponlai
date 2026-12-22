@@ -1,45 +1,35 @@
 // The app's world: the land and its chunks generated on a worker pool, cached and merged.
 //
-// The app's world: the land and its chunks generated on a pool of
-// chunk workers (chunkWorker.ts), read from the per-chunk cache where it holds them
-// (WorldCache.ts), and merged into one WorldData (ChunkMerge.ts) that the app draws (World.ts:
-// the island a mesh per land chunk, every other kind merged).
+// The workers (chunkWorker.ts) read each chunk from the cache where it holds it (WorldCache.ts), and the
+// chunks are merged into one WorldData (ChunkMerge.ts) that the app draws (World.ts).
 //
 // - The pool: hardwareConcurrency - 2 workers, leaving the main thread and the compositor a core
 //   each, at most MOST_WORKERS: generation is nearly all of a new world's wait, and shortens with
 //   every core up to about there.
-// - Order of work: the land first (one job: the land, the chunks it has, the far floor), then
-//   every chunk, nearest the camera's pivot first. A chunk job looks the
-//   chunk up in the cache; the first one that misses asks for the land field (a few tenths of a
-//   second, once per land), which the main thread hands to every worker, and the chunks that
-//   missed run again and are built. A land that missed the cache (a new land: some chunk will miss
-//   too) asks for the field at once, before any chunk's lookup has come back. A reload
-//   that finds the land and every chunk never builds the field. A lookup of a key the cache did not
-//   hold when the worker opened it misses without asking IndexedDB (WorldCache.ts), so a chunk run
-//   again after the field never waits for the other workers' writes, and a cold load costs what
-//   one with `worldCache=off` does.
-//   (The worker that builds the field keeps it and sends a copy for every other worker, which the
-//   main thread passes on without copying: rather than each job sent its window, as a window is 4 MB and
-//   a load would copy several times the field's bytes, and rather than the main thread cloning it, about
-//   10 MB on the main thread.)
+// - Order of work: the land first (one job: the land, the chunks it has, the far floor), then every
+//   chunk, nearest the camera's pivot first. A chunk job looks the chunk up in the cache; the first one
+//   that misses asks for the land field (a few tenths of a second, once per land), which the main
+//   thread hands to every worker, and the chunks that missed run again and are built. A land that
+//   missed the cache (a new land: some chunk will miss too) asks for the field at once, before any
+//   chunk's lookup has come back. A reload that finds the land and every chunk never builds the field.
+//   (The worker that builds the field sends a copy for every other worker, which the main thread passes
+//   on: a window sent with each job, 4 MB, would copy several times the field's bytes over a load, and
+//   a clone on the main thread about 10 MB there.)
 // - The merge runs once every chunk has arrived, in rows ( cj, then ci ), so the world is the same
 //   whatever order the workers finish in, and the same as the node tools' serial path
 //   (tools/island/world-node.mjs).
 // - Cache keys: a format version, the generator's hash (tools/repo/vite-world-generator.mjs: every
-//   source the worker imports), what the record is made from, and the browser. The land's: the
-//   seed, the size, `plants` and the groves' look (`bamboo`), which only the land's job reads (its
-//   placement, LandPlacement.ts), and for a saved island the hash of its record (IslandRecord.ts),
-//   which it is built from instead: where that misses, the land's job takes the fresh land of the
-//   save's name if the cache holds it and it holds the record's land and resources (as a new game
-//   and its first 继续 do), so a saved island costs no second land while the generator is the same.
-//   A chunk's: its land's name (IslandRecord.ts `landIdentity`: the
-//   lattice and what its terrain is built from, which the land's job returns), its options and the
-//   chunk; a chunk reads nothing else of the land, so a saved island shares its chunks with the
-//   fresh one of its seed while the generator is the same.
+//   source the worker imports), what the record is made from, and the browser. The land's: the seed,
+//   the size, `plants` and the groves' look (`bamboo`), which only the land's job reads (its placement,
+//   LandPlacement.ts), and for a saved island the hash of its record (IslandRecord.ts), which it is
+//   built from instead: where that misses, the land's job takes the fresh land of the save's name if the
+//   cache holds it and it holds the record's land and resources (as a new game and its first 继续 do),
+//   so a saved island costs no second land while the generator is the same. A chunk's: its land's name
+//   (IslandRecord.ts `landIdentity`), its options and the chunk; a chunk reads nothing else of the land,
+//   so a saved island shares its chunks with the fresh one of its seed while the generator is the same.
 //   `worldCache=off` (WorldStart.ts) builds every chunk and stores none.
 // - Eviction: once every chunk has arrived, one worker gets a `keep` job with this load's keys (the
-//   land's first), and the cache keeps only the records of this land and the one loaded before it
-//   (WorldCache.ts), so new games on other seeds do not pile lands up on disk.
+//   land's first; WorldCache.ts).
 
 import { WORLD_GENERATOR_HASH } from 'virtual:world-generator';
 import { mergeChunks, type LandData } from './ChunkMerge.ts';
@@ -114,13 +104,9 @@ export function loadWorld( options: WorldOptions = {}, { cache = true, pivot, pr
 	const { worldSeed = 1, worldSize = 'medium', island = null, contactOcclusion = true, canopyShadow = CANOPY_SHADE, plants = true, bamboo = null } = options;
 	const generator = cache ? WORLD_GENERATOR_HASH : null;
 	const named = ( ...parts: unknown[] ) => generator === null ? null : JSON.stringify( [ CACHE_FORMAT, generator, ...parts, cacheBrowser() ] );
-	// (the land's placement reads the groves' look too; a saved island is named by its record)
 	const landKey = named( 'land', { worldSeed, worldSize, plants, bamboo, island: island && textHash( JSON.stringify( island ) ) } );
-	// the fresh land of its name, which a saved island's job takes where it holds the record's land
-	// and resources (the generator unchanged since the save: chunkWorker.ts)
+	// the fresh land of its name, which a saved island's job may take
 	const freshKey = island ? named( 'land', { worldSeed, worldSize, plants, bamboo, island: null } ) : null;
-	// a chunk's, by its land's name (the land's job gives it), which a saved island and the fresh
-	// one it was saved from share
 	const key = ( ci: number, cj: number ) => named( 'chunk', { land: land!.identity, contactOcclusion, canopyShadow, plants }, ci, cj );
 	const threads = wanted ?? Math.min( MOST_WORKERS, Math.max( 1, ( navigator.hardwareConcurrency || 4 ) - 2 ) );
 	let land: LandData | null = null;
@@ -154,7 +140,6 @@ export function loadWorld( options: WorldOptions = {}, { cache = true, pivot, pr
 			slot.worker.postMessage( job, { transfer } );
 
 		};
-		// gives every idle worker its next job
 		const pump = () => {
 
 			for ( const slot of pool ) {
@@ -178,7 +163,6 @@ export function loadWorld( options: WorldOptions = {}, { cache = true, pivot, pr
 		const finish = () => {
 
 			mark( 'chunks' );
-			// the cache keeps this land's records and the last land's, and deletes the rest;
 			// sent before `close`, which waits for it
 			if ( generator !== null ) {
 
@@ -235,8 +219,7 @@ export function loadWorld( options: WorldOptions = {}, { cache = true, pivot, pr
 
 					field = true;
 					mark( 'field' );
-					// every other worker cuts its chunks' windows from a copy (made by the worker that
-					// built it, which keeps its own: the main thread only passes the buffers on)
+					// every other worker cuts its chunks' windows from a copy
 					const copies = [ ...reply.copies ];
 					for ( const other of pool ) {
 

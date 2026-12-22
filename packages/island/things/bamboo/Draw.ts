@@ -8,71 +8,48 @@ import { CROWN, bamboo, type CulmSite } from './Place.ts';
 
 // Penglai's bamboo: the culms built where the groves place them, in a few groves on the land.
 //
-// Penglai's bamboo (浮筠之簳): "green leaves, purple stems, seeds as big as pearls" (Wang Jia, Shiyi
-// ji, book 10, on Penglai), the one plant that text gives the island itself, the wind in its leaves
-// ringing like bells and chimes. The text gives the bamboo its name, not its look. Its kin here is a
-// green running bamboo of the genus Phyllostachys: culms that come up a fresh green and age to a
-// yellower, duller olive, mottled brown low down, a pale ring at each node and a bloom of wax under
-// it, the narrow leaves in fans at the twigs' ends. It grows in a few groves round the island's open
-// middle and single culms (Place.ts: where each culm stands, its height, girth, age, lean and bow);
-// this module builds the culms there, the material colours them (Materials.ts).
+// Penglai's bamboo (浮筠之簳): "green leaves, purple stems, seeds as big as pearls" (Wang Jia, Shiyi ji,
+// book 10, on Penglai), the one plant that text gives the island itself, the wind in its leaves ringing
+// like bells and chimes. The text gives the bamboo its name, not its look: its kin here is a green
+// running bamboo of the genus Phyllostachys, and the form is after groves of it. Place.ts says where
+// each culm stands and its height, girth, age, lean and bow; Materials.ts colours it.
 //
-// A culm's form, after groves of Phyllostachys:
-// - Straight internodes, short at the foot and longer up the culm (about three times its girth), a
-//   smooth tube from node to node, the node read from the material's ring (Materials.ts); leaning
-//   and bowing over at the top in an arc as its site says. No swell at the node: a tube wider at a
-//   node's foot than the internode below it ends would leave an open ring there.
-// - The branches: from a little over halfway up, at every node, alternately to one side and the other
-//   (turned toward the way the culm leans), longest in the middle of the leafy part and short (an
-//   eighth of the culm), rising and then drooping; a small tuft at the culm's top. Below them the
-//   culm stands bare.
-// - The leaves: a few sprays of narrow leaves on cards along each branch's outer part, hanging down
-//   from it steeply and turned every way about the line they hang along (Materials.ts's
-//   atlas), so a culm's leaves hang in loose drooping layers with the sky and the culms showing
-//   between them, not a ball of foliage, and some of them face the eye from the side as from above
-//   (cards laid flat show only their edges from the side); their normals bent out from the crown's
-//   middle and up (`LEAF_NORMAL`), the inner ones darker (the cards' vertex colours). The crown's
-//   middle, not the culm's axis: the branches all turn toward the way the culm leans, so from the
-//   axis every leaf faced that way, and a culm leaning away from the sun had all its leaves turned
-//   from it (`Crown`).
-// - A culm's lower part sees the sky only through its grove's canopy (by its grove's density and
-//   the point's share of its height, as Groves.ts `groveSky`), so a grove is dark inside; the
-//   material takes it only without the ambient volume, which sees the canopy itself
-//   (Materials.ts).
-// Each culm bends in the one wind from its own foot (its instance's), most at its top (`leafSway` x,
-// its yield ( 1 - stiffness ) eta^2, and w, eta, the share of its height) and by its wind load, its
-// crown's drag over its stiffness (`culmLoad`: its height over its radius to the fourth), each at
-// its own rate and phase (Deform.ts mainBend); the gusts carry most of that bend, so neighbouring
-// culms move together as a gust runs through the grove and apart only a little on their own; each
-// spray flutters from its twig on its own phase as the gusts pass (Deform.ts leafFlutter). Each
-// branch and the cards on it swing on their own about its start, bent downwind the more the wind
-// crosses it (Deform.ts branchBend, its start and end and yield on every vertex: TreeMesh.ts
-// BRANCH_ATTRIBUTES), its yield from its thickness (BAMBOO.branchStiffness), and each spray on its
-// branch again (Deform.ts sprayBend, from the card's foot along it).
-// A prototype's form draws from one stream seeded by its number; its cards from a stream of their
-// own (TreeMesh.ts streamAt).
+// - The culm is a smooth tube from node to node, the node read from the material's ring. No swell at
+//   the node: a tube wider at a node's foot than the internode below it ends would leave an open ring
+//   there.
+// - The branches start a little over halfway up, at every node, alternately to one side and the other
+//   (turned toward the way the culm leans), longest in the middle of the leafy part, rising and then
+//   drooping.
+// - The leaves are a few sprays on cards along each branch's outer part, hanging steeply and turned
+//   every way about the line they hang along, so they hang in loose drooping layers with the sky and
+//   the culms showing between them, not a ball of foliage, and some face the eye from the side as from
+//   above (cards laid flat show only their edges from the side). Their normals bend out from the
+//   crown's middle (`Crown`), not the culm's axis: the branches all turn toward the way the culm leans,
+//   so from the axis every leaf faced that way, and a culm leaning away from the sun had all its leaves
+//   turned from it.
 //
-// Drawn as instances (vegetation/PlantInstances.ts): a few prototypes, each one upright culm with
-// its branches and leaves built at the origin (BAMBOO.prototypes: a band of heights by a band of
-// girths, each from a fixed seed, so the same on every page); every site
-// an instance of the nearest, scaled to its height and girth, turned to the way it leans, leaning
-// and bowing by its site (`stemAxis`, the curve this module built each culm along). Its `look`
-// carries the culm's age, the groves' density at its foot, 1 (the leaves' shade, Materials.ts
-// leafMaterial) and its place on the leaf band (Materials.ts leafBandAt). The instance's wind
-// is read at its own foot, so each culm meets a passing gust in its own time. Each prototype has a
-// far level (BAMBOO.far: a culm of four sides, a ring every few nodes, no branches' wood, half its leaf
-// cards, the outer ones kept and enlarged to keep its cover) that takes over where its culm is a few
-// pixels wide (vegetation/Lod.ts LEVEL_SWITCH).
+// The wind: each culm bends from its own foot by its wind load (`culmLoad`), at its own rate and phase
+// (Deform.ts mainBend); the gusts carry most of that bend, so neighbouring culms move together as a
+// gust runs through the grove and apart only a little on their own. Each branch swings about its start
+// (branchBend), each spray on its branch again (sprayBend) and flutters (leafFlutter).
 //
-// Two vegetation kinds: the culms and branches (an ordinary shadow, no depth prepass) and the
-// leaves (the vegetation's shadow filter and depth prepass, drawn before the terrain), each a group
-// of the prototypes' draws, from one GPU cull. A culm's resource (a clump: Resources.ts) is found
-// from its foot; a cut culm is hidden in place (ResourceView.ts). The views to check it by: views.json,
-// for tools/kit/look.mjs's and capture-set.mjs's `--views-file`. Not yet: the game's planting.
+// A prototype's form draws from one stream seeded by its number; its cards from a stream of their own
+// (TreeMesh.ts streamAt).
+//
+// Drawn as instances (vegetation/PlantInstances.ts): every site an instance of the nearest prototype
+// (BAMBOO.prototypes), scaled to its height and girth, turned to the way it leans, leaning and bowing
+// by its site (`stemAxis`). Its `look` carries the culm's age, the groves' density at its foot, 1 (the
+// leaves' shade, Materials.ts leafMaterial) and its place on the leaf band (Materials.ts leafBandAt).
+// The far level (BAMBOO.far) takes over where the culm is a few pixels wide (vegetation/Lod.ts
+// LEVEL_SWITCH).
+//
+// A culm's resource (a clump: Resources.ts) is found from its foot; a cut culm is hidden in place
+// (ResourceView.ts). The views to check it by: views.json, for tools/kit/look.mjs's and
+// capture-set.mjs's `--views-file`. Not yet: the game's planting.
 
 const BAMBOO = {
 	internode: [ 0.1, 0.24 ] as const, // internode length at the foot and up the culm (m, of a 7.2 m culm)
-	branches: CROWN.from, // branches from this share of a culm's height up
+	branches: CROWN.from, // the share of a culm's height they start at
 	branch: CROWN.branch, // the longest branch (of the height)
 	card: 0.5, // a leaf card's side (m)
 	crownReach: 0.8, // a leaf is in the open (its shade's radial share 1) from this share of the crown's farthest corner out (`spray`; the leaves' mean shade 0.66)
@@ -94,7 +71,6 @@ const BAMBOO = {
 	far: { sides: 4, branches: false, cards: 0.5, segment: 1 },
 };
 
-// the internodes' reference culm (BAMBOO.internode): its height and foot radius (m)
 const REF = { height: 7.2, radius: 0.02 };
 
 // The culm's wall: a share of its diameter, and its axial modulus (Pa), moso bamboo's (P. G. Dixon
@@ -123,11 +99,10 @@ function culmLoad( height: number, radius: number ): number {
 
 }
 
-/** The culms' and branches' mesh layout: `culm` (where in its internode, 0 at the node below to 1
- * at the node above), where it hangs on the culm (`plantPart`, PlantInstances.ts), the sway (as the
- * leaf cards': `leafSway`) and the branch a vertex lies on (`branchFrom`, `branchTo`: TreeMesh.ts
- * BRANCH_ATTRIBUTES; the wood carries no spray, so not the spray's two). The leaves' layout carries
- * all four (`leafLayout`), interleaved in one buffer to stay within WebGPU's eight vertex buffers. */
+/** The culms' and branches' mesh layout: `culm` (where in its internode, 0 at the node below to 1 at the
+ * node above), where it hangs on the culm (`plantPart`), the sway (`leafSway`) and the branch a vertex
+ * lies on (`branchFrom`, `branchTo`: TreeMesh.ts BRANCH_ATTRIBUTES; the wood carries no spray, so not
+ * the spray's two). */
 const LIMBS = Object.keys( BRANCH_ATTRIBUTES );
 const WOOD_LIMBS = [ 'branchFrom', 'branchTo' ];
 const culmLayout = () => new MeshBuilder( { culm: 1, [ PLANT_PART ]: 2, leafSway: 4, branchFrom: 4, branchTo: 4 }, WOOD_LIMBS );
@@ -139,13 +114,11 @@ const NONE = branchValues();
 /** A prototype's culm, upright at the origin and turned to +x (its instances lean and turn it). */
 interface Culm {
 	height: number; radius: number;
-	/** eta, the share of the culm's height at a point, 0..1 */
 	eta: ( y: number ) => number;
 }
 
-/** What a level builds: the culm's sides, the least length of a segment of its tube (a ring at
- * each node on the near level, 0; whole internodes at least that long on the far one), whether the
- * branches' wood is drawn, the leaf cards' share kept. */
+/** What a level builds: the least length of a segment of the culm's tube is 0 on the near one (a ring at
+ * each node), and `cards` is the share of the leaf cards kept. */
 interface Level { sides: number | null; segment: number; branches: boolean; cards: number }
 const NEAR: Level = { sides: null, segment: 0, branches: true, cards: 1 };
 const FAR: Level = { sides: BAMBOO.far.sides, segment: BAMBOO.far.segment, branches: BAMBOO.far.branches, cards: BAMBOO.far.cards };
@@ -168,28 +141,26 @@ interface Build { culms: MeshBuilder; leaves: MeshBuilder; rng: Rng; level: Leve
 
 const upright = ( height: number, radius: number ): Culm => ( { height, radius, eta: ( y ) => Math.min( 1, Math.max( 0, y / height ) ) } );
 
-// ------------------------------------------------------------------ a culm's mesh
-
 const axisAt = ( c: Culm, s: number, out: THREE.Vector3 ) => out.set( 0, s * c.height, 0 );
-// the wind's sway at a point of a prototype: eta^2 (the instance's yield multiplies it) and eta
+// the wind's sway at a point: eta^2 (the instance's yield multiplies it), the flutter, its phase and
+// eta
 const swayAt = ( c: Culm, y: number, flutter: number, phase: number ) => [ c.eta( y ) ** 2, flutter, phase, c.eta( y ) ];
 
 const _t = new THREE.Vector3(), _n = new THREE.Vector3(), _bn = new THREE.Vector3();
 const _d = new THREE.Vector3(), _a = new THREE.Vector3();
 
-/** A straight segment of tube from `a` to `b` (radii ra, rb), its rings `values` carry; `phase`
- * runs from p0 to p1 (the internode's); on the culm's tube (`hang` null: each ring hangs from its
- * own height) or off it, hanging from share `hang` of the culm. */
+/** A straight segment of tube from `a` to `b` (radii ra, rb), its phase (the internode's) from p0 to p1;
+ * on the culm's tube (`hang` null: each ring hangs from its own height) or off it, hanging from share
+ * `hang` of the culm. */
 function segment( mesh: MeshBuilder, c: Culm, a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: number, sides: number, rings: readonly number[], values: { p0: number; p1: number; hang: number | null; phase: number; branch: Branch } ): void {
 
 	tube( mesh, c, rings.map( ( s ) => ( { at: a.clone().lerp( b, s ), r: ra + ( rb - ra ) * s, phase: values.p0 + ( values.p1 - values.p0 ) * s } ) ), sides, values );
 
 }
 
-/** A tube through `rings` (each its centre, radius and phase), its rings shared by the pieces on
- * either side, each square to the line through its neighbours (an end's, to its piece); the rest
- * as `segment`'s. A ring shared halves the vertices a tube of many pieces takes: the culm's phase
- * runs on over its nodes (the material takes its fraction), and a branch's is one throughout. */
+/** A tube through `rings`, each square to the line through its neighbours. The pieces on either side
+ * share a ring, which halves the vertices a tube of many pieces takes: the culm's phase runs on over
+ * its nodes (the material takes its fraction), and a branch's is one throughout. */
 function tube( mesh: MeshBuilder, c: Culm, rings: readonly { at: THREE.Vector3; r: number; phase: number }[], sides: number, values: { hang: number | null; phase: number; branch: Branch } ): void {
 
 	const first = mesh.count, row = sides + 1;
@@ -225,8 +196,6 @@ function tube( mesh: MeshBuilder, c: Culm, rings: readonly { at: THREE.Vector3; 
 
 }
 
-/** One culm: its tube through its nodes (a straight piece from node to node), then its branches and
- * leaves. */
 function culm( b: Build, c: Culm ): void {
 
 	const { rng, level } = b;
@@ -247,9 +216,7 @@ function culm( b: Build, c: Culm ): void {
 	// the foot a little into the ground
 	const below = new THREE.Vector3( 0, - 0.15, 0 );
 	segment( b.culms, c, below, axisAt( c, 0, _a ).clone(), c.radius * 1.05, c.radius, sides, [ 0, 1 ], { p0: 0.5, p1: 1, hang: null, phase, branch: NONE } );
-	// the tube: a ring at the foot's node and then at each node at least level.segment above the
-	// last ring, and the top; its phase the node's number, so it runs on over the internodes, one a
-	// whole internode (the material takes its fraction)
+	// the tube's phase is the node's number, so it runs on over the internodes, one a whole internode
 	const rings = [ 0 ];
 	for ( let k = 1; k < nodes.length; k ++ ) if ( nodes[ k ] - nodes[ rings[ rings.length - 1 ] ] >= level.segment || k === nodes.length - 1 ) rings.push( k );
 	tube( b.culms, c, rings.map( ( k ) => ( { at: axisAt( c, nodes[ k ] / c.height, _a ).clone(), r: radiusAt( nodes[ k ] / c.height ), phase: k } ) ), sides, { hang: null, phase, branch: NONE } );
@@ -258,8 +225,7 @@ function culm( b: Build, c: Culm ): void {
 
 		const s0 = nodes[ k ] / c.height;
 		const a = axisAt( c, s0, _a ).clone();
-		// two branches at each node in the upper part, a main one and a lesser, alternately to
-		// either side
+		// a main branch and a lesser
 		if ( s0 >= BAMBOO.branches && k > 0 && s0 < 0.97 ) {
 
 			branch( b, c, a, s0, side, 0, radiusAt( s0 ), phase );
@@ -269,7 +235,7 @@ function culm( b: Build, c: Culm ): void {
 		}
 
 	}
-	// the top: a tuft of sprays round the last node, drooping (the far level every other one)
+	// a tuft of sprays round the last node, drooping
 	const top = axisAt( c, 1, _a ).clone();
 	const tip = new THREE.Vector3( 0, 1, 0 );
 	const tuft = 8, kept = Math.round( tuft * level.cards );
@@ -284,9 +250,8 @@ function culm( b: Build, c: Culm ): void {
 
 }
 
-/** A branch from the culm's node at `at` (s along the culm), out to one `side` (the node's main
- * one, or the `lesser` beside it): up and out, then drooping, with sprays along it (the far level
- * the outer ones, enlarged to keep their cover). */
+/** A branch from the culm's node at `at` (s along the culm), out to one `side` (the node's main one, or
+ * the `lesser` beside it); the far level keeps the outer sprays, enlarged to keep their cover. */
 function branch( b: Build, c: Culm, at: THREE.Vector3, s: number, side: number, lesser: number, r: number, phase: number ): void {
 
 	const { rng, level } = b;
@@ -295,21 +260,19 @@ function branch( b: Build, c: Culm, at: THREE.Vector3, s: number, side: number, 
 	const flat = new THREE.Vector3( Math.cos( az ), 0, Math.sin( az ) );
 	const rise = 0.7 - 0.5 * s + 0.2 * rng();
 	const dir = flat.clone().add( new THREE.Vector3( 0, rise, 0 ) ).normalize();
-	// longest in the middle of the leafy part
 	const middle = ( 1 + BAMBOO.branches ) / 2;
 	const length = BAMBOO.branch * c.height * ( 1 - 6 * ( s - middle ) ** 2 ) * ( 0.75 + 0.4 * rng() ) * ( 1 - 0.4 * lesser );
 	if ( length < 0.15 ) return;
 	const end = at.clone().addScaledVector( dir, length ).add( new THREE.Vector3( 0, - 0.25 * length, 0 ) );
 	const mid = at.clone().addScaledVector( dir, length * 0.55 );
 	const curve = new THREE.QuadraticBezierCurve3( at.clone().addScaledVector( dir, r ), mid, end );
-	// the branch's wind: from its start to its end, stiffer the thicker it is
+	// stiffer the thicker it is
 	const foot = r * 0.32;
 	const give = 1 - Math.min( 0.9, BAMBOO.branchStiffness * foot / BAMBOO.branchRadius );
 	const wood = branchValues( curve.v0, end, give );
 	const steps = 3;
 	if ( level.branches ) tube( b.culms, c, Array.from( { length: steps + 1 }, ( _, i ) => ( { at: curve.getPoint( i / steps ), r: r * 0.32 * ( 1 - i / steps * 0.7 ), phase: 0.5 } ) ), 4, { hang: s, phase, branch: wood } );
-	// sprays along it, hanging out along the branch and steeply down (every draw taken, so both
-	// levels place the same cards)
+	// every draw is taken on both levels, so they place the same cards
 	const cards = 1 + Math.floor( rng() * 2 + length * 3.5 );
 	const kept = Math.max( 1, Math.round( cards * level.cards ) );
 	for ( let k = 0; k < cards; k ++ ) {
@@ -326,15 +289,13 @@ function branch( b: Build, c: Culm, at: THREE.Vector3, s: number, side: number, 
 
 }
 
-/** A leaf card from `from`, its spray hanging out along `out` (the atlas tile's up), turned about
- * it up to about 70 degrees either way, its upper face the front, on `branch` (its attributes,
- * TreeMesh.ts branchValues), hanging from share `hang` of the culm; its normal bent out from the
- * culm and up, its colour the exposure. */
+/** A leaf card from `from`, its spray hanging out along `out` (the atlas tile's up), its upper face the
+ * front, hanging from share `hang` of the culm; its colour the exposure. */
 function spray( b: Build, c: Culm, from: THREE.Vector3, out: THREE.Vector3, size: number, hang: number, branch: Branch ): void {
 
 	const rng = streamAt( from, 23 );
 	const Y = out.clone().normalize();
-	// the card's width across the spray, turned about it every way short of edge-on from above
+	// turned about the spray every way short of edge-on from above (up to about 70 degrees either way)
 	const X = new THREE.Vector3().crossVectors( UP, Y );
 	if ( X.lengthSq() < 1e-4 ) X.set( 1, 0, 0 );
 	X.normalize().applyAxisAngle( Y, ( rng() - 0.5 ) * 2.4 );
@@ -349,7 +310,6 @@ function spray( b: Build, c: Culm, from: THREE.Vector3, out: THREE.Vector3, size
 	const inset = 2 / 512;
 	const flutterPhase = rng();
 	const first = b.leaves.count;
-	// the spray's own swing, from its foot along the card
 	const limbs = sprayValues( branch, from, from.clone().addScaledVector( Y, size ), 1 - BAMBOO.sprayStiffness );
 	for ( const [ cx, cy, u, v ] of [ [ - 0.5, 0, 0, 0 ], [ 0.5, 0, 1, 0 ], [ 0.5, 1, 1, 1 ], [ - 0.5, 1, 0, 1 ] ] ) {
 
@@ -360,7 +320,6 @@ function spray( b: Build, c: Culm, from: THREE.Vector3, out: THREE.Vector3, size
 			continue;
 
 		}
-		// out from the crown's middle, toward the card's own normal and up (`LEAF_NORMAL`)
 		const away = new THREE.Vector3( p.x - b.crown.x, 0, p.z - b.crown.z );
 		const radial = Math.min( 1, away.length() / b.crown.reach );
 		away.normalize();
@@ -382,8 +341,6 @@ function spray( b: Build, c: Culm, from: THREE.Vector3, out: THREE.Vector3, size
 
 }
 
-// ------------------------------------------------------------------ the prototypes and instances
-
 // the culms' prototypes, ( height band, girth band ) as height * girths + girth
 const CULM_PROTOTYPES = BAMBOO.prototypes.heights * BAMBOO.prototypes.girths;
 // a band's middle, of `count` bands of equal ratio over [ lo, hi ] (its geometric middle), and the
@@ -391,8 +348,7 @@ const CULM_PROTOTYPES = BAMBOO.prototypes.heights * BAMBOO.prototypes.girths;
 const bandMiddle = ( [ lo, hi ]: readonly [ number, number ], count: number, k: number ) => lo * ( hi / lo ) ** ( ( k + 0.5 ) / count );
 const bandOf = ( [ lo, hi ]: readonly [ number, number ], count: number, x: number ) => Math.min( count - 1, Math.max( 0, Math.floor( Math.log( x / lo ) / Math.log( hi / lo ) * count ) ) );
 
-/** Prototype `k`'s culm: its band's middle height and girth (GROVES.height is a load-time setting, read
- * here once). */
+/** GROVES.height is a load-time setting, read here once. */
 function prototypeCulm( k: number ): Culm {
 
 	const P = BAMBOO.prototypes;
@@ -401,8 +357,8 @@ function prototypeCulm( k: number ): Culm {
 
 }
 
-/** Prototype `k`'s crown (`Crown`): its near level's cards measured, from the same seed, so both
- * levels take their leaves' light from one crown. */
+/** Prototype `k`'s crown: its near level's cards measured, from the same seed, so both levels take their
+ * leaves' light from one crown. */
 function crownOf( k: number ): Crown {
 
 	const corners: THREE.Vector3[] = [];
@@ -413,7 +369,6 @@ function crownOf( k: number ): Crown {
 
 }
 
-/** A prototype's two meshes at a level, from its fixed seed. */
 function prototypeMesh( k: number, level: Level ): { culms: THREE.BufferGeometry; leaves: THREE.BufferGeometry } {
 
 	const b: Build = { culms: culmLayout(), leaves: leavesLayout(), rng: mulberry32( 0xba3b00 + k ), level, crown: crownOf( k ) };
@@ -423,7 +378,6 @@ function prototypeMesh( k: number, level: Level ): { culms: THREE.BufferGeometry
 
 }
 
-/** The sites' instances, in their order: each culm of the prototype nearest its height and girth. */
 function instances( sites: readonly CulmSite[] ): PlantInstance[] {
 
 	const P = BAMBOO.prototypes;
@@ -445,10 +399,7 @@ function instances( sites: readonly CulmSite[] ): PlantInstance[] {
 
 }
 
-// ------------------------------------------------------------------ the bamboo in the scene
-
-/** The bamboo at `sites`: its prototypes' draws under `culms` and `leaves`, in its surfaces
- * (Materials.ts: the leaves' atlas, made once). */
+/** `plants` draws its prototypes under `culms` and `leaves`. */
 export class Bamboo {
 
 	readonly plants: PlantInstances;
@@ -471,7 +422,6 @@ export class Bamboo {
 		} );
 		[ this.culms, this.leaves ] = this.plants.roots;
 		for ( const mesh of this.culms.children ) mesh.userData.culms = true;
-		// before the terrain, as all the vegetation (the turf it covers then fails the depth test)
 		for ( const mesh of this.leaves.children ) mesh.renderOrder = - 1;
 
 	}
@@ -484,8 +434,6 @@ export const grownCulm = () => ( { wind: BAMBOO_WIND, load: culmLoad( GROVES.hei
 // where the pointer meets a culm: its bare foot, then its leafy crown
 const OUTLINE = [ [ 0, 0 ], [ 0.2, 0 ], [ 0.4, 0 ], [ 0.55, 0 ], [ 0.65, 0.45 ], [ 0.85, 0.5 ], [ 1, 0.2 ] ] as const;
 
-/** The bamboo in the scene, as two vegetation kinds: the culms (an ordinary shadow) and the leaves. No
- * tier changes their cost and they keep no history. */
 export const bambooDrawn: DrawnThing<CulmSite> = {
 	placed: bamboo,
 	build( sites, { shared } ) {

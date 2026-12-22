@@ -4,11 +4,10 @@ import { bloomDraws, buildDrawsNow, pipelineQuad, renderWithAsyncPipelines, type
 
 // Ahead-of-time pipeline compiles, so no frame stalls on building a pipeline.
 //
-// Ahead-of-time pipeline compiles (the frame graph's warm-up, FrameGraph.warm, the sky's and the
-// shadow maps', `compileLatentInto`, and the sun map's first redraw, `compileByRendering`):
-// every draw the frame will make, built and handed to WebGPU's async pipeline creation before the
-// frame that first shows it, so no frame stalls on a pipeline (a weather change, the first bolt, a
-// storm's spray, fog setting in, the upscale switching on).
+// Every draw the frame will make is built and handed to WebGPU's async pipeline creation before the
+// frame that first shows it (a weather change, the first bolt, a storm's spray, fog setting in, the
+// upscale switching on): by the frame graph's warm-up (FrameGraph.warm), the sky's and the shadow maps'
+// (`compileLatentInto`), and the sun map's first redraw (`compileByRendering`).
 //
 // three r187's `renderer.compileAsync` builds its draws' node states one await at a time, each
 // under the render target, MRT, render context and side it was queued with (Renderer.js
@@ -46,8 +45,7 @@ function quadVertexNode( quad: THREE.QuadMesh ): THREE.Node | null {
 
 }
 
-/** What a compile built: the node states of its draws, and a promise that resolves once their
- * pipelines exist. */
+/** `done` resolves once the draws' pipelines exist. */
 export interface Compiled { states: NodeState[]; done: Promise<void> }
 
 /** Compiles the draws of `object` (a scene, or an object to be drawn as part of `scene`) for
@@ -58,7 +56,6 @@ export interface Compiled { states: NodeState[]; done: Promise<void> }
  * visible and in the camera's view, and calls the scene's and the objects' `onBeforeRender`. */
 export function compileBound( renderer: THREE.WebGPURenderer, object: THREE.Object3D, camera: THREE.Camera, scene: THREE.Scene | null = null, callDepth = 0 ): Compiled {
 
-	// a full-screen quad compiles with the vertex node its render() sets
 	const quad = ( object as THREE.QuadMesh ).isQuadMesh === true ? ( object as THREE.QuadMesh ).material as THREE.NodeMaterial : null;
 	const vertexNode = quad ? quad.vertexNode : null;
 	if ( quad ) quad.vertexNode = quadVertexNode( object as THREE.QuadMesh );
@@ -91,8 +88,7 @@ function compileTargeted( renderer: THREE.WebGPURenderer, object: THREE.Object3D
 
 }
 
-// Runs `compile` with the renderer bound to `target` and `mrt`, the depth and stencil flags the
-// target's own, and restores the binding before it returns.
+// Restores the binding before it returns.
 function withBinding<T>( renderer: THREE.WebGPURenderer, target: THREE.RenderTarget | null, mrt: THREE.MRTNode | null, compile: () => T ): T {
 
 	const previous = renderer.getRenderTarget(), previousMrt = renderer.getMRT();
@@ -159,7 +155,6 @@ function perSide( mesh: THREE.Mesh ): THREE.Mesh[] | null {
 
 }
 
-/** The scene an object is part of (its root), if it is in one. */
 export function sceneOf( object: THREE.Object3D ): THREE.Scene | null {
 
 	let o: THREE.Object3D | null = object;
@@ -190,7 +185,6 @@ export function compileLatent( renderer: THREE.WebGPURenderer, objects: readonly
 		for ( const root of objects ) {
 
 			root.updateMatrixWorld( true );
-			// the double-sided meshes go as their copies, the rest as they are
 			const copies: THREE.Mesh[] = [];
 			root.traverse( ( object ) => {
 
@@ -287,11 +281,8 @@ export function holdKernels( renderer: THREE.WebGPURenderer, compile: () => void
 
 }
 
-// ---- chains: the passes a full-screen material renders before itself
-
-/** What compiling a chain found: the pipelines' promise, and the passes it could not reach (nodes
- * that render in `updateBefore` which the walker does not know, or a bloom not set up): the frame
- * graph primes the chain instead. */
+/** `unreached`: the passes the walker could not reach (nodes that render in `updateBefore` which it does
+ * not know, or a bloom not set up); the frame graph primes the chain instead. */
 export interface ChainCompile { done: Promise<void>; unreached: string[] }
 
 // BloomNode draws its passes with a QuadMesh of its own module: the same geometry and camera as
@@ -344,7 +335,7 @@ class Walker {
 
 	}
 
-	// as updateBefore draws them (three/DrawBuilds.ts `bloomDraws`), each blur's input set as it sets it
+	// as updateBefore draws them (three/DrawBuilds.ts `bloomDraws`)
 	private bloom( bloom: BloomNode, depth: number ): void {
 
 		for ( const [ material, target, colour ] of bloomDraws( bloom ) ) {
@@ -372,10 +363,9 @@ class Walker {
 
 }
 
-/** Compiles a full-screen `quad` with the renderer's binding as it is now, then the passes its
- * material renders before it (a bloom: its high-pass, blur and composite materials into their
- * targets), and theirs in turn. Each nested pass compiles with the state its updateBefore draws
- * with (its target and its depth flags, no MRT). */
+/** Compiles a full-screen `quad` with the renderer's binding as it is now, then the passes its material
+ * renders before it (a bloom's), and theirs in turn, each with the state its updateBefore draws with
+ * (its target and its depth flags, no MRT). */
 export function compileQuad( renderer: THREE.WebGPURenderer, quad: THREE.QuadMesh ): ChainCompile {
 
 	const first = compileBound( renderer, quad, ( quad as unknown as { camera: THREE.Camera } ).camera );
@@ -386,9 +376,8 @@ export function compileQuad( renderer: THREE.WebGPURenderer, quad: THREE.QuadMes
 
 }
 
-/** Compiles the passes of nodes a frame-graph pass runs itself (their `updateBefore`, at the top
- * level: a bloom's high pass, blurs and composite into their targets), and the passes those draws
- * render in turn. */
+/** Compiles the passes of nodes a frame-graph pass runs itself (their `updateBefore`, at the top level),
+ * and the passes those draws render in turn. */
 export function compileNodes( renderer: THREE.WebGPURenderer, nodes: readonly THREE.Node[] ): ChainCompile {
 
 	const walker = new Walker( renderer );

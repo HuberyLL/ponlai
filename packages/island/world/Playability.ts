@@ -10,16 +10,14 @@
 // times (a shape scaled is the same shape, so k changes little: most islands take two draws, a
 // few three, which adds about a quarter of a second to a world's generation).
 // It is played on if it passes every check in `CHECKS` (docs/design/island.md, Playability):
-// - level: under any house's footprint (an 8 m square) on the plateau the ground rises and falls by
-//   at most `level` m;
+// - level: under any house's footprint on the plateau the ground rises and falls by at most `level` m;
 // - one land: the land is one piece;
 // - no narrows: at most `narrow` of the land lies outside the land opened by a disc of `neck` m
 //   radius (necks and spits too narrow to use);
 // - it fits: every land cell within LAND_RADIUS of the world's centre;
 // - deep: some land lies `deep` m in from the coast (Terrain.ts `inlandDepth`), where a grove and a
 //   stand of pines can stand off the coast's walk (things/bamboo/Groves.ts GROVES `narrow`,
-//   things/pine/Place.ts PINES `wide`), so the island holds the timber and bamboo the game needs; a ring of land
-//   round a lagoon can be narrower;
+//   things/pine/Place.ts PINES `wide`), so the island holds the timber and bamboo the game needs;
 // - one walk: the ground people walk on (WorldShapes.ts `walkableAt`) is one piece, but for pieces
 //   under `scrap` m^2 (a few cells of sand at the swash's edge or between a cliff's rim and a beach,
 //   which navigation meshes drop as Recast's minimum region area does, about 6 m^2 by its demo's
@@ -42,11 +40,9 @@ import { buildTerrain, drawTerrain, FLAT_ROLL, landDistance, terrainAt, terrainS
 
 // `rolled` is how far under the plateau's own level (m) the ground counts as the coast's band.
 export const CHECKS = { level: 0.1, neck: 6, narrow: 0.05, deep: 8, rolled: FLAT_ROLL, scrap: 4 };
-// The flat land's fit (see the header): k's first value (m, about the mean over many islands; a
-// beach all round about doubles it), how near the size's the flat land is kept (a share) and the
-// most draws.
+// The flat land's fit: k's first value (m, about the mean over many islands; a beach all round about
+// doubles it), how near the size's the flat land is kept (a share) and the most draws.
 const FIT = { k: 13, within: 0.01, draws: 4 } as const;
-/** The most candidates a seed draws. */
 export const TRIES = 16;
 // the house's footprint the level check reads (m), the grid's cell (m)
 const HOUSE = 8, GRID = 0.5;
@@ -54,7 +50,6 @@ const HOUSE = 8, GRID = 0.5;
 // (Terrain.ts INLAND, 17 m) the ground is the plateau, whose swell rises at a few hundredths.
 const WALK_INLAND = 20;
 
-/** What the checks measured on a candidate. */
 export interface Playability {
 	flat: number; // the flat land's area: the largest plateau stretch's (m^2)
 	level: number; // the most the ground rises and falls under a house on the plateau (m)
@@ -87,8 +82,7 @@ export interface Island {
 /** A candidate's seed: the world's own first, then hashes of it and the candidate's number. */
 export const candidateSeed = ( seed: number, k: number ) => k === 0 ? seed : ( hash3i( seed, k, 4241 ) * 4294967296 ) | 0;
 
-/** One candidate: its island, drawn until its flat land is the size's, its terrain and what the
- * checks measured. */
+/** One candidate, drawn until its flat land is the size's, and what the checks measured. */
 export function candidate( seed: number, size: WorldSize ): Omit<Island, 'seed' | 'candidate' | 'tries' | 'size'> {
 
 	const target = WORLD_SIZES[ size ].flat;
@@ -172,7 +166,6 @@ export function measure( shape: Shape, terrain: TerrainGrids ): Omit<Playability
 	let level = 0;
 	for ( let k = 0; k < n; k ++ ) if ( on[ k ] === 1 ) level = Math.max( level, hi[ k ] - lo[ k ] );
 
-	// one land
 	const landSeen = new Uint8Array( n );
 	let pieces = 0;
 	for ( let k = 0; k < n; k ++ ) if ( d[ k ] < 0 && ! landSeen[ k ] ) {
@@ -199,8 +192,8 @@ export function measure( shape: Shape, terrain: TerrainGrids ): Omit<Playability
 
 }
 
-/** The pieces of ground people walk on (WorldShapes.ts `walkableAt`) of `scrap` m^2 or more, on the
- * checks' grid, judged on the lattice's own distance and the terrain. */
+/** The pieces of ground people walk on of `scrap` m^2 or more, on the checks' grid, judged on the
+ * lattice's own distance and the terrain. */
 export function walksOf( shape: Shape, terrain: TerrainGrids ): number {
 
 	const land = shape.land, box = land.bounds(), pad = 6;
@@ -230,7 +223,6 @@ export function walksOf( shape: Shape, terrain: TerrainGrids ): number {
 
 }
 
-/** Which checks the measures pass. */
 export function judge( m: Omit<Playability, 'passed' | 'pass'> ): Playability {
 
 	const C = CHECKS;

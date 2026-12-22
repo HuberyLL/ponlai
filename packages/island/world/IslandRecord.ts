@@ -8,23 +8,22 @@ import { beachStart, landMiddle, type TerrainDraw, type TerrainGrids } from './T
 
 // What a save keeps of its island: the land, what the terrain is built from, and what the rules read.
 //
-// A world is generated from its name (WorldSeed.ts), and a change to the generator would make
-// another island of the same name. So a save keeps, once, what of its island the game's rules read
-// and what the island must be drawn from to agree with them (`IslandRecord`), and a saved game's
-// island is built from that record, never from its name (WorldLand.ts `recordedLand`):
+// A world is generated from its name (WorldSeed.ts), and a change to the generator would make another
+// island of the same name. So a save keeps, once, what of its island the game's rules read and what the
+// island must be drawn from to agree with them, and a saved game's island is built from that record,
+// never from its name (WorldLand.ts `recordedLand`):
 // - `land`: the land lattice (LandLattice.ts), as runs (`writeBits`);
 // - `area`, `tail`, `draw`: what the terrain's rasters are built from with the land (Terrain.ts
 //   `TerrainShape`, `TerrainDraw`), so the terrain is built again rather than saved (4.8 MB);
 // - `candidate`: which of the seed's candidates the island is (Playability.ts), for people;
-// - `walk`: the ground people walk on, a bit per cell of the game's ground grid (GROUND_CELL over
-//   the land lattice's extent: game/sim/grid.ts), as runs;
-// - `start`: the game's start (`gameStart`), where a new game's islanders wake: on a beach by the
-//   palms, and in a record of an island made without such a beach the land's middle;
+// - `walk`: the ground people walk on, a bit per cell of the game's ground grid, as runs;
+// - `start`: the game's start (`gameStart`); in a record of an island made without a beach by the palms
+//   it is the land's middle;
 // - `culms`, `pines`, `palms`, `shrubs`, `outcrops`: the placement of the land's resources
 //   (LandPlacement.ts), which the island draws;
 // - `resources`: their roster (Resources.ts), which the rules read.
-// The land's height is not kept: the rules do not read it, and the people and buildings the game
-// draws stand on the ground the island draws.
+// The land's height is not kept: the rules do not read it, and what the game draws stands on the ground
+// the island draws.
 //
 // The record is plain JSON data in this key order, its numbers at full precision (JSON keeps a
 // double exactly), so a record read back is the one written and a game saves to the same bytes.
@@ -44,7 +43,6 @@ export const WALK_SIDE = Math.round( 2 * LAND.half / GROUND_CELL );
 // A palm as a save keeps it: the saves' own format, whatever the island's palms are (things/palm/).
 type PalmRecord = ThingSite & { height: number; lean: number; curve: number };
 
-/** What a save keeps of its island (see the header). */
 export interface IslandRecord {
 	candidate: number;
 	land: string;
@@ -64,7 +62,6 @@ export interface IslandRecord {
 /** The record's keys, in the order written. */
 export const ISLAND_KEYS = [ 'candidate', 'land', 'area', 'tail', 'draw', 'walk', 'start', 'culms', 'pines', 'palms', 'shrubs', 'outcrops', 'resources' ] as const;
 
-/** The placement of the land's resources: the part of a record a placement holds too. */
 export type RecordedPlacement = Pick<IslandRecord, 'culms' | 'pines' | 'palms' | 'shrubs' | 'outcrops' | 'resources'>;
 
 /** The record's part of a placement (LandPlacement.ts), in the record's order. */
@@ -79,11 +76,10 @@ export function recordedPlacement( placed: LandPlacement ): RecordedPlacement {
  * the saves' format, so only this file ties the two. */
 export const recordedThings = ( record: RecordedPlacement ): ThingSites => ( { bamboo: record.culms, pine: record.pines, palm: record.palms, shrub: record.shrubs } );
 
-/** The game's start on a land, where a new game's first islanders wake: a place on a beach's sand by
- * the roster's palms (Terrain.ts `beachStart`: the sand people walk on, `walk` a byte per cell of
- * the game's ground grid), and on a land without such sand its middle (Terrain.ts `landMiddle`).
- * A function of the land's rasters, its walkable ground and its roster alone, so a land gives the
- * same start wherever it is asked. */
+/** The game's start on a land, where a new game's first islanders wake: a place on a beach's sand by the
+ * roster's palms (Terrain.ts `beachStart`; `walk` a byte per cell of the game's ground grid), and on a
+ * land without such sand its middle (`landMiddle`). A function of the land's rasters, its walkable
+ * ground and its roster alone, so a land gives the same start wherever it is asked. */
 export function gameStart( terrain: TerrainGrids, walk: Uint8Array, resources: readonly Resource[] ): { x: number; z: number } {
 
 	const cell = ( v: number ) => Math.floor( ( v + LAND.half ) / GROUND_CELL );
@@ -149,7 +145,6 @@ export function readBits( text: string, side: number, set: ( i: number, j: numbe
 
 }
 
-/** The land lattice of a record. */
 export function recordLand( record: IslandRecord ): LandLattice {
 
 	const land = new LandLattice();
@@ -167,9 +162,7 @@ export function recordWalk( record: IslandRecord ): Uint8Array {
 
 }
 
-/** What a save keeps of an island (see the header): the land (its lattice, its terrain's shape and
- * draw, which candidate it is), the walkable ground (a byte per ground cell), the game's start and
- * the placement of its resources. */
+/** What a save keeps of an island; `walk` a byte per ground cell. */
 export function islandRecord( island: {
 	land: LandLattice; area: number; tail: [ number, number ] | null; draw: TerrainDraw; candidate: number;
 	walk: Uint8Array; start: { x: number; z: number }; placed: LandPlacement;
@@ -198,11 +191,10 @@ const STONE = [ 'x', 'z', 'size', 'room', 'units', 'thickness', 'lift' ];
 const ROCK = [ 'x', 'z', 's', 'sy', 'y', 'floor', 'rot', 'seed' ];
 const DRAW_NUMBERS = [ 'fraction', 'swellHeading', 'wide', 'narrow', 'ox', 'oz', 'lagoon' ];
 
-// whether a value is a bit grid of `side` cells as runs
 const bits = ( v: unknown, side: number ) => typeof v === 'string' && readBits( v, side, () => undefined );
 
-/** A record read as outside input: the record when it has the record's shape (its keys in order,
- * each of its kind; see the header), else null. */
+/** A record read as outside input: the record when it has the record's shape (its keys in order, each
+ * of its kind), else null. */
 export function readIsland( value: unknown ): IslandRecord | null {
 
 	if ( ! isObject( value ) ) return null;
@@ -249,9 +241,8 @@ export function textHash( text: string ): string {
 
 }
 
-/** The name of a land in the cache: a hash of what its chunks are built from (the lattice and what
- * its terrain is built from, the draw included), the same for a land made from its seed and from a
- * save's record of it. */
+/** The name of a land in the cache: a hash of what its chunks are built from, the same for a land made
+ * from its seed and from a save's record of it. */
 export function landIdentity( land: { land: string; area: number; tail: [ number, number ] | null; draw: TerrainDraw } ): string {
 
 	return textHash( JSON.stringify( [ land.land, land.area, land.tail, land.draw ] ) );

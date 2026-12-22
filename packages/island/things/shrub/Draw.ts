@@ -17,38 +17,21 @@ import { shrub } from './Place.ts';
 
 // The shrub, built from tidewater's shrub (its code, adapted).
 //
-// A low rounded bush: a few bare stems at its foot and five leafy lobes.
-//
-// The form (`shrubRecord`), as tidewater's shrub builds it, value for value
-// (tools/island/verify-plant-shapes.mjs compares the two): three stems from just under the ground
-// toward the second to fourth lobes, and each lobe filled with leaf-cluster cards spread through it
-// (vegetation/CanopyMesh.ts `lobeCards`). One stream, seeded SHRUB.seed, draws all of it in tidewater's
-// order.
-//
-// The crowns (`SHRUB_ROWS`): two variants, tidewater's shrub rows of its lobe table (CanopyMesh.ts
-// `lobeTable`), each lobe scaled about its centre and at most one of the outer three dropped, a dropped
-// lobe's cards left out of the variant's draws.
-//
-// What the shrub carries beyond tidewater's record, per vertex (`vertexValues`), as the broadleaf
-// tree's (broadleaf/Draw.ts): its share of the height (`plantPart`), its sway (`leafSway`), its limbs,
-// the card's colour (`color`, Materials.ts `shrubCardColour`) and its exposure (`canopy`).
+// The form (`shrubRecord`) is built as tidewater's (things/Drawn.ts): three stems from just under the
+// ground toward the second to fourth of five leafy lobes, each filled with leaf-cluster cards spread
+// through it (vegetation/CanopyMesh.ts `lobeCards`). The crowns (`SHRUB_ROWS`) are two variants, as the
+// broadleaf tree's (broadleaf/Draw.ts), at most one of the outer three lobes dropped.
 //
 // The wind (Deform.ts): the whole shrub bends from its foot by a load of its own (no stiffness of a
 // shrub's stems is published that would give it); each stem bends from its foot (`branchBend`); each
 // lobe's cards swing about the lobe's centre from the foot (`sprayBend` on the lobe's bend), each card
-// fluttering whole. SHRUB.wind holds starting values, to be set on the plant bed.
+// fluttering whole.
 //
-// Each prototype has a far level (SHRUB.far: a third of the cards left out and the rest enlarged to
-// keep the crown's cover), switched by the crown's width. The surfaces are the leaves and the bark it
-// shares with the broadleaf tree (CanopyMaterials.ts) in the shrub's palette (Materials.ts).
-//
-// Drawn as instances (vegetation/PlantInstances.ts), at the island's shrubs and the plant bed's
-// (Place.ts). Every shrub is drawn on every tier, out of the understory's density (Understory.ts): the
-// shrubs are resources the game's rules count and that block the ground (Resources.ts), so none may be
-// left out of the picture.
+// Every shrub is drawn on every tier, out of the understory's density (Understory.ts): the shrubs are
+// resources the game's rules count and that block the ground (Resources.ts), so none may be left out of
+// the picture.
 
-/** SHRUB_LOBES' crown, tidewater's shrub: its lobes [ x, y, z, radius ] (m), its centre and radii,
- * its height, its seed. */
+/** tidewater's shrub, SHRUB_LOBES' crown: its lobes [ x, y, z, radius ] (m), its centre and radii. */
 export const SHRUB = {
 	height: 1.6,
 	seed: 31,
@@ -60,14 +43,13 @@ export const SHRUB = {
 		[ 0.35, 1.25, - 0.25, 0.48 ],
 	] as readonly Lobe[],
 	crown: { centre: [ 0, 0.7, 0 ] as const, radii: [ 1.1, 0.75, 1.1 ] as const },
-	// the lobe table: tidewater's shrub rows (two variants of eight, at most one lobe dropped)
 	variants: { count: 2, drops: 1 },
 	// the crown's width over its height, for its level switch
 	width: 2.2,
 	far: { cards: 2 / 3 },
 	wind: {
-		// the main bend's load in fair's mean wind (Deform.ts mainBend's lambda_0), the yields
-		// ( 1 - stiffness ) of a stem on its foot and of a lobe's cards about its centre
+		// the main bend's load in fair's mean wind (Deform.ts mainBend's lambda_0), the yields of a stem on
+		// its foot and of a lobe's cards about its centre
 		load: 0.04, stem: 0.3, lobe: 0.5,
 		// a card's flutter in a gust's core (m: Deform.ts leafFlutter's A_l, the whole card)
 		flutter: 0.03,
@@ -77,7 +59,7 @@ export const SHRUB = {
 /** tidewater's part ids of a shrub's leaves and stems (PlantGeometry.js), the record's `mat` x. */
 export const SHRUB_PART = { leaves: 4, stems: 5 } as const;
 
-/** A level: a stem's sides and the share of the cards it keeps. */
+/** A stem's sides and the share of the cards it keeps. */
 interface Level { stems: number; cards: number }
 export const NEAR: Level = { stems: 3, cards: 1 };
 const FAR: Level = { stems: 3, cards: SHRUB.far.cards };
@@ -90,7 +72,6 @@ export const SHRUB_ROWS = lobeTable( TREES.seed, 8, [ TREES, { variants: SHRUB.v
 type Limbs = ReturnType<typeof branchValues>;
 const NONE = branchValues();
 
-/** The kind's own attributes at a point of the record (`CanopyBuilder.values`). */
 function vertexValues( p: THREE.Vector3, veg: readonly number[], mat: readonly number[], limbs: Limbs ): Record<string, readonly number[]> {
 
 	const eta = Math.min( 1, Math.max( 0, p.y / SHRUB.height ) );
@@ -105,8 +86,7 @@ function vertexValues( p: THREE.Vector3, veg: readonly number[], mat: readonly n
 
 }
 
-/** The shrub's record at a level (`NEAR` is tidewater's buildShrubNear( 31 ), value for value, with
- * the kind's attributes beside it). */
+/** The shrub's record at a level (NEAR: tidewater's buildShrubNear( 31 )). */
 export function shrubRecord( level: Level = NEAR ): CanopyBuilder {
 
 	const rand = mulberry32( SHRUB.seed );
@@ -140,14 +120,11 @@ export function shrubRecord( level: Level = NEAR ): CanopyBuilder {
 
 }
 
-// ------------------------------------------------------------------ the prototypes and instances
-
 const LIMBS = [ ...Object.keys( BRANCH_ATTRIBUTES ), 'canopy' ];
 const WOOD_LAYOUT = { tangent: 4, leafSway: 4, [ PLANT_PART ]: 2, ...BRANCH_ATTRIBUTES, canopy: 1 };
 const LEAF_LAYOUT = { color: 3, leafSway: 4, [ PLANT_PART ]: 2, ...BRANCH_ATTRIBUTES, canopy: 1 };
 
-/** Prototype `k`'s two meshes at a level: the shrub with the lobe table's shrub row k, a dropped
- * lobe's cards left out. */
+/** The shrub with the lobe table's shrub row k, a dropped lobe's cards left out. */
 function prototypeMesh( record: CanopyBuilder, k: number, level: Level ): { wood: THREE.BufferGeometry; leaves: THREE.BufferGeometry } {
 
 	const positions = lobeVariant( record, SHRUB_ROWS, k * 8 );
@@ -166,11 +143,8 @@ function prototypeMesh( record: CanopyBuilder, k: number, level: Level ): { wood
 
 }
 
-// how far the crown reaches from the foot (m, at scale 1)
 const REACH = Math.max( ...SHRUB.lobes.map( ( L ) => Math.hypot( L[ 0 ], L[ 2 ] ) + L[ 3 ] ) );
 
-/** The shrubs at `sites`: their prototypes' draws under `wood` and `leaves`, in the shared
- * surfaces in the shrub's palette. */
 class Shrub {
 
 	readonly plants: PlantInstances;
@@ -200,18 +174,14 @@ class Shrub {
 			material: canopyMaterials( surfaces, SHRUB_LOOK ),
 		} );
 		[ this.wood, this.leaves ] = this.plants.roots;
-		// before the terrain, as all the vegetation (the turf it covers then fails the depth test)
 		for ( const mesh of this.leaves.children ) mesh.renderOrder = - 1;
 
 	}
 
 }
 
-// where the pointer meets a shrub
 const OUTLINE = [ [ 0, 0.5 ], [ 0.5, 0.7 ], [ 1, 0.3 ] ] as const;
 
-/** The shrubs in the scene, as two vegetation kinds: the stems (an ordinary shadow) and the leaves. No
- * tier changes their cost (every shrub is drawn) and they keep no history. */
 export const shrubDrawn: DrawnThing = {
 	placed: shrub,
 	build( sites, scene ) {

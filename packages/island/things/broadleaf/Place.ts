@@ -50,8 +50,7 @@ export const broadleaf: PlacedThing = {
 	trunk: { r: 0.55, beach: false },
 	bed: {
 		row: 0, width: 11, spacing: 9,
-		// the single the first prototype, upright and unscaled; the patch a ring of the prototypes in
-		// turn, each turned, scaled and tinted by its number's stream, their crowns meeting as a stand's
+		// the single upright and unscaled; the patch a ring whose crowns meet as a stand's
 		lay( { one, patch, seat, stream } ) {
 
 			const trees: ThingSite[] = [ { ...seat( one.x, one.z ), yaw: 0, scale: 1, prototype: 0, tint: 0.5 } ], n = TREES.prototypes, radius = 4;

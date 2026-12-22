@@ -16,11 +16,11 @@ import { LAMP_INDEX, LAMP_VEC4S, META_VEC4, PROBE_STRIDE, SCATTER_VEC4, SEA_VEC4
 
 // The ambient light's relight: the probes' baked visibility lit by the sky and the key.
 //
-// The ambient light's relight: the probes' baked visibility (AmbientVolume.ts, world/AmbientProbes.ts)
-// lit by the sky and the key as they stand, into the probes' irradiance, a 3D texture the island's
-// materials read for their ambient diffuse light (AmbientSample.ts). The method is Jasmin Patry's ("Real-Time
-// Samurai Cinema: Lighting, Atmosphere, and Tonemapping in Ghost of Tsushima", SIGGRAPH 2021
-// Advances in Real-Time Rendering in Games); the harmonics' operations are in Harmonics.ts.
+// The probes' baked visibility (AmbientVolume.ts, world/AmbientProbes.ts) becomes, under the sky and
+// the key as they stand, the probes' irradiance: a 3D texture the island's materials read for their
+// ambient diffuse light (AmbientSample.ts). The method is Jasmin Patry's ("Real-Time Samurai Cinema:
+// Lighting, Atmosphere, and Tonemapping in Ghost of Tsushima", SIGGRAPH 2021 Advances in Real-Time
+// Rendering in Games); the harmonics' operations are in Harmonics.ts.
 //
 // - The sky's harmonics (`project`, run from Sky.ts `onEnvironmentSource`): each bake's
 //   environment source (the island-lit sky, without the sun's disk: what the environment's
@@ -55,7 +55,7 @@ import { LAMP_INDEX, LAMP_VEC4S, META_VEC4, PROBE_STRIDE, SCATTER_VEC4, SEA_VEC4
 //     bounced   the probe's bounced sky visibility (the world lit by a uniform white sky, one
 //               bounce) times the sky's average radiance, its constant band Y0 c0 (p. 25), gain
 //               1 (the sky's harmonics hold the upper half only, so this is half the upper half's
-//               mean) times the scale and the grade's `skyBounce` (a style parameter, 1); plus the sea's bounce: the probe's
+//               mean) times the scale and the grade's `skyBounce` (1 by default); plus the sea's bounce: the probe's
 //               sea visibility (world/AmbientProbes.ts) times the radiance of a level diffuse
 //               surface at the sea's level, SEA_ALBEDO times the irradiance it takes over pi: the
 //               sky's harmonics convolved and evaluated straight up (times the sea's scale,
@@ -170,9 +170,9 @@ import { LAMP_INDEX, LAMP_VEC4S, META_VEC4, PROBE_STRIDE, SCATTER_VEC4, SEA_VEC4
 //     at 4); at degree 2,
 //     the island's receivers' read, the quadratic band gives it back (the shares in the bounce's
 //     calibration above).
-// - No pipeline is built after the first frame: the kernels are built once (the projection's at the
-//   first bake, for the environment source's size, fixed by then); the hour and the weather change
-//   uniforms only.
+// - No pipeline is built after the first frame: the hour and the weather change uniforms only (the
+//   projection's kernels are built at the first bake, and again only for an environment source of
+//   another size).
 // - The environment's own irradiance (`environmentSlabs`): the same two slots blended as the relight
 //   blends them, with the open sea's bounce over the lower half (its radiance as the relight's,
 //   without the cloud shadow), convolved and scaled as its direct term, read by the materials'
@@ -186,14 +186,12 @@ type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
 type V4 = THREE.Node<'vec4'>;
 
-/** Texels per invocation of the projection's first kernel, and partials per one of its second. */
 const SEGMENT = 64, GROUP = 16;
-/** vec4 per slot of the sky: nine coefficients ( r, g, b, 0 ), then ( 0, 0, 0, the log2 of the
- * geometric mean luminance ). */
+/** vec4 per slot of the sky: nine coefficients ( r, g, b, 0 ), then ( 0, 0, 0, the log2 of the geometric
+ * mean luminance above the horizon ). */
 const SKY_VEC4S = 10;
 const VEC4S = PROBE_STRIDE / 4;
 const LUMINANCE = [ 0.2126, 0.7152, 0.0722 ];
-// the lane of a vec4 that a packed float n falls in
 const LANES = [ 'x', 'y', 'z', 'w' ] as const;
 const lane = ( n: number ) => LANES[ n & 3 ];
 /** The deringing's margins: the window leaves a function nowhere below this share of its mean
@@ -218,10 +216,10 @@ const DERING_MARGIN = {
 	grid: tuneUniform( 'lighting.relight.deringGrid', 0.006, { min: 0, max: 0.1 } ),
 	sky: tune( 'lighting.relight.deringSky', 0, { min: 0, max: 0.3, load: true } ),
 };
-/** The sky view factor's weights on the visibility's coefficients 0, 1, 6 and 8 (see the header):
- * Y00, 2/3 Y1( up ), 1/4 Y6( up ) and 1/4 Y8( up ), three.js's basis, y up. */
+/** Y00, 2/3 Y1( up ), 1/4 Y6( up ) and 1/4 Y8( up ) for the coefficients 0, 1, 6 and 8 of the
+ * visibility, three.js's basis, y up (see the header). */
 const SKY_VIEW = [ 0.282095, 2 / 3 * 0.488603, - 0.315392 / 4, - 0.546274 / 4 ];
-/** The key's bounce lobe's gain over a projected direction's (see the header). */
+/** over a projected direction's (see the header) */
 const BOUNCE_GAIN = 9.4;
 /** The probes' own gain on the sky's light, a luminance by the sun's elevation (keyed as Sky.ts
  * `skyGain`: golden, low and high, the rising sun's keys of its own and a held value under cloud;
@@ -274,8 +272,7 @@ const BOUNCE_GAIN = 9.4;
 const PROBE_SKY_LOW: DayKey<{ skyGain: number }> = { at: 12, name: 'low', values: { skyGain: 1.19 } };
 const PROBE_SKY_HIGH: DayKey<{ skyGain: number }> = { at: 40, name: 'high', values: { skyGain: 1.19 } };
 const PROBE_SKY_RANGE = { skyGain: { min: 0.25, max: 8, scale: 'log' as const } };
-// The probes' sky gains (`probeSky`) and the moon's sky's (`probeSkyMoon`), their cloudy keys placed
-// by the day's `windows`; registers their tunables (made as the relight is).
+// (made as the relight is)
 function probeSkyKeys( windows: DayWindows ): { probeSky: DayKeys<{ skyGain: number }>; probeSkyMoon: DayKeys<{ skyGain: number }> } {
 
 	const probeSky: DayKeys<{ skyGain: number }> = tuneKeys( 'lighting.relight', {
@@ -303,15 +300,15 @@ function probeSkyKeys( windows: DayWindows ): { probeSky: DayKeys<{ skyGain: num
 
 }
 const _probeSky = { skyGain: 1 }, _probeDeck = { skyGain: 1 }, _probeMoon = { skyGain: 1 };
-/** A low sun's lift of the sky's light on the water, main.ts writes it once a frame to shared.ts
- * `skyLift`. The sea's bounce in the probes (`seaScale`) takes it, as the water drawn does, so
- * does the sky's light on what reads it straight (shared.ts `skyIrradianceSource`: the water body,
- * its foam and its metering light; the rain's light, the storm's spray and its whitecaps read it
- * too, and take the lift only through a front from a clear or fair sky into rain or storm under a
- * low sun, as those skies count as overcast) and the sea's reflection of the sky (ocean/Water.ts, by
- * the view's elevation, so the far sea under the horizon keeps the band it mirrors and stays under
- * the sky over it). The land's own sky light (`skyScale`: the probes' gain, `probeSky`, sets it), the
- * sky drawn, the environment's specular and the exposure's sky meter do not.
+/** A low sun's lift of the sky's light on the water, written with the key to shared.ts `skyLift`
+ * (RenderStages.ts `createEnvironment`). The sea's bounce in the probes (`seaScale`) takes it, as the
+ * water drawn does, so does the sky's light on what reads it straight (shared.ts `skyIrradianceSource`:
+ * the water body, its foam and its metering light; the rain's light, the storm's spray and its
+ * whitecaps read it too, and take the lift only through a front from a clear or fair sky into rain or
+ * storm under a low sun, as those skies count as overcast) and the sea's reflection of the sky
+ * (ocean/Water.ts, by the view's elevation, so the far sea under the horizon keeps the band it mirrors
+ * and stays under the sky over it). The land's own sky light (`skyScale`: the probes' gain, `probeSky`,
+ * sets it), the sky drawn, the environment's specular and the exposure's sky meter do not.
  *
  * Why: under the clear evening sky, the key's illuminance at normal incidence over the sky's light
  * on level ground (the probes' gain in it, then 1.04 at 12 degrees and 1.18 from 40 up) is 28 at 62
@@ -328,10 +325,10 @@ const _probeSky = { skyGain: 1 }, _probeDeck = { skyGain: 1 }, _probeMoon = { sk
  * light, so a stop of lift gives it about a third of a stop before the meter (0.34 measured).
  *
  * The lift: `size` stops from `floorFull` up to `from` degrees, falling along a smoothstep to none at
- * `to` above and at `floor` below. It is 1 under cloud (by the clouded share, Weather.ts
+ * `to` above and at `floor` below. It is none under cloud (by the clouded share, Weather.ts
  * `cloudedShare`), where the key no longer outruns the sky. A function of the sun's height and the
- * weather alone, so it is continuous along the day and a paused frame is bit-identical; a uniform, so no
- * pipeline. Tunable: `lighting.relight.lowSun` (the size, stops), `lowSunFloor`, `lowSunFloorFull`,
+ * weather alone, so it is continuous along the day and a paused frame is bit-identical; a uniform, so
+ * no pipeline. Tunable: `lighting.relight.lowSun` (the size, stops), `lowSunFloor`, `lowSunFloorFull`,
  * `lowSunFrom`, `lowSunTo` (its heights). */
 const LOW_SUN_SKY = { size: 0.3, floor: 8, floorFull: 17, from: 20, to: 35 };
 const lowSunSize = tune( 'lighting.relight.lowSun', LOW_SUN_SKY.size, { min: 0, max: 3 } );
@@ -345,8 +342,7 @@ const smooth01 = ( t: number ): number => {
 	return x * x * ( 3 - 2 * x );
 
 };
-/** The lift (a gain, 1 for none) at the sun's `elevation` (degrees) under the weather's clouded
- * share `clouded`. */
+/** As a gain, 1 for none; `elevation` in degrees. */
 export function lowSunSkyLift( elevation: number, clouded: number ): number {
 
 	const floor = lowSunFloor(), floorFull = Math.max( lowSunFloorFull(), floor + 1e-3 );
@@ -394,8 +390,7 @@ const OVERCAST_LAND_UNIT = 1.55;
  * exposure key (look/ExposureLook.ts `cloudy`).
  * Tunable: `lighting.relight.cloudyLand`. */
 const CLOUDY_LAND = tune( 'lighting.relight.cloudyLand', 1.45, { min: 1, max: 24 } );
-/** The sea's diffuse albedo as a bounce surface: the order of water's volume-scattering albedo
- * (see the header). */
+/** the order of water's volume-scattering albedo (see the header) */
 const SEA_ALBEDO = tune( 'lighting.relight.seaAlbedo', 0.05, { min: 0.01, max: 0.2, scale: 'log', load: true } );
 /** The convolved basis straight up: a level surface's irradiance from radiance coefficients. */
 const UP = ( () => {
@@ -407,8 +402,7 @@ const UP = ( () => {
 } )();
 /** The radiance coefficients of the lower half of the sphere (y < 0) at unit radiance. */
 const LOWER_HALF = [ 2 * Math.PI * 0.282095, - Math.PI * 0.488603, 0, 0, 0, 0, 0, 0, 0 ];
-/** The probe's sky toward the key, over open level ground's, from which the groves' in-scatter
- * takes none of the key's bounce to where it takes all of it (a smoothstep; see the header). */
+/** the ends of the gate on the groves' in-scatter (see the header) */
 const SCATTER_GATE = [ 0.35, 0.75 ];
 
 interface Copy {
@@ -425,18 +419,15 @@ interface Projection {
 	finish: THREE.ComputeNode;
 }
 
-/** The sky's harmonics: the environment sources' projections, a slot per environment atlas (see
- * the header). Made before the app's first bake, which it projects. */
+/** A slot per environment atlas (see the header). Made before the app's first bake, which it projects. */
 export class AmbientSky {
 
-	/** per slot: nine coefficients ( r, g, b, 0 ), then ( 0, 0, 0, the log2 of the geometric mean
-	 * luminance above the horizon ) */
+	/** SKY_VEC4S vec4 a slot */
 	readonly slots = new THREE.StorageBufferAttribute( new Float32Array( ENVIRONMENT_ATLASES * SKY_VEC4S * 4 ), 4 );
 	/** whether a source has been projected (the relight waits for it) */
 	projected = false;
 	private readonly renderer: THREE.WebGPURenderer;
 	private readonly writeSlot = uniform( 0, 'uint' );
-	// what takes the source's texels to scene units (Sky.ts `onEnvironmentSource`)
 	private readonly sourceRead = uniform( 1 );
 	private projection: Projection | null = null;
 
@@ -447,8 +438,8 @@ export class AmbientSky {
 
 	}
 
-	/** Projects an environment source onto the slots of `atlases` (Sky.ts `onEnvironmentSource`),
-	 * its texels times `read` in scene units. */
+	/** Projects an environment source (Sky.ts `onEnvironmentSource`) onto the slots of `atlases`, its
+	 * texels times `read` in scene units. */
 	project( source: THREE.Texture, atlases: readonly number[], read: number ): void {
 
 		if ( atlases.length === 0 ) return;
@@ -475,7 +466,6 @@ export class AmbientSky {
 
 	}
 
-	// The projection's kernels for a source of its size (see the header).
 	private build( source: THREE.Texture ): Projection {
 
 		const { width: W, height: H } = source.image as { width: number; height: number };
@@ -486,16 +476,14 @@ export class AmbientSky {
 		const slots = storage( this.slots, 'vec4', ENVIRONMENT_ATLASES * SKY_VEC4S );
 		const map = texture( source );
 
-		// a row's SEGMENT texels above the horizon: the radiance times the solid angle times the
-		// basis, the log luminance times the solid angle, and the solid angle (the source's rows run
-		// from straight down, as Sky.ts's equirect: the texel ( x, y ) looks along the azimuth
-		// ( ( x + 0.5 ) / W - 0.5 ) 2 pi and the elevation ( ( y + 0.5 ) / H - 0.5 ) pi)
+		// A row's SEGMENT texels. The source's rows run from straight down, as Sky.ts's equirect: the texel (
+		// x, y ) looks along the azimuth ( ( x + 0.5 ) / W - 0.5 ) 2 pi and the elevation ( ( y + 0.5 ) / H -
+		// 0.5 ) pi.
 		const rows = Fn( () => {
 
 			const y = instanceIndex.div( uint( segments ) ), x0 = instanceIndex.mod( uint( segments ) ).mul( uint( SEGMENT ) );
 			const elevation = float( y ).add( 0.5 ).div( H ).sub( 0.5 ).mul( Math.PI ).toVar();
 			const across = cos( elevation ).toVar(), up = sin( elevation ).toVar();
-			// the sky above the horizon only: a row below it adds nothing (the header)
 			const upper = select( elevation.greaterThan( 0 ), float( 1 ), float( 0 ) ).toVar();
 			const solidAngle = across.mul( ( 2 * Math.PI / W ) * ( Math.PI / H ) ).mul( upper ).toVar();
 			const sums = Array.from( { length: 9 }, () => vec3( 0 ).toVar() );
@@ -548,7 +536,6 @@ export class AmbientSky {
 			} );
 			const channel = ( c: 'x' | 'y' | 'z' ) => toMat3( sums.slice( 0, 9 ).map( ( s ) => s[ c ] as F ) ).toVar() as unknown as M3;
 			const r = channel( 'x' ), g = channel( 'y' ), b = channel( 'z' );
-			// a window per channel, each to its own margin (see the header)
 			const [ rw, gw, bw ] = [ r, g, b ].map( ( m ) => coefficients( shWindow( m, shDeringWindow( m, float( DERING_MARGIN.sky() ) ).toVar() ).toVar() as unknown as M3 ) );
 			const base = this.writeSlot.mul( uint( SKY_VEC4S ) ).toVar();
 			for ( let n = 0; n < 9; n ++ ) slots.element( base.add( uint( n ) ) ).assign( vec4( rw[ n ], gw[ n ], bw[ n ], 0 ) );
@@ -579,27 +566,21 @@ export interface AmbientRelightOptions {
 	/** the sine of the elevation level ground takes the key's diffuse from (KeyLift.ts
 	 * `liftedKeyHeight`) */
 	keyHeight: () => number;
-	/** the day's windows (look/DayLook.ts `createDayWindows`): where the probes' cloudy sky keys
-	 * stand and the moon's key's share under overcast's deck */
+	/** where the probes' cloudy sky keys stand and the moon's key's share under overcast's deck */
 	dayWindows: DayWindows;
-	/** the ambient grade's tables (look/AmbientLook.ts `createAmbientTables`, the grade's controller's:
-	 * AmbientGrade.ts `tables`): the weather's land gains under overcast's deck, the sun's part and the
-	 * moon's */
+	/** the grade's controller's (AmbientGrade.ts `tables`), for the weather's land gains under overcast's
+	 * deck */
 	grade: AmbientTables;
 	/** the sun's own elevation, degrees (the key's direction is the moon's by night) */
 	sunElevation: () => number;
-	// whether the sun climbs (DayCycle.ts `sunRising`)
 	rising: () => boolean;
-	/** The weather's cloud, 0 under a clear or fair sky and 1 under a cloudy or overcast one
-	 * (DayKeys.ts `keyed`), for the probes' sky gain. */
+	/** 0 under a clear or fair sky, 1 under a cloudy or overcast one (DayKeys.ts `keyed`) */
 	clouded: () => number;
-	/** Overcast's share of the sky (sky/Weather.ts `skyMix`, a parked sky counting as overcast), for
-	 * the land's own sky gain under its deck (OVERCAST_LAND_UNIT, the sun's part `grade.overcastLand`,
-	 * the moon's `grade.overcastMoonLand`), in place of the deck's: the share
+	/** Overcast's share of the sky (sky/Weather.ts `skyMix`, a parked sky counting as overcast): the share
 	 * AmbientGrade.ts `update` takes for the key's bounce. */
 	overcast: () => number;
-	/** The moon's height (degrees) and its share of the moonlit sky (Sky.ts `moonElevation`,
-	 * `moonSkyShare`), for the moon's part of the probes' sky gain. */
+	/** the moon's height (degrees) and its share of the moonlit sky (Sky.ts `moonElevation`,
+	 * `moonSkyShare`) */
 	moon: () => { elevation: number; skyShare: number };
 }
 
@@ -668,10 +649,8 @@ export class AmbientRelight {
 
 	}
 
-	/** The output's storage scale g at a material's fragment (or the relight's kernel): the sky's
-	 * geometric mean luminance above the horizon (the two slots' log2 blended by the environment's
-	 * weight), rounded to a power of two (see the header). The output holds the irradiance over g;
-	 * its readers multiply by it. */
+	/** The output's storage scale g at a material's fragment (or in the relight's kernel; see the header):
+	 * readers multiply by it. */
 	storageGain( inverse = false ): F {
 
 		const slots = storage( this.sky.slots, 'vec4', ENVIRONMENT_ATLASES * SKY_VEC4S ).toReadOnly();
@@ -681,7 +660,7 @@ export class AmbientRelight {
 
 	}
 
-	/** Relights the probes into the volume's output (once a frame, before the frame's passes). */
+	/** Once a frame, before the frame's passes. */
 	update(): void {
 
 		if ( ! this.sky.projected ) return;
@@ -692,44 +671,33 @@ export class AmbientRelight {
 		this.slotA.value = a;
 		this.slotB.value = b;
 		this.blend.value = blend;
-		// the key's bounce (see the header): the mean of the lobes toward where its reflections off
-		// the ground and off the wall come from, weighed by level ground's cosine of the key
+		// the key's bounce: the lobes weighed by level ground's cosine of the key (see the header)
 		const l = this.shared.sunDir.value, out = this.lobeValues;
 		const elevation = this.sunElevation();
 		const clouded = this.clouded();
 		const overcast = this.overcast(), deckSky = deckSkyGain( elevation, clouded, overcast );
-		// (the land's own gain under overcast's deck in place of the deck's, by overcast's deck light:
-		// the unit's times the weather's)
-		// (the sun's part takes the weather's gain, `overcastLand`; the moon's its own,
-		// `overcastMoonLand`)
+		// (`overcastLand` and `overcastMoonLand` are the sun's part's and the moon's)
 		const landSkyAt = ( e: number, deck: number, gain: number ) => deck + ( OVERCAST_LAND_UNIT * gain - deck ) * overcastLandWeight( e, overcast )
 			+ ( CLOUDY_LAND() - deck ) * ( clouded - overcast ) * deckRamp( e );
 		const landSky = landSkyAt( elevation, deckSky, this.grade.overcastLand() );
 		// the deck's gains lift the day's sky light: they stand for the light the deck takes from the
 		// sun, which leaves with it, and from the moon, at its height (below)
 		const day = keyed( this.probeSky, elevation, 0, _probeSky, clouded, this.rising() ).skyGain;
-		// The moon's sky lights the land through the same probes: its part takes its own keys at the
-		// moon's height (`probeSkyMoon`: low and high at 0.92, golden and cloudy the day's; the deck's
-		// gains there), mixed in by the moonlit sky's share (Sky.ts `moonSkyShare`; Weather.ts
-		// `withMoon`).
+		// the moon's part takes its own keys at the moon's height, the deck's gains there
 		const moon = this.moon();
 		const moonDay = keyed( this.probeSkyMoon, moon.elevation, 0, _probeMoon, clouded, false ).skyGain;
 		const moonLand = landSkyAt( moon.elevation, deckSkyGain( moon.elevation, clouded, overcast ), this.grade.overcastMoonLand );
-		// (under overcast's closed deck, on its share, the land's goes from the deck's gain on the
-		// day's keys, held below the golden key at its value, to the moon's at its height as the moon's
-		// key comes in: see `probeSky`)
+		// (under overcast's closed deck; see `probeSky`)
 		const deckDay = keyed( this.probeSky, Math.max( elevation, this.probeSky.day[ 0 ].at ), 0, _probeDeck, clouded, this.rising() ).skyGain * landSky;
-		// (the moon's part one term of its own: the gains at its height on its sky's light)
 		const moonSky = moonDay * moonLand;
 		const clouds = withMoon( day * landSky, moonSky, moon.skyShare ), underDeck = withMoon( deckDay, moonSky, duskForce( 'landNight', moonKeyShare( this.dayWindows, elevation ) ) );
 		const probeSky = withMoon( day, moonDay, moon.skyShare ), landGain = clouds + ( underDeck - clouds ) * overcast;
-		// the land takes the sky's light as the sky gives it; a low sun's lift of it (`lowSunSkyLift`)
-		// goes to the water alone, here to the sea's bounce, as the water drawn takes it
+		// a low sun's lift (`lowSunSkyLift`) goes to the water alone, here to the sea's bounce
 		const fill = this.shared.skyFill.value, seaFill = fill * this.shared.skyLift.value;
 		this.skyScale.value = fill * landGain;
-		// the sea's bounce takes the water's gain, the deck's alone, as the water drawn does, less what a
-		// cloudy deck's gaps take back by the clouds' visibility (Weather.ts `deckSkyGap`): the sun's
-		// part at the sun's height, the moon's at the moon's, by the moonlit sky's share, as the land's
+		// the deck's gain alone, as the water drawn takes it, less what a cloudy deck's gaps take back by the
+		// clouds' visibility (Weather.ts `deckSkyGap`): the sun's part at the sun's height, the moon's at the
+		// moon's
 		this.seaScale.value = seaFill * withMoon( day * deckSky, moonDay * deckSkyGain( moon.elevation, clouded, overcast ), moon.skyShare );
 		this.seaGapScale.value = withMoon( seaFill * day * deckSkyGap( elevation, clouded, overcast ), seaFill * moonDay * deckSkyGap( moon.elevation, clouded, overcast ), moon.skyShare );
 		ambient.landSky.value = landGain / probeSky;
@@ -750,8 +718,8 @@ export class AmbientRelight {
 		this.lobe[ 0 ].value.set( out[ 0 ], out[ 1 ], out[ 2 ], out[ 3 ] );
 		this.lobe[ 1 ].value.set( out[ 4 ], out[ 5 ], out[ 6 ], out[ 7 ] );
 		this.lobe[ 2 ].value.set( out[ 8 ], 0, 0, 0 );
-		// the in-scatter's gate: a probe's sky visibility at the key is its coefficients times the
-		// basis there; open level ground's is the upper half's, 1 / 2 + 3 / 4 ly
+		// a probe's sky visibility at the key is its coefficients times the basis there; open level ground's
+		// is the upper half's, 1 / 2 + 3 / 4 ly
 		const toward = this.towardValues;
 		shBasis( l.x, l.y, l.z, toward, 0 );
 		const open = Math.max( 0.5 + 0.75 * l.y, 1e-3 );
@@ -767,26 +735,21 @@ export class AmbientRelight {
 
 	}
 
-	/** Compiles the relight's kernel ahead of the first frame. */
 	async warm(): Promise<void> {
 
 		await this.renderer.compileComputeAsync( this.kernel );
 
 	}
 
-	/** The displayed environment's own irradiance at a material's fragment: its two slots' radiance
-	 * coefficients blended by the environment's weight, convolved with the cosine lobe, times the
-	 * volume's direct term's scale (`skyScale`, the probes' sky gain included, so an open probe
-	 * reads about as much and the specular's relight stays near 1 there whatever that gain), as the
-	 * volume's seven slabs (the layout AmbientSample.ts evaluates). The specular's relight divides by
-	 * it (AmbientSample.ts `ambientEnvironment`). */
+	/** The displayed environment's own irradiance at a material's fragment, as the volume's seven slabs
+	 * (see the header). It takes `skyScale`, the probes' sky gain included, so an open probe reads about
+	 * as much and the specular's relight stays near 1 there whatever that gain. */
 	environmentSlabs(): V4[] {
 
 		const slots = storage( this.sky.slots, 'vec4', ENVIRONMENT_ATLASES * SKY_VEC4S ).toReadOnly();
 		const a = this.slotA.mul( uint( SKY_VEC4S ) ).toVar(), b = this.slotB.mul( uint( SKY_VEC4S ) ).toVar();
 		const scale = this.skyScale.toVar();
 		const sky = Array.from( { length: 9 }, ( _, n ) => mix( slots.element( a.add( uint( n ) ) ), slots.element( b.add( uint( n ) ) ), this.blend ).xyz.toVar() as unknown as V3 );
-		// the open sea's bounce below the horizon (without the cloud shadow), as the volume's
 		const sea = this.seaRadiance( sky, this.seaScale.sub( this.seaGapScale ).toVar(), float( 1 ) );
 		const c = sky.map( ( s, n ) => s.mul( scale ).add( sea.mul( LOWER_HALF[ n ] ) ).mul( COSINE_LOBE[ n ] ).toVar() as unknown as V3 );
 		const slab = ( first: number, ch: 'x' | 'y' | 'z' ) => vec4( c[ first ][ ch ], c[ first + 1 ][ ch ], c[ first + 2 ][ ch ], c[ first + 3 ][ ch ] );
@@ -794,9 +757,8 @@ export class AmbientRelight {
 
 	}
 
-	/** The radiance of the sea as a level bounce surface (see the header): SEA_ALBEDO over pi times
-	 * the sky's irradiance straight up (its radiance coefficients `sky` times `scale`) and the key's
-	 * on level ground under the cloud visibility `shade`. */
+	/** (see the header) `sky` are its radiance coefficients, taken times `scale`; `shade` is the cloud
+	 * visibility on the key. */
 	private seaRadiance( sky: V3[], scale: F, shade: F ): V3 {
 
 		const down = sky.reduce( ( sum: V3, s, n ) => UP[ n ] === 0 ? sum : sum.add( s.mul( UP[ n ] ) ), vec3( 0 ) );
@@ -831,7 +793,6 @@ export class AmbientRelight {
 
 	}
 
-	// the readback's copy of the output into a buffer of `count` texels
 	private buildCopy( count: number ): Copy {
 
 		const attribute = new THREE.StorageBufferAttribute( new Float32Array( count * 4 ), 4 );
@@ -848,7 +809,6 @@ export class AmbientRelight {
 
 	}
 
-	// The relight's kernel (see the header).
 	private buildRelight( cloud: ( position: V3 ) => F, seaCloud: ( position: V3 ) => F ): THREE.ComputeNode {
 
 		const v = this.volume, shared = this.shared;
@@ -859,7 +819,7 @@ export class AmbientRelight {
 			const box = nx.mul( ny ).mul( nz ).toVar();
 			const id = instanceIndex;
 			const inBox = id.lessThan( box ).toVar();
-			// the box's probe ( i, j, k ), or the open sea's at the level j for the row k of its column
+			// or the open sea's probe at the level j for the row k of its column
 			const sea = id.sub( box ).toVar();
 			const bi = id.mod( nx ).toVar(), bj = id.div( nx ).mod( ny ).toVar(), bk = id.div( nx.mul( ny ) ).toVar();
 			const sj = sea.mod( ny ).toVar(), sk = sea.div( ny ).toVar();
@@ -868,9 +828,8 @@ export class AmbientRelight {
 			const probe = select( inBox, id, seaProbe ).toVar();
 			const base = probe.mul( uint( VEC4S ) ).toVar();
 			const P = Array.from( { length: VEC4S }, ( _, n ) => v.probes.element( base.add( uint( n ) ) ).toVar() as unknown as V4 );
-			// the fade from the probes before their last change (AmbientVolume.ts `fade`): their data
-			// mixed, all but where the probe was baked and the name of its lamps' record (the lamps'
-			// light fades below)
+			// (AmbientVolume.ts `fade`) all but where the probe was baked and the name of its lamps' record (the
+			// lamps' light fades below)
 			const lampVec4 = LAMP_INDEX >> 2, lampLane = lane( LAMP_INDEX );
 			If( v.fade.lessThan( 1 ), () => {
 
@@ -890,7 +849,6 @@ export class AmbientRelight {
 			// the groves' in-scatter among it: r g b per coefficient in turn from SCATTER_VEC4
 			const packed = ( f: number ) => P[ SCATTER_VEC4 + Math.floor( f / 4 ) ][ lane( f ) ] as F;
 			const scatter = [ 0, 1, 2 ].map( ( c ) => toMat3( Array.from( { length: 9 }, ( _, i ) => packed( i * 3 + c ) ) ).toVar() as unknown as M3 );
-			// the sea's visibility
 			const seaVisibility = toMat3( Array.from( { length: 9 }, ( _, i ) => P[ SEA_VEC4 + ( i >> 2 ) ][ lane( i ) ] as F ) ).toVar() as unknown as M3;
 			// the cloud shadow where the probe was baked (the open sea's at the box's centre): the land's
 			// for the key's bounce and the key on the sea, the clouds' own for the sea's gaps
@@ -899,7 +857,6 @@ export class AmbientRelight {
 			const at = select( inBox, lattice, centre ).toVar();
 			const shade = cloud( at ).toVar();
 			const seaCloudShadow = seaCloud( at ).toVar();
-			// the sky between the displayed environment's two slots
 			const a = this.slotA.mul( uint( SKY_VEC4S ) ).toVar(), b = this.slotB.mul( uint( SKY_VEC4S ) ).toVar();
 			const S = Array.from( { length: SKY_VEC4S }, ( _, n ) => mix( slots.element( a.add( uint( n ) ) ), slots.element( b.add( uint( n ) ) ), this.blend ).toVar() as unknown as V4 );
 			const sky = ( [ 'x', 'y', 'z' ] as const ).map( ( c ) => toMat3( S.slice( 0, 9 ).map( ( s ) => s[ c ] as F ) ).toVar() as unknown as M3 );
@@ -908,22 +865,18 @@ export class AmbientRelight {
 			const skyScale = this.skyScale.toVar();
 			const bounceScale = average.mul( this.skyScale ).mul( ambient.skyBounce ).toVar();
 			const sunScale = vec3( shared.landKey ).mul( shade ).mul( ambient.sunBounce ).div( Math.PI ).toVar();
-			// the sea's radiance as a level bounce surface
 			const seaLight = this.seaRadiance( Array.from( { length: 9 }, ( _, n ) => S[ n ].xyz as V3 ), this.seaScale.sub( this.seaGapScale.mul( seaCloudShadow ) ).toVar(), shade );
-			// the share of its in-scatter the key's bounce keeps: the probe's sky toward the key, over open
-			// level ground's, through SCATTER_GATE
+			// the gate on the in-scatter (see the header)
 			const seen = coefficients( visibility ).reduce( ( sum: F, c, n ) => sum.add( c.mul( this.toward[ n >> 2 ][ lane( n ) ] ) ), float( 0 ) );
 			const gate = float( 1 ).sub( smoothstep( SCATTER_GATE[ 0 ], SCATTER_GATE[ 1 ], seen ) ).toVar();
 			const direct: M3[] = [], indirect: M3[] = [];
 			( [ 'x', 'y', 'z' ] as const ).forEach( ( c, n ) => {
 
-				// what the key's bounce lights: the bounced sky visibility less the in-scatter it drops
 				const keyLit = sub( bounced[ n ], mul( scatter[ n ], gate ) );
 				direct.push( mul( shProduct( visibility, sky[ n ] ), skyScale ) );
 				indirect.push( add( add( mul( bounced[ n ], bounceScale[ c ] as F ), mul( shProduct( lobe, keyLit ), sunScale[ c ] as F ) ), mul( seaVisibility, seaLight[ c ] as F ) ) );
 
 			} );
-			// the directionality boost, per part
 			const boost = ( part: M3[] ) => {
 
 				const { direction, has } = linearMaximum( part[ 0 ], part[ 1 ], part[ 2 ] );
@@ -932,7 +885,7 @@ export class AmbientRelight {
 
 			};
 			const D = boost( direct ), I = boost( indirect );
-			// the lamps' bounce, the probe's record (none: the first record, weighted 0) times their scale
+			// (a probe that names none: the first record, weighted 0)
 			const named = P[ LAMP_INDEX >> 2 ][ lane( LAMP_INDEX ) ] as F;
 			const record = uint( max( named.sub( 1 ), 0 ) ).mul( uint( LAMP_VEC4S ) ).toVar();
 			const R = Array.from( { length: LAMP_VEC4S }, ( _, n ) => v.lamps.element( record.add( uint( n ) ) ).toVar() as unknown as V4 );
@@ -957,7 +910,7 @@ export class AmbientRelight {
 				vec4( r[ 4 ], r[ 5 ], r[ 6 ], r[ 7 ] ), vec4( g[ 4 ], g[ 5 ], g[ 6 ], g[ 7 ] ), vec4( bl[ 4 ], bl[ 5 ], bl[ 6 ], bl[ 7 ] ),
 				vec4( r[ 8 ], g[ 8 ], bl[ 8 ], 0 ),
 			];
-			// stored over the storage scale (see the header), the last texel's w the sky view factor
+			// the last texel's w is the sky view factor (see the header)
 			const inverse = this.storageGain( true );
 			const open = clamp( P[ 0 ].x.mul( SKY_VIEW[ 0 ] ).add( P[ 1 ].x.mul( SKY_VIEW[ 1 ] ) ).add( P[ 6 ].x.mul( SKY_VIEW[ 2 ] ) ).add( P[ 8 ].x.mul( SKY_VIEW[ 3 ] ) ), 0, 1 );
 			texels.forEach( ( texel, s ) => textureStore( v.irradianceStore, uvec3( i, j.add( ny.mul( uint( s ) ) ), k ), s === 6 ? vec4( texel.xyz.mul( inverse ), open ) : texel.mul( inverse ) ) );
@@ -987,7 +940,6 @@ function sub( a: M3, b: M3 ): M3 {
 
 }
 
-// the luminance's coefficients of three channels'
 function luminance( r: M3, g: M3, b: M3 ): M3 {
 
 	return add( add( mul( r, float( LUMINANCE[ 0 ] ) ), mul( g, float( LUMINANCE[ 1 ] ) ) ), mul( b, float( LUMINANCE[ 2 ] ) ) );

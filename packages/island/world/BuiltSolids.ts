@@ -1,11 +1,8 @@
 // What people build, as solids and lamps: what the ambient light's bake reads beside the land.
 //
-// What people build (the test hamlet's houses, HamletPlan.ts; the game's buildings), as the solids
-// the ambient light's probes are baked against (AmbientProbes.ts): pieces, each a box or a gable (a
-// triangular prism), placed by its centre and three unit axes, with half-sizes along them and a
-// linear albedo. And the lamps that stand among them (a fire), whose light the probes bounce: a
-// local light's point, intensity and range (the render pipeline's lighting/LocalLights.ts source).
-// Plain numbers that import nothing, so the world's workers and node run them.
+// Solids are pieces (the test hamlet's houses, HamletPlan.ts; the game's buildings), which the ambient
+// light's probes are baked against (AmbientProbes.ts); lamps are the fires among them, whose light the
+// probes bounce. No imports, so the world's workers and node run it.
 
 export type Vec3 = [ number, number, number ];
 
@@ -30,8 +27,8 @@ export interface BuiltLamp {
 	range: number;
 }
 
-/** Whether a point lies inside a piece grown by `grow` (m) along each of its axes (a gable's
- * slopes by as much across them). */
+/** Whether a point lies inside a piece grown by `grow` (m) along each of its axes and across a gable's
+ * slopes. */
 export function insidePiece( p: BuiltPiece, x: number, y: number, z: number, grow = 0 ): boolean {
 
 	const dx = x - p.centre[ 0 ], dy = y - p.centre[ 1 ], dz = z - p.centre[ 2 ];

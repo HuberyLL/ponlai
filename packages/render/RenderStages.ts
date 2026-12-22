@@ -1,25 +1,18 @@
 // The render pipeline's stages: the pipeline built a stage at a time, in the assembly's order.
 //
-// The render pipeline's stages: the app's render pipeline built a stage at a time, in the order
-// the render pipeline's assembly (assemble/StartScene.ts `startScene`) calls them. Each stage is a plain function that puts what it builds on the
-// one RenderParts object, which the later stages, the island's stages (IslandStages.ts) and the
-// app read. The stages come in three groups: those that need no land (the render pipeline, the
-// scenes, the sky, the sun's light, the environment, the sea's waves and the frame's passes), those
-// the island's data builds (the shore's waves, the ambient light's probes,
-// the water) and those that close the build (the haze's bake, the warm-up, the shared builds).
-// - The order of the statements inside a stage and of the stages is part of the rendered image: the order
-//   materials first build in decides their shader code (docs/reference/three-behaviour.md, Build order). A new
-//   statement goes where its build belongs, never at the end by habit.
-// - A stage that ends in a wait returns its promise, which the assembly awaits before the next
-//   stage: a stage holds no await of its own, so the frames and microtasks between two stages stay
-//   the assembly's to order.
-// - What the island gives a stage comes as an argument typed by the render pipeline's own types:
-//   this file names none of the island's things.
-// - The registered plant kinds are placed by a stage too (`placeVegetation`: the scene, the
-//   wind's motion flag, the two depth prepasses), which closes their registry; the sun's caster box
-//   and the rain's collision bake read the same registry (`vegetationCasters`,
-//   `bakeRainCollision`), each called where the scene's order has it.
-// The frame's stages, which run on what these build, are FrameStages.ts's.
+// Each stage is a plain function that puts what it builds on the one RenderParts object, which the
+// later stages, the island's stages (IslandStages.ts) and the app read. The stages come in three
+// groups: those that need no land, those the island's data builds (the shore's waves, the ambient
+// light's probes, the water) and those that close the build (the haze's bake, the warm-up, the shared
+// builds). The frame's stages, which run on what these build, are FrameStages.ts's.
+// - The order of the statements inside a stage and of the stages is part of the rendered image: the
+//   order materials first build in decides their shader code (docs/reference/three-behaviour.md, Build
+//   order). A new statement goes where its build belongs, never at the end by habit.
+// - A stage that ends in a wait returns its promise, which the assembly awaits before the next stage: a
+//   stage holds no await of its own, so the frames and microtasks between two stages stay the
+//   assembly's to order.
+// - What the island gives a stage comes as an argument typed by the render pipeline's own types: this
+//   file names none of the island's things.
 import { settings as params, numberSetting, type SettingsQuery } from './Settings.ts';
 import * as THREE from 'three/webgpu';
 import { Sky } from './sky/Sky.ts';
@@ -109,26 +102,22 @@ export interface SceneOptions {
 	paused: boolean;
 	/** the scene clock (s) */
 	time: number;
-	/** the clouds' coverage, over the weather's (0..1), or null */
+	/** over the weather's (0..1) */
 	clouds: number | null;
 }
 
-/** What a query leaves to the app: the day clock's hour and length (s) where it names none, the
- * weather held where it names none (none: the weather evolves on its own), and whether a parked
- * weather may load (Weather.ts `PARKED_WEATHER`: debug pages only). */
+/** What a query leaves to the app: the day clock's hour and length (s), the weather held (none: it
+ * evolves on its own), and whether a parked weather may load (Weather.ts `PARKED_WEATHER`: debug pages
+ * only). */
 export interface SceneDefaults { hour: number; dayLength: number; weather?: WeatherName; parkedWeather: boolean }
 
-/**
- * The scene a query's options set: the weather (held when one is asked for, else evolving on its
- * own), the day clock and its preset, the scene clock and the cloud override. The load reads its
- * own query with it, and a scene jump (`establishScene`) the query it is given, with the same
- * defaults, so the two agree. The moon (a full one by default) and the stars stand fixed in the
- * sky (DayCycle.ts MOON, STARS); the phase shapes only the drawn moon. A parked weather
- * (Weather.ts `PARKED_WEATHER`) is refused unless the defaults allow it and falls back to fair. The
+/** The scene a query's options set. The load reads its own query with it, and a scene jump
+ * (`establishScene`) the query it is given, with the same defaults, so the two agree. The moon (a full
+ * one by default) and the stars stand fixed in the sky (DayCycle.ts MOON, STARS); the phase shapes only
+ * the drawn moon. A parked weather is refused unless the defaults allow it and falls back to fair. The
  * wind (Weather.ts) takes `wind` (a level) and `windDir` (a heading, degrees in WeatherState's
- * convention), each over the sky's own wind; naming the weather or either of them holds the
- * weather, its wind included.
- */
+ * convention), each over the sky's own wind; naming the weather or either of them holds the weather,
+ * its wind included. */
 export function sceneOptions( options: SettingsQuery, defaults: SceneDefaults ): SceneOptions {
 
 	let weather = options.get( 'weather' ) ?? defaults.weather ?? 'fair';
@@ -158,18 +147,16 @@ export function sceneOptions( options: SettingsQuery, defaults: SceneDefaults ):
 
 }
 
-/** What the app hands the render pipeline as it creates it (`createRenderer`), which the later stages
- * and the app read on RenderParts. */
+/** What the app hands the render pipeline as it creates it (`createRenderer`). */
 export interface RenderHost {
-	/** the frame profiler (?profile), loaded only then */
+	/** (?profile), loaded only then */
 	profiler: FrameProfiler | null;
-	/** marks a step of the load for the profiler (nothing without one) */
+	/** marks a step of the load for the profiler */
 	mark: ( name: string ) => void;
 	/** a debug page: the dev server, ?debug or ?profile */
 	DEBUG: boolean;
 	qualityTier: QualityTier;
 	quality: Readonly<QualityProfile>;
-	/** shows a line on the loading screen */
 	setStatus: ( s: string ) => void;
 }
 
@@ -192,23 +179,23 @@ export interface RenderParts extends RenderHost {
 	paused: boolean;
 	simTime: number;
 	wind: Wind;
-	/** the rain, made with the frame's passes (`createSeaAndPipeline`) */
+	/** made with the frame's passes (`createSeaAndPipeline`) */
 	rain?: Rain;
-	/** the campfires, made with the rain (`createSeaAndPipeline`); the app places them (`add`) */
+	/** made with the rain (`createSeaAndPipeline`); the app places them (`add`) */
 	campfires: Campfires;
 	skyElapsed: number;
-	/** the wall-clock seconds since the refracted sun's map last redrew (FrameStages.ts `createFrameStages`) */
+	/** the wall-clock seconds since the refracted sun's map last redrew */
 	shadowElapsed: number;
 	lastSkyTime: number;
 	lastSkyHour: number;
 	lastWeatherSignature: string;
 	cloudOverride: number | null;
 	skyQuality: { value: QualityTier };
-	/** the runtime parts' registry (QualityParts.ts), which upper layers register theirs on too */
+	/** upper layers register their runtime parts on it too */
 	qualityParts: QualityParts;
 	/** Applies any layers' runtime settings through their parts and announces it (a scene event). */
 	applyQuality: ( q: object ) => void;
-	/** the render pipeline's runtime settings as last applied (the loaded ones until then) */
+	/** as last applied (the loaded ones until then) */
 	readonly runtimeQuality: Readonly<QualityProfile>;
 	lighting: { skyFill: number };
 	applyEnvironmentFill: ( fill: number ) => void;
@@ -221,7 +208,6 @@ export interface RenderParts extends RenderHost {
 	 * flight); without one the screen centre's depth */
 	focusTarget?: () => THREE.Vector3 | undefined;
 	localLights: LocalLights;
-	/** the ambient grade's controller, made from the look's tables (`createLight`) */
 	ambientGrade: AmbientGrade;
 	history: SceneHistory;
 	invalidateSunShadow: () => void;
@@ -240,7 +226,7 @@ export interface RenderParts extends RenderHost {
 	setWeather: ( name: WeatherName, seconds?: number ) => Promise<void>;
 	setWind: ( choice: WindChoice, seconds?: number ) => Promise<void>;
 	applySkyFill: () => void;
-	/** the sea's surface, made once the island's data exists (`createWater`) */
+	/** made once the island's data exists (`createWater`) */
 	water?: Water;
 	fft: OceanFFT;
 	waveMaps: WaveMaps;
@@ -277,11 +263,9 @@ export interface SubmergedWorld {
 /** What the render pipeline's stages hand one another and nothing else reads: on the same object, off the
  * RenderParts the island and the app see. */
 interface StageParts {
-	/** the scene the app loaded */
 	loaded: SceneOptions;
-	/** the render pipeline's layer of the runtime parts, which its stages register on */
 	qualityLayer: LayerParts<QualityProfile, typeof RUNTIME_PARTS>;
-	/** the haze's tables, made from the look (`createSky`), which `prepareHaze` reads */
+	/** made from the look (`createSky`), which `prepareHaze` reads */
 	hazeTables: HazeTables;
 	hazeReady: boolean;
 	bakeEnvironment: () => Promise<void>;
@@ -294,20 +278,17 @@ interface StageParts {
 	hazeShadowCompiled: Promise<void>;
 }
 
-/** The render pipeline's parts as its own stages see them. */
 function staged( render: RenderParts ): RenderParts & StageParts {
 
 	return render as RenderParts & StageParts;
 
 }
 
-/** The render pipeline itself, with what the app hands it. Returns its init, which the assembly awaits. */
+/** Returns the renderer's init, which the assembly awaits. */
 export function createRenderer( render: RenderParts, host: RenderHost ) {
 
 	const { profiler, mark, DEBUG, qualityTier, quality, setStatus } = host;
 	Object.assign( render, { profiler, mark, DEBUG, qualityTier, quality, setStatus } );
-
-	// ------------------------------------------------------------------ renderer
 
 	// A dynamic render scale steers by the GPU's frame time, read from timestamp queries
 	// (`gpuTimer=off` leaves them out: it then steers by the frame intervals, as where they are missing).
@@ -334,8 +315,8 @@ export function setUpRenderer( render: RenderParts ) {
 		throw new Error( 'WebGPU is not available' );
 
 	}
-	// the three.js internals of the renderer the app uses beyond its public interface: a three.js
-	// without one stops the app here, naming it (three/Internals.ts)
+	// a three.js without one of the internals the app uses stops the app here, naming it
+	// (three/Internals.ts)
 	checkRenderer( renderer );
 	// a new render object's texture bindings start at their node's current texture, so a texture
 	// replaced and disposed is not uploaded again (three/ThreePatches.ts)
@@ -348,7 +329,6 @@ export function setUpRenderer( render: RenderParts ) {
 	render.submitBatch = new SubmitBatch( gpuDevice<SubmitDevice>( renderer ), { debug: DEBUG } );
 	// the settled signal counts the async pipeline compiles in flight (post/Settled.ts; debug only)
 	if ( DEBUG ) watchPipelines( gpuDevice( renderer ) );
-	// The runtime quality's registry (QualityParts.ts): its parts registered by the stages that build them.
 	const qualityParts = new QualityParts();
 	render.qualityParts = qualityParts;
 	const qualityLayer = qualityParts.layer( RENDER_GRAPHICS, render.quality );
@@ -363,17 +343,15 @@ export function setUpRenderer( render: RenderParts ) {
 
 }
 
-/** The canvas at its starting size, the scenes the frame draws and the camera. */
 export function createScenes( render: RenderParts, { viewport, dpr }: { viewport: { host: HTMLElement; width: number; height: number }; dpr: number | null } ) {
 
 	const { renderer } = render;
 	// the table of what a cut or a scene jump clears, which every owner of a history joins
 	render.history = new SceneHistory();
-	// The scene renders at a pixel ratio set by the quality tier (see RenderScale.ts), at most the
-	// display's and DPR_CAP (the canvas's cap: native 4K on a 2x display, ultra's, or `dpr`,
-	// the app's explicit ratio); the canvas matches the display and the frame graph upscales to it.
-	// Explicit DPR captures and the full-resolution control lift the tier's pixel budget and pin a
-	// dynamic scale at its nominal.
+	// At most the display's ratio and DPR_CAP (the canvas's cap: native 4K on a 2x display, ultra's, or
+	// `dpr`, the app's explicit ratio); the canvas matches the display and the frame graph upscales to it
+	// (RenderScale.ts). Explicit DPR captures and the full-resolution control lift the tier's pixel budget
+	// and pin a dynamic scale at its nominal.
 	render.DPR_CAP = dpr ?? OUTPUT_PIXEL_RATIO_CAP;
 	render.resolution = { full: dpr !== null, render: '', scale: '', gpu: '–' };
 	renderer.setPixelRatio( outputPixelRatio( 1 ) );
@@ -393,22 +371,13 @@ export function createScenes( render: RenderParts, { viewport, dpr }: { viewport
 
 }
 
-/**
- * The scene the app loads (`sceneOptions`), the sky, the day and the weather, the wind, the rain
- * and the sky's quality settings. `seaFog` and `dayFog` start the deep sea fog and the day's fog layer
- * on. `look`: the look's tables the exposure, the day's windows, the low key's lift and the sky's
- * tables are made from (look/ExposureLook.ts `createExposure`, look/DayLook.ts `createDayWindows`,
- * look/AmbientLook.ts `createKeyLift`, look/SkyLook.ts `createSkyTables`), which the sky carries to
- * the day, the grade, the frame's passes, the night's readers, the key's lifted direction and its
- * own state, bakes and the haze's key (`sky.exposure`, `sky.dayWindows`, `sky.keyLift`,
- * `sky.look`), and the haze's (look/HazeLook.ts `createHazeTables`), which the haze's key reads
- * by the hour and the weather (`createEnvironment`'s `prepareHaze`).
- */
+/** `seaFog` and `dayFog` start the deep sea fog and the day's fog layer on. The tables made from `look`
+ * are carried by the sky (`sky.exposure`, `sky.dayWindows`, `sky.keyLift`, `sky.look`) to the day, the
+ * grade, the frame's passes, the night's readers and the key's lifted direction; the haze's are read by
+ * the haze's key (`createEnvironment`'s `prepareHaze`). */
 export function createSky( render: RenderParts, { scene: loaded, seaFog, dayFog, look }: { scene: SceneOptions; seaFog: boolean; dayFog: boolean; look: ExposureTables & { day: DayWindowTable } & Pick<Look, 'ambient' | 'haze' | 'sky'> } ) {
 
 	const { renderer } = render;
-
-	// ------------------------------------------------------------------ sky, light, water optics
 
 	const exposure = createExposure( look );
 	const dayWindows = createDayWindows( look.day );
@@ -420,13 +389,10 @@ export function createSky( render: RenderParts, { scene: loaded, seaFog, dayFog,
 	render.dayCycle = dayCycle;
 	const weather = new Weather( loaded.weather, loaded.wind );
 	render.weather = weather;
-	// the haze's tables, which the haze's key eases by the hour and the weather (`prepareHaze`)
 	staged( render ).hazeTables = createHazeTables( look.haze );
-	// The deep sea fog (look/HazeLook.ts `seaFog`): a switch beside the weather, off unless
-	// `seaFog` or the GUI turns it on, whatever the sky.
+	// The deep sea fog (look/HazeLook.ts `seaFog`): a switch beside the weather, whatever the sky.
 	render.seaFogView = { on: seaFog };
-	// The day's fog layer under a clear or fair sky (weather/HazeKeys.ts `fogLayer`): a switch, off
-	// unless `dayFog` or the GUI turns it on.
+	// The day's fog layer under a clear or fair sky (weather/HazeKeys.ts `fogLayer`).
 	render.dayFogView = { on: dayFog };
 	weather.auto = loaded.autoWeather;
 	// The day sky's level and exponent per clouded sky (Weather.ts `daySky`, `daySkyExponent`),
@@ -461,19 +427,15 @@ export function createSky( render: RenderParts, { scene: loaded, seaFog, dayFog,
 
 }
 
-/** The sky's runtime quality, the environment's fill, the sun's light and its shadow map. `look`:
- * the look's tables the local lights and the ambient grade take (lighting/LocalLights.ts
- * `createLocalLights`; look/AmbientLook.ts `createAmbientTables`, lighting/AmbientGrade.ts
- * `createAmbientGrade`, whose tables the ambient light's relight reads too: `createAmbient`). */
+/** `look`: its ambient tables are read by the ambient light's relight too (`createAmbient`). */
 export function createLight( render: RenderParts, { look }: { look: LocalLightsTables & Pick<Look, 'ambient'> } ) {
 
 	const { qualityTier, quality, scene, sky, dayCycle } = render;
 	const { loaded, qualityLayer } = staged( render );
 	render.applyEnvironmentFill = applyEnvironmentFill;
-	// the local lights' registry, which the island's kinds of light join (LocalLights.ts)
+	// the island's kinds of light join it
 	render.localLights = createLocalLights( look );
-	// the ambient grade's controller, which the frame writes into the lighting models' uniforms
-	// (lighting/AmbientGrade.ts)
+	// the frame writes it into the lighting models' uniforms
 	render.ambientGrade = createAmbientGrade( createAmbientTables( look.ambient ) );
 
 	render.skyElapsed = 0;
@@ -533,16 +495,14 @@ export function createLight( render: RenderParts, { look }: { look: LocalLightsT
 	const sunShadow = new SunShadow( sun, { bias: 0.01 } );
 	render.sunShadow = sunShadow;
 	sunShadow.install();
-	// the map's size: three's shadow pass draws at the new size, from scratch
 	qualityLayer.add( 'sunShadowMap', ( q ) => { if ( sunShadow.setMapSize( q.sunShadowMap ) ) redrawSunShadow(); } );
 	// the plants' pose in it: the map reads it every frame and redraws from scratch on a change
 	sunShadow.swaying = quality.shadowWind;
 	qualityLayer.add( 'shadowWind', ( q ) => { sunShadow.swaying = q.shadowWind; } );
-	// the sun's disk's points: a uniform its filter branches on (the load's set here, as the map's
-	// size is by its construction)
+	// a uniform its filter branches on (the load's set here, as the map's size is by its construction)
 	setSunShadowFilter( quality.shadowFilter );
 	qualityLayer.add( 'shadowFilter', ( q ) => setSunShadowFilter( q.shadowFilter ) );
-	// the map of what moves, on a page that builds one (`createMovingShadows`): its size, 0 off
+	// (0: off)
 	qualityLayer.add( 'movingShadows', ( q ) => render.movingShadows?.setSize( q.movingShadowMap ) );
 	// Cloud shadowing shares the density field in the visible/reflected sky. Bake its long solar
 	// path once at low resolution, then sample the same transmission on every receiver, including
@@ -563,7 +523,6 @@ export function createMovingShadows( render: RenderParts, { low, high, top }: { 
 
 }
 
-/** The sun in the scene, and the direction the sun's map and the map of what moves are drawn along. */
 export function createKey( render: RenderParts ) {
 
 	const { scene, sun, sunShadow } = render;
@@ -572,17 +531,13 @@ export function createKey( render: RenderParts ) {
 	// redraw the map; a jump of the light or an edit to the casters redraws it from scratch.
 	function invalidateSunShadow(): void { sunShadow.invalidate(); }
 	scene.add( sun, sun.target );
-	// the direction the sun's map and the map of what moves are drawn along: the key's, lifted under
-	// a low key (lighting/KeyLift.ts)
+	// the key's direction, lifted under a low key (lighting/KeyLift.ts)
 	render.shadowDirection = new THREE.Vector3( 0, 1, 0 );
 	if ( render.movingShadows ) render.movingShadows.along = render.shadowDirection;
 
 }
 
-/**
- * The sky's bakes and the lighting they publish, and the operations that change the hour, the
- * weather and the wind. Returns the first refresh, which the assembly awaits.
- */
+/** Returns the first refresh, which the assembly awaits. */
 export function createEnvironment( render: RenderParts ) {
 
 	const { setStatus, renderer, scene, sky, dayCycle, weather, seaFogView, dayFogView, lighting, applyEnvironmentFill, sun, invalidateSunShadow, shadowDirection } = render;
@@ -772,7 +727,6 @@ export function createEnvironment( render: RenderParts ) {
 		if ( seconds === 0 ) await refreshEnvironment();
 
 	};
-	// (a whole scene at once, as a query loads it: `establishScene`, below the frame loop)
 
 	function applySkyFill(): void {
 
@@ -797,7 +751,6 @@ export function createEnvironment( render: RenderParts ) {
 
 }
 
-/** The sky's light as the nodes every material reads. */
 export function publishSkyLight( render: RenderParts ) {
 
 	const { mark, sky } = render;
@@ -810,9 +763,8 @@ export function publishSkyLight( render: RenderParts ) {
 
 }
 
-/** The sea's waves and detail, then the frame's passes with the passes the assembly's caller adds. `look`: the
- * look's tables the sea takes, its detail's strengths and its distant swell (look/Look.ts
- * `SeaLook`), and the display's, which the frame's passes take (look/DisplayLook.ts). */
+/** `look`: the sea's detail's strengths and its distant swell (look/Look.ts `SeaLook`), and the
+ * display's tables, which the frame's passes take (look/DisplayLook.ts). */
 export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraPasses, look }: { rainCeiling: number; extraPasses: readonly ExtraPass[]; look: Pick<Look, 'sea' | 'display'> } ) {
 
 	const { profiler, DEBUG, quality, renderer, scene, waterScene, rainScene, camera, sky, wind, sun, sunShadow } = render;
@@ -833,7 +785,7 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 	render.fft = fft;
 	const waveMaps = new WaveMaps( renderer, fft );
 	render.waveMaps = waveMaps;
-	// the sea's gusts, slicks and windrows (the water's roughness)
+	// (they set the water's roughness)
 	render.seaDetail = new SeaDetail( shared, look.sea.detail );
 	const rain = new Rain( { count: render.runtimeQuality.rainDrops, ceiling: rainCeiling } );
 	render.rain = rain;
@@ -851,8 +803,8 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 	campfires.setLight( shared.skyIrradianceSource, shared.sunDir, shared.landKey );
 	render.localLights.add( campfires.lights );
 	// `fgview=<resource>[.<output>]` (debug builds): the frame graph's debug view shows one of its
-	// resources on the canvas (packages/render/post/graph/DebugView.ts): only then it appends its pass to the graph
-	// before the pipeline compiles it.
+	// resources on the canvas (post/graph/DebugView.ts): only then it appends its pass to the graph before
+	// the pipeline compiles it.
 	const fgview = DEBUG ? debugViewFromURL() : null;
 	render.fgview = fgview;
 	if ( fgview ) installDebugView( fgview, {
@@ -918,18 +870,15 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 		: pipeline.graph;
 	staged( render ).overlayLatents = overlayLatents;
 
-	// ------------------------------------------------------------------ first-use pipelines
-
-	// A weather change, the first bolt and the sky's first periodic bake used to build their
-	// pipelines in the frame they first drew (rain's drops and splashes, the bolt's two passes, the
-	// sky's blends and filters, the fog's passes: a dropped frame each). They are precompiled
-	// instead, through the async pipeline calls, so the GPU process builds them off the main thread
-	// while the world is generated and built; the loop starts once they are ready. The frame graph's
-	// warm-up compiles every pass the frame may run, those that run only at times included (fog, rain,
-	// the view distance, either output), each under its own binding (its target and MRT are part of
-	// its pipelines' keys), with the objects their owners register as drawn only at times; the sky
-	// and the caustics' splats (drawn only while the sun lights them) compile their own renders. The
-	// storm's foam and spray need the world's shore fields and register with it.
+	// A pipeline built in the frame that first draws it drops that frame (a weather change, the first
+	// bolt, the sky's first periodic bake). They are precompiled instead, through the async pipeline
+	// calls, so the GPU process builds them off the main thread while the world is generated and built;
+	// the loop starts once they are ready. The frame graph's warm-up compiles every pass the frame may
+	// run, those that run only at times included (fog, rain, the view distance, either output), each under
+	// its own binding (its target and MRT are part of its pipelines' keys), with the objects their owners
+	// register as drawn only at times; the sky and the caustics' splats (drawn only while the sun lights
+	// them) compile their own renders. The storm's foam and spray need the world's shore fields and
+	// register with it.
 	const own = [
 		sky.warm( renderer ),
 		waveMaps.warm(),
@@ -949,7 +898,6 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 
 }
 
-/** What the island's fields build first: the shore's waves. */
 // `coast`: the beaches and the floor's heights the shore's surf reads (ocean/ShoreWaves.ts); none, no surf
 // `swellHeading`: the heading (degrees) of the swell that shaped the scene's coast, which the sea's
 // swell takes (ocean/OceanFFT.ts `setSwellDirection`); none, the look's
@@ -964,8 +912,8 @@ export function createShore( render: RenderParts, { fields, shoreData, coast, sw
 
 }
 
-/** Starts the wave maps' bake in the frame's passes (post/PipelinePasses.ts), once the world's
- * meshes that read them are built. */
+/** Called once the world's meshes that read them are built (the bake runs in the frame's passes:
+ * post/PipelinePasses.ts). */
 export function startWaveMaps( render: RenderParts ) {
 
 	const { pipeline, waveMaps } = render;
@@ -973,19 +921,15 @@ export function startWaveMaps( render: RenderParts ) {
 
 }
 
-/**
- * The ambient light's probes and their relight, the refracted sun and the storm sea. Returns the
- * refracted sun's first map, which the assembly awaits.
- */
+/** Returns the refracted sun's first map, which the assembly awaits. */
 export function createAmbient( render: RenderParts, { ambientData, world }: { ambientData: AmbientLattice; world: SubmergedWorld } ) {
 
 	const { DEBUG, renderer, scene, sky, weather, waveMaps, pipeline } = render;
 	const { qualityLayer, ambientSky } = staged( render );
-	// The ambient light's probes on the GPU (lighting/AmbientVolume.ts), relit every frame into their
-	// irradiance (lighting/AmbientRelight.ts), which every lit island material reads for its ambient
-	// diffuse (lighting/AmbientSample.ts: installed before any of them builds), and their debug view
-	// (`ambientProbes=sky|bounce|irradiance` on a debug page, the GUI's Ground folder), built on first
-	// show.
+	// The probes' light (lighting/AmbientRelight.ts) is what every lit island material reads for its
+	// ambient diffuse (lighting/AmbientSample.ts), so it is installed before any of them builds; their
+	// debug view (`ambientProbes=sky|bounce|irradiance` on a debug page, the GUI's Ground folder) is built
+	// on first show.
 	const ambient = new AmbientVolume( ambientData );
 	render.ambient = ambient;
 	installAmbientVolume( ambient );
@@ -1016,15 +960,11 @@ export function createAmbient( render: RenderParts, { ambientData, world }: { am
 
 }
 
-/**
- * Places the registered plant kinds in the frame, in registry order: their roots in the scene, the
- * wind's motion flag on the scene's materials, the depth prepass of the kinds that take one, the
- * opaque scene's prepass over `ground` and the kinds that take none, and the refracted sun's
- * shadows on the plants that receive them. It closes the registry:
- * a kind registered afterwards would be in none of them (Registry.ts `close`). The sun's caster
- * box and the rain's collision bake read the same registry (`vegetationCasters`,
- * `bakeRainCollision`), which the scene calls where its own order has them.
- */
+/** Places the registered plant kinds in the frame, in registry order: the scene, the wind's motion flag,
+ * the two depth prepasses and the refracted sun's shadows. It closes the registry: a kind registered
+ * afterwards would be in none of them (Registry.ts `close`). The sun's caster box and the rain's
+ * collision bake read the same registry (`vegetationCasters`, `bakeRainCollision`), which the scene
+ * calls where its own order has them. */
 export function placeVegetation( render: RenderParts, vegetation: Vegetation, { ground }: { ground: THREE.Object3D[] } ) {
 
 	const { scene } = render;
@@ -1073,7 +1013,6 @@ export function bakeRainCollision( render: RenderParts, vegetation: Vegetation, 
 
 }
 
-/** The water's surface, over the land's box. */
 export function createWater( render: RenderParts, { fields, landBox }: { fields: SceneFields; landBox: Bounds } ) {
 
 	const { quality, renderer, waterScene, rainScene, sky, sunShadow, applySkyFill, fft, waveMaps, seaDetail, pipeline, shoreWaves } = render;
@@ -1102,10 +1041,7 @@ export function createWater( render: RenderParts, { fields, landBox }: { fields:
 
 }
 
-/**
- * The haze's key for the scene, then the environment's bake with it. Returns the bake, which the
- * entry awaits.
- */
+/** Returns the environment's bake, which the assembly awaits. */
 export function bakeWithHaze( render: RenderParts ) {
 
 	const stage = staged( render );
@@ -1121,18 +1057,16 @@ export function bakeWithHaze( render: RenderParts ) {
 }
 
 /** Returns the warm-up of every pipeline the frame draws with, which the assembly awaits. `count` hears
- * its compiles as they finish (done of total: the frame graph's compiles one by one, each other
- * part of the warm-up as one), from the call on. */
+ * its compiles as they finish (done of total: the frame graph's compiles one by one, each other part of
+ * the warm-up as one). */
 export function awaitWarmUp( render: RenderParts, count?: ( done: number, total: number ) => void ) {
 
 	const { stormSea, pipeline, shoreWaves, waveMaps, ambientRelight } = render;
 	const { overlayLatents, warming, warmParts, hazeShadowCompiled } = staged( render );
 
-	// The storm's foam and spray need the world's shore fields, so they register (and compile) last;
-	// the loop then waits for every first-use pipeline (see "first-use pipelines"), the haze's shadow
-	// kernels' included.
-	// What the frame's owners dispatch and bake by themselves, outside the graph's compiles, comes here
-	// too: the shore's surface, the wave maps and the ambient light's relight.
+	// The storm's foam and spray need the world's shore fields, so they register (and compile) last. What
+	// the frame's owners dispatch and bake by themselves, outside the graph's compiles, comes here too:
+	// the shore's surface, the wave maps and the ambient light's relight.
 	const late = [ hazeShadowCompiled, stormSea.registerLatent( overlayLatents ), shoreWaves.warm(), waveMaps.warmBakes(), ambientRelight.warm() ];
 	if ( count ) {
 
@@ -1173,20 +1107,18 @@ export function compileScenes( render: RenderParts, count?: ( done: number, tota
 
 }
 
-/** Checks that every scene material writes its velocity (the temporal modes, debug only). */
+/** (the temporal modes, debug only) */
 export function checkMotion( render: RenderParts ) {
 
 	const { DEBUG, scene, waterScene, rainScene } = render;
 
-	// The temporal modes' debug check (Motion.ts): the materials whose velocity is missing or partial,
-	// for the movers' motion vectors still to come.
+	// the materials whose velocity is missing or partial (Motion.ts)
 	const motionPasses = () => [ { pass: 'opaque', scene, keeps: false }, { pass: 'water', scene: waterScene, keeps: false }, { pass: 'overlay', scene: rainScene, keeps: true } ];
 	render.motionPasses = motionPasses;
 	if ( DEBUG && TEMPORAL ) console.info( 'motion check', motionCheck( motionPasses() ) );
 
 }
 
-/** Builds the nodes every lit receiver shares, ahead of the first frame. */
 export function primeSharedBuilds( render: RenderParts ) {
 
 	const { renderer, scene, camera } = render;
@@ -1196,9 +1128,7 @@ export function primeSharedBuilds( render: RenderParts ) {
 
 }
 
-/** Registers what a scene jump clears of the render pipeline's, ahead of the island's: the wind's
- * integrated state, the storm's strikes and its sea's foam window (post/SceneHistory.ts; the
- * order registered is the order cleared). */
+/** Ahead of the island's: the order registered is the order cleared (post/SceneHistory.ts). */
 export function registerSceneHistories( render: RenderParts ) {
 
 	const { history, wind, weather, sky, stormSea } = render;
@@ -1208,11 +1138,11 @@ export function registerSceneHistories( render: RenderParts ) {
 
 }
 
-/** Registers what a scene jump clears of the render pipeline's, after the island's: the fog's bank, the
- * underwater map's cadence, and after the jump's bake the underwater map, at its constructed size and
- * drawn at once for the jump's light (published by the bake), as the load's `prepare` draws it
- * before the first frame: left to the loop's cadence (wall time), a capture ready within a few
- * frames captured the cleared map, the sea without its refracted sun. */
+/** After the island's: the fog's bank, the underwater map's cadence, and after the jump's bake the
+ * underwater map, at its constructed size and drawn at once for the jump's light (published by the
+ * bake), as the load's `prepare` draws it before the first frame: left to the loop's cadence (wall
+ * time), a capture ready within a few frames captured the cleared map, the sea without its refracted
+ * sun. */
 export function registerLightHistories( render: RenderParts ) {
 
 	const { history, pipeline, refractedSun } = render;

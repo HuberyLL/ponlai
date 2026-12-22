@@ -1,15 +1,9 @@
 // The island's shape: a recipe's skeleton, spread by its width and scaled to the world's size.
 //
-// The island's shape: a recipe's skeleton spread by its width, its coast wiggled by noise, scaled
-// to the world's size and drawn on the land lattice.
-//
 // The island is not grown or eroded: its outline is drawn directly, as rules within ranges
 // (docs/design/island.md, The island's shape).
-// - A skeleton: one or more polylines, a half width at each point. A short line with a lobe to one
-//   side makes a round island (an uneven oval, never a disc), a long line a narrow one, a bent line
-//   a crescent, branches a many-lobed island, a point with a tail that narrows into the island's lee a teardrop. The recipes are ranges of one
-//   program's parameters (`RECIPES`), drawn once per world: middle values are common and the ends
-//   rare (`mid`).
+// - A skeleton: one or more polylines, a half width at each point. The recipes are ranges of one
+//   program's parameters (`RECIPES`), drawn once per world.
 // - Sand trails from an island into its lee: that is the teardrop's tail, and where Beach.ts puts
 //   its beach.
 // - The skeleton's distance less its width, the segments joined by a polynomial smooth minimum, is
@@ -20,11 +14,9 @@
 //   coast's turns. A coast's style (`CoastStyle`) sets their sizes: in metres, so a larger island
 //   gets more bays and headlands rather than larger ones, or in the island's radius
 //   (`scaledCoast`), so every size has the same few.
-// - The skeleton (never the noise) is scaled until the land's area is the one asked for (Playability.ts
-//   asks for the one whose flat land is the world size's, `WORLD_SIZES`), by bisection on a 1 m
-//   raster; then the land is drawn at the lattice's 0.25 m,
-//   rounded (no inlet narrower than about 8 m, no neck narrower than about 6 m), kept to the parts
-//   the skeleton lies in, and its lakes filled.
+// - The skeleton (never the noise) is scaled until the land's area is the one asked for, by bisection on
+//   a 1 m raster; then the land is drawn at the lattice's 0.25 m, rounded (no inlet narrower than about
+//   8 m, no neck narrower than about 6 m), kept to the parts the skeleton lies in, and its lakes filled.
 //
 // Exact arithmetic only (+ - * /, square roots, floor; noise and hashes from render/data.ts; no
 // library transcendentals), so a seed and a size make the same island in every engine.
@@ -33,8 +25,7 @@ import { Field2D, roundCorners } from './Field2D.ts';
 import { fbm2, hash3i, mulberry32, type Rng } from '../../render/data.ts';
 import { LAND, LAND_N, LandLattice, turn } from './LandLattice.ts';
 
-/** The world's sizes: the flat land's area (m^2), the land the coast's band leaves level
- * (Playability.ts draws the land until its flat land is this). */
+/** The world's sizes: the flat land's area (m^2), the land the coast's band leaves level. */
 export const WORLD_SIZES = {
 	small: { flat: 3000 },
 	medium: { flat: 5000 },
@@ -70,7 +61,6 @@ const COAST: CoastStyle = { broad: 62, broadAmp: 13, warp: 9, warpScale: 40, fin
 const SCALED = { broad: 1.6, broadAmp: 0.14, warp: 0.25, warpScale: 1.3, fine: 0.4, fineAmp: 0.03, minHalf: 0.32 } as const;
 const TORTUOSITY = [ 0.6, 1.5 ] as const;
 
-/** The coast's style in the island's equivalent radius R (m). */
 export function scaledCoast( R: number ): CoastStyle {
 
 	const S = SCALED;
@@ -83,8 +73,7 @@ const CLOSE = 4, OPEN = 3;
 /** A skeleton point: its position and the half width the land spreads to round it (m). */
 export interface Bone { x: number; z: number; w: number }
 
-/** What a world's draw chose (`drawShape`): the recipe, its skeleton at unit scale, the smooth
- * minimum's radius and the coast's noise. */
+/** What a world's draw chose (`drawShape`). */
 export interface ShapeDraw {
 	recipe: Recipe;
 	skeleton: Bone[][];
@@ -95,7 +84,7 @@ export interface ShapeDraw {
 	style: CoastStyle;
 }
 
-/** The island a draw makes: its land, the skeleton at its final scale and the scale. */
+/** The island a draw makes. */
 export interface Shape {
 	draw: ShapeDraw;
 	scale: number;
@@ -112,7 +101,6 @@ export function mid( rng: Rng, lo: number, hi: number ): number {
 
 }
 
-/** A random stream for a seed and a salt. */
 export function stream( seed: number, salt: number ): Rng {
 
 	return mulberry32( ( hash3i( seed, salt, 7177 ) * 4294967296 ) >>> 0 );
@@ -131,8 +119,8 @@ export function swellTurn( seed: number ): number {
 
 // ------------------------------------------------------------------ the draw
 
-/** The shape a candidate seed draws for an area: the recipe, its skeleton and the coast's noise
- * (`scaled`: in the island's radius, `scaledCoast`). */
+/** The shape a candidate seed draws for an area (`scaled`: the coast's noise in the island's radius,
+ * `scaledCoast`). */
 export function drawShape( seed: number, area: number, scaled = false ): ShapeDraw {
 
 	const rng = stream( seed, 1 );
@@ -157,7 +145,6 @@ export function drawShape( seed: number, area: number, scaled = false ): ShapeDr
 		}
 		case 'long': {
 
-			// aspect: the length over the width
 			const aspect = mid( rng, 1.8, 3.2 ), w = R * Math.sqrt( 1 / aspect ) * 0.95, L = 2 * w * ( aspect - 1 );
 			const bend = ( rng() * 2 - 1 ) * mid( rng, 0, 0.7 ) * L * 0.3;
 			skeleton = [ [
@@ -258,7 +245,6 @@ export function drawShape( seed: number, area: number, scaled = false ): ShapeDr
 
 // ------------------------------------------------------------------ the distance
 
-// polynomial smooth minimum
 function sminPoly( a: number, b: number, k: number ): number {
 
 	const h = Math.max( k - Math.abs( a - b ), 0 ) / k;
@@ -298,7 +284,7 @@ export function skeletonDistance( draw: ShapeDraw, scale: number, x: number, z: 
 
 }
 
-/** The coast's noise at ( x, z ) (m): bays and headlands, and the coast's turns. */
+/** The coast's noise at ( x, z ) (m). */
 export function coastNoise( draw: ShapeDraw, x: number, z: number ): number {
 
 	const C = draw.style, { ox, oz } = draw.noise, t = draw.tortuosity;
@@ -329,8 +315,7 @@ function skeletonBox( skeleton: Bone[][] ) {
 const NOISE_PAD = 36;
 const SCALE_RANGE = [ 0.4, 2 ] as const;
 
-/** The island of a draw at the area: the skeleton scaled until the land's area is `area`, drawn on
- * the land lattice, rounded, kept to the skeleton's parts, its lakes filled. */
+/** The island of a draw at the area. */
 export function drawIsland( draw: ShapeDraw, area: number ): Shape {
 
 	// the 1 m raster the scale is bisected on: the box at the largest scale, within the lattice

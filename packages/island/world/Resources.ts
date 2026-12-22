@@ -2,40 +2,28 @@ import { PLACED, type ThingSites } from '../things/Placed.ts';
 
 // The roster of what the land holds that the game's rules may take: one entry per resource.
 //
-// What the land holds that people may take, as plain data the game's rules read (the roster): the
-// same shape for every kind, so the rules count and block them alike. Only the plants that are
-// resources are listed (the land's placement's, LandPlacement.ts), and the stone outcrops
-// (things/outcrop/Place.ts); the sea's kinds are kinds the shape leaves open.
-// - A resource (`Resource`): its kind, where it stands (a foot, a clump's middle), how much of it
-//   there is untouched (`full`), how large one of it is (`size`) and the ground it blocks
-//   (`blocks`), each block standing while more than its `over` of the resource is left.
-// - Its id is its kind and the cell of a world lattice that holds at most one of the kind, so it
+// - A resource's id is its kind and the cell of a world lattice that holds at most one of the kind, so it
 //   names the same resource on every load and never depends on a list's order (`resourceId`).
-// - The things people may take (things/Placed.ts `resource`): each gathers its plants into resources of
-//   its name as kind, by the cells of a lattice of its own: a tree or a shrub stands singly
+// - Each thing people may take (things/Placed.ts `resource`) gathers its plants into resources of its
+//   name as kind, by the cells of a lattice of its own: a tree or a shrub stands singly
 //   (things/Planting.ts `single`), a stand too dense to list plant by plant is counted in clumps (the
-//   bamboo's culms). `full` is its plants, `size` their mean size as the thing gives it, `x`, `z` the
-//   mean of their feet, with a block per plant at its foot (`r` 0: its own cell), `over` its place in
-//   the resource's order, so the plants go from the last.
-// - The stones: one resource per outcrop, its stones going in their order (things/outcrop/Place.ts
-//   `outcropResource`): `size` its largest block's width (m), the ground of a block blocked while it
-//   stands, a piece blocking none, as people step over it.
+//   bamboo's culms), a block per plant at its foot, `over` its place in the resource's order, so the
+//   plants go from the last.
+// - The stones: one resource per outcrop (things/outcrop/Place.ts `outcropResource`), its stones going in
+//   their order; a loose piece blocks no ground, as people step over it.
 // Every world holds at least a few of each kind where people walk to them: the palms' and the pines'
-// `assured` (their Place.ts), the shrubs' (things/arranged/MeadowIslands.ts), the outcrops' `least`
-// with loose pieces, the first near the land's middle (their Place.ts), and a grove
-// (things/bamboo/Groves.ts GROVES `narrow`); tools/island/verify-world-minimums.mjs counts them over
-// many worlds. The roster's order: the things' in their order (things/Placed.ts `PLACED`), each
-// kind's as the thing gathers them, then the outcrops in the order they were placed.
+// `assured` (their Place.ts), the shrubs' (things/arranged/MeadowIslands.ts), the outcrops' `least` with
+// loose pieces, and a grove (things/bamboo/Groves.ts GROVES `narrow`);
+// tools/island/verify-world-minimums.mjs counts them over many worlds.
 //
-// A drawn plant names its resource by its foot alone, gathered by the same rule, so whatever a page
-// adds to or leaves out of a thing's list (a plant bed's come after the land's), an instance finds its
+// A drawn plant names its resource by its foot alone, gathered by the same rule, so whatever a page adds
+// to or leaves out of a thing's list (a plant bed's come after the land's), an instance finds its
 // resource and a resource its instances (ResourceView.ts, ResourceHighlight.ts).
 // Plain data and no three.js: the land's job builds it with the land (LandPlacement.ts), and node
 // builds the same with `worldLand` (WorldLand.ts), with no chunk.
 
-/** A resource of the land (see the header). */
 export interface Resource {
-	/** its kind and its cell (see the header): 'pine:212,87' */
+	/** its kind and its cell: 'pine:212,87' */
 	id: string;
 	/** 'stone', or a thing's name (the sea's kinds are left open) */
 	kind: string;
@@ -49,23 +37,20 @@ export interface Resource {
 	blocks?: ResourceBlock[];
 }
 
-/** Ground a resource blocks: a disc of radius `r` (m; 0 the cell under its middle), which stands
- * while more than `over` of the resource is left. */
+/** Ground a resource blocks: a disc of radius `r` (m; 0 the cell under its middle). */
 export interface ResourceBlock { x: number; z: number; r: number; over: number }
 
 // the things whose resources are clumps of a stand
 const CLUMPED = new Set( PLACED.flatMap( ( { name, resource } ) => resource?.clumped ? [ name ] : [] ) );
 
-/** The id of the resource of `kind` in the cell ( i, j ) of its lattice (things/Placed.ts
- * `Gathered`). */
+/** The id of the resource of `kind` in the cell ( i, j ) of its lattice. */
 export function resourceId( kind: string, { i, j }: { i: number; j: number } ): string {
 
 	return `${ kind }:${ i },${ j }`;
 
 }
 
-/** The cell of the clumps' lattice a clump of a stand has (its id's), or null for a resource that
- * stands singly (ResourcePatches.ts joins the clumps into patches). */
+/** The cell of the clumps' lattice a clump of a stand has, or null for a resource that stands singly. */
 export function clumpCell( r: Resource ): { i: number; j: number } | null {
 
 	if ( ! CLUMPED.has( r.kind ) ) return null;
@@ -74,7 +59,7 @@ export function clumpCell( r: Resource ): { i: number; j: number } | null {
 
 }
 
-/** The roster of a land's `plants` (see the header); the outcrops follow it (LandPlacement.ts). */
+/** The roster of a land's `plants`; the outcrops follow it (LandPlacement.ts). */
 export function rosterOf( plants: ThingSites ): Resource[] {
 
 	const roster: Resource[] = [];

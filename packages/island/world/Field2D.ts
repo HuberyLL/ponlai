@@ -1,8 +1,7 @@
 // A scalar field on a 2D grid over world xz, with bilinear lookup and an exact distance transform.
 //
-// A scalar field on a regular 2D grid over world xz, with bilinear lookup, plus the exact
-// Euclidean signed distance transform (Felzenszwalb & Huttenlocher) used to turn masks into
-// distance fields and to round the island footprint's corners (morphological open / close).
+// The transform is Felzenszwalb & Huttenlocher's; it turns masks into distance fields and rounds the
+// island footprint's corners.
 
 export class Field2D {
 
@@ -100,7 +99,6 @@ function edt( mask: Uint8Array, nx: number, nz: number, target: number ): Float6
 	const g = new Float64Array( nx * nz );
 	for ( let k = 0; k < g.length; k ++ ) g[ k ] = mask[ k ] === target ? 0 : INF;
 
-	// columns then rows
 	for ( let i = 0; i < nx; i ++ ) {
 
 		for ( let j = 0; j < nz; j ++ ) f[ j ] = g[ j * nx + i ];

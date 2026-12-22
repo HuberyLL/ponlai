@@ -1,10 +1,9 @@
 // What the app derives from a chunk's meshes, made in the chunk's job off the main thread.
 //
-// What the app derives from a chunk's meshes, made in the chunk's job (Chunks.ts `buildChunk`) so
-// the main thread never walks their vertices: the sun's caster
-// columns (SunShadow.ts), the triangles the refracted sun's map draws (RefractedSun.ts), the
-// camera's ground grid (IslandGround.ts) and whether the water reaches none of the island's
-// triangles (World.ts, its dry ground). Plain functions of the positions, without three, for the workers and node.
+// Made in the job (Chunks.ts `buildChunk`) so the main thread never walks the meshes' vertices: the
+// sun's caster columns (SunShadow.ts), the triangles the refracted sun's map draws (RefractedSun.ts),
+// the camera's ground grid (IslandGround.ts) and whether the water reaches none of the island's
+// triangles (World.ts, its dry ground). No three.js, for the workers and node.
 //
 // - Every grid lies on the world's lattice ( cell ( i, j ) is [ i c, i c + c ) x [ j c, j c + c ) ),
 //   over the cells the points fall in, so two chunks fill the cells on their border alike and the
@@ -14,20 +13,15 @@
 //   chunks' meshes, placed in world coordinates).
 // - The island's caster columns and ground grid are taken from its mesh before it is simplified
 //   (Chunks.ts, IslandSimplify.ts): the simplified plateau's triangles reach a few metres, so its
-//   vertices left about a quarter of the ground's cells and two thirds of the columns' empty on
-//   a large land, where the camera would have grabbed the sea through the meadow. The meshed
-//   surface lies within the simplifier's error of the drawn one. The subsets index the drawn mesh.
+//   vertices leave about a quarter of the ground's cells and two thirds of the columns' empty on a
+//   large land, and the camera would grab the sea through the meadow. The subsets index the drawn mesh.
 // - SunShadow's column grid follows its casters' box (64 cells along the longer side), which a
 //   chunk does not know: a chunk keeps its raw columns (the lowest and highest point in each cell,
 //   unpadded) on a finer fixed lattice, and SunShadow folds each into every one of its cells the
-//   column's cell meets. That holds everything its own walk would bin, and a point at most one
-//   COLUMN_CELL past a cell's edge more: within one of its cells (tools/island/verify-chunk-derived.mjs).
+//   column's cell meets: all its own walk would bin, and points at most one COLUMN_CELL past a cell's
+//   edge (tools/island/verify-chunk-derived.mjs).
 // - The refracted map's subsets are cut at SEA_LEVEL, the only level the sea takes today; at another
 //   level RefractedSun cuts its own, as it does for meshes without them.
-// - The dry ground is judged at SEA_LEVEL too, against the shore tile (Chunks.ts), with a margin for
-//   the fields the wave maps and the tile read the water from (`wholeDry`).
-// - The caster columns' and the subsets' format is the render pipeline's
-//   (lighting/CasterFormat.ts).
 
 import { LEVEL_MARGIN, WAVE_SPREAD, type Bounds, type CasterColumns } from '../../render/data.ts';
 
@@ -61,7 +55,6 @@ function cellsOf( positions: Float32Array, cell: number ) {
 
 }
 
-/** The caster columns of a mesh's points (x, y, z each). */
 export function casterColumns( positions: Float32Array ): CasterColumns {
 
 	const cell = COLUMN_CELL, { i0, j0, nx, nz } = cellsOf( positions, cell );
@@ -78,7 +71,6 @@ export function casterColumns( positions: Float32Array ): CasterColumns {
 
 }
 
-/** The ground grid of a mesh's points (x, y, z each). */
 export function groundGrid( positions: Float32Array ): GroundGrid {
 
 	const cell = GROUND_CELL, { i0, j0, nx, nz } = cellsOf( positions, cell );
@@ -138,8 +130,8 @@ export function wholeDry( positions: Float32Array, indices: Uint32Array, shore: 
 
 }
 
-/** The index of the triangles of ( positions, indices ) with a corner below `level` + LEVEL_MARGIN
- * (RefractedSun's rule), or null when every triangle has one. */
+/** The index of the triangles with a corner below `level` + LEVEL_MARGIN (RefractedSun's rule), or null
+ * when every triangle has one. */
 export function submergedIndex( positions: Float32Array, indices: Uint32Array, level = SEA_LEVEL ): Uint32Array | null {
 
 	const cut = level + LEVEL_MARGIN, n = positions.length / 3;

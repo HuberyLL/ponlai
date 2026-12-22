@@ -1,55 +1,40 @@
 // The stones in the sea round the island: where they lie and their shapes.
 //
-// The stones in the sea round the island: where they lie (placeStones) and their shapes
-// (makeRockSDF). They stand on the sea's bed as solids of their own (Terrain.ts: the bed is sand,
-// and what stands on it is a mesh), from cobbles half buried in the sand to stacks that stand out
-// of the water. Runs in the mesh worker.
+// They stand on the sea's bed as solids of their own (Terrain.ts: the bed is sand, and what stands on
+// it is a mesh), from cobbles half buried in the sand to stacks that stand out of the water.
 //
 // Stones come in groups, each grown from one cell of a world-anchored grid, by class:
-//   A  fallen blocks (6 m cells over the coast): blocks broken off the wall, heaped below its
-//      fresh scars and the stretches of coast that shed blocks (Cliff.ts cliffEvents), each walked out from a coast point until its traced
-//      outline clears the island's solid, so it rests against the cliff's underwater toe wherever
-//      it runs (a few roll on down the talus), with up to three cobbles spalled from it;
+//   A  fallen blocks (6 m cells over the coast): blocks broken off the wall, heaped below its fresh
+//      scars and the stretches of coast that shed blocks (Cliff.ts cliffEvents), each walked out from
+//      a coast point until its traced outline clears the island's solid, so it rests against the
+//      cliff's underwater toe wherever it runs (a few roll on down the talus), with up to three
+//      cobbles spalled from it;
 //   B  near patches (7 m cells, 1.6 - 6.5 m out, none within 5.2 m of a higher-priority one):
 //      debris patches on the shelf, a large main fragment, a few medium ones and gravel, up to three
 //      times as likely off a fall;
 // Both lie off the sea cliffs alone, by the cliff's share of the coast (WorldShapes.ts `cliffAt`): a
 // beach has no wall to shed them. Farther out the floor carries no stones: what stands on the sand
 // there is the reef (Reef.ts).
-// A patch's stones keep a wider berth of the island than the fallen blocks. A stone is as tall as its
-// size and thickness make it, so one in shallow water stands out of the sea; and the main stone of
-// some of the patches is a stack (P_STACK), a large block that stands where it broke,
-// tall enough to stand out of the sea where the water is shallow enough for its size (STACK).
+// A patch's stones keep a wider berth of the island than the fallen blocks. The main stone of some of
+// the patches is a stack (P_STACK), a large block that stands where it broke, tall enough to stand out
+// of the sea where the water is shallow enough for its size (STACK).
 //
 // A cell holds at most one group. Its candidate point and its acceptance draw from the cell's own
 // random stream (`mulberry32( hash3i( class, ci, cj ) )`, mixed), each fallen-block try and each
-// stone of a patch from its own (`stream`, from its group and its index there), and a stone's seed
-// (its shape and tint) is a hash of its group and its index there, so nothing depends on a running
-// count, a cap or what was placed elsewhere, and a try that the land changes re-rolls no other.
-// Each group builds its own list against the land, the floor and the island alone, in sequence,
-// each stone tested against the stones before it (a fallen-block cell tries points all over it, as
-// the running stream packed blocks along the toe). Between groups a stone yields only to a larger
-// one it overlaps (of two the same size, the one of an earlier class, then of a higher group hash),
-// judged against the other groups' own lists. Own lists never read other groups, so a drop cannot
-// cascade, and a group reads nothing beyond its reach but its probes, so every chain behind a stone
-// is bounded: the stones in a box depend only on the land, floor and island within STONES_READ
-// (19.5 m) of it, by construction (the derivation is at STONES_READ), and a chunk builds its own
+// stone of a patch from its own (`stream`), and a stone's seed (its shape and tint) is a hash of its
+// group and its index there, so nothing depends on a running count, a cap or what was placed elsewhere,
+// and a try that the land changes re-rolls no other.
+// Each group builds its own list against the land, the floor and the island alone, in sequence, each
+// stone tested against the stones before it. Between groups a stone yields only to a larger one it
+// overlaps (`outranked`), judged against the other groups' own lists; a dropped stone is not retried.
+// Own lists never read other groups, so a drop cannot cascade, and a group reads nothing beyond its
+// reach but its probes, so every chain behind a stone is bounded: the stones in a box depend only on
+// the land, floor and island within STONES_READ of it, by construction, and a chunk builds its own
 // stones alone, inside its window (Chunks.ts).
 //
-// Judging the outranking on what each try or stone makes alone rather than on the other groups'
-// lists dropped 32 % of the fallen blocks and 23 % of the near patches' stones: a cell's tries
-// that its own list turns down still outranked. Bounding the fallen-block cells' reach (3.5 m,
-// which trims almost no block) bounds their lists instead.
-//
-// This replaced 2 m fallen-block cells of one block each and priority by class: neighbouring blocks
-// then dropped each other as a thinning does, packing about two thirds as densely as the running
-// stream, and the patches' main fragments fell under the blocks with no retry, so the large stones
-// were lost. Dropped stones are still never retried.
-//
-// Large blocks heap only below the stretches that shed them (cliffEvents), and elsewhere the shelf is mostly clear: an even
-// scatter round the whole coast (the running stream's 255 stones per 100 m, large ones as close
-// together as at random, none of the coast without them) read as stones sprinkled on. The shares
-// below give about 145 per 100 m, the large stones within 12 m of the coast clustered (Clark-Evans
+// Large blocks heap only below the stretches that shed them (cliffEvents), and elsewhere the shelf is
+// mostly clear: an even scatter round the whole coast reads as stones sprinkled on. The shares below
+// give about 145 stones per 100 m of coast, the large ones within 12 m of it clustered (Clark-Evans
 // 0.8 - 0.9 on seeds 1 - 3 of a large land) and up to a fifth of the coast without one.
 
 import { noise3, hash3i, mulberry32, smoothstep, type Rng, type Bounds } from '../../render/data.ts';
@@ -72,9 +57,9 @@ interface StoneClass {
 }
 
 // Fallen blocks are tried all over their cell and walked out from it: their reach bounds the chain
-// behind a stone (STONES_READ), and trims under 1 % of the blocks (on seeds 1 - 6 over lands of
-// several sizes the farthest beyond the cell were 5.0 m). A patch's stones lie within its ellipse, at most 1.025
-// times its major half axis from its point, which a near patch keeps 1.05 m inside its cell.
+// behind a stone (STONES_READ), and trims under 1 % of the blocks. A patch's stones lie within its
+// ellipse, at most 1.025 times its major half axis from its point, which a near patch keeps 1.05 m
+// inside its cell.
 const CLASSES: StoneClass[] = [
 	{ cell: 6, jitter: 1, reach: 3.5 },
 	{ cell: 7, jitter: 0.7, reach: 4.5 },
@@ -107,12 +92,11 @@ const BLOCK_MAX = 1.7;
  */
 export const STONES_READ = 2 * 0.98 * EXTENT * BLOCK_MAX + CLASSES[ A ].cell + 2 * CLASSES[ A ].reach + 1.45 * BLOCK_MAX;
 
-// Fallen blocks: a 6 m cell near the coast tries BLOCK_TRIES points in it, each taking a block
-// where its draw falls below the wall's shed there times K_A and the block clears the group's own
-// list; the tries saturate the list below a fall. The other classes: the share of cells that take a
-// group (a near patch's scaled by the fall at its coast point). A near patch draws 19 - 24 stones,
-// the running stream's 14 - 19 and what the blocks overlapping it drop: patches beside the toe keep
-// about half, those farther out nearly all.
+// Fallen blocks: a 6 m cell near the coast tries BLOCK_TRIES points in it, each taking a block where its
+// draw falls below the wall's shed there times K_A and the block clears the group's own list; the tries
+// saturate the list below a fall. P_NEAR: the share of cells that take a near patch, scaled by the fall
+// at its coast point. A near patch draws 19 - 24 stones; the blocks overlapping it drop about half of a
+// patch beside the toe and nearly none of one farther out.
 const BLOCK_TRIES = 24, K_A = 2, P_NEAR = 0.35;
 // The share of the patches whose main stone is a stack, and the tallest a stack is for its size.
 const P_STACK = 0.3, STACK = 2.3;
@@ -124,8 +108,7 @@ const P_STACK = 0.3, STACK = 2.3;
 // whose sides lie on the joints (the two sets, and the corners broken off between them) and whose
 // top and bottom lie on a parting. Going up, a bed steps back on some sides or juts a little on
 // one, the top bed often covers only part of the bed below, and a large stone may be split by an
-// open joint: it reads by its steps, ledges and clefts, never as a rounded lump (a soft maximum of
-// some twenty planes all round, which this replaced, came out as a faceted ball). A fallen block
+// open joint: it reads by its steps, ledges and clefts, never as a rounded lump. A fallen block
 // lies tilted, its beds with it; a large, thick stone stands as it broke, its beds near level and
 // its joints the cliff's own (`standing`). A standing stone narrows going up, as a stack the sea
 // has cut does: every bed stands a little inside the bed below, and on the side the weather takes
@@ -152,8 +135,8 @@ function rockAxes( seed: number, thickness: number ): [ number, number ] {
 
 }
 
-// Directional extent admits small companions along an elongated slab's narrow side. A single
-// large exclusion circle around every stone would sterilise the interiors of the debris patches.
+// Directional extent admits small companions along an elongated slab's narrow side: a single large
+// exclusion circle around every stone would sterilise the interiors of the debris patches.
 export function rockExtent( r: Rock, ux: number, uz: number ): number {
 
 	const [ ax, az ] = rockAxes( r.seed, r.sy / r.s );
@@ -419,9 +402,8 @@ function mix32( h: number ): number {
 
 }
 
-// The random stream of a group's try (fallen blocks) or stone (patches), from the
-// group and its index there: what one try draws, or how many draws its land tests took, never moves
-// another's.
+// The random stream of a group's try (fallen blocks) or stone (patches): what one try draws, or how many
+// draws its land tests took, never moves another's.
 const stream = ( g: Group, k: number ): Rng => mulberry32( mix32( hash3i( g.key, k, 7307 ) * 4294967296 | 0 ) );
 
 // A stone's seed from its group and its index there (a fallen-block try t's block 4 t, its cobbles
@@ -452,8 +434,7 @@ export function placeStones( fp: Footprint, floor: HeightFn, island: SDF, own: B
 
 	};
 	// How much the wall sheds above a point at its foot: under its recent scars, and along the
-	// stretches where the coast sheds blocks (cliffEvents), where the coast is a cliff (a
-	// beach has no wall to shed them).
+	// stretches where the coast sheds blocks, where the coast is a cliff.
 	const shed = ( x: number, z: number ) => cliffAt( fp, x, z ) * Math.max( island.shed?.( x, z ) ?? 0,
 		smoothstep( 0.45, 0.85, cliffEvents( x, z ) ) * 0.9 );
 	// Whether a point lies within its group's reach of the group's cell. Every stone a group tries,
@@ -466,15 +447,15 @@ export function placeStones( fp: Footprint, floor: HeightFn, island: SDF, own: B
 
 	};
 
-	// ---- stones, as today's placement builds and tests them
+	// ---- stones
 
 	// Builds a stone seated on the floor; `top` (m above the sea) makes it a stack.
 	const build = ( seed: number, x: number, z: number, size: number, thickness: number, rot: number, variation: number, top?: number ): Rock => {
 
 		const cr = Math.cos( rot ), sr = Math.sin( rot );
-		// Seat the stone on the lowest floor under its body. On the cliff-foot talus the centre
-		// alone left the downhill edge hanging above the slope; the uphill side is buried instead,
-		// as a fallen block settles into scree.
+		// Seat the stone on the lowest floor under its body: seated by its centre alone, its downhill
+		// edge would hang above the cliff-foot talus. The uphill side is buried instead, as a fallen
+		// block settles into scree.
 		const lowest = ( ratio: number ) => {
 
 			const [ ax, az ] = rockAxes( seed, ratio );
@@ -516,9 +497,9 @@ export function placeStones( fp: Footprint, floor: HeightFn, island: SDF, own: B
 		return true;
 
 	};
-	// Stones walked to the cliff's underwater toe come closer: a few centimetres between the
-	// stone's real outline (not its bounding ellipse, which held blocks a body's width off the
-	// wall) and the island's solid, so they rest right against the toe wherever it runs.
+	// Stones walked to the cliff's underwater toe come closer: a few centimetres between the stone's
+	// real outline (its bounding ellipse would hold a block a body's width off the wall) and the
+	// island's solid, so they rest right against the toe wherever it runs.
 	let outlineKey = '', outline: number[] = [];
 	const touchesIsland = ( r: Rock ): boolean => {
 
@@ -661,9 +642,8 @@ export function placeStones( fp: Footprint, floor: HeightFn, island: SDF, own: B
 		}
 
 	};
-	// A cell's fallen blocks, its tries in sequence at points all over it: each lands where the wall
-	// sheds and clears the blocks and cobbles before it, as a running stream packs them along the
-	// toe.
+	// A cell's fallen blocks, its tries in sequence: each lands where the wall sheds and clears the
+	// blocks and cobbles before it, so they pack along the toe.
 	const fallenBlocks = ( g: Group, list: Rock[] ) => {
 
 		for ( let t = 0; t < BLOCK_TRIES; t ++ ) fall( g, t, list );
@@ -712,9 +692,7 @@ export function placeStones( fp: Footprint, floor: HeightFn, island: SDF, own: B
 
 					size = 1.35 + rng() * 1.0;
 					const mix = rng(), variation = rng();
-					// a group's main stone is a block or a slab in equal shares, or a stack: a large
-					// block that stands where it broke, tall enough to stand out of the sea where
-					// the water is shallow enough for its size
+					// a group's main stone is a block or a slab in equal shares, or a stack
 					const block = stack || mix < 0.5;
 					thickness = block ? 0.65 + variation * 0.20 : 0.23 + variation * 0.15;
 					standing = block;
@@ -764,11 +742,10 @@ export function placeStones( fp: Footprint, floor: HeightFn, island: SDF, own: B
 
 	// ---- candidates
 
-	// A cell's candidate: its point and whether its own draws and the land there accept it, before
-	// any test against other candidates. Patches draw their form at once. A fallen-block cell is
-	// tried all over, so it takes a group wherever
-	// any of it may lie within 3 m of the coast (the land's distance changes by at most a metre a
-	// metre).
+	// A cell's candidate: its point and whether its own draws and the land there accept it, before any
+	// test against other candidates. Patches draw their form at once. A fallen-block cell is tried all
+	// over, so it takes a group wherever any of it may lie within 3 m of the coast (the land's distance
+	// changes by at most a metre a metre).
 	const candidates = new Map<string, Group | null>();
 	const candidate = ( cls: number, ci: number, cj: number ): Group | null => {
 
@@ -816,7 +793,7 @@ export function placeStones( fp: Footprint, floor: HeightFn, island: SDF, own: B
 		return g;
 
 	};
-	// Calls `visit` with the candidates of a class whose cells meet the box, in ( j, i ) order.
+	// (in ( j, i ) order)
 	const each = ( cls: number, box: Bounds, visit: ( g: Group ) => boolean | void ): boolean => {
 
 		const { cell } = CLASSES[ cls ];

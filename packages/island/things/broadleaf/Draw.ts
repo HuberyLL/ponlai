@@ -17,42 +17,28 @@ import { broadleaf } from './Place.ts';
 
 // The broadleaf tree, built from tidewater's broadleaf tree (its code, adapted).
 //
-// A generic tree of the island's kind: a trunk forking into limbs that end in leafy lobes.
+// The form (`treeRecord`) is built as tidewater's (things/Drawn.ts): a trunk with buttress fins at its
+// foot up to a fork at 3.7 m; a limb from the fork to each of the crown's first five lobes, and one
+// from the middle of the nearest of those to each of the other three; each lobe filled with clumps of
+// leaf-cluster cards (vegetation/CanopyMesh.ts `clumpCards`), the clumps of the two lobes no variant
+// drops carried on short twigs.
 //
-// The form (`treeRecord`), as tidewater's tree builds it, value for value
-// (tools/island/verify-plant-shapes.mjs compares the two): a trunk with buttress fins at its foot
-// up to a fork at 3.7 m; a limb from the fork to each of the crown's first five lobes, rising
-// steeply and spreading out (a vase-shaped crown) with a random kink, and one from the middle of
-// the nearest of those to each of the other three; each lobe filled with clumps of leaf-cluster
-// cards (vegetation/CanopyMesh.ts `clumpCards`, about 4 clumps a metre of the lobe's radius), and
-// the clumps of the two lobes no variant drops carried on short twigs. One stream, seeded
-// BROADLEAF.seed, draws all of it in tidewater's order.
 // The crowns (`LOBE_ROWS`): three variants of the one tree, the rows of tidewater's lobe table
-// (CanopyMesh.ts `lobeTable`): each lobe scaled about its centre, up to three of the six outer
-// lobes dropped. Each variant is a prototype of its own, its cards moved on the CPU and a dropped
-// lobe's left out of its draws, so no vertex is spent on a lobe a crown does not have; the dropped
-// lobe's limb goes with them, or ends in a point a little past its middle where a kept lobe's limb
-// branches from it (tidewater keeps it whole, and a bare limb stands out of the crown).
-// What the tree carries beyond tidewater's record, per vertex (`vertexValues`): where it hangs
-// (`plantPart`: its share of the tree's height, on the tube, as nothing on a tree leans), its
-// sway (`leafSway`), its limbs (TreeMesh.ts BRANCH_ATTRIBUTES), the card's colour (`color`,
-// Materials.ts `treeCardColour`) and its exposure (`canopy`: the card's, or the share of the
-// height on the wood: CanopyMaterials.ts reads it as the crown's occlusion).
-// The wind, in four layers (Deform.ts): the whole tree bends from its foot by its load
-// (`treeLoad`: the crown's drag over the trunk's stiffness; a trunk this thick hardly moves); each
-// limb from the fork bends about its start (`branchBend`) and each clump about its twig, or the
-// limb's end where it has none (`sprayBend`); a lobe's limb from the middle of another rides that
-// limb as its spray, with its cards; each card flutters whole on its own phase (`leafFlutter`).
-// The limbs' and clumps' yields are starting values (BROADLEAF.wind), to be set on the plant bed.
-// Each prototype has a far level (BROADLEAF.far: tubes of fewer sides, a third of the cards left
-// out and the rest enlarged to keep the crown's cover), switched by the trunk's width
-// (vegetation/Lod.ts LEVEL_SWITCH; a crown of this size switches only past the island's views).
-// Drawn as instances (vegetation/PlantInstances.ts): two vegetation kinds, the wood (an ordinary
-// shadow, no prepass) and the leaves (the vegetation's shadow filter and prepass), at the
-// island's trees and the plant bed's (Place.ts). Not yet: a view-independent shadow mesh.
+// (CanopyMesh.ts `lobeTable`): each lobe scaled about its centre, up to three of the six outer lobes
+// dropped. Each variant is a prototype of its own, its cards moved on the CPU and a dropped lobe's left
+// out of its draws, so no vertex is spent on a lobe a crown does not have. The dropped lobe's limb goes
+// too (`prototypeMesh`), which tidewater keeps.
+//
+// The wind (Deform.ts): the whole tree bends from its foot by its load (`treeLoad`); each limb from the
+// fork bends about its start (`branchBend`) and each clump about its twig, or the limb's end where it
+// has none (`sprayBend`); a lobe's limb from the middle of another rides that limb as its spray, with
+// its cards; each card flutters whole on its own phase.
+//
+// The far level (BROADLEAF.far) is switched by the trunk's width (vegetation/Lod.ts LEVEL_SWITCH; a
+// crown of this size switches only past the island's views). Not yet: a view-independent shadow mesh.
 
-/** TREE_LOBES' crown, tidewater's tree: its lobes [ x, y, z, radius ] (m), the fork, the crown's
- * centre and radii, its height (the top of the highest lobe), its seed. */
+/** tidewater's tree, TREE_LOBES' crown: its lobes [ x, y, z, radius ] (m), the crown's centre and radii,
+ * its height (the top of the highest lobe). */
 export const BROADLEAF = {
 	height: 12.5,
 	seed: 21,
@@ -68,49 +54,42 @@ export const BROADLEAF = {
 	] as readonly Lobe[],
 	fork: [ 0.15, 3.7, - 0.05 ] as const,
 	crown: { centre: [ 0, 7.8, 0 ] as const, radii: [ 5.2, 3.7, 5.2 ] as const },
-	// the lobe table: tidewater's stream and its three tree rows (eight lobes, at most three dropped)
+	// tidewater's stream
 	variants: { seed: 4711, count: 3, drops: 3 },
 	// the trunk's radius over its foot's flare (m), for its stiffness and its level switch
 	trunk: 0.31,
 	far: { cards: 2 / 3 },
 	wind: {
-		// the yields ( 1 - stiffness ) of a limb from the fork, of a clump on its twig (or on its
-		// limb's end), and of a lobe's limb from the middle of another on that limb (Deform.ts
-		// branchBend, sprayBend): starting values
+		// the yields of a limb from the fork, of a clump on its twig (or on its limb's end), and of a lobe's
+		// limb from the middle of another on that limb
 		limb: 0.12, clump: 0.6, secondary: 0.25,
 		// a card's flutter in a gust's core (m: Deform.ts leafFlutter's A_l, the whole card)
 		flutter: 0.04,
 	},
 };
 
-/** A level's tubes: the trunk's sides, a limb's from the fork and from another limb's middle, a
- * twig's; and the share of the cards it keeps. */
+/** The sides of the trunk, of a limb from the fork and from another limb's middle, and of a twig; and
+ * the share of the cards kept. */
 interface Level { trunk: number; limbs: readonly [ number, number ]; twigs: number; cards: number }
 export const NEAR: Level = { trunk: 10, limbs: [ 6, 4 ], twigs: 3, cards: 1 };
 const FAR: Level = { trunk: 6, limbs: [ 4, 3 ], twigs: 3, cards: BROADLEAF.far.cards };
 
-/** The crowns' lobe scales: tidewater's three tree rows of eight. */
 export const LOBE_ROWS = lobeTable( BROADLEAF.variants.seed, 8, [ { variants: BROADLEAF.variants.count, lobes: BROADLEAF.lobes.length, drops: BROADLEAF.variants.drops } ] );
 
-/** A tree's wind load, its main bend's load in fair's mean wind (Deform.ts mainBend's lambda_0),
- * as bamboo/Draw.ts `culmLoad`'s: lambda_0 = F0 H^2 / EI0, the crown's drag over the trunk's stiffness
- * at its foot, for the tree scaled by `scale`. The trunk: a solid round section of radius
- * BROADLEAF.trunk, EI0 = E pi D^4 / 64 (E a green hardwood's). The crown: the ellipse of its radii across
- * the wind, loaded by F0 = 0.5 rho C_D A U^2 (Deform.ts CROWN_DRAG), U fair's mean wind at its
- * centre by the log law. A trunk this thick for its height takes a load of the order of 1e-4: it
- * leans by thousandths of a degree, and the crown's motion is its limbs'. */
+/** A tree's wind load, its main bend's load in fair's mean wind, by `culmLoad`'s formula
+ * (bamboo/Draw.ts) on a solid round trunk. A trunk this thick for its height takes a load of the order
+ * of 1e-4: it leans by thousandths of a degree, and the crown's motion is its limbs'. */
 export function treeLoad( scale: number ): number {
 
 	return crownLoad( BROADLEAF, scale );
 
 }
 
-// ------------------------------------------------------------------ the form
-
 type Limbs = ReturnType<typeof branchValues>;
 const NONE = branchValues();
 
-/** The kind's own attributes at a point of the record (`CanopyBuilder.values`): see the header. */
+/** `canopy` is the card's exposure, or the share of the height on the wood: CanopyMaterials.ts reads it
+ * as the crown's occlusion. */
 function vertexValues( p: THREE.Vector3, veg: readonly number[], mat: readonly number[], limbs: Limbs ): Record<string, readonly number[]> {
 
 	const eta = Math.min( 1, Math.max( 0, p.y / BROADLEAF.height ) );
@@ -125,9 +104,8 @@ function vertexValues( p: THREE.Vector3, veg: readonly number[], mat: readonly n
 
 }
 
-/** The tree's record at a level (`NEAR` is tidewater's buildTreeNear( 21 ), value for value, with
- * the kind's attributes beside it), each lobe's limb's vertices [ first, end ) and the lobe whose
- * limb it branches from (-1: from the fork). */
+/** The tree's record at a level (NEAR: tidewater's buildTreeNear( 21 )), each lobe's limb's vertices [
+ * first, end ) and the lobe whose limb it branches from (-1: from the fork). */
 export interface TreeRecord { record: CanopyBuilder; limbs: { first: number; end: number; rows: number; parent: number }[] }
 
 export function treeRecord( level: Level = NEAR ): TreeRecord {
@@ -154,7 +132,7 @@ export function treeRecord( level: Level = NEAR ): TreeRecord {
 	};
 	addBranch( b, new THREE.Vector3( 0, - 0.5, 0 ), fork, 0.34, 0.24, level.trunk, 7, [ 0, 0, 0, 0 ], H, flex, trunkR );
 
-	// the limbs to the lobes: the first five from the fork, the rest from the middle of the nearest
+	// the first five from the fork, the rest from the middle of the nearest
 	const mids: THREE.Vector3[] = [], parents: number[] = [];
 	const lobeLimbs: Limbs[] = [], ends: THREE.Vector3[] = [];
 	const limbRanges: TreeRecord[ 'limbs' ] = [];
@@ -163,7 +141,7 @@ export function treeRecord( level: Level = NEAR ): TreeRecord {
 		const lc = new THREE.Vector3( L[ 0 ], L[ 1 ], L[ 2 ] );
 		const end = lc.clone().addScaledVector( lc.clone().sub( crownC ).setY( 0 ).normalize(), - L[ 3 ] * 0.2 ).setY( L[ 1 ] - L[ 3 ] * 0.25 );
 		ends.push( end );
-		// rising steeply from the fork and spreading out (a vase-shaped crown), with a random kink
+		// rising steeply from the fork and spreading out (a vase-shaped crown)
 		const bow = ( a: THREE.Vector3, e: THREE.Vector3, k: number ) => {
 
 			const mid = a.clone().lerp( e, 0.5 );
@@ -208,8 +186,8 @@ export function treeRecord( level: Level = NEAR ): TreeRecord {
 
 	} );
 
-	// the clumps; on the two lobes no variant drops, short twigs carrying each clump (from part way
-	// along the lobe's limb), ending inside the clump however the variant scales the lobe
+	// on the two lobes no variant drops, short twigs carry each clump, ending inside it however the
+	// variant scales the lobe
 	const cards: Card[] = [];
 	const twigs = new Map<THREE.Vector3, THREE.Vector3>();
 	BROADLEAF.lobes.forEach( ( L, i ) => {
@@ -241,18 +219,14 @@ export function treeRecord( level: Level = NEAR ): TreeRecord {
 
 }
 
-// ------------------------------------------------------------------ the prototypes and instances
-
 const LIMBS = [ ...Object.keys( BRANCH_ATTRIBUTES ), 'canopy' ];
-// the wood's and the leaves' layouts (beside the record's normal and uv), the limbs and the
-// exposure interleaved in one buffer: each takes seven of WebGPU's eight vertex buffers. The wood
-// carries its tubes' tangents: without them three builds the bark normal map's frame from screen
-// derivatives of the unscaled uv, whose two axes differ in scale by the branch's girth
+// Each layout takes seven of WebGPU's eight vertex buffers. The wood carries its tubes' tangents:
+// without them three builds the bark normal map's frame from screen derivatives of the unscaled uv,
+// whose two axes differ in scale by the branch's girth
 const WOOD_LAYOUT = { tangent: 4, leafSway: 4, [ PLANT_PART ]: 2, ...BRANCH_ATTRIBUTES, canopy: 1 };
 const LEAF_LAYOUT = { color: 3, leafSway: 4, [ PLANT_PART ]: 2, ...BRANCH_ATTRIBUTES, canopy: 1 };
 
-/** Prototype `k`'s two meshes at a level: the tree with the lobe table's row k, a dropped lobe's
- * cards left out, and its limb with them unless a kept lobe's limb branches from it. */
+/** The tree with the lobe table's row k. */
 function prototypeMesh( { record, limbs }: TreeRecord, k: number, level: Level ): { wood: THREE.BufferGeometry; leaves: THREE.BufferGeometry } {
 
 	const positions = lobeVariant( record, LOBE_ROWS, k * 8 );
@@ -301,7 +275,6 @@ function prototypeMesh( { record, limbs }: TreeRecord, k: number, level: Level )
 // how far the crown reaches from the trunk's axis (m, at scale 1)
 const REACH = Math.max( ...BROADLEAF.lobes.map( ( L ) => Math.hypot( L[ 0 ], L[ 2 ] ) + L[ 3 ] ) );
 
-/** The sites' instances, in their order. */
 function instances( sites: readonly ThingSite[] ): PlantInstance[] {
 
 	return sites.map( ( site ): PlantInstance => ( {
@@ -314,8 +287,6 @@ function instances( sites: readonly ThingSite[] ): PlantInstance[] {
 
 }
 
-/** The broadleaf trees at `sites`: their prototypes' draws under `wood` and `leaves`, in their
- * surfaces (CanopyMaterials.ts: the leaves' atlas and the bark's maps). */
 class Broadleaf {
 
 	readonly plants: PlantInstances;
@@ -338,15 +309,12 @@ class Broadleaf {
 			material: canopyMaterials( surfaces, BROADLEAF_LOOK ),
 		} );
 		[ this.wood, this.leaves ] = this.plants.roots;
-		// before the terrain, as all the vegetation (the turf it covers then fails the depth test)
 		for ( const mesh of this.leaves.children ) mesh.renderOrder = - 1;
 
 	}
 
 }
 
-/** The broadleaf trees in the scene, as two vegetation kinds: the wood (an ordinary shadow) and the
- * leaves. No tier changes their cost and they keep no history. */
 export const broadleafDrawn: DrawnThing = {
 	placed: broadleaf,
 	build( sites, scene ) {

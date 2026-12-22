@@ -1,14 +1,13 @@
 // The ground's meshes: near tiles on world-anchored 16 m cells and one far mesh round them.
 //
-// The ground's meshes: a near tile for every world-anchored 16 m cell with land near or floor with
-// detail (near the land or above DETAIL_DEPTH, `floorCells`), and one far mesh on the far grid's 4 m
-// lattice round them (Bathymetry.ts). A tile is the ground's heightfield, the land's included: its
-// triangles split between the land's material (`landGround`; GroundMesh.ts `groundMesh` builds
-// them with the island's attributes) and the sea floor's (the tile's `sea` index), on the same
-// lattice points, so the two meet without a seam. A tile is a function of its cell, the land
-// within LAND_REACH (plus the contact shade's 1.5 m) of it and the world's grids alone: its lattice
-// is anchored to the world, its normals are differences of the floor function rather than of its
-// own triangles, so two tiles compute their shared border vertices alike, bit for bit.
+// A near tile for every cell with land near or floor with detail (`floorCells`), and one far mesh on the
+// far grid's lattice round them (Bathymetry.ts). A tile is the ground's heightfield, the land's included:
+// its triangles split between the land's material (`landGround`; GroundMesh.ts `groundMesh` builds them
+// with the island's attributes) and the sea floor's (the tile's `sea` index), on the same lattice points,
+// so the two meet without a seam. A tile is a function of its cell, the land within LAND_REACH (plus the
+// contact shade's 1.5 m) of it and the world's grids alone: its normals are differences of the floor
+// function rather than of its own triangles, so two tiles compute their shared border vertices alike, bit
+// for bit.
 
 import { farHeight, DETAIL_DEPTH, FAR_HALF, FAR_N, FLOOR_STEP, OPEN_LATTICE, openSeaBeds, seabedBeds, seabedFloor, type FarGrid } from './Bathymetry.ts';
 import { shelfCeiling } from './Heights.ts';
@@ -27,14 +26,13 @@ export const landGround = ( fp: Footprint ) => ( x: number, y: number, z: number
 export interface GroundCut { a: number; b: number; t: number }
 
 /**
- * The ground's triangles over a row-major lattice of `nx` points a row, cut along the land's edge
- * (the line where `over`, `landGround` at each point, crosses 0): the cells `cell( i, k )` keeps,
- * two triangles each, split by the diagonal from ( i + 1, k ) to ( i, k + 1 ), as the open sea's
- * lattice is (`buildFarFloor`); a
- * triangle the edge crosses becomes a triangle on one side and two on the other. Indices below the
- * lattice's point count are lattice points; index `points + c` is `cuts[ c ]`. A cut's `t` comes from
- * its two points' `over` alone, in world order, so two lattices sharing an edge cut it alike, bit
- * for bit (`cutPoint`, `cutValues`). `landCells` holds each land triangle's cell, k ( nx - 1 ) + i.
+ * The ground's triangles over a row-major lattice of `nx` points a row, cut along the land's edge (the
+ * line where `over`, `landGround` at each point, crosses 0): the cells `cell( i, k )` keeps, two
+ * triangles each, split by the diagonal from ( i + 1, k ) to ( i, k + 1 ), as the open sea's lattice is
+ * (`buildFarFloor`). Indices below the lattice's point count are lattice points; index `points + c` is
+ * `cuts[ c ]`. A cut's `t` comes from its two points' `over` alone, in world order, so two lattices
+ * sharing an edge cut it alike, bit for bit. `landCells` holds each land triangle's cell,
+ * k ( nx - 1 ) + i.
  */
 export function cutGround( over: ArrayLike<number>, nx: number, nz: number, cell: ( i: number, k: number ) => boolean ): { land: number[]; landCells: number[]; sea: number[]; cuts: GroundCut[] } {
 
@@ -92,7 +90,7 @@ export function cutGround( over: ArrayLike<number>, nx: number, nz: number, cell
 
 }
 
-/** A cut's position from its lattice points' positions (x, y, z each), as every mesh computes it. */
+/** A cut's position from its lattice points' positions (x, y, z each). */
 export function cutPoint( positions: ArrayLike<number>, { a, b, t }: GroundCut, out: Float32Array, o: number ): void {
 
 	for ( let c = 0; c < 3; c ++ ) out[ o + c ] = positions[ a * 3 + c ] + t * ( positions[ b * 3 + c ] - positions[ a * 3 + c ] );
@@ -124,17 +122,15 @@ export const SEABED_TILE = 16;
 // - `gain`, the gain the silt on the submerged stones (TerrainMaterial.ts) takes.
 // It lives here because GroundLook.ts imports three and the probes are built in the chunk workers.
 export const FLOOR_ALBEDO = { sand: [ 0.566, 0.447, 0.327 ], gain: 0.194 } as const;
-// vertices along a tile's side
 export const TILE_SIDE = SEABED_TILE / FLOOR_STEP + 1;
-// A cell gets a tile (and a chunk exists, Chunks.ts) when land lies this close to it (m):
-// LAND_REACH, and 2 m for the footprint's rounded corners and raster; or when its floor has detail
-// (`floorCells`). Elsewhere the floor is the far grid's, which the far floor draws.
+// A cell gets a tile when land lies this close to it (m): LAND_REACH, and 2 m for the footprint's
+// rounded corners and raster.
 export const TILE_REACH = LAND_REACH + 2;
 
 export interface FloorTile {
 	ci: number; cj: number;
-	// TILE_SIDE x TILE_SIDE lattice points, row by row (z, then x), then the points where the land's
-	// edge cuts the lattice's edges (`cutGround`); every array below has a value for each
+	// TILE_SIDE x TILE_SIDE lattice points, row by row (z, then x), then `cutGround`'s cut points; every
+	// array below has a value for each
 	positions: Float32Array;
 	normals: Float32Array;
 	// contact visibility of the island and stones
@@ -144,11 +140,9 @@ export interface FloorTile {
 	// the hard ground's share and its kind, and the reef there with its growth's noise (seabedBeds):
 	// GROUND_SIZE to a vertex
 	ground: Float32Array;
-	// the triangles that take the sea floor's material: the lattice's cut along the land's edge
-	// (`cutGround`)
+	// the triangles that take the sea floor's material
 	sea: Uint32Array;
 }
-/** The numbers a vertex of the floor carries in `ground`. */
 export const GROUND_SIZE = 4;
 
 /** The normal of a heightfield from its slopes, by central differences 2 * FLOOR_STEP wide. */
@@ -160,11 +154,8 @@ export function normalOf( out: Float32Array, o: number, west: number, east: numb
 
 }
 
-/**
- * The near tile of cell ( ci, cj ): the floor over x in [ 16 ci, 16 ci + 16 ], z likewise, on the
- * world's 0.5 m lattice (shared with the neighbours on the borders), with its contact shade from
- * `solids` (those that shade the floor: the island and its stones).
- */
+/** The near tile of cell ( ci, cj ), with its contact shade from `solids` (those that shade the floor:
+ * the island and its stones). */
 export function buildFloorTile( ci: number, cj: number, fp: Footprint, solids: readonly SolidBounds[] ): FloorTile {
 
 	const n = TILE_SIDE, step = FLOOR_STEP;
@@ -194,8 +185,7 @@ export function buildFloorTile( ci: number, cj: number, fp: Footprint, solids: r
 		ground.set( [ hard, kind, reef, growth ], v * GROUND_SIZE );
 
 	}
-	// the sea floor's part of the lattice, cut along the land's edge: the cut points follow the
-	// lattice points, their values interpolated along their edges
+	// the cut points follow the lattice points, their values interpolated along their edges
 	const onLand = landGround( fp ), over = new Float64Array( n * n );
 	for ( let v = 0; v < n * n; v ++ ) over[ v ] = onLand( positions[ v * 3 ], positions[ v * 3 + 1 ], positions[ v * 3 + 2 ] );
 	const { sea, cuts } = cutGround( over, n, n, () => true );
@@ -219,11 +209,10 @@ const cellKey = ( ci: number, cj: number ) => ( ci + 1024 ) * 2048 + cj + 1024;
 const inRows = ( cells: Set<number> ): [ number, number ][] => [ ...cells ].sort( ( a, b ) => ( a % 2048 ) - ( b % 2048 ) || a - b ).map( ( k ) => [ Math.floor( k / 2048 ) - 1024, k % 2048 - 1024 ] );
 
 /**
- * The cells ( ci, cj ) with floor detail, in row order: every 16 m cell with land within TILE_REACH
- * (`nearLandCells`), and every cell whose far floor rises above DETAIL_DEPTH at a node of the far
- * grid within a lattice cell of it (so a cell without a tile lies a lattice cell from any floor
- * that high, where a tile's floor is the far grid's, Bathymetry.ts `seabedFloor`). The far floor
- * leaves them out; each gets a near tile and is a chunk (Chunks.ts).
+ * The cells ( ci, cj ) with floor detail, in row order: every cell with land within TILE_REACH, and
+ * every cell whose far floor rises above DETAIL_DEPTH at a node of the far grid within a lattice cell of
+ * it (so a cell without a tile lies a lattice cell from any floor that high, where a tile's floor is the
+ * far grid's, Bathymetry.ts `seabedFloor`). Each gets a near tile and is a chunk (Chunks.ts).
  */
 export function floorCells( land: LandLattice, grid: FarGrid ): [ number, number ][] {
 
@@ -275,16 +264,11 @@ export interface FarFloor {
 	positions: Float32Array;
 	normals: Float32Array;
 	bed: Float32Array;
-	// the lattice's cells but those under near tiles
 	indices: Uint32Array;
 }
 
-
-/**
- * The far floor: the far grid's lattice over the land lattice and 128 m round it, its cells in
- * the 16 m cells `near` (`floorCells`) left out: the near tiles meet it there at the same
- * heights.
- */
+/** The far floor: the far grid's lattice, the cells `near` (`floorCells`) left out: the near tiles meet
+ * it there at the same heights. */
 export function buildFarFloor( near: readonly [ number, number ][], grid: FarGrid ): FarFloor {
 
 	const h = farHeight( grid );

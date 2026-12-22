@@ -12,7 +12,7 @@ import { WIDTH, type Outcrop } from './Place.ts';
 // tint. The occlusion is the stone's own and the ground's under it, never another stone's, and no
 // stone's shade is baked into the ground: a stone gathered leaves none behind. An outcrop's stones
 // share its tint, each a little apart, in the darker fifth of the cliff material's range: its middle
-// read pale out on the meadow. Plain numbers and no three.js.
+// read pale out on the meadow. No three.js.
 
 /** The outcrops' stones as one mesh, and each stone's first index and index count in it (two per
  * stone, in the order of the outcrops and their stones), so any of them can be left out (Draw.ts). */
@@ -24,7 +24,6 @@ const cells = ( voxel: number ) => ( { voxel, normalStep: voxel * 0.15, sharpen:
 // how far a stone's solid reaches from its middle, across and up (m)
 const reachOf = ( { s, sy }: Pick<Rock, 's' | 'sy'> ) => [ s * 1.25 * 1.6 + 0.08, sy * 1.6 + 0.08 ];
 
-/** The meshes of `outcrops`' stones on the footprint `fp`. */
 export function meshOutcrops( outcrops: readonly Outcrop[], fp: Footprint ): OutcropMeshes {
 
 	const parts: MeshData[] = [];
@@ -66,9 +65,8 @@ export function meshOutcrops( outcrops: readonly Outcrop[], fp: Footprint ): Out
 // and its grid's cell (m).
 const GROUND_PAD = 2, GROUND_CELL = 0.1;
 
-// The ground over [ x0, x1 ] x [ z0, z1 ] as a solid (its distance along y), from the land's height
-// on a grid of GROUND_CELL anchored to the world, read bilinear; beyond the grid it continues its
-// edge.
+// The ground over [ x0, x1 ] x [ z0, z1 ] as a solid (its distance along y), from the land's height on
+// a grid anchored to the world; beyond the grid it continues its edge.
 function groundNear( fp: Footprint, x0: number, z0: number, x1: number, z1: number ): SDF {
 
 	const i0 = Math.floor( x0 / GROUND_CELL ), j0 = Math.floor( z0 / GROUND_CELL );

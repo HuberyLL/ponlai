@@ -1,22 +1,18 @@
 // The colours of the sea floor's fixed life.
 //
-// The sea floor's fixed life: each kind's colours (sRGB hex albedo) and roughness, as it looks
-// under clear water in daylight close up, before the water's own absorption (the light under the
-// water takes that: Underwater.ts).
+// Each kind's colours are sRGB hex albedos, as it looks under clear water in daylight close up, before
+// the water's own absorption (the light under the water takes that: Underwater.ts).
 //
-// The values: the tape seagrass's leaves are a dark green, the old ones brown at their tips where
-// epiphytes settle. The Acropora tables and thickets of a reef flat are the browns of their
-// zooxanthellae, from a golden brown through olive to tan, and dark beside the sand: a brown coral
-// reflects about a tenth of the light at its green-yellow peak and less in the blue, a third of
-// what the sand does (Hochberg, Atkinson and Andréfouët 2003, "Spectral reflectance of coral reef
-// bottom-types worldwide"). Only the growing edge is paler, where the young skeleton has few
-// zooxanthellae yet: a table's thin rim is a cream, a branch's tip a tan. A table's colonies differ
-// more than a thicket's, within the browns: a golden, an olive, a grey, a reddish and a pale tan
-// one beside the plain brown, none of them a clear hue (and each a little warmer than it reads in
-// the hand: the water takes the red out of what lies under it). Sargassum is an olive brown, golden
-// only on its young upper laterals, which the light reaches. Each kind has a few morphs; a
-// stand of corals is mostly of one (FloorLife.ts). The animals that lie on the floor (the giant
-// clam, the sea cucumber, the sea stars) have their values beside their palettes.
+// The tape seagrass's leaves are a dark green, the old ones brown at their tips where epiphytes settle.
+// The Acropora tables and thickets of a reef flat are the browns of their zooxanthellae, from a golden
+// brown through olive to tan, and dark beside the sand: a brown coral reflects about a tenth of the
+// light at its green-yellow peak and less in the blue, a third of what the sand does (Hochberg,
+// Atkinson and Andréfouët 2003, "Spectral reflectance of coral reef bottom-types worldwide"). Only the
+// growing edge is paler, where the young skeleton has few zooxanthellae yet: a table's thin rim is a
+// cream, a branch's tip a tan. A table's colonies differ more than a thicket's, within the browns, none
+// of them a clear hue (and each a little warmer than it reads in the hand: the water takes the red out
+// of what lies under it). Sargassum is an olive brown, golden only on its young upper laterals, which
+// the light reaches. A stand of corals is mostly of one morph (FloorLife.ts).
 
 export interface FloorPalette {
 	// the morphs' main colours, and their tips' or rims' (the same index)
@@ -41,10 +37,8 @@ export const TABLE_CORAL: FloorPalette = {
 // rimmed with a second colour (`tip`): the colours are its pigment cells' over the brown of its
 // symbiotic algae. Its shell is a grey cream, patched with the pink of coralline crusts.
 export const GIANT_CLAM: FloorPalette = { main: [ 0x2a5c9a, 0x2c7868, 0x7a6232, 0x5a5030 ], tip: [ 0x62b4d4, 0xb49a3c, 0x3e9c9a, 0x4ea6c8 ], rough: 0.35 };
-/** The giant clam's shell: its colours (one picked per clam), its coralline crusts' and its
- * roughness. */
+/** `colours`: one picked per clam. `crust`: its coralline crusts'. */
 export const CLAM_SHELL = { colours: [ 0xa29a8a, 0x928e84, 0xaaa08c ], crust: 0x8a6c72, rough: 0.7 } as const;
-// The black sea cucumber is black, browner on its sole.
 export const SEA_CUCUMBER: FloorPalette = { main: [ 0x161411, 0x1b1814 ], tip: [ 0x30281e, 0x342a20 ], rough: 0.45 };
 // The slender sea stars (Linckia): a royal blue (Linckia laevigata's commonest colour), an orange, a
 // red, a khaki or a violet, each mottled a little paler (`tip`). The horned sea star (Protoreaster

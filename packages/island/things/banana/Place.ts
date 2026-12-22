@@ -5,8 +5,8 @@ import { alongGroves, drawn, plainPlant } from '../Planting.ts';
 
 // Where the banana clumps stand, and what the rest of the island asks of them.
 //
-// In small groups on the open side of a grove's edge, where the meadow meets the culms (Planting.ts
-// `alongGroves`), each clump where the groves' density is under `open`.
+// In small groups on the open side of a grove's edge, where the meadow meets the culms, each clump
+// where the groves' density is under `open`.
 
 const BANANAS = {
 	salt: 6607, cell: 8, chance: 1, clumps: [ 2, 5 ] as const, spread: 2.2, jitter: 0.8, out: [ 1.2, 3.5 ] as const, open: 0.15,

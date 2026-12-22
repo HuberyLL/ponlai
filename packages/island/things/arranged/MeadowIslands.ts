@@ -7,11 +7,9 @@ import { strelitzia } from '../strelitzia/Place.ts';
 
 // The meadow's islands: a few shrubs, or shrubs and strelitzias, now and then on the open meadow.
 //
-// Well clear of the woods, a shrub or a few with a group of strelitzias on one side, or a clump of
-// shrubs of mixed sizes; each kept only whole, so a strelitzia never stands alone on the grass. A land
-// with fewer than `assured` shrubs after them (a narrow one, with few woods to skirt) takes more
-// islands from a lattice of its own (`wide`: nearer the coast, the groves and the trees, where people
-// walk), in its cells' hash order, until it holds them.
+// Each is kept only whole, so a strelitzia never stands alone on the grass. A land with fewer than
+// `assured` shrubs after them (a narrow one, with few woods to skirt) takes more islands from wider
+// places (`wide`: nearer the coast, the groves and the trees, where people walk) until it holds them.
 
 /** A cell's chance of an island, in its first open place (`tries`): `inland` m in, `clear` m clear of
  * every grove and `trees` m from every trunk of the woods; a shrub or a few with strelitzias fanned on
@@ -31,8 +29,6 @@ export function meadowIslands( { terrain, lattice, canopies, sites, onTop, plant
 	const I = MEADOW;
 	const open = ( x: number, z: number, { inland, clear, trees }: { inland: number; clear: number; trees: number } ) =>
 		inlandDepth( terrain, x, z ) >= inland && onTop( x, z, 1 ) && clearOfGroves( x, z, clear ) && canopies.every( ( c ) => Math.hypot( c.x - x, c.z - z ) >= trees );
-	// an island from the cell ( i, j )'s stream: at the first of its `tries` points that `fits`, whole
-	// or not at all
 	const island = ( i: number, j: number, rng: () => number, fits: ( x: number, z: number ) => boolean ) => {
 
 		// (drawn whether it stands or not, so what follows it in the stream stays the same)
@@ -49,7 +45,6 @@ export function meadowIslands( { terrain, lattice, canopies, sites, onTop, plant
 			const C = I.clump;
 			const whole = rng() < C.share ? group( () => {
 
-				// the largest in the middle, the others round it, turned evenly with a jitter
 				const n = Math.round( range( C.shrubs, rng() ) ), turn = rng() * Math.PI * 2;
 				let placed = stand( shrub, x, z, 0.7 + 0.3 * rng() ) ? 1 : 0;
 				for ( let k = 1; k < n; k ++ ) {
@@ -70,7 +65,6 @@ export function meadowIslands( { terrain, lattice, canopies, sites, onTop, plant
 					if ( stand( shrub, x + Math.cos( a ) * r, z + Math.sin( a ) * r ) ) placedShrubs ++;
 
 				}
-				// the strelitzias fanned on one side of the shrubs
 				const side = rng() * Math.PI * 2;
 				for ( let k = 0; k < flowers; k ++ ) {
 
@@ -92,7 +86,7 @@ export function meadowIslands( { terrain, lattice, canopies, sites, onTop, plant
 		if ( rng() < I.chance ) island( i, j, rng, ( x, z ) => open( x, z, I ) );
 
 	} );
-	// too few shrubs: more islands, nearer the coast and the woods, where people walk (`wide`)
+	// too few shrubs
 	const few = () => sites[ shrub.name ]!.length < I.assured;
 	if ( ! few() ) return;
 	const W = I.wide, cells: { i: number; j: number; rank: number }[] = [];

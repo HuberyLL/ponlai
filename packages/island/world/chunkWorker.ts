@@ -1,33 +1,23 @@
 // The world's worker: each job builds one chunk from the land's window round it, or the land.
 //
-// The world's worker: WorldChunks.ts runs a pool of these, and each job
-// is one chunk, built from the land field's window round it (Chunks.ts `buildChunk`), or the land
-// itself. Any worker can run any job; a job's result depends only on what it names (the chunk, the
-// options) and the land the main thread gave this worker, never on the jobs before it.
+// WorldChunks.ts runs a pool of these. Any worker can run any job; a job's result depends only on what
+// it names (the chunk, the options) and the land the main thread gave this worker, never on the jobs
+// before it.
 //
-// - `land`: the island of a seed and a size (Playability.ts `generateIsland`), or the one a save's
-//   record holds (IslandRecord.ts; WorldLand.ts `recordedLand`), the world's grids
-//   (the terrain's rasters, the far floor's grid) and what stands on the land by the page's plant
-//   options (LandPlacement.ts: the culms, the island's plants and the stone outcrops, and the
-//   outcrops' meshes: things/outcrop/Mesh.ts), with what the main thread needs
-//   before any chunk arrives (ChunkMerge.ts `LandData`: the chunks, the far floor, the floor's
-//   fields over the fields' bounds, the walking loop). Cached under its own key, which holds those
-//   options.
-// - `field`: the land field (Chunks.ts `landField`, with the world's grids: a few tenths of a
-//   second), once, and only when the land or a chunk was not in the cache.
-//   The worker keeps it, and its reply carries a copy for every other worker, which the main thread hands
-//   on (`use`); each cuts the chunks' windows from its own.
-// - `chunk`: the chunk from the cache when it holds it, else built (when the worker has the field,
-//   once the island's simplifier is ready: IslandSimplify.ts) and stored; without the field the worker answers `need` and the main thread sends the job again once
-//   it has the field. The cache (WorldCache.ts) is read and written here, off the main thread.
-// - `probes`: a chunk's ambient probes alone, baked again with what people built round it and the
-//   light of its lamps (Chunks.ts `bakeChunkProbes`; BuiltProbes.ts sends them after the load), never
-//   cached; without the field the worker answers `need`.
+// - `land`: the island of a seed and a size, or the one a save's record holds, with the world's grids
+//   and what stands on the land by the page's plant options (`buildLand`). Cached under its own key,
+//   which holds those options.
+// - `field`: the land field (Chunks.ts `landField`: a few tenths of a second), once, and only when the
+//   land or a chunk was not in the cache. The worker keeps it, and its reply carries a copy for every
+//   other worker, which the main thread hands on (`use`).
+// - `chunk`: the chunk from the cache when it holds it, else built and stored; without the field the
+//   worker answers `need` and the main thread sends the job again once it has the field.
+// - `probes`: a chunk's ambient probes alone, baked again with what people built round it
+//   (BuiltProbes.ts sends them after the load), never cached; without the field the worker answers
+//   `need`.
 // - `keep`: after a load, the keys of every record of its land (the land's first): the cache keeps
 //   them and the land loaded before, and deletes the rest (WorldCache.ts `keep`).
 // - `close`: closes the worker once every write has reached the cache.
-//
-// `buildLand` is a plain function, so the node tools build the same land (tools/island/world-node.mjs).
 //
 // A reply transfers every buffer under it (`post`), which detaches them here: a reply never holds a
 // view of a module-level or cached array (a table, a lattice kept for the next job, the field), only
@@ -52,7 +42,7 @@ import { walkLoop } from './WalkLoop.ts';
 
 /** The island of `seed` and `size`, or the one a save's `record` holds, the world's grids and what
  * stands on it with the plant `options` (WorldLand.ts), and what the main thread needs of them
- * before the chunks. */
+ * before any chunk arrives. */
 export function buildLand( seed: number, size: WorldSize, options: PlantOptions = {}, record: IslandRecord | null = null ): LandData {
 
 	const { land, grids, candidate, area, tail, placed, footprint } = record ? recordedLand( record, options ) : worldLand( seed, size, options );
@@ -112,7 +102,6 @@ let store: Promise<ChunkStore | null> | null = null;
 let land: LandLattice | null = null, field: LandField | null = null;
 const writes = new Set<Promise<void>>();
 
-// Every buffer under a value, once each, to transfer it.
 function buffersOf( value: unknown, out = new Set<ArrayBufferLike>() ): ArrayBuffer[] {
 
 	if ( ArrayBuffer.isView( value ) ) out.add( value.buffer );

@@ -29,14 +29,12 @@ const LIP_WRAP = { rate: 0.09, clear: [ 0.38, 0.55 ] };
 
 export interface RimGroundSample { distance: number; roofY: number; retreat: number; depth: number }
 
-// The rim field: the actual upper coast, the turf's retreat and the exposed root depth. By that
-// depth the lip alternates between overgrown stretches (turf down over the shoulder) and cut-open
-// root soil (TerrainMaterial); the meadow's blades grow on the rim's turf wherever it is drawn
-// (`rimTurfCover`, Grass.ts) and shorten only near the land's edge (the grass-height map's `edge`). It is built per box of a world grid (RIM_BOX) and is
+// By the exposed root depth the lip alternates between overgrown stretches (turf down over the shoulder)
+// and cut-open root soil (TerrainMaterial). The field is built per box of a world grid (RIM_BOX) and is
 // the same, bit for bit, whichever box computed it (tools/island/verify-world-chunks.mjs, S4 and S5).
 
-// The rim ground lies on a world lattice: texel ( i, j ) is centred on ( ( i + 0.5 ) * RIM_CELL,
-// ( j + 0.5 ) * RIM_CELL ) whatever box it is computed for, so every box evaluates the same points.
+// Texel ( i, j ) is centred on ( ( i + 0.5 ) * RIM_CELL, ( j + 0.5 ) * RIM_CELL ) whatever box it is
+// computed for.
 export const RIM_CELL = 0.1;
 // Its distance is clamped to +-RIM_REACH (m), and a box's tile spans RIM_PAD round the box: the
 // texels of the box then find every cell their clamped distance depends on inside the tile (the
@@ -46,7 +44,7 @@ export const RIM_REACH = 1.5;
 export const RIM_PAD = 2;
 const PAD_TEXELS = Math.round( RIM_PAD / RIM_CELL );
 
-// The world's grid of boxes the app builds the rim in (a chunk's box, in the worker for now).
+// The world's grid of boxes the rim is built in: a chunk's side.
 export const RIM_BOX = 16;
 
 /** The boxes of a world grid of `size` (m) that meet `b`, in rows of z, then x. */
@@ -113,7 +111,6 @@ export class RimLattice {
 
 	}
 
-	/** Whether world texel ( i, j ) lies in the solid. */
 	at( i: number, j: number ): number {
 
 		const li = i - this.i0, lj = j - this.j0;
@@ -208,19 +205,15 @@ const REACH_TEXELS = 16;
 const REACH_SQUARED = REACH_TEXELS * REACH_TEXELS;
 const MASK_BLOCK = 16;
 
-/** The rim ground's distance (`rimGroundTile`'s first channel, as `sampleRimGround` reads it) from
- * the footprint alone: the same lattice with the coast's band counted as outside, its texels' solid
- * WorldShapes.ts `turfOnSolid`. Farther from the coast than that band (SOLID_BAND, 3.6 m) and
- * RIM_REACH, the edge of the turf's top is the footprint's alone, so the distance there is the rim
- * ground's bit for bit; nearer, the band reads as the edge. The land's own placement reads it
- * (LandPlacement.ts): its plants all stand farther in, and the land's job knows no chunk.
+/** The rim ground's distance (`rimGroundTile`'s first channel, as `sampleRimGround` reads it) from the
+ * footprint alone: the same lattice with the coast's band counted as outside (WorldShapes.ts
+ * `turfOnSolid`). Farther from the coast than that band (SOLID_BAND, 3.6 m) and RIM_REACH, the edge of
+ * the turf's top is the footprint's alone, so the distance there is the rim ground's bit for bit; nearer,
+ * the band reads as the edge. The land's own placement reads it (LandPlacement.ts): its plants all stand
+ * farther in, and the land's job knows no chunk.
  *
- * Found where it is read: a texel's distance the first time it is read, from the texels within
- * REACH_TEXELS of it (the transform's exact squared distance, as Field2D.ts `signedDistance`
- * gives it, to the nearest texel of the other side, so the same Float32 value), and the solid in
- * blocks of MASK_BLOCK texels the first time a texel near them is; a block wholly on one side is
- * kept as that side. So a placement that reads a few thousand points of the land's top finds the
- * solid only round them, never the whole lattice. */
+ * Distances and the solid's blocks are found the first time they are read, so a placement that reads a
+ * few thousand points of the land's top never finds the solid over the whole lattice. */
 export function landRimDistance( fp: Footprint ): ( x: number, z: number ) => number {
 
 	const key = ( i: number, j: number ) => ( i + 32768 ) * 65536 + j + 32768;
@@ -561,12 +554,9 @@ function resamplePiece( piece: ChainPiece, step: number ): ChainPoint[] {
 
 // ------------------------------------------------------------------ the lip
 
-// How far the meadow's turf holds at the rim, 0..1: a function of position and of the root bed
-// (retreat pockets, where the turf already gives way to soil and stone, hold none). Most of the
-// coast is covered; the rest is thinner in stretches of one to a few metres, and a finer field
-// breaks the longest runs. Nothing is placed by hand, so it follows any coast the island takes.
-// Each lip sample carries it; the app reads none of the lip today (it was built for blades draped
-// over the edge, which the meadow no longer has).
+// How far the meadow's turf holds at the rim, 0..1: a function of position and of the root bed (retreat
+// pockets, where the turf already gives way to soil and stone, hold none). Each lip sample carries it;
+// the app reads none of the lip today.
 export function rimLipPresence( x: number, z: number, retreat: number ): number {
 
 	const broad = noise3( x * 0.41 + 1.3, 6.1, z * 0.41 - 4.4 ) * 0.5 + 0.5;
@@ -591,24 +581,21 @@ export function topAt( sdf: SDF, height: HeightFn, x: number, z: number ): numbe
 
 }
 
-// Per lip sample, a root span on the meadow's ground just inside the lip: LIP_POINTS points
-// ( x, y, z ) from LIP_SPAN[ 0 ] to LIP_SPAN[ 1 ] (m, inside the traced coast), a centimetre above
-// the ground (the app reads none of it today, as with the presence).
+// Per lip sample, a root span on the meadow's ground just inside the lip: LIP_POINTS points ( x, y, z )
+// from LIP_SPAN[ 0 ] to LIP_SPAN[ 1 ] (m, inside the traced coast), a centimetre above the ground.
 export const LIP_POINTS = 2;
 const LIP_SPAN = [ - 0.16, - 0.02 ];
-// Per lip sample: its place on the coast ( x, z ), the outward direction ( x, z ), presence, the
-// roof's height and the wall below it: at each of LIP_WALL's depths under the roof (every 10 cm
-// down to the longest hanging blade's reach), the outward offset from the coast (m) where the
-// stone is LIP_CLEAR away, for blades draped over the edge to lie on, so that they drape over a
-// battered wall instead of passing into it (no blade drapes over the edge today).
+// Per lip sample: its place on the coast ( x, z ), the outward direction ( x, z ), presence, the roof's
+// height and the wall below it: at each of LIP_WALL's depths under the roof (m), the outward offset from
+// the coast (m) where the stone is LIP_CLEAR away.
 export const LIP_WALL = Array.from( { length: 15 }, ( _, k ) => Math.round( ( k + 1 ) * 10 ) / 100 );
 export const LIP_INFO = 6 + LIP_WALL.length;
 const LIP_CLEAR = 0.03;
 // The lip's samples lie this far apart along the coast, or a little less.
 export const LIP_STEP = 0.05;
-// Where the noise fields cross their thresholds steeply, the lip's grass would end in a cut. A
-// triangular filter along the coast (taps LIP_STEP apart, half-width EASE taps) eases the
-// presence over a few decimetres instead.
+// Where the noise fields cross their thresholds steeply, the presence would end in a cut. A triangular
+// filter along the coast (taps LIP_STEP apart, half-width EASE taps) eases it over a few decimetres
+// instead.
 const EASE = 4;
 
 // The lip at a place on the coast: its root span and its record (LIP_INFO without the wall).
@@ -702,7 +689,6 @@ export function buildRimLip( sdf: SDF, top: HeightFn, tile: RimGroundField, box:
 
 }
 
-/** Boxes' lips in one, in the order given. */
 export function mergeRimLips( parts: RimLipData[] ): RimLipData {
 
 	const sum = ( key: 'points' | 'info' | 'pieces' ) => parts.reduce( ( n, p ) => n + p[ key ].length, 0 );

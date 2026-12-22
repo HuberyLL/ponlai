@@ -11,30 +11,26 @@ import { PINES, pine } from './Place.ts';
 // The pine: the island's timber tree, a straight trunk under a narrow cone of a crown.
 //
 // The form (`pineRecord`), drawn from one stream per prototype (PINE.seeds) at that prototype's height
-// and spread (Place.ts PINES `forms`: tall and slender, short and broad): a trunk tapering to the
-// leader at the top; from PINE.whorls.from up, whorls of branches, each turned from the last; a
-// branch's length falls with its height (`reach`), its tip turned up, the lower branches drooping and
-// the upper rising; along each branch's outer four fifths, sprays of needle cards, and a spray at its
-// tip and at the leader's.
+// and spread (Place.ts PINES `forms`): a trunk tapering to the leader at the top; whorls of branches,
+// each turned from the last, their length falling with the height (`reach`), the lower ones drooping
+// and the upper rising; along each branch's outer four fifths, sprays of needle cards, and a spray at
+// its tip and at the leader's.
 //
 // The wind, as the broadleaf's (broadleaf/Draw.ts): the whole tree by its load (`crownLoad`), each
-// branch about its start, each tuft on the branch; the yields are starting values (PINE.wind).
+// branch about its start, each tuft on the branch.
 //
-// Drawn as instances (vegetation/PlantInstances.ts): two vegetation kinds, the wood and the needles,
-// at the island's pines and the plant bed's (Place.ts), at two levels (PINE.far). The views to check
-// it by: views.json, for tools/kit/look.mjs's and capture-set.mjs's `--views-file`.
+// The views to check it by: views.json, for tools/kit/look.mjs's and capture-set.mjs's `--views-file`.
 
-/** The tree: the trunk, the whorls and branches, the sprays, its prototypes' seeds (their heights and
- * spreads are Place.ts PINES `forms`), the far level and the wind. */
 const PINE = {
 	// the trunk's radius above its flare (m), for its stiffness and its level switch
 	trunk: 0.3,
 	// the whorls: the lowest's height, the step between them (m), the branches in each
 	whorls: { from: 2.6, step: 0.62, branches: 6 },
 	// a branch: the shortest's length (m; the longest's is Place.ts PINES `reach`, the cone's at the
-	// lowest whorl), and its rise at the bottom and the top (radians up from level: the lowest droop); the lowest whorls' branches shortened,
-	// to `base[ 0 ]` of the cone's at the lowest and the full length `base[ 1 ]` m above it, so the
-	// crown's foot draws in rather than spreading level as a table over the trunk
+	// lowest whorl), and its rise at the bottom and the top (radians up from level: the lowest droop); the
+	// lowest whorls' branches are shortened, from `base[ 0 ]` of the cone's at the lowest to the full
+	// length `base[ 1 ]` m above it, so the crown's foot draws in rather than spreading level as a table
+	// over the trunk
 	branch: { shortest: 0.35, rise: [ - 0.3, 0.4 ] as const, base: [ 0.7, 1.8 ] as const },
 	// the needle sprays: their spacing along a branch (m), a card's size (m), the cards at each,
 	// their fan to either side of the branch, their lift up from it and their roll about their shoot
@@ -44,8 +40,8 @@ const PINE = {
 	wind: { limb: 0.15, clump: 0.5, flutter: 0.03 },
 };
 
-/** Prototype `k`'s form: its height and its longest branch (m), and its crown's cone as an
- * ellipsoid (for the cards' shading and the wind's load). */
+/** Prototype `k`'s form: its height and its longest branch (m), and its crown's cone as an ellipsoid
+ * (for the cards' shading and the wind's load). */
 function pineForm( k: number ) {
 
 	const [ h, w ] = PINES.forms[ k ];
@@ -55,16 +51,13 @@ function pineForm( k: number ) {
 }
 type PineForm = ReturnType<typeof pineForm>;
 
-/** A level's tubes: the trunk's sides, a branch's, and the share of the cards it keeps. */
+/** The trunk's and a branch's sides, and the share of the cards kept. */
 interface Level { trunk: number; branch: number; cards: number }
 const NEAR: Level = { trunk: 10, branch: 4, cards: 1 };
 const FAR: Level = { trunk: 6, branch: 3, cards: PINE.far.cards };
 
-// ------------------------------------------------------------------ the form
-
 type Limbs = ReturnType<typeof branchValues>;
 
-/** The kind's own attributes at a point of the record (as the broadleaf's). */
 function vertexValues( p: THREE.Vector3, veg: readonly number[], mat: readonly number[], limbs: Limbs, height: number ): Record<string, readonly number[]> {
 
 	const eta = Math.min( 1, Math.max( 0, p.y / height ) );
@@ -79,8 +72,8 @@ function vertexValues( p: THREE.Vector3, veg: readonly number[], mat: readonly n
 
 }
 
-/** A branch's length at height `y` (m) on a form: the cone's, from the lowest whorl's to the
- * shortest's, drawn in at the crown's foot (PINE.branch `base`). */
+/** A branch's length at height `y` (m) on a form: the cone's, drawn in at the crown's foot (PINE.branch
+ * `base`). */
 const reach = ( f: PineForm, y: number ) => {
 
 	const [ least, over ] = PINE.branch.base, foot = least + ( 1 - least ) * smooth( PINE.whorls.from, PINE.whorls.from + over, y );
@@ -99,7 +92,6 @@ function shootYaw( normal: THREE.Vector3, d: THREE.Vector3 ): number {
 
 }
 
-/** Prototype `k`'s record at a level. */
 function pineRecord( k: number, level: Level = NEAR ): CanopyBuilder {
 
 	const rand = mulberry32( PINE.seeds[ k ] );
@@ -122,9 +114,8 @@ function pineRecord( k: number, level: Level = NEAR ): CanopyBuilder {
 		const side = Math.abs( out.y ) > 0.9 ? new THREE.Vector3( 1, 0, 0 ) : new THREE.Vector3( - out.z, 0, out.x ).normalize();
 		for ( let j = 0; j < T.cards; j ++ ) {
 
-			// a spray from the branch, its shoot (the card's v) pointing out along it, fanned to
-			// either side and a little up, its face up from the branch (its side to the leader's)
-			// and rolled about the shoot at random
+			// its shoot (the card's v) pointing out along the branch, its face up from it (the leader's to its
+			// side)
 			const d = out.clone().addScaledVector( side, ( rand() - 0.5 ) * T.fan ).add( new THREE.Vector3( 0, T.lift, 0 ) ).normalize();
 			const across = side.clone().addScaledVector( d, - side.dot( d ) ).normalize();
 			const face = new THREE.Vector3().crossVectors( across, d ).normalize();
@@ -132,7 +123,6 @@ function pineRecord( k: number, level: Level = NEAR ): CanopyBuilder {
 			const normal = face.multiplyScalar( Math.cos( roll ) ).addScaledVector( across, Math.sin( roll ) );
 			const s = size * ( 0.8 + 0.4 * rand() );
 			cards.push( {
-				// its foot on the branch
 				center: c.clone().addScaledVector( d, s * 0.4 ),
 				size: s, normal, yaw: shootYaw( normal, d ),
 				lobeC, lobeR, lobeId: id, crownC, crownR, rand, flexFn: flex, hScale: H, part: 1, clumpC: c, clumpR: size * 0.6,
@@ -157,7 +147,6 @@ function pineRecord( k: number, level: Level = NEAR ): CanopyBuilder {
 			const rise = PINE.branch.rise[ 0 ] + ( PINE.branch.rise[ 1 ] - PINE.branch.rise[ 0 ] ) * share + ( rand() - 0.5 ) * 0.15;
 			const r = PINE.trunk * Math.pow( 1 - y / H, 0.85 );
 			const start = new THREE.Vector3( 0, y, 0 ).addScaledVector( out, r * 0.8 );
-			// out from the trunk at its rise, its tip turned up
 			const end = start.clone().addScaledVector( out, L * Math.cos( rise ) ).add( new THREE.Vector3( 0, L * Math.sin( rise ) + L * 0.12, 0 ) );
 			const ctrl = start.clone().addScaledVector( out, L * 0.55 ).add( new THREE.Vector3( 0, L * Math.sin( rise ) * 0.5 - L * 0.04, 0 ) );
 			const branch = limbs = branchValues( start, end, W.limb );
@@ -190,14 +179,11 @@ function pineRecord( k: number, level: Level = NEAR ): CanopyBuilder {
 
 }
 
-// ------------------------------------------------------------------ the prototypes and instances
-
 const LIMBS = [ ...Object.keys( BRANCH_ATTRIBUTES ), 'canopy' ];
-// as the broadleaf's (broadleaf/Draw.ts): seven of WebGPU's eight vertex buffers each
+// seven of WebGPU's eight vertex buffers each
 const WOOD_LAYOUT = { tangent: 4, leafSway: 4, [ PLANT_PART ]: 2, ...BRANCH_ATTRIBUTES, canopy: 1 };
 const LEAF_LAYOUT = { color: 3, leafSway: 4, [ PLANT_PART ]: 2, ...BRANCH_ATTRIBUTES, canopy: 1 };
 
-/** Prototype `k`'s two meshes at a level. */
 function prototypeMesh( k: number, level: Level ): { wood: THREE.BufferGeometry; needles: THREE.BufferGeometry } {
 
 	const record = pineRecord( k, level );
@@ -211,8 +197,6 @@ function prototypeMesh( k: number, level: Level ): { wood: THREE.BufferGeometry;
 
 }
 
-/** The pines at `sites`: their prototypes' draws under `wood` and `needles`, in their surfaces (the
- * pine's atlas and the bark's maps, made once). */
 class Pine {
 
 	readonly plants: PlantInstances;
@@ -246,18 +230,14 @@ class Pine {
 			material: canopyMaterials( surfaces, PINE_LOOK ),
 		} );
 		[ this.wood, this.needles ] = this.plants.roots;
-		// before the terrain, as all the vegetation (the turf it covers then fails the depth test)
 		for ( const mesh of this.needles.children ) mesh.renderOrder = - 1;
 
 	}
 
 }
 
-// where the pointer meets a pine: its crown from low on the trunk, a cone
 const OUTLINE = [ [ 0, 0.5 ], [ 0.15, 0.75 ], [ 1, 0 ] ] as const;
 
-/** The pines in the scene, as two vegetation kinds: the wood (an ordinary shadow) and the needles. No
- * tier changes their cost and they keep no history. */
 export const pineDrawn: DrawnThing = {
 	placed: pine,
 	build( sites, { shared, renderer } ) {

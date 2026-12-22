@@ -1,18 +1,14 @@
 // The ambient light's probes as data: a probe's layout, the lattice and the harmonics' basis.
 //
-// The ambient light's probes as data: the layout of a probe in the lattice's buffer, the lattice
-// itself and the harmonics' basis the probes are projected in. The render pipeline reads this
-// format (AmbientVolume.ts uploads the lattice, AmbientRelight.ts relights it, Harmonics.ts
-// projects onto the same basis); whoever bakes the probes writes it (the island's
-// world/AmbientProbes.ts, in the world's workers). Plain numbers that import nothing, so the
-// workers and node can run it: a file the chunk worker imports must not reach three.js
+// AmbientVolume.ts uploads the lattice, AmbientRelight.ts relights it and Harmonics.ts projects onto
+// the same basis; the island's world/AmbientProbes.ts bakes the probes, in the world's workers. Plain
+// numbers that import nothing: a file the chunk worker imports must not reach three.js
 // (tools/repo/verify-layers.mjs).
 
 /** Floats per probe: nine vec4 of ( sky, bounced rgb ) coefficients, seven of the groves'
  * in-scatter (rgb per coefficient in turn, then a spare 0), three of the sea's visibility (nine
  * coefficients, then the lamps' record and two spare 0), then ( offset xyz, valid ). */
 export const PROBE_STRIDE = 80;
-/** The vec4 a probe's in-scatter starts at, its sea visibility's, and its ( offset xyz, valid ). */
 export const SCATTER_VEC4 = 9, SEA_VEC4 = 16, META_VEC4 = 19;
 /** The float of a probe that names its lamps' record: n + 1 for the record n, 0 for none (every
  * probe the world's load bakes). A record is what the static lamps round the probe light as one

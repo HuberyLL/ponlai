@@ -7,55 +7,38 @@ import { GROVES } from './Groves.ts';
 
 // The bamboo's surfaces (Draw.ts): its culms and its leaves.
 //
-// Culms: smooth with a soft sheen, a warm olive green (Colours.ts CULM): fresh the first year,
-// then, as a whole, yellower and duller at the same lightness (the culm's age, from its `look` x,
-// softened by a slow noise along the culm); on the old culms a dull light brown mottle in soft
-// patches of a few centimetres to a few tens (MOTTLE), its cover growing with the age and thinning
-// up the culm; a thin pale yellowish ring at each node with a darker band above it (NODE_RING), a
-// paler band of wax just under it, a fine streaking along the grain; each culm a little lighter or
-// darker than the next (`CULM_TINT`, by a hash of its foot). They are the plants' own colour, a
-// little darker than the leaves: olive stems against the light, lit where the sun finds them,
-// never the palest thing in a grove. Their specular is close to a leaf's (`CULM_F0`), a smooth
-// cuticle.
-// The node's ring is narrower than a pixel at a distance: where `fwidth` of the internode's phase
-// says so, it fades to its mean over the internode, so a far culm shows no bands.
-// The sky reaches a culm's lower part only through its grove's canopy, so a grove is dark inside
-// and its culms light where the sun finds them: the ambient volume's irradiance
-// (lighting/AmbientSample.ts) sees the grove and darkens it, read at the culm's own normal, so a
-// face toward the grove's open side takes more than one toward its inside; without the volume the
-// `culm` attribute's third (Draw.ts) darkens it on the environment's irradiance.
+// Culms: olive stems against the light, lit where the sun finds them, never the palest thing in a
+// grove. The green turns yellower and duller with the culm's age, the old culms mottled (Colours.ts), a
+// pale ring at each node with a darker band above it (NODE_RING) and a paler band of wax just under it;
+// their specular is close to a leaf's (`CULM_F0`), a smooth cuticle. The node's ring is narrower than a
+// pixel at a distance, so it fades to its mean over the internode there and a far culm shows no bands.
 // No maps: the colour is a function of the rest position, so it holds still on a swaying culm.
 //
-// Leaves: narrow, lance-shaped, about a hand long and a finger wide, on a short stalk, widest a
-// little over a third along and drawn out to a long fine point, curving a little, darker at the stalk
-// and lighter toward the tip; two to four at a twig's end in an open fan pointing on with it (the
-// painters' 个, not a star), the twigs off a branchlet that zigzags a little at its nodes (a 2x2 atlas
-// of sprays on the trees' painter, vegetation/TreeSurfaces.ts). The atlas is a clear green with small
-// changes of lightness between its leaves, a few old yellow ones and a quarter of them with a
-// browned, dried tip (LEAF_DRY); a card's back face, the leaves' undersides, a duller, bluer green
-// (LEAF_BACK). Each plant lays its own colour over it from a band (LEAF_BAND: a clear saturated green
-// to a pale yellow green), at its place on the band carried in its instance's `look` w (Draw.ts, from
-// the culm's seed), so crown differs from crown in hue and lightness while their mean stays the
-// crowns'.
-// The leaves the wind takes off the crowns (world/FallingLeaves.ts) are one such leaf on a card
-// of its own (`singleLeaf`), tinted per leaf in the plants' colours along the band (`LEAF_TINTS`).
+// A grove is dark inside: the ambient volume's irradiance (lighting/AmbientSample.ts) sees it and
+// darkens it, read at the culm's own normal, so a face toward the grove's open side takes more than one
+// toward its inside. Without the volume the sky's share by the grove's density and the height does
+// (`culmMaterial`).
+//
+// Leaves: narrow, lance-shaped, about a hand long and a finger wide, two to four at a twig's end in an
+// open fan pointing on with it (the painters' 个, not a star), on a 2x2 atlas of sprays by the trees'
+// painter (vegetation/TreeSurfaces.ts). Each plant lays its own colour over the atlas from a band
+// (LEAF_BAND), at its place on the band carried in its instance's `look` w (Draw.ts), so crown differs
+// from crown in hue and lightness while their mean stays the crowns'.
 
 /** The wax under the nodes (linear albedo): about 1.3 times the culms' lightness (Colours.ts CULM). */
 const WAX = [ 0.1, 0.115, 0.06 ] as const;
 /** The ring at each node: its width (of the internode), its colour over the internode's (a pale
  * yellowish band, its luminance about 1.37 times), and the darker band of the same width above it. */
 const NODE_RING = { width: 0.025, light: [ 1.45, 1.38, 1.12 ], dark: 0.85 } as const;
-/** The leaves' own colours in the atlas (sRGB) and their shares: a clear green about the band's
- * middle (LEAF_BAND), a little darker and lighter ones, and a few old yellow leaves; each leaf a
- * little lighter or darker again (`leafAtlas`). A crown's colour is its plant's,
- * from the band; the atlas keeps only small changes of lightness between its leaves. */
+/** The leaves' own colours in the atlas (sRGB) and their shares: three greens about the band's middle
+ * and a few old yellow leaves. A crown's colour is its plant's, from the band; the atlas keeps only
+ * small changes of lightness between its leaves. */
 const LEAF_COLOURS = [ [ 74, 105, 53 ], [ 67, 98, 49 ], [ 81, 112, 57 ], [ 150, 132, 76 ] ] as const;
 const LEAF_SHARE = [ 0.45, 0.27, 0.25, 0.03 ] as const;
-/** The leaves' dry tips: the `share` of the leaves whose tip has browned and dried, painted over the
- * leaf from `from` of its length, rising to `strength` at `full` and held to the tip, in a straw
- * brown between `colours` (sRGB, tidewater's palm leaflets' dry tips) by a draw per leaf. `area` is
- * the share of a leaf's area that covers, weighted by its rise (the outline's,
- * `leafHalf`, past `from`). */
+/** The leaves' dry tips, on a `share` of the leaves: painted over the leaf from `from` of its length,
+ * rising to `strength` at `full` and held to the tip, in a straw brown between `colours` (sRGB,
+ * tidewater's palm leaflets' dry tips) by a draw per leaf. `area` is the share of a leaf's area that
+ * covers, weighted by its rise (the outline's, `leafHalf`, past `from`). */
 const LEAF_DRY = { share: 0.25, from: 0.8, full: 0.86, strength: 0.85, colours: [ [ 140, 122, 74 ], [ 110, 91, 57 ] ], area: 0.046 } as const;
 /** The leaves' undersides over their upper faces (linear factors): duller and a little bluer, the
  * glaucous underside of a Phyllostachys leaf, about as light as the upper face. A card's front faces
@@ -64,13 +47,12 @@ const LEAF_BACK = [ 0.84, 0.9, 1 ] as const;
 
 const LIGHT = [ 0.103, 0.148, 0.035 ] as const;
 
-/** The band each plant's leaves take their colour from (linear albedo): a clear saturated green at
- * its dark end and a pale yellow green at its light end (a linear luminance of 0.13), hue and
- * lightness moving together along it, the plants spread evenly over it (`leafBandAt`). The dark end
- * is what makes the plants' mean the crowns' (`LEAF_MEAN`), the light end mirrored about that
- * mean: its luminance comes out about 0.105. No darker: a dull grey green of 0.03 (below charcoal's
- * 0.04, where a leaf's is about 0.05 to 0.1), under the crown's own shade of its inner leaves
- * (Draw.ts), stood near black in full sun. */
+/** The band each plant's leaves take their colour from (linear albedo): a clear saturated green at its
+ * dark end and a pale yellow green at its light end (a linear luminance of 0.13), the plants spread
+ * evenly over it. The dark end is what makes the plants' mean the crowns' (`LEAF_MEAN`), the light end
+ * mirrored about that mean: its luminance comes out about 0.105. No darker: a dull grey green of 0.03
+ * (below charcoal's 0.04, where a leaf's is about 0.05 to 0.1), under the crown's own shade of its
+ * inner leaves (Draw.ts), stood near black in full sun. */
 const LEAF_BAND = {
 	light: LIGHT,
 	// the mean over the plants is ( dark + light ) / 2
@@ -85,7 +67,6 @@ export function leafBandAt( seed: number ): number {
 
 }
 
-/** The leaf band's colour at `t` (linear). */
 function leafBandColour( t: number ): [ number, number, number ] {
 
 	const { dark, light } = LEAF_BAND;
@@ -93,8 +74,7 @@ function leafBandColour( t: number ): [ number, number, number ] {
 
 }
 
-/** The atlas's mean colour (linear), its leaves' colours by their shares, with the dry tips' brown
- * over their share of the leaves' area. */
+/** The atlas's mean colour (linear). */
 const DRY_COVER = LEAF_DRY.share * LEAF_DRY.area * LEAF_DRY.strength;
 const LEAF_ATLAS_MEAN = [ 0, 1, 2 ].map( ( c ) => {
 
@@ -104,16 +84,13 @@ const LEAF_ATLAS_MEAN = [ 0, 1, 2 ].map( ( c ) => {
 
 } ) as [ number, number, number ];
 
-/** Each plant's factor over the atlas at the band's two ends and its middle (linear), the plant's
- * colour over the atlas's mean, which the leaves' material lays over the atlas (BAMBOO_TINT). */
+/** Each plant's factor over the atlas at the band's two ends and its middle (linear). */
 const LEAF_BAND_FACTORS = [ 0, 0.5, 1 ].map( ( t ) => leafBandColour( t ).map( ( v, c ) => v / LEAF_ATLAS_MEAN[ c ] ) as [ number, number, number ] );
 
-/** The atlas's ground under its leaves (sRGB): their mean colour, so its mips keep the leaves'
- * colour at their edges (vegetation/TreeSurfaces.ts LeafPainter). A card's back face takes LEAF_BACK
- * over the atlas's colour (`leafMaterial`). */
+/** The atlas's ground under its leaves (sRGB): their mean colour, so its mips keep the leaves' colour at
+ * their edges (vegetation/TreeSurfaces.ts LeafPainter). */
 const LEAF_UNDER = `rgb(${ LEAF_ATLAS_MEAN.map( ( v ) => Math.round( 255 * linearToSrgb( v ) ) ).join( ',' ) })`;
 
-/** An 8-bit sRGB value in linear. */
 function srgbToLinear( v: number ): number {
 
 	const c = v / 255;
@@ -127,16 +104,15 @@ function linearToSrgb( v: number ): number {
 
 }
 
-/** The culms' specular reflectance (vegetation/Material.ts useSpecular). */
 const CULM_F0 = 0.016;
 
-/** The culms' occlusion on the ambient volume's path: a soft grounding alone, the culm `foot`
- * darker at its foot and back to its light by `footHeight` m up (the ground at the foot has no term
- * of its own). The grove's darkness is the volume's: a culm in a grove's shade takes more light
- * than the floor at its foot, which looks up into the canopy while the culm's sides look out level
- * through the grove. A share of the canopy's height term kept on the volume (the `culm`
- * attribute's third) darkened them twice: without it the culms in a grove's shade came out about a
- * quarter lighter, those at its edge as light as the open shade's ground beside them. */
+/** The culms' occlusion on the ambient volume's path: a soft grounding alone, the culm `foot` darker at
+ * its foot and back to its light by `footHeight` m up (the ground at the foot has no term of its own).
+ * The grove's darkness is the volume's: a culm in a grove's shade takes more light than the floor at
+ * its foot, which looks up into the canopy while the culm's sides look out level through the grove. A
+ * share of the canopy's height term kept on the volume darkened them twice: without it the culms in a
+ * grove's shade came out about a quarter lighter, those at its edge as light as the open shade's ground
+ * beside them. */
 const CULM_SHADE = { foot: 0.05, footHeight: 1 } as const;
 
 /** Each culm's own colour over its leaves (TreeSurfaces.ts plantTint, at its place on the leaf
@@ -158,24 +134,21 @@ const MOTTLE_SD = 0.29;
  * (2 + Deform.ts CROWN_DRAG.v), and the narrow leaves' flutter (Hz). */
 export const BAMBOO_WIND = { rate: 0.095, drag: 2 + CROWN_DRAG.v, flutter: 2.6 } as const;
 
-/** The culms and branches of a plant draw (PlantInstances.ts): their colour by the culm's age
- * (its instance's `look` x) and place in the internode (the `culm` attribute), bending from the
- * culm's foot by `leafSway` x, the prototype's eta^2, eta (its share of the culm's height) in w,
- * under the culm's wind load (its instance's); a branch then bends on its own about its start
- * (Deform.ts branchBend, `branchFrom`, `branchTo`, placed with the culm). */
+/** The culms and branches of a plant draw (PlantInstances.ts). Colour by the culm's age (its instance's
+ * `look` x) and place in the internode (the `culm` attribute); `leafSway` x is the prototype's eta^2, w
+ * its eta, the share of the culm's height. */
 function culmMaterial( shared: Shared, plants: PlantInstances ): THREE.MeshStandardNodeMaterial {
 
 	const material = new THREE.MeshStandardNodeMaterial( { roughness: 0.5, metalness: 0 } );
 	const v = plants.vertex(), place = placeVertex( v );
-	// (the far level's segments run over several internodes: the phase is its fraction, its change
-	// across a pixel the whole's)
+	// the far level's segments run over several internodes: the phase is its fraction, its change across a
+	// pixel the whole's
 	const internodes = attribute<'float'>( 'culm', 'float' );
 	const phase = fract( internodes );
 	const age = v.lookVarying.x, grove = v.lookVarying.y;
 	const eta = attribute<'vec4'>( 'leafSway', 'vec4' ).w;
-	// the node's ring: the phase's change across a pixel, taken first (a derivative, in uniform
-	// control flow)
-	// (floored: on the branches the phase is constant, and smoothstep's edges must differ)
+	// the phase's change across a pixel, taken first (a derivative, in uniform control flow), and floored:
+	// on the branches the phase is constant, and smoothstep's edges must differ
 	const across = fwidth( internodes ).max( 1e-4 ).toVar();
 	// the culm's age turns it as a whole, a slow noise (a wavelength of metres along it) only
 	// softening where the turn has reached: on the prototype's rest position (so it holds still on a
@@ -184,17 +157,15 @@ function culmMaterial( shared: Shared, plants: PlantInstances ): THREE.MeshStand
 	const grain = positionGeometry.add( v.footVarying );
 	const drift = mx_noise_float( grain.mul( vec3( 2, 0.4, 2 ) ) ).mul( 0.12 );
 	const aged = smoothstep( 0.25, 0.75, age.add( drift ) );
-	// the brown mottle: soft patches over the noise's threshold for the cover the culm's age and
-	// height give (the normal quantile, Schmeiser's approximation, times the noise's deviation)
+	// soft patches over the noise's threshold for the cover (the normal quantile, Schmeiser's
+	// approximation, times the noise's deviation)
 	const mottleNoise = mx_noise_float( grain.mul( vec3( 4, 2, 4 ) ) ).add( mx_noise_float( grain.mul( vec3( 9.6, 4.8, 9.6 ) ).add( vec3( 31.7, 11.3, 5.1 ) ) ).mul( 0.5 ) );
 	const cover = age.mul( MOTTLE.cover ).mul( mix( float( 1 ), float( MOTTLE.top ), smoothstep( 0.15, 0.85, eta ) ) ).clamp( 1e-4, 0.5 );
 	const threshold = float( 1 ).sub( cover ).pow( 0.14 ).sub( cover.pow( 0.14 ) ).mul( 4.91 * MOTTLE_SD );
 	const mottle = smoothstep( threshold.sub( 0.05 ), threshold.add( 0.05 ), mottleNoise );
 	const streak = mx_noise_float( grain.mul( vec3( 160, 1.2, 160 ) ) ).mul( 0.12 ).add( 1 );
-	// the ring of wax just under the node above
 	const wax = smoothstep( 0.9, 0.96, phase ).mul( float( 1 ).sub( smoothstep( 0.985, 1, phase ) ) ).mul( 0.5 );
-	// the node's pale ring at the internode's foot and the darker band over it, faded to their mean
-	// where the ring is under two pixels wide and gone to it at one
+	// faded to their mean where the ring is under two pixels wide and gone to it at one
 	const R = NODE_RING.width;
 	const ring = float( 1 ).sub( smoothstep( across.negate().add( R ), across.add( R ), phase ) );
 	const band = smoothstep( across.negate().add( R ), across.add( R ), phase ).mul( float( 1 ).sub( smoothstep( across.negate().add( 2 * R ), across.add( 2 * R ), phase ) ) );
@@ -203,7 +174,7 @@ function culmMaterial( shared: Shared, plants: PlantInstances ): THREE.MeshStand
 	const ringsMean = vec3( ...NODE_RING.light.map( ( l ) => 1 + ( l - 1 ) * R + ( NODE_RING.dark - 1 ) * R ) );
 	const node = mix( rings, ringsMean, smoothstep( 0.5 * R, R, across ) );
 	const wood = mix( mix( vec3( ...CULM.green ), vec3( ...CULM.old ), aged ), vec3( ...CULM.mottle ), mottle ).mul( streak );
-	// (the foot's hash on z, x: apart from the wind's phase, Deform.ts, which hashes x, z)
+	// the foot's hash on z, x: apart from the wind's phase (Deform.ts), which hashes x, z
 	material.colorNode = plantTint( mix( wood, vec3( ...WAX ), wax ).mul( node ), rootHash( v.footVarying.zx ), float( 1 ), CULM_TINT );
 	material.roughnessNode = mix( mix( float( 0.62 ), float( 0.55 ), aged ), float( 0.75 ), wax );
 	useSpecular( material, float( CULM_F0 ) );
@@ -240,16 +211,12 @@ function culmMaterial( shared: Shared, plants: PlantInstances ): THREE.MeshStand
 
 }
 
-// ----------------------------------------------------------------------------------------- leaves
-
-// the twigs: purple-brown
 const TWIG = 'rgb(74,60,56)';
 // how far a leaf's facet tilt turns across its width (of the id map's 255)
 const CURVE = 30;
 
-/** A bamboo leaf's outline, its stalk at the origin and its tip near ( length, 0 ): a short stalk,
- * the blade rounding out from it to its widest a little over a third along, then drawn out to a
- * long fine point, curving `bend` (of its length) to one side toward the tip. */
+/** A bamboo leaf's outline, its stalk at the origin and its tip near ( length, 0 ), curving `bend` to
+ * one side toward the tip. */
 function leafPath( length: number, width: number, bend: number ): Path2D {
 
 	const steps = 40;
@@ -264,8 +231,8 @@ function leafPath( length: number, width: number, bend: number ): Path2D {
 
 }
 
-/** A leaf's half width at share t of its length, as a share of its widest: a short stalk, then sin
- * of a stretched share, so its widest is near 0.37 of the length. */
+/** A leaf's half width at share t of its length, as a share of its widest: its widest is near 0.37 of
+ * the length. */
 function leafHalf( t: number ): number {
 
 	const stalk = 0.05;
@@ -274,8 +241,8 @@ function leafHalf( t: number ): number {
 
 }
 
-/** The four sprays, drawn once (a fixed seed): colour, silhouette and per-leaf ids. A tile's
- * foot is where its card meets the branch, its spray reaching up the tile (Draw.ts spray). */
+/** The four sprays, drawn once (a fixed seed). A tile's foot is where its card meets the branch, its
+ * spray reaching up the tile (Draw.ts spray). */
 export function leafAtlas( size = 512 ): LeafAtlas {
 
 	const rng = mulberry32( 0xb3b0 );
@@ -303,8 +270,7 @@ export function leafAtlas( size = 512 ): LeafAtlas {
 		const dry = dryRng() < LEAF_DRY.share, brown = dryRng();
 		paint.leaf( path, x, y, angle, width, [ r, g, b ], ( gc ) => {
 
-			// darker at its stalk, lighter toward its tip; the half away from the light a little
-			// darker; the midrib, lighter
+			// darker at its stalk, lighter toward its tip
 			gc.save();
 			gc.clip( path );
 			const along = gc.createLinearGradient( 0, 0, length, 0 );
@@ -323,7 +289,6 @@ export function leafAtlas( size = 512 ): LeafAtlas {
 			for ( let k = 1; k <= 8; k ++ ) gc.lineTo( length * 0.92 * k / 8, bend * ( 0.92 * k / 8 ) ** 2 );
 			gc.stroke();
 			if ( ! dry ) return;
-			// a browned, dried tip over blade and midrib alike, rising from LEAF_DRY.from of its length
 			const [ c0, c1 ] = LEAF_DRY.colours;
 			const straw = c0.map( ( v, k ) => Math.round( v + ( c1[ k ] - v ) * brown ) ).join( ',' );
 			const tip = gc.createLinearGradient( 0, 0, length, 0 );
@@ -340,15 +305,14 @@ export function leafAtlas( size = 512 ): LeafAtlas {
 
 	};
 
-	// a twig: a short stroke, its leaves off its last part alternately and from its end, all
-	// pointing on with it in an open fan (the painters' 个), unequal in length
+	// its leaves off its last part alternately and from its end, all pointing on with it, unequal in
+	// length
 	const twig = ( x0: number, y0: number, angle: number, length: number, fan: number ) => {
 
 		const x1 = x0 + Math.cos( angle ) * length, y1 = y0 + Math.sin( angle ) * length;
 		paint.twig( x0, y0, x1, y1, tile * 0.006, TWIG );
 		for ( let k = 0; k < fan; k ++ ) {
 
-			// the first ones off the twig's side, the last from its end, between its neighbours
 			const at = k === fan - 1 ? 1 : 0.55 + 0.4 * k / fan;
 			const side = k === fan - 1 ? 0 : k % 2 === 0 ? 1 : - 1;
 			const px = x0 + ( x1 - x0 ) * at, py = y0 + ( y1 - y0 ) * at;
@@ -360,7 +324,6 @@ export function leafAtlas( size = 512 ): LeafAtlas {
 
 	for ( let t = 0; t < 4; t ++ ) paint.tile( t, ( ox, oy ) => {
 
-		// a branchlet up the tile from its foot, twigs off it alternately, a fan at its end
 		const bx = ox + tile * ( 0.45 + 0.1 * rng() ), by = oy + tile * 0.99;
 		const lean = - Math.PI / 2 + ( rng() - 0.5 ) * 0.3;
 		const length = tile * 0.6;
@@ -369,7 +332,7 @@ export function leafAtlas( size = 512 ): LeafAtlas {
 		const points: [ number, number, number ][] = [];
 		for ( let i = 0; i < steps; i ++ ) {
 
-			// a little zigzag, turning at every other step, as a branchlet does at its nodes
+			// a little zigzag, as a branchlet does at its nodes
 			const zig = i % 2 === 0 ? ( i % 4 === 0 ? 0.06 : - 0.06 ) : 0;
 			const nx = x + Math.cos( a + zig ) * length / steps, ny = y + Math.sin( a + zig ) * length / steps;
 			paint.twig( x, y, nx, ny, tile * 0.009 * ( 1 - 0.4 * i / steps ), TWIG );
@@ -410,10 +373,9 @@ const LEAF_TINTS: readonly { tint: readonly [ number, number, number ]; share: n
 	},
 ];
 
-/** One bamboo leaf across a square texture in the clear green (the first of LEAF_COLOURS), its
- * stalk at the left edge's middle and its tip near the right edge, with the crowns' midrib and
- * shading: the falling leaves' card (world/FallingLeaves.ts), which tints it per leaf
- * (LEAF_TINTS). */
+/** One bamboo leaf across a square texture in the clear green (the first of LEAF_COLOURS), its stalk at
+ * the left edge's middle and its tip near the right edge: the falling leaves' card
+ * (world/FallingLeaves.ts), which tints it per leaf (LEAF_TINTS). */
 function singleLeaf( size = 128 ): LeafAtlas {
 
 	const paint = new LeafPainter( size, mulberry32( 0x1eaf ), CURVE, LEAF_UNDER );
@@ -439,16 +401,12 @@ function singleLeaf( size = 128 ): LeafAtlas {
 
 }
 
-/** How much light a bamboo leaf lets through (vegetation/Material.ts): the crowns' and a fallen
- * leaf's. Tunable on debug pages (debug/Tune.ts: `lighting.vegetation.bambooTranslucency`). */
+/** How much light a bamboo leaf lets through (vegetation/Material.ts): the crowns' and a fallen leaf's. */
 const LEAF_TRANSLUCENCY = tuneUniform( 'lighting.vegetation.bambooTranslucency', 0.5, { min: 0.2, max: 1 } );
 
-/** The leaves' material: the trees' leaf material on the atlas over a plant draw's prototype
- * (PlantInstances.ts), swaying with each culm (from its foot), fluttering, toned by the plant's
- * `look` z (1 for every culm), coloured by its place on the leaf band (`look` w,
- * `BAMBOO_TINT`), its cards' back faces the leaves' undersides (`LEAF_BACK`); half translucent
- * (`LEAF_TRANSLUCENCY`: the strength of the light through them, VegetationLighting; a leaf's diffuse
- * does not wrap), firmer leaves than the meadow's blades. */
+/** The leaves' material: the trees' leaf material on the atlas, toned by the plant's `look` z (1 for
+ * every culm), coloured by its place on the leaf band (`look` w); firmer leaves than the meadow's
+ * blades. */
 function leafMaterial( shared: Shared, atlas: LeafAtlas, plants: PlantInstances ): THREE.MeshStandardNodeMaterial {
 
 	const v = plants.vertex();
@@ -456,7 +414,6 @@ function leafMaterial( shared: Shared, atlas: LeafAtlas, plants: PlantInstances 
 		name: 'bamboo leaves', roughness: 0.75, wind: BAMBOO_WIND, branches: true, tint: BAMBOO_TINT, tone: 0.22, translucency: LEAF_TRANSLUCENCY, back: LEAF_BACK,
 		place: placeVertex( v ), shade: v.lookVarying.z, tintAt: v.lookVarying.w,
 	} );
-	// the screen-space ambient occlusion (post/GTAO.ts) and shade on the key (post/MeadowShadows.ts)
 	receiveScreenAO( material );
 	receiveScreenShadow( material );
 	// what the leaves over a shaded leaf pass on of the key (vegetation/LeafLight.ts)
@@ -465,11 +422,10 @@ function leafMaterial( shared: Shared, atlas: LeafAtlas, plants: PlantInstances 
 
 }
 
-/** The bamboo's parts (Draw.ts): its culms' draws and its leaves'. */
 export const BAMBOO_PARTS = [ 'bamboo culms', 'bamboo leaves' ];
 
-/** Each plant draw's material (PlantInstances.ts `material`): the culms' whole draws one, their
- * fading draws one with the level stipple, the leaves one with it (all their draws fade). */
+/** Each plant draw's material: the culms' whole draws one, their fading draws one with the level
+ * stipple, the leaves one with it (all their draws fade). */
 export function bambooMaterials( surfaces: { shared: Shared; atlas: LeafAtlas } ): ( draw: PlantDraw, plants: PlantInstances ) => THREE.Material {
 
 	let whole: THREE.Material | null = null, fading: THREE.Material | null = null, leaves: THREE.Material | null = null;
@@ -489,6 +445,6 @@ export function bambooMaterials( surfaces: { shared: Shared; atlas: LeafAtlas } 
 
 }
 
-/** A leaf off the crowns, for those the wind takes (world/FallingLeaves.ts): its atlas, painted when
- * asked for, the crowns' tints with their shares, the yellow one last, and its translucency. */
+/** A leaf off the crowns, for those the wind takes (world/FallingLeaves.ts); the yellow tint is the
+ * last. */
 export const looseLeaf = { atlas: singleLeaf, tints: LEAF_TINTS, translucency: LEAF_TRANSLUCENCY };

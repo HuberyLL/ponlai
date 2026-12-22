@@ -1,36 +1,25 @@
 // The land's chunks merged into the WorldData the app draws.
 //
-// The land's chunks (Chunks.ts `ChunkData`) merged into the WorldData the app draws: the
-// app's worker pool (WorldChunks.ts) and the node tools' serial path (tools/island/world-node.mjs) both end
-// here, so they draw and check the same world. Pure (no three, no DOM).
+// The app's worker pool (WorldChunks.ts) and the node tools' serial path (tools/island/world-node.mjs)
+// both end here, so they draw and check the same world. No three.js, no DOM.
 //
 // - Everything is concatenated in rows of chunks ( cj, then ci ), each chunk's owned items in its
-//   own order (Chunks.ts), so the merged arrays, the meadow's pools and a paused frame are the
-//   same whatever order the workers finished in.
-// - The island stays a part per land chunk, with what its job derived from it (ChunkDerived.ts),
-//   for the app to draw a mesh per chunk (World.ts). The stones are one mesh, the chunks' meshes
-//   concatenated, and the sea floor one mesh of the chunks' near tiles in that order, then the far
-//   floor. The refracted sun's triangle subsets of those two are the chunks' subsets joined in the
-//   same order (the far floor cut here, by the same rule), so the app cuts none of the world's
-//   meshes itself.
-// - The world fields cover the chunks' box and FIELD_PAD round it, out to the world's 32 m grid
-//   (`fieldBounds`), which holds every chunk; each chunk's texels are copied into its square:
-//   the shore's distance (0.125 m; +LAND_REACH where no chunk is, as the chunks clamp it), the
-//   height map (0.25 m, the land's top the main thread reads: `surfaceHeights`; 0 where no chunk
-//   is), the floor's height (0.25 m) and its beds (0.5 m).
-// - The rim ground (0.1 m) is read only on the land and its cliff (the meadow's tufts, the cliff
-//   material), so it keeps its own, smaller bounds: the RIM_BOX boxes that meet the land's box and
-//   RIM_PAD (`rimBounds`, the extent RimGround's assembly covered before chunks), copied from the
-//   chunks inside them that have island; elsewhere (no chunk, or a chunk without island, which
-//   carries no tile: Chunks.ts) it holds the open sea's constant ( RIM_REACH, ISLAND_TOP, 0, 0 ).
-//   Those squares lie more than 2 m from any island surface and meadow anchor, and the texture is
-//   filtered linearly without mips, so nothing reads them. Over the fields' bounds it would hold
-//   many times the texels. Its CPU field stays Float32 although the texture is half float (World.ts):
-//   the tufts read it on the CPU, and packing it would move their placement by ~1e-3 m; the
-//   texture halves only the GPU's copy. The last two are interpolated from the chunk's
-//   floor tile's lattice at the texels' centres on the meshes' diagonal, as Bathymetry's `floorAt`
-//   reads the rendered floor; elsewhere they are what the land job put there (chunkWorker.ts
-//   `buildLand`: the open sea's).
+//   own order, so the merged arrays, the meadow's pools and a paused frame are the same whatever order
+//   the workers finished in.
+// - The island stays a part per land chunk, with what its job derived from it (ChunkDerived.ts), for
+//   the app to draw a mesh per chunk (World.ts). The stones are one mesh, and the sea floor one mesh of
+//   the chunks' near tiles, then the far floor. Their refracted sun's subsets are joined in the same
+//   order, so the app cuts none of the world's meshes itself.
+// - The world fields cover `fieldBounds`; each chunk's texels are copied into its square. Where no
+//   chunk is, the shore's distance is +LAND_REACH, as the chunks clamp it, the height map 0, and the
+//   floor's height and beds what the land job put there (chunkWorker.ts `buildLand`: the open sea's).
+// - The rim ground is read only on the land and its cliff (the meadow's tufts, the cliff material), so
+//   it keeps its own, smaller bounds (`rimBounds`): over the fields' it would hold many times the
+//   texels. Where no chunk with island is, it holds the open sea's constant
+//   ( RIM_REACH, ISLAND_TOP, 0, 0 ). Those squares lie more than 2 m from any island surface and
+//   meadow anchor, and the texture is filtered linearly without mips, so nothing reads them. Its CPU
+//   field stays Float32 although the texture is half float (World.ts): the tufts read it on the CPU,
+//   and packing it would move their placement by ~1e-3 m.
 // - The ambient light's probes are one lattice over the box of the chunks that baked them, each
 //   chunk's copied into its square and the open sea's in the gaps, the invalid ones then filled from
 //   their neighbours (AmbientProbes.ts `mergeProbes`).
@@ -49,9 +38,8 @@ import type { IslandChunk, Rock, WorldData } from './types.ts';
 import type { LandPlacement } from './LandPlacement.ts';
 import type { OutcropMeshes } from '../things/outcrop/Mesh.ts';
 
-// The world fields' cells (m): the shore's distance, the floor's height and the floor's beds.
+// (m)
 export const SHORE_CELL = 0.125, FLOOR_CELL = 0.25, BED_CELL = 0.5, SURFACE_CELL = 0.25;
-// the floor tile's lattice step (m): SEABED_TILE over its TILE_SIDE - 1 cells
 const STEP = SEABED_TILE / ( TILE_SIDE - 1 );
 
 /** A land and what the main thread needs of it before its chunks (chunkWorker.ts `buildLand`). */
@@ -69,7 +57,7 @@ export interface LandData {
 	land: Uint8Array;
 	// the terrain's rasters and the far floor's grid, which the chunks read
 	grids: WorldGrids;
-	// ci, cj per chunk, in rows ( cj, then ci ) (Chunks.ts chunkKeys)
+	// ci, cj per chunk, in rows ( cj, then ci )
 	chunks: Int32Array;
 	// the open sea's floor round the chunks (SeabedTile.ts)
 	far: FarFloor;
@@ -78,9 +66,9 @@ export interface LandData {
 	bounds: Bounds;
 	floor: Float32Array;
 	beds: Float32Array;
-	// the islander's walking loop on this land (WalkLoop.ts): x, z per waypoint, as computed (doubles)
+	// the islander's walking loop on this land (WalkLoop.ts): x, z per waypoint
 	walk: Float64Array;
-	// what stands on the land, placed from it alone (LandPlacement.ts)
+	// (LandPlacement.ts)
 	placed: LandPlacement;
 	// the outcrops' stones as meshes, each with its range of indices (things/outcrop/Mesh.ts)
 	outcrops: OutcropMeshes;
@@ -109,8 +97,8 @@ export function fieldBounds( chunks: Int32Array ): Bounds {
 
 }
 
-/** The rim ground's bounds: the extent of the RIM_BOX boxes that meet the land's box grown by
- * RIM_PAD. RIM_BOX is the chunks' side, so a chunk lies either inside or outside. */
+/** The extent of the RIM_BOX boxes that meet the land's box grown by RIM_PAD. RIM_BOX is the chunks'
+ * side, so a chunk lies either inside or outside. */
 export function rimBounds( land: LandLattice ): Bounds {
 
 	const b = landBounds( land ), boxes = gridBoxes( { x0: b.x0 - RIM_PAD, z0: b.z0 - RIM_PAD, x1: b.x1 + RIM_PAD, z1: b.z1 + RIM_PAD }, RIM_BOX );
@@ -300,7 +288,7 @@ function joinSubsets( parts: Subset[] ): Uint32Array | null {
 const tileVertices = ( c: ChunkData ) => TILE_SIDE * TILE_SIDE + c.floor.cut.length / 3;
 
 // The sea floor as one mesh: the chunks' near tiles in order (their lattice points placed as
-// SeabedTile's `buildFloorTile` places them, then their cut points; their triangles that take the
+// SeabedTile's `buildFloorTile` places them, then their cut points; only the triangles that take the
 // sea floor's material), then the far floor (its contact shade 1).
 function mergeFloor( tiles: readonly ChunkData[], far: FarFloor ): WorldData[ 'seabed' ] {
 

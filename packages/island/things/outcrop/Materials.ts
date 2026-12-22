@@ -15,7 +15,6 @@ import type { WorldFields } from '../../world/WorldFields.ts';
  * and how far up a face looks (its normal's y) where it begins and where it is whole. */
 const SKIN = { colour: LIP_SKIN, relief: [ 0.85, 1.1 ], up: [ 0.1, 0.6 ] } as const;
 
-/** What the outcrops are drawn with. */
 export interface OutcropScene { textures: GroundTextures; shared: Shared; waveMaps: WaveMaps; fields: WorldFields }
 
 export const outcropMaterial = ( { textures, shared, waveMaps, fields }: OutcropScene ) => makeTerrainMaterial( 'cliff', textures, shared, waveMaps, fields.shore, {

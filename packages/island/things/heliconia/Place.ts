@@ -5,9 +5,8 @@ import { alongGroves, plainPlant } from '../Planting.ts';
 
 // Where the heliconias stand, and what the rest of the island asks of them.
 //
-// The middle layer with the bananas: in groups close in front of a grove's open edge (Planting.ts
-// `alongGroves`), each clump where the groves' density is under `open`; and in the woods' skirt
-// (arranged/Skirt.ts).
+// In groups close in front of a grove's open edge, each clump where the groves' density is under
+// `open`; and in the woods' skirt (arranged/Skirt.ts).
 
 const HELICONIAS = { salt: 6611, cell: 7, chance: 0.55, clumps: [ 3, 6 ] as const, spread: 1.1, jitter: 0.6, out: [ 0.3, 1.8 ] as const, open: 0.4 };
 

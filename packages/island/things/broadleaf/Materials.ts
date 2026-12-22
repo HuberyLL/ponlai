@@ -11,17 +11,13 @@ import { canopyTint, cardColour, type CanopyLook } from '../CanopyMaterials.ts';
 
 // The broadleaf tree's look, on the leaves and the bark the leaved plants share (CanopyMaterials.ts).
 //
-// tidewater's fourth species (a blue green), its dry and flowering crowns not yet taken.
-//
-// The wind: a tree's sway is slower than a culm's (0.04 swings a metre of the plants' travel, about
-// 0.4 Hz on a fair day), its crown's drag a leaved crown's: starting values, to be set on the plant
-// bed.
+// tidewater's fourth species (a blue green), its dry and flowering crowns not yet taken. A tree's sway
+// is slower than a culm's: 0.04 swings a metre of the plants' travel, about 0.4 Hz on a fair day.
 
 // tidewater's tree palette (VegMaterials.js vegCanopyLeafColor), each species from its darker to
 // its lighter value: dark glossy, fresh mid green, yellow green
 const SPECIES = [ [ 0x283a1b, 0x364a23 ], [ 0x34491f, 0x485c27 ], [ 0x4f5a27, 0x646a31 ] ].map( ( pair ) => pair.map( linearRgb ) );
 
-/** A tree card's vertex colour at its random `cr`: the fresh mid green. */
 export const treeCardColour = ( cr: number ) => cardColour( cr, SPECIES, 1 );
 
 export const BROADLEAF_LOOK: CanopyLook = { name: 'broadleaf', tint: canopyTint( SPECIES, 1 ), wind: { rate: 0.04, drag: 2 + CROWN_DRAG.v, flutter: 2 } };

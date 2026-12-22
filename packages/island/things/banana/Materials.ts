@@ -12,30 +12,17 @@ import { facing, linear, valueNoise } from '../../world/PlantNodes.ts';
 
 // The banana's surface (Draw.ts): its blades, torn and cut in the shader, and their colour.
 //
-// The cut (`bladeCut`), tidewater's banana: the blade whole but for its tears, along lateral strips,
-// each strip torn or not by a hash of its number and the leaf's seed (more on an older leaf, most on a
-// dead one), a tear running in from the margin past a share across the half blade drawn per strip,
-// cutting the strip's edge off; the margin ragged by a value noise. The pseudostem (u < 0) is never
-// cut. A tear narrower than a pixel closes, so a far leaf turns whole rather than shimmering (tidewater
-// draws every tear).
+// The cut (`bladeCut`), tidewater's banana: lateral strips, each torn or not by a hash of its number
+// and the leaf's seed (more on an older leaf, most on a dead one), a tear running in from the margin;
+// the margin ragged by a value noise. A tear narrower than a pixel closes, so a far leaf turns whole
+// rather than shimmering (tidewater draws every tear).
 //
-// The colour (`bananaColour`), tidewater's banana (its sRGB values in linear):
+// The colour (`bananaColour`) is tidewater's too (its sRGB values in linear), but for the lateral
+// veins, which it draws at any distance.
 //
-// - the pseudostem: overlapping sheaths in vertical streaks, dark blotches, dry brown sheath peeling
-//   low down;
-// - the blade: a muted green by the clump and the leaf, yellowing with age; faint lateral veins
-//   (tidewater draws them at any distance), a low mottle, a pale midrib, the margin and the torn
-//   strips' edges dried brown (more with age), a dead leaf brown and papery;
-// - the underside of every part duller and a little bluer than its upper side (tidewater's factors).
-//
-// The clump's seed is its `look` x (Draw.ts); its place on the greens, tidewater's hash of it. No
-// compensation for tidewater's own light was there to leave out.
-//
-// The wind (Draw.ts header): the clump's main bend, each leaf's branch and spray bends, the blade
-// fluttering. The pseudostem lets no light through; the blade the fern's share.
+// The pseudostem lets no light through; the blade the fern's share.
 
-/** The banana's wind (Deform.ts mainBend's rate and drag exponent, a leaved crown's; leafFlutter's
- * rate in Hz): starting values. */
+/** rate and drag exponent: Deform.ts mainBend's, a leaved crown's; flutter: leafFlutter's rate (Hz) */
 export const BANANA_WIND = { rate: 0.12, drag: 2 + CROWN_DRAG.v, flutter: 2.5 } as const;
 
 type F = THREE.Node<'float'>;
@@ -48,9 +35,9 @@ const onStalk = ( s: F ): F => step( s, float( - 0.25 ) );
 /** The share along the leaf of its lateral strips (13 a leaf, wavering by the leaf's seed). */
 const strips = ( s: F, fseed: F ): F => s.mul( 13 ).add( sin( s.mul( 31 ).add( fseed.mul( 10 ) ) ).mul( 0.35 ) );
 
-/** The blade's cut at uv ( s, t ), its leaf's age and seed and the clump's seed: 1 on the blade or
- * the pseudostem, 0 in a tear or past the margin. fwidth is taken before any branch (the cut has
- * none). */
+/** The blade's cut at uv ( s, t ), its leaf's age and seed and the clump's seed: 1 on the blade or the
+ * pseudostem, 0 in a tear or past the margin. fwidth needs uniform control flow: the cut has no branch
+ * before it. */
 function bladeCut( s: F, t: F, age: F, fseed: F, seed: F ): F {
 
 	const x = strips( s, fseed ).toVar();
@@ -73,7 +60,6 @@ function bladeCut( s: F, t: F, age: F, fseed: F, seed: F ): F {
 
 }
 
-/** The banana's albedo at uv ( s, t ), its leaf's age and seed and the clump's seed. */
 function bananaColour( s: F, t: F, age: F, fseed: F, seed: F ): THREE.Node<'vec3'> {
 
 	const iv = hash12( vec2( seed.mul( 37.1 ), 1.7 ) );
@@ -102,9 +88,6 @@ function bananaColour( s: F, t: F, age: F, fseed: F, seed: F ): THREE.Node<'vec3
 
 }
 
-/** The banana's material over its plant draws (PlantInstances.ts): the vegetation's leaf family cut
- * by `bladeCut`, coloured by `bananaColour`, the clump bending as one plant and each leaf on it,
- * stippled across the level switch. */
 export function bananaMaterial( shared: Shared, plants: PlantInstances ): THREE.MeshStandardNodeMaterial {
 
 	const v = plants.vertex(), place = placeVertex( v );
