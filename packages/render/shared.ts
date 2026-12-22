@@ -9,8 +9,6 @@ import { SwimmerShadows } from './lighting/SwimmerShadows.ts';
 
 // Uniforms shared by the water, the terrain and the vegetation, installed by one scene at a time.
 //
-// Uniforms shared by the water, the terrain and the vegetation (one node each, read by every
-// material that uses it).
 // - The app's entry module creates the object (`createShared`) and installs it (`installShared`) before
 //   it builds anything: no module makes the uniforms as it loads, and a tool that builds materials
 //   under node installs its own (tools/render/wgsl-build.mjs). The modules that take it as a parameter
@@ -45,12 +43,10 @@ export const createShared = ( look: SharedTables ) => ( {
 	wetness: uniform( 0 ),
 	waterLevel: uniform( 0 ),
 	// The sea's inherent optical properties, per channel (1 / m), from ocean/SeaOptics.ts (its
-	// sources there): the absorption `sigA` and the backscattering coefficient `bb`. The same
-	// coefficients serve the light under the water (Underwater.ts), the water body (ocean/Water.ts)
-	// and the ambient probes (world/AmbientProbes.ts).
+	// sources there): the absorption `sigA` and the backscattering coefficient `bb`.
 	sigA: uniform( new THREE.Vector3( ...ABSORPTION ) ),
 	bb: uniform( new THREE.Vector3( ...BACKSCATTER ) ),
-	// the rms angle of the particles' forward scattering along one axis (lighting/SwimmerShadows.ts)
+	// the rms angle of the particles' forward scattering along one axis (`SwimmerShadows`)
 	forwardAngle: uniform( FORWARD_ANGLE ),
 	sunIntoWater: uniform( 1 ), // 1 - Fresnel of the sun at the surface
 	// what swims in the water, as the map of it drawn each frame along the refracted sun that shades
@@ -108,20 +104,18 @@ export const createShared = ( look: SharedTables ) => ( {
 	meadowCast: { density: uniform( look.meadowCanopy.cast.density ), open: uniform( look.meadowCanopy.cast.open ) },
 } );
 
-/** The look's tables the shared object takes (`createShared`). */
 export type SharedTables = Pick<Look, 'occlusion' | 'meadowCanopy' | 'wind'>;
 
 export type Shared = ReturnType<typeof createShared>;
 
-// what `shared` holds until the install: any field read throws
 const NOT_INSTALLED = new Proxy( {} as Shared, {
 	get: ( _, field ) => { throw new Error( `shared.${ String( field ) } was read before installShared: the entry installs the scene's uniforms before anything builds` ); },
 } );
 
-/** The installed uniforms (a read of any field throws until the entry installs them). */
+/** A read of any field throws until the entry installs them. */
 export let shared: Shared = NOT_INSTALLED;
 
-/** Installs the scene's uniforms before anything is built: an install while a scene holds them throws. */
+/** Call it before anything is built; an install while a scene holds the uniforms throws. */
 export function installShared( created: Shared ): void {
 
 	if ( shared !== NOT_INSTALLED ) throw new Error( 'installShared: a scene holds the uniforms: dispose it before another scene installs its own' );

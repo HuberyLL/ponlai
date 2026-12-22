@@ -5,12 +5,11 @@ import type { WeatherName, WindLevel } from './sky/Weather.ts';
 
 // The app's settings: the render pipeline's URL options, and the one reader of every layer's.
 //
-// The app's settings: the render pipeline's own options in the page's URL, each declared once
-// here with its type, its range and its default, and the one reader every module takes the app's
-// options from. A layer above the render pipeline declares its own options in a table of the same
-// shape (`SettingsTable`) beside its code and reads them by `settingsFor( its table )`, the same
-// reader typed for its names and the render pipeline's; the app merges the layers' tables
-// (`mergeSettings`: a name two layers declare throws) for the reports below.
+// Each of the render pipeline's own options in the page's URL is declared once here, and every
+// module takes the app's options from one reader. A layer above the render pipeline declares its
+// own options in a table of the same shape (`SettingsTable`) beside its code and reads them by
+// `settingsFor( its table )`, the same reader typed for its names and the render pipeline's; the
+// app merges the layers' tables (`mergeSettings`) for the reports below.
 //
 //   import { settings } from './Settings.ts';
 //   const option = settings.get( 'windView' );          // the value as written, or null
@@ -19,9 +18,8 @@ import type { WeatherName, WindLevel } from './sky/Weather.ts';
 // - The app's entry module parses the URL once (`parseSettings`), reports in one form each name its
 //   merged table does not declare and each value outside its range (`settingProblems`: a console
 //   warning `?name=value: why`, the option keeping whatever its reader makes of it), chooses the
-//   quality tier and installs both (`installSettings`) before any other module loads, so a module
-//   that reads a setting as it loads takes the value it always did. No other module parses the
-//   address. (This repository's entries: app/PageSettings.ts, app/ScenesBoot.ts.)
+//   quality tier and installs both (`installSettings`) before any other module loads. No other
+//   module parses the address. (This repository's entries: app/PageSettings.ts, app/ScenesBoot.ts.)
 // - Where nobody installed them (node under the tools, Vite's server-side loads, a worker), every
 //   option reads as absent: each reader takes its own default, as on a page without the option, and
 //   nothing throws. A tool that builds what a page with options builds installs them first
@@ -30,11 +28,10 @@ import type { WeatherName, WindLevel } from './sky/Weather.ts';
 //   after a module read an option (it took the default, whatever the address says), naming the
 //   first option read and where. The look (look/Look.ts) and the scene's uniforms (shared.ts) keep
 //   the same rule.
-// - The reader keeps the address's own values (the first of a name for `get`, all for `getAll`):
-//   each module still reads its options as it did, so the values, the defaults the modules apply
-//   and their console warnings are unchanged. `get` takes only a name its reader is typed for, so a
-//   misspelt read, or a render pipeline's read of a layer's option above it, fails the type check;
-//   `prefixed` reads the declared prefixes (`tier.<setting>`, Quality.ts).
+// - The reader keeps the address's own values (the first of a name for `get`, all for `getAll`).
+//   `get` takes only a name its reader is typed for, so a misspelt read, or a render pipeline's
+//   read of a layer's option above it, fails the type check; `prefixed` reads the declared prefixes
+//   (`tier.<setting>`, Quality.ts).
 // - RENDER_SETTINGS lists the options by the groups of docs/reference/url-options.md, whose table of
 //   every layer's options tools/repo/verify-settings.mjs writes from the tables and checks against
 //   them: a new option is declared in the table of the lowest layer that reads it, explained there
@@ -52,17 +49,16 @@ export interface SettingSpec {
 	/** `switch`: named or not, its value unread; `choice`: one of `values`; `number`, `integer`: a
 	 * number in `range` (or one of `words`); `list`: a comma list; `text`: any text. */
 	readonly type: 'switch' | 'choice' | 'number' | 'integer' | 'list' | 'text';
-	/** What the app does without it, as words for the docs' table. */
+	/** Words for the docs' table: what the app does without it. */
 	readonly default: string;
 	readonly values?: readonly string[];
 	readonly range?: readonly [ number, number ];
 	readonly words?: readonly string[];
 	readonly debug?: boolean;
-	/** One line for the docs' table: what it sets. */
+	/** One line for the docs' table. */
 	readonly about: string;
 }
 
-/** A layer's options by name (`RENDER_SETTINGS`; the island's, the game's and the app's own). */
 export type SettingsTable = Readonly<Record<string, SettingSpec>>;
 
 const WEATHERS = [ 'clear', 'fair', 'cloudy', 'overcast', 'rain', 'storm', 'fog' ] as const satisfies readonly WeatherName[];
@@ -70,7 +66,6 @@ const WIND_LEVELS = [ 'light', 'gentle', 'fresh', 'strong' ] as const satisfies 
 const PRESETS = [ 'dawn', 'sunrise', 'noon', 'golden-hour', 'sunset', 'dusk', 'midnight' ] as const satisfies readonly DayPreset[];
 const AA = [ 'taa', 'off', 'gt' ] as const satisfies readonly AAMode[];
 
-/** The render pipeline's options. */
 export const RENDER_SETTINGS = {
 	// view and capture
 	paused: { type: 'switch', default: 'running', about: 'pauses the scene and both clocks; with it the page is in the test mode' },
@@ -119,7 +114,6 @@ export const SETTING_PREFIXES = {
 	'tier.': { type: 'text', default: 'the tier\'s', about: 'overrides one setting of the tier (`tier.post.hazeGrid.width=128`)' },
 } as const satisfies SettingsTable;
 
-/** The render pipeline's option names. */
 export type SettingName = keyof typeof RENDER_SETTINGS;
 export type SettingPrefix = keyof typeof SETTING_PREFIXES;
 
@@ -132,7 +126,6 @@ export interface SettingsQuery<N extends string = SettingName> {
 	getAll( name: N ): string[];
 }
 
-/** A parsed query: its options as the address gives them, in order. */
 export interface ParsedSettings<N extends string = SettingName> extends SettingsQuery<N> {
 	readonly entries: ReadonlyArray<readonly [ string, string ]>;
 	prefixed( prefix: SettingPrefix ): Array<[ string, string ]>;
@@ -162,8 +155,7 @@ export function parseSettings( search: string ): ParsedSettings<string> {
 
 type Merged<T extends readonly SettingsTable[]> = T extends readonly [ infer First, ...infer Rest extends readonly SettingsTable[] ] ? First & Merged<Rest> : unknown;
 
-/** The app's options: the layers' tables in one (the app's entry module merges them; a name declared by
- * two throws). */
+/** The layers' tables in one; a name declared by two throws. */
 export function mergeSettings<const T extends readonly SettingsTable[]>( ...tables: T ): Merged<T> {
 
 	const merged: Record<string, SettingSpec> = {};
@@ -216,8 +208,8 @@ export function settingProblems( query: ParsedSettings<string>, table: SettingsT
 
 const NONE = parseSettings( '' );
 let installed: { query: ParsedSettings<string>; tier: string | null } | null = null;
-// the first option read before the install (a module that loaded before the entry installed them),
-// with the line of the stack that read it where the engine gives one
+// the first option read before the install, with the line of the stack that read it where the
+// engine gives one
 let readEarly: string | null = null;
 const current = ( name: string ) => {
 
@@ -231,10 +223,11 @@ const current = ( name: string ) => {
 
 };
 
-/** Installs the app's settings and the quality tier its entry chose (null: the `quality` option's,
- * else the default: Quality.ts `loadTier`), before the modules that read them load. Once only, and
- * before any read: it throws on a second install, and when a module read an option before (it took
- * the default, whatever the address says), naming the first. */
+/**
+ * Installs the app's settings and the quality tier its entry chose (null: the `quality` option's,
+ * else the default: Quality.ts `loadTier`), before the modules that read them load. It throws on a
+ * second install and after a read: see the header.
+ */
 export function installSettings( query: ParsedSettings<string>, tier: string | null = null ): void {
 
 	if ( installed ) throw new Error( 'installSettings: the settings are installed once, before the modules that read them' );
@@ -255,8 +248,7 @@ export function numberSetting<N extends string = SettingName>( name: N, fallback
 /** The installed settings, read by the names `N`. */
 export type InstalledSettings<N extends string = SettingName> = ParsedSettings<N> & { readonly installed: boolean; readonly tier: string | null };
 
-/** The installed settings, read by the render pipeline's names (every option absent where none are
- * installed). */
+/** Every option reads as absent where none are installed. */
 export const settings: InstalledSettings = Object.freeze( {
 	get entries() { return current( 'entries' ).entries; },
 	get installed() { return installed !== null; },

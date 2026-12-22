@@ -7,8 +7,7 @@ import type * as THREE from 'three/webgpu';
 // list holds every kind of content a player sees, each under one name: the render pipeline's water
 // and every registered plant kind (RenderStages.ts `createWater`, `placeVegetation`), the island's
 // land, stones, sea floor and life (packages/island/IslandStages.ts), the islanders and the game's
-// buildings. A new kind of content added to a scene is added here in the same place; the profiler
-// names any named object at a scene's top that no kind covers.
+// buildings. The profiler names any named object at a scene's top that no kind covers.
 // - A kind's objects are read when the profiler hides it (`objects` is a function), so a kind whose
 //   objects come later or are made again (the game's islanders and buildings) is found then.
 // - `cost`: the quality setting that governs the kind's cost, where it declares one (a plant kind's
@@ -29,7 +28,7 @@ export class ContentList {
 
 	readonly kinds: ContentKind[] = [];
 
-	/** Adds a kind under a name no other kind has. */
+	/** `name` must be no other kind's. */
 	add( name: string, objects: readonly THREE.Object3D[] | ( () => readonly THREE.Object3D[] ), { cost = null, hide = null }: { cost?: string | null; hide?: ( ( hidden: boolean ) => void ) | null } = {} ): void {
 
 		if ( this.kinds.some( ( kind ) => kind.name === name ) ) throw new Error( `ContentList: '${ name }' is added twice` );

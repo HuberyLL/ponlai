@@ -18,7 +18,7 @@
 const releases = new Map<string, () => void>();
 const starts = new Map<string, () => void>();
 
-/** Registers, once as the module loads, the release that puts it back as the page loaded it. */
+/** Call it once, as the module loads. */
 export function onSceneDispose( name: string, release: () => void ): void {
 
 	if ( releases.has( name ) ) throw new Error( `SceneDispose: '${ name }' is registered twice` );
@@ -26,7 +26,7 @@ export function onSceneDispose( name: string, release: () => void ): void {
 
 }
 
-/** Registers, once as the module loads, what it records as each scene starts building. */
+/** Call it once, as the module loads. */
 export function onSceneStart( name: string, start: () => void ): void {
 
 	if ( starts.has( name ) ) throw new Error( `SceneDispose: '${ name }' is registered twice` );
@@ -34,14 +34,14 @@ export function onSceneStart( name: string, start: () => void ): void {
 
 }
 
-/** Runs every start registered, as a scene starts building (StartScene.ts). */
+/** Called as a scene starts building (StartScene.ts). */
 export function startingScene(): void {
 
 	for ( const start of starts.values() ) start();
 
 }
 
-/** Runs every release registered, last first (StartScene.ts `dispose`). */
+/** Last registered first. */
 export function releaseScene(): void {
 
 	for ( const release of [ ...releases.values() ].reverse() ) release();
