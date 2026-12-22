@@ -15,6 +15,7 @@ import { REFERENCE_SPEED } from '../weather/Wind.ts';
 import { SURF, amplitudeAt, phaseAt, type SurfClock } from './Surf.ts';
 import { COAST_SWELL, waveDamping } from './WaveDamping.ts';
 import { TEMPORAL } from '../post/Antialiasing.ts';
+import { compileInto } from '../post/graph/Compile.ts';
 import type { FrameGraph } from '../post/graph/FrameGraph.ts';
 
 type F = THREE.Node<'float'>;
@@ -456,6 +457,13 @@ export class ShoreWaves {
 		this.due = true;
 		this.lastTime = time;
 		this.lastReflection = this.reflection.value;
+
+	}
+
+	/** Compiles the bake ahead of its first frame. */
+	warm(): Promise<void> {
+
+		return compileInto( this.renderer, this.quad, ( this.quad as unknown as { camera: THREE.Camera } ).camera, this.surfaces[ 0 ] );
 
 	}
 

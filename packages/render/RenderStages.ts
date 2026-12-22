@@ -937,6 +937,7 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 	const own = [
 		sky.warm( renderer ),
 		waveMaps.warm(),
+		render.fft.warm(),
 		// the drops and splashes, and the bolts, registered with the passes they draw in before the
 		// graph's warm-up starts, which compiles them with every pass (graph/FrameGraph.ts `warm`)
 		render.rain.registerLatent( overlayLatents ),
@@ -1130,13 +1131,15 @@ export function bakeWithHaze( render: RenderParts ) {
  * part of the warm-up as one), from the call on. */
 export function awaitWarmUp( render: RenderParts, count?: ( done: number, total: number ) => void ) {
 
-	const { stormSea, pipeline } = render;
+	const { stormSea, pipeline, shoreWaves, waveMaps, ambientRelight } = render;
 	const { overlayLatents, warming, warmParts, hazeShadowCompiled } = staged( render );
 
 	// The storm's foam and spray need the world's shore fields, so they register (and compile) last;
 	// the loop then waits for every first-use pipeline (see "first-use pipelines"), the haze's shadow
 	// kernels' included.
-	const late = [ hazeShadowCompiled, stormSea.registerLatent( overlayLatents ) ];
+	// What the frame's owners dispatch and bake by themselves, outside the graph's compiles, comes here
+	// too: the shore's surface, the wave maps and the ambient light's relight.
+	const late = [ hazeShadowCompiled, stormSea.registerLatent( overlayLatents ), shoreWaves.warm(), waveMaps.warmBakes(), ambientRelight.warm() ];
 	if ( count ) {
 
 		const { graph } = pipeline;

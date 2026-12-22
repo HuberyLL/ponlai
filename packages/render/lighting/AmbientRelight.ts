@@ -767,6 +767,13 @@ export class AmbientRelight {
 
 	}
 
+	/** Compiles the relight's kernel ahead of the first frame. */
+	async warm(): Promise<void> {
+
+		await this.renderer.compileComputeAsync( this.kernel );
+
+	}
+
 	/** The displayed environment's own irradiance at a material's fragment: its two slots' radiance
 	 * coefficients blended by the environment's weight, convolved with the cosine lobe, times the
 	 * volume's direct term's scale (`skyScale`, the probes' sky gain included, so an open probe
