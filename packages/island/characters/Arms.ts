@@ -2,17 +2,11 @@ import * as THREE from 'three/webgpu';
 
 // A figure's hands brought to what it holds, after its clips are mixed.
 //
-// The figure walks, jogs and stands with its clips (the game's view/Pose.ts); what it carries
-// changes only its arms. So once the pose is mixed (and the old's stoop laid on it), each arm that
-// holds something is solved as a two-bone chain from the shoulder joint to a point in the figure's
-// frame (`reach`): the elbow bends toward a side set in the figure's frame (down, back and a little
-// out, as an arm hangs with a load), the upper arm and the forearm turn the least that brings the
-// wrist onto the point, and the hand keeps the turn the pose gives it, or, given a point for its
-// fingers, turns at the wrist to point them there (a hand laid over a load). A share below one
-// turns each bone that share of the way from its pose to the solution, so a load taken up or set
-// down moves the arms in and out over the share's spring rather than at once.
-// The bones are found by the kit's names (GLTFLoader drops the dot: UpperArm.R -> UpperArmR); the
-// figure's right is its -x, its front +z (the rig's, as the clips play it).
+// What a figure carries changes only its arms, so once the pose is mixed (and the old's stoop laid on
+// it), each arm that holds something is solved as a two-bone chain from the shoulder joint (`reach`),
+// and its bones turn the least that brings the wrist onto the target. A share below one turns each bone
+// that share of the way, so a load taken up or set down moves the arms in and out over the share's
+// spring rather than at once. The figure's right is its -x, its front +z.
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _t = new THREE.Vector3();
 const _to = new THREE.Vector3(), _bend = new THREE.Vector3(), _e = new THREE.Vector3(), _d = new THREE.Vector3();
@@ -33,7 +27,7 @@ export class Arms {
 
 	}
 
-	/** The shoulder joint of an arm in `frame`'s space (its bones' world matrices up to date). */
+	/** The shoulder joint in `frame`'s space (its bones' world matrices up to date). */
 	shoulder( side: Side, frame: THREE.Object3D, out: THREE.Vector3 ): THREE.Vector3 {
 
 		return frame.worldToLocal( this.arms[ side ].upper.getWorldPosition( out ) );
@@ -42,9 +36,9 @@ export class Arms {
 
 	/** Turn an arm's bones `share` of the way to the pose that puts its wrist at `target`, a point
 	 * in `frame`'s space (the figure's root: its feet, +z ahead), and, given `fingers` (a point in
-	 * that space too), the hand turned at the wrist to point its fingers there (a hand laid over
-	 * what it holds); else the hand keeps the turn the pose gives it. `frame`'s world matrix and
-	 * the figure's bones are up to date. */
+	 * that space too), the hand turned at the wrist to point them there (a hand laid over what it
+	 * holds); else the hand keeps the turn the pose gives it. `frame`'s world matrix and the
+	 * figure's bones are up to date. */
 	reach( side: Side, frame: THREE.Object3D, target: THREE.Vector3, share: number, fingers?: THREE.Vector3 ): void {
 
 		if ( ! ( share > 0 ) ) return;

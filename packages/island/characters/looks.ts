@@ -6,11 +6,11 @@ import type { PartSpec } from './Villagers.ts';
 
 // The islanders' looks: bare bodies told apart by hair, beard and skin, and the Hanming dress.
 //
-// The islanders are built on the rig and parts of a character kit (Ultimate Modular Characters by
-// Quaternius, CC0) and painted in the island's palette (sRGB, as they should read in sunlight). The
-// game's start with nothing on (`bareLook`, `BARE_LOOKS`); the Hanming look's feather dress and hat
-// (below) are kept for the scene's walker to compare (`dress`) and for the game to dress them in.
-// The models are assets in public/ (tools/repo/assets.mjs).
+// They are built on the rig and parts of a character kit (Ultimate Modular Characters by Quaternius,
+// CC0) and painted in the island's palette (sRGB, as they should read in sunlight). The game's start
+// with nothing on (`BARE_LOOKS`); the Hanming look's feather dress and hat are kept for the scene's
+// walker to compare (`dress`) and for the game to dress them in. The models are assets in public/
+// (tools/repo/assets.mjs).
 
 /** A look's colours: its parts are painted in them, and a stand-in figure wears them when the parts are missing. */
 export interface LookColours { skin: string; hair: string; brows: string; shirt: string; trousers: string; shoes: string; soles: string }
@@ -20,18 +20,16 @@ export interface LookColours { skin: string; hair: string; brows: string; shirt:
  * of sex and age, so its figures take a body (FigureAge.ts), the build that of its adult man. */
 export interface Look { base: string; parts: PartSpec[]; colours: LookColours; build?: ProportionName; ages?: boolean }
 
-// The Hanming islanders: the people of 含明, west of Penglai, who "stitch birds' feathers into
-// clothes, drink the dew and climb high all day for water" (拾遗记 卷十). A woven bamboo hat over
-// the head, white feathers stitched into a short-sleeved top worn open over the bare chest and
-// belly and into shorts to mid-thigh, bare arms and legs, straw sandals: little cloth, as on an
-// island short of everything. No hair and no worked face, the brim's shade over it. Built in
-// Blender on the kit's Farmer rig, with the Casual 2 head and the Beach outfit's bare
-// body (its vest painted as skin), legs and sandalled feet; the top and shorts are a shell under
-// rows of feather cards cut from a photograph, laid as a feather cloak's feathers are tied to its
-// backing. Drawn in the island's light at about 6.5 heads (Proportions.ts `real`). A woman's top
-// is closed in front and a little longer; the body is in two parts, so that she does not draw the
-// trunk her top covers (where the body, skinned unlike the top, would show through it as the old
-// stoop) and a man draws the chest and belly his open top shows. Children and the old wear their
+// The Hanming islanders: the people of 含明, west of Penglai, who "stitch birds' feathers into clothes,
+// drink the dew and climb high all day for water" (拾遗记 卷十). A woven bamboo hat over the head, white
+// feathers stitched into a short-sleeved top worn open over the bare chest and belly and into shorts to
+// mid-thigh, bare arms and legs, straw sandals: little cloth, as on an island short of everything.
+// Built in Blender on the kit's Farmer rig, with the Casual 2 head and the Beach outfit's bare body
+// (its vest painted as skin), legs and sandalled feet; the top and shorts are a shell under rows of
+// feather cards cut from a photograph, laid as a feather cloak's feathers are tied to its backing. A
+// woman's top is closed in front and a little longer; the body is in two parts, so that she does not
+// draw the trunk her top covers (where the body, skinned unlike the top, would show through it as the
+// old stoop) and a man draws the chest and belly his open top shows. Children and the old wear their
 // sex's dress, the hat made smaller for a child (FigureAge.ts).
 export const hanming = ( name: string ) => assetUrl( `characters/hanming/${ name }.gltf` );
 
@@ -60,7 +58,7 @@ const hanmingColours = ( skin: string, brows: string ): LookColours => ( { skin,
 /** The scene's islander: the pointed bamboo hat (斗笠). */
 export const HANMING = hanmingLook( hanmingColours( '#c99a78', '#3a2a20' ), 'Dou' );
 
-/** The game's islanders: the pointed hat and the flat crowned one (箬笠), skins apart. */
+/** The Hanming in the pointed hat and the flat crowned one (箬笠), skins apart. */
 export const HANMING_LOOKS: readonly Look[] = [
 	HANMING,
 	hanmingLook( hanmingColours( '#b9845f', '#2b1f18' ), 'Ruo' ),
@@ -68,21 +66,16 @@ export const HANMING_LOOKS: readonly Look[] = [
 	hanmingLook( hanmingColours( '#c48f6c', '#33261d' ), 'Ruo' ),
 ];
 
-/** What an islander has on over the bare body: the feather shorts, the bamboo hat. */
 export interface Wear { shorts?: boolean; hat?: boolean }
 
-// The islanders as they start: with nothing on. The Hanming's body with what its dress hid made:
-// hips of the kit's own manner where the kit's outfit has shorts (Hanming_Hips, a few rings of flat
-// faces from the torso's lower edge to each leg's upper edge) and feet without sandals. No part is
-// worked beyond the kit's flat faces. With no hat over the head, its hair shows, and tells the
-// islanders apart from the island camera: the hair of the kit's heads, each cut out as a part any
-// head wears (tied at the nape, spiky, short, parted, long, swept back, and the short hair with a
-// bun on the crown), and their beards (a goatee, a full beard, a moustache), which a grown man may
-// wear. A look is one of each for a man and one hair for a woman, on one of the skins; the old's
-// hair is grey (Villagers.ts). The feather shorts, fitted to the hips, and the hat are in the same
-// file for the game to dress an islander in. Every part holds the shape keys of sex and age, so
-// one file serves every body (FigureAge.ts).
-// (which hair, beard and skin a number stands for: LookFeatures.ts)
+// The islanders as they start: with nothing on. The Hanming's body with what its dress hid made: hips
+// of the kit's own manner where the kit's outfit has shorts (Hanming_Hips, a few rings of flat faces
+// from the torso's lower edge to each leg's upper edge) and feet without sandals. With no hat over the
+// head, its hair shows, and tells the islanders apart from the island camera: the hair of the kit's
+// heads, each cut out as a part any head wears, and their beards. The feather shorts, fitted to the
+// hips, and the hat are in the same file for the game to dress an islander in. Every part holds the
+// shape keys of sex and age, so one file serves every body (FigureAge.ts). Which hair, beard and skin a
+// number stands for: LookFeatures.ts.
 const SKINS = [
 	[ '#c99a78', '#3a2a20', '#1b1614' ],
 	[ '#b9845f', '#2b1f18', '#15110f' ],
@@ -119,7 +112,6 @@ export function bareLook( n: number, wear: Wear = {} ): Look {
 
 }
 
-/** The game's islanders. */
 export const BARE_LOOKS: readonly Look[] = Array.from( { length: LOOKS }, ( _, n ) => bareLook( n ) );
 
 /** What the scene's islander wears by the `dress` URL option, for comparison (`feather`: the

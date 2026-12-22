@@ -11,9 +11,8 @@ import * as THREE from 'three/webgpu';
 // bends it to, and the thigh and the shin turn the least that brings the shin's end onto the
 // ankle. A pose that was joined is left as it is. The feet keep the mixed place and turn.
 //
-// The thigh's length is the shin bone's offset; the shin's is read from the rest pose, where the
-// ankle lies on the shin's axis (`measure`, called whenever the bones are put at a rest pose: a
-// body of another age has other legs, FigureAge.ts).
+// The thigh's length is the shin bone's offset; the shin's is read from the rest pose, where the ankle
+// lies on the shin's axis.
 
 const AXIS = new THREE.Vector3( 0, 1, 0 );
 const _hip = new THREE.Vector3(), _knee = new THREE.Vector3(), _to = new THREE.Vector3(), _bend = new THREE.Vector3(), _was = new THREE.Vector3();
@@ -44,7 +43,8 @@ export class Legs {
 
 	}
 
-	/** Read the shins' lengths; the bones are at a rest pose. */
+	/** Read the shins' lengths, with the bones at a rest pose: called whenever they are put at one
+	 * (a body of another age has other legs, FigureAge.ts). */
 	measure(): void {
 
 		for ( const leg of this.legs ) {
@@ -56,7 +56,6 @@ export class Legs {
 
 	}
 
-	/** Join each leg to its foot, as posed. */
 	join(): void {
 
 		const body = this.body;

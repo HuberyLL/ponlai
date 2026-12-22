@@ -16,44 +16,28 @@ import type { TrampleWalker } from '../world/Trample.ts';
 
 // The islanders assembled from modular parts on one rig, one of them walking a loop in the meadow.
 //
-// Islanders assembled from modular low-poly parts (Ultimate Modular Characters by Quaternius,
-// CC0): every outfit shares one rig, so a head, body, legs and feet from different outfits fit
-// one skeleton. The parts are repainted in the island's palette as
-// vertex colours and merged into one skinned mesh. One walks a loop through the meadow; the walk
-// clip's rate follows its speed so feet do not slide.
-// Their clips are a file of their own on the same rig (`MOTIONS`), shared by every look, all cut
-// from people's captured motion (CMU's motion capture database, CREDITS.md) by the clips' build
-// (tools/characters/README.md), which chooses where each is cut by how near the poses on either
-// side are. The walk and the jog are one stride each, of a take at a usual walking pace and of a
-// slow jog, held on the spot, so they play at about their captured rate; the stand, the hands'
-// work, the sitting and the low work are stretches that loop. Sitting down, standing up, lying
-// down and getting up are one person's; the low work has a way down and a way up from its own
-// take. No clip is turned into the next: the game blends each change for as long as the two
-// poses need (the game's view/Blend.ts), so a clip only starts near where the one before ends,
-// and one that follows another in place (the sitting, where the way down sat) is moved there.
-// All are carried over to the kit's rig from each take's own T pose: the legs solved again so
-// that the feet tread where the source's do, the feet, the legs and the trunk kept on the
-// ground, the arms turned out of the body where our figure's build would put them in it, and
-// the fingers curled a little toward the palm (the retarget leaves them at the rig's rest, a
-// flat open hand). A figure keeps the clips named in `CLIPS`, and of them only the tracks that
-// move a bone (a rotation each, a place for the body and the feet).
-// Its place on the loop is a function of the scene clock; its clips cross-fade on the frame delta,
-// which a paused clock holds, so a scene jump restarts them (`reset`).
-// They wear nothing unless dressed (looks.ts `bareLook`). They cast into the shadow map of what moves, which
-// is multiplied into the sun's (render's lighting/MovingShadows.ts).
-// The walker parts the meadow (world/Trample.ts): its track there is its schedule at the
-// scene clock's earlier times (`track`), so the trail behind it is a function of the clock as well.
-// A figure's painted parts take the island's light (FigureSurfaces.ts `makeLitFigureMaterial`); its
-// textured parts (`surface`: the feathers, the woven hat) draw as meshes of their own on the same
-// skeleton, re-proportioned with it; the feathers stay out of the shadow map of what moves, and the
-// figure's height is its painted body's, hat left out.
-// A figure loaded with a body (a sex and an age: Ages.ts) wears its sex's parts and takes its
-// age's shape and proportions instead of a fixed build (FigureAge.ts): its height follows the
-// age, and its clips animate through `animate`, which lays the old's stoop on them. Every part's
-// shape keys come off its geometry as it loads, so no figure draws morph targets.
-// A part marked `grown` (a beard) is worn from GROWN years on, and the hair, brows and beard of the
-// old are painted grey as far as the body is old; both are of the load: the paint is baked into
-// the vertices once, so a figure that ages keeps them until it loads again.
+// The parts are low-poly (Ultimate Modular Characters by Quaternius, CC0): every outfit shares one rig,
+// so a head, body, legs and feet from different outfits fit one skeleton. They are repainted in the
+// island's palette as vertex colours and merged into one skinned mesh; the textured parts (`surface`)
+// draw as meshes of their own on the same skeleton, re-proportioned with it.
+//
+// The clips are a file of their own on the same rig (`MOTIONS`), shared by every look, all cut from
+// people's captured motion (CMU's motion capture database, CREDITS.md) by the clips' build
+// (tools/characters/README.md). The walk and the jog are one stride each, held on the spot, so they
+// play at about their captured rate; the stand, the hands' work, the sitting and the low work are
+// stretches that loop. No clip is turned into the next: the game blends each change for as long as the
+// two poses need (the game's view/Blend.ts).
+//
+// The scene's walker: its place on the loop is a function of the scene clock; its clips cross-fade on
+// the frame delta, which a paused clock holds, so a scene jump restarts them (`reset`). It parts the
+// meadow (world/Trample.ts): its track there is its schedule at the scene clock's earlier times
+// (`track`), so the trail behind it is a function of the clock as well.
+//
+// The figures cast into the shadow map of what moves, which is multiplied into the sun's (render's
+// lighting/MovingShadows.ts). A figure loaded with a body (a sex and an age: Ages.ts) takes its age's
+// shape and proportions instead of a fixed build (FigureAge.ts), and must animate through `animate`,
+// which lays the old's stoop on its clips. The paint is baked into the vertices once, so a beard
+// (`grown`) and grey hair are of the load: a figure that ages keeps them until it loads again.
 
 export type GroundFn = ( x: number, z: number ) => number;
 
@@ -73,12 +57,9 @@ export interface PartSpec {
 /** the height of a figure without a body, feet to crown (m) */
 export const FIGURE_HEIGHT = 1.68;
 const FADE = 0.35;
-/** the old's hair */
 const GREY = new THREE.Color( '#b4aea4' );
-/** the clips the islanders play, of the motions file: each body a figure puts on makes them
- * again (FigureAge.ts) */
+/** the clips the islanders play, of the motions file */
 export const CLIPS = [ 'Idle', 'Walk', 'Jog', 'Reach', 'KneelDown', 'Kneel', 'KneelUp', 'SitDown', 'Sit', 'StandUp', 'LieDown', 'GetUp' ] as const;
-/** One of the islanders' clips, by name. */
 export type Clip = typeof CLIPS[ number ];
 const MOTIONS = 'characters/motions/Motions.gltf';
 
@@ -94,12 +75,9 @@ export interface Villager {
 	readonly height: number;
 	/** its body's age (a figure loaded with a body), else null */
 	age: FigureAge | null;
-	/** its legs, joined to its feet once its clips are mixed (Legs.ts) */
+	/** its legs */
 	legs: Legs;
-	/** its arms, brought to what it holds after that (Arms.ts) */
 	arms: Arms;
-	/** what its load baked in for its body's age (`bakedFor`): a figure is reused for a body only
-	 * where this matches */
 	readonly baked: string;
 }
 
@@ -112,8 +90,8 @@ export function bakedFor( body?: Readonly<Body> ): string {
 
 }
 
-/** Animate a figure by `dt` seconds of its clips, its legs joined to its feet in the pose they
- * mix to (and its age's stoop on that). */
+/** Animate a figure by `dt` seconds of its clips. The order matters: its legs are joined to its feet
+ * in the pose the clips mix to, and its age's stoop is laid on that. */
 export function animate( figure: Villager, dt: number ): void {
 
 	figure.age?.unbend();
@@ -170,7 +148,6 @@ function paintPart( mesh: THREE.SkinnedMesh, paint: PartSpec[ 'paint' ], hands?:
 
 let motions: Promise<THREE.AnimationClip[]> | null = null;
 
-/** The islanders' clips (`CLIPS`), loaded once for every figure, each of which animates copies. */
 function loadMotions(): Promise<THREE.AnimationClip[]> {
 
 	motions ??= new GLTFLoader().loadAsync( assetUrl( MOTIONS ) ).then( ( file ) => CLIPS.flatMap( ( name ) => {
@@ -191,7 +168,7 @@ function loadMotions(): Promise<THREE.AnimationClip[]> {
 		return [ clip ];
 
 	} ) );
-	// (a load that failed is tried again by the next figure, not kept as every figure's failure)
+	// a load that failed is tried again by the next figure, not kept as every figure's failure
 	motions.catch( () => { motions = null; } );
 	return motions;
 
@@ -207,8 +184,7 @@ export async function loadVillager( base: string, parts: PartSpec[], proportions
 	const loader = new GLTFLoader();
 	const files = new Map<string, GLTF>();
 	const worn = parts.filter( ( p ) => ( ! p.sex || p.sex === ( body?.sex ?? 'male' ) ) && ( ! p.grown || ! body || body.age >= GROWN ) );
-	// the old's hair, brows and beard are grey, as far as the body is old (as loaded: hair is
-	// painted once, so it keeps its colour until the figure loads again)
+	// the old's hair, brows and beard are grey, as far as the body is old
 	const grey = body ? elderAt( body.age ) : 0;
 	for ( const name of new Set( [ base, ...worn.map( ( p ) => p.from ) ] ) ) files.set( name, await loader.loadAsync( name ) );
 	const rig = files.get( base )!;
@@ -344,7 +320,6 @@ export class Villagers implements TrampleWalker {
 	private readonly speed: number;
 	private walking = false;
 	private heading = NaN;
-	// the scene time of the last update
 	private time = 0;
 
 	constructor( walker: Villager, waypoints: [ number, number ][], ground: GroundFn, speed = 0.9 ) {
@@ -358,7 +333,6 @@ export class Villagers implements TrampleWalker {
 
 	}
 
-	/** The walking loop through `waypoints` and its length (its arc lengths measured). */
 	private static loop( waypoints: [ number, number ][] ): { path: THREE.CatmullRomCurve3; length: number } {
 
 		const path = new THREE.CatmullRomCurve3( waypoints.map( ( [ x, z ] ) => new THREE.Vector3( x, 0, z ) ), true, 'centripetal' );

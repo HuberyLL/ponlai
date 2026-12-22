@@ -8,20 +8,11 @@ type Reflected = { directDiffuse: V3 };
 
 // The surfaces of the feather-robed islanders: painted parts and lit feather cards.
 //
-// The surfaces of the feather-robed islanders (looks.ts HANMING), lit as the rest of the island
-// is (lighting/SurfaceLighting.ts):
-// - the body's painted parts (head, body, legs, sandals, the shell under the feathers):
-//   vertex colours as linear albedo, rough cloth, skin and leather a little smoother;
-// - the feathers: cards cut from a photograph of a white feather (the leaves' dithered coverage
-//   band, vegetation/Coverage.ts), lit through as
-//   thin vanes are: wrapped light on the shade side and a glow against the sun;
-// - the hats' woven bamboo: a wicker texture tinted to the straw of a bamboo hat, its ribs, rings
-//   and bound rim (geometry a little proud of the weave) darker through the vertex colours.
-// Each figure part casts into the shadow map of what moves but the feathers (their cards would cast
-// whole rectangles; the shell under them casts the figure's shape), and every part receives that
-// map, so a hat's brim shades the face and shoulders under it. Every part reads the ambient volume
-// at degree 2 under the receiver name `figures` (lighting/AmbientSample.ts), so
-// `flags=ambientVolumeOff:figures` sends them back to the environment's light.
+// They are lit as the rest of the island is (lighting/SurfaceLighting.ts). Each figure part casts into
+// the shadow map of what moves but the feathers (their cards would cast whole rectangles; the shell
+// under them casts the figure's shape), and every part receives that map, so a hat's brim shades the
+// face and shoulders under it. `flags=ambientVolumeOff:figures` sends every part back to the
+// environment's light.
 
 export const figureLook = {
 	// the feathers' white (a multiplier on the photograph, linear): a white feather's albedo, kept
@@ -33,7 +24,6 @@ export const figureLook = {
 	weaveTint: uniform( new THREE.Vector3( 1.75, 1.85, 1.2 ) ),
 };
 
-// how every part reads the ambient volume (lighting/AmbientSample.ts)
 const FIGURE_AMBIENT: AmbientReceiver = { bands: 2, kind: 'figures' };
 
 /** The painted body (vertex colours, `shade` kind per vertex) in the island's light. */
@@ -72,7 +62,8 @@ class FeatherLighting extends SurfaceLightingModel {
 
 }
 
-/** The feather cards: `map` is the atlas of feather photographs (alpha in its alpha channel). */
+/** The feather cards, with the leaves' dithered coverage band (vegetation/Coverage.ts): `map` is the
+ * atlas of feather photographs (alpha in its alpha channel). */
 export function makeFeatherMaterial( map: THREE.Texture ): THREE.MeshStandardNodeMaterial {
 
 	const alphaTest = 0.2;
@@ -91,8 +82,7 @@ export function makeFeatherMaterial( map: THREE.Texture ): THREE.MeshStandardNod
 
 }
 
-/** The hats' woven bamboo from the part's glTF material (its colour, normal and roughness maps),
- * its colour tinted to straw. */
+/** The hats' woven bamboo from the part's glTF material (its colour, normal and roughness maps). */
 export function makeWeaveMaterial( source: THREE.MeshStandardMaterial ): THREE.MeshStandardNodeMaterial {
 
 	const mat = new THREE.MeshStandardNodeMaterial( {
@@ -100,7 +90,7 @@ export function makeWeaveMaterial( source: THREE.MeshStandardMaterial ): THREE.M
 		roughness: 1, metalness: 0, side: THREE.DoubleSide,
 	} );
 	mat.name = 'weave';
-	// the vertex colours darken the ribs, rings and bound rim against the weave
+	// the vertex colours darken the ribs, rings and bound rim (geometry a little proud of the weave)
 	if ( source.map ) mat.colorNode = texture( source.map ).rgb.mul( figureLook.weaveTint ).mul( vertexColor().rgb );
 	( mat as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new SurfaceLightingModel( FIGURE_AMBIENT );
 	writeMeter( mat );
