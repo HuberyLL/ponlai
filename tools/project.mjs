@@ -55,7 +55,7 @@ export default Object.freeze( {
 		parity: 'parity',
 		// the capture browsers' profiles (tools/kit/capture-browser.mjs), in the main checkout
 		profiles: '.capture-profiles',
-		// the disk clean's state and log (tools/kit/storage.mjs), in the main checkout
+		// the disk clean's settings, state and log (tools/kit/storage.mjs), in the main checkout
 		storage: '.storage',
 	} ),
 
@@ -120,9 +120,9 @@ export default Object.freeze( {
 
 	// what the disk clean reads (tools/kit/storage.mjs)
 	storage: Object.freeze( {
-		// the folders under artifacts/ that hold the tasks' and the tools' output: their bulk files
-		// and reference stores age out
-		folders: Object.freeze( [ 'plans', 'archive', 'captures', 'perf', 'verification', 'crops', 'parity' ] ),
+		// the folders under artifacts/ that hold the tools' output: their bulk files and reference
+		// stores age out. A checkout adds its own in the clean's settings (storage.mjs's header).
+		folders: Object.freeze( [ 'captures', 'clips', 'perf', 'verification', 'crops', 'parity' ] ),
 		// what the project's tools leave in the system's temp folder: run folders, by the prefix of
 		// their names, removed a day after their last change, and browser profiles, kept but trimmed
 		// as the capture profiles are (both profile-frame's)
