@@ -4,8 +4,9 @@
 // a bench: one page with three or four views, whose pictures are the first "before". Each `look`
 // captures the views again and prints the path of one sheet, before beside after. It works out what
 // the change needs: numbers are set on the live page (packages/render/debug/Tune.ts), and changed
-// source files, or a number read only as the page loads, reload it. For a gate or a stored
-// reference use tools/kit/parity/capture-set.mjs; for one picture, tools/kit/capture.mjs.
+// source files, or a number read only as the page loads, reload it, except the files the open page
+// can take (the configuration's `rebuild`). For a gate or a stored reference use
+// tools/kit/parity/capture-set.mjs; for one picture, tools/kit/capture.mjs.
 //
 // Usage:
 //   node tools/kit/look.mjs start --views <a,b,c> [--view "name:query[::js]"]... [options]
@@ -47,9 +48,10 @@
 //
 // The pictures are paused frames (docs/reference/test-mode.md), captured as tools/kit/capture.mjs
 // captures them: the pixels capture-set.mjs draws for the same views and size, after a reload, a
-// jump and a number set or reset. They have no anti-aliasing, because a rest of `taa` takes several
-// times as long as the settled frame (three views: over twice the whole look's time), and a whole
-// view is averaged down on the sheet anyway. Crops show the raw pixels: judge fine edges and thin
+// jump and a number set or reset; after an edit the open page took, but for a few pixels of what was
+// edited. They have no anti-aliasing, because a rest of `taa` takes several times as long as the
+// settled frame (three views: over twice the whole look's time), and a whole view is averaged down
+// on the sheet anyway. Crops show the raw pixels: judge fine edges and thin
 // foliage with `--aa taa`, whose looks repeat only within the temporal tolerance. An ad-hoc
 // view's js runs again at each visit and should only place the camera: no jump undoes anything else.
 // `clip` shows motion: a sheet of frames of one view as the clock runs, stepped by
@@ -71,8 +73,8 @@
 // the page's loop is stopped, so it draws nothing. `stop` ends the page and its server.
 //
 // Cost: `start` a page load and the views; a look with numbers about two seconds a view; a look with
-// changed code a page load more, and the compile of a large shader the browser has not seen
-// (seconds); a clip a page load of its own.
+// changed code a page load more (unless the open page takes it), and the compile of a large shader
+// the browser has not seen (seconds); a clip a page load of its own.
 //
 // Exit codes: 0 done; 1 a look failed (the code does not compile, the page threw or logged an error,
 // a wait ran out); 2 bad usage, no bench open, or one open already; 3 the server serves old code.
@@ -333,8 +335,9 @@ async function bench( o ) {
 		waited = 0;
 		const started = Date.now(), done = { live: 0, loads: [], why: null, files: [] };
 		done.files = page.sources.changed();
-		let reload = ! page.loaded ? 'the page was not up' : done.files.length ? 'code changed' : null;
+		let reload = ! page.loaded ? 'the page was not up' : null;
 		if ( done.files.length ) await prove( done.files );
+		if ( ! reload && done.files.length && ! ( done.rebuilt = await page.rebuild( done.files ) ) ) reload = 'code changed';
 		const names = new Set( ( page.loaded ? await page.tunables() : [] ).map( ( t ) => t.name ) );
 		const check = () => {
 
@@ -523,7 +526,7 @@ async function bench( o ) {
 	/** Says what a capture did and how long it took. */
 	function report( did, sheetMs, head ) {
 
-		const how = did.why === 'first' ? 'the first load' : did.why ? `reloaded: ${ did.why === 'code changed' ? `${ did.files.length } file${ did.files.length > 1 ? 's' : '' } changed (${ did.files.slice( 0, 4 ).map( ( f ) => page.sources.name( f ) ).join( ', ' ) }${ did.files.length > 4 ? ', ...' : '' })` : did.why }` : 'no reload: numbers set live';
+		const how = did.why === 'first' ? 'the first load' : did.why ? `reloaded: ${ did.why === 'code changed' ? `${ did.files.length } file${ did.files.length > 1 ? 's' : '' } changed (${ did.files.slice( 0, 4 ).map( ( f ) => page.sources.name( f ) ).join( ', ' ) }${ did.files.length > 4 ? ', ...' : '' })` : did.why }` : did.rebuilt ? `no reload: ${ did.files.map( ( f ) => page.sources.name( f ) ).join( ', ' ) } taken by the open page` : 'no reload: numbers set live';
 		const loads = did.loads.reduce( ( s, l ) => s + l.ms, 0 ), world = did.loads.reduce( ( s, l ) => s + l.worldMs, 0 );
 		say( `${ head }: ${ how }; ${ seconds( did.ms + sheetMs ) } (${ did.loads.length ? `load ${ seconds( loads ) }, of it to the world ${ seconds( world ) }; ` : '' }pictures ${ seconds( did.readyMs ) }; sheet ${ seconds( sheetMs ) })${ did.waitedMs > 500 ? `, and ${ seconds( did.waitedMs ) } waiting for the GPU lock` : '' }` );
 		if ( did.loads.some( ( l ) => l.generated ) ) say( 'the world was generated again: the change reached its generator, or no cache held it' );

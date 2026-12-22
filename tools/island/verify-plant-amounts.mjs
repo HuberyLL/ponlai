@@ -110,7 +110,7 @@ if ( subjects.includes( 'pines' ) ) {
 if ( subjects.includes( 'palm' ) ) {
 
 	// seen low from the sea, the beach's palms
-	const palm = [ ...plants.palms ].sort( ( a, b ) => b.height - a.height )[ 0 ];
+	const palm = [ ...plants.things.palm ].sort( ( a, b ) => b.height - a.height )[ 0 ];
 	left[ idOf( 'palm', palm ) ] = 0;
 	frame( 'palm', palm, palm.height, beyond( palm, centre ), 0.12 );
 

@@ -8,6 +8,7 @@
 // demand, is a lazy entry point (tools/repo/layers.json).
 export { awaitWorld, bakeIslandGround, createBirdSplash, createIslandCamera, createIslandFrame, createIslandShadows, createLand, createTrample, createVegetation, createWorld, createWorldViews, holdOpaque, registerIslandHistories, surfCoast } from './IslandStages.ts';
 export type { IslandFraming, IslandParts } from './IslandStages.ts';
+export type { DrawnThing } from './things/Drawn.ts';
 export { isCameraInputTarget } from './camera/FreeCameraControls.ts';
 export { CAMERA_KEYS, CLICK_SLOP, IslandCameraControls, type CameraAction } from './camera/IslandCameraControls.ts';
 export { ISLAND_NEAREST, farthestDistance, frameIsland, startDistance } from './camera/IslandFraming.ts';

@@ -58,6 +58,7 @@ import '../kit/help.mjs';
 import '../kit/qos.mjs';
 import { assert, assertions } from '../kit/assert-count.mjs';
 import { verifyCache } from './verify-cache.mjs';
+import { standing } from '../../packages/island/things/Placed.ts';
 import { buildLand } from '../../packages/island/world/chunkWorker.ts';
 import { worldLand } from '../../packages/island/world/WorldLand.ts';
 import { placeOnLand } from '../../packages/island/world/LandPlacement.ts';
@@ -85,7 +86,6 @@ cache.check();
 // ------------------------------------------------------------------ the assertions
 // Each returns what is wrong (an empty list when nothing is), so a planted fault can be seen to fail.
 
-const TREES = { pine: 'pines', palm: 'palms' };
 // the game's grid's cell (m: the game's sim/grid.ts)
 const GRID_CELL = 0.5;
 
@@ -163,7 +163,7 @@ function plants( roster, placed ) {
 		else if ( r.kind !== 'stone' ) list( key( r.kind, r ) );
 
 	}
-	const sites = [ ...placed.culms.map( ( p ) => key( 'bamboo', p ) ), ...Object.entries( TREES ).flatMap( ( [ kind, l ] ) => placed.plants[ l ].map( ( p ) => key( kind, p ) ) ), ...placed.plants.understory.shrub.map( ( p ) => key( 'shrub', p ) ) ];
+	const sites = [ ...placed.culms.map( ( p ) => key( 'bamboo', p ) ), ...placed.plants.pines.map( ( p ) => key( 'pine', p ) ), ...standing( placed.plants.things ).filter( ( [ thing ] ) => thing.resource ).map( ( [ thing, p ] ) => key( thing.name, p ) ), ...placed.plants.understory.shrub.map( ( p ) => key( 'shrub', p ) ) ];
 	for ( const s of sites ) {
 
 		if ( ! listed.get( s ) ) wrong.push( `the placement's ${ s } is not in the roster` );

@@ -218,7 +218,7 @@ const layCulms = ( b: PropBuilder, n: number, hash: ( k: number ) => number, o: 
 
 // the coconut
 
-// the ends of coconutColour (island/world/PalmMaterials.ts)
+// the ends of coconutColour (island/things/palm/Materials.ts)
 const HUSK_GREEN: RGB = [ 0.141, 0.181, 0.023 ], HUSK_BROWN: RGB = [ 0.107, 0.053, 0.016 ];
 // in its husk (m), a little three-sided
 const NUT = new THREE.IcosahedronGeometry( 0.5, 0 );

@@ -1,0 +1,17 @@
+[
+	{
+		"name": "palm-beach",
+		"q": "weather=fair&hour=9&dist=70&az=135",
+		"eval": "const p = s.placement().palms, t = s.controls.target, d = s.camera.position.clone().sub( t ); t.x = p.reduce( ( m, q ) => m + q.x, 0 ) / p.length; t.z = p.reduce( ( m, q ) => m + q.z, 0 ) / p.length; s.camera.position.copy( t ).add( d ); s.controls.update();"
+	},
+	{
+		"name": "palm-crown",
+		"q": "weather=clear&hour=10&dist=24&az=200",
+		"eval": "const p = s.placement().palms.reduce( ( m, q ) => q.height > m.height ? q : m ), t = s.controls.target, d = s.camera.position.clone().sub( t ); t.set( p.x, p.y + p.height, p.z ); s.camera.position.copy( t ).add( d ); s.controls.update();"
+	},
+	{
+		"name": "palm-dusk",
+		"q": "weather=clear&preset=golden-hour&dist=45&az=135",
+		"eval": "const p = s.placement().palms.reduce( ( m, q ) => q.height > m.height ? q : m ), t = s.controls.target, d = s.camera.position.clone().sub( t ); t.x = p.x; t.z = p.z; s.camera.position.copy( t ).add( d ); s.controls.update();"
+	}
+]

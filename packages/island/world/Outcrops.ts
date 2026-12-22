@@ -1,6 +1,7 @@
 import { hash3i, mulberry32, noise3, type Bounds } from '../../render/data.ts';
 import { groveAt, middleOf, outsideGroves } from './BambooGroves.ts';
 import { JOINTS } from './Cliff.ts';
+import { standing } from '../things/Placed.ts';
 import { PLANTS, type IslandPlants } from './IslandPlants.ts';
 import type { LandLattice } from './LandLattice.ts';
 import { BED } from './PlantSites.ts';
@@ -132,7 +133,7 @@ export function placeOutcrops( ground: OutcropGround ): Outcrop[] {
 	const hold = ( sites: readonly { x: number; z: number }[], room: number ) => { for ( const p of sites ) rooms.push( { x: p.x, z: p.z, room } ); };
 	hold( P.trees, PLANTS.room.broadleaf );
 	hold( P.pines, PLANTS.room.pine );
-	hold( P.palms, PLANTS.room.palm );
+	for ( const [ thing, site ] of standing( P.things ) ) hold( [ site ], thing.room );
 	hold( P.bananas, PLANTS.room.banana );
 	for ( const k of BED.understory.kinds ) hold( P.understory[ k.kind ], PLANTS.room[ k.kind ] );
 	hold( P.ferns, PLANTS.room.fern );

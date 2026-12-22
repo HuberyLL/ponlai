@@ -96,7 +96,7 @@ import { SEA_LEVEL } from '../../packages/island/world/ChunkDerived.ts';
 import { LandLattice } from '../../packages/island/world/LandLattice.ts';
 import { beachShare } from '../../packages/island/world/Terrain.ts';
 import { simplifierReady } from '../../packages/island/world/IslandSimplify.ts';
-import { PLANTS } from '../../packages/island/world/IslandPlants.ts';
+import { PALMS } from '../../packages/island/things/palm/Place.ts';
 import { refuseShaders, verifyCache } from './verify-cache.mjs';
 
 const SIZES = [ 'small', 'medium', 'large' ];
@@ -186,7 +186,7 @@ if ( ! isMainThread ) {
 			// plants: IslandStages.ts)
 			if ( job.birds || job.crabs ) life.setGroveLand( world.grids.terrain );
 			const plants = job.birds || job.crabs ? life.plantIsland( world ) : null;
-			const stands = job.birds ? life.plantStands( life.plantSites( world ).culms, plants.pines, plants.palms ) : null;
+			const stands = job.birds ? life.plantStands( life.plantSites( world ).culms, plants.pines, plants.things ) : null;
 			const flight = job.birds ? birdRuns( () => {
 
 				const b = new life.BirdsMotion( surfaceHeights( world ), habitat, ( x, z ) => beachShare( world.grids.terrain, x, z ) );
@@ -1421,7 +1421,7 @@ function crabRuns( make, span, levels, reef ) {
 		reef,
 		bankDens: a.dens.filter( ( d ) => d.under === 'bank' ).length,
 		trunks: a.land.trunks.length,
-		palms: a.land.palms.filter( ( p ) => a.land.beachAt( p.x, p.z ) >= PLANTS.palms.beach ).length, // on a beach, not a coast's top
+		palms: a.land.trunks.filter( ( p ) => p.beach && a.land.beachAt( p.x, p.z ) >= PALMS.beach ).length, // on a beach, not a coast's top
 		span,
 		samples, waded, lowest,
 		hitches: stutter.hitches,

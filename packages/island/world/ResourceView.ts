@@ -29,7 +29,8 @@ import type { OutcropMeshes } from './OutcropMesh.ts';
 // into nothing (no ground shade under it, out of the rain's collision bake). An outcrop at `left`
 // units has lost its first `stonesGone` stones (Resources.ts on the order).
 //
-// The plants (`plantView`): the pines, the palms, the shrubs and the bamboo's culms, each kind's
+// The plants (`plantView`): the pines, the things people may take (things/Placed.ts `resource`), the
+// shrubs and the bamboo's culms, each kind's
 // instances (render's vegetation/PlantInstances.ts) sized in place (`resize`: 0 hides a plant), so
 // their draws, the culls and the levels, the sun's map and the highlight's copies
 // (ResourceHighlight.ts) follow. A plant finds its resource by its foot (Resources.ts): a tree or a
@@ -184,7 +185,7 @@ export function outcropView( outcrops: readonly Outcrop[], meshes: OutcropMeshes
 }
 
 /** A kind of plant the rules count: the roster's kind and its instances. */
-export interface PlantResources { kind: 'bamboo' | 'pine' | 'palm' | 'shrub'; plants: PlantInstances }
+export interface PlantResources { kind: string; plants: PlantInstances }
 
 /** The plants of `kinds` shown at the amounts (see the header). */
 export function plantView( kinds: readonly PlantResources[] ): ResourcePart {

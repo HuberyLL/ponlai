@@ -23,7 +23,7 @@ export type { LandLattice } from './world/LandLattice.ts';
 export { resourceParts } from './world/ResourceParts.ts';
 export { resourcePatches } from './world/ResourcePatches.ts';
 export type { Resource } from './world/Resources.ts';
-export { gameStart, islandRecord, readIsland, recordWalk } from './world/IslandRecord.ts';
+export { gameStart, islandRecord, readIsland, recordWalk, recordedPlacement } from './world/IslandRecord.ts';
 export type { IslandRecord } from './world/IslandRecord.ts';
 export { ISLAND_PEAK, buildFootprint, landHeight, walkableAt } from './world/WorldShapes.ts';
 export type { Footprint, HeightFn, WorldGrids } from './world/WorldShapes.ts';

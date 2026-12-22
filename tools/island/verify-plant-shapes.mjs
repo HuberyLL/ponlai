@@ -1,7 +1,7 @@
 // Checks that the island's plants built from tidewater's code have tidewater's shapes, value for value.
 //
 // The broadleaf tree (packages/island/world/Broadleaf.ts), the fern (Fern.ts), the banana
-// (Banana.ts), the palm (Palm.ts), the broad-leaved herbs (Herbs.ts) and the shrub (Shrub.ts) are tidewater's adapted: their form must stay tidewater's while the kind adds its own
+// (Banana.ts), the palm (things/palm/Draw.ts), the broad-leaved herbs (Herbs.ts) and the shrub (Shrub.ts) are tidewater's adapted: their form must stay tidewater's while the kind adds its own
 // attributes beside it. This tool builds both sides in Node.js from the same seeds and compares
 // them. Run it after a change to packages/render/vegetation/CanopyMesh.ts, Frond.ts or to a plant
 // adapted from tidewater; it needs a clone of tidewater (https://github.com/dgreenheck/tidewater),
@@ -119,8 +119,7 @@ try {
 	const { lobeVariant } = await server.ssrLoadModule( '/packages/render/vegetation/CanopyMesh.ts' );
 	const { fernRecord, FERN } = await server.ssrLoadModule( '/packages/island/world/Fern.ts' );
 	const { bananaRecord, BANANA } = await server.ssrLoadModule( '/packages/island/world/Banana.ts' );
-	const { palmRecord } = await server.ssrLoadModule( '/packages/island/world/Palm.ts' );
-	const { PALM } = await server.ssrLoadModule( '/packages/island/world/PalmForm.ts' );
+	const { palmRecord, PALM } = await server.ssrLoadModule( '/packages/island/things/palm/Draw.ts' );
 	const { herbRecord, HERBS } = await server.ssrLoadModule( '/packages/island/world/Herbs.ts' );
 	const shrub = await server.ssrLoadModule( '/packages/island/world/Shrub.ts' );
 	const tidewater = await import( pathToFileURL( geometryFile ).href );

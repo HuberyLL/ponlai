@@ -12,8 +12,8 @@ import { FRIGATE_TOP, startFrigate, stepFrigate } from './Frigates.ts';
 import { findBeaches, layFlocks, startFlock, startSanderling, stepFlock, stepSanderling, type Flock } from './Sanderlings.ts';
 import type { SeaHabitat } from '../SeaHabitat.ts';
 import { pineCrown } from '../../world/PineForm.ts';
-import { palmCrown } from '../../world/PalmForm.ts';
-import type { BroadleafSite, PalmSite } from '../../world/PlantSites.ts';
+import type { BroadleafSite } from '../../world/PlantSites.ts';
+import { standing, type ThingSites } from '../../things/Placed.ts';
 
 // How the seabirds live and fly: their roster on the land and their stepped simulation, undrawn.
 //
@@ -103,13 +103,14 @@ export const SPLASHES = 16;
 interface Member { flight: BirdFlight; kind: BirdKind; slot: number; of: number; flock?: number }
 
 /** What stands over the land for the birds (`standOver`): the bamboo's culms as they are, each pine
- * and each palm by its crown (world/PineForm.ts `pineCrown`, world/PalmForm.ts `palmCrown`). */
-export function plantStands( culms: readonly Stand[], pines: readonly BroadleafSite[], palms: readonly PalmSite[] ): Stand[] {
+ * by its crown (world/PineForm.ts `pineCrown`) and each of `things` that has one by its own
+ * (things/Placed.ts `crown`). */
+export function plantStands( culms: readonly Stand[], pines: readonly BroadleafSite[], things: ThingSites ): Stand[] {
 
 	return [
 		...culms,
 		...pines.map( ( p ) => ( { x: p.x, y: p.y, z: p.z, ...pineCrown( p ) } ) ),
-		...palms.map( ( p ) => ( { y: p.y, ...palmCrown( p ) } ) ),
+		...standing( things ).flatMap( ( [ thing, p ] ) => thing.crown ? [ { y: p.y, ...thing.crown( p ) } ] : [] ),
 	];
 
 }

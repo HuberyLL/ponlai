@@ -11,6 +11,10 @@ folder alone; the root `AGENTS.md` holds the rules every change follows.
   `verify-world-chunks` (determinism, seams and locality), which `npm run check -- --slow` runs.
   After a change to the world's generator, run `node tools/island/verify-world-chunks.mjs` before
   taking captures.
+- What stands on the island is a thing: a folder in `packages/island/things/` and its line in the
+  two ordered lists there, `Placed.ts` (who takes the ground first) and `Drawn.ts`. Outside its
+  folder a thing is not named: whoever needs something of it asks all of them through `Placed.ts`
+  (the kinds still in `packages/island/world/` move there one at a time).
 - The sea floor's large shapes are heights of the terrain (`packages/island/world/Terrain.ts`): the
   platform of reef rock round the island with the sand in its lows
   (`packages/island/world/Reef.ts`), the fall from its edge and a ring island's lagoon. The reef is

@@ -12,7 +12,7 @@ import { hash12 } from '../../render/index.ts';
 // The shader helpers shared by the plants adapted from tidewater.
 //
 // tidewater's value noise, its colours (written as sRGB, used as linear values) and a leaf's
-// underside, for BananaMaterials.ts and PalmMaterials.ts.
+// underside, for BananaMaterials.ts and the palm (things/palm/Materials.ts).
 
 type V2 = THREE.Node<'vec2'>;
 type V3 = THREE.Node<'vec3'>;

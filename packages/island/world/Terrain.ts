@@ -159,7 +159,7 @@ export const wallShare = ( cliff: number ): number => smoothstep( 0.4, 0.6, clif
 // (Playability.ts), so no check turns it away: of the islands that are no ring, 15% are sand all
 // round. A ring's outer coast is always sand all round. Every other island has its beach in a
 // stretch: every island has a beach on the open sea, where the first islanders wake (`beachStart`)
-// and the palms stand (IslandPlants.ts).
+// and the palms stand (things/palm/Place.ts).
 const BEACH = { fraction: [ 0.33, 0.52 ], around: 0.15 } as const;
 // A lagoon's floor (m): the depth its sand levels off at in the middle, drawn per world, and the
 // rasters' blur (nodes) that takes the lagoon's share from its edge into the shallows.
@@ -453,7 +453,7 @@ export function landMiddle( g: TerrainGrids ): { x: number; z: number } {
 
 // Where a new game's islanders wake (`beachStart`): the spacing of the places looked at (m); how
 // far round a place its sand reaches (m: room for three people a few steps apart); the sand's least
-// height there (m: over the swash, as the palms', IslandPlants.ts PLANTS.palms `above`); how near a
+// height there (m: over the swash, as the palms', things/palm/Place.ts PALMS `above`); how near a
 // palm the place lies (m), and how far from its foot at least (m); and how far past the waterline
 // the place's water is read (m): the open sea's or a lagoon's.
 export const WAKE = { cell: 1, room: 2, above: 0.45, palm: 8, foot: 2.5, off: 3 } as const;

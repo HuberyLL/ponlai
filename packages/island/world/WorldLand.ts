@@ -1,7 +1,8 @@
 import type { LandLattice } from './LandLattice.ts';
 import { buildFarGrid } from './Bathymetry.ts';
+import { PLACED, standing } from '../things/Placed.ts';
 import { PLANTS, type IslandPlants } from './IslandPlants.ts';
-import { recordLand, type IslandRecord } from './IslandRecord.ts';
+import { recordLand, recordedThings, type IslandRecord } from './IslandRecord.ts';
 import { seatStone } from './Outcrops.ts';
 import { generateIsland } from './Playability.ts';
 import { buildTerrain, landDistance, terrainAt, terrainSample, terrainShapeOf, type TerrainGrids } from './Terrain.ts';
@@ -91,12 +92,12 @@ function placedLand( land: LandLattice, terrain: TerrainGrids, dist: ( x: number
 function keepRecorded( placed: LandPlacement, record: IslandRecord, options: PlantOptions, height: HeightFn ): LandPlacement {
 
 	if ( options.plants === false ) return placed;
-	const { culms, pines, palms, shrubs, resources } = record;
+	const { culms, pines, shrubs, resources } = record, recorded = recordedThings( record );
 	const outcrops = record.outcrops.map( ( o ) => ( { ...o, stones: o.stones.map( ( s ) => ( { ...s, rock: seatStone( height, s ) } ) ) } ) );
 	// what the record's resources hold: a disc each
 	const held = [
 		...pines.map( ( p ) => ( { x: p.x, z: p.z, room: PLANTS.room.pine } ) ),
-		...palms.map( ( p ) => ( { x: p.x, z: p.z, room: PLANTS.room.palm } ) ),
+		...standing( recorded ).map( ( [ thing, p ] ) => ( { x: p.x, z: p.z, room: thing.room } ) ),
 		...shrubs.map( ( p ) => ( { x: p.x, z: p.z, room: PLANTS.room.shrub } ) ),
 		...outcrops.flatMap( ( o ) => o.stones.map( ( s ) => ( { x: s.x, z: s.z, room: s.room } ) ) ),
 	];
@@ -112,7 +113,8 @@ function keepRecorded( placed: LandPlacement, record: IslandRecord, options: Pla
 		culms,
 		plants: {
 			trees: plants.trees.filter( clear( PLANTS.room.broadleaf ) ), pines, understory,
-			ferns: plants.ferns.filter( clear( PLANTS.room.fern ) ), bananas: plants.bananas.filter( clear( PLANTS.room.banana ) ), palms,
+			ferns: plants.ferns.filter( clear( PLANTS.room.fern ) ), bananas: plants.bananas.filter( clear( PLANTS.room.banana ) ),
+			things: Object.fromEntries( PLACED.map( ( { name, room } ) => [ name, recorded[ name ] ?? plants.things[ name ]?.filter( clear( room ) ) ] ) ),
 		},
 		outcrops, resources,
 	};
