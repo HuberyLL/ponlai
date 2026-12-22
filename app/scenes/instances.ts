@@ -132,7 +132,7 @@ export const instances: TestScene = {
 			casters: null,
 			plants: [ {
 				name: 'instanced', root: kind.roots[ 0 ],
-				prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true,
+				prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true,
 				cost: 'none', testMode: 'stateless',
 			} ],
 			handles: {

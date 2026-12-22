@@ -34,7 +34,7 @@ https://github.com/user-attachments/assets/3d383d7f-1f63-4c0b-93e5-de34c9e9061d
 - **Ocean**: FFT waves, shoreline waves, foam, refraction, a planar reflection of the sky and the island
 - **Sky**: physically based atmosphere, volumetric clouds and cloud shadows, day-night cycle, a
   night sky with a real star catalogue and the moon
-- **Lighting**: soft sun shadows, ambient light probes, ground bounce light, clustered local
+- **Lighting**: soft sun shadows, ambient light probes with bounced light, clustered local
   lights, GTAO, god rays
 - **Fog**: volumetric distance and height fog
 - **Vegetation**: instanced plants with LOD, animated by the wind

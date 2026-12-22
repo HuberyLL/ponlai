@@ -3,7 +3,7 @@
 // It answers "does `__PONLAI__.resources.show( left, size )` (packages/island/world/ResourceView.ts)
 // draw what a fresh load given the same amounts draws (the `amounts` URL option), byte for byte":
 // the plants hidden and resized in place (render's vegetation/PlantInstances.ts `resize`), their
-// shadows in the sun's map, the sea's mirror, the culls and the levels. Run it after a change to
+// shadows in the sun's map, the culls and the levels. Run it after a change to
 // either file, or to what draws the pines, the palms, the shrubs or the bamboo.
 //
 // Usage:
@@ -18,7 +18,7 @@
 //                    judge at)
 //   --subjects a,b   the views (every one): `pines` (the world's largest pine felled, the pine
 //                    nearest it at half its size, the shrub nearest it felled; from inland), `palm`
-//                    (the tallest palm felled; low from the sea, with the water's mirror), `bamboo`
+//                    (the tallest palm felled; low from the sea), `bamboo`
 //                    (the clump of four culms or more farthest out in its grove cut to half of
 //                    them; from outside the grove)
 //
@@ -109,7 +109,7 @@ if ( subjects.includes( 'pines' ) ) {
 }
 if ( subjects.includes( 'palm' ) ) {
 
-	// seen low from the sea, the beach's palms and their mirror in the water
+	// seen low from the sea, the beach's palms
 	const palm = [ ...plants.palms ].sort( ( a, b ) => b.height - a.height )[ 0 ];
 	left[ idOf( 'palm', palm ) ] = 0;
 	frame( 'palm', palm, palm.height, beyond( palm, centre ), 0.12 );

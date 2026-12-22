@@ -52,9 +52,9 @@ Install lychee as its page says for your system.
    npm run check
    ```
 
-   The pull request's CI also runs the docs lint (`npm run lint:docs`, which needs
-   [lychee](https://lychee.cli.rs/)) and the production build (`npm run build`). A change to the
-   world generator also passes `npm run check -- --full`, which adds the world generator's checks.
+   The pull request's CI runs `npm run check -- --full`, which adds the docs lint
+   (`npm run lint:docs`, which needs [lychee](https://lychee.cli.rs/)) and the production build. The
+   checks that take minutes (`npm run check -- --slow`) run on GitHub after the merge.
 5. If your change affects rendering, run the checks for it by hand on a machine with WebGPU
    ([AGENTS.md](../AGENTS.md#checks-run-by-hand)), and compare captures from before and after
    your change ([Verifying rendering changes](../skills/verifying-rendering-changes/SKILL.md)). If

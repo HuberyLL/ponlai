@@ -1,9 +1,11 @@
 # Test mode
 
-The test mode is a way of loading a page so that its frames are reproducible. The same query gives
-the same bytes on every load and after every scene jump. The
-byte-for-byte checks of the capture, parity and verify tools rely on the test mode. The rule behind
-it is `ARCHITECTURE.md`, rule 4 ([its full text](architecture-rules.md#rule-4-determinism-and-path-independence)).
+The test mode is a way of loading a page so that its frames are reproducible: the same query draws
+the same picture on every load and after every scene jump, normally to the byte. The capture, parity
+and verify tools rely on it, and judge a change by visible differences ([How two sets are
+compared](../../tools/kit/parity/README.md#how-two-sets-are-compared)). The rule behind it is
+`ARCHITECTURE.md`, rule 4 ([its full
+text](architecture-rules.md#rule-4-determinism-and-path-independence)).
 
 ## What the test mode is
 
@@ -25,7 +27,7 @@ not settle on its own on a still scene reads the switch, and the switch freezes 
 
 | Effect | How the test mode handles it |
 | --- | --- |
-| The temporal resolve (`aa=taa`, `fsr3`, `gt`) | Frozen by its rest image (`TemporalRest.ts`) and compared within the temporal tolerance (`tools/kit/tolerance.py`). |
+| The temporal resolve (`aa=taa`, `gt`) | Frozen by its rest image (`TemporalRest.ts`) and compared within the temporal tolerance (`tools/kit/tolerance.py`). |
 | The clouds' view, the sky's bakes, the refracted sun's map | They settle on their own on a still scene; `settled` waits for them. |
 | The haze's shadow (`packages/render/weather/VolumetricHaze.ts`) | On a still scene, it averages a fixed sequence of jitters, starting from nothing, and then holds the result; `settled` waits for it. |
 | The sea's mirror (`packages/render/ocean/SeaMirror.ts`) | Stateless: drawn whole each frame from the scene camera, with no history, so it needs no switch. |
@@ -52,8 +54,7 @@ of for a fixed time or frame count (`packages/render/post/Settled.ts`).
   transition may be in progress, nothing may be pending (a periodic bake that is due, the refracted
   sun's map lagging behind its light, a queued redraw of the sun's shadow, an asynchronous pipeline
   compile), and the loading screen must have faded out.
-- Under `taa`, `gt` and `fsr3`, the temporal rest must also have converged on quiet frames
-  only.
+- Under `taa` and `gt`, the temporal rest must also have converged on quiet frames only.
 - Any change of the key turns it false: a camera move, a resize, a seek, `establishScene`, or any
   scene event, which increments the epoch under `aa=off` too.
 

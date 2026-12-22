@@ -31,7 +31,7 @@ import type { OutcropMeshes } from './OutcropMesh.ts';
 //
 // The plants (`plantView`): the pines, the palms, the shrubs and the bamboo's culms, each kind's
 // instances (render's vegetation/PlantInstances.ts) sized in place (`resize`: 0 hides a plant), so
-// their draws, the sea's mirror, the culls and the levels, the sun's map and the highlight's copies
+// their draws, the culls and the levels, the sun's map and the highlight's copies
 // (ResourceHighlight.ts) follow. A plant finds its resource by its foot (Resources.ts): a tree or a
 // shrub stands at `size` while its `left` is above 0 and is hidden at 0; a clump at `left` culms
 // keeps its first `left` in the roster's order (its culms' cells row by row) and hides the rest, so

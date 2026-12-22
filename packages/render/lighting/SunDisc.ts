@@ -5,7 +5,7 @@ import { SUN_DISPLAY_RADIUS, SUN_DISPLAY_SOLID_ANGLE, SUN_GLINT_RADIUS, projecte
 //
 // The sun's disk as the app draws it, sized by one tunable (debug/Tune.ts
 // `lighting.sun.discScale`, read as the app loads): the sky's disk (Radiometry.ts
-// SUN_DISPLAY_RADIUS, sky/Sky.ts, post/LightShafts.ts) and the disk the glints take their
+// SUN_DISPLAY_RADIUS, sky/Sky.ts, post/Flare.ts) and the disk the glints take their
 // representative point on (SUN_GLINT_RADIUS, lighting/SurfaceBRDF.ts `keyGlint`) scale together, so
 // the highlight on wet stone and the disk in the sky stay one size relative to each other. The
 // displayed disk's radiance is a share of the radiance that would give it the key's irradiance

@@ -17,7 +17,6 @@ export { CLIPS, FIGURE_HEIGHT, Villagers, animate, bakedFor, loadVillager } from
 export type { Clip, Villager } from './characters/Villagers.ts';
 export { bareLook } from './characters/looks.ts';
 export type { LookColours } from './characters/looks.ts';
-export { islandBounceGround } from './materials/BounceGround.ts';
 export { MEADOW_EXTENT, groundGains, setGroundGain } from './materials/Meadow.ts';
 export { setSoilStrength, soilUniforms } from './materials/Soil.ts';
 export { FallingLeaves, leavesPass } from './world/FallingLeaves.ts';

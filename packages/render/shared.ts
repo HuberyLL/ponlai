@@ -46,8 +46,8 @@ export const createShared = ( look: SharedTables ) => ( {
 	waterLevel: uniform( 0 ),
 	// The sea's inherent optical properties, per channel (1 / m), from ocean/SeaOptics.ts (its
 	// sources there): the absorption `sigA` and the backscattering coefficient `bb`. The same
-	// coefficients serve the light under the water (Underwater.ts), the water body (ocean/Water.ts),
-	// the floor's bounce (GroundBounce.ts) and the ambient probes (world/AmbientProbes.ts).
+	// coefficients serve the light under the water (Underwater.ts), the water body (ocean/Water.ts)
+	// and the ambient probes (world/AmbientProbes.ts).
 	sigA: uniform( new THREE.Vector3( ...ABSORPTION ) ),
 	bb: uniform( new THREE.Vector3( ...BACKSCATTER ) ),
 	// the rms angle of the particles' forward scattering along one axis (lighting/SwimmerShadows.ts)

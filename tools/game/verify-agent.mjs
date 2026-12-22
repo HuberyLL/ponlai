@@ -12,10 +12,11 @@
 // tools/game/verify-gathering.mjs, verify-felling.mjs and verify-supply.mjs.
 //
 // Usage:
-//   node tools/game/verify-agent.mjs [--only part]
+//   node tools/game/verify-agent.mjs [--only part] [--faults]
 //
 // Options:
-//   --only PART   only the part named (a name below) and its planted faults
+//   --only PART   only the part named (a name below)
+//   --faults      its planted faults too: they prove the check, slowly (planted-faults.mjs)
 //
 // The parts, each a set of promises:
 // - options: what can be done comes from what the islander perceives and where it stands: a store

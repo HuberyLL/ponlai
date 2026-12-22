@@ -45,16 +45,6 @@ export interface VegetationKind extends Declarations {
 	sunCaster: boolean;
 	/** baked into the rain's collision map */
 	rainBake: boolean;
-	/** drawn in the sea's mirror (ocean/SeaMirror.ts): false for what its reflection never shows
-	 * (the grass, under the shore's rocks and too fine at the mirror's resolution); the tiers whose
-	 * mirror draws no plants (`water.mirrorContent`, Quality.ts) leave every kind out */
-	mirrored: boolean;
-	/** drawn in the sea's mirror behind a depth prepass of the mirror's own (ocean/SeaMirror.ts): for
-	 * crowns whose leaf cards lie deep over each other in the reflection, where the alpha-tested
-	 * cards would be shaded layer after layer; each such draw costs the main thread a second draw,
-	 * so a kind whose cards hardly overlap there leaves it out. A mirrored kind with the vegetation
-	 * shadow filter (its tagged materials are the ones the mirror clones) */
-	mirrorPrepass?: boolean;
 }
 
 /** A kind as the registry holds it: its root made, its own or the default. */
@@ -83,7 +73,6 @@ export class Vegetation {
 		}
 		const kind: RegisteredKind = { ...definition, root };
 		const tagged = kind.shadowFilter === 'vegetation';
-		if ( kind.mirrorPrepass && ! ( kind.mirrored && tagged ) ) throw new Error( `Vegetation: '${ kind.name }' takes the mirror's prepass but is ${ kind.mirrored ? 'not tagged as vegetation' : 'not mirrored' }` );
 		kind.root.traverse( ( object ) => {
 
 			const mesh = object as THREE.Mesh;

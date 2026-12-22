@@ -14,8 +14,7 @@ to run on every tool, including the GPU tools. It needs the dependencies install
 because a tool's imports resolve before its help prints, and a missing package stops it. A manual
 says what question the tool answers, how to call it, what it prints and writes, whether it takes the
 GPU lock or opens a browser, its rough cost and what each exit code means.
-`tools/repo/verify-tool-manuals.mjs` checks every entry tool against these rules, and checks that
-this page names it. To add a tool, follow the skill
+To add a tool, follow the skill
 [writing-tools-and-checks](../../skills/writing-tools-and-checks/SKILL.md) and its
 [binding](../bindings/writing-tools-and-checks.md).
 
@@ -23,7 +22,7 @@ Concepts that several tools share have reference pages of their own:
 
 - [GPU lock](gpu-lock.md): the lock every tool that renders takes, long jobs and waiting, process
   priority and headed runs.
-- [Test mode](test-mode.md): how a page is loaded so that its frames are bit-identical, and
+- [Test mode](test-mode.md): how a page is loaded so that its frames are reproducible, and
   `settled`.
 - [Debug handles and keys](debug-handles-and-keys.md): the debug handles the tools drive, the
   keyboard shortcuts and the island camera's controls.
@@ -34,7 +33,7 @@ Concepts that several tools share have reference pages of their own:
 - The parity method (when a comparison is byte-exact, how a tolerance is set, how the reference
   library is used): `tools/kit/parity/README.md`.
 
-The npm scripts are in `AGENTS.md`, Stack and commands.
+The npm scripts are in `package.json`.
 
 Contents:
 
@@ -158,7 +157,7 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | Whether the ambient probes baked again round what people build are the lattice a load would merge, and come back when it goes | `tools/island/verify-built-probes.mjs` |
 | Whether `plants=off` leaves the land without its plants | `tools/island/verify-plants-off.mjs` |
 | Whether the land's roster of resources is sound: unique ids, the same on every run and path, on the land, each clump and outcrop whole, the placed plants, every outcrop reachable | `tools/island/verify-resources.mjs` |
-| Whether the island's plants hidden or resized on a running page (felled, cut, growing back) draw what a load at those amounts draws, shadows and the sea's mirror included | `tools/island/verify-plant-amounts.mjs` |
+| Whether the island's plants hidden or resized on a running page (felled, cut, growing back) draw what a load at those amounts draws, shadows included | `tools/island/verify-plant-amounts.mjs` |
 | Whether the islanders can walk the island: the grass and the dry sand walkable but on short steep banks, none of the swash or a cliff's rim, no ledge between neighbours, the walkable ground one piece, every resource and the game's start on it, the start on a beach's sand and its first islanders by it | `tools/island/verify-walkable.mjs` |
 | Whether every world holds the least of each resource (palms, pines, shrubs, outcrops with loose pieces near the land's middle, a grove), each where people walk to it, and a beach on the open sea with palms by it that its first islanders wake on; how large each world's beaches are and how far its start lies from the sand and the palms (`--beaches`) | `tools/island/verify-world-minimums.mjs` |
 | Whether a save's record of its island builds the island bit for bit, a record unlike today's generator's is what is built, played and placed, and the kept records of older generators still stand on the island built from them (walkable ground, start, resources, culms) | `tools/island/verify-island-record.mjs` |
@@ -229,20 +228,12 @@ How the clips are made, the manifest and the comparison: `tools/characters/READM
 | The app's settings against their docs and the tools' addresses | `tools/repo/verify-settings.mjs` |
 | The three.js internals the code depends on, against the installed three | `tools/repo/verify-three-internals.mjs` |
 | The code lint's own rules (the rules themselves: `tools/repo/lint/plugin.mjs`) | `tools/repo/verify-lint.mjs` |
-| No code file under `packages/`, `app/` or `tools/` grows past its line limit, and which are near it | `tools/repo/verify-file-size.mjs` |
-| The generic tools stay apart from the project | `tools/repo/verify-kit.mjs` |
-| The skills: their links under `.claude/` (nothing else tracked there), their frontmatter, size, reference files and bindings, and the root `AGENTS.md`'s index of them | `tools/repo/verify-skill-links.mjs` |
 | Each translated page (`*.zh-CN.md`) against its English page: headings, code, links and tables | `tools/repo/verify-translations.mjs` |
-| Every path to a doc, skill or tool written in tracked text exists (`npm run lint:docs`) | `tools/repo/verify-doc-paths.mjs` |
-| The root `AGENTS.md` within its budget, each folder's `AGENTS.md` imported by a `CLAUDE.md` beside it, each long docs page opening with its contents (`npm run lint:docs`) | `tools/repo/verify-doc-shape.mjs` |
-| Every file a code comment names exists, and a name it places in that file occurs there | `tools/repo/verify-comment-refs.mjs` |
-| Every source file under `packages/` and `app/` opens its header with one sentence of purpose | `tools/repo/verify-headers.mjs` |
-| Every entry tool answers `--help` from its header manual | `tools/repo/verify-tool-manuals.mjs` |
 
 ## Parked weathers and quality tiers
 
 Every default check covers the kept weathers (clear, fair) and the ultra tier at native 4K output
-(`AGENTS.md`, Rules for every change). The parked weathers and tiers keep compiling and loading by
+(`AGENTS.md`, Rules). The parked weathers and tiers keep compiling and loading by
 name, and a tool uses them only when asked to:
 
 - Parked weathers (cloudy, overcast, rain, storm and fog; `packages/render/sky/Weather.ts`

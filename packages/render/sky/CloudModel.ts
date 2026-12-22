@@ -179,7 +179,7 @@ export const FIBRE_FINE = { tile: 40000, turn: 0 }, FIBRE_BROAD = { tile: 92000,
 export const BEYOND_SHELLS = 10000;
 // The panorama (see setDome): its size and refresh pattern, one texel of every strideX x strideY
 // per frame. Its main consumer, the bake's 512 x 128 cloud layer, averages four taps of it, and
-// the light shafts and the sky outside the view read it directly; a full refresh every 32 frames
+// the sky outside the view reads it directly; a full refresh every 32 frames
 // is far quicker than the clouds drift.
 export const DOME_DEFAULTS = { width: 1024, height: 256, strideX: 4, strideY: 8 } as const;
 export const SHADOW_SIZE = 256, SHADOW_SPAN = 12000;

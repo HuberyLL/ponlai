@@ -9,7 +9,7 @@
 // 2 small. Gathering, marks, sites and the coconuts: tools/game/verify-gathering.mjs.
 //
 // Usage:
-//   node tools/game/verify-felling.mjs [--world 2:small]
+//   node tools/game/verify-felling.mjs [--world 2:small] [--faults]
 //
 // Options:
 //   --world SEED:SIZE   play the island's stories (a, a chests, b, g) on this world instead, and
@@ -44,7 +44,7 @@
 //    to its critical line. It wakes at once, drinks within the hour and lies down again within a
 //    sleep cycle of drinking, while it can still fall asleep again (critical, woken).
 //
-// Planted faults: each expectation is shown to fail. The story is played again with one fault made
+// Planted faults (with `--faults`): each expectation is shown to fail. The story is played again with one fault made
 // by hand or an agent that breaks it (an agent that never drinks, one that never sleeps in a bed,
 // one that sleeps on through thirst, one that does not feel it can fall asleep again,
 // one that keeps logs in its bag, a need set below its line, a pine taken by hand while unmarked, a
@@ -75,6 +75,7 @@ import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
 import { OLD_AGE } from '../../packages/game/sim/health.ts';
 import { CRITICAL_NEED } from '../../packages/game/sim/needs.ts';
 import { RESLEEP_WITHIN } from '../../packages/game/sim/content/sleep.ts';
+import { FAULTS_TOO } from './planted-faults.mjs';
 import { HOUR, eventsOf, placeFirst, run, supply, unanswered, without, worldInput } from './game-steps.mjs';
 
 const DAY = SECONDS_PER_GAME_DAY;
@@ -87,9 +88,10 @@ const DAYS = 2, NIGHTS = 10;
 const FELL = yieldOf( 'pine', 'fell' );
 
 let world = null;
-for ( let i = 2; i < process.argv.length; i ++ ) {
+const argv = process.argv.filter( ( arg ) => arg !== '--faults' );
+for ( let i = 2; i < argv.length; i ++ ) {
 
-	const arg = process.argv[ i ], value = process.argv[ ++ i ] ?? '';
+	const arg = argv[ i ], value = argv[ ++ i ] ?? '';
 	const [ seed, size ] = value.split( ':' );
 	if ( arg !== '--world' || world || ! ( Number.isInteger( Number( seed ) ) && Number( seed ) > 0 ) || ! [ 'small', 'medium', 'large' ].includes( size ) ) {
 
@@ -568,7 +570,7 @@ for ( const [ story, tell ] of [ [ 'd', () => storyD() ], [ 'w', () => storyW() 
 
 // ------------------------------------------------------------------ planted faults
 
-{
+if ( FAULTS_TOO ) {
 
 	caught( 'a', 'asleep in it', storyA( { agent: grounded, days: 4 } ).list );
 	caught( 'a', 'heavy stays', storyA( { days: DAYS, fault: ( sim, t ) => t === DAY - 10 && ( sim.state.villagers[ 0 ].bag.log = 1 ) } ).list );

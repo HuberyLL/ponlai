@@ -8,10 +8,11 @@
 // whose agent takes part in no talk: verify-chat.mjs.
 //
 // Usage:
-//   node tools/game/verify-talk.mjs [--only part]
+//   node tools/game/verify-talk.mjs [--only part] [--faults]
 //
 // Options:
-//   --only PART   only the part named (a name below) and its planted faults
+//   --only PART   only the part named (a name below)
+//   --faults      its planted faults too: they prove the check, slowly (planted-faults.mjs)
 //
 // The parts, each a set of promises:
 // - opening: an islander's words open a talk with everyone who hears them; words nobody hears, and a

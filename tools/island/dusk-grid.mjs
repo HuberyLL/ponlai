@@ -562,11 +562,11 @@ const readJs = ( view, cpu ) => `async () => { ${ PAGE }
 		};
 		const sky4 = await ring( 4 ), skyLow4 = await ring( - 4 );
 		const deck = lum( await px( sky.deckIrradianceDisplay ) ), disp = await px( sky.irradianceDisplay );
-		const st = sky.endpoints?.[ sky.front ]?.sea, kc = lum( sky.keyColor.toArray() ), E = Math.PI * lum( sky.skyIrradiance.toArray() );
+		const seaBody = lum( sky.seaBody.value.toArray() ), seaNight = lum( sky.seaNight.value.toArray() ), seaSun = sky.seaSun.value, kc = lum( sky.keyColor.toArray() ), E = Math.PI * lum( sky.skyIrradiance.toArray() );
 		const v = ( x ) => x === undefined ? null : typeof x === 'boolean' ? ( x ? 1 : 0 ) : x;
 		Object.assign( out, {
 			elevation: sky.elevation, hour: s.dayCycle.hour, E, Edeck: Math.PI * deck, mS: disp[ 3 ], mS2: 2 ** disp[ 3 ],
-			seaBody: st ? lum( st.body.toArray() ) : null, seaRadiance: st ? lum( st.radiance.toArray() ) : null, seaNight: st ? lum( st.night.toArray() ) : null, seaSun: v( st?.sun ),
+			seaBody, seaRadiance: seaBody * Math.min( ( deck + seaSun ) / sky.seaKnee.value, 1 ) + seaNight, seaNight, seaSun,
 			airAmb0: lum( air.ambientColour[ 0 ].value.toArray() ), airAmb1: lum( air.ambientColour[ 1 ].value.toArray() ), airMie0: lum( air.mieColour[ 0 ].value.toArray() ),
 			airDeckShare: v( air.deckShare?.value ), airKeyFloor: v( air.keyFloor?.value ),
 			keyIsMoon: v( sky.keyIsMoon ), keyColour: kc, keyCloudFloor: sky.keyCloudFloor.value, deckKeyFloor: sky.deckKeyFloor,

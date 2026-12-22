@@ -3,7 +3,7 @@ import {
 	Fn, Loop, attribute, clamp, dot, float, floor, fract, frontFacing, int, length, materialColor, max, mix, mod, normalGeometry, normalMap,
 	normalize, positionGeometry, select, sqrt, texture, uv, vec2, vec3, vec4, If,
 } from 'three/tsl';
-import { GroundBounceLightingModel } from '../lighting/GroundBounce.ts';
+import { SurfaceLightingModel } from '../lighting/SurfaceLighting.ts';
 import { pnoise, hash22 } from '../materials/ProceduralTextures.ts';
 import { selectEach } from '../materials/Select.ts';
 import { filterSurface } from '../materials/TextureFiltering.ts';
@@ -184,7 +184,7 @@ export function barkMaterial( maps: BarkMaps, colours: BarkColours, name: string
 	material.roughnessNode = mix( 0.92, 0.7, dead );
 	material.aoNode = mix( float( 1 ), mix( colours.fissureAo, 0.8, dead ), h.a.mul( float( 1 ).sub( dead ) ) );
 	material.name = name;
-	( material as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new GroundBounceLightingModel();
+	( material as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new SurfaceLightingModel();
 	writeMeter( material );
 	return material;
 

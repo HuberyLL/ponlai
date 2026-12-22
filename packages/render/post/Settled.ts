@@ -27,8 +27,8 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // Under aa=off the page is settled once that run reaches the tier's `restSettle` frames
 // (8 on every tier): what settles on its own after the key stops changing (the clouds' view on its
 // second still frame, a bake's products landing) has then settled, as the temporal rest assumes
-// for its own settle frames. Under the temporal modes (fsr3's rest included: Pipeline passes the
-// one its resolver owns) it is settled when the temporal rest has
+// for its own settle frames. Under the temporal modes (Pipeline passes the rest its
+// resolver owns) it is settled when the temporal rest has
 // converged and the quiet run began no later than the rest's sequence did (the rest's start plus
 // its settle frames), so every frame the rest's image averaged was drawn from the same, quiet
 // scene. The haze's rest is such a pending refresh, one every epoch brings (its 15 to 20 frames

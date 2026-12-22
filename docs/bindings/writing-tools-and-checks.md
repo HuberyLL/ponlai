@@ -5,7 +5,7 @@ This project's facts for the skill
 after the step of the skill that reads it. A project of your own copies the section names and fills
 in its own facts.
 
-The rules every tool follows are in `AGENTS.md` (Tools; Stack and commands); this page gives the
+The rules every tool follows are in `AGENTS.md`; this page gives the
 facts a tool is built on.
 
 Contents:
@@ -38,7 +38,7 @@ Contents:
   that ends in a colon at the start of a comment line. A section ends at a blank comment line. The
   sections are `Usage:` with the command written from the repository's root, `Options:` (or
   `Options: none.`), then output, GPU lock and browser, cost and `Exit codes:`.
-- The header stays within 120 lines (`MAX_LINES` in `tools/repo/verify-tool-manuals.mjs`). A
+- The header stays within 120 lines. A
   longer explanation goes to a page under `docs/reference/` that the header links
   (`tools/render/profile-frame.mjs` and `docs/reference/profile-frame.md`).
 - An entry tool (a tool you run directly) imports `import '../kit/help.mjs';` first (the path from
@@ -58,10 +58,7 @@ Contents:
 - A file is an entry tool if its header has a `Usage:` section, it exports nothing, or it runs only
   when called (`resolve( process.argv[ 1 ] ) === fileURLToPath( import.meta.url )`); a Python file,
   if its docstring has `Usage:` or no other tool imports it. Anything else is a module, whose header
-  still opens with one sentence (`tools/repo/verify-headers.mjs`).
-- `tools/repo/verify-tool-manuals.mjs`, part of `npm run check`, finds the entry tools this way.
-  It runs each one's `--help` with the GPU lock, the browser and child processes made to throw,
-  and checks that `docs/reference/tools.md` names the tool.
+  still opens with one sentence.
 
 ## Build
 
@@ -107,11 +104,11 @@ The app's interfaces. A tool reaches the app only through these three:
   and listed in `docs/reference/url-options.md`. A tool sets the app's state through them
   (`--q`). A node tool that loads the modules installs them as the app does (`installSettings(
   parseSettings( query ) )`, `tools/render/wgsl-build.mjs` `--q`).
-- The debug handles the app mounts on `window` on debug pages: `__PONLAI__` (the app's parts and
-  its controls), `__PONLAI_WORLD__` (`ready` and `ms`, set as the world starts:
-  `app/WorldBoot.ts`), `__PONLAI_LOAD__` (the loading screen, whose `timeline()` is the load's
-  events with their times: `app/LoadingScreen.ts`) and, with `?profile`, `__PONLAI_PROFILE__` (the
-  frame profiler's readings). The test-scenes page mounts the same handles (`app/scenes/ScenePage.ts`).
+- The debug handles the app mounts on `window` on debug pages: `__PONLAI__` (the app's parts and its
+  controls), `__PONLAI_WORLD__` (`ready` and `ms`, set as the world starts: `app/WorldBoot.ts`),
+  `__PONLAI_LOAD__` (the loading screen, whose `timeline()` is the load's events with their times:
+  `app/LoadingScreen.ts`) and, with `?profile`, `__PONLAI_PROFILE__` (the frame profiler's
+  readings). The test-scenes page mounts the same handles (`app/scenes/ScenePage.ts`).
 - `__THREE_GAME_DIAGNOSTICS__.settled`, true once a paused frame is final
   (`packages/render/post/Settled.ts`; `docs/reference/debug-handles-and-keys.md`).
 
@@ -121,7 +118,7 @@ The one configuration file is `tools/project.mjs`. A kit tool (`tools/kit/`) tak
 never writes them in its code: the names of the app's globals (`page`), its output folders
 (`output`), the names it shares on the machine (`machine`: the GPU lock, the jobs' registry, the
 temp folders' prefix) and the project's `name`. Outside `tools/kit/`, it imports only this file. A
-kit Python tool reads it through `tools/kit/project.py` (`tools/repo/verify-kit.mjs` checks both).
+kit Python tool reads it through `tools/kit/project.py`.
 Environment variables keep their `PONLAI_` names. The members that a kit tool uses are names in its
 code, and the app implements them: on the handle `renderer.info.frame`, `renderer.info.memory`,
 `renderer.domElement`, `loop.start()`, `loop.stop()`, `loop.running`, `loop.step( ... )`,
@@ -163,16 +160,17 @@ the commit.
 
 ## Checks
 
-- The order of remedies, and where a rule and its check are named: `AGENTS.md`, Adding a rule. A
-  check that `npm run check` runs is named in `AGENTS.md`, What the checks hold; one run by hand,
-  in Checks run by hand (or a folder's `AGENTS.md`); the mistake a rule came from goes in the
-  commit message that adds it. The rules' full text: `docs/reference/architecture-rules.md`.
+- The order of remedies: make the mistake impossible in the architecture, then in the types, then a
+  lint rule, then a check, and a written rule last. A check run by hand is named in `AGENTS.md`,
+  Checks run by hand (or a folder's `AGENTS.md`); one that `npm run check` runs says in its failure
+  what to write instead. The mistake a rule came from goes in the commit message that adds it. The
+  rules' full text: `docs/reference/architecture-rules.md`.
 - Lint rules: `tools/repo/lint/plugin.mjs` (its header lists them, how to add one and how an
   exception is written: a disable comment naming the rule and a reason; a comment that no longer
   suppresses anything is an error), scoped in `eslint.config.mjs`, each with a fixture.
 - Every commit: `npm run check` (`tools/check.mjs`; its header lists the checks). A check joins
-  that list if it needs no GPU and the whole list stays near a minute. A slower one goes under
-  `--full` (the production build and the world's chunk checks).
+  that list if it needs no GPU, takes a few seconds and the whole list stays under a minute. A
+  slower one goes under `--slow`, which GitHub runs after each push to `main`.
 - Checks that render are run by hand under the GPU lock, named beside the kind of change that needs
   them: `AGENTS.md`, Checks run by hand, a folder's `AGENTS.md`, and the bindings of
   `verifying-rendering-changes` (Kinds) and `writing-tsl-and-passes`.
@@ -182,8 +180,7 @@ the commit.
 
 ## Register
 
-- A new entry tool gets a line in `docs/reference/tools.md` under its group, by its question;
-  `verify-tool-manuals` fails until it has one.
-- A new check is named where its rule is (`AGENTS.md`, What the checks hold or Checks run by hand,
-  or a folder's `AGENTS.md`); the mistake behind the rule goes in the commit message. A check that
+- A new entry tool gets a line in `docs/reference/tools.md` under its group, by its question.
+- A new check run by hand is named where its rule is (`AGENTS.md`, Checks run by hand, or a
+  folder's `AGENTS.md`); the mistake behind the rule goes in the commit message. A check that
   needs no GPU is added to `tools/check.mjs`'s list and its header.

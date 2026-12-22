@@ -104,7 +104,7 @@ import { LAMP_INDEX, LAMP_VEC4S, META_VEC4, PROBE_STRIDE, SCATTER_VEC4, SEA_VEC4
 //   alone (Oklab a b) at 50 degrees, 0.021 to 0.030 without it. A grove's floor 2 to 6 m in from
 //   its edge takes 0.43 to 0.46 of the light in the shadow outside that edge at 50 degrees (0.67 to
 //   0.73 without the gate) and 0.40 to 0.44 at 20 (0.52 to 0.58).
-//   The key's bounce fades out as it sets (GroundBounce.ts's fade) and takes the key's irradiance
+//   The key's bounce fades out as it sets and takes the key's irradiance
 //   on level ground, the key's light times the sine of the elevation level ground takes its diffuse
 //   from (the lifted one: KeyLift.ts `liftedKeyHeight`), the cloud shadow at the probe (at the box's
 //   centre for the open sea) and `sunBounce`, over pi (the reflected radiance of a unit albedo): it
@@ -169,10 +169,7 @@ import { LAMP_INDEX, LAMP_VEC4S, META_VEC4, PROBE_STRIDE, SCATTER_VEC4, SEA_VEC4
 //     at 62 degrees, the earlier noon, 26 % at 50, 10 % at 30, 5 % at 20, 3 % at 13 and 10 and 1 %
 //     at 4); at degree 2,
 //     the island's receivers' read, the quadratic band gives it back (the shares in the bounce's
-//     calibration above);
-//   - the probes take the key's bounce from the grade's `sunBounce` beside GroundBounce.ts's own
-//     bounce of it: where materials read the volume, the ground bounce keeps its sea alone
-//     (GroundBounce.ts), or the key's bounce off the land would count twice.
+//     calibration above).
 // - No pipeline is built after the first frame: the kernels are built once (the projection's at the
 //   first bake, for the environment source's size, fixed by then); the hour and the weather change
 //   uniforms only.
@@ -232,7 +229,7 @@ const BOUNCE_GAIN = 9.4;
  * `probeSkyMoon`). The seen sky keeps its gain; the ground's sky light takes this on top, so its
  * ratio to the sun's light can be set at every hour without changing the sky the eye sees. It sets
  * the key's illuminance at normal incidence against the ambient light's irradiance on open level
- * ground (with the ground's bounce). Set on the land's sky light without the fog layer (Sky.ts
+ * ground (with the key's bounce). Set on the land's sky light without the fog layer (Sky.ts
  * `fogEnvironment`), with the key's bounce at 1 (no grade; the clear day's table raises it from 30
  * down to 5.5 degrees: AmbientGrade.ts): 1.19 at the low key and at the high one. Measured with
  * the bounce at 1, in the evening on lit open ground, the key's illuminance at normal

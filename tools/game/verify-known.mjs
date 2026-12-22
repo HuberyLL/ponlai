@@ -6,10 +6,11 @@
 // of `npm run check`.
 //
 // Usage:
-//   node tools/game/verify-known.mjs [--only part]
+//   node tools/game/verify-known.mjs [--only part] [--faults]
 //
 // Options:
-//   --only PART   only the part named (a name below) and its planted faults
+//   --only PART   only the part named (a name below)
+//   --faults      its planted faults too: they prove the check, slowly (planted-faults.mjs)
 //
 // The parts, each a set of promises:
 // - ground: a new islander knows what grows within SIGHT of it and nothing farther than a patch of
@@ -38,8 +39,7 @@
 //   rest as it was, and one who comes after knowing what it sees.
 // - living: an islander who knows of no palm finds one and drinks, with the stand-in alone.
 //
-// Planted faults: each promise is shown to fail. The rules are loaded again with one line of their
-// source changed (FAULTS), and the part must fail with the message named (planted-faults.mjs).
+// Planted faults: each promise is shown to fail (planted-faults.mjs, as verify-agent.mjs).
 //
 // Output: on stdout a line per part with what it measured, a line for the planted faults, then
 // `verify-known: all checks passed` with the count of assertions. A failed assertion prints node's

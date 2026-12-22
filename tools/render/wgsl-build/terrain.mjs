@@ -6,8 +6,8 @@
 // shaders take their sizes through uniforms, the scans' smallest mip through a constant), an ocean
 // FFT of three cascades for the caustics, a small ambient lattice and the environment's harmonics
 // over an empty sky (as the ambient-materials entry builds them), one directional light and no
-// environment: the counts are each material's own plus the volume's, not the page's shadow maps,
-// environment or ground bounce.
+// environment: the counts are each material's own plus the volume's, not the page's shadow maps
+// or environment.
 
 import * as THREE from 'three/webgpu';
 import { float, texture } from 'three/tsl';

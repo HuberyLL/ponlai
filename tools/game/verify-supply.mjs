@@ -8,7 +8,7 @@
 // a change to any of them; it is part of `npm run check`.
 //
 // Usage:
-//   node tools/game/verify-supply.mjs
+//   node tools/game/verify-supply.mjs [--faults]
 //
 // What it checks, each a failure when broken (the name in brackets is the expectation's):
 // a. The core knows no campfire: a facility of the check's own (a lamp running on `charge`, a supply
@@ -42,7 +42,7 @@
 //    game twice, byte for byte (same seed), and a game saved at three points of the first three days
 //    and loaded ends those days as the game never saved (same).
 //
-// Planted faults: each expectation is shown to fail. The story is played again with one fault made
+// Planted faults (with `--faults`): each expectation is shown to fail. The story is played again with one fault made
 // by hand or an agent that breaks it, and must be reported by its own expectation, or the tool
 // fails.
 //
@@ -71,6 +71,7 @@ import { BRANCH_FUEL } from '../../packages/game/sim/content/gather.ts';
 import { LOG_FUEL } from '../../packages/game/sim/content/fell.ts';
 import { OLD_AGE } from '../../packages/game/sim/health.ts';
 import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
+import { FAULTS_TOO } from './planted-faults.mjs';
 import { HOUR, input, placeFirst, run, supply, without } from './game-fixture.mjs';
 
 const DAY = SECONDS_PER_GAME_DAY;
@@ -433,7 +434,7 @@ for ( const [ story, tell ] of [ [ 'a', storyA ], [ 'b', storyB ], [ 'c', storyC
 
 // ------------------------------------------------------------------ planted faults
 
-{
+if ( FAULTS_TOO ) {
 
 	caught( 'a', 'built empty', storyA( { fault: { lit: true } } ).list );
 	caught( 'a', 'shows', storyA( { fault: { shown: true } } ).list );

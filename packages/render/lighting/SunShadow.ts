@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, uniform, uniformArray, texture, vec4, int, float, clamp, floor, dot, max, select, mix, positionLocal, positionView, normalWorld, modelWorldMatrixInverse } from 'three/tsl';
 import { compileByRendering, compileLatentInto } from '../post/graph/Compile.ts';
-import { solarSteppedShadowVisibility, solarVolumeVisibility, solarPCFVisibility, solarDiscVisibility } from './SolarShadow.ts';
+import { solarSteppedShadowVisibility, solarVolumeVisibility, solarDiscVisibility } from './SolarShadow.ts';
 import { screenShadowAt } from '../post/MeadowShadows.ts';
 import type { CasterColumns } from './CasterFormat.ts';
 import { shadowWindOn } from '../vegetation/VegetationShadow.ts';
@@ -98,9 +98,6 @@ type FilterInput = { shadowCoord: V3 };
 // `shadowWind`, Quality.ts, set on a running page too; `flags.shadowWind`, when set, overrides it,
 // both read every frame) the plants cast their rest pose and the stepped redraws above come back. Those redraws leave `draws` alone, as the map changes only with the
 // clock then: a paused page holds the wind, so every redraw draws the same map and it still settles.
-// What follows the light's steps rather than every map (the ground bounce's bake, GroundBounce.ts)
-// keys on `steps` instead: every counted redraw, and under the swaying redraws each turn of `step`
-// since the last, so a running clock still steps it and a paused page (no turn) still settles.
 // A change of the flag redraws from scratch on the next update.
 const STEP = THREE.MathUtils.degToRad( 0.2 );
 // how far closed solids' cast depth is pushed away from the light (m), see above
@@ -180,7 +177,7 @@ export class SunShadow {
 	// false until the first map has been drawn: receivers are lit rather than reading an empty layer
 	readonly ready = uniform( 0 );
 	// world -> the current map's shadow coordinate (three's, bias included), for lookups made away
-	// from three's receiver path (GroundBounce's bake, the haze)
+	// from three's receiver path (the haze)
 	readonly coordinate = uniform( new THREE.Matrix4() );
 	// the direction the map is drawn along (world, toward the light), for the normal offset
 	readonly direction = uniform( new THREE.Vector3( 0, 1, 0 ) );
@@ -213,10 +210,6 @@ export class SunShadow {
 	/** Maps drawn since the page loaded (the settled signal's signature, post/Settled.ts; the dynamic
 	 * resolution leaves frames with periodic work out of its quantiles). */
 	draws = 0;
-	/** The light's steps since the page loaded: the counted redraws, and under the swaying casters'
-	 * per-frame redraws each turn of `step` since the last (see the header). */
-	steps = 0;
-	private readonly stepFrom = new THREE.Vector3();
 	private readonly previousCoordinate = new THREE.Matrix4();
 	private readonly currentCoordinate = new THREE.Matrix4();
 	private readonly corner = new THREE.Vector3();
@@ -335,14 +328,6 @@ export class SunShadow {
 	discVisibility( coordinate: V3, across: V3, along: V3 ): F {
 
 		return solarDiscVisibility( this.depth, coordinate, across, along, this.ready, CURRENT );
-
-	}
-
-	/** Three's five-tap PCF (solarPCFVisibility) from the current map alone, for a bake drawn at the
-	 * map's steps (GroundBounce.ts). */
-	currentPCFVisibility( coordinate: V3 ): F {
-
-		return solarPCFVisibility( this.depth, coordinate, this.mapSize, this.ready.greaterThan( 0 ), CURRENT );
 
 	}
 
@@ -515,12 +500,6 @@ export class SunShadow {
 		const cut = this.cut || turned > CUT || resized;
 		if ( cut || swaying ) {
 
-			if ( ! cut && this.stepFrom.angleTo( keyDir ) >= this.step ) {
-
-				this.steps ++;
-				this.stepFrom.copy( keyDir );
-
-			}
 			this.draw( renderer, scene, camera, node, keyDir, cut );
 			this.hasPrevious = false;
 			this.cut = false;
@@ -571,13 +550,7 @@ export class SunShadow {
 	private draw( renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.Camera, node: ShadowRenderer, keyDir: THREE.Vector3, counted = true ): void {
 
 		const shadow = this.sun.shadow, shadowCamera = shadow.camera;
-		if ( counted ) {
-
-			this.draws ++;
-			this.steps ++;
-			this.stepFrom.copy( keyDir );
-
-		}
+		if ( counted ) this.draws ++;
 		this.drawn.copy( keyDir );
 		// Draw now rather than inside the next scene render, so the map is in the array before any
 		// receiver reads it. This is what ShadowNode.updateBefore would do with the flag.

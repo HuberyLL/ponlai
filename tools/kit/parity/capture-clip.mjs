@@ -13,7 +13,7 @@
 //   node tools/kit/parity/capture-clip.mjs pan --url http://localhost:5191/ --clip pan-slow --aa taa --full 0,30
 //
 // Options:
-//   --aa <mode>             off, taa, fsr3 or gt; default taa
+//   --aa <mode>             off, taa or gt; default taa
 //   --view <v>              the base view; default the clip's. Also an ad-hoc view, "name:query[::js]"
 //   --views-file <f.json>   the base view from a file of one ad-hoc view (tools/kit/parity/adhoc.mjs)
 //   --frames <n>            default the clip's

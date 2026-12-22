@@ -9,13 +9,13 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 // PlantInstances.ts) are culled on the GPU, but each still costs three its listing, its bindings
 // and its indirect draw while its band of distance holds none of its plants, as most of a kind's
 // levels do in a given view: the island's plants are a few hundred draws a frame across the
-// prepass, the opaque pass, the sea's mirror and the sun's map.
+// prepass, the opaque pass and the sun's map.
 //
 // three r187's drawing pipeline (`Renderer.drawingPipeline`, a public but experimental member)
 // decides which objects of a scene are listed and offers `isCulled( object, camera )` as the hook
 // for other strategies; it is called for every mesh of every render, with the render's camera,
 // before the object's `onBeforeRender`. The test is keyed by the geometry, so a copy drawn over the
-// same geometry (a depth copy, the sea's mirror's copy) is culled with its mesh.
+// same geometry (a depth copy) is culled with its mesh.
 //
 // Rules:
 // - A test says a draw cannot show anything only where the draw's own culling would draw no

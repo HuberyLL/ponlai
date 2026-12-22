@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, fract, fwidth, mix, mx_noise_float, positionGeometry, smoothstep, vec3 } from 'three/tsl';
-import { GroundBounceLightingModel, CANOPY_SHADE, receiveScreenAO, receiveScreenShadow, screenThickness, type Shared, CROWN_DRAG, branchBend, mainBend, useSpecular, useVegetationMotion, placeVertex, type PlantDraw, type PlantInstances, IDENTITY_COLOUR, LeafPainter, leafMaterial as treeLeaves, plantTint, type LeafAtlas, type PlantTint, rootHash, writeMeter, tuneUniform } from '../../render/index.ts';
+import { SurfaceLightingModel, CANOPY_SHADE, receiveScreenAO, receiveScreenShadow, screenThickness, type Shared, CROWN_DRAG, branchBend, mainBend, useSpecular, useVegetationMotion, placeVertex, type PlantDraw, type PlantInstances, IDENTITY_COLOUR, LeafPainter, leafMaterial as treeLeaves, plantTint, type LeafAtlas, type PlantTint, rootHash, writeMeter, tuneUniform } from '../../render/index.ts';
 import { mulberry32 } from '../../render/data.ts';
 import { CULM, LEAF_ATLAS_MEAN, LEAF_BACK, LEAF_BAND_FACTORS, LEAF_COLOURS, LEAF_DRY, LEAF_MEAN, LEAF_SHARE, LEAF_UNDER, MOTTLE, NODE_RING, leafBandColour, leafBandOf, srgbToLinear } from './BambooColours.ts';
 import { GROVES } from './BambooGroves.ts';
@@ -128,7 +128,7 @@ export function culmMaterial( shared: Shared, plants: PlantInstances ): THREE.Me
 	receiveScreenShadow( material );
 	screenThickness( material, GROVES.height / GROVES.slender );
 	// the ambient volume at degree 2, as the island's other receivers (lighting/AmbientSample.ts)
-	( material as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new GroundBounceLightingModel( { bands: 2, kind: 'culms' } );
+	( material as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new SurfaceLightingModel( { bands: 2, kind: 'culms' } );
 	writeMeter( material );
 	let bend: THREE.Node<'vec2'> | undefined;
 	const rest = useVegetationMotion( material, shared.wind, {

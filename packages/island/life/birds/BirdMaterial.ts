@@ -9,7 +9,7 @@ import {
 	Fn, If, float, uint, vec3, vec4, mat3, select, mix, smoothstep, step, length, cross, sign, cos, sin, max, abs, floor, fract, clamp,
 	dot, pow, vec2, instanceIndex, vertexIndex, varying, positionPrevious, normalLocal, positionViewDirection, normalView, diffuseColor, mx_noise_float,
 } from 'three/tsl';
-import { TEMPORAL, GroundBounceLightingModel, meterKey, writeMeter } from '../../../render/index.ts';
+import { TEMPORAL, SurfaceLightingModel, meterKey, writeMeter } from '../../../render/index.ts';
 import { PART } from './BirdShapes.ts';
 
 type F = THREE.Node<'float'>;
@@ -45,7 +45,7 @@ type Element = ( i: THREE.Node<'uint'> | THREE.Node<'int'> | number ) => V4;
 // birds, the royal tern, the brown pelican's chestnut hind neck in breeding birds, the
 // frigatebird's male, female and juvenile, the sanderling in winter), its colours his sRGB values
 // taken to linear by the sRGB curve, with a fine feather noise and a painted eye. It is lit as the
-// island's figures are (the physical model with the ground's bounce, the ambient volume at degree
+// island's figures are (lighting/SurfaceLighting.ts, the ambient volume at degree
 // 2 under the receiver name `birds`), and the thin wing and tail feathers let the light through as
 // the figures' feathers do (characters/FigureSurfaces.ts): wrapped round to the shade side and a
 // glow looking into the sun.
@@ -182,7 +182,7 @@ const birdPose = /*@__PURE__*/ Fn( ( [ A, B, C, D, QA, QB, QC, pQA, pQB, pQC, qH
 
 // light through thin feathers (the header): wrapped round to the shade side, and a glow looking
 // into the sun, scaled by the fragment's share `through`
-class BirdLighting extends GroundBounceLightingModel {
+class BirdLighting extends SurfaceLightingModel {
 
 	private readonly through: F;
 

@@ -3,7 +3,7 @@
 // The rules are in tools/repo/lint/plugin.mjs (its header lists them and how to add one), scoped in
 // eslint.config.mjs. A selector that silently matches nothing, or a scope that leaves its folder
 // out, fails here rather than letting the error through. Run it after changing a rule, its scope
-// or its fixture; it is part of `npm run check`. The fixtures are left out of `npm run lint`.
+// or its fixture; it is part of `npm run check -- --slow`. The fixtures are left out of `npm run lint`.
 //
 // Usage:
 //   node tools/repo/verify-lint.mjs

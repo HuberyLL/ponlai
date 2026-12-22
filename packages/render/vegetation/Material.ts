@@ -56,7 +56,7 @@ type V3 = THREE.Node<'vec3'>;
 const LEAF_F0 = /*@__PURE__*/ tuneUniform( 'vegetation.leaf.f0', 0.008, { min: 0.004, max: 0.04 } );
 
 /** A surface's specular reflectance F0, for the sky's reflection and the key's glint alike. F0
- * alone: F90 follows it in the lighting model (GroundBounce.ts `start`, lighting/SurfaceBRDF.ts
+ * alone: F90 follows it in the lighting model (SurfaceLighting.ts `start`, lighting/SurfaceBRDF.ts
  * `fresnel90`), whatever is written here. */
 export function useSpecular( material: THREE.MeshStandardNodeMaterial, f0: F ): void {
 

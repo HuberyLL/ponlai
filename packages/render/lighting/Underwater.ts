@@ -12,7 +12,7 @@ import {
 import type { Shared } from '../shared.ts';
 import type { WaveMaps } from '../ocean/WaveMaps.ts';
 import { refractedSunDirectionNode, refractedSunBeamScaleNode } from './RefractedSun.ts';
-import { GroundBounceLightingModel } from './GroundBounce.ts';
+import { SurfaceLightingModel } from './SurfaceLighting.ts';
 import type { LocalPath } from './LocalLights.ts';
 import { swimmerShade } from './SwimmerShadows.ts';
 import { meterAmbient } from './MeterLight.ts';
@@ -217,9 +217,9 @@ export interface UnderwaterModelOptions {
 const AMBIENT_DEPTH = 0.3;
 
 /** The physical lighting model with the key light and the ambient carried down the water column
- * (`underwaterLight`), on GroundBounceLightingModel (the ground's bounce, the low key's lift above
- * the water, the lighting layer's debug views). */
-export class UnderwaterLightingModel extends GroundBounceLightingModel {
+ * (`underwaterLight`), on SurfaceLightingModel (the low key's lift above the water,
+ * the lighting layer's debug views). */
+export class UnderwaterLightingModel extends SurfaceLightingModel {
 
 	light: UnderwaterLight;
 	options: UnderwaterModelOptions;
@@ -283,7 +283,6 @@ export class UnderwaterLightingModel extends GroundBounceLightingModel {
 
 	indirect( builder: THREE.NodeBuilder ): void {
 
-		// the light the sunlit ground bounces up (above the water only: GroundBounce.ts), then three's
 		super.indirect( builder );
 		const reflected = ( builder.context as unknown as { reflectedLight: { indirectDiffuse: V3; indirectSpecular: V3 } } ).reflectedLight;
 		// the ambient diffuse down the column, with the sea's sky gain in the land's (the specular

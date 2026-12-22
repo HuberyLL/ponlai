@@ -213,8 +213,8 @@ export class Shrub {
 export function shrubKinds( shrubs: Shrub ): VegetationKind[] {
 
 	return [
-		{ name: 'shrub', root: shrubs.wood, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless' },
-		{ name: 'shrub leaves', root: shrubs.leaves, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless' },
+		{ name: 'shrub', root: shrubs.wood, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, cost: 'none', testMode: 'stateless' },
+		{ name: 'shrub leaves', root: shrubs.leaves, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, cost: 'none', testMode: 'stateless' },
 	];
 
 }

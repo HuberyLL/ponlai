@@ -3,7 +3,7 @@
 // It answers "can the islanders walk the island as it is drawn" on the game's ground grid
 // (packages/game/sim/grid.ts, from WorldShapes.ts `walkableAt`): the land's surface against the
 // rule, the rule's ground as a whole, and what the game sends people to. Run it after a change to
-// the rule, the terrain (Terrain.ts), the placement or the game's start; `npm run check` runs it.
+// the rule, the terrain (Terrain.ts), the placement or the game's start; `npm run check -- --slow` runs it.
 //
 // Usage:
 //   node tools/island/verify-walkable.mjs [--worlds 1:small,2:medium] [--force]

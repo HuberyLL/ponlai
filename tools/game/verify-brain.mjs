@@ -7,10 +7,11 @@
 // `npm run check`. The brain's answers here are made up (scripted-brain.mjs) or the check's own.
 //
 // Usage:
-//   node tools/game/verify-brain.mjs [--only part]
+//   node tools/game/verify-brain.mjs [--only part] [--faults]
 //
 // Options:
-//   --only PART   only the part named (a name below) and its planted faults
+//   --only PART   only the part named (a name below)
+//   --faults      its planted faults too: they prove the check, slowly (planted-faults.mjs)
 //
 // The parts, each a set of promises:
 // - reading: over a day and a half of play, in each language: everything either model reads is in

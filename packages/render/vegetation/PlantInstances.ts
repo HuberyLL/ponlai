@@ -65,13 +65,13 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 //   function of the plants and their sizes alone: a size of 1 writes the slots a kind without sizes
 //   writes, to the bit, and a page resized on the run holds what a load at those sizes holds. A
 //   hidden plant keeps its slots, in its place (the draws, their order and the pool are a load's):
-//   its sphere's radius is -1, which no view's cull keeps, and every vertex of it lies at one point
+//   its sphere's radius is -1, which the cull never keeps, and every vertex of it lies at one point
 //   (its scales and height a tiny HIDDEN.scale, which keeps the vertex stage's divisions finite)
 //   HIDDEN.depth under its foot, under every orthographic camera's depth range, so the cameras that
 //   draw every plant whole (the sun's map, the rain's bake) draw nothing of it, not even a leaf's
 //   flutter at its foot. A resize writes the changed slots and uploads their ranges in place (three
 //   writes a storage buffer's update ranges to the GPU buffer it made: no new buffer, bind group or
-//   pipeline), culls every view again and keeps the stem widths the draws are listed by (`holds`) to
+//   pipeline), culls again and keeps the stem widths the draws are listed by (`holds`) to
 //   what stands; the draws' boxes stay the plants' as given, which hold every size, so the sun's
 //   caster box is a load's whatever stands. What a plant's change makes stale beyond its own draws
 //   (the sun's map, the haze's shadow history, the rain's collision map: weather/RainCollision.ts
@@ -80,11 +80,10 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 //   water) takes no part in the sun's map or the rain's bake; a map of its own draws it from a rest
 //   caster (`restCaster`: one level's every plant at rest, placed as the vertex stage places them,
 //   from arguments of its own).
-// - Cameras: the view's perspective cameras draw through the cull, each through a view of its own
-//   (CULL_VIEWS: the scene camera's 0, the sea's mirror camera's 1, `userData.cullView`), with its
-//   own visible list, indirect arguments and switch distance (`userData.switchScale`, Lod.ts
-//   `viewSwitchScale`), so neither undoes the other's cull. Any other (the sun's map, the
-//   rain's collision bake: orthographic) draws every plant at its near level, whole, from arguments
+// - Cameras: the scene camera draws through the cull, and is the one perspective camera that may:
+//   another's draw would undo its cull (the sea's mirror leaves the plants out:
+//   ocean/SeaMirror.ts `drawsOpaque`). Any other (the sun's map, the rain's collision bake:
+//   orthographic) draws every plant at its near level, whole, from arguments
 //   of its own the CPU writes once (`whole`): the draws whose band starts at 0 take all their
 //   instances, the rest cast no shadow and leave the bake. So the shadows and the rain's map stay
 //   functions of the plants alone, not of the view (the stepped shadow redraws repeat a fresh
@@ -92,7 +91,7 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 //   render object and program whatever the camera.
 // - Chosen plants (`list`): a caller may draw plants it chooses, at their near level, whole and as
 //   they stand in the wind (the highlight's copies, post/Highlight.ts). The kind keeps PLANT_LISTS
-//   lists after the views' in the cull's visible list (VegetationCull.ts `writeList`), and a mesh
+//   lists after the camera's in the cull's visible list (VegetationCull.ts `writeList`), and a mesh
 //   with `userData.plantList` reads its instances' slots from its list: one instanced draw a
 //   prototype and part, whether the list holds one culm or a grove, with the programs the kind's
 //   other draws have.
@@ -101,7 +100,7 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 //   `onBeforeRender` and carries the field (`followPlantDraw`).
 // - The draws' boxes (the sun's caster box reads them through `Box3.setFromObject`) hold the
 //   plants.
-// - The kinds a render draws are culled in one compute pass a view (`cullListed`): the draws' tests
+// - The kinds a render draws are culled in one compute pass (`cullListed`): the draws' tests
 //   below note each kind the render lists, and its first plant draw dispatches every listed kind's
 //   cull at once: a pass a kind took about 4 % more of a moving frame's GPU time over the island
 //   seen from the sea. Each kind's kernels write its own buffers alone, so the order and grouping
@@ -326,51 +325,38 @@ export function sizedPlant( plant: PlantInstance, size: number ): PlantInstance 
  * whatever their order. */
 const thinRank = ( plant: PlantInstance ) => hash3i( Math.round( plant.x * 100 ), Math.round( plant.z * 100 ), 7741 );
 
-// The cull's views: the scene camera's (0) and the sea's mirror camera's (ocean/SeaMirror.ts).
-const CULL_VIEWS = 2;
 /** The lists of chosen plants a kind keeps (`PlantInstances.list`): one a slot of the highlight. */
 export const PLANT_LISTS = 2;
 
-/** The cull view a perspective camera draws the plants through: its `userData.cullView` (the sea's
- * mirror camera's 1), else the scene camera's 0. */
-export function cullView( camera: THREE.Camera ): number {
+// The kinds a render lists (`holds`), culled together in one compute pass at the render's first
+// plant draw (`cullListed`). A list with a count, not a set nor an array emptied: an emptied set
+// takes a new table and an emptied array drops its storage, and filling them again each pass made
+// garbage that outlived young collections and brought on the old generation's.
+const listed: { kinds: PlantInstances[]; count: number } = { kinds: [], count: 0 };
+function list( kind: PlantInstances ): void {
 
-	return ( camera.userData.cullView as number | undefined ) ?? 0;
-
-}
-
-// The kinds a render lists for each cull view (`holds`), culled together in one compute pass at the
-// render's first plant draw (`cullListed`). Lists with a count, not sets nor arrays emptied: an
-// emptied set takes a new table and an emptied array drops its storage, and filling them again each
-// pass made garbage that outlived young collections and brought on the old generation's.
-type Listed = { kinds: PlantInstances[]; count: number };
-const listed: Listed[] = Array.from( { length: CULL_VIEWS }, () => ( { kinds: [], count: 0 } ) );
-function list( to: Listed, kind: PlantInstances ): void {
-
-	for ( let i = 0; i < to.count; i ++ ) if ( to.kinds[ i ] === kind ) return;
-	to.kinds[ to.count ++ ] = kind;
+	for ( let i = 0; i < listed.count; i ++ ) if ( listed.kinds[ i ] === kind ) return;
+	listed.kinds[ listed.count ++ ] = kind;
 
 }
 
-/** Culls the kinds listed for view `view` with `kind` (each unless its view is unchanged) for
- * `camera`, in one compute pass (see the header); `debugFlags.plantCullPass = false`: `kind` alone,
- * a pass a kind. */
-function cullListed( renderer: THREE.Renderer, camera: THREE.Camera, view: number, kind: PlantInstances ): void {
+/** Culls the kinds listed with `kind` (each unless its view is unchanged) for `camera`, in one
+ * compute pass (see the header); `debugFlags.plantCullPass = false`: `kind` alone, a pass a kind. */
+function cullListed( renderer: THREE.Renderer, camera: THREE.Camera, kind: PlantInstances ): void {
 
-	const kinds = listed[ view ];
-	if ( debugFlags.plantCullPass === false ) kinds.count = 0;
-	list( kinds, kind );
+	if ( debugFlags.plantCullPass === false ) listed.count = 0;
+	list( kind );
 	const kernels: THREE.ComputeNode[] = [];
 	const far = viewSwitchScale( camera );
-	for ( let i = 0; i < kinds.count; i ++ ) {
+	for ( let i = 0; i < listed.count; i ++ ) {
 
-		const k = kinds.kinds[ i ];
-		k.cull.far( view ).value = far;
-		const pending = k.cull.pending( renderer, camera, view );
+		const k = listed.kinds[ i ];
+		k.cull.far.value = far;
+		const pending = k.cull.pending( renderer, camera );
 		if ( pending !== null ) kernels.push( ...pending );
 
 	}
-	kinds.count = 0;
+	listed.count = 0;
 	if ( kernels.length > 0 ) renderer.compute( kernels );
 
 }
@@ -471,7 +457,7 @@ export class PlantInstances {
 
 			} },
 		};
-		this.cull = new VegetationCull( { name: options.name, payload, lod: { count: () => float( 1 ), on: uniform( 1 ), bands: uniform( 1, 'uint' ) }, views: CULL_VIEWS, lists: PLANT_LISTS }, this.batches( options.plants ) );
+		this.cull = new VegetationCull( { name: options.name, payload, lod: { count: () => float( 1 ), on: uniform( 1 ), bands: uniform( 1, 'uint' ) }, lists: PLANT_LISTS }, this.batches( options.plants ) );
 		this.whole = new THREE.IndirectStorageBufferAttribute( new Uint32Array( this.draws.length * 5 ), 1 );
 		this.draws.forEach( ( draw, k ) => {
 
@@ -503,9 +489,8 @@ export class PlantInstances {
 
 				if ( ( camera as THREE.PerspectiveCamera ).isPerspectiveCamera ) {
 
-					const view = cullView( camera );
-					cullListed( renderer as unknown as THREE.Renderer, camera, view, this );
-					geometry.setIndirect( this.cull.indirectOf( view ), range.indirectOffsets[ 0 ] );
+					cullListed( renderer as unknown as THREE.Renderer, camera, this );
+					geometry.setIndirect( this.cull.indirect, range.indirectOffsets[ 0 ] );
 
 				} else geometry.setIndirect( this.whole, k * 20 );
 
@@ -536,12 +521,11 @@ export class PlantInstances {
 		const direct = uniform( 0 ).onObjectUpdate( ( { camera } ) => camera ? ( ( camera as THREE.PerspectiveCamera ).isPerspectiveCamera ? 0 : 1 ) : undefined );
 		const whole = uniform( 0 ).onObjectUpdate( ( { camera, object } ) => camera ? ( ( camera as THREE.PerspectiveCamera ).isPerspectiveCamera && listOf( object ) === undefined ? 0 : 1 ) : undefined );
 		const scale = uniform( 0 ).onObjectUpdate( ( { camera } ) => camera ? viewSwitchScale( camera ) : undefined );
-		// the first slot in the visible list of the object's list, else of the camera's view (the sea's
-		// mirror culls a view of its own)
-		const base = uniform( 0, 'uint' ).onObjectUpdate( ( { camera, object } ) => {
+		// the first slot in the visible list: of the object's list, else of the camera's
+		const base = uniform( 0, 'uint' ).onObjectUpdate( ( { object } ) => {
 
 			const list = listOf( object );
-			return list !== undefined ? cull.listBase( list ) : camera ? cull.viewBase( cullView( camera ) ) : undefined;
+			return list !== undefined ? cull.listBase( list ) : 0;
 
 		} );
 		const at = start.add( instanceIndex );
@@ -616,7 +600,7 @@ export class PlantInstances {
 
 	/** Sets the sizes of the plants listed, each [ its place in the kind's list, its size from 0
 	 * (hidden) to 1 (as given) ], on a running page too (see the header): writes the slots of each
-	 * plant whose size changed and uploads them, and culls every view again. True when any size
+	 * plant whose size changed and uploads them, and culls again. True when any size
 	 * changed: the caller then redraws what the plants cast into (the sun's map, the haze's shadow
 	 * history). */
 	resize( sizes: Iterable<readonly [ number, number ]> ): boolean {
@@ -794,8 +778,8 @@ export class PlantInstances {
 			const y = Math.max( Math.abs( eye.y - feet.min.y ), Math.abs( eye.y - feet.max.y ) );
 			const z = Math.max( Math.abs( eye.z - feet.min.z ), Math.abs( eye.z - feet.max.z ) );
 			const holds = Math.hypot( x, y, z ) >= from * stems.narrowest * far * ( 1 - slack ) && feet.distanceToPoint( eye ) < to * stems.widest * far * ( 1 + slack );
-			// (the render will draw the kind: its cull joins the view's one pass, `cullListed`)
-			if ( holds ) list( listed[ cullView( camera ) ], this );
+			// (the render will draw the kind: its cull joins the one pass, `cullListed`)
+			if ( holds ) list( this );
 			return holds;
 
 		};
@@ -846,8 +830,8 @@ export class PlantInstances {
 
 	}
 
-	// slot `i`'s bounding sphere: every pose of the plant at its size; a radius of -1, which no
-	// view's cull keeps, for a hidden one
+	// slot `i`'s bounding sphere: every pose of the plant at its size; a radius of -1, which the
+	// cull never keeps, for a hidden one
 	private writeSphere( r: PlantRecord, spheres: Float32Array, i: number ): void {
 
 		const size = this.sizes[ r.plant ];

@@ -490,11 +490,9 @@ export interface WaterInputs {
 //     unresolved slopes blurs the reflection past a pixel of the render anywhere but on a calm sea,
 //     three quarters on ultra for that calm sea, less on the lower tiers;
 //   mirrorContent: what the sea's mirror draws (SeaMirror.ts `setContent`; read by the pipeline, not
-//     here; a runtime setting): the whole scene above the sea on ultra and high; all but the plants
-//     on medium, whose reflections the island camera barely shows (seen from the sea, the palms'
-//     reflections go and the cliffs' and the shore's stay) for 0.5 ms at 4K output, 1.6 ms looking
-//     over the horizon; none on low, the sky's panorama alone (the shore's and the trees'
-//     reflections go, the water bluer and brighter in low views) for 0.9 to 1.2 ms;
+//     here; a runtime setting): the scene above the sea but its plants; none on low, the sky's
+//     panorama alone (the cliffs' and the shore's reflections go, the water bluer and brighter in
+//     low views), for the mirror's whole cost;
 //   stormFoam: 'merged' reads the storm foam's mat and lace from one pattern fetch instead of
 //     three: the mat keeps only its first layer, and the lace takes the mat's coordinates, so it
 //     is no longer drawn out along the wind. The streaks keep their own fetch (they need
@@ -514,7 +512,7 @@ export interface WaterQuality {
 }
 
 // High's values; the tiers' values are in Quality.ts.
-export const DEFAULT_WATER_QUALITY: Readonly<WaterQuality> = { mirrorScale: MIRROR_SCALE, mirrorContent: 'all', stormFoam: 'full', fftAnisotropy: MAX_ANISOTROPY };
+export const DEFAULT_WATER_QUALITY: Readonly<WaterQuality> = { mirrorScale: MIRROR_SCALE, mirrorContent: 'scene', stormFoam: 'full', fftAnisotropy: MAX_ANISOTROPY };
 
 export class Water {
 

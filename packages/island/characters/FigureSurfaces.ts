@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { attribute, clamp, diffuseColor, dot, float, mix, normalView, positionViewDirection, pow, texture, uniform, vec4, vertexColor } from 'three/tsl';
-import { TEMPORAL, GroundBounceLightingModel, meterKey, writeMeter, type AmbientReceiver, useLeafCoverage } from '../../render/index.ts';
+import { TEMPORAL, SurfaceLightingModel, meterKey, writeMeter, type AmbientReceiver, useLeafCoverage } from '../../render/index.ts';
 import { addSkinnedMotion, KIND } from './CharacterMaterial.ts';
 
 type V3 = THREE.Node<'vec3'>;
@@ -9,7 +9,7 @@ type Reflected = { directDiffuse: V3 };
 // The surfaces of the feather-robed islanders: painted parts and lit feather cards.
 //
 // The surfaces of the feather-robed islanders (looks.ts HANMING), lit as the rest of the island
-// is (three's physical model with the ground's bounce):
+// is (lighting/SurfaceLighting.ts):
 // - the body's painted parts (head, body, legs, sandals, the shell under the feathers):
 //   vertex colours as linear albedo, rough cloth, skin and leather a little smoother;
 // - the feathers: cards cut from a photograph of a white feather (the leaves' dithered coverage
@@ -46,7 +46,7 @@ export function makeLitFigureMaterial(): THREE.MeshStandardNodeMaterial {
 	const leather = float( 1 ).sub( clamp( kind.sub( KIND.leather ).abs(), 0, 1 ) );
 	mat.colorNode = vertexColor().rgb;
 	mat.roughnessNode = mix( mix( float( 0.88 ), float( 0.55 ), skin ), float( 0.62 ), leather );
-	( mat as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new GroundBounceLightingModel( FIGURE_AMBIENT );
+	( mat as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new SurfaceLightingModel( FIGURE_AMBIENT );
 	writeMeter( mat );
 	if ( TEMPORAL ) addSkinnedMotion( mat );
 	return mat;
@@ -54,7 +54,7 @@ export function makeLitFigureMaterial(): THREE.MeshStandardNodeMaterial {
 }
 
 // thin vanes pass the light: wrapped round to the shade side, and a glow looking into the sun
-class FeatherLighting extends GroundBounceLightingModel {
+class FeatherLighting extends SurfaceLightingModel {
 
 	direct( input: THREE.LightingModelDirectInput, builder?: THREE.NodeBuilder ): void {
 
@@ -102,7 +102,7 @@ export function makeWeaveMaterial( source: THREE.MeshStandardMaterial ): THREE.M
 	mat.name = 'weave';
 	// the vertex colours darken the ribs, rings and bound rim against the weave
 	if ( source.map ) mat.colorNode = texture( source.map ).rgb.mul( figureLook.weaveTint ).mul( vertexColor().rgb );
-	( mat as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new GroundBounceLightingModel( FIGURE_AMBIENT );
+	( mat as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new SurfaceLightingModel( FIGURE_AMBIENT );
 	writeMeter( mat );
 	if ( TEMPORAL ) addSkinnedMotion( mat );
 	return mat;

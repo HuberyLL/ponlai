@@ -40,7 +40,7 @@
 //                      (the terrain's cliff and seabed, the islanders' figure; packages/render/lighting/LocalLights.ts)
 //   haze               the volumetric haze's light kernel and the dome's haze (packages/render/weather/VolumetricHaze.ts)
 //   night              the moon on the dome, the flare and its visibility, the composite's rods' colour
-//                      (packages/render/sky/NightSky.ts, packages/render/post/LightShafts.ts, packages/render/post/Purkinje.ts)
+//                      (packages/render/sky/NightSky.ts, packages/render/post/Flare.ts, packages/render/post/Purkinje.ts)
 //   terrain            the island's ground, the stones and the sea floor (packages/island/materials/TerrainMaterial.ts)
 //   floor-life         each kind of the sea floor's fixed life (the seagrasses, the corals, the rocks, ...)
 //                      as one instanced draw (packages/island/life/FloorLife.ts, FloorMaterial.ts)

@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { vertexColor } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { LookColours } from '../../island/index.ts';
-import { GroundBounceLightingModel, MovingShadows, writeMeter } from '../../render/index.ts';
+import { SurfaceLightingModel, MovingShadows, writeMeter } from '../../render/index.ts';
 
 // A plain islander built in code, shown when a figure's model cannot load.
 //
@@ -98,7 +98,7 @@ export function standIn( look: number, colours: LookColours ): THREE.Mesh {
 		material = new THREE.MeshStandardNodeMaterial( { roughness: 0.92, metalness: 0 } );
 		material.colorNode = vertexColor().rgb.mul( ALBEDO );
 		material.name = 'standIn';
-		( material as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new GroundBounceLightingModel();
+		( material as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new SurfaceLightingModel();
 		writeMeter( material );
 
 	}

@@ -111,7 +111,6 @@ export async function bake( sky: Sky, transitionSeconds: number ): Promise<void>
 
 		}
 		bake.state.irradiance.setRGB( E[ 0 ] / Math.PI, E[ 1 ] / Math.PI, E[ 2 ] / Math.PI );
-		sky.landSea( bake.state, version, await r.readRenderTargetPixelsAsync( bake.state.deckIrradianceMap, 0, 0, 1, 1 ) as Float32Array );
 
 	} else sky.readIrradiance( bake.state, version );
 	if ( bake.environment !== null ) filterEnvironment( sky, bake.environment );
@@ -141,22 +140,17 @@ export function beginBake( sky: Sky, version: number, readback: boolean, transit
 	state.version = version;
 	// the weather's sky light; its day sky (`daySky`, from track) is on the sun's light alone: the
 	// deck's irradiance takes it through the sky and the clouds, the sun's direct light on the
-	// level water here (`sea.sun`), while the body's colour, its knee and the night's share keep
+	// level water here (`seaSun`), while the body's colour, its knee and the night's share keep
 	// the weather's gain alone, so below the knee the body follows the day sky and at night it is
 	// as it was
 	const ambientGain = weather?.ambientGain ?? 1;
 	sky.ambientGain.value = ambientGain;
 	// the distant sea's body (`look.seaKnee`): the body is written as it stood before it followed the
 	// light, the colour times the illuminance times the gain, so a body at the knee is that value
-	const sea = state.sea;
-	sea.body.copy( sky.seaColor ).multiplyScalar( illuminance ).multiplyScalar( ambientGain );
-	sea.night.copy( sky.displayNightAmbient.value ).multiplyScalar( ambientGain );
-	sea.sun = luma( sky.sunColor ) * Math.max( sky.sunDir.y, 0 ) / Math.PI * ambientGain * sky.daySky;
-	sea.knee = sky.look.seaKnee() * illuminance * ambientGain;
-	sky.seaBody.value.copy( sea.body );
-	sky.seaNight.value.copy( sea.night );
-	sky.seaSun.value = sea.sun;
-	sky.seaKnee.value = sea.knee;
+	sky.seaBody.value.copy( sky.seaColor ).multiplyScalar( illuminance ).multiplyScalar( ambientGain );
+	sky.seaNight.value.copy( sky.displayNightAmbient.value ).multiplyScalar( ambientGain );
+	sky.seaSun.value = luma( sky.sunColor ) * Math.max( sky.sunDir.y, 0 ) / Math.PI * ambientGain * sky.daySky;
+	sky.seaKnee.value = sky.look.seaKnee() * illuminance * ambientGain;
 	// The environment refreshes on explicit bakes and on every environmentEvery-th periodic one,
 	// into an atlas the displayed environment neither shows nor fades from or to.
 	let environment: number | null = 0;

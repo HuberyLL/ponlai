@@ -30,7 +30,7 @@
 // load, that is another quick run with `--q`.
 //
 // Ready (the same sequence as capture.mjs, see tools/kit/capture-browser.mjs): the floor's frames and
-// the loading screen gone (waitForScene), then on a temporal page (taa, fsr3, gt) the rest started
+// the loading screen gone (waitForScene), then on a temporal page (taa, gt) the rest started
 // over and converged under the new epoch, then waitForStable: a page without history (aa=off) by
 // stability (the image stopped changing), a temporal one on its held rest; the loop is left stopped.
 // A variant's image therefore equals a fresh load with the setting in its URL within the rules sets

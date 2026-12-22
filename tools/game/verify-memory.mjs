@@ -9,10 +9,11 @@
 // tools/game/verify-brain.mjs.
 //
 // Usage:
-//   node tools/game/verify-memory.mjs [--only part]
+//   node tools/game/verify-memory.mjs [--only part] [--faults]
 //
 // Options:
-//   --only PART   only the part named (a name below) and its planted faults
+//   --only PART   only the part named (a name below)
+//   --faults      its planted faults too: they prove the check, slowly (planted-faults.mjs)
 //
 // The parts, each a set of promises:
 // - news: what came since the last thought is the news, told last, and nothing else is; what came

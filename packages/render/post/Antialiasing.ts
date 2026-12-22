@@ -20,7 +20,6 @@
 //   `checkMrt`);
 // - `off`: no anti-aliasing: no jitter and no history, the vegetation's dither fixed per pixel,
 //   upscaled by FSR 1 when the render is below the canvas. The test mode's (below);
-// - `fsr3`: the same upscaler as AMD ships it, without the specialisations, for comparison;
 // - `gt` (debug builds only): the ground truth the temporal modes are measured against, the
 //   temporal graph rendered at the canvas's resolution whose image at rest averages many jittered
 //   frames with a box filter, in the resolve's place (GroundTruth.ts, TemporalRest.ts): 64 by
@@ -40,7 +39,7 @@
 import { loadTier, qualityProfile, type QualityProfile } from '../Quality.ts';
 import { settings, type SettingsQuery } from '../Settings.ts';
 
-export const AA_MODES = [ 'taa', 'fsr3', 'off', 'gt' ] as const;
+export const AA_MODES = [ 'taa', 'off', 'gt' ] as const;
 export type AAMode = typeof AA_MODES[ number ];
 /** Where the app's mode came from: the URL's `aa`, the test mode, the tier's setting, or none. */
 export type AASource = 'url' | 'test' | 'tier' | 'default';
@@ -93,7 +92,7 @@ export function requestedAAMode( params: SettingsQuery, profile: Pick<QualityPro
 export function aaPlan( requested: AAMode ): AAPlan {
 
 	let mode: AAMode = requested;
-	let temporal = mode === 'taa' || mode === 'fsr3' || mode === 'gt';
+	let temporal = mode === 'taa' || mode === 'gt';
 	if ( temporal && settings.get( 'post' )?.split( ',' ).some( ( s ) => s === 'legacy' || s === 'inline-composite' ) ) {
 
 		console.warn( `aa=${ mode } takes the composite pass's HDR image, which post=inline-composite (and post=legacy) leave out: running off` );
@@ -105,7 +104,7 @@ export function aaPlan( requested: AAMode ): AAPlan {
 		mode,
 		temporal,
 		// (the ground truth renders at the canvas's resolution: nothing to upscale)
-		upscale: mode === 'taa' || mode === 'fsr3' ? 'fsr3' : mode === 'gt' ? 'none' : 'fsr1',
+		upscale: mode === 'taa' ? 'fsr3' : mode === 'gt' ? 'none' : 'fsr1',
 	};
 
 }
@@ -121,9 +120,7 @@ export const AA_PLAN: Readonly<AAPlan> = Object.freeze( aaPlan( AA_REQUESTED ) )
 /** The mode the app runs. */
 export const AA_MODE: AAMode = AA_PLAN.mode;
 export const TEMPORAL: boolean = AA_PLAN.temporal;
-/** Whether FSR 3 resolves the frame (post/fsr3/Fsr3Upscaler.ts): taa (specialised) and fsr3. */
-export const FSR3: boolean = AA_MODE === 'taa' || AA_MODE === 'fsr3';
-/** Whether FSR 3 runs specialised to this renderer (fsr3/Specialised.ts): the game's TAA. */
-export const FSR3_SPECIALISED: boolean = AA_MODE === 'taa';
+/** Whether FSR 3 resolves the frame (post/fsr3/Fsr3Upscaler.ts): the game's TAA. */
+export const FSR3: boolean = AA_MODE === 'taa';
 /** Whether the ground truth resolves the frame (GroundTruth.ts). */
 export const GROUND_TRUTH: boolean = AA_MODE === 'gt';

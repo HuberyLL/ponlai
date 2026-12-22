@@ -72,7 +72,7 @@ export interface FrameStages {
 	/** The haze, the wind, the lightning, the clouds, the rain, the exposure's grade, the sky's
 	 * periodic bake, the sun's maps and the sea. `dt` is the scene clock's step (s) before the pause. */
 	advanceWeatherAndSea( dt: number, environmentDt: number ): void;
-	/** The ground's bounce and the ambient light's relight. */
+	/** The ambient light's relight. */
 	relight(): void;
 	/** Draws the frame. `rawDt` is the wall clock's step (s), `dt` the scene clock's before the pause. */
 	draw( rawDt: number, dt: number ): void;
@@ -97,7 +97,7 @@ export interface FrameStages {
  */
 export function createFrameStages( render: RenderParts, host: FrameHost, shared: Shared ): FrameStages {
 
-	const { DEBUG, renderer, submitBatch, scene, waterScene, rainScene, camera, sky, dayCycle, weather, wind, lighting, applyEnvironmentFill, sun, sunShadow, shadowDirection, prepareHaze, prepareSkyState, publishLighting, retuneSky, fft, waveMaps, pipeline, groundBounce, shoreWaves, ambientRelight, ambientGrade, refractedSun, stormSea } = render;
+	const { DEBUG, renderer, submitBatch, scene, waterScene, rainScene, camera, sky, dayCycle, weather, wind, lighting, applyEnvironmentFill, sun, sunShadow, shadowDirection, prepareHaze, prepareSkyState, publishLighting, retuneSky, fft, waveMaps, pipeline, shoreWaves, ambientRelight, ambientGrade, refractedSun, stormSea } = render;
 	const S = pipeline.settings;
 	render.shadowElapsed = 0;
 	// The temporal resolve's per-frame inputs (post/TemporalRest.ts): what besides the camera, the clock
@@ -221,8 +221,8 @@ export function createFrameStages( render: RenderParts, host: FrameHost, shared:
 			prepareHaze( weather.state );
 			pipeline.air.keyDir.value.copy( sky.keyDir );
 			pipeline.air.keyColor.value.copy( sky.keyColor ).multiplyScalar( 1 - THREE.MathUtils.smoothstep( sky.clouds.coverage.value, 0.7, 0.97 ) );
-			pipeline.shafts.setSun( sky.sunDir, sky.sunColor );
-			pipeline.shafts.setMoon( sky.moonDir, sky.keyColor, sky.keyIsMoon );
+			pipeline.flare.setSun( sky.sunDir, sky.sunColor );
+			pipeline.flare.setMoon( sky.moonDir, sky.keyColor, sky.keyIsMoon );
 			wind.update( render.paused ? 0 : dt, weather.state.windSpeed, weather.state.windDirection, weather.state.gustiness );
 			// the ambient probes' fade after they changed (lighting/AmbientVolume.ts)
 			render.ambient.advance( render.paused ? 0 : dt );
@@ -298,7 +298,6 @@ export function createFrameStages( render: RenderParts, host: FrameHost, shared:
 
 		relight() {
 
-			groundBounce.update( sky.seaRadiance );
 			ambientRelight.update();
 
 		},

@@ -43,7 +43,7 @@ For the agent skills, install Ponlai's Claude Code plugin (see
 `startScene( host, options, content )` runs the render pipeline's stages in a fixed order and calls
 your code at hooks between them: `passes`, `ground`, `ambient` and `water` provide the stages'
 inputs, and the optional `after...` hooks add your own objects. For a scene without terrain of its
-own, the neutral inputs (`neutralFields`, `neutralBounceGround`, `neutralSeaLattice`,
+own, the neutral inputs (`neutralFields`, `neutralSeaLattice`,
 `neutralLattice`) describe a flat sea floor or flat ground. The camera (`render.camera`) has a
 vertical field of view of 27 degrees; position it in `afterSky`. The hooks and options are
 documented in `packages/render/assemble/StartScene.ts`, and the test scenes in `app/scenes/` are

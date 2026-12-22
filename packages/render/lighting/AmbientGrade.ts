@@ -69,8 +69,7 @@ import { overcastDeckLight, withMoon } from '../sky/Weather.ts';
 // islanders). Read at degree 2, the island's receivers' read, with `sunBounce` at 1 (no grade)
 // under the clear sky the bounces (the sky's and the key's) make 16 % of open level ground's light
 // in shade at 62 degrees (the noon of the sun's earlier, higher path), 13 % at 50, 9 % at 30, 6 %
-// at 20, 4.5 % at 13 and 10 and 3 % at 4. It also scales the sea's
-// bounce onto the cliffs (GroundBounce.ts) and the islanders' bounce.
+// at 20, 4.5 % at 13 and 10 and 3 % at 4.
 //
 // Overcast is a dark grey sky with the sun still shining (Weather.ts): its sun's bounce takes a
 // third of the bounce at no grade, times the sun's part of the weather's land gain under its deck
@@ -93,9 +92,8 @@ import { overcastDeckLight, withMoon } from '../sky/Weather.ts';
 //                   the ambient), and the islanders' sky rim.
 //   skyBounce       the ambient volume's bounced sky on top of the sky's light (AmbientRelight.ts): a
 //                   style parameter, 1 in every row.
-//   sunBounce       the sunlight the ground bounces up (GroundBounce.ts `groundBounceLight`, where
-//                   every material takes it: by default its sea alone, the volume carrying the
-//                   land's), and the ambient volume's bounce of the key (AmbientRelight.ts).
+//   sunBounce       the sunlight the ground bounces up: the ambient volume's bounce of the key
+//                   (AmbientRelight.ts).
 //   directionality  the ambient volume's directionality boost (AmbientRelight.ts; 0 none).
 //   aoStrength      how much of the ambient occlusion applies, mix( 1, ao, k ): the physical models'
 //                   occlusion (`aoNode`: the terrain's vertex AO, the bamboo's canopy over the
@@ -248,7 +246,7 @@ export function diffuseOcclusion( builder: THREE.NodeBuilder ): F {
 }
 
 /** Applies the grade to a physical lighting model (three's PhysicalLightingModel or a subclass):
- * called in the constructor of the model root, GroundBounceLightingModel. Its environment terms
+ * called in the constructor of the model root, SurfaceLightingModel. Its environment terms
  * (three adds the environment's diffuse and specular in `indirectSpecular`, and nothing else
  * there) are gathered apart and added back, the specular scaled by skySpecular; its `ambientOcclusion`
  * takes the occlusion at aoStrength. With the ambient volume on and a `receiver` (the model's way
@@ -313,7 +311,7 @@ export function useAmbientGrade( model: THREE.LightingModel, receiver: () => Amb
 	// three's occlusion replaced: the ambient diffuse takes the occlusion, the environment's
 	// specular the occlusion times the reflection cone against the horizon (AmbientSample.ts
 	// `specularOcclusion`), in place of three's estimate from the occlusion and N.V; alpha is the
-	// model's GGX alpha (GroundBounceLightingModel sets roughness to its square root)
+	// model's GGX alpha (SurfaceLightingModel sets roughness to its square root)
 	m.ambientOcclusion = ( builder ) => {
 
 		const context = builder.context as unknown as Context;

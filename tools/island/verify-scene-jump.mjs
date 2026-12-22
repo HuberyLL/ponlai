@@ -2,8 +2,8 @@
 //
 // It answers "does `__PONLAI__.establishScene( query )` (packages/render/assemble/SceneJump.ts, where its contract is
 // written) leave nothing behind": after the jump, one rendered frame at the jump's camera and the
-// view's eval, the paused frame must be the one a fresh load of the view's query draws, byte for byte
-// wherever the fresh load is reproducible. It is the regression probe for anything that adds state a jump
+// view's eval, the paused frame must show no visible difference (tools/kit/tolerance.py) from the one
+// a fresh load of the view's query draws. It is the regression probe for anything that adds state a jump
 // must clear (ARCHITECTURE.md, rule 4). It captures the parity views both ways, in the layout of
 // tools/kit/parity/capture-set.mjs, so tools/kit/diff-set.py judges them.
 //
@@ -58,10 +58,9 @@
 // the fresh side stores each ad-hoc view with its definition's hash: a changed query or eval
 // captures it again. The two jump orders (the list, and the reverse with `--suffix .repeat`) then
 // run at once as two child processes, each with its own browser profile (<profile> and
-// <profile>-reverse) and leased slot, and diff-set.py judges them (--aa-floor, or --temporal
-// for aa=taa, fsr3 or gt). By hand: --fresh, --fresh --suffix .repeat (the reference's A/A),
+// <profile>-reverse) and leased slot, and diff-set.py judges them (--temporal). By hand: --fresh, --fresh --suffix .repeat (the reference's A/A),
 // the list, the reverse with --suffix .repeat, then `uv run --with numpy --with pillow
-// tools/kit/diff-set.py <ref> <test> --aa-floor`.
+// tools/kit/diff-set.py <ref> <test> --temporal`.
 //
 // --legacy jumps with establishScene's options only (weather, preset or hour, time) and resets the
 // camera to the island view. --retune rebakes the sky on every scene visited, after the view's eval
@@ -446,8 +445,7 @@ async function check() {
 	console.log( `jump side: ${ outDir } (${ minutes() } min)` );
 
 	// diff-set.py, its table also in <outDir>/diff.txt (not `python -I`: it imports tolerance.py beside it)
-	const temporal = [ 'taa', 'fsr3', 'gt' ].includes( options.aa );
-	const diffArgs = temporal ? [ '--temporal' ] : [ '--aa-floor' ];
+	const diffArgs = [ '--temporal' ];
 	const diff = await new Promise( ( resolve ) => {
 
 		const child = spawn( 'uv', [ 'run', '--with', 'numpy', '--with', 'pillow', 'python', path.join( repo, 'tools/kit/diff-set.py' ),

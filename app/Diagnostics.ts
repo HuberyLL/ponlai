@@ -12,7 +12,7 @@ import type { PageParts } from './Page.ts';
 /** The island page's diagnostics and handles. */
 export function islandHandles( render: RenderParts, island: IslandParts, page: PageParts ): SceneHandlesContent {
 
-	const { renderer, scene, sky, wind, weather, fft, seaDetail, groundBounce } = render;
+	const { renderer, scene, sky, wind, weather, fft, seaDetail } = render;
 	return {
 		diagnostics() {
 
@@ -32,7 +32,7 @@ export function islandHandles( render: RenderParts, island: IslandParts, page: P
 			return {
 				land: landInfo, controls, freeControls, cameraSettings: page.cameraSettings, setCameraMode: page.setCameraMode, setCameraView: page.setCameraView,
 				// the meadow's and the cliff's albedos (groundGains)
-				setLawnGain: ( gain: number ) => { setGroundGain( 'lawnGain', gain ); groundBounce.invalidate(); renderEvent( 'retune' ); },
+				setLawnGain: ( gain: number ) => { setGroundGain( 'lawnGain', gain ); renderEvent( 'retune' ); },
 				setRockGain: ( gain: number ) => { setGroundGain( 'rockGain', gain ); renderEvent( 'retune' ); },
 				grass, fallingLeaves: island.fallingLeaves, seaLife: island.seaLife, birds: island.birds, crabs: island.crabs, floorLife: island.floorLife, characters: island.characters, resources: island.resources, game: page.game, soilUniforms, weatherEffects: page.weatherEffects,
 				// what the drawn world stands on its land, as its land job placed it (a saved island's from

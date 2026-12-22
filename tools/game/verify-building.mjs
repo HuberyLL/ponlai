@@ -8,10 +8,11 @@
 // after a change to building or to a kind's work; it is part of `npm run check`.
 //
 // Usage:
-//   node tools/game/verify-building.mjs [--only part]
+//   node tools/game/verify-building.mjs [--only part] [--faults]
 //
 // Options:
-//   --only PART   only the part named (a name below) and its planted faults
+//   --only PART   only the part named (a name below)
+//   --faults      its planted faults too: they prove the check, slowly (planted-faults.mjs)
 //
 // The parts, each a set of promises:
 // - table: a bed, a chest and a campfire take as much work in all as their hours say, and each leans

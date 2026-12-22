@@ -28,7 +28,7 @@
 //   default plant (vegetation/DefaultPlant.ts) unless they bring their own (instances.ts), and cast
 //   into the sun's map with the scene's casters. A scene's own handles join `scenePage`'s.
 import * as THREE from 'three/webgpu';
-import { startScene, bakeRainCollision, defaultPlant, placeVegetation, vegetationCasters, neutralBounceGround, neutralFields, neutralLattice, neutralSeaLattice, OPEN_SEA_SHORE, Vegetation, renderEvent, type SceneContext } from '../../packages/render/index.ts';
+import { startScene, bakeRainCollision, defaultPlant, placeVegetation, vegetationCasters, neutralFields, neutralLattice, neutralSeaLattice, OPEN_SEA_SHORE, Vegetation, renderEvent, type SceneContext } from '../../packages/render/index.ts';
 import { browserHost } from '../../packages/render/browser.ts';
 import type { Look } from '../../packages/render/setup.ts';
 import { SCENES } from './index.ts';
@@ -101,13 +101,10 @@ export async function startScenePage( name: string, look: Look ): Promise<void> 
 			neutral = ground.kind === 'land'
 				? neutralFields( { half: FIELD_HALF, shore: - 1000, floor: ground.height, xform: shared.shoreXform.value } )
 				: neutralFields( { half: FIELD_HALF, shore: OPEN_SEA_SHORE, floor: seaLevel - ground.depth, xform: shared.shoreXform.value } );
-			const bounceGround = ground.kind === 'land'
-				? neutralBounceGround( { ground: ground.height, albedo: ground.albedo } )
-				: neutralBounceGround( { ground: seaLevel - ground.depth, albedo: ground.floor } );
-			return { fields: neutral.fields, bounceGround, shoreData: neutral.shoreData };
+			return { fields: neutral.fields, shoreData: neutral.shoreData };
 
 		},
-		afterBounce( { render } ) {
+		afterGround( { render } ) {
 
 			content = testScene.build( render );
 			world = new THREE.Group();

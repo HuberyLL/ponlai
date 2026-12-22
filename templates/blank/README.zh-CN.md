@@ -35,7 +35,7 @@ git init && git add -A && git commit -m "Start from Ponlai's blank project"
 | `tools/kit/` | 工具（见[工具的 README](https://github.com/HuberyLL/ponlai/blob/main/tools/kit/README.md)，英文） |
 | `tools/project.mjs` | 工具针对本项目的设置 |
 
-`startScene( host, options, content )` 按固定顺序运行渲染管线的各个阶段，并在阶段之间的钩子里调用你的代码：`passes`、`ground`、`ambient` 和 `water` 为各阶段提供输入，可选的 `after...` 钩子用来加入你自己的物体。如果场景没有自己的地形，可以用中性输入（`neutralFields`、`neutralBounceGround`、`neutralSeaLattice`、`neutralLattice`）描述平坦的海底或地面。相机（`render.camera`）的垂直视角是 27 度，在 `afterSky` 里摆放它。钩子和选项的说明在 `packages/render/assemble/StartScene.ts`，`app/scenes/` 中的测试场景是更完整的例子。如果要从别的地址加载资源，给 `startScene` 传入 `assetBase`。
+`startScene( host, options, content )` 按固定顺序运行渲染管线的各个阶段，并在阶段之间的钩子里调用你的代码：`passes`、`ground`、`ambient` 和 `water` 为各阶段提供输入，可选的 `after...` 钩子用来加入你自己的物体。如果场景没有自己的地形，可以用中性输入（`neutralFields`、`neutralSeaLattice`、`neutralLattice`）描述平坦的海底或地面。相机（`render.camera`）的垂直视角是 27 度，在 `afterSky` 里摆放它。钩子和选项的说明在 `packages/render/assemble/StartScene.ts`，`app/scenes/` 中的测试场景是更完整的例子。如果要从别的地址加载资源，给 `startScene` 传入 `assetBase`。
 
 ## 选择画面风格
 

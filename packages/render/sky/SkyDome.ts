@@ -122,8 +122,8 @@ const deckPattern = Fn( ( [ d, local, deck, flat ]: [ V3, V3, V3, F ] ) => {
 
 /** The distant sea's body as the bake lights it (`look.seaKnee`): the light that reaches the sea, the
  * deck irradiance of this bake (drawn before its panoramas) and the sun's on the level water, over
- * the knee and at most 1, times the colour; `landSea` is its CPU twin. At the knee and above it is
- * `seaBody` itself, bit for bit. */
+ * the knee and at most 1, times the colour. At the knee and above it is `seaBody` itself, bit for
+ * bit. */
 export function seaNode( sky: Sky ): V3 {
 
 	const light = dot( sky.bakeDeckIrradianceNode, vec3( 0.2126, 0.7152, 0.0722 ) ).add( sky.seaSun );
@@ -407,8 +407,8 @@ export function glowToward( sky: Sky, d: V3, deck: V3, transmittance: F, pattern
 
 /** The mean cloud transmittance over the sun's disc (r) and over the moon's (g): DISC_SAMPLES
  * directions spread over each disc (a Vogel spiral, uniform by area) read from the clouds'
- * panorama, for the sky's constants texel (Pipeline.ts `skyConstants`), which the sun's flare and
- * the light shafts read; the dome's discs do not. One ray would switch the flare on and off as a
+ * panorama, for the sky's constants texel (Pipeline.ts `skyConstants`), which the flare
+ * reads; the dome's discs do not. One ray would switch the flare on and off as a
  * cloud's edge crosses the disc. */
 export function discCloudTransmittance( sky: Sky ): V4 {
 
