@@ -10,15 +10,15 @@ import { settings, type SettingsQuery } from '../../Settings.ts';
 
 // The frame graph's debug view: one of the graph's resources shown in place of the frame.
 //
-// The frame graph's debug view (debug and dev builds): `fgview=<resource>[.<output>]` shows one of
-// the graph's resources on the canvas in place of the frame. Only when the URL asks for it, it
-// appends a pass to the graph before the graph compiles (`FrameGraph.beforeCompile`): the pass
-// reads the resource (marked as the debug view, so the graph keeps it live and stored) and draws it
-// over the whole canvas after the canvas passes, so what it shows is exactly what the frame's own
-// passes left there, the canvas output's input (`display`) and the upscale's (`FSR.easu`)
-// included. Its shader is built only then; without the option nothing is declared, compiled or
-// drawn, and the frame is the same to the byte. The graph compiles once, so another choice (the
-// Debug folder's dropdown, filled from `describe()`) reloads the page with it.
+// In debug and dev builds, `fgview=<resource>[.<output>]` picks the resource. Only when the URL
+// asks for it, it appends a pass to the graph before the graph compiles
+// (`FrameGraph.beforeCompile`): the pass reads the resource (marked as the debug view, so the graph
+// keeps it live and stored) and draws it over the whole canvas after the canvas passes, so what it
+// shows is exactly what the frame's own passes left there, the canvas output's input (`display`)
+// and the upscale's (`FSR.easu`) included. Its shader is built only then; without the option
+// nothing is declared, compiled or drawn, and the frame is the same to the byte. The graph compiles
+// once, so another choice (the Debug folder's dropdown, filled from `describe()`) reloads the page
+// with it.
 //
 // How a resource is shown follows what it holds:
 //   hdr       scene radiance (the scene colour, the opaque copy, the fog's in-scatter): the
@@ -66,12 +66,12 @@ export type DebugViewKind = 'hdr' | 'display' | 'linear' | 'depth' | 'viewZ' | '
 export interface DebugViewRequest { resource: string; output: string | null }
 
 export interface DebugViewOptions {
-	// the grade's exposure on scene radiance (the HDR view's)
+	// the grade's exposure, which the HDR view shows scene radiance at
 	exposure(): number;
-	// the temporal modes' motion vectors (Motion.ts, Jitter.ts), for their views: the previous
-	// rendered frame's unjittered view-projection, the unjittered inverse projection, the jitter's
-	// NDC shift, the velocity's b below which a surface is opaque (no class of its own), and the
-	// classes' values in b (Motion.ts MOTION_CLASS)
+	// for the motion vectors' views (Motion.ts, Jitter.ts): the previous rendered frame's
+	// unjittered view-projection, the unjittered inverse projection, the jitter's NDC shift, the
+	// velocity's b below which a surface is opaque (no class of its own), and the classes' values
+	// in b
 	motion?: {
 		previousViewProjection: THREE.UniformNode<'mat4', THREE.Matrix4>;
 		projectionInverse: THREE.UniformNode<'mat4', THREE.Matrix4>;
@@ -81,7 +81,6 @@ export interface DebugViewOptions {
 	};
 }
 
-// resources that hold display values rather than scene radiance
 const DISPLAY_REFERRED = new Set( [ 'display', 'FSR.easu' ] );
 const CHANNELS = [ 'r', 'g', 'b', 'a' ];
 // the log scale of the depth views, in metres (the island and its sea span about 1 m to 1 km)
@@ -91,7 +90,6 @@ const VELOCITY_FULL = 16;
 // the displacement field's size at full brightness
 const VECTOR_FULL = 10;
 
-/** `fgview` from the app's options or `params` (null: none). */
 export function debugViewFromURL( params: SettingsQuery = settings ): string | null {
 
 	const value = params.get( 'fgview' );
@@ -126,17 +124,17 @@ function kindOf( r: ResourceDecl, output: string | null ): DebugViewKind {
 
 }
 
-// the temporal modes' views of the motion vectors (see the note at the top), and the class view's
-// colours by class name (a class without one shows white)
+// see the note at the top; the class view's colours by class name (a class without one shows white)
 const MOTION_VIEWS = [ 'class', 'reactive', 'reproject', 'reproject.diff' ];
 const CLASS_COLOURS: Record<string, [ number, number, number ]> = {
 	opaque: [ 0.5, 0.5, 0.5 ], vegetation: [ 0.2, 0.75, 0.2 ], water: [ 0.15, 0.35, 0.9 ], clearWater: [ 0.1, 0.85, 0.85 ],
 	character: [ 0.95, 0.55, 0.15 ], sky: [ 0.65, 0.8, 1 ],
 };
 
-/** The choices the Debug folder offers for a graph: every resource but the canvas, plus the
- * channels worth a look of their own (a two-channel resource's second channel, an HDR colour's
- * alpha), and the motion vectors' views where the graph has them. */
+/**
+ * Every resource but the canvas, plus the channels worth a look of their own (a two-channel
+ * resource's second channel, an HDR colour's alpha).
+ */
 export function debugViewChoices( d: GraphDescription ): string[] {
 
 	const choices: string[] = d.resources.some( ( r ) => r.name === 'velocity' ) ? [ ...MOTION_VIEWS ] : [];
@@ -245,7 +243,6 @@ function declareDebugView( graph: FrameGraph<unknown>, value: string, options: D
 			case 'hdr': return sRGBTransferOETF( clamp( neutralToneMapping( t.rgb, exposure ) as THREE.Node<'vec3'>, 0, 1 ) );
 			case 'velocity': {
 
-				// hue from the direction, brightness from the length
 				const px = t.xy.mul( size ).mul( 0.5 );
 				return wheel( px ).mul( min( length( px ).div( VELOCITY_FULL ), 1 ) );
 
@@ -283,13 +280,12 @@ function declareDebugView( graph: FrameGraph<unknown>, value: string, options: D
 
 }
 
-// The temporal modes' views of the motion vectors: `class`, `reactive`, `reproject` and
-// `reproject.diff` (see the note at the top).
 function declareMotionView( graph: FrameGraph<unknown>, value: string, motion: NonNullable<DebugViewOptions[ 'motion' ]>, exposureOf: () => number ): void {
 
 	const decl = graph.decl;
 	const find = ( name: string ) => decl.resources.find( ( r ) => r.name === name );
-	// (the composite's image at the render's size, before the resolve, which the motion vectors map)
+	// `display`: the composite's image at the render's size, before the resolve, which the motion
+	// vectors map
 	const velocity = find( 'velocity' ), display = find( 'hdr' ), canvas = find( 'canvas' );
 	if ( ! velocity || ! display || ! canvas ) throw new Error( 'the graph has no motion vectors (aa=taa)' );
 	const exposure = uniform( 1 );
@@ -300,7 +296,7 @@ function declareMotionView( graph: FrameGraph<unknown>, value: string, motion: N
 	const coord = ivec2( clamp( floor( screenCoordinate.xy.mul( size ).div( canvasSize ) ), vec2( 0 ), size.sub( 1 ) ) );
 	const tVelocity = texture( graph.texture( vHandle ) );
 	const reproject = value.startsWith( 'reproject' );
-	// the previous frame's display and nearest surface, kept by copies at each frame's end
+	// kept by copies at each frame's end
 	let displayPrev: ResourceHandle | null = null, surface: ResourceDecl | undefined, surfacePrev: ResourceHandle | null = null;
 	if ( reproject ) {
 
@@ -313,7 +309,7 @@ function declareMotionView( graph: FrameGraph<unknown>, value: string, motion: N
 
 	}
 	const cameraWorld = uniform( new THREE.Matrix4() );
-	// (`flags.reprojectScale`: the motion scaled, to show the residual is least at its own length)
+	// `flags.reprojectScale`: the motion scaled, to show the residual is least at its own length
 	const reprojectScale = uniform( 1 );
 	type V3 = THREE.Node<'vec3'>;
 	const shown = Fn( (): V3 => {
@@ -321,7 +317,6 @@ function declareMotionView( graph: FrameGraph<unknown>, value: string, motion: N
 		const v = textureLoad( tVelocity, coord ) as unknown as THREE.Node<'vec4'>;
 		if ( value === 'class' ) {
 
-			// (the nearest class's colour)
 			const classes = Object.entries( motion.classes ).sort( ( a, b ) => a[ 1 ] - b[ 1 ] );
 			const colour = ( name: string ): V3 => vec3( ...( CLASS_COLOURS[ name ] ?? [ 1, 1, 1 ] ) );
 			let c: V3 = colour( classes[ classes.length - 1 ][ 0 ] );
